@@ -26,7 +26,7 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   shift: ['sheets', PV, "wrap.style.transform = y > 0 ?", "wrap.style.transform = y > 1e9 ?"],
   inview: ['sheets', PV, "el.sheet.style.maxHeight = 'min(", "el.sheet.style.width = 'min("],
   hold: ['rods', 'ui/diagram/board/pwr_board_wiring.js', "onButtonUp: function () { endHoldRod(); }", 'onButtonUp: function () {}'],
-  rotatehold: ['rods', PV, 'if (on) release();\n    if (obs)', 'if (obs)'],
+  rotatehold: ['rods', PV, 'if (on) release();\n    if (comp)', 'if (comp)'],
   scram: ['running', PV, "var sc = tile('imrqr8ecji6');", "var sc = tile('bdRodMg');"],
   alarms: ['running', PV, "classList.toggle('pv-new', !!fresh)", "classList.toggle('pv-new', false)"],
   strobe: ['running', PV, 'if (node.nodeValue !== t) node.nodeValue = t;', 'if (node.nodeValue !== t) { node.parentNode.appendChild(document.createElement("s")).remove(); node.nodeValue = t; }'],
@@ -40,7 +40,7 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   colour: ['paused', PV, 'READS.concat(CARDS, GAUGES).forEach(function (q) { q.c = null; });', ''],
   marks: ['paused', PV, "var c = cue ? CUE[cue[1]] : (o && o.color) || '';", "var c = (o && o.color) || '';", 'colour'],
   gred: ['paused', PV, 'g.v.style.color = getComputedStyle(g.src).color;', 'g.v.style.color = g.src.style.color;', 'colour'],
-  overlap: ['states', PV, "'Pump', 958, 611", "'Pump', 740, 602"],
+  overlap: ['states', PV, "'Flow', 958, 611", "'Flow', 740, 602"],
   scale: ['states', PV, "'', 1043, 284, 'c'", "'', 1043, 315, 'c'", 'drawing'],
   pipes: ['states', PV, "'Feed', 916, 113", "'Feed', 916, 132", 'drawing'],
   joined: ['states', PV, "['imsgti1p0rm', 912, 581, 661]", "['imsgti1p0rm', 912, 591, 661]"],
@@ -71,8 +71,21 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   o_faster: ['ohold', 'ui/diagram/board/pwr_board.js', 'var NUM_HOLD_COARSE_MULT = 10;', 'var NUM_HOLD_COARSE_MULT = 1;'],
   o_step: ['ohold', 'ui/diagram/board/pwr_board.js', '        nudge(1);\n        numHold.delay', '        nudge(2);\n        numHold.delay'],
   o_stops: ['ohold', 'ui/diagram/board/pwr_board.js', "classList.remove('bd-pressed'); });\n    endNumHold();", "classList.remove('bd-pressed'); });"],
-  o_slide: ['ohold', PV, '{ held = null; release(); } });', '{ held = null; } });', 'o_stops'],
-  o_hidden: ['ohold', PV, 'if (on && document.hidden) release();', '', 'o_stops']
+  o_slide: ['ohold', PV, '{ held = {}; release(); } });', '{ held = {}; } });', 'o_stops'],
+  o_hidden: ['ohold', PV, 'if (on && document.hidden) release();', '', 'o_stops'],
+  o_second: ['ohold', PV, 'held[e.pointerId] = e.target', 'held = {}; held[e.pointerId] = e.target'],
+  o_turned: ['oturn', PV, 'if (comp) shutComp();   //', '//'],
+  o_marked: ['oshort', PV, 'if (see && (q.bad || ALWAYS.indexOf(q.key) < 0)', 'if (see && (ALWAYS.indexOf(q.key) < 0)'],
+  o_paused: ['oshort', PV, "el.ctl.classList.add('pv-here'); again();", "el.ctl.classList.add('pv-here');", 'o_marked'],
+  o_first2: ['oshort', PV, "rank: q.bad ? q.rank : [0, 0, q.at || 0]", "rank: q.bad ? [0, 0, 1] : [0, 0, q.at || 0]", 'o_marked'],
+  o_short: ['oshort', PL, 'free: over && !big ?', 'free: 0 && !big ?'],
+  o_boxes: ['oshort', PV, 'Math.max(150, h - 48 - c.ctl)', 'Math.max(200, h - 48 - c.ctl)'],
+  o_more: ['oshort', PV, "!!comp && b.scrollHeight", "!comp && b.scrollHeight", 'o_boxes'],
+  o_feedword: ['oshort', PV, "G.querySelector('.pv-lab').appendChild(", '('],
+  o_homes: ['ohomes', PV, "otdt_approach: 'bdDtMargin', ", ''],
+  o_homes2: ['ohomes', PV, "hotwell_lvl_lo: '@condenser', ", '', 'o_homes'],
+  o_homes3: ['ohomes', PV, 'GHOME[id] || sheetIds()[id];', 'GHOME[id];', 'o_homes'],
+  o_blank: ['ohomes', PV, 'if (ids.length) reads4[k] =', 'reads4[k] =']
 };
 ['walkthrough', 'scenario', 'opener', 'start'].forEach(function (k) {   // each kind alone must bring the older layout
   BREAKS['g_' + k] = ['guided', AP, k === 'walkthrough' ? 'ins.free_play === false || ins.checklist ||' : k === 'start' ? '(startDef(latest) && !startHidden(latest))' : '!!(ui.scenario || ui.follow || lessonOn() || ins.free_play === false || ins.checklist || ins.scenario_id ||',
@@ -555,7 +568,7 @@ function longest() {   // every reading at its widest
     },
     /* ---- the overview prototype */
     oscreens: async function () {   // a part's own screen: the whole part in sight, each line level or square, on its own part and over no reading
-      var SZ = brk ? [[360, 640]] : [[360, 640], [393, 760]], cut = [], bad = [], n = 0;
+      var SZ = brk ? [[360, 640]] : [[360, 640], [393, 760], [375, 548]], cut = [], bad = [], n = 0;
       for (var i = 0; i < SZ.length; i++) for (var j = 0; j < 2; j++) {
         var p = await open(SZ[i][0], SZ[i][1], true, 'pwr2&phone=overview'), z = SZ[i].join('x') + ' '; await zone(p, ['Pressurizer', 'Steam generator and feed'][j]); await p.W(400);
         if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/o_screen' + j + '_' + SZ[i].join('x') + '.png' });
@@ -579,14 +592,14 @@ function longest() {   // every reading at its widest
       ok('o_vessel', !cut.length, 'overview: the pressurizer and the steam generator are whole on their own screens: ' + (cut.join('; ') || 'both')); ok('o_lines', !bad.length, 'overview: ' + n + ' readings round them, every line level or square, on its own part and over no reading: ' + (bad.slice(0, 5).join('; ') || 'all'));
     },
     otray: async function () {   // the control tray stands over no reading of the overview, and every key takes a thumb
-      var SZ = brk ? [[360, 640]] : [[360, 640], [390, 664], [393, 760], [430, 932]], bad = [], small = [], n = 0;
+      var SZ = brk ? [[360, 640]] : [[375, 548], [360, 640], [390, 664], [393, 760], [430, 932]], bad = [], small = [], n = 0;
       for (var i = 0; i < SZ.length; i++) {
         var p = await open(SZ[i][0], SZ[i][1], true, 'pwr2&phone=overview'), z = SZ[i].join('x') + ' ', K = ['Rods', 'Turbine', 'Boron'], up = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.pv-over .pv-read'), function (e) { return e.checkVisibility({ visibilityProperty: true }); }).length; }); await key(p, 'Controls');
         for (var j = 0; j < 3; j++) {
           await p.locator('.pv-tabs .pv-key', { hasText: K[j] }).tap(); await p.W(400); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/o_tray' + K[j] + '_' + SZ[i].join('x') + '.png' });
           var r = await p.evaluate(function (up) {
             var bad = [], small = [], B = function (e) { return e.getBoundingClientRect(); }, V = function (e) { return e.checkVisibility({ visibilityProperty: true }); }, t = B(document.querySelector('.pv-sheet.pv-tray')), bar = B(document.querySelector('.pv-bar')).top, R = [].filter.call(document.querySelectorAll('.pv-over .pv-read'), V), names = R.map(function (e) { return e.textContent; }).join(' ');
-            R.forEach(function (e) { if (!/^(Refuel|Volume|water|tank)$/.test(e.textContent) && B(e).bottom > t.top + 0.5) bad.push(e.textContent + ' ' + (B(e).bottom - t.top).toFixed(0) + ' px'); }); ['Output', 'Boron', 'Rods out', 'Hot', 'Cold', 'Flow', 'Steam', 'Feed'].forEach(function (x) { if (names.indexOf(x) < 0) bad.push(x + ' is gone'); });
+            R.forEach(function (e) { if (!/^(Refuel|Volume|water|tank)$/.test(e.textContent) && B(e).bottom > t.top + 0.5) bad.push(e.textContent + ' ' + (B(e).bottom - t.top).toFixed(0) + ' px'); }); ['Output', 'Boron', 'Rods out', 'Hot', 'Cold', 'Flow', 'Steam', 'Feed'].forEach(function (x) { if (innerHeight < 600 && /^(Cold|Flow)$/.test(x)) return; /* no room there: oshort asks for the button that names them */ if (names.indexOf(x) < 0) bad.push(x + ' is gone'); });
             var K = [].filter.call(document.querySelectorAll('.pv-tray button'), V); K.forEach(function (k) { var r = B(k); if (r.width < 43.9 || r.height < 43.9 || r.bottom > bar + 1) small.push(k.textContent + ' ' + r.width.toFixed(0) + 'x' + r.height.toFixed(0)); }); return { bad: bad, small: small, n: K.length };
           }, up); n += r.n; bad = bad.concat(r.bad.map(function (x) { return z + K[j] + ' ' + x; })); small = small.concat(r.small.map(function (x) { return z + x; }));
         } await p.context().close();
@@ -619,8 +632,76 @@ function longest() {   // every reading at its widest
       await down(); await p.W(700); a = await v(); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at[0] - 90, y: at[1] }] }); o.off = await still(); await lift(p);
       await down(); await p.W(700); await p.evaluate(function () { window.dispatchEvent(new Event('blur')); }); o.blur = await still(); await lift(p);
       await down(); await p.W(700); await p.evaluate(function () { Object.defineProperty(document, 'hidden', { value: true, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); delete document.hidden; }); o.hidden = await still(); await lift(p);
+      /* a second finger resting on the tray, on nothing: the first one still lets go when it slides off */
+      var rest = await p.evaluate(function () { var r = document.querySelector('.pv-tray .pv-tabs').getBoundingClientRect(); return { x: r.left + 20, y: r.bottom + 1, id: 2 }; }), one = { x: at[0], y: at[1], id: 1 };
+      await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [one] }); await p.W(300); await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [one, rest] }); await p.W(500); a = await v(); await p.W(400); o.both = await v() - a;
+      await p.cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: at[0] - 90, y: at[1], id: 1 }, rest] }); o.second = await still(); await lift(p);
+      ok('o_second', o.both > 0 && !o.second, 'overview: with a second finger resting on the tray the key still counts (' + o.both + ') and still stops when its own finger slides off (steps after: ' + o.second + ')');
       ok('o_step', o.tap === 1, 'overview: one press of the tray\'s plus is one step (' + o.tap + ')'); ok('o_faster', o.slow > 1 && o.fast > 3 * o.slow, 'overview: held, it speeds up (' + o.slow + ' steps in 0.7 s, later ' + o.fast + ')');
       ok('o_stops', !o.release && !o.off && !o.blur && !o.hidden, 'overview: it stops with the finger, off the key and off the page (steps after: release ' + o.release + ', slid off ' + o.off + ', focus lost ' + o.blur + ', page hidden ' + o.hidden + ')'); await p.context().close();
+    },
+    oturn: async function () {   // the phone turned on its side and back, or another plant state started, with something open: both arrangements work
+      var p = await open(360, 640, true, 'pwr2&phone=overview'), bad = [], see = function () { return p.evaluate(function () { var w = document.querySelector('.pwr-board-wrap'), r = w.getBoundingClientRect(); return { n: [].filter.call(document.querySelectorAll('.pwr-board-stage [data-item]'), function (e) { return e.checkVisibility({ opacityProperty: true, visibilityProperty: true }); }).length, cut: !!(w.style.clipPath || w.style.transform), in: document.querySelector('.app').classList.contains('pv-incomp'), on: RD.PhoneView.active() }; }); };
+      var up = (await see()).n; await p.setViewportSize({ width: 640, height: 360 }); await p.W(900); var side = (await see()).n; await p.setViewportSize({ width: 360, height: 640 }); await p.W(900);
+      var T = [['the pressurizer screen', 'Pressurizer'], ['the steam generator screen', 'Steam generator and feed'], ['a sheet', 'Auxiliary feed'], ['the tray', null, 'Controls'], ['the chart', null, 'Chart']];
+      for (var i = 0; i < T.length && !bad.length; i++) for (var j = 0; j < 2 && !bad.length; j++) {
+        if (T[i][1]) await zone(p, T[i][1]); else await key(p, T[i][2]); await p.W(400);
+        var on1 = await p.evaluate(function () { return !!(RD.PhoneView.open() || RD.PhoneView.panel() || document.querySelector('.pv-sheet.pv-tray')); }); if (!on1) bad.push(T[i][0] + ' did not open'); var a, nm = T[i][0] + (j ? ', another start' : ', turned');
+        if (!j) { await p.setViewportSize({ width: 640, height: 360 }); await p.W(900); a = await see(); if (a.on || a.n !== side || a.cut || a.in) bad.push(nm + ' on its side: ' + JSON.stringify(a) + ' for ' + side); await p.setViewportSize({ width: 360, height: 640 }); await p.W(900); }
+        else { await fresh(p, i % 2 ? '' : 'cold_shutdown'); await p.W(900); }
+        a = await see(); if (!a.on || a.n !== up || a.cut || a.in) bad.push(nm + ' upright: ' + JSON.stringify(a) + ' for ' + up);
+        if (await p.locator('.pv-sheet.pv-tray').count()) { await key(p, 'Controls'); await p.W(200); }
+        if (i < 2 && !j && !bad.length) { await zone(p, T[i][1]); await p.W(400); if (!(await p.locator('.pv-comp:not([hidden])').count())) bad.push(nm + ': the screen does not open again'); await p.locator('.pv-comp:not([hidden]) .pv-back').tap(); await p.W(300); }
+      }
+      ok('o_turned', up > 30 && side > 150 && !bad.length, 'overview: turned on its side and back, and restarted, with each screen, a sheet, the tray and the chart open, the whole drawing stands (' + up + ' parts upright, ' + side + ' on its side): ' + (bad.slice(0, 3).join('; ') || 'all')); await p.context().close();
+    },
+    oshort: async function () {   // small phones: nothing prints over another reading, a red reading under the tray is named, every key is in reach
+      var SZ = brk ? [[375, 548]] : [[375, 548], [360, 560], [320, 568]], over = [], mark = [], box = [], word = [];
+      for (var i = 0; i < SZ.length; i++) {
+        var p = await open(SZ[i][0], SZ[i][1], true, 'pwr2&phone=overview'), z = SZ[i].join('x') + ' ';
+        for (var j = 0; j < 2; j++) {
+          await zone(p, ['Pressurizer', 'Steam generator and feed'][j]); await p.W(400);
+          box = box.concat((await p.evaluate(function () { var bar = document.querySelector('.pv-bar').getBoundingClientRect().top, C = [].filter.call(document.querySelectorAll('.pv-cc'), function (e) { return e.checkVisibility(); }), o = C.filter(function (e) { return e.getBoundingClientRect().bottom > bar + 1; }).map(function (e) { return e.textContent + ' ' + (e.getBoundingClientRect().bottom - bar).toFixed(0) + ' px under the bar'; }); if (C.length < 4) o.push('only ' + C.length); return o; })).map(function (x) { return z + x; }));
+          if (j) { var W = function () { return p.evaluate(function () { var l = document.querySelector('.pv-cc:has([data-item="imrsgjmrjfg"]) .pv-lab'), t = l.querySelector('.bd-value'), k = document.querySelector('[data-item="imrsgjmrjfg"]').getBoundingClientRect(); return !t ? 'none' : t.checkVisibility() && t.getBoundingClientRect().bottom <= k.top + 1 ? l.textContent.trim() : 'hidden'; }); }, w1 = await W(); await p.locator('[data-item="imrsgjuh7l0"] button, button[data-item="imrsgjuh7l0"]').first().tap(); await p.W(900); var w2 = await W(); if (!/^Feed ?HOLDING$/.test(w1) || !/^Feed ?MANUAL$/.test(w2)) word.push(z + w1 + ', by hand ' + w2); }
+          await p.locator('.pv-comp:not([hidden]) .pv-back').tap(); await p.W(300);
+        }
+        await fresh(p); await p.W(600); await p.evaluate(function () { if (!RD.__dev.service().running) document.getElementById('playBtn').click(); }); await cmd(p, { action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }); await fast(p, 1);
+        for (var k = 0; k < 40 && !(await p.evaluate(function () { var s = RD.PwrBoard.lastSnapshot(); return s.instruments.porv_indicator === 'open' && s.alarms.some(function (a) { return a.id === 'rcp_trip' && a.state !== 'clear'; }); })); k++) await p.W(250); await pause(p);
+        if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/o_blackout_' + SZ[i].join('x') + '.png' });
+        over = over.concat((await p.evaluate(function () {
+          var R = [].filter.call(document.querySelectorAll('.pv-over .pv-read'), function (e) { return e.checkVisibility({ visibilityProperty: true }); }), out = [], w = function (e) { return [].map.call(e.querySelectorAll('i,b'), function (c) { var g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); }).filter(function (r) { return r.width; }); };
+          if (!R.some(function (e) { return /^Relief/.test(e.textContent); })) out.push('Relief is not shown');
+          R.forEach(function (e, i) { R.slice(i + 1).forEach(function (o) { if (w(e).some(function (a) { return w(o).some(function (q) { return Math.min(a.right, q.right) > Math.max(a.left, q.left) && Math.min(a.bottom, q.bottom) - Math.max(a.top, q.top) > 4; /* the letters stand 3 px inside these boxes */ }); })) out.push(e.textContent + ' over ' + o.textContent); }); }); return out;
+        })).map(function (x) { return z + x; }));
+        await key(p, 'Controls'); await p.W(400); if (process.env.PHONE_SHOTS) await p.screenshot({ path: process.env.PHONE_SHOTS + '/o_blacktray_' + SZ[i].join('x') + '.png' });
+        var m = await p.evaluate(function () { var m = document.querySelector('.pv-tmark'), u = [].filter.call(document.querySelectorAll('.pv-over .pv-read'), function (e) { return e.checkVisibility({ visibilityProperty: true }) && e.getBoundingClientRect().bottom > document.querySelector('.pv-tray').getBoundingClientRect().top + 0.5; }).length; return [u ? u + ' cut by the tray' : m.hidden ? '' : m.textContent, m.classList.contains('pv-red')]; }); if (!/^Flow \+\d/.test(m[0]) || !m[1]) mark.push(z + '"' + m[0] + '"' + (m[1] ? '' : ' not red'));
+        else { await p.locator('.pv-tmark').tap(); await p.W(300); var o = await p.evaluate(function () { return RD.PhoneView.open(); }); if (o !== 'pumps') mark.push(z + 'opens ' + o); }
+        await p.context().close();
+      }
+      p = await open(360, 500, true, 'pwr2&phone=overview'); await zone(p, 'Pressurizer'); await p.W(400);   // shorter still: the keys scroll, and say so
+      var q = await p.evaluate(async function () { var S = document.querySelector('.pv-sheet'), b = S.querySelector('.pv-sbody'), a = getComputedStyle(S, '::after').content; b.scrollTop = 999; await new Promise(function (d) { setTimeout(d, 200); }); var l = [].filter.call(document.querySelectorAll('.pv-cc'), function (e) { return e.checkVisibility(); }).pop().getBoundingClientRect(); return [a, getComputedStyle(S, '::after').content, l.bottom <= document.querySelector('.pv-bar').getBoundingClientRect().top + 1]; });
+      if (!/More below/.test(q[0]) || q[1] !== 'none' || !q[2]) box.push('360x500 ' + JSON.stringify(q)); await p.context().close();
+      ok('o_short', !over.length, 'overview, small phones in a blackout: no reading prints over another: ' + (over.slice(0, 4).join('; ') || SZ.length + ' sizes')); ok('o_marked', !mark.length, 'overview, small phones in a blackout: the button over the tray names the red flow under it, ahead of what is only running, and opens the coolant pumps: ' + (mark.join('; ') || 'all'));
+      ok('o_boxes', !box.length, 'overview, small phones: every key of both screens stands above the bottom bar; where they scroll, "More below" says so: ' + (box.slice(0, 4).join('; ') || 'all')); ok('o_feedword', !word.length, 'overview: the feed controller\'s word stands beside "Feed" (HOLDING, then MANUAL): ' + (word.join('; ') || 'all'));
+    },
+    ohomes: async function () {   // every alarm of the running plant is named by the attention button, or is declared here with the reason
+      var NONE = { subcooling_low: 'its gauge is always in sight', subcooling_lost: 'its gauge is always in sight', cooldown_rate_high: 'names no one part', heatup_rate_high: 'names no one part', reactor_trip: 'the SCRAM button on the bottom bar says SCRAMMED', sbo: 'no part of its own; the coolant pumps and every system that lost power are named' };
+      var MUST = { otdt_approach: 'Nuclear instruments', opdt_approach: 'Nuclear instruments', hi_flux_shutdown: 'Nuclear instruments', sr_high_flux: 'Nuclear instruments', msiv_closed: 'Steam valves', rhr_not_aligned: 'Cooldown system (RHR)', hotwell_lvl_lo: 'Condenser and cooling', hotwell_lvl_hi: 'Condenser and cooling', cst_lvl_lo: 'Auxiliary feed', hpi_active: 'Emergency injection' };
+      var p = await open(360, 640, true, 'pwr2&phone=overview'); await pause(p);
+      var r = await p.evaluate(async function (A) {
+        var NONE = A[0], MUST = A[1], T = RD.__dev.service().layer.config.alarms, bad = [], n = 0, skip = [], real = Date.now, off = 0, S = JSON.stringify(RD.PwrBoard.lastSnapshot()), m = document.querySelector('.pv-shead .pv-mark'), d = RD.PwrBoardDriver, deps = d.readoutDeps, blank; Date.now = function () { return real() + off; };
+        function say(id, pr) { var s = JSON.parse(S); s.alarms = id ? [{ id: id, priority: pr, state: 'active_unacknowledged' }] : []; RD.PhoneView.tick(s); return m.hidden ? '' : m.textContent; }
+        RD.PhoneView.openSheet('cooldown'); say(); d.readoutDeps = function () { return []; }; blank = [say('charging_high', 'caution')]; d.readoutDeps = deps; blank.push(say('charging_high', 'caution'));   // its reading was blank when the alarm came in
+        d.readoutDeps = function () { return []; }; Object.keys(MUST).forEach(function (i) { var x = say(i, 'warning'); if (MUST[i] !== 'Cooldown system (RHR)' && x.replace(/ \+.*/, '') !== MUST[i]) bad.push(i + ' with its reading blank names "' + x + '"'); off += 61000; say(); }); d.readoutDeps = deps;
+        T.forEach(function (a) {
+          if (a.priority === 'status') { skip.push(a.id); return; } var got = [];
+          ['containment', 'charging'].forEach(function (k) { RD.PhoneView.openSheet(k); off += 61000; say(); off += 61000; var was = say(); if (was) bad.push('"' + was + '" before ' + a.id); var x = say(a.id, a.priority); if (x) got.push(x); });
+          if (NONE[a.id]) { skip.push(a.id); if (got.length) bad.push(a.id + ' is declared, yet named ' + got[0]); } else { n++; if (!got.length || (MUST[a.id] && got[0] !== MUST[a.id])) bad.push(a.id + ' names "' + (got[0] || 'nothing') + '"'); }
+        });
+        Object.keys(NONE).concat(Object.keys(MUST)).forEach(function (i) { if (!T.some(function (a) { return a.id === i; })) bad.push(i + ' is not in the table'); }); Date.now = real; return { bad: bad, n: n, skip: skip, blank: blank, all: T.length };
+      }, [NONE, MUST]);
+      ok('o_homes', r.n > 40 && r.n + r.skip.length === r.all && !r.bad.length, 'overview: ' + r.n + ' of the plant\'s ' + r.all + ' alarms are named by the attention button, ' + r.skip.length + ' declared (' + Object.keys(NONE).length + ' with a reason, the rest status messages): ' + (r.bad.slice(0, 6).join('; ') || 'all'));
+      ok('o_blank', !r.blank[0] && /Charging/.test(r.blank[1]), 'overview: an alarm whose reading was blank at first is named once the reading is back ("' + r.blank.join('", then "') + '")'); await p.context().close();
     },
     others: async function () {
       var p = await open(393, 760, true, 'pwr_simple'), n = await p.evaluate(function () { return new Promise(function (d) { var n = 0, o = new MutationObserver(function (l) { l.forEach(function (m) { n += m.addedNodes.length; }); }); o.observe(document.getElementById('viewArea'), { childList: true }); setTimeout(function () { o.disconnect(); d(n); }, 3000); }); });

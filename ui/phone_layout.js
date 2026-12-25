@@ -143,11 +143,11 @@
     L.read('imsgsup', 'Refuel', 357, wm, 'c n'); L.read('imsgsup', 'water', 357, wm, 'c n', '', 14); L.read('imsgsup', 'Volume', 511, vm, 'c n'); L.read('imsgsup', 'tank', 511, vm, 'c n', '', 14);
     L.read('imrr4g29a7c', 'Cold', 325, Y(12), 's'); L.read('injWord', 'Injection', 325, Y(66), 's'); L.read('rhrWord', 'Cooldown', 214, Y(162), 's');
     var fl = o.over ? Math.min(Y(48), cold + 43) : Y(48);   /* the overview: clear of the control tray */ L.read('imsgteavgid', 'Flow', 474, fl, 's'); L.read('imsgti1p0rm', 'Charging', 477, Y(100), 's'); L.read('letdown', 'Letdown', 579, Y(64), 's');
-    var t = pz.p['pressure-tap'], rxl = L.at[TANK].x + 66, right = 308 + 58 * o.ps + 4;
-    L.read('ims2jf7fv7m', 'Relief', rxl, t[1] - (o.stack ? 87 : 78), 's', 'plain'); L.read('imrsgch20pv', 'Tailpipe', rxl, t[1] - (o.stack ? 24 : 19), 's');
+    var t = pz.p['pressure-tap'], rxl = L.at[TANK].x + 66, low = Math.max(0, (o.free || 0) - t[1] + 78),   /* low: on a short screen this column starts lower, clear of the feed flow */ right = 308 + 58 * o.ps + 4;
+    L.read('ims2jf7fv7m', 'Relief', rxl, t[1] - (o.stack ? 87 : 78 - low), 's', 'plain'); L.read('imrsgch20pv', 'Tailpipe', rxl, t[1] - (o.stack ? 24 : 19 - low), 's');
     L.read('block', 'Block', t[0] - 63, t[1] - 96); L.lead('block', BLOCK, [t[0] - 36, t[1] - 68], [t[0] - 36, t[1] - 30], [t[0] - 14, t[1] - 30]);
     // a line from a reading to its part, where the part is not beside it
-    var px = pz.x + 50 * o.ps, wall = px + 30 * o.ps, sv = L.at.bdSafetyValve, ax = (sv.p.out[0] + L.at[TANK].x) / 2, big = o.stack, y1 = t[1] + (big ? 32 : 40), dy = big ? (hot - 46 - y1) / 4 : 28, at = big ? 8 : 14;
+    var px = pz.x + 50 * o.ps, wall = px + 30 * o.ps, sv = L.at.bdSafetyValve, ax = (sv.p.out[0] + L.at[TANK].x) / 2, big = o.stack, y1 = t[1] + (big ? 32 : 40 + low), dy = big ? (hot - 46 - y1) / 4 : low ? Math.min(28, (hot - 38 - 13 / o.k - y1) / 3) : 28, at = big ? 8 : 14;
     [['bdSafetyStatus', 'Safety', 'plain'], ['imsgt6qmdgx', 'Spray'], ['ims5gq44zgr', 'Temp'], ['ims5gprvl7n', 'Heaters']].forEach(function (q, i) {
       var y = y1 + i * dy, m = y + at, end = [[[ax, m], [ax, sv.p['in'][1] - 3], [sv.p['in'][0] + 2, sv.p['in'][1] - 14]], [[wall - 4, m], [px + 4, t[1] + 26]], [[wall - 12, m]], [[wall - 2, m], [px + 14, pz.p.surge[1] - 50 * o.ps]]][i];
       L.read(q[0], q[1], right, y, big ? 's' : '', q[2]); L.lead.apply(null, [q[0], i ? 'pressurizer' : 'bdSafetyValve', [right - 3, m]].concat(end));
@@ -159,11 +159,11 @@
    * mirror them so the SG pipes come in from their right?"): steam rises straight from the steam generator, runs left through the valves
    * and the turbine, and feedwater comes back along the bottom of the hall. The two cross once, over the steam generator, because the
    * steam leaves its top and the feedwater nozzle is on its right side; auxiliary feed joins that line (as on the desktop), and comes from below. */
-  function build(H, over) {
+  function build(H, over, k) {   // k: px in a board unit across the screen's width; a screen too short for the least height gets less
     var Hm = 880, L = sheet(), e = Math.max(0, H - Hm), W = 680, D = Math.max(H, Hm), z = e / 230, y0 = 42 + Math.round(e * 0.03), ts = 1.12 + 0.2 * z, c = y0 + 76 + 34 * z, cs = 1 + 0.2 * z, fy = Math.round(c + 126 + 30 * z), big = z > 0.55;
     var rs = 1.08 + 0.08 * z, ss = big ? 0.94 + 0.2 * z : 0.94, hot = Math.round(Hm - 288 + e * 0.72) - (over ? 18 : 0), at = L.at;
     L.bounds = { x: 0, y: 0, w: W, h: D };
-    var p = primary(L, { hot: hot, H: D, rs: rs, ss: ss, ps: big ? 0.82 + 0.38 * z : 0.82, stack: big, over: over, sgx: W - 32 - 154 * ss }), Y = p.Y, up = at.steamGenerator.p['steam-out'][0];
+    var p = primary(L, { hot: hot, H: D, rs: rs, ss: ss, ps: big ? 0.82 + 0.38 * z : 0.82, stack: big, over: over, k: k = (k || 0.53) * Math.min(1, H / Hm), free: over && !big ? fy + 5 + (k < 0.5 ? 25 : 26) / k : 0, sgx: W - 32 - 154 * ss }), Y = p.Y, up = at.steamGenerator.p['steam-out'][0];
     // the hall, right to left
     var v = Math.round(up - 587);
     L.tee(T_ADV, v + 562, y0, 'up', 22); L.art(ADV, v + 562 - 24 * 0.85, y0 - 11 - 36 * 0.85, 0.85); L.valve(MSIV, v + 518, y0, 56, 'h', { flip: true }); L.tee(T_DUMP, v + 474, y0, 'down', 22); L.valve(GOV, v + 384, y0, 56, 'h', { flip: true });

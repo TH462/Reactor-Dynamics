@@ -173,6 +173,10 @@ html.pv-on .manual-content { min-height: 0; padding: 16px; overflow-wrap: break-
 .app.pv.pv-incomp .pv-sheet { max-height: none !important; border-radius: 0; box-shadow: none; padding: 6px 8px 0; transition: none; } .pv-incomp .pv-shead, .pv-incomp .pv-sheet .pv-inline { display: none; } .pv-incomp .pv-sbody { padding: 0; }
 .pv-cgrid { display: none; } .pv-incomp .pv-cgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; align-items: end; } .pv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pv-cc .pv-lab { font-size: 12px; line-height: 15px; } .pv-cc .pv-cells { gap: 5px; }
 .app.pv .pv-cc .bd-btn { font-size: 11.5px !important; letter-spacing: -.03em !important; padding: 0 !important; } .pv-incomp .pv-group > .pv-row { display: none; }
+@media (max-height: 600px) { .pv-ov .pv-read { line-height: 13px; } .pv-ov .pv-read i, .pv-ov .pv-read u { line-height: 11.5px; } }
+/* the feed controller's word beside the name of its keys; the line that says there are more keys below */
+.pv-incomp .pv-cc .pv-lab .pv-tile { display: inline-block; vertical-align: top; height: 15px !important; padding: 0; margin-left: 8px; } .app.pv .pv-cc .pv-lab .bd-value { font: 600 13px/15px var(--pv-font) !important; }
+.pv-incomp .pv-below::after { content: 'More below ↓'; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; font: 600 12.5px/26px var(--pv-font); text-align: center; color: #cfe6ff; background: linear-gradient(#0d151c00, #0d151c 45%); pointer-events: none; }
 /* the control tray */
 .pv-ov .pv-bar { grid-template-columns: 1.15fr repeat(4, minmax(0, 1fr)); gap: 5px; padding-left: 5px; padding-right: 5px; } .pv-ov .pv-bar .pv-key { font-size: 13px; letter-spacing: -.02em; min-width: 0; }
 .pv-here { background: #1c4f9c !important; border-color: #4a94f0 !important; color: #fff !important; }

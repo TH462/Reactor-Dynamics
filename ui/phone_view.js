@@ -121,7 +121,7 @@
     var L = RD.PhoneLayout, w = window.innerWidth, probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
     var safe = probe.offsetHeight; document.body.removeChild(probe);
     var at = w + 'x' + window.innerHeight, h = fit && fit.at === at ? fit.h : (window.innerHeight - safe - 157) / (w / L.width);   // 157: the clock's row, the gauges and the bottom bar
-    lay = L.build(h, over); BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; ZONES = lay.zones; TAGS = []; CARDS = []; LINES = []; drawExtra();
+    lay = L.build(h, over, w / L.width); BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; ZONES = lay.zones; TAGS = []; CARDS = []; LINES = []; drawExtra();
     READS.forEach(function (q) { q.key = q[0]; if (WORDS[q[0]]) q[0] = WORDS[q[0]]; });
   }
   /* The height above is worked out before the page is there. If the diagram got another (a safe area the browser named late), build once more for it. */
@@ -162,7 +162,7 @@
     acc: function (s) { var o = reading('imrpq0n2ujv', s); return o && { text: o.text, unit: '%', color: o.color }; },
     letdown: function (s) { return reading('imsgti0gnpf', s); } };
   /* the tile whose alarm mark such a reading takes */
-  var MARK = { surWord: 'imro6qsncb9', injWord: 'ims3w1cb6jc', acc: 'imrpq0n2ujv', letdown: 'imsgti0gnpf', adv: 'bdAdvPct', block: 'bdVlvBlock' };
+  var MARK = { surWord: 'imro6qsncb9', injWord: 'ims3w1cb6jc', acc: 'imrpq0n2ujv', letdown: 'imsgti0gnpf', adv: 'bdAdvPct', block: 'bdVlvBlock', rhrWord: 'ims3wg27iif' };
   function $(id) { return document.getElementById(id); }
   function app() { return document.querySelector('.app'); }
   function drv() { return RD.PwrBoardDriver; }
@@ -237,6 +237,7 @@
   function release() { if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); }   // a held rod button lets go
   function teardown() {
     if (on) release();
+    if (comp) shutComp();   // kept, it hid every part of the next drawing: a phone turned on its side was empty (2026-12-25)
     if (obs) { obs.disconnect(); obs = null; }
     if (ro) { ro.disconnect(); ro = null; }
     Object.keys(el).forEach(function (k) { if (el[k] && el[k].parentNode && el[k].nodeType === 1) el[k].parentNode.removeChild(el[k]); });
@@ -349,16 +350,20 @@
   /* WHAT NEEDS ATTENTION FIRST. (1) The alarm table's own priority: critical, warning, caution; a figure the board reddens with no alarm of its
    * own counts as a warning, an amber one as a caution. (2) Of two alike, the one on a quantity that trips the reactor or starts safety
    * injection (the running plant's published trip list) in the direction of its alarm. (3) Of two still alike, the newer. An alarm belongs to
-   * the readings that show its instrument (the board's own answer, readoutDeps); one whose instrument no reading shows is placed here. */
+   * the readings that show its instrument (the board's own answer, readoutDeps); one whose instrument no reading shows, or not in every
+   * state of the plant, is placed here: on a reading, or with @ on a sheet. verify_phone_ui.js (o_homes) goes through the plant's whole alarm table. */
   var PRIO = { critical: 3, warning: 2, caution: 1 }, PLACE = { rcp_trip: 'imsgteavgid', rcp_cavitation: 'imsgteavgid', pzr_heaters_shed: 'ims5gprvl7n', pzr_level_low: 'ims2immon9z', pzr_level_dev_low: 'ims2immon9z',
-    pzr_level_dev_high: 'ims2immon9z', rod_limit_approach: 'imrpk4pjcpd', rod_limit: 'imrpk4pjcpd', rod_max_travel: 'imrpk4pjcpd', ctmt_h2_hi: 'bdCtmtPress', ctmt_h2_burn: 'bdCtmtPress', prt_temp_hi: 'imrsgch20pv' };
+    pzr_level_dev_high: 'ims2immon9z', rod_limit_approach: 'imrpk4pjcpd', rod_limit: 'imrpk4pjcpd', rod_max_travel: 'imrpk4pjcpd', ctmt_h2_hi: 'bdCtmtPress', ctmt_h2_burn: 'bdCtmtPress', prt_temp_hi: 'imrsgch20pv',
+    otdt_approach: 'bdDtMargin', opdt_approach: 'bdDtMargin', sr_high_flux: 'imro6qutiht', hi_flux_shutdown: 'imro6qutiht', msiv_closed: 'bdVlvMsiv', rhr_not_aligned: 'rhrWord', hpi_active: 'injWord', accum_aligned: 'imrpq0n2ujv',
+    turbine_trip: 'imrppeh5hkb', load_imbalance: 'ims2imn1nny', hotwell_lvl_lo: '@condenser', hotwell_lvl_hi: '@condenser', cst_lvl_lo: '@aux' };
   var GHOME = { ims2immsvn6: 'pressurizer', ims2immon9z: 'pressurizer', ims2imn1nny: 'sg', imrzl4b7g9m: 'rods', ims2immk7ks: 'rods' };   // a gauge's alarm, and where its quantity is controlled
   function troubles(s) {   // reading id -> [priority, protects, since]
     var P = ctx.protection && ctx.protection(), rows = {}, trips = ((s.rps_state || {}).trip_setpoints) || [], out = {}, live = {}, mode = (s.instruments || {}).plant_mode;
     ((P && P.alarms) || []).forEach(function (a) { rows[a.id] = a; });
     (s.alarms || []).forEach(function (a) {
       var w = rows[a.id], p = a.state !== 'clear' && PRIO[a.priority]; if (!p || !w || w.instrument === 'tavg_rate') return;   // the rate alarms name no one part
-      live[a.id] = since[a.id] = since[a.id] || Date.now(); var k = w.instrument + mode, ids = PLACE[a.id] ? [PLACE[a.id]] : reads4[k] || (reads4[k] = drv().readoutDeps(w.instrument, s));
+      live[a.id] = since[a.id] = since[a.id] || Date.now(); var k = w.instrument + mode, ids = PLACE[a.id] ? [PLACE[a.id]] : reads4[k] || drv().readoutDeps(w.instrument, s); if (ids.length) reads4[k] = PLACE[a.id] ? reads4[k] : ids;   // an empty answer is asked again: a reading can be blank when its alarm comes in
+     
       var r = [p, trips.some(function (x) { return x.instrument === w.instrument && x.direction === w.direction; }) ? 1 : 0, since[a.id]]; ids.forEach(function (i) { if (!out[i] || worse(r, out[i]) < 0) out[i] = r; });
     });
     Object.keys(since).forEach(function (i) { if (!live[i]) delete since[i]; }); return out;
@@ -366,6 +371,7 @@
   function worse(a, b) { return b[0] - a[0] || b[1] - a[1] || b[2] - a[2]; }
   function pointed(q) { return !!q.src && (/ckl-(step|watch|check)-glow/.test(q.src.className) || !!q.src.querySelector('[class*="-glow"]')); }
   function valueOf(q, s) { return typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5]); }
+  function placeOf(id) { var k = id.charAt(0) === '@' ? id.slice(1) : GHOME[id] || sheetIds()[id]; return !k || /^g_/.test(k) ? null : screenOf(k) || k; }   // an alarm's home where no reading on the drawing has it
   function home(q) { var k = sheetIds()[MARK[q.key] || q.key]; return screenOf(k) || k; }
   function reveals(s) {
     var now = Date.now(), away = [], cover = tray && !open && !panel ? el.sheet.getBoundingClientRect().top : null, T = troubles(s);
@@ -376,10 +382,10 @@
       if (b || (USED[q.key] && USED[q.key](s)) || pointed(q)) q.at = now;
       var see = ALWAYS.indexOf(q.key) >= 0 || (q.at && now - q.at < HOLD); if (see !== q.see) { q.see = see; q.el.classList.toggle('pv-off', !see); [].forEach.call(el.leads.querySelectorAll('[data-of="' + q.key + '"]'), function (l) { l.classList.toggle('pv-off', !see); }); }
       var it = { home: home(q), name: q[1], bad: q.bad || 0, rank: q.bad ? q.rank : [0, 0, q.at || 0] };
-      if (cover !== null) { if (see && ALWAYS.indexOf(q.key) < 0 && q.el.getBoundingClientRect().bottom > cover) away.push(it); }   // under the tray: running is enough
+      if (cover !== null) { if (see && (q.bad || ALWAYS.indexOf(q.key) < 0) && q.el.getBoundingClientRect().bottom > cover) away.push(it); }   // under the tray: running is enough, unless it always stands there
       else if (q.bad && it.home && it.home !== (comp || open)) away.push(it);
     });
-    if (cover === null) Object.keys(GHOME).forEach(function (g) { var t = T[g], h = screenOf(GHOME[g]) || GHOME[g]; if (t && h !== (comp || open)) away.push({ home: h, bad: t[0] === 3 ? 2 : 1, rank: t }); });
+    if (cover === null) Object.keys(T).forEach(function (g) { var t = T[g], h = placeOf(g); if (h && h !== (comp || open)) away.push({ home: h, bad: t[0] === 3 ? 2 : 1, rank: t }); });
     READS.forEach(function (q) {   // a reading the tray cuts through is hidden whole; its marker stands for it
       var u = cover !== null && q.el.getBoundingClientRect().bottom > cover; if (u === !!q.under) return; q.under = u;
       [q.el].concat([].slice.call(el.leads.querySelectorAll('[data-of="' + q.key + '"]'))).forEach(function (x) { x.classList.toggle('pv-under', u); });
@@ -403,18 +409,20 @@
     [['imro8rmka2y', 'Load'], ['bdLoadRate', 'Rate'], ['imrpk6qzjq8', 'Control rods'], ['imrpk8169ds', 'Speed'], ['imrpq29jo7t', 'Boron target']].forEach(function (x) {
       var w = el.sheet.querySelector('[data-item="' + x[0] + '"]').closest('.pv-row'), l = w.querySelector('.pv-lab'); w.classList.add('pv-t'); if (!l) { l = w.insertBefore(mk('div', 'pv-lab pv-tonly', x[1]), w.firstChild); } w.setAttribute('data-t', x[1]);
     });
-    /* Every key that acts while it is held (the rods, and the steps of a number box, which the board speeds up): a finger that slides off lets go. */
-    var held = null; el.sheet.addEventListener('pointerdown', function (e) { held = e.target.closest('.bd-num-steps button, [data-item="imrpk6qzjq8"] button, [data-item="imrpk79mwng"] button, [data-item="imrpnyaxsb3"] button, [data-item="imrpnyf37ju"] button'); }, true);
+    /* Every key that acts while it is held (the rods, and the steps of a number box, which the board speeds up): a finger that slides off lets go. Each finger has its own key: a second one resting on the tray does not take the first one's place. */
+    var held = {}; el.sheet.addEventListener('pointerdown', function (e) { held[e.pointerId] = e.target.closest('.bd-num-steps button, [data-item="imrpk6qzjq8"] button, [data-item="imrpk79mwng"] button, [data-item="imrpnyaxsb3"] button, [data-item="imrpnyf37ju"] button'); }, true);
     el.sheet.addEventListener('contextmenu', function (e) { if (e.target.closest('button')) e.preventDefault(); });
-    el.sheet.addEventListener('pointermove', function (e) { if (!held) return; var r = held.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { held = null; release(); } });
-    ['pointerup', 'pointercancel'].forEach(function (n) { el.sheet.addEventListener(n, function () { held = null; }); });
+    el.sheet.addEventListener('pointermove', function (e) { var k = held[e.pointerId]; if (!k) return; var r = k.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { held = {}; release(); } });
+    ['pointerup', 'pointercancel'].forEach(function (n) { el.sheet.addEventListener(n, function (e) { delete held[e.pointerId]; }); });
     el.trayMark = marker(); el.trayMark.classList.add('pv-tmark'); app().appendChild(el.trayMark); if (tray) showTray(tray);
   }
   function showTray(k) {
     if (tray !== k) release(); tray = last = k; Object.keys(sheets).forEach(function (n) { sheets[n].el.hidden = n !== k; }); el.sheet.classList.add('on', 'pv-tray');
-    Object.keys(TRAY).forEach(function (n) { el.tabs[n].classList.toggle('pv-here', n === k); el.tabs[n].setAttribute('aria-pressed', String(n === k)); }); el.ctl.classList.add('pv-here');
+    Object.keys(TRAY).forEach(function (n) { el.tabs[n].classList.toggle('pv-here', n === k); el.tabs[n].setAttribute('aria-pressed', String(n === k)); }); el.ctl.classList.add('pv-here'); again();
   }
-  function hideTray() { release(); tray = null; el.sheet.classList.remove('on', 'pv-tray'); el.ctl.classList.remove('pv-here'); if (RD.PwrBoard.lastSnapshot()) reveals(RD.PwrBoard.lastSnapshot()); }
+  function hideTray() { release(); tray = null; el.sheet.classList.remove('on', 'pv-tray'); el.ctl.classList.remove('pv-here'); again(); }
+  /* While the clock stands no snapshot comes, so what is covered and what needs attention are worked out again at every open and close. */
+  function again() { var s = RD.PwrBoard.lastSnapshot(); if (on && over && el.marks && s) reveals(s); }
   function marker() { var m = btn('pv-key pv-mark', ' ', function () { var k = m.to; setPanel(null); closeSheet(); if (screenOf(k)) openComp(screenOf(k)); else openSheet(k); }); m.hidden = true; el.marks.push(m); return m; }
 
   /* A component's own screen: the drawing itself is enlarged on that part and everything else on it is hidden, so the art, its water and its
@@ -439,30 +447,34 @@
     cell(P, 'Pressure setting', ['imrsg8b7b9o']); P.appendChild(two); cell(two, 'Relief valve', ['bdVlvPorv']); cell(two, 'Block valve', ['bdVlvBlock']);
     cell(P, 'Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']); cell(P, 'Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']); cell(P, '', ['imro96mj15p']); cell(P, '', ['imro929i738']);
     cell(G, 'Feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0']); cell(G, 'Feed rate', ['imro8xhy2me']); cell(G, 'After a feed isolation', ['bdMfwRestore']); cell(G, 'Condensate polisher', ['imrqrouhrdr']);
+    G.querySelector('.pv-lab').appendChild(el.sheet.querySelector('[data-item="ims89lnqmip"]'));   // the feed controller's own word: HOLDING, MANUAL, OFF, ISOLATED, NO FLOW
+    el.sheet.querySelector('.pv-sbody').addEventListener('scroll', below);
     function grid(k) { var g = mk('div', 'pv-cgrid'); sheets[k].el.appendChild(g); return g; }
     function cell(to, name, ids) {
       var c = mk('div', 'pv-cc'), z = mk('div', 'pv-cells'); if (name) c.appendChild(mk('div', 'pv-lab', name)); z.style.gridTemplateColumns = 'repeat(' + ids.length + ', minmax(0, 1fr))'; c.appendChild(z); to.appendChild(c);
       ids.forEach(function (i) { var t = el.sheet.querySelector('[data-item="' + i + '"]'), old = t.closest('.pv-row'); z.appendChild(t); if (old && !old.querySelector('.pv-tile')) old.parentNode.removeChild(old); });
     }
   }
+  /* Keys that do not all fit scroll, and a line at the bottom says so until the last one is in sight. */
+  function below() { var b = el.sheet.querySelector('.pv-sbody'); el.sheet.classList.toggle('pv-below', !!comp && b.scrollHeight - b.clientHeight - b.scrollTop > 4); }
   function openComp(k) {
     setPanel(null); openSheet(k); comp = k; app().classList.add('pv-incomp'); comps[k].root.hidden = false; var c = lay.screens[k], st = document.querySelector('.pwr-board-stage');
     [].forEach.call(st.querySelectorAll('[data-item],[data-pipe]'), function (e) { e.classList.toggle('pv-keep', c.keep.indexOf(e.getAttribute('data-item') || e.getAttribute('data-pipe')) >= 0); });
     if (RD.PwrBoard.lastSnapshot()) tick(RD.PwrBoard.lastSnapshot()); placeComp();
   }
   function shutComp() {
-    comps[comp].root.hidden = true; comp = null; app().classList.remove('pv-incomp'); el.sheet.style.top = ''; var w = document.querySelector('.pwr-board-wrap'); w.style.transform = w.style.clipPath = w.style.transformOrigin = '';
+    comps[comp].root.hidden = true; comp = null; app().classList.remove('pv-incomp'); el.sheet.style.top = ''; el.sheet.classList.remove('pv-below'); var w = document.querySelector('.pwr-board-wrap'); w.style.transform = w.style.clipPath = w.style.transformOrigin = '';
   }
   /* The part's piece of the drawing as large as the room above the keys and between the two columns of readings lets it be. Each reading stands
    * level with its point on the drawing, so its line runs straight; where two would touch, they move apart and a line takes one square step. */
   function placeComp() {
     var wrap = document.querySelector('.pwr-board-wrap'), c = lay.screens[comp], C = comps[comp], w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h), ox = (w - BOUNDS.w * k) / 2, oy = (h - BOUNDS.h * k) / 2, GAP = 14;
-    wrap.style.transform = ''; var top = wrap.getBoundingClientRect().top, B = c.box, H = Math.max(200, h - 48 - c.ctl), side = { l: 62, r: 62 };
+    wrap.style.transform = ''; var top = wrap.getBoundingClientRect().top, B = c.box, H = Math.max(150, h - 48 - c.ctl), side = { l: 62, r: 62 };
     C.reads.forEach(function (q) { side[q.d.side] = Math.max(side[q.d.side], q.el.firstChild.offsetWidth); });
     var room = w - 12 - side.l - side.r - 2 * GAP, z = Math.min((H - 6) / (B[3] * k), room / (B[2] * k)), dw = B[2] * k * z, gap = GAP + Math.min(12, (room - dw) / 2), y0 = 48 + (H - B[3] * k * z) / 2, x0 = (w - dw - side.l - side.r - 2 * gap) / 2 + side.l + gap;
     var l = ox + B[0] * k, t = oy + B[1] * k; wrap.style.transformOrigin = '0 0'; wrap.style.transform = 'translate(' + (x0 - l * z).toFixed(1) + 'px,' + (y0 - t * z).toFixed(1) + 'px) scale(' + z.toFixed(4) + ')';
     wrap.style.clipPath = 'inset(' + t.toFixed(1) + 'px ' + (w - l - B[2] * k).toFixed(1) + 'px ' + (h - t - B[3] * k).toFixed(1) + 'px ' + l.toFixed(1) + 'px)';
-    C.root.style.top = top + 'px'; C.root.style.height = (48 + H) + 'px'; el.sheet.style.top = (top + 48 + H) + 'px';
+    C.root.style.top = top + 'px'; C.root.style.height = (48 + H) + 'px'; el.sheet.style.top = (top + 48 + H) + 'px'; below();
     function rect(id) { return tile(id).getBoundingClientRect(); }
     function inside(id, v) { var g = tile(id).querySelector('svg[viewBox]'), m = g.getScreenCTM(); return [m.a * v[0] + m.e, m.d * v[1] + m.f - top]; }
     C.reads.forEach(function (q) {   // the points on the drawing, from the drawing as it now stands
@@ -571,7 +583,7 @@
     Object.keys(sheets).forEach(function (n) { sheets[n].el.hidden = n !== k; });
     el.stitle.textContent = s.title; open = k; el.sheet.classList.add('on');
     el.sheet.querySelector('.pv-sbody').scrollTop = 0;
-    from0 = from || null; reveal();
+    from0 = from || null; reveal(); again();
   }
   /* The machine you tapped stays in view: the sheet is no taller than the room the machine leaves, and the diagram moves up once,
    * just far enough that the machine is not under the sheet. */
@@ -589,10 +601,10 @@
   function closeSheet() {
     if (comp) shutComp();
     if (!open) return; open = null; from0 = null; el.sheet.classList.remove('on'); if (tray) showTray(tray);
-    var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = '';
+    var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = ''; again();
   }
   var PANELS = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
-  function togglePanel(p) { if (panel === p) setPanel(null); else { closeSheet(); setPanel(p); } }
+  function togglePanel(p) { if (panel === p) setPanel(null); else { closeSheet(); setPanel(p); } again(); }
   function setPanel(p) {
     var a = app(); if (!a) return;
     if (panel) a.classList.remove('pv-p', 'pv-p-' + panel);
