@@ -114,14 +114,6 @@
       desc: 'The home-page link (index.html) to the experimental neutron lab at /lab/.',
       soon: 'The Atomic Sandbox, an experimental neutron lab, is in review and is not yet linked from the home page.',
     },
-    /* The HOME-PAGE card for the Simplified PWR (#950 Phase 1b, 2026-12-16): PREVIEW until the owner has
-     * played it (coordinator's pick). Only the card is gated; ?engine=pwr_simple boots on every channel. */
-    simple_pwr: {
-      label: 'Simplified PWR',
-      stage: 'preview',
-      desc: 'The home-page card (index.html) for the all-manual Simplified PWR (ui/shell.html?engine=pwr_simple).',
-      soon: 'The Simplified PWR, an all-manual plant for watching the dynamics, is in review.',
-    },
     /* The Instructor's rules in the walkthroughs (layers/instructor_rules.js, 2026-12-23): it says what went wrong, pauses the step and
      * gives the one next thing to do. Replaces the walkthrough watchdog's messages while on. PREVIEW until the owner has played it. */
     instructor_rules: {
@@ -139,13 +131,13 @@
       soon: 'Control room sound is being tried out and is not yet part of the public simulator.',
     },
     /* THE ARCADE PLANT (P4 of Blueprint/pwr_arcade_engine_spec.md, 2026-12-17): its own engine, service plant_id
-     * 'pwr_arcade'. A flag of its own, not simple_pwr: that card opens the PWR2 Simplified profile, which the
-     * spec keeps (§9 item 6), so the two ship or stay dark independently. PREVIEW: dark on the public channel;
+     * 'pwr_arcade'. The ONE simpler plant on the home page (owner, 2026-12-25): the PWR2
+     * Simplified profile it replaced has no card; ?engine=pwr_simple still boots, for old saves. PREVIEW: dark on the public channel;
      * test_pwr_arcade.html (NOT_PUBLISHED) builds the plant only when this is on. */
     pwr_arcade: {
       label: 'Arcade PWR',
       stage: 'preview',
-      desc: 'The Simplified PWR on its own faster arcade engine: the home-page card (index.html) and its board, ui/arcade.html (and the P4 smoke page, test_pwr_arcade.html).',
+      desc: 'The simpler, faster plant on its own engine: the home-page card (index.html) and its board, ui/arcade.html (and the P4 smoke page, test_pwr_arcade.html).',
       soon: 'The Arcade PWR, a faster, simpler plant for tinkering, is being built.',
     },
   };
