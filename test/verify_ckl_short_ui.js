@@ -18,7 +18,7 @@ var BREAKS = {
   /* the done mark on a number the board never showed */
   done_on_press: 'RD.InstructorLayer.prototype._doEver = function () { return null; };',
   count_moves: 'document.head.insertAdjacentHTML("beforeend", "<style>#ph{width:430px!important}.ckl-count>i{display:none}</style>");',   /* the count alone, without the room of the words it replaces */
-  fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do[1].rows = [1, 2];',
+  fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do.filter(function (d) { return /^OFF is lit under SPRAY/.test(d.t); })[0].rows = [1, 2];',
   rules_dead: 'RD.InstructorLayer.prototype._shortWhen = function () { return null; };',
   rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-rules .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
   fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix{counter-increment:do}.ckl-do .ckl-do-fix::before{content:counter(do) \\".\\"}</style>");',
