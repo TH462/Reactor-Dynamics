@@ -10,7 +10,7 @@ module.exports = function (h) { return {
       ['HOLD means the dilution is finished.', 'what the word on the board means', 'BORON STATUS to read HOLD']],
   3: [['The rods stop by themselves above 103 % REACTOR POWER.', 'the plant does it', 'tap WITHDRAW 3 times'],
       ['If that happens, wait a plant-minute.', 'the next look at the temperature is minutes away', 'Withdraw by the rule below']],
-  5: [['You dilute, insert the rods and withdraw them, and the plant is back where it started.', 'a summary of the actions', ['Lower the BORON number', 'hold INSERT for 10 steps', 'tap WITHDRAW 3 times']]]
+  5: [['You dilute, insert the rods and withdraw them, and the plant is back where it started.', 'a summary of the actions', ['Lower the BORON target', 'hold INSERT for 10 steps', 'tap WITHDRAW 3 times']]]
   },
   breaks: [
     { name: 'the top of the temperature band moved', check: 'numbers', step: 1, run: function (x) { x.s.accs[2].tol += 1; } },

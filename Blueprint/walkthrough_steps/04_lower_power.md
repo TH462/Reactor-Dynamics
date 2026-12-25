@@ -145,13 +145,13 @@ The band is where AVG COOLANT TEMPERATURE belongs at the present load. It is abo
 
 *15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.*
 
-()5a. Leave RATE at 2. Type 15 in LOAD, press Enter. While OUTPUT falls, check once a plant-minute: if AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.
+()5a. Leave RATE at 2. Type 15 in LOAD, press Enter. While OUTPUT falls, check once a plant-minute: if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 4 times.
 
 Suggested time warp: 10×.
 
 Note: OUTPUT comes down in 8 plant-minutes. Use INSERT in the CONTROL column, as in steps 2 to 4. The inserts keep AVG COOLANT TEMPERATURE under about 562 °F. If it gets hotter than that, the steam generator pressure alarm lights (SG PRESS HI).
 
-()5b. Once OUTPUT reaches 15 MW, leave LOAD alone for 2 plant-minutes. Check once a plant-minute: if AVG COOLANT TEMPERATURE reads 555 °F or more, tap INSERT 4 times.
+()5b. Once OUTPUT reaches 15 MW, leave LOAD alone for 2 plant-minutes. Check once a plant-minute: if AVG COOLANT TEMPERATURE reads 557 °F or more, tap INSERT 4 times.
 
 Suggested time warp: 10×.
 

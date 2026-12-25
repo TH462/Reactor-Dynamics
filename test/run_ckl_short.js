@@ -81,7 +81,7 @@ function routeSpec(x) { var R = ROUTES[x.p.id], r = null; Object.keys((R && R.st
 function taps(L) { var b = []; L.forEach(function (x) { var sp = routeSpec(x) || { policy: 'default' }; try { faceSpec.spec(x.s, sp); } catch (e) { b.push(x.k + ' ' + e.message); } }); return b; }
 /* 8: a field the short form does not draw is text the player loses. Every field a short step may carry is listed: drawn, or not text for the card. */
 var STEP_OK = 'text do rules alarm more_if aim note why wait_speed speed_text accs control target cmd hold hl hl_watch press_expected accs_ordered watch trend window pair overtaken moving_speed replay_then wait_est_s wait_first ramp past predicts_alarms expect_alarms saw'.split(' ');
-var ROW_OK = 'now release p op v tol tick keep note wait_speed speed_text label cont hidden hl hl_when hl_watch cmd strand dir window with mean_s latch reach_1m below_1m show_1m still_s release_tol hold_s press_expected overtaken act_first exact drop'.split(' ');
+var ROW_OK = 'now num release p op v tol tick keep note wait_speed speed_text label cont hidden hl hl_when hl_watch cmd strand dir window with mean_s latch reach_1m below_1m show_1m still_s release_tol hold_s press_expected overtaken act_first exact drop'.split(' ');
 function lost(L) { var b = []; L.forEach(function (x) {
   Object.keys(x.s).forEach(function (k) { if (STEP_OK.indexOf(k) < 0 && !(k === 'wait_hint' && x.s[k] === false)) b.push(x.k + ' carries `' + k + '`, which a short step does not draw'); });
   if (x.s.moving_speed && typeof x.s.speed_text !== 'string') b.push(x.k + ' changes speed while the rods move and has no `speed_text` that says so');
@@ -93,7 +93,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
     if (d.t_1m && /\{stop\}/.test(d.t_1m) && !d.rows.some(function (r) { return (x.s.accs[r] || {}).reach_1m != null; })) b.push(x.k + ' {stop} needs a row with `reach_1m`'); }); }); return b; }
 /* 9: the alarm line promises or allows, in the words the route runner reads, and names a real alarm */
 function alarmLine(L) { var b = [], A = RD.PWR_PROTECTION.alarms; L.forEach(function (x) { var t = x.s.alarm; if (!t) return;
-  if (!/^(Expect an alarm for .+\.|Expect alarms for .+\.|(An alarm|Alarms) for .+ (is|are) normal here\.)$/.test(t)) b.push(x.k + ' the alarm line is neither "Expect an alarm for ..." nor "... normal here.": ' + t);
+  if (!/^(Expect the .+ alarm\.|Expect these alarms: .+\.|The .+ (alarm is|alarms are) normal here\.)$/.test(t)) b.push(x.k + ' the alarm line is neither "Expect the ... alarm." nor "... normal here.": ' + t);
   if (!faceSpec.kinds(t, A).length) b.push(x.k + ' the alarm line names no alarm of the board: ' + t); }); return b; }
 /* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most two lines at 360 px, and the key that enters a number is in the action that types it */
 function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
@@ -163,8 +163,8 @@ var SEEN = [];
  ['no short step carries a field the form does not draw', lost, function (x) { LP(x, 2).s.accs[2].ask_1m = 'Hold until {stop}.'; }],
  ['...a new step field is noticed', lost, function (x) { LP(x, 3).s.story = { did: 'x' }; }],
  ['...a speed change while the rods move with no line saying so', lost, function (x) { LP(x, 3).s.moving_speed = 5; }],
- ['the alarm line promises or allows, and names an alarm of the board', alarmLine, function (x) { LP(x, 2).s.alarm = 'Expect an alarm for high tea.'; }],
- ['...the kind behind More loses its reason when the face drops it', hidden, function (x) { LP(x, 2).s.alarm = LP(x, 2).s.alarm.replace(' or high coolant temperature', ''); }],
+ ['the alarm line promises or allows, and names an alarm of the board', alarmLine, function (x) { LP(x, 2).s.alarm = 'Expect the Tea High alarm.'; }],
+ ['...the kind behind More loses its reason when the face drops it', hidden, function (x) { LP(x, 2).s.alarm = LP(x, 2).s.alarm.replace(' and Coolant Temperature Above Program', ''); }],
  ['every action fits the two lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { LP(x, 2).s.do[1].t = 'Once a plant-minute, if AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times.'; }],
  ['..."Press Enter." on its own is noticed', twoLines, function (x) { LP(x, 1).s.do.push({ t: 'Press Enter.', rows: [0] }); }],
  ['the first of the actions marked together does the job of the row', first, function (x) { at(x, 'pwr_startup', 8).s.do.unshift({ t: 'Check SLOW is lit.', rows: [0] }); }],
@@ -403,8 +403,8 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
   ck('the predicted rod stop is in the action when the plot has one, on the card and the one line, and the plain words when not',
     S.say(m, 0, [{ pred_1m: 211 }]) === 'Press SLOW, then hold WITHDRAW until CONTROL ROD POSITION reads 208. The 1/M plot predicts 211.' && S.lineAct(m, 0, { accs: [{ pred_1m: 211 }] }).indexOf('reads 208') > 0 && S.say(m, 0, [{ pred_1m: null }]) === m.do[0].t && S.say(m, 0, null) === m.do[0].t);
   ck('a number keeps to the line of its unit when it is drawn, "plant-minute" keeps whole, and other words may part', S.nb('SPRAY at 60 % for 2 plant-minutes, 577 °F, tap 3 times, step 2 of 5, 75 MW and 5 MW/min, 1.0e-8 A') === 'SPRAY at 60\u00a0% for 2\u00a0plant\u2011minutes, 577\u00a0°F, tap 3\u00a0times, step 2 of 5, 75\u00a0MW and 5\u00a0MW/min, 1.0e\u20118\u00a0A' && L.every(function (x) { return !/[\u00a0\u2011]/.test(S.face(x.s, true)); }));
-  var A = RD.PWR_PROTECTION.alarms, kn = faceSpec.kinds('Expect an alarm for low pressurizer pressure.', A);
-  ck('"Expect an alarm for" promises, "normal here" and "may" do not, and a kind finds its alarms', !faceSpec.hedged('Expect an alarm for low pressurizer pressure.') && faceSpec.hedged('An alarm for low pressurizer pressure is normal here.') && faceSpec.hedged('You may see an alarm.') && kn.length === 1 && kn[0].ids.indexOf('pzr_pressure_low') >= 0, JSON.stringify(kn));
+  var A = RD.PWR_PROTECTION.alarms, kn = faceSpec.kinds('Expect the Pressurizer Pressure Low alarm.', A);
+  ck('"Expect the ... alarm" promises, "normal here" and "may" do not, and a kind finds its alarms', !faceSpec.hedged('Expect the Pressurizer Pressure Low alarm.') && faceSpec.hedged('The Pressurizer Pressure Low alarm is normal here.') && faceSpec.hedged('You may see an alarm.') && kn.length === 1 && kn[0].ids.indexOf('pzr_pressure_low') >= 0, JSON.stringify(kn));
   var NA = new Function('CAUT_LEGS', SRC.slice(SRC.indexOf('function namedAlarms('), SRC.indexOf('\n}', SRC.indexOf('function namedAlarms(')) + 2) + ' return namedAlarms;')({}), run = function (raised) { return NA({ leg: 'x', steps: [{ n: 8, named: kn[0].ids, named_req: [], named_hedged: false, named_kinds: kn, raised: raised }] }).ok; };
   ck('a promised alarm that never lights fails the route', run(['pzr_pressure_low@20']) === true && run([]) === false);
   /* one good and one bad face per policy that reads the card */

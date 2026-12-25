@@ -2548,12 +2548,21 @@
     var st = c.proc.steps[c.idx], e = InstructorLayer.waitOf(st, W.i), step = e.wait_s / 12;   // twelve numbers a wait: the card is drawn again only when one changes
     return { i: W.i, k: st.do.indexOf(e), el: Math.min(e.wait_s, Math.floor((W.t - W.m) / step) * step), need: e.wait_s, more: W.t - W.m >= e.wait_s };   // `more`: the count is over and ΔREF is still on its way back by itself (`_waitTick`)
   };
-  /* A NUMBER THE CARD WORKS OUT (`num`, RD.CklShort): once a step, so that it does not change while the player types it. In fives: Lower Power 1's check takes 10 ppm either way. Not saved: a loaded game works it out again */
+  /* A NUMBER THE CARD WORKS OUT (`num`, RD.CklShort): once a step, so that it does not change while the player types it. In fives: Lower Power 1's check takes 10 ppm either way. The CHECK reads against this same number
+   * (`_grade`): against BORON CHEM, which the player's own boron moves, a right 890 lost its tick after 5 plant-minutes and the card asked for 890 with 890 in the box (review of 1.12.0-rc1, 2026-12-24).
+   * Worked out again only while the box does not have it and the reading has moved by `again` or more: then the old sum is no longer the rule. Saved (`do_num`); an older save with the tick on takes the number in the box */
   InstructorLayer.prototype._doNum = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot; if (!st || !st.do || !sn || !st.do.some(function (d) { return d.num; })) { this._numSt = null; return null; }
-    var key = c.procedure_id + '#' + c.idx; if (!this._numSt || this._numSt.key !== key || this._numSt.c !== c) this._numSt = { key: key, c: c, v: st.do.map(function (d) { var v = d.num && readParam(sn, d.num.p).value; return typeof v !== 'number' || !isFinite(v) ? null : v < d.num.from ? d.num.else : 5 * Math.round((v + d.num.plus) / 5); }) };
-    return this._numSt.v;
+    var key = c.procedure_id + '#' + c.idx, w = this._numSt, rd = function (p) { var v = readParam(sn, p).value; return typeof v === 'number' && isFinite(v) ? v : null; };
+    if (!w || w.key !== key || w.c !== c) { w = this._numSt = { key: key, c: c, v: st.do.map(function () { return null; }), at: [] }; }
+    if (w.stale === sn) return w.v;   // just loaded: the last snapshot is still the plant from before the load
+    st.do.forEach(function (d, i) { if (!d.num) return; var r = rd(d.num.p), box = rd(d.num.box), own = box != null && w.v[i] != null && InstructorLayer.numErr(d.num, w.v[i], box) < 0.5;
+      if (w.adopt) { if (box != null && r != null) { w.v[i] = box; w.at[i] = r; w.adopt = false; } }
+      else if (r != null && (w.v[i] == null || (!own && Math.abs(r - w.at[i]) >= d.num.again))) { w.v[i] = r < d.num.from ? d.num.else : 5 * Math.round((r + d.num.plus) / 5); w.at[i] = r; } });
+    return w.v;
   };
+  /* how far the box is from the card's number: `else` is exact, the sum takes `tol` either way */
+  InstructorLayer.numErr = function (num, v, box) { return v === num.else ? Math.abs(box - v) : Math.max(0, Math.abs(box - v) - num.tol); };
   InstructorLayer.prototype._doMet = function () {
     var c = this.checklist, st = c && c.proc && c.proc.steps[c.idx], now = this._shortReads('do', 'until'), k = c && c.didOn && c.didOn.idx === c.idx ? c.didOn.on : [];
     return now && now.map(function (m, i) { return st.do[i].until && st.do[i].until.latch ? !!k[i] : m; });
@@ -2620,7 +2629,8 @@
     return L.up;
   };
   InstructorLayer.prototype._grade = function (snapshot, pred) {
-    var r = readParam(snapshot, pred.p);
+    var r = readParam(snapshot, pred.p), nv = pred.num && this._doNum && this._doNum();
+    if (nv) { var c = this.checklist, k = c.proc.steps[c.idx].do.map(function (d) { return !!d.num; }).indexOf(true), box = k >= 0 && nv[k] != null ? readParam(snapshot, c.proc.steps[c.idx].do[k].num.box).value : null; if (typeof box === 'number') r.value = InstructorLayer.numErr(c.proc.steps[c.idx].do[k].num, nv[k], box); }   // the card's own number, not the moving reading
     // `value` rides along for consumers that display the reading (#395's
     // precondition banner); met/graded_by callers are unaffected.
     return { met: this._predMet(r.value, pred), graded_by: r.graded_by, value: r.value };
@@ -4532,6 +4542,7 @@
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
         accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
+        do_num: this._numSt && this._numSt.c === this.checklist && this._doNum() ? { v: this._numSt.v.slice(), at: this._numSt.at.slice() } : null,   // the number a short step's card worked out; absent in an older save: worked out again, or the number in the box when its check is ticked
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
@@ -4633,6 +4644,7 @@
           watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
           rules: cs.rules ? JSON.parse(JSON.stringify(cs.rules)) : null,   // absent in an older save: nothing has been said
         };
+        var dn = cs.do_num; this._numSt = { key: cs.procedure_id + '#' + cs.idx, c: this.checklist, v: dn ? dn.v.slice() : [], at: dn ? dn.at.slice() : [], stale: this._lastSnapshot || null, adopt: !dn && !!(cs.accs_met || []).some(Boolean) };
       } else if (typeof console !== 'undefined') {
         console.warn('InstructorLayer.loadState: checklist procedure "' + cs.procedure_id + '" not found — dropped.');
       }

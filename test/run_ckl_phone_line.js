@@ -15,6 +15,7 @@ function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act">([
 
 /* opt: { react_s: seconds of the player's own time before a new line is acted on, max_min }
  * idle: [step, plant-minutes]: at the first "Press Continue" of that step the player walks away for that long and the clock runs on
+ * branch(svc, step, snapshot): called once a step, at its first "Press Continue". until_lit: the ride ends when Continue is lit (run_ckl_wait.js)
  * typo: { step, box, was, put, look_s }, or a list of them: the first time the player types `was` in that box in that step the board gets `put`, and the player looks at the line again
  *   `look_s` plant-seconds later, as somebody does who thinks it is typed. resume: the walkthrough is already running (a loaded game). */
 var BOXES = { set_load_target: ['LOAD', 'mwe', 1, 0, 100], set_load_rate: ['RATE', 'mwe_per_min', 1, 1, 200], set_auto_setpoint: ['BORON', 'value', 1, 0, 2500], set_rhr_hx: ['HX SPLIT', 'pct', 1, 0, 100], set_spray: ['SPRAY', 'pct', 1, 0, 100],
@@ -40,6 +41,7 @@ function play(svc, id, opt) {
     if (!c || c.complete || c.step_index >= (opt.to_step || 1e9)) { out.end = 'complete'; break; }
     if (!opt.scrammed && (iv('rps_scrammed') || (s.true_state || {}).scrammed || (s.rps_state || {}).scrammed)) { out.end = 'tripped'; break; }
     if ((t - t0) / 60 > opt.max_min) { out.end = 'not finished after ' + opt.max_min + ' plant-minutes, step ' + (c.step_index + 1) + ': ' + line; break; }
+    if (opt.until_lit && c.awaiting_ack) { out.end = 'lit'; break; }
     if (c.step_index !== step) { if (step >= 0) out.steps.push([step + 1, +((t - stepT) / 60).toFixed(1)]); step = c.step_index; stepT = t; done = {}; }
     var st = pr.steps[step], now = lineOf(pr, c), w = S.warp(st, S.nextRow(st, c.accs)), m;
     var sp = (m = /(\d+)×(?:, or (\d+)× while the rods move)?/.exec(w)) ? (rods().moving && m[2] ? +m[2] : +m[1]) : 1;
@@ -57,11 +59,11 @@ function play(svc, id, opt) {
   function act(t) {
     if (more(t)) return;
     var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
-    if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
+    if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.branch && out.branched !== step) { out.branched = step; opt.branch(svc, step, s); } if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
     if (/^BORON is over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
     /* once each time the line comes up */
-    if ((m = /[Tt]ype a BORON number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in the BORON box|BORON(?: number)?) by (\d+) ppm/.exec(line))) {
+    if ((m = /[Tt]ype a BORON number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in the BORON box|BORON(?: number| target)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
       return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(s.control_state && s.true_state ? svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value : 0) - +m[1] }); }
     if (/Tap (?:WITHDRAW|INSERT)|tap (?:WITHDRAW|INSERT)|[Hh]old (?:INSERT|WITHDRAW) for|[Hh]old INSERT/.test(line)) {

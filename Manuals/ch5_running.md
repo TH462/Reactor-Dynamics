@@ -233,7 +233,7 @@ This climb took 60 minutes:
 
 Do not raise **RATE**. At 5 MWe a minute the water shrinks faster than the boron can warm it, and **PRESSURIZER LEVEL** can fall below 17 %. The plant then shuts letdown and switches the heaters off (section 3.4.3).
 
-Withdraw the last rods before 98 MWe. Above 103 % power the rods will not withdraw.
+Make the last rod withdrawals before 98 MWe. Above 103 % power the rods will not withdraw.
 
 **Pressurizer Pressure Low** may come on during the climb. It goes out as the water warms.
 
