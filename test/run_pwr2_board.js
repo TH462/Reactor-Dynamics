@@ -2960,8 +2960,8 @@ var MUTS = [
    * is a mass number and stops tracking uncovery — the shipped defect. */
   ['the vessel reads the RCS mass fraction again (its level stops tracking uncovery)',
    WIRING_PATH, WSRC,
-   '          if (unc == null) return t.core_inventory_pct != null ? t.core_inventory_pct : 100;',
-   '          return t.core_inventory_pct != null ? t.core_inventory_pct : 100;'],
+   '          if (unc == null) return fin(t.core_inventory_pct, 100);',
+   '          return fin(t.core_inventory_pct, 100);'],
   /* #516 item 7: the primary runs go back to declaring liquid water unconditionally, so a
    * voided loop draws as coolant — the shipped defect. Not a severed publication but a swapped
    * READ, the #516-item-1 shape: the void can be published perfectly and the pipe ignore it. */
@@ -3102,7 +3102,7 @@ var MUTS = [
   ['the armed MSIV button does not say CONFIRM?', WIRING_PATH, WSRC,
    "id === 'bdVlvMsiv' && msivArmed(s) ? 'CONFIRM?' :", ""],
   ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
-   "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
+   "else armMsivClose();", "else fireMsivClose();"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
    "      steam_dump_c7: ts.dump_c7 === true,", "      steam_dump_c7: false,"],
   ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,

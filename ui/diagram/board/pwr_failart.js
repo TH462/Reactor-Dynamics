@@ -55,12 +55,11 @@
   function flash(tempC) { return clamp01((tempC - 100) / 60); }
   function always() { return 1; }
   function water() { return (RD.pwr2 && RD.pwr2.water) || RD.water; }
-  /* What the relief valves pass is the pressurizer's steam, or its water once it is full: told by the enthalpy they pass. */
-  function reliefWet(s) {
-    var W = water(), h = T(s).relief_enthalpy_kjkg, p = I(s).primary_pressure;
-    return !!(W && h > 0 && p > 0.001) && h < (W.h_f(p) + W.h_g(p)) / 2;
-  }
-  function reliefTemp(s) { return water().T_from_h(T(s).relief_enthalpy_kjkg, I(s).primary_pressure); }
+  /* What the relief valves pass is the pressurizer's steam, or its water once it is full: the relief line's own rule, so the tank and
+   * its disc agree with the pipe that feeds them. Not the enthalpy passed: at a full pressurizer that swings between water and
+   * steam twice a second (MEASURED 2026-12-25: 116 changes in a plant-minute). Either way it is as hot as boiling at that pressure. */
+  function reliefWet(s) { var d = RD.PwrBoardDriver; return !!(d && d.pzrSolid && d.pzrSolid(s)); }
+  function reliefTemp(s) { var W = water(); return W.T_sat(Math.max(W.LIMITS.P_MIN, I(s).primary_pressure || 0)); }
   function reliefSteam(s) { return reliefWet(s) ? flash(reliefTemp(s)) : 1; }
   function sizeOf(spec, f) { var lo = spec.floor || FLOOR; return Math.min(1.15, lo + (1 - lo) * Math.sqrt(f / spec.ref)); }
 

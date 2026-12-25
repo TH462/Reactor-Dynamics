@@ -114,9 +114,13 @@ function boot() {
         tank: !!document.querySelector('[data-item="imrsi2svtgn"] .rt-recv'), word: w.textContent.trim(), key: document.querySelector('[data-item="bdVlvPorv"] button').textContent.trim(), jet: T.size('relief') > 0 };
     };
     T.fresh(); o.seated = VALVE(); T.inj('stuck_porv_open', 1); T.cmd({ action: 'open_porv_manual' }); T.adv(2); T.cmd({ action: 'close_porv' }); T.adv(3); o.stuck = VALVE();
-    // a click on the drawing gives the order the key names
-    var h = T.s().handleCommand; o.click = []; T.s().handleCommand = function (c) { if (/porv/.test(c.action)) o.click.push(c.action); return h.apply(this, arguments); };
-    D.onControl({ id: 'porv' }, 'toggle', false); T.adv(1); D.onControl({ id: 'porv' }, 'toggle', false); T.s().handleCommand = h; T.adv(1);
+    // a real click on the disc acts on the disc drawn, the key beside it on the word: [order, flow before, flow after, drawn open after]
+    var h = T.s().handleCommand, sent = [], kgs = function () { return T.s().assembleSnapshot().true_state.relief_flow_kgs; };
+    T.s().handleCommand = function (c) { if (/porv/.test(c.action)) sent.push(c.action); return h.apply(this, arguments); };
+    function press(q) { sent.length = 0; var a = kgs(); document.querySelector(q).dispatchEvent(new MouseEvent('click', { bubbles: true })); T.adv(1); return [sent.join(), a, kgs(), VALVE().disc]; }
+    var DISC = '[data-item="porv"] .porv-hit', KEY = '[data-item="bdVlvPorv"] button'; o.clickStuck = press(DISC); o.keyStuck = press(KEY);
+    T.fresh(); o.clickSeated = press(DISC); o.clickHand = press(DISC); T.s().handleCommand = h;
+    T.fresh(); T.inj('stuck_porv_open', 1); T.cmd({ action: 'open_porv_manual' }); T.adv(2); T.cmd({ action: 'close_porv' }); T.adv(1);
     T.cmd({ action: 'close_block_valve' }); T.adv(20); o.blocked = VALVE(); T.fresh(); T.cmd({ action: 'close_block_valve' }); T.adv(20); T.cmd({ action: 'open_porv_manual' }); T.adv(1); o.hand = VALVE(); T.fresh(); T.cmd({ action: 'open_porv_manual' }); T.adv(1); o.healthy = VALVE(); return o;
   }
   function reliefOn() {
@@ -132,10 +136,57 @@ function boot() {
     return o;
   }
   var isOpen = function (x) { return x.disc && x.plume && x.line && x.tank; }, isShut = function (x) { return !x.disc && !x.plume && !x.line && !x.tank; };
-  var okCut = function (r) { return isShut(r.seated) && r.seated.word === 'CLOSED' && r.stuck.truth && r.stuck.jet && isOpen(r.stuck) && r.stuck.word === 'CLOSED' && r.stuck.key === 'OPEN' && isOpen(r.healthy) && r.healthy.word === 'OPEN' && [r.blocked, r.hand].every(function (x) { return x.disc && !x.plume && !x.line && !x.tank && !x.jet; }) && r.click.join() === 'open_porv_manual,close_porv'; };
+  var okCut = function (r) { return isShut(r.seated) && r.seated.word === 'CLOSED' && r.stuck.truth && r.stuck.jet && isOpen(r.stuck) && r.stuck.word === 'CLOSED' && r.stuck.key === 'OPEN' && isOpen(r.healthy) && r.healthy.word === 'OPEN' && [r.blocked, r.hand].every(function (x) { return x.disc && !x.plume && !x.line && !x.tank && !x.jet; }); };
+  var okClick = function (r) { var a = r.clickStuck, k = r.keyStuck, b = r.clickSeated, c = r.clickHand; return a[0] === 'close_porv' && a[1] > 0.5 && a[2] < 1.05 * a[1] && a[3] && k[0] === 'open_porv_manual' && b[0] === 'open_porv_manual' && b[2] > 3 && b[3] && c[0] === 'close_porv' && c[2] === 0 && !c[3]; };
+  function discs() {   // every valve worked by a click on it, drawn open and drawn shut with its indication the other way round: the orders sent
+    var D = RD.PwrBoardDriver, o = {}, h = T.s().handleCommand, sent = []; T.fresh(); var base = JSON.stringify(T.paint());
+    T.s().handleCommand = function (c) { sent.push(c.action + (c.open === undefined ? '' : ':' + c.open)); };
+    var V = { porv: function (n, d) { n.true_state.porv_open = d; n.true_state.porv_stuck = n.true_state.porv_manual_open = false; n.instruments.porv_indicator = d ? 'closed' : 'open'; },
+      imrpp99kx2y: function (n, d) { n.true_state.msiv_open = d; n.instruments.msiv_open = !d; }, imrpp2g2m8k: function (n, d) { n.true_state.afw_blocked = !d; n.instruments.afw_block_open = !d; },
+      imrppb3kuav: function (n, d) { n.control_state.porv_block_open = d; }, imrppxt2aqd: function (n, d) { n.control_state.accumulator_valve_open = d; } };
+    Object.keys(V).forEach(function (id) { o[id] = [true, false].map(function (d) { var n = JSON.parse(base); V[id](n, d); n.metadata.running = true; n.metadata.sim_time += 1; RD.PwrBoard.render(n); sent.length = 0;
+      var hit = [].filter.call(document.querySelectorAll('[data-item="' + id + '"] svg *'), function (e) { return getComputedStyle(e).cursor === 'pointer'; })[0];
+      for (var i = 0; i < (d && id === 'imrpp99kx2y' ? 2 : 1); i++) if (hit) hit.dispatchEvent(new MouseEvent('click', { bubbles: true })); return sent.join(); }); });
+    T.s().handleCommand = h; T.fresh(); return o;
+  }
+  var okDiscs = function (o) { return JSON.stringify(o) === JSON.stringify({ porv: ['close_porv', 'open_porv_manual'], imrpp99kx2y: ['close_msiv', 'open_msiv'], imrpp2g2m8k: ['set_afw_block:false', 'set_afw_block:true'], imrppb3kuav: ['close_block_valve', 'open_block_valve'], imrppxt2aqd: ['close_accumulator_valve', 'open_accumulator_valve'] }); };
+  function still() {   // the tank's jet and the burst disc for a plant-minute each: how often either changes between water and steam, or color
+    var o = {}, v = T.s(), look = function () { return ['relief', 'disc'].map(function (k) { var e = T.el(k); return e ? ['data-water', 'data-steam'].map(function (a) { return e.getAttribute(a); }).join() + [].map.call(e.querySelectorAll('stop'), function (q) { return q.getAttribute('stop-color'); }).join() : ''; }); };
+    function minute() { var last = look(), n = [0, 0], lo = 1e9, hi = 0; for (var i = 0; i < 600; i++) { v.advanceCycles(1); var s = T.paint(), q = look(), l = s.true_state.pzr_level_pct; lo = Math.min(lo, l); hi = Math.max(hi, l); q.forEach(function (x, j) { if (x !== last[j]) n[j]++; }); last = q; }
+      var e = T.el('relief'); return { changes: n, level: [lo, hi], water: e && e.getAttribute('data-water'), pipe: RD.PwrBoardDriver.pipeFlow('pms3tdwi5n9', T.paint()).phase }; }
+    function to(l) { for (var i = 0; i < 1500 && T.s().assembleSnapshot().true_state.pzr_level_pct < l; i++) T.adv(1); }
+    T.fresh(); T.cmd({ action: 'open_porv_manual' }); to(92); o.edge = minute(); T.adv(20); o.full = minute();
+    T.fresh(); T.inj('stuck_porv_open', 1); T.cmd({ action: 'open_porv_manual' }); T.adv(2); T.cmd({ action: 'close_porv' }); to(92); o.stuckEdge = minute();
+    // a level resting on the 94 % edge, half a point either way
+    var base = JSON.stringify(T.paint()), last = null, n = 0; for (var i = 0; i < 40; i++) { var s = JSON.parse(base); s.metadata.sim_time += i / 10; s.true_state.pzr_level_pct = 94 + (i % 2 ? 0.4 : -0.4); RD.PwrBoard.render(s); var q = look().join('|'); if (last !== null && q !== last) n++; last = q; } o.rest = n;
+    T.fresh(); return o;
+  }
+  var okStill = function (o) { return ['edge', 'full', 'stuckEdge'].every(function (k) { return o[k].changes[0] <= 1 && o[k].changes[1] <= 1 && o[k].water === '1' && o[k].pipe === 'water'; }) && o.edge.level[0] < 94 && o.stuckEdge.level[0] < 94 && o.full.level[0] >= 94 && o.rest <= 1; };
+  function shrink() {   // a trip from full power: the level figure against the drawn water, on the figure's own scale (0 to 100 is 30 to 75 % of the height drawn)
+    T.fresh(); T.cmd({ action: 'scram' }); var low = 0, over = 0, end = 0;
+    for (var i = 0; i < 180; i++) { var n = T.adv(1); end = n.instruments.sg_level - (RD.PwrBoardDriver.compProps({ id: 'steamGenerator' }, n).level - 30) / 45 * 100; low = Math.min(low, end); if (end < -10) over++; }
+    var c = function (id) { return RD.PwrBoardInspect.entry(id).detail; }; T.fresh(); return { low: low, over: over, end: end, sg: c('steamGenerator'), pzr: c('pressurizer'), porv: c('porv'), key: c('bdVlvPorv') };
+  }
+  var SG = 'For about two minutes after a trip from full power, STEAM GENERATOR LEVEL reads below the water drawn here, at most by about 35 points: ';
+  var okShrink = function (r) { return r.sg.indexOf(SG) > 0 && r.low < -31 && r.low > -39 && r.over > 90 && r.over < 125 && r.end > -5; };
+  var PZR = 'The drawing shows the real water level. PRESSURIZER LEVEL at the top is a gauge, and a gauge can be wrong.', VLV = 'The drawing shows the real valve; the PORV status light beside it shows only what the valve was told to do.', DISCTXT = 'A click on the valve itself closes it if it is drawn open and opens it if it is drawn shut.';
+  function notANumber() {   // every number the plant publishes, one at a time not a number: what the drawings then hold
+    T.fresh(); var base = JSON.stringify(T.paint()), o = { n: 0, bad: [] };
+    Object.keys(JSON.parse(base).true_state).forEach(function (k, i) {
+      var s = JSON.parse(base); if (typeof s.true_state[k] !== 'number') return; o.n++; s.true_state[k] = NaN; s.metadata.sim_time += 1 + i; RD.PwrBoard.render(s);
+      if ([].some.call(document.querySelectorAll('.pwr-board-stage svg *'), function (e) { return [].some.call(e.attributes, function (a) { return /NaN|undefined|Infinity/.test(a.value); }); })) o.bad.push(k);
+      s = JSON.parse(base); s.metadata.sim_time += 1.5 + i; RD.PwrBoard.render(s); });
+    T.fresh(); return o;
+  }
   var okHealthy = function (r) { return r.healthy[0] > 0.9 && r.healthy[1] > 3.5 && r.healthy[2] === 0; }, okGrow = function (r) { return r.healthy[0] > 1.25 * r.stuck[0]; };
   var okWet = function (r) { return r.steam === '0' && r.full[0] < 1700 && r.full[1] === true && ['relief', 'disc'].every(function (k) { return r[k] && r[k][0] === '1' && r[k][1] === 1 && r[k][2] > 0.8; }); };
-  r = await p.evaluate(cutaway); ck('CUTAWAY a stuck valve is drawn open and passing, line and tank too, while its word reads CLOSED; a click gives the order its key names', okCut(r), r);
+  r = await p.evaluate(cutaway); ck('CUTAWAY a stuck valve is drawn open and passing, line and tank too, while its word reads CLOSED', okCut(r), r);
+  ck('CLICK a stuck valve drawn open is told to close and passes no more; its key goes by the word; one opened by hand closes', okClick(r), [r.clickStuck, r.keyStuck, r.clickSeated, r.clickHand]);
+  r = await p.evaluate(discs); ck('CLICK every valve worked by a click acts on what is drawn, whatever its indication', okDiscs(r), r);
+  r = await p.evaluate(still); ck('RELIEF water and steam do not flicker: a full pressurizer, a stuck valve alone, and a level resting on the 94 % edge', okStill(r), r);
+  r = await p.evaluate(shrink); ck('CARD steam generator: the level figure falls below the drawn water after a trip, as the card says', okShrink(r), [r.low, r.over, r.end]);
+  ck('CARD pressurizer, relief valve and its key say what the drawing shows', r.pzr.indexOf(PZR) > 0 && r.porv.indexOf(VLV) > 0 && r.key.indexOf(DISCTXT) > 0, [r.pzr.slice(-120), r.key]);
+  r = await p.evaluate(notANumber); ck('NOT A NUMBER in any true field is never written into the drawing', r.n > 90 && r.bad.length === 0, r);
   r = await p.evaluate(reliefOn);
   ck('RELIEF on: nothing while armed, a jet while it passes, nothing behind a shut block valve', r.armed === 0 && r.stuck[0] > 0.5 && r.blocked === 0, r);
   ck('RELIEF on: a healthy open valve draws it too', okHealthy(r), r.healthy);
@@ -279,9 +330,15 @@ function boot() {
     wrap(function (t) { if (t.leak_flow) t.leak_flow = Math.max(t.leak_flow, 0.012); if (t.condenser_air_leak_frac) t.condenser_air_leak_frac = Math.max(t.condenser_air_leak_frac, 0.13); }); o.small = f[0]();
     RD.FailArt.on = false; o.cut = f[1](); RD.FailArt.on = true;   // off, the board draws #943: the valve follows its word
     wrap(function (t, s) { if (!s.active_failures.length) t.relief_flow_kgs = 0; }); o.healthy = f[2]();
-    wrap(function (t) { if (t.relief_flow_kgs > 1.1) t.relief_flow_kgs = 1.1; t.relief_enthalpy_kjkg = 2700; }); o.capped = f[2]();
-    RD.FailArt.render = real; T.fresh(); return o;
-  }, [small, cutaway, reliefOn].map(String));
+    wrap(function (t) { if (t.relief_flow_kgs > 1.1) t.relief_flow_kgs = 1.1; t.pzr_level_pct = 60; }); o.capped = f[2]();
+    RD.FailArt.render = real; T.fresh();
+    // the click by the word, as it was; and water told by the enthalpy passed, then by the bare 94 %
+    var D = RD.PwrBoardDriver, on = D.onControl, P = RD.FailArt.places, w = P.relief.wet; D.onControl = function (it, a) { on.call(D, it, a, it.id === 'porv' ? RD.PwrBoard.lastSnapshot().instruments.porv_indicator !== 'open' : false); }; o.click = f[1](); o.discs = f[3](); D.onControl = on;
+    P.relief.wet = P.disc.wet = function (s) { var W = RD.pwr2.water, p = s.true_state.pressure_mpa; return s.true_state.relief_enthalpy_kjkg < (W.h_f(p) + W.h_g(p)) / 2; }; o.enthalpy = f[4]();
+    P.relief.wet = P.disc.wet = function (s) { return s.true_state.pzr_level_pct >= 94; }; o.bare = f[4](); P.relief.wet = P.disc.wet = w; T.fresh(); return o;
+  }, [small, cutaway, reliefOn, discs, still].map(String));
+  ck('INJECTED a click that goes by the word -> both CLICK checks go red', !okClick(inj.click) && !okDiscs(inj.discs), [inj.click.clickStuck, inj.discs]);
+  ck('INJECTED water told by the enthalpy, or by a bare 94 % -> the flicker check goes red', !okStill(inj.enthalpy) && inj.enthalpy.full.changes[0] > 50 && !okStill(inj.bare) && inj.bare.rest > 20, [inj.enthalpy.full.changes, inj.bare.rest]);
   ck('INJECTED one flat floor under small leaks -> 1, 5, 10 % goes red', !okSmall(inj.small), inj.small.tube);
   ck('INJECTED the drawing follows the word (#943) -> CUTAWAY goes red', !okCut(inj.cut), inj.cut.stuck);
   ck('INJECTED only the stuck failure drawn -> healthy valve goes red', !okHealthy(inj.healthy), inj.healthy.healthy);
@@ -359,6 +416,7 @@ function boot() {
   var B = await open('');
   r = await B.p.evaluate(function () { var o = []; ['large_loca', 'sgtr', 'steam_line_break', 'condenser_air_leak', 'cold_water_injection'].forEach(function (id) { T.fresh(); T.inj(id, 1, { temp_f: 40, flow_gpm: 26, boron_ppm: 0 }); T.adv(2); o.push(T.count()); }); return [o, document.querySelectorAll('[data-failart-layer],[data-failart-top],#bd-failart-styles').length, RD.FailArt.on]; });
   ck('OFF without the flag: nothing added to the board', r[0].every(function (n) { return n === 0; }) && r[1] === 0 && r[2] === false, r);
+  r = await B.p.evaluate(shrink); ck('CARDS without the flag: the steam generator line is there and true; the lines about the real drawing are not', okShrink(r) && r.pzr.indexOf(PZR) < 0 && r.porv.indexOf(VLV) < 0 && r.key.indexOf(DISCTXT) < 0, [r.low, r.over, r.end]);
   await B.close();
   var C = await open('&failart=1', { reducedMotion: 'reduce' });
   r = await C.p.evaluate(function () { T.inj('large_loca', 1); T.adv(2); var g = T.el('cold-leg'); return [T.size('cold-leg'), [].map.call(g.querySelectorAll('.fa-puff,.fa-drop'), function (e) { return getComputedStyle(e).animationName; }), g.querySelector('[data-fa="steam"]').getBoundingClientRect().height]; });

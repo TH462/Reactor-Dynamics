@@ -2178,7 +2178,8 @@
   // printed "10.0e-5" for 9.95e-5..1e-4. Every value now draws in 1.0..9.9.
   function fmtExp(v) { if (!v || v <= 0) return '0'; var e = Math.floor(Math.log10(v)); var m = v / Math.pow(10, e); if (+m.toFixed(1) >= 10) { m /= 10; e++; } return m.toFixed(1) + 'e' + e; }
   function accIsolated(s) { return CS(s).accumulator_valve_open === false; }
-  function accFill(s) { var t = s.true_state || {}; return t.accumulator_volume_pct != null ? t.accumulator_volume_pct : 78; }
+  function fin(v, d) { return typeof v === 'number' && isFinite(v) ? v : d; }   // a true field that is absent or not a number draws the default, never NaN
+  function accFill(s) { return fin((s.true_state || {}).accumulator_volume_pct, 78); }
   // N2 cover-gas pressure. Older saves predate the engine field — show a dash rather than a
   // fabricated constant (this readout was pinned at a hard-coded 640 psig until 2026-07-25).
   function accN2Press(s) { var t = s.true_state || {}; return t.accumulator_pressure_mpa != null ? dP(t.accumulator_pressure_mpa) : null; }
@@ -2211,7 +2212,7 @@
       // Core boiling: primarily the real void fraction the engine tracks (0..~0.3), scaled
       // so even a few percent voids show light bubbling; plus a superheat kick if subcooling
       // actually goes negative. Zero voids + subcooled ⇒ no bubbles (normal PWR operation).
-      var voidFrac = t.core_void_fraction != null ? t.core_void_fraction : 0;
+      var voidFrac = fin(t.core_void_fraction, 0);
       return {
         regFrac: cr ? cr.position_pct / 100 : 0.9,
         shutFrac: sr ? sr.position_pct / 100 : 1,
@@ -2234,8 +2235,8 @@
          * the core's own uncovery below, the hot-leg void above — and the old mass fraction
          * stays as the fallback for a plant that publishes neither. */
         coreInv: (function () {
-          var unc = t.core_uncovered_frac, hlv = t.primary_void_fraction;
-          if (unc == null) return t.core_inventory_pct != null ? t.core_inventory_pct : 100;
+          var unc = fin(t.core_uncovered_frac, null), hlv = fin(t.primary_void_fraction, 0);
+          if (unc == null) return fin(t.core_inventory_pct, 100);
           /* ONE COLUMN, NOT A SUM (layman pass 2026-10-15, TMI-2 step 9). The component reads a
            * single level split at 50, so `core + upper` let a full plenum lift an uncovering
            * core back over its top: MEASURED, browser, TMI-2 step 9, core 37 % uncovered with
@@ -2250,7 +2251,7 @@
            * `swell_void` (pwr2_fuel), so the plenum must read empty there: it drains on whichever of the two is
            * further along. The core term counts only as the pumps stop: while they turn, a core that is not yet past dryout is moving
            * froth, and one that is past it is published as uncovered (`uc`), which the first term already draws. */
-          var hot = Math.max(0, Math.min(1, hlv == null ? 0 : hlv));
+          var hot = Math.max(0, Math.min(1, hlv));
           var rs = (pumpRec(s, 'rcp') || {}).speed_pct;
           var still = 1 - Math.max(0, Math.min(1, rs == null ? (DR(s).rcp_running ? 1 : 0) : rs / 100));
           var core = still * Math.max(0, Math.min(1, voidFrac / 0.5));
@@ -3389,7 +3390,8 @@
    * MSIV between the two presses, the button still read CONFIRM? and the second press sent open_msiv). */
   function simOf(s) { return s && s.metadata ? +s.metadata.sim_time || 0 : 0; }
   function msivHere(s) { return epochOf(s) === msivEpoch && simOf(s) >= msivAt; }   // same plant, not rewound past the press
-  function msivArmed(s) { return !!msivArm && msivHere(s) && !!IN(s).msiv_open; }
+  function msivOpenAny(s) { return !!(IN(s).msiv_open || DR(s).msiv_open); }        // indicated open, or drawn open: either can be closed
+  function msivArmed(s) { return !!msivArm && msivHere(s) && msivOpenAny(s); }
   function disarmMsiv() {
     if (!msivArm) return;
     clearTimeout(msivArm);
@@ -3413,7 +3415,7 @@
 
   /* THE BUTTON BESIDE EACH VALVE THE PLAYER CAN WORK (owner, 2026-12-23: "It is not clear that you can interface with the
    * valves. I think we should add a small button next to them that is contextual and changes from OPEN/CLOSE."). It names the
-   * ACTION, from the INDICATION (HR1), and a click on the drawing sends the same order; the disc drawn is the plant's (DR). These five are
+   * ACTION, from the INDICATION (HR1); the disc drawn is the plant's (DR), and a click on it changes what is drawn. These five are
    * every valve the diagram works by a click. The rest have their keys on a card: steam dump, atmospheric dump, turbine
    * control (LOAD and TRIP), letdown, charging. The code safeties have no switch. */
   var VALVE_OPEN = {
@@ -3457,9 +3459,9 @@
     imrpp99kx2y: function (open) {
       var now = snapNow();
       if (msivArm && !msivHere(now)) disarmMsiv();
-      if (msivArm && !IN(now).msiv_open) return;            // the second press of a CONFIRM? never opens the valve that has just shut
-      if (open) { cmd({ action: 'open_msiv' }); return; }
-      if (msivArm) fireMsivClose(); else armMsivClose();   // #924: two presses to close
+      if (msivArm && !msivOpenAny(now)) return;             // the second press of a CONFIRM? never opens the valve that has just shut
+      if (msivArm) { fireMsivClose(); return; }             // #924: two presses to close, on the valve or its key
+      if (open) cmd({ action: 'open_msiv' }); else armMsivClose();
     },
     imrppb3kuav: function (open) { cmd({ action: open ? 'open_block_valve' : 'close_block_valve' }); },
     imrppxt2aqd: function (open) { cmd({ action: open ? 'open_accumulator_valve' : 'close_accumulator_valve' }); },
@@ -3639,7 +3641,7 @@
   // The PORV as the board shows it: the commanded-position indication the lamp reads (owner, 2026-12-12, #943).
   function porvIndOpen(s) { return IN(s).porv_indicator === 'open'; }
   /* The PORV as the DRAWING shows it: disc, relief line, block-valve line, relief tank: the real disc (cutaway, above DR). The word,
-   * its color and the OPEN/CLOSE key stay on the indication, and a click on the disc sends what the KEY says (onControl). */
+   * its color and the OPEN/CLOSE key stay on the indication; a click on the disc acts on the disc as drawn (onControl). */
   function porvDrawnOpen(s) {
     var t = s && s.true_state;
     if (!cutaway() || !t || typeof t.porv_open !== 'boolean') return porvIndOpen(s);
@@ -3877,9 +3879,11 @@
   // relieves STEAM; it only passes water once the pressurizer goes SOLID, which is the
   // condition the operator has to recognise and is the reason the relief is worth watching.
   //
-  // Solid is read off the INDICATED level.
+  // Solid is read off the level drawn: full from 94 %, and in the cutaway until it is under 93 %, so a level resting on the edge does
+  // not flicker. Without the flag it is the indicated level against 94 % alone, as 1.12 ships it.
   function pzrSolid(s) {
-    return (DR(s).pzr_level || 0) >= 94;
+    var l = DR(s).pzr_level;
+    return cutaway() ? hyst('solid', l, 94, 93) : (l || 0) >= 94;
   }
   // Downstream of a shut PORV block valve the relief line is vented to the quench tank, not the pressurizer.
   function blockShut(s) { return CS(s).porv_block_open === false; }
@@ -6419,8 +6423,9 @@
     },
     onControl: function (item, action, value) {
       // Only clickable valves emit control now — every pump is rendered art-only.
-      // A click on a valve gives the order its key names: a relief valve stuck open is drawn open while the order stands at CLOSE.
-      if (action === 'toggle' && VALVE_TOGGLE[item.id]) VALVE_TOGGLE[item.id](cutaway() ? !VALVE_OPEN[item.id](snapNow()) : !!value);
+      // A click on a disc acts on what is DRAWN (`value` is the art's own opposite): drawn open sends close, so a valve stuck open is never
+      // opened further. The key beside it goes by the indication (VALVE_KEYS).
+      if (action === 'toggle' && VALVE_TOGGLE[item.id]) VALVE_TOGGLE[item.id](!!value);
     },
     onScram: function (it) { cmd({ action: it && it.id === 'bdRodMg' ? 'trip_rod_mg' : 'scram' }); },
     // The button has drawn "PRESS TO RESET" since it was built, and until #75 this handler
@@ -6778,6 +6783,7 @@
     drawn: DR,           // what a drawing reads, by the instrument's name (the simplified board and pwr_failart.js use it too)
     drawnFrom: DRAWN_FROM,
     cutaway: cutaway,
+    pzrSolid: pzrSolid,  // water, not steam, at the relief valves: one answer for the valve, its line, the tank and pwr_failart.js
     compProps: function (item, s) {
       var f = COMPPROPS[item.id] || COMPPROPS[item.comp === undefined ? item.id : item.id];
       // fall back to comp-name keyed entries for the singletons
