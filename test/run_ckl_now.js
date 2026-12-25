@@ -40,6 +40,16 @@ function blocks() { var v = Q.boot('hot_zero_power'), s, b = [], run = function 
 ck('Shutdown Part 3 step 3: a second press on BLOCK puts Continue out', !blocks().length, blocks().join(' | '));
 red('the tick stands', function () { e3.now = false; }, function () { e3.now = true; }, blocks);
 
+/* 4a: Shutdown Part 3 step 6, Continue not pressed until the pressurizer is full and takes no spray (MEASURED on the whole walkthrough: 14 plant-minutes, flow 0, box still at 50 %). Here the flow gauge is held at 0, which reads the same on the board */
+function full() { var v = Q.boot('hot_zero_power'), s, b = [], C = function (c) { v.handleCommand(c); }, run = function (n) { for (var i = 0; i < n; i++) s = v.tick() || s; }, G = function (p) { return v.instructor._grade(s, { p: p, op: '>', v: 0 }).value; };
+  C({ action: 'start_checklist', procedure_id: 'pwr_cooldown' }); v.running = true; run(3); v.instructor.checklist.idx = 5; v.instructor.checklist.accsState = null; C({ action: 'set_speed', value: 10 });
+  ['lo_press', 'si_trip'].forEach(function (t) { C({ action: 'set_trip_block', trip_id: t, blocked: true }); }); C({ action: 'set_hpi', active: false }); C({ action: 'set_heater', power_pct: 0 }); run(8); C({ action: 'set_spray', open: true, pct: 50 });
+  for (var i = 0, lit = 0; i < 4000 && !lit; i++) { run(1); lit = s.instructor.checklist.awaiting_ack; } if (!lit) return ['Continue never lights'];
+  C({ action: 'set_instrument_failure', instrument_id: 'pzr_spray_flow', mode: 'stuck', value: 0 }); run(40); full.at = 'flow ' + G('spray_flow_pct').toFixed(0) + ' %, box ' + G('spray_demand_pct').toFixed(0) + ' %';
+  if (G('spray_flow_pct') >= 1) b.push('the flow still reads: this check says nothing'); if (!s.instructor.checklist.awaiting_ack) b.push('Continue is dark, ' + full.at); return b; }
+var fu = full(); ck('Shutdown Part 3 step 6: Continue stays lit when the full pressurizer takes no more spray', !fu.length, fu.join() || full.at);
+var e6 = P('pwr_cooldown').steps[5].accs[1]; red('the check reads the flow', function () { e6.p = 'spray_flow_pct'; }, function () { e6.p = 'spray_demand_pct'; }, full);
+
 /* 4b: A SAVE KEEPS WHAT "LOWERED BY" STARTED FROM (review, 2026-12-24). Hold Power 1, 4 and 5: BORON typed, ticked, saved, loaded. An older save has no start value: its tick stands, and goes when the number is raised. The same way in a Rewind */
 function saved(old) { var b = []; [[1, 10], [4, 20], [5, 20]].forEach(function (z) { var st = P('pwr_hold_power').steps[z[0] - 1], k = st.accs.map(function (e) { return !!e.drop; }).indexOf(true), v = Q.boot('hot_full_power'), at = 'Hold Power ' + z[0], s, run = function (x, n) { for (var i = 0; i < n; i++) s = x.tick() || s; };
   var B = function (x) { return Math.round(x.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value); }, set = function (x, n) { x.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: n }); run(x, 20); }, met = function (x) { return x.instructor.checklist.accsState[k].met; };
