@@ -1504,8 +1504,8 @@ var MUTATIONS = [
     mutate: function (P) { var st = P.steps[8], tr = st.accs.filter(function (e) { return e.p === 'tavg_tref_dev_c'; })[0]; delete tr.overtaken; tr.v = 0; reword(st, /\+7\.0/g, '+0.0', 2);   /* develop-l: the warm point on the ΔREF card */
       reword(st, /^Type 95 in LOAD/, null); reword(st, /^Wait for BORON CHEM/, null);
       st.accs = [st.accs[4], st.accs[5], tr, st.accs[6]]; st.do.forEach(function (d) { d.rows = d.rows.map(function (r) { return { 2: 2, 4: 0, 5: 1, 6: 3 }[r]; }).filter(function (r) { return r != null; }); }); } },
-  { id: 'raise_no_warm_9', leg: 'pwr_raise_power', route: 'reader_slow', expect: 'end_band',   /* must_complete -> end_band 2026-12-23-develop-t: with step 4 split the un-warmed slow reader reaches 100 MW and finishes cold: MEASURED -4.8 to -7.7 degF off program on 8 seeds (42 at -7.0) against 5.04, red on 7 of 8 */   /* typical -> reader_slow 2026-12-23: 6a no longer waits, so the instant player reaches step 8 warm enough to finish; the slow reader strands at 9 on seeds 42, 7 and 1 */   /* #873: was end_band. With the governor valves limited (#873) the un-warmed plant no longer lands off-band at 100 MW; it cannot make 100 MW and strands, so the mutant reddens `complete` instead (MEASURED 2026-12-13: strand) */
-    why: 'raise-power 9 without its warm-up, 10 without its temperature row: the leg ends under its green band',
+  { id: 'raise_no_warm_9', leg: 'pwr_raise_power', route: 'reader_slow', expect: 'must_complete',   /* end_band -> must_complete 2026-12-24: the player lets ΔREF turn in step 4 and enters 9 colder: strands at 97 MW, 11 degF off, on 8 of 8 seeds */ /* must_complete -> end_band 2026-12-23-develop-t: with step 4 split the un-warmed slow reader reaches 100 MW and finishes cold: MEASURED -4.8 to -7.7 degF off program on 8 seeds (42 at -7.0) against 5.04, red on 7 of 8 */   /* typical -> reader_slow 2026-12-23: 6a no longer waits, so the instant player reaches step 8 warm enough to finish; the slow reader strands at 9 on seeds 42, 7 and 1 */   /* #873: was end_band. With the governor valves limited (#873) the un-warmed plant no longer lands off-band at 100 MW; it cannot make 100 MW and strands, so the mutant reddens `complete` instead (MEASURED 2026-12-13: strand) */
+    why: 'raise-power 9 without its warm-up, 10 without its temperature row: the leg cannot reach 100 MW',
     mutate: function (P) { [8, 9].forEach(function (k) { dropRows(P.steps[k], function (e) { return e.p === 'tavg_tref_dev_c'; }); }); P.steps[9].do.push({ t: 'Do not tap INSERT or WITHDRAW.', rows: [1] }); } },
   { id: 'raise_no_low_boron_9', leg: 'pwr_raise_power', route: 'dawdle_9', expect: 'must_complete',
     why: 'raise-power 9 without its lower-the-boron line: a dawdler runs out of rods',
@@ -1686,9 +1686,10 @@ var MUTATIONS = [
   /* seed 42 -> 5, 2026-12-23-develop-s: seed 42 no longer lights the alarm in step 7, and the injection read red only on step 9's undeclared Pressurizer Pressure Low.
    * It lights in step 7 on 5 of 8 chained reading rides (7 1 5 123 99; not 42 2 3). */
   /* 5 -> 14, 2026-12-23-develop-t: on the split it lights in step 8 on 7 of 8 chained seeds, not 5; on 14 and 7 the drop also costs 130 to 160 s. */
-  { id: 'raise_8_alarm_drops', chain: 'reader', leg: 'pwr_raise_power', route: 'reader', expect: 'clock_kept', seed: 14,
-    why: 'raise-power 8 without heatup_rate_high in expect_alarms: the alarm drops the clock to 1x in step 8',
-    mutate: function (P) { var x = P.steps[7].expect_alarms, q = x.indexOf('heatup_rate_high'); if (q < 0) throw new Error('raise_8_alarm_drops: not declared'); x.splice(q, 1); } },
+  /* step 8 on the chain -> step 7 from the menu, 2026-12-24: once the player lets ΔREF turn in step 4 the alarm lights in 7 on 8 of 8 seeds, in 8 on none */
+  { id: 'raise_7_alarm_drops', leg: 'pwr_raise_power', route: 'reader', expect: 'clock_kept',
+    why: 'raise-power 7 without heatup_rate_high in expect_alarms: the alarm drops the clock to 1x in step 7',
+    mutate: function (P) { var x = P.steps[6].expect_alarms, q = x.indexOf('heatup_rate_high'); if (q < 0) throw new Error('raise_7_alarm_drops: not declared'); x.splice(q, 1); } },
   { id: 'raise_pause_4_unlatched', leg: 'pwr_raise_power', route: 'pause_4', expect: 'stays_lit',
     why: 'raise-power 4 with its ΔREF row unlatched: Continue goes dark on a player who pauses 5 minutes at 15 MWe',
     mutate: function (P) { var e = P.steps[3].accs.filter(function (x) { return x.p === 'tavg_tref_dev_c' && x.hold_s && x.latch; }); if (e.length !== 1) throw new Error('raise_pause_4_unlatched: ' + e.length); delete e[0].latch; } },
@@ -1696,8 +1697,8 @@ var MUTATIONS = [
     why: 'raise-power 5 with its temperature row unlatched: Continue goes dark on a player who pauses 5 minutes on it',
     mutate: function (P) { var n = 0; [4, 5].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.cont && e.p === 'tavg_c' && e.latch) { delete e.latch; n++; } }); }); if (n !== 2) throw new Error('raise_pause_unlatched: ' + n); } },
   { id: 'raise_pause_7_unlatched', chain: 'pause_7', leg: 'pwr_raise_power', route: 'pause_7', expect: 'stays_lit',
-    why: 'raise-power 7 with its temperature row unlatched: Continue goes dark 146 to 168 s into a 5-minute pause',
-    mutate: function (P) { var e = P.steps[6].accs.filter(function (x) { return x.cont && x.p === 'tavg_c' && x.latch; }); if (e.length !== 1) throw new Error('raise_pause_7_unlatched: ' + e.length); delete e[0].latch; } },
+    why: 'raise-power 7 with its ΔREF and temperature rows unlatched: Continue goes dark in a 5-minute pause',
+    mutate: function (P) { var e = P.steps[6].accs.filter(function (x) { return x.latch && (x.cont && x.p === 'tavg_c' || x.hold_s && x.p === 'tavg_tref_dev_c'); }); if (e.length !== 2) throw new Error('raise_pause_7_unlatched: ' + e.length); e.forEach(function (x) { delete x.latch; }); } },   /* + the ΔREF row, 2026-12-24: the temperature row alone stays lit on 8 of 8 seeds now that step 4 lets ΔREF turn */
   /* seed 42 -> 123, 2026-12-23-develop-s: on the pressurizer that loses heat the water in step 7 peaks at 583.0 to 586.1 °F over 20 minutes and leaves the row's band on
    * 3 of 8 seeds: dark after 900 s (123), 975 s (5), 1020 s (2); 42 peaks at 584.7 and stays lit. */
   { id: 'raise_pause_8_unlatched', leg: 'pwr_raise_power', route: 'pause_8', expect: 'stays_lit', seed: 123,
