@@ -30,7 +30,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.0-rc1] — 2026-12-24
+## [1.12.0-rc2] — 2026-12-25
 
 - **When the reactor trips during a walkthrough, the notice says what tripped it** (2026-12-25). "The reactor tripped: PRESSURIZER LEVEL rose to 87 %." It takes the protection system's first cause, so later trips do not replace it, and a
   Rewind clears it. A safety injection names the reading that started it (new `rps_state.si_cause`). A turbine trip does not trip this reactor by itself; MEASURED at full power, the pressure does 7 to 8 s later, and the notice says both. A cause
