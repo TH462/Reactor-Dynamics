@@ -163,12 +163,12 @@
   function opened(id) {   // the word is what the drawing beside it is given
     return function (s) { var p = drv().compProps({ id: id }, s), o = p && p.openFrac; if (o == null) return null; return { text: o >= 0.98 ? 'Open' : o <= 0.02 ? 'Shut' : Math.round(o * 100) + '%', color: o <= 0.02 ? '#9db0be' : '' }; };
   }
-  var WORDS = { block: opened('imrppb3kuav'), adv: opened('imsgu6qi776'),
+  var WORDS = { block: opened('imrppb3kuav'), adv: opened('imsgu6qi776'), msiv: opened('imrpp99kx2y'), trip: function (s) { var o = reading('bdDtMargin', s); return o && { text: o.text.replace(' MGN', ''), unit: o.unit, color: o.color }; },
     surWord: function (s) { return surWord(s); }, injWord: function (s) { return injWord(s); }, rhrWord: function (s) { return rhrWord(s); },
     acc: function (s) { var o = reading('imrpq0n2ujv', s); return o && { text: o.text, unit: '%', color: o.color }; },
     letdown: function (s) { return reading('imsgti0gnpf', s); } };
   /* the tile whose alarm mark such a reading takes */
-  var MARK = { surWord: 'imro6qsncb9', injWord: 'ims3w1cb6jc', acc: 'imrpq0n2ujv', letdown: 'imsgti0gnpf', adv: 'bdAdvPct', block: 'bdVlvBlock', rhrWord: 'ims3wg27iif' };
+  var MARK = { surWord: 'imro6qsncb9', injWord: 'ims3w1cb6jc', acc: 'imrpq0n2ujv', letdown: 'imsgti0gnpf', adv: 'bdAdvPct', block: 'bdVlvBlock', msiv: 'bdVlvMsiv', trip: 'bdDtMargin', rhrWord: 'ims3wg27iif' };
   function $(id) { return document.getElementById(id); }
   function app() { return document.querySelector('.app'); }
   function drv() { return RD.PwrBoardDriver; }
@@ -400,19 +400,20 @@
     /* on a component's screen, a sheet or a panel: which other component has something abnormal, the most important first */
     var hid = cover === null && !(comp || open || panel), names = []; if (!hid) { away.sort(function (x, y) { return worse(x.rank, y.rank); }); away.forEach(function (a) { if (names.indexOf(a.home) < 0) names.push(a.home); }); }
     el.marks.forEach(function (m) {
-      var t = names.length ? (cover === null ? SHEETS[names[0]].title : away[0].name) + (names.length > 1 ? ' +' + (names.length - 1) : '') : ''; m.hidden = !t || (m === el.trayMark) !== (cover !== null); m.to = names[0]; put(m.firstChild, t); m.classList.toggle('pv-red', !!t && away[0].bad === 2); m.classList.toggle('pv-run', !!t && !away[0].bad);
+      var t = names.length ? (cover === null ? titleOf(names[0]) : away[0].name) + (names.length > 1 ? ' +' + (names.length - 1) : '') : ''; m.hidden = !t || (m === el.trayMark) !== (cover !== null); m.to = names[0]; put(m.firstChild, t); m.classList.toggle('pv-red', !!t && away[0].bad === 2); m.classList.toggle('pv-run', !!t && !away[0].bad);
     });
   }
   /* The control tray (owner, 2026-12-24: "show the whole plant with certain controls so the user can see the affects. Things like gen output, rod
    * and boron control"): one row of keys over the bottom strip of the drawing, which does not move. The player opens, switches and closes it;
    * a component's screen, a sheet or a panel stands over it and gives it back. The tiles are the sheets' own. */
   var TRAY = { turbine: 'Turbine', rods: 'Rods', boron: 'Boron' }, last = 'rods';
+  var TROWS = [['imro8rmka2y', 'Load'], ['bdLoadRate', 'Rate'], ['imrpk6qzjq8', 'Control rods'], ['imrpk8169ds', 'Speed'], ['imrpq29jo7t', 'Boron target']], INTRAY = TROWS.map(function (x) { return '[data-item="' + x[0] + '"]'; }).join();
   function buildTray() {
     var h = mk('div', 'pv-tabs'); el.tabs = {};
     Object.keys(TRAY).forEach(function (k) { h.appendChild(el.tabs[k] = btn('pv-key', TRAY[k], function () { showTray(k); })); });
-    h.appendChild(btn('pv-key pv-more', 'More', function () { toggle1(tray); }, 'All controls and readings of this part')); h.appendChild(btn('pv-key pv-x', '✕', hideTray, 'Close the controls'));
+    h.appendChild(btn('pv-key pv-more', 'More', function () { if (screenOf(tray)) openComp(screenOf(tray)); else toggle1(tray); }, 'All controls and readings of this part')); h.appendChild(btn('pv-key pv-x', '✕', hideTray, 'Close the controls'));
     el.sheet.insertBefore(h, el.sheet.firstChild);
-    [['imro8rmka2y', 'Load'], ['bdLoadRate', 'Rate'], ['imrpk6qzjq8', 'Control rods'], ['imrpk8169ds', 'Speed'], ['imrpq29jo7t', 'Boron target']].forEach(function (x) {
+    TROWS.forEach(function (x) {
       var w = el.sheet.querySelector('[data-item="' + x[0] + '"]').closest('.pv-row'), l = w.querySelector('.pv-lab'); w.classList.add('pv-t'); if (!l) { l = w.insertBefore(mk('div', 'pv-lab pv-tonly', x[1]), w.firstChild); } w.setAttribute('data-t', x[1]);
     });
     /* Every key that acts while it is held (the rods, and the steps of a number box, which the board speeds up): a finger that slides off lets go. Each finger has its own key: a second one resting on the tray does not take the first one's place. */
@@ -432,8 +433,11 @@
   function marker() { var m = btn('pv-key pv-mark', ' ', function () { var k = m.to; setPanel(null); closeSheet(); if (screenOf(k)) openComp(screenOf(k)); else openSheet(k); }); m.hidden = true; el.marks.push(m); return m; }
 
   /* A component's own screen: the drawing itself is enlarged on that part and everything else on it is hidden, so the art, its water and its
-   * moving parts are the board's. Its readings stand round it; its keys are the sheet's, below. Built for the pressurizer and the steam generator. */
-  function screenOf(k) { return lay && lay.screens && lay.screens[k] ? lay.screens[k].name : null; }
+   * moving parts are the board's. Its readings stand round it; its keys are the sheet's, below. Every part has one but the
+   * containment, which is not drawn on a phone, and the boron, whose keys are in the tray; those two keep a sheet. */
+  function bare() { return { text: '' }; }
+  function screenOf(k) { return over && lay && lay.screens && lay.screens[k] ? lay.screens[k].name : null; }
+  function titleOf(k) { return screenOf(k) ? lay.screens[k].title : SHEETS[k].title; }
   function buildComp() {
     el.marks = []; el.sheet.querySelector('.pv-shead').insertBefore(marker(), el.sheet.querySelector('.pv-shead .pv-key')); el.panelHead.insertBefore(marker(), el.panelHead.lastChild);
     var NS = 'http://www.w3.org/2000/svg';
@@ -442,34 +446,47 @@
       var h = mk('div', 'pv-chead'); h.appendChild(btn('pv-key pv-back', '‹ Plant', function () { closeSheet(); })); h.appendChild(mk('b', '', c.title)); h.appendChild(marker()); root.appendChild(h);
       C.leads = document.createElementNS(NS, 'svg'); C.leads.setAttribute('class', 'pv-leads'); root.appendChild(C.leads);
       C.reads = c.reads.map(function (d) {
-        var q = [WORDS[d.id] || d.id, d.name, 0, 0, '', d.how || '']; q.key = d.id; q.d = d; if (d.gauge) GAUGES.forEach(function (g, i) { if (g[0] === d.gauge) q.g = i; });
-        q.src = el.sheet.querySelector('[data-item="' + (MARK[d.id] || d.id) + '"]'); q.el = mk('div', 'pv-read pv-s' + (d.side === 'l' ? ' pv-r' : '')); q.el.setAttribute('data-of', 'c-' + d.id); q.el.appendChild(mk('i', '', d.name)); q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.un = document.createTextNode(''); q.v.appendChild(mk('u')).appendChild(q.un); q.el.appendChild(q.v); root.appendChild(q.el);
+        var q = [d.bare ? bare : WORDS[d.id] || d.id, d.name, 0, 0, '', d.how || '']; q.key = d.id; q.d = d; if (d.gauge) GAUGES.forEach(function (g, i) { if (g[0] === d.gauge) q.g = i; });
+        q.src = el.sheet.querySelector('[data-item="' + (MARK[d.id] || d.id) + '"]'); q.el = mk('div', 'pv-read pv-s' + (d.side === 'l' ? ' pv-r' : '')); q.el.setAttribute('data-of', 'c-' + d.id); if (d.bare) q.el.classList.add('pv-bare'); q.el.appendChild(mk('i', '', d.name)); q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.un = document.createTextNode(''); q.v.appendChild(mk('u')).appendChild(q.un); q.el.appendChild(q.v); root.appendChild(q.el);
         q.line = document.createElementNS(NS, 'polyline'); q.dot = document.createElementNS(NS, 'circle'); [q.line, q.dot].forEach(function (x) { x.setAttribute('data-of', 'c-' + d.id); C.leads.appendChild(x); }); return q;
       });
       app().appendChild(root);
     });
-    /* the keys, two columns side by side so that the drawing gets the height; the relief valves' keys join the pressurizer's */
-    var P = grid('pressurizer'), G = grid('sg'), two = mk('div', 'pv-two');
-    cell(P, 'Pressure setting', ['imrsg8b7b9o']); P.appendChild(two); cell(two, 'Relief valve', ['bdVlvPorv']); cell(two, 'Block valve', ['bdVlvBlock']);
-    cell(P, 'Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']); cell(P, 'Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']); cell(P, '', ['imro96mj15p']); cell(P, '', ['imro929i738']);
-    cell(G, 'Feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0']); cell(G, 'Feed rate', ['imro8xhy2me']); cell(G, 'After a feed isolation', ['bdMfwRestore']); cell(G, 'Condensate polisher', ['imrqrouhrdr']);
-    G.querySelector('.pv-lab').appendChild(el.sheet.querySelector('[data-item="ims89lnqmip"]'));   // the feed controller's own word: HOLDING, MANUAL, OFF, ISOLATED, NO FLOW
+    /* the keys, two columns side by side so that the drawing gets the height */
+    Object.keys(comps).forEach(function (k) {
+      var C = comps[k], g = mk('div', 'pv-cgrid'); C.loans = []; sheets[k].el.appendChild(g);
+      lay.screens[k].keys.forEach(function (c) { if (typeof c[0] === 'string') return cell(C, g, c); var two = g.appendChild(mk('div', 'pv-two')); c.forEach(function (x) { cell(C, two, x); }); });
+    });
     el.sheet.querySelector('.pv-sbody').addEventListener('scroll', below);
-    function grid(k) { var g = mk('div', 'pv-cgrid'); sheets[k].el.appendChild(g); return g; }
-    function cell(to, name, ids) {
-      var c = mk('div', 'pv-cc'), z = mk('div', 'pv-cells'); if (name) c.appendChild(mk('div', 'pv-lab', name)); z.style.gridTemplateColumns = 'repeat(' + ids.length + ', minmax(0, 1fr))'; c.appendChild(z); to.appendChild(c);
-      ids.forEach(function (i) { var t = el.sheet.querySelector('[data-item="' + i + '"]'), old = t.closest('.pv-row'); z.appendChild(t); if (old && !old.querySelector('.pv-tile')) old.parentNode.removeChild(old); });
+    function cell(C, to, d) {
+      var c = mk('div', 'pv-cc'), z = mk('div', 'pv-cells'), l = d[0] && c.appendChild(mk('div', 'pv-lab', d[0])); z.style.gridTemplateColumns = 'repeat(' + d[1].length + ', minmax(0, 1fr))'; c.appendChild(z); to.appendChild(c);
+      if (d[2]) l.appendChild(el.sheet.querySelector('[data-item="' + d[2] + '"]'));   // a controller's own word: HOLDING, MANUAL, OFF, ISOLATED
+      d[1].forEach(function (i) {
+        var t = el.sheet.querySelector('[data-item="' + i + '"]'), old = t.closest('.pv-row');
+        if (old.querySelector(INTRAY)) { C.loans.push([t, z, t.parentNode]); return; }   // a key of the control tray comes over while its screen is open (lend)
+        z.appendChild(t); if (!old.querySelector('.pv-tile')) old.parentNode.removeChild(old);
+      });
     }
   }
+  function lend(k, out) { comps[k].loans.forEach(function (x) { x[out ? 1 : 2].appendChild(x[0]); }); }
   /* Keys that do not all fit scroll, and a line at the bottom says so until the last one is in sight. */
   function below() { var b = el.sheet.querySelector('.pv-sbody'); el.sheet.classList.toggle('pv-below', !!comp && b.scrollHeight - b.clientHeight - b.scrollTop > 4); }
   function openComp(k) {
-    setPanel(null); openSheet(k); comp = k; app().classList.add('pv-incomp'); comps[k].root.hidden = false; var c = lay.screens[k], st = document.querySelector('.pwr-board-stage');
-    [].forEach.call(st.querySelectorAll('[data-item],[data-pipe]'), function (e) { e.classList.toggle('pv-keep', c.keep.indexOf(e.getAttribute('data-item') || e.getAttribute('data-pipe')) >= 0); });
+    setPanel(null); openSheet(k); comp = k; lend(k, true); app().classList.add('pv-incomp'); comps[k].root.hidden = false;
     if (RD.PwrBoard.lastSnapshot()) tick(RD.PwrBoard.lastSnapshot()); placeComp();
   }
+  /* What stays of the drawing: the screen's own parts and pipes, and of the flanges, which the board draws beside the pipes with no name, those that
+   * stand on one of these parts. The board may draw its pipes anew at any size, so this is asked at each placing. */
+  function keepParts(c) {
+    var st = document.querySelector('.pwr-board-stage'), K = c.keep.map(tile).filter(Boolean).map(function (e) { return e.getBoundingClientRect(); }), under = st.querySelector('[data-pipe]').parentNode;
+    [].forEach.call(st.querySelectorAll('[data-item],[data-pipe]'), function (e) { e.classList.toggle('pv-keep', c.keep.indexOf(e.getAttribute('data-item') || e.getAttribute('data-pipe')) >= 0); });
+    [].forEach.call(under.childNodes, function (e) {
+      if (!e.querySelector || e.hasAttribute('data-pipe') || !e.querySelector('[data-role="flange"]')) return; var r = e.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2;
+      e.classList.add('pv-fl'); e.classList.toggle('pv-keep', K.some(function (q) { return x > q.left - 3 && x < q.right + 3 && y > q.top - 3 && y < q.bottom + 3; }));
+    });
+  }
   function shutComp() {
-    if (comps[comp]) comps[comp].root.hidden = true; comp = null; app().classList.remove('pv-incomp'); el.sheet.style.top = ''; el.sheet.classList.remove('pv-below'); zoom('', '', '');
+    if (comps[comp]) { release(); comps[comp].root.hidden = true; lend(comp); } comp = null; app().classList.remove('pv-incomp'); el.sheet.style.top = ''; el.sheet.classList.remove('pv-below'); zoom('', '', '');
   }
   /* The zoom stands on the drawing (.pwr-board-stage) in the CSS properties translate and scale, which come before the board's own transform there and
    * leave it alone. On the box round it (.pwr-board-wrap) it changed what the board measures: a new screen size then fitted the drawing to the
@@ -481,10 +498,12 @@
    * level with its point on the drawing, so its line runs straight; where two would touch, they move apart and a line takes one square step. */
   function placeComp() {
     var wrap = document.querySelector('.pwr-board-wrap'), c = lay.screens[comp], C = comps[comp], w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h), ox = (w - BOUNDS.w * k) / 2, oy = (h - BOUNDS.h * k) / 2, GAP = 14;
-    wrap.style.transform = ''; var top = wrap.getBoundingClientRect().top, B = c.box, H = Math.max(150, h - 48 - c.ctl), side = { l: 62, r: 62 };
-    C.reads.forEach(function (q) { side[q.d.side] = Math.max(side[q.d.side], q.el.firstChild.offsetWidth); });
-    var room = w - 12 - side.l - side.r - 2 * GAP, z = Math.min((H - 6) / (B[3] * k), room / (B[2] * k)), dw = B[2] * k * z, gap = GAP + Math.min(12, (room - dw) / 2), y0 = 48 + (H - B[3] * k * z) / 2, x0 = (w - dw - side.l - side.r - 2 * gap) / 2 + side.l + gap;
-    var l = ox + B[0] * k, t = oy + B[1] * k; zoom((x0 - l * z).toFixed(1) + 'px ' + (y0 - t * z).toFixed(1) + 'px', z.toFixed(4), 'inset(' + [y0, w - x0 - dw, h - y0 - B[3] * k * z, x0].map(function (v) { return v.toFixed(1) + 'px'; }).join(' ') + ')');
+    wrap.style.transform = ''; keepParts(c); var top = wrap.getBoundingClientRect().top, B = c.box, H = Math.max(c.least || 150, h - 48 - c.ctl), side = { l: 0, r: 0 }, hh = C.reads[0].el.offsetHeight, ROW = hh + 14;
+    C.reads.forEach(function (q) { if (!q.d.pos) side[q.d.side] = Math.max(62, side[q.d.side], q.el.firstChild.offsetWidth, q.d.wide || 0); });
+    if (!side.l && !side.r) GAP = 0;
+    var room = w - 12 - side.l - side.r - 2 * GAP, z = Math.min((H - 6) / (B[3] * k), room / (B[2] * k)), zr = Math.min((H - 6 - 2 * ROW) / (B[3] * k), (w - 12) / (B[2] * k)), rows = zr > z && C.reads.every(function (q) { return q.d.row; });
+    if (rows) z = zr; var dw = B[2] * k * z, dh = B[3] * k * z, gap = GAP + Math.max(0, Math.min(12, (room - dw) / 2)), y0 = 48 + (H - dh) / 2, x0 = rows ? (w - dw) / 2 : (w - dw - side.l - side.r - 2 * gap) / 2 + side.l + gap;
+    var l = ox + B[0] * k, t = oy + B[1] * k; zoom((x0 - l * z).toFixed(1) + 'px ' + (y0 - t * z).toFixed(1) + 'px', z.toFixed(4), 'inset(' + [y0, w - x0 - dw, h - y0 - dh, x0].map(function (v) { return v.toFixed(1) + 'px'; }).join(' ') + ')');
     C.root.style.top = top + 'px'; C.root.style.height = (48 + H) + 'px'; el.sheet.style.top = (top + 48 + H) + 'px'; below();
     function rect(id) { return tile(id).getBoundingClientRect(); }
     function inside(id, v) { var g = tile(id).querySelector('svg[viewBox]'), m = g.getScreenCTM(); return [m.a * v[0] + m.e, m.d * v[1] + m.f - top]; }
@@ -493,17 +512,33 @@
       q.to = d.v ? inside(d.at[0], d.v) : [r.left + d.at[1] * r.width, r.top + d.at[2] * r.height - top]; if (b && b.height) q.to[1] = b.top + b.height / 2 - top; q.y = q.to[1]; q.up = null;
       if (d.under) { var u = rect(d.under[0]); q.y = u.bottom - top + 5; q.up = (u.left + inside(d.under[1], [160, 0])[0]) / 2; }
     });
-    ['l', 'r'].forEach(function (s) {
-      var Q = C.reads.filter(function (q) { return q.d.side === s; }).sort(function (a, b) { return a.y - b.y; }), n = Q.length, hh = Q[0].el.offsetHeight, step = Math.min(hh + 3, H / n), lo = 48, hi = 48 + H - hh, i, m;
-      Q.forEach(function (q) { q.top = q.y - hh / 2; });
-      for (m = 0; m < 200; m++) { Q[0].top = Math.max(lo, Q[0].top); Q[n - 1].top = Math.min(hi, Q[n - 1].top); for (i = 1; i < n; i++) { var o = step - (Q[i].top - Q[i - 1].top); if (o > 0) { Q[i].top += o / 2; Q[i - 1].top -= o / 2; } } }
-      Q.forEach(function (q) {
-        var x = s === 'l' ? x0 - gap : x0 + dw + gap, dir = s === 'l' ? 1 : -1, ly = Math.max(q.top + 5, Math.min(q.top + hh - 5, q.y)), sx = x + 3 * dir, bend = x + 9 * dir, p = [[sx, ly]];
-        if (Math.abs(ly - q.y) > 0.5) p.push([bend, ly], [bend, q.y]); if (q.up !== null) p.push([q.up, q.y], [q.up, q.to[1]]); p.push(q.to);
-        q.el.style.left = x.toFixed(1) + 'px'; q.el.style.top = q.top.toFixed(1) + 'px';
-        q.line.setAttribute('points', p.map(function (v) { return v[0].toFixed(1) + ',' + v[1].toFixed(1); }).join(' ')); q.dot.setAttribute('cx', q.to[0].toFixed(1)); q.dot.setAttribute('cy', q.to[1].toFixed(1)); q.dot.setAttribute('r', 2.5);
-      });
+    /* they push each other apart along their column or row until none touches its neighbour: o[i] = where the middle of each wants to be, half[i] = half its size */
+    function spread(Q, want, half, lo, hi, air) {
+      var at = Q.map(want), n = Q.length, m, i, o; function need(i) { return half(Q[i]) + half(Q[i - 1]) + air; }
+      for (m = 0; m < 200; m++) { at[0] = Math.max(lo + half(Q[0]), at[0]); at[n - 1] = Math.min(hi - half(Q[n - 1]), at[n - 1]); for (i = 1; i < n; i++) { o = need(i) - (at[i] - at[i - 1]); if (o > 0) { at[i] += o / 2; at[i - 1] -= o / 2; } } }
+      return at;
+    }
+    function draw(q, x, y, p) {
+      q.el.style.left = x.toFixed(1) + 'px'; q.el.style.top = y.toFixed(1) + 'px';
+      q.line.setAttribute('points', p.map(function (v) { return v[0].toFixed(1) + ',' + v[1].toFixed(1); }).join(' ')); q.dot.setAttribute('cx', q.to[0].toFixed(1)); q.dot.setAttribute('cy', q.to[1].toFixed(1)); q.dot.setAttribute('r', p.length ? 2.5 : 0);
+    }
+    C.reads.forEach(function (q) { q.el.classList.toggle('pv-mid', rows || q.d.side === 'c'); q.el.classList.toggle('pv-r', !rows && q.d.side === 'l'); });
+    if (rows) ['t', 'b'].forEach(function (s) {   // over and under the drawing, each line upright
+      var Q = C.reads.filter(function (q) { return q.d.row === s; }).sort(function (a, b) { return a.to[0] - b.to[0]; }); if (!Q.length) return;
+      var wide = function (q) { return q.half; }; Q.forEach(function (q) { q.half = q.el.offsetWidth / 2; }); var X = spread(Q, function (q) { return q.to[0]; }, wide, 3, w - 3, 9), ty = s === 't' ? y0 - ROW : y0 + dh + ROW - hh, sy = s === 't' ? ty + hh + 1 : ty - 1, by = s === 't' ? sy + 6 : sy - 6;
+      Q.forEach(function (q, i) { var lx = Math.max(X[i] - q.half + 5, Math.min(X[i] + q.half - 5, q.to[0])), p = [[lx, sy]]; if (Math.abs(lx - q.to[0]) > 0.5) p.push([lx, by], [q.to[0], by]); p.push(q.to); draw(q, X[i], ty, p); });
     });
+    else ['l', 'r'].forEach(function (s) {   // beside it, each line level
+      var Q = C.reads.filter(function (q) { return q.d.side === s && !q.d.pos; }).sort(function (a, b) { return a.y - b.y; }); if (!Q.length) return; var Y = spread(Q, function (q) { return q.y; }, function () { return hh / 2; }, 48, 48 + H, Math.min(3, H / Q.length - hh));
+      Q.forEach(function (q, i) { beside(q, s === 'l' ? x0 - gap : x0 + dw + gap, Y[i]); });
+    });
+    C.reads.forEach(function (q) {   // in a free place of the drawing itself
+      var d = q.d; if (!d.pos) return; var x = x0 + (d.pos[0] - B[0]) * k * z, y = y0 + (d.pos[1] - B[1]) * k * z; if (d.side === 'c') draw(q, x, y - q.el.offsetHeight / 2, []); else beside(q, x, y);
+    });
+    function beside(q, x, mid) {
+      var half = q.el.offsetHeight / 2, dir = q.d.side === 'l' ? 1 : -1, ly = Math.max(mid - half + 5, Math.min(mid + half - 5, q.y)), bend = x + 9 * dir, p = [[x + 3 * dir, ly]];
+      if (Math.abs(ly - q.y) > 0.5) p.push([bend, ly], [bend, q.y]); if (q.up !== null) p.push([q.up, q.y], [q.up, q.to[1]]); p.push(q.to); draw(q, x, mid - half, p);
+    }
   }
 
   function buildSheets() {
@@ -584,7 +619,7 @@
   }
 
   /* ------------------------------------------------------------------ sheets and panels */
-  function toggleSheet(k, from) { if (over && TRAY[k] && !open) return showTray(k); if (over && screenOf(k)) return comp === screenOf(k) ? closeSheet() : openComp(screenOf(k)); toggle1(k, from); }
+  function toggleSheet(k, from) { if (over && TRAY[k] && !open && !screenOf(k)) return showTray(k); if (over && screenOf(k)) return comp === screenOf(k) ? closeSheet() : openComp(screenOf(k)); toggle1(k, from); }
   function toggle1(k, from) { if (open === k) closeSheet(); else openSheet(k, from); }
   function openSheet(k, from) {
     if (comp) closeSheet();
@@ -704,5 +739,5 @@
   }
 
   RD.PhoneView = { init: init, prepare: prepare, mounted: mounted, tick: tick, active: function () { return on; },
-    homes: homes, open: function () { return open; }, openSheet: openSheet, layout: function () { return lay; }, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
+    homes: homes, sheetIds: sheetIds, open: function () { return open; }, openSheet: function (k) { if (screenOf(k)) openComp(screenOf(k)); else openSheet(k); }, layout: function () { return lay; }, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
 })();
