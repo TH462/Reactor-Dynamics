@@ -382,6 +382,11 @@
      * at 0.0600 (27,000 gpm) for a 2.4 gpm seal leak and a 2,117 gpm guillotine alike, and
      * sizing the leak is the seal-leak row's whole teaching point. */
     put('leak_flow', (br.mdot_kgs || 0) * FRAC_PER_KGS);   /* no break = zero leak, stated */
+    /* WHAT EACH OTHER HOLE PASSES NOW (failure drawings, ui/diagram/board/pwr_failart.js): the total steam flow
+     * above mixes the break with the turbine, and nothing carried the relief line or the condenser's air leak. */
+    put('steam_break_kgs', ctx.steam_break_kgs || 0);
+    put('relief_flow_kgs', pz.relief_kgs || 0);
+    put('condenser_air_leak_frac', cd.air_leak_frac || 0);
 
     /* --- containment --- */
     put('containment_pressure_mpa', ct.containment_pressure_mpa);

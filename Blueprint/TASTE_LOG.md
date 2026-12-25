@@ -18,6 +18,8 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-25 | The board during an injected failure: a leak shows only in the gauges | "Can we add animations for failures. Eg, leaking primary loop, leaking u tube, etc?  They should be in their proper location and scale with severity." | What goes wrong is drawn where it goes wrong, and its size says how bad it is. |
+| 2026-12-25 | The cold water injection failure, invisible on the diagram | "We could show it in the diagram as colder colored water mixing into the primary loop." | Temperature is already a color on this board; use that color, not a new mark. |
 | 2026-12-23 | The dashed time warp frame around the whole window | "The fast forward boarder around the whole screen was only visible on the top. lets put this around the diagram instead of the whole screen." | A frame belongs to the thing it describes, and it is whole or not there. |
 | 2026-12-23 | The logo at the top of the side panel, the plant clock under it | "Swap the location of the sim time and the REACTOR DYNAMICS logo. I think this would put the clock in a more visible location." | What the player reads often comes before the brand. |
 | 2026-12-23 | The spray pipe: down from the pressurizer, a jog to the left, then into the cold leg right above the ECCS pipe | "The pipe connecting the sprayer to the cold leg comes out opposite the ECCS. this makes it look like its a pipe routed under the cold leg to the ECCS. remove the dogleg from the sprayer pipe and have it go streight down to the cold leg  and attach there." | Two pipes that end on opposite sides of a third read as one pipe passing under it: give each branch its own spot, and take the straight way |
