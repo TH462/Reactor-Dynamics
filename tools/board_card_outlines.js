@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Works out the place of every reading of the card board (ui/board_layout.js) and writes them to ui/board_layout_made.js. Run it after moving a part, a name or a card:
- * node tools/board_card_outlines.js   It fails if a part or an always shown reading of a system stands across its zone's edge.
+ * node tools/board_card_outlines.js   It fails if a reading finds no free place.
  * Readings: the nearest free place to the point that is measured, clear of every part, pipe, name, card and other reading, on a straight line if one exists. */
 'use strict';
 const fs = require('fs'), path = require('path'), UI = path.join(__dirname, '..', 'ui'), OUT = path.join(UI, 'board_layout_made.js');
@@ -22,13 +22,13 @@ const NAMES = (() => { const s = fs.readFileSync(path.join(UI, 'board_cards.js')
 
 /* id -> [x, y, system, always, line, how], as board_cards.js reads it */
 function place(L, small) {
-  const lh = small ? 20 : 17, cw = small ? 10.2 : 6.9, vw = small ? 11.6 : 8.6, R = RD.BoardLayout.READS, bld = poly(L.wall.join(' ')), solid = [], segs = [], out = {}, sys = Object.values(L.zones);
+  const lh = small ? 20 : 17, cw = small ? 10.2 : 6.9, vw = small ? 11.6 : 8.6, R = RD.BoardLayout.READS, bld = poly(L.wall.join(' ')), solid = [], segs = [], out = {}, sys = [];
   Object.entries(L.parts).forEach(([i, p]) => solid.push([i, p[1], p[2], p[1] + p[3], p[2] + p[4]]));
   const rv = L.at.reactorVessel, sg = L.at.steamGenerator, fr = L.flip.reactorVessel, fs2 = L.flip.steamGenerator; solid.push(['reactorVessel', rv.x + (fr ? 14 : 21), rv.y + 88, rv.x + (fr ? 159 : 166), rv.y + 353], ['rods', rv.x + (fr ? 53 : 45), rv.y + 5, rv.x + (fr ? 135 : 127), rv.y + 88], ['steamGenerator', sg.x + (fs2 ? 4 : 26), sg.y + 20, sg.x + (fs2 ? 123 : 145), sg.y + 316]);
   Object.entries(L.jets).forEach(([k, j]) => solid.push(['jet ' + k, ...j]));   // where a leak is drawn
   L.ways.forEach((w, i) => { for (let j = 2; j < w.length; j++) segs.push([w[0], w[j - 1][0], w[j - 1][1], w[j][0], w[j][1], HALF[L.pipes[i][4]]]); });
   if (L.o.fans) { const x = L.o.fans.map(f => f[0]); { const c = (L.o.wall[0] + L.o.wall[1]) / 2, y = L.o.wall[2] + 34; solid.push(['ring', c - 102, y - 2, c + 102, y + 7]); } solid.push(['fans', Math.min(...x) - 10, L.o.fans[0][1] - 10, Math.max(...x) + 10, L.o.fans[0][1] + 10]); }
-  const fixed = Object.values(L.cards).map(c => [c[0], c[1], c[0] + c[2], c[1] + c[3]]); Object.values(L.names).forEach(n => { const w = small ? n[4] || n[3] : n[3]; fixed.push(n[2] === 'r' ? [n[0] - w, n[1], n[0], n[1] + (small ? 44 : 38)] : [n[0], n[1], n[0] + w, n[1] + (small ? 44 : 38)]); });
+  const fixed = [];
   const rds = Object.entries(R).map(([id, r]) => {
     const nm = (NAMES[id] || '').split('|'), name = small || /k/.test(r[2]) ? nm[1] || nm[0] : nm[0], a = name.length * cw, b = r[6].length * vw, one = /1/.test(r[2]), o = { id, r, w: one ? a + b + 6 : Math.max(a, b), h: one ? lh : 2 * lh, w1: a + b + 6, target: r[3] };
     const hd = ((L.o.hand || {})[small ? 'small' : 'big'] || {})[id]; if (hd) { if (/1/.test(hd[2])) { o.w = o.w1; o.h = lh; } o.hand = hd; return o; }
@@ -69,16 +69,8 @@ function place(L, small) {
 }
 const RCPID = 'imrobpq4a70';
 module.exports = { place, poly, inside, seg };
-/* a part belongs whole to its own zone; the steam generator stands in two */
-function check(L, size, o) {
-  const bad = [], at = (z, b) => [[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]].filter(p => inside(z, p[0], p[1])).length;
-  Object.entries(L.parts).forEach(([i, p]) => { const b = [p[1], p[2], p[1] + p[3], p[2] + p[4]]; Object.entries(L.zones).forEach(([k, z]) => { const n = at(z, b); if (n !== (k === p[0] ? 4 : 0)) bad.push(size + ' part ' + i + ' ' + k + ' ' + n + '/4 ' + b.map(Math.round)); }); });
-  Object.entries(o.put).forEach(([i, p]) => { const r = RD.BoardLayout.READS[i], w = 0.1 * (p.b[2] - p.b[0]), h = ((L.o.hand || {})[size === 'small' ? 'small' : 'big'] || {})[i], e = h && /r/.test(h[2]); if (/n/.test(r[2])) return; const b = [p.b[0] + (e ? w : 0), p.b[1] + 3, p.b[2] - (e ? 0 : w), p.b[3] - 3]; /* the widths are taken a tenth too large */ Object.entries(L.zones).forEach(([k, z]) => { const n = at(z, b); if (n && n < 4) bad.push(size + ' reading ' + i + ' across ' + k + ' ' + b.map(Math.round)); }); });
-  return bad;
-}
 if (require.main === module) {
-  const made = {}, bad = []; Object.keys(RD.BoardLayout.SETS).forEach(k => { const L = RD.BoardLayout.build(k), M = RD.BoardLayout.build(k, true), big = place(L, false), sm = place(M, true); bad.push(...check(L, 'large', big), ...check(M, 'small', sm));
+  const made = {}, bad = []; Object.keys(RD.BoardLayout.SETS).forEach(k => { const L = RD.BoardLayout.build(k), M = RD.BoardLayout.build(k, true), big = place(L, false), sm = place(M, true); bad.push(...big.bad, ...sm.bad);
     console.log(k, 'no free place:', big.bad.concat(sm.bad.map(i => i + ' (small)')).join() || 'none'); made[k] = { tags: big.tags, tagsSmall: sm.tags }; });
-  bad.forEach(b => console.log('ACROSS A ZONE  ' + b));
   fs.writeFileSync(OUT, '/* Written by tools/board_card_outlines.js from ui/board_layout.js. Do not edit. */\nRD.BoardLayout.made = {\n' + Object.keys(made).map(k => k + ': {\n tags: ' + JSON.stringify(made[k].tags) + ',\n tagsSmall: ' + JSON.stringify(made[k].tagsSmall) + ' }').join(',\n') + '\n};\n'); process.exit(bad.length ? 1 : 0);
 }

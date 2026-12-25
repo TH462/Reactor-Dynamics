@@ -10,8 +10,8 @@
   var RCP = 'imrobpq4a70', FEED = 'imrobph7xrq', COND = 'imrqvzbd9hd', SI = 'imrobnzlha1', CHG = 'imrqp87ueqb', MSIV = 'imrpp99kx2y', GOV = 'imrr45syy4v', DUMP = 'imrprmm4u5q', ADV = 'imsgu6qi776', POL = 'imrqrnclhn',
     BLOCK = 'imrppb3kuav', ACCV = 'imrppxt2aqd', AFWV = 'imrpp2g2m8k', RWST = 'ims3vqox0fc', VCT = 'imrmsjta95r', ACC = 'imrppx5n1ay', AFW = 'ims2k81zwi8', TANK = 'imrsi2svtgn', SAFE = 'bdSafetyValve',
     T_SURGE = 'ims2kt7fu64', T_LET = 'ims2k3q7ehq', T_CHG = 'ims2k1rhzh3', T_SPRAY = 'bdSprayTee', T_SI = 'ims3yt5oyp8', T_ACC = 'ims3x2n4o2p', T_DUMP = 'imsgu024ehh', T_ADV = 'imsgu622dld', T_AFW = 'ims31q71cmu', T_MIX = 'ims3x01kvp4';
-  var X0 = 522, X1 = 1456, Y1 = 792;
-  /* What each drawing really covers inside its box, as fractions of the size in ART (x, y, w, h), and the system it belongs to. */
+  var X0 = 522, X1 = 1431, Y1 = 792;
+  /* What each drawing really covers inside its box, as fractions of the size in ART (x, y, w, h), and the tab of the panel that controls it. */
   var BODY = { pressurizer: ['primary', 108, 231, 21, 95, 59, 217], porv: ['primary', 30, 65, -12, 22, 52, 28], imrsi2svtgn: ['primary', 50, 35, 0, 0, 50, 34], bdSafetyValve: ['primary', 18, 40, 0, 4, 18, 36], imrppb3kuav: ['primary', 40, 40, 3, 2, 34, 36], imrobpq4a70: ['primary', 80, 52, 2, 2, 78, 48],
     imrpp99kx2y: ['secondary', 56, 56, 1, 9, 54, 45], imsgu6qi776: ['secondary', 40, 36, 9, 2, 28, 34], imrprmm4u5q: ['secondary', 56, 56, 8, 2, 48, 52], imrpp2g2m8k: ['secondary', 40, 40, 4, 2, 32, 36], ims2k81zwi8: ['secondary', 92, 54, 2, 6, 86, 44], imrobph7xrq: ['secondary', 60, 60, 6, 4, 50, 52], imrqvzbd9hd: ['secondary', 60, 60, 5, 4, 50, 52], imrqrnclhn: ['secondary', 138, 87, 34, 8, 92, 48],
     imrr45syy4v: ['turbine', 56, 56, 4, 3, 48, 48], turbineGenerator: ['turbine', 165, 90, 7, 2, 158, 66], condenser: ['turbine', 168, 107, 8, 9, 152, 90], coolingTower: ['turbine', 90, 145, 5, 30, 76, 100],
@@ -83,33 +83,30 @@
   /* One round-topped building with a flat floor. */
   function dome(x0, x1, top, floor, rise) { var m = (x0 + x1) / 2, k = 0.552, a = (x1 - x0) / 2, s = top + rise; return ['M', x0 + 14, floor, 'Q', x0, floor, x0, floor - 14, 'V', s, 'C', x0, s - rise * k, m - a * k, top, m, top, 'C', m + a * k, top, x1, s - rise * k, x1, s, 'V', floor - 14, 'Q', x1, floor, x1 - 14, floor, 'Z']; }
 
-  /* cards: strip = the three always open controls and Reactor startup in one row under the readings; corner = rods over the reactor, the rest bottom right */
-  function cards(kind, small) {
-    if (kind === 'corner') return { rods: [530, 118, 248, 192], reactor: [530, 316, 248, 48], boron: [1056, 692, 194, 100], load: [1258, 692, 198, 100] };
-    if (kind === 'column') return { rods: [524, 118, 210, 260], reactor: [524, 386, 210, 60], boron: [524, 456, 210, 130], load: [524, 596, 210, 130] };
-    if (kind === 'bottom') { var b = cards('strip', small); Object.keys(b).forEach(function (k) { b[k][1] = 712; }); return b; }
-    return small ? { rods: [524, 118, 532, 80], reactor: [1062, 118, 240, 80], boron: [1308, 118, 262, 80], load: [1576, 118, 262, 80] } : { rods: [524, 118, 402, 80], reactor: [932, 118, 162, 80], boron: [1100, 118, 180, 80], load: [1286, 118, 170, 80] };
-  }
   /* The readings of arrangement a, put by hand, the tool only checks them: x, y of the text (r: its right edge), how (1 one line, k the short name), the line to
    * what is measured. The row between the charging and the injection line, and the strip under it, hold what the loop's lower half needs. */
   var HAND = { big: {
     ims2jf7fv7m: [690, 264, 'r', [[694, 274], [714, 274]]], imrsgch20pv: [690, 302, 'r', [[694, 312], [700, 312], [700, 292], [748, 292]]], bdPrtPress: [758, 368, 'r', [[732, 367], [732, 330]]], bdSafetyStatus: [726, 212, '1', [[792, 230], [792, 298]]],
     imsgt6qmdgx: [860, 334, '', [[857, 346], [848, 346]]], ims5gq44zgr: [758, 408, 'r', [[762, 430], [805, 430]]], ims5gprvl7n: [758, 450, 'r', [[762, 472], [805, 472]]], imrr4fnxhlc: [706, 528, '', [[727, 563], [727, 580]]],
     imrr4g29a7c: [712, 592, '1', [[770, 609], [770, 620]]], imsgteavgid: [808, 691, '1', [[905, 690], [905, 645]]], imsgti1p0rm: [946, 691, '1', [[1010, 691], [1010, 684]]], ims3w1cb6jc: [946, 711, '1', [[1010, 729], [1010, 736]]],
-    ims3w1lj7n6: [1082, 744, 'r', [[1085, 754], [1116, 754]]], bdSealInjection: [1162, 666, '1', [[1158, 675], [1144, 686]]], imsgti0gnpf: [1278, 633, '1r', [[1200, 650], [1200, 656]]], imrppyp0wfo: [790, 744, '1', [[786, 753], [758, 749]]], imrpq0n2ujv: [790, 764, '1', [[786, 773], [758, 764]]],
-    ims3wm0d0bu: [950, 206, '1', [[991, 224], [991, 278]]], bdAdvPct: [1037, 231, 'r', [[1040, 248], [1052, 248]]], '=imrpp99kx2y': [1054, 306, '', [[1086, 308], [1096, 294]]], imsgunuyvon: [1158, 356, 'r', [[1160, 366], [1172, 348]]], imrppej8ulo: [1216, 306, '', [[1238, 305], [1238, 286]]],
+    ims3w1lj7n6: [1082, 744, 'r', [[1085, 754], [1116, 754]]], bdSealInjection: [1162, 666, '1', [[1158, 675], [1144, 686]]], imsgti0gnpf: [1370, 633, '1r', [[1315, 650], [1315, 656]]], imrppyp0wfo: [790, 744, '1', [[786, 753], [758, 749]]], imrpq0n2ujv: [790, 764, '1', [[786, 773], [758, 764]]],
+    ims3wm0d0bu: [950, 206, '1', [[991, 224], [991, 278]]], bdAdvPct: [1037, 231, 'r', [[1040, 248], [1052, 248]]], '=imrpp99kx2y': [1094, 307, '', [[1105, 308], [1105, 294]]], imsgunuyvon: [1158, 356, 'r', [[1160, 366], [1172, 348]]], imrppej8ulo: [1216, 306, '', [[1238, 305], [1238, 286]]],
     ims3xp168iy: [1226, 349, '', [[1256, 385], [1256, 440]]], bdTurbRpm: [1376, 326, '', [[1396, 325], [1396, 290]]], imrsgkz4lq0: [1096, 398, '', [[1108, 432], [1108, 440]]], imrmstovyli: [1096, 581, '1', [[1140, 580], [1140, 560]]], imrmsu1bl4r: [1096, 603, '1', [[1093, 612], [1093, 568], [1108, 568]]], imrqrouhrdr: [1356, 578, '', [[1353, 596], [1330, 596]]],
+    bdCtmtPress: [526, 207, '', [[575, 244], [598, 262]]], imrpk4pjcpd: [560, 386, '', [[606, 422], [606, 464]]], ims2jva1ff5: [1100, 633, '1', [[1128, 650], [1128, 656]]], imrppeh5hkb: [1325, 214, '1', [[1398, 232], [1398, 268]]],
     imro6qutiht: [560, 343, '1', [[556, 352], [544, 352], [544, 650]]]
   }, small: {
     ims2jf7fv7m: [690, 262, 'r', [[694, 272], [714, 272]]], imrsgch20pv: [690, 303, 'r', [[694, 313], [700, 313], [700, 292], [748, 292]]], bdPrtPress: [758, 368, 'r', [[732, 367], [732, 330]]], bdSafetyStatus: [738, 212, '1', [[792, 232], [792, 298]]],
     imsgt6qmdgx: [856, 334, '', [[855, 346], [848, 346]]], ims5gq44zgr: [758, 410, 'r', [[762, 430], [805, 430]]], ims5gprvl7n: [758, 452, 'r', [[762, 472], [805, 472]]], imrr4fnxhlc: [704, 498, '', [[727, 540], [727, 580]]],
-    imrr4g29a7c: [699, 590, '1', [[770, 611], [770, 620]]], imsgteavgid: [1024, 603, '', [[1023, 626], [1016, 626]]], imsgti1p0rm: [808, 690, '1', [[900, 691], [900, 684]]], ims3w1cb6jc: [808, 711, '1', [[900, 729], [900, 736]]],
-    ims3w1lj7n6: [1084, 690, 'r', [[1087, 720], [1114, 742]]], bdSealInjection: [1162, 663, '1', [[1158, 675], [1144, 686]]], imsgti0gnpf: [1284, 631, '1r', [[1200, 650], [1200, 656]]], imrppyp0wfo: [779, 742, '1', [[776, 753], [758, 749]]], imrpq0n2ujv: [779, 763, '1', [[776, 773], [758, 764]]],
-    ims3wm0d0bu: [942, 205, '1', [[958, 225], [958, 284], [991, 284]]], bdAdvPct: [1037, 231, 'r', [[1040, 248], [1052, 248]]], '=imrpp99kx2y': [1053, 306, '', [[1086, 308], [1096, 294]]], imsgunuyvon: [1160, 352, 'r', [[1161, 362], [1172, 348]]], imrppej8ulo: [1214, 304, '', [[1238, 304], [1238, 286]]],
+    imrr4g29a7c: [699, 590, '1', [[770, 611], [770, 620]]], imsgteavgid: [954, 690, '1', [[972, 688], [930, 652]]], imsgti1p0rm: [808, 690, '1', [[900, 691], [900, 684]]], ims3w1cb6jc: [808, 711, '1', [[900, 729], [900, 736]]],
+    ims3w1lj7n6: [1084, 690, 'r', [[1087, 720], [1114, 742]]], bdSealInjection: [1162, 663, '1', [[1158, 675], [1144, 686]]], imsgti0gnpf: [1405, 631, '1r', [[1315, 650], [1315, 656]]], imrppyp0wfo: [779, 742, '1', [[776, 753], [758, 749]]], imrpq0n2ujv: [779, 763, '1', [[776, 773], [758, 764]]],
+    ims3wm0d0bu: [942, 205, '1', [[958, 225], [958, 284], [991, 284]]], bdAdvPct: [1037, 231, 'r', [[1040, 248], [1052, 248]]], '=imrpp99kx2y': [1093, 305, '', [[1105, 307], [1105, 294]]], imsgunuyvon: [1160, 352, 'r', [[1161, 362], [1172, 348]]], imrppej8ulo: [1214, 304, '', [[1238, 304], [1238, 286]]],
     ims3xp168iy: [1220, 345, '', [[1256, 385], [1256, 440]]], bdTurbRpm: [1459, 326, 'r', [[1430, 325], [1430, 290]]], imrsgkz4lq0: [1095, 393, '', [[1108, 432], [1108, 440]]], imrmstovyli: [1096, 581, '1', [[1140, 582], [1140, 560]]], imrmsu1bl4r: [1096, 602, '1', [[1093, 612], [1093, 568], [1108, 568]]], imrqrouhrdr: [1458, 578, 'r', [[1360, 608], [1330, 608]]],
+    bdCtmtPress: [526, 206, '', [[575, 248], [598, 262]]], imrpk4pjcpd: [560, 382, '', [[606, 424], [606, 464]]], ims2jva1ff5: [1098, 631, '1', [[1128, 650], [1128, 656]]], imrppeh5hkb: [1300, 212, '1', [[1398, 232], [1398, 268]]],
     imro6qutiht: [560, 343, '1', [[556, 354], [544, 354], [544, 650]]]
   } };
-  var A = { cards: 'strip', hot: 580, rx: 531, P: 805, way: -1, sg: 905, floor: 790, t: { acc: 726, si: 798, chg: 822, spray: 848 }, inv: 1132, iy: 656, y1: 784, vw: 162, where: 'beside', hx: 1056, gap: 22, ax: 1132, ts: 1.05, cs: 1.06, cdx: 10, ws: 0.95, cy: 74, wall: [526, 1090, 206, 200], fans: [[880, 440], [904, 440], [880, 464], [904, 464]], hand: HAND, names: { primary: [562, 378, '', 84, 112], secondary: [1108, 202, '', 108, 128], turbine: [1262, 202, '', 176, 200], inventory: [1290, 637, '', 158, 130], containment: [524, 208, '', 112, 146, 920, 742] } };
+  /* 25 units closer from the building's right wall on (2026-12-25), for a wider panel: every reading beside or beyond it goes with its part */
+  Object.keys(HAND).forEach(function (z) { Object.keys(HAND[z]).forEach(function (i) { var h = HAND[z][i]; if (h[0] < 1037 || i === 'imsgteavgid') return; h[0] -= 25; h[3].forEach(function (p) { p[0] -= 25; }); }); });
+  var A = { hot: 580, rx: 531, P: 805, way: -1, sg: 905, floor: 790, t: { acc: 726, si: 798, chg: 822, spray: 848 }, inv: 1107, iy: 656, y1: 784, vw: 162, where: 'beside', hx: 1031, gap: 22, ax: 1107, ts: 1.05, cs: 1.06, cdx: 10, ws: 0.95, cy: 74, x1: 1438, wall: [526, 1065, 206, 200], fans: [[880, 440], [904, 440], [880, 464], [904, 464]], hand: HAND };
   function set(o, n) { var r = {}, k; for (k in o) r[k] = o[k]; for (k in n) r[k] = n[k]; return r; }
   var SETS = { a: A };
 
@@ -119,8 +116,8 @@
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };
     loop(L, o); (o.where === 'under' ? under : beside)(L, o); hall(L, o);
     L.wall = typeof o.wall === 'string' ? o.wall.match(/[A-Z]|-?[\d.]+/g).map(function (x) { return isNaN(x) ? x : +x; }) : dome(o.wall[0], o.wall[1], o.wall[2], o.floor, o.wall[3]);
-    L.names = JSON.parse(JSON.stringify(o.names)); Object.keys(L.names).forEach(function (k) { var n = L.names[k]; if (small && n[5] != null) { n[0] = n[5]; n[1] = n[6]; } }); L.cards = cards(o.cards, small); L.strip = o.cards !== 'corner'; L.o = o; L.floor = o.floor; L.small = !!small; L.top = o.cards === 'strip' ? 204 : 118;
-    L.jets = jets(L); L.zones = zones(L);
+    L.o = o; L.floor = o.floor; L.small = !!small; L.top = 204;
+    L.jets = jets(L); 
     L.items.forEach(function (q) { if (L.flip[q[0]] && q[1].ports) q[1].turned = true; });
     L.parts = parts(L); L.ways = L.pipes.map(function (p) { return [p[0]].concat([end(L, p[1])], p[5], [end(L, p[2])]); }); return L;
   }
@@ -131,23 +128,6 @@
     function box(x, y, l, t, r, b) { return [x + l, y + t, x + r, y + b]; }
     var c = mid('pms3yu3x86i'), o = mid('pmsgu7mar1c'), s = L.at.steamGenerator.p['steam-out'], p = L.at[RCP], k = L.at.condenser, t = L.at[TANK];
     return { 'cold-leg': box(c[0], c[1], -20, 8, 20, 76), 'steam-out': box(o[0], o[1], -20, 8, 10, 78), 'steam-in': box(s[0], s[1] - 13, -92, -24, -6, 24), seal: box(p.x + p.w / 2, p.y + p.h / 2, 0, -34, 34, 0), air: box(k.x + k.w * 0.667, k.y + 8, -12, -40, 12, 0), disc: box(L.flip[TANK] ? t.x + 14 : t.x + 36, t.y, -14, -38, 14, 0) };
-  }
-  /* THE ZONES (owner, 2026-12-25: "I don't like the Freeform outline around each loop. It should be less chaotic."): each system on a plain panel with straight
-   * sides, like the rooms of a floor plan. The sides share a few lines (x 698, 918, 1084, 1201, 1258, 1460; y 202, 249, 366, 492, 553, 627, 671, 784), GAP apart. A part that
-   * does not fit is moved; the zone is not bent round it. Pipes cross from room to room. The whole zone is what a player clicks. */
-  function zones(L) {
-    var g = 6, B = 784, small = L.small, Z = {
-      primary: [538, 366, 698, 366, 698, 248, 918, 248, 918, 556, 1083, 556, 1083, 668, 698, 668, 698, B, 538, B],
-      secondary: [918 + g, 202, 1255, 202, 1255, 246, 1201, 246, 1201, 495, 1460, 495, 1460, 624, 1094, 624, 1094, 550, 918 + g, 550],
-      turbine: [1261, 202, 1460, 202, 1460, 489, 1201 + g, 489, 1201 + g, 252, 1261, 252],
-      inventory: [698 + g, 674, 1094, 674, 1094, 630, 1460, 630, 1460, B].concat(small ? [1094, B, 1094, 738, 915, 738, 915, B] : [], [698 + g, B]) };   // small: room for the building's name on its floor
-    return Z;
-  }
-  /* straight sides, every corner with one radius */
-  function room(p, R) {
-    var n = p.length / 2, d = '', i; for (i = 0; i < n; i++) { var a = [p[2 * ((i + n - 1) % n)], p[2 * ((i + n - 1) % n) + 1]], c = [p[2 * i], p[2 * i + 1]], b = [p[2 * ((i + 1) % n)], p[2 * ((i + 1) % n) + 1]];
-      var to = function (q) { var l = Math.hypot(q[0] - c[0], q[1] - c[1]), r = Math.min(R, l / 2) / l; return (c[0] + (q[0] - c[0]) * r).toFixed(1) + ' ' + (c[1] + (q[1] - c[1]) * r).toFixed(1); };
-      d += (i ? 'L' : 'M') + to(a) + 'Q' + c.join(' ') + ' ' + to(b); } return d + 'Z';
   }
   /* id -> [system, x, y, w, h] of what is drawn, and the two vessels as outlines */
   function parts(L) {
@@ -170,7 +150,8 @@
     imrsgkz4lq0: ['secondary', 1, '', 'pms31qjbqhy', 0, 0.5, '1000 gpm'], imrqrouhrdr: ['secondary', 0, '', POL, 0.7, 0.4, 'IN SERVICE'], imrmstovyli: ['secondary', 1, '', AFW, 0.5, 0.6, '400 gpm'], imrmsu1bl4r: ['secondary', 0, '', AFW, 0.6, 0.6, '1300 psi'],
     imrppej8ulo: ['turbine', 0, '', GOV, 0.5, 0.4, '100 %'], bdTurbRpm: ['turbine', 1, '', 'turbineGenerator', 0.45, 0.4, '1800 rpm'], ims3xp168iy: ['turbine', 1, '', 'condenser', 0.5, 0.6, '28 inHg'],
     imsgti1p0rm: ['inventory', 1, '', 'pms3l178g39', 0, 0.12, '100 gpm'], bdSealInjection: ['inventory', 0, '', CHG, 0.5, 0.5, '5 gpm'], imsgti0gnpf: ['inventory', 1, '', 'pms3l18h7og', 1, 0.35, '12 gpm'], ims3w1cb6jc: ['inventory', 1, '', 'pms3ytv6lm2', 0, 0.12, '1000 gpm'], ims3w1lj7n6: ['inventory', 0, '', SI, 0.5, 0.85, '1400 psi'],
-    imrppyp0wfo: ['inventory', 0, '', ACC, 0.5, 0.35, '665 psi'], imrpq0n2ujv: ['inventory', 0, '', ACC, 0.5, 0.7, '100 %'], imro6qutiht: ['reactor', 0, '', 'reactorVessel', 0.3, 0.75, '5e5 cps']
+    imrppyp0wfo: ['inventory', 0, '', ACC, 0.5, 0.35, '665 psi'], imrpq0n2ujv: ['inventory', 0, '', ACC, 0.5, 0.7, '100 %'], bdCtmtPress: ['containment', 1, '', 'bldg', 0.1, 0.1, '0.0 psig'], ims2jva1ff5: ['reactor', 1, '1', 'pms3l18h7og', 1, 0.8, '613 ppm'], imrpk4pjcpd: ['reactor', 1, '', 'reactorVessel', 0.4, 0.1, '606/627'], imrppeh5hkb: ['turbine', 1, '1', 'turbineGenerator', 0.8, 0.3, '100 MW'],
+    imro6qutiht: ['reactor', 0, '', 'reactorVessel', 0.3, 0.75, '5e5 cps']
   };
-  RD.BoardLayout = { room: room, READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, PICK: PICK, set: set, base: A, made: {} };
+  RD.BoardLayout = { READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, PICK: PICK, set: set, base: A, made: {} };
 })();
