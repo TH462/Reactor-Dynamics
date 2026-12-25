@@ -2,7 +2,7 @@
 module.exports = function (h) {
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
-  over: { 3: 82 },   /* the load once, then both rod buttons and how to tap */
+  over: { 3: 82, 4: 72 },   /* the load once, then both rod buttons and how to tap */
   known: {
   1: [['If these two are active, the reactor trips at 25 %, or at 35 %.', 'why the check is there', 'rows read BLOCKED'],
       ['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
@@ -10,7 +10,7 @@ module.exports = function (h) {
       ['If a tap does nothing, wait a plant-minute and tap again.', 'the pace on the face is a set of taps a plant-minute', 'at most 8']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
-  exempt: ['Raise the load to 100 MW. The turbine climbs 2 MW a plant-minute, and the reactor follows.', 'Keep ΔREF between −5.0 and +7.0 °F while the turbine climbs to 90 MW.'],
+  exempt: ['Raise the load to 100 MW. It climbs 2 MW a plant-minute, and the reactor follows.', 'Keep ΔREF between −5.0 and +7.0 °F while the turbine climbs to 90 MW.'],
   breaks: [
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].tol += 1; } },
     { name: 'the LETDOWN rule left behind More', check: 'taps', step: 3, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/LETDOWN/.test(d.t); }); x.s.accs[3].note += ' If LETDOWN reads ISOLATED, press OPEN as soon as PRESSURIZER LEVEL is above 20 %.'; } },

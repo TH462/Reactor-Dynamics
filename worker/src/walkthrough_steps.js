@@ -38,7 +38,7 @@ export const WALKTHROUGH_STEPS = {
  "pwr_raise_power": [
   "Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.",
   "Lower the boron first. It does most of the work of raising power, but it takes time to act.",
-  "Raise the load to 100 MW. The turbine climbs 2 MW a plant-minute, and the reactor follows.",
+  "Raise the load to 100 MW. It climbs 2 MW a plant-minute, and the reactor follows.",
   "Keep ΔREF between −5.0 and +7.0 °F while the turbine climbs to 90 MW.",
   "Hold full power for 5 plant-minutes. Keep ΔREF between −5.0 and +5.0 °F."
  ],
