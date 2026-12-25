@@ -1456,7 +1456,7 @@ function readMenu(page) {
         await page.waitForTimeout(1500);
         /* a dilution on its way and the rods in (50 plant-s at MED), so neither step is already met; its rows latch */
         await page.evaluate(function () { var svc = RD.__dev.service(); svc.attentionStops = false;
-          svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 560 });
+          svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45 });
           svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
           svc.handleCommand({ action: 'set_speed', value: 10 }); });
         await page.waitForTimeout(9000);
