@@ -7,7 +7,7 @@ For the dense engineering rationale behind each change (spec deviations, tuning,
 tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summary.
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
-> below to the version being shipped (`## [Alpha X.Y.Z] — YYYY-MM-DD`) and open a fresh
+> below to the version being shipped (`## [X.Y.Z] — YYYY-MM-DD`; "Alpha" ended with 1.11.2) and open a fresh
 > empty `## [Unreleased]` above it. The version must match the top entry of
 > `changelog.html` and the string in `site/release.js`.
 >
@@ -30,8 +30,30 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.12.0-rc1] — 2026-12-24
+- **The trip notice, after a play test of rc2** (2026-12-25). ROD MG TRIP is named as the start when the low pressure it causes trips the reactor (MEASURED 26 s later at full power, 205 s at Raise Power's start). The low-pressure cause gives its
+  limit, 1775 psi. "Before the trip" is only said of a step that began with the reactor untripped, with the number of presses that reach it (`checklist.trip_rewind`). On a touch screen, a tap that has ended no longer holds the notice out of view.
+  A double-click on Rewind step (under 400 ms) goes back one step, not two.
 
+## [1.12.0-rc2] — 2026-12-25
+
+- **When the reactor trips during a walkthrough, the notice says what tripped it** (2026-12-25). "The reactor tripped: PRESSURIZER LEVEL rose to 87 %." It takes the protection system's first cause, so later trips do not replace it, and a
+  Rewind clears it. A safety injection names the reading that started it (new `rps_state.si_cause`). A turbine trip does not trip this reactor by itself; MEASURED at full power, the pressure does 7 to 8 s later, and the notice says both. A cause
+  without words keeps the old text. The words are `InstructorLayer.tripWhy`. Cooldown needed no change: MEASURED with SCRAM pressed in each of its 14 steps, every step finishes and the notice never shows. On a phone the panel now shows the notice when it comes up; it was
+  scrolled past it; not when it is in view already, and not under a pointer that is moving there. The cause is held until the reactor is untripped, because ECCS STOP clears `si_cause`: the notice lost "SG PRESS fell so low". It is saved with the walkthrough
+  (`trip_cause`); an older save without it takes the cause from the protection system. The numbers come from `rps_state.trip_setpoints`. Only the first sentence is bold. Gates: `run_checklist` 9c, `verify_instructor_ui`.
+- **Phone: the Cooldown card reads "No flow" in red when a blackout stops the cooldown pump** (review, 2026-12-25). It said "In use" in green because it read the chosen lineup, not the pump. Gate: `verify_phone_ui` `noflow`, red on its injection.
+- **A walkthrough left waiting does not get stuck** (review of 1.12.0-rc1, 2026-12-24). MEASURED on the full stack. Lower Power 1 was checked against BORON CHEM, which the player's own boron moves: 890 typed as told lost its tick after
+  4.7 to 5.1 plant-minutes, and the card asked for 890 with 890 in the box. It is now checked against the number on the card (`num` on the row, `_doNum`; saved as `do_num`, an older save with the tick on takes the number in the box). Raise Power 3
+  stands its OUTPUT checks down with the rods at 619 or more and GOVERNOR at 100 %, as step 4 does, so the player reaches step 5's boron line (180 and 300 plant-minutes: never finished before). Hold Power 5 goes dark after about 21
+  plant-minutes because xenon cools the water and OUTPUT sinks under 98.5 MW; the card's WITHDRAW and boron orders bring it back in 45 to 99, so it is unchanged. New: `run_ckl_wait` (four parts), every step of the nine walkthroughs after 5, 30 and 60
+  plant-minutes. Four waits end in a trip and are accepted by name: Startup Part 2 steps 10 and 12, SG Level steps 2 and 4; their cards say to go on at once or within 5 plant-minutes.
+- **Walkthrough words** (writing review, 2026-12-24). Alarm lines use the board's alarm names. The number the player types is the BORON target everywhere. Shutdown Part 1 step 5 taps INSERT from 557 °F, the number it waits for (555 before).
+- **A saved walkthrough loaded from a file shows its card** (2026-12-24). Settings, Load on a fresh page restored the plant but left the Instructor panel empty; only Continue in the Main Menu showed the step. Also in 1.11.2. `applySave`, ui/app.js.
+- **Raise Power has five steps, not ten** (2026-12-24). The player lowers the boron first, sets LOAD to 100 once at RATE 2, and holds WITHDRAW for ten steps when ΔREF goes out of its range. MEASURED, seed 42 from the menu: 60 plant-minutes, 10 holds, no taps. A save of the older nine-step or ten-step version opens on the matching step (`remap`). Lower Power asks for RATE 5, because the climb ends at RATE 1. ch5 §5.4, the home page and `SHORT_STEP_GUIDE.md` follow.
+- **Walkthrough checks are true now, not once** (play-test, 2026-12-24). A check on a switch, a block, a valve, a typed number or a level goes off again, and Continue with it (`RD.CKL_NOW`). The automatic time warp waits for the number that was asked for. The Instructor speaks when a trip block is let go in Shutdown Part 3 or LOAD is set far over 10 MW in Startup Part 2. Startup rate above +1.0: 8 taps, not 1. A save keeps what a "lowered by" check started from (`accs_open`; an older save keeps its tick). Startup Part 2 step 12 waits for REACTOR POWER at 5 % or less, and above that asks for feed first, then INSERT. Shutdown Part 3 step 6 checks the SPRAY box, not the flow: after 14 plant-minutes the pressurizer was full, the flow read 0 and Continue went dark. `run_ckl_now`.
+- **"Alpha" is gone from the name** (owner, 2026-12-24). The version is plain `1.12.0`; the badge on every page, the home page's first tile
+  and the in-app banner went with it, and the build label is the commit alone. Entries, seals and tags up to `Alpha 1.11.2` keep their name;
+  `run_release` refuses "Alpha" from 1.12.0 on and a bare number below it.
 - **Phone diagram: thin lines tie readings to their parts** (owner, 2026-12-24). Spray, heaters and the relief pipe (was "Tailpipe") stand beside their own part; the pressurizer temperature is new; Governor and Vacuum moved to where their line is short. "Injection" is "Safety injection", "Pump" is "Flow". `verify_phone_ui` checks both ends of all 15 lines.
 - **Help and design text:** the misleading gauge is no longer offered as a theme (owner, 2026-12-24).
 - **Short walkthrough steps**: the suggested time warp follows the row the player is on, the 1/M plot's predicted rod stop can stand in an action,

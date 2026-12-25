@@ -252,6 +252,7 @@
     put('spray_stuck',       pz.spray_stuck === true);   /* LIVE since #507 wave 6 */
     put('porv_open',         pz.porv_open);
     put('porv_stuck',        pz.porv_stuck);
+    put('porv_manual_open',  pz.porv_manual === true);   /* held open by hand; porv_open is false behind a shut block valve, the disc is not */
     put('block_valve_open',  pz.block_valve_open);
     put('ltop_armed',        pz.ltop_armed === true);   /* #854: the PORVs' low setpoint is live */
     put('ltop_lift',         pz.ltop_lift === true);    /* #854: the LTOP controller itself is commanding a PORV open */
@@ -382,6 +383,12 @@
      * at 0.0600 (27,000 gpm) for a 2.4 gpm seal leak and a 2,117 gpm guillotine alike, and
      * sizing the leak is the seal-leak row's whole teaching point. */
     put('leak_flow', (br.mdot_kgs || 0) * FRAC_PER_KGS);   /* no break = zero leak, stated */
+    /* WHAT EACH OTHER HOLE PASSES NOW (failure drawings, ui/diagram/board/pwr_failart.js): the total steam flow
+     * above mixes the break with the turbine, and nothing carried the relief line or the condenser's air leak. */
+    put('steam_break_kgs', ctx.steam_break_kgs || 0);
+    put('relief_flow_kgs', pz.relief_kgs || 0);
+    put('relief_enthalpy_kjkg', pz.relief_kgs > 0 ? pz.relief_h : 0);   /* steam, or water once the pressurizer is full */
+    put('condenser_air_leak_frac', cd.air_leak_frac || 0);
 
     /* --- containment --- */
     put('containment_pressure_mpa', ct.containment_pressure_mpa);

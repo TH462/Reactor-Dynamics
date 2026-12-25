@@ -1448,6 +1448,7 @@
              /* the functions standing past their delay that trip the reactor (#950) — the
               * Simplified PWR's flashing Reactor Trip button reads this */
              would_trip: engTB ? engTB.would_trip : undefined,
+             si_cause: engTB ? engTB.si_cause : undefined,
              reset_permitted: !!this.rps.scrammed && !resetBlock,
              reset_block: resetBlock };
   };

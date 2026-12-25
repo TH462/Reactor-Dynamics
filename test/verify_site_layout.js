@@ -178,8 +178,11 @@ function survey(o) {
     if (lost) await fp.route('**/site/flags.js*', function (q) { q.abort(); });
     await fp.goto(url('index.html'));
     var fl = await fp.evaluate(function () { return { flags: !!(window.RD && RD.Flags), channel: window.RD_CHANNEL }; });
-    ck('FLAGS', 'released home page hides Works in progress, flags.js ' + (lost ? 'lost' : 'loaded'),
-      fl.channel === 'public' && fl.flags === !lost && !(await fp.isVisible('#wip')), JSON.stringify(fl));
+    /* the Atomic Sandbox moved into the section 2026-12-25 (owner), so the released page shows it with that one row */
+    fl.rows = [];
+    for (var wr of await fp.locator('#wip .row').all()) if (await wr.isVisible()) fl.rows.push(await wr.getAttribute('data-flag'));
+    ck('FLAGS', 'released home page: Works in progress ' + (lost ? 'is hidden when flags.js is lost' : 'lists the Atomic Sandbox and nothing else'),
+      fl.channel === 'public' && fl.flags === !lost && fl.rows.join() === (lost ? '' : 'lab') && (await fp.isVisible('#wip')) === !lost, JSON.stringify(fl));
     await fc.close();
   }
 

@@ -51,6 +51,9 @@
   var RUN = 'ch5_running';
   var TMI = 'ch7_three_mile_island';
 
+  // The drawing is the plant itself with ?failart=1 or ?board=cards (pwr_board_wiring cutaway(), the default with 1.13 or later): these lines go with it.
+  var CUTAWAY = /[?&](failart=1|board=cards)(&|$)/.test((typeof window !== 'undefined' && window.location && window.location.search) || '');
+
   // entry(title, brief, detail, manualDoc, manualSection)
   function e(t, b, d, doc, sec) {
     return { title: t, brief: b, detail: d, doc: doc || null, sec: sec || null };
@@ -345,7 +348,8 @@
       'Level here is inventory\'s most visible proxy, normally about 61.5 % at full power (25 % at no load) — but it is a ' +
       'proxy and it can lie: during a loss-of-coolant accident (LOCA) a void in the hot leg pushes water INTO the pressurizer, so ' +
       'level rises while the plant is emptying. That is the Three Mile Island Unit 2 (TMI-2) trap. The water colour tracks live ' +
-      'saturation temperature at Reactor Coolant System (RCS) pressure.', RX, '2.4.2'),
+      'saturation temperature at Reactor Coolant System (RCS) pressure.' +
+      (CUTAWAY ? ' The drawing shows the real water level. PRESSURIZER LEVEL at the top is a gauge, and a gauge can be wrong.' : ''), RX, '2.4.2'),
     ims5gq44zgr: e('Pressurizer Temperature',
       'Saturation temperature at current Reactor Coolant System (RCS) pressure — how hot the pressurizer water is.',
       'Not a separate measurement: the pressurizer sits at saturation, so its temperature IS the ' +
@@ -364,8 +368,10 @@
     porv: e('PORV',
       'Power-operated relief valve — the pressurizer\'s controlled steam vent.',
       'Opens automatically near 2335 psi (16.10 MPa) and reseats about 2320 psi (15.996 MPa), relieving primary pressure ' +
-      'into the relief line. The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV ' +
-      'status light beside it; neither shows the disc itself. At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
+      'into the relief line. ' + (CUTAWAY
+        ? 'The drawing shows the real valve; the PORV status light beside it shows only what the valve was told to do. '
+        : 'The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV ' +
+      'status light beside it; neither shows the disc itself. ') + 'At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
       'for over two hours and drained the core. The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.', RX, '2.4.1'),
     bdSafetyValve: e('Pressurizer Safety Valves',
       'Spring-loaded code safeties on top of the pressurizer, the last relief. No switch: they lift on pressure alone.',
@@ -747,6 +753,9 @@
     // -------------------------------------------------- steam generator and feed
     steamGenerator: e('Steam Generator',
       'Where primary heat becomes steam — the plant\'s heat sink and the boundary between the loops.',
+      /* First, so a 1366x768 screen shows it without a scroll. MEASURED 2026-12-25, trip from full power:
+       * 33.7 points at 23 s (36.6 with the cutaway), over 10 points for 105 s. */
+      'For about two minutes after a trip from full power, STEAM GENERATOR LEVEL reads up to about 35 points below the water drawn here. ' +
       'Primary water flows through the U-tubes; secondary water boils around them. The tube boundary ' +
       'is what keeps the two sides separate, and a tube rupture is what breaches it. If the primary boils, the tubes and the bowl under ' +
       'them show it: white bubbles while it flows, steam over standing water when it hardly does. Level, pressure ' +
@@ -956,8 +965,10 @@
     // --- the OPEN / CLOSE button beside each valve the player can work (owner, 2026-12-23)
     bdVlvPorv: e('PORV: OPEN / CLOSE',
       'Opens or closes the power-operated relief valve (PORV). The word on it is what a press does.',
-      'It reads CLOSE while the valve is indicated open and OPEN while it is indicated shut. A click on the valve itself does ' +
-      'the same. The indication is the commanded position: a valve that has stuck open can still offer you OPEN.', RX, '2.4.1'),
+      'It reads CLOSE while the valve is indicated open and OPEN while it is indicated shut. ' +
+      (CUTAWAY ? 'A click on the valve itself closes it if it is drawn open and opens it if it is drawn shut. '
+        : 'A click on the valve itself does the same. ') +
+      'The indication is the commanded position: a valve that has stuck open can still offer you OPEN.', RX, '2.4.1'),
     bdVlvBlock: e('PORV Block Valve: OPEN / CLOSE',
       'Opens or closes the block valve upstream of the power-operated relief valve (PORV). The word on it is what a press does.',
       'Closing it stops the flow through the relief line, even with the PORV stuck open. A click on the valve itself does the same.', RX, '2.4.1'),

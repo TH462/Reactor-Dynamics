@@ -210,7 +210,16 @@ and a quote.
   tuning (±1.5 °F held for 2 plant-minutes until 2026-12-23, then −1.5 to +5.0 °F in steps 4 to 7).
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
-- **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
+- **The diagram is a true cutaway of the plant; indications may be wrong.** *(OWNER RULING, 2026-12-25: "The drawing
+  shows the real flow and in TMI but the indication in TMI is what is wrong. I think the diagram should be treated as a true
+  cutaway of the plant.")* Amends #943 below. The relief valve's disc, the flow in its line, the relief tank and its jet and the
+  burst disc are drawn as they are, Three Mile Island included; the word, every figure and every alarm stay instrumented. Hard
+  Rule 1 is unchanged: it binds the indications, and the drawing is the cutaway. One exception *(OWNER RULING, 2026-12-25:
+  "Yes", to "may a drill hide a leak until the player finds it?")*: `RD.FailArt.hide`, shown by default, set by no scenario; it
+  hides the leak effect only and never makes a valve or level drawing false. The rest of the drawing follows the same rule: levels,
+  boiling, colors, valve and rotor positions, dashes (`pwr_board_wiring.js` DR, one map, one switch). Behind `?failart=1` until
+  1.13 or later.
+- **The schematic PORV follows the commanded position, like the lamp (#943). AMENDED 2026-12-25 by the row above.** *(OWNER RULING,
   2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
   read `porv_indicator`; the tailpipe temperature stays the honest tell.
 - **The steam safety valve's part-open park stays (#871).** *(OWNER RULING, 2026-12-09: "Leave it")* Declined:
@@ -319,6 +328,11 @@ and a quote.
 - **Alpha, and the update-tracking page.** *(OWNER DIRECTIVE, 2026-08-04: "The next release will
   take the program out of pre-Alpha and into Alpha and bring back the update tracking page. Update
   tracking summaries/lists should be concise.")*
+- **Out of alpha with 1.12.0: the name is plain `X.Y.Z`.** *(OWNER DIRECTIVE, 2026-12-24: "Also, I
+  think v1.12 should take it out of alpha and into release. We don't need to say release just remove
+  the alpha stuff")* — supersedes "only after audit #831 closes" of 2026-12-09, and keeps that day's
+  numbering *(OWNER, 2026-12-09: "Keep the version numbering as we have it now and just drop the
+  alpha stuff")*. What shipped up to `Alpha 1.11.2` keeps its name: entries, seals, tags.
 - **A release is not done until a Production deployment exists.** *(OWNER, 2026-08-04: "Let's fix
   the gap and release.")*
 - **Version and changelog ticked at the first push to `develop` after a release.** *(OWNER
@@ -550,3 +564,8 @@ and a quote.
   *(OWNER RULING, 2026-12-24: "I like the shorter version of the walkthrough steps you showed me. We should do as you suggest for
   both desktop and phone versions if you haven't already.")* Replaces the 2026-10-02 ruling on #819, "B" (keep the Background block
   always open), for a step in the short form. That ruling stands for a step not yet converted. How to: `Blueprint/SHORT_STEP_GUIDE.md`.
+- **One simpler plant on the home page, not two; the Atomic Sandbox sits under Works in progress.** *(OWNER, 2026-12-25:
+  "On the home page atomic sandbox should be under work in progress. You also have two simplified/arcade plants. This is
+  supposed to be one plant not two.")* The one kept is the Arcade PWR (its own engine and board, the replacement ruled
+  2026-12-17); the Simplified PWR card and its flag are gone. Its code stays for old saves (`?engine=pwr_simple`) and
+  can be removed after v1.12.

@@ -197,7 +197,7 @@
       openProp = open;
       inFl(props.contents, props.temp);
       outFl(props.outContents, props.outTemp);
-      // Disc position + body-open glow track `open`, which the board feeds from the commanded-position indication (#943), not the true disc.
+      // Disc position + body-open glow track `open`, which the board feeds (pwr_board_wiring.js porvDrawnOpen: the commanded position, #943; the true disc with ?failart=1).
       if (open !== appliedOpen) {
         appliedOpen = open;
         bodyRect.setAttribute('stroke', open ? CYAN : CUTHI);
@@ -226,7 +226,7 @@
   /* RELIEF (QUENCH) TANK -- the box the PORV tailpipe drops into (owner 2026-11-13: "the leak is nearly invisible").
    * It was a bare box. The plant publishes NO relief-tank level, and none is added (its PRESSURE is modelled since 2026-12-12
    * and drawn over this art as the board value bdPrtPress, not by this component): this
-   * art shows only that coolant is ARRIVING (`receiving`, from the indicated PORV position AND an open block valve (#943)) and what it is
+   * art shows only that coolant is ARRIVING (`receiving`, from the PORV as drawn, porvDrawnOpen, AND an open block valve) and what it is
    * (`contents`, steam or water). So it is a RECEIVING treatment -- a wash in the arriving phase's own colour, a falling
    * drip and an amber rim -- never a level, because a rising level would be a number nothing computed. CSS-driven, steady
    * under any sim speed; reduced motion keeps the wash and rim and drops the drip. */

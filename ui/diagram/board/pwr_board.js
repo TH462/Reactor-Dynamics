@@ -2183,6 +2183,7 @@
       if (d.afterRender) d.afterRender(s);
     }
     updatePipes(s);
+    if (RD.FailArt) RD.FailArt.render(stage, s);   // leaks drawn at the hole (pwr_failart.js, ?failart=1); after the pipes it stands on
   }
 
   RD.PwrBoard = {

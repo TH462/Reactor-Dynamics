@@ -1,6 +1,6 @@
 /* make_portable.js — bundle the control room into ONE self-contained .html file.
  *
- *   node tools/make_portable.js               -> dist/Reactor_Dynamics_Alpha_1.9.0.html
+ *   node tools/make_portable.js               -> dist/Reactor_Dynamics_1.12.0.html
  *   node tools/make_portable.js <out.html>    -> write somewhere else
  *
  * WHY. The sim already ran offline before this tool existed — every runtime file is a
@@ -62,7 +62,7 @@ const FAVICON =
 function release() {
   const src = fs.readFileSync(path.join(ROOT, 'site', 'release.js'), 'utf8');
   const m = /RD_RELEASE\s*=\s*"([^"]+)"/.exec(src);
-  return m ? m[1] : 'Alpha';
+  return m ? m[1] : 'unversioned';
 }
 
 /* LOCAL scripts the portable build must not contain AT ALL. Distinct from DROP above,

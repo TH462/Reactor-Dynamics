@@ -432,7 +432,9 @@ snapshot = {
     "rps_state": {
         "scrammed":          bool,
         "last_trip_reason":  string | null,
+        "si_cause":          string | null | absent,  // PWR2: id of the ESFAS function that latched safety injection; null with no SI latched
         "trip_blocks":       { "<trip_id>": true },   // manually blocked startup trips (PWR: ir_high, pr_low_setpoint; P-10 gated, auto-reinstated below it)
+        "trip_setpoints":    [ { "id", "instrument", "direction": "high" | "low", "setpoint": float, "armed": bool, "tripping": bool } ] | absent,  // PWR2: the trip lines a board tile draws, each in its reading's own unit (MPa for pressure, % for the rest). The walkthrough trip notice reads its numbers here; a missing row means it names no cause.
         "would_trip":        [ string ] | absent,     // PWR2: ids of RPS/ESFAS functions asserted past their delay — what would trip the reactor (#950; the Simplified PWR flashes its trip button on it). Rows of `trip_setpoints` carry the same `tripping` flag.
     },
     "automation": {                        // the Control Layer's channel runtime (per-plant channels as data)
@@ -656,6 +658,11 @@ physical-quantity vocabulary.
     "letdown_flow_actual": float,     // TRUE CVCS letdown — feeds instruments.letdown_flow
     "seal_injection_flow_actual": float, // TRUE RCP seal injection (gpm/450,000; 0 with charging pump unpowered or CVCS isolated) — feeds instruments.seal_injection_flow (PWR2 only)
     "leak_flow": float,               // primary break flow, normalized (LOCA/SGTR) — feeds instruments.primary_leak_flow
+    "steam_break_kgs": number,        // steam leaving through a steam line break now (kg/s), 0 with none or isolated (PWR2 only; failure drawings)
+    "relief_flow_kgs": number,        // pressurizer relief valves + code safeties discharging to the relief tank (kg/s) (PWR2 only; failure drawings)
+    "porv_manual_open": bool,         // the relief valve is held open by hand, also behind a shut block valve (PWR2 only; the valve's drawing)
+    "relief_enthalpy_kjkg": number,   // enthalpy of that discharge (kJ/kg): steam, or water once the pressurizer is full; 0 with none (PWR2 only; failure drawings)
+    "condenser_air_leak_frac": float, // condenser air in-leakage, 0–1 of the largest leak offered (PWR2 only; failure drawings)
     "steam_dump_valve_pct": number,   // steam-dump/bypass valve position, 0–100 % — feeds instruments.steam_dump_valve
     "adv_valve_pct": number,          // atmospheric dump valve position, 0–100 % — feeds instruments.adv_valve (#371)
     "adv_flow_normalized": float,     // steam vented to ATMOSPHERE, normalized to rated. Independent of the

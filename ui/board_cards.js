@@ -27,9 +27,9 @@
 
   /* One name per reading, wherever it stands: 'long|short', the short one in a small window. */
   var NAME = {
-    imrr4fnxhlc: 'Hot leg', imrr4g29a7c: 'Cold leg', imsgteavgid: 'Coolant flow|Pump flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
-    ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Pump pressure|Pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
-    imsgti1p0rm: 'Charging', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Pressure',
+    imrr4fnxhlc: 'Hot leg', imrr4g29a7c: 'Cold leg', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
+    ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Pump pressure|Pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor|Gov.', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
+    imsgti1p0rm: 'Charging', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Pressure',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Interm. range|Interm.', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
     imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Valve', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
     imro6qpci2d: 'Core temperature rise|Core temp rise', bdTrefDev: 'Coolant against program|Against program', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Works from', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
@@ -122,9 +122,15 @@
   function at(e, x, y, w, h) { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w) e.style.width = w + 'px'; if (h) e.style.height = h + 'px'; return e; }
   function put(e, t) { if (e.textContent !== t) e.textContent = t; }
 
+  /* the leaks stand at this arrangement's holes; the phone and today's board keep their own */
+  var LEAK0 = null;
+  function leaks() {
+    var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
+    if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
+  }
   function prepare(c, main) {
     on = which && main && !(RD.PhoneView && RD.PhoneView.active()); open = null; mark = null; el = null; deps = {};
-    document.documentElement.classList.toggle('cc-on', on);
+    document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
     if (on) { size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
   }
 
@@ -236,7 +242,7 @@
   }
   /* ---- the backings ---- */
   function backs() {
-    var WALL = LAY.wall.join(' '), xs = LAY.o.mirror ? function (x) { return 1978 - x; } : function (x) { return x; }, W = LAY.o.wall, mid = xs((W[0] + W[1]) / 2), ry = W[2] + 28, DROPS = [], i, FANS = LAY.o.fans.map(function (f) { return [xs(f[0]), f[1]]; }); for (i = -5; i < 6; i++) DROPS.push(mid + i * 19);
+    var WALL = LAY.wall.join(' '), xs = LAY.o.mirror ? function (x) { return 1978 - x; } : function (x) { return x; }, W = LAY.o.wall, mid = xs((W[0] + W[1]) / 2), ry = W[2] + 34, DROPS = [], i, FANS = LAY.o.fans.map(function (f) { return [xs(f[0]), f[1]]; }); for (i = -5; i < 6; i++) DROPS.push(mid + i * 19);
     var g = sv('svg', { 'class': 'cc-backs', width: 2400, height: 1600, 'aria-hidden': 'true' });
     el.sys = { containment: sv('path', { d: WALL, 'class': 'cc-sys cc-bldg cc-g-containment', 'data-sys': 'containment' }, g) };
     Object.keys(MADE.outline).forEach(function (k) {

@@ -108,9 +108,9 @@
     ['pumps', 'Coolant pumps', 860, 552, 170, 90], ['sg', 'Steam generator and feed', 985, 190, 122, 350], ['sg', 'Feed pump', 795, 95, 330, 72],
     ['turbine', 'Turbine and generator', 795, -150, 370, 92], ['steam', 'Steam valves', 612, -150, 178, 160], ['condenser', 'Condenser and cooling', 718, 12, 447, 82]];
 
-  /* The pipes from the three supply cards to the loop: reading, x, y at the pipe they join, y at the card. Gray while nothing
-   * flows, blue while their system delivers. */
-  var LINES = [['ims3w1cb6jc', 720, 581, 661], ['imsgti1p0rm', 912, 581, 661], ['imrmstovyli', 1132, 395, 661]];
+  /* The pipes from the three supply cards to the loop: reading, x, y at the pipe they join, y at the card, the board's own pipe.
+   * Gray while nothing flows, blue while their system delivers: the plant's own flow when the drawing is a cutaway (wiring DR), else the reading. */
+  var LINES = [['ims3w1cb6jc', 720, 581, 661, 'pms3ytv6lm2'], ['imsgti1p0rm', 912, 581, 661, 'pms3l178g39'], ['imrmstovyli', 1132, 395, 661, 'pms31ro0qi0']];
 
   var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null, comp = null, tray = null, comps = {}, since = {}, reads4 = {};
   /* ?phone=a: every reading on the drawing. ?phone=overview: a prototype (owner, 2026-12-24: "Should this screen just give an overview of the
@@ -689,10 +689,10 @@
     if (rec.c !== c) { node.style.color = c; rec.c = c; }
   }
   function surWord(s) { var o = reading('imro6qsncb9', s); return o && { text: o.text, color: o.color }; }   // decades a minute; the sheet has the unit
-  /* Lined up with its pump stopped (a blackout): the board's own words for a feed system in that state, NO FLOW. The layout without ?phone keeps its two words. */
+  /* Lined up with its pump stopped (a blackout): the board's own words for a feed system in that state, NO FLOW. */
   function rhrWord(s) {
     if (!drv().buttonActive({ id: 'ims3wg27iif' }, s)) return { text: 'Isolated' };
-    return lay && (s.instruments || {}).rhr_running === false ? { text: 'No flow', color: CUE.alarm } : { text: 'In use' };
+    return (s.instruments || {}).rhr_running === false ? { text: 'No flow', color: CUE.alarm } : { text: 'In use' };
   }
   function plain(o) { return o && /^[A-Z ]{4,}$/.test(o.text) ? { text: o.text.charAt(0) + o.text.slice(1).toLowerCase(), color: o.color } : o; }   // STANDBY -> Standby, as the other cards write it; RHR stays
   function injWord(s) {
@@ -709,7 +709,7 @@
     if (!on || !el.over) return;
     READS.concat(comp ? comps[comp].reads : []).forEach(function (q) { if (q.key === 'imsgsup' || q.g != null) return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
-    LINES.forEach(function (l) { var o = reading(l[0], s), run = !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
+    LINES.forEach(function (l) { var d = drv(), o = reading(l[0], s), run = d.cutaway && d.cutaway() ? !!(d.pipeFlow(l[4], s) || {}).active : !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
     GAUGES.forEach(function (g) {
       put(g.v.firstChild, g.src.textContent); put(g.u.firstChild, g.unit ? g.unit.textContent : '');
       var c = g.src.style.color + g.src.className;   // the board reddens a reading past its alarm by a class

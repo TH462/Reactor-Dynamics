@@ -67,11 +67,10 @@ h2 { font: 600 26px/1.1 var(--cond); text-transform: uppercase; letter-spacing: 
   color: var(--text); white-space: nowrap;
 }
 .brand:hover { text-decoration: none; }
-/* ALPHA is the warning; the version beside it is what a bug report quotes. site/nav.js fills
-   the version from RD_RELEASE and leaves it empty when there is none. */
-.brand-alpha, .brand-ver { color: var(--muted); font: 500 11px var(--mono); letter-spacing: .8px; white-space: nowrap; }
-.brand-alpha { border-left: 1px solid var(--border); padding-left: 14px; }
-.brand-ver { margin-left: -8px; }
+/* The version is what a bug report quotes. site/nav.js fills it from RD_RELEASE and leaves it
+   empty when there is none, and an empty one draws no rule. */
+.brand-ver { color: var(--muted); font: 500 11px var(--mono); letter-spacing: .8px; white-space: nowrap; }
+.brand-ver:not(:empty) { border-left: 1px solid var(--border); padding-left: 14px; }
 .site-nav { margin-left: auto; display: flex; gap: 26px; font: 500 15px var(--sans); }
 .site-nav a { color: var(--dim); line-height: 44px; }
 .site-nav a:hover { color: var(--text); text-decoration: none; }
@@ -89,7 +88,7 @@ h2 { font: 600 26px/1.1 var(--cond); text-transform: uppercase; letter-spacing: 
 @media (max-width: 820px) {
   .site-header .bar { flex-wrap: wrap; gap: 0 8px; padding-top: 6px; }
   .brand { font-size: 19px; letter-spacing: 1.8px; }
-  .brand-alpha, .brand-ver { display: none; }
+  .brand-ver { display: none; }
   .btn.play { margin-left: auto; order: 2; min-height: 44px; }
   .site-nav {
     order: 3; flex: 0 0 calc(100% + var(--g) * 2); margin: 6px calc(var(--g) * -1) 0; padding: 0 var(--g);
@@ -115,8 +114,7 @@ h2 { font: 600 26px/1.1 var(--cond); text-transform: uppercase; letter-spacing: 
  * Two of them, because they do different jobs. The BAR states the situation once,
  * in full, at the top of the page. The PILL rides the sticky header, so the answer
  * to "which of these two tabs am I in?" is on screen after the bar scrolls away.
- * Filled amber, not the tinted outline used by the ALPHA badge and .alpha-note —
- * this has to read as louder than the things around it. (Red stays reserved for
+ * Filled amber, not a tinted outline: this has to read as louder than the things around it. (Red stays reserved for
  * the board.) */
 .dev-bar, .brand-test { display: none; }
 
@@ -131,20 +129,6 @@ html[data-channel="dev"] .dev-bar {
 .dev-bar a { color: #17120A; text-decoration: underline; }
 .dev-bar a:hover { color: #000; }
 
-/* The PWR2 preview link on index.html (test_pwr2.html, #479) — DEV ONLY, deliberately
-   narrower than the bar/pill pair above: the page is the unreleased physics rebuild, not a
-   released feature, so the preview channel does not get it either. Same fail-safe shape:
-   default display:none, shown only when the dev attribute is POSITIVELY present. The page
-   itself is also in NOT_PUBLISHED (site/build_site.js), so off-dev the link would 404 —
-   the CSS gate is what keeps it from being seen, the publish gate what keeps it from
-   being reached. */
-.pwr2-dev-link { display: none; }
-html[data-channel="dev"] .pwr2-dev-link {
-  display: inline-block; margin-top: 14px; padding: 7px 14px;
-  border: 1px dashed var(--caution); border-radius: 8px;
-  color: var(--caution); font-size: 13px; text-decoration: none;
-}
-html[data-channel="dev"] .pwr2-dev-link:hover { background: rgba(240, 180, 41, 0.08); }
 
 html[data-channel="preview"] .brand-test,
 html[data-channel="dev"] .brand-test {

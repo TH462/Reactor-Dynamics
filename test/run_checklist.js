@@ -445,7 +445,7 @@ svc5.handleCommand({ action: 'stop_checklist' });
   var instL = svcL.instructor;
   instL.setRewindReady(false, -1);
   var before = instL.getMessage().message || '';
-  instL.setRewindReady(true, 0);
+  instL.setRewindReady(true, 0, [0]);
   var after = instL.getMessage().message || '';
   ck('9b.10 a standing trip comment raised before the checkpoint exists is re-worded to name the step once it does',
      /start it again from the beginning/.test(before) && /start of step 1, before the trip/.test(after), before.slice(-60) + ' -> ' + after.slice(-70));
@@ -466,8 +466,84 @@ svc5.handleCommand({ action: 'stop_checklist' });
      /go back to the start of step 4, before the trip/.test(L) && /Rewind to the start of step 4 \(pre-trip checkpoint\), or exit/.test(I) &&
      !/Rewind/.test(tripText('learning', null)) && /start it again from the beginning/.test(tripText('learning', null)) && !/Rewind/.test(tripText('industry', null)) && /No pre-trip checkpoint is available/.test(tripText('industry', null)),
      L.slice(60, 160) + ' | ' + I.slice(-60));
-  var uiUses = /cklTripNoticeText\(ui\.register, ck\.rewind_to_step\)/.test(src);
-  ck('9b.9 the banner is drawn from the snapshot\'s rewind_to_step', uiUses, 'call site ' + uiUses);
+  /* 9c. THE BANNER SAYS WHAT TRIPPED THE REACTOR. Every cause the protection system can latch: its reactor trips, the causes it
+   * assigns by name (the button, safety injection), and each signal that can start safety injection. Then real trips on the full stack. */
+  var PR = RD.pwr2.protection, IL = RD.InstructorLayer, protSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'engines', 'pwr2', 'pwr2_protection.js'), 'utf8');
+  var fns = PR.functions(), causes = fns.filter(function (f) { return f.kind === 'rps'; }).map(function (f) { return { last_trip_reason: f.id }; })
+    .concat((protSrc.match(/trip_cause = '[a-z_0-9]+'/g) || []).map(function (x) { return { last_trip_reason: x.split("'")[1] }; }), [{ last_trip_reason: 'manual scram' }],
+            fns.filter(function (f) { return f.kind === 'esfas'; }).map(function (f) { return { last_trip_reason: 'safety_injection', si_cause: f.id }; }));
+  var spRows = run(mkService(), 2).rps_state.trip_setpoints; causes.forEach(function (r) { r.trip_setpoints = spRows; });
+  var generic = IL.tripWhy({ last_trip_reason: 'safety_injection' }).learning;
+  var bare = function (why) { return causes.filter(function (r) { var w = why(r); return !w || !w.learning || !w.industry || /[_{\u2014\u2013]|\. /.test(w.learning + w.industry) || (r.si_cause && w.learning === generic) || tripText('learning', 4, w).indexOf('The reactor tripped: ' + w.learning + '. ') !== 0; })
+    .map(function (r) { return r.si_cause || r.last_trip_reason; }); };
+  var none = bare(IL.tripWhy), red = bare(function (r) { return r.last_trip_reason === 'lo_flow' || r.si_cause === 'si_hi_ctmt_press' ? null : IL.tripWhy(r); });
+  ck('9c.1 every cause the plant can trip on has words in both registers', causes.length >= 17 && none.length === 0, none.length ? 'NO WORDS: ' + none.join(', ') : causes.length + ' causes');
+  ck('9c.2 ...and the check is red with two of them taken out', red.join() === 'lo_flow,si_hi_ctmt_press', red.join());
+  ck('9c.3 a cause without words falls back to the text that names none',
+     IL.tripWhy({ last_trip_reason: 'reactor trip' }) === null && IL.tripWhy({ last_trip_reason: null }) === null && IL.tripWhy({ last_trip_reason: 'constructor' }) === null &&
+     tripText('learning', 4, null) === L && /^The reactor has tripped\. /.test(L), L.slice(0, 60));
+  /* the numbers in the words are the protection table's own `sp`, and follow it */
+  var inPct = function (sp) { return Math.round(sp * 100) + ' %'; }, inPsi = function (sp) { return Math.round(sp * 145.0377) + ' psi'; }, NUMBERED = { hi_pzr_press: inPsi, hi_flux_lo: inPct, hi_pzr_level: inPct, sg_lolo_level: inPct, lo_pzr_press: inPsi };
+  var numbers = function (rows) { return fns.filter(function (f) { return f.kind === 'rps'; }).filter(function (f) { var w = (IL.tripWhy({ last_trip_reason: f.id, trip_setpoints: rows }) || {}).learning || '', want = NUMBERED[f.id]; return want ? w.indexOf(' ' + want(f.sp)) < 0 : /[0-9]/.test(w); }).map(function (f) { return f.id; }); };
+  var moved = spRows.map(function (r) { return Object.assign({}, r, { setpoint: r.setpoint * 0.9 }); });
+  ck('9c.3b the numbers in the words are the protection table\'s setpoints; with the setpoints moved the words move, and without them no cause is named',
+     numbers(spRows).length === 0 && numbers(moved).join() === 'hi_pzr_press,lo_pzr_press,hi_flux_lo,hi_pzr_level,sg_lolo_level' && IL.tripWhy({ last_trip_reason: 'hi_pzr_level' }) === null, numbers(spRows).join() + ' | ' + numbers(moved).join());
+  function onStep2() { var v = mkService(); run(v, 3); v.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' }); v.handleCommand({ action: 'checklist_check', index: 0 }); run(v, 2); return v; }
+  function whyAfter(v, cmds) { cmds.forEach(function (q) { v.handleCommand(q); }); var s = null, i; for (i = 0; i < 400; i++) { s = v.tick() || s; if (s && s.rps_state.scrammed) break; } s = run(v, 3); return { id: s.rps_state.last_trip_reason, why: (ckl(s).trip_why || {}).learning || null, notice: ckl(s).trip_notice }; }
+  var fl = function (id) { return { action: 'inject_failure', failure_id: id, severity: 1 }; };
+  var vT = onStep2(), before = ckl(run(vT, 1)).trip_why, w1 = whyAfter(vT, [fl('turbine_trip')]);
+  ck('9c.4 the turbine trips at full power and the pressure trips the reactor: the notice says both', before === null && w1.id === 'hi_pzr_press' && w1.why === 'PRIMARY PRESSURE rose to 2350 psi after the turbine tripped', JSON.stringify(w1));
+  /* a save keeps the sentence; the same save without the field (an older one) loads and names the pressure alone */
+  var reload = function (sv) { var v = mkService(); v.loadState(JSON.parse(JSON.stringify(sv))); return (ckl(run(v, 3)).trip_why || {}).learning; };
+  var svT = JSON.parse(JSON.stringify(vT.saveState())), kept = reload(svT), cut = 0;
+  (function strip(o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (k === 'trip_cause' && o.procedure_id) { delete o[k]; cut++; } else strip(o[k]); }); })(svT);
+  ck('9c.4b a loaded save keeps the sentence, and a save from before the field loads', kept === w1.why && cut > 0 && reload(svT) === 'PRIMARY PRESSURE rose to 2350 psi', kept + ' | ' + cut);
+  var back = vT.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }), cb = ckl(run(vT, 2)), w2 = whyAfter(vT, [{ action: 'scram' }]);
+  ck('9c.5 after a Rewind the old cause is gone, and the next trip names its own', back.type !== 'error' && cb.trip_why === null && !cb.trip_notice && w2.why === 'you pressed SCRAM', JSON.stringify(w2));
+  var vF = onStep2(), w3 = whyAfter(vF, [fl('station_blackout')]); vF.handleCommand({ action: 'scram' }); var w4 = ckl(run(vF, 40)).trip_why;
+  ck('9c.6 the first cause stands: pumps lost, then SCRAM pressed and more trips come in', w3.id === 'lo_flow' && /RCP FLOW/.test(w3.why) && w4 && w4.learning === w3.why, JSON.stringify(w3));
+  var vS = onStep2(), w5 = whyAfter(vS, [fl('steam_line_break')]);
+  ck('9c.7 a safety injection says which reading started it', w5.id === 'safety_injection' && /^SG PRESS was so low/.test(w5.why), JSON.stringify(w5));
+  for (var sT = 0; sT < 900; sT++) vS.tick();
+  vS.handleCommand({ action: 'set_hpi', active: false }); var s6 = run(vS, 20);
+  ck('9c.8 ECCS STOP 90 s later clears the plant\'s own record, and the notice still says it, also from a save', s6.rps_state.scrammed && s6.rps_state.si_cause === null && ckl(s6).trip_why.learning === w5.why && reload(vS.saveState()) === w5.why, JSON.stringify([s6.rps_state.si_cause, ckl(s6).trip_why]));
+  var vR = onStep2(), r1 = whyAfter(vR, [{ action: 'scram' }]); for (sT = 0; sT < 600; sT++) vR.tick(); vR.handleCommand({ action: 'reset_rps' });
+  var r2 = run(vR, 10), r3 = whyAfter(vR, [fl('steam_line_break')]);
+  ck('9c.9 the trip reset by the player: the cause goes with it, and the next trip names its own', r1.why === 'you pressed SCRAM' && !r2.rps_state.scrammed && ckl(r2).trip_why === null && r3.id === 'safety_injection' && /^SG PRESS/.test(r3.why), JSON.stringify(r3));
+  /* ROD MG TRIP drops the rods without a trip signal; the pressure trips the reactor 26 s later. The start is named, also from a save; not with
+   * the rods already in or no power lost, and not when another cause trips it. The gauge has crossed the number the sentence gives. */
+  var psiAt = function (s) { return s.instruments.primary_pressure * 145.0377; }, MG = { action: 'trip_rod_mg' }, LOW = 'PRIMARY PRESSURE was below its low limit of 1775 psi';
+  var vM = onStep2(); vM.handleCommand(MG); var sM = run(vM, 30), quiet = !sM.rps_state.scrammed && !ckl(sM).trip_notice, w7 = whyAfter(vM, []), pM = psiAt(vM.assembleSnapshot());
+  ck('9c.10 ROD MG TRIP, then the low pressure trips the reactor: the notice names the start, also from a save', quiet && w7.id === 'lo_pzr_press' && w7.why === 'PRIMARY PRESSURE fell below 1775 psi after ROD MG TRIP dropped the rods' && pM < 1775 && reload(vM.saveState()) === w7.why, JSON.stringify(w7) + ' gauge ' + pM.toFixed(0));
+  var vM2 = onStep2(); vM2.handleCommand(MG); run(vM2, 30); var w8 = whyAfter(vM2, [{ action: 'scram' }]);
+  /* hot standby, no power to lose: ROD MG TRIP does not bring the pressure down, the relief valve does */
+  var vP = new RD.SimulationService({ seed: 42, plant_id: 'pwr2', initial_state: 'hot_zero_power' }); vP.running = true; run(vP, 3); vP.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' }); run(vP, 5); vP.handleCommand(MG); run(vP, 30);
+  vP.handleCommand({ action: 'open_porv_manual' }); run(vP, 200); var w9 = whyAfter(vP, []);
+  ck('9c.11 ...SCRAM pressed in between names SCRAM, and a low pressure of another kind does not name ROD MG TRIP', w8.why === 'you pressed SCRAM' && w9.id === 'lo_pzr_press' && w9.why === LOW, JSON.stringify([w8, w9]));
+  /* a cold plant: the trip's block released at 362 psi trips the reactor at once, and the pressure never fell */
+  function heatup() { var v = new RD.SimulationService({ seed: 42, plant_id: 'pwr2', initial_state: 'cold_shutdown' }); v.running = true; run(v, 5); v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' }); run(v, 5); return v; }
+  var on = function (v, n) { v.handleCommand({ action: 'set_instructor_rules', on: false }); for (var k = 0; ckl(v.assembleSnapshot()).step_index + 1 < n && k < 20; k++) { v.handleCommand({ action: 'checklist_check', index: ckl(v.assembleSnapshot()).step_index }); run(v, 2); } return v; };
+  var vC = on(heatup(), 3), top = 0, w10; for (sT = 0; sT < 50; sT++) top = Math.max(top, psiAt(vC.tick()));
+  w10 = whyAfter(vC, [{ action: 'set_trip_block', trip_id: 'lo_press', blocked: false }]);
+  ck('9c.12 the low-pressure sentence is true where the pressure never fell', top < 500 && w10.notice && w10.why === LOW, 'highest ' + top.toFixed(0) + ' psi ' + JSON.stringify(w10));
+  var ot = IL.tripWhy({ last_trip_reason: 'ot_delta_t' }).learning;
+  ck('9c.13 overtemperature says what the water was, not that it got hotter', ot === 'the water in the reactor was too hot for its pressure', ot);
+  /* 9b.11 "before the trip" is only said of a step that began untripped. Heatup, a player's own route: SCRAM in step 1 (allowed), on to step 2
+   * (which asks for the reset), SCRAM again in step 3. Step 2 began tripped, so the notice names step 1, two presses away, and both presses work */
+  var vH = heatup(); vH.handleCommand({ action: 'scram' }); run(vH, 100); on(vH, 2); vH.handleCommand({ action: 'reset_rps' }); run(vH, 5); on(vH, 3);
+  var untripped = !vH.assembleSnapshot().rps_state.scrammed; vH.handleCommand({ action: 'scram' }); var sH = run(vH, 5), cH = ckl(sH), tr = cH.trip_rewind || {}, mH = sH.instructor.message || '', press = { action: 'rewind', steps: 2, scope: 'full', exact: true };
+  var bH = tripText('learning', tr.step, cH.trip_why, tr.presses), iH = tripText('industry', tr.step, cH.trip_why, tr.presses), h1 = vH.handleCommand(press), h2 = vH.handleCommand(press);
+  ck('9b.11 a step that began tripped is not offered as "before the trip": two presses to the one before it, and they land there', untripped && cH.trip_notice && cH.rewind_to_step === 2 && tr.step === 1 && tr.presses === 2 &&
+     /Press Rewind step twice to go back to the start of step 1, before the trip/.test(bH) && /Rewind 2 checkpoints to the start of step 1 \(pre-trip/.test(iH) && /press Rewind step twice to go back to the start of step 1, before the trip/.test(mH) &&
+     ckl(h1).step_index === 1 && h1.rps_state.scrammed && ckl(h2).step_index === 0 && !h2.rps_state.scrammed, JSON.stringify(tr) + ' ' + mH.slice(-130));
+  /* 9b.13 a walkthrough ended after a trip and started again on the same plant: the earlier run's checkpoints lie under step 1, where the button is off */
+  var vR = on(heatup(), 3); vR.handleCommand({ action: 'scram' }); run(vR, 5); vR.handleCommand({ action: 'stop_checklist' }); vR.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' }); run(vR, 5);
+  on(vR, 2); vR.handleCommand({ action: 'reset_rps' }); run(vR, 5); on(vR, 3); var upR = !vR.assembleSnapshot().rps_state.scrammed; vR.handleCommand({ action: 'scram' }); var sR = run(vR, 5), under = vR.checkpoints.filter(function (c) { var k = c.instructor.checklist; return k && k.idx === 2; }).length;
+  ck('9b.13 a second run on the same plant: no Rewind presses are asked for past its step 1', upR && under === 2 && ckl(sR).trip_notice && ckl(sR).trip_rewind === null && vR._checklistRewindRing().join() === '1,0', JSON.stringify([ckl(sR).trip_rewind, vR._checklistRewindRing(), under]));
+  var vX = onStep2(); vX.checkpoints.forEach(function (c) { c.control_failure.rps.scrammed = true; }); vX.handleCommand({ action: 'scram' }); var sX = run(vX, 5);
+  ck('9b.12 no untripped step on the ring: no Rewind is offered', ckl(sX).trip_notice && ckl(sX).trip_rewind === null && !/Rewind/.test(sX.instructor.message) && /start it again from the beginning/.test(sX.instructor.message), (sX.instructor.message || '').slice(-90));
+  var uiUses = /cklTripNoticeText\(ui\.register, ck\.trip_rewind \? ck\.trip_rewind\.step : null, ck\.trip_why, ck\.trip_rewind \? ck\.trip_rewind\.presses : 1\)/.test(src);
+  ck('9b.9 the banner is drawn from the snapshot\'s trip_rewind and trip_why', uiUses, 'call site ' + uiUses);
   svc.handleCommand({ action: 'stop_checklist' });
 })();
 

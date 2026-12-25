@@ -609,7 +609,7 @@ function ck(name, ok, detail) {
   await lp2.page.evaluate(function () { var b = document.querySelector('.wt-continue.ready'); if (b) b.click(); });
   await lp2.page.waitForTimeout(2500);
   var lpIn = await lpState();
-  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 95 }); });
+  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 75 }); });
   await lp2.page.waitForTimeout(2500);
   var lpCut = await lpState();
   ck('QW9 Shutdown Part 1 step 2 opens at 1x and the walkthrough sets 10x once the first LOAD cut lands', lpIn.step === 1 && lpIn.speed === 1 && lpCut.step === 1 && lpCut.speed === 10, JSON.stringify([lpIn, lpCut]));
@@ -640,7 +640,7 @@ function ck(name, ok, detail) {
   ck('QW9 when step 2\'s rows are met the walkthrough hands the clock back to 1x and #warpInfo says why', !!lpDone && lpDone.step === 1 && lpDone.speed === 1 && /^Step done/.test(lpDone.info), JSON.stringify(lpDone));
   await lp2.page.evaluate(function () { var b = document.querySelector('.wt-continue.ready'); if (b) b.click(); });
   await lp2.page.waitForTimeout(2000);
-  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 70 }); });
+  await lp2.page.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 50 }); });
   await lp2.page.waitForTimeout(2500);
   var lp3 = await lpState();
   ck('QW9 step 3 (no chart pair): the plain line "The walkthrough set the speed to 10x." after the first cut', lp3.step === 2 && lp3.speed === 10 && lp3.info === 'The walkthrough set the speed to 10\u00d7.', JSON.stringify(lp3));
@@ -960,14 +960,15 @@ function ck(name, ok, detail) {
        JSON.stringify([g0.view, g1.view, g2.view]));
     await gs.ctx.close();
   }
-  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 6a waits up to about 15 plant-minutes before the
-  // step's LOAD press; the clock stood at 1x, because auto speed holds 1x until the step's command is seen.
+  // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 2 waits 7 to 12 plant-minutes for the boron
+  // to warm the water (6a of the old card before 2026-12-24); the clock once stood at 1x there, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
-    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for BORON CHEM (?:to read )?885/.test(st.accs[0].ask || (st.do && st.do.map(function (d) { return d.t; }).join(' ')))) k = i; }); c.idx = k; return k; });
-  await qg.p.waitForTimeout(2500);
+    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for ΔREF, beside the rod drives, to read above/.test((st.do || []).map(function (d) { return d.t; }).join(' '))) k = i; }); c.idx = k;
+    RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }); return k; });
+  await qg.p.waitForTimeout(5000);   // 2500 until 2026-12-24: the page asks for 2 s first, and 10x came at 2465 and 2542 ms (MEASURED)
   var bs = await qg.p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
-  ck('QW13 raise power: the dilution wait before the LOAD press runs at 10x', bw >= 0 && bs === 10, 'step ' + (bw + 1) + ', ' + bs + 'x');
+  ck('QW13 raise power: the wait for the boron before the LOAD press runs at 10x', bw >= 0 && bs === 10, 'step ' + (bw + 1) + ', ' + bs + 'x');
   await qg.c.close();
 
   // ---- QW16: THE PAIR LINE, THE PAIR LANES AND THE ROW-LEVEL OVERTAKEN, moved here 2026-12-12 from verify_tmi_callout.js, which went with the
@@ -1076,32 +1077,34 @@ function ck(name, ok, detail) {
   ck('QW16 chart: a step\'s pair [power, tavg] draws as the TOP TWO traced lanes even when its trend lists it later (1600x1000, two lanes fit)',
      qln.idx === 1 && qln.lanes.length >= 2 && qln.lanes.length < 4 && qln.lanes[0] === 'power' && qln.lanes[1] === 'tavg', JSON.stringify(qln));
   await QL.ctx.close();
-  /* A ROW STOOD DOWN BY ITS OWN ROW-LEVEL `overtaken` (raise power 4) draws as overtaken on the side card -- the arrow and the authored condition.
+  /* A ROW STOOD DOWN BY ITS OWN ROW-LEVEL `overtaken` (raise power 2; 4 of the old card, by its `moves` row, until 2026-12-24) draws as overtaken on the side card -- the arrow and the authored condition.
    * Picked by op 'moves' (2026-12-14, rc25): row 5 gave 4a a dREF reading with an overtaken too, so "the first dREF row with an
    * overtaken" became 4a while the check reads 4d's text -- MEASURED red (4d drawn plain), a stale fixture, not the plant. */
   var QO = await session({ width: 1366, height: 768 });
   await qwStart(QO.page, 'pwr_raise_power');
   await QO.page.evaluate(function () {
-    var st = RD.__dev.service().instructor.checklist.proc.steps[3];
-    var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; })];
+    /* the two rows before it are read live: RATE 2 and BORON 900 are typed */
+    RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 });
+    var st = RD.__dev.service().instructor.checklist.proc.steps[1];
+    var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; })];
     e.v = 99; e.overtaken.v = -99;
   });
-  await qwJump(QO.page, 3);
+  await qwJump(QO.page, 1);
   /* the rows before it ticked, as they are when a player reaches it: a short step draws four ticks at most, the open ones first (2026-12-24) */
-  await QO.page.evaluate(function () { var c = RD.__dev.service().instructor.checklist, st = c.proc.steps[3], ix = st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
+  await QO.page.evaluate(function () { var c = RD.__dev.service().instructor.checklist, st = c.proc.steps[1], ix = st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; });
     c.accsState = st.accs.map(function (e, i) { return { streak: 0, met: i < ix, obs: null, graded_by: null, bag: null, implied: false, overtaken: false, otStreak: 0, voided: null }; }); });
   await QO.page.waitForTimeout(1500);
   var qot = await QO.page.evaluate(function () {
     var c = RD.__dev.service().instructor.checklist;
-    var ix = c.proc.steps[3].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.op === 'moves' && x.overtaken; });
+    var ix = c.proc.steps[1].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; });
     var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
     var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); });   // the card keeps a number and its unit together
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF fell 2 \u00B0F after LOAD rose/.test(t); })[0] || '';
-  ck('QW16 raise power 4: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: the rods moved before the load..."), never a plain tick',
-     qot.idx === 3 && qot.ot && /^(4[a-z])?\u21B3 /.test(qorow) && /Skipped: the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(4[a-z])?\u2713 .*\u0394REF fell 2 \u00B0F after LOAD rose/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
+  var qorow = qot.rows.filter(function (t) { return /\u0394REF above \+5\.0 \u00B0F/.test(t); })[0] || '';
+  ck('QW16 raise power 2: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: LOAD was already raised"), never a plain tick',
+     qot.idx === 1 && qot.ot && /^(2[a-z])?\u21B3 /.test(qorow) && /Skipped: LOAD was already raised/.test(qorow) &&
+     !qot.rows.some(function (t) { return /^(2[a-z])?\u2713 .*\u0394REF above \+5\.0 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
   await QO.ctx.close();
 
   /* QW17: BORON STATUS and its longest words share no pixel and stay on the card (2026-12-23: "DILUTING 749→" ran 15 to 28 px into the caption, in rc32). */

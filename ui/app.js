@@ -5541,6 +5541,7 @@
    * held, and the runtime cannot tell the two apart. */
   function cklActionPending(a) {
     if (!(a && a.st && a.st.cmd && a.ck)) return false;
+    if (RD.CklShort.typing(a.st, a.ck)) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
     var head = cklActiveAccsHead(a.st, a.ck);
     if (head >= 0 && a.st.accs[head].act_first) return a.ck.cmd_head !== head;
     return !a.st.wait_first && a.ck.cmd_seen === false;
@@ -5844,8 +5845,18 @@
   var lastPtr = null;
   function pointerInside(el) {
     if (!lastPtr) {
-      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now() }; };
+      var upAt = 0;
+      /* WebKit sends a mouse move of its own after a tap (MEASURED 156 ms after the finger left): no hand made it */
+      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now(), up: e.type === 'pointermove' && e.pointerType === 'mouse' && Date.now() - upAt < 1000 }; };
       ['pointermove', 'pointerdown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, seen, { capture: true, passive: true }); });
+      /* A FINGER: once the browser pans, it cancels the pointer and only touch events follow the finger; they go to the element it came down on,
+       * also when a rebuild has taken that out of the page. `up`: the finger has been lifted, though its last place still counts for the reader
+       * guards (`pointerInside`). */
+      var finger = function (e) { var p = e.touches[0]; if (p) lastPtr = { x: p.clientX, y: p.clientY, t: Date.now() }; else { lastPtr.up = true; upAt = Date.now(); } };
+      document.addEventListener('touchstart', function (e) {
+        finger(e);
+        ['touchmove', 'touchend', 'touchcancel'].forEach(function (ev) { e.target.addEventListener(ev, finger, { passive: true }); });
+      }, { capture: true, passive: true });
       lastPtr = { x: -1, y: -1, t: 0 };
       return false;
     }
@@ -5886,6 +5897,7 @@
     return true;
   }
   function cklFollowLive(log, ck, quiet) {
+    if (ck.trip_notice) return;   // no row to follow: the notice over the step is what there is to read
     var liveEl = cklLiveRow(log);
     var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) +
       (ck.do_met ? ':' + RD.CklShort.nextRow({ accs: ck.accs || [] }, ck.accs) : '') : null;   // a short step draws four rows at most: the next row can take the place of the one just met
@@ -5902,6 +5914,20 @@
     var floor = cklLiveFloor(log), was = log.scrollTop;
     if (lb > floor) log.scrollTop = was + Math.min(Math.ceil(lb - floor) + 4, Math.max(0, Math.floor(lr.top - gr.top)));
     else if (lr.top < gr.top) log.scrollTop = was - Math.ceil(gr.top - lr.top) - 4;
+    cklState.ownTop = log.scrollTop;
+  }
+  /* THE TRIP NOTICE COMING UP IS AN EVENT TOO: it stands over the step, and on a phone (393x760) the panel was scrolled past it. Once
+   * per notice, and only when it is not in view already. While the pointer is being moved in the panel it waits (`tripPend`). */
+  function cklShowTrip(log, ck) {
+    if (ck.trip_notice && !cklState.tripShown) cklState.tripPend = true;
+    cklState.tripShown = !!ck.trip_notice;
+    var n = cklState.tripPend && ck.trip_notice ? log.querySelector('.ckl-trip') : null;
+    if (!n) { cklState.tripPend = false; return; }
+    var r = n.getBoundingClientRect(), top = log.getBoundingClientRect().top;
+    if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }
+    if (pointerBusyIn(log) && !lastPtr.up) return;   // a tap that has ended holds nothing: the one that tripped the reactor held this for 5 s
+    cklState.tripPend = false;
+    log.scrollTop = 0;
     cklState.ownTop = log.scrollTop;
   }
   /* WHICH ELEMENT ACTUALLY SCROLLS THE CHECKLIST. Not always `#cklLog`: since #605 gave the log
@@ -5995,6 +6021,7 @@
     boron_ppm:              { label: 'Boron in the loop (BORON CHEM after a sample)', u: 'ppm' },
     mwe_output:             { label: 'OUTPUT', u: 'MWe' },
     governor_valve_pct:     { label: 'GOVERNOR', u: '%' },   // #873: the pinned-valve relief on raise 8d/8f and hold 1a (graded through the governor_valve instrument)
+    load_cmd_mwe:           { label: 'LOAD', u: 'MWe' },   /* the number typed in the LOAD box (raise power 3, 2026-12-24) */
     load_target_mwe:        { label: 'LOAD', u: 'MWe' },   /* #825: the machine's LOAD reference, graded `stopped` in pwr_lower_power 2-5 */
     load_rate_mwe_min:      { label: 'RATE', u: 'MWe/min' },   /* #959: the turbine card's RATE box, graded at the procedure's 5 MWe/min */
     core_inventory_pct:     { label: 'Core coolant inventory', u: '%' },
@@ -6307,17 +6334,34 @@
   };
   /* NAMING THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4). "Back to before the trip" was true and
    * still surprised the player: Rewind goes back ONE STEP, to its start (62.9 plant-min lost from step 5 to
-   * step 4). `ck.rewind_to_step` is M5's own answer, read off the checkpoint the button restores; this only
+   * step 4). `ck.trip_rewind` is M5's own answer, read off the checkpoints the button restores; this only
    * words it. Null means the button is disabled (step 1, or a loaded save's empty ring): then the notice
    * offers no Rewind at all, only the way out. */
-  function cklTripNoticeText(register, toStep) {
+  /* `why` is the runtime's `trip_why`: what tripped the reactor, in both registers. Null names no cause. */
+  /* `toStep`, `presses`: `ck.trip_rewind`, the nearest start of a step where the reactor was not tripped, and the presses that reach it. */
+  function cklTripNoticeText(register, toStep, why, presses) {
+    var many = presses > 1, times = presses === 2 ? 'twice' : presses + ' times';
     var lead = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
+    if (why && register === 'industry') lead = 'REACTOR TRIP: ' + why.industry + '. This procedure is not valid post-trip and the active step will not advance. ';
+    else if (why) lead = 'The reactor tripped: ' + why.learning + '. This walkthrough cannot carry on from here, so Continue stays dark. ';
     if (register === 'industry') {
-      return lead + (toStep > 0 ? 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
+      return lead + (toStep > 0 ? 'Rewind ' + (many ? presses + ' checkpoints ' : '') + 'to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
                                 : 'No pre-trip checkpoint is available; exit the procedure.');
     }
-    return lead + (toStep > 0 ? 'Press Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
+    return lead + (toStep > 0 ? 'Press Rewind step ' + (many ? times + ' ' : '') + 'to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
                               : 'Nothing is broken. Press ← All walkthroughs to leave this one and start it again from the beginning.');
+  }
+
+  /* A DOUBLE-CLICK ON REWIND STEP IS ONE REWIND: it went back two steps. A press within 400 ms of the last one that counted is dropped, by the
+   * events' own times (a rewind can hold the page longer than that), unless the notice on the card asked for more than one press. */
+  var REWIND_TWICE_MS = 400, rewindLast = { at: -1e9, asked: 0 };
+  function rewindAgain(e) {
+    var ck = latest && latest.instructor && latest.instructor.checklist || {}, n = ck.trip_rewind || (!ck.complete && ck.strand_notice) || null;
+    if (e.timeStamp - rewindLast.at < REWIND_TWICE_MS) {
+      if (rewindLast.asked < 1) return true;
+      rewindLast = { at: e.timeStamp, asked: rewindLast.asked - 1 };
+    } else rewindLast = { at: e.timeStamp, asked: Math.max(n ? n.presses - 1 : 0, e.timeStamp - rewindLast.at < 5000 ? rewindLast.asked - 1 : 0) };   // the notice that asked goes away on a tripped step: its count is kept while the presses go on
+    return false;
   }
 
   /* IS ANY OF THE STEP HIDDEN BELOW THE FOLD? (#818, the persona review: Continue sat clipped inside
@@ -6457,8 +6501,8 @@
     var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on, ck.do_wait), head = RD.CklShort.ruleHead(st);
     /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
     var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
-      if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k;
-      return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el) : t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(on ? t : c)) + '"></i></span>'; };
+      if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
+      return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el, w.more) : tp || t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(spare)) + '"></i></span>'; };
     /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
     var rules = head ? '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + st.do.map(function (d, k) {
       if (!RD.CklShort.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
@@ -6563,7 +6607,7 @@
        * point of the finding is that the step index sits still, no row latches and no
        * acceptance changes, which is precisely the case the key could never cover by accident.
        * Outside it the banner would never be drawn at all. */
-      ck.trip_notice ? 1 : 0,
+      ck.trip_notice ? 1 : 0, ck.trip_why ? ck.trip_why.learning : '', ck.trip_rewind ? ck.trip_rewind.step + 'x' + ck.trip_rewind.presses : '',
       ck.cw_reset_notice ? ck.cw_reset_notice.learning : '',   /* #968: the words, because one line can replace the other */
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
@@ -6583,7 +6627,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
-      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -6615,6 +6659,7 @@
       cklState.view].join('|');
     if (key === cklState.key) {
       cklPairPanel(s, ck, pr);
+      if (cklState.tripPend) { var logT = cklScroller(); if (logT) cklShowTrip(logT, ck); }
       if (cklState.livePend || cklState.reading) { var logP = cklScroller(); if (logP) cklFollowLive(logP, ck, false); }
       return;
     }
@@ -6649,7 +6694,8 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      h += '<div class="m-caution ckl-trip"><b>' + mesc(cklTripNoticeText(ui.register, ck.rewind_to_step)) + '</b></div>';
+      var tnText = cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
+      h += '<div class="m-caution ckl-trip"><b>' + mesc(tnText.slice(0, tnEnd)) + '</b>' + mesc(tnText.slice(tnEnd)) + '</div>';
     }
     /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
      * never be met (heatup 10a on a boiling loop). Informs only, like the trip banner; the sentence is the row's own
@@ -7571,6 +7617,7 @@
       }
       /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1): `cklFollowLive`. Never on the advance itself (the step opens at its top). */
       cklFollowLive(log, ck, advanced || firstBuild);
+      cklShowTrip(log, ck);
       if (cklMoreOpened) { cklMoreOpened = false; cklShowMore(log); }
       cklMoreCue(log); cklCueWatch();
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
@@ -8898,7 +8945,7 @@
     pwr_startup:     { group: 'Startup', part: 2, modes: 'Mode 3, Hot Standby → Mode 1, At Power',
                        desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
-                       desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
+                       desc: 'Lower the boron, set the load once, and withdraw the rods to hold the temperature.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_pressure_control: { group: 'Warm-Up', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
@@ -8908,7 +8955,7 @@
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
-                       desc: 'Take the load off the generator, shut the reactor down, and check the steam dump carries the leftover heat.' },
+                       desc: 'Shut the reactor down, take the load off the generator, and check the steam dump carries the leftover heat.' },
     pwr_cooldown:    { group: 'Shutdown', part: 3, modes: 'Mode 3, Hot Standby → Mode 5, Cold Shutdown',
                        desc: 'Cool the plant down until residual heat removal (RHR) carries the heat.' }
   };
@@ -8916,7 +8963,7 @@
    * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
-  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
+  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
                   pwr_shutdown: 5, pwr_cooldown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
@@ -12989,7 +13036,7 @@
          * in instructor_layer.js `_checklistFire`), so the restored state never asked for this
          * pause. Nothing else would ever clear it: release the hold here too, or the plant
          * comes back from the rewind and simply never ticks again. */
-        if (!rw.disabled) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind', steps: 2, scope: 'full', exact: true }); }
+        if (!rw.disabled && !rewindAgain(e)) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind', steps: 2, scope: 'full', exact: true }); }
         return;
       }
       if (e.target.closest('[data-ckl-stop]')) { releaseHold('walkthrough'); cmd({ action: 'stop_checklist' }); return; }
@@ -14674,6 +14721,8 @@
      * (verify_opener_ui, measured 53/55). */
     if (rPrev !== rSid) { restoreInstrTrend(); resetInstrFlow(); resetChat(); }
     if (startDef(service.assembleSnapshot())) ui.initState = service.activeInitialState;   // Reset returns to the scripted start (#934)
+    /* a walkthrough in the save is shown, by whichever button it came: only Continue did this, so a file loaded on a fresh page left the panel empty (2026-12-24; so in 1.11.2) */
+    if (rIns.checklist) { cklState.view = 'run'; cklState.preconHtml = rIns.checklist.idx > 0 ? '' : null; selectTab('instructor'); }   // past step 1 the entry conditions are history
     afterPlantChange();
     diagReset('restore', { engine_key: ui.engineKey });
     return null;
@@ -14784,9 +14833,6 @@
       return;
     }
     closeMissionSelect();
-    // `latest` is the PRE-load broadcast here, so ask the instructor itself what it restored.
-    var ck = service.instructor && service.instructor.checklist;
-    if (a.walkthrough && ck && ck.procedure_id === a.walkthrough.id) { cklState.view = 'run'; selectTab('instructor'); }
     showToast('Restored — ' + autosaveLabel(a));
   }
 
@@ -15303,20 +15349,14 @@
     buildStatusBar(); buildViewSwitcher(); buildViews();
   }
 
-  /* The whole version where the row has room for it, else without its first word: beside TEST BUILD a wide font left it 14 px short
-   * (MEASURED 2026-12-23 in Verdana, 1250 to 1400 px windows). The hover always has all of it. */
-  function fitVersion() {
-    var e = $('logoVer'), full = window.RD_RELEASE || ''; if (!e) return;
-    if (e.textContent !== full) e.textContent = full;
-    if (e.scrollWidth > e.clientWidth) e.textContent = full.replace(/^\w+ (?=\d)/, '');
-    e.title = full + (full ? '. ' : '') + 'Open the changelog';
-  }
   // ============================================================ init
   function init() {
     // Release version by the logo (site/release.js). Stays blank if the file is
     // missing rather than printing a placeholder that could go stale unnoticed.
-    fitVersion();
-    if ($('logoVer') && typeof ResizeObserver !== 'undefined') new ResizeObserver(fitVersion).observe($('logoVer').parentNode);
+    if ($('logoVer') && window.RD_RELEASE) {
+      $('logoVer').textContent = window.RD_RELEASE;
+      $('logoVer').title = window.RD_RELEASE + '. Open the changelog';
+    }
     ui.series = Object.assign({}, PROFILES.pwr.defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     service = new RD.SimulationService({ seed: 0x1234 });

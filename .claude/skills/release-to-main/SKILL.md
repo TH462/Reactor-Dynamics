@@ -1,6 +1,6 @@
 ---
 name: release-to-main
-description: Cut a release — merge the worktree lanes, rebuild the offline single-file download, merge develop into main, confirm a PRODUCTION deployment exists, and push. Versioning is live; Alpha 1.0.0 shipped 2026-08-04 and the next release is an ordinary bump. Use when asked to "release", "cut a release", "ship it", "push to main", or "catch main up to develop".
+description: Cut a release — merge the worktree lanes, rebuild the offline single-file download, merge develop into main, confirm a PRODUCTION deployment exists, and push. The version is plain X.Y.Z from 1.12.0 on (no "Alpha"). Use when asked to "release", "cut a release", "ship it", "push to main", or "catch main up to develop".
 ---
 
 # Releasing to `main`
@@ -88,9 +88,11 @@ node test/run_all.js                     # AGGREGATE GATE: OK
 
 ## 2. Decide the version — read it, never recall it
 
-The scheme is **`Alpha X.Y.Z` = Platform . Feature . Refinement**:
+The scheme is **`X.Y.Z` = Platform . Feature . Refinement**, plain since 1.12.0 *(OWNER,
+2026-12-24: "We don't need to say release just remove the alpha stuff")*; what shipped as
+`Alpha 1.11.2` and earlier keeps that name, and `run_release` holds the line between them:
 
-- **X** — platform milestone (new reactor type, engine overhaul, alpha→beta). Rare.
+- **X** — platform milestone (new reactor type, engine overhaul). Rare.
 - **Y** — a **major change or genuinely new capability** — something that did not exist
   before and that you would list on the Roadmap. **Resets Z to 0.**
 - **Z** — everything else, **including player-facing changes and fixes**, as long as they
@@ -122,7 +124,7 @@ Bump the **highest-significance digit** that applies across everything since the
 
 Add a new `<article class="log-entry">` at the **top** of `changelog.html`:
 
-- version in `<span class="log-ver mono">Alpha X.Y.Z</span>`
+- version in `<span class="log-ver mono">X.Y.Z</span>`
 - date as visible text **and** `datetime="YYYY-MM-DD"`
 - **FACTS ONLY, MINIMIZE PROSE** *(OWNER, 2026-08-04: "Just keep to facts in the changelog page.
   Minimize prose.")*. One line per change: name the thing that changed and stop. No marketing or
@@ -150,7 +152,7 @@ open a fresh empty one above it:
 ```markdown
 ## [Unreleased]
 
-## [Alpha X.Y.Z] — YYYY-MM-DD      <- was "## [Unreleased]"
+## [X.Y.Z] — YYYY-MM-DD      <- was "## [Unreleased]"
 ```
 
 The date must be the same one you just wrote into `changelog.html`.
@@ -196,7 +198,7 @@ is a red gate on `main`.
 ## 4. Check the offline download, but do NOT hand-publish it
 
 ```bash
-node tools/make_portable.js          # -> dist/Reactor_Dynamics_Alpha_X_Y_Z.html
+node tools/make_portable.js          # -> dist/Reactor_Dynamics_X.Y.Z.html
 node test/run_portable.js            # must pass
 node site/make_download.js           # -> download/<name>.zip + download/latest.zip
 ```
@@ -208,7 +210,7 @@ which is the whole of #258.
 **A LOCAL run is named `…_dev.zip`, and that is correct, not a bug to chase** (#414,
 2026-08-09). Off the released channel the name carries the build — `site/stamp_version.js`
 stamps `preview` on the test site and the local placeholder says `dev` — so only a real
-production deploy produces the bare `Reactor_Dynamics_Alpha_X.Y.Z.zip`. That is the whole
+production deploy produces the bare `Reactor_Dynamics_X.Y.Z.zip`. That is the whole
 point: a tester's download can no longer be confused with the release. `downloadName()` in
 `site/make_download.js` is the one derivation; `site/nav.js` takes the name from
 `download/manifest.js` rather than rebuilding it.
@@ -272,7 +274,7 @@ Re-check every release rather than remembering last time's answer.
 
 **Ruleset on (PR required):**
 ```bash
-gh pr create --base main --head develop --title "Release Alpha X.Y.Z — <headline>" --body-file <path>
+gh pr create --base main --head develop --title "Release X.Y.Z — <headline>" --body-file <path>
 gh pr merge --merge          # --merge, NOT --squash: squashing flattens the release history
 # STOP. Confirm the PRODUCTION deployment exists (§5b) BEFORE pushing develop.
 git checkout develop && git merge --ff-only main && git push origin develop
@@ -372,7 +374,7 @@ SHA will not produce one. Do not wait: it will not arrive on its own.
 Then tag and push tags — **tags go separately, a PR does not carry them**:
 
 ```bash
-git tag -a v<X.Y.Z> -m "Alpha X.Y.Z — <headline>"
+git tag -a v<X.Y.Z> -m "X.Y.Z — <headline>"
 git push origin --tags
 ```
 
@@ -414,7 +416,7 @@ git -C ~/dev/RD_backshop  merge --ff-only develop
       bullets**; at launch, the *"Awaiting public launch"* `log-note-block` **deleted**
 - [ ] `site/release.js` bumped to match — **in the same change as the entry**, or the gate is
       red in one direction or the other
-- [ ] **`CHANGELOG.md`'s `## [Unreleased]` renamed to `## [Alpha X.Y.Z] — YYYY-MM-DD`**, fresh
+- [ ] **`CHANGELOG.md`'s `## [Unreleased]` renamed to `## [X.Y.Z] — YYYY-MM-DD`**, fresh
       empty `[Unreleased]` above it
 - [ ] **Launch only:** the eight **pre-launch** `## [Alpha 1.7.0]`…`## [Alpha 1.11.0]` headings
       relabelled so they no longer parse as released versions, or `run_release` is RED on

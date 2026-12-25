@@ -66,7 +66,7 @@ function check(rule, where, text, why) {
 // is "does the published url carry the build this deploy is stamped as", and answering it by
 // re-using the producer's parse would make the two agree by construction — including when
 // both capture the wrong part of the string. Take the version label and read its last token,
-// which is what `stamp_version.js` builds the label from: 'alpha · ' + sha.slice(0, 7).
+// which is what `stamp_version.js` builds the label from: sha.slice(0, 7), alone since 1.12.0.
 var verSrc = fs.readFileSync(path.join(ROOT, 'site', 'version.js'), 'utf8');
 var verM = /RD_VERSION\s*=\s*"([^"]+)"/.exec(verSrc);
 var STAMP = verM ? verM[1].trim().split(/\s+/).pop() : null;

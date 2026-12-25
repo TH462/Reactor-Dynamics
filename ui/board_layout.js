@@ -68,9 +68,9 @@
   }
   /* Steam out along the top, the turbine over its condenser, the feedwater back along the middle. */
   function hall(L, o) {
-    var s = o.hot - 308, x = o.hx, ts = o.ts, cs = o.cs, S = function (id, a, b, f, t) { L.pipe(id, a, b, 'steam', 'medium', f, t); }, F = function (id, a, b, f, t) { L.pipe(id, a, b, 'water', 'medium', f, t); };
-    L.tee(T_ADV, x, s, 'up', 22); L.art(ADV, x - 24, s - 47); L.valve(MSIV, x + 47, s, 56, 'h'); L.tee(T_DUMP, x + 94, s, 'down', 22); L.valve(GOV, x + 146, s, 56, 'h'); L.valve(DUMP, x + 94, s + 48, 56, 'v');
-    L.art('turbineGenerator', x + 184, s - 27 * ts, ts); var ex = L.at.turbineGenerator.p['exhaust-out'], cx = ex[0] - 148 * cs - (o.cdx || 0), cy = s + 27 * ts + (o.cy || 50); L.art('condenser', cx, cy, cs);
+    var s = o.hot - 308, x = o.hx, ts = o.ts, cs = o.cs, g = o.gap || 0, S = function (id, a, b, f, t) { L.pipe(id, a, b, 'steam', 'medium', f, t); }, F = function (id, a, b, f, t) { L.pipe(id, a, b, 'water', 'medium', f, t); };
+    L.tee(T_ADV, x, s, 'up', 22); L.art(ADV, x - 24, s - 47); L.valve(MSIV, x + 47, s, 56, 'h'); L.tee(T_DUMP, x + 94 + g, s, 'down', 22); L.valve(GOV, x + 146 + g, s, 56, 'h'); L.valve(DUMP, x + 94 + g, s + 48, 56, 'v');
+    L.art('turbineGenerator', x + 184 + g, s - 27 * ts, ts); var ex = L.at.turbineGenerator.p['exhaust-out'], cx = ex[0] - 148 * cs - (o.cdx || 0), cy = s + 27 * ts + (o.cy || 50); L.art('condenser', cx, cy, cs);
     var r = L.at.condenser.p; L.art('coolingTower', Math.min(X1 - 92 * o.ws, r['cw-return'][0] + 10), r['cw-return'][1] - 56 * o.ws, o.ws);
     var co = r['condensate-out'], fw = L.at.steamGenerator.p['fw-in'], pc = co[1] + 42; L.pump(COND, co[0], pc, 'medium', 270, 90, true); L.pump(FEED, co[0] - 70, pc, 'medium', 90, 180);
     L.put(POL, co[0] - 109, pc + 34, 138, 87, { '~ptmrqted2hiw': [co[0] - 70, pc + 34], '~ptmrqteexd9e': [co[0] - 18, pc + 34] });
@@ -90,9 +90,28 @@
     if (kind === 'bottom') { var b = cards('strip', small); Object.keys(b).forEach(function (k) { b[k][1] = 712; }); return b; }
     return small ? { rods: [524, 118, 532, 80], reactor: [1062, 118, 240, 80], boron: [1308, 118, 262, 80], load: [1576, 118, 262, 80] } : { rods: [524, 118, 402, 80], reactor: [932, 118, 162, 80], boron: [1100, 118, 180, 80], load: [1286, 118, 170, 80] };
   }
-  var A = { cards: 'strip', hot: 580, rx: 531, P: 795, way: -1, sg: 885, floor: 790, t: { acc: 718, si: 792, chg: 814, spray: 838 }, inv: 1096, where: 'beside', hx: 1078, ts: 1.18, cs: 1.16, ws: 1.05, cy: 70, wall: [526, 1054, 206, 150], fans: [[566, 346], [586, 346], [606, 346], [626, 346]], names: { primary: [562, 378, '', 84, 112], secondary: [1112, 206, '', 108, 128], turbine: [1262, 206, '', 176, 200], inventory: [1290, 658, '', 142, 124], containment: [530, 208, '', 112, 146] } };
+  /* The readings of arrangement a, put by hand, the tool only checks them: x, y of the text (r: its right edge), how (1 one line, k the short name), the line to
+   * what is measured. The row between the charging and the injection line, and the strip under it, hold what the loop's lower half needs. */
+  var HAND = { big: {
+    ims2jf7fv7m: [690, 264, 'r', [[694, 274], [714, 274]]], imrsgch20pv: [690, 302, 'r', [[694, 312], [700, 312], [700, 292], [748, 292]]], bdPrtPress: [758, 357, 'r', [[732, 356], [732, 330]]], bdSafetyStatus: [726, 212, '1', [[792, 230], [792, 298]]],
+    imsgt6qmdgx: [860, 334, '', [[857, 346], [848, 346]]], ims5gq44zgr: [758, 398, 'r', [[762, 420], [805, 420]]], ims5gprvl7n: [758, 450, 'r', [[762, 472], [805, 472]]], imrr4fnxhlc: [706, 528, '', [[727, 563], [727, 580]]],
+    imrr4g29a7c: [712, 592, '1', [[770, 609], [770, 620]]], imsgteavgid: [808, 687, '1', [[905, 686], [905, 645]]], imsgti1p0rm: [946, 687, '1', [[1010, 687], [1010, 680]]], ims3w1cb6jc: [946, 707, '1', [[1010, 725], [1010, 732]]],
+    ims3w1lj7n6: [1082, 742, 'r', [[1085, 752], [1116, 752]]], bdSealInjection: [1162, 662, '1', [[1158, 671], [1144, 682]]], imsgti0gnpf: [1278, 629, '1r', [[1200, 646], [1200, 652]]], imrppyp0wfo: [780, 742, '1', [[776, 751], [750, 751]]], imrpq0n2ujv: [780, 763, '1', [[776, 772], [750, 768]]],
+    ims3wm0d0bu: [950, 207, '1', [[991, 225], [991, 272]]], bdAdvPct: [1037, 229, 'r', [[1040, 246], [1052, 246]]], '=imrpp99kx2y': [1054, 302, '', [[1086, 304], [1096, 290]]], imsgunuyvon: [1206, 300, '', [[1203, 318], [1186, 318]]], imrppej8ulo: [1206, 335, '1', [[1254, 334], [1254, 288], [1242, 288]]],
+    ims3xp168iy: [1226, 353, '', [[1256, 388], [1256, 440]]], bdTurbRpm: [1370, 326, '', [[1392, 325], [1392, 290]]], imrsgkz4lq0: [1096, 398, '', [[1108, 432], [1108, 440]]], imrmstovyli: [1096, 581, '1', [[1140, 580], [1140, 560]]], imrmsu1bl4r: [1096, 603, '1', [[1093, 612], [1093, 568], [1108, 568]]], imrqrouhrdr: [1356, 572, '', [[1353, 590], [1330, 590]]],
+    imro6qutiht: [560, 350, '1', [[556, 359], [544, 359], [544, 650]]]
+  }, small: {
+    ims2jf7fv7m: [690, 262, 'r', [[694, 272], [714, 272]]], imrsgch20pv: [690, 303, 'r', [[694, 313], [700, 313], [700, 292], [748, 292]]], bdPrtPress: [758, 355, 'r', [[732, 356], [732, 330]]], bdSafetyStatus: [738, 212, '1', [[792, 232], [792, 298]]],
+    imsgt6qmdgx: [860, 334, '', [[857, 346], [848, 346]]], ims5gq44zgr: [758, 398, 'r', [[762, 420], [805, 420]]], ims5gprvl7n: [758, 445, 'r', [[762, 468], [805, 468]]], imrr4fnxhlc: [704, 498, '', [[727, 540], [727, 580]]],
+    imrr4g29a7c: [699, 590, '1', [[770, 611], [770, 620]]], imsgteavgid: [1026, 603, '', [[1025, 626], [1016, 626]]], imsgti1p0rm: [808, 686, '1', [[900, 687], [900, 680]]], ims3w1cb6jc: [808, 707, '1', [[900, 725], [900, 732]]],
+    ims3w1lj7n6: [1084, 686, 'r', [[1087, 716], [1114, 738]]], bdSealInjection: [1162, 659, '1', [[1158, 671], [1144, 682]]], imsgti0gnpf: [1284, 626, '1r', [[1200, 646], [1200, 652]]], imrppyp0wfo: [782, 740, '1', [[779, 751], [750, 751]]], imrpq0n2ujv: [782, 762, '1', [[779, 772], [750, 768]]],
+    ims3wm0d0bu: [948, 206, '1', [[960, 226], [960, 282], [991, 282]]], bdAdvPct: [1037, 228, 'r', [[1040, 246], [1052, 246]]], '=imrpp99kx2y': [1053, 302, '', [[1086, 304], [1096, 290]]], imsgunuyvon: [1184, 364, '1', [[1192, 363], [1192, 336]]], imrppej8ulo: [1206, 298, '', [[1216, 298], [1216, 282]]],
+    ims3xp168iy: [1368, 500, '', [[1372, 500], [1372, 476], [1348, 476]]], bdTurbRpm: [1459, 326, 'r', [[1430, 325], [1430, 290]]], imrsgkz4lq0: [1095, 393, '', [[1108, 432], [1108, 440]]], imrmstovyli: [1096, 581, '1', [[1140, 582], [1140, 560]]], imrmsu1bl4r: [1096, 602, '1', [[1093, 612], [1093, 568], [1108, 568]]], imrqrouhrdr: [1458, 572, 'r', [[1360, 604], [1330, 604]]],
+    imro6qutiht: [560, 346, '1', [[556, 357], [544, 357], [544, 650]]]
+  } };
+  var A = { cards: 'strip', hot: 580, rx: 531, P: 805, way: -1, sg: 905, floor: 790, t: { acc: 718, si: 798, chg: 822, spray: 848 }, inv: 1132, iy: 652, vw: 162, where: 'beside', hx: 1056, gap: 22, ax: 1132, ts: 1.18, cs: 1.16, ws: 1.05, cy: 74, wall: [526, 1090, 206, 200], fans: [[880, 440], [904, 440], [880, 464], [904, 464]], hand: HAND, names: { primary: [562, 378, '', 84, 112], secondary: [1112, 206, '', 108, 128], turbine: [1262, 206, '', 176, 200], inventory: [1290, 634, '', 158, 130], containment: [524, 208, '', 112, 146, 918, 744] } };
   function set(o, n) { var r = {}, k; for (k in o) r[k] = o[k]; for (k in n) r[k] = n[k]; return r; }
-  var SETS = { a: A, b: set(A, { way: 1 }), c: set(A, { mirror: true }) };
+  var SETS = { a: A, b: set(A, { way: 1, hand: null }), c: set(A, { mirror: true, hand: null }) };
 
   function build(o, small) {
     if (!o || typeof o === 'string') o = SETS[o] || SETS[PICK];
@@ -100,13 +119,21 @@
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };
     loop(L, o); (o.where === 'under' ? under : beside)(L, o); hall(L, o);
     L.wall = typeof o.wall === 'string' ? o.wall.match(/[A-Z]|-?[\d.]+/g).map(function (x) { return isNaN(x) ? x : +x; }) : dome(o.wall[0], o.wall[1], o.wall[2], o.floor, o.wall[3]);
-    L.names = JSON.parse(JSON.stringify(o.names)); L.cards = cards(o.cards, small); L.strip = o.cards !== 'corner'; L.o = o; L.floor = o.floor; L.small = !!small; L.top = o.cards === 'strip' ? 204 : 118;
-    if (o.mirror) mirror(L, M);
+    L.names = JSON.parse(JSON.stringify(o.names)); Object.keys(L.names).forEach(function (k) { var n = L.names[k]; if (small && n[5] != null) { n[0] = n[5]; n[1] = n[6]; } }); L.cards = cards(o.cards, small); L.strip = o.cards !== 'corner'; L.o = o; L.floor = o.floor; L.small = !!small; L.top = o.cards === 'strip' ? 204 : 118;
+    L.jets = jets(L); if (o.mirror) mirror(L, M);
     L.items.forEach(function (q) { if (L.flip[q[0]] && q[1].ports) q[1].turned = true; });
     L.parts = parts(L); L.ways = L.pipes.map(function (p) { return [p[0]].concat([end(L, p[1])], p[5], [end(L, p[2])]); }); return L;
   }
   function end(L, e) { return typeof e === 'string' ? L.xy(e) : [e.x, e.y]; }
+  /* the room a full-size leak takes, from its hole: x0, y0, x1, y1. No reading and no name stands there (tools/board_card_outlines.js, test/verify_card_leaks_ui.js). */
+  function jets(L) {
+    function mid(id) { var p = L.pipes.filter(function (q) { return q[0] === id; })[0], a = end(L, p[1]), b = p[5][0] || end(L, p[2]); return [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; }
+    function box(x, y, l, t, r, b) { return [x + l, y + t, x + r, y + b]; }
+    var c = mid('pms3yu3x86i'), o = mid('pmsgu7mar1c'), s = L.at.steamGenerator.p['steam-out'], p = L.at[RCP], k = L.at.condenser, t = L.at[TANK];
+    return { 'cold-leg': box(c[0], c[1], -20, 8, 20, 76), 'steam-out': box(o[0], o[1], -20, 8, 10, 78), 'steam-in': box(s[0], s[1] - 13, -92, -24, -6, 24), seal: box(p.x + p.w / 2, p.y + p.h / 2, 0, -34, 34, 0), air: box(k.x + k.w * 0.667, k.y + 8, -12, -40, 12, 0), disc: box(L.flip[TANK] ? t.x + 14 : t.x + 36, t.y, -14, -38, 14, 0) };
+  }
   function mirror(L, M) {
+    Object.keys(L.jets).forEach(function (k) { var j = L.jets[k]; L.jets[k] = [M - j[2], j[1], M - j[0], j[3]]; });
     Object.keys(L.at).forEach(function (i) { var a = L.at[i]; a.x = M - a.x - a.w; Object.keys(a.p).forEach(function (k) { a.p[k] = [M - a.p[k][0], a.p[k][1]]; }); if (L.flip[i]) delete L.flip[i]; else L.flip[i] = 1; });
     L.items.forEach(function (q) { q[1].left = L.at[q[0]].x; }); L.pipes.forEach(function (p) { p[5] = p[5].map(function (w) { return [M - w[0], w[1]]; }); });
     var odd = 0, c = ''; L.wall = L.wall.map(function (v) { if (typeof v === 'string') { c = v; odd = 0; return v; } if (c === 'V') return v; if (c === 'H') return M - v; return odd++ % 2 ? v : M - v; });
@@ -118,10 +145,16 @@
     function poly(i, p) { var a = L.at[i], f = L.flip[i]; return p.map(function (v, n) { return n % 2 ? a.y + v : a.x + (f ? a.w - v : v); }); }
     L.poly = { primary: [poly('reactorVessel', RV), poly('steamGenerator', BOWL)], secondary: [poly('steamGenerator', SHELL)] }; L.whose = WHOSE; return out;
   }
+  /* WHERE A LEAK STANDS ON THIS BOARD (ui/diagram/board/pwr_failart.js `at`): a pipe or a part, so it goes with them. Five differ from today's board,
+   * whose pipes and readings stand otherwise. */
+  var LEAKS = {
+    'cold-leg': [{ pipe: 'pms3yu3x86i', frac: 0.5 }], 'steam-in': [{ pipe: 'pmsgu7y5cn4', dist: 4, angle: 180, L: 80 }], air: [{ item: 'condenser', x: 441, y: 190 }], 'steam-out': [{ pipe: 'pmsgu7mar1c', frac: 0.5, angle: 100, L: 80 }],
+    'cold-water': [{ branch: 'pms3l178g39', loop: ['pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p'] }]
+  };
   /* Where each reading is measured: id: [system, always there, how, a part or pipe, x, y as fractions of what is drawn of it, a sample]. For a pipe: which of its
    * stretches, and how far along it. how as in board_cards.js TAGS; i = it stands inside its part. */
   var READS = {
-    imrr4fnxhlc: ['primary', 1, '', 'pms2ktktnan', 0, 0.4, '610 F'], imrr4g29a7c: ['primary', 1, '1', '@cold', 0, 0.5, '551 F'], imsgteavgid: ['primary', 1, '', RCP, 0.4, 0.75, '100 %'], imsgt6qmdgx: ['primary', 1, '', 'pressurizer', 0.5, 0.08, '0 %'], ims5gq44zgr: ['primary', 0, '', 'pressurizer', 0.5, 0.45, '652 F'], ims5gprvl7n: ['primary', 1, '', 'pressurizer', 0.5, 0.72, '100 %'],
+    imrr4fnxhlc: ['primary', 1, '', 'pms2ktktnan', 0, 0.4, '610 F'], imrr4g29a7c: ['primary', 1, '1', '@cold', 0, 0.5, '551 F'], imsgteavgid: ['primary', 1, '', RCP, 0.4, 0.75, '100 %'], imsgt6qmdgx: ['primary', 1, '', 'pms3ytzwwqw', 1, 0.05, '100 %'], ims5gq44zgr: ['primary', 0, '', 'pressurizer', 0.5, 0.45, '652 F'], ims5gprvl7n: ['primary', 1, '', 'pressurizer', 0.5, 0.72, '100 %'],
     bdPrtPress: ['primary', 0, '', TANK, 0.4, 0.7, '3 psig'], bdSafetyStatus: ['primary', 0, 'v', SAFE, 0.5, 0.3, 'SHUT'], ims2jf7fv7m: ['primary', 0, 'v', 'porv', 0.6, 0.3, 'CLOSED'], imrsgch20pv: ['primary', 0, '', 'pms3tdwi5n9', 0, 0.5, '122 F'],
     imsgt98wjjc: ['secondary', 1, 'rni', 'steamGenerator', 0, 28, '522 F'], bdSgPress: ['secondary', 1, 'rni', 'steamGenerator', 0, 53, '1025 psi'], ims3wm0d0bu: ['secondary', 1, '', 'pmsgu7y5cn4', 0, 0.55, '1000 gpm'], bdAdvPct: ['secondary', 0, 'v', ADV, 0.5, 0.4, '100 %'], '=imrpp99kx2y': ['secondary', 0, 's', MSIV, 0.5, 0.7, 'Open'], imsgunuyvon: ['secondary', 0, 'vk', DUMP, 0.5, 0.5, '100 %'],
     imrsgkz4lq0: ['secondary', 1, '', 'pms31qjbqhy', 0, 0.5, '1000 gpm'], imrqrouhrdr: ['secondary', 0, '', POL, 0.7, 0.4, 'IN SERVICE'], imrmstovyli: ['secondary', 1, '', AFW, 0.5, 0.6, '400 gpm'], imrmsu1bl4r: ['secondary', 0, '', AFW, 0.6, 0.6, '1300 psi'],
@@ -129,5 +162,5 @@
     imsgti1p0rm: ['inventory', 1, '', 'pms3l178g39', 0, 0.12, '100 gpm'], bdSealInjection: ['inventory', 0, '', CHG, 0.5, 0.5, '5 gpm'], imsgti0gnpf: ['inventory', 1, '', 'pms3l18h7og', 1, 0.35, '12 gpm'], ims3w1cb6jc: ['inventory', 1, '', 'pms3ytv6lm2', 0, 0.12, '1000 gpm'], ims3w1lj7n6: ['inventory', 0, '', SI, 0.5, 0.85, '1400 psi'],
     imrppyp0wfo: ['inventory', 0, '', ACC, 0.5, 0.35, '665 psi'], imrpq0n2ujv: ['inventory', 0, '', ACC, 0.5, 0.7, '100 %'], imro6qutiht: ['reactor', 0, '', 'reactorVessel', 0.3, 0.75, '5e5 cps']
   };
-  RD.BoardLayout = { READS: READS, box: BODY, build: build, SETS: SETS, PICK: PICK, set: set, base: A, made: {} };
+  RD.BoardLayout = { READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, PICK: PICK, set: set, base: A, made: {} };
 })();

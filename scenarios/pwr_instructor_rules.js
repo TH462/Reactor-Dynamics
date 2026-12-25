@@ -142,6 +142,11 @@
       next: [{ say: 'Press LATCH on the TURBINE-GENERATOR card once.', redo: true, done: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }], press: [{ action: 'latch_turbine' }], hl: ['Turbine — Latch'] },
              { say: 'Type 10 in LOAD on the turbine card and press Enter.\nWait for OUTPUT to read 8 MW.', done: [], press: [{ action: 'set_load_target', mwe: 10 }], hl: ['Load Setpoint'] }],
       doubt: LATCH_REFUSED },
+    /* LOAD far over 10 pulls the reactor up with the steam. Same treatment as lower.load_too_low */
+    { id: 'startup.load_too_high', leg: 'pwr_startup', steps: [15, 17], hold_s: 5, priority: 74, pause: true, quiet_s: null, notes: [],
+      when: [{ r: 'LOAD_TYPED', op: '>', v: 12.5 }], unless: [{ r: 'TURBINE_TRIP', op: '>', v: 0 }], clear: [{ r: 'LOAD_TYPED', op: '<', v: 12.5 }],
+      say: W('LOAD is set above 10 MW.'), why: W('This walkthrough stops at 10 MW. More load takes more steam than the reactor makes at this power, and the water cools.'),
+      next: [{ say: 'Type 10 in LOAD on the turbine card and press Enter.', done: [{ r: 'LOAD_TYPED', op: '<', v: 12.5 }], press: [{ action: 'set_load_target', mwe: 10 }], hl: ['Load Setpoint'] }] },
     blocksReleased('startup', 'pwr_startup', [17, 17]),
     { id: 'startup.feed_left_in_man', leg: 'pwr_startup', steps: [13, 13], hold_s: 10, priority: 71, pause: true, quiet_s: 600, notes: [],
       when: [{ r: 'SG_LEVEL', op: '>', v: 72 }, { r: 'FEED_AUTO', op: '<', v: 1 }, { r: 'FEED_ISOLATED', op: '<', v: 1 }], clear: [{ r: 'FEED_AUTO', op: '>', v: 0 }], clear_hold_s: 5,
@@ -163,30 +168,43 @@
       next: [{ say: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.', done: [{ r: 'IR_BLOCKED', op: '>', v: 0 }], press: [{ action: 'set_trip_block', trip_id: 'ir_high', blocked: true }], hl: ['Trip Blocks'] }] },
 
     /* ---- Startup Part 3: raise power ---- */
-    { id: 'raise.turbine_tripped', leg: 'pwr_raise_power', steps: [1, 5], hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['raise-2'],
+    { id: 'raise.turbine_tripped', leg: 'pwr_raise_power', steps: [1, 4], hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['raise-1'],
       when: [{ r: 'TURBINE_TRIP', op: '>', v: 0 }], clear: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }, { r: 'OUTPUT', op: '>', v: 7.5 }],
       say: W('The turbine has tripped.'), why: W('It takes no steam, so the reactor has nowhere to send its power.'),
       next: [{ say: 'Press LATCH on the TURBINE-GENERATOR card once.', redo: true, done: [{ r: 'TURBINE_TRIP', op: '<', v: 1 }], press: [{ action: 'latch_turbine' }], hl: ['Turbine — Latch'] },
              { say: 'Type 10 in LOAD on the turbine card and press Enter.\nWait for OUTPUT to read 8 MW.', done: [], press: [{ action: 'set_load_target', mwe: 10 }], hl: ['Load Setpoint'] }],
       /* only a LATCH press that was refused says that the cause is still there; how long the message has stood says nothing (critic round 2, H1) */
       doubt: LATCH_REFUSED },
-    blocksReleased('raise', 'pwr_raise_power', [1, 10]),
-    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 10], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-4a'],
-      when: [{ r: 'LOAD_RATE', op: '>', v: 5.01 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }],
-      say: W('RATE is above 5 MW/min.'), why: W('A faster rate cools the water quicker than the rods can make up for, and the pressurizer can empty.'),
-      next: [{ say: 'Type 5 in RATE on the turbine card and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 5.01 }], press: [{ action: 'set_load_rate', mwe_per_min: 5 }], hl: ['Load Rate'] }] },
-    { id: 'raise.letdown_isolated', leg: 'pwr_raise_power', steps: [1, 10], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: ['raise-4f', 'raise-5c', 'raise-6c', 'raise-7a'],
+    blocksReleased('raise', 'pwr_raise_power', [1, 5]),
+    /* from step 3: Startup Part 2 leaves RATE at 5, and step 2 opens by asking for 2, so from step 1 the message came 5 s after the walkthrough opened, before anyone had read it */
+    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-3a'],
+      when: [{ r: 'LOAD_RATE', op: '>', v: 2.05 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }],
+      say: W('RATE is above 2 MW/min.'), why: W('A faster rate cools the water quicker than the boron can make up for, and the pressurizer can empty.'),
+      next: [{ say: 'Type 2 in RATE on the turbine card and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }], press: [{ action: 'set_load_rate', mwe_per_min: 2 }], hl: ['Load Rate'] }] },
+    { id: 'raise.letdown_isolated', leg: 'pwr_raise_power', steps: [1, 5], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: [],
       when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
       say: W('LETDOWN reads ISOLATED.'), why: W('Letdown takes water out. With it shut, the warming water fills the pressurizer and trips the reactor.'),
       next: [{ say: 'Press OPEN on the LETDOWN card.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['Letdown — OPEN'] }] },
-    { id: 'raise.water_too_hot', leg: 'pwr_raise_power', steps: [4, 10], hold_s: 10, priority: 75, pause: true, quiet_s: 300, notes: ['raise-5c', 'raise-9c'],
-      when: [{ r: 'TAVG', op: '>', v: 588.5 }, { r: 'LOOP_AVG', op: '>', v: 583 }], clear: [{ r: 'TAVG', op: '<', v: 580 }], clear_hold_s: 30,   // 585 -> 580 (2026-12-23): the boron is still falling and warms the water back 7 to 9 °F in 15 plant-minutes, so from 585 the message came back
+    { id: 'raise.water_too_hot', leg: 'pwr_raise_power', steps: [2, 5], hold_s: 10, priority: 75, pause: true, quiet_s: 300, notes: [],
+      when: [{ r: 'TAVG', op: '>', v: 588.5 }, { r: 'LOOP_AVG', op: '>', v: 586 }],   // LOOP_AVG 583 -> 586 (2026-12-24): step 5 opens with good water at 583.3 to 583.7 °F (ΔREF +4, inside the card's range), and a gauge stuck at 589 then got "insert the rods"
+      clear: [{ r: 'TAVG', op: '<', v: 580 }], clear_hold_s: 30,   // 585 -> 580 (2026-12-23): the boron is still falling and warms the water back 7 to 9 °F in 15 plant-minutes, so from 585 the message came back
       say: W('AVG COOLANT TEMPERATURE is almost 590 °F.'), why: W('The plant trips on high temperature before it trips on high power.'),
       next: [inserts(8, ['TAVG', 'AVG COOLANT TEMPERATURE'], 580)],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -24, did: 1 }, { r: 'TAVG', op: 'stuck', v: 1.5 }]], 'AVG COOLANT TEMPERATURE', 'the middle of T-HOT and T-COLD, the two temperatures to the right of the reactor on the diagram,', 'Stop tapping INSERT.') },
-    tempGauge('raise', 'pwr_raise_power', [1, 10], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
+    /* the player who stops with the boron falling and the load still at 10 MW (2026-12-24). MEASURED: at BORON 900 (step 2) ΔREF levels off at +18 °F and nothing trips in 60 plant-minutes; at 860 (step 3) the
+     * reactor trips on low steam generator level at +38 °F after 30. The clock stops, so the player who is away finds the plant as it was. Target at 10 MW: 550 °F */
+    { id: 'raise.load_late', leg: 'pwr_raise_power', steps: [2, 3], hold_s: 10, priority: 65, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'TAVG', op: '>', v: 564 }, { r: 'LOAD_TYPED', op: '<', v: 10.5 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }],
+      say: W('The water is getting too warm.'), why: W('There is less boron, so the water warms up. The turbine must take more steam to cool it.'),
+      next: [{ say: 'Type 100 in LOAD on the turbine card and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }], press: [{ action: 'set_load_target', mwe: 100 }], hl: ['Load Setpoint'] }] },
+    /* a wrong number in the BORON box while the load climbs (930 for 860, left for 15 plant-minutes): MEASURED, ΔREF −108 °F, 146 plant-minutes and 305 taps to recover. 120 s: step 3 opens at 900 */
+    { id: 'raise.boron_too_high', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 120, priority: 66, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'BORON_TARGET', op: '>', v: 880 }, { r: 'LOAD_TYPED', op: '>', v: 10.5 }], clear: [{ r: 'BORON_TARGET', op: '<', v: 880 }],
+      say: W('The BORON target is too high.'), why: W('With this much boron the water cools as the load climbs, and the rods cannot make up for it.'),
+      next: [{ say: 'Type 860 in the BORON box and press Enter.', done: [{ r: 'BORON_TARGET', op: '<', v: 880 }], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], hl: ['Boron Target'] }] },
+    tempGauge('raise', 'pwr_raise_power', [1, 5], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
       'Go by the middle of T-HOT and T-COLD instead.\nIt should read 547 °F, plus 1 °F for every 3 MW of LOAD. At 50 MW that is 564 °F.']),
-    loopGauge('raise', 'pwr_raise_power', [1, 9]),
+    loopGauge('raise', 'pwr_raise_power', [1, 4]),
 
     /* ---- Shutdown Part 1: lower power ---- */
     { id: 'lower.rate_too_fast', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 5, priority: 80, pause: false, quiet_s: null, notes: ['lower-2a', 'lower-2g'],
@@ -239,6 +257,13 @@
       when: [{ r: 'DUMP_SETPOINT', op: '<', v: 1000 }, { r: 'BORON_CHEM', op: '<', v: 879 }], clear: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }],
       say: W('The plant has started to cool before BORON CHEM reads 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in first.'),
       next: [{ say: 'Type 1020 in DUMP SETPOINT and press Enter.', done: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }], press: [{ action: 'set_steam_dump_setpoint', mpa: 7.0327 }], hl: ['Dump Setpoint'] }] },
+    /* a second press on a BLOCK button lets the trip go. MEASURED 2026-12-24: with PZR PRESS LO-LO let go in step 3, SET PZR PRESSURE 1700 trips the reactor near 1770 psi */
+    { id: 'cooldown.blocks_released', leg: 'pwr_cooldown', steps: [4, 6], after_trip: true, hold_s: 1, priority: 82, pause: true, quiet_s: null, notes: [],
+      when: [{ r: 'COOLDOWN_BLOCKED', op: '<', v: 1 }, { r: 'SCRAMMED', op: '<', v: 1 }], clear: [{ r: 'COOLDOWN_BLOCKED', op: '>', v: 0 }],
+      say: W('A trip that this cooldown needs blocked is not blocked.'), why: W('The pressure is on its way down on purpose. Without both blocks the reactor trips below 1775 psi.'),
+      next: [{ say: 'Type 1900 in SET PZR PRESSURE and press Enter.\nWait for PRIMARY PRESSURE to read below 1972 psi. BLOCK is refused above that.', done: [{ r: 'PRESSURE', op: '<', v: 1972 }], press: [{ action: 'set_pressure_setpoint', mpa: 13.1 }], hl: ['Pressure SP'] },
+             { say: 'Press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.', done: [{ r: 'LO_PRESS_BLOCKED', op: '>', v: 0 }], redo: true, press: [{ action: 'set_trip_block', trip_id: 'lo_press', blocked: true }], hl: ['Trip Blocks'] },
+             { say: 'Press TRIP BLOCKS, then BLOCK on the SI REACTOR TRIP row.', done: [{ r: 'SI_TRIP_BLOCKED', op: '>', v: 0 }], redo: true, press: [{ action: 'set_trip_block', trip_id: 'si_trip', blocked: true }], hl: ['Trip Blocks'] }] },
     { id: 'cooldown.heaters_against_spray', leg: 'pwr_cooldown', steps: [6, 11], after_trip: true, hold_s: 60, priority: 60, pause: true, quiet_s: 600, notes: ['cooldown-6a'],
       when: [{ r: 'HEATER_AUTO', op: '>', v: 0 }, { r: 'SPRAY_SET', op: '>', v: 5 }, { r: 'PRESSURE', op: '<', v: 1680 }], clear: [{ r: 'HEATER_AUTO', op: '<', v: 1 }],
       say: W('The heaters are on while the spray lowers the pressure.'), why: W('The heaters keep making steam, so PRIMARY PRESSURE cannot come down.'),
@@ -306,10 +331,7 @@
     'pwr_startup-11': ["If INTER RANGE settles lower, tap WITHDRAW"],
     'pwr_startup-13': ["If REACTOR POWER reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If STEAM GENERATOR LEVEL stops rising for"],
     'pwr_startup-16': ["If BLOCK is dark or the block"],
-    'pwr_raise_power-2': ["LATCH does not work while the cause", "The card names the cause."],
-    'pwr_raise_power-4': ["At low power, a faster rate can"],
-    'pwr_raise_power-6': ["If letdown stays shut, the warming water"],
-    'pwr_raise_power-7': ["If letdown stays shut, the warming water"],
+    'pwr_raise_power-1': ["LATCH does not work while the cause", "The card names the cause."],
     'pwr_lower_power-2': ["A faster RATE makes the steam dump"],
     'pwr_lower_power-4': ["At 5 MW/min the coolant gets hot"],
     'pwr_lower_power-5': ["If it gets hotter than that, the", "If COOLDOWN RATE reads below −30 °F/hr", "The water keeps cooling until you withdraw"],

@@ -386,7 +386,7 @@ if (N >= 2) {
   // log). The worst shard must sit under PRED_FRACTION of the gate step's budget: the model matched that run's
   // finished shards to -1..+4 %, and the rest is the margin for runner-class spread and runners that grew since
   // the table was refreshed. Red here means: refresh the table, split the runner that floors it, or raise N.
-  var PRED_FRACTION = 0.7;
+  var PRED_FRACTION = 0.45;   // 0.70 of 45 min -> 0.45 of 70 min, the same 1,890 s (2026-12-25)
   var budgetS = typeof stepTo === 'number' ? Math.round(stepTo * 60 * PRED_FRACTION) : null;
   var predOk = function (ps) { return budgetS != null && ps.length > 0 && ps.every(function (p) { return p != null && p <= budgetS; }); };
   var maxPred = Math.max.apply(null, preds.map(function (p) { return p == null ? Infinity : p; }));
@@ -421,7 +421,7 @@ if (N >= 2) {
   /* THE FORK-CAP SET (2026-12-17): every runner run_all hands RD_FORK_JOBS (a `lanes` > 1 entry) -- the routes parts
    * and run_pwr2_simplified, whose 72 mutation children all started at once until CI shard 2 died of memory three
    * times (21.4 GB tree on a 16 GB runner). Co-location above stays the routes parts' rule (8-way forkers). */
-  var forkRunners = discovered.filter(function (f) { return parallelRunners.indexOf(f) >= 0 || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js'; });
+  var forkRunners = discovered.filter(function (f) { return parallelRunners.indexOf(f) >= 0 || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js' || f === 'run_ckl_paused.js'; });
   var capOk = function (outs) {
     var bad = [], seenF = 0;
     outs.forEach(function (o) { var fk = forksOf(o); Object.keys(fk).forEach(function (f) { seenF++; if (fk[f] !== 2) bad.push(f + '=' + fk[f]); }); });
