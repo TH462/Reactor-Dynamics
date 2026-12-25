@@ -498,6 +498,11 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   [WT.start, WT.end, WT.step, WT.part].forEach(bare);
   var na = tag((await get('?view=walkthroughs&v=2.0.9')).text); WT = JSON.parse(keep);
   ck('...and still once the name drops "Alpha"', /What got worse in 2\.0\.10/.test(na) && /Step by step in 2\.0\.9/.test(na));
+  // The change itself: the older version still says "Alpha", the newer one does not.
+  [WT.start, WT.end, WT.step, WT.part].forEach(function (l) { l.forEach(function (r) { if (r.rel === N) r.rel = '2.0.10'; }); });
+  var mx = tag((await get('?view=walkthroughs')).text), mo = tag((await get('?view=walkthroughs&v=2.0.9')).text); WT = JSON.parse(keep);
+  ck('...and with "Alpha" on the older version only, the two are ordered and compared the same way',
+    /What got worse in 2\.0\.10/.test(mx) && /Raise power : Fewer people/.test(mx) && /Step by step in 2\.0\.10/.test(mx) && /Step by step in 2\.0\.9/.test(mo), mx.slice(0, 300));
   SQL_FAIL = /first_seen/;
   var wd = tag((await get('?view=walkthroughs')).text), od = tag((await get('')).text); SQL_FAIL = null;
   ck('the release dates failing costs one line, on both pages', /When 2\.0\.10 came out could not be read/.test(wd) && /Raise power : Fewer people/.test(wd) && /Raise power : Fewer people/.test(od), wd.slice(200, 500));

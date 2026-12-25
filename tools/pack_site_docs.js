@@ -4,7 +4,7 @@
  *   node tools/pack_site_docs.js
  *
  * WHY. The portable single-file build is only the control room (ui/shell.html).
- * Recipients with no network had no route to the alpha disclaimer, the licence,
+ * Recipients with no network had no route to the disclaimer, the licence,
  * or the player-facing changelog (#259). The manuals already use this pack
  * pattern (pack_manuals.js → manual_md.js); same idea here — edit legal.html /
  * changelog.html, re-run this, and Settings → About ships the same text.
@@ -76,9 +76,9 @@ function beforeFirstH2(html) {
   return i < 0 ? html.trim() : html.slice(0, i).trim();
 }
 
-// Alpha banner the landing page carries — the offline recipient needs it most.
-var ALPHA_NOTE =
-  '<div class="doc-alpha">\uD83D\uDEA7 Alpha \u2014 best on a desktop or laptop</div>';
+// The desktop note the landing page carries — the offline recipient needs it most.
+var DESKTOP_NOTE =
+  '<div class="doc-note">Best on a desktop or laptop</div>';
 
 var legalMain = stripComments(mainInner(read('legal.html')));
 var changeMain = stripComments(mainInner(read('changelog.html')));
@@ -92,7 +92,7 @@ legalLead = legalLead
   .replace(/<p\b[^>]*class="[^"]*\blede\b[^"]*"[^>]*>[\s\S]*?<\/p>/i, '')
   .trim();
 var disclaimerBody =
-  ALPHA_NOTE + '\n' +
+  DESKTOP_NOTE + '\n' +
   legalLead + '\n' +
   sectionsFrom(legalMain, /^\s*1\.\s/i, /^\s*5\.\s/);
 
@@ -124,7 +124,7 @@ var docs = {
 var MUST = {
   disclaimer: /educational simulation/i,
   license: /AGPL/i,
-  changelog: /log-entry|Alpha\s+\d/i,
+  changelog: /log-entry/i,
 };
 Object.keys(MUST).forEach(function (k) {
   if (!docs[k].html || !MUST[k].test(docs[k].html)) {
