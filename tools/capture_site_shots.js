@@ -105,12 +105,10 @@ function said(what, html, re) {
     const r = await read(p); console.log('hero         ', JSON.stringify(r)); steady(r, pct);
     /* Wide screens: from just above the relief valve and the cards to just below the vessel, the full width of the phone. */
     const loop = await clip(p, 0, 410.5, 393, 725, 2.7); await keep(p, 'loop');
-    /* A phone: the vessel at more than twice that size. The cards and readings beside it would be cut, so all but the
-       hot-leg reading are left out of this picture. */
-    const left = await p.evaluate(() => [...document.querySelectorAll('.pv-over > *')].filter((e) => {
-      const hot = e.matches('.pv-read') && /^Hot/.test(e.textContent.trim()); if (!hot) e.style.visibility = 'hidden'; return hot; }).length);
-    if (left !== 1) throw new Error('the hot-leg reading was not found beside the vessel');
-    const vessel = await clip(p, 4, 538, 173, 721, 3.5); await p.context().close();
+    /* A phone: the vessel at more than twice that size, in the middle, with nothing beside it (owner, 2026-12-24: "remove the hot
+       indication from the image"). */
+    await p.evaluate(() => document.querySelectorAll('.pv-over > *').forEach((e) => { e.style.visibility = 'hidden'; }));
+    const vessel = await clip(p, 4, 538, 156, 721, 3.9); await p.context().close();
     for (const w of [2120, 1400, 860]) await wide(loop, 'loop_' + w + '.webp', w, 0.86);
     await wide(vessel, 'reactor.webp', 1180, 0.82);
     await encode(loop, { file: 'site/hero.png', w: 1915, h: 1045, type: 'image/png', ground: '#0A0D13' });
