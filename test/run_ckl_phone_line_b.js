@@ -16,13 +16,13 @@ function ride(v, id, o) {
     was = on; at = step; } }, o || {}));
   r.unnamed = un; r.lit = seen; return r;
 }
-function tell(r) { return Q.say(r) + (r.hx ? '; HX SPLIT ' + r.hx.join(', ') : '') + '; ' + r.lit + ' alarms lit' + (r.unnamed.length ? ', not named: ' + r.unnamed.join(' | ') : '') + (r.unknown.length ? '\n        not understood: ' + r.unknown.join(' | ') : ''); }
+function tell(r) { return Q.say(r) + (r.hx ? '; Through the cooler ' + r.hx.join(', ') : '') + '; ' + r.lit + ' alarms lit' + (r.unnamed.length ? ', not named: ' + r.unnamed.join(' | ') : '') + (r.unknown.length ? '\n        not understood: ' + r.unknown.join(' | ') : ''); }
 function good(r) { return r.end === 'complete' && !r.unknown.length && !r.unnamed.length && !r.again && r.worst <= 6; }
 
 var a = ride(Q.boot('hot_zero_power'), 'pwr_startup'); ck('Startup by the closed phone line alone: finished, every line understood, every alarm named, WITHDRAW not held again once let go', good(a), tell(a));
 var v = Q.boot('hot_full_power'), l = ride(v, 'pwr_lower_power'); ck('Lower Power', good(l) && l.min < 55 && l.taps > 30, tell(l));
 var d = ride(v, 'pwr_shutdown', { scrammed: true }); ck('...then Shutdown on the same plant', good(d), tell(d));
-var c = ride(v, 'pwr_cooldown', { scrammed: true }); ck('...then Cooldown on the same plant: the HX SPLIT is raised, no sooner than 10 plant-minutes into step 11', good(c) && c.hx && c.hx.length >= 4 && parseInt(c.hx[0], 10) >= 10, tell(c));
+var c = ride(v, 'pwr_cooldown', { scrammed: true }); ck('...then Cooldown on the same plant: the Through the cooler is raised, no sooner than 10 plant-minutes into step 11', good(c) && c.hx && c.hx.length >= 4 && parseInt(c.hx[0], 10) >= 10, tell(c));
 var e = ride(Q.boot('hot_zero_power'), 'pwr_cooldown'); ck('Cooldown from its own start', good(e), tell(e));
 /* SCRAM in Cooldown 1: the reactor is shut down already, so the walkthrough goes on, to its END (critic, 2026-12-24) */
 var cv = Q.boot('hot_zero_power'), hit = 0, box = 0, scram = function (v, o) { hit = box = 0; var st0 = Object.assign({ react_s: 3, max_min: 900, scrammed: true, watch: function (s, out, step, t) { if (!hit && t > 3) { hit = 1; v.handleCommand({ action: 'scram' }); } if (s.instructor.checklist.trip_notice) box = 1; } }, o || {}); return Q.play(v, 'pwr_cooldown', st0); }, sc = scram(cv);
@@ -33,5 +33,5 @@ function broken(name, id, ic, step, breakIt, o, bad) { var st = P(id).steps[step
 var keep = S.now; S.now = function (st, row, dm) { return keep(st, row, dm, null); };
 var x = ride(Q.boot('hot_full_power'), 'pwr_lower_power', { max_min: 90 }); S.now = keep; ck('   red when broken: Lower Power, the rules never reach the line (the boron alone cools the water, in twice the time)', x.min > 1.5 * l.min, tell(x));
 broken('Startup 10, the hold is not done for good once +0.5 was read', 'pwr_startup', 'hot_zero_power', 10, function (st) { delete st.do[1].until.latch; }, { to_step: 10, max_min: 150 });
-broken('Cooldown 11, the rules speak from the first minute, before COOLDOWN RATE can tell', 'pwr_cooldown', 'hot_zero_power', 11, function (st) { st.do.forEach(function (q) { delete q.after_s; }); }, {}, function (r) { return !good(r) || parseInt((r.hx || ['99'])[0], 10) < 10; });
+broken('Cooldown 11, the rules speak from the first minute, before Cooldown rate can tell', 'pwr_cooldown', 'hot_zero_power', 11, function (st) { st.do.forEach(function (q) { delete q.after_s; }); }, {}, function (r) { return !good(r) || parseInt((r.hx || ['99'])[0], 10) < 10; });
 console.log('\n  run_ckl_phone_line_b: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

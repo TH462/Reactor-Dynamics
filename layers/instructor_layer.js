@@ -1449,29 +1449,29 @@
   var TRIP_WHY = {
     'manual scram': ['you pressed SCRAM', 'manual trip'],
     manual: ['you pressed SCRAM', 'manual trip'],
-    hi_pzr_press: ['PRIMARY PRESSURE rose to {sp} psi', 'high pressurizer pressure'],
+    hi_pzr_press: ['Primary pressure rose to {sp} psi', 'high pressurizer pressure'],
     /* "was", not "fell": the trip also comes at once when its block is released on a cold plant (MEASURED, Heatup: 362 psi, never higher) */
-    lo_pzr_press: ['PRIMARY PRESSURE was below its low limit of {sp} psi', 'low pressurizer pressure'],
-    sr_high_flux: ['SOURCE RANGE rose too high while the SR HIGH FLUX trip was not blocked', 'source range high flux'],
-    ir_high_flux: ['INTER RANGE rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
-    hi_flux_lo: ['REACTOR POWER rose past {sp} % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
-    hi_flux_hi: ['REACTOR POWER rose too high', 'power range high flux, high setpoint'],
-    lo_flow: ['RCP FLOW fell too low, so too little water was cooling the reactor', 'low reactor coolant loop flow'],
-    hi_pzr_level: ['PRESSURIZER LEVEL rose to {sp} %', 'high pressurizer level'],
-    sg_lolo_level: ['STEAM GENERATOR LEVEL fell to {sp} %', 'steam generator low-low level'],
+    lo_pzr_press: ['Primary pressure was below its low limit of {sp} psi', 'low pressurizer pressure'],
+    sr_high_flux: ['Source range rose too high while the SR HIGH FLUX trip was not blocked', 'source range high flux'],
+    ir_high_flux: ['the intermediate range reading rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
+    hi_flux_lo: ['Reactor power rose past {sp} % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
+    hi_flux_hi: ['Reactor power rose too high', 'power range high flux, high setpoint'],
+    lo_flow: ['Coolant flow fell too low, so too little water was cooling the reactor', 'low reactor coolant loop flow'],
+    hi_pzr_level: ['Pressurizer level rose to {sp} %', 'high pressurizer level'],
+    sg_lolo_level: ['the steam generator level fell to {sp} %', 'steam generator low-low level'],
     ot_delta_t: ['the water in the reactor was too hot for its pressure', 'overtemperature delta-T'],
     op_delta_t: ['the reactor made more heat than it is allowed to', 'overpower delta-T'],
     safety_injection: ['the emergency pumps (ECCS) started, and that always trips the reactor', 'safety injection'],
-    si_lo_pzr_press: ['PRIMARY PRESSURE was so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
-    si_lo_steam_press: ['SG PRESS was so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
-    si_hi_ctmt_press: ['CONTAINMENT PRESSURE rose so high that the emergency pumps (ECCS) started', 'safety injection on high containment pressure'],
+    si_lo_pzr_press: ['Primary pressure was so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
+    si_lo_steam_press: ['Steam pressure was so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
+    si_hi_ctmt_press: ['the pressure in the containment rose so high that the emergency pumps (ECCS) started', 'safety injection on high containment pressure'],
     turbine_trip: ['the turbine tripped, and that always trips the reactor', 'turbine trip'],   // saves made before #933 only
     /* a turbine trip does not trip the reactor here (#933); the steam has nowhere to go and the pressure does it. MEASURED at
      * full power: turbine, vacuum or feed lost, reactor trip on hi_pzr_press 7 to 8 s later; overfed steam generator, 10 s */
-    turbine_first: ['PRIMARY PRESSURE rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure'],
+    turbine_first: ['Primary pressure rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure'],
     /* ROD MG TRIP drops the rods and is no reactor trip signal; the pressure follows the lost power. MEASURED: low-pressure trip 26 s
      * later at full power, 33 s at half power, 205 s at Raise Power's start; the gauge read 1734 to 1753 psi, limit 1775 */
-    rod_mg_first: ['PRIMARY PRESSURE fell below {sp} psi after ROD MG TRIP dropped the rods', 'rod drive MG sets tripped, then low pressurizer pressure']
+    rod_mg_first: ['Primary pressure fell below {sp} psi after ROD MG TRIP dropped the rods', 'rod drive MG sets tripped, then low pressurizer pressure']
   };
   InstructorLayer.tripWhy = function (rps, turbineFirst, rodMgFirst) {
     var id = rps && rps.last_trip_reason, own = Object.prototype.hasOwnProperty;

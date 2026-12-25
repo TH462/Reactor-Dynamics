@@ -242,10 +242,10 @@ var CHECKS = [
     /* #942 item 5 (2026-12-17, the same ruling): `pwr_lower_power`'s step lines, step 5's aim and
      * its LOAD/OUTPUT targets moved MWe -> MW to match the OUTPUT tile and LOAD box, which print
      * "MW" (a beginner read the two as different units). Turbine card only; nothing thermal. */
-    exempt: ['OUTPUT near 10 MW',
+    exempt: ['Output near 10 MW',
       '15 MW, about 11 to 16 % power, is where Shutdown Part 2 trips the reactor.',
-      'OUTPUT 75 MW', 'OUTPUT 50 MW; AVG COOLANT TEMPERATURE below 569 °F',
-      'OUTPUT 30 MW; AVG COOLANT TEMPERATURE below 562 °F', 'OUTPUT 15 MW; REACTOR POWER about 11 to 16 %'],
+      'Output 75 MW', 'Output 50 MW; Coolant temp below 569 °F',
+      'Output 30 MW; Coolant temp below 562 °F', 'Output 15 MW; Reactor power about 11 to 16 %'],
     run: function (d) {
       var self = this;
       var hits = scanSteps(d, ['text', 'aim', 'ahead', 'target', 'note', 'why', 'story'], BARE_MW)
@@ -350,8 +350,8 @@ var CHECKS = [
         });
     },
     inject: function (d) {
-      d.steps[0].step.text = 'Press AUTO on the STEAM DUMP card until its status reads PRESS, ' +
-        'then lower the DUMP SETPOINT box fifty pounds at a time all the way down to 120 psi.';
+      d.steps[0].step.text = 'Press AUTO under Steam dump until its status reads PRESS, ' +
+        'then lower Steam dump Setting box fifty pounds at a time all the way down to 120 psi.';
     },
   },
   /* NO SI IN THE LIVE CHECKLIST *(OWNER RULING, 2026-09-06: "DO not include SI. There will be
@@ -421,12 +421,12 @@ var CHECKS = [
      * injection or the newest field is the one nothing proves. */
     inject: [function (d) {
       d.steps[0].step.accs = [{ label: 'Load target set to 50 MWe',
-                                ask: 'Set LOAD to 50 MWe at 11.14 MPa.' }];
-    }, function (d) { d.steps[0].step.do = [{ t: 'Hold PRIMARY PRESSURE at 11.14 MPa.', rows: [0] }]; },
+                                ask: 'Set Load to 50 MWe at 11.14 MPa.' }];
+    }, function (d) { d.steps[0].step.do = [{ t: 'Hold Primary pressure at 11.14 MPa.', rows: [0] }]; },
        function (d) { d.steps[0].step.do = [{ t: 'x', t_1m: 'Hold 11.14 MPa.', rows: [0] }]; },
        function (d) { d.steps[0].step.alarm = 'Expect an alarm for pressure below 11.14 MPa.'; },
-       function (d) { d.steps[0].step.more_if = [{ say: 'SG PRESS is over 7.03 MPa.' }]; },
-       function (d) { d.steps[0].step.accs = [{ label: 'x', tick: 'PRIMARY PRESSURE at 11.14 MPa' }];
+       function (d) { d.steps[0].step.more_if = [{ say: 'Steam pressure is over 7.03 MPa.' }]; },
+       function (d) { d.steps[0].step.accs = [{ label: 'x', tick: 'Primary pressure at 11.14 MPa' }];
     }, function (d) { d.steps[0].step.aim = 'Steam pressure holds at 7.03 MPa here.'; },
        function (d) { d.steps[0].step.ahead = 'Steam pressure falls to 7.03 MPa next.'; }],
   },

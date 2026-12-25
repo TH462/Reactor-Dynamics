@@ -12,8 +12,8 @@ export const WALKTHROUGH_STEPS = {
   "Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.",
   "Let the pumps heat the plant to 542 °F.",
   "Confirm water still leaves through letdown now that RHR has closed.",
-  "Set the steam dump to hold steam pressure (SG PRESS) at 1020 psi.",
-  "Raise PRIMARY PRESSURE to normal operating pressure.",
+  "Set the steam dump to hold steam pressure at 1020 psi.",
+  "Raise Primary pressure to normal operating pressure.",
   "Confirm the plant is in Mode 3, Hot Standby."
  ],
  "pwr_startup": [
@@ -26,7 +26,7 @@ export const WALKTHROUGH_STEPS = {
   "Plot the fourth 1/M point after a shorter rod withdrawal.",
   "Plot the last 1/M point. Step 10 uses its prediction.",
   "Block the source range trip once the plant gives permission (P-6).",
-  "Make the reactor critical: the chain reaction keeps itself going. Hold STARTUP RATE at +0.3 to +1.0.",
+  "Make the reactor critical: the chain reaction keeps itself going. Hold Startup rate at +0.3 to +1.0.",
   "Hold power near 1.0e-8 A. Find the critical rod position.",
   "Raise power to about 1 %, where the water starts to warm.",
   "Start main feed, then put auxiliary feed on standby.",
@@ -44,8 +44,8 @@ export const WALKTHROUGH_STEPS = {
  ],
  "pwr_hold_power": [
   "Xenon, a gas that absorbs neutrons, is building up. Lower the boron to stay ahead of it.",
-  "Insert the rods as AVG COOLANT TEMPERATURE rises.",
-  "Withdraw the rods as xenon cools the water and AVG COOLANT TEMPERATURE falls.",
+  "Insert the rods as Coolant temp rises.",
+  "Withdraw the rods as xenon cools the water and Coolant temp falls.",
   "Lower the boron again. Control the temperature with the rods.",
   "Do it once more, by yourself."
  ],
@@ -54,8 +54,8 @@ export const WALKTHROUGH_STEPS = {
   "Lower the pressure to 2200 psi with spray.",
   "Raise the pressure again with the heaters. They are much slower than the spray.",
   "Switch both controls to AUTO.",
-  "Lower the setpoint, the pressure AUTO aims for, and watch AUTO open the spray.",
-  "Put the setpoint back and watch AUTO use the heaters."
+  "Lower Pressure setting, the pressure AUTO aims for, and watch AUTO open the spray.",
+  "Put Pressure setting back and watch AUTO use the heaters."
  ],
  "pwr_sg_level": [
   "Control the feed pumps by hand and match feed to steam.",
@@ -74,7 +74,7 @@ export const WALKTHROUGH_STEPS = {
  ],
  "pwr_shutdown": [
   "Shut the reactor down.",
-  "Set LOAD to 0, so the turbine takes no load the moment it next starts.",
+  "Set Load to 0, so the turbine takes no load the moment it next starts.",
   "The fuel still makes heat. Send it to the steam dump. That is Mode 3, Hot Standby."
  ],
  "pwr_cooldown": [
@@ -82,7 +82,7 @@ export const WALKTHROUGH_STEPS = {
   "Lower the pressure so the low-pressure protection can be blocked.",
   "Block the protection that would mistake the cooldown for a leak.",
   "Cool the plant with the steam dump until residual heat removal (RHR) can start.",
-  "Lower the pressure setpoint as far as it goes.",
+  "Lower Pressure setting as far as it goes.",
   "Turn off the heaters and lower the pressure with the spray.",
   "Close the accumulator valve. Below 665 psi the tanks would empty into the plant.",
   "Keep the spray on until pressure is under the RHR limit.",

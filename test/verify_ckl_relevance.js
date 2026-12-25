@@ -263,7 +263,7 @@ function readMenu(page) {
      * statement about the new form and says so. */
     ck('...and the detail line is player-facing: US-only, no raw param, the 8 °C tolerance drawn as a 532-561 °F BAND',
        /* the label is the TILE's word since #653 pass 3 (PRED_DISPLAY: AVG COOLANT TEMPERATURE, not Tavg) */
-       /wants AVG COOLANT TEMPERATURE 532(\.\d)? to 561(\.\d)? °F, reads 12\d(\.\d)? °F/.test(detail) &&
+       /wants Coolant temp 532(\.\d)? to 561(\.\d)? °F, reads 12\d(\.\d)? °F/.test(detail) &&
        !/tavg_c/.test(detail) && !/°C|MPa/.test(detail),
        detail ? detail.replace(/^.*?—/, '').slice(0, 120) : 'no banner text');
     /* ---- 3b. THE ENTRY BANNER NEVER RETURNS MID-CHECKLIST (#614) ----------------------- */
@@ -1263,7 +1263,7 @@ function readMenu(page) {
                  steps: [{ text: 'Pull to the mark.', control: '(observe)', accs_ordered: true,
                            accs: [{ p: 'control_bank_steps', op: 'stopped', v: 60, latch: true, reach_1m: 3.9,
                                     ask: 'Pull to 3 short of the predicted position.',
-                                    ask_1m: 'Pull until CONTROL ROD POSITION reads {stop}, 3 steps short of the predicted {pred}.',
+                                    ask_1m: 'Pull until Control rods read {stop}, 3 steps short of the predicted {pred}.',
                                     label: 'Rods 3 short' },
                                   { p: 'power_pct', op: '<', v: -1, ask: 'Never.', label: 'never' }] }] });
       });
@@ -1327,7 +1327,7 @@ function readMenu(page) {
         var row = ((st[10] || {}).accs || [])[1] || {}, act = ((st[10] || {}).do || []).filter(function (d) { return d.t_1m && d.rows.indexOf(1) >= 0; })[0] || {};
         return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(act.t_1m || '').match(/\{pred\}/g) || []).length };
       });
-      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its action (t_1m) names {pred}',
+      ck('#11b: the shipped row is display-only show_1m on its own Startup rate band, its action (t_1m) names {pred}',
          real.show && real.op === '~' && real.reach == null && real.below == null && real.n >= 1, JSON.stringify(real));
       await page.evaluate(function () {
         var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_show_probe'; });
@@ -1492,7 +1492,7 @@ function readMenu(page) {
         await startFreePlay(page).catch(function () {});
         await page.waitForTimeout(1500);
         await page.evaluate(function (a) { var svc = RD.__dev.service(); svc.attentionStops = false;
-          a.pre.forEach(function (c) { if (c.value === 'BORON CHEM minus 45') c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45;   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); }, { pre: pre });
+          a.pre.forEach(function (c) { if (c.value === 'The Boron reading minus 45') c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45;   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); }, { pre: pre });
         await page.waitForTimeout(9000);
         await page.evaluate(function (a) { var svc = RD.__dev.service();
           svc.handleCommand({ action: 'start_checklist', procedure_id: a.leg });
@@ -1511,7 +1511,7 @@ function readMenu(page) {
         }
         return out;
       }
-      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10);
+      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'The Boron reading minus 45' }], 60, -10);
       ck('#932: hold-power 2, a player who pressed 60x gets 60x back after each rod move', rHold.join() === '60,5,60,5,60', rHold.join());
       var rUp = await rodsThenBack('pwr_startup', 7, 'hot_zero_power', [], 10, 10);
       ck('#932: startup 8, a player who pressed 10x gets 10x back after each rod move', rUp.join() === '10,5,10,5,10', rUp.join());
