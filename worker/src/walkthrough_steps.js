@@ -36,8 +36,8 @@ export const WALKTHROUGH_STEPS = {
   "Confirm the plant is in Mode 1, At Power."
  ],
  "pwr_raise_power": [
-  "Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.",
-  "Lower the boron a little and let the water warm up. This makes room for the load to come.",
+  "Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.",
+  "Lower the boron a little and let the water warm up before you raise the load.",
   "Raise the load to 100 MW and lower the boron again.",
   "Slow the climb for the last 10 MW.",
   "Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F."
