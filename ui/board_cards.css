@@ -74,9 +74,13 @@
 .cc .cc-flip svg svg { transform: none; }
 .cc .bd-scram * { letter-spacing: 0 !important; font-family: var(--cc-font) !important; line-height: 1.15 !important; text-align: center; white-space: nowrap; }
 .cc.cc-small .cc-b-secondary .cc-pair > .cc-cells .cc-tile:has(.bd-btn) { flex: 0 0 100px; } .cc.cc-small .cc-tile .bd-btn { padding: 0 1px; } .cc.cc-small .cc-cells { gap: 5px; }
-/* rods, boron and load, always there; a page leaves out what the diagram shows beside the machine itself */
-.cc .cc-pin { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 6px 0 0; padding: 5px 6px; border: 1px solid #2b4266; border-radius: 4px; background: #0b1420; } .cc .cc-pin .cc-row { min-width: 0; } .cc .cc-pin .cc-keys { grid-column: 1 / 3; } .cc .cc-pin .cc-box > .cc-cells { flex: 1 1 0; } .cc.cc-small .cc-pin .cc-keys { grid-column: auto; } .cc:not(.cc-small) .cc-pin .cc-row { gap: 5px; } .cc:not(.cc-small) .cc-pin [data-item="imrpq29jo7t"] .bd-num-unit { display: none; }
-.cc-pinned .cc-body .cc-twice:not(.cc-head) { display: none; } .cc-pinned:not(.cc-small) .cc-sec { padding: 3px 7px 4px; }
+/* rods, boron and load, always there: each group headed by its name and what it changes */
+.cc .cc-pin { display: grid; grid-template-columns: minmax(0, 64fr) minmax(0, 36fr); gap: 3px 10px; margin: 6px 0 0; padding: 4px 6px 6px; border: 1px solid #2b4266; border-radius: 4px; background: #0b1420; } .cc .cc-pin .cc-row { min-width: 0; } .cc .cc-pin [data-sec="Control rods"] { grid-column: 1 / 3; }
+.cc .cc-pin .cc-keys .cc-tile { flex: 1 1 auto; } .cc .cc-pin .cc-keys > .cc-cells { gap: 4px; } .cc .cc-pin [data-item="imrqp6avzkw"] { flex: 0 0 52px !important; } .cc:not(.cc-small) .cc-pin [data-item="imrpq29jo7t"] .bd-num-unit { display: none; }
+.cc .cc-cap > .cc-cells { flex: none; gap: 12px; } .cc .cc-head > .cc-cells { gap: 12px; } .cc .cc-cap1 { display: flex; gap: 6px; align-items: baseline; }
+/* the height left over, in the rows */
+.cc .cc-panel { --k: calc(var(--key) * var(--grow, 1)); } .cc .cc-slot .cc-tile .bd-btn, .cc .cc-slot .cc-tile .bd-num-frame, .cc .cc-slot .cc-tile[data-item="bdRodMg"] button { height: var(--k) !important; } .cc .cc-slot .cc-row { min-height: calc(var(--lh) * var(--grow, 1)); }
+.cc:not(.cc-small) .cc-sec { padding: calc(3px * var(--grow, 1)) 7px calc(4px * var(--grow, 1)); gap: calc(4px * var(--grow, 1)); }
 .cc .cc-top .bd-scram { overflow: hidden; } .cc .cc-top .bd-scram * { max-width: 100%; white-space: normal !important; } .cc .cc-top .bd-scram > * ~ * { font-size: 12.8px !important; line-height: 1.02 !important; } .cc.cc-small .cc-top .bd-scram > * ~ * { font-size: 19.4px !important; line-height: 1 !important; }
 .cc .cc-gname { white-space: nowrap !important; } .cc:not(.cc-small) .cc-gname { font-size: 12.8px !important; }
 /* a gauge's note (a trip limit, LO TRIP BLKD) beside its name while both fit, else on a line of its own */
@@ -97,5 +101,11 @@
 .instr-body:has(> #ccNeed:not([hidden])) { overflow-y: auto !important; } .instr-body:has(> #ccNeed:not([hidden])) > #instrLog { flex: 0 0 auto; max-height: 100%; } #ccNeed { flex: 1 0 auto; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); } #ccNeed[hidden] { display: none; }
 #ccNeed h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text); } #ccNeed p { margin: 6px 0 0; font-size: 12px; color: var(--text-2); }
 #ccNeed .cc-todo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; box-sizing: border-box; margin: 0 0 4px; padding: 5px 8px; text-align: left; font-family: inherit; font-size: 12.5px; line-height: 1.3; color: #ffd166; background: #1a222b; border: 1px solid #3a4a58; border-radius: 4px; cursor: pointer; } #ccNeed .cc-todo b { font-weight: 600; } #ccNeed .cc-todo span { flex: none; color: var(--text-2); } #ccNeed .cc-c-r { color: #ff8a72; } #ccNeed .cc-todo:hover, #ccNeed .cc-todo:focus-visible { border-color: #e6eef4; }
+/* a box with a word before it */
+.cc .cc-box > .cc-cells:has(> .bd-value) { flex: none; gap: 10px; } .cc .cc-box > .cc-cells:has(> .bd-value) > .cc-tile:not(.bd-value) { flex: 0 0 112px; } .cc-small .cc-box > .cc-cells:has(> .bd-value) > .cc-tile:not(.bd-value) { flex-basis: 134px; }
+/* a small window: headings that need it take a second line, the sections stand closer */
+.cc-small .cc-slot .cc-head { flex-wrap: wrap; gap: 0 8px; } .cc-small .cc-slot .cc-head > .cc-cells { margin-left: auto; } .cc.cc-small .cc-sec { gap: 4px; padding: 3px 6px 5px; }
+.cc.cc-small .cc-pin { margin-top: 4px; padding: 1px 6px 4px; gap: 2px 12px; } .cc.cc-small .cc-tabs { margin-top: 4px; gap: 3px; } .cc.cc-small .cc-tab { height: 30px; }
+.cc:not(.cc-small) .cc-tab { height: 26px; } .cc:not(.cc-small) .cc-tabs { margin-top: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap > .cc-cells { gap: 8px; } .cc:not(.cc-small) .cc-pin .cc-cap { gap: 6px; }
 /* the figures on the plant are the larger ones */
 .cc:not(.cc-small) .cc-tag .cc-copy { font-size: 16.5px; }
