@@ -91,7 +91,7 @@ function all() {
   await D.evaluate(function () { RD.BoardCards.show(null); }); await D.mouse.move(5, 5); await D.evaluate(function () { T.fresh(); });
   /* ---- the panel, at three sizes: tabs, SCRAM, every control in one tab and whole ---- */
   for (i = 0; i < 3; i++) for (var pinned = 0; pinned < 2; pinned++) {
-    var N = await open('&board=cards' + (pinned ? '&pin=1' : ''), S[i][0], S[i][1]); await N.evaluate(boot); r = await N.evaluate(function () {
+    var N = await open('&board=cards' + (pinned ? '' : '&pin=0'), S[i][0], S[i][1]); await N.evaluate(boot); r = await N.evaluate(function () {
       T.cmd({ action: 'inject_failure', failure_id: 'rcp_seal_leak', severity: 1 }); T.adv(20);
       var o = { tabs: [].map.call(document.querySelectorAll('.cc-tab'), function (e) { return e.textContent; }), scram: [], cut: [], seen: {} }, P = document.querySelector('.cc-panel').getBoundingClientRect(), kind = {}; RD_PWR_BOARD_DOC.items.forEach(function (q) { kind[q.id] = q.kind; });
       ['', 'reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine'].forEach(function (k) {

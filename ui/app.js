@@ -15436,6 +15436,7 @@
      * +39 % and not the +75 % the ratio implies (the timer reschedules AFTER the tick). */
     if (service.configurePacing) service.configurePacing({ stepBudgetMs: 40, warpStepBudgetMs: 70, warp: true });
     service.subscribe(render);
+    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) render(latest); } });   // ?board=cards only
     if (RD.PhoneView) {
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now
