@@ -69,3 +69,6 @@
 /* a small window: the scale figures engraved in the vessels would be under 11 px, so they go; the top row carries the levels */
 .cc-small .bd-tile svg text, .cc-small .cc-k-rods .cc-keys > .cc-lab, .cc-small .cc-k-rods .cc-lab { display: none; } .cc-small .cc-k-rods .bd-btn { padding: 0 !important; letter-spacing: -.5px !important; }
 .cc.cc-small .bd-scram * { font-size: 20px !important; } .cc.cc-small .cc-scram .bd-scram * { letter-spacing: 0 !important; font-family: var(--cc-font) !important; white-space: nowrap; } .cc-small .cc-k-boron .bd-num-frame .bd-unit, .cc-small .cc-k-boron .bd-num-frame input + span { display: none !important; }
+.cc .bd-badge { font-size: 13px !important; } .cc-small .bd-badge { font-size: 20px !important; }
+.cc [data-item="ims2k81zwi8"] div { background: none !important; border-color: transparent !important; box-shadow: none !important; }
+.cc-small .cc-u { margin-left: 5px !important; }

@@ -27,7 +27,7 @@
   var NAME = {
     imrr4fnxhlc: 'Hot leg', imrr4g29a7c: 'Cold leg', imsgteavgid: 'Coolant flow|Pump flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
     ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Pump pressure|Pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
-    imsgti1p0rm: 'Charging', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Accumulator|Accum.', imrpq0n2ujv: 'Water left', bdCtmtPress: 'Pressure',
+    imsgti1p0rm: 'Charging', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Accumulator|Accum.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Pressure',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Interm. range|Interm.', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank',
     imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Valve', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
     imro6qpci2d: 'Core temperature rise|Core temp rise', bdTrefDev: 'Coolant against program|Against program', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Works from', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
@@ -45,12 +45,12 @@
     bdPrtPress: [886, 297, 'primary', 0, ['t', [915, 282]]], imsgt6qmdgx: [886, 344, 'primary', 1, ['l', [861, null], [848, 300]]], ims5gq44zgr: [886, 393, 'primary', 0, ['l', [860, null]]], ims5gprvl7n: [886, 446, 'primary', 1, ['l', [864, null]]],
     bdSafetyStatus: [787, 168, 'primary', 0, ['b', [858, 246]], 'v'], ims2jf7fv7m: [small ? 870 : 880, 168, 'primary', 0, ['b', [915, 216]], 'v'], imrsgch20pv: [954, 203, 'primary', 0, ['l', [938, 232], [903, 240]]],
     imsgt98wjjc: [1090, 271, 'secondary', 1, null, 'rn'], bdSgPress: [1090, 297, 'secondary', 1, null, 'rn'],
-    ims3wm0d0bu: [small ? 962 : 970, 160, 'secondary', 1, ['b', [1050, 233]]], bdAdvPct: [1118, small ? 170 : 166, 'secondary', 0, ['l', [1101, null]], 'v'], '=imrpp99kx2y': [1112, 266, 'secondary', 0, ['t', [1143, 246]], 's'], imsgunuyvon: [1226, 274, 'secondary', 0, ['l', [1204, null]], 'v'],
+    ims3wm0d0bu: [small ? 954 : 970, 160, 'secondary', 1, ['b', [1050, 233]]], bdAdvPct: [1118, small ? 170 : 166, 'secondary', 0, ['l', [1101, null]], 'v'], '=imrpp99kx2y': [1112, 266, 'secondary', 0, ['t', [1143, 246]], 's'], imsgunuyvon: [1226, 274, 'secondary', 0, ['l', [1204, null]], 'v'],
     imrsgkz4lq0: [1111, 342, 'secondary', 1, ['b', [1150, 394]]], imrqrouhrdr: [1350, 522, 'secondary', 0, ['l', [1316, null]]], imrmstovyli: [1096, 554, 'secondary', 1, null], imrmsu1bl4r: [1096, 596, 'secondary', 0, null, '1'],
     imrppej8ulo: [1212, 169, 'turbine', 0, ['b', [1238, 214]]], bdTurbRpm: [1354, 169, 'turbine', 1, ['b', [1364, 226]]], ims3xp168iy: [1370, 440, 'turbine', 1, ['l', [1350, 424]]],
-    imsgti1p0rm: [898, small ? 691 : 712, 'inventory', 1, ['l', [881, null]]], bdSealInjection: [898, small ? 733 : 748, 'inventory', 0, null, '1'], imsgti0gnpf: [1052, 632, 'inventory', 1, ['l', [1037, null]], '1'], ims3w1cb6jc: [742, small ? 692 : 698, 'inventory', 1, null], ims3w1lj7n6: [742, 736, 'inventory', 0, null],
-    imrppyp0wfo: [668, 742, 'inventory', 0, ['r', [688, null]], 'r1'], imrpq0n2ujv: [668, 766, 'inventory', 0, null, 'r1'],
-    imro6qutiht: [532, 370, 'reactor', 0, ['b', [546, 540], [560, 540]]], imro6rctcgm: [614, 370, 'reactor', 0, null], imro6qsncb9: [706, 432, 'reactor', 0, null]
+    imsgti1p0rm: [898, small ? 691 : 716, 'inventory', 1, ['l', [881, null]], small ? undefined : '1'], bdSealInjection: [898, small ? 733 : 736, 'inventory', 0, null, '1'], imsgti0gnpf: [1052, 632, 'inventory', 1, ['l', [1037, null]], '1'], ims3w1cb6jc: [742, small ? 692 : 698, 'inventory', 1, null], ims3w1lj7n6: [742, 736, 'inventory', 0, null],
+    imrppyp0wfo: [674, 742, 'inventory', 0, ['r', [688, null]], 'r1'], imrpq0n2ujv: [668, 766, 'inventory', 0, null, 'r1'],
+    imro6qutiht: [532, 370, 'reactor', 0, ['b', [546, 540], [560, 540]]], imro6qsncb9: [706, 432, 'reactor', 0, null]
   }; }
 
   /* THE BACKING BEHIND EACH SYSTEM: r = a box [x, y, w, h], p = an outline drawn with an 8 px round border. Together they are one shape round the
@@ -58,7 +58,7 @@
    * at = where the name stands. */
   var SYS = {
     primary: { at: [680, 382], p: ['562,496 572,462 588,424 662,424 680,462 692,496 687,686 664,718 584,718 560,686', '990,508 1095,508 1094,518 1070,560 1016,560 975,560 975,528 990,522'], r: [[672, 376, 122, 216], [784, 163, 171, 100], [784, 163, 164, 429], [940, 200, 88, 46], [870, 288, 107, 304], [690, 520, 287, 72], [905, 560, 112, 108], [1000, 566, 84, 34]] },
-    secondary: { at: [1056, 124], p: ['991,300 1014,272 1040,256 1084,256 1105,290 1105,428 1096,446 1096,490 994,490 994,446 991,428'], r: [[958, 154, 242, 44], [1034, 186, 166, 74], [1050, 120, 150, 80], [1106, 250, 92, 180], [1158, 252, 122, 68], [1200, 272, 108, 48], [1106, 380, 92, 172], [1092, 548, 152, 70], [1190, 438, 160, 162], [1340, 514, 114, 52]] },
+    secondary: { at: [1056, 124], p: ['991,300 1014,272 1040,256 1084,256 1105,290 1105,428 1096,446 1096,490 994,490 994,446 991,428'], r: [[958, 154, 242, 44], [1034, 186, 166, 74], [1076, 246, 44, 56], [1050, 120, 150, 80], [1106, 250, 92, 180], [1158, 252, 122, 68], [1200, 272, 108, 48], [1106, 380, 92, 172], [1092, 548, 162, 70], [1190, 438, 160, 162], [1340, 514, 114, 52]] },
     turbine: { at: [1212, 124], p: [], r: [[1206, 120, 250, 130], [1282, 120, 174, 152], [1322, 262, 56, 72], [1201, 322, 163, 112], [1360, 286, 96, 150], [1362, 426, 94, 66]] },
     inventory: { at: [1264, 630], p: [], r: [[728, 662, 92, 130], [756, 598, 60, 80], [852, 598, 52, 90], [776, 650, 120, 30], [878, 674, 150, 118], [700, 602, 48, 60], [706, 640, 40, 152], [676, 706, 60, 86], [538, 738, 200, 54], [806, 758, 90, 34], [1022, 606, 26, 90], [1022, 624, 434, 60]] }
   };
@@ -110,7 +110,7 @@
       ['Turbine', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi'], [[1206, 164, 250, 120]], [['Turbine', ['bdTurbRpm'], 'head'], ['', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi']], ['Load rate', ['bdLoadRate'], 'box'], ['', ['imrppej8ulo']], ['', ['imsgupfprkp']], ['', ['~imrppeh5hkb']]]],
       ['Condenser', [], [[1200, 286, 256, 206]], [['Condenser', [], 'head'], ['', ['ims3xp168iy']], ['Cooling water', ['ims3v42jghn'], 'box']]]] },
     inventory: { title: 'Primary inventory', parts: [
-      ['Charging', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], [[852, 598, 176, 194], [1022, 606, 434, 78]], [['Charging', ['imsgti1p0rm'], 'head'], ['', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']], ['Flow by hand', ['imrpq48hn3t'], 'box'], ['', ['~ims2immon9z']]]],
+      ['Charging', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], [[852, 598, 176, 194], [1022, 606, 434, 78]], [['Charging', ['imsgti1p0rm'], 'head'], ['', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']], ['', ['~ims2immon9z']], ['Flow by hand', ['imrpq48hn3t'], 'box']]],
       ['Letdown', ['imrmtimyxef', 'imrmtin8wm3'], [], [['Letdown', ['imsgti0gnpf'], 'head'], ['', ['imrmtimyxef', 'imrmtin8wm3']], ['', ['bdLetdownStatus']]]],
       ['Safety injection', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], [[748, 598, 72, 194]], [['Safety injection', ['ims3w61jjbi'], 'head'], ['', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds']], ['', ['ims3w1cb6jc', 'ims3w1lj7n6'], 'duo'], ['', ['~ims2immsvn6']]]],
       ['Accumulator', [], [[538, 602, 208, 190]], [['Accumulator', ['imrppyp0wfo'], 'head'], ['', ['imrppztrng1', 'imrpq0n2ujv'], 'duo'], ['', ['=imrppxt2aqd', 'bdVlvAccum'], 'side']]],
@@ -230,7 +230,12 @@
     /* a reading in the panel marks its place on the diagram, and the other way round */
     ['mouseover', 'focusin'].forEach(function (ev) { stage.addEventListener(ev, function (e) { var x = e.target.closest && e.target.closest('.cc-tag, .cc-one, .cc-panel .cc-row'); link(x && idIn(x)); }); });
     stage.addEventListener('mousemove', function (e) { if (!e.target.closest('.cc-part')) near(sysAt(e)); }); stage.addEventListener('mouseleave', function () { link(null); near(null); }); stage.addEventListener('focusout', function () { link(null); });
-    stage.addEventListener('click', function (e) { var k = sysAt(e); if (!k) return; var m = machine(k, e); if (open === k && mark === m) show(null); else show(k, m); });
+    /* On today's board a press on a drawn valve works the valve. Here a press on the plant only opens its system; the valve's key is in the panel.
+     * Capture, so the valve's own handler never sees it. */
+    var mine = function (e) { if (e.target.closest('.bd-maint-tag')) return null; var k = sysAt(e); if (k) e.stopPropagation(); return k; };
+    ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'touchstart', 'touchend'].forEach(function (v) { stage.addEventListener(v, mine, true); });
+    [].forEach.call(stage.querySelectorAll('.bd-tile[data-item] [tabindex="0"], .bd-tile[tabindex="0"]'), function (x) { var t = x.closest('.bd-tile'); if (!t.classList.contains('cc-tile') && !t.classList.contains('cc-gone')) x.tabIndex = -1; });
+    stage.addEventListener('click', function (e) { var k = mine(e); if (!k) return; var m = machine(k, e); if (open === k && mark === m) show(null); else show(k, m); }, true);
     new MutationObserver(function (L) { if (!queued && L.some(function (m) { return /glow|hl-/.test((m.oldValue || '') + m.target.getAttribute('class')); })) { queued = true; requestAnimationFrame(function () { queued = false; guide(); }); } }).observe(stage, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     leads(); show(null);
   }
