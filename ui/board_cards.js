@@ -505,8 +505,8 @@
   var KEY = 'rd_board_outlines';
   function lined() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
   function lines(g) {
-    var R = 1435, F = LAY.floor; el.lines = sv('g', { 'class': 'cc-lines' }, g);
-    sv('path', { 'clip-path': 'url(#ccBldg)', d: 'M696 190V' + F + 'M696 671H1070M918 190V548H1070' }, el.lines); sv('path', { d: 'M1069 626H' + R + 'M1178 204V492H' + R }, el.lines);
+    var R = 1435, F = LAY.floor, C = LAY.o.cuts, W = LAY.o.wall[1]; el.lines = sv('g', { 'class': 'cc-lines' }, g);
+    sv('path', { 'clip-path': 'url(#ccBldg)', d: 'M' + C[0] + ' 190V' + F + 'M' + C[0] + ' 657H' + (W + 5) + 'M' + C[1] + ' 190V548H' + (W + 5) }, el.lines); sv('path', { d: 'M' + (W + 4) + ' 626H' + R + 'M' + C[2] + ' 204V' + C[3] + 'H' + R }, el.lines);
     outline(lined());
   }
   function outline(v) { el.lines.style.display = v ? '' : 'none'; if (el.seg) [].forEach.call(el.seg.children, function (b) { var me = (b.getAttribute('data-lines') === '1') === v; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me ? 'true' : 'false'); }); }

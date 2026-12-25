@@ -22,7 +22,7 @@ const NAMES = (() => { const s = fs.readFileSync(path.join(UI, 'board_cards.js')
 
 /* id -> [x, y, system, always, line, how], as board_cards.js reads it */
 function place(L, small) {
-  const lh = small ? 20 : 17, cw = small ? 10.2 : 6.9, vw = small ? 11.6 : 8.6, R = RD.BoardLayout.READS, bld = poly(L.wall.join(' ')), solid = [], segs = [], out = {}, sys = [];
+  const lh = small ? 20 : 17, cw = small ? 10.2 : 6.9, vw = small ? 11.6 : 9.4, R = RD.BoardLayout.READS, bld = poly(L.wall.join(' ')), solid = [], segs = [], out = {}, sys = [];
   Object.entries(L.parts).forEach(([i, p]) => solid.push([i, p[1], p[2], p[1] + p[3], p[2] + p[4]]));
   const rv = L.at.reactorVessel, sg = L.at.steamGenerator, fr = L.flip.reactorVessel, fs2 = L.flip.steamGenerator; solid.push(['reactorVessel', rv.x + (fr ? 14 : 21), rv.y + 88, rv.x + (fr ? 159 : 166), rv.y + 353], ['rods', rv.x + (fr ? 53 : 45), rv.y + 5, rv.x + (fr ? 135 : 127), rv.y + 88], ['steamGenerator', sg.x + (fs2 ? 4 : 26), sg.y + 20, sg.x + (fs2 ? 123 : 145), sg.y + 316]);
   Object.entries(L.jets).forEach(([k, j]) => solid.push(['jet ' + k, ...j]));   // where a leak is drawn

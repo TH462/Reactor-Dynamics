@@ -71,7 +71,7 @@
 
 /* mirrored drawings: the machine is turned, its letters and figures are turned back where they stand */
 .cc .cc-flip svg { transform: scaleX(-1); } .cc .cc-flip svg text { transform-box: fill-box; transform-origin: center; transform: scaleX(-1); }
-.cc .cc-flip svg svg { transform: none; } .cc .cc-flip[data-item="pressurizer"] svg { transform: translate(-6px, 84px) scaleX(-1) !important; }   /* its own drawing is moved by (6, 84) */
+.cc .cc-flip svg svg { transform: none; }
 .cc .bd-scram * { letter-spacing: 0 !important; font-family: var(--cc-font) !important; line-height: 1.15 !important; text-align: center; white-space: nowrap; }
 .cc.cc-small .cc-b-secondary .cc-pair > .cc-cells .cc-tile:has(.bd-btn) { flex: 0 0 100px; } .cc.cc-small .cc-tile .bd-btn { padding: 0 1px; } .cc.cc-small .cc-cells { gap: 5px; }
 /* rods, boron and load, always there; a page leaves out what the diagram shows beside the machine itself */
@@ -97,3 +97,5 @@
 .instr-body:has(> #ccNeed:not([hidden])) { overflow-y: auto !important; } .instr-body:has(> #ccNeed:not([hidden])) > #instrLog { flex: 0 0 auto; max-height: 100%; } #ccNeed { flex: 1 0 auto; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); } #ccNeed[hidden] { display: none; }
 #ccNeed h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text); } #ccNeed p { margin: 6px 0 0; font-size: 12px; color: var(--text-2); }
 #ccNeed .cc-todo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; box-sizing: border-box; margin: 0 0 4px; padding: 5px 8px; text-align: left; font-family: inherit; font-size: 12.5px; line-height: 1.3; color: #ffd166; background: #1a222b; border: 1px solid #3a4a58; border-radius: 4px; cursor: pointer; } #ccNeed .cc-todo b { font-weight: 600; } #ccNeed .cc-todo span { flex: none; color: var(--text-2); } #ccNeed .cc-c-r { color: #ff8a72; } #ccNeed .cc-todo:hover, #ccNeed .cc-todo:focus-visible { border-color: #e6eef4; }
+/* the figures on the plant are the larger ones */
+.cc:not(.cc-small) .cc-tag .cc-copy { font-size: 16.5px; }
