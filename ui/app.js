@@ -6359,7 +6359,7 @@
     if (e.timeStamp - rewindLast.at < REWIND_TWICE_MS) {
       if (rewindLast.asked < 1) return true;
       rewindLast = { at: e.timeStamp, asked: rewindLast.asked - 1 };
-    } else rewindLast = { at: e.timeStamp, asked: n ? n.presses - 1 : 0 };
+    } else rewindLast = { at: e.timeStamp, asked: Math.max(n ? n.presses - 1 : 0, e.timeStamp - rewindLast.at < 5000 ? rewindLast.asked - 1 : 0) };   // the notice that asked goes away on a tripped step: its count is kept while the presses go on
     return false;
   }
 

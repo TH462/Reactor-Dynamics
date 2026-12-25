@@ -186,17 +186,20 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck('a finger still moving in the panel does, until it is lifted', fm && !fm.seen && fm.after && fm.after.seen, fm);
 
     /* Rewind step pressed twice, `gap` ms apart by the events' own times */
-    var twice = async function (cut, gap, both) {
+    var twice = async function (cut, gap, both, third) {
       patch = cut; await begin('pwr_lower_power', 1); patch = null; await to(4);
-      if (both) await ev(function () { RD.InstructorLayer.prototype._tripRewind = function () { return { step: 2, presses: 2 }; }; });
+      if (both) await ev(function (n) { RD.InstructorLayer.prototype._tripRewind = function () { return this.checklist && this.checklist.idx === 3 ? { step: 4 - n, presses: n } : null; }; }, third ? 3 : 2);
       if (both) { await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(3); }
       var p = await ev(function () { var e = document.querySelector('.wt-rewind'); e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
       await ev(function () { window.__rw = []; document.addEventListener('click', function (e) { window.__rw.push(e.timeStamp); }, true); });
       if (gap) { await pg.mouse.click(p[0], p[1]); await wait(gap); await pg.mouse.click(p[0], p[1]); } else await pg.mouse.dblclick(p[0], p[1]);
+      if (third) { await wait(150); await ev(function () { document.querySelector('.wt-rewind').click(); }); }
       await wait(300); return { step: (await see()).step, gap: await ev(function () { return Math.round(window.__rw[1] - window.__rw[0]); }) };
     };
     var d1 = await twice(null), d1b = await twice(' && !rewindAgain(e)'), d2 = await twice(null, 700), d3 = await twice(null, 0, true);
     ck('Rewind step double-clicked in step 4 goes back one step (two with that part taken out)', d1.step === 3 && d1.gap < 400 && d1b.step === 2, [d1, d1b]);
+    var ASK = 'e.timeStamp - rewindLast.at < 5000 ? rewindLast.asked - 1 : 0', d4 = await twice(null, 550, true, true), d4b = await twice(ASK, 550, true, true);
+    ck('a notice that asked for three presses gets all three, at any pace (two with that part taken out)', d4.step === 1 && d4b.step === 2, [d4, d4b]);
     ck('two presses apart go back two steps, and so does a double-click when the notice asks for two presses', d2.step === 2 && d2.gap >= 400 && d3.step === 2 && d3.gap < 400, [d2, d3]);
   }
 
