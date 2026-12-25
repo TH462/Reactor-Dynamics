@@ -1,7 +1,7 @@
 /* verify_ckl_live_row.js — the walkthrough log follows the LIVE ROW inside a step taller than the log (2026-12-14-develop-l,
- * critic M1). Raise power 4 has 11 rows; it opens at its top (#653) and, before this, nothing brought 4f-4h into view while
+ * critic M1). Startup Part 2 step 12 (Raise Power 4 until 2026-12-25) opens at its top (#653) and, before this, nothing brought the later rows into view while
  * they were live (about 12 plant-minutes). Driven in the page at 1440x900 and 1366x768 under the Verdana override (CI's
- * fonts, TUNING_LOG 2026-12-14-develop-i): step 4 entered, then its rows met one at a time, a broadcast each; every live row
+ * fonts, TUNING_LOG 2026-12-14-develop-i): steps 12 and 13 entered, then its rows met one at a time, a broadcast each; every live row
  * must sit wholly inside #cklLog's visible box, and the step must still open at its top.
  * INJECTION, proven by hand: the live-row block in ui/app.js renderChecklist removed -> the later rows' checks red.
  * #969: "inside" is now above the pinned Continue row too; that rule and the pointer rules are proven in verify_ckl_relevance.js 7d.
@@ -26,11 +26,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
     await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
     await p.evaluate(function () { var o = document.getElementById('missionOverlay'); if (o && !o.hidden) o.hidden = true; });
-    await p.evaluate(function () { var svc = RD.__dev.service(); svc.attentionStops = false; svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); });
+    await p.evaluate(function () { var svc = RD.__dev.service(); svc.attentionStops = false; svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' }); });
     if (!await p.evaluate(function () { var o = document.getElementById('manualOverlay'); return !!o && !o.hidden; })) await p.click('#manualBtn');
     await p.click('#manualNav [data-msec="procedures"]');
-    await p.waitForSelector('#manualContent [data-checklist="pwr_raise_power"]', { timeout: 15000, state: 'attached' });
-    await p.evaluate(function () { document.querySelector('#manualContent [data-checklist="pwr_raise_power"]').click(); });
+    await p.waitForSelector('#manualContent [data-checklist="pwr_startup"]', { timeout: 15000, state: 'attached' });
+    await p.evaluate(function () { document.querySelector('#manualContent [data-checklist="pwr_startup"]').click(); });
     await p.waitForFunction(function () { return !!document.querySelector('.ckl-step.ckl-active'); }, { timeout: 20000 });
     /* the plant frozen, so the grader cannot move the rows we set; a broadcast is forced per state */
     var push = function (n, k) { return p.evaluate(function (a) {
@@ -48,13 +48,13 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return { idx: idx, says: live.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'), tick: RD.__dev.service().instructor.checklist.proc.steps[RD.__dev.service().instructor.checklist.idx].accs.map(function (e) { return e.tick || e.label; }), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - g.bottom), stepTop: Math.round(s.top - g.top), tall: a.offsetHeight > log.clientHeight };
     }); };
     await p.mouse.move(5, 5);   /* the launcher click leaves the pointer over the log, which (rightly) freezes its scrolling */
-    await push(4, 0); await p.waitForTimeout(500);
+    await push(12, 0); await p.waitForTimeout(500);
     var w0 = await where();
-    ck(T + 'step 4 is taller than the log and opens at its own top', w0 && w0.tall && w0.stepTop >= -2 && w0.stepTop <= 40, JSON.stringify(w0));
-    /* the nine rows of the old step 4 are the six of step 4 and the first three of step 5 since 2026-12-23 */
-    for (var rw of [[4, 5], [5, 2]]) {
-      if (rw[0] === 5) { await push(5, 0); await p.waitForTimeout(500); var w5 = await where();
-        ck(T + 'step 5 opens at its own top', w5 && w5.idx === 0 && w5.stepTop >= -2 && w5.stepTop <= 40, JSON.stringify(w5)); }
+    ck(T + 'step 12 is taller than the log and opens at its own top', w0 && w0.tall && w0.stepTop >= -2 && w0.stepTop <= 40, JSON.stringify(w0));
+    /* Raise Power 4 is short now (2026-12-25): Startup Part 2 steps 12 and 13 are the tall ones whose rows go live one after another */
+    for (var rw of [[12, 3], [13, 3]]) {
+      if (rw[0] === 13) { await push(13, 0); await p.waitForTimeout(500); var w5 = await where();
+        ck(T + 'step 13 opens at its own top', w5 && w5.idx === 0 && w5.stepTop >= -2 && w5.stepTop <= 40, JSON.stringify(w5)); }
       for (var k = 1; k <= rw[1]; k++) {
         await push(rw[0], k); await p.waitForTimeout(400);
         var w = await where();
