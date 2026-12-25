@@ -902,61 +902,61 @@ function readMenu(page) {
         var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
         return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
       }); };
-      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[3].accs.findIndex(function (e) { return e.p === 'tavg_tref_dev_c' && e.hold_s; }); });
+      var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].accs.findIndex(function (e) { return e.p === 'tavg_tref_dev_c' && e.hold_s; }); });
       var on = function (w) { return w.top >= -1 && w.bot <= 1; };
       await page.mouse.move(5, 5);
-      await push(4, K - 1); await page.waitForTimeout(500);
+      await push(5, K - 1); await page.waitForTimeout(500);
       var w0 = await where();
       /* the reader first: the wheel turns in the log as the row before it ticks */
-      await page.mouse.move(w0.x, w0.y); await push(4, K); await page.waitForTimeout(700);
+      await page.mouse.move(w0.x, w0.y); await push(5, K); await page.waitForTimeout(700);
       var w1 = await where();
       await page.mouse.wheel(0, -40); await page.waitForTimeout(400); var w2 = await where();
-      for (var i = 0; i < 14; i++) { await page.waitForTimeout(500); await push(4, K); }
+      for (var i = 0; i < 14; i++) { await page.waitForTimeout(500); await push(5, K); }
       var w3 = await where();
       /* and the player who only watches: the pointer lies where Continue was, and does not move */
-      await push(4, K - 1); await page.mouse.move(5, 5); await page.waitForTimeout(300);
+      await push(5, K - 1); await page.mouse.move(5, 5); await page.waitForTimeout(300);
       await page.evaluate(function () { document.querySelector('#cklRun .ckl-log').scrollTop = 0; }); await page.waitForTimeout(300);
-      await page.mouse.move(w0.x, w0.y); await push(4, K); await page.waitForTimeout(500); var w4 = await where();
-      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K); }
+      await page.mouse.move(w0.x, w0.y); await push(5, K); await page.waitForTimeout(500); var w4 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(5, K); }
       var w5 = await where();
-      ck('#969: raise power 4, the mouse left in the log and not moved: the live row "Bring ΔREF back" is brought up within 7 s', !on(w4) && on(w5), 'at the tick ' + JSON.stringify(w4) + '; then ' + JSON.stringify(w5));
+      ck('#969: raise power 5, the mouse left in the log and not moved: the live row "Bring ΔREF back" is brought up within 7 s', !on(w4) && on(w5), 'at the tick ' + JSON.stringify(w4) + '; then ' + JSON.stringify(w5));
       ck('...but a reader who scrolls after the tick is left where they are', w3.st === w2.st && !on(w3), JSON.stringify([w2, w3]));
       ck('...and nothing moves under a mouse that has just moved in the log', w1.st === w0.st && !on(w1), JSON.stringify([w0, w1]));
       ck('...and the row\'s note ends above the pinned Continue row, not under it', w5.tail <= 1 || w5.top <= 5, JSON.stringify(w5));
-      /* scroll to BACKGROUND, rest 8 s, then a row ticks (raise power 4, 1440x900: pulled from 1343 to 537 before the fix) */
+      /* scroll to BACKGROUND, rest 8 s, then a row ticks (raise power 5, 1440x900: pulled from 1343 to 537 before the fix) */
       await page.setViewportSize({ width: 1440, height: 900 });
-      await page.mouse.move(5, 5); await push(4, K - 2); await page.waitForTimeout(500);
+      await page.mouse.move(5, 5); await push(5, K - 2); await page.waitForTimeout(500);
       /* the background is behind More: open it, there is nothing to scroll to otherwise */
       await page.evaluate(function () { var b = document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await page.waitForTimeout(400);
       var r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(600);
       var r1 = await where();
       await page.waitForTimeout(8000);
-      await push(4, K - 1); await page.waitForTimeout(700); var r2 = await where();
-      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K - 1); }
+      await push(5, K - 1); await page.waitForTimeout(700); var r2 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(5, K - 1); }
       var r3 = await where();
-      await page.mouse.move(5, 5); await push(4, K - 1); await page.waitForTimeout(500); var r4 = await where();
+      await page.mouse.move(5, 5); await push(5, K - 1); await page.waitForTimeout(500); var r4 = await where();
       ck('#969: a reader who scrolled down and rests the mouse 8 s keeps their place when a row ticks, and after', r1.st > 200 && Math.abs(r2.st - r1.st) <= 2 && Math.abs(r3.st - r1.st) <= 2 && !on(r3), JSON.stringify([r1, r2, r3]));
       /* More is open and its text is what they were reading: the panel moves only when they do (OWNER, 2026-12-22, "layout moves only when the player moves it"; short form 2026-12-24) */
       ck('...and with More open and its text in view the panel stays there when the pointer leaves', Math.abs(r4.st - r3.st) <= 2, JSON.stringify([r3, r4]));
-      await page.evaluate(function () { document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]').click(); }); await page.waitForTimeout(500); await push(4, K - 1); await page.waitForTimeout(500);
+      await page.evaluate(function () { document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]').click(); }); await page.waitForTimeout(500); await push(5, K - 1); await page.waitForTimeout(500);
       var r5 = await where(); ck('...and when they close More, the live row is in view', on(r5), JSON.stringify(r5));
       /* the same reader with More shut, on the small window: scrolled past the live row, pointer at rest, a row ticks, the pointer leaves */
-      await page.setViewportSize({ width: 1280, height: 620 }); await page.mouse.move(5, 5); await push(4, 0); await page.waitForTimeout(500);
+      await page.setViewportSize({ width: 1280, height: 620 }); await page.mouse.move(5, 5); await push(5, 0); await page.waitForTimeout(500);
       r0 = await where(); await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
-      await push(4, K - 1); await page.waitForTimeout(500); var r6 = await where(); await page.mouse.wheel(0, -3000); await page.waitForTimeout(400); await push(4, K); await page.waitForTimeout(500); var r7 = await where();
-      await page.mouse.move(5, 5); await push(4, K); await page.waitForTimeout(500); var r8 = await where();
+      await push(5, K - 1); await page.waitForTimeout(500); var r6 = await where(); await page.mouse.wheel(0, -3000); await page.waitForTimeout(400); await push(5, K); await page.waitForTimeout(500); var r7 = await where();
+      await page.mouse.move(5, 5); await push(5, K); await page.waitForTimeout(500); var r8 = await where();
       ck('...and with More shut, when the pointer leaves the panel, the live row is brought up', !on(r7) && on(r8), JSON.stringify([r6, r7, r8]));
       /* the same reader wheels back to the live row: the panel follows again, on the resting pointer's 5 s rule */
       /* More open again: with it shut this card no longer scrolls far enough to lose the row */
       await page.evaluate(function () { document.querySelector('#cklRun .ckl-active [data-ckl-whyfold]').click(); }); await page.waitForTimeout(400);
       /* from row a, on the small window, wheeled to just above Continue: the short rows are one line each, so from any higher the last one shows too */
-      await page.mouse.move(5, 5); await page.setViewportSize({ width: 1280, height: 620 }); await push(4, 0); await page.waitForTimeout(500);
+      await page.mouse.move(5, 5); await page.setViewportSize({ width: 1280, height: 620 }); await push(5, 0); await page.waitForTimeout(500);
       r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
       var b0 = await where(); await page.mouse.wheel(0, b0.bot + 4); await page.waitForTimeout(500); var b1 = await where();
-      await push(4, K); await page.waitForTimeout(300); var b2 = await where();
-      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(4, K); }
+      await push(5, K); await page.waitForTimeout(300); var b2 = await where();
+      for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(5, K); }
       var b3 = await where();
       ck('...and once they scroll the live row back into view themselves, the next one is followed again', !on(b0) && on(b1) && !on(b2) && on(b3), JSON.stringify([b0, b1, b2, b3]));
       if (vp0) await page.setViewportSize(vp0);

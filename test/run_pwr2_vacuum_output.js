@@ -183,13 +183,17 @@ function runSuite(RD, rec, quiet) {
   ck('77 degF water under an unmet OUTPUT row: the card says so', L1 === twice('WATER TEMP on the CONDENSER COOLING card is 77 °F, so OUTPUT reads low. Set it to 50 °F.'), L1);
   cw(m1.s, 50); m1.s.handleCommand({ action: 'checklist_check' });
   ck('and stops when the water is back at 50 degF', line(m1.s.tick()) === null);
+  /* a row that takes OUTPUT from both sides at full load, put in by hand: the shipped last row is "99.5 or more" since 2026-12-24, which cold water can only help */
+  var rpL = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps, r5 = rpL[rpL.length - 1].accs, r5was = r5[0]; r5[0] = { p: 'mwe_output', op: '~', v: 100, tol: 1, tick: 'OUTPUT 100 MW', label: 'OUTPUT 100 MW' };
   var m2 = mk('hot_full_power'); m2.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); var x2 = to(m2, 5), k2 = 0;
   while (x2.instructor.checklist.step_index < x2.instructor.checklist.step_total - 1 && k2++ < 40) x2 = m2.handleCommand({ action: 'checklist_check' });
   cw(m2, 35); var L2 = line(to(m2, 60));
-  ck('35 degF water over raise power\'s last row (OUTPUT 100 MW, 1 either way): the card says OUTPUT reads high', L2 === twice('WATER TEMP on the CONDENSER COOLING card is 35 °F, so OUTPUT reads high. Set it to 50 °F.'), L2);
+  ck('35 degF water over a last row of 100 MW, 1 either way (fixture): the card says OUTPUT reads high', L2 === twice('WATER TEMP on the CONDENSER COOLING card is 35 °F, so OUTPUT reads high. Set it to 50 °F.'), L2);
   /* the same row (it takes 1 MW either way, so cold water CAN hold it) with LOAD cut to 90 */
   m2.handleCommand({ action: 'set_load_target', mwe: 90, immediate: true }); var x3 = to(m2, 120), r3 = x3.instructor.checklist.accs.some(function (a) { return !a.met; });
   ck('cold water with OUTPUT short for another reason (LOAD 90) is not blamed', r3 && line(x3) === null && x3.instruments.mwe_output < 99, x3.instruments.mwe_output.toFixed(1) + ' MWe');
+
+  r5[0] = r5was;
 
   /* LOAD IS THE REASON: a leg skipped to step `idx`, the water and LOAD set, then every tick for 30 s once it has settled */
   function ride(leg, ic, idx, f, load, leak) {
@@ -201,8 +205,8 @@ function runSuite(RD, rec, quiet) {
     while (s.simTime < t0 + 30) { x = s.tick(); n += line(x) ? 1 : 0; un += x.instructor.checklist.accs.some(function (a) { return !a.met; }) ? 1 : 0; }
     return { said: n, unmet: un, idx: x.instructor.checklist.step_index, mwe: x.instruments.mwe_output };
   }
-  [['51 degF water, raise power step 4 (row 14.5), LOAD 10', 'pwr_raise_power', 'low_power', 3, 51, 10],
-   ['51 degF water, raise power step 5 (row 29.5), LOAD 10', 'pwr_raise_power', 'low_power', 4, 51, 10],
+  [['51 degF water, raise power step 3 (row 49.5), LOAD 10', 'pwr_raise_power', 'low_power', 2, 51, 10],
+   ['51 degF water, raise power step 5 (row 99.5), LOAD 10', 'pwr_raise_power', 'low_power', 4, 51, 10],
    ['35 degF water, lower power step 3 (OUTPUT 50, 2 either way), LOAD 100', 'pwr_lower_power', 'hot_full_power', 2, 35, 0]].forEach(function (c) {
     var r = ride(c[1], c[2], c[3], c[4], c[5]);
     ck(c[0] + ': the water is not blamed', r.said === 0 && r.unmet > 0 && r.idx === c[3], r.mwe.toFixed(1) + ' MWe, said on ' + r.said + ' ticks');

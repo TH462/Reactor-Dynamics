@@ -123,11 +123,11 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   await type(BORON, 938); await ride(45); v2 = await see();
   ck('BORON 938 typed: back in order, the pause is over', !/lowered/.test(v2.msg || '') && !v2.hold, v2);
 
-  await begin('pwr_raise_power');
+  await begin('pwr_raise_power', 3);
   await type(RATE, 10); await ride(10); v2 = await see(); await pic('6_rate');
-  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /RATE is above 5/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
-  await type(RATE, 5); await ride(3); v2 = await see();
-  ck('RATE 5 typed: back in order', /Back in order/.test(v2.msg || ''), v2);
+  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /RATE is above 2/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
+  await type(RATE, 2); await ride(3); v2 = await see();
+  ck('RATE 2 typed: back in order', /Back in order/.test(v2.msg || ''), v2);
 
   await begin('pwr_lower_power', 2);
   await type(LOAD, 50); await ride(10); v2 = await see(); await pic('7_load');
@@ -203,17 +203,17 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
   /* a short step (`do`) keeps its notes behind More: open it before reading the card */
   var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
-  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_raise_power', 6, 'If letdown stays shut, the warming', 'If you stay, tap INSERT'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'], ['pwr_raise_power', 2, 'LATCH does not work while', 'LATCH'],
+  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_lower_power', 2, 'A faster RATE makes the steam dump', 'INSERT is in the CONTROL'], ['pwr_heatup', 14, 'If SOURCE RANGE rises or REACTOR', 'Steady means the count'],   /* raise power's two went 2026-12-24: the five-step card has one such sentence, in step 1, and the walkthrough passes step 1 by itself on a ready plant */
     ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'COOLDOWN RATE reads negative while']]) {
     await begin(nt[0], nt[1]); await more(); var on = (await see()).card || '';
-    if (nt[1] === 6) await pic('10_note_on');
+    if (nt[0] === 'pwr_lower_power') await pic('10_note_on');
     await begin(nt[0], nt[1], true); await more();
-    var offT = (await see()).card || ''; if (nt[1] === 6) await pic('11_note_off');
+    var offT = (await see()).card || ''; if (nt[0] === 'pwr_lower_power') await pic('11_note_off');
     ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
   }
   /* site/flags.js did not load: the rules are off, so the card keeps its sentences */
-  await begin('pwr_raise_power', 1, false, true); await to(6, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
-  ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('If letdown stays shut, the warming') >= 0, [rl, (nf.card || '').slice(0, 200)]);
+  await begin('pwr_lower_power', 1, false, true); await to(2, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
+  ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('A faster RATE makes the steam dump') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();
   await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail || BREAK ? 1 : 0);
