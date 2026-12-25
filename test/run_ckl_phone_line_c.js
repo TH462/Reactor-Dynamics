@@ -17,7 +17,7 @@ function T(step, box, was, put, look) { return { step: step, box: box, was: was,
 /* walkthrough, start, ride to the end of this step (0 = to its end), most plant-minutes, the slips, the old form */
 var RIDES = [
   /* five steps since 2026-12-24: one LOAD, so its slips are RATE 20, a boron number with a digit missing and LOAD 10 */
-  ['pwr_raise_power', 'low_power', 0, 80, [T(2, 'RATE', 2, 20), T(2, 'BORON', 830, 83), T(3, 'LOAD', 100, 10)], any('pwr_raise_power', 3, 'Type 100 in LOAD')],
+  ['pwr_raise_power', 'low_power', 0, 80, [T(2, 'RATE', 2, 20), T(2, 'BORON', 900, 90), T(3, 'LOAD', 100, 10)], any('pwr_raise_power', 3, 'Type 100 in LOAD')],
   ['pwr_hold_power', 'full_power_fresh', 0, 420, [T(1, 'BORON', null, 84), T(4, 'BORON', null, 82), T(5, 'BORON', null, 8050)], none('pwr_hold_power', 4, 'over 50 ppm')],
   ['pwr_lower_power', 'hot_full_power', 0, 75, [T(1, 'BORON', 680, 920), T(2, 'LOAD', 75, 7), T(3, 'LOAD', 50, 500), T(4, 'LOAD', 30, 50), T(5, 'LOAD', 15, 1)], rowAny('pwr_lower_power', 1, 0)],
   ['pwr_startup', 'hot_zero_power', 0, 200, [T(2, 'BORON', 920, 92), T(13, 'SG FEED', 50, 5), T(15, 'LOAD', 10, 1)], any('pwr_startup', 15, 'Type 10 in LOAD')],

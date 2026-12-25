@@ -6,7 +6,10 @@ var cp = require('child_process'), IDS = 'pwr_heatup pwr_startup pwr_raise_power
 var one = (process.argv.filter(function (a) { return /^--ride=/.test(a); })[0] || '').slice(7), only = (process.argv.filter(function (a) { return /^--only=/.test(a); })[0] || '').slice(7);
 if (one) {
   var P = require('./run_ckl_phone_line.js'), RD = globalThis.RD, S = RD.CklShort, id = one.replace(/!$/, ''), broken = one !== id, pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0];
-  if (broken) { var g = RD.InstructorLayer.prototype._gradeAccs; RD.InstructorLayer.prototype._gradeAccs = function (h, st, sn) { var d = st.do; st.do = null; try { return g.call(this, h, st, sn); } finally { st.do = d; } }; }
+  /* the break needs a step whose LOAD row carries its own command; the five-step Raise Power has none, and no other walkthrough goes red in its first steps (MEASURED 2026-12-24, all nine). So it rides a
+   * frozen copy of the ten-step card's first five steps (c06fad4e), which is green with the rule in place: the case is about the rule, not the card */
+  if (broken) { var od = JSON.parse(require('fs').readFileSync(__dirname + '/fixtures/raise_power_ten_step.json', 'utf8')); Object.keys(pr).forEach(function (k) { delete pr[k]; }); Object.assign(pr, od);
+    var g = RD.InstructorLayer.prototype._gradeAccs; RD.InstructorLayer.prototype._gradeAccs = function (h, st, sn) { var d = st.do; st.do = null; try { return g.call(this, h, st, sn); } finally { st.do = d; } }; }
   var ORDER = /\b(type|tap|press|hold|raise|lower|insert|withdraw)\b/i, bad = [], tried = 0, seen = -1, svc = P.boot(pr.from);
   var stands = function (s) { var c = s.instructor.checklist, st = pr.steps[c.step_index]; if (!st || !st.do || c.awaiting_ack || c.trip_notice || c.do_wait) return false;
     var r = S.nextRow(st, c.accs), e = st.accs[r]; if (!e || !(e.drop || (e.cmd && (!e.p || e.exact)))) return false;
