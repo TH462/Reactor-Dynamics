@@ -417,7 +417,11 @@
     if (rec.c !== c) { node.style.color = c; rec.c = c; }
   }
   function surWord(s) { var o = reading('imro6qsncb9', s); return o && { text: o.text, color: o.color }; }   // decades a minute; the sheet has the unit
-  function rhrWord(s) { return { text: drv().buttonActive({ id: 'ims3wg27iif' }, s) ? 'In use' : 'Isolated' }; }
+  /* Lined up with its pump stopped (a blackout): the board's own words for a feed system in that state, NO FLOW. */
+  function rhrWord(s) {
+    if (!drv().buttonActive({ id: 'ims3wg27iif' }, s)) return { text: 'Isolated' };
+    return (s.instruments || {}).rhr_running === false ? { text: 'No flow', color: CUE.alarm } : { text: 'In use' };
+  }
   function plain(o) { return o && /^[A-Z ]{4,}$/.test(o.text) ? { text: o.text.charAt(0) + o.text.slice(1).toLowerCase(), color: o.color } : o; }   // STANDBY -> Standby, as the other cards write it; RHR stays
   function injWord(s) {
     var f = reading('ims3w1cb6jc', s), m = reading('ims3w61jjbi', s);

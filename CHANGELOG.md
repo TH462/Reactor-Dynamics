@@ -32,6 +32,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.0-rc1] — 2026-12-24
 
+- **Phone: the Cooldown card reads "No flow" in red when a blackout stops the cooldown pump** (review, 2026-12-25). It said "In use" in green because it read the chosen lineup, not the pump. Gate: `verify_phone_ui` `noflow`, red on its injection.
 - **A walkthrough left waiting does not get stuck** (review of 1.12.0-rc1, 2026-12-24). MEASURED on the full stack. Lower Power 1 was checked against BORON CHEM, which the player's own boron moves: 890 typed as told lost its tick after
   4.7 to 5.1 plant-minutes, and the card asked for 890 with 890 in the box. It is now checked against the number on the card (`num` on the row, `_doNum`; saved as `do_num`, an older save with the tick on takes the number in the box). Raise Power 3
   stands its OUTPUT checks down with the rods at 619 or more and GOVERNOR at 100 %, as step 4 does, so the player reaches step 5's boron line (180 and 300 plant-minutes: never finished before). Hold Power 5 goes dark after about 21
