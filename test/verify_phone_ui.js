@@ -2,11 +2,11 @@
  * node test/verify_phone_ui.js              the gate
  * node test/verify_phone_ui.js --break=ID   the part that owns ID, with one defect put into the served source: ID's check must go red
  * node test/verify_phone_ui.js --injections every defect in turn; each must redden the check it names
- * --layout=a                             the trial arrangement ?phone=a (ui/phone_layouts.js) instead; with --injections, its own defects
+ * --layout=a                             the arrangement ?phone=a (ui/phone_layout.js) instead; with --injections, its own defects
  * PHONE_SHOTS=<dir> saves a picture of every plant state at every size */
 'use strict';
 var http = require('http'), fs = require('fs'), path = require('path'), ROOT = path.join(__dirname, '..');
-var PV = 'ui/phone_view.js', PC = 'ui/phone_view.css', AP = 'ui/app.js', PL = 'ui/phone_layouts.js';
+var PV = 'ui/phone_view.js', PC = 'ui/phone_view.css', AP = 'ui/app.js', PL = 'ui/phone_layout.js';
 var BREAKS = {   // name: [part, file, from, to, the check it must redden (default: the name)]
   home: ['controls', PV, "['imrsjy1m9g', 'imrsjy59pnu']", "['imrsjy1m9g']"],
   touch: ['controls', PC, '.pv-sheet .bd-btn { width: 100%; height: 46px;', '.pv-sheet .bd-btn { width: 100%; height: 30px;'],

@@ -112,19 +112,26 @@
    * flows, blue while their system delivers. */
   var LINES = [['ims3w1cb6jc', 720, 581, 661], ['imsgti1p0rm', 912, 581, 661], ['imrmstovyli', 1132, 395, 661]];
 
-  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null;
-  /* The trial arrangements (ui/phone_layouts.js, ?phone=a | b | c): their data takes the place of the tables above for this page. */
-  var lay = null, which = (/[?&]phone=([abc])\b/.exec(location.search) || [])[1], page = 0;
-  function pick0() {
-    if (!which || !RD.PhoneLayouts) return;
-    var w = window.innerWidth, probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
+  var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null, comp = null, tray = null;
+  /* ?phone=a: every reading on the drawing. ?phone=overview: a prototype (owner, 2026-12-24: "Should this screen just give an overview of the
+   * most important data and component screens give more detail"). Both take ui/phone_layout.js in place of the tables above. */
+  var lay = null, which = (/[?&]phone=(a|overview)\b/.exec(location.search) || [])[1], over = which === 'overview', fit = null;
+  function pickLayout() {
+    if (!which || !RD.PhoneLayout) return;
+    var L = RD.PhoneLayout, w = window.innerWidth, probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
     var safe = probe.offsetHeight; document.body.removeChild(probe);
-    lay = RD.PhoneLayouts.build[which]((window.innerHeight - safe - (which === 'b' ? 111 : which === 'c' ? 203 : 157)) / (w / RD.PhoneLayouts.width[which]));
-    BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; TAGS = lay.tags; CARDS = lay.cards; ZONES = lay.zones; LINES = lay.lines; drawExtra();
+    var at = w + 'x' + window.innerHeight, h = fit && fit.at === at ? fit.h : (window.innerHeight - safe - 157) / (w / L.width);   // 157: the clock's row, the gauges and the bottom bar
+    lay = L.build(h); BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; ZONES = lay.zones; TAGS = []; CARDS = []; LINES = []; drawExtra();
     READS.forEach(function (q) { q.key = q[0]; if (WORDS[q[0]]) q[0] = WORDS[q[0]]; });
   }
+  /* The height above is worked out before the page is there. If the diagram got another (a safe area the browser named late), build once more for it. */
+  function refit(w, h) {
+    var L = RD.PhoneLayout, H = h / (w / L.width), at = w + 'x' + window.innerHeight;
+    if (open || panel || (fit && fit.at === at) || Math.abs(Math.max(L.minH, H) - BOUNDS.h) < 12 || /INPUT|TEXTAREA/.test((document.activeElement || {}).tagName)) return;
+    fit = { at: at, h: H }; setTimeout(function () { if (on) hook.rebuild(); }, 0);
+  }
   function layDoc(D) {
-    var by = {}, items = [], s = sheetIds(), like = RD.PhoneLayouts.EXTRA.like;
+    var by = {}, items = [], s = sheetIds(), like = RD.PhoneLayout.EXTRA.like;
     D.items.forEach(function (i) { by[i.id] = i; });
     lay.items.forEach(function (q) { var o = Object.assign(cp(by[q[0]] || by[like[q[0]]] || {}), { id: q[0], clickable: false }, q[1]); items.push(o); });
     controlIds(D).concat(Object.keys(s)).forEach(function (i) { if (by[i] && (s[i] || !ELSEWHERE[i] || i === 'imrqr8ecji6') && !items.some(function (o) { return o.id === i; })) items.push(cp(by[i])); });
@@ -137,7 +144,7 @@
   /* The phone's own parts answer the board's three questions here (EXTRA); everything else is the driver's. The injection pump turns for
    * injection only, because the cooldown system has its own pump on this drawing. */
   function drawExtra() {
-    var d = drv(), X = RD.PhoneLayouts.EXTRA, f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps; if (d.__pv) return; d.__pv = true;
+    var d = drv(), X = RD.PhoneLayout.EXTRA, f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps; if (d.__pv) return; d.__pv = true;
     var was = { pipeFlow: function (i, s) { return f0.call(d, i, s); }, pipeTemp: function (i, s) { return t0.call(d, i, s); }, buttonActive: function (i, s) { return d.buttonActive(i, s); } };
     d.pipeFlow = function (id, s) { return X.pipes[id] ? { speed: 1, active: X.runs(s), phase: null, dir: 1, sys: 'eccs', v: null, strat: 0 } : f0.call(d, id, s); };
     d.pipeTemp = function (id, s) { return X.pipes[id] ? X.pipes[id](was, s) : t0.call(d, id, s); };
@@ -150,10 +157,12 @@
   function opened(id) {   // the word is what the drawing beside it is given
     return function (s) { var p = drv().compProps({ id: id }, s), o = p && p.openFrac; if (o == null) return null; return { text: o >= 0.98 ? 'Open' : o <= 0.02 ? 'Shut' : Math.round(o * 100) + '%', color: o <= 0.02 ? '#9db0be' : '' }; };
   }
-  var WORDS = { msiv: opened('imrpp99kx2y'), block: opened('imrppb3kuav'), adv: opened('imsgu6qi776'), accv: opened('imrppxt2aqd'), afwv: opened('imrpp2g2m8k'),
+  var WORDS = { block: opened('imrppb3kuav'), adv: opened('imsgu6qi776'),
     surWord: function (s) { return surWord(s); }, injWord: function (s) { return injWord(s); }, rhrWord: function (s) { return rhrWord(s); },
     acc: function (s) { var o = reading('imrpq0n2ujv', s); return o && { text: o.text, unit: '%', color: o.color }; },
     letdown: function (s) { return reading('imsgti0gnpf', s); } };
+  /* the tile whose alarm mark such a reading takes */
+  var MARK = { surWord: 'imro6qsncb9', injWord: 'ims3w1cb6jc', acc: 'imrpq0n2ujv', letdown: 'imsgti0gnpf', adv: 'bdAdvPct', block: 'bdVlvBlock' };
   function $(id) { return document.getElementById(id); }
   function app() { return document.querySelector('.app'); }
   function drv() { return RD.PwrBoardDriver; }
@@ -241,9 +250,9 @@
     document.documentElement.classList.toggle('pv-on', on);
     app().classList.toggle('pv', on);
     viewport(on);
-    app().classList.toggle('pv-trial', on && !!which); ['a', 'b', 'c'].forEach(function (k) { app().classList.toggle('pv-lay-' + k, on && which === k); });
+    app().classList.toggle('pv-trial', on && !!which); app().classList.toggle('pv-ov', on && over);
     if (!on) return;
-    pick0();
+    pickLayout();
     el.sheet = mk('div', 'pv-sheet bd-cards'); el.sheet.setAttribute('role', 'dialog');
     by = {}; c.doc = phoneDoc(); c.doc.items.forEach(function (i) { by[i.id] = i; }); c.bounds = BOUNDS; c.keyHosts = [el.sheet]; c.popHost = el.sheet;
   }
@@ -274,7 +283,7 @@
       var v = mk('b'); v.appendChild(document.createTextNode('')); b.appendChild(v);
       var u = mk('u'); u.appendChild(document.createTextNode('')); b.appendChild(u);
       g.v = v; g.u = u; g.src = tile(g[1]).querySelector('.bd-ip-val'); g.unit = g.src.nextElementSibling;
-      if (lay && lay.gaugeAt) { b.classList.add('pv-on-plant'); g.el = b; } else el.gauges.appendChild(b);
+      el.gauges.appendChild(b);
     });
     a.insertBefore(el.gauges, a.firstChild); a.insertBefore(el.top, a.firstChild);
     /* bottom bar: the board's own SCRAM button, then the panels */
@@ -283,13 +292,14 @@
     el.alarms = btn('pv-key', 'Alarms 0', function () { togglePanel('alarms'); });
     el.chart = btn('pv-key', 'Chart', function () { togglePanel('chart'); });
     el.instr = btn('pv-key', 'Instructor', function () { togglePanel('instructor'); });
+    if (over) { el.ctl = btn('pv-key', 'Controls', function () { if (tray && !open && !panel) hideTray(); else { setPanel(null); closeSheet(); showTray(tray || last); } }); el.bar.appendChild(el.ctl); }
     [el.alarms, el.chart, el.instr].forEach(function (x) { el.bar.appendChild(x); });
     a.appendChild(el.bar);
     /* over the diagram */
     el.over = mk('div', 'pv-over');
     LINES.forEach(function (l) { l.el = mk('div', 'pv-line'); el.over.appendChild(l.el); });
     var NS = 'http://www.w3.org/2000/svg'; el.leads = document.createElementNS(NS, 'svg'); el.leads.setAttribute('class', 'pv-leads'); el.leads.setAttribute('aria-hidden', 'true');
-    LEADS.forEach(function (p) { var l = document.createElementNS(NS, 'polyline'); l.setAttribute('data-of', p[0]); l.setAttribute('data-part', p[1]); el.leads.appendChild(l); el.leads.appendChild(document.createElementNS(NS, 'circle')); }); el.over.appendChild(el.leads);
+    LEADS.forEach(function (p) { var l = document.createElementNS(NS, 'polyline'); l.setAttribute('data-of', p[0]); l.setAttribute('data-part', p[1]); el.leads.appendChild(l); var c = el.leads.appendChild(document.createElementNS(NS, 'circle')); if (over) c.setAttribute('data-of', p[0]); }); el.over.appendChild(el.leads);
     READS.forEach(function (q) {
       q.el = mk('div', 'pv-read' + (q[4] ? ' pv-' + q[4].split(' ').join(' pv-') : '')); q.el.setAttribute('data-of', q.key || q[0]);
       if (q[1]) q.el.appendChild(mk('i', '', q[1]));
@@ -302,8 +312,6 @@
       el.over.appendChild(t.el);
     });
     ZONES.forEach(function (z) { z.el = btn('pv-zone', null, function () { toggleSheet(z[0], z.el); }, z[1]); el.over.appendChild(z.el); });
-    if (lay && lay.gaugeAt) GAUGES.forEach(function (g) { el.over.appendChild(g.el); });
-    if (which === 'c') pages(a);
     CARDS.forEach(function (c) {
       c.el = btn('pv-card', null, function () { toggleSheet(c[0], c.el); });
       c.el.appendChild(mk('i', '', c[1])); c.v = mk('b'); c.v.appendChild(document.createTextNode('')); c.el.appendChild(c.v);
@@ -311,28 +319,128 @@
     });
     wrap.appendChild(el.over);
     buildSheets(); a.appendChild(el.sheet);
-    READS.forEach(function (q) { q.src = el.sheet.querySelector('[data-item="' + q[0] + '"]'); });
+    READS.forEach(function (q) { q.src = el.sheet.querySelector('[data-item="' + (MARK[q.key] || q.key || q[0]) + '"]'); });
     CARDS.forEach(function (c) { c.src = el.sheet.querySelector('[data-item="' + (c[2] === surWord ? 'imro6qsncb9' : c[2] === injWord ? 'ims3w1cb6jc' : c[2] === rhrWord ? '' : c[2]) + '"]'); });
     el.panelHead = mk('div', 'pv-phead'); el.ptitle = mk('b'); el.panelHead.appendChild(el.ptitle); el.panelHead.appendChild(btn('pv-key', 'Close', function () { setPanel(null); }));
     a.appendChild(el.panelHead);
     obs = new MutationObserver(playState); obs.observe($('playBtn'), { attributes: true, attributeFilter: ['class'] });
+    if (over) { buildComp(); buildTray(); }
     lastRunning = null; playState();
     ro = new ResizeObserver(place); ro.observe(wrap); place();
   }
 
-  /* Layout C: two screens side by side, a key for each and a swipe. */
-  function pages(a) {
-    el.tabs = mk('div', 'pv-tabs'); page = 0;
-    ['Reactor side', 'Steam side'].forEach(function (n, i) { el.tabs.appendChild(btn('pv-key', n, function () { turnTo(i); })); });
-    a.insertBefore(el.tabs, el.bar);
-    var x0 = null, y0 = 0;
-    el.over.addEventListener('touchstart', function (e) { x0 = e.touches.length === 1 ? e.touches[0].clientX : null; y0 = e.touches[0].clientY; }, { passive: true });
-    el.over.addEventListener('touchend', function (e) { if (x0 === null) return; var t = e.changedTouches[0], d = t.clientX - x0; if (Math.abs(d) > 50 && Math.abs(d) > 1.6 * Math.abs(t.clientY - y0)) turnTo(d < 0 ? 1 : 0); x0 = null; }, { passive: true });
-    turnTo(0);
+  /* ------------------------------------------------------------------ the overview (?phone=overview)
+   * Nine readings always stand on the drawing. Every other one keeps its place, hidden, and shows by itself while it matters: the board
+   * colours it as abnormal (the alarm mark on its tile, or the driver's own amber or red), its system is in use, or a step points at its
+   * tile. Once shown it stays for HOLD ms and until it no longer matters. */
+  var ALWAYS = ['imrppeh5hkb', 'imrr1gwi93j', 'imrsgkz4lq0', 'imrpk4pjcpd', 'bdTrefDev', 'ims2jva1ff5', 'imrr4fnxhlc', 'imrr4g29a7c', 'imsgteavgid', 'imsgsup'], HOLD = 60000;
+  function some(id) { return function (s) { var o = typeof id === 'function' ? id(s) : reading(id, s); return !!o && Math.abs(parseFloat(o.text)) > 0; }; }
+  var USED = {
+    injWord: some(injWord), rhrWord: function (s) { return rhrWord(s).text === 'In use'; }, imrmstovyli: some('imrmstovyli'), imsgt6qmdgx: some('imsgt6qmdgx'), imsgunuyvon: some('imsgunuyvon'),
+    adv: function (s) { return WORDS.adv(s).text !== 'Shut'; }, block: function (s) { return WORDS.block(s).text !== 'Open'; }, acc: function (s) { return !!(s.instruments || {}).accumulators_discharging; },
+    surWord: function (s) { var m = (s.instruments || {}).plant_mode; return m === 2 || (m === 3 && some('imrpk4pjcpd')(s)); }   // Mode 2, Startup; or Mode 3 with the control rods coming out
+  };
+  /* 0 normal, 1 amber, 2 red: the board's own answer, by the mark on the tile and then by the hue the driver gave the figure */
+  function badness(q, o) {
+    var m = q.src && /ro-alarm-(caution|alarm)/.exec(q.src.className); if (m) return m[1] === 'alarm' ? 2 : 1;
+    var c = /^#(..)(..)(..)$/.exec((o && o.color) || ''); if (!c) return 0; var r = parseInt(c[1], 16), g = parseInt(c[2], 16), b = parseInt(c[3], 16);
+    return r > 150 && r > g * 1.15 && g > b * 0.9 ? (g < r * 0.55 ? 2 : 1) : 0;
   }
-  function turnTo(i) {
-    closeSheet(); page = i; app().classList.toggle('pv-page2', i === 1);
-    [].forEach.call(el.tabs.children, function (b, n) { b.classList.toggle('pv-here', n === i); b.setAttribute('aria-pressed', String(n === i)); });
+  function pointed(q) { return !!q.src && (/ckl-(step|watch|check)-glow/.test(q.src.className) || !!q.src.querySelector('[class*="-glow"]')); }
+  function valueOf(q, s) { return typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5]); }
+  function home(q) { var k = sheetIds()[MARK[q.key] || q.key]; return screenOf(k) || k; }
+  function reveals(s) {
+    var now = Date.now(), away = [], cover = tray && !open && !panel ? el.sheet.getBoundingClientRect().top : null;
+    READS.forEach(function (q) {
+      if (q.key === 'imsgsup') return;
+      var b = badness(q, valueOf(q, s)); if (b) { q.badAt = now; q.bad = b; } else if (q.badAt && now - q.badAt >= HOLD) q.badAt = q.bad = 0;
+      if (b || (USED[q.key] && USED[q.key](s)) || pointed(q)) q.at = now;
+      var see = ALWAYS.indexOf(q.key) >= 0 || (q.at && now - q.at < HOLD); if (see !== q.see) { q.see = see; q.el.classList.toggle('pv-off', !see); [].forEach.call(el.leads.querySelectorAll('[data-of="' + q.key + '"]'), function (l) { l.classList.toggle('pv-off', !see); }); }
+      if (cover !== null) { if (see && ALWAYS.indexOf(q.key) < 0 && q.el.getBoundingClientRect().bottom > cover) away.push(q); }   // under the tray: running is enough
+      else if (q.bad && home(q) && home(q) !== (comp || open)) away.push(q);
+    });
+    READS.forEach(function (q) {   // a reading the tray cuts through is hidden whole; its marker stands for it
+      var u = cover !== null && q.el.getBoundingClientRect().bottom > cover; if (u === !!q.under) return; q.under = u;
+      [q.el].concat([].slice.call(el.leads.querySelectorAll('[data-of="' + q.key + '"]'))).forEach(function (x) { x.classList.toggle('pv-under', u); });
+    });
+    if (comp) el.compReads.forEach(function (q) { if (q.g != null) { var g = GAUGES[q.g]; put(q.v.firstChild, g.v.textContent); put(q.un, (/^[a-z]/i.test(g.u.textContent) ? ' ' : '') + g.u.textContent); q.v.style.color = g.v.style.color; } });
+    /* on a component's screen, a sheet or a panel: which other component has something abnormal, the worst and newest first */
+    var hid = cover === null && !(comp || open || panel), names = []; if (!hid) { away.sort(function (x, y) { return (y.bad || 0) - (x.bad || 0) || (y.badAt || 0) - (x.badAt || 0); }); away.forEach(function (q) { if (names.indexOf(home(q)) < 0) names.push(home(q)); }); }
+    el.marks.forEach(function (m) {
+      var t = names.length ? (cover === null ? SHEETS[names[0]].title : away[0][1]) + (names.length > 1 ? ' +' + (names.length - 1) : '') : ''; m.hidden = !t || (m === el.trayMark) !== (cover !== null); m.to = names[0]; put(m.firstChild, t); m.classList.toggle('pv-red', !!t && away[0].bad === 2); m.classList.toggle('pv-run', !!t && !away[0].bad);
+    });
+  }
+  /* The control tray (owner, 2026-12-24: "show the whole plant with certain controls so the user can see the affects. Things like gen output, rod
+   * and boron control"): one row of keys over the bottom strip of the drawing, which does not move. The player opens, switches and closes it;
+   * a component's screen, a sheet or a panel stands over it and gives it back. The tiles are the sheets' own. */
+  var TRAY = { turbine: 'Turbine', rods: 'Rods', boron: 'Boron' }, last = 'rods';
+  function buildTray() {
+    var h = mk('div', 'pv-tabs'); el.tabs = {};
+    Object.keys(TRAY).forEach(function (k) { h.appendChild(el.tabs[k] = btn('pv-key', TRAY[k], function () { showTray(k); })); });
+    h.appendChild(btn('pv-key pv-more', 'More', function () { toggle1(tray); }, 'All controls and readings of this part')); h.appendChild(btn('pv-key pv-x', '✕', hideTray, 'Close the controls'));
+    el.sheet.insertBefore(h, el.sheet.firstChild);
+    [['imro8rmka2y', 'Load'], ['bdLoadRate', 'Rate'], ['imrpk6qzjq8', 'Control rods'], ['imrpk8169ds', 'Speed'], ['imrpq29jo7t', 'Boron target']].forEach(function (x) {
+      var w = el.sheet.querySelector('[data-item="' + x[0] + '"]').closest('.pv-row'), l = w.querySelector('.pv-lab'); w.classList.add('pv-t'); if (!l) { l = w.insertBefore(mk('div', 'pv-lab pv-tonly', x[1]), w.firstChild); } w.setAttribute('data-t', x[1]);
+    });
+    var tile = el.sheet.querySelector('[data-item="imrpk6qzjq8"]').closest('.pv-row'), held = null;   // the rod keys: a finger that slides off lets go
+    tile.addEventListener('pointerdown', function (e) { held = e.target.closest('button'); }); tile.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    tile.addEventListener('pointermove', function (e) { if (!held) return; var r = held.getBoundingClientRect(); if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { held = null; release(); } });
+    ['pointerup', 'pointercancel'].forEach(function (n) { tile.addEventListener(n, function () { held = null; }); });
+    el.trayMark = marker(); el.trayMark.classList.add('pv-tmark'); app().appendChild(el.trayMark); if (tray) showTray(tray);
+  }
+  function showTray(k) {
+    if (tray !== k) release(); tray = last = k; Object.keys(sheets).forEach(function (n) { sheets[n].el.hidden = n !== k; }); el.sheet.classList.add('on', 'pv-tray');
+    Object.keys(TRAY).forEach(function (n) { el.tabs[n].classList.toggle('pv-here', n === k); el.tabs[n].setAttribute('aria-pressed', String(n === k)); }); el.ctl.classList.add('pv-here');
+  }
+  function hideTray() { release(); tray = null; el.sheet.classList.remove('on', 'pv-tray'); el.ctl.classList.remove('pv-here'); if (RD.PwrBoard.lastSnapshot()) reveals(RD.PwrBoard.lastSnapshot()); }
+  function marker() { var m = btn('pv-key pv-mark', ' ', function () { var k = m.to; setPanel(null); closeSheet(); if (screenOf(k)) openComp(screenOf(k)); else openSheet(k); }); m.hidden = true; el.marks.push(m); return m; }
+
+  /* A component's own screen: the drawing itself is enlarged on that part and everything else on it is hidden, so the art, its water and its
+   * moving parts are the board's. Its readings stand round it; its keys are the sheet's, below. Built for the pressurizer. */
+  function screenOf(k) { return lay && lay.screens && lay.screens[k] ? lay.screens[k].name : null; }
+  function buildComp() {
+    el.marks = []; el.sheet.querySelector('.pv-shead').insertBefore(marker(), el.sheet.querySelector('.pv-shead .pv-key')); el.panelHead.insertBefore(marker(), el.panelHead.lastChild);
+    var c = lay.screens.pressurizer; el.comp = mk('div', 'pv-comp'); el.comp.hidden = true;
+    var h = mk('div', 'pv-chead'); h.appendChild(btn('pv-key pv-back', '‹ Plant', function () { closeSheet(); })); h.appendChild(mk('b', '', 'Pressurizer')); h.appendChild(marker()); el.comp.appendChild(h);
+    var NS = 'http://www.w3.org/2000/svg'; el.compLeads = document.createElementNS(NS, 'svg'); el.compLeads.setAttribute('class', 'pv-leads'); el.comp.appendChild(el.compLeads);
+    el.compReads = c.reads.map(function (d) {
+      var q = [WORDS[d.id] || d.id, d.name, 0, 0, '', d.how || '']; q.key = d.id; q.d = d; if (d.gauge) GAUGES.forEach(function (g, i) { if (g[0] === d.gauge) q.g = i; });
+      q.src = el.sheet.querySelector('[data-item="' + (MARK[d.id] || d.id) + '"]'); q.el = mk('div', 'pv-read pv-s' + (d.side === 'l' ? ' pv-r' : '')); q.el.setAttribute('data-of', 'c-' + d.id); q.el.appendChild(mk('i', '', d.name)); q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.un = document.createTextNode(''); q.v.appendChild(mk('u')).appendChild(q.un); q.el.appendChild(q.v); el.comp.appendChild(q.el);
+      el.compLeads.appendChild(document.createElementNS(NS, 'polyline')); el.compLeads.appendChild(document.createElementNS(NS, 'circle')); return q;
+    });
+    app().appendChild(el.comp);
+    /* the relief valves' keys join the pressurizer's; each row says what it works */
+    var g = sheets.pressurizer.el, two = mk('div', 'pv-two');
+    [['imrsg8b7b9o', 'Pressure setting'], ['imro969lnex', 'Heaters'], ['imro96mj15p', 'Heaters by hand'], ['imro8zestdm', 'Spray'], ['imro929i738', 'Spray by hand']].forEach(function (x) { row(x[0], x[1], g); });
+    row('bdVlvPorv', 'Relief valve', two); row('bdVlvBlock', 'Block valve', two); g.appendChild(two);
+    function row(id, name, to) { var r = el.sheet.querySelector('[data-item="' + id + '"]').closest('.pv-row'), l = r.querySelector('.pv-lab') || r.insertBefore(mk('div', 'pv-lab'), r.firstChild); l.textContent = name; r.classList.add('pv-ctl'); to.appendChild(r); }
+  }
+  function openComp(k) {
+    setPanel(null); openSheet(k); comp = k; app().classList.add('pv-incomp'); el.comp.hidden = false; var c = lay.screens[k], st = document.querySelector('.pwr-board-stage');
+    [].forEach.call(st.querySelectorAll('[data-item],[data-pipe]'), function (e) { e.classList.toggle('pv-keep', c.keep.indexOf(e.getAttribute('data-item') || e.getAttribute('data-pipe')) >= 0); });
+    placeComp(); if (RD.PwrBoard.lastSnapshot()) tick(RD.PwrBoard.lastSnapshot());
+  }
+  function shutComp() {
+    comp = null; app().classList.remove('pv-incomp'); el.comp.hidden = true; el.sheet.style.top = ''; var w = document.querySelector('.pwr-board-wrap'); w.style.transform = w.style.clipPath = w.style.transformOrigin = '';
+  }
+  function placeComp() {
+    var wrap = document.querySelector('.pwr-board-wrap'), c = lay.screens[comp], w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h), ox = (w - BOUNDS.w * k) / 2, oy = (h - BOUNDS.h * k) / 2;
+    wrap.style.transform = ''; var top = wrap.getBoundingClientRect().top, B = c.box, ctl = 6 * 50 + 14, H = Math.max(230, h - 48 - ctl), z = Math.min((H - 12) / (B[3] * k), w * 0.42 / (B[2] * k)), y0 = 48 + (H - B[3] * k * z) / 2, x0 = (w - B[2] * k * z) / 2;
+    function X(x) { return x0 + (x - B[0]) * k * z; } function Y(y) { return y0 + (y - B[1]) * k * z; }
+    var l = ox + B[0] * k, t = oy + B[1] * k; wrap.style.transformOrigin = '0 0'; wrap.style.transform = 'translate(' + (x0 - l * z).toFixed(1) + 'px,' + (y0 - t * z).toFixed(1) + 'px) scale(' + z.toFixed(4) + ')';
+    wrap.style.clipPath = 'inset(' + t.toFixed(1) + 'px ' + (w - l - B[2] * k).toFixed(1) + 'px ' + (h - t - B[3] * k).toFixed(1) + 'px ' + l.toFixed(1) + 'px)';
+    el.comp.style.top = top + 'px'; el.comp.style.height = (48 + H) + 'px'; el.sheet.style.top = (top + 48 + H) + 'px';
+    /* readings down each side beside their parts, never closer than one reading's height */
+    ['l', 'r'].forEach(function (side) {
+      var L = el.compReads.filter(function (q) { return q.d.side === side; }), step = Math.min(44, (H - 8) / L.length), y = 50;
+      var Q = L.map(function (q) { return Y(q.d.to[1]) - 9; }); for (var i = 0; i < Q.length; i++) { Q[i] = Math.max(Q[i], i ? Q[i - 1] + step : y); } for (i = Q.length - 1; i >= 0; i--) Q[i] = Math.min(Q[i], (i === Q.length - 1 ? 48 + H - 34 : Q[i + 1] - step));
+      L.forEach(function (q, i) {
+        var x = side === 'l' ? x0 - 22 : x0 + B[2] * k * z + 22, n = el.compReads.indexOf(q), ly = Q[i] + 8, sx = side === 'l' ? x + 3 : x - 3, bend = side === 'l' ? x + 14 : x - 14;
+        q.el.style.left = x.toFixed(1) + 'px'; q.el.style.top = Q[i].toFixed(1) + 'px';
+        var via = (q.d.via || []).map(function (v) { return [X(v[0]), Y(v[1])]; }), pts = [[sx, ly], [bend, ly]].concat(via, [[X(q.d.to[0]), Y(q.d.to[1])]]), ch = el.compLeads.childNodes;
+        ch[2 * n].setAttribute('points', pts.map(function (p) { return p[0].toFixed(1) + ',' + p[1].toFixed(1); }).join(' ')); ch[2 * n + 1].setAttribute('cx', pts[pts.length - 1][0]); ch[2 * n + 1].setAttribute('cy', pts[pts.length - 1][1]); ch[2 * n + 1].setAttribute('r', 2.5);
+      });
+    });
   }
 
   function buildSheets() {
@@ -409,13 +517,15 @@
       var zw = Math.max(44, z[4] * k), zh = Math.max(44, z[5] * k);
       at(z.el, z[2] - (zw / k - z[4]) / 2, z[3] - (zh / k - z[5]) / 2); z.el.style.width = zw.toFixed(1) + 'px'; z.el.style.height = zh.toFixed(1) + 'px';
     });
-    if (lay && lay.gaugeAt) GAUGES.forEach(function (g) { var q = lay.gaugeAt[g[0]]; at(g.el, q[0], q[1]); g.el.style.width = (q[2] * k).toFixed(1) + 'px'; });
-    if (open) reveal();
+    if (comp) placeComp(); else if (open) reveal(); else if (lay) refit(w, h);
   }
 
   /* ------------------------------------------------------------------ sheets and panels */
-  function toggleSheet(k, from) { if (open === k) closeSheet(); else openSheet(k, from); }
+  function toggleSheet(k, from) { if (over && TRAY[k] && !open) return showTray(k); if (over && screenOf(k)) return comp === screenOf(k) ? closeSheet() : openComp(screenOf(k)); toggle1(k, from); }
+  function toggle1(k, from) { if (open === k) closeSheet(); else openSheet(k, from); }
   function openSheet(k, from) {
+    if (comp) closeSheet();
+    el.sheet.classList.remove('pv-tray');
     var s = sheets[k]; if (!s) return;
     setPanel(null);
     Object.keys(sheets).forEach(function (n) { sheets[n].el.hidden = n !== k; });
@@ -437,7 +547,8 @@
     wrap.style.transform = y > 0 ? 'translateY(' + (-y).toFixed(0) + 'px)' : '';
   }
   function closeSheet() {
-    if (!open) return; open = null; from0 = null; el.sheet.classList.remove('on');
+    if (comp) shutComp();
+    if (!open) return; open = null; from0 = null; el.sheet.classList.remove('on'); if (tray) showTray(tray);
     var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = '';
   }
   var PANELS = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
@@ -493,7 +604,7 @@
     if (left0) { left0 = false; if (hook.guided()) hook.showGuide(); }
     if (moved) return;
     if (!on || !el.over) return;
-    READS.forEach(function (q) { if (q.key === 'imsgsup') return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
+    READS.concat(comp ? el.compReads : []).forEach(function (q) { if (q.key === 'imsgsup' || q.g != null) return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
     LINES.forEach(function (l) { var o = reading(l[0], s), run = !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
     GAUGES.forEach(function (g) {
@@ -505,6 +616,7 @@
       var run = t[3](s); if (t.on !== run) { t.el.classList.toggle('on', run); t.on = run; }
       if (run && t.v) put(t.v.firstChild, word(reading(t[4], s)));
     });
+    if (over) reveals(s);
     clock();
     var act = 0, fresh = 0; (s.alarms || []).forEach(function (a) { if (a.state !== 'clear') act++; if (a.state === 'active_unacknowledged') fresh++; });
     put(el.alarms.firstChild, 'Alarms ' + act);
@@ -519,10 +631,11 @@
     window.addEventListener('resize', check); window.addEventListener('orientationchange', check);
     /* a rod button held while the page goes away never gets its finger-up */
     window.addEventListener('pagehide', function () { if (on) release(); }); document.addEventListener('touchcancel', function () { if (on) release(); });
+    window.addEventListener('blur', function () { if (on) release(); });
     document.addEventListener('visibilitychange', function () { if (on && document.hidden) release(); });
     if (prepared && wanted() !== on) hook.rebuild();
   }
 
   RD.PhoneView = { init: init, prepare: prepare, mounted: mounted, tick: tick, active: function () { return on; },
-    homes: homes, open: function () { return open; }, openSheet: openSheet, turnTo: function (i) { if (el.tabs) turnTo(i); }, layout: function () { return lay; }, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
+    homes: homes, open: function () { return open; }, openSheet: openSheet, layout: function () { return lay; }, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
 })();
