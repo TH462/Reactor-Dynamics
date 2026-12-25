@@ -54,6 +54,7 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   simple: ['others', AP, "return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard;", "return ui.plant === 'pwr';"],
   text: ['guided', PV, 'left0 = !on && (left0 || was);', 'left0 = false;'],
   top: ['guided', AP, "$('instrLog').scrollTop = 0; },", '; },', 'text'],
+  textsize: ['bigtext', PC, '  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;', '  '],
   wideset: ['others', PV, "var OLD = '(max-width: 700px) and (pointer: coarse)'", "var OLD = '(pointer: coarse)'", 'desktop'],
   desktop: ['others', PV, "if (!window.matchMedia('(max-width: 700px)').matches) return false;", '']
 };
@@ -302,6 +303,13 @@ function same() {   // the phone's figures against the board's own tiles and dri
         }, W[b]); n += r.n; bad = bad.concat(r.bad.map(function (x) { return W[b] + ' ' + S[i][0] + ': ' + x; })); await p.context().close();
       }
       ok('windows', n > 60 && !bad.length, 'five windows at two sizes fill the screen, ' + n + ' keys at least 44 px high, no zoom on typing, the open chapter in sight: ' + (bad.slice(0, 5).join('; ') || 'all'));
+    },
+    bigtext: async function () {   // the browser's own text size: at 120 % the owner's phone cut the cards' words off (2026-12-24)
+      var p = await open(430, 713, true);
+      var f = function () { return p.evaluate(function () { return [].map.call(document.querySelectorAll('.pv-read, .pv-card b, .pv-card i, .pv-g b, .pv-g i'), function (e) { return parseFloat(getComputedStyle(e).fontSize); }); }); };
+      var a = await f(); await p.evaluate(function () { document.body.style.webkitTextSizeAdjust = '120%'; }); await p.W(400); var b = await f(), grew = a.filter(function (x, i) { return b[i] > x + 0.1; }).length;
+      var cut = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.pv-card, .pv-g'), function (c) { return c.scrollWidth > c.clientWidth + 1; }).map(function (c) { return c.textContent; }); });
+      ok('bigtext', a.length > 40 && !grew && !cut.length, 'a browser text size of 120 % leaves the diagram as drawn: ' + a.length + ' texts, ' + grew + ' grew, cut off: ' + (cut.join(', ') || 'none'));
     },
     names: async function () {
       var bad = [], n = 0, all = 0, S = [[360, 640], [393, 760]];
