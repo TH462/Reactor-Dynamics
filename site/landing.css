@@ -16,7 +16,7 @@
 .intro .btn { margin-top: 18px; }
 .alt { margin-top: 6px; font: 500 15px/44px var(--sans); }
 .alt a, .legs-go a { display: inline-block; }
-.phone-note { margin: 10px 0 0; padding: 10px 12px 0; border: 1px solid #5A4520; background: #1C160B; color: #E8D3A4; font-size: 14.5px; line-height: 1.45; }
+.phone-note { margin: 18px 0 0; padding: 10px 12px 0; border: 1px solid #5A4520; background: #1C160B; color: #E8D3A4; font-size: 14.5px; line-height: 1.45; }
 .phone-note a { color: #F0C469; text-decoration: underline; display: block; line-height: 44px; }
 .ann { margin-top: 22px; display: grid; grid-template-columns: repeat(3, auto); gap: 6px; width: max-content; max-width: 100%; }
 .tile { font: 500 10.5px/1.25 var(--mono); letter-spacing: 1px; text-transform: uppercase; padding: 7px 10px; border: 1px solid var(--border); background: var(--bg-panel); color: var(--muted); text-align: center; }
