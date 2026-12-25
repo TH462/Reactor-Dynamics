@@ -37,15 +37,10 @@ export const WALKTHROUGH_STEPS = {
  ],
  "pwr_raise_power": [
   "Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.",
-  "Make sure the turbine is running and taking steam.",
-  "Start lowering the boron. It does most of the work of raising power; the rods do the rest.",
-  "Raise the load to 15 MW. ΔREF shows how far the water is above (+) or below (−) target.",
-  "Raise the load to 30 MW. ΔREF falls to −11 to −22 °F and is back within 9 plant-minutes.",
-  "Raise the load to 50 MW. ΔREF falls again, to between −11 and −26 °F, then comes back.",
-  "Lower the boron first, then raise the load to 75 MW. ΔREF falls less this time.",
-  "Raise the load to 90 MW. ΔREF falls to about −20 °F, then comes back.",
-  "Raise the load to 100 MW. First warm the water to ΔREF +7.0 °F: the last 5 MW cools it.",
-  "Stay at full power for 5 plant-minutes. Keep ΔREF near zero."
+  "Lower the boron first. It does most of the work of raising power, but it takes time to act.",
+  "Raise the load to 100 MW. It climbs 2 MW a plant-minute, and the reactor follows.",
+  "Keep ΔREF between −5.0 and +7.0 °F while the turbine climbs to 90 MW.",
+  "Hold full power for 5 plant-minutes. Keep ΔREF between −5.0 and +5.0 °F."
  ],
  "pwr_hold_power": [
   "Xenon, a gas that absorbs neutrons, is building up. Lower the boron to stay ahead of it.",
