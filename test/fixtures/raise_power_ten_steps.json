@@ -1,0 +1,1996 @@
+{
+ "frozen": "Raise Power as it stood at c06fad4e (ten steps), for run_ckl_short.js and run_checklist_pwr2.js: the counting, the waiting and the turn of a rule are tested on it. Not the shipped card.",
+ "id": "pwr_raise_power",
+ "category": "power",
+ "title": "Mode 1, At Power — power ascension to 100 %",
+ "from": "low_power",
+ "precond": [
+  {
+   "p": "power_pct",
+   "op": ">",
+   "v": 9,
+   "text": "Reactor at power: REACTOR POWER above 9 %"
+  },
+  {
+   "p": "mwe_output",
+   "op": ">",
+   "v": 5,
+   "text": "Turbine running: OUTPUT above 5 MW"
+  },
+  {
+   "p": "control_bank_steps",
+   "op": "<",
+   "v": 600,
+   "text": "CONTROL ROD POSITION below 600 of 627: this walkthrough follows Startup Part 2, not a power preset"
+  }
+ ],
+ "steps": [
+  {
+   "text": "Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.",
+   "do": [
+    {
+     "t": "Check REACTOR POWER reads about 10 %.",
+     "rows": [
+      0
+     ]
+    },
+    {
+     "t": "Check AUTO is lit on the SG FEED card.",
+     "rows": [
+      1
+     ]
+    },
+    {
+     "t": "Press TRIP BLOCKS. Check the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED.",
+     "rows": [
+      2,
+      3
+     ]
+    },
+    {
+     "t": "Press TRIP BLOCKS again to close the panel.",
+     "rows": [
+      3
+     ]
+    }
+   ],
+   "past": {
+    "p": "power_pct",
+    "op": ">",
+    "v": 40
+   },
+   "wait_speed": 1,
+   "speed_text": true,
+   "accs": [
+    {
+     "p": "plant_mode",
+     "op": "~",
+     "v": 1,
+     "tol": 0.1,
+     "hl_watch": [
+      "Reactor Power"
+     ],
+     "tick": "Mode 1, At Power: REACTOR POWER above 5 %",
+     "label": "Plant in Mode 1, At Power"
+    },
+    {
+     "p": "feed_coupled",
+     "op": ">",
+     "v": 0,
+     "hl_watch": [
+      "SG Feed AUTO"
+     ],
+     "tick": "SG FEED AUTO lit",
+     "label": "SG FEED AUTO lit"
+    },
+    {
+     "p": "ir_high_blocked",
+     "op": ">",
+     "v": 0,
+     "hl_watch": [
+      "Trip Blocks"
+     ],
+     "tick": "IR HIGH FLUX reads BLOCKED",
+     "label": "IR HIGH FLUX reads BLOCKED"
+    },
+    {
+     "cont": true,
+     "p": "pr_low_setpoint_blocked",
+     "op": ">",
+     "v": 0,
+     "tick": "PR HIGH (LOW SETPT) reads BLOCKED",
+     "label": "PR HIGH (LOW SETPT) reads BLOCKED"
+    }
+   ]
+  },
+  {
+   "text": "Make sure the turbine is running and taking steam.",
+   "do": [
+    {
+     "t": "Check LATCH is lit (TURBINE-GENERATOR card).",
+     "rows": [
+      0
+     ]
+    },
+    {
+     "t": "The card reads TRIP. Press LATCH.",
+     "rows": [
+      0
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "turbine_tripped",
+       "op": ">",
+       "v": 0
+      },
+      {
+       "p": "scrammed",
+       "op": "<",
+       "v": 1
+      }
+     ]
+    },
+    {
+     "t": "Check OUTPUT reads 8 MW or more.",
+     "rows": [
+      1
+     ]
+    },
+    {
+     "t": "LOAD does not read 10. Type 10 in LOAD and press Enter.",
+     "rows": [
+      1
+     ],
+     "fix": true,
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 10,
+      "tol": 0.5
+     }
+    }
+   ],
+   "cmd": {
+    "action": "latch_turbine"
+   },
+   "hold": 240,
+   "wait_hint": false,
+   "note": "LATCH does not work while the cause of the trip remains. The card names the cause.",
+   "wait_speed": 1,
+   "speed_text": true,
+   "accs": [
+    {
+     "p": "turbine_tripped",
+     "op": "<",
+     "v": 1,
+     "hl": [
+      "Turbine — Latch"
+     ],
+     "tick": "LATCH lit, TRIP not lit",
+     "label": "Turbine latched, TRIP not lit"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 7.5,
+     "hl": [
+      "Load Setpoint"
+     ],
+     "hl_watch": [
+      "Generator Output"
+     ],
+     "tick": "OUTPUT 8 MW or more",
+     "label": "OUTPUT 8 MW or more"
+    }
+   ]
+  },
+  {
+   "text": "Start lowering the boron. It does most of the work of raising power; the rods do the rest.",
+   "do": [
+    {
+     "t": "Type 855 in the BORON box (marked 0-2500 ppm) and press Enter.",
+     "rows": [
+      0
+     ]
+    }
+   ],
+   "cmd": {
+    "action": "set_auto_setpoint",
+    "channel_id": "boron_conc",
+    "value": 855
+   },
+   "hold": 30,
+   "note": "BORON CHEM starts near 920 ppm and falls while you do the next steps, so there is nothing to wait for here.",
+   "wait_speed": 1,
+   "speed_text": true,
+   "accs": [
+    {
+     "cmd": {
+      "action": "set_auto_setpoint",
+      "channel_id": "boron_conc",
+      "value": 855
+     },
+     "p": "boron_target_ppm",
+     "op": "~",
+     "v": 855,
+     "tol": 0.5,
+     "exact": true,
+     "hl": [
+      "Boron Target"
+     ],
+     "hl_watch": [
+      "Boron Status",
+      "Boron Concentration"
+     ],
+     "tick": "BORON number reads 855 ppm",
+     "label": "BORON target reads 855 ppm"
+    }
+   ]
+  },
+  {
+   "text": "Raise the load to 15 MW. ΔREF shows how far the water is above (+) or below (−) target.",
+   "do": [
+    {
+     "t": "The TURBINE-GENERATOR card reads TRIP. Press LATCH.",
+     "rows": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "turbine_tripped",
+       "op": ">",
+       "v": 0
+      },
+      {
+       "p": "scrammed",
+       "op": "<",
+       "v": 1
+      }
+     ]
+    },
+    {
+     "t": "RATE reads above 5. Type 5 in RATE and press Enter.",
+     "rows": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "fix": true,
+     "until": {
+      "p": "load_rate_mwe_min",
+      "op": "<",
+      "v": 5.01
+     }
+    },
+    {
+     "t": "ΔREF is above +1.5. Tap INSERT once for each degree above 0, at most 8.",
+     "deg": 0,
+     "wait_s": 60,
+     "rows": [
+      1
+     ],
+     "fix": true,
+     "when": {
+      "p": "tavg_tref_dev_c",
+      "op": ">",
+      "v": 0.861
+     },
+     "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "LOAD reads above 15. Type 10 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1
+     ],
+     "fix": true,
+     "when": {
+      "p": "load_cmd_mwe",
+      "op": ">",
+      "v": 15.5
+     }
+    },
+    {
+     "t": "ΔREF is below −1.5. Wait for it to rise: the falling boron warms the water.",
+     "rows": [
+      1
+     ],
+     "fix": true,
+     "when": {
+      "p": "tavg_tref_dev_c",
+      "op": "<",
+      "v": -0.861
+     }
+    },
+    {
+     "t": "Type 15 in LOAD and press Enter.",
+     "rows": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 15,
+      "tol": 0.5
+     }
+    },
+    {
+     "t": "Do not move the rods until ΔREF stops falling.",
+     "rows": [
+      3,
+      4,
+      5
+     ],
+     "until": {
+      "turn": true,
+      "latch": true
+     }
+    },
+    {
+     "t": "If ΔREF is below −1.5 and no longer falling, tap WITHDRAW (CONTROL column).",
+     "deg": 0,
+     "turn": true,
+     "rows": [
+      5
+     ],
+     "when": {
+      "p": "tavg_tref_dev_c",
+      "op": "<",
+      "v": -0.861
+     },
+     "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "If ΔREF is above +5.0, tap INSERT.",
+     "deg": 0,
+     "rows": [
+      5
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": ">",
+       "v": 2.805
+      },
+      {
+       "p": "turbine_tripped",
+       "op": "<",
+       "v": 1
+      }
+     ],
+     "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "Tap once for each degree from 0 (−3.2: 3 taps), at most 8. If neither is true, leave the rods alone.",
+     "wait_s": 60,
+     "rows": [
+      5
+     ],
+     "pace": true
+    },
+    {
+     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
+     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "rows": [
+      3,
+      4,
+      5
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "letdown_open_lit",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "pzr_level_pct",
+       "op": ">",
+       "v": 20.5
+      }
+     ]
+    }
+   ],
+   "rules": "Once ΔREF stops falling:",
+   "alarm": "An alarm for low pressurizer pressure is normal here.",
+   "more_if": [
+    {
+     "p": "ir_high_blocked",
+     "op": "<",
+     "v": 0.5,
+     "say": "If IR HIGH FLUX is not blocked, block it again once REACTOR POWER reads 9 % or more: press TRIP BLOCKS, then BLOCK on its row."
+    },
+    {
+     "p": "pr_low_setpoint_blocked",
+     "op": "<",
+     "v": 0.5,
+     "say": "If PR HIGH (LOW SETPT) is not blocked, block it again once REACTOR POWER reads 9 % or more: press TRIP BLOCKS, then BLOCK on its row."
+    }
+   ],
+   "wait_first": true,
+   "predicts_alarms": [
+    "pzr_pressure_low"
+   ],
+   "expect_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "trend": [
+    "tavg",
+    "tref",
+    "mwe",
+    "power"
+   ],
+   "window": 900,
+   "pair": [
+    "tavg",
+    "tref"
+   ],
+   "cmd": {
+    "action": "set_load_target",
+    "mwe": 15
+   },
+   "hold": 1500,
+   "wait_hint": false,
+   "accs_ordered": true,
+   "accs": [
+    {
+     "p": "load_rate_mwe_min",
+     "op": "<",
+     "v": 5.01,
+     "latch": false,
+     "hl": [
+      "Load Rate"
+     ],
+     "tick": "RATE 5 MW/min or less",
+     "keep": true,
+     "note": "At low power, a faster rate can empty the pressurizer.",
+     "wait_speed": 1,
+     "label": "RATE 5 MW/min or less"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "~",
+     "v": 0,
+     "tol": 0.861,
+     "latch": true,
+     "overtaken": {
+      "p": "load_target_mwe",
+      "op": ">=",
+      "v": 10.5,
+      "label": "LOAD was already raised"
+     },
+     "hl": [
+      "Insert"
+     ],
+     "hl_when": {
+      "p": "tavg_tref_dev_c",
+      "op": ">",
+      "v": 0.556
+     },
+     "hl_watch": [
+      "ΔREF",
+      "Boron Concentration"
+     ],
+     "tick": "ΔREF within ±1.5 °F",
+     "note": "ΔREF is how far AVG COOLANT TEMPERATURE is from its target. If it is below −1.5 before you raise the load, wait: the falling boron warms the water in about 5 plant-minutes.",
+     "wait_speed": 10,
+     "label": "ΔREF within ±1.5 °F"
+    },
+    {
+     "cmd": {
+      "action": "set_load_target",
+      "mwe": 15
+     },
+     "hl": [
+      "Load Setpoint"
+     ],
+     "tick": "LOAD set to 15 MW",
+     "wait_speed": 1,
+     "label": "LOAD set to 15 MW"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 14.5,
+     "hl_watch": [
+      "Generator Output",
+      "Tavg"
+     ],
+     "tick": "OUTPUT 15 MW",
+     "note": "You may see an alarm here: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal.",
+     "wait_speed": 10,
+     "label": "OUTPUT 15 MW"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "moves",
+     "dir": "down",
+     "v": 1.111,
+     "window": 90,
+     "with": {
+      "p": "load_target_mwe",
+      "op": ">=",
+      "v": 10.5
+     },
+     "hl_watch": [
+      "Tavg"
+     ],
+     "tick": "ΔREF fell 2 °F after LOAD rose",
+     "note": "The target temperature rises with the load, and the water takes time to catch up.",
+     "wait_speed": 5,
+     "overtaken": {
+      "p": "tavg_tref_dev_c",
+      "op": ">=",
+      "v": 4.444,
+      "label": "the rods moved before the load, so AVG COOLANT TEMPERATURE was above its target instead of below it"
+     },
+     "label": "ΔREF fell 2 °F after LOAD rose"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "~",
+     "v": 0.972,
+     "tol": 1.833,
+     "hold_s": 30,
+     "latch": true,
+     "overtaken": {
+      "p": "load_target_mwe",
+      "op": ">=",
+      "v": 15.5,
+      "label": "LOAD was already set past 15 MW"
+     },
+     "hl": [
+      "Withdraw",
+      "Insert"
+     ],
+     "hl_watch": [
+      "ΔREF"
+     ],
+     "tick": "ΔREF −1.5 to +5.0 °F for half a plant-minute",
+     "note": "This usually takes 2 to 4 plant-minutes. Go on even if ΔREF is still rising, because the next LOAD increase uses that heat. If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F.",
+     "wait_speed": 5,
+     "label": "ΔREF between −1.5 and +5.0 °F for half a plant-minute"
+    }
+   ]
+  },
+  {
+   "text": "Raise the load to 30 MW. ΔREF falls to −11 to −22 °F and is back within 9 plant-minutes.",
+   "do": [
+    {
+     "t": "The TURBINE-GENERATOR card reads TRIP. Press LATCH.",
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "turbine_tripped",
+       "op": ">",
+       "v": 0
+      },
+      {
+       "p": "scrammed",
+       "op": "<",
+       "v": 1
+      }
+     ]
+    },
+    {
+     "t": "Type 30 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 30,
+      "tol": 0.5
+     }
+    },
+    {
+     "t": "If ΔREF is below −1.5, tap WITHDRAW, even while it falls.",
+     "deg": 0,
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": -0.861
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "~",
+       "v": 30,
+       "tol": 0.5
+      }
+     ],
+     "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "deg": 0,
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": ">",
+       "v": 2.805
+      },
+      {
+       "p": "load_walk_mwe",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "turbine_tripped",
+       "op": "<",
+       "v": 1
+      }
+     ],
+     "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.",
+     "wait_s": 60,
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pace": true
+    },
+    {
+     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
+     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "letdown_open_lit",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "pzr_level_pct",
+       "op": ">",
+       "v": 20.5
+      }
+     ]
+    }
+   ],
+   "rules": "Once LOAD reads 30:",
+   "alarm": "Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.",
+   "predicts_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high",
+    "sg_press_high"
+   ],
+   "expect_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "trend": [
+    "tavg",
+    "tref",
+    "mwe",
+    "power"
+   ],
+   "window": 900,
+   "pair": [
+    "tavg",
+    "tref"
+   ],
+   "cmd": {
+    "action": "set_load_target",
+    "mwe": 30
+   },
+   "hold": 1400,
+   "wait_hint": false,
+   "accs_ordered": true,
+   "accs": [
+    {
+     "cmd": {
+      "action": "set_load_target",
+      "mwe": 30
+     },
+     "p": "load_target_mwe",
+     "op": ">=",
+     "v": 15.5,
+     "hl": [
+      "Load Setpoint"
+     ],
+     "tick": "LOAD set to 30 MW",
+     "wait_speed": 1,
+     "label": "LOAD set to 30 MW"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 29.5,
+     "hl_watch": [
+      "Generator Output",
+      "Tavg"
+     ],
+     "tick": "OUTPUT 30 MW",
+     "note": "You may see an alarm here: Pressurizer Pressure Low. This is normal. One plant-minute is 6 seconds at 10×.",
+     "wait_speed": 10,
+     "label": "OUTPUT 30 MW"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "~",
+     "v": 0.972,
+     "tol": 1.833,
+     "hold_s": 30,
+     "latch": true,
+     "hl": [
+      "Withdraw",
+      "Insert"
+     ],
+     "hl_watch": [
+      "ΔREF",
+      "Reactor Power"
+     ],
+     "tick": "ΔREF −1.5 to +5.0 °F for half a plant-minute",
+     "note": "If you stop here, press ⏸ (Pause), or keep tapping INSERT whenever ΔREF reads above +5.0 °F. In every stage, keep AVG COOLANT TEMPERATURE under 590 °F, because high temperature trips the reactor. You may see two alarms: Heatup Rate High, and Steam Generator Pressure High until the ATMOS DUMP opens near 1055 psi. This is normal, and they clear by themselves.",
+     "wait_speed": 5,
+     "label": "ΔREF between −1.5 and +5.0 °F for half a plant-minute"
+    },
+    {
+     "cont": true,
+     "p": "power_pct",
+     "op": ">",
+     "v": 28,
+     "tick": "REACTOR POWER near 30 %",
+     "label": "REACTOR POWER near 30 %"
+    },
+    {
+     "cont": true,
+     "p": "tavg_c",
+     "op": "~",
+     "v": 294.75,
+     "tol": 7.25,
+     "latch": true,
+     "tick": "AVG COOLANT TEMPERATURE between 550 and 576 °F",
+     "label": "AVG COOLANT TEMPERATURE still between 550 and 576 °F"
+    }
+   ]
+  },
+  {
+   "text": "Raise the load to 50 MW. ΔREF falls again, to between −6 and −19 °F, then comes back.",
+   "do": [
+    {
+     "t": "The TURBINE-GENERATOR card reads TRIP. Press LATCH.",
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "turbine_tripped",
+       "op": ">",
+       "v": 0
+      },
+      {
+       "p": "scrammed",
+       "op": "<",
+       "v": 1
+      }
+     ]
+    },
+    {
+     "t": "Type 50 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1,
+      2,
+      3,
+      4
+     ],
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 50,
+      "tol": 0.5
+     }
+    },
+    {
+     "t": "If ΔREF is below −1.5, tap WITHDRAW, even while it falls.",
+     "deg": 0,
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": -0.861
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "~",
+       "v": 50,
+       "tol": 0.5
+      }
+     ],
+     "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "deg": 0,
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": ">",
+       "v": 2.805
+      },
+      {
+       "p": "load_walk_mwe",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "turbine_tripped",
+       "op": "<",
+       "v": 1
+      }
+     ],
+     "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.",
+     "wait_s": 60,
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "pace": true
+    },
+    {
+     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
+     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "rows": [
+      1,
+      2,
+      3,
+      4
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "letdown_open_lit",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "pzr_level_pct",
+       "op": ">",
+       "v": 20.5
+      }
+     ]
+    }
+   ],
+   "rules": "Once LOAD reads 50:",
+   "alarm": "Alarms for low pressurizer pressure, high heatup rate or high steam generator pressure are normal here.",
+   "predicts_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high",
+    "sg_press_high"
+   ],
+   "cmd": {
+    "action": "set_load_target",
+    "mwe": 50
+   },
+   "hold": 900,
+   "wait_hint": false,
+   "expect_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "accs_ordered": true,
+   "accs": [
+    {
+     "cmd": {
+      "action": "set_load_target",
+      "mwe": 50
+     },
+     "hl": [
+      "Load Setpoint"
+     ],
+     "tick": "LOAD set to 50 MW",
+     "wait_speed": 1,
+     "label": "LOAD set to 50 MW"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 49.5,
+     "hl_watch": [
+      "Generator Output",
+      "Tavg"
+     ],
+     "tick": "OUTPUT 50 MW",
+     "note": "ΔREF falls because the target temperature rises with the turbine's load. With the clock running and no one at the rods, the reactor can trip.",
+     "wait_speed": 10,
+     "label": "OUTPUT 50 MW"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "~",
+     "v": 0.972,
+     "tol": 1.833,
+     "hold_s": 30,
+     "latch": true,
+     "hl": [
+      "Withdraw",
+      "Insert"
+     ],
+     "hl_watch": [
+      "ΔREF",
+      "Reactor Power"
+     ],
+     "tick": "ΔREF −1.5 to +5.0 °F for half a plant-minute",
+     "note": "If letdown stays shut, the warming water fills the pressurizer and trips the reactor. If you stay, tap INSERT whenever ΔREF reads above +5.0 °F. You may see three alarms: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Heatup Rate High as the water warms back up, and Steam Generator Pressure High if the water is still warm from the last LOAD increase. This is normal, and each one clears by itself.",
+     "wait_speed": 5,
+     "label": "ΔREF between −1.5 and +5.0 °F for half a plant-minute"
+    },
+    {
+     "cont": true,
+     "p": "power_pct",
+     "op": ">",
+     "v": 47,
+     "tick": "REACTOR POWER near 50 %",
+     "label": "REACTOR POWER near 50 %"
+    },
+    {
+     "cont": true,
+     "p": "tavg_c",
+     "op": "~",
+     "v": 297,
+     "tol": 9,
+     "latch": true,
+     "tick": "AVG COOLANT TEMPERATURE between 550 and 583 °F",
+     "label": "AVG COOLANT TEMPERATURE still between 550 and 583 °F"
+    }
+   ]
+  },
+  {
+   "text": "Lower the boron first, then raise the load to 75 MW.",
+   "do": [
+    {
+     "t": "The TURBINE-GENERATOR card reads TRIP. Press LATCH.",
+     "rows": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "turbine_tripped",
+       "op": ">",
+       "v": 0
+      },
+      {
+       "p": "scrammed",
+       "op": "<",
+       "v": 1
+      }
+     ]
+    },
+    {
+     "t": "Wait for BORON CHEM to read 885 ppm or below, or ΔREF above +5.0 °F.",
+     "rows": [
+      0
+     ]
+    },
+    {
+     "t": "Type 75 in LOAD and press Enter.",
+     "rows": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 75,
+      "tol": 0.5
+     }
+    },
+    {
+     "t": "If ΔREF is below −1.5, tap WITHDRAW, even while it falls.",
+     "deg": 0,
+     "rows": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": -0.861
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "~",
+       "v": 75,
+       "tol": 0.5
+      }
+     ],
+     "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "deg": 0,
+     "rows": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": ">",
+       "v": 2.805
+      },
+      {
+       "p": "load_walk_mwe",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "turbine_tripped",
+       "op": "<",
+       "v": 1
+      }
+     ],
+     "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.",
+     "wait_s": 60,
+     "rows": [
+      2,
+      3,
+      4,
+      5
+     ],
+     "pace": true
+    },
+    {
+     "t": "LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.",
+     "line": "LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.",
+     "rows": [
+      0,
+      2,
+      3,
+      4,
+      5
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "letdown_open_lit",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "pzr_level_pct",
+       "op": ">",
+       "v": 20.5
+      }
+     ]
+    }
+   ],
+   "rules": "Once LOAD reads 75:",
+   "alarm": "Alarms for low pressurizer pressure, high heatup rate, coolant temperature below program or pressurizer level below program are normal here.",
+   "predicts_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high",
+    "tavg_dev_low",
+    "pzr_level_dev_low"
+   ],
+   "cmd": {
+    "action": "set_load_target",
+    "mwe": 75
+   },
+   "hold": 1400,
+   "wait_hint": false,
+   "wait_first": true,
+   "expect_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "accs_ordered": true,
+   "accs": [
+    {
+     "p": "boron_ppm",
+     "op": "<",
+     "v": 885.5,
+     "overtaken": {
+      "p": "tavg_tref_dev_c",
+      "op": ">=",
+      "v": 2.806,
+      "label": "ΔREF is above +5.0 °F, so the water is warm enough for the next LOAD increase"
+     },
+     "hl_watch": [
+      "Boron Concentration",
+      "ΔREF"
+     ],
+     "tick": "BORON CHEM 885 ppm or below",
+     "note": "The falling boron warms the water, and the next LOAD increase uses that heat. If letdown stays shut, the warming water fills the pressurizer and trips the reactor.",
+     "wait_speed": 10,
+     "label": "BORON CHEM 885 ppm or below"
+    },
+    {
+     "cmd": {
+      "action": "set_load_target",
+      "mwe": 75
+     },
+     "hl": [
+      "Load Setpoint"
+     ],
+     "tick": "LOAD set to 75 MW",
+     "wait_speed": 1,
+     "label": "LOAD set to 75 MW"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 74.5,
+     "hl_watch": [
+      "Generator Output",
+      "Tavg"
+     ],
+     "tick": "OUTPUT 75 MW",
+     "note": "You may see four alarms here: Pressurizer Pressure Low as the turbine draws more steam and cools the water, Coolant Temperature Below Program when ΔREF falls to −20 °F, then Heatup Rate High and Pressurizer Level Below Program as the water warms back up. This is normal, and they clear by themselves.",
+     "wait_speed": 10,
+     "label": "OUTPUT 75 MW"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "~",
+     "v": 0.972,
+     "tol": 1.833,
+     "hold_s": 30,
+     "latch": true,
+     "hl": [
+      "Withdraw",
+      "Insert"
+     ],
+     "hl_watch": [
+      "ΔREF",
+      "Reactor Power"
+     ],
+     "tick": "ΔREF −1.5 to +5.0 °F for half a plant-minute",
+     "note": "If you stop here, press ⏸ (Pause). If you leave the clock running, tap INSERT whenever ΔREF reads above +5.0 °F.",
+     "wait_speed": 5,
+     "label": "ΔREF between −1.5 and +5.0 °F for half a plant-minute"
+    },
+    {
+     "cont": true,
+     "p": "power_pct",
+     "op": ">",
+     "v": 70,
+     "tick": "REACTOR POWER near 75 %",
+     "label": "REACTOR POWER near 75 %"
+    },
+    {
+     "cont": true,
+     "p": "tavg_c",
+     "op": "~",
+     "v": 300,
+     "tol": 7.5,
+     "latch": true,
+     "tick": "AVG COOLANT TEMPERATURE between 559 and 585 °F",
+     "label": "AVG COOLANT TEMPERATURE still between 558 and 585 °F"
+    }
+   ]
+  },
+  {
+   "text": "Raise the load to 90 MW. ΔREF falls to between −6 and −18 °F, then comes back.",
+   "do": [
+    {
+     "t": "The TURBINE-GENERATOR card reads TRIP. Press LATCH.",
+     "rows": [
+      1,
+      2,
+      3
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "turbine_tripped",
+       "op": ">",
+       "v": 0
+      },
+      {
+       "p": "scrammed",
+       "op": "<",
+       "v": 1
+      }
+     ]
+    },
+    {
+     "t": "LOAD reads below 90 and the water is too hot. Hold INSERT until ΔREF reads below +5.0 °F.",
+     "rows": [
+      1,
+      2,
+      3
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "load_cmd_mwe",
+       "op": "<",
+       "v": 89.5
+      },
+      {
+       "p": "tavg_tref_dev_c",
+       "op": ">",
+       "v": 2.805
+      }
+     ]
+    },
+    {
+     "t": "Type 90 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1,
+      2,
+      3
+     ],
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 90,
+      "tol": 0.5
+     }
+    },
+    {
+     "t": "If ΔREF is below −1.5, tap WITHDRAW, even while it falls.",
+     "deg": 0,
+     "rows": [
+      1,
+      2,
+      3
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": -0.861
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "~",
+       "v": 90,
+       "tol": 0.5
+      }
+     ],
+     "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "If ΔREF is above +5.0 with OUTPUT steady, tap INSERT.",
+     "deg": 0,
+     "rows": [
+      1,
+      2,
+      3
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": ">",
+       "v": 2.805
+      },
+      {
+       "p": "load_walk_mwe",
+       "op": "<",
+       "v": 0.5
+      },
+      {
+       "p": "turbine_tripped",
+       "op": "<",
+       "v": 1
+      }
+     ],
+     "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "Tap once for each degree from 0, at most 8. Between −1.5 and +5.0, leave the rods alone.",
+     "wait_s": 60,
+     "rows": [
+      1,
+      2,
+      3
+     ],
+     "pace": true
+    }
+   ],
+   "rules": "Once LOAD reads 90:",
+   "alarm": "Alarms for low pressurizer pressure or high heatup rate are normal here.",
+   "predicts_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "expect_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "cmd": {
+    "action": "set_load_target",
+    "mwe": 90
+   },
+   "hold": 600,
+   "wait_hint": false,
+   "accs_ordered": true,
+   "accs": [
+    {
+     "cmd": {
+      "action": "set_load_target",
+      "mwe": 90
+     },
+     "hl": [
+      "Load Setpoint"
+     ],
+     "tick": "LOAD set to 90 MW",
+     "wait_speed": 1,
+     "label": "LOAD set to 90 MW"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 89.5,
+     "hl_watch": [
+      "Generator Output",
+      "Tavg"
+     ],
+     "tick": "OUTPUT 90 MW",
+     "note": "You may see two alarms here: Pressurizer Pressure Low as the water cools and shrinks, and Heatup Rate High as it warms back up. This is normal, and they clear by themselves.",
+     "wait_speed": 10,
+     "label": "OUTPUT 90 MW"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "~",
+     "v": 0.972,
+     "tol": 1.833,
+     "hold_s": 30,
+     "latch": true,
+     "hl": [
+      "Withdraw",
+      "Insert"
+     ],
+     "hl_watch": [
+      "ΔREF",
+      "Reactor Power"
+     ],
+     "tick": "ΔREF −1.5 to +5.0 °F for half a plant-minute",
+     "note": "If LOAD changes by itself, the plant lowered it because the water was too hot.",
+     "wait_speed": 5,
+     "label": "ΔREF between −1.5 and +5.0 °F for half a plant-minute"
+    },
+    {
+     "cont": true,
+     "p": "tavg_c",
+     "op": "~",
+     "v": 301.5,
+     "tol": 6,
+     "latch": true,
+     "tick": "AVG COOLANT TEMPERATURE between 564 and 585 °F",
+     "label": "AVG COOLANT TEMPERATURE still between 564 and 585 °F"
+    }
+   ]
+  },
+  {
+   "text": "Raise the load to 100 MW. First warm the water to ΔREF +7.0 °F: the last 5 MW cools it.",
+   "do": [
+    {
+     "t": "The water is above 588 °F, too hot. Tap INSERT 3 times.",
+     "n": -3,
+     "wait_s": 60,
+     "rows": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "fix": true,
+     "when": {
+      "p": "tavg_c",
+      "op": ">",
+      "v": 309.167
+     },
+     "line": "The water is above 588 °F, too hot. Tap INSERT 3 times, then wait a plant-minute."
+    },
+    {
+     "t": "Type 95 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 95,
+      "tol": 0.5
+     }
+    },
+    {
+     "t": "Wait for BORON CHEM to read 860 ppm or below, or ΔREF +7.0 °F or more.",
+     "rows": [
+      1
+     ]
+    },
+    {
+     "t": "Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Repeat until ΔREF reads +7.0 °F.",
+     "deg": 7,
+     "wait_s": 60,
+     "rows": [
+      2
+     ],
+     "line": "Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "The BORON number is over 50 ppm from BORON CHEM. Type BORON CHEM minus 20 and press Enter.",
+     "rows": [
+      2
+     ],
+     "fix": true,
+     "when": {
+      "p": "boron_gap_ppm",
+      "op": ">",
+      "v": 50.5
+     },
+     "line": "BORON is over 50 ppm off. Type BORON CHEM minus 20 and press Enter."
+    },
+    {
+     "t": "The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.",
+     "rows": [
+      2
+     ],
+     "fix": true,
+     "when": {
+      "p": "control_bank_steps",
+      "op": ">=",
+      "v": 618.5
+     },
+     "line": "Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes."
+    },
+    {
+     "t": "Then wait up to 40 plant-minutes for ΔREF to rise.",
+     "rows": [
+      2
+     ],
+     "fix": true,
+     "when": {
+      "p": "control_bank_steps",
+      "op": ">=",
+      "v": 618.5
+     }
+    },
+    {
+     "t": "Then type 100 in LOAD and press Enter.",
+     "rows": [
+      3,
+      4,
+      5
+     ],
+     "until": {
+      "p": "load_cmd_mwe",
+      "op": "~",
+      "v": 100,
+      "tol": 0.5
+     }
+    },
+    {
+     "t": "Wait for OUTPUT to read 100 MW.",
+     "rows": [
+      5
+     ]
+    },
+    {
+     "t": "The rods are above 619. At 100 MW, tap INSERT until CONTROL ROD POSITION is 619.",
+     "rows": [
+      6
+     ],
+     "fix": true,
+     "when": {
+      "p": "control_bank_steps",
+      "op": ">=",
+      "v": 619.5
+     }
+    }
+   ],
+   "alarm": "An alarm for low pressurizer pressure is normal here.",
+   "predicts_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "expect_alarms": [
+    "pzr_pressure_low",
+    "heatup_rate_high"
+   ],
+   "cmd": {
+    "action": "set_load_target",
+    "mwe": 100
+   },
+   "hold": 1200,
+   "wait_hint": false,
+   "accs_ordered": true,
+   "accs": [
+    {
+     "cmd": {
+      "action": "set_load_target",
+      "mwe": 95
+     },
+     "hl": [
+      "Load Setpoint"
+     ],
+     "tick": "LOAD set to 95 MW",
+     "wait_speed": 1,
+     "label": "LOAD set to 95 MW"
+    },
+    {
+     "p": "boron_ppm",
+     "op": "<",
+     "v": 860.5,
+     "overtaken": {
+      "p": "tavg_tref_dev_c",
+      "op": ">=",
+      "v": 3.861,
+      "label": "ΔREF already reads +7.0 °F, so the water is warm enough for the last LOAD increase"
+     },
+     "hl_watch": [
+      "Boron Concentration"
+     ],
+     "tick": "BORON CHEM 860 ppm or below",
+     "wait_speed": 10,
+     "label": "BORON CHEM 860 ppm or below"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": ">=",
+     "v": 3.861,
+     "overtaken": {
+      "p": "load_target_mwe",
+      "op": ">=",
+      "v": 97.5,
+      "label": "LOAD was already raised to 100 MW; step 10 checks the temperature"
+     },
+     "hl": [
+      "Withdraw"
+     ],
+     "hl_watch": [
+      "ΔREF",
+      "Control Rod Position"
+     ],
+     "tick": "ΔREF +7.0 °F or more",
+     "note": "Keep AVG COOLANT TEMPERATURE under 590 °F. If the rods reach 619, lower the boron instead of tapping WITHDRAW, and wait at 10×. Lower the target another 20 ppm only if ΔREF is still short after the wait. You may see two alarms: Pressurizer Pressure Low because the LOAD increase cooled the water, and Heatup Rate High as your WITHDRAW taps warm it. This is normal. GOVERNOR shows how far the turbine's steam valves are open. If it reads 100 % and OUTPUT is short of LOAD, the water is too cool to carry the load, and this warm-up brings OUTPUT up.",
+     "wait_speed": 5,
+     "label": "ΔREF +7.0 °F or more"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 94.5,
+     "overtaken": {
+      "p": "governor_valve_pct",
+      "op": ">=",
+      "v": 99,
+      "live": true,
+      "label": "GOVERNOR is at 100 % and OUTPUT is short of the load: the water is too cool. Step 10 warms it."
+     },
+     "hl_watch": [
+      "Generator Output",
+      "Tavg"
+     ],
+     "tick": "OUTPUT 95 MW",
+     "wait_speed": 10,
+     "label": "OUTPUT 95 MW"
+    },
+    {
+     "cmd": {
+      "action": "set_load_target",
+      "mwe": 100
+     },
+     "p": "load_target_mwe",
+     "op": ">=",
+     "v": 97.5,
+     "hl": [
+      "Load Setpoint"
+     ],
+     "tick": "LOAD set to 100 MW",
+     "wait_speed": 1,
+     "label": "LOAD set to 100 MW"
+    },
+    {
+     "p": "mwe_output",
+     "op": ">=",
+     "v": 99.5,
+     "overtaken": {
+      "p": "governor_valve_pct",
+      "op": ">=",
+      "v": 99,
+      "live": true,
+      "label": "GOVERNOR is at 100 % and OUTPUT is short of 100 MW: the water is too cool. Step 10 warms it."
+     },
+     "hl_watch": [
+      "Generator Output",
+      "Tavg"
+     ],
+     "tick": "OUTPUT 100 MW",
+     "wait_speed": 10,
+     "label": "OUTPUT 100 MW"
+    },
+    {
+     "p": "control_bank_steps",
+     "op": "<",
+     "v": 620,
+     "hl_watch": [
+      "Control Rod Position"
+     ],
+     "tick": "CONTROL ROD POSITION 619 or below",
+     "keep": true,
+     "label": "CONTROL ROD POSITION 619 or below"
+    }
+   ]
+  },
+  {
+   "text": "Stay at full power for 5 plant-minutes. Keep ΔREF near zero.",
+   "do": [
+    {
+     "t": "Check REACTOR POWER reads near 100 % and OUTPUT 100 MW.",
+     "rows": [
+      0,
+      1
+     ]
+    },
+    {
+     "t": "If ΔREF is below −1.5, tap WITHDRAW.",
+     "deg": 0,
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": -0.861
+      },
+      {
+       "p": "power_pct",
+       "op": "<=",
+       "v": 100.55
+      }
+     ],
+     "line": "Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "If ΔREF is below −1.5 and REACTOR POWER above 100.5 %, tap WITHDRAW once only.",
+     "n": 1,
+     "wait_s": 60,
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "pace": false,
+     "when": [
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": -0.861
+      },
+      {
+       "p": "power_pct",
+       "op": ">",
+       "v": 100.55
+      }
+     ],
+     "line": "ΔREF is low, but power is above 100.5 %. Tap WITHDRAW once, then wait a plant-minute."
+    },
+    {
+     "t": "If ΔREF is above +1.5, tap INSERT.",
+     "deg": 0,
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "when": {
+      "p": "tavg_tref_dev_c",
+      "op": ">",
+      "v": 0.861
+     },
+     "line": "Tap INSERT once for each degree ΔREF is above 0, at most 8. Wait a plant-minute."
+    },
+    {
+     "t": "Tap once for each degree from 0, at most 8. If none is true, leave the rods alone.",
+     "wait_s": 60,
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "pace": true
+    },
+    {
+     "t": "The BORON number is over 50 ppm from BORON CHEM. Type BORON CHEM minus 20 and press Enter.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "fix": true,
+     "when": {
+      "p": "boron_gap_ppm",
+      "op": ">",
+      "v": 50.5
+     },
+     "line": "BORON is over 50 ppm off. Type BORON CHEM minus 20 and press Enter."
+    },
+    {
+     "t": "LOAD reads below 100. Type 100 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "load_cmd_mwe",
+       "op": ">=",
+       "v": 97.5
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "<",
+       "v": 99.5
+      }
+     ]
+    },
+    {
+     "t": "The rods are at 619 and ΔREF is below −1.5 °F. Type 95 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "control_bank_steps",
+       "op": ">=",
+       "v": 618.5
+      },
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": -0.861
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": ">=",
+       "v": 97.5
+      }
+     ]
+    },
+    {
+     "t": "The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "fix": true,
+     "line": "Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes.",
+     "when": [
+      {
+       "p": "control_bank_steps",
+       "op": ">=",
+       "v": 618.5
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "<",
+       "v": 97.5
+      },
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": 3.861
+      }
+     ]
+    },
+    {
+     "t": "Then wait up to 40 plant-minutes for ΔREF to rise.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "control_bank_steps",
+       "op": ">=",
+       "v": 618.5
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "<",
+       "v": 97.5
+      },
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": 3.861
+      }
+     ]
+    },
+    {
+     "t": "LOAD reads 95. Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8.",
+     "line": "Tap WITHDRAW once for each degree ΔREF is below +7.0, at most 8. Wait a plant-minute.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "control_bank_steps",
+       "op": "<",
+       "v": 618.5
+      },
+      {
+       "p": "load_cmd_mwe",
+       "op": "<",
+       "v": 97.5
+      },
+      {
+       "p": "tavg_tref_dev_c",
+       "op": "<",
+       "v": 3.861
+      }
+     ]
+    },
+    {
+     "t": "ΔREF has reached +7.0 °F. Type 100 in LOAD and press Enter.",
+     "rows": [
+      0,
+      1,
+      2
+     ],
+     "fix": true,
+     "when": [
+      {
+       "p": "load_cmd_mwe",
+       "op": "<",
+       "v": 97.5
+      },
+      {
+       "p": "tavg_tref_dev_c",
+       "op": ">=",
+       "v": 3.861
+      }
+     ]
+    }
+   ],
+   "rules": "Meanwhile:",
+   "predicts_alarms": [
+    "pzr_pressure_low"
+   ],
+   "expect_alarms": [
+    "pzr_pressure_low"
+   ],
+   "note": "This walkthrough ends here. The plant will cool as xenon builds up, and diluting the boron makes up for it.",
+   "hold": 720,
+   "wait_speed": 5,
+   "speed_text": true,
+   "accs_ordered": true,
+   "accs": [
+    {
+     "p": "power_pct",
+     "op": ">",
+     "v": 96,
+     "hl_watch": [
+      "Reactor Power",
+      "Generator Output"
+     ],
+     "tick": "REACTOR POWER near 100 %",
+     "label": "REACTOR POWER near 100 %"
+    },
+    {
+     "cont": true,
+     "p": "mwe_output",
+     "op": "~",
+     "v": 100,
+     "tol": 1,
+     "tick": "OUTPUT near 100 MW",
+     "label": "OUTPUT 100 MW"
+    },
+    {
+     "p": "tavg_tref_dev_c",
+     "op": "~",
+     "v": 0,
+     "tol": 0.861,
+     "hold_s": 300,
+     "latch": true,
+     "hl": [
+      "Insert",
+      "Withdraw"
+     ],
+     "hl_watch": [
+      "ΔREF"
+     ],
+     "tick": "ΔREF within ±1.5 °F for 5 plant-minutes",
+     "note": "The rods stop withdrawing at 103 % REACTOR POWER. If a tap does nothing, wait a plant-minute and tap again. You may see an alarm: Pressurizer Pressure Low, because the last LOAD increase cooled the water. This is normal.",
+     "label": "ΔREF held within ±1.5 °F for 5 plant-minutes"
+    }
+   ],
+   "press_expected": true
+  }
+ ]
+}

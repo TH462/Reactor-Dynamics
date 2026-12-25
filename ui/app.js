@@ -5540,6 +5540,7 @@
    * held, and the runtime cannot tell the two apart. */
   function cklActionPending(a) {
     if (!(a && a.st && a.st.cmd && a.ck)) return false;
+    if (RD.CklShort.typing(a.st, a.ck)) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
     var head = cklActiveAccsHead(a.st, a.ck);
     if (head >= 0 && a.st.accs[head].act_first) return a.ck.cmd_head !== head;
     return !a.st.wait_first && a.ck.cmd_seen === false;
@@ -5994,6 +5995,7 @@
     boron_ppm:              { label: 'Boron in the loop (BORON CHEM after a sample)', u: 'ppm' },
     mwe_output:             { label: 'OUTPUT', u: 'MWe' },
     governor_valve_pct:     { label: 'GOVERNOR', u: '%' },   // #873: the pinned-valve relief on raise 8d/8f and hold 1a (graded through the governor_valve instrument)
+    load_cmd_mwe:           { label: 'LOAD', u: 'MWe' },   /* the number typed in the LOAD box (raise power 3, 2026-12-24) */
     load_target_mwe:        { label: 'LOAD', u: 'MWe' },   /* #825: the machine's LOAD reference, graded `stopped` in pwr_lower_power 2-5 */
     load_rate_mwe_min:      { label: 'RATE', u: 'MWe/min' },   /* #959: the turbine card's RATE box, graded at the procedure's 5 MWe/min */
     core_inventory_pct:     { label: 'Core coolant inventory', u: '%' },
@@ -6456,8 +6458,8 @@
     var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on, ck.do_wait), head = RD.CklShort.ruleHead(st);
     /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
     var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
-      if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k;
-      return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el) : t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(on ? t : c)) + '"></i></span>'; };
+      if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
+      return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el, w.more) : tp || t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(spare)) + '"></i></span>'; };
     /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
     var rules = head ? '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + st.do.map(function (d, k) {
       if (!RD.CklShort.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
@@ -6582,7 +6584,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck),
-      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -8897,7 +8899,7 @@
     pwr_startup:     { group: 'Startup', part: 2, modes: 'Mode 3, Hot Standby → Mode 1, At Power',
                        desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
-                       desc: 'Raise power in stages to full power. The turbine leads and the rods follow.' },
+                       desc: 'Lower the boron, set the load once, and withdraw the rods to hold the temperature.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_pressure_control: { group: 'Warm-Up', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
@@ -8907,7 +8909,7 @@
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
-                       desc: 'Take the load off the generator, shut the reactor down, and check the steam dump carries the leftover heat.' },
+                       desc: 'Shut the reactor down, take the load off the generator, and check the steam dump carries the leftover heat.' },
     pwr_cooldown:    { group: 'Shutdown', part: 3, modes: 'Mode 3, Hot Standby → Mode 5, Cold Shutdown',
                        desc: 'Cool the plant down until residual heat removal (RHR) carries the heat.' }
   };
@@ -8915,7 +8917,7 @@
    * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
-  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 20, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
+  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
                   pwr_shutdown: 5, pwr_cooldown: 15 };
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
@@ -14673,6 +14675,8 @@
      * (verify_opener_ui, measured 53/55). */
     if (rPrev !== rSid) { restoreInstrTrend(); resetInstrFlow(); resetChat(); }
     if (startDef(service.assembleSnapshot())) ui.initState = service.activeInitialState;   // Reset returns to the scripted start (#934)
+    /* a walkthrough in the save is shown, by whichever button it came: only Continue did this, so a file loaded on a fresh page left the panel empty (2026-12-24; so in 1.11.2) */
+    if (rIns.checklist) { cklState.view = 'run'; cklState.preconHtml = rIns.checklist.idx > 0 ? '' : null; selectTab('instructor'); }   // past step 1 the entry conditions are history
     afterPlantChange();
     diagReset('restore', { engine_key: ui.engineKey });
     return null;
@@ -14783,9 +14787,6 @@
       return;
     }
     closeMissionSelect();
-    // `latest` is the PRE-load broadcast here, so ask the instructor itself what it restored.
-    var ck = service.instructor && service.instructor.checklist;
-    if (a.walkthrough && ck && ck.procedure_id === a.walkthrough.id) { cklState.view = 'run'; selectTab('instructor'); }
     showToast('Restored — ' + autosaveLabel(a));
   }
 

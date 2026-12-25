@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-25-develop-a
+
+**1.12.0-rc1 assembled** (lane/rc1, lane/rc1c). Short steps in all nine walkthroughs, the five-step boron-first Raise Power, the name without "Alpha".
+
+- **A walkthrough left waiting could strand.** Lower Power 1 graded the BORON target against live boron, so a wait before Continue put the check out for good. `run_ckl_wait` (four parts) now waits 5, 30 and 60 plant-minutes on a lit Continue at every step; the only accepted ending is a reactor trip.
+- **Accepted waits that trip:** Startup Part 2 step 10 (about 9 plant-min) and 12 (about 15); SG Level 2 (about 10) and 4 (about 5). Hold Power 5 goes dark at 21 and its card brings it back in 45 to 99.
+- **A Plot point pressed early was lost** (Fable play-test, 2 of 2 runs, step 5): STARTUP RATE read +0.03, the 30 s mean ticked 14 plant-s later. The press is kept on the row (`early`, instructor_layer.js) until its turn, unless the rods move, the clock goes back or the plot is cleared. Not saved: a load in that window forgets it.
+- **Raise Power measured:** 59.5 plant-min from the menu, 63.6 straight after Startup Part 2, ten holds, no taps, no trip.
+- Open, low: Raise Power 3 with BORON 860 forgotten says nothing beyond "Type 860" and sinks to 45 % in 4 plant-hours; INTER RANGE 1.0e-8 reads about 15 plant-s before Startup Part 2 step 11 ticks.
+
 ## Session log — 2026-12-24-develop-c (lane/s5: the wait after a set of taps)
 
 - **A rule that stays lit through its own waiting time is an order to go on tapping.** The card said "then wait a plant-minute", the light said "tap". Raise Power on seed 42, a player who taps whenever it is lit: 123 taps, rods 614,

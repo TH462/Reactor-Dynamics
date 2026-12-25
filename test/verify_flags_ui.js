@@ -418,6 +418,7 @@ function pinChannel(ch) {
     var pool = ((window.RD || {}).MANUAL_PROCEDURES || {}).pwr2 || [];
     for (var i = 0; i < pool.length; i++) {
       if ((+pool[i].steps[0].hold || 0) < 180) continue;
+      if (pool[i].id === 'pwr_raise_power') continue;   // its step 1 passes by itself on a ready plant, so the card opens on step 2 (2026-12-24)
       var btn = document.querySelector('#manualContent [data-checklist="' + pool[i].id + '"]');
       if (!btn) continue;
       /* THE FIXTURE, NOT THE CLAIM (2026-09-24, wt-cooldown). This picked `pwr_cooldown` step 1,
@@ -1948,6 +1949,20 @@ function pinChannel(ch) {
   });
   ck('#816: Continue restores the walkthrough at its step and closes the menu',
     r4.id === 'pwr_heatup' && saved.step === 2 && r4.step === 2 && !r4.menu, JSON.stringify(r4));
+  /* THE SAME WALKTHROUGH FROM A FILE (2026-12-24): Settings, Load on a fresh page restored the plant and the step but left the Instructor panel empty, also in 1.11.2;
+   * only Continue showed the card. Real presses: Save here, Load in a new window, then Load over another walkthrough, then a free-play save over that. */
+  var pressSave = async function (pg) { await pg.click('#settingsBtn'); var d = (await Promise.all([pg.waitForEvent('download'), pg.click('#settingsOverlay [data-act="save"]')]))[0]; await pg.keyboard.press('Escape'); return d.path(); };
+  var pressLoad = async function (pg, file) { await pg.click('#settingsBtn'); var fc = (await Promise.all([pg.waitForEvent('filechooser'), pg.click('#settingsOverlay [data-act="load"]')]))[0];
+    await fc.setFiles({ name: 'save.json', mimeType: 'application/json', buffer: require('fs').readFileSync(file) }); await pg.waitForFunction(function () { return /State loaded/.test(document.getElementById('appToast').textContent); }); await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+    return pg.evaluate(function () { var r = document.getElementById('cklRun'), c = RD.__dev.service().instructor.checklist, k = document.querySelector('[data-ckl-check]'); document.getElementById('appToast').textContent = '';
+      return { id: c && c.procedure_id, step: c && c.idx, card: r.offsetWidth ? r.innerText : '', cont: !!(k && k.offsetWidth) }; }); };
+  var s7 = await menuPage(null), p7 = s7.page; await p7.click('#missionClose'); var freeFile = await pressSave(p7), wtFile = await pressSave(p4), l7 = await pressLoad(p7, wtFile);
+  ck('a walkthrough save loaded from a file on a fresh page shows its card, at its step, with Continue and no word about starting conditions',
+    l7.id === 'pwr_heatup' && l7.step === 2 && /STEP 3 OF|Step 3 of/.test(l7.card) && l7.cont && !/Not applicable|Prerequisites not met/.test(l7.card), JSON.stringify(l7).slice(0, 400));
+  await p7.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_shutdown' }); }); await p7.waitForTimeout(400);
+  var l8 = await pressLoad(p7, wtFile), l9 = await pressLoad(p7, freeFile);
+  ck('...also over another walkthrough; and a free-play save takes the card away', l8.id === 'pwr_heatup' && /Startup Part 1/.test(l8.card) && l8.cont && !l9.id && !l9.card && !l9.cont, JSON.stringify([l8, l9]).slice(0, 500));
+  await s7.ctx.close();
   // #816 REVIEW: the running card's heading carries the part name, (the leg names: see below).
   await p4.waitForSelector('.ckl-head b');
   var hd = await p4.evaluate(function () { return document.querySelector('.ckl-head b').textContent; });

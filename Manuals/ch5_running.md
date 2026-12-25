@@ -10,7 +10,7 @@ The walkthroughs in the **Main Menu** cover the same ground, one press at a time
 |---|---|---|---|
 | Cold to hot | Startup Part 1 | 8 hours | 5.2 |
 | Hot to critical, and onto the grid | Startup Part 2 | 2 h 20 min | 5.3 |
-| Low power to full power | Startup Part 3 | 50 minutes | 5.4 |
+| Low power to full power | Startup Part 3 | 60 minutes | 5.4 |
 | Full power to low power | Shutdown Part 1 | 40 minutes | 5.4 |
 | Low power to shut down | Shutdown Part 2 | a few minutes | 5.5 |
 | Hot to cold | Shutdown Part 3 | 7 hours | 5.5 |
@@ -207,34 +207,35 @@ If critical comes far from where the prediction said, insert the bank and find t
 
 ## 5.4 Change power
 
-One rule covers every power change: **the turbine leads and the rods follow.** Change **LOAD** first. The reactor follows by itself (section 1.2). Then use the rods to bring the temperature back to its target.
+One rule covers every power change: **the turbine sets the power.** Change **LOAD**, and the reactor follows by itself (section 1.2). Then use the rods to bring the temperature back to its target. Going up, lower the boron first, so that the water starts a little warm.
 
 **ΔREF**, beside the rod drives, is the distance from that target. Boron does the slow, large part of the work, so that the rods stay where they can move both ways.
 
 ### 5.4.1 Raising power
 
-1. Check that both startup trips read **BLOCKED**, **SG FEED** is in **AUTO**, and **RATE** reads 5.
-2. Type 855 on the **BORON** card. It falls slowly during the whole climb.
-3. Raise **LOAD** one stage.
-4. If **ΔREF** is below −1.5 °F (−0.8 °C), tap **WITHDRAW** once for each degree, 8 taps at most. Above +5.0 °F (+2.8 °C), tap **INSERT** the same way. Wait a minute and read it again.
-5. When it has stayed between the two for half a minute, raise the next stage.
+1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**. Set **RATE** to 2.
+2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
+3. Type 100 in **LOAD**, then 860 on the **BORON** card.
+4. If **ΔREF** falls below −7.0 °F (−3.9 °C), press **MED** and hold **WITHDRAW** for 10 steps. Above +7.0 °F (+3.9 °C), tap **INSERT** 5 times. Wait a minute and read it again.
+5. At 90 MWe set **RATE** to 1. From here, withdraw when **ΔREF** is below +2.0 °F (+1.1 °C).
+6. At 100 MWe keep **ΔREF** between −5.0 and +5.0 °F (−2.8 and +2.8 °C).
 
-This climb took 47 minutes:
+This climb took 60 minutes:
 
-| **LOAD** | **BORON CHEM** | **CONTROL ROD POSITION** | Target temperature |
+| **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Target temperature |
 |---|---|---|---|
-| 10 MWe | 917 ppm | 507 | 550 °F (287.8 °C) |
-| 30 MWe | 907 ppm | 542 | 557 °F (291.7 °C) |
-| 50 MWe | 896 ppm | 568 | 564 °F (295.6 °C) |
-| 75 MWe | 874 ppm | 573 | 572 °F (300 °C) |
-| 90 MWe | 869 ppm | 602 | 577 °F (302.8 °C) |
-| 100 MWe | 857 ppm | 599 | 580 °F (304.4 °C) |
+| 10 MWe | 916 ppm | 507 | 550 °F (287.8 °C) |
+| 30 MWe | 898 ppm | 507 | 557 °F (291.7 °C) |
+| 50 MWe | 872 ppm | 507 | 564 °F (295.6 °C) |
+| 75 MWe | 863 ppm | 537 | 572 °F (300 °C) |
+| 90 MWe | 861 ppm | 567 | 577 °F (302.8 °C) |
+| 100 MWe | 861 ppm | 607 | 580 °F (304.4 °C) |
 
-Be most careful from 10 to 30 MWe. Go to 15 MWe first. The water shrinks as it cools, and **PRESSURIZER LEVEL** can fall below 17 %. The plant then shuts letdown and switches the heaters off (section 3.4.3).
+Do not raise **RATE**. At 5 MWe a minute the water shrinks faster than the boron can warm it, and **PRESSURIZER LEVEL** can fall below 17 %. The plant then shuts letdown and switches the heaters off (section 3.4.3).
 
-At 95 MWe, warm the water until **ΔREF** reads about +7 °F (+3.9 °C) before the last 5 MWe. Above 103 % power the rods will not withdraw, so do it early.
+Make the last rod withdrawals before 98 MWe. Above 103 % power the rods will not withdraw.
 
-**Pressurizer Pressure Low** may come on during a stage. It goes out as the water warms.
+**Pressurizer Pressure Low** may come on during the climb. It goes out as the water warms.
 
 ### 5.4.2 Holding full power
 
@@ -244,7 +245,7 @@ Dilute the boron by 10 ppm at a time. After 20 ppm at once with the rods left al
 
 ### 5.4.3 Lowering power
 
-1. Raise the boron target. From a long run at full power, type 680. Otherwise type a number 30 above **BORON CHEM**.
+1. Set **RATE** to 5. The climb leaves it at 1. Then raise the boron target. From a long run at full power, type 680. Otherwise type a number 30 above **BORON CHEM**.
 2. Lower **LOAD** one stage: 75, 50, 30, then 15 MWe. Below 50 MWe set **RATE** to 2.
 3. Once a minute, tap **INSERT** 3 to 5 times if the coolant is still above its band. The number on the **AVG COOLANT TEMPERATURE** tile is green inside the band.
 4. Hold the load for 2 minutes after each stage, until the temperature is back.
@@ -263,7 +264,7 @@ A **RATE** above 5 arms the steam dump, which then holds reactor power up (secti
 
 | Mistake | What happened |
 |---|---|
-| **LOAD** typed straight from 10 to 100, with the rods tapped as above | The pressurizer fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
+| **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | The pressurizer fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
 | The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 | The first one again, with the boron left at 917 ppm | The rods were fully out at 17 minutes and output stopped at 75 MWe |
 | **LOAD** typed straight from 100 to 15, rods left alone | The coolant reached 597 °F (313.9 °C). The reactor stayed near 57 % and sent the steam to the dumps. It tripped on low steam generator level at 23 minutes |

@@ -82,6 +82,8 @@
     DUMP_AUTO: C('steam_dump_auto'), DUMP_SETPOINT: C('steam_dump_setpoint', PSI), HX_SPLIT: C('rhr_hx_fraction', 100), PZR_SETPOINT: C('pressure_setpoint', PSI),
     ROD_POSITION: rod('control'), SHUTDOWN_ROD: rod('shutdown'),
     SR_BLOCKED: B('sr_high'), IR_BLOCKED: B('ir_high'), PR_BLOCKED: B('pr_low_setpoint'),
+    LO_PRESS_BLOCKED: B('lo_press'), SI_TRIP_BLOCKED: B('si_trip'),
+    COOLDOWN_BLOCKED: function (s) { var a = B('lo_press')(s), b = B('si_trip')(s); return a == null || b == null ? null : Math.min(a, b); },
     BOTH_BLOCKED: function (s) { var a = B('ir_high')(s), b = B('pr_low_setpoint')(s); return a == null || b == null ? null : Math.min(a, b); },
     BORON_TARGET: function (s) { var c = (((s.automation || {}).channels) || []).filter(function (x) { return x && x.id === 'boron_conc'; })[0]; return c ? num(c.setpoint) : null; }
   };
