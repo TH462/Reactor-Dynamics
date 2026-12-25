@@ -11006,11 +11006,11 @@
     var m = Math.round(sec / 60);
     return m < 60 ? m + ' min' : Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60) + ' min' : '');
   }
-  /* WHAT THE STEP WAITS FOR, in the open row's own words: its label's board name and target ("PRIMARY PRESSURE", "above 2200 psi") and the
+  /* WHAT THE STEP WAITS FOR, in the open row's own words: its label's board name and target ("Primary pressure", "above 2200 psi") and the
    * reading the row is graded on, in the label's unit. null for a row that is not one reading against one number (a press, a hold time, a
    * steadiness or chart test) or whose label does not open with the board's name: then the tab says nothing about it. `ends`: the clock comes
    * back down when this row is met, so "until" is true. */
-  var WARP_NAME = { boron_ppm: 'BORON CHEM', tavg_tref_dev_c: 'ΔREF' }, WARP_DP = { power_pct: 1, startup_rate_dpm: 2, tavg_tref_dev_c: 1 };
+  var WARP_NAME = { boron_ppm: 'Boron', accumulator_volume_pct: 'Water left', tavg_tref_dev_c: 'ΔREF' }, WARP_DP = { power_pct: 1, startup_rate_dpm: 2, tavg_tref_dev_c: 1 };
   function warpWaitFor(s) {
     var a = cklActiveStep(s), fast = a ? cklStepSpeed(s, a) : 1;
     if (!(fast > 1) || !a.st.accs) return null;

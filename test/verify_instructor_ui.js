@@ -151,7 +151,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     var firstOnly = function (o, s) { return !!o && o.n === 1 && o.bold === s && o.heavy && o.rest <= 400 && o.all.indexOf(s + ' ') === 0 && o.all.length > s.length + 40; };
     await begin('pwr_lower_power', 2); await turbineTrip(); await ride(14); var b1a = await bold(); await pic('7d_trip');
     await ev(function () { RD.InstructorLayer.tripWhy = function () { return null; }; }); await ride(2); var b1b = await bold();
-    ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: PRIMARY PRESSURE rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
+    ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: Primary pressure rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
 
     /* At this size the page itself opens with the panel below its fold: `seen` is about the panel, not the screen. `down`: how far the player has scrolled the panel; `hand`: their pointer moves in the panel as the notice comes up; `cut`: a line of the page taken out */
     var noticeAt = async function (cut, down, hand, finger) {
@@ -169,7 +169,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     };
     var GO = 'cklState.tripPend = false;\n    log.scrollTop = 0;', SEEN = 'if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }', HAND = 'if (pointerBusyIn(log) && !lastPtr.up) return;';
     var ns = await noticeAt(null, 1e4), nb = await noticeAt(GO, 1e4);
-    ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view in the panel', ns && ns.seen && /^The reactor tripped: PRIMARY PRESSURE rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
+    ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view in the panel', ns && ns.seen && /^The reactor tripped: Primary pressure rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
     ck('   and it is out of view in the panel with the scroll taken out', nb && !nb.seen, nb);
     var nv = await noticeAt(null, 15), nvb = await noticeAt(SEEN, 15);
     ck('a notice that comes up in view does not move the panel (and does with that line taken out)', nv && nv.seen && nv.top === 15 && nvb && nvb.top === 0, [nv, nvb]);

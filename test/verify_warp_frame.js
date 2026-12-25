@@ -138,9 +138,9 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
   async function cont() { await page.waitForSelector('#cklRun [data-ckl-check]:not([disabled])', { state: 'attached', timeout: 8000 }); await page.evaluate(function () { document.querySelector('#cklRun [data-ckl-check]').click(); }); }
   function play(steps) { return page.evaluate(function (s) { window.__w.play(s); }, steps); }
   function step(accs, more) { return Object.assign({ text: 'Wait.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false, cmd: { action: 'set_pressure_setpoint', mpa: 15.41 }, accs: accs }, more || {}); }
-  var P2400 = { p: 'pressure_mpa', op: '>', v: 16.55, label: 'PRIMARY PRESSURE above 2400 psi', wait_speed: 600 };
-  var T500 = { p: 'tavg_c', op: '<', v: 260, label: 'AVG COOLANT TEMPERATURE below 500 °F (260 °C), then wait', wait_speed: 600 };
-  var ASK = 'Speeding up to 600× until PRIMARY PRESSURE is above 2400 psi';
+  var P2400 = { p: 'pressure_mpa', op: '>', v: 16.55, label: 'Primary pressure above 2400 psi', wait_speed: 600 };
+  var T500 = { p: 'tavg_c', op: '<', v: 260, label: 'Coolant temp below 500 °F (260 °C), then wait', wait_speed: 600 };
+  var ASK = 'Speeding up to 600× until Primary pressure is above 2400 psi';
   try {
     /* ================ the frame */
     for (var vp of [[1600, 1000], [1366, 768], [2391, 1293]]) {
@@ -202,7 +202,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     ck('the walkthrough says what it is about to do, for about two seconds, the plant running on at 1×', a0.tab === ASK && a0.say === ASK && !a0.frame && a1.tab === ASK && a1.btn && y.rate === 600 && near(y.wall - a0.wall, 2000, 450) && near(a1.sim - a0.sim, (a1.wall - a0.wall) / 1000, 0.5), [a0.tab, Math.round(y.wall - a0.wall), +(a1.sim - a0.sim).toFixed(2)]);
     await wait(700);
     var fast = await page.evaluate(function () { var r = window.__w.read(); r.tile = window.__w.tile('ims2immsvn6'); r.says = 0; var last = r.say, tabs = {}; return new Promise(function (res) { var n = 0, i = setInterval(function () { var q = window.__w.read(); if (q.say !== last) { r.says++; last = q.say; } tabs[q.tab] = 1; if (++n === 25) { clearInterval(i); r.tabs = Object.keys(tabs).length; res(r); } }, 40); }); });
-    ck('while fast it gives the time passed and the row\'s own reading, as its tile draws it', /· Waiting for PRIMARY PRESSURE above 2400 psi, now \d+ psi$/.test(fast.tab) && !fast.btn && near(+/now (\d+)/.exec(fast.tab)[1], +/(\d+)/.exec(fast.tile)[1], 2), [fast.tab, fast.tile]);
+    ck('while fast it gives the time passed and the row\'s own reading, as its tile draws it', /· Waiting for Primary pressure above 2400 psi, now \d+ psi$/.test(fast.tab) && !fast.btn && near(+/now (\d+)/.exec(fast.tab)[1], +/(\d+)/.exec(fast.tile)[1], 2), [fast.tab, fast.tile]);
     ck('a screen reader is told the speed once, not every reading', fast.say === 'Time warp 600×' && fast.says === 0 && fast.tabs > 1, [fast.say, fast.says, fast.tabs]);
     /* the instrument, never the truth (Hard Rule 1) */
     var hr = await page.evaluate(function () { return new Promise(function (res) { var s = window.__w.svc(), o = s._assembleWithInstructor || s.assembleSnapshot, k = s._assembleWithInstructor ? '_assembleWithInstructor' : 'assembleSnapshot';
@@ -211,7 +211,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     /* a new step while the last ending message shows */
     await page.evaluate(function () { window.__w.meet(0); }); var m0 = await until(function (q) { return /^Back/.test(q.tab || ''); }, 3000);
     await cont(); var m1 = await until(function (q) { return q.btn; }, 1500);
-    ck('a new step during the ending message: the warning takes the tab at once', m0.rate === 1 && !m1.timeout && m1.wall - m0.wall < 2500 && m1.tab === 'Speeding up to 60× until AVG COOLANT TEMPERATURE is below 500 °F' && m1.rate === 1, [m0.tab, m1.tab]);
+    ck('a new step during the ending message: the warning takes the tab at once', m0.rate === 1 && !m1.timeout && m1.wall - m0.wall < 2500 && m1.tab === 'Speeding up to 60× until Coolant temp is below 500 °F' && m1.rate === 1, [m0.tab, m1.tab]);
     /* Rewind during it */
     var rw = await page.evaluate(function () { var b = document.querySelector('[data-wt-rewind]'); if (!b || b.disabled) return 'no rewind'; b.click(); return 'ok'; }); await wait(250); var r1 = await read();
     ck('Rewind step during the warning: it is that step\'s own warning, from the start, at 1×', rw === 'ok' && r1.rate === 1 && (r1.tab === ASK || r1.tab == null) && r1.sim < m0.sim, [rw, r1.tab, r1.rate]);
@@ -230,7 +230,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     ctx = await open();
     await play([step([P2400, Object.assign({ ask: 'Then this.' }, T500)]), step([T500])]);
     var q0 = await until(function (q) { return q.btn; }, 2500);
-    ck('a step that stays fast after this row does not say "until"', q0.tab === 'Speeding up to 600×. Waiting for PRIMARY PRESSURE above 2400 psi', q0.tab);
+    ck('a step that stays fast after this row does not say "until"', q0.tab === 'Speeding up to 600×. Waiting for Primary pressure above 2400 psi', q0.tab);
     await page.click('#warpStay'); await wait(150); var s0 = await read(); await wait(3200); var s1 = await read();
     await page.evaluate(function () { window.__w.meet(0); }); await wait(2800); var s2 = await read();
     ck('"Stay at 1×" keeps 1× for the whole step, its later rows too', s0.tab === 'Staying at 1× for this step.' && s1.rate === 1 && s1.tab == null && s2.rate === 1 && !s2.btn, [s0.tab, s1.rate, s2.rate]);
@@ -296,7 +296,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     /* a row graded on an average: the reading now is not what is waited for */
     await ctx.close(); ctx = await open();   /* the speed pressed above is remembered against that step */
     await play([step([Object.assign({}, P2400, { mean_s: 60 })])]); await until(function (q) { return q.rate === 600; }, 5000); await wait(300); var mn = await read();
-    ck('a row graded on an average gives its target and no reading now', /· Waiting for PRIMARY PRESSURE above 2400 psi$/.test(mn.tab), mn.tab);
+    ck('a row graded on an average gives its target and no reading now', /· Waiting for Primary pressure above 2400 psi$/.test(mn.tab), mn.tab);
     await ctx.close(); ctx = await open();
     /* a clock that cannot keep up */
     await page.evaluate(function () { var s = window.__w.svc(); Object.defineProperty(s, '_achieved', { get: function () { return 240; }, set: function () {}, configurable: true }); });
@@ -373,7 +373,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     ctx = await open(); await page.evaluate(function () { window.__w.svc().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_cooldown' }); }); await wait(2600);
     var k0 = await read(); await page.fill('[data-item="imrpq29jo7t"] input', '938'); await page.keyboard.press('Enter');
     var k1 = await until(function (q) { return q.btn; }, 4000), k2 = await until(function (q) { return q.rate === 600; }, 4000); await wait(500); k2 = await read();
-    ck('pwr_cooldown step 1: 1× until the target is set, then the warning and the reading in the card\'s words', k0.rate === 1 && k0.tab == null && /^Speeding up to 600× until BORON CHEM is 880 ppm or more$/.test(k1.tab) && /Waiting for BORON CHEM 880 ppm or more, now \d+ ppm$/.test(k2.tab), [k0.tab, k1.tab, k2.tab]);
+    ck('pwr_cooldown step 1: 1× until the target is set, then the warning and the reading in the card\'s words', k0.rate === 1 && k0.tab == null && /^Speeding up to 600× until Boron is 880 ppm or more$/.test(k1.tab) && /Waiting for Boron 880 ppm or more, now \d+ ppm$/.test(k2.tab), [k0.tab, k1.tab, k2.tab]);
     await ctx.close();
     /* a speed pressed during the warning still ends with the step (layman 2026-12-22, cooldown 1: 600× ran on 46 plant-minutes past a met
      * step). The step opens at 1× on its own action, so the latch holds a 1× key before the warning. The speed is the STEP's, as on cooldown 1: a row's own speed gives the met step a different key, and the defect hides. */

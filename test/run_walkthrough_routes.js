@@ -583,10 +583,10 @@ var ROUTES = {
       /* the row's own "Type 450 again" / "Type 550 again" / "Press AUTO again" line is the way back */
       { id: 'auto_early_2', kind: 'wrong key', at: '#2', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 40, cmd: { action: 'set_feed_coupled', active: true } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /Type 450 in Main feed/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /[Tt]ype 450 in Main feed/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
       { id: 'feed_500_early_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 62, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /Type 550 in Main feed/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /[Tt]ype 550 in Main feed/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
         { p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       { id: 'man_again_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 60 } },
@@ -1043,7 +1043,7 @@ var MUTATIONS = [
     mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
   { id: 'level_no_note_2', leg: 'pwr_sg_level', route: 'auto_early_2', expect: 'must_complete',
     why: "step 2: 'Type 450' is not asked for again while the level row is open",
-    mutate: function (P) { CUT_DO(P.steps[1], 'Type 450 in Main feed and press Enter.'); P.steps.length = 2; } },
+    mutate: function (P) { CUT_DO(P.steps[1], 'Secondary tab: type 450 in Main feed and press Enter.'); P.steps.length = 2; } },
   { id: 'level_no_note_3', leg: 'pwr_sg_level', route: 'feed_500_early_3', expect: 'must_complete',
     why: "step 3: 'Type 550' is not asked for again while the level row is open",
     mutate: function (P) { CUT_DO(P.steps[2], 'Type 550 in Main feed and press Enter.'); P.steps.length = 3; } },
@@ -1167,7 +1167,7 @@ var MUTATIONS = [
     mutate: function (P) { if (!P.steps[1].accs[2].overtaken) throw new Error('raise_no_row_overtaken_2: no overtaken'); delete P.steps[1].accs[2].overtaken; } },
   { id: 'raise_rate_20', leg: 'pwr_raise_power', route: 'late_pull', expect: 'forbid',
     why: 'raise-power 2 and 3 at Load rate 20, the load in one quick move: late rods light Pressurizer Level Very Low',
-    mutate: function (P) { var n = 0; [1, 2].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.p === 'load_rate_mwe_min') { e.v = 20; n++; } }); P.steps[k].do.forEach(function (d) { if (/Type 2 in Load rate/.test(d.t)) { d.t = d.t.replace('Type 2 in', 'Type 20 in'); d.until.v = 20; n++; } }); }); if (n !== 4) throw new Error('raise_rate_20: ' + n); } },
+    mutate: function (P) { var n = 0; [1, 2].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.p === 'load_rate_mwe_min') { e.v = 20; n++; } }); P.steps[k].do.forEach(function (d) { if (/[Tt]ype 2 in Load rate/.test(d.t)) { d.t = d.t.replace('ype 2 in', 'ype 20 in'); d.until.v = 20; n++; } }); }); if (n !== 4) throw new Error('raise_rate_20: ' + n); } },
   { id: 'raise_2_waits_hot', leg: 'pwr_raise_power', route: 'reader', expect: 'dref_peak',
     why: 'raise-power 2 waiting for the whole boron change before the load: the water warms without a limit',
     mutate: function (P) { BORON5(P, 860, 860); P.steps[1].accs[2].v = 7.8; } },
@@ -1221,7 +1221,7 @@ var MUTATIONS = [
    * trips the reactor (MEASURED 3 of 3 at 10x). The typical route reads its speed off the card, so this goes red on 'complete'. */
   { id: 'startup8_med_hold', route: 'typical', expect: 'complete',
     why: 'step 8 asking for the hold at MED (the rc5 text named no speed; a card with none now stops the run: FACE, hold_count)',
-    mutate: function (P) { var d = doOf(P, 7, 'Press SLOW, because'); d.t = d.t.replace('Press SLOW', 'Press MED'); } },
+    mutate: function (P) { var d = doOf(P, 7, 'press SLOW, because'); d.t = d.t.replace('press SLOW', 'press MED'); } },
   /* 2026-12-23 (#972): step 7 at MED held to the COUNT at 10x, the card before S-10: let go 2 wall-s late it settles near 20,000 counts a
    * second, past step 8's whole range. And step 6 naming no speed: the player keeps step 5's FAST. */
   { id: 'startup7_med_to_count', route: 'late_let_go_7', expect: 'starts_short',
@@ -1233,7 +1233,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[0].alarm = 'Expect an alarm for low pressurizer pressure.'; P.steps.length = 1; } },
   { id: 'startup6_no_speed', route: 'typical', expect: 'rod_speed',
     why: 'step 6 asks for FAST while the board lights MED (a card that names no speed stops the run: FACE, hold_count)',
-    mutate: function (P) { var d = doOf(P, 5, 'Press MED, then hold'); d.t = d.t.replace('Press MED', 'Press FAST'); } },
+    mutate: function (P) { var d = doOf(P, 5, 'press MED, then hold'); d.t = d.t.replace('press MED', 'press FAST'); } },
   /* #824: the three fixes, each re-opened. 12a without its row-level `overtaken`: the stop-short player strands with
    * REACTOR POWER at 1.0 % and trips on SG LO-LO. */
   { id: 'startup12_no_overtaken', route: 'stop_short_12', expect: 'must_complete',
@@ -2515,8 +2515,8 @@ function runJob(legId, routeId, mutId, ctx) {
       if (spec.load_first && !S.memo.lf) { S.memo.lf = true; press({ action: 'set_load_target', mwe: 100 }); }
       mk.forEach(function (i) {
         var x = st2.do[i].t, m = null, due = function (w) { if (S.memo['c' + i] != null && t() - S.memo['c' + i] < w) return false; S.memo['c' + i] = t(); S.acts++; return true; };
-        if (spec.skip && x.indexOf(spec.skip) >= 0 && el2 < spec.skip_s) return;
-        if ((m = /(?:Type|tab: type) (\d+) in (Load|Load rate|the Boron box)/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); return; }
+        if (spec.skip && (spec.skip === 'Load' ? /Load(?! rate)/.test(x) : x.indexOf(spec.skip) >= 0) && el2 < spec.skip_s) return;
+        if ((m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); return; }
         if (spec.recipe && /ΔREF is (?:below|above)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
         if ((m = /(?:hold (WITHDRAW) for|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < Math.max(60, spec.dwell || 60))) return; S.memo.rodC = t(); S.acts++;
           if (m[1]) out[cur].holds_n = (out[cur].holds_n || 0) + 1; else out[cur].taps = (out[cur].taps || 0) + +m[3]; nudge(m[1] ? +m[3] : -m[3], 'normal'); return; }
@@ -3428,7 +3428,7 @@ function faceSpec(st, spec) {
     return spec;
   }
   var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
-  var ld = +need(/(?:Type|tab: type) (\d+) in Load(?! rate)/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:Type (\d+) in Load rate|Leave Load rate at (\d+))/.exec(f);
+  var ld = +need(/(?:Type|tab: type) (\d+) in Load(?! rate)/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:(?:Type|tab: type) (\d+) in Load rate|Leave Load rate at (\d+))/.exec(f);
   need(/If Coolant temp reads \d{3} °F or more, tap INSERT \d+ times/); need(/[Ww]ait a plant-minute/);
   var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;

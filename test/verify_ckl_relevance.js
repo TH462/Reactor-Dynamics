@@ -1303,7 +1303,7 @@ function readMenu(page) {
          !!withP.acc && withP.acc.pred_1m === withP.bank + 10 && !withP.acc.met,
          'pred ' + (withP.acc && withP.acc.pred_1m) + ' bank ' + withP.bank);
       ck('#10a: with a prediction the ask names the stop as a number (prediction minus 3) and the prediction',
-         withP.text.indexOf('reads ' + (withP.bank + 7) + ', 3 steps short of the predicted ' + (withP.bank + 10)) !== -1,
+         withP.text.indexOf('read ' + (withP.bank + 7) + ', 3 steps short of the predicted ' + (withP.bank + 10)) !== -1,
          JSON.stringify(withP.text.slice(0, 140)));
       ck('#10a: ...and draws no "Holding still" count before any rod has moved',
          withP.prog === false && withP.text.indexOf('Holding still') === -1, 'prog ' + withP.prog);
