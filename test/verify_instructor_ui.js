@@ -93,10 +93,12 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     var q = function (x) { return document.querySelector(x); }, vis = function (e) { return !!(e && e.offsetWidth); }, m = q('#instrCurrent .ins-msg'), s = RD.__dev.service(), k = s.instructor.checklist, c = q('.wt-continue'), a = q('.ckl-step.ckl-active');
     return { msg: vis(m) ? m.innerText : null, hold: !!q('.ins-hold'), step: k && k.idx + 1, speed: s.timeAcceleration, back: vis(q('[data-wd-back]')) ? q('[data-wd-back]').innerText : null, cont: !!(c && !c.disabled),
       lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), card: a && a.innerText }; }); };
+  var patch = null;   // a piece of ui/app.js taken out of the page `begin` opens
   var begin = async function (leg, step, off, noFlags) {
     if (ctx) await ctx.close();
     ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
     if (noFlags) await pg.route('**/site/flags.js*', function (r) { r.abort(); });
+    if (patch) await pg.route('**/ui/app.js*', function (r) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'); if (t.indexOf(patch) < 0) throw new Error('patch text not found'); r.fulfill({ contentType: 'text/javascript', body: t.split(patch).join('') }); });
     await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
     if (off) { await ev(function () { RD.Flags.setOverride('instructor_rules', false); }); await pg.reload(); await pg.waitForSelector('#mainMenuBtn'); }   // the switch in Settings, kept by the browser
     if (BREAK) await ev(function (x) { (0, eval)(x); }, BREAKS[BREAK]);
@@ -140,6 +142,18 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   await ev(function () { ['ir_high', 'pr_low_setpoint'].forEach(function (x) { RD.__dev.service().handleCommand({ action: 'set_trip_block', trip_id: x, blocked: false }); }); }); await ride(10); v2 = await see(); await pic('7b_blocks');
   var ln = await ev(function () { return Array.from(document.querySelectorAll('#instrCurrent .ins-do p')).map(function (e) { return [Math.round(e.getBoundingClientRect().top), e.innerText.slice(0, 30)]; }); });
   ck('both blocks released in Raise Power step 2: the message, one action on each of three lines', /no longer blocked/.test(v2.msg || '') && ln.length === 3 && ln[0][0] < ln[1][0] && ln[1][0] < ln[2][0], [v2.msg, ln]);
+
+  /* the trip notice stands over the step; on a phone the panel was scrolled past it (MEASURED 2026-12-25: 238 of 377 px down) */
+  if (!BREAK) {
+    var noticeSeen = async function (cut) {
+      patch = cut; await begin('pwr_lower_power', 1); patch = null; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3); await ev(function () { document.getElementById('cklLog').scrollTop = 1e4; }); await new Promise(function (r) { setTimeout(r, 300); });   // reading the end of the card
+      await ev(function () { RD.__dev.service().handleCommand({ action: 'inject_failure', failure_id: 'turbine_trip', severity: 1 }); }); await ride(14);
+      return ev(function () { var e = document.querySelector('.ckl-trip'), l = document.getElementById('cklLog'); if (!e || !l) return null; var a = e.getBoundingClientRect(), b = l.getBoundingClientRect(); return { seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, text: e.innerText.slice(0, 110) }; });
+    };
+    var ns = await noticeSeen(null), nb = await noticeSeen('if (ck.trip_notice && !cklState.tripShown) log.scrollTop = 0;');
+    ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view', ns && ns.seen && /^The reactor tripped: PRIMARY PRESSURE rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
+    ck('   and it is out of view with the scroll taken out', nb && !nb.seen, nb);
+  }
 
   /* a SCRAM where the card's own notice says that the walkthrough cannot carry on */
   await begin('pwr_heatup', 2);

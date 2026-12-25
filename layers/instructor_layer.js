@@ -1428,6 +1428,39 @@
           industry: L.industry + 'No pre-trip checkpoint is available; exit the procedure.' };
   }
   InstructorLayer.scramNoticeMsg = scramNoticeMsg;
+  /* WHAT TRIPPED THE REACTOR, for the card's trip notice: [learning, industry], keyed by the protection system's own first
+   * cause (`rps_state.last_trip_reason`; for a safety injection, `rps_state.si_cause`). The learning words are CAUSE in
+   * instructor_rules.js: keep the two the same. An id with no words here gives null, and the notice then names no cause.
+   * run_checklist 9c walks the protection table and fails on a cause without words. */
+  var TRIP_WHY = {
+    'manual scram': ['you pressed SCRAM', 'manual trip'],
+    manual: ['you pressed SCRAM', 'manual trip'],
+    hi_pzr_press: ['PRIMARY PRESSURE rose to 2350 psi', 'high pressurizer pressure'],
+    lo_pzr_press: ['PRIMARY PRESSURE fell to its low limit', 'low pressurizer pressure'],
+    sr_high_flux: ['SOURCE RANGE read too high, and its trip was not blocked', 'source range high flux'],
+    ir_high_flux: ['power rose too far while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
+    hi_flux_lo: ['REACTOR POWER rose past 35 % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
+    hi_flux_hi: ['REACTOR POWER rose too high', 'power range high flux, high setpoint'],
+    lo_flow: ['too little water flowed through the reactor (RCP FLOW)', 'low reactor coolant loop flow'],
+    hi_pzr_level: ['PRESSURIZER LEVEL rose to 87 %', 'high pressurizer level'],
+    sg_lolo_level: ['STEAM GENERATOR LEVEL fell to 17 %', 'steam generator low-low level'],
+    ot_delta_t: ['the water in the reactor got too hot for its pressure', 'overtemperature delta-T'],
+    op_delta_t: ['the reactor made more heat than it may', 'overpower delta-T'],
+    safety_injection: ['the emergency pumps (ECCS) started, and that stops the reactor', 'safety injection'],
+    si_lo_pzr_press: ['PRIMARY PRESSURE fell so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
+    si_lo_steam_press: ['SG PRESS fell so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
+    si_hi_ctmt_press: ['the pressure in the containment building rose too high', 'safety injection on high containment pressure'],
+    turbine_trip: ['the turbine tripped, and that stops the reactor', 'turbine trip'],   // saves made before #933 only
+    /* a turbine trip does not trip the reactor here (#933); the steam has nowhere to go and the pressure does it. MEASURED at
+     * full power: turbine, vacuum or feed lost, reactor trip on hi_pzr_press 7 to 8 s later; overfed steam generator, 10 s */
+    turbine_first: ['PRIMARY PRESSURE rose to 2350 psi after the turbine tripped', 'turbine trip, then high pressurizer pressure']
+  };
+  InstructorLayer.tripWhy = function (rps, turbineFirst) {
+    var id = rps && rps.last_trip_reason, own = Object.prototype.hasOwnProperty;
+    if (id === 'safety_injection' && own.call(TRIP_WHY, rps.si_cause)) id = rps.si_cause;
+    if (id === 'hi_pzr_press' && turbineFirst) id = 'turbine_first';
+    return own.call(TRIP_WHY, id) ? { learning: TRIP_WHY[id][0], industry: TRIP_WHY[id][1] } : null;
+  };
   InstructorLayer.isScramNotice = function (t) { return String(t).indexOf(SCRAM_NOTICE_LEAD.learning) === 0 || String(t).indexOf(SCRAM_NOTICE_LEAD.industry) === 0; };
 
   InstructorLayer.prototype._stepChecklist = function (snapshot) {
@@ -1669,6 +1702,15 @@
     var tripped = !!((snapshot.rps_state && snapshot.rps_state.scrammed) ||
                      (snapshot.true_state && snapshot.true_state.scrammed));
     if (!tripped) c.scramArmed = true;
+    /* the turbine tripping under a running reactor, for the cause in the notice. Not saved: a loaded or rewound game that
+     * missed the moment names the pressure alone, which is still true */
+    if (!tripped) {
+      var turbOff = !!(snapshot.true_state && snapshot.true_state.turbine_tripped);
+      if (turbOff && c.turbOff === false) c.turbOffT = simTime; else if (!turbOff) c.turbOffT = null;
+      c.turbOff = turbOff;
+      c.turbFirst = c.turbOffT != null && simTime - c.turbOffT < 60;
+    }
+    c.tripWhy = tripped ? InstructorLayer.tripWhy(snapshot.rps_state, c.turbFirst) : null;
     c.scramSeen = tripped && !!c.scramArmed && !c.scramExempt;
     if (c.scramSeen && !tripOk(c) && !c.scramMsg && (!this.pendingMessage || c.precondMsg)) {
       c.scramMsg = true;
@@ -4357,6 +4399,7 @@
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
         trip_notice: this._tripNotice(),
+        trip_why: this._tripNotice() ? this.checklist.tripWhy || null : null,   // { learning, industry }: what tripped it
         /* #968 — the cooling-water line in both registers, or null: the player's own change if the step waits on it, else
          * the start that put the water back */
         cw_reset_notice: this.checklist.complete ? null

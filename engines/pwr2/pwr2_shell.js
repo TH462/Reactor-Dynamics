@@ -2243,6 +2243,7 @@
                      si_trip: siB },
       trip_setpoints: tripSetpoints,
       would_trip: wouldTrip,
+      si_cause: e.pt.si_cause || null,   // which signal started the emergency pumps: 'safety_injection' alone does not say why the reactor tripped
       /* `permissive` IS PUBLISHED SEPARATELY FROM `can_block`, AND THE REASON IS THAT
        * `can_block` CANNOT ANSWER IT (#716/#738, 2026-09-13).
        *
