@@ -3202,7 +3202,7 @@
                    hl: ['SG Feed Rate', 'Insert'], hl_watch: ['Reactor Power', 'SG Level'],
                    tick: 'REACTOR POWER 5 % or less', label: 'REACTOR POWER 5 % or less' }],
           hl: ['Rod Speed — Slow', 'Withdraw'],
-          hl_watch: ['Startup Rate', 'Intermediate Range', 'Reactor Power', 'Control Rod Position'] },
+          hl_watch: ['Startup Rate', 'Intermediate Range', 'Reactor Power', 'Control Rod Position', 'SG Feed Rate', 'Insert', 'SG Level'] },
         /* ⚠ STILL THIRTEEN, AND #750 TRIED EIGHT FIRST — THE STEP AFTER NEXT IS WHAT DECIDES IT.
          * The 13 was measured from bank 214, where the -14 INSERT used to leave the plant; the leg
          * now arrives at bank 215 already making 4.0 %, and +8 SLOW from there lands bank 223 at
@@ -3543,10 +3543,10 @@
                    hl_watch: ['Generator Output'],
                    tick: 'OUTPUT near 10 MW',
                    label: 'OUTPUT near 10 MW' },
-                 { p: 'load_cmd_mwe', op: '~', v: 10, tol: 0.5, hl: ['Load Setpoint'], label: 'LOAD at 10 MW', tick: 'LOAD reads 10 MW' }],
+                 { p: 'load_cmd_mwe', op: '~', v: 10, tol: 0.5, hl_watch: ['Load Setpoint'], label: 'LOAD at 10 MW', tick: 'LOAD reads 10 MW' }],
           /* #809 layman pass 13 S-7: was ['Reactor Power', 'Turbine Load', 'SG Level'] — a card ring on
            * the TURBINE-GENERATOR card, a ring on SG LEVEL the step never names, none on OUTPUT. */
-          hl_watch: ['Reactor Power', 'Generator Output'] },
+          hl_watch: ['Reactor Power', 'Generator Output', 'Load Setpoint'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
       outcome: 'The reactor is critical in Mode 1, At Power, and OUTPUT reads 10 MWe. SR HIGH FLUX, IR HIGH FLUX and PR HIGH (LOW SETPT) are all blocked. The plant is ready for Startup Part 3.',
