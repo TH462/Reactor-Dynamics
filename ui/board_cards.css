@@ -26,7 +26,7 @@
 .cc .cc-chev { flex: none; width: 8px; height: 8px; border: solid var(--tint); border-width: 0 3px 3px 0; transform: rotate(-45deg); margin-right: 3px; } .cc-small .cc-chev { width: 10px; height: 10px; }
 
 .cc .cc-part.cc-near, .cc .cc-tab.cc-near { background: #37495b; }
-.cc .cc-part:focus-visible, .cc .cc-tag:focus-visible, .cc .cc-todo:focus-visible { outline: 2px solid #e6eef4; outline-offset: 2px; }
+.cc .cc-part:focus-visible, .cc .cc-tag:focus-visible { outline: 2px solid #e6eef4; outline-offset: 2px; }
 .cc .cc-part.cc-sel, .cc .cc-tab.cc-sel { background: #40566d; color: #fff; } .cc .cc-part.cc-open, .cc .cc-tab.cc-open { background: var(--tint); border-color: var(--tint); color: #0a1017; }
 /* trouble in a system: its tab in the board's yellow or red, open or not */
 .cc .cc-tab.cc-is-y, .cc .cc-part.cc-is-y { background: #4a3a10; border-color: #ffd166; color: #ffd166; } .cc .cc-tab.cc-is-r, .cc .cc-part.cc-is-r { background: #531a10; border-color: #ff6a4d; color: #ffb3a1; } .cc .cc-tab.cc-is-y.cc-open, .cc .cc-tab.cc-is-y.cc-sel { background: #ffd166; color: #0a1017; } .cc .cc-tab.cc-is-r.cc-open, .cc .cc-tab.cc-is-r.cc-sel { background: #ff6a4d; color: #0a1017; }
@@ -54,7 +54,6 @@
 .cc .cc-panel { position: absolute; box-sizing: border-box; z-index: 8; background: #0e1620; border: 2px solid #2b4266; border-radius: 6px; padding: 7px 7px 6px; font-family: var(--cc-font); display: flex; flex-direction: column; } .cc .cc-panel.on { border-color: var(--tint); }
 .cc .cc-top { display: flex; align-items: center; gap: 11px; } .cc .cc-top .cc-tile { flex: 0 0 122px; height: 52px !important; } .cc .cc-top .bd-scram { width: 100% !important; height: 52px !important; } .cc.cc-small .cc-top .cc-tile { flex-basis: 170px; } .cc.cc-small .cc-top .cc-tile, .cc.cc-small .cc-top .bd-scram { height: 62px !important; }
 .cc .cc-trip { display: flex; flex-direction: column-reverse; min-width: 0; } .cc .cc-trip .cc-lab { white-space: normal; line-height: 1.15; } .cc .cc-tripped { flex-direction: column; } .cc .cc-tripped .cc-title { color: #ff8a72; } .cc .cc-tripped .cc-lab { color: #e6eef4; }
-.cc .cc-attn { display: flex; align-items: center; gap: 8px; margin: 5px 0 0; padding: 0 9px; height: 24px; flex: none; background: #241f14; border: 1px solid #8a6d2c; border-radius: 4px; color: #ffd166; cursor: pointer; text-align: left; } .cc .cc-attn b { font: 600 var(--ft)/1 var(--cc-font); } .cc .cc-count { margin-left: auto; font: 700 var(--fv)/1 var(--cc-font); } .cc .cc-attn .cc-chev { border-color: currentColor; } .cc .cc-attn.cc-c-r { color: #ff8a72; background: #2a1613; border-color: #a04a38; } .cc .cc-attn.cc-none { visibility: hidden; } .cc .cc-attn:focus-visible, .cc .cc-tab:focus-visible { outline: 2px solid #e6eef4; outline-offset: 2px; } .cc-small .cc-attn { height: 30px; } .cc .cc-list .cc-attn .cc-chev { transform: rotate(45deg); }
 .cc .cc-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px; margin: 7px 0 0; } .cc .cc-tab { height: 28px; min-width: 0; white-space: nowrap; } .cc-small .cc-tab { height: 32px; }
 .cc .cc-tab.cc-want { box-shadow: 0 0 0 3px #4fe3ff; } .cc .cc-tab.cc-want2 { box-shadow: 0 0 0 2px #2b8fa3; }
 .cc .cc-slot { flex: 1; min-height: 0; margin-top: 3px; } .cc .cc-gname { letter-spacing: 0 !important; text-transform: none; font-family: var(--cc-font) !important; }
@@ -63,9 +62,6 @@
 .cc .cc-marks { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; }
 .cc .cc-sec { display: flex; flex-direction: column; gap: 4px; padding: 5px 7px 6px; margin: 0 -1px; border-top: 1px solid #24374c; border-left: 3px solid transparent; break-inside: avoid; } .cc .cc-sec:first-child { border-top-color: transparent; } .cc .cc-sec.cc-mark { background: color-mix(in srgb, var(--tint) 13%, transparent); border-left-color: var(--tint); }
 .cc-small .cc-body { columns: 2; column-gap: 14px; } .cc-small .cc-sec { gap: 5px; padding: 6px 6px 8px; }
-.cc .cc-idle { display: flex; flex-direction: column; gap: 6px; margin: 0 2px; color: #a9bac7; font: 500 calc(var(--fs) + 1px)/1.4 var(--cc-font); } .cc .cc-idle p { margin: 2px; }
-.cc .cc-todo { display: flex; align-items: center; justify-content: space-between; gap: 8px; text-align: left; padding: 5px 8px 5px 9px; background: linear-gradient(#22303d, #1a2631); border: 1px solid #4c6478; border-bottom: 3px solid #05080c; border-left: 5px solid var(--tint); border-radius: 5px; cursor: pointer; } .cc .cc-todo:hover { background: #33475a; }
-.cc .cc-todo b { font: 600 var(--ft)/1.25 var(--cc-font); color: #ffd166; } .cc .cc-todo.cc-c-r b { color: #ff8a72; }
 .cc .cc-panel .bd-pop { position: static !important; min-width: 0; max-width: none; margin: 6px 4px 0; padding: 6px 0; border: 0; border-top: 1px solid #24374c; box-shadow: none; background: none; }
 .cc .cc-tank { position: absolute; z-index: 3; font: 500 var(--fs)/var(--lh) var(--cc-font); color: #b9c8d4; text-align: center; pointer-events: none; }
 .cc .cc-say { white-space: normal; } .cc .cc-tile.bd-value > :not(.bd-unit):not(.ro-tag) { display: none; }
@@ -90,3 +86,13 @@
 /* a click on a machine: its controls light for a moment, then keep the quiet mark */
 @keyframes cc-flash { 0%, 60% { box-shadow: 0 0 0 2px #e6eef4; } 100% { box-shadow: 0 0 0 2px transparent; } } .cc .cc-sec.cc-flash { animation: cc-flash 1.4s ease-out 1; }
 @media (prefers-reduced-motion: reduce) { .cc .cc-sec.cc-flash { animation: none; } }
+/* a control in hand: what it moves, in white (yellow and red are trouble, cyan is a walkthrough). Over the dimming; nothing changes its place */
+.cc .cc-hit, .cc .cc-full { opacity: 1 !important; } .cc .cc-hit { filter: drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 4px #fff); }
+.cc .cc-glow, .cc .cc-bits { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 0; } .cc .cc-bits { z-index: 5; } .cc-glow polyline { fill: none; stroke: #fff; stroke-width: 15; stroke-linejoin: round; } .cc-bits rect { fill: none; stroke: #fff; stroke-width: 2.4; } .cc-small .cc-bits rect { stroke-width: 3.4; }
+.cc .cc-panel .cc-tile.cc-hint { outline: 2px solid #fff; outline-offset: 1px; border-radius: 3px; } .cc .cc-sec.cc-hint { box-shadow: inset 0 0 0 1.5px #fff; border-radius: 3px; }
+.cc .cc-tile :disabled { pointer-events: none; }   /* a key that is off still shows what it belongs to */
+.cc-lines path { fill: none; stroke: #6d8596; stroke-width: 1.5; opacity: .55; } .cc-small .cc-lines path { stroke-width: 2.1; }
+/* under the Instructor's own words */
+.instr-body:has(> #ccNeed:not([hidden])) > #instrLog { flex: 0 1 auto; } #ccNeed { flex: 1 0 auto; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); } #ccNeed[hidden] { display: none; }
+#ccNeed h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text); } #ccNeed p { margin: 6px 0 0; font-size: 12px; color: var(--text-2); }
+#ccNeed .cc-todo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; box-sizing: border-box; margin: 0 0 4px; padding: 5px 8px; text-align: left; font-family: inherit; font-size: 12.5px; line-height: 1.3; color: #ffd166; background: #1a222b; border: 1px solid #3a4a58; border-radius: 4px; cursor: pointer; } #ccNeed .cc-todo b { font-weight: 600; } #ccNeed .cc-todo span { flex: none; color: var(--text-2); } #ccNeed .cc-c-r { color: #ff8a72; } #ccNeed .cc-todo:hover, #ccNeed .cc-todo:focus-visible { border-color: #e6eef4; }
