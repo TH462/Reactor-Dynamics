@@ -27,10 +27,10 @@ The desktop is the main version. The phone version is an early work in progress.
 
 ## What it teaches
 
-The parts of a power plant push on each other. Raise the turbine load by 25 MWe and reactor power
+The parts of a power plant affect each other. Raise the turbine load by 25 MWe and reactor power
 climbs 25 points before you touch a rod: the turbine takes more steam, the coolant cools, and
 cooler water strengthens the reaction. The simulator calculates that response, so you can try
-things and see why the plant answers the way it does.
+things and see why the plant responds the way it does.
 
 It models six-group delayed neutrons, Doppler and moderator feedback, boron, xenon, decay heat,
 boiling anywhere in the coolant loop, natural circulation, a non-equilibrium pressurizer, steam
