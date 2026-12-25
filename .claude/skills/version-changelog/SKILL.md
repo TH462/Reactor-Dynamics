@@ -1,6 +1,6 @@
 ---
 name: version-changelog
-description: Version numbers and the two changelogs — when the Alpha X.Y.Z bump happens (first push to develop after a release, wearing -rc<N>, N bumped on every sim-changing push), which digit (Platform.Feature.Refinement; Y only for Roadmap-worthy new things), the player-facing changelog.html entry rules (facts only, one concise bullet per change, biggest first, simulator changes only, no flag-gated features) and the developer CHANGELOG.md, gated by run_release.js. Use when preparing a push to develop, when asked to "bump the version", "update the changelog", "write the release notes", or when run_release goes red. Cutting the release itself is the release-to-main skill.
+description: Version numbers and the two changelogs — when the X.Y.Z bump happens (first push to develop after a release, wearing -rc<N>, N bumped on every sim-changing push), which digit (Platform.Feature.Refinement; Y only for Roadmap-worthy new things), the player-facing changelog.html entry rules (facts only, one concise bullet per change, biggest first, simulator changes only, no flag-gated features) and the developer CHANGELOG.md, gated by run_release.js. Use when preparing a push to develop, when asked to "bump the version", "update the changelog", "write the release notes", or when run_release goes red. Cutting the release itself is the release-to-main skill.
 ---
 
 # Versions and changelogs
@@ -29,12 +29,17 @@ date.
 `site/flags.js`) but does belong in `CHANGELOG.md` (owner ruling, 2026-09-03: "they're
 technically not released so don't put them in the change logs yet").
 
-## Which digit — `Alpha X.Y.Z` = Platform . Feature . Refinement
+## Which digit — `X.Y.Z` = Platform . Feature . Refinement
+
+**Plain numbers from 1.12.0, no "Alpha" and no "release"** (owner, 2026-12-24: "I think v1.12
+should take it out of alpha and into release. We don't need to say release just remove the alpha
+stuff"). Entries, seals and tags up to `Alpha 1.11.2` keep their name; `run_release` is red on
+"Alpha" from 1.12.0 on and on a bare number below it.
 
 Read the top entry of `changelog.html` and `site/release.js` (they must agree; `run_release.js`
 gates the agreement but **not** the digit choice) — never a version written in a doc.
 
-- **X** platform milestone (new reactor type, engine overhaul, alpha → beta). Rare.
+- **X** platform milestone (new reactor type, engine overhaul). Rare.
 - **Y** a **major change or a genuinely new capability** — something that did not exist before
   and that you would list on the Roadmap. **Resets Z to 0.**
 - **Z** everything else — **including player-facing changes and fixes**, as long as they improve
@@ -76,10 +81,10 @@ A new `<details class="log-entry" open>` at the TOP (newest first): version, dat
 ## The developer changelog — `CHANGELOG.md`
 
 Dense, skimmable, newest first. At each `develop` → `main` merge, rename `## [Unreleased]` to
-`## [Alpha X.Y.Z] — YYYY-MM-DD` and open a fresh empty `## [Unreleased]` above it;
+`## [X.Y.Z] — YYYY-MM-DD` and open a fresh empty `## [Unreleased]` above it;
 `node test/run_release.js` enforces it (the roll was skipped for 1.10.0 and 1.11.0 and 434
 lines of two shipped releases sat as unreleased). Pre-public sections are
-`## [Pre-launch 1.x.y]`, not `Alpha` — parsed as released, `1.0.0` would sort under `1.11.0`
+`## [Pre-launch 1.x.y]`, not a version name — parsed as released, `1.0.0` would sort under `1.11.0`
 and `run_release` reddens on newest-first. New snapshot fields follow the migration-note
 pattern in this file.
 

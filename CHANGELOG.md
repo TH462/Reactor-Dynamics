@@ -7,7 +7,7 @@ For the dense engineering rationale behind each change (spec deviations, tuning,
 tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summary.
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
-> below to the version being shipped (`## [Alpha X.Y.Z] — YYYY-MM-DD`) and open a fresh
+> below to the version being shipped (`## [X.Y.Z] — YYYY-MM-DD`; "Alpha" ended with 1.11.2) and open a fresh
 > empty `## [Unreleased]` above it. The version must match the top entry of
 > `changelog.html` and the string in `site/release.js`.
 >
@@ -30,8 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [Alpha 1.12.0-rc1] — 2026-12-24
+## [1.12.0-rc1] — 2026-12-24
 
+- **"Alpha" is gone from the name** (owner, 2026-12-24). The version is plain `1.12.0`; the badge on every page, the home page's first tile
+  and the in-app banner went with it, and the build label is the commit alone. Entries, seals and tags up to `Alpha 1.11.2` keep their name;
+  `run_release` refuses "Alpha" from 1.12.0 on and a bare number below it.
 - **Phone diagram: thin lines tie readings to their parts** (owner, 2026-12-24). Spray, heaters and the relief pipe (was "Tailpipe") stand beside their own part; the pressurizer temperature is new; Governor and Vacuum moved to where their line is short. "Injection" is "Safety injection", "Pump" is "Flow". `verify_phone_ui` checks both ends of all 15 lines.
 - **Help and design text:** the misleading gauge is no longer offered as a theme (owner, 2026-12-24).
 - **Short walkthrough steps**: the suggested time warp follows the row the player is on, the 1/M plot's predicted rod stop can stand in an action,

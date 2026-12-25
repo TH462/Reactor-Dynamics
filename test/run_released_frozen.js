@@ -26,7 +26,7 @@
  * Digests in a tracked file work offline, on a shallow checkout, and in a fresh worktree.
  *
  * WHAT IT ASSERTS
- *   1. Every PUBLISHED version (`Alpha X.Y.Z`, no `-rc`) has a seal. A release cut without
+ *   1. Every PUBLISHED version (`X.Y.Z`, `Alpha X.Y.Z` up to 1.11.x, no `-rc`) has a seal. A release cut without
  *      running the sealer leaves an unsealed published version, which is a RED — so the
  *      procedure enforces itself instead of relying on the step being remembered.
  *   2. Each published version's CHANGELOG.md section is byte-identical to what shipped.
@@ -103,7 +103,7 @@ if (fs.existsSync(SEALS)) {
    * documented workflow — extend the pending entry, bump -rc. This is the check that fails
    * when that happens. */
   var mdSrc = fs.readFileSync(path.join(ROOT, 'CHANGELOG.md'), 'utf8').replace(/\r\n/g, '\n');
-  var pend = /^## \[(Alpha \d+\.\d+\.\d+-rc\d+)\]/m.exec(mdSrc);
+  var pend = /^## \[((?:Alpha )?\d+\.\d+\.\d+-rc\d+)\]/m.exec(mdSrc);
   ck('a -rc version is never sealed — the pending entry stays editable',
      !pend || !(seals.versions || {})[pend[1]],
      pend ? pend[1] + ' is pending and unsealed' : 'no pending entry right now');
