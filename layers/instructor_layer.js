@@ -3040,6 +3040,7 @@
     // The panel's Clear button — the grader's table clears with it. Consumed, never forwarded.
     if (command && command.action === 'plot_1m_clear') {
       if (this.oneOverM) OneOverMCore.clear(this.oneOverM);
+      [this.checklist, this.follow].forEach(function (h) { ((h && h.accsState) || []).forEach(function (a) { if (a) a.early = null; }); });   /* a point kept for its turn is gone with the plot */
       return null;
     }
 
