@@ -52,7 +52,7 @@ module.exports = function (h) {
   name: { pressure_mpa: ['Primary pressure', psi], pressure_setpoint: ['Pressure setting', psi], steam_dump_setpoint: ['Dump setting', psi],
     rhr_hx_fraction: ['Cooler flow', function (v) { return Math.round(v * 100); }], tavg_c: ['Coolant temp', function (c) { return Math.ceil(c * 9 / 5 + 32 - 1e-9); }] },
   breaks: [{ name: 'the wrong setpoint in step 5', check: 'numbers', step: 5, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('1700', '1750'); } },
-    { name: 'the wrong Cooler flow in step 9', check: 'numbers', step: 9, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('type 7 ', 'type 9 '); } },
+    { name: 'the wrong Cooler flow in step 9', check: 'numbers', step: 9, run: function (x) { x.s.do[0].t = x.s.do[0].t.replace('Type 7 ', 'Type 9 '); } },
     { name: 'the 330 psi row moved', check: 'numbers', step: 11, run: function (x) { x.s.accs[1].v = 2.96; } },
     { name: 'the 199 °F row moved by a degree', check: 'numbers', step: 11, run: function (x) { x.s.accs[3].v += 0.6; } },
     { name: 'the steering without its lower-it half', check: 'hidden', step: 11, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/below −90/.test(d.t); }); } }]

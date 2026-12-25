@@ -29,7 +29,6 @@ module.exports = function (h) {
     ['Above 600 psi, letdown is the only way for water to leave the reactor coolant loop.', 'the reason for the step', 'Press OPEN under Letdown']],
   8: [
     ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel.', 'why the heaters wait', 'Leave the heaters off until Coolant temp reads 330 °F'],
-    ['It holds there because emergency injection turns back on by itself above 1972 psi.', 'a later step', 'Primary pressure to read 665 psi'],
     ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']]],
   9: [
     ['Above 1615 psi you can still open it, but you cannot close it again.', 'the goal gives the range', 'between 665 and 1615 psi'],
@@ -44,7 +43,7 @@ module.exports = function (h) {
     ['Steam pressure now reads near 1020 psi, far above that, so it is safe to raise pressure.', 'why this waited until now', ''],
     ['Just above 1972 psi, TRIP BLOCKS on the Reactor tab turns amber and flashes until you press it to open the list.', 'the face says to leave it', 'If TRIP BLOCKS flashes on the way, leave it alone']],
   14: [
-    ['If Source range rises or Reactor power is above 0 %, stop and find what moved: the control bank or Boron.', 'the face checks all four readings, and the check that fails stays open', ['Source range is steady', 'Control rods read 0', 'Boron reads HOLD', 'Reactor power reads 0.0 %']],
+    ['If Source range rises or Reactor power is above 0 %, stop and find what moved: the control rods or the boron.', 'the face checks all four readings, and the check that fails stays open', ['Source range is steady', 'Control rods read 0', 'Boron target reads HOLD', 'Reactor power reads 0.0 %']],
     ['The signs of a shut-down reactor are a steady Source range count, Startup rate at zero, the control bank in, and boron on HOLD.', 'the same four checks', 'Startup rate reads −0.02 to +0.02'],
     ['Reactor power above 0 % would mean the reactor did some of the heating.', 'what a failed check means', 'Reactor power reads 0.0 %']]
   },

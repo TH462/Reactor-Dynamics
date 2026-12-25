@@ -96,14 +96,14 @@ var PASS_S = 10;
  * see the grading block in verdicts() */
 /* What each policy needs the player to read (null: it reads nothing off the card, its numbers are checked by run_ckl_short's `numbers`).
  * A new policy needs its entry here and a fixture in run_ckl_short.js. */
-var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /Main feed|Auxiliary feed/, hold: /ΔREF|(?:tap|hold) (?:INSERT|WITHDRAW)|[Ll]eave/,
-  hold_count: /[Pp]ress (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:Source range|Control rods) reads?/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
+var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /Main feed|Feed by hand|Auxiliary feed/, hold: /ΔREF|(?:tap|hold) (?:INSERT|WITHDRAW)|[Ll]eave/,
+  hold_count: /[Pp]ress (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW(?: under Control rods)? until (?:Source range|Control rods) reads?/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
   card: /(?:Type|tab: type) \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\b[Pp]ress (SLOW|MED|FAST)\b/, /until Control rods read (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
-  /At Control rods (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|Boron target|Boron target|Boron number) by (\d+) ppm/,
+  /At Control rods (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|Boron target|Boron number) by (\d+) ppm/,
   /Reactor power above \d+(?:\.\d+)? %, tap WITHDRAW once only/, /(?:one tap per|once for each) degree/,
-  /If Letdown reads ISOLATED, press OPEN (?:once|as soon as)/, /Letdown reads ISOLATED with Pressurizer level above \d+ %\. Press OPEN/, /passes \d\.\de\d[^.]*?press (?:SLOW|MED|FAST)/, /Below \d{3} °F: set Load to \d+ MW/, /(?:lower the boron target another \d+ ppm|the rods are near the top\. Lower the Boron target by \d+ ppm)/, /If Reactor power reads above \d+(?:\.\d)? %, type 100/, /If ΔREF stays below [−-]\d+(?:\.\d+)? °F/, /The rods are at \d+ and ΔREF is below/, /The rods are at \d+, near the top\. Lower the Boron target by \d+ ppm/];
+  /If Letdown reads ISOLATED, press OPEN (?:once|as soon as)/, /Letdown reads ISOLATED with Pressurizer level above \d+ %\. Press OPEN/, /passes \d\.\de\d[^.]*?press (?:SLOW|MED|FAST)/, /Below \d{3} °F: set Load to \d+ MW/, /(?:lower the boron target another \d+ ppm|the rods are near the top\. Lower Boron target by \d+ ppm)/, /If Reactor power reads above \d+(?:\.\d)? %, type 100/, /If ΔREF stays below [−-]\d+(?:\.\d+)? °F/, /The rods are at \d+ and ΔREF is below/, /The rods are at \d+, near the top\. Lower Boron target by \d+ ppm/];
 /* (above the child's entry: it rides before the lower half of this file is run) */
 var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)   WR_PAUSE_S: the same knob for a pausing mistake's `ack_s`.
@@ -583,10 +583,10 @@ var ROUTES = {
       /* the row's own "Type 450 again" / "Type 550 again" / "Press AUTO again" line is the way back */
       { id: 'auto_early_2', kind: 'wrong key', at: '#2', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 40, cmd: { action: 'set_feed_coupled', active: true } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /[Tt]ype 450 in Main feed/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 240, if_text: /[Tt]ype 450 in Feed by hand/, cmd: { action: 'set_feed_pump_speed', pct: 45 } }] } },
       { id: 'feed_500_early_3', kind: 'too soon', at: '#3', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 62, cmd: { action: 'set_feed_pump_speed', pct: 50 } },
-        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /[Tt]ype 550 in Main feed/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 300, if_text: /[Tt]ype 550 in Feed by hand/, cmd: { action: 'set_feed_pump_speed', pct: 55 } },
         { p: 'sg_level_pct', op: '>', v: 0, after_row: 2, cmd: { action: 'set_feed_pump_speed', pct: 50 } }] } },
       { id: 'man_again_5', kind: 'wrong key', at: '#5', must_complete: true, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 20, cmd: { action: 'set_feed_pump_speed', pct: 60 } },
@@ -811,7 +811,7 @@ var ROUTES = {
         base_spec: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr_hx', pct: 11 }] },
         on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
              { ins: true, p: 'primary_pressure', op: '<', from_text: /Leave the spray on until Primary pressure reads below (\d+) psi/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
-             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /Spray is OFF\. Type 50/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
+             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /OFF is lit under Spray on the Primary tab\. Type 50/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
       /* #965 strand sweep, item 1a: step 7's isolation 8 WALL-seconds late, at 60x, riding the player's speed holds. Before the
        * falling-pressure hold the clock stayed at 60x through the window: 480 plant-s late, tanks 95.96 %, 13c never met.
        * Now the hold drops the clock to 1x as pressure falls below 1615 psi with the valve open, so 8 wall-s is 8 plant-s.
@@ -1043,10 +1043,10 @@ var MUTATIONS = [
     mutate: function (P) { var e = P.steps[5].accs[0]; e.op = '<'; e.v = 51.5; delete e.tol; } },
   { id: 'level_no_note_2', leg: 'pwr_sg_level', route: 'auto_early_2', expect: 'must_complete',
     why: "step 2: 'Type 450' is not asked for again while the level row is open",
-    mutate: function (P) { CUT_DO(P.steps[1], 'Secondary tab: type 450 in Main feed and press Enter.'); P.steps.length = 2; } },
+    mutate: function (P) { CUT_DO(P.steps[1], 'Type 450 in Feed by hand and press Enter.'); P.steps.length = 2; } },
   { id: 'level_no_note_3', leg: 'pwr_sg_level', route: 'feed_500_early_3', expect: 'must_complete',
     why: "step 3: 'Type 550' is not asked for again while the level row is open",
-    mutate: function (P) { CUT_DO(P.steps[2], 'Type 550 in Main feed and press Enter.'); P.steps.length = 3; } },
+    mutate: function (P) { CUT_DO(P.steps[2], 'Type 550 in Feed by hand and press Enter.'); P.steps.length = 3; } },
   { id: 'level_no_note_5', leg: 'pwr_sg_level', route: 'man_again_5', expect: 'must_complete',
     why: "step 5 without 'AUTO is not lit. Press AUTO.'",
     mutate: function (P) { CUT_DO(P.steps[4], 'AUTO is not lit under Main feed. Press AUTO.'); P.steps.length = 5; } },
@@ -1196,7 +1196,7 @@ var MUTATIONS = [
       if (n !== 1) throw new Error('lower_2_ppl_unnamed: sentence not found'); } },
   { id: 'lower_2_no_rate_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'own_row',
     why: 'lower power 2 without "Load rate does not read 5": the load walks down at the Load rate 1 Raise Power left, and the first check ticks only on its relief',
-    mutate: function (P) { P.steps[1].do = P.steps[1].do.filter(function (d) { return !/Load rate does not read/.test(d.t); }); } },
+    mutate: function (P) { P.steps[1].do = P.steps[1].do.filter(function (d) { return !/Load rate on the Turbine tab does not read/.test(d.t); }); } },
   { id: 'lower_2_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
     why: 'lower power 2 without its alarm line: a short step is graded for alarms whether or not it names any',
     mutate: function (P) { if (!P.steps[1].alarm) throw new Error('lower_2_no_alarm_line: no line to delete'); delete P.steps[1].alarm; } },
@@ -2516,11 +2516,11 @@ function runJob(legId, routeId, mutId, ctx) {
       mk.forEach(function (i) {
         var x = st2.do[i].t, m = null, due = function (w) { if (S.memo['c' + i] != null && t() - S.memo['c' + i] < w) return false; S.memo['c' + i] = t(); S.acts++; return true; };
         if (spec.skip && (spec.skip === 'Load' ? /Load(?! rate)/.test(x) : x.indexOf(spec.skip) >= 0) && el2 < spec.skip_s) return;
-        if ((m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); return; }
+        if ((m = /^(?=(Load rate|Boron target)\b.* does not read).*?Type (\d+) in it\b/.exec(x)) && (m = [m[0], m[2], m[1]]) || (m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); return; }
         if (spec.recipe && /ΔREF is (?:below|above)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
         if ((m = /(?:hold (WITHDRAW) for|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < Math.max(60, spec.dwell || 60))) return; S.memo.rodC = t(); S.acts++;
           if (m[1]) out[cur].holds_n = (out[cur].holds_n || 0) + 1; else out[cur].taps = (out[cur].taps || 0) + +m[3]; nudge(m[1] ? +m[3] : -m[3], 'normal'); return; }
-        if ((m = /Lower the Boron target by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
+        if ((m = /Lower Boron target by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
         if (/Press LATCH/.test(x)) { if (due(60)) press({ action: 'latch_turbine' }); return; }
         if (/Letdown reads ISOLATED/.test(x) && due(60)) press({ action: 'set_letdown', open: true });
       });
@@ -2814,7 +2814,7 @@ function runJob(legId, routeId, mutId, ctx) {
       var fx = (st2.do || []).filter(function (d, i) { return d.fix && c2.when_on && c2.when_on[i] && !(d.until && c2.do_met && c2.do_met[i]); }), fm;
       if (fx.length) {
         for (var fi = 0; fi < fx.length; fi++) {
-          if ((fm = /(?:Type|tab: type) (\d+) in Main feed/.exec(fx[fi].t))) { press({ action: 'set_feed_pump_speed', pct: fm[1] / 10 }); S.acts++; out[cur].fix_feed = (out[cur].fix_feed || 0) + 1; return; }
+          if ((fm = /(?:Type|tab: type) (\d+) in Feed by hand/.exec(fx[fi].t))) { press({ action: 'set_feed_pump_speed', pct: fm[1] / 10 }); S.acts++; out[cur].fix_feed = (out[cur].fix_feed || 0) + 1; return; }
           if ((fm = /Tap INSERT (\d+) times/.exec(fx[fi].t))) { if (!moving() && t() - (S.memo.fixT == null ? -1e9 : S.memo.fixT) >= (fx[fi].wait_s || 60)) { S.memo.fixT = S.memo.lastTap = t(); nudge(-fm[1], 'slow'); S.acts++; out[cur].fix_taps = (out[cur].fix_taps || 0) + +fm[1]; } return; }
         }
       }
@@ -2900,7 +2900,7 @@ function runJob(legId, routeId, mutId, ctx) {
         (st2.accs || []).concat(asIn && proc.steps[+asIn[1] - 1] ? proc.steps[+asIn[1] - 1].accs || [] : []).forEach(function (e) {
           /* #944: the limit and the dose are in 8c's ask now, the wait in its note */
           var lm = /At Control rods (\d+)( or more)?, lower the boron target (\d+) ppm instead/.exec((e && e.ask) || ''), lw = /wait at 10× for (?:\d{3} °F|ΔREF \+\d+(?:\.\d+)? °F), up to (\d+) plant-minutes/.exec((e && e.note) || ''),
-            sf = /The rods are at (\d+), near the top\. Lower the Boron target by (\d+) ppm, once\. Then wait up to (\d+) plant-minutes/.exec((e && e.note) || ''), ten = /ΔREF is below [^.]*\.\d °F\. Type \d+ in Load/.test((e && e.note) || '');   /* the short form: an action that shows once the rods read 619 */
+            sf = /The rods are at (\d+), near the top\. Lower Boron target by (\d+) ppm, once\. Then wait up to (\d+) plant-minutes/.exec((e && e.note) || ''), ten = /ΔREF is below [^.]*\.\d °F\. Type \d+ in Load/.test((e && e.note) || '');   /* the short form: an action that shows once the rods read 619 */
           if (sf && ten ? !spec.no_low10 : sf && !spec.no_low) S.memo.lowB = { at: +sf[1], ormore: true, by: +sf[2], wait_s: 60 * sf[3] };   /* `ten`: step 10's own dose, on its own card (2026-12-24) */
           if (lm && lw && !spec.no_low) S.memo.lowB = { at: +lm[1], ormore: !!lm[2], by: +lm[3], wait_s: 60 * lw[1] }; }); }
       var cardPull = function (n) {
@@ -3248,7 +3248,7 @@ function runJob(legId, routeId, mutId, ctx) {
       var hTgt = (st2.accs || []).filter(function (e) { return e.cmd && e.cmd.channel_id === 'boron_conc'; })[0];
       out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, hTile); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, hTile);
       if (hTgt && !S.memo.go) { S.memo.go = true; S.acts++;
-        var hBy = /(?:boron target|Boron target|Boron target|Boron number) by (\d+) ppm/.exec(hTgt.ask); if (hBy) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(pv('boron_target_ppm') - hBy[1]) }); }
+        var hBy = /(?:boron target|Boron target|Boron number) by (\d+) ppm/.exec(hTgt.ask); if (hBy) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(pv('boron_target_ppm') - hBy[1]) }); }
       var hWait = cur === 0 ? 60 : 5 * Math.max(60, speedNow);
       if (moving() || spec.norods || t() - (S.memo.look == null ? -1e9 : S.memo.look) < hWait) return;
       S.memo.look = t();
@@ -3256,7 +3256,7 @@ function runJob(legId, routeId, mutId, ctx) {
       if (cur === 0) hN = hM1 && hTile > +hM1[2] ? -3 : hM1 && hTile < +hM1[1] ? 2 : 0;
       else if (hIn && hTile > +hIn[1]) hN = -hIn[2];
       else if (hOut && hTile < +hOut[1]) hN = Math.max(0, Math.min(spec.wd || +hOut[2], 617 - bank()));
-      var hX = /below (\d{3}) °F and the rods are near the top\. Lower the Boron target by (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
+      var hX = /below (\d{3}) °F and the rods are near the top\. Lower Boron target by (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
       if (hX && hTile < +hX[1] && bank() >= 610 && pv('boron_status_hold') > 0) { send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - hX[2]) }); S.acts++; }
       if (hN) { nudge(hN, 'normal'); S.acts++; out[cur][hN < 0 ? 'ins_n' : 'wd_n'] = (out[cur][hN < 0 ? 'ins_n' : 'wd_n'] || 0) + 1; }
       return;
@@ -3434,7 +3434,7 @@ function faceSpec(st, spec) {
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;
   /* a line shown only when RATE is off ("RATE does not read 5. Type 5 in RATE"): the player does it when the line shows, and not otherwise. Until 2026-12-24
    * the chains skipped it, so Lower Power 2 was ridden at the RATE 1 that Raise Power leaves (relation row 12 plant-minutes late, on its relief). */
-  var fr = rt ? null : /Load rate does not read (\d+)\. Type \1 in Load rate/.exec(S.face(st, true)); if (fr) o.fix_rate = +fr[1];
+  var fr = rt ? null : /Load rate on the Turbine tab does not read (\d+)\. Type \1 in it/.exec(S.face(st, true)); if (fr) o.fix_rate = +fr[1];
   /* the face and the measured route must agree: a tap count typed wrong on the card would otherwise only be played, and can pass */
   var said = [['Load', ld, spec.to], ['INSERT at', +ins[1], spec.ins_above], ['INSERT taps', +ins[2], spec.pull], ['WITHDRAW taps', spec.last ? +need(/tap WITHDRAW (\d+) times/)[1] : 0, spec.last ? spec.last.wd_rate : 0]];
   said.forEach(function (q) { if (q[1] !== q[2]) throw new Error('the face of "' + st.text + '" says ' + q[0] + ' ' + q[1] + ', the measured route uses ' + q[2]); });

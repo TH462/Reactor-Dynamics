@@ -27,7 +27,7 @@ var RIDES = [
   ['pwr_cooldown', 'hot_zero_power', 0, 700, [T(1, 'Boron', 938, 93), T(2, 'Pressure setting', 1900, 190), T(9, 'Cooler flow', 7, 70), T(11, 'Cooler flow', 11, 1)], none('pwr_cooldown', 1, 'Type 938 in Boron')],
   ['pwr_shutdown', 'full_power_fresh', 0, 60, [T(2, 'Load', 0, 10)], none('pwr_shutdown', 2, 'Type 0 in Load')],
   ['pwr_pressure_control', 'hot_full_power', 0, 60, [T(5, 'Pressure setting', 2180, 218, 10), T(6, 'Pressure setting', 2235, 22350)], none('pwr_pressure_control', 5, 'Type 2180 in Pressure setting')],
-  ['pwr_sg_level', '50_percent', 0, 40, [T(1, 'Main feed', 500, 50, 10), T(2, 'Main feed', 450, 4500, 10), T(3, 'Main feed', 550, 55, 10), T(4, 'Load', 60, 6), T(6, 'Load', 50, 5)], any('pwr_sg_level', 1, 'Type 500 in Main feed')]];
+  ['pwr_sg_level', '50_percent', 0, 40, [T(1, 'Main feed', 500, 50, 10), T(2, 'Main feed', 450, 4500, 10), T(3, 'Main feed', 550, 55, 10), T(4, 'Load', 60, 6), T(6, 'Load', 50, 5)], any('pwr_sg_level', 1, 'Type 500 in Feed by hand')]];
 RIDES.forEach(function (r) {
   if (ONLY && r[0] !== ONLY) return;
   var ride = function () { return Q.play(Q.boot(r[1]), r[0], { react_s: 3, max_min: r[3], to_step: r[2] || undefined, scrammed: /shutdown|cooldown/.test(r[0]), typo: JSON.parse(JSON.stringify(r[4])) }); };

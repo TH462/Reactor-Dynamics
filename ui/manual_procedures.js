@@ -636,7 +636,7 @@
          * text said "hold WITHDRAW", which is the retired board's momentary button. */
         { tab: 'Reactor', text: 'Withdraw the shutdown bank all the way out. The boron in the water keeps the reactor shut down.',
           do: [{ t: 'SCRAM reads SCRAMMED. Press it once to reset it.', rows: [0], fix: true, until: { p: 'scrammed', op: '<', v: 1 } },
-               { t: 'Press FAST under Control rods, then WITHDRAW under Shutdown rods once. A second press stops it.', rows: [0] },
+               { t: 'Press FAST under Control rods, then WITHDRAW under Shutdown rods once. A second press stops it.', line: 'Press FAST under Control rods, then WITHDRAW under Shutdown rods once.', rows: [0] },
                { t: 'Wait for Shutdown rods to read 615 or more of 627.', rows: [1] }],
         why: 'The shutdown bank is not used to adjust power. It stays fully out while the plant runs, so a trip (SCRAM, a fast shutdown) can drop it in and stop the reactor. The control bank adjusts power, along with boron, a chemical in the water that absorbs neutrons.',
           /* "about 9 plant-minutes" is MEASURED, not scaled (#668): 627 steps at the sourced
@@ -1279,7 +1279,7 @@
                   * established in the SRs for contained volume", APPLICABILITY "in MODE 3 with RCS pressure > 1600 psig". 99.5 is
                   * the cooldown 13c floor of "100". The strand names a Rewind to step 8, whose checkpoint has the valve shut on
                   * this route. Typical: 100.00 % at this row. */
-                 { cont: true, p: 'accumulator_volume_pct', op: '>=', v: 99.5, tick: 'Accumulator reads 100 %', label: 'Water left reads 100 %',
+                 { cont: true, p: 'accumulator_volume_pct', op: '>=', v: 99.5, tick: 'Water left reads 100 %', label: 'Water left reads 100 %',
                    strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 8,
                      text: 'Water left reads below 100 %. Primary pressure fell under 665 psi with the valve open, so the tanks emptied part of their water into the plant. Above 1615 psi the tanks must be connected and full (this sim asks for 100 %), and nothing on this board refills them. {rewind} Then leave the valve shut until Primary pressure reads 665 psi.',
                      industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas with the isolation valves open. LCO 3.5.1 requires the accumulators OPERABLE (isolation valve open, contained volume within SR limits) in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Open the isolation valves only above cover-gas pressure.' } }],
@@ -1651,8 +1651,8 @@
         { text: 'Confirm the plant is in Mode 3, Hot Standby.',
           do: [{ t: 'Check Coolant temp reads 544 to 549 °F.', rows: [0] },
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
-               { t: 'Pressure setting on the Primary tab does not read 2235 psi. Type 2235 in it and press Enter.', rows: [1], fix: true, until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
-               { t: 'Secondary tab: check Steam to air reads 0 % and Pressure under Steam dump reads near 1020 psi.', rows: [2, 3] },
+               { t: 'Pressure setting on the Primary tab does not read 2235 psi. Type 2235 in it and press Enter.', line: 'Primary tab: type 2235 in Pressure setting and press Enter.', rows: [1], fix: true, until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
+               { t: 'Secondary tab: check Steam to air reads 0 % and Pressure near 1020 psi.', rows: [2, 3] },
                { t: 'Reactor tab: check Source range is steady and Startup rate reads −0.02 to +0.02.', rows: [4, 5] },
                { t: 'Check Control rods read 0 and Boron target reads HOLD.', rows: [6, 7] },
                { t: 'Check Reactor power reads 0.0 %.', rows: [8] },
@@ -1661,7 +1661,7 @@
           aim: 'This check catches pressure that never came up, steam escaping outdoors, or a reactor that is starting up. The startup walkthrough needs a reactor that is fully shut down.',
           hold: 60, wait_hint: false,   /* the replay must see the 30 s SOURCE RANGE window full: 2x (#809) */
           wait_speed: 10, speed_text: true,
-          note: 'Steady means the count does not rise for about half a plant-minute. If Source range rises or Reactor power is above 0 %, stop and find what moved: the control bank or Boron.',
+          note: 'Steady means the count does not rise for about half a plant-minute. If Source range rises or Reactor power is above 0 %, stop and find what moved: the control rods or the boron.',
           accs: [
             /* 14a/14b are the SAME bands `pwr_startup` step 1 grades — 285.83 +- 1.66 degC and 15.41 +- 0.244 MPa,
              * every value the whole-number tiles draw as 544 to 549 °F and 2200 to 2270 psi — because this
@@ -1698,7 +1698,7 @@
               tick: 'Control rods 0',
               label: 'Control rods 0' },
             { p: 'boron_status_hold', op: '~', v: 1, tol: 0.5,   /* the tile's own HOLD test (instructor_layer) */
-              tick: 'Boron reads HOLD',
+              tick: 'Boron target reads HOLD',
               label: 'Boron HOLD' },
             /* 14i, the old step 16 (#685 gave it its watch ring). */
             { p: 'power_pct', op: '<', v: 1,
@@ -1720,7 +1720,7 @@
              * checkpoint has full tanks on every route that armed them inside the window. Typical: 100.00 %. */
             { p: 'accumulator_volume_pct', op: '>=', v: 99.5,
               
-              tick: 'Accumulator reads 100 %', label: 'Water left reads 100 %',
+              tick: 'Water left reads 100 %', label: 'Water left reads 100 %',
               strand: { p: 'accumulator_volume_pct', op: '<', v: 99.5, rewind_to: 9,
                 text: 'Water left reads below 100 %. Primary pressure fell back under 665 psi after the valve was opened, so the tanks emptied part of their water into the plant. Nothing on this board refills them. {rewind} Then keep the heaters in AUTO, so pressure only rises.',
                 industry: 'ACCUMULATOR VOLUME BELOW LIMIT: RCS pressure fell below cover gas after alignment. LCO 3.5.1 requires contained volume within SR limits in Mode 3 above 1600 psig; simulator floor 99.5 %, no fill path modeled. {rewind} Maintain PZR heaters in AUTO.' } },
@@ -1980,8 +1980,8 @@
                   * Standby preset nothing is in transit and it reads HOLD on arrival. */
                  { p: 'boron_status_hold', op: '~', v: 1, tol: 0.5,
                    hl_watch: ['Boron Status'],
-                   tick: 'Boron reads HOLD',
-                   label: 'Boron reads HOLD' }],
+                   tick: 'Boron target reads HOLD',
+                   label: 'Boron target reads HOLD' }],
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* CONFIRM, NOT ACT *(OWNER, 2026-09-03, #619 item 16: "mode 3 CL has me put SG feed in
          * AUTO but its already in AUTO when I get there")*. Both routes into this leg arrive
@@ -2274,7 +2274,7 @@
           hl: ['Rod Speed — Fast', 'Withdraw', 'Plot point'],
           hl_watch: ['Source Range', 'Startup Rate', 'Control Rod Position'] },
         { tab: 'Reactor', text: 'Plot the third 1/M point.',
-          do: [{ t: 'Press MED, then hold WITHDRAW under Control rods until Source range reads 1.4e3 or more.', rows: [0] },
+          do: [{ t: 'Press MED, then hold WITHDRAW under Control rods until Source range reads 1.4e3.', rows: [0] },
                { t: 'If the 30-second average (under Checks) stays under 1.4e3, tap WITHDRAW every half plant-minute.', rows: [0] },
                { t: 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.', rows: [1] },
                { t: 'Read the predicted rod position in the 1/M PLOT window.', rows: [1] }],
@@ -2623,8 +2623,8 @@
          * a plant reading 1e-4 %. Measured across seeds 1/7/42/123 the crossing is at 1444, 1506,
          * 1650 and 1506 s; 1800 leaves 9 % over the worst. Move the creep and this hold moves. */
         { tab: 'Reactor', text: 'Make the reactor critical: the chain reaction keeps itself going. Hold Startup rate at +0.3 to +1.0.',
-          do: [{ t: 'No 1/M prediction: hold WITHDRAW under Control rods at SLOW until Startup rate reads +0.3.', t_1m: 'Press SLOW, then hold WITHDRAW to step {stop}, 3 steps short of the predicted {pred}.', rows: [0] },
-               { t: 'Hold WITHDRAW at SLOW until Startup rate reads +0.5, then let go.', rows: [1], until: { p: 'startup_rate_dpm', op: '>=', v: 0.495, latch: true } },
+          do: [{ t: 'No 1/M prediction: hold WITHDRAW under Control rods at SLOW until Startup rate reads +0.3.', line: 'No 1/M prediction: hold WITHDRAW at SLOW until Startup rate reads +0.3.', t_1m: 'Press SLOW, then hold WITHDRAW to step {stop}, 3 steps short of the predicted {pred}.', rows: [0] },
+               { t: 'Hold WITHDRAW at SLOW until Startup rate reads +0.5.', rows: [1], until: { p: 'startup_rate_dpm', op: '>=', v: 0.495, latch: true } },
                { t: 'A plant-minute later, if Startup rate reads below +0.3, tap WITHDRAW once. Go on within 5 plant-minutes.', line: 'A plant-minute later, if Startup rate reads below +0.3, tap WITHDRAW once.', rows: [1] },
                /* MEASURED 2026-12-24, one minute after the taps, from +1.20: 1 tap +1.34 (still rising), 4 taps +1.14, 6 taps +1.02, 8 taps +0.90 */
                { t: 'If Startup rate reads above +1.0, tap INSERT 8 times. Then wait a plant-minute.', n: -8, wait_s: 60, rows: [0, 1], when: { p: 'startup_rate_dpm', op: '>', v: 1.005 }, line: 'Startup rate is above +1.0. Tap INSERT 8 times, then wait a plant-minute.' }],
@@ -3115,7 +3115,7 @@
                     * 1/T Doppler plant. MEASURED, routes harness (step 8 prediction vs the real crossing, true reactivity interpolated): see
                     * run_walkthrough_routes plot_band notes, real crossing / prediction: seed 42 typical 206.33 / 207, overshoot recovery 206.33 / 205;
                     * seed 7 typical 207 / 210, overshoot recovery ~207 / 207-208. Three steps, either side, matches 9a's "good to about three steps". */
-                   note: 'Read Startup rate two plant-minutes after the rods stop. The 1/M Startup Plot is accurate to about three steps, too high or too low. Expect Intermediate range to settle near 1.0e-8 to 2.0e-8 A, or higher if you start inserting late or stop early. A tap still moves the rods one step at 10×.',
+                   note: 'Read Startup rate two plant-minutes after the rods stop. The 1/M plot is accurate to about three steps, too high or too low. Expect Intermediate range to settle near 1.0e-8 to 2.0e-8 A, or higher if you start inserting late or stop early. A tap still moves the rods one step at 10×.',
                    /* 2026-11-06-develop-a, MEASURED (run_walkthrough_routes, the card's insert to the printed prediction, then the
                     * two-minute reads and taps): ends 2 below the number on typical / base / 13 mistake routes (209 -> 207,
                     * 2 INSERT taps), 3 below on typical_seed7 (211 -> 208, 3 taps) / flicker_release_5, 5 on plot_early, 0 on
@@ -3161,8 +3161,8 @@
          * 12c is `<` 0.105: the tile's "+0.10" render floor. */
         { tab: 'Reactor', text: 'Raise power to about 1 %, where the water starts to warm.',
           do: [/* FEED FIRST, THEN THE RODS, as in step 13. MEASURED 2026-12-24, 15 SLOW steps too many in step 10, 20 s a line: with the INSERT order alone the steam generator ran down to 17 % and the reactor tripped */
-               { t: 'Reactor power is above 5 %. Secondary tab: type 100 in Feed by hand and press Enter.', fix: true, rows: [0, 1, 2, 3], until: { p: 'feed_asked_pct', op: '~', v: 10, tol: 0.5, latch: true }, when: { p: 'power_pct', op: '>', v: 5.05 } },
-               { t: 'Press SLOW, then tap WITHDRAW under Control rods once a plant-minute until Startup rate holds at +0.15 or more.', line: 'Press SLOW, then tap WITHDRAW once a plant-minute until Startup rate holds +0.15.', n: 1, wait_s: 60, rows: [0] },
+               { t: 'Reactor power is above 5 %. Secondary tab: type 100 in Feed by hand and press Enter.', line: 'Power is above 5 %. Secondary tab: type 100 in Feed by hand and press Enter.', fix: true, rows: [0, 1, 2, 3], until: { p: 'feed_asked_pct', op: '~', v: 10, tol: 0.5, latch: true }, when: { p: 'power_pct', op: '>', v: 5.05 } },
+               { t: 'Press SLOW, then tap WITHDRAW under Control rods once a plant-minute until Startup rate holds +0.15.', line: 'Press SLOW, then tap WITHDRAW once a plant-minute until Startup rate holds +0.15.', n: 1, wait_s: 60, rows: [0] },
                { t: 'Read Startup rate just before each tap.', rows: [0] },
                { t: 'Close the 1/M PLOT window with its ✕.', rows: [0] },
                { t: 'Leave the rods alone until Reactor power reads 1.0 % or more.', rows: [1] },
@@ -3529,7 +3529,7 @@
                  { p: 'pr_low_setpoint_blocked', op: '>', v: 0,   /* #731, as 16b */
                    hl: ['Trip Blocks'],
                    tick: 'PR HIGH (LOW SETPT) reads BLOCKED',
-                   note: 'PR is POWER RANGE.',
+                   note: 'PR is short for power range.',
                    wait_speed: 1, label: 'PR HIGH (LOW SETPT) reads BLOCKED on the TRIP BLOCKS list' }],
           hl: ['Trip Blocks'], hl_watch: ['Reactor Power'] },
         /* 9 %, NOT 10 % *(OWNER RULING, 2026-09-23: selected "Keep 10 MWe, grade 9 %" — option text:
@@ -3790,7 +3790,7 @@
           rules: 'While you wait',
         why: 'Xenon absorbs neutrons. The turbine keeps taking 100 MWe, so as xenon builds up, the water cools. Below about 574 °F Governor reaches 100 % and Output starts to drop. You could withdraw rods to warm the water, but they have only about 25 steps left.\n\nLess boron also warms the water. So dilute more than you need now, and insert the rods to cancel the extra. Every step you insert now is a step you can withdraw later.',
           aim: 'The dilution takes about 25 plant-minutes to have its full effect.',
-          control: 'Control Bank', target: 'Boron reads HOLD, Coolant temp 588 °F or below',
+          control: 'Control Bank', target: 'Boron target reads HOLD, Coolant temp 588 °F or below',
           cmd: { action: 'rod_nudge', group_id: 'control', steps: -10, speed: 'normal' }, hold: 2400, wait_hint: false,
           ramp: [{ action: 'rod_nudge', arg: 'steps', with: { group_id: 'control', speed: 'normal' }, points: [0, -0.1, -0.1, 0] }],
           wait_first: true, wait_speed: 60, moving_speed: 5, speed_text: '60×, or 5× while the rods move.',
@@ -3802,9 +3802,9 @@
                    label: 'Control rods 8 or more steps lower' },
                  { p: 'boron_status_hold', op: '>', v: 0,
                    hl: ['Rod Speed — Normal', 'Insert'], press_expected: true, hl_watch: ['Boron Status', 'Tavg', 'Control Rod Position'],
-                   tick: 'Boron reads HOLD',
+                   tick: 'Boron target reads HOLD',
                    note: 'HOLD means the dilution is finished.',
-                   label: 'Boron reads HOLD' },
+                   label: 'Boron target reads HOLD' },
                  { cont: true, p: 'tavg_c', op: '<', v: 309.167,   /* 588.5 degF. Hot side only: a cold plant is warmed by step 4's dilution, so it never strands here */
                    tick: 'Coolant temp 588 °F or below', label: 'Coolant temp 588 °F or below' }],
           hl: ['Insert', 'Rod Speed — Normal'], hl_watch: ['Tavg', 'Control Rod Position', 'Boron Status'] },
@@ -3861,8 +3861,8 @@
                    label: 'Boron target lowered 20 ppm' },
                  { p: 'boron_status_hold', op: '>', v: 0,
                    hl: ['Rod Speed — Normal', 'Insert'], press_expected: true, hl_watch: ['Tavg', 'Boron Status', 'Control Rod Position'],
-                   tick: 'Boron reads HOLD',
-                   label: 'Boron reads HOLD' },
+                   tick: 'Boron target reads HOLD',
+                   label: 'Boron target reads HOLD' },
                  { p: 'control_bank_steps', op: '>=', v: 600,
                    hl: ['Rod Speed — Normal', 'Withdraw'], press_expected: true, hl_watch: ['Tavg', 'Control Rod Position'],
                    tick: 'Control rods 600 or more',
@@ -3893,8 +3893,8 @@
                    label: 'Boron target lowered 20 ppm' },
                  { p: 'boron_status_hold', op: '>', v: 0,
                    hl: ['Insert', 'Withdraw', 'Rod Speed — Normal'], press_expected: true, hl_watch: ['Tavg', 'Boron Status', 'Control Rod Position'],
-                   tick: 'Boron reads HOLD',
-                   label: 'Boron reads HOLD' },
+                   tick: 'Boron target reads HOLD',
+                   label: 'Boron target reads HOLD' },
                  /* #944 S-7: its own row, as step 4's is. As one ask with the HOLD row's tick, 5b ticked on HOLD 40.6 plant-min before
                   * the rods reached 601 on the typical route (MEASURED 2026-12-13), with the text still asking for 600 */
                  { p: 'control_bank_steps', op: '>=', v: 600,
@@ -3981,7 +3981,7 @@
                    label: 'Subcooling 41 °F or lower' }],
           hl: ['Pressurizer Spray — Manual', 'Pressurizer Spray — Off'], hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
         { tab: 'Primary', text: 'Raise the pressure again with the heaters. They are much slower than the spray.',
-          do: [{ t: 'Pressure is too low. Type 100 in Power by hand, press Enter, then press MANUAL under Heaters.', rows: [0, 1], fix: true, until: { p: 'heater_power_pct', op: '~', v: 100, tol: 0.5 }, when: { p: 'pressure_mpa', op: '<', v: 14.755 } },
+          do: [{ t: 'Pressure is too low. Type 100 in Power by hand, press Enter, then press MANUAL under Heaters.', line: 'Pressure is too low. Type 100 in Power by hand, press Enter, then MANUAL.', rows: [0, 1], fix: true, until: { p: 'heater_power_pct', op: '~', v: 100, tol: 0.5 }, when: { p: 'pressure_mpa', op: '<', v: 14.755 } },
                { t: 'Press MANUAL under Heaters. Power by hand reads 50 %.', rows: [0, 1], until: { p: 'heater_off_lit', op: '<', v: 1 } },
                { t: 'Wait for Primary pressure to read 2235 psi. This takes 5 to 6 plant-minutes.', line: 'Wait for Primary pressure to read 2235 psi.', rows: [1, 2] },
                { t: 'If pressure is not rising, press MANUAL under Heaters again.', rows: [1] }],
@@ -4094,7 +4094,7 @@
                  /* 500 gpm +/- 15, held 10 s: MAN pressed 20 s in sweeps the flow through the band on its way to 480 (MEASURED, 8 of 8 seeds) */
                  { p: 'fw_flow_normalized', op: '~', v: 0.5, tol: 0.015, hold_s: 10,
                    hl: ['SG Feed Rate'], hl_watch: ['Feed Flow', 'Steam Flow'],
-                   note: 'The box starts at whatever the pumps were doing when you pressed MAN, so it may not read 500.',
+                   note: 'Feed by hand starts at what the pumps were doing when you pressed MAN, so it may not read 500.',
                    tick: 'Feed flow near 500 gpm',
                    label: 'Feed flow near 500 gpm' }],
           hl: ['SG Feed MAN', 'SG Feed Rate'], hl_watch: ['Feed Pumps', 'Feed Flow', 'Steam Flow'] },
@@ -4273,7 +4273,7 @@
          * version of the walkthrough steps you showed me. We should do as you suggest for both desktop and phone versions". The rows, their order
          * and every threshold are the old ones; the rows carry no `ask`, because the numbered actions are the only place an action is written. */
         { text: 'Start adding boron before you lower the load.',
-          do: [{ t: 'Type 680 in Boron target, or Boron on the diagram plus 30 if that is more, and press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
+          do: [{ t: 'Type 680 in Boron target, or Boron on the diagram plus 30 if that is more, and press Enter.', line: 'Type 680 in Boron target, or Boron on the diagram plus 30 if more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
         why: 'Lowering power is the reverse of raising it. As the fuel and the water cool, the reaction gets stronger, so something has to hold it back. Boron does part of that, and the rods do the rest.',
           aim: 'Lowering power strengthens the reaction. Boron holds it back but takes time to act, so it starts first.',
           control: 'Boron control', target: 'Boron target 680 ppm, or Boron on the diagram plus 30 ppm at 650 or more',
@@ -5079,7 +5079,7 @@
           expect_alarms: ['cooldown_rate_high'],
           /* 2026-12-22 (chained layman S-7): on the plant that ran at full power the dump is still carrying decay heat, and the hotwell
            * level alarm lights 30 plant-min into this wait (MEASURED, chain:down, 548.1 degF); this leg's own start never lights it. */
-          note: 'On the Reactor tab, Boron reads BORATING while the boron goes in. Steam gen. level may fall to about 37 %, where Auxiliary feed holds it. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.',
+          note: 'Boron target reads BORATING while the boron goes in. Steam gen. level may fall to about 37 %, where Auxiliary feed holds it. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.',
           /* row 3 (2026-12-14): the ON row went with the ON button. */
           accs: [{ p: 'boron_target_ppm', op: '~', v: 1719, tol: 781.5,   /* 937.5-2500.5 ppm: the "938" floor to the box's ceiling (was 919.5, the "920" floor) */
                    hl: ['Boron Target'],
@@ -5236,7 +5236,7 @@
          * the step's Continue waits on 4b. Injection: the dump put in TAVG before this step and
          * AUTO never pressed leaves the row unmet (see 06_cooldown.md Notes). */
         { tab: 'Secondary', text: 'Cool the plant with the steam dump until residual heat removal (RHR) can start.',
-          do: [{ t: 'If Holds does not read Steam pressure, press AUTO under Steam dump.', rows: [0] },
+          do: [{ t: 'Check Holds reads Steam pressure. If not, press AUTO under Steam dump.', rows: [0] },
                { t: 'Type 120 in Dump setting and press Enter.', rows: [1], until: { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035 } },
                { t: 'Wait for Coolant temp to read below 347 °F.', rows: [2, 3] }],
           alarm: 'Expect these alarms: Low Coolant Temperature, Condenser Hotwell Level High and Shutdown Cooling Not In Service.',
@@ -5608,7 +5608,7 @@
         { text: 'Cool to Mode 5 with RHR, under 100 °F/hr.',
           do: [{ t: 'Inventory tab: type 11 in Cooler flow and press Enter.', rows: [0, 1], until: { p: 'rhr_hx_fraction', op: '~', v: 0.11, tol: 0.005, latch: true } },
                { t: 'Cooler flow reads above 30 %. Type 11 in it and press Enter.', rows: [0, 1, 2, 3], fix: true, when: [{ p: 'rhr_hx_fraction', op: '>', v: 0.305 }, { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }] },
-               { t: 'OFF is lit under Spray on the Primary tab. Type 50 in Spray by hand, press Enter, then press MANUAL.', rows: [1], fix: true, until: { p: 'spray_demand_pct', op: '>', v: 1 } },
+               { t: 'OFF is lit under Spray on the Primary tab. Type 50 in Spray by hand, press Enter, then press MANUAL.', line: 'Primary tab: type 50 in Spray by hand, press Enter, then press MANUAL.', rows: [1], fix: true, until: { p: 'spray_demand_pct', op: '>', v: 1 } },
                { t: 'Leave the spray on until Primary pressure reads below 330 psi.', rows: [1] },
                { t: 'Primary tab: when Primary pressure reads 315 to 330 psi, press OFF under Spray.', rows: [2] },
                { t: 'Wait for Coolant temp to read below 199 °F.', rows: [3] },
@@ -5821,7 +5821,7 @@
          * a `~` row, so a player who retypes it un-ticks it. */
         { text: 'Get the plant ready for the next heatup.',
           do: [{ t: 'If SCRAM reads SCRAMMED / PRESS TO RESET, press it once.', rows: [0] },
-               { t: 'Reactor tab: if Shutdown rods do not read 0, press FAST, then INSERT under Shutdown rods once.', rows: [1], until: { p: 'shutdown_bank_steps', op: '<', v: 626.5 } },
+               { t: 'Reactor tab: if Shutdown rods do not read 0, press FAST, then INSERT under Shutdown rods once.', line: 'Reactor tab: press FAST, then INSERT under Shutdown rods once.', rows: [1], until: { p: 'shutdown_bank_steps', op: '<', v: 626.5 } },
                { t: 'Wait for Shutdown rods to read 0 of 627. If it stops early, press INSERT again.', rows: [1] },
                { t: 'Secondary tab: press CLOSE under Steam dump.', rows: [2] },
                { t: 'Type 1020 in Dump setting and press Enter.', rows: [3], until: { p: 'steam_dump_setpoint', op: '~', v: 7.0327, tol: 0.0034 } }],

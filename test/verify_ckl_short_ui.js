@@ -18,7 +18,7 @@ var BREAKS = {
   /* the done mark on a number the board never showed */
   done_on_press: 'RD.InstructorLayer.prototype._doEver = function () { return null; };',
   count_moves: 'document.head.insertAdjacentHTML("beforeend", "<style>#ph{width:430px!important}.ckl-count>i{display:none}</style>");',   /* the count alone, without the room of the words it replaces */
-  fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do.filter(function (d) { return /Spray is OFF\./.test(d.t); })[0].rows = [1, 2];',
+  fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do.filter(function (d) { return /OFF is lit under Spray/.test(d.t); })[0].rows = [1, 2];',
   rules_dead: 'RD.InstructorLayer.prototype._shortWhen = function () { return null; };',
   rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-rules .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
   fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix{counter-increment:do}.ckl-do .ckl-do-fix::before{content:counter(do) \\".\\"}</style>");',
@@ -88,13 +88,13 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
       ready: !!document.querySelector('#ph .ckl-ready'), go: (document.querySelector('#ph .ckl-ack-note') || {}).textContent, warp: !!document.querySelector('#ph .ckl-short-warp'), wt: (document.querySelector('#ph .ckl-short-warp') || {}).textContent, open: [].map.call(document.querySelectorAll('#ph .ckl-tick:not(.ckl-crit-met)'), function (e) { return e.textContent.replace(/\u00a0/g, ' '); }), all: (document.querySelector('#ph .ckl-do') || {}).textContent, h: document.querySelector('#ph .ckl-chk-h').getBoundingClientRect().height }; }); };
     var z = await see(); ck('Load rate at 20: a third action shows, "Type 5 in Load rate"', z.n === 3 && /Type 5 in Load rate/.test(z.now[0] || ''));
     for (i = 0; i < 40; i++) { await run(60); if ((await acc()).t >= 577) await cmd({ action: 'rod_nudge', group_id: 'control', steps: -3, speed: 'normal' }); await p.waitForTimeout(80); z = await see(); if (z.open.length === 1 && /Load rate 5/.test(z.open[0])) break; }
-    ck('with only Load rate left, the closed line is the action that puts it right, and Continue is dark', z.line === 'Turbine tab: Load rate does not read 5. Type 5 in Load rate and press Enter.' && !z.ready);
+    ck('with only Load rate left, the closed line is the action that puts it right, and Continue is dark', z.line === 'Load rate on the Turbine tab does not read 5. Type 5 in it and press Enter.' && !z.ready);
     ck('...and the time warp line moved to that row\'s speed', z.wt === 'Suggested time warp: 10×.');
-    ck('...and the marked action is the one that fixes it', z.now.length === 1 && /Type 5 in Load rate/.test(z.now[0]));
+    ck('...and the marked action is the one that fixes it', z.now.length === 1 && /Load rate .*Type 5 in it/.test(z.now[0]));
     await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); var h0 = (await see()).h; await cmd({ action: 'set_load_rate', mwe_per_min: 5 }); await run(20); await p.waitForTimeout(500); z = await see();
     ck('5 typed: Continue lights, the action is gone and the suggested time warp goes without moving what is below it', z.ready && z.n === 2 && /press Continue/i.test(z.go) && !z.warp && h0 > 0 && Math.abs(z.h - h0) < 1);
     await cmd({ action: 'set_load_rate', mwe_per_min: 20 }); await run(5); await p.waitForTimeout(500); z = await see();
-    ck('Load rate put back to 20 with the step done: "Press Continue." and "Type 5 in Load rate" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 5 in Load rate/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
+    ck('Load rate put back to 20 with the step done: "Press Continue." and "Type 5 in Load rate" are never both on the card', !(/press Continue/i.test(z.go || '') && /Type 5 in it/.test(z.all)) && !(z.ready && /Type 5/.test(z.line || '')));
     if (br) console.log('        after Load rate 20: ready ' + z.ready + ', ' + z.go);
     /* the generated "How long this takes depends on the plant" line is for a step with no suggested time warp of its own; Raise Power's last step once drew both */
     await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 4; }); await run(3);
@@ -121,7 +121,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var rw = await rule(-8, 2); await p.evaluate(function () { window.__W = null; });
     ck('the wait after a set: only the count is lit, the closed line says it, and nothing on the card moves', rw.lit.length === 1 && /^Wait a plant-minute: 20 of 60 plant-seconds\./.test(rw.lit[0]) && /^Wait a plant-minute: 20 of 60/.test(rw.line) && rw.at === rl.at, [rw.lit, rw.line, rw.at, rl.at]);
     var spr = await p.evaluate(function () { var P = RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_cooldown'; })[0], st = P.steps[10], el = document.createElement('div'), f = RD.__dev.cklShortDo;
-      return [1, 2].map(function (n) { el.innerHTML = f(st, { step_index: 10, accs: st.accs.map(function (a, i) { return { met: i < n }; }), do_met: st.do.map(function (d) { return !d.until || !d.fix; }), when_on: [], do_ever: [] }, false); return /Spray is OFF\./.test(el.textContent.replace(/\u00a0/g, ' ')); }); });
+      return [1, 2].map(function (n) { el.innerHTML = f(st, { step_index: 10, accs: st.accs.map(function (a, i) { return { met: i < n }; }), do_met: st.do.map(function (d) { return !d.until || !d.fix; }), when_on: [], do_ever: [] }, false); return /OFF is lit under Spray/.test(el.textContent.replace(/\u00a0/g, ' ')); }); });
     ck('Cooldown 11: "Spray is OFF" shows while the pressure row is open and not once it is met', spr[0] === true && spr[1] === false, spr);
     if (br) console.log('        ' + [rl.at, rk.at, rh.at].join(' | ') + ' ' + rl.line + ' / ' + rk.line + ' / ' + rk.lit.join());
     /* the action that puts a thing right has a "!" and takes no number */

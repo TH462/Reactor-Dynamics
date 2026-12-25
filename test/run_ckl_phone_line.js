@@ -61,7 +61,7 @@ function play(svc, id, opt) {
     var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
     if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.branch && out.branched !== step) { out.branched = step; opt.branch(svc, step, s); } if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
-    if (/^Boron (?:box|is) over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
+    if (/^Boron target over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
     /* once each time the line comes up */
     if ((m = /[Tt]ype a Boron number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in Boron|Boron(?: number| target| box)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
@@ -77,6 +77,7 @@ function play(svc, id, opt) {
       if (/[Tt]ap (?:WITHDRAW|INSERT) once[,.]/.test(line)) return tap(dir);
       return out.unknown.push(line);
     }
+    line = line.replace(/^(Load rate|Boron target)\b(.* does not read .*Type \d+ in )it\b/, '$1$2$1');
     if ((m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(line)) || (m = /^If it reads|If it reads \d+, type (\d+) and press Enter/.exec(line)) && m[1] && (m[2] = 'Boron')) { if (done[line] && t - done[line] < 30) return; done[line] = t;
       return send(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/Letdown reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
@@ -92,18 +93,18 @@ function play(svc, id, opt) {
     if ((m = /([Rr]aise|[Ll]ower) Cooler flow by (\d+), (?:then )?wait (\d+) plant-minutes\.$/.exec(line))) { if (done.hx != null && t - done.hx < 60 * m[3]) return true; done.hx = t; var hx = Math.round(svc.instructor._grade(s, { p: 'rhr_hx_fraction', op: '>', v: 0 }).value * 100) + (/^R/i.test(m[1]) ? +m[2] : -m[2]);
       (out.hx = out.hx || []).push(Math.round((t - stepT) / 60) + 'min:' + hx); send({ action: 'set_rhr_hx', pct: Math.max(0, Math.min(100, hx)) }); return true; }
     if (/^Wait for Intermediate range/.test(line)) return true;   // its second half, a tap if the reading settles lower, is not needed on this ride
-    if ((m = /Press (SLOW|MED|FAST), then hold WITHDRAW until Source range reads (\d\.\de\d)/.exec(line))) { if (sr < +m[2]) hold(1, RS[m[1]]); return true; }
+    if ((m = /Press (SLOW|MED|FAST), then hold WITHDRAW under Control rods until Source range reads (\d\.\de\d)/.exec(line))) { if (sr < +m[2]) hold(1, RS[m[1]]); return true; }
     if ((m = /Press (SLOW|MED|FAST), then hold (?:CONTROL )?(WITHDRAW|INSERT) (?:until Control rods read|to step) (\d+)/.exec(line))) { var d = m[2] === 'INSERT' ? -1 : 1; if ((+m[3] - Math.round(rods().steps)) * d > 0) hold(d, RS[m[1]]); return true; }
-    if (/^Hold WITHDRAW at SLOW until Startup rate reads \+0\.5, then let go\.$/.test(line)) { if (rate < 0.495) { hold(1, 'slow'); out.again = Math.max(out.again || 0, done.rel ? 1 : 0); } else done.rel = 1; return true; }
+    if (/^Hold WITHDRAW at SLOW until Startup rate reads \+0\.5\.$/.test(line)) { if (rate < 0.495) { hold(1, 'slow'); out.again = Math.max(out.again || 0, done.rel ? 1 : 0); } else done.rel = 1; return true; }
     if (/^A plant-minute later, if Startup rate reads below \+0\.3, tap WITHDRAW once\.$/.test(line)) { if (t - rodT >= 60 && rate < 0.295) tap(1); return true; }
     if (/tap WITHDRAW once a plant-minute until Startup rate holds \+0\.15/.test(line)) { if (t - rodT >= 68 && rate < 0.145) tap(1); return true; }
-    if (/^When Reactor power reads 1\.5 % or more, type 100 in Main feed and press Enter\.$/.test(line)) { if (iv('power_range') >= 1.5 && stood) { done[key] = t; send({ action: 'set_feed_pump_speed', pct: 10 }); } return true; }   // the SG FEED box, named by the line before
-    if (/then tap WITHDRAW twice/.test(line)) { if (t - rodT >= 60) tap(2); return true; }
+    if (/^When Reactor power reads 1\.5 % or more, type 100 in Feed by hand and press Enter\.$/.test(line)) { if (iv('power_range') >= 1.5 && stood) { done[key] = t; send({ action: 'set_feed_pump_speed', pct: 10 }); } return true; }   // the SG FEED box, named by the line before
+    if (/then tap WITHDRAW under Control rods twice/.test(line)) { if (t - rodT >= 60) tap(2); return true; }
     if ((m = /Wait for Startup rate to read (?:0\.00 to )?\+0\.03(?: or less)?, then press 1\/M PLOT/.exec(line)) || /^Press 1\/M PLOT/.test(line)) { if (m && (rate > 0.035 || (/0\.00 to/.test(line) && rate < -0.005))) return true; if (!stood) return true; var pt = RD.OneOverMCore.sample(s); if (pt && pt.ok) { done[key] = t; send({ action: 'plot_1m_point', x: pt.x, counts: pt.counts, t: t }); } return true; }
-    if (/^Type 680 in Boron, or the Boron reading plus 30 if that is more/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.max(680, Math.round(iv('boron_analyzer')) + 30) }); } return true; }
-    if (/press FAST, then INSERT under them once/.test(line)) { if (stood) { done[key] = t; send({ action: 'rod_nudge', group_id: 'shutdown_rods', steps: -627, speed: 'fast' }); } return true; }
+    if (/^Type 680 in Boron target, or Boron on the diagram plus 30 if more/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.max(680, Math.round(iv('boron_analyzer')) + 30) }); } return true; }
+    if (/press FAST, then INSERT under Shutdown rods once/.test(line)) { if (stood) { done[key] = t; send({ action: 'rod_nudge', group_id: 'shutdown_rods', steps: -627, speed: 'fast' }); } return true; }
     if (/^When Primary pressure reads 2200 psi or lower, press OFF under Spray\.$/.test(line)) { if (iv('primary_pressure') * PSI < 2200.5) send({ action: 'set_spray', open: false }); return true; }
-    if (/^Works from reads ARMED\. When AUTO turns yellow, press it\.$/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_steam_dump', mode: 'auto' }); } return true; }
+    if (/^Steam dump reads ARMED on the Secondary tab\. When its AUTO turns yellow, press it\.$/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_steam_dump', mode: 'auto' }); } return true; }
     for (var i = 0; i < BOX.length; i++) if ((m = BOX[i][0].exec(line))) { if (stood) { done[key] = t; BOX[i][1](+(m[1] || m[2])).forEach(send); } return true; }
     if (/^Check .*If not, press/.test(line) && t - since < 20) return true;   // lit on most plants: the check ticks first
     if (/^(?:Press|If|At PRIMARY|Check|Wait|When|The Steam dump|AUTO is not|OPEN is not|SCRAM reads)/.test(line)) for (i = 0; i < BUTTON.length; i++) if ((m = BUTTON[i][0].exec(line))) { if (/^Check|^Wait/.test(line) && !/If not, press/.test(line)) return false; if (stood) { done[key] = t; send(typeof BUTTON[i][1] === 'function' ? BUTTON[i][1](m) : BUTTON[i][1]); } return true; }
@@ -122,9 +123,9 @@ var PSI = 145.038, BUTTON = [[/BLOCK on the (SR|IR) HIGH FLUX row/, function (m)
   [/OPEN under Accumulator/, { action: 'open_accumulator_valve' }], [/MAN under Main feed/, function () { return { action: 'set_feed_pump_speed', pct: 50 }; }], [/AUTO is lit under Safety injection/, { action: 'set_hpi', auto: true }]];
 var BOX = [[/(?:Type|tab: type) (\d+) in Pressure setting/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }], [/(?:Type|tab: type) (\d+) in Dump setting/, function (n) { return [{ action: 'set_steam_dump_setpoint', mpa: n / PSI }]; }],
   [/(?:Type|tab: type) (\d+) (?:in Spray by hand|there), ?(?:and )?press Enter, then (?:press )?MANUAL|Type (\d+) in Spray by hand and press Enter, then press MANUAL/, function (n) { return [{ action: 'set_spray', open: true, pct: n }]; }], [/(?:Type|tab: type) (\d+) in Cooler flow/, function (n) { return [{ action: 'set_rhr_hx', pct: n }]; }],
-  [/Cooler flow does not read 0 %\. Type (0) in Cooler flow/, function (n) { return [{ action: 'set_rhr_hx', pct: n }]; }], [/Dump setting does not read 1020 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_steam_dump_setpoint', mpa: n / PSI }]; }],
-  [/Pressure setting is not 2235 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }],
-  [/(?:Type|tab: type) (\d+) in Main feed/, function (n) { return [{ action: 'set_feed_pump_speed', pct: n / 10 }]; }]];
+  [/Cooler flow does not read 0 %\. Type (0) in it/, function (n) { return [{ action: 'set_rhr_hx', pct: n }]; }], [/Dump setting does not read 1020 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_steam_dump_setpoint', mpa: n / PSI }]; }],
+  [/Pressure setting on the Primary tab does not read 2235 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }],
+  [/(?:Type|tab: type) (\d+) in Feed by hand/, function (n) { return [{ action: 'set_feed_pump_speed', pct: n / 10 }]; }]];
 function boot(ic) { var v = new RD.SimulationService({ seed: SEED }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); return v; }
 function say(r) { return r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps, ' + (r.holds || 0) + ' holds (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
 function good(r) { return r.end === 'complete' && !r.unknown.length && r.most <= 8; }

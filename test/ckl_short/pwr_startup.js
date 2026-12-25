@@ -9,7 +9,7 @@ module.exports = function () { return {
   1: [
     ['The turbine is not running and makes no power, so the Turbine Trip / Low Steam Demand alarm is lit.', 'why the alarm on the alarm line is normal', 'Turbine Trip / Low Steam Demand']],
   5: [
-    ['Keep the button held down.', 'the face says hold', 'hold WITHDRAW until']],
+    ['Keep the button held down.', 'the face says hold', 'hold WITHDRAW under Control rods until']],
   6: [
     ['Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower.', 'an explanation; "Close" is not an order', '']],
   7: [
@@ -41,7 +41,7 @@ module.exports = function () { return {
   13: [
     ['If Reactor power reads above 5 %, type 100.', 'the line drawn beside More above 5 % says it', ''],
     ['Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.', 'the same line', ''],
-    ['If Steam gen. level stops rising for 3 plant-minutes, type 100.', 'the face says it', 'If the level stops rising for 3 plant-minutes, type 100 in Main feed']],
+    ['If Steam gen. level stops rising for 3 plant-minutes, type 100.', 'the face says it', 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand']],
   14: [
     ['Expect about 4 withdrawals over 3 to 5 plant-minutes.', 'how long it takes', '']],
   16: [
