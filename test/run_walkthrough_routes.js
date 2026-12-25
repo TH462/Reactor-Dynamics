@@ -1310,7 +1310,11 @@ var MUTATIONS = [
    * (MEASURED, 1/T Doppler plant, 60 plant-min; on the linear term it was an SG LO-LO trip, which the invariant accepts). */
   { id: 'startup13_no_power_branch', route: 'overpull_10', expect: 'must_complete',
     why: "13a's note without 'If REACTOR POWER reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %, or (#870, the 920 ppm startup) trips on SG LO-LO -- either way the leg never completes",
-    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; } },
+    /* RE-AIMED 2026-12-24: step 12 now holds Continue above 5 % and gives the same orders, so the overpulled arrival no longer reaches 13 above 5 %. The old step 12 comes back with it. */
+    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix; }); P.steps[11].accs.pop(); } },
+  { id: 'startup12_no_orders', route: 'overpull_10', expect: 'must_complete',
+    why: 'step 12 holds Continue above 5 % and does not say what to do: the steam generator runs dry and the reactor trips on SG LO-LO',
+    mutate: function (P) { var n = P.steps[11].do.length; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix; }); if (n - P.steps[11].do.length !== 3) throw new Error('startup12_no_orders: the orders moved'); } },
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
     why: 'step 17 (18 before the 2026-12-14 fold, 17 before #808) floor back to 10.05 % (unfinishable at LOAD 10 MWe, owner ruling 2026-09-23)',
     mutate: function (P) { P.steps[16].accs[0].v = 10.05; } },
@@ -2940,6 +2944,15 @@ function runJob(legId, routeId, mutId, ctx) {
     /* `tap_until` (12a): one step at SLOW, then read a plant-minute (`dwell`) after it lands; again until the
      * first row ticks */
     if (P === 'tap_until') {
+      /* THE ORDERS OF THIS STEP THAT COME ONLY WHEN THEY ARE NEEDED (2026-12-24), read off the card while it lights them: "Type 100 in the SG FEED box" and "Tap INSERT k times, then wait".
+       * MEASURED, overpull_10: a player deaf to them trips on SG LO-LO here, at 98.8 plant-min, since Continue waits for REACTOR POWER at 5 % or less. */
+      var fx = (st2.do || []).filter(function (d, i) { return d.fix && c2.when_on && c2.when_on[i] && !(d.until && c2.do_met && c2.do_met[i]); }), fm;
+      if (fx.length) {
+        for (var fi = 0; fi < fx.length; fi++) {
+          if ((fm = /Type (\d+) in the SG FEED box/.exec(fx[fi].t))) { press({ action: 'set_feed_pump_speed', pct: fm[1] / 10 }); S.acts++; out[cur].fix_feed = (out[cur].fix_feed || 0) + 1; return; }
+          if ((fm = /Tap INSERT (\d+) times/.exec(fx[fi].t))) { if (!moving() && t() - (S.memo.fixT == null ? -1e9 : S.memo.fixT) >= (fx[fi].wait_s || 60)) { S.memo.fixT = S.memo.lastTap = t(); nudge(-fm[1], 'slow'); S.acts++; out[cur].fix_taps = (out[cur].fix_taps || 0) + +fm[1]; } return; }
+        }
+      }
       if (rows2[0] && rows2[0].met) return;
       /* the player READS the tile a plant-minute after the tap has landed and taps again only if it reads under
        * the row's target (a tap on the broadcast the rods-still clock completes would race the check-off) */
