@@ -171,7 +171,8 @@
       /* only a LATCH press that was refused says that the cause is still there; how long the message has stood says nothing (critic round 2, H1) */
       doubt: LATCH_REFUSED },
     blocksReleased('raise', 'pwr_raise_power', [1, 5]),
-    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [1, 5], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-3a'],
+    /* from step 3: Startup Part 2 leaves RATE at 5, and step 2 opens by asking for 2, so from step 1 the message came 5 s after the walkthrough opened, before anyone had read it */
+    { id: 'raise.rate_too_fast', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 5, priority: 70, pause: false, quiet_s: null, notes: ['raise-3a'],
       when: [{ r: 'LOAD_RATE', op: '>', v: 2.05 }], clear: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }],
       say: W('RATE is above 2 MW/min.'), why: W('A faster rate cools the water quicker than the boron can make up for, and the pressurizer can empty.'),
       next: [{ say: 'Type 2 in RATE on the turbine card and press Enter.', done: [{ r: 'LOAD_RATE', op: '<', v: 2.05 }], press: [{ action: 'set_load_rate', mwe_per_min: 2 }], hl: ['Load Rate'] }] },
