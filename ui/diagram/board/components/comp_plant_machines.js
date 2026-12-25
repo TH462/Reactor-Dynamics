@@ -137,21 +137,21 @@
   } };
 
   RD.BoardComps['Refueling Water Tank'] = { build: function (cfg, env) {
-    var T = shop(cfg, env), h = T.h, up = cfg.ports[0].id === 'ptms3x17rrim' ? cfg.ports[0] : cfg.ports[1], side = up === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0], y = side.off, X = 82, w = 73; T.face = w;
-    var kids = [T.run('~' + side.id, [[T.W, y], [X, y]], 4), T.run('~' + up.id, [[up.off, 0], [up.off, y], [X, y], [X, 119], [w - 1, 119]], 4),
+    var T = shop(cfg, env), h = T.h, up = cfg.ports[0].id === 'ptms3x17rrim' ? cfg.ports[0] : cfg.ports[1], side = up === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0], y = side.off, X = 82, w = 73, H = cfg.bare ? T.H : 130; T.face = w;   // bare (the phone): as tall as its box
+    var kids = [T.run('~' + side.id, [[T.W, y], [X, y]], 4), T.run('~' + up.id, [[up.off, 0], [up.off, y], [X, y], [X, H - 11], [w - 1, H - 11]], 4),
       T.path('M0,24 Q' + w / 2 + ',10 ' + w + ',24 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 12.5, 8, 4.5, PLATE, 1),
-      T.box(0, 24, w, 102, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
-      T.box(-1, 23, w + 2, 3, STEEL, 0.6), T.box(-3, 125.5, w + 6, 4.5, PLATE, 0.8), T.flange(w + 1.5, 119, 4, true), T.flange(up.off, 0, 4), T.flange(T.W, y, 4, true)];
+      T.box(0, 24, w, H - 28, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
+      T.box(-1, 23, w + 2, 3, STEEL, 0.6), T.box(-3, H - 4.5, w + 6, 4.5, PLATE, 0.8), T.flange(w + 1.5, H - 11, 4, true), T.flange(up.off, 0, 4), T.flange(T.W, y, 4, true)];
     return T.done(kids, [T.title(6, 28, 11, '0.04em')]);
   } };
 
   RD.BoardComps['Volume Control Tank'] = { build: function (cfg, env) {
     var T = shop(cfg, env), out = cfg.ports[0].id === 'ptmrqtdq8ikl' ? cfg.ports[0] : cfg.ports[1], inn = out === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0];
-    var x = out.off + 9, w = inn.off - 10 - x, m = x + w / 2; T.face = x + w;
-    var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, 98], [m, 98], [m, 88]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
-      T.box(x + 8, 84, 6, 20, DARK), T.box(x + w - 14, 84, 6, 20, DARK), T.box(x + 5, 102, 12, 3, PLATE), T.box(x + w - 17, 102, 12, 3, PLATE),
-      T.path(T.vessel(x, 3, w, 87, 11), T.round(x, x + w, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x - 1, 13, w + 2, 2.6, STEEL, 0.5), T.box(x - 1, 77.5, w + 2, 2.6, STEEL, 0.5),
-      T.flange(x + w + 1.5, 24, 4, true), T.flange(m, 91, 4), T.flange(out.off, 0, 4), T.flange(inn.off, 0, 4)];
+    var x = out.off + 9, w = inn.off - 10 - x, m = x + w / 2, H = cfg.bare ? T.H : 105; T.face = x + w;
+    var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, H - 7], [m, H - 7], [m, H - 17]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
+      T.box(x + 8, H - 21, 6, 20, DARK), T.box(x + w - 14, H - 21, 6, 20, DARK), T.box(x + 5, H - 3, 12, 3, PLATE), T.box(x + w - 17, H - 3, 12, 3, PLATE),
+      T.path(T.vessel(x, 3, w, H - 18, 11), T.round(x, x + w, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x - 1, 13, w + 2, 2.6, STEEL, 0.5), T.box(x - 1, H - 27.5, w + 2, 2.6, STEEL, 0.5),
+      T.flange(x + w + 1.5, 24, 4, true), T.flange(m, H - 14, 4), T.flange(out.off, 0, 4), T.flange(inn.off, 0, 4)];
     return T.done(kids, [T.title(x + 6, 15.5, 10, '0.06em')]);
   } };
 

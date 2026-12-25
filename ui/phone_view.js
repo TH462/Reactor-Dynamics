@@ -120,27 +120,32 @@
     var w = window.innerWidth, probe = mk('div'); probe.style.cssText = 'position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)'; document.body.appendChild(probe);
     var safe = probe.offsetHeight; document.body.removeChild(probe);
     lay = RD.PhoneLayouts.build[which]((window.innerHeight - safe - (which === 'b' ? 111 : which === 'c' ? 203 : 157)) / (w / RD.PhoneLayouts.width[which]));
-    BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; TAGS = lay.tags; CARDS = lay.cards; ZONES = lay.zones; LINES = lay.lines;
+    BOUNDS = lay.bounds; READS = lay.reads; LEADS = lay.leads; TAGS = lay.tags; CARDS = lay.cards; ZONES = lay.zones; LINES = lay.lines; drawExtra();
     READS.forEach(function (q) { q.key = q[0]; if (WORDS[q[0]]) q[0] = WORDS[q[0]]; });
   }
   function layDoc(D) {
-    var by = {}, items = [], s = sheetIds(), like = { pvRhrTee: 'ims2k3q7ehq', pvLetdown: 'imrppxt2aqd', pvRhrValve: 'imrppxt2aqd' };
+    var by = {}, items = [], s = sheetIds(), like = RD.PhoneLayouts.EXTRA.like;
     D.items.forEach(function (i) { by[i.id] = i; });
     lay.items.forEach(function (q) { var o = Object.assign(cp(by[q[0]] || by[like[q[0]]] || {}), { id: q[0], clickable: false }, q[1]); items.push(o); });
     controlIds(D).concat(Object.keys(s)).forEach(function (i) { if (by[i] && (s[i] || !ELSEWHERE[i] || i === 'imrqr8ecji6') && !items.some(function (o) { return o.id === i; })) items.push(cp(by[i])); });
     var pipes = lay.pipes.map(function (q) {
-      var o = D.pipes.filter(function (z) { return z.id === (q[0] === 'pvRhr' ? 'pms3l18h7og' : q[0]); })[0]; o = cp(o);
-      o.id = q[0]; o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; return o;
+      var o = D.pipes.filter(function (z) { return z.id === (like[q[0]] || q[0]); })[0]; o = cp(o);
+      o.id = q[0]; o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; o.flowDir = q[6]; return o;
     });
     return { grid: D.grid, items: items, pipes: pipes };
   }
-  /* The three parts the desktop has only as keys take their state from those keys. */
-  function drawExtra(s) {
-    Object.keys(RD.PhoneLayouts.EXTRA).forEach(function (id) {
-      var c = RD.PwrBoard.componentInstance(id); if (!c) return;
-      var open = !!drv().buttonActive({ id: RD.PhoneLayouts.EXTRA[id] }, s), f = drv().pipeFlow('pms3l18h7og', s) || {};
-      if (id === 'pvCooler') c.update({ on: open }); else c.update({ openFrac: open ? 1 : 0, contents: 'water', temp: id === 'pvLetdown' ? drv().pipeTemp('pms3l18h7og', s) : (s.instruments || {}).tcold, flow: open, speed: f.speed || 1, sys: 'letdown' });
-    });
+  /* The phone's own parts answer the board's three questions here (EXTRA); everything else is the driver's. The injection pump turns for
+   * injection only, because the cooldown system has its own pump on this drawing. */
+  function drawExtra() {
+    var d = drv(), X = RD.PhoneLayouts.EXTRA, f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps; if (d.__pv) return; d.__pv = true;
+    var was = { pipeFlow: function (i, s) { return f0.call(d, i, s); }, pipeTemp: function (i, s) { return t0.call(d, i, s); }, buttonActive: function (i, s) { return d.buttonActive(i, s); } };
+    d.pipeFlow = function (id, s) { return X.pipes[id] ? { speed: 1, active: X.runs(s), phase: null, dir: 1, sys: 'eccs', v: null, strat: 0 } : f0.call(d, id, s); };
+    d.pipeTemp = function (id, s) { return X.pipes[id] ? X.pipes[id](was, s) : t0.call(d, id, s); };
+    d.compProps = function (item, s) {
+      var p = X.part(item.id, was, s) || c0.call(d, item, s);
+      if (on && lay && item.id === 'imrobnzlha1' && p && !((s.instruments || {}).hpi_flow > 1e-4)) { p.running = false; p.speed = 0; }
+      return p;
+    };
   }
   function opened(id) {   // the word is what the drawing beside it is given
     return function (s) { var p = drv().compProps({ id: id }, s), o = p && p.openFrac; if (o == null) return null; return { text: o >= 0.98 ? 'Open' : o <= 0.02 ? 'Shut' : Math.round(o * 100) + '%', color: o <= 0.02 ? '#9db0be' : '' }; };
@@ -288,7 +293,7 @@
     READS.forEach(function (q) {
       q.el = mk('div', 'pv-read' + (q[4] ? ' pv-' + q[4].split(' ').join(' pv-') : '')); q.el.setAttribute('data-of', q.key || q[0]);
       if (q[1]) q.el.appendChild(mk('i', '', q[1]));
-      q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.el.appendChild(q.v);
+      q.v = mk('b'); q.v.appendChild(document.createTextNode('')); q.el.appendChild(q.v); if (lay) { q.un = document.createTextNode(''); q.v.appendChild(mk('u')).appendChild(q.un); }
       el.over.appendChild(q.el);
     });
     TAGS.forEach(function (t) {
@@ -391,7 +396,7 @@
     var w = wrap.clientWidth, h = wrap.clientHeight, k = Math.min(w / BOUNDS.w, h / BOUNDS.h);
     var ox = (w - BOUNDS.w * k) / 2 - BOUNDS.x * k, oy = (h - BOUNDS.h * k) / 2 - BOUNDS.y * k;
     function at(e, x, y) { e.style.left = (ox + x * k).toFixed(1) + 'px'; e.style.top = (oy + y * k).toFixed(1) + 'px'; }
-    READS.forEach(function (q) { at(q.el, q[2], q[3] + (q[6] || 0) / k); });   // q[6]: px below, a second line under the reading above
+    READS.forEach(function (q) { at(q.el, q[2], q[3] + (q[6] || 0) * (lay && w <= 400 ? 0.84 : 1) / k); });   // q[6]: px below, a second line under the reading above
     CARDS.forEach(function (c) { at(c.el, c[3], c[4]); c.el.style.width = (c[5] * k).toFixed(1) + 'px'; });
     LINES.forEach(function (l) { at(l.el, l[1], l[2]); l.el.style.height = ((l[3] - l[2]) * k).toFixed(1) + 'px'; l.el.style.width = (12 * k).toFixed(1) + 'px'; });
     TAGS.forEach(function (t) { at(t.el, t[1], t[2]); });
@@ -470,7 +475,7 @@
   var CUE = { caution: '#ffd166', alarm: '#ff6a4d' };
   function show(node, rec, o) {
     var cue = rec.src && /ro-alarm-(caution|alarm)/.exec(rec.src.className);
-    put(node.firstChild, word(o)); var c = cue ? CUE[cue[1]] : (o && o.color) || '';
+    var w = word(o), u = rec.un ? /^(.*\d)( ?[^\d.]+)$/.exec(w) : null; put(node.firstChild, u ? u[1] : w); if (rec.un) put(rec.un, u ? u[2] : ''); var c = cue ? CUE[cue[1]] : (o && o.color) || '';
     if (rec.c !== c) { node.style.color = c; rec.c = c; }
   }
   function surWord(s) { var o = reading('imro6qsncb9', s); return o && { text: o.text, color: o.color }; }   // decades a minute; the sheet has the unit
@@ -488,7 +493,7 @@
     if (left0) { left0 = false; if (hook.guided()) hook.showGuide(); }
     if (moved) return;
     if (!on || !el.over) return;
-    READS.forEach(function (q) { if (q.key === 'imsgsup') return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); }); if (lay) drawExtra(s);
+    READS.forEach(function (q) { if (q.key === 'imsgsup') return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
     LINES.forEach(function (l) { var o = reading(l[0], s), run = !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
     GAUGES.forEach(function (g) {

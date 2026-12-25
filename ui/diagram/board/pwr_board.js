@@ -1036,7 +1036,7 @@
   // ----------------------------------------------------------------- pipes --
   function endPt(e) {
     if (typeof e === 'string') { var p = ports[e]; return p ? { x: p.x, y: p.y, port: p, key: e } : null; }
-    return (e && typeof e === 'object') ? { x: e.x, y: e.y, junction: true } : null;
+    return (e && typeof e === 'object') ? { x: e.x, y: e.y, junction: !e.cut } : null;   // cut: a square end, where the phone's feed line passes behind another pipe
   }
 
   function portActive(key) {
