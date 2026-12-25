@@ -50,12 +50,17 @@ A step is short when it has `do`.
 | `do[].n`, `do[].deg` | on a rule or `fix` that moves the rods or HX SPLIT (`hx: true`): the number it asks for, minus for INSERT or lower; or the ΔREF it counts from. The count starts when that many are done, or three real seconds after the last one. `run_ckl_short` compares them with the words | not drawn |
 | `trip_ok` (on the walkthrough) | true: a reactor trip ends nothing here (Cooldown). A number: up to that step (Heatup 2). Play it to the end after a SCRAM before you set it | no red box, Continue as usual |
 | `do[].t_num`, `do[].num` | said instead of `t` when the layer has the number: `{ p, from, plus, else }`, the reading when the step opened plus `plus`, or `else` below `from` (Lower Power 1) | in the action |
+| `do[].turn: true` | on a rule for a low ΔREF: it says nothing while ΔREF still falls. It speaks when ΔREF is 0.5 °F above its lowest, or has made no new low for 60 plant-seconds. For a load increase after which ΔREF comes back by itself. No walkthrough uses it now: Raise Power's range is wide enough without it | the rule stays unlit |
+| `do[].until: { turn: true, latch: true }` | the same reading, as "done" for an action such as "wait until ΔREF is no longer falling" | the mark moves on and stays |
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
 | `alarm` | the alarm line (below) | under the actions |
 | `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
 | `accs[].exact: true` | with `cmd` and `p`: the press alone does not tick the row, its own reading does, a moment later. For a row whose number the card names whole (BORON 680) | nothing |
+| `accs[].drop: { p, by }` | the row is met when `p` reads `by` below what it read when the step opened; the press alone does not tick it. For "Lower the BORON number by 10 ppm" (Hold Power 1: `by: 5`). The start value is saved | nothing |
+| `accs[].hold_s` | plant-seconds the row's own reading must stay in range, without a break, before the tick (Raise Power 5: ΔREF within ±5.0 for 300). A gauge outside for 2 plant-seconds or less does not restart the count. With `latch: true` the tick then stays | the card counts it |
+| `accs[].now`, `accs[].release` | never written by hand: they come from the table `RD.CKL_NOW` (below) | the tick goes off again |
 | `accs[].keep: true` | a limit that only has to stay true | only while it is broken |
 | `more_if: [{ p, op, v, say }]` | a line by More, from the first time the board reads that to the end of the step; begin it with "If" | only while the Instructor's rules are off |
 | `aim`, `note`, `why`, rows' `note` | background | behind More, unchanged |
@@ -64,33 +69,32 @@ A step is short when it has `do`.
 **Not drawn:** `target`, `control`, `label`, `pair`. A row's `ask` and `ask_1m` must be deleted. `run_ckl_short` fails on any
 field it does not know, so nothing disappears silently.
 
-**`pair`** (heatup 10, raise power 4 and 5, cooldown 4) is the line of two live readings with "rising" or "falling". The chart still
+**`pair`** (heatup 10, raise power 3, cooldown 4) is the line of two live readings with "rising" or "falling". The chart still
 stacks those two traces. The readings are on the board, except the target temperature behind ΔREF, which the board shows only
 as the difference. What is lost is the word "rising" or "falling" beside the numbers. If a step tells the player to act on a direction,
 say it in the action ("until SUBCOOLING MARGIN stops falling").
 
 ## Rules: what the player does only if a gauge reads something
 
-"If ΔREF is below −1.5, tap WITHDRAW." is not the next step in a list, so it has no number. Example, Raise Power 5:
+"If ΔREF is below −7.0, press MED and hold WITHDRAW for 10 steps." is not the next step in a list, so it has no number. Example, Raise Power 3:
 
 ```
-do: [{ t: 'Type 30 in LOAD and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
-     { t: 'If ΔREF is below −1.5, tap WITHDRAW.', rows: [1, 2, 3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -0.861 },
-       line: 'Tap WITHDRAW once for each degree ΔREF is below 0, at most 8. Wait a plant-minute.' },
-     { t: 'Tap once for each degree away from 0 (−3.2: 3 taps), at most 8. If neither is true, leave the rods alone.', rows: [1, 2, 3, 4], wait_s: 60, pace: true }],
-rules: 'If neither is true, leave the rods alone:',
+do: [{ t: 'Type 100 in LOAD and press Enter.', rows: [1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
+     { t: 'If ΔREF is below −7.0, press MED and hold WITHDRAW for 10 steps.', n: 10, rows: [3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -3.917 },
+       line: 'ΔREF is below −7.0. Press MED, hold WITHDRAW for 10 steps, wait a plant-minute.' },
+     { t: 'Then wait a plant-minute. Between −7.0 and +7.0, leave the rods alone.', rows: [3, 4], wait_s: 60, pace: true }],
+rules: 'While it climbs:',
 ```
 
 - A rule that holds is lit, with the pace, and is the closed phone line. When none holds, the numbered action is marked; with no numbered action
   left for the row, the line says "Wait for this check: ...". A needed `fix` comes before a rule. If two rules hold, the first in the list wins.
 - **`line` stands alone**: the reading, the button, how many, how long to wait, in two lines at 360 px. The player may never open the step.
-- `rows` says when the rule may speak. The INSERT rule of Raise Power 5 also waits until the load stands where it was typed
-  (`load_walk_mwe`), because the climb itself brings ΔREF down.
+- `rows` says when the rule may speak. In Raise Power 3 the rod rules wait until RATE, LOAD and BORON are typed.
 - **A number can be typed wrong.** The action that types it lists every later row of its step, with an `until` on the exact number, so the card asks again until the board reads it. An action whose `until`
   the board has not shown in this step never gets the done mark (`do_ever`). MEASURED before: LOAD 20 for 30 ticked row 0 and tripped the reactor 39 plant-minutes on. Give the slip a ride in `run_ckl_phone_line_c`.
-- **The way back goes on every row that can be open when it is needed**, also the first ones of a holding step (Raise Power 10: power drifts out of row 0 while the player is away).
+- **The way back goes on every row that can be open when it is needed**, also the first ones of a holding step (Raise Power 5: ΔREF drifts out of its range while the player is away).
 - The words over the rules say what to do when none is lit: "Below 577 °F, leave the rods alone. Otherwise:". One form for all rules: "If the water is above 584 °F, tap INSERT 3 times."
-- `v` is the edge between two readings of the gauge: −1.5 °F on a tile with one decimal is −1.55 °F, −0.861 °C. The check compares it with the words.
+- `v` is the edge between two readings of the gauge: −7.0 °F on a tile with one decimal is −7.05 °F, −3.917 °C. The check compares it with the words.
 - A rule may light the moment the step opens. Add `load_cmd_mwe` when the load has to be typed first (Lower Power 2), and `after_s` when the gauge lags (Cooldown 11: COOLDOWN
   RATE needs 10 plant-minutes. MEASURED without it: HX SPLIT raised after 1 plant-minute, then the rate went past −90 °F/hr). A press the row cannot do without is a `fix`, which comes before a rule (SPRAY in Cooldown 11).
 - Conditions read gauges and controls, never the true state. The layer steadies a gauge (`_shortWhen`): it must be true for 3 plant-seconds, and go back
@@ -98,6 +102,35 @@ rules: 'If neither is true, leave the rods alone:',
   A gauge that is not in `WHEN_BAND` is read bare: add it there first.
 - Lighting a rule changes colours only, so nothing moves. Never put a rule's words in a line that comes and goes.
 - `test/run_ckl_phone_line.js` plays Raise Power and Hold Power by the closed line alone, `_b` plays Startup, Lower Power, Shutdown and Cooldown. Give a walkthrough with new rules its ride there.
+
+## Which checks must be true now: `RD.CKL_NOW`
+
+A check on what the player sets, or on a level that has to stand, goes off again when it is no longer true, and Continue with it. A check on
+something that happened stays. The table `RD.CKL_NOW` (`ui/manual_procedures.js`, above `RD.CklShort`) says which is which. Every row with `<`, `<=`, `>` or `>=`, and every `drop`, needs
+an entry, or `run_ckl_now` fails. Bands (`~`) hold by themselves and need none, and neither does a press without a reading.
+
+**The key** is the walkthrough, then the step counted from **1**, then the reading:
+
+| Key | When |
+|---|---|
+| `mwe_output` | the step has one row on that reading |
+| `'power_pct<'` | two rows on one reading, with different signs: add the sign |
+| `'mwe_output>=49.5'` | two rows on one reading with the same sign: add the row's number too |
+
+The longest key that fits is used. **The value** is one of three:
+
+| Value | Meaning |
+|---|---|
+| `true` | what the player sets, or an exact reading: judged as it reads |
+| a number | a noisy gauge: ticked at the row's own number, let go at this one. It lies on the far side of the row's number, at least five sigma away (ticks at 49.5 MW, lets go at 48.5) |
+| a sentence | the tick stays, and this is why. `START`, `PEAK` and `EVENT` are the three usual reasons |
+
+```
+pwr_raise_power: { 2: { tavg_tref_dev_c: PEAK }, 3: { 'mwe_output>=49.5': 48.5, 'mwe_output>=89.5': 88.5 }, 4: { mwe_output: 96.5 } }
+```
+
+Changing a row's `v` changes a key that carries the number, so change both. Adding or removing a step moves the step numbers here too.
+A walkthrough whose number of steps changes also needs `remap`, `{ old number of steps: [new step for each old one, from 0] }`, or a saved game opens on the wrong step.
 
 ## Steps
 
@@ -175,13 +208,13 @@ Example, for Raise Power's LETDOWN rule (the layer's name for the reading is `le
 |---|---|---|
 | `pwr_heatup` | `_f`, `_c` | `run_checklist_pwr2`, `_b`, `_e` |
 | `pwr_startup` | the plain one, `_c`, `_j` | `run_checklist_pwr2`, `_b`, `_e` |
-| `pwr_raise_power` | `_b`, `_g`, `_j`, `_c` | `run_checklist_pwr2`, `_b` |
+| `pwr_raise_power` | `_b`, `_g`, `_j`, `_c` | `run_checklist_pwr2`, `_b`, `_c` |
 | `pwr_hold_power` | `_h`, `_c` | `run_checklist_pwr2`, `_b` |
 | `pwr_pressure_control`, `pwr_sg_level` | `_i` | `run_checklist_pwr2`, `_b` |
 | `pwr_shutdown` | `_e`, `_c` | `run_checklist_pwr2`, `_b` |
 | `pwr_cooldown` | `_e`, `_d`, `_c` | `run_checklist_pwr2`, `_b`, `_d` |
 
-Always: `run_ckl_short.js`, `run_ckl_phone_line.js`, `verify_ckl_short_ui.js`, `run_checklist.js`, `run_style.js`, `run_manual_controls.js`, `run_manual_units.js`,
+Always: `run_ckl_short.js`, `run_ckl_now.js`, `run_ckl_phone_line.js`, `verify_ckl_short_ui.js`, `run_checklist.js`, `run_style.js`, `run_manual_controls.js`, `run_manual_units.js`,
 `run_procedures_stack.js`. The other checklist parts and the eight `run_instructor_rules_*` parts are split by topic, not by walkthrough:
 the person who merges runs them all once.
 
