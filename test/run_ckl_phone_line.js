@@ -47,7 +47,7 @@ function play(svc, id, opt) {
     var CNT = /: \d+ of \d+( plant-seconds)?/, bare = now.replace(CNT, ': counting');   // the count of a wait is one line, not twelve
     if (now !== line && bare === line.replace(CNT, ': counting')) line = now; else if (now !== line) { if (LOG) console.log('  ' + ((t - t0) / 60).toFixed(1).padStart(6) + '  step ' + (step + 1) + '  ΔREF ' + (iv('tavg_tref_dev') * 1.8).toFixed(1) + '  ' + (iv('tavg') * 1.8 + 32).toFixed(0) + ' °F  rods ' + rods().steps + '  | ' + now); line = now; since = t; out.changes.push([t, step + 1]); }
     if (opt.watch) opt.watch(s, out, step, t - t0);
-    if (queue) { if (!/[Tt]ap |[Hh]old INSERT/.test(now)) queue = null; else if (t >= queue.next) { tap1(queue.d); queue.next = t + opt.tap_s * speed; if (!--queue.left) queue = null; } }
+    if (queue) { if (!/[Tt]ap |[Hh]old (?:INSERT|WITHDRAW)/.test(now)) queue = null; else if (t >= queue.next) { tap1(queue.d); queue.next = t + opt.tap_s * speed; if (!--queue.left) queue = null; } }
     else if (t - since >= Math.min(60, opt.react_s * speed) && !rods().moving && t >= busy) act(t);
     s = svc.tick() || s;
   }
@@ -64,12 +64,12 @@ function play(svc, id, opt) {
     if ((m = /[Tt]ype a BORON number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in the BORON box|BORON(?: number)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
       return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(s.control_state && s.true_state ? svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value : 0) - +m[1] }); }
-    if (/Tap (?:WITHDRAW|INSERT)|tap (?:WITHDRAW|INSERT)|[Hh]old INSERT/.test(line)) {
+    if (/Tap (?:WITHDRAW|INSERT)|tap (?:WITHDRAW|INSERT)|[Hh]old (?:INSERT|WITHDRAW) for|[Hh]old INSERT/.test(line)) {
       var dir = /WITHDRAW/.test(line) ? 1 : -1;
       if ((m = /Hold INSERT until ΔREF reads below \+(\d+\.\d) °F/.exec(line))) return D < +m[1] ? 0 : tap(-1);
       if ((m = /tap INSERT until CONTROL ROD POSITION (?:reads|is) (\d+)/.exec(line))) return rods().steps > +m[1] ? tap(-1) : 0;
       if (t - rodT < wait) return;   // "then wait a plant-minute"
-      if ((m = /hold INSERT for (\d+) steps/.exec(line))) return tap(-m[1]);
+      if ((m = /hold (?:INSERT|WITHDRAW) for (\d+) steps/.exec(line))) { out.holds = (out.holds || 0) + 1; out.taps -= +m[1]; return tap(dir * m[1]); }   // a hold is one press, not taps
       if ((m = /[Tt]ap (?:WITHDRAW|INSERT) (\d+) times(?:: (\d+) of)?/.exec(line))) { out.most = Math.max(out.most, +m[1]); return tap(dir * (m[1] - (m[2] || 0))); }
       if ((m = /[Tt]ap (?:WITHDRAW|INSERT) once for each degree (?:ΔREF is )?(?:below|above) (\+?\d+(?:\.\d)?), at most (\d+)/.exec(line))) { n = Math.min(+m[2], Math.round(Math.abs(D - m[1]))); out.most = Math.max(out.most, n); return n ? tap(dir * n) : 0; }
       if (/[Tt]ap (?:WITHDRAW|INSERT) once[,.]/.test(line)) return tap(dir);
@@ -124,7 +124,7 @@ var BOX = [[/Type (\d+) in SET PZR PRESSURE/, function (n) { return [{ action: '
   [/SET PZR PRESSURE does not read 2235 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }],
   [/Type (\d+) in the SG FEED box/, function (n) { return [{ action: 'set_feed_pump_speed', pct: n / 10 }]; }]];
 function boot(ic) { var v = new RD.SimulationService({ seed: SEED }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); return v; }
-function say(r) { return r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
+function say(r) { return r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps, ' + (r.holds || 0) + ' holds (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
 function good(r) { return r.end === 'complete' && !r.unknown.length && r.most <= 8; }
 module.exports = { play: play, boot: boot, say: say };
 if (require.main !== module) return;

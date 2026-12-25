@@ -494,16 +494,17 @@
   /* RAISE POWER, the actions its steps 3 to 5 share (2026-12-24): one wording, one threshold. `rows`: the rows each is for. −2.805 °C is the edge between −5.0 and −5.1 °F on the tile */
   function RP_LATCH(rows) { return { t: 'The TURBINE-GENERATOR card reads TRIP. Press LATCH.', rows: rows, fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] }; }
   function RP_RATE(rows) { return { t: 'RATE does not read 2. Type 2 in RATE and press Enter.', rows: rows, fix: true, until: { p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05 } }; }
-  function RP_BORON(rows) { return { t: 'The BORON number is not 805. Type 805 in the BORON box and press Enter.', rows: rows, fix: true, until: { p: 'boron_target_ppm', op: '~', v: 805, tol: 0.5 } }; }
+  function RP_BORON(rows) { return { t: 'The BORON number is not 860. Type 860 in the BORON box and press Enter.', rows: rows, fix: true, until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } }; }
   function RP_LOAD(rows) { return { t: 'LOAD reads below 100. Type 100 in LOAD and press Enter.', rows: rows, fix: true, when: { p: 'load_cmd_mwe', op: '<', v: 99.5 } }; }
-  /* a fixed set of five (2026-12-24): no degrees to count, and it does not overshoot as one tap a degree did (3 seeds, both starts: 125 taps against 210) */
-  function RP_OUT(rows, low, v) { return { t: 'If ΔREF is below ' + low + ', tap WITHDRAW 5 times (CONTROL column).', n: 5, rows: rows, when: { p: 'tavg_tref_dev_c', op: '<', v: v }, line: 'ΔREF is below ' + low + '. Tap WITHDRAW 5 times, then wait a plant-minute.' }; }
+  /* ten steps held, not one tap a degree (2026-12-24). BORON 860 leaves the rods near 600, where a plant runs them (OWNER RULING 2026-12-09, "near 606"; run_walkthrough_routes `rods`), and that is about
+   * 100 steps out: MEASURED, 10 or 11 holds from both starts, against 95 taps on the ten-step card. BORON 805 needs 0 to 10 taps and leaves the rods at 502, and Hold Power then takes 459 plant-minutes, not 247 */
+  function RP_OUT(rows, low, v, n) { return { t: 'If ΔREF is below ' + low + ', press MED and hold WITHDRAW for ' + n + ' steps.', n: n, rows: rows, when: { p: 'tavg_tref_dev_c', op: '<', v: v }, line: 'ΔREF is below ' + low + '. Press MED, hold WITHDRAW for ' + n + ' steps, wait a plant-minute.' }; }
   function RP_IN(rows, top, v) { return { t: 'If ΔREF is above ' + top + ', tap INSERT 5 times.', n: -5, rows: rows, when: [{ p: 'tavg_tref_dev_c', op: '>', v: v }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'ΔREF is above ' + top + '. Tap INSERT 5 times, then wait a plant-minute.' }; }
   function RP_PACE(rows, low, top) { return { t: 'Then wait a plant-minute. Between ' + low + ' and ' + top + ', leave the rods alone.', wait_s: 60, rows: rows, pace: true }; }
   function RP_LETDOWN(rows) { return { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: rows, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
-  function RP_KEPT(boron) { return [
-    { p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05, latch: false, hl: ['Load Rate'], tick: 'RATE 2 MW/min', keep: true, wait_speed: 1, label: 'RATE 2 MW/min' },
-    Object.assign({ p: 'boron_target_ppm', op: '~', v: 805, tol: 0.5, latch: false, hl: ['Boron Target'], tick: 'BORON number reads 805 ppm', keep: true, wait_speed: 1, label: 'BORON target reads 805 ppm' }, boron)]; }
+  function RP_KEPT(rate, boron) { return [
+    { p: 'load_rate_mwe_min', op: '~', v: rate, tol: 0.05, latch: false, hl: ['Load Rate'], tick: 'RATE ' + rate + ' MW/min', keep: rate === 2, wait_speed: 1, label: 'RATE ' + rate + ' MW/min' },
+    Object.assign({ p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5, latch: false, hl: ['Boron Target'], tick: 'BORON number reads 860 ppm', wait_speed: 1, label: 'BORON target reads 860 ppm' }, boron)]; }
 
   var PWR2 = [
     {
@@ -3558,7 +3559,7 @@
     {
       id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_hold_power', next_alt: 'pwr_lower_power',
       title: 'Mode 1, At Power — power ascension to 100 %',
-      purpose: 'Take the plant from 10 MW to full power in one long climb. You lower the boron first, then set the turbine\'s LOAD once. The falling boron does most of the work, and you tap the rods only when ΔREF, the reading beside the rod drives, goes out of its range. About 60 plant-minutes.',
+      purpose: 'Take the plant from 10 MW to full power in one long climb. You lower the boron first, then set the turbine\'s LOAD once. The falling boron does much of the work, and you withdraw the rods ten steps at a time when ΔREF, the reading beside the rod drives, goes out of its range. About 60 plant-minutes.',
       from: 'low_power',
       prereq: ['Reactor critical: REACTOR POWER above 9 % (auto-checked).', 'Turbine running: OUTPUT above 5 MW (auto-checked).', 'IR HIGH FLUX and PR HIGH (LOW SETPT) both read BLOCKED on the TRIP BLOCKS panel, from Startup Part 2.'],
       precond: [
@@ -3591,12 +3592,14 @@
         { p: 'control_bank_steps', op: '<', v: 600, text: 'CONTROL ROD POSITION below 600 of 627: this walkthrough follows Startup Part 2, not a power preset' },
       ],
       /* a save made in the ten-step form (Alpha 1.11 and before), or the nine-step one before it, opens on the step that does the same work now (`splitSaved`) */
-      remap: { 9: [0, 0, 1, 2, 2, 3, 3, 4, 4], 10: [0, 0, 1, 2, 2, 2, 3, 3, 4, 4] },
+      remap: { 9: [0, 0, 1, 2, 2, 2, 2, 3, 4], 10: [0, 0, 1, 2, 2, 2, 2, 2, 3, 4] },
       /* BORON FIRST, ONE LOAD, FIVE STEPS (2026-12-24; owner: a shorter Raise Power with about half the taps). Real plants overcome the power defect with boron
-       * dilution, keep the rods nearly fully withdrawn for the axial flux band, and set the load as a rate and a load (NRC WTSM §19.4, ML11223A342). So: RATE 2, BORON 830, a
-       * head start, LOAD 100 once, and the rods only when ΔREF leaves −5 to +7 °F (−5 to +5 at full load). MEASURED before writing, full stack: BORON 855 needs 410 taps and the
-       * rods reach 627; 800 ends too hot and the rods go back in; 820 to 840 arrive with 33 to 51 taps from the menu. RATE 5 in one go lowers PRESSURIZER LEVEL to 19 % and takes
-       * 161 taps; RATE 20 trips. The ten-step card this replaces: git show c06fad4e. */
+       * dilution, keep the rods nearly fully withdrawn for the axial flux band, and set the load as a rate and a load (NRC WTSM §19.4, ML11223A342). MEASURED, full stack, both starts, 3 or 4 seeds:
+       *   the head start ends on ΔREF, not on BORON CHEM: Startup Part 2 hands over at -10 °F, the menu at 0, and from +5.0 both climb alike (0 to 20 taps apart, 52 against 66 before)
+       *   BORON 900 first: a player who stops there for 60 plant-minutes finds ΔREF at +18 °F; at 830 in one go the reactor tripped after 30
+       *   BORON 860 leaves the rods at 603 to 607; 855 about 10 lower; 805 at 502
+       *   RATE 1 from 90 MW: every withdrawal is over before full load and none is cut by the rod stop; at RATE 2 up to 28 steps were, at 101 to 102 %. Withdrawing below +2.0 °F there (not −3.0) leaves nothing for full load
+       * RATE 5 in one go lowers PRESSURIZER LEVEL to 19 %; RATE 20 trips. The ten-step card this replaces: git show c06fad4e. */
       steps: [
         { text: 'Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.',
           do: [
@@ -3641,54 +3644,57 @@
               hl_watch: ['ΔREF', 'Boron Concentration'], tick: 'ΔREF above +5.0 °F', wait_speed: 10, label: 'ΔREF above +5.0 °F' }
           ],
           hl: ['Load Rate', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration', 'ΔREF'] },
-        { text: 'Lower the boron again and raise the load to 100 MW. It climbs 2 MW a plant-minute.',
+        { text: 'Lower the boron again and raise the load to 100 MW.',
           do: [
-            RP_LATCH([2, 3]), RP_RATE([0, 1, 2, 3]),
-            { t: 'Type 805 in the BORON box and press Enter.', rows: [1, 2, 3], until: { p: 'boron_target_ppm', op: '~', v: 805, tol: 0.5 } },
-            { t: 'Type 100 in LOAD and press Enter.', rows: [2, 3], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
-            { t: 'Wait for OUTPUT to read 50 MW.', rows: [3] },
-            RP_OUT([3], '−7.0', -3.917), RP_IN([3], '+7.0', 3.917), RP_PACE([3], '−7.0', '+7.0'), RP_LETDOWN([2, 3])
+            RP_LATCH([2, 3, 4]), RP_RATE([0, 1, 2, 3, 4]),
+            { t: 'Type 860 in the BORON box and press Enter.', rows: [1, 2, 3, 4], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
+            { t: 'Type 100 in LOAD and press Enter.', rows: [2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
+            { t: 'Wait for OUTPUT to read 90 MW.', rows: [3, 4] },
+            RP_OUT([3, 4], '−7.0', -3.917, 10), RP_IN([3, 4], '+7.0', 3.917), RP_PACE([3, 4], '−7.0', '+7.0'), RP_LETDOWN([2, 3, 4])
           ],
           rules: 'While it climbs:',
           alarm: 'An alarm for low pressurizer pressure is normal here.',
-          why: 'More load draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine. The falling boron warms the water back up.\n\nReal plants switch rod control to automatic near 15 %. This simulator keeps the rods manual on purpose.',
+          why: 'More load draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine. The falling boron and the rods you withdraw warm the water back up. The target temperature rises with the load, from 547 °F at no load to 580 °F at full load.\n\nReal plants switch rod control to automatic near 15 %. This simulator keeps the rods manual on purpose.',
           aim: 'The turbine sets the power. The boron and the rods set the water temperature.',
-          control: 'Turbine Load', target: 'OUTPUT 50 MWe; ΔREF between −7.0 and +7.0 °F',
-          cmd: { action: 'set_load_target', mwe: 100 }, hold: 1320, wait_hint: false, accs_ordered: true,
+          control: 'Turbine Load', target: 'OUTPUT 90 MWe; ΔREF between −7.0 and +7.0 °F',
+          cmd: { action: 'set_load_target', mwe: 100 }, hold: 2580, wait_hint: false, accs_ordered: true,
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
           trend: ['tavg', 'tref', 'mwe', 'power'], window: 1800, pair: ['tavg', 'tref'],
-          accs: RP_KEPT({ keep: false, cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 } }).concat([
+          accs: RP_KEPT(2, { keep: false, cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 } }).concat([
             { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5, hl: ['Load Setpoint'], tick: 'LOAD set to 100 MW', wait_speed: 1, label: 'LOAD set to 100 MW' },
-            { p: 'mwe_output', op: '>=', v: 49.5, hl: ['Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 50 MW', wait_speed: 10,
-              note: 'You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself.', label: 'OUTPUT 50 MW' }
+            { p: 'mwe_output', op: '>=', v: 49.5, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 50 MW', wait_speed: 10,
+              note: 'You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself.', label: 'OUTPUT 50 MW' },
+            { p: 'mwe_output', op: '>=', v: 89.5, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 90 MW', wait_speed: 10,
+              note: 'If LOAD changes by itself, the plant lowered it because the water was too hot.', label: 'OUTPUT 90 MW' }
           ]),
-          hl: ['Load Setpoint', 'Load Rate', 'Boron Target', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'ΔREF', 'Boron Concentration', 'Reactor Power'] },
-        { text: 'Keep ΔREF between −7.0 and +7.0 °F while the turbine climbs to 90 MW.',
+          hl: ['Load Setpoint', 'Load Rate', 'Boron Target', 'Rod Speed — Normal', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'ΔREF', 'Boron Concentration', 'Reactor Power'] },
+        { text: 'Slow the climb for the last 10 MW.',
           do: [
-            RP_LATCH([2]), RP_RATE([0, 2]), RP_BORON([1, 2]), RP_LOAD([2]),
-            { t: 'Wait for OUTPUT to read 90 MW.', rows: [2] },
-            RP_OUT([2], '−7.0', -3.917), RP_IN([2], '+7.0', 3.917), RP_PACE([2], '−7.0', '+7.0'), RP_LETDOWN([2])
+            RP_LATCH([2]),
+            RP_BORON([1, 2]), { t: 'Type 1 in RATE and press Enter.', rows: [0, 1, 2], until: { p: 'load_rate_mwe_min', op: '~', v: 1, tol: 0.05 } }, RP_LOAD([2]),
+            { t: 'Wait for OUTPUT to read 98 MW.', rows: [2] },
+            RP_OUT([2], '+2.0', 1.083, 10), RP_IN([2], '+7.0', 3.917), RP_PACE([2], '+2.0', '+7.0'), RP_LETDOWN([2])
           ],
           rules: 'While it climbs:',
           alarm: 'An alarm for low pressurizer pressure is normal here.',
-          why: 'The target temperature rises with the load, from 547 °F at no load to 580 °F at full load. The boron has to make up for all of that heating, and the rods correct what is left. At full power the rods stay near the top of their travel, so that the whole height of the core makes heat.',
-          aim: 'The load is already set. Watch BORON CHEM fall as REACTOR POWER rises.',
-          control: 'Control Bank', target: 'OUTPUT 90 MWe; ΔREF between −7.0 and +7.0 °F',
-          hold: 1260, wait_hint: false, accs_ordered: true,
+          why: 'The last of the load cools the water, so it starts a few degrees warm. Withdrawing rods raises REACTOR POWER for a moment. At full load that could reach 103 %, where the plant stops the rods. So the last withdrawals belong here. The rods end near the top of their travel, so that almost the whole height of the core makes heat.',
+          aim: 'The load is already set. Only the speed changes.',
+          control: 'Load Rate', target: 'OUTPUT 98 MWe; RATE 1; ΔREF between +2.0 and +7.0 °F',
+          cmd: { action: 'set_load_rate', mwe_per_min: 1 }, hold: 600, wait_hint: false, accs_ordered: true,
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
-          accs: RP_KEPT().concat([
-            { p: 'mwe_output', op: '>=', v: 89.5, hl: ['Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 90 MW', wait_speed: 10,
-              note: 'If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'OUTPUT 90 MW' }
+          accs: RP_KEPT(1, { keep: true }).concat([
+            { p: 'mwe_output', op: '>=', v: 97.5, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 98 MW', wait_speed: 10,
+              note: 'If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'OUTPUT 98 MW' }
           ]),
-          press_expected: true, hl: ['Load Rate', 'Boron Target', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },
-        { text: 'Finish the climb to 100 MW. Keep ΔREF between −5.0 and +5.0 °F.',
+          press_expected: true, hl: ['Load Rate', 'Boron Target', 'Rod Speed — Normal', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },
+        { text: 'Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F.',
           do: [
             RP_LATCH([0, 1, 2]), RP_LOAD([0, 1, 2]),
             { t: 'The rods are at 619, near the top. Lower the BORON number by 20 ppm, once.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
               line: 'Rods at 619: lower BORON by 20 ppm once, then wait up to 40 plant-minutes.' },
             { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }] },
             { t: 'Wait for OUTPUT to read 100 MW.', rows: [0, 1] },
-            RP_OUT([0, 1, 2], '−5.0', -2.805), RP_IN([0, 1, 2], '+5.0', 2.805), RP_PACE([0, 1, 2], '−5.0', '+5.0'), RP_LETDOWN([0, 1, 2])
+            RP_OUT([0, 1, 2], '−5.0', -2.805, 5), RP_IN([0, 1, 2], '+5.0', 2.805), RP_PACE([0, 1, 2], '−5.0', '+5.0'), RP_LETDOWN([0, 1, 2])
           ],
           rules: 'Meanwhile:',
           alarm: 'An alarm for low pressurizer pressure is normal here.',
@@ -3708,7 +3714,7 @@
           press_expected: true, hl: ['Insert', 'Withdraw'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'ΔREF'] }
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'The plant is at full power with almost no xenon. If you followed the suggested speeds, BORON CHEM reads near 830 ppm and CONTROL ROD POSITION between 530 and 570 of 627. Over the next two plant-days xenon builds up and cools the plant at the same power, and diluting the boron keeps it warm. To come back down, start with Shutdown Part 1, the load rampdown.',
+      outcome: 'The plant is at full power with almost no xenon. BORON CHEM reads near 860 ppm and CONTROL ROD POSITION near 600 of 627. Over the next two plant-days xenon builds up and cools the plant at the same power, and diluting the boron keeps it warm. To come back down, start with Shutdown Part 1, the load rampdown.',
     },
     {
       /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.
