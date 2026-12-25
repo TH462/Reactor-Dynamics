@@ -1462,8 +1462,8 @@
     ot_delta_t: ['the water in the reactor was too hot for its pressure', 'overtemperature delta-T'],
     op_delta_t: ['the reactor made more heat than it is allowed to', 'overpower delta-T'],
     safety_injection: ['the emergency pumps (ECCS) started, and that always trips the reactor', 'safety injection'],
-    si_lo_pzr_press: ['PRIMARY PRESSURE fell so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
-    si_lo_steam_press: ['SG PRESS fell so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
+    si_lo_pzr_press: ['PRIMARY PRESSURE was so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
+    si_lo_steam_press: ['SG PRESS was so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
     si_hi_ctmt_press: ['CONTAINMENT PRESSURE rose so high that the emergency pumps (ECCS) started', 'safety injection on high containment pressure'],
     turbine_trip: ['the turbine tripped, and that always trips the reactor', 'turbine trip'],   // saves made before #933 only
     /* a turbine trip does not trip the reactor here (#933); the steam has nowhere to go and the pressure does it. MEASURED at
@@ -1743,7 +1743,7 @@
       c.mgFirst = c.mgOffT != null && simTime - c.mgOffT < 300;
     }
     /* THE CAUSE IS HELD FROM THE FIRST TRIPPED TICK UNTIL THE REACTOR IS UNTRIPPED: ECCS STOP clears `si_cause` while the trip
-     * stands, and the notice then lost "SG PRESS fell so low". The ids are held and saved (`trip_cause`), never the words. */
+     * stands, and the notice then lost "SG PRESS was so low". The ids are held and saved (`trip_cause`), never the words. */
     var rs = snapshot.rps_state;
     if (!tripped) c.tripCause = null;
     else if (!c.tripCause && rs && rs.last_trip_reason) c.tripCause = { id: rs.last_trip_reason, si: rs.si_cause || null, turb: !!c.turbFirst, mg: !!c.mgFirst };

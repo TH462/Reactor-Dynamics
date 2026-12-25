@@ -503,7 +503,7 @@ svc5.handleCommand({ action: 'stop_checklist' });
   var vF = onStep2(), w3 = whyAfter(vF, [fl('station_blackout')]); vF.handleCommand({ action: 'scram' }); var w4 = ckl(run(vF, 40)).trip_why;
   ck('9c.6 the first cause stands: pumps lost, then SCRAM pressed and more trips come in', w3.id === 'lo_flow' && /RCP FLOW/.test(w3.why) && w4 && w4.learning === w3.why, JSON.stringify(w3));
   var vS = onStep2(), w5 = whyAfter(vS, [fl('steam_line_break')]);
-  ck('9c.7 a safety injection says which reading started it', w5.id === 'safety_injection' && /^SG PRESS fell so low/.test(w5.why), JSON.stringify(w5));
+  ck('9c.7 a safety injection says which reading started it', w5.id === 'safety_injection' && /^SG PRESS was so low/.test(w5.why), JSON.stringify(w5));
   for (var sT = 0; sT < 900; sT++) vS.tick();
   vS.handleCommand({ action: 'set_hpi', active: false }); var s6 = run(vS, 20);
   ck('9c.8 ECCS STOP 90 s later clears the plant\'s own record, and the notice still says it, also from a save', s6.rps_state.scrammed && s6.rps_state.si_cause === null && ckl(s6).trip_why.learning === w5.why && reload(vS.saveState()) === w5.why, JSON.stringify([s6.rps_state.si_cause, ckl(s6).trip_why]));
@@ -536,6 +536,10 @@ svc5.handleCommand({ action: 'stop_checklist' });
   ck('9b.11 a step that began tripped is not offered as "before the trip": two presses to the one before it, and they land there', untripped && cH.trip_notice && cH.rewind_to_step === 2 && tr.step === 1 && tr.presses === 2 &&
      /Press Rewind step twice to go back to the start of step 1, before the trip/.test(bH) && /Rewind 2 checkpoints to the start of step 1 \(pre-trip/.test(iH) && /press Rewind step twice to go back to the start of step 1, before the trip/.test(mH) &&
      ckl(h1).step_index === 1 && h1.rps_state.scrammed && ckl(h2).step_index === 0 && !h2.rps_state.scrammed, JSON.stringify(tr) + ' ' + mH.slice(-130));
+  /* 9b.13 a walkthrough ended after a trip and started again on the same plant: the earlier run's checkpoints lie under step 1, where the button is off */
+  var vR = on(heatup(), 3); vR.handleCommand({ action: 'scram' }); run(vR, 5); vR.handleCommand({ action: 'stop_checklist' }); vR.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' }); run(vR, 5);
+  on(vR, 2); vR.handleCommand({ action: 'reset_rps' }); run(vR, 5); on(vR, 3); var upR = !vR.assembleSnapshot().rps_state.scrammed; vR.handleCommand({ action: 'scram' }); var sR = run(vR, 5), under = vR.checkpoints.filter(function (c) { var k = c.instructor.checklist; return k && k.idx === 2; }).length;
+  ck('9b.13 a second run on the same plant: no Rewind presses are asked for past its step 1', upR && under === 2 && ckl(sR).trip_notice && ckl(sR).trip_rewind === null && vR._checklistRewindRing().join() === '1,0', JSON.stringify([ckl(sR).trip_rewind, vR._checklistRewindRing(), under]));
   var vX = onStep2(); vX.checkpoints.forEach(function (c) { c.control_failure.rps.scrammed = true; }); vX.handleCommand({ action: 'scram' }); var sX = run(vX, 5);
   ck('9b.12 no untripped step on the ring: no Rewind is offered', ckl(sX).trip_notice && ckl(sX).trip_rewind === null && !/Rewind/.test(sX.instructor.message) && /start it again from the beginning/.test(sX.instructor.message), (sX.instructor.message || '').slice(-90));
   var uiUses = /cklTripNoticeText\(ui\.register, ck\.trip_rewind \? ck\.trip_rewind\.step : null, ck\.trip_why, ck\.trip_rewind \? ck\.trip_rewind\.presses : 1\)/.test(src);

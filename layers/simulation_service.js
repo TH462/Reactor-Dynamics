@@ -1206,7 +1206,7 @@
   /* THE STEP EACH SUCCESSIVE "REWIND STEP" PRESS LANDS ON (0-based), first press first (#965: the strand notice says
    * how many presses reach the step it names). Press k restores checkpoints[length - 1 - k] — the button restores
    * [length - 2] and truncates the ring to it, so the next press restores the one under it. Stops at the first
-   * checkpoint that is not this procedure's. [] unless the button is ready. */
+   * checkpoint that is not this procedure's, and at step 1. [] unless the button is ready. */
   SimulationService.prototype._checklistRewindRing = function () {
     if (!this._checklistRewindReady()) return [];
     var pid = this.instructor.checklist.procedure_id, out = [];
@@ -1214,6 +1214,7 @@
       var cs = this.checkpoints[j] && this.checkpoints[j].instructor && this.checkpoints[j].instructor.checklist;
       if (!cs || cs.procedure_id !== pid || !(cs.idx >= 0)) break;
       out.push(cs.idx);
+      if (cs.idx === 0) break;   // the button is off on step 1: an earlier run's checkpoints lie under it and no press reaches them
     }
     return out;
   };
