@@ -30,6 +30,10 @@ function waits(id, only, marks) {
       out.push(r); if (A.indexOf('--log') >= 0) console.log('    ' + id + ' ' + r.step + ': ' + r.marks.join(', ') + (r.dark == null ? '' : '; dark at ' + r.dark + ', open: ' + r.open)); } } });
   return { ride: ride, steps: out };
 }
+/* an accepted wait may end in one way only: the reactor trips, and not before the 30-minute mark. A trip at 5 plant-minutes, or a card that does not bring Continue back, is red on an accepted step too */
+function known(r) { return r.marks.every(function (m, i) { return !/^NOT/.test(m) || (m === 'NOT BACK: the reactor tripped' && MARKS[i] >= 30); }); }
+/* the longest a player who follows the card waited for Continue to light again */
+function longest(w) { var t = 0, n = 0; w.steps.forEach(function (r) { r.marks.forEach(function (m) { var q = /^back after ([\d.]+)/.exec(m); if (q && +q[1] > t) { t = +q[1]; n = r.step; } }); }); return t ? ', the longest way back ' + t + ' plant-minutes (step ' + n + ')' : ', never dark at a mark'; }
 function bad(w) { return w.steps.filter(function (r) { return r.marks.some(function (m) { return /^NOT/.test(m); }); }); }
 var pass = 0, fail = 0;
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
@@ -37,9 +41,9 @@ function say(r) { return r.step + ' (' + r.marks.map(function (m, i) { return MA
 function part(ids, name, more) {
   if (arg('only')) ids = arg('only').split(',');
   ids.forEach(function (id) { var t = Date.now(), only = arg('steps') ? arg('steps').split(',').map(Number) : null, w = waits(id, only), n = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0].steps.length, b = bad(w), a = ACCEPTED[id] || {};
-    var no = b.filter(function (r) { return !a[r.step]; }), gone = Object.keys(a).filter(function (k) { return (!only || only.indexOf(+k) >= 0) && !b.some(function (r) { return r.step === +k; }); });
+    var no = b.filter(function (r) { return !a[r.step] || !known(r); }), gone = Object.keys(a).filter(function (k) { return (!only || only.indexOf(+k) >= 0) && !b.some(function (r) { return r.step === +k; }); });
     ck(id + ': after a wait of 5, 30 or 60 plant-minutes on every step Continue is lit, or the card brings it back', w.ride.end === 'complete' && (only || w.steps.length === n + 1 - w.steps[0].step) && !no.length && !gone.length,
-      (w.ride.end === 'complete' ? '' : 'the ride itself: ' + Q.say(w.ride) + ' | ') + w.steps.length + ' of ' + n + ' steps' + (w.steps[0].step > 1 ? ' (this start opens on step ' + w.steps[0].step + ')' : '') + (no.length ? ' | NOT BACK: ' + no.map(say).join(' | ') : '') + (gone.length ? ' | accepted, but now it holds: ' + gone.join() : '') +
+      (w.ride.end === 'complete' ? '' : 'the ride itself: ' + Q.say(w.ride) + ' | ') + w.steps.length + ' of ' + n + ' steps' + (w.steps[0].step > 1 ? ' (this start opens on step ' + w.steps[0].step + ')' : '') + longest(w) + (no.length ? ' | NOT BACK: ' + no.map(say).join(' | ') : '') + (gone.length ? ' | accepted, but now it holds: ' + gone.join() : '') +
       w.steps.filter(function (r) { return r.dark != null && no.indexOf(r) < 0; }).map(function (r) { return '\n        ' + (a[r.step] ? 'accepted, ' + a[r.step] + ': ' : 'dark for a time: ') + say(r); }).join('') + '  [' + ((Date.now() - t) / 1000).toFixed(0) + ' s]'); });
   if (more && !arg('only')) more();
   console.log('\n  ' + name + ': ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
@@ -47,6 +51,7 @@ function part(ids, name, more) {
 module.exports = { part: part, waits: waits, bad: bad, ck: ck, say: say };
 if (require.main !== module) return;
 part(['pwr_startup', 'pwr_lower_power', 'pwr_shutdown'], 'run_ckl_wait', function () {
+  var T = 'NOT BACK: the reactor tripped'; ck('an accepted step is accepted for a trip at the 30-minute mark or later, and for nothing else', known({ marks: ['lit', T] }) && !known({ marks: [T] }) && !known({ marks: ['lit', 'NOT BACK: not finished after 120 plant-minutes'] }));
   var P = function (id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }, e = P('pwr_lower_power').steps[0].accs[0], b;
   e.num = false; try { b = bad(waits('pwr_lower_power', [1], [5, 30])); } finally { e.num = true; }
   ck('   red when broken: Lower Power 1 is checked against BORON CHEM, not against the number on the card', b.length === 1, b.map(say).join());
