@@ -1491,7 +1491,7 @@ function readMenu(page) {
         await startFreePlay(page).catch(function () {});
         await page.waitForTimeout(1500);
         await page.evaluate(function (a) { var svc = RD.__dev.service(); svc.attentionStops = false;
-          a.pre.forEach(function (c) { svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); }, { pre: pre });
+          a.pre.forEach(function (c) { if (c.value === 'BORON CHEM minus 45') c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45;   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); }, { pre: pre });
         await page.waitForTimeout(9000);
         await page.evaluate(function (a) { var svc = RD.__dev.service();
           svc.handleCommand({ action: 'start_checklist', procedure_id: a.leg });
@@ -1510,7 +1510,7 @@ function readMenu(page) {
         }
         return out;
       }
-      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 560 }], 60, -10);
+      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10);
       ck('#932: hold-power 2, a player who pressed 60x gets 60x back after each rod move', rHold.join() === '60,5,60,5,60', rHold.join());
       var rUp = await rodsThenBack('pwr_startup', 7, 'hot_zero_power', [], 10, 10);
       ck('#932: startup 8, a player who pressed 10x gets 10x back after each rod move', rUp.join() === '10,5,10,5,10', rUp.join());
