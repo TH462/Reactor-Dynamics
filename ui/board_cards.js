@@ -32,10 +32,11 @@
   function size() {
     small = pick(); decided = true;
     LAY = RD.BoardLayout.build(null, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = small ? made.tagsSmall : made.tags;
-    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, F = 198, H = 792 - F + 112 + 14, lo = small ? 500 : 264, hi = small ? 640 : 400;
-    var pw = Math.round(Math.max(lo, Math.min(hi, H * a - 913 - 22))), W = 913 + 8 + pw; GH = Math.round(112 + Math.max(0, Math.min(24, (W + 14) / a - H)));
+    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, F = 198, H = 792 - F + 112 + 14, lo = small ? 582 : 264, hi = small ? 640 : 400;
+    var pw = Math.round(Math.max(lo, Math.min(hi, H * a - 913 - 22))), W = 913 + 8 + pw; var spare = Math.max(0, (W + 14) / a - H); GH = Math.round(112 + Math.min(24, spare));
+    var down = Math.round(Math.max(0, Math.min(60, spare - 24)));   // a window taller than the plant needs: the panel's rows get the rest (1440x900)
     TOP = F - GH; var x0 = LEFT ? 514 - pw : 522, y = small ? F + 6 : TOP;
-    PANEL = { x: LEFT ? x0 : 1443, y: y, w: pw, h: 792 - y }; BOUNDS = { x: x0 - 7, y: TOP - 7, w: W + 14, h: 792 - TOP + 14 }; GW = ((small ? W : 913) + 5) / 6; GW0 = small ? x0 : 522;
+    PANEL = { x: LEFT ? x0 : 1443, y: y, w: pw, h: 792 - y + down }; BOUNDS = { x: x0 - 7, y: TOP - 7, w: W + 14, h: 792 - TOP + 14 + down }; GW = ((small ? W : 913) + 5) / 6; GW0 = small ? x0 : 522;
   }
   var GAUGES = ['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'];
 
@@ -44,9 +45,9 @@
     imrr4fnxhlc: 'Hot leg', imrr4g29a7c: 'Cold leg', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
     ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Pump pressure|Pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor|Gov.', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
     imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
-    imro6qutiht: 'Source range|Source', imro6rctcgm: 'Interm. range|Interm.', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
+    imro6qutiht: 'Source range|Source', imro6rctcgm: 'Intermediate range', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
     imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Valve', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
-    imro6qpci2d: 'Core temperature rise|Core temp rise', bdTrefDev: 'ΔREF, coolant to program|ΔREF', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Works from', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
+    imro6qpci2d: 'Core temperature rise|Core temp rise', bdTrefDev: 'ΔREF, temp minus target|ΔREF', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Holds', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
     ims2jva1ff5: 'Boron', imrpk4pjcpd: 'Control rods|Rods', imrppeh5hkb: 'Output', imrzl4b7g9m: 'Reactor power', ims2immk7ks: 'Average coolant temp|Average coolant', ims2immxl2s: 'Subcooling margin', ims2immsvn6: 'Primary pressure', ims2immon9z: 'Pressurizer level', ims2imn1nny: 'Steam generator level|Steam gen. level'
   };
   function word(x) { var a = x.split('|'); return small && a[1] ? a[1] : a[0]; }
@@ -79,13 +80,14 @@
    * while using the keys (owner, 2026-12-25: "We can always have a second readout on the control panel for relevant indications."). keys fill the row
    * under a label; 'box' = a number box right of its label; 'head' = a machine's name with its main reading; 'duo' = readings side by side. */
   var RODS = [['Control rods', ['imrpk4pjcpd'], 'head'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'big'], ['Speed', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs'], 'keys']],
-    BORON = [['Boron', ['ims3wy5oym4'], 'head'], ['In the coolant', ['ims2jva1ff5']], ['', ['imrqp6avzkw', 'imrpq29jo7t'], 'pair']],
+    BORON = [['Boron change', ['ims3wy5oym4'], 'head'], ['In the coolant', ['ims2jva1ff5']], ['Boron target', ['imrqp6avzkw', 'imrpq29jo7t'], 'pair']],
     LOAD = [['Turbine load', ['imrppeh5hkb'], 'head'], ['Load', ['imro8rmka2y'], 'box']];
   /* always under SCRAM: [.., the machine each row belongs to]: each group headed by its name and the readings it changes, its keys under them */
-  var PINNED = [['Rods', ['~imrzl4b7g9m', '~bdTrefDev'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng', 'imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs'], 'keys', 'Control rods'],
-    ['Boron', ['~ims2jva1ff5', 'ims3wy5oym4'], 'cap', 'Boron'], ['Load', ['~imrppeh5hkb'], 'cap', 'Load'], ['', ['imrpq29jo7t', 'imrqp6avzkw'], 'pair', 'Boron'], ['', ['imro8rmka2y'], 'pair', 'Load']];
+  var PINNED = [['Control rods', ['~imrpk4pjcpd', '~imrzl4b7g9m'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'hold', 'Control rods'], ['', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs', '~bdTrefDev'], 'keys', 'Control rods'],
+    ['Boron target', ['ims3wy5oym4'], 'cap', 'Boron'], ['Load', ['~imrppeh5hkb'], 'cap', 'Load'], ['', ['imrpq29jo7t', '~ims2jva1ff5', 'imrqp6avzkw'], 'pair', 'Boron'], ['', ['imro8rmka2y'], 'pair', 'Load']];
   /* the name of a second reading in a heading, where it needs one: 'long|short' */
-  var CAP = { imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
+  var CAP = { ims2jva1ff5: 'now', imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
+  var DUO = { imrsgkz4lq0: 'Feed', ims3wm0d0bu: 'Steam', '~ims2immsvn6': 'Primary' };   // two readings on one line: the short names, in every window
   /* A tab: its machines. A machine: name, [state keys], rows. Two rows of three, by loop, as a crew divides the plant (owner, 2026-12-25: "one for the primary loop, one for
    * the secondary loop and one for tertiary"): the colour on the tab is its loop's. */
   var TABS = { reactor: 'Reactor', primary: 'Primary', inventory: 'Inventory', containment: 'Containment', secondary: 'Secondary', turbine: 'Turbine' }, LOOP = { secondary: 'secondary', turbine: 'turbine' };
@@ -96,29 +98,29 @@
       ['Shutdown rods', [], [['Shutdown rods', ['imrpnzfsfcx'], 'head'], ['', ['imrpnyaxsb3', 'imrpnyf37ju']], ['Rod drive power|Rod power', ['bdRodMg'], 'side']]],
       ['Neutrons', [], [['Neutrons', [], 'head'], ['', ['imro6qsncb9']], ['', ['imro6qutiht']], ['', ['imro6rctcgm']], ['', ['bdOneOverM']]]],
       ['Core', [], [['Core', [], 'head'], ['', ['imro6qpci2d']], ['', ['bdTrefDev']]]],
-      ['Trips', [], [['Trips', ['bdDtMargin'], 'head'], ['', ['imrsk4xz2dm']]]]] },
+      ['Trips', [], [['Trips', [], 'head'], ['', ['bdDtMargin']], ['', ['imrsk4xz2dm']]]]] },
     primary: { parts: [
       ['Coolant pump', ['imrsjy1m9g', 'imrsjy59pnu'], [['Reactor coolant pump', [], 'head'], ['', ['imrsjy1m9g', 'imrsjy59pnu']], ['', ['imsgteavgid', 'bdSealInjection'], 'duo']]],
       ['Pressurizer', [], [['Pressurizer', ['~ims2immsvn6'], 'head'], ['Pressure setting', ['imrsg8b7b9o'], 'box']]],
-      ['Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip'], [['Heaters', ['ims5gprvl7n'], 'head'], ['', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']], ['Power by hand|By hand', ['imro96mj15p'], 'box']]],
-      ['Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd'], [['Spray', ['imsgt6qmdgx'], 'head'], ['', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']], ['Spray by hand|By hand', ['imro929i738'], 'box']]],
+      ['Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip'], [['Heaters', ['ims5gprvl7n'], 'head'], ['', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']], ['Power by hand', ['imro96mj15p'], 'box']]],
+      ['Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd'], [['Spray', ['imsgt6qmdgx'], 'head'], ['', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']], ['Spray by hand', ['imro929i738'], 'box']]],
       ['Relief valves', [], [['Relief valves', ['~bdPrtPress'], 'head'], ['', ['ims2jf7fv7m', 'bdVlvPorv'], 'side'], ['', ['=imrppb3kuav', 'bdVlvBlock'], 'side']]]] },
     secondary: { parts: [
-      ['Main feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], [['Main feed', ['~ims2imn1nny', 'ims89lnqmip'], 'head'], ['', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0']], ['', ['bdMfwRestore', 'imro8xhy2me'], 'pair'], ['', ['imrsgkz4lq0', 'ims3wm0d0bu'], 'duo']]],
+      ['Main feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], [['Main feed', ['~ims2imn1nny', 'ims89lnqmip'], 'head'], ['', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 'bdMfwRestore'], 'keys'], ['Feed by hand', ['imro8xhy2me'], 'box'], ['', ['imrsgkz4lq0', 'ims3wm0d0bu'], 'duo']]],
       ['Auxiliary feed', ['imrmssr9ihq', 'imrmssoa137'], [['Auxiliary feed|Aux. feed', ['~ims2imn1nny'], 'head'], ['', ['imrmssr9ihq', 'imrmssoa137']], ['', ['ims3xw3vue6', 'imrmstovyli'], 'duo'], ['', ['=imrpp2g2m8k', 'bdVlvAfw'], 'side']]],
       ['Main steam valve', [], [['Main steam valve|Steam valve', ['=imrpp99kx2y', 'bdVlvMsiv'], 'head']]],
-      ['Steam dump', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], [['Steam dump', ['~bdSgPress', 'imsgunuyvon'], 'head'], ['', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj']], ['Setting', ['imrppq5r7kw', 'ims31tq7mgc'], 'box']]],
-      ['Steam to air', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose'], [['Steam to air', ['~~bdSgPress', 'bdAdvPct'], 'head'], ['', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']], ['Setting', ['bdAdvSp'], 'box']]]] },
+      ['Steam dump', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], [['Steam dump', ['~bdSgPress', 'imsgunuyvon'], 'head'], ['', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj']], ['', ['imrppq5r7kw']], ['Dump setting', ['ims31tq7mgc'], 'box']]],
+      ['Steam to air', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose'], [['Steam to air', ['~~bdSgPress', 'bdAdvPct'], 'head'], ['', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']], ['Opens at', ['bdAdvSp'], 'box']]]] },
     turbine: { parts: [
       ['Load', [], LOAD],
       ['Turbine', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi'], [['Turbine', ['bdTurbRpm'], 'head'], ['', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi']], ['Load rate', ['bdLoadRate'], 'box'], ['', ['imrppej8ulo']], ['', ['imsgupfprkp']]]],
       ['Condenser', [], [['Condenser', [], 'head'], ['', ['ims3xp168iy']], ['Cooling water', ['ims3v42jghn'], 'box']]]] },
     inventory: { parts: [
-      ['Charging', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], [['Charging', ['~ims2immon9z', 'imsgti1p0rm'], 'head'], ['', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']], ['Flow by hand|By hand', ['imrpq48hn3t'], 'box']]],
-      ['Letdown', ['imrmtimyxef', 'imrmtin8wm3'], [['Letdown', ['~~ims2immon9z', 'imsgti0gnpf'], 'head'], ['', ['imrmtimyxef', 'imrmtin8wm3']], ['', ['bdLetdownStatus']]]],
+      ['Charging', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], [['Charging', ['~ims2immon9z', 'imsgti1p0rm'], 'head'], ['', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']], ['Flow by hand', ['imrpq48hn3t'], 'box']]],
+      ['Letdown', ['imrmtimyxef', 'imrmtin8wm3'], [['Letdown', ['bdLetdownStatus', 'imsgti0gnpf'], 'head'], ['', ['imrmtimyxef', 'imrmtin8wm3']], ['', ['~~ims2immon9z']]]],
       ['Safety injection', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], [['Safety injection', ['ims3w61jjbi'], 'head'], ['', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds']], ['', ['ims3w1cb6jc', '~ims2immsvn6'], 'duo']]],
       ['Accumulator', [], [['Accumulator', ['imrppyp0wfo'], 'head'], ['', ['imrppztrng1', 'imrpq0n2ujv'], 'duo'], ['', ['=imrppxt2aqd', 'bdVlvAccum'], 'side']]],
-      ['Cooldown system', ['ims3wg27iif', 'ims3xfeye1q'], [['Cooldown system (RHR)|Cooldown (RHR)', ['~ims2immk7ks'], 'head'], ['', ['ims3wg27iif', 'ims3xfeye1q']], ['Through the cooler|Through cooler', ['ims3xu86zm5'], 'box'], ['', ['bdRhrCooldownRate']]]]] },
+      ['Cooldown system', ['ims3wg27iif', 'ims3xfeye1q'], [['Cooldown system (RHR)|Cooldown (RHR)', ['~ims2immk7ks'], 'head'], ['', ['ims3wg27iif', 'ims3xfeye1q']], ['Cooler flow', ['ims3xu86zm5'], 'box'], ['', ['bdRhrCooldownRate']]]]] },
     containment: { parts: [
       ['Containment', [], [['Air inside the building', [], 'head'], ['Pressure', ['bdCtmtPress']], ['', ['=temp']]]],
       ['Cooling', [], [['Works by itself', [], 'head'], ['', ['=fans']], ['', ['=cspray']], ['The spray starts by itself at 30 psig (207 kPa).', [], 'text']]]] }
@@ -141,7 +143,7 @@
   var WITH = { Pressurizer: ['Heaters', 'Spray'], Charging: ['Letdown'] };   // one drawing, more than one set of controls
   /* a control's name for a screen reader, with its machine: "Heaters, AUTO", "Relief valves, Block valve, CLOSE". Its own tooltip stays its description */
   var WHO = {}; Object.keys(PARTS).forEach(function (k) { PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var l = r[0].split('|')[0] || (r[2] === 'side' ? (NAME[(r[1][0] || '').replace(/~/g, '')] || '').split('|')[0] : ''); r[1].forEach(function (i) { WHO[i] = { m: m[0], l: r[2] === 'side' || r[2] === 'box' ? l : '' }; }); }); }); });
-  if (PIN) { RODS.splice(1); PARTS.reactor.parts.splice(1, 1); PARTS.turbine.parts.splice(0, 1); }   // boron and load stand whole in the block under SCRAM
+  if (PIN) { PARTS.reactor.parts.splice(0, 2); PARTS.turbine.parts.splice(0, 1); }   // rods, boron and load stand whole in the block under SCRAM
   /* which tab, and which machine in it, an alarm belongs to: where the controls that help are (ids as in ui/phone_view.js PLACE). The pressurizer level is made with charging and
    * letdown. In a blackout the auxiliary feed is the first control that still does something: its steam-driven pump needs no power. */
   var PLACE = { rcp_trip: 'primary', rcp_cavitation: 'primary', pzr_heaters_shed: 'primary', pzr_level_low: 'inventory/Charging', pzr_level_cutoff: 'inventory/Charging', pzr_level_lolo: 'inventory/Charging', pzr_level_high: 'inventory/Charging', pzr_level_dev_low: 'inventory/Charging', pzr_level_dev_high: 'inventory/Charging',
@@ -154,6 +156,14 @@
   var GLOW = ['ckl-step-glow', 'ckl-watch-glow', 'ckl-check-glow', 'ckl-glow', 'instr-glow', 'hl-glow', 'hl-pin', 'ckl-panel-glow', 'bd-key-press', 'bd-key-watch'];
   var SAME = { imrr1gwi93j: 'bdSgPress', ims31ngjkf8: 'ims3wm0d0bu', imrqzuhzre3: 'ims3xp168iy', imsguptyg16: 'bdAdvPct',   // the board's second tile of the same reading
     imro94kec8b: 'ims5gprvl7n', imro8ymb0jw: 'imsgt6qmdgx', imrsjyqoq6t: 'imsgteavgid', imrqxsodu5j: 'imrsgkz4lq0', imrmssto6d: 'imrmstovyli', imrop5ouw7h: 'imsgunuyvon', imrzpfd4qox: 'ims3w1cb6jc', imrmslginf9: 'imsgti1p0rm', imrmslvu2c0: 'imsgti0gnpf' };   // a card of today's board: here its main reading is lit
+
+  /* two tiles whose words this board says its own way; the driver of today's board keeps its own (owner's writing review, 2026-12-25). The dump's line: what it holds, or, with no name before it, what state it is in */
+  var HELD = { TAVG: 'Coolant temp', 'STM PRESS': 'Steam pressure' }, STATE = { 'LO TAVG': 'COOLANT TOO COLD' };
+  function say(id, f) { var t = el.tiles[id] || (el.tiles[id] = tile(id)); [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3 && x.nodeValue.trim()) { var w = f(x.nodeValue.trim()); if (w !== x.nodeValue) x.nodeValue = w; } }); return t; }
+  function words() {
+    say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); var held = false, t = say('imrppq5r7kw', function (w) { w = HELD[w] || STATE[w] || w; held = w === HELD.TAVG || w === HELD['STM PRESS']; return w; });
+    var l = t.closest('.cc-row').querySelector('.cc-lab'); if (l) l.style.visibility = held ? '' : 'hidden';
+  }
 
   var SCRAM = 'imrqr8ecji6';
   var keep0 = null, rebuild = null, on = false, ctx = null, by = {}, homeOf = {}, el = null, open = null, page = 'reactor', mark = null, deps = {}, queued = false;
@@ -215,8 +225,8 @@
     list.forEach(function (r) {
       var kind = r[2] || '', row = mk('div', 'cc-row' + (kind ? ' cc-' + kind : '')), a = (r[1][0] || '').replace('~', '');
       var only = r[1].every(function (i) { return /^[=~]/.test(i) || /value|readout/.test((by[i] || {}).kind || ''); });
-      if (r[3]) row.setAttribute('data-sec', r[3]); if (kind === 'text') { host.appendChild(mk('div', 'cc-lab cc-say', r[0])); return; }
-      if (kind === 'duo') { r[1].forEach(function (i) { var h = mk('div', 'cc-one'); h.appendChild(mk('span', 'cc-lab', nm(i.replace('~', '')).replace(/^Primary pressure$/, small ? 'Primary' : 'Primary pressure'))); h.appendChild(cell(i, id)); row.appendChild(h); }); host.appendChild(row); return; }
+      if (small && !kind && !r[0] && r[1].every(function (i) { return i.slice(0, 2) === '~~'; })) return; if (r[3]) row.setAttribute('data-sec', r[3]); if (kind === 'text') { host.appendChild(mk('div', 'cc-lab cc-say', r[0])); return; }
+      if (kind === 'duo') { r[1].forEach(function (i) { var h = mk('div', 'cc-one'); h.appendChild(mk('span', 'cc-lab', DUO[i] || nm(i.replace('~', '')))); h.appendChild(cell(i, id)); row.appendChild(h); }); host.appendChild(row); return; }
       var lab = word(r[0]) || nm(a); if (lab) row.appendChild(mk(kind === 'head' || kind === 'cap' ? 'b' : 'span', kind === 'head' || kind === 'cap' ? 'cc-title' : 'cc-lab', lab));
       var cells = mk('div', 'cc-cells'); r[1].forEach(function (i) { if (i.slice(0, 2) === '~~') { if (small) return; i = i.slice(1); } var c = cell(i, id), n = i.charAt(0) === '~' && CAP[i.slice(1)]; if (n) { n = mk('span', 'cc-cap1'); n.appendChild(mk('span', 'cc-lab', word(CAP[i.slice(1)]))); n.appendChild(c); c = n; } if (c) cells.appendChild(c); });
       if (only) row.classList.add('cc-read');
@@ -248,7 +258,7 @@
       var more = small ? 0 : 15;   /* the first one also carries its trip limit */ t.style.left = (GW0 + i * GW + (i ? more - (i - 1) * more / 5 : 0)) + 'px'; t.style.width = (GW - 5 + (i ? -more / 5 : more)) + 'px'; t.style.height = GH + 'px'; t.style.top = TOP + 'px';
     });
     backs();
-    if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top');  }
+    if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top'); if (!small) { var t = el.pin.querySelector('[data-sec="Boron"] .cc-title'); t.parentNode.insertBefore(mk('span', 'cc-lab cc-unit', 'ppm'), t.nextSibling); } }   // no room for the unit in the box
     Object.keys(PARTS).forEach(function (k) {
       var body = mk('div', 'cc-body cc-b-' + k); el.bodies[k] = body;
       PARTS[k].parts.forEach(function (m) { var sec = mk('section', 'cc-sec'); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
@@ -304,7 +314,7 @@
   function fit() {
     var pn = el.panel, room = function () { return el.slot.clientHeight; }, k = 1, all = Object.keys(el.bodies);
     all.forEach(function (i) { el.slot.appendChild(el.bodies[i]); }); var tall = function () { return Math.max.apply(0, all.map(function (i) { return el.bodies[i].offsetHeight; })); };
-    for (k = 1.5; k > 0.9; k = Math.round((k - 0.05) * 100) / 100) { pn.style.setProperty('--grow', k); if (tall() <= room()) break; } pn.style.setProperty('--grow', k); el.grow = k; all.forEach(function (i) { el.store.appendChild(el.bodies[i]); }); el.slot.appendChild(el.bodies[page]);
+    for (k = 1.5; k > 0.9; k = Math.round((k - 0.02) * 100) / 100) { pn.style.setProperty('--grow', k); if (tall() <= room()) break; } pn.style.setProperty('--grow', k); el.grow = k; all.forEach(function (i) { el.store.appendChild(el.bodies[i]); }); el.slot.appendChild(el.bodies[page]);
   }
   /* ---- the backings ---- */
   function backs() {
@@ -481,7 +491,7 @@
   }
   function tick(s) {
     if (!on || !el || !s) return;
-    building(s); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : 'psi'); var seen = {};
+    building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
