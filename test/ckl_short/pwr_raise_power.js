@@ -4,7 +4,7 @@ module.exports = function (h) {
   return {
   over: { 3: 84, 4: 72 },   /* the load once, then both rod buttons and how to tap */
   known: {
-  1: [['If these two are active, the reactor trips at 25 %, or at 35 %.', 'why the check is there', 'rows read BLOCKED'],
+  1: [['If they are not blocked, the reactor trips on the way up: IR HIGH FLUX at 25 % power, PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],
       ['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
   5: [['The rods stop withdrawing at 103 % REACTOR POWER.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
       ['If a tap does nothing, wait a plant-minute and tap again.', 'the pace on the face is one set a plant-minute', 'Then wait a plant-minute']]

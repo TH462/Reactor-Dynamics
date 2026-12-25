@@ -12,8 +12,8 @@ module.exports = function (h) {
     ['The plant only lets you block its low-pressure protection below 1972 psi.', 'why the pressure comes down; the wait is on the face', 'below 1972 psi'],
     ['On a running plant, falling pressure means a leak, so two protections act on it, at 1775 psi and 1715 psi (the figures on the TRIP BLOCKS rows).', 'what the two protections are for', ''],
     ['You can block them only below 1972 psi.', 'why the pressure comes down; the wait is on the face', 'below 1972 psi'],
-    ['Pressure Relief Valve Open lights as you lower the setpoint, because the valve opens when pressure is 100 psi above the setpoint.', 'the alarm on the alarm line', 'pressure relief valve open'],
-    ['Pressurizer Pressure Low lights below 2150 psi and stays on, because you are lowering the pressure on purpose.', 'the alarm on the alarm line', 'low pressurizer pressure']],
+    ['Pressure Relief Valve Open lights as you lower the setpoint, because the valve opens when pressure is 100 psi above the setpoint.', 'the alarm on the alarm line', 'Pressure Relief Valve Open'],
+    ['Pressurizer Pressure Low lights below 2150 psi and stays on, because you are lowering the pressure on purpose.', 'the alarm on the alarm line', 'Pressurizer Pressure Low']],
   3: [
     ['Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping.', 'what the two presses do', ['PZR PRESS LO-LO row', 'SI REACTOR TRIP row']],
     ['STOP takes the injection pumps out of AUTO, as a second safeguard.', 'what the press does', 'Press STOP on the ECCS card']],
@@ -22,7 +22,7 @@ module.exports = function (h) {
     ['The controller holds about 60 °F per hour, under the 100 °F per hour limit.', 'the controller keeps the limit, not the player', '']],
   5: [
     ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in SET PZR PRESSURE'],
-    ['The valve opens when pressure is 100 psi above the setpoint, and you just lowered the setpoint by 200 psi.', 'the alarm on the alarm line', 'pressure relief valve open']],
+    ['The valve opens when pressure is 100 psi above the setpoint, and you just lowered the setpoint by 200 psi.', 'the alarm on the alarm line', 'Pressure Relief Valve Open']],
   6: [
     ['Lower pressure also shrinks SUBCOOLING MARGIN, how far the reactor water is below boiling.', 'what the player sees later', ''],
     ['At 50 % spray, pressure falls about 3 psi a second, so this takes under a minute.', 'how long it takes', ''],

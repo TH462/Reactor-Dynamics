@@ -395,7 +395,7 @@
        * "tap WITHDRAW until ΔREF reads +W °F"), the replay taps the rods by that rule on the ROD CONTROL tile's own reading
        * (`instruments.tavg_tref_dev`, degF to one decimal, `bdTrefDev`) -- the routes harness's typical player, so the replay
        * is a player the card describes and not a fixed recipe the card no longer prints. Also read off the card: "At CONTROL
-       * ROD POSITION N or more, lower the boron target B ppm instead" (now "The rods are at N, near the top. Lower the BORON number by B ppm, once"; waiting the "up to M plant-minutes" its note gives
+       * ROD POSITION N or more, lower the boron target B ppm instead" (now "The rods are at N, near the top. Lower the BORON target by B ppm, once"; waiting the "up to M plant-minutes" its note gives
        * before another dose) and "above N, tap INSERT until it does". */
       var trim = { lastT: -1e9, lowT: null };
       function cardTrim(s) {
@@ -427,7 +427,7 @@
         if (D < lo) {
           /* a short step's dose is a `fix` action, drawn once the rods read 619: not in `ask` */
           var fx = (st.do || []).filter(function (d) { return d.fix && d.rows.indexOf(j) >= 0; }).map(function (d) { return d.t; }).join(' ');
-          var lm = /The rods are at (\d+), near the top\. Lower the BORON number by (\d+) ppm, once/.exec(ask + ' ' + fx),
+          var lm = /The rods are at (\d+), near the top\. Lower the BORON target by (\d+) ppm, once/.exec(ask + ' ' + fx),
               lw = /up to (\d+) plant-minutes/.exec((en && en.note) || '');
           if (lm) {
             if (trim.lowT !== null && now - trim.lowT < 60 * (lw ? +lw[1] : 40)) return;

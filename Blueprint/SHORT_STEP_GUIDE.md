@@ -58,7 +58,7 @@ A step is short when it has `do`.
 | `alarm` | the alarm line (below) | under the actions |
 | `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
 | `accs[].exact: true` | with `cmd` and `p`: the press alone does not tick the row, its own reading does, a moment later. For a row whose number the card names whole (BORON 680) | nothing |
-| `accs[].drop: { p, by }` | the row is met when `p` reads `by` below what it read when the step opened; the press alone does not tick it. For "Lower the BORON number by 10 ppm" (Hold Power 1: `by: 5`). The start value is saved | nothing |
+| `accs[].drop: { p, by }` | the row is met when `p` reads `by` below what it read when the step opened; the press alone does not tick it. For "Lower the BORON target by 10 ppm" (Hold Power 1: `by: 5`). The start value is saved | nothing |
 | `accs[].hold_s` | plant-seconds the row's own reading must stay in range, without a break, before the tick (Raise Power 5: ΔREF within ±5.0 for 300). A gauge outside for 2 plant-seconds or less does not restart the count. With `latch: true` the tick then stays | the card counts it |
 | `accs[].now`, `accs[].release` | never written by hand: they come from the table `RD.CKL_NOW` (below) | the tick goes off again |
 | `accs[].keep: true` | a limit that only has to stay true | only while it is broken |

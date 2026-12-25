@@ -200,7 +200,7 @@
     /* a wrong number in the BORON box while the load climbs (930 for 860, left for 15 plant-minutes): MEASURED, ΔREF −108 °F, 146 plant-minutes and 305 taps to recover. 120 s: step 3 opens at 900 */
     { id: 'raise.boron_too_high', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 120, priority: 66, pause: true, quiet_s: 600, notes: [],
       when: [{ r: 'BORON_TARGET', op: '>', v: 880 }, { r: 'LOAD_TYPED', op: '>', v: 10.5 }], clear: [{ r: 'BORON_TARGET', op: '<', v: 880 }],
-      say: W('The BORON number is too high.'), why: W('With this much boron the water cools as the load climbs, and the rods cannot make up for it.'),
+      say: W('The BORON target is too high.'), why: W('With this much boron the water cools as the load climbs, and the rods cannot make up for it.'),
       next: [{ say: 'Type 860 in the BORON box and press Enter.', done: [{ r: 'BORON_TARGET', op: '<', v: 880 }], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], hl: ['Boron Target'] }] },
     tempGauge('raise', 'pwr_raise_power', [1, 5], ['\u0394REF follows AVG COOLANT TEMPERATURE, so it is wrong too.',
       'Go by the middle of T-HOT and T-COLD instead.\nIt should read 547 °F, plus 1 °F for every 3 MW of LOAD. At 50 MW that is 564 °F.']),

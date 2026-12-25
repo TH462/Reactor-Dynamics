@@ -10,7 +10,7 @@
 
 ---
 
-1. Check the plant is ready. From here the turbine sets the power and the rods set the water temperature.
+1. Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.
 
 - 1.1 Check AUTO is lit on the SG FEED card.
 - 1.2 Press TRIP BLOCKS. Check the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED.
@@ -25,24 +25,24 @@ Suggested time warp: 1×.
 
 More: The plant is as the startup left it: reactor running, turbine making electricity, startup trips blocked. LATCH does not work while the cause of the trip remains. The card names the cause.
 
-Both startup trips must be blocked. A trip is an automatic shutdown. If these two are active, the reactor trips at 25 %, or at 35 %.
+Both startup trips must be blocked. A trip is an automatic shutdown. If they are not blocked, the reactor trips on the way up: IR HIGH FLUX at 25 % power, PR HIGH (LOW SETPT) at 35 %.
 
 
-2. Lower the boron a little and let the water warm up. This makes room for the load to come.
+2. Lower the boron a little and let the water warm up before you raise the load.
 
 - 2.1 Type 2 in RATE and press Enter.
 - 2.2 Type 900 in the BORON box (marked 0-2500 ppm) and press Enter.
 - 2.3 Wait for ΔREF, beside the rod drives, to read above +5.0.
 
-Checks: RATE 2 MW/min · BORON number reads 900 ppm · ΔREF above +5.0 °F
+Checks: RATE 2 MW/min · BORON target reads 900 ppm · ΔREF above +5.0 °F
 
 Suggested time warp: 1×, 1×, 10× (one for each check).
 
-More: ΔREF compares the water with the temperature this load calls for. + means warmer, − means cooler. BORON CHEM starts near 920 ppm. The wait takes about 5 to 12 plant-minutes. Less boron warms the water.
+More: ΔREF compares the water with the temperature this load calls for. + means warmer, − means cooler. BORON CHEM starts near 920 ppm. The wait takes about 7 to 12 plant-minutes. Less boron warms the water.
 
 As the fuel and water heat up, they weaken the reaction, and something has to make up for it. Real plants lower the boron for most of it and use the rods for small adjustments. RATE is how fast the turbine follows a new LOAD, in MW a minute. At 2, the falling boron can keep up.
 
-The load cools the water at first, so it starts a few degrees warm.
+The load cools the water at first, so you start with the water a few degrees warm.
 
 
 3. Raise the load to 100 MW and lower the boron again.
@@ -60,9 +60,9 @@ While it climbs:
 - If ΔREF is above +7.0, tap INSERT 5 times.
 - Then wait a plant-minute. Between −7.0 and +7.0, leave the rods alone.
 
-An alarm for low pressurizer pressure is normal here.
+The Pressurizer Pressure Low alarm is normal here.
 
-Checks: RATE 2 MW/min · LOAD set to 100 MW · BORON number reads 860 ppm · OUTPUT 50 MW · OUTPUT 90 MW
+Checks: RATE 2 MW/min · LOAD set to 100 MW · BORON target reads 860 ppm · OUTPUT 50 MW · OUTPUT 90 MW
 
 Suggested time warp: 1×, 1×, 1×, 10×, 10× (one for each check).
 
@@ -76,7 +76,7 @@ Real plants switch rod control to automatic near 15 %. This simulator keeps the 
 4. Slow the climb for the last 10 MW.
 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
-- Only if: The BORON number is not 860. Type 860 in the BORON box and press Enter.
+- Only if: The BORON target is not 860. Type 860 in the BORON box and press Enter.
 - 4.1 Type 1 in RATE and press Enter.
 - Only if: LOAD reads below 100. Type 100 in LOAD and press Enter.
 - 4.2 Wait for OUTPUT to read 98 MW.
@@ -88,22 +88,22 @@ While it climbs:
 - If ΔREF is above +7.0, tap INSERT 5 times.
 - Then wait a plant-minute. Between +2.0 and +7.0, leave the rods alone.
 
-An alarm for low pressurizer pressure is normal here.
+The Pressurizer Pressure Low alarm is normal here.
 
-Checks: RATE 1 MW/min · BORON number reads 860 ppm · OUTPUT 98 MW
+Checks: RATE 1 MW/min · BORON target reads 860 ppm · OUTPUT 98 MW
 
 Suggested time warp: 1×, 1×, 10× (one for each check).
 
 More: The load is already set. Only the speed changes. If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.
 
-The last of the load cools the water, so it starts a few degrees warm. Withdrawing rods raises REACTOR POWER for a moment. At full load that could reach 103 %, where the plant stops the rods. So the last withdrawals belong here. The rods end near the top of their travel, so that almost the whole height of the core makes heat.
+The last of the load cools the water, so you start with the water a few degrees warm. Withdrawing rods raises REACTOR POWER for a moment. At full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.
 
 
 5. Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F.
 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: LOAD reads below 100. Type 100 in LOAD and press Enter.
-- Only if: The rods are at 619, near the top. Lower the BORON number by 50 ppm, once.
+- Only if: The rods are at 619, near the top. Lower the BORON target by 50 ppm, once.
 - Only if: Then wait up to 40 plant-minutes for ΔREF to rise.
 - 5.1 Wait for OUTPUT to read 100 MW.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
@@ -114,7 +114,7 @@ Meanwhile:
 - If ΔREF is above +5.0, tap INSERT 5 times.
 - Then wait a plant-minute. Between −5.0 and +5.0, leave the rods alone.
 
-An alarm for low pressurizer pressure is normal here.
+The Pressurizer Pressure Low alarm is normal here.
 
 Checks: OUTPUT 100 MW · REACTOR POWER near 100 % · ΔREF within ±5.0 °F for 5 plant-minutes
 
