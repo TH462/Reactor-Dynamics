@@ -1218,6 +1218,16 @@
     return out;
   };
 
+  /* Whether the reactor was already tripped at each of those checkpoints, same order: the trip notice offers "before the trip" and
+   * a checkpoint laid on a tripped plant is not that. */
+  SimulationService.prototype._checklistRewindTripped = function () {
+    var n = this.checkpoints.length;
+    return this._checklistRewindRing().map(function (_, k) {
+      var cp = this.checkpoints[n - 2 - k], cf = cp.control_failure, e = cp.engine && cp.engine.state;
+      return !!((cf && cf.rps && cf.rps.scrammed) || (e && e.pt && e.pt.reactor_trip));
+    }, this);
+  };
+
   /* EVERY STEP (0-based) THE RING HOLDS A START-OF-STEP CHECKPOINT FOR, this procedure only (WATCHDOG_SPEC §6): what decides
    * whether "Back to step N" can be drawn. Not `_checklistRewindReady`'s business: the button for step N is offered when step N's
    * own checkpoint is still on the ring, whatever the other button says. A checkpoint from a later moment than now (an old
@@ -1352,7 +1362,7 @@
      * 17-18). Answered HERE rather than at the one call site that matters, because
      * assembleSnapshot() builds an instructor block of its own and is called standalone —
      * a value written once per tick would ride out of those calls stale. */
-    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps());
+    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps(), this._checklistRewindTripped());
     return this.instructor.getSnapshotBlock
       ? this.instructor.getSnapshotBlock()
       : this.instructor.getMessage();
