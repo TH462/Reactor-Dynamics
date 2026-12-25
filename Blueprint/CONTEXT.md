@@ -434,6 +434,7 @@ snapshot = {
         "last_trip_reason":  string | null,
         "si_cause":          string | null | absent,  // PWR2: id of the ESFAS function that latched safety injection; null with no SI latched
         "trip_blocks":       { "<trip_id>": true },   // manually blocked startup trips (PWR: ir_high, pr_low_setpoint; P-10 gated, auto-reinstated below it)
+        "trip_setpoints":    [ { "id", "instrument", "direction": "high" | "low", "setpoint": float, "armed": bool, "tripping": bool } ] | absent,  // PWR2: the trip lines a board tile draws, each in its reading's own unit (MPa for pressure, % for the rest). The walkthrough trip notice reads its numbers here; a missing row means it names no cause.
         "would_trip":        [ string ] | absent,     // PWR2: ids of RPS/ESFAS functions asserted past their delay — what would trip the reactor (#950; the Simplified PWR flashes its trip button on it). Rows of `trip_setpoints` carry the same `tripping` flag.
     },
     "automation": {                        // the Control Layer's channel runtime (per-plant channels as data)
