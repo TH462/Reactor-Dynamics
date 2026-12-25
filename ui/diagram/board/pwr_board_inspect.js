@@ -753,13 +753,13 @@
     // -------------------------------------------------- steam generator and feed
     steamGenerator: e('Steam Generator',
       'Where primary heat becomes steam — the plant\'s heat sink and the boundary between the loops.',
+      /* First, so a 1366x768 screen shows it without a scroll. MEASURED 2026-12-25, trip from full power:
+       * 33.7 points at 23 s (36.6 with the cutaway), over 10 points for 105 s. */
+      'For about two minutes after a trip from full power, STEAM GENERATOR LEVEL reads up to about 35 points below the water drawn here. ' +
       'Primary water flows through the U-tubes; secondary water boils around them. The tube boundary ' +
       'is what keeps the two sides separate, and a tube rupture is what breaches it. If the primary boils, the tubes and the bowl under ' +
       'them show it: white bubbles while it flows, steam over standing water when it hardly does. Level, pressure ' +
-      'and steam flow are the three numbers that say whether the heat sink is working. ' +
-      /* MEASURED 2026-12-25, trip from full power: 33.7 points at 23 s (36.6 with the cutaway), over 10 points for 105 s. */
-      'For about two minutes after a trip from full power, STEAM GENERATOR LEVEL reads below the water drawn here, at most by about ' +
-      '35 points: the steam flow drops, and the water beside the boiling region, where the gauge measures, drops with it.', ST, '3.1'),
+      'and steam flow are the three numbers that say whether the heat sink is working.', ST, '3.1'),
     imrr1gwi93j: e('SG Pressure',
       'Steam generator pressure — the secondary side\'s working pressure.',
       'About 825 psi (5.69 MPa) at full power. It rises when steam demand falls (a turbine trip bottles the ' +

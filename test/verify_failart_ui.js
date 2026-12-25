@@ -167,8 +167,8 @@ function boot() {
     for (var i = 0; i < 180; i++) { var n = T.adv(1); end = n.instruments.sg_level - (RD.PwrBoardDriver.compProps({ id: 'steamGenerator' }, n).level - 30) / 45 * 100; low = Math.min(low, end); if (end < -10) over++; }
     var c = function (id) { return RD.PwrBoardInspect.entry(id).detail; }; T.fresh(); return { low: low, over: over, end: end, sg: c('steamGenerator'), pzr: c('pressurizer'), porv: c('porv'), key: c('bdVlvPorv') };
   }
-  var SG = 'For about two minutes after a trip from full power, STEAM GENERATOR LEVEL reads below the water drawn here, at most by about 35 points: ';
-  var okShrink = function (r) { return r.sg.indexOf(SG) > 0 && r.low < -31 && r.low > -39 && r.over > 90 && r.over < 125 && r.end > -5; };
+  var SG = 'For about two minutes after a trip from full power, STEAM GENERATOR LEVEL reads up to about 35 points below the water drawn here.';
+  var okShrink = function (r) { return r.sg.indexOf(SG) === 0 && r.low < -31 && r.low > -39 && r.over > 90 && r.over < 125 && r.end > -5; };
   var PZR = 'The drawing shows the real water level. PRESSURIZER LEVEL at the top is a gauge, and a gauge can be wrong.', VLV = 'The drawing shows the real valve; the PORV status light beside it shows only what the valve was told to do.', DISCTXT = 'A click on the valve itself closes it if it is drawn open and opens it if it is drawn shut.';
   function notANumber() {   // every number the plant publishes, one at a time not a number: what the drawings then hold
     T.fresh(); var base = JSON.stringify(T.paint()), o = { n: 0, bad: [] };
