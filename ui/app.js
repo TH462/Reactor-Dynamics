@@ -5886,6 +5886,7 @@
     return true;
   }
   function cklFollowLive(log, ck, quiet) {
+    if (ck.trip_notice) return;   // no row to follow: the notice over the step is what there is to read
     var liveEl = cklLiveRow(log);
     var liveKey = liveEl ? ck.step_index + ':' + [].indexOf.call(liveEl.parentNode.children, liveEl) +
       (ck.do_met ? ':' + RD.CklShort.nextRow({ accs: ck.accs || [] }, ck.accs) : '') : null;   // a short step draws four rows at most: the next row can take the place of the one just met
@@ -6311,8 +6312,11 @@
    * step 4). `ck.rewind_to_step` is M5's own answer, read off the checkpoint the button restores; this only
    * words it. Null means the button is disabled (step 1, or a loaded save's empty ring): then the notice
    * offers no Rewind at all, only the way out. */
-  function cklTripNoticeText(register, toStep) {
+  /* `why` is the runtime's `trip_why`: what tripped the reactor, in both registers. Null names no cause. */
+  function cklTripNoticeText(register, toStep, why) {
     var lead = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
+    if (why && register === 'industry') lead = 'REACTOR TRIP: ' + why.industry + '. This procedure is not valid post-trip and the active step will not advance. ';
+    else if (why) lead = 'The reactor tripped: ' + why.learning + '. This walkthrough cannot carry on from here, so Continue stays dark. ';
     if (register === 'industry') {
       return lead + (toStep > 0 ? 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
                                 : 'No pre-trip checkpoint is available; exit the procedure.');
@@ -6564,7 +6568,7 @@
        * point of the finding is that the step index sits still, no row latches and no
        * acceptance changes, which is precisely the case the key could never cover by accident.
        * Outside it the banner would never be drawn at all. */
-      ck.trip_notice ? 1 : 0,
+      ck.trip_notice ? 1 : 0, ck.trip_why ? ck.trip_why.learning : '',
       ck.cw_reset_notice ? ck.cw_reset_notice.learning : '',   /* #968: the words, because one line can replace the other */
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
@@ -6650,7 +6654,7 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      h += '<div class="m-caution ckl-trip"><b>' + mesc(cklTripNoticeText(ui.register, ck.rewind_to_step)) + '</b></div>';
+      h += '<div class="m-caution ckl-trip"><b>' + mesc(cklTripNoticeText(ui.register, ck.rewind_to_step, ck.trip_why)) + '</b></div>';
     }
     /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
      * never be met (heatup 10a on a boiling loop). Informs only, like the trip banner; the sentence is the row's own
@@ -7572,6 +7576,9 @@
       }
       /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1): `cklFollowLive`. Never on the advance itself (the step opens at its top). */
       cklFollowLive(log, ck, advanced || firstBuild);
+      /* THE TRIP NOTICE COMING UP IS AN EVENT TOO: it stands over the step, and on a phone (393x760) the panel was scrolled past it. Once, when it appears. */
+      if (ck.trip_notice && !cklState.tripShown) log.scrollTop = 0;
+      cklState.tripShown = !!ck.trip_notice;
       if (cklMoreOpened) { cklMoreOpened = false; cklShowMore(log); }
       cklMoreCue(log); cklCueWatch();
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
