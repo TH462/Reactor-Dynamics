@@ -5,7 +5,8 @@
  * In the real page, on the full stack: PLACE (against the pipe, port or machine it belongs to), SIZE follows the flow the
  * ENGINE passes now (read off the engine, not off the field the drawing reads), it STOPS with the flow, a clear and a load,
  * freezes with the board, `RD.FailArt.hide`, and OFF without the flag. The upright phone has its own places (393x760). The
- * relief valve is drawn as it is while its word reads CLOSED, in free play and in Three Mile Island (owner, 2026-12-25). INJECTIONS break the drawing and each must turn the named check red.
+ * relief valve is drawn as it is while its word reads CLOSED, in free play and in Three Mile Island (owner, 2026-12-25), and so is
+ * everything else drawn: levels, boiling, colors, valve and rotor positions, dashes; every figure stays its instrument's. INJECTIONS break the drawing and each must turn the named check red.
  * Run: node test/verify_failart_ui.js
  */
 'use strict';
@@ -142,6 +143,85 @@ function boot() {
   ck('RELIEF on: steam first, water in the tank and out of the disc once the pressurizer is full', okWet(r), [r.steam, r.full, r.relief, r.disc]);
   ck('RELIEF on: the disc stays drawn open when nothing arrives', r.idle[0] === 0 && r.idle[1] && !r.idle[2], r.idle);
 
+  // ---- everything else drawn is the plant too, and every figure stays its instrument's (pwr_board_wiring DR) ----
+  function plant() {   // the running plant, in the cases where a gauge and the plant part
+    var o = {}, D = RD.PwrBoardDriver, W = window.StdPipe;
+    var P = function (id, n) { return D.compProps({ id: id }, n); }, q = function (sel) { return document.querySelector(sel); };
+    var tile = function (id) { return q('[data-item="' + id + '"]').textContent; };
+    var water = function () { var a = q('[data-role="pzr-water"]').getBBox(), t = q('[data-role="pzr-surface"]').style.transform; return [a.y, t]; };
+    var bubbles = function () { return document.querySelectorAll('[data-item="steamGenerator"] g[clip-path*="sgWClip"] circle').length; };
+    var lvl = function (n) { return { gauge: n.instruments.pzr_level, plant: n.true_state.pzr_level_pct, drawn: P('pressurizer', n).level, tile: tile('ims2immon9z'), at: water()[0] }; };
+    T.fresh(); o.level0 = lvl(T.paint()); T.inj('pzr_level_sensor_stuck', 1); T.cmd({ action: 'scram' }); o.stuck = lvl(T.adv(120));
+    T.fresh(); T.inj('pzr_level_sensor_low', 1); o.low = lvl(T.adv(120));
+    T.fresh(); o.bubFull = bubbles(); T.cmd({ action: 'trip_turbine' }); var n = T.adv(30), g = P('steamGenerator', n);
+    o.dump = { turbine: n.true_state.steam_flow_normalized, out: n.true_state.steam_out_total, boil: g.boil, bubbles: bubbles(), cond: P('condenser', n).steamLoad, fails: n.active_failures.length };
+    T.fresh(); T.inj('tavg_sensor_failure', 1); n = T.adv(1500); o.drift = { gauge: n.instruments.subcooling_margin, plant: n.true_state.subcooling_c, boil: P('reactorVessel', n).boil };
+    T.fresh(); T.inj('large_loca', 1); n = T.adv(600); o.loop = { gauge: n.instruments.rcs_flow, plant: n.true_state.pump_flow_pct, drawn: D.pipeFlow('pms2ktktnan', n).speed };
+    // a pressurizer truly full behind a gauge that reads 20: water in the relief line
+    T.fresh(); T.inj('pzr_level_sensor_low', 1); n = JSON.parse(JSON.stringify(T.adv(30))); n.true_state.pzr_level_pct = 100; o.solid = [P('imrsi2svtgn', n).contents, D.pipeFlow('pms3tda86bw', n).phase];
+    T.fresh(); return o;
+  }
+  function gauges() {   // every transmitter reading wrong at once: which drawings move, and which figures do not
+    var D = RD.PwrBoardDriver, F = D.drawnFrom || {}, doc = window.RD_PWR_BOARD_DOC, keep = { regFrac: 1 }, o = { moved: {}, missing: [], lost: [] };
+    function props(n) {
+      var out = {};
+      doc.items.forEach(function (it) { if (it.kind !== 'component' || it.comp === 'Indicator Panel') return; var p = D.compProps(it, n) || {}; Object.keys(p).forEach(function (k) { if (k !== 'narrowLevel') out[(it.name || it.id).slice(0, 24) + ' ' + it.id + '.' + k] = JSON.stringify(p[k]); }); });
+      doc.pipes.forEach(function (p) { out['pipe ' + p.id + '.temp'] = JSON.stringify(D.pipeTemp(p.id, n)); out['pipe ' + p.id + '.flow'] = JSON.stringify(D.pipeFlow(p.id, n)); });
+      return out;
+    }
+    var figs = function () { var r = {}; document.querySelectorAll('.pwr-board-stage [data-item]').forEach(function (e) { r[e.getAttribute('data-item')] = e.textContent; }); return r; };
+    var NAMES = Object.keys(F).length ? Object.keys(F) : ['pzr_level', 'steam_flow', 'thot'];
+    T.fresh(); T.cmd({ action: 'open_porv_manual' }); T.adv(20);
+    var base = T.paint(), copy = function () { return JSON.parse(JSON.stringify(base)); };
+    props(copy()); var a = props(copy()), wrong = copy(), I = wrong.instruments;
+    NAMES.forEach(function (k) { var v = I[k]; if (typeof v === 'boolean') I[k] = !v; else if (typeof v === 'number') I[k] = v > 1 ? v * 0.5 : v + 0.4; });
+    var w1 = props(wrong); w1 = props(wrong);
+    Object.keys(a).forEach(function (k) { if (a[k] !== w1[k]) o.moved[k] = a[k] + ' -> ' + w1[k]; });
+    // the same plant with its true fields wrong and its gauges right: no figure, word, lamp or key may follow
+    T.paint(); var f0 = figs(), off = copy(); Object.keys(off.true_state).forEach(function (k) { if (NAMES.some(function (q) { return F[q] === k; })) { var v = off.true_state[k]; off.true_state[k] = typeof v === 'boolean' ? !v : v * 0.5 + 0.3; } });
+    RD.PwrBoard.render(off); var f1 = figs(); o.figures = Object.keys(f0).filter(function (k) { return f0[k] !== f1[k]; }); o.count = Object.keys(f0).length;
+    // an old save or another plant: the field is absent, or not a number -> the instrument
+    [undefined, NaN, null].forEach(function (v) { var t = copy(); NAMES.forEach(function (k) { if (typeof F[k] === 'string') { if (v === undefined) delete t.true_state[F[k]]; else t.true_state[F[k]] = v; } }); t.metadata.sim_time += 1;
+      if (D.drawn) { var d = D.drawn(t), i = D.dampedInstruments(t); NAMES.forEach(function (k) { if (typeof F[k] === 'string' && d[k] !== i[k]) o.lost.push(k); }); } });
+    // every field the map names is one this plant publishes
+    NAMES.forEach(function (k) { if (typeof F[k] === 'string' && base.true_state[F[k]] === undefined) o.missing.push(k); });
+    T.fresh(); return o;
+  }
+  var okLevel = function (r) { return Math.abs(r.stuck.drawn - r.stuck.plant) < 0.01 && r.stuck.gauge - r.stuck.plant > 10 && r.stuck.at > r.level0.at + 10 && r.stuck.tile.indexOf(String(Math.round(r.stuck.gauge))) >= 0; };
+  var okLow = function (r) { return Math.abs(r.low.drawn - r.low.plant) < 0.01 && r.low.plant > 60 && r.low.gauge < 21 && r.low.at < r.level0.at && /20/.test(r.low.tile) && r.solid.join() === 'water,water'; };
+  var okBoil = function (r) { return r.dump.turbine < 0.01 && r.dump.out > 0.1 && r.dump.boil > 8 && r.dump.bubbles > 0 && r.dump.bubbles < r.bubFull && r.dump.cond > 10 && r.dump.fails === 0; };
+  var okDrift = function (r) { return r.drift.gauge < -5 && r.drift.plant > 40 && r.drift.boil === 0; };
+  var okLoop = function (r) { return r.loop.gauge > 30 && r.loop.plant < 20 && r.loop.drawn <= 0.15; };
+  var okBlind = function (r) { return Object.keys(r.moved).length === 0; };
+  r = await p.evaluate(plant);
+  ck('PLANT level sensor stuck: the water falls with the plant, the figure stands', okLevel(r), [r.level0, r.stuck]);
+  ck('PLANT level sensor failed low: the water rises while the figure reads 20; full, the relief line holds water', okLow(r), [r.low, r.solid]);
+  ck('PLANT healthy, turbine off, dump open: the steam generator boils and the condenser takes the steam', okBoil(r), [r.bubFull, r.dump]);
+  ck('PLANT average temperature sensor drifting: no boiling drawn in a subcooled core', okDrift(r), r.drift);
+  ck('PLANT a voided loop is drawn at the flow it has, not the flow tap\'s', okLoop(r), r.loop);
+  var bad = await p.evaluate(gauges);
+  ck('NO DRAWING READS A GAUGE: every transmitter wrong at once moves no level, color, valve, rotor or dash', okBlind(bad), Object.keys(bad.moved).slice(0, 8));
+  ck('EVERY FIGURE READS ITS GAUGE: the plant\'s fields wrong at once change no figure, word or key', bad.figures.length === 0 && bad.count > 100, [bad.count, bad.figures]);
+  ck('a true field that is absent, null or not a number leaves the instrument there', bad.lost.length === 0 && bad.missing.length === 0, [bad.lost, bad.missing]);
+  r = await p.evaluate(function (src) { RD.FailArt.on = false; var f = src.map(function (x) { return new Function('return (' + x + ')()')(); }); RD.FailArt.on = true; T.fresh(); return f; }, [plant, gauges].map(String));
+  ck('INJECTED the drawing on its gauges -> all six go red', !okLevel(r[0]) && !okLow(r[0]) && !okBoil(r[0]) && !okDrift(r[0]) && !okLoop(r[0]) && !okBlind(r[1]), [r[0].stuck.drawn, r[0].low.drawn, r[0].dump.boil, r[0].drift.boil, r[0].loop.drawn, Object.keys(r[1].moved).length]);
+  // steady full power, one minute at 1x: nothing jitters, and the page is touched no more than by the gauges' drawing
+  function steady() {
+    var res = {};
+    [false, true].forEach(function (on) {
+      RD.FailArt.on = on; T.fresh(); T.adv(20); var v = T.s(), D = RD.PwrBoardDriver, art = 0, runs = {}, st = document.querySelector('.pwr-board-stage');
+      var ob = new MutationObserver(function () {}); ob.observe(st, { subtree: true, attributes: true, childList: true, characterData: true });
+      ob.takeRecords(); var last = {}, dir = {}, turns = 0;
+      for (var i = 0; i < 600; i++) { v.advanceCycles(1); var n = T.paint(); [['pzr', D.compProps({ id: 'pressurizer' }, n).level], ['sg', D.compProps({ id: 'steamGenerator' }, n).level], ['loop', D.pipeFlow('pms2ktktnan', n).speed], ['steam', D.pipeFlow('pmsgu7y5cn4', n).speed]].forEach(function (q) {
+          if (last[q[0]] != null && q[1] !== last[q[0]]) { var d = q[1] > last[q[0]] ? 1 : -1; if (dir[q[0]] && dir[q[0]] !== d) turns++; dir[q[0]] = d; runs[q[0]] = Math.max(runs[q[0]] || 0, Math.abs(q[1] - last[q[0]])); } last[q[0]] = q[1]; });
+        ob.takeRecords().forEach(function (m) { var e = m.target.nodeType === 1 ? m.target : m.target.parentNode; if (e && e.closest && e.closest('svg')) art++; }); }
+      ob.disconnect(); res[on ? 'plant' : 'gauges'] = { art: art, turns: turns, step: runs };
+    });
+    RD.FailArt.on = true; T.fresh(); return res;
+  }
+  r = await p.evaluate(steady);
+  ck('STEADY full power for a minute: no jitter, and no more redraws than the gauges cost', r.plant.art <= r.gauges.art && r.plant.turns < r.gauges.turns && (r.plant.step.pzr || 0) < 0.05 && (r.plant.step.sg || 0) < 0.05 && !r.plant.step.loop && !r.plant.step.steam, r);
+
   // ---- cold water ----
   r = await p.evaluate(function () {
     var o = {}, W = window.StdPipe;
@@ -260,6 +340,20 @@ function boot() {
   ck('THREE MILE ISLAND: the valve is drawn open and passing, the word reads CLOSED, nothing is hidden', isOpen(r[0]) && r[0].jet && r[0].word === 'CLOSED' && r[1] === false && r[3] === 0, r);
   r = await tmi('');
   ck('without the flag it is drawn as in 1.12: shut, as its word (#943)', r[0].truth === true && isShut(r[0]) && r[0].word === 'CLOSED' && !r[0].jet, r);
+
+  // ---- the Simplified PWR: its pipes and machines by the same rule ----
+  var S = await open('&failart=1', null, BASE.replace('engine=pwr2&init=hot_full_power', 'engine=pwr_simple'));
+  function simple() {
+    var v = RD.__dev.service(); v.stop(); v.attentionStops = false; var B = RD.PwrSimpleBoard, c = function (x) { return JSON.parse(JSON.stringify(x)); };
+    for (var i = 0; i < 50; i++) v.advanceCycles(1); var n = v.assembleSnapshot(), svg = function () { return [].map.call(document.querySelectorAll('[data-sb-comp="pressurizer"] [data-role="pzr-water"]'), function (e) { return +e.getAttribute('y'); })[0]; };
+    var pipes = function () { return [].map.call(document.querySelectorAll('svg path[stroke]'), function (e) { return e.getAttribute('stroke'); }).join(); };
+    B.render(c(n)); var y0 = svg(), p0 = pipes(), t = c(n); t.instruments.pzr_level = 20; t.instruments.thot = 90; t.instruments.steam_flow = 0; B.render(t); var y1 = svg(), p1 = pipes();
+    t = c(n); t.true_state.pzr_level_pct = 20; t.true_state.thot_c = 90; B.render(t); return { mounted: B.isMounted(), wrongGauge: [y1 - y0, p1 === p0], plantMoved: [svg() - y0, pipes() !== p0], errs: 0 };
+  }
+  var okSimple = function (q) { return q.mounted && Math.abs(q.wrongGauge[0]) < 0.01 && q.wrongGauge[1] && q.plantMoved[0] > 50 && q.plantMoved[1]; };
+  r = await S.p.evaluate(simple); ck('SIMPLIFIED PWR: a wrong gauge moves no water and no pipe, the plant moves both', okSimple(r) && S.errs.length === 0, r);
+  r = await S.p.evaluate('RD.FailArt.on = false; var q = (' + String(simple) + ')(); RD.FailArt.on = true; q'); ck('INJECTED the Simplified drawing on its gauges -> goes red', !okSimple(r), r);
+  await S.close();
 
   // ---- off by default; still under reduced motion ----
   var B = await open('');

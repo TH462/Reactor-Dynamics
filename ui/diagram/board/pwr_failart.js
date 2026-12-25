@@ -45,7 +45,8 @@
   var STEAM = '#e8eff3';
 
   function T(s) { return s.true_state || {}; }
-  function I(s) { return s.instruments || {}; }
+  // the plant by its instruments' names (pwr_board_wiring DR): the drawing's own pressures and temperatures, never a gauge
+  function I(s) { var d = RD.PwrBoardDriver; return d && d.drawn ? d.drawn(s) : s.instruments || {}; }
   function leak(s) { return (T(s).leak_flow || 0) / KGS; }
   function steamBreak(s) { return T(s).steam_break_kgs || 0; }
   function relief(s) { return T(s).relief_flow_kgs || 0; }

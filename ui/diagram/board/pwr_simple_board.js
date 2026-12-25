@@ -423,8 +423,10 @@
     if (!k) return null;
     return [(r.left + r.width / 2 - sr.left) / k, (r.top + r.height / 2 - sr.top) / k];
   }
+  /* a pipe is drawing: what the full board's driver says a drawing reads (its DR: the plant with the cutaway on, else the instruments) */
+  function drawn(s) { var d = drv(); return d && d.cutaway && d.cutaway() ? d.drawn(s) : IN(s); }
   function pipeTempC(key, s) {
-    var i = IN(s);
+    var i = drawn(s);
     switch (key) {
       case 'thot': return fin(i.thot) ? i.thot : 315;
       case 'tcold': return fin(i.tcold) ? i.tcold : 290;
@@ -436,8 +438,9 @@
     return 100;
   }
   function pipeFlowing(key, s) {
-    var i = IN(s);
+    var i = drawn(s), d = drv();
     if (key === 'primary') return i.rcp_running !== false;
+    if (key === 'surge' && d && d.cutaway && d.cutaway()) return d.pipeFlow('pms2kupl3b2', s).active;   // the level's own movement
     if (key === 'surge') return Math.abs(i.tavg_rate || 0) > 0.002;
     if (key === 'steam') return (i.steam_flow || 0) > 0.01;
     if (key === 'feed') return (i.fw_flow || 0) > 0.01;

@@ -108,9 +108,9 @@
     ['pumps', 'Coolant pumps', 860, 552, 170, 90], ['sg', 'Steam generator and feed', 985, 190, 122, 350], ['sg', 'Feed pump', 795, 95, 330, 72],
     ['turbine', 'Turbine and generator', 795, -150, 370, 92], ['steam', 'Steam valves', 612, -150, 178, 160], ['condenser', 'Condenser and cooling', 718, 12, 447, 82]];
 
-  /* The pipes from the three supply cards to the loop: reading, x, y at the pipe they join, y at the card. Gray while nothing
-   * flows, blue while their system delivers. */
-  var LINES = [['ims3w1cb6jc', 720, 581, 661], ['imsgti1p0rm', 912, 581, 661], ['imrmstovyli', 1132, 395, 661]];
+  /* The pipes from the three supply cards to the loop: reading, x, y at the pipe they join, y at the card, the board's own pipe.
+   * Gray while nothing flows, blue while their system delivers: the plant's own flow when the drawing is a cutaway (wiring DR), else the reading. */
+  var LINES = [['ims3w1cb6jc', 720, 581, 661, 'pms3ytv6lm2'], ['imsgti1p0rm', 912, 581, 661, 'pms3l178g39'], ['imrmstovyli', 1132, 395, 661, 'pms31ro0qi0']];
 
   var hook = null, on = false, prepared = false, ctx = null, el = {}, sheets = {}, open = null, panel = null, lastRunning = null, obs = null, ro = null, by = {}, builtW = 0, from0 = null, left0 = false, setKey = null;
   function $(id) { return document.getElementById(id); }
@@ -437,7 +437,7 @@
     if (!on || !el.over) return;
     READS.forEach(function (q) { show(q.v, q, reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
-    LINES.forEach(function (l) { var o = reading(l[0], s), run = !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
+    LINES.forEach(function (l) { var d = drv(), o = reading(l[0], s), run = d.cutaway && d.cutaway() ? !!(d.pipeFlow(l[4], s) || {}).active : !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
     GAUGES.forEach(function (g) {
       put(g.v.firstChild, g.src.textContent); put(g.u.firstChild, g.unit ? g.unit.textContent : '');
       var c = g.src.style.color + g.src.className;   // the board reddens a reading past its alarm by a class

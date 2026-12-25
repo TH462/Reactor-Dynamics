@@ -216,7 +216,9 @@ and a quote.
   burst disc are drawn as they are, Three Mile Island included; the word, every figure and every alarm stay instrumented. Hard
   Rule 1 is unchanged: it binds the indications, and the drawing is the cutaway. One exception *(OWNER RULING, 2026-12-25:
   "Yes", to "may a drill hide a leak until the player finds it?")*: `RD.FailArt.hide`, shown by default, set by no scenario; it
-  hides the leak effect only and never makes a valve or level drawing false. Behind `?failart=1` until 1.13 or later.
+  hides the leak effect only and never makes a valve or level drawing false. The rest of the drawing follows the same rule: levels,
+  boiling, colors, valve and rotor positions, dashes (`pwr_board_wiring.js` DR, one map, one switch). Behind `?failart=1` until
+  1.13 or later.
 - **The schematic PORV follows the commanded position, like the lamp (#943). AMENDED 2026-12-25 by the row above.** *(OWNER RULING,
   2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
   read `porv_indicator`; the tailpipe temperature stays the honest tell.

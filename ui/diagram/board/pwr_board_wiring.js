@@ -37,11 +37,11 @@
   // set by the FW-heater train, which is heated by turbine extraction steam — so it scales
   // with LOAD, from condensate (~40 °C, no load) to ~220 °C at full power. Tying it to steam
   // pressure instead read hot even at hot standby (feed pump off, feedwater actually cold).
-  function fwTemp(s) { return 40 + 1.8 * clamp((s.instruments || {}).power_range || 0, 0, 100); }
+  function fwTemp(s) { return 40 + 1.8 * clamp((cutaway() ? DR(s) : s.instruments || {}).power_range || 0, 0, 100); }
   function clamp(v, lo, hi) { return v < lo ? lo : v > hi ? hi : v; }
   // Condenser hotwell / condensate temperature — cold (condensing under vacuum), rising
   // modestly with load (higher backpressure). Shared by the condenser and the condensate pipes.
-  function condTemp(s) { return 33 + 0.12 * ((s.instruments || {}).power_range || 0); }
+  function condTemp(s) { return 33 + 0.12 * ((cutaway() ? DR(s) : s.instruments || {}).power_range || 0); }
   // RWST / SIT injection temperature — the engine's own constant, so a board pipe and the
   // quench term in pwr_thermal.stepCoolant cannot drift apart (#357). Also stands in for the
   // volume control tank and the condensate storage tank, which this plant does not model.
@@ -373,6 +373,48 @@
     }
     if (t != null) _damp.t = t;
     _damp.snap = s; _damp.out = out;
+    return out;
+  }
+  /* THE DRAWING IS A TRUE CUTAWAY OF THE PLANT (owner, 2026-12-25, RULINGS.md; amends #943): water levels, colors, steam, valve and
+   * rotor positions and moving dashes are true_state. Every figure, word, lamp, tile, bar, alarm and key reads IN(s) and may be
+   * wrong (Hard Rule 1). ONE SWITCH: cutaway() is true with ?failart=1 only, because 1.12 ships the old drawing. To make it the
+   * default (1.13 or later) return true there, and turn the #943 rows of run_pwr2_board.js, the PORV text of pwr_board_inspect.js and
+   * Manuals ch2 2.4.10 with it. The leak effects of pwr_failart.js have their own switch, ON.
+   *
+   * DR(s) answers by the INSTRUMENT'S OWN NAME, so a drawing reads DR(s).pzr_level where a gauge reads IN(s).pzr_level. Each name
+   * maps to the field its transmitter watches. A field that is absent (an old save, another plant) or not a finite number leaves the
+   * instrument's reading there, never 0. No smoothing: true_state carries no sensor noise, so there is nothing to damp; the
+   * few steps that would flicker are held where they are drawn (bandOf, hyst, safetyLifting, loopFill, the art's own rounding).
+   * control_state's valve positions (block valve, accumulator valve), spray, heaters, rods and pump speeds are the delivered plant
+   * already, and so is safety_relief_active (pwr2_shell: the valve itself, on no transmitter): they need no entry. */
+  var DRAWN_FROM = {
+    power_range: 'power_pct', thot: 'thot_c', tcold: 'tcold_c', tavg: 'tavg_c', subcooling_margin: 'subcooling_c',
+    primary_pressure: 'pressure_mpa', pzr_level: 'pzr_level_pct', porv_tailpipe_temp: 'porv_tailpipe_temp_c',
+    rcs_flow: 'pump_flow_pct',                      // the water moving, not the elbow tap: in a voided loop the tap reads 38 %, the flow is 15 %
+    rcp_running: 'pump_running',
+    steam_pressure: 'steam_pressure_mpa', steam_flow: 'steam_flow_normalized', sg_steam_flow: 'steam_out_total',
+    steam_demand_low: function (t) { return typeof t.steam_flow_normalized === 'number' ? t.steam_flow_normalized < 0.02 : null; },   // the turbine takes nothing the lines can show (FRAC_STEPS)
+    sg_level: 'sg_level_pct', sg_level_wide: 'sg_level_wide_pct', fw_flow: 'fw_flow_normalized', condensate_flow: 'condensate_flow_normalized',
+    governor_valve: 'governor_valve_pct', turbine_rpm: 'turbine_rpm', steam_dump_valve: 'steam_dump_valve_pct', adv_valve: 'adv_valve_pct', msiv_open: 'msiv_open',
+    hotwell_level: 'hotwell_level_pct', condenser_vacuum: 'condenser_vacuum_kpa', condenser_cooling_available: 'condenser_cooling_available',
+    charging_flow: 'charging_flow_actual', letdown_flow: 'letdown_flow_actual', hpi_flow: 'hpi_flow_normalized',
+    afw_flow: 'afw_flow_normalized', afw_active: 'afw_active',
+    afw_block_open: function (t) { return typeof t.afw_blocked === 'boolean' ? !t.afw_blocked : null; },
+    accumulator_flow: 'accumulator_flow_normalized', accumulators_discharging: 'accumulators_discharging'
+  };
+  function cutaway() { return !!(RD.FailArt && RD.FailArt.on); }
+  var _drawn = { snap: null, out: null };
+  function DR(s) {
+    var i = IN(s), t = s && s.true_state;
+    if (!cutaway() || !t) return i;
+    if (_drawn.snap === s && _drawn.from === i) return _drawn.out;
+    var out = {}, k, v;
+    for (k in i) out[k] = i[k];
+    for (k in DRAWN_FROM) {
+      v = typeof DRAWN_FROM[k] === 'function' ? DRAWN_FROM[k](t) : t[DRAWN_FROM[k]];
+      if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) out[k] = v;
+    }
+    _drawn = { snap: s, from: i, out: out };
     return out;
   }
   // Is FEED in automatic? Kernel channel when the plant has one; otherwise the engine's
@@ -1719,11 +1761,9 @@
     },
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is
-    // the direct tell. The schematic PORV disc and its drawn flow follow this same commanded
-    // indication (owner ruling 2026-12-12, #943: "943 yes"): TMI-2 in 1979 had no disc-position or
+    // the direct tell. The DRAWING beside it is a cutaway and shows the real disc and flow (owner, 2026-12-25, amending #943's
+    // "943 yes"; behind ?failart=1 for now, see DR). This WORD stays on the command: TMI-2 in 1979 had no disc-position or
     // flow indication on the relief line (post-TMI plants do: NUREG-0737 II.D.3; DESIGN_COMPANION 8.44).
-    // The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.
-    // AMENDED 2026-12-25: the drawing becomes a true cutaway, this WORD does not (porvDrawnOpen, behind ?failart=1).
     // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
     bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },
     // The relief tank's pressure (owner request 2026-12-12), the INSTRUMENT. Authored green throughout: no alarm
@@ -2167,7 +2207,7 @@
     reactorVessel: function (s) {
       var cr = rodGroup(s, 'control_rods'), sr = rodGroup(s, 'shutdown_rods');
       var t = s.true_state || {};
-      var sub = IN(s).subcooling_margin;
+      var sub = DR(s).subcooling_margin;
       // Core boiling: primarily the real void fraction the engine tracks (0..~0.3), scaled
       // so even a few percent voids show light bubbling; plus a superheat kick if subcooling
       // actually goes negative. Zero voids + subcooled ⇒ no bubbles (normal PWR operation).
@@ -2175,7 +2215,7 @@
       return {
         regFrac: cr ? cr.position_pct / 100 : 0.9,
         shutFrac: sr ? sr.position_pct / 100 : 1,
-        power: (IN(s).power_range || 0) / 100,
+        power: (DR(s).power_range || 0) / 100,
         /* THE VESSEL DRAWS A LEVEL, SO IT MUST BE FED A LEVEL (#516 item 6, owner playtest
          * 2026-08-29: "The core and vessel unrecovery visuals dont match the physics").
          * `core_inventory_pct` is `100 * M_total / M_nominal` — an RCS-WIDE MASS fraction, which
@@ -2212,13 +2252,13 @@
            * froth, and one that is past it is published as uncovered (`uc`), which the first term already draws. */
           var hot = Math.max(0, Math.min(1, hlv == null ? 0 : hlv));
           var rs = (pumpRec(s, 'rcp') || {}).speed_pct;
-          var still = 1 - Math.max(0, Math.min(1, rs == null ? (IN(s).rcp_running ? 1 : 0) : rs / 100));
+          var still = 1 - Math.max(0, Math.min(1, rs == null ? (DR(s).rcp_running ? 1 : 0) : rs / 100));
           var core = still * Math.max(0, Math.min(1, voidFrac / 0.5));
           return 50 * (1 - uc) + 50 * (1 - Math.max(hot, core)) * (uc > 0.02 ? 0 : 1 - uc / 0.02);
         })(),
         boil: Math.min(100, Math.max(voidFrac * 400, (sub != null && sub < 0) ? -sub * 3 : 0)),
         // coolant water color = live leg temperatures (fuel/glow stay power-driven)
-        tcold: IN(s).tcold, thot: IN(s).thot,
+        tcold: DR(s).tcold, thot: DR(s).thot,
         glow: true, showFlow: LF(s).primary > 0,   // the loop's measured flow, not the pump's switch: natural circulation is drawn, slowly
         /* CORE DAMAGE (OWNER, 2026-11-12): the four things the plant publishes about its fuel, passed
          * straight through. True state, like the level above -- there is no instrument inside the
@@ -2241,13 +2281,13 @@
     steamGenerator: function (s) {
       // level = wide range (whole-vessel water column); narrowLevel = the working range on
       // the LVL gauge (with its alarm/trip zones). Two distinct engine instruments.
-      // boil = boiling vigor, driven by live steam production (steam_flow, normalized ~0..1)
-      // so the SG bubbles hard at power and goes calm when there's no steam demand.
-      return { power: IN(s).power_range, level: IN(s).sg_level_wide, narrowLevel: IN(s).sg_level,
-        boil: Math.min(100, (IN(s).steam_flow || 0) * 85),
-        temp: satTempC(IN(s).steam_pressure),
+      // boil = boiling vigor, from the steam LEAVING THE GENERATOR: turbine, dump, atmospheric dump, safeties, a break
+      // (cutaway). Without the flag it is the turbine's steam alone, so it is drawn calm while the dump steams.
+      return { power: DR(s).power_range, level: DR(s).sg_level_wide, narrowLevel: IN(s).sg_level,
+        boil: Math.min(100, ((cutaway() ? DR(s).sg_steam_flow : IN(s).steam_flow) || 0) * 85),
+        temp: satTempC(DR(s).steam_pressure),
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
-        thot: IN(s).thot, feedC: fwTemp(s), tcold: IN(s).tcold, showFlow: true, glow: true,
+        thot: DR(s).thot, feedC: fwTemp(s), tcold: DR(s).tcold, showFlow: true, glow: true,
         // each side of the bundle and its bowl show the steam fraction of the leg pipe bolted to it
         hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };
     },
@@ -2270,19 +2310,15 @@
        * the PRESSURIZER LEVEL tile's own green band, so the vessel and the tile cannot disagree. It MOVES, because the
        * level program does: +/-5 points of `pzr_level_program_pct`, 25 % no-load to 61.5 % at full power. */
       var nb = bandsFor('ims2immon9z', s);
-      return { level: IN(s).pzr_level, normLo: nb.normLo, normHi: nb.normHi, heaterPower: c.heater_power_pct, heaterElevPct: hev,
-        heaterOn: (c.heater_power_pct || 0) > 0 || (c.heater_auto && (IN(s).power_range || 0) > 0),
-        spray: hyst('spray', c.spray_valve_pct, 2, 1), temp: satTempC(IN(s).primary_pressure),
+      return { level: DR(s).pzr_level, normLo: nb.normLo, normHi: nb.normHi, heaterPower: c.heater_power_pct, heaterElevPct: hev,
+        heaterOn: (c.heater_power_pct || 0) > 0 || (c.heater_auto && (DR(s).power_range || 0) > 0),
+        spray: hyst('spray', c.spray_valve_pct, 2, 1), temp: satTempC(DR(s).primary_pressure),
         // the spray runs carry COLD-LEG water — same live temp as the external spray pipe (#237)
-        sprayTemp: IN(s).tcold, glow: true, showFlow: true };
+        sprayTemp: DR(s).tcold, glow: true, showFlow: true };
     },
-    // The PORV schematic shows the TRUE valve position (disc lift), not the demand-
-    // signal light — that light is the TMI-2 lie, reading "closed" while the valve is
-    // stuck open (issue #105 #5), while the operator's PORV *indicator* readout stays
-    // wrong. The plume/flow, however, track ACTUAL DISCHARGE: closing the PORV block
-    // valve isolates the line, so a stuck-open PORV keeps its disc lifted but vents
-    // nothing — which is how the operator sees the block-valve isolation take effect.
-    // Falls back to the indicator if a snapshot ever lacks true_state (defensive).
+    // The PORV symbol is the drawing: the real disc, and a plume only while the line passes (a shut block valve isolates a stuck
+    // valve: disc lifted, nothing vented). The word beside it is the commanded position, the TMI-2 lie. Without the flag the
+    // symbol follows the word too (#943, superseded 2026-12-25; porvDrawnOpen).
     // The code safeties: lifted and venting together, off the one held signal (see safetyLifting).
     bdSafetyValve: function (s) { var o = safetyLifting(s); return reliefSides(s, { open: o, flowing: o }, 'pms3tda86bw', 'pmSafetyDisch'); },
     porv: function (s) {
@@ -2300,36 +2336,34 @@
       // is authored `showControls: false`. Renaming a component prop to fix a readout nobody
       // can see would be the wrong trade. If that panel is ever turned on, it needs the
       // family treatment and a prop name that does not claim a unit.
-      // hotwellLevel (#950): the hotwell INSTRUMENT, % of span (HR1) — it was a hard-coded 55, a
+      // hotwellLevel (#950): the water in the hotwell, % of span (DR: the plant, or without the cutaway the instrument) — it was a hard-coded 55, a
       // gauge that could not move while the inventory it drew emptied.
       // normLo / normHi: the running plant's own HOTWELL LVL LO / HI setpoints, so the scale's NORM bracket and the
       // alarms are one pair of numbers (run_pwr2_hotwell holds them to pwr2_condenser hotwellBand()).
-      return { steamLoad: IN(s).power_range, hotwellLevel: IN(s).hotwell_level,
+      return { steamLoad: cutaway() ? Math.min(100, 100 * condSteam(s)) : IN(s).power_range, hotwellLevel: DR(s).hotwell_level,
         normLo: liveAlarmSp('hotwell_lvl_lo'), normHi: liveAlarmSp('hotwell_lvl_hi'),
-        coolingFlow: IN(s).condenser_cooling_available ? 80 : 0,
+        coolingFlow: DR(s).condenser_cooling_available ? 80 : 0,
         temp: condTemp(s),
-        vacuumInHg: kPa2inHg(IN(s).condenser_vacuum) };
+        vacuumInHg: kPa2inHg(DR(s).condenser_vacuum) };
     },
     coolingTower: function (s) {
       /* The heat the condenser is throwing away, 0-1 of full power (owner, 2026-12-11: "the cooling tower amount of vapor
        * above it should change with how much cooling its doing"). It was reactor power, so a tripped plant dumping steam
        * showed no plume and a blacked-out one could. Turbine steam leaves two thirds of its heat in the condenser
        * (100 MWe from 300 MWt, pwr2_turbine etaCycle); dumped steam does no work and leaves all of it. */
-      var t = (s && s.true_state) || {};
-      var turb = typeof t.steam_flow_normalized === 'number' ? t.steam_flow_normalized : (IN(s).steam_demand_low ? 0 : IN(s).steam_flow || 0);
-      var on = !!IN(s).condenser_cooling_available;
-      return { heatFrac: on ? Math.max(0, Math.min(1, turb + 1.5 * dumpFrac(s))) : 0, coolingFlow: on ? 80 : 0 };
+      var on = !!DR(s).condenser_cooling_available;
+      return { heatFrac: on ? Math.max(0, Math.min(1, turbSteam(s) + 1.5 * dumpFrac(s))) : 0, coolingFlow: on ? 80 : 0 };
     },
     // flowFrac = steam admission (governor) — casing fill + steam ports stop with demand.
     // rpmFrac  = rotor speed / rated — blade scroll coasts with the plant (~40 s τ after
     // a trip or planned offline). Keying spin on steam_demand_low alone froze the art the
     // instant the turbine unloaded while the RPM readout was still coasting down.
     turbineGenerator: function (s) {
-      var gov = (IN(s).governor_valve || 0) / 100;
+      var gov = (DR(s).governor_valve || 0) / 100;
       var rated = _TB.rpm_rated || 1800;
-      var rpm = IN(s).turbine_rpm || 0;
+      var rpm = DR(s).turbine_rpm || 0;
       return {
-        flowFrac: IN(s).steam_demand_low ? 0 : gov,
+        flowFrac: DR(s).steam_demand_low ? 0 : gov,
         rpmFrac: rated > 0 ? rpm / rated : 0
       };
     },
@@ -2371,11 +2405,11 @@
      * so there is no honest RHR number to hand a flow-proportional dash speed. On the RHR
      * branch the impeller turns at the same nominal rate the other lineup-fraction pumps use. */
     imrobnzlha1: function (s) {
-      var f = IN(s).hpi_flow || 0;
-      var rhr = IN(s).rhr_running === true;
+      var f = DR(s).hpi_flow || 0;
+      var rhr = DR(s).rhr_running === true;
       return pumpProps(f > 1e-4 || rhr, f > 1e-4 ? f : (rhr ? 0.6 : 0), ECCS_T());
     },   // eccs pump (RWST — cold; also the RHR train)
-    imrobph7xrq: function (s) { var f = IN(s).fw_flow || 0; return pumpProps(f > 1e-3, f, fwTemp(s)); },      // feed pump (feedwater — tracks load)
+    imrobph7xrq: function (s) { var f = DR(s).fw_flow || 0; return pumpProps(f > 1e-3, f, fwTemp(s)); },      // feed pump (feedwater — tracks load)
     imrobpq4a70: function (s) {
     var p = pumpRec(s, 'rcp');
     /* THE ROTOR COASTS WITH THE PUMP, NOT WITH THE LOOP (#825, owner 2026-11-03: "the visual stops instantly but the number coasts").
@@ -2383,8 +2417,8 @@
      * rotor's own speed (`speed_pct`, omega/rated, the inertia coastdown) and stays turning while that is above 2 %. NOT flow_pct:
      * that is total loop flow and sits at ~4 % on natural circulation with the pump off, which spun a stopped pump. */
     var sp = p && p.speed_pct != null ? p.speed_pct : (p ? p.flow_pct : 100);
-    var turning = !!IN(s).rcp_running || sp > 2;
-    var pr = pumpProps(turning, sp / 100, IN(s).tcold);
+    var turning = !!DR(s).rcp_running || sp > 2;
+    var pr = pumpProps(turning, sp / 100, DR(s).tcold);
     /* CAVITATION (owner 2026-11-13: "a vibration effect or maybe like a cartoon indication around the RCP"). The plant's own flag,
      * and only while the pump is actually turning -- a stopped pump cannot gulp steam, and the flag can outlive the rotor by a tick. */
     pr.cavitating = ((s && s.true_state) || {}).rcp_cavitating === true && turning;
@@ -2409,9 +2443,9 @@
     // the impeller keys on running-and-powered rather than on flow magnitude. `charging_flow`
     // is the powered evidence — it is zero on a dead bus and non-zero whenever the pump is
     // actually turning, including at the low end of the make-up modulation.
-    imrqp87ueqb: function (s) { var on = !!CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-6; return pumpProps(on, on ? 0.8 : 0, ECCS_T()); },
+    imrqp87ueqb: function (s) { var on = !!CS(s).charging_pump_running && (DR(s).charging_flow || 0) > 1e-6; return pumpProps(on, on ? 0.8 : 0, ECCS_T()); },
     imrqvzbd9hd: function (s) {
-      var f = IN(s).condensate_flow || 0, pr = pumpProps(f > 1e-3, f, condTemp(s));
+      var f = DR(s).condensate_flow || 0, pr = pumpProps(f > 1e-3, f, condTemp(s));
       /* It draws from the hotwell, and pwr2_condenser.js cuts what it CAN deliver below 5 % of the scale as the suction head goes
        * (hotwell_suction_frac). The bubbles show that margin going. Flow itself falls later, once 1.2 x that share is under the demand
        * (MEASURED at 50 % power, MSIV shut: three rings at 1.5 %, flow still 0.30). */
@@ -2430,12 +2464,12 @@
     // leg (ims31q71cmu legC) gates on delivery, and the two halves of one line must agree:
     // gating here on the command showed supply→valve running while valve→tee sat still
     // whenever AFW was demanded but not delivering (#236).
-    imrpp2g2m8k: function (s) { return valveProps(s, 'afw', VALVE_OPEN.imrpp2g2m8k(s) ? 1 : 0, 'water', ECCS_T(), LF(s).afw > 0 && sysSpeed(s, 'afw') > 0); }, // afw block valve
+    imrpp2g2m8k: function (s) { return valveProps(s, 'afw', DR(s).afw_block_open !== false ? 1 : 0, 'water', ECCS_T(), LF(s).afw > 0 && sysSpeed(s, 'afw') > 0); }, // afw block valve
     // Flow gates on total steam actually leaving the SG (turbine + dump) — an open MSIV on
     // a steamless plant (Mode 5: 0 flow, 15 psi) is open but NOT flowing (#236).
     // Its flow is the line DOWNSTREAM of it ('msl'): a shut MSIV passes nothing, whatever still leaves the generator
     // upstream (the inside break, the ADV, the safeties all sit on the SG side; owner 2026-12-15, note 2).
-    imrpp99kx2y: function (s) { return valveProps(s, 'msl', VALVE_OPEN.imrpp99kx2y(s) ? 1 : 0, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'msl') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
+    imrpp99kx2y: function (s) { return valveProps(s, 'msl', DR(s).msiv_open ? 1 : 0, 'steam', satTempC(DR(s).steam_pressure), sysSpeed(s, 'msl') > 0, CS(s).msiv_fixed === true); },  // main steam isolation (non-operable on an engine with no MSIV model)
     // The relief tank the PORV tailpipe drops into: RECEIVING while the relief line passes (indicated porv open AND an open block valve);
     // no level is drawn -- see comp_porv.js 'Relief Tank'. Its pressure is the bdPrtPress value drawn over it. Phase follows the relief pipes.
     imrsi2svtgn: function (s) { return { receiving: reliefFlowing(s) || safetyLifting(s), contents: pzrSolid(s) ? 'water' : 'steam' }; },   // the safeties discharge here too
@@ -2446,13 +2480,13 @@
     // RCS saturation, same source as the pipes either side of it (was a static 250).
     imrppb3kuav: function (s) {
       var pOpen = porvDrawnOpen(s);
-      return valveProps(s, 'relief', VALVE_OPEN.imrppb3kuav(s) ? 1 : 0, pzrSolid(s) ? 'water' : 'steam', satTempC(IN(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
+      return valveProps(s, 'relief', VALVE_OPEN.imrppb3kuav(s) ? 1 : 0, pzrSolid(s) ? 'water' : 'steam', satTempC(DR(s).primary_pressure), pOpen && CS(s).porv_block_open !== false);
     },
     // accumulator shutoff (isolation) valve — normally OPEN/aligned, but the accumulators
     // only inject once RCS pressure falls below the 600 psi check-valve setpoint, so the
     // discharge only "flows" while accumulators_discharging (no flow into the Rx at power).
-    imrppxt2aqd: function (s) { return valveProps(s, 'accum', VALVE_OPEN.imrppxt2aqd(s) ? 1 : 0, 'water', ECCS_T(), IN(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
-    imrprmm4u5q: function (s) { return valveProps(s, 'dump', (IN(s).steam_dump_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), sysSpeed(s, 'dump') > 0); }, // steam dump valve
+    imrppxt2aqd: function (s) { return valveProps(s, 'accum', VALVE_OPEN.imrppxt2aqd(s) ? 1 : 0, 'water', ECCS_T(), DR(s).accumulators_discharging, CS(s).accumulator_valve_fixed === true); },
+    imrprmm4u5q: function (s) { return valveProps(s, 'dump', (DR(s).steam_dump_valve || 0) / 100, 'steam', satTempC(DR(s).steam_pressure), sysSpeed(s, 'dump') > 0); }, // steam dump valve
     // the machines that were cards (comp_plant_machines.js)
     imrqrnclhn: function (s) { return { temp: condTemp(s) }; },
     ims2k81zwi8: function (s) { var t = s.true_state || {}; return { temp: ECCS_T(), motor: t.afw_motor_pump_turning === true, turbine: t.afw_turbine_pump_turning === true }; },
@@ -2462,28 +2496,28 @@
     // One relief valve standing on the steam pipe (owner, 2026-12-22; it was a valve and a horn). Its lift reads
     // `adv_valve`; its light and its plume also need steam to push out (advPassing).
     imsgu6qi776: function (s) {
-      return { openFrac: (IN(s).adv_valve || 0) / 100, flowing: advPassing(s), contents: 'steam', temp: satTempC(IN(s).steam_pressure) };
+      return { openFrac: (DR(s).adv_valve || 0) / 100, flowing: advPassing(s), contents: 'steam', temp: satTempC(DR(s).steam_pressure) };
     },
     // The two steam-header tees. UPSTREAM (imsgu622dld) splits SG steam between the
     // MSIV and the ADV branch; DOWNSTREAM (imsgu024ehh) splits it between the turbine
     // and the condenser dump. Their legs gate on the branch that is actually passing
     // steam, so a shut ADV or a shut dump leaves its leg dark.
     imsgu622dld: function (s) {
-      return { temp: satTempC(IN(s).steam_pressure), contents: 'steam',
+      return { temp: satTempC(DR(s).steam_pressure), contents: 'steam',
         flowing: LF(s).steam > 0 || advPassing(s), speed: sysSpeed(s, 'steam'),
         legB: LF(s).msl > 0 ? 'out' : 'off',   // the MSIV leg: the indicated valve (HR1), was true_state.msiv_open
         legC: advPassing(s) ? 'out' : 'off' };
     },
     imsgu024ehh: function (s) {
-      return { temp: satTempC(IN(s).steam_pressure), contents: 'steam',
+      return { temp: satTempC(DR(s).steam_pressure), contents: 'steam',
         flowing: LF(s).msl > 0, speed: sysSpeed(s, 'msl'),   // downstream of the MSIV: still while it is shut
-        legB: (IN(s).steam_flow || 0) > 0.02 ? 'out' : 'off',
-        legC: (IN(s).steam_dump_valve || 0) > 2 ? 'out' : 'off' };
+        legB: (DR(s).steam_flow || 0) > 0.02 ? 'out' : 'off',
+        legC: (DR(s).steam_dump_valve || 0) > 2 ? 'out' : 'off' };
     },
     // TCV (turbine control valve) — only shows steam FLOW when the turbine is actually taking
     // load; a tripped/unloaded turbine (steam_demand_low) closes the governor to a crack, so
     // the turbine-inlet pipe should go still even though the valve isn't fully shut.
-    imrr45syy4v: function (s) { return valveProps(s, 'turbine', (IN(s).governor_valve || 0) / 100, 'steam', satTempC(IN(s).steam_pressure), !IN(s).steam_demand_low && sysSpeed(s, 'turbine') > 0); },  // TCV
+    imrr45syy4v: function (s) { return valveProps(s, 'turbine', (DR(s).governor_valve || 0) / 100, 'steam', satTempC(DR(s).steam_pressure), !DR(s).steam_demand_low && sysSpeed(s, 'turbine') > 0); },  // TCV
 
     // ---- pipe fittings (Tee / Cross) -------------------------------------------------
     // Art only, but their fluid colour and dash animation are LIVE: each fitting takes the
@@ -2504,22 +2538,22 @@
     // by their authored direction, so 'off'
     // is the only value that ever changes here — the in/out sense stays as drawn.
     ims2k1rhzh3: function (s) {                       // cold-leg header; branch C = charging
-      return coldLeg(s, { legC: CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-5 ? 'in' : 'off' });   // 1e-5 ≈ 4.5 gpm on the #408 real scale (was 1e-4, the old currency)
+      return coldLeg(s, { legC: CS(s).charging_pump_running && (DR(s).charging_flow || 0) > 1e-5 ? 'in' : 'off' });   // 1e-5 ≈ 4.5 gpm on the #408 real scale (was 1e-4, the old currency)
     },
     ims2k3q7ehq: function (s) {                       // cold-leg header; branch C = letdown out
-      return coldLeg(s, { legC: (IN(s).letdown_flow || 0) > 1e-5 ? 'out' : 'off' });   // #408 real scale
+      return coldLeg(s, { legC: (DR(s).letdown_flow || 0) > 1e-5 ? 'out' : 'off' });   // #408 real scale
     },
     ims3x2n4o2p: function (s) {                       // cold-leg header; branch C = accumulators
-      return coldLeg(s, { legC: IN(s).accumulators_discharging ? 'in' : 'off' });
+      return coldLeg(s, { legC: DR(s).accumulators_discharging ? 'in' : 'off' });
     },
     // The ECCS pump discharge into the cold leg (a cross with the spray line until 2026-12-23): moving only while the pump injects.
-    ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (IN(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }); },
+    ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (DR(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }); },
     // The pressurizer spray line's own tee on the cold leg: moving only while the spray valve is cracked.
     bdSprayTee: function (s) { return coldLeg(s, { legC: (CS(s).spray_valve_pct || 0) > 2 && CS(s).spray_source !== 'charging' ? 'out' : 'off' }); },
     // Hot leg, at the point the pressurizer surge line branches off it. The surge line is
     // always open — it is how the pressurizer stays connected to the RCS.
     ims2kt7fu64: function (s) {
-      return { temp: IN(s).thot,
+      return { temp: DR(s).thot,
                contents: 'water', v: loopFill(s).hot,
                flowing: LF(s).primary > 0,
         speed: sysSpeed(s, 'primary') };
@@ -2532,8 +2566,8 @@
       // so it reads `sgfeed`, the same system as the run out of it to the SG (item 9).
       return { temp: fwTemp(s), contents: 'water',
         flowing: LF(s).sgfeed > 0, speed: sysSpeed(s, 'sgfeed'),
-        legB: (IN(s).fw_flow || 0) > 1e-3 ? 'in' : 'off',
-        legC: (IN(s).afw_active && (IN(s).afw_flow || 0) > 1e-4) ? 'in' : 'off' };
+        legB: (DR(s).fw_flow || 0) > 1e-3 ? 'in' : 'off',
+        legC: (DR(s).afw_active && (DR(s).afw_flow || 0) > 1e-4) ? 'in' : 'off' };
     },
     // CVCS charging-pump suction: B from the VCT, C from the ECCS panel cross-tie.
     //
@@ -2552,8 +2586,8 @@
     // already uses, so the two lines out of that panel now agree with each other.
     // Normal make-up comes from the VCT on leg B, which is gated on charging FLOW.
     ims3x01kvp4: function (s) {
-      var flow = !!CS(s).charging_pump_running && (IN(s).charging_flow || 0) > 1e-5;   // #408 real scale
-      var eccs = (IN(s).hpi_flow || 0) > 1e-4;
+      var flow = !!CS(s).charging_pump_running && (DR(s).charging_flow || 0) > 1e-5;   // #408 real scale
+      var eccs = (DR(s).hpi_flow || 0) > 1e-4;
       return { temp: 50, contents: 'water', flowing: flow || eccs, speed: sysSpeed(s, 'chgsuct'),
         legB: flow ? 'in' : 'off', legC: eccs ? 'in' : 'off' };
     },
@@ -2613,7 +2647,7 @@
   var rcpBub = 0, cdBub = 0;   // rings of cavitation bubbles in the coolant and condensate pumps, held for their hysteresis
   var rcpShake = 0;   // the RCP's shake level, held across renders for its hysteresis (imrobpq4a70)
   function coldLeg(s, legs) {
-    var p = { temp: IN(s).tcold,
+    var p = { temp: DR(s).tcold,
               contents: 'water', v: loopFill(s).cold,
               flowing: LF(s).primary > 0,
               speed: sysSpeed(s, 'primary') };
@@ -3379,7 +3413,7 @@
 
   /* THE BUTTON BESIDE EACH VALVE THE PLAYER CAN WORK (owner, 2026-12-23: "It is not clear that you can interface with the
    * valves. I think we should add a small button next to them that is contextual and changes from OPEN/CLOSE."). It names the
-   * ACTION, from the same indication the drawing is drawn from (HR1), and does what a click on the drawing does. These five are
+   * ACTION, from the INDICATION (HR1), and a click on the drawing sends the same order; the disc drawn is the plant's (DR). These five are
    * every valve the diagram works by a click. The rest have their keys on a card: steam dump, atmospheric dump, turbine
    * control (LOAD and TRIP), letdown, charging. The code safeties have no switch. */
   var VALVE_OPEN = {
@@ -3460,30 +3494,30 @@
   // exists, so the next re-export fails loudly instead of quietly going stale.
   var PIPE_TEMP = {
     // --- RCS hot leg (RV hot-out → tee → SG hot-in), and the surge line off it
-    pms2ktktnan: function (s) { return IN(s).thot; },                     // RV hot-out → surge tee
-    pms2ktjq4ma: function (s) { return IN(s).thot; },                     // surge tee → SG hot-in
-    pms2kupl3b2: function (s) { return IN(s).thot; },                     // pressurizer surge (ties to the hot leg)
+    pms2ktktnan: function (s) { return DR(s).thot; },                     // RV hot-out → surge tee
+    pms2ktjq4ma: function (s) { return DR(s).thot; },                     // surge tee → SG hot-in
+    pms2kupl3b2: function (s) { return DR(s).thot; },                     // pressurizer surge (ties to the hot leg)
     // --- RCS cold leg (SG cold-out → tee → RCP → tee → spray tee → ECCS tee → tee → RV cold-in)
-    pms2kovvgnh: function (s) { return IN(s).tcold; },                    // SG cold-out → tee
-    pms2kozvu94: function (s) { return IN(s).tcold; },                    // tee → RCP discharge
-    pms2kp1148p: function (s) { return IN(s).tcold; },                    // RCP suction → tee
-    pms3yu50gqp: function (s) { return IN(s).tcold; },                    // tee → spray tee
-    pmColdSpray: function (s) { return IN(s).tcold; },                    // spray tee → ECCS tee
-    pms3yu3x86i: function (s) { return IN(s).tcold; },                    // ECCS tee → tee
-    pms3x37ze9p: function (s) { return IN(s).tcold; },                    // tee → RV cold-in
+    pms2kovvgnh: function (s) { return DR(s).tcold; },                    // SG cold-out → tee
+    pms2kozvu94: function (s) { return DR(s).tcold; },                    // tee → RCP discharge
+    pms2kp1148p: function (s) { return DR(s).tcold; },                    // RCP suction → tee
+    pms3yu50gqp: function (s) { return DR(s).tcold; },                    // tee → spray tee
+    pmColdSpray: function (s) { return DR(s).tcold; },                    // spray tee → ECCS tee
+    pms3yu3x86i: function (s) { return DR(s).tcold; },                    // ECCS tee → tee
+    pms3x37ze9p: function (s) { return DR(s).tcold; },                    // tee → RV cold-in
     // Pressurizer spray is taken off the COLD leg (at its own tee), which is why spraying
     // condenses steam in the pressurizer: it is the coldest water in the primary.
-    pms3ytzwwqw: function (s) { return IN(s).tcold; },                    // spray tee → pressurizer spray
+    pms3ytzwwqw: function (s) { return DR(s).tcold; },                    // spray tee → pressurizer spray
     // --- main steam (saturated at SG pressure)
-    pmrr499yfkb: function (s) { return satTempC(IN(s).steam_pressure); }, // main steam → turbine (TCV out)
-    pmrr0u9nib3: function (s) { return satTempC(IN(s).steam_pressure); }, // steam dump → condenser bypass
+    pmrr499yfkb: function (s) { return satTempC(DR(s).steam_pressure); }, // main steam → turbine (TCV out)
+    pmrr0u9nib3: function (s) { return satTempC(DR(s).steam_pressure); }, // steam dump → condenser bypass
     // Re-cut steam header (#371 diagram): SG → upstream tee → MSIV → downstream tee,
     // with the ADV branch off the upstream tee and the condenser dump off the downstream.
-    pmsgu7y5cn4: function (s) { return satTempC(IN(s).steam_pressure); }, // SG steam-out → upstream tee
-    pmsgu7yzs7q: function (s) { return satTempC(IN(s).steam_pressure); }, // upstream tee → MSIV
-    pmsgu7mar1c: function (s) { return satTempC(IN(s).steam_pressure); }, // MSIV → downstream tee
-    pmsgu156z57: function (s) { return satTempC(IN(s).steam_pressure); }, // downstream tee → TCV
-    pmsgu16h63l: function (s) { return satTempC(IN(s).steam_pressure); }, // downstream tee → condenser dump
+    pmsgu7y5cn4: function (s) { return satTempC(DR(s).steam_pressure); }, // SG steam-out → upstream tee
+    pmsgu7yzs7q: function (s) { return satTempC(DR(s).steam_pressure); }, // upstream tee → MSIV
+    pmsgu7mar1c: function (s) { return satTempC(DR(s).steam_pressure); }, // MSIV → downstream tee
+    pmsgu156z57: function (s) { return satTempC(DR(s).steam_pressure); }, // downstream tee → TCV
+    pmsgu16h63l: function (s) { return satTempC(DR(s).steam_pressure); }, // downstream tee → condenser dump
     // --- PORV relief path. NOTE V2 re-ordered this: the block valve is now UPSTREAM of the
     // PORV (pressurizer → block valve → PORV → quench drain), which is the prototypical
     // arrangement — the block valve exists to isolate a stuck-open PORV, so it has to be
@@ -3491,12 +3525,12 @@
     // live RCS steam at saturation; only the line AFTER it is tailpipe.
     //   The tailpipe is the direct tell in the TMI-2 sequence (~82 °C seated → ~150 °C
     // passing), so it tracks the instrument rather than sitting at an authored red (#105 #6).
-    pms3tda86bw: function (s) { return satTempC(IN(s).primary_pressure); }, // pressurizer ↔ block valve
+    pms3tda86bw: function (s) { return satTempC(DR(s).primary_pressure); }, // pressurizer ↔ block valve
     // A SHUT block valve cuts this leg off the pressurizer: it then holds what the tailpipe holds (owner, 2026-12-11:
     // "With the PORV block valve closed the line above it still showed water the same temperature as the line below it").
-    pms3tcop5ni: function (s) { return blockShut(s) ? IN(s).porv_tailpipe_temp : satTempC(IN(s).primary_pressure); }, // block valve → PORV inlet
-    pms3tdwi5n9: function (s) { return IN(s).porv_tailpipe_temp; },         // PORV → quench drain (tailpipe)
-    pmSafetyDisch: function (s) { return IN(s).porv_tailpipe_temp; },       // code safeties → relief tank, the same discharge header
+    pms3tcop5ni: function (s) { return blockShut(s) ? DR(s).porv_tailpipe_temp : satTempC(DR(s).primary_pressure); }, // block valve → PORV inlet
+    pms3tdwi5n9: function (s) { return DR(s).porv_tailpipe_temp; },         // PORV → quench drain (tailpipe)
+    pmSafetyDisch: function (s) { return DR(s).porv_tailpipe_temp; },       // code safeties → relief tank, the same discharge header
     // --- secondary condensate / feedwater loop. Feed pump and both its pipes carry the same
     // feedwater — one fwTemp so the pump's fluid colour matches the pipes into/out of it
     // (the cool→hot transition sits upstream, at the condensate pump / FW-heater junction).
@@ -3506,7 +3540,7 @@
     pmrr0uryodr: function (s) { return condTemp(s); },    // condensate pump discharge → polisher
     pms2ihy5skm: function (s) { return condTemp(s); },    // condenser hotwell → condensate pump
     // --- circulating cooling-water loop (condenser ↔ cooling tower)
-    pms3l89l83h: function (s) { return 25 + 0.14 * (IN(s).power_range || 0); }, // CW return (warm)
+    pms3l89l83h: function (s) { return 25 + 0.14 * (DR(s).power_range || 0); }, // CW return (warm)
     pms3l83etan: function () { return 25; },                                    // CW supply (cold)
     // --- CVCS, ECCS, accumulators and AFW (#357 items 1 and 2). These eleven runs were the
     // last on the board still painting an AUTHORED temperature, and every one of them was
@@ -3525,8 +3559,8 @@
     // plant has to "a tank at containment ambient". DECLARED, not measured — what matters for
     // the board is that suction reads COOLER than discharge, which is the relationship that
     // was inverted.
-    pms3l18h7og: function (s) { return IN(s).tcold; },      // letdown: cold leg → CVCS
-    pms3l178g39: function (s) { return IN(s).tcold; },      // charging pump discharge → cold leg
+    pms3l18h7og: function (s) { return DR(s).tcold; },      // letdown: cold leg → CVCS
+    pms3l178g39: function (s) { return DR(s).tcold; },      // charging pump discharge → cold leg
     pms3x29yoq0: function () { return ECCS_T(); },          // charging pump SUCTION (tank-side)
     pms3x28fhhm: function () { return ECCS_T(); },          // VCT make-up leg → charging suction
     pms3xe4ia7n: function () { return ECCS_T(); },          // RWST cross-tie → charging line
@@ -3604,18 +3638,15 @@
   }
   // The PORV as the board shows it: the commanded-position indication the lamp reads (owner, 2026-12-12, #943).
   function porvIndOpen(s) { return IN(s).porv_indicator === 'open'; }
-  /* The PORV as the DRAWING shows it: disc, relief line, block-valve line, relief tank. "I think the diagram should be treated as a
-   * true cutaway of the plant" (owner, 2026-12-25, amending #943), so it is the real disc, while the word, its color and the
-   * OPEN/CLOSE key stay on the indication and may be wrong (HR1). ONLY WITH ?failart=1 FOR NOW: 1.12 ships the #943 drawing;
-   * this becomes the default with 1.13 or later (then: delete the flag test, and turn the #943 rows of run_pwr2_board.js). */
-  function cutaway() { return !!(RD.FailArt && RD.FailArt.on); }
+  /* The PORV as the DRAWING shows it: disc, relief line, block-valve line, relief tank: the real disc (cutaway, above DR). The word,
+   * its color and the OPEN/CLOSE key stay on the indication, and a click on the disc sends what the KEY says (onControl). */
   function porvDrawnOpen(s) {
     var t = s && s.true_state;
     if (!cutaway() || !t || typeof t.porv_open !== 'boolean') return porvIndOpen(s);
     return t.porv_open || t.porv_stuck === true || t.porv_manual_open === true;   // the disc: porv_open alone is false behind a shut block valve
   }
   function lineFrac(s) {
-    var i = IN(s), c = CS(s);
+    var i = DR(s), c = CS(s);
     var porvFlowing = porvDrawnOpen(s) && c.porv_block_open !== false;
     /* The MSIV's INDICATED position (HR1). Downstream of a shut MSIV nothing moves: `sg_steam_flow` is everything
      * leaving the generator, and with the MSIV shut on an inside break that is the break (14 % severity), the ADV
@@ -3666,7 +3697,7 @@
   /* Steam LEAVES THE ATMOSPHERIC DUMP only when it is open and the steam generator stands above the air outside, both as
    * indicated. MEASURED 2026-12-23, cold shutdown, manual 100 %: 1.8 psia (0.012 MPa), no flow, and the valve was lit with
    * a full plume. The air is 14.7 psia (0.1013 MPa); it starts at 15.7 and stops at 15.1, so a reading on the line does not flicker. */
-  function advPassing(s) { var i = IN(s); return (i.adv_valve || 0) > 2 && hyst('advSteam', i.steam_pressure, 0.108, 0.104); }
+  function advPassing(s) { var i = DR(s); return (i.adv_valve || 0) > 2 && hyst('advSteam', i.steam_pressure, 0.108, 0.104); }
 
   /* Steam PAST THE MSIV, fraction of rated: only what leaves downstream of it — the turbine, the condenser dump and a
    * break outside containment (downstream of the MSIV). Not `sg_steam_flow`: that is everything leaving the generator,
@@ -3676,7 +3707,7 @@
    * location off the active failure, the shell's own name for it (`steam_line_break_upstream` = inside). */
   function mslFrac(s, msivOpen) {
     if (!msivOpen) return 0;
-    var i = IN(s), t = (s && s.true_state) || {}, af = (s && s.active_failures) || [], inside = false;
+    var i = DR(s), t = (s && s.true_state) || {}, af = (s && s.active_failures) || [], inside = false;
     for (var k = 0; k < af.length; k++) if (af[k] && af[k].id === 'steam_line_break_upstream') inside = true;
     var turb = i.steam_demand_low ? 0 : (i.steam_flow || 0), dn = turb + dumpFrac(s);
     if (inside || typeof t.steam_out_total !== 'number') return inside ? dn : (i.sg_steam_flow || 0);
@@ -3686,8 +3717,11 @@
   /* Steam the condenser dump is PASSING, fraction of rated. Its valve position is a demand: late in the Three Mile Island
    * run it stands wide open on a dry steam generator at 13 psi, and drew 40 % of rated steam down a line the header
    * feeding it was not carrying. What leaves the generator and is not the turbine's or the atmospheric dump's. */
+  // the turbine's own steam, and all the steam the condenser takes in (dumped steam arrives there too)
+  function turbSteam(s) { var t = (s && s.true_state) || {}, i = DR(s); return typeof t.steam_flow_normalized === 'number' ? t.steam_flow_normalized : i.steam_demand_low ? 0 : i.steam_flow || 0; }
+  function condSteam(s) { return turbSteam(s) + dumpFrac(s); }
   function dumpFrac(s) {
-    var i = IN(s), t = (s && s.true_state) || {};
+    var i = DR(s), t = (s && s.true_state) || {};
     if (!hyst('dump', i.steam_dump_valve, 2, 0.5)) return 0;   // a valve resting on the threshold flashed the line
     var f = (i.steam_dump_valve / 100) * DUMP_CAP;
     if (typeof t.steam_out_total === 'number')
@@ -3845,7 +3879,7 @@
   //
   // Solid is read off the INDICATED level.
   function pzrSolid(s) {
-    return (IN(s).pzr_level || 0) >= 94;
+    return (DR(s).pzr_level || 0) >= 94;
   }
   // Downstream of a shut PORV block valve the relief line is vented to the quench tank, not the pressurizer.
   function blockShut(s) { return CS(s).porv_block_open === false; }
@@ -6385,8 +6419,8 @@
     },
     onControl: function (item, action, value) {
       // Only clickable valves emit control now — every pump is rendered art-only.
-      // A click on the PORV gives the order its key names: a valve stuck open is drawn open while the order stands at CLOSE.
-      if (action === 'toggle' && VALVE_TOGGLE[item.id]) VALVE_TOGGLE[item.id](item.id === 'porv' && cutaway() ? !porvIndOpen(snapNow()) : !!value);
+      // A click on a valve gives the order its key names: a relief valve stuck open is drawn open while the order stands at CLOSE.
+      if (action === 'toggle' && VALVE_TOGGLE[item.id]) VALVE_TOGGLE[item.id](cutaway() ? !VALVE_OPEN[item.id](snapNow()) : !!value);
     },
     onScram: function (it) { cmd({ action: it && it.id === 'bdRodMg' ? 'trip_rod_mg' : 'scram' }); },
     // The button has drawn "PRESS TO RESET" since it was built, and until #75 this handler
@@ -6741,6 +6775,9 @@
     // Steam in the loop as drawn, {hot, cold, strat}: the simplified board's own pipes read it too.
     loopFill: loopFill,
     loopFillReset: loopFillReset,
+    drawn: DR,           // what a drawing reads, by the instrument's name (the simplified board and pwr_failart.js use it too)
+    drawnFrom: DRAWN_FROM,
+    cutaway: cutaway,
     compProps: function (item, s) {
       var f = COMPPROPS[item.id] || COMPPROPS[item.comp === undefined ? item.id : item.id];
       // fall back to comp-name keyed entries for the singletons

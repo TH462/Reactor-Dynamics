@@ -2654,7 +2654,7 @@ var MUTS = [
   ['the charging flow box is never hidden (#69)', WIRING_PATH, WSRC,
    "      if (item.id !== 'imrpq48hn3t') return false;", "      return false;"],
   ['the hotwell level is a constant again (#950: the gauge that could not move)', WIRING_PATH, WSRC,
-   "hotwellLevel: IN(s).hotwell_level,", "hotwellLevel: 55,"],
+   "hotwellLevel: DR(s).hotwell_level,", "hotwellLevel: 55,"],
   ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
    "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
   ['a rewind eases the old steam out instead of showing the truth', WIRING_PATH, WSRC,
@@ -2851,7 +2851,7 @@ var MUTS = [
    * is the shipped defect exactly — a pump drawn stopped through the whole shutdown cooldown. */
   ['the ECCS impeller keys on injection flow only again (stopped through all of Mode 4/5)',
    WIRING_PATH, WSRC,
-   '      var rhr = IN(s).rhr_running === true;',
+   '      var rhr = DR(s).rhr_running === true;',
    '      var rhr = false;'],
   /* #699, the PLANT end, and it is the one that matters: the shell stops publishing the
    * DELIVERED flag, so the board has nothing but the alignment button to key on. Distinct from
