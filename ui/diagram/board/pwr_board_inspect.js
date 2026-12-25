@@ -52,6 +52,8 @@
   var TMI = 'ch7_three_mile_island';
 
   // The drawing is the plant itself with ?failart=1 or ?board=cards (pwr_board_wiring cutaway(), the default with 1.13 or later): these lines go with it.
+  /* the card board: every control is in the panel, a click on a valve in the diagram only opens its tab */
+  var CARDS = /[?&]board=cards(&|$)/.test((typeof window !== 'undefined' && window.location && window.location.search) || ''), TABBED = 'A click on the valve in the diagram shows this button. It does not move the valve. ';
   var CUTAWAY = /[?&](failart=1|board=cards)(&|$)/.test((typeof window !== 'undefined' && window.location && window.location.search) || '');
 
   // entry(title, brief, detail, manualDoc, manualSection)
@@ -966,18 +968,18 @@
     bdVlvPorv: e('PORV: OPEN / CLOSE',
       'Opens or closes the power-operated relief valve (PORV). The word on it is what a press does.',
       'It reads CLOSE while the valve is indicated open and OPEN while it is indicated shut. ' +
-      (CUTAWAY ? 'A click on the valve itself closes it if it is drawn open and opens it if it is drawn shut. '
+      (CARDS ? TABBED : CUTAWAY ? 'A click on the valve itself closes it if it is drawn open and opens it if it is drawn shut. '
         : 'A click on the valve itself does the same. ') +
       'The indication is the commanded position: a valve that has stuck open can still offer you OPEN.', RX, '2.4.1'),
     bdVlvBlock: e('PORV Block Valve: OPEN / CLOSE',
       'Opens or closes the block valve upstream of the power-operated relief valve (PORV). The word on it is what a press does.',
-      'Closing it stops the flow through the relief line, even with the PORV stuck open. A click on the valve itself does the same.', RX, '2.4.1'),
+      'Closing it stops the flow through the relief line, even with the PORV stuck open.' + (CARDS ? ' ' + TABBED.trim() : ' A click on the valve itself does the same.'), RX, '2.4.1'),
     bdVlvAccum: e('Accumulator Isolation Valve: OPEN / CLOSE',
       'Opens or closes the accumulator isolation valve. The word on it is what a press does.',
-      'Above 1600 psig (11.0 MPa) the valve has no power and a press is refused. A click on the valve itself does the same.', RX, '2.7.2'),
+      'Above 1600 psig (11.0 MPa) the valve has no power and a press is refused.' + (CARDS ? ' ' + TABBED.trim() : ' A click on the valve itself does the same.'), RX, '2.7.2'),
     bdVlvAfw: e('AFW Block Valve: OPEN / CLOSE',
       'Opens or closes the auxiliary feedwater (AFW) block valve. The word on it is what a press does.',
-      'With this valve shut the auxiliary feed pumps run and no water reaches the steam generator. A click on the valve itself does the same.', TMI, '7.1.1'),
+      'With this valve shut the auxiliary feed pumps run and no water reaches the steam generator.' + (CARDS ? ' ' + TABBED.trim() : ' A click on the valve itself does the same.'), TMI, '7.1.1'),
     bdVlvMsiv: e('MSIV: OPEN / CLOSE',
       'Opens or closes the main steam isolation valve (MSIV). The word on it is what a press does.',
       'Closing takes two presses, because it trips the turbine and the reactor. After the first press the button turns yellow and reads ' +

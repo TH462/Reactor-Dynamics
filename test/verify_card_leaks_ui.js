@@ -111,6 +111,15 @@ function all() {
     }
     await N.close();
   }
+  /* ---- no control on the diagram: a press on any part sends the plant nothing, and opens its tab with its controls marked ---- */
+  var K = await open('&board=cards', 1600, 1000), presses = async function () {
+    var pts = await K.evaluate(function () { var s = RD.__dev.service(), L = RD.BoardLayout.build(null, false), R = document.querySelector('.pwr-board-stage').getBoundingClientRect(), z = R.width / 2400; if (!window.SENT) { var o = s.handleCommand; s.handleCommand = function (c) { SENT.push(c.action); return o.apply(this, arguments); }; } window.SENT = [];
+      return Object.keys(L.parts).map(function (q) { var a = L.parts[q]; return [q, R.left + (a[1] + a[3] / 2) * z, R.top + (a[2] + a[4] / 2) * z]; }); }), shut = [];
+    for (var n = 0; n < pts.length; n++) { await K.evaluate(function () { RD.BoardCards.show(null); }); await K.mouse.click(pts[n][1], pts[n][2]); if (!await K.evaluate(function () { var m = document.querySelector('.cc-panel .cc-mark.cc-flash'); return RD.BoardCards.state().open && m && m.getClientRects().length; })) shut.push(pts[n][0]); }
+    return { n: pts.length, sent: await K.evaluate(function () { return SENT; }), shut: shut }; };
+  r = await presses(); ck('DIAGRAM: a press on a part sends no plant command, it opens the tab and marks the controls', r.n === 24 && !r.sent.length && !r.shut.length, r);
+  await K.evaluate(function () { var s = document.querySelector('.pwr-board-stage'); ['pointerdown', 'pointerup', 'mousedown', 'mouseup', 'click'].forEach(function (v) { window.addEventListener(v, function (e) { if (e.target.closest && e.target.closest('.bd-tile')) { e.stopPropagation = function () {}; } }, true); }); });
+  r = await presses(); ck('INJECTED the press goes on to the valve -> a command is sent, goes red', r.sent.length > 0, r.sent); await K.close();
   /* each new part goes red without its change */
   r = await D.evaluate('(function () { var L = document.querySelector(".cc-marks"), S = document.querySelector(".pwr-board-stage"), q = S.querySelectorAll; S.querySelectorAll = function (x) { return /rcp-body/.test(x) ? [] : q.call(S, x); }; [].forEach.call(L.children, function (g) { while (g.firstChild) g.__home.appendChild(g.firstChild); }); var o = (' + dims + ')(); delete S.querySelectorAll; return o; })()'); ck('INJECTED the marks stay in their machine -> they dim with it, goes red', !okMark(r), r.marks);
   await D.addStyleTag({ content: '.cc .cc-dim { opacity: 1 !important; }' }); r = await D.evaluate(dims); ck('INJECTED nothing dims -> DIM goes red', !okDim(r)); await D.close();

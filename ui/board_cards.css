@@ -87,3 +87,6 @@
 .cc .cc-top .bd-scram { overflow: hidden; } .cc .cc-top .bd-scram * { max-width: 100%; white-space: normal !important; } .cc .cc-top .bd-scram > * ~ * { font-size: 12px !important; line-height: 1.02 !important; } .cc.cc-small .cc-top .bd-scram > * ~ * { font-size: 18.6px !important; line-height: 1 !important; }
 .cc .cc-gname { white-space: nowrap !important; } .cc:not(.cc-small) .cc-gname { font-size: 12.3px !important; }
 .cc:not(.cc-small) .cc-gname + * { font-size: 11.6px !important; letter-spacing: 0 !important; } .cc:not(.cc-small) .cc-gname { letter-spacing: -.15px !important; }
+/* a click on a machine: its controls light for a moment, then keep the quiet mark */
+@keyframes cc-flash { 0%, 60% { box-shadow: 0 0 0 2px #e6eef4; } 100% { box-shadow: 0 0 0 2px transparent; } } .cc .cc-sec.cc-flash { animation: cc-flash 1.4s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .cc .cc-sec.cc-flash { animation: none; } }

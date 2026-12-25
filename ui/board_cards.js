@@ -361,6 +361,7 @@
     el.panel.className = 'cc-panel ' + loop(page) + (open ? ' on' : '') + (list ? ' cc-list' : ''); link(null);
     [].forEach.call(el.stage.querySelectorAll('.cc-sec'), function (x) { x.classList.toggle('cc-mark', !!mark && (x.getAttribute('data-sec') === mark || (WITH[mark] || []).indexOf(x.getAttribute('data-sec')) >= 0)); });
     Object.keys(TABS).forEach(function (i) { var sel = i === page && !list; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); if (el.names[i]) el.names[i].setAttribute('aria-expanded', i === open ? 'true' : 'false'); });
+    if (mark) [].forEach.call(el.bodies[page].querySelectorAll('.cc-mark'), function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
     el.attn.setAttribute('aria-expanded', list ? 'true' : 'false'); el.slot.appendChild(list ? el.idle : el.bodies[page]);
     var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
   }
