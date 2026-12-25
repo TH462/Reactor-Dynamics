@@ -3696,7 +3696,7 @@
             /* the relief (2026-12-24): Continue left lit for hours, xenon cools the water, OUTPUT sinks under 96.5 and the tick goes off with every rod already
              * out. MEASURED dawdle_5, seed 42: 96.4 MW, bank 627, no way on. Step 5 has the boron line for this plant, so this step lets the player go there */
             { p: 'mwe_output', op: '>=', v: 97.5,
-              overtaken: { p: 'governor_valve_pct', op: '>=', v: 99, and: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }], live: true, label: 'the rods are near the top and the water is still too cool. Step 5 warms it with less boron' }, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 98 MW', wait_speed: 10,
+              overtaken: { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 95 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'GOVERNOR is at 100 % and OUTPUT is short of 98 MW: the water is too cool. Step 5 warms it' }, hl: ['Rod Speed — Normal', 'Withdraw', 'Insert'], press_expected: true, hl_watch: ['Generator Output', 'ΔREF', 'Reactor Power'], tick: 'OUTPUT 98 MW', wait_speed: 10,
               note: 'If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'OUTPUT 98 MW' }
           ]),
           press_expected: true, hl: ['Load Rate', 'Boron Target', 'Rod Speed — Normal', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },

@@ -819,4 +819,4 @@ concentration arrives about 45 plant-minutes later), and step 9's "BORON at or b
 
 ### Step 4, Continue left lit for hours, 2026-12-24 (lane/rc1)
 
-A tick now goes off when OUTPUT sinks again. MEASURED, route `dawdle_5` (110 plant-minutes on a lit Continue, seed 42): xenon cools the water, all rods are out at 627, OUTPUT reads 96.4 MW and step 4 had no way on. Its last check is relieved when the GOVERNOR is at 100 % with the rods at 619 or more; step 5 has the boron line for that plant, and the leg completes. Injection `raise_no_relief_4`.
+A tick now goes off when OUTPUT sinks again. MEASURED, route `dawdle_5` (110 plant-minutes on a lit Continue, seed 42): xenon cools the water, all rods are out at 627, OUTPUT reads 96.4 MW and step 4 had no way on. Its last check is relieved when the GOVERNOR is at 100 % and OUTPUT reads 95 MW or more, or the rods stand at 619 or more; step 5 warms the plant, and the leg completes. The tick passes to the relief without a gap, so Continue stays lit (route `pause_5`: step 5 went dark after 44 plant-minutes before). Injection `raise_no_relief_4`.
