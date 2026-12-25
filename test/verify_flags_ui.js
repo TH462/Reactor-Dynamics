@@ -1933,14 +1933,14 @@ function pinChannel(ch) {
   /* AN OLDER RELEASE'S SAVE IS STILL OFFERED AND LOADS (coordinator 2026-10-01): restamp the
    * stored save with another release, then reload without letting pagehide overwrite it. */
   await p4.evaluate(function () {
-    var a = JSON.parse(localStorage.getItem('rd_autosave')); a.release = 'Alpha 0.0.1-old';
+    var a = JSON.parse(localStorage.getItem('rd_autosave')); a.release = 'Alpha 1.11.2';
     localStorage.setItem('rd_autosave', JSON.stringify(a));
     window.addEventListener('pagehide', function () { localStorage.setItem('rd_autosave', JSON.stringify(a)); });
   });
   await p4.reload();
   await p4.waitForSelector('#mainMenuBtn');
   ck('#816: a save from an OLDER release is still offered',
-    (await p4.evaluate(function () { return (JSON.parse(localStorage.getItem('rd_autosave')) || {}).release; })) === 'Alpha 0.0.1-old' &&
+    (await p4.evaluate(function () { return (JSON.parse(localStorage.getItem('rd_autosave')) || {}).release; })) === 'Alpha 1.11.2' &&
     /Continue/.test((await sh(p4)).cont));
   await p4.click('#mpStart [data-mcontinue]');
   var r4 = await p4.evaluate(function () {

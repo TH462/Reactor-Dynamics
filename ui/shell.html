@@ -224,14 +224,14 @@
         <div class="sim-top">
           <div class="brand">
             <a class="logo" href="../index.html" title="Back to the Reactor Dynamics home page">Reactor<span class="a">⚛️</span>Dynamics</a>
-            <span class="logo-ver mono" id="logoVer" title="Release version — see the changelog"></span>
+            <span class="logo-ver mono" id="logoVer" title="Version. Open the changelog"></span>
             <span class="logo-test" title="This is the unstable test build, not the released simulator. The stable version is at reactordynamics.com.">TEST BUILD</span>
           </div>
         </div>
         <!-- THE TOOLS ON ONE LINE (OWNER, 2026-09-08, #660: "Manual, Help, Feedback, settings should be on one line above the speed controls."); under the logo, below the speed controls, since 2026-12-23. -->
         <div class="sim-row sim-tools">
           <button class="btn" id="manualBtn" data-scanner-hint="Operator's Manual — reference (controls, indications, setpoints, normal values) and engine-validated procedures for the selected plant."
-              data-scanner-detail="The manual set is written in commercial operator-manual format: general description, controls and indications, normal and emergency procedures, alarm response, setpoints and a glossary. Its procedures are replayed against the engine by the test suite, so the steps match the plant you are operating.">Manual</button>
+              data-scanner-detail="Eight chapters: a first ten minutes, the board, how the plant works, running it, alarms and failures, Three Mile Island and reference tables. Its procedures are replayed against the engine by the test suite, so the steps match the plant you are operating.">Manual</button>
           <button class="btn text-btn" id="helpBtn" title="How this control room works" data-scanner-hint="Help — a short guide to the board, the right-hand panels, and where to learn next.">Help</button>
           <!-- Feedback in one action (#438, spec §10). The moment someone wants to report is
                the moment the board does something unexpected — they will not go hunting
@@ -469,7 +469,7 @@
               data-scanner-detail="The same bundle ships everywhere; a release channel decides what it offers. Preview content is finished in the build but not yet played end to end by the author, so the public site shows a coming-soon panel in its place.">
               <span class="k">Features</span><button class="btn" id="featureBtn">Features…</button></div>
             <div class="g-section-title" style="margin-top:12px">About</div>
-            <div class="set-row" data-scanner-hint="About — the alpha disclaimer, the software licence, and what changed in each release. Works offline in the portable build too."
+            <div class="set-row" data-scanner-hint="About — the disclaimer, the software licence, and what changed in each version. Works offline in the portable build too."
               data-scanner-detail="These open in-app popups packed from the site pages (legal.html, changelog.html). A single-file download has no sibling site pages, so the text ships inside the control room (#259).">
               <span class="set-about-btns">
                 <button class="btn" type="button" data-site-doc="disclaimer">Disclaimer</button>
@@ -860,7 +860,7 @@
        engine it replaced was deleted on 2026-12-11. RBMK/BWR do
        not load here since #514 — see the note at their old slot below. -->
   <script src="../site/version.js"></script>  <!-- deploy stamp; feedback reports carry it -->
-  <script src="../site/release.js"></script>  <!-- player-facing Alpha X.Y.Z, shown by the logo -->
+  <script src="../site/release.js"></script>  <!-- player-facing X.Y.Z, shown by the logo -->
   <script src="../site/channel.js"></script>  <!-- release channel: public | preview | dev -->
   <script src="../site/flags.js"></script>    <!-- feature flags: what this channel OFFERS (#241) -->
   <!-- Usage data. The endpoint file is GENERATED at deploy and is empty in the repo, so a

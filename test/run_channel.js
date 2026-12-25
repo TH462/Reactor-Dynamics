@@ -168,8 +168,8 @@ check('REGRESSION', 'why "dev" was the dangerous fallback',
 // The SHA has to survive too — it is what a bug report quotes to name its build.
 check('REGRESSION', 'the build keeps its identity on Cloudflare',
   'version label = ' + JSON.stringify(cf.label),
-  /^alpha · [0-9a-f]{7}$/.test(cf.label)
-    ? 'CF_PAGES_COMMIT_SHA, 7 chars — "alpha · dev" is the unstamped failure'
+  /^[0-9a-f]{7}$/.test(cf.label)
+    ? 'CF_PAGES_COMMIT_SHA, 7 chars — "dev" is the unstamped failure'
     : null);
 
 // ---------------------------------------------------------------- C. robots follows the channel

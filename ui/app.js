@@ -15301,20 +15301,14 @@
     buildStatusBar(); buildViewSwitcher(); buildViews();
   }
 
-  /* The whole version where the row has room for it, else without its first word: beside TEST BUILD a wide font left it 14 px short
-   * (MEASURED 2026-12-23 in Verdana, 1250 to 1400 px windows). The hover always has all of it. */
-  function fitVersion() {
-    var e = $('logoVer'), full = window.RD_RELEASE || ''; if (!e) return;
-    if (e.textContent !== full) e.textContent = full;
-    if (e.scrollWidth > e.clientWidth) e.textContent = full.replace(/^\w+ (?=\d)/, '');
-    e.title = full + (full ? '. ' : '') + 'Open the changelog';
-  }
   // ============================================================ init
   function init() {
     // Release version by the logo (site/release.js). Stays blank if the file is
     // missing rather than printing a placeholder that could go stale unnoticed.
-    fitVersion();
-    if ($('logoVer') && typeof ResizeObserver !== 'undefined') new ResizeObserver(fitVersion).observe($('logoVer').parentNode);
+    if ($('logoVer') && window.RD_RELEASE) {
+      $('logoVer').textContent = window.RD_RELEASE;
+      $('logoVer').title = window.RD_RELEASE + '. Open the changelog';
+    }
     ui.series = Object.assign({}, PROFILES.pwr.defaultSeries);
     ui.seriesSide = {};                    // sides follow the selections they refine (#454)
     service = new RD.SimulationService({ seed: 0x1234 });

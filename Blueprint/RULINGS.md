@@ -319,6 +319,11 @@ and a quote.
 - **Alpha, and the update-tracking page.** *(OWNER DIRECTIVE, 2026-08-04: "The next release will
   take the program out of pre-Alpha and into Alpha and bring back the update tracking page. Update
   tracking summaries/lists should be concise.")*
+- **Out of alpha with 1.12.0: the name is plain `X.Y.Z`.** *(OWNER DIRECTIVE, 2026-12-24: "Also, I
+  think v1.12 should take it out of alpha and into release. We don't need to say release just remove
+  the alpha stuff")* — supersedes "only after audit #831 closes" of 2026-12-09, and keeps that day's
+  numbering *(OWNER, 2026-12-09: "Keep the version numbering as we have it now and just drop the
+  alpha stuff")*. What shipped up to `Alpha 1.11.2` keeps its name: entries, seals, tags.
 - **A release is not done until a Production deployment exists.** *(OWNER, 2026-08-04: "Let's fix
   the gap and release.")*
 - **Version and changelog ticked at the first push to `develop` after a release.** *(OWNER

@@ -199,7 +199,7 @@ revision number advances only at a release** (owner, 2026-08-06): read the top r
 
 **Layers** — engines PWR/RBMK/BWR, control (M4), service (M5, with rewind), instructor (M6), test
 runner (M7) built; the PWR models a Mode 5 initial condition and the full Mode 5 ↔ Mode 1
-transition on integrated physics; UI (M8) is a functional alpha, PWR only.
+transition on integrated physics; UI (M8) is functional, PWR only.
 
 **Recent themes** — max 5 bullets, newest first, ~80 words each; adding one evicts the oldest
 (rescue its trap to the standing list first). Full entries: `Diagnostic/TUNING_LOG.md`.
@@ -352,15 +352,15 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   skill `issue-workflow`.
 - Commit ongoing work on `develop`, never straight to `main`; `main` is protected and a release is
   a PR (#196). Fast-forward `develop` to `main` after a release.
-- **Website changelog & version numbers**: `Alpha X.Y.Z` = Platform.Feature.Refinement; Y only
-  for something you could list on the Roadmap, Z for everything else however visible (owner,
-  2026-07-31). Bump at the first push to `develop` after a release, not at the merge to `main`;
-  the pending version wears `-rc<N>`, digits required (never relax `run_release` to quiet a red,
-  #611), N bumped on every push to `develop` that changes the sim, later pushes extend the one
-  entry, and a website-only change gets no bump (owner, 2026-09-03; 2026-08-06); the
-  `changelog.html` entry is facts only, one short clear bullet per change, biggest features first
-  and small fixes last, no bullet cap, simulator changes only, no flag-gated features (owner,
-  2026-08-04; 2026-08-06; 2026-09-03; 2026-12-16).
+- **Website changelog & version numbers**: plain `X.Y.Z` = Platform.Feature.Refinement, no "Alpha"
+  from 1.12.0 (owner, 2026-12-24); Y only for something you could list on the Roadmap, Z for
+  everything else however visible (owner, 2026-07-31). Bump at the first push to `develop` after a
+  release, not at the merge to `main`; the pending version wears `-rc<N>`, digits required (never
+  relax `run_release`, #611), N bumped on every push to `develop` that changes the sim, later
+  pushes extend the one entry, and a website-only change gets no bump (owner, 2026-09-03;
+  2026-08-06); the `changelog.html` entry is facts only, one short clear bullet per change,
+  biggest features first and small fixes last, no bullet cap, simulator changes only, no
+  flag-gated features (owner, 2026-08-04; 2026-08-06; 2026-09-03; 2026-12-16).
   `run_release.js` gates the agreement, not the digit. Procedure: skill `version-changelog`.
 
 ## Code conventions

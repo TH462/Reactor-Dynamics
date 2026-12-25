@@ -109,8 +109,7 @@ function page(o) {
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="../index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build, a work in progress.">ALPHA</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as. See the Changelog."></span>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
     <nav class="site-nav" aria-label="Site">
       <a href="./index.html" aria-current="page">Manual</a>
