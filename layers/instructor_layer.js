@@ -418,6 +418,8 @@
     /* Least squares over the TRAILING window -> { a, b, x0 } for y = a + b·x. */
     function fit(points) {
       if (!points || points.length < 2) return null;
+      /* Plot point pressed again at one rod position is one place on the line, not two: three presses at one position left the fit no line at all, and step 10 no prediction (2026-12-24) */
+      points = points.filter(function (p, i) { return !points.slice(i + 1).some(function (q) { return Math.abs(q.x - p.x) < 1e-9; }); }); if (points.length < 2) return null;
       var pts = points.slice(Math.max(0, points.length - FIT_WINDOW));
       var n = pts.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
       pts.forEach(function (p) { sx += p.x; sy += p.y; sxx += p.x * p.x; sxy += p.x * p.y; });
@@ -3132,7 +3134,8 @@
       /* ...UNLESS THE ROW AUTHORS `latch: true` (2026-09-23 layman playtest S-1): then it is a
        * "you got here" claim like `>`, and the HOLD it would have re-asserted must live in a
        * later row of the same ordered step (`run_checklist_pwr2` §2ak gates that pairing). */
-      var holds = !!(en && !en.latch && (en.op === '~' || (BAG_OPS[en.op] && en.op !== 'moves')));   /* `moves` LATCHES (gradeMoves) */
+      var now = !!(en && en.now);   /* TRUE NOW, NOT ONCE (2026-12-24, play-test of rc36: boron back at 875 ppm under a tick that said 880): what the player sets, or a level that has to stand. RD.CKL_NOW, ui/manual_procedures.js */
+      var holds = !!(en && !en.latch && (now || en.op === '~' || (BAG_OPS[en.op] && en.op !== 'moves')));   /* `moves` LATCHES (gradeMoves) */
       /* THE PLAYER'S OWN CASUALTY (#773/#788) — recomputed here every tick for EVERY row,
        * met or not, so that clearing the failure takes the relief away again. It is kept
        * OUT of `ax.met` on purpose: `met` is a latch, and a latched void would survive the
@@ -3151,7 +3154,7 @@
           /* A TICKED BAND LETS GO AT ITS OWN WIDER EDGE (`release_tol`, #969, `pwr_startup` 11b): it ticks on `tol` and, once met, un-ticks only
            * outside `release_tol`. Per row, not general: a wider release on every `~` row would certify a plant that is leaving (#683). The
            * row's other conjuncts still bite, so a rod move un-ticks a `still_s` row whatever the reading. Mirrored in test/procedures_harness.js. */
-          g = this._grade(snapshot, ax.met && en.release_tol > en.tol ? { p: en.p, op: en.op, v: en.v, tol: en.release_tol } : en);
+          g = this._grade(snapshot, ax.met && en.release_tol > en.tol ? { p: en.p, op: en.op, v: en.v, tol: en.release_tol } : now && ax.met && en.release != null ? { p: en.p, op: en.op, v: en.release } : en);
         }
         if (en.below_1m != null) {         /* 9a's "3 short of the 1/M prediction" */
           InstructorLayer.applyBelow1m(g, this._oneOverMPredSteps(snapshot), en);
@@ -3207,7 +3210,7 @@
          * hysteresis (gradeSteady) and `stopped` reads an exact control. */
         var t_ = snapshot && snapshot.metadata ? snapshot.metadata.sim_time : null;
         if (g.met) { ax.miss = 0; ax.missT = null; }
-        else if (ax.met && ax.bandHeld && holds && en.op === '~') {
+        else if (ax.met && ax.bandHeld && holds && (now || en.op === '~')) {
           ax.miss = (ax.miss || 0) + 1;
           if (ax.missT == null) ax.missT = t_;
         }
@@ -3215,7 +3218,8 @@
          * press in handleCommand before the gauge agrees (cooldown 6, SPRAY at 50 %, flow still
          * ramping), and the debounce would draw that press as a 0.4 s tick. */
         if (ax.streak >= ACC_STABLE_N && !blocked) { ax.met = true; ax.bandHeld = true; }
-        else if (holds && !(en.op === '~' && ax.met && ax.bandHeld && ax.miss < ACC_STABLE_N &&
+        else if (now && g.met && ax.met) { ax.bandHeld = true; }   // a press just credited, or a tick from an older save: the board agrees, so it stands
+        else if (holds && !((now || en.op === '~') && ax.met && ax.bandHeld && ax.miss < ACC_STABLE_N &&
                             !(t_ != null && ax.missT != null && t_ - ax.missT >= BAND_RELEASE_S))) {
           ax.met = false; ax.bandHeld = false;  // left the band — the check-off comes back off
         }
@@ -3229,10 +3233,9 @@
         if (ax.streak >= ACC_STABLE_N) ax.met = true;
       }
       /* "LOWERED BY" (`drop: { p, by }`): the number must stand that far below what it read when the step opened. A press of the box alone ticked Hold Power 1 when the boron was RAISED */
-      if (en && en.drop && !ax.met) {
-        var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv;   // saved (`accs_open`)
-         
-          ax.streak = dv <= ax.open - en.drop.by + 0.5 ? ax.streak + 1 : 0; if (ax.streak >= ACC_STABLE_N && !blocked) ax.met = true; }
+      if (en && en.drop && (!ax.met || now)) {
+        var dv = readParam(snapshot, en.drop.p).value; if (typeof dv === 'number') { if (ax.open == null) ax.open = dv + (ax.met ? en.drop.by : 0);   // saved (`accs_open`); ticked with no start value (an older save): the reading at the load counts as lowered, so the tick stands until the number is raised
+          ax.streak = dv <= ax.open - en.drop.by + 0.5 ? ax.streak + 1 : 0; if (ax.streak >= ACC_STABLE_N && !blocked) ax.met = true; else if (now && !ax.streak) ax.met = false; }
       }
       /* A ROW-LEVEL `overtaken` (#670 relations plan, raise power 4, 2026-10-15) — `{p, op, v, or?,
        * label}` on an `accs` entry: the plant condition under which THIS ROW no longer applies while
