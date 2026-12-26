@@ -126,7 +126,7 @@ const look = () => {
     list: [...document.querySelectorAll('.lsn-list li')].map(e => e.textContent), dimming: !!q('.pwr-board-stage.bd-dimming') };
 };
 
-const SHELL = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1';
+const SHELL = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1&lesson1=1';   // the old lesson's own door: no menu offers it since 2026-12-25
 async function play(b, W, H, keys) {
   const at = ' at ' + W + 'x' + H, p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
   p.on('pageerror', e => errs.push(e.message));
