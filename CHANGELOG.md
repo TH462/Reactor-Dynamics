@@ -32,6 +32,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Added — an "Expected alarms" section in the walkthrough steps (2026-12-26)
 
+- **A shut steam dump is no longer yellow during a heatup.** Below normal temperature with the reactor shut down, closed is right, so the button is white and leaves "Needs attention".
 - **A step that raises alarms lists them between Checks and Continue**: the name as the alarm list has it, when, and why it is normal; "possible" when it comes in some runs only, "On" while it is on. The alarm list marks the same alarms "Expected".
 - Steps carry one `alarms` list in place of `alarm`, `expect_alarms` and `predicts_alarms`. The clock drops for the same alarms as before, but for the two below.
 - Alarms that come together for one reason share one line, then a row for each name.

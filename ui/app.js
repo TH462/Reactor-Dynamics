@@ -6557,7 +6557,7 @@
     }).join('') + '</ol>' + (band ? '' : rules);
   }
   /* THE SECTION "EXPECTED ALARMS" (owner, 2026-12-26: "a standardized clear, dedicated, expected alarm section for steps"): the same in every step that
-   * has any, between Checks and "More information", never folded. The name is the alarm list's own. An alarm that is on gets light gray and the word "On",
+   * has any, between Checks and the Rewind step / Continue row, never folded. The name is the alarm list's own. An alarm that is on gets light gray and the word "On",
    * not an alarm colour: it is not trouble. "On" keeps its room while the alarm is off, so nothing moves when it comes. */
   var cklAlarmRows = { key: '', ids: {} };   // the `if_on` alarms this step has drawn: once drawn, a line stays to the end of the step
   function cklAlarmsOn(st, s) {

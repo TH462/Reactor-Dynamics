@@ -814,6 +814,10 @@
    * should not be. No scenario exceptions: ECCS STOP is red in Three Mile Island too. ONE CELL = ONE ENTRY BELOW, edit here.
    * byMode(hot, cooling, cold): hot = Modes 1-3, cooling = Mode 4, cold = Mode 5. A lit button not listed is green.
    * buttonWarn (a caution the button already carried) is this same yellow and outranks the table. */
+  /* A STEAM DUMP THAT IS SHUT: white when that is right, off and right to be (2026-12-26, the owner's rule of 2026-12-22). It is while the plant is below its
+   * normal temperature (the Low Coolant Temperature alarm's own number) with the reactor shut down: a heatup keeps its heat. It is not, whatever the temperature,
+   * with the valve still open, with steam above the pressure this dump is set to hold (a cooldown set to 120 psi needs it open), or near the safety valves. */
+  function shutRight(id) { return function (c) { return c[id + 'Open'] ? 'y' : c.cold || (c.belowTemp && !c.making && !c.sgNear && !c[id + 'Wants']) ? 'w' : 'y'; }; }
   function byMode(hot, cooling, cold) { return function (c) { return c.hot ? hot : c.cold ? cold : cooling; }; }
   var BUTTON_FIT = {
     imrldz0wqds: function (c) { return c.siCalled ? 'r' : c.cold ? 'w' : 'y'; },                    // ECCS STOP
@@ -829,8 +833,8 @@
     imrsgjwq1q0: function (c) { return c.atPower ? 'r' : 'w'; },                                    // SG FEED OFF
     imro900yzeq: 'y', imro901sddd: byMode('y', 'y', 'w'),                                          // SPRAY MANUAL, OFF
     imro96ei9hd: function (c) { return !c.hot && c.htrIdle ? 'g' : 'y'; }, imro96h8lip: byMode('y', 'y', 'w'),                        // HEATER MANUAL (green near the 8.9 % the cold plants boot in, paying the heat loss, #865; more climbs to the relief setpoint), OFF
-    imrppquqg16: 'y', imrppqxggbj: byMode('y', 'y', 'w'),                                          // STEAM DUMP MAN, CLOSE
-    bdAdvMan: 'y', bdAdvClose: byMode('y', 'y', 'w'),                                              // ATMOS DUMP MAN, CLOSE
+    imrppquqg16: 'y', imrppqxggbj: shutRight('dump'),                                              // STEAM DUMP MAN, CLOSE
+    bdAdvMan: 'y', bdAdvClose: shutRight('adv'),                                                   // ATMOS DUMP MAN, CLOSE
     imro8lddxi: 'w', imro8len0oi: 'w',                                                             // TURBINE TRIP, UNLOAD
     imrqp6avzkw: 'w',                                                                              // BORON STOP (no dose running)
     imrpk8169ds: 'w', imrpk8grvcz: 'w', imrpk8kjsjs: 'w'                                           // ROD SPEED: a plain highlight
@@ -856,6 +860,12 @@
     var o = {};
     o.hot = band('hot', i.tavg, FIT_F(350), FIT_F(345));          // Mode 3 at 350 F (176.7 C), 5 F deadband
     o.cold = !o.hot && band('cold', i.tavg, FIT_F(200), FIT_F(205));   // Mode 5 at 200 F (93.3 C)
+    var al = (RD.PWR_PROTECTION || {}).alarms || [], sp = function (id, d) { var a = al.filter(function (x) { return x.id === id; })[0]; return a ? a.setpoint : d; }, nt = sp('low_tavg', 278.0), hi = sp('sg_press_high', 7.33);
+    o.belowTemp = band('belowTemp', i.tavg, nt, nt + 2.8);        // 532 F (278 C), 5 F deadband
+    o.making = i.rps_scrammed !== true && band('making', i.power_range, 1, 0.5);
+    o.sgNear = band('sgNear', i.steam_pressure, hi, hi - 0.14);   // the Steam Generator Pressure High alarm, 20 psi deadband
+    o.dumpOpen = band('dumpOpen', i.steam_dump_valve, 2, 0.5); o.advOpen = band('advOpen', i.adv_valve, 2, 0.5);
+    o.dumpWants = band('dumpWants', i.steam_pressure - c.steam_dump_setpoint, 0.07, 0); o.advWants = band('advWants', i.steam_pressure - c.adv_setpoint, 0.07, 0);
     o.htrIdle = band('htrIdle', c.heater_power_pct, 12, 15);   // the cold lineup's heat, and no more
     o.atPower = i.rps_scrammed !== true && band('atPower', i.power_range, 5, 3);   // Mode 1 above 5 %
     /* safety injection called for: its latch, or a reading past its actuation setpoint with that signal not blocked. The

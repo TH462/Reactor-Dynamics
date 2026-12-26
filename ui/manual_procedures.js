@@ -85,7 +85,7 @@
  *           verification — that is the defect the ruling exists to remove.
  *   alarms  OPTIONAL array of { id, why, when, own, maybe, if_on, keeps_speed } — THE ALARMS THAT ARE NORMAL IN THIS STEP (owner, 2026-12-26:
  *           "Do we have a standardized clear, dedicated, expected alarm section for steps?"). The one list behind three things: the
- *           card's section "Expected alarms" (between Checks and "More information"), the word "Expected" on the line in the alarm
+ *           card's section "Expected alarms" (between Checks and the Rewind step / Continue row), the word "Expected" on the line in the alarm
  *           list (`cklPredictedAlarms`, ui/app.js), and, for the entries that say so, the fast-forward rule.
  *           id      the alarm's id. Its NAME is never typed: RD.CklShort.alarmName takes it from the alarm definitions.
  *           why     why it is normal, in plain words; it may also say when the alarm goes out.

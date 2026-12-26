@@ -39,7 +39,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - Pressurizer Level Above Program lights in Heatup 10 near 400 °F (204 °C) on every ride; the text said "may".
 - **Four "possible" alarms came on no ride; the condition was then tried on the plant, and they went.** Low Subcooling Margin at 128 °F (53 °C) needs 15 psi (0.10 MPa), not the 25 the text said, after more than an hour of full spray. Cooldown Rate High and Pressurizer Pressure Low (Shutdown 3; the first also in Cooldown 1): a trip from 12 or 28 % power lights neither, one from 47 % lights both within 16 s. Their `keeps_speed` marks went with them.
 - **A flex list that grows takes half the free room, also when it is one line.** "Needs attention" was `flex: 1 0 auto` beside a card with the same grow factor, so the card scrolled over an empty half panel.
-- Open: "Steam dump: close" stands in "Needs attention" from Mode 4 to Heatup 12, where the walkthrough wants it closed. The button-color table paints CLOSE yellow in Modes 1 to 4 (`BUTTON_FIT`, imrppqxggbj).
+- Settled: "Steam dump: close" stood in "Needs attention" from Mode 4 to Heatup 12, where closed is right. CLOSE of both dumps is white below 532 °F (278 °C) with the reactor shut down. It stays yellow with steam above that dump's own setting, so a cooldown set to 120 psi (0.83 MPa) with the dump shut still shows it (MEASURED at 525, 480, 420 and 360 °F).
 
 ## Session log — 2026-12-26-develop-j (lane/v112learn: "More information")
 
