@@ -328,7 +328,7 @@
       if (!tiles[r[0]]) return;
       var g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'polyline'), c = document.createElementNS(NS, 'circle'), e = r[3][r[3].length - 1];
       g.setAttribute('data-of', r[0]); g.setAttribute('data-on', r[1]); if (r[2]) g.setAttribute('data-on-role', r[2]);
-      l.setAttribute('points', r[3].map(function (p) { return p.join(','); }).join(' '));
+      l.setAttribute('points', window.StdPipe.pointsAttr(r[3]));
       c.setAttribute('cx', e[0]); c.setAttribute('cy', e[1]);
       g.appendChild(l); g.appendChild(c); leadSvg.appendChild(g);
     });
