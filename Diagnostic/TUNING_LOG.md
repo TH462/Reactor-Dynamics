@@ -29,6 +29,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-c (lane/answers: #829, #876)
+
+- **#829: P-4 is the breakers, not the trip latch.** `tripBreakersShut` in `pwr2_shell.js` refuses the safety injection reset while a failure to scram holds the breakers shut and a bank is out. WTSM 12.3.2.3 (ML11223A310): the reset needs "the P4 contact being closed by the reactor trip". Declared: with both banks in, the crew has opened the breakers locally (Ginna's procedures, ML023390115 step 25, "Dispatch AO to locally open reactor trip breakers"); the board has no such control.
+- **Two other readers still take the latch for open breakers** and were left: the turbine trip on a reactor trip (`pwr2_engine.js`, WAT 05: it "comes from the P-4 contact") and the low-Tavg feedwater isolation with its aux feed start (`pwr2_protection.js`, `fwi_lo_tavg`), whose refusal text also says the breakers are open.
+
 ## Session log — 2026-12-26-develop-b
 
 **1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**

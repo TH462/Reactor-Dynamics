@@ -1559,6 +1559,30 @@ function runSuite(SH, rec, quiet, only) {
        eS.getActiveFailures().indexOf('failure_to_scram') !== -1,
        'power ' + tsS.power_pct.toFixed(1) + ' % with the trip annunciated — the ATWS');
 
+    /* #829 (OWNER RULING 2026-12-26: "829: yes") — P-4 IS THE BREAKERS, NOT THE TRIP LATCH. A leak and a
+     * failure to scram: past the 60 s relay the latch stands but the breakers are shut, so ECCS STOP is
+     * refused and says what to do. Both ways out are ridden: ROD MG puts the rods in; clearing the
+     * failure drops them. */
+    [['trip_rod_mg', { action: 'trip_rod_mg' }], ['clear_failure', { action: 'clear_failure', failure_id: 'failure_to_scram' }]].forEach(function (way) {
+      var eJ = new SH.PWR2Engine({}), msg = null, back = null;
+      eJ.applyCommand({ action: 'inject_failure', failure_id: 'failure_to_scram' });
+      eJ.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.4 });
+      for (i = 0; i < 12000 && !(eJ.eng.pt.si && eJ.eng.pt.si_t > 61); i++) eJ.step(0.02);
+      var up = eJ.eng.rodSteps > 1 && eJ.eng.sdSteps > 1 && eJ.eng.pt.reactor_trip === true && eJ.eng.pt.si_t > 61;
+      try { eJ.applyCommand({ action: 'set_hpi', active: false }); } catch (xj) { msg = xj.message; }
+      var held = eJ.eng.pt.si === true && eJ.eng.ec.hhsiRunning === true && eJ.eng.ec.lhsiRunning === true;
+      eJ.applyCommand(way[1]);
+      for (i = 0; i < 250; i++) eJ.step(0.02);
+      var inNow = eJ.eng.rodSteps <= 0.5 && eJ.eng.sdSteps <= 0.5;
+      try { eJ.applyCommand({ action: 'set_hpi', active: false }); } catch (xk) { back = xk.message; }
+      eJ.step(0.02);
+      ck('#829: failure to scram, breakers shut: ECCS STOP is refused past the relay, names the breakers and ROD MG, and SI and both pumps stand (' + way[0] + ')',
+         up && held && msg !== null && /trip breakers are still closed/.test(msg) && /ROD MG/.test(msg), msg || 'ACCEPTED');
+      ck('#829: ...and once ' + way[0] + ' has put both banks in, the same press resets SI and stops both pumps',
+         inNow && back === null && eJ.eng.pt.si === false && eJ.eng.ec.hhsiRunning === false && eJ.eng.ec.lhsiRunning === false,
+         'rods ' + eJ.eng.rodSteps.toFixed(1) + '/' + eJ.eng.sdSteps.toFixed(1) + ', ' + (back || 'accepted'));
+    });
+
     /* failed_pzr_heaters — dead elements under a standing demand */
     var eH = new SH.PWR2Engine({});
     for (i = 0; i < 100; i++) eH.step(0.02);
@@ -3718,6 +3742,11 @@ var MUTATIONS = [
   ['the retired vacuum_decay verb drops its severity',
    "      var v = (c && typeof c === 'object') ? (c.severity !== undefined ? c.severity : 1.0)",
    "      var v = (c && typeof c === 'object') ? 1.0", { grp: 'V' }],
+  ['the trip latch alone passes for P-4 again: SI resets with the breakers shut (#829)',
+   '      if (tripBreakersShut(e)) {', '      if (false) {', { grp: 'G' }],
+  ['the SI reset stays refused with the rods in: no way out of a failure to scram (#829)',
+   'return e.scramBlocked === true && !(e.rodSteps <= 0.5 && e.sdSteps <= 0.5);',
+   'return e.scramBlocked === true;', { grp: 'G' }],
   ['set_adv swallows an unknown mode again (#875)',
    "      if (c.mode === 'auto' || c.mode === 'closed') {\n        e._advMode",
    "      if (c.mode !== undefined) {\n        e._advMode", { grp: 'M' }],
