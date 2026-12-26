@@ -151,7 +151,7 @@ At its highest it held the reactor back by a further 2,100 pcm. A pcm is a unit 
 
 If pressure falls far enough, **Subcooling** reaches 0 and the coolant boils. Steam in the loop pushes water up into the pressurizer. The level rises while the plant loses water.
 
-**Do this.** At full power, start **PORV Stuck Open** on the **Inject Failure** tab. On the Emergency tab, press **OPEN** beside **Relief valve**, then **CLOSE** a few seconds later. The valve does not close. Emergency injection starts after about 3 minutes. At 5½ minutes, press **STOP** under **Safety injection**.
+**Do this.** At full power, start **PORV Stuck Open** on the **Inject Failure** tab. On the Emergency tab, press **OPEN** beside **Relief valve**, then **CLOSE** a few seconds later. The valve does not close. Safety injection starts after about 3 minutes. At 5½ minutes, press **STOP** under **Safety injection**.
 
 | Time | **Subcooling** | **Pressurizer level** | Water really in the loop |
 |---|---|---|---|
@@ -164,7 +164,7 @@ With injection left running, the water never fell below 98 %, and the margin ret
 
 Do not leave the valve on **OPEN**. It then opens much further, and the plant loses water about four times as fast: 16 % was left after 1 hour. The margin was 0 within 2 minutes, and it stayed at 0 with injection running.
 
-The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave emergency injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
+The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave safety injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
 
 ## 4.3 How the gauges work
 <!-- was 03 §16.0 -->
@@ -189,7 +189,7 @@ Two readings need special care:
 |---|---|
 | **Pressurizer level** | **Subcooling**, **Primary pressure**, and **Charging** against **Letdown** |
 | **Coolant temp** | The hot and cold pipe readings, and steam pressure |
-| **Relief valve** | **Relief pipe** and **Relief tank** |
+| **Relief valve** | **Relief pipe** and **Relief tank**, with the Emergency tab open |
 | **Steam gen. level** | **Steam flow** against **Feed flow** |
 | **Reactor power** | **Output** and **Core temperature rise** |
 

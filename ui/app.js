@@ -3991,7 +3991,7 @@
   }
   var IDLE_INSTR_HTML =
     '<div class="instr-idle">' +
-    '<p class="instr-idle-lead">Free play — you operate the plant. This panel is your coach and walkthrough host.</p>' +
+    '<p class="instr-idle-lead">Free play: you operate the plant. The Instructor explains what happens and runs the walkthroughs.</p>' +
     '<ol class="instr-idle-list">' +
     /* F11 IS THE FIRST LINE *(OWNER DIRECTIVE, 2026-08-11: "I would like the helpful hints
      * list that shows in the instructor during free play to mention F11 makes the screen
@@ -4001,7 +4001,7 @@
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
     '<li><b>Tabs</b> of the control panel hold the controls. Click a tab, press its first letter, or click a part of the plant diagram.</li>' +
-    '<li><b>System Scanner</b> (the line under the board) — hover anything for what it is.</li>' +
+    '<li><b>System Scanner</b>: hover anything for what it is.</li>' +
     '<li><b>Walkthroughs</b> — guided procedures, one step at a time, that check themselves off the instruments (the bar above opens them).</li>' +
     '<li><b>Manual</b> — full operator reference and written procedures.</li>' +
     '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition, courses and reset.</li>' +
@@ -13906,37 +13906,37 @@
       title: 'The six readings to watch',
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
         '<b>Pressurizer level</b> and <b>Steam gen. level</b>. Each one draws the last three minutes under ' +
-        'the number. The number turns yellow when an alarm is near and red at a trip.</p>'
+        'the number. The number turns yellow at an alarm and red close to a trip.</p>'
     },
     {
       cards: true,   /* the tab board's own stops: tourSteps() leaves them out where that board is not drawn */
       sel: '.cc-panel',
       place: 'left',
       title: 'The control panel',
-      body: '<p>Every control is here. <b>SCRAM</b> at the top shuts the reactor down: press it twice. ' +
-        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it works gets an outline.</p>'
+      body: '<p>Every control is here. <b>SCRAM</b> shuts the reactor down: press it twice. ' +
+        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls gets an outline.</p>'
     },
     {
       cards: true,
       sel: '.cc-tabs',
       place: 'left',
       title: 'The tabs',
-      body: '<p>Each tab opens the controls of one part of the plant. The keys <b>R P I C S T E</b> open them too. ' +
+      body: '<p>Each tab opens the controls of one part of the plant, and the diagram then shows more readings of that part. The keys <b>R P I C S T E</b> open them too. ' +
         '<b>Emergency</b> repeats the controls most accidents need. A tab turns yellow or red when an alarm belongs to it.</p>'
     },
     {
       sel: '.alarm-panel',
       place: 'left',
       title: 'Alarms',
-      body: '<p>Active alarms stand here. Click one to acknowledge ' +
-        'it. An empty list is good news.</p>'
+      body: '<p>Active alarms are listed here. Click one to acknowledge ' +
+        'it.</p>'
     },
     {
       sel: '.strip-chart',
       place: 'top',
       title: 'Trends & rewind',
-      body: '<p>Multi-parameter strip chart. <b>Rewind</b> restores an earlier ' +
-        'plant state so you can try again — failure is not game over.</p>'
+      body: '<p>The chart draws the readings over time. <b>Rewind</b> takes the plant back to an ' +
+        'earlier moment, so you can try again.</p>'
     },
     {
       sel: '#toolsCard',
@@ -13964,15 +13964,15 @@
       sel: '#scannerPanel',
       place: 'top',
       title: 'System Scanner',
-      body: '<p>The line under the board. Hover anything and it says what that is; ' +
+      body: '<p>Hover anything and this line says what it is. ' +
         '<b>Click to expand</b> opens the detail and a link to the Manual.</p>'
     },
     {
       sel: '#playBtn',
       place: 'bottom',
       title: 'Press Play when ready',
-      body: '<p>Starts the clock. The pause overlay (and this tour) leave when you ' +
-        'run. Use <b>Help</b> anytime; open a <b>Walkthrough</b> to practice a procedure.</p>'
+      body: '<p>Starts the clock. The tour closes. ' +
+        'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>'
     }
   ];
   function tourSteps() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }); }

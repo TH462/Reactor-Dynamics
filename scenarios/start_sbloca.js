@@ -75,7 +75,7 @@
           // over 10 % at 1 h 31 min with the pumps off and never in 3 h with them on; the core stays covered either way. It is not all
           // gain: with them on the water bottoms at 68 % and not 54 %, and subcooling is back for good at 1 h 8 min (8.55).
           // The JPM's "[240 psi adverse CNMT]" variant has no threshold in the corpus, so the row keeps 210, UNVERIFIED.
-          ['1 min', 'Emergency tab: press OFF at Coolant pump.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure. The core stays covered either way here, but pressurizer level comes back only with the pumps off.',
+          ['1 min', 'Emergency tab: press OFF beside Coolant pump.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure. The core stays covered either way here, but pressurizer level comes back only with the pumps off.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }]] },   // due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
           // 5 min, was 10 (2026-12-23): at 10 min the 20 % break leaves the dumps 5 min of work, and they touch 2 % by luck (10:46-12:46).

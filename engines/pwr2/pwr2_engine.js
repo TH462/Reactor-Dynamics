@@ -1047,7 +1047,7 @@
       if (!moving) return;
       throw new Error('ROD DRIVE BLOCKED: the rod drive MG sets are tripped — the motor-generator ' +
         'sets that power the control rod drive mechanisms have no supply, so the rods cannot be ' +
-        'driven either way. Restore the MG sets (ROD MG on the Reactor tab) once both banks ' +
+        'driven either way. Restore the MG sets (RESTORE beside Rod drive power on the Reactor tab) once both banks ' +
         'are on the bottom.');
     }
     /* UNDER AN ATWS THE BREAKERS ARE SHUT, so the drive has power (see rodDrivePowered in the

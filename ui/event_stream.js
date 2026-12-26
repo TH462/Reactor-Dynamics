@@ -175,7 +175,7 @@
     set_rcp: function (c) { return ['Coolant pump', onOff(c.running)]; },
     set_hpi: function (c) { return ['Safety injection', c.active ? 'START' : 'STOP']; },
     set_afw: function (c) { return ['Auxiliary feed', c.auto || c.active ? 'AUTO' : 'STOP']; },   // the board's two buttons: {auto:true} and {active:false}
-    set_esf_auto: function (c) { return c.system === 'hpi' ? ['Safety injection', c.auto ? 'AUTO' : 'MANUAL'] : null; },
+    set_esf_auto: function (c) { return c.system === 'hpi' ? ['Safety injection', c.auto ? 'AUTO' : 'not AUTO'] : null; },
     set_afw_block: function (c) { return ['Auxiliary feed valve', openClose(c.open)]; },
     set_rhr: function (c) { return ['Cooldown system (RHR)', c.active ? 'ALIGN' : 'ISOLATE']; },
     set_rhr_hx: function (c) { return ['Cooler flow', Math.round(c.pct) + ' %', 'n']; },

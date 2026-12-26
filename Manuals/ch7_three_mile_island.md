@@ -19,7 +19,7 @@ The board had a lamp for that valve. It showed the signal sent to the valve, not
 
 The auxiliary feedwater pumps started, but two valves in their lines were shut. A repair tag hid one of the lamps that would have shown it. An operator found the valves at 8 minutes.
 
-At 2 minutes the pressure was low enough to start emergency injection, the pumps the board calls **Safety injection**. This was the right response, and it was automatic.
+At 2 minutes the pressure was low enough to start **Safety injection**, the pumps that put water back. This was the right response, and it was automatic.
 
 ### 7.1.2 Why they cut back the water
 <!-- was 08 §3.2 -->
@@ -64,9 +64,9 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Press STOP under Safety injection, 8 min.** This is the mistake. Before you press it, read three numbers together: **Pressurizer level** is 43 % and rising, **Primary pressure** is 1166 psi (8.04 MPa) and falling, **Subcooling** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 
-**Press OFF at Coolant pump, 1 h 13 min.** This stops the coolant pump. **Subcooling** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
+**Press OFF beside Coolant pump, 1 h 13 min.** This stops the coolant pump. **Subcooling** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
 
-**Close the block valve, 2 h 18 min.** **Relief valve** reads **CLOSED**. **Relief pipe** reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
+**Close the block valve, 2 h 18 min.** **Relief valve** reads **CLOSED**. **Relief pipe**, on the diagram while the Emergency tab is open, reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 
 **Press START under Safety injection, 3 h 20 min.** Only this covers the core again. It takes 23 minutes.
 
@@ -74,13 +74,13 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the block valve, about 7 h 30 min.** Hydrogen fills the top of the loop, so water cannot go round. The open valve lets the gas out to containment. It also lowers the pressure, so the injection pumps can push more water in.
 
-**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called the containment hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
+**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
 
 **Press AUTO under Heaters, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 
 **Press STOP under Safety injection, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 
-**Press ON at Coolant pump.** The water is no longer boiling, so the pump does not shake. If **Letdown** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
+**Press ON beside Coolant pump.** The water is no longer boiling, so the pump does not shake. If **Letdown** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
 
 ### 7.2.2 Now save the core
 

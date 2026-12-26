@@ -1124,7 +1124,7 @@
       else if (c.mode === 'closed') EN.command(e, 'dump_mode', 'off');
       else if (c.mode === 'open') {
         throw new Error('pwr2_shell: set_steam_dump "open" REFUSED — there is no full-open lever. ' +
-          'Select MANUAL and set the position (0-100 %) in the Dump setting box, or AUTO / CLOSED.');
+          'Press MAN and type the position (0 to 100 %) in Dump setting, or press AUTO or CLOSE.');
       }
       /* ...AND EVERYTHING ELSE USED TO FALL OFF THE END, silently accepted (#570) — the #506
        * dead-command class. Refuse by name. */

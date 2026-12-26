@@ -22,11 +22,11 @@ The board has three parts: a row of six readings across the top, the plant diagr
 | **Pressurizer level** | about 62 % | How full the pressurizer is |
 | **Steam gen. level** | 65 % | How much water the steam generator holds |
 
-The colored strip under each reading shows where it stands. Green is normal, yellow is close to an alarm and red is where the plant trips. A trip is an automatic shutdown.
+The number turns yellow at an alarm and red close to a trip. A trip is an automatic shutdown. The colored strip under the number shows how far away both are.
 
 ### 2.1.2 The control panel
 
-**SCRAM** is at the top, with the state of the reactor beside it. **Control rods** and **Load** are always in sight. The other controls are under seven tabs. Press the letter on your keyboard, or click the tab.
+**SCRAM** is at the top, with the state of the reactor beside it. **Control rods** and **Load** are always in sight. Beside the rod keys stand **Reactor power** and **ΔREF**. Below 5 % power, **Source range** or **Intermediate range** and **Startup rate** stand there instead. The other controls are under seven tabs. Press the letter on your keyboard, or click the tab.
 
 | Tab | Key | What is under it |
 |---|---|---|
@@ -38,11 +38,12 @@ The colored strip under each reading shows where it stands. Green is normal, yel
 | Turbine | T | **Turbine**, **Condenser** |
 | Emergency | E | The controls most accidents need, repeated from the other tabs |
 
-- **From the diagram.** Click a part of the plant to open its tab. The rest of the plant goes dim. Click a free place, or press the same letter, to close the tab.
-- **From a control.** Point at a control and the part it works gets an outline.
+- **From the diagram.** Click a part of the plant to open its tab. The rest of the plant goes dim. Click a free place to close the tab. Press the letter of the open tab to go back to the tab before it.
+- **More readings.** While a tab is open, the diagram shows more readings of that part. **Relief pipe** and **Relief tank**, for example, show with the Primary or the Emergency tab.
+- **From a control.** Point at a control and the part it controls gets an outline.
 - **Colored tabs.** A tab turns yellow or red when an alarm belongs to it.
 - **Scanner.** Point at anything. The line under the diagram says what it is. Click the line to see more.
-- **Number boxes.** Type a number and press Enter, or use the small arrows. A box for a hand setting works only when **MANUAL** or **MAN** is lit.
+- **Number boxes.** Type a number and press Enter, or use the small arrows. **Power by hand** and **Spray by hand** are gray while **AUTO** is lit, because the plant then sets the number. **Flow by hand** appears only when **MANUAL** is lit under **Charging**.
 - **OPEN and CLOSE.** A single button beside a valve names what a press will do. The word before it is the state.
 
 ### 2.1.3 AUTO and MANUAL
@@ -65,17 +66,11 @@ The color says whether the setting fits the plant at this moment. It can change 
 | Red | Off when it should not be | **STOP** under **Safety injection** when it is needed |
 | Orange, flashing | A safety signal started the system and still holds it | **AUTO** under **Safety injection** while it runs |
 
-Several colors depend on how hot the plant is. Hot is above 350 °F (176.7 °C). Cold is below 200 °F (93.3 °C).
-
-- Red with the plant hot: coolant pump **OFF** and **Auxiliary feed** **STOP**.
-- Red with the plant cold: **ISOLATE** under **Cooldown system (RHR)**.
-- Yellow until the plant is cold: **Spray**, **Heaters** and **Charging** **OFF**, and **Safety injection** **STOP**.
-
-**Charging** **OFF** turns red when the pressurizer level is too low. A yellow rod button means the bank is moving.
+Some colors depend on how hot the plant is. Coolant pump **OFF** and **Auxiliary feed** **STOP** are red above 350 °F (176.7 °C). Below 200 °F (93.3 °C), **ISOLATE** under **Cooldown system (RHR)** is red. **OFF** under **Spray**, **Heaters** and **Charging** and **STOP** under **Safety injection** are yellow until the plant is that cold. **Charging** **OFF** turns red when the pressurizer level is too low. A yellow rod button means the bank is moving.
 
 ### 2.1.5 Warnings before a control acts
 
-Three controls need two presses within 3 seconds: **SCRAM**, **ROD MG**, and **CLOSE** for the main steam valve. If you do not press again, nothing happens.
+Three controls need two presses within 3 seconds: **SCRAM**, **ROD MG TRIP**, and **CLOSE** beside **Main steam valve**. If you do not press again, nothing happens.
 
 Every other control acts on the first press. That includes the relief valve, its block valve, the turbine **TRIP** and the coolant pump **OFF**.
 
@@ -95,23 +90,11 @@ Position is counted in steps: 0 is fully in and 627 is fully out. At full power 
 
 ### 2.2.1 What you can do
 
-| To do this | Do this |
-|---|---|
-| Move the control bank one step | Click **WITHDRAW** or **INSERT** under **Control rods** |
-| Move it a longer way | Hold the button. The bank stops when you let go |
-| Choose the speed | Press **SLOW**, **MED** or **FAST** |
-| Move the shutdown bank | Click **WITHDRAW** or **INSERT** under **Shutdown rods** on the Reactor tab. One click sends it all the way |
-| Stop the reactor | Press **SCRAM** twice |
+One click on **WITHDRAW** or **INSERT** is one step. Hold the button for more. The bank stops when you let go. **Shutdown rods**, on the Reactor tab, go all the way on one click.
 
 ### 2.2.2 What to watch
 
-| Reading | What it tells you |
-|---|---|
-| **Control rods**, **Shutdown rods** | Steps out, of 627 |
-| **ΔREF** | How far the average coolant temperature is from the target for the present load. Plus is too hot, minus is too cold |
-| **Startup rate** | How fast power is rising, in decades per minute (DPM). At 1 DPM, power grows ten times each minute |
-
-The target temperature is 547 °F (286.1 °C) at no load and 580 °F (304.4 °C) at full load.
+**ΔREF** shows how far the average coolant temperature is from the target for the present load. Plus is too hot, minus is too cold. The target is 547 °F (286.1 °C) at no load and 580 °F (304.4 °C) at full load.
 
 ### 2.2.3 The rods set temperature, the turbine sets power
 <!-- was 03 §3.1, 03 §17.2 -->
@@ -131,7 +114,7 @@ To hold the temperature on target:
 2. If it is plus, insert. If it is minus, withdraw. Move about four steps for each 1 °F (0.6 °C).
 3. Wait two or three minutes before you move again.
 
-With the generator off the grid, the rods change power directly. Use single clicks at **SLOW** and keep **Startup rate** below 1 DPM. A high rate gives only an alarm. It does not stop the rods.
+With the generator off the grid, the rods change power directly. Use single clicks at **SLOW** and keep **Startup rate** below 1 decade per minute (DPM), which is ten times more power each minute. A high rate gives only an alarm. It does not stop the rods.
 
 ### 2.2.4 Rod speed
 <!-- was 03 §3.2 -->
@@ -142,7 +125,7 @@ With the generator off the grid, the rods change power directly. Use single clic
 | **MED** | 48 | 13 minutes | Changing power |
 | **FAST** | 72 | 8.7 minutes | Large moves |
 
-One click is one step at any speed. The shutdown bank always moves at the **FAST** rate.
+The shutdown bank always moves at the **FAST** rate.
 
 ### 2.2.5 Limits on the rods
 <!-- was 03 §3.3 -->
@@ -178,7 +161,7 @@ The button now reads **SCRAMMED**, with a line under it. The rods have no power,
 
 | The line reads | What to do |
 |---|---|
-| **TRIP SIGNAL STANDING** | Something still calls for a trip. Find it in the alarm list and correct it. If emergency injection started, stop it first (section 2.7) |
+| **TRIP SIGNAL STANDING** | Something still calls for a trip. Find it in the alarm list and correct it. If safety injection started, stop it first (section 2.7) |
 | **RODS NOT AT BOTTOM** | Wait until both banks read 0 |
 | **PRESS TO RESET** | Press once. The rods stay in until you withdraw them |
 
@@ -186,11 +169,7 @@ Resetting does not restart the reactor.
 
 ### 2.2.8 If the rods do not drop
 
-1. Hold **INSERT** under **Control rods** at **FAST**. Click **INSERT** under **Shutdown rods**. In this failure the rod drives still have power.
-2. Press **ROD MG** twice. It cuts the power to the drives, and both banks fall.
-3. Raise the boron target (section 2.5).
-
-**ROD MG** does not count as a reactor trip, so the turbine keeps running. When it was pressed at full power, the coolant cooled and pressure fell. The reactor tripped on low pressure after 26 seconds. Press **SCRAM** as well. Press **RESTORE** to power the drives again once both banks are in.
+Press **ROD MG TRIP** beside **Rod drive power** on the Emergency tab twice. Section 6.3.2 has the rest.
 
 ## 2.3 Power, startup counters and trip blocks
 <!-- was 03 §4.0, 03 §4.1, 03 §4.2 -->
@@ -205,11 +184,9 @@ No one instrument can read all of the range from shut down to full power, so the
 
 The small numbers are written with an exponent. 1.0e-10 A is ten times larger than 1.0e-11 A.
 
-The Reactor tab also shows:
+**Startup rate** turns yellow if the count is rising while the reactor is shut down.
 
-- **Startup rate.** It turns yellow if the count is rising while the reactor is shut down.
-- **Core temperature rise**, the difference between the hot and cold pipes. It is about 59 °F (32.8 °C) at full power and shrinks with power.
-- **Margin to trip**. It shows how close the core is to its overpower or overtemperature trip, whichever is nearer. It is about 15 % at full power. At 3 % the rods cannot be withdrawn, and at zero the reactor trips.
+**Core temperature rise** is the difference between the hot and cold pipes, about 59 °F (32.8 °C) at full power. **Margin to trip** shows how close the core is to its overpower or overtemperature trip, whichever is nearer. It is about 15 % at full power. At 3 % the rods cannot be withdrawn, and at zero the reactor trips.
 
 ### 2.3.1 From one counter to the next
 <!-- was 03 §4.3, 03 §17.1 -->
@@ -245,7 +222,7 @@ When you lower the pressure on purpose, two protections would act. Block them fi
 | Row | What it would do | Allowed when |
 |---|---|---|
 | **PZR PRESS LO-LO** | Trip the reactor at 1775 psi (12.24 MPa) | Pressure is below 1973 psi (13.6 MPa) and power is below 8 % |
-| **SI REACTOR TRIP** | Start emergency injection at 1715 psi (11.824 MPa) | Pressure is below 1973 psi (13.6 MPa) |
+| **SI REACTOR TRIP** | Start safety injection at 1715 psi (11.824 MPa) | Pressure is below 1973 psi (13.6 MPa) |
 
 Both come back by themselves when pressure rises above 1973 psi. While **SI REACTOR TRIP** is blocked, neither a leak nor a broken steam line starts injection on low pressure. Only high containment pressure still does. Watch the pressure yourself.
 
@@ -263,29 +240,29 @@ It is a tall tank, part water and part steam, joined to the hot leg, the pipe th
 ### 2.4.1 What you can do
 <!-- was 03 §5.2, 03 §5.3, 03 §6.1, 03 §6.2 -->
 
+Everything is on the Primary tab. Type the pressure you want in **Pressure setting** and press Enter. With **Spray** and **Heaters** in **AUTO** the plant holds it.
+
+To raise pressure by hand, press **OFF** under **Spray** first. Otherwise the spray works against the heaters.
+
 | To do this | Do this |
 |---|---|
-| Let the plant hold pressure | Set **Spray** and **Heaters** to **AUTO** |
-| Change the pressure it holds | Type a new value in **Pressure setting** |
-| Lower pressure by hand | Set **Spray** to **MANUAL** and type a percent |
-| Raise pressure by hand | Set **Spray** to **OFF**, set **Heaters** to **MANUAL** and type a percent |
 | Open or close the relief valve | Press **OPEN** or **CLOSE** beside **Relief valve** |
 | Stop a relief valve that will not close | Press **CLOSE** beside **Block valve**. One press shuts it |
 
-All of these are on the Primary tab. The two valves are also on the Emergency tab.
+Both valves are also on the Emergency tab.
 
 ### 2.4.2 What to watch
 <!-- was 03 §5.4, 03 §6.3 -->
 
 | Reading | Normal at full power | What it tells you |
 |---|---|---|
-| **Pressurizer level** | about 62 % | How much of the tank is water. It is 25 % with the reactor hot and at no power |
 | **Heaters** | 9 to 14 % | How hard the heaters are working. They replace the heat the tank loses |
-| **Spray** | 0 % | How much spray is flowing |
 | **Relief valve** | CLOSED | What the relief valve was told to do. The diagram shows what it did |
 | **Safety valves** | SHUT | Whether the safety valves are lifting. They have no control |
 | **Relief pipe** | 122 °F (50 °C) | It rises when steam is passing the valve |
-| **Relief tank** | 3 psig (0.02 MPa), measured from the pressure of the air | It rises while a relief valve is passing |
+| **Relief tank** | 3 psig (0.02 MPa), which is pressure above the outside air | It rises while a relief valve is passing |
+
+**Safety valves** and **Relief pipe** are on the diagram while the Primary tab is open.
 
 ### 2.4.3 What happens at each pressure
 
@@ -304,7 +281,7 @@ This table is for the normal setting of 2235 psi. The rows marked * move with yo
 | 2149 psi (14.82 MPa) | Alarm: **Pressurizer Pressure Low** |
 | 1800 psi (12.41 MPa) | Alarm: **Pressurizer Pressure Very Low** |
 | 1775 psi (12.24 MPa) | The reactor trips on low pressure |
-| 1715 psi (11.824 MPa) | Emergency injection starts and the heaters switch off |
+| 1715 psi (11.824 MPa) | Safety injection starts and the heaters switch off |
 
 If you set more than about 2250 psi (15.51 MPa), the reactor trips on high pressure before the relief valve can open.
 
@@ -335,47 +312,26 @@ Put both back in **AUTO** when you finish.
 | Cause | How to tell | What to do |
 |---|---|---|
 | You turned them off | **OFF** is lit | Press **AUTO** |
-| Emergency injection started, or outside power was lost | Alarm: **Pressurizer Heaters Shed (Safety Injection)** | Press **AUTO** again, even if it is already lit. They do not come back by themselves |
+| Safety injection started, or outside power was lost | Alarm: **Pressurizer Heaters Shed (Safety Injection)** | Press **AUTO** again, even if it is already lit. They do not come back by themselves |
 | Pressurizer level is below 17 % | Alarm: **Pressurizer Level Low — Letdown Isolated, Heaters Cut** | Raise the level. The heaters can run again above 20 %. The alarm in the row above may be lit too |
 | All AC power is lost | Alarm: **Station Blackout — AC Power Lost** | Nothing until power returns |
-| The heaters have failed | None of the above | Stop any spray. Pressure falls about 112 psi (0.77 MPa) an hour at power, and you cannot raise it |
+| The heaters have failed | None of the above | Stop any spray. See section 6.3.10 |
 
 If **Heaters** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
 
 ### 2.4.6 The relief valve is stuck open
 
-This happened in the Three Mile Island accident. **Relief valve** reads **CLOSED** because the valve was told to close. Steam is still leaving, and the diagram shows it.
-
-**How to tell**
-
-- Pressure keeps falling with the heaters at full power.
-- **Relief pipe** passes 400 °F (204.4 °C) in about half a minute and stays high. After a normal lift it falls slowly.
-- **Relief tank** keeps rising.
-
-**What to do**
-
-1. Shut the block valve. This stops the leak even though the relief valve is still open.
-2. Check that **Subcooling** and **Primary pressure** start to rise.
-3. If emergency injection has started, leave it running until subcooling has recovered. Do not stop it because the pressurizer level is high. If the coolant is boiling, the level rises while the plant is losing water.
-4. Press **AUTO** under **Heaters** if the heaters were switched off.
-
-**How long you have.** At full power, **Pressurizer Pressure Low** came 31 seconds after the valve stuck and the reactor tripped at 2 min 38 s. With the block valve shut at 1 minute, the reactor did not trip.
-
-If you open the valve yourself, it is larger. The reactor tripped after 38 seconds.
+This happened in the Three Mile Island accident. **Relief valve** reads **CLOSED** because the valve was told to close, while the diagram shows the steam leaving. Section 6.3.6 says how to tell and what to do.
 
 ### 2.4.7 The spray is stuck open
 
-Pressure falls with the heaters at full power, and **Spray** stays at 100 % after you press **OFF**.
-
-The heaters cannot keep up. The reactor trips in about 3½ minutes. Trip it yourself with **SCRAM** when you are sure, and leave emergency injection running.
-
-The coolant pump drives this spray. After the trip, press **OFF** under **Reactor coolant pump** and the spray stops within about 2 minutes. Pressure then held near 1650 psi (11.38 MPa). With the pump left on, it was down to 1253 psi (8.64 MPa) after 20 minutes. Without the pump the coolant circulates slowly by itself, so keep the steam generator fed.
+**Spray** stays at 100 % after you press **OFF**, and the heaters cannot keep up. See section 6.3.9.
 
 ### 2.4.8 Spray with the coolant pump stopped
 
 The coolant pump normally pushes the spray water. With the pump stopped, the charging pumps can do it, but only when **Spray** is in **MANUAL**.
 
-- It is weaker. At normal charging, 100 % in the box gives about 12 % on **Spray**. More **Charging** makes it stronger.
+- It is weaker. At normal charging, 100 % in **Spray by hand** gives about 12 % on **Spray**. More **Charging** makes it stronger.
 - **AUTO** does nothing.
 - Without charging flow there is no spray.
 
@@ -392,10 +348,6 @@ When spray is asked for and cannot flow, **Spray** gives the reason:
 - The cold starting conditions begin with the spray **OFF** and the heaters in **MANUAL** at 8.9 %, enough to replace the heat the tank loses. **Pressure setting** does nothing until you put the heaters in **AUTO**.
 - Below 322 °F (161.1 °C) the relief valve opens at 425 psi (2.93 MPa) whatever you set, and closes at 410 psi (2.83 MPa). Cold steel is brittle, so the limit is lower. Keep pressure under 425 psi until the coolant is warmer than that.
 
-### 2.4.10 How this differs from a real plant
-
-- The diagram shows whether the relief valve is really open. A real control room has no such view, and the crew at Three Mile Island did not know.
-
 ## 2.5 Coolant volume and boron
 <!-- was 03 §7.0 -->
 
@@ -404,16 +356,11 @@ Two small flows keep the right amount of water in the reactor loop. The charging
 ### 2.5.1 What you can do
 <!-- was 03 §7.1, 03 §7.2, 03 §7.4 -->
 
-| To do this | Do this |
-|---|---|
-| Let the plant hold the level | On the Inventory tab, press **AUTO** under **Charging** and **OPEN** under **Letdown** |
-| Set the charging flow yourself | Press **MANUAL** under **Charging**. The box **Flow by hand** appears. Type gallons per minute |
-| Change the boron | On the Reactor tab, type the new value in **Boron target** and press Enter |
-| Stop a boron change | Press **STOP** beside **Boron target** |
+On the Inventory tab, **AUTO** under **Charging** and **OPEN** under **Letdown** let the plant hold the level. To set the charging flow yourself, press **MANUAL** and type gallons per minute in **Flow by hand**. Section 2.5.5 covers the boron.
 
 ### 2.5.2 What to watch
 
-At full power the flows read about 7 gpm (26 L/min) **Charging**, 12 gpm (45 L/min) **Letdown** and 5 gpm (19 L/min) **Seal water**. Seal injection is water the charging pump sends to the coolant pump's shaft seals. It ends up in the loop too, so in and out balance.
+At full power the flows read about 7 gpm (26 L/min) **Charging**, 12 gpm (45 L/min) **Letdown** and 5 gpm (19 L/min) **Seal water**. **Seal water** is water the charging pump sends to the coolant pump's shaft seals. It reads under **Reactor coolant pump** on the Primary tab. It ends up in the loop too, so in and out balance.
 
 **Pressurizer level** shows the result. The right level is not one number. Water swells as it warms, so the target rises from 25 % at no load to about 62 % at full power. The bracket marked **NORM** on the pressurizer shows the band that is right now.
 
@@ -451,9 +398,9 @@ On a cold plant with shutdown cooling in service, **Letdown** can show a flow wh
 The unit is parts per million (ppm). More boron lowers power or temperature. Less raises it. At full power the plant starts at about 613 ppm.
 
 1. Check that the charging pump is running. Without it nothing moves.
-2. Type the target and press Enter. If you leave the box in any other way, nothing starts.
-3. Watch the word beside **Boron target**. It reads **BORATING** or **DILUTING**, with the amount still to go.
-4. Watch **Boron** on the diagram, the boron in the coolant now. It keeps moving for some minutes after the dose ends, while the last water mixes.
+2. On the Reactor tab, type the new value in **Boron target** and press Enter. If you leave the box in any other way, nothing starts.
+3. Watch the word beside **Boron target**. It reads **BORATING** or **DILUTING**, and **HOLD** when the change is done. **STOP** ends it early.
+4. Watch **In the coolant** under it, the boron there now. **Boron** on the diagram shows the same. It keeps moving for some minutes after the dose ends, while the last water mixes.
 
 | At full power, rods left alone | What happened |
 |---|---|
@@ -466,12 +413,12 @@ Change 5 or 10 ppm at a time and watch **ΔREF**. Use boron for slow changes, su
 
 If you dilute with the reactor shut down, **Boron target** turns yellow. Diluting too far can start the reactor. If it flashes red, the neutron count is already rising: press **STOP** and add boron.
 
-After emergency injection, read **Boron** before you type a target. The injected water holds 2500 ppm.
+After safety injection, read **Boron** before you type a target. The injected water holds 2500 ppm.
 
 ## 2.6 Coolant pump and flow
 <!-- was 03 §8.1, 03 §8.2 -->
 
-The reactor coolant pump (RCP) drives water through the core and the steam generator. This plant has one. Its buttons, **ON** and **OFF**, are on the Primary tab and the Emergency tab.
+The reactor coolant pump (RCP) drives water through the core and the steam generator. This plant has one. **ON** and **OFF** are under **Reactor coolant pump** on the Primary tab, and beside **Coolant pump** on the Emergency tab.
 
 Do not stop it at power. **Coolant flow** falls at once, and the reactor trips when flow is below 87 % and power is above 8 %.
 
@@ -490,14 +437,14 @@ If the coolant starts to boil, steam enters the pump and it shakes. The alarm is
 
 The moving streaks in the pipes show the flow. White bubbles are steam.
 
-## 2.7 Emergency injection, accumulators, shutdown cooling
+## 2.7 Safety injection, accumulator, shutdown cooling
 
 At full power these three systems stand ready and do nothing.
 
-### 2.7.1 Emergency injection
+### 2.7.1 Safety injection
 <!-- was 03 §11.0 -->
 
-**Safety injection** is the emergency core cooling system (ECCS). Its pumps push borated water from the **ECCS tank** into the loop. Its controls are on the Inventory tab and the Emergency tab. Leave it in **AUTO**.
+**Safety injection** puts water back into the reactor in an emergency. It is the emergency core cooling system (ECCS). Its pumps push borated water from the **ECCS tank** into the loop. Its controls are on the Inventory tab and the Emergency tab. Leave it in **AUTO**.
 
 In **AUTO**, any one of these starts the pumps:
 
@@ -505,13 +452,13 @@ In **AUTO**, any one of these starts the pumps:
 - Steam pressure below about 328 psi (2.26 MPa), unless **SI REACTOR TRIP** is blocked.
 - Containment pressure above 3.5 psig (0.024 MPa).
 
-The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **State** then reads **NOT AUTO**.
+The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and the word beside **Safety injection** on the Inventory tab then reads **NOT AUTO**.
 
 **How much water goes in depends on pressure.** The pumps cannot push against a high one.
 
 | Primary pressure | Flow into the reactor |
 |---|---|
-| Above 1390 psi (9.58 MPa) | None. **State** reads **ARMED** |
+| Above 1390 psi (9.58 MPa) | None. The word beside **Safety injection** reads **ARMED** |
 | 1200 psi (8.27 MPa) | 52 gpm (197 L/min) |
 | 1000 psi (6.895 MPa) | 81 gpm (307 L/min) |
 | Below 515 psi (3.55 MPa) | 118 gpm (447 L/min) |
@@ -523,10 +470,10 @@ If **Injection** is small, the pumps are not broken. The pressure is high.
 
 1. Wait 60 seconds from the start. Before that, **STOP** is refused and a message counts the seconds.
 2. Press **STOP** once. It stops the pumps even if the pressure is still low.
-3. **State** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
+3. The word beside **Safety injection** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
 4. After you reset the trip, press **AUTO**.
 
-### 2.7.2 Accumulators
+### 2.7.2 Accumulator
 <!-- was 03 §11.1 -->
 
 The accumulator is a tank of borated water under nitrogen at 665 psi (4.585 MPa). It needs no pump and no power. If primary pressure falls below the tank's pressure, the water flows in by itself. That happens only in a large leak, or in a cooldown when you forget the valve.
@@ -542,11 +489,11 @@ Below about 350 °F (176.7 °C) the steam generator is a poor way to remove heat
 
 | To do this | Do this under **Cooldown system (RHR)** on the Inventory tab |
 |---|---|
-| Put it in service | Set **Cooler flow** low, then press **ALIGN** |
+| Put it in service | Set **Cooler flow** to 7 %, then press **ALIGN** |
 | Cool faster or slower | Raise or lower **Cooler flow** |
 | Take it out of service | Press **ISOLATE** |
 
-- **ALIGN** is refused above 440 psi (3.03 MPa), because the pipes are built for low pressure. It is also refused while emergency injection runs, because the two share pumps.
+- **ALIGN** is refused above 440 psi (3.03 MPa), because the pipes are built for low pressure. It is also refused while safety injection runs, because the two share pumps.
 - If pressure rises to 600 psi (4.14 MPa), the valve shuts by itself.
 
 **Cooler flow** is the share of the flow that goes through the heat exchanger. Keep **Cooldown rate** within 100 °F/hr (55.6 °C/hr). Too fast strains the thick steel of the vessel.
@@ -569,7 +516,7 @@ The containment is the thick building around the reactor. The Containment tab ha
 
 | Pressure | What the plant does |
 |---|---|
-| 3.5 psig (0.024 MPa) | Alarm: **Containment Pressure High (SI signal)**. Emergency injection starts, and the fan coolers start soon after |
+| 3.5 psig (0.024 MPa) | Alarm: **Containment Pressure High (SI signal)**. Safety injection starts, and the fan coolers start soon after |
 | 30 psig (0.207 MPa) | Alarm: **Containment Pressure High-High (spray/MSLI)**. Water sprays inside the building and the main steam valve shuts |
 
 | At full power | What **Pressure** did |

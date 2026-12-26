@@ -14,17 +14,17 @@ The **Main Menu** opens with the page.
 
 You are at full power, making 100 MWe of electricity. The diagram shows how:
 
-- The reactor, at the left, heats water. A pump sends that water round a closed loop.
-- The loop passes through the steam generator, the tall vessel in the middle. There it boils a second, separate supply of water.
-- The steam turns the turbine, at the upper right. The condenser below it turns the steam back into water.
+- The reactor heats water. A pump sends that water round a closed loop.
+- The loop passes through the steam generator, a tall vessel. There it boils a second, separate supply of water.
+- The steam turns the turbine. The condenser turns the steam back into water.
 
 The loop water leaves the reactor at 610 °F (321.1 °C) and does not boil, because the pressurizer keeps it at high pressure. The pressurizer is the narrow tank between the reactor and the steam generator.
 
-Point at anything on the board. The **SCANNER** line under the plant diagram says what it is.
+Point at anything on the board. The **SCANNER** line says what it is.
 
-The six readings across the top are the ones to learn first:
+These six readings are the ones to learn first:
 
-| Tile | Reads about |
+| Reading | Reads about |
 |---|---|
 | **Reactor power** | 100 % |
 | **Coolant temp** | 580 °F (304.4 °C) |
@@ -38,7 +38,7 @@ The six readings across the top are the ones to learn first:
 Ask the turbine for less electricity and see what the reactor does.
 
 1. Click the **Load** box, type 80 and press Enter.
-2. Press **10×** under **Time Warp**, at the top right. Five plant-minutes now take 30 seconds.
+2. Press **10×** under **Time Warp**. Five plant-minutes now take 30 seconds.
 3. Watch the readings.
 
 | | At the start | After 2 minutes | After 5 minutes |

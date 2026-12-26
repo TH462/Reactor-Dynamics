@@ -43,10 +43,10 @@
           // `ch: 'instr'` on the turbine's STEAM (#851 critic M1): graded on true state, seed 2024 met all three at the trip second
           // (true STEAM 0.000 the instant the turbine trips, dumps 0.67 % not yet past the 1 % cap) and ticked at 0:26 with the
           // tiles reading STEAM 89.0 % and STEAM FLOW 1,155 gpm. The tile's channel (1 s lag) reaches 0.5 % at 0:31-0:34.
-          ['from 40 s', 'The turbine takes 0 % steam, yet Steam flow stays near 300 gpm.', 'Containment (pressure) stays near 0 psig, so the break is outside.',
+          ['from 40 s', 'The turbine takes 0 % steam, yet Steam flow stays near 300 gpm.', 'Containment stays near 0 psig, so the break is outside.',
             { done: { id: 'tell', ch: 'instr', p: 'steam_flow', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
-          ['1 min', 'Emergency tab: press CLOSE at Main steam valve (MSIV), then CONFIRM? within 3 s.', '',
+          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', '',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // MEASURED 1:05: the break 0.0 kg/s, the lagging gauge 35 gpm (under the text's 100); 49 gpm on the 32 s early-shut route.
           ['1 min', 'Steam flow drops under 100 gpm.', 'The break has stopped.',
@@ -74,7 +74,7 @@
           // RE-MEASURED 2026-12-23 (#855): 31:12 / 30:48 / 31:48 / 31:42, seeds 42 / 7 / 1 / 2024, and 32:30 on seed 5 (critic) (26:52 before the pressurizer lost heat: the heaters
           // run full and pay 16.7 kW of loss and 1.5 of bypass spray). MSIV shut at 1:40: 47:24 / 47:30.
           // Before: 'by 28 min' (layman replay 2026-12-15: at 1x the tile read 2,198 at 27:14, unticked): 2,215-2,217 psi at 28:00 at 1x / 10x / 60x.
-          ['by 34 min', 'Primary pressure is back at 2,200 psi; the plant is stable.', 'MSIV shut 40 s late: 45 min to an hour. If AUTO under Heaters lights (safety injection shed the heaters), press it.',
+          ['by 34 min', 'Primary pressure is back at 2,200 psi; the plant is stable.', 'MSIV shut 40 s late: 45 min to an hour. If AUTO under Heaters lights (safety injection switched the heaters off), press it.',
             { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg', 'Pressurizer Heater — Auto'],
               act_if: { p: 'pzr_heaters_shed', hl: 'Pressurizer Heater — Auto' } }]] }],   // the HEATER card lights while its AUTO asks for the press
       /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". */

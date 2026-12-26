@@ -33,7 +33,7 @@ function find(T) { var b = []; Object.keys(T).forEach(function (f) { T[f].forEac
     re = /\bunder ([A-Z][^.,;:|]*?) on the ([A-Z][a-z]+) tab/g; while ((m = re.exec(t))) if (KEY[m[2]] && !(m[2] === 'Emergency' || m[1].split(' and ').every(function (h) { return B.heads[KEY[m[2]]].concat(m[2] === 'Reactor' ? ['Boron target'] : []).indexOf(h.trim()) >= 0; }))) b.push(at + '"' + m[1] + '" is no heading of the ' + m[2] + ' tab');
     re = /\b(?:[Uu]nder|at) \*\*([A-Z][a-z][^*]*)\*\*/g; while ((m = re.exec(raw))) if (HEADS.indexOf(m[1]) < 0 && B.names.indexOf(m[1]) < 0) b.push(at + 'has no heading "' + m[1] + '"');
     re = /\bbeside \*\*([A-Z][a-z][^*]*)\*\*/g; while ((m = re.exec(raw))) if (HEADS.indexOf(m[1]) < 0 && B.names.indexOf(m[1]) < 0) b.push(at + 'has no name "' + m[1] + '"');
-    if (/^start_|^pwr_/.test(f)) { re = /\b(?:press [A-Z]+ (?:under|at)|in) ([A-Z][a-z]+(?: (?:[a-z]+|\(RHR\)))*)(?=[.,]|$| and press)/g; while ((m = re.exec(t))) if (!HEADS.concat(B.names).some(function (h) { return m[1].indexOf(h) === 0; })) b.push(at + 'has no control "' + m[1] + '"'); }
+    if (/^start_|^pwr_/.test(f)) { re = /\b(?:[Pp]ress [A-Z]+ (?:under|beside|at)|in) ([A-Z][a-z]+(?: (?:[a-z]+|\(RHR\)))*)(?=[.,]|$| and press)/g; while ((m = re.exec(t))) if (!HEADS.concat(B.names).some(function (h) { return m[1].indexOf(h) === 0; })) b.push(at + 'has no control "' + m[1] + '"'); }
   }); }); return b; }
 var T0 = read(), bad = find(T0);
 ck('every place is read', ['ch2_board_reactor.md', 'tour', 'idle', 'help', 'scanner', 'marks', 'start_tmi2.js', 'pwr_instructor_rules.js'].every(function (k) { return T0[k] && T0[k].length > 3; }), JSON.stringify(Object.keys(T0).map(function (k) { return k + ' ' + T0[k].length; })));

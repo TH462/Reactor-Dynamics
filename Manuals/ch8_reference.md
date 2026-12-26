@@ -37,7 +37,7 @@ Tables to look things up in. Every pressure is absolute, as on the board. A real
 | Source range | high | **1e5 cps** | For startup. Block it above P-6 |
 | Primary pressure | high | **2350 psi (16.20 MPa)** | Ends most losses of cooling at power |
 | Primary pressure | low | **1775 psi (12.24 MPa)** | Can be blocked below 1973 psi (13.6 MPa) and 8 % power |
-| Primary pressure (SI trip, PI-3) | low | **1715 psi (11.824 MPa)** | Emergency injection starts. Any injection signal also trips the reactor |
+| Primary pressure (SI trip, PI-3) | low | **1715 psi (11.824 MPa)** | Safety injection starts. Any injection signal also trips the reactor |
 | PZR level (PI-8) | high | **87 %** | Active above 8 % power |
 | SG level | low | **17 %** | Also starts auxiliary feedwater |
 | SG level (P-14) | high | **90 %** | Trips the turbine and shuts main feedwater. It does not trip the reactor directly |
@@ -75,7 +75,7 @@ These levels are called permissives. The number is the name used in the industry
 
 ### 8.3.1 Pressures, levels and what follows
 
-SI is short for safety injection, the signal that starts emergency injection. HPI is the high-pressure pump it starts, AFW is auxiliary feedwater and MFW is main feedwater.
+SI is short for safety injection, and for the signal that starts it. HPI is the high-pressure pump it starts, AFW is auxiliary feedwater and MFW is main feedwater.
 
 <!-- check:esf -->
 | Function | Set at | What happens |
@@ -121,7 +121,7 @@ These move with **Pressure setting**. The pressures at the normal setting are in
 | 15 psi (0.10 MPa) above, to 15 psi below | The small heaters go from off to full |
 | 25 psi (0.17 MPa) below | All heaters on |
 
-An SI signal or a loss of outside power switches the heaters off. Press **Heaters** **AUTO** to get them back.
+An SI signal or a loss of outside power switches the heaters off. Press **AUTO** under **Heaters** to get them back.
 
 ## 8.4 Starting conditions
 
@@ -148,7 +148,7 @@ These four are the choices for free play. The scenarios in chapter 7 have their 
 
 - At **At Power — power ascension**, xenon builds from the start. Expect to correct for it over the next two days.
 - The **Subcooling** reading stops at 149 °F (82.8 °C), so it reads 149 at **Cold Shutdown**.
-- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **Pressure setting** does nothing until you press **AUTO** on **Heaters**. The accumulator valve is shut and both low-pressure blocks are in place.
+- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **Pressure setting** does nothing until you press **AUTO** under **Heaters**. The accumulator valve is shut and both low-pressure blocks are in place.
 
 ## 8.5 Boron table
 
@@ -278,7 +278,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **CVCS** | Chemical and volume control system: charging, letdown and boron |
 | **Decay heat** | Heat the fuel still makes after the reactor is shut down |
 | **DPM** | Decades per minute, the unit of startup rate. At 1 DPM power grows ten times each minute |
-| **Safety injection** | Emergency core cooling system: the injection pumps and the accumulator |
+| **ECCS** | Emergency core cooling system: the injection pumps and the accumulator. **Safety injection** on the board |
 | **Fan coolers** | Fans that cool the air inside the containment |
 | **Feedwater** | Water pumped into the steam generator to be boiled |
 | **Governor** | The valve that lets steam into the turbine |
@@ -304,7 +304,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **OPΔT, OTΔT** | Overpower and overtemperature trips. They use the difference between the hot and cold pipes |
 | **pcm** | A unit of reactivity. 1,000 pcm is 1 % |
 | **Permissive** | A level that decides whether a trip can be blocked. P-10 is one |
-| **Relief valve** | Power-operated relief valve. Lets steam out of the pressurizer when pressure is high |
+| **PORV** | Power-operated relief valve. Lets steam out of the pressurizer when pressure is high. **Relief valve** on the board |
 | **Power range** | The neutron detectors used at power. They read in percent |
 | **ppm** | Parts per million, the unit of boron |
 | **Pressurizer (PZR)** | The tank that sets the pressure of the reactor coolant |
@@ -315,20 +315,20 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **RCP** | Reactor coolant pump |
 | **RCS** | Reactor coolant system: the loop, the reactor, the pressurizer and the pump |
 | **Reactivity** | How far the chain reaction is from balance. Plus means growing, minus means dying away |
-| **Cooldown system (RHR)** | Residual heat removal. The shutdown cooling system, for a cool plant at low pressure |
+| **RHR** | Residual heat removal. The shutdown cooling system, for a cool plant at low pressure. **Cooldown system (RHR)** on the board |
 | **RPM** | Turns per minute, the turbine's speed. Normal is 1800 |
 | **Runback** | An automatic cut in the turbine's load |
 | **Safety valve** | A spring valve that opens on high pressure without any signal |
 | **SBO** | Station blackout. All AC power is lost |
 | **SCRAM, trip** | A fast shutdown. All rods drop into the core. A turbine can trip too: its steam is shut off |
-| **Seal injection** | Water the charging pump sends to the coolant pump's shaft seals |
+| **Seal water** | Water the charging pump sends to the coolant pump's shaft seals |
 | **Setpoint** | The value a control tries to hold, or at which something acts |
 | **SG** | Steam generator. Reactor heat boils the secondary water there |
 | **SGTR** | Steam generator tube rupture. Reactor water leaks into the steam side |
 | **Shrink, swell** | The steam generator gauge falls or rises for a moment when steam flow changes, though the water did not |
 | **Shut down** | The chain reaction is not going. The fuel still makes heat |
 | **Shutdown bank** | Rods kept fully out, ready to drop |
-| **SI** | Safety injection. The signal that starts emergency injection |
+| **SI** | Safety injection, the pumps that put water back in an emergency, and the signal that starts them |
 | **Source range** | The most sensitive neutron counter, for a shut-down reactor |
 | **Startup rate (SUR)** | How fast power is changing, in DPM |
 | **Steam dump** | Sends steam straight to the condenser, past the turbine |

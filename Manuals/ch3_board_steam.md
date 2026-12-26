@@ -75,7 +75,7 @@ The plant shuts main feed by itself in three cases:
 
 - The reactor has tripped and the coolant is below 554 °F (290 °C).
 - The steam generator level is too high.
-- Emergency injection has started.
+- Safety injection has started.
 
 **Main feed** then reads **ISOLATED**, and auxiliary feedwater takes over.
 
@@ -113,7 +113,7 @@ In **AUTO** they start on any of these:
 - steam generator level at 17 %
 - loss of both main feed pumps above 5 % power
 - a reactor trip with the coolant below 554 °F (290 °C)
-- emergency injection
+- safety injection
 - loss of outside power.
 
 You do not set the flow. A valve opens fully when the level is below 28 % and shuts at 38 %, so the level settles near 35 %. After a trip from full power this took about 8 minutes.
@@ -133,7 +133,7 @@ If it reads **RUNNING** and the flow stays at 0, look at **Pump pressure**. A re
 
 ### 3.2.4 When STOP is refused
 
-- Emergency injection is on. Its signal also calls for feedwater, so stop the injection first.
+- Safety injection is on. Its signal also calls for feedwater, so stop the injection first.
 - The pumps have only just been started by the plant. The message gives the seconds left.
 
 When you no longer need the pumps in a hot plant, press **AUTO**, not **STOP**. Then they can start again by themselves.
@@ -182,7 +182,7 @@ This valve lets steam out into the air. Its controls are under **Steam to air** 
 
 | Button | What it does |
 |---|---|
-| **AUTO** | Opens at 1055 psi (7.27 MPa). The box shows this as 1040, which is the same pressure measured above the air outside |
+| **AUTO** | Opens at 1055 psi (7.27 MPa). The box shows this as 1040, which is pressure above the outside air |
 | **MAN** | The box becomes the valve position, 0 to 100 % |
 | **CLOSE** | Shut. Only the safety valves are left |
 
@@ -328,7 +328,7 @@ A level that keeps falling means steam is leaving the plant and not coming back.
 
 ### 3.6.1 The clock and speed
 
-The plant's clock is at the top of the side panel. The ▶ button beside it starts and stops the plant. When you start it again it always runs at 1×.
+The ▶ button beside the plant's clock starts and stops the plant. When you start it again it always runs at 1×.
 
 The speed buttons are under **Time Warp**. From 1× to 60× the plant is calculated in the same small steps. At 600× and 3600× the steps are larger. Use those two for long quiet waits, such as a heatup.
 

@@ -70,10 +70,10 @@
     // ------------------------------------------------------------ rod control
     ims14ylw4az: e('Reactor / Rod Control',
       'The reactivity station: both rod banks, rod speed, the SCRAM — and no automatic rod control.',
-      'Everything that moves neutrons by hand is here. The control bank is the trim ' +
-      'control, the shutdown bank is the protection group that is parked fully out at power, and ' +
-      'SCRAM drives them all in. Reactivity you cannot see directly — you infer it from startup ' +
-      'rate, power and Tavg under Neutrons on the Reactor tab. ' +
+      'Everything that moves neutrons by hand is here. The control bank is the one ' +
+      'you steer with, the shutdown bank is the protection group that is parked fully out at power, and ' +
+      'SCRAM drives them all in. Reactivity you cannot see directly — you infer it from Startup ' +
+      'rate under Neutrons on the Reactor tab, and from Reactor power and Coolant temp. ' +
       'THERE IS NO AUTOMATIC ROD CONTROL ON THIS PLANT, deliberately. A real plant hands the ' +
       'control bank to a controller that holds average coolant temperature on a programmed ' +
       'reference while the operator watches; this simulator does not, and that is a teaching ' +
@@ -552,7 +552,7 @@
       'The letdown orifices — coolant OUT of the primary. Lowers inventory and pressurizer level.',
       'Two buttons: OPEN puts letdown in service, SHUT takes it out. Flow is pressure-driven, not a ' +
       'throttled setpoint, so it tails off as Reactor Coolant System (RCS) pressure falls during a cooldown. ' +
-      'OPEN with the charging pump off walks level down about 2 % a minute. The word under Letdown reads NORMAL while letdown is ' +
+      'OPEN with the charging pump off walks level down about 2 % a minute. The word beside Letdown reads NORMAL while letdown is ' +
       'flowing, SHUT when it is not, and ISOLATED when the automatic low-level cut has shut it for you.',
       RX, '2.5.4'),
     imrmtin8wm3: e('SHUT (letdown)',
@@ -637,11 +637,11 @@
       'Puts the injection pumps in AUTO: a safety injection signal starts them.',
       'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
       'It flashes orange while safety injection is actuated. After a reset no signal can start the pumps until the ' +
-      'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and State reads BLOCKED.', RX, '2.7.1'),
+      'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and the word beside Safety injection reads NO AUTO.', RX, '2.7.1'),
     ims3vqox0fc: e('Refueling Water Storage Tank',
       'This tank holds the cold borated water that the emergency core cooling pump sends into the reactor.',
-      'The readings on the tank belong to the Emergency Core Cooling System (ECCS), whose pump is drawn beside it: injection flow, pump pressure and State. The simulator does not calculate a level for this ' +
-      'tank, so none is drawn. One pump serves two suctions on this plant, so State is the readout that tells you what it is ' +
+      'The readings on the tank belong to the Emergency Core Cooling System (ECCS), whose pump is drawn beside it: injection flow, pump pressure and the word beside Safety injection. The simulator does not calculate a level for this ' +
+      'tank, so none is drawn. One pump serves two suctions on this plant, so that word is what tells you what it is ' +
       'doing: High Pressure Injection (HPI)/Low Pressure Injection (LPI) on the injection alignment, Residual Heat Removal (RHR) when the hot-leg suction valve is open, OFF ' +
       'when it is neither.', RX, '2.7.1'),
     ims3w1cb6jc: e('Injection — flow from the Emergency Core Cooling System (ECCS)',
@@ -654,7 +654,7 @@
       'THROUGHOUT A SHUTDOWN COOLDOWN, BY DESIGN: this is the INJECTION gauge, a cooldown injects ' +
       'nothing, and the same pumps are meanwhile circulating the plant in their Residual Heat Removal ' +
       '(RHR) lineup, which a real board indicates separately and this one does not indicate at all. ' +
-      'The State word under Safety injection is the cue — it reads RHR when that is what the train is ' +
+      'The word beside Safety injection is the cue — it reads RHR when that is what the train is ' +
       'doing.', RX, '2.7.1'),
     ims3w1lj7n6: e('Safety injection pump — outlet pressure, Emergency Core Cooling System (ECCS)',
       'Injection pump discharge pressure — the pump\'s head, not the plant\'s.',
@@ -887,7 +887,7 @@
       'than arithmetic. Feed below steam means level is falling, whatever level currently reads.', ST, '3.1'),
     imrobph7xrq: e('Feed Pump',
       'The main feedwater pump — secondary-side water back into the generator.',
-      'Its speed is what the the Main feed keys command, and its discharge temperature tracks load because ' +
+      'Its speed is what the Main feed keys command, and its discharge temperature tracks load because ' +
       'the feedwater heater train is warmed by turbine extraction steam.', ST, '3.1'),
     ims31q71cmu: e('Feedwater Junction',
       'Where main feed and auxiliary feed join on the way to the generator.',
@@ -1153,7 +1153,7 @@
       'load and reactor power have to move together or Tavg walks off program. ' +
       'AND THE PLANT CAN MOVE THIS NUMBER WITHOUT YOU: if the core ΔT margin falls to the rod stop, ' +
       'a turbine runback starts walking load down and keeps walking it down until the margin ' +
-      'recovers — so if you see the target falling on its own, check the ΔT margin under Trips on the Reactor tab ' +
+      'recovers — so if you see the target falling on its own, check Margin to trip under Trips on the Reactor tab ' +
       'and the Overtemperature / Overpower ΔT (OTΔT / OPΔT) ROD STOP annunciators. It is not reducing reactor power directly; it is ' +
       'reducing Load, and the reactor follows the load down on its own through the moderator ' +
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +

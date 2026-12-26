@@ -86,7 +86,7 @@
           ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam pushes the water up. (1977: 8 min.)',
             { done: { id: 'full', ch: 'instr', p: 'pzr_level', min: 99.5, hold: 5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
-          ['20 min', 'Emergency tab: press CLOSE at Block valve.', 'It stands in the pipe before the PORV. (1977: about 21 min.)',
+          ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the pipe before the relief valve. (1977: about 21 min.)',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
           // THE RESTART CUE IS THE SUBCOOLING MARGIN, NOT THE LEVEL (2026-12-23). In 1977 a makeup pump was started because level was falling:
           // on scale at 31 min, at the low interlock by 43 (BWT-1589 p. 4). Here the level's fall hangs on how much heat the
