@@ -3,11 +3,11 @@ module.exports = function (h) { return {
   /* over the word limit: the range, both rules and the dose */
   over: { 4: 85, 5: 85 },
   known: {
-  1: [['Reactor power counts only fission, so it falls from near 101 % to 100 % over the next plant-day as decay heat builds up.', 'what the reading does by itself', ''],
-      ['Below about 574 °F Governor reaches 100 % and Output starts to fall.', 'why the temperature matters; the next step keeps it at 575 °F or more', '']],
-  2: [['HOLD means the boron has stopped changing.', 'what the word on the board means', 'Boron target reads HOLD']],
-  3: [['The rods stop withdrawing at 103 % Reactor power.', 'the plant does it', 'Hold WITHDRAW until Coolant temp reads 577 °F'],
-      ['Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.', 'it explains the hold on the face', 'Hold WITHDRAW until Coolant temp reads 577 °F']]
+  1: [
+      ],
+  2: [],
+  3: [
+      ]
   },
   breaks: [
     { name: 'the top of the temperature band moved', check: 'numbers', step: 2, run: function (x) { x.s.accs[1].tol += 1; } },

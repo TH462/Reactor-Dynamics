@@ -66,7 +66,11 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var lone = function (on) { return p.evaluate(function (on) { var c = RD.__dev.service().instructor.checklist, a = c.proc.steps[1].do.filter(function (d) { return /Type 75/.test(d.t); })[0]; if (on) { window.__rows = a.rows; a.rows = [0]; } else a.rows = window.__rows; if (c.accsState && c.accsState[0]) c.accsState[0].met = on; }, on); };
     await cmd({ action: 'set_load_target', mwe: 7 }); await lone(true); await run(1); await p.waitForTimeout(400); var m7 = await mark(); await cmd({ action: 'set_load_target', mwe: 75 }); await run(1); await p.waitForTimeout(400); var m75 = await mark();
     ck('Load 7 typed for 75: "Type 75" carries no done mark; 75 typed, it does', !/ckl-do-done/.test(m7) && /ckl-do-done/.test(m75), [m7, m75]); await cmd({ action: 'set_load_target', mwe: 100 }); await lone(false); await run(1);
-    ck('More is shut on arrival', !v.more);
+    /* OWNER, 2026-12-26: "I want the more info section to start open but when the player closes it it stays closed on subsequent steps until opened" */
+    ck('"More information" is open on arrival', v.more);
+    var at = async function (i) { await p.evaluate(function (i) { RD.__dev.service().instructor.checklist.idx = i; }, i); await run(1); await p.waitForTimeout(300); return (await look()).more; }, kept = function () { return p.evaluate(function () { return localStorage.getItem('rd_more_open'); }); };
+    var o1 = await at(2); await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(200); var o2 = (await look()).more, o3 = await at(3), o4 = await kept(); await at(1);
+    ck('...and on the next step; closed there, it stays closed on the steps after it and for the next visit', o1 && !o2 && !o3 && o4 === '0', [o1, o2, o3, o4]);
     ck('the time warp line is the speed of the row the player is on (none at 1×, by fixture)', v.warp === '');
     await p.focus('[data-ckl-whyfold]'); await p.keyboard.press('Enter'); await p.waitForTimeout(300);
     var kb = function () { return p.evaluate(function () { var a = document.activeElement, m = document.querySelector('[data-ckl-whyfold]'), old = window.__m; window.__m = m; return { on: a === m, fresh: old !== m }; }); };

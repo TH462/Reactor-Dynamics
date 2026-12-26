@@ -711,7 +711,7 @@ if (!only && RUN_LIVE) {
     var missing = [];
     POOL.forEach(function (p) {
       (p.steps || []).forEach(function (st, i) {
-        if (!st.why) missing.push(p.id + ' step ' + (i + 1));
+        if (!st.why && !st.learn) missing.push(p.id + ' step ' + (i + 1));
       });
     });
     ck('every pwr2 checklist step has a details paragraph (#607 item 5)',
@@ -4746,7 +4746,7 @@ if (!only && RUN_LIVE) {
           /* de-duplicated: `pwr_heatup` 11 grades tavg_c in both `acc` and `saw` */
           var ps = bins.instrument.filter(function (p, i) { return bins.instrument.indexOf(p) === i; });
           live[key] = ps.join(',');
-          if (!st.why) noWhy.push(key);
+          if (!st.why && !st.learn) noWhy.push(key);
         }
         if (bins.true_state) ts[key] = bins.true_state.join(',');
         if (bins.control_state || bins.rps_state) {

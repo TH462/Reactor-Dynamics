@@ -56,12 +56,26 @@ function numbers(L) { var b = []; L.forEach(function (x) {
 var BOARD = require('./board_names.js').reading;
 var ORDER = /(^|[,:] )(then )?(type|tap|press|set|leave|open|close|insert|withdraw|check|wait|keep|raise|lower|do not)\b/i, WHAT = new RegExp('\\d|\\b[A-Z]{2,}\\b|' + BOARD.source),
   BOUND = /\b(trips?|never|avoid|must|stop|turn|reduce|hold|do not|faster than|more than|less than|no more|at most|at least|under|above|below|over|exceed|limit)\b/i;
-function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, true), known = ex(x.p.id).known[x.i + 1] || [], used = {};
-  [x.s.aim, x.s.note, x.s.why].concat(x.s.accs.map(function (e) { return e.note; })).filter(Boolean).join(' ').split(/(?<=[.!?])(?<!\b(?:gen|Interm)\.)\s+/).forEach(function (t) {
-    if (!ORDER.test(t) && !(BOUND.test(t) && WHAT.test(t))) return;
+var LEARN = require('./fixtures/learn_reviewed.json');
+function hidden(L) { var b = []; L.forEach(function (x) { var f = S.face(x.s, true), known = ex(x.p.id).known[x.i + 1] || [], used = {}, rv = LEARN.reviewed[x.k] || [];
+  (LEARN.face[x.k] || []).forEach(function (w) { if (f.toLowerCase().indexOf(w.toLowerCase()) < 0) b.push(x.k + ' the face no longer says "' + w + '"'); });
+  rv.forEach(function (t) { if ((x.s.learn || '').indexOf(t) < 0) b.push(x.k + ' learn_reviewed.json lists a sentence that is gone: ' + t); });
+  [x.s.learn, x.s.note].concat(x.s.accs.map(function (e) { return e.note; })).filter(Boolean).join(' ').split(/(?<=[.!?])(?<!\b(?:gen|Interm)\.)\s+/).forEach(function (t) {
+    if ((!ORDER.test(t) && !(BOUND.test(t) && WHAT.test(t))) || rv.indexOf(t) >= 0) return;
     var q = known.filter(function (q) { return q[0] === t; })[0]; if (!q) return b.push(x.k + ' only behind More: ' + t);
     used[t] = 1; [].concat(q[2]).forEach(function (w) { if (f.toLowerCase().indexOf(w.toLowerCase()) < 0) b.push(x.k + ' the face no longer says "' + w + '", the reason for: ' + t); }); });
   known.forEach(function (q) { if (!used[q[0]]) b.push(x.k + ' KNOWN lists a sentence that is gone: ' + q[0]); }); }); return b; }
+/* OWNER, 2026-12-26: "More should be for background information and the why the player is doing this step"; "for one it repeats what alarms to expect" */
+var ALARMS = (function () { var o = {}, m, r = /label_learning: '([A-Z][^'(—]{8,})/g, t = require('fs').readFileSync(path.join(ROOT, 'layers/control/pwr_control.js'), 'utf8'); while ((m = r.exec(t))) o[m[1].trim()] = 1; return Object.keys(o); })();
+function runs(t) { var w = t.toLowerCase().replace(/[^a-z0-9.%°+−\/ ]/g, ' ').split(/\s+/).filter(Boolean), o = {}; for (var i = 0; i + 6 <= w.length; i++) o[w.slice(i, i + 6).join(' ').replace(/\.$/, '')] = 1; return o; }
+function repeats(L) { var b = []; L.forEach(function (x) { var t = x.s.learn; if (!t) return b.push(x.k + ' has no `learn`');
+  var r = runs(t); x.s.do.forEach(function (d) { var q = Object.keys(runs(d.t)).filter(function (q) { return r[q]; })[0]; if (q) b.push(x.k + ' repeats an action: ' + q); });
+  x.s.accs.forEach(function (e) { if (e.tick && S.words(e.tick) > 3 && t.indexOf(e.tick) >= 0) b.push(x.k + ' repeats a check: ' + e.tick); });
+  if (/\balarms?\b/i.test(t)) b.push(x.k + ' speaks of an alarm'); ALARMS.forEach(function (a) { if (a.indexOf(' ') > 0 && t.indexOf(a) >= 0) b.push(x.k + ' names an alarm: ' + a); });
+  if (times(x.s, t)) b.push(x.k + ' says the time beside the checks: ' + S.takes(x.s));
+  t.split(/(?<=[.!?])\s+/).forEach(function (q) { if (/^(Type|Tap|Press|Set|Leave|Open|Close|Insert|Withdraw|Check|Wait|Keep|Raise|Lower|Watch|Do not|Don't|Go on) (?!pressure|boron|to critical)/.test(q)) b.push(x.k + ' gives an order: ' + q); }); }); return b; }
+function times(s, t) { return [].concat(s.takes || []).some(function (n) { return new RegExp('\\b' + n + ' plant-minute').test(t); }); }
+function timed(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) { if (!d.fix && !d.when && !d.pace && !d.wait_s && times(x.s, d.t) && !/Go on within|stays? lower|for \d+ plant-minutes more/.test(d.t)) b.push(x.k + ' says its time in an action: ' + d.t); }); }); return b; }
 /* 5: a live plant at the start condition of each walkthrough; every `until` and `more_if` must give a number (a name the layer cannot read is never met and never says so) */
 var SNAP = {};
 function plant(p) { if (SNAP[p.id]) return SNAP[p.id]; var v = new RD.SimulationService({ seed: 42 }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: p.from }); v.handleCommand({ action: 'start_checklist', procedure_id: p.id });
@@ -85,7 +99,7 @@ var resolveKey = new Function(SRC.slice(SRC.indexOf('function cmdAction('), SRC.
 function routeSpec(x) { var R = ROUTES[x.p.id], r = null; Object.keys((R && R.steps) || {}).forEach(function (k) { if (resolveKey(x.p, k) === x.i) r = R.steps[k]; }); return r; }
 function taps(L) { var b = []; L.forEach(function (x) { var sp = routeSpec(x) || { policy: 'default' }; try { faceSpec.spec(x.s, sp); } catch (e) { b.push(x.k + ' ' + e.message); } }); return b; }
 /* 8: a field the short form does not draw is text the player loses. Every field a short step may carry is listed: drawn, or not text for the card. */
-var STEP_OK = 'text tab do rules alarm more_if aim note why wait_speed speed_text accs control target cmd hold hl hl_watch press_expected accs_ordered accs_from watch trend window pair overtaken moving_speed replay_then wait_est_s wait_first ramp past predicts_alarms expect_alarms saw'.split(' ');
+var STEP_OK = 'text tab do rules alarm more_if learn takes note wait_speed speed_text accs control target cmd hold hl hl_watch press_expected accs_ordered accs_from watch trend window pair overtaken moving_speed replay_then wait_est_s wait_first ramp past predicts_alarms expect_alarms saw'.split(' ');
 var ROW_OK = 'now num release p op v tol tick keep note wait_speed speed_text label cont hidden hl hl_when hl_watch cmd strand dir window with mean_s latch reach_1m below_1m show_1m still_s release_tol hold_s press_expected overtaken act_first exact drop'.split(' ');
 function lost(L) { var b = []; L.forEach(function (x) {
   Object.keys(x.s).forEach(function (k) { if (STEP_OK.indexOf(k) < 0 && !(k === 'wait_hint' && x.s[k] === false)) b.push(x.k + ' carries `' + k + '`, which a short step does not draw'); });
@@ -183,8 +197,15 @@ var SEEN = [];
  ['...a moved threshold is noticed', numbers, function (x) { LP(x, 3).s.accs[2].v += 1; }],
  ['...a moved Load is noticed', numbers, function (x) { LP(x, 4).s.do[1].t = LP(x, 4).s.do[1].t.replace('30', '35'); }],
  ['no order and no limit is only behind More', hidden, function (x) { LP(x, 2).s.accs[0].note += ' Tap INSERT 9 times if Control rods read above 600.'; }],
- ['...an action moved off the face is noticed', hidden, function (x) { LP(x, 5).s.why += ' If the card reads ARMED, press AUTO.'; LP(x, 5).s.do.pop(); }],
- ['...a listed sentence whose number changed is noticed', hidden, function (x) { LP(x, 2).s.accs[3].note = LP(x, 2).s.accs[3].note.replace('1775', '1875'); }],
+ ['...an action moved off the face is noticed', hidden, function (x) { LP(x, 5).s.learn += ' If the card reads ARMED, press AUTO.'; LP(x, 5).s.do.pop(); }],
+ ['...a listed sentence whose number changed is noticed', hidden, function (x) { LP(x, 3).s.learn = LP(x, 3).s.learn.replace('1775', '1875'); }],
+ ['every step has its text for "More information", and it repeats no action, check, alarm or waiting time', repeats, function (x) { LP(x, 2).s.learn += ' ' + LP(x, 2).s.do[1].t; }],
+ ['...a check', repeats, function (x) { LP(x, 3).s.learn += ' You see ' + LP(x, 3).s.accs[0].tick + ' and ' + LP(x, 3).s.accs[1].tick + '.'; }],
+ ['...an alarm name', repeats, function (x) { LP(x, 3).s.learn += ' Pressurizer Pressure Low may come.'; }],
+ ['...the time the step takes', repeats, function (x) { LP(x, 3).s.learn += ' All of it needs about 7 plant-minutes.'; }],
+ ['...an order', repeats, function (x) { LP(x, 3).s.learn += ' Watch the water.'; }],
+ ['...a step without the text', repeats, function (x) { delete LP(x, 3).s.learn; }],
+ ['no action says the time that stands beside the checks', timed, function (x) { LP(x, 3).s.do[0].t += ' It takes about 7 plant-minutes.'; }],
  ['...a pace taken off the face is noticed', hidden, function (x) { var d = act(LP(x, 2), 'tap INSERT'); d.t = d.t.replace(' 3 times', ''); d.line = ''; LP(x, 2).s.do.pop(); }],
  ['every reading an action or a More line watches is one the layer can read', readable, function (x) { LP(x, 4).s.more_if[1].p = 'sg_pressure_mpa'; }],
  ['...and an unreadable `until` is noticed', readable, function (x) { LP(x, 4).s.do[1].until.p = 'load_typed_mwe'; }],

@@ -3,53 +3,38 @@ module.exports = function (h) {
   var psi = function (v) { return Math.ceil(v * 145.0377 - 0.05); };
   return {
   /* six actions with seven numbers and limits: the pressure to wait for, the pressure to stop at, and the cooldown rate band */
-  over: { 4: 72, 11: 108 },
+  over: { 4: 76, 11: 108 },
   /* the rods are in: nothing on these steps is cooled with INSERT */
   no_rods: [4, 11, 13],
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   2: [
-    ['The plant only lets you block its low-pressure protection below 1972 psi.', 'why the pressure comes down; the wait is on the face', 'below 1972 psi'],
-    ['They act at 1775 psi and 1715 psi, the figures on the TRIP BLOCKS rows.', 'what the two protections are for', ''],
     ['Pressure Relief Valve Open lights as you lower Pressure setting, because the valve opens when pressure is 100 psi above it.', 'the alarm on the alarm line', 'Pressure Relief Valve Open'],
     ['Pressurizer Pressure Low lights below 2150 psi and stays on, because you are lowering the pressure on purpose.', 'the alarm on the alarm line', 'Pressurizer Pressure Low']],
   3: [
-    ['Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping.', 'what the two presses do', ['PZR PRESS LO-LO row', 'SI REACTOR TRIP row']],
-    ['STOP takes the injection pumps out of AUTO, as a second safeguard.', 'what the press does', 'Press STOP under Safety injection']],
+    ],
   4: [
-    ['At 120 psi water boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in Dump setting'],
-    ['The controller holds about 60 °F per hour, under the 100 °F per hour limit.', 'the controller keeps the limit, not the player', '']],
+    ],
   5: [
-    ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in Pressure setting'],
     ['The valve opens when pressure is 100 psi above Pressure setting, and you just lowered that by 200 psi.', 'the alarm on the alarm line', 'Pressure Relief Valve Open']],
   6: [
-    ['Lower pressure also shrinks Subcooling, how far the reactor water is below boiling.', 'what the player sees later', ''],
     ['At 50 % spray, pressure falls about 3 psi a second, so this takes under a minute.', 'how long it takes', ''],
     ['The clock drops to 1× just below 1615 psi and stays there until step 7.', 'the clock does this by itself', '']],
   7: [
-    ['Above 1615 psi their valve has no power.', 'step 6 ended below 1615 psi, so the valve has power', ''],
-    ['Below 665 psi the nitrogen pushes the water into the plant.', 'why the range ends there', ['before Primary pressure reads 665 psi', 'Below 665 psi']]],
+    ],
   8: [
-    ['You cannot connect RHR above 440 psi.', 'why the wait; the face waits for less', 'below 413 psi'],
-    ['ALIGN under Cooldown system (RHR) does not work above 440 psi, so leave the spray running.', 'why the spray stays on; the face says it', 'Leave the spray on'],
-    ['Subcooling stays above 100 °F in this step.', 'what the player sees', '']],
+    ],
   9: [
-    ['ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi.', 'step 8 ended below 413 psi, under this limit', 'Press ALIGN'],
-    ['It may read 100 %, so you turn it down to 7 %, a gentle start, before you connect RHR.', 'why 7 comes first', 'Type 7 in Cooler flow']],
+    ],
   11: [
-    ['Cooldown rate averages over a shorter time and reads higher, so its alarm is an early warning and does not mean you passed the limit.', 'what the alarm means; the face asks for less at −90', 'below −90 °F/hr, lower Cooler flow by 3'],
     ['If the Cooldown Rate High alarm lights, lower Cooler flow by 3.', 'the face asks for it earlier, at −90', 'below −90 °F/hr, lower Cooler flow by 3'],
-    ['The limit is 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
-    ['That is normal, and it stays under the 440 psi RHR limit.', 'what the player sees after OFF', 'press OFF under Spray']],
+    ],
   12: [
-    ['The heaters are off and the spray is shut, so Primary pressure changes slowly, by less than 1 psi a plant-minute.', 'what the player sees', '']],
+    ],
   13: [
-    ['Primary pressure usually reads 330 to 380 psi, lower if you took your time in step 11.', 'what the player sees', ''],
-    ['It changes by less than 1 psi a plant-minute.', 'what the player sees', ''],
-    ['RHR stays on, because the 440 psi limit applies only to pressing ALIGN.', 'why the 440 psi limit does not matter here', 'ALIGN is lit'],
-    ['In Cold Shutdown the water is below 199 °F, the pumps are off, RHR carries the heat, and pressure is low with the spray shut.', 'what the four checks are for', 'below 199 °F']],
+    ],
   14: [
-    ['CLOSE keeps the dump shut until Startup Part 1 presses AUTO at Hot Standby.', 'what the press does', 'ress CLOSE under Steam dump']]
+    ]
   },
   name: { pressure_mpa: ['Primary pressure', psi], pressure_setpoint: ['Pressure setting', psi], steam_dump_setpoint: ['Dump setting', psi],
     rhr_hx_fraction: ['Cooler flow', function (v) { return Math.round(v * 100); }], tavg_c: ['Coolant temp', function (c) { return Math.ceil(c * 9 / 5 + 32 - 1e-9); }] },

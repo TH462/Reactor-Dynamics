@@ -3431,7 +3431,7 @@ function faceSpec(st, spec) {
   if (!S.is(st)) return spec;
   if (!Object.prototype.hasOwnProperty.call(FACE, pol)) throw new Error('route policy "' + pol + '" has no branch in FACE (faceSpec): the short step "' + st.text + '" cannot be checked against its route');
   var all = S.face(st, true) + ' ' + st.do.map(function (d) { return d.t_1m || ''; }).concat((st.more_if || []).map(function (m) { return m.say; })).join(' '), tick = (st.accs || []).map(function (e) { return e.tick || ''; }).join(' '),
-    more = [st.aim, st.more_note || st.note, st.why].concat((st.accs || []).map(function (e) { return e.more_note || e.note; })).filter(Boolean).join(' ');
+    more = [st.aim, st.learn, st.more_note || st.note, st.why].concat((st.accs || []).map(function (e) { return e.more_note || e.note; })).filter(Boolean).join(' ');
   var no = function (why) { throw new Error('route policy "' + pol + '": the face of "' + st.text + '" ' + why); };
   if (FACE[pol] && !FACE[pol].test(all)) no('does not say ' + FACE[pol] + ', which this policy plays');
   /* a sentence the route reads that is only behind More */
@@ -4097,6 +4097,9 @@ function verdicts(r) {
   }
   return v;
 }
+/* "Takes about 4 plant-minutes." (RD.CKL_TAKES) against the typical ride of the same step: within 30 % and a plant-minute of the number, or of the range's ends */
+function takesOk(takes, dur) { var a = [].concat(takes); return dur >= a[0] * 0.7 - 1 && dur <= a[a.length - 1] * 1.3 + 1; }
+function takesBad(r) { var T = (globalThis.RD.CKL_TAKES || {})[r.leg] || {}; return (r.steps || []).filter(function (st) { return T[st.n] && st.dur_min != null && !takesOk(T[st.n], st.dur_min); }).map(function (st) { return 'step ' + st.n + ' says ' + [].concat(T[st.n]).join(' to ') + ', the ride took ' + f(st.dur_min); }); }
 function stepTable(r, head) {
   console.log(D + '    ' + head + X);
   (r.steps || []).forEach(function (st) {
@@ -4122,6 +4125,7 @@ function report() {
     if (r.leg !== lastLeg) { lastLeg = r.leg; console.log(B + '\n  — ' + r.leg + (ROUTES[r.leg].final ? '' : '  (PROVISIONAL: port in flight)') + ' —' + X); }
     var tag = r.leg + ':' + r.route, v = verdicts(r);
     var anyRed = Object.keys(v).some(function (k) { return !v[k].ok; });
+    if (r.typical) { var tb = takesBad(r); ck(tag + ': the time each step says it takes is the time it took', !tb.length, tb.join('; ') || Object.keys((globalThis.RD.CKL_TAKES || {})[r.leg] || {}).length + ' steps', tag + ':takes'); }
     if (r.typical || process.env.WR_PEAKS) stepTable(r, r.route + ' route, per step (plant-minutes in the step, then the readings when Continue was pressed):');
     else if (anyRed) stepTable(r, r.route + ' (red), per step:');
     Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });

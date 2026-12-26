@@ -322,19 +322,8 @@
   /* THE STEP-CARD SENTENCES THE RULES REPLACE *(OWNER, 2026-12-22: "Yes, remove the if this goes wrong text once the instructor can handle that")*.
    * Hidden while the flag is on. Key: walkthrough and step. Value: how each sentence that goes begins, in the step's own note or in a row's; what stays tells the
    * player how to do the step, what to expect or which limit to keep. A sentence that is reworded shows again, and run_instructor_rules_a says so. */
+  /* the other sentences it replaced left the step card on 2026-12-26 (RD.CKL_LEARN); this last one goes with the alarm notes */
   RD.INSTRUCTOR_NOTES = {
-    'pwr_heatup-2': ["If SCRAM reads SCRAMMED / PRESS TO"],
-    'pwr_heatup-8': ["If the heaters are on now, the", "Each opening slows the clock.", "It also fills the relief tank, until"],
-    'pwr_heatup-14': ["If Source range rises or Reactor power"],
-    'pwr_startup-8': ["If Source range passes 2.0e4, the rods"],
-    'pwr_startup-9': ["If you skip this, the reactor trips"],
-    'pwr_startup-11': ["If Intermediate range settles lower, tap WITHDRAW"],
-    'pwr_startup-13': ["If Reactor power reads above 5 %,", "Then tap INSERT 5 times in one", "This takes about 30 taps.", "If Steam gen. level stops rising for"],
-    'pwr_startup-16': ["If BLOCK is dark or the block"],
-    'pwr_raise_power-1': ["LATCH does not work while the cause"],
-    'pwr_lower_power-2': ["A faster Load rate makes the steam dump"],
-    'pwr_lower_power-4': ["At 5 MW/min the coolant gets hot"],
-    'pwr_lower_power-5': ["If it gets hotter than that, the", "If Cooldown rate reads below −30 °F/hr", "The water keeps cooling until you withdraw"],
     'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,"]
   };
 })();

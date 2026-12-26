@@ -5374,6 +5374,10 @@
   }
   /* `why_fold` — is this step's Background folded, and has the player opened it. The open state is
    * keyed by leg + step, so it is closed again on every step entered (and after a Rewind). */
+  /* "MORE INFORMATION" ON A SHORT STEP: one setting of the player's, not one per step (OWNER, 2026-12-26: "I want the more info section to start open but when the player closes it it
+   * stays closed on subsequent steps until opened"). Kept for the next visit; with the storage blocked it lasts as long as the page. */
+  var cklFoldOpen = (function () { try { return localStorage.getItem('rd_more_open') !== '0'; } catch (e) { return true; } })();
+  function cklFoldSet(on) { cklFoldOpen = on; try { localStorage.setItem('rd_more_open', on ? '1' : '0'); } catch (e) { /* cklFoldOpen has it */ } }
   var cklWhyOpenKey = null, cklWhyFocus = false, cklMoreOpened = false;
   function cklWhyFolded(pr, st) {
     if (!st || !st.why) return false;
@@ -6552,7 +6556,7 @@
   function cklShortHead(st, ck, over) {
     if (over) return '<div class="ckl-chk-h"><b>Checks</b></div>';
     var K = RD.CklShort, now = ck.awaiting_ack ? '' : K.warp(st, K.nextRow(st, ck.accs), ck) || (cklFast() ? K.ONE : '');
-    return '<div class="ckl-chk-h"><b>Checks</b><span class="ckl-warps">' + K.warps(st).concat(K.ONE).map(function (w) {
+    return '<div class="ckl-chk-h"><b>Checks</b>' + (K.takes(st) ? '<span class="ckl-takes">' + mesc(K.takes(st)) + '</span>' : '') + '<span class="ckl-warps">' + K.warps(st).concat(K.ONE).map(function (w) {
       return w === now ? '<span class="ckl-short-warp">' + mesc(w) + '</span>' : '<i aria-hidden="true" data-w="' + mesc(K.nb(w)) + '"></i>'; }).join('') + '</span></div>';
   }
   function cklFast() { return !!(cklSnap && cklSnap.metadata && cklSnap.metadata.time_acceleration > 1); }
@@ -6567,12 +6571,13 @@
     }).join('');
   }
   function cklShortMore(pr, st, i, ck) {
-    var open = cklWhyOpenKey === pr.id + '#' + i, say = insOn() ? [] : (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k]; });
+    var open = cklFoldOpen, say = (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k] && (m.own || !insOn()); });
     var h = '<div class="ckl-why ckl-why-fold ckl-more-box' + (open ? ' ckl-why-open' : '') + '"><button type="button" class="ckl-why-tog" data-ckl-whyfold="' + i +
       '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More information</button>' +
       say.map(function (m) { return '<div class="ckl-more-say">' + mesc(m.say) + '</div>'; }).join('');
     if (open) {
-      var ps = [st.aim].concat((st.accs || []).map(function (e) { return insNote(pr, i, e.note); }), insNote(pr, i, cklRouteField(st, ck, 'note')), st.why).filter(Boolean);
+      /* `learn` is the whole text of a short step (owner, 2026-12-26); the alarm notes follow it until the step has its own list of expected alarms */
+      var ps = [st.learn].concat((st.accs || []).map(function (e) { return insNote(pr, i, e.note); }), insNote(pr, i, cklRouteField(st, ck, 'note'))).filter(Boolean);
       h += '<div class="ckl-why-body">' + ps.map(function (t) { return '<p>' + mesc(t) + '</p>'; }).join('') + '</div>';
     }
     return h + '</div>';
@@ -6604,7 +6609,7 @@
      * nothing the build renders, because the banner is latched at open. What replaces it is the
      * one bit that still changes the output: whether the checklist is underway. */
     var pcKey = (ck.step_index > 0 || (ck.steps_done || []).some(Boolean)) ? 'go' : 'entry';
-    var key = [ck.procedure_id, 'wf' + (cklWhyOpenKey || '') + '',   /* the open step itself: the finished card shows the LAST step, whose number is not `step_index`, and its More redrew nothing (owner, 2026-12-25) */
+    var key = [ck.procedure_id, 'wf' + (cklWhyOpenKey || '') + (cklFoldOpen ? '+' : '-'),   /* the open step itself: the finished card shows the LAST step, whose number is not `step_index`, and its More redrew nothing (owner, 2026-12-25) */
       'bt' + cklBeatRow(ck), (ck.act_hold ? 'ah' + ck.act_hold_row : ''),   // `act_pause_s`: the held line
       (ck.steps_done || []).map(function (d) { return d ? 1 : 0; }).join(''),
       (ck.done_by || []).join(','),   // route-true text (#670) reads how each step was done
@@ -13240,8 +13245,9 @@
       if (wf) {   // `why_fold`: a real <button>, so Enter and Space arrive here as this click
         var wfCk = latest && latest.instructor && latest.instructor.checklist;
         var wfKey = wfCk ? wfCk.procedure_id + '#' + wf.getAttribute('data-ckl-whyfold') : null;
-        cklWhyOpenKey = (cklWhyOpenKey === wfKey) ? null : wfKey;
-        cklMoreOpened = cklWhyOpenKey !== null;   // ...and scrolls to the text, once (cklShowMore)
+        var wfShort = !!wf.closest('.ckl-more-box');
+        if (wfShort) cklFoldSet(!cklFoldOpen); else cklWhyOpenKey = (cklWhyOpenKey === wfKey) ? null : wfKey;
+        cklMoreOpened = wfShort ? cklFoldOpen : cklWhyOpenKey !== null;   // ...and scrolls to the text, once (cklShowMore)
         cklWhyFocus = true;   // renderChecklist puts focus back on the rebuilt line
         if (cklState.moreHeld) { cklState.moreHeld = false; cklState.livePend = true; }
         if (latest) render(latest);

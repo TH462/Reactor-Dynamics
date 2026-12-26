@@ -52,7 +52,7 @@ red('a header the board does not have', 'names a tab "Pressurizer"', function (P
 red('a second tab under a header', 'names another in an action', function (P) { act(P, 'pwr_heatup', 7, 'Press AUTO').t = 'Inventory tab: press AUTO under Spray.'; });
 red('a heading the board does not have', 'has no heading "Emergency cooling', function (P) { var d = act(P, 'pwr_cooldown', 3, 'Safety injection'); d.t = d.t.replace('Safety injection', 'Emergency cooling'); });
 red('a card of the old board', 'names "SG FEED"', function (P) { act(P, 'pwr_sg_level', 5, 'Main feed').t = 'Secondary tab: press AUTO on SG FEED.'; });
-red('a reading under its old name in a "why"', 'names "PRIMARY PRESSURE"', function (P) { P[0].steps[7].why += ' PRIMARY PRESSURE rises.'; });
+red('a reading under its old name in the fold', 'names "PRIMARY PRESSURE"', function (P) { P[0].steps[7].learn += ' PRIMARY PRESSURE rises.'; });
 red('a box the board does not have', 'types in "Rate"', function (P) { var d = act(P, 'pwr_raise_power', 2, 'Load rate'); d.t = d.t.replace('Load rate', 'Rate'); });
 red('a reading the board does not have', 'reads "Check Loop temperature"', function (P) { act(P, 'pwr_heatup', 1, 'Coolant temp').t = 'Check Loop temperature reads below 200 °F.'; });
 red('a place', 'says a place, "beside"', function (P) { act(P, 'pwr_heatup', 1, 'press ON').t += ' It is beside the pump.'; });
@@ -66,6 +66,9 @@ function notesLeft() { var b = []; Object.keys(NOTES).forEach(function (k) { var
   NOTES[k].forEach(function (g) { if (!T.some(function (t) { return t.indexOf(g) >= 0; })) b.push(k + ' has no sentence "' + g + '"'); });
   T.forEach(function (t) { var o = insNote(p, q[2] - 1, t); if (NOTES[k].some(function (g) { return o.indexOf(g) >= 0; }) || /^[a-z]/.test(o) || /[.] [a-z]/.test(o.replace(/(gen|Interm)\. /g, ''))) b.push(k + ' is not taken off whole: ' + o); }); }); return b; }
 bad = notesLeft(); ck('every note sentence the Instructor replaces is found on its step and goes whole', !bad.length, bad.join('\n        '));
-var kn = NOTES['pwr_heatup-14']; NOTES['pwr_heatup-14'] = ['If SOURCE RANGE rises']; ck('   red when broken: a sentence reworded on the step only', notesLeft().length > 0); NOTES['pwr_heatup-14'] = kn;
-var kf = insNote; insNote = new Function('insOn', 'RD', fn.replace("replace(/\\b(gen|Interm)\\. /g, '$1.\\u0001').", '') + '; return insNote;')(function () { return true; }, globalThis.RD); ck('   red when broken: "Steam gen." ends a sentence', notesLeft().some(function (x) { return /taken off whole/.test(x); })); insNote = kf;
+var kn = NOTES['pwr_cooldown-11']; NOTES['pwr_cooldown-11'] = ['If the COOLDOWN alarm']; ck('   red when broken: a sentence reworded on the step only', notesLeft().length > 0); NOTES['pwr_cooldown-11'] = kn;
+/* "Steam gen." ends no sentence, on made-up words, since no note names it now */
+var SG = 'If Steam gen. level drops, wait. Go on.', sgCut = function (f) { NOTES['pwr_cooldown-11'] = ['If Steam gen. level']; var o = f({ id: 'pwr_cooldown' }, 10, SG); NOTES['pwr_cooldown-11'] = kn; return o; };
+ck('a sentence with "Steam gen." in it goes whole', sgCut(insNote) === 'Go on.', sgCut(insNote));
+ck('   red when broken: "Steam gen." ends a sentence', sgCut(new Function('insOn', 'RD', fn.replace("replace(/\\b(gen|Interm)\\. /g, '$1.\\u0001').", '') + '; return insNote;')(function () { return true; }, globalThis.RD)) !== 'Go on.');
 console.log('\n' + pass + ' passed  ' + fail + ' failed'); process.exit(fail ? 1 : 0);
