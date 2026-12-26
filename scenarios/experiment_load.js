@@ -43,7 +43,7 @@
       { id: 'question', kind: 'choice', head: 'Question',
         text: [
           'The reactor is at full power. Its heat turns water into steam, and the steam drives the turbine, which makes 100 megawatts (MW) of electricity.',
-          'You are about to lower the turbine to 80 MW, so it will take about a fifth less steam. The control rods stay where they are, and so does the boron, the neutron absorber dissolved in the reactor\'s water.',
+          'You are about to lower the turbine to 80 MW, so it will take about a fifth less steam. The control rods stay where they are, and so does the boron, a neutron absorber in the reactor\'s water.',
           '**What will the reactor\'s power do?**'],
         choices: [
           { id: 'stay', text: 'Stay at 100 %. The rods control the reactor, and they have not moved.' },

@@ -5,6 +5,8 @@
 .xp-title { flex: 0 0 auto; display: flex; justify-content: space-between; align-items: baseline; font-size: 18px; font-weight: 700; color: #fff; padding: 0 0 6px; }
 .xp-title .btn { font-size: 12px; font-weight: 400; padding: 0; }
 .xp-text { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-right: 6px; border-top: 1px solid var(--border); }
+.xp-text::-webkit-scrollbar, .xp-note::-webkit-scrollbar { width: 8px; }
+.xp-text::-webkit-scrollbar-thumb, .xp-note::-webkit-scrollbar-thumb { background: #4a5563; border-radius: 4px; }   /* always drawn: text that goes on below must show it */
 .xp-text:focus { outline: none; }
 .xp-text:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 /* the present section can always be scrolled to the top, whatever its length */
@@ -15,8 +17,7 @@
 .xp-text b { color: #fff; }
 .xp-chosen, .xp-help { padding-left: 10px; border-left: 2px solid var(--text-2); }
 .xp-choices { display: flex; flex-direction: column; gap: 6px; }
-.xp-choices .btn { height: auto; padding: 8px 10px; font-size: 14px; line-height: 1.35; text-align: left; white-space: normal; }
-.xp-choices .btn.linkish { align-self: flex-start; }
+.xp-choices .btn { height: auto; padding: 7px 10px; font-size: 14px; line-height: 1.3; font-weight: 400; text-align: left; white-space: normal; }
 .xp-table { border-collapse: collapse; width: 100%; margin: 2px 0 10px; font-size: 14px; }
 .xp-table th { font-size: 12px; font-weight: 600; color: var(--text-2); text-align: right; padding: 2px 0 2px 8px; }
 .xp-table td { padding: 4px 0 4px 8px; text-align: right; border-top: 1px solid var(--border); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; width: 27%; }
@@ -24,10 +25,11 @@
 .xp-table td:first-child:hover, .xp-table td:first-child:focus-visible { color: #fff; }
 .xp-text details { font-size: 14px; }
 .xp-text summary { cursor: pointer; color: var(--text-2); padding: 2px 0 6px; }
-.xp-note { flex: 0 0 auto; box-sizing: border-box; height: 84px; overflow-y: auto; margin-top: 4px; padding: 8px 0 0 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 18px; color: var(--text); }
+.xp-note { flex: 0 0 auto; box-sizing: border-box; height: 66px; overflow-y: auto; margin-top: 4px; padding: 8px 0 0 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 18px; color: var(--text); }
 .xp-note.xp-met { color: #fff; font-weight: 600; }
 .xp-keys { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; padding-top: 4px; min-height: 36px; }
 .xp-keys .btn { height: 30px; padding: 0 9px; font-size: 13px; white-space: nowrap; }
+.xp-note[hidden], .xp-keys .btn[hidden] { display: none; }
 .xp-gap { flex: 1 1 auto; }
 .xp-go:not([hidden]) { min-width: 92px; }
 .xp-go:not(:disabled), .xp-go:not(:disabled):hover { background: #fff; border-color: #fff; color: #0b0e13; font-weight: 700; }

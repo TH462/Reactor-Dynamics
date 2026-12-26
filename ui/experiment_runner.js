@@ -94,7 +94,7 @@
       if (st.cases) { c = st.cases.filter(function (q) { return self.holds(q.when); })[0]; p = p.concat(c.text.map(F)); }
       p = p.concat(st.text.map(F));
       var got = st.kind === 'choice' && !here ? st.choices.filter(function (q) { return q.id === self.choice; })[0] : null;
-      return { id: st.id, head: st.head, paras: p, more: st.more ? st.more.map(F) : null, choices: st.kind === 'choice' && here ? st.choices : null, skip: st.skip,
+      return { id: st.id, head: st.head, paras: p, more: st.more ? st.more.map(F) : null, choices: st.kind === 'choice' && here ? st.choices : null,
                chosen: got ? st.chosen + got.text : null, help: st.help ? st.help.slice(0, self.help) : [], table: !!st.table };
     });
   };

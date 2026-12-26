@@ -27,8 +27,8 @@
     if (!c.querySelector('.xp-pane')) {
       c.classList.remove('instr-standby'); c.removeAttribute('data-idle-key'); c.classList.add('xp-host'); was = {};
       c.innerHTML = '<div class="xp-pane"><div class="xp-title"><span>' + esc(def.title) + '</span><button type="button" class="btn linkish" data-xp="back">▲ Earlier text</button></div><div class="xp-text" tabindex="0" aria-label="The lesson so far"></div>' +
-        '<div class="xp-note" role="status" aria-live="polite"></div><div class="xp-keys"><button type="button" class="btn xp-go" data-xp="go">Continue</button><button type="button" class="btn" data-xp="help">Help</button>' +
-        '<span class="xp-gap"></span><button type="button" class="btn" data-xp="again">Start again</button><button type="button" class="btn" data-xp="leave">Leave lesson</button></div></div>';
+        '<div class="xp-note" role="status" aria-live="polite"></div><div class="xp-keys"><button type="button" class="btn xp-go" data-xp="go">Continue</button><button type="button" class="btn" data-xp="help">Help</button><button type="button" class="btn" data-xp-choice=""></button>' +
+        '<span class="xp-gap"></span><button type="button" class="btn" data-xp="again">Start again</button><button type="button" class="btn" data-xp="leave">Leave</button></div></div>';
     }
     return c.querySelector('.xp-pane');
   }
@@ -37,7 +37,7 @@
   function body(s) {
     var h = '<h3>' + esc(s.head) + '</h3>' + s.paras.map(function (p) { return '<p>' + html(p) + '</p>'; }).join('');
     if (s.choices) h += '<div class="xp-choices">' + s.choices.map(function (c) { return '<button type="button" class="btn" data-xp-choice="' + c.id + '">' + html(c.text) + '</button>'; }).join('') +
-      '<button type="button" class="btn linkish" data-xp-choice="">' + esc(s.skip) + '</button></div>';
+      '</div>';
     if (s.chosen) h += '<p class="xp-chosen">' + html(s.chosen) + '</p>';
     if (s.table) h += '<table class="xp-table"></table>';
     h += s.help.map(function (t) { return '<p class="xp-help">' + html(t) + '</p>'; }).join('');
@@ -57,10 +57,12 @@
     });
     var st = X.step(), end = X.over(), go = p.querySelector('[data-xp="go"]'), can = X.canGo(), n = X.note(fmt), note = p.querySelector('.xp-note');
     if (was.note !== n) { was.note = n; note.textContent = n; } note.classList.toggle('xp-met', !!X.met[st.id]);
+    note.hidden = st.kind !== 'do';
+    var sk = p.querySelector('.xp-keys [data-xp-choice]'); sk.hidden = st.kind !== 'choice'; if (st.skip && sk.textContent !== st.skip) sk.textContent = st.skip;
     go.hidden = st.kind === 'choice' || end; if (go.disabled === can) go.disabled = !can;
     p.querySelector('[data-xp="help"]').hidden = !X.canHelp();
-    var lv = p.querySelector('[data-xp="leave"]'), w = end ? 'End the lesson' : 'Leave lesson'; if (lv.textContent !== w) lv.textContent = w;
-    var ag = p.querySelector('[data-xp="again"]'); w = sure ? 'Press again to restart' : 'Start again'; if (ag.textContent !== w) ag.textContent = w;
+    var lv = p.querySelector('[data-xp="leave"]'), w = end ? 'End the lesson' : 'Leave'; if (lv.textContent !== w) lv.textContent = w;
+    var ag = p.querySelector('[data-xp="again"]'); w = sure ? 'Restart now?' : 'Start again'; if (ag.textContent !== w) ag.textContent = w;
     if (fresh) box.scrollTop = Math.max(0, fresh.offsetTop - box.offsetTop - 2);
     backKey(p); marks();
   }
