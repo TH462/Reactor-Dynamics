@@ -6560,6 +6560,7 @@
     return h + '</div>';
   }
   function renderChecklist(s, ck) {
+    cklCueClock(s);
     cklSnap = s;
     if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
     var cur = $('cklRun');
@@ -7733,24 +7734,36 @@
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
     if (!e) return { head: -2, hl: [], hl_watch: st.hl_watch || [] };
+    /* A SHORT STEP RINGS WHAT ITS MARKED LINE ASKS FOR (2026-12-26): that line's own `hl` (RD.CKL_HL, ui/manual_procedures.js), dark until its `hl_when`; a line without one leaves the row's lists. Dark while the card counts a wait, while
+     * nothing is marked, and after a trip. MEASURED before: Startup 11 said "tap WITHDRAW" with INSERT ringed, and 126 marked lines of the nine walkthroughs had a ring on another control, none, or one before its cue */
+    var m = cklMarked(st, ck);
+    if (m && (m.hl || m.i < 0)) return { head: head + '/' + (m.i < 0 ? 'w' : 'd' + m.i), hl: m.i < 0 || (m.when && !cklHlWhenMet(st, ck, head)) ? [] : m.hl, hl_watch: e.hl_watch || (e.hl ? [] : st.hl_watch) || [] };
     if (!(e.hl || e.hl_watch)) return null;
-    var dueHl = RD.CklShort.due(st, ck).reduce(function (o, i) { return o.concat(st.do[i].hl || []); }, []);   // the keys a lit rule asks for: ringed while it is lit, never while the player only waits
     /* `hl_when` (#809 layman pass 14 S-3): the substep's PRESS list stays dark until its own
      * condition reads true on the board — startup 5b-8b's "Wait for STARTUP RATE to read +0.03 or
      * less, then press 1/M PLOT" lit the opener the moment the pull row ticked, at +0.05 to +0.11
      * (MEASURED, typical route: 7b 1.5 and 8b 6 plant-minutes early). The watch list stays up. */
     var hl = e.hl || [];
     if (e.hl_when && !cklHlWhenMet(st, ck, head)) hl = [];
-    var K = RD.CklShort, slow = K.is(st) && !ck.awaiting_ack && K.now(st, K.nextRow(st, ck.accs), ck.do_met, ck.when_on, ck.do_wait).filter(function (i) { return st.do[i].slow; })[0];   // "Press SLOW" is the marked line: that button alone is ringed
-    if (slow !== undefined && slow !== false) return { head: head + 's', hl: st.do[slow].hl, hl_watch: e.hl_watch || [] };
-    return { head: head + (dueHl.length ? 'd' : ''), hl: hl.concat(dueHl), hl_watch: e.hl_watch || [] };
+    return { head: head, hl: hl, hl_watch: e.hl_watch || [] };
+  }
+  /* the marked line of a short step: { i, hl, when }; i -1: nothing to press now. null: not a short step */
+  function cklMarked(st, ck) {
+    var K = RD.CklShort, row = K.is(st) ? K.nextRow(st, ck.accs) : -1;
+    if (row < 0) return null;
+    var i = ck.trip_notice ? undefined : K.now(st, row, ck.do_met, ck.when_on, ck.do_wait)[0];
+    if (i === undefined || (K.waits(st, row, ck.do_wait) && i === ck.do_wait.k)) return { i: -1 };
+    return { i: i, hl: st.do[i].hl, when: st.do[i].hl_when };
   }
   /* Graded the way the ROW would be (`_grade`: the instrument first, HR1 — what the tile shows),
    * and LATCHED per step + substep so a reading hovering on the line does not flicker the pulse. */
   var cklSnap = null;
   var cklWhenLatch = Object.create(null);
+  /* what the ring waits for now: the marked line's own cue, or its row's */
+  function cklCue(st, ck, head) { var m = cklMarked(st, ck); return m && m.i < 0 ? null : m && m.hl ? m.when : st.accs[head].hl_when; }
   function cklHlWhenMet(st, ck, head) {
-    var e = st.accs[head], k = ck.procedure_id + '#' + ck.step_index + '/' + head;
+    var m = cklMarked(st, ck), k = ck.procedure_id + '#' + ck.step_index + '/' + head + (m ? '/' + m.i : ''), cue = cklCue(st, ck, head);
+    if (cue && cue.yellow) return !!(cklSnap && RD.PwrBoardDriver && RD.PwrBoardDriver.dumpAutoYellow && RD.PwrBoardDriver.dumpAutoYellow(cklSnap));   // the button's own colour, never latched
     /* NO CUE WHILE RODS MOVE, AND A MOVE TAKES THE LATCH BACK (#824 critic round 1). Every `hl_when` is a 1/M plot
      * cue, and a point taken with the bank moving is not a point. MEASURED (routes harness, startup 8a recovery,
      * seed 42): the STARTUP RATE tile swings through +0.017 mid-INSERT at bank 210 with SOURCE RANGE 28,626, and a
@@ -7765,7 +7778,7 @@
     var met = false;
     /* AN ARRAY IS AN AND (#824): every condition must hold. No pool row uses an array today — startup 8b is the single
      * band STARTUP RATE 0 to +0.035; the motion rule above is what keeps its pulse dark through 8a's recovery insert. */
-    try { met = [].concat(e.hl_when).every(function (c) { return !!IL.prototype._grade.call({ _predMet: IL.prototype._predMet }, cklSnap, c).met; }); }
+    try { met = [].concat(cue).every(function (c) { return !!IL.prototype._grade.call({ _predMet: IL.prototype._predMet }, cklSnap, c).met; }); }
     catch (x) { return true; }
     if (met) cklWhenLatch[k] = true;
     return met;
@@ -7775,10 +7788,18 @@
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null, K = RD.CklShort;
     return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.bandState(st, ck) : '') + (K.most10(st, ck) ? '/slow' : '');
   }
+  /* plant time goes back (Rewind step, an earlier save): a cue seen after that moment has not come yet. No snapshot: a save was loaded */
+  function cklCueClock(s) {
+    if (!s || (cklSnap && s.metadata && cklSnap.metadata && s.metadata.sim_time < cklSnap.metadata.sim_time)) cklWhenLatch = Object.create(null);
+  }
+  var cklWhenAt = '';
   function cklHlWhenKey(pr, ck) {
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null;
     var head = st ? cklActiveAccsHead(st, ck) : -1;
-    if (head < 0 || !st.accs[head].hl_when) return '';
+    /* A CUE BELONGS TO ONE MARKED LINE: another line is marked (Pressure Control 2, OFF pressed too early and MANUAL asked for again), and it has to come again */
+    var at = head < 0 ? '' : ck.procedure_id + '#' + ck.step_index + '/' + head + '/' + (cklMarked(st, ck) || {}).i;
+    if (at !== cklWhenAt) { cklWhenAt = at; cklWhenLatch = Object.create(null); }
+    if (head < 0 || !cklCue(st, ck, head)) return '';
     return cklHlWhenMet(st, ck, head) ? 'w1' : 'w0';
   }
   function stepHlLabels(st, ck) {
@@ -14731,6 +14752,7 @@
     catch (err) { res = { type: 'error', message: String(err && err.message || err) }; }
     if (res && res.type === 'error') return res.message || 'not a valid save';
     if (RD.PwrBoardDriver && RD.PwrBoardDriver.loopFillReset) RD.PwrBoardDriver.loopFillReset();   // another history: the pipes show it at once, not eased
+    cklCueClock(null);   // ...and its cues have not come yet, whatever its clock says
     bootUntouched = false;
     /* WHAT IS RUNNING NOW IS WHAT THE SAVE SAYS (#816 review): an opener/scenario/follow from
      * BEFORE the load used to survive it in ui.*, leaving autosave off for the session and the

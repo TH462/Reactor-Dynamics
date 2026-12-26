@@ -291,7 +291,7 @@
   }
   InstructorLayer.splitSaved = splitSaved;
   /* A SAVE MADE IN A STEP WHOSE CHECKS HAVE CHANGED SINCE: `accs_from` = { old number of checks: [for each check now, its old place, or null] } on the step. Without an entry a save with another number of checks starts the step's checks
-   * afresh: a tick never lands on another check (2026-12-26) */
+   * afresh (2026-12-26). A save with the SAME number of checks keeps every tick at its place, whatever the check there is now: Hold Full Power 1 is the one released step where that moves them, and its three moved checks are judged as they read now (`now`) */
   function rowsSaved(cs, st) {
     var m = cs && cs.accs_met, n = st && st.accs && st.accs.length; if (!m || !n || m.length === n || cs.complete) return cs;
     var o = Object.assign({}, cs), map = st.accs_from && st.accs_from[m.length];

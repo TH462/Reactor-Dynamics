@@ -3861,7 +3861,7 @@
         why: 'Xenon stops building up when it is removed as fast as it is made. One plant-day after you reach full power, it is nine tenths of the way there. Until then the job stays the same: boron for changes over hours, rods for changes over minutes.',
           aim: 'OUTPUT stays the same all the way: with less boron, the plant makes the same power with more xenon in it.',
           control: 'Boron control', target: 'BORON STATUS reads HOLD; OUTPUT 100 MWe; AVG COOLANT TEMPERATURE 575 to 580 °F',
-          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 }, hold: 5200, wait_hint: false, accs_from: { 6: [0, 1, 3, 5] },
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 }, hold: 5200, wait_hint: false, accs_from: { 6: [0, 1, 4, 3] },   /* 1.11.2 and 1.12.0-rc2: boron, HOLD, rods, water, OUTPUT, power */
           wait_speed: 60, speed_text: true,
           accs_ordered: true, press_expected: true,
           accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 }, drop: { p: 'boron_target_ppm', by: 10 },
@@ -3922,8 +3922,9 @@
                    label: 'PRIMARY PRESSURE steady for a plant-minute' }],
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Off'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
         { text: 'Lower the pressure to 2200 psi with spray.',
-          /* the first action keeps its mark until 2b ticks: OFF pressed too early puts the mark (and the phone's one line) back on MANUAL */
-          do: [{ t: 'Press MANUAL under SPRAY. The box reads 50 %.', rows: [0, 1], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
+          /* the spray off and pressure above what the check takes: the first line asks for MANUAL again and rings it. It says what the board shows now, because it also comes after an OFF at the right moment when pressure climbs back (2026-12-26) */
+          do: [{ t: 'The spray is off and PRIMARY PRESSURE is above 2205 psi. Press MANUAL under SPRAY.', line: 'PRIMARY PRESSURE is above 2205 psi. Press MANUAL under SPRAY.', rows: [1], fix: true, hl: ['Pressurizer Spray — Manual'], until: { p: 'spray_demand_pct', op: '>', v: 0 }, when: { p: 'pressure_mpa', op: '>', v: 15.206 } },
+               { t: 'Press MANUAL under SPRAY. The box reads 50 %.', rows: [0], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
                { t: 'When PRIMARY PRESSURE reads 2200 psi or lower, press OFF under SPRAY at once. Below 2150 psi an alarm lights.', line: 'When PRIMARY PRESSURE reads 2200 psi or lower, press OFF under SPRAY.', rows: [1, 2] },
                { t: 'If it then stays above 2205 psi, press MANUAL again.', rows: [1] },
                { t: 'Check SUBCOOLING MARGIN fell with it: from 43 °F to 41 °F or lower.', rows: [3] }],
@@ -3941,7 +3942,7 @@
                  { p: 'pressure_mpa', op: '<', v: 15.206,   /* 2205.5 psi: 2205 as the tile draws it, 5 psi of margin (2026-12-23). At 2200.5 the row
                    needed five readings in a row under the number the player presses OFF at. The pressurizer's hot steel boils a little water once the spray stops, so pressure
                    turns back up at once: seed 42 came to rest at 2202 to 2207 psi and stranded. How far it comes back depends on heat this plant does not model yet (#855). */
-                   hl: ['Pressurizer Spray — Off'], hl_watch: ['Primary Pressure', 'Subcooling Margin'],
+                   hl: ['Pressurizer Spray — Off'], hl_when: { p: 'pressure_mpa', op: '<', v: 15.172 }, hl_watch: ['Primary Pressure', 'Subcooling Margin'],   /* 2200.5 psi: OFF is ringed when the text says to press it */
                    note: 'If an alarm lights near 2150 psi, Pressurizer Pressure Low, pressure has gone too low. Press OFF at once. The next step brings pressure back.',
                    tick: 'PRIMARY PRESSURE 2205 psi or lower',
                    label: 'PRIMARY PRESSURE about 2200 psi' },
@@ -6066,6 +6067,24 @@
   RD.CKL_NOW.of = function (id, i, e) { var t = (RD.CKL_NOW[id] || {})[i + 1] || {}, p = e.drop ? e.drop.p : e.p; if (!p || !(e.drop || /^[<>]=?$/.test(e.op))) return null; var k = p + e.op; return t[k + e.v] !== undefined ? t[k + e.v] : t[k] !== undefined ? t[k] : t[p]; };
   PWR2.forEach(function (p) { if (RD.CKL_NOW[p.id]) p.steps.forEach(function (s, i) { (s.accs || []).forEach(function (e) { var w = RD.CKL_NOW.of(p.id, i, e); if (w === true || typeof w === 'number') { e.now = true; if (w !== true) e.release = w; } }); }); });
 
+  /* THE CONTROL EACH MARKED LINE IS ABOUT (2026-12-26). The outline stands where the line says, and not before its cue. Step, then the action by its letter; an action that is not here
+   * has `hl` of its own or rings what its open check names. [] rings nothing: the line only waits. [labels, cue]: dark until the cue. test/run_ckl_short.js reads every line that can be marked against its ring. */
+  var WD = ['Withdraw'], IN = ['Insert'], BO = ['Boron Target'], LO = ['Load Setpoint'], RA = ['Load Rate'], LA = ['Turbine — Latch'], FE = ['SG Feed Rate'], FA = ['SG Feed AUTO'], HX = ['RHR — HX Split'], PS = ['Pressure SP'], SP = ['Pressurizer Spray — Manual'],
+    HA = ['Pressurizer Heater — Auto'], HO = ['Pressurizer Heater — Off'], HM = ['Pressurizer Heater — Manual'], LD = ['Letdown — OPEN'], DY = [['Steam Dump — Auto'], { yellow: true }];
+  RD.CKL_HL = {
+    pwr_heatup: { 2: { a: ['SCRAM'] }, 8: { a: [], b: HX, c: HO, d: [], e: HA, f: [] }, 11: { c: LD }, 12: { a: [], b: ['Dump Setpoint'] }, 13: { b: PS, c: HA }, 14: { c: PS } },
+    pwr_startup: { 3: { d: [] }, 7: { b: [], c: [] }, 10: { c: [WD, { p: 'startup_rate_dpm', op: '<', v: 0.295 }], d: IN }, 11: { d: IN, e: WD }, 12: { a: FE, f: IN, g: IN },
+      13: { a: FE, b: [FE, { p: 'power_pct', op: '>=', v: 1.45 }] }, 15: { c: [], d: DY }, 17: { c: LO } },
+    pwr_raise_power: { 1: { b: ['Trip Blocks'], d: LA, e: [], f: LO }, 2: { b: RA, c: BO }, 3: { a: LA, b: RA, c: LO, d: BO, i: LD }, 4: { a: LA, b: BO, c: RA, d: LO, i: LD }, 5: { a: LA, b: LO, c: BO, d: [], i: LD } },
+    pwr_hold_power: { 1: { b: BO, c: BO }, 2: { e: BO }, 3: { e: BO }, 4: { a: BO, f: BO }, 5: { a: BO, f: BO, g: BO } },
+    pwr_lower_power: { 2: { a: RA, b: LO, c: [], d: IN }, 3: { a: LO, b: [], c: IN }, 4: { a: RA, b: LO, c: [], d: IN }, 5: { a: LO, b: [], c: IN, d: WD, e: WD, g: IN, h: BO, i: [], j: DY } },
+    pwr_cooldown: { 1: { a: BO }, 2: { a: PS, b: [] }, 5: { a: PS, b: [] }, 6: { c: [] }, 11: { a: HX, b: HX, c: SP, d: [], f: [], g: HX, h: HX }, 14: { c: [] } },
+    pwr_pressure_control: { 3: { a: HM, b: HM, c: [] }, 5: { c: ['Pressurizer Spray — Auto'] }, 6: { c: HA } },
+    pwr_sg_level: { 1: { c: [] }, 2: { a: FE, b: [] }, 3: { a: FE, b: [] }, 4: { b: LO, c: [], d: [] }, 5: { b: [], c: FA }, 6: { c: FA } },
+  };
+  PWR2.forEach(function (p) { var T = RD.CKL_HL[p.id] || {}; Object.keys(T).forEach(function (n) { Object.keys(T[n]).forEach(function (c) {
+    var d = p.steps[n - 1].do['abcdefghij'.indexOf(c)], w = T[n][c]; if (d.hl) return; d.hl = Array.isArray(w[0]) ? w[0] : w; if (Array.isArray(w[0])) d.hl_when = w[1]; }); }); });
+
   /* THE SHORT FORM OF A STEP (OWNER, 2026-12-24). A step is short when it carries `do`:
    *   text         the goal, one line
    *   do           [{ t, rows }] the numbered actions, one each; `rows`: the check-off rows it is for (rows may share actions, an action is
@@ -6086,6 +6105,7 @@
    *                `n` or `deg`: how much one set of this order is, so that the wait can tell when it is in: `n` taps (− for INSERT), or one tap for each degree ΔREF is from `deg`, at most 8. `hx`: `n` is HX SPLIT, not rods
    *                `t_num` with `num` { p, from, plus, else }: said instead of `t` once the layer has the number: the reading when the step opened plus `plus`, or `else` while it is below `from`
    *                `when` on a `fix`: drawn only while those readings are true
+   *                `hl` on any other action: the controls ringed while it is the marked line, in place of its row's; [] rings nothing. `hl_when`: dark until that reads true ({ yellow: true }: STEAM DUMP AUTO is yellow). Both from RD.CKL_HL, or written on the action
    *                `t_1m`: said instead of `t` while the 1/M plot shows a prediction for one of the action's rows ({pred}; {stop} is `reach_1m` short of it)
    *   accs[].wait_speed / .speed_text, `wait_speed` / `speed_text`: the "Suggested time warp:" words beside "Checks", for the row the player is on (its own first, then the step's)
    *                `turn: true`: a rule on ΔREF that says nothing while ΔREF still falls (the layer's `_turned`); `until: { turn: true, latch: true }`: done when it has turned
