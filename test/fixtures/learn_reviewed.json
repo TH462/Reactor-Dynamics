@@ -52,14 +52,14 @@
    "Below that, Output falls."
   ],
   "pwr_hold_power-5": [
-   "Reactor power falls from near 101 % to 100 % over the same day, because the remains of split atoms give off more and more heat of their own, called decay heat."
+   "At full load, Reactor power falls from near 101 % to 100 % over the same day, because the remains of split atoms give off more and more heat of their own, called decay heat."
   ],
   "pwr_pressure_control-5": [
-   "The pressure hasn't changed yet, but it is now well above the setting, so AUTO takes steam away with the spray.",
+   "Lowering the setting leaves the pressure well above it, so AUTO takes steam away with the spray.",
    "The spray closes step by step as the pressure comes down, and it is shut again 20 to 25 psi above the setting."
   ],
   "pwr_pressure_control-6": [
-   "Now the pressure is below the setting, so AUTO makes steam with the heaters.",
+   "Raising the setting leaves the pressure below it, so AUTO makes steam with the heaters.",
    "AUTO decides sooner and more evenly than a hand on the button, but it can't boil water faster than the heaters allow."
   ],
   "pwr_sg_level-2": [
