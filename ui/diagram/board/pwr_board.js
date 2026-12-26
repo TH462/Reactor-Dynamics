@@ -782,6 +782,9 @@
       onPointerdown: function (e) {
         if (!editable || input.disabled) return;
         if (e.target === input || (stepBox && stepBox.contains(e.target))) return;
+        /* A key put into the box (the phone's Set, ui/phone_view.js) keeps its own press: Safari sends no click after a touch
+         * whose pointerdown was cancelled, so Set sent nothing (MEASURED in WebKit 26.5, 2026-12-26). */
+        if (e.target.closest('button:enabled')) return;
         e.preventDefault();
         input.focus();
         input.select();

@@ -33,6 +33,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Lessons are hidden in every build**, the test site and a local copy included (were: test site only), until they are reworked on the new
   diagram (owner, 2026-12-25). `?flags=+openers` switches them on for one page load.
 
+- **Phone: Set sends the typed number in Safari** (review, 2026-12-26). In free play the number box took the press on its own Set key as a press on the box and cancelled the touch; Safari then sends no click, so Set did nothing and BORON went
+  back to its old value. MEASURED in WebKit 26.5 by touch at 390x844 and 375x667: 0 commands from Set in all ten boxes, now 1 each. The box leaves a key inside it alone (`buildNumber`, pwr_board.js). Not in 1.11.2, which has no Set key.
+  Gate: `verify_phone_ui` `setkey`, `slide`, `arrows`, `dead`.
+
 - **The pipes no longer flash in Safari** (owner, 2026-12-26: "strobing /flashing on most of the pipes"). WebKit can lose the colour of a straight line of two points when part of the page is redrawn, so a pipe turned gray for a frame or more. MEASURED in
   WebKit 26.5 at 1x: 76 of 90 frames showed a gray pipe, now 0. Straight lines on the board are written with their middle point (`StdPipe.pointsAttr`); nothing else about the drawing changes. Gate: `verify_pipe_flicker` (new).
 - **The trip notice, after a play test of rc2** (2026-12-25). ROD MG TRIP is named as the start when the low pressure it causes trips the reactor (MEASURED 26 s later at full power, 205 s at Raise Power's start). The low-pressure cause gives its
