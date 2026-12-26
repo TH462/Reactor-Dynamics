@@ -945,7 +945,8 @@ function readMenu(page) {
       await page.mouse.move(5, 5); await page.setViewportSize({ width: 1280, height: 620 }); await push(5, 0); await page.waitForTimeout(500);
       r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
-      var b0 = await where(); await page.mouse.wheel(0, b0.bot + 4); await page.waitForTimeout(500); var b1 = await where();
+      var b0 = await where();   /* the background is under Continue since 2026-12-26: from its end back to the top, then down until the live row stands just over Continue */
+      await page.mouse.wheel(0, -3000); await page.waitForTimeout(400); var bt = await where(); await page.mouse.wheel(0, Math.max(0, bt.bot) + 2); await page.waitForTimeout(500); var b1 = await where();
       await push(5, K); await page.waitForTimeout(300); var b2 = await where();
       for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(5, K); }
       var b3 = await where();

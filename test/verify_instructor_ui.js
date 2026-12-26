@@ -267,12 +267,12 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
   /* a short step (`do`) keeps its notes behind More: open it before reading the card */
   var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
-  for (var nt of [['pwr_heatup', 8, 'If the heaters are on now', 'Let the pumps heat the plant'], ['pwr_lower_power', 2, 'A faster Load rate makes the steam dump', 'At a Load rate of 5'], ['pwr_heatup', 14, 'If Source range rises or Reactor', 'Steady means the count'],   /* raise power's two went 2026-12-24: the five-step card has one such sentence, in step 1, and the walkthrough passes step 1 by itself on a ready plant */
+  for (var nt of [   /* heatup 8 and 14 and lower power 2 went 2026-12-26: their orders are actions and checks now, on the card with the rules on or off */
     ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'Cooldown rate reads negative while']]) {
     await begin(nt[0], nt[1]); await more(); var on = (await see()).card || '';
-    if (nt[0] === 'pwr_lower_power') await pic('10_note_on');
+    await pic('10_note_on');
     await begin(nt[0], nt[1], true); await more();
-    var offT = (await see()).card || ''; if (nt[0] === 'pwr_lower_power') await pic('11_note_off');
+    var offT = (await see()).card || ''; await pic('11_note_off');
     ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
   }
   /* site/flags.js did not load: the rules are off, so the card keeps its sentences */
