@@ -1498,7 +1498,31 @@
   };
   InstructorLayer.isScramNotice = function (t) { return String(t).indexOf(SCRAM_NOTICE_LEAD.learning) === 0 || String(t).indexOf(SCRAM_NOTICE_LEAD.industry) === 0; };
 
+  /* WHICH ALARMS ARE THE EXPECTED ONES (2026-12-26). A step's `alarms` names an alarm; a trip or a fault can raise the same one. So the RAISE is judged, once, when it comes:
+   * expected if it stood when the walkthrough started, or came in a step that lists it as coming (no `held`, no `if_on`). It stays that raise until it clears; no later step
+   * and no Continue makes a raise expected that was not. `by_scram` and `while` can end it early, for good. `alarmSt` is saved, so Rewind and a load keep it. */
+  InstructorLayer.prototype._trackAlarms = function (s) {
+    var c = this.checklist, T = (s.metadata && s.metadata.sim_time) || 0, M = c.alarmSt || (c.alarmSt = { t0: T, on: {} }), A = M.on, first = T - M.t0 <= 5, on = {},   // 5 s: a plant just set up raises what stands on it within a second or two
+         st = c.proc.steps[c.idx], L = {};
+    ((st && st.alarms) || []).forEach(function (e) { L[e.id] = e; });
+    (s.alarms || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = 1; });
+    Object.keys(A).forEach(function (id) { if (!on[id]) delete A[id]; });
+    var rp = s.rps_state || {}, scram = !!rp.scrammed && /^manual/.test(rp.last_trip_reason || '');
+    Object.keys(on).forEach(function (id) {
+      var e = L[id], a = A[id] || (A[id] = { ok: first || !!(e && !e.held && !e.if_on) }); if (!a.ok) return;
+      if (id === 'reactor_trip' && !scram) a.ok = false;   // whatever the step: a trip the player did not press is never expected
+      if (!e) return;
+      if (e.by_scram && !scram) a.ok = false;
+      if (e.while) { var v = readParam(s, e.while.p).value, o = e.while.of ? readParam(s, e.while.of).value : 0; if (isFinite(v) && isFinite(o) && !(e.while.op === '<' ? v - o < e.while.v : v - o > e.while.v)) a.ok = false; }
+    });
+  };
+  /* for the board: the ids of this step's list that are on, by verdict */
+  InstructorLayer.prototype._alarmIds = function (ok) {
+    var c = this.checklist, st = !c.complete && c.proc.steps[c.idx], A = (c.alarmSt || {}).on || {};
+    return ((st && st.alarms) || []).filter(function (e) { return A[e.id] && !!A[e.id].ok === ok; }).map(function (e) { return e.id; });
+  };
   InstructorLayer.prototype._stepChecklist = function (snapshot) {
+    if (snapshot && !this.checklist.complete) this._trackAlarms(snapshot);
     this._gradeChecklist(snapshot);
     if (this._rulePaused()) this.checklist.awaitingAck = false;   // the Instructor has paused the step: Continue stays dark
     if (this._tripNotice()) this.checklist.awaitingAck = false;   // one truth: the notice says the walkthrough cannot carry on, so Continue does not invite on (Steam Generator Level 4: every check ticked before the trip)
@@ -4606,6 +4630,7 @@
         /* WATCHDOG_SPEC §4 — the ONE message the watchdog has up (broken or just fixed), or null. Verdicts plus the words in
          * both registers (`text`), built by `InstructorLayer.watchParts`; `hl` is the fix control's board label to pulse. */
         watch_notice: this._watchNotice(),
+        alarms_ok: this._alarmIds(true), alarms_not: this._alarmIds(false),   // the step's listed alarms that are on: the expected raise, and another one
         graded_by: this.checklist.gradedBy,
         complete: this.checklist.complete,
         // #715 — whether the completion banner's `outcome` text is safe to show: re-graded
@@ -4792,6 +4817,7 @@
         do_num: this._numSt && this._numSt.c === this.checklist && this._doNum() ? { v: this._numSt.v.slice(), at: this._numSt.at.slice() } : null,   // the number a short step's card worked out; absent in an older save: worked out again, or the number in the box when its check is ticked
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
+        alarm_st: this.checklist.alarmSt ? JSON.parse(JSON.stringify(this.checklist.alarmSt)) : null,   // which alarms that are on were expected when they came; absent in an older save: none that an earlier step left on
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
         /* #670 — the per-step-entry fired-set RIDES IN THE CHECKPOINT. A `scope:'full'` rewind
          * is a loadState of a saved checkpoint, so this is what makes "Rewind un-does the
@@ -4876,6 +4902,7 @@
           fired: (cs.fired || []).slice(), injected: (cs.injected || []).slice(),
           didOn: cs.did_on ? JSON.parse(JSON.stringify(cs.did_on)) : null,
           waitOn: cs.wait_on ? JSON.parse(JSON.stringify(cs.wait_on)) : null,
+          alarmSt: cs.alarm_st ? JSON.parse(JSON.stringify(cs.alarm_st)) : { t0: -1e9, on: {} },
           moreOn: cs.more_on ? { idx: cs.idx, on: cs.more_on.slice() } : null,
           // absent on an older save: null, i.e. the delay and the ask start again from the load
           enterT: (cs.enter_t == null ? null : cs.enter_t), injectIn: 0,

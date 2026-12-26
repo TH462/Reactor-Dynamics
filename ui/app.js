@@ -6404,7 +6404,7 @@
     var pr = null;
     for (var i = 0; i < pool.length; i++) if (pool[i].id === ck.procedure_id) { pr = pool[i]; break; }
     var st = pr && pr.steps && pr.steps[ck.step_index];
-    RD.CklShort.alarms(st).forEach(function (e) { out[e.id] = ck.step_index + 1; });
+    RD.CklShort.alarms(st).forEach(function (e) { if ((ck.alarms_ok || []).indexOf(e.id) >= 0) out[e.id] = ck.step_index + 1; });   // the raise the step expects, not a trip or a fault that lights the same alarm (InstructorLayer._trackAlarms)
     return out;
   }
 
@@ -6552,15 +6552,15 @@
    * not an alarm colour: it is not trouble. "On" keeps its room while the alarm is off, so nothing moves when it comes. */
   var cklAlarmRows = { key: '', ids: {} };   // the `if_on` alarms this step has drawn: once drawn, a line stays to the end of the step
   function cklAlarmsOn(st, s) {
-    var on = {}; ((s && s.alarms) || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = 1; });
-    return RD.CklShort.alarms(st).filter(function (e) { return on[e.id]; }).map(function (e) { return e.id; });
+    var ck = (s && s.instructor && s.instructor.checklist) || {}, no = (ck.alarms_not || []).map(function (id) { return '-' + id; });   // '-id': on, but not the raise the step expects
+    return (ck.alarms_ok || []).concat(no);
   }
   function cklAlarmsBox(pr, i, s) {
     var st = pr.steps[i], on = cklAlarmsOn(st, s), key = pr.id + '#' + i; if (cklAlarmRows.key !== key) cklAlarmRows = { key: key, ids: {} };
     on.forEach(function (id) { cklAlarmRows.ids[id] = 1; });
     var C = RD.CklShort, text = function (t) { return '<span class="ckl-alarm-w">' + mesc(C.nb(t)) + '</span>'; };
     var H = C.alarmGroups(C.alarms(st)).map(function (g) {   // several alarms with one reason: the reason once, then the names
-      var L = g.filter(function (e) { return !e.if_on || cklAlarmRows.ids[e.id]; }), many = L.length > 1; if (!L.length) return '';
+      var L = g.filter(function (e) { return on.indexOf('-' + e.id) < 0 && (!e.if_on || cklAlarmRows.ids[e.id]); }), many = L.length > 1; if (!L.length) return '';
       return '<div class="ckl-alarm-g">' + (many ? text(C.alarmText(g[0])) : '') + '<ul>' + L.map(function (e) { var lit = on.indexOf(e.id) >= 0, own = many ? e.own : [C.alarmText(g[0]), e.own].filter(Boolean).join(' ');
         return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(C.nb(C.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
           '<span class="ckl-alarm-s"' + (lit ? '' : ' aria-hidden="true"') + '>On</span>' + (own ? text(own) : '') + '</li>'; }).join('') + '</ul></div>'; }).join('');

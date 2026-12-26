@@ -100,7 +100,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
  * source, so none is, but where the text tells the player's own mistake or what to do about it (`typed`, by step, in test/ckl_short/<procedure id>.js) */
 function alarmList(L) { var b = [], A = {}; RD.PWR_PROTECTION.alarms.forEach(function (a) { A[a.id] = a; }); L.forEach(function (x) { var seen = {}, typed = ex(x.p.id).typed[x.i + 1] || [];
   (x.s.alarms || []).forEach(function (e, k) { var a = A[e.id], shares = k > 0 && !e.why; if (!a) return b.push(x.k + ' lists "' + e.id + '", no alarm of the board'); if (seen[e.id]) b.push(x.k + ' lists ' + e.id + ' twice'); seen[e.id] = 1;
-    Object.keys(e).forEach(function (f) { if (['id', 'why', 'when', 'own', 'maybe', 'if_on', 'keeps_speed'].indexOf(f) < 0) b.push(x.k + ' ' + e.id + ' has a field the section does not draw: ' + f); });
+    Object.keys(e).forEach(function (f) { if (['id', 'why', 'when', 'own', 'maybe', 'held', 'if_on', 'by_scram', 'while', 'keeps_speed'].indexOf(f) < 0) b.push(x.k + ' ' + e.id + ' has a field the section does not draw: ' + f); });
     if (shares ? e.when : !e.why || !/^[a-z].*\.$/.test(e.why) || (e.when && !/^[a-z].*[^.]$/.test(e.when)) || (e.own && !/^[A-Z].*\.$/.test(e.own))) b.push(x.k + ' ' + e.id + ' has no reason, or one that does not read on from its time');
     if (e.keeps_speed && ['critical', 'warning'].indexOf(a.priority) < 0) b.push(x.k + ' ' + e.id + ' is a ' + a.priority + ': it never drops the clock, so keeps_speed says nothing'); });
   if (x.s.alarms && !x.s.alarms.length) b.push(x.k + ' has an empty list');
@@ -200,8 +200,8 @@ var SEEN = [];
  ['no short step carries a field the form does not draw', lost, function (x) { LP(x, 2).s.accs[2].ask_1m = 'Hold until {stop}.'; }],
  ['...a new step field is noticed', lost, function (x) { LP(x, 3).s.story = { did: 'x' }; }],
  ['...a speed change while the rods move with no line saying so', lost, function (x) { LP(x, 3).s.moving_speed = 5; }],
- ['the expected alarms are alarms of the board, each once, with a reason that reads on from its time', alarmList, function (x) { LP(x, 2).s.alarms[0].id = 'tea_high'; }],
- ['...an alarm with no reason is noticed', alarmList, function (x) { delete LP(x, 2).s.alarms[0].why; }],
+ ['the expected alarms are alarms of the board, each once, with a reason that reads on from its time', alarmList, function (x) { LP(x, 3).s.alarms[0].id = 'tea_high'; }],
+ ['...an alarm with no reason is noticed', alarmList, function (x) { delete LP(x, 3).s.alarms[0].why; }],
  ['...a caution marked keeps_speed is noticed: it never drops the clock', alarmList, function (x) { at(x, 'pwr_heatup', 9).s.alarms.filter(function (e) { return e.id === 'accum_aligned'; })[0].keeps_speed = true; }],
  ['...an alarm named in a note is noticed', alarmList, function (x) { LP(x, 2).s.accs[0].note += ' You may see an alarm: Pressurizer Pressure Low.'; }],
  ['every action fits the three lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { LP(x, 2).s.do[1].t = 'Once a plant-minute, if Coolant temp still reads 577 °F or more after that, tap INSERT 3 times, wait until the rods stand still and Startup rate reads 0, and then read Coolant temp again.'; }],
