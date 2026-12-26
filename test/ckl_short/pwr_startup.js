@@ -9,7 +9,7 @@ module.exports = function () { return {
   1: [
     ['The turbine is not running and the TURBINE-GENERATOR card shows no OUTPUT, so the Turbine Trip / Low Steam Demand alarm is lit.', 'why the alarm on the alarm line is normal', 'Turbine Trip / Low Steam Demand']],
   2: [
-    ['At 920 ppm the reactor goes critical near step 492 of 627, with plenty of rod still above the core to shut it down.', 'why 920', 'Type 920 in the BORON box']],
+    ['At 920 ppm the reactor goes critical near rod position 492 of 627, with plenty of rod still above the core to shut it down.', 'why 920', 'Type 920 in the BORON box']],
   5: [
     ['Keep the button held down.', 'the face says hold', 'hold CONTROL WITHDRAW until'],
     ['The CONTROL rods stop when you let go, unlike the SHUTDOWN rods.', 'how the button works', 'hold CONTROL WITHDRAW until']],
@@ -18,12 +18,13 @@ module.exports = function () { return {
   7: [
     ['At MED the rods move faster than the count can follow, so stop on the rod position.', 'why the face stops on the position', 'until CONTROL ROD POSITION reads 465']],
   8: [
-    ['Any STARTUP RATE that stays above zero with the rods still means the chain reaction is growing.', 'an explanation', ''],
+    ['STARTUP RATE shows how fast the chain reaction is growing, so a reading that stays above zero with the rods still means it is growing.', 'an explanation', ''],
     ['Check that SLOW is lit first: at MED the reactor trips here.', 'the face says it', 'Press SLOW, because MED trips the reactor here'],
     ['Keep the clock at 5× while you hold the button.', 'the clock does it by itself; the time warp line says it', '5× while the rods move'],
     ['If SOURCE RANGE passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once STARTUP RATE rises back to 0.00 or more.', 'the line drawn beside More above 2.0e4 says it; the face plots at 0.00 to +0.03 only', 'STARTUP RATE to read 0.00 to +0.03']],
   9: [
-    ['When INTER RANGE reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block the SOURCE RANGE trip.', 'the reason for the first check', 'INTER RANGE reads 1.0e-10 A or more'],
+    ['SOURCE RANGE trips the reactor above 1.0e5 counts a second.', 'why the trip is blocked', 'BLOCK on the SR HIGH FLUX row'],
+    ['When it reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip.', 'the reason for the first check', 'INTER RANGE reads 1.0e-10 A or more'],
     ['If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step.', 'what happens without the block, which Continue waits for', 'BLOCK on the SR HIGH FLUX row']],
   10: [
     ['A crew calls the reactor critical when STARTUP RATE stays steady above zero with the rods still.', 'an explanation', ''],
@@ -41,7 +42,6 @@ module.exports = function () { return {
     ['Press Continue within 5 plant-minutes.', 'the face says it', 'Go on within 5 plant-minutes'],
     ['Power is still rising, and auxiliary feed cannot hold STEAM GENERATOR LEVEL for long.', 'the reason for the 5 plant-minutes', 'within 5 plant-minutes']],
   13: [
-    ['Switched on far below that, it pumps in cold water so fast that power jumps from 1 % to about 4 %.', 'why the level comes up by hand first', 'Wait for STEAM GENERATOR LEVEL to read 60 %'],
     ['If REACTOR POWER reads above 5 %, type 100.', 'the line drawn beside More above 5 % says it', ''],
     ['Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.', 'the same line', ''],
     ['If STEAM GENERATOR LEVEL stops rising for 3 plant-minutes, type 100.', 'the face says it', 'If the level stops rising for 3 plant-minutes, type 100 in SG FEED']],

@@ -382,7 +382,8 @@ Two rules the table implies, both broken repeatedly in the shipped set:
 - **F2. The `why` aims for three sentences and one causal chain, with at most one number.**
   **Five is the absolute most, and only if necessary** *(OWNER, 2026-12-26, #815: "three. Would it
   make sense to make a target of three but 5 absolute max if necessary?")*. `run_style`
-  `WHY_MAX_SENTENCES` = 5; it lists the steps with four or five. This replaces the cap of ten:
+  `WHY_MAX_SENTENCES` = 5; three is a guide, and the reason or a term's
+  explanation is never cut to reach it (`RULINGS.md`, #815). This replaces the cap of ten:
   **⚠ CAP RAISED TO TEN, 2026-09-25** *(OWNER RULING, 2026-09-25: "C" — option (c), raise the
   cap, over folding the Background or cutting it to three)*. the cap was 10,
   the longest Background in the owner's §16 model. The rest of this bullet is the record of the

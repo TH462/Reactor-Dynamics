@@ -18,12 +18,13 @@ module.exports = function (h) {
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say] */
   known: {
   1: [
+    ['In Cold Shutdown (Mode 5) the water is far below boiling and pressure is low.', 'what the plant is like', ''],
     ['If PRIMARY PRESSURE reads under about 25 psi, you may see an alarm: Low Subcooling Margin.', 'only after a cooldown to nearly no pressure; no measured route lights it (2026-12-24)', '']],
   2: [
     ['It stays fully out while the plant runs, so a trip (SCRAM, a fast shutdown) can drop it in and stop the reactor.', 'what the bank is for', 'Withdraw the shutdown bank all the way out'],
     ['If SCRAM reads SCRAMMED / PRESS TO RESET, press it once first.', 'an action that shows while SCRAM needs it', 'SCRAM reads SCRAMMED. Press it once']],
   4: [
-    ['STEAM GENERATOR LEVEL starts near 65 %, and AUTO lets water in only below 38 %, so no water goes in yet.', 'what AUTO does by itself', 'Press AUTO']],
+    ['AUTO holds the level near 33 % and lets water in only when the level reads below 38 %.', 'what AUTO does by itself', 'Press AUTO']],
   6: [
     ['Above 600 psi, letdown (the LETDOWN card) is the only way for water to leave the reactor coolant loop.', 'the reason for the step', 'Press OPEN on the LETDOWN card']],
   8: [
@@ -32,6 +33,7 @@ module.exports = function (h) {
   9: [
     ['Above 1615 psi you can still open it, but you cannot close it again.', 'the goal gives the range', 'between 665 and 1615 psi']],
   10: [
+    ['SG PRESS, the steam generator\'s pressure, rises toward 1020 psi, and in step 12 you set the steam dump to hold it there.', 'a later step', ''],
     ['You may see an alarm near 400 °F: Pressurizer Level Above Program.', 'the alarm on the alarm line', 'Pressurizer Level Above Program'],
     ['Expect four alarms, lit since AVG COOLANT TEMPERATURE passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']],
     ['Pressurizer Pressure Very Low stays lit while PRIMARY PRESSURE is under 1800 psi, even while pressure rises.', 'when that alarm clears', 'Pressurizer Pressure Very Low']],
@@ -40,6 +42,7 @@ module.exports = function (h) {
     ['SG PRESS now reads near 1020 psi, far above that, so it is safe to raise pressure.', 'why this waited until now', ''],
     ['Just above 1972 psi, TRIP BLOCKS on the ROD CONTROL card turns amber and flashes until you press it to open the panel.', 'the face says to leave it', 'If TRIP BLOCKS flashes on the way, leave it alone']],
   14: [
+    ['REACTOR POWER above 0 % would mean the reactor did some of the heating.', 'what a failed check means', 'REACTOR POWER reads 0.0 %'],
     ['If SOURCE RANGE rises or REACTOR POWER is above 0 %, stop and find what moved: the control bank or BORON.', 'the face checks all four readings, and the check that fails stays open', ['SOURCE RANGE is steady', 'CONTROL ROD POSITION reads 0', 'BORON STATUS reads HOLD', 'REACTOR POWER reads 0.0 %']],
     ['The signs of a shut-down reactor are a steady SOURCE RANGE count, STARTUP RATE at zero, the control bank in, and boron on HOLD.', 'the same four checks', 'STARTUP RATE reads −0.02 to +0.02']]
   },

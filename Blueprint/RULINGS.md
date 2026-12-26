@@ -566,5 +566,8 @@ and a quote.
   2026-12-26: "829: yes", to "should the safety injection reset be refused while the reactor trip breakers are still closed?")*
 - **A step's Background text: target three sentences, five the absolute most (#815).** *(OWNER, 2026-12-26: "815: three. Would it
   make sense to make a target of three but 5 absolute max if necessary?")* Replaces the cap of 10 (2026-09-25, "C").
+  Importance decides, length second. *(OWNER, 2026-12-26: "I agree with that second writer that we don't want to cut
+  important info just to meet an arbitrary length."; the same day, on the scope: "I was also talking about worksteps.")*
+  So it covers all step text (goal line, numbered actions, checks, More), not only the Background.
 - **The Industry wording no player can reach is deleted; one plain wording is kept (#792).** *(OWNER, 2026-12-26: "792: delete.")*
   Replaces the "two registers for every label" convention.

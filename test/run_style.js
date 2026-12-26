@@ -299,9 +299,10 @@ var CHECKS = [
    * of why the cap was once three.
    *
    * FIVE, AIMING FOR THREE (2026-12-26, #815). *(OWNER, 2026-12-26: "three. Would it make sense to
-   * make a target of three but 5 absolute max if necessary?")* It replaces the ten. Over five fails;
-   * four and five pass, and the backlog block below names each of those steps, so the target stays
-   * in view. WHY_MAX_SENTENCES and WHY_TARGET_SENTENCES are declared above CHECKS. */
+   * make a target of three but 5 absolute max if necessary?")* It replaces the ten. Then, the same
+   * day: "I agree with that second writer that we don't want to cut important info just to meet an
+   * arbitrary length." So three is a guide: four and five are fine when the content needs them,
+   * and the block below lists those steps for information, not as work to do. Over five fails. WHY_MAX_SENTENCES and WHY_TARGET_SENTENCES are declared above CHECKS. */
   {
     id: 'checklist_why_length',
     rule: 'W-detail — a step\'s details paragraph is supplemental context: at most ' + WHY_MAX_SENTENCES + ' sentences',
@@ -586,9 +587,9 @@ console.log(D + '    step details (why) word count: mean ' +
   ' · longest ' + Math.max.apply(null, whyW.concat([0])) +
   ' · over 80 words: ' + whyW.filter(function (w) { return w > 80; }).length +
   ' of ' + whyW.length + X);
-/* #815: the target is three; four and five are allowed only if necessary, so each one is named. */
+/* #815: three is a guide. Four and five are fine when the content needs them; listed for information, not as a backlog. */
 var whyOver = data.steps.filter(function (s) { return typeof s.step.why === 'string' && whySentences(s.step.why) > WHY_TARGET_SENTENCES; });
-console.log(D + '    step details (why) over the target of ' + WHY_TARGET_SENTENCES + ' sentences (cap ' + WHY_MAX_SENTENCES + '): ' + whyOver.length + ' of ' + whyW.length +
+console.log(D + '    step details (why) with more than ' + WHY_TARGET_SENTENCES + ' sentences (a guide; fine up to ' + WHY_MAX_SENTENCES + ' when the content needs it): ' + whyOver.length + ' of ' + whyW.length +
   whyOver.map(function (s) { return '\n      ' + s.proc + ' step ' + s.n + ': ' + whySentences(s.step.why); }).join('') + X);
 console.log(D + '    Manuals/ lines carrying a modal (W16): ' + manualCount(MODAL) +
   ' · a reversal (W17): ' + manualCount(REVERSAL) +

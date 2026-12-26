@@ -4,7 +4,7 @@ module.exports = function (h) {
   return {
   over: { 3: 92, 4: 80 },   /* the load once, then both rod buttons and when to let go */
   known: {
-  1: [['IR HIGH FLUX trips it at 25 % power, PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],
+  1: [['IR HIGH FLUX trips it at 25 % power, and PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],
       ['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
   5: [['The rods stop withdrawing at 103 % REACTOR POWER.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
       ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]

@@ -224,6 +224,7 @@ the person who merges runs them all once.
 
 ## Traps
 
+- **Never cut important information from a step to reach a length.** This covers all step text: the goal line, the numbered actions, the checks and More (`aim`, `note`, `why`). A reason, a term's explanation or something the player must do stays. For `why`, three sentences is a guide, four and five are fine when the content needs them, above five fails (`Blueprint/RULINGS.md`, #815).
 - A reading the layer cannot read (`sg_pressure_mpa`; the right one is `steam_pressure_mpa`) is never met and says nothing. `run_ckl_short` checks it.
 - An action such as "Keep going until ..." that lists a kept row leaves a dark Continue and nothing to do. Give the kept row a `fix`, or no action.
 - An injection on a route where nothing happens passes. Look at the route's own output first.
