@@ -197,8 +197,8 @@
     if (v != null) out.push([x1, Y(v)]); return out.map(function (q) { return n1(q[0]) + ',' + n1(q[1]); }).join(' ');
   }
   /* zones and their edges behind a trend; the edge has the color of the worse of its two zones */
-  function bands(g, lines, L, X0, X1, a, b, Y) {
-    var n = 0, m = 0; L.forEach(function (s, i) { var Z = s.Z, x0 = X0 + s.from * (X1 - X0), x1 = i < L.length - 1 ? X0 + L[i + 1].from * (X1 - X0) : X1; if (x1 - x0 < 0.05) return; Z.forEach(function (z, j) {
+  function bands(g, lines, L, X0, X1, a, b, Y, end) {
+    var n = 0, m = 0; L.forEach(function (s, i) { var from = function (j) { return Math.min(j === L.length - 1 && j ? X1 - 3 : X1, X0 + L[j].from * (X1 - X0)); }, Z = s.Z, x0 = from(i), x1 = i < L.length - 1 ? from(i + 1) : end || X1;   /* the dot always stands on the zones of now */ if (x1 - x0 < 0.05) return; Z.forEach(function (z, j) {
       var t = isFinite(z.b) ? Math.max(a, Math.min(b, Y(z.b))) : a, u = isFinite(z.a) ? Math.max(a, Math.min(b, Y(z.a))) : b, e; if (u - t < 0.3) return;
       e = pool(g, n++, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(t)); put(e, 'height', n1(u - t)); put(e, 'fill', BAR[z.c]); put(e, 'fill-opacity', BACK[z.c]); put(e, 'data-zone', z.c);
       if (j < Z.length - 1 && t > a + 0.5) { var w = RANK[Z[j + 1].c] > RANK[z.c] ? Z[j + 1].c : z.c; e = pool(lines, m++, 'path'); put(e, 'd', 'M' + n1(x0) + ' ' + n1(t) + 'H' + n1(x1)); put(e, 'stroke', EDGE[w]); }
@@ -297,7 +297,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         var strip = 0.1 * (view.hi - view.lo); if (z.b < view.lo + strip) view = { lo: z.b - strip, hi: view.hi }; else if (z.a > view.hi - strip) view = { lo: view.lo, hi: z.a + strip };   // and the zone it is in is always seen
         var a = S.top, b = H - S.low, x0 = S.p, x1 = W - S.p, Y = function (q) { return Math.max(a, Math.min(b, b - (q - view.lo) / (view.hi - view.lo) * (b - a))); }, wk = view.lo + '|' + view.hi, moved = wk !== keys.win;
         
-        var turn = keys.past !== past.length || past.length > 1 && Math.abs(past[past.length - 1].from - keys.from) > 0.004; if (moved || turn) { keys.win = wk; keys.past = past.length; keys.from = past[past.length - 1].from; bands(back, edges, past, x0, x1 - (past.length > 1 ? 4 : 0), a, b, Y); }
+        var turn = keys.past !== past.length || past.length > 1 && Math.abs(past[past.length - 1].from - keys.from) > 0.004; if (moved || turn) { keys.win = wk; keys.past = past.length; keys.from = past[past.length - 1].from; bands(back, edges, past, x0, x1 - 4, a, b, Y, x1); }
         if (moved || turn || lineT == null || t < lineT || t - lineT >= 0.7 || Math.abs(Y(x) - keys.y) > 0.4) { lineT = t; keys.y = Y(x); put(line, 'points', path(parts, t, WIN, F, x0, x1 - 4, Y, x)); put(dot, 'cx', n1(x1 - 4)); put(dot, 'cy', n1(Y(x))); }
         put(dot, 'r', 2.4); put(dot, 'fill', c);
       }
