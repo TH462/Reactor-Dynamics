@@ -7727,6 +7727,9 @@
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
     if (!e) return { head: -2, hl: [], hl_watch: st.hl_watch || [] };
+    /* what the marked action of a short step asks NOW, where it names its own control: a `fix` that sends the player back to a key (Pressure Control 2, OFF pressed too early: ring MANUAL) */
+    var K = RD.CklShort, nowI = K.is(st) ? K.now(st, K.nextRow(st, ck.accs), ck.do_met, ck.when_on, ck.do_wait)[0] : -1, nowD = nowI >= 0 && st.do[nowI];
+    if (nowD && nowD.fix && nowD.hl) return { head: 'fix' + nowI, hl: nowD.hl, hl_watch: e.hl_watch || [] };
     if (!(e.hl || e.hl_watch)) return null;
     /* `hl_when` (#809 layman pass 14 S-3): the substep's PRESS list stays dark until its own
      * condition reads true on the board — startup 5b-8b's "Wait for STARTUP RATE to read +0.03 or
