@@ -187,9 +187,9 @@
       next: [{ say: 'Press OPEN on the LETDOWN card.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['Letdown — OPEN'] }] },
     { id: 'raise.water_too_hot', leg: 'pwr_raise_power', steps: [2, 5], hold_s: 10, priority: 75, pause: true, quiet_s: 300, notes: [],
       when: [{ r: 'TAVG', op: '>', v: 588.5 }, { r: 'LOOP_AVG', op: '>', v: 586 }],   // LOOP_AVG 583 -> 586 (2026-12-24): step 5 opens with good water at 583.3 to 583.7 °F (ΔREF +4, inside the card's range), and a gauge stuck at 589 then got "insert the rods"
-      clear: [{ r: 'TAVG', op: '<', v: 580 }], clear_hold_s: 30,   // 585 -> 580 (2026-12-23): the boron is still falling and warms the water back 7 to 9 °F in 15 plant-minutes, so from 585 the message came back
+      clear: [{ r: 'TAVG', op: '<', v: 577 }], clear_hold_s: 30,   // 580 -> 577 (2026-12-25): step 5 now waits for ΔREF +3.0 or less, which leaves the falling boron time to bring the message back. 585 -> 580 (2026-12-23): the boron is still falling and warms the water back 7 to 9 °F in 15 plant-minutes, so from 585 the message came back
       say: W('AVG COOLANT TEMPERATURE is almost 590 °F.'), why: W('The plant trips on high temperature before it trips on high power.'),
-      next: [inserts(8, ['TAVG', 'AVG COOLANT TEMPERATURE'], 580)],
+      next: [inserts(8, ['TAVG', 'AVG COOLANT TEMPERATURE'], 577)],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -24, did: 1 }, { r: 'TAVG', op: 'stuck', v: 1.5 }]], 'AVG COOLANT TEMPERATURE', 'the middle of T-HOT and T-COLD, the two temperatures to the right of the reactor on the diagram,', 'Stop tapping INSERT.') },
     /* the player who stops with the boron falling and the load still at 10 MW (2026-12-24). MEASURED: at BORON 900 (step 2) ΔREF levels off at +18 °F and nothing trips in 60 plant-minutes; at 860 (step 3) the
      * reactor trips on low steam generator level at +38 °F after 30. The clock stops, so the player who is away finds the plant as it was. Target at 10 MW: 550 °F */

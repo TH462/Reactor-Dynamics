@@ -290,6 +290,15 @@
     return o;
   }
   InstructorLayer.splitSaved = splitSaved;
+  /* A SAVE MADE IN A STEP WHOSE CHECKS HAVE CHANGED SINCE: `accs_from` = { old number of checks: [for each check now, its old place, or null] } on the step. Without an entry a save with another number of checks starts the step's checks
+   * afresh: a tick never lands on another check (2026-12-26) */
+  function rowsSaved(cs, st) {
+    var m = cs && cs.accs_met, n = st && st.accs && st.accs.length; if (!m || !n || m.length === n || cs.complete) return cs;
+    var o = Object.assign({}, cs), map = st.accs_from && st.accs_from[m.length];
+    ['accs_met', 'accs_relief', 'accs_open'].forEach(function (k) { o[k] = map && cs[k] ? map.map(function (q) { return q == null || cs[k][q] == null ? (k === 'accs_open' ? null : k === 'accs_met' ? false : 0) : cs[k][q]; }) : null; });
+    return o;
+  }
+  InstructorLayer.rowsSaved = rowsSaved;
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
     if (pred && pred.op === 'stopped') return InstructorLayer.gradeStopped(bag, snapshot, pred);
@@ -1084,7 +1093,7 @@
     if (!this._rodHold) return false;
     var rgs = snapshot && snapshot.control_state && snapshot.control_state.rod_groups;
     for (var i = 0; rgs && i < rgs.length; i++) {
-      if (rgs[i].id === this._rodHold && rgs[i].moving === false) { this._rodHold = null; return false; }
+      if (rgs[i].id === this._rodHold && rgs[i].moving === false && !rgs[i].held) { this._rodHold = null; return false; }
     }
     return true;
   };
@@ -2354,6 +2363,11 @@
      * isolated, orifice A AND orifice B), so ONE row means both orifices are open. A row on
      * `letdown_orifice_a` alone would tick on the A 3 % button, which opens A only. */
     /* row 4 (2026-12-14): the A+B lamp became OPEN — same test, one selection */
+    /* SLOW LIT BESIDE THE RODS (2026-12-25): the board's selector, as the control rods' own group publishes it */
+    rod_speed_slow: function (cs) {
+      var g = ((cs && cs.rod_groups) || []).filter(function (x) { return x && x.function === 'control'; })[0];
+      return g && typeof g.speed === 'string' ? (g.speed === 'slow' ? 1 : 0) : undefined;
+    },
     letdown_open_lit: function (cs) {
       if (!cs || typeof cs.letdown_open !== 'boolean') return undefined;
       return (cs.letdown_isolated !== true && cs.letdown_open) ? 1 : 0;
@@ -2635,9 +2649,13 @@
     var key = c.procedure_id + '#' + c.idx, w = this._numSt, rd = function (p) { var v = readParam(sn, p).value; return typeof v === 'number' && isFinite(v) ? v : null; };
     if (!w || w.key !== key || w.c !== c) { w = this._numSt = { key: key, c: c, v: st.do.map(function () { return null; }), at: [] }; }
     if (w.stale === sn) return w.v;   // just loaded: the last snapshot is still the plant from before the load
-    st.do.forEach(function (d, i) { if (!d.num) return; var r = rd(d.num.p), box = rd(d.num.box), own = box != null && w.v[i] != null && InstructorLayer.numErr(d.num, w.v[i], box) < 0.5;
-      if (w.adopt) { if (box != null && r != null) { w.v[i] = box; w.at[i] = r; w.adopt = false; } }
-      else if (r != null && (w.v[i] == null || (!own && Math.abs(r - w.at[i]) >= d.num.again))) { w.v[i] = r < d.num.from ? d.num.else : 5 * Math.round((r + d.num.plus) / 5); w.at[i] = r; } });
+    st.do.forEach(function (d, i) { if (!d.num) return;
+      /* a dose off the box itself ("10 ppm lower"): its own check knows what the box read when the step opened (`drop`), and the card counts from that same reading. Two readings a moment apart asked for a number the check did not take (2026-12-26) */
+      var dk = d.num.p !== d.num.box ? -1 : d.rows.filter(function (q) { return (st.accs[q] || {}).drop; })[0], ds = dk >= 0 && (c.accsState || [])[dk];
+      if (ds && !ds.met && ds.open != null) { w.v[i] = Math.round(ds.open + d.num.plus); w.at[i] = ds.open; w.adopt = false; return; }
+      var r = rd(d.num.p), box = rd(d.num.box), own = box != null && w.v[i] != null && InstructorLayer.numErr(d.num, w.v[i], box) < 0.5;
+      if (w.adopt && !(dk >= 0 && !(ds && ds.met))) { if (box != null && r != null) { w.v[i] = box; w.at[i] = r; w.adopt = false; } }
+      else if (r != null && (w.v[i] == null || (!own && Math.abs(r - w.at[i]) >= d.num.again))) { w.v[i] = r < d.num.from ? d.num.else : (d.num.step || 5) * Math.round((r + d.num.plus) / (d.num.step || 5)); w.at[i] = r; w.adopt = false; } });
     return w.v;
   };
   /* how far the box is from the card's number: `else` is exact, the sum takes `tol` either way */
@@ -2662,7 +2680,39 @@
    * boron, the rods) has no margin and no wait: the rule comes and goes at the press. Nothing is saved: a new step, a Rewind or a loaded game starts from the plain reading. */
   var WHEN_BAND = { tavg_tref_dev_c: 0.1, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, boron_gap_ppm: 4, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3, WHEN_MEAN = { tavg_tref_dev_c: 10 };
   InstructorLayer.WHEN_HOLD_S = WHEN_HOLD_S;
+  /* FAST ONLY WITH SLOW RODS (2026-12-25; owner: "a higher time warp but a slow speed rod insertion is still quick but overshoots less"). MEASURED: a held button at MED and 60x tripped the reactor in
+   * 4 of 4 rides of Raise Power, at SLOW and 60x in none. A step whose actions ask for SLOW (`slow: true`, RD.CklShort) runs at SLOW_MOST or less while another speed is lit: the service takes the clock
+   * down when the other speed is pressed, and again if the rods are moved with it at a higher clock (the watchdog's door, `_watchDrop`). It works with Auto warp off too. With SLOW lit the clock never changes under a held button. */
+  InstructorLayer.prototype._slowRods = function (on) {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
+    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._slowSt = null; return; }
+    var off = K.capped(st, { do_met: this._doMet(), when_on: on }), w = this._slowSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
+    if (off && !(w && w.c === c && w.idx === c.idx && w.off && !(g && (g.moving || g.held))) && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'slow', slow: true, to: K.SLOW_MOST, detail: 'SLOW is not lit' };
+    this._slowSt = { c: c, idx: c.idx, off: off };
+  };
+  /* THE CLOCK WAITS FOR THE HAND (2026-12-26, newcomer: "from in range to -13.3 between two looks"). The moment a rule asks for the rods and no button is held, the clock comes down to SLOW_MOST, once, and the card suggests that speed
+   * until the button is up and the reading is where the rule says to stop. It never changes under a held button. MEASURED, Raise Power, 60x against this: a player who looks every 2 s had 11 holds and ΔREF -15 to +11, now 6 and -10 to +5;
+   * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
+  InstructorLayer.prototype._lookNow = function (on) {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
+    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._lookSt = null; return; }
+    var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
+    if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
+    if (g && (g.moving || g.held)) return;
+    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: false });
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, to: K.SLOW_MOST, detail: ask };
+    q.on = !!ask;
+  };
+  /* `was`: a rule has been due in this step (the "back in range" line) */
   InstructorLayer.prototype._shortWhen = function () {
+    var on = this._shortWhenRead(), c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], w = this._whenSt;
+    this._slowRods(on); this._lookNow(on);
+    if (on && w && st && RD.CklShort && RD.CklShort.band(st) && RD.CklShort.ruleOn(st, { accs: c.accsState, when_on: on, awaiting_ack: !!c.awaitingAck })) w.was = true;
+    return on;
+  };
+  InstructorLayer.prototype._bandOut = function () { return !!(this._whenSt && this._whenSt.out); };
+  InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
+  InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
     if (!st || !st.do || !snapshot || !st.do.some(function (d) { return d.when; })) { this._whenSt = null; return null; }
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
@@ -2671,14 +2721,23 @@
     /* how fast ΔREF moves, °C a plant-second, over the last 20 */
     var H = w.hist || (w.hist = []); H.push([t, w.mean.tavg_tref_dev_c]); while (H.length > 2 && t - H[1][0] >= 20) H.shift(); w.pace = t - H[0][0] >= 10 ? (H[H.length - 1][1] - H[0][1]) / (t - H[0][0]) : 0;
     w.t = t; var bank = readParam(snapshot, 'control_bank_steps').value; if (w.bankT == null || bank !== w.bank) { w.bank = bank; w.bankT = t; }
+    /* THE RANGE OF A `band` ACTION, judged by itself (critic, 2026-12-25): the line under it read the rules, and a `fix` that comes first puts the rules out, so it said "in range" at -9 °F. The same mean, margin and time as the rules */
+    var bd = st.do.filter(function (d) { return d.out; })[0], q0 = bd && bd.out; w.out = null;
+    if (q0) { var bv = q0.p in w.mean ? w.mean[q0.p] : readParam(snapshot, q0.p).value, m = w.outOn ? WHEN_BAND[q0.p] || 0 : 0, is = typeof bv === 'number' && (bv < q0.lo + m || bv > q0.hi - m);
+      if (w.outOn == null || is === w.outOn) { w.outOn = is; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = is; w.outT = null; }
+      w.out = w.outOn; }
     return st.do.map(function (d, i) {
       if (!d.when) return false;
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
       if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
+      /* A HELD ROD RULE GOES OUT WITH THE TILE (2026-12-26). At 1x the mean is 10 to 15 real seconds behind it: MEASURED in the browser, "hold WITHDRAW until it reads above +3.0" stood lit over a tile that read +3.1, and a player who does the lit line pressed 16 times for nothing */
+      var hq = d.hold && w.on[i] ? [].concat(d.when).filter(function (q) { return q.off != null; })[0] : null, hv = hq && readParam(snapshot, hq.p).value;
+      if (hq && typeof hv === 'number' && (/</.test(hq.op) ? hv >= hq.off : hv <= hq.off)) { w.on[i] = false; w.since[i] = null; if (hq.p in w.mean) w.mean[hq.p] = hv; if (w.out) { w.out = w.outOn = false; w.outT = null; } return false; }
       var was = !!w.on[i], set = true, all = true;   // `set`: what the player sets; `all`: with the gauges
       [].concat(d.when).forEach(function (q) {
         var v = q.p in w.mean ? w.mean[q.p] : readParam(snapshot, q.p).value, b = WHEN_BAND[q.p];
-        if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
+        if (was && q.off != null) q = Object.assign({}, q, { v: q.off });   // `off`: the reading the rule tells the player to stop at. It stays lit until then
+        else if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
         if (self._predMet(v, q)) return; all = false; if (!b) set = false;
       });
       if (d.turn && !self._turned(w, d, t)) all = false;
@@ -3870,6 +3929,7 @@
       if (p === undefined) p = c.value;
       return p === undefined ? 'none' : (+p === 0 ? 'shut' : 'open');
     },
+    rod_speed: function (c) { return String(c.speed); },                                     /* SLOW and FAST are two buttons: FAST is no evidence for SLOW (2026-12-26) */
     set_lpi: function (c) { return CMD_SENSE.set_hpi(c); },                                 /* the alias, same switch (pwr2_shell) */
     set_letdown: function (c) { return c.open === true ? 'open' : 'shut'; },                  /* shell: open iff open === true */
     set_afw_block: function (c) { return c.open === false ? 'shut' : 'open'; },               /* shell: blocked iff open === false */
@@ -4460,7 +4520,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4686,7 +4746,7 @@
       var cproc = null;
       if (cpool) for (var ci = 0; ci < cpool.length; ci++) if (cpool[ci].id === cs.procedure_id) cproc = cpool[ci];
       if (cproc) {
-        cs = splitSaved(cs, cproc);
+        cs = splitSaved(cs, cproc); cs = rowsSaved(cs, cproc.steps[cs.idx]);
         // acc_streak absent = a save written before #142; 0 is exactly what that
         // save used to restore as, so old saves keep their old behaviour.
         var cStreak = cs.acc_streak || 0;

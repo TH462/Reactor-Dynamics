@@ -29,6 +29,26 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-a
+
+**Startup Part 3 and Hold Full Power, second review.** Numbers: `Blueprint/walkthrough_steps/03_raise_power.md` and `03b_hold_power.md`, top notes. Traps:
+- An injection that threw read as "went red": a mutation with a wrong row index or a wording that had changed proved nothing. It now fails loudly ("THE INJECTION DID NOT RUN").
+- A check that no line on the card asks for reads as "wait" to the player. Read every check off the face before it ships.
+- A row that ends on a noisy gauge and is not latched flickers between "Step done" and the action (up to 14 holds in Hold Full Power 3).
+- `ΔREF` on the board is amber outside ±1.44 °F (the automatic rod controller's band), so it is amber most of the time with the rods in manual. Not an alarm limit, not changed; both openings say so.
+- A rule lit off a mean stands over a tile that has already come back: at 1× that is 10 to 15 real seconds. A held rod rule goes out with the gauge itself (`_shortWhenRead`).
+- A mutation that reuses the result variable of the healthy ride (`run_ckl_phone_line`, `gl`) made the next check read the broken ride.
+
+## Session log — 2026-12-25-develop-c
+
+**Startup Part 3 and Hold Full Power: SLOW, one clock speed, rules that end at a reading.** Numbers: `Blueprint/walkthrough_steps/03_raise_power.md` and `03b_hold_power.md`, top notes. Traps:
+- `paramValue(s, 'tavg_tref_dev_c')` is undefined in the routes harness; a player who holds "until it reads" on it pulled the bank to the top and tripped. `watchHold` now throws on a reading it cannot read.
+- The mutation `raise_no_insert` stopped proving anything when SLOW came first (peak 29.4 °F with the INSERT rule and without it). The check now counts plant-minutes above +10 °F.
+- A line that reads the lit rules says "in range" when a `fix` puts the rules out. Judge the range by itself (`_bandOut`).
+- `rod_groups[].moving` is false under a rod stop with the button still down. A reader that means "the player is moving rods" asks for `moving || held`.
+- Hold Full Power's step 1 stranded a player who came hours late (90 % REACTOR POWER, water 556 °F): the first check had no relief. Route `cold_start`.
+- Where a part ends is where the next one starts: both parts ended warm (584 to 587 °F) and only the chain runner (part C) saw the alarms that came in Shutdown Part 1. Steps now end at ΔREF +3.0 and at 584 °F.
+
 ## Session log — 2026-12-25-develop-b
 
 **1.12.0-rc2** (lane/rc2, lane/tripwhy). The walkthrough's trip notice names the first cause (`InstructorLayer.tripWhy`, numbers from

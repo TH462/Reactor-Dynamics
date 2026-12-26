@@ -47,7 +47,7 @@
   var nudge = {};        // itemId -> {dx,dy}
   var pipeFlow = [];     // [{fromKey,toKey,flowEl,dir,dur}]
   var ro = null, scanTimer = null, lastSnap = null;
-  var releaseHandler = null;   // board-wide pointerup/cancel/blur → ends any held momentary button
+  var hiddenRelease = null, releaseHandler = null;   // board-wide pointerup/cancel/blur → ends any held momentary button
   var scrollGuard = null;      // #717 backstop — force the board wrap's scrollport back to origin
 
   function driver() { return RD.PwrBoardDriver || null; }
@@ -1901,8 +1901,10 @@
     // Board-wide release for hold buttons — see endMomentary/buildButton.
     releaseHandler = function () { endMomentary(); };
     document.addEventListener('pointerup', releaseHandler);
+    hiddenRelease = function (e) { if (document.hidden) releaseHandler(e); };
     document.addEventListener('pointercancel', releaseHandler);
     window.addEventListener('blur', releaseHandler);
+    document.addEventListener('visibilitychange', hiddenRelease);   // a phone that goes to another app may send no blur
 
     /* #717 BACKSTOP. The real fix is `overflow: clip` on .pwr-board-wrap (pwr_board.css),
      * which stops the wrap being a scrollport at all. This catches the cases that CSS
@@ -1952,6 +1954,7 @@
       document.removeEventListener('pointerup', releaseHandler);
       document.removeEventListener('pointercancel', releaseHandler);
       window.removeEventListener('blur', releaseHandler);
+      document.removeEventListener('visibilitychange', hiddenRelease);
       releaseHandler = null;
     }
     if (scrollGuard) {
