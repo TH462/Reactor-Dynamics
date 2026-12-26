@@ -3,7 +3,7 @@ var DO = function (x, words) { var d = x.s.do.filter(function (q) { return q.t.i
 module.exports = function () { return {
   /* seven separate actions: four presses on two cards, two numbers for the feed and the recovery when the level stops */
   /* 16: the goal says why the two trips are blocked */
-  over: { 10: 81, 11: 79, 12: 103, 13: 89, 16: 92 },   /* 12: the long wait at 0.0 %, that it is normal, and the hotwell alarm a plant brought up from cold lights (#863); 16: IR and PR spelled out (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length") */   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
+  over: { 10: 81, 11: 79, 12: 105, 13: 89, 16: 92 },   /* 12: the long wait at 0.0 %, that it is normal, and the hotwell alarm a plant brought up from cold lights (#863); 16: IR and PR spelled out (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length") */   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
   name: { feed_asked_pct: ['Main feed box', function (v) { return Math.round(v * 10); }], power_pct: ['Reactor power', function (v) { return v === 5.05 ? 5 : v; }] },   /* 12: the gauge shows 5.0 up to 5.05 */
   known: {
   1: [

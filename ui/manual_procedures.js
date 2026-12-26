@@ -3198,8 +3198,8 @@
                { t: 'Read Startup rate just before each tap.', rows: [0] },
                { t: 'Close the 1/M PLOT window with its ✕.', rows: [0] },
                /* THE LONG WAIT IS ON THE FACE (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"). MEASURED, full stack, from the last tap to 1.0 %: seeds 42 7 1 123 5
-                * 21.9 / 21.8 / 20.2 / 21.4 / 20.3 plant-min, the reading player's chain 20.0, 16.0 for a player two plant-minutes late at each Continue; the gauge draws 0.0 for the first 11 to 13 of them */
-               { t: 'Leave the rods alone until Reactor power reads 1.0 % or more. The wait is about 20 plant-minutes, and for more than half of it the reading stays at 0.0 %. This is normal.', line: 'Leave the rods alone until Reactor power reads 1.0 %. It reads 0.0 % for a long time.', rows: [1] },
+                * 21.9 / 21.8 / 20.2 / 21.4 / 20.3 plant-min, the reading player's chain 20.0, 16.0 for a player two plant-minutes late at each Continue; with the decay heat (#863, 2026-12-26) 21.6 from the menu, the chain 25.1 / 23.3 / 25.1 / 25.2 / 24.3; the gauge draws 0.0 for the first 11 to 13 of them */
+               { t: 'Leave the rods alone until Reactor power reads 1.0 % or more. The wait is about 20 to 25 plant-minutes, and for more than half of it the reading stays at 0.0 %. This is normal.', line: 'Leave the rods alone until Reactor power reads 1.0 %. It reads 0.0 % for a long time.', rows: [1] },
                /* a player who arrives with the rate far too high. MEASURED 2026-12-24: from +1.0 in step 10 with nothing done, steps 10 to 12 passed by themselves and power went to 12 % */
                { t: 'Startup rate is above +0.4. Tap INSERT 8 times, then wait half a plant-minute.', fix: true, n: -8, wait_s: 30, rows: [0, 1], when: { p: 'startup_rate_dpm', op: '>', v: 0.405 } },
                { t: 'Reactor power is above 5 %. Tap INSERT 5 times, then wait a plant-minute.', fix: true, n: -5, wait_s: 60, rows: [0, 1, 2, 3], when: { p: 'power_pct', op: '>', v: 5.05 } },
@@ -5484,7 +5484,7 @@
         { tab: 'Primary', text: 'Keep the spray on until pressure is under the RHR limit.',
           do: [{ t: 'Wait for Primary pressure to read below 413 psi. Leave the spray on.', rows: [0] }],
           /* MEASURED 2026-12-26 (own start and the chain): the level is 25 to 28 % when the check ticks. The old second action, "past 80 %, lower Spray by hand", did nothing: with the check long met the level rises about 0.5 % a plant-minute at 50, 25 and 10 % spray and with the spray off */
-          note: 'Go on when Continue lights. If you wait here, Pressurizer level rises from about 27 % to about 50 % in a plant-hour.',
+          note: 'Go on when Continue lights. If you wait here, Pressurizer level rises from about 27 % to about 55 % in a plant-hour.',
         why: 'ALIGN under Cooldown system (RHR) does not work above 440 psi, so leave the spray running. If you shut it now, pressure stops falling, or rises again, and stays above that limit. Subcooling stays above 100 °F in this step.',
           aim: 'You cannot connect RHR above 440 psi. The spray brings the pressure down that low.',
           control: '(observe)', target: 'Primary pressure below 413 psi',
