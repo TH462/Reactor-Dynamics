@@ -4427,12 +4427,12 @@
     });
     var html = '<div class="coach" data-coach-seq="' + (+c.seq) + '">' +
       '<div class="coach-head"><span class="coach-title">' + mesc(c.title) + '</span>' +
-      '<span class="coach-since mono">since ' + alarmClock(c.since) + '</span></div>' + body +
+      '<span class="coach-since mono">since ' + alarmClock(c.since) + '</span></div>' + (c.next ? '<p class="coach-line coach-next">' + mesc(c.next.text) + '</p>' : '') +
       '<div class="coach-btns"><button type="button" class="btn coach-retry" data-coach-retry="' + (+c.seq) + '"' +
       (idx < 0 ? ' disabled title="No saved point before this event to go back to."'
                : ' title="Rewind the plant to ' + alarmClock(service.checkpoints[idx].metadata.sim_time) + ', just before this began."') +
       '>Retry from just before</button> ' +
-      '<button type="button" class="btn linkish" data-coach-dismiss="' + (+c.seq) + '">Dismiss</button></div></div>';
+      '<button type="button" class="btn linkish" data-coach-dismiss="' + (+c.seq) + '">Dismiss</button></div>' + body + '</div>';
     if (html !== coachUi.html || !cur.querySelector('.coach')) {
       cur.classList.remove('instr-standby');
       cur.removeAttribute('data-idle-key');

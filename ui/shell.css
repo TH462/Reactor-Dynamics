@@ -1821,7 +1821,8 @@ select.num-input { width: auto; }
 .coach-watch .cw-t { font-size: 11px; color: var(--text-2); text-align: right; }
 .coach-watch .cw-rising, .coach-watch .cw-falling { color: var(--text); }
 .coach-status.settled { color: var(--normal); }
-.coach-btns { display: flex; gap: 8px; align-items: center; margin-top: 10px; position: sticky; bottom: -10px; padding: 10px 0; border-top: 1px solid var(--border); background: var(--bg-right); }
+.coach-next { font-size: 14px; font-weight: 600; }
+.coach-btns { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; padding: 0 0 10px; border-bottom: 1px solid var(--border); }
 .coach-btns .btn { padding: 7px 12px; }
 .coach-btns .btn.linkish { background: none; box-shadow: none; border: 1px solid var(--key-bd); text-decoration: none; color: var(--text-2); font-weight: 500; }
 .coach-toast { position: fixed; z-index: 119; display: flex; align-items: center; gap: 8px; box-sizing: border-box;

@@ -4205,6 +4205,22 @@
     return cat;
   };
 
+  /* WHAT TO DO NOW, after a trip (play-test 2026-12-26: "the reactor is safe, now do X" was missing, and the player thought the Cooldown Rate High that followed was their doing). One order for the state the
+   * board shows, the first that applies; null where none of these is certain (a cold plant, or no trip). `brief`: the phone's one line.
+   * MEASURED, SCRAM from full power, seed 4242: coolant 580 to 552 °F in 30 s and 549 to 552 from then on, Cooldown Rate High in by 30 s and out by 300 s, main feed, then auxiliary feed near 35 % steam generator level,
+   * and the steam dump all by themselves. Nothing here is graded. */
+  function coachNext(c, cur, R, since) {
+    var I = cur.I, A = cur.alarms, say = function (brief, l, i) { return { brief: brief, text: R ? i : l }; }, feed = I.fw_flow > 0.02 || I.afw_flow > 0.02;
+    if (since == null || !cur.scrammed) return null;
+    if (I.hpi_active === true) return say('Safety injection is on. Leave it on.', 'Safety injection is on. Leave it on until Subcooling and Pressurizer level are back to normal.', 'SI is in service. Do not secure it until subcooling margin and pressurizer level are restored.');
+    if (A.subcooling_low || A.subcooling_lost || A.pzr_pressure_lolo || A.pzr_level_lolo) return say('The reactor is losing water or pressure.', 'The reactor is losing water or pressure. If Safety injection does not start by itself, press START.', 'RCS inventory or pressure is low. If SI does not actuate, start it manually.');
+    if (!(I.tavg > 177)) return null;
+    if (!feed && since > 45 && (I.afw_pump_running !== true || I.afw_block_open === false || I.sg_level < 30)) return say('No water reaches the steam generator.', 'No water reaches the steam generator. Check Auxiliary feed: a pump on, its valve open.', 'No feedwater flow to the SG. Verify an AFW pump is running and its block valve is open.');
+    if (A.sbo) return I.afw_pump_running === true ? say('The main pumps have no power.', 'The electric pumps have no power. The steam-driven auxiliary feed pump runs without it. Watch the steam generator level.', 'Station blackout. The turbine-driven AFW pump is in service. Monitor SG level.') : null;
+    if (cur.failIds.length) return say('The reactor is shut down. Check the alarms.', 'The reactor is shut down and still has cooling water. Open the alarm list and see what else is wrong.', 'Reactor is tripped with a heat sink. Review the alarm list for the remaining fault.');
+    return say('You do not have to do anything now.', 'You do not have to do anything now. The plant cools the reactor by itself. Coolant temp drops fast at first, then slows down. That is normal.', 'No operator action is required. Decay heat removal is automatic. The initial cooldown rate is expected.');
+  }
+
   InstructorLayer.prototype._coachBlock = function () {
     var c = this._coach, cur = this._coachPrev;
     if (!c || !cur) return null;
@@ -4314,6 +4330,7 @@
       seq: c.seq,
       since: c.t0,
       before_t: c.before_t,
+      next: coachNext(c, cur, R, sinceTrip),
       title: c.fails.length ? name(c.fails[0].id) : 'Reactor trip',
       settled: settled,
       lines: [

@@ -250,6 +250,20 @@ function watch(c, label) {
      armedAt('hot_full_power', 'continuous_rod_withdrawal', function (svc) { svc.handleCommand({ action: 'scram' }); }) === true);
 })();
 
+// ---------------------------------------------------------------- 12. what to do now, after a trip (play-test 2026-12-26)
+(function () {
+  var next = function (s) { var c = coach(s); return c && c.next ? c.next.text : null; }, go = function (cmds, t, pre) { var v = boot(); v.runTo(5); if (pre) { pre.forEach(function (c) { v.handleCommand(c); }); v.runTo(10); } cmds.forEach(function (c) { v.handleCommand(c); }); return v.runTo(v.simTime + t); };
+  var inj = function (id) { return { action: 'inject_failure', failure_id: id }; }, S = { action: 'scram' }, s = go([S], 60);
+  ck('after a plain SCRAM: nothing to do now, and true: feed and steam dump work by themselves, Cooldown Rate High stands', /^You do not have to do anything now/.test(next(s)) && s.instruments.steam_dump_valve > 0 && s.instruments.afw_pump_running === true && s.alarms.some(function (a) { return a.id === 'cooldown_rate_high' && a.state !== 'clear'; }), next(s));
+  s = go([S], 600); ck('ten minutes later the same, and Cooldown Rate High is out by itself', /^You do not have to do anything now/.test(next(s)) && !s.alarms.some(function (a) { return a.id === 'cooldown_rate_high' && a.state !== 'clear'; }), next(s));
+  s = go([inj('large_loca')], 60); ck('a large break: Safety injection is on, leave it on', s.instruments.hpi_active === true && /^Safety injection is on\. Leave it on/.test(next(s)), next(s));
+  s = go([inj('large_loca')], 15); ck('the same break before Safety injection: water or pressure is being lost', s.instruments.hpi_active !== true && /losing water or pressure/.test(next(s)), next(s));
+  s = go([inj('station_blackout')], 120); ck('a blackout: no power, the steam-driven pump runs', /no power/.test(next(s)) && s.instruments.afw_pump_running === true, next(s));
+  s = go([inj('loss_of_feedwater')], 300); ck('another failure: shut down and cooled, look at the alarm list, never "nothing to do"', /alarm list/.test(next(s)), next(s));
+  s = go([S], 240, [{ action: 'set_afw', active: false }]); ck('auxiliary feed switched off: no water reaches the steam generator', s.instruments.afw_pump_running !== true && s.instruments.afw_flow < 0.02 && /^No water reaches the steam generator/.test(next(s)), [next(s), s.instruments.sg_level]);
+  s = go([inj('porv_stuck_open')], 5); ck('no trip: no order is given', !(coach(s) && coach(s).next), next(s));
+})();
+
 console.log('\n' + '='.repeat(74));
 console.log('  run_coach: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
 console.log('='.repeat(74) + '\n');

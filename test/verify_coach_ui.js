@@ -9,7 +9,7 @@
  *      the fired wording once it acts.
  *   3. One toast per event, pointing at the Instructor tab, raised only while another tab is
  *      showing; its button opens the tab.
- *   4. The Instructor tab draws the debrief (four parts, five readings) instead of the welcome.
+ *   4. The Instructor tab draws the debrief (what to do now, four parts, five readings) instead of the welcome.
  *   5. Retry rewinds to the moment before the injection; Dismiss returns the welcome.
  *
  * The plant is driven by ticking the service directly (`tick()` broadcasts, so the page renders
@@ -119,7 +119,7 @@ function ck(name, ok, detail) {
   });
   if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT + '_debrief.png' });
   ck('free play was idle before the event (the welcome text)', idle0);
-  ck('the Instructor tab draws the debrief: four parts, five readings', !!deb && deb.lines === 4 && deb.watch === 5, deb && (deb.lines + ' parts, ' + deb.watch + ' readings'));
+  ck('the Instructor tab draws the debrief: what to do now and four parts, five readings', !!deb && deb.lines === 5 && deb.watch === 5, deb && (deb.lines + ' parts, ' + deb.watch + ' readings'));
   ck('the debrief names the trip, the automatic actions and a live reading',
      !!deb && /reactor tripped/.test(deb.text) && /auxiliary feedwater pumps started/.test(deb.text) && /\d psi \(/.test(deb.text) && !/psia/.test(deb.text), deb && deb.text.slice(0, 220));
   ck('Retry is offered (a checkpoint exists before the injection)', !!deb && deb.retry);
