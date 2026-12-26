@@ -543,7 +543,7 @@
   function link(id) {
     if (!el || el.link === id) return; el.link = id;
     Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-lit', i === id); if (el.tags[i].l) el.tags[i].l.classList.toggle('cc-lit', i === id); });
-    [].forEach.call(el.stage.querySelectorAll('.cc-slot .cc-tile, .cc-slot [data-rd]'), function (q) { q.classList.toggle('cc-lit', !!id && (q.getAttribute('data-rd') || q.getAttribute('data-item')) === id); });
+    [].forEach.call(el.stage.querySelectorAll('.cc-body .cc-tile, .cc-body [data-rd]'), function (q) { q.classList.toggle('cc-lit', !!id && (q.getAttribute('data-rd') || q.getAttribute('data-item')) === id); });
   }
   /* the lines: drawn once, from each reading's own box */
   function leads() {
