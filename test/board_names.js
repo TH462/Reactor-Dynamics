@@ -29,5 +29,11 @@ var DRV = rd('ui/diagram/board/pwr_arcade_board.js').replace(/\/\*[\s\S]*?\*\//g
 /* the names of the board before it, written by hand (regular expressions) */
 var OLD = ['AVG COOLANT TEMPERATURE', 'SUBCOOLING MARGIN', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL', 'PRIMARY PRESSURE', 'REACTOR POWER', 'RCP FLOW', 'ROD POSITION', 'SOURCE RANGE', 'INTER RANGE', 'STARTUP RATE', 'COOLDOWN RATE', 'HX SPLIT', 'SG PRESS(?! HI)', 'DUMP SETPOINT',
   'ATMOS DUMP', 'SET PZR PRESSURE', 'AUX FEED WATER', 'SG FEED', 'STEAM DUMP', 'LETDOWN', 'BORON', 'ACCUMULATORS', 'HEATER', 'SPRAY', 'RATE', 'LOAD', 'OUTPUT', 'GOVERNOR', 'FEED FLOW', 'STEAM FLOW', 'ROD CONTROL', 'TURBINE-GENERATOR', 'ECCS card', 'VOL CONTROL TANK', 'CONTROL column'];
-module.exports = { OLD: OLD, tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
+/* long name -> the forms a small window or the phone draws, out of the same tables (NAME, CAP, DUO, the headings, and the phone's own gauges) */
+var short = {}, pair = function (l, s) { if (l && s && l !== s) (short[l] = short[l] || []).indexOf(s) < 0 && short[l].push(s); };
+var X = new Function(cut('  var CAP = {', '};') + cut('  var DUO = {', '};') + ' return { CAP: CAP, DUO: DUO };')();
+Object.keys(T.NAME).forEach(function (i) { var g = GAUGE_IDS.indexOf(i) >= 0 ? GAUGE(i) : long(T.NAME[i]); T.NAME[i].split('|').slice(1).forEach(function (s) { pair(g, s); }); (X.CAP[i] || '').split('|').concat(X.DUO[i] || [], X.DUO['~' + i] || []).forEach(function (s) { pair(g, s); }); });
+Object.keys(T.PARTS).forEach(function (k) { T.PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var a = r[0].split('|'); pair(a[0], a[1]); }); }); });
+rd('ui/board_gauges.js').replace(/name: '([^']*)', phone: '([^']*)'/g, function (a, l, s) { pair(l, s); });
+module.exports = { short: short, OLD: OLD, tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
   reading: new RegExp('(?:' + names.slice().sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![a-z])') };

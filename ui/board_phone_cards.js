@@ -11,7 +11,7 @@
   var RD = window.RD = window.RD || {}, Q = location.search || '', asked = !(RD.BoardChoice && RD.BoardChoice.classic);
   var PINLINE = !/[?&]pin=0\b/.test(Q);   // rods and load on a line of their own, in sight over every tab
   var on = false, geo = null, A = null, el = {}, sheet = null, LAY = null, hold = null, actT = null, tabOpen = false;
-  var ROW = { top: 50, gauges: 84, pin: 74, strip: 60, tabs: 88 }, SHORT = 740;   // under this height an open tab puts the step line beside the plant, as every card does
+  var ROW = { top: 50, gauges: 84, pin: 74, strip: 60, step: 84, tabs: 88 }, SHORT = 740;   // under this height an open tab puts the step line beside the plant, as every card does
 
   /* ---- the arrangement: today's desktop one (RD.BoardLayout.base), the same order and places relative to each other, with the pipes between them shorter ---- */
   var LEFT = 534, RIGHT = 1315, TOP = 203, FLOOR = 793;
@@ -50,8 +50,8 @@
    * it. Its names go with it (.bp-small): the open tab has the same readings at full size. beside: the plant is smaller still and the step line with its keys stands at its right, so a card, or a tab on a short
    * screen, covers neither the rods, Load nor Continue. Held sideways the plant stands beside the controls and keeps its size; the step line has the free half of the top row. */
   function place(W, H, tight, card) {
-    var side = W > H, k = (RIGHT - LEFT) / (FLOOR - TOP), left = H - ROW.top - ROW.gauges - (PINLINE ? ROW.pin : 0) - ROW.strip - ROW.tabs, dw = side ? Math.min(Math.round(W * 0.47), Math.floor((H - ROW.top - ROW.gauges) * k)) : Math.min(W, Math.floor((left - 6) * k)), beside = !!tight && !side && (!!card || H < SHORT);
-    if (beside) dw = Math.floor(k * Math.max(95, Math.min(130, H * 0.155))); else if (tight && !side) dw = Math.round(k * Math.min(dw / k, Math.max(0.42 * W / k, Math.min(0.62 * W / k, left - 290))));
+    var side = W > H, k = (RIGHT - LEFT) / (FLOOR - TOP), left = H - ROW.top - ROW.gauges - (PINLINE ? ROW.pin : 0) - Math.max(ROW.strip, strip()) - ROW.tabs, dw = side ? Math.min(Math.round(W * 0.47), Math.floor((H - ROW.top - ROW.gauges) * k)) : Math.min(W, Math.floor((left - 6) * k)), beside = !!tight && !side && (!!card || H < SHORT);
+    if (beside) dw = Math.floor(k * Math.max(112, Math.min(130, H * 0.175))); else if (tight && !side) dw = Math.round(k * Math.min(dw / k, Math.max(0.42 * W / k, Math.min(0.62 * W / k, left - 290))));
     var s = dw / (RIGHT - LEFT), g = { W: W, H: H, side: side, tight: !!tight && !side, beside: beside, s: s, dx: side || beside ? 0 : Math.round((W - dw) / 2), dy: ROW.top + ROW.gauges, dw: dw, dh: Math.ceil((FLOOR - TOP) * s) };
     g.room = left - g.dh; g.few = !g.tight && dw < 345 ? 1.08 : 0;   // a plant this small has room for few names at 11 px
     if (side) g.gw = Math.max(dw, Math.min(384, Math.max(345, W - 400))); return g;   // 345: six gauges of 54 px
@@ -67,15 +67,17 @@
   function fit(tab) {
     if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!sheet; geo = place(geo.W, geo.H, t, !!sheet);
     var g = geo, b = bounds(g), pn = A.el.panel, st = A.el.stage, z = Math.min(1.08, Math.max(0.94, g.W / 390)); A.ctx.bounds = b; pn.style.left = b.x + 'px'; pn.style.top = b.y + 'px';
-    z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; if (g.few) z = g.few; st.classList.toggle('bp-few', !!g.few); st.classList.toggle('bp-fewer', !!g.few && g.dw < 290); st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96); st.classList.toggle('bp-beside', g.beside);
-    room('--bp-dh', g.dh); room('--bp-dw', g.dw); if (g.side) room('--bp-col', g.gw); st.style.setProperty('--bp-cl', Math.floor((g.dh - 44) / 17)); lines(); RD.PwrBoard.layout();
+    z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; if (g.few) z = g.few; st.classList.toggle('bp-few', !!g.few); st.classList.toggle('bp-fewer', !!g.few && g.dw < 290); st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 80); st.classList.toggle('bp-beside', g.beside);
+    room('--bp-dh', g.dh); room('--bp-dw', g.dw); if (g.side) room('--bp-col', g.gw); st.style.setProperty('--bp-cl', Math.floor((g.dh - 46) / 16)); lines(); RD.PwrBoard.layout();
   }
   function room(n, v) { document.documentElement.style.setProperty(n, v + 'px'); }   // on the page itself: the 1/M plot is a window of its own
-  function lines() { var pin = PINLINE ? ROW.pin : 0; room('--bp-pin', pin); room('--bp-plot', pin + (geo.side || geo.beside ? 0 : strip())); }
-  function strip() { return el.strip && el.strip.classList.contains('bp-step') ? 60 : 44; }
+  function lines() { var pin = PINLINE ? ROW.pin : 0; room('--bp-pin', pin); room('--bp-sr', strip() > 44 ? narrow() ? 82 : mid() ? 66 : 50 : 50); room('--bp-plot', pin + (geo.side || geo.beside ? 0 : strip())); }
+  function narrow() { return geo.side && geo.W < 720; }   // held sideways on a small phone: the words need five lines
+  function mid() { return geo.side && !narrow() && geo.W - geo.gw < 440; }   // ...a fourth one here (an iPhone with its cut-out: 750 px), and Rewind stands only in the step's own card
+  function strip() { return el.strip && el.strip.classList.contains('bp-step') ? ROW.step : 44; }
 
   function mounted(api) {
-    A = api; var pn = A.el.panel, st = A.el.stage, g = geo; st.classList.add('bp-stage'); st.classList.toggle('bp-side', g.side); st.classList.toggle('bp-narrow', g.side && g.W < 720); st.classList.toggle('bp-slim', g.side && g.gw < 384); pn.classList.add('bp');
+    A = api; var pn = A.el.panel, st = A.el.stage, g = geo; st.classList.add('bp-stage'); st.classList.toggle('bp-side', g.side); st.classList.toggle('bp-narrow', narrow()); st.classList.toggle('bp-mid', mid()); st.classList.toggle('bp-slim', g.side && g.gw < 384); pn.classList.add('bp');
     pn.style.setProperty('--gw', (g.side ? g.gw : g.W) + 'px');
     /* the top row */
     var top = pn.querySelector('.cc-top'), trip = pn.querySelector('.cc-trip'), time = mk('div', 'bp-time');
@@ -87,7 +89,7 @@
       var b = el.gauges.appendChild(mk('div', 'bp-g')); b.setAttribute('data-gauge', t.getAttribute('data-item')); t.style.left = t.style.top = '0'; t.style.width = cell.toFixed(1) + 'px'; t.style.height = '80px'; b.appendChild(t); return { t: t, b: b }; });
     pn.insertBefore(el.gauges, top.nextSibling); pn.insertBefore(mk('div', 'bp-gap'), el.gauges.nextSibling);
     /* the line between the plant and the controls: the walkthrough's step, or what needs attention, or the way to the Instructor */
-    el.strip = mk('div', 'bp-strip'); el.line = key('bp-line', '', function () { toggle('instructor'); }, null); el.lt = el.line.appendChild(mk('b')); el.lx = el.line.appendChild(mk('span')); el.lt.className = 'bp-lt'; el.strip.appendChild(el.line);
+    el.strip = mk('div', 'bp-strip'); el.line = key('bp-line', '', function () { toggle('instructor'); }, null); el.lt = el.line.appendChild(mk('b')); el.lx = el.line.appendChild(mk('span')); el.lt.className = 'bp-lt'; el.lx.className = 'bp-lx'; el.strip.appendChild(el.line);
     el.back = key('bp-key bp-back', 'Rewind', function () { var b = document.querySelector('#cklRun .wt-rewind, .wt-rewind'); if (b) b.click(); }, 'Rewind step'); el.next = key('bp-key bp-next', 'Continue', function () { var b = document.querySelector('.wt-continue'); if (b) b.click(); }, null); 
     el.chart = key('bp-key bp-chart', 'Chart', function () { toggle('chart'); }, null); el.strip.appendChild(el.chart); el.strip.appendChild(el.back); el.strip.appendChild(el.next); trip.classList.add('bp-trip'); pn.insertBefore(el.strip, A.el.slot);
     /* an eighth key in the tabs' second row */
@@ -191,7 +193,7 @@
     el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });
     put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('bp-act', n > 0); el.alarms.classList.toggle('bp-crit', crit); el.alarms.classList.toggle('bp-new', fresh);
-    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!w) { el.strip.classList.toggle('bp-step', !!w); lines(); } var end = !!(ck && ck.complete); el.back.hidden = !w; el.next.hidden = !w || end;
+    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!w) { el.strip.classList.toggle('bp-step', !!w); fit(); } var end = !!(ck && ck.complete); el.back.hidden = !w; el.next.hidden = !w || end;
     if (w) {
       var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'), tb = w.s.querySelector('.ckl-line-tab'), op = !sheet && RD.BoardCards.state().open;   /* the tab the whole step is on, as the card's own line says it; left out while that tab is open, the line has little room */
       if (tb && op && tb.textContent.toLowerCase().indexOf(' ' + op + ' tab') >= 0) tb = null;

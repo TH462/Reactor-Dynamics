@@ -571,6 +571,17 @@ and a quote.
   supposed to be one plant not two.")* The one kept is the Arcade PWR (its own engine and board, the replacement ruled
   2026-12-17); the Simplified PWR card and its flag are gone. Its code stays for old saves (`?engine=pwr_simple`) and
   can be removed after v1.12.
+- **The shutdown starting conditions carry decay heat (#863).** *(OWNER, 2026-12-26: "863: yes, cold starts should probably
+  have some decay heat.")*
+- **After a failed scram with the reactor trip breakers still closed, the safety injection reset is refused (#829).** *(OWNER,
+  2026-12-26: "829: yes", to "should the safety injection reset be refused while the reactor trip breakers are still closed?")*
+- **A step's Background text: target three sentences, five the absolute most (#815).** *(OWNER, 2026-12-26: "815: three. Would it
+  make sense to make a target of three but 5 absolute max if necessary?")* Replaces the cap of 10 (2026-09-25, "C").
+  Importance decides, length second. *(OWNER, 2026-12-26: "I agree with that second writer that we don't want to cut
+  important info just to meet an arbitrary length."; the same day, on the scope: "I was also talking about worksteps.")*
+  So it covers all step text (goal line, numbered actions, checks, More), not only the Background.
+- **The Industry wording no player can reach is deleted; one plain wording is kept (#792).** *(OWNER, 2026-12-26: "792: delete.")*
+  Replaces the "two registers for every label" convention.
 - **1.12 ships the new desktop board and the new phone layout; the old board stays reachable as a link to a frozen copy, not as a
   switch.** *(OWNER, 2026-12-26: "We have made so much progress should we move the new board to v1.12? That would save me from testing
   twice if 12 will be short lived"; "We could hedge and put an option to use the old board."; then, to a Settings link to the frozen

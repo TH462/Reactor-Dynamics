@@ -89,8 +89,8 @@
       next: [{ say: 'Hold INSERT under Control rods until they read 0.', done: [{ r: 'ROD_POSITION', op: '<', v: 0.5 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -627, speed: 'normal' }], hl: ['Insert'] }] },
     { id: 'heatup.boron_low', leg: 'pwr_heatup', steps: [1, 14], hold_s: 5, priority: 74, pause: true, quiet_s: null, notes: ['heatup-14'],
       when: [{ r: 'BORON_TARGET', op: '<', v: 925 }, { r: 'BORON_TARGET', op: 'fell', v: 5 }], clear: [{ r: 'BORON_TARGET', op: '>', v: 930 }, { r: 'BORON_CHEM', op: '>', v: 930 }], clear_hold_s: 30,
-      say: W('The boron target was lowered.'), why: W('Boron holds the reactor shut down while the plant warms up. Less boron brings it closer to starting.'),
-      next: [{ say: 'Reactor tab: type 938 in Boron target and press Enter.\nWait for Boron on the diagram to read above 930 ppm.', done: [], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 938 }], hl: ['Boron Target'] }] },
+      say: W('The boron target was lowered.'), why: W('Boron holds the reactor shut down while the plant warms up. Less boron brings the reactor closer to starting.'),
+      next: [{ say: 'Reactor tab: type 938 in Boron target and press Enter.\nWait for "In the coolant" to read above 930 ppm.', done: [], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 938 }], hl: ['Boron Target'] }] },
 
     /* ---- Startup Part 2: Mode 3 to Mode 1 ---- */
     { id: 'startup.count_too_high', leg: 'pwr_startup', steps: [5, 8], hold_s: 3, priority: 70, pause: true, quiet_s: null, notes: ['startup-8a'],
@@ -100,11 +100,11 @@
              { say: 'Wait for Startup rate to rise back to 0.00.', done: [] }] },
     { id: 'startup.source_trip_not_blocked', leg: 'pwr_startup', steps: [9, 10], hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['startup-9b'],
       when: [{ r: 'SR_BLOCKED', op: '<', v: 1 }, { r: 'INTER_RANGE', op: '>', v: 1.0e-10 }, { r: 'SOURCE_RANGE', op: '>', v: 2.0e4 }], clear: [{ r: 'SR_BLOCKED', op: '>', v: 0 }],
-      say: W('The source range trip is not blocked, and Source range is climbing.'), why: W('The reactor trips by itself when the count gets high enough.'),
+      say: W('The source range trip is not blocked, and Source range is rising.'), why: W('The reactor trips by itself when the count gets high enough.'),
       next: [{ say: 'Reactor tab: press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row.', done: [{ r: 'SR_BLOCKED', op: '>', v: 0 }], press: [{ action: 'set_trip_block', trip_id: 'sr_high', blocked: true }], hl: ['Trip Blocks'] }] },
     { id: 'startup.power_settled_low', leg: 'pwr_startup', steps: [11, 11], row_unmet: [0], hold_s: 60, priority: 40, pause: false, quiet_s: 600, notes: ['startup-11a'],
       when: [{ r: 'INTER_RANGE', op: '<', v: 0.99e-8 }, { r: 'STARTUP_RATE', op: '<', v: 0.02 }], clear: [{ r: 'INTER_RANGE', op: '>', v: 1.0e-8 }],
-      say: W('Intermediate range has stopped short of 1.0e-8 A.'), why: W('Startup rate is back near zero, so the reading will not climb any further by itself.'),
+      say: W('Intermediate range has stopped short of 1.0e-8 A.'), why: W('Startup rate is back near zero, so the reading will not rise any further by itself.'),
       next: [{ say: 'Tap WITHDRAW 3 times, wait a plant-minute, and repeat while Startup rate reads below +0.05.\nStop when Intermediate range reads 1.0e-8 A.', done: [{ r: 'INTER_RANGE', op: '>', v: 1.0e-8 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: 3, speed: 'slow' }], every_s: 60, again: [{ r: 'STARTUP_RATE', op: '<', v: 0.05 }], hl: ['Withdraw'] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 12, did: 1 }, { r: 'INTER_RANGE', op: 'stuck', pct: 2 }]], 'Intermediate range', 'Startup rate', 'Stop tapping WITHDRAW.') },
     { id: 'startup.feed_too_late', leg: 'pwr_startup', steps: [12, 13], hold_s: 10, priority: 70, pause: true, quiet_s: null, notes: ['startup-12c', 'startup-13c'],
@@ -160,7 +160,7 @@
       next: [{ say: 'Secondary tab: press AUTO under Main feed.', done: [{ r: 'FEED_AUTO', op: '>', v: 0 }], press: [{ action: 'set_feed_coupled', active: true }], hl: ['SG Feed AUTO'] }] },
     { id: 'startup.letdown_isolated', leg: 'pwr_startup', steps: [12, 17], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: [],
       when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
-      say: W('Letdown reads ISOLATED.'), why: W('Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level climbs until the reactor trips.'),
+      say: W('Letdown reads ISOLATED.'), why: W('Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.'),
       next: [{ say: 'Inventory tab: press OPEN under Letdown.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['Letdown — OPEN'] }] },
     { id: 'startup.block_did_not_hold', leg: 'pwr_startup', steps: [16, 16], hold_s: 30, priority: 50, pause: false, quiet_s: 600, notes: ['startup-16b'],
       when: [{ r: 'POWER', op: '>', v: 8.5 }, { r: 'IR_BLOCKED', op: '<', v: 1 }, { op: 'refused', action: 'set_trip_block' }], clear: [{ r: 'IR_BLOCKED', op: '>', v: 0 }],
@@ -200,7 +200,7 @@
     /* a wrong number in the BORON box while the load climbs (930 for 860, left for 15 plant-minutes): MEASURED, ΔREF −108 °F, 146 plant-minutes and 305 taps to recover. 120 s: step 3 opens at 900 */
     { id: 'raise.boron_too_high', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 120, priority: 66, pause: true, quiet_s: 600, notes: [],
       when: [{ r: 'BORON_TARGET', op: '>', v: 880 }, { r: 'LOAD_TYPED', op: '>', v: 10.5 }], clear: [{ r: 'BORON_TARGET', op: '<', v: 880 }],
-      say: W('Boron target is too high.'), why: W('With this much boron the water cools as the load climbs, and the rods cannot make up for it.'),
+      say: W('Boron target is too high.'), why: W('With this much boron the water cools as the load rises, and the rods cannot make up for it.'),
       next: [{ say: 'Reactor tab: type 860 in Boron target and press Enter.', done: [{ r: 'BORON_TARGET', op: '<', v: 880 }], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], hl: ['Boron Target'] }] },
     tempGauge('raise', 'pwr_raise_power', [1, 5], ['\u0394REF follows Coolant temp, so it is wrong too.',
       'Go by the middle of Hot leg and Cold leg instead.\nIt should read 547 °F, plus 1 °F for every 3 MW of Load. At 50 MW that is 564 °F.']),
@@ -229,7 +229,7 @@
       next: [{ say: 'Type 75 in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 73 }], press: [{ action: 'set_load_target', mwe: 75 }], hl: ['Load Setpoint'] }] },
     { id: 'lower.letdown_isolated', leg: 'pwr_lower_power', steps: [1, 5], hold_s: 20, priority: 60, pause: false, quiet_s: 600, notes: [],
       when: [{ r: 'LETDOWN_SHUT', op: '>', v: 0 }, { r: 'PZR_LEVEL', op: '>', v: 20.5 }], clear: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }],
-      say: W('Letdown reads ISOLATED.'), why: W('Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level climbs until the reactor trips.'),
+      say: W('Letdown reads ISOLATED.'), why: W('Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.'),
       next: [{ say: 'Inventory tab: press OPEN under Letdown.', done: [{ r: 'LETDOWN_SHUT', op: '<', v: 1 }], press: [{ action: 'set_letdown', open: true }], hl: ['Letdown — OPEN'] }] },
     /* lower-2d (rods in too fast, pressure falls toward the trip) has NO rule: tried 2026-12-23, a rule that spoke at 2100 psi did not get the
      * walkthrough finished with 'leave the rods alone' nor with 'tap WITHDRAW 8 a minute' after an 80-step insertion. Its note stays. */
@@ -255,7 +255,7 @@
     /* ---- Shutdown Part 3: cool down to Mode 5 ---- */
     { id: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', steps: [1, 1], after_trip: true, hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['cooldown-1'],
       when: [{ r: 'DUMP_SETPOINT', op: '<', v: 1000 }, { r: 'BORON_CHEM', op: '<', v: 879 }], clear: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }],
-      say: W('The plant has started to cool before Boron on the diagram reads 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in first.'),
+      say: W('The plant has started to cool, but "In the coolant" reads below 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in the water before the plant cools.'),
       next: [{ say: 'Secondary tab: type 1020 in Dump setting and press Enter.', done: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }], press: [{ action: 'set_steam_dump_setpoint', mpa: 7.0327 }], hl: ['Dump Setpoint'] }] },
     /* a second press on a BLOCK button lets the trip go. MEASURED 2026-12-24: with PZR PRESS LO-LO let go in step 3, SET PZR PRESSURE 1700 trips the reactor near 1770 psi */
     { id: 'cooldown.blocks_released', leg: 'pwr_cooldown', steps: [4, 6], after_trip: true, hold_s: 1, priority: 82, pause: true, quiet_s: null, notes: [],

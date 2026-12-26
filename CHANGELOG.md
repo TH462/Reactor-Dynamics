@@ -46,11 +46,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - After a trip the report says what to do now. On the Simplified PWR it asks for less feed when the feed is still high.
 
 ### Changed
+- **Three walkthrough texts name their tab on the phone**: Coolant flow in Startup Part 2 step 1, Letdown in Raise Power steps 3 to 5, Cooler flow in Cooldown step 11. Gate: `verify_walkthrough_board_ui`, every name looked up on the running board.
 - The outline comes from one table, `RD.CKL_HL`, with the 1.12 code in `ui/app.js` (`cklMarked`). `RD.CklShort.ring` and `test/run_ckl_rings.js` are gone; `test/ckl_ring.js` reads the new names. Kept from them: a cue is forgotten on another timeline, and a set of taps rings its own direction.
 
 ## [1.12.0-rc3] — 2026-12-26
 
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f. On the card board and the phone it stands on the plant, at the free place nearest the button. Gate: `verify_first_play_ui`.
+- **Background text under More is shorter: three sentences in most steps, never more than five** (#815). 42 texts rewritten; no number changed. Gate: `run_style`, five at most.
+- **Walkthrough steps say again what the short form had left out** (owner, 2026-12-26). Startup Part 2 step 12 says on its face that the wait takes about 20 plant-minutes, that REACTOR POWER reads 0.0 % for more than half of it, and that this is normal. SR, IR and PR are spelled out beside their buttons, RATE names its card, and the
+  STEAM DUMP steps say where the status word is. Under More: why the steam dump's AUTO turns yellow, the 17 % level trip, rods that stop at 103 %, LETDOWN that shuts by itself, a LOAD the plant lowered, and what a late withdrawal costs. Measured numbers: `Diagnostic/TUNING_LOG.md`, 2026-12-26-develop-d.
+- **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f.
 
 ### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)
 

@@ -501,27 +501,29 @@
   /* SLOW AND ONE CLOCK SPEED (owner, 2026-12-25: "a higher time warp but a slow speed rod insertion is still quick but overshoots less"). MEASURED, 4 seeds: until the reading is back in range, SLOW at 60x
    * goes 0 to 4 degF past the other side, MED with the clock taken down in mid-hold up to 16, and MED at 60x tripped the reactor. A step count is missed by 4 to 8 steps at that speed, so the rule names the reading */
   /* THE RELEASE STANDS INSIDE THE RANGE, not at the number that starts the rule (critic, 2026-12-26: at 5x, a player who let go exactly there needed 79 holds). `to`: the number on the tile, `off`: its edge in °C */
-  function RP_OUT(rows, low, v, to, off, at) { return { t: 'If ΔREF is below ' + low + ', hold WITHDRAW until it reads above ' + to + ', then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: { p: 'tavg_tref_dev_c', op: '<', v: v, off: off }, line: (at ? 'Reactor tab: ΔREF below ' : 'ΔREF went below ') + low + '. Hold WITHDRAW until it reads above ' + to + ', then let go.' }; }
-  function RP_IN(rows, top, v, to, off, at) { return { t: 'If ΔREF is above ' + top + ', hold INSERT until it reads below ' + to + ', then let go.', hold: true, rows: rows, hl: ['Insert'], when: [{ p: 'tavg_tref_dev_c', op: '>', v: v, off: off }, { p: 'turbine_tripped', op: '<', v: 1 }], line: (at ? 'Reactor tab: ΔREF above ' : 'ΔREF went above ') + top + '. Hold INSERT until it reads below ' + to + ', then let go.' }; }
+  function RP_OUT(rows, low, v, to, off) { return { t: 'If ΔREF is below ' + low + ', hold WITHDRAW until it reads above ' + to + ', then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: { p: 'tavg_tref_dev_c', op: '<', v: v, off: off }, line: 'Reactor tab: ΔREF is low. Hold WITHDRAW until it reads above ' + to + ', then let go.' }; }
+  function RP_IN(rows, top, v, to, off) { return { t: 'If ΔREF is above ' + top + ', hold INSERT until it reads below ' + to + ', then let go.', hold: true, rows: rows, hl: ['Insert'], when: [{ p: 'tavg_tref_dev_c', op: '>', v: v, off: off }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Reactor tab: ΔREF is high. Hold INSERT until it reads below ' + to + ', then let go.' }; }
   /* KEEPING ΔREF IN RANGE IS THE NUMBERED ACTION (owner, 2026-12-25: "step 3 should say to keep dREF within the parameters in the workstep wording. then below it you can have the details"). `out`: the range itself, for the line under the action */
   function RP_KEEP(rows, t, lo, hi, line) { return { t: t, line: line, rows: rows, band: true, out: { p: 'tavg_tref_dev_c', lo: lo, hi: hi } }; }
   /* the rods move at SLOW. ROD_SLOW is the numbered action at the start of a part, ROD_SLOW_FIX the yellow line in every later step while another speed is lit */
-  function ROD_SLOW(rows, at) { return { t: (at || 'Press') + ' SLOW for the rods.', rows: rows, slow: true, hl: ['Rod Speed — Slow'], until: { p: 'rod_speed_slow', op: '>', v: 0 } }; }
-  function ROD_SLOW_FIX(rows, at) { at = at || 'Press'; return { t: 'SLOW is not lit. ' + at + ' SLOW for the rods. Until then the clock stays at 10× or less.', line: 'SLOW is not lit. ' + at + ' SLOW for the rods.', rows: rows, fix: true, slow: true, hl: ['Rod Speed — Slow'], when: { p: 'rod_speed_slow', op: '<', v: 1 } }; }
+  function ROD_SLOW(rows, at) { return { t: (at || 'Press') + ' SLOW under Control rods.', rows: rows, slow: true, hl: ['Rod Speed — Slow'], until: { p: 'rod_speed_slow', op: '>', v: 0 } }; }
+  function ROD_SLOW_FIX(rows, at) { at = at || 'Press'; return { t: 'SLOW is not lit. ' + at + ' SLOW under Control rods. Until then the clock stays at 10× or less.', line: 'SLOW is not lit. ' + at + ' SLOW under Control rods.', rows: rows, fix: true, slow: true, hl: ['Rod Speed — Slow'], when: { p: 'rod_speed_slow', op: '<', v: 1 } }; }
   /* HOLD FULL POWER, one range in every step (measured 2026-12-25): under 575 °F only 2.4 °F are left before OUTPUT falls, at 594 °F the high temperature alarm comes on. The release is 2 °F inside */
-  function HP_KEEP(rows, tail) { return { line: 'Keep Coolant temp between 575 and 588 °F.', t: 'Keep Coolant temp between 575 and 588 °F' + tail, rows: rows, band: true, read: 'The water', out: { p: 'tavg_c', lo: 301.389, hi: 309.167 } }; }
-  function HP_IN(rows) { return { t: 'If the water is above 588 °F, hold INSERT until it reads 586 °F, then let go.', hold: true, rows: rows, hl: ['Insert'], when: { p: 'tavg_c', op: '>', v: 309.167, off: 308.055 }, line: 'The water went above 588 °F. Hold INSERT until it reads 586 °F, then let go.' }; }
+  function HP_KEEP(rows, tail) { return { line: 'Keep Coolant temp between 575 and 588 °F.', t: 'Keep Coolant temp between 575 and 588 °F' + tail, rows: rows, band: true, read: 'Coolant temp', out: { p: 'tavg_c', lo: 301.389, hi: 309.167 } }; }
+  function HP_IN(rows) { return { t: 'If Coolant temp is above 588 °F, hold INSERT until it reads 586 °F, then let go.', hold: true, rows: rows, hl: ['Insert'], when: { p: 'tavg_c', op: '>', v: 309.167, off: 308.055 }, line: 'Coolant temp went above 588 °F. Hold INSERT until it reads 586 °F, then let go.' }; }
   function HP_RULES(rows) { return [
-    { t: 'If the water is below 575 °F, hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: [{ p: 'tavg_c', op: '<', v: 301.389, off: 302.5 }, { p: 'control_bank_steps', op: '<', v: 616.5 }], line: 'The water went below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.' }, HP_IN(rows)]; }
+    { t: 'If Coolant temp is below 575 °F, hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: [{ p: 'tavg_c', op: '<', v: 301.389, off: 302.5 }, { p: 'control_bank_steps', op: '<', v: 616.5 }], line: 'Coolant temp went below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.' }, HP_IN(rows)]; }
   /* the next number is the player's own box less the dose (newcomer, 2026-12-26: "If it reads 845" beside a box that read 850) */
   function HP_DOSE(rows, by) { return { t: 'Lower Boron target by ' + by + ' ppm. Type the number and press Enter.', t_num: 'Type {num} in Boron target and press Enter. That is ' + by + ' ppm lower.', num: { p: 'boron_target_ppm', from: 0, plus: -by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows }; }
-  function HP_GAP(rows, by) { return { t: 'Boron target is over 50 ppm from Boron on the diagram. Type that reading minus ' + by + ' and press Enter.', rows: rows, fix: true, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'Boron target over 50 ppm off: type Boron on the diagram minus ' + by + ' and press Enter.' }; }
+  function HP_GAP(rows, by) { return { t: 'Boron target is over 50 ppm off. Type "In the coolant" minus ' + by + ' in Boron target and press Enter.', rows: rows, fix: true, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'Boron target is over 50 ppm off. Type "In the coolant" minus ' + by + ' in Boron target and press Enter.' }; }
+  /* SHUTDOWN PART 1: the range is the numbered action here too (owner, 2026-12-25, of Hold Full Power; no "Follow the rule below"). `hi` is the reading at which the rule under it asks for INSERT */
+  function LP_KEEP(t, tail, rows, lo, hi) { return { t: t + tail, line: t + '.', rows: rows, band: true, read: 'Coolant temp', out: { p: 'tavg_c', lo: lo, hi: hi } }; }
   /* the water is cold with the rods near the top: no rod can warm it, so the temperature check stands down and the next dilution does it */
   /* step 3 asks for WITHDRAW, so its check stands down only when the rods are all the way out and the water no longer warms. HP_TOP did it at step 617 under a held button (play-test and MEASURED 2026-12-26: an hour late, Continue lit at 568 °F, "Skipped"). `<=`: at the peak the rate reads exactly 0 for 10 minutes, and `<` held "Hold WITHDRAW" up 14 minutes with nothing left to pull (critic, MEASURED) */
   var HP_OUT = { p: 'control_bank_steps', op: '>=', v: 626.5, and: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'tavg_rate_ind_c_per_hr', op: '<=', v: 0 }], live: true, label: 'the rods are all the way out, so the boron has to warm the water' };
   var HP_TOP = { p: 'control_bank_steps', op: '>=', v: 616.5, and: [{ p: 'tavg_c', op: '<', v: 301.389 }], live: true, label: 'the rods are near the top of their travel, so the boron has to warm the water' };
-  var HP_WIDE = { p: 'governor_valve_pct', op: '>=', v: 99, label: 'Governor is at 100 % and Output is short of 100 MW: the water is too cool. The dilution brings it back.' };
-  function RP_LETDOWN(rows) { return { t: 'Letdown reads ISOLATED with Pressurizer level above 20 %. Inventory tab: press OPEN under Letdown.', line: 'Letdown reads ISOLATED, level above 20 %. Inventory tab: press OPEN.', rows: rows, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
+  var HP_WIDE = { p: 'governor_valve_pct', op: '>=', v: 99, label: 'Governor is at 100 % and Output is short of 100 MW: the water is too cool. The lower boron warms it again.' };
+  function RP_LETDOWN(rows) { return { t: 'Inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown.', line: 'Inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
   /* the way on for a player who waits for hours (review of 1.12.0-rc1, 2026-12-24): xenon cools the water, the rods reach the top and the card would go on asking for WITHDRAW. With the rods near the top and GOVERNOR at 100 % the OUTPUT
    * checks of Raise Power 3 stand down, step 4's does the same, and step 5 has the boron for this plant. `kept`: a tick already there stays while OUTPUT only sags with the steam valves wide open */
   var RP_TOP = { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 80 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor is at 100 % and Output is short: the water is too cool. Step 5 warms it' };
@@ -535,7 +537,8 @@
     {
       id: 'pwr_heatup', category: 'startup', manual_ref: 'PWR-N01', trip_ok: 2, next: 'pwr_startup',
       title: 'Mode 5, Cold Shutdown → Mode 3, Hot Standby — plant heatup (pump heat)',
-      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole way. About 8 plant-hours.',
+      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole time. About 8 plant-hours.',
+      intro: 'The plant is cold and shut down, and pressure is low. In this part you start the reactor coolant pumps and let their heat warm the plant, then raise the pressure to 2235 psi. The reactor stays shut down the whole time.',
       from: 'cold_shutdown',
       prereq: ['Plant in Mode 5, Cold Shutdown: Coolant temp below 200 °F, Primary pressure below 725 psi, reactor shut down, residual heat removal (RHR) running (auto-checked).', 'Reactor coolant pumps stopped and ready to start. They are the heat source.'],
       precond: [
@@ -577,7 +580,7 @@
                { t: 'Primary tab: check OFF is lit under Reactor coolant pump.', rows: [2] },
                { t: 'Reactor tab: check Control rods and Shutdown rods both read 0 of 627.', rows: [3, 4] },
                { t: 'Primary tab: press ON under Reactor coolant pump.', rows: [5] }],
-          why: 'In Cold Shutdown (Mode 5) the water is far below boiling and pressure is low. The fuel still gives off a little heat, and the Residual Heat Removal (RHR) system carries it away. Both rod banks are fully in, so the reactor itself makes almost no heat. The pumps warm the plant instead: their work ends up in the water as friction heat, enough to warm the whole plant. Real crews heat up this way, with the reactor shut down the whole time.',
+          why: 'In Cold Shutdown (Mode 5) the water is far below boiling and pressure is low. Both groups of rods are fully in, so the reactor itself makes almost no heat. The pumps warm the plant instead: their work ends up in the water as friction heat. Real crews heat up this way, with the reactor shut down the whole time.',
           control: 'RCP ON/OFF', target: 'Coolant flow above 90 %',
           predicts_alarms: ['subcooling_low'], aim: 'The reactor stays shut down, so the pumps are what heat the plant.',
           wait_speed: 1, speed_text: true,
@@ -911,7 +914,7 @@
          * alone would pass on a plant whose cross-connect was still carrying everything. */
         { tab: 'Inventory', text: 'Open letdown, the way water leaves the plant, before rising pressure closes the other way out.',
           do: [{ t: 'Press OPEN under Letdown.', rows: [0] }],
-        why: 'The charging pump always adds water, so letdown must always let water out. Right now, letdown water leaves through the RHR system. RHR closes by itself when Primary pressure reaches 600 psi, which happens later in this heatup. With letdown shut, the pressurizer would fill completely with water. It needs some steam at the top to control pressure.',
+        why: 'The charging pump always adds water, so letdown must always let water out. Right now the water leaves through the Residual Heat Removal (RHR) system, which cools the plant while it is shut down. RHR closes by itself when Primary pressure reaches 600 psi, later in this heatup. If letdown were shut then, the pressurizer, the tank that sets the pressure, would fill completely with water. It needs some steam at the top to control pressure.',
           aim: 'Above 600 psi, letdown is the only way for water to leave the reactor coolant loop.',   /* layman #952 S-6 (2026-12-17): "the orifices" is no board label; the card reads LETDOWN */
           wait_speed: 1, speed_text: true,
           control: 'Letdown Orifices (CVCS)', target: 'OPEN lit; Letdown reads above 0 gpm',
@@ -982,7 +985,7 @@
          * `pwr_cooldown` leaves the plant in (#624). */
         { tab: 'Primary', text: 'Turn on pressurizer spray before the heaters start raising pressure.',
           do: [{ t: 'Press AUTO under Spray.', rows: [0] }],
-        why: 'The pressurizer is a tank, half water and half steam, that sets the pressure of the reactor water. Its heaters boil water to raise pressure. Its spray condenses steam to lower pressure. The next step raises pressure with the heaters, and spray is the control that lowers it.',
+        why: 'The pressurizer is a tank, half water and half steam, that sets the pressure of the reactor water. Its heaters boil water to raise pressure. Its spray condenses steam to lower pressure.',
           control: 'Pressurizer Spray (PZR)', target: 'AUTO lit under Spray',
           cmd: { action: 'set_spray', auto: true }, hold: 10,
           aim: 'Turn spray on now, so it\'s ready to stop pressure from rising too high when the heaters come on.',
@@ -1087,13 +1090,14 @@
          * cold-leg heat-up row is met (accs_ordered); no step-level `cmd`, so no replay presses them at entry. */
         { text: 'Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.',
           do: [{ t: 'Inventory tab: check Cooler flow reads 0 %.', rows: [0] },
-               { t: 'Cooler flow does not read 0 %. Type 0 in it and press Enter.', rows: [0], fix: true, until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
+               { t: 'Cooler flow on the Inventory tab does not read 0 %. Type 0 in it and press Enter.', rows: [0], fix: true, until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
                { t: 'Primary tab: press OFF under Heaters.', rows: [1, 2], fix: true, until: { p: 'heater_off_lit', op: '>', v: 0 } },
                { t: 'Leave the heaters off until Coolant temp reads 330 °F.', rows: [1, 2] },
                { t: 'Primary tab: press AUTO under Heaters.', rows: [3, 4, 5], until: { p: 'heater_auto', op: '>', v: 0 } },
                { t: 'Wait for Primary pressure to read 665 psi.', rows: [4, 5] }],
           alarm: 'Expect these alarms: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand.',
-        why: 'The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel. Above that temperature the heaters can raise pressure. Pressure setting reads 1700 psi, its lowest setting, so they run at full power until pressure is near it. You pause at 665 psi only to open the accumulator valve in step 9.',
+        why: 'The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel, so the heaters stay off until 330 °F. Past 665 psi the heaters stay in AUTO, and pressure keeps rising to about 1700 psi, the lowest value Pressure setting takes. It stays there until step 13, which explains why.',
+        note: 'While you wait, Primary pressure stays under 425 psi.',   /* MEASURED 2026-12-26: 356 psi at most, typical; 339 for a player five plant-minutes late at each Continue */
           predicts_alarms: ['rhr_not_aligned'], aim: 'In step 9 you open the accumulator valve between 665 and 1615 psi, so raise pressure into that range once the plant is warm.',
           control: 'Pressurizer Heaters (PZR)', target: 'Cooler flow 0 %; OFF lit under Heaters; Coolant temp 330 °F, then AUTO lit under Heaters; Primary pressure rising to 665 psi',
           hold: 17000, wait_hint: false, accs_ordered: true,   /* 15000 -> 17000 s (2026-12-23, #855): the route reaches 665 psia at 259.6 plant-min. 12600 -> 15000 s (2026-12-21-develop-e, #860): the player route reaches 665 psia 230.5 plant-min into this step (MEASURED, seed 42; heaters_early 217.2, heater_off_8d 233.4 step-end), so 210 min left the replay at 453 psia; 250 min is the route plus ~17 min. Replay-side only (wait_hint false). */
@@ -1275,7 +1279,7 @@
         { tab: 'Inventory', text: 'Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.',
           do: [{ t: 'Press OPEN under Accumulator.', rows: [0, 1] }],
           alarm: 'Expect the Accumulators Still Lined Up alarm.',
-        why: 'The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low. Above 1615 psi an open valve cannot be shut.',
+        why: 'The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low.',
           aim: 'With the valve open, the accumulators add water by themselves if the plant loses pressure.',
           wait_speed: 1, speed_text: true,
           note: 'Above 1615 psi you can still open it, but you cannot close it again.',
@@ -1321,7 +1325,7 @@
                { t: 'Wait for Coolant temp to read 542 °F.', rows: [1] },
                { t: 'Do not move the rods or change Boron target.', rows: [0, 1] }],
           alarm: 'Expect these alarms: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, Pressurizer Level Above Program and Turbine Trip / Low Steam Demand.',
-        why: 'The pumps do all the heating, so Coolant temp rises while Reactor power stays at zero. Water expands as it warms, so Pressurizer level rises to about 43 % near 445 °F. Then level control lets the extra water out, and the level is back to about 25 % by 542 °F, the right level for a plant this cool. Steam pressure, the steam generator\'s pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.',
+        why: 'The pumps do all the heating, so Coolant temp rises while Reactor power stays at zero. Water expands as it warms, so Pressurizer level rises to about 43 % near 445 °F. Then level control lets the extra water out, and the level is back to about 25 % by 542 °F. That is the right level for a plant this cool. Steam pressure, the steam generator\'s pressure, rises toward 1020 psi, and in step 12 you set the steam dump to hold it there.',
           predicts_alarms: ['pzr_pressure_lolo', 'pzr_pressure_low', 'turbine_trip', 'pzr_level_dev_high'], aim: 'The pumps warm the plant to operating temperature (Hot Standby) without using the reactor.',
           /* 600x, NOT 3600x (OWNER RULING, 2026-10-14: "Change as you recommend", relations plan: heatup 11 capped at
            * 600x). 3600x was the rung the 30 s rule gave `hold: 40000`; at it the whole ride is about 5 s of wall and the
@@ -1572,9 +1576,9 @@
         { text: 'Raise Primary pressure to normal operating pressure.',
           do: [{ t: 'Inventory tab: check AUTO is lit under Safety injection. If not, press AUTO.', rows: [0] },
                { t: 'Primary tab: type 2235 in Pressure setting and press Enter.', rows: [1, 3], until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
-               { t: 'Check AUTO is lit under Heaters. If not, press AUTO.', rows: [2, 3], until: { p: 'heater_auto', op: '>', v: 0 } },
+               { t: 'Primary tab: check AUTO is lit under Heaters. If not, press AUTO.', rows: [2, 3], until: { p: 'heater_auto', op: '>', v: 0 } },
                { t: 'Wait for Primary pressure to read above 2200 psi.', rows: [3] },
-               { t: 'If TRIP BLOCKS flashes on the way, leave it alone.', rows: [3] }],
+               { t: 'If TRIP BLOCKS on the Reactor tab flashes, leave it alone.', rows: [3] }],
         why: 'Above 1972 psi, safety injection turns back on by itself, and it starts if Steam pressure falls to 328 psi. Steam pressure now reads near 1020 psi, far above that, so it is safe to raise pressure. This is why you waited until the plant was hot.',
           aim: 'The steam side is hot now, so safety injection will not start when pressure passes 1972 psi.',
           /* no step-level `speed_text` since #809 item 8 split this into 14a (1x) and 14b (600x): each
@@ -1674,9 +1678,9 @@
           do: [{ t: 'Check Coolant temp reads 544 to 549 °F.', rows: [0] },
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
                { t: 'Pressure setting on the Primary tab does not read 2235 psi. Type 2235 in it and press Enter.', line: 'Primary tab: type 2235 in Pressure setting and press Enter.', rows: [1], fix: true, until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
-               { t: 'Secondary tab: check Steam to air reads 0 % and Pressure near 1020 psi.', rows: [2, 3] },
+               { t: 'Secondary tab: check Steam to air reads 0 % and Pressure under Steam dump near 1020 psi.', line: 'Secondary tab: check Steam to air 0 %, Pressure under Steam dump near 1020 psi.', rows: [2, 3] },
                { t: 'Reactor tab: check Source range is steady and Startup rate reads −0.02 to +0.02.', rows: [4, 5] },
-               { t: 'Check Control rods read 0 and Boron target reads HOLD.', rows: [6, 7] },
+               { t: 'Reactor tab: check Control rods read 0 and Boron target reads HOLD.', rows: [6, 7] },
                { t: 'Check Reactor power reads 0.0 %.', rows: [8] },
                { t: 'Inventory tab: check Accumulator reads ARMED and Water left 100 %.', rows: [9, 10] }],
         why: 'In Hot Standby (Mode 3) the plant is hot and at pressure with the reactor shut down. Steam pressure near 1020 psi with Steam to air shut means the steam dump is carrying the heat, and no steam is going outdoors. No gauge shows how far a reactor is from starting up. The signs of a shut-down reactor are a steady Source range count, Startup rate at zero, the control bank in, and boron on HOLD. Reactor power above 0 % would mean the reactor did some of the heating.',
@@ -1765,6 +1769,7 @@
       clear_1m: true,   // a new startup is a new 1/M plot (layman pass 8 S-1, 2026-09-26)
       title: 'Mode 3, Hot Standby → Mode 1, At Power — startup to power',
       purpose: 'Start the reactor from Mode 3, Hot Standby. Make it critical, which means the chain reaction keeps itself going. Raise power past 5 % into Mode 1, At Power, then start making electricity with the turbine. About 2 to 2½ plant-hours.',
+      intro: 'The plant is hot and at pressure, and the reactor is shut down. In this part you set the boron, then withdraw the control rods in stages until the chain reaction keeps itself going. Then you raise power past 5 %, start the turbine and make 10 MW.',
       from: 'hot_zero_power',
       prereq: ['Plant at Mode 3, Hot Standby: Coolant temp near 547 °F, Primary pressure 2235 psi, reactor shut down (auto-checked).', 'Coolant flow about 100 %: the reactor coolant pumps are on.', 'Control rods 0 of 627; Shutdown rods 627 of 627.'],
       /* MEASURED on hot_zero_power (2026-08-31, full stack): tavg 286.2 °C, 15.41 MPa,
@@ -1830,8 +1835,10 @@
         { text: 'Confirm the plant is in Mode 3, Hot Standby.',
           do: [{ t: 'Check Coolant temp reads 544 to 549 °F.', rows: [0] },
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
-               { t: 'Check Coolant flow reads about 100 %. Reactor tab: check Startup rate reads 0.00.', rows: [2, 3] },
-               { t: 'Check Shutdown rods read 627 of 627. Inventory tab: check AUTO is lit under Safety injection.', rows: [4, 5], line: 'Check Shutdown rods read 627. Inventory tab: AUTO lit under Safety injection.' }],
+               { t: 'Primary tab: check Coolant flow reads about 100 %.', rows: [2] },   /* on the phone it stands on this tab only */
+               { t: 'Reactor tab: check Startup rate reads −0.02 to +0.02.', rows: [3] },
+               { t: 'Check Shutdown rods read 627 of 627.', rows: [4] },
+               { t: 'Inventory tab: check AUTO is lit under Safety injection.', rows: [5] }],
           alarm: 'Expect the Turbine Trip / Low Steam Demand alarm.',
         aim: 'The startup needs a plant that is hot, at pressure and shut down.',
         why: 'In Hot Standby (Mode 3) the plant is at operating temperature and pressure with the reactor shut down. The pumps are running and the shutdown rods are fully out.',
@@ -1965,8 +1972,8 @@
          * heatup hands over 938 ppm and DILUTES. */
         { tab: 'Reactor', text: 'Set boron to 920 ppm.',
           do: [{ t: 'Type 920 in Boron target and press Enter.', rows: [0], until: { p: 'boron_target_ppm', op: '~', v: 920, tol: 0.5 } },
-               { t: 'Wait for Boron on the diagram to read 910 to 930 ppm and Boron target to read HOLD.', rows: [1, 2] }],
-        why: 'Boron absorbs neutrons, so its concentration decides where the rods are when the reactor goes critical. At 920 ppm that is near step 492 of 627. The last group of rods is then part of the way up, with plenty of rod still above the core to shut the reactor down. With too little boron, the reactor goes critical while the rods are still deep in the core. Boron works slowly and sets the starting point. Rods work fast and do the fine adjusting. Real crews never use both at once to strengthen the reaction, so the rods stay still while boron changes.',
+               { t: 'Wait for "In the coolant" to read 910 to 930 ppm and Boron target to read HOLD.', rows: [1, 2] }],
+        why: 'At 920 ppm the reactor goes critical near rod position 492 of 627, with plenty of rod still above the core to shut it down. With less boron to absorb neutrons, it would go critical while the rods are still deep in the core. Boron works slowly and sets the starting point, while rods work fast and do the fine adjusting. Real crews never use boron and rods at once to strengthen the reaction, so the rods stay still while boron changes.',
           aim: 'Boron decides how far out the rods are when the reactor goes critical, the point where the chain reaction keeps itself going.',
           note: 'If you came from Startup Part 1, this lowers boron from 938 ppm and takes about 35 plant-minutes. If you started from the menu, it raises boron from 719 ppm and takes about 70.',   /* MEASURED 2026-12-10, routes harness: chain 34.3-34.6 plant-min (six seeds), menu 70.0-70.2 */
           control: 'Boron control', target: 'Boron target 920; Boron reading MIXING, then HOLD; Boron 910 to 930 ppm',
@@ -2075,7 +2082,7 @@
         { tab: 'Reactor', text: 'Plot the first 1/M point. The plot predicts the rod position where the reactor goes critical.',
           do: [{ t: 'Press 1/M PLOT.', rows: [0] },
                { t: 'Press Plot point, then close the window with its ✕.', rows: [0] }],
-        why: '1/M is the starting Source range count divided by the current one. Source range counts neutrons each second. As the count rises, 1/M falls toward zero. The rod position where the line would reach zero is where the reactor goes critical. The panel draws its line through the last three points.',
+        why: 'Source range counts neutrons each second, and 1/M is the starting count divided by the current one. As the count rises, 1/M falls toward zero. The plot draws a line through the last three points, and the rod position where that line would reach zero is where the reactor goes critical.',
           aim: 'The 1/M plot predicts where the reactor goes critical. Every later point divides this first count by a new one.',
           control: '1/M Plot', target: 'point 1 plotted',
           accs: [{ cmd: 'plot_1m_point',
@@ -2120,7 +2127,7 @@
           do: [{ t: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2 or more.', rows: [0], line: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2.' },
                { t: 'If the 30-second average (under Checks) stays under 7.0e2, tap WITHDRAW every half plant-minute.', rows: [0] },
                { t: 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.', rows: [1] }],
-        why: 'Only the Source range count shows how close a shut-down reactor is to critical. Rod position does not. The first two points usually predict a rod position that is too high, because each rod step has little effect near the bottom of the core.',
+        why: 'Only the Source range count shows how close a shut-down reactor is to critical. Rod position does not. The first prediction is usually too high, because each rod step has little effect near the bottom of the core.',
           aim: 'The second point gives the plot its first prediction of where the reactor goes critical.',
           /* ⚠ "PLOT POINT DOES NOTHING UNTIL THE COUNTS ARE STEADY" WAS FALSE AND SHIPPED ON THIS
            * CARD (#759, verified 2026-09-15). MEASURED: pressing Plot point with rung 5c unmet
@@ -2408,7 +2415,7 @@
                { t: 'Wait for Startup rate to read 0.00 to +0.03, then press 1/M PLOT, then Plot point.', rows: [1] },
                { t: 'Read the predicted rod position in the 1/M PLOT window.', rows: [1] }],
           more_if: [{ p: 'sr_counts_cps', op: '>=', v: 19500, say: 'If Source range passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once Startup rate rises back to 0.00 or more.' }],
-        why: 'This is the last point because another long withdrawal would go past critical. After this, the rods move in small steps. Startup rate shows how fast the chain reaction is growing. Any reading that stays above zero with the rods still means it is growing.',
+        why: 'This is the last point because another long withdrawal would go past critical. After this, the rods move in small steps. Startup rate shows how fast the chain reaction is growing. If it stays above zero while the rods are not moving, the reaction is growing.',
           aim: 'This point decides where you stop the rods, so it gets the longest wait.',
           wait_hint: false,
           /* ONE WARP FOR BOTH SUBSTEPS (2026-09-25): his 8a and 8b share 10×, so it is the step's
@@ -2553,9 +2560,9 @@
          * needs the count) and before the final pulls. */
         { tab: 'Reactor', text: 'Block the source range trip once the plant gives permission (P-6).',
           do: [{ t: 'Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count.', rows: [0], line: 'Check Intermediate range reads 1.0e-10 A or more and Source range a count.' },
-               { t: 'Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row.', rows: [1] },
+               { t: 'Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row (SR is Source range).', rows: [1] },
                { t: 'Check Source range reads a dash, then press TRIP BLOCKS to close the list.', rows: [1] }],
-        why: 'Source range counts single neutrons and trips the reactor above 1.0e5 counts a second. When Intermediate range reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip. The TRIP BLOCKS list shows this as P-6 PERMISSIVE. On a real plant P-6 usually comes after the reactor is critical. This core has a strong neutron source, so it comes earlier, near rod position 465.',
+        why: 'Source range trips the reactor above 1.0e5 (100,000) counts a second. Intermediate range is the next neutron gauge up, for higher power. When it reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip. The TRIP BLOCKS list shows this as P-6 PERMISSIVE. Real plants usually reach P-6 after the reactor is critical, but this core\'s strong neutron source brings it earlier, near rod position 465.',
           aim: 'A trip is an automatic shutdown. Once the reactor is critical, the count passes this trip\'s limit within minutes.',
           control: 'Trip Blocks', target: 'SR HIGH FLUX reads BLOCKED; Source range off',
           cmd: { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, hold: 10,
@@ -2568,7 +2575,7 @@
                  { p: 'sr_high_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'],
                    tick: 'SR HIGH FLUX reads BLOCKED',
-                   note: 'If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step. SR is Source range.',
+                   note: 'If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step.',
                    label: 'SR HIGH FLUX reads BLOCKED on the TRIP BLOCKS list' }],
           hl: ['Trip Blocks'], hl_watch: ['Intermediate Range', 'Source Range'] },
         /* SPELL IT OUT *(OWNER, 2026-09-03, #619 item 21: "uses acronym (SUR) without spelling
@@ -2651,7 +2658,7 @@
                /* MEASURED 2026-12-24, one minute after the taps, from +1.20: 1 tap +1.34 (still rising), 4 taps +1.14, 6 taps +1.02, 8 taps +0.90 */
                { t: 'If Startup rate reads above +1.0, tap INSERT 8 times. Then wait a plant-minute.', n: -8, wait_s: 60, rows: [0, 1], when: { p: 'startup_rate_dpm', op: '>', v: 1.005 }, line: 'Startup rate is above +1.0. Tap INSERT 8 times, then wait a plant-minute.' }],
           rules: 'Only if needed',
-        why: 'Critical means the chain reaction keeps itself going. A crew declares it when Startup rate stays steady above zero with the rods still. Below about 1 % power nothing slows the reaction by itself, so how far past critical you stop the rods decides how fast power rises. Crews keep the rate under 1.0, usually near 0.5.',
+        why: 'A crew calls the reactor critical when Startup rate stays steady above zero with the rods still. Below about 1 % power nothing slows the reaction by itself, so where you stop the rods decides how fast power rises. Crews keep the rate under 1.0, usually near 0.5.',
           aim: 'The prediction is accurate to about three steps, so stop the rods that far short of it.',
           /* ⚠ THE NOTE WAS 2,103 CHARACTERS AND THE PLAYER LOST THE ACTION IN IT (#653 S-12,
            * 2026-09-15 layman playtest). MEASURED on the built pool before this edit: note 2103
@@ -3187,12 +3194,14 @@
                { t: 'Press SLOW, then tap WITHDRAW under Control rods once a plant-minute until Startup rate holds +0.15.', line: 'Press SLOW, then tap WITHDRAW once a plant-minute until Startup rate holds +0.15.', n: 1, wait_s: 60, rows: [0] },
                { t: 'Read Startup rate just before each tap.', rows: [0] },
                { t: 'Close the 1/M PLOT window with its ✕.', rows: [0] },
-               { t: 'Leave the rods alone until Reactor power reads 1.0 % or more.', rows: [1] },
+               /* THE LONG WAIT IS ON THE FACE (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"). MEASURED, full stack, from the last tap to 1.0 %: seeds 42 7 1 123 5
+                * 21.9 / 21.8 / 20.2 / 21.4 / 20.3 plant-min, the reading player's chain 20.0, 16.0 for a player two plant-minutes late at each Continue; the gauge draws 0.0 for the first 11 to 13 of them */
+               { t: 'Leave the rods alone until Reactor power reads 1.0 % or more. The wait is about 20 plant-minutes, and for more than half of it the reading stays at 0.0 %. This is normal.', line: 'Leave the rods alone until Reactor power reads 1.0 %. It reads 0.0 % for a long time.', rows: [1] },
                /* a player who arrives with the rate far too high. MEASURED 2026-12-24: from +1.0 in step 10 with nothing done, steps 10 to 12 passed by themselves and power went to 12 % */
                { t: 'Startup rate is above +0.4. Tap INSERT 8 times, then wait half a plant-minute.', fix: true, n: -8, wait_s: 30, rows: [0, 1], when: { p: 'startup_rate_dpm', op: '>', v: 0.405 } },
                { t: 'Reactor power is above 5 %. Tap INSERT 5 times, then wait a plant-minute.', fix: true, n: -5, wait_s: 60, rows: [0, 1, 2, 3], when: { p: 'power_pct', op: '>', v: 5.05 } },
                { t: 'Wait for Startup rate to fall to +0.10 or less. Go on within 5 plant-minutes.', rows: [2] }],
-        why: 'Warmer water slows this reactor. Once power is high enough to warm the water, Startup rate falls even with the rods still. Operators call this the point of adding heat. Intermediate range shows power rising long before Reactor power does, because it can read power ten thousand times lower.',
+        why: 'Once power is high enough to warm the water, Startup rate falls even with the rods still, because warmer water slows this reactor. Operators call this the point of adding heat. Intermediate range shows power rising long before Reactor power does, because it can read power ten thousand times lower.',
           aim: 'From about 1 % the reactor warms the water, and warmer water slows the rise in power.',
           control: 'Control Bank', target: 'Reactor power 1 to 5 %; Startup rate +0.10 or less',
           wait_hint: false, wait_speed: 10, wait_est_s: false,
@@ -3222,7 +3231,7 @@
                    label: 'Startup rate +0.15 or more, rods still a plant-minute' },
                  { p: 'power_pct', op: '>=', v: 0.9500000000000001,   /* the "1.0" render floor: 0.95 itself draws "0.9" (binary; run_checklist_pwr2 2ab.4) */
                    tick: 'Reactor power 1.0 % or more',
-                   note: 'Expect the rise to 1.0 % to take 20 to 26 plant-minutes. Reactor power reads 0.0 % for most of that time.',
+                   note: 'Do not tap WITHDRAW because of the 0.0 %. The power rises the whole time, but at first it is too low for the Reactor power gauge to show. Intermediate range shows it: that number keeps rising. If you waited before you went on to this step, it takes less time.',
                    /* 60x *(OWNER, #809 item 11, 2026-09-27: "walkthrough mode 3-1 step 12b should be at 60x
                     * warp.")*. MEASURED (tools/glance_rung.js pwr_startup 12, seed 42, the whole step): worst
                     * REACTOR POWER change inside one 2.5 s glance — 10x 0.106 % true / 0.172 % indicated, 60x
@@ -3343,7 +3352,7 @@
          * aux feed adds nothing. Card's order, typical / base route: 9.6 / 9.8 plant-min, power ends
          * 2.71 / 2.74 %, Tavg never under 547.8 degF. So the order stays, each control now lights only
          * in its own substep (`accs[].hl`), and "leave the rods alone" is gone (no rod action here). */
-        { tab: 'Secondary', text: 'Start main feed, then put auxiliary feed on standby.',
+        { tab: 'Secondary', text: 'Start main feed, then put auxiliary feed (Aux. feed) on standby.',
           do: [{ t: 'Type 50 in Feed by hand and press Enter.', rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 5, latch: true } },
                { t: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter.', rows: [0] },
                { t: 'Wait for Steam gen. level to read 60 %.', rows: [0] },
@@ -3352,7 +3361,7 @@
                { t: 'Press STOP under Auxiliary feed.', rows: [2] },
                { t: 'Press AUTO under Auxiliary feed, for standby.', rows: [3] }],
           more_if: [{ p: 'power_pct', op: '>=', v: 5.05, say: 'If Reactor power reads above 5 %, type 100 in Feed by hand. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.' }],
-        why: 'Real crews stop raising power here, start a main feed pump by hand, and stop auxiliary feed once the main pump holds the level. AUTO on main feed aims for 65 %. If you switch it on far below that, it pumps in cold water fast. The reactor water cools about 10 °F, and power jumps from 1 % to about 4 %. If you fill to 60 % by hand first, AUTO has only 5 points left to add.',
+        why: 'AUTO on main feed aims for a Steam gen. level of 65 %. If you switch it on far below that, it pumps in cold water fast. The reactor water cools about 10 °F, and power jumps from 1 % to about 4 %. If you fill to 60 % by hand first, AUTO has only 5 points left to add. Real crews also stop raising power here, start a main feed pump by hand, and stop auxiliary feed once the main pump holds the level.',
           aim: 'Auxiliary feed can supply the steam generator only up to about 1 % power.',
           control: 'Feed Pumps', target: 'Main feed AUTO lit, Steam gen. level near 65 %; Auxiliary feed AUTO lit and reads STANDBY',
           cmd: { action: 'set_feed_pump_speed', pct: 5 }, hold: 1200,
@@ -3360,7 +3369,8 @@
           accs_ordered: true,
           accs: [{ p: 'sg_level_pct', op: '>=', v: 59.5,
                    tick: 'Steam gen. level 60 % or more',
-                   note: 'If Reactor power reads above 5 %, type 100 in Feed by hand. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %. This takes about 30 taps. If Steam gen. level stops rising for 3 plant-minutes, type 100 in Feed by hand.',
+                   /* 17 %, 9 plant-minutes: MEASURED 2026-12-26, main feed 0 and auxiliary feed off from step entry, seed 42: 35.2 % to the trip in 8.7 */
+                   note: 'A Steam gen. level of 17 % trips the reactor. With no feed at all, the level falls that far in about 9 plant-minutes. If Reactor power reads above 5 %, type 100 in Feed by hand. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %. This takes about 30 taps. If Steam gen. level stops rising for 3 plant-minutes, type 100 in Feed by hand.',
                    /* #768 (coordinator ruling 2026-11-18): THE OVERPULLED ARRIVAL. A player who let go of 10's pull at ~1.5 DPM arrives
                     * here at 8.5-10 % and climbing; aux feed + 100 gpm cannot carry 11 % (1/T Doppler plant: level held 33 %, a SILENT
                     * strand 60 plant-min; linear term: 13.4 %, SG lo-lo trip at 36.7). INSERT FIRST, THEN FEED was measured and REFUTED:
@@ -3458,7 +3468,7 @@
                { t: 'Type 10 in Load and press Enter.', rows: [1], until: { p: 'load_cmd_mwe', op: '~', v: 10, tol: 0.5 } },
                { t: 'Wait for Output to read 8 to 12 MW.', rows: [1] },
                { t: 'Secondary tab: when AUTO under Steam dump turns yellow, press it.', rows: [2] }],
-        why: 'LATCH gets the turbine ready to take steam. As the generator\'s load rises, it draws more steam and the reactor water cools. Cooler water strengthens the reaction, so reactor power rises with the turbine, to about 10 %. This link between turbine and reactor is the most important idea in how the plant works.',
+        why: 'LATCH gets the turbine ready to take steam. As the generator\'s load rises, it draws more steam and the reactor water cools. Cooler water strengthens the reaction, so reactor power rises with the turbine, to about 10 %.',
           aim: 'From here, raising the turbine\'s load raises reactor power, with no rod motion.',
           control: 'Turbine Load', target: 'Output near 10 MW',
           cmd: { action: 'set_load_target', mwe: 10 }, hold: 240, wait_hint: false,
@@ -3487,6 +3497,7 @@
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_tavg_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
                    tick: 'Steam dump holds Coolant temp',
+                   note: 'AUTO turns yellow once the turbine is running, because the steam dump is still set for a stopped turbine. The press sets it for a running one: AUTO turns green, and Holds under Steam dump reads Coolant temp.',   /* MEASURED on the board 2026-12-26: yellow with STM PRESS, green with TAVG after the press */
                    wait_speed: 1,
                    label: 'Steam dump holds Coolant temp' }],
           hl: ['Turbine — Latch', 'Load Setpoint', 'Steam Dump — Auto'], hl_watch: ['Turbine Load', 'Generator Output', 'Steam Dump Status'] },
@@ -3508,14 +3519,14 @@
          * replay still presses both: the step `cmd` (IR) and `replay_then` (PR, once 16b latches). */
         { tab: 'Reactor', text: 'Block the two startup trips, which would shut the reactor down at 25 % and 35 %.',
           do: [{ t: 'Wait for Reactor power to read 8.5 % or more.', rows: [0] },
-               { t: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.', rows: [1] },
+               { t: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row (IR is Intermediate range).', rows: [1] },
                { t: 'Leave the SR HIGH FLUX row alone.', rows: [1] },
-               { t: 'Press BLOCK on the PR HIGH (LOW SETPT) row.', rows: [2] },
+               { t: 'Press BLOCK on the PR HIGH (LOW SETPT) row (PR is power range).', rows: [2] },
                { t: 'If a block does not stay on, let power rise and press it again.', rows: [1, 2] },
                { t: 'Check both rows read BLOCKED, then press TRIP BLOCKS to close the list.', rows: [2] }],
           wait_first: true,   // 16a waits for power before the first BLOCK press
-        why: 'Two trips protect the reactor only during a startup, at 25 % and 35 % power. They would shut it down on the way to full power, so you block each one with its own press. The plant turns them back on if power falls. Above 8 % power the 115 % trip protects against power rising out of control, so neither is needed. Blocking one never blocks the other.',
-          aim: 'If they stay active, these trips shut the reactor down at 25 % and 35 % on the way up.',
+        why: 'These two trips protect the reactor only during a startup, and the plant turns them back on if power falls. Above 8 % power the 115 % trip protects against power rising out of control, so neither is needed. Blocking one never blocks the other, so each needs its own press.',
+          aim: 'A trip is an automatic shutdown. These two are needed only during a startup.',
           control: 'Trip Blocks', target: 'IR HIGH FLUX and PR HIGH (LOW SETPT) read BLOCKED on the TRIP BLOCKS list',
           cmd: { action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, hold: 20,
           replay_then: { after_acc: 1, cmd: { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true } },
@@ -3546,12 +3557,11 @@
                  { p: 'ir_high_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'], hl_watch: ['Reactor Power'],
                    tick: 'IR HIGH FLUX reads BLOCKED',
-                   note: 'If BLOCK is dark or the block does not stay on, let power rise and press it again. The red RELEASE? on the SR HIGH FLUX row is normal. IR is Intermediate range.',   // layman chain pass 2 S-7 (2026-10-15): SR HIGH FLUX was blocked earlier in the leg and its setpoint is long crossed, so the row warns a release would trip
+                   note: 'If BLOCK is dark or the block does not stay on, let power rise and press it again. The red RELEASE? on the SR HIGH FLUX row is normal.',   // layman chain pass 2 S-7 (2026-10-15): SR HIGH FLUX was blocked earlier in the leg and its setpoint is long crossed, so the row warns a release would trip
                    wait_speed: 1, label: 'IR HIGH FLUX reads BLOCKED on the TRIP BLOCKS list' },
                  { p: 'pr_low_setpoint_blocked', op: '>', v: 0,   /* #731, as 16b */
                    hl: ['Trip Blocks'],
                    tick: 'PR HIGH (LOW SETPT) reads BLOCKED',
-                   note: 'PR is short for power range.',
                    wait_speed: 1, label: 'PR HIGH (LOW SETPT) reads BLOCKED on the TRIP BLOCKS list' }],
           hl: ['Trip Blocks'], hl_watch: ['Reactor Power'] },
         /* 9 %, NOT 10 % *(OWNER RULING, 2026-09-23: selected "Keep 10 MWe, grade 9 %" — option text:
@@ -3590,13 +3600,13 @@
           hl_watch: ['Reactor Power', 'Generator Output', 'Load Setpoint'] },
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'The reactor is critical in Mode 1, At Power, and Output reads 10 MWe. SR HIGH FLUX, IR HIGH FLUX and PR HIGH (LOW SETPT) are all blocked. The plant is ready for Startup Part 3.',
+      outcome: 'The reactor is critical in Mode 1, At Power, and Output reads 10 MW. SR HIGH FLUX, IR HIGH FLUX and PR HIGH (LOW SETPT) are all blocked. The plant is ready for Startup Part 3.',
     },
     {
       id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_hold_power', next_alt: 'pwr_lower_power',
       title: 'Mode 1, At Power — power ascension to 100 %',
-      purpose: 'Take the plant from 10 MW to full power in one long climb. You lower the boron first, then set the turbine\'s Load to 90 MW and later to 100. The falling boron warms the water. The rods correct what is left: you move them when ΔREF, a reading under Control rods, goes out of its range. About 60 plant-minutes.',
-      intro: 'The generator makes 10 MW. In this part you take the plant to full power, 100 MW: you lower the boron, raise the turbine\'s Load to 90 MW, and then more slowly to 100. While the power climbs you keep one reading in its range by moving the control rods: ΔREF, a reading under Control rods. It shows how many °F the water is above or below the temperature it should have. It is often yellow during the climb, so go by the range on this card.',
+      purpose: 'Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then set the turbine\'s Load to 90 MW and later to 100. The falling boron warms the water. The rods correct what is left: you move them when ΔREF, a reading under Control rods, goes out of its range. About 60 plant-minutes.',
+      intro: 'The generator makes 10 MW. In this part you take the plant to full power, 100 MW: you lower the boron, raise the turbine\'s Load to 90 MW, and then more slowly to 100. While the power rises you keep one reading in its range by moving the control rods: ΔREF, a reading under Control rods. It shows how many °F the water is above or below the temperature it should have. It is often yellow while the power rises, so use the range in the step.',
       from: 'low_power',
       prereq: ['Reactor critical: Reactor power above 9 % (auto-checked).', 'Turbine running: Output above 5 MW (auto-checked).', 'IR HIGH FLUX and PR HIGH (LOW SETPT) both read BLOCKED on the TRIP BLOCKS list, from Startup Part 2.'],
       precond: [
@@ -3647,7 +3657,7 @@
             { t: 'Check Output reads 8 MW or more.', rows: [3] },
             { t: 'Load reads below 10. Type 10 in Load and press Enter.', rows: [3], fix: true, when: { p: 'load_cmd_mwe', op: '<', v: 9.5 } }
           ],
-          why: 'Both startup trips must be blocked. A trip is an automatic shutdown. If they are not blocked, the reactor trips on the way up: IR HIGH FLUX at 25 % power, PR HIGH (LOW SETPT) at 35 %.',
+          why: 'A trip is an automatic shutdown. If the two startup trips are not blocked, the reactor trips on the way up. IR HIGH FLUX trips it at 25 % power, and PR HIGH (LOW SETPT) at 35 %.',
           aim: 'On the way up the reactor trips at 25 % or 35 % if a startup trip is still on, so check first.',
           past: { p: 'power_pct', op: '>', v: 40 },
           note: 'LATCH does not work while the cause of the turbine trip remains.',
@@ -3668,7 +3678,7 @@
             { t: 'Reactor tab: type 900 in Boron target and press Enter.', rows: [2, 3], until: { p: 'boron_target_ppm', op: '~', v: 900, tol: 0.5 } },
             { t: 'Wait for ΔREF, under Control rods, to read above +5.0.', rows: [3] }
           ],
-          why: 'As the fuel and water heat up, they weaken the reaction, and something has to make up for it. Real plants lower the boron for most of it and use the rods for small adjustments. Load rate is how fast the turbine follows a new Load, in MW a minute. At 2, the falling boron can keep up.\n\nThe load cools the water at first, so you start with the water a few degrees warm.',
+          why: 'As the fuel and water heat up, they weaken the reaction, and something has to make up for it. Real plants lower the boron for most of it and use the rods for small adjustments. Load rate is how fast the turbine follows a new Load, in MW a minute, and at 2 the falling boron can keep up. The load cools the water at first, so you start with the water a few degrees warm.',
           aim: 'ΔREF compares the water with the temperature this load calls for. + means warmer, − means cooler.',
           note: 'Boron starts near 920 ppm. The wait takes about 7 to 12 plant-minutes. Less boron warms the water.',
           control: 'Boron control', target: 'Boron target reads 900 ppm; Load rate 2; ΔREF above +5.0 °F',
@@ -3689,11 +3699,11 @@
             { t: 'Type 90 in Load and press Enter.', rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },
             { t: 'Reactor tab: type 860 in Boron target and press Enter.', rows: [2, 3, 4, 5], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
             ROD_SLOW_FIX([3, 4, 5], 'Reactor tab: press'),
-            RP_KEEP([3, 4, 5], 'Keep ΔREF between −7.0 and +7.0 while Output climbs to 90 MW.', -3.917, 3.917),
+            RP_KEEP([3, 4, 5], 'Reactor tab: keep ΔREF between −7.0 and +7.0 while Output rises to 90 MW.', -3.917, 3.917),
             RP_OUT([3, 4, 5], '−7.0', -3.917, '−3.0', -1.639), RP_IN([3, 4, 5], '+7.0', 3.917, '+5.0', 2.75), RP_LETDOWN([2, 3, 4, 5])
           ],
           alarm: 'The Pressurizer Pressure Low and Coolant Temperature Below Program alarms are normal here.',
-          why: 'More load draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine. The falling boron and the rods you withdraw warm the water back up. The target temperature rises with the load, from 547 °F at no load to 580 °F at full load.\n\nReal plants switch rod control to automatic near 15 %. This simulator keeps the rods manual on purpose.',
+          why: 'More load draws more steam, which cools the reactor water. Cooler water strengthens the reaction, so power rises with the turbine. The falling boron and the rods you withdraw warm the water back up. The target temperature rises with the load, from 547 °F at no load to 580 °F at full load. Real plants switch rod control to automatic near 15 %, but this simulator keeps the rods manual on purpose.',
           aim: 'The turbine sets the power. The boron and the rods set the water temperature.',
           control: 'Turbine Load', target: 'Output 90 MWe; ΔREF between −7.0 and +7.0 °F',
           cmd: { action: 'set_load_target', mwe: 90 }, hold: 2580, wait_hint: false, accs_ordered: true,
@@ -3702,9 +3712,9 @@
           accs: (function (k) { return [k[0], { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5, hl: ['Load Setpoint'], tick: 'Load set to 90 MW', wait_speed: 1, label: 'Load set to 90 MW' }, k[1]]; })(
             RP_KEPT(2, { keep: false, cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 } })).concat([
             { p: 'mwe_output', op: '>=', v: 49.5, overtaken: RP_TOP, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 50 MW', wait_speed: 60,
-              note: 'You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself.', label: 'Output 50 MW' },
+              note: 'You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself. Letdown lets water out of the reactor coolant. If the water cools a lot, Pressurizer level drops and letdown shuts by itself. If it stays shut, the warming water fills the pressurizer and trips the reactor.', label: 'Output 50 MW' },
             { p: 'mwe_output', op: '>=', v: 89.5, overtaken: RP_TOP, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 90 MW', wait_speed: 60,
-              note: 'If Load changes by itself, the plant lowered it because the water was too hot.', label: 'Output 90 MW' },
+              note: 'If Load changes by itself, the plant lowered it because the water was too hot. Hold INSERT until ΔREF is back in its range, then type the Load again. If the water gets much hotter, the reactor trips.', label: 'Output 90 MW' },
             { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 3.917, hold_s: 15, overtaken: RP_TOP_COLD(-3.917), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF within ±7.0 °F', wait_speed: 60, label: 'ΔREF between −7.0 and +7.0 °F' }
           ]),
           hl: ['Load Setpoint', 'Load Rate', 'Boron Target', 'Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'ΔREF', 'Boron Concentration', 'Reactor Power'] },
@@ -3716,11 +3726,11 @@
             { t: 'Type 100 in Load and press Enter.', rows: [2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
             ROD_SLOW_FIX([3, 4], 'Reactor tab: press'),
             RP_KEEP([3, 4], 'Reactor tab: keep ΔREF between 0.0 and +7.0 until Output reads 98 MW.', -0.028, 3.917),   /* from +2.0, let go at +3.0, until 2026-12-26: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0 (MEASURED, seeds 42 7 1 2, 8 rides: INSERT asked for in the first 4 plant-minutes of step 5 in 5 of 8, now 0 of 8; hottest 584.2 °F before, 582.4 now. Let go at +1.0, the typical route ended 4.7 °F cold) */
-            RP_OUT([3, 4], '0.0', -0.028, '+2.0', 1.139, true), RP_IN([3, 4], '+7.0', 3.917, '+5.0', 2.75, true), RP_LETDOWN([3, 4])
+            RP_OUT([3, 4], '0.0', -0.028, '+2.0', 1.139), RP_IN([3, 4], '+7.0', 3.917, '+5.0', 2.75), RP_LETDOWN([3, 4])
           ],
           alarm: 'The Pressurizer Pressure Low alarm is normal here.',
-          why: 'The last of the load cools the water, so the water must not be cool before it arrives. Withdrawing rods raises Reactor power for a moment. At full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.',
-          aim: 'The turbine follows the new Load at the slower Load rate. The water, and ΔREF with it, answers the rods late.',
+          why: 'The last of the load cools the water, so the water must not already be cool when you add it. Withdrawing rods raises Reactor power for a moment, and at full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.',
+          aim: 'The turbine follows the new Load at the slower Load rate. The water, and ΔREF with it, changes some time after the rods move.',
           control: 'Load Rate', target: 'Output 98 MWe; Load rate 1; Load 100; ΔREF between 0.0 and +7.0 °F',
           cmd: { action: 'set_load_target', mwe: 100 }, hold: 600, wait_hint: false, accs_ordered: true,
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
@@ -3730,8 +3740,9 @@
              * out. MEASURED dawdle_5, seed 42: 96.4 MW, bank 627, no way on. Step 5 has the boron line for this plant, so this step lets the player go there */
             { p: 'mwe_output', op: '>=', v: 97.5,
               overtaken: { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 95 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor is at 100 % and Output is short of 98 MW: the water is too cool. Step 5 warms it' }, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 98 MW', wait_speed: 60,
-              note: 'If Load changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'Output 98 MW' },
-            { p: 'tavg_tref_dev_c', op: '~', v: 1.9445, tol: 1.9725, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(-0.028), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF 0.0 to +7.0 °F', wait_speed: 60, label: 'ΔREF between 0.0 and +7.0 °F' }
+              note: 'If Load changes by itself, the plant lowered it because the water was too hot. Hold INSERT until ΔREF is back in its range, then type the Load again. If the water gets much hotter, the reactor trips. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'Output 98 MW' },
+            { p: 'tavg_tref_dev_c', op: '~', v: 1.9445, tol: 1.9725, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(-0.028), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF 0.0 to +7.0 °F', note: 'The rods stop withdrawing at 103 % Reactor power. Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.',   /* MEASURED 2026-12-26: 86 s of it on the reading player's chain, 31 to 61 s with the rods 7 to 20 plant-minutes late; none on the typical route (98.6 % at most) */
+              wait_speed: 60, label: 'ΔREF between 0.0 and +7.0 °F' }
           ]),
           press_expected: true, hl: ['Load Rate', 'Load Setpoint', 'Boron Target', 'Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },
         { text: 'Let the plant settle at 100 MW.',
@@ -3747,7 +3758,7 @@
           alarm: 'The Pressurizer Pressure Low alarm is normal here.',
           why: 'Reactor power reads near 101 % because it counts only fission, the splitting of atoms. What is left after fission also gives off heat, called decay heat. That has not built up yet, so fission makes up the difference.',
           aim: 'You are finished when ΔREF stays in its range at full load.',
-          note: 'This walkthrough ends here. The plant will cool as xenon builds up, and diluting the boron makes up for it.',
+          note: 'This walkthrough ends here. Xenon, a gas that absorbs neutrons, now builds up and cools the water, and lowering the boron makes up for it.',
           control: 'Control Bank', target: 'Output 100 MWe; ΔREF between −5.0 and +3.0 °F, held 5 plant-minutes',
           hold: 900, wait_speed: 60, speed_text: true, accs_ordered: true,
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
@@ -3756,7 +3767,7 @@
               hl_watch: ['Generator Output', 'Tavg'], tick: 'Output 100 MW', wait_speed: 60, label: 'Output 100 MW' },
             { cont: true, p: 'power_pct', op: '>', v: 96, tick: 'Reactor power near 100 %', label: 'Reactor power near 100 %' },
             { p: 'tavg_tref_dev_c', op: '~', v: -0.5555, tol: 2.2495, hold_s: 300, latch: true, press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF −5.0 to +3.0 °F for 5 plant-minutes', wait_speed: 60,
-              note: 'The rods stop withdrawing at 103 % Reactor power. Keep holding: they move again when the power falls below it. You may see an alarm: Pressurizer Pressure Low, because the last of the load increase cools the water. This is normal.', label: 'ΔREF held between −5.0 and +3.0 °F for 5 plant-minutes' }
+              note: 'The rods stop withdrawing at 103 % Reactor power. Keep holding WITHDRAW: they move again when Reactor power falls below 103 %. You may see an alarm: Pressurizer Pressure Low, because the last of the load increase cools the water. This is normal.', label: 'ΔREF held between −5.0 and +3.0 °F for 5 plant-minutes' }
           ],
           press_expected: true, hl: ['Rod Speed — Slow', 'Insert', 'Withdraw'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'ΔREF'] }
       ],
@@ -3769,7 +3780,7 @@
       id: 'pwr_hold_power', category: 'power', manual_ref: 'PWR-N09', next: 'pwr_lower_power',
       title: 'Mode 1, At Power — hold full power',
       purpose: 'Hold 100 MW while xenon, a gas that absorbs neutrons, builds up and cools the water. You lower the boron three times and keep Coolant temp between 575 and 588 °F with the rods. About 3 plant-hours.',
-      intro: 'The plant is at full power, 100 MW. Xenon, a gas that absorbs neutrons, now builds up and cools the water. In this part you lower the boron three times to warm it again. You watch one reading, Coolant temp: when it leaves 575 to 588 °F, you move the control rods. ΔREF is often yellow in this part, because the water runs a little warm on purpose. Go by the range in this step.',
+      intro: 'The plant is at full power, 100 MW. Xenon, a gas that absorbs neutrons, now builds up and cools the water. In this part you lower the boron three times to warm it again. You watch one reading, Coolant temp: when it leaves 575 to 588 °F, you move the control rods. ΔREF is often yellow in this part, because the water is kept a little warm on purpose. Use the range in the step.',
       from: 'full_power_fresh',
       unlisted_if_gated: true,   /* not even in the Manual's procedure list while its flag is off (owner, 2026-12-10) */
       prereq: ['Full load: Output 100 MW (auto-checked).', 'Just reached full power: Boron reads above 800 ppm (auto-checked).'],
@@ -3783,8 +3794,8 @@
       steps: [
         { tab: 'Reactor', text: 'Lower the boron before xenon cools the water.',
           do: [ROD_SLOW([0, 1, 2, 3]), HP_DOSE([1, 2, 3], 10), HP_GAP([3], 10)],
-        why: 'Reactor power counts only fission. Part of the core\'s heat is decay heat, which comes from what earlier fissions left behind. Just after you reach full power, that part is still building up, so fission runs near 101 % to make up the difference. It falls to 100 % over the next plant-day.\n\nThe turbine sets the power. With Load steady at 100 MWe, rods and boron change the temperature, not the megawatts, as long as the water stays warm enough. Below about 574 °F Governor reaches 100 % and Output starts to fall.',
-          aim: 'A dilution takes about 25 plant-minutes to have its full effect, so start now.',
+        why: 'Xenon, which fission leaves behind in the fuel, absorbs neutrons and builds up at full power. With Load steady at 100, rods and boron change the temperature, not the megawatts, as long as the water stays warm enough. Below about 574 °F Governor reaches 100 % and Output starts to fall. Part of the core\'s heat is decay heat, which comes from what earlier fissions left behind. Reactor power counts only fission, so it falls from near 101 % to 100 % over the next plant-day as decay heat builds up.',
+          aim: 'A change of boron takes about 25 plant-minutes to have its full effect, so start now.',
           control: 'Boron control', target: 'Boron target lowered 10 ppm',
           cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, hold: 60, wait_hint: false,
           wait_speed: 1, speed_text: true,
@@ -3804,8 +3815,8 @@
           hl: ['Rod Speed — Slow', 'Boron Target'], hl_watch: ['Reactor Power', 'Generator Output', 'Boron Status', 'Boron Concentration'] },
         { tab: 'Reactor', text: 'Let the falling boron warm the water.',
           do: [ROD_SLOW_FIX([0, 1]), HP_KEEP([0, 1], ' until Boron target reads HOLD.')].concat(HP_RULES([0, 1]), [HP_GAP([0, 1], 10)]),
-        why: 'Xenon absorbs neutrons. The turbine keeps taking 100 MWe, so as xenon builds up, the water cools. Below about 574 °F Governor reaches 100 % and Output starts to drop. You could withdraw rods to warm the water, but they are near the top of their travel.\n\nLess boron also warms the water, and the boron can fall for days. So the boron does the slow work, and the rods only correct what is left.',
-          aim: 'The dilution takes about 25 plant-minutes to have its full effect. The rods often stay where they are in this step.',
+        why: 'Xenon absorbs neutrons and weakens the reaction as it builds up, and the water cools because the turbine keeps taking the same load. You could withdraw rods to warm the water, but they are near the top of their travel. Less boron also warms the water, and the boron can keep falling for days. So the boron does the slow work, and the rods only correct what is left.',
+          aim: 'The change of boron takes about 25 plant-minutes to have its full effect. The rods often stay where they are in this step.',
           control: 'Control Bank', target: 'Boron target reads HOLD; Coolant temp 575 to 588 °F',
           hold: 2400, wait_hint: false,
           wait_speed: 60, speed_text: true,
@@ -3813,7 +3824,7 @@
           accs: [{ p: 'boron_status_hold', op: '>', v: 0,
                    press_expected: true, hl_watch: ['Boron Status', 'Tavg'],
                    tick: 'Boron target reads HOLD',
-                   note: 'HOLD means the dilution is finished.',
+                   note: 'HOLD means the boron has stopped changing.',
                    label: 'Boron target reads HOLD' },
                  { p: 'tavg_c', op: '~', v: 305.278, tol: 3.889, hold_s: 15, overtaken: HP_TOP, press_expected: true, hl_watch: ['Tavg'],   /* 574.5-588.5 degF */
                    tick: 'Coolant temp 575 to 588 °F', label: 'Coolant temp 575 to 588 °F' }],
@@ -3823,7 +3834,7 @@
         { tab: 'Reactor', text: 'Let xenon cool the water, then warm it with the rods.',
           do: [ROD_SLOW_FIX([0, 1]),
                { t: 'Wait for Coolant temp to read below 575 °F.', rows: [0] },
-               { t: 'Hold WITHDRAW until it reads 577 °F, then let go.', line: 'The water is below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: [1], hl: ['Withdraw'] },
+               { t: 'Hold WITHDRAW until Coolant temp reads 577 °F, then let go.', line: 'Coolant temp is below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: [1], hl: ['Withdraw'] },
                HP_IN([0]), HP_GAP([0, 1], 10)],
         why: 'Xenon absorbs neutrons, so the reactor makes less heat for a moment and the water cools, about 17 °F a plant-hour. The rods warm it in about a plant-minute, but they are near the top of their travel. So for the rest of the day the boron has to do the work.',
           aim: 'This wait takes 30 to 60 plant-minutes. Nothing is needed from you until the water is cool.',
@@ -3836,11 +3847,12 @@
                    tick: 'Coolant temp below 575 °F', label: 'Coolant temp below 575 °F' },
                  { p: 'tavg_c', op: '>=', v: 302.5, latch: true, overtaken: HP_OUT, press_expected: true, hl: ['Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],   /* 576.5 degF: the tile reads 577 */
                    tick: 'Coolant temp 577 °F or more',
-                   note: 'The rods stop by themselves above 103 % Reactor power. Keep holding: they move again when the power falls below it.',
+                   /* late: MEASURED 2026-12-26, no withdrawal at all, seed 4242: 575.6 °F after 1 plant-hour, trip after 10.4 (safety injection, near 447 °F). 90 plant-minutes late the step still completes, Output 96 MW at worst */
+                   note: 'The rods stop withdrawing at 103 % Reactor power. Keep holding WITHDRAW: they move again when Reactor power falls below 103 %. If the rods are at the top and the water is still cool, go on: the next step lowers the boron again. A late withdrawal does no harm. The plant takes many plant-hours to cool to a trip.',
                    label: 'Coolant temp back to 577 °F or more' }],
           hl: ['Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Tavg', 'Control Rod Position', 'Reactor Power'] },
         { tab: 'Reactor', text: 'Lower the boron again.',
-          do: [HP_DOSE([0], 20), ROD_SLOW_FIX([1, 2]), HP_KEEP([1, 2], ' until Boron target reads HOLD and the water has cooled to 580 °F or less.')].concat(HP_RULES([1, 2]), [HP_GAP([0, 1, 2], 20)]),
+          do: [HP_DOSE([0], 20), ROD_SLOW_FIX([1, 2]), HP_KEEP([1, 2], ' until Boron target reads HOLD and Coolant temp reads 580 °F or less.')].concat(HP_RULES([1, 2]), [HP_GAP([0, 1, 2], 20)]),
         why: 'Most xenon is not made directly. Fission makes iodine, and the iodine turns into xenon over the following hours. So the xenon keeps building long after power stops changing.',
           aim: 'The falling boron warms the water first, so you may insert the rods. Then xenon cools it again.',
           control: 'Boron control', target: 'Boron target reads HOLD; Coolant temp 575 to 580 °F',
@@ -3859,7 +3871,7 @@
                    tick: 'Coolant temp 575 to 580 °F', label: 'Coolant temp 575 to 580 °F' }],
           hl: ['Boron Target', 'Rod Speed — Slow', 'Insert', 'Withdraw'], hl_watch: ['Tavg', 'Boron Status'] },
         { tab: 'Reactor', text: 'Lower the boron once more.',
-          do: [HP_DOSE([0], 20), ROD_SLOW_FIX([1, 2, 3]), HP_KEEP([1, 2, 3], ' until Boron target reads HOLD and the water has cooled to 580 °F or less.')].concat(HP_RULES([1, 2, 3]), [
+          do: [HP_DOSE([0], 20), ROD_SLOW_FIX([1, 2, 3]), HP_KEEP([1, 2, 3], ' until Boron target reads HOLD and Coolant temp reads 580 °F or less.')].concat(HP_RULES([1, 2, 3]), [
                { t: 'Control rods read 610 or more, so do not withdraw. Lower Boron target by 20 ppm, once.', line: 'Control rods read 610 or more. Lower Boron target by 20 ppm, once.', rows: [1, 2, 3], fix: true, when: [{ p: 'tavg_c', op: '<', v: 301.389 }, { p: 'control_bank_steps', op: '>=', v: 610 }, { p: 'boron_status_hold', op: '>', v: 0 }] },
                HP_GAP([0, 1, 2, 3], 20)]),
         why: 'Xenon stops building up when it is removed as fast as it is made. One plant-day after you reach full power, it is nine tenths of the way there. Until then the job stays the same: boron for changes over hours, rods for changes over minutes.',
@@ -3894,6 +3906,7 @@
       id: 'pwr_pressure_control', category: 'power', manual_ref: 'PWR-N10', next: 'pwr_sg_level', next_fresh: true,   /* a warm-up; the next one loads its own starting condition */
       title: 'Mode 1, At Power — pressurizer pressure control',
       purpose: 'Change primary pressure by hand: lower it with spray and raise it with the heaters. Then switch both to AUTO and watch AUTO do the same job. About 6 minutes at the speeds the steps give.',
+      intro: 'AUTO holds Primary pressure near 2235 psi. In this part you switch AUTO off, lower the pressure with the spray and raise it with the heaters. Then you switch AUTO on again and watch it do the same.',
       from: 'hot_full_power',
       unlisted_if_gated: true,
       prereq: ['Primary pressure near 2235 psi (auto-checked).', 'Coolant pumps running: they drive the spray (auto-checked).'],
@@ -3906,7 +3919,7 @@
           do: [{ t: 'Press OFF under Heaters.', rows: [0] },
                { t: 'Press OFF under Spray.', rows: [1] },
                { t: 'Watch Primary pressure for a plant-minute: it holds near 2235 psi.', rows: [2] }],
-        why: 'The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boil some water and pressure rises. Condense some steam and it falls. If neither happens, the pressure slowly falls, because the tank loses a little heat to the room.',
+        why: 'The pressurizer is a tank with water below and steam on top, and that steam sets the pressure for the whole coolant loop. Boiling some of the water raises the pressure, and condensing some of the steam lowers it. If neither happens, the pressure slowly falls, because the tank loses a little heat to the room.',
           aim: 'Turn AUTO off first, so every change after this is one you made.',
           control: 'Pressurizer Heaters (PZR)', target: 'OFF lit under Heaters and Spray, Primary pressure near 2235 psi',
           cmd: { action: 'set_heater', power_pct: 0 }, hold: 120, wait_hint: false,
@@ -3928,11 +3941,10 @@
         { tab: 'Primary', text: 'Lower the pressure to 2200 psi with spray.',
           /* the spray off and pressure above what the check takes: the first line asks for MANUAL again and rings it. It says what the board shows now, because it also comes after an OFF at the right moment when pressure climbs back (2026-12-26) */
           do: [{ t: 'The spray is off and Primary pressure is above 2205 psi. Press MANUAL under Spray.', line: 'Primary pressure is above 2205 psi. Press MANUAL under Spray.', rows: [1], fix: true, hl: ['Pressurizer Spray — Manual'], until: { p: 'spray_demand_pct', op: '>', v: 0 }, when: { p: 'pressure_mpa', op: '>', v: 15.206 } },
-               { t: 'Press MANUAL under Spray. Spray by hand reads 50 %.', rows: [0], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
                { t: 'Press MANUAL under Spray. Spray by hand will read 50 %.', rows: [0], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
                { t: 'When Primary pressure reads 2200 psi or lower, press OFF under Spray at once. Below 2150 psi an alarm lights.', line: 'When Primary pressure reads 2200 psi or lower, press OFF under Spray.', rows: [1, 2] },
                { t: 'Check Subcooling fell with it: from 43 °F to 41 °F or lower.', rows: [3] }],
-        why: 'Spray is cooler water from the coolant loop, sprayed into the steam. The steam condenses and pressure drops. Water boils at a lower temperature when its pressure is lower, so Subcooling, the gap between the coolant and boiling, shrinks too. The purpose of pressure control is to keep that gap.',
+        why: 'Spray is cooler water from the coolant loop that condenses some of the steam, so pressure drops. Water boils at a lower temperature when its pressure is lower, so Subcooling, the gap between the coolant and boiling, shrinks too. The purpose of pressure control is to keep that gap.',
           aim: 'Spray works fast. This takes about half a plant-minute.',
           control: 'Pressurizer Spray (PZR)', target: 'Primary pressure about 2200 psi, then OFF lit under Spray',
           trend: ['pressure', 'subcool'], window: 900,
@@ -3961,7 +3973,7 @@
                { t: 'Press MANUAL under Heaters. Power by hand will read 50 %.', rows: [0, 1], until: { p: 'heater_off_lit', op: '<', v: 1 } },
                { t: 'Wait for Primary pressure to read 2235 psi. This takes 5 to 6 plant-minutes.', line: 'Wait for Primary pressure to read 2235 psi.', rows: [1, 2] },
                { t: 'If pressure is not rising, press MANUAL under Heaters again.', rows: [1] }],
-        why: 'The heaters have to boil water to make steam, and that is slow. At 50 % the spray lowered pressure about 70 psi a plant-minute. At 50 % the heaters raise it only about 10. So pressure drops quickly and comes back slowly.',
+        why: 'The heaters have to boil water to make steam, and that is slow. At 50 % the spray lowered pressure about 70 psi a plant-minute. At 50 % the heaters raise it only about 10.',
           aim: 'You press the same button under Heaters, and pressure moves the other way.',
           control: 'Pressurizer Heaters (PZR)', target: 'Primary pressure 2235 psi or higher',
           trend: ['pressure', 'subcool'], window: 900,
@@ -3981,7 +3993,7 @@
         { tab: 'Primary', text: 'Switch both controls to AUTO.',
           do: [{ t: 'Press AUTO under Heaters.', rows: [0] },
                { t: 'Press AUTO under Spray.', rows: [1] }],
-        why: 'AUTO compares pressure with Pressure setting. Near that number or below it, the heaters run. Well above it, the spray opens. In between, both stay off, so they never work against each other.',
+        why: 'AUTO compares pressure with the number in Pressure setting. Near that number or below it, the heaters run, and well above it, the spray opens. In between, both stay off, so they never work against each other.',
           aim: 'AUTO uses the same heaters and spray you just used.',
           control: 'Pressurizer Heaters (PZR)', target: 'AUTO lit under Heaters and Spray',
           cmd: { action: 'set_heater', auto: true }, hold: 30, wait_hint: false,
@@ -4000,7 +4012,7 @@
           do: [{ t: 'Type 2180 in Pressure setting and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.03, tol: 0.03 } },
                { t: 'Wait for Primary pressure to read 2215 psi or lower. The spray opens by itself.', rows: [1] },
                { t: 'AUTO is not lit under Spray. Press it.', rows: [1], fix: true, until: { p: 'spray_auto', op: '>', v: 0 } }],
-        why: 'The spray shuts again before pressure reaches 2180 psi. On this plant, pressure settles 20 to 25 psi above it, near 2205 psi. The tank slowly loses heat to the room, so the pressure then drifts down to 2180 psi over about half an hour, as the heaters come on to hold it there.',
+        why: 'The spray shuts again before pressure reaches Pressure setting, so on this plant pressure settles 20 to 25 psi above it, near 2205 psi. The tank slowly loses heat to the room, so the pressure then falls to 2180 psi over about 30 plant-minutes. The heaters come on to hold it there.',
           aim: 'You choose the pressure. AUTO chooses between the heaters and the spray.',
           control: 'Pressure SP', target: 'Pressure setting 2180 psi, Primary pressure 2215 psi or lower',
           trend: ['pressure', 'spray_flow'], window: 900,
@@ -4019,7 +4031,7 @@
           do: [{ t: 'Type 2235 in Pressure setting and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.41, tol: 0.03 } },
                { t: 'Wait for Primary pressure to read 2225 psi or higher (about 6 plant-minutes).', rows: [1] },
                { t: 'AUTO is not lit under Heaters. Press it.', rows: [1], fix: true, until: { p: 'heater_auto', op: '>', v: 0 } }],
-        why: 'AUTO turns the heaters up, then eases them back as pressure nears Pressure setting. Pressure rises slowly, as it did when you worked the heaters by hand, because AUTO has the same heaters.',
+        why: 'AUTO turns the heaters up, then turns them down as pressure nears Pressure setting. Pressure rises slowly, as it did when you worked the heaters by hand, because AUTO has the same heaters.',
           aim: 'Leave the plant the way you found it.',
           control: 'Pressure SP', target: 'Pressure setting 2235 psi, Primary pressure 2225 psi or higher',
           trend: ['pressure', 'subcool'], window: 900,
@@ -4045,6 +4057,7 @@
       id: 'pwr_sg_level', category: 'power', manual_ref: 'PWR-N12', next: 'pwr_heatup', next_fresh: true,
       title: 'Mode 1, At Power — steam generator level control',
       purpose: 'Hold the steam generator\'s water level by hand with the feed pumps. Then change the load, see the level rise first and then fall, and let AUTO do the job. About 9 minutes at the speeds the steps give.',
+      intro: 'The plant is near half load, and AUTO holds Steam gen. level near 65 %. In this part you control the feed pumps by hand, then raise the load and see the level rise first and then fall. Then you switch the feed pumps back to AUTO and lower the load again.',
       from: '50_percent',
       unlisted_if_gated: true,
       prereq: ['Near half load: Output 45 to 55 MW (auto-checked).', 'Steam gen. level near 65 % (auto-checked).'],
@@ -4122,7 +4135,7 @@
                { t: 'Type 60 in Load and press Enter.', rows: [1, 2], until: { p: 'load_cmd_mwe', op: '~', v: 60, tol: 0.5 } },
                { t: 'Leave Main feed alone. Steam gen. level first rises a point or two.', rows: [1] },
                { t: 'Wait for Steam gen. level to read 60 % or lower, then go on at once.', rows: [2] }],
-        why: 'The turbine draws more steam, which lowers the pressure in the steam generator. More steam bubbles form in the boiling water and take up room, so the level rises even though there is less water inside. Operators call this swell. Within a plant-minute the missing water shows and the level drops fast. If you cut the feed while the level rises, the drop is worse.',
+        why: 'The turbine draws more steam, which lowers the pressure in the steam generator. More steam bubbles form and take up room, so the level rises even though there is less water inside, which operators call swell. Within a plant-minute the missing water shows and the level drops fast. If you cut the feed while the level rises, the drop is worse.',
           aim: 'At first the level rises because steam bubbles swell the water.',
           control: 'Turbine Load', target: 'Output 60 MWe, Steam gen. level 60 % or lower',
           trend: ['sg_level:both', 'fw_flow', 'steam_flow'], window: 600,
@@ -4188,7 +4201,7 @@
                { t: 'Wait for Steam gen. level near 65 % and Feed flow near 500 gpm (about 4 plant-minutes).', rows: [1, 2] },
                { t: 'AUTO is not lit under Main feed on the Secondary tab. Press AUTO.', rows: [1, 2], fix: true, when: { p: 'feed_coupled', op: '<', v: 0.5 } },
                { t: 'Type 5 in Load rate and press Enter, as it was at the start.', rows: [3], until: { p: 'load_rate_mwe_min', op: '~', v: 5, tol: 0.5 } }],
-        why: 'This is the same effect in reverse. The turbine draws less steam, so pressure in the steam generator rises. The bubbles collapse and the level falls, even though the water is still there. Operators call this shrink. AUTO lowers the feed to match, and the level comes back.',
+        why: 'This is the effect of step 4 in reverse. The turbine draws less steam, so pressure in the steam generator rises. The steam bubbles in the water collapse and the level falls even though the water is still there, which operators call shrink. AUTO lowers the feed to match, and the level comes back.',
           aim: 'This is the same kind of load change, but this time AUTO controls the feed.',
           control: 'Turbine Load', target: 'Output 50 MWe, Feed flow near 500 gpm, Steam gen. level near 65 %',
           trend: ['sg_level:both', 'fw_flow', 'steam_flow'], window: 900,
@@ -4223,6 +4236,7 @@
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
       title: 'Mode 1, At Power — lower the load to 15 MW',
       purpose: 'Bring the plant down from full power to low power in stages. In each stage you lower the turbine\'s Load first and let the reactor follow it down. Then you insert rods so Coolant temp does not stay above its band, the range where its number reads green. About 40 plant-minutes.',
+      intro: 'The plant is at full power. In this part you add boron, then bring the load down to 15 MW in four stages. In each stage you lower Load first, then tap INSERT to bring Coolant temp down to the range the step gives.',
       from: 'hot_full_power',
       prereq: ['Reactor at power: Reactor power above 10 % (auto-checked).', 'Turbine running: Output above 5 MW (auto-checked).', 'Main feed in AUTO.'],
       precond: [
@@ -4249,10 +4263,10 @@
          * version of the walkthrough steps you showed me. We should do as you suggest for both desktop and phone versions". The rows, their order
          * and every threshold are the old ones; the rows carry no `ask`, because the numbered actions are the only place an action is written. */
         { tab: 'Reactor', text: 'Start adding boron before you lower the load.',
-          do: [{ t: 'Type 680 in Boron target, or Boron on the diagram plus 30 if more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
+          do: [{ t: 'Type 680 in Boron target, or "In the coolant" plus 30 if that is more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
         why: 'Lowering power is the reverse of raising it. As the fuel and the water cool, the reaction gets stronger, so something has to hold it back. Boron does part of that, and the rods do the rest.',
           aim: 'Lowering power strengthens the reaction. Boron holds it back but takes time to act, so it starts first.',
-          control: 'Boron control', target: 'Boron target 680 ppm, or Boron on the diagram plus 30 ppm at 650 or more',
+          control: 'Boron control', target: 'Boron target 680 ppm, or the boron in the coolant plus 30 ppm at 650 or more',
           /* MEASURED (#753, full stack from this leg's own initial condition): boration runs at a flat
            * 3.00 ppm/min, so 612 ppm to 680 is about 23 plant-minutes, not "about half" of a plant-hour. Same
            * measurement as the cooldown leg's step 1; see the note there for why boration does not
@@ -4280,7 +4294,7 @@
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5, exact: true, num: true,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
                    tick: 'Boron target set',
-                   label: 'Boron target reads 680 ppm, or Boron on the diagram plus 30 ppm at 650 or more' }],
+                   label: 'Boron target reads 680 ppm, or the boron in the coolant plus 30 ppm at 650 or more' }],
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
          * *(OWNER, #724 item 18: "this step has yuou put rods in after lowering turbine output to
@@ -4316,10 +4330,9 @@
           /* from both sides (2026-12-24): Raise Power ends at RATE 1, and at 1 the first 25 MW took 25 plant-minutes, so this walkthrough took 97, not 53 */
           do: [{ t: 'Load rate on the Turbine tab does not read 5. Type 5 in it and press Enter.', rows: [0, 1, 6], fix: true, until: { p: 'load_rate_mwe_min', op: '~', v: 5, tol: 0.05 } },
                { t: 'Type 75 in Load and press Enter.', rows: [0, 1], until: { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 } },
-               { t: 'Follow the rule below until Output is steady near 75 MW and Coolant temp reads below 577 °F.', line: 'Wait until Output is steady near 75 MW and Coolant temp reads below 577 °F.', rows: [0, 1, 2, 3, 4, 5] },
+               LP_KEEP('Bring Coolant temp below 577 °F and keep it there', ' until Output is steady near 75 MW.', [0, 1, 2, 3, 4, 5], -1000, 302.5),
                { t: 'If Coolant temp reads 577 °F or more, tap INSERT 3 times.', n: -3, rows: [0, 1, 2, 3], when: [{ p: 'tavg_c', op: '>=', v: 302.5 }, { p: 'load_cmd_mwe', op: '~', v: 75, tol: 0.5 }], line: 'Coolant temp is 577 °F or more. Tap INSERT 3 times, then wait a plant-minute.' },
-               { t: 'Wait a plant-minute, then read it again.', wait_s: 60, rows: [0, 1, 2, 3], pace: true }],
-          rules: 'From now on:',
+               { t: 'Wait a plant-minute, then read Coolant temp again.', wait_s: 60, rows: [0, 1, 2, 3], pace: true }],
           alarm: 'The Pressurizer Level High, Pressurizer Pressure Low and Coolant Temperature Above Program alarms are normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, More says why.' }],
         why: 'When the turbine draws less steam, less heat leaves the reactor water. The water warms, and warmer water lowers reactor power by itself. If you insert rods first, the reactor makes less heat than the turbine is still taking, and the plant cools too far.',
@@ -4446,13 +4459,12 @@
            * cold plant. */
         { text: 'Lower the load to 50 MW. Insert rods to cool the water.',
           do: [{ t: 'Type 50 in Load and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
-               { t: 'Follow the rule below until Output is steady near 50 MW and Coolant temp reads below 569 °F.', line: 'Wait until Output is steady near 50 MW and Coolant temp reads below 569 °F.', rows: [0, 1, 2, 3] },
+               LP_KEEP('Bring Coolant temp below 569 °F and keep it there', ' until Output is steady near 50 MW.', [0, 1, 2, 3], -1000, 298.06),
                { t: 'If Coolant temp reads 569 °F or more, tap INSERT 5 times.', n: -5, rows: [0, 1, 2], when: [{ p: 'tavg_c', op: '>=', v: 298.06 }, { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 }], line: 'Coolant temp is 569 °F or more. Tap INSERT 5 times, then wait a plant-minute.' },
-               { t: 'Wait a plant-minute, then read it again.', wait_s: 60, rows: [0, 1, 2], pace: true }],
-          rules: 'From now on:',
+               { t: 'Wait a plant-minute, then read Coolant temp again.', wait_s: 60, rows: [0, 1, 2], pace: true }],
           alarm: 'The Pressurizer Pressure Low alarm is normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, step 5 resets it.' }],
-        why: 'Steam gen. level falls and recovers each time the load drops. That is normal, and Main feed in AUTO handles it. Cooldown rate, on the Inventory tab, reads below zero for most of steps 3 to 5, down to about −95 °F/hr, because the inserts are cooling the water on purpose, from 580 °F toward about 550 °F. The end of step 5 brings it back near zero.',
+        why: 'Steam gen. level falls and recovers each time the load drops, which is normal, and Main feed in AUTO handles it. Cooldown rate, on the Inventory tab, reads below zero for most of steps 3 to 5, down to about −95 °F/hr. It reads that way because the rods you insert are cooling the water on purpose, from 580 °F toward about 550 °F. The end of step 5 brings it back near zero.',
           aim: 'Each stage is the same two moves: turbine first, rods second.',
           control: 'Turbine Load', target: 'Output 50 MW; Coolant temp below 569 °F',
           cmd: { action: 'set_load_target', mwe: 50 }, hold: 720, wait_hint: false,
@@ -4534,14 +4546,13 @@
         { tab: 'Turbine', text: 'Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.',
           do: [{ t: 'Type 2 in Load rate and press Enter.', rows: [0, 4], until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },
                { t: 'Type 30 in Load and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },
-               { t: 'Follow the rule below until Output is steady near 30 MW and Coolant temp reads below 562 °F.', line: 'Wait until Output is steady near 30 MW and Coolant temp reads below 562 °F.', rows: [0, 1, 2, 3] },
+               LP_KEEP('Bring Coolant temp below 562 °F and keep it there', ' until Output is steady near 30 MW.', [0, 1, 2, 3], -1000, 294.17),
                { t: 'If Coolant temp reads 562 °F or more, tap INSERT 5 times.', n: -5, rows: [0, 1, 2], when: [{ p: 'tavg_c', op: '>=', v: 294.17 }, { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 }], line: 'Coolant temp is 562 °F or more. Tap INSERT 5 times, then wait a plant-minute.' },
-               { t: 'Wait a plant-minute, then read it again.', wait_s: 60, rows: [0, 1, 2], pace: true }],
-          rules: 'From now on:',
+               { t: 'Wait a plant-minute, then read Coolant temp again.', wait_s: 60, rows: [0, 1, 2], pace: true }],
           alarm: 'The Pressurizer Pressure Low alarm is normal here.',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, step 5 resets it.' },
                     { p: 'steam_pressure_mpa', op: '>', v: 7.136, say: 'If Steam pressure reads high, More says why.' }],
-        why: 'The band is where Coolant temp belongs at the present load. It is about 5 °F either side of a target that falls from 580 °F at full load toward 547 °F at no load. Inside the band its number reads green. If the plant stays hot at low load, the extra heat goes to the condenser through the steam dump. Pressurizer level falls too, from about 60 % at full load to about 30 % by the end of step 5, because the water shrinks as it cools and the target level falls with it.',
+        why: 'The band is where Coolant temp belongs at the present load, about 5 °F either side of a target. The target falls from 580 °F at full load toward 547 °F at no load. If the plant stays hot at low load, the extra heat goes to the condenser through the steam dump. Pressurizer level falls too, from about 60 % at full load to about 30 % by the end of step 5. The water shrinks as it cools, and the target level falls with it.',
           aim: 'The band where Coolant temp reads green gets lower as the load falls, so the rods keep going in.',
           control: 'Turbine Load', target: 'Output 30 MW; Coolant temp below 562 °F',
           cmd: { action: 'set_load_target', mwe: 30, mwe_per_min: 2 }, hold: 900, wait_hint: false,
@@ -4589,20 +4600,19 @@
                    keep: true, tick: 'Load rate 2 MW/min or less',
                    label: 'Load rate 2 MW/min or less' }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { tab: 'Inventory', text: 'Lower the load to 15 MW. Steady the temperature.',
+        { text: 'Lower the load to 15 MW. Steady the temperature.',
           do: [{ t: 'Type 15 in Load and press Enter. Leave Load rate at 2.', rows: [0, 7], until: { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 } },
-               { t: 'Follow the rules below until Output is steady near 15 MW and Coolant temp reads below 557 °F.', line: 'Wait until Output is steady near 15 MW and Coolant temp reads below 557 °F.', rows: [0, 1, 2] },
+               LP_KEEP('Keep Coolant temp between 547 and 557 °F', ' until Output is steady near 15 MW.', [0, 1, 2], 285.83, 291.39),
                { t: 'If Coolant temp reads 557 °F or more, tap INSERT 4 times.', n: -4, rows: [0, 1, 2], when: [{ p: 'tavg_c', op: '>=', v: 291.39 }, { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 }], line: 'Coolant temp is 557 °F or more. Tap INSERT 4 times, then wait a plant-minute.' },
-               { t: 'If Cooldown rate reads below −30 °F/hr, tap WITHDRAW 5 times.', n: 5, rows: [3, 5], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, line: 'Cooldown rate is below −30 °F/hr. Tap WITHDRAW 5 times, then wait a plant-minute.' },
+               { t: 'Inventory tab: if Cooldown rate reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', n: 5, rows: [3, 5], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, line: 'Inventory tab: Cooldown rate below −30 °F/hr. Tap WITHDRAW 5 times, wait a plant-minute.' },
                { t: 'If Coolant temp reads below 547 °F, tap WITHDRAW 5 times.', n: 5, rows: [4], when: { p: 'tavg_c', op: '<', v: 285.83 }, line: 'Coolant temp is below 547 °F. Tap WITHDRAW 5 times, then wait a plant-minute.' },
-               { t: 'Wait a plant-minute, then read it again.', wait_s: 60, rows: [0, 1, 2, 3, 4, 5], pace: true },
+               { t: 'Wait a plant-minute, then read Coolant temp and, on the Inventory tab, Cooldown rate.', wait_s: 60, rows: [0, 1, 2, 3, 4, 5], pace: true },
                /* a player who left the clock running after step 4: xenon grows for hours after a load cut, the rods run out at 627 and the water falls to 496 °F (MEASURED 2026-12-24) */
                { t: 'Coolant temp is above 561 °F. Tap INSERT 4 times.', n: -4, wait_s: 60, rows: [3, 4, 5], fix: true, when: { p: 'tavg_c', op: '>', v: 294.167 }, line: 'Coolant temp is above 561 °F. Tap INSERT 4 times, then wait a plant-minute.' },
                { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', rows: [3, 4, 5], fix: true, line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.',
                  when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Then wait up to 40 plant-minutes for the water to warm.', rows: [3, 4, 5], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Steam dump reads ARMED on the Secondary tab. When its AUTO turns yellow, press it.', rows: [6], fix: true, until: { p: 'steam_dump_c7', op: '<', v: 0.5 } }],
-          rules: 'From now on:',
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, More says why.' },
                     { p: 'steam_pressure_mpa', op: '>', v: 7.136, say: 'If Steam pressure reads high, More says why.' }],
         why: 'A scram, a fast shutdown, from full power changes the metal\'s temperature suddenly and stresses it. At about 11 to 16 % power the change is gentle, and the steam generator still has steam to send to the condenser afterwards.',
@@ -4768,6 +4778,7 @@
        * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it.
        * #880 (2026-12-18): the steps below were reordered (scram first, LOAD 0 second); "step 1's LOAD 0" here and
        * in the #696 note below means the pre-#880 card. */
+      intro: 'The plant is at low power with the turbine running. In this part you press SCRAM, which drops all the rods in and stops the turbine too. Then you set Load to 0 and check that the steam dump carries away the heat the fuel still makes.',
       from: 'low_power',
       prereq: ['Reactor at low power, 9 to 20 %, with the turbine running (auto-checked).'],
       /* THE UPPER BOUND WAS MISSING (#696, owner: "shouldn't we walk down the power instead of
@@ -4848,7 +4859,7 @@
                { t: 'Check Control rods and Shutdown rods both read 0 of 627.', rows: [1, 2] },
                { t: 'Wait for Reactor power to read below 5 % and Output below 5 MW.', rows: [3, 4] }],
           alarm: 'Expect these alarms: Reactor Trip and Turbine Trip / Low Steam Demand.',
-        why: 'This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so Output falls to 0 MWe without touching Load, and the steam dump takes the steam the turbine was using. The trip stops main feed, and auxiliary feed starts by itself. Leave RESTORE under Main feed alone. The fuel keeps making about 2 % of full power as decay heat, and step 3 checks where that heat goes.',
+        why: 'SCRAM drops both groups of rods into the core, and the chain reaction stops in seconds. This reactor trip also trips the turbine, so Output falls to 0, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so Auxiliary feed reads RUNNING, or HOLDING while the level is still high. Main feed reads ISOLATED and its amber RESTORE button lights, but leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making about 2 % of full power as decay heat, and step 3 checks where that heat goes.',
           aim: 'In Hot Standby the reactor is shut down, and a scram does that in seconds.',
           control: 'SCRAM', target: 'both rod positions 0 of 627; Reactor power falling below 5 %; Output below 5 MWe',
           predicts_alarms: ['reactor_trip', 'turbine_trip'],
@@ -4880,7 +4891,7 @@
          * "0" the box draws. With the turbine tripped the press moves no steam (load_frac is 0 while tripped, pwr2_shell). */
         { text: 'Set Load to 0, so the turbine takes no load the moment it next starts.',
           do: [{ t: 'Type 0 in Load and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '<', v: 0.5 } }],
-        why: 'The trip stopped the generator, but Load still holds the 10 to 15 MWe it had. At 0 MWe, the turbine does not pick up load at once when Startup Part 2 latches it again. That walkthrough raises Load itself.',
+        why: 'The trip stopped the generator, but Load still reads the 10 to 15 it had before the trip. With Load at 0, the turbine makes no power the moment Startup Part 2 latches it again. That walkthrough raises Load itself.',
           aim: 'The trip leaves the old load setting behind, so clear it.',
           control: 'Turbine Load', target: 'Load reads 0 MWe',
           cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false,
@@ -4931,9 +4942,9 @@
          * for 120 s with AUTO never pressed, met and Continue lit on the first broadcast after the
          * press (the turbine is tripped, so AUTO selects pressure mode). */
         { tab: 'Secondary', text: 'The fuel still makes heat. Send it to the steam dump. The plant is then in Mode 3, Hot Standby.',
-          do: [{ t: 'Press AUTO under Steam dump, even if it is already green.', rows: [0] },
+          do: [{ t: 'Press AUTO under Steam dump, even if it is already green. Holds then reads Steam pressure.', line: 'Press AUTO under Steam dump, even if it is already green.', rows: [0] },
                { t: 'Wait for Reactor power to read below 1 %.', rows: [1] },
-               { t: 'Check Pressure under Steam dump holds at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
+               { t: 'Check Pressure under Steam dump stays at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
                { t: 'Check Steam dump reads above 0 %.', rows: [3] }],
         why: 'Reactor power does not show the decay heat, about 2 % of full power. With the turbine tripped, AUTO makes the steam dump hold steam pressure, and the dump carries that heat to the condenser. The plant is hot, at pressure and shut down, which is Mode 3, Hot Standby.',
           /* cycle layman pass S-3 (2026-10-15): 3b's note calls it expected either way, and the typical route raises it
@@ -4978,6 +4989,7 @@
       id: 'pwr_cooldown', category: 'shutdown', manual_ref: 'PWR-N15', trip_ok: true, stack_only: true, next: 'pwr_heatup',
       title: 'Mode 3, Hot Standby → Mode 5, Cold Shutdown — controlled cooldown',
       purpose: 'Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. At the end, residual heat removal (RHR) carries the heat away. About 7 plant-hours.',
+      intro: 'The plant is hot and shut down. In this part you add boron and lower the pressure. Then you cool the plant, first with the steam dump and then with residual heat removal (RHR), until the water is below 199 °F.',
       from: 'hot_zero_power',
       prereq: [
         'Plant at Mode 3, Hot Standby: Coolant temp near 547 °F, Primary pressure 2235 psi, reactor shut down (auto-checked).',
@@ -5006,7 +5018,7 @@
          * 1× then 5×). Record: the step file's Notes, "Bring-down record — 2026-09-25". */
         { tab: 'Reactor', text: 'Add the boron a cold reactor needs before any cooling starts.',
           do: [{ t: 'Type 938 in Boron target and press Enter.', rows: [0, 1], until: { p: 'boron_target_ppm', op: '~', v: 938, tol: 0.5 } },
-               { t: 'Wait for Boron on the diagram to read 880 ppm or more before you start to cool.', rows: [1] }],
+               { t: 'Wait for "In the coolant" to read 880 ppm or more. The cooling starts after that.', rows: [1] }],
           alarm: 'The Condenser Hotwell Level High alarm is normal here.',
         why: 'Cold water strengthens the chain reaction. A reactor that is safely shut down while hot needs more boron to stay shut down when cold: 938 ppm at 122 °F. The boron goes in before the water cools.',
           aim: 'Cold water makes the chain reaction easier, so the boron goes in first.',
@@ -5070,7 +5082,7 @@
           do: [{ t: 'Type 1900 in Pressure setting and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 13.1, tol: 0.02 } },
                { t: 'Wait for Primary pressure to read below 1972 psi.', rows: [0] }],
           alarm: 'Expect these alarms: Pressure Relief Valve Open and Pressurizer Pressure Low.',
-        why: 'On a running plant, falling pressure means a leak, so two protections act on it, at 1775 psi and 1715 psi (the figures on the TRIP BLOCKS rows). You can block them only below 1972 psi. This step only makes the next one possible. The main pressure drop comes later.',
+        why: 'On a running plant, falling pressure means a leak, so two protections act on it. They act at 1775 psi and 1715 psi, the figures on the TRIP BLOCKS rows. This step only makes it possible to block them. The main pressure drop comes later.',
           /* LAYMAN 2026-12-20 b S-4: the TRIP BLOCKS rows print 1775 and 1715 psi beside this card's 1972 and the reader could not
            * tell trip from permission. pwr2_protection.js: lo_pzr_press_psia 1775 (the PZR PRESS LO-LO trip), ESFAS
            * si_lo_pzr_press_psia 1715 (SI REACTOR TRIP), P-11 13.6 MPa = 1972.5 psi (the block permissive). */
@@ -5091,8 +5103,8 @@
                    label: 'Primary pressure below 1972 psi' }],
           hl: ['Pressure SP'], hl_watch: ['Primary Pressure'] },
         { text: 'Block the protection that would mistake the cooldown for a leak.',
-          do: [{ t: 'Reactor tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.', rows: [0] },
-               { t: 'Press BLOCK on the SI REACTOR TRIP row.', rows: [1] },
+          do: [{ t: 'Reactor tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row (pressurizer pressure very low).', rows: [0] },
+               { t: 'Press BLOCK on the SI REACTOR TRIP row (SI is safety injection).', rows: [1] },
                { t: 'Inventory tab: press STOP under Safety injection. Its AUTO light goes out.', rows: [2] }],
         why: 'To the protection, pressure falling on a hot plant looks exactly like a leak. Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping. STOP takes the injection pumps out of AUTO, as a second safeguard.',
           aim: 'Left on, it would trip the reactor again and start the safety injection pumps.',
@@ -5467,11 +5479,12 @@
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) before the isolation valves were shut. No fill path modeled; the tanks stay below full.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
         { tab: 'Primary', text: 'Keep the spray on until pressure is under the RHR limit.',
-          do: [{ t: 'Wait for Primary pressure to read below 413 psi. Leave the spray on.', rows: [0] },
-               { t: 'If Pressurizer level rises past 80 %, lower Spray by hand and press Enter.', rows: [0], line: 'If Pressurizer level passes 80 %, lower Spray by hand.' }],
+          do: [{ t: 'Wait for Primary pressure to read below 413 psi. Leave the spray on.', rows: [0] }],
+          /* MEASURED 2026-12-26 (own start and the chain): the level is 25 to 28 % when the check ticks. The old second action, "past 80 %, lower Spray by hand", did nothing: with the check long met the level rises about 0.5 % a plant-minute at 50, 25 and 10 % spray and with the spray off */
+          note: 'Go on when Continue lights. If you wait here, Pressurizer level rises from about 27 % to about 50 % in a plant-hour.',
         why: 'ALIGN under Cooldown system (RHR) does not work above 440 psi, so leave the spray running. If you shut it now, pressure stops falling, or rises again, and stays above that limit. Subcooling stays above 100 °F in this step.',
           aim: 'You cannot connect RHR above 440 psi. The spray brings the pressure down that low.',
-          control: '(observe)', target: 'Primary pressure below 413 psi; Pressurizer level below 80 %',
+          control: '(observe)', target: 'Primary pressure below 413 psi',
           /* `< 2.85` (413.4 psi, printed "413") -> `< 2.844` (412.5 psi, the floor of "412"). */
           hold: 1200, wait_hint: false,
           wait_speed: 60, speed_text: true,
@@ -5487,7 +5500,7 @@
         { tab: 'Inventory', text: 'Connect RHR to the reactor water so it can cool the plant.',
           do: [{ t: 'Type 7 in Cooler flow and press Enter.', rows: [0], until: { p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02 } },
                { t: 'Press ALIGN under Cooldown system (RHR).', rows: [1] }],
-        why: 'ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi. Cooler flow is the share of the water that goes through the cooler, so it now sets how fast the plant cools. It may read 100 %, so you turn it down before you connect RHR. 7 % is a gentle start.',
+        why: 'ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi. Cooler flow is the share of the water that goes through the cooler, so it now sets how fast the plant cools. It may read 100 %, so you turn it down to 7 %, a gentle start, before you connect RHR.',
           aim: 'From here until the plant is cold, RHR carries the heat out.',
           control: 'Residual Heat Removal (RHR)', target: 'ALIGN lit under Cooldown system (RHR); Cooler flow 7 %',
           cmd: { action: 'set_rhr_hx', pct: 7 }, hold: 60,
@@ -5526,7 +5539,7 @@
           do: [{ t: 'Primary tab: press OFF under Reactor coolant pump.', rows: [0] },
                { t: 'Secondary tab: press STOP under Auxiliary feed.', rows: [1] },
                { t: 'Leave the spray on.', rows: [0, 1] }],
-        why: 'The spray stays on. The metal of the pressurizer is still hot, so it keeps boiling water and pushing pressure up. With the heaters off and Pressure setting at its lowest, 1700 psi, only the spray removes that heat. With the pumps stopped, the spray water comes from the charging pumps. That is less water, so pressure falls more slowly.',
+        why: 'The metal of the pressurizer is still hot, so it keeps boiling water and pushing pressure up. With the heaters off and Pressure setting at its lowest, 1700 psi, only the spray removes that heat. With the reactor coolant pumps stopped, the spray is fed by the charging pumps, which give it less water, so pressure falls more slowly.',
           aim: 'RHR now moves the water and removes the heat, so the pumps only add heat and the steam generator does not need more water.',
           control: 'RCP ON/OFF', target: 'Coolant flow falling; STOP lit under Auxiliary feed',
           cmd: { action: 'set_rcp', running: false }, hold: 60,
@@ -5588,11 +5601,11 @@
                { t: 'Leave the spray on until Primary pressure reads below 330 psi.', rows: [1] },
                { t: 'Primary tab: when Primary pressure reads 315 to 330 psi, press OFF under Spray.', rows: [2] },
                { t: 'Wait for Coolant temp to read below 199 °F.', rows: [3] },
-               { t: 'If Cooldown rate reads above −50 °F/hr (for example −20), raise Cooler flow by 3.', n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'Cooldown rate above −50 °F/hr: raise Cooler flow by 3, wait 10 plant-minutes.' },
-               { t: 'If Cooldown rate reads below −90 °F/hr, lower Cooler flow by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'Cooldown rate below −90 °F/hr: lower Cooler flow by 3, wait 10 plant-minutes.' },
+               { t: 'If Cooldown rate reads above −50 °F/hr (for example −20), raise Cooler flow by 3.', n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'Inventory tab: Cooldown rate above −50 °F/hr. Raise Cooler flow by 3, wait 10 plant-minutes.' },
+               { t: 'If Cooldown rate reads below −90 °F/hr, lower Cooler flow by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'Inventory tab: Cooldown rate below −90 °F/hr. Lower Cooler flow by 3, wait 10 plant-minutes.' },
                { t: 'Then wait 10 plant-minutes.', wait_s: 600, rows: [1, 3], pace: true }],
           rules: 'Inventory tab, after the first 10 plant-minutes:',
-        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the number you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same number removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The reading averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
+        why: 'A shut-down reactor still makes heat, called decay heat, and RHR has to remove that heat before it can cool the plant. Four plant-hours after full power you need a Cooler flow of about 20 to 45 %, and after a long shutdown about 11 % is enough. As the water cools, the same Cooler flow removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. Cooldown rate averages over a shorter time and reads higher, so its alarm is an early warning and does not mean you passed the limit.',
           aim: 'Cooler flow controls how fast the plant cools, and Cooldown rate shows the result.',
           control: 'Residual Heat Removal (RHR)', target: 'Coolant temp below 199 °F',
           wait_hint: false,
@@ -5740,8 +5753,8 @@
           do: [{ t: 'Check Coolant temp reads below 199 °F.', rows: [0] },
                { t: 'Primary tab: check OFF is lit under Reactor coolant pump.', rows: [1] },
                { t: 'Inventory tab: check Accumulator reads ISOLATED and Water left 100 %.', rows: [2] },
-               { t: 'Check ALIGN is lit and Cooler flow reads above 0 %.', rows: [3, 4] }],
-        why: 'In Cold Shutdown the water is below 199 °F, the pumps are off, RHR carries the heat, and pressure is low with the spray shut. The accumulators you shut off must still be full for the next heatup. If RHR\'s inlet valve closed, the decay heat would have nowhere to go. Startup Part 1 warms the plant up again.',
+               { t: 'Inventory tab: check ALIGN is lit and Cooler flow reads above 0 %.', rows: [3, 4] }],
+        why: 'In Cold Shutdown the water is below 199 °F, the pumps are off, RHR carries the heat, and pressure is low with the spray shut. If RHR\'s inlet valve closed, the decay heat would have nowhere to go. Startup Part 1 warms the plant up again.',
           aim: 'RHR is the only thing removing heat now, and the next heatup needs full accumulators.',
           wait_speed: 1, speed_text: true,
           /* LAYMAN 2026-12-20 S-2: SHUTDOWN ROD POSITION read 627 of 627 at Mode 5 and the reviewer thought a step was missed.
@@ -5806,7 +5819,7 @@
          * (pwr2_dumpctl.js), and the heatup re-arms the dump only at its step 12, AUTO at Hot Standby (setpoint checked first).
          * MEASURED (measure_stack, hot_zero_power, CLOSE, 120 psi typed, AUTO at 60 s): the working setpoint lands on the header
          * and walks down — Tavg 547.0 -> 509.0 degF in 40 plant-min (57 degF/hr), SG PRESS 1020 -> 735 psi. */
-        why: 'With CLOSE lit the dump stays shut whatever Dump setting reads, until Startup Part 1 presses AUTO at Hot Standby. If it were still 120 psi, AUTO would then cool the plant at about 60 °F per hour, just when the heatup needs to keep the heat in. Resetting the scram moves no rods. It gives the rod drive its power back for the heatup.',
+        why: 'CLOSE keeps the dump shut until Startup Part 1 presses AUTO at Hot Standby. If Dump setting were still 120 psi, AUTO would then cool the plant at about 60 °F per hour. Resetting the scram moves no rods, but it gives the rod drive its power back for the heatup.',
           aim: 'If Dump setting stays at 120 psi, the dump cools the plant again during the next heatup.',
           control: 'Shutdown Bank', target: 'Shutdown rods 0 of 627; Steam dump CLOSE lit; Dump setting 1020 psi; SCRAM reset',
           /* The INSERT is the STEP `cmd`, not a row `cmd`: a row carrying a `cmd` is latched met by
@@ -6136,7 +6149,7 @@
     /* the numbers (from 0) of the actions the player is on for a row */
     /* a number the marked row still waits for: not typed yet, or typed wrong. The automatic time warp waits for it (cklActionPending, ui/app.js) */
     typing: function (st, ck) { var r = S.is(st) && ck ? S.nextRow(st, ck.accs) : -1;
-      return r >= 0 && st.do.some(function (d, i) { return d.rows.indexOf(r) >= 0 && /\btype (\d|that reading|\{)/i.test(d.t) && (d.when ? !!(d.fix && ck.when_on && ck.when_on[i] && !(d.until && ck.do_met && ck.do_met[i])) : !!(d.until && ck.do_met && !ck.do_met[i])); }); },
+      return r >= 0 && st.do.some(function (d, i) { return d.rows.indexOf(r) >= 0 && /\btype (\d|"In the coolant"|\{)/i.test(d.t) && (d.when ? !!(d.fix && ck.when_on && ck.when_on[i] && !(d.until && ck.do_met && ck.do_met[i])) : !!(d.until && ck.do_met && !ck.do_met[i])); }); },
     live: function (st, row) { return st.do.map(function (d, i) { return d.rows.indexOf(row) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; }); },
     isRule: function (d) { return !!((d.when && !d.fix) || d.pace); },
     /* ...less the ones already done (`do_met`, the layer's reading of each action's `until`): what the card marks and the one line names. A rule whose readings
@@ -6178,7 +6191,7 @@
     ruleOn: function (st, ck) { if (!S.is(st) || !ck || ck.awaiting_ack) return false; var row = S.nextRow(st, ck.accs); return row >= 0 && !S.waits(st, row, ck.do_wait) && S.live(st, row).some(function (i) { return st.do[i].when && !st.do[i].fix && ck.when_on && ck.when_on[i]; }); },
     /* the one line under a `band` action: '' in, 'out' a rule is due, 'wait' the rods have moved, 'back' in range again after one was due in this step */
     bandState: function (st, ck) { if (ck.trip_notice) return ''; var row = S.nextRow(st, ck.accs), n = S.now(st, row, ck.do_met, ck.when_on, ck.do_wait);
-      if (S.due(st, ck).length && ck.band_out === false) return 'end'; if (ck.band_out || (ck.band_out == null && S.ruleOn(st, ck))) return n.some(function (i) { return st.do[i].fix; }) ? 'first' : S.due(st, ck).length ? 'out' : 'far'; return S.waits(st, row, ck.do_wait) ? 'wait' : ck.when_was ? 'back' : 'in'; },
+      if (S.due(st, ck).length && ck.band_out === false) return 'end'; if (ck.band_out || (ck.band_out == null && S.ruleOn(st, ck))) return n.some(function (i) { return st.do[i].fix; }) ? 'first' : S.due(st, ck).length ? 'out' : n.some(function (i) { return !st.do[i].band && !S.isRule(st.do[i]) && i < st.do.findIndex(function (d) { return d.band; }); }) ? '' : 'far'; return S.waits(st, row, ck.do_wait) ? 'wait' : ck.when_was ? 'back' : 'in'; },
     BAND: { in: '{r} is in range. Leave the rods alone.', out: '{r} is out of range. Do the line marked Now.', first: '{r} is out of range. Do the line marked Now first.', far: '{r} is out of range. Wait for it to come back.', end: '{r} is back in range. Finish the line marked Now.', wait: 'The rods have moved. Wait for {r} to change.', back: '{r} is back in range. Leave the rods alone.' },
     bandSay: function (d, q) { return S.BAND[q].split('{r}').join(q === 'wait' && d.read ? 'it' : d.read || 'ΔREF'); },
     /* SLOW beside the rods: `slowAsked` the step asks for it, `capped` it is not lit now, so the clock stays at SLOW_MOST or less */
@@ -6221,10 +6234,16 @@
       return out.map(function (x, k) { return { x: x, k: k }; }).sort(function (p, q) { return rank(p.x) - rank(q.x) || (p.x.met ? q.k - p.k : p.k - q.k); })
         .slice(0, max || 4).sort(function (p, q) { return p.k - q.k; }).map(function (o) { return o.x; });
     },
-    /* ONE LINE FOR A SMALL SCREEN, any step, short or not: "Step 2 of 5" and under it the action to do now, two lines at most. `ck` the snapshot's
+    /* ONE LINE FOR A SMALL SCREEN, any step, short or not: "Step 2 of 5" and under it the action to do now, three lines at most. `ck` the snapshot's
      * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the
-     * full step (put the class `ckl-phone` on the element round #cklRun). An action must fit the two lines at 360 px: run_ckl_short reckons it,
+     * full step (put the class `ckl-phone` on the element round #cklRun). An action must fit three lines at 360 px: run_ckl_short reckons it,
      * verify_ckl_short_ui measures it. The words in brackets, which say where a control is, are left to the open step. */
+    /* the tab over the line belongs to the line, not to the step (2026-12-26, played on the phone: "Inventory tab, Type 15 in Load"): the step's tab, only when the line names something that stands on that tab and nowhere
+     * in sight. test/verify_walkthrough_board_ui.js holds this table against the running board, both ways */
+    ON_TAB: { Reactor: /\b(?:SLOW|MED|FAST|TRIP BLOCKS|BLOCK|BLOCKED|1\/M PLOT|Plot point|Boron target|Shutdown rods|Startup rate|Source range|Intermediate range)\b|ΔREF|"In the coolant"/,
+      Primary: /\b(?:Heaters|Spray|Spray by hand|Power by hand|Pressure setting|Relief valves?|Reactor coolant pump|Coolant flow)\b/, Inventory: /\b(?:Safety injection|Charging|Letdown|Accumulator|Water left|Cooldown system|Cooler flow|Cooldown rate|ISOLATE|ALIGN)\b/,
+      Secondary: /\b(?:Auxiliary feed|Main feed|Feed by hand|Feed flow|Steam flow|Steam dump|Dump setting|Holds|Steam to air|Main steam valve)\b/, Turbine: /\b(?:TRIP|LATCH|UNLOAD|Load rate|Governor|Vacuum)\b/ },
+    lineTab: function (st, t) { var r = st.tab && S.ON_TAB[st.tab]; return r && !/ tab\b/.test(t) && r.test(t) ? st.tab : ''; },
     lineText: function (t) { return t.replace(/ \([^)]*\)/g, ''); },
     lineAct: function (st, row, ck) {
       /* a limit the board keeps, before its check has ticked (the first seconds of a step), is nothing to ask for: the line goes on to the next row */
@@ -6244,7 +6263,7 @@
       else if (ck.trip_notice) t = 'The reactor has tripped. Open this step to see the way back.';
       else if (S.is(st)) t = S.lineAct(st, row, ck);
       else t = (row >= 0 && st.accs[row] && st.accs[row].ask) || st.text;
-      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>Step ' + (n + 1) + ' of ' + pr.steps.length + (S.is(st) && st.tab && !done && !/ tab\b/.test(t) ? '<em class="ckl-line-tab">, ' + esc(st.tab) + ' tab</em>' : '') + '</b><span class="ckl-line-act">' + esc(S.lineText(t)) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
+      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>Step ' + (n + 1) + ' of ' + pr.steps.length + (S.is(st) && !done && S.lineTab(st, t) ? '<em class="ckl-line-tab">, ' + esc(S.lineTab(st, t)) + ' tab</em>' : '') + '</b><span class="ckl-line-act">' + esc(S.lineText(t)) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
     }
   };
 

@@ -29,6 +29,31 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-e (lane/v112steps: the walkthroughs on the running new board)
+
+- **New gate `verify_walkthrough_board_ui`**: opens the card board at 1600x900, 2560x1440 and 393x852, reads what is drawn on each tab in Cold Shutdown and at full power, and looks up every control, reading and tab the walkthroughs and the Instructor name. `run_walkthrough_names` reads the board's tables; it could not see what the phone leaves out.
+- **It found three on the phone, none with an old-board name.** Coolant flow (Startup Part 2 step 1) stands on the phone's Primary tab only. Letdown's state was asked for before its tab was named (Raise Power 3 to 5). The two closed lines for Cooler flow (Cooldown 11) named no tab.
+- **The tab over the phone's closed line belongs to the line** (critic of lane/phone6): Lower Power 5 read "Inventory tab, Type 15 in Load". `RD.CklShort.lineTab` shows the step's tab only when the line names something that stands on it; Lower Power 5 has no step tab any more, its Cooldown rate rule names Inventory itself. The gate holds the table against the running phone, both ways.
+- **"Boron on the diagram" is now "In the coolant"** in the steps and the Instructor: the phone's small diagram has no names, and the Reactor tab has that reading on both.
+- **Open, on the board's side: the phone's step line cuts its end off.** `.bp-step` draws three lines. MEASURED with each line put into the real strip, keys Chart, Rewind and Continue beside it: 106 of 299 lines need four or five at 393 px wide, 169 at 360 px (113 and 181 before the tab went off the lines that do not need it). `run_ckl_short`'s two-line rule measures the older, wider line. A tap opens the whole step.
+
+## Session log — 2026-12-26-develop-d (lane/steps: what the short steps had cut)
+
+**Walkthrough steps: what the short form had cut, put back** *(OWNER RULING, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"; "I was also talking about worksteps.")*. Audit: 63 steps against 1.11.2, 13 findings; each "measure" item was ridden on the full stack before it was written.
+
+- **Startup 12, the wait at 0.0 %.** Last tap to 1.0 %: 20.2 to 21.9 plant-min (5 seeds), 20.0 for the reading player, 16.0 for one two plant-min late at each Continue. The card said 20 to 26. The gauge draws 0.0 for more than half of it, while INTER RANGE climbs. Now on the step's face.
+- **Raise Power 4, the rods stop by themselves.** Never on the typical route (98.6 % at most, 4 seeds), 86 s on the reading player's chain, 31 to 61 s with the rods 7 to 20 plant-min late. **The trap: the typical route alone would have dropped a line the slow player needs.**
+- **LETDOWN shuts by itself** only on a cold swing: RATE 10 typed (level 10.5 %), or a slow hand five plant-min late at each Continue (17.7 %). Left shut, the reactor trips at 87.6 % level, 28.5 plant-min into step 3. Never on typical (32 % at least).
+- **LOAD lowered by the plant**: 0 of about 40 rides, all rods pulled at once included. With boron at 780 ppm and nobody inserting it moves at 596 °F (313 °C), and the trip follows 1.4 plant-min later at 603 °F (317 °C); INSERT brings the water back in range in 4.
+- **Hold Full Power, nobody withdraws**: trip after 10.4 plant-hours (safety injection). 90 plant-min late does no harm (OUTPUT 96 MW at worst).
+- **Dropped, no longer true.** Heatup Rate High lights on no typical, chain or reading ride of Raise Power, only on a slip (rods 40 plant-min late, an overpull, a box forgotten). Cooldown 11's level jump: PRESSURIZER LEVEL stays 21 to 27 % on 5 rides, 1.5 points a plant-min at most.
+- Board: RATE is on the TURBINE-GENERATOR card under LOAD; the STEAM DUMP status word stands beside the card's name on the desktop. The phone draws its own rows, not the cards, so the text says "beside the card's name", not "top right".
+## Session log — 2026-12-26-develop-c (lane/why3: Background texts of three sentences, #815)
+
+- **42 of 75 Background texts (`why`) rewritten.** Before: 39 over three sentences, longest 8. After a second writer's review and the owner's "we don't want to cut important info just to meet an arbitrary length": 52 at three or fewer, 13 at four, 10 at five. No number is new.
+- `run_style` `WHY_MAX_SENTENCES` 10 to 5, injected with a six-sentence text; steps with four or five are listed, not failed.
+- **Trap: `test/ckl_short/*.js` quotes Background sentences whole** (`known`). A reworded sentence turns `run_ckl_short` red as "gone" and again as "only behind More"; change both together.
+
 ## Session log — 2026-12-26-develop-b
 
 **1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**

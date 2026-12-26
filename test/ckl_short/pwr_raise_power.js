@@ -5,10 +5,14 @@ module.exports = function (h) {
   over: { 3: 92, 4: 80 },   /* the load once, then both rod buttons and when to let go */
   known: {
   1: [['On the way up the reactor trips at 25 % or 35 % if a startup trip is still on, so check first.', 'why the check is there; the goal under the title', 'rows read BLOCKED'],
-      ['If they are not blocked, the reactor trips on the way up: IR HIGH FLUX at 25 % power, PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],
+      ['IR HIGH FLUX trips it at 25 % power, and PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],
       ['LATCH does not work while the cause of the turbine trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
+  3: [['Hold INSERT until ΔREF is back in its range, then type the Load again.', 'the face says both when they are needed: the rule above +7.0, and the Load action, which stays marked until the board reads the number', ['above +7.0, hold INSERT', 'in Load and press Enter']]],
+  4: [['Hold INSERT until ΔREF is back in its range, then type the Load again.', 'the face says both when they are needed: the rule above +7.0, and the Load action, which stays marked until the board reads the number', ['above +7.0, hold INSERT', 'in Load and press Enter']],
+      ['The rods stop withdrawing at 103 % Reactor power.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
+      ['Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above +2.0']],
   5: [['The rods stop withdrawing at 103 % Reactor power.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
-      ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]
+      ['Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
   exempt: ['Raise the load to 90 MW and lower the boron again.', 'Raise the last 10 MW at half speed.', 'Let the plant settle at 100 MW.'],
