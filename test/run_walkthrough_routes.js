@@ -2544,7 +2544,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (spec.skip && (spec.skip === 'Load' ? /Load(?! rate)/.test(x) : x.indexOf(spec.skip) >= 0) && el2 < spec.skip_s) return;
         if ((m = /^(?=(Load rate|Boron target)\b.* does not read).*?Type (\d+) in it\b/.exec(x)) && (m = [m[0], m[2], m[1]]) || (m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value && st2.do[i].num ? spec.value : +m[1] }); return; }
         if (spec.recipe && /ΔREF is (?:below|above)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
-        if (/Press SLOW beside the rods\./.test(x)) { if (due(30)) { rodSel = 'slow'; send({ action: 'rod_speed', speed: 'slow' }); } return; }
+        if (/[Pp]ress SLOW for the rods\./.test(x)) { if (due(30)) { rodSel = 'slow'; send({ action: 'rod_speed', speed: 'slow' }); } return; }
         if ((m = /[Hh]old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(x))) { if (spec.norods || el2 < (spec.rod_late_s || 0) || moving() || RH) return;
           if (S.memo.hr !== i) { S.memo.hr = i; S.memo.hrW = 0; } S.memo.hrW += 0.1; if (S.memo.hrW < (spec.react || 1)) return; S.memo.hr = null; S.acts++;
           out[cur].holds_n = (out[cur].holds_n || 0) + 1; out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] = (out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] || 0) + 1;

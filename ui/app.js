@@ -3455,7 +3455,7 @@
     // WATCHDOG_SPEC §5: a walkthrough watch broke; the service names its first sentence (the watch's own `say`).
     watchdog: 'Dropped to real time — ',
     // a walkthrough step asks for SLOW rods and another speed is lit (InstructorLayer._slowRods). The card's own yellow line says what to press
-    slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW beside the rods.',
+    slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW for the rods.',
     // a rule of the step asks for the rods and nobody holds the button yet (InstructorLayer._lookNow)
     look: 'Slowed to 10× because the rods are needed. Do the marked line.',
   };

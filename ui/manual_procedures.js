@@ -506,7 +506,7 @@
   /* KEEPING ΔREF IN RANGE IS THE NUMBERED ACTION (owner, 2026-12-25: "step 3 should say to keep dREF within the parameters in the workstep wording. then below it you can have the details"). `out`: the range itself, for the line under the action */
   function RP_KEEP(rows, t, lo, hi, line) { return { t: t, line: line, rows: rows, band: true, out: { p: 'tavg_tref_dev_c', lo: lo, hi: hi } }; }
   /* the rods move at SLOW. ROD_SLOW is the numbered action at the start of a part, ROD_SLOW_FIX the yellow line in every later step while another speed is lit */
-  function ROD_SLOW(rows) { return { t: 'Press SLOW for the rods.', rows: rows, slow: true, hl: ['Rod Speed — Slow'], until: { p: 'rod_speed_slow', op: '>', v: 0 } }; }
+  function ROD_SLOW(rows, at) { return { t: (at || 'Press') + ' SLOW for the rods.', rows: rows, slow: true, hl: ['Rod Speed — Slow'], until: { p: 'rod_speed_slow', op: '>', v: 0 } }; }
   function ROD_SLOW_FIX(rows) { return { t: 'SLOW is not lit. Press SLOW for the rods. Until then the clock stays at 10× or less.', line: 'SLOW is not lit. Press SLOW for the rods.', rows: rows, fix: true, slow: true, hl: ['Rod Speed — Slow'], when: { p: 'rod_speed_slow', op: '<', v: 1 } }; }
   /* HOLD FULL POWER, one range in every step (measured 2026-12-25): under 575 °F only 2.4 °F are left before OUTPUT falls, at 594 °F the high temperature alarm comes on. The release is 2 °F inside */
   function HP_KEEP(rows, tail) { return { line: 'Keep Coolant temp between 575 and 588 °F.', t: 'Keep Coolant temp between 575 and 588 °F' + tail, rows: rows, band: true, read: 'The water', out: { p: 'tavg_c', lo: 301.389, hi: 309.167 } }; }
@@ -3663,7 +3663,7 @@
           hl: ['Turbine — Latch', 'Load Setpoint'], hl_watch: ['Reactor Power', 'SG Feed AUTO', 'Trip Blocks', 'Generator Output'] },
         { text: 'Lower the boron a little and let the water warm up before you raise the load.',
           do: [
-            ROD_SLOW([0, 1, 2, 3]),
+            ROD_SLOW([0, 1, 2, 3], 'Reactor tab: press'),
             { t: 'Turbine tab: type 2 in Load rate and press Enter.', rows: [1, 2, 3], until: { p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05 } },
             { t: 'Reactor tab: type 900 in Boron target and press Enter.', rows: [2, 3], until: { p: 'boron_target_ppm', op: '~', v: 900, tol: 0.5 } },
             { t: 'Wait for ΔREF, under Control rods, to read above +5.0.', rows: [3] }
