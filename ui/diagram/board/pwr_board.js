@@ -136,6 +136,8 @@
   function fitColumns(app, r, b) {
     if (app.classList.contains('sim-hidden')) return;   // ⛶ — no column to give it to
     if (manual.simW != null) return;                    // operator dragged it; hands off
+    var kept = RD.BoardPanels && RD.BoardPanels.width();   // the card board's panels open again as they were, not at another balance of board and column
+    if (kept) { app.style.setProperty('--simcol-w', kept + 'px'); return; }
     var sim = Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, cssPx(app, '--simcol-w', SIMCOL_BASE)));
     var slack = r.width - r.height * (b.w / b.h);
     var want = Math.round(Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, sim + slack)));
@@ -195,6 +197,7 @@
   }
 
   function beginDrag(e, app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     e.preventDefault();
     var el = axis === 'v' ? splitV : splitH;
     el.classList.add('bd-dragging');
@@ -261,6 +264,7 @@
    * obvious. Clearing the manual value also hands the axis back to fitColumns, which is the
    * state the board shipped in, not merely a remembered size. */
   function resetSplit(app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     if (axis === 'v') { delete manual.simW; app.style.removeProperty('--simcol-w'); }
     else { delete manual.bottomH; app.style.removeProperty('--bottomrow-h'); }
     saveManual();

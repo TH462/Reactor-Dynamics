@@ -1,0 +1,55 @@
+/* RD.BoardPanels (board_panels.js): Close buttons, the bar under the diagram and the step line. The new desktop board only: every rule hangs on .cp */
+.app.cp #demoBtn { display: none; }
+.cp-close, .cp .cp-close { flex: 0 0 auto; white-space: nowrap; font-size: 12px; padding: 3px 8px; color: var(--text); border: 1px solid var(--border); background: var(--bg-elevated); }
+.cp .tabbar > .cp-close { flex: 0 0 auto; margin: 3px 4px 3px auto; }
+.cp .chart-ctl > .cp-close, .cp .alarm-head > .cp-close { margin-left: 4px; }
+.cp-bar { display: flex; align-items: stretch; gap: 8px; margin-top: 4px; flex: 0 0 auto; min-width: 0; }
+.cp-bar > .scanline { flex: 1 1 0; min-width: 0; margin-top: 0; }
+.cp-keys { display: flex; gap: 8px; flex: 0 0 auto; }
+.cp-key { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12px; padding: 0 12px; color: var(--text); }
+.cp-key[hidden], .cp-step[hidden] { display: none; }
+.cp-key b { font-weight: 600; }
+#cpKey-alarms { width: 236px; justify-content: flex-start; }   /* one width for every alarm: nothing beside it moves */
+#cpKey-alarms b { flex: 0 0 auto; }
+.cp-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; font-weight: 500; color: var(--text-2); }
+#cpKey-alarms[data-tone="y"] { border-color: #d0a238; color: #ffd166; }
+#cpKey-alarms[data-tone="r"] { border-color: #d9583c; color: #ff8a70; }
+#cpKey-alarms[data-tone] .cp-name { color: inherit; }
+#cpKey-alarms[data-tone="y"][data-new] { background: #4a3a10; }
+#cpKey-alarms[data-tone="r"][data-new] { background: #56190f; color: #ffd9cf; }
+.cp-key:focus-visible, .cp-close:focus-visible, .cp-step .btn:focus-visible { outline: 2px solid #6fd3e8; outline-offset: 1px; }
+
+/* closed parts */
+.app.cp.cp-nochart .bottom-row > .strip-chart, .app.cp.cp-noalarms .bottom-row > .alarm-panel, .app.cp.cp-nochart.cp-noalarms .bottom-row, .app.cp.cp-nochart.cp-noalarms > .bd-split-h { display: none; }
+.app.pwr-synoptic.cp.cp-nochart .plant-area > .bottom-row > .alarm-panel { flex: 1 1 0; max-width: none; }
+/* only the side panel closed: the diagram keeps its place to the pixel, the row under it takes the width and gives the 10 px the bar is higher */
+.app.cp.cp-hold .view-stack { margin-right: calc(var(--simcol-w, 360px) + 8px); }
+.app.pwr-synoptic.cp.cp-hold .plant-area > .bottom-row { flex-basis: calc(var(--bottomrow-h) - 10px); min-height: 140px; }
+
+/* the bar with the clock and the speeds in it */
+.cp.cp-side .cp-bar { height: 36px; }
+.cp.cp-side .cp-bar > .scanline:not(.expanded) { height: auto; }
+.cp.cp-side .cp-bar:has(> .scanline.expanded), .cp.cp-side .cp-bar:has(> .scanline.lsn-tall) { height: auto; }
+.cp.cp-side .cp-bar > .sim-controls { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
+.cp.cp-side .cp-bar > .sim-controls > * { margin: 0; }
+.cp.cp-side .cp-bar .warp-label, .cp.cp-side .cp-bar .sim-top, .cp.cp-side .cp-bar .mm-tip, .cp.cp-side .cp-bar .ckl-warp-pref, .cp.cp-side .cp-bar .sim-tools > :not(#soundBtn) { display: none; }
+.cp.cp-side .cp-bar .clock { order: 2; font-size: 16px; min-width: 104px; }
+.cp.cp-side .cp-bar .sim-row { order: 3; display: flex; margin: 0; width: auto; }
+.cp.cp-side .cp-bar .speed { margin: 0; flex: 0 0 auto; }
+.cp.cp-side .cp-bar .speed button { padding: 7px 8px; }
+.cp.cp-side .cp-bar .sim-tools { order: 4; }
+.cp.cp-side .cp-bar .warp-row { order: 5; height: auto; min-height: 0; max-width: 220px; }
+.cp.cp-side .cp-bar .warp-info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* the step line: one height, whatever it says */
+.cp-step { flex: 0 0 auto; height: 48px; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 270px) auto auto; align-items: center; gap: 14px; padding: 0 10px 0 12px; margin-bottom: 5px; background: var(--bg-elevated); border: 1px solid var(--border); border-left: 3px solid #d0a238; border-radius: 4px; line-height: 1.25; }
+.cp-no { font-size: 12px; font-weight: 600; color: var(--text-2); white-space: nowrap; }
+.cp-act { font-size: 14px; font-weight: 600; color: var(--text); }
+.cp-need { font-size: 12px; color: var(--text-2); }
+.cp-act, .cp-need { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.cp-done { border-left-color: #43b57c; }
+.cp-step .btn { white-space: nowrap; font-size: 13px; height: 32px; padding: 0 12px; }
+.cp-step .btn[aria-disabled] { opacity: .45; cursor: default; }
+.cp-go:not([aria-disabled]) { background: #1f6b45; border-color: #43b57c; color: #fff; }
+@media (max-width: 1450px) { #cpKey-alarms { width: 190px; } .cp-key { padding: 0 9px; } .cp-keys, .cp-bar { gap: 6px; } .cp-step { grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto auto; } .cp.cp-side .cp-bar .warp-row { max-width: 130px; } }
+.app.cp:not(.cp-any) .cp-keys { display: none; }

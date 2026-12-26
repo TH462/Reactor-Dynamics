@@ -2808,6 +2808,7 @@
         renderNow(snap);
         if (RD.PhoneView) RD.PhoneView.tick(snap);   // after the paint: it copies what the paint wrote
         if (RD.BoardCards) RD.BoardCards.tick(snap);
+        if (RD.BoardPanels) RD.BoardPanels.tick(snap);   // after the paint: the step line reads the step drawn in the Instructor
         if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
@@ -8118,6 +8119,7 @@
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
     lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    if (RD.BoardPanels) RD.BoardPanels.open('side');   // a walkthrough starts in the open
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -9042,6 +9044,7 @@
     lessonMark(id);
     if (runner) TEL.lessonResume(id);
     resetInstrFlow();
+    if (RD.BoardPanels) RD.BoardPanels.open('side');
     RD.LessonView.start(def, {
       service: function () { return service; }, board: scopeBoard, cmd: cmd,
       warpOk: function () { return cklAutoWarpOn; },
@@ -9442,6 +9445,7 @@
     if (chart) chart.classList.toggle('rewind-pick', ui.rewindPick);
     var hint = $('rewindHint'); if (hint) hint.hidden = !ui.rewindPick;
     if (ui.rewindPick) {
+      if (RD.BoardPanels) RD.BoardPanels.open('chart');   // the moment is picked on it
       // Freeze the target: picking a moment on a moving graph is a carnival game.
       // The REASON is load-bearing beyond the freeze — #441 forbids the lanes
       // rescaling during rewind review, and `pausedFor('rewind')` is how it asks.
@@ -13653,7 +13657,7 @@
     return { key: 'hint:' + hint,
              title: dash > -1 ? hint.slice(0, dash) : null,
              brief: dash > -1 ? hint.slice(dash + 3) : hint,
-             detail: el.getAttribute('data-scanner-detail') || null,
+             detail: (RD.BoardPanels ? RD.BoardPanels.words(el.getAttribute('data-scanner-detail')) : el.getAttribute('data-scanner-detail')) || null,
              doc: el.getAttribute('data-scanner-doc') || null,
              sec: el.getAttribute('data-scanner-sec') || null,
              inherited: false };
@@ -15436,7 +15440,7 @@
      * +39 % and not the +75 % the ratio implies (the timer reschedules AFTER the tick). */
     if (service.configurePacing) service.configurePacing({ stepBudgetMs: 40, warpStepBudgetMs: 70, warp: true });
     service.subscribe(render);
-    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) render(latest); } });   // ?board=cards only
+    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) { render(latest); cklRefreshStepGlow(); } } });   // ?board=cards only; the step's ring goes onto the keys just built
     if (RD.PhoneView) {
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now
