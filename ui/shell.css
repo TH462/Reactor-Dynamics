@@ -3836,6 +3836,9 @@ select.num-input { width: auto; }
 .ckl-line span { grid-column: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ckl-phone:not(.ckl-phone-open) .ckl-line-goal, .ckl-phone-open .ckl-line-act, .ckl-phone-open .ckl-short .ckl-txt { display: none; }
 .ckl-line > i { grid-area: 1 / 2 / span 2; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+.ckl-line-tab { font-style: normal; }
+.ckl-phone-open .ckl-line-tab { display: none; }   /* the open step has the tab as its heading */
+.ckl-line .ckl-line-goal { -webkit-line-clamp: none; }   /* the only place the open step says its goal: whole, three lines if need be */
 .ckl-phone-open .ckl-line-goal { font-weight: 700; }
 .ckl-phone-open .ckl-line > i { border-top: 0; border-bottom: 7px solid currentColor; }
 .ckl-phone:not(.ckl-phone-open) .ckl-short .ckl-body > :not(.ckl-line):not(.ckl-ack-row) { display: none; }

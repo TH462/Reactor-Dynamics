@@ -39,7 +39,7 @@ module.exports = function (h) {
     ['Expect four alarms, lit since Coolant temp passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']],
     ['Pressurizer Pressure Very Low stays lit while Primary pressure is under 1800 psi, even while pressure rises.', 'when that alarm clears', 'Pressurizer Pressure Very Low']],
   13: [
-    ['Above 1972 psi, emergency injection turns back on by itself, and it starts if Steam pressure falls to 328 psi.', 'why this waited until now', 'AUTO is lit under Safety injection'],
+    ['Above 1972 psi, safety injection turns back on by itself, and it starts if Steam pressure falls to 328 psi.', 'why this waited until now', 'AUTO is lit under Safety injection'],
     ['Steam pressure now reads near 1020 psi, far above that, so it is safe to raise pressure.', 'why this waited until now', ''],
     ['Just above 1972 psi, TRIP BLOCKS on the Reactor tab turns amber and flashes until you press it to open the list.', 'the face says to leave it', 'If TRIP BLOCKS flashes on the way, leave it alone']],
   14: [

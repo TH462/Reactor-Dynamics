@@ -21,7 +21,8 @@ module.exports = function (h) { return {
     ['15 MW, about 11 to 16 % power, is where Shutdown Part 2 trips the reactor.', 'the next walkthrough', '15 MW'],
     ['The inserts keep Coolant temp under about 562 °F.', 'what the inserts do, not a limit to act on', '557 °F or more, tap INSERT 4 times'],
     ['If Cooldown rate reads below −30 °F/hr here, the last inserts left Reactor power below what 15 MW of load needs.', 'the reason for the WITHDRAW action', 'below −30 °F/hr, tap WITHDRAW 5 times'],
-    ['If the load is cut faster than 5 MW/min, the steam dump becomes ready to open (ARMED) and stays that way until AUTO resets it.', 'the reason for the AUTO action', 'When its AUTO turns yellow, press it']]
+    ['If the load is cut faster than 5 MW/min, the steam dump becomes ready to open (ARMED) and stays that way until AUTO resets it.', 'the reason for the AUTO action', 'When its AUTO turns yellow, press it'],
+    ['When AUTO turns green and Holds under Steam dump reads Coolant temp, the dump is back to normal.', 'what the player sees after the press', 'When its AUTO turns yellow, press it']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
   exempt: ['Lower the load to 75 MW. The reactor follows the turbine.', 'Lower the load to 50 MW. Insert rods to cool the water.', 'Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.', 'Lower the load to 15 MW. Steady the temperature.']

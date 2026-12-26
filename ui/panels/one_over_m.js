@@ -492,6 +492,8 @@
   function place() {
     if (!win || win.hidden || !win.style || win.style.left) return;
     var col = document.querySelector('.right-col'), c = col && col.getBoundingClientRect ? col.getBoundingClientRect() : null;
+    /* the card board (ui/board_cards.js) has its keys in a panel at the right of the plant: the window stands left of that, or it covers Control rods, which the next step uses */
+    [].forEach.call(document.querySelectorAll('.cc-panel') || [], function (e) { var r = e.getBoundingClientRect(); if (c && r.width && r.left > window.innerWidth / 3 && r.left < c.left) c = { left: r.left, width: r.width }; });
     if (!c || !c.width || c.left < 380) { if (win.style.removeProperty) win.style.removeProperty('--oom-right'); return; }
     win.style.setProperty('--oom-right', Math.round(window.innerWidth - c.left + 24) + 'px');
   }
