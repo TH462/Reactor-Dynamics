@@ -4443,7 +4443,7 @@
     if (t) t.classList.remove('show');
   }
   function coachToastTick(s) {
-    var c = lessonOn() ? null : coachOf(s), t = $('coachToast');
+    var c = lessonOn() || xpOn() ? null : coachOf(s), t = $('coachToast');
     /* the Instructor's rules use the same one small notice, once per message */
     var wr = s && s.instructor && s.instructor.checklist && s.instructor.checklist.watch_notice;
     if (wr && wr.rule && wr.state === 'broken') c = { seq: 'rule:' + wr.id, line: (wr.text[ui.register] || wr.text.learning).lead + ' The Instructor tab says what to do.' };
@@ -4545,6 +4545,7 @@
     // is just a synced mirror. This survives start_follow's internal plant reset,
     // save/load restores, and anything else that broadcasts mid-transition.
     if (lessonOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.LessonView.render(s); return; }
+    if (xpOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.ExperimentView.render(s); return; }
     var cklRun = $('cklRun');
     var runningCkl = !!(s.instructor && s.instructor.checklist);
     if (!runningCkl && cklState.view === 'run') cklState.view = 'list';
@@ -5619,7 +5620,7 @@
     if (!btn) return;
     var ins = s && s.instructor || {};
     /* the instructor's one free-play predicate (#818 review); opener/scenario are UI-side state */
-    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario || lessonOn() ||
+    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario || lessonOn() || xpOn() ||
       /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */
       engSimp();
     /* hidden, it can no longer be where "hand it back to the tools" goes (#950 critic round 2) */
@@ -8117,7 +8118,7 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
-    lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    xpStop(); lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -8588,7 +8589,7 @@
   // `?mmode=` picks a category at open (dev/screenshots/gates); without it every open is the list.
   function urlMenuMode() {
     var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons|accidents)/.exec(location.search || '');
-    if (m && m[1] === 'lessons' && !flagOn('openers')) return null;   // not offered here: open the list
+    if (m && m[1] === 'lessons' && !lessonsForEngine(ui.engineKey).length && !experimentsFor(ui.engineKey).length) return null;   // not offered here: open the list
     return m ? m[1] : null;
   }
   // `mode` opens straight at a category ('walkthroughs' from the idle bar, "← All walkthroughs"
@@ -8896,10 +8897,19 @@
     } catch (e) { /* never break the menu */ }
   }
   function lessonsForEngine(key) {
-    if (!flagOn('openers') || engSimp(key)) return [];   // none on the Simplified PWR (#950 critic H2)
+    if (!flagOn('openers') || engSimp(key) || !oldLessonDoor()) return [];   // none on the Simplified PWR (#950 critic H2)
     var pid = engId(key), all = RD.LESSONS || {};
     return Object.keys(all).map(function (k) { return all[k]; }).filter(function (l) { return l.plant_id === pid; })
       .sort(function (a, b) { return a.number - b.number; });
+  }
+  /* THE LESSONS ON OFFER are the experiments (scenarios/experiment_*.js), and only on the card board they are written for (owner, 2026-12-25: "Hide the lessons
+   * in 1.12 until we perfect them in the new diagram."). The old one opens by `?lesson1=1` alone: its gates play it there. */
+  function oldLessonDoor() { return /[?&]lesson1=1(?=&|$)/.test(location.search || ''); }
+  function cardBoardOn() { return !!(RD.BoardCards && RD.BoardCards.state().on); }
+  function experimentsFor(key) {
+    if (!flagOn('openers') || engSimp(key) || !cardBoardOn() || !RD.ExperimentView) return [];
+    var pid = engId(key), all = RD.EXPERIMENTS || {};
+    return Object.keys(all).map(function (k) { return all[k]; }).filter(function (x) { return x.plant_id === pid; }).sort(function (a, b) { return a.number - b.number; });
   }
   // The legs in chain order: the pool's first leg, then each `next` (pwr2's round trip; the loop
   // back to the first leg ends it). A pool without `next` pointers is taken in list order.
@@ -8927,7 +8937,7 @@
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short warm-ups.' : 'Step-by-step guides, such as a full startup from cold.' });
-    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short lessons you answer by clicking the plant itself.' });
+    if (lessonsForEngine(msel.engine).length || experimentsFor(msel.engine).length) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short experiments: make a guess, try it on the plant, and see why.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -8988,7 +8998,8 @@
     var el = $('mpStart'); if (!el) return;
     var h = '', a = readAutosave();
     /* while a lesson runs, Continue is the lesson: the autosave holds another plant, and the lesson is never saved */
-    if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
+    if (xpOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.ExperimentView.title()) + '</button></div>';
+    else if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
     else if (a) {
       h += '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mcontinue="1">▶ Continue — ' +
         mesc(autosaveLabel(a)) + ', saved ' + mesc(agoText(a.savedAt)) + '</button></div>';
@@ -9000,7 +9011,11 @@
   }
   /* The Lessons pane: RD.LESSONS for this plant, in order (scenarios/lesson_*.js). */
   function mpLessons() {
-    var all = lessonsForEngine(msel.engine), doneL = progress().completed_openers || [];
+    var all = lessonsForEngine(msel.engine), doneL = progress().completed_openers || [], xs = experimentsFor(msel.engine);
+    if (xs.length) return xs.map(function (l) {
+      return '<div class="wt-row"><div class="wt-main"><div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + mesc(l.title) + '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
+        '<div class="wt-desc">' + mesc(l.desc) + '</div></div><button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
+    }).join('');
     if (!all.length) return '<div class="m-note">More lessons are on the way.</div>';
     return all.map(function (l) {
       return '<div class="wt-row"><div class="wt-main">' +
@@ -9010,6 +9025,35 @@
         (kept(l.id) ? '<button class="btn" data-mlesson-go="' + mesc(l.id) + '">▶ Go on from step ' + (lessonKept.runner.n + 1) + '</button>' : '') +
         '<button class="btn" data-mlesson="' + mesc(l.id) + '">' + (kept(l.id) ? 'Start again' : '▶ Start') + '</button></div>';
     }).join('');
+  }
+  /* AN EXPERIMENT (ui/experiment_view.js draws it on the Instructor tab). It takes nothing from the page. It ends with its plant (rebuildPlantUI), or when a
+   * walkthrough takes the tab. The autosave carries its place, so Continue after a reload goes on with it. */
+  function xpOn() { return !!(RD.ExperimentView && RD.ExperimentView.active()); }
+  function startExperiment(id, saved) {
+    var def = (RD.EXPERIMENTS || {})[id]; if (!def) return;
+    xpStop(); lessonDrop();
+    if (!saved) { switchEngine(msel.engine || ui.engineKey, def.initial_state); diagReset('scenario', { scenario_id: id }); }
+    resetInstrFlow();
+    RD.ExperimentView.start(def, {
+      conv: conv, unit: unit, running: function () { return !!service.running; },
+      met: function () { if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 }); },   // what it asked for has settled: 1x while the player reads
+      done: function () {
+        var co = progress().completed_openers || [];
+        if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
+        TEL.lessonComplete(id);
+      },
+      again: function () { msel.engine = ui.engineKey; startExperiment(id); },
+      leave: function () { xpStop(); if (latest) render(latest); }
+    }, saved);
+    setFocus('instructor', true);
+    resumeSim();
+    if (latest) render(latest);
+  }
+  function xpStop() {
+    if (!xpOn()) return;
+    TEL.missionAbandon(RD.ExperimentView.id(), RD.ExperimentView.stepIndex());
+    RD.ExperimentView.stop();
+    lastInstrMsg = null; msgHold.shown = null; showIdleInstructor();
   }
   /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
    * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
@@ -9417,7 +9461,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
-    lessonDrop();
+    xpStop(); lessonDrop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -9759,7 +9803,7 @@
     /* THE FREE-PLAY DEBRIEF IS LIVE TOO (#818): its readings and lines update in place, and the
      * welcome it replaces is not a message. Measured in headless Chromium: without this the
      * welcome text was folded into the log above the debrief. */
-    if (cur.querySelector('.coach, .start-list, .lsn-pane')) { instrLog.key = null; instrLog.html = ''; return; }
+    if (cur.querySelector('.coach, .start-list, .lsn-pane, .xp-pane')) { instrLog.key = null; instrLog.html = ''; return; }
     var first = (cur.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
     if (!first) return;
     if (first === instrLog.key) { instrLog.html = cur.innerHTML; return; }  // same message, live
@@ -11920,7 +11964,7 @@
         if (mission) {
           var op = mission.openerBeat && RD.OPENERS && RD.OPENERS[mission.id];
           var beat = op ? Math.max(0, op.beats.map(function (b) { return b.id; }).indexOf(mission.openerBeat)) :
-            RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;
+            RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : RD.ExperimentView && RD.ExperimentView.id() === mission.id ? RD.ExperimentView.stepIndex() : 0;
           ev('mission_abandon', { id: mission.id, seconds: since(mission.at), beat: beat });
         }
         // A walkthrough still running when the tab goes away never sees another tick, so
@@ -12042,7 +12086,7 @@
    * are not scenarios here; their check-offs are the trigger. */
   function nudgeHeld() {
     var ins = latest && latest.instructor;
-    return lessonOn() || !!(ins && ins.scenario_id && !ins.level_complete);
+    return lessonOn() || xpOn() || !!(ins && ins.scenario_id && !ins.level_complete);
   }
   function nudgeTrigger(why) {
     if (nudge.el || nudgeOff() || nudgeHeld()) return;
@@ -13390,7 +13434,7 @@
         return;
       }
       var mo = e.target.closest('[data-mlesson]');
-      if (mo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mo.getAttribute('data-mlesson')); return; }
+      if (mo) { menuCta('start_opener'); closeMissionSelect(); var mid = mo.getAttribute('data-mlesson'); if ((RD.EXPERIMENTS || {})[mid]) startExperiment(mid); else startLesson(mid); return; }
       if (e.target.closest('[data-mcta]')) menuCta(e.target.closest('[data-mcta]').getAttribute('data-mcta'));
       // Reset lives here because reset is "restart what the session bar describes"
       // (#443, spec §9) — and it is a two-press arm rather than a browser confirm(),
@@ -14626,6 +14670,7 @@
   }
 
   function rebuildPlantUI() {
+    xpStop();   /* another plant */
     lessonKept = null;
     lessonStop();   /* another plant: the lesson was about the one that is gone */
     lessonMark(null);
@@ -14786,6 +14831,7 @@
         v: 1, savedAt: Date.now(), release: window.RD_RELEASE || '', engine: ui.engineKey,
         initState: ui.initState, mode: typeof pm === 'number' ? Math.round(pm) : null,
         walkthrough: ck && !ck.complete ? { id: ck.procedure_id, step: ck.idx } : null,
+        experiment: xpOn() && !RD.ExperimentView.runner().over() ? RD.ExperimentView.save() : null,
         snapshot: snap,
       }));
       if (bootUntouched) bootWrote = true;
@@ -14822,8 +14868,11 @@
       var pr = procsFor(a.engine).filter(function (x) { return x.id === a.walkthrough.id; })[0];
       if (pr) return legName(a.engine, pr) + ', step ' + (a.walkthrough.step + 1);
     }
+    if (savedXp(a)) return savedXp(a).title;
     return 'Free Play, ' + (MODE_NAMES[a.mode] || 'your plant');
   }
+  /* the experiment a save was made in, if this page offers it */
+  function savedXp(a) { return a.experiment && experimentsFor(a.engine).filter(function (x) { return x.id === a.experiment.id; })[0] || null; }
   function continueAutosave() {
     var a = readAutosave(); if (!a) { renderMissionSelect(); return; }
     var err = applySave(a.snapshot);
@@ -14833,6 +14882,7 @@
       return;
     }
     closeMissionSelect();
+    if (savedXp(a)) startExperiment(a.experiment.id, a.experiment);
     showToast('Restored — ' + autosaveLabel(a));
   }
 

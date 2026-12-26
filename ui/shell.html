@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="shell.css">
   <link rel="stylesheet" href="warp_frame.css">
   <link rel="stylesheet" href="lesson_view.css">
+  <link rel="stylesheet" href="experiment_view.css">
   <link rel="stylesheet" href="diagram/board/pwr_board.css">
   <link rel="stylesheet" href="phone_view.css">
   <link rel="stylesheet" href="board_cards.css">
@@ -932,6 +933,7 @@
   <!-- M6 scenarios (authored content — each registers into RD.SCENARIOS) -->
   <script src="../scenarios/opener_pwr2_hfp.js"></script>
   <script src="../scenarios/lesson_shut_down.js"></script>
+  <script src="../scenarios/experiment_load.js"></script>
   <script src="../scenarios/start_tmi2.js"></script>
   <script src="../scenarios/start_davis_besse.js"></script>
   <script src="../scenarios/start_sbloca.js"></script>
@@ -981,6 +983,8 @@
   <script src="event_stream.js"></script>   <!-- RD.Events: the sequence-of-events stream (#437) -->
   <script src="lesson_runner.js"></script>  <!-- RD.LessonRunner: a lesson's rules, no DOM -->
   <script src="lesson_view.js"></script>    <!-- RD.LessonView: its line, its outlines, its list -->
+  <script src="experiment_runner.js"></script>  <!-- RD.ExperimentRunner: an experiment's rules, no DOM -->
+  <script src="experiment_view.js"></script>    <!-- RD.ExperimentView: its text on the Instructor tab -->
   <script src="sound.js"></script>          <!-- RD.Sound: control room sound, behind the `sound` flag -->
   <!-- LATE FILES (#935): not loaded here. A browser ignores a link with this rel; lateLoad() in app.js reads the address
        when the manual or an About page is first opened. They are links so site/build_site.js stamps and checks the address
