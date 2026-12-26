@@ -35,6 +35,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Refusals and the charging, letdown and seal injection rows follow the Units setting** (#840 F8).
 - **Declared: the low pressurizer pressure trip stays armed below 8 % power** (#842, `DESIGN_COMPANION.md` 8.64). No plant change.
 - **A walkthrough restarted with `start_follow` gets the plant's normal automatic controls** (#905), as `start_checklist` does.
+- **COOLDOWN RATE reads 0 °F/hr on a steady plant** instead of flickering between -1 and +1 (#923). Rates of 4 °F/hr (2.2 °C/hr) and more show as before.
 
 ## [1.12.0-rc3] — 2026-12-26
 

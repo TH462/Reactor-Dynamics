@@ -1984,7 +1984,10 @@
     bdRhrCooldownRate: function (s) {
       var v = IN(s).tavg_rate;
       if (v == null) return { text: '—', unit: '' };
-      return { text: dTd(v), unit: uStr('tempd', 'F') + '/hr' };
+      /* UNDER 4 °F/hr IT READS 0 (#923): that is the gauge's own wander on a plant holding steady (MEASURED full stack, 1x and
+       * 60x, 5 to 100 % power, Hot Standby, on RHR: within 3.98). It flickered -1 / 0 / 1 all the way through a steady run. The
+       * alarms and the walkthrough grade the channel itself, at 27 and more. */
+      return { text: dTd(Math.abs(v) < 4 / 1.8 ? 0 : v), unit: uStr('tempd', 'F') + '/hr' };
     },
     /* Boron chemistry — a LIVE CONTINUOUS READING since 2026-09-11 *(OWNER RULING,
      * 2026-09-10, option B, #698)*, where it used to print the lab's grab-sample result

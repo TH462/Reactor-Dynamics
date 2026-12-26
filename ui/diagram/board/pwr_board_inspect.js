@@ -741,8 +741,8 @@
       'heatup alarms watch — they annunciate at 100 °F/hr in either direction, and the working limit you ' +
       'are taught to hold is 90 °F/hr. It is a measured trend, not a calculation: it differentiates ' +
       'indicated average coolant temperature and damps the result, so it lags a change by the better part ' +
-      'of a minute and wanders a couple of degrees per hour either side of zero on a plant that is holding ' +
-      'steady. Read the direction and the magnitude, not the last digit.', RX, '2.7.3'),
+      'of a minute. It reads 0 below 4 °F/hr, because the gauge wanders that much on a plant that is ' +
+      'holding steady. Read the direction and the magnitude, not the last digit.', RX, '2.7.3'),
 
     // -------------------------------------------------- steam generator and feed
     steamGenerator: e('Steam Generator',

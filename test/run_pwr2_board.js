@@ -550,6 +550,9 @@ function runSuite(quietRec) {
     coldCol('bdTrefDev', 5, coldRef) === '#9fb3c4' &&
     coldCol('imsgteavgid', 1, lowFlow) === '#ff6a4d' && coldCol('bdTrefDev', 1, coldRef) !== '#9fb3c4',
     JSON.stringify([coldCol('imsgteavgid', 5, lowFlow), coldCol('bdTrefDev', 5, coldRef), coldCol('imsgteavgid', 1, lowFlow), coldCol('bdTrefDev', 1, coldRef)]));
+  /* #923: the gauge's own wander is not a rate. degF/hr in, text out; the last is a real slow cooldown */
+  var rateTxt = [0.9, -1.4, 3.9, -3.9, 4.1, -30].map(function (f) { var v = D.valueFor({ id: 'bdRhrCooldownRate' }, { instruments: { tavg_rate: f / 1.8 } }); return v.text + v.unit; }).join(' ');
+  q('COOLDOWN RATE reads 0 inside its own 4 degF/hr wander and the rate itself outside it (#923)', rateTxt === '0F/hr 0F/hr 0F/hr 0F/hr 4F/hr -30F/hr' || rateTxt === '0°F/hr 0°F/hr 0°F/hr 0°F/hr 4°F/hr -30°F/hr', rateTxt);
   /* #904 (OWNER RULING 2026-12-13, option 1; and "Do the startup rate color"): the boron status
    * word and the startup-rate readout against the board's "reactor shut down" test — source range
    * live AND control bank on the bottom, the two indications that arm HI FLUX AT SHUTDOWN. The
