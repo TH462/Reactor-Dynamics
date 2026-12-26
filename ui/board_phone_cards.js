@@ -147,16 +147,21 @@
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function toggle(p) { if (sheet === p) close(); else open(p); }
   function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead'); } }
-  function close() { if (!sheet) return; shut(); fit(); }
+  function close() { if (!sheet) return; shut(); fit(); if (A) { A.guide(); A.el.slot.scrollTop = 0; opened(); } }
+  function opened() { asks = null; }   // the tab stands at its top again: what a step asks for is brought into sight anew
   function open(p) {
     shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
-    if (p === 'instructor' && h) h.selectTab('instructor'); if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
+    A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; } if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
   }
+  /* THE INSTRUCTOR'S CARD OPENS AT ITS TOP, and so does each new step, result or report in it: it came up at "More", its goal and actions out of sight (play-test 2026-12-26). A step that comes while a finger is down waits for it. */
+  var told = '', fresh = false;
+  function cardTop() { [].forEach.call(document.querySelectorAll('.instr-body, .instr-body *'), function (e) { if (e.scrollTop) e.scrollTop = 0; }); }
+  function news(s) { var i = s.instructor || {}, c = i.checklist, k = [c ? c.procedure_id + c.step_index + !!c.complete + !!c.trip_notice : '', i.coach ? i.coach.seq : ''].join('|'); if (k !== told) { told = k; fresh = true; } if (fresh && !busy()) { fresh = false; if (sheet === 'instructor') cardTop(); } }
   function mark() { [['alarms', el.alarms], ['chart', el.chart], ['instructor', el.line], ['menu', el.menu], ['speed', el.speed]].forEach(function (q) { if (q[1]) { q[1].classList.toggle('bp-on', sheet === q[0]); q[1].setAttribute('aria-expanded', sheet === q[0] ? 'true' : 'false'); } }); }
 
   function state() {
     if (!on || !A) return; var b = $('playBtn'), run = b && !b.classList.contains('paused'), h = RD.PhoneView.hook(); put(el.play, run ? '\u275a\u275a' : '\u25b6'); el.play.classList.toggle('bp-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
-    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text); el.note.className = 'bp-note' + (c.cls || ''); }
+    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(' of plant time pass', ' pass')); el.note.className = 'bp-note' + (c.cls || ''); }
   }
   function step() {   // the open walkthrough step, as the Instructor card has it
     var k = document.querySelector('.wt-continue') || document.querySelector('.wt-rewind'), s = k && k.closest('.ckl-step'); return s ? { s: s, go: document.querySelector('.wt-continue'), back: document.querySelector('.wt-rewind') } : null;
@@ -180,7 +185,7 @@
   }
   function tick(s, todo) {
     bring();
-    if (!on || !A) return; state();
+    if (!on || !A) return; state(); news(s);
     el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });
     put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('bp-act', n > 0); el.alarms.classList.toggle('bp-crit', crit); el.alarms.classList.toggle('bp-new', fresh);
@@ -188,7 +193,7 @@
     if (w) {
       var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'); put(el.lt, end ? (ck.damaged ? 'Walkthrough ended' : 'Walkthrough complete') : ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total : 'Step'); put(el.lx, end ? 'Tap here for the result and the next one.' : line(w.s, t));
       el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
-    } else { var m = off ? ['Reactor tripped', A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
+    } else { var co = (s.instructor || {}).coach, m = off ? ['Reactor tripped', co && co.next && document.querySelector('#instrCurrent .coach') ? co.next.brief : A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
     el.line.classList.toggle('bp-warn', !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && off);   // the colour rule: red for a trip
   }
   function line(s, t) { return (t || s).textContent.replace(/\s+/g, ' ').trim().slice(0, 160); }
@@ -210,5 +215,5 @@
     document.addEventListener('focusin', function () { if (on) setTimeout(lift, 250); }); document.addEventListener('focusout', function () { if (on) setTimeout(function () { if (!typing()) window.scrollTo(0, 0); lift(); check(); }, 60); });
     ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); } });
   }
-  RD.BoardPhone = { asked: asked, active: function () { return on; }, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
+  RD.BoardPhone = { asked: asked, active: function () { return on; }, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
 })();

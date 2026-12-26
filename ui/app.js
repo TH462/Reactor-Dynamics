@@ -11350,8 +11350,11 @@
     // running frame and the veil that says PAUSED never appears — which is the only
     // cue, when the modal closes, that the plant is stopped and waiting for ▶.
     if (wasRunning) { latest = service.assembleSnapshot(); render(latest); }
-    $(id).hidden = false;
+    $(id).hidden = false; windowTop(id);
   }
+  /* a window, or a page of the Main Menu, opens at its top: Walkthroughs came up where Scenarios had been scrolled to, its two warm-ups out of sight (play-test 2026-12-26). `keep`: the list of the
+   * categories itself stays where it is, the player has just pressed in it */
+  function windowTop(id, keep) { [$(id)].concat([].slice.call($(id).querySelectorAll('*'))).forEach(function (e) { if (e.scrollTop && !(keep && e.id === 'mpModes')) e.scrollTop = 0; }); }
   /* Closing releases THIS hold, and resumes only if no other hold is left
    * *(OWNER DIRECTIVE, 2026-08-11: "Sim should start running not paused.")*.
    *
@@ -13499,7 +13502,7 @@
       if (mm) {
         msel.mode = mm.getAttribute('data-mmode');
         if (/^(free|walkthroughs|lessons)$/.test(msel.mode)) menuCta('menu_' + msel.mode);
-        renderMissionSelect(); return;
+        renderMissionSelect(); windowTop('missionOverlay', true); return;   // each page of the menu opens at its top
       }
       var ir = e.target.closest('[data-minit]');
       if (ir) { msel.init = ir.getAttribute('data-minit'); renderMissionSelect(); return; }

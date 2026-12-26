@@ -392,7 +392,7 @@
     new MutationObserver(function (L) { if (!queued && L.some(function (m) { return /glow|hl-|bd-key/.test((m.oldValue || '') + m.target.getAttribute('class')); })) { queued = true; requestAnimationFrame(function () { queued = false; guide(); }); } }).observe(stage, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     /* today's board writes this box's unit in its caption, which the panel does not show: a pressure, or by hand the valve's opening */
     el.advU = mk('span', 'bd-num-unit'); var fr = tile('bdAdvSp').querySelector('.bd-num-frame'); fr.insertBefore(el.advU, fr.querySelector('.bd-num-steps'));
-    split(); leads(); var k0 = keep0; keep0 = null; if (PH()) PH().mounted({ el: el, homes: homeOf, acts: acts, ctrlOf: ctrlOf, show: show, src: src, tabs: TABS, word: nm, ctx: ctx }); show(k0);
+    split(); leads(); var k0 = keep0; keep0 = null; if (PH()) PH().mounted({ el: el, homes: homeOf, acts: acts, ctrlOf: ctrlOf, show: show, guide: guide, src: src, tabs: TABS, word: nm, ctx: ctx }); show(k0);
   }
   /* the reactor's drawing in two layers by who controls them, each able to step back alone. The drawing keeps its parts and their order: runs of neighbours get a common parent */
   function split() {
@@ -571,6 +571,8 @@
     Object.keys(TABS).forEach(function (i) { var sel = i === page; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open || i === pinned); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); el.tabs[i].tabIndex = sel ? 0 : -1; if (sel) el.slot.setAttribute('aria-labelledby', el.tabs[i].id); });
     if (mark) [].concat([].slice.call(el.bodies[again ? pinned : page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
     el.slot.appendChild(el.bodies[page]); if (pinned) el.slot2.appendChild(el.bodies[pinned]); lend(shown('emergency'));
+    /* A TAB OPENS AT ITS TOP (play-test 2026-12-26: Primary opened at Relief, where Reactor had been left, its heaters and spray out of sight). What a walkthrough asks for is then brought into sight by the phone's bring() */
+    (again ? el.slot2 : el.slot).scrollTop = 0; if (PH()) PH().opened();
     if (el.pinKey) { el.pinKey.hidden = !open; if (open) { el.pinKey.title = 'Keep ' + TABS[open] + ' open beside another tab. The plant is drawn smaller while two are open.'; el.pinKey.setAttribute('aria-label', 'Keep ' + TABS[open] + ' open beside another tab'); } }
     if (again && !mark) { el.panel2.classList.remove('cc-flash'); void el.panel2.offsetWidth; el.panel2.classList.add('cc-flash'); }
     var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
@@ -582,7 +584,7 @@
     GLOW.forEach(function (c) { [].forEach.call(el.stage.querySelectorAll('.' + c), function (h) {
       var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id;
       if (TAGS[id]) lit[id] = 1;
-      var g = homeAt(id); if (!PARTS[g] || g === page || g === pinned || (t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press') && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
+      var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!PARTS[g] || !hid && (g === page || g === pinned || (t.closest('.cc-slot'))) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press') && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); }); });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags(); dim();
@@ -614,8 +616,6 @@
     var F = s.instruments || {}, P = F.power_range; if (!el.pin || typeof P !== 'number' || !isFinite(P)) return; if (P < 5) el.low = true; else if (P > 6 || el.low === undefined) el.low = false;
     var L = el.low, src = !!F.sr_energized; [['imrzl4b7g9m', !L], ['imro6qutiht', L && src], ['imro6rctcgm', L && !src], ['bdTrefDev', !L], ['imro6qsncb9', L]].forEach(function (a) { var e = (el.swap ? el.swap[a[0]] : el.pin.querySelector('[data-rd="' + a[0] + '"]')).parentNode; if (e.hidden === a[1]) e.hidden = !a[1]; });
   }
-  function tick(s) {
-    if (!on || !el || !s) return; slots(s); going(s);
   /* LOAD ON ITS WAY (play-test 2026-12-26: 96 typed, the output still read 100 eight seconds later, and it looked dead). By each Load box: what the output is now (on the desktop it stands before the box) and how fast it goes, only while the ramp
    * is short of the figure in the box. The place is kept, so nothing moves when it comes and goes. */
   function going(s) {
@@ -623,6 +623,8 @@
     if (!el.going.length) [].forEach.call(document.querySelectorAll('.cc-panel [data-item="imro8rmka2y"], .cc-store [data-item="imro8rmka2y"]'), function (b) { el.going.push(b.closest('.cc-row').appendChild(mk('span', 'cc-going'))); });
     el.going.forEach(function (e) { put(e, t); });
   }
+  function tick(s) {
+    if (!on || !el || !s) return; slots(s); going(s);
     building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
