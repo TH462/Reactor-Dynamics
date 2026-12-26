@@ -933,7 +933,7 @@ var BASELINES = {
    * time (no `lanes`): 13 shards already hold 12 two-lane runners, and more of them put the worst shard at 2,117 s (four parts) or 2,243 s (six) against the limit of 1,890. */
   /* EIGHT PARTS, MEASURED 2026-12-23 (review of the page version): every mistake case on seeds 42 and 123, asked through the shipped layer: 38 checks of part A, 254 runs dealt by
    * index % 8, 2 partition checks in every part. */
-  'run_instructor_rules_a.js': { code: 0, score: '59passed 0failed', secs: 1250 },   /* parts a to i +1 each MEASURED 2026-12-24: Raise Power's forgotten load (two cases) and boron typed too high, both seeds, and a red run without each rule; j to p re-run, still 18 */   /* 2026-12-24: sixteen parts, not eight (CI run 51548500233: a part took up to 2474 s and timed its shard out) */   /* 57 -> 59 MEASURED 2026-12-24 (lane/rc1): the merged raise and heat-up cases */
+  'run_instructor_rules_a.js': { code: 0, score: '58passed 0failed', secs: 1250 },   /* 59 -> 58 MEASURED 2026-12-26: the note sentences the rules replaced are gone, and their check. parts a to i +1 each MEASURED 2026-12-24: Raise Power's forgotten load (two cases) and boron typed too high, both seeds, and a red run without each rule; j to p re-run, still 18 */   /* 2026-12-24: sixteen parts, not eight (CI run 51548500233: a part took up to 2474 s and timed its shard out) */   /* 57 -> 59 MEASURED 2026-12-24 (lane/rc1): the merged raise and heat-up cases */
   'run_instructor_rules_b.js': { code: 0, score: '19passed 0failed', secs: 1250 },
   'run_instructor_rules_c.js': { code: 0, score: '19passed 0failed', secs: 1250 },
   'run_instructor_rules_d.js': { code: 0, score: '19passed 0failed', secs: 1250 },
