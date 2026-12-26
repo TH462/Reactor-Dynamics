@@ -515,13 +515,13 @@
     { t: 'If the water is below 575 °F, hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: [{ p: 'tavg_c', op: '<', v: 301.389, off: 302.5 }, { p: 'control_bank_steps', op: '<', v: 616.5 }], line: 'The water went below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.' }, HP_IN(rows)]; }
   /* the next number is the player's own box less the dose (newcomer, 2026-12-26: "If it reads 845" beside a box that read 850) */
   function HP_DOSE(rows, by) { return { t: 'Lower Boron target by ' + by + ' ppm. Type the number and press Enter.', t_num: 'Type {num} in Boron target and press Enter. That is ' + by + ' ppm lower.', num: { p: 'boron_target_ppm', from: 0, plus: -by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows }; }
-  function HP_GAP(rows, by) { return { t: 'Boron target is over 50 ppm from Boron on the diagram. Type that reading minus ' + by + ' and press Enter.', rows: rows, fix: true, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'Boron target over 50 ppm off: type Boron on the diagram minus ' + by + ' and press Enter.' }; }
+  function HP_GAP(rows, by) { return { t: 'Boron target is over 50 ppm from "In the coolant". Type that reading minus ' + by + ' and press Enter.', rows: rows, fix: true, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'Boron target is over 50 ppm off. Type "In the coolant" minus ' + by + ' and press Enter.' }; }
   /* the water is cold with the rods near the top: no rod can warm it, so the temperature check stands down and the next dilution does it */
   /* step 3 asks for WITHDRAW, so its check stands down only when the rods are all the way out and the water no longer warms. HP_TOP did it at step 617 under a held button (play-test and MEASURED 2026-12-26: an hour late, Continue lit at 568 °F, "Skipped"). `<=`: at the peak the rate reads exactly 0 for 10 minutes, and `<` held "Hold WITHDRAW" up 14 minutes with nothing left to pull (critic, MEASURED) */
   var HP_OUT = { p: 'control_bank_steps', op: '>=', v: 626.5, and: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'tavg_rate_ind_c_per_hr', op: '<=', v: 0 }], live: true, label: 'the rods are all the way out, so the boron has to warm the water' };
   var HP_TOP = { p: 'control_bank_steps', op: '>=', v: 616.5, and: [{ p: 'tavg_c', op: '<', v: 301.389 }], live: true, label: 'the rods are near the top of their travel, so the boron has to warm the water' };
   var HP_WIDE = { p: 'governor_valve_pct', op: '>=', v: 99, label: 'Governor is at 100 % and Output is short of 100 MW: the water is too cool. The dilution brings it back.' };
-  function RP_LETDOWN(rows) { return { t: 'Letdown reads ISOLATED with Pressurizer level above 20 %. Inventory tab: press OPEN under Letdown.', line: 'Letdown reads ISOLATED, level above 20 %. Inventory tab: press OPEN.', rows: rows, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
+  function RP_LETDOWN(rows) { return { t: 'Inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown.', line: 'Inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
   /* the way on for a player who waits for hours (review of 1.12.0-rc1, 2026-12-24): xenon cools the water, the rods reach the top and the card would go on asking for WITHDRAW. With the rods near the top and GOVERNOR at 100 % the OUTPUT
    * checks of Raise Power 3 stand down, step 4's does the same, and step 5 has the boron for this plant. `kept`: a tick already there stays while OUTPUT only sags with the steam valves wide open */
   var RP_TOP = { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 80 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor is at 100 % and Output is short: the water is too cool. Step 5 warms it' };
@@ -1831,7 +1831,8 @@
         { text: 'Confirm the plant is in Mode 3, Hot Standby.',
           do: [{ t: 'Check Coolant temp reads 544 to 549 °F.', rows: [0] },
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
-               { t: 'Check Coolant flow reads about 100 %. Reactor tab: check Startup rate reads 0.00.', rows: [2, 3] },
+               { t: 'Primary tab: check Coolant flow reads about 100 %.', rows: [2] },   /* on the phone it stands on this tab only */
+               { t: 'Reactor tab: check Startup rate reads 0.00.', rows: [3] },
                { t: 'Check Shutdown rods read 627 of 627. Inventory tab: check AUTO is lit under Safety injection.', rows: [4, 5], line: 'Check Shutdown rods read 627. Inventory tab: AUTO lit under Safety injection.' }],
           alarm: 'Expect the Turbine Trip / Low Steam Demand alarm.',
         aim: 'The startup needs a plant that is hot, at pressure and shut down.',
@@ -1966,7 +1967,7 @@
          * heatup hands over 938 ppm and DILUTES. */
         { tab: 'Reactor', text: 'Set boron to 920 ppm.',
           do: [{ t: 'Type 920 in Boron target and press Enter.', rows: [0], until: { p: 'boron_target_ppm', op: '~', v: 920, tol: 0.5 } },
-               { t: 'Wait for Boron on the diagram to read 910 to 930 ppm and Boron target to read HOLD.', rows: [1, 2] }],
+               { t: 'Wait for "In the coolant" to read 910 to 930 ppm and Boron target to read HOLD.', rows: [1, 2] }],
         why: 'At 920 ppm the reactor goes critical near rod position 492 of 627, with plenty of rod still above the core to shut it down. With less boron to absorb neutrons, it would go critical while the rods are still deep in the core. Boron works slowly and sets the starting point, while rods work fast and do the fine adjusting. Real crews never use boron and rods at once to strengthen the reaction, so the rods stay still while boron changes.',
           aim: 'Boron decides how far out the rods are when the reactor goes critical, the point where the chain reaction keeps itself going.',
           note: 'If you came from Startup Part 1, this lowers boron from 938 ppm and takes about 35 plant-minutes. If you started from the menu, it raises boron from 719 ppm and takes about 70.',   /* MEASURED 2026-12-10, routes harness: chain 34.3-34.6 plant-min (six seeds), menu 70.0-70.2 */
@@ -4255,10 +4256,10 @@
          * version of the walkthrough steps you showed me. We should do as you suggest for both desktop and phone versions". The rows, their order
          * and every threshold are the old ones; the rows carry no `ask`, because the numbered actions are the only place an action is written. */
         { tab: 'Reactor', text: 'Start adding boron before you lower the load.',
-          do: [{ t: 'Type 680 in Boron target, or Boron on the diagram plus 30 if more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
+          do: [{ t: 'Type 680 in Boron target, or "In the coolant" plus 30 if more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
         why: 'Lowering power is the reverse of raising it. As the fuel and the water cool, the reaction gets stronger, so something has to hold it back. Boron does part of that, and the rods do the rest.',
           aim: 'Lowering power strengthens the reaction. Boron holds it back but takes time to act, so it starts first.',
-          control: 'Boron control', target: 'Boron target 680 ppm, or Boron on the diagram plus 30 ppm at 650 or more',
+          control: 'Boron control', target: 'Boron target 680 ppm, or the boron in the coolant plus 30 ppm at 650 or more',
           /* MEASURED (#753, full stack from this leg's own initial condition): boration runs at a flat
            * 3.00 ppm/min, so 612 ppm to 680 is about 23 plant-minutes, not "about half" of a plant-hour. Same
            * measurement as the cooldown leg's step 1; see the note there for why boration does not
@@ -4286,7 +4287,7 @@
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 680 }, p: 'boron_target_descent_err_ppm', op: '<', v: 0.5, exact: true, num: true,
                    hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'],
                    tick: 'Boron target set',
-                   label: 'Boron target reads 680 ppm, or Boron on the diagram plus 30 ppm at 650 or more' }],
+                   label: 'Boron target reads 680 ppm, or the boron in the coolant plus 30 ppm at 650 or more' }],
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
         /* ================= TWO STEPS, BECAUSE THE ORDER IS THE LESSON (#736) ==================
          * *(OWNER, #724 item 18: "this step has yuou put rods in after lowering turbine output to
@@ -4595,11 +4596,11 @@
                    keep: true, tick: 'Load rate 2 MW/min or less',
                    label: 'Load rate 2 MW/min or less' }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
-        { tab: 'Inventory', text: 'Lower the load to 15 MW. Steady the temperature.',
+        { text: 'Lower the load to 15 MW. Steady the temperature.',
           do: [{ t: 'Type 15 in Load and press Enter. Leave Load rate at 2.', rows: [0, 7], until: { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 } },
                { t: 'Follow the rules below until Output is steady near 15 MW and Coolant temp reads below 557 °F.', line: 'Wait until Output is steady near 15 MW and Coolant temp reads below 557 °F.', rows: [0, 1, 2] },
                { t: 'If Coolant temp reads 557 °F or more, tap INSERT 4 times.', n: -4, rows: [0, 1, 2], when: [{ p: 'tavg_c', op: '>=', v: 291.39 }, { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 }], line: 'Coolant temp is 557 °F or more. Tap INSERT 4 times, then wait a plant-minute.' },
-               { t: 'If Cooldown rate reads below −30 °F/hr, tap WITHDRAW 5 times.', n: 5, rows: [3, 5], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, line: 'Cooldown rate is below −30 °F/hr. Tap WITHDRAW 5 times, then wait a plant-minute.' },
+               { t: 'Inventory tab: if Cooldown rate reads below −30 °F/hr, tap WITHDRAW 5 times.', n: 5, rows: [3, 5], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, line: 'Inventory tab: Cooldown rate below −30 °F/hr. Tap WITHDRAW 5 times, wait a plant-minute.' },
                { t: 'If Coolant temp reads below 547 °F, tap WITHDRAW 5 times.', n: 5, rows: [4], when: { p: 'tavg_c', op: '<', v: 285.83 }, line: 'Coolant temp is below 547 °F. Tap WITHDRAW 5 times, then wait a plant-minute.' },
                { t: 'Wait a plant-minute, then read it again.', wait_s: 60, rows: [0, 1, 2, 3, 4, 5], pace: true },
                /* a player who left the clock running after step 4: xenon grows for hours after a load cut, the rods run out at 627 and the water falls to 496 °F (MEASURED 2026-12-24) */
@@ -5012,7 +5013,7 @@
          * 1× then 5×). Record: the step file's Notes, "Bring-down record — 2026-09-25". */
         { tab: 'Reactor', text: 'Add the boron a cold reactor needs before any cooling starts.',
           do: [{ t: 'Type 938 in Boron target and press Enter.', rows: [0, 1], until: { p: 'boron_target_ppm', op: '~', v: 938, tol: 0.5 } },
-               { t: 'Wait for Boron on the diagram to read 880 ppm or more before you start to cool.', rows: [1] }],
+               { t: 'Wait for "In the coolant" to read 880 ppm or more before you start to cool.', rows: [1] }],
           alarm: 'The Condenser Hotwell Level High alarm is normal here.',
         why: 'Cold water strengthens the chain reaction. A reactor that is safely shut down while hot needs more boron to stay shut down when cold: 938 ppm at 122 °F. The boron goes in before the water cools.',
           aim: 'Cold water makes the chain reaction easier, so the boron goes in first.',
@@ -5594,8 +5595,8 @@
                { t: 'Leave the spray on until Primary pressure reads below 330 psi.', rows: [1] },
                { t: 'Primary tab: when Primary pressure reads 315 to 330 psi, press OFF under Spray.', rows: [2] },
                { t: 'Wait for Coolant temp to read below 199 °F.', rows: [3] },
-               { t: 'If Cooldown rate reads above −50 °F/hr (for example −20), raise Cooler flow by 3.', n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'Cooldown rate above −50 °F/hr: raise Cooler flow by 3, wait 10 plant-minutes.' },
-               { t: 'If Cooldown rate reads below −90 °F/hr, lower Cooler flow by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'Cooldown rate below −90 °F/hr: lower Cooler flow by 3, wait 10 plant-minutes.' },
+               { t: 'If Cooldown rate reads above −50 °F/hr (for example −20), raise Cooler flow by 3.', n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'Inventory tab: Cooldown rate above −50 °F/hr. Raise Cooler flow by 3, wait 10 plant-minutes.' },
+               { t: 'If Cooldown rate reads below −90 °F/hr, lower Cooler flow by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'Inventory tab: Cooldown rate below −90 °F/hr. Lower Cooler flow by 3, wait 10 plant-minutes.' },
                { t: 'Then wait 10 plant-minutes.', wait_s: 600, rows: [1, 3], pace: true }],
           rules: 'Inventory tab, after the first 10 plant-minutes:',
         why: 'A shut-down reactor still makes decay heat, and RHR has to remove that heat before it can cool the plant. Four plant-hours after full power you need a Cooler flow of about 20 to 45 %, and after a long shutdown about 11 % is enough. As the water cools, the same Cooler flow removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. Cooldown rate averages over a shorter time and reads higher, so its alarm is an early warning and does not mean you passed the limit.',
@@ -6231,6 +6232,12 @@
      * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the
      * full step (put the class `ckl-phone` on the element round #cklRun). An action must fit the two lines at 360 px: run_ckl_short reckons it,
      * verify_ckl_short_ui measures it. The words in brackets, which say where a control is, are left to the open step. */
+    /* the tab over the line belongs to the line, not to the step (2026-12-26, played on the phone: "Inventory tab, Type 15 in Load"): the step's tab, only when the line names something that stands on that tab and nowhere
+     * in sight. test/verify_walkthrough_board_ui.js holds this table against the running board, both ways */
+    ON_TAB: { Reactor: /\b(?:SLOW|MED|FAST|TRIP BLOCKS|BLOCK|BLOCKED|1\/M PLOT|Plot point|Boron target|Shutdown rods|Startup rate|Source range|Intermediate range)\b|ΔREF|"In the coolant"/,
+      Primary: /\b(?:Heaters|Spray|Spray by hand|Power by hand|Pressure setting|Relief valves?|Reactor coolant pump|Coolant flow)\b/, Inventory: /\b(?:Safety injection|Charging|Letdown|Accumulator|Water left|Cooldown system|Cooler flow|Cooldown rate|ISOLATE|ALIGN)\b/,
+      Secondary: /\b(?:Auxiliary feed|Main feed|Feed by hand|Feed flow|Steam flow|Steam dump|Dump setting|Holds|Steam to air|Main steam valve)\b/, Turbine: /\b(?:TRIP|LATCH|UNLOAD|Load rate|Governor|Vacuum)\b/ },
+    lineTab: function (st, t) { var r = st.tab && S.ON_TAB[st.tab]; return r && !/ tab\b/.test(t) && r.test(t) ? st.tab : ''; },
     lineText: function (t) { return t.replace(/ \([^)]*\)/g, ''); },
     lineAct: function (st, row, ck) {
       /* a limit the board keeps, before its check has ticked (the first seconds of a step), is nothing to ask for: the line goes on to the next row */
@@ -6250,7 +6257,7 @@
       else if (ck.trip_notice) t = 'The reactor has tripped. Open this step to see the way back.';
       else if (S.is(st)) t = S.lineAct(st, row, ck);
       else t = (row >= 0 && st.accs[row] && st.accs[row].ask) || st.text;
-      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>Step ' + (n + 1) + ' of ' + pr.steps.length + (S.is(st) && st.tab && !done && !/ tab\b/.test(t) ? '<em class="ckl-line-tab">, ' + esc(st.tab) + ' tab</em>' : '') + '</b><span class="ckl-line-act">' + esc(S.lineText(t)) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
+      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>Step ' + (n + 1) + ' of ' + pr.steps.length + (S.is(st) && !done && S.lineTab(st, t) ? '<em class="ckl-line-tab">, ' + esc(S.lineTab(st, t)) + ' tab</em>' : '') + '</b><span class="ckl-line-act">' + esc(S.lineText(t)) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
     }
   };
 

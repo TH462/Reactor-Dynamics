@@ -1184,7 +1184,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[4].accs[2].tol = 11.111; } },
   { id: 'raise_no_letdown_cue', leg: 'pwr_raise_power', route: 'rate_10', expect: 'must_complete',
     why: 'the card never says to open an isolated letdown: a player who typed Load rate 10 trips on pressurizer level high',
-    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^Letdown reads ISOLATED/, null); }); } },
+    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^Inventory tab: Letdown reads ISOLATED/, null); }); } },
   /* RETIRED 2026-12-24, the behaviour is gone from the card: raise_fight_dilution (no band is held while the boron moves; step 5 at +/-1 degF takes 77 s, MEASURED on 8 seeds); raise_10_no_dose (one boron line now, raise_no_low_boron_5 is the same fault); raise_no_insert_9g (no line sends the
    * rods back to 619); raise_tap_falling_4 (no line waits for ΔREF to turn); raise_7_no_letdown_cue (one cue case, raise_no_letdown_cue, cuts all three steps' lines); raise_pause_4 / _ / _7 / _8_unlatched (the rows on the climb are OUTPUT, which only rises on a lit Continue:
    * routes pause_3 and pause_4 ride it); raise_no_low_boron_9_offgrid is raise_619_exact_5, raise_no_program_first_4 is raise_2_met_on_entry. */

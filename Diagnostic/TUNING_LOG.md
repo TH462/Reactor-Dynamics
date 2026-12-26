@@ -29,7 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-26-develop-c (lane/steps: what the short steps had cut)
+## Session log — 2026-12-26-develop-e (lane/v112steps: the walkthroughs on the running new board)
+
+- **New gate `verify_walkthrough_board_ui`**: opens the card board at 1600x900, 2560x1440 and 393x852, reads what is drawn on each tab in Cold Shutdown and at full power, and looks up every control, reading and tab the walkthroughs and the Instructor name. `run_walkthrough_names` reads the board's tables; it could not see what the phone leaves out.
+- **It found three on the phone, none with an old-board name.** Coolant flow (Startup Part 2 step 1) stands on the phone's Primary tab only. Letdown's state was asked for before its tab was named (Raise Power 3 to 5). The two closed lines for Cooler flow (Cooldown 11) named no tab.
+- **The tab over the phone's closed line belongs to the line** (critic of lane/phone6): Lower Power 5 read "Inventory tab, Type 15 in Load". `RD.CklShort.lineTab` shows the step's tab only when the line names something that stands on it; Lower Power 5 has no step tab any more, its Cooldown rate rule names Inventory itself. The gate holds the table against the running phone, both ways.
+- **"Boron on the diagram" is now "In the coolant"** in the steps and the Instructor: the phone's small diagram has no names, and the Reactor tab has that reading on both.
+- **Open, on the board's side: the phone's step line cuts its end off.** `.bp-step` draws three lines. MEASURED with each line put into the real strip, keys Chart, Rewind and Continue beside it: 106 of 299 lines need four or five at 393 px wide, 169 at 360 px (113 and 181 before the tab went off the lines that do not need it). `run_ckl_short`'s two-line rule measures the older, wider line. A tap opens the whole step.
+
+## Session log — 2026-12-26-develop-d (lane/steps: what the short steps had cut)
 
 **Walkthrough steps: what the short form had cut, put back** *(OWNER RULING, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"; "I was also talking about worksteps.")*. Audit: 63 steps against 1.11.2, 13 findings; each "measure" item was ridden on the full stack before it was written.
 
