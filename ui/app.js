@@ -11424,7 +11424,7 @@
         return 'Not yet: ' + btn + ' works in ' + rly[2] + ' s. ' + sig + ' cannot be reset in its first minute. Press ' + btn + ' again then.';
       }
       if (/^ECCS STOP BLOCKED\b[\s\S]*breakers are still closed/.test(m))   /* #829 */
-        return 'Not yet: the rods did not drop, and the reactor trip breakers are still closed. Safety injection cannot be reset until the rods are in. Press ROD MG twice, or insert both banks. STOP works once both banks read 0.';
+        return 'Not yet: the rods did not drop. Press ROD MG twice, or insert both banks. Press STOP again when both banks read 0. Until then the reactor trip breakers are still closed, and safety injection cannot be reset.';
       if (/^ECCS STOP BLOCKED\b[\s\S]*P-4/.test(m))
         return 'Not yet: STOP works only once the reactor has tripped. Safety injection cannot be reset before that.';
     }
