@@ -550,6 +550,9 @@ function runSuite(quietRec) {
     coldCol('bdTrefDev', 5, coldRef) === '#9fb3c4' &&
     coldCol('imsgteavgid', 1, lowFlow) === '#ff6a4d' && coldCol('bdTrefDev', 1, coldRef) !== '#9fb3c4',
     JSON.stringify([coldCol('imsgteavgid', 5, lowFlow), coldCol('bdTrefDev', 5, coldRef), coldCol('imsgteavgid', 1, lowFlow), coldCol('bdTrefDev', 1, coldRef)]));
+  /* #923: the gauge's own wander is not a rate. degF/hr in, text out; the last is a real slow cooldown */
+  var rateTxt = [0.9, -1.4, 3.9, -3.9, 4.1, -30].map(function (f) { var v = D.valueFor({ id: 'bdRhrCooldownRate' }, { instruments: { tavg_rate: f / 1.8 } }); return v.text + v.unit; }).join(' ');
+  q('COOLDOWN RATE reads 0 inside its own 4 degF/hr wander and the rate itself outside it (#923)', rateTxt === '0F/hr 0F/hr 0F/hr 0F/hr 4F/hr -30F/hr' || rateTxt === '0°F/hr 0°F/hr 0°F/hr 0°F/hr 4°F/hr -30°F/hr', rateTxt);
   /* #904 (OWNER RULING 2026-12-13, option 1; and "Do the startup rate color"): the boron status
    * word and the startup-rate readout against the board's "reactor shut down" test — source range
    * live AND control bank on the bottom, the two indications that arm HI FLUX AT SHUTDOWN. The
@@ -1830,9 +1833,9 @@ function runSuite(quietRec) {
   w.svc.engine.eng.pz.lowLevelCut = false;
   var rLdOk = w.cmd({ action: 'set_letdown', open: true });
   q('under the 17 % cut an orifice press and a letdown flow demand are REFUSED with a reason naming the 20 % re-open; a close is not; above 20 % the press takes',
-    rLdA && rLdA.type === 'error' && /LETDOWN BLOCKED.*open letdown again once pressurizer level is above 20 %/.test(rLdA.message || '') &&
-    rLdB && rLdB.type === 'error' && rLdX && rLdX.type !== 'error' && stillIso &&
-    rLdOk && rLdOk.type !== 'error' && w.svc.engine.eng.cv.letdownIsolated === false,
+    rLdA && rLdA.type === 'blocked' && /above 20 % with charging, then open letdown again.*Letdown was shut off/.test(rLdA.message || '') &&
+    rLdB && rLdB.type === 'blocked' && rLdX && !/error|blocked/.test(rLdX.type) && stillIso &&
+    rLdOk && !/error|blocked/.test(rLdOk.type) && w.svc.engine.eng.cv.letdownIsolated === false,
     'OPEN under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
     '; close: ' + (rLdX && rLdX.type) + '; after restore: ' + (rLdOk && rLdOk.type));
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
@@ -1921,7 +1924,7 @@ function runSuite(quietRec) {
        * false in a state the player can reach. That distinction cannot be measured cheaply here
        * (it would mean driving the plant to each permissive), so it is DECLARED, with the
        * condition named. An entry with no condition is a control that can never work. */
-      if (r && r.type === 'error') {
+      if (r && (r.type === 'error' || r.type === 'blocked')) {
         var why = CONDITIONAL[it.id];
         if (!why) alwaysThrows.push(it.id + ':' + b.action);
       }
@@ -2050,8 +2053,8 @@ function runSuite(quietRec) {
   D.onControl({ id: 'imrppxt2aqd' }, 'toggle', 0);
   var accBurst = w3.log.slice(before511);
   q('accumulator valve close AT POWER refuses with the >1600 psig power-removed lock (B 3.5.1)',
-    accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'error' &&
-    /power is removed/i.test(accBurst[0].result.message || ''),
+    accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'blocked' &&
+    /Above that the valve has no power/.test(accBurst[0].result.message || ''),
     String(accBurst[0] && accBurst[0].result && accBurst[0].result.message).slice(0, 70));
   /* THE ECCS PUMP SWITCH WORKS (owner, 2026-12-14: "Why not have the ECCS auto button actually work?"). Was "reads
    * disabled" (#503) and then, for one commit, a lamp. Two worlds driven to a real SI signal (large LOCA):
@@ -2143,8 +2146,8 @@ function runSuite(quietRec) {
   var lowKept = e3.ec.lhsiRunning === true;
   w3.tick(1);
   q('ECCS STOP inside the reset time-delay window refuses with the time remaining',
-    pre3 && rStop && rStop.type === 'error' &&
-    /not yet satisfied/i.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
+    pre3 && rStop && rStop.type === 'blocked' &&
+    /STOP again in \d+ s/.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
     'pre ' + pre3 + ' (si_t ' + e3.pt.si_t.toFixed(1) + ' s), msg ' +
     String(rStop && rStop.message).slice(0, 60));
   var csAct = w3.snap().control_state;
@@ -2162,7 +2165,7 @@ function runSuite(quietRec) {
     e3.fw.isolated === true, 'isolated ' + e3.fw.isolated);
   var rMfw = w3.cmd({ action: 'isolate_feedwater', active: false });
   q('MFW RESTORE while the isolation signal stands REFUSES with the signal named',
-    rMfw && rMfw.type === 'error' && /MFW RESTORE BLOCKED/.test(rMfw.message || ''),
+    rMfw && rMfw.type === 'blocked' && /Safety injection shuts off main feed/.test(rMfw.message || ''),
     String(rMfw && rMfw.message).slice(0, 70));
 
   /* RESET UNDER A STANDING SIGNAL — REWRITTEN AT #571, and the original check's concern is

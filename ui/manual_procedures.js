@@ -4775,7 +4775,7 @@
     {
       id: 'pwr_shutdown', category: 'shutdown', manual_ref: 'PWR-N14', next: 'pwr_cooldown',
       title: 'Mode 1, At Power → Mode 3, Hot Standby — normal shutdown',
-      purpose: 'Shut the reactor down from low power. You scram the reactor, which drops all the rods in and stops the turbine too. Then you set Load to 0 and check the steam dump is carrying away the heat the fuel still makes. Under 10 plant-minutes.',
+      purpose: 'Shut the reactor down from low power. You scram the reactor, which drops all the rods in and stops the turbine too. Then you check the steam dump is carrying away the heat the fuel still makes. Under 10 plant-minutes.',
       /* FROM `low_power` since 2026-12-10 (was hot_full_power): since #933 step 1's LOAD 0 at 100 % trips the
        * reactor on high pressure at 8 to 9 s, before the step that scrams it. low_power boots at 9.55-9.6 % and
        * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it.
@@ -4837,6 +4837,7 @@
        *
        * #880 SWAPPED STEPS 1 AND 2 (scram first, then LOAD 0): the record is on step 1 below. The old step 1's
        * OUTPUT row (`< 4.5`, the "4" band floor) moved onto the scram step. */
+      remap: { 3: [0, 1, 1] },
       steps: [
         /* SCRAM FIRST, THEN LOAD 0 (#880, audit #835 F-835-03, 2026-12-18). The card used to set LOAD 0 first and scram
          * on the next step, telling the player "the turbine trips". From this leg's own `low_power` IC (9.6 %, 10 MWe) it
@@ -4851,8 +4852,7 @@
          * dumps sit in steam pressure mode and take the steam as the turbine unloads) is not reachable from it.
          * Scramming first is PWR-N14's own order (Manuals/04: "SCRAM forces turbine Disconnected"): the reactor
          * trip trips the turbine, C-8 arms the dump's turbine-trip controller, SG PRESS peaks 1010 psig (MEASURED,
-         * seed 42) and nothing lifts however long the player reads. LOAD 0 stays as step 2 so the turbine has no load
-         * waiting when the startup latches it again. `no_lift` (run_walkthrough_routes) grades every route.
+         * seed 42) and nothing lifts however long the player reads. LOAD 0 was step 2 until 2026-12-26 (below). `no_lift` (run_walkthrough_routes) grades every route.
          *
          * THE SCRAM ROWS (moved from step 2): ROD POSITION rows exact integers, `<` latches; REACTOR POWER `< 4.95`
          * (the one-decimal tile's "5.0" band floor). OUTPUT `< 4.5`: drawn `r0()`, so 4.5 is the floor of the band that
@@ -4862,7 +4862,7 @@
                { t: 'Check Control rods and Shutdown rods both read 0 of 627.', rows: [1, 2] },
                { t: 'Wait for Reactor power to read below 5 % and Output below 5 MW.', rows: [3, 4] }],
           alarm: 'Expect these alarms: Reactor Trip and Turbine Trip / Low Steam Demand.',
-        why: 'SCRAM drops both groups of rods into the core, and the chain reaction stops in seconds. This reactor trip also trips the turbine, so Output falls to 0, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so Auxiliary feed reads RUNNING, or HOLDING while the level is still high. Main feed reads ISOLATED and its amber RESTORE button lights, but leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making about 2 % of full power as decay heat, and step 3 checks where that heat goes.',
+        why: 'SCRAM drops both groups of rods into the core, and the chain reaction stops in seconds. This reactor trip also trips the turbine, so Output and Load both fall to 0, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so Auxiliary feed reads RUNNING, or HOLDING while the level is still high. Main feed reads ISOLATED and its amber RESTORE button lights, but leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making decay heat, about 2 % of full power after a long run and less after a short one, and step 2 checks where that heat goes.',
           aim: 'In Hot Standby the reactor is shut down, and a scram does that in seconds.',
           control: 'SCRAM', target: 'both rod positions 0 of 627; Reactor power falling below 5 %; Output below 5 MWe',
           predicts_alarms: ['reactor_trip', 'turbine_trip'],
@@ -4889,20 +4889,8 @@
                    tick: 'Output below 5 MW',
                    label: 'Output below 5 MW' }],
           hl: ['SCRAM'], hl_watch: ['Control Rod Position', 'Shutdown Rod Position', 'Reactor Power', 'Generator Output'] },
-        /* STEP 2 (#880): LOAD 0 after the trip. Graded on the LOAD box (`load_target_mwe`, the machine's reference, #825),
-         * not on OUTPUT, which the trip already took to 0: an OUTPUT row would tick on entry. `< 0.5` is the floor of the
-         * "0" the box draws. With the turbine tripped the press moves no steam (load_frac is 0 while tripped, pwr2_shell). */
-        { text: 'Set Load to 0, so the turbine takes no load the moment it next starts.',
-          do: [{ t: 'Type 0 in Load and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '<', v: 0.5 } }],
-        why: 'The trip stopped the generator, but Load still reads the 10 to 15 it had before the trip. With Load at 0, the turbine makes no power the moment Startup Part 2 latches it again. That walkthrough raises Load itself.',
-          aim: 'The trip leaves the old load setting behind, so clear it.',
-          control: 'Turbine Load', target: 'Load reads 0 MWe',
-          cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false,
-          wait_speed: 1, speed_text: true,
-          accs: [{ p: 'load_target_mwe', op: '<', v: 0.5,
-                   tick: 'Load reads 0 MW',
-                   label: 'Load reads 0 MW' }],
-          hl: ['Load Setpoint'], hl_watch: ['Turbine Load'] },
+        /* THE STEP "Type 0 in Load" IS GONE (2026-12-26): the turbine trip sets Load to 0 itself, as a Westinghouse turbine control
+         * does (pwr2_engine.js, THE TRIP SETS THE LOAD REFERENCE TO ZERO). `remap` brings a save made in the three-step form here. */
         /* THE DUMP'S MODE IS THE SHUTDOWN LEG'S TO SET (layman playtest pass 2, #653 S-11; the seam
          * pass 1 found as S2). After the scram the dump is still in 'tavg' mode from power; AUTO
          * with the turbine tripped selects pressure mode. The tile reads FISSION power (0.2 %
@@ -4927,7 +4915,7 @@
          * is `dumpMode() !== 'off'`, true since the IC's own lineup), so this half of the step
          * always latches at once — that is correct, not a hole: the two REAL gates are the
          * predicate siblings below, which still require the plant to actually get there. */
-        /* STEP 3 (2026-09-24 port): his step line is 3a, his old Note ("Then check…") is 3b's action;
+        /* STEP 3 THEN, 2 NOW (2026-09-24 port): his step line is 3a, his old Note ("Then check…") is 3b's action;
          * his three check-off lines split 1 + 2 across them. `accs[0]` is still the merged
          * cmd+predicate entry above (#697's gate reverts exactly that index). The power row `< 1`
          * became `< 0.95` (the one-decimal tile's "0.9" floor). ⚠ MEASURED, chained route (seeds 42
@@ -4949,7 +4937,7 @@
                { t: 'Wait for Reactor power to read below 1 %.', rows: [1] },
                { t: 'Check Pressure under Steam dump stays at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
                { t: 'Check Steam dump reads above 0 %.', rows: [3] }],
-        why: 'Reactor power does not show the decay heat, about 2 % of full power. With the turbine tripped, AUTO makes the steam dump hold steam pressure, and the dump carries that heat to the condenser. The plant is hot, at pressure and shut down, which is Mode 3, Hot Standby.',
+        why: 'Reactor power does not show the decay heat. With the turbine tripped, AUTO makes the steam dump hold steam pressure, and the dump carries that heat to the condenser. The plant is hot, at pressure and shut down, which is Mode 3, Hot Standby.',
           /* cycle layman pass S-3 (2026-10-15): 3b's note calls it expected either way, and the typical route raises it
            * in this step (MEASURED seed 42 standalone, 2064 psia / 559.7 degF; not raised on the chain) -- a consequence of the
            * dump taking the decay heat. */
@@ -6076,7 +6064,7 @@
     pwr_hold_power: { 1: { rod_speed_slow: true, power_pct: 95, mwe_output: 98.5, boron_target_ppm: true }, 2: { boron_status_hold: true }, 3: { 'tavg_c<': PEAK, 'tavg_c>=': EVENT }, 4: { boron_target_ppm: true, boron_status_hold: true },
       5: { boron_target_ppm: true, boron_status_hold: true, mwe_output: 98.5 } },
     pwr_lower_power: { 1: { boron_target_descent_err_ppm: true }, 2: { tavg_c: 303.4, power_pct: 82, load_rate_mwe_min: true }, 3: { tavg_c: 299, power_pct: 72 }, 4: { tavg_c: 295.1, power_pct: 47, load_rate_mwe_min: true }, 5: { tavg_c: 292.3, steam_dump_c7: true, load_rate_mwe_min: true } },
-    pwr_shutdown: { 1: { scrammed: true, control_bank_steps: true, shutdown_bank_steps: true, power_pct: 6, mwe_output: 5.5 }, 2: { load_target_mwe: true }, 3: { steam_dump_press_mode: true, power_pct: 2, steam_dump_valve_pct: 'the valve moves by itself; the pressure check holds' } },
+    pwr_shutdown: { 1: { scrammed: true, control_bank_steps: true, shutdown_bank_steps: true, power_pct: 6, mwe_output: 5.5 }, 2: { steam_dump_press_mode: true, power_pct: 2, steam_dump_valve_pct: 'the valve moves by itself; the pressure check holds' } },
     pwr_cooldown: { 1: { boron_ppm: 877.5 }, 2: { pressure_mpa: 13.64 }, 3: { lo_press_blocked: true, si_trip_blocked: true, eccs_auto_off: true }, 4: { steam_dump_press_mode: true, tavg_c: 175.8 }, 5: { pressure_mpa: 12.25 }, 6: { heater_auto: true, pressure_mpa: 11.18 },
       7: { accumulator_valve_open: true }, 8: { pressure_mpa: 2.88 }, 9: { rhr_valve_open: true }, 10: { pump_flow_pct: 60, afw_auto_off: true }, 11: { pressure_mpa: 'the spray has done its work; the pressure may rise a little when it goes off', spray_demand_pct: true, tavg_c: 93.6 },
       12: { spray_demand_pct: true }, 13: { tavg_c: 93.6, rcp_running: true, accumulator_volume_pct: true, rhr_valve_open: true, rhr_hx_fraction: true }, 14: { scrammed: true, shutdown_bank_steps: true, steam_dump_off_mode: true } },

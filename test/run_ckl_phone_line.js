@@ -34,7 +34,7 @@ function play(svc, id, opt) {
   var send = function (c) {
     var b = BOXES[c.action], y = b && c[b[1]] != null && ty.filter(function (q) { return b[0] === q.box && step + 1 === q.step && (q.was == null || Math.abs(c[b[1]] / b[2] - q.was) < 0.6); })[0];
     if (y) { ty.splice(ty.indexOf(y), 1); c = Object.assign({}, c); c[b[1]] = Math.max(b[3], Math.min(b[4], y.put)) * b[2]; out.typo_t = s.metadata.sim_time; busy = out.typo_t + y.look_s; done = {}; out.typos = (out.typos || 0) + 1; }
-    try { svc.handleCommand(c); } catch (e) { if (!/BLOCKED|REFUSED/i.test(e.message)) throw e; out.refused = (out.refused || 0) + 1; }   // the board says no; the player goes on reading
+    var ans = svc.handleCommand(c); if (ans && ans.type === 'blocked') out.refused = (out.refused || 0) + 1;   // the board says no; the player goes on reading
     out.presses++; };
   var held = null, sel = opt.med || opt.start_sel === 'normal' ? 'normal' : null, wall = 0, setTo = function (v) { sel = v; send({ action: 'rod_speed', speed: v }); };
   var reads = function (h) { return h.r === 'dref' ? iv('tavg_tref_dev') * 1.8 : iv('tavg') * 1.8 + 32; };
@@ -168,8 +168,8 @@ if (process.argv.indexOf('--chain-only') < 0) {
   ck('Raise Power, Load 100 at Load rate 20 before step 1: sent back to Load rate 2, and finished', good(e5), say(e5));
   var S5 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps, was5 = S5.map(function (q) { return q.do; });
   S5.forEach(function (q) { q.do = q.do.filter(function (d) { return !/2 in Load rate/.test(d.t); }); }); e5 = early(); S5.forEach(function (q, i) { q.do = was5[i]; }); ck('   red when broken: nothing asks for Load rate 2', !good(e5), say(e5));
-  /* the turbine trips while the load is on its way to 50: the line says LATCH */
-  var trip = function () { var v2 = boot('low_power'), d = 0; return play(v2, 'pwr_raise_power', { react_s: 3, max_min: 70, watch: function (s2, o, st) { if (st === 2 && !d && s2.control_state.load_target_mwe > 40) { d = 1; v2.engine.eng.tb.tripped = true; } if (d && !v2.engine.eng.tb.tripped) o.latched = 1; } }); }, tr = trip();
+  /* the turbine trips while the load is on its way to 50: the line says LATCH. 140 plant-minutes, not 70, since a trip sets Load to 0 (2026-12-26): the climb at 2 MW a minute starts again from nothing */
+  var trip = function () { var v2 = boot('low_power'), d = 0; return play(v2, 'pwr_raise_power', { react_s: 3, max_min: 140, watch: function (s2, o, st) { if (st === 2 && !d && s2.control_state.load_target_mwe > 40) { d = 1; v2.engine.eng.tb.tripped = true; } if (d && !v2.engine.eng.tb.tripped) o.latched = 1; } }); }, tr = trip();
   ck('the turbine trips in Raise Power 3: LATCH is asked for and the walkthrough is finished', good(tr) && tr.latched === 1, say(tr));
   var d6 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do, fl = d6.shift(); tr = trip(); d6.unshift(fl); ck('   red when broken: nothing asks for LATCH', !(good(tr) && tr.latched), say(tr));
   /* 200 plant-minutes away with the boron still going in, before Lower Power 5 */

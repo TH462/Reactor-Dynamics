@@ -404,7 +404,7 @@ rationale, deliberate exclusions, roadmap) · `M1`–`M8` module specs plus `M4b
   objective, and the "instruments vs truth" framing is purged from all documents.
 - Two registers for every label and instruction: Learning (plain language) and Industry (real
   plant terminology).
-- Units: SI internally (MPa, °C, %); the PWR board is US (display toggle scoped off). Reporting
+- Units: SI internally (MPa, °C, %); the board shows US or SI (Settings, Units). Reporting
   rule under *How to reply*.
 - Plant modes use commercial numbering, written *Mode N, Name* (*Mode 1, At Power*); not the
   turbine load modes (Follow / Manual / Disconnected).

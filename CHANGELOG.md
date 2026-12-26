@@ -45,7 +45,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - A section at the top of the Main Menu says what is new, with a link to the quick tour, the changelog and, once it has an address, the classic board. It is open by default. Hide folds it to one line with the newest title, until a newer entry exists. Entries are data in `site/news.js`.
 - Closing the changelog or the legal pages over the Main Menu or Settings no longer starts the plant behind that window.
 
-### Added — the new desktop board and the phone layout, for 1.13 (2026-12-26)
+### Fixed — LATCH after a trip, and the messages on a phone (2026-12-26)
+- **A turbine trip sets Load to 0.** Westinghouse's digital turbine control does (US patent 3,934,128: on an unlatch the reference and the demand "are immediately reset to zero"; its example is a fossil unit, and it says the design also suits nuclear ones).
+  The old load came back whole at LATCH: 120 s after a full power scram the turbine tripped again on high steam generator level after 4 to 5 s, each time. A number typed while the turbine is
+  tripped stands in the box, and the turbine climbs to it from 0 at Load rate after LATCH. `tb.refReset` is in the save; an older save made while tripped gets the reset on its first step.
+- Shutdown Part 2 has two steps: "Type 0 in Load" is gone. A save on the old step 2 or 3 opens on step 2.
+- On a phone a message stands over the plant drawing, not over PLAY and the gauges; a tap closes it. Every message stays 2 s plus 45 ms a character, 5 s at least for a refusal.
+- `test/board_names.js` checks that a key named with its heading or its tab belongs there.
+
+### Added — the new desktop board and the phone layout, for 1.12 (2026-12-26)
 - The board has a drawing of the plant and one panel of controls with six tabs. Rods, Load and SCRAM are always in sight.
 - The phone shows the same board upright, with gauges on top and the tabs at the thumbs.
 - Leaks and breaks are drawn at their place.
@@ -55,6 +63,20 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Changed
 - **Three walkthrough texts name their tab on the phone**: Coolant flow in Startup Part 2 step 1, Letdown in Raise Power steps 3 to 5, Cooler flow in Cooldown step 11. Gate: `verify_walkthrough_board_ui`, every name looked up on the running board.
 - The outline comes from one table, `RD.CKL_HL`, with the 1.12 code in `ui/app.js` (`cklMarked`). `RD.CklShort.ring` and `test/run_ckl_rings.js` are gone; `test/ckl_ring.js` reads the new names. Kept from them: a cue is forgotten on another timeline, and a set of taps rings its own direction.
+
+### Fixed — six small fixes (2026-12-26)
+
+- **Very hot steam at high pressure keeps losing density as it heats** (#563 item 7). It used to stop changing above about 4000 kJ/kg. Only a badly damaged core gets there; every cooler state is unchanged to the last digit.
+- **A command the plant refuses says why in plain words, and what to do** (#568 item 4). The engine and the shell attach a sentence per register to each interlock; the service returns it as `blocked` / `INTERLOCK` instead of throwing. `cmd()` in `ui/app.js` no longer rewrites codes.
+- **Refusals name the new board's keys, headings and tabs, and the way out by its cause.** The turbine LATCH refusal names the failure that took the condenser or the feed pumps (grid power, circulating water, air leak); a refused trip reset names the standing cause, which the control kernel used to hide behind a general text. Gate: `run_pwr2_kernel` group R checks every key, tab, heading and valve against the board (`test/board_names.js` `unknown`), 5 new injections.
+- **Refusals and the charging, letdown and seal injection rows follow the Units setting** (#840 F8).
+- **Declared: the low pressurizer pressure trip stays armed below 8 % power** (#842, `DESIGN_COMPANION.md` 8.64). No plant change.
+- **A walkthrough restarted with `start_follow` gets the plant's normal automatic controls** (#905), as `start_checklist` does.
+- **COOLDOWN RATE reads 0 °F/hr on a steady plant** instead of flickering between -1 and +1 (#923). Rates of 4 °F/hr (2.2 °C/hr) and more show as before.
+
+### Changed — rulings of 2026-12-26
+
+- **ECCS STOP is refused after a failed scram while the reactor trip breakers are still closed (#829)**, and the message says what to do: ROD MG twice, or insert both banks. It works once both banks read 0, past the 60 s relay. The trip signal alone used to count as open breakers. Gate: `run_pwr2_shell` (+4 checks, +2 injections).
 
 ## [1.12.0-rc3] — 2026-12-26
 

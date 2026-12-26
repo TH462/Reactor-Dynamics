@@ -548,9 +548,10 @@ If **Injection** is small, the pumps are not broken. The pressure is high.
 **Stopping it.** Stop only when **Subcooling** has recovered and the pressurizer level is steady. A high level alone is not a reason.
 
 1. Wait 60 seconds from the start. Before that, **STOP** is refused and a message counts the seconds.
-2. Press **STOP** once. It stops the pumps even if the pressure is still low.
-3. The word beside **Safety injection** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
-4. After you reset the trip, press **AUTO**.
+2. If the rods did not drop when the reactor tripped, put them in first (section 2.2.8). The reactor trip breakers are still closed, and **STOP** is refused until both banks read 0.
+3. Press **STOP** once. It stops the pumps even if the pressure is still low.
+4. The word beside **Safety injection** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
+5. After you reset the trip, press **AUTO**.
 
 ### 2.7.2 Accumulator
 <!-- was 03 §11.1 -->

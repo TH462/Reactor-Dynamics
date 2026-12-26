@@ -277,10 +277,9 @@ First lower the power to 15 MWe (section 5.4.3). A trip from full power also shu
 
 ### 5.5.1 Shut down to Hot Standby
 
-1. Press **SCRAM** twice. Both banks drop. The turbine trips with the reactor, so **Output** falls to 0.
-2. Type 0 in **Load**. If you leave the old number, the turbine picks up that load when you latch it again.
-3. Press **AUTO** under **Steam dump** on the Secondary tab, even if it is green. **Holds** changes from **Coolant temp** to **Steam pressure**, and the dump holds steam pressure at 1020 psi (7.03 MPa).
-4. Check that **Pressure** under **Steam dump** stays near 1020 psi and that the dump is a little open. That is the heat the fuel still makes.
+1. Press **SCRAM** twice. Both banks drop. The turbine trips with the reactor, so **Output** and **Load** both go to 0.
+2. Press **AUTO** under **Steam dump** on the Secondary tab, even if it is green. **Holds** changes from **Coolant temp** to **Steam pressure**, and the dump holds steam pressure at 1020 psi (7.03 MPa).
+3. Check that **Pressure** under **Steam dump** stays near 1020 psi and that the dump is a little open. That is the heat the fuel still makes.
 
 The coolant settles at 547 °F (286.1 °C). Auxiliary feedwater starts by itself and main feed shuts. **Main feed** reads **ISOLATED**. Leave it. **Steam gen. level** drifts down to about 37 % over the next hour and stays there.
 
