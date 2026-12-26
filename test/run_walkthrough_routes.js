@@ -423,7 +423,7 @@ var ROUTES = {
    * and rides: ui/manual_procedures.js at the card. The ten-step table and its routes: git show c06fad4e:test/run_walkthrough_routes.js */
   pwr_raise_power: {
     first_step_confirm: 'confirm-only first step, the #823 shape',
-    own_row: { step: 2, row: 3 },   // the warm-up ticks on ΔREF itself, never by "LOAD was already raised"
+    own_row: { step: 2, row: 4 },   // the warm-up ticks on ΔREF itself, never by "LOAD was already raised"
     steps: { '#2': { policy: 'card' }, '#3': { policy: 'card', bound_s: 10800 }, '#4': { policy: 'card', bound_s: 7200 }, '#5': { policy: 'card', bound_s: 28800 } },
     entry_met: ['cmd:latch_turbine'], settle_check: true,
     mistakes: [

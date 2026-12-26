@@ -124,7 +124,7 @@ REACTOR POWER reads near 101 % because it counts only fission, the splitting of 
 ### 2026-12-26 — let go inside the range, the clock comes down once (lane/hold5)
 
 MEASURED, seeds 42 and 7, a look every 1, 2, 3 and 5 s. The clock drops to 10× when a rod line falls due and nobody holds a button: ΔREF −9.4 to −11.6 °F at worst in step 3, 151 to 221 s. At 60× throughout: −12 to −24 °F, with alarms from 2 s looks on. A rule due 1.5 °F early gains nothing (−15.9 to −22 °F), and both together take 190 to 328 s.
-Step 3 lets go at −3.0: 3 to 10 holds, against 5 to 11 at −5.0. −1.0 is no better (5 to 9). Step 4 lets go at +3.0, step 5 at −3.0 and +2.0. A player who lets go exactly on the number at 60× makes 24 to 30 short holds, 141 s. Never SLOW: the card stays at that line, 1×, no trip in 180 plant-minutes.
+Step 3 lets go at −3.0, because −5.0 took more holds (5 to 11) and −1.0 no fewer. Step 4 lets go at +3.0, step 5 at −3.0 and +2.0. A player who lets go exactly on the number made 24 to 30 short holds, because the rule reads a 10-second mean and stood lit over a tile that was back (16 empty presses in the browser at 1×). A held rule now goes out with the tile: 6 or 7 holds, 133 s. Looks of 1 to 5 s: 3 to 6 holds, 149 to 196 s. Never SLOW: the card stays at that line, 1×, no trip in 180 plant-minutes.
 
 ### 2026-12-25 — SLOW, one clock speed, a rule ends at a reading (lane/hold5)
 
