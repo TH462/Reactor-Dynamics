@@ -359,6 +359,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 - Press **Settings**, then **Save**. On a phone, **Settings** is under **☰**. Your browser downloads a file named `reactor_save.json`. **Load** opens it again.
 - Free play and walkthroughs also save themselves about every 30 seconds in your browser. **Continue**, at the top of the **Main Menu**, brings that plant back. Scenarios are not saved this way.
+- **Announcements**, at the top of the **Main Menu**, says what is new. Press the line to open or fold it. It stays folded until there is something newer. **All changes** opens the changelog.
 - **Reset the plant**, in the **Main Menu**, returns to the start you chose. It asks first, because your present plant is lost.
 
 ### 3.6.5 Settings

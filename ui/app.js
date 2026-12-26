@@ -8676,8 +8676,51 @@
     msel.engine = ui.engineKey;
     msel.init = ui.initState;
     msel.mode = (typeof mode === 'string' && mode) || urlMenuMode();
+    drawNews();
     renderMissionSelect();
     openModal('missionOverlay');
+  }
+  /* ANNOUNCEMENTS (owner, 2026-12-26, RULINGS.md): site/news.js holds the entries. Drawn when the menu opens and then left alone: while it is open only the player's
+   * own press on the heading folds or unfolds it. `rd_news` = { id: the newest entry at that press, fold }. Folded stays folded until a newer entry exists. A first
+   * visit starts folded, and that is kept too: what was new before a player came is not news to them later. No storage: folded. */
+  var NEWS_KEY = 'rd_news', openSiteDoc = null;   // openSiteDoc: initSiteDocs
+  function newsFolded(id) {
+    try {
+      var k = JSON.parse(localStorage.getItem(NEWS_KEY) || 'null'); if (k && k.id === id) return !!k.fold;
+      if (k) return false;
+      var v = JSON.parse(sessionStorage.getItem('rd_visit') || 'null');   // TEL's record of this visit: was this device here before?
+      if (v && v.returning) return false;
+      newsKeep(id, true);
+    } catch (e) { /* folded */ }
+    return true;
+  }
+  function newsKeep(id, fold) { try { localStorage.setItem(NEWS_KEY, JSON.stringify({ id: id, fold: fold })); } catch (e) { /* this page only */ } }
+  function drawNews() {
+    var el = $('mpNews'), all = RD.News ? RD.News.items() : []; if (!el) return;
+    if (!all.length) { el.innerHTML = ''; return; }
+    var fold = newsFolded(all[0].id);
+    el.setAttribute('data-newest', all[0].id);
+    el.innerHTML = '<button type="button" class="news-head" data-news="fold" aria-expanded="' + !fold + '" aria-controls="newsBody"><span class="news-h">Announcements</span><span class="news-tog">' + (fold ? 'Show' : 'Hide') + '</span></button>' +
+      '<div id="newsBody"' + (fold ? ' hidden' : '') + '>' + all.map(function (it) {
+        return '<div class="news-item"><div class="news-t">' + mesc(it.title) + ' <span class="news-v">Version ' + mesc(it.version) + '</span></div><p>' + mesc(it.text) + '</p>' +
+          RD.News.links(it).map(function (l) {
+            var a = RD.News.address(l.to);
+            return '<div class="news-l' + (l.to === 'tour' ? ' pv-not' : '') + '">' + (a ? '<a class="news-a" data-news="' + (l.to === 'classic' ? 'classic' : 'page') + '" target="_blank" rel="noopener" href="' + mesc(a) + '">' + mesc(l.label) + '</a>'
+              : '<button type="button" class="news-a" data-news="' + mesc(l.to) + '">' + mesc(l.label) + '</button>') + (l.note ? ' <span class="news-n">' + mesc(l.note) + '</span>' : '') + '</div>';
+          }).join('') + '</div>';
+      }).join('') + '<button type="button" class="news-a news-all" data-news="changes">All changes</button></div>';
+  }
+  function newsPress(b) {   // each press is reported like a control, by its own name (worker/src/controls.js)
+    var what = b.getAttribute('data-news'), body = $('newsBody'), fold;
+    if (what === 'fold') {
+      fold = !body.hidden; body.hidden = fold;
+      b.setAttribute('aria-expanded', String(!fold)); b.querySelector('.news-tog').textContent = fold ? 'Show' : 'Hide';
+      newsKeep($('mpNews').getAttribute('data-newest'), fold);
+      TEL.command({ action: fold ? 'news_fold' : 'news_unfold' });
+    } else if (what === 'classic') TEL.command({ action: 'news_classic_board' });   // the link itself opens the page
+    else if (what === 'page') TEL.command({ action: 'news_link' });
+    else if (what === 'changes') { TEL.command({ action: 'news_all_changes' }); openSiteDoc('changelog'); }
+    else if (what === 'tour') { TEL.command({ action: 'news_tour' }); missionTipArmed = false; closeMissionSelect(); $('mainMenuTip').hidden = true; $('mainMenuBtn').classList.remove('mm-ring'); openTour(0); }
   }
   /* A FEW SECONDS, then gone *(OWNER DIRECTIVE, 2026-08-11: "a tooltip should point to the
    * button that opens it again. The tooltip should only show up for a few seconds.")*.
@@ -8838,6 +8881,7 @@
     if (msel.mode && document.activeElement === document.body) {
       var onCat = $('mpModes').querySelector('.mp-cat.on'); if (onCat) onCat.focus();
     }
+    $('mpNews').hidden = !!msel.mode || !$('mpNews').firstChild;   // the first view only: a picked category needs the room
     renderContinue();   // Continue (#816), above the list
     // Step 3 — the picked category's content (nothing on the first view)
     $('mpContent').innerHTML =
@@ -13372,11 +13416,11 @@
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
       var SITE_DOC_TITLES = { disclaimer: 'Disclaimer', license: 'License', changelog: 'Changelog' };   // shown while the file loads
-      function openSiteDoc(id) {
+      openSiteDoc = function (id) {
         if (RD.SITE_DOCS && !RD.SITE_DOCS[id]) return;
         drawSiteDoc(id, false);
         openModal('docOverlay');
-      }
+      };
       function drawSiteDoc(id, failed) {
         var d = (RD.SITE_DOCS || {})[id], name = SITE_DOC_TITLES[id] || id;
         $('docTitle').textContent = (d && d.title) || name;
@@ -13385,7 +13429,8 @@
         lateNote($('docBody'), 'the ' + name.toLowerCase(), failed, function () { drawSiteDoc(id, false); });
         if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok || !RD.SITE_DOCS[id]); });   // answered in the order asked, so the last page asked for is the one left on screen
       }
-      function closeSiteDoc() { closeModal('docOverlay'); }
+      /* over the Main Menu or Settings the plant stays paused: that window is still open, and its own close lets go */
+      function closeSiteDoc() { if ($('missionOverlay').hidden && $('settingsOverlay').hidden) closeModal('docOverlay'); else $('docOverlay').hidden = true; }
       var settingsPane = $('settingsOverlay');    // Settings is a modal now (#439)
       if (settingsPane) {
         settingsPane.addEventListener('click', function (e) {
@@ -13508,6 +13553,7 @@
 
     $('missionOverlay').addEventListener('click', function (e) {
       if (e.target === $('missionOverlay')) { closeMissionSelect(); return; }
+      var nw = e.target.closest('[data-news]'); if (nw) { newsPress(nw); return; }
       /* Continue + Start here / Next up (#816). Each press files a cta_click (the existing
        * "did they press the way in" event) with its own `to`; what they then did is already
        * mission_start / walkthrough_start. The leg button IS a [data-wtstart] and falls through
@@ -13619,6 +13665,7 @@
     var SPEED_KEYS = { '1': 1, '2': 5, '3': 10, '4': 60, '5': 600, '6': 3600 };
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if ($('docOverlay') && !$('docOverlay').hidden) { $('docClose').click(); return; }   // it stands over the window it was opened from
         if (!$('manualOverlay').hidden) closeManual();
         if (!$('missionOverlay').hidden) closeMissionSelect();
         if (!$('chartOverlay').hidden) closeChartSettings();
@@ -13627,7 +13674,6 @@
         if (tourOn) closeTour();
         if (!$('featureOverlay').hidden) closeFeaturePanel();
         if (!$('feedbackOverlay').hidden) closeFeedback();
-        if ($('docOverlay') && !$('docOverlay').hidden) closeModal('docOverlay');
         if (RD.Highlight && RD.Highlight.hasPin()) RD.Highlight.clearPin();
         if (ui.rewindPick) toggleRewindPick(false);
         return;

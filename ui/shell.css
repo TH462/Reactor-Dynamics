@@ -3200,7 +3200,7 @@ select.num-input { width: auto; }
 .mp-split:not(.picked) .mp-cat::after { content: "\203A"; position: absolute; right: 8px; top: 50%; transform: translateY(-55%); font-size: 26px; font-weight: 300; color: var(--muted); }
 .mp-split:not(.picked) .mp-cat:hover::after { color: var(--text); }
 /* First screen: four rows, so the window is as tall as what is in it. */
-.mission-modal:has(.mp-split:not(.picked)) { width: min(640px, 96vw); height: auto; max-height: min(84vh, 760px); }
+.mission-modal:has(.mp-split:not(.picked)) { width: min(640px, 96vw); height: auto; max-height: min(calc(100vh - 32px), 760px); }
 .mp-split.picked .mp-cat-t { font-size: 13px; }
 .mp-split.picked .mp-cat-d { display: none; }
 @media (max-width: 700px) {
@@ -3305,6 +3305,18 @@ select.num-input { width: auto; }
   border: none; color: var(--key-on-tx); font-size: 9px; font-weight: 700; letter-spacing: .08em; background: var(--key-on);
 }
 /* Continue (#816), above the category list */
+/* Announcements (site/news.js), over the first view of the Main Menu: one line folded, at most two short entries open. Plain text and a rule, no box. */
+.mp-news { flex: none; border-bottom: 1px solid var(--rule); }
+.news-head { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: 9px 18px; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.news-h { font-weight: 600; } .news-tog { color: var(--text-2); } .news-head:hover { background: #ffffff07; } .news-head:hover .news-tog { color: var(--text); text-decoration: underline; }
+#newsBody { padding: 0 18px 10px; } #newsBody[hidden] { display: none; }
+.news-item { margin-bottom: 9px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.news-t { color: var(--text); font-weight: 700; } .news-v { margin-left: 4px; font-weight: 400; color: var(--text-2); font-size: 12px; } .news-item p { margin: 1px 0 0; }
+.news-a { padding: 0; background: none; border: 0; font: inherit; font-size: 13px; color: #6fd3e8; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; } .news-a:hover { color: var(--text); }
+.news-l { margin-top: 2px; }
+.mp-news :is(.news-head, .news-a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } .news-a:focus-visible { outline-offset: 2px !important; }
+@media (max-height: 740px) { .news-item ~ .news-item { display: none; } }   /* a short window keeps the newest one, so the list under it stays in sight */
+@media (max-height: 740px) { .mp-split:not(.picked) .mp-modes .mp-cat { padding-top: 10px; padding-bottom: 10px; } }
 .mp-start-here { padding: 10px 14px 4px; border-bottom: 1px solid var(--border); }
 .mp-start-here[hidden] { display: none; }
 .mp-sh-row { margin-bottom: 8px; }

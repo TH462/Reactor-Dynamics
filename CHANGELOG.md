@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — announcements in the Main Menu (2026-12-26)
+- A section at the top of the Main Menu says what is new, with a link to the quick tour, the changelog and, once it has an address, the classic board. It folds to one line and stays folded until a newer entry exists; a first visit starts folded. Entries are data in `site/news.js`.
+- Closing the changelog or the legal pages over the Main Menu or Settings no longer starts the plant behind that window.
+
 ### Added — the new desktop board and the phone layout, for 1.13 (2026-12-26)
 - The board has a drawing of the plant and one panel of controls with six tabs. Rods, Load and SCRAM are always in sight.
 - The phone shows the same board upright, with gauges on top and the tabs at the thumbs.
