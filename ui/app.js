@@ -4931,10 +4931,10 @@
     var dl = dir('l', lvl), di = dir('i', inv);
     var showInv = truthShown() && inv != null;
     return 'Pressurizer level ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
-      (showInv ? 'RCS INVENTORY ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
+      (showInv ? 'RCS inventory ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
         // the strip chart traces a no-instrument series as truth in BOTH modes (sideOf), and this
         // walkthrough plots RCS INVENTORY there, so point at it rather than call it unavailable
-        : ui.series.inventory ? 'RCS INVENTORY: on the strip chart' : 'RCS INVENTORY: Learning mode only');
+        : ui.series.inventory ? 'RCS inventory: on the strip chart' : 'RCS inventory: Learning mode only');
   }
   /* THE GENERAL PAIR (2026-10-14, OWNER RULING: a walkthrough leg grades ONE plant relationship, chart-led).
    * `pair: [idA, idB]` names two strip-chart series; the row reads `LABEL A nn unit direction  |  LABEL B ...`
@@ -4959,10 +4959,10 @@
     return out;
   }
   /* The BOARD's name for a pair series (review item 3): the tile engraving the step text uses, not the strip-chart
-   * lane label ("TAVG", "SUBCOOL"). Ids not listed fall back to the lane label. */
+   * lane label ("Tavg", "Subcool"). Ids not listed fall back to the lane label, as the chart writes it: no name in capitals beside one that is not (2026-12-25). */
   var CKL_PAIR_NAMES = { tavg: 'Coolant temp', subcool: 'Subcooling', pressure: 'Primary pressure',
     steam_p: 'Steam pressure', power: 'Reactor power', sur: 'Startup rate', pzr_level: 'Pressurizer level',
-    inventory: 'RCS INVENTORY', dump_valve: 'Steam dump' };
+    inventory: 'RCS inventory', dump_valve: 'Steam dump', tavg_tref_dev: '\u0394REF', tref: 'Target temp' };
   var cklSerHist = { gk: null, rows: [], dir: {} };
   /* THE DIRECTION WORD IS TAKEN OVER A FIXED PLANT-TIME SPAN (lower power 2 / cooldown 4 reviews, 2026-10-15), not
    * against the previous broadcast: at 600x broadcasts land 43-60 plant-s apart, and cooldown's SG PRESS (15 psi
@@ -5018,7 +5018,7 @@
       }
       var txt;
       try { txt = ser.fmt ? ser.fmt(vals[k]) : vals[k].toFixed(1); } catch (e) { txt = vals[k].toFixed(1); }
-      return (CKL_PAIR_NAMES[ser.id] || String(ser.label).toUpperCase()) + ' ' + txt + (cklSerHist.dir[k] ? ' ' + cklSerHist.dir[k] : '');
+      return (CKL_PAIR_NAMES[ser.id] || ser.label) + ' ' + txt + (cklSerHist.dir[k] ? ' ' + cklSerHist.dir[k] : '');
     }).join('  |  ');
   }
   /* The side-panel half: one line under the ACTIVE step, filled IN PLACE every broadcast (its text moves
