@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-c (lane/steps: what the short steps had cut)
+
+**Walkthrough steps: what the short form had cut, put back** *(OWNER RULING, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"; "I was also talking about worksteps.")*. Audit: 63 steps against 1.11.2, 13 findings; each "measure" item was ridden on the full stack before it was written.
+
+- **Startup 12, the wait at 0.0 %.** Last tap to 1.0 %: 20.2 to 21.9 plant-min (5 seeds), 20.0 for the reading player, 16.0 for one two plant-min late at each Continue. The card said 20 to 26. The gauge draws 0.0 for more than half of it, while INTER RANGE climbs. Now on the step's face.
+- **Raise Power 4, the rods stop by themselves.** Never on the typical route (98.6 % at most, 4 seeds), 86 s on the reading player's chain, 31 to 61 s with the rods 7 to 20 plant-min late. **The trap: the typical route alone would have dropped a line the slow player needs.**
+- **LETDOWN shuts by itself** only on a cold swing: RATE 10 typed (level 10.5 %), or a slow hand five plant-min late at each Continue (17.7 %). Left shut, the reactor trips at 87.6 % level, 28.5 plant-min into step 3. Never on typical (32 % at least).
+- **LOAD lowered by the plant**: 0 of about 40 rides, all rods pulled at once included. With boron at 780 ppm and nobody inserting it moves at 596 °F (313 °C), and the trip follows 1.4 plant-min later at 603 °F (317 °C); INSERT brings the water back in range in 4.
+- **Hold Full Power, nobody withdraws**: trip after 10.4 plant-hours (safety injection). 90 plant-min late does no harm (OUTPUT 96 MW at worst).
+- **Dropped, no longer true.** Heatup Rate High lights on no typical, chain or reading ride of Raise Power, only on a slip (rods 40 plant-min late, an overpull, a box forgotten). Cooldown 11's level jump: PRESSURIZER LEVEL stays 21 to 27 % on 5 rides, 1.5 points a plant-min at most.
+- Board: RATE is on the TURBINE-GENERATOR card under LOAD; the STEAM DUMP status word stands beside the card's name on the desktop. The phone draws its own rows, not the cards, so the text says "beside the card's name", not "top right".
+
 ## Session log — 2026-12-26-develop-b
 
 **1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**

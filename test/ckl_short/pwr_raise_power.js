@@ -6,6 +6,10 @@ module.exports = function (h) {
   known: {
   1: [['If they are not blocked, the reactor trips on the way up: IR HIGH FLUX at 25 % power, PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],
       ['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
+  3: [['Hold INSERT until ΔREF is back in its range, then type the LOAD again.', 'the face says both when they are needed: the rule above +7.0, and the LOAD action, which stays marked until the board reads the number', ['above +7.0, hold INSERT', 'in LOAD and press Enter']]],
+  4: [['Hold INSERT until ΔREF is back in its range, then type the LOAD again.', 'the face says both when they are needed: the rule above +7.0, and the LOAD action, which stays marked until the board reads the number', ['above +7.0, hold INSERT', 'in LOAD and press Enter']],
+      ['The rods stop withdrawing at 103 % REACTOR POWER.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
+      ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above +2.0']],
   5: [['The rods stop withdrawing at 103 % REACTOR POWER.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
       ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]
   },

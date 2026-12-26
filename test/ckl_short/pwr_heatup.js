@@ -28,6 +28,7 @@ module.exports = function (h) {
   6: [
     ['Above 600 psi, letdown (the LETDOWN card) is the only way for water to leave the reactor coolant loop.', 'the reason for the step', 'Press OPEN on the LETDOWN card']],
   8: [
+    ['While you wait, PRIMARY PRESSURE stays under 425 psi.', 'what the player sees while the heaters are off', 'Leave HEATER off until AVG COOLANT TEMPERATURE reads 330 °F'],
     ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel.', 'why the heaters wait', 'Leave HEATER off until AVG COOLANT TEMPERATURE reads 330 °F'],
     ['SET PZR PRESSURE reads 1700 psi, its lowest setting, so they run at full power until pressure is near it.', 'what the heaters do by themselves', 'Press AUTO under HEATER'],
     ['It holds there because emergency injection turns back on by itself above 1972 psi.', 'a later step', 'PRIMARY PRESSURE to read 665 psi'],
