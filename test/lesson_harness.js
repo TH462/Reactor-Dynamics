@@ -13,15 +13,15 @@ const INJ = (process.argv.find(a => a.startsWith('--inject=')) || '').slice(9), 
 let DEAD = 0, HALF = 0;
 const INJECT = {
   long:    () => { stepOf('hot_leg').ask += ' Take all the time you need.'; },
-  number:  () => { stepOf('tower').yes = 'The turbine makes 97 MW.'; stepOf('steam').yes = 'OUTPUT reads 97 MW.'; },
+  number:  () => { stepOf('tower').yes = 'The turbine makes 97 MW.'; stepOf('steam').yes = 'Output reads 97 MW.'; },
   silent:  () => { P.elsewhere = () => false; },
   names:   () => { stepOf('hot_leg').ask = stepOf('hot_leg').ask.replace(/ by a nuclear reaction/, ''); },
-  norods:  () => { stepOf('scram').ask = 'Press SCRAM on the ROD CONTROL card, then press it again within 3 seconds.'; },
+  norods:  () => { stepOf('scram').ask = 'Press SCRAM on the control panel, then press it again within 3 seconds.'; },
   back4:   () => { const f = P.feed; P.feed = function (s, w, e) { this.from = Math.max(this.from, 3); if (this.tripT != null) this.from = 3; f.call(this, s, w, e); }; },
   noskip:  () => { const f = P.facts; P.facts = function () { const x = f.call(this); x.skipped = false; return x; }; },
   lag:     () => { const f = P.feed; P.feed = function (s, w, e) { const t = this.tpl; if (t && !/left/.test(t)) this.tpl = this.line; f.call(this, s, w, e); }; },
-  frozen:  () => { stepOf('hold').ask = 'The clock runs at 5× for 3 minutes. Watch AVG COOLANT TEMPERATURE.'; },
-  deaf:    () => { stepOf('hold').yes = 'AVG COOLANT TEMPERATURE was {tavg0} °F and is {=tavg} °F now.'; },
+  frozen:  () => { stepOf('hold').ask = 'The clock runs at 5× for 3 minutes. Watch Coolant temp.'; },
+  deaf:    () => { stepOf('hold').yes = 'Coolant temp was {tavg0} °F and is {=tavg} °F now.'; },
   alarms:  () => { stepOf('scram').yes = 'The rods are in and the reactor is shut down.'; },
   hours:   () => { stepOf('nocool').yes = 'With no water fed at all, the fuel would be damaged in about 2 hours.'; },
   second:  () => { const f = P.view; P.view = function () { const v = f.call(this); v.now = 'press Go on.'; return v; }; },
@@ -38,7 +38,7 @@ const INJECT = {
   unshown: () => { const f = P.showMe; P.showMe = function () { f.call(this); if (this.step().move === 'point') this.shown = false; }; },
   pumpgone: () => { DEF.pumpOff = ''; stepOf('scram').yes = 'The rods are in and the reactor is shut down. The alarms are expected and need no action.'; },
   latched: () => { DEF.refusals = {}; },
-  nownow:  () => { stepOf('nocool').more = 'FEED FLOW reads 0.'; stepOf('nocool').yes = 'With no water fed at all, the fuel would be damaged in about 5 hours.'; },
+  nownow:  () => { stepOf('nocool').more = 'Feed flow reads 0.'; stepOf('nocool').yes = 'With no water fed at all, the fuel would be damaged in about 5 hours.'; },
   megawatt: () => { const f = P.facts; P.facts = function () { const x = f.call(this); x.decayMw *= 2; return x; }; },
   bright:  () => { stepOf('minute').scope = null; },
   unlit:   () => { stepOf('hold').outline = []; },
@@ -67,7 +67,7 @@ const INJECT = {
   oldrestore: () => { delete DEF.refusals.restore; },
   mutereset: () => { const f = P.command; P.command = function (c) { if (c.action !== 'reset_rps') f.call(this, c); }; },
   muteout: () => { DEF.aside.out = DEF.refusals.insert; },
-  units:   () => { stepOf('steam').moreYes = 'OUTPUT is on the TURBINE-GENERATOR card at the right.'; },
+  units:   () => { stepOf('steam').moreYes = 'Output stands above the generator.'; },
   jargon:  () => { DEF.plain.ims2immk7ks = ['Average Coolant Temperature', 'Tavg, the average of hot and cold leg.']; delete DEF.plain.imrmssto6d; },
   /* 2026-12-23: a rule that matches nothing, a false sentence no rule covers, a saved start that forgets something, step 11's texts */
   deadrule: () => { DEAD = 1; },
@@ -98,7 +98,7 @@ const CLAIMS = [
   [/main steam valve is shut|while it is shut|valve before it is shut/, T => !T.msiv_open],
   [/not happening now/, T => T.afw_flow_normalized > .005 || T.fw_flow_normalized > .005 || T.afw_pump_running && !T.afw_blocked],
   [/still holds plenty of water/, T => T.sg_level_pct > 40],
-  [/is feeding the steam generator|FEED FLOW shows water/, T => T.afw_flow_normalized > .005 || T.fw_flow_normalized > .005],
+  [/is feeding the steam generator|Feed flow shows water/, T => T.afw_flow_normalized > .005 || T.fw_flow_normalized > .005],
   [/No water can reach the steam generator/, T => T.afw_blocked && T.fw_flow_normalized < .02],
   [/valve after that pump is shut/, T => T.afw_blocked],
   [/No feed pump is running/, T => !T.afw_pump_running && T.fw_flow_normalized < .02],
@@ -145,7 +145,7 @@ function play(name, on, o) {
     /* the numbers, against the instruments themselves */
     const i = live.instruments, near = (re, x, tol) => { const m = re.exec(v.line); if (m && Math.abs(+m[1] - x) > tol) R.bad.push(m[0] + ' but the plant has ' + x + ' :: ' + v.line); };
     near(/leaves at (\d+) °F/, i.thot * 1.8 + 32, 0.51); near(/back at (\d+) °F/, i.tcold * 1.8 + 32, 0.51); near(/pipe reads (\d+) °F/, i.tcold * 1.8 + 32, 0.51);
-    near(/OUTPUT reads (\d+) MW/, i.mwe_output, 0.51); near(/makes (\d+) MW/, i.mwe_output, 0.51); if (said) near(/REACTOR POWER read ([\d.]+) %/, i.power_range, 0.051);
+    near(/Output reads (\d+) MW/, i.mwe_output, 0.51); near(/makes (\d+) MW/, i.mwe_output, 0.51); if (said) near(/Reactor power read ([\d.]+) %/, i.power_range, 0.051);
     if (said) near(/TEMPERATURE was \d+ °F and is (\d+) °F/, i.tavg * 1.8 + 32, 0.51);
     if (said) near(/It read (\d+) % when you clicked\. The steam dump/, i.steam_dump_valve, 0.51); if (said) near(/about (\d+) % of full power now/, live.true_state.decay_heat_pct, 0.51);
   };
@@ -172,7 +172,7 @@ function play(name, on, o) {
     const want = L.speed();
     /* a line that says "reads" says what the board says, at every broadcast it stands */
     const li = L.view().line, ck2 = (re, x) => { const m = re.exec(li); if (m && +m[1] !== Math.round(x)) R.lag.push(m[0] + ' / ' + Math.round(x)); };
-    ck2(/leaves at (\d+) °F/, live.instruments.thot * 1.8 + 32); ck2(/back at (\d+) °F/, live.instruments.tcold * 1.8 + 32); ck2(/OUTPUT reads (\d+) MW/, live.instruments.mwe_output);
+    ck2(/leaves at (\d+) °F/, live.instruments.thot * 1.8 + 32); ck2(/back at (\d+) °F/, live.instruments.tcold * 1.8 + 32); ck2(/Output reads (\d+) MW/, live.instruments.mwe_output);
     if ('now' in L.view()) R.lag.push('a second task on the Instructor tab: ' + L.view().now);
     if (want != null && svc.timeAcceleration !== want && (want < svc.timeAcceleration || wall - raised > 3)) { raised = wall; svc.handleCommand({ action: 'set_speed', value: want }); }
     note();

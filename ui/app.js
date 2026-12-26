@@ -667,7 +667,7 @@
         { id: 'boron',    instr: 'boron_analyzer', grp: 'Reactor core', label: 'Boron',    c: '#9a7ab8', get: function (i) { return i.boron_analyzer; }, tru: function (t) { return t.boron_ppm; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; } },
         // The BORON card's target box (#938), the control layer's setpoint rather than a plant
         // reading. `scaleOf` draws it on Boron's axis, so the two lanes read against each other.
-        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set on the BORON card.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. Turning BORON ON sets it to the boron already in the coolant. With BORON OFF it keeps the last number set and nothing is dosed.' },
+        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set in Boron target, on the Reactor tab.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. After STOP it keeps the last number set and nothing is dosed.' },
         { id: 'fuel_temp',grp: 'Reactor core', label: 'Fuel Temp (Doppler)', c: '#c07850', tru: function (t) { return t.fuel_temp_c; }, range: [200, 1300], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'decay',    grp: 'Reactor core', label: 'Decay Heat', c: '#a08850', tru: function (t) { return t.decay_heat_pct; }, range: [0, 8], fmt: function (v) { return v.toFixed(2) + '%'; } },
         // TOTAL core heat, not fission — the two are equal by construction at steady
@@ -838,7 +838,7 @@
         { id: 'ctmt_sump',instr: 'containment_sump_level', grp: 'Containment', label: 'Containment Sump', c: '#7898c0', get: function (i) { return i.containment_sump_level; }, tru: function (t) { return t.containment_sump_pct; }, range: [0, 100], dHi: 0.1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d75374', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
         stat({ id: 'ctmt_spray', grp: 'Containment', label: 'Containment Spray', c: '#88a8d0', ins: 'ctmt_spray_active', tru: 'ctmt_spray_active', on: 'SPRAY', off: 'off', alarm: 'on', hint: 'whether containment spray is running.', detail: 'Sprays water into the building atmosphere to condense steam and knock pressure down, starting automatically on the high-high containment pressure signal. It is a big hammer: it works, and it floods the building floor. Running spray is unambiguous evidence that containment pressure reached the actuation point.' }),
-        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this tile reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
+        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this row reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
         stat({ id: 'ctmt_recomb',grp: 'Containment', label: 'H₂ Recombiners', c: '#b06888', ins: 'ctmt_recomb_active', tru: 'ctmt_recomb_active', on: 'RUN', off: 'idle', hint: 'whether the hydrogen recombiners are running.', detail: 'Recombiners burn hydrogen back to water catalytically and slowly, over hours. They start automatically on rising concentration and secure themselves once it is back down. They are sized for the slow accumulation a small leak produces, not for a rapidly oxidizing core — against a real core-damage hydrogen source they cannot keep up.' }),
         stat({ id: 'ctmt_burn',  grp: 'Containment', label: 'H₂ Burn Occurred', c: '#e84364', ins: 'ctmt_h2_burned', tru: 'ctmt_h2_burned', on: 'BURNED', off: 'no', alarm: 'on', hint: 'whether a hydrogen deflagration has already happened in the building.', detail: 'Latches forever, because a burn is a one-time event: it consumes most of the hydrogen inventory in seconds and leaves a sharp pressure spike the containment is designed to survive. At Three Mile Island the spike was recorded at 9 hours 50 minutes and the operators first read it as electrical noise.' }),
 
@@ -1243,7 +1243,7 @@
             } },
           { k: 'Heat removal',
             hint: 'which containment heat-removal trains are running — sprays and safety-realigned fan coolers.',
-            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Four fan coolers also run at power and hold the building at 125 °F (51.7 °C); this tile shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
+            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Four fan coolers also run at power and hold the building at 125 °F (51.7 °C); this row shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
             v: function (t) {
               var s = t.ctmt_spray_active ? 'SPRAY' : null, f = t.ctmt_fan_active ? 'FANS-SI' : null;
               return s && f ? 'SPRAY + FANS-SI' : (s || f || 'PASSIVE');
@@ -1876,7 +1876,7 @@
       out.push('Normally classed ' + a.base_priority + ' — shown lower here because this condition ' +
                'is the planned state of the plant in this mode or lineup.');
     }
-    out.push('Click the tile to acknowledge; acknowledging silences the tile, it does not fix ' +
+    out.push('Click the alarm to acknowledge; acknowledging silences the alarm, it does not fix ' +
              'anything. The response procedure is in Alarm Response.');
     return out.join(' ');
   }
@@ -13735,7 +13735,7 @@
       var meta = [];
       // An inherited entry describes the CARD, not the part under the cursor. Say so — a
       // group summary read as a per-item one is a quiet lie about coverage.
-      if (it.inherited) meta.push('<span class="scan-hint">Describes this card as a whole.</span>');
+      if (it.inherited) meta.push('<span class="scan-hint">Describes this group as a whole.</span>');
       if (it.doc) {
         meta.push('<button class="scan-manual" data-scan-doc="' + esc(it.doc) + '" data-scan-sec="' +
                   esc(it.sec || '') + '">Manual' + (it.sec ? ' §' + mesc(it.sec) : '') + '</button>');

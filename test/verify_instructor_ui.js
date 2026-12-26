@@ -62,7 +62,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     await press(AUTO); var via = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().control_state.heater_auto; });
     ck(T + 'the heater button took a real click', !!via, via);
     await run(20); await p.waitForTimeout(300); v = await look(); await shot('1_paused');
-    ck(T + 'the message says what, why and the one thing to do', /too early/.test(v.msg || '') && /Press OFF under HEATER/.test(v.msg || ''), v);
+    ck(T + 'the message says what, why and the one thing to do', /too early/.test(v.msg || '') && /press OFF under Heaters/.test(v.msg || ''), v);
     ck(T + 'one control is lit, and it is HEATER OFF', v.lit.length === 1 && v.lit[0] === OFF, v.lit);
     ck(T + 'the card says it is paused and Continue is dark', v.card && /paused/i.test(v.hold || '') && !v.cont, v);
     var pz = await p.evaluate(function () { return (document.body.innerText.match(/step[^.]{0,12}(?:is )?paused/gi) || []); });
@@ -122,7 +122,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
 
   await begin('pwr_heatup');
   await type(BORON, 900); await ride(10); v2 = await see(); await pic('5_boron');
-  ck('BORON 900 typed: the message, the pause, one light on the BORON box', /boron target was lowered/.test(v2.msg || '') && /Type 938/.test(v2.msg || '') && v2.hold && v2.lit.join() === BORON, v2);
+  ck('BORON 900 typed: the message, the pause, one light on the BORON box', /boron target was lowered/.test(v2.msg || '') && /type 938/.test(v2.msg || '') && v2.hold && v2.lit.join() === BORON, v2);
   await type(BORON, 938); await ride(45); v2 = await see();
   ck('BORON 938 typed: back in order, the pause is over', !/lowered/.test(v2.msg || '') && !v2.hold, v2);
 
