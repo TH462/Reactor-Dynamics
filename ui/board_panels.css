@@ -22,9 +22,17 @@
 /* closed parts */
 .app.cp.cp-nochart .bottom-row > .strip-chart, .app.cp.cp-noalarms .bottom-row > .alarm-panel, .app.cp.cp-nochart.cp-noalarms .bottom-row, .app.cp.cp-nochart.cp-noalarms > .bd-split-h { display: none; }
 .app.pwr-synoptic.cp.cp-nochart .plant-area > .bottom-row > .alarm-panel { flex: 1 1 0; max-width: none; }
-/* only the side panel closed: the diagram keeps its place to the pixel, the row under it takes the width and gives the 10 px the bar is higher */
-.app.cp.cp-hold .view-stack { margin-right: calc(var(--simcol-w, 360px) + 8px); }
-.app.pwr-synoptic.cp.cp-hold .plant-area > .bottom-row { flex-basis: calc(var(--bottomrow-h) - 10px); min-height: 140px; }
+/* the side panel closed, the alarm list open: it stands beside the diagram. The two halves of the row under the diagram are then places of this grid */
+.app.pwr-synoptic.cp.cp-hold .plant-area, .app.pwr-synoptic.cp.cp-tall .plant-area { display: grid; grid-template-columns: minmax(0, 1fr) var(--cp-w); }
+.app.cp.cp-hold .plant-area { --cp-w: var(--simcol-w, 360px); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: "v a" "b b" "c c"; } .app.cp.cp-hold.cp-line .plant-area { grid-template-rows: 190px minmax(0, 1fr) auto auto; grid-template-areas: "v s" "v a" "b b" "c c"; }
+.app.cp.cp-tall .plant-area { --cp-w: 242px; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "v a" "b b"; } .app.cp.cp-tall.cp-line .plant-area { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "s s" "v a" "b b"; }
+.app.pwr-synoptic.cp.cp-hold .plant-area > .bottom-row, .app.pwr-synoptic.cp.cp-tall .plant-area > .bottom-row { display: contents; }
+.cp-hold .cp-step, .cp-tall .cp-step { grid-area: s; } .cp-hold .main-area, .cp-tall .main-area { grid-area: v; } .cp-hold .cp-bar, .cp-tall .cp-bar { grid-area: b; } .cp-hold .bottom-row > .strip-chart { grid-area: c; }
+.app.pwr-synoptic.cp.cp-hold .plant-area > .bottom-row > .alarm-panel, .app.pwr-synoptic.cp.cp-tall .plant-area > .bottom-row > .alarm-panel { grid-area: a; max-width: none; width: auto; } .app.pwr-synoptic.cp-hold .alarm-stack > .alarm-col, .app.pwr-synoptic.cp-tall .alarm-stack > .alarm-col { flex: 1 1 0; }
+.app.cp.cp-tall > .bd-split-h { display: none; }
+/* what the bar and the step line take comes from the chart: the diagram keeps its size. While the alarm list stands beside the diagram the step stands over it, so the chart keeps its lanes */
+.app.pwr-synoptic.cp.cp-side .plant-area { --cp-row: max(120px, calc(var(--bottomrow-h) - 10px)); } .app.pwr-synoptic.cp.cp-line:not(.cp-hold) .plant-area { --cp-row: max(120px, calc(var(--bottomrow-h) - 71px)); }
+.app.pwr-synoptic.cp.cp-side .plant-area > .bottom-row { flex-basis: var(--cp-row); min-height: 0; } .app.pwr-synoptic.cp.cp-hold .bottom-row > .strip-chart { height: var(--cp-row); min-height: 0; }
 
 /* the bar with the clock and the speeds in it */
 .cp.cp-side .cp-bar { height: 36px; }
@@ -47,9 +55,13 @@
 .cp-act { font-size: 14px; font-weight: 600; color: var(--text); }
 .cp-need { font-size: 12px; color: var(--text-2); }
 .cp-act, .cp-need { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
-.cp-done { border-left-color: #43b57c; }
+.cp-need { -webkit-line-clamp: 3; }
+.cp-done { border-left-color: #43b57c; } .cp-step.cp-trip { border-left-color: #d9583c; } .cp-trip .cp-act { color: #ff8a70; }   /* green done or met, yellow to do or out of range, red a trip only */
+.app.cp .m-caution.ckl-strand { border-left-color: #d0a238; background: rgba(251, 191, 36, .08); color: #ffd166; }   /* "this check cannot be met any more" is no trip */
+#cpKey-side[data-tone="y"] { border-color: #d0a238; color: #ffd166; }
 .cp-step .btn { white-space: nowrap; font-size: 13px; height: 32px; padding: 0 12px; }
 .cp-step .btn[aria-disabled] { opacity: .45; cursor: default; }
 .cp-go:not([aria-disabled]) { background: #1f6b45; border-color: #43b57c; color: #fff; }
 @media (max-width: 1450px) { #cpKey-alarms { width: 190px; } .cp-key { padding: 0 9px; } .cp-keys, .cp-bar { gap: 6px; } .cp-step { grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto auto; } .cp.cp-side .cp-bar .warp-row { max-width: 130px; } }
 .app.cp:not(.cp-any) .cp-keys { display: none; }
+.cp-hold .cp-step { height: auto; margin: 0; padding: 10px 10px 10px 12px; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; align-items: start; gap: 6px 8px; } .cp-hold .cp-step > :not(.btn) { grid-column: 1 / -1; } .cp-hold .cp-act { -webkit-line-clamp: 3; }   /* a card of one height, whatever it says */

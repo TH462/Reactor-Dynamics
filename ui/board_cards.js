@@ -28,7 +28,9 @@
    * the plant leaves in this window. Decided when the board is mounted, and again when the player resizes the window or lets go of a divider: never by itself.
    * The measure is the type: the large layout needs a scale of 0.86 for 11 px (its bounds are at least 1249 by 720). A little play, so that no size sits on the edge. */
   var decided = false;
-  function pick() { var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < (decided && small ? 0.88 : 0.86); }
+  /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
+  function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
+  function pick() { var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < play(); }
   function room() {
     var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = 720, pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
     return { pw: pw, spare: spare, down: Math.round(Math.max(0, Math.min(60, spare - 24))) };
@@ -565,7 +567,7 @@
     Object.keys(TABS).forEach(function (i) { var sel = i === page; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open || i === pinned); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); el.tabs[i].tabIndex = sel ? 0 : -1; if (sel) el.slot.setAttribute('aria-labelledby', el.tabs[i].id); });
     if (mark) [].concat([].slice.call(el.bodies[again ? pinned : page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
     el.slot.appendChild(el.bodies[page]); if (pinned) el.slot2.appendChild(el.bodies[pinned]); lend(shown('emergency'));
-    if (el.pinKey) { el.pinKey.hidden = !open; if (open) { var pt = el.tabs[open]; el.pinKey.title = 'Keep ' + TABS[open] + ' open beside another tab. The plant is drawn smaller while two are open.'; el.pinKey.setAttribute('aria-label', 'Keep ' + TABS[open] + ' open beside another tab'); at(el.pinKey, pt.offsetLeft + pt.offsetWidth - 21, pt.offsetTop + 2); } }
+    if (el.pinKey) { el.pinKey.hidden = !open; if (open) { el.pinKey.title = 'Keep ' + TABS[open] + ' open beside another tab. The plant is drawn smaller while two are open.'; el.pinKey.setAttribute('aria-label', 'Keep ' + TABS[open] + ' open beside another tab'); } }
     if (again && !mark) { el.panel2.classList.remove('cc-flash'); void el.panel2.offsetWidth; el.panel2.classList.add('cc-flash'); }
     var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
   }

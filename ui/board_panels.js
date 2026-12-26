@@ -4,8 +4,10 @@
  * button; what is closed has a button in the bar under the diagram. This is the only way on the new board: the older board's focus button is hidden there.
  *
  * THE LAYOUT MOVES ONLY WHEN THE PLAYER MOVES IT. An alarm changes the color and the words of its button, whose size is fixed; it opens nothing. Starting a walkthrough or a lesson, or
- * asking to pick a moment on the chart, opens the part it needs. With only the side panel closed the diagram keeps its place and size (height is its limit, so it could not grow) and the
- * controls stay under the hand; it takes the whole window when chart and alarms are closed as well.
+ * asking to pick a moment on the chart, opens the part it needs. What the side panel leaves free goes to use (2026-12-25):
+ * chart and alarms open: height is the diagram's limit, so it could not grow; it keeps its place to the pixel, the controls stay under the hand, the alarm list takes the free place beside it, with the step over it, and
+ * the chart the whole width under it. Chart closed too: the alarm list stands beside the diagram in one column, and the diagram grows. Alarms closed too: the diagram stands in the middle
+ * over the chart. All closed: it takes the whole window.
  *
  * THE STEP LINE has nothing of its own: step number and action come from RD.CklShort.line, checks, Rewind and Continue from the step drawn in the Instructor panel, and a press on its keys is
  * a press on that panel's keys. */
@@ -48,7 +50,7 @@
   function wanted() { var on = live(), c = function (k) { return on && closed[k] ? 1 : 0; }; return [on ? 1 : 0, c('side'), c('chart'), c('alarms'), c('side') && el.stepOn ? 1 : 0].join(''); }
   function apply() {
     var w = wanted(), a = el.app.classList, side = w[1] === '1', chart = w[2] === '1', alarms = w[3] === '1'; if (w === applied) return; applied = w;
-    a.toggle('cp-side', side); a.toggle('sim-hidden', side); a.toggle('cp-nochart', chart); a.toggle('cp-noalarms', alarms); a.toggle('cp-hold', side && !(chart && alarms)); a.toggle('cp-any', side || chart || alarms);
+    a.toggle('cp-side', side); a.toggle('sim-hidden', side); a.toggle('cp-nochart', chart); a.toggle('cp-noalarms', alarms); a.toggle('cp-hold', side && !chart && !alarms); a.toggle('cp-tall', side && chart && !alarms); a.toggle('cp-line', w[4] === '1'); a.toggle('cp-any', side || chart || alarms);
     if (width()) el.app.style.setProperty('--simcol-w', closed.w + 'px');
     if (side) { if (el.sim.parentNode !== el.bar) el.bar.insertBefore(el.sim, el.bar.firstChild); } else if (el.sim.parentNode === el.bar) el.right.insertBefore(el.sim, el.right.firstChild);
     el.keys.side.hidden = el.menu.hidden = !side; el.keys.chart.hidden = !chart; el.keys.alarms.hidden = !alarms; el.step.hidden = w[4] !== '1';
@@ -69,11 +71,15 @@
 
   /* ---- the step line ---- */
   function step(s) {
-    var ck = s.instructor && s.instructor.checklist, run = $('cklRun'), on = !!(ck && ck.procedure_id && run && !run.hidden); el.stepOn = on; if (!on || !closed.side) return;
+    var ck = s.instructor && s.instructor.checklist, run = $('cklRun'), on = !!(ck && ck.procedure_id && run && !run.hidden); el.stepOn = on; if (!on) attr(el.keys.side, 'data-tone', null); if (!on || !closed.side) return;
     var pr = ((RD.MANUAL_PROCEDURES || {}).pwr2 || []).filter(function (p) { return p.id === ck.procedure_id; })[0], h = pr && !ck.complete ? RD.CklShort.line(pr, ck, false) : '', k = ck.procedure_id + h;
-    if (el.lineKey !== k) { el.lineKey = k; var d = mk('div'); d.innerHTML = h; var no = d.querySelector('b'), ac = d.querySelector('.ckl-line-act'); put(el.no, no ? no.textContent : 'Walkthrough'); put(el.act, ac ? ac.textContent.replace('Open this step', 'Open the Instructor') : 'This walkthrough is finished. Open the Instructor to go on.'); el.act.title = el.act.textContent; el.step.classList.toggle('cp-done', !!ck.awaiting_ack); }
-    var open = [].filter.call(run.querySelectorAll('.ckl-active .ckl-crit'), function (x) { return /^\s*\u25cb/.test(x.textContent); }).map(function (x) { return x.textContent.replace(/^\s*\u25cb\s*/, ''); });
-    put(el.need, open.length ? 'To be met: ' + open[0] + (open.length > 1 ? ', and ' + (open.length - 1) + ' more' : '') : ''); attr(el.need, 'title', open.length ? 'To be met: ' + open.join('; ') : null);
+    if (el.lineKey !== k) { el.lineKey = k; el.step.classList.toggle('cp-done', !!(ck.awaiting_ack || ck.complete)); var d = mk('div'); d.innerHTML = h; var no = d.querySelector('b'), ac = d.querySelector('.ckl-line-act'); put(el.no, no ? no.textContent : 'Walkthrough'); put(el.act, ac ? RD.CklShort.nb(ac.textContent).replace('Open this step', 'Open the Instructor') : 'This walkthrough is finished. Open the Instructor to go on.'); el.act.title = el.act.textContent; }
+    /* a check in its own words, and its count behind it; the longer remarks of the panel stay in the panel */
+    var open = [].filter.call(run.querySelectorAll('.ckl-active .ckl-crit'), function (x) { return /^\s*\u25cb/.test(x.textContent); }).map(function (x) {
+      var c = x.querySelector('.ckl-prog'); return [].map.call(x.childNodes, function (n) { return n.nodeType === 3 ? n.nodeValue : ''; }).join('').replace(/^\s*\u25cb\s*/, '').trim() + (c ? '. ' + c.textContent : ''); });
+    /* red only for a trip, yellow while something is still to be done or met, green when the step is done */
+    var W = ck.watch_notice, say = !ck.complete && !!(ck.strand_notice || W && W.state !== 'fixed'); el.step.classList.toggle('cp-trip', !!ck.trip_notice && !ck.awaiting_ack && !ck.complete); attr(el.keys.side, 'data-tone', say ? 'y' : null);
+    if (say || ck.trip_notice) open = []; put(el.need, say ? 'The Instructor has a message. Open the Instructor to read it.' : open.length ? 'To be met: ' + open[0] + (open.length > 1 ? ', and ' + (open.length - 1) + ' more' : '') : ''); attr(el.need, 'title', open.length ? 'To be met: ' + open.join('; ') : null);
     [['[data-wt-rewind]', el.back], ['[data-ckl-check]', el.go]].forEach(function (q) { var b = run.querySelector(q[0]), no = !b || b.disabled; attr(q[1], 'aria-disabled', no ? 'true' : null);   /* not `disabled`: the keyboard would lose its place at every step */ attr(q[1], 'title', b && b.title ? b.title : null); });
   }
   /* Scanner texts shared with the older board, in this board's words: what a reading is, and why it moves. The gauge that misleads is no theme here (owner, 2026-12-25). */
@@ -87,5 +93,5 @@
     if (!ON || !s) return; last = s; if (!el) { if (!document.querySelector('.app.pwr-synoptic')) return; load(); build(); } phone = !!(RD.PhoneView && RD.PhoneView.active());
     step(s); if (applied !== wanted()) apply(); if (live() && closed.alarms) alarms(s);
   }
-  RD.BoardPanels = { on: ON, words: words, tick: tick, set: set, open: function (k) { if (ON) set(k, false); }, width: width, forget: function () { if (ON) { closed.w = 0; save(); } }, closed: function () { return { side: !!closed.side, chart: !!closed.chart, alarms: !!closed.alarms }; }, live: live };
+  RD.BoardPanels = { on: ON, words: words, tick: tick, set: set, open: function (k) { if (ON) set(k, false); }, width: width, free: function () { return live() && closed.side && closed.chart; }, forget: function () { if (ON) { closed.w = 0; save(); } }, closed: function () { return { side: !!closed.side, chart: !!closed.chart, alarms: !!closed.alarms }; }, live: live };
 })();
