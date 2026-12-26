@@ -89,7 +89,7 @@
       var b = el.gauges.appendChild(mk('div', 'bp-g')); b.setAttribute('data-gauge', t.getAttribute('data-item')); t.style.left = t.style.top = '0'; t.style.width = cell.toFixed(1) + 'px'; t.style.height = '80px'; b.appendChild(t); return { t: t, b: b }; });
     pn.insertBefore(el.gauges, top.nextSibling); pn.insertBefore(mk('div', 'bp-gap'), el.gauges.nextSibling);
     /* the line between the plant and the controls: the walkthrough's step, or what needs attention, or the way to the Instructor */
-    el.strip = mk('div', 'bp-strip'); el.line = key('bp-line', '', function () { toggle('instructor'); }, null); el.lt = el.line.appendChild(mk('b')); el.lx = el.line.appendChild(mk('span')); el.lt.className = 'bp-lt'; el.lx.className = 'bp-lx'; el.strip.appendChild(el.line);
+    el.strip = mk('div', 'bp-strip'); el.line = key('bp-line', '', function () { toggle('instructor'); }, null); el.lb = el.line.appendChild(mk('b')); el.lm = el.lb.appendChild(mk('span')); el.lt = el.lb.appendChild(mk('span')); el.lx = el.line.appendChild(mk('span')); el.lb.className = 'bp-lt'; el.lx.className = 'bp-lx'; el.strip.appendChild(el.line);
     el.back = key('bp-key bp-back', 'Rewind', function () { var b = document.querySelector('#cklRun .wt-rewind, .wt-rewind'); if (b) b.click(); }, 'Rewind step'); el.next = key('bp-key bp-next', 'Continue', function () { var b = document.querySelector('.wt-continue'); if (b) b.click(); }, null); 
     el.chart = key('bp-key bp-chart', 'Chart', function () { toggle('chart'); }, null); el.strip.appendChild(el.chart); el.strip.appendChild(el.back); el.strip.appendChild(el.next); trip.classList.add('bp-trip'); pn.insertBefore(el.strip, A.el.slot);
     /* an eighth key in the tabs' second row */
@@ -198,8 +198,9 @@
       var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'), tb = w.s.querySelector('.ckl-line-tab'), op = !sheet && RD.BoardCards.state().open;   /* the tab the whole step is on, as the card's own line says it; left out while that tab is open, the line has little room */
       if (tb && op && tb.textContent.toLowerCase().indexOf(' ' + op + ' tab') >= 0) tb = null;
       put(el.lt, end ? (ck.damaged ? 'Walkthrough ended' : 'Walkthrough complete') : ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total + (tb && !end ? tb.textContent : '') : 'Step'); put(el.lx, end ? 'Tap here for the result and the next one.' : line(w.s, t));
+      var mm = end ? 'done' : /ckl-mark-done/.test((w.s.querySelector('.ckl-line .ckl-mark') || {}).className) ? 'done' : 'now'; if (el.mk !== mm) { el.mk = mm; el.lm.innerHTML = RD.CklShort.markSvg(mm); }   // the card's own mark
       el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
-    } else { var co = (s.instructor || {}).coach, m = off ? ['Reactor tripped', co && co.next && document.querySelector('#instrCurrent .coach') ? co.next.brief : A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
+    } else { if (el.mk) { el.mk = ''; el.lm.innerHTML = ''; } var co = (s.instructor || {}).coach, m = off ? ['Reactor tripped', co && co.next && document.querySelector('#instrCurrent .coach') ? co.next.brief : A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
     el.line.classList.toggle('bp-warn', !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && off);   // the colour rule: red for a trip
   }
   function line(s, t) { return (t || s).textContent.replace(/\s+/g, ' ').trim().slice(0, 160); }

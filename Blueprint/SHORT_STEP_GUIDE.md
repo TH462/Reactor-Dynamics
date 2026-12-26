@@ -19,8 +19,12 @@ If a check or the form itself must change, say so in your report. Do not change 
 
 ## What the card looks like
 
-- **Goal, numbered actions, rules (if any), "Checks", the lines that come with the plant (`more_if`), "Expected alarms" (if any), the buttons, More information, the feedback line.** The ticks stand under the word "Checks", so they do not read as a second list of
-  things to do. The suggested time warp is on the same line, at the right.
+- **Goal, one quiet line ("Takes about ..." and the suggested time warp), numbered actions, rules (if any), the lines that come with the plant (`more_if`), "Expected alarms" (if any), the buttons, More information, the feedback line.**
+- **There are no separate checks: the action is the check** (owner, 2026-12-26: "We could just make the check a part of the workstep."). Every row in `accs` belongs to one action (`CklShort.home`), and that action's sentence says
+  what the row asks for: "Press OPEN under Accumulator. It then reads ARMED, and Water left 100 %." Two waits are two actions. Every number in the sentence comes from the row.
+- **Circle and X** (owner, 2026-12-26). Left of the number, in room that is always kept: nothing for an action not reached, an open circle for the one the player is on, a circle with an X when all its checks hold. The number always stays.
+  If a check falls out again, the X goes. An unmarked action is the reason Continue is dark. A row that counts shows its count at the right end of the action's first line.
+- **A condition for the whole step is a numbered action with `stay: true`**: "Keep Subcooling above 20 °F." Open circle from the start, yellow while out of range, X when the step is complete.
 - **One action is marked.** Entries that share a row and have no `until` are marked together, because the board cannot tell them apart.
 - **On a phone the closed step is "Step 2 of 5" and under it the marked action, two lines at most.** Words in brackets, "(CONTROL column)", are left to the
   open step. `run_ckl_short` fails on an action that needs three lines at 360 px: about 80 characters, fewer with many capitals. "press Enter" counts as
@@ -31,7 +35,7 @@ If a check or the form itself must change, say so in your report. Do not change 
   line shows only the first of the marked actions, so put the one that does the job first, not "Check ...", "Close ..." or "Press SLOW" alone (`run_ckl_short` fails on it).
 - A number and its unit stay on one line, and "plant-minute" and "1.0e-8" keep whole. The card does that; write a plain space.
 - **More information stands under the buttons** (owner, 2026-12-26: "You could put more info below the continue bar"). It is open at first; closed, it stays closed on every later step and visit until it is opened (`rd_more_open`). A press on it scrolls nothing, so Continue stays where it is. "scroll for more" shows whenever the button row covers something, or the line "More information" is under the panel's edge.
-- **Its text has one home: `RD.CKL_LEARN` in `ui/manual_procedures.js`**, one list per walkthrough in step order, and is written as one story from step to step. `aim`, `why` and the notes are gone from the short steps, except notes that explain an alarm. **Plant times have one home too: `RD.CKL_TAKES`**, drawn as "Takes about N plant-minutes" beside "Checks"; measure a new number on the typical ride, the routes gate holds it.
+- **Its text has one home: `RD.CKL_LEARN` in `ui/manual_procedures.js`**, one list per walkthrough in step order, and is written as one story from step to step. `aim`, `why` and the notes are gone from the short steps, except notes that explain an alarm. **Plant times have one home too: `RD.CKL_TAKES`**, drawn as "Takes about N plant-minutes" under the goal; measure a new number on the typical ride, the routes gate holds it.
 
 ## The fields
 
@@ -41,6 +45,8 @@ A step is short when it has `do`.
 |---|---|---|
 | `text` | the goal, one line | top line |
 | `do: [{ t, rows }]` | one action per entry. `rows`: every check-off row the action is for, counted from 0 | numbered list; the one for now is marked |
+| `do[].proves: [rows]` | the rows this action says, where `rows` cannot tell: without it a row belongs to the last action that lists it and is no rule and no `fix`. "Leave it alone" after "Wait for ..." is the usual case | the X |
+| `do[].stay: true` | a condition for the whole step. Put it last, so that no letter in `RD.CKL_HL` moves | circle, yellow when out of range |
 | `do[].until: { p, op, v }` | the reading that shows a one-time action is done | the mark moves on |
 | `do[].fix: true` | with `until`: puts a broken limit right. Say what is wrong, then the press: "RATE reads above 5. Type 5 in RATE and press Enter." | only while needed, never once Continue is lit |
 | `do[].when: { p, op, v }`, or a list of them (all must be true) | makes the entry a **rule**: "do this if" (below). With `fix`: drawn only while true | under the numbered list, no number, lit while true |
@@ -61,16 +67,16 @@ A step is short when it has `do`.
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
-| `alarms` | the expected alarms (below) | between Checks and Rewind step / Continue |
-| `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
+| `alarms` | the expected alarms (below) | between the actions and Rewind step / Continue |
+| `accs[].tick` | the row as a reading, at most 9 words, never an order | the phone's "Still needed: ..."; not on the card |
 | `accs[].exact: true` | with `cmd` and `p`: the press alone does not tick the row, its own reading does, a moment later. For a row whose number the card names whole (BORON 680) | nothing |
 | `accs[].drop: { p, by }` | the row is met when `p` reads `by` below what it read when the step opened; the press alone does not tick it. For "Lower the BORON target by 10 ppm" (Hold Power 1: `by: 5`). The start value is saved | nothing |
 | `accs[].hold_s` | plant-seconds the row's own reading must stay in range, without a break, before the tick (Raise Power 5: ΔREF within ±5.0 for 300). A gauge outside for 2 plant-seconds or less does not restart the count. With `latch: true` the tick then stays | the card counts it |
 | `accs[].now`, `accs[].release` | never written by hand: they come from the table `RD.CKL_NOW` (below) | the tick goes off again |
-| `accs[].keep: true` | a limit that only has to stay true | only while it is broken |
+| `accs[].keep: true` | a limit that only has to stay true | through its action |
 | `more_if: [{ p, op, v, say }]` | a line over the buttons, from the first time the board reads that to the end of the step; begin it with "If" | only while the Instructor's rules are off, or always with `own: true` (no rule says it) |
 | `RD.CKL_LEARN` (not a step field) | background | under the buttons, in More information |
-| `wait_speed`, `speed_text`, rows' own | the suggested time warp (below) | beside "Checks" |
+| `wait_speed`, `speed_text`, rows' own | the suggested time warp (below) | under the goal |
 
 **Not drawn:** `target`, `control`, `label`, `pair`. A row's `ask` and `ask_1m` must be deleted. `run_ckl_short` fails on any
 field it does not know, so nothing disappears silently.
@@ -158,7 +164,7 @@ A walkthrough whose number of steps changes also needs `remap`, `{ old number of
      (it shows only while the board needs it; with `when` it also waits for its row to be the one the player is on), or a `more_if` line. A `more_if` line is not drawn while the Instructor's rules are on, so use it
      only for what the Instructor also says. It is not a `known` sentence: the player would miss it.
 3. **Expected alarms.** The step's `alarms` list, `{ id, why, when, own, maybe, if_on, keeps_speed }`, is the only place for them. The card draws it
-   between Checks and the Rewind step / Continue row, never in the fold, and the alarm list marks the same alarms "Expected". Do not name an expected alarm in a goal, an action or a note.
+   between the actions and the Rewind step / Continue row, never in the fold, and the alarm list marks the same alarms "Expected". Do not name an expected alarm in a goal, an action or a note.
    - `id` is the alarm's id in `pwr_control.js`; the name comes from there. `why` is the reason it is normal; `when` stands before it ("at 350 °F").
    - Alarms that come together for one reason are one group: only the first entry has `when` and `why`, the next ones have neither. `own` is one short
      sentence that is true for that alarm only. Do not say when it goes out unless it goes out in this step.

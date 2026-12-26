@@ -5911,6 +5911,7 @@
    * the scroll stays held until the pointer leaves, the step changes (Continue), or they bring the live row back into view themselves. */
   function cklLiveRow(log) {
     var a = log.querySelector('.ckl-active'), rs = a ? a.querySelectorAll('.ckl-crit') : [];
+    if (a && a.classList.contains('ckl-short')) return a.querySelector('.ckl-rule-now, .ckl-do-now');   // a short step: the action, or the rule, the player is on
     for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) return rs[q]; }
     return null;
   }
@@ -6548,16 +6549,18 @@
     /* the line under the action the rules belong to: in range, out of it, waiting, back. Every wording keeps its room */
     var bs = band && !over && !ck.awaiting_ack && row >= 0 ? K.bandState(st, ck) : '', bandLine = function (d, live) {
       return (live && bs ? '<span class="ckl-count ckl-band ckl-band-' + bs + '" role="status"><span>' + mesc(K.bandSay(d, bs)) + '</span>' + Object.keys(K.BAND).map(function (q) { return '<i aria-hidden="true" data-w="' + mesc(K.nb(K.bandSay(d, q))) + '"></i>'; }).join('') + '</span>' : '') + rules; };
+    /* why an open action is not done, when its own words cannot say it: the 1/M plot's two cases, and a gauge the player has failed. In the action's own text */
+    var why = function (k) { return over ? '' : K.own(st, k).map(function (r) { var av = (ck.accs || [])[r] || {}; return (av.voided ? ' Not verified: you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.' : '') + cklMarkLine(st.accs[r], av).replace(/<div[^>]*>/g, ' ').replace(/<\/div>/g, ''); }).join(''); };
     return (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + '<ol class="ckl-do">' + st.do.map(function (d, k) {
       if (RD.CklShort.isRule(d)) return '';
-      var on = now.indexOf(k) >= 0; if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
-      var unseen = d.until && ck.do_met && !ck.do_met[k] && ck.do_ever && !ck.do_ever[k];   // the board has not shown it done in this step: another number was typed
-      var past = !on && !unseen && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
-      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, RD.CklShort.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
+      if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
+      var m = K.mark(st, k, ck, now, over), on = m === 'now' || m === 'out', c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
+      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (d.stay ? 'ckl-do-stay ' : '') + (m === 'out' ? 'ckl-do-out ' : '') + (d.stay && m === 'now' ? 'ckl-do-open' : on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on && !d.stay ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') +
+        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + cnt(d, k, RD.CklShort.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)) + (m === 'done' ? '' : why(k)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
     }).join('') + '</ol>' + (band ? '' : rules);
   }
   /* THE SECTION "EXPECTED ALARMS" (owner, 2026-12-26: "a standardized clear, dedicated, expected alarm section for steps"): the same in every step that
-   * has any, between Checks and the Rewind step / Continue row, never folded. The name is the alarm list's own. An alarm that is on gets light gray and the word "On",
+   * has any, between the actions and the Rewind step / Continue row, never folded. The name is the alarm list's own. An alarm that is on gets light gray and the word "On",
    * not an alarm colour: it is not trouble. "On" keeps its room while the alarm is off, so nothing moves when it comes. */
   var cklAlarmRows = { key: '', ids: {} };   // the `if_on` alarms this step has drawn: once drawn, a line stays to the end of the step
   function cklAlarmsOn(st, s) {
@@ -6575,26 +6578,16 @@
           '<span class="ckl-alarm-s"' + (lit ? '' : ' aria-hidden="true"') + '>On</span>' + (own ? text(own) : '') + '</li>'; }).join('') + '</ul></div>'; }).join('');
     return H && '<div class="ckl-alarms"><b class="ckl-alarms-h">Expected alarms</b>' + H + '</div>';
   }
-  /* The row over the ticks: "Checks", so that they are not read as a second list of things to do, and the suggested time warp. The warp is said while it is
-   * above 1×, or while the clock runs faster than a 1× row; every wording the step can show keeps its place, so nothing below moves when it changes. */
+  /* One quiet line under the goal: "Takes about ..." and the suggested time warp. The warp is said while it is above 1×, or while the clock runs faster than a 1× row;
+   * every wording the step can show keeps its place, so nothing below moves when it changes. */
   function cklShortHead(st, ck, over) {
-    if (over) return '<div class="ckl-chk-h"><b>Checks</b></div>';
+    if (over) return '';
     var K = RD.CklShort, now = ck.awaiting_ack ? '' : K.warp(st, K.nextRow(st, ck.accs), ck) || (cklFast() ? K.ONE : '');
-    return '<div class="ckl-chk-h"><b>Checks</b>' + (K.takes(st) ? '<span class="ckl-takes">' + mesc(K.takes(st)) + '</span>' : '') + '<span class="ckl-warps">' + K.warps(st).concat(K.ONE).map(function (w) {
+    return '<div class="ckl-chk-h">' + (K.takes(st) ? '<span class="ckl-takes">' + mesc(K.takes(st)) + '</span>' : '') + '<span class="ckl-warps">' + K.warps(st).concat(K.ONE).map(function (w) {
       return w === now ? '<span class="ckl-short-warp">' + mesc(w) + '</span>' : '<i aria-hidden="true" data-w="' + mesc(K.nb(w)) + '"></i>'; }).join('') + '</span></div>';
   }
   function cklFast() { return !!(cklSnap && cklSnap.metadata && cklSnap.metadata.time_acceleration > 1); }
-  function cklShortTicks(st, ck, over) {
-    var avs = over ? st.accs.map(function () { return { met: true }; }) : (ck.accs || []);
-    return cklShortHead(st, ck, over) + RD.CklShort.ticks(st, avs, ck.row_now).map(function (x) {
-      var en = st.accs[x.row], av = avs[x.row] || {}, p = av.prog;
-      return '<div class="ckl-crit ckl-tick' + (x.met ? ' ckl-crit-met' : '') + (x.wait ? ' ckl-crit-wait' : '') + '">' + (x.met ? (av.overtaken ? '↳ ' : '✓ ') : x.wait ? '· ' : '○ ') + mesc(en.tick || en.label) +
-        (av.overtaken ? '<div class="ckl-crit-when">' + mesc(cklOvertakenSay(en)) + '</div>' : '') +
-        (av.voided ? '<div class="ckl-crit-when">Not verified — you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.</div>' : '') +
-        (x.wait || x.met ? '' : p && p.k === 'hold' && p.counting === false ? '<div class="ckl-crit-when ckl-prog">Must hold for ' + Math.round(p.need) + ' plant-seconds</div>' : cklProgLine(en, av) + cklMarkLine(en, av)) + '</div>';
-    }).join('');
-  }
-  /* The lines that come and go with the plant (`more_if`) are not background: they stand at the checks, over Continue, whether the fold is open or not. */
+  /* The lines that come and go with the plant (`more_if`) are not background: they stand under the actions, over Continue, whether the fold is open or not. */
   function cklShortSay(st, ck) {
     return (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k] && (m.own || !insOn()); }).map(function (m) { return '<div class="ckl-more-say">' + mesc(m.say) + '</div>'; }).join('');
   }
@@ -6993,7 +6986,7 @@
        * whole step, and it sits ABOVE every substep row. Drawn on every step that authors it,
        * active or not, because it belongs to the step line it explains. `verify_ckl_relevance`
        * §10 reads it off the rendered card. */
-      if (short) h += cklShortDo(st, ck, lastShown);
+      if (short) h += cklShortHead(st, ck, lastShown) + cklShortDo(st, ck, lastShown);
       else if (st.aim) h += '<div class="ckl-aim">' + mesc(st.aim) + '</div>';
       if (done && ck.done_by && ck.done_by[i] === 'manual') h += '<div class="ckl-sub">checked by hand</div>';
       /* a step the plant moved past (#641) says so on the card, with the authored reason, so a
@@ -7067,9 +7060,9 @@
             /* `hidden: true` — a cmd-kind entry the replay needs (it is how the harness presses
              * the button) whose twin predicate entry already draws the lamp; drawing both put
              * "spray" on the card twice (#660 item 6). Still graded; just not printed. */
-            if (en.hidden && !(short && !ai)) continue;
+            if (short) break;   // a short step's checks are its actions (cklShortDo)
+            if (en.hidden) continue;
             if (pendTail && !en.cont) { h += pendTail; pendTail = ''; }
-            if (short) { if (!ai) h += cklShortTicks(st, ck, lastShown); continue; }
             var enTxt = en.label ? en.label : (en.p ? fmtPredicate(en) + modeLiveNote(en, s) : mesc(en.cmd || ''));
             var tag = '';
             if (!en.cont) { tag = visN > 1 ? ((i + 1) + String.fromCharCode(97 + visSeen)) : ''; visSeen++; }
@@ -7392,7 +7385,7 @@
        * the background. we just need to clean up the steps and subtext to be more streamlined and
        * concise.")*. #818 package C made this a <details> closed on arrival; the answer to unread
        * subtext is SHORTER subtext (#819), not hidden subtext. Do not re-fold it. */
-      var alBox = active && !lastShown ? cklAlarmsBox(pr, i, s) : '';   // after Checks and the lines that come with the plant, over Rewind step / Continue
+      var alBox = active && !lastShown ? cklAlarmsBox(pr, i, s) : '';   // after the actions and the lines that come with the plant, over Rewind step / Continue
       if (short) det = cklShortSay(st, ck) + alBox; else det += alBox;
       if (!short && st.why && cklWhyFolded(pr, st)) {   // a short step's background stands under the row
         /* `why_fold` (opt-in, see the field block): the ruling above stands for every step that does not author it */
