@@ -219,7 +219,7 @@ ck('refused: a short line, the plant\'s reason apart, kept on letting go of the 
     if (id === 'nocool' && ph === 'ask' && !S.low) { if (a.L.r.sg < 44) { a.L.clearAside(); S.low = [a.L.r.afwPump, a.L.r.sg, a.L.view().more]; } else return false; } right(id, ph, a); }, { quiet: true, retry: true });
   ck('...and once the level is low it does not say plenty', S.low && !S.low[0] && S.low[1] < 44 && /^No feed pump is running now\. To start one/.test(S.low[2]) && !/plenty/.test(S.low[2]), JSON.stringify(S.low));
   play('RESTORE at step 11, then the trip reset and the rods moved', (id, ph, a) => {
-    if (id === 'nocool' && ph === 'ask' && !a.did) { a.did = 1; const use = c => { a.L.command(c); try { a.svc.handleCommand(c); } catch (e) { a.L.refused(e.message); } return a.L.view().line; };
+    if (id === 'nocool' && ph === 'ask' && !a.did) { a.did = 1; const use = c => { a.L.command(c); const no = a.svc.handleCommand(c); if (no && no.type === 'blocked') a.L.refused(no.message); return a.L.view().line; };
       S.restore = use({ action: 'isolate_feedwater', active: false }); S.why = a.L.view().reason; a.L.clearAside(); S.reset = use({ action: 'reset_rps' });
       a.after(2, () => { S.out1 = use({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'med' }); });
       a.after(5, () => { use({ action: 'rod_stop', group_id: 'control_rods' }); S.rods = a.L.r.rods; use({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'med' }); S.in1 = a.L.view().line; });

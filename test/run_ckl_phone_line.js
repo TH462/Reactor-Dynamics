@@ -33,7 +33,7 @@ function play(svc, id, opt) {
   var send = function (c) {
     var b = BOXES[c.action], y = b && c[b[1]] != null && ty.filter(function (q) { return b[0] === q.box && step + 1 === q.step && (q.was == null || Math.abs(c[b[1]] / b[2] - q.was) < 0.6); })[0];
     if (y) { ty.splice(ty.indexOf(y), 1); c = Object.assign({}, c); c[b[1]] = Math.max(b[3], Math.min(b[4], y.put)) * b[2]; out.typo_t = s.metadata.sim_time; busy = out.typo_t + y.look_s; done = {}; out.typos = (out.typos || 0) + 1; }
-    try { svc.handleCommand(c); } catch (e) { if (!/BLOCKED|REFUSED/i.test(e.message)) throw e; out.refused = (out.refused || 0) + 1; }   // the board says no; the player goes on reading
+    var ans = svc.handleCommand(c); if (ans && ans.type === 'blocked') out.refused = (out.refused || 0) + 1;   // the board says no; the player goes on reading
     out.presses++; };
   var held = null, sel = opt.med || opt.start_sel === 'normal' ? 'normal' : null, wall = 0, setTo = function (v) { sel = v; send({ action: 'rod_speed', speed: v }); };
   var reads = function (h) { return h.r === 'dref' ? iv('tavg_tref_dev') * 1.8 : iv('tavg') * 1.8 + 32; };

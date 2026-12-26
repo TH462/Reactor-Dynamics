@@ -57,6 +57,7 @@ global.window = global;
 var LAYERS = path.join(__dirname, '..', 'layers');
 var KPATH = path.join(LAYERS, 'control', 'control_kernel.js');
 var CPATH = path.join(LAYERS, 'control', 'pwr_control.js');
+var SVPATH = path.join(LAYERS, 'simulation_service.js');
 var SHPATH = path.join(SRC, 'pwr2_shell.js');
 /* #784: the containment engineered safety features live in the ENGINE, not in any control
  * table, so the only way to injure them for an injection is to mutate this file. See the
@@ -402,7 +403,7 @@ function runSuite(rec, quiet, only) {
     var eR = wA.eng(), rR = wA.cmd({ action: 'reset_rps' }); wA.tick(2);
     ck('atws-recovery', 'cleared + SCRAM: both banks on the bottom, and the RPS reset is accepted',
        eR.rodSteps === 0 && eR.sdSteps === 0 && wA.eng().pt.reactor_trip === false &&
-       !(rR && rR.type === 'error'),
+       !(rR && /error|blocked/.test(rR.type)),
        'control ' + eR.rodSteps.toFixed(1) + ', shutdown ' + eR.sdSteps.toFixed(1) + ', reset ' +
        JSON.stringify(rR).slice(0, 60));
 
@@ -435,7 +436,7 @@ function runSuite(rec, quiet, only) {
        'control ' + cM0.toFixed(1) + ', shutdown ' + sM0.toFixed(1) + ' -> 0/0 in ' +
        (tDrop === null ? 'NEVER' : tDrop.toFixed(1) + ' s') + ' (runaway was ' + (runM ? 'running' : 'NOT running') + ')');
     ck('mg-restore-early', 'RESTORE pressed 0.5 s into the fall is REFUSED by name — the banks are still out',
-       !!(rEarly && rEarly.type === 'error' && /ROD MG RESTORE BLOCKED/.test(rEarly.message)) && rodsEarly > 0.5 &&
+       !!(rEarly && rEarly.type === 'blocked' && /drive power cannot be restored until both rod banks/.test(rEarly.message)) && rodsEarly > 0.5 &&
        wM.eng().rodMgTripped === true,
        (rEarly && rEarly.message ? rEarly.message.slice(0, 60) : JSON.stringify(rEarly)) + '; control ' + rodsEarly.toFixed(1));
     var rW = wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' });
@@ -448,14 +449,14 @@ function runSuite(rec, quiet, only) {
     ck('mg-arming', 'with the MG sets tripped the Failures tab reads the runaway as WAITING, not pulling out (critic M1)',
        armM.continuous_rod_withdrawal === true, JSON.stringify(armM));
     ck('mg-refuses', 'with the MG sets tripped WITHDRAW is refused by name and nothing moves — the runaway included',
-       !!(rW && rW.type === 'error' && /MG sets are tripped/.test(rW.message)) &&
+       !!(rW && rW.type === 'blocked' && /drive power is off/.test(rW.message)) &&
        wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0 && snM.instruments.rod_mg_tripped === true,
        (rW && rW.message ? rW.message.slice(0, 70) : JSON.stringify(rW)) + '; rods ' +
        wM.eng().rodSteps.toFixed(1) + '/' + wM.eng().sdSteps.toFixed(1));
     wM.cmd({ action: 'clear_failure', failure_id: 'continuous_rod_withdrawal' });
     var rRs = wM.cmd({ action: 'reset_rod_mg' }); wM.tick(2);
     ck('mg-restore', 'RESTORE with both banks in is accepted and leaves the demands at position',
-       !(rRs && rRs.type === 'error') && wM.eng().rodMgTripped === false && wM.eng().rodSteps === 0 &&
+       !(rRs && /error|blocked/.test(rRs.type)) && wM.eng().rodMgTripped === false && wM.eng().rodSteps === 0 &&
        wM.eng().rodTarget === 0 && wM.snap().instruments.rod_mg_tripped === false,
        JSON.stringify(rRs).slice(0, 60) + '; MG ' + wM.eng().rodMgTripped);
   }
@@ -612,6 +613,63 @@ function runSuite(rec, quiet, only) {
     });
     ck('board-vocab-known', 'every other board action is in a PWR2 registry or is kernel-owned',
        unknown.length === 0, unknown.length ? unknown.join(',') : names.length + ' actions');
+  }
+
+  /* ------------------------------------------------------- band 7: THE REFUSALS (R), #568 item 4
+   * Each plant interlock the board can reach is pressed through the service in both registers. The
+   * reply must be the kernel's own blocked shape with a sentence for a player: what blocks, what to
+   * do, no code, no source, no internal name. No tick between presses, so a set field stays set. */
+  if (grp('R')) {
+    head('7 -- A PLANT INTERLOCK ANSWERS THE PLAYER IN PLAIN WORDS (#568 item 4)');
+    var rx = /pwr2_|WTSM|UFSAR|TS Bases|\[sourced|psig|permissive|relay|interlock|undefined|NaN|#\d|[a-z]_[a-z]|\bP-\d|\b(SI|RPS|MFW|AFW|RHR|MG sets)\b/;
+    var shut = { action: 'set_hpi', active: false }, afOff = { action: 'set_afw', active: false };
+    var mfw = { action: 'isolate_feedwater', active: false }, latch = { action: 'latch_turbine' };
+    var CASES = [
+      ['accumulator valve at pressure', function () {}, { action: 'close_accumulator_valve' }, /above 1615 psi.*heaters off.*spray open/],
+      ['RHR at pressure', function () {}, { action: 'set_rhr', active: true }, /above 440 psi.*Lower it below 440 psi/],
+      ['RHR with injection running', function (e) { e.ec.lhsiRunning = true; }, { action: 'set_rhr', active: true }, /STOP on the ECCS card/],
+      ['low-pressure trip block, pressure high', function () {}, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /below 1973 psi/],
+      ['low-pressure trip block, power high', function (e) { e.ins.reading.primary_pressure = 12; }, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /above 8 % reactor power/],
+      ['safety injection block', function () {}, { action: 'set_trip_block', trip_id: 'si_trip', blocked: true }, /below 1973 psi/],
+      ['power trip block at low power', function (e) { e.ins.reading.power_range = 3; }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }, /above 8 % reactor power/],
+      ['source range block', function (e) { e.ins.reading.intermediate_range = 1e-12; }, { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, /INTER RANGE reads 1\.0e-10 A/],
+      ['letdown under the level cut', function (e) { e.pz.lowLevelCut = true; }, { action: 'set_letdown', open: true }, /above 20 % with charging/],
+      ['ECCS stop, first minute', function (e) { e.pt.si = true; e.pt.si_t = 18; }, shut, /STOP again in 42 s/],
+      ['ECCS stop, no trip', function (e) { e.pt.si = true; e.pt.si_t = 100; }, shut, /Press SCRAM first/],
+      ['aux feed stop under safety injection', function (e) { e.pt.si = true; e.pt.afas_mdafw = true; }, afOff, /STOP on the ECCS card first/],
+      ['aux feed stop, first minute', function (e) { e.pt.afas_mdafw = true; e.pt.afas_t = 18; }, afOff, /STOP again in 42 s/],
+      ['main feed restore under safety injection', function (e) { e.pt.si = true; e.fw.isolated = true; }, mfw, /STOP on the ECCS card first/],
+      ['main feed restore, low Tavg', function (e) { e.pt.fwi_lo_tavg = true; }, mfw, /Reset the reactor trip/],
+      ['main feed restore, first minute', function (e) { e.pt.fwi = true; e.pt.fwi_t = 18; }, mfw, /RESTORE again in 42 s/],
+      ['rods under a latched trip', function (e) { e.pt.reactor_trip = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /press the SCRAM button/],
+      ['rods with the drive power off', function (e) { e.rodMgTripped = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /press ROD MG/],
+      ['rod drive power restore, rods out', function (e) { e.rodMgTripped = true; }, { action: 'reset_rod_mg' }, /at the bottom/],
+      ['rods, runaway withdrawal', function (e) { e.runaway = { rate: 1 }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: -5 }, /Press SCRAM/],
+      ['rods above 103 %', function (e) { e.rodSteps = 500; e.rpsReport = { rod_stop_causes: { pr_high_flux: true } }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: 5 }, /above 103 %.*still insert/],
+      ['turbine latch, valve shut', function (e) { e.tb.tripped = true; e.msiv.pos = 0; }, latch, /steam isolation valve is not open\. Open it/],
+      ['coolant pump, no offsite power', function (e) { e.elec.offsite = false; }, { action: 'set_rcp', running: true }, /Restore offsite power first/],
+      ['a second break', function (e) { e.brk = { open: true, injected_id: 'large_loca', area_m2: 0.001 }; }, { action: 'inject_failure', failure_id: 'sgtr', severity: 0.4 }, /Small-break LOCA.*Clear it first/],
+      ['a second steam line break', function (e) { e.slb = { area_m2: 0.01, inside: true }; }, { action: 'inject_failure', failure_id: 'steam_line_break', severity: 0.4 }, /inside containment\. Clear it first/]
+    ];
+    var badL = [], badI = [], longest = 0;
+    CASES.forEach(function (c) {
+      ['learning', 'industry'].forEach(function (reg) {
+        var wR = mkWorld(1);
+        wR.cmd({ action: 'set_register', value: reg }); c[1](wR.eng());
+        var a = wR.cmd(c[2]), m = String(a && a.message || '');
+        var shape = !!a && a.type === 'blocked' && a.code === 'INTERLOCK' && m.length > 20;
+        if (reg === 'industry') { if (!shape || /pwr2_|WTSM|TS Bases|\[sourced|undefined|NaN|psig/.test(m) || m.length > 170) badI.push(c[0] + ': ' + (m || JSON.stringify(a))); return; }
+        longest = Math.max(longest, m.length);
+        if (!shape || rx.test(m) || !c[3].test(m) || m.length > 230) badL.push(c[0] + ': ' + (m || JSON.stringify(a)));
+      });
+    });
+    ck('refuse-learning', CASES.length + ' interlock refusals come back blocked, in plain words that say what to do',
+       badL.length === 0, badL.length ? badL.slice(0, 4).join(' | ') : 'longest ' + longest + ' characters');
+    ck('refuse-industry', '...and the Industry register reads one short line of plant shorthand', badI.length === 0, badI.slice(0, 4).join(' | '));
+    /* the scan that keeps the list above honest: a NEW interlock thrown without the player's words */
+    var bare = ['pwr2_shell.js', 'pwr2_engine.js'].reduce(function (n, f) {
+      return n + (fs.readFileSync(path.join(path.dirname(SHPATH), f), 'utf8').match(/new Error\('[^']*\bBLOCKED\b/g) || []).length; }, 0);
+    ck('refuse-scan', 'no interlock in the engine or the shell throws "BLOCKED" without the player\'s words', bare === 0, bare + ' bare');
   }
 
   /* ------------------------------------------------------- band 5: THE ACTUATION ARRAY (A)
@@ -875,7 +933,7 @@ if (nFail > 0 || nXpass > 0) {
  * build first, because in the replay loop a crash counts as caught, so a group that cannot
  * stand alone would silently stand in for coverage. */
 var SRCS = {};
-[['K', KPATH], ['C', CPATH], ['SH', SHPATH], ['E', EPATH]].forEach(function (p) {
+[['K', KPATH], ['C', CPATH], ['SH', SHPATH], ['E', EPATH], ['SV', SVPATH]].forEach(function (p) {
   SRCS[p[0]] = { path: p[1], text: fs.readFileSync(p[1], 'utf8').replace(/\r\n/g, '\n') };
 });
 
@@ -937,8 +995,16 @@ var MUTS = [
    'out.continuous_rod_withdrawal = e.rodMgTripped === true || e.rodSteps',
    'out.continuous_rod_withdrawal = e.rodSteps', { grp: 'B1' }],
   ['the MG restore takes with the banks still falling (#903, critic M2)', 'SH',
-   "      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {\n        throw new Error('ROD MG RESTORE",
-   "      if (false) {\n        throw new Error('ROD MG RESTORE", { grp: 'B1' }],
+   "      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {\n        throw EN.blocked('ROD MG RESTORE",
+   "      if (false) {\n        throw EN.blocked('ROD MG RESTORE", { grp: 'B1' }],
+  ['the service throws the engine text again (#568 item 4)', 'SV',
+   'if (!eR || !eR.refusal) throw eR;', 'throw eR;', { grp: 'R' }],
+  ['the trip block door hands back the engine text (#568 item 4)', 'SV',
+   '          if (ret && ret.refusal) ret = say(ret.refusal);\n', '', { grp: 'R' }],
+  ['the Industry register gets the Learning words (#568 item 4)', 'SV',
+   "message: q[reg]", "message: q.learning.repeat(2)", { grp: 'R' }],
+  ['one refusal quotes the engine text (#568 item 4)', 'E',
+   'e.refusal = { learning: learning,', 'e.refusal = { learning: message,', { grp: 'R' }],
   ['clearing the failure under the standing trip leaves the rods out, and SCRAM has no edge (#903)', 'E',
    '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
    '        if (false) {', { grp: 'B1' }],

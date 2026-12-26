@@ -1909,7 +1909,16 @@
         }
         /* the Instructor's rules may ask whether a press was refused (`refused`): the answer is this very reply, or the engine's throw */
         var ret = null, no = true;
-        try { ret = this.instructor.handleCommand(command); no = !!ret && /^(refused|blocked|error)$/.test(ret.type); }
+        /* A PLANT INTERLOCK ANSWERS, IT DOES NOT THROW (#568 item 4): an engine refusal that carries the player's words
+         * comes back in the kernel's own blocked shape, in the register in force. Any other throw goes on up. */
+        var reg = this.activeRegister === 'industry' ? 'industry' : 'learning';
+        var say = function (q) { return { type: 'blocked', code: 'INTERLOCK', message: q[reg], received: command }; };
+        try {
+          try { ret = this.instructor.handleCommand(command); }
+          catch (eR) { if (!eR || !eR.refusal) throw eR; ret = say(eR.refusal); }
+          if (ret && ret.refusal) ret = say(ret.refusal);
+          no = !!ret && /^(refused|blocked|error)$/.test(ret.type);
+        }
         finally { if (no && this.instructor.noteRefusal) this.instructor.noteRefusal(command.action, this.simTime); }
         return ret;
     }

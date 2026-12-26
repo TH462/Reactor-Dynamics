@@ -1904,8 +1904,11 @@ function runJob(legId, routeId, mutId, ctx) {
     if (c && c.action === 'scram') scramSent = true;
     /* LOW-3 (critic 2026-12-20): the watchdog latency is timed from the route's OWN heater-OFF command (plant-s on the service clock), not from broadcasts */
     if (c && c.action === 'set_heater' && c.power_pct === 0 && !Object.keys(WD.raised).length) WD.offAt = svc.simTime;
-    try { return svc.handleCommand(c); }
-    catch (e) {
+    try {
+      var ans = svc.handleCommand(c);
+      if (ans && ans.type === 'blocked' && ans.code === 'INTERLOCK' && !ans.reason) throw new Error(ans.message);   /* the plant's own refusal (#568 item 4): recorded like the throw it was */
+      return ans;
+    } catch (e) {
       var msg = String((e && e.message) || e).slice(0, 60);
       if (cur >= 0 && out[cur]) (out[cur].errs = out[cur].errs || []).push((c && c.action) + ': ' + msg);
       return { type: 'error', message: msg };

@@ -1832,9 +1832,9 @@ function runSuite(quietRec) {
   w.svc.engine.eng.pz.lowLevelCut = false;
   var rLdOk = w.cmd({ action: 'set_letdown', open: true });
   q('under the 17 % cut an orifice press and a letdown flow demand are REFUSED with a reason naming the 20 % re-open; a close is not; above 20 % the press takes',
-    rLdA && rLdA.type === 'error' && /LETDOWN BLOCKED.*open letdown again once pressurizer level is above 20 %/.test(rLdA.message || '') &&
-    rLdB && rLdB.type === 'error' && rLdX && rLdX.type !== 'error' && stillIso &&
-    rLdOk && rLdOk.type !== 'error' && w.svc.engine.eng.cv.letdownIsolated === false,
+    rLdA && rLdA.type === 'blocked' && /Letdown was shut off.*above 20 % with charging, then open letdown again/.test(rLdA.message || '') &&
+    rLdB && rLdB.type === 'blocked' && rLdX && !/error|blocked/.test(rLdX.type) && stillIso &&
+    rLdOk && !/error|blocked/.test(rLdOk.type) && w.svc.engine.eng.cv.letdownIsolated === false,
     'OPEN under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
     '; close: ' + (rLdX && rLdX.type) + '; after restore: ' + (rLdOk && rLdOk.type));
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
@@ -1923,7 +1923,7 @@ function runSuite(quietRec) {
        * false in a state the player can reach. That distinction cannot be measured cheaply here
        * (it would mean driving the plant to each permissive), so it is DECLARED, with the
        * condition named. An entry with no condition is a control that can never work. */
-      if (r && r.type === 'error') {
+      if (r && (r.type === 'error' || r.type === 'blocked')) {
         var why = CONDITIONAL[it.id];
         if (!why) alwaysThrows.push(it.id + ':' + b.action);
       }
@@ -2052,7 +2052,7 @@ function runSuite(quietRec) {
   D.onControl({ id: 'imrppxt2aqd' }, 'toggle', 0);
   var accBurst = w3.log.slice(before511);
   q('accumulator valve close AT POWER refuses with the >1600 psig power-removed lock (B 3.5.1)',
-    accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'error' &&
+    accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'blocked' &&
     /power is removed/i.test(accBurst[0].result.message || ''),
     String(accBurst[0] && accBurst[0].result && accBurst[0].result.message).slice(0, 70));
   /* THE ECCS PUMP SWITCH WORKS (owner, 2026-12-14: "Why not have the ECCS auto button actually work?"). Was "reads
@@ -2145,8 +2145,8 @@ function runSuite(quietRec) {
   var lowKept = e3.ec.lhsiRunning === true;
   w3.tick(1);
   q('ECCS STOP inside the reset time-delay window refuses with the time remaining',
-    pre3 && rStop && rStop.type === 'error' &&
-    /not yet satisfied/i.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
+    pre3 && rStop && rStop.type === 'blocked' &&
+    /STOP again in \d+ s/.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
     'pre ' + pre3 + ' (si_t ' + e3.pt.si_t.toFixed(1) + ' s), msg ' +
     String(rStop && rStop.message).slice(0, 60));
   var csAct = w3.snap().control_state;
@@ -2164,7 +2164,7 @@ function runSuite(quietRec) {
     e3.fw.isolated === true, 'isolated ' + e3.fw.isolated);
   var rMfw = w3.cmd({ action: 'isolate_feedwater', active: false });
   q('MFW RESTORE while the isolation signal stands REFUSES with the signal named',
-    rMfw && rMfw.type === 'error' && /MFW RESTORE BLOCKED/.test(rMfw.message || ''),
+    rMfw && rMfw.type === 'blocked' && /shut off because safety injection is active/.test(rMfw.message || ''),
     String(rMfw && rMfw.message).slice(0, 70));
 
   /* RESET UNDER A STANDING SIGNAL — REWRITTEN AT #571, and the original check's concern is

@@ -11375,60 +11375,6 @@
     anchor.parentNode.insertBefore(row, anchor.nextSibling);
     var go = row.querySelector('[data-mconfirm-go]'); if (go && go.focus) go.focus();
   }
-  /* Player-facing text for an engine "… BLOCKED: …" refusal: the trip-latched rod drive refusal says
-   * what to do in the board's own words; any other keeps its text minus a bracketed "[sourced, …]"
-   * citation (the citation belongs in the engine comment and the manual, not on the player's board). */
-  /* LEARNING REGISTER: A CODE IS SPELLED OUT THE FIRST TIME A REFUSAL USES IT (#818 review). The
-   * engine's refusals are written in plant shorthand ("MFW RESTORE BLOCKED", "Secure the ECCS",
-   * "requires P-4"); the rod drive one was rewritten whole, every other reached a newcomer raw.
-   * The Industry register keeps the engine's text. A code already followed by its own
-   * parenthesis ("P-4 (a reactor trip)") is left alone. */
-  var BLOCK_CODES = {
-    MFW: 'main feedwater', AFW: 'auxiliary feedwater', ECCS: 'emergency core cooling system',
-    RPS: 'reactor protection system', RHR: 'residual heat removal', SI: 'safety injection',
-    RCS: 'reactor coolant system', FWI: 'feedwater isolation', SG: 'steam generator',
-    PORV: 'pressurizer relief valve', MSIV: 'main steam isolation valve',
-    'P-4': 'the reactor-tripped signal', 'P-6': 'the intermediate-range permissive',
-    'P-7': 'the low-power permissive',
-    'P-10': 'the power-range permissive', 'P-11': 'the low-pressure permissive', 'P-14': 'the high steam generator level signal'
-  };
-  function spellCodes(m) {
-    var seen = {};
-    /* "MFW RESTORE BLOCKED — rest" -> "Main feedwater (MFW) restore blocked — rest" */
-    m = m.replace(/^([A-Z][A-Z0-9 /-]*?) BLOCKED\b/, function (all, head) {
-      var words = head.split(' ').map(function (w) {
-        if (BLOCK_CODES[w]) { seen[w] = true; return BLOCK_CODES[w] + ' (' + w + ')'; }
-        return w.toLowerCase();
-      }).join(' ');
-      return words.charAt(0).toUpperCase() + words.slice(1) + ' blocked';
-    });
-    return m.replace(/\b(P-\d+|[A-Z]{2,5})\b(\s*\()?/g, function (all, code, paren) {
-      if (!BLOCK_CODES[code] || seen[code]) return all;
-      seen[code] = true;
-      if (paren) return all;   // already explained in place
-      return /^P-/.test(code) ? code + ' (' + BLOCK_CODES[code] + ')' : BLOCK_CODES[code] + ' (' + code + ')';
-    });
-  }
-  function blockedText(m) {
-    if (/ROD DRIVE BLOCKED/.test(m) && /LATCHED/.test(m))
-      return "Rods can't move: the reactor trip is latched. Reset it first — press the SCRAM button on the ROD CONTROL card once it reads PRESS TO RESET.";
-    /* THE RESET-RELAY REFUSALS, IN THE PLAYER'S WORDS (TMI-2 layman pass 2026-10-14, S-3). The
-     * engine's text names the relay class, the source section and the actuating bistable's id
-     * ("Actuated on si_lo_pzr_press") — right for the Industry register and the gates, a riddle
-     * in Learning. What the player needs is how long, and to press it again. */
-    if (ui.register !== 'industry') {
-      var rly = /^(ECCS STOP|AFW STOP|MFW RESTORE) BLOCKED\b[\s\S]*?time-delay relay has (\d+) s to run/.exec(m);
-      if (rly) {
-        var btn = rly[1] === 'MFW RESTORE' ? 'RESTORE' : 'STOP';
-        var sig = rly[1] === 'ECCS STOP' ? 'Safety injection' : rly[1] === 'AFW STOP' ? 'The automatic aux feed start' : 'The feedwater isolation';
-        return 'Not yet: ' + btn + ' works in ' + rly[2] + ' s. ' + sig + ' cannot be reset in its first minute. Press ' + btn + ' again then.';
-      }
-      if (/^ECCS STOP BLOCKED\b[\s\S]*P-4/.test(m))
-        return 'Not yet: STOP works only once the reactor has tripped. Safety injection cannot be reset before that.';
-    }
-    m = m.replace(/\s*\[sourced[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim();
-    return ui.register === 'industry' ? m : spellCodes(m);
-  }
   // For the chart's control marks (#938): numbers as the board draws them, and the bank's own
   // position at each end of a held rod button (a fresh snapshot: the last broadcast is 6 s of
   // plant time old at 60x). Once per press.
@@ -11459,12 +11405,8 @@
     var r, rodPos0 = rodPosNow(c, 'rod_start');   // where the bank was BEFORE a hold moved it
     try { r = service.handleCommand(c); }
     catch (e) {
-      var em = String(e && e.message || e);
-      /* AN ENGINE REFUSAL NAMED "BLOCKED" IS AN INTERLOCK, NOT A FAULT (#818): the rod drive door's
-       * "ROD DRIVE BLOCKED: the reactor trip is LATCHED…" threw and drew as "⚠ Command error".
-       * Route it down the ⛔ Blocked path, in the player's words. */
-      r = /\bBLOCKED\b/.test(em) ? { type: 'blocked', code: 'INTERLOCK', message: blockedText(em) }
-                                  : { type: 'error', code: 'COMMAND_ERROR', message: em };
+      /* A plant interlock never lands here: the service answers `blocked` with the player's own words (#568 item 4). */
+      r = { type: 'error', code: 'COMMAND_ERROR', message: String(e && e.message || e) };
     }
     var cmdT = latest && latest.metadata ? latest.metadata.sim_time : 0;
     if (c && (c.action === 'rewind' || c.action === 'rewind_to_step') && RD.Events && !(r && r.type === 'error')) {

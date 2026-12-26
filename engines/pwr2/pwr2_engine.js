@@ -1008,6 +1008,17 @@
     return eng;
   }
 
+  /* A REFUSAL CARRIES THE PLAYER'S WORDS (#568 item 4). `message` stays the engine's own text, for a
+   * harness; `refusal` is what the player reads, one short text per register, naming what blocks the
+   * command and what to do. The service hands it back as a `blocked` reply. Pressures are the board's
+   * own psi, so the figure is the one on the tile; ui/app.js converts it when the player reads SI. */
+  function blocked(message, learning, industry) {
+    var e = new Error(message);
+    e.refusal = { learning: learning, industry: industry };
+    return e;
+  }
+  function boardPsi(mpa) { return Math.round(mpa * 145.038) + ' psi'; }
+
   /* THE ROD DRIVE'S DOOR (#545) — a bank command REFUSES BY NAME while the reactor trip is
    * latched, because the trip breakers have taken the CRDMs' power away [sourced, Ginna TS
    * Bases B 3.3.1 ML20339A221 — the quote is on the level hold in stepInner]. The step block
@@ -1038,6 +1049,17 @@
       'delta-T recover'
   };
 
+  var RUNAWAY_SAY = ['The rod buttons do not work: a failure is withdrawing the rods. Press SCRAM, or clear the failure.',
+                     'ROD COMMAND BLOCKED: continuous withdrawal failure active. Trip the reactor or clear the failure.'];
+  /* the same three, for the player: [learning, industry] */
+  var ROD_STOP_SAY = {
+    ir_high_flux: ['the intermediate range reads too high. Once REACTOR POWER is above 8 %, block IR HIGH FLUX on the TRIP BLOCKS panel.',
+                   'IR high flux rod stop. Block IR HIGH FLUX above P-10.'],
+    pr_high_flux: ['REACTOR POWER is above 103 %. Lower it first.', 'PR high flux rod stop, 103 %. Reduce power.'],
+    delta_t: ['the core is close to a trip on temperature rise or power. Wait for the turbine to reduce load.',
+              'OT/OP delta-T rod stop, within 3 % of the trip setpoint. Turbine runback in progress.']
+  };
+
   function rodDriveDoor(eng, value, steps, held) {
     var target = Math.max(0, Math.min(BANK(), value));
     var moving = Math.abs(target - steps) > 1e-9;
@@ -1045,19 +1067,23 @@
      * is no drive power whatever the breakers did. Checked first — it is the more upstream cut. */
     if (eng.rodMgTripped) {
       if (!moving) return;
-      throw new Error('ROD DRIVE BLOCKED: the rod drive MG sets are tripped — the motor-generator ' +
+      throw blocked('ROD DRIVE BLOCKED: the rod drive MG sets are tripped — the motor-generator ' +
         'sets that power the control rod drive mechanisms have no supply, so the rods cannot be ' +
         'driven either way. Restore the MG sets (ROD MG on the ROD CONTROL card) once both banks ' +
-        'are on the bottom.');
+        'are on the bottom.',
+        'The rods cannot be moved: their drive power is off. Wait until both rod banks are at the bottom, then press ROD MG on the ROD CONTROL card.',
+        'ROD DRIVE BLOCKED: MG sets tripped. Restore ROD MG with both banks on the bottom.');
     }
     /* UNDER AN ATWS THE BREAKERS ARE SHUT, so the drive has power (see rodDrivePowered in the
      * step). The latch below speaks for open breakers only. */
     if (eng.pt.reactor_trip && !eng.scramBlocked) {
       if (!moving) return;
-      throw new Error('ROD DRIVE BLOCKED: the reactor trip is LATCHED — the reactor trip ' +
+      throw blocked('ROD DRIVE BLOCKED: the reactor trip is LATCHED — the reactor trip ' +
         'breakers are open and power to the control rod drive mechanisms is interrupted ' +
         '[sourced, Ginna TS Bases B 3.3.1 ML20339A221]. Reset the RPS (press SCRAM on the ROD CONTROL card while it reads PRESS TO RESET) to restore rod drive ' +
-        'power; the rods stay where they are until you deliberately withdraw them.');
+        'power; the rods stay where they are until you deliberately withdraw them.',
+        "Rods can't move: the reactor trip is latched. Reset it first: press the SCRAM button on the ROD CONTROL card once it reads PRESS TO RESET.",
+        'ROD DRIVE BLOCKED: reactor trip latched, trip breakers open. Reset the RPS.');
     }
     /* THE ROD STOPS REFUSE OUTWARD MOTION ONLY, which is the source's own scope: *"These
      * interlocks or rod stops only prevent outward rod motion. The rods can always be inserted
@@ -1078,11 +1104,12 @@
     if (eng.simplified === true) return;
     var causes = eng.rpsReport && eng.rpsReport.rod_stop_causes;
     if (!causes) return;
-    var why = causes.ir_high_flux ? ROD_STOP_WHY.ir_high_flux
-            : causes.pr_high_flux ? ROD_STOP_WHY.pr_high_flux
-            : causes.delta_t      ? ROD_STOP_WHY.delta_t : null;
+    var stop = causes.ir_high_flux ? 'ir_high_flux' : causes.pr_high_flux ? 'pr_high_flux' : causes.delta_t ? 'delta_t' : null;
+    var why = stop && ROD_STOP_WHY[stop];
     if (!why || held) return;   /* a HELD button is taken: the step block keeps the bank still while the stop stands ('rod_hold' below) */
-    throw new Error('ROD WITHDRAWAL BLOCKED: ' + why + '. Inward motion is still available.');
+    throw blocked('ROD WITHDRAWAL BLOCKED: ' + why + '. Inward motion is still available.',
+      'The rods cannot be withdrawn: ' + ROD_STOP_SAY[stop][0] + ' You can still insert them.',
+      'ROD WITHDRAWAL BLOCKED: ' + ROD_STOP_SAY[stop][1]);
   }
 
   /* ---- THE ONE DOOR ------------------------------------------------------------------------ */
@@ -1104,8 +1131,11 @@
     function refuseBelowP10(what) {
       var pr = eng.ins.reading.power_range;
       if (!(pr >= PT.P10.frac * 100)) {
-        throw new Error('BLOCKED below P-10 (' + (PT.P10.frac * 100).toFixed(0) +
-          '% reactor power): the ' + what + ' can only be taken above it.');
+        var p10 = (PT.P10.frac * 100).toFixed(0);
+        throw blocked('BLOCKED below P-10 (' + p10 +
+          '% reactor power): the ' + what + ' can only be taken above it.',
+          'This trip can be blocked only above ' + p10 + ' % reactor power. Raise power first.',
+          'TRIP BLOCK REFUSED: below P-10 (' + p10 + ' %).');
       }
     }
     switch (name) {
@@ -1115,8 +1145,8 @@
         /* a drive failure owns the bank; a silent acceptance would read like a plant that
          * obeyed (#505's surfaced-refusal rule) */
         if (eng.runaway) {
-          throw new Error('pwr2_engine: rod command REFUSED — continuous withdrawal failure ' +
-            'active; clear the failure first');
+          throw blocked('pwr2_engine: rod command REFUSED — continuous withdrawal failure ' +
+            'active; clear the failure first', RUNAWAY_SAY[0], RUNAWAY_SAY[1]);
         }
         rodDriveDoor(eng, +value, eng.rodSteps);
         eng.rodHeld = false;
@@ -1128,8 +1158,8 @@
        * for a demand nobody holds: `rod_target` cancels at the stop, and every release (rod_stop) or tap ends the hold. */
       case 'rod_hold':
         if (eng.runaway) {
-          throw new Error('pwr2_engine: rod command REFUSED — continuous withdrawal failure ' +
-            'active; clear the failure first');
+          throw blocked('pwr2_engine: rod command REFUSED — continuous withdrawal failure ' +
+            'active; clear the failure first', RUNAWAY_SAY[0], RUNAWAY_SAY[1]);
         }
         rodDriveDoor(eng, +value, eng.rodSteps, true);
         eng.rodTarget = Math.max(0, Math.min(BANK(), +value)); eng.rodHeld = true; break;
@@ -1153,12 +1183,17 @@
           var pInd1 = eng.ins.reading.primary_pressure !== undefined
                       ? eng.ins.reading.primary_pressure : eng.sys.P;
           if (pInd1 >= PT.P11.mpa) {
-            throw new Error('pwr2_engine: low-pressure trip block REFUSED — above P-11 ' +
-              '(the block is a shutdown lineup, not an at-power bypass)');
+            throw blocked('pwr2_engine: low-pressure trip block REFUSED — above P-11 ' +
+              '(the block is a shutdown lineup, not an at-power bypass)',
+              'The low-pressure trip can be blocked only below ' + boardPsi(PT.P11.mpa) + '. Lower PRIMARY PRESSURE first.',
+              'LO PRESS TRIP BLOCK REFUSED: above P-11 (' + boardPsi(PT.P11.mpa) + ').');
           }
           if (eng.ins.reading.power_range >= PT.P7.frac * 100) {   /* #842: P-7, as pwr2_protection */
-            throw new Error('BLOCKED above ' + (PT.P7.frac * 100).toFixed(0) +
-              '% reactor power: the low-pressure reactor trip has to stay live.');
+            var p7 = (PT.P7.frac * 100).toFixed(0);
+            throw blocked('BLOCKED above ' + p7 +
+              '% reactor power: the low-pressure reactor trip has to stay live.',
+              'The low-pressure trip cannot be blocked above ' + p7 + ' % reactor power. Lower power first.',
+              'LO PRESS TRIP BLOCK REFUSED: above P-7 (' + p7 + ' %).');
           }
         }
         eng.pt.blockLoPress = !!value; break;
@@ -1167,8 +1202,10 @@
           var pInd2 = eng.ins.reading.primary_pressure !== undefined
                       ? eng.ins.reading.primary_pressure : eng.sys.P;
           if (pInd2 >= PT.P11.mpa) {
-            throw new Error('pwr2_engine: SI block REFUSED — above P-11 (the block is a ' +
-              'shutdown lineup, not an at-power bypass)');
+            throw blocked('pwr2_engine: SI block REFUSED — above P-11 (the block is a ' +
+              'shutdown lineup, not an at-power bypass)',
+              'Safety injection can be blocked only below ' + boardPsi(PT.P11.mpa) + '. Lower PRIMARY PRESSURE first.',
+              'SI BLOCK REFUSED: above P-11 (' + boardPsi(PT.P11.mpa) + ').');
           }
         }
         eng.pt.blockSI = !!value; break;
@@ -1199,8 +1236,10 @@
         if (value) {
           var irInd = eng.ins.reading.intermediate_range;
           if (!(irInd >= PT.P6.amps)) {
-            throw new Error('pwr2_engine: source-range block REFUSED — below P-6 (intermediate ' +
-              'range under 1e-10 A); the source range is the only instrument on scale');
+            throw blocked('pwr2_engine: source-range block REFUSED — below P-6 (intermediate ' +
+              'range under 1e-10 A); the source range is the only instrument on scale',
+              'The source range trip can be blocked only once INTER RANGE reads 1.0e-10 A or more. Raise power first.',
+              'SR TRIP BLOCK REFUSED: below P-6 (1.0e-10 A).');
           }
         }
         eng.pt.blockSR = !!value; break;
@@ -1376,9 +1415,11 @@
        * declared unmodeled in pwr2_sources. */
       case 'rcp_start':
         if (!(eng.elec.offsite && !eng.elec.blackout)) {
-          throw new Error('pwr2_engine: RCP start REFUSED — no offsite power on the ' +
+          throw blocked('pwr2_engine: RCP start REFUSED — no offsite power on the ' +
             'nonvital bus (WTSM 3.2: the RCP motors cannot be supplied from the ' +
-            'emergency diesel generators)');
+            'emergency diesel generators)',
+            'The reactor coolant pumps cannot start: offsite power is lost, and the diesel generators do not supply them. Restore offsite power first.',
+            'RCP START BLOCKED: no offsite power on the nonvital bus.');
         }
         eng.sys.pumpTripped = false;
         break;
@@ -3055,23 +3096,24 @@
   function turbineTripCauses(eng) {
     var out = [];
     var ptr = eng.rpsReport || {};
+    /* `say` is the player's sentence (#568 item 4): what is wrong, then what to do */
     if (eng.msiv && eng.msiv.pos < 0.9)
-      out.push({ id: 'msiv', why: 'the main steam isolation valve is not open (' +
+      out.push({ id: 'msiv', say: 'The main steam isolation valve is not open. Open it.', why: 'the main steam isolation valve is not open (' +
         (eng.msiv.pos * 100).toFixed(0) + ' %) — the turbine has no steam supply' });
     if (eng._cdAvail === false)
-      out.push({ id: 'condenser', why: 'the condenser is unavailable — there is nowhere for the ' +
+      out.push({ id: 'condenser', say: 'The condenser has lost its vacuum. Restore the condenser first.', why: 'the condenser is unavailable — there is nowhere for the ' +
         'exhaust to go' });
     if (eng._mainFeedLost === true)
-      out.push({ id: 'main_feed', why: 'both main feedwater pumps are lost [sourced, Ginna UFSAR ' +
+      out.push({ id: 'main_feed', say: 'Both main feedwater pumps are off. Start main feedwater.', why: 'both main feedwater pumps are lost [sourced, Ginna UFSAR ' +
         'ch10: "if both main feedwater pumps fail, the turbine will be tripped"]' });
     if (ptr.reactor_trip === true)
-      out.push({ id: 'reactor_trip', why: 'the reactor trip is LATCHED — reset the protection ' +
+      out.push({ id: 'reactor_trip', say: 'The reactor trip is latched. Reset it first.', why: 'the reactor trip is LATCHED — reset the protection ' +
         'system first' });
     if (ptr.fwi === true)
-      out.push({ id: 'hi_hi_level', why: 'the high-high steam generator level isolation is ' +
+      out.push({ id: 'hi_hi_level', say: 'Main feedwater was shut off because the steam generator level went too high. Let the level fall, then press RESTORE on the SG FEED card.', why: 'the high-high steam generator level isolation is ' +
         'LATCHED — the steam lines may be carrying water [WTSM 3.2]' });
     if (eng.tbTripFailed === true)
-      out.push({ id: 'injected', why: 'the turbine trip is an injected casualty and has not ' +
+      out.push({ id: 'injected', say: 'The turbine trip failure is still active. Clear it first.', why: 'the turbine trip is an injected casualty and has not ' +
         'been cleared' });
     return out;
   }
@@ -3079,6 +3121,7 @@
   root.RD.pwr2.engine = {
     createEngine: createEngine,
     command: command,
+    blocked: blocked, boardPsi: boardPsi,
     mainFeedInService: mainFeedInService,
     step: step,
     turbineTripCauses: turbineTripCauses,
