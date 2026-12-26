@@ -224,7 +224,7 @@ function ck(name, ok, detail) {
  * reaches the browser, so every helper `sweepCaptions` needs must be declared INSIDE it. */
 function sweepCaptions(args) {
   var TOL = args.TOL, PIN_IDS = args.PIN_IDS;
-  var out = { nowrapCount: 0, nowrapTestable: 90, nowrapFails: [], textCount: 0, textFails: [], pins: {} };
+  var out = { nowrapCount: 0, nowrapTestable: 0, nowrapFails: [], textCount: 0, textFails: [], pins: {} };
 
   function findEnclosingPanel(cx, cy, panels) {
     var best = null, bestArea = Infinity;
@@ -337,8 +337,28 @@ function sweepCaptions(args) {
   return out;
 }
 
-/* DROPPED 2026-12-26 with the new board as the default: the population floor of `.bd-text` captions and the INJ FLOW caption (ims3w19984s).
- * Both are captions of the classic board's cards, which is frozen; the new board prints its names itself and verify_card_board_ui.js (fitAll) checks that each fits. */
+/* THE NEW BOARD'S CAPTIONS (2026-12-26), in place of the classic cards' `.bd-text` ones and of INJ FLOW (ims3w19984s), which it does not draw: its own names
+ * (.cc-title, .cc-lab, .cc-n) in the panel, on every tab, and the names on the plant (.cc-tag). A caption is measured by its TEXT: an inline element has no
+ * width of its own to overflow. INJ FLOW reads "Injection" now ("Inject" where the board is drawn small), in the Inventory tab and on the plant.
+ * verify_card_board_ui.js (fits, over) measures more, but not at these window sizes. */
+function newCaptions(tabs) {
+  var out = { n: 0, plant: 0, bad: [], onPlant: [], inj: { tab: 0, plant: 0 } }, was = RD.BoardCards.state().open;
+  var stage = document.querySelector('.pwr-board-stage'), z = stage.getBoundingClientRect().width / stage.offsetWidth;
+  var box = function (e) { var r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  var up = function (e) { return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.trim(); };
+  var over = function (A, into) { A.forEach(function (a, i) { for (var j = i + 1; j < A.length; j++) { var c = A[j]; if (a.e.contains(c.e) || c.e.contains(a.e)) continue;
+    var u = (Math.min(a.q.right, c.q.right) - Math.max(a.q.left, c.q.left)) / z, v = (Math.min(a.q.bottom, c.q.bottom) - Math.max(a.q.top, c.q.top)) / z;
+    if (u > 1 && v > 0.36 * Math.min(a.q.height, c.q.height) / z) into.push(a.t + ' on ' + c.t + ' ' + u.toFixed(0) + ' px'); } }); };
+  tabs.forEach(function (k) { RD.BoardCards.show(k); var pn = document.querySelector('.cc-panel'), P = pn.getBoundingClientRect();
+    var L = [].filter.call(pn.querySelectorAll('.cc-title, .cc-lab, .cc-n, .cc-slot .bd-value'), up).map(function (e) { return { e: e, q: box(e), t: k + ' ' + e.textContent.trim().slice(0, 24), cap: !e.matches('.bd-value') }; });
+    out.n += L.filter(function (x) { return x.cap; }).length;
+    L.forEach(function (x) { if (x.q.left < P.left || x.q.right > P.right + 0.5 || x.q.bottom > P.bottom + 0.5) out.bad.push(x.t + ' past the panel by ' + ((x.q.right - P.right) / z).toFixed(0) + ' px'); if (/^inventory Inject(ion)?$/.test(x.t)) out.inj.tab++; });
+    over(L, out.bad); });
+  RD.BoardCards.show('inventory'); var W = document.querySelector('.pwr-board-wrap').getBoundingClientRect();
+  var T = [].filter.call(document.querySelectorAll('.cc-tag'), up).map(function (e) { return { e: e, q: box(e), t: e.textContent.trim().slice(0, 24) }; });
+  out.plant = T.length; T.forEach(function (x) { if (x.q.left < W.left - 0.5 || x.q.right > W.right + 0.5) out.onPlant.push(x.t + ' outside'); if (/^Inject/.test(x.t)) out.inj.plant++; }); over(T, out.onPlant);
+  RD.BoardCards.show(was); return out;
+}
 var CAPTION_PIN_IDS = ['ims3xtrobbq', 'bdRhrCooldownRate'];
 
 function ckCaptionSweep(tag, res, floor) {
@@ -455,6 +475,11 @@ function ckCaptionSweep(tag, res, floor) {
     /* ────────── PART 3 (#712): caption/readout text overflow, default tab ────────── */
     var capDefault = await page.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: CAPTION_PIN_IDS });
     ckCaptionSweep(tag + ' [default tab]', capDefault, { nowrap: 130, nowrapTestable: 90, text: null });
+    var nc = await page.evaluate(newCaptions, ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency']);
+    ck(tag + ' [every tab]: the captions of the new board are there to measure', nc.n >= 60 && nc.plant >= 8, nc.n + ' in the panel, ' + nc.plant + ' on the plant');
+    ck(tag + ' [every tab]: no caption leaves the panel or lies on another word', nc.bad.length === 0, nc.bad.length + ': ' + nc.bad.slice(0, 5).join('; '));
+    ck(tag + ' [Inventory]: no name on the plant leaves the drawing or lies on another', nc.onPlant.length === 0, nc.onPlant.length + ': ' + nc.onPlant.slice(0, 5).join('; '));
+    ck(tag + ' [Inventory]: Injection is named in the tab and on the plant (was INJ FLOW, #705)', nc.inj.tab === 1 && nc.inj.plant === 1, JSON.stringify(nc.inj));
 
     /* ────────────────────── #723 sibling 1: .scanline-body ────────────────────── */
     var scan = await page.evaluate(function () {

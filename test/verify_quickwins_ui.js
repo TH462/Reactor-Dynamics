@@ -411,7 +411,10 @@ function ck(name, ok, detail) {
 
   // ---- QW6 ---------------------------------------------------------------------------------
   var z = await session({ width: 1366, height: 768 });
-  var zr = await z.page.evaluate(function () {
+  /* every tab of the new board: its number boxes too. A reading next to an arrow takes nothing of its zone, another KEY does; a tab key has no tile and may not.
+   * INJECTION (2026-12-26): board_cards.css `.cc-tile:has(.bd-num-steps)` z-index out -> red; the 11 px over the tabs back to 4 -> red. */
+  var zall = []; for (var ztab of ['', 'reactor', 'primary', 'inventory', 'secondary', 'turbine', 'emergency']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
+  zall.push(await z.page.evaluate(function () {
     var btns = [].slice.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'));
     var bad = [], small = 0, shrunk = 0, stolen = 0, minZoneW = 1e9, minZoneH = 1e9, sc = parseFloat(getComputedStyle(document.querySelector('.pwr-board-stage')).transform.match(/matrix\(([^,]+)/)[1]);
     // A point another TILE's control is painted over is that control's (a neighbour wins where zones meet, and
@@ -419,7 +422,7 @@ function ck(name, ok, detail) {
     var curTile = null;
     function hit(x, y, b) {
       var e = document.elementFromPoint(x, y), t = e && e.closest('[data-item]');
-      if (e && b && t && t !== curTile) return b;
+      if (e && b && t && t !== curTile && e.closest('button, .bd-num-frame')) return b;
       return e && e.closest('button');
     }
     btns.forEach(function (b) { curTile = b.closest('[data-item]');
@@ -438,10 +441,11 @@ function ck(name, ok, detail) {
       var h = hit(r.left + r.width / 2, r.top + r.height / 2, null);
       if (h && h !== b && h.closest('.bd-num-steps')) stolen++;
     });
-    return { n: btns.length, bad: bad.length, shrunk: shrunk, stolen: stolen, sc: sc };
-  });
+    return { n: btns.length, seen: btns.filter(function (b) { return b.getBoundingClientRect().width >= 2; }).length, bad: bad.length, shrunk: shrunk, stolen: stolen, sc: sc };
+  })); }
+  var zr = zall.reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
   ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact',
-     zr.n >= 4 && zr.bad === 0, JSON.stringify(zr));
+     zr.seen >= 30 && zr.bad === 0, JSON.stringify(zr));
   ck('QW6 the arrows themselves are drawn at their old size', zr.shrunk === 0, JSON.stringify(zr));
   ck('QW6 no other board button lost its centre to a zone', zr.stolen === 0, JSON.stringify(zr));
   await z.ctx.close();
@@ -700,7 +704,7 @@ function ck(name, ok, detail) {
   var cbox = cm.page.locator('.pwr-board-stage [data-item="imro8rmka2y"] input').first();
   await cbox.fill('95'); await cbox.press('Enter');
   await cm.page.waitForTimeout(1500);
-  await cm.page.locator('.pwr-board-stage [data-item="imrsjy59pnu"]').first().click({ force: true });   // RCP OFF
+  await require('./card_tabs').press(cm.page, 'imrsjy59pnu');   // RCP OFF
   await cm.page.waitForTimeout(4000);
   var m1 = await cmMarks();
   ck('QW11 ten rod taps, a typed load and RCP OFF are three marks', m1.xs.length === 3, JSON.stringify(m1));
@@ -744,7 +748,8 @@ function ck(name, ok, detail) {
     tfit.push(await tf.page.evaluate(function () { var e = document.getElementById('ctlTip'), t = e.getBoundingClientRect(), c = document.querySelector('.strip-chart').getBoundingClientRect();
       return { tip: e.hidden ? null : e.innerText, left: Math.round(t.left - c.left), right: Math.round(c.right - t.right), chart: Math.round(c.width) }; }));
   }
-  ck('QW11 the label stays inside the chart at its narrowest (1366x768, every alarm up)', tfit.every(function (f) { return f.tip && f.left >= 0 && f.right >= 0 && f.chart < 400; }) && tfit.some(function (f) { return /PR HIGH \(LOW SETPT\) RELEASE/.test(f.tip); }), JSON.stringify(tfit));
+  /* 478 px here since 1.12 (under 400 on the classic board): the new board needs less width, so the row below it is wider. The longest label is 312 px. */
+  ck('QW11 the label stays inside the chart at its narrowest (1366x768, every alarm up)', tfit.every(function (f) { return f.tip && f.left >= 0 && f.right >= 0 && f.chart < 500; }) && tfit.some(function (f) { return /PR HIGH \(LOW SETPT\) RELEASE/.test(f.tip); }), JSON.stringify(tfit));
   await tf.ctx.close();
   // Walkthrough and instructor commands go to the service, not through the player's door.
   await cm.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 90 }); });
@@ -773,6 +778,7 @@ function ck(name, ok, detail) {
    * demoted to a numeric row and its lane never draws. */
   await cm.page.locator('#chartOverlay .cs-name', { hasText: /^Reactivity$/ }).first().evaluate(function (e) { var c = (e.closest('.cs-row') || e.parentElement).querySelectorAll('input:checked'); [].forEach.call(c, function (x) { x.click(); }); });
   await cm.page.keyboard.press('Escape');
+  await require('./card_tabs').reach(cm.page, 'imrpq29jo7t');
   var cbor = cm.page.locator('.pwr-board-stage [data-item="imrpq29jo7t"] input').first();
   await cbor.fill('700'); await cbor.press('Enter');
   await cm.page.waitForTimeout(3000);
@@ -811,7 +817,7 @@ function ck(name, ok, detail) {
     await cm.page.waitForTimeout(1500);
     if ((await cmBor()).csv === 700) break;
   }
-  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON STOP (was OFF)
+  await require('./card_tabs').press(cm.page, 'imrqp6avzkw');   // BORON STOP (was OFF)
   await cm.page.waitForTimeout(1200);
   var b2 = await cmBor();
   ck('QW11 ...and with BORON STOP it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
@@ -874,9 +880,9 @@ function ck(name, ok, detail) {
   // ---- QW12: A WALKTHROUGH CAN BE READ IN A NARROW WINDOW (2026-12-11). At 1200 px or less the Instructor panel
   // had 260 px under the board, its header took 200, and the step text was drawn 0 px tall. The text has height, and
   // it and Continue can be scrolled to. Side by side when the window is wider than tall, stacked when it is not.
-  var qwOpen = async function (w, h, proc) {
+  var qwOpen = async function (w, h, proc, qs) {
     var c = await browser.newContext({ viewport: { width: w, height: h } }), p = await c.newPage();
-    await p.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&dev=1&channel=public');
+    await p.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&dev=1&channel=public' + (qs || ''));
     await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
     await p.click('[data-mmode="walkthroughs"]');
@@ -886,7 +892,7 @@ function ck(name, ok, detail) {
     return { c: c, p: p, menu: menu };
   };
   for (var nw of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1180, 820, false], [1200, 1000, true]]) {
-    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup');
+    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup', nw[0] === 390 ? '&board=classic' : '');   // the phone board has its own step card: verify_phone_cards_ui.js
     if (nw[0] === 1024) ck('QW12 the menu says how long every walkthrough takes', nq.menu.length >= 6 && nq.menu.every(function (t) { return /About \d+ minutes/.test(t); }), nq.menu.length + ' rows');
     var nr = await nq.p.evaluate(function () {
       var d = document.querySelector('#viewArea').getBoundingClientRect(), c = document.querySelector('#instructorCard').getBoundingClientRect();
@@ -916,7 +922,7 @@ function ck(name, ok, detail) {
   var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
   await qsp.addInitScript(function () { localStorage.setItem('RD_BOARD_SPLIT', '{"simW":900}'); });
   await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
-  await qsp.waitForSelector('.pwr-board-stage [data-item]'); await qsp.waitForTimeout(800);
+  await qsp.waitForSelector('.pwr-board-stage .cc-panel'); await qsp.waitForTimeout(800);
   var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; });
   ck('QW12 a panel width saved in a large window leaves the board its room in a small one, and stays saved', qsw[0] > 350 && /900/.test(qsw[1]), qsw.join(' '));
   await qs.close();

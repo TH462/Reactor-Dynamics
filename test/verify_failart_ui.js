@@ -33,7 +33,8 @@ function boot() {
     hole: function (k) { var e = T.el(k); if (!e) return null; return T.px(e, 0, 0); },
     px: function (e, x, y) { var m = e.getScreenCTM(), st = document.querySelector('.pwr-board-stage'), b = st.getBoundingClientRect(), z = b.width / st.offsetWidth, p = new DOMPoint(x, y).matrixTransform(m); return { x: (p.x - b.x) / z, y: (p.y - b.y) / z }; },
     tile: function (id) { var e = document.querySelector('[data-item="' + id + '"]'); return { l: e.offsetLeft, t: e.offsetTop, r: e.offsetLeft + e.offsetWidth, b: e.offsetTop + e.offsetHeight }; },
-    count: function () { return document.querySelectorAll('[data-failart]').length; }
+    count: function () { return document.querySelectorAll('[data-failart]').length; },
+    shell: function () { var e = document.querySelector('[data-item="condenser"] svg'), a = T.px(e, 243, 185), b = T.px(e, 481, 198); return { l: a.x, t: a.y, r: b.x, b: b.y }; }
   };
   T.paint();
 }
@@ -83,7 +84,7 @@ function boot() {
     function at(id, key) { T.fresh(); T.inj(id, 1); T.adv(2); o[key] = T.hole(key); }
     o.none = T.count();
     at('large_loca', 'cold-leg'); at('sgtr', 'tube'); at('rcp_seal_leak', 'seal'); at('steam_line_break_upstream', 'steam-in'); at('steam_line_break', 'steam-out'); at('condenser_air_leak', 'air');
-    o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.msiv = T.tile('imrpp99kx2y'); o.sg = T.tile('steamGenerator'); o.cond = T.tile('condenser'); o.steam = null;
+    o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.msiv = T.tile('imrpp99kx2y'); o.sg = T.tile('steamGenerator'); o.wall = T.shell();
     var svg = document.querySelector('[data-item="steamGenerator"] svg'); o.sheet = T.px(svg, 210, 436); o.leg = T.px(svg, 272, 436);
     return o;
   });
@@ -93,7 +94,9 @@ function boot() {
   ck('PLACE seal leak: at the pump shaft', Math.abs(r.seal.x - (r.rcp.l + r.rcp.r) / 2) < 2 && Math.abs(r.seal.y - (r.rcp.t + r.rcp.b) / 2) < 2, r.seal);
   ck('PLACE inside steam break: between the generator and the steam line valve', r['steam-in'].x > (r.sg.l + r.sg.r) / 2 && r['steam-in'].x < r.msiv.l, r['steam-in']);
   ck('PLACE outside steam break: past the steam line valve', r['steam-out'].x > (r.msiv.l + r.msiv.r) / 2 + 15 && r['steam-out'].x < 1210, r['steam-out']);
-  ck('PLACE air leak: on the condenser shell, over the steam space', r.air.x > r.cond.l && r.air.x < r.cond.r && Math.abs(r.air.y - r.cond.t) < 12, r.air);
+  /* 2026-12-26: against the shell's own upper wall as comp_condenser.js draws it (outer face y 185, inner 198; inner left 243, tube sheet 481), not against the tile: the tile reaches 17 units above the shell, for the exhaust neck. */
+  var okAir = function (a, w) { return !!a && a.x > w.l && a.x < w.r && a.y > w.t - 1 && a.y < w.b + 1; };
+  ck('PLACE air leak: in the condenser shell\'s upper wall, over the steam space', okAir(r.air, r.wall), [r.air, r.wall]);
 
   // ---- size ----
   r = await p.evaluate(scale); ck('SCALE 5, 40 and 100 % cold leg breaks look plainly different, the smallest shows', okScale(r), r);
@@ -169,7 +172,7 @@ function boot() {
   }
   var SG = 'For about two minutes after a trip from full power, Steam gen. level reads up to about 35 points below the water drawn here.';
   var okShrink = function (r) { return r.sg.indexOf(SG) === 0 && r.low < -31 && r.low > -39 && r.over > 90 && r.over < 125 && r.end > -5; };
-  var PZR = 'The drawing shows the real water level. Pressurizer level in the top row is a gauge, and a gauge can be wrong.', VLV = 'The drawing shows the real valve; the Relief valve reading shows only what the valve was told to do.', DISCTXT = 'A click on the valve in the diagram shows this button. It does not move the valve.';
+  var PZR = 'The drawing shows the real water level.', VLV = 'The drawing shows the real valve; the Relief valve reading shows only what the valve was told to do.', DISCTXT = 'A click on the valve in the diagram shows this button. It does not move the valve.';
   function notANumber() {   // every number the plant publishes, one at a time not a number: what the drawings then hold
     T.fresh(); var base = JSON.stringify(T.paint()), o = { n: 0, bad: [] };
     Object.keys(JSON.parse(base).true_state).forEach(function (k, i) {
@@ -320,9 +323,9 @@ function boot() {
     var last = 0; wrap(function (s) { if (s.true_state.steam_break_kgs > 1) last = s.true_state.steam_break_kgs; else if ((s.active_failures || []).length) s.true_state.steam_break_kgs = last; }); o.msiv = f[2]();
     RD.FailArt.render = real;
     // the hole hung on the wrong pipe: swap the two pipes' ids, as a wrong anchor would read them
-    T.fresh(); var P = function (id) { return document.querySelector('[data-pipe="' + id + '"]'); }, a = P('pms3yu50gqp'), b = P('pmsgu7y5cn4');
-    a.setAttribute('data-pipe', 'pmsgu7y5cn4'); b.setAttribute('data-pipe', 'pms3yu50gqp'); T.inj('large_loca', 1); T.adv(1); o.place = T.hole('cold-leg');
-    a.setAttribute('data-pipe', 'pms3yu50gqp'); b.setAttribute('data-pipe', 'pmsgu7y5cn4'); T.fresh(); return o;
+    T.fresh(); var P = function (id) { return document.querySelector('[data-pipe="' + id + '"]'); }, a = P('pms3x37ze9p'), b = P('pmsgu7y5cn4');
+    a.setAttribute('data-pipe', 'pmsgu7y5cn4'); b.setAttribute('data-pipe', 'pms3x37ze9p'); T.inj('large_loca', 1); T.adv(1); o.place = T.hole('cold-leg');
+    a.setAttribute('data-pipe', 'pms3x37ze9p'); b.setAttribute('data-pipe', 'pmsgu7y5cn4'); T.fresh(); return o;
   }, [scale, follows, msiv].map(String));
   var inj = await p.evaluate(function (src) {
     var o = {}, real = RD.FailArt.render, f = src.map(function (x) { return new Function('return (' + x + ')()'); });
@@ -361,7 +364,7 @@ function boot() {
     for (var l = 0; h && l <= n; l++) { var q = T.px(g, g.getPointAtLength(l).x, g.getPointAtLength(l).y), w = Math.hypot(q.x - h[0], q.y - h[1]); if (w < best[0]) best = [w, l]; }
     o.line = [best[0], best[1], n];
     var c = [].map.call(document.querySelectorAll('.pv-line'), function (e) { var b = e.getBoundingClientRect(), st = document.querySelector('.pwr-board-stage'), t = st.getBoundingClientRect(); return (b.left + b.width / 2 - t.left) / (t.width / st.offsetWidth); });
-    o.charging = c[1]; o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.sg = T.tile('steamGenerator'); o.msiv = T.tile('imrpp99kx2y'); o.cond = T.tile('condenser'); o.tee = T.tile('imsgu024ehh'); return o;
+    o.charging = c[1]; o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.sg = T.tile('steamGenerator'); o.msiv = T.tile('imrpp99kx2y'); o.wall = T.shell(); o.tee = T.tile('imsgu024ehh'); return o;
   }
   var near = function (a, b, t) { return Math.abs(a - b) <= t; };
   var okIn = function (r) { var h = r['steam-in']; return !!h && r.line[1] >= 3 && r.line[1] < r.line[2] / 2 && near(r.line[0], 5, 0.6) && near(Math.abs(h[2]), 180, 4) && h[0] > r.sg.l && h[0] < r.msiv.l; };
@@ -373,13 +376,13 @@ function boot() {
   ck('PHONE cold leg break: under the cold leg between pump and vessel', okCold(r), r['cold-leg']);
   ck('PHONE cold water: at the charging line, in the cold leg', okStream(r), [r['cold-water'], r.charging]);
   ck('PHONE outside steam break: between the steam line valve and the tee, clear of the readings below', !!r['steam-out'] && r['steam-out'][0] > r.msiv.r - 1 && r['steam-out'][0] < r.tee.l + 1 && near(r['steam-out'][2], 100, 12), r['steam-out']);
-  ck('PHONE tube, seal and air leak: in the generator, at the shaft, on the condenser', r.tube && r.tube[0] > (r.sg.l + r.sg.r) / 2 && r.tube[0] < r.sg.r && r.tube[1] > r.sg.t + 200 && r.tube[1] < r.sg.b && r.seal && near(r.seal[0], (r.rcp.l + r.rcp.r) / 2, 2) && near(r.seal[1], (r.rcp.t + r.rcp.b) / 2, 2) && r.air && r.air[0] > r.cond.l && r.air[0] < r.cond.r && near(r.air[1], r.cond.t, 12), [r.tube, r.seal, r.air]);
-  r = await P.p.evaluate(function (src) {   // the earlier drawing: the hole at 86 % of the pipe, and one pipe each for the cold leg and the stream
+  ck('PHONE tube, seal and air leak: in the generator, at the shaft, on the condenser', r.tube && r.tube[0] > (r.sg.l + r.sg.r) / 2 && r.tube[0] < r.sg.r && r.tube[1] > r.sg.t + 200 && r.tube[1] < r.sg.b && r.seal && near(r.seal[0], (r.rcp.l + r.rcp.r) / 2, 2) && near(r.seal[1], (r.rcp.t + r.rcp.b) / 2, 2) && r.air && okAir({ x: r.air[0], y: r.air[1] }, r.wall), [r.tube, r.seal, r.air, r.wall]);
+  r = await P.p.evaluate(function (src) {   // the desktop's places are good ones on the phone too since 1.12, so: steam at 86 % of its pipe, the cold leg break on the charging line, the stream on the steam line
     var at = RD.FailArt.places, a = at['steam-in'].at, b = at['cold-leg'].at, c = RD.FailArt.stream.at;
-    at['steam-in'].at = [{ pipe: 'pmsgu7y5cn4', frac: 0.86 }]; at['cold-leg'].at = [{ pipe: 'pms3yu50gqp', frac: 0.5 }]; RD.FailArt.stream.at = { branch: 'pms3l178g39', loop: ['pms3yu50gqp', 'pms3x37ze9p'] };
+    at['steam-in'].at = [{ pipe: 'pmsgu7y5cn4', frac: 0.86 }]; at['cold-leg'].at = [{ pipe: 'pms3l178g39', frac: 0.5 }]; RD.FailArt.stream.at = [{ dist: 18, loop: ['pmsgu7y5cn4'] }];
     var o = new Function('return (' + src + ')()')(); at['steam-in'].at = a; at['cold-leg'].at = b; RD.FailArt.stream.at = c; return o;
   }, String(phone));
-  ck('INJECTED the desktop\'s own places on the phone -> steam, cold leg and cold water go red', !okIn(r) && !okCold(r) && !okStream(r), [r['steam-in'], r['cold-leg'], r['cold-water']]);
+  ck('INJECTED wrong places on the phone -> steam, cold leg and cold water go red', !okIn(r) && !okCold(r) && !okStream(r), [r['steam-in'], r['cold-leg'], r['cold-water']]);
   ck('no page error on the phone', P.errs.length === 0, P.errs[0]);
   await P.close();
 
