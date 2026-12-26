@@ -31,10 +31,9 @@ module.exports = function (h) {
     ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel.', 'why the heaters wait', 'Leave the heaters off until Coolant temp reads 330 °F'],
     ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']]],
   9: [
-    ['Above 1615 psi you can still open it, but you cannot close it again.', 'the goal gives the range', 'between 665 and 1615 psi'],
-    ['Above 1615 psi an open valve cannot be shut.', 'the goal gives the range', 'between 665 and 1615 psi']],
+    ['Above 1615 psi you can still open it, but you cannot close it again.', 'the goal gives the range', 'between 665 and 1615 psi']],
   10: [
-    ['In step 12 you set the steam dump to hold it there.', 'a later step', ''],
+    ['Steam pressure, the steam generator\'s pressure, rises toward 1020 psi, and in step 12 you set the steam dump to hold it there.', 'a later step', ''],
     ['You may see an alarm near 400 °F: Pressurizer Level Above Program.', 'the alarm on the alarm line', 'Pressurizer Level Above Program'],
     ['Expect four alarms, lit since Coolant temp passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']],
     ['Pressurizer Pressure Very Low stays lit while Primary pressure is under 1800 psi, even while pressure rises.', 'when that alarm clears', 'Pressurizer Pressure Very Low']],

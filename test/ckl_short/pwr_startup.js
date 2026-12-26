@@ -14,20 +14,23 @@ module.exports = function () { return {
   6: [
     ['Startup rate takes about half a plant-minute to fall after the rods stop.', 'how long the wait takes', 'Wait for Startup rate to read +0.03 or less'],
     ['Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower.', 'an explanation; "Close" is not an order', '']],
+  2: [
+    ['At 920 ppm the reactor goes critical near rod position 492 of 627, with plenty of rod still above the core to shut it down.', 'why 920', 'type 920 in Boron target']],
   7: [
     ['At MED the rods move faster than the count can follow, so stop on the rod position.', 'why the face stops on the position', 'until Control rods read 465']],
   8: [
     ['Check that SLOW is lit first: at MED the reactor trips here.', 'the face says it', 'Press SLOW, because MED trips the reactor here'],
     ['Keep the clock at 5× while you hold the button.', 'the clock does it by itself; the time warp line says it', '5× while the rods move'],
-    ['If Source range passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once Startup rate rises back to 0.00 or more.', 'the line drawn beside More above 2.0e4 says it; the face plots at 0.00 to +0.03 only', 'Startup rate to read 0.00 to +0.03']],
+    ['If Source range passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once Startup rate rises back to 0.00 or more.', 'the line drawn beside More above 2.0e4 says it; the face plots at 0.00 to +0.03 only', 'Startup rate to read 0.00 to +0.03'],
+    ['Startup rate shows how fast the chain reaction is growing, so a reading that stays above zero with the rods still means it is growing.', 'an explanation', '']],
   9: [
     ['The TRIP BLOCKS list shows this as P-6 PERMISSIVE.', 'what the list calls the reading above it', 'press TRIP BLOCKS'],
-    ['Source range counts single neutrons and trips the reactor above 1.0e5 counts a second.', 'why the trip is blocked', 'BLOCK on the SR HIGH FLUX row'],
-    ['When Intermediate range reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip.', 'the reason for the first check', 'Intermediate range reads 1.0e-10 A or more'],
+    ['Source range trips the reactor above 1.0e5 counts a second.', 'why the trip is blocked', 'BLOCK on the SR HIGH FLUX row'],
+    ['When it reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip.', 'the reason for the first check', 'Intermediate range reads 1.0e-10 A or more'],
     ['If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step.', 'what happens without the block, which Continue waits for', 'BLOCK on the SR HIGH FLUX row']],
   10: [
-    ['A crew declares it when Startup rate stays steady above zero with the rods still.', 'an explanation', ''],
-    ['Below about 1 % power nothing slows the reaction by itself, so how far past critical you stop the rods decides how fast power rises.', 'an explanation', ''],
+    ['A crew calls the reactor critical when Startup rate stays steady above zero with the rods still.', 'an explanation', ''],
+    ['Below about 1 % power nothing slows the reaction by itself, so where you stop the rods decides how fast power rises.', 'an explanation', ''],
     ['Crews keep the rate under 1.0, usually near 0.5.', 'the face gives the target and the limit', ['reads +0.5', 'above +1.0, tap INSERT']],
     ['Expect to hold WITHDRAW for about 10 to 15 seconds at 10×.', 'how long it takes', 'until Startup rate reads +0.5']],
   11: [
@@ -48,7 +51,6 @@ module.exports = function () { return {
     ['Expect about 4 withdrawals over 3 to 5 plant-minutes.', 'how long it takes', '']],
   16: [
     ['If they stay active, these trips shut the reactor down at 25 % and 35 % on the way up.', 'why they are blocked', 'BLOCK on the PR HIGH (LOW SETPT) row'],
-    ['Two trips protect the reactor only during a startup, at 25 % and 35 % power.', 'an explanation', ''],
     ['Above 8 % power the 115 % trip protects against power rising out of control, so neither is needed.', 'an explanation', '']]
   },
   breaks: [

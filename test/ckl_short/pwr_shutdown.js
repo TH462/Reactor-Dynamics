@@ -5,8 +5,8 @@ module.exports = function (h) { return {
   known: {
   1: [
     ['Expect two alarms at the scram: Reactor Trip and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Reactor Trip', 'Turbine Trip / Low Steam Demand']],
-    ['The reactor trip also trips the turbine, so Output falls to 0 MWe without touching Load, and the steam dump takes the steam the turbine was using.', 'what happens by itself', 'Output below 5 MW'],
-    ['Leave RESTORE under Main feed alone.', 'nothing to press: the face asks for nothing on Main feed', '']],
+    ['This reactor trip also trips the turbine, so Output falls to 0 MWe, and the steam dump takes the steam the turbine was using.', 'what happens by itself', 'Output below 5 MW'],
+    ['The trip stops main feed and auxiliary feed starts by itself, so Auxiliary feed reads RUNNING, or HOLDING while the level is still high.', 'nothing to press: the face asks for nothing on Main feed', '']],
   2: [
     ['The trip stopped the generator, but Load still holds the 10 to 15 MWe it had.', 'why there is a load to clear', 'Type 0 in Load']],
   3: [

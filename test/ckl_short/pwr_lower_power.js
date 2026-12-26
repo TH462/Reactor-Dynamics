@@ -11,7 +11,7 @@ module.exports = function (h) { return {
     ['Press Continue as soon as the last check ticks.', 'Continue lights and the card says Press Continue', ''],
     ['If Load falls faster than 5 MW/min, the plant treats it as a lost load and Steam dump reads ARMED.', 'the reason for the Load rate limit, which is a check and an action while Load rate is above it', 'Load rate on the Turbine tab does not read 5. Type 5 in it']],
   3: [
-    ['Cooldown rate, on the Inventory tab, reads below zero for most of steps 3 to 5, down to about −95 °F/hr, because the inserts are cooling the water on purpose, from 580 °F toward about 550 °F.', 'what the player sees', 'tap INSERT 5 times'],
+    ['Cooldown rate, on the Inventory tab, reads below zero for most of steps 3 to 5, down to about −95 °F/hr.', 'what the player sees', 'tap INSERT 5 times'],
     ['The inserts keep Coolant temp under about 582 °F.', 'what the inserts do, not a limit to act on', '569 °F or more, tap INSERT 5 times'],
     ['If Coolant temp reads below 559 °F, leave the rods: the boron is still cooling the water, and the next load drop warms it.', 'the face inserts only at 569 °F or more', '569 °F or more, tap INSERT']],
   4: [

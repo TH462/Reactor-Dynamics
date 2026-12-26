@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-c (lane/why3: Background texts of three sentences, #815)
+
+- **42 of 75 Background texts (`why`) rewritten.** Before: 39 over three sentences, longest 8. After a second writer's review and the owner's "we don't want to cut important info just to meet an arbitrary length": 52 at three or fewer, 13 at four, 10 at five. No number is new.
+- `run_style` `WHY_MAX_SENTENCES` 10 to 5, injected with a six-sentence text; steps with four or five are listed, not failed.
+- **Trap: `test/ckl_short/*.js` quotes Background sentences whole** (`known`). A reworded sentence turns `run_ckl_short` red as "gone" and again as "only behind More"; change both together.
+
 ## Session log — 2026-12-26-develop-b
 
 **1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**
