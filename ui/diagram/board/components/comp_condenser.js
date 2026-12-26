@@ -55,7 +55,7 @@
     var sheetL = 321, sheetR = innerR, SHEET = 7;
 
     // dynamic element refs
-    var waterStops = [], steamStops = [], steamGradEl, neckEl, drainEl;
+    var waterStops = [], steamStops = [], steamGradEl, neckEl, drainEl, drainStops = [];
     var steamRect, waterRect, surfLine, scaleG, returnBox;
     var panelG = null, slInputs = {}, slVals = {}, roVals = {};
 
@@ -73,6 +73,8 @@
       steamGradEl = h('linearGradient', { key: 'steam', id: gid + 'SteamGrad', gradientUnits: 'userSpaceOnUse', x1: '0', y1: waterBot, x2: '0', y2: innerTop }, [
         h('stop', { key: 0, offset: '0', ref: function (el) { steamStops[0] = el; } }),
         h('stop', { key: 1, offset: '1', ref: function (el) { steamStops[1] = el; } })]),
+      h('linearGradient', { key: 'drain', id: gid + 'Drain', x1: '0', y1: '0', x2: '0', y2: '1' }, [   // the outlet: from the hotwell's water at the floor to the pipe's own at its flange
+        h('stop', { key: 0, offset: '0.1', ref: function (el) { drainStops[0] = el; } }), h('stop', { key: 1, offset: '0.85', ref: function (el) { drainStops[1] = el; } })]),
       h('clipPath', { key: 'clip', id: gid + 'InnerClip' }, [h('path', { key: 0, d: CAVITY })])
     ]));
 
@@ -81,7 +83,7 @@
     C.push(R(490, 183, 32, 14, '#6c8292', 1.4));
     neckEl = R(497, 184, 18, 16, INNER); C.push(neckEl);
     C.push(R(443, 349, 24, 13, '#6c8292', 1.4), R(447, 347, 16, 15, INNER));
-    drainEl = R(447, 347, 16, 15, INNER); C.push(drainEl);
+    drainEl = R(447, 347, 16, 15, 'url(#' + gid + 'Drain)'); C.push(drainEl);
     steamRect = h('rect', { key: 'steam', x: innerL, y: innerTop, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'SteamGrad)', opacity: 0.45, clipPath: 'url(#' + gid + 'InnerClip)' });
     C.push(steamRect);
     // the way in from the turbine, over the water box: always above the highest water line, so it is always steam
@@ -145,7 +147,7 @@
       var kP = 1 / s;
       connWrap.appendChild(h('g', { transform: 'scale(' + kP.toFixed(4) + ')' }, [
         K.flange({ key: 'stFl', x: 506 * s, y: shellTop * s, angle: 90, d: 8 }),
-        K.flange({ key: 'st2Fl', x: 254 * s, y: shellTop * s, angle: 90, d: 8 }),
+        cfg.oneInlet ? null : K.flange({ key: 'st2Fl', x: 254 * s, y: shellTop * s, angle: 90, d: 8 }),
         K.flange({ key: 'bpFl', x: shellL * s, y: 229 * s, angle: 0, d: 8 }),
         K.flange({ key: 'retFl', x: shellR * s, y: (cy - 23) * s, angle: 0, d: 4 }),
         K.flange({ key: 'supFl', x: shellR * s, y: (cy + 23) * s, angle: 0, d: 4 }),
@@ -153,10 +155,13 @@
       ]));
     }
     /* the turbine's exhaust, through the neck and into the shell: the colour and the wisps of the pipe above it */
-    var inG = h('g', { key: 'inlet' }), inRun = null, inJoin = null, inState = null;
-    C.push(inG);
+    C.push(h('defs', { key: 'spreadDefs' }, [h('clipPath', { key: 0, id: gid + 'NeckClip' }, h('rect', { x: 497, y: shellTop, width: 18, height: 199.4 - shellTop })),
+      h('linearGradient', { key: 1, id: gid + 'Spread', x1: '0', y1: '0', x2: '0', y2: '1' }, [h('stop', { key: 0, offset: '0', stopColor: 'currentColor', stopOpacity: 0.95 }), h('stop', { key: 1, offset: '1', stopColor: 'currentColor', stopOpacity: 0 })])]));
+    var spread = h('path', { 'data-role': 'exhaust-spread', 'data-no-outline': '1', d: 'M497.8,199.4 H514.2 L520,214 H487 Z', fill: 'url(#' + gid + 'Spread)', style: { display: 'none' } }); C.push(spread);
+    var inG = h('g', { key: 'inlet' }), inRun = null, inJoin = null, inState = null, drainPipe = null;
+    C.push(h('g', { key: 'inletCut', clipPath: 'url(#' + gid + 'NeckClip)' }, inG));
     function placeInlet(s) {
-      var P = [[506 * s, shellTop * s], [506 * s, 208 * s]];
+      var P = [[506 * s, shellTop * s], [506 * s, 208 * s]];   // drawn past the neck and cut there (NeckClip): a wisp ends where the shell begins, not on a round tip inside it
       RD.BoardH.clear(inG);
       inG.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
       inRun = K.flowLine({ x1: P[0][0], y1: P[0][1], x2: P[1][0], y2: P[1][1], d: 8, fluid: { bore: '#000000', flow: '#000000' } });
@@ -168,12 +173,12 @@
     function paintInlet() {
       if (!inState || !inRun) return;
       inRun.style.display = '';
-      neckEl.setAttribute('fill', inState.bore);
+      neckEl.setAttribute('fill', inState.bore); spread.style.display = inState.phase === 'empty' ? 'none' : ''; spread.setAttribute('color', inState.bore);
       env.StdPipe.follow(inRun, inState);
     }
     // port markers (picked up by the board's standard outward stubs)
     C.push(h('circle', { key: 'pmSteam', cx: 506, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
-    C.push(h('circle', { key: 'pmSteam2', cx: 254, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in-2', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
+    if (!cfg.oneInlet) C.push(h('circle', { key: 'pmSteam2', cx: 254, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in-2', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
     C.push(h('circle', { key: 'pmBypass', cx: shellL, cy: 229, r: 0.75, fill: 'none', 'data-port': 'bypass-in', 'data-fluid': 'wetSteam', 'data-dir': 'left', 'data-size': 'medium', 'data-out': '0' }));
     C.push(h('circle', { key: 'pmRet', cx: shellR, cy: cy - 23, r: 0.75, fill: 'none', 'data-port': 'cw-return', 'data-fluid': 'warmWater', 'data-dir': 'right', 'data-size': 'small', 'data-out': '1' }));
     C.push(h('circle', { key: 'pmSup', cx: shellR, cy: cy + 23, r: 0.75, fill: 'none', 'data-port': 'cw-supply', 'data-fluid': 'coldWater', 'data-dir': 'right', 'data-size': 'small', 'data-out': '0' }));
@@ -264,7 +269,7 @@
         steamStops[0].setAttribute('stop-color', steamC.bore);
         steamStops[1].setAttribute('stop-color', steamC.flow);
         if (!inState) neckEl.setAttribute('fill', steamC.bore);
-        drainEl.setAttribute('fill', waterC.flow);
+        drainStops[0].setAttribute('stop-color', waterC.flow); if (!drainPipe) drainStops[1].setAttribute('stop-color', waterC.flow);
       }
       if (level !== last.level) {
         last.level = level;
@@ -314,8 +319,8 @@
     function destroy() { if (unwatch) { unwatch(); unwatch = null; } }
 
     return { el: root, update: update, destroy: destroy,
-      joinPipe: function (id, j) { if (id !== 'steam-in') return false; inJoin = j; inState = null; placeInlet(curS); },
-      paintLeg: function (id, s) { if (id === 'steam-in') { inState = s; paintInlet(); } },
-      legEls: function () { return { bore: neckEl, flow: inRun, fill: true }; } };
+      joinPipe: function (id, j) { if (id === 'condensate-out') return true; if (id !== 'steam-in') return false; inJoin = j; inState = null; placeInlet(curS); },
+      paintLeg: function (id, s) { if (id === 'condensate-out') { drainPipe = s.bore; drainStops[1].setAttribute('stop-color', s.bore); return; } if (id === 'steam-in') { inState = s; paintInlet(); } },
+      legEls: function (id) { return id === 'condensate-out' ? null : { bore: neckEl, flow: inRun, fill: true }; } };
   }
 })();

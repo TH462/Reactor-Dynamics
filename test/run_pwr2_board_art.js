@@ -64,7 +64,7 @@ var runOf = function (c) { return c.find(function (n) { return n.attrs['data-run
 
 function suite(ck) {
   /* ---- ports: pipes are routed off these; a moved one bends the pipe ---- */
-  var PORTS = { 'Turbine and Generator': 'steam-in 314,115 left|exhaust-out 560,225 down', 'Cooling Tower': 'hot-in 238,101 left|cold-out 208,207 left',
+  var PORTS = { 'Turbine and Generator': 'steam-in 314,115 left|exhaust-out 560,225 down', 'Cooling Tower': 'hot-in 238,101 left|cold-out 206.5,214 left',
     'Pump': 'suction -35.00,0.00 left|discharge 15.00,-40.00 up', 'Valve': 'a 40,70 left|b 100,70 right', 'Valve Horizontal': 'a 41,70 left|b 99,70 right',
     'Valve Vertical': 'a 70,41 up|b 70,99 down', 'PORV': 'in 85,154 down|out 52,124 left', 'Atmospheric Dump': 'in 60,90 down',
     'Condenser': 'steam-in 506,185 up|steam-in-2 254,185 up|bypass-in 230,229 left|cw-return 530,239 right|cw-supply 530,285 right|condensate-out 455,362 down' };

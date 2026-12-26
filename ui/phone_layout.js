@@ -15,7 +15,7 @@
     reactorVessel: [180, 355, { hot: [160, 161], cold: [160, 201] }], steamGenerator: [149, 324, { 'fw-in': [154, 150], 'steam-out': [86, 0], 'hot-in': [24, 290], 'cold-out': [111, 323] }],
     pressurizer: [108, 231, { 'spray-in': [17, 102], surge: [50, 309], 'pressure-tap': [36.6, 84], safety: [65, 84] }], turbineGenerator: [165, 90, { 'steam-in': [-2, 27], 'exhaust-out': [84, 66] }],
     condenser: [168, 107, { 'steam-in': [148, 9], 'bypass-in': [8, 31], 'cw-return': [160, 36], 'cw-supply': [160, 59], 'condensate-out': [122, 98] }],
-    coolingTower: [90, 145, { 'hot-in': [25, 56], 'cold-out': [7, 118] }], porv: [30, 65, { 'in': [-16, 35], out: [-3, 49] }], bdSafetyValve: [18, 40, { 'in': [11, 39], out: [19, 31] }],
+    coolingTower: [90, 145, { 'hot-in': [25, 56], 'cold-out': [6, 122.6] }], porv: [30, 65, { 'in': [-16, 35], out: [-3, 49] }], bdSafetyValve: [18, 40, { 'in': [11, 39], out: [19, 31] }],
     imrsi2svtgn: [50, 35, { 'in': [9, 0], safety: [0, 9] }], imsgu6qi776: [40, 36, { 'in': [24, 36] }]
   };
   var RCP = 'imrobpq4a70', FEED = 'imrobph7xrq', COND = 'imrqvzbd9hd', SI = 'imrobnzlha1', CHG = 'imrqp87ueqb', MSIV = 'imrpp99kx2y', GOV = 'imrr45syy4v', DUMP = 'imrprmm4u5q', ADV = 'imsgu6qi776',

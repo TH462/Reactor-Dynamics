@@ -1133,14 +1133,18 @@
   // offset / d, width / d, colour, opacity, offset / wall: the lit edge of the steel, the shade low in the water, the light high in it
   var SHEEN = [[-0.5, 0, '#c4d3dc', 0.9, -0.62], [0.33, 0.34, '#060a0e', 0.26], [-0.25, 0.17, '#ffffff', 0.34]];
   /* A pipe's corners as bends with a proper radius (centre line): the same polyline, each corner replaced by the points of an arc,
-   * so everything that follows the line (marks, settled layers, joints) follows the bend. */
-  function bend(pts, d) {
+   * so everything that follows the line (marks, settled layers, joints) follows the bend. `keep`: how much of a run's first and last
+   * stretch stays straight, for the flange on it. */
+  function bend(pts, d, keep) {
+    if (keep == null) keep = 4;
+    pts = plumb(pts);
     var R = Math.max(8, d * 1.2), out = [pts[0]], weld = [], hw = d * 0.7 + 0.5;
     function unit(a, b) { var x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l, l]; }
     for (var i = 1; i < pts.length - 1; i++) {
       var p = pts[i], u = unit(pts[i - 1], p), v = unit(p, pts[i + 1]), th = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
       if (th < 0.05) { out.push(p); continue; }
-      var room = Math.min(u[2] * (i === 1 ? 1 : 0.5) - (i === 1 ? 4 : 0), v[2] * (i === pts.length - 2 ? 1 : 0.5) - (i === pts.length - 2 ? 4 : 0));
+      var room = Math.min(u[2] * (i === 1 ? 1 : 0.5) - (i === 1 ? keep : 0), v[2] * (i === pts.length - 2 ? 1 : 0.5) - (i === pts.length - 2 ? keep : 0));
+      if (room < 0.5) { out.push(p); continue; }   // no room to bend: a square corner, never an arc run backwards
       var t = Math.min(R * Math.tan(th / 2), room), r = t / Math.tan(th / 2), s = u[0] * v[1] - u[1] * v[0] < 0 ? -1 : 1, n = Math.max(2, Math.ceil(th / 0.26));
       var a = [p[0] - u[0] * t, p[1] - u[1] * t], c = [a[0] - u[1] * r * s, a[1] + u[0] * r * s];
       for (var k = 0; k <= n; k++) { var f = s * th * k / n, x = a[0] - c[0], y = a[1] - c[1]; out.push([c[0] + x * Math.cos(f) - y * Math.sin(f), c[1] + x * Math.sin(f) + y * Math.cos(f)]); }
@@ -1152,13 +1156,21 @@
     out.weld = weld;
     return out;
   }
+  /* A corner lies on its end's own line, and none lies on the end itself: a port stands on a whole px, the corner was worked out to a part of one,
+   * and the run between them sloped by that part, or doubled back over it. */
+  function plumb(pts) {
+    if (pts.length < 3) return pts;
+    var q = pts.map(function (p) { return [p[0], p[1]]; }), n = q.length - 1;
+    [[0, 1], [n, n - 1]].forEach(function (e) { var a = q[e[0]], w = q[e[1]], x = Math.abs(w[0] - a[0]), y = Math.abs(w[1] - a[1]); if (x < 1 && y >= 1) w[0] = a[0]; else if (y < 1 && x >= 1) w[1] = a[1]; });
+    return q.filter(function (p, i) { return !i || i === n || (Math.hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) >= 1.5 && Math.hypot(p[0] - q[n][0], p[1] - q[n][1]) >= 1.5); });
+  }
   /* the line moved o px off the centre, minus = the side the light is on (above, or left of a riser). Through a bend that swaps the
    * sides it crosses over, as a reflection on a bent pipe does. */
-  function lit(pts, o, split) {
+  function lit(pts, o, split, mirror) {   // mirror: drawn in a picture that is turned left to right, where the light must still come from the left
     var n = pts.length, seg = [], i;
-    for (i = 1; i < n; i++) { var x = pts[i][0] - pts[i - 1][0], y = pts[i][1] - pts[i - 1][1], l = Math.hypot(x, y) || 1, nx = -y / l, ny = x / l; seg.push({ n: [nx, ny], l: l, s: nx * 0.45 + ny * 0.9 > 0 ? 1 : -1 }); }
+    for (i = 1; i < n; i++) { var x = pts[i][0] - pts[i - 1][0], y = pts[i][1] - pts[i - 1][1], l = Math.hypot(x, y) || 1, nx = -y / l, ny = x / l; seg.push({ n: [nx, ny], l: l, s: nx * (mirror ? -0.45 : 0.45) + ny * 0.9 > 0 ? 1 : -1 }); }
     // straight runs keep their own side; the short chords of a bend pass from one to the other
-    var long = seg.map(function (q) { return q.l > 5 || n === 2; }), sg = seg.map(function (q, k) {
+    var long = seg.map(function (q, k) { return q.l > 5 || n === 2 || ((k === 0 || k === n - 2) && Math.min(Math.abs(q.n[0]), Math.abs(q.n[1])) < 0.001); }), sg = seg.map(function (q, k) {
       if (long[k]) return q.s;
       var a = k, b = k; while (a >= 0 && !long[a]) a--; while (b < seg.length && !long[b]) b++;
       if (a < 0 || b >= seg.length) return a < 0 ? (b < seg.length ? seg[b].s : q.s) : seg[a].s;
@@ -1168,6 +1180,8 @@
     pts.forEach(function (p, k) {
       var A = seg[Math.max(0, k - 1)], B = seg[Math.min(seg.length - 1, k)], sa = sg[Math.max(0, k - 1)], sb = sg[Math.min(sg.length - 1, k)];
       if (split && Math.abs(sa) < 1 && Math.abs(sb) < 1) { if (out[out.length - 1].length) out.push([]); return; }
+      /* a square corner that takes the light to the other side: one run ends there and the next begins, or it would cross the pipe on the slant all the way along */
+      if (sa !== sb && Math.abs(sa) === 1 && Math.abs(sb) === 1) { out[out.length - 1].push([p[0] + A.n[0] * o * sa, p[1] + A.n[1] * o * sa]); out.push([[p[0] + B.n[0] * o * sb, p[1] + B.n[1] * o * sb]]); return; }
       if (split && sa !== sb) { sa = sb = Math.abs(sa) === 1 ? sa : sb; if (k && Math.abs(sg[k - 1]) < 1 && out[out.length - 1].length) out.push([]); }
       var mx = A.n[0] + B.n[0], my = A.n[1] + B.n[1], ml = Math.hypot(mx, my) || 1, e = o * (sa + sb) / 2;
       out[out.length - 1].push([p[0] + mx / ml * e, p[1] + my / ml * e]);
@@ -1196,17 +1210,17 @@
       if (o.flow !== false && !fl.empty) {
         kids.push(flowLine(o, d, fl));
       }
-      if (o.sheen !== false && !fl.empty) kids.push(sheen(P, d, wall));
+      if (o.sheen !== false && !fl.empty) kids.push(sheen(P, d, wall, o.mirror));
       return h('g', { key: o.key }, kids);
     }
     function line(pts, w, col, op) { return h('polyline', { points: pts, fill: 'none', stroke: col, strokeWidth: +w.toFixed(2), strokeOpacity: op == null ? undefined : op, strokeLinecap: 'butt', strokeLinejoin: 'bevel' }); }
     /* light on a round pipe, laid over the water and its marks */
-    function sheen(P, d, wall) {
+    function sheen(P, d, wall, mirror) {
       var kids = [];
       SHEEN.forEach(function (q, i) {
         if (d < 6 && i === 1) return;   // no room for shade on a small pipe
         // on the wall (q[4]) the light stops at a bend that takes it to the other side; in the water it crosses over
-        lit(P, q[0] * d + (q[4] || 0) * wall, !!q[4]).forEach(function (run) { kids.push(line(str(run), Math.max(0.7, q[1] * d), q[2], q[3])); });
+        lit(P, q[0] * d + (q[4] || 0) * wall, !!q[4], mirror).forEach(function (run) { kids.push(line(str(run), Math.max(0.7, q[1] * d), q[2], q[3])); });
       });
       if (P.weld) kids.push(h('path', { d: P.weld.map(function (w) { return 'M' + str(w).replace(' ', ' L'); }).join(' '), stroke: EDGE, strokeWidth: 0.9, strokeOpacity: 0.75, fill: 'none', 'data-role': 'pipe-weld' }));
       return h('g', { key: 'sheen', 'data-role': 'pipe-sheen' }, kids);
