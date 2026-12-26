@@ -11,7 +11,7 @@ require('../engines/load_mode.js'); require('./load_pwr2.js');
 ['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
 var RD = globalThis.RD, S = RD.CklShort, pass = 0, fail = 0;
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
-function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act">([^<]*)</.exec(h); return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\b(?:Reactor|Primary|Inventory|Containment|Secondary|Turbine) tab: (\w)/g, function (q, c) { return c.toUpperCase(); }) : ''; }   /* the tab is where the player looks; the rest of the line is what they do */
+function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act[^"]*">([^<]*)</.exec(h); return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\b(?:Reactor|Primary|Inventory|Containment|Secondary|Turbine) tab: (\w)/g, function (q, c) { return c.toUpperCase(); }) : ''; }   /* the tab is where the player looks; the rest of the line is what they do */
 
 /* opt: { react_s: seconds of the player's own time before a new line is acted on, max_min }
  * idle: [step, plant-minutes]: at the first "Press Continue" of that step the player walks away for that long and the clock runs on
@@ -97,7 +97,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/Letdown reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Keep ΔREF|(?:Keep|Bring) Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Keep |Output stays|Bring Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */

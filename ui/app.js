@@ -6536,7 +6536,7 @@
     return window.matchMedia && window.matchMedia('(max-width: 700px) and (pointer: coarse)').matches ? h.replace(/press Enter\b(?! or Set)/g, 'press Enter or Set') : h;
   }
   function cklShortDo(st, ck, over) {
-    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack || ck.trip_notice ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on, ck.do_wait), head = RD.CklShort.ruleHead(st);
+    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack || ck.trip_notice ? [] : RD.CklShort.marked(st, ck, row), head = RD.CklShort.ruleHead(st);
     /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
     var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
       if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
@@ -6554,9 +6554,11 @@
     return (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + '<ol class="ckl-do">' + st.do.map(function (d, k) {
       if (RD.CklShort.isRule(d)) return '';
       if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
-      var m = K.mark(st, k, ck, now, over), on = m === 'now' || m === 'out', c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
-      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (d.stay ? 'ckl-do-stay ' : '') + (m === 'out' ? 'ckl-do-out ' : '') + (d.stay && m === 'now' ? 'ckl-do-open' : on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on && !d.stay ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') +
-        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + cnt(d, k, RD.CklShort.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)) + (m === 'done' ? '' : why(k)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
+      /* the one workstep in work: its circle, its highlight and aria-current go together (K.work). A condition in its words is yellow while it is out of range */
+      var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
+      var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
+      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') +
+        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
     }).join('') + '</ol>' + (band ? '' : rules);
   }
   /* THE SECTION "EXPECTED ALARMS" (owner, 2026-12-26: "a standardized clear, dedicated, expected alarm section for steps"): the same in every step that
@@ -7796,7 +7798,7 @@
   function cklMarked(st, ck) {
     var K = RD.CklShort, row = K.is(st) ? K.nextRow(st, ck.accs) : -1;
     if (row < 0) return null;
-    var n = ck.trip_notice ? [] : K.now(st, row, ck.do_met, ck.when_on, ck.do_wait), i = n[0];
+    var n = ck.trip_notice ? [] : K.marked(st, ck, row), i = n[0];
     if (i === undefined || (K.waits(st, row, ck.do_wait) && i === ck.do_wait.k)) return { i: -1 };
     if (K.tapNow(st, n, ck.do_tap)) return { i: i, hl: [ck.do_tap.dir > 0 ? 'Withdraw' : 'Insert'] };   // a set of taps under way rings its own direction
     return { i: i, hl: st.do[i].hl, when: st.do[i].hl_when };

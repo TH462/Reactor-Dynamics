@@ -3841,8 +3841,8 @@ select.num-input { width: auto; }
 .ckl-do .ckl-do-done { color: var(--text-2); }
 /* the mark left of the number (owner, 2026-12-26: "The circle x is actually an industry standard"): nothing, an open circle, a circle with an X. Its room is always there */
 .ckl-mark { position: absolute; left: 4px; top: 6px; width: 17px; height: 17px; } .ckl-mark svg { display: block; width: 17px; height: 17px; fill: none; stroke: #9cc8ee; stroke-width: 1.7; stroke-linecap: round; }
-.ckl-mark-done svg { stroke: #7fd6a0; } .ckl-mark-out svg, .ckl-do-fix .ckl-mark svg { stroke: #ffd166; } .ckl-do-open .ckl-mark svg { stroke: var(--text-2); }
-.ckl-do .ckl-do-out { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* a condition of the whole step, out of its range */
+.ckl-mark-done svg { stroke: #7fd6a0; } .ckl-do-fix .ckl-mark svg { stroke: #ffd166; }
+.ckl-cond-out, .ckl-line .ckl-line-out { color: #ffd166; }   /* the condition in a wait's words ("Keep Subcooling above 20 °F.") while it is out of range */
 .ckl-live { float: right; display: grid; margin-left: 10px; font-size: 12.5px; line-height: 19px; font-variant-numeric: tabular-nums; text-align: right; color: var(--text-2); } .ckl-live > * { grid-area: 1 / 1; font-style: normal; } .ckl-live > i { visibility: hidden; } .ckl-live > i::before { content: attr(data-w); }   /* a count at the right end of the action's first line; the room of the longest one is kept */
 :is(.cp-no, .bp-lt) .ckl-mark { position: static; display: inline-block; vertical-align: -4px; margin-right: 6px; }
 .ckl-do .ckl-do-fix { counter-increment: none; }   /* a thing to put right has no number of its own: the numbers beside it must not change when it comes and goes */

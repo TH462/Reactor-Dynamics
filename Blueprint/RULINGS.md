@@ -602,3 +602,5 @@ and a quote.
 - **Circle and X.** *(OWNER, 2026-12-26: "Is it possible to keep the numbers and put a circle to the left of the number of the step
   the player is on.  When the step is completed put an X in the circle. The circle x is actually an industry standard for working and
   completing worksteps.")* The number always stays. An action that falls back out loses its X.
+- **Only the workstep in work has an open circle.** *(OWNER, 2026-12-26, on the pictures: "It's showing circles for worksteps that are not in work. Only the in work workstep should have a circle.")* One open circle, on the highlighted
+  workstep; finished ones have the X, all others only their number. One that falls back out is the one in work again. "Keep ..." conditions are part of the wait they accompany, not worksteps.

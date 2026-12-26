@@ -22,9 +22,9 @@ If a check or the form itself must change, say so in your report. Do not change 
 - **Goal, one quiet line ("Takes about ..." and the suggested time warp), numbered actions, rules (if any), the lines that come with the plant (`more_if`), "Expected alarms" (if any), the buttons, More information, the feedback line.**
 - **There are no separate checks: the action is the check** (owner, 2026-12-26: "We could just make the check a part of the workstep."). Every row in `accs` belongs to one action (`CklShort.home`), and that action's sentence says
   what the row asks for: "Press OPEN under Accumulator. It then reads ARMED, and Water left 100 %." Two waits are two actions. Every number in the sentence comes from the row.
-- **Circle and X** (owner, 2026-12-26). Left of the number, in room that is always kept: nothing for an action not reached, an open circle for the one the player is on, a circle with an X when all its checks hold. The number always stays.
-  If a check falls out again, the X goes. An unmarked action is the reason Continue is dark. A row that counts shows its count at the right end of the action's first line.
-- **A condition for the whole step is a numbered action with `stay: true`**: "Keep Subcooling above 20 °F." Open circle from the start, yellow while out of range, X when the step is complete.
+- **Circle and X** (owner, 2026-12-26: "Only the in work workstep should have a circle."). Left of the number, in room that is always kept: an open circle on the one workstep in work, which is the highlighted one; a circle with an X when all its checks hold; nothing on the others. The number always stays.
+  In work is the first numbered action not finished (`CklShort.work`), so one that falls out again is in work again and later ones keep their X. While a `fix` has to be done first, the circle is on that line. A rule that is due lights yellow; the circle stays on its action. A row that counts shows its count at the right end of the action's first line.
+- **A condition that holds while the player waits is a sentence of that wait** (`cond`, written with `COND`): "Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F." The sentence is yellow while it is out of range. "Keep" for a reading the player steers, "Leave" for a number already typed.
 - **One action is marked.** Entries that share a row and have no `until` are marked together, because the board cannot tell them apart.
 - **On a phone the closed step is "Step 2 of 5" and under it the marked action, two lines at most.** Words in brackets, "(CONTROL column)", are left to the
   open step. `run_ckl_short` fails on an action that needs three lines at 360 px: about 80 characters, fewer with many capitals. "press Enter" counts as
@@ -46,7 +46,8 @@ A step is short when it has `do`.
 | `text` | the goal, one line | top line |
 | `do: [{ t, rows }]` | one action per entry. `rows`: every check-off row the action is for, counted from 0 | numbered list; the one for now is marked |
 | `do[].proves: [rows]` | the rows this action says, where `rows` cannot tell: without it a row belongs to the last action that lists it and is no rule and no `fix`. "Leave it alone" after "Wait for ..." is the usual case | the X |
-| `do[].stay: true` | a condition for the whole step. Put it last, so that no letter in `RD.CKL_HL` moves | circle, yellow when out of range |
+| `do[].cond: { t, rows, quiet }` | a condition of the wait; `t` stands word for word in the action. `quiet`: on the phone's line only while it is out of range | yellow when out of range |
+| `do[].hl`, `hl_when` | the controls outlined while the action is marked, and their cue. On the action itself, never in a table by place | the outline |
 | `do[].until: { p, op, v }` | the reading that shows a one-time action is done | the mark moves on |
 | `do[].fix: true` | with `until`: puts a broken limit right. Say what is wrong, then the press: "RATE reads above 5. Type 5 in RATE and press Enter." | only while needed, never once Continue is lit |
 | `do[].when: { p, op, v }`, or a list of them (all must be true) | makes the entry a **rule**: "do this if" (below). With `fix`: drawn only while true | under the numbered list, no number, lit while true |
