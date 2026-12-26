@@ -167,8 +167,8 @@
     if (dry0 === null || now < dry0) dry0 = now;
     return dryOn = now - dry0 >= DRY.wait && (lv < DRY.low + m || (lv < DRY.shut + m && F.afw_block_open === false && (s.control_state || {}).afw_auto === true));
   }
-  function calls(s) {
-    var off = (s.instruments || {}).rps_scrammed === true, t = unfed(s) ? 'y' : ''; (s.alarms || []).forEach(function (a) {
+  function calls(s, dry) {
+    var off = (s.instruments || {}).rps_scrammed === true, t = dry ? 'y' : ''; (s.alarms || []).forEach(function (a) {
       var p = a.state !== 'clear' && PRIO[a.priority], i = a.id; if (!p || i === 'reactor_trip') return; if (CALLS.r.indexOf(i) >= 0 || (off && p === 3)) t = 'r'; else if (!t && (CALLS.y.indexOf(i) >= 0 || (off && p === 2 && CALLS.trip.indexOf(i) >= 0))) t = 'y'; });
     return t;
   }
@@ -577,14 +577,19 @@
     var G = el.guide || {};
     Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], v = t.v || {}, yes = !!(t.always || t.g === open || t.g === pinned || (BRIGHT[i] && (open === 'emergency' || pinned === 'emergency')) || v.odd || G[i] || (t.how.indexOf('v') >= 0 && parseFloat(v.n) > 0) || (t.how.indexOf('s') >= 0 && v.shut)); if (t.e.hidden === yes) t.e.hidden = !yes; if (t.l) t.l.style.display = yes ? '' : 'none'; });
   }
-  function alarms(s) {
+  /* THE ORDER OF WHAT NEEDS ATTENTION, in one sentence: after a trip first what says that the steam generator gets no water (Secondary, auxiliary feed), then what says that the core loses water or
+   * pressure (Inventory, safety injection), then the rest, in each the worse first; before a trip the worse first. So the first entry leads to the control that helps. */
+  var FIRST = { sbo: 2, sg_level_lolo: 2, pzr_pressure_lolo: 1, subcooling_lost: 1, pzr_level_lolo: 1, hpi_active: 1 }, HELPS = { sg_level_lolo: 'secondary/Auxiliary feed', pzr_pressure_lolo: 'inventory/Safety injection', subcooling_lost: 'inventory/Safety injection', pzr_level_lolo: 'inventory/Safety injection', hpi_active: 'inventory/Safety injection' };
+  function alarms(s, dry) {
+    var off = (s.instruments || {}).rps_scrammed === true;
     var P = ctx.protection && ctx.protection(), rowsOf = {}, out = {}, hot = {}; ((P && P.alarms) || []).forEach(function (a) { rowsOf[a.id] = a; });
     (s.alarms || []).forEach(function (a) {
       var p = a.state !== 'clear' && PRIO[a.priority], w = rowsOf[a.id]; if (!p || NOTAB[a.id]) return;
-      var at0 = (PLACE[a.id] || '').split('/'), hs = at0[0] ? [at0[0]] : [];
+      var at0 = (off && HELPS[a.id] || PLACE[a.id] || '').split('/'), hs = at0[0] ? [at0[0]] : [];
       if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { i = SAME[i] || i; hot[i] = 1; var h = GHOME[i] || homeAt(i); if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); }
-      hs.forEach(function (h) { (out[h] = out[h] || []).push({ p: p, t: a.tile_label, m: at0[1] }); });
+      hs.forEach(function (h) { (out[h] = out[h] || []).push({ p: p, t: a.tile_label, m: at0[1], g: off && FIRST[a.id] || 0 }); });
     });
+    if (dry) (out.secondary = out.secondary || []).push({ p: 2, t: 'No feedwater reaches the steam generator', m: 'Auxiliary feed', g: 3 });
     Object.keys(out).forEach(function (h) { out[h].sort(function (a, b) { return b.p - a.p; }); });
     el.hot = hot; return out;
   }
@@ -602,17 +607,17 @@
     Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
     put(el.trip, off ? 'Reactor tripped' : 'Not tripped'); put(el.why, off ? why : 'Reactor'); el.trip.parentNode.classList.toggle('cc-tripped', off);
-    var A = alarms(s), RANK = { g: 0, w: 1, y: 2, r: 3 }, todo = [];
+    var dry = unfed(s), A = alarms(s, dry), RANK = { g: 0, w: 1, y: 2, r: 3 }, todo = [];
     Object.keys(PARTS).forEach(function (k) {
       var tone = '';
       PARTS[k].parts.forEach(function (g) { g[1].forEach(function (i) {
         var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'); if (!b || !b.classList.contains('bd-active')) return;
         var m = /bd-fit-([gwyr])/.exec(b.className), c = b.classList.contains('bd-actuated') || b.classList.contains('bd-warn') ? 'y' : m ? m[1] : 'w', x = (b.firstChild.nodeValue || '').trim();
         if (RANK[c] < 2) return; todo.push({ k: k, t: g[0] + ': ' + (x === 'AUTO' ? 'running' : x.toLowerCase()), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); if (!tone || RANK[c] > RANK[tone]) tone = c; }); });
-      (A[k] || []).forEach(function (a) { todo.push({ k: k, t: a.t, c: a.p === 3 ? 'r' : 'y', p: a.p + 0.5, m: a.m }); tone = a.p === 3 || tone === 'r' ? 'r' : 'y'; });
+      (A[k] || []).forEach(function (a) { todo.push({ k: k, t: a.t, c: a.p === 3 ? 'r' : 'y', p: a.p + 0.5 + 10 * a.g, m: a.m }); tone = a.p === 3 || tone === 'r' ? 'r' : 'y'; });
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
-    var E = calls(s); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
+    var E = calls(s, dry); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
     dim(); attention(todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
