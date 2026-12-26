@@ -3199,6 +3199,11 @@ select.num-input { width: auto; }
 .mp-split:not(.picked) .mp-cat:last-child { border-bottom: none; }
 .mp-split:not(.picked) .mp-cat::after { content: "\203A"; position: absolute; right: 8px; top: 50%; transform: translateY(-55%); font-size: 26px; font-weight: 300; color: var(--muted); }
 .mp-split:not(.picked) .mp-cat:hover::after { color: var(--text); }
+/* The choices are keys and the announcements above them are plain text, so the two do not read as one list (owner, 2026-12-26). */
+.mp-split:not(.picked) .mp-modes { gap: 8px; padding: 12px 16px 14px; }
+.mp-split:not(.picked) .mp-modes .mp-cat { padding: 12px 40px 12px 14px; border: 1px solid var(--key-bd); border-radius: 6px; background: var(--key-bg); }
+.mp-split:not(.picked) .mp-modes .mp-cat:hover { border-color: var(--key-hi); background: #1f2830; }
+.mp-split:not(.picked) .mp-modes .mp-cat::after { right: 14px; }
 /* First screen: four rows, so the window is as tall as what is in it. */
 .mission-modal:has(.mp-split:not(.picked)) { width: min(640px, 96vw); height: auto; max-height: min(calc(100vh - 32px), 760px); }
 .mp-split.picked .mp-cat-t { font-size: 13px; }
