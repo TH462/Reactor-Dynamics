@@ -8032,8 +8032,9 @@
     return el.classList.contains('ckl-step-glow') ||
            CKL_WATCH_CLASSES.some(function (c) { return el.classList.contains(c); });
   }
+  var cklLastWatch = null;   // what was asked for last, so that a board built anew has it again (cklRefreshStepGlow)
   function applyCklWatchGlow(labels, pressLabels) {
-    clearCklWatchGlow();
+    clearCklWatchGlow(); cklLastWatch = { labels: labels, press: pressLabels };
     (labels || []).forEach(function (lab) {
       var el = hlTarget(lab);
       if (!el || el.classList.contains('ckl-step-glow')) return;
@@ -15532,7 +15533,7 @@
      * +39 % and not the +75 % the ratio implies (the timer reschedules AFTER the tick). */
     if (service.configurePacing) service.configurePacing({ stepBudgetMs: 40, warpStepBudgetMs: 70, warp: true });
     service.subscribe(render);
-    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) { render(latest); cklRefreshStepGlow(); } } });   // ?board=cards only; the step's ring goes onto the keys just built
+    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) { render(latest); cklRefreshStepGlow(); if (cklLastWatch && cklState.key) applyCklWatchGlow(cklLastWatch.labels, cklLastWatch.press); } } });   // ?board=cards only; the step's ring goes onto the keys just built
     if (RD.PhoneView) {
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now
