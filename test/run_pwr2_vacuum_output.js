@@ -232,7 +232,7 @@ function runSuite(RD, rec, quiet) {
   ck('53 degF water with OUTPUT inside its band while the row waits out its hold: nothing is said', xb.instructor.checklist.step_index === 5 && nb > 20 && sb === 0, nb + ' ticks under 50 MWe, said on ' + sb);
 
   var z = mk('hot_zero_power'); cw(z, 85); to(z, 20); var Lz = line(z.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' }));
-  ck('with no OUTPUT at the start the line does not say that OUTPUT follows', Lz && /50 °F/.test(Lz) && !/OUTPUT/.test(Lz), Lz);
+  ck('with no OUTPUT at the start the line does not say that OUTPUT follows', Lz && /50 °F/.test(Lz) && !/output/i.test(Lz), Lz);
 }
 
 var C = P2 + 'condenser', E = P2 + 'engine', I = 'layers/instructor_layer', S = 'layers/simulation_service';

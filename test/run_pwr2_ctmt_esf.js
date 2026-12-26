@@ -707,8 +707,14 @@ var MUTATIONS = [
   ['#929 re-armed: the ring is never solved', 'pwr2_loop.js', 'ring: { ids: RING', 'ring: false && { ids: RING',
    /* `solve-step` moved here 2026-12-23 (#855): every ride of this fault makes or loses 159 to 373 MJ in one step against the 120 bound. It rested on
     * the wrong-temperature fault below, on one ride of nine: 113 MJ once the pressurizer lost heat. */
-   ['solve-no-freeze', 'solve-mass', 'solve-energy', 'solve-step']],          /* not `solve-below`: 30 to 60 psi by luck, under the bound on some machines */
-  /* so that check is shown its own fault: the building's pressure thrown up in one step, 82 psi (0.57 MPa) over the primary */
+   /* `solve-no-freeze` left this row 2026-12-26: which ride freezes is a branch, and with the longer decay heat curve and a Load
+    * that a trip sets to 0 none of the nine does (MEASURED; some did on both trees before the merge). The three here do not depend on it. */
+   ['solve-mass', 'solve-energy', 'solve-step']],          /* not `solve-below`: 30 to 60 psi by luck, under the bound on some machines */
+  /* so the freeze is shown its own: the model stops 300 s into a ride */
+  ['a break ride freezes (the model stops at 300 s)', 'pwr2_engine.js',
+   'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 300 && eng.sys) eng.sys.beyond_model = true;',
+   ['solve-no-freeze'], [1]],
+  /* so `solve-below` is shown its own fault: the building's pressure thrown up in one step, 82 psi (0.57 MPa) over the primary */
   ['the building jumps far over the primary (40 GJ put into it at 900 s; 15 at 300 s before #946: the choked break keeps the primary higher)', 'pwr2_containment.js',
    'var mdot = drivers.mdot_kgs || 0;', 'var mdot = drivers.mdot_kgs || 0; ct.ran = (ct.ran || 0) + dt; if (ct.ran > 900 && !ct.jolt) { ct.jolt = true; ct.U_total_kJ += 4e7; }',
    ['solve-below'], [1]],
