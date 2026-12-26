@@ -33,6 +33,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 - **#829: P-4 is the breakers, not the trip latch.** `tripBreakersShut` in `pwr2_shell.js` refuses the safety injection reset while a failure to scram holds the breakers shut and a bank is out. WTSM 12.3.2.3 (ML11223A310): the reset needs "the P4 contact being closed by the reactor trip". Declared: with both banks in, the crew has opened the breakers locally (Ginna's procedures, ML023390115 step 25, "Dispatch AO to locally open reactor trip breakers"); the board has no such control.
 - **Two other readers still take the latch for open breakers** and were left: the turbine trip on a reactor trip (`pwr2_engine.js`, WAT 05: it "comes from the P-4 contact") and the low-Tavg feedwater isolation with its aux feed start (`pwr2_protection.js`, `fwi_lo_tavg`), whose refusal text also says the breakers are open.
+- **#876: the atmospheric dump valve is sized by measurement (owner, 2026-12-26); no plant change yet.** Swept 4 to 12 % of rated steam. The cooldown without the condenser decides it: with the pump running, 5 % stalls at 378 °F (192 °C) and 7 % at 352 °F (178 °C), above the 350 °F (176.7 °C) entry to shutdown cooling. 9 % arrives in 2 h 51 min, and still in 3 h 53 min with a tenth of its capacity gone. It is the smallest whole percent that does; the 4 hours and the 10 % are choices, not sourced. Ten percent is the real plant's pair scaled by power.
+- **A service that is not `running` ticks forever at time 0.** Two ad-hoc rides spun for minutes; `measure_stack.js` sets `svc.running = true`.
 
 ## Session log — 2026-12-26-develop-b
 
