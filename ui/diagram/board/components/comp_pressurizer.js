@@ -184,7 +184,8 @@
 
     /* THE SURGE NOZZLE (owner, 2026-12-25: "The pipe in the bottom of the pressurizer is an issue as well"): one of the family of the steam generator's (RD.BoardH.neck), out through
      * the bottom head, its wall the head's own, its mouth level with the floor, the flange clear below. The vessel is hotter than the line, so the two waters meet softly on both
-     * sides of the mouth: the line's colour thins out in the water over it, the vessel's in the bore under it. The same picture for either way of the flow; the marks show the way. */
+     * sides of the mouth: the line's colour thins out in the water over it, the vessel's in the bore under it. Water on its way OUT is the vessel's own: then nothing of
+     * the line's colour stands in the vessel, and the vessel's reaches further down the bore (2026-12-26). */
     var SURGE_Y = shellBot + botRy + 12.3, MOUTH = 539, MIX = 0.5, surgeState = null;
     function headY(b, a, x) { return b * Math.sqrt(1 - x * x / (a * a)); }
     var surgeArt = RD.BoardH.neck(h, { x: cx, y: SURGE_Y, dir: 'down', d: 16.3, wall: 4.4, flare: 4, fill: CUT, reach: SURGE_Y - MOUTH,
@@ -221,8 +222,9 @@
     placeHeaters();
     /* what is over the mouth: a vessel drained to its floor, or a line full of steam, has no water to mix with */
     function mouth() {
-      var wet = !(last.level != null && yForLevel(last.level) > MOUTH - 6), rgb = surgeState && surgeState.bore, steam = surgeState && surgeState.v > 0.5;
-      surgeMix.style.display = wet ? '' : 'none'; plume.style.display = wet && rgb && !steam ? '' : 'none'; if (rgb) gPlume.setColor(rgb);
+      var wet = !(last.level != null && yForLevel(last.level) > MOUTH - 6), rgb = surgeState && surgeState.bore, steam = surgeState && surgeState.v > 0.5, out = !!(surgeState && surgeState.moving && surgeState.rev);
+      surgeMix.style.display = wet ? '' : 'none'; plume.style.display = wet && rgb && !steam && !out ? '' : 'none'; if (rgb) gPlume.setColor(rgb);
+      mixStops[0].setAttribute('stop-opacity', String(out ? 1 : 1 - MIX)); mixStops[1].setAttribute('offset', out ? '1' : '0.75');
     }
     var heaterBubbles = h('g', { clipPath: 'url(#' + ids.clip + ')' });
 
