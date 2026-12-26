@@ -58,7 +58,7 @@ These levels are called permissives. The number is the name used in the industry
 | **P-7** | Power at **8 %** | Above it, the trips on low flow and high pressurizer level are active |
 | **P-10** | Power at **8 %** | Above it, you may block the two startup power trips. The blocks end by themselves below it |
 | **P-11** | Primary pressure at **1973 psi (13.6 MPa)** | Below it, you may block the two low-pressure trips. The blocks end by themselves above it |
-| **P-12** | Average temperature at **543 °F (283.9 °C)** | Below it, the steam dump is held shut. It is released 2 °F (1.1 °C) higher, by **MAN**, or by a lower **DUMP SETPOINT** for a cooldown |
+| **P-12** | Average temperature at **543 °F (283.9 °C)** | Below it, the steam dump is held shut. It is released 2 °F (1.1 °C) higher, by **MAN**, or by a lower **Dump setting** for a cooldown |
 
 ### 8.2.3 What stops the rods
 
@@ -80,22 +80,22 @@ SI is short for safety injection, the signal that starts emergency injection. HP
 <!-- check:esf -->
 | Function | Set at | What happens |
 |---|---|---|
-| Open PORV | **100 psi (0.69 MPa)** above **SET PZR PRESSURE** | Normally 2335 psi (16.10 MPa). It shuts 15 psi (0.103 MPa) lower |
+| Open PORV | **100 psi (0.69 MPa)** above **Pressure setting** | Normally 2335 psi (16.10 MPa). It shuts 15 psi (0.103 MPa) lower |
 | Open PZR safety | **2500 psi (17.24 MPa)** | It shuts at 2375 psi (16.375 MPa) |
 | LTOP — open PORV (cold plant) | **425 psi (2.93 MPa)** | On a cold plant the relief valve opens here instead. It shuts at 410 psi (2.825 MPa) |
 | LTOP arming | **322 °F (161.1 °C)** or colder | The cold setting above comes into force by itself |
 | Full spray flow | **7.6 lbm/s (3.45 kg/s)** | None when the pressurizer is full of water |
 | Letdown isolation | Pressurizer level at **17 %** | Letdown shuts and the heaters switch off. Heaters can run again above 20 %. Open letdown yourself |
-| HPI start (Safety Injection) | Primary pressure at **1715 psi (11.824 MPa)** | The pumps start if **ECCS** is in **AUTO** |
+| HPI start (Safety Injection) | Primary pressure at **1715 psi (11.824 MPa)** | The pumps start if **Safety injection** is in **AUTO** |
 | HPI start (SI on low steam pressure) | Steam pressure at **328 psi (2.26 MPa)** | The same. **SI REACTOR TRIP** blocks this start too |
-| **SI backup (containment)** | Containment at **18.1 psi (0.125 MPa)**, 3.5 psig on the card | The same. Cannot be blocked |
+| **SI backup (containment)** | Containment at **18.1 psi (0.125 MPa)**, 3.5 psig on the board | The same. Cannot be blocked |
 | Feedwater isolation (on SI) | Primary pressure at **1715 psi (11.824 MPa)** | Any SI signal that stands for 32 seconds shuts main feedwater |
 | **Fan coolers, safety realign** | Any SI signal, such as containment at 18.1 psi (0.125 MPa) | The containment fans change to accident cooling |
-| **Containment spray** | Containment at **44.7 psi (0.308 MPa)**, 30 psig on the card | Water sprays inside the building |
+| **Containment spray** | Containment at **44.7 psi (0.308 MPa)**, 30 psig on the board | Water sprays inside the building |
 | **MSLI (containment leg)** | Containment at **44.7 psi (0.308 MPa)** | The main steam valve shuts and stays shut |
 | MSLI (high-high steam flow, coincident with SI) | Steam flow above **1.55** times normal, with SI | The main steam valve shuts |
 | H₂ flammability alarm | **4.1 %** hydrogen | An alarm only |
-| AFW start | Steam generator level at **17 %** | The pumps start if **AUX FEED WATER** is in **AUTO**. The valve opens fully below 28 % and shuts at 38 % |
+| AFW start | Steam generator level at **17 %** | The pumps start if **Auxiliary feed** is in **AUTO**. The valve opens fully below 28 % and shuts at 38 % |
 | AFW start (loss of MFW) | Both main feed pumps lost above **5 %** power | The same |
 | MFW isolation + AFW start (P-4) | Coolant below **554 °F (290 °C)** after a reactor trip | Main feedwater shuts and auxiliary feedwater starts |
 | Main feedwater isolation (P-14) | Steam generator level at **90 %** | Main feedwater shuts |
@@ -112,7 +112,7 @@ SI is short for safety injection, the signal that starts emergency injection. HP
 
 ### 8.3.2 How the pressurizer holds pressure in AUTO
 
-These move with **SET PZR PRESSURE**. The pressures at the normal setting are in section 2.4.3.
+These move with **Pressure setting**. The pressures at the normal setting are in section 2.4.3.
 
 | Distance from the setting | What happens |
 |---|---|
@@ -121,7 +121,7 @@ These move with **SET PZR PRESSURE**. The pressures at the normal setting are in
 | 15 psi (0.10 MPa) above, to 15 psi below | The small heaters go from off to full |
 | 25 psi (0.17 MPa) below | All heaters on |
 
-An SI signal or a loss of outside power switches the heaters off. Press **HEATER** **AUTO** to get them back.
+An SI signal or a loss of outside power switches the heaters off. Press **Heaters** **AUTO** to get them back.
 
 ## 8.4 Starting conditions
 
@@ -147,8 +147,8 @@ These four are the choices for free play. The scenarios in chapter 7 have their 
 | Cooling | steam generator | steam generator | steam dump | shutdown cooling (RHR) |
 
 - At **At Power — power ascension**, xenon builds from the start. Expect to correct for it over the next two days.
-- The **SUBCOOLING MARGIN** tile stops at 149 °F (82.8 °C), so it reads 149 at **Cold Shutdown**.
-- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **SET PZR PRESSURE** does nothing until you press **AUTO** on **HEATER**. The accumulator valve is shut and both low-pressure blocks are in place.
+- The **Subcooling** reading stops at 149 °F (82.8 °C), so it reads 149 at **Cold Shutdown**.
+- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **Pressure setting** does nothing until you press **AUTO** on **Heaters**. The accumulator valve is shut and both low-pressure blocks are in place.
 
 ## 8.5 Boron table
 
@@ -170,7 +170,7 @@ The table gives the boron at which the reactor is just critical, which means the
 
 **To predict where the reactor will start:**
 
-1. Read **AVG COOLANT TEMPERATURE** and **BORON CHEM**.
+1. Read **Coolant temp** and **Boron**.
 2. Find the row nearest your temperature.
 3. Find the two columns your boron lies between. Critical is between those two rod positions.
 
@@ -192,7 +192,7 @@ If there is xenon in the core, critical comes with the rods further out than the
 | Pressure on a cold plant | 425 psi (2.93 MPa) below 322 °F (161.1 °C) | The relief valve opens |
 | Shutdown cooling | Open below 440 psi (3.03 MPa). Shuts itself at 600 psi (4.14 MPa) | The pipes are built for low pressure |
 | Accumulator valve in a cooldown | Shut below 1615 psi (11.135 MPa), before 665 psi (4.585 MPa) | An alarm reminds you. Below 665 psi the tank empties into the loop |
-| **RATE**, how fast the load moves | 1 to 200 MWe a minute, normally 5 | A cut faster than 5 arms the steam dump |
+| **Load rate**, how fast the load moves | 1 to 200 MWe a minute, normally 5 | A cut faster than 5 arms the steam dump |
 | Fuel cladding, the metal tube around the fuel | 2200 °F (1204.4 °C), or 17 % of it oxidized | The fuel is damaged |
 | Fuel | 5120 °F (2826.7 °C) | The fuel melts |
 
@@ -257,8 +257,8 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | Word | Meaning |
 |---|---|
 | **Accumulator** | A tank of borated water under gas pressure. It empties into the loop by itself if pressure falls far enough |
-| **ADV** | Atmospheric dump valve. Lets steam out to the air when the condenser cannot take it |
-| **AFW** | Auxiliary feedwater. The backup water supply to the steam generator. **AUX FEED WATER** on the board |
+| **ADV** | Atmospheric dump valve, **Steam to air** on the board. Lets steam out to the air when the condenser cannot take it |
+| **AFW** | Auxiliary feedwater. The backup water supply to the steam generator. **Auxiliary feed** on the board |
 | **ATWS** | Anticipated transient without scram. The reactor should trip and the rods do not drop |
 | **AUTO, MANUAL** | In **AUTO** the plant works the control. In **MANUAL** or **MAN** you do |
 | **Block** | To switch off one trip on purpose, when the plant allows it |
@@ -278,7 +278,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **CVCS** | Chemical and volume control system: charging, letdown and boron |
 | **Decay heat** | Heat the fuel still makes after the reactor is shut down |
 | **DPM** | Decades per minute, the unit of startup rate. At 1 DPM power grows ten times each minute |
-| **ECCS** | Emergency core cooling system: the injection pumps and the accumulator |
+| **Safety injection** | Emergency core cooling system: the injection pumps and the accumulator |
 | **Fan coolers** | Fans that cool the air inside the containment |
 | **Feedwater** | Water pumped into the steam generator to be boiled |
 | **Governor** | The valve that lets steam into the turbine |
@@ -304,7 +304,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **OPΔT, OTΔT** | Overpower and overtemperature trips. They use the difference between the hot and cold pipes |
 | **pcm** | A unit of reactivity. 1,000 pcm is 1 % |
 | **Permissive** | A level that decides whether a trip can be blocked. P-10 is one |
-| **PORV** | Power-operated relief valve. Lets steam out of the pressurizer when pressure is high |
+| **Relief valve** | Power-operated relief valve. Lets steam out of the pressurizer when pressure is high |
 | **Power range** | The neutron detectors used at power. They read in percent |
 | **ppm** | Parts per million, the unit of boron |
 | **Pressurizer (PZR)** | The tank that sets the pressure of the reactor coolant |
@@ -315,7 +315,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **RCP** | Reactor coolant pump |
 | **RCS** | Reactor coolant system: the loop, the reactor, the pressurizer and the pump |
 | **Reactivity** | How far the chain reaction is from balance. Plus means growing, minus means dying away |
-| **RHR** | Residual heat removal. The shutdown cooling system, for a cool plant at low pressure |
+| **Cooldown system (RHR)** | Residual heat removal. The shutdown cooling system, for a cool plant at low pressure |
 | **RPM** | Turns per minute, the turbine's speed. Normal is 1800 |
 | **Runback** | An automatic cut in the turbine's load |
 | **Safety valve** | A spring valve that opens on high pressure without any signal |

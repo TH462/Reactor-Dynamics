@@ -19,7 +19,7 @@ The board had a lamp for that valve. It showed the signal sent to the valve, not
 
 The auxiliary feedwater pumps started, but two valves in their lines were shut. A repair tag hid one of the lamps that would have shown it. An operator found the valves at 8 minutes.
 
-At 2 minutes the pressure was low enough to start emergency injection, the pumps the board calls **ECCS**. This was the right response, and it was automatic.
+At 2 minutes the pressure was low enough to start emergency injection, the pumps the board calls **Safety injection**. This was the right response, and it was automatic.
 
 ### 7.1.2 Why they cut back the water
 <!-- was 08 §3.2 -->
@@ -54,7 +54,7 @@ The crew opened the block valve again at 7 h 30 min to bring the pressure down. 
 3. Press **Start the accident** on the **Instructor** tab. It begins 5 seconds later.
 4. Follow the list on that tab. The underlined steps are yours.
 
-At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a trip or a serious alarm, so press **60×** again. A step that waits for a reading lights its card when the reading is there.
+At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a trip or a serious alarm, so press **60×** again. A step that waits for a reading lights up when the reading is there.
 
 ### 7.2.1 The reason for each step
 
@@ -62,25 +62,25 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the auxiliary feedwater (AFW) valve, 8 min.** Click the yellow tag to lift it, then click the valve. The steam generator is where the core's heat goes. If you never open the valve, the fuel is damaged at 1 h 30 min, 40 minutes sooner.
 
-**Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1166 psi (8.04 MPa) and falling, **SUBCOOLING MARGIN** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
+**Press STOP under Safety injection, 8 min.** This is the mistake. Before you press it, read three numbers together: **Pressurizer level** is 43 % and rising, **Primary pressure** is 1166 psi (8.04 MPa) and falling, **Subcooling** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 
-**Press OFF on the RCP FLOW card, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
+**Press OFF at Coolant pump, 1 h 13 min.** This stops the coolant pump. **Subcooling** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
 
-**Close the block valve, 2 h 18 min.** The word beside the valve says **CLOSED**. The temperature beside it says 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
+**Close the block valve, 2 h 18 min.** **Relief valve** reads **CLOSED**. **Relief pipe** reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 
-**Press START on ECCS, 3 h 20 min.** Only this covers the core again. It takes 23 minutes.
+**Press START under Safety injection, 3 h 20 min.** Only this covers the core again. It takes 23 minutes.
 
-**Press STOP, then START again, about 3 h 50 min.** The level reads 100 % and the pressure is climbing, so the crew thought the plant was full. Stop the water and **SUBCOOLING MARGIN** is back at 0 in 3 minutes. The coolant was still boiling.
+**Press STOP, then START again, about 3 h 50 min.** The level reads 100 % and the pressure is climbing, so the crew thought the plant was full. Stop the water and **Subcooling** is back at 0 in 3 minutes. The coolant was still boiling.
 
 **Open the block valve, about 7 h 30 min.** Hydrogen fills the top of the loop, so water cannot go round. The open valve lets the gas out to containment. It also lowers the pressure, so the injection pumps can push more water in.
 
-**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called CTMT H2 HI in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
+**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called the containment hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
 
-**Press AUTO under HEATER, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
+**Press AUTO under Heaters, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 
-**Press STOP on ECCS, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP under Safety injection, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 
-**Press ON on the RCP FLOW card.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
+**Press ON at Coolant pump.** The water is no longer boiling, so the pump does not shake. If **Letdown** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
 
 ### 7.2.2 Now save the core
 
@@ -88,15 +88,15 @@ Start again and change one thing.
 
 | What you change | What happens |
 |---|---|
-| Leave ECCS running, and take the other steps up to the pump stop | The core is still covered at 4 hours, with the relief valve still open |
-| Leave ECCS running and close the block valve at 20 minutes | The margin settles near 37 °F (20.6 °C) and the core stays covered |
+| Leave safety injection running, and take the other steps up to the pump stop | The core is still covered at 4 hours, with the relief valve still open |
+| Leave safety injection running and close the block valve at 20 minutes | The margin settles near 37 °F (20.6 °C) and the core stays covered |
 | Follow the list, but close the block valve and press START at 1 h 40 min | Almost half the core is uncovered by then. It is covered again, and the fuel is not damaged |
 
 ### 7.2.3 The other scenarios
 
 - **Davis-Besse, 1977.** A relief valve stuck open at a plant in Ohio, eighteen months earlier, and the crew also stopped the injection. The reactor was at 9.5 % power, so it had little leftover heat. Follow the list and the core never uncovers.
 - **Small-break LOCA.** LOCA means loss of coolant accident. A pipe breaks, with a hole of 0.62 in² (4.0 cm²). You stop the coolant pump when the rule says so, and cool the plant through the steam generator to bring the pressure down. After an hour and a half, injection holds the plant near 120 psi (0.83 MPa).
-- **Steam break outside containment.** The reactor trips within 30 seconds. **STEAM FLOW** stays high after the turbine has stopped, and containment pressure does not move. Close the main steam valve and the leak stops.
+- **Steam break outside containment.** The reactor trips within 30 seconds. **Steam flow** stays high after the turbine has stopped, and containment pressure does not move. Close the main steam valve and the leak stops.
 - **Steam break inside containment.** The break is on the other side of that valve, so closing it does not help. Keep feeding the steam generator, and wait for spray and fans to bring the containment pressure down.
 
 ## 7.3 What this plant shows differently

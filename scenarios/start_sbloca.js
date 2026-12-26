@@ -69,20 +69,20 @@
           ['35 s', 'The AFW (auxiliary feedwater) pumps start.', 'They add no water: level dips to about 40 %, and they feed only below 38 %.',
             { done: { p: 'afw_pump_running', v: true, and: { p: 'sg_level_pct', min: 38 } }, hl: ['AFW', 'SG Level'] }],
           // MEASURED 0:43: subcooling 0, the pressurizer empty (0:37).
-          ['45 s', 'The water boils.', 'SUBCOOLING MARGIN reads 0.',
+          ['45 s', 'The water boils.', 'Subcooling reads 0.',
             { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }],
           // The rule (Ginna E-0 step 14): met at 0:40-0:43; the route presses 30 s later. What the trip does here, MEASURED: level is back
           // over 10 % at 1 h 31 min with the pumps off and never in 3 h with them on; the core stays covered either way. It is not all
           // gain: with them on the water bottoms at 68 % and not 54 %, and subcooling is back for good at 1 h 8 min (8.55).
           // The JPM's "[240 psi adverse CNMT]" variant has no threshold in the corpus, so the row keeps 210, UNVERIFIED.
-          ['1 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure. The core stays covered either way here, but pressurizer level comes back only with the pumps off.',
+          ['1 min', 'Emergency tab: press OFF at Coolant pump.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure. The core stays covered either way here, but pressurizer level comes back only with the pumps off.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }]] },   // due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
           // 5 min, was 10 (2026-12-23): at 10 min the 20 % break leaves the dumps 5 min of work, and they touch 2 % by luck (10:46-12:46).
           // MEASURED ticks at 5:52-5:58 for the press at 5:00, so it falls due at 7 min. The row grades the mode AUTO selects, not the
           // valve alone (#960): the post-trip Tavg-mode dumps stand 2.6 % open with no press.
           // Skipped, the core uncovers for a while at 20:46 (3.6 %, cladding 677 degF).
-          ['5 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'They cool 60 °F an hour. From about 15 min the break cools faster, so they shut; pressed later, they may never open.',
+          ['5 min', 'Emergency tab: press AUTO under Steam dump, type 135 in Dump setting.', 'They cool 60 °F an hour. From about 15 min the break cools faster, so they shut; pressed later, they may never open.',
             { act: true, due: 420, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 17:22-17:28 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15).
@@ -101,7 +101,7 @@
           // checked. Subcooling alone passes 20 degF near 1 h 40 min on all 16 (98:49-99:43), for 216 to 321 s in all.
           // The board's ECCS STOP stops both pumps (owner 2026-12-09), so this is a row to watch, not a step: pressed here the core
           // uncovers about 1 h 40 min later (run_start_sbloca section 7).
-          ['1 h 40 min', 'Subcooling passes 20 °F for a few minutes.', 'Leave safety injection on: ECCS STOP here uncovers the core later.',
+          ['1 h 40 min', 'Subcooling passes 20 °F for a few minutes.', 'Leave Safety injection on: STOP here uncovers the core later.',
             { done: { id: 'back', p: 'subcooling_c', min: 11.12, after: 'acc' }, hl: ['Subcooling Margin', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
       end: 'Follow these steps and the fuel stays covered with water the whole way.'   // what the RCP trip does is on its row and in Manuals 02 section 5.6, not here (owner 2026-12-15, note 5)

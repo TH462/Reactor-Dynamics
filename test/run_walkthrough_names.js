@@ -9,8 +9,7 @@ function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PAS
 var KEY = {}; Object.keys(B.tabKey).forEach(function (k) { KEY[B.tabKey[k]] = k; });
 var ALL = [].concat.apply([], Object.keys(B.heads).map(function (k) { return B.heads[k]; }));
 /* a machine or alarm in the step text may share a word with an old card; the player's reading of a CARD is what is looked for */
-var OLD = ['AVG COOLANT TEMPERATURE', 'SUBCOOLING MARGIN', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL', 'PRIMARY PRESSURE', 'REACTOR POWER', 'RCP FLOW', 'ROD POSITION', 'SOURCE RANGE', 'INTER RANGE', 'STARTUP RATE', 'COOLDOWN RATE', 'HX SPLIT', 'SG PRESS(?! HI)', 'DUMP SETPOINT',
-  'ATMOS DUMP', 'SET PZR PRESSURE', 'AUX FEED WATER', 'SG FEED', 'STEAM DUMP', 'LETDOWN', 'BORON', 'ACCUMULATORS', 'HEATER', 'SPRAY', 'RATE', 'LOAD', 'OUTPUT', 'GOVERNOR', 'FEED FLOW', 'STEAM FLOW', 'ROD CONTROL', 'TURBINE-GENERATOR', 'ECCS card', 'VOL CONTROL TANK', 'CONTROL column'];
+var OLD = B.OLD;
 var PLACE = /\b(card|cards|column|tile|tiles|beside|above the|below the|left of|right of|on the diagram)\b/;
 function texts(o, k, path, cb) { if (typeof o === 'string') cb(o, k, path); else if (o && typeof o === 'object') Object.keys(o).forEach(function (i) { if (['industry', 'cmd', 'hl', 'hl_watch', 'until', 'when', 'id', 'category', 'manual_ref', 'next', 'from', 'p', 'op', 'guard', 'replay_then', 'ramp', 'num', 'trend'].indexOf(i) < 0) texts(o[i], i, path + '.' + i, cb); }); }
 function find(P) { var b = []; P.forEach(function (p) { texts(p, '', p.id, function (t, k, at) {

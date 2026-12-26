@@ -9,7 +9,7 @@ This chapter covers the right side of the plant diagram and the simulator's own 
 
 The steam generator is a tall boiler. Hot reactor coolant flows inside its tubes. Water around the tubes boils and leaves as steam. This is how the reactor gets rid of its heat, so the steam generator must always have water in it.
 
-Feedwater replaces the water that boils away. The main feed pumps take it from the bottom of the condenser. The **SG FEED** card controls them. SG means steam generator.
+Feedwater replaces the water that boils away. The main feed pumps take it from the bottom of the condenser. Their controls are under **Main feed** on the Secondary tab.
 
 ### 3.1.1 What you can do
 
@@ -26,17 +26,17 @@ In **AUTO** the box shows the flow that is really reaching the steam generator. 
 
 | Reading | Normal at full power | What it tells you |
 |---|---|---|
-| **STEAM GENERATOR LEVEL** | 65 % | How much water is there |
-| **STEAM FLOW** | 1000 gpm | All the steam leaving by the main steam line, written as the water it was made from |
-| **FEED FLOW** | 1000 gpm | The water going in |
-| **SG PRESS**, on the **STEAM DUMP** card | 826 psi (5.695 MPa) | Steam pressure. It is lower at high power and 1020 psi (7.03 MPa) at no power |
-| The word at the top of the card | **HOLDING** | What the feed control is doing |
+| **Steam gen. level** | 65 % | How much water is there |
+| **Steam flow** | 1000 gpm | All the steam leaving by the main steam line, written as the water it was made from |
+| **Feed flow** | 1000 gpm | The water going in |
+| **Pressure**, under **Steam dump** on the Secondary tab | 826 psi (5.695 MPa) | Steam pressure. It is lower at high power and 1020 psi (7.03 MPa) at no power |
+| The word beside **Main feed** | **HOLDING** | What the feed control is doing |
 
 Compare the two flows first. If feed is less than steam, the level is going to fall, whatever it reads now. If feed is more than steam, it is going to rise. The level shows the result later.
 
 After a sudden load change the level can move the wrong way for a short time. A rise in steam flow lowers the pressure, more bubbles form, and the water swells. Watch the two flows and do not chase the level.
 
-The word at the top of the card can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
+That word can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
 
 ### 3.1.3 What happens at each level
 
@@ -54,7 +54,7 @@ The word at the top of the card can also read **MANUAL**, **OFF**, **NO FLOW** o
 
 In **MAN** the pump holds the flow you set and nothing corrects it.
 
-1. Read **STEAM FLOW**.
+1. Read **Steam flow**.
 2. Type the same number in the box. The level stops moving.
 3. To raise the level, type about 20 gpm more. To lower it, about 20 gpm less.
 4. Go back to the matching number a little before the level gets where you want it.
@@ -77,12 +77,12 @@ The plant shuts main feed by itself in three cases:
 - The steam generator level is too high.
 - Emergency injection has started.
 
-The card then reads **ISOLATED**, and auxiliary feedwater takes over.
+**Main feed** then reads **ISOLATED**, and auxiliary feedwater takes over.
 
 You do not need main feed back after a normal trip. If you want it:
 
 1. Clear the cause. After a trip, this usually means resetting the reactor trip. The **SCRAM** button becomes the reset.
-2. Type a flow that matches **STEAM FLOW**. After a trip that is below 60 gpm.
+2. Type a flow that matches **Steam flow**. After a trip that is below 60 gpm.
 3. Press **RESTORE**.
 
 While the cause is still there, **RESTORE** is refused and a message names the reason.
@@ -98,9 +98,9 @@ Together they deliver 86 gpm. That is enough to remove the heat after a trip. It
 
 | To do this | Do this |
 |---|---|
-| Let the pumps start by themselves | Press **AUTO** on the **AUX FEED WATER** card. This is the normal position with the plant hot |
+| Let the pumps start by themselves | Press **AUTO** under **Auxiliary feed** on the Secondary tab. This is the normal position with the plant hot |
 | Stop both pumps and keep them stopped | Press **STOP** |
-| Shut off the water without stopping the pumps | Press **CLOSE** beside the valve above the pumps on the drawing |
+| Shut off the water without stopping the pumps | Press **CLOSE** beside **Valve** under **Auxiliary feed** |
 
 With **STOP** lit, nothing starts the pumps, not even an empty steam generator. The button is red in Modes 1 to 3 (the plant is hot) because the pumps may be needed. It is white in Modes 4 and 5, where shutdown cooling does the work. A plant started cold begins in **STOP**.
 
@@ -120,16 +120,16 @@ You do not set the flow. A valve opens fully when the level is below 28 % and sh
 
 ### 3.2.3 What to watch
 
-| Word on the card | Meaning |
+| It reads | Meaning |
 |---|---|
 | **STANDBY** | Pumps stopped, ready to start |
 | **RUNNING** | A pump is running |
 | **HOLDING** | A pump is running, and its valve is shut because the level is high enough |
 | **SECURED** | You pressed **STOP**. The pumps will not start |
 
-The word tells you about the pumps, not the water. Under the pumps on the drawing, **FLOW** is the water that arrives and **DISCG** is the pressure at the pump outlet.
+The word beside **State** tells you about the pumps, not the water. On the diagram, **Auxiliary feed** is the water that arrives and **Pump pressure** is the pressure at the pump outlet.
 
-If the card reads **RUNNING** and **FLOW** stays at 0, look at **DISCG**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside the valve. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
+If it reads **RUNNING** and the flow stays at 0, look at **Pump pressure**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside **Valve**. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
 
 ### 3.2.4 When STOP is refused
 
@@ -151,34 +151,34 @@ When the turbine cannot take the steam, the heat has to go somewhere else. There
 
 | Button | What it does |
 |---|---|
-| **AUTO** | The plant works the dump. With the turbine running, it reacts to coolant temperature. Pressed after the turbine has tripped, it holds steam pressure at **DUMP SETPOINT** |
+| **AUTO** | The plant works the dump. With the turbine running, it reacts to coolant temperature. Pressed after the turbine has tripped, it holds steam pressure at **Dump setting** |
 | **MAN** | The box becomes the valve position, 0 to 100 % |
 | **CLOSE** | The dump stays shut |
 
 **AUTO** picks the way it works at the moment you press it. Green means it is doing its job. Yellow means it is set for the wrong job, or cannot open. Press it again. If it stays yellow, the condenser is not working.
 
-| Word on the card | Meaning |
+| It reads | Meaning |
 |---|---|
-| **TAVG** | The dump follows coolant temperature. It stays shut unless the load falls fast or the turbine trips. After a trip it stays in **TAVG** until you press **AUTO** |
+| **Coolant temp** | The dump follows coolant temperature. It stays shut unless the load falls fast or the turbine trips. After a trip it stays in **Coolant temp** until you press **AUTO** |
 | **ARMED** | The load fell fast. The dump opens when the coolant gets too hot |
-| **STM PRESS** | Holding steam pressure at the setpoint |
+| **Steam pressure** | Holding steam pressure at the setpoint |
 | **RAMPING** | Lowering the pressure to a new setpoint |
 | **MAN** and a percent | Your own valve position |
 | **CLOSED** | You pressed **CLOSE** |
-| **LO TAVG** | Held shut because the coolant is below 543 °F (283.9 °C) |
+| **COOLANT TOO COLD** | Held shut because the coolant is below 543 °F (283.9 °C) |
 | **NO VACUUM** or **NO CIRC WTR** | Held shut because the condenser cannot take the steam |
 
 **After a fast load cut.** The dump stays **ARMED** until you press **AUTO** again. While it is open the reactor makes more power than the turbine uses. In one case the load was cut to 50 MWe at 20 MWe a minute with the rods left alone. The reactor stayed at 81 %.
 
 Insert rods first, until the coolant is back near its normal temperature. Wait about 3 minutes after the load stops moving, then press **AUTO**. In the same case, **AUTO** with the coolant still hot shut the dump at once, and the relief valve on the pressurizer opened 11 seconds later.
 
-**Cooling down.** After a trip, press **AUTO** first and check that the card reads **STM PRESS**. While it reads **TAVG**, **DUMP SETPOINT** does nothing. Then type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
+**Cooling down.** After a trip, press **AUTO** first and check that **Holds** reads **Steam pressure**. While it reads **Coolant temp**, **Dump setting** does nothing. Then type a lower value in **Dump setting**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
 
 **By hand is much faster.** With the reactor hot and at no power, 20 % cooled the coolant from 547 to 439 °F (286 to 226 °C) in 10 minutes. The limit is 100 °F (55.6 °C) an hour. The low steam generator level tripped the reactor protection at 6 minutes.
 
 ### 3.3.2 Atmospheric dump
 
-The valve is on the drawing beside the steam generator. The **ATMOS DUMP** card works it. It needs no condenser, and it still works with the main steam valve shut.
+This valve lets steam out into the air. Its controls are under **Steam to air** on the Secondary tab. It needs no condenser, and it still works with the main steam valve shut.
 
 | Button | What it does |
 |---|---|
@@ -193,7 +193,7 @@ In **MAN** the valve still opens further if the pressure passes 1055 psi.
 ### 3.3.3 Main steam valve
 <!-- was 03 §17.5 -->
 
-The main steam isolation valve (MSIV) is in the steam line between the steam generator and everything else. The button beside it on the drawing reads **OPEN** or **CLOSE**, which is what the next press does. Closing needs two presses: the button reads **CONFIRM?** for 3 seconds. Opening needs one.
+The main steam isolation valve (MSIV) is in the steam line between the steam generator and everything else. Its button is beside **Main steam valve** on the Secondary tab. It reads **OPEN** or **CLOSE**, which is what the next press does. Closing needs two presses: the button reads **CONFIRM?** for 3 seconds. Opening needs one.
 
 Shut it when a steam line has broken on the turbine side of the valve. That stops the leak. It does not stop a leak between the steam generator and the valve.
 
@@ -214,10 +214,10 @@ The load you set decides how much steam is taken, and the reactor follows. Takin
 ### 3.4.1 What you can do
 <!-- was 03 §12.1, 03 §12.2 -->
 
-| To do this | On the **TURBINE-GENERATOR** card |
+| To do this | On the Turbine tab |
 |---|---|
-| Change the electrical output | Type the megawatts in **LOAD**, 0 to 100 |
-| Set how fast it changes | Type megawatts per minute in **RATE**, 1 to 200 |
+| Change the electrical output | Type the megawatts in **Load**, 0 to 100. This box is always in sight |
+| Set how fast it changes | Type megawatts per minute in **Load rate**, 1 to 200 |
 | Put the turbine back in service after a trip | Press **LATCH** |
 | Shut off the steam to the turbine | Press **TRIP** |
 | Take all the load off at once, with the turbine ready to load again | Press **UNLOAD** |
@@ -227,17 +227,17 @@ The load you set decides how much steam is taken, and the reactor follows. Takin
 
 | Reading | Normal at full power | What it tells you |
 |---|---|---|
-| **OUTPUT** | 100 MWe | What the generator is really making |
-| **GOVERNOR** | 95 % | How far the turbine's steam valve is open. At 100 % the turbine can take no more |
-| Speed, above the generator on the drawing | 1800 rpm | Falls after a trip |
+| **Output** | 100 MWe | What the generator is really making |
+| **Governor** | 95 % | How far the turbine's steam valve is open. At 100 % the turbine can take no more |
+| **Speed**, on the diagram | 1800 rpm | Falls after a trip |
 
-**LOAD** shows what you asked for as soon as you type it. **OUTPUT** shows where the turbine has got to.
+**Load** shows what you asked for as soon as you type it. **Output** shows where the turbine has got to.
 
-The plant can lower **LOAD** by itself when the core gets too close to a temperature limit. Do not raise it again. Insert rods until the margin comes back.
+The plant can lower **Load** by itself when the core gets too close to a temperature limit. Do not raise it again. Insert rods until the margin comes back.
 
-### 3.4.3 How LOAD and RATE work
+### 3.4.3 How Load and Load rate work
 
-The load walks from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
+The load walks from the old value to the new one at the **Load rate** you set, up or down. **Load rate** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
 
 Two things do not walk. **TRIP** and **UNLOAD** take all the load off at once.
 
@@ -249,7 +249,7 @@ Two things do not walk. **TRIP** and **UNLOAD** take all the load off at once.
 | 100 to 75 MWe at 6 a minute | The dump opened. Reactor power went back up to 92 % |
 | 100 to 0 MWe at 5 a minute | The coolant ran hot all the way, and the reactor tripped after 22 minutes |
 
-Insert rods from the start of the change. **ΔREF**, beside the rod drives, shows how far the coolant is from its normal temperature. Keep it near zero.
+Insert rods from the start of the change. **ΔREF** shows how far the coolant is from its normal temperature. Keep it near zero.
 
 **Going up.** The danger is at low power. More steam cools the coolant, the coolant shrinks, and the pressurizer level falls.
 
@@ -281,7 +281,7 @@ The turbine also trips by itself on any of these:
 2. Press **LATCH**. If something still holds the turbine off, a message says what.
 3. Type the load. After a trip, the old number may still be in the box.
 
-If **LOAD** shows a number and **OUTPUT** stays at 0, the turbine is still tripped. Press **LATCH**.
+If **Load** shows a number and **Output** stays at 0, the turbine is still tripped. Press **LATCH**.
 
 ## 3.5 Condenser and cooling water
 <!-- was 03 §13.0 -->
@@ -292,9 +292,9 @@ The water collects at the bottom of the condenser, in the hotwell. The main feed
 
 ### 3.5.1 What you can do
 
-You control one thing, on the **CONDENSER COOLING** card: **WATER TEMP**, the temperature of the outside water. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
+You control one thing, under **Condenser** on the Turbine tab: **Cooling water**, the temperature of the outside water. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
 
-| Water temperature | Vacuum at full power | Output with **LOAD** at 100 |
+| Water temperature | Vacuum at full power | Output with **Load** at 100 |
 |---|---|---|
 | 35 °F (1.7 °C) | 28.4 inHg (inches of mercury; 96.3 kPa) | 102.6 MWe |
 | 50 °F (10 °C) | 27.5 inHg (93.2 kPa) | 100.0 MWe |
