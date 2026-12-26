@@ -78,7 +78,10 @@ function check(rule, where, text, why) {
  * Injection-checked 2026-09-12: making stage() return 'preview' for everything reds the four
  * `offers: true` rows on the SHIPPED half while the gated half still passes. */
 var AREA_IDS = Flags.ids().filter(function (id) { return Flags.entry(id).kind === 'area'; });
-var GATED = AREA_IDS.filter(function (id) { return Flags.stage(id) !== 'public'; });
+/* A stage 'off' area is offered on NO channel, the test site and a local copy included (2026-12-26: Lessons, owner 2026-12-25 "Hide the lessons in 1.12 until we perfect them in the new
+ * diagram."). Before, it counted as work in progress, and this runner asked for it on the test site. */
+var OFF = AREA_IDS.filter(function (id) { return Flags.stage(id) === 'off'; });
+var GATED = AREA_IDS.filter(function (id) { return Flags.stage(id) !== 'public' && Flags.stage(id) !== 'off'; });
 var SHIPPED = AREA_IDS.filter(function (id) { return Flags.stage(id) === 'public'; });
 
 // ---------------------------------------------------------------- A. the host matrix
@@ -133,13 +136,15 @@ CASES.forEach(function (c) {
   var offered = GATED.filter(function (id) { return Flags.on(id); });
   var allOn = offered.length === GATED.length, allOff = offered.length === 0;
   var shipOff = SHIPPED.filter(function (id) { return !Flags.on(id); });
+  var leaked = OFF.filter(function (id) { return Flags.on(id); });
 
   check('OFFERS', c.name,
     'unvetted areas offered: ' + (offered.length ? offered.join(', ') : '<none>') +
     '  (' + offered.length + '/' + GATED.length + ')' +
     ' · vetted areas withheld: ' + (shipOff.length ? shipOff.join(', ') : '<none>') +
-    '  (' + (SHIPPED.length - shipOff.length) + '/' + SHIPPED.length + ')',
-    (c.offers ? allOn : allOff) && GATED.length > 0 && SHIPPED.length > 0 && !shipOff.length
+    '  (' + (SHIPPED.length - shipOff.length) + '/' + SHIPPED.length + ')' +
+    ' · switched-off areas offered: ' + (leaked.length ? leaked.join(', ') : '<none>') + '  (' + leaked.length + '/' + OFF.length + ')',
+    !leaked.length && (c.offers ? allOn : allOff) && GATED.length > 0 && SHIPPED.length > 0 && !shipOff.length
       ? (c.offers ? 'a tester sees the work in progress, which is the point'
                   : 'the released site offers only what has been played through')
       : null);
