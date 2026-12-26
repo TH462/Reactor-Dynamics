@@ -591,7 +591,7 @@
    *    not a dial change; it zeroes both numbers in the SAME step rather than the next one.
    *  - A TURBINE TRIP, which stops the machine rather than moving its demand — and a cut dialled
    *    WHILE the turbine is tripped lands whole: no steam is drawn, so the walk would protect
-   *    nothing and only leave the LOAD box ahead of the reference (pwr_shutdown step 2).
+   *    nothing. A RAISE dialled while tripped does not move the reference: it walks from LATCH on.
    *  - The engine's `load_mwe` door itself, which every automatic path writes.
    */
   function loadRampMweS(e) {
@@ -642,6 +642,10 @@
                                                 : e.tb.load_target_mwe - downMwe);
       return;
     }
+    /* a raise typed while the turbine is TRIPPED waits for LATCH (2026-12-26): the reference stays, the box keeps the number.
+     * It climbed unseen until then, and the whole of it arrived at LATCH in one step (MEASURED: 100 typed, LATCH 10 min
+     * later, 50 MW at once and a reactor trip on low pressure in 33 s). */
+    if (e.tb.tripped) return;
     var stepMwe = loadRampMweS(e) * dt;
     EN.command(e, 'load_mwe', gap <= stepMwe ? e._loadDialMwe
                                              : e.tb.load_target_mwe + stepMwe);

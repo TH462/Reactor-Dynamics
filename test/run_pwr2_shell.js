@@ -2464,8 +2464,14 @@ function runSuite(SH, rec, quiet, only) {
     var n = new SH.PWR2Engine({}); n.loadState(JSON.parse(JSON.stringify(h.saveState()))); n.step(DT); var kept = both(n);
     var s = new SH.PWR2Engine({}); run(s, 5); s.applyCommand({ action: 'scram' }); run(s, 120); var scr = both(s);
     s.applyCommand({ action: 'reset_rps' }); run(s, 1); s.applyCommand({ action: 'latch_turbine' }); run(s, 60);
+    var tr = function (e) { return e.eng.tb.load_target_mwe; }, w = new SH.PWR2Engine({}); run(w, 5); w.applyCommand({ action: 'scram' }); run(w, 10);
+    w.applyCommand({ action: 'set_load_rate', mwe_per_min: 20 }); w.applyCommand({ action: 'set_load_target', mwe: 100 }); run(w, 110); var before = both(w);
+    w.applyCommand({ action: 'reset_rps' }); run(w, 1); w.applyCommand({ action: 'latch_turbine' }); w.step(DT); w.step(DT); var first = tr(w); run(w, 60); var minute = tr(w);
+    ck('100 typed 110 s before LATCH, Load rate 20, waits: the box keeps it, and the turbine climbs to it from 0 at Load rate after LATCH (it arrived at once: 37 MW)',
+       before === '0/100' && first < 0.1 && minute > 19.8 && minute < 20.2 && w.eng.tb.tripped === false,
+       'reference/box before LATCH ' + before + ' | reference 2 steps after ' + first.toFixed(3) + ', 60 s after ' + minute.toFixed(2) + ' MW, tripped ' + w.eng.tb.tripped);
     ck('a turbine trip sets LOAD to 0, both numbers, once per trip, also after a scram and in an older save; latched again 120 s after a full power scram the turbine stays latched',
-       hand === '0/0' && olds === '0/0' && typed === '10/10' && kept === '10/10' && scr === '0/0' && s.eng.tb.tripped === false,
+       hand === '0/0' && olds === '0/0' && typed === '0/10' && kept === '0/10' && scr === '0/0' && s.eng.tb.tripped === false,
        'by hand ' + hand + ' | older save ' + olds + ' | typed while tripped ' + typed + ', saved and loaded ' + kept + ' | scram ' + scr + ', 60 s after LATCH tripped ' + s.eng.tb.tripped);
   })();
 
@@ -4147,6 +4153,8 @@ var MUTATIONS = [
   ['a cut on a TRIPPED turbine walks (the LOAD box runs ahead of a reference that moves no steam)',
    "      if (e.tb.tripped || e.simplified === true) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }",
    '', { grp: 'L' }],
+  ['a Load typed on a TRIPPED turbine climbs unseen and arrives whole at LATCH (critic round 2, 2026-12-26)',
+   '    if (e.tb.tripped) return;\n', '', { grp: 'L' }],
   ['the control layer\'s `immediate` runback form is walked like a dial',
    '      if (c.immediate === true) setLoadImmediate(e, v); else dialLoad(e, v);',
    '      dialLoad(e, v);', { grp: 'L' }],
