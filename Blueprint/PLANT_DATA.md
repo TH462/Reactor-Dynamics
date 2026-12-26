@@ -122,7 +122,7 @@ Read 70 s after loading, seed 1, plant left alone. The four menu starts are in c
 | SG / steam pressure psi (MPa) | 920 (6.343) | 813 (5.605) | 30 (0.205) | 832 (5.733) | 998 (6.884) | 826 (5.696) | 826 (5.696) | 826 (5.696) |
 | Steam / feed flow (norm.) | 0.50 | 1.00 | 0 | 0.97 | 0.10 | 1.00 | 1.00 | 1.00 |
 | Fuel average temp °F (°C) | 893 (478.3) | 1292 (700.0) | 250 (121.1) | 1269 (687.3) | 610 (321.2) | 1295 (701.5) | 1295 (701.5) | 1295 (701.5) |
-| Decay heat (%) | 3.11 | 4.87 | ~0 | 6.04 | 0.60 | 6.23 | 6.23 | 6.23 |
+| Decay heat (%) | 3.11 | 4.87 | 0.08 | 6.04 | 0.60 | 6.23 | 6.23 | 6.23 |
 | Xenon (% of equilibrium) | 83 | 2 | 0 | 99 | 34 | 100 | 100 | 100 |
 | Boron (ppm) | 724 | 857 | 891 | 619 | 842 | 613 | 613 | 613 |
 | Net reactivity (pcm) | 0 | 0 | ≈ −4988 | 0 | 0 | 0 | 0 | 0 |
@@ -146,7 +146,7 @@ Read 70 s after loading, seed 1, plant left alone. The four menu starts are in c
 |---|---|---|---|---|
 | T-hot / T-cold, °F (°C) | 609.7 / 550.8 (320.9 / 288.2) | 553.1 / 547.0 (289.5 / 286.1) | 547.2 / 547.2 (286.2 / 286.2) | 122.0 / 122.0 (50.0 / 50.0) |
 | Fuel average temperature, °F (°C) | 1295 (701.8) | 610 (321.1) | 547 (286.1) | 122 (50.0) |
-| Decay heat (%) | 6.23 | 0.60 | ~0 | ~0 |
+| Decay heat (%) | 6.23 | 0.60 | 0.08 | 0.08 |
 | Net reactivity (pcm) | 0 | 0 | −1140 | −4990 |
 | Source range (cps) | off | off | 501 | 114 |
 | Intermediate range (A) | 8.3e-3 | 8.0e-4 | 1.6e-11 | 3.7e-12 |

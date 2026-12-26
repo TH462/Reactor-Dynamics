@@ -300,14 +300,23 @@
    *     prior to criticality) — pulling the control bank toward criticality IS the
    *     startup. Fission power seeds at THE SOURCE EQUILIBRIUM for the margin the trim
    *     actually landed — S·Lambda/(-rho), 1.93e-9 at hot zero power (#536); it used to
-   *     seed the retired engine's 1e-6 literal, back when this plant had no source. Decay
-   *     heat ~0: a CLEAN core, declared — this is the before-first-startup state, not
-   *     post-trip (the post-trip plant is reached by tripping, #468's produced-vs-preset
-   *     lesson).
+   *     seed the retired engine's 1e-6 literal, back when this plant had no source. Its decay
+   *     heat and xenon are those of a core shut down ninety days ago (SHUTDOWN_H, #863; it was a
+   *     clean core with none until 2026-12-26).
    * cold_shutdown is NOT here YET: the RCP restart it was blocked on exists since wave 9
    * (rcp_start below) — what remains is the cold state's OWN settled construction (a
    * depressurized RHR-held plant, the #468 bank/trim order on a real shutdown bank), the
    * next wave's work, recorded in #507. */
+  /* ONE OPERATING HISTORY FOR THE THREE SHUTDOWN PRESETS (#863) *(OWNER, 2026-12-26: "863: yes, cold starts should probably
+   * have some decay heat.")*: full power until xenon and decay heat were at equilibrium, then shut down
+   * NINETY DAYS ago, a plant at the end of a long outage. Before this they carried 0.01 W. kinetics.shutdownInventories gives
+   * iodine, xenon and the decay groups from the one time, so they cannot disagree: 0.077 % of rated, 230 kW, no xenon.
+   * What decides the time is the heatup: [sourced] WTSM 19 (ML11223A342 p.19-4) "the reactor coolant begins to heat up at a
+   * rate of approximately 50°F per hour" on pump heat. MEASURED, the manual's section 5.2 ride, full stack, seed 42, by the
+   * decay heat at the start: 742 kW (about five days) 90 degF in the worst hour and PRESSURIZER LEVEL to 86 %; 452 kW
+   * 79 degF, 68 %; 215 kW 70 degF, 52 %; none 62 degF, 43 %. Any time past five days leaves the startup's boron and rods
+   * alone (xenon under 0.4 ppm). The same time on all three, so a colder preset never carries more heat than a warmer one. */
+  var SHUTDOWN_H = 90 * 24;
   var ICS = {
     /* ---- THE AT-POWER BANK POSITION IS SOURCED, AND IT IS NOT THE TOP STOP (#704) ----------
      * Both at-power ICs used to fall through to `BANK()` below and boot at 627 of 627 — the
@@ -425,15 +434,16 @@
     /* #932 THE HELD-POWER START: the plant `pwr_raise_power` hands `pwr_hold_power`, for a menu start. Full load, bank near
      * the top, almost no xenon, and a decay heat that has not built up yet, so REACTOR POWER (fission) reads about 101 %.
      * `kin_seed` is read off the raise leg's own end state, (seed 42, #931, full stack, 2026-12-10). */
-    full_power_fresh: { pf: 1, load_mwe: 100, ctrl_steps: 599, kin_seed: { I: 124.2, X: 9.73, H: [0.02718, 0.01726, 0.00175, 0.00087] } },
+    full_power_fresh: { pf: 1, load_mwe: 100, ctrl_steps: 599, kin_seed: { I: 124.2, X: 9.73, H: [0.02718, 0.01726, 0.00175, 0.00092, 0.00002, 0] } },
     /* afw_lineup + sg_mass_frac (#808): Mode 3 runs on the motor-driven aux feed pump, main feed
      * secured (the block after the turbine latch in createEngine). The SG boots at the aux feed
-     * hold's own level, not main feed's 65 % program: mass fraction 0.7338 reads 36.7 % narrow
-     * range, where the `afw_level` channel (33 +/- 5 %, WTSM 19 step 15) settles at zero power —
+     * hold's own level, not main feed's 65 % program: mass fraction 0.7321 reads 36.5 % narrow
+     * range, where the `afw_level` channel (33 +/- 5 %, WTSM 19 step 15) settles on the decay heat and
+     * the pumps' (#863; 0.7338 and 36.7 % with no decay heat) —
      * MEASURED, the 65 % boot boiled off to 36.5-37.0 % and held there (0.45 %/plant-minute on
      * the way down, 65 plant-minutes) — settled construction, not a first hour of drift. */
-    hot_zero_power: { pf: 0,   load_mwe: 0, subcritical: true, afw_lineup: true,
-                      sg_mass_frac: 0.7338 },
+    hot_zero_power: { pf: 0,   load_mwe: 0, subcritical: true, shutdown_h: SHUTDOWN_H, afw_lineup: true,
+                      sg_mass_frac: 0.7321 },
     /* THE SHUTDOWN IC (#507 wave 10) is MODE 4, HOT SHUTDOWN — 250 degF / 350 psig,
      * RHR-held, RCPs secured, both banks in, the P-11 blocks taken (the cooldown's own
      * lineup). It is deliberately NOT Mode 5: Layer 0's property floor is 0.1 MPa, whose
@@ -445,12 +455,15 @@
      * inserts AFTER, so its 3676 pcm is margin in RODS, not boron.
      * Heaters in hand at the idle that holds pressure, spray in hand and shut, like Mode 5: see
      * the pzDrivers note (#624, #865). */
+    /* rhr_hx (#863): the RHR exchanger split that carries this preset's decay heat, so the plant holds where it is placed.
+     * MEASURED, full stack, 6 plant-hours untouched: here 0.017 gives 250.0 -> 249.2 -> 248.3 degF (0.016: 250.9);
+     * cold_shutdown 0.10 gives 122.0 -> 122.5 -> 122.5 degF (0.095: 123.7). Pressure within 13 psi, level 25.0 %. */
     /* pzr_level 0.25 (#510 H-2, owner-ruled 2026-08-23): the LEVEL PROGRAM's own value at
      * 250 degF (levelProgram clamps to 25 % there) — settled construction, every state at
      * its own equilibrium. The old 0.30 booted the controller 5 points above program, so
      * the untouched ride opened with a standing drain demand. */
-    hot_shutdown:   { pf: 0, load_mwe: 0, subcritical: true, cold: true,
-                      tavg_c: 121.1, P_mpa: 2.51, pzr_level: 0.25 },
+    hot_shutdown:   { pf: 0, load_mwe: 0, subcritical: true, shutdown_h: SHUTDOWN_H, cold: true,
+                      tavg_c: 121.1, P_mpa: 2.51, pzr_level: 0.25, rhr_hx: 0.017 },
     /* MODE 5, COLD SHUTDOWN (#524, 2026-08-31) — representable since Layer 0's floor moved
      * 0.1 -> 0.002 MPa: the SG secondary lands at P_sat(50 degC) ~ 0.0124 MPa (1.8 psia), a
      * state the old floor pinned at 211 degF. 122 degF / 363 psia is the retired preset's
@@ -459,8 +472,8 @@
      * heaters in hand at the idle and the spray in hand and shut (#624, #865; the lineup Mode 4
      * shares, see the pzDrivers note), dumps OFF, P-11 blocks taken, accumulators
      * isolated, and the #468 order pays the shutdown bank's worth in RODS, not boron. */
-    cold_shutdown:  { pf: 0, load_mwe: 0, subcritical: true, cold: true,
-                      tavg_c: 50.0, P_mpa: 2.5, pzr_level: 0.25 }
+    cold_shutdown:  { pf: 0, load_mwe: 0, subcritical: true, shutdown_h: SHUTDOWN_H, cold: true,
+                      tavg_c: 50.0, P_mpa: 2.5, pzr_level: 0.25, rhr_hx: 0.10 }
   };
 
   /* ratedInventory() -> kg, the primary coolant mass at the hot-full-power design point: THE
@@ -661,6 +674,8 @@
      * decay-heat ladder at that power, which is why it is a construction rather than an
      * assignment — a hand-set kin.P with the OLD precursor inventory jumps on the first step. */
     if (ic.subcritical) {
+      var past = RD.kinetics.shutdownInventories(ic.shutdown_h * 3600);
+      rx.kin.X = past.X;               /* the margin the source level is solved at includes it */
       var hCore0;
       for (var hn = 0; hn < sys.nodes.length; hn++) {
         if (sys.nodes[hn].id === 'core') { hCore0 = sys.nodes[hn].h; break; }
@@ -675,7 +690,7 @@
         throw new Error('pwr2_engine: subcritical IC "' + icName + '" trimmed to rho = ' +
                         (rho0 * 1e5).toFixed(1) + ' pcm, which has no source equilibrium');
       }
-      rx = R.createReactor({ P: pEq, coolTemp_c: tavg0 });
+      rx = R.createReactor({ P: pEq, coolTemp_c: tavg0, I: past.I, X: past.X, H: past.H });
     }
     /* the secondary lands where the primary's duty puts it: Tsec = Tavg − pf·(the design
      * split), P = Psat(Tsec). The full-power path keeps the module's own default literal
@@ -850,13 +865,11 @@
      * under the 425 psig permissive. (The rated_steam recompute that lived here is GONE — see
      * the rated-scale note above; it was the #539 defect, not a shutdown extra.) */
     if (ic.cold) {
-      /* RHR ALIGNED (suction open — 350 psig sits under the 425 psig permissive) with the
-       * HX THROTTLED SHUT: a HOLD, not a cooldown. Measured with hx 0.5: the HX pulled the
-       * heat-free plant down 26 degC in 300 s (−560 degF/hr class) and drained the
-       * pressurizer — a settled hold throttles the HX to match the (zero) decay heat, and
-       * opening it IS the operator's cooldown lever. */
+      /* RHR ALIGNED (suction open — 350 psig sits under the 425 psig permissive) with the HX THROTTLED to the preset's own
+       * decay heat: a HOLD, not a cooldown (#863; it was shut while these presets made no heat). Measured with hx 0.5 on the
+       * heat-free plant: 26 degC in 300 s (−560 degF/hr class). Opening it further IS the operator's cooldown lever. */
       eng.rh.valve_open = true;
-      eng.rh.hx_fraction = 0;
+      eng.rh.hx_fraction = ic.rhr_hx;
       /* AND IT IS RUNNING FROM t=0, not from the first step (#605). `rh.running` is recomputed by
        * stepRHR, but the loss-of-main-feed arming reads it ONE STEP OLD — so leaving it false here
        * armed the casualty chain on step 1 of a settled, RHR-held plant and latched AFAS before
@@ -945,9 +958,9 @@
       /* THE THROTTLE AT ITS SETTLED POSITION, not the constructor's wide-open 1.0: the `afw_level`
        * channel lives in the kernel, so an ENGINE-DIRECT harness has no level hold at all, and a
        * wide-open pump overcooled the booted plant 32 degF/hr (MEASURED, run_pwr2_endurance's
-       * settled check). 0.26 is where the channel settles at zero power (afw_flow_normalized
-       * 0.080-0.099 of the 0.333 one pump delivers, measure808 full stack). */
-      eng.aw.throttle = 0.26;
+       * settled check). 0.30 is where the channel settles on this preset's decay heat (#863; MEASURED full stack 0.25-0.34 of the
+       * travel, afw_flow_normalized 0.082-0.112 of the 0.333 one pump delivers; it was 0.26 with no decay heat). */
+      eng.aw.throttle = 0.30;
     }
     /* the feed train at the IC's own operating point (the module's constructor knows only
      * at-power/no-load; a mid-load IC sets the delivered point so the boot does not spend

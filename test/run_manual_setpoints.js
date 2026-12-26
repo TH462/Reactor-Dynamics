@@ -616,7 +616,7 @@ var PZR_SP_PSI = RD.pwr2.pressurizer.CONTROL.setpoint_default_mpa * PSI;   /* th
   — a config constant, not a settled reading; the plant runs a few psi off it by design (§3.0's
   psi-vs-psig note), so this row is checked against the constant it actually documents. */
 var DECAY_H0 = RD.pwr2.kinetics.DECAY.H0;
-var DECAY_PCT = (DECAY_H0[0] + DECAY_H0[1] + DECAY_H0[2] + DECAY_H0[3]) * 100;   /* the decay-heat
+var DECAY_PCT = DECAY_H0.reduce(function (a, b) { return a + b; }, 0) * 100;   /* the decay-heat
   groups are seeded AT EQUILIBRIUM with the initial power (pwr2_kinetics createKinetics), so this
   sum IS "decay heat after a long power run" — not merely close to it. */
 var BANK_STEPS = RD.pwr2.kinetics.RODS.max_steps;
@@ -727,6 +727,29 @@ if (advM) {
      RD.pwr2.relief.RELIEF.adv_kgs.toFixed(3) + ' kg/s / rated_steam=' +
      RATED_STEAM_KGS.toFixed(2) + ' kg/s)');
 }
+
+/* DECAY HEAT (#863 critic, 2026-12-26): 12 section 4.5 kept the four-term table after the model had six. Each figure must be the code's
+ * own, rounded as it is printed. */
+console.log('\n' + BOLD + 'THE DECAY HEAT TABLES vs THE MODEL  (check:decay-groups, check:decay-times)' + RST);
+var KIN = RD.pwr2.kinetics, UNIT_S = { s: 1, min: 60, minute: 60, minutes: 60, h: 3600, hour: 3600, hours: 3600, day: 86400, days: 86400 };
+function decayRows(name) {
+  return MT.table(name).map(function (l) { return l.text.split('|').slice(1, -1).map(function (c) { return c.trim(); }); })
+    .filter(function (c) { return /^\d/.test(c[0]); });
+}
+function asPrinted(cell, want) { var n = (cell.match(/\d+(?:\.\d+)?/) || [''])[0], d = (n.split('.')[1] || '').length; return n !== '' && n === want.toFixed(d); }
+function unitOf(cell) { return UNIT_S[(cell.match(/[a-z]+/) || [''])[0]] || NaN; }
+var dg = decayRows('decay-groups'), dgBad = [];
+KIN.DECAY.H0.forEach(function (h0, j) {
+  var c = dg[j]; if (!c) { dgBad.push('group ' + (j + 1) + ': no row'); return; }
+  var tau = 1 / KIN.DECAY.lambda[j] / unitOf(c[2]);
+  if (+c[0] !== j + 1 || !asPrinted(c[1], h0) || !asPrinted(c[2], tau)) dgBad.push('row ' + c.join(' | ') + ' — code ' + h0 + ', ' + tau.toFixed(3));
+});
+ck('the decay heat table has one row for each term of the model, each with its fraction and time constant', dg.length === KIN.DECAY.H0.length && !dgBad.length,
+   dgBad.length ? dgBad.join('; ') : dg.length + ' rows, ' + KIN.DECAY.H0.length + ' terms');
+/* the 1 minute row is the core's TOTAL heat, with fission still dying away: not the decay groups' figure, so it is not judged here */
+var dt = decayRows('decay-times').filter(function (c) { return parseFloat(c[0]) * unitOf(c[0]) >= 600; }), dtBad = [];
+dt.forEach(function (c) { var w = KIN.decaySum(KIN.shutdownInventories(parseFloat(c[0]) * unitOf(c[0])).H) * 100; if (!asPrinted(c[1], w)) dtBad.push(c[0] + ': manual ' + c[1] + ', model ' + w.toFixed(3) + ' %'); });
+ck('the heat left 10 minutes to a day after a trip is the model\'s', dt.length >= 4 && !dtBad.length, dtBad.length ? dtBad.join('; ') : dt.length + ' rows');
 
 console.log(DIM + '  (numbers and existence only — the Notes prose and the chapter narrative are ' +
             'not machine-checkable; that is the rest of #532)' + RST);

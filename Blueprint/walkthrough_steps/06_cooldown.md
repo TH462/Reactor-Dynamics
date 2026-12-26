@@ -246,7 +246,7 @@ Note: COOLDOWN RATE reads negative while the plant cools. If the Cooldown Rate H
 
 Background
 
-A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.
+A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for months, about 11 to 17 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.
 
 [HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off, Pressurizer Spray — Manual (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Primary Pressure, Tavg (steady)]
 

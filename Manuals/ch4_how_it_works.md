@@ -127,13 +127,14 @@ The gauge falls from 65 to about 43 % in 13 seconds. During the same time the wa
 
 Heat still made in the core after a **SCRAM** from a long run at full power:
 
+<!-- check:decay-times -->
 | Time | Share of full power | Heat |
 |---|---|---|
 | 1 minute | 4.4 % | 13 MWt |
 | 10 minutes | 2.5 % | 7.4 MWt |
 | 1 hour | 1.4 % | 4.3 MWt |
 | 6 hours | 0.94 % | 2.8 MWt |
-| 1 day | 0.67 % | 2.0 MWt |
+| 1 day | 0.66 % | 2.0 MWt |
 
 A reactor that has just started has little of this heat. One that has run for weeks has all of it. This is why cooling has to go on for days, and why losing it matters even after a trip.
 

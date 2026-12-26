@@ -537,7 +537,7 @@
     {
       id: 'pwr_heatup', category: 'startup', manual_ref: 'PWR-N01', trip_ok: 2, next: 'pwr_startup',
       title: 'Mode 5, Cold Shutdown → Mode 3, Hot Standby — plant heatup (pump heat)',
-      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole time. About 8 plant-hours.',
+      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole time. About 7½ plant-hours.',
       intro: 'The plant is cold and shut down, and pressure is low. In this part you start the reactor coolant pumps and let their heat warm the plant, then raise the pressure to 2235 psi. The reactor stays shut down the whole time.',
       from: 'cold_shutdown',
       prereq: ['Plant in Mode 5, Cold Shutdown: Coolant temp below 200 °F, Primary pressure below 725 psi, reactor shut down, residual heat removal (RHR) running (auto-checked).', 'Reactor coolant pumps stopped and ready to start. They are the heat source.'],
@@ -1089,8 +1089,8 @@
          * (MEASURED, chain:pwr_heatup#2, 67.4 plant-min, 415 psia). The heaters are the FOURTH row (#952 added the OFF check), pressed only once the
          * cold-leg heat-up row is met (accs_ordered); no step-level `cmd`, so no replay presses them at entry. */
         { text: 'Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.',
-          do: [{ t: 'Inventory tab: check Cooler flow reads 0 %.', rows: [0] },
-               { t: 'Cooler flow on the Inventory tab does not read 0 %. Type 0 in it and press Enter.', rows: [0], fix: true, until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
+          /* #863: the cold plant arrives with Cooler flow open (RHR carries its decay heat), so this is an action, no longer a check with a fix line */
+          do: [{ t: 'Inventory tab: type 0 in Cooler flow and press Enter, so RHR stops cooling the water.', rows: [0], until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
                { t: 'Primary tab: press OFF under Heaters.', rows: [1, 2], fix: true, until: { p: 'heater_off_lit', op: '>', v: 0 } },
                { t: 'Leave the heaters off until Coolant temp reads 330 °F.', rows: [1, 2] },
                { t: 'Primary tab: press AUTO under Heaters.', rows: [3, 4, 5], until: { p: 'heater_auto', op: '>', v: 0 } },
@@ -1117,15 +1117,15 @@
                     say: { learning: 'Subcooling is under 5 °F, so the coolant is close to boiling. The heaters in AUTO raise the pressure again, and the margin grows.',
                            industry: 'Subcooling margin below 5 °F; PZR heaters in AUTO restore pressure.' } },
                   /* The valve is opened early IN step 8 (8e says "Leave the accumulator valve shut until then"), so the watch rides step 8 from row 0
-                   * (HX SPLIT, met on entry), not step 9, which cannot complete on drained tanks. One level test: nothing refills the tanks. */
+                   * (HX SPLIT, its first press), not step 9, which cannot complete on drained tanks. One level test: nothing refills the tanks. */
                   { id: 'heatup.accum_floor', from: 0, until: 14, p: 'accumulator_volume_pct', op: '>=', v: 99.5, grace_s: 30,
                     kind: 'rewind', expect: ['accum_aligned', 'pzr_level_high', 'pzr_level_dev_high', 'ltop_porv_lift'],
                     say: { learning: 'Primary pressure fell under 665 psi with the accumulator valve open, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) with the isolation valves open. No fill path modeled; the tanks stay below full.' } }],
           accs: [
-            /* HX SPLIT 0 %: the cold IC boots there (pwr2_engine, "a HOLD, not a cooldown"); a plant brought down by
-             * pwr_cooldown arrives with it open, and the RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
-             * heatup stalled at 314.3 F after 631 plant-min. Met on entry from the cold IC. */
+            /* HX SPLIT 0 %: the cold IC boots at 10 % (#863, it carries the decay heat; 0 % until 2026-12-26) and a plant brought
+             * down by pwr_cooldown arrives higher. The RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
+             * heatup stalled at 314.3 F after 631 plant-min. Never met on entry. */
             { cmd: { action: 'set_rhr_hx', pct: 0 }, p: 'rhr_hx_fraction', op: '<', v: 0.005, exact: true,
               tick: 'Cooler flow 0 %',
               wait_speed: 1, label: 'Cooler flow at 0 %', hl: ['RHR — HX Split'] },
@@ -1321,11 +1321,11 @@
          * LEVEL peaks 41.34 % at 418.9 °F inside this step, below 25 % at 522.6 °F (24 % at 529.1); non-boil mistake routes 41.3-42.2 %
          * at 409-420 °F, 25 % at 518-525 °F. Boiling routes (heaters off in step 8) differ and carry their own strand. */
         { text: 'Let the pumps heat the plant to 542 °F.',
-          do: [{ t: 'Watch Subcooling (how far the water is below boiling) rise to about 140 °F, then fall.', rows: [0] },
+          do: [{ t: 'Watch Subcooling (how far the water is below boiling) rise to about 115 °F, then fall.', rows: [0] },
                { t: 'Wait for Coolant temp to read 542 °F.', rows: [1] },
                { t: 'Do not move the rods or change Boron target.', rows: [0, 1] }],
           alarm: 'Expect these alarms: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, Pressurizer Level Above Program and Turbine Trip / Low Steam Demand.',
-        why: 'The pumps do all the heating, so Coolant temp rises while Reactor power stays at zero. Water expands as it warms, so Pressurizer level rises to about 43 % near 445 °F. Then level control lets the extra water out, and the level is back to about 25 % by 542 °F. That is the right level for a plant this cool. Steam pressure, the steam generator\'s pressure, rises toward 1020 psi, and in step 12 you set the steam dump to hold it there.',
+        why: 'The pumps do all the heating, so Coolant temp rises while Reactor power stays at zero. Water expands as it warms, so Pressurizer level rises to about 52 % near 480 °F. Level control lets the extra water out, and the level is back to about 25 % at the end of step 13. That is the right level for a plant this cool. Steam pressure, the steam generator\'s pressure, rises toward 1020 psi, and in step 12 you set the steam dump to hold it there.',
           predicts_alarms: ['pzr_pressure_lolo', 'pzr_pressure_low', 'turbine_trip', 'pzr_level_dev_high'], aim: 'The pumps warm the plant to operating temperature (Hot Standby) without using the reactor.',
           /* 600x, NOT 3600x (OWNER RULING, 2026-10-14: "Change as you recommend", relations plan: heatup 11 capped at
            * 600x). 3600x was the rung the 30 s rule gave `hold: 40000`; at it the whole ride is about 5 s of wall and the
@@ -1374,7 +1374,8 @@
                     * (WR_HLOG, seed 42) ON at 373.6 °F / 896 psia, OFF at 420.9 °F / 1725 psia, level peak 37.6 % at 397.4 °F; unnamed it
                     * redded `named_alarms` on part C. So the note is back HEDGED ("can light", graded only on the second half) and
                     * conditioned on the margin, so a boiling plant is not told to leave it. */
-                   note: 'You may see an alarm near 400 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while Subcooling stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 495 °F.',
+                   note: 'You may see an alarm near 400 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while Subcooling stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself, in step 13 at the latest.',
+                   /* #863, MEASURED (typical route, seed 42): ON at 400.2 °F / 731 psia, OFF in step 13 at 1918 psia; level peak 52 % at 481 °F, margin peak 116 °F at 491 °F. */
                    tick: 'Coolant temp rising while Subcooling falls',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, Coolant temp rises 5 °F within 10 plant-minutes while Subcooling falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
@@ -3189,6 +3190,8 @@
          * route (seed 42, bank 213, 7 taps), 26 min on the layman's 6-tap route (bank 212).
          * 12c is `<` 0.105: the tile's "+0.10" render floor. */
         { tab: 'Reactor', text: 'Raise power to about 1 %, where the water starts to warm.',
+           /* #863, MEASURED on the plant brought up from cold by the player (chain, seed 42): the hotwell peaks at 58.46 % here against the 58.33 % setpoint (56.7 % while the shutdown starts made no heat) */
+           alarm: 'The Condenser Hotwell Level High alarm is normal here.',
           do: [/* FEED FIRST, THEN THE RODS, as in step 13. MEASURED 2026-12-24, 15 SLOW steps too many in step 10, 20 s a line: with the INSERT order alone the steam generator ran down to 17 % and the reactor tripped */
                { t: 'Reactor power is above 5 %. Secondary tab: type 100 in Feed by hand and press Enter.', line: 'Power is above 5 %. Secondary tab: type 100 in Feed by hand and press Enter.', fix: true, rows: [0, 1, 2, 3], until: { p: 'feed_asked_pct', op: '~', v: 10, tol: 0.5, latch: true }, when: { p: 'power_pct', op: '>', v: 5.05 } },
                { t: 'Press SLOW, then tap WITHDRAW under Control rods once a plant-minute until Startup rate holds +0.15.', line: 'Press SLOW, then tap WITHDRAW once a plant-minute until Startup rate holds +0.15.', n: 1, wait_s: 60, rows: [0] },
@@ -3231,7 +3234,7 @@
                    label: 'Startup rate +0.15 or more, rods still a plant-minute' },
                  { p: 'power_pct', op: '>=', v: 0.9500000000000001,   /* the "1.0" render floor: 0.95 itself draws "0.9" (binary; run_checklist_pwr2 2ab.4) */
                    tick: 'Reactor power 1.0 % or more',
-                   note: 'Do not tap WITHDRAW because of the 0.0 %. The power rises the whole time, but at first it is too low for the Reactor power gauge to show. Intermediate range shows it: that number keeps rising. If you waited before you went on to this step, it takes less time.',
+                   note: 'Do not tap WITHDRAW because of the 0.0 %. The power rises the whole time, but at first it is too low for the Reactor power gauge to show. Intermediate range shows it: that number keeps rising. If you waited before you went on to this step, it takes less time. You may see an alarm: Condenser Hotwell Level High. The steam dump carries heat away, and its steam turns back to water in the condenser. This is normal.',
                    /* 60x *(OWNER, #809 item 11, 2026-09-27: "walkthrough mode 3-1 step 12b should be at 60x
                     * warp.")*. MEASURED (tools/glance_rung.js pwr_startup 12, seed 42, the whole step): worst
                     * REACTOR POWER change inside one 2.5 s glance — 10x 0.106 % true / 0.172 % indicated, 60x
@@ -5605,7 +5608,7 @@
                { t: 'If Cooldown rate reads below −90 °F/hr, lower Cooler flow by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'Inventory tab: Cooldown rate below −90 °F/hr. Lower Cooler flow by 3, wait 10 plant-minutes.' },
                { t: 'Then wait 10 plant-minutes.', wait_s: 600, rows: [1, 3], pace: true }],
           rules: 'Inventory tab, after the first 10 plant-minutes:',
-        why: 'A shut-down reactor still makes heat, called decay heat, and RHR has to remove that heat before it can cool the plant. Four plant-hours after full power you need a Cooler flow of about 20 to 45 %, and after a long shutdown about 11 % is enough. As the water cools, the same Cooler flow removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. Cooldown rate averages over a shorter time and reads higher, so its alarm is an early warning and does not mean you passed the limit.',
+        why: 'A shut-down reactor still makes heat, called decay heat, and RHR has to remove that heat before it can cool the plant. Four plant-hours after full power you need a Cooler flow of about 20 to 45 %, and after months of shutdown about 11 to 17 % is enough. As the water cools, the same Cooler flow removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. Cooldown rate averages over a shorter time and reads higher, so its alarm is an early warning and does not mean you passed the limit.',
           aim: 'Cooler flow controls how fast the plant cools, and Cooldown rate shows the result.',
           control: 'Residual Heat Removal (RHR)', target: 'Coolant temp below 199 °F',
           wait_hint: false,
@@ -6089,7 +6092,7 @@
   var WD = ['Withdraw'], IN = ['Insert'], BO = ['Boron Target'], LO = ['Load Setpoint'], RA = ['Load Rate'], LA = ['Turbine — Latch'], FE = ['SG Feed Rate'], FA = ['SG Feed AUTO'], HX = ['RHR — HX Split'], PS = ['Pressure SP'], SP = ['Pressurizer Spray — Manual'],
     HA = ['Pressurizer Heater — Auto'], HO = ['Pressurizer Heater — Off'], HM = ['Pressurizer Heater — Manual'], LD = ['Letdown — OPEN'], DY = [['Steam Dump — Auto'], { yellow: true }];
   RD.CKL_HL = {
-    pwr_heatup: { 2: { a: ['SCRAM'] }, 8: { a: [], b: HX, c: HO, d: [], e: HA, f: [] }, 11: { c: LD }, 12: { a: [], b: ['Dump Setpoint'] }, 13: { b: PS, c: HA }, 14: { c: PS } },
+    pwr_heatup: { 2: { a: ['SCRAM'] }, 8: { a: HX, b: HO, c: [], d: HA, e: [] }, 11: { c: LD }, 12: { a: [], b: ['Dump Setpoint'] }, 13: { b: PS, c: HA }, 14: { c: PS } },
     pwr_startup: { 3: { d: [] }, 7: { b: [], c: [] }, 10: { c: [WD, { p: 'startup_rate_dpm', op: '<', v: 0.295 }], d: IN }, 11: { d: IN, e: WD }, 12: { a: FE, f: IN, g: IN },
       13: { a: FE, b: [FE, { p: 'power_pct', op: '>=', v: 1.45 }] }, 15: { c: [], d: DY }, 17: { c: LO } },
     pwr_raise_power: { 1: { b: ['Trip Blocks'], d: LA, e: [], f: LO }, 2: { b: RA, c: BO }, 3: { a: LA, b: RA, c: LO, d: BO, i: LD }, 4: { a: LA, b: BO, c: RA, d: LO, i: LD }, 5: { a: LA, b: LO, c: BO, d: [], i: LD } },

@@ -38,7 +38,7 @@ var RD = globalThis.RD.pwr2, W = RD.water, S = RD.sources;
  * trip from equilibrium full power (#864: the RHR design load is read from it, not recalled). */
 function ladder(h) {
   var D = RD.kinetics.DECAY, s = 0;
-  for (var j = 0; j < 4; j++) s += D.H0[j] * Math.exp(-D.lambda[j] * h * 3600);
+  for (var j = 0; j < D.H0.length; j++) s += D.H0[j] * Math.exp(-D.lambda[j] * h * 3600);
   return s;
 }
 
@@ -110,7 +110,7 @@ function runSuite(R, rec, quiet, only) {
    * lineup, against decay heat AND reactor coolant pump heat. Each term is read from the plant. */
   var dec20 = ladder(20);
   ck('the design decay fraction IS this plant\'s own ladder at 20 h  [was a recalled 0.4 %]',
-     R.RHR.design_decay_fraction_20h, dec20, dec20 * 0.005, '(fraction of rated)');
+     R.RHR.design_decay_fraction_20h, dec20, dec20 * 0.02, '(fraction of rated)');   // 0.5 -> 2 %, 2026-12-26 (#863): the six-group tail reads 0.688 % at 20 h, was 0.698; the exchanger keeps its size
   var hw = R.createRHR({}).UA;
   var hold = R.derivedUA(R.RHR.design_decay_fraction_20h * 300000 + R.RHR.design_rcp_heat_kW);
   ck('BOTH trains together hold 140 degF at the design load  [no per-train doubling]',

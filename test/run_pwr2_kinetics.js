@@ -49,8 +49,8 @@ var DOC = {
   beta_i:  [0.000215, 0.001424, 0.001274, 0.002568, 0.000748, 0.000273],
   lambda_i:[0.0124,   0.0305,   0.111,    0.301,    1.14,     3.01],
   beta: 0.006502,
-  decayH0:     [0.0268319, 0.0193747, 0.00772324, 0.00855037],
-  decayLambda: [0.0303948, 0.00130630, 0.0000794659, 0.00000287062],
+  decayH0:     [0.0268319, 0.0193747, 0.00772324, 0.00597980, 0.00179550, 0.00077507],
+  decayLambda: [0.0303948, 0.00130630, 0.0000794659, 0.000004476, 3.2932e-7, 2.7328e-8],
   f0: 0.06248,
   lambda_I: 2.87e-5, lambda_X: 2.09e-5,
   mod_boron_zero_ppm: 986.0, mod_anchor_pcm_per_F: -31.43,
@@ -134,12 +134,25 @@ function runSuite(K, rec, quiet) {
   var sumB = K.DELAYED.beta_i.reduce(function (a, b) { return a + b; }, 0);
   ck('beta equals sum(beta_i), not a separately-typed total', K.DELAYED.beta, sumB, 1e-12, '');
   var badD = 0;
-  for (var j = 0; j < 4; j++) {
+  for (var j = 0; j < 6; j++) {
     if (Math.abs(K.DECAY.H0[j] - DOC.decayH0[j]) > 1e-12) badD++;
     if (Math.abs(K.DECAY.lambda[j] - DOC.decayLambda[j]) > 1e-12) badD++;
   }
-  ckT('the four decay-heat groups match the ANSI/ANS 5.1-1971 fit', badD === 0,
+  ckT('the six decay-heat groups match the ANSI/ANS 5.1-1971 fit', badD === 0,
       'NRC ML050910161 Table 8-3 + ML021720702 actinides, /1.2 App-K margin');
+  /* THE CURVE ITSELF, not the fit's own numbers (#863): WCAP-16009 (ML050910161) Table 8-3, DH = A t^B, "Includes 20% required
+   * Appendix K uncertainty" (taken off), fuel that ran 1.18e8 s (ML021720702), and U-239 / Np-239 at a yield of 0.7, 200 MeV */
+  (function () {
+    var D = function (t) { return (t < 150 ? 0.09192 * Math.pow(t, -0.181) : t < 4e6 ? 0.156 * Math.pow(t, -0.283) : 0.3192 * Math.pow(t, -0.335)) / 1.2; };
+    var act = function (t) { var a = 4.91e-4, b = 3.41e-6; return 0.7 / 200 * (0.474 * Math.exp(-a * t) + 0.419 * (a * Math.exp(-b * t) - b * Math.exp(-a * t)) / (a - b)); };
+    var worst = 0, at = 0, day1 = 0;
+    for (var h = 72; h <= 2160; h *= 1.1) { var t = h * 3600, e = K.decaySum(K.shutdownInventories(t).H) / (D(t) - D(t + 1.18e8) + act(t)) - 1; if (Math.abs(e) > Math.abs(worst)) { worst = e; at = h; } }
+    for (h = 0.05; h <= 28; h *= 1.3) { t = h * 3600; day1 = Math.max(day1, Math.abs(K.decaySum(K.shutdownInventories(t).H) / (D(t) + act(t)) - 1)); }
+    ckT('decay heat follows the published curve from 3 to 90 days, within 11 % (it made nothing at 30 days until 2026-12-26)', Math.abs(worst) < 0.11, 'worst ' + (worst * 100).toFixed(1) + ' % at ' + at.toFixed(0) + ' h');
+    ckT('...and from 3 minutes to 28 hours, within 7 %', day1 < 0.07, 'worst ' + (day1 * 100).toFixed(1) + ' %');
+    var old = { X: 1, X_eq_full: K.xenonEq(1), H: [0.01, 0.009, 0.005, 0.008] }; K.migrateState(old);
+    ckT('a save with four decay groups loads with six and the same decay heat', old.H.length === 6 && Math.abs(K.decaySum(old.H) - 0.032) < 1e-12, old.H.length + ' groups, ' + K.decaySum(old.H).toFixed(6));
+  })();
   ck('f0, the equilibrium decay fraction', K.f0(), DOC.f0, 1e-5, '');
   ck('iodine-135 decay constant', K.XENON.lambda_I, DOC.lambda_I, 1e-12, '/s');
   ck('xenon-135 decay constant', K.XENON.lambda_X, DOC.lambda_X, 1e-12, '/s');
@@ -890,6 +903,8 @@ var MUTATIONS = [
    'C.push((DELAYED.beta_i[i] / DELAYED.lambda_i[i]) * P0);'],
   ['the power split drops the (1 - f0) scaling',
    'var Q_total = kin.P * (1 - f0()) + Hsum;', 'var Q_total = kin.P + Hsum;'],
+  ['the slow decay heat dies in days again (the old single group)', '0.000004476, 3.2932e-7,  2.7328e-8]', '0.00000287062, 0.00000287062, 0.00000287062]'],
+  ['a four-group save is not migrated', 'if (kin && kin.H && kin.H.length === 4) {', 'if (false) {'],
   ['decay heat stops accumulating', 'kin.H[j] += (DECAY.H0[j] * DECAY.lambda[j] * kin.P - DECAY.lambda[j] * kin.H[j]) * dt;', ''],
   ['the moderator coefficient loses its boron scaling',
    'return modCoeff() * boronFactor(B_ppm) * (D - D_ref);',

@@ -155,17 +155,27 @@
     Lambda:   2.0e-5
   };
 
-  /* FOUR DECAY-HEAT GROUPS — [sourced], and this block is already provenance-complete: a documented
+  /* SIX DECAY-HEAT GROUPS — [sourced]. The slowest of the four below was split in three on 2026-12-26 (#863), its total kept, so
+   * the equilibrium fraction and every steady state stand. With four, the model was 74 % under the source ten days after a trip
+   * and made nothing at 30 days. The three are a minimax fit: the old model to 28 h (within 1.4 %), then the same two sources
+   * to 90 days: ANS 5.1-1971, WCAP-16009 (ML050910161) Table 8-3, "0.1 seconds to 2 x 10^8 seconds", without its 20 %, for
+   * fuel that ran 1.18e8 s (the irradiation time of the PWR assembly in ML021720702), plus U-239 and Np-239.
+   * PERCENT OF RATED, and against that source (against endless irradiation up to 28 h, as before):
+   *   1 h 1.443 (-1 %) | 10 h 0.808 (+1) | 28 h 0.632 (+5) | 72 h 0.429 (+10) | 100 h 0.356 (+5) | 240 h 0.223 (-2) |
+   *   30 d 0.149 (+1) | 60 d 0.100 (+2) | 90 d 0.077 (-4).   DO NOT QUOTE PAST 90 DAYS.
+   * The history of the first three and of the slow group's total: this block is already provenance-complete: a documented
    * least-squares fit to ANSI/ANS 5.1-1971 fission products (NRC ML050910161 Table 8-3) plus an
    * actinide power law (ML021720702), divided by the 1.2 Appendix-K licensing margin. Fit window
-   * 1 s - 1e5 s, 4.86 % max relative error; DO NOT QUOTE PAST ~28 h.
+   * 1 s - 1e5 s, 4.86 % max relative error.
    * Sum = 0.06248 = f0, the equilibrium decay fraction — and f0 is what makes the power split
    * below identically consistent at steady state. Ported unchanged. */
   var DECAY = {
-    H0:     [0.0268319,  0.0193747,   0.00772324,  0.00855037],
-    lambda: [0.0303948,  0.00130630,  0.0000794659, 0.00000287062]
+    H0:     [0.0268319,  0.0193747,   0.00772324,   0.00597980,  0.00179550, 0.00077507],
+    lambda: [0.0303948,  0.00130630,  0.0000794659, 0.000004476, 3.2932e-7,  2.7328e-8]
   };
-  function f0() { return DECAY.H0[0] + DECAY.H0[1] + DECAY.H0[2] + DECAY.H0[3]; }
+  var NH = DECAY.H0.length;
+  function decaySum(H) { var s = 0; for (var j = 0; j < NH; j++) s += H[j]; return s; }
+  function f0() { return decaySum(DECAY.H0); }
 
   /* IODINE / XENON — the decay constants are physical and [sourced]; the yields are standard
    * fission-product data. lambda_I = ln2/6.57 h, lambda_X = ln2/9.21 h. */
@@ -763,9 +773,28 @@
            (XENON.lambda_X + XENON.sigma_phi * P);
   }
 
+  /* shutdownInventories(t_s) -> { I, X, H }: what a core that ran at full power until equilibrium holds t_s seconds after
+   * the rods went in. The closed form of stepKinetics' own iodine, xenon and decay-heat equations at zero power, so the
+   * decay heat and the xenon of a shutdown starting condition always belong to one operating history (#863). */
+  function shutdownInventories(t_s) {
+    var eI = Math.exp(-XENON.lambda_I * t_s), eX = Math.exp(-XENON.lambda_X * t_s);
+    var I0 = XENON.gamma_I / XENON.lambda_I;
+    return {
+      I: I0 * eI,
+      X: xenonEq(1.0) * eX + I0 * XENON.lambda_I / (XENON.lambda_I - XENON.lambda_X) * (eX - eI),
+      H: DECAY.H0.map(function (h0, j) { return h0 * Math.exp(-DECAY.lambda[j] * t_s); })
+    };
+  }
+
   /* A save made before #866 carries X on the old burnout's scale. Keep its PERCENT of equilibrium, so
    * the reactivity it loads with is the one it saved; the rates are the new ones. */
   function migrateState(kin) {
+    /* a save made before 2026-12-26 has four decay groups (#863): its slow one is shared out as the three stand at equilibrium,
+     * so it loads with exactly the decay heat it saved */
+    if (kin && kin.H && kin.H.length === 4) {
+      var h4 = kin.H[3], tot = DECAY.H0[3] + DECAY.H0[4] + DECAY.H0[5];
+      kin.H = kin.H.slice(0, 3).concat([h4 * DECAY.H0[3] / tot, h4 * DECAY.H0[4] / tot, h4 * DECAY.H0[5] / tot]);
+    }
     var eq = xenonEq(1.0);
     if (!kin || !(kin.X_eq_full > 0) || Math.abs(kin.X_eq_full / eq - 1) < 1e-9) return;
     kin.X *= eq / kin.X_eq_full;
@@ -783,7 +812,7 @@
       C.push((DELAYED.beta_i[i] / DELAYED.lambda_i[i]) * P0 / DELAYED.Lambda);
     }
     var H = [];
-    for (var j = 0; j < 4; j++) H.push(DECAY.H0[j] * P0);
+    for (var j = 0; j < NH; j++) H.push(DECAY.H0[j] * P0);
     return {
       P: P0,
       C: opts.C === undefined ? C : opts.C,
@@ -999,11 +1028,11 @@
     kin.I += dI * dt;
     kin.X += dX * dt;
 
-    /* DECAY HEAT — four groups relaxing toward H_i0 * P. */
-    for (var j = 0; j < 4; j++) {
+    /* DECAY HEAT — six groups relaxing toward H_i0 * P. */
+    for (var j = 0; j < NH; j++) {
       kin.H[j] += (DECAY.H0[j] * DECAY.lambda[j] * kin.P - DECAY.lambda[j] * kin.H[j]) * dt;
     }
-    var Hsum = kin.H[0] + kin.H[1] + kin.H[2] + kin.H[3];
+    var Hsum = decaySum(kin.H);
 
     /* THE SPLIT, AND IT MUST STAY HONEST. Total core heat is fission scaled by (1 - f0) plus the
      * tracked decay inventory. At ANY steady state P*(1-f0) + f0*P = P exactly, so no calibration
@@ -1031,7 +1060,7 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.kinetics = {
-    DELAYED: DELAYED, DECAY: DECAY, XENON: XENON, MOD: MOD, RODS: RODS, OPEN: OPEN,
+    decaySum: decaySum, DELAYED: DELAYED, DECAY: DECAY, XENON: XENON, MOD: MOD, RODS: RODS, OPEN: OPEN,
     DOPPLER: DOPPLER, dopplerReactivity: dopplerReactivity,
     BORON: BORON, HZP: HZP,
     solveRhoExcess: solveRhoExcess, criticalBoron: criticalBoron,
@@ -1042,6 +1071,6 @@
     voidReactivity: voidReactivity, boronFactor: boronFactor, liqRho: liqRho,
     calibration: calibration,
     rodReactivity: rodReactivity, scruve: scruve, scruveSlope: scruveSlope,
-    xenonEq: xenonEq, migrateState: migrateState, f0: f0
+    xenonEq: xenonEq, shutdownInventories: shutdownInventories, migrateState: migrateState, f0: f0
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

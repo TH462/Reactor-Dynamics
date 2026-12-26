@@ -741,6 +741,7 @@ if (!only && RUN_LIVE) {
     if (S2I) (function () {
     var svc = mkSvc('cold_shutdown');
     var s = null; for (var i = 0; i < 4; i++) s = svc.tick();
+    svc.handleCommand({ action: 'set_rhr_hx', pct: 0 });   // #863: heatup step 8a; the cold start boots with RHR carrying its decay heat
     svc.handleCommand({ action: 'set_rcp', running: true });
     svc.handleCommand({ action: 'set_pressure_setpoint', mpa: 11.72 });
     svc.handleCommand({ action: 'set_speed', value: 600 });
@@ -779,6 +780,7 @@ if (!only && RUN_LIVE) {
      * depressurization): a LOCA with SI armed must ride through, the tanks are meant to inject. Speed holds ON here. */
     function fall(blockSI, armInWin, viaSpray) {
       var sv = mkSvc(armInWin ? 'cold_shutdown' : 'hot_zero_power'); sv.speedHolds = true;
+      if (armInWin) sv.handleCommand({ action: 'set_rhr_hx', pct: 0 });   // #863, as above
       var ss = null; for (var a = 0; a < 4; a++) ss = sv.tick();
       if (armInWin) {   // the heatup's arming: up into the window on the heaters, open the valve there, then fall
         sv.handleCommand({ action: 'set_rcp', running: true }); sv.handleCommand({ action: 'set_pressure_setpoint', mpa: 11.72 });
@@ -2251,10 +2253,10 @@ if (!only && RUN_LIVE) {
     var afterHot = PV(tick(c, 10), 'rhr_hx_fraction');
     /* AND THIS IS THE #739 CORRECTION, PINNED: the issue argued the check is not vacuous because
      * `pwr2_engine.js:707` sets `hx_fraction = 0`. That line is inside `if (ic.cold)`. A cold boot
-     * really is 0; `pwr_cooldown`'s own `hot_zero_power` boot is 1, so the player THROTTLES down
+     * was 0, and is 10 % since #863 (it carries the decay heat); `pwr_cooldown`'s own `hot_zero_power` boot is 1, so the player THROTTLES down
      * to 7 % rather than opening up to it. If either number ever moves, this reddens. */
-    ck('a RESET re-initialises the HX SPLIT per IC and strands nothing — cold boots 0, hot boots 1 (#739)',
-       Math.abs(before - 0.07) < 1e-9 && afterCold === 0 && afterHot === 1,
+    ck('a RESET re-initialises the HX SPLIT per IC and strands nothing — cold boots 0.10, hot boots 1 (#739, #863)',
+       Math.abs(before - 0.07) < 1e-9 && Math.abs(afterCold - 0.10) < 1e-9 && afterHot === 1,
        '7 % -> cold_shutdown ' + afterCold + ' -> hot_full_power ' + afterHot);
 
     var ics = {}; POOL.forEach(function (p) { if (p.from) ics[p.from] = 1; });

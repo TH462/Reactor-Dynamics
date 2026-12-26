@@ -29,6 +29,20 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-f
+
+**The shutdown starts make decay heat (#863, #887).** One history, full power until 90 days ago (0.077 %, 230 kW), in `kinetics.shutdownInventories` (iodine, xenon and four decay groups from one time) and `SHUTDOWN_H` in `pwr2_engine.js`; the table of candidate histories and what each does to the heatup stands there. Traps:
+- **A tail outside its fit window is a wrong number, not a low one.** The first version said ten days and took the four-group model's 0.072 %. ANS 5.1-1971 (ML050910161 Table 8-3, less its 20 %) gives 0.23 %: the model was 22 % low at 100 h, 68 % at ten days and made nothing at 30 days. The slowest group is now three, total kept: within 1.4 % of the old model to 28 h, within 10 % of the source (3.7-year fuel) from 3 to 90 days, but up to 15 % high in the first three, as it was. The manual kept the four-term table; `run_manual_setpoints` reads it now. RHR's 20 h design load read 0.698 %, is 0.688 %; the exchanger keeps its size.
+- **"Xenon-free" does not pick the history; the heatup does.** Xenon is gone after five days, but 742 kW (about what the first model made then) heats the cold plant at up to 90 °F in an hour, the 11 gpm letdown cannot keep up and PRESSURIZER LEVEL reaches 86 %. 230 kW, 90 days, the end of a long outage: about 70 °F, 52 %.
+- **Old saves, MEASURED**: made on develop (full power, an hour after a trip, cold), loaded here: same readings at load, decay heat 1.1540 against 1.1559 % two hours on. The cold one keeps its zero.
+- **A preset that was heat-free let small heat flows be measured on it.** Three `run_pwr2_endurance` probes (Mode 4 to Mode 5 on RHR, the bubble with no net surge, the cold charging stream) read a mixture once the plant made heat. They now take the decay heat and the exchanger away (`noDecay`) and measure what they measured before.
+- **An injection went blind because an earlier row became an action.** `heatup_8b_ungraded` proved 8b by its tick time; with 8a a press too, healthy and broken both ticked at 5.4 s. The player now reads 8b for 10 s.
+- **A second blind injection was luck, not this change** (`run_ckl_phone_line_b`, Startup 10 without its latch): it leaned on a noisy count crossing 6, and seed 123 was already blind before. Healthy reads 3 on five seeds, broken 5 to 25; it asks for more than 4 now.
+- Fixtures that heated the cold plant without typing HX SPLIT 0, or pinned HX SPLIT at 0, were stale: `run_checklist_pwr2` 2i and #739, `run_pwr2_engine` Mode 4. The 24 h Mode 5 ride stands within 0.3 °F (0.2 °C) now; it warmed before.
+- **Startup 12 on a chained plant lights Condenser Hotwell Level High** (58.46 % against 58.33; 56.7 before): decay heat makes steam all through the start, and the dump condenses it. The plant is right; the step names it.
+- Open: `run_usage_page` is red on the base commit too (`rod_speed` has no plain name).
+- `RD.CKL_HL` names lines by letter: removing a `do` line shifts every letter after it.
+
 ## Session log — 2026-12-26-develop-e (lane/v112steps: the walkthroughs on the running new board)
 
 - **New gate `verify_walkthrough_board_ui`**: opens the card board at 1600x900, 2560x1440 and 393x852, reads what is drawn on each tab in Cold Shutdown and at full power, and looks up every control, reading and tab the walkthroughs and the Instructor name. `run_walkthrough_names` reads the board's tables; it could not see what the phone leaves out.
