@@ -677,6 +677,8 @@
     /* GROUP-ROUTED since #506.3-4 (two real banks): before this, group_id was DROPPED, so
      * the board's shutdown drive silently moved the CONTROL bank. The S/M/F selection rides
      * on the command (the board's convention) and lands in the engine's rod_speed door. */
+    /* SLOW, MED or FAST pressed beside the rods, before any rod moves (2026-12-25): a walkthrough reads which one is lit (`rod_groups[].speed`) */
+    rod_speed:        function (e, c) { EN.command(e, 'rod_speed', c.speed); },
     rod_nudge:        function (e, c) {
       if (c.speed) EN.command(e, 'rod_speed', c.speed);
       var sd = c.group_id === 'shutdown_rods';
@@ -690,10 +692,10 @@
     },
     rod_stop:         function (e, c) {
       if (c.group_id === 'shutdown_rods') EN.command(e, 'sd_target', e.sdSteps);
-      else EN.command(e, 'rod_target', e.rodSteps);
+      else EN.command(e, 'rod_release');
     },
     rod_stop_all:     function (e, c) {
-      EN.command(e, 'rod_target', e.rodSteps);
+      EN.command(e, 'rod_release');
       EN.command(e, 'sd_target', e.sdSteps);
     },
     /* THE DIAL, not the reference — the walk is in step() (see THE OPERATOR'S LOAD DIAL above). */
@@ -2932,10 +2934,11 @@
       ts: this._ts,                                   /* the published snapshot, restored as-is */
       shellIns: this.instruments.save(),              /* pwr_instruments' own documented API */
       scalars: {
-        rodTarget: e.rodTarget, rodSteps: e.rodSteps, simTime: e.simTime,
+        rodTarget: e.rodHeld ? e.rodSteps : e.rodTarget, rodSteps: e.rodSteps, simTime: e.simTime,
         /* the second bank + the S/M/F selection + the shell display latches (#506) — an old
          * save without them lands on the constructor's withdrawn/normal defaults, which is
          * the pre-#506 state exactly */
+        /* `rodTarget` of a held button is the end of travel: above, it is saved as the position, for nobody holds a button in a loaded game (critic, 2026-12-25) */
         sdTarget: e.sdTarget, sdSteps: e.sdSteps, rodSpeedSel: e.rodSpeedSel,
         _advMode: e._advMode, _chargingPumpOn: e._chargingPumpOn, _letdownOpen: e._letdownOpen,
         _rcpSecured: e._rcpSecured,   /* the handswitch's SECURED/LOST split (#507 wave 9) */
@@ -3097,6 +3100,7 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    e.rodHeld = false;   /* a load or a Rewind lets go of the rods */
     /* ROW 4 MIGRATION (2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
      * `_letdownAB`, and an A-only or B-only lineup left the half fraction. Any orifice in loads
      * OPEN at the full fraction; both out stays SHUT. */

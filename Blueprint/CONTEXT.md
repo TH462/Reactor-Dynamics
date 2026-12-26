@@ -819,7 +819,9 @@ physical-quantity vocabulary.
             "steps": int, "max_steps": int,        // per plant config (PWR 912 fine steps; RBMK/BWR 228)
             "position_pct": number,  // 0–100, 100 = fully withdrawn
             "moving": bool, "direction": int,      // +1 withdraw, -1 insert, 0 stopped
-            "speed": string,         // "slow" | "normal" | "fast"
+            "speed": string,         // "slow" | "normal" | "fast": the one selected (PWR2: also before any motion, `rod_speed`)
+            "withdraw_block": string | null,   // control group, PWR2: the rod stop that keeps WITHDRAW from moving the rods now, "pr_high_flux" | "ir_high_flux" | "delta_t"; `moving` is false while it stands
+            "held": bool,            // control group, PWR2: a rod button is held down (rod_start, no rod_stop yet)
             "scrammed": bool,
             "insertion_limit_steps": int | null, "at_insertion_limit": bool,
         }
@@ -910,6 +912,7 @@ instructor_continue                            // the "Continue" click for `manu
 ```
 rod_nudge           { group_id, steps }        // +withdraw, -insert
 rod_start           { group_id, direction, speed }
+rod_speed           { speed: "slow"|"normal"|"fast" }  // the selector alone, no motion (PWR2); read back as rod_groups[].speed
 rod_stop            { group_id }
 rod_stop_all
 scram
