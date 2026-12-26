@@ -1084,7 +1084,7 @@
     if (!this._rodHold) return false;
     var rgs = snapshot && snapshot.control_state && snapshot.control_state.rod_groups;
     for (var i = 0; rgs && i < rgs.length; i++) {
-      if (rgs[i].id === this._rodHold && rgs[i].moving === false) { this._rodHold = null; return false; }
+      if (rgs[i].id === this._rodHold && rgs[i].moving === false && !rgs[i].held) { this._rodHold = null; return false; }
     }
     return true;
   };
@@ -2354,6 +2354,11 @@
      * isolated, orifice A AND orifice B), so ONE row means both orifices are open. A row on
      * `letdown_orifice_a` alone would tick on the A 3 % button, which opens A only. */
     /* row 4 (2026-12-14): the A+B lamp became OPEN — same test, one selection */
+    /* SLOW LIT BESIDE THE RODS (2026-12-25): the board's selector, as the control rods' own group publishes it */
+    rod_speed_slow: function (cs) {
+      var g = ((cs && cs.rod_groups) || []).filter(function (x) { return x && x.function === 'control'; })[0];
+      return g && typeof g.speed === 'string' ? (g.speed === 'slow' ? 1 : 0) : undefined;
+    },
     letdown_open_lit: function (cs) {
       if (!cs || typeof cs.letdown_open !== 'boolean') return undefined;
       return (cs.letdown_isolated !== true && cs.letdown_open) ? 1 : 0;
@@ -2662,17 +2667,24 @@
    * boron, the rods) has no margin and no wait: the rule comes and goes at the press. Nothing is saved: a new step, a Rewind or a loaded game starts from the plain reading. */
   var WHEN_BAND = { tavg_tref_dev_c: 0.1, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, boron_gap_ppm: 4, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3, WHEN_MEAN = { tavg_tref_dev_c: 10 };
   InstructorLayer.WHEN_HOLD_S = WHEN_HOLD_S;
-  /* THE CLOCK COMES DOWN WHEN A RULE FALLS DUE (2026-12-25; owner: the lit line "didnt draw me toward doing it", and 10x was "way too slow" for a wait whose only danger is
-   * that nobody looks). A step with `due_speed` runs fast; a rule that asks for rods comes on, and the service takes the clock to that speed, once, with the rule's own words as the
-   * reason: the watchdog's door (`_watchDrop`, simulation_service.js). It works with Auto warp off too, as an alarm does. `was`: a rule has been due in this step (the "back in range" line). */
+  /* FAST ONLY WITH SLOW RODS (2026-12-25; owner: "a higher time warp but a slow speed rod insertion is still quick but overshoots less"). MEASURED: a held button at MED and 60x tripped the reactor in
+   * 4 of 4 rides of Raise Power, at SLOW and 60x in none. A step whose actions ask for SLOW (`slow: true`, RD.CklShort) runs at SLOW_MOST or less while another speed is lit: the service takes the clock
+   * down when the other speed is pressed, and again if the rods are moved with it at a higher clock (the watchdog's door, `_watchDrop`). It works with Auto warp off too. With SLOW lit the clock never changes under a held button. */
+  InstructorLayer.prototype._slowRods = function (on) {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
+    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._slowSt = null; return; }
+    var off = K.capped(st, { do_met: this._doMet(), when_on: on }), w = this._slowSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
+    if (off && !(w && w.c === c && w.idx === c.idx && w.off && !(g && (g.moving || g.held))) && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'slow', slow: true, to: K.SLOW_MOST, detail: 'SLOW is not lit' };
+    this._slowSt = { c: c, idx: c.idx, off: off };
+  };
+  /* `was`: a rule has been due in this step (the "back in range" line) */
   InstructorLayer.prototype._shortWhen = function () {
     var on = this._shortWhenRead(), c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], w = this._whenSt;
-    if (!on || !w || !st || !(+st.due_speed > 0) || !RD.CklShort) return on;
-    var ck = { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: !!c.awaitingAck }, d = RD.CklShort.due(st, ck)[0];
-    if (d === undefined) { w.due = null; return on; }
-    if (w.due !== d) { w.due = d; w.was = true; this._watchDrop = { id: 'due', due: true, to: +st.due_speed, detail: st.do[d].line || st.do[d].t }; }
+    this._slowRods(on);
+    if (on && w && st && RD.CklShort && RD.CklShort.band(st) && RD.CklShort.ruleOn(st, { accs: c.accsState, when_on: on, awaiting_ack: !!c.awaitingAck })) w.was = true;
     return on;
   };
+  InstructorLayer.prototype._bandOut = function () { return !!(this._whenSt && this._whenSt.out); };
   InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
   InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
@@ -2683,6 +2695,11 @@
     /* how fast ΔREF moves, °C a plant-second, over the last 20 */
     var H = w.hist || (w.hist = []); H.push([t, w.mean.tavg_tref_dev_c]); while (H.length > 2 && t - H[1][0] >= 20) H.shift(); w.pace = t - H[0][0] >= 10 ? (H[H.length - 1][1] - H[0][1]) / (t - H[0][0]) : 0;
     w.t = t; var bank = readParam(snapshot, 'control_bank_steps').value; if (w.bankT == null || bank !== w.bank) { w.bank = bank; w.bankT = t; }
+    /* THE RANGE OF A `band` ACTION, judged by itself (critic, 2026-12-25): the line under it read the rules, and a `fix` that comes first puts the rules out, so it said "in range" at -9 °F. The same mean, margin and time as the rules */
+    var bd = st.do.filter(function (d) { return d.out; })[0], q0 = bd && bd.out; w.out = null;
+    if (q0) { var bv = q0.p in w.mean ? w.mean[q0.p] : readParam(snapshot, q0.p).value, m = w.outOn ? WHEN_BAND[q0.p] || 0 : 0, is = typeof bv === 'number' && (bv < q0.lo + m || bv > q0.hi - m);
+      if (w.outOn == null || is === w.outOn) { w.outOn = is; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = is; w.outT = null; }
+      w.out = w.outOn; }
     return st.do.map(function (d, i) {
       if (!d.when) return false;
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
@@ -4472,7 +4489,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
