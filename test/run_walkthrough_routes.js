@@ -1142,7 +1142,7 @@ var MUTATIONS = [
     mutate: function (P) { reword(P.steps[3], /^If ΔREF is below/, null); dropRows(P.steps[4], function (e) { return e.p === 'tavg_tref_dev_c'; }); reword(P.steps[4], /^If ΔREF is below/, null); } },
   { id: 'raise_no_low_boron_5', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'must_complete',
     why: 'raise-power 5 without its lower-the-Boron line: the player who comes back late runs out of rods',
-    mutate: function (P) { reword(P.steps[4], /^The rods are at 619, near the top\. Lower/, null); } },
+    mutate: function (P) { reword(P.steps[4], /^The rods are at 619, near the top\. Reactor tab: lower/, null); } },
   { id: 'raise_619_exact_5', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'must_complete',
     why: 'raise-power 5 whose Boron line comes only at 619 exactly: the rods pass it five steps at a time',
     mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps') { w.op = '~'; w.v = 619; w.tol = 0.5; n++; } }); }); if (n !== 2) throw new Error('raise_619_exact_5: ' + n); } },

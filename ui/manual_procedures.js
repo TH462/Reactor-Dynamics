@@ -501,13 +501,13 @@
   /* SLOW AND ONE CLOCK SPEED (owner, 2026-12-25: "a higher time warp but a slow speed rod insertion is still quick but overshoots less"). MEASURED, 4 seeds: until the reading is back in range, SLOW at 60x
    * goes 0 to 4 degF past the other side, MED with the clock taken down in mid-hold up to 16, and MED at 60x tripped the reactor. A step count is missed by 4 to 8 steps at that speed, so the rule names the reading */
   /* THE RELEASE STANDS INSIDE THE RANGE, not at the number that starts the rule (critic, 2026-12-26: at 5x, a player who let go exactly there needed 79 holds). `to`: the number on the tile, `off`: its edge in °C */
-  function RP_OUT(rows, low, v, to, off) { return { t: 'If ΔREF is below ' + low + ', hold WITHDRAW until it reads above ' + to + ', then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: { p: 'tavg_tref_dev_c', op: '<', v: v, off: off }, line: 'ΔREF went below ' + low + '. Hold WITHDRAW until it reads above ' + to + ', then let go.' }; }
-  function RP_IN(rows, top, v, to, off) { return { t: 'If ΔREF is above ' + top + ', hold INSERT until it reads below ' + to + ', then let go.', hold: true, rows: rows, hl: ['Insert'], when: [{ p: 'tavg_tref_dev_c', op: '>', v: v, off: off }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'ΔREF went above ' + top + '. Hold INSERT until it reads below ' + to + ', then let go.' }; }
+  function RP_OUT(rows, low, v, to, off, at) { return { t: 'If ΔREF is below ' + low + ', hold WITHDRAW until it reads above ' + to + ', then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: { p: 'tavg_tref_dev_c', op: '<', v: v, off: off }, line: (at ? 'Reactor tab: ΔREF below ' : 'ΔREF went below ') + low + '. Hold WITHDRAW until it reads above ' + to + ', then let go.' }; }
+  function RP_IN(rows, top, v, to, off, at) { return { t: 'If ΔREF is above ' + top + ', hold INSERT until it reads below ' + to + ', then let go.', hold: true, rows: rows, hl: ['Insert'], when: [{ p: 'tavg_tref_dev_c', op: '>', v: v, off: off }, { p: 'turbine_tripped', op: '<', v: 1 }], line: (at ? 'Reactor tab: ΔREF above ' : 'ΔREF went above ') + top + '. Hold INSERT until it reads below ' + to + ', then let go.' }; }
   /* KEEPING ΔREF IN RANGE IS THE NUMBERED ACTION (owner, 2026-12-25: "step 3 should say to keep dREF within the parameters in the workstep wording. then below it you can have the details"). `out`: the range itself, for the line under the action */
   function RP_KEEP(rows, t, lo, hi, line) { return { t: t, line: line, rows: rows, band: true, out: { p: 'tavg_tref_dev_c', lo: lo, hi: hi } }; }
   /* the rods move at SLOW. ROD_SLOW is the numbered action at the start of a part, ROD_SLOW_FIX the yellow line in every later step while another speed is lit */
   function ROD_SLOW(rows, at) { return { t: (at || 'Press') + ' SLOW for the rods.', rows: rows, slow: true, hl: ['Rod Speed — Slow'], until: { p: 'rod_speed_slow', op: '>', v: 0 } }; }
-  function ROD_SLOW_FIX(rows) { return { t: 'SLOW is not lit. Press SLOW for the rods. Until then the clock stays at 10× or less.', line: 'SLOW is not lit. Press SLOW for the rods.', rows: rows, fix: true, slow: true, hl: ['Rod Speed — Slow'], when: { p: 'rod_speed_slow', op: '<', v: 1 } }; }
+  function ROD_SLOW_FIX(rows, at) { at = at || 'Press'; return { t: 'SLOW is not lit. ' + at + ' SLOW for the rods. Until then the clock stays at 10× or less.', line: 'SLOW is not lit. ' + at + ' SLOW for the rods.', rows: rows, fix: true, slow: true, hl: ['Rod Speed — Slow'], when: { p: 'rod_speed_slow', op: '<', v: 1 } }; }
   /* HOLD FULL POWER, one range in every step (measured 2026-12-25): under 575 °F only 2.4 °F are left before OUTPUT falls, at 594 °F the high temperature alarm comes on. The release is 2 °F inside */
   function HP_KEEP(rows, tail) { return { line: 'Keep Coolant temp between 575 and 588 °F.', t: 'Keep Coolant temp between 575 and 588 °F' + tail, rows: rows, band: true, read: 'The water', out: { p: 'tavg_c', lo: 301.389, hi: 309.167 } }; }
   function HP_IN(rows) { return { t: 'If the water is above 588 °F, hold INSERT until it reads 586 °F, then let go.', hold: true, rows: rows, hl: ['Insert'], when: { p: 'tavg_c', op: '>', v: 309.167, off: 308.055 }, line: 'The water went above 588 °F. Hold INSERT until it reads 586 °F, then let go.' }; }
@@ -3688,7 +3688,7 @@
             RP_LATCH([1, 2, 3, 4, 5]), RP_RATE([0, 1, 2, 3, 4, 5]),
             { t: 'Type 90 in Load and press Enter.', rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },
             { t: 'Reactor tab: type 860 in Boron target and press Enter.', rows: [2, 3, 4, 5], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
-            ROD_SLOW_FIX([3, 4, 5]),
+            ROD_SLOW_FIX([3, 4, 5], 'Reactor tab: press'),
             RP_KEEP([3, 4, 5], 'Keep ΔREF between −7.0 and +7.0 while Output climbs to 90 MW.', -3.917, 3.917),
             RP_OUT([3, 4, 5], '−7.0', -3.917, '−3.0', -1.639), RP_IN([3, 4, 5], '+7.0', 3.917, '+5.0', 2.75), RP_LETDOWN([2, 3, 4, 5])
           ],
@@ -3708,14 +3708,15 @@
             { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 3.917, hold_s: 15, overtaken: RP_TOP_COLD(-3.917), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF within ±7.0 °F', wait_speed: 60, label: 'ΔREF between −7.0 and +7.0 °F' }
           ]),
           hl: ['Load Setpoint', 'Load Rate', 'Boron Target', 'Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'ΔREF', 'Boron Concentration', 'Reactor Power'] },
-        { tab: 'Turbine', text: 'Raise the last 10 MW at half speed.',
+        /* no one tab over the list: Load rate is on the Turbine tab, and on a phone ΔREF and SLOW are on the Reactor tab (played 2026-12-26) */
+        { text: 'Raise the last 10 MW at half speed.',
           do: [
             RP_LATCH([3, 4]),
-            RP_BORON([1, 2, 3, 4]), { t: 'Type 1 in Load rate and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_rate_mwe_min', op: '~', v: 1, tol: 0.05 } },
+            RP_BORON([1, 2, 3, 4]), { t: 'Turbine tab: type 1 in Load rate and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_rate_mwe_min', op: '~', v: 1, tol: 0.05 } },
             { t: 'Type 100 in Load and press Enter.', rows: [2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
-            ROD_SLOW_FIX([3, 4]),
-            RP_KEEP([3, 4], 'Keep ΔREF between 0.0 and +7.0 until Output reads 98 MW.', -0.028, 3.917),   /* from +2.0, let go at +3.0, until 2026-12-26: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0 (MEASURED, seeds 42 7 1 2, 8 rides: INSERT asked for in the first 4 plant-minutes of step 5 in 5 of 8, now 0 of 8; hottest 584.2 °F before, 582.4 now. Let go at +1.0, the typical route ended 4.7 °F cold) */
-            RP_OUT([3, 4], '0.0', -0.028, '+2.0', 1.139), RP_IN([3, 4], '+7.0', 3.917, '+5.0', 2.75), RP_LETDOWN([3, 4])
+            ROD_SLOW_FIX([3, 4], 'Reactor tab: press'),
+            RP_KEEP([3, 4], 'Reactor tab: keep ΔREF between 0.0 and +7.0 until Output reads 98 MW.', -0.028, 3.917),   /* from +2.0, let go at +3.0, until 2026-12-26: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0 (MEASURED, seeds 42 7 1 2, 8 rides: INSERT asked for in the first 4 plant-minutes of step 5 in 5 of 8, now 0 of 8; hottest 584.2 °F before, 582.4 now. Let go at +1.0, the typical route ended 4.7 °F cold) */
+            RP_OUT([3, 4], '0.0', -0.028, '+2.0', 1.139, true), RP_IN([3, 4], '+7.0', 3.917, '+5.0', 2.75, true), RP_LETDOWN([3, 4])
           ],
           alarm: 'The Pressurizer Pressure Low alarm is normal here.',
           why: 'The last of the load cools the water, so the water must not be cool before it arrives. Withdrawing rods raises Reactor power for a moment. At full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.',
@@ -3739,8 +3740,8 @@
             { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
               line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.' },
             { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', rows: [0, 1, 2], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }] },
-            ROD_SLOW_FIX([0, 1, 2]),
-            RP_KEEP([0, 1, 2], 'Keep ΔREF between −5.0 and +3.0 while Output reaches 100 MW, then for 5 plant-minutes more.', -2.805, 1.694, 'Keep ΔREF between −5.0 and +3.0.'),   /* +5.0 until 2026-12-25: a climb that ends 4 °F warm gives 594 °F and the high temperature alarm in Shutdown Part 1 step 2 (MEASURED) */
+            ROD_SLOW_FIX([0, 1, 2], 'Reactor tab: press'),
+            RP_KEEP([0, 1, 2], 'Reactor tab: keep ΔREF between −5.0 and +3.0 while Output reaches 100 MW, then for 5 plant-minutes more.', -2.805, 1.694, 'Reactor tab: keep ΔREF between −5.0 and +3.0.'),   /* +5.0 until 2026-12-25: a climb that ends 4 °F warm gives 594 °F and the high temperature alarm in Shutdown Part 1 step 2 (MEASURED) */
             RP_OUT([0, 1, 2], '−5.0', -2.805, '−3.0', -1.639), RP_IN([0, 1, 2], '+3.0', 1.694, '+2.0', 1.083), RP_LETDOWN([0, 1, 2])
           ],
           alarm: 'The Pressurizer Pressure Low alarm is normal here.',
