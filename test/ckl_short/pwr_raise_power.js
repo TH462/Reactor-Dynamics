@@ -10,9 +10,9 @@ module.exports = function (h) {
   3: [['Hold INSERT until ΔREF is back in its range, then type the Load again.', 'the face says both when they are needed: the rule above +7.0, and the Load action, which stays marked until the board reads the number', ['above +7.0, hold INSERT', 'in Load and press Enter']]],
   4: [['Hold INSERT until ΔREF is back in its range, then type the Load again.', 'the face says both when they are needed: the rule above +7.0, and the Load action, which stays marked until the board reads the number', ['above +7.0, hold INSERT', 'in Load and press Enter']],
       ['The rods stop withdrawing at 103 % Reactor power.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
-      ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above +2.0']],
+      ['Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above +2.0']],
   5: [['The rods stop withdrawing at 103 % Reactor power.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
-      ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]
+      ['Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
   exempt: ['Raise the load to 90 MW and lower the boron again.', 'Raise the last 10 MW at half speed.', 'Let the plant settle at 100 MW.'],

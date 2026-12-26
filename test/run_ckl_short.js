@@ -100,9 +100,9 @@ function lost(L) { var b = []; L.forEach(function (x) {
 function alarmLine(L) { var b = [], A = RD.PWR_PROTECTION.alarms; L.forEach(function (x) { var t = x.s.alarm; if (!t) return;
   if (!/^(Expect the .+ alarm\.|Expect these alarms: .+\.|The .+ (alarm is|alarms are) normal here\.)$/.test(t)) b.push(x.k + ' the alarm line is neither "Expect the ... alarm." nor "... normal here.": ' + t);
   if (!faceSpec.kinds(t, A).length) b.push(x.k + ' the alarm line names no alarm of the board: ' + t); }); return b; }
-/* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most two lines at 360 px, and the key that enters a number is in the action that types it */
+/* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most three lines at 360 px (two until 2026-12-26; the strip of the new board has room for the words, measured by verify_phone_step_line_ui), and the key that enters a number is in the action that types it */
 function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
-  [d.line || d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 2) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
+  [d.line || d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 3) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
   if (d.line && (d.t_1m || d.t_num)) b.push(x.k + ' its phone line hides the number the card works out (`t_1m`, `t_num`): ' + d.line);
   if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
   x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }
@@ -195,7 +195,7 @@ var SEEN = [];
  ['...a speed change while the rods move with no line saying so', lost, function (x) { LP(x, 3).s.moving_speed = 5; }],
  ['the alarm line promises or allows, and names an alarm of the board', alarmLine, function (x) { LP(x, 2).s.alarm = 'Expect the Tea High alarm.'; }],
  ['...the kind behind More loses its reason when the face drops it', hidden, function (x) { LP(x, 2).s.alarm = LP(x, 2).s.alarm.replace(' and Coolant Temperature Above Program', ''); }],
- ['every action fits the two lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { LP(x, 2).s.do[1].t = 'Once a plant-minute, if Coolant temp still reads 577 °F or more after that, tap INSERT 3 times and read it again.'; }],
+ ['every action fits the three lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { LP(x, 2).s.do[1].t = 'Once a plant-minute, if Coolant temp still reads 577 °F or more after that, tap INSERT 3 times, wait until the rods stand still and Startup rate reads 0, and then read Coolant temp again.'; }],
  ['..."Press Enter." on its own is noticed', twoLines, function (x) { LP(x, 1).s.do.push({ t: 'Press Enter.', rows: [0] }); }],
  ['the first of the actions marked together does the job of the row', first, function (x) { at(x, 'pwr_startup', 8).s.do.unshift({ t: 'Check SLOW is lit.', rows: [0] }); }],
  ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); }],

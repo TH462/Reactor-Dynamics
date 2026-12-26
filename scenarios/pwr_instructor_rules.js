@@ -89,7 +89,7 @@
       next: [{ say: 'Hold INSERT under Control rods until they read 0.', done: [{ r: 'ROD_POSITION', op: '<', v: 0.5 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -627, speed: 'normal' }], hl: ['Insert'] }] },
     { id: 'heatup.boron_low', leg: 'pwr_heatup', steps: [1, 14], hold_s: 5, priority: 74, pause: true, quiet_s: null, notes: ['heatup-14'],
       when: [{ r: 'BORON_TARGET', op: '<', v: 925 }, { r: 'BORON_TARGET', op: 'fell', v: 5 }], clear: [{ r: 'BORON_TARGET', op: '>', v: 930 }, { r: 'BORON_CHEM', op: '>', v: 930 }], clear_hold_s: 30,
-      say: W('The boron target was lowered.'), why: W('Boron holds the reactor shut down while the plant warms up. Less boron brings it closer to starting.'),
+      say: W('The boron target was lowered.'), why: W('Boron holds the reactor shut down while the plant warms up. Less boron brings the reactor closer to starting.'),
       next: [{ say: 'Reactor tab: type 938 in Boron target and press Enter.\nWait for "In the coolant" to read above 930 ppm.', done: [], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 938 }], hl: ['Boron Target'] }] },
 
     /* ---- Startup Part 2: Mode 3 to Mode 1 ---- */
@@ -255,7 +255,7 @@
     /* ---- Shutdown Part 3: cool down to Mode 5 ---- */
     { id: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', steps: [1, 1], after_trip: true, hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['cooldown-1'],
       when: [{ r: 'DUMP_SETPOINT', op: '<', v: 1000 }, { r: 'BORON_CHEM', op: '<', v: 879 }], clear: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }],
-      say: W('The plant has started to cool before "In the coolant" reads 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in first.'),
+      say: W('The plant has started to cool, but "In the coolant" reads below 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in the water before the plant cools.'),
       next: [{ say: 'Secondary tab: type 1020 in Dump setting and press Enter.', done: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }], press: [{ action: 'set_steam_dump_setpoint', mpa: 7.0327 }], hl: ['Dump Setpoint'] }] },
     /* a second press on a BLOCK button lets the trip go. MEASURED 2026-12-24: with PZR PRESS LO-LO let go in step 3, SET PZR PRESSURE 1700 trips the reactor near 1770 psi */
     { id: 'cooldown.blocks_released', leg: 'pwr_cooldown', steps: [4, 6], after_trip: true, hold_s: 1, priority: 82, pause: true, quiet_s: null, notes: [],

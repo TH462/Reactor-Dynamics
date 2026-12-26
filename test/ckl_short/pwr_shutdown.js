@@ -9,7 +9,7 @@ module.exports = function (h) { return {
     ['This reactor trip also trips the turbine, so Output falls to 0, and the steam dump takes the steam the turbine was using.', 'what happens by itself', 'Output below 5 MW'],
     ['The trip stops main feed and auxiliary feed starts by itself, so Auxiliary feed reads RUNNING, or HOLDING while the level is still high.', 'nothing to press: the face asks for nothing on Main feed', '']],
   2: [
-    ['The trip stopped the generator, but Load still holds the 10 to 15 it had.', 'why there is a load to clear', 'Type 0 in Load']],
+    ['The trip stopped the generator, but Load still reads the 10 to 15 it had before the trip.', 'why there is a load to clear', 'Type 0 in Load']],
   3: [
     ['With the turbine tripped, AUTO makes the steam dump hold steam pressure, and the dump carries that heat to the condenser.', 'what AUTO does', 'Press AUTO under Steam dump'],
     ['You may see an alarm about a minute after the trip: Cooldown Rate High (>100 °F/hr).', 'behind More only: no measured route lights it (8 seeds each on typical, dump_auto_late and chain down, 2026-12-24)', '']]

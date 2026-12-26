@@ -7,7 +7,7 @@ module.exports = function (h) { return {
       ['Below about 574 °F Governor reaches 100 % and Output starts to fall.', 'why the temperature matters; the next step keeps it at 575 °F or more', '']],
   2: [['HOLD means the boron has stopped changing.', 'what the word on the board means', 'Boron target reads HOLD']],
   3: [['The rods stop withdrawing at 103 % Reactor power.', 'the plant does it', 'Hold WITHDRAW until Coolant temp reads 577 °F'],
-      ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'Hold WITHDRAW until Coolant temp reads 577 °F']]
+      ['Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.', 'it explains the hold on the face', 'Hold WITHDRAW until Coolant temp reads 577 °F']]
   },
   breaks: [
     { name: 'the top of the temperature band moved', check: 'numbers', step: 2, run: function (x) { x.s.accs[1].tol += 1; } },
