@@ -112,7 +112,7 @@ var LONGPH = [['2485', 'psi', '', '374 to trip', '', 'Primary'], ['1.3e-11', 'A'
   /* STANDS: while an alarm is on, its gauge does not count the way to it */
   async function stands(ch) { await open('hot_full_power', 1600, 1000, ch); return p.evaluate(function () { var n = T.run(5), g = RD.BoardGauges.made.ims2immon9z, w = function () { return g.el.querySelector('.bg-word').textContent; }, o = {}, a = function (on) { var m = T.snap(); m.instruments.pzr_level = 70.5; m.instruments.pzr_level_dev = 8.5; m.alarms = on ? [{ id: 'pzr_level_dev_high', tile_label: 'Pressurizer Level Above Program', state: 'active_unacknowledged', priority: 'caution' }] : []; T.paint(m); return g.state().zone + ' ' + w() + ' ' + g.el.querySelector('.bg-tag').getAttribute('visibility'); }; o.off = a(false); o.on = a(true); return o; }); }
   r = await stands(); ck('STANDS: the level coming back with its alarm still on shows HI and no "1 to alarm"', /^ok \d+ to alarm hidden$/.test(r.off) && r.on === 'ok  visible' && !p.errs.length, [r, p.errs]); await shut();
-  r = await stands(["z && !(z.c === 'ok' && stands[z.q < 0 ? 'low' : 'high'])", 'z']); ck('INJECTED the way is counted all the same -> STANDS goes red', p.hit === 1 && r.on !== 'ok  visible', [p.hit, r]); await shut();
+  r = await stands(["z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high'])", 'z']); ck('INJECTED the way is counted all the same -> STANDS goes red', p.hit === 1 && r.on !== 'ok  visible', [p.hit, r]); await shut();
   if (process.argv.indexOf('-new') > 0) { await b.close(); console.log(pass + '/' + (pass + fail)); return; }
 
   /* in motion */

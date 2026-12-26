@@ -65,7 +65,7 @@
   }
   /* everything the drawing needs of one gauge, in the units shown: limits, best and the bar's ends. p: the props of today's tile, whose best range and ends are kept */
   function frame(id, s, rows, p, si, startup) {
-    var L = limits(id, s, rows), f = famOf(id, si), I = s.instruments || {}, B = (s.rps_state || {}).trip_block_status || {}, mode = I.plant_mode, o = { loTrip: L.loTrip, span: 0 }, k;
+    var L = limits(id, s, rows), f = famOf(id, si), I = s.instruments || {}, B = (s.rps_state || {}).trip_block_status || {}, mode = I.plant_mode, o = { loTrip: L.loTrip, off: I.rps_scrammed === true, span: 0 }, k;
     if (startup) {   // the intermediate range, in amps on a logarithmic scale; the source range trip comes first until it is blocked
       o = { log: true, nl: null, nh: lg(0.08 * K_IR), al: null, tl: null, th: null, ah: null, lo: -11, hi: -2 };
       var ir = B.ir_high || {}, sr = B.sr_high || {}, srOn = I.sr_energized && !sr.blocked && fin(sr.setpoint);
@@ -103,13 +103,20 @@
   function show(v, d) { return d ? v.toFixed(d) : whole(v); }
   /* n: the difference of the two figures as they are read on the board, at least one step */
   function off(v, x, f) { var k = Math.pow(10, f.d), n = Math.max(1, Math.abs(Math.round(v * k) - Math.round(x * k))); return f.d ? (n / k).toFixed(f.d) : String(n); }
-  function wordOf(id, o, z, v, f, ph, wd) {
+  /* WHICH ALARM "N to alarm" COUNTS TO (play-test 2026-12-26: with the setting at 2180 psi, pressure falling through 2210, it counted to the high alarm, 90 away, and the low one was 61 away and coming): the one
+   * the reading moves toward; at rest, or with no alarm on that side, the nearer one. was: the side counted now, kept until the other is nearer by 2 % of the bar. dir: the sign of the rate, which has its own play. */
+  function aimOf(o, v, dir, was) {
+    if (o.al == null || o.ah == null) return o.al != null ? -1 : 1; if (dir) return dir < 0 ? -1 : 1;
+    var d = (o.ah - v) - (v - o.al), play = was ? 0.02 * (o.hi - o.lo) : 0; return d > play ? -1 : d < -play ? 1 : was || (d > 0 ? -1 : 1);
+  }
+  /* aim: the side of that alarm, -1 low, 1 high; without it the side the zone stands on. After a trip no trip is counted down to: the reactor has tripped */
+  function wordOf(id, o, z, v, f, ph, wd, aim) {
     var g = G[id], lim, low = z.q < 0;
     if (o.log) return z.c === 'trip' ? 'PAST TRIP' : z.c === 'alarm' ? 'NEAR TRIP' : '';
     if (z.c === 'trip') return low && !o.loTrip ? g.word : 'PAST TRIP';
-    if (z.c === 'alarm') { lim = low ? o.tl : o.th; if (low && g.to) return off(v, o.tl, f) + (ph ? g.toPh : g.to); return lim != null && (!low || o.loTrip) ? off(v, lim, f) + ' to trip' : low ? 'LOW' : 'HIGH'; }
+    if (z.c === 'alarm') { lim = low ? o.tl : o.th; if (low && g.to) return off(v, o.tl, f) + (ph ? g.toPh : g.to); return lim != null && !o.off && (!low || o.loTrip) ? off(v, lim, f) + ' to trip' : low ? 'LOW' : 'HIGH'; }
     if (o.blocked) return ph || wd ? 'BLOCKED' : 'TRIP BLOCKED';
-    if (z.c === 'ok') { lim = low ? o.al : o.ah; return lim == null ? '' : off(v, lim, f) + ' to alarm'; }
+    if (z.c === 'ok') { lim = (aim ? aim < 0 : low) ? o.al : o.ah; return lim == null ? '' : off(v, lim, f) + ' to alarm'; }
     return '';
   }
   /* slope of a straight line through the last 60 s of plant time, per minute */
@@ -130,7 +137,7 @@
   }
   /* Tried in motion on five recorded runs (at rest, raising power, cold leg break, tube rupture, slow pressure fall) at 1x to 600x, all six gauges together: setting it anew on every change of
    * direction as well moved it 16 times while power was raised, without that 5 times; 11 against 3 in the slow fall. So the direction is only asked when it is set anew. */
-  var CALM = 30;   // s of the player's time
+  var CALM = 30, AIM = 3;   // s of the player's time; AIM: the alarm counted to does not change sooner
   function windowOf(W, Z, z, mn, mx, v, dir, span, log, now) {
     var n = W && W.n, why = null, t, half; W = W || { quiet: now, count: 0 };
     if (!n || W.log !== !!log || W.span !== span) why = 'new'; else {
@@ -217,7 +224,9 @@
     var num = sv('text', { 'class': 'bd-ip-val', 'font-weight': 700, 'letter-spacing': -0.2 }, svg), unit = sv('text', { 'class': 'bd-ip-unit', fill: '#9ab0c0', 'font-weight': 500 }, svg), rate = sv('text', { 'class': 'bg-rate', fill: '#d5e0e8' }, svg), word = sv('text', { 'class': 'bg-word' }, svg);
     var ground = sv('rect', { fill: '#0a1118' }, svg), back = sv('g', { 'class': 'bg-back' }, svg), edges = sv('g', { 'stroke-width': 1 }, svg), line = sv('polyline', { 'class': 'bg-line', fill: 'none', stroke: '#f2f7fa', 'stroke-linejoin': 'round' }, svg), dot = sv('circle', { r: 2.4, stroke: '#05080b', 'stroke-width': 0.8 }, svg);
     var bar = sv('g', { 'class': 'bg-bar' }, svg), limLo = sv('text', { fill: '#8499a9' }, svg), limHi = sv('text', { fill: '#8499a9', 'text-anchor': 'end' }, svg), mark = sv('path', { 'class': 'bg-mark', fill: '#fff', stroke: '#05080b', 'stroke-width': 1 }, svg);
-    var mem = new Memory(), memLog = new Memory(), lim = new Limits(), limLog = new Limits(), lastT = null, epoch = null, startup = false, held = null, win = null, view = null, ease = null, keys = {}, shownRate = 0, rateAt = null, rateWall = -9, lineT = null, slot = '', slotAt = 0, st = {}, X = null, big = null, keep = {};
+    var mem = new Memory(), memLog = new Memory(), lim = new Limits(), limLog = new Limits(), lastT = null, epoch = null, startup = false, held = null, win = null, view = null, ease = null, keys = {}, shownRate = 0, rateAt = null, rateWall = -9, lineT = null, slot = '', slotAt = 0, st = {}, X = null, big = null, keep = {}, aim = 0, aimAt = -9;
+    /* the board is made again when the phone is turned or the window changes: the ten minutes behind go with it, in the plant's units. Another plant or start has another epoch, and update() drops them */
+    if (opt.from) { mem = opt.from.mem; memLog = opt.from.memLog; lim = opt.from.lim; limLog = opt.from.limLog; lastT = opt.from.lastT; epoch = opt.from.epoch; }
 
     /* sizes: the tile's own, asked for only when the board has given it others */
     function size() {
@@ -275,7 +284,8 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
 
       /* rate: at most every 2 s of plant time and once a second for the eye; comes at its threshold, goes at half of it */
       if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 1 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
-      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[z.q < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
+      if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
+      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.wide ? ' %' : ' % power');   // the steps of a startup name this figure
       var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);
@@ -319,6 +329,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     var last = null; root.addEventListener('click', function (e) { e.stopPropagation(); open(); }); root.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); } });
     return {
       el: root, update: function (p) { if (p && p.snap) last = p; update(p); }, reset: function () { epoch = undefined; }, destroy: function () { if (big) big.close(); },
+      memory: function () { return { mem: mem, memLog: memLog, lim: lim, limLog: limLog, lastT: lastT, epoch: epoch }; },
       texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: view, count: win && win.count, why: win && win.why, startup: startup, parts: mem.b.length, limits: Math.max(lim.h.length, limLog.h.length) }; }
     };
   }
@@ -338,7 +349,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     function draw(st, mem, t, F, z, w, n, u) {
       var o = st.o, f = st.f, parts = mem.last(t, HIST), lo = o.lo, hi = o.hi, sz = z ? NUM[z.c] : '#8499a9', hot = z && RANK[z.c] > 1; 
       parts.forEach(function (q) { lo = Math.min(lo, F(q.lo)); hi = Math.max(hi, F(q.hi)); }); var Y = function (v) { return b - (v - lo) / (hi - lo) * (b - a); }, k2 = [lo, hi, o.tl, o.al, o.nl, o.nh, o.ah, o.th, f.u, o.log].join(), L = st.lim ? st.lim.last(t, HIST, F, st.Z) : [{ from: 0, Z: st.Z }], lk = L.map(function (q) { return Math.round(q.from * 400); }).join();
-      put(num, 'text', n); put(num, 'fill', sz); put(unit, 'text', u); var ex = 14 + wide(num, 30) + 5; put(unit, 'x', n1(ex)); put(word, 'text', w); put(word, 'fill', hot ? sz : '#dfe7ec'); put(word, 'x', n1(ex + wide(unit, 14) + 14)); put(box, 'stroke', hot ? sz : '#34495a'); put(say, 'text', o.log ? SAY_LOW : g.say);
+      put(num, 'text', n); put(num, 'fill', sz); put(unit, 'text', u); var ex = 14 + wide(num, 30) + 5; put(unit, 'x', n1(ex)); put(word, 'text', w); put(word, 'fill', hot ? sz : '#dfe7ec'); put(word, 'x', n1(ex + wide(unit, 14) + 14)); put(box, 'stroke', hot ? sz : '#34495a'); put(say, 'text', o.log ? SAY_LOW : g.say); put(say, 'font-size', Math.min(13, 13 * (W - 28) / Math.max(1, wide(say, 13))).toFixed(2));
       if (k2 !== key || lk !== ago) bands(back, lines, L, x0, x1, a, b, Y); ago = lk;
       if (k2 !== key) {
         key = k2; trim(bar, 0); trim(names, 0); trim(scale, 0); var ls = [], lab = function (v) { return o.log ? amps(Math.pow(10, v), 0) + ' A' : show(v, f.d); };
@@ -364,8 +375,8 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
   function on() { var c = RD.BoardCards; return !!(c && c.state && c.state().on); }
   var old = RD.BoardComps && RD.BoardComps['Indicator Panel'], made = {}, D = RD.PwrBoardDriver;
   if (old && /[?&]board=cards(?=&|$)/.test(location.search || '')) {
-    RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, RD.BoardPhone && RD.BoardPhone.active() ? { size: 'phone' } : null) : old.build(cfg, env); } };
+    RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, { size: RD.BoardPhone && RD.BoardPhone.active() ? 'phone' : null, from: made[cfg.id] && made[cfg.id].memory() }) : old.build(cfg, env); } };
     var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) p.snap = s; return p; };
   }
-  RD.BoardGauges = { G: G, RED: RED, K_IR: K_IR, limits: limits, frame: frame, zones: zonesOf, zoneAt: zoneAt, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
+  RD.BoardGauges = { G: G, RED: RED, K_IR: K_IR, limits: limits, frame: frame, zones: zonesOf, zoneAt: zoneAt, aim: aimOf, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
 })();
