@@ -13917,8 +13917,9 @@
       place: 'bottom',
       title: 'The six readings to watch',
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
-        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. Each one draws the last three minutes under ' +
-        'the number. The number turns yellow at an alarm and red close to a trip.</p>'
+        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line shows the last three minutes. ' +
+        'Green is good, yellow is an alarm and red is a trip limit. ' +
+        'The bar at the bottom shows the whole range, with the trip limits at its ends. Words such as <b>58 to alarm</b> say how far it is to the next limit.</p>'
     },
     {
       cards: true,   /* the tab board's own stops: tourSteps() leaves them out where that board is not drawn */
@@ -13949,6 +13950,14 @@
       title: 'Trends & rewind',
       body: '<p>The chart draws the readings over time. <b>Rewind</b> takes the plant back to an ' +
         'earlier moment, so you can try again.</p>'
+    },
+    {
+      cards: true,
+      sel: '#cpClose-side',
+      place: 'left',
+      title: 'More room for the diagram',
+      body: '<p>The side panel, the chart and the alarm list each have a <b>Close</b> button. A button under the diagram opens each one again. ' +
+        'With the side panel closed, a walkthrough shows its step in a line at the diagram.</p>'
     },
     {
       sel: '#toolsCard',
@@ -14042,6 +14051,7 @@
 
   function openTour(i) {
     if (!$('tourRoot')) return;
+    if (RD.BoardPanels) ['side', 'chart', 'alarms'].forEach(RD.BoardPanels.open);   // a stop whose panel is closed was left out without a word
     tourIdx = Math.max(0, Math.min(tourSteps().length - 1, i || 0));
     tourOn = true;
     pauseSim('user');   /* the tour's last card says "Press Play when ready" — hold the clock, and leave it held (#818) */

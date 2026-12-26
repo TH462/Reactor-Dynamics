@@ -22,7 +22,23 @@ The board has three parts: a row of six readings across the top, the plant diagr
 | **Pressurizer level** | about 62 % | How full the pressurizer is |
 | **Steam gen. level** | 65 % | How much water the steam generator holds |
 
-The number turns yellow at an alarm and red close to a trip. A trip is an automatic shutdown. The colored strip under the number shows how far away both are.
+Each reading is a gauge. The same four colors are used in every part of it.
+
+| Color | Meaning |
+|---|---|
+| Bright green | Best |
+| Dull green | Acceptable |
+| Yellow | An alarm |
+| Red | A trip limit. A trip is an automatic shutdown |
+
+- **The number** is the reading now, in the color of its zone.
+- **The line** shows the last three minutes. The colored bands behind it are the zones. A line that climbs toward the yellow band shows how soon the alarm will come. When a limit changes, the older part of the line keeps the bands it was drawn on.
+- **The bar** at the bottom shows the whole range, and a small arrow marks the reading. The numbers at its ends are the trip limits. For **Primary pressure** they are 1775 psi (12.24 MPa) and 2350 psi (16.20 MPa).
+- **The words** beside the number say how far it is to the next limit, in the unit of the reading. **58 to alarm** on **Primary pressure** means 58 psi (0.40 MPa) more or less and an alarm comes. In the yellow zone they say **to trip**.
+
+Two red zones are not trips. **Subcooling** is red at 0 °F (0 °C), where the water boils. **Pressurizer level** is red below 12 %, where the level is too low. **Coolant temp** has no trip limit, so it has no red zone.
+
+Click a gauge to see it large, with every limit written beside it.
 
 ### 2.1.2 The control panel
 
@@ -77,6 +93,18 @@ Every other control acts on the first press. That includes the relief valve, its
 If putting a blocked trip back in service would trip the reactor at once, its button reads **RELEASE?**, then **CONFIRM**.
 
 The plant can also refuse. The control stays where it was and a message says why.
+
+### 2.1.6 More room for the diagram
+
+The side panel, the chart and the alarm list each have a **Close** button. What you close gets a button in the bar under the diagram: **Instructor**, **Chart** or **Alarms**. Press it to open that part again. The board remembers what you closed.
+
+- **Side panel closed.** The clock, the speeds and **Main Menu** move into the bar. The alarm list moves beside the diagram, and the chart gets the whole width.
+- **All three closed.** The diagram is at its largest.
+- **An alarm while the list is closed.** The list does not open by itself. The **Alarms** button shows how many alarms there are and names the newest. It is yellow, or red when one of them is critical.
+
+If you close the side panel during a walkthrough, a step line takes its place. It says what to do now and which check is still open, and it has the **Rewind step** and **Continue** buttons. Its left edge is yellow while there is something to do, green when the step is done and red when the reactor has tripped.
+
+A phone has no **Close** buttons. Its three parts open from the bottom of the screen.
 
 ## 2.2 Rods and SCRAM
 <!-- was 03 §3.0 -->
