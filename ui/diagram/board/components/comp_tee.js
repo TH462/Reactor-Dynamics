@@ -87,10 +87,10 @@
           fluid: { bore: '#000000', flow: '#000000' }, flow: true, dir: L.way === 'in' ? -1 : 1, speed: st.speed });
         L.b = L.g.childNodes[1]; L.f = L.g.childNodes[2];
         L.c = c;
-        L.b.setAttribute('points', c.join(',') + ' ' + (p[0] + L.v[0]) + ',' + (p[1] + L.v[1]));   // a px past its wall: no wall shows through the seam
+        L.b.setAttribute('points', env.StdPipe.pointsAttr([c, [p[0] + L.v[0], p[1] + L.v[1]]]));   // a px past its wall: no wall shows through the seam
         bores.push(L.b); marks.push(L.f);
         var rings = K.wallStrokes(L.bore, wt(L.bore)), rr = K.wallStrokes(run.bore, wt(run.bore));
-        if (L.id !== 'b') rings.forEach(function (q, i) { if (q[1] > 0) walls[i].push(h('polyline', { points: (L.id === 'a' ? run.p : c).join(',') + ' ' + p.join(','), fill: 'none', stroke: q[0], strokeWidth: q[1], strokeLinejoin: 'bevel', 'data-role': 'tee-wall' })); });
+        if (L.id !== 'b') rings.forEach(function (q, i) { if (q[1] > 0) walls[i].push(h('polyline', { points: env.StdPipe.pointsAttr([L.id === 'a' ? run.p : c, p]), fill: 'none', stroke: q[0], strokeWidth: q[1], strokeLinejoin: 'bevel', 'data-role': 'tee-wall' })); });
         if (L.id === 'c' || L.id === 'd') {   // a branch: x along it from the centre, y across it
           var at = function (x, y) { return (c[0] + L.v[0] * x - L.v[1] * y).toFixed(2) + ',' + (c[1] + L.v[1] * x + L.v[0] * y).toFixed(2); };
           // the corner between the two pipes, rounded on every line of the wall and on the water: one radius growing inward

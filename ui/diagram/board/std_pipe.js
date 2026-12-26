@@ -973,7 +973,17 @@
       return [p[0] + (n1[0] + n2[0]) / m * o, p[1] + (n1[1] + n2[1]) / m * o];
     });
   }
-  function str(pts) { return pts.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' '); }
+  /* EVERY `points` ON THE BOARD GOES THROUGH HERE: A STRAIGHT LINE IS WRITTEN WITH ITS MIDDLE POINT TOO (owner, 2026-12-26, Safari 27.2:
+   * "I am getting a lot of strobing /flashing on most of the pipes. seems to go away when time warping. comes back at 1x."). WebKit
+   * strokes a polyline of exactly two points by a short cut that can lose the stroke's own colour when only part of the page is
+   * redrawn: the pipe's water then shows the steel's or the sheen's gray for a frame or more. MEASURED, WebKit 26.5, 1863x998, real
+   * frames at 25 a second: 45 to 60 of 100 frames gray at 1x, 0 with a third point, 0 in Chromium. The page's own colours never
+   * changed. A still board in Chromium differs by at most 15 steps of 255, on 2,484 edge pixels. Gate: verify_pipe_flicker.js. */
+  function pointsAttr(pts, dp) {
+    var q = pts.length === 2 ? [pts[0], [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2], pts[1]] : pts;
+    return q.map(function (p) { return dp == null ? p[0] + ',' + p[1] : p[0].toFixed(dp) + ',' + p[1].toFixed(dp); }).join(' ');
+  }
+  function str(pts) { return pointsAttr(pts, 2); }
   function put(el, k, val) { val = String(val); if (el['__' + k] !== val) { el['__' + k] = val; el.setAttribute(k, val); } }
   function svgEl(tag, parent) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); e.setAttribute('fill', 'none'); parent.appendChild(e); return e; }
 
@@ -1012,11 +1022,12 @@
     var n = 0, still0 = (parseFloat(el.getAttribute('data-dash-dir')) < 0 ? 100 : -100) * (parseFloat(el.getAttribute('data-dash-w')) || 0);
     // the line laid in a slow wave, fixed to world position like the marks, so a wisp curls along it and crosses a joint whole
     function wavePts(pts, rw, at, side) {
-      var out = [], s = at, i, q, sd = side || sideOf(pts);
+      var out = [], s0 = at, s = at, i, q, sd = side || sideOf(pts);
       function put1(p, nx, ny) { var o = sd * (rw.o + rw.wave[0] * Math.sin((s + still0) / rw.wave[1] * 2 * Math.PI + rw.wave[2])); out.push([p[0] + nx * o, p[1] + ny * o]); }
       for (i = 1; i < pts.length; i++) {
         var a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.max(1, Math.round(l / 5)), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
-        for (q = i > 1 ? 1 : 0; q <= m; q++) { put1([a[0] + (b[0] - a[0]) * q / m, a[1] + (b[1] - a[1]) * q / m], nx, ny); if (q < m) s += l / m; }
+        for (q = i > 1 ? 1 : 0; q <= m; q++) { s = s0 + l * q / m; put1([a[0] + (b[0] - a[0]) * q / m, a[1] + (b[1] - a[1]) * q / m], nx, ny); }   // s: the point's own place along the line (it ran one step late after every point)
+        s0 += l;
       }
       return out;
     }
@@ -1090,7 +1101,7 @@
     for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     var shift = j.atEnd ? j.len + (gap || 0) : -len - (gap || 0);
     function at(P, t) { var off = (back ? 1 : -1) * P * t + shift; return ((((back ? off : -off) / P) % 1 + 1) % 1).toFixed(6); }
-    el.setAttribute('points', pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '));
+    el.setAttribute('points', pointsAttr(pts));
     el.setAttribute('data-dash-t', at(DASH_PERIOD, j.t));
     el.setAttribute('data-dash-w', at(100, j.w || 0));
     el.setAttribute('data-dash-side', String((j.side || 0) * (mirrored ? -1 : 1)));
@@ -1207,7 +1218,7 @@
         var cyc = DASH_CYCLE_S / (o.speed || 1);
         var ph = dashPhase(ptArray(o), o.dir == null ? 1 : o.dir, cyc, o.phaseX, o.phaseY);
         return h('polyline', {
-          key: 'flow', points: ph.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '),
+          key: 'flow', points: pointsAttr(ph.pts),
           fill: 'none', stroke: fl.flow,
           strokeWidth: Math.max(2, d * 0.42), strokeLinecap: 'round', strokeLinejoin: 'bevel',
           strokeDasharray: '10 15', strokeDashoffset: ph.offset,
@@ -1376,6 +1387,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); maybeLeavePaint(); }
-  window.StdPipe = { dress: dress, streakPath: streakPath, STREAK: STREAK, AHEAD: AHEAD, LANES: LANES, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
+  window.StdPipe = { pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, STREAK: STREAK, AHEAD: AHEAD, LANES: LANES, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
     _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();
