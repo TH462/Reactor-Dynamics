@@ -1,7 +1,7 @@
 /* run_ckl_phone_line_c.js -- THE SAME PLAYER TYPES A NUMBER WRONG, ONCE, IN EACH WALKTHROUGH (2026-12-24): a digit missing, a digit too many, or the number of the step before. The board takes it, the
  * player looks at the line again a moment later, and the line has to send the player back to the box soon enough to finish. MEASURED before: Raise Power with LOAD 12, 20, 40 or 60 for 15, 30, 50 or 75
  * waited for an OUTPUT that never came and tripped 37 to 98 plant-minutes on; 98 for 100 never finished; Lower Power with BORON 920 for 680 tripped after 64.
- * Red by injection, each ride: the action counts any number as typed (or the check does), which is the old form. Shutdown, Pressure Control, Heatup and Cooldown have one action for the box and a check on the number itself:
+ * Red by injection, each ride: the action counts any number as typed (or the check does), which is the old form. Shutdown has no box to type in (2026-12-26). Pressure Control, Heatup and Cooldown have one action for the box and a check on the number itself:
  * there the injection takes the action off the card.
  *   node test/run_ckl_phone_line_c.js [--only=pwr_raise_power] [--times] */
 var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, pass = 0, fail = 0, A = process.argv, ONLY = (A.filter(function (a) { return /^--only=/.test(a); })[0] || '').slice(7);
@@ -25,7 +25,6 @@ var RIDES = [
   ['pwr_startup', 'hot_zero_power', 0, 200, [T(2, 'Boron', 920, 92), T(13, 'Main feed', 50, 5), T(15, 'Load', 10, 1)], any('pwr_startup', 15, 'Type 10 in Load')],
   ['pwr_heatup', 'cold_shutdown', 0, 700, [T(13, 'Pressure setting', 2235, 223)], none('pwr_heatup', 13, 'Type 2235 in Pressure setting')],
   ['pwr_cooldown', 'hot_zero_power', 0, 700, [T(1, 'Boron', 938, 93), T(2, 'Pressure setting', 1900, 190), T(9, 'Cooler flow', 7, 70), T(11, 'Cooler flow', 11, 1)], none('pwr_cooldown', 1, 'Type 938 in Boron')],
-  ['pwr_shutdown', 'full_power_fresh', 0, 60, [T(2, 'Load', 0, 10)], none('pwr_shutdown', 2, 'Type 0 in Load')],
   ['pwr_pressure_control', 'hot_full_power', 0, 60, [T(5, 'Pressure setting', 2180, 218, 10), T(6, 'Pressure setting', 2235, 22350)], none('pwr_pressure_control', 5, 'Type 2180 in Pressure setting')],
   ['pwr_sg_level', '50_percent', 0, 40, [T(1, 'Main feed', 500, 50, 10), T(2, 'Main feed', 450, 4500, 10), T(3, 'Main feed', 550, 55, 10), T(4, 'Load', 60, 6), T(6, 'Load', 50, 5)], any('pwr_sg_level', 1, 'Type 500 in Feed by hand')]];
 RIDES.forEach(function (r) {

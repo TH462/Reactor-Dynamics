@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-26-develop-g (lane/v112learn: "More information")
+## Session log — 2026-12-26-develop-j (lane/v112learn: "More information")
 
 **The background of the 75 short steps is one story, in `RD.CKL_LEARN`, under the Continue row; waits stand in `RD.CKL_TAKES`.** Traps:
 - **A route part's parent process loads no page scripts**, only its rides do: a check on step data in `report()` threw. An empty table would have passed every ride, so the loader throws and the check also proves that a wrong time is noticed.
@@ -37,6 +37,35 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **"Open at first" turned every test that clicked to open into one that closed.** Five browser files.
 - **The row's sticky rule stays**: with the actions and checks alone, MEASURED on each part's own start at 1366x768, 52 of 74 steps are longer than the panel. On the phone the card's row scrolls and the step line keeps its Continue.
 - Open: with an alarm lit, the Instructor column keeps room for "Needs attention" and the step's box shrinks to about 140 px at 1366x768 with about 200 px empty under it (seen at Startup 8).
+
+## Session log — 2026-12-26-develop-i (lane/v112msgs merged into the decay heat)
+
+- **A turbine trip sets Load to 0, and Shutdown Part 2 has two steps.** Ridden on the merged plant: seeds 42, 7 and 123 from the menu, four mistake routes, and Shutdown Parts 1 to 2 on three seeds (Part 3 on seed 42). Load reads 0 at the scram and stays there into Part 3.
+- **"About 2 % of full power" was only true after a long run.** Decay heat in the two steps: 2.45 to 2.09 % after Shutdown Part 1 from full power, but 0.56 to 0.36 % from the menu (a plant that ran at 10 %; 0.60 % before the scram). Step 1 says so now; step 2 no longer repeats the number.
+- Steam pressure is 1023 to 1025 psia (7.05 to 7.07 MPa) when step 2 completes, steam dump 4 to 10 % open, step 2 takes 1.0 plant-min from the menu and 1.75 on the chain, with one minute of reading in it. Cooldown Rate High lit on none of the ten rides; the step says some shutdowns do not raise it.
+- **Saves from the three-step form** (made on 160deb50, at 10 and 100 MW, before the scram, on "Type 0 in Load", before and after AUTO): all eight open on the right step, Load goes to 0 within a second, all complete.
+- **LATCH 5 s after a full power scram still trips again**, on high steam generator level 108 s later, with no load at all; at 120 s and 600 s it holds for 30 minutes. Same on the lane before the merge.
+- **Stale since 9ffed364, on the lane too**: `run_pwr2_kernel` asked for the load reference to climb while the turbine is tripped (55 of 56), and `run_manual_controls` still counted the Load step (1141, is 1133).
+- The LATCH refusal after a reactor trip says what loading would do. Only when the reactor trip stands alone: with two or three causes the message passed 320 characters.
+
+## Session log — 2026-12-26-develop-h (lane/small: six leftovers)
+
+- **#563 item 7: the volume table's hot end.** The grid stopped at x = 2.6 (3,980 kJ/kg at 2466 psia / 17 MPa); 20 lines now run to x = 10. 17 MPa, 4000 / 4200 kJ/kg: 37.34 / 37.34 -> 36.12 / 33.35 kg/m3 (direct 36.08 / 33.32). 1.5 million states below x = 2.6: none differ. Blackout with aux feed failed, full stack: identical to 8,100 s, then 2324.2 -> 2319.4 psia (16.02 -> 15.99 MPa) at 9,000 s. Fuel damage with no cooling at all (the Shut Down lesson's 4 hours and 40 minutes), seeds 42 / 7 / 123: 278.5 / 278.5 / 279 -> 275 / 279 / 279 min. Seeds 1 to 5 give 278.5 to 279.5, so seed 42 is the outlier: the words stand and `run_lesson` rides seed 7 inside its old under-5-minute band.
+- **#563 item 10 no longer reproduces.** Loss of feed + aux feed failed: dry at about 2,300 s, SG STEAM FLOW 0.3 to 0.5 % (was 117 %). With a failure to scram: 0.1 % (was 28 %). Pressure falls to 15 and 3 psia (0.10 and 0.02 MPa), not up.
+- **#568 item 4: interlock refusals.** `EN.blocked(engine text, learning, industry)`; the engine text stays in `.message` for engine-direct gates. What to do comes first and the reason second: the Scanner line shows about 105 characters at 1366 x 768 and the toast is gone in 5 s, so the instruction must end inside 105 (longest 100). 29 cases pressed through the service in both registers (`run_pwr2_kernel` group R, 51 -> 55, 5 mutations caught), and a scan reddens on a new `BLOCKED` throw without the player's words. Gates that waited for a throw now read `type: 'blocked'`: board, checklist, routes, feedwater isolation, lesson, phone line, coach. Unchanged: the `REFUSED` registry and malformed payloads still carry `pwr2_shell:` text; neither is an interlock.
+- **`run_pwr2_simplified` was red on rc3 before this work** (all three parts, 115 of 116): since 11ed6490 a held WITHDRAW waits out a rod stop, and the check still expected the hold itself to be refused. lane/rc2 re-formed the check on every engine step; its tap now expects the new refusal text.
+- **#840 F8: SI is selectable on the PWR board** (Settings, Units; since #238), so these were defects, not a declaration. Charging, letdown and seal injection rows, the event log's flows, the LETDOWN checklist reading and the refusal sentence now convert: 40 gpm = 9 m3/h, 440 psi = 3.03 MPa, 554 °F = 290 °C. `verify_coach_ui` 21 -> 23, both new checks red with the conversion removed. CLAUDE.md said the toggle was off; corrected.
+- **#842 second half: declared, no plant change.** Ginna blocks this trip by itself below P-7 (TS Bases B 3.3.1, ML20339A221). Ours leaves it to the operator. A player in Hot Standby does reach it: heaters off with full spray 173 s, spray valve stuck open 199 s, pressure setpoint 1700 psig 68 s, each at about 1767 psia (12.18 MPa), 0 % power. With both blocks on, 1168 psia (8.05 MPa) at 1,800 s and no trip.
+- **#905: `start_follow` on PWR2 engages the default lineup.** Before, no channel was engaged and the aux feed valve stood at 100 % under an AUTO lamp; `start_checklist` read 0 % at power. All 9 procedures now match (`run_m6` 120 -> 121; all 9 differ with the fix removed). RBMK and BWR untouched.
+- **#923: COOLDOWN RATE.** The channel wanders within 3.98 °F/hr (2.2 °C/hr) on a steady plant (full power, 50 %, Hot Standby, on RHR; 1x and 60x, seed 4242), so the readout shows 0 below 4. Not blanked off RHR: the power walkthroughs read it. The alarms and the walkthrough grade the channel, not the text. `run_pwr2_board` 238 -> 239, red without the band.
+- **The atmospheric dump valve's text gave 1040 psig as 7.17 MPa**, the figure for 1040 psia. Five places now read 7.27 MPa absolute, which is what the board shows in SI.
+
+## Session log — 2026-12-26-develop-g (lane/answers: #829, #876)
+
+- **#829: P-4 is the breakers, not the trip latch.** `tripBreakersShut` in `pwr2_shell.js` refuses the safety injection reset while a failure to scram holds the breakers shut and a bank is out. WTSM 12.3.2.3 (ML11223A310): the reset needs "the P4 contact being closed by the reactor trip". Declared: with both banks in, the crew has opened the breakers locally (Ginna's procedures, ML023390115 step 25, "Dispatch AO to locally open reactor trip breakers"); the board has no such control.
+- **Two other readers still take the latch for open breakers** and were left: the turbine trip on a reactor trip (`pwr2_engine.js`, WAT 05: it "comes from the P-4 contact") and the low-Tavg feedwater isolation with its aux feed start (`pwr2_protection.js`, `fwi_lo_tavg`), whose refusal text also says the breakers are open.
+- **#876: the atmospheric dump valve is sized by measurement (owner, 2026-12-26); no plant change yet.** Swept 4 to 12 % of rated steam. The cooldown without the condenser decides it: with the pump running, 5 % stalls at 378 °F (192 °C) and 7 % at 352 °F (178 °C), above the 350 °F (176.7 °C) entry to shutdown cooling. 9 % arrives in 2 h 51 min, and still in 3 h 53 min with a tenth of its capacity gone. It is the smallest whole percent that does; the 4 hours and the 10 % are choices, not sourced. Ten percent is the real plant's pair scaled by power.
+- **A service that is not `running` ticks forever at time 0.** Two ad-hoc rides spun for minutes; `measure_stack.js` sets `svc.running = true`.
 
 ## Session log — 2026-12-26-develop-f
 
@@ -49,7 +78,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **A second blind injection was luck, not this change** (`run_ckl_phone_line_b`, Startup 10 without its latch): it leaned on a noisy count crossing 6, and seed 123 was already blind before. Healthy reads 3 on five seeds, broken 5 to 25; it asks for more than 4 now.
 - Fixtures that heated the cold plant without typing HX SPLIT 0, or pinned HX SPLIT at 0, were stale: `run_checklist_pwr2` 2i and #739, `run_pwr2_engine` Mode 4. The 24 h Mode 5 ride stands within 0.3 °F (0.2 °C) now; it warmed before.
 - **Startup 12 on a chained plant lights Condenser Hotwell Level High** (58.46 % against 58.33; 56.7 before): decay heat makes steam all through the start, and the dump condenses it. The plant is right; the step names it.
-- Open: `run_usage_page` is red on the base commit too (`rod_speed` has no plain name).
+- **Two step numbers moved with it, found on the merged tree**: Startup 12's wait to 1.0 % is 23.3 to 25.2 plant-min on a plant brought up from cold (five seeds; 21.6 from the menu), so the step says 20 to 25; an hour's wait in Cooldown 8 takes the level from 27 to 56 %, was 50.
 - `RD.CKL_HL` names lines by letter: removing a `do` line shifts every letter after it.
 
 ## Session log — 2026-12-26-develop-e (lane/v112steps: the walkthroughs on the running new board)

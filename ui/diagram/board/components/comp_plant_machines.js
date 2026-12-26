@@ -103,8 +103,8 @@
 
   RD.BoardComps['AFW Pumps'] = { build: function (cfg, env) {
     var T = shop(cfg, env), h = T.h, id = '~ptmrqtdx1sos', x0 = cfg.ports[0].off, cy = 30, R = 9, kids = [], wheels = [];
-    var set = [{ x: x0 + 5, m: 1 }, { x: x0 + 29, m: -1 }];   // shaft centres; the outlet leaves each casing on its left (m 1) or right
-    kids.push(T.run(id, [[x0, 0], [x0, cy]], 4), T.run(id, [[x0 + 1.9, 9], [set[1].x + 5, 9], [set[1].x + 5, cy]], 4, 10.9));
+    var set = [{ x: x0 + 6, m: 1 }, { x: x0 + 29, m: -1 }];   // shaft centres; the outlet leaves each casing on its left (m 1) or right
+    kids.push(T.run(id, [[x0, 0], [x0, cy - 11]], 4), T.run(id, [[x0 + 1.9, 9], [set[1].x + 6, 9], [set[1].x + 6, cy - 11]], 4, 10.9));
     var X = x0 - 26; function on(kid) { return h('g', { transform: 'translate(' + X + ' 0)' }, kid); }
     kids.push(on([T.box(0, 43, 40, 4, PLATE, 0.8), T.box(48, 43, 40, 4, PLATE, 0.8)]));   // each set on its own base
     // the motor: finned frame, end bells, terminal box, feet
@@ -116,12 +116,14 @@
     set.forEach(function (q) {
       var vanes = [0, 72, 144, 216, 288].map(function (a) { return h('path', { d: 'M0,-1.6 C-2.6,-3 -4.4,-4.4 -5,-6 C-2.6,-6.6 -0.4,-5.4 1.2,-2 Z', transform: 'rotate(' + a + ')' }); });
       var wheel = h('g', { 'class': 'pm-wheel', fill: '#7d92a0', style: { transformBox: 'view-box', transformOrigin: '0 0' } }, vanes);
-      var fluid = h('circle', { cx: q.x, cy: cy, r: R - 1, fill: '#2a6fb8', stroke: EDGE, strokeWidth: 0.8 });
-      kids.push(h('circle', { cx: q.x, cy: cy, r: R + 1.6, fill: '#4a5e6c', stroke: HI, strokeWidth: 0.9 }), T.box(q.x - 5, 39, 10, 4.5, '#4a5e6c'), fluid,
+      // one piece from the wheel to the flange: the outlet, 6 px beside the shaft, leaves along the casing's edge (as comp_pump.js)
+      var body = function (r, hw) { var i = 6 - hw, m = q.m; return 'M' + (q.x - m * r) + ',' + (cy - 12) + ' V' + cy + ' A' + r + ' ' + r + ' 0 1 ' + (m > 0 ? 0 : 1) + ' ' + (q.x - m * i) + ',' + (cy - Math.sqrt(r * r - i * i)).toFixed(2) + ' V' + (cy - 12); };
+      var fluid = h('path', { d: body(R - 1, 2), fill: '#2a6fb8', stroke: EDGE, strokeWidth: 0.8 });
+      kids.push(h('path', { d: body(R + 1.6, 4.4) + ' Z', fill: '#4a5e6c', stroke: HI, strokeWidth: 0.9, strokeLinejoin: 'round' }), T.box(q.x - 5, 39, 10, 4.5, '#4a5e6c'), fluid,
         h('g', { transform: 'translate(' + q.x + ' ' + cy + ') scale(' + q.m + ' 1)' }, wheel), h('circle', { cx: q.x, cy: cy, r: 1.9, fill: '#c4d3dc', stroke: EDGE, strokeWidth: 0.7 }));
       wheels.push({ el: wheel, fluid: fluid, on: null });
     });
-    kids.push(T.flange(x0, 0, 4), T.flange(x0, cy - 12, 4), T.flange(set[1].x + 5, cy - 12, 4));
+    kids.push(T.flange(x0, 0, 4), T.flange(x0, cy - 12, 4), T.flange(set[1].x + 6, cy - 12, 4));
     kids.push(T.box(X + 40, 46, 8, 5, DARK), T.panel(0, 50, T.W, T.H - 50));
     return T.done(kids, [T.title(8, 53)], function (p) {
       var c = T.S.phaseTempColor('water', p.temp == null ? 40 : p.temp).bore;

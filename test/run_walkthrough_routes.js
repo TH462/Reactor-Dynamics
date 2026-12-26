@@ -717,8 +717,8 @@ var ROUTES = {
     ],
   },
   pwr_shutdown: {
-    /* #880: the typical player reads each card before acting -- a minute on step 2 (LOAD 0 since #880, the scram's step
-     * before). On the old card (LOAD 0, then the scram) that minute lifted an SG safety valve: MEASURED, low_power seed 42,
+    /* #880: the typical player reads each card before acting -- a minute on step 2 (LOAD 0 until
+     * 2026-12-26, the dump now). On the old card (LOAD 0, then the scram) that minute lifted an SG safety valve: MEASURED, low_power seed 42,
      * steam 986 -> 1090 psig, the safety open from 47 s after LOAD 0 to 8 s after a scram at 60 s; a scram inside ~45 s
      * lifted nothing. `no_lift` grades every route. */
     no_lift: true,
@@ -736,9 +736,9 @@ var ROUTES = {
         { action: 'set_load_target', mwe: 0 }, { action: 'scram' }] } },
       { id: 'double_scram', kind: 'double press', at: 'cmd:scram', set: { repeat: 2 } },
       { id: 'rewind_mid_dumps', kind: 'rewind mid-step', at: 'cmd:set_steam_dump', set: { rewind_after: 30 } },
-      // Step 3's row grades the dump MODE since 2026-09-24 (owner ruling "Grade the mode"): the
+      // Step 2's row grades the dump MODE since 2026-09-24 (owner ruling "Grade the mode"): the
       // step must WAIT for the AUTO press, not tick on the lamp. A player who reads for two
-      // plant-minutes before pressing: step 3 held unmet (TAVG) until the press, then completes.
+      // plant-minutes before pressing: step 2 held unmet (TAVG) until the press, then completes.
       { id: 'dump_auto_late', kind: 'press late', at: 'cmd:set_steam_dump', set: { delay_s: 120 } },
     ],
   },
@@ -1531,7 +1531,7 @@ var MUTATIONS = [
   /* shutdown 3 has no alarm line: no route lights Cooldown Rate High, MEASURED 2026-12-24 on typical, dump_auto_late and chain down, 8 seeds each. The note behind More still names it. */
   { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
     why: 'pwr_shutdown as it was before #880 (Load 0, then the scram a minute\'s read later): an SG safety valve lifts',
-    mutate: function (P) { var a = P.steps[0], b = P.steps[1]; P.steps[0] = b; P.steps[1] = a; } },
+    mutate: function (P) { P.steps.unshift({ text: 'Load to 0', control: 'Turbine Load', target: 'Load reads 0', cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false, accs: [{ p: 'load_target_mwe', op: '<', v: 0.5, label: 'Load reads 0' }] }); } },
   /* raise_old_settle_band RETIRED 2026-12-14-develop-l (premise gone, MEASURED): on the ΔREF card its route completes without the line (see TUNING_LOG develop-l) */
   /* RETIRED 2026-09-28: `cooldown_until_flat` (cooldown 4 as a stair read "until flat"). The card has no
    * stair to read any more -- one typed target (the automatic ramp) -- so there is no old wording to
@@ -1910,8 +1910,11 @@ function runJob(legId, routeId, mutId, ctx) {
     if (c && c.action === 'scram') scramSent = true;
     /* LOW-3 (critic 2026-12-20): the watchdog latency is timed from the route's OWN heater-OFF command (plant-s on the service clock), not from broadcasts */
     if (c && c.action === 'set_heater' && c.power_pct === 0 && !Object.keys(WD.raised).length) WD.offAt = svc.simTime;
-    try { return svc.handleCommand(c); }
-    catch (e) {
+    try {
+      var ans = svc.handleCommand(c);
+      if (ans && ans.type === 'blocked' && ans.code === 'INTERLOCK' && !ans.reason) throw new Error(ans.message);   /* the plant's own refusal (#568 item 4): recorded like the throw it was */
+      return ans;
+    } catch (e) {
       var msg = String((e && e.message) || e).slice(0, 60);
       if (cur >= 0 && out[cur]) (out[cur].errs = out[cur].errs || []).push((c && c.action) + ': ' + msg);
       return { type: 'error', message: msg };

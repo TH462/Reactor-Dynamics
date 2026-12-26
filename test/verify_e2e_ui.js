@@ -651,8 +651,8 @@ async function testBlockedRodRefusalWording(page) {
     return { type: res && res.type, scan: p ? p.innerText.replace(/\s+/g, ' ') : '', toast: t ? t.textContent : '' };
   });
   var bad = r.type !== 'blocked' || !/Blocked/.test(r.scan) || /Command error/.test(r.scan) ||
-    !/Rods can't move: the reactor trip is latched/.test(r.scan) || /sourced|ML\d{8}/.test(r.scan + r.toast) ||
-    !/Rods can't move/.test(r.toast);
+    !/Press SCRAM once it reads PRESS TO RESET.*The rods cannot move: after a reactor trip/.test(r.scan) || /sourced|ML\d{8}/.test(r.scan + r.toast) ||
+    !/The rods cannot move/.test(r.toast);
   if (bad) {
     console.error('FAIL: a latched-trip rod refusal must draw as a Blocked line in plain words, on the Scanner AND the toast (#818): ' + JSON.stringify(r).slice(0, 400));
     process.exitCode = 1;

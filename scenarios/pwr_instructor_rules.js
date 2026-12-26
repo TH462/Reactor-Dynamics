@@ -20,7 +20,7 @@
   /* what tripped the turbine is still there. LATCH's own message names it; these are the ones the engine can name. No control on the board starts the circulating water
    * or a failed feed pump again: only Clear on the Inject Failure tab does, and that tab is hidden while a walkthrough runs. */
   var LATCH_REFUSED = { hold_s: 5, any: [[{ op: 'refused', action: 'latch_turbine', did: 1 }, { r: 'TURBINE_TRIP', op: '>', v: 0 }]], say: W('LATCH was refused.'), why: W('What tripped the turbine is still there.'),
-    next: 'Press LATCH again and read the message on the screen.\nIf it names the steam generator level, press RESTORE under Main feed on the Secondary tab, then LATCH.\nIf it names the main steam isolation valve, open that valve, then press LATCH.\n' +
+    next: 'Press LATCH again and read the message on the screen.\nIf it names the steam generator level, press RESTORE under Main feed on the Secondary tab, then LATCH.\nIf it names the main steam valve, open that valve, then press LATCH.\n' +
       'If it names the condenser or the main feed pumps, nothing on the board brings them back. Press End walkthrough, press Clear beside the failure on the Inject Failure tab, and start the walkthrough again.' };
   /* under 8 % power both startup trips are armed again by themselves, and the reactor then trips on the way up. MEASURED 2026-12-23, Raise Power step 2, seed 123: after LATCH and LOAD 10
    * the power dipped to 7.6 % when OUTPUT already read 8 MW, and with nothing said the reactor tripped on IR HIGH FLUX in step 5. So this is a rule of its own, not the end of the

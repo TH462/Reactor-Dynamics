@@ -135,16 +135,26 @@ A phone and a small window have less room, so some names are shorter there. This
 
 | In this manual | Short name |
 |---|---|
-| **Coolant temp**, **Primary pressure**, **Steam gen. level** on the gauges of a phone | Coolant, Pressure, Steam gen. |
+| **Reactor power**, **Coolant temp**, **Subcooling** on the gauges of a phone | Power, Coolant, Subcool |
+| **Primary pressure**, **Pressurizer level**, **Steam gen. level** on the gauges of a phone | Pressure, Pressurizer, Steam gen. |
+| **Primary pressure**, **Pressurizer level**, **SG level** in the tabs | Pressure, Pzr level, Level |
+| **Hot leg**, **Cold leg** | Hot, Cold |
+| **Coolant flow**, **Seal water** | Flow, Seals |
+| **Charging**, **Injection** | Charge, Inject |
+| **Steam flow**, **Feed flow** | Steam, Feed |
 | **Auxiliary feed** | Aux. feed |
+| **Steam temperature** | Steam temp |
 | **Main steam valve** | Steam valve |
+| **Steam to the turbine**, **Governor** | Steam to turbine, Gov. |
+| **Control rods** on the diagram | Rods |
 | **Source range**, **Startup rate** | Source, Startup |
 | **Core temperature rise** | Core temp rise |
-| **Cooldown system (RHR)** | Cooldown (RHR) |
 | **Rod drive power** | Rod power |
-| **Coolant flow**, **Seal water** | Flow, Seals |
+| **Cooldown system (RHR)** | Cooldown (RHR) |
 | **Relief valve**, **Relief pipe**, **Relief tank**, **Safety valves** | Relief, Pipe, Tank, Safety |
-| **Water left**, **Pump pressure**, **Governor** | Left, Pump, Gov. |
+| **Water left**, **Pressure**, **Pump pressure** | Left, Press., Pump |
+| **ECCS tank** | ECCS |
+| **Volume control** on a phone | Volume tank |
 | **Containment spray** | Building spray |
 
 ## 2.2 Rods and SCRAM
@@ -538,9 +548,10 @@ If **Injection** is small, the pumps are not broken. The pressure is high.
 **Stopping it.** Stop only when **Subcooling** has recovered and the pressurizer level is steady. A high level alone is not a reason.
 
 1. Wait 60 seconds from the start. Before that, **STOP** is refused and a message counts the seconds.
-2. Press **STOP** once. It stops the pumps even if the pressure is still low.
-3. The word beside **Safety injection** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
-4. After you reset the trip, press **AUTO**.
+2. If the rods did not drop when the reactor tripped, put them in first (section 2.2.8). The reactor trip breakers are still closed, and **STOP** is refused until both banks read 0.
+3. Press **STOP** once. It stops the pumps even if the pressure is still low.
+4. The word beside **Safety injection** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
+5. After you reset the trip, press **AUTO**.
 
 ### 2.7.2 Accumulator
 <!-- was 03 §11.1 -->

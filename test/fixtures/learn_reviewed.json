@@ -72,6 +72,12 @@
   "pwr_lower_power-5": [
    "From full load that would be a sudden drop of more than 30 °F."
   ],
+  "pwr_shutdown-1": [
+   "So its steam valves shut (it trips), and Load falls to 0 with them."
+  ],
+  "pwr_shutdown-2": [
+   "After a long run at full power it is about 2 % of that power at first, after a short run less, and it fades over hours and days."
+  ],
   "pwr_cooldown-2": [
    "The plant lets you block them only below 1972 psi."
   ],
@@ -264,9 +270,6 @@
    "Output below 5 MW"
   ],
   "pwr_shutdown-2": [
-   "Type 0 in Load"
-  ],
-  "pwr_shutdown-3": [
    "Press AUTO under Steam dump"
   ],
   "pwr_cooldown-2": [

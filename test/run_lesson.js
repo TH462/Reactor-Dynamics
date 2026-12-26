@@ -219,7 +219,7 @@ ck('refused: a short line, the plant\'s reason apart, kept on letting go of the 
     if (id === 'nocool' && ph === 'ask' && !S.low) { if (a.L.r.sg < 44) { a.L.clearAside(); S.low = [a.L.r.afwPump, a.L.r.sg, a.L.view().more]; } else return false; } right(id, ph, a); }, { quiet: true, retry: true });
   ck('...and once the level is low it does not say plenty', S.low && !S.low[0] && S.low[1] < 44 && /^No feed pump is running now\. To start one/.test(S.low[2]) && !/plenty/.test(S.low[2]), JSON.stringify(S.low));
   play('RESTORE at step 11, then the trip reset and the rods moved', (id, ph, a) => {
-    if (id === 'nocool' && ph === 'ask' && !a.did) { a.did = 1; const use = c => { a.L.command(c); try { a.svc.handleCommand(c); } catch (e) { a.L.refused(e.message); } return a.L.view().line; };
+    if (id === 'nocool' && ph === 'ask' && !a.did) { a.did = 1; const use = c => { a.L.command(c); const no = a.svc.handleCommand(c); if (no && no.type === 'blocked') a.L.refused(no.message); return a.L.view().line; };
       S.restore = use({ action: 'isolate_feedwater', active: false }); S.why = a.L.view().reason; a.L.clearAside(); S.reset = use({ action: 'reset_rps' });
       a.after(2, () => { S.out1 = use({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'med' }); });
       a.after(5, () => { use({ action: 'rod_stop', group_id: 'control_rods' }); S.rods = a.L.r.rods; use({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'med' }); S.in1 = a.L.view().line; });
@@ -242,7 +242,7 @@ ck('words: decay heat is named before it is used', DEF.steps.findIndex(s => /dec
 
 /* ---- 6 the plant without cooling, as the last steps tell it: SCRAM, no water fed at all: no feedwater of any kind and charging off (in AUTO it saves the fuel, 2026-12-23) */
 if (!INJ || INJ === 'hours') {
-  const svc = new RD.SimulationService({ seed: 42 }); svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
+  const svc = new RD.SimulationService({ seed: 7 })   /* a typical ride: seeds 1 to 5, 7 and 123 damage the fuel at 278.5 to 279.5 min, seed 42 alone at 275 (#563 item 7) */; svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
   let s; for (let i = 0; i < 20; i++) s = svc.tick();
   const t0 = s.metadata.sim_time, at = {};
   [{ action: 'scram' }, { action: 'set_afw_block', open: false }, { action: 'inject_failure', failure_id: 'loss_of_feedwater', severity: 1 }, { action: 'set_cvcs_auto', active: false }, { action: 'set_charging_flow', normalized: 0 }].forEach(c => svc.handleCommand(c));

@@ -754,8 +754,8 @@
       'heatup alarms watch — they annunciate at 100 °F/hr in either direction, and the working limit you ' +
       'are taught to hold is 90 °F/hr. It is a measured trend, not a calculation: it differentiates ' +
       'indicated average coolant temperature and damps the result, so it lags a change by the better part ' +
-      'of a minute and wanders a couple of degrees per hour either side of zero on a plant that is holding ' +
-      'steady. Read the direction and the magnitude, not the last digit.', RX, '2.7.3'),
+      'of a minute. It reads 0 below 4 °F/hr, because the gauge wanders that much on a plant that is ' +
+      'holding steady. Read the direction and the magnitude, not the last digit.', RX, '2.7.3'),
 
     // -------------------------------------------------- steam generator and feed
     steamGenerator: e('Steam Generator',
@@ -1031,7 +1031,7 @@
       'safeties — but that caps pressure, it does not cool the plant. After a loss of vacuum or a ' +
       'blackout, opening the valves with MAN is what starts a cooldown.', ST, '3.3'),
     bdAdvAuto: e('AUTO (steam to air)',
-      'ADV opens when Steam Generator (SG) pressure passes its fixed 1040 psig (7.17 MPa) setpoint.',
+      'ADV opens when Steam Generator (SG) pressure passes its fixed 1040 psig (7.27 MPa absolute) setpoint.',
       'Relief only: it caps a bottled generator below the code safeties, it does not cool the plant. ' +
       'The setpoint is a plant constant; to walk a cooldown down without a condenser, press MAN and ' +
       'set a position.', ST, '3.3'),
@@ -1041,7 +1041,7 @@
       'safeties are the only relief on a bottled generator. Shut them when the cooldown is done or ' +
       'when the rate needs arresting.', ST, '3.3'),
     bdAdvSp: e('Opens at (steam to air)',
-      'In AUTO or CLOSE: the 1040 psig (7.17 MPa) automatic setpoint, fixed. In MAN: the valve position you ask for, 0-100 %.',
+      'In AUTO or CLOSE: the 1040 psig (7.27 MPa absolute) automatic setpoint, fixed. In MAN: the valve position you ask for, 0-100 %.',
       'The automatic setpoint is a plant constant, so the box is dark until you press MAN. Then it ' +
       'takes a position (the caption reads POS 0-100 %). In MAN the automatic relief stays in parallel: if ' +
       'steam pressure climbs past 1040 psig the valve opens further than your position, never less. ' +
