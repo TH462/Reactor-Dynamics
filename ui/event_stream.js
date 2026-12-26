@@ -132,7 +132,7 @@
   var REG = 'a regulating or setpoint adjustment: tier 3, or the ribbon becomes a picket fence';
   var MINOR_BY_DESIGN = {
     rod_start: 'rod motion is a control mark, not an event', rod_nudge: 'rod motion is a control mark, not an event',
-    rod_stop: 'ends the mark rod_start opened', set_trip_block: 'a permissive block, shown on the TRIP BLOCKS card',
+    rod_speed: 'picks SLOW, MED or FAST for the next press; no rod moves', rod_stop: 'ends the mark rod_start opened', set_trip_block: 'a permissive block, shown on the TRIP BLOCKS card',
     set_charging_pump: REG, set_cvcs_auto: REG, set_charging_flow: REG, set_letdown: REG,
     set_auto_channel: REG, set_auto_setpoint: REG, set_spray: REG, set_heater: REG, set_steam_dump: REG,
     set_steam_dump_setpoint: REG, set_adv: REG, set_adv_setpoint: REG, set_pressure_setpoint: REG, set_load_target: REG, set_load_rate: REG,
