@@ -76,6 +76,7 @@ once and pointed to**, except where the player needs it in the middle of a step.
 | `check:trips`, `permissives`, `rod-stops`, `esf` | ch 8: the rows the plant acts on, keeping today's first cell word for word and a **bold** US value | `PLANT_DATA.md`: the ten **NOT MODELLED** rows, under the same marker |
 | `check:initial-conditions` | ch 8: the starts on the menu; the marker lists the internal names: `<!-- check:initial-conditions hot_full_power low_power hot_zero_power cold_shutdown -->` | `PLANT_DATA.md`: the other starts, keeping all 30 rows. The player's table must keep Tavg, pressure, subcooling, both levels, boron and control bank |
 | `check:normal-values`, `check:ecc` | ch 8 | none |
+| `check:decay-groups`, `check:decay-times` | 12 §4.5, ch 4 | none |
 | `check:commands`, `check:rod-drive` | none | `PLANT_DATA.md` |
 | `check:flow-ratings` | none | stays in 12 §6.3 |
 | `check:failure stuck_open_spray` | ch 6, on its own line under each failure's heading | none |

@@ -456,8 +456,8 @@
      * Heaters in hand at the idle that holds pressure, spray in hand and shut, like Mode 5: see
      * the pzDrivers note (#624, #865). */
     /* rhr_hx (#863): the RHR exchanger split that carries this preset's decay heat, so the plant holds where it is placed.
-     * MEASURED, full stack, 6 plant-hours untouched: here 0.015 gives 250.0 -> 250.1 -> 249.1 degF (0.014: 251.8, 0.016: 246.5);
-     * cold_shutdown 0.09 gives 122.0 -> 122.8 -> 122.5 degF (0.10: 120.1). Pressure within 11 psi, level 25.0 %. */
+     * MEASURED, full stack, 6 plant-hours untouched: here 0.017 gives 250.0 -> 249.2 -> 248.3 degF (0.016: 250.9);
+     * cold_shutdown 0.10 gives 122.0 -> 122.5 -> 122.5 degF (0.095: 123.7). Pressure within 13 psi, level 25.0 %. */
     /* pzr_level 0.25 (#510 H-2, owner-ruled 2026-08-23): the LEVEL PROGRAM's own value at
      * 250 degF (levelProgram clamps to 25 % there) — settled construction, every state at
      * its own equilibrium. The old 0.30 booted the controller 5 points above program, so
