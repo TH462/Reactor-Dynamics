@@ -100,6 +100,7 @@ function alarmLine(L) { var b = [], A = RD.PWR_PROTECTION.alarms; L.forEach(func
 /* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most two lines at 360 px, and the key that enters a number is in the action that types it */
 function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
   [d.line || d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 2) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
+  if (d.line && (d.t_1m || d.t_num)) b.push(x.k + ' its phone line hides the number the card works out (`t_1m`, `t_num`): ' + d.line);
   if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
   x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }
 /* 11: the closed line of a phone shows the first of the actions marked together, for as long as the row is open. It must not be only "check", "read", "close" or "press SLOW" while

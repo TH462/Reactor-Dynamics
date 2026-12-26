@@ -2623,7 +2623,7 @@
          * a plant reading 1e-4 %. Measured across seeds 1/7/42/123 the crossing is at 1444, 1506,
          * 1650 and 1506 s; 1800 leaves 9 % over the worst. Move the creep and this hold moves. */
         { tab: 'Reactor', text: 'Make the reactor critical: the chain reaction keeps itself going. Hold Startup rate at +0.3 to +1.0.',
-          do: [{ t: 'No 1/M prediction: hold WITHDRAW under Control rods at SLOW until Startup rate reads +0.3.', line: 'No 1/M prediction: hold WITHDRAW at SLOW until Startup rate reads +0.3.', t_1m: 'Press SLOW, then hold WITHDRAW to step {stop}, 3 steps short of the predicted {pred}.', rows: [0] },
+          do: [{ t: 'No 1/M prediction: hold WITHDRAW at SLOW until Startup rate reads +0.3.', t_1m: 'Press SLOW, then hold WITHDRAW to step {stop}, 3 steps short of the predicted {pred}.', rows: [0] },
                { t: 'Hold WITHDRAW at SLOW until Startup rate reads +0.5.', rows: [1], until: { p: 'startup_rate_dpm', op: '>=', v: 0.495, latch: true } },
                { t: 'A plant-minute later, if Startup rate reads below +0.3, tap WITHDRAW once. Go on within 5 plant-minutes.', line: 'A plant-minute later, if Startup rate reads below +0.3, tap WITHDRAW once.', rows: [1] },
                /* MEASURED 2026-12-24, one minute after the taps, from +1.20: 1 tap +1.34 (still rising), 4 taps +1.14, 6 taps +1.02, 8 taps +0.90 */
@@ -3325,7 +3325,7 @@
           do: [{ t: 'Type 50 in Feed by hand and press Enter.', rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 5, latch: true } },
                { t: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter.', rows: [0] },
                { t: 'Wait for Steam gen. level to read 60 %.', rows: [0] },
-               { t: 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand and press Enter.', rows: [0] },
+               { t: 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand and press Enter.', line: 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand.', rows: [0] },
                { t: 'Press AUTO under Main feed.', rows: [1] },
                { t: 'Press STOP under Auxiliary feed.', rows: [2] },
                { t: 'Press AUTO under Auxiliary feed, for standby.', rows: [3] }],
@@ -4273,7 +4273,7 @@
          * version of the walkthrough steps you showed me. We should do as you suggest for both desktop and phone versions". The rows, their order
          * and every threshold are the old ones; the rows carry no `ask`, because the numbered actions are the only place an action is written. */
         { text: 'Start adding boron before you lower the load.',
-          do: [{ t: 'Type 680 in Boron target, or Boron on the diagram plus 30 if that is more, and press Enter.', line: 'Type 680 in Boron target, or Boron on the diagram plus 30 if more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
+          do: [{ t: 'Type 680 in Boron target, or Boron on the diagram plus 30 if more. Press Enter.', t_num: 'Type {num} in Boron target and press Enter.', num: { p: 'boron_ppm', from: 650, plus: 30, else: 680, box: 'boron_target_ppm', tol: 10, again: 15 }, rows: [0] }],   /* the larger of the two IS the label's rule: 680 below 650 ppm, the reading plus 30 at 650 or more */
         why: 'Lowering power is the reverse of raising it. As the fuel and the water cool, the reaction gets stronger, so something has to hold it back. Boron does part of that, and the rods do the rest.',
           aim: 'Lowering power strengthens the reaction. Boron holds it back but takes time to act, so it starts first.',
           control: 'Boron control', target: 'Boron target 680 ppm, or Boron on the diagram plus 30 ppm at 650 or more',
