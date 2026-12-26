@@ -3951,11 +3951,10 @@
                    label: 'Primary pressure steady for a plant-minute' }],
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Off'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
         { tab: 'Primary', text: 'Lower the pressure to 2200 psi with spray.',
-          /* OFF pressed too early (above 2205 psi) brings the first line: it says so, and rings MANUAL, not OFF (play-test 2026-12-26) */
-          do: [{ t: 'The spray is off too early. Press MANUAL under Spray again.', rows: [1], fix: true, hl: ['Pressurizer Spray — Manual'], until: { p: 'spray_demand_pct', op: '>', v: 0 }, when: { p: 'pressure_mpa', op: '>', v: 15.206 } },
+          /* OFF with pressure still above 2205 psi brings the first line, and rings MANUAL, not OFF (play-test 2026-12-26). It names the reading and not a mistake: pressure also turns back up by itself after a right OFF */
+          do: [{ t: 'Primary pressure is still above 2205 psi. Press MANUAL under Spray again.', rows: [1], fix: true, hl: ['Pressurizer Spray — Manual'], until: { p: 'spray_demand_pct', op: '>', v: 0 }, when: { p: 'pressure_mpa', op: '>', v: 15.206 } },
                { t: 'Press MANUAL under Spray. Spray by hand will read 50 %.', rows: [0], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
                { t: 'When Primary pressure reads 2200 psi or lower, press OFF under Spray at once. Below 2150 psi an alarm lights.', hl: ['Pressurizer Spray — Off'], hl_when: { p: 'pressure_mpa', op: '<', v: 15.172 }, line: 'When Primary pressure reads 2200 psi or lower, press OFF under Spray.', rows: [1, 2] },
-               { t: 'If it then stays above 2205 psi, press MANUAL again.', rows: [1] },
                { t: 'Check Subcooling fell with it: from 43 °F to 41 °F or lower.', rows: [3] }],
         why: 'Spray is cooler water from the coolant loop, sprayed into the steam. The steam condenses and pressure drops. Water boils at a lower temperature when its pressure is lower, so Subcooling, the gap between the coolant and boiling, shrinks too. The purpose of pressure control is to keep that gap.',
           aim: 'Spray works fast. This takes about half a plant-minute.',
