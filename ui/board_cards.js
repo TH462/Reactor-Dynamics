@@ -6,7 +6,7 @@
  * ONE PANEL holds every control: SCRAM and the trip state at its top whatever is open, then seven tabs, the seventh with the keys an accident needs ("We could have tabs for the six panels at the top of the
  * control panel as well as letting the player click on the diagram."), then the controls of the chosen one. A tab, or a click on a part or pipe, opens it; the
  * same tab again, or a click on a free place, ends it. &panel=left puts it on the other side. Rods and load stand under SCRAM whatever tab is
- * open: 15 of the 75 steps of the walkthroughs need two tabs at once without it, 8 with it (2026-12-25); &pin=0 takes them back into their tabs.
+ * open: 15 of the 75 steps of the walkthroughs need two tabs at once without a fixed block, 8 with rods, boron and load in it (2026-12-25, before boron went to Reactor); &pin=0 takes them back into their tabs.
  * Beside a control stands the reading it changes, also when that reading is on the diagram or in the top row (owner, 2026-12-25: "we could have one on the board and one near
  * the control that references it.").
  *
@@ -224,7 +224,7 @@
   var HELD = { TAVG: 'Coolant temp', 'STM PRESS': 'Steam pressure' }, STATE = { 'LO TAVG': 'COOLANT TOO COLD' };
   function say(id, f) { var t = el.tiles[id] || (el.tiles[id] = tile(id)); [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3 && x.nodeValue.trim()) { var w = f(x.nodeValue.trim()); if (w !== x.nodeValue) x.nodeValue = w; } }); return t; }
   function words() {
-    say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); });   // the ppm still to come is the target less what "now" reads; with it the word ran over Load
+    say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); });   // the ppm still to come is the target less what "now" reads; both stand under it
     say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); var held = false, t = say('imrppq5r7kw', function (w) { w = HELD[w] || STATE[w] || w; held = w === HELD.TAVG || w === HELD['STM PRESS']; return w; });
     var l = t.closest('.cc-row').querySelector('.cc-lab'); if (l) l.style.visibility = held ? '' : 'hidden';
   }
