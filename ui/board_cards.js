@@ -5,7 +5,7 @@
  *
  * ONE PANEL holds every control: SCRAM and the trip state at its top whatever is open, then seven tabs, the seventh with the keys an accident needs ("We could have tabs for the six panels at the top of the
  * control panel as well as letting the player click on the diagram."), then the controls of the chosen one. A tab, or a click on a part or pipe, opens it; the
- * same tab again, or a click on a free place, ends it. &panel=left puts it on the other side. Rods, boron and load stand under SCRAM whatever tab is
+ * same tab again, or a click on a free place, ends it. &panel=left puts it on the other side. Rods and load stand under SCRAM whatever tab is
  * open: 15 of the 75 steps of the walkthroughs need two tabs at once without it, 8 with it (2026-12-25); &pin=0 takes them back into their tabs.
  * Beside a control stands the reading it changes, also when that reading is on the diagram or in the top row (owner, 2026-12-25: "we could have one on the board and one near
  * the control that references it.").
@@ -90,13 +90,14 @@
    * while using the keys (owner, 2026-12-25: "We can always have a second readout on the control panel for relevant indications."). keys fill the row
    * under a label; 'box' = a number box right of its label; 'head' = a machine's name with its main reading; 'duo' = readings side by side. */
   var RODS = [['Control rods', ['imrpk4pjcpd'], 'head'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'big'], ['Speed', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs'], 'keys']],
-    BORON = [['Boron change', ['ims3wy5oym4'], 'head'], ['In the coolant', ['ims2jva1ff5']], ['Boron target', ['imrqp6avzkw', 'imrpq29jo7t'], 'pair']],
+    /* Boron at the top of the Reactor tab, not under SCRAM (owner, 2026-12-25: "Should boron be on the permanent card?  It's a slow maneuver."): set once, then a long wait. "Boron ppm" is always on the diagram */
+    BORON = [['Boron change', ['ims3wy5oym4'], 'head'], ['In the coolant', ['~ims2jva1ff5']], ['Target', ['imrpq29jo7t', 'imrqp6avzkw'], 'pair']],
     LOAD = [['Turbine load', ['imrppeh5hkb'], 'head'], ['Load', ['imro8rmka2y'], 'box']];
   /* always under SCRAM: [.., the machine each row belongs to]: each group headed by its name and the readings it changes, its keys under them */
   var PINNED = [['Control rods', ['~imrpk4pjcpd', '~imrzl4b7g9m'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'hold', 'Control rods'], ['', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs', '~bdTrefDev'], 'keys', 'Control rods'],
-    ['Boron target', ['ims3wy5oym4'], 'cap', 'Boron'], ['Load', ['~imrppeh5hkb'], 'cap', 'Load'], ['', ['imrpq29jo7t', '~ims2jva1ff5', 'imrqp6avzkw'], 'pair', 'Boron'], ['', ['imro8rmka2y'], 'pair', 'Load']];
+    ['Load', ['~imrppeh5hkb', 'imro8rmka2y'], 'cap', 'Load']];   // what is worked again and again in a maneuver; what is set once is in its tab (owner, 2026-12-25)
   /* the name of a second reading in a heading, where it needs one: 'long|short' */
-  var CAP = { ims2jva1ff5: 'now', imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
+  var CAP = { imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
   var DUO = { imrsgkz4lq0: 'Feed', ims3wm0d0bu: 'Steam', '~ims2immsvn6': 'Primary' };   // two readings on one line: the short names, in every window
   /* A tab: its machines. A machine: name, [state keys], rows. Two rows of three, by loop, as a crew divides the plant (owner, 2026-12-25: "one for the primary loop, one for
    * the secondary loop and one for tertiary"): the colour on the tab is its loop's. */
@@ -196,8 +197,8 @@
   ].forEach(function (a) { a[0].forEach(function (i) { ACT[i] = a[1]; }); });
   var WITH = { Pressurizer: ['Heaters', 'Spray'], Charging: ['Letdown'] };   // one drawing, more than one set of controls
   /* a control's name for a screen reader, with its machine: "Heaters, AUTO", "Relief valves, Block valve, CLOSE". Its own tooltip stays its description */
-  var WHO = {}; Object.keys(PARTS).forEach(function (k) { PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var l = r[0].split('|')[0] || (r[2] === 'side' ? (NAME[(r[1][0] || '').replace(/~/g, '')] || '').split('|')[0] : ''); r[1].forEach(function (i) { WHO[i] = { m: m[0], l: r[2] === 'side' || r[2] === 'box' ? l : '' }; }); }); }); });
-  if (PIN) { PARTS.reactor.parts.splice(0, 2); PARTS.turbine.parts.splice(0, 1); }   // rods, boron and load stand whole in the block under SCRAM
+  var WHO = {}; Object.keys(PARTS).forEach(function (k) { PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var l = r[0].split('|')[0] || (r[2] === 'side' ? (NAME[(r[1][0] || '').replace(/~/g, '')] || '').split('|')[0] : ''); r[1].forEach(function (i) { WHO[i] = { m: m[0], l: r[2] === 'side' || r[2] === 'box' || i === 'imrpq29jo7t' ? l : '' }; }); }); }); });
+  if (PIN) { PARTS.reactor.parts.splice(0, 1); PARTS.turbine.parts.splice(0, 1); }   // rods and load stand whole in the block under SCRAM
   /* which tab, and which machine in it, an alarm belongs to: where the controls that help are (ids as in ui/phone_view.js PLACE). The pressurizer level is made with charging and
    * letdown. In a blackout the auxiliary feed is the first control that still does something: its steam-driven pump needs no power. */
   var PLACE = { rcp_trip: 'primary', rcp_cavitation: 'primary', pzr_heaters_shed: 'primary', pzr_level_low: 'inventory/Charging', pzr_level_cutoff: 'inventory/Charging', pzr_level_lolo: 'inventory/Charging', pzr_level_high: 'inventory/Charging', pzr_level_dev_low: 'inventory/Charging', pzr_level_dev_high: 'inventory/Charging',
@@ -323,7 +324,7 @@
       var more = small ? 0 : 15;   /* the first one also carries its trip limit */ t.style.left = (GW0 + i * GW + (i ? more - (i - 1) * more / 5 : 0)) + 'px'; t.style.width = (GW - 5 + (i ? -more / 5 : more)) + 'px'; t.style.height = GH + 'px'; t.style.top = TOP + 'px';
     });
     backs();
-    if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top'); if (!small) { var t = el.pin.querySelector('[data-sec="Boron"] .cc-title'); t.parentNode.insertBefore(mk('span', 'cc-lab cc-unit', 'ppm'), t.nextSibling); } }   // no room for the unit in the box
+    if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top'); }
     Object.keys(PARTS).forEach(function (k) {
       var body = mk('div', 'cc-body cc-b-' + k); el.bodies[k] = body;
       PARTS[k].parts.forEach(function (m) { var sec = mk('section', 'cc-sec'); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
