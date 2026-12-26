@@ -90,7 +90,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
   x.s.accs.forEach(function (e, j) { Object.keys(e).forEach(function (k) { if (ROW_OK.indexOf(k) < 0) b.push(x.k + ' row ' + j + ' carries `' + k + '`, which a short step does not draw' + (k === 'ask_1m' ? ': put it on the action as `t_1m`' : '')); });
     if ((e.reach_1m != null || e.show_1m) && !x.s.do.some(function (d) { return d.t_1m && d.rows.indexOf(j) >= 0; })) b.push(x.k + ' row ' + j + ' has a 1/M prediction and no action says it (`t_1m`)'); });
   (x.s.more_if || []).forEach(function (m) { if (!/^If /.test(m.say)) b.push(x.k + ' a `more_if` line stays to the end of the step, so it must begin with "If": ' + m.say); });
-  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'line', 'pace', 'after_s', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'hl'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
+  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'line', 'pace', 'after_s', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'hl', 'hl_when'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
     if (d.t_1m && !d.rows.some(function (r) { var e = x.s.accs[r] || {}; return e.show_1m || e.reach_1m != null; })) b.push(x.k + ' `t_1m` on an action with no 1/M row');
     if (d.t_1m && /\{stop\}/.test(d.t_1m) && !d.rows.some(function (r) { return (x.s.accs[r] || {}).reach_1m != null; })) b.push(x.k + ' {stop} needs a row with `reach_1m`'); }); }); return b; }
 /* 9: the alarm line promises or allows, in the words the route runner reads, and names a real alarm */

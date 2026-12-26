@@ -7727,9 +7727,9 @@
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
     if (!e) return { head: -2, hl: [], hl_watch: st.hl_watch || [] };
-    /* what the marked action of a short step asks NOW, where it names its own control: a `fix` that sends the player back to a key (Pressure Control 2, OFF pressed too early: ring MANUAL) */
-    var K = RD.CklShort, nowI = K.is(st) ? K.now(st, K.nextRow(st, ck.accs), ck.do_met, ck.when_on, ck.do_wait)[0] : -1, nowD = nowI >= 0 && st.do[nowI];
-    if (nowD && nowD.fix && nowD.hl) return { head: 'fix' + nowI, hl: nowD.hl, hl_watch: e.hl_watch || [] };
+    /* THE RING FOLLOWS THE LINE (critic, 2026-12-26): what the marked action of a short step asks now, where it says so (RD.CklShort.ring); else the row's own list */
+    var act = RD.CklShort.ring(st, ck, function (w, i) { return cklCue(ck, i, w); });
+    if (act) return { head: act.head, hl: act.hl, hl_watch: (e.hl || e.hl_watch ? e.hl_watch : st.hl_watch) || [] };
     if (!(e.hl || e.hl_watch)) return null;
     /* `hl_when` (#809 layman pass 14 S-3): the substep's PRESS list stays dark until its own
      * condition reads true on the board — startup 5b-8b's "Wait for STARTUP RATE to read +0.03 or
@@ -7764,8 +7764,17 @@
     if (met) cklWhenLatch[k] = true;
     return met;
   }
+  /* the cue of an ACTION (`do[].hl_when`): every reading true; each stays true once met (a gauge on the line does not make the ring blink), except one marked `live`; `lamp` is a lamp of the board by its control_state name */
+  function cklCue(ck, i, w) {
+    var IL = RD.InstructorLayer; if (!cklSnap || !IL || !IL.prototype._grade) return true;   // cannot tell: never hide a press
+    return [].concat(w).map(function (c, n) {
+      var k = ck.procedure_id + '#' + ck.step_index + '/do' + i + '.' + n, met; if (c.lamp) return (cklSnap.control_state || {})[c.lamp] === true; if (!c.live && cklWhenLatch[k]) return true;
+      try { met = !!IL.prototype._grade.call({ _predMet: IL.prototype._predMet }, cklSnap, c).met; } catch (x) { return true; }
+      if (met && !c.live) cklWhenLatch[k] = true; return met;
+    }).every(Boolean);
+  }
   function cklHlWhenKey(pr, ck) {
-    var st = pr && !ck.complete ? pr.steps[ck.step_index] : null;
+    var st = pr && !ck.complete ? pr.steps[ck.step_index] : null, act = st ? RD.CklShort.ring(st, ck, function (w, i) { return cklCue(ck, i, w); }) : null; if (act) return act.head + act.hl.length;
     var head = st ? cklActiveAccsHead(st, ck) : -1;
     if (head < 0 || !st.accs[head].hl_when) return '';
     return cklHlWhenMet(st, ck, head) ? 'w1' : 'w0';
