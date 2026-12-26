@@ -415,7 +415,8 @@ function ck(name, ok, detail) {
    * WIDTH counts whatever stands beside it (2026-12-26: the excuse for a neighbouring key hid the Boron arrows, 17 px beside STOP): the whole touch area is walked, left and right,
    * here and in a 1280x720 window. INJECTION: the two rules for the boron box and STOP out of board_cards.css -> red at both sizes, `imrpq29jo7t 17` and `15`.
    * INJECTION (2026-12-26): board_cards.css `.cc-tile:has(.bd-num-steps)` z-index out -> red; the 11 px over the tabs back to 4 -> red. */
-  var zall = [], znar = []; for (var zvp of [1366, 1280]) { if (zvp === 1280) { await z.ctx.close(); z = await session({ width: 1280, height: 720 }); }
+  var zall = [], znar = [], zlow = []; for (var zvp of [1366, 1280]) { if (zvp === 1280) { await z.ctx.close(); z = await session({ width: 1280, height: 720 }); }
+  zlow.push(await z.page.evaluate(function () { var b = document.querySelector('.cc-pin [data-item="imro8rmka2y"] .bd-num-steps button:last-child'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = function (v) { var e = document.elementFromPoint(x, v); return !!e && e.closest('button') === b; }, u = 0, d = 0; while (u < 40 && on(y - u - 0.5)) u += 0.5; while (d < 40 && on(y + d + 0.5)) d += 0.5; return u + d; }));
   for (var ztab of ['', 'reactor', 'primary', 'inventory', 'secondary', 'turbine', 'emergency']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
   zall.push(await z.page.evaluate(function () {
     var btns = [].slice.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'));
@@ -455,6 +456,7 @@ function ck(name, ok, detail) {
     }).filter(Boolean);
   })).map(function (q) { return zvp + ' ' + q; })); } }
   ck('QW6 the touch area of every step arrow is 24 px wide on the screen, beside another key too (1366x768, 1280x720)', !znar.length && zall.length === 14, znar.join(', ') || zall.length + ' tabs');
+  ck('QW6 the lower arrow of Load is 24 px high too, clear of the tabs under it (the margin back to 11 -> red, 20 and 18)', zlow.length === 2 && Math.min.apply(0, zlow) >= 23.5, zlow.join(' '));
   var zr = zall.slice(0, 7).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
   ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact',
      zr.seen >= 30 && zr.bad === 0, JSON.stringify(zr));
@@ -932,12 +934,22 @@ function ck(name, ok, detail) {
     await oq.c.close();
   }
   var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
-  await qsp.addInitScript(function () { localStorage.setItem('RD_BOARD_SPLIT', '{"simW":900}'); });
+  await qsp.addInitScript(function () { localStorage.setItem('RD_CARD_SPLIT', '{"simW":900}'); });
   await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
   await qsp.waitForSelector('.pwr-board-stage .cc-panel'); await qsp.waitForTimeout(800);
-  var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; });
+  var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_CARD_SPLIT')]; });
   ck('QW12 a panel width saved in a large window leaves the board its room in a small one, and stays saved', qsw[0] > 350 && /900/.test(qsw[1]), qsw.join(' '));
   await qs.close();
+  /* SIZES DRAGGED ON THE BOARD BEFORE 1.12 (RD_BOARD_SPLIT) are not the new board's: it starts at its own, leaves the old ones stored for ?board=classic, and keeps what is dragged on it.
+   * INJECTION (2026-12-26): one key for both boards in pwr_board.js -> red, the plant 642 px wide for 964. */
+  var qr = async function (q, old) { var c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await c.newPage(); if (old) await p.addInitScript(function (v) { if (!localStorage.getItem('RD_BOARD_SPLIT')) localStorage.setItem('RD_BOARD_SPLIT', v); }, old);
+    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&channel=public' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
+    qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
+  var qr0 = await qr('', null), qrA = await qrw(qr0), qr1 = await qr('', OLDS), qrB = await qrw(qr1), qr2 = await qr('&board=classic', OLDS), qrC = await qrw(qr2);
+  var qb = await qr1.locator('.bd-split-v').boundingBox(); await qr1.mouse.move(qb.x + qb.width / 2, qb.y + qb.height / 2); await qr1.mouse.down(); await qr1.mouse.move(qb.x + qb.width / 2 - 100, qb.y + qb.height / 2, { steps: 5 }); await qr1.mouse.up(); await qr1.waitForTimeout(300);
+  var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200); var qrE = await qrw(qr1);
+  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the classic board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrA[0] - 200 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }), JSON.stringify([qrA, qrB, qrC, qrD, qrE]));
+  await qr0.context().close(); await qr1.context().close(); await qr2.context().close();
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
   var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');

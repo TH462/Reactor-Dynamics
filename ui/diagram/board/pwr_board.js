@@ -115,7 +115,8 @@
   // Once the operator drags an edge, that axis is THEIRS: fitColumns must stop moving it,
   // or the next relayout would silently undo the drag. Persisted so the board opens the way
   // they left it.
-  var SPLIT_KEY = 'RD_BOARD_SPLIT';
+  // The new board keeps its own sizes: those dragged for the board before 1.12 were chosen for another drawing and left its text at 8 px in a 1366x768 window. They stay stored, and ?board=classic still reads them.
+  var SPLIT_KEY = RD.BoardChoice && RD.BoardChoice.classic ? 'RD_BOARD_SPLIT' : 'RD_CARD_SPLIT';
   var manual = (function () {
     try { return JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}') || {}; } catch (e) { return {}; }
   })();
