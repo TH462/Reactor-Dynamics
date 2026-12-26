@@ -1,7 +1,14 @@
 /* The card board on a phone: ui/board_phone_cards.js. Every rule hangs off .bp, a class only that file sets. The panel's own sizes are true pixels. */
-.app.bp { --pv-panel-top: calc(134px + var(--bp-dh) + var(--bp-keep, 0px) + env(safe-area-inset-top)); --pv-panel-bottom: calc(88px + env(safe-area-inset-bottom)); }
+/* the camera cut-out, the round corners and the home bar: nothing of the board, its cards or its plot stands under them */
+html.bp-on { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --bp-head: 40px; }
+.app.pv.bp { padding: var(--sat) var(--sar) var(--sab) var(--sal); --pv-panel-top: calc(134px + var(--bp-dh) + var(--bp-pin) + var(--sat)); --pv-panel-bottom: calc(88px + var(--sab)); }
+html.bp-on .mission-overlay, html.bp-on .manual-overlay { padding: var(--sat) var(--sar) var(--sab) var(--sal); }
+.app.pv.bp .app-toast { top: calc(1px + var(--sat)) !important; left: calc(3px + var(--sal)); max-width: calc(100vw - var(--sal) - var(--sar) - 160px); } .bp-wide .app.pv.bp .app-toast { max-width: 226px; }
+/* Safari zooms the page into a box with smaller type; and two fingers can always bring the page back */
+html.bp-on :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) { font-size: 16px !important; }
+.cc .cc-panel.bp .bd-num-frame input { font-size: 16px !important; }
 .app.bp .pwr-board-wrap { overflow: hidden; }
-.bp-stage { touch-action: none; }
+.bp-stage { touch-action: pinch-zoom; }
 .cc .cc-panel.bp { --fs: 13px; --fv: 15px; --ft: 14.5px; --lh: 18px; --key: 42px; transform: scale(calc(1 / var(--bd-s))); transform-origin: 0 0; border: 0; border-radius: 0; background: none; padding: 0; pointer-events: none; display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 .bp > * { pointer-events: auto; box-sizing: border-box; }
 .bp > .bp-gap { flex: none; height: var(--bp-dh); pointer-events: none; }
@@ -9,7 +16,7 @@
 .bp-key { flex: none; min-width: 42px; height: 42px; padding: 0 9px; font: 600 14px var(--cc-font, sans-serif); color: #dbe6ee; background: #16202a; border: 1px solid #35464f; border-radius: 8px; }
 .bp-key.bp-on { background: #40566d; border-color: #7fa6d6; } .bp-key:disabled { opacity: .42; } .bp-paused { border-color: #ffd166; color: #ffd166; }
 /* the top row */
-.cc.cc-small .cc-panel.bp > .cc-top { flex: none; height: 50px; gap: 7px; padding: 4px 7px; background: #05090d; }
+.cc.cc-small .cc-panel.bp > .cc-top { flex: none; height: 50px; gap: 7px; padding: 4px 7px; background: #05090d; position: relative; z-index: 6; }
 .bp-time { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; } .bp-clock { display: block; font: 600 15.5px/20px ui-monospace, Menlo, monospace; color: #5aad7c; letter-spacing: -.02em; } .bp-note { display: block; font: 500 11px/14px var(--cc-font); color: #b7c6d1; } .bp-note.pv-held, .bp-note.pv-warn { color: #ffd166; }
 .cc.cc-small .bp > .cc-top .cc-tile { flex: 0 0 96px; height: 42px !important; } .cc.cc-small .bp > .cc-top .cc-tile .bd-scram { height: 42px !important; } .cc.cc-small .bp .bd-scram > :first-child { font-size: 15px !important; } .cc.cc-small .bp > .cc-top .bd-scram > * ~ * { font-size: 10px !important; line-height: 1.05 !important; }
 .bp .bp-trip { display: none; }
@@ -19,6 +26,10 @@
 /* the plant while a tab or a card is open: smaller, without its names; what a walkthrough points at keeps its name */
 .bp-stage.bp-small .cc-tag:not(.cc-guide), .bp-stage.bp-small .cc-leads, .bp-stage.bp-small .cc-tank { visibility: hidden; }
 .cc.cc-small.bp-stage .cc-tag { --tl: inherit; } .cc.cc-small.bp-stage .cc-tag > * { top: 0; }
+/* a plant too small for all its names at 11 px (sideways, or a very short screen): both legs, steam pressure, feed, rods and output; smaller still, rods and output. The others stand in their tabs */
+.bp-stage.bp-few .cc-tag:not(.cc-guide, [data-tag="imrr4fnxhlc"], [data-tag="imrr4g29a7c"], [data-tag="bdSgPress"], [data-tag="imrsgkz4lq0"], [data-tag="imrpk4pjcpd"], [data-tag="imrppeh5hkb"]), .bp-stage.bp-few .cc-leads [data-line]:not([data-line="imrr4fnxhlc"], [data-line="imrr4g29a7c"], [data-line="bdSgPress"], [data-line="imrsgkz4lq0"], [data-line="imrpk4pjcpd"], [data-line="imrppeh5hkb"]),
+.bp-stage.bp-fewer .cc-tag:not(.cc-guide, [data-tag="imrpk4pjcpd"], [data-tag="imrppeh5hkb"]), .bp-stage.bp-fewer .cc-leads [data-line]:not([data-line="imrpk4pjcpd"], [data-line="imrppeh5hkb"]), .bp-stage.bp-fewer .cc-tank { visibility: hidden; }
+.bp-stage.bp-few .cc-tag[data-tag="imrr4g29a7c"] { margin-left: -16px; }
 /* a short screen at rest: no half row of controls under the plant, but the way to them */
 .bp-bare .bp > .cc-slot > * { display: none; } .bp-bare .bp > .cc-slot { display: flex; align-items: center; justify-content: center; } .bp-bare .bp > .cc-slot::after { content: 'Tap a tab for its controls'; font: 500 13px var(--cc-font); color: #9db0be; } .bp-bare .bp > .bp-step + .cc-slot::after { content: none; }
 .bp > .cc-pin .cc-cap1:has([data-rd="imro6qutiht"], [data-rd="imro6rctcgm"]) { display: none !important; }   /* below 5 %: they stand in Reactor, and the first gauge shows the range on scale; here they took a second line */
@@ -26,12 +37,12 @@
 .bp .bp-enter { display: none; } .bp .bd-num-frame:focus-within > .bd-num-steps { display: none !important; } .bp .bd-num-frame:focus-within > .bp-enter { display: block; flex: none; width: 82px; height: 40px; padding: 0; font: 600 14px var(--cc-font); color: #fff; background: #2c7a4b; border: 1px solid #4bb277; border-radius: 4px; } .bp > .cc-pin .bd-num-frame:focus-within > .bp-enter { width: 82px; }
 /* the line over the controls */
 .bp > .bp-strip { flex: none; height: 44px; display: flex; align-items: center; gap: 5px; padding: 1px 6px; background: #0b1420; border-top: 1px solid #2b4266; } .bp-strip [hidden] { display: none; }
-.bp-line { flex: 1 1 0; min-width: 0; height: 42px; padding: 0 4px; text-align: left; background: none; border: 0; color: #e6eef4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 500 13px/17px var(--cc-font); } .bp-lt { font-weight: 600; color: #9fc0e6; margin-right: 6px; } .bp-warn .bp-lt { color: #ffd166; }
+.bp-line { flex: 1 1 0; min-width: 0; height: 42px; padding: 0 4px; text-align: left; background: none; border: 0; color: #e6eef4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 500 13px/17px var(--cc-font); } .bp-lt { font-weight: 600; color: #9fc0e6; margin-right: 6px; } .bp-warn .bp-lt { color: #ffd166; } .bp-red .bp-lt { color: #ff8a72; }
 .bp-next { padding: 0 9px; font-size: 13px; } .bp-next.bp-ready { background: #2c7a4b; border-color: #4bb277; color: #fff; }
 .bp > .bp-strip.bp-step { background: #13233a; height: 60px; } .bp-step .bp-line { height: 59px; -webkit-line-clamp: 3; } .bp-step .bp-key { height: 44px; font-size: 12px; padding: 0 5px; }
 .app.bp .cp-bar, .app.bp .cp-step, .app.bp .cp-close { display: none !important; }   /* the desktop's Close keys, bar and step line (ui/board_panels.js): the phone has its own */
 /* the open tab */
-.cc .bp > .cc-slot { flex: 1 1 0; min-height: 0; margin: 0; padding: 0 4px; background: #0e1620; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; border-top: 2px solid var(--tint); }
+.cc .bp > .cc-slot { flex: 1 1 0; min-height: 0; margin: 0; padding: 0 4px; background: #0e1620; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y pinch-zoom; border-top: 2px solid var(--tint); }
 .cc-small .bp .cc-body { columns: auto; }
 .cc.cc-small .bp .cc-sec { display: grid; grid-template-columns: 122px minmax(0, 1fr); gap: 2px 8px; align-items: center; padding: 5px 5px; }
 .cc.cc-small .bp .cc-row { min-height: 21px; grid-column: 1 / 3; } .bp .cc-cap, .cc-small .bp .cc-slot .cc-head { flex-wrap: wrap; gap: 0 8px; }
@@ -58,9 +69,13 @@
 .cc .bp .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) { display: none; }   /* a box that is only there by hand takes no room until then */
 .cc.cc-small .bp > .cc-top .bd-scram > :first-child { font-size: 14px !important; } .cc.cc-small .bp > .cc-top .bd-scram > * ~ * { font-size: 9.5px !important; line-height: 1 !important; }
 /* held sideways: the plant left, the controls right */
-.cc.bp-side .cc-panel.bp { display: grid; grid-template: 50px auto auto minmax(0, 1fr) 88px / var(--gw) minmax(0, 1fr); } .bp-side .bp > .cc-top { grid-area: 1 / 1 / 2 / 3; } .bp-side .bp > .bp-gauges { position: absolute; left: 0; top: 50px; } .bp-side .bp > .bp-gap { display: none; }
-.bp-side .bp > .bp-strip { grid-area: 2 / 2; } .bp-side .bp > .cc-pin { grid-area: 3 / 2; } .bp-side .bp > .cc-slot { grid-area: 4 / 2; min-height: 0; } .bp-side .bp > .cc-tabs { grid-area: 5 / 2; }
-@media (orientation: landscape) { .app.bp { --pv-panel-top: calc(94px + env(safe-area-inset-top)); } .app.bp .pv-phead, .app.bp.pv-p > .right-col > .panel.tools, .app.bp.pv-p > .right-col > .sim-controls, .app.bp.pv-p .bottom-row { left: 47% !important; } }
+.cc.bp-side .cc-panel.bp { display: grid; grid-template: 50px auto minmax(0, 1fr) 88px / var(--gw) minmax(0, 1fr); } .bp-side .bp > .cc-top { grid-area: 1 / 1; } .bp-side .bp > .bp-gauges { position: absolute; left: 0; top: 50px; } .bp-side .bp > .bp-gap { display: none; }
+.bp-side .bp > .bp-strip.bp-strip { grid-area: 1 / 2; height: 50px; border-top: 0; position: relative; z-index: 6; } .bp-side .bp-step .bp-line { height: 50px; font-size: 12.5px; line-height: 14px; } .bp-side .bp > .cc-pin { grid-area: 2 / 2; } .bp-side .bp > .cc-slot { grid-area: 3 / 2; min-height: 0; } .bp-side .bp > .cc-tabs { grid-area: 4 / 2; }
+.bp-wide .app.pv.bp { --pv-panel-top: calc(50px + var(--bp-pin) + var(--sat)); }
+.app.bp .pv-phead, .app.bp.pv-p > .right-col > .panel.tools, .app.bp.pv-p > .right-col > .sim-controls, .app.bp.pv-p .bottom-row { left: var(--sal) !important; right: var(--sar) !important; } .bp-wide .app.bp :is(.pv-phead, .bottom-row), .bp-wide .app.bp.pv-p > .right-col > :is(.panel.tools, .sim-controls) { left: calc(var(--sal) + var(--bp-col)) !important; }
+/* the step line at the right of a small plant: its words over its keys */
+.bp-beside .bp > .bp-strip.bp-strip { position: absolute; top: 134px; right: 0; left: calc(var(--bp-dw) + 4px); height: var(--bp-dh); flex-wrap: wrap; align-content: space-between; justify-content: flex-end; gap: 0 5px; border-top: 0; border-left: 1px solid #2b4266; padding: 0 5px 2px; }
+.bp-beside .bp-strip .bp-line { flex: 1 1 100%; height: calc(var(--bp-cl) * 17px); -webkit-line-clamp: var(--bp-cl); border-width: 0; } .bp-beside .bp-strip .bp-key { height: 40px; flex: 1 1 auto; }
 /* rods and load in one line, in sight over every tab and every card (&pin=0: in their tabs) */
 .cc.cc-small .bp > .cc-pin { flex: none; order: 0; margin: 0; padding: 2px 6px 4px; display: grid; grid-template-columns: minmax(0, 1fr) 146px; gap: 0 8px; border-width: 1px 0 0; border-radius: 0; } .cc .bp > .cc-pin[hidden] { display: none; } .cc.cc-small .bp > .cc-pin .cc-row { grid-column: auto !important; } .bp > .cc-pin .cc-hold .bd-btn, .bp > .cc-pin .cc-tile .bd-num-frame { height: 44px !important; } .cc.cc-small .bp > .cc-pin .bd-num-steps { width: 82px !important; }
 .cc.cc-small .bp > .cc-pin .cc-row[data-sec="Control rods"] { grid-column: 1 !important; } .cc.cc-small .bp > .cc-pin .cc-row[data-sec="Load"] { grid-column: 2 !important; grid-row: 1 / 3; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 0; } .bp > .cc-pin [data-sec="Load"] [data-rd], .bp > .cc-pin [data-sec="Load"] .cc-cap1 { display: none; } .cc.cc-small .bp > .cc-pin [data-sec="Load"] > .cc-cells { flex: none; } .cc.cc-small .bp > .cc-pin [data-sec="Load"] .cc-tile { flex: 1 1 0 !important; }
@@ -70,13 +85,13 @@
 /* the walkthrough's step in the Instructor card: it scrolls as one, and what the line above already says is left out */
 .app.bp.pv-p-instructor .instr-body { display: block !important; overflow-y: auto !important; } .app.bp #cklRun:not([hidden]), .app.bp #cklLog { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; }
 .app.bp #cklLog .ckl-more-cue, .app.bp #cklRun .ckl-back, .app.bp #cklRun .ckl-head { display: none !important; } .app.bp #cklLog .ckl-active, .app.bp #cklLog .ckl-body { max-height: none !important; overflow: visible !important; -webkit-mask: none !important; mask: none !important; } .app.bp #cklLog .ckl-ack-row { position: static !important; }
-.app.bp .pv-phead { height: 46px; } .app.bp.pv-p-instructor > .right-col > .panel.tools, .app.bp.pv-p-menu > .right-col > .sim-controls, .app.bp.pv-p-speed > .right-col > .sim-controls, .app.bp.pv-p-alarms .bottom-row, .app.bp.pv-p-chart .bottom-row { top: calc(var(--pv-panel-top) + 46px); }
+.app.bp.pv-p-menu .sim-tools { display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: 6px; } .app.bp .pv-phead { height: var(--bp-head); } .app.bp .pv-phead .bp-key { height: 38px; } .app.bp.bp-nohead { --bp-head: 0px; } .app.pwr-synoptic.pv.bp.pv-p .bottom-row, .app.pwr-synoptic.pv.bp.pv-p .bottom-row > * { min-height: 0 !important; } .app.bp.pv-p-instructor > .right-col > .panel.tools, .app.bp.pv-p-menu > .right-col > .sim-controls, .app.bp.pv-p-speed > .right-col > .sim-controls, .app.bp.pv-p-alarms .bottom-row, .app.bp.pv-p-chart .bottom-row { top: calc(var(--pv-panel-top) + var(--bp-head)); }
 .bp > .cc-pin .bd-num-frame { overflow: hidden; } .cc .bp > .cc-pin .bd-num-frame input { width: 0 !important; flex: 1 1 0 !important; }
 /* the 1/M plot stands where the open tab's controls were, under the rods it is worked with */
-html.bp-on .oom-win { left: 0 !important; right: 0 !important; width: auto !important; max-width: none; height: auto !important; max-height: none; top: calc(134px + var(--bp-dh) + var(--bp-plot) + env(safe-area-inset-top)) !important; bottom: calc(88px + env(safe-area-inset-bottom)) !important; border-radius: 0; box-shadow: none; overflow-y: auto; grid-template-rows: auto auto minmax(120px, 1fr) auto auto auto; }
+html.bp-on .oom-win { left: var(--sal) !important; right: var(--sar) !important; width: auto !important; max-width: none; height: auto !important; max-height: none; top: calc(134px + var(--bp-dh) + var(--bp-plot) + var(--sat)) !important; bottom: calc(88px + var(--sab)) !important; border-radius: 0; box-shadow: none; overflow-y: auto; grid-template-rows: auto auto minmax(120px, 1fr) auto auto auto; }
 html.bp-on .oom-head, html.bp-on .oom-foot { padding: 3px 10px; }
 html.bp-on .oom-svg { height: 100%; min-height: 0; } html.bp-on .oom-foot .btn { min-height: 40px; } html.bp-on .oom-x { min-width: 44px; min-height: 40px; }
-@media (orientation: landscape) { html.bp-on .oom-win { left: 47% !important; top: calc(50px + var(--bp-plot) + env(safe-area-inset-top)) !important; } }
+html.bp-on.bp-wide .oom-win { left: calc(var(--sal) + var(--bp-col)) !important; top: calc(50px + var(--bp-plot) + var(--sat)) !important; }
 .cc .cc-panel.bp .cc-tile[data-item="bdRodMg"] button { display: inline-flex !important; flex-flow: row nowrap; align-items: center; justify-content: center; gap: 6px; }   /* Safari draws the two words at the top of the key otherwise */
 .bp .cc-row.cc-keys:has([data-item="imrpk8169ds"]) > .cc-cells::before { content: 'Rod speed'; flex: 0 0 44px; font: 600 14px/17px var(--cc-font); color: #e8eef3; white-space: normal; }   /* its title went to the rods' own line */
 html.bp-on .pv-set-old { display: none !important; }   /* the older layout's floating Set key: here every box has Enter in its own place, and Set stood over STOP */

@@ -11,7 +11,7 @@
   var RD = window.RD = window.RD || {}, Q = location.search || '', asked = /[?&]board=cards(?=&|$)/.test(Q);
   var PINLINE = !/[?&]pin=0\b/.test(Q);   // rods and load on a line of their own, in sight over every tab
   var on = false, geo = null, A = null, el = {}, sheet = null, LAY = null, hold = null, actT = null, tabOpen = false;
-  var ROW = { top: 50, gauges: 84, pin: 74, strip: 60, tabs: 88 }, FULL = { chart: 1, alarms: 1, instructor: 1 };
+  var ROW = { top: 50, gauges: 84, pin: 74, strip: 60, tabs: 88 }, SHORT = 740;   // under this height an open tab puts the step line beside the plant, as every card does
 
   /* ---- the arrangement: today's desktop one (RD.BoardLayout.base), the same order and places relative to each other, with the pipes between them shorter ---- */
   var LEFT = 534, RIGHT = 1315, TOP = 203, FLOOR = 793;
@@ -40,17 +40,21 @@
 
   function prepare(main) {
     var was = on; shut(); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
-    document.documentElement.classList.toggle('pv-on', on); document.documentElement.classList.toggle('bp-on', on);
+    document.documentElement.classList.toggle('pv-on', on); document.documentElement.classList.toggle('bp-on', on); if (!on) document.documentElement.classList.remove('bp-wide');
     var a = app(); a.classList.toggle('pv', on); a.classList.toggle('bp', on); if (!on) return;
-    var c = getComputedStyle(a), W = window.innerWidth, H = Math.round(a.clientHeight - parseFloat(c.paddingTop)); geo = place(W, H, false);
+    var q = safe(a); document.documentElement.classList.toggle('bp-wide', q[0] > q[1]); geo = place(q[0], q[1], false);
   }
+  /* the page without the camera cut-out, the round corners and the home bar: .app has them as padding (--sat ... in the stylesheet) */
+  function safe(a) { var c = getComputedStyle(a), n = function (k) { return parseFloat(c[k]) || 0; }; return [Math.round(a.clientWidth - n('paddingLeft') - n('paddingRight')), Math.round(a.clientHeight - n('paddingTop') - n('paddingBottom'))]; }
   /* The rectangle of the plant on the screen, in pixels. Owner, 2026-12-25: "shrink the phone diagram when a control panel is open." tight: a tab or a card is open, so the plant gives most of its height to
-   * it, more on a short screen. Its names go with it (.bp-small): the open tab has the same readings at full size. Held sideways the plant stands beside the controls and keeps its size. */
-  function place(W, H, tight) {
-    var side = W > H, k = (RIGHT - LEFT) / (FLOOR - TOP), left = H - ROW.top - ROW.gauges - (PINLINE ? ROW.pin : 0) - ROW.strip - ROW.tabs, dw = side ? Math.min(Math.round(W * 0.47), Math.floor((H - ROW.top - ROW.gauges) * k)) : Math.min(W, Math.floor((left - 6) * k));
-    if (tight && !side) dw = Math.round(k * Math.min(dw / k, Math.max(0.42 * W / k, Math.min(0.62 * W / k, left - 290))));
-    var s = dw / (RIGHT - LEFT), g = { W: W, H: H, side: side, tight: !!tight && !side, s: s, dx: side ? 0 : Math.round((W - dw) / 2), dy: ROW.top + ROW.gauges, dw: dw, dh: Math.ceil((FLOOR - TOP) * s) };
-    g.room = left - g.dh; if (side) g.gw = Math.max(dw, 384); return g;
+   * it. Its names go with it (.bp-small): the open tab has the same readings at full size. beside: the plant is smaller still and the step line with its keys stands at its right, so a card, or a tab on a short
+   * screen, covers neither the rods, Load nor Continue. Held sideways the plant stands beside the controls and keeps its size; the step line has the free half of the top row. */
+  function place(W, H, tight, card) {
+    var side = W > H, k = (RIGHT - LEFT) / (FLOOR - TOP), left = H - ROW.top - ROW.gauges - (PINLINE ? ROW.pin : 0) - ROW.strip - ROW.tabs, dw = side ? Math.min(Math.round(W * 0.47), Math.floor((H - ROW.top - ROW.gauges) * k)) : Math.min(W, Math.floor((left - 6) * k)), beside = !!tight && !side && (!!card || H < SHORT);
+    if (beside) dw = Math.floor(k * Math.max(95, Math.min(130, H * 0.155))); else if (tight && !side) dw = Math.round(k * Math.min(dw / k, Math.max(0.42 * W / k, Math.min(0.62 * W / k, left - 290))));
+    var s = dw / (RIGHT - LEFT), g = { W: W, H: H, side: side, tight: !!tight && !side, beside: beside, s: s, dx: side || beside ? 0 : Math.round((W - dw) / 2), dy: ROW.top + ROW.gauges, dw: dw, dh: Math.ceil((FLOOR - TOP) * s) };
+    g.room = left - g.dh; g.few = !g.tight && dw < 345 ? 1.08 : 0;   // a plant this small has room for few names at 11 px
+    if (side) g.gw = Math.max(dw, 384); return g;
   }
   function bounds(g) { return { x: LEFT - g.dx / g.s, y: TOP - g.dy / g.s, w: g.W / g.s, h: g.H / g.s }; }
   function size() {
@@ -61,15 +65,13 @@
   }
   /* the plant at the size it has now: no part is made again, the drawing is only scaled and the panel stays where it is */
   function fit(tab) {
-    if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!FULL[sheet]; if (geo.tight !== (t && !geo.side)) geo = place(geo.W, geo.H, t);
+    if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!sheet; geo = place(geo.W, geo.H, t, !!sheet);
     var g = geo, b = bounds(g), pn = A.el.panel, st = A.el.stage, z = Math.min(1.08, Math.max(0.94, g.W / 390)); A.ctx.bounds = b; pn.style.left = b.x + 'px'; pn.style.top = b.y + 'px';
-    z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96);
-    room('--bp-dh', g.dh); lines(); RD.PwrBoard.layout();
+    z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; if (g.few) z = g.few; st.classList.toggle('bp-few', !!g.few); st.classList.toggle('bp-fewer', !!g.few && g.dw < 300); st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96); st.classList.toggle('bp-beside', g.beside);
+    room('--bp-dh', g.dh); room('--bp-dw', g.dw); if (g.side) room('--bp-col', g.gw); st.style.setProperty('--bp-cl', Math.floor((g.dh - 44) / 17)); lines(); RD.PwrBoard.layout();
   }
-  /* what stays in sight under the plant while a card is open: rods and load, and over the chart and the alarms the step line too. On a screen too short for both the card comes first */
-  function keep(p) { if (!FULL[p] || geo.side) return 0; var pin = PINLINE ? ROW.pin : 0, all = pin + (p === 'instructor' ? 0 : strip()); return geo.room + ROW.pin + ROW.strip - all - 46 >= 150 ? all : 0; }
   function room(n, v) { document.documentElement.style.setProperty(n, v + 'px'); }   // on the page itself: the 1/M plot is a window of its own
-  function lines() { room('--bp-keep', keep(sheet)); room('--bp-plot', (PINLINE ? ROW.pin : 0) + (geo.H >= 740 || geo.side ? strip() : 0)); }
+  function lines() { var pin = PINLINE ? ROW.pin : 0; room('--bp-pin', pin); room('--bp-plot', pin + (geo.side || geo.beside ? 0 : strip())); }
   function strip() { return el.strip && el.strip.classList.contains('bp-step') ? 60 : 44; }
 
   function mounted(api) {
@@ -144,10 +146,10 @@
   /* ---- alarms, chart, Instructor, menu, speed: today's own cards over the controls; the plant stays in sight ---- */
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function toggle(p) { if (sheet === p) close(); else open(p); }
-  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) el.head.hidden = true; }
+  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead'); } }
   function close() { if (!sheet) return; shut(); fit(); }
   function open(p) {
-    shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit();
+    shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit(); el.head.hidden = p === 'chart' && (geo.side || geo.H < 600); app().classList.toggle('bp-nohead', el.head.hidden); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
     if (p === 'instructor' && h) h.selectTab('instructor'); if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
   }
   function mark() { [['alarms', el.alarms], ['chart', el.chart], ['instructor', el.line], ['menu', el.menu], ['speed', el.speed]].forEach(function (q) { if (q[1]) { q[1].classList.toggle('bp-on', sheet === q[0]); q[1].setAttribute('aria-expanded', sheet === q[0] ? 'true' : 'false'); } }); }
@@ -161,9 +163,18 @@
   }
   var GUIDE = /ckl-(step|watch|check)-glow|instr-glow|hl-(glow|pin)/;
   /* The control a step asks for can stand under the fold of its tab. When the asked control changes, the tab scrolls to it once; after that the scroll is the player's. */
-  var asks = '';
+  var asks = '', touches = 0, down = {}, quiet = 0, REST = 700;
+  /* Never under a finger: a tab that moved while one was down put another key under it, and the lift pressed that one (MEASURED 2026-12-26: a finger on AUTO sent the feed pump's OFF). A pan ends its pointer
+   * (pointercancel) while the finger is still on the glass, so the touches count too; and a tab still gliding is the player's. */
+  function busy() { return touches > 0 || Object.keys(down).length > 0 || Date.now() - quiet < REST; }
+  function fingers() {
+    var f = function (n, h) { document.addEventListener(n, function (e) { if (on) h(e); }, { capture: true, passive: true }); }, up = function (e) { delete down[e.pointerId]; quiet = Date.now(); };
+    f('pointerdown', function (e) { down[e.pointerId] = 1; }); f('pointerup', function (e) { up(e); if (e.pointerType === 'touch') touches = Math.max(0, touches - 1); }); f('pointercancel', up);
+    f('touchstart', function (e) { touches = e.touches.length; }); ['touchend', 'touchcancel'].forEach(function (n) { f(n, function (e) { touches = e.touches.length; if (!touches) down = {}; quiet = Date.now(); }); });
+    f('scroll', function (e) { if (e.target.classList && e.target.classList.contains('cc-slot')) quiet = Date.now(); });
+  }
   function bring() {
-    var c = el && document.querySelector('.bp > .cc-slot'); if (!c || hold || c.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return;
+    var c = el && document.querySelector('.bp > .cc-slot'); if (!c || hold || busy() || c.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return;
     var g = [].slice.call(c.querySelectorAll('.ckl-step-glow')).map(function (h) { return h.closest('[data-item]'); }).filter(function (t) { return t && t.getClientRects().length; }), k = g.map(function (t) { return t.getAttribute('data-item'); }).join();
     if (k === asks) return; asks = k; if (!g.length) return; var b = c.getBoundingClientRect(), q = g[0].getBoundingClientRect(); if (q.top >= b.top + 4 && q.bottom <= b.bottom - 4) return; c.scrollTop += q.top - b.top - Math.max(8, (b.height - q.height) / 3);
   }
@@ -178,7 +189,7 @@
       var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'); put(el.lt, end ? (ck.damaged ? 'Walkthrough ended' : 'Walkthrough complete') : ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total : 'Step'); put(el.lx, end ? 'Tap here for the result and the next one.' : line(w.s, t));
       el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
     } else { var m = off ? ['Reactor tripped', A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
-    el.line.classList.toggle('bp-warn', !w && (off || !!(todo && todo.length)));
+    el.line.classList.toggle('bp-warn', !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && off);   // the colour rule: red for a trip
   }
   function line(s, t) { return (t || s).textContent.replace(/\s+/g, ' ').trim().slice(0, 160); }
 
@@ -186,15 +197,16 @@
   function check() {
     if (!asked || !RD.BoardCards) return; var w = wanted(), h = RD.PhoneView.hook && RD.PhoneView.hook(); if (!h) return;
     if (w !== on) { h.rebuild(); return; } if (!on || typing()) return;
-    var c = getComputedStyle(app()), H = Math.round(app().clientHeight - parseFloat(c.paddingTop)); if (Math.abs(window.innerWidth - geo.W) > 1 || Math.abs(H - geo.H) > 1) { var was = sheet; RD.BoardCards.again(); if (was) open(was); }
+    var q = safe(app()); if (Math.abs(q[0] - geo.W) > 1 || Math.abs(q[1] - geo.H) > 1) { var was = sheet; RD.BoardCards.again(); if (was) open(was); }
   }
-  /* the keyboard covers the lower half: the page moves up just enough for the box in hand */
+  /* The keyboard covers the lower half: the page moves up just enough for the box in hand. The top row with SCRAM (sideways the step line too) does not go with it, also when Safari itself has moved the page. */
   function lift() {
-    var w = document.querySelector('.bp-stage'), v = window.visualViewport; w = w && w.parentNode; if (!w) return; if (!on || !typing() || !v) { w.style.translate = ''; return; }
-    w.style.translate = ''; var b = document.activeElement.getBoundingClientRect(), over = b.bottom + 12 - (v.offsetTop + v.height); if (over > 0) w.style.translate = '0 ' + -Math.round(over) + 'px';
+    var w = document.querySelector('.bp-stage'), v = window.visualViewport, on2 = on && typing() && !!v, over = 0; w = w && w.parentNode; if (!w) return;
+    w.style.translate = ''; if (on2) { var b = document.activeElement.getBoundingClientRect(); over = Math.max(0, Math.round(b.bottom + 12 - (v.offsetTop + v.height))); if (over) w.style.translate = '0 ' + -over + 'px'; }
+    var back = over + (on2 ? Math.round(v.offsetTop) : 0); [w.querySelector('.cc-top'), geo && geo.side ? el.strip : null].forEach(function (e) { if (e) e.style.translate = back ? '0 ' + back + 'px' : ''; });
   }
   if (asked) {
-    var t = null; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { check(); lift(); }, 150); }); if (window.visualViewport) window.visualViewport.addEventListener('resize', lift);
+    var t = null; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { check(); lift(); }, 150); }); if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { window.visualViewport.addEventListener(n, lift); }); fingers();
     document.addEventListener('focusin', function () { if (on) setTimeout(lift, 250); }); document.addEventListener('focusout', function () { if (on) setTimeout(function () { if (!typing()) window.scrollTo(0, 0); lift(); check(); }, 60); });
     ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); } });
   }
