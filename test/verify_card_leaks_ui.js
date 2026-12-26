@@ -1,5 +1,5 @@
 /*
- * verify_card_leaks_ui.js: the leaks (ui/diagram/board/pwr_failart.js) on the card board (?board=cards), whose parts and pipes stand elsewhere.
+ * verify_card_leaks_ui.js: the leaks (ui/diagram/board/pwr_failart.js) on the card board (the default since 1.12), whose parts and pipes stand elsewhere.
  * Every leak starts on the part it belongs to as THIS board draws it (read off the page, mirrored parts included), a leak inside the building stays
  * inside its wall, and no full-size leak covers a reading or a name button. Three window sizes, the relief valve and the two sizes of a cold leg break and a
  * tube leak too. INJECTED: today's board's own places -> the places go red. Today's board, without the flag, draws no leak.
@@ -56,7 +56,7 @@ function all() {
   async function open(qs, w, h) { var p = await browser.newPage({ viewport: { width: w, height: h } }); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); await p.goto(BASE + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); return p; }
   var S = [[1600, 1000], [1366, 768], [2391, 1293]], r;
   for (var i = 0; i < 3; i++) {
-    var p = await open('&board=cards', S[i][0], S[i][1]), z = S[i].join('x') + ' '; await p.evaluate(boot); r = await p.evaluate(all);
+    var p = await open('', S[i][0], S[i][1]), z = S[i].join('x') + ' '; await p.evaluate(boot); r = await p.evaluate(all);
     ck(z + 'every leak is drawn', Object.keys(r).length === 11 && Object.keys(r).every(function (k) { return r[k]; }), Object.keys(r).filter(function (k) { return !r[k]; }));
     Object.keys(r).forEach(function (k) { if (!r[k]) return; ck(z + k + ': at its own part, on its own side of the wall', r[k].on, r[k].on ? r[k].hole : r[k]); });
     var ov = Object.keys(r).filter(function (k) { return r[k] && r[k].over.length; }); ck(z + 'no leak covers a reading or a name', !ov.length, ov.map(function (k) { return k + ': ' + r[k].over.join(', '); }));
@@ -68,7 +68,7 @@ function all() {
     await p.close();
   }
   /* ---- dimming ---- */
-  var D = await open('&board=cards', 1600, 1000); await D.emulateMedia({ reducedMotion: 'reduce' }); await D.evaluate(boot);
+  var D = await open('', 1600, 1000); await D.emulateMedia({ reducedMotion: 'reduce' }); await D.evaluate(boot);
   function dims() {
     var full = function (e) { var v = 1; for (; e && e.nodeType === 1; e = e.parentElement) v *= +getComputedStyle(e).opacity; return +v.toFixed(3); };
     var o = {}, op = function (s) { var e = document.querySelector(s); return e ? +getComputedStyle(e).opacity : null; }, T1 = function (i) { return op('.bd-tile[data-item="' + i + '"]'); }, P = function (i) { return op('[data-pipe="' + i + '"]'); };
@@ -91,7 +91,7 @@ function all() {
   await D.evaluate(function () { RD.BoardCards.show(null); }); await D.mouse.move(5, 5); await D.evaluate(function () { T.fresh(); });
   /* ---- the panel, at three sizes: tabs, SCRAM, every control in one tab and whole ---- */
   for (i = 0; i < 3; i++) for (var pinned = 0; pinned < 2; pinned++) {
-    var N = await open('&board=cards' + (pinned ? '' : '&pin=0'), S[i][0], S[i][1]); await N.evaluate(boot); r = await N.evaluate(function () {
+    var N = await open('' + (pinned ? '' : '&pin=0'), S[i][0], S[i][1]); await N.evaluate(boot); r = await N.evaluate(function () {
       T.cmd({ action: 'inject_failure', failure_id: 'rcp_seal_leak', severity: 1 }); T.adv(20);
       var o = { tabs: [].map.call(document.querySelectorAll('.cc-tab'), function (e) { return e.textContent; }), scram: [], cut: [], seen: {} }, P = document.querySelector('.cc-panel').getBoundingClientRect(), kind = {}; RD_PWR_BOARD_DOC.items.forEach(function (q) { kind[q.id] = q.kind; });
       ['', 'reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'].forEach(function (k) {
@@ -112,7 +112,7 @@ function all() {
     await N.close();
   }
   /* ---- no control on the diagram: a press on any part sends the plant nothing, and opens its tab with its controls marked ---- */
-  var K = await open('&board=cards', 1600, 1000), presses = async function () {
+  var K = await open('', 1600, 1000), presses = async function () {
     var pts = await K.evaluate(function () { var s = RD.__dev.service(), L = RD.BoardLayout.build(null, false), R = document.querySelector('.pwr-board-stage').getBoundingClientRect(), z = R.width / 2400; if (!window.SENT) { var o = s.handleCommand; s.handleCommand = function (c) { SENT.push(c.action); return o.apply(this, arguments); }; } window.SENT = [];
       return Object.keys(L.parts).map(function (q) { var a = L.parts[q]; return [q, R.left + (a[1] + a[3] / 2) * z, R.top + (a[2] + a[4] / 2) * z]; }); }), shut = [];
     for (var n = 0; n < pts.length; n++) { await K.evaluate(function () { RD.BoardCards.show(null); }); await K.mouse.click(pts[n][1], pts[n][2]); if (!await K.evaluate(function () { var m = document.querySelector('.cc-panel .cc-mark.cc-flash'); return RD.BoardCards.state().open && m && m.getClientRects().length; })) shut.push(pts[n][0]); }
@@ -122,7 +122,7 @@ function all() {
   r = await presses(); ck('INJECTED the press goes on to the valve -> a command is sent, goes red', r.sent.length > 0, r.sent); await K.close();
   /* ---- the building stands clear of what is in it (owner, 2026-12-25: "the containment intersects the top right corner of the SG."): at least 5 units of air between the wall's edge and every
    * machine inside, all round ---- */
-  var W0 = await open('&board=cards', 1600, 1000), air = function () {
+  var W0 = await open('', 1600, 1000), air = function () {
     var L = RD.BoardLayout.build(null, RD.BoardCards.state().small), w = document.querySelector('.cc-bldg'), n = w.getTotalLength(), P = [], o = {}, i; for (i = 0; i < n; i += 2) P.push(w.getPointAtLength(i));
     var test = function (id, q) { var d = 1e9; for (var i = 0; i < q.length; i += 2) for (var a = [q[i], q[i + 1]], b = [q[(i + 2) % q.length], q[(i + 3) % q.length]], k = 0; k < 1; k += 0.1) { var x = a[0] + (b[0] - a[0]) * k, y = a[1] + (b[1] - a[1]) * k; if (!w.isPointInFill(new DOMPoint(x, y))) d = -1; P.forEach(function (p) { d = Math.min(d, Math.hypot(p.x - x, p.y - y)); }); } o[id] = +(d - 3.5).toFixed(1); };
     test('steam generator', L.poly.secondary[0]); test('its bowl', L.poly.primary[1]); test('reactor', L.poly.primary[0]);
@@ -130,7 +130,7 @@ function all() {
   r = await W0.evaluate(air); ck('WALL: no machine inside the building touches it', clear(r), r);
   await W0.evaluate(function () { document.querySelector('.cc-bldg').setAttribute('d', 'M540 790Q526 790 526 776V406C526 295.6 636.436 206 772.5 206C908.564 206 1019 295.6 1019 406V776Q1019 790 1005 790Z'); }); r = await W0.evaluate(air); ck('INJECTED the arch it had before -> WALL goes red at the steam generator', !clear(r) && r['steam generator'] < 1, r); await W0.close();
   /* ---- the reactor belongs to two tabs (owner, 2026-12-25: "For the primary loop should we highlight the coolant in the reactor and for reactivity we highlight the control and fuel rods?") ---- */
-  var V = await open('&board=cards', 1600, 1000); await V.emulateMedia({ reducedMotion: 'reduce' }); await V.evaluate(boot); var halves = async function () {
+  var V = await open('', 1600, 1000); await V.emulateMedia({ reducedMotion: 'reduce' }); await V.evaluate(boot); var halves = async function () {
     var o = await V.evaluate(function () { var o = {}, full = function (e) { for (var v = 1; e && e.nodeType === 1; e = e.parentElement) v *= +getComputedStyle(e).opacity; return +v.toFixed(2); }, S = document.querySelector('[data-item="reactorVessel"] svg');
       [null, 'reactor', 'primary', 'turbine'].forEach(function (k) { RD.BoardCards.show(k); o[k] = [].concat([].map.call(S.querySelectorAll('[data-role="fuel-pin"], [data-role="rv-rods"]'), full).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(), [].map.call(S.querySelectorAll('[data-role="rv-ribbon"], [data-role="rv-plenum"], [data-rv-froth], [data-role="flange"]'), function (e) { return full(e.closest('.cc-rv') || e); }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join()); }); return o; });
     o.at = []; for (var q of [['core', 90, 240], ['drive', 58, 60], ['a rod under the head', 58, 160], ['downcomer', 32, 240], ['lower plenum', 90, 325], ['beside the rods', 32, 165], ['shell', 23, 200]]) { await V.evaluate(function () { RD.BoardCards.show(null); }); var x = await V.evaluate(function (q) { var a = RD.BoardLayout.build(null, false).at.reactorVessel, R = document.querySelector('.pwr-board-stage').getBoundingClientRect(), z = R.width / 2400; return [R.left + (a.x + q[1]) * z, R.top + (a.y + q[2]) * z]; }, q); await V.mouse.click(x[0], x[1]); o.at.push(q[0] + ' ' + await V.evaluate(function () { return RD.BoardCards.state().open; })); await V.mouse.move(5, 5); } return o; };
@@ -144,7 +144,7 @@ function all() {
     imrmtg3r8ez: 'imrqp87ueqb', imrprbi6ui1: 'imrqp87ueqb', imrqn630s3b: 'imrqp87ueqb', imrpq48hn3t: 'imrqp87ueqb', imrmtimyxef: 'pms3l18h7og', imrmtin8wm3: 'pms3l18h7og', imrle1mc0lk: 'imrobnzlha1', imrldymb837: 'imrobnzlha1', imrldz0wqds: 'imrobnzlha1', bdVlvAccum: 'imrppxt2aqd', ims3wg27iif: 'imrobnzlha1 pms2ktktnan', ims3xfeye1q: 'imrobnzlha1 pms2ktktnan', ims3xu86zm5: 'imrobnzlha1 pms2ktktnan',
     imrsgjmrjfg: 'imrobph7xrq', imrsgjuh7l0: 'imrobph7xrq', imrsgjwq1q0: 'imrobph7xrq', bdMfwRestore: 'imrobph7xrq', imro8xhy2me: 'imrobph7xrq', imrmssr9ihq: 'ims2k81zwi8', imrmssoa137: 'ims2k81zwi8', bdVlvAfw: 'imrpp2g2m8k', bdVlvMsiv: 'imrpp99kx2y', imrppqg6mcc: 'imrprmm4u5q', imrppquqg16: 'imrprmm4u5q', imrppqxggbj: 'imrprmm4u5q', ims31tq7mgc: 'imrprmm4u5q', bdAdvAuto: 'imsgu6qi776', bdAdvMan: 'imsgu6qi776', bdAdvClose: 'imsgu6qi776', bdAdvSp: 'imsgu6qi776',
     imro8rmka2y: 'imrr45syy4v turbineGenerator', bdLoadRate: 'imrr45syy4v turbineGenerator', imro8ktzs3u: 'imrr45syy4v turbineGenerator', imro8lddxi: 'imrr45syy4v turbineGenerator', imro8len0oi: 'imrr45syy4v turbineGenerator', ims3v42jghn: 'coolingTower' };
-  var H = await open('&board=cards', 1600, 1000); await H.emulateMedia({ reducedMotion: 'reduce' });   // no fade to wait for
+  var H = await open('', 1600, 1000); await H.emulateMedia({ reducedMotion: 'reduce' });   // no fade to wait for
   var litNow = function () { return H.evaluate(function () { return { hit: [].map.call(document.querySelectorAll('.cc-hit'), function (e) { return e.getAttribute('data-item'); }).concat([].map.call(document.querySelectorAll('.cc-glow [data-hit], .cc-bits [data-hit]'), function (e) { return e.getAttribute('data-hit'); })), dim: document.querySelectorAll('.cc-hit, .cc-full').length && [].some.call(document.querySelectorAll('.cc-hit, .cc-full'), function (e) { return getComputedStyle(e).opacity !== '1'; }) }; }); };
   var place = function () { return H.evaluate(function () { return [].map.call(document.querySelectorAll('.pwr-board-stage .bd-tile, .cc-tag'), function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.width].map(Math.round).join(); }).join('|'); }); };
   var walk = async function (table, how) { var bad = [], n = 0; for (var k of ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency']) {
@@ -164,7 +164,7 @@ function all() {
   await H.evaluate(function () { document.querySelector('.cc-backs').lastChild.remove(); var u = document.getElementById('unitsSeg').parentNode, x = u.cloneNode(true); x.querySelector('.k').textContent = 'Section outlines'; u.parentNode.appendChild(x); }); r = await H.evaluate(bare); ck('INJECTED the setting back -> NO SECTION LINES goes red', !none(r) && r.set.length === 1 && !r.lines.length, r.set); await H.close();
   /* ---- what needs attention: in the Instructor tab, under its words, nothing twice, nothing in the panel ---- */
   for (i = 0; i < 2; i++) {
-    var J = await open('&board=cards', S[i][0], S[i][1]); await J.evaluate(boot); r = await J.evaluate(function () {
+    var J = await open('', S[i][0], S[i][1]); await J.evaluate(boot); r = await J.evaluate(function () {
       var cur = document.getElementById('instrCurrent'), n = document.getElementById('ccNeed'), y = function () { return Math.round(cur.getBoundingClientRect().top); }, o = { rest: n.hidden, y0: y() };
       T.cmd({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); T.adv(60); o.y1 = y(); o.on = !n.hidden; o.under = n.getBoundingClientRect().top >= document.getElementById('instrLog').getBoundingClientRect().bottom - 1; var said = cur.textContent.toLowerCase(), T1 = [].map.call(n.querySelectorAll('.cc-todo b'), function (e) { return e.textContent; });
       o.list = T1; o.twice = T1.filter(function (t, i) { return T1.indexOf(t) !== i || said.indexOf(t.toLowerCase()) >= 0; }); o.panel = /Needs attention/.test(document.querySelector('.cc-panel').textContent); var b = n.querySelector('.cc-todo'), k = b.querySelector('span').textContent; b.click(); o.opens = document.querySelector('.cc-tab.cc-open').textContent === k; return o; });
@@ -173,7 +173,7 @@ function all() {
   /* each new part goes red without its change */
   r = await D.evaluate('(function () { var L = document.querySelector(".cc-marks"), S = document.querySelector(".pwr-board-stage"), q = S.querySelectorAll; S.querySelectorAll = function (x) { return /rcp-body/.test(x) ? [] : q.call(S, x); }; [].forEach.call(L.children, function (g) { while (g.firstChild) g.__home.appendChild(g.firstChild); }); var o = (' + dims + ')(); delete S.querySelectorAll; return o; })()'); ck('INJECTED the marks stay in their machine -> they dim with it, goes red', !okMark(r), r.marks);
   await D.addStyleTag({ content: '.cc .cc-dim { opacity: 1 !important; }' }); r = await D.evaluate(dims); ck('INJECTED nothing dims -> DIM goes red', !okDim(r)); await D.close();
-  var q = await open('', 1600, 1000); r = await q.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); s.advanceCycles(20); RD.PwrBoard.render(s.assembleSnapshot()); return [RD.FailArt.on, document.querySelectorAll('[data-failart]').length]; });
+  var q = await open('&board=classic', 1600, 1000); r = await q.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); s.advanceCycles(20); RD.PwrBoard.render(s.assembleSnapshot()); return [RD.FailArt.on, document.querySelectorAll('[data-failart]').length]; });
   ck('today\'s board, no flag: no leak is drawn', r[0] === false && r[1] === 0, r); await browser.close();
   console.log('\n' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });

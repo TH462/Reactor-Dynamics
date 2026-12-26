@@ -1,5 +1,5 @@
 /*
- * verify_card_board_ui.js: the card board (?board=cards), what its first review found (2026-12-25). Beside verify_card_leaks_ui.js, which has the leaks, the
+ * verify_card_board_ui.js: the card board (the default since 1.12), what its first review found (2026-12-25). Beside verify_card_leaks_ui.js, which has the leaks, the
  * dimming and the tabs. Rings on readings that stand only in the panel; a held key let go over the plant; a tab for every warning; 11 px type (the gauges have their own:
  * verify_gauges_ui.js); the layout chosen again on a new size; nothing left behind on the phone; keyboard and names; the report's room; rods and load under SCRAM, boron in Reactor; rewind, leaving a
  * walkthrough, reduced motion. Each check of the panel, tabs and rings is also run on a board with its defect put back (INJECTED).
@@ -71,7 +71,7 @@ function table() {
 (async function () {
   var browser = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
   async function open(qs, w, h, opt, change) { var c = await browser.newContext(Object.assign({ viewport: { width: w, height: h } }, opt || {})), p = await c.newPage(); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); if (change) { p.changed = 0; await p.route('**/' + change[1] + '*', function (g) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', change[1]), 'utf8'); p.changed = t.split(change[2]).length - 1; return g.fulfill({ contentType: /css$/.test(change[1]) ? 'text/css' : 'text/javascript', body: t.replace(change[2], function () { return change[3]; }) }); }); }
-    await p.goto(BASE + '&board=cards' + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); await p.evaluate(boot); return p; }
+    await p.goto(BASE + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); await p.evaluate(boot); return p; }
   var CHECK = {}, r, p, S = [[1600, 1000], [1366, 768], [2391, 1293], [1280, 720]], st = function () { return p.evaluate(function () { return RD.BoardCards.state(); }); };
   for (var i = 0; i < 4; i++) {
     p = await open('', S[i][0], S[i][1]); var z = S[i].join('x') + ' ';

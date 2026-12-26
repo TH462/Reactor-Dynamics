@@ -1,11 +1,11 @@
 /*
- * verify_phone_cards_ui.js: the card board on a phone (?board=cards, ui/board_phone_cards.js), at 393x852 and 360x740. Every control of the desktop's panel is there, can be brought into sight and sends the
+ * verify_phone_cards_ui.js: the card board on a phone (the default since 1.12; ui/board_phone_cards.js), at 393x852 and 360x740. Every control of the desktop's panel is there, can be brought into sight and sends the
  * same commands; keys of 40 px or more, no type under 9 px, no names over each other, a page that does not scroll; a touch on the plant sends nothing, a scroll that starts on a held key moves no rod,
  * a finger that slides off it stops it; a walkthrough's line, ring and Continue; alarms, chart, Instructor, menu, speed. Each check also runs with its defect put back (INJECTED).
  * Run: node test/verify_phone_cards_ui.js
  */
 'use strict';
-var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1&board=cards', pass = 0, fail = 0, KEYS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
+var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', pass = 0, fail = 0, KEYS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 700) + ')' : '')); }
 function boot(KEYS) {
   document.querySelectorAll('.mission-overlay').forEach(function (o) { o.hidden = true; });

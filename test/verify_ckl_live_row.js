@@ -13,6 +13,7 @@
  * INJECTIONS, each applied, run and reverted 2026-12-23:
  *   app.js cklSyncSil: the setStepOutlines call removed -> O1 O2 O4 O5; its press and watch lists swapped -> O1 O4;
  *   pwr_board.css: the two .bd-halo-sil paint rules removed -> O2 O5; `.bd-focus-sil *` narrowed to `> *` -> O3 (the clone takes the click).
+ *   app.js cklArtPress (2026-12-26): `return inside` for the drawing -> O3a (the key's ring stood still after a click that ordered nothing).
  * Run: node test/verify_ckl_live_row.js */
 'use strict';
 var path = require('path');
@@ -37,7 +38,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       var svc = RD.__dev.service(); if (svc.pause) svc.pause(); else svc.running = false;
       var c = svc.instructor.checklist; for (var i = 0; i < a.n - 1; i++) c.done[i] = true; c.idx = a.n - 1; c.catchUp = false;
       var st = c.proc.steps[a.n - 1]; c.accsState = st.accs.map(function (e, i) { return { streak: 0, met: i < a.k, obs: null, graded_by: null, bag: null, implied: false, overtaken: false, otStreak: 0, voided: null }; });
-      svc._broadcast(svc._assembleWithInstructor()); }, { n: n, k: k }); };
+      svc._broadcast(window.__sn = svc._assembleWithInstructor()); }, { n: n, k: k }).then(function () { return require('./card_tabs').drew(p); }); };
     var where = function () { return p.evaluate(function () {
       var log = document.getElementById('cklLog'), a = log && log.querySelector('.ckl-active'); if (!a) return null;
       var rs = a.querySelectorAll('.ckl-crit'), live = null, idx = -1;
@@ -107,8 +108,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     return { x: x, y: y, under: e ? e.localName + '.' + (e.getAttribute('class') || '') : null, clone: !!(e && e.closest('.bd-step-ol')), open: sv.assembleSnapshot().true_state.accumulator_valve_open };
   }, VALVE);
   /* the new board (2026-12-26): a click on the valve orders nothing, it opens the tab with the valve's key; the key is ringed and does the work */
-  await q.mouse.click(at.x, at.y); await q.waitForTimeout(500);
-  var tab = await q.evaluate(function (k) { var t = document.querySelector('[data-item="' + k + '"]'), e = t && t.querySelector('button'); return { sent: window.__seen.slice(), tab: RD.BoardCards.state().open, home: RD.BoardCards.home(k), seen: !!(e && e.offsetWidth), lit: !!(t && /ckl-step-glow/.test(t.outerHTML)) }; }, KEY);
+  await q.mouse.click(at.x, at.y); await q.waitForFunction(function (k) { var t = document.querySelector('[data-item="' + k + '"]'); return t && t.getClientRects().length && t.classList.contains('bd-key-press'); }, KEY, { timeout: 10000 }).catch(function () {});
+  var tab = await q.evaluate(function (k) { var t = document.querySelector('[data-item="' + k + '"]'), e = t && t.querySelector('button'); return { sent: window.__seen.slice(), tab: RD.BoardCards.state().open, home: RD.BoardCards.home(k), seen: !!(e && e.offsetWidth), lit: !!(t && t.classList.contains('bd-key-press') && getComputedStyle(t, '::after').animationName === 'bdStepSil') }; }, KEY);
+  await q.waitForTimeout(400);   /* a wrong stand-down comes with the click's own re-apply */
+  tab.lit = tab.lit && await q.evaluate(function (k) { return document.querySelector('[data-item="' + k + '"]').classList.contains('bd-key-press'); }, KEY);
   await require('./card_tabs.js').press(q, KEY);
   await q.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return !!(c.idx > 8 || (c.accsState && c.accsState[0] && c.accsState[0].met)); }, null, { timeout: 25000 }).catch(function () {});
   var got = await q.evaluate(function () { var sv = RD.__dev.service(), c = sv.instructor.checklist;

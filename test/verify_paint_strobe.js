@@ -101,8 +101,7 @@ async function areas() {
   await g.lose(); await g.p.waitForTimeout(9000);
   var rects = await g.p.evaluate(function () {
     function box(list) { var o = { x: 1e9, y: 1e9, r: 0, b: 0 }; list.forEach(function (e) { var q = e.getBoundingClientRect(); if (!q.width) return; o.x = Math.min(o.x, q.left); o.y = Math.min(o.y, q.top); o.r = Math.max(o.r, q.right); o.b = Math.max(o.b, q.bottom); }); return o; }
-    var ids = ['REACTOR POWER', 'AVG COOLANT', 'SUBCOOLING', 'PRIMARY PRESSURE', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL'];
-    var vit = [].filter.call(document.querySelectorAll('.pwr-board-stage > .bd-tile'), function (e) { return e.getBoundingClientRect().top < 60 && ids.some(function (t) { return e.textContent.toUpperCase().indexOf(t) >= 0; }); });
+    var vit = [].filter.call(document.querySelectorAll('.bg-gauge'), function (e) { return e.getBoundingClientRect().width > 0; });   // the six gauges over the plant
     return { 'vital strip': box(vit), 'strip chart': box([document.getElementById('chartCanvas')]), Instructor: box([document.getElementById('instructorCard')]), n: vit.length };
   });
   var nVit = rects.n; delete rects.n;
