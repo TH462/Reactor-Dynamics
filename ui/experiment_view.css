@@ -11,18 +11,22 @@
 .xp-text:focus-visible { outline: 1px solid var(--accent); outline-offset: 1px; }
 /* the present section can always be scrolled to the top, whatever its length */
 .xp-text section { padding: 8px 0 12px; border-bottom: 1px solid var(--border); }
-.xp-text section:last-child { min-height: 100%; box-sizing: border-box; border-bottom: 0; }
+.xp-text section:last-child { min-height: 100%; box-sizing: border-box; border-bottom: 0; padding-bottom: 2px; }
 .xp-text h3 { margin: 0 0 6px; font-size: 13px; font-weight: 700; color: var(--text-2); }
-.xp-text p { margin: 0 0 9px; font-size: 14px; line-height: 1.45; color: var(--text); }
+.xp-text p { margin: 0 0 8px; font-size: 14px; line-height: 1.45; color: var(--text); }
 .xp-text b { color: #fff; }
 .xp-chosen, .xp-help { padding-left: 10px; border-left: 2px solid var(--text-2); }
 .xp-choices { display: flex; flex-direction: column; gap: 6px; }
-.xp-choices .btn { height: auto; padding: 7px 10px; font-size: 14px; line-height: 1.3; font-weight: 400; text-align: left; white-space: normal; }
+/* a choice is a key, and looks like one: lighter than the text beside it, with an edge */
+.xp-choices .btn { background: #2b3440; border-color: #6b7888; color: #fff; height: auto; padding: 7px 10px; font-size: 14px; line-height: 1.3; font-weight: 400; text-align: left; white-space: normal; }
 .xp-table { border-collapse: collapse; width: 100%; margin: 2px 0 10px; font-size: 14px; }
 .xp-table th { font-size: 12px; font-weight: 600; color: var(--text-2); text-align: right; padding: 2px 0 2px 8px; }
 .xp-table td { padding: 4px 0 4px 8px; text-align: right; border-top: 1px solid var(--border); color: #fff; font-variant-numeric: tabular-nums; white-space: nowrap; width: 27%; }
 .xp-table td:first-child { text-align: left; padding-left: 0; color: var(--text); cursor: help; width: auto; }
 .xp-table td:first-child:hover, .xp-table td:first-child:focus-visible { color: #fff; }
+.xp-choices .btn:hover { background: #384452; border-color: #fff; }
+.xp-name { text-decoration: underline dotted; text-underline-offset: 3px; cursor: help; }
+.xp-name:hover, .xp-name:focus-visible { color: #fff; }
 .xp-text details { font-size: 14px; }
 .xp-text summary { cursor: pointer; color: var(--text-2); padding: 2px 0 6px; }
 .xp-note { flex: 0 0 auto; box-sizing: border-box; height: 66px; overflow-y: auto; margin-top: 4px; padding: 8px 0 0 0; border-top: 1px solid var(--border); font-size: 13px; line-height: 18px; color: var(--text); }
@@ -36,3 +40,4 @@
 .xp-go:disabled { opacity: .45; cursor: default; }
 /* round a part of the plant or the panel; an outline takes no room */
 .xp-mark { outline: 3px solid #fff !important; outline-offset: 2px; border-radius: 4px; }
+.xp-mark[data-speed] { outline-offset: -3px; }   /* the row of speeds cuts off what is drawn outside it */

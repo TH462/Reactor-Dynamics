@@ -4,23 +4,23 @@
  * the plant is a white frame round a part it names (PART), drawn outside the part's box, so nothing moves. */
 (function (g) {
   'use strict';
-  var RD = g.RD = g.RD || {}, X = null, H = null, def = null, snap = null, tick = 0, was = {}, over = null, sure = 0;
+  var RD = g.RD = g.RD || {}, X = null, H = null, def = null, snap = null, drawn = null, tick = 0, was = {}, over = null, sure = 0;
   var NAME = { power: 'Reactor power', temp: 'Coolant temperature', steam: 'Steam pressure', dref: 'ΔREF' };
-  var DIM = { temp: 'temp', target: 'temp', dref: 'tempdiff', steam: 'pressure' }, UNIT = { power: '%', mwe: 'MW', load: 'MW' };
-  var PART = { power: '.bd-tile[data-item="imrzl4b7g9m"]', temp: '.bd-tile[data-item="ims2immk7ks"]', steam: '[data-tag="bdSgPress"]', dref: '.cc-pin [data-rd="bdTrefDev"]', load: '.cc-pin .bd-tile[data-item="imro8rmka2y"]' };
+  var DIM = { temp: 'temp', target: 'temp', cold: 'temp', dref: 'tempdiff', steam: 'pressure' }, UNIT = { power: '%', mwe: 'MW', load: 'MW' };
+  var PART = { power: '.bd-tile[data-item="imrzl4b7g9m"]', temp: '.bd-tile[data-item="ims2immk7ks"]', steam: '[data-tag="bdSgPress"]', cold: '[data-tag="imrr4g29a7c"]', speed: '#speed [data-speed="10"]', dref: '.cc-pin [data-rd="bdTrefDev"]', load: '.cc-pin .bd-tile[data-item="imro8rmka2y"]' };
   var NB = '\u00a0';
   function $(id) { return document.getElementById(id); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function fmt(k, v, how) {
     var N = RD.ExperimentRunner.num, dim = DIM[k], c = function (x) { return dim ? H.conv(x, dim) : x; };
     if (how === 'gap') { v = Math.abs(N(k, c(v[0])) - N(k, c(v[1]))); return v + NB + (dim === 'temp' ? H.unit('tempdiff') : dim ? H.unit(dim) : UNIT[k]); }
-    if (how === 'diff') return Math.round(H.conv(v, 'tempdiff')) + NB + H.unit('tempdiff');
+    if (how === 'diff') { v = H.conv(v, 'tempdiff'); return (H.unit('tempdiff') === '°F' ? Math.round(v) : +v.toFixed(1)) + NB + H.unit('tempdiff'); }
     if (v == null || !isFinite(v)) return '—';
-    v = N(k, c(v)); var t = v.toFixed(k === 'dref' ? 1 : 0), u = dim ? H.unit(dim) : UNIT[k];
+    var tb = how === 'board'; v = N(k, c(v), tb); var t = v.toFixed(tb && (k === 'dref' || k === 'power') ? 1 : 0), u = dim ? H.unit(dim) : UNIT[k];
     if (dim === 'pressure' && H.unit(dim) === 'MPa') t = (+c(arguments[1])).toFixed(2);
-    return (how === 'sign' && v > 0 ? '+' : '') + t + (u ? NB + u : '');
+    return (tb && k === 'dref' && v > 0 ? '+' : '') + t + (u ? NB + u : '');
   }
-  function html(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(\d) (%|MW|°F|°C|psi)/g, '$1' + NB + '$2'); }
+  function html(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/\[(\w+):(.+?)\]/g, '<span class="xp-name" data-xp-part="$1" tabindex="0">$2</span>').replace(/(\d) (%|MW|°F|°C|psi)/g, '$1' + NB + '$2'); }
 
   function pane() {
     var c = $('instrCurrent'); if (!c) return null;
@@ -48,11 +48,11 @@
   function draw() {
     if (!X || !X.r) return;
     var p = pane(); if (!p) return;
-    var box = p.querySelector('.xp-text'), fresh = null;
+    var box = p.querySelector('.xp-text'), fresh = null, more = null;
     X.sections(fmt).forEach(function (s) {
       var h = body(s), e = box.querySelector('[data-xp-step="' + s.id + '"]');
       if (!e) { e = document.createElement('section'); e.setAttribute('data-xp-step', s.id); box.appendChild(e); fresh = e; }
-      if (was[s.id] !== h) { var d = e.querySelector('details'), o = d && d.open, grew = was[s.id] != null; was[s.id] = h; e.innerHTML = h; was['t-' + s.id] = null; if (o && e.querySelector('details')) e.querySelector('details').open = true; if (grew && s.help.length) fresh = fresh || e.querySelector('.xp-help:last-of-type'); }
+      if (was[s.id] !== h) { var d = e.querySelector('details'), o = d && d.open, grew = was[s.id] != null; was[s.id] = h; e.innerHTML = h; was['t-' + s.id] = null; if (o && e.querySelector('details')) e.querySelector('details').open = true; if (grew) more = [].slice.call(e.children).pop(); }
       if (s.table) table(s.id, e.querySelector('.xp-table'));
     });
     var st = X.step(), end = X.over(), go = p.querySelector('[data-xp="go"]'), can = X.canGo(), n = X.note(fmt), note = p.querySelector('.xp-note');
@@ -64,6 +64,7 @@
     var lv = p.querySelector('[data-xp="leave"]'), w = end ? 'End the lesson' : 'Leave'; if (lv.textContent !== w) lv.textContent = w;
     var ag = p.querySelector('[data-xp="again"]'); w = sure ? 'Restart now?' : 'Start again'; if (ag.textContent !== w) ag.textContent = w;
     if (fresh) box.scrollTop = Math.max(0, fresh.offsetTop - box.offsetTop - 2);
+    else if (more) { var by = more.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 6; if (by > 0) box.scrollTop += by; }   // a paragraph was added: only as far as it needs
     backKey(p); marks();
   }
   function table(id, el) {
@@ -77,7 +78,8 @@
     [].forEach.call(document.querySelectorAll('.xp-mark'), function (e) { if (on.indexOf(e) < 0) e.classList.remove('xp-mark'); });
     on.forEach(function (e) { e.classList.add('xp-mark'); });
   }
-  function feed(s) { snap = s || snap; if (snap && X.feed(snap, H.running())) H.met(); }
+  /* the board steadies its numbers: the text takes the drawn ones. Asked once per new snapshot, never for an old one (the board's filter would start again) */
+  function feed(s) { if (s) { snap = s; drawn = H.drawn(s); } if (snap && X.feed(snap, H.running(), drawn)) H.met(); }
   function press(e) {
     if (!X) return;
     var c = e.target.closest('[data-xp-choice]'), b = e.target.closest('[data-xp]');
@@ -99,7 +101,7 @@
     active: function () { return !!X; }, id: function () { return def && def.id; }, title: function () { return def ? def.title : ''; }, stepIndex: function () { return X ? X.n : 0; },
     runner: function () { return X; }, save: function () { return X ? X.save() : null; }, fmt: fmt,
     start: function (d, hooks, saved) {
-      def = d; H = hooks; X = new RD.ExperimentRunner(d, saved); snap = null; was = {}; over = null; sure = 0;
+      def = d; H = hooks; X = new RD.ExperimentRunner(d, saved); snap = drawn = null; was = {}; over = null; sure = 0;
       var c = $('instrCurrent'), log = $('instrLog'); if (log) { [].forEach.call(log.querySelectorAll('.instr-msg'), function (m) { m.remove(); }); }
       if (c) { c.innerHTML = ''; if (!c.__xp) { c.__xp = 1; c.addEventListener('click', press); ['mouseover', 'mouseout', 'focusin', 'focusout'].forEach(function (v) { c.addEventListener(v, point); }); } }
       if (log) log.classList.add('xp-log');

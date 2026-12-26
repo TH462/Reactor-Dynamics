@@ -8644,7 +8644,7 @@
     closeModal('missionOverlay');
     if (!missionTipArmed) return;
     missionTipArmed = false;
-    var tip = $('mainMenuTip'); if (!tip) return;
+    var tip = $('mainMenuTip'); if (!tip || xpOn()) return;
     tip.hidden = false;
     aimMainMenuTip(tip);
     var mmb = $('mainMenuBtn'); if (mmb) mmb.classList.add('mm-ring');
@@ -9034,8 +9034,10 @@
     xpStop(); lessonDrop();
     if (!saved) { switchEngine(msel.engine || ui.engineKey, def.initial_state); diagReset('scenario', { scenario_id: id }); }
     resetInstrFlow();
+    if ($('mainMenuTip')) $('mainMenuTip').hidden = true; if ($('mainMenuBtn')) $('mainMenuBtn').classList.remove('mm-ring');   // the menu's hint is not about the lesson
     RD.ExperimentView.start(def, {
       conv: conv, unit: unit, running: function () { return !!service.running; },
+      drawn: function (s) { return RD.PwrBoardDriver && RD.PwrBoardDriver.dampedInstruments ? RD.PwrBoardDriver.dampedInstruments(s) : null; },
       met: function () { if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 }); },   // what it asked for has settled: 1x while the player reads
       done: function () {
         var co = progress().completed_openers || [];
