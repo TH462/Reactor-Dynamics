@@ -20,7 +20,7 @@
   /* the readings: x, y (r: the right edge), how (1 one line), its line, and whether it stands there at rest. The system, and what brings a hidden one up, come from the desktop's table */
   var AT = {
     bdCtmtPress: [536, 202, '', [[556, 250], [556, 316]], 1], imrpk4pjcpd: [556, 379, '', [[590, 427], [590, 462]], 1], imrr4fnxhlc: [714, 435, '1r', [[706, 459], [706, 573]], 1], imrr4g29a7c: [786, 660, '1', [[884, 661], [884, 643]], 1],
-    ims3wm0d0bu: [880, 204, '1', [[888, 225], [888, 274]], 1], imrppeh5hkb: [1312, 204, '1r', [[1270, 225], [1270, 262]], 1], ims3xp168iy: [1052, 339, '', [[1080, 387], [1080, 440]], 1], imrsgkz4lq0: [1104, 578, 'r', [[1078, 581], [1078, 566]], 1], ims2jva1ff5: [954, 631, '1', [[990, 650], [990, 656]], 1],
+    ims3wm0d0bu: [880, 204, '1', [[888, 225], [888, 274]], 1], imrppeh5hkb: [1312, 204, '1r', [[1270, 225], [1270, 262]], 1], ims3xp168iy: [1052, 339, '', [[1080, 387], [1080, 440]], 1], imrsgkz4lq0: [1104, 578, 'r', [[1078, 581], [1078, 566]], 1], ims2jva1ff5: [954, 628, '1', [[990, 650], [990, 656]], 1],
     imrmstovyli: [946, 577, '', [[985, 577], [985, 560]]], imsgti0gnpf: [1311, 631, '1r', [[1244, 650], [1244, 656]]], imsgti1p0rm: [786, 688, '1', [[782, 698], [778, 686]]], ims3w1cb6jc: [786, 710, '1', [[782, 720], [774, 734]]], imrppyp0wfo: [764, 746, '1', [[761, 756], [746, 750]]], imrpq0n2ujv: [764, 767, '1', [[761, 777], [746, 768]]],
     ims2jf7fv7m: [652, 254, 'r', [[654, 266], [672, 266]]], imrsgch20pv: [652, 296, 'r', [[654, 288], [692, 288]]], bdPrtPress: [652, 338, 'r', [[654, 346], [686, 346], [686, 328]]], bdSafetyStatus: [684, 213, '1', [[747, 234], [747, 298]]], imsgt6qmdgx: [713, 352, 'r', [[714, 362], [720, 362]]], ims5gq44zgr: [713, 397, 'r', [[714, 416], [760, 416]]],
     bdAdvPct: [944, 229, '1', [[941, 240], [934, 244]]], '=imrpp99kx2y': [950, 305, 'n1', [[968, 306], [968, 298]]], imsgunuyvon: [1012, 356, 'r', [[1005, 356], [1011, 342]]], imrppej8ulo: [1048, 305, '', [[1057, 306], [1057, 296]]], bdTurbRpm: [1198, 326, '', [[1206, 328], [1206, 312]]], imro6qutiht: [598, 336, '', [[596, 372], [546, 384], [546, 640]]],
@@ -78,7 +78,7 @@
     /* the top row */
     var top = pn.querySelector('.cc-top'), trip = pn.querySelector('.cc-trip'), time = mk('div', 'bp-time');
     el.play = key('bp-key bp-play', '', function () { $('playBtn').click(); state(); }, 'Play'); el.clock = time.appendChild(mk('b', 'bp-clock')); el.note = time.appendChild(mk('span', 'bp-note'));
-    el.speed = key('bp-key', '1\u00d7', function () { toggle('speed'); }, 'Speed'); el.menu = key('bp-key', '\u2630', function () { toggle('menu'); }, 'Menu');
+    el.speed = key('bp-key', '1\u00d7', function () { toggle('speed'); }, 'Speed'); document.getElementById('speed').addEventListener('click', function (e) { if (on && sheet === 'speed' && e.target.closest('[data-speed]')) close(); }); el.menu = key('bp-key', '\u2630', function () { toggle('menu'); }, 'Menu');
     top.insertBefore(time, top.firstChild); top.insertBefore(el.play, top.firstChild); top.insertBefore(el.speed, top.querySelector('.cc-tile')); top.appendChild(el.menu);
     /* the six gauges themselves (ui/board_gauges.js, in its size for the phone), in one row */
     var cell = Math.floor((g.side ? g.gw : g.W) - 21) / 6; el.gauges = mk('div', 'bp-gauges'); el.g = [].slice.call(st.querySelectorAll('.bd-tile')).filter(function (t) { return RD.BoardGauges.G[t.getAttribute('data-item')]; }).sort(function (a, b) { return a.offsetLeft - b.offsetLeft; }).map(function (t) {
@@ -134,8 +134,9 @@
    * the old number and typing replaces it (once more after the tap: Safari puts the caret back when it ends). */
   function boxes(pn) {
     [].forEach.call(A.el.stage.querySelectorAll('.cc-panel .bd-num-frame, .cc-store .bd-num-frame'), function (f) {
-      var i = f.querySelector('input'), b = key('bp-enter', 'Enter', function () { i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }, null), all = function () { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }, fresh = false;
-      b.tabIndex = -1; ['mousedown', 'pointerdown'].forEach(function (v) { b.addEventListener(v, function (e) { e.preventDefault(); }); }); i.setAttribute('enterkeyhint', 'done');
+      var i = f.querySelector('input'), sent = 0, go = function () { if (Date.now() - sent < 500) return; sent = Date.now(); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }, b = key('bp-enter', 'Enter', go, null), all = function () { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }, fresh = false;
+      b.tabIndex = -1; b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('pointerup', go);   // at the lift of the finger, before the box loses the focus. Never preventDefault on pointerdown: Safari then sends no click (MEASURED 2026-12-26, the figure was never sent)
+      i.setAttribute('enterkeyhint', 'done');
       i.addEventListener('focus', function () { fresh = true; all(); }); i.addEventListener('click', function () { if (fresh) all(); fresh = false; }); f.appendChild(b);
     });
   }
@@ -159,7 +160,15 @@
     var k = document.querySelector('.wt-continue') || document.querySelector('.wt-rewind'), s = k && k.closest('.ckl-step'); return s ? { s: s, go: document.querySelector('.wt-continue'), back: document.querySelector('.wt-rewind') } : null;
   }
   var GUIDE = /ckl-(step|watch|check)-glow|instr-glow|hl-(glow|pin)/;
+  /* The control a step asks for can stand under the fold of its tab. When the asked control changes, the tab scrolls to it once; after that the scroll is the player's. */
+  var asks = '';
+  function bring() {
+    var c = el && document.querySelector('.bp > .cc-slot'); if (!c || hold || c.contains(document.activeElement) && /INPUT/.test(document.activeElement.tagName)) return;
+    var g = [].slice.call(c.querySelectorAll('.ckl-step-glow')).map(function (h) { return h.closest('[data-item]'); }).filter(function (t) { return t && t.getClientRects().length; }), k = g.map(function (t) { return t.getAttribute('data-item'); }).join();
+    if (k === asks) return; asks = k; if (!g.length) return; var b = c.getBoundingClientRect(), q = g[0].getBoundingClientRect(); if (q.top >= b.top + 4 && q.bottom <= b.bottom - 4) return; c.scrollTop += q.top - b.top - Math.max(8, (b.height - q.height) / 3);
+  }
   function tick(s, todo) {
+    bring();
     if (!on || !A) return; state();
     el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });

@@ -71,10 +71,11 @@
 /* the walkthrough's step in the Instructor card: it scrolls as one, and what the line above already says is left out */
 .app.bp.pv-p-instructor .instr-body { display: block !important; overflow-y: auto !important; } .app.bp #cklRun:not([hidden]), .app.bp #cklLog { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; }
 .app.bp #cklLog .ckl-more-cue, .app.bp #cklRun .ckl-back, .app.bp #cklRun .ckl-head { display: none !important; } .app.bp #cklLog .ckl-active, .app.bp #cklLog .ckl-body { max-height: none !important; overflow: visible !important; -webkit-mask: none !important; mask: none !important; } .app.bp #cklLog .ckl-ack-row { position: static !important; }
-.app.bp .pv-phead { height: 46px; } .app.bp.pv-p-instructor > .right-col > .panel.tools, .app.bp.pv-p-alarms .bottom-row, .app.bp.pv-p-chart .bottom-row { top: calc(var(--pv-panel-top) + 46px); }
+.app.bp .pv-phead { height: 46px; } .app.bp.pv-p-instructor > .right-col > .panel.tools, .app.bp.pv-p-menu > .right-col > .sim-controls, .app.bp.pv-p-speed > .right-col > .sim-controls, .app.bp.pv-p-alarms .bottom-row, .app.bp.pv-p-chart .bottom-row { top: calc(var(--pv-panel-top) + 46px); }
 .bp > .cc-pin .bd-num-frame { overflow: hidden; } .cc .bp > .cc-pin .bd-num-frame input { width: 0 !important; flex: 1 1 0 !important; }
 /* the 1/M plot stands where the open tab's controls were, under the rods it is worked with */
 html.bp-on .oom-win { left: 0 !important; right: 0 !important; width: auto !important; max-width: none; height: auto !important; max-height: none; top: calc(134px + var(--bp-dh) + var(--bp-plot) + env(safe-area-inset-top)) !important; bottom: calc(88px + env(safe-area-inset-bottom)) !important; border-radius: 0; box-shadow: none; overflow-y: auto; grid-template-rows: auto auto minmax(120px, 1fr) auto auto auto; }
 html.bp-on .oom-head, html.bp-on .oom-foot { padding: 3px 10px; }
 html.bp-on .oom-svg { height: 100%; min-height: 0; } html.bp-on .oom-foot .btn { min-height: 40px; } html.bp-on .oom-x { min-width: 44px; min-height: 40px; }
 @media (orientation: landscape) { html.bp-on .oom-win { left: 47% !important; top: calc(94px + env(safe-area-inset-top)) !important; } }
+.cc .cc-panel.bp .cc-tile[data-item="bdRodMg"] button { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; }   /* Safari draws the two words at the top of the key otherwise */
