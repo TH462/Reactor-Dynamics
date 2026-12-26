@@ -52,6 +52,11 @@ A step is short when it has `do`.
 | `do[].t_num`, `do[].num` | said instead of `t` when the layer has the number: `{ p, from, plus, else }`, the reading when the step opened plus `plus`, or `else` below `from` (Lower Power 1) | in the action |
 | `do[].turn: true` | on a rule for a low ΔREF: it says nothing while ΔREF still falls. It speaks when ΔREF is 0.5 °F above its lowest, or has made no new low for 60 plant-seconds. For a load increase after which ΔREF comes back by itself. No walkthrough uses it now: Raise Power's range is wide enough without it | the rule stays unlit |
 | `do[].until: { turn: true, latch: true }` | the same reading, as "done" for an action such as "wait until ΔREF is no longer falling" | the mark moves on and stays |
+| `do[].hold: true` | a rod rule that ends at a reading: "If ΔREF is below −7.0, hold WITHDRAW until it reads above −3.0, then let go." The number to let go at is 1 to 4 °F inside the range, and the condition carries it as `off`: the rule stays lit until then. No count, no wait, no pace | lit from its number until the reading passes `off` |
+| `accs_from: { 3: [null, 0, 1, 2] }` | on a step whose checks changed: for a save with 3 checks, the old place of each check now | an old save keeps its ticks on the right checks |
+| `num: { p, plus, box, step: 1 }` with `p` = `box` | a dose off the player's own number: "Type {num} in the BORON box ... That is 10 ppm lower." It counts from the reading the `drop` check opened with | the number itself |
+| `do[].band: true`, `out: {p, lo, hi}`, `read` | the numbered action that keeps a reading in range. The layer judges the range itself (`band_out`), so the line under it is right also while a `fix` comes first | one line under the action: in range (green), out (yellow), "first" |
+| `do[].slow: true` | the action or `fix` that asks for SLOW beside the rods. Until SLOW is lit the clock stays at 10× or less (`_slowRods`) | "Press SLOW beside the rods." |
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
@@ -76,14 +81,13 @@ say it in the action ("until SUBCOOLING MARGIN stops falling").
 
 ## Rules: what the player does only if a gauge reads something
 
-"If ΔREF is below −7.0, press MED and hold WITHDRAW for 10 steps." is not the next step in a list, so it has no number. Example, Raise Power 3:
+"If ΔREF is below −7.0, hold WITHDRAW until it reads above −3.0, then let go." is not the next step in a list, so it has no number. Example, Raise Power 3:
 
 ```
 do: [{ t: 'Type 100 in LOAD and press Enter.', rows: [1, 2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
-     { t: 'If ΔREF is below −7.0, press MED and hold WITHDRAW for 10 steps.', n: 10, rows: [3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -3.917 },
-       line: 'ΔREF is below −7.0. Press MED, hold WITHDRAW for 10 steps, wait a plant-minute.' },
-     { t: 'Then wait a plant-minute. Between −7.0 and +7.0, leave the rods alone.', rows: [3, 4], wait_s: 60, pace: true }],
-rules: 'While it climbs:',
+     { t: 'Keep ΔREF between −7.0 and +7.0 while OUTPUT climbs to 90 MW.', rows: [3, 4], band: true, out: { p: 'tavg_tref_dev_c', lo: -3.917, hi: 3.917 } },
+     { t: 'If ΔREF is below −7.0, hold WITHDRAW until it reads above −3.0, then let go.', hold: true, rows: [3, 4], when: { p: 'tavg_tref_dev_c', op: '<', v: -3.917, off: -1.639 },
+       line: 'ΔREF went below −7.0. Hold WITHDRAW until it reads above −3.0, then let go.' }],
 ```
 
 - A rule that holds is lit, with the pace, and is the closed phone line. When none holds, the numbered action is marked; with no numbered action

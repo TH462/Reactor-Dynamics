@@ -300,7 +300,7 @@ head('TR-9  the player\'s control actions become marks, in the board\'s words');
   // THE BOARD IS THE LIST: every command a board control sends is a mark, or is named here as
   // not one. A control added to the board without a word for its mark reddens this.
   var wiring = fs.readFileSync(path.join(ROOT, 'ui/diagram/board/pwr_board_wiring.js'), 'utf8');
-  var NOT_A_MARK = { rod_stop: 'ends the mark rod_start opened' };
+  var NOT_A_MARK = { rod_stop: 'ends the mark rod_start opened', rod_speed: 'picks the speed of the next press; nothing in the plant moves (2026-12-26)' };
   var sent = {};
   (wiring.match(/cmd\(\{ action: [^,}]+/g) || []).forEach(function (s) {
     (s.match(/'[a-z_]+'/g) || []).forEach(function (q) { sent[q.slice(1, -1)] = true; });

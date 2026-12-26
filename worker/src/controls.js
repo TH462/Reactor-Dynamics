@@ -7,7 +7,7 @@
  * set_auto_channel only by the boron card's STOP (its ON button went on 2026-12-14; the feedwater AUTO sends it only on a
  * plant that does not report feed_coupled, which this one does), and disconnect_grid is the turbine card's UNLOAD. */
 const CONTROLS = {
-  set_speed: 'Simulation speed', rod_start: 'Rods: hold to move', rod_stop: 'Rods: let go', rod_nudge: 'Rods: one step',
+  set_speed: 'Simulation speed', rod_start: 'Rods: hold to move', rod_stop: 'Rods: let go', rod_nudge: 'Rods: one step', rod_speed: 'Rods: speed',
   set_rcp: 'Coolant pumps', set_heater: 'Pressurizer heaters', set_spray: 'Pressurizer spray', set_load_target: 'Turbine load target',
   reset_rps: 'Reset the reactor trip', set_afw: 'Auxiliary feedwater', set_hpi: 'Emergency cooling (ECCS)', set_auto_setpoint: 'Boron setpoint',
   set_steam_dump: 'Steam dump', acknowledge_alarm: 'Acknowledge one alarm', set_rhr: 'Residual heat removal (RHR)', set_esf_auto: 'Auxiliary feed or ECCS: automatic',

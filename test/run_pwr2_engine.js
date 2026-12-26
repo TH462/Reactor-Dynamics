@@ -2573,6 +2573,15 @@ function runSuite(RD, rec, quiet, only) {
       wasStop && off907 && Math.abs(still907) < 1e-9 && hpSlow.e.rodSteps > at907 + 1,
       'stop standing ' + wasStop + ', cleared ' + off907 + '; bank moved ' + still907.toFixed(2) +
       ' steps in 20 s unattended, then ' + (hpSlow.e.rodSteps - at907).toFixed(2) + ' on a new press');
+  /* A BUTTON HELD DOWN WAITS OUT THE STOP (2026-12-25, the owner's Startup Part 3 at 102 %: "i couldnt hold the control rod button"). `rod_hold` is what the shell's rod_start
+   * sends. At full power the 103 % stop stands and clears on the gauge's noise; the bank must go on afterwards, never move while it stands, and stop at the release. */
+  var eH = EN.createEngine({}); run(eH, 10); EN.command(eH, 'rod_speed', 'normal'); EN.command(eH, 'rod_hold', bank());
+  var stH = null, aftH = 0, undH = 0, pkH = 0;
+  for (var qH = 0; qH < 40 / DT; qH++) { var sH = eH._rodStopSig === true, rH = eH.rodSteps, tH = EN.step(eH, DT); if (sH && eH.rodSteps > rH + 1e-9) undH++; if (stH !== null && eH.rodSteps > rH) aftH += eH.rodSteps - rH; if (stH === null && eH._rodStopSig) stH = eH.rodSteps; pkH = Math.max(pkH, tH.power_pct); }
+  EN.command(eH, 'rod_target', eH.rodSteps); var relH = eH.rodSteps; run(eH, 5);
+  ckT('a HELD withdrawal goes on when the 103 % stop clears, never moves under it, and ends at the release',
+      stH !== null && aftH > 3 && undH === 0 && pkH < 104 && eH.rodSteps === relH && eH.rodHeld === false,
+      'stop at ' + (stH === null ? '--' : stH.toFixed(1)) + ', ' + aftH.toFixed(1) + ' steps after it, ' + undH + ' under it, power at most ' + pkH.toFixed(1) + ' %');
   var hpNorm = heldPress('normal', 3000);
   ckT('...and at NORMAL the withdrawal OUTRUNS it — the bank still freezes, the 25 % rung ends it',
       hpNorm.held && hpNorm.tgt === bank() && hpNorm.ts.scrammed === true &&
@@ -3990,21 +3999,23 @@ var MUTATIONS = [
    '        eng._rbActive = eng._rbT < 1.5 - 1e-9;',
    '        eng._rbActive = eng._rbT < 1.5 - 1e-9 && eng._runbackSig;', { grp: 'C' }],
   ['the 103 % rod stop only pauses a held withdrawal: the standing demand resumes it (#907)',
-   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; if (!eng.rodHeld) eng.rodTarget = eng.rodSteps; }',
    'if (eng._rodStopSig && move > 0 && eng.simplified !== true) move = 0;', { grp: 'C' }],
   ['the 103 % rod stop never blocks a held withdrawal (#907)',
-   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
+   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; if (!eng.rodHeld) eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
    '', { grp: 'C' }],
   /* ⚠ RE-GROUPED C -> I at #574. The checks that catch this live in group I (the IR rod stop
    * during a controlled withdrawal); the tag said C, so the grp:-scoped replay ran a group with
    * no opinion about rod motion and reported BLIND. Verified by applying the mutation to the
    * engine by hand: it reddens TWO group-I checks. A wrong group tag is a mutation that scores
    * as uncovered while being covered — the mirror of one that scores as covered while not. */
+  ['a held button is dead after its first rod stop (the owner\'s Startup Part 3, 2026-12-25)',
+   'if (!eng.rodHeld) eng.rodTarget = eng.rodSteps; }', 'eng.rodTarget = eng.rodSteps; }', { grp: 'J' }],
   ['the rod stop never blocks (outward motion continues at 3 % from the trip)',
-   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
+   '      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; if (!eng.rodHeld) eng.rodTarget = eng.rodSteps; }',   /* re-pointed #950 arcade: the simplified plant has no rod stops */
    '', { grp: 'J' }],
   ['the rod stop only pauses the bank: the standing demand resumes it when the stop drops (#907)',
-   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }',
+   'if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; if (!eng.rodHeld) eng.rodTarget = eng.rodSteps; }',
    'if (eng._rodStopSig && move > 0 && eng.simplified !== true) move = 0;', { grp: 'J' }],
   ['a part-power start boots the dump controller at 100 % load (C-7 latches on a rejection that never was, #885)',
    'dc: DC.createDumpCtl({ load_frac: ic.load_mwe / MWE_RATED }),',

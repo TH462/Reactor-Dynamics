@@ -659,12 +659,12 @@
       // the core's temperature sweep, in the streams' own scaled units
       R.cdashG.setAttribute('y1', String(coreBot * s)); R.cdashG.setAttribute('y2', String(coreTop * s));
       function ribbon(pts, paint) {
-        return h('polyline', { points: pts.map(function (q) { return (q[0] * s).toFixed(2) + ',' + (q[1] * s).toFixed(2); }).join(' '), fill: 'none', stroke: paint, strokeWidth: RIBBON[0], opacity: RIBBON[1], strokeLinejoin: 'round', 'data-role': 'rv-ribbon' });
+        return h('polyline', { points: env.StdPipe.pointsAttr(pts.map(function (q) { return [q[0] * s, q[1] * s]; }), 2), fill: 'none', stroke: paint, strokeWidth: RIBBON[0], opacity: RIBBON[1], strokeLinejoin: 'round', 'data-role': 'rv-ribbon' });
       }
       // The streams ride the shared clock with the leg pipes (std_pipe writeDashes, data-dash-wide), so they keep the loop's speed and stop
       // with it. They run only in the water BELOW the drawn level; the steam is already drawn as that level and the froth on it.
       function stream(pts, from, paint) {
-        var p = pts.map(function (q) { return (q[0] * s).toFixed(2) + ',' + (q[1] * s).toFixed(2); }).join(' ');
+        var p = env.StdPipe.pointsAttr(pts.map(function (q) { return [q[0] * s, q[1] * s]; }), 2);
         return STREAK.map(function (k) {
           return h('polyline', { points: p, fill: 'none', stroke: paint, strokeWidth: k[1], opacity: k[2], strokeLinecap: 'round', strokeLinejoin: 'round',
             strokeDasharray: k[0] + ' ' + (PITCH - k[0]), strokeDashoffset: (k[0] + k[1] / 2 + from).toFixed(2), 'data-dash-s0': (k[0] + k[1] / 2 + from).toFixed(2),

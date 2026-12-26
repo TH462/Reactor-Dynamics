@@ -38,16 +38,16 @@ export const WALKTHROUGH_STEPS = {
  "pwr_raise_power": [
   "Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.",
   "Lower the boron a little and let the water warm up before you raise the load.",
-  "Raise the load to 100 MW and lower the boron again.",
-  "Slow the climb for the last 10 MW.",
-  "Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F."
+  "Raise the load to 90 MW and lower the boron again.",
+  "Raise the last 10 MW at half speed.",
+  "Let the plant settle at 100 MW."
  ],
  "pwr_hold_power": [
-  "Xenon, a gas that absorbs neutrons, is building up. Lower the boron to stay ahead of it.",
-  "Insert the rods as AVG COOLANT TEMPERATURE rises.",
-  "Withdraw the rods as xenon cools the water and AVG COOLANT TEMPERATURE falls.",
-  "Lower the boron again. Control the temperature with the rods.",
-  "Do it once more, by yourself."
+  "Lower the boron before xenon cools the water.",
+  "Let the falling boron warm the water.",
+  "Let xenon cool the water, then warm it with the rods.",
+  "Lower the boron again.",
+  "Lower the boron once more."
  ],
  "pwr_pressure_control": [
   "Switch both pressure controls off and see that pressure holds.",

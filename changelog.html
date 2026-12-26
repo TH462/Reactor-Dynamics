@@ -160,18 +160,19 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Turbine load rate</h2>
-      <span class="log-ver mono">1.12.0-rc2</span>
-      <time class="log-date mono" datetime="2026-12-25">25 December 2026</time>
+      <span class="log-ver mono">1.12.0-rc3</span>
+      <time class="log-date mono" datetime="2026-12-26">26 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough steps are short.</strong> Each step has one goal line, a few numbered actions and its checks. The rest is under More.</li>
       <li><span class="log-tag added">Added</span><strong>Two short walkthroughs to start with.</strong> Pressure Control and Steam Generator Level come first in the list and take a few minutes each.</li>
       <li><span class="log-tag added">Added</span><strong>A plant diagram made for phones.</strong> Hold the phone upright in free play and the diagram is rearranged to fit, with six gauges on top. Tap a machine to see its readings and controls.</li>
       <li><span class="log-tag changed">Changed</span><strong>The operator’s manual is rewritten.</strong> Eight chapters in plain language: the board, how the plant works, running it, and what to do when something fails.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Raise Power has five steps.</strong> You lower the boron, set the load once, and withdraw the rods ten steps at a time.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Startup Part 3 has five steps.</strong> You lower the boron, raise the load to 90 MW and then to 100, and hold a rod button at SLOW when ΔREF leaves its range. The step says at which reading to let go.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough checks go off when undone.</strong> If you undo a setting or a level drops back, its tick goes off and Continue goes dark until it is right again.</li>
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> LOAD moves at the RATE you set: 1 to 200 MW/min, normally 5. At 5 a load cut no longer opens the steam dump. UNLOAD and TRIP still take the load off at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>All walkthroughs are reworded in plain language.</strong> Plant terms are explained, waiting times and board locations are corrected, and expected alarms are named and said to be normal.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Walkthrough outlines stand on the control the step names</strong>, and wait until it is time to use it.</li>
       <li><span class="log-tag added">Added</span><strong>Walkthrough watchdog.</strong> If something an earlier step set up comes undone, the clock drops to 1× once and the instructor panel says which step, what is wrong and the fix; the control pulses. Where only going back helps, ⏪ Back to step N. Six checks across heat-up, cooldown and lower power.</li>
       <li><span class="log-tag added">Added</span><strong>A trip says what caused it.</strong> When the reactor trips during a walkthrough, the notice names the cause, then how to go back.</li>
       <li><span class="log-tag added">Added</span><strong>Add the control room to your phone’s home screen.</strong> It opens full screen, like an app.</li>
@@ -230,6 +231,10 @@
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min (8.9 °C/min) over a minute. This works right after a load or a Rewind too.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthroughs say what went wrong and how to recover.</strong> Heat-up covers the accumulators, the heaters and boiling coolant. Cooldown covers the accumulators and the spray. Lower power covers LOAD.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Words are no longer cut off on phones with large text.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The heater arrows no longer change the pressure setpoint.</strong> On small screens a number box's arrows could act on the box next to it.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The pipes no longer flash gray in Safari.</strong></li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A held WITHDRAW goes on after a rod stop clears.</strong> One high power reading used to end the whole hold.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Set beside a number box works in Safari on a phone.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>A notice in the side panel no longer pushes the walkthrough down.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Names and values on Indications are no longer cut off.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>The plant no longer freezes late in a large break.</strong> It could stop when power came back after fuel damage. Now emergency injection refills the vessel and cools the core.</li>

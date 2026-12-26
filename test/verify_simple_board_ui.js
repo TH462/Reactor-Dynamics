@@ -115,7 +115,7 @@ function shadowRoot() {
   p.on('pageerror', function (e) { errs.push(e.message); });
   await p.goto('file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple');
   await p.waitForSelector('#mainMenuBtn');
-  await p.goto(p.url() + '&dev=1&opener=1'); await p.waitForSelector('#mainMenuBtn');   // neither is on the card's link: the test hook, and the old lesson's door (6a2)
+  await p.goto(p.url() + '&dev=1&opener=1&flags=+openers'); await p.waitForSelector('#mainMenuBtn');   // neither is on the card's link: the test hook, and the old lesson's door (6a2)
   await p.waitForTimeout(800);
   if (await p.isVisible('#missionOverlay')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
   await p.evaluate(function () {

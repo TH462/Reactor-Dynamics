@@ -212,6 +212,11 @@ Object.keys(RD.MANUAL_PROCEDURES).forEach(function (prof) {
   /* The pwr board's vocabulary answers for the pwr pools only. A plant with its own board
    * (rbmk/bwr use the process-diagram labels) is checked by run_campaign's own pool. */
   var retiredPoolPulseOnReadout = 0;
+  /* `do[].hl`, the ring of a short step's marked line (RD.CKL_HL, 2026-12-26): a label the board has, on a control the player can work. INJECTION: 'Load Setpoint' -> 'Load Setpint' in CKL_HL -> red */
+  var doBad = [], doN = 0;
+  (RD.MANUAL_PROCEDURES.pwr2 || []).forEach(function (p) { p.steps.forEach(function (st, i) { (st.do || []).forEach(function (d, j) { (d.hl || []).forEach(function (l) { doN++; var id = resolveLabel(l);
+    if (known[l] !== true || !id || (!/^shell:/.test(id) && !workable(id))) doBad.push(p.id + ' ' + (i + 1) + ' line ' + (j + 1) + ' "' + l + '"'); }); }); }); });
+  ck('pwr2 · every ring of a marked line is on a control of the board', doN > 40 && !doBad.length, doBad.join('; ') || doN + ' labels');
   ['pwr', 'pwr2'].forEach(function (prof) {
     (RD.MANUAL_PROCEDURES[prof] || []).forEach(function (proc) {
       (proc.steps || []).forEach(function (st, idx) {

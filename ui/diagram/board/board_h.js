@@ -193,7 +193,7 @@
     }
     return {
       neck: function (id, group, face, inner) { N[id].bore = group.childNodes[1]; N[id].flow = group.childNodes[2]; N[id].pts = [face, inner]; },
-      bore: function (el, from, to, d) { run = { el: el, pts: [from, to] }; el.setAttribute('data-d', String(d)); el.setAttribute('points', from.join() + ' ' + to.join()); },
+      bore: function (el, from, to, d) { run = { el: el, pts: [from, to] }; el.setAttribute('data-d', String(d)); el.setAttribute('points', S.pointsAttr([from, to])); },
       seat: function () { seat(); paint(); },
       update: function (state, isWet) { own = state; wet = isWet; paint(); },
       joinPipe: function (id, j) { N[id].join = j; N[id].state = null; seat(); },
