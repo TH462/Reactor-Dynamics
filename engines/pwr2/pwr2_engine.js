@@ -1133,6 +1133,12 @@
         }
         rodDriveDoor(eng, +value, eng.rodSteps, true);
         eng.rodTarget = Math.max(0, Math.min(BANK(), +value)); eng.rodHeld = true; break;
+      /* THE BUTTON LET GO: never refused, whatever the plant is doing. A release refused during a continuous withdrawal left `rodHeld` true (critic, 2026-12-25).
+       * The demand is the position, except while the rods fall: there it stays the bottom. */
+      case 'rod_release':
+        eng.rodHeld = false;
+        if (eng._scramT == null) eng.rodTarget = eng.rodSteps;
+        break;
       case 'sd_target':
         rodDriveDoor(eng, +value, eng.sdSteps);
         eng.sdTarget = Math.max(0, Math.min(BANK(), +value)); break;
@@ -1871,6 +1877,7 @@
        * target where the operator put it. The RPS reset snaps them to position, which is the
        * only place a demand may legitimately be cleared (pwr2_shell's reset_rps). */
     } else if (eng.runaway) {
+      eng.rodHeld = false;   /* the drive has the bank: no hand on the switch counts any more */
       /* CONTINUOUS ROD WITHDRAWAL (#507 wave 6): the drive faults OUTWARD at the failure's
        * rate — target ignored, and the rod stop too (the stop inhibits the demand path; a
        * drive fault is downstream of it, DECLARED). A working scram still wins: the branch
@@ -2590,6 +2597,7 @@
     if (ptr.reactor_trip && !eng._lastTrip && !eng.scramBlocked) {
       eng.rodTarget = 0; eng._scramT = 0; eng.runaway = null;
     }
+    if (eng._scramT != null) eng.rodHeld = false;   /* falling: every way down (trip, failure cleared, MG sets) starts the ramp */
     /* the shutdown bank drops on the same edge (kept as its OWN line — the line above is a
      * run_pwr2_engine mutation anchor; its text moved WITH the wave-6 gate in one commit) */
     if (ptr.reactor_trip && !eng._lastTrip && !eng.scramBlocked) eng.sdTarget = 0;
