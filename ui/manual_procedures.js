@@ -517,6 +517,8 @@
   function HP_DOSE(rows, by) { return { t: 'Type a BORON number ' + by + ' ppm lower and press Enter.', t_num: 'Type {num} in the BORON box and press Enter. That is ' + by + ' ppm lower.', num: { p: 'boron_target_ppm', from: 0, plus: -by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows }; }
   function HP_GAP(rows, by) { return { t: 'The BORON target is over 50 ppm from BORON CHEM. Type BORON CHEM minus ' + by + ' and press Enter.', rows: rows, fix: true, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'BORON is over 50 ppm off. Type BORON CHEM minus ' + by + ' and press Enter.' }; }
   /* the water is cold with the rods near the top: no rod can warm it, so the temperature check stands down and the next dilution does it */
+  /* step 3 asks for WITHDRAW, so its check stands down only when the rods are all the way out and the water no longer warms. HP_TOP did it at step 617 under a held button (play-test and MEASURED 2026-12-26: an hour late, Continue lit at 568 °F, "Skipped") */
+  var HP_OUT = { p: 'control_bank_steps', op: '>=', v: 626.5, and: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'tavg_rate_ind_c_per_hr', op: '<', v: 0 }], live: true, label: 'the rods are all the way out, so the boron has to warm the water' };
   var HP_TOP = { p: 'control_bank_steps', op: '>=', v: 616.5, and: [{ p: 'tavg_c', op: '<', v: 301.389 }], live: true, label: 'the rods are near the top of their travel, so the boron has to warm the water' };
   var HP_WIDE = { p: 'governor_valve_pct', op: '>=', v: 99, label: 'GOVERNOR is at 100 % and OUTPUT is short of 100 MW: the water is too cool. The dilution brings it back.' };
   function RP_LETDOWN(rows) { return { t: 'LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.', line: 'LETDOWN reads ISOLATED, PRESSURIZER LEVEL above 20 %. Press OPEN.', rows: rows, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
@@ -3711,13 +3713,13 @@
             RP_BORON([1, 2, 3, 4]), { t: 'Type 1 in RATE and press Enter.', rows: [0, 1, 2, 3, 4], until: { p: 'load_rate_mwe_min', op: '~', v: 1, tol: 0.05 } },
             { t: 'Type 100 in LOAD and press Enter.', rows: [2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
             ROD_SLOW_FIX([3, 4]),
-            RP_KEEP([3, 4], 'Raise ΔREF above +2.0, then keep it between +2.0 and +7.0 until OUTPUT reads 98 MW.', 1.083, 3.917),
-            RP_OUT([3, 4], '+2.0', 1.083, '+3.0', 1.694), RP_IN([3, 4], '+7.0', 3.917, '+5.0', 2.75), RP_LETDOWN([3, 4])
+            RP_KEEP([3, 4], 'Keep ΔREF between 0.0 and +7.0 until OUTPUT reads 98 MW.', -0.028, 3.917),   /* from +2.0, let go at +3.0, until 2026-12-26: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0 (MEASURED, seeds 42 7 1 2, 8 rides: INSERT asked for in the first 4 plant-minutes of step 5 in 5 of 8, now 0 of 8; hottest 584.2 °F before, 583.3 now) */
+            RP_OUT([3, 4], '0.0', -0.028, '+1.0', 0.583), RP_IN([3, 4], '+7.0', 3.917, '+5.0', 2.75), RP_LETDOWN([3, 4])
           ],
           alarm: 'The Pressurizer Pressure Low alarm is normal here.',
-          why: 'The last of the load cools the water, so the water must be a few degrees warm before it arrives. Withdrawing rods raises REACTOR POWER for a moment. At full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.',
-          aim: 'The turbine follows the new LOAD at the slower RATE.',
-          control: 'Load Rate', target: 'OUTPUT 98 MWe; RATE 1; LOAD 100; ΔREF between +2.0 and +7.0 °F',
+          why: 'The last of the load cools the water, so the water must not be cool before it arrives. Withdrawing rods raises REACTOR POWER for a moment. At full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.',
+          aim: 'The turbine follows the new LOAD at the slower RATE. The water, and ΔREF with it, answers the rods late.',
+          control: 'Load Rate', target: 'OUTPUT 98 MWe; RATE 1; LOAD 100; ΔREF between 0.0 and +7.0 °F',
           cmd: { action: 'set_load_target', mwe: 100 }, hold: 600, wait_hint: false, accs_ordered: true,
           predicts_alarms: ['pzr_pressure_low'], expect_alarms: ['pzr_pressure_low', 'heatup_rate_high'],
           accs: RP_KEPT(1, { keep: true }).concat([
@@ -3727,7 +3729,7 @@
             { p: 'mwe_output', op: '>=', v: 97.5,
               overtaken: { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 95 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'GOVERNOR is at 100 % and OUTPUT is short of 98 MW: the water is too cool. Step 5 warms it' }, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'OUTPUT 98 MW', wait_speed: 60,
               note: 'If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'OUTPUT 98 MW' },
-            { p: 'tavg_tref_dev_c', op: '~', v: 2.5, tol: 1.4166, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(1.083), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF +2.0 to +7.0 °F', wait_speed: 60, label: 'ΔREF between +2.0 and +7.0 °F' }
+            { p: 'tavg_tref_dev_c', op: '~', v: 1.9445, tol: 1.9725, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(-0.028), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF 0.0 to +7.0 °F', wait_speed: 60, label: 'ΔREF between 0.0 and +7.0 °F' }
           ]),
           press_expected: true, hl: ['Load Rate', 'Load Setpoint', 'Boron Target', 'Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },
         { text: 'Let the plant settle at 100 MW.',
@@ -3821,7 +3823,7 @@
                { t: 'Wait for AVG COOLANT TEMPERATURE to read below 575 °F.', rows: [0] },
                { t: 'Hold WITHDRAW until it reads 577 °F, then let go.', line: 'The water is below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: [1], hl: ['Withdraw'] },
                HP_IN([0]), HP_GAP([0, 1], 10)],
-        why: 'If you do nothing, xenon cools the water about 17 °F a plant-hour. The rods warm it in about a plant-minute, but they are near the top of their travel. So for the rest of the day the boron has to do the work.',
+        why: 'Xenon absorbs neutrons, so the reactor makes less heat for a moment and the water cools, about 17 °F a plant-hour. The rods warm it in about a plant-minute, but they are near the top of their travel. So for the rest of the day the boron has to do the work.',
           aim: 'This wait takes 30 to 60 plant-minutes. Nothing is needed from you until the water is cool.',
           control: 'Control Bank', target: 'AVG COOLANT TEMPERATURE below 575 °F, then 577 °F',
           hold: 4200, wait_hint: false,
@@ -3830,7 +3832,7 @@
           accs_ordered: true, press_expected: true,
           accs: [{ p: 'tavg_c', op: '<', v: 301.389, latch: true, press_expected: true, hl_watch: ['Tavg'],   /* 574.5 degF: the tile reads 574 */
                    tick: 'AVG COOLANT TEMPERATURE below 575 °F', label: 'AVG COOLANT TEMPERATURE below 575 °F' },
-                 { p: 'tavg_c', op: '>=', v: 302.5, latch: true, overtaken: HP_TOP, press_expected: true, hl: ['Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],   /* 576.5 degF: the tile reads 577 */
+                 { p: 'tavg_c', op: '>=', v: 302.5, latch: true, overtaken: HP_OUT, press_expected: true, hl: ['Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],   /* 576.5 degF: the tile reads 577 */
                    tick: 'AVG COOLANT TEMPERATURE 577 °F or more',
                    note: 'The rods stop by themselves above 103 % REACTOR POWER. Keep holding: they move again when the power falls below it.',
                    label: 'AVG COOLANT TEMPERATURE back to 577 °F or more' }],

@@ -5059,7 +5059,7 @@
     var g = rodGroup(s, 'control_rods'), why = g && g.withdraw_block;
     if (why) rodStopSeen = { t: now, why: why };
     var held = holdingGroup === 'control_rods' && rodOutPress > 0;
-    return rodStopSeen.why && now - rodStopSeen.t < NOTE_MS && (held || now - Math.abs(rodOutPress) < NOTE_MS) ? ROD_STOP_NOTE[rodStopSeen.why] : '';
+    return rodStopSeen.why && now - rodStopSeen.t < NOTE_MS && (held || now - Math.abs(rodOutPress) < NOTE_MS) ? (g && g.steps >= g.max_steps ? 'The rods are all the way out.' : ROD_STOP_NOTE[rodStopSeen.why]) : '';   // at the top there is nothing to keep holding for (2026-12-26)
   }
   function rodStopNote(s) {
     syncRodSpeed(s);
