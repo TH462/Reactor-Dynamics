@@ -339,7 +339,7 @@
       var more = small ? 0 : 15;   /* the first one also carries its trip limit */ t.style.left = (GW0 + i * GW + (i ? more - (i - 1) * more / 5 : 0)) + 'px'; t.style.width = (GW - 5 + (i ? -more / 5 : more)) + 'px'; t.style.height = GH + 'px'; t.style.top = TOP + 'px';
     });
     backs();
-    if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top'); }
+    if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top'); } el.going = [];
     Object.keys(PARTS).forEach(function (k) {
       var body = mk('div', 'cc-body cc-b-' + k); el.bodies[k] = body;
       machines(k).forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
@@ -615,7 +615,14 @@
     var L = el.low, src = !!F.sr_energized; [['imrzl4b7g9m', !L], ['imro6qutiht', L && src], ['imro6rctcgm', L && !src], ['bdTrefDev', !L], ['imro6qsncb9', L]].forEach(function (a) { var e = (el.swap ? el.swap[a[0]] : el.pin.querySelector('[data-rd="' + a[0] + '"]')).parentNode; if (e.hidden === a[1]) e.hidden = !a[1]; });
   }
   function tick(s) {
-    if (!on || !el || !s) return; slots(s);
+    if (!on || !el || !s) return; slots(s); going(s);
+  /* LOAD ON ITS WAY (play-test 2026-12-26: 96 typed, the output still read 100 eight seconds later, and it looked dead). By each Load box: what the output is now (on the desktop it stands before the box) and how fast it goes, only while the ramp
+   * is short of the figure in the box. The place is kept, so nothing moves when it comes and goes. */
+  function going(s) {
+    var C = s.control_state || {}, I = s.instruments || {}, d = C.load_cmd_mwe - C.load_target_mwe, yes = isFinite(d) && Math.abs(d) > 0.05 && I.turbine_tripped !== true && C.load_rate_mwe_min > 0, r = +(+C.load_rate_mwe_min).toFixed(1) + ' MW/min', t = !yes ? '' : PH() && !(PH().geo().side && PH().geo().W < 720) ? 'now ' + src('imrppeh5hkb', s).n + ', ' + r : r;   // elsewhere the output stands before the box, or on the plant beside it
+    if (!el.going.length) [].forEach.call(document.querySelectorAll('.cc-panel [data-item="imro8rmka2y"], .cc-store [data-item="imro8rmka2y"]'), function (b) { el.going.push(b.closest('.cc-row').appendChild(mk('span', 'cc-going'))); });
+    el.going.forEach(function (e) { put(e, t); });
+  }
     building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();

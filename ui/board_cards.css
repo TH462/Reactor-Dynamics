@@ -119,3 +119,7 @@
 .cc:not(.cc-small) .cc-tab { height: 26px; } .cc:not(.cc-small) .cc-tabs { margin-top: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap > .cc-cells { gap: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap { gap: 4px; } .cc:not(.cc-small) .cc-pin .cc-title { letter-spacing: -.1px; }
 /* the figures on the plant are the larger ones */
 .cc:not(.cc-small) .cc-tag .cc-copy { font-size: 16.5px; }
+/* Load on its way (going() in ui/board_cards.js): by the Load box, in a place that is always kept */
+.cc .cc-going { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; font: 500 12px/14px var(--cc-font); color: #dfe7ec; } .cc-small .cc-going { font-size: calc(var(--fs) * .92); line-height: 1.1; }
+.cc .cc-cap:has(> .cc-going) > .cc-cells { order: 1; }   /* between the name and the output: the box keeps its place */
+.cc:not(.cc-small) .cc-pin .cc-cap:has(> .cc-going) > .cc-cells { flex: 0 0 168px; justify-content: flex-end; }   /* Safari counts the number box at its unshrunk width and left no room beside the name */
