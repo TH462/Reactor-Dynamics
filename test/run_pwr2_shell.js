@@ -981,6 +981,7 @@ function runSuite(SH, rec, quiet, only) {
        tsL.turbine_tripped === true && tsL.mwe_output < 0.01 && tsL.scrammed === false,
        'MWe ' + tsL.mwe_output.toFixed(2) + ', scrammed ' + tsL.scrammed);
     eL.applyCommand({ action: 'latch_turbine' });
+    eL.applyCommand({ action: 'set_load_rate', mwe_per_min: 200 });   /* LOAD starts from 0 after a trip (2026-12-26): at 5 MWe/min it read 4.8 MWe after this minute */
     eL.applyCommand({ action: 'set_load_target', mwe: 50 });
     for (i = 0; i < 3000; i++) eL.step(0.02);
     var tsL2 = eL.getTrueState();
@@ -2439,11 +2440,13 @@ function runSuite(SH, rec, quiet, only) {
     run(et, 20);
     et.applyCommand({ action: 'trip_turbine' });
     run(et, 2);
+    et.applyCommand({ action: 'set_load_target', mwe: 80, immediate: true });   /* the trip itself set it to 0 (2026-12-26), so there is no cut without a new number */
+    et.step(DT); var etUp = et.eng.tb.load_target_mwe;
     et.applyCommand({ action: 'set_load_target', mwe: 0 });
     et.step(DT);
     ck('an `immediate` load command (the automatic runback form) is not walked, nor is a cut on a tripped turbine',
        e.eng.tb.load_target_mwe === 80 && e.getControlState().load_cmd_mwe === 80 &&
-       et.eng.tb.tripped === true && et.eng.tb.load_target_mwe === 0,
+       et.eng.tb.tripped === true && etUp === 80 && et.eng.tb.load_target_mwe === 0,
        'immediate: reference ' + e.eng.tb.load_target_mwe.toFixed(3) + ', cmd ' + e.getControlState().load_cmd_mwe +
        ' | tripped: reference ' + et.eng.tb.load_target_mwe.toFixed(3) + ' one step after LOAD 0');
   })();
@@ -2460,7 +2463,7 @@ function runSuite(SH, rec, quiet, only) {
     h.applyCommand({ action: 'set_load_rate', mwe_per_min: 200 }); h.applyCommand({ action: 'set_load_target', mwe: 10 }); run(h, 5); var typed = both(h);
     var n = new SH.PWR2Engine({}); n.loadState(JSON.parse(JSON.stringify(h.saveState()))); n.step(DT); var kept = both(n);
     var s = new SH.PWR2Engine({}); run(s, 5); s.applyCommand({ action: 'scram' }); run(s, 120); var scr = both(s);
-    s.applyCommand({ action: 'reset_rps' }); s.applyCommand({ action: 'latch_turbine' }); run(s, 60);
+    s.applyCommand({ action: 'reset_rps' }); run(s, 1); s.applyCommand({ action: 'latch_turbine' }); run(s, 60);
     ck('a turbine trip sets LOAD to 0, both numbers, once per trip, also after a scram and in an older save; latched again 120 s after a full power scram the turbine stays latched',
        hand === '0/0' && olds === '0/0' && typed === '10/10' && kept === '10/10' && scr === '0/0' && s.eng.tb.tripped === false,
        'by hand ' + hand + ' | older save ' + olds + ' | typed while tripped ' + typed + ', saved and loaded ' + kept + ' | scram ' + scr + ', 60 s after LATCH tripped ' + s.eng.tb.tripped);
