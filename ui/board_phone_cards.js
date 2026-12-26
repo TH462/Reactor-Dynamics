@@ -63,13 +63,13 @@
   function fit(tab) {
     if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!FULL[sheet]; if (geo.tight !== (t && !geo.side)) geo = place(geo.W, geo.H, t);
     var g = geo, b = bounds(g), pn = A.el.panel, st = A.el.stage, z = Math.min(1.08, Math.max(0.94, g.W / 390)); A.ctx.bounds = b; pn.style.left = b.x + 'px'; pn.style.top = b.y + 'px';
-    st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96);
+    z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96);
     room('--bp-dh', g.dh); lines(); RD.PwrBoard.layout();
   }
   /* what stays in sight under the plant while a card is open: rods and load, and over the chart and the alarms the step line too. On a screen too short for both the card comes first */
   function keep(p) { if (!FULL[p] || geo.side) return 0; var pin = PINLINE ? ROW.pin : 0, all = pin + (p === 'instructor' ? 0 : strip()); return geo.room + ROW.pin + ROW.strip - all - 46 >= 150 ? all : 0; }
   function room(n, v) { document.documentElement.style.setProperty(n, v + 'px'); }   // on the page itself: the 1/M plot is a window of its own
-  function lines() { room('--bp-keep', keep(sheet)); room('--bp-plot', geo.side ? 0 : (PINLINE ? ROW.pin : 0) + (geo.H >= 740 ? strip() : 0)); }
+  function lines() { room('--bp-keep', keep(sheet)); room('--bp-plot', (PINLINE ? ROW.pin : 0) + (geo.H >= 740 || geo.side ? strip() : 0)); }
   function strip() { return el.strip && el.strip.classList.contains('bp-step') ? 60 : 44; }
 
   function mounted(api) {
@@ -173,9 +173,9 @@
     el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });
     put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('bp-act', n > 0); el.alarms.classList.toggle('bp-crit', crit); el.alarms.classList.toggle('bp-new', fresh);
-    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!w) { el.strip.classList.toggle('bp-step', !!w); lines(); } el.back.hidden = el.next.hidden = !w;
+    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!w) { el.strip.classList.toggle('bp-step', !!w); lines(); } var end = !!(ck && ck.complete); el.back.hidden = !w; el.next.hidden = !w || end;
     if (w) {
-      var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'); put(el.lt, ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total : 'Step'); put(el.lx, line(w.s, t));
+      var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'); put(el.lt, end ? (ck.damaged ? 'Walkthrough ended' : 'Walkthrough complete') : ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total : 'Step'); put(el.lx, end ? 'Tap here for the result and the next one.' : line(w.s, t));
       el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
     } else { var m = off ? ['Reactor tripped', A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
     el.line.classList.toggle('bp-warn', !w && (off || !!(todo && todo.length)));

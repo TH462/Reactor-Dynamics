@@ -58,9 +58,8 @@
 .cc .bp .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) { display: none; }   /* a box that is only there by hand takes no room until then */
 .cc.cc-small .bp > .cc-top .bd-scram > :first-child { font-size: 14px !important; } .cc.cc-small .bp > .cc-top .bd-scram > * ~ * { font-size: 9.5px !important; line-height: 1 !important; }
 /* held sideways: the plant left, the controls right */
-.cc.bp-side .cc-panel.bp { display: grid; grid-template: 50px 84px 44px minmax(0, 1fr) 88px / var(--gw) minmax(0, 1fr); } .bp-side .bp > .cc-top { grid-area: 1 / 1 / 2 / 3; } .bp-side .bp > .bp-gauges { grid-area: 2 / 1; } .bp-side .bp > .bp-gap { grid-area: 3 / 1 / 6 / 2; } .bp-side .bp > .bp-strip { grid-area: 5 / 1; align-self: end; display: none; }
-.bp-side .bp > .cc-slot { grid-area: 2 / 2 / 5 / 3; } .bp-side .bp > .cc-tabs { grid-area: 5 / 2; } .bp-side .bp > .cc-pin { grid-area: 2 / 2; }
-.bp-side .bp > .bp-strip { display: flex; grid-area: 2 / 2 / 3 / 3; align-self: start; } .bp-side .bp > .cc-slot { margin-top: 44px; }
+.cc.bp-side .cc-panel.bp { display: grid; grid-template: 50px auto auto minmax(0, 1fr) 88px / var(--gw) minmax(0, 1fr); } .bp-side .bp > .cc-top { grid-area: 1 / 1 / 2 / 3; } .bp-side .bp > .bp-gauges { position: absolute; left: 0; top: 50px; } .bp-side .bp > .bp-gap { display: none; }
+.bp-side .bp > .bp-strip { grid-area: 2 / 2; } .bp-side .bp > .cc-pin { grid-area: 3 / 2; } .bp-side .bp > .cc-slot { grid-area: 4 / 2; min-height: 0; } .bp-side .bp > .cc-tabs { grid-area: 5 / 2; }
 @media (orientation: landscape) { .app.bp { --pv-panel-top: calc(94px + env(safe-area-inset-top)); } .app.bp .pv-phead, .app.bp.pv-p > .right-col > .panel.tools, .app.bp.pv-p > .right-col > .sim-controls, .app.bp.pv-p .bottom-row { left: 47% !important; } }
 /* rods and load in one line, in sight over every tab and every card (&pin=0: in their tabs) */
 .cc.cc-small .bp > .cc-pin { flex: none; order: 0; margin: 0; padding: 2px 6px 4px; display: grid; grid-template-columns: minmax(0, 1fr) 146px; gap: 0 8px; border-width: 1px 0 0; border-radius: 0; } .cc .bp > .cc-pin[hidden] { display: none; } .cc.cc-small .bp > .cc-pin .cc-row { grid-column: auto !important; } .bp > .cc-pin .cc-hold .bd-btn, .bp > .cc-pin .cc-tile .bd-num-frame { height: 44px !important; } .cc.cc-small .bp > .cc-pin .bd-num-steps { width: 82px !important; }
@@ -77,5 +76,7 @@
 html.bp-on .oom-win { left: 0 !important; right: 0 !important; width: auto !important; max-width: none; height: auto !important; max-height: none; top: calc(134px + var(--bp-dh) + var(--bp-plot) + env(safe-area-inset-top)) !important; bottom: calc(88px + env(safe-area-inset-bottom)) !important; border-radius: 0; box-shadow: none; overflow-y: auto; grid-template-rows: auto auto minmax(120px, 1fr) auto auto auto; }
 html.bp-on .oom-head, html.bp-on .oom-foot { padding: 3px 10px; }
 html.bp-on .oom-svg { height: 100%; min-height: 0; } html.bp-on .oom-foot .btn { min-height: 40px; } html.bp-on .oom-x { min-width: 44px; min-height: 40px; }
-@media (orientation: landscape) { html.bp-on .oom-win { left: 47% !important; top: calc(94px + env(safe-area-inset-top)) !important; } }
-.cc .cc-panel.bp .cc-tile[data-item="bdRodMg"] button { display: inline-flex !important; align-items: center; justify-content: center; gap: 6px; }   /* Safari draws the two words at the top of the key otherwise */
+@media (orientation: landscape) { html.bp-on .oom-win { left: 47% !important; top: calc(50px + var(--bp-plot) + env(safe-area-inset-top)) !important; } }
+.cc .cc-panel.bp .cc-tile[data-item="bdRodMg"] button { display: inline-flex !important; flex-flow: row nowrap; align-items: center; justify-content: center; gap: 6px; }   /* Safari draws the two words at the top of the key otherwise */
+.bp .cc-row.cc-keys:has([data-item="imrpk8169ds"]) > .cc-cells::before { content: 'Rod speed'; flex: 0 0 44px; font: 600 14px/17px var(--cc-font); color: #e8eef3; white-space: normal; }   /* its title went to the rods' own line */
+html.bp-on .pv-set-old { display: none !important; }   /* the older layout's floating Set key: here every box has Enter in its own place, and Set stood over STOP */
