@@ -216,8 +216,8 @@ One rule covers every power change: **the turbine sets the power.** Change **LOA
 1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**. Set **RATE** to 2.
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
-4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −7.0, then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +7.0, then let go.
-5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. From here, withdraw when **ΔREF** is below +2.0 °F (+1.1 °C).
+4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −3.0 °F (−1.7 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
+5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. From here, withdraw when **ΔREF** is below +2.0 °F (+1.1 °C), until it reads above +3.0 °F (+1.7 °C).
 6. At 100 MWe keep **ΔREF** between −5.0 and +3.0 °F (−2.8 and +1.7 °C).
 
 This climb took 60 minutes:
@@ -243,7 +243,7 @@ After a climb, xenon builds up and cools the plant. With nothing done, the coola
 
 Dilute the boron by 10 ppm first, and later by 20 ppm at a time. After 20 ppm at once with the rods left alone, the core came close to its overtemperature trip.
 
-Press **SLOW** and keep **AVG COOLANT TEMPERATURE** between 575 and 588 °F (301.7 and 308.9 °C). Below 575 °F, hold **WITHDRAW** until it reads 575 °F. Above 588 °F, hold **INSERT** until it reads 588 °F. Then let go. Over 4 hours this took 3 to 6 holds. The build-up slows over the next day.
+Press **SLOW** and keep **AVG COOLANT TEMPERATURE** between 575 and 588 °F (301.7 and 308.9 °C). Below 575 °F, hold **WITHDRAW** until it reads 577 °F (302.8 °C). Above 588 °F, hold **INSERT** until it reads 586 °F (307.8 °C). Then let go. Over 3 hours this took 3 or 4 holds. The build-up slows over the next day.
 
 ### 5.4.3 Lowering power
 

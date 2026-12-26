@@ -7,7 +7,7 @@ module.exports = function (h) {
   1: [['If they are not blocked, the reactor trips on the way up: IR HIGH FLUX at 25 % power, PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],
       ['LATCH does not work while the cause of the trip remains.', 'the card names the cause, and the Instructor says it when a press is refused', 'Press LATCH']],
   5: [['The rods stop withdrawing at 103 % REACTOR POWER.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
-      ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −5.0']]
+      ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
   exempt: ['Raise the load to 90 MW and lower the boron again.', 'Raise the last 10 MW at half speed.', 'Let the plant settle at 100 MW.'],

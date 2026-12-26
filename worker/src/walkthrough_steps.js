@@ -44,10 +44,10 @@ export const WALKTHROUGH_STEPS = {
  ],
  "pwr_hold_power": [
   "Lower the boron before xenon cools the water.",
-  "Keep the water between 575 and 588 °F while the boron falls.",
-  "Keep the water between 575 and 588 °F while xenon cools it.",
-  "Lower the boron again, and keep the water between 575 and 588 °F.",
-  "Do the same once more, and keep the water between 575 and 588 °F."
+  "Let the falling boron warm the water.",
+  "Let xenon cool the water, then warm it with the rods.",
+  "Lower the boron again.",
+  "Lower the boron once more."
  ],
  "pwr_pressure_control": [
   "Switch both pressure controls off and see that pressure holds.",

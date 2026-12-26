@@ -3454,6 +3454,8 @@
     watchdog: 'Dropped to real time — ',
     // a walkthrough step asks for SLOW rods and another speed is lit (InstructorLayer._slowRods). The card's own yellow line says what to press
     slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW beside the rods.',
+    // a rule of the step asks for the rods and nobody holds the button yet (InstructorLayer._lookNow)
+    look: 'Slowed to 10× because the rods are needed. Do the line marked Now.',
   };
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
@@ -3591,12 +3593,12 @@
      *   2. the walkthrough step it was raised on is no longer the active step (retireWarpNote,
      *      which keeps a hold that is still standing). */
     if (warpNote) {
-      var noteRate = (warpNote.reason === 'transient' || warpNote.reason === 'warp_locked') ? 60 : warpNote.reason === 'slow_rods' ? 10 : 1;
+      var noteRate = (warpNote.reason === 'transient' || warpNote.reason === 'warp_locked') ? 60 : warpNote.reason === 'slow_rods' || warpNote.reason === 'look' ? 10 : 1;
       if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate) warpNote = null;
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
     }
     if (warpNote) {
-      cls = warpNote.reason === 'slow_rods' ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
+      cls = warpNote.reason === 'slow_rods' || warpNote.reason === 'look' ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
       /* A RATE REASON IS A HALF-SECOND READING, NOT A STANDING ONE (2026-10-11 TMI-2 layman pass,
        * S-1). MEASURED on pwr_tmi2_incident step 18 (service probe, inbox/tmi_review3): 600× was
        * ACCEPTED, the first WARP steps kicked primary pressure 476 -> 508 psia, the in-loop watch
@@ -3773,7 +3775,7 @@
        * interrupting you. The 'info' case was the checklist-step drop and went with it
        * (OWNER RULING, 2026-09-17: "Release with the step snap."). */
       /* an Instructor's rule prints its own message in the tab, or its one small notice when the tab is hidden; the upright phone says it under its clock (phoneClock) */
-      if (!snap.rule && snap.reason !== 'slow_rods' && !(RD.PhoneView && RD.PhoneView.active())) showToast(speedSnapText(snap),
+      if (!snap.rule && snap.reason !== 'slow_rods' && snap.reason !== 'look' && !(RD.PhoneView && RD.PhoneView.active())) showToast(speedSnapText(snap),
         snap.reason === 'warp_locked' ? 'warn' : snap.reason === 'hold' ? 'info' : 'error');   // a hold is planned (newcomer, 2026-12-24: red words at the end of heatup 8 read as an emergency)
       /* …and, ONLY for the held-at-real-time reason (#686 ruling 3), it stays written under the
        * speed buttons until the player next acts — the other reasons rely on the toast +
@@ -5557,13 +5559,14 @@
     if (!a) return null;
     var rung = cklRungFor(a.st, a.ck);
     if (!rung) return 1;
+    if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) return (s.metadata && s.metadata.time_acceleration) || 1;   // the clock never changes under a held rod button, not even when the step is done
     if (a.ck.acc_met || a.ck.awaiting_ack) return 1;      // the wait is over — hand it back
     if (rung.speed > 1 && cklActionPending(a)) return 1;  // the action first, then the wait (S-1)
     /* `moving_speed` (startup 7 and 8, hold power 2-5) — the rung while the control bank is moving NOW, not merely
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
     if (+a.st.moving_speed > 0 && rung.speed > +a.st.moving_speed && cklRodsMoving(s)) return +a.st.moving_speed;
-    if (rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.capped(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // the step asks for SLOW rods and another speed is lit
+    if (rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // SLOW is not lit, or a rule waits for the player's hand
     if (!rung.warp) return rung.speed;
     var p = s.metadata && s.metadata.pacing;
     if (!p || p.warp_available !== false) return rung.speed;
@@ -6504,7 +6507,7 @@
     return window.matchMedia && window.matchMedia('(max-width: 700px) and (pointer: coarse)').matches ? h.replace(/press Enter\b(?! or Set)/g, 'press Enter or Set') : h;
   }
   function cklShortDo(st, ck, over) {
-    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on, ck.do_wait), head = RD.CklShort.ruleHead(st);
+    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack || ck.trip_notice ? [] : RD.CklShort.now(st, row, ck.do_met, ck.when_on, ck.do_wait), head = RD.CklShort.ruleHead(st);
     /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
     var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
       if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
@@ -6522,8 +6525,8 @@
       var on = now.indexOf(k) >= 0; if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       var unseen = d.until && ck.do_met && !ck.do_met[k] && ck.do_ever && !ck.do_ever[k];   // the board has not shown it done in this step: another number was typed
       var past = !on && !unseen && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
-      return '<li class="' + (d.fix ? 'ckl-do-fix ' : '') + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, RD.CklShort.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
-    }).join('') + '</ol>' + (band ? '' : rules) + (st.alarm ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
+      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, RD.CklShort.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
+    }).join('') + '</ol>' + (band ? '' : rules) + (st.alarm && !over ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
   }
   /* The row over the ticks: "Checks", so that they are not read as a second list of things to do, and the suggested time warp. The warp is said while it is
    * above 1×, or while the clock runs faster than a 1× row; every wording the step can show keeps its place, so nothing below moves when it changes. */
@@ -7769,7 +7772,7 @@
   /* the rods are due, or their wait runs: which rules, and the speed the head line names */
   function cklDueKey(pr, ck) {
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null, K = RD.CklShort;
-    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.bandState(st, ck) : '') + (K.capped(st, ck) ? '/slow' : '');
+    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.bandState(st, ck) : '') + (K.most10(st, ck) ? '/slow' : '');
   }
   function cklHlWhenKey(pr, ck) {
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null;
@@ -8113,7 +8116,7 @@
     if (ck && (ck.acc_met || ck.awaiting_ack)) return;
     /* the ruled 5× while the bank moves (startup 8, OWNER 2026-09-28) marks the 5× rung, not the
      * 10× one a player would otherwise be invited to press mid-pull */
-    if (rung0.speed > RD.CklShort.SLOW_MOST && RD.CklShort.capped(st, ck)) rung0 = cklSnapRung(RD.CklShort.SLOW_MOST);
+    if (rung0.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(st, ck)) rung0 = cklSnapRung(RD.CklShort.SLOW_MOST);
     if (st && +st.moving_speed > 0 && rung0.speed > +st.moving_speed && cklRodsMoving(s)) rung0 = cklSnapRung(+st.moving_speed);
     if (warpNote && warpNote.reason === 'hold') return;   // the clock is held; the press would refuse
     if (warpAsk) return;   // the walkthrough is about to press it

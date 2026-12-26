@@ -3812,6 +3812,7 @@ select.num-input { width: auto; }
 .ckl-do .ckl-do-fix { counter-increment: none; }   /* a thing to put right has no number of its own: the numbers beside it must not change when it comes and goes */
 .ckl-do .ckl-do-fix::before { content: "!"; left: 11px; }
 .ckl-do .ckl-do-fix.ckl-do-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* something to put right is yellow, as a rule that is due (owner, 2026-12-25) */
+.ckl-do .ckl-do-badge { padding-left: 44px; } .ckl-do .ckl-do-badge.ckl-do-now::before { content: none; }   /* room for the Now badge: it stood on the first letter ("LOW is not lit") */
 /* the rules of the step, apart from the numbers. The one that applies now is lit by colour alone: the same weight and size, so no line breaks elsewhere */
 .ckl-rules { margin: 2px 0 6px; padding: 5px 0 3px; border-top: 1px solid var(--rule); }
 .ckl-rules-h { padding: 0 6px 2px 7px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }
@@ -3823,7 +3824,7 @@ select.num-input { width: auto; }
 .ckl-do .ckl-rules-in li { counter-increment: none; padding: 3px 6px 3px 60px; }
 .ckl-do .ckl-rules-in li::before { content: "•"; left: 48px; font-weight: 400; }
 .ckl-rules-in .ckl-now { left: 5px; }
-.ckl-band { margin-top: 2px; font-weight: 600; } .ckl-band-in, .ckl-band-back { color: #7fd6a0; } .ckl-band-out { color: #ffd166; }
+.ckl-band { margin-top: 2px; font-weight: 600; } .ckl-band-in, .ckl-band-back { color: #7fd6a0; } .ckl-band-out, .ckl-band-end { color: #ffd166; }
 .ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
 .ckl-intro p { margin: 4px 0 0; } .ckl-intro .ckl-intro-skip { color: var(--text-2); }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }

@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-a
+
+**Startup Part 3 and Hold Full Power, second review.** Numbers: `Blueprint/walkthrough_steps/03_raise_power.md` and `03b_hold_power.md`, top notes. Traps:
+- An injection that threw read as "went red": a mutation with a wrong row index or a wording that had changed proved nothing. It now fails loudly ("THE INJECTION DID NOT RUN").
+- A check that no line on the card asks for reads as "wait" to the player. Read every check off the face before it ships.
+- A row that ends on a noisy gauge and is not latched flickers between "Step done" and the action (up to 14 holds in Hold Full Power 3).
+- `ΔREF` on the board is amber outside ±1.44 °F (the automatic rod controller's band), so it is amber most of the time with the rods in manual. Not an alarm limit, not changed; both openings say so.
+- A mutation that reuses the result variable of the healthy ride (`run_ckl_phone_line`, `gl`) made the next check read the broken ride.
+
 ## Session log — 2026-12-25-develop-c
 
 **Startup Part 3 and Hold Full Power: SLOW, one clock speed, rules that end at a reading.** Numbers: `Blueprint/walkthrough_steps/03_raise_power.md` and `03b_hold_power.md`, top notes. Traps:
