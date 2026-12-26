@@ -3455,7 +3455,7 @@
     // a walkthrough step asks for SLOW rods and another speed is lit (InstructorLayer._slowRods). The card's own yellow line says what to press
     slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW beside the rods.',
     // a rule of the step asks for the rods and nobody holds the button yet (InstructorLayer._lookNow)
-    look: 'Slowed to 10× because the rods are needed. Do the line marked Now.',
+    look: 'Slowed to 10× because the rods are needed. Do the marked line.',
   };
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
