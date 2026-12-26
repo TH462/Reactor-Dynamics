@@ -94,10 +94,10 @@
     BORON = [['Boron change', ['ims3wy5oym4'], 'head'], ['In the coolant', ['~ims2jva1ff5']], ['Target', ['imrpq29jo7t', 'imrqp6avzkw'], 'pair']],
     LOAD = [['Turbine load', ['imrppeh5hkb'], 'head'], ['Load', ['imro8rmka2y'], 'box']];
   /* always under SCRAM: [.., the machine each row belongs to]: each group headed by its name and the readings it changes, its keys under them */
-  var PINNED = [['Control rods', ['~imrpk4pjcpd', '~imrzl4b7g9m'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'hold', 'Control rods'], ['', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs', '~bdTrefDev'], 'keys', 'Control rods'],
+  var PINNED = [['Control rods', ['~imrpk4pjcpd', '~imrzl4b7g9m', '~imro6qutiht', '~imro6rctcgm'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'hold', 'Control rods'], ['', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs', '~bdTrefDev', '~imro6qsncb9'], 'keys', 'Control rods'],
     ['Load', ['~imrppeh5hkb', 'imro8rmka2y'], 'cap', 'Load']];   // what is worked again and again in a maneuver; what is set once is in its tab (owner, 2026-12-25)
   /* the name of a second reading in a heading, where it needs one: 'long|short' */
-  var CAP = { imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
+  var CAP = { imrzl4b7g9m: 'Power', bdTrefDev: 'ΔREF', imro6qutiht: 'Source', imro6rctcgm: 'Interm.', imro6qsncb9: 'Startup', ims2immsvn6: 'Primary pressure|Pressure', ims2immon9z: 'Pressurizer level|Pzr level', ims2imn1nny: 'SG level|Level', bdSgPress: 'Pressure', ims2immk7ks: 'Coolant', bdPrtPress: 'Relief tank|Tank' };
   var DUO = { imrsgkz4lq0: 'Feed', ims3wm0d0bu: 'Steam', '~ims2immsvn6': 'Primary' };   // two readings on one line: the short names, in every window
   /* A tab: its machines. A machine: name, [state keys], rows. Two rows of three, by loop, as a crew divides the plant (owner, 2026-12-25: "one for the primary loop, one for
    * the secondary loop and one for tertiary"): the colour on the tab is its loop's. */
@@ -292,7 +292,7 @@
       if (small && !kind && !r[0] && r[1].every(function (i) { return i.slice(0, 2) === '~~'; })) return; if (r[3]) row.setAttribute('data-sec', r[3]); if (kind === 'text') { host.appendChild(mk('div', 'cc-lab cc-say', r[0])); return; }
       if (kind === 'duo') { r[1].forEach(function (i) { var h = mk('div', 'cc-one'); h.appendChild(mk('span', 'cc-lab', DUO[i] || nm(i.replace('~', '')))); h.appendChild(cell(i, id)); row.appendChild(h); }); host.appendChild(row); return; }
       var lab = word(r[0]) || nm(a); if (lab) row.appendChild(mk(kind === 'head' || kind === 'cap' ? 'b' : 'span', kind === 'head' || kind === 'cap' ? 'cc-title' : 'cc-lab', lab));
-      var cells = mk('div', 'cc-cells'); r[1].forEach(function (i) { if (i.slice(0, 2) === '~~') { if (small) return; i = i.slice(1); } var c = cell(i, id), n = i.charAt(0) === '~' && CAP[i.slice(1)]; if (n) { n = mk('span', 'cc-cap1'); n.appendChild(mk('span', 'cc-lab', word(CAP[i.slice(1)]))); n.appendChild(c); c = n; } if (c) cells.appendChild(c); });
+      var cells = mk('div', 'cc-cells'); r[1].forEach(function (i) { if (i.slice(0, 2) === '~~') { if (small) return; i = i.slice(1); } var c = cell(i, id), n = i.charAt(0) === '~' && CAP[i.slice(1)]; if (n) { n = mk('span', 'cc-cap1'); n.appendChild(mk('span', 'cc-lab', word(CAP[i.slice(1)]))); n.title = (NAME[i.slice(1)] || '').split('|')[0]; n.appendChild(c); c = n; } if (c) cells.appendChild(c); });
       if (only) row.classList.add('cc-read');
       row.appendChild(cells); host.appendChild(row);
     });
@@ -530,7 +530,7 @@
     if (!c.length && h.m) c = [].filter.call(el.stage.querySelectorAll('.cc-slot .cc-sec'), function (x) { var n = x.getAttribute('data-sec'); return n === h.m || (WITH[h.m] || []).indexOf(n) >= 0; }); c.forEach(function (x) { x.classList.add('cc-hint'); });
   }
   function near(k) { if (!el || el.near === k) return; el.near = k; Object.keys(TABS).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); dim(); }
-  function idIn(x) { if (x.getAttribute('data-tag')) return x.getAttribute('data-tag'); var c = [].filter.call(x.querySelectorAll('[data-rd], .cc-tile'), function (q) { return TAGS[q.getAttribute('data-rd') || q.getAttribute('data-item')]; })[0]; return c && (c.getAttribute('data-rd') || c.getAttribute('data-item')); }
+  function idIn(x) { if (x.getAttribute('data-tag')) return x.getAttribute('data-tag'); var c = [].filter.call(x.querySelectorAll('[data-rd], .cc-tile'), function (q) { return q.getClientRects().length && TAGS[q.getAttribute('data-rd') || q.getAttribute('data-item')]; })[0]; return c && (c.getAttribute('data-rd') || c.getAttribute('data-item')); }
   function link(id) {
     if (!el || el.link === id) return; el.link = id;
     Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-lit', i === id); if (el.tags[i].l) el.tags[i].l.classList.toggle('cc-lit', i === id); });
@@ -587,8 +587,15 @@
     Object.keys(out).forEach(function (h) { out[h].sort(function (a, b) { return b.p - a.p; }); });
     el.hot = hot; return out;
   }
+  /* "I like showing startup rate when it's relevant on the board.", "Should we show both startup trade and low  range when they are applicable?" (owner, 2026-12-25): the two places beside the rod keys have,
+   * below 5 % indicated power, the neutron range that is on scale (the source range while its detector is on, else the intermediate range) and the startup rate; above 6 % power and ΔREF; between the two
+   * whichever stood there. One short name each, in every window: the long ones do not fit beside each other. */
+  function slots(s) {
+    var F = s.instruments || {}, P = F.power_range; if (!el.pin || typeof P !== 'number' || !isFinite(P)) return; if (P < 5) el.low = true; else if (P > 6 || el.low === undefined) el.low = false;
+    var L = el.low, src = !!F.sr_energized; [['imrzl4b7g9m', !L], ['imro6qutiht', L && src], ['imro6rctcgm', L && !src], ['bdTrefDev', !L], ['imro6qsncb9', L]].forEach(function (a) { var e = el.pin.querySelector('[data-rd="' + a[0] + '"]').parentNode; if (e.hidden === a[1]) e.hidden = !a[1]; });
+  }
   function tick(s) {
-    if (!on || !el || !s) return;
+    if (!on || !el || !s) return; slots(s);
     building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
