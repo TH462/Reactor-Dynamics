@@ -341,7 +341,7 @@ function playData() {
     session_start: [{ k: 'hot_full_power', sessions: 11, n: 13 }, { k: 'davis_besse', sessions: 1, n: 1 }],
     command: ['scram', 'set_speed', 'set_rcp', 'rods', 'set_steam_dump', 'set_afw', 'set_hpi', 'latch_turbine', '<img src=x>', 'close_porv'].map(function (k, i) { return { k: k, sessions: 10 - i, n: 100 - i }; }),
     rods: [{ k: 'rod_start', sessions: 6, n: 40 }, { k: 'rod_nudge', sessions: 5, n: 57 }],
-    panel_open: [{ k: 'failures', sessions: 3, n: 4 }], failure_inject: [{ k: 'stuck_porv_open', sessions: 3, n: 5 }, { k: 'instr.drift.pzr_level', sessions: 1, n: 1 }],
+    panel_open: [{ k: 'failures', sessions: 3, n: 4 }], save_use: [{ k: 'saved', sessions: 4, n: 6 }, { k: 'continue_free_day', sessions: 2, n: 2 }, { k: 'file_other_plant', sessions: 1, n: 1 }], failure_inject: [{ k: 'stuck_porv_open', sessions: 3, n: 5 }, { k: 'instr.drift.pzr_level', sessions: 1, n: 1 }],
     /* s1 loads a plant (grid and Mode 5 at once), then trips it 3 plant seconds later with SCRAM. s2 reaches Mode 4 and the grid itself, and rewinds
      * into Mode 1. s3 opens a saved plant that had tripped. s4 trips by itself, at high speed late in the visit. s5: a client without the visit clock. */
     states: [st('s1', 'milestone', 'on_grid', 0, 30), st('s1', 'plant_mode', '', 0, 30, 5), st('s1', 'command', 'scram', 0, 40), st('s1', 'milestone', 'scram', 3, 40), st('s1', 'plant_mode', '', 3, 40, 3),
@@ -392,6 +392,9 @@ async function play(c) {
   c('the rods are one control, how they were moved is folded', row(ctl, 'Control rods') === '7 (58 %)' && !/Rods:/.test(ctl) && /if\(blob5 IN \('rod_start', 'rod_nudge', 'rod_stop'\), 'rods', blob5\)/.test(rq)
     && row(ctl.split('<summary>Control rods')[1] || '', 'Button held down') === '6 (50 %)' && row(ctl.split('<summary>Control rods')[1] || '', 'One step at a time') === '5 (42 %)');
   c('letting go of a rod is no touch in the first minute', seen.some(function (q) { return /double5 <= 60/.test(q) && /blob5 <> 'rod_stop'/.test(q); }));
+  var sv = sec(all, 'Saving, loading and Continue');
+  c('saves and Continue have plain names', row(sv, 'Saved a plant to a file') === '4 (33 %)' && row(sv, 'Continued free play, save under a day old') === '2 (17 %)' && row(sv, 'A file did not load: it was for another plant') === '1 (8 %)' && !/continue_free|file_other/.test(sv), row(sv, 'Saved a plant to a file'));
+  c('the played count does not count a save', !/save_use/.test(seen.filter(function (q) { return /GROUP BY s, h/.test(q); }).join(' ')) && seen.some(function (q) { return /GROUP BY s, h/.test(q); }));
   c('nothing from the wire is markup', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
   var first = sec(all, 'The first control');
   c('the first control is the earliest one', row(first, 'Trip the reactor \\(SCRAM\\)') === '1 (8 %)' && row(first, 'Coolant pumps') === null && row(first, 'Control rods') === '2 (17 %)');
@@ -410,7 +413,7 @@ async function play(c) {
   c('scenarios and failures are counted by their older commands too', /'begin_start_script'\)\), 'scenario'/.test(pq) && /'inject_failure', 'set_instrument_failure'\)\)\), 'failure'/.test(pq));
   c('the first row of a part is asked without range or version', seen.some(function (q) { return /AS part, min\(/.test(q) && !/timestamp >/.test(q) && !/blob3 =/.test(q); }));
   c('the failures say since when they are named', /Which failure it was is recorded since /.test(sec(all, 'Failures they')));
-  c('every share says of what', (all.match(/% of the 12 visits counted here/g) || []).length === 9, (all.match(/% of the 12 visits counted here/g) || []).length + '');
+  c('every share says of what', (all.match(/% of the 12 visits counted here/g) || []).length === 10, (all.match(/% of the 12 visits counted here/g) || []).length + '');
   c('how many pressed SCRAM is counted, not guessed', /Of the 3 visits with a trip, 1 also pressed SCRAM\./.test(all) && !/on purpose/.test(all));
   c('a failure has its menu name', row(sec(all, 'Failures they'), 'PORV Stuck Open') === '3');
   c('an instrument failure is in words', row(sec(all, 'Failures they'), 'Instrument failure: pzr level \\(drift\\)') === '1');
@@ -420,7 +423,7 @@ async function play(c) {
   c('test builds and website visits are left out of every read', ours.length >= 12 && ours.filter(function (q) { return /blob2 <> 'dev'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }).length >= 12);
   var vs = [], ver = await playPage(d, '&version=' + encodeURIComponent(REL + '|public') + '&days=7', vs);
   var narrowed = vs.filter(function (q) { return q.indexOf("blob3 = '" + REL + "' AND blob2 = 'public'") > 0; }).length;
-  c('a picked version narrows every read but the version list', narrowed === 11, narrowed + ' of ' + vs.length);
+  c('a picked version narrows every read but the version list', narrowed === 12, narrowed + ' of ' + vs.length);
   c('the version form keeps the range', /name="days" value="7"/.test(ver) && /1\.7\.10\|public" selected/.test(ver));
   var none = await playPage(Object.assign({}, d, { spans: [] }), '&version=nope');
   c('an unknown version shows nothing, never all versions', /No visits to the simulator in the last 30 days on version nope/.test(none));

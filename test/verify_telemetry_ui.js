@@ -16,6 +16,7 @@
  * from_snapshot counts injections off active_failures instead of the button (counts the scripted break);
  * fb_unnamed files the header button as settings; fb_no_close drops the close; fb_sent_true closes as sent;
  * fb_esc_bypass closes on Escape without the event; no_guided_rate drops the guided list's thumbs.
+ * Save/Load/Continue (2026-12-26): no_saved, no_loaded, one_reason, no_continue, save_as_command (each run and seen red).
  * A patched copy of ui/app.js is served from a shadow tree of symlinks in the OS temp dir. Run:
  * node test/verify_telemetry_ui.js */
 'use strict';
@@ -36,6 +37,11 @@ var PATCH = {
   fb_sent_true: ['TEL.feedbackClose(fbShown.sent);', 'TEL.feedbackClose(true);'],
   fb_esc_bypass: ["        if (!$('feedbackOverlay').hidden) closeFeedback();", "        if (!$('feedbackOverlay').hidden) closeModal('feedbackOverlay');"],
   no_guided_rate: ["    if (ss.armed_at != null && nRows && done.length >= nRows && ", "    if (false && "],
+  no_saved: ["    TEL.saveUse('saved');", ''],
+  no_loaded: ["TEL.saveUse(err ? 'file_' + why : 'loaded');", "if (err) TEL.saveUse('file_' + why);"],
+  one_reason: ["function saveWhy(msg) { return ", "function saveWhy(msg) { return 'refused'; return "],
+  no_continue: ["    TEL.saveUse('continue_' + (a.walkthrough", "    void ('continue_' + (a.walkthrough"],
+  save_as_command: ["    TEL.saveUse('saved');", "    TEL.saveUse('saved'); TEL.command({ action: 'save' });"],
   from_snapshot: ['        this.guided(s);\n', '        this.guided(s);\n        (s.active_failures || []).forEach(function (f) { if (!seen["fi:" + f.id]) { seen["fi:" + f.id] = true; this.failureInject(f.id); } }, this);\n'],
 };
 function shadowRoot() {
@@ -164,6 +170,48 @@ function shadowRoot() {
   ck('a second showing closed with Escape files one more open and one more close; no event carries the message',
     fbAll.map(function (e) { return e.n; }).join() === 'feedback_open,feedback_close,feedback_open,feedback_close'
     && JSON.stringify(fbAll).indexOf('private') < 0, JSON.stringify(fbAll));
+  /* SAVE, LOAD, CONTINUE (2026-12-26): each press files ONE save_use word and no command; nothing out of a file travels. */
+  var mark = await p.evaluate(function () { return window.__ev.length; });
+  var since = function () { return p.evaluate(function (m) { return window.__ev.slice(m).filter(function (e) { return e.n === 'save_use' || e.n === 'command'; }).map(function (e) { return e.n === 'command' ? 'command:' + e.p.action : e.p.what; }); }, mark); };
+  var step = async function (name, want, act) {
+    mark = await p.evaluate(function () { return window.__ev.length; });
+    await act(); await p.waitForTimeout(500);
+    var got = (await since()).filter(function (w) { return w !== 'command:set_speed'; });
+    ck(name, got.join() === want, got.join() || '(nothing)');
+  };
+  var file = function (name, text) { return function () { return p.setInputFiles('#loadFile', { name: name, mimeType: 'application/json', buffer: Buffer.from(text) }); }; };
+  var saved = '';
+  await step('Save files ONE saved, after a real download', 'saved', async function () {
+    var dl = p.waitForEvent('download');
+    await p.evaluate(function () { document.querySelector('[data-act="save"]').click(); });
+    saved = fs.readFileSync(await (await dl).path(), 'utf8');
+  });
+  await step('loading that file files ONE loaded', 'loaded', file('private_name.json', saved));
+  await step('a file that is not JSON files file_unreadable', 'file_unreadable', file('b.json', 'private words'));
+  await step('a JSON file that is not a save files file_unreadable', 'file_unreadable', file('c.json', '{"a":1}'));
+  var other = JSON.parse(saved); other.metadata.plant_id = 'private_plant';
+  await step('a save for another plant files file_other_plant', 'file_other_plant', file('d.json', JSON.stringify(other)));
+  var broken = JSON.parse(saved); delete broken.engine;
+  await step('a save the plant refuses files file_refused', 'file_refused', file('e.json', JSON.stringify(broken)));
+  var auto = function (snapshot, hours, walkthrough) { return p.evaluate(function (a) {
+    localStorage.setItem('rd_autosave', JSON.stringify({ v: 1, savedAt: Date.now() - a.h * 3600000, release: '', engine: RD.__dev.service().assembleSnapshot().metadata.plant_id, initState: 'hot_full_power', mode: 1, walkthrough: a.w, snapshot: a.s }));
+  }, { s: snapshot, h: hours, w: walkthrough }); };
+  var press = async function (name, want, snapshot, hours, walkthrough) {
+    await auto(snapshot, hours, walkthrough);
+    if (await p.isVisible('#missionOverlay')) await p.evaluate(function () { document.getElementById('missionClose').click(); });
+    await p.click('#mainMenuBtn'); await p.waitForTimeout(300);
+    await auto(snapshot, hours, walkthrough);   // opening the menu autosaves: put the planted one back
+    await step(name, want, function () { return p.click('[data-mcontinue]'); });
+  };
+  var good = JSON.parse(saved);
+  var wt = { id: 'pwr_startup_1', step: 0 };
+  await press('Continue on a fresh free-play save', 'continue_free_hour', good, 0.1, null);
+  await press('Continue on a walkthrough save from 3 hours ago', 'continue_walkthrough_day', good, 3, wt);
+  await press('Continue on a save 3 days old', 'continue_free_week', good, 72, null);
+  await press('Continue on a save 30 days old', 'continue_free_older', good, 720, null);
+  await press('Continue on a save the plant refuses', 'continue_refused', broken, 1.5, null);
+  var all = await p.evaluate(function () { return JSON.stringify(window.__ev.filter(function (e) { return e.n === 'save_use'; })); });
+  ck('no save_use carries a file name, its text or a plant value', !/private|json|[0-9]/.test(all), all.slice(0, 120));
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
   if (R !== ROOT) {   // unlink each link by name, never a recursive delete: nothing here may walk into the real tree

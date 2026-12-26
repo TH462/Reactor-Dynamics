@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- Usage data counts Save, Load, a save that did not open (one of three reasons) and Continue
+  (walkthrough or free play, age band). New event `save_use`, not a `command`. The Worker must be
+  deployed before these are stored.
+
 ### Added — announcements in the Main Menu (2026-12-26)
 - A section at the top of the Main Menu says what is new, with a link to the quick tour, the changelog and, once it has an address, the classic board. It is open by default. Hide folds it to one line with the newest title, until a newer entry exists. Entries are data in `site/news.js`.
 - Closing the changelog or the legal pages over the Main Menu or Settings no longer starts the plant behind that window.

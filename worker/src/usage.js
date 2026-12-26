@@ -27,7 +27,7 @@ import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { readPlayDays } from './daily.js';
 import { dayRange } from './stats.js';
 import { fetchReleaseMarkers, markersByDay } from './analytics.js';
-import { controlName, panelName, startName, modeName } from './controls.js';
+import { controlName, panelName, startName, modeName, saveName } from './controls.js';
 import { cameWith, jumps, PART_KEY, CLOCK_COLUMNS, clockSpan } from './states.js';
 
 const PLAYED = "('command', 'walkthrough_start', 'guided_start', 'mission_start', 'failure_inject')";
@@ -355,7 +355,7 @@ export async function usagePage(env, url) {
   const mine = picked ? ` AND blob3 = ${sqlStr(picked.release)} AND blob2 = ${sqlStr(picked.channel)}` : '';
   const where = everyone + mine, ask = (fn) => attempt(fn);
 
-  const [releases, lengths, plays, marks, starts, minute, controls, panels, parts, failures, states, refused, firsts, named] = await Promise.all([
+  const [releases, lengths, plays, marks, starts, minute, controls, panels, parts, failures, states, refused, firsts, named, saves] = await Promise.all([
     ask(() => releaseOptions(t, everyone)), ask(() => readLengths(t, where)),
     ask(() => readPlayDays(t, range.from, range.to, PLAYED, bots.where + mine)), ask(() => fetchReleaseMarkers(t)),
     ask(() => byKey(t, where, 'session_start', 'blob5', (k) => (Object.prototype.hasOwnProperty.call(GUIDED_STARTS, k) ? GUIDED_STARTS[k].title + ' (scenario)' : startName(k)))),
@@ -368,6 +368,7 @@ export async function usagePage(env, url) {
     /* The first row ever kept of each part, whatever the range or the version: before it nobody COULD be counted. */
     ask(() => sql(t, `SELECT ${PART_KEY} AS part, min(timestamp) AS first_seen FROM ${DATASET} WHERE blob2 <> 'dev'${SIM_ROWS} GROUP BY part`)),
     ask(() => sql(t, `SELECT min(timestamp) AS first_seen FROM ${DATASET} WHERE blob1 = 'failure_inject' AND blob2 <> 'dev'`)),
+    ask(() => byKey(t, where, 'save_use', 'blob5', saveName)),
   ]);
 
   const total = lengths.v ? lengths.v.length : null, rel = marks.v ? markersByDay(marks.v, dayRange(range.from, range.to)) : null;
@@ -440,7 +441,9 @@ export async function usagePage(env, url) {
       + (v.rods.length ? fold('Control rods: held down or step by step', top(v.rods, total) + sub('A visit that did both is in both.')) : '') + uses(v.all, 'Control', 'Presses')
       + sub('Only what people pressed: what a walkthrough or a scenario does by itself is not in here. The exception is a lesson: it sets the simulation speed itself, and its Show me button can press SCRAM. Quick repeats of one control count as one press.'))
     + '<div>' + box('Parts and features', parts, 'Parts and features', (v) => top(partRows(v), total, { none: 'None of them was used.' }) + ofAll + sub('A part that is newer than the first of these visits is a share of the visits since then.') + '<p class="sub"><a href="?view=walkthroughs' + range.qs + '">How far they get in each one</a></p>') + '<div style="height:10px"></div>'
-    + box('Panels', panels, 'Panels', (v) => top(v, total, { none: 'No panel was opened.' }) + ofAll + uses(v, 'Panel', 'Times opened'))
+    + box('Panels', panels, 'Panels', (v) => top(v, total, { none: 'No panel was opened.' }) + ofAll + uses(v, 'Panel', 'Times opened')) + '<div style="height:10px"></div>'
+    + box('Saving, loading and Continue', saves, 'Saves', (v) => top(v, total, { none: 'Nobody saved, loaded or pressed Continue.' }) + ofAll + uses(v, 'What happened', 'Times')
+      + sub('Only presses: the automatic save is not counted. Counted from version 1.12 on.'))
     + '</div><div>' + box('Failures they injected', failures, 'Failures', (v) => top(v, 0, { none: 'Nobody injected a failure.' }) + uses(v, 'Failure', 'Times injected')
       + sub('Visits per failure, only those chosen on the Inject Failure tab.' + which)) + '</div>'
 

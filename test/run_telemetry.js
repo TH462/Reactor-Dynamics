@@ -634,6 +634,16 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     !('blocked' in a.T._clean('command', { blocked: 1 })));
 }());
 
+// ===================================================== saving, loading, Continue
+(function () {
+  var a = load(); a.T.setConsent('granted');
+  ck('save_use takes its closed words only', a.T._clean('save_use', { what: 'loaded' }).what === 'loaded' &&
+    !('what' in a.T._clean('save_use', { what: 'my_reactor.json' })) && !('file' in a.T._clean('save_use', { what: 'saved', file: 'x' })));
+  var t = loadTEL(); t.TEL.saveUse('saved');
+  ck('TEL.saveUse files save_use and no command (a save is not operating the plant)',
+    names(t.events).join() === 'save_use' && t.events[0].props.what === 'saved', names(t.events).join());
+}());
+
 // ===================================================== (f) command-run coalescing
 // These controls are number boxes with up/down arrows, not sliders (a hold auto-repeats,
 // a "dial it in exactly" click-sequence does not) — set_pressure_setpoint alone was 1,761

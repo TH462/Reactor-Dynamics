@@ -127,6 +127,18 @@
     command:       { props: { action: 'enum', blocked: 'bool', count: 'num' } },
     panel_open:    { props: { panel: 'enum' } },
 
+    /* --- saving, loading and Continue (owner, 2026-12-26 asked whether saves were counted) ---
+     * One closed word per press, never a file name, its text or a value from the plant. `saved`: the
+     * browser was handed the file (it does not say whether a save dialog was then cancelled).
+     * `loaded`: a chosen file was accepted. `file_*` / `continue_*`: it could not be opened.
+     * `continue_<walkthrough|free>_<age>`: Continue restored the automatic save. Automatic saves
+     * themselves are not counted. NOT a `command`: nothing here operates the plant, and every
+     * "how many played" and "most used control" read counts commands. */
+    save_use:      { props: { what: ['saved', 'loaded', 'file_unreadable', 'file_other_plant', 'file_refused',
+                                     'continue_unreadable', 'continue_other_plant', 'continue_refused',
+                                     'continue_walkthrough_hour', 'continue_walkthrough_day', 'continue_walkthrough_week', 'continue_walkthrough_older',
+                                     'continue_free_hour', 'continue_free_day', 'continue_free_week', 'continue_free_older'] } },
+
     // --- what they learn ----------------------------------------------------
     mission_start:    { props: { id: 'enum' } },
     mission_complete: { props: { id: 'enum', seconds: 'num' } },

@@ -29,6 +29,12 @@ const CONTROLS = {
   open_classic_board: 'Settings: use the classic board', news_classic_board: 'Announcements: use the classic board', news_fold: 'Announcements: fold', news_unfold: 'Announcements: unfold',
   news_all_changes: 'Announcements: all changes', news_tour: 'Announcements: quick tour', news_link: 'Announcements: a page of the site',
 };
+/* Save, load and Continue (the `save_use` event's one word). */
+const AGES = { hour: 'under an hour old', day: 'under a day old', week: 'under a week old', older: 'a week old or more' };
+const WHY = { unreadable: 'it could not be read', other_plant: 'it was for another plant', refused: 'the simulator refused it' };
+const SAVES = { saved: 'Saved a plant to a file', loaded: 'Loaded a plant from a file' };
+Object.keys(WHY).forEach((k) => { SAVES['file_' + k] = 'A file did not load: ' + WHY[k]; SAVES['continue_' + k] = 'Continue did not work: ' + WHY[k]; });
+Object.keys(AGES).forEach((k) => { SAVES['continue_walkthrough_' + k] = 'Continued a walkthrough, save ' + AGES[k]; SAVES['continue_free_' + k] = 'Continued free play, save ' + AGES[k]; });
 const PANELS = { indications: 'Indications', instructor: 'Instructor', failures: 'Inject Failure' };
 const STARTS = {
   hot_full_power: 'Full power', '50_percent': 'Half power', low_power: 'Low power', hot_zero_power: 'Hot, reactor off', cold_shutdown: 'Cold shutdown',
@@ -41,5 +47,6 @@ const plain = (map) => (id) => {
 };
 export const controlName = plain(CONTROLS);
 export const panelName = plain(PANELS);
+export const saveName = plain(SAVES);
 export const startName = plain(STARTS);
 export const modeName = (n) => (own(MODES, n) ? MODES[n] : 'Mode ' + n);

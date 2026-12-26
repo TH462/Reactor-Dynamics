@@ -11985,6 +11985,7 @@
       feedbackClose: function (sent) { ev('feedback_close', { sent: !!sent }); },
       feedbackNudge: function (act) { ev('feedback_nudge', { act: String(act) }); },
       rating: function (id, kind, v) { ev('rating', { id: String(id), kind: String(kind), v: String(v) }); },
+      saveUse: function (what) { ev('save_use', { what: String(what) }); },   // a closed word; never anything out of a save
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
        * whether they finished; this says WHERE THEY STOPPED. One row each time the opener's
@@ -13072,9 +13073,10 @@
        * the retired engine, whose constructor a published build no longer contains). Same
        * normalise-a-throw-into-the-service's-own-error-shape idiom as cmd(). */
       r.onload = function () {
-        var parsed, err;
-        try { parsed = JSON.parse(r.result); } catch (e2) { err = String(e2 && e2.message || e2); }
-        if (!err) err = applySave(parsed);   // shared with Continue (#816)
+        var parsed, err, why;
+        try { parsed = JSON.parse(r.result); } catch (e2) { err = String(e2 && e2.message || e2); why = 'unreadable'; }
+        if (!err) { err = applySave(parsed); if (err) why = saveWhy(err); }   // shared with Continue (#816)
+        TEL.saveUse(err ? 'file_' + why : 'loaded');
         if (err) {
           showToast('Save not loaded — ' + (err || f.name), 'error');
           return;                            /* no afterPlantChange, no diagReset: nothing moved */
@@ -14930,6 +14932,9 @@
     return null;
   }
 
+  /* The closed reason usage data carries for a save that did not open; the message itself is never sent. */
+  function saveWhy(msg) { return /^bad save state/.test(msg) ? 'unreadable' : /^unknown plant_id/.test(msg) ? 'other_plant' : 'refused'; }
+
   /* ---- AUTOSAVE + CONTINUE (#816) -------------------------------------------------------------
    * Telemetry 2026-09-01..10-01: half of all sessions end inside 1.7 min, and leaving part way
    * through a 6½ plant-hour heatup lost everything — plant state had never been autosaved. One
@@ -15031,15 +15036,18 @@
   /* the experiment a save was made in, if this page offers it */
   function savedXp(a) { return a.experiment && experimentsFor(a.engine).filter(function (x) { return x.id === a.experiment.id; })[0] || null; }
   function continueAutosave() {
-    var a = readAutosave(); if (!a) { renderMissionSelect(); return; }
+    var a = readAutosave(); if (!a) { TEL.saveUse('continue_unreadable'); renderMissionSelect(); return; }
     var err = applySave(a.snapshot);
     if (err) {
+      TEL.saveUse('continue_' + saveWhy(err));
       try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) {}
       renderMissionSelect();             // silent: the menu simply no longer offers it
       return;
     }
     closeMissionSelect();
     if (savedXp(a)) startExperiment(a.experiment.id, a.experiment);
+    var h = (Date.now() - a.savedAt) / 3600000;
+    TEL.saveUse('continue_' + (a.walkthrough ? 'walkthrough_' : 'free_') + (h < 1 ? 'hour' : h < 24 ? 'day' : h < 168 ? 'week' : 'older'));
     showToast('Restored — ' + autosaveLabel(a));
   }
 
@@ -15047,6 +15055,7 @@
     var data = serializeSave(true);
     var url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     var a = document.createElement('a'); a.href = url; a.download = 'reactor_save.json'; a.click();
+    TEL.saveUse('saved');   // after the click: a save that threw above is not counted
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     showToast('State saved — reactor_save.json');
   }
