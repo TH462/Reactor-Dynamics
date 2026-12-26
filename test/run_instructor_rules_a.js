@@ -88,10 +88,10 @@ var CASES = [
   /* on the five-step card (2026-12-24) rods alone make the water this hot only in the climb: at step 5 the 103 % rod stop cut 25 steps to 3, and TAVG stayed under 579 */
   { rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 3, row: 3, slip: [ROD(60)], within_s: 60, ref: true, good: [g('TAVG', '<', 588.5)] },
   { id: 'too_hot_low_boron', rule: 'raise.water_too_hot', leg: 'pwr_raise_power', at: 5, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 810 }], within_s: 130, ref: true, good: [g('TAVG', '<', 588.5)] },   /* 90 -> 130 (2026-12-24, five-step card with ticks that must stay true): the water crosses 588.5 °F slowly and the reading's noise restarts the 10 s hold. MEASURED 108 s seed 42, 84 s seed 123; no trip. The limit still bites: the rule's hold 10 -> 45 s spoke after 143 s, 90 after 188 */
-  /* row 1 -> 3 (2026-12-26): SLOW and Load rate stand before the boron since e136a862; at row 1 no boron had been typed, so nothing warmed */
-  /* the player who stops after typing BORON 900, and the one who types 860 and forgets the LOAD row (2026-12-24) */
-  { rule: 'raise.load_late', leg: 'pwr_raise_power', at: 2, row: 3, slip: [], within_s: 120, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 99)] },
-  { id: 'load_late_at_860', rule: 'raise.load_late', leg: 'pwr_raise_power', at: 3, row: 0, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], within_s: 60, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 99)] },
+  /* the player who stops after typing BORON 900, and the one who types 860 and forgets the LOAD row (2026-12-24). Row 1 -> 2 (2026-12-26): SLOW is step 2's first check now, and at row 1 no boron
+   * had been typed. LOAD 90 is the number step 3 asks for */
+  { rule: 'raise.load_late', leg: 'pwr_raise_power', at: 2, row: 2, slip: [], within_s: 120, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
+  { id: 'load_late_at_860', rule: 'raise.load_late', leg: 'pwr_raise_power', at: 3, row: 0, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], within_s: 60, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
   { rule: 'raise.boron_too_high', leg: 'pwr_raise_power', at: 3, row: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 930 }], within_s: 180, ref: true, idle_min: 5, good: [g('BORON_TARGET', '<', 861)] },
   { rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
   { id: 'rate_30_at_step_4', rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 45 }], within_s: 60, idle_min: 5, only: true, good: [g('LOAD_RATE', '<', 2.01)] },
