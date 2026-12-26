@@ -6557,7 +6557,7 @@
     return h + '</div>';
   }
   function renderChecklist(s, ck) {
-    cklSnap = s;
+    cklSnap = s; cklWhenTime(s);
     if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
     var cur = $('cklRun');
     if (!cur) return;
@@ -7772,6 +7772,14 @@
       try { met = !!IL.prototype._grade.call({ _predMet: IL.prototype._predMet }, cklSnap, c).met; } catch (x) { return true; }
       if (met && !c.live) cklWhenLatch[k] = true; return met;
     }).every(Boolean);
+  }
+  /* WHAT WAS SEEN IN A FUTURE THAT IS GONE IS FORGOTTEN (critic, 2026-12-26: a saved plant loaded at 2226 psi, and Rewind step, kept OFF ringed from the 2200 psi of before). The plant's own time went back, or it is another
+   * timeline (a load, a rewind, a new plant) */
+  var cklWhenAt = null;
+  function cklWhenTime(s) {
+    var m = (s && s.metadata) || {}, t = +m.sim_time || 0, e = m.timeline_epoch;
+    if (cklWhenAt && (t < cklWhenAt.t - 1e-6 || e !== cklWhenAt.e)) cklWhenLatch = Object.create(null);
+    cklWhenAt = { t: t, e: e };
   }
   function cklHlWhenKey(pr, ck) {
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null, act = st ? RD.CklShort.ring(st, ck, function (w, i) { return cklCue(ck, i, w); }) : null; if (act) return act.head + act.hl.length;
