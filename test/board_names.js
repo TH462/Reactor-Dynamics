@@ -12,6 +12,8 @@ var heads = {}, boxes = [], names = [];
 var GAUGE = new Function('nm', 'small', 'return function (g) { return ' + /W = (nm\(g\)[^;]*);/.exec(SRC)[1] + '; };')(function (i) { return long(T.NAME[i]); }, false);
 new Function(cut('var GAUGES = [', '];') + ' return GAUGES;')().forEach(function (g) { names.push(GAUGE(g)); });
 Object.keys(T.PARTS).forEach(function (k) { heads[k] = []; T.PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var how = r[2] || '', l = r[0] && long(r[0]); if (how === 'text' || !l) return; (how === 'head' ? heads[k] : how === 'box' ? boxes : names).push(l); }); }); });
+/* a box the board labels only "Target" goes by its heading: Boron target */
+Object.keys(T.PARTS).forEach(function (k) { T.PARTS[k].parts.forEach(function (m) { var h = m[2].filter(function (r) { return r[2] === 'head'; })[0]; if (h && / target$/.test(long(h[0])) && m[2].some(function (r) { return r[0] === 'Target' && r[2] === 'pair'; })) boxes.push(long(h[0])); }); });
 T.PINNED.forEach(function (r) { if (r[2] === 'box') boxes.push(long(r[0])); });
 T.PINNED.forEach(function (r) { if (r[2] === 'cap') boxes.push(long(r[0])); });   // the boxes under the headings of the block under SCRAM: Boron target, Load
 names.push('Pressure');   // steam pressure in the heading of Steam dump (CAP)

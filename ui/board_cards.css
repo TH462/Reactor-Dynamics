@@ -43,7 +43,7 @@
 .cc .cc-tile .bd-btn { width: 100%; height: var(--key); font: 600 var(--fs) var(--cc-font) !important; letter-spacing: 0 !important; padding: 0 3px; white-space: nowrap; }
 .cc .cc-side .bd-btn, .cc .cc-head .bd-btn { min-width: 62px; padding: 0 7px; } .cc .cc-big .bd-btn { height: 36px; }
 .cc .cc-tile .bd-num-hint, .cc .cc-tile .bd-num-cap, .cc .cc-tile .bd-ro-label { display: none; } .cc .cc-tile .bd-num-frame { width: 100% !important; height: var(--key) !important; } .cc .cc-tile .bd-num-frame input { min-width: 0; font: 600 var(--fv) var(--cc-font) !important; }
-.cc .cc-pair > .cc-cells .cc-tile { flex: 1 1 0; } .cc .cc-b-reactor .cc-pair > .cc-cells .cc-tile:has(.bd-btn) { flex: 0 0 72px; }
+.cc .cc-pair > .cc-cells .cc-tile { flex: 1 1 0; }
 .cc .cc-tile[data-item="bdAdvSp"] > :not(.bd-num-frame):not(:has(.bd-num-frame)) { display: none; } .cc .cc-tile .bd-ro-read { font: 600 var(--fv)/var(--lh) var(--cc-font) !important; margin: 0 !important; padding: 0 !important; }
 .cc .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) > .cc-lab { visibility: hidden; }
 .cc .cc-tile[data-item="bdRodMg"] { flex: 0 0 auto; } .cc .cc-tile[data-item="bdRodMg"] button, .cc .cc-tile[data-item="bdRodMg"] button * { font: 600 var(--fs) var(--cc-font) !important; display: inline; white-space: nowrap; width: auto; } .cc .cc-tile[data-item="bdRodMg"] button { height: var(--key); padding: 0 8px; } .cc .cc-tile[data-item="bdRodMg"] button span + span { margin-left: 5px !important; }
@@ -64,7 +64,7 @@
 .cc .cc-slot:has(.bd-pop) .cc-sec:not([data-sec="Trips"]) { display: none; }
 .cc .cc-marks { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; }
 .cc .cc-sec { display: flex; flex-direction: column; gap: 4px; padding: 5px 7px 6px; margin: 0 -1px; border-top: 1px solid #24374c; border-left: 3px solid transparent; break-inside: avoid; } .cc .cc-sec:first-child { border-top-color: transparent; } .cc .cc-sec.cc-mark { background: color-mix(in srgb, var(--tint) 13%, transparent); border-left-color: var(--tint); }
-.cc-small .cc-body { columns: 2; column-gap: 14px; } .cc-small .cc-sec { gap: 5px; padding: 6px 6px 8px; }
+.cc-small .cc-body { columns: 2; column-gap: 14px; } .cc .cc-col2 { break-before: column; } .cc-small .cc-sec { gap: 5px; padding: 6px 6px 8px; }
 .cc .cc-panel .bd-pop { position: static !important; min-width: 0; max-width: none; margin: 6px 4px 0; padding: 6px 0; border: 0; border-top: 1px solid #24374c; box-shadow: none; background: none; }
 .cc .cc-tank { position: absolute; z-index: 3; font: 500 var(--fs)/var(--lh) var(--cc-font); color: #b9c8d4; text-align: center; pointer-events: none; }
 .cc .cc-say { white-space: normal; } .cc .cc-tile.bd-value > :not(.bd-unit):not(.ro-tag):not(.bd-halo) { display: none; } .cc .cc-tile.bd-value > .bd-halo { inset: -2px -4px !important; border-radius: 3px; }   /* a walkthrough's ring on a reading that stands only here */
@@ -80,9 +80,11 @@
 .cc .cc-flip svg svg { transform: none; }
 .cc .bd-scram * { letter-spacing: 0 !important; font-family: var(--cc-font) !important; line-height: 1.15 !important; text-align: center; white-space: nowrap; }
 .cc .cc-slot .cc-keys .cc-tile { flex: 1 1 auto; } .cc .cc-slot .cc-keys > .cc-cells { gap: 4px; } .cc.cc-small .cc-tile .bd-btn { padding: 0 1px; } .cc.cc-small .cc-cells { gap: 5px; }
-/* rods, boron and load, always there: each group headed by its name and what it changes */
-.cc .cc-pin { display: grid; grid-template-columns: minmax(0, 66fr) minmax(0, 34fr); gap: 3px 6px; margin: 6px 0 0; padding: 4px 6px 6px; border: 1px solid #2b4266; border-radius: 4px; background: #0b1420; } .cc .cc-pin .cc-row { min-width: 0; } .cc .cc-pin [data-sec="Control rods"] { grid-column: 1 / 3; }
-.cc .cc-pin .cc-hold .bd-btn { font-size: var(--ft) !important; } .cc .cc-pin .cc-hold > .cc-cells { gap: 5px; } .cc .cc-pin .cc-keys > .cc-cells { gap: 4px; } .cc .cc-pin .cc-keys .cc-cap1 { flex: none; justify-content: flex-end; min-width: 98px; } .cc-small .cc-pin .cc-keys .cc-cap1 { min-width: 150px; } .cc .cc-pin [data-item="imrqp6avzkw"] { flex: 0 0 46px !important; } .cc .cc-pin .cc-pair .cc-cap1 { flex: none; min-width: 57px; justify-content: center; } .cc:not(.cc-small) .cc-pin .bd-num-unit, .cc:not(.cc-small) .cc-pin .cc-pair .cc-u { display: none; } .cc .cc-pin .cc-unit { margin: 0 auto 0 -1px; } .cc:not(.cc-small) .cc-pin [data-sec="Load"] .cc-copy { font-size: 14px; } .cc:not(.cc-small) .cc-pin [data-sec="Load"] .cc-u { margin-left: 2px; } .cc .bd-num-steps { align-self: center; }   /* the unit stands in the heading above */ .cc .cc-pin .cc-cap1 { gap: 5px; }
+/* boron's box and its STOP, side by side, as wide as every other box */
+.cc .cc-b-reactor .cc-pair > .cc-cells { justify-content: flex-end; } .cc .cc-b-reactor .cc-pair > .cc-cells [data-item="imrpq29jo7t"] { flex: 0 0 112px; } .cc .cc-b-reactor .cc-pair > .cc-cells .cc-tile:has(.bd-btn) { flex: 0 0 62px; } .cc-small .cc-b-reactor .cc-pair > .cc-cells [data-item="imrpq29jo7t"] { flex: 0 0 134px; }
+/* rods and load, always there: each group headed by its name and what it changes */
+.cc .cc-pin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px 6px; margin: 6px 0 0; padding: 4px 6px 6px; border: 1px solid #2b4266; border-radius: 4px; background: #0b1420; } .cc .cc-pin .cc-row { min-width: 0; }
+.cc .cc-pin .cc-tile .bd-btn { height: calc(var(--key) * max(1, var(--grow, 1))); } .cc .cc-pin .cc-hold .bd-btn { font-size: var(--ft) !important; } .cc .cc-pin .cc-hold > .cc-cells { gap: 5px; } .cc .cc-pin .cc-keys > .cc-cells { gap: 4px; } .cc .cc-pin .cc-cap1 { flex: none; justify-content: flex-end; width: 124px; } .cc .cc-pin .cc-keys .cc-cap1 { width: 128px; } .cc-small .cc-pin .cc-cap1 { width: 164px; } .cc-small .cc-pin .cc-keys .cc-cap1 { width: 178px; }   /* as wide as the longest reading that comes there */ .cc .cc-pin [data-item="imro8rmka2y"] { flex: 0 0 112px; } .cc-small .cc-pin [data-item="imro8rmka2y"] { flex: 0 0 134px; } .cc .bd-num-steps { align-self: center; } .cc .cc-pin .cc-cap1 { gap: 5px; }
 .cc .cc-cap > .cc-cells { flex: none; gap: 12px; } .cc .cc-head > .cc-cells { gap: 12px; } .cc .cc-cap1 { display: flex; gap: 6px; align-items: baseline; }
 /* the height left over, in the rows */
 .cc .cc-panel { --k: calc(var(--key) * var(--grow, 1)); } .cc .cc-slot .cc-tile .bd-btn, .cc .cc-slot .cc-tile .bd-num-frame, .cc .cc-slot .cc-tile[data-item="bdRodMg"] button { height: var(--k) !important; } .cc .cc-slot .cc-row { min-height: calc(var(--lh) * var(--grow, 1)); }
@@ -101,7 +103,6 @@
 .cc .cc-glow, .cc .cc-bits { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 0; } .cc .cc-bits { z-index: 5; } .cc-glow polyline { fill: none; stroke: #fff; stroke-width: 15; stroke-linejoin: round; } .cc-bits rect { fill: none; stroke: #fff; stroke-width: 2.4; } .cc-small .cc-bits rect { stroke-width: 3.4; }
 .cc .cc-panel .cc-tile.cc-hint { outline: 2px solid #fff; outline-offset: 1px; border-radius: 3px; } .cc .cc-sec.cc-hint { box-shadow: inset 0 0 0 1.5px #fff; border-radius: 3px; }
 .cc .cc-tile :disabled { pointer-events: none; }   /* a key that is off still shows what it belongs to */
-.cc-lines path { fill: none; stroke: #6d8596; stroke-width: 1.5; opacity: .55; } .cc-small .cc-lines path { stroke-width: 2.1; }
 /* under the Instructor's own words */
 /* A report keeps all the room it has without the list; the list takes what is left, or stands below it and the card scrolls */
 .instr-body:has(> #ccNeed:not([hidden])) { overflow-y: auto !important; } .instr-body:has(> #ccNeed:not([hidden])) > #instrLog { flex: 0 0 auto; max-height: 100%; } #ccNeed { flex: 1 0 auto; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); } #ccNeed[hidden] { display: none; }
@@ -110,9 +111,8 @@
 /* a box with a word before it */
 .cc .cc-box > .cc-cells:has(> .bd-value) { flex: none; gap: 10px; } .cc .cc-box > .cc-cells:has(> .bd-value) > .cc-tile:not(.bd-value) { flex: 0 0 112px; } .cc-small .cc-box > .cc-cells:has(> .bd-value) > .cc-tile:not(.bd-value) { flex-basis: 134px; }
 /* a small window: headings that need it take a second line, the sections stand closer */
-.cc-small .cc-slot .cc-head { flex-wrap: wrap; gap: 0 8px; } .cc-small .cc-slot .cc-head > .cc-cells { margin-left: auto; } .cc.cc-small .cc-sec { gap: 4px; padding: 3px 6px 5px; }
+.cc-small .cc-slot .cc-head { flex-wrap: wrap; gap: 0 8px; } .cc-small .cc-slot .cc-head > .cc-cells { margin-left: auto; } .cc.cc-small .cc-sec { gap: 4px; padding: 3px 6px 5px; } .cc.cc-small .cc-b-primary .cc-sec { padding: 2px 6px 3px; }   /* in SI the relief tank's pressure takes a second line there */
 .cc.cc-small .cc-pin { margin-top: 4px; padding: 1px 6px 4px; gap: 2px 12px; } .cc.cc-small .cc-tabs { margin-top: 4px; } .cc.cc-small .cc-brk { height: 3px; } .cc.cc-small .cc-tab { height: 28px; }
-.cc:not(.cc-small) .cc-tab { height: 26px; } .cc:not(.cc-small) .cc-tabs { margin-top: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap > .cc-cells { gap: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap { gap: 4px; } .cc:not(.cc-small) .cc-pin [data-item="ims3wy5oym4"] { font-size: 12.8px !important; letter-spacing: -.35px; } .cc:not(.cc-small) .cc-pin .cc-title { letter-spacing: -.1px; }   /* room for BORATING */
-.cc-small .cc-pin [data-item="imrqp6avzkw"] { flex-basis: 62px !important; } .cc-small .cc-pin .cc-pair .cc-cap1 { min-width: 138px; }
+.cc:not(.cc-small) .cc-tab { height: 26px; } .cc:not(.cc-small) .cc-tabs { margin-top: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap > .cc-cells { gap: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap { gap: 4px; } .cc:not(.cc-small) .cc-pin .cc-title { letter-spacing: -.1px; }
 /* the figures on the plant are the larger ones */
 .cc:not(.cc-small) .cc-tag .cc-copy { font-size: 16.5px; }
