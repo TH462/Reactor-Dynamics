@@ -40,7 +40,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **A second blind injection was luck, not this change** (`run_ckl_phone_line_b`, Startup 10 without its latch): it leaned on a noisy count crossing 6, and seed 123 was already blind before. Healthy reads 3 on five seeds, broken 5 to 25; it asks for more than 4 now.
 - Fixtures that heated the cold plant without typing HX SPLIT 0, or pinned HX SPLIT at 0, were stale: `run_checklist_pwr2` 2i and #739, `run_pwr2_engine` Mode 4. The 24 h Mode 5 ride stands within 0.3 °F (0.2 °C) now; it warmed before.
 - **Startup 12 on a chained plant lights Condenser Hotwell Level High** (58.46 % against 58.33; 56.7 before): decay heat makes steam all through the start, and the dump condenses it. The plant is right; the step names it.
-- Open: `run_usage_page` is red on the base commit too (`rod_speed` has no plain name).
+- **Two step numbers moved with it, found on the merged tree**: Startup 12's wait to 1.0 % is 23.3 to 25.2 plant-min on a plant brought up from cold (five seeds; 21.6 from the menu), so the step says 20 to 25; an hour's wait in Cooldown 8 takes the level from 27 to 56 %, was 50.
 - `RD.CKL_HL` names lines by letter: removing a `do` line shifts every letter after it.
 
 ## Session log — 2026-12-26-develop-e (lane/v112steps: the walkthroughs on the running new board)
