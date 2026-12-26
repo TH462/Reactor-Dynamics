@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.0-rc3] — 2026-12-26
+
 ### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)
 
 - **Hold Full Power no longer waits for a rod position.** Steps 3 to 5 ended on CONTROL ROD POSITION 600, which no line told the player to do. Step 3 now waits for the water to fall below 575 °F (301.7 °C) and asks for WITHDRAW until 577 °F (302.8 °C). Steps 4 and 5 end on BORON STATUS HOLD and
@@ -75,7 +77,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
   limit, 1775 psi. "Before the trip" is only said of a step that began with the reactor untripped, with the number of presses that reach it (`checklist.trip_rewind`). On a touch screen, a tap that has ended no longer holds the notice out of view.
   A double-click on Rewind step (under 400 ms) goes back one step, not two.
 
-## [1.12.0-rc2] — 2026-12-25
+### Changed — up to rc2 (2026-12-25)
 
 - **When the reactor trips during a walkthrough, the notice says what tripped it** (2026-12-25). "The reactor tripped: PRESSURIZER LEVEL rose to 87 %." It takes the protection system's first cause, so later trips do not replace it, and a
   Rewind clears it. A safety injection names the reading that started it (new `rps_state.si_cause`). A turbine trip does not trip this reactor by itself; MEASURED at full power, the pressure does 7 to 8 s later, and the notice says both. A cause
