@@ -147,10 +147,12 @@
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function toggle(p) { if (sheet === p) close(); else open(p); }
   function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead'); } }
-  function close() { if (!sheet) return; shut(); fit(); if (A) { A.guide(); A.el.slot.scrollTop = 0; opened(); } }
+  /* a card closed again leaves the tab where it was (critic 2026-12-26: it went to its top); a step's key is brought into sight anew */
+  var kept = null;
+  function close() { if (!sheet) return; shut(); fit(); if (A) { A.guide(); if (kept && kept.b === A.el.slot.firstElementChild) A.el.slot.scrollTop = kept.y; kept = null; opened(); } }
   function opened() { asks = null; }   // the tab stands at its top again: what a step asks for is brought into sight anew
   function open(p) {
-    shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
+    if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
     A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; } if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
   }
   /* THE INSTRUCTOR'S CARD OPENS AT ITS TOP, and so does each new step, result or report in it: it came up at "More", its goal and actions out of sight (play-test 2026-12-26). A step that comes while a finger is down waits for it. */
@@ -161,7 +163,7 @@
 
   function state() {
     if (!on || !A) return; var b = $('playBtn'), run = b && !b.classList.contains('paused'), h = RD.PhoneView.hook(); put(el.play, run ? '\u275a\u275a' : '\u25b6'); el.play.classList.toggle('bp-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
-    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(' of plant time pass', ' pass')); el.note.className = 'bp-note' + (c.cls || ''); }
+    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(/ (min|s|h) of plant time pass/, ' plant-$1 pass')); el.note.className = 'bp-note' + (c.cls || ''); }
   }
   function step() {   // the open walkthrough step, as the Instructor card has it
     var k = document.querySelector('.wt-continue') || document.querySelector('.wt-rewind'), s = k && k.closest('.ckl-step'); return s ? { s: s, go: document.querySelector('.wt-continue'), back: document.querySelector('.wt-rewind') } : null;

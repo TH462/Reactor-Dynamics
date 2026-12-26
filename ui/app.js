@@ -14014,7 +14014,7 @@
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
         '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last three minutes. ' +
         'Green is good, yellow is past an alarm limit and red is past a trip limit. ' +
-        'The bar at the bottom shows the whole range. A number at an end is the limit where red begins. Outside bright green, words such as <b>58 to alarm</b> say how far it is to the next limit.</p>'
+        'The bar at the bottom shows the whole range. A number at an end is the limit where red begins. Outside bright green, words such as <b>58 to high</b> say how far it is to the next alarm, low or high.</p>'
     },
     {
       cards: true,   /* the tab board's own stops: tourSteps() leaves them out where that board is not drawn */

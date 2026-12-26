@@ -103,7 +103,7 @@
   function show(v, d) { return d ? v.toFixed(d) : whole(v); }
   /* n: the difference of the two figures as they are read on the board, at least one step */
   function off(v, x, f) { var k = Math.pow(10, f.d), n = Math.max(1, Math.abs(Math.round(v * k) - Math.round(x * k))); return f.d ? (n / k).toFixed(f.d) : String(n); }
-  /* WHICH ALARM "N to alarm" COUNTS TO (play-test 2026-12-26: with the setting at 2180 psi, pressure falling through 2210, it counted to the high alarm, 90 away, and the low one was 61 away and coming): the one
+  /* WHICH ALARM "N to low" COUNTS TO (play-test 2026-12-26: with the setting at 2180 psi, pressure falling through 2210, it counted to the high alarm, 90 away, and the low one was 61 away and coming): the one
    * the reading moves toward; at rest, or with no alarm on that side, the nearer one. was: the side counted now, kept until the other is nearer by 2 % of the bar. dir: the sign of the rate, which has its own play. */
   function aimOf(o, v, dir, was) {
     if (o.al == null || o.ah == null) return o.al != null ? -1 : 1; if (dir) return dir < 0 ? -1 : 1;
@@ -116,7 +116,7 @@
     if (z.c === 'trip') return low && !o.loTrip ? g.word : 'PAST TRIP';
     if (z.c === 'alarm') { lim = low ? o.tl : o.th; if (low && g.to) return off(v, o.tl, f) + (ph ? g.toPh : g.to); return lim != null && !o.off && (!low || o.loTrip) ? off(v, lim, f) + ' to trip' : low ? 'LOW' : 'HIGH'; }
     if (o.blocked) return ph || wd ? 'BLOCKED' : 'TRIP BLOCKED';
-    if (z.c === 'ok') { lim = (aim ? aim < 0 : low) ? o.al : o.ah; return lim == null ? '' : off(v, lim, f) + ' to alarm'; }
+    if (z.c === 'ok') { var dn = aim ? aim < 0 : low; lim = dn ? o.al : o.ah; return lim == null ? '' : off(v, lim, f) + (dn ? ' to low' : ' to high'); }
     return '';
   }
   /* slope of a straight line through the last 60 s of plant time, per minute */

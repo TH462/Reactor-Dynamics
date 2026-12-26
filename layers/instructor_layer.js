@@ -4085,10 +4085,11 @@
     /* COPIES, not references: an engine may hand back the same instruments object every
      * broadcast and update it in place, which would make "just before the event" read the
      * present (measured: every automatic action but the trip went unreported). */
-    var I = {}, src = snap.instruments || {};
+    var I = {}, src = snap.instruments || {}, cs = snap.control_state || {};
     for (var k in src) I[k] = src[k];
     return { t: t, epoch: snap.metadata ? snap.metadata.timeline_epoch : null, I: I,
-             rp: { scrammed: !!rp.scrammed, last_trip_reason: rp.last_trip_reason || null }, scrammed: !!rp.scrammed, fails: fails, failIds: af.map(function (f) { return f.id; }), alarms: al };
+             rp: { scrammed: !!rp.scrammed, last_trip_reason: rp.last_trip_reason || null }, scrammed: !!rp.scrammed,
+             C: { afw_auto: cs.afw_auto, si_running: cs.eccs_pumps_running === true, block_open: cs.porv_block_open !== false, si_blocked: !!(rp.trip_blocks && rp.trip_blocks.si_trip) }, fails: fails, failIds: af.map(function (f) { return f.id; }), alarms: al };
   }
   function coachSample(I) {
     return { p: I.primary_pressure, pz: I.pzr_level, sg: I.sg_level, cet: I.core_exit_temp, scm: I.subcooling_margin };
@@ -4192,6 +4193,7 @@
       });
       if (steady && c.settledAt == null) c.settledAt = t;
       else if (!steady) c.settledAt = null;
+      coachPick(c, cur, t);
     }
     this._coachPrev = cur;
   };
@@ -4205,20 +4207,88 @@
     return cat;
   };
 
-  /* WHAT TO DO NOW, after a trip (play-test 2026-12-26: "the reactor is safe, now do X" was missing, and the player thought the Cooldown Rate High that followed was their doing). One order for the state the
-   * board shows, the first that applies; null where none of these is certain (a cold plant, or no trip). `brief`: the phone's one line.
-   * MEASURED, SCRAM from full power, seed 4242: coolant 580 to 552 °F in 30 s and 549 to 552 from then on, Cooldown Rate High in by 30 s and out by 300 s, main feed, then auxiliary feed near 35 % steam generator level,
-   * and the steam dump all by themselves. Nothing here is graded. */
-  function coachNext(c, cur, R, since) {
-    var I = cur.I, A = cur.alarms, say = function (brief, l, i) { return { brief: brief, text: R ? i : l }; }, feed = I.fw_flow > 0.02 || I.afw_flow > 0.02;
-    if (since == null || !cur.scrammed) return null;
-    if (I.hpi_active === true) return say('Safety injection is on. Leave it on.', 'Safety injection is on. Leave it on until Subcooling and Pressurizer level are back to normal.', 'SI is in service. Do not secure it until subcooling margin and pressurizer level are restored.');
-    if (A.subcooling_low || A.subcooling_lost || A.pzr_pressure_lolo || A.pzr_level_lolo) return say('The reactor is losing water or pressure.', 'The reactor is losing water or pressure. If Safety injection does not start by itself, press START.', 'RCS inventory or pressure is low. If SI does not actuate, start it manually.');
+  /* WHAT TO DO NOW, after a trip (play-test 2026-12-26: "the reactor is safe, now do X" was missing). One state at a time, the first in COACH_ORDER that the BOARD's own readings show (HR1); null where none is certain
+   * (a cold plant, no trip, the seconds in which the rods fall). MEASURED for every failure of the menu, seeds 42 and 7 (critic, 2026-12-26). What each line had wrong before:
+   *   rods      the trip record is only a latch: with the rods stuck it said "shut down" at 64 % power. ROD MG TRIP brings power to 1 % in 45 s
+   *   blackout  comes before injection: Safety injection START moves no water without power
+   *   feed      asks for a LOW level: the pumps rest at 40 to 80 %, and with the steam dump shut the line came and went every second
+   *   relief    a relief valve that reads open well below its opening pressure is stuck; the block valve ends it (manual 6.3.6)
+   *   siDone    after a steam line break injection fills the pressurizer to 100 %: "leave it on" was wrong there. Subcooling, level AND a pressure that no longer falls, ten minutes in: at 8 s of that break the first two still read well
+   *   low       very low pressure ALONE is a cooldown with its blocks in (1740 psi (12.0 MPa), subcooling 70 °F (39 °C), level steady), so a low level has to stand with it */
+  var COACH_ORDER = ['rods', 'blackout', 'feed', 'relief', 'siDone', 'si', 'low', 'alarms', 'failure', 'rest', null];
+  /* a reading that trips a flag at one value and lets it go at another */
+  function coachFlag(c, k, on, off) { var F = c.flags || (c.flags = {}); F[k] = F[k] ? !off : !!on; return F[k]; }
+  function coachSees(c, cur, t) {
+    var I = cur.I, A = cur.alarms, C = cur.C, since = t - c.trip_t, out = I.rods_fully_in === false, lvl = I.pzr_level, scm = I.subcooling_margin;
+    if (I.fw_flow > 0.02 || I.afw_flow > 0.02) c.fed = t;
+    if (I.afw_flow > 0.02) c.auxFed = t;
+    var shut = I.afw_block_open === false, off = I.afw_pump_running !== true && C.afw_auto !== true;
+    /* since the water last ran, since the trip, or since the player opened the way for it (it takes seconds to run again) */
+    if (c.feedOut && !(shut || off)) c.fed = t; c.feedOut = shut || off;
+    var noFeed = t - Math.max(c.fed == null ? -Infinity : c.fed, c.trip_t) > 45, sg = I.sg_level;
+    var dry = coachFlag(c, 'dry', noFeed && sg < 30, !noFeed || sg > 35), idle = coachFlag(c, 'idle', noFeed && (shut || off) && sg < 45, !noFeed || !(shut || off) || sg > 55);
+    var si = I.hpi_active === true || C.si_running, fall = -coachRate(c, 'p', coachSample(I), t, 120);   // MPa per plant-minute
+    if (!si) c.siSince = null; else if (c.siSince == null) c.siSince = t;
+    var back = coachFlag(c, 'back', si && t - c.siSince > 600 && scm > 30 && lvl > 22 && fall < 0.07, !si || scm < 25 || lvl < 15);   // 54 °F, 45 °F; 10 psi
+    var stuck = coachFlag(c, 'stuck', !!A.porv_open && I.porv_indicator === 'open' && C.block_open && I.primary_pressure < 14.8 && since > 10, I.porv_indicator !== 'open' || !C.block_open);
+    var low = coachFlag(c, 'low', scm < 11.1 || (lvl < 12 && I.primary_pressure < 13.1) || (lvl < 20 && I.primary_pressure < 12.41), scm > 15 && (lvl > 23 || I.primary_pressure > 13.8));
+    var red = Object.keys(A).some(function (id) { return A[id].priority === 'critical' && id !== 'reactor_trip' && !(id === 'pzr_pressure_lolo' && C.si_blocked); });
+    c.seesWhy = { shut: shut, off: off, dry: dry, low: low, auxFed: c.auxFed != null && t - c.auxFed < 900 };
+    if (out) return since < 5 ? null : 'rods';
+    if (A.sbo) return 'blackout';
+    if (dry || idle) return I.tavg > 177 ? 'feed' : null;
+    if (stuck) return 'relief';
+    if (si) return back ? 'siDone' : 'si';
+    if (low) return 'low';
     if (!(I.tavg > 177)) return null;
-    if (!feed && since > 45 && (I.afw_pump_running !== true || I.afw_block_open === false || I.sg_level < 30)) return say('No water reaches the steam generator.', 'No water reaches the steam generator. Check Auxiliary feed: a pump on, its valve open.', 'No feedwater flow to the SG. Verify an AFW pump is running and its block valve is open.');
-    if (A.sbo) return I.afw_pump_running === true ? say('The main pumps have no power.', 'The electric pumps have no power. The steam-driven auxiliary feed pump runs without it. Watch the steam generator level.', 'Station blackout. The turbine-driven AFW pump is in service. Monitor SG level.') : null;
-    if (cur.failIds.length) return say('The reactor is shut down. Check the alarms.', 'The reactor is shut down and still has cooling water. Open the alarm list and see what else is wrong.', 'Reactor is tripped with a heat sink. Review the alarm list for the remaining fault.');
-    return say('You do not have to do anything now.', 'You do not have to do anything now. The plant cools the reactor by itself. Coolant temp drops fast at first, then slows down. That is normal.', 'No operator action is required. Decay heat removal is automatic. The initial cooldown rate is expected.');
+    return red ? 'alarms' : cur.failIds.length ? 'failure' : 'rest';
+  }
+  /* A line that has just gone does not come back within 30 plant-seconds, and a less urgent one waits until it has been true for 10: no reading at the edge of its limit makes the report flicker. */
+  function coachPick(c, cur, t) {
+    if (c.trip_t == null || !cur.scrammed) { c.nextId = null; return; }
+    var id = coachSees(c, cur, t), was = c.nextId === undefined ? null : c.nextId, G = c.nextGone || (c.nextGone = {});
+    if (id === was) { c.nextWait = null; c.nextWhy = c.seesWhy; return; }   // a line on its way out keeps its words
+    if (was !== null) {
+      if (G[id] != null && t - G[id] < 30) return;
+      if (COACH_ORDER.indexOf(id) > COACH_ORDER.indexOf(was)) {
+        if (!c.nextWait || c.nextWait.id !== id) c.nextWait = { id: id, t: t };
+        if (t - c.nextWait.t < 10) return;
+      }
+    }
+    G[was] = t; c.nextWait = null; c.nextId = id; c.nextWhy = c.seesWhy;
+  }
+  /* `brief`: the phone's one line; it always holds the one action, where there is one. */
+  function coachNext(c, cur, R) {
+    var w = c.nextWhy || {}, I = cur.I, si = I.hpi_active === true || cur.C.si_running, say = function (brief, l, i) { return { id: c.nextId, brief: brief, text: R ? i : l }; };
+    switch (c.nextId) {
+      case 'rods': return say('Rods still out. Press ROD MG TRIP twice.',
+        'The rods did not go in. ' + (I.power_range > 5 ? 'The reactor is still running. ' : '') + 'On the Emergency tab, press ROD MG TRIP twice.',
+        'Rods not fully inserted. ' + (I.power_range > 5 ? 'The reactor is still at power. ' : '') + 'Trip the rod drive MG set.');
+      case 'blackout':
+        var runs = I.fw_flow > 0.02 ? '' : ', and no water reaches the steam generator';   // main feed runs down for some seconds
+        if (w.dry || w.off || w.shut) return w.shut ? say('No electric power. Open the auxiliary feed valve.', 'The plant has no electric power' + runs + '. Under Auxiliary feed, press OPEN beside Valve.', 'Station blackout. The AFW block valve is closed. Open it.')
+          : say('No electric power. Press AUTO, Auxiliary feed.', 'The plant has no electric power' + runs + '. Under Auxiliary feed, press AUTO. That pump runs on steam.', 'Station blackout. AFW is secured. Place AFW in AUTO to start the turbine-driven pump.');
+        return say('No electric power. Watch Steam generator level.',
+          'The plant has no electric power. ' + (w.auxFed ? 'The steam-driven auxiliary feed pump still runs. ' : '') + 'Watch Steam generator level.' + (w.low || I.hpi_active === true ? ' Safety injection cannot pump water without power.' : ''),
+          'Station blackout. ' + (w.auxFed ? 'The turbine-driven AFW pump is in service. ' : '') + 'Monitor SG level.' + (w.low || I.hpi_active === true ? ' The SI pumps have no power.' : ''));
+      case 'feed':
+        var none = w.dry ? 'No water reaches the steam generator. ' : '', noneI = w.dry ? 'No feedwater flow to the SG. ' : '';
+        return w.shut ? say('Open the auxiliary feed valve.', none + 'The auxiliary feed valve is closed. Under Auxiliary feed, press OPEN beside Valve.', noneI + 'The AFW block valve is closed. Open it.')
+          : w.off ? say('Auxiliary feed is off. Press AUTO.', none + 'Auxiliary feed is off. Under Auxiliary feed, press AUTO.', noneI + 'AFW is secured. Place it in AUTO.')
+          : say('No feedwater. Check Auxiliary feed.', none + 'Check Auxiliary feed.', noneI + 'Check the AFW lineup.');
+      case 'relief': return say('Relief valve open. Press CLOSE, Block valve.', 'A relief valve is still open, and the reactor loses water. On the Emergency tab, press CLOSE beside Block valve.' + (si ? ' Leave Safety injection on.' : ''), 'PORV open below its setpoint. Shut the block valve.' + (si ? ' Leave SI in service.' : ''));
+      case 'siDone': return say('Safety injection may stop. Press STOP.', 'Subcooling and Pressurizer level are back. You can press STOP under Safety injection now.', 'Subcooling margin and pressurizer level are restored. SI may be secured.');
+      case 'si': return say('Safety injection is on. Leave it on.', 'Safety injection is on. Leave it on until Subcooling and Pressurizer level are back to normal.', 'SI is in service. Do not secure it until subcooling margin and pressurizer level are restored.');
+      case 'low': return say('Press START under Safety injection.', 'Water or pressure in the reactor is low. If Safety injection is not on, press START under Safety injection.', 'RCS inventory or pressure is low. If SI has not actuated, start it manually.');
+      case 'alarms': return say('The reactor is shut down. Press Alarms.', 'The reactor is shut down, but a red alarm is on. Press Alarms to see which one.', 'Reactor is tripped. A critical alarm is standing. Review the alarm list.');
+      case 'failure': return say('The reactor is shut down. Press Alarms.', 'The reactor is shut down and still has cooling water. A failure is still present. Press Alarms to see what is on.', 'Reactor is tripped with a heat sink. A failure is still present. Review the alarm list.');
+      case 'rest':
+        /* the alarm that made the player think it was their doing: in from about 30 s after a trip at power, out by itself before five minutes. Not where it stood before the trip: then it is the player's own cooldown */
+        var cool = cur.alarms.cooldown_rate_high && !c.pre.alarms.cooldown_rate_high && c.pre.I.power_range > 5;
+        return say('You do not have to do anything now.', 'You do not have to do anything now. The plant cools the reactor by itself.' + (cool ? ' Coolant temp drops fast for about half a minute, then holds. The Cooldown Rate High alarm goes out by itself.' : ''),
+          'No operator action is required. Decay heat removal is automatic.' + (cool ? ' The initial cooldown and the RCS COOLDOWN RATE HI alarm are expected.' : ''));
+    }
+    return null;
   }
 
   InstructorLayer.prototype._coachBlock = function () {
@@ -4330,7 +4400,7 @@
       seq: c.seq,
       since: c.t0,
       before_t: c.before_t,
-      next: coachNext(c, cur, R, sinceTrip),
+      next: coachNext(c, cur, R),
       title: c.fails.length ? name(c.fails[0].id) : 'Reactor trip',
       settled: settled,
       lines: [
