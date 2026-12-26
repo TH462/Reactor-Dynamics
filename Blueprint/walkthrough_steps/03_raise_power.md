@@ -10,7 +10,7 @@
 
 ---
 
-Opening, above the first step: The generator makes 10 MW. In this part you take the plant to full power, 100 MW: you lower the boron, raise the turbine's LOAD to 90 MW, and then more slowly to 100. While the power climbs you keep one reading in its range, ΔREF beside the rod drives, by moving the control rods.
+Opening, above the first step: The generator makes 10 MW. In this part you take the plant to full power, 100 MW: you lower the boron, raise the turbine's LOAD to 90 MW, and then more slowly to 100. While the power climbs you keep one reading in its range by moving the control rods: ΔREF, beside the rod drives. It shows how many °F the water is above or below the temperature it should have. It is often yellow during the climb, so go by the range on this card.
 
 1. Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.
 
@@ -37,9 +37,9 @@ Both startup trips must be blocked. A trip is an automatic shutdown. If they are
 - 2.3 Type 900 in the BORON box (marked 0-2500 ppm) and press Enter.
 - 2.4 Wait for ΔREF, beside the rod drives, to read above +5.0.
 
-Checks: RATE 2 MW/min · BORON target reads 900 ppm · ΔREF above +5.0 °F
+Checks: SLOW is lit · RATE 2 MW/min · BORON target reads 900 ppm · ΔREF above +5.0 °F
 
-Suggested time warp: 1×, 1×, 60× (one for each check).
+Suggested time warp: 1×, 1×, 1×, 60× (one for each check).
 
 More: ΔREF compares the water with the temperature this load calls for. + means warmer, − means cooler. BORON CHEM starts near 920 ppm. The wait takes about 7 to 12 plant-minutes. Less boron warms the water.
 
@@ -56,8 +56,8 @@ The load cools the water at first, so you start with the water a few degrees war
 - 3.2 Type 860 in the BORON box and press Enter.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 3.3 Keep ΔREF between −7.0 and +7.0 while OUTPUT climbs to 90 MW.
-  - If ΔREF is below −7.0, hold WITHDRAW until it reads above −7.0, then let go.
-  - If ΔREF is above +7.0, hold INSERT until it reads below +7.0, then let go.
+  - If ΔREF is below −7.0, hold WITHDRAW until it reads above −3.0, then let go.
+  - If ΔREF is above +7.0, hold INSERT until it reads below +5.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
 
 The Pressurizer Pressure Low and Coolant Temperature Below Program alarms are normal here.
@@ -81,8 +81,8 @@ Real plants switch rod control to automatic near 15 %. This simulator keeps the 
 - 4.2 Type 100 in LOAD and press Enter.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 4.3 Raise ΔREF above +2.0, then keep it between +2.0 and +7.0 until OUTPUT reads 98 MW.
-  - If ΔREF is below +2.0, hold WITHDRAW until it reads above +2.0, then let go.
-  - If ΔREF is above +7.0, hold INSERT until it reads below +7.0, then let go.
+  - If ΔREF is below +2.0, hold WITHDRAW until it reads above +3.0, then let go.
+  - If ΔREF is above +7.0, hold INSERT until it reads below +5.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
 
 The Pressurizer Pressure Low alarm is normal here.
@@ -104,8 +104,8 @@ The last of the load cools the water, so the water must be a few degrees warm be
 - Only if: Then wait up to 40 plant-minutes for ΔREF to rise.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 5.1 Keep ΔREF between −5.0 and +3.0 while OUTPUT reaches 100 MW, then for 5 plant-minutes more.
-  - If ΔREF is below −5.0, hold WITHDRAW until it reads above −5.0, then let go.
-  - If ΔREF is above +3.0, hold INSERT until it reads below +3.0, then let go.
+  - If ΔREF is below −5.0, hold WITHDRAW until it reads above −3.0, then let go.
+  - If ΔREF is above +3.0, hold INSERT until it reads below +2.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
 
 The Pressurizer Pressure Low alarm is normal here.
@@ -120,6 +120,11 @@ REACTOR POWER reads near 101 % because it counts only fission, the splitting of 
 
 
 ## Notes — agent record, NOT step text
+
+### 2026-12-26 — let go inside the range, the clock comes down once (lane/hold5)
+
+MEASURED, seeds 42 and 7, a look every 1, 2, 3 and 5 s. The clock drops to 10× when a rod line falls due and nobody holds a button: ΔREF −9.4 to −11.6 °F at worst in step 3, 151 to 221 s. At 60× throughout: −12 to −24 °F, with alarms from 2 s looks on. A rule due 1.5 °F early gains nothing (−15.9 to −22 °F), and both together take 190 to 328 s.
+Step 3 lets go at −3.0: 3 to 10 holds, against 5 to 11 at −5.0. −1.0 is no better (5 to 9). Step 4 lets go at +3.0, step 5 at −3.0 and +2.0. A player who lets go exactly on the number at 60× makes 24 to 30 short holds, 141 s. Never SLOW: the card stays at that line, 1×, no trip in 180 plant-minutes.
 
 ### 2026-12-25 — SLOW, one clock speed, a rule ends at a reading (lane/hold5)
 

@@ -290,6 +290,15 @@
     return o;
   }
   InstructorLayer.splitSaved = splitSaved;
+  /* A SAVE MADE IN A STEP WHOSE CHECKS HAVE CHANGED SINCE: `accs_from` = { old number of checks: [for each check now, its old place, or null] } on the step. Without an entry a save with another number of checks starts the step's checks
+   * afresh: a tick never lands on another check (2026-12-26) */
+  function rowsSaved(cs, st) {
+    var m = cs && cs.accs_met, n = st && st.accs && st.accs.length; if (!m || !n || m.length === n || cs.complete) return cs;
+    var o = Object.assign({}, cs), map = st.accs_from && st.accs_from[m.length];
+    ['accs_met', 'accs_relief', 'accs_open'].forEach(function (k) { o[k] = map && cs[k] ? map.map(function (q) { return q == null || cs[k][q] == null ? (k === 'accs_open' ? null : k === 'accs_met' ? false : 0) : cs[k][q]; }) : null; });
+    return o;
+  }
+  InstructorLayer.rowsSaved = rowsSaved;
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
     if (pred && pred.op === 'stopped') return InstructorLayer.gradeStopped(bag, snapshot, pred);
@@ -2640,9 +2649,13 @@
     var key = c.procedure_id + '#' + c.idx, w = this._numSt, rd = function (p) { var v = readParam(sn, p).value; return typeof v === 'number' && isFinite(v) ? v : null; };
     if (!w || w.key !== key || w.c !== c) { w = this._numSt = { key: key, c: c, v: st.do.map(function () { return null; }), at: [] }; }
     if (w.stale === sn) return w.v;   // just loaded: the last snapshot is still the plant from before the load
-    st.do.forEach(function (d, i) { if (!d.num) return; var r = rd(d.num.p), box = rd(d.num.box), own = box != null && w.v[i] != null && InstructorLayer.numErr(d.num, w.v[i], box) < 0.5;
-      if (w.adopt) { if (box != null && r != null) { w.v[i] = box; w.at[i] = r; w.adopt = false; } }
-      else if (r != null && (w.v[i] == null || (!own && Math.abs(r - w.at[i]) >= d.num.again))) { w.v[i] = r < d.num.from ? d.num.else : 5 * Math.round((r + d.num.plus) / 5); w.at[i] = r; } });
+    st.do.forEach(function (d, i) { if (!d.num) return;
+      /* a dose off the box itself ("10 ppm lower"): its own check knows what the box read when the step opened (`drop`), and the card counts from that same reading. Two readings a moment apart asked for a number the check did not take (2026-12-26) */
+      var dk = d.num.p !== d.num.box ? -1 : d.rows.filter(function (q) { return (st.accs[q] || {}).drop; })[0], ds = dk >= 0 && (c.accsState || [])[dk];
+      if (ds && !ds.met && ds.open != null) { w.v[i] = Math.round(ds.open + d.num.plus); w.at[i] = ds.open; w.adopt = false; return; }
+      var r = rd(d.num.p), box = rd(d.num.box), own = box != null && w.v[i] != null && InstructorLayer.numErr(d.num, w.v[i], box) < 0.5;
+      if (w.adopt && !(dk >= 0 && !(ds && ds.met))) { if (box != null && r != null) { w.v[i] = box; w.at[i] = r; w.adopt = false; } }
+      else if (r != null && (w.v[i] == null || (!own && Math.abs(r - w.at[i]) >= d.num.again))) { w.v[i] = r < d.num.from ? d.num.else : (d.num.step || 5) * Math.round((r + d.num.plus) / (d.num.step || 5)); w.at[i] = r; w.adopt = false; } });
     return w.v;
   };
   /* how far the box is from the card's number: `else` is exact, the sum takes `tol` either way */
@@ -2677,10 +2690,23 @@
     if (off && !(w && w.c === c && w.idx === c.idx && w.off && !(g && (g.moving || g.held))) && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'slow', slow: true, to: K.SLOW_MOST, detail: 'SLOW is not lit' };
     this._slowSt = { c: c, idx: c.idx, off: off };
   };
+  /* THE CLOCK WAITS FOR THE HAND (2026-12-26, newcomer: "from in range to -13.3 between two looks"). The moment a rule asks for the rods and no button is held, the clock comes down to SLOW_MOST, once, and the card suggests that speed
+   * until the button is up and the reading is where the rule says to stop. It never changes under a held button. MEASURED, Raise Power, 60x against this: a player who looks every 2 s had 11 holds and ΔREF -15 to +11, now 6 and -10 to +5;
+   * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
+  InstructorLayer.prototype._lookNow = function (on) {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
+    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._lookSt = null; return; }
+    var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
+    if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
+    if (g && (g.moving || g.held)) return;
+    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: false });
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, to: K.SLOW_MOST, detail: ask };
+    q.on = !!ask;
+  };
   /* `was`: a rule has been due in this step (the "back in range" line) */
   InstructorLayer.prototype._shortWhen = function () {
     var on = this._shortWhenRead(), c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], w = this._whenSt;
-    this._slowRods(on);
+    this._slowRods(on); this._lookNow(on);
     if (on && w && st && RD.CklShort && RD.CklShort.band(st) && RD.CklShort.ruleOn(st, { accs: c.accsState, when_on: on, awaiting_ack: !!c.awaitingAck })) w.was = true;
     return on;
   };
@@ -2707,7 +2733,8 @@
       var was = !!w.on[i], set = true, all = true;   // `set`: what the player sets; `all`: with the gauges
       [].concat(d.when).forEach(function (q) {
         var v = q.p in w.mean ? w.mean[q.p] : readParam(snapshot, q.p).value, b = WHEN_BAND[q.p];
-        if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
+        if (was && q.off != null) q = Object.assign({}, q, { v: q.off });   // `off`: the reading the rule tells the player to stop at. It stays lit until then
+        else if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
         if (self._predMet(v, q)) return; all = false; if (!b) set = false;
       });
       if (d.turn && !self._turned(w, d, t)) all = false;
@@ -4489,7 +4516,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4715,7 +4742,7 @@
       var cproc = null;
       if (cpool) for (var ci = 0; ci < cpool.length; ci++) if (cpool[ci].id === cs.procedure_id) cproc = cpool[ci];
       if (cproc) {
-        cs = splitSaved(cs, cproc);
+        cs = splitSaved(cs, cproc); cs = rowsSaved(cs, cproc.steps[cs.idx]);
         // acc_streak absent = a save written before #142; 0 is exactly what that
         // save used to restore as, so old saves keep their old behaviour.
         var cStreak = cs.acc_streak || 0;
