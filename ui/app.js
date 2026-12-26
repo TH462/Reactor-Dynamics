@@ -4009,7 +4009,7 @@
     '<li><b>System Scanner</b>: hover anything for what it is.</li>' +
     '<li><b>Walkthroughs</b> — guided procedures, one step at a time, that check themselves off the instruments (the bar above opens them).</li>' +
     '<li><b>Manual</b> — full operator reference and written procedures.</li>' +
-    '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition, courses and reset.</li>' +
+    '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition, walkthroughs, scenarios and reset.</li>' +
     '</ol>' +
     '<p class="instr-idle-more">More help: <button type="button" class="btn linkish" data-open-help="1">Help</button> · ' +
     '<button type="button" class="btn linkish" data-open-tour="1">Quick tour</button> · ' +
@@ -4021,7 +4021,7 @@
     '<p class="instr-idle-lead">Free play: you operate the plant. After a trip or a failure this panel explains what happened.</p>' +
     '<ol class="instr-idle-list">' +
     '<li><b>Tap a tab</b> at the bottom, or a part of the plant diagram, to open its controls and readings. Tap it again to close them.</li>' +
-    '<li><b>Numbers</b>: tap the box, type the new number and press <b>Set</b>.</li>' +
+    '<li><b>Numbers</b>: tap the box, type the new number and press <b>Enter</b>.</li>' +
     '<li><b>Speed</b> is the key beside the menu. The line under the clock tells you when the plant slows the clock down.</li>' +
     '<li><b>Menu</b> (☰) has the Manual, Help, and the Main Menu with walkthroughs, starting conditions and reset.</li>' +
     '</ol>' +
@@ -14008,7 +14008,7 @@
       sel: '#viewArea',
       place: 'right',
       title: 'The plant',
-      body: '<p>The diagram shows the real plant: the water, the steam and where each valve stands. ' +
+      body: '<p>The diagram shows the real plant: the water, the steam, the leaks and where each valve stands. ' +
         'Click a part of it to open its controls.</p>'
     },
     {

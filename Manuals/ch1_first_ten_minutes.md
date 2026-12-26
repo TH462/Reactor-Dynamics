@@ -20,7 +20,7 @@ You are at full power, making 100 MWe of electricity. The diagram shows how:
 
 The loop water leaves the reactor at 610 °F (321.1 °C) and does not boil, because the pressurizer keeps it at high pressure. The pressurizer is the narrow tank between the reactor and the steam generator.
 
-Point at anything on the board. The **SCANNER** line says what it is.
+Point at anything on the board. The **SCANNER** line says what it is. On a phone some things have another place or a shorter name. Section 2.1.7 lists them.
 
 These six readings are the ones to learn first:
 
@@ -38,7 +38,7 @@ These six readings are the ones to learn first:
 Ask the turbine for less electricity and see what the reactor does.
 
 1. Click the **Load** box, type 80 and press Enter.
-2. Press **10×** under **Time Warp**. Five plant-minutes now take 30 seconds.
+2. Press **10×** under **Time Warp**. On a phone, tap **1×** at the top first. Five plant-minutes now take 30 seconds.
 3. Watch the readings.
 
 | | At the start | After 2 minutes | After 5 minutes |
