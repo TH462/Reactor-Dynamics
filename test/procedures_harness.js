@@ -398,7 +398,17 @@
        * ROD POSITION N or more, lower the boron target B ppm instead" (now "The rods are at N, near the top. Lower the BORON target by B ppm, once"; waiting the "up to M plant-minutes" its note gives
        * before another dose) and "above N, tap INSERT until it does". */
       var trim = { lastT: -1e9, lowT: null };
+      /* A RULE THAT ENDS AT A READING (`hold`, 2026-12-25): the button goes down at SLOW when the tile is out of the range the rule prints, or when a numbered action asks for it, and up at the number after "until it reads"
+       * (inside the range since 2026-12-26). REPLAY-ONLY */
+      function cardHold(s) {
+        var gid = groupId(svc, 'control'), g = ((s.control_state || {}).rod_groups || []).filter(function (x) { return x.id === gid; })[0], val = function (d) { var q = (s.instruments || {})[/ΔREF/.test(d.t) ? 'tavg_tref_dev' : 'tavg']; q = q && typeof q === 'object' ? q.value : q; return /ΔREF/.test(d.t) ? Math.round(q * 18) / 10 : Math.round(q * 1.8 + 32); };
+        var num = function (d) { var e = /old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)/.exec(d.t), m = /(?:below|above) ([+−]?\d+(?:\.\d)?)/.exec(d.t.slice(0, e.index)), n = function (x) { return +x.replace('−', '-'); }; return { lo: e[1] === 'WITHDRAW', to: n(e[2]), v: d.when ? n(m[1]) : null }; };
+        if (trim.held) { var h = num(trim.held), y = val(trim.held); if ((h.lo ? y >= h.to : y <= h.to) || g.steps >= 626) { issue({ action: 'rod_stop', group_id: gid }); trim.held = null; } return; }
+        var j = ordMet ? ordMet.indexOf(false) : 0; if (j < 0) j = st.accs.length - 1;   /* every row met: the range is kept until Continue */
+        st.do.forEach(function (d) { if (trim.held || !d.hold || d.rows.indexOf(j) < 0) return; var h = num(d), y = val(d); if (h.lo ? (h.v == null ? y < h.to : y < h.v) && g.steps < 616 : y > h.v) { trim.held = d; issue({ action: 'rod_start', group_id: gid, direction: h.lo ? 1 : -1, speed: 'slow' }); } });
+      }
       function cardTrim(s) {
+        if ((st.do || []).some(function (d) { return d.hold; })) return cardHold(s);
         var j = -1;
         for (var q = 0; q < st.accs.length; q++) { if (!ordMet[q] && !(st.accs[q] && st.accs[q].cont)) { j = q; break; } if (!ordMet[q]) return; }
         /* every row met: the player keeps holding the step's last band until Continue, rather than leaving the rods for the rest of

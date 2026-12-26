@@ -857,3 +857,7 @@
 /* The two readings inside the steam generator stand on a half-clear plate with the water behind it (owner, 2026-12-22): a dark
  * edge round every digit keeps them readable whatever the level is. */
 [data-item="imsgt98wjjc"], [data-item="bdSgPress"] { text-shadow: 0 0 2px #0b141b, 0 0 2px #0b141b, 0 0 3px #0b141b, 0 0 3px #0b141b, 0 0 5px #0b141b; }
+
+/* the rod stop, named at the WITHDRAW button (rodStopNote, pwr_board_wiring.js) */
+.bd-rodstop { position: fixed; z-index: 60; pointer-events: none; padding: 4px 8px; max-width: 260px; border: 1px solid #ffd166; border-radius: 4px; background: #3a2408; color: #ffd166; font: 600 13px/1.3 system-ui, sans-serif; }
+.bd-rodstop[hidden] { display: none; }

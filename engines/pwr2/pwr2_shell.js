@@ -102,6 +102,11 @@
    * Twelve literal 200s lived in this file, four of them inside `(24 / 912) * 200` rate
    * conversions where the number is doing real work and reads like arithmetic. */
   function bankSteps() { return root.RD.pwr2.kinetics.RODS.max_steps; }
+  /* the rod stop that keeps the control bank from moving out now, the cause the engine's own refusal names; none acts on the simplified plant */
+  function withdrawBlock(e) {
+    var c = e._rodStopSig && e.simplified !== true && e.rpsReport && e.rpsReport.rod_stop_causes;
+    return !c ? null : c.ir_high_flux ? 'ir_high_flux' : c.pr_high_flux ? 'pr_high_flux' : c.delta_t ? 'delta_t' : null;
+  }
 
   /* MIRROR-ONLY: a NUMERIC board reading the reused pwr instrument layer publishes and this
    * engine has no internal twin for. Such a failure is landed by _mirrorInstr on the board
@@ -672,6 +677,8 @@
     /* GROUP-ROUTED since #506.3-4 (two real banks): before this, group_id was DROPPED, so
      * the board's shutdown drive silently moved the CONTROL bank. The S/M/F selection rides
      * on the command (the board's convention) and lands in the engine's rod_speed door. */
+    /* SLOW, MED or FAST pressed beside the rods, before any rod moves (2026-12-25): a walkthrough reads which one is lit (`rod_groups[].speed`) */
+    rod_speed:        function (e, c) { EN.command(e, 'rod_speed', c.speed); },
     rod_nudge:        function (e, c) {
       if (c.speed) EN.command(e, 'rod_speed', c.speed);
       var sd = c.group_id === 'shutdown_rods';
@@ -680,15 +687,15 @@
     },
     rod_start:        function (e, c) {
       if (c.speed) EN.command(e, 'rod_speed', c.speed);
-      EN.command(e, c.group_id === 'shutdown_rods' ? 'sd_target' : 'rod_target',
+      EN.command(e, c.group_id === 'shutdown_rods' ? 'sd_target' : 'rod_hold',   /* held until rod_stop: it waits out a rod stop */
         c.direction > 0 ? bankSteps() : 0);
     },
     rod_stop:         function (e, c) {
       if (c.group_id === 'shutdown_rods') EN.command(e, 'sd_target', e.sdSteps);
-      else EN.command(e, 'rod_target', e.rodSteps);
+      else EN.command(e, 'rod_release');
     },
     rod_stop_all:     function (e, c) {
-      EN.command(e, 'rod_target', e.rodSteps);
+      EN.command(e, 'rod_release');
       EN.command(e, 'sd_target', e.sdSteps);
     },
     /* THE DIAL, not the reference — the walk is in step() (see THE OPERATOR'S LOAD DIAL above). */
@@ -2434,7 +2441,9 @@
         { id: 'control_rods', name: 'Control Rods', function: 'control',
           steps: Math.round(e.rodSteps), max_steps: bankSteps(),
           position_pct: 100 * e.rodSteps / bankSteps(),
-          moving: !ts.scrammed && e.rodSteps !== e.rodTarget,
+          moving: !ts.scrammed && e.rodSteps !== e.rodTarget && !(withdrawBlock(e) && e.rodTarget > e.rodSteps),
+          /* which rod stop keeps WITHDRAW from moving the rods now ('pr_high_flux', 'ir_high_flux', 'delta_t'), or null; `held`: the button is down */
+          withdraw_block: withdrawBlock(e), held: !!e.rodHeld && e.rodSteps !== e.rodTarget,
           direction: e.rodTarget > e.rodSteps ? 1 : (e.rodTarget < e.rodSteps ? -1 : 0),
           speed: e.rodSpeedSel || 'normal', scrammed: !!ts.scrammed,
           /* LIVE since #507 wave 8: the facade's power-dependent RIL — null below its 5 %
@@ -2925,10 +2934,11 @@
       ts: this._ts,                                   /* the published snapshot, restored as-is */
       shellIns: this.instruments.save(),              /* pwr_instruments' own documented API */
       scalars: {
-        rodTarget: e.rodTarget, rodSteps: e.rodSteps, simTime: e.simTime,
+        rodTarget: e.rodHeld ? e.rodSteps : e.rodTarget, rodSteps: e.rodSteps, simTime: e.simTime,
         /* the second bank + the S/M/F selection + the shell display latches (#506) — an old
          * save without them lands on the constructor's withdrawn/normal defaults, which is
          * the pre-#506 state exactly */
+        /* `rodTarget` of a held button is the end of travel: above, it is saved as the position, for nobody holds a button in a loaded game (critic, 2026-12-25) */
         sdTarget: e.sdTarget, sdSteps: e.sdSteps, rodSpeedSel: e.rodSpeedSel,
         _advMode: e._advMode, _chargingPumpOn: e._chargingPumpOn, _letdownOpen: e._letdownOpen,
         _rcpSecured: e._rcpSecured,   /* the handswitch's SECURED/LOST split (#507 wave 9) */
@@ -3090,6 +3100,7 @@
     (st.ins.nonFinite || []).forEach(function (id) { e.ins.reading[id] = NaN; });
     delete st.scalars.M_nominal;               /* #862 — a constant now, never the save's */
     Object.keys(st.scalars).forEach(function (k) { e[k] = st.scalars[k]; });
+    e.rodHeld = false;   /* a load or a Rewind lets go of the rods */
     /* ROW 4 MIGRATION (2026-12-14, letdown OPEN/SHUT): a save from the four-lineup board carries
      * `_letdownAB`, and an A-only or B-only lineup left the half fraction. Any orifice in loads
      * OPEN at the full fraction; both out stays SHUT. */

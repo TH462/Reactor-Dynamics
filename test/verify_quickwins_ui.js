@@ -965,10 +965,10 @@ function ck(name, ok, detail) {
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
     c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for ΔREF, beside the rod drives, to read above/.test((st.do || []).map(function (d) { return d.t; }).join(' '))) k = i; }); c.idx = k;
-    RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }); return k; });
+    RD.__dev.service().handleCommand({ action: 'rod_speed', speed: 'slow' }); /* at another speed the clock stays at 10x (2026-12-25) */ RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }); return k; });
   await qg.p.waitForTimeout(5000);   // 2500 until 2026-12-24: the page asks for 2 s first, and 10x came at 2465 and 2542 ms (MEASURED)
   var bs = await qg.p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
-  ck('QW13 raise power: the wait for the boron before the LOAD press runs at 10x', bw >= 0 && bs === 10, 'step ' + (bw + 1) + ', ' + bs + 'x');
+  ck('QW13 raise power: the wait for the boron before the LOAD press runs at 60x', bw >= 0 && bs === 60, 'step ' + (bw + 1) + ', ' + bs + 'x');
   await qg.c.close();
 
   // ---- QW16: THE PAIR LINE, THE PAIR LANES AND THE ROW-LEVEL OVERTAKEN, moved here 2026-12-12 from verify_tmi_callout.js, which went with the
@@ -1088,6 +1088,8 @@ function ck(name, ok, detail) {
     var st = RD.__dev.service().instructor.checklist.proc.steps[1];
     var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; })];
     e.v = 99; e.overtaken.v = -99;
+    /* the rows before it are on the board (they must be true now) */
+    [{ action: 'rod_speed', speed: 'slow' }, { action: 'set_load_rate', mwe_per_min: 2 }, { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }].forEach(function (c) { RD.__dev.service().handleCommand(c); });
   });
   await qwJump(QO.page, 1);
   /* the rows before it ticked, as they are when a player reaches it: a short step draws four ticks at most, the open ones first (2026-12-24) */
@@ -1125,6 +1127,23 @@ function ck(name, ok, detail) {
        qb.length === 2 && qb.every(function (x) { return /49→$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
     await qp.close();
   }
+
+  /* QW18 THE OWNER'S STARTUP PART 3 (2026-12-25): a held WITHDRAW outlasts the 103 % rod stop and the note names the stop; the opening stands on step 1; the finished card's More opens and
+   * its first button goes on into Hold Full Power on the same plant. MEASURED before: 0 steps in 20 plant-seconds after the first stop, More drew nothing in Chromium and WebKit */
+  var pg = await browser.newPage({ viewport: { width: 1863, height: 998 } }); await pg.goto(BASE); await pg.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
+  await pg.evaluate(function () { var m = document.getElementById('missionOverlay'); if (m) m.hidden = true; var s = RD.__dev.service(); if (!s.running) s.start(); s.handleCommand({ action: 'set_speed', value: 5 }); });
+  var wb = await pg.locator('.bd-btn', { hasText: 'WITHDRAW' }).first().boundingBox(), st8 = function () { return pg.evaluate(function () { var e = RD.__dev.service().engine.eng, n = document.getElementById('bdRodStop'); return { r: e.rodSteps, stop: !!e._rodStopSig, note: n && !n.hidden ? n.textContent : '' }; }); };
+  await pg.mouse.move(wb.x + wb.width / 2, wb.y + wb.height / 2); await pg.mouse.down();
+  var at8 = null, note8 = '', end8 = null; for (var k8 = 0; k8 < 80; k8++) { await pg.waitForTimeout(100); var q8 = await st8(); if (q8.stop && at8 === null) at8 = q8.r; note8 = note8 || q8.note; end8 = q8.r; if (at8 !== null && end8 > at8 + 2 && note8) break; }
+  await pg.mouse.up(); ck('QW18a WITHDRAW held at 5x goes on after the 103 % rod stop, and the note at the button names it', at8 !== null && end8 > at8 + 2 && note8 === 'Rod stop at 103 % power. Keep holding.', JSON.stringify([at8, end8, note8]));
+  await pg.evaluate(function () { var b = document.createElement('button'); b.setAttribute('data-ckl-start', 'pwr_raise_power'); document.body.appendChild(b); b.click(); b.remove(); }); await pg.waitForTimeout(600);
+  var in8 = await pg.locator('#cklRun .ckl-intro').textContent().catch(function () { return ''; }); ck('QW18b the opening of the part stands on step 1', /^In this part/.test(in8) && /100\sMW/.test(in8), in8.slice(0, 80));
+  await pg.evaluate(async function () { var s = RD.__dev.service(), c = s.instructor.checklist; for (var i = 0; i < 40 && !s.instructor.checklist.complete; i++) { s.handleCommand({ action: 'checklist_check', index: c.idx }); await new Promise(function (r) { setTimeout(r, 150); }); } });
+  await pg.waitForTimeout(700); await pg.click('#cklRun .ckl-why-tog', { timeout: 5000 }); await pg.waitForTimeout(500);
+  ck('QW18c More on the finished card opens', await pg.locator('#cklRun .ckl-why-body').count() === 1);
+  var t8 = await pg.evaluate(function () { return RD.__dev.service().simTime; }); await pg.click('#cklBtns .ckl-next-main', { timeout: 5000 }); await pg.waitForTimeout(700);
+  var n8 = await pg.evaluate(function () { var s = RD.__dev.service(); return { id: s.instructor.checklist.procedure_id, t: s.simTime }; }); ck('QW18d the first button goes on into Hold Full Power, the clock kept', n8.id === 'pwr_hold_power' && n8.t >= t8, JSON.stringify([t8, n8]));
+  await pg.close();
 
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));

@@ -30,6 +30,31 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)
+
+- **Hold Full Power no longer waits for a rod position.** Steps 3 to 5 ended on CONTROL ROD POSITION 600, which no line told the player to do. Step 3 now waits for the water to fall below 575 °F (301.7 °C) and asks for WITHDRAW until 577 °F (302.8 °C). Steps 4 and 5 end on BORON STATUS HOLD and
+  580 °F (304.4 °C) or less. MEASURED, 4 seeds, chained and from the menu: 3 or 4 holds, 173 to 213 plant-minutes, 573.9 to 590.5 °F.
+- **Let go of the rods inside the range**, not at the number that started the move: ΔREF −7.0 to −3.0 and +7.0 to +5.0 in Startup Part 3, 575 to 577 and 588 to 586 °F in Hold Full Power. The rule stays lit until then, and goes out as soon as the gauge on the board shows it.
+- **The clock comes down to 10× once when the rods are needed**, with a short note, and never while a rod button is held.
+- **Boron steps print the player's own next number** ("Type 847 in the BORON box and press Enter. That is 10 ppm lower.").
+- SLOW is a check of its own in the first step that needs it. After a trip no rod line is marked. A save made in one of the changed steps keeps its ticks on the right checks (`accs_from`).
+- An injection in `run_walkthrough_routes` that throws or changes nothing now fails loudly.
+
+### Changed — Startup Part 3 after the owner's play (2026-12-25)
+
+- **A held WITHDRAW goes on after a rod stop.** The 103 % stop reads a noisy gauge; one reading over the line ended the whole hold. The rods now wait while the stop stands and move again when it clears, for as long as the button is held. A note at the button names the stop.
+- **Startup Part 3: LOAD 90 first, then RATE 1 and LOAD 100.** Keeping ΔREF in range is a numbered step, with the rod moves under it. The line that is due is marked "Now", and only then are the rod buttons ringed.
+- **Startup Part 3 and Hold Full Power: SLOW rods and one clock speed** (owner, 2026-12-25). The clock no longer changes from 60× to 5× under a held button. A rod rule ends at a reading ("hold WITHDRAW until it reads above −3.0, then let go"), not
+  at a step count. With MED or FAST lit the clock stays at 10× or less, and a yellow line says "Press SLOW". MEASURED, seeds 42, 7, 1 and 2: Startup Part 3 takes 6 holds and 81 s on the clock, Hold Full Power 3 to 6 holds and 201 to 233 s, no trip.
+- **Both parts end cooler.** Startup Part 3 ends with ΔREF at −5.0 to +3.0 °F, Hold Full Power at 584 °F (306.7 °C) or less. From 588 °F the first load cut of Shutdown Part 1 lit the high temperature alarm (594 °F, 312.2 °C). Its step 4 no longer ticks "OUTPUT near 30 MW" for a moment on the way down.
+- **Hold Full Power keeps one range, 575 to 588 °F, in every step.** Goal line, actions and rules say the same thing, and the part opens with a short description.
+- **The line under a range says what is true.** It read "in range" while another line came first. Yellow is out of range, green is in range. Red is for a trip or an alarm.
+- **Letting go of a rod button is never refused**, and a save made while the button is held does not move the rods after the load. New command `rod_speed`; `rod_groups[].speed` follows the press. Gate: `run_rod_hold`.
+- A walkthrough can open with a short description of the part (Startup Part 3 has one).
+- "More" on a finished walkthrough opens. The button to the next walkthrough is filled.
+
+### Changed — screens and Safari (2026-12-26)
+
 - **Lessons are hidden in every build**, the test site and a local copy included (were: test site only), until they are reworked on the new
   diagram (owner, 2026-12-25). `?flags=+openers` switches them on for one page load.
 

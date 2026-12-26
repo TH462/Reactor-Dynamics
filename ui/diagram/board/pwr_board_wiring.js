@@ -246,6 +246,15 @@
 
   // ---- driver-local UI state (things the engine has no field for) ----
   var rodSpeed = 'normal';           // S/M/F selection for rod nudges
+  /* the plant is told at the press, not with the next rod move, so a walkthrough can read which one is lit (2026-12-25) */
+  function pickRodSpeed(v) { rodSpeed = v; cmd({ action: 'rod_speed', speed: v }); }
+  /* ...and the other way: a load, a Rewind or a Reset brings its own speed, and the light follows. Only a CHANGE in the plant's word moves the light */
+  var rodSpeedSeen = null;
+  function syncRodSpeed(s) {
+    var g = rodGroup(s, 'control_rods'), v = g && g.speed;
+    if (!v || v === rodSpeedSeen) return;
+    rodSpeedSeen = v; if (v === 'slow' || v === 'normal' || v === 'fast') rodSpeed = v;
+  }
   var refs = null, ctxRef = null;
   var pop = null;                    // active popover element
 
@@ -954,11 +963,11 @@
     // SLOW/MED/FAST is now BOTH a selector and an indication (#306). Green = the speed the
     // operator selected for their own rod motion; yellow = the speed the drive is running
     // at this instant, which under AUTO comes off the channel's error ladder.
-    imrpk8169ds: { press: function () { rodSpeed = 'slow'; }, active: function () { return rodSpeed === 'slow'; },
+    imrpk8169ds: { press: function () { pickRodSpeed('slow'); }, active: function () { return rodSpeed === 'slow'; },
                    warn: function (s) { return rodDrivingSpeed(s) === 'slow'; } },
-    imrpk8grvcz: { press: function () { rodSpeed = 'normal'; }, active: function () { return rodSpeed === 'normal'; },
+    imrpk8grvcz: { press: function () { pickRodSpeed('normal'); }, active: function () { return rodSpeed === 'normal'; },
                    warn: function (s) { return rodDrivingSpeed(s) === 'normal'; } },
-    imrpk8kjsjs: { press: function () { rodSpeed = 'fast'; }, active: function () { return rodSpeed === 'fast'; },
+    imrpk8kjsjs: { press: function () { pickRodSpeed('fast'); }, active: function () { return rodSpeed === 'fast'; },
                    warn: function (s) { return rodDrivingSpeed(s) === 'fast'; } },
     // --- Shutdown rods — LATCHED full-travel drive, not tap-or-hold (owner, 2026-07-28).
     // The shutdown bank is not a trim control: it is parked fully out or driven fully in,
@@ -5041,6 +5050,29 @@
   // (pointerup / pointercancel / blur) so dragging off the button still stops the rod.
   var TAP_HOLD_MS = 220;
   var holdingGroup = null, pendingRodTap = null;
+  /* WHY THE RODS DO NOT MOVE, AT THE BUTTON (2026-12-25; owner: "i couldnt hold the control rod button"). While WITHDRAW is held, and a moment after a press, a small
+   * note over it names the rod stop that keeps the bank still. The plant says which (`withdraw_block`). The stop comes and goes with the noise of its gauge, once
+   * or twice a second near 103 %, so the note stays NOTE_MS after the last time it was seen. One note for every board: it is placed by where the button is drawn. */
+  var ROD_STOP_NOTE = { pr_high_flux: 'Rod stop at 103 % power. Keep holding.', ir_high_flux: 'Rod stop: power above 20 % and IR HIGH FLUX not blocked', delta_t: 'Rod stop: too close to a trip limit' };
+  var NOTE_MS = 2000, rodOutPress = 0, rodStopSeen = { t: 0, why: null };
+  function rodStopWhy(s, now) {
+    var g = rodGroup(s, 'control_rods'), why = g && g.withdraw_block;
+    if (why) rodStopSeen = { t: now, why: why };
+    var held = holdingGroup === 'control_rods' && rodOutPress > 0;
+    return rodStopSeen.why && now - rodStopSeen.t < NOTE_MS && (held || now - Math.abs(rodOutPress) < NOTE_MS) ? ROD_STOP_NOTE[rodStopSeen.why] : '';
+  }
+  function rodStopNote(s) {
+    syncRodSpeed(s);
+    if (typeof document === 'undefined' || !document.body || !document.createElement) return;
+    var id = rodButtonId('control_rods', 1), b = id && refs && refs.buttons && refs.buttons[id], t = rodStopWhy(s, Date.now()), n = document.getElementById && document.getElementById('bdRodStop');
+    if (!t || !b || !b.getBoundingClientRect) { if (n) n.hidden = true; return; }
+    if (!n) { n = document.createElement('div'); n.id = 'bdRodStop'; n.className = 'bd-rodstop'; n.setAttribute('role', 'status'); document.body.appendChild(n); }
+    if (n.textContent !== t) n.textContent = t;
+    n.hidden = false;
+    var q = b.getBoundingClientRect();
+    n.style.left = Math.max(4, Math.min(window.innerWidth - n.offsetWidth - 4, q.left)) + 'px';
+    n.style.top = Math.max(4, q.top - n.offsetHeight - 4) + 'px';
+  }
   function startHoldRod(group, direction) { holdingGroup = group; cmd({ action: 'rod_start', group_id: group, direction: direction, speed: rodSpeed }); }
   function armRodTap(group, direction) {
     // Ignore a re-arm while a tap is already pending or a hold is already running.
@@ -5051,6 +5083,7 @@
     // leaving pendingRodTap set — so the release fired as a tap and NEVER sent rod_stop,
     // leaving the rods driving to the limit long after the key was let go.
     if (pendingRodTap || holdingGroup) return;
+    rodOutPress = group === 'control_rods' ? (direction > 0 ? Date.now() : 0) : rodOutPress;
     pendingRodTap = { group: group, direction: direction, timer: setTimeout(function () {
       pendingRodTap = null; startHoldRod(group, direction);
     }, TAP_HOLD_MS) };
@@ -6742,6 +6775,7 @@
       /* BEFORE refreshTripBlocks, and OUTSIDE it: refreshTripBlocks returns immediately when the
        * card is closed, and a message that only exists while the player is already looking at the
        * card is not an annunciator. This is the every-broadcast half (#738). */
+      rodStopNote(s);
       noteTripBlockEvents(s);
       refreshTripBlocks(s);
       clearLatchIfDone(s);
