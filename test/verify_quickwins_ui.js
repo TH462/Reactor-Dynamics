@@ -1121,18 +1121,21 @@ function ck(name, ok, detail) {
   for (const qv of [[1600, 1000], [1366, 768]]) {
     var qp = await browser.newPage({ viewport: { width: qv[0], height: qv[1] } }); await qp.goto(BASE); await qp.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
     if (await qp.isVisible('#missionOverlay')) await qp.click('#missionClose');
+    /* the new board (2026-12-26): the word stands beside the title "Boron target" in the Reactor tab, without the ppm still to come (both numbers stand under it). INJECTION: the word at 2.2 times its size -> red */
+    await require('./card_tabs').reach(qp, 'ims3wy5oym4');
     var qb = await qp.evaluate(async function () {
       var v = RD.__dev.service(), out = []; v.stop();
       function R(id) { var g = document.createRange(); g.selectNodeContents(document.querySelector('[data-item="' + id + '"]')); return g.getBoundingClientRect(); }
       for (var d of [[-1, 749], [1, 1249]]) {
         var sn = JSON.parse(JSON.stringify(v.assembleSnapshot())); sn.control_state.boron_adjust = d[0]; sn.automation.channels.find(function (x) { return x.id === 'boron_conc'; }).dose_remaining = d[1]; v._broadcast(sn);
-        await new Promise(function (r) { setTimeout(r, 300); });
-        var a = R('ims3wxqn8e2'), z = R('ims3wy5oym4'), c = document.querySelector('[data-item="imrmtlyf64y"]').getBoundingClientRect();
+        for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
+        await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+        var sec = document.querySelector('[data-item="ims3wy5oym4"]').closest('.cc-sec'), g = document.createRange(); g.selectNodeContents(sec.querySelector('.cc-title')); var a = g.getBoundingClientRect(), z = R('ims3wy5oym4'), c = sec.getBoundingClientRect();
         out.push({ t: document.querySelector('[data-item="ims3wy5oym4"]').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top), out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
       }
       return out; });
-    ck('QW17 BORON STATUS: "DILUTING 749→" and "BORATING 1249→" clear the caption and stay on the card at ' + qv.join('x'),
-       qb.length === 2 && qb.every(function (x) { return /49→$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
+    ck('QW17 the boron word, DILUTING and BORATING, clears the title "Boron target" and stays on its card at ' + qv.join('x'),
+       qb.length === 2 && qb.every(function (x) { return /^(DILUTING|BORATING)$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
     await qp.close();
   }
 
