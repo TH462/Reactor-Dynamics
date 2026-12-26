@@ -46,7 +46,7 @@ function build(name, cfg) {
   var kit = { SIZES: { small: 4, medium: 8, large: 12 }, FLUIDS: { steam: { bore: 'steamBore', flow: 'steamFlow' }, coldWater: { bore: 'cw', flow: 'cwf' }, coolWater: { bore: 'cw', flow: 'cwf' } },
     phaseTempColor: tc, setFlowSpeed: function () {}, flange: function () { return node('g', { 'data-role': 'flange' }); }, pipe: function () { return h('g', null, h('line'), h('line'), h('line')); },
     flowLine: function () { return h('polyline', { 'data-run': 1 }); } };
-  var no = function () {}, fake = { createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tc, fluidAt: tc, dress: no, follow: no, seat: no, BUBBLE: '#e8eaeb',
+  var no = function () {}, fake = { createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tc, fluidAt: tc, dress: no, follow: no, seat: no, pointsAttr: window.StdPipe.pointsAttr, BUBBLE: '#e8eaeb',
     streakPath: function () { return window.StdPipe.streakPath.apply(null, arguments); }, litOf: function (c) { return c + '+'; },
     STREAK: window.StdPipe.STREAK, AHEAD: window.StdPipe.AHEAD, LANES: window.StdPipe.LANES, lane: function () { return null; }, beat: function () { return no; } };
   // the pump gets the real pipe kit: its necks are pipes, and their dashes are what is graded
@@ -190,7 +190,7 @@ function suite(ck) {
     var gap = (((off(nk) + sN) - (off(fl) + sP)) % 25 + 25) % 25; gap = Math.min(gap, 25 - gap);
     var gap0 = ((+nk.getAttribute('stroke-dashoffset') + sN - +(fl.attrs.strokeDashoffset) - sP) % 25 + 25) % 25; gap0 = Math.min(gap0, 25 - gap0);
     return { bore: lastStop(id) === pp.childNodes[1].attrs.stroke, dash: nk.attrs.stroke === fl.attrs.stroke, gap: Math.max(gap, gap0), up: (q[1][1] - q[0][1]) * (+nk.getAttribute('data-dash-sign')) < 0,
-      play: nk.style.animationPlayState, op: marks(nk).reduce(function (m, e) { return Math.max(m, lum(e.attrs.stroke)); }, 0), out: Math.max(sN, Math.hypot(face[0] - q[1][0], face[1] - q[1][1])), over: Math.min(sN, Math.hypot(face[0] - q[1][0], face[1] - q[1][1])), cyc: +nk.getAttribute('data-dash-cyc') };
+      play: nk.style.animationPlayState, op: marks(nk).reduce(function (m, e) { return Math.max(m, lum(e.attrs.stroke)); }, 0), out: Math.max(sN, Math.hypot(face[0] - q[q.length - 1][0], face[1] - q[q.length - 1][1])), over: Math.min(sN, Math.hypot(face[0] - q[q.length - 1][0], face[1] - q[q.length - 1][1])), cyc: +nk.getAttribute('data-dash-cyc') };
   };
   var nS = neck('suction', [0, 130], [0, 30], true), nD = neck('discharge', [-18, -30], [-18, -130], true), nO = neck('discharge', [-18, -30], [-18, -130], false), nR = neck('discharge', [-18, -30], [-18, -130], true, true);
   ck('pump: each neck carries its own pipe\'s colour and dash colour at the flange', nS.bore && nS.dash && nD.bore && nD.dash && stopsOf('suction')[0] !== undefined && lastStop('suction') !== lastStop('discharge'), JSON.stringify([nS, nD]));
@@ -360,7 +360,7 @@ function look(ck) {
    * wider than itself; steam lies in a wave and has neither. In a wide, a medium and a thin pipe. */
   var kindOf = function (v, phase, d, moving) {
     var g = K.pipe({ points: LV, d: d, fluid: { phase: phase, temp: 290 }, dir: 1 }); S.dress(g.childNodes[2], { phase: phase, temp: 290, v: v, strat: 0, moving: moving });
-    return marks(g.childNodes[2]).map(function (e) { var da = e.attrs['stroke-dasharray'].split(' ').map(Number), p = e.attrs.points.split(' '); return { w: +e.attrs['stroke-width'], len: Math.max.apply(null, da.filter(function (q, i) { return i % 2 === 0; })), round: e.attrs['stroke-linecap'] === 'round', wave: p.length > 2, mid: Math.abs(+p[0].split(',')[1]), lum: lum(e.attrs.stroke) }; });
+    return marks(g.childNodes[2]).map(function (e) { var da = e.attrs['stroke-dasharray'].split(' ').map(Number), p = e.attrs.points.split(' '); return { w: +e.attrs['stroke-width'], len: Math.max.apply(null, da.filter(function (q, i) { return i % 2 === 0; })), round: e.attrs['stroke-linecap'] === 'round', wave: p.length > 3, mid: Math.abs(+p[0].split(',')[1]), lum: lum(e.attrs.stroke) }; });
   };
   [12, 8, 4].forEach(function (d) {
     [true, false].forEach(function (mv) {
@@ -377,11 +377,11 @@ function look(ck) {
   var bn = K.bend([[0, 0], [100, 0], [100, 100]], 12), off = bn.map(function (p) { return Math.hypot(p[0] - 100, p[1]); });
   ck('pipes turn on a bend, not a corner, and keep their two ends', bn.length > 5 && Math.min.apply(null, off) > 3 && String(bn[0]) === '0,0' && String(bn[bn.length - 1]) === '100,100' && bn.weld.length >= 2, bn.length + ' ' + Math.min.apply(null, off));
   ck('pipe look: a pipe that has filled with steam is drawn as a steam pipe', diff(strip(full.bore, [full.fl], BOX), strip(st.bore, [st.fl], BOX)) < 1, '');
-  var thr = marks(slow.fl).filter(function (e) { return e.attrs.points.split(' ').length > 2; }).length;
+  var thr = marks(slow.fl).filter(function (e) { return e.attrs.points.split(' ').length > 3; }).length;
   ck('pipe look: ...and keeps its wisps when the flow has died away', thr === 2, String(thr));
-  // wisps: long thin threads, on steam and nowhere else
-  var threads = function (v) { return marks(pipe(LV, mix(v, 0)).fl).filter(function (e) { return e.attrs.points.split(' ').length > 2; }).length; };
-  var ths = [marks(st.fl).filter(function (e) { return e.attrs.points.split(' ').length > 2; }).length, threads(0.1), threads(0.4), threads(0.7), threads(0.85)].join();
+  // wisps: long thin threads, on steam and nowhere else (more than 3 points: a straight line is written with its middle point, std_pipe pointsAttr)
+  var threads = function (v) { return marks(pipe(LV, mix(v, 0)).fl).filter(function (e) { return e.attrs.points.split(' ').length > 3; }).length; };
+  var ths = [marks(st.fl).filter(function (e) { return e.attrs.points.split(' ').length > 3; }).length, threads(0.1), threads(0.4), threads(0.7), threads(0.85)].join();
   ck('pipe look: wisps on steam, none on water or a mixture', ths === '2,0,0,0,0', ths);
   var hdr = ['steam', 'msl', 'turbine', 'dump', 'adv'].map(function (sys) { var p = pipe(LV, { phase: 'steam', temp: 272, v: 0, moving: true }, sys), r = strip(p.bore, [p.fl], BOX), b = rgb(p.bore), s = 0; r.forEach(function (c) { s += Math.abs(c[1] - b[1]); }); return s / r.length; });
   ck('pipe look: the main steam and turbine lines\' wisps are the stronger ones', Math.min(hdr[0], hdr[1], hdr[2]) > 1.3 * Math.max(hdr[3], hdr[4]) && hdr[4] > 0, hdr.map(function (q) { return q.toFixed(1); }).join(' '));
@@ -409,7 +409,7 @@ function look(ck) {
   var vOpen = [nk.bore.attrs.stroke === sp.bore, !!nk.flow.__dress, runs.length, runs[0] && shown(runs[0])].join(); v.update({ openFrac: 0, flow: false }); var vShut = runs[0] ? !!runs[0].__dress : 'none';
   ck('valve: its necks and its bore carry the pipe\'s steam; shut, the bore carries none', vOpen === 'true,true,1,true' && vShut === false, vOpen + ' ' + vShut);
   // open on two pipes with the same thing in them, one line of marks runs from flange to flange (three were three paints); with different contents each neck keeps its own
-  var LN = function () { return [nk.flow, v.legEls('b').flow, runs[0]].map(function (n) { return n && shown(n) ? 1 : 0; }).join(''); }, wd = function () { if (!runs[0]) return 0; var p = runs[0].attrs.points.split(' ').map(function (q) { return +q.split(',')[0]; }); return Math.abs(p[1] - p[0]); };
+  var LN = function () { return [nk.flow, v.legEls('b').flow, runs[0]].map(function (n) { return n && shown(n) ? 1 : 0; }).join(''); }, wd = function () { if (!runs[0]) return 0; var p = runs[0].attrs.points.split(' ').map(function (q) { return +q.split(',')[0]; }); return Math.abs(p[p.length - 1] - p[0]); };
   v.update({ openFrac: 1, flow: true }); var l1 = LN(), w1 = wd(); v.paintLeg('b', Object.assign({}, sp, { moving: false })); var l2 = LN(), w2 = wd();
   ck('valve: open on two like pipes its marks are one line, flange to flange; on two unlike ones each neck shows its own', l1 === '001' && l2 === '111' && w1 > w2 + 4, [l1, w1.toFixed(1), l2, w2.toFixed(1)].join(' '));
   // the bubbles are one family
