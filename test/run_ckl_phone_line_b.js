@@ -15,7 +15,7 @@ function ride(v, id, o) {
   r.unnamed = un; r.lit = seen; return r;
 }
 function tell(r) { return Q.say(r) + (r.hx ? '; Cooler flow ' + r.hx.join(', ') : '') + '; ' + r.lit + ' alarms lit' + (r.unnamed.length ? ', not named: ' + r.unnamed.join(' | ') : '') + (r.unknown.length ? '\n        not understood: ' + r.unknown.join(' | ') : ''); }
-function good(r) { return r.end === 'complete' && !r.unknown.length && !r.unnamed.length && !r.again && r.worst <= 6; }
+function good(r) { return r.end === 'complete' && !r.unknown.length && !r.unnamed.length && !r.circ.bad && !r.again && r.worst <= 6; }
 
 var a = ride(Q.boot('hot_zero_power'), 'pwr_startup'); ck('Startup by the closed phone line alone: finished, every line understood, every alarm named, WITHDRAW not held again once let go', good(a), tell(a));
 var v = Q.boot('hot_full_power'), l = ride(v, 'pwr_lower_power'); ck('Lower Power', good(l) && l.min < 55 && l.taps > 30, tell(l));

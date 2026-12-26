@@ -501,8 +501,8 @@
   /* SLOW AND ONE CLOCK SPEED (owner, 2026-12-25: "a higher time warp but a slow speed rod insertion is still quick but overshoots less"). MEASURED, 4 seeds: until the reading is back in range, SLOW at 60x
    * goes 0 to 4 degF past the other side, MED with the clock taken down in mid-hold up to 16, and MED at 60x tripped the reactor. A step count is missed by 4 to 8 steps at that speed, so the rule names the reading */
   /* THE RELEASE STANDS INSIDE THE RANGE, not at the number that starts the rule (critic, 2026-12-26: at 5x, a player who let go exactly there needed 79 holds). `to`: the number on the tile, `off`: its edge in °C */
-  /* a condition that holds while the player waits ("Keep Subcooling above 20 °F.") is a sentence of the wait it goes with, never a workstep of its own (owner, 2026-12-26). `quiet`: the phone's line has no room for it and says it only while it is out of range */
-  function COND(d, t, rows, quiet) { d.t += ' ' + t; if (d.t_num) d.t_num += ' ' + t; d.cond = { t: t, rows: rows, quiet: !!quiet }; d.rows = rows.concat(d.rows).sort(function (a, b) { return a - b; }); if (d.proves) d.proves = d.proves.concat(rows); return d; }
+  /* a condition that holds while the player waits ("Keep Subcooling above 20 °F.") is a sentence of the wait it goes with, never a workstep of its own (owner, 2026-12-26). `quiet`: the phone's line has no room for it and says it only while it is out of range; 'plain': a reading to look at, nothing the player keeps, so it is never yellow (Output's needle dips under 99.5 MW and the line changed ten times in a minute) */
+  function COND(d, t, rows, quiet) { d.t += ' ' + t; if (d.t_num) d.t_num += ' ' + t; d.cond = { t: t, rows: rows, quiet: !!quiet, plain: quiet === 'plain' }; d.rows = rows.concat(d.rows).sort(function (a, b) { return a - b; }); if (d.proves) d.proves = d.proves.concat(rows); return d; }
   function RP_OUT(rows, low, v, to, off) { return { t: 'If ΔREF is below ' + low + ', hold WITHDRAW until it reads above ' + to + ', then let go.', hold: true, rows: rows, hl: ['Withdraw'], when: { p: 'tavg_tref_dev_c', op: '<', v: v, off: off }, line: 'Reactor tab: ΔREF is low. Hold WITHDRAW until it reads above ' + to + ', then let go.' }; }
   function RP_IN(rows, top, v, to, off) { return { t: 'If ΔREF is above ' + top + ', hold INSERT until it reads below ' + to + ', then let go.', hold: true, rows: rows, hl: ['Insert'], when: [{ p: 'tavg_tref_dev_c', op: '>', v: v, off: off }, { p: 'turbine_tripped', op: '<', v: 1 }], line: 'Reactor tab: ΔREF is high. Hold INSERT until it reads below ' + to + ', then let go.' }; }
   /* KEEPING ΔREF IN RANGE IS THE NUMBERED ACTION (owner, 2026-12-25: "step 3 should say to keep dREF within the parameters in the workstep wording. then below it you can have the details"). `out`: the range itself, for the line under the action */
@@ -814,7 +814,7 @@
          * (`afw_pump_running`, the instrument the word reads), not on the press. */
         { tab: 'Secondary', text: 'Set auxiliary feed to AUTO so it holds the steam generator\'s water level.',
           alarms: [{ id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
-          do: [{ t: 'Press AUTO under Auxiliary feed. It then reads HOLDING or RUNNING.', rows: [0] }],
+          do: [{ t: 'Press AUTO under Auxiliary feed, so it reads HOLDING or RUNNING.', rows: [0] }],
           control: 'AFW', target: 'Auxiliary feed reads HOLDING',
           cmd: { action: 'set_afw', auto: true }, hold: 5,
           wait_speed: 1, speed_text: true,
@@ -1275,7 +1275,7 @@
                    { id: 'pzr_pressure_lolo' },
                    { id: 'turbine_trip' },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
-          do: [{ t: 'Press OPEN under Accumulator. It then reads ARMED, and Water left 100 %.', rows: [0, 1] }],
+          do: [{ t: 'Press OPEN under Accumulator, so it reads ARMED and Water left 100 %.', rows: [0, 1] }],
           wait_speed: 1, speed_text: true,
           control: 'Accumulator valve', target: 'Accumulator reads ARMED',
           cmd: { action: 'open_accumulator_valve' }, hold: 10,
@@ -2120,7 +2120,7 @@
         { tab: 'Reactor', text: 'Plot the second 1/M point after the first rod withdrawal.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
           do: [{ t: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2 or more (near Control rods 380 to 410).', hl: ['Rod Speed — Fast', 'Withdraw'], rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 695, latch: true }, line: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2.' },
-               { t: 'Wait for the 30-second average, at the right, to read 7.0e2 or more. If it stays lower, tap WITHDRAW every half plant-minute.', hl: [], rows: [0] },
+               { t: 'Wait for the 30-second average, at the right, to read 7.0e2 or more. If it stays lower, tap WITHDRAW every half plant-minute.', line: '30-second average: wait for 7.0e2 or more. If it stays lower, tap WITHDRAW every half plant-minute.', hl: [], rows: [0] },
                { t: 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.', rows: [1] }],
           /* ⚠ "PLOT POINT DOES NOTHING UNTIL THE COUNTS ARE STEADY" WAS FALSE AND SHIPPED ON THIS
            * CARD (#759, verified 2026-09-15). MEASURED: pressing Plot point with rung 5c unmet
@@ -2296,7 +2296,7 @@
         { tab: 'Reactor', text: 'Plot the third 1/M point.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
           do: [{ t: 'Press MED, then hold WITHDRAW under Control rods until Source range reads 1.4e3 or more (near Control rods 435 to 455).', hl: ['Rod Speed — Normal', 'Withdraw'], rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 1350, latch: true } },
-               { t: 'Wait for the 30-second average, at the right, to read 1.4e3 or more. If it stays lower, tap WITHDRAW every half plant-minute.', hl: [], rows: [0] },
+               { t: 'Wait for the 30-second average, at the right, to read 1.4e3 or more. If it stays lower, tap WITHDRAW every half plant-minute.', line: '30-second average: wait for 1.4e3 or more. If it stays lower, tap WITHDRAW every half plant-minute.', hl: [], rows: [0] },
                { t: 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.', proves: [1], rows: [1] },
                { t: 'Read the predicted rod position in the 1/M PLOT window.', rows: [1] }],
           /* NO AUTHORED `wait_hint` (#653 S-5, 2026-09-15): `hold` is 300 s, so ui/app.js already
@@ -3746,7 +3746,7 @@
        * Replay: the harness holds the rods by the card's own rules (procedures_harness `cardHold`). */
       steps: [
         { tab: 'Reactor', text: 'Lower the boron before xenon cools the water.',
-          do: [ROD_SLOW([0, 1, 2, 3]), COND(HP_DOSE([3], 10), 'Check Reactor power reads near 100 % and Output 100 MW.', [1, 2], true), HP_GAP([3], 10)],
+          do: [ROD_SLOW([0, 1, 2, 3]), COND(HP_DOSE([3], 10), 'Check Reactor power reads near 100 % and Output 100 MW.', [1, 2], 'plain'), HP_GAP([3], 10)],
           control: 'Boron control', target: 'Boron target lowered 10 ppm',
           cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, hold: 60, wait_hint: false,
           wait_speed: 1, speed_text: true,
@@ -4524,7 +4524,7 @@
                { t: 'Load rate on the Turbine tab reads above 2. Type 2 in it and press Enter.', hl: RA, rows: [0, 1, 2, 7], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },   /* the player who came with 5 in it: the check on it stands last */
                { t: 'Steam dump reads ARMED on the Secondary tab. When its AUTO turns yellow, press it.', hl: ['Steam Dump — Auto'], hl_when: { yellow: true }, rows: [6], fix: true, until: { p: 'steam_dump_c7', op: '<', v: 0.5 } },
                { t: 'Inventory tab: wait for Cooldown rate to read between −30 and +30 °F/hr.', hl: [], proves: [3], rows: [3] },
-               { t: 'Then check Coolant temp still reads 547 to 561 °F, and Cooldown rate −30 to +30.', hl: [], rows: [4, 5] }],
+               { t: 'Then check Coolant temp still reads 547 to 561 °F (a few degrees above 557 is fine once it holds steady), and Cooldown rate −30 to +30.', hl: [], rows: [4, 5] }],
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, it opens when the water gets hot. The action for it appears when its AUTO turns yellow.' },
                     { p: 'steam_pressure_mpa', op: '>', v: 7.136, say: 'If Steam pressure reads high, the water is too hot. Tap INSERT as the rule says.' }],
           control: 'Turbine Load', target: 'Output 15 MW; Reactor power about 11 to 16 %',
@@ -6147,7 +6147,7 @@
     own: function (st, i) { return st.accs.map(function (e, r) { return e.hidden || S.home(st, r) !== i ? -1 : r; }).filter(function (r) { return r >= 0; }); },
     /* does row r hold? A limit that only has to stay true (`keep`, or the row of a `cond`) says so by its own reading, before its turn and after it */
     holds: function (st, r, ck, row) { var met = !!((ck.accs || [])[r] || {}).met, now = ck.row_now && ck.row_now[r];
-      return r === row ? false : (st.accs[r].keep || st.do.some(function (d) { return d.cond && d.cond.rows.indexOf(r) >= 0; })) && now != null ? now && (met || r > row) : met; },
+      return r === row ? false : (st.accs[r].keep || st.accs[r].cont && st.do.some(function (d) { return d.cond && d.cond.rows.indexOf(r) >= 0; })) && now != null ? now && (met || r > row) : met; },
     /* is numbered action i finished: all its checks hold (one that falls out again opens it), or the board has shown it done */
     finished: function (st, i, ck, row) {
       var d = st.do[i], own = st.accs.map(function (e, r) { return S.home(st, r) === i ? r : -1; }).filter(function (r) { return r >= 0; });
@@ -6176,9 +6176,10 @@
      * finished between unfinished ones stays in its place */
     folded: function (st, ck) { var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), num = st.do.map(function (d, i) { return d.fix || S.isRule(d) ? -1 : i; }).filter(function (i) { return i >= 0; }), f = row < 0 ? -1 : S.first(st, ck, row);
       return { n: row < 0 ? num.length : num.indexOf(f), of: num.length }; },
-    foldSay: function (n, of) { return n === of && of > 1 ? 'All ' + of + ' done' : n === 1 ? '1 done' : '1 to ' + n + ' done'; },
-    /* is the condition in the words of action i out of its range now */
-    out: function (st, i, ck) { var c = (st.do[i] || {}).cond; return !!(c && !ck.awaiting_ack && ck.row_now && S.work(st, ck) === i && c.rows.some(function (r) { return !ck.row_now[r]; })); },
+    foldSay: function (n, of) { return n === of && of > 1 ? 'All ' + of + ' done' : n === 1 ? '1 done' : n === 2 ? '1 and 2 done' : '1 to ' + n + ' done'; },
+    /* is the condition in the words of action i out of its range now? A check that is judged once (no `keep`, no `cont`) counts at its own turn only: Output's needle dips under 99.5 MW for a few seconds again and again, and the line
+     * changed ten times a plant-minute in Hold Power 5 (MEASURED) over something that held nothing up */
+    out: function (st, i, ck) { var c = (st.do[i] || {}).cond; return !!(c && !c.plain && !ck.awaiting_ack && ck.row_now && S.work(st, ck) === i && c.rows.some(function (r) { return !ck.row_now[r] && (st.accs[r].keep || st.accs[r].cont || r === S.nextRow(st, ck.accs)); })); },
     /* the circle and the X, drawn, so that they look the same on every system */
     MARK: { now: 'in work', done: 'done' },
     markSvg: function (m) { return '<span class="ckl-mark' + (m ? ' ckl-mark-' + m : '') + '">' + (m ? '<svg viewBox="0 0 16 16" role="img" aria-label="' + S.MARK[m] + '"><circle cx="8" cy="8" r="6.75"/>' + (m === 'done' ? '<path d="M4.9 4.9l6.2 6.2M11.1 4.9l-6.2 6.2"/>' : '') + '</svg>' : '') + '</span>'; },

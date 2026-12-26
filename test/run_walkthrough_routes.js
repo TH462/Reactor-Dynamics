@@ -1851,8 +1851,10 @@ function runJob(legId, routeId, mutId, ctx) {
    * false, and every watchdog clock drop. `falseSince` is the harness's own clock on the watch's predicate (graded the way the layer
    * grades it, off the broadcast), so the latency is measured against the plant, not against the layer's own bookkeeping. */
   var WD = { ids: [], raised: {}, fixed: {}, drops: [], dtMax: 0, prevT: null, falseSince: {}, offAt: null, close: {}, broke: {}, fixedSt: {}, acted: {}, seen: {}, rewound: false, ran: {} };
+  var circ = {};   /* the circles in every state of the ride (test/ckl_circle.js; proven by breaking in run_ckl_short) */
   function watchdogTrack() {
     var ck = s && s.instructor && s.instructor.checklist, lay = svc.instructor && svc.instructor.checklist;
+    require('./ckl_circle.js').watch(globalThis.RD.CklShort, proc, ck, circ);
     if (!ck || !lay || !s.metadata) return;
     var tn = s.metadata.sim_time, spdNow0 = s.metadata.time_acceleration, spdPrev = WD.prevSpd;
     WD.prevSpd = spdNow0;
@@ -2414,7 +2416,7 @@ function runJob(legId, routeId, mutId, ctx) {
    * rows take longer than ENTRY_S to settle; a first step that carries no command at all is that shape by construction */
   var s0 = proc.steps[0] || {};
   var firstStruct = !!(s0.cmd || (s0.accs || []).some(function (e) { return e && e.cmd; }));
-  var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), flags: flags, first_struct: firstStruct };
+  var ret = { leg: legId, route: routeId, kind: mistake ? mistake.kind : 'typical', typical: typicalKind, result: result, steps: out.filter(Boolean), circ: circ, flags: flags, first_struct: firstStruct };
   if (MIS0 && MIS0.prt) ret.prt = { disc_min: W952.disc == null ? null : (W952.disc - T0) / 60, prt_max_psig: W952.prtMax * 145.038,   /* prt_pressure_mpa is GAUGE (CONTEXT §6.3) */
     lifts: W952.lifts.map(function (x) { return (x - T0) / 60; }) };
   if (process.env.WR_HLOG) ret.hlog = HLOG;
@@ -2519,7 +2521,7 @@ function runJob(legId, routeId, mutId, ctx) {
       if (st2.accs.some(function (e) { return e.p === 'tavg_c'; })) { var tl = Math.round((s.instruments || {}).tavg * 9 / 5 + 32); out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, tl); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, tl); }
       if (el2 < (spec.delay_s || 0)) return;
       var asksHold = function (dir) { return function () { var k = s.instructor && s.instructor.checklist, q = k && k.step_index === cur0 ? globalThis.RD.CklShort : null; if (!q || k.awaiting_ack) return false; var r = k.accs.findIndex(function (a) { return !a.met; }); return r >= 0 && q.now(st2, r, k.do_met, k.when_on, null).some(function (i) { return new RegExp('[Hh]old ' + dir + ' until').test(st2.do[i].t); }); }; }, cur0 = c2.step_index;
-      var CKS = globalThis.RD.CklShort, rwC = rows2.findIndex(function (x) { return !x.met; }), mk = rwC < 0 ? [] : CKS.now(st2, rwC, c2.do_met, c2.when_on, c2.do_wait || null);
+      var CKS = globalThis.RD.CklShort, rwC = rows2.findIndex(function (x) { return !x.met; }), mk = rwC < 0 ? [] : CKS.marked(st2, c2, rwC);
       if (spec.early && !S.memo.early && rows2[1] && rows2[1].met && !moving()) { S.memo.early = true; S.acts++; nudge(spec.early, 'normal'); S.memo.rodC = t(); return; }
       if (spec.recipe && !moving() && (S.memo.rodC == null || t() - S.memo.rodC >= 60)) { S.memo.rodC = t(); S.acts++; nudge(spec.recipe, 'normal'); }
       if (spec.rate && !S.memo.rt && rows2[1] && rows2[1].met) { S.memo.rt = true; press({ action: 'set_load_rate', mwe_per_min: spec.rate }); }
@@ -3610,6 +3612,7 @@ function verdicts(r) {
     var fe = fl('first_entry'), fex = (ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm;
     v.first = { ok: fe.length === 0 && (!!fex || r.first_struct !== false), name: 'the first step carries a command and is not complete on entry: Continue waits for the player\'s first action (#823)',
       note: (!fex && r.first_struct === false ? 'step 1 carries no command (no step cmd, no cmd row); ' : '') + (fe.length ? 'step 1 lit at +' + f(fe[0].at_s) + ' s with nothing pressed' : ((ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm ? 'exempt: ' + ROUTES[r.leg.replace(/#2$/, '')].first_step_confirm : 'none')) };
+    if (r.circ && r.circ.bad) v.circle = { ok: false, name: 'one open circle, on the highlighted workstep, in every state of the ride', note: r.circ.bad.join(' | ') };
     var nmV = namedAlarms(r); if (nmV) v.named_alarms = nmV;
     /* A STEP WITH NO LIST RAISES NO WARNING OR CRITICAL EITHER (2026-12-21-develop-g), on the operating legs (CAUT_LEGS). `named_alarms` covers it since
      * 2026-12-26; kept as a check of its own, so that a tracked red in the one cannot blind the other's injections. INJECTION shutdown_1_trip_unnamed. */

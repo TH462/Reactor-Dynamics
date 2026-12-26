@@ -9,7 +9,7 @@ var path = require('path'), ROOT = path.join(__dirname, '..'), LOG = process.arg
 var SEED = +((process.argv.filter(function (a) { return /^--seed=/.test(a); })[0] || '').slice(7) || 42);
 require('../engines/load_mode.js'); require('./load_pwr2.js');
 ['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
-var RD = globalThis.RD, S = RD.CklShort, pass = 0, fail = 0;
+var CIRC = require('./ckl_circle.js'), RD = globalThis.RD, S = RD.CklShort, pass = 0, fail = 0;
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
 function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act[^"]*">([^<]*)</.exec(h); return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\b(?:Reactor|Primary|Inventory|Containment|Secondary|Turbine) tab: (\w)/g, function (q, c) { return c.toUpperCase(); }) : ''; }   /* the tab is where the player looks; the rest of the line is what they do */
 
@@ -25,7 +25,7 @@ var BOXES = { set_load_target: ['Load', 'mwe', 1, 0, 100], set_load_rate: ['Load
  * once, in that step. early: { at, to, step }: inserts by himself from `at` °F down to `to` °F, before any rule asks. taps: moves the rods by taps, one each `taps` real seconds, not by holding
  * tap_s: a set takes the player this many real seconds a tap, and they stop when the line no longer orders taps. glance: they do what is lit, again and again, and do not count the wait themselves */
 function play(svc, id, opt) {
-  var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0], s, line = '', since = 0, rodT = -1e9, done = {}, out = { id: id, steps: [], changes: [], taps: 0, presses: 0, most: 0, unknown: [], dose: 0 };
+  var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0], s, line = '', since = 0, rodT = -1e9, done = {}, out = { id: id, steps: [], changes: [], taps: 0, presses: 0, most: 0, unknown: [], dose: 0, circ: {} };
   if (!opt.resume) svc.handleCommand({ action: 'start_checklist', procedure_id: id }); svc.running = true; if (opt.first) s = opt.snap; else { svc.tick(); s = svc.tick(); }   /* first: an action the player does before the clock has moved (run_ckl_paused.js) */
   var t0 = s.metadata.sim_time, stepT = t0, step = -1, speed = 0;
   var iv = function (k) { var x = s.instruments[k]; return x && typeof x === 'object' ? x.value : x; };
@@ -57,6 +57,7 @@ function play(svc, id, opt) {
     if (sp !== speed || (opt.med && s.metadata.time_acceleration < sp)) { speed = sp; svc.handleCommand({ action: 'set_speed', value: sp }); }
     var CNT = /: \d+ of \d+( plant-seconds)?/, bare = now.replace(CNT, ': counting');   // the count of a wait is one line, not twelve
     if (now !== line && bare === line.replace(CNT, ': counting')) line = now; else if (now !== line) { if (LOG) console.log('  ' + ((t - t0) / 60).toFixed(1).padStart(6) + '  step ' + (step + 1) + '  ΔREF ' + (iv('tavg_tref_dev') * 1.8).toFixed(1) + '  ' + (iv('tavg') * 1.8 + 32).toFixed(0) + ' °F  rods ' + rods().steps + '  | ' + now); line = now; since = t; out.changes.push([t, step + 1]); }
+    CIRC.watch(S, pr, c, out.circ);   // one open circle in every state of the ride
     if (opt.watch) opt.watch(s, out, step, t - t0);
     letGo();
     if (opt.keep_med === step + 1 && !out.medAgain && t - stepT > 300) { out.medAgain = 1; setTo('normal'); svc.handleCommand({ action: 'set_speed', value: 60 }); }
@@ -110,6 +111,7 @@ function play(svc, id, opt) {
     if (/^Wait for Intermediate range/.test(line)) return true;   // its second half, a tap if the reading settles lower, is not needed on this ride
     if ((m = /Press (SLOW|MED|FAST), then hold WITHDRAW under Control rods until Source range reads (\d\.\de\d)/.exec(line))) { if (sr < +m[2]) hold(1, RS[m[1]]); return true; }
     if ((m = /Press (SLOW|MED|FAST), then hold (?:CONTROL )?(WITHDRAW|INSERT) (?:until Control rods read|to step) (\d+)/.exec(line))) { var d = m[2] === 'INSERT' ? -1 : 1; if ((+m[3] - Math.round(rods().steps)) * d > 0) hold(d, RS[m[1]]); return true; }
+    if ((m = /^30-second average: wait for (\d\.\de\d) or more\. If it stays lower, tap WITHDRAW every half plant-minute\.$/.exec(line))) { if (t - since >= 30 && t - rodT >= 30) tap(1); return true; }
     if (/^Hold WITHDRAW at SLOW until Startup rate reads \+0\.5\.$/.test(line)) { if (rate < 0.495) { hold(1, 'slow'); out.again = Math.max(out.again || 0, done.rel ? 1 : 0); } else done.rel = 1; return true; }
     if (/^A plant-minute later, if Startup rate reads below \+0\.3, tap WITHDRAW once\.$/.test(line)) { if (t - rodT >= 60 && rate < 0.295) tap(1); return true; }
     if (/tap WITHDRAW once a plant-minute until Startup rate holds \+0\.15/.test(line)) { if (t - rodT >= 68 && rate < 0.145) tap(1); return true; }
@@ -142,8 +144,8 @@ var BOX = [[/(?:Type|tab: type) (\d+) in Pressure setting/, function (n) { retur
   [/Pressure setting on the Primary tab does not read 2235 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }],
   [/(?:Type|tab: type) (\d+) in Feed by hand/, function (n) { return [{ action: 'set_feed_pump_speed', pct: n / 10 }]; }]];
 function boot(ic) { var v = new RD.SimulationService({ seed: SEED }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); return v; }
-function say(r) { return r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps, ' + (r.holds || 0) + ' holds (' + (r.outs || 0) + ' out, ' + (r.ins || 0) + ' in), ' + r.wall + ' s of clock time (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
-function good(r) { return r.end === 'complete' && !r.unknown.length && r.most <= 8; }
+function say(r) { return (r.circ && r.circ.bad ? 'CIRCLE: ' + r.circ.bad.join(' | ') + '; ' : '') + r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps, ' + (r.holds || 0) + ' holds (' + (r.outs || 0) + ' out, ' + (r.ins || 0) + ' in), ' + r.wall + ' s of clock time (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
+function good(r) { return r.end === 'complete' && !r.unknown.length && r.most <= 8 && !r.circ.bad; }
 module.exports = { play: play, boot: boot, say: say };
 if (require.main !== module) return;
 

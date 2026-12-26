@@ -1,6 +1,12 @@
 /* ckl_circle.js -- THE CIRCLES OF A SHORT STEP IN ONE STATE (owner, 2026-12-26: "It's showing circles for worksteps that are not in work. Only the in work workstep should have a circle."). Not a runner: the rides of
  * run_ckl_phone_line, run_ckl_circles and run_walkthrough_routes ask it in every state they come through.
  * bad(S, pr, ck): '' or what is wrong. Never two open circles; never one on a line that is not drawn or not the marked one; none only when the step is done or the reactor has tripped; an X only on an action whose checks hold; the closed line has the same mark. */
+/* for a ride: one look a tick, asked again only when the state is another one. `tally` { n, bad: [first few] } */
+exports.watch = function (S, pr, ck, tally) {
+  if (!ck || ck.complete || !pr.steps[ck.step_index] || !S.is(pr.steps[ck.step_index])) return;
+  var k = [ck.step_index, !!ck.awaiting_ack, !!ck.trip_notice, (ck.accs || []).map(function (a) { return a.met ? 1 : 0; }).join(''), (ck.row_now || []).join(), (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), ck.do_wait ? ck.do_wait.k : ''].join('/');
+  if (k === tally.k) return; tally.k = k; tally.n = (tally.n || 0) + 1; var b = exports.bad(S, pr, ck); if (b && (tally.bad = tally.bad || []).length < 3) tally.bad.push('step ' + (ck.step_index + 1) + ': ' + b);
+};
 exports.bad = function (S, pr, ck) {
   var st = pr.steps[ck.step_index]; if (!S.is(st) || ck.complete) return '';
   var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), m = st.do.map(function (d, i) { return S.isRule(d) ? '' : S.mark(st, i, ck, false); }), open = [], b = [], line = /class="ckl-mark(?: ckl-mark-(\w+))?"/.exec(S.line(pr, ck));
