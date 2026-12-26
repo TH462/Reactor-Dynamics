@@ -37,6 +37,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Let go of the rods inside the range**, not at the number that started the move: ΔREF −7.0 to −3.0 and +7.0 to +5.0 in Startup Part 3, 575 to 577 and 588 to 586 °F in Hold Full Power. The rule stays lit until then, and goes out as soon as the gauge on the board shows it.
 - **The clock comes down to 10× once when the rods are needed**, with a short note, and never while a rod button is held.
 - **Boron steps print the player's own next number** ("Type 847 in the BORON box and press Enter. That is 10 ppm lower.").
+- **The outline stands on the control the marked line names, and not before its cue**, in all nine walkthroughs (`RD.CKL_HL`, `ui/manual_procedures.js`). Read by script before: 126 marked lines had the outline on another control, on none, or too early; Startup Part 2 step 11 said "tap WITHDRAW" with INSERT outlined.
+  It is dark while the card counts a wait. Pressure Control step 2 outlines OFF at 2200 psi (15.17 MPa), and asks for MANUAL again only while the spray is off and pressure is above 2205 psi (15.20 MPa). A cue is forgotten when plant time goes back (Rewind step, a loaded save).
 - SLOW is a check of its own in the first step that needs it. After a trip no rod line is marked. A save made in one of the changed steps keeps its ticks on the right checks (`accs_from`).
 - An injection in `run_walkthrough_routes` that throws or changes nothing now fails loudly.
 

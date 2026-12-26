@@ -91,7 +91,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
   x.s.accs.forEach(function (e, j) { Object.keys(e).forEach(function (k) { if (ROW_OK.indexOf(k) < 0) b.push(x.k + ' row ' + j + ' carries `' + k + '`, which a short step does not draw' + (k === 'ask_1m' ? ': put it on the action as `t_1m`' : '')); });
     if ((e.reach_1m != null || e.show_1m) && !x.s.do.some(function (d) { return d.t_1m && d.rows.indexOf(j) >= 0; })) b.push(x.k + ' row ' + j + ' has a 1/M prediction and no action says it (`t_1m`)'); });
   (x.s.more_if || []).forEach(function (m) { if (!/^If /.test(m.say)) b.push(x.k + ' a `more_if` line stays to the end of the step, so it must begin with "If": ' + m.say); });
-  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'line', 'pace', 'after_s', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'band', 'hl', 'hold', 'slow', 'read', 'out'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
+  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'line', 'pace', 'after_s', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'band', 'hl', 'hl_when', 'hold', 'slow', 'read', 'out'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
     if (d.t_1m && !d.rows.some(function (r) { var e = x.s.accs[r] || {}; return e.show_1m || e.reach_1m != null; })) b.push(x.k + ' `t_1m` on an action with no 1/M row');
     if (d.t_1m && /\{stop\}/.test(d.t_1m) && !d.rows.some(function (r) { return (x.s.accs[r] || {}).reach_1m != null; })) b.push(x.k + ' {stop} needs a row with `reach_1m`'); }); }); return b; }
 /* 9: the alarm line promises or allows, in the words the route runner reads, and names a real alarm */
@@ -145,11 +145,25 @@ function waits(L) { var b = [], IL = RD.InstructorLayer; L.forEach(function (x) 
   if (d.deg != null && !(d.deg ? t.indexOf('+' + d.deg.toFixed(1)) >= 0 : /above 0|below 0/.test(t))) b.push(x.k + ' counts from ' + d.deg + ', says: ' + t);
   if ((d.n != null || d.deg != null) && !x.s.do[i].still_s) { var w = IL.waitOf(x.s, i); if (x.s.do.indexOf(w) < 0) b.push(x.k + ' nothing counts the wait after: ' + d.t); }
   if (d.wait_s) { var q = /[Ww]ait (a|one|\d+) plant-minutes?/.exec(t), l = q || /(once a plant-minute)/.exec(t), s = q ? (/^\d/.test(q[1]) ? 60 * q[1] : 60) : 60; if (l && s !== d.wait_s) b.push(x.k + ' counts ' + d.wait_s + ' plant-seconds, says: ' + t); } }); }); return b; }
+/* R: the outline stands on the control the marked line names, and not before its cue (test/ckl_ring.js). The first two are what a player saw before 2026-12-26 */
+function ring(L) { return require('./ckl_ring.js').sweep(RD, L).map(function (r) { return r[0] + ' ' + r[4] + ': ' + r[1]; }); }
 var L = pool();
 function at(l, id, n) { var x = l.filter(function (q) { return q.p.id === id && q.i === n - 1; })[0]; if (!x) throw new Error('no short step ' + id + ' ' + n); return x; }
 function LP(l, n) { return at(l, 'pwr_lower_power', n); }
 function act(x, words) { var d = x.s.do.filter(function (q) { return q.t.indexOf(words) >= 0; })[0]; if (!d) throw new Error(x.k + ' has no action "' + words + '"'); return d; }
 ck('there are short steps to read', L.length >= 5, L.map(function (x) { return x.k + ': ' + S.words(S.face(x.s)); }).join(', '));
+(function () { var b = ring(L); ck('the outline stands on the control the marked line names, and not before its cue', !b.length, b.slice(0, 6).join(' | '));
+  var red = function (n, id, step, words, f) { var m = pool(), x = at(m, id, step); f(x, x.s.do.filter(function (d) { return d.t.indexOf(words) >= 0; })[0]); var r = ring(m); ck('   red when broken: ' + n, r.length > 0, r[0]); };
+  red('Startup 11 asks for WITHDRAW, INSERT is ringed', 'pwr_startup', 11, 'tap WITHDRAW once', function (x, d) { delete d.hl; });
+  red('Pressure Control 2 rings OFF while it asks for MANUAL', 'pwr_pressure_control', 2, 'The spray is off', function (x, d) { delete d.hl; });
+  red('Pressure Control 2 rings OFF before 2200 psi', 'pwr_pressure_control', 2, 'The spray is off', function (x) { delete x.s.accs[1].hl_when; });
+  red('Startup 13 rings SG FEED before 1.5 %', 'pwr_startup', 13, '1.5 %', function (x, d) { delete d.hl_when; });
+  var pc = at(L, 'pwr_pressure_control', 2).s, OFF = 'Pressurizer Spray — Off', MAN = 'Pressurizer Spray — Manual', want = ['', OFF, OFF, '', '', MAN, ''].join('|'), R = require('./ckl_ring.js'), src = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8');
+  var got = R.cue(RD, pc).join('|'), calls = function (s) { return /function renderChecklist\(s, ck\) \{\n    cklCueClock\(s\);/.test(s) && /function applySave[\s\S]{0,900}cklCueClock\(null\);/.test(s); };
+  ck('Pressure Control 2: OFF is ringed at 2200 psi, and not after a Rewind, a loaded save or a second MANUAL until 2200 comes again', got === want && calls(src), got);
+  [['the cue outlives a Rewind and a save', 'cklSnap.metadata.sim_time)) cklWhenLatch', 'cklSnap.metadata.sim_time)) var none'], ['the cue outlives the line it belongs to', "if (at !== cklWhenAt) {", "if (false) {"]].forEach(function (q) { var s2 = src.replace(q[1], q[2]); if (s2 === src) throw new Error('the injection changes nothing'); var r = R.cue(RD, pc, s2).join('|'); ck('   red when broken: ' + q[0], r !== want, r); });
+  red('Startup 15 rings AUTO before it is yellow', 'pwr_startup', 15, 'turns yellow', function (x, d) { delete d.hl_when; });
+})();
 var SHOULD = ['If you insert more than 40 steps in a row, low pressure trips the reactor.', 'You must hold SG PRESS under 1035 psi.', 'Never tap INSERT more than 5 times in one minute.', 'Then turn RATE down to 1.',
   'Avoid AVG COOLANT TEMPERATURE below 540 °F.', 'To finish, reduce RATE to 1 MW/min.', 'Stop INSERT when PRIMARY PRESSURE reads 1900 psi.', 'If AVG COOLANT TEMPERATURE reads 577 °F or more, tap INSERT 3 times and hold LOAD at 75.'];
 var SEEN = [];
@@ -448,7 +462,7 @@ ck('the one line says whether it is open', /aria-expanded="false"/.test(S.line(l
   ck('every starting condition has a name for the player on the Main Menu', ids.length > 3 && !un(nm).length && un({}).length > 0, un(nm).join() + ' of ' + ids.length);
 })();
 /* each walkthrough's own injections: { name, check, step, run(step) } in its file; one line here, so the count does not move */
-(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine, twoLines: twoLines, first: first, waits: waits }, bad = [], n = 0;
+(function () { var C = { words: words, rows: rows, numbers: numbers, hidden: hidden, readable: readable, kept: kept, taps: taps, lost: lost, alarmLine: alarmLine, twoLines: twoLines, first: first, waits: waits, ring: ring }, bad = [], n = 0;
   V.files().forEach(function (id) { if (!RD.MANUAL_PROCEDURES.pwr2.some(function (p) { return p.id === id; })) bad.push('test/ckl_short/' + id + '.js names no walkthrough'); ex(id).breaks.forEach(function (q) { n++; var m = pool(), was = C[q.check](L); try { q.run(at(m, id, q.step)); if (!C[q.check](m).some(function (y) { return was.indexOf(y) < 0; })) bad.push(id + ' ' + q.name + ' is not noticed'); } catch (e) { bad.push(id + ' ' + q.name + ': ' + e.message); } }); });
   ck('each walkthrough\'s own injections go red', !bad.length, bad.join(' | ') || n + ' of them'); })();
 console.log('\n  run_ckl_short: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
