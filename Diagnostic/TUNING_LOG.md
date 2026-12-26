@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-b
+
+**1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**
+
+- **A range beats a step count.** Both parts keep one reading in a range and let go at a number INSIDE it. Releasing at the number that started the move took 24 to 37 holds at 60x with an exact release, now 6 to 7. SLOW at one speed: 60x with MED tripped Part 3 in 4 of 4 rides.
+- **A check no line asks for is a hidden wait.** Hold Full Power steps 3 to 5 waited for CONTROL ROD POSITION 600 while the card said "Leave the rods alone": about 47 plant-minutes in the newcomer's play. Two newcomers, a critic and a writing review each saw a different part of this; none saw all.
+- **Outlines were never graded against the words.** 126 marked lines had a wrong, missing or early outline. `test/ckl_ring.js` now compares every line with the control it names.
+- **An injection that throws passed as green** (`raise_pace_slow` reworded a sentence that no longer existed). An injection that throws or changes nothing now fails.
+- **WebKit is a second browser, not a second opinion.** A cancelled pointerdown swallowed Set's click (Safari only); a straight two-point line lost its colour on redraw (Safari only). Chromium gates were green on both.
+- **An invisible tap area can cover the next control.** LOAD's arrows moved RATE at 390x844 and 1366x768; `verify_phone_ui` `covered` hit-tests every one.
+- Open: ΔREF turns amber at ±1.44 °F beside a green card (limits unchanged); BORON STATUS reads MIXING 13 after DILUTING 0; the older board sideways on a phone is too small for its arrows (the 1.13 layout replaces it).
+
 ## Session log — 2026-12-26-develop-a
 
 **Startup Part 3 and Hold Full Power, second review.** Numbers: `Blueprint/walkthrough_steps/03_raise_power.md` and `03b_hold_power.md`, top notes. Traps:
