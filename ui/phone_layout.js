@@ -203,7 +203,7 @@
     var pzr = { name: 'pressurizer', title: 'Pressurizer', ctl: 190, box: [bx, by, tk.x + tk.w + 12 - bx, hot + 3 - by],
       keep: ['pressurizer', 'porv', BLOCK, 'bdSafetyValve', TANK, 'pms2kupl3b2', 'pms3ytzwwqw', 'pms3tcop5ni', 'pms3tda86bw', 'pms3tdwi5n9', 'pmSafetyDisch'], reads: [
         { id: 'block', name: 'Block valve', side: 'l', at: [BLOCK, 0.2, 0.5] }, { id: 'imsgt6qmdgx', name: 'Spray', side: 'l', at: ['pressurizer'], v: [93, 134] },
-        { id: 'pressure', gauge: 'g_press', name: 'Pressure', side: 'l', at: ['pressurizer'], v: [84, 205] }, { id: 'level', gauge: 'g_pzr', name: 'Level', side: 'l', at: ['pressurizer'], v: [57, 278], role: 'pzr-normal' }, { id: 'ims5gprvl7n', name: 'Heaters', side: 'l', at: ['pressurizer'], v: [64, 486] },
+        { id: 'pressure', gauge: 'g_press', name: 'Pressure', side: 'l', at: ['pressurizer'], v: [84, 205] }, { id: 'level', gauge: 'g_pzr', name: 'Level', side: 'l', at: ['pressurizer'], v: [57, 278], role: 'pzr-normal' }, { id: 'ims5gprvl7n', name: 'Heaters', side: 'l', at: ['pressurizer'], v: [62, 486] },
         { id: 'ims2jf7fv7m', name: 'Relief valve', how: 'plain', side: 'r', at: ['porv', 0.8, 0.55] }, { id: 'imrsgch20pv', name: 'Tailpipe', side: 'r', at: ['porv', -0.1, 0.9] }, { id: 'bdPrtPress', name: 'Relief tank', side: 'r', at: [TANK, 0.86, 0.5] },
         { id: 'bdSafetyStatus', name: 'Safety valves', how: 'plain', side: 'r', at: ['bdSafetyValve', 0.62, 0.3], under: [TANK, 'pressurizer'] }, { id: 'ims5gq44zgr', name: 'Temperature', side: 'r', at: ['pressurizer'], v: [138, 385] }] };
     var sgs = { name: 'sg', title: 'Steam generator', ctl: 136, box: [sx, sg.y - 40, W - sx, sg.h + 52],
