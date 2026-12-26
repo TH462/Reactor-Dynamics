@@ -751,7 +751,7 @@
         { tab: 'Turbine', text: 'Confirm the turbine is tripped (shut off from steam).',
           alarms: [{ id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
           do: [{ t: 'Check TRIP is lit. Do not press it.', rows: [0] },
-               { t: 'If Load does not read 0, press UNLOAD.', rows: [1] },
+               { t: 'If Load does not read 0, press UNLOAD.', rows: [1], until: { p: 'load_cmd_mwe', op: '<', v: 0.5 } },
                { t: 'Check Output reads 0 MW.', rows: [1] }],
           wait_speed: 1, speed_text: true,
           control: 'Turbine Load', target: 'TRIP lit, Output 0 MWe',
@@ -1972,7 +1972,7 @@
          * heatup hands over 938 ppm and DILUTES. */
         { tab: 'Reactor', text: 'Set boron to 920 ppm.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
-          do: [{ t: 'Type 920 in Boron target and press Enter.', rows: [0], until: { p: 'boron_target_ppm', op: '~', v: 920, tol: 0.5 } },
+          do: [{ t: 'Type 920 in Boron target and press Enter.', hl: BO, rows: [0], until: { p: 'boron_target_ppm', op: '~', v: 920, tol: 0.5 } },
                { t: 'Wait for "In the coolant" to read 910 to 930 ppm and Boron target to read HOLD.', rows: [1, 2] }],
           /* MEASURED 2026-12-10, routes harness: chain 34.3-34.6 plant-min (six seeds), menu 70.0-70.2 */
           control: 'Boron control', target: 'Boron target 920; Boron reading MIXING, then HOLD; Boron 910 to 930 ppm',
@@ -2078,8 +2078,7 @@
          * first count target, and the per-step targets carry it in the always-visible line. */
         { tab: 'Reactor', text: 'Plot the first 1/M point. The plot predicts the rod position where the reactor goes critical.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
-          do: [{ t: 'Press 1/M PLOT.', rows: [0] },
-               { t: 'Press Plot point, then close the window with its ✕.', rows: [0] }],
+          do: [{ t: 'Press 1/M PLOT, then Plot point. Then close the window with its ✕.', rows: [0] }],
           control: '1/M Plot', target: 'point 1 plotted',
           accs: [{ cmd: 'plot_1m_point',
                    tick: 'First point plotted',
@@ -2120,7 +2119,7 @@
          * count settled at 672-688). Record: the step file's Notes, "(807f)". */
         { tab: 'Reactor', text: 'Plot the second 1/M point after the first rod withdrawal.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
-          do: [{ t: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2 or more (near Control rods 380 to 410).', rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 695, latch: true }, line: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2.' },
+          do: [{ t: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2 or more (near Control rods 380 to 410).', hl: ['Rod Speed — Fast', 'Withdraw'], rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 695, latch: true }, line: 'Press FAST, then hold WITHDRAW under Control rods until Source range reads 7.0e2.' },
                { t: 'Wait for the 30-second average, at the right, to read 7.0e2 or more. If it stays lower, tap WITHDRAW every half plant-minute.', hl: [], rows: [0] },
                { t: 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.', rows: [1] }],
           /* ⚠ "PLOT POINT DOES NOTHING UNTIL THE COUNTS ARE STEADY" WAS FALSE AND SHIPPED ON THIS
@@ -2296,7 +2295,7 @@
           hl_watch: ['Source Range', 'Startup Rate', 'Control Rod Position'] },
         { tab: 'Reactor', text: 'Plot the third 1/M point.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
-          do: [{ t: 'Press MED, then hold WITHDRAW under Control rods until Source range reads 1.4e3 or more (near Control rods 435 to 455).', rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 1350, latch: true } },
+          do: [{ t: 'Press MED, then hold WITHDRAW under Control rods until Source range reads 1.4e3 or more (near Control rods 435 to 455).', hl: ['Rod Speed — Normal', 'Withdraw'], rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 1350, latch: true } },
                { t: 'Wait for the 30-second average, at the right, to read 1.4e3 or more. If it stays lower, tap WITHDRAW every half plant-minute.', hl: [], rows: [0] },
                { t: 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.', proves: [1], rows: [1] },
                { t: 'Read the predicted rod position in the 1/M PLOT window.', rows: [1] }],
@@ -2327,7 +2326,7 @@
           hl_watch: ['Source Range', 'Startup Rate', 'Control Rod Position'] },
         { tab: 'Reactor', text: 'Plot the fourth 1/M point after a shorter rod withdrawal.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
-          do: [{ t: 'Press MED, then hold WITHDRAW until Control rods read 465.', rows: [0], until: { p: 'control_bank_steps', op: '>=', v: 464.5 } },
+          do: [{ t: 'Press MED, then hold WITHDRAW until Control rods read 465.', hl: ['Rod Speed — Normal', 'Withdraw'], rows: [0], until: { p: 'control_bank_steps', op: '>=', v: 464.5 } },
                { t: 'Wait for the 30-second average of Source range, at the right, to read 3.0e3 or more.', hl: [], proves: [0], rows: [0] },
                { t: 'If it stays lower for two plant-minutes, tap WITHDRAW once and wait again.', hl: [], rows: [0] },
                { t: 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.', rows: [1] }],
@@ -2399,7 +2398,7 @@
          * unchanged and is still the count rate: 7,000 a second lands the authored burst at 202. */
         { tab: 'Reactor', text: 'Plot the last 1/M point. Step 10 uses its prediction.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
-          do: [{ t: 'Press SLOW, because MED trips the reactor here. Then hold WITHDRAW under Control rods until Source range reads 7.0e3 or more (near Control rods 485).', line: 'Press SLOW, then hold WITHDRAW under Control rods until Source range reads 7.0e3.', rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 6950, latch: true } },
+          do: [{ t: 'Press SLOW, because MED trips the reactor here. Then hold WITHDRAW under Control rods until Source range reads 7.0e3 or more (near Control rods 485).', hl: ['Rod Speed — Slow', 'Withdraw'], line: 'Press SLOW, then hold WITHDRAW under Control rods until Source range reads 7.0e3.', rows: [0], until: { p: 'sr_counts_cps', op: '>=', v: 6950, latch: true } },
                { t: 'Wait for the 30-second average, at the right, to read 7.0e3 or more.', hl: [], rows: [0] },
                { t: 'Wait for Startup rate to read 0.00 to +0.03, then press 1/M PLOT, then Plot point.', proves: [1], rows: [1] },
                { t: 'Read the predicted rod position in the 1/M PLOT window.', rows: [1] }],
@@ -3079,7 +3078,7 @@
         { tab: 'Reactor', text: 'Hold power near 1.0e-8 A. Find the critical rod position.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' }],
           do: [{ t: 'Wait for Intermediate range to read 1.0e-8 A. If it settles lower, tap WITHDRAW.', rows: [0] },
-               { t: 'Press MED, then hold INSERT about 16 steps.', t_1m: 'Press MED, then hold INSERT to step {pred}, the 1/M prediction.', rows: [1], until: { p: 'control_bank_steps', op: '<=', pred_1m: true, down: 16, latch: true } },
+               { t: 'Press MED, then hold INSERT about 16 steps.', hl: ['Rod Speed — Normal', 'Insert'], t_1m: 'Press MED, then hold INSERT to step {pred}, the 1/M prediction.', rows: [1], until: { p: 'control_bank_steps', op: '<=', pred_1m: true, down: 16, latch: true } },
                { t: 'Wait for Startup rate to stay at −0.02 to +0.02 with the rods still for two plant-minutes.', hl: [], rows: [1] },
                { t: 'Leave the rods alone for the same two plant-minutes, then compare Control rods with the 1/M prediction.', rows: [2] },
                { t: 'If Startup rate reads above +0.02, tap INSERT once.', hl: IN, n: -1, wait_s: 120, rows: [1], when: { p: 'startup_rate_dpm', op: '>', v: 0.025 }, still_s: 120, line: 'Startup rate is above +0.02. Tap INSERT once, then wait 2 plant-minutes.' },
@@ -3336,8 +3335,8 @@
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.' },
                    { id: 'hotwell_lvl_hi', when: 'on since step 12', why: 'because the dumped steam is now water in the condenser.', if_on: true }],
           do: [{ t: 'Type 50 in Feed by hand and press Enter.', hl: FE, rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 5, latch: true } },
-               { t: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter.', hl: FE, hl_when: { p: 'power_pct', op: '>=', v: 1.45 }, rows: [0] },
-               { t: 'Wait for Steam gen. level to read 60 %.', proves: [0], rows: [0] },
+               { t: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter.', hl: FE, hl_when: { p: 'power_pct', op: '>=', v: 1.45 }, rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 9.95, latch: true } },
+               { t: 'Wait for Steam gen. level to read 60 %.', hl: [], proves: [0], rows: [0] },
                { t: 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand and press Enter.', line: 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand.', rows: [0] },
                { t: 'Press AUTO under Main feed, which then reads HOLDING.', rows: [1] },
                { t: 'Press STOP under Auxiliary feed.', rows: [2] },
@@ -3441,7 +3440,7 @@
         { text: 'Start the turbine and let reactor power rise to match it.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out when the turbine takes steam.' }],
           do: [{ t: 'Turbine tab: press LATCH.', rows: [0] },
-               { t: 'Type 10 in Load and press Enter.', rows: [1], until: { p: 'load_cmd_mwe', op: '~', v: 10, tol: 0.5 } },
+               { t: 'Type 10 in Load and press Enter.', hl: LO, rows: [1], until: { p: 'load_cmd_mwe', op: '~', v: 10, tol: 0.5 } },
                { t: 'Wait for Output to read 8 to 12 MW.', hl: [], rows: [1] },
                { t: 'Secondary tab: when AUTO under Steam dump turns yellow, press it. Holds then reads Coolant temp.', hl: ['Steam Dump — Auto'], hl_when: { yellow: true }, rows: [2] }],
           control: 'Turbine Load', target: 'Output near 10 MW',
@@ -3882,7 +3881,7 @@
         { tab: 'Primary', text: 'Lower the pressure to 2200 psi with spray.',
           /* the spray off and pressure above what the check takes: the first line asks for MANUAL again and rings it. It says what the board shows now, because it also comes after an OFF at the right moment when pressure climbs back (2026-12-26) */
           do: [{ t: 'The spray is off and Primary pressure is above 2205 psi. Press MANUAL under Spray.', line: 'Primary pressure is above 2205 psi. Press MANUAL under Spray.', rows: [1], fix: true, hl: ['Pressurizer Spray — Manual'], until: { p: 'spray_demand_pct', op: '>', v: 0 }, when: { p: 'pressure_mpa', op: '>', v: 15.206 } },
-               { t: 'Press MANUAL under Spray. Spray by hand will read 50 %.', rows: [0], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
+               { t: 'Press MANUAL under Spray. Spray by hand will read 50 %.', hl: ['Pressurizer Spray — Manual'], rows: [0], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
                { t: 'When Primary pressure reads 2200 psi or lower, press OFF under Spray at once. Below 2150 psi an alarm lights.', line: 'When Primary pressure reads 2200 psi or lower, press OFF under Spray.', rows: [1, 2] },
                { t: 'Check Subcooling fell with it: from 43 °F to 41 °F or lower.', rows: [3] }],
           control: 'Pressurizer Spray (PZR)', target: 'Primary pressure about 2200 psi, then OFF lit under Spray',
@@ -3943,7 +3942,7 @@
                    label: 'AUTO lit under Spray' }],
           hl: ['Pressurizer Heater — Auto', 'Pressurizer Spray — Auto'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)'] },
         { tab: 'Primary', text: 'Lower Pressure setting, the pressure AUTO aims for, and watch AUTO open the spray.',
-          do: [{ t: 'Type 2180 in Pressure setting and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.03, tol: 0.03 } },
+          do: [{ t: 'Type 2180 in Pressure setting and press Enter.', hl: PS, rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.03, tol: 0.03 } },
                { t: 'Wait for Primary pressure to read 2215 psi or lower. The spray opens by itself.', rows: [1] },
                { t: 'AUTO is not lit under Spray. Press it.', hl: ['Pressurizer Spray — Auto'], rows: [1], fix: true, until: { p: 'spray_auto', op: '>', v: 0 } }],
           control: 'Pressure SP', target: 'Pressure setting 2180 psi, Primary pressure 2215 psi or lower',
@@ -3960,7 +3959,7 @@
                    label: 'Primary pressure 2215 psi or lower' }],
           hl: ['Pressure SP'], hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure'] },
         { tab: 'Primary', text: 'Put Pressure setting back and watch AUTO use the heaters.',
-          do: [{ t: 'Type 2235 in Pressure setting and press Enter.', rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.41, tol: 0.03 } },
+          do: [{ t: 'Type 2235 in Pressure setting and press Enter.', hl: PS, rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.41, tol: 0.03 } },
                { t: 'Wait for Primary pressure to read 2225 psi or higher.', rows: [1] },
                { t: 'AUTO is not lit under Heaters. Press it.', hl: HA, rows: [1], fix: true, until: { p: 'heater_auto', op: '>', v: 0 } }],
           control: 'Pressure SP', target: 'Pressure setting 2235 psi, Primary pressure 2225 psi or higher',
@@ -4055,7 +4054,7 @@
                    label: 'Feed flow near 500 gpm' }],
           hl: ['SG Feed Rate'], hl_watch: ['SG Level', 'Feed Flow', 'Steam Flow'] },
         { tab: 'Turbine', text: 'Raise the load and watch the level rise first, then fall.',
-          do: [{ t: 'Type 30 in Load rate and press Enter.', rows: [0], until: { p: 'load_rate_mwe_min', op: '~', v: 30, tol: 0.5 } },
+          do: [{ t: 'Type 30 in Load rate and press Enter.', hl: RA, rows: [0], until: { p: 'load_rate_mwe_min', op: '~', v: 30, tol: 0.5 } },
                { t: 'Type 60 in Load and press Enter.', hl: LO, rows: [1, 2], until: { p: 'load_cmd_mwe', op: '~', v: 60, tol: 0.5 } },
                { t: 'Leave Main feed alone while Output rises to near 60 MW. Steam gen. level first rises a point or two. The dashed line (the water) falls.', hl: [], rows: [1] },
                { t: 'Wait for Steam gen. level to read 60 % or lower, then go on at once.', hl: [], rows: [2] }],
@@ -4116,7 +4115,7 @@
                    label: 'Steam gen. level near 65 %' }],
           hl: ['SG Feed AUTO'], hl_watch: ['Feed Pumps', 'SG Level', 'Feed Flow', 'Steam Flow'] },
         { tab: 'Turbine', text: 'Lower the load and let AUTO control the feed.',
-          do: [{ t: 'Type 50 in Load and press Enter. Wait for Output to stay near 50 MW for 10 plant-seconds.', rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
+          do: [{ t: 'Type 50 in Load and press Enter. Wait for Output to stay near 50 MW for 10 plant-seconds.', hl: LO, rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
                { t: 'Wait for Feed flow to stay near 500 gpm for 90 plant-seconds.', rows: [1] },
                { t: 'Check Steam gen. level reads near 65 %.', rows: [2] },
                { t: 'AUTO is not lit under Main feed on the Secondary tab. Press AUTO.', hl: FA, rows: [1, 2], fix: true, when: { p: 'feed_coupled', op: '<', v: 0.5 } },
@@ -4522,6 +4521,7 @@
                { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [3, 4, 5], fix: true, line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.',
                  when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Then wait up to 40 plant-minutes for the water to warm.', hl: [], rows: [3, 4, 5], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
+               { t: 'Load rate on the Turbine tab reads above 2. Type 2 in it and press Enter.', hl: RA, rows: [0, 1, 2, 7], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },   /* the player who came with 5 in it: the check on it stands last */
                { t: 'Steam dump reads ARMED on the Secondary tab. When its AUTO turns yellow, press it.', hl: ['Steam Dump — Auto'], hl_when: { yellow: true }, rows: [6], fix: true, until: { p: 'steam_dump_c7', op: '<', v: 0.5 } },
                { t: 'Inventory tab: wait for Cooldown rate to read between −30 and +30 °F/hr.', hl: [], proves: [3], rows: [3] },
                { t: 'Then check Coolant temp still reads 547 to 561 °F, and Cooldown rate −30 to +30.', hl: [], rows: [4, 5] }],
@@ -5124,7 +5124,7 @@
                    { id: 'turbine_trip', why: 'because the turbine is off on purpose.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true }],
           do: [{ t: 'Check Holds under Steam dump reads Steam pressure. If not, press AUTO there.', rows: [0] },
-               { t: 'Type 120 in Dump setting and press Enter. Steam dump then reads RAMPING.', rows: [1], until: { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035 } },
+               { t: 'Type 120 in Dump setting and press Enter. Steam dump then reads RAMPING.', hl: ['Dump Setpoint'], rows: [1], until: { p: 'steam_dump_setpoint', op: '~', v: 0.8274, tol: 0.0035 } },
                { t: 'Wait for Coolant temp to read below 347 °F. Pressure under Steam dump falls with it.', rows: [2, 3] }],
           control: 'Dump SP', target: 'Steam dump holds Steam pressure; Dump setting 120 psi; Coolant temp below 347 °F',
           wait_hint: false,
@@ -5265,7 +5265,7 @@
                    { id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true }],
           do: [{ t: 'Press OFF under Heaters.', rows: [0] },
-               { t: 'Type 50 in Spray by hand and press Enter, then press MANUAL under Spray.', rows: [1], until: { p: 'spray_demand_pct', op: '~', v: 50, tol: 5 } },
+               { t: 'Type 50 in Spray by hand and press Enter, then press MANUAL under Spray.', hl: SP, rows: [1], until: { p: 'spray_demand_pct', op: '~', v: 50, tol: 5 } },
                { t: 'Do not set Spray by hand above 50 %.', hl: [], rows: [1] },
                { t: 'Wait for Primary pressure to read below 1615 psi.', rows: [2] }],
           control: 'Pressurizer Heaters (PZR)', target: 'OFF lit under Heaters; Spray MANUAL at 50 %; Primary pressure below 1615 psi',
@@ -5395,7 +5395,7 @@
           alarms: [{ id: 'rhr_not_aligned', when: 'on since step 4', why: 'because shutdown cooling (RHR) is not connected yet. It goes out when you connect it.' },
                    { id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true }],
-          do: [{ t: 'Type 7 in Cooler flow and press Enter.', rows: [0], until: { p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02 } },
+          do: [{ t: 'Type 7 in Cooler flow and press Enter.', hl: HX, rows: [0], until: { p: 'rhr_hx_fraction', op: '~', v: 0.07, tol: 0.02 } },
                { t: 'Press ALIGN under Cooldown system (RHR).', rows: [1] }],
           control: 'Residual Heat Removal (RHR)', target: 'ALIGN lit under Cooldown system (RHR); Cooler flow 7 %',
           cmd: { action: 'set_rhr_hx', pct: 7 }, hold: 60,
@@ -5703,7 +5703,7 @@
           alarms: [{ id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out when you reset SCRAM.', if_on: true }],
           do: [{ t: 'If SCRAM reads SCRAMMED / PRESS TO RESET, press it once.', rows: [0] },
-               { t: 'Reactor tab: if Shutdown rods do not read 0, press FAST, then INSERT under Shutdown rods once.', line: 'Reactor tab: press FAST, then INSERT under Shutdown rods once.', rows: [1], until: { p: 'shutdown_bank_steps', op: '<', v: 626.5 } },
+               { t: 'Reactor tab: if Shutdown rods do not read 0, press FAST, then INSERT under Shutdown rods once.', hl: ['Rod Speed — Fast', 'Shutdown Bank — Insert'], line: 'Reactor tab: press FAST, then INSERT under Shutdown rods once.', rows: [1], until: { p: 'shutdown_bank_steps', op: '<', v: 626.5 } },
                { t: 'Wait for Shutdown rods to read 0 of 627. If it stops early, press INSERT again.', hl: [], rows: [1] },
                { t: 'Secondary tab: press CLOSE under Steam dump.', rows: [2] },
                { t: 'Type 1020 in Dump setting and press Enter.', rows: [3], until: { p: 'steam_dump_setpoint', op: '~', v: 7.0327, tol: 0.0034 } }],
@@ -6159,7 +6159,7 @@
      * that line. -1: the step is done, or the reactor has tripped and nothing in the step can go on. The card, the closed line and the outline all ask here */
     work: function (st, ck) {
       var row = ck.awaiting_ack || ck.trip_notice ? -1 : S.nextRow(st, ck.accs); if (row < 0) return -1;
-      var n = S.now(st, row, ck.do_met, ck.when_on, ck.do_wait)[0]; if (n >= 0 && st.do[n].fix) return n;
+      var n = S.now(st, row, ck.do_met, ck.when_on, ck.do_wait)[0]; if (n >= 0 && (st.do[n].fix || (S.waits(st, row, ck.do_wait) && !S.isRule(st.do[n])))) return n;   // a wait with a count ("tap twice", "wait one plant-minute", again and again) is in work while it counts
       return S.first(st, ck, row);
     },
     first: function (st, ck, row) { var last = -1; for (var i = 0; i < st.do.length; i++) if (!st.do[i].fix && !S.isRule(st.do[i])) { last = i; if (!S.finished(st, i, ck, row)) return i; } return last; },
@@ -6172,6 +6172,11 @@
       if (S.work(st, ck) === i) return 'now';
       return !st.do[i].fix && S.finished(st, i, ck, row) && S.own(st, i).every(function (r) { return !!((ck.accs || [])[r] || {}).met || i < S.first(st, ck, row); }) ? 'done' : '';
     },
+    /* THE FINISHED WORKSTEPS A PHONE FOLDS INTO ONE LINE (owner, 2026-12-26: "On the phone we could hide the completed worksteps to save room"): how many numbered actions stand before the first unfinished one, and how many there are. One that is
+     * finished between unfinished ones stays in its place */
+    folded: function (st, ck) { var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), num = st.do.map(function (d, i) { return d.fix || S.isRule(d) ? -1 : i; }).filter(function (i) { return i >= 0; }), f = row < 0 ? -1 : S.first(st, ck, row);
+      return { n: row < 0 ? num.length : num.indexOf(f), of: num.length }; },
+    foldSay: function (n, of) { return n === of && of > 1 ? 'All ' + of + ' done' : n === 1 ? '1 done' : '1 to ' + n + ' done'; },
     /* is the condition in the words of action i out of its range now */
     out: function (st, i, ck) { var c = (st.do[i] || {}).cond; return !!(c && !ck.awaiting_ack && ck.row_now && S.work(st, ck) === i && c.rows.some(function (r) { return !ck.row_now[r]; })); },
     /* the circle and the X, drawn, so that they look the same on every system */
@@ -6260,21 +6265,6 @@
     /* drawn text only: a number stays on the line of its unit ("60 %", "577 °F", "3 times"), and "plant-minute" and "1.0e-8" do not part at the hyphen */
     nb: function (t) { return String(t == null ? '' : t).replace(/\bplant-(?=(?:minute|second|hour)s?\b)/g, 'plant\u2011').replace(/(\de)-(?=\d)/g, '$1\u2011').replace(/(\d) (?=(?:°F|°C|%|MWe|MWt|MW|psi|psia|psig|MPa|ppm|gpm|DPM|A|steps?|times|points?|plant[-\u2011](?:minute|second|hour)s?|seconds?|minutes?|hours?)(?![A-Za-z]))/g, '$1\u00a0'); },
     words: function (t) { return t.split(/\s+/).filter(function (w) { return /[A-Za-z0-9]/.test(w); }).length; },
-    /* THE TICKS TO DRAW, at most four: [{ row, met, wait }]. What is left comes first, then the latest rows met. A `keep` row is drawn only while
-     * the board (`now`, the layer's reading of every row) does not meet it. The row that holds Continue back is always among them. */
-    ticks: function (st, avs, now, max) {
-      var a = st.accs, by = {}, out = [], next = S.nextRow(st, avs), met = function (i) { return !!((avs && avs[i]) || {}).met; };
-      a.forEach(function (e, i) {
-        if (e.hidden) return;
-        var t = e.tick || e.label, wait = !!st.accs_ordered && next >= 0 && i > next && !met(i), g = by[t];
-        if (e.keep && (met(i) || (i !== next && ((now && now[i]) || a.some(function (o, j) { return j < i && !o.keep && o.p === e.p && !met(j); }))))) return;   // ...or while an open row above already asks for that reading
-        if (!g) out.push(by[t] = { row: i, met: met(i), wait: wait, holds: i === next });
-        else if (!met(i) && !wait) { g.row = i; g.met = g.wait = false; g.holds = g.holds || i === next; }   // two rows that read the same are one line
-      });
-      var rank = function (x) { return x.holds ? 0 : !x.met && a[x.row].keep ? 1 : !x.met ? 2 : 3; };
-      return out.map(function (x, k) { return { x: x, k: k }; }).sort(function (p, q) { return rank(p.x) - rank(q.x) || (p.x.met ? q.k - p.k : p.k - q.k); })
-        .slice(0, max || 4).sort(function (p, q) { return p.k - q.k; }).map(function (o) { return o.x; });
-    },
     /* ONE LINE FOR A SMALL SCREEN, any step, short or not: "Step 2 of 5" and under it the action to do now, three lines at most. `ck` the snapshot's
      * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the
      * full step (put the class `ckl-phone` on the element round #cklRun). An action must fit three lines at 360 px: run_ckl_short reckons it,
@@ -6293,6 +6283,7 @@
       if (S.waits(st, row, ck.do_wait) && i === ck.do_wait.k) return S.waitText(ck.do_wait.need, ck.do_wait.el, ck.do_wait.more);
       var tp = S.tapNow(st, S.now(st, row, ck.do_met, ck.when_on, ck.do_wait), ck.do_tap); if (tp) return tp;
       if (S.out(st, i, ck)) return st.do[i].cond.t;
+      if (i >= 0 && !keep && st.do[i].until && ck.do_met && ck.do_met[i] && !S.now(st, row, ck.do_met, ck.when_on, ck.do_wait).length) return 'Wait for this check: ' + st.accs[row].tick + '.';   // nothing left to do for this row
       if (i >= 0 && st.do[i].line && !(keep && !st.do[i].fix && !S.isRule(st.do[i]))) return st.do[i].line;
       if (!(i >= 0) && row >= 0 && !keep) return 'Wait for this check: ' + st.accs[row].tick + '.';   // only rules are left for this row, and none applies now
       if (keep && !(i >= 0 && S.off(st, i, ck.do_met, ck.when_on))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right

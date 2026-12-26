@@ -129,7 +129,7 @@
    "Source range is steady",
    "Control rods read 0",
    "Boron target reads HOLD",
-   "Reactor power reads 0.0 %",
+   "Reactor power reads below 1 %",
    "Startup rate reads −0.02 to +0.02"
   ],
   "pwr_startup-2": [

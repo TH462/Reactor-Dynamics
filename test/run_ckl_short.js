@@ -75,7 +75,7 @@ function repeats(L) { var b = []; L.forEach(function (x) { var t = x.s.learn; if
   if (times(x.s, t)) b.push(x.k + ' says the time beside the checks: ' + S.takes(x.s));
   t.split(/(?<=[.!?])\s+/).forEach(function (q) { if (/^(Type|Tap|Press|Set|Leave|Open|Close|Insert|Withdraw|Check|Wait|Keep|Raise|Lower|Watch|Do not|Don't|Go on) (?!pressure|boron|to critical)/.test(q)) b.push(x.k + ' gives an order: ' + q); }); }); return b; }
 function times(s, t) { return [].concat(s.takes || []).some(function (n) { return new RegExp('\\b' + n + ' plant-minute').test(t); }); }
-function timed(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) { if (!d.fix && !d.when && !d.pace && !d.wait_s && times(x.s, d.t) && !/Go on within|stays? lower|for \d+ plant-minutes more/.test(d.t)) b.push(x.k + ' says its time in an action: ' + d.t); }); }); return b; }
+function timed(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) { if (!d.fix && !d.when && !d.pace && !d.wait_s && times(x.s, d.t) && !/Go on within|stays? lower|for \d+ plant-minutes without a break/.test(d.t)) b.push(x.k + ' says its time in an action: ' + d.t); }); }); return b; }
 /* 5: a live plant at the start condition of each walkthrough; every `until` and `more_if` must give a number (a name the layer cannot read is never met and never says so) */
 var SNAP = {};
 function plant(p) { if (SNAP[p.id]) return SNAP[p.id]; var v = new RD.SimulationService({ seed: 42 }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: p.from }); v.handleCommand({ action: 'start_checklist', procedure_id: p.id });
@@ -84,9 +84,9 @@ function readable(L) { var b = []; L.forEach(function (x) { var il = plant(x.p);
   var v = il._grade(il._lastSnapshot, q).value; if (typeof v !== 'boolean' && (typeof v !== 'number' || !isFinite(v))) b.push(x.k + ' ' + q.p + ' reads ' + v); }); }); return b; }
 /* 6: when a kept limit is all that holds Continue, the marked action names what the check names, and the closed line shows the check */
 function kept(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) { if (!e.keep) return;
-  var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(new RegExp(BOARD.source, 'g')) || e.tick.match(/\b[A-Z]{4,}\b/g) || [], on = x.s.do.map(function (d) { return !!d.when && d.rows.indexOf(k) >= 0; }), act = S.now(x.s, k, dm, on).map(function (i) { return x.s.do[i].t; }).join(' ');
+  var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(new RegExp(BOARD.source, 'g')) || e.tick.match(/\b[A-Z]{4,}\b/g) || [], on = x.s.do.map(function (d) { return !!d.when && d.rows.indexOf(k) >= 0; }), cs = { step_index: 0, do_met: dm, when_on: on, accs: x.s.accs.map(function (o, i) { return { met: i !== k }; }), row_now: x.s.accs.map(function (o, i) { return i !== k; }) }, act = S.marked(x.s, cs, k).map(function (i) { return x.s.do[i].t; }).join(' '), fx = x.s.do.some(function (d) { return d.fix && d.rows.indexOf(k) >= 0; }), cd = x.s.do.filter(function (d) { return d.cond && d.cond.rows.indexOf(k) >= 0; })[0];
   if (!names.some(function (n) { return act.indexOf(n) >= 0; })) b.push(x.k + ' "' + e.tick + '" holds Continue, the marked action says: ' + act);
-  var ln = S.line({ steps: [x.s] }, { step_index: 0, do_met: dm, when_on: on, accs: x.s.accs.map(function (o, i) { return { met: i !== k }; }) }); if (!x.s.do.some(function (d) { return d.fix && d.rows.indexOf(k) >= 0; }) && ln.indexOf('Still needed: ' + e.tick) < 0) b.push(x.k + ' the one line does not say "' + e.tick + '"');
+  var ln = S.line({ steps: [x.s] }, cs); if (cd && !fx) b.push(x.k + ' "' + cd.cond.t + '" can be out of range and no line says what to do'); if (!fx && ln.indexOf('Still needed: ' + e.tick) < 0) b.push(x.k + ' the one line does not say "' + e.tick + '"');
   /* with an action of its own that is not done, the line is that action */
   x.s.do.forEach(function (d, i) { if (!d.fix || d.rows.indexOf(k) < 0) return; var dm2 = x.s.do.map(function (q, j) { return j !== i; }), l2 = S.lineAct(x.s, k, { do_met: dm2, when_on: on, accs: [] }); if (l2 !== (d.line || d.t)) b.push(x.k + ' the one line says "' + l2 + '", not the action "' + d.t + '"'); }); }); }); return b; }
 /* 7: `faceSpec` and the typical route's own numbers, read out of the route runner (it forks when loaded) */
@@ -107,7 +107,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
   x.s.accs.forEach(function (e, j) { Object.keys(e).forEach(function (k) { if (ROW_OK.indexOf(k) < 0) b.push(x.k + ' row ' + j + ' carries `' + k + '`, which a short step does not draw' + (k === 'ask_1m' ? ': put it on the action as `t_1m`' : '')); });
     if ((e.reach_1m != null || e.show_1m) && !x.s.do.some(function (d) { return d.t_1m && d.rows.indexOf(j) >= 0; })) b.push(x.k + ' row ' + j + ' has a 1/M prediction and no action says it (`t_1m`)'); });
   (x.s.more_if || []).forEach(function (m) { if (!/^If /.test(m.say)) b.push(x.k + ' a `more_if` line stays to the end of the step, so it must begin with "If": ' + m.say); });
-  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'line', 'pace', 'after_s', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'band', 'hl', 'hl_when', 'hold', 'slow', 'read', 'out'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
+  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'line', 'pace', 'after_s', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'band', 'hl', 'hl_when', 'hold', 'slow', 'read', 'out', 'proves', 'cond'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
     if (d.t_1m && !d.rows.some(function (r) { var e = x.s.accs[r] || {}; return e.show_1m || e.reach_1m != null; })) b.push(x.k + ' `t_1m` on an action with no 1/M row');
     if (d.t_1m && /\{stop\}/.test(d.t_1m) && !d.rows.some(function (r) { return (x.s.accs[r] || {}).reach_1m != null; })) b.push(x.k + ' {stop} needs a row with `reach_1m`'); }); }); return b; }
 /* 9: the expected alarms (`alarms`). `named_alarms` in run_walkthrough_routes holds the list to the rides; this holds its form. A name typed in a step's text is a second
@@ -127,13 +127,26 @@ function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(funct
   if (d.line && (d.t_1m || d.t_num)) b.push(x.k + ' its phone line hides the number the card works out (`t_1m`, `t_num`): ' + d.line);
   if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
   x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }
-/* 11: the closed line of a phone shows the first of the actions marked together, for as long as the row is open. It must not be only "check", "read", "close" or "press SLOW" while
- * the press the row waits for stands second. "Check AUTO is lit. If not, press it." does the job: it has the press. A `fix` and a rule are not in the group: a rule has a line of its own, shown while it applies. */
-var IDLE = /^(?:[A-Z][a-z]+ tab: )?(?:(?:Every|Once|Each) [^,:]*[,:] )?(?:check|close|read|watch|look|compare|leave)\b/i, SPEED = /^(?:[A-Z][a-z]+ tab: )?[Pp]ress (?:SLOW|MED|FAST)(?:\.|$| and check)/, DOES = /\b(?:type|tap|press|hold|insert|withdraw|raise|lower|set)\b/i;
-function first(L) { var b = [], said = {}; L.forEach(function (x) { x.s.accs.forEach(function (e, k) {
-  var g = S.live(x.s, k).map(function (i) { return x.s.do[i]; }).filter(function (d) { return !d.fix && !S.isRule(d); }); if (g.length < 2 || g.some(function (d) { return d.until; })) return;
-  var t = g[0].t, idle = SPEED.test(t) || (IDLE.test(t) && !/If not, press|\bpress (?:it|OPEN|CLOSE|AUTO)\b/.test(t)), other = g.slice(1).filter(function (d) { return !IDLE.test(d.t) && DOES.test(d.t.replace(/do not \w+/ig, '')); })[0];
-  if (idle && other && !said[x.k + t]) { said[x.k + t] = 1; b.push(x.k + ' the closed line stays on "' + t + '" while the player has to: ' + other.t); } }); }); return b; }
+/* 11: the circle cannot stand still on an action that nothing can finish while a later one has the job: an action with no check of its own and no `until`, before the action that owns a check of its rows.
+ * A wait that is counted, again and again (Startup 14, `wait_s`), is the exception: the count moves the circle on */
+function first(L) { var b = []; L.forEach(function (x) { var num = x.s.do.map(function (d, i) { return d.fix || S.isRule(d) ? -1 : i; }).filter(function (i) { return i >= 0; }), home = x.s.accs.map(function (e, r) { return S.home(x.s, r); }), loop = num.some(function (i) { return x.s.do[i].wait_s; });
+  num.forEach(function (i) { var d = x.s.do[i]; if (d.until || home.indexOf(i) >= 0 || loop) return; if (d.rows.some(function (r) { return home[r] > i; })) b.push(x.k + ' the circle stays on "' + d.t + '": it has no check and no `until`, and a later action has the job'); }); }); return b; }
+/* EVERY CHECK IS SAID BY ONE ACTION (owner, 2026-12-26: "We could just make the check a part of the workstep."): its reading and its numbers stand in the words of the action it belongs to. Where the words differ, SAME has the ones that say it */
+var SAME = { 'pwr_heatup-2.0': 'number then counts up', 'pwr_heatup-10.0': 'Wait for Subcooling to fall while Coolant temp rises', 'pwr_startup-4.0': 'Plot point', 'pwr_startup-5.0': '30-second average', 'pwr_startup-5.1': 'Plot point', 'pwr_startup-6.0': '30-second average', 'pwr_startup-6.1': 'Plot point',
+  'pwr_startup-7.1': 'Plot point', 'pwr_startup-8.0': '30-second average', 'pwr_startup-8.1': 'Plot point', 'pwr_startup-10.0': '3 steps short of the predicted', 'pwr_startup-11.2': 'compare Control rods with the 1/M prediction', 'pwr_startup-13.2': 'STOP under Auxiliary feed', 'pwr_startup-15.1': 'read 8 to 12 MW',
+  'pwr_raise_power-3.3': 'Output reads 90 MW', 'pwr_pressure_control-1.2': 'for a plant-minute: it holds', 'pwr_pressure_control-2.1': 'When Primary pressure reads 2200 psi or lower', 'pwr_lower_power-2.0': 'Watch Reactor power fall while Coolant temp rises', 'pwr_lower_power-2.2': 'Leave Load alone for 2 plant-minutes',
+  'pwr_lower_power-3.1': 'Leave Load alone for 2 plant-minutes', 'pwr_lower_power-4.1': 'Leave Load alone for 2 plant-minutes', 'pwr_lower_power-4.4': 'Type 2 in Load rate', 'pwr_lower_power-5.1': 'Leave Load alone for 2 plant-minutes', 'pwr_lower_power-5.6': 'Steam dump reads ARMED', 'pwr_cooldown-1.1': '"In the coolant" to read 880 ppm or more',
+  'pwr_cooldown-3.2': 'Its AUTO light goes out', 'pwr_cooldown-4.3': 'Pressure under Steam dump falls with it', 'pwr_cooldown-13.3': 'ALIGN is lit' };
+var DROP = 'lit is reads read or more lower higher than to the of a near about under above below at still set in within between and mw psi f hr dpm for ppm min rods'.split(' ');
+function tok(t) { return (t.replace(/\([^)]*\)/g, '').replace(/°/g, '').replace(/[−±]/g, '-').toLowerCase().match(/[+-]?\d[\d.,e-]*\d|[+-]?\d|[a-z']+/g) || []).map(function (w) { return w.replace(/^\+/, '').replace(/,/g, '').replace(/ed$/, '').replace(/^(\d+\.\d*?)0+$/, '$1').replace(/\.$/, ''); }).filter(function (w) { return DROP.indexOf(w) < 0; }); }
+function said(L) { var b = [], used = {}; said.n = 0; L.forEach(function (x) { x.s.accs.forEach(function (e, r) { if (e.hidden) return; said.n++; var h = S.home(x.s, r), own = x.s.do.filter(function (d, i) { return S.own(x.s, i).indexOf(r) >= 0; }), k = x.k + '.' + r, d = x.s.do[h];
+  if (own.length !== 1) return b.push(k + ' "' + e.tick + '" belongs to ' + own.length + ' actions'); if (x.s.do.filter(function (d) { return (d.proves || []).indexOf(r) >= 0; }).length > 1) b.push(k + ' two actions prove it');
+  if (d.fix && !d.until) b.push(k + ' only a `fix` without an `until` says it');
+  var t = [d.t, d.t_1m, d.t_num].filter(Boolean).join(' '), T = tok(t), miss = tok(e.tick).filter(function (w) { return T.indexOf(w) < 0; });
+  if (SAME[k]) { used[k] = 1; if (t.indexOf(SAME[k]) < 0) b.push(k + ' "' + e.tick + '": the action no longer says "' + SAME[k] + '": ' + d.t); if (!miss.length) b.push(k + ' SAME is not needed any more'); }
+  else if (miss.length) b.push(k + ' "' + e.tick + '" is not in the words of its action (' + miss.join(', ') + '): ' + d.t); });
+  x.s.do.forEach(function (d) { if (d.cond && d.t.split(d.cond.t).length !== 2) b.push(x.k + ' the condition is not word for word in its action: ' + d.cond.t); }); });
+  Object.keys(SAME).forEach(function (k) { if (!used[k]) b.push('SAME lists a check that is gone: ' + k); }); return b; }
 /* R1: what a rule says is what the layer reads. The first number after "below" or "above" on the face is the lowest or highest reading the tile draws outside the rule */
 var SHOWN = { tavg_tref_dev_c: function (c) { return Math.round(c * 18) / 10; }, tavg_c: function (c) { return Math.round(c * 9 / 5 + 32); }, power_pct: function (c) { return Math.round(c * 10) / 10; }, control_bank_steps: Math.round, load_cmd_mwe: Math.round, pzr_level_pct: Math.round,
   startup_rate_dpm: function (r) { return Math.round(r * 100) / 100; }, tavg_rate_ind_c_per_hr: function (c) { return Math.round(c * 9 / 5); } };
@@ -199,7 +212,12 @@ var SHOULD = ['If you insert more than 40 steps in a row, low pressure trips the
 var SEEN = [];
 [['the face of every short step is within ' + LIMIT + ' words (or its listed allowance)', words, function (x) { LP(x, 2).s.do[1].t += ' and then read the whole of this extra sentence as well, please, and after it one more that says nothing the player needs'; }],
  ['every row has a short tick, an action, and no hidden ask', rows, function (x) { LP(x, 3).s.accs[1].ask = 'Leave Load alone.'; }],
- ['...a row no action covers is noticed', rows, function (x) { LP(x, 2).s.do[0].rows.pop(); }],
+ ['...a row no action covers is noticed', rows, function (x) { LP(x, 2).s.do.forEach(function (d) { d.rows = d.rows.filter(function (r) { return r !== 4; }); }); }],
+ ['every check belongs to exactly one action, whose words say its reading and its numbers', said, function (x) { LP(x, 3).s.do.forEach(function (d) { if (/70 %/.test(d.t)) d.t = d.t.replace('70', '75'); }); }],
+ ['...a check two actions prove', said, function (x) { LP(x, 2).s.do[1].proves = [2]; }],
+ ['...a check whose action is gone', said, function (x) { var d = LP(x, 3).s.do; d.splice(d.findIndex(function (q) { return /70 %/.test(q.t); }), 1); }],
+ ['...a moved limit in the data alone', said, function (x) { at(x, 'pwr_heatup', 8).s.accs[4].tick = 'Primary pressure 685 psi or more'; }],
+ ['...a condition that is not in the words', said, function (x) { at(x, 'pwr_heatup', 8).s.do.forEach(function (d) { if (d.cond) d.t = d.t.replace('20 °F', '25 °F'); }); }],
  ['the numbers the player reads are the numbers the grading uses', numbers, function (x) { var d = act(LP(x, 2), 'Bring Coolant temp'); d.t = d.t.replace('577', '587'); }],
  ['...a moved threshold is noticed', numbers, function (x) { LP(x, 3).s.accs[2].v += 1; }],
  ['...a moved Load is noticed', numbers, function (x) { LP(x, 4).s.do[1].t = LP(x, 4).s.do[1].t.replace('30', '35'); }],
@@ -216,7 +234,7 @@ var SEEN = [];
  ['...a pace taken off the face is noticed', hidden, function (x) { var d = act(LP(x, 2), 'tap INSERT'); d.t = d.t.replace(' 3 times', ''); d.line = ''; LP(x, 2).s.do.pop(); }],
  ['every reading an action or a More line watches is one the layer can read', readable, function (x) { LP(x, 4).s.more_if[1].p = 'sg_pressure_mpa'; }],
  ['...and an unreadable `until` is noticed', readable, function (x) { LP(x, 4).s.do[1].until.p = 'load_typed_mwe'; }],
- ['a kept limit that holds Continue is named by the marked action and by the one line', kept, function (x) { LP(x, 2).s.do.shift(); LP(x, 2).s.do[2].rows.push(6); }],
+ ['a kept limit that holds Continue is named by the marked action and by the one line', kept, function (x) { LP(x, 2).s.do.shift(); }],
  ['the taps on the face are the taps of the measured route', taps, function (x) { var d = act(LP(x, 2), 'tap INSERT'); d.t = d.t.replace('3 times', '30 times'); }],
  ['no short step carries a field the form does not draw', lost, function (x) { LP(x, 2).s.accs[2].ask_1m = 'Hold until {stop}.'; }],
  ['...a new step field is noticed', lost, function (x) { LP(x, 3).s.story = { did: 'x' }; }],
@@ -227,8 +245,8 @@ var SEEN = [];
  ['...an alarm named in a note is noticed', alarmList, function (x) { LP(x, 2).s.accs[0].note += ' You may see an alarm: Pressurizer Pressure Low.'; }],
  ['every action fits the three lines of a phone 360 px wide, and no action is only "Press Enter."', twoLines, function (x) { LP(x, 2).s.do[1].t = 'Once a plant-minute, if Coolant temp still reads 577 °F or more after that, tap INSERT 3 times, wait until the rods stand still and Startup rate reads 0, and then read Coolant temp again.'; }],
  ['..."Press Enter." on its own is noticed', twoLines, function (x) { LP(x, 1).s.do.push({ t: 'Press Enter.', rows: [0] }); }],
- ['the first of the actions marked together does the job of the row', first, function (x) { at(x, 'pwr_startup', 8).s.do.unshift({ t: 'Check SLOW is lit.', rows: [0] }); }],
- ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); }],
+ ['the circle never stands on an action that nothing can finish while a later one has the job', first, function (x) { at(x, 'pwr_startup', 8).s.do.unshift({ t: 'Check SLOW is lit.', rows: [0] }); }],
+ ['..."close the window" ahead of the rods is noticed', first, function (x) { var d = at(x, 'pwr_startup', 12).s.do; d.unshift(d.filter(function (q) { return /^Close/.test(q.t); })[0]); d.forEach(function (q) { delete q.wait_s; }); }],
  ['...a More line that says what was true only when it appeared', lost, function (x) { LP(x, 4).s.more_if[1].say = 'Steam pressure is high. More says why.'; }],
  ['a rule says the number the layer reads, off a gauge or a control, and its phone line says how many taps and how long to wait', ruleWords, function (x) { act(at(x, 'pwr_raise_power', 3), 'hold WITHDRAW').when.v = -1.111; }],
  ['...a `hold` rule that lets go at another number than its own', ruleWords, function (x) { var d = act(at(x, 'pwr_raise_power', 4), 'hold WITHDRAW'); d.t = d.t.replace('reads above +2.0', 'reads above +3.0'); }],
@@ -268,19 +286,23 @@ var missed = SHOULD.filter(function (t) { var m = pool(); LP(m, 2).s.accs[0].not
 /* ...and a route's player reads the line only while it is drawn */
 (function () { var p = JSON.parse(JSON.stringify(LP(L, 4).p)), up = false; V.apply(p, function (i, j) { return up && i === 3 && j === 1; }); var r = p.steps[3].accs[0], a = r.note; up = true; var b = r.note, says = function (t) { return /If Steam pressure/.test(t); };
   ck('a route reads a More line only while it is drawn', !says(a) && says(b) && !/Steam dump card/.test(b), a + ' | ' + b); })();
-/* CONTINUE IS NEVER DARK WITHOUT A ROW THAT SAYS WHY: every combination of rows met and rows the board reads right now (4 to the power of the rows) */
-function dark(L, ticks) { var b = [], n = 0; L.forEach(function (x) { var N = x.s.accs.length;
-  for (var m = 0; m < 1 << N; m++) for (var w = 0; w < 1 << N; w++) { n++;
-    var avs = x.s.accs.map(function (e, i) { return { met: !!(m >> i & 1) }; }), now = x.s.accs.map(function (e, i) { return !!(w >> i & 1); }), t = ticks(x.s, avs, now), k = S.nextRow(x.s, avs);
-    if (t.length > 4) b.push(x.k + ' draws ' + t.length); if (k < 0) { if (t.some(function (y) { return !y.met; })) b.push(x.k + ' all met, one drawn open'); continue; }
-    if (!t.some(function (y) { return !y.met && !y.wait && (x.s.accs[y.row].tick === x.s.accs[k].tick); })) b.push(x.k + ' met ' + m.toString(2) + ' now ' + w.toString(2) + ': row ' + k + ' holds Continue, not drawn');
-    x.s.accs.forEach(function (e, i) { if (e.keep && t.some(function (y) { return y.row === i; }) && (avs[i].met || (now[i] && i !== k))) b.push(x.k + ' draws the kept limit ' + i + ' while it is met'); });
-    if (b.length > 3) return; } }); dark.n = n; return b; }
-var t0 = S.ticks(LP(L, 2).s, [], []).map(function (y) { return LP(L, 2).s.accs[y.row].tick; }); ck('step 2 opens with four rows that name Output once', t0.length === 4 && t0.filter(function (t) { return /Output/.test(t); }).length === 1, t0.join(' | '));
-var dk = dark(L, S.ticks); ck('Continue is never dark without a drawn row saying why, and at most four rows are drawn', !dk.length, dk[0] || dark.n + ' combinations');
-[['a kept limit hidden whenever the board meets it', function (s, a, w) { return S.ticks(s, a, w).filter(function (y) { return !(s.accs[y.row].keep && w[y.row]); }); }],
- ['the first four rows, whatever holds Continue', function (s, a, w) { return S.ticks(s, a, w, 99).slice(0, 4); }], ['no cap', function (s, a, w) { return S.ticks(s, a, w, 99); }]].forEach(function (q) {
-  var r = dark(pool(), q[1]); ck('   red when broken: ' + q[0], r.length > 0, r[0]); });
+/* THE CIRCLES (owner, 2026-12-26: "Only the in work workstep should have a circle."; test/ckl_circle.js), in every state a short step can be in: each set of met checks (on an ordered step each count of them), with 60 draws each of what the board reads,
+ * what it shows done, which rules apply, a count under way, Continue lit and a trip. The rides ask the same function in every state they come through */
+var CIRC = require('./ckl_circle.js');
+function circles(L, K) { var b = [], n = 0, seed = 7, rnd = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647 < 0.5; }; L.forEach(function (x) { var N = x.s.accs.length, pr = { steps: [x.s] }, D = x.s.do;
+  for (var m = 0; m < (x.s.accs_ordered ? N + 1 : 1 << N); m++) for (var q = 0; q < 60; q++) { n++;
+    var all = x.s.accs.map(function (e, i) { return { met: x.s.accs_ordered ? i < m : !!(m >> i & 1) }; }), w = D.map(function (d, i) { return d.wait_s && (d.when || !d.fix) ? i : -1; }).filter(function (i) { return i >= 0; })[0], full = all.every(function (a) { return a.met; });
+    var c = { step_index: 0, accs: all, row_now: x.s.accs.map(rnd), do_met: D.map(function (d) { return !!d.until && rnd(); }), when_on: D.map(function (d) { return !!d.when && rnd(); }), awaiting_ack: full, trip_notice: !full && q > 55, do_wait: w >= 0 && rnd() ? { i: w, k: w, el: 5, need: 60 } : null };
+    c.do_ever = c.do_met.map(function (d) { return d || rnd(); }); var t = CIRC.bad(K || S, pr, c); if (t) b.push(x.k + ' met ' + m.toString(2) + ': ' + t); if (b.length > 3) return; } }); circles.n = n; return b; }
+var cb = circles(L); ck('one open circle, on the highlighted line; none only when the step is done or the reactor has tripped; the closed line has the same', !cb.length, cb[0] || circles.n + ' states');
+[['a circle on every action of the open check', 'mark', function (st, i, c, o) { return S.live(st, S.nextRow(st, c.accs)).indexOf(i) >= 0 && !st.do[i].fix ? 'now' : S.mark(st, i, c, o); }], ['no circle while a `fix` is asked for', 'mark', function (st, i, c, o) { var q = S.mark(st, i, c, o); return q === 'now' && st.do[i].fix ? '' : q; }],
+ ['the circle on the first action, whatever is done', 'mark', function (st, i, c, o) { var q = S.mark(st, i, c, o); return q === 'done' || c.awaiting_ack || c.trip_notice ? q : i === 0 ? 'now' : ''; }], ['an X for the press alone', 'mark', function (st, i, c, o) { return !st.do[i].fix && S.mark(st, i, c, o) === '' && c.do_met[i] ? 'done' : S.mark(st, i, c, o); }],
+ ['the closed line without its mark', 'line', function (p, c) { return S.line(p, c).replace('ckl-mark-now', ''); }]].forEach(function (q) { var K = Object.create(S); K[q[1]] = q[2]; var r = circles(pool(), K); ck('   red when broken: ' + q[0], r.length > 0, r[0]); });
+/* an X comes with the last of an action's checks and goes when one falls out; the later ones keep theirs; the condition is yellow while it is out */
+(function () { var st = at(L, 'pwr_heatup', 8).s, i = st.do.findIndex(function (d) { return d.cond; }), c = function (met, now) { return { step_index: 0, accs: met.map(function (m) { return { met: !!m }; }), row_now: now.map(Boolean), do_met: st.do.map(function (d) { return !!d.until; }), when_on: [] }; }, m = function (k) { return st.do.map(function (d, j) { return d.fix ? '-' : { now: 'o', done: 'X' }[S.mark(st, j, k)] || '.'; }).join('') + (S.out(st, i, k) ? ' yellow' : ''); };
+  var got = [c([1, 0, 0, 0, 0, 0], [1, 1, 0, 0, 0, 1]), c([1, 1, 1, 1, 0, 0], [1, 1, 1, 1, 0, 1]), c([1, 1, 1, 1, 0, 0], [1, 1, 1, 1, 0, 0]), c([1, 1, 1, 1, 1, 0], [1, 1, 1, 1, 1, 0]), c([0, 1, 1, 1, 0, 0], [0, 1, 1, 1, 0, 1]), c([1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1])].map(m).join(' | '), want = 'X-o.. | X-XXo | X-XXo yellow | X-XXo yellow | o-XX. | X-XXX';
+  ck('Heatup 8: X with the last check, back in work when one falls out while later ones keep the X, yellow while Subcooling is out', got === want, got);
+  var f = S.finished; S.finished = function (st, i, k, row) { var d = st.do[i]; return row < 0 || !!(d.until && k.do_met[i]) || f(st, i, k, row); }; got = [c([0, 1, 1, 1, 0, 0], [0, 1, 1, 1, 0, 1])].map(m).join(); S.finished = f; ck('   red when broken: the press alone gives the X', got !== 'o-XX.', got); })();
 /* THE TEN-STEP RAISE POWER, FROZEN (2026-12-24: the shipped card has five steps). The checks below set readings by hand against its numbers, its rows and its `turn` rule, to test how the layer counts taps,
  * waits and steadies a gauge. The shipped card has its own checks under "THE SHIPPED RAISE POWER". `withTen(fn)` runs fn with the frozen card in the pool, for a live service that opens it by id */
 var TEN = require('./fixtures/raise_power_ten_steps.json');

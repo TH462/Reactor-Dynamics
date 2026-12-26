@@ -1,7 +1,8 @@
 /* What the lower power walkthrough adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. */
 module.exports = function (h) { return {
   /* steps over the word limit, and what they may hold: five actions, one press or one condition each, with nine numbers and limits the player must keep to */
-  over: { 4: 76, 5: 93 },   /* the words over the rules say what to do while none is lit */   /* 4: the goal says why this cut is slower */
+  /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
+  over: { 2: 90, 3: 74, 4: 92, 5: 133 },   /* the words over the rules say what to do while none is lit */   /* 4: the goal says why this cut is slower */
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   2: [

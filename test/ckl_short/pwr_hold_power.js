@@ -1,7 +1,8 @@
 /* What the hold full power walkthrough adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. One range and the same two rules in every step (2026-12-25). */
 module.exports = function (h) { return {
   /* over the word limit: the range, both rules and the dose */
-  over: { 4: 85, 5: 85 },
+  /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
+  over: { 4: 85, 5: 86 },
   known: {
   1: [
       ],

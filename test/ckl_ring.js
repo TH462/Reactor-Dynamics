@@ -23,12 +23,12 @@ var WAITS = /^(If|When|Wait|Check|Leave|Keep|Raise ΔREF|Watch|Follow|Then|A pla
 exports.sweep = function (RD, L, src, all) {
   var S = RD.CklShort, on = true, ring = exports.rings(RD, function () { return on; }, src), out = [];
   L.forEach(function (x) { var st = x.s, seen = {}; st.accs.forEach(function (e, row) { if (e.hidden) return; var l = S.live(st, row);
-    for (var m = 0; m < 1 << l.length; m++) {
+    for (var m = 0; m < 2 << l.length; m++) {   /* the last bit: what is not done now was done earlier in the step, or never (another number was typed) */
       var dm = st.do.map(function () { return false; }), wo = dm.slice(), ok = true;
       l.forEach(function (i, k) { var d = st.do[i], b = !!(m >> k & 1); if (d.when && !d.until) wo[i] = b; else if (d.until) { dm[i] = b; if (d.when) wo[i] = !b; } else if (b) ok = false; }); if (!ok) continue;
-      var c = { procedure_id: x.p.id, step_index: x.i, accs: st.accs.map(function (q, j) { return { met: j < row }; }), do_met: dm, when_on: wo }, now = S.now(st, row, dm, wo, null), i = now.length ? now[0] : -1, d = st.do[i], bad = [];
+      var c = { procedure_id: x.p.id, step_index: x.i, accs: st.accs.map(function (q, j) { return { met: j < row }; }), do_met: dm, do_ever: m >> l.length & 1 ? dm.map(function () { return true; }) : dm, when_on: wo }, now = S.marked(st, c, row), i = now.length && now[0] >= 0 ? now[0] : -1, d = st.do[i], bad = [];
       on = true; var lit = ring(st, c); on = false; var early = ring(st, c); on = true;
-      var t = d ? d.t.replace(/^[A-Z][a-z]+ tab: (.)/, function (q, c) { return c.toUpperCase(); }) : '', want = named(t), may = named(now.map(function (q) { return st.do[q].t + ' ' + (st.do[q].t_1m || ''); }).join(' ')), rule = !!(d && S.isRule(d)), waits = WAITS.test(t) && !rule;
+      var t = d ? d.t.replace(/^[A-Z][a-z]+ tab: (.)/, function (q, c) { return c.toUpperCase(); }) : '', want = named(t), may = named(now.map(function (q) { return st.do[q].t + ' ' + (st.do[q].t_1m || '') + ' ' + (st.do[q].line || ''); }).join(' ')), rule = !!(d && S.isRule(d)), waits = WAITS.test(t) && !rule;
       if (d && d.t_1m) want = named(d.t_1m).concat(want).filter(function (q, j, a) { return a.indexOf(q) === j; });
       lit.forEach(function (q) { if (may.indexOf(q) < 0) bad.push('rings ' + q); });
       if (!waits || d.hl_when) want.forEach(function (q) { if (lit.indexOf(q) < 0) bad.push('does not ring ' + q); });

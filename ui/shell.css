@@ -3834,9 +3834,10 @@ select.num-input { width: auto; }
 
 /* THE SHORT FORM OF A WALKTHROUGH STEP (owner, 2026-12-24): goal, numbered actions, ticks, More. */
 .ckl-short .ckl-ico, .ckl-line { display: none; }
-.ckl-do { margin: 6px 0 4px; padding: 0; list-style: none; counter-reset: d; }
-.ckl-do li { counter-increment: d; position: relative; padding: 5px 6px 5px 46px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
-.ckl-do li::before { content: counter(d) "."; position: absolute; left: 26px; font-weight: 700; }
+.ckl-do { margin: 6px 0 4px; padding: 0; list-style: none; }
+.ckl-do li { position: relative; padding: 5px 6px 5px 46px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
+.ckl-do li[hidden] { display: none; }
+.ckl-do li::before { content: attr(data-n) "."; position: absolute; left: 26px; font-weight: 700; }
 .ckl-do .ckl-do-now { border-left-color: #6aa9e0; background: rgba(106, 169, 224, .13); }
 .ckl-do .ckl-do-done { color: var(--text-2); }
 /* the mark left of the number (owner, 2026-12-26: "The circle x is actually an industry standard"): nothing, an open circle, a circle with an X. Its room is always there */
@@ -3845,10 +3846,13 @@ select.num-input { width: auto; }
 .ckl-cond-out, .ckl-line .ckl-line-out { color: #ffd166; }   /* the condition in a wait's words ("Keep Subcooling above 20 °F.") while it is out of range */
 .ckl-live { float: right; display: grid; margin-left: 10px; font-size: 12.5px; line-height: 19px; font-variant-numeric: tabular-nums; text-align: right; color: var(--text-2); } .ckl-live > * { grid-area: 1 / 1; font-style: normal; } .ckl-live > i { visibility: hidden; } .ckl-live > i::before { content: attr(data-w); }   /* a count at the right end of the action's first line; the room of the longest one is kept */
 :is(.cp-no, .bp-lt) .ckl-mark { position: static; display: inline-block; vertical-align: -4px; margin-right: 6px; }
-.ckl-do .ckl-do-fix { counter-increment: none; }   /* a thing to put right has no number of its own: the numbers beside it must not change when it comes and goes */
 .ckl-do .ckl-do-fix::before { content: "!"; left: 30px; }
 .ckl-do .ckl-do-fix.ckl-do-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* something to put right is yellow, as a rule that is due (owner, 2026-12-25) */
 .ckl-do .ckl-do-badge { padding-left: 62px; } .ckl-do-badge .ckl-now { left: 24px; } .ckl-do .ckl-do-badge.ckl-do-now::before { content: none; }   /* room for the Now badge: it stood on the first letter ("LOW is not lit") */
+/* a phone: the finished worksteps in one line (owner, 2026-12-26) */
+.ckl-do .ckl-fold { padding: 0; border-left: 0; } .ckl-do .ckl-fold::before { content: none; }
+.ckl-fold button { position: relative; display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 10px 0 29px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ckl-fold .ckl-mark { left: 7px; top: 13px; } .ckl-fold i { margin-left: auto; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; } .ckl-fold [aria-expanded="true"] i { border-top: 0; border-bottom: 7px solid currentColor; }
 /* the rules of the step, apart from the numbers. The one that applies now is lit by colour alone: the same weight and size, so no line breaks elsewhere */
 .ckl-rules { margin: 2px 0 6px; padding: 5px 0 3px; border-top: 1px solid var(--rule); }
 .ckl-rules-h { padding: 0 6px 2px 7px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }
@@ -3859,7 +3863,7 @@ select.num-input { width: auto; }
 .ckl-rules .ckl-rule-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* the line that is due: the same look in every step */
 .ckl-now { position: absolute; left: 5px; top: 4px; padding: 0 4px; border-radius: 3px; background: #ffd166; color: #1a1408; font-size: 12px; line-height: 17px; }
 .ckl-rules-in { margin: 2px 0 0 -46px; padding: 0; border-top: 0; font-weight: 400; }
-.ckl-do .ckl-rules-in li { counter-increment: none; padding: 3px 6px 3px 60px; }
+.ckl-do .ckl-rules-in li { padding: 3px 6px 3px 60px; }
 .ckl-do .ckl-rules-in li::before { content: "•"; left: 48px; font-weight: 400; }
 .ckl-rules-in .ckl-now { left: 5px; }
 .ckl-band { margin-top: 2px; font-weight: 600; } .ckl-band-in, .ckl-band-back { color: #7fd6a0; } .ckl-band-out, .ckl-band-end { color: #ffd166; }

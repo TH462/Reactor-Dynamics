@@ -176,10 +176,15 @@
   /* Never under a finger: a tab that moved while one was down put another key under it, and the lift pressed that one (MEASURED 2026-12-26: a finger on AUTO sent the feed pump's OFF). A pan ends its pointer
    * (pointercancel) while the finger is still on the glass, so the touches count too; and a tab still gliding is the player's. */
   function busy() { return touches > 0 || Object.keys(down).length > 0 || Date.now() - quiet < REST; }
+  /* ...and the open walkthrough step: a finger on it, or its own scroll under way (the fold of the finished worksteps waits for this, cklFoldNow in ui/app.js) */
+  var card = 0, still = 0; function onCard(t) { return !!(t && t.closest && t.closest('#instrCurrent, #cklRun, .instr-body')); }
+  function cardBusy() { return on && (card > 0 || Date.now() - still < REST); }
   function fingers() {
     var f = function (n, h) { document.addEventListener(n, function (e) { if (on) h(e); }, { capture: true, passive: true }); }, up = function (e) { delete down[e.pointerId]; quiet = Date.now(); };
     f('pointerdown', function (e) { down[e.pointerId] = 1; }); f('pointerup', function (e) { up(e); if (e.pointerType === 'touch') touches = Math.max(0, touches - 1); }); f('pointercancel', up);
     f('touchstart', function (e) { touches = e.touches.length; }); ['touchend', 'touchcancel'].forEach(function (n) { f(n, function (e) { touches = e.touches.length; if (!touches) down = {}; quiet = Date.now(); }); });
+    f('touchstart', function (e) { card = [].filter.call(e.touches, function (q) { return onCard(q.target); }).length; }); ['touchend', 'touchcancel'].forEach(function (n) { f(n, function (e) { if (card) still = Date.now(); card = [].filter.call(e.touches, function (q) { return onCard(q.target); }).length; }); });
+    f('scroll', function (e) { if (e.target.querySelector && (onCard(e.target) || e.target.querySelector('#cklRun')) && still && Date.now() - still < REST) still = Date.now(); });   // a glide after the finger has gone
     f('scroll', function (e) { if (e.target.classList && e.target.classList.contains('cc-slot')) quiet = Date.now(); });
   }
   function bring() {
@@ -222,5 +227,5 @@
     document.addEventListener('focusin', function () { if (on) setTimeout(lift, 250); }); document.addEventListener('focusout', function () { if (on) setTimeout(function () { if (!typing()) window.scrollTo(0, 0); lift(); check(); }, 60); });
     ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); } });
   }
-  RD.BoardPhone = { asked: asked, active: function () { return on; }, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
+  RD.BoardPhone = { asked: asked, active: function () { return on; }, cardBusy: cardBusy, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
 })();
