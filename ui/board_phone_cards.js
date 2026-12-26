@@ -54,7 +54,7 @@
     if (beside) dw = Math.floor(k * Math.max(95, Math.min(130, H * 0.155))); else if (tight && !side) dw = Math.round(k * Math.min(dw / k, Math.max(0.42 * W / k, Math.min(0.62 * W / k, left - 290))));
     var s = dw / (RIGHT - LEFT), g = { W: W, H: H, side: side, tight: !!tight && !side, beside: beside, s: s, dx: side || beside ? 0 : Math.round((W - dw) / 2), dy: ROW.top + ROW.gauges, dw: dw, dh: Math.ceil((FLOOR - TOP) * s) };
     g.room = left - g.dh; g.few = !g.tight && dw < 345 ? 1.08 : 0;   // a plant this small has room for few names at 11 px
-    if (side) g.gw = Math.max(dw, 384); return g;
+    if (side) g.gw = Math.max(dw, Math.min(384, Math.max(345, W - 400))); return g;   // 345: six gauges of 54 px
   }
   function bounds(g) { return { x: LEFT - g.dx / g.s, y: TOP - g.dy / g.s, w: g.W / g.s, h: g.H / g.s }; }
   function size() {
@@ -67,7 +67,7 @@
   function fit(tab) {
     if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!sheet; geo = place(geo.W, geo.H, t, !!sheet);
     var g = geo, b = bounds(g), pn = A.el.panel, st = A.el.stage, z = Math.min(1.08, Math.max(0.94, g.W / 390)); A.ctx.bounds = b; pn.style.left = b.x + 'px'; pn.style.top = b.y + 'px';
-    z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; if (g.few) z = g.few; st.classList.toggle('bp-few', !!g.few); st.classList.toggle('bp-fewer', !!g.few && g.dw < 300); st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96); st.classList.toggle('bp-beside', g.beside);
+    z *= g.side ? Math.max(0.8, Math.min(1, g.dw / 390)) : 1; if (g.few) z = g.few; st.classList.toggle('bp-few', !!g.few); st.classList.toggle('bp-fewer', !!g.few && g.dw < 290); st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight || g.side && t); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96); st.classList.toggle('bp-beside', g.beside);
     room('--bp-dh', g.dh); room('--bp-dw', g.dw); if (g.side) room('--bp-col', g.gw); st.style.setProperty('--bp-cl', Math.floor((g.dh - 44) / 17)); lines(); RD.PwrBoard.layout();
   }
   function room(n, v) { document.documentElement.style.setProperty(n, v + 'px'); }   // on the page itself: the 1/M plot is a window of its own
@@ -75,7 +75,7 @@
   function strip() { return el.strip && el.strip.classList.contains('bp-step') ? 60 : 44; }
 
   function mounted(api) {
-    A = api; var pn = A.el.panel, st = A.el.stage, g = geo; st.classList.add('bp-stage'); st.classList.toggle('bp-side', g.side); pn.classList.add('bp');
+    A = api; var pn = A.el.panel, st = A.el.stage, g = geo; st.classList.add('bp-stage'); st.classList.toggle('bp-side', g.side); st.classList.toggle('bp-narrow', g.side && g.W < 720); st.classList.toggle('bp-slim', g.side && g.gw < 384); pn.classList.add('bp');
     pn.style.setProperty('--gw', (g.side ? g.gw : g.W) + 'px');
     /* the top row */
     var top = pn.querySelector('.cc-top'), trip = pn.querySelector('.cc-trip'), time = mk('div', 'bp-time');
@@ -136,8 +136,8 @@
    * the old number and typing replaces it (once more after the tap: Safari puts the caret back when it ends). */
   function boxes(pn) {
     [].forEach.call(A.el.stage.querySelectorAll('.cc-panel .bd-num-frame, .cc-store .bd-num-frame'), function (f) {
-      var i = f.querySelector('input'), sent = 0, go = function () { if (Date.now() - sent < 500) return; sent = Date.now(); i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }, b = key('bp-enter', 'Enter', go, null), all = function () { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }, fresh = false;
-      b.tabIndex = -1; b.addEventListener('mousedown', function (e) { e.preventDefault(); }); b.addEventListener('pointerup', go);   // at the lift of the finger, before the box loses the focus. Never preventDefault on pointerdown: Safari then sends no click (MEASURED 2026-12-26, the figure was never sent)
+      var i = f.querySelector('input'), go = function () { i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }, b = key('bp-enter', 'Enter', go, null), all = function () { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }, fresh = false;
+      b.tabIndex = -1; b.addEventListener('mousedown', function (e) { e.preventDefault(); }); // a plain click: a finger that slides off sends nothing
       i.setAttribute('enterkeyhint', 'done');
       i.addEventListener('focus', function () { fresh = true; all(); }); i.addEventListener('click', function () { if (fresh) all(); fresh = false; }); f.appendChild(b);
     });
@@ -146,10 +146,10 @@
   /* ---- alarms, chart, Instructor, menu, speed: today's own cards over the controls; the plant stays in sight ---- */
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function toggle(p) { if (sheet === p) close(); else open(p); }
-  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead'); } }
+  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead'); } }
   function close() { if (!sheet) return; shut(); fit(); }
   function open(p) {
-    shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit(); el.head.hidden = p === 'chart' && (geo.side || geo.H < 600); app().classList.toggle('bp-nohead', el.head.hidden); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
+    shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
     if (p === 'instructor' && h) h.selectTab('instructor'); if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
   }
   function mark() { [['alarms', el.alarms], ['chart', el.chart], ['instructor', el.line], ['menu', el.menu], ['speed', el.speed]].forEach(function (q) { if (q[1]) { q[1].classList.toggle('bp-on', sheet === q[0]); q[1].setAttribute('aria-expanded', sheet === q[0] ? 'true' : 'false'); } }); }
