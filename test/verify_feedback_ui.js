@@ -255,7 +255,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await cgp.close();
 
   /* ---- 2c. the opener lesson: no nudge while it runs; its finished card rated as a lesson; armed after ---- */
-  var OURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1';
+  var OURL = 'file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers';
   var co = await ctxFor(1440, 900), po = await co.newPage();
   po.on('pageerror', function (e) { errs.push(e.message); });
   await po.goto(OURL); await po.waitForSelector('#mainMenuBtn', { state: 'attached' });

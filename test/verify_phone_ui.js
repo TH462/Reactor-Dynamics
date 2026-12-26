@@ -390,7 +390,7 @@ function same() {   // the phone's figures against the board's own tiles and dri
       ok('noflow', a[0] === 'In use' && a[3] === true && b[0] === 'No flow' && b[3] === false && b.indexOf('rgb(255, 106, 77)') > 0 && !cut.length, 'cold shutdown, a blackout: Cooldown goes from "' + a[0] + '" to "' + b[0] + '" in red (' + b.slice(1, 3) + '), cut off: ' + (cut.join('; ') || 'nothing')); await p.context().close();
     },
     guided: async function () {
-      var p = await open(393, 760, true, 'pwr2&opener=1'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
+      var p = await open(393, 760, true, 'pwr2&opener=1&flags=+openers'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
       for (var i = 0; i < K.length; i++) {
         if (!(await on(p))) out.push('no phone layout before ' + K[i][0]);
         if (K[i][1]) {
