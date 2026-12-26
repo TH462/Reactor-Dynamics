@@ -70,8 +70,8 @@
   }
   /* Steam out along the top, the turbine over its condenser, the feedwater back along the middle. */
   function hall(L, o) {
-    var s = o.hot - 302, x = o.hx, ts = o.ts, cs = o.cs, g = o.gap || 0, S = function (id, a, b, f, t) { L.pipe(id, a, b, 'steam', 'medium', f, t); }, F = function (id, a, b, f, t) { L.pipe(id, a, b, 'water', 'medium', f, t); };
-    L.tee(T_ADV, x, s, 'up', 22); L.art(ADV, x - 24, s - 47); L.valve(MSIV, x + 47, s, 56, 'h'); L.tee(T_DUMP, x + 94 + g, s, 'down', 22); L.valve(GOV, x + 182, s, 56, 'h'); L.valve(DUMP, x + 94 + g, s + 48, 48, 'v');
+    var s = o.hot - 302, x = o.hx, m = o.mx || 0, ts = o.ts, cs = o.cs, g = o.gap || 0, S = function (id, a, b, f, t) { L.pipe(id, a, b, 'steam', 'medium', f, t); }, F = function (id, a, b, f, t) { L.pipe(id, a, b, 'water', 'medium', f, t); };
+    L.tee(T_ADV, x + m, s, 'up', 22); L.art(ADV, x + m - 24, s - 47); L.valve(MSIV, x + m + 47, s, 56, 'h');   /* m: these two further along the pipe, so that it leaves the building before them */ L.tee(T_DUMP, x + 94 + g, s, 'down', 22); L.valve(GOV, x + 182, s, 56, 'h'); L.valve(DUMP, x + 94 + g, s + 48, 48, 'v');
     L.art('turbineGenerator', x + 224, s - 27 * ts, ts); var ex = L.at.turbineGenerator.p['exhaust-out'], cx = ex[0] - 148 * cs - (o.cdx || 0), cy = s + 27 * ts + (o.cy || 50); L.art('condenser', cx, cy, cs);
     var r = L.at.condenser.p; L.art('coolingTower', X1 - 80 * o.ws, r['cw-return'][1] - 56 * o.ws, o.ws);
     var co = r['condensate-out'], fw = L.at.steamGenerator.p['fw-in'], pc = co[1] + 54, px = co[0] - 77;   // in a row under the condenser: feed pump, polisher, condensate pump
@@ -84,7 +84,7 @@
     L.pipe('pms3l83etan', 'condenser/cw-supply', 'coolingTower/cold-out', 'water', 'small', 'h', [(r['cw-supply'][0] + L.at.coolingTower.x + 5 * o.ws) / 2]); L.pipe('pms3l89l83h', 'condenser/cw-return', 'coolingTower/hot-in', 'water', 'small');
   }
   /* One round-topped building with a flat floor. */
-  function dome(x0, x1, top, floor, rise) { var m = (x0 + x1) / 2, k = 0.552, a = (x1 - x0) / 2, s = top + rise; return ['M', x0 + 14, floor, 'Q', x0, floor, x0, floor - 14, 'V', s, 'C', x0, s - rise * k, m - a * k, top, m, top, 'C', m + a * k, top, x1, s - rise * k, x1, s, 'V', floor - 14, 'Q', x1, floor, x1 - 14, floor, 'Z']; }
+  function dome(x0, x1, top, floor, rise) { var m = (x0 + x1) / 2, k = 0.6, a = (x1 - x0) / 2, s = top + rise; return ['M', x0 + 14, floor, 'Q', x0, floor, x0, floor - 14, 'V', s, 'C', x0, s - rise * k, m - a * k, top, m, top, 'C', m + a * k, top, x1, s - rise * k, x1, s, 'V', floor - 14, 'Q', x1, floor, x1 - 14, floor, 'Z']; }
 
   /* The readings of arrangement a, put by hand, the tool only checks them: x, y of the text (r: its right edge), how (1 one line, k the short name), the line to
    * what is measured. The row between the charging and the injection line, and the strip under it, hold what the loop's lower half needs. */
@@ -93,24 +93,24 @@
     imsgt6qmdgx: [718, 354, '', [[728, 355], [728, 344]]], ims5gq44zgr: [776, 404, 'r', [[780, 426], [816, 426]]], ims5gprvl7n: [776, 450, 'r', [[780, 472], [816, 472]]], imrr4fnxhlc: [718, 528, '', [[738, 563], [738, 580]]],
     imrr4g29a7c: [716, 592, '1', [[770, 609], [770, 620]]], imsgteavgid: [812, 661, '1', [[869, 664], [869, 646]]], imsgti1p0rm: [812, 691, '1', [[880, 691], [880, 684]]], ims3w1cb6jc: [812, 711, '1', [[880, 729], [880, 736]]],
     ims3w1lj7n6: [1011, 744, 'r', [[1014, 754], [1054, 752]]], bdSealInjection: [1091, 666, '1', [[1087, 675], [1073, 686]]], imsgti0gnpf: [1299, 633, '1r', [[1244, 650], [1244, 656]]], imrppyp0wfo: [790, 744, '1', [[786, 753], [758, 749]]],
-    imrpq0n2ujv: [790, 764, '1', [[786, 773], [758, 764]]], ims3wm0d0bu: [904, 206, '1', [[919, 224], [919, 283], [938, 283]]], bdAdvPct: [966, 231, 'r', [[969, 248], [981, 248]]], '=imrpp99kx2y': [1017, 230, '1', [[1024, 248], [1024, 264]]],
+    imrpq0n2ujv: [790, 764, '1', [[786, 773], [758, 764]]], ims3wm0d0bu: [904, 206, '1', [[919, 224], [919, 283], [938, 283]]], bdAdvPct: [1021, 225, '', [[1016, 240], [1006, 240]]], '=imrpp99kx2y': [1070, 230, '1', [[1068, 240], [1060, 240], [1060, 264]]],
     imsgunuyvon: [1087, 356, 'r', [[1089, 366], [1101, 348]]], imrppej8ulo: [1145, 306, '', [[1167, 305], [1167, 286]]], ims3xp168iy: [1150, 349, '', [[1190, 384], [1190, 440]]], bdTurbRpm: [1190, 213, '1', [[1245, 231], [1245, 262]]],
     imrsgkz4lq0: [1025, 398, '', [[1037, 432], [1037, 440]]], imrmstovyli: [1025, 581, '1', [[1069, 580], [1069, 560]]], imrmsu1bl4r: [1025, 603, '1', [[1022, 612], [1022, 568], [1037, 568]]], imrqrouhrdr: [1326, 590, '', [[1322, 606], [1304, 606]]],
-    bdCtmtPress: [526, 207, '', [[575, 244], [598, 262]]], imrpk4pjcpd: [560, 386, '', [[606, 422], [606, 464]]], ims2jva1ff5: [1029, 633, '1', [[1057, 650], [1057, 656]]], imrppeh5hkb: [1322, 213, '1', [[1386, 231], [1386, 262]]],
+    bdCtmtPress: [526, 207, '', [[575, 244], [592, 257]]], imrpk4pjcpd: [560, 386, '', [[606, 422], [606, 464]]], ims2jva1ff5: [1029, 633, '1', [[1057, 650], [1057, 656]]], imrppeh5hkb: [1322, 213, '1', [[1386, 231], [1386, 262]]],
     imro6qutiht: [560, 348, '1', [[556, 357], [544, 357], [544, 650]]]
   }, small: {
     ims2jf7fv7m: [690, 252, 'r', [[694, 262], [724, 262]]], imrsgch20pv: [690, 293, 'r', [[694, 303], [700, 303], [700, 288], [754, 288]]], bdPrtPress: [690, 334, 'r', [[694, 344], [699, 344], [699, 318], [720, 318]]], bdSafetyStatus: [720, 212, '1', [[803, 232], [803, 298]]],
     imsgt6qmdgx: [715, 352, '', [[724, 356], [724, 344]]], ims5gq44zgr: [782, 404, 'r', [[784, 425], [816, 425]]], ims5gprvl7n: [782, 450, 'r', [[784, 471], [816, 471]]], imrr4fnxhlc: [715, 498, '', [[738, 540], [738, 580]]],
     imrr4g29a7c: [715, 590, '1', [[780, 611], [780, 620]]], imsgteavgid: [814, 660, '1', [[869, 662], [869, 646]]], imsgti1p0rm: [813, 690, '1', [[880, 691], [880, 684]]], ims3w1cb6jc: [813, 711, '1', [[880, 729], [880, 736]]],
     ims3w1lj7n6: [1016, 766, '1r', [[1008, 767], [1052, 750]]], bdSealInjection: [1091, 663, '1', [[1087, 675], [1073, 686]]], imsgti0gnpf: [1334, 631, '1r', [[1244, 650], [1244, 656]]], imrppyp0wfo: [779, 742, '1', [[776, 753], [758, 749]]],
-    imrpq0n2ujv: [779, 763, '1', [[776, 773], [758, 764]]], ims3wm0d0bu: [896, 205, '1', [[912, 225], [912, 284], [945, 284]]], bdAdvPct: [966, 231, 'r', [[969, 248], [981, 248]]], '=imrpp99kx2y': [1007, 228, '1', [[1024, 249], [1024, 264]]],
+    imrpq0n2ujv: [779, 763, '1', [[776, 773], [758, 764]]], ims3wm0d0bu: [908, 204, '1', [[919, 224], [919, 284], [945, 284]]], bdAdvPct: [1021, 224, '', [[1016, 240], [1006, 240]]], '=imrpp99kx2y': [1086, 232, '1', [[1092, 252], [1070, 264]]],
     imsgunuyvon: [1089, 352, 'r', [[1090, 362], [1101, 348]]], imrppej8ulo: [1143, 304, '', [[1167, 304], [1167, 286]]], ims3xp168iy: [1146, 345, '', [[1190, 386], [1190, 440]]], bdTurbRpm: [1121, 211, '1', [[1245, 231], [1245, 262]]],
     imrsgkz4lq0: [1024, 393, '', [[1037, 432], [1037, 440]]], imrmstovyli: [1025, 581, '1', [[1069, 582], [1069, 560]]], imrmsu1bl4r: [1025, 602, '1', [[1022, 612], [1022, 568], [1037, 568]]], imrqrouhrdr: [1434, 592, 'r', [[1318, 606], [1304, 606]]],
-    bdCtmtPress: [526, 206, '', [[575, 248], [598, 262]]], imrpk4pjcpd: [560, 384, '', [[606, 426], [606, 464]]], ims2jva1ff5: [1027, 631, '1', [[1057, 650], [1057, 656]]], imrppeh5hkb: [1435, 211, '1r', [[1386, 231], [1386, 262]]],
+    bdCtmtPress: [526, 206, '', [[575, 247], [590, 258]]], imrpk4pjcpd: [560, 384, '', [[606, 426], [606, 464]]], ims2jva1ff5: [1027, 631, '1', [[1057, 650], [1057, 656]]], imrppeh5hkb: [1435, 211, '1r', [[1386, 231], [1386, 262]]],
     imro6qutiht: [560, 350, '1', [[556, 361], [544, 361], [544, 650]]]
   } };
   /* cuts: the section lines, left of the pressurizer, between it and the steam generator, between the main steam side and the turbine, under the condenser */
-  var A = { hot: 580, rx: 531, P: 816, way: -1, sg: 859, floor: 790, t: { spray: 706, acc: 728, si: 790, chg: 806 }, inv: 1070, iy: 656, y1: 784, vw: 199, where: 'beside', hx: 985, gap: 22, ax: 1055, feedX: 1124, ts: 1.3, cs: 1.18, cdx: 13, ws: 1.12, cy: 70, x1: 1438, wall: [526, 1019, 206, 200], cuts: [696, 866, 1132, 513], fans: [[582, 308], [605, 308], [582, 331], [605, 331]], hand: HAND };
+  var A = { hot: 580, rx: 531, P: 816, way: -1, sg: 859, floor: 790, t: { spray: 706, acc: 728, si: 790, chg: 806 }, inv: 1070, iy: 656, y1: 784, vw: 199, where: 'beside', hx: 985, mx: 18, gap: 22, ax: 1055, feedX: 1124, ts: 1.3, cs: 1.18, cdx: 13, ws: 1.12, cy: 70, x1: 1438, wall: [526, 1019, 206, 165], cuts: [696, 866, 1132, 513], fans: [[582, 308], [605, 308], [582, 331], [605, 331]], hand: HAND };
   function set(o, n) { var r = {}, k; for (k in o) r[k] = o[k]; for (k in n) r[k] = n[k]; return r; }
   var SETS = { a: A };
 
