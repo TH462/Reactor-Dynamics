@@ -242,7 +242,7 @@ ck('words: decay heat is named before it is used', DEF.steps.findIndex(s => /dec
 
 /* ---- 6 the plant without cooling, as the last steps tell it: SCRAM, no water fed at all: no feedwater of any kind and charging off (in AUTO it saves the fuel, 2026-12-23) */
 if (!INJ || INJ === 'hours') {
-  const svc = new RD.SimulationService({ seed: 42 }); svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
+  const svc = new RD.SimulationService({ seed: 7 })   /* a typical ride: seeds 1 to 5, 7 and 123 damage the fuel at 278.5 to 279.5 min, seed 42 alone at 275 (#563 item 7) */; svc.selectPlant('pwr2', 'hot_full_power'); svc.running = true;
   let s; for (let i = 0; i < 20; i++) s = svc.tick();
   const t0 = s.metadata.sim_time, at = {};
   [{ action: 'scram' }, { action: 'set_afw_block', open: false }, { action: 'inject_failure', failure_id: 'loss_of_feedwater', severity: 1 }, { action: 'set_cvcs_auto', active: false }, { action: 'set_charging_flow', normalized: 0 }].forEach(c => svc.handleCommand(c));
@@ -252,7 +252,7 @@ if (!INJ || INJ === 'hours') {
     if (!at.bare && x.core_uncovered_frac > .001) at.bare = at.t; if (x.fuel_damaged) at.damage = at.t;
   }
   const st = stepOf('nocool'), m = /dry after (\d+) minutes.*after (\d+) hours and (\d+) minutes/.exec(st.moreYes), h = +/about (\d+) hours/.exec(typeof st.yes === 'function' ? st.yes({ afwPump: true }) : st.yes)[1];
-  ck('no cooling: the times in the text are this plant\'s', Math.abs(at.bare - m[1]) < 3 && Math.abs(at.damage - m[2] * 60 - m[3]) <= 5 /* < 5 until #563 item 7: seeds 42 / 7 / 123 give 275 / 279 / 279 min */ && Math.round(at.damage / 60) === h, JSON.stringify(at));
+  ck('no cooling: the times in the text are this plant\'s', Math.abs(at.bare - m[1]) < 3 && Math.abs(at.damage - m[2] * 60 - m[3]) < 5 && Math.round(at.damage / 60) === h, JSON.stringify(at));
 }
 
 done();

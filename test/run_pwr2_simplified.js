@@ -837,7 +837,7 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   ck('rod stops, simplified: the rod stop computes (alarm source) but the control bank drives through it to full out, and a press is accepted',
      hS.stop && hS.rod === 627 && hS.refused === 'accepted', 'stop seen ' + hS.stop + ', rod ' + hS.rod.toFixed(1) + ', press ' + hS.refused.slice(0, 40));
   ck('rod stops, full PWR: unchanged — the 103 % stop holds the bank and refuses the press by name',
-     hF.stop && hF.crept < 0.5 && hF.rod < 626 && /^The rods cannot be withdrawn/.test(hF.refused), 'rod ' + hF.rod.toFixed(1) + ', crept ' + hF.crept.toFixed(2) + ' under the stop, press "' + hF.refused.slice(0, 40) + '"');
+     hF.stop && hF.crept < 0.5 && hF.rod < 626 && /The rods cannot be withdrawn/.test(hF.refused), 'rod ' + hF.rod.toFixed(1) + ', crept ' + hF.crept.toFixed(2) + ' under the stop, press "' + hF.refused.slice(0, 40) + '"');
   function tripPlant(simp, ic, dppm) { var s = boot(simp, ic), e = s.engine.eng; s.timeAcceleration = 1; s.tick(); s.handleCommand({ action: 'scram' });
     var n = 0; while ((e.sdSteps > 0 || e.rodSteps > 0) && n++ < 200) s.tick(); e.cv.boron_ppm -= dppm || 0; s.tick(); return s; }
   var R = tripPlant(true, 'hot_full_power'), eR = R.engine.eng, wR = R.assembleSnapshot().control_state.sd_pull_warning, tR = null;

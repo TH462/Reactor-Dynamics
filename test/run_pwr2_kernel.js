@@ -436,7 +436,7 @@ function runSuite(rec, quiet, only) {
        'control ' + cM0.toFixed(1) + ', shutdown ' + sM0.toFixed(1) + ' -> 0/0 in ' +
        (tDrop === null ? 'NEVER' : tDrop.toFixed(1) + ' s') + ' (runaway was ' + (runM ? 'running' : 'NOT running') + ')');
     ck('mg-restore-early', 'RESTORE pressed 0.5 s into the fall is REFUSED by name — the banks are still out',
-       !!(rEarly && rEarly.type === 'blocked' && /drive power cannot be restored until both rod banks/.test(rEarly.message)) && rodsEarly > 0.5 &&
+       !!(rEarly && rEarly.type === 'blocked' && /^Wait for both rod banks to drop to the bottom, then press ROD MG again/.test(rEarly.message)) && rodsEarly > 0.5 &&
        wM.eng().rodMgTripped === true,
        (rEarly && rEarly.message ? rEarly.message.slice(0, 60) : JSON.stringify(rEarly)) + '; control ' + rodsEarly.toFixed(1));
     var rW = wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' });
@@ -625,33 +625,38 @@ function runSuite(rec, quiet, only) {
     var shut = { action: 'set_hpi', active: false }, afOff = { action: 'set_afw', active: false };
     var mfw = { action: 'isolate_feedwater', active: false }, latch = { action: 'latch_turbine' };
     var CASES = [
-      ['accumulator valve at pressure', function () {}, { action: 'close_accumulator_valve' }, /above 1615 psi.*heaters off.*spray open/],
-      ['RHR at pressure', function () {}, { action: 'set_rhr', active: true }, /above 440 psi.*Lower it below 440 psi/],
-      ['RHR with injection running', function (e) { e.ec.lhsiRunning = true; }, { action: 'set_rhr', active: true }, /STOP on the ECCS card/],
-      ['low-pressure trip block, pressure high', function () {}, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /below 1973 psi/],
-      ['low-pressure trip block, power high', function (e) { e.ins.reading.primary_pressure = 12; }, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /above 8 % reactor power/],
-      ['safety injection block', function () {}, { action: 'set_trip_block', trip_id: 'si_trip', blocked: true }, /below 1973 psi/],
-      ['power trip block at low power', function (e) { e.ins.reading.power_range = 3; }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }, /above 8 % reactor power/],
-      ['source range block', function (e) { e.ins.reading.intermediate_range = 1e-12; }, { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, /INTER RANGE reads 1\.0e-10 A/],
-      ['letdown under the level cut', function (e) { e.pz.lowLevelCut = true; }, { action: 'set_letdown', open: true }, /above 20 % with charging/],
-      ['ECCS stop, first minute', function (e) { e.pt.si = true; e.pt.si_t = 18; }, shut, /STOP again in 42 s/],
-      ['ECCS stop, no trip', function (e) { e.pt.si = true; e.pt.si_t = 100; }, shut, /Press SCRAM first/],
-      ['aux feed stop under safety injection', function (e) { e.pt.si = true; e.pt.afas_mdafw = true; }, afOff, /STOP on the ECCS card first/],
-      ['aux feed stop, first minute', function (e) { e.pt.afas_mdafw = true; e.pt.afas_t = 18; }, afOff, /STOP again in 42 s/],
-      ['main feed restore under safety injection', function (e) { e.pt.si = true; e.fw.isolated = true; }, mfw, /STOP on the ECCS card first/],
-      ['main feed restore, low Tavg', function (e) { e.pt.fwi_lo_tavg = true; }, mfw, /Reset the reactor trip/],
-      ['main feed restore, first minute', function (e) { e.pt.fwi = true; e.pt.fwi_t = 18; }, mfw, /RESTORE again in 42 s/],
-      ['rods under a latched trip', function (e) { e.pt.reactor_trip = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /press the SCRAM button/],
-      ['rods with the drive power off', function (e) { e.rodMgTripped = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /press ROD MG/],
-      ['rod drive power restore, rods out', function (e) { e.rodMgTripped = true; }, { action: 'reset_rod_mg' }, /at the bottom/],
-      ['rods, runaway withdrawal', function (e) { e.runaway = { rate: 1 }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: -5 }, /Press SCRAM/],
-      ['rods above 103 %', function (e) { e.rodSteps = 500; e.rpsReport = { rod_stop_causes: { pr_high_flux: true } }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: 5 }, /above 103 %.*still insert/],
-      ['turbine latch, valve shut', function (e) { e.tb.tripped = true; e.msiv.pos = 0; }, latch, /steam isolation valve is not open\. Open it/],
-      ['coolant pump, no offsite power', function (e) { e.elec.offsite = false; }, { action: 'set_rcp', running: true }, /Restore offsite power first/],
-      ['a second break', function (e) { e.brk = { open: true, injected_id: 'large_loca', area_m2: 0.001 }; }, { action: 'inject_failure', failure_id: 'sgtr', severity: 0.4 }, /Small-break LOCA.*Clear it first/],
-      ['a second steam line break', function (e) { e.slb = { area_m2: 0.01, inside: true }; }, { action: 'inject_failure', failure_id: 'steam_line_break', severity: 0.4 }, /inside containment\. Clear it first/]
+      ['accumulator valve at pressure', function () {}, { action: 'close_accumulator_valve' }, /Turn the pressurizer heaters off and hold spray open until pressure is below 1615 psi\./, /no power above that/],
+      ['RHR at pressure', function () {}, { action: 'set_rhr', active: true }, /Lower PRIMARY PRESSURE below 440 psi, then press ALIGN again\./, /cannot be aligned above that/],
+      ['RHR with injection running', function (e) { e.ec.lhsiRunning = true; }, { action: 'set_rhr', active: true }, /Press STOP on the ECCS card first\./, /uses the same pumps/],
+      ['low-pressure trip block, pressure high', function () {}, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /Lower PRIMARY PRESSURE first\./, /below 1973 psi/],
+      ['low-pressure trip block, power high', function (e) { e.ins.reading.primary_pressure = 12; }, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /Lower power first\./, /above 8 % reactor power/],
+      ['safety injection block', function () {}, { action: 'set_trip_block', trip_id: 'si_trip', blocked: true }, /Lower PRIMARY PRESSURE first\./, /below 1973 psi/],
+      ['power trip block at low power', function (e) { e.ins.reading.power_range = 3; }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }, /Raise power first\./, /above 8 % reactor power/],
+      ['source range block', function (e) { e.ins.reading.intermediate_range = 1e-12; }, { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, /Raise power first\./, /INTER RANGE reads 1\.0e-10 A/],
+      ['letdown under the level cut', function (e) { e.pz.lowLevelCut = true; }, { action: 'set_letdown', open: true }, /Raise the pressurizer level above 20 % with charging, then open letdown again\./, /was shut off because the level fell/],
+      ['ECCS stop, first minute', function (e) { e.pt.si = true; e.pt.si_t = 18; }, shut, /Press STOP again in 42 s\./, /first minute/],
+      ['ECCS stop, no trip', function (e) { e.pt.si = true; e.pt.si_t = 100; }, shut, /Press SCRAM first, then STOP\./, /until the reactor has tripped/],
+      ['aux feed stop under safety injection', function (e) { e.pt.si = true; e.pt.afas_mdafw = true; }, afOff, /Press STOP on the ECCS card first, then stop auxiliary feedwater\./, /safety injection is active/],
+      ['aux feed stop, first minute', function (e) { e.pt.afas_mdafw = true; e.pt.afas_t = 18; }, afOff, /Press STOP again in 42 s\./, /first minute/],
+      ['main feed restore under safety injection', function (e) { e.pt.si = true; e.fw.isolated = true; }, mfw, /Press STOP on the ECCS card first, then press RESTORE again\./, /safety injection is active/],
+      ['main feed restore, low Tavg', function (e) { e.pt.fwi_lo_tavg = true; }, mfw, /Reset the reactor trip, then press RESTORE again\./, /below 554 °F/],
+      ['main feed restore, first minute', function (e) { e.pt.fwi = true; e.pt.fwi_t = 18; }, mfw, /Press RESTORE again in 42 s\./, /first minute/],
+      ['rods under a latched trip', function (e) { e.pt.reactor_trip = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /Press the SCRAM button on the ROD CONTROL card once it reads PRESS TO RESET\./, /reactor trip is latched/],
+      ['rods with the drive power off', function (e) { e.rodMgTripped = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /Wait until both rod banks are at the bottom, then press ROD MG on the ROD CONTROL card\./, /drive power is off/],
+      ['rod drive power restore, rods out', function (e) { e.rodMgTripped = true; }, { action: 'reset_rod_mg' }, /Wait for both rod banks to drop to the bottom, then press ROD MG again\./, /cannot be restored until then/],
+      ['rods, runaway withdrawal', function (e) { e.runaway = { rate: 1 }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: -5 }, /Press SCRAM, or clear the failure\./, /a failure is withdrawing the rods/],
+      ['rods above 103 %', function (e) { e.rodSteps = 500; e.rpsReport = { rod_stop_causes: { pr_high_flux: true } }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: 5 }, /Lower REACTOR POWER first\./, /above 103 %.*still insert/],
+      ['rods, intermediate range stop', function (e) { e.rodSteps = 500; e.rpsReport = { rod_stop_causes: { ir_high_flux: true } }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: 5 }, /Block IR HIGH FLUX on the TRIP BLOCKS panel once REACTOR POWER is above 8 %\./, /reads too high.*still insert/],
+      ['turbine latch, valve shut', function (e) { e.tb.tripped = true; e.msiv.pos = 0; }, latch, /Open the main steam isolation valve\. Then press LATCH\./, /valve is not open/],
+      ['turbine latch, steam generator level', function (e) { e.tb.tripped = true; (e.rpsReport = e.rpsReport || {}).fwi = true; }, latch, /Let the steam generator level fall, then press RESTORE on the SG FEED card\. Then press LATCH\./, /level went too high/],
+      ['turbine latch, three causes', function (e) { e.tb.tripped = true; (e.rpsReport = e.rpsReport || {}).reactor_trip = true; e._mainFeedLost = true; e.msiv.pos = 0; }, latch, /Open the main steam isolation valve\. Start main feedwater\. Reset the reactor trip\. Then press LATCH\./, /not open.*pumps are off.*is latched/],
+      ['coolant pump, no offsite power', function (e) { e.elec.offsite = false; }, { action: 'set_rcp', running: true }, /Restore offsite power first\./, /diesel generators do not/],
+      ['a second break', function (e) { e.brk = { open: true, injected_id: 'large_loca', area_m2: 0.001 }; }, { action: 'inject_failure', failure_id: 'sgtr', severity: 0.4 }, /Clear the open leak or break first: Small-break LOCA[^.]*\./, /Only one/],
+      ['a second steam line break', function (e) { e.slb = { area_m2: 0.01, inside: true }; }, { action: 'inject_failure', failure_id: 'steam_line_break', severity: 0.4 }, /Clear the open steam line break first\./, /inside containment/]
     ];
-    var badL = [], badI = [], longest = 0;
+    /* WHAT TO DO COMES FIRST (critic, 2026-12-26): the Scanner line under the board shows about 105 characters at 1366 x 768, and
+     * the toast is gone in 5 s. The whole instruction ends inside that; the reason follows. */
+    var ACT_CHARS = 105, badA = [], badL = [], badI = [], longest = 0, longAct = 0;
     CASES.forEach(function (c) {
       ['learning', 'industry'].forEach(function (reg) {
         var wR = mkWorld(1);
@@ -659,12 +664,16 @@ function runSuite(rec, quiet, only) {
         var a = wR.cmd(c[2]), m = String(a && a.message || '');
         var shape = !!a && a.type === 'blocked' && a.code === 'INTERLOCK' && m.length > 20;
         if (reg === 'industry') { if (!shape || /pwr2_|WTSM|TS Bases|\[sourced|undefined|NaN|psig/.test(m) || m.length > 170) badI.push(c[0] + ': ' + (m || JSON.stringify(a))); return; }
+        var act = m.match(c[3]);
+        if (!act || act.index !== 0 || act[0].length > ACT_CHARS) badA.push(c[0] + ': ' + m); else longAct = Math.max(longAct, act[0].length);
         longest = Math.max(longest, m.length);
-        if (!shape || rx.test(m) || !c[3].test(m) || m.length > 230) badL.push(c[0] + ': ' + (m || JSON.stringify(a)));
+        if (!shape || rx.test(m) || !c[4].test(m) || m.length > 320) badL.push(c[0] + ': ' + (m || JSON.stringify(a)));
       });
     });
     ck('refuse-learning', CASES.length + ' interlock refusals come back blocked, in plain words that say what to do',
        badL.length === 0, badL.length ? badL.slice(0, 4).join(' | ') : 'longest ' + longest + ' characters');
+    ck('refuse-action-first', 'each starts with what to do, and that part ends within ' + ACT_CHARS + ' characters',
+       badA.length === 0, badA.length ? badA.slice(0, 4).join(' | ') : 'longest ' + longAct);
     ck('refuse-industry', '...and the Industry register reads one short line of plant shorthand', badI.length === 0, badI.slice(0, 4).join(' | '));
     /* the scan that keeps the list above honest: a NEW interlock thrown without the player's words */
     var bare = ['pwr2_shell.js', 'pwr2_engine.js'].reduce(function (n, f) {
@@ -997,6 +1006,8 @@ var MUTS = [
   ['the MG restore takes with the banks still falling (#903, critic M2)', 'SH',
    "      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {\n        throw EN.blocked('ROD MG RESTORE",
    "      if (false) {\n        throw EN.blocked('ROD MG RESTORE", { grp: 'B1' }],
+  ['the reason comes before what to do (critic, 2026-12-26)', 'SH',
+   "'Press STOP on the ECCS card first. Residual heat removal uses the same pumps.'", "'Residual heat removal uses the same pumps. Press STOP on the ECCS card first.'", { grp: 'R' }],
   ['the service throws the engine text again (#568 item 4)', 'SV',
    'if (!eR || !eR.refusal) throw eR;', 'throw eR;', { grp: 'R' }],
   ['the trip block door hands back the engine text (#568 item 4)', 'SV',

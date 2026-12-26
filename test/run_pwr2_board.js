@@ -1835,7 +1835,7 @@ function runSuite(quietRec) {
   w.svc.engine.eng.pz.lowLevelCut = false;
   var rLdOk = w.cmd({ action: 'set_letdown', open: true });
   q('under the 17 % cut an orifice press and a letdown flow demand are REFUSED with a reason naming the 20 % re-open; a close is not; above 20 % the press takes',
-    rLdA && rLdA.type === 'blocked' && /Letdown was shut off.*above 20 % with charging, then open letdown again/.test(rLdA.message || '') &&
+    rLdA && rLdA.type === 'blocked' && /above 20 % with charging, then open letdown again.*Letdown was shut off/.test(rLdA.message || '') &&
     rLdB && rLdB.type === 'blocked' && rLdX && !/error|blocked/.test(rLdX.type) && stillIso &&
     rLdOk && !/error|blocked/.test(rLdOk.type) && w.svc.engine.eng.cv.letdownIsolated === false,
     'OPEN under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
