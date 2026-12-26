@@ -170,6 +170,9 @@ var SHOULD = ['If you insert more than 40 steps in a row, low pressure trips the
    ['a save from later on keeps the cue', ' || s.metadata.timeline_epoch !== cklSnap.metadata.timeline_epoch', ''], ['the cue outlives the line it belongs to', "if (at !== cklWhenAt) {", "if (false) {"]].forEach(function (q) { var s2 = src.replace(q[1], q[2]); if (s2 === src) throw new Error('the injection changes nothing'); var r = R.cue(RD, pc, s2).join('|'); ck('   red when broken: ' + q[0], r !== want, r); });
   var ta = at(L, 'pwr_startup', 11).s, tk = { procedure_id: 'x', step_index: 0, accs: [{ met: true }, {}, {}], do_met: [false, true], when_on: ta.do.map(function (d) { return /tap WITHDRAW once/.test(d.t); }) }, ti = tk.when_on.indexOf(true); tk.do_tap = { i: ti, n: 3, done: 1, dir: -1 };
   ck('a set of taps under way rings its own direction', R.rings(RD, function () { return true; })(ta, tk).join() === 'Insert');
+  /* critic of 1.12.0-rc3: at the peak the rate reads exactly 0, and the line went on asking for WITHDRAW with the rods at 627 */
+  var out = at(L, 'pwr_hold_power', 3).s.accs.filter(function (q) { return q.overtaken; })[0].overtaken, down = function (o, rate) { var v = { control_bank_steps: 627, tavg_c: 302, tavg_rate_ind_c_per_hr: rate }; return [o].concat(o.and).every(function (w) { var x = v[w.p]; return w.op === '>=' ? x >= w.v : w.op === '<=' ? x <= w.v : w.op === '<' ? x < w.v : x > w.v; }); };
+  ck('Hold Full Power 3 stands down with the rods out and the water at its peak, not while it still warms', down(out, 0) && down(out, -1) && !down(out, 1));
   red('Startup 15 rings AUTO before it is yellow', 'pwr_startup', 15, 'turns yellow', function (x, d) { delete d.hl_when; });
 })();
 var SEEN = [];
