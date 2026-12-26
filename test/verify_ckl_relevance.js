@@ -427,7 +427,7 @@ function readMenu(page) {
     await page.waitForTimeout(2400);
     /* RE-DERIVED 2026-12-26 (the new board): a tile there is its frame, and what is left outside the input is the frame's own rim and the unit beside the number.
      * Load, the box a player works most: a press 2 px inside each corner, in the middle and on the unit, its step buttons aside.
-     * INJECTION: the tile's own pointerdown handler (pwr_board.js buildNumber) returned early -> red. */
+     * INJECTION, run 2026-12-26: the frame's pointerdown handler (pwr_board.js buildNumber) without its focus -> red, the press on the unit is lost. */
     var spots = await page.evaluate(function () {
       var t = document.querySelector('[data-item="imro8rmka2y"]'), r = t.getBoundingClientRect(), i = t.querySelector('input'), L = [[2, 2], [r.width - 2, 2], [2, r.height - 2], [r.width - 2, r.height - 2], [r.width / 2, r.height / 2]].map(function (q) { return [r.left + q[0], r.top + q[1]]; });
       [].forEach.call(t.querySelectorAll('.bd-num-unit, [class*=unit]'), function (u) { var q = u.getBoundingClientRect(); if (q.width) L.push([q.left + q.width / 2, q.top + q.height / 2]); });
