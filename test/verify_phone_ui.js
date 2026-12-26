@@ -288,6 +288,8 @@ function over() {   // 49 points of every control's own box: what a finger meets
                 await p.W(60); var sent = await p.evaluate(function () { return SENT.slice(); }); n++;
                 if (how === 'slide') { if (sent.length) slid.push(who + ' ' + sent); } else if (sent.length !== 1) bad.push(who + ' ' + how + ' sent ' + sent.length);
                 await p.evaluate(function () { document.activeElement.blur(); }); await p.W(30);
+                /* the sliding finger scrolls the page, which coasts on: a tap aimed while it moves lands elsewhere (MEASURED 2026-12-26) */
+                if (how === 'slide') await p.evaluate(function () { return new Promise(function (d) { var y = -1, n = 0, t = setInterval(function () { var q = document.body.scrollTop + document.documentElement.scrollTop; n = q === y ? n + 1 : 0; y = q; if (n > 4) { clearInterval(t); d(); } }, 30); }); });
               }
               await p.evaluate(function () { SENT.length = 0; }); for (var a of [0, 1]) await p.locator(sel + ' .bd-num-steps button').nth(a).tap(); await p.W(60); m++;
               var s2 = await p.evaluate(function () { return SENT.length; }); if (s2 !== 2) step.push(who + ' ' + s2);
