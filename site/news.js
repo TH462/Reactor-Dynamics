@@ -29,7 +29,7 @@
     {
       id: 'short-walkthroughs-1.12', version: '1.12', stage: 'public',
       title: 'Shorter walkthroughs',
-      text: 'Each step now gives a goal and a few numbered actions. The explanation is under More.',
+      text: 'Each step now gives a goal and a few numbered actions. The explanation is under More information.',
     },
   ];
 

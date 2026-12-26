@@ -6569,7 +6569,7 @@
   function cklShortMore(pr, st, i, ck) {
     var open = cklWhyOpenKey === pr.id + '#' + i, say = insOn() ? [] : (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k]; });
     var h = '<div class="ckl-why ckl-why-fold ckl-more-box' + (open ? ' ckl-why-open' : '') + '"><button type="button" class="ckl-why-tog" data-ckl-whyfold="' + i +
-      '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More</button>' +
+      '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More information</button>' +
       say.map(function (m) { return '<div class="ckl-more-say">' + mesc(m.say) + '</div>'; }).join('');
     if (open) {
       var ps = [st.aim].concat((st.accs || []).map(function (e) { return insNote(pr, i, e.note); }), insNote(pr, i, cklRouteField(st, ck, 'note')), st.why).filter(Boolean);

@@ -41,7 +41,7 @@
     if (s.chosen) h += '<p class="xp-chosen">' + html(s.chosen) + '</p>';
     if (s.table) h += '<table class="xp-table"></table>';
     h += s.help.map(function (t) { return '<p class="xp-help">' + html(t) + '</p>'; }).join('');
-    if (s.more) h += '<details><summary>More</summary>' + s.more.map(function (p) { return '<p>' + html(p) + '</p>'; }).join('') + '</details>';
+    if (s.more) h += '<details><summary>More information</summary>' + s.more.map(function (p) { return '<p>' + html(p) + '</p>'; }).join('') + '</details>';
     return h;
   }
   /* a section is written once; it is written again only when its words change (a choice made, help asked for, other units) */
