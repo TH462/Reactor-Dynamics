@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-i (lane/v112msgs merged into the decay heat)
+
+- **A turbine trip sets Load to 0, and Shutdown Part 2 has two steps.** Ridden on the merged plant: seeds 42, 7 and 123 from the menu, four mistake routes, and Shutdown Parts 1 to 2 on three seeds (Part 3 on seed 42). Load reads 0 at the scram and stays there into Part 3.
+- **"About 2 % of full power" was only true after a long run.** Decay heat in the two steps: 2.45 to 2.09 % after Shutdown Part 1 from full power, but 0.56 to 0.36 % from the menu (a plant that ran at 10 %; 0.60 % before the scram). Step 1 says so now; step 2 no longer repeats the number.
+- Steam pressure is 1023 to 1025 psia (7.05 to 7.07 MPa) when step 2 completes, steam dump 4 to 10 % open, step 2 takes 1.0 plant-min from the menu and 1.75 on the chain, with one minute of reading in it. Cooldown Rate High lit on none of the ten rides; the step says some shutdowns do not raise it.
+- **Saves from the three-step form** (made on 160deb50, at 10 and 100 MW, before the scram, on "Type 0 in Load", before and after AUTO): all eight open on the right step, Load goes to 0 within a second, all complete.
+- **LATCH 5 s after a full power scram still trips again**, on high steam generator level 108 s later, with no load at all; at 120 s and 600 s it holds for 30 minutes. Same on the lane before the merge.
+- **Stale since 9ffed364, on the lane too**: `run_pwr2_kernel` asked for the load reference to climb while the turbine is tripped (55 of 56), and `run_manual_controls` still counted the Load step (1141, is 1133).
+- The LATCH refusal after a reactor trip says what loading would do. Only when the reactor trip stands alone: with two or three causes the message passed 320 characters.
+
 ## Session log — 2026-12-26-develop-h (lane/small: six leftovers)
 
 - **#563 item 7: the volume table's hot end.** The grid stopped at x = 2.6 (3,980 kJ/kg at 2466 psia / 17 MPa); 20 lines now run to x = 10. 17 MPa, 4000 / 4200 kJ/kg: 37.34 / 37.34 -> 36.12 / 33.35 kg/m3 (direct 36.08 / 33.32). 1.5 million states below x = 2.6: none differ. Blackout with aux feed failed, full stack: identical to 8,100 s, then 2324.2 -> 2319.4 psia (16.02 -> 15.99 MPa) at 9,000 s. Fuel damage with no cooling at all (the Shut Down lesson's 4 hours and 40 minutes), seeds 42 / 7 / 123: 278.5 / 278.5 / 279 -> 275 / 279 / 279 min. Seeds 1 to 5 give 278.5 to 279.5, so seed 42 is the outlier: the words stand and `run_lesson` rides seed 7 inside its old under-5-minute band.
