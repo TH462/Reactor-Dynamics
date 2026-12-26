@@ -39,7 +39,7 @@ function play(svc, id, opt) {
   var reads = function (h) { return h.r === 'dref' ? iv('tavg_tref_dev') * 1.8 : iv('tavg') * 1.8 + 32; };
   /* down on the button until the reading is past the number, up `late_s` real seconds later */
   var press = function (d, r, v) { if (held) return; held = { d: d, r: r, v: v, up: null }; out.holds = (out.holds || 0) + 1; out[d > 0 ? 'outs' : 'ins'] = (out[d > 0 ? 'outs' : 'ins'] || 0) + 1; svc.handleCommand({ action: 'rod_start', group_id: rods().id, direction: d, speed: rods().speed }); };
-  var letGo = function () { if (!held) return; if (opt.taps) return; var x = reads(held), hit = (held.d > 0 ? x > held.v : x < held.v) || /^Step done/.test(line); if (held.up == null && hit) held.up = wall; if (held.up != null && wall - held.up >= (opt.late_s == null ? 0.5 : opt.late_s) - 1e-9) { svc.handleCommand({ action: 'rod_stop', group_id: rods().id }); held = null; since = s.metadata.sim_time; } };
+  var letGo = function () { if (!held) return; if (opt.taps) return; var x = reads(held), hit = (held.d > 0 ? x > held.v : x < held.v) || (!held.own && !/old (?:WITHDRAW|INSERT) until/.test(line));   /* the line asks for something else now: the hand comes off (rods at the top, 2026-12-26) */ if (held.up == null && hit) held.up = wall; if (held.up != null && wall - held.up >= (opt.late_s == null ? 0.5 : opt.late_s) - 1e-9) { svc.handleCommand({ action: 'rod_stop', group_id: rods().id }); held = null; since = s.metadata.sim_time; } };
   var queue = null, tap1 = function (n) { send({ action: 'rod_nudge', group_id: rods().id, steps: n, speed: sel || rods().speed || 'normal' }); out.taps += opt.taps ? 0 : Math.abs(n); rodT = s.metadata.sim_time; };
   var tap = function (n) { if (!opt.tap_s) return tap1(n); queue = { d: n > 0 ? 1 : -1, left: Math.abs(n), next: 0 }; };
   if (opt.first) { step = s.instructor.checklist.step_index; line = opt.first; since = -1e9; act(t0); if (queue) { tap1(queue.d * queue.left); queue = null; } out.unknown = []; }
@@ -59,7 +59,7 @@ function play(svc, id, opt) {
     if (opt.watch) opt.watch(s, out, step, t - t0);
     letGo();
     if (opt.keep_med === step + 1 && !out.medAgain && t - stepT > 300) { out.medAgain = 1; setTo('normal'); svc.handleCommand({ action: 'set_speed', value: 60 }); }
-    if (opt.early && step + 1 === opt.early.step && !held && !out.early && iv('tavg') * 1.8 + 32 >= opt.early.at) { out.early = 1; press(-1, 'tavg', opt.early.to); }
+    if (opt.early && step + 1 === opt.early.step && !held && !out.early && iv('tavg') * 1.8 + 32 >= opt.early.at) { out.early = 1; press(-1, 'tavg', opt.early.to); held.own = true; }
     if (queue) { if (!/[Tt]ap |[Hh]old (?:INSERT|WITHDRAW)/.test(now)) queue = null; else if (t >= queue.next) { tap1(queue.d); queue.next = t + opt.tap_s * speed; if (!--queue.left) queue = null; } }
     else if (!held && t - since >= (/old (?:WITHDRAW|INSERT) until/.test(line) ? opt.react_s * speed : Math.min(60, opt.react_s * speed)) && !rods().moving && t >= busy) act(t);
     s = svc.tick() || s; wall += 0.1;
@@ -160,7 +160,7 @@ if (process.argv.indexOf('--chain-only') < 0) {
   /* THE WAIT IS COUNTED (newcomer, 2026-12-24): a player who taps whenever the line says tap, and never reads "wait". Before: 123 taps, rods 614, 592 °F in step 9. Since 2026-12-25 the wait is broken off by a hold, not taps: MEASURED uncounted 12 holds and 21 INSERT taps, counted 10 holds and none */
   var glance = function () { var hot = 0, r = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, glance: 3, tap_s: 0.7, max_min: 120, watch: function (s2) { var q = s2.instruments.tavg; hot = Math.max(hot, (q && typeof q === 'object' ? q.value : q) * 1.8 + 32); } }); r.hot = hot; return r; }, gl = glance();
   ck('a player who taps whenever the line says so stays under 610 steps and 588 °F and never overshoots so far that the rods must go back in (under 10 INSERT taps)', good(gl) && Math.abs(gl.taps) < 10 && gl.bank < 610 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
-  var w3 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do.filter(function (d) { return d.hold && /WITHDRAW/.test(d.t); })[0], kl = w3.line; w3.line = kl.replace('above −7.0', 'above +12.0'); var kv = w3.when.v; w3.when.v = 6.667; gl = glance(); w3.line = kl; w3.when.v = kv; ck('   red when broken: the rule asks for +12.0 in place of −7.0', !(Math.abs(gl.taps) < 10 && gl.bank < 610 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  var w3 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do.filter(function (d) { return d.hold && /WITHDRAW/.test(d.t); })[0], kl = w3.line; var glw = gl.worst; w3.line = kl.replace('above −3.0', 'above +12.0'); if (w3.line === kl) throw new Error('the injection changes nothing'); var kv = w3.when.v, ko = w3.when.off; w3.when.v = 6.667; w3.when.off = 6.7; gl = glance(); w3.line = kl; w3.when.v = kv; w3.when.off = ko; ck('   red when broken: the rule asks for +12.0 in place of −7.0', !(Math.abs(gl.taps) < 10 && gl.bank < 610 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
   /* RATE 20 and LOAD 100 before the walkthrough asks for either (2026-12-24): the card asks for RATE 2 first. Red: nothing asks for it, and the plant trips on the way up */
   var early = function () { var v5 = boot('low_power'); v5.running = true; v5.tick(); v5.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); v5.handleCommand({ action: 'set_load_target', mwe: 100 }); return play(v5, 'pwr_raise_power', { react_s: 3, max_min: 90 }); }, e5 = early();
   ck('Raise Power, LOAD 100 at RATE 20 before step 1: sent back to RATE 2, and finished', good(e5), say(e5));
@@ -172,7 +172,7 @@ if (process.argv.indexOf('--chain-only') < 0) {
   var d6 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do, fl = d6.shift(); tr = trip(); d6.unshift(fl); ck('   red when broken: nothing asks for LATCH', !(good(tr) && tr.latched), say(tr));
   /* 200 plant-minutes away with the boron still going in, before Lower Power 5 */
   var l5 = play(boot('hot_full_power'), 'pwr_lower_power', { react_s: 3, max_min: 500, idle: [4, 200] }); ck('Lower Power, 200 plant-minutes away before step 5: finished', good(l5), say(l5));
-  ck('the line changes at most 6 times in any plant-minute of one step', Math.max(a.worst, h.worst, b.worst, gl.worst) <= 6, [a.worst, h.worst, b.worst, gl.worst].join(', '));
+  ck('the line changes at most 6 times in any plant-minute of one step', Math.max(a.worst, h.worst, b.worst, glw) <= 6, [a.worst, h.worst, b.worst, glw].join(', '));   /* `glw`: the ride on the real card, not the broken one after it */
   var keep = S.now; S.now = function (st, row, dm) { return keep(st, row, dm, null); };
   var x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 90 }); S.now = keep; ck('   red when broken: the rules never reach the line', !good(x), say(x));
   var k2 = S.lineAct; S.lineAct = function (st, row, c) { return k2(st, row, c).replace(/ until it reads .*, then let go\./, '.'); };
