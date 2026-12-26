@@ -39,9 +39,9 @@
   }
   /* The loop. P, SG: the pressurizer's middle and the steam generator's left edge. t: where the branches join the cold leg. */
   function loop(L, o) {
-    var hot = o.hot, cold = hot + 40, out = o.sg + 111, p = out - 101, t = o.t;
+    var hot = o.hot, cold = hot + 40, out = o.sg + 111, p = out - (o.pump || 101), t = o.t;
     L.art('reactorVessel', o.rx, hot - 161); L.art('steamGenerator', o.sg, hot - 290, 1, { readingPlate: L.small ? [137.3, 82.7, 151.9, 77.6] : [165.4, 82.7, 123.8, 71] }); relief(L, o.P, hot, o.way);
-    L.tee(T_SURGE, o.P, hot, 'up'); L.pump(RCP, p, cold + 15, 'large', 0, 180, true); L.tee(T_LET, out - 31, cold + 15, 'down');
+    L.tee(T_SURGE, o.P, hot, 'up'); L.pump(RCP, p, cold + 15, 'large', 0, 180, true); L.tee(T_LET, out - (o.let || 31), cold + 15, 'down');
     L.thin(T_ACC, t.acc, cold, 'down'); L.thin(T_SI, t.si, cold, 'down'); L.thin(T_CHG, t.chg, cold, 'down'); L.thin(T_SPRAY, t.spray, cold, 'up');
     L.pipe('pms2kupl3b2', T_SURGE + '/c', 'pressurizer/surge', 'water', 'medium'); L.pipe('pms2ktktnan', T_SURGE + '/a', 'reactorVessel/hot-out', 'water', 'large'); L.pipe('pms2ktjq4ma', 'steamGenerator/hot-in', T_SURGE + '/b', 'water', 'large');
     L.pipe('pms2kovvgnh', 'steamGenerator/cold-out', T_LET + '/b', 'water', 'large', 'v'); L.pipe('pms2kozvu94', T_LET + '/a', RCP + '/suction', 'water', 'large');
@@ -74,10 +74,10 @@
   function exact(L, id, x, y, s) { L.art(id, x, y, s, id === 'condenser' ? { oneInlet: true } : null); Object.keys(PORT[id]).forEach(function (k) { var q = PORT[id][k]; L.at[id].p[k] = [x + q[0] * s, y + q[1] * s]; }); return L.at[id].p; }
   /* Steam out along the top, the turbine over its condenser, the feedwater back along the middle. */
   function hall(L, o) {
-    var s = o.hot - 299, x = o.hx, m = o.mx || 0, ts = o.ts, cs = o.cs, g = o.gap || 0, S = function (id, a, b, f, t) { L.pipe(id, a, b, 'steam', 'medium', f, t); }, F = function (id, a, b, f, t) { L.pipe(id, a, b, 'water', 'medium', f, t); };
+    var s = o.hot - 299, x = o.hx, m = o.mx || 0, ts = o.ts, cs = o.cs, g = o.gap || 0, XR = o.right || X1, S = function (id, a, b, f, t) { L.pipe(id, a, b, 'steam', 'medium', f, t); }, F = function (id, a, b, f, t) { L.pipe(id, a, b, 'water', 'medium', f, t); };
     L.tee(T_ADV, x + m, s, 'up', 22); L.art(ADV, x + m - 24, s - 47); L.valve(MSIV, x + m + 47, s, 56, 'h');   /* m: these two further along the pipe, so that it leaves the building before them */ L.tee(T_DUMP, x + 94 + g, s, 'down', 22); L.valve(GOV, x + (o.gov || 182), s, 56, 'h'); L.valve(DUMP, x + 94 + g, s + 48, 48, 'v');
     var E = PORT.turbineGenerator, D = PORT.condenser; exact(L, 'turbineGenerator', o.exh - E['exhaust-out'][0] * ts, s - E['steam-in'][1] * ts, ts);   // exh: the line the exhaust falls on, from the turbine straight into the condenser
-    var r = exact(L, 'condenser', o.exh - D['steam-in'][0] * cs, o.cw - D['cw-return'][1] * cs, cs); exact(L, 'coolingTower', X1 - 80 * o.ws, o.cw - 56 * o.ws, o.ws);   // cw: the line the cooling water leaves on, level to the tower
+    var r = exact(L, 'condenser', o.exh - D['steam-in'][0] * cs, o.cw - D['cw-return'][1] * cs, cs); exact(L, 'coolingTower', XR - 80 * o.ws, o.cw - 56 * o.ws, o.ws);   // cw: the line the cooling water leaves on, level to the tower
     var co = r['condensate-out'], fw = L.at.steamGenerator.p['fw-in'], pc = o.row, px = o.feed + 23;   // in a row under the condenser: feed pump, polisher, condensate pump
     L.pump(COND, o.feed + 188, pc, 'medium', 270, 180, true); L.pump(FEED, o.feed, pc, 'medium', 0, 180, true);   /* both leave at the top left (owner, 2026-12-25, on the feed pump: "could be flipped to put the outlet on the top left") */
     L.put(POL, px, pc + 14, 138, 87, { '~ptmrqted2hiw': [px + 39, pc + 14], '~ptmrqteexd9e': [px + 91, pc + 14] });

@@ -326,7 +326,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
   /* ---- THE LARGE VIEW: ten minutes, the zones by name and limit, one sentence. Over the board, nothing under it moves ---- */
   var openOne = null;
   function large(id, from, gone) {
-    if (openOne) openOne.close(); var small = window.innerWidth < 700, k = small ? 1 : Math.max(1, Math.min(1.5, window.innerWidth / 1680)), W = small ? 377 : 470, H = 270, g = G[id], e = document.createElement('div'), r = from.getBoundingClientRect(); e.className = 'bg-large'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', g.name + ', the last ten minutes');
+    if (openOne) openOne.close(); var small = window.innerWidth < 700, k = small ? 1 : Math.max(1, Math.min(1.5, window.innerWidth / 1680)), W = small ? Math.min(377, window.innerWidth - 12) : 470, H = 270, g = G[id], e = document.createElement('div'), r = from.getBoundingClientRect(); e.className = 'bg-large'; e.setAttribute('role', 'dialog'); e.setAttribute('aria-label', g.name + ', the last ten minutes');
     e.style.width = W * k + 'px'; e.style.height = H * k + 'px'; var pn = document.querySelector('.cc-panel'), edge = pn ? pn.getBoundingClientRect().left : 0; if (edge < r.right) edge = window.innerWidth; e.style.left = Math.max(6, Math.min(edge - W * k - 6, r.left)) + 'px'; e.style.top = Math.max(6, Math.min(window.innerHeight - H * k - 6, r.bottom + 6)) + 'px';
     /* beside the controls, not on them, where the gauge stands beside them */
     var x = document.createElement('button'); x.type = 'button'; x.className = 'bg-close'; x.textContent = '×'; x.setAttribute('aria-label', 'Close'); x.style.fontSize = 20 * k + 'px'; x.style.width = x.style.height = 32 * k + 'px';
@@ -364,7 +364,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
   function on() { var c = RD.BoardCards; return !!(c && c.state && c.state().on); }
   var old = RD.BoardComps && RD.BoardComps['Indicator Panel'], made = {}, D = RD.PwrBoardDriver;
   if (old && /[?&]board=cards(?=&|$)/.test(location.search || '')) {
-    RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env) : old.build(cfg, env); } };
+    RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, RD.BoardPhone && RD.BoardPhone.active() ? { size: 'phone' } : null) : old.build(cfg, env); } };
     var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) p.snap = s; return p; };
   }
   RD.BoardGauges = { G: G, RED: RED, K_IR: K_IR, limits: limits, frame: frame, zones: zonesOf, zoneAt: zoneAt, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };

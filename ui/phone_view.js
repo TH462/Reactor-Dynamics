@@ -177,6 +177,7 @@
   function cp(o) { return JSON.parse(JSON.stringify(o)); }
 
   function wanted() {
+    if (RD.BoardPhone && RD.BoardPhone.asked) return false;   // ?board=cards has its own page for a phone
     if (!hook || !hook.isPwr() || hook.guided() || !window.matchMedia) return false;
     if (!window.matchMedia('(max-width: 700px)').matches) return false;
     if (window.matchMedia('(orientation: portrait)').matches) return true;
@@ -252,6 +253,7 @@
     READS.concat(CARDS, GAUGES).forEach(function (q) { q.c = null; }); LINES.forEach(function (l) { l.run = null; }); TAGS.forEach(function (t) { t.on = null; });
   }
   function prepare(c, main) {
+    if (RD.BoardPhone && RD.BoardPhone.asked && !on) { RD.BoardPhone.prepare(main); return; }
     var was = on; teardown(); hideSet();
     on = main && wanted(); left0 = !on && (left0 || was); prepared = true; ctx = c; if (on) builtW = window.innerWidth;
     document.documentElement.classList.toggle('pv-on', on);
@@ -740,6 +742,6 @@
     if (prepared && wanted() !== on) hook.rebuild();
   }
 
-  RD.PhoneView = { init: init, prepare: prepare, mounted: mounted, tick: tick, active: function () { return on; },
-    homes: homes, sheetIds: sheetIds, open: function () { return open; }, openSheet: function (k) { if (screenOf(k)) openComp(screenOf(k)); else openSheet(k); }, layout: function () { return lay; }, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
+  RD.PhoneView = { init: init, prepare: prepare, mounted: mounted, tick: tick, active: function () { return on || !!(RD.BoardPhone && RD.BoardPhone.active()); },
+    hook: function () { return hook; }, homes: homes, sheetIds: sheetIds, open: function () { return open; }, openSheet: function (k) { if (screenOf(k)) openComp(screenOf(k)); else openSheet(k); }, layout: function () { return lay; }, closeSheet: closeSheet, panel: function () { return panel; }, sheets: function () { return Object.keys(sheets); } };
 })();

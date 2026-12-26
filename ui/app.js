@@ -6504,6 +6504,7 @@
   /* A phone's number pad has no Enter key; its Set key stands in (ui/phone_view.js). Drawn text only, both card forms; the stored text is unchanged. */
   function cklTouchWords(h) {
     if (h.indexOf('ckl-short') >= 0) h = h.replace(/>[^<]+/g, RD.CklShort.nb);   // a short step's card: no line break between a number and its unit
+    if (RD.BoardPhone && RD.BoardPhone.active()) return h;   // the card board on a phone: its boxes have Enter in them and no Set
     return window.matchMedia && window.matchMedia('(max-width: 700px) and (pointer: coarse)').matches ? h.replace(/press Enter\b(?! or Set)/g, 'press Enter or Set') : h;
   }
   function cklShortDo(st, ck, over) {

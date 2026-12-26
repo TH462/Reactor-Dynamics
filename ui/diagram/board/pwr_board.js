@@ -786,6 +786,9 @@
       onPointerdown: function (e) {
         if (!editable || input.disabled) return;
         if (e.target === input || (stepBox && stepBox.contains(e.target))) return;
+        /* A key put into the box (the phone's Set, ui/phone_view.js) keeps its own press: Safari sends no click after a touch
+         * whose pointerdown was cancelled, so Set sent nothing (MEASURED in WebKit 26.5, 2026-12-26). */
+        if (e.target.closest('button:enabled')) return;
         e.preventDefault();
         input.focus();
         input.select();
@@ -2202,6 +2205,7 @@
     // Programmatic momentary rod drive (keyboard ↑/↓) — delegates to the plant driver's
     // tap-or-hold machine so speed (S/M/F), tap-vs-hold and the pressed cue all match a click.
     driveRod: function (group, direction, down) { var d = driver(); return !!(d && d.driveRod && d.driveRod(group, direction, down)); },
+    layout: layout,   // the phone gives the plant another size inside the same board (ui/board_phone_cards.js)
     refreshLayout: function () { layout(); if (scanPorts()) buildPipes(); },
     rescanPorts: function () { if (scanPorts()) buildPipes(); },
     ports: function () { return ports; },
