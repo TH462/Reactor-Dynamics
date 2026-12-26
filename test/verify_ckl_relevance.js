@@ -1492,6 +1492,7 @@ function readMenu(page) {
         await startFreePlay(page).catch(function () {});
         await page.waitForTimeout(1500);
         await page.evaluate(function (a) { var svc = RD.__dev.service(); svc.attentionStops = false;
+          if (a.sp === 'slow') svc.instructor._lookNow = function () {};   /* the water leaves its range on some machines, and the clock then comes down for that (run_rod_hold grades it); this ride is about the button alone */
           a.pre.forEach(function (c) { var by = /^BORON CHEM minus (\d+)$/.exec(c.value); if (by) c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - by[1];   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); if (a.sp) svc.handleCommand({ action: 'rod_speed', speed: a.sp }); }, { pre: pre, sp: sp });
         await page.waitForTimeout(9000);
         await page.evaluate(function (a) { var svc = RD.__dev.service();
@@ -1511,7 +1512,7 @@ function readMenu(page) {
         }
         return out;
       }
-      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'rod_nudge', group_id: 'control', steps: -8 }, { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 28' }], 60, -2, 'slow');   /* 8 steps in first, then 2 at a time: 28 ppm warms the water to 589 °F without them, and out of range the clock comes down for the rods */
+      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 28' }], 60, -2, 'slow');   /* 28 ppm outlasts the two moves; less finishes the step */
       ck('hold-power 2 with SLOW lit: the clock stays at 60x while the rods move (owner, 2026-12-25)', rHold.join() === '60,60,60,60,60', rHold.join());
       var rMed = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10, 'normal');
       ck('...and with MED lit it comes down to 10x when they move', rMed[1] === 10 && rMed[3] === 10, rMed.join());
