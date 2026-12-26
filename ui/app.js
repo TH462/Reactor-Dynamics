@@ -11184,7 +11184,7 @@
   }
   /* Centred over the board; the board's ResizeObserver (updatePausedVeil) calls it again when the board moves. */
   function placeWarpTab() {
-    if ($('warpTab').hidden) return;
+    if (!$('warpTab') || $('warpTab').hidden) return;
     var r = $('viewArea').getBoundingClientRect();
     warpBox = { w: r.width };
     $('warpTab').style.left = Math.round(r.left + r.width / 2) + 'px';
