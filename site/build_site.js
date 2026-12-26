@@ -153,6 +153,27 @@ DIRS.filter((d) => d !== 'lab').map((d) => path.join(OUT, d)).forEach(function s
 });
 console.log('stripped comments from ' + strippedFiles + ' deployed .js files');
 
+/* JOINED SCRIPTS (2026-12-26). The new board and its phone layout came as separate scripts and took ui/shell.html from 100 to 113 requests.
+ * A block `<!-- join <file> --> ... <!-- /join -->` of script tags in the page becomes ONE file here, the parts in the page's order; the repo's
+ * page keeps the single tags, so it still runs from file:// without a build. The parts stay in the output too: other pages may load one. */
+let joined = 0;
+{
+  const shellOut = path.join(OUT, 'ui', 'shell.html');
+  const page = fs.readFileSync(shellOut, 'utf8').replace(/[ \t]*<!-- join (\S+?)(?:: [^>]*)? -->\r?\n([\s\S]*?)<!-- \/join -->/g, (whole, to, block) => {
+    const tags = block.replace(/<!--[\s\S]*?-->/g, '').trim();
+    const parts = [...tags.matchAll(/<script src="([^"?#]+)"><\/script>/g)].map((m) => m[1]);
+    if (parts.length < 2 || tags.replace(/<script src="[^"?#]+"><\/script>/g, '').trim()) throw new Error('join ' + to + ': the block holds something other than plain script tags');
+    const dst = path.join(OUT, to);
+    if (fs.existsSync(dst)) throw new Error('join ' + to + ': a file of that name is already in the output');
+    fs.writeFileSync(dst, parts.map((f) => fs.readFileSync(path.join(OUT, 'ui', f), 'utf8')).join('\n;\n'));
+    joined += parts.length;
+    return '  <script src="' + path.posix.relative('ui', to) + '"></script>';
+  });
+  if (/<!-- \/?join\b/.test(page)) throw new Error('ui/shell.html still has a join mark: a block is not closed');
+  fs.writeFileSync(shellOut, page);
+}
+console.log('joined ' + joined + ' scripts of ui/shell.html');
+
 for (const f of OPTIONAL) {
   if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(OUT, f));
 }

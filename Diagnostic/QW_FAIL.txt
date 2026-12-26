@@ -1,0 +1,5 @@
+page.evaluate: TypeError: Cannot read properties of undefined (reading 'click')
+    at eval (eval at evaluate (:303:30), <anonymous>:1:135)
+    at UtilityScript.evaluate (<anonymous>:305:16)
+    at UtilityScript.<anonymous> (<anonymous>:1:44)
+    at /Users/development/dev/RD_v112/test/verify_quickwins_ui.js:203:17

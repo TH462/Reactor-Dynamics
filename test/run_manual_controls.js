@@ -556,9 +556,9 @@ var INOPERABLE_PHRASES = [
         .concat((st.accs || []).filter(function (a) { return a.ask_1m; }).map(function (a) { return { t: a.ask_1m, hl: a.hl || st.hl, w: String.fromCharCode(97 + st.accs.indexOf(a)) + ' (ask_1m)' }; }))
         /* a short step (`do`): each action's own lines, lit by any row it is for */
         .concat([].concat.apply([], (st.do || []).map(function (d, k) { return [d.t, d.t_1m].filter(Boolean).map(function (t) {
-          return { t: t, hl: [].concat.apply([], d.rows.map(function (r) { return (st.accs[r] || {}).hl || st.hl || []; })), w: ' action ' + (k + 1) }; }); })))
+          return { t: t, hl: d.hl || [].concat.apply([], d.rows.map(function (r) { return (st.accs[r] || {}).hl || st.hl || []; })), w: ' action ' + (k + 1) }; }); })))
         .forEach(function (it) {
-          var re = /\bPress (SLOW|MED|FAST)\b/g, m;
+          var re = /\b[Pp]ress (SLOW|MED|FAST)\b/g, m;   // [Pp]: 2026-12-26 "If SLOW is not lit, press SLOW" had left the count (1140 -> 1136)
           while ((m = re.exec(it.t || ''))) {
             n++;
             ck('speed press glows its button: ' + proc.id + ' ' + (i + 1) + it.w + ' "' + m[0] + '"', (it.hl || []).indexOf(BTN[m[1]]) >= 0,

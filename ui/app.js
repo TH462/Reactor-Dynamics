@@ -4021,7 +4021,7 @@
     '<p class="instr-idle-lead">Free play: you operate the plant. After a trip or a failure this panel explains what happened.</p>' +
     '<ol class="instr-idle-list">' +
     '<li><b>Tap a tab</b> at the bottom, or a part of the plant diagram, to open its controls and readings. Tap it again to close them.</li>' +
-    '<li><b>Numbers</b>: tap the box, type the new number and press <b>Set</b>.</li>' +
+    '<li><b>Numbers</b>: tap the box, type the new number and press <b>Enter</b>.</li>' +
     '<li><b>Speed</b> is the key beside the menu. The line under the clock tells you when the plant slows the clock down.</li>' +
     '<li><b>Menu</b> (☰) has the Manual, Help, and the Main Menu with walkthroughs, starting conditions and reset.</li>' +
     '</ol>' +
@@ -4263,7 +4263,7 @@
     var endEl = cur.querySelector('.sl-end'), verdict = RD.startVerdict ? RD.startVerdict(list, s.true_state, s.instruments, done) : null;
     if (endEl && endEl.textContent !== (verdict || list.end)) { endEl.textContent = verdict || list.end; endEl.classList.toggle('sl-verdict', !!verdict); fitStartList(cur.querySelector('.start-list'), true); }
     fitStartList(cur.querySelector('.start-list'));
-    if (curN !== startUi.cur) { startUi.cur = curN; startCurGlow(true); } else startCurGlow(false);
+    if (curN !== startUi.cur) { startUi.cur = curN; startCurInView(); startCurGlow(true); } else startCurGlow(false);
   }
   /* WHAT LIGHTS BY ITSELF *(OWNER, 2026-12-23: "in the scenerios, dont have it automatically highlight the things that are happeneing.
    * just leave it so that hovering over a step highlights. instead have it highlight the card that requires user action. For example
@@ -4291,7 +4291,7 @@
     if (!force && startUi.curEls.length && startUi.curEls.every(function (e) { return e.isConnected && e.classList.contains('ckl-glow'); })) return;
     clearHoverGlow();
     var el = RD.PwrBoard && RD.PwrBoard.controlCard ? RD.PwrBoard.controlCard(lab) : null;
-    if (el) el.classList.add('ckl-glow');
+    if (el) el.classList.add('ckl-glow', 'ckl-act');   // ckl-act: to be pressed now, so the new board rings its tab as one to open
     startUi.curEls = el ? [el] : [];
   }
   function startListGone() {
@@ -4351,7 +4351,14 @@
        * verify_start_slb asks for 30 px under Verdana; past the 10 px floor the plain fit is all there is. */
       if (log.scrollHeight <= log.clientHeight && el.getBoundingClientRect().bottom <= log.getBoundingClientRect().bottom - 30) break;
     }
-    fitBusy = false;
+    /* A long list beside the new board on a small window (Three Mile Island at 1366x768, 71 px too long at 10 px): it scrolls whatever the type, so the type stays readable and the current step is kept in view */
+    if (log.scrollHeight > log.clientHeight + 40) el.style.fontSize = '11px';
+    fitBusy = false; startCurInView();
+  }
+  function startCurInView() {
+    var log = $('instrLog'), tr = log && log.querySelector('.start-list .sl-cur'); if (!tr || log.scrollHeight <= log.clientHeight + 1 || log.matches(':hover')) return;
+    var r = tr.getBoundingClientRect(), g = log.getBoundingClientRect(), next = tr.nextElementSibling, low = (next || tr).getBoundingClientRect().bottom;   // with the step after it
+    if (r.top < g.top + 4) log.scrollTop -= g.top + 4 - r.top; else if (low > g.bottom - 4) log.scrollTop += low - g.bottom + 4;
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest) return;
@@ -7878,7 +7885,7 @@
     });
   }
   function clearHoverGlow() {
-    document.querySelectorAll('.ckl-glow').forEach(function (el) { el.classList.remove('ckl-glow'); });
+    document.querySelectorAll('.ckl-glow').forEach(function (el) { el.classList.remove('ckl-glow', 'ckl-act'); });
   }
   /* PERSISTENT step glow *(OWNER, #244 item 5: "when a step is up next, the buttons should
    * stay highlighted even when not mousing over the step.")*. Its own class, distinct from

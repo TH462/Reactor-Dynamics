@@ -64,7 +64,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.close();
   }
   // ------------------------------------------------- the step outlines (see the header)
-  var q = await b.newPage({ viewport: { width: 1600, height: 1000 } }), VALVE = 'imrppxt2aqd';
+  var q = await b.newPage({ viewport: { width: 1600, height: 1000 } }), VALVE = 'imrppxt2aqd', KEY = 'bdVlvAccum';
   await q.goto(URL + '&init=cold_shutdown'); await q.waitForSelector('#mainMenuBtn');   // cold: the valve starts shut
   var outlines = function () { return q.evaluate(function () {
     var stage = document.querySelector('.pwr-board-stage'), st = RD.PwrBoard.stepOutlineState(), ols = {}, halos = {}, cards = [];
@@ -106,11 +106,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var r = RD.PwrBoard.tileFor(id).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = document.elementFromPoint(x, y);
     return { x: x, y: y, under: e ? e.localName + '.' + (e.getAttribute('class') || '') : null, clone: !!(e && e.closest('.bd-step-ol')), open: sv.assembleSnapshot().true_state.accumulator_valve_open };
   }, VALVE);
-  await q.mouse.click(at.x, at.y);
+  /* the new board (2026-12-26): a click on the valve orders nothing, it opens the tab with the valve's key; the key is ringed and does the work */
+  await q.mouse.click(at.x, at.y); await q.waitForTimeout(500);
+  var tab = await q.evaluate(function (k) { var t = document.querySelector('[data-item="' + k + '"]'), e = t && t.querySelector('button'); return { sent: window.__seen.slice(), tab: RD.BoardCards.state().open, home: RD.BoardCards.home(k), seen: !!(e && e.offsetWidth), lit: !!(t && /ckl-step-glow/.test(t.outerHTML)) }; }, KEY);
+  await require('./card_tabs.js').press(q, KEY);
   await q.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return !!(c.idx > 8 || (c.accsState && c.accsState[0] && c.accsState[0].met)); }, null, { timeout: 25000 }).catch(function () {});
   var got = await q.evaluate(function () { var sv = RD.__dev.service(), c = sv.instructor.checklist;
     return { seen: window.__seen, open: sv.assembleSnapshot().true_state.accumulator_valve_open, row: !!(c.idx > 8 || (c.accsState && c.accsState[0] && c.accsState[0].met)) }; });
-  ck('O3 ...and a click on the valve through its outline opens it and checks the row', !at.clone && at.open === false && got.seen.indexOf('open_accumulator_valve') >= 0 && got.open === true && got.row,
+  ck('O3a a click on the valve through its outline orders nothing and opens the tab with its key, which is ringed', !at.clone && !tab.sent.length && tab.tab === tab.home && tab.seen && tab.lit, JSON.stringify(tab));
+  ck('O3 ...and the key opens the valve and checks the row', !at.clone && at.open === false && got.seen.indexOf('open_accumulator_valve') >= 0 && got.open === true && got.row,
      JSON.stringify(got) + ', was open ' + at.open + ', under the pointer ' + at.under);
   await q.evaluate(function () {
     RD.__dev.cmd({ action: 'stop_checklist' });

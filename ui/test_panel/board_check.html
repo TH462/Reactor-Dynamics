@@ -1783,7 +1783,7 @@
            RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'paused', RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
         // The control for the two crawl checks above: the same pipe with no measured flow is still.
         // (Mode 5 cannot serve: this plant circulates ~3.4 % there on decay heat.)
-        var dead = JSON.parse(JSON.stringify(sn)); dead.instruments.rcs_flow = 0;
+        var dead = JSON.parse(JSON.stringify(sn)); dead.true_state.pump_flow_pct = 0;
         RD.PwrBoard.render(dead);
         ck('pipe: blackout with no measured loop flow -> primary loop PAUSED (the crawl is flow, not a floor)',
            RD.PwrBoard.pipeFlowState('pms2ktjq4ma') === 'paused', RD.PwrBoard.pipeFlowState('pms2ktjq4ma'));
@@ -2386,13 +2386,13 @@
         function tile(id) { return document.querySelector('.pwr-board-stage [data-item="' + id + '"]'); }
         function voided(s) {
           var t = s.true_state; t.primary_void_fraction = t.core_void_fraction = t.cold_leg_void_fraction = 0.95;
-          s.instruments.rcs_flow = 0; t.rcs_flow_normalized = 0;
+          s.true_state.pump_flow_pct = 0; t.rcs_flow_normalized = 0;
         }
-        function quiet(s) { var t = s.true_state; s.instruments.steam_flow = s.instruments.sg_steam_flow = 0; s.instruments.letdown_flow = 0; s.instruments.charging_flow = 0; s.instruments.feed_flow = 0; t.steam_flow_normalized = 0; }
+        function quiet(s) { var t = s.true_state; s.true_state.steam_flow_normalized = s.true_state.steam_out_total = 0; s.true_state.letdown_flow_actual = 0; s.true_state.charging_flow_actual = 0; s.instruments.feed_flow = 0; t.steam_flow_normalized = 0; }
 
         // 3. tees
         [['full power', null], ['steam in a stalled loop', voided], ['steam, charging, letdown and feed all stopped', quiet],
-         ['safety injection', function (s) { s.instruments.hpi_active = true; s.instruments.hpi_flow = 0.2; }],
+         ['safety injection', function (s) { s.instruments.hpi_active = true; s.true_state.hpi_flow_normalized = 0.2; }],
          ['full power again', null]].forEach(function (c) {
           shot(c[1]);
           var js = RD.PwrBoard.pipeJoints(), bad = js.filter(function (j) { return j.pipeDraws !== j.legDraws; });
@@ -2405,7 +2405,7 @@
         [true, false].forEach(function (pumps) {
           var badV = [], jump = 0, was = {}, kinds = {}, spray = 0;
           for (var pc = 0; pc <= 100; pc += 2) {
-            shot(function (s) { s.metadata.running = false; s.true_state.primary_void_fraction = pc / 100; s.true_state.cold_leg_void_fraction = pc / 100; s.control_state.spray_valve_pct = 50; s.instruments.rcs_flow = pumps ? 100 : 3; }, 1);
+            shot(function (s) { s.metadata.running = false; s.true_state.primary_void_fraction = pc / 100; s.true_state.cold_leg_void_fraction = pc / 100; s.control_state.spray_valve_pct = 50; s.true_state.pump_flow_pct = pumps ? 100 : 3; }, 1);
             RD.PwrBoard.pipeJoints().forEach(function (j, i) {
               if (j.pipeDraws !== j.legDraws) badV.push(pc + ' % ' + j.item + '/' + j.leg + ' ' + j.pipeDraws + ' vs ' + j.legDraws);
               kinds[j.item + '/' + j.leg] = 1; if (/spray-in/.test(j.leg)) spray++;
@@ -2433,7 +2433,7 @@
           return k;
         }
         // auxiliary feed alone: fw_flow carries it too, so the main line must read the condensate train
-        shot(function (s) { s.instruments.fw_flow = 0.034; s.instruments.afw_flow = 0.3; s.instruments.condensate_flow = 0; });
+        shot(function (s) { s.true_state.fw_flow_normalized = 0.034; s.true_state.afw_flow_normalized = 0.3; s.true_state.condensate_flow_normalized = 0; });
         ck('feed: on auxiliary feed alone the main feed line stands still and the generator inlet moves', RD.PwrBoard.pipeFlowState('pms31qm4iqh') === 'paused' && RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'running', RD.PwrBoard.pipeFlowState('pms31qm4iqh') + '/' + RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
         shot(null, 30);
         var ll = base.true_state.pzr_level_pct, f1 = flips('pms2kupl3b2', function (s, i) { s.true_state.pzr_level_pct = (ll += 0.03 + 0.02 * Math.sin(i * 0.5)); s.instruments.pzr_level = ll + 0.3 * Math.sin(i * 7.7); }, 90);
@@ -2500,7 +2500,7 @@
         }
         var hid = [];
         [2, 9, 18, 40, 59, 85, 96].forEach(function (lv) {
-          shot(function (s) { s.instruments.sg_level_wide = lv; s.instruments.pzr_level = lv; s.control_state.spray_valve_pct = 60; s.control_state.heater_power_pct = 100; }, 2);
+          shot(function (s) { s.true_state.sg_level_wide_pct = lv; s.true_state.pzr_level_pct = lv; s.control_state.spray_valve_pct = 60; s.control_state.heater_power_pct = 100; }, 2);
           var a = hides('steamGenerator', 'sg-surface'), b = hides('pressurizer', 'pzr-surface');
           if (a) hid.push('SG ' + lv + ' %: ' + a); if (b) hid.push('PZR ' + lv + ' %: ' + b);
         });
@@ -2510,9 +2510,9 @@
         ck('vessel: an uncovering core shows its water line, over the fuel', !rvH, rvH);
         var rv = tile('reactorVessel'), cg = rv.querySelector('[data-role="rv-cherenkov"]'), pin = rv.querySelector('[data-role="fuel-pin"]');
         function light() { return +cg.getAttribute('opacity') * +cg.querySelector('ellipse').getAttribute('rx'); }   // it brightens AND widens with power (the painted light is graded in verify_board_playtest)
-        shot(function (s) { s.instruments.power_range = 0; }, 2); var c0 = cg.getAttribute('display');
-        shot(function (s) { s.instruments.power_range = 30; }, 2); var c30 = light();
-        shot(function (s) { s.instruments.power_range = 100; }, 2); var c100 = light();
+        shot(function (s) { s.true_state.power_pct = 0; }, 2); var c0 = cg.getAttribute('display');
+        shot(function (s) { s.true_state.power_pct = 30; }, 2); var c30 = light();
+        shot(function (s) { s.true_state.power_pct = 100; }, 2); var c100 = light();
         ck('vessel: the Cherenkov light follows power, dark at zero, over the fuel, wider than the vessel at full power and under the water line',
           c0 === 'none' && c30 > 0 && c100 > c30 * 2 && +cg.querySelector('ellipse').getAttribute('rx') > 150 && !!(cg.compareDocumentPosition(pin) & 2) && !!(cg.compareDocumentPosition(rv.querySelector('[data-role="rv-surface"]')) & 4),
           [c0, c30, c100, cg.querySelector('ellipse').getAttribute('rx')].join(' '));
@@ -2520,7 +2520,7 @@
         function boxOf(e) { var m = e.ownerSVGElement.getScreenCTM().inverse(), r = e.getBoundingClientRect(), a = new DOMPoint(r.left, r.top).matrixTransform(m), z = new DOMPoint(r.right, r.bottom).matrixTransform(m); return { x0: a.x, x1: z.x, y0: a.y, y1: z.y, y: (a.y + z.y) / 2 }; }
         var sgT = tile('steamGenerator'), off = [];
         [5, 30, 59, 77, 87, 95].forEach(function (lv) {
-          shot(function (s) { s.instruments.sg_level_wide = lv; }, 2);
+          shot(function (s) { s.true_state.sg_level_wide_pct = lv; }, 2);
           var y = boxOf(sgT.querySelector('[data-role="sg-surface"]')).y; if (Math.abs(y - (435 - lv * 3.87)) > 0.6) off.push(lv + ' %: ' + y.toFixed(1));
         });
         ck('vessels: the SG water line stands at the wide level, 435 - 3.87 per %', !off.length, off.join('; '));
@@ -2547,7 +2547,7 @@
         ck('vessel: no water line on a full vessel', rvFull === null, JSON.stringify(rvFull));
         ck('vessel: no water line on an empty vessel, nor across the debris or the core plate over a full lower head', rvDry[0] === null && rvDry[1] === null && rvDry[2] === null, JSON.stringify(rvDry));
         var ring = [20, 100].map(function (p) {
-          shot(function (s) { s.instruments.power_range = p; }, 2);
+          shot(function (s) { s.true_state.power_pct = p; }, 2);
           return [sgT.querySelector('[data-role="sg-feed-ring"]').getAttribute('fill'), RD.PwrBoard.pipeJoints().filter(function (j) { return j.pipe === 'pms31qjbqhy'; }).map(function (j) { return j.pipeDraws.split(' ')[0]; })[0]];
         });
         ck('SG: the feed ring is the feed pipe\'s colour at 20 and 100 % power', ring[0][0] === ring[0][1] && ring[1][0] === ring[1][1] && ring[0][0] !== ring[1][0], JSON.stringify(ring));
@@ -2573,7 +2573,7 @@
         ck('outline: nothing in the walkthrough copy of the SG or the pressurizer lies outside its shell, nozzles aside', oS.n > 30 && oP.n > 10 && !oS.bad.length && !oP.bad.length, JSON.stringify([oS, oP]));
         /* the water's path keeps moving with the pumps off (it was tied to the pump's switch, so natural circulation stood still), and
          * stops only when the loop does. INJECTION: showFlow back on rcp_running -> red. */
-        function flowS(q) { shot(function (s) { s.instruments.rcs_flow = q; s.instruments.rcp_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
+        function flowS(q) { shot(function (s) { s.true_state.pump_flow_pct = q; s.true_state.pump_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
         var fNat = flowS(4), fNone = flowS(0);
         ck('vessel: the water streams creep in natural circulation and stand still with no flow', /^running true/.test(fNat) && /^paused/.test(fNone), fNat + ' / ' + fNone);
         function flowW(pos) {
@@ -2618,7 +2618,7 @@
 
         // 16. cooling tower
         function plume(steam, cw) {
-          shot(function (s) { s.true_state.steam_flow_normalized = steam; s.instruments.steam_dump_valve = 0; s.instruments.condenser_cooling_available = cw; }, 3);
+          shot(function (s) { s.true_state.steam_flow_normalized = steam; s.true_state.steam_dump_valve_pct = 0; s.true_state.condenser_cooling_available = cw; }, 3);
           var g = tile('coolingTower').querySelector('.ct-puff').parentNode;
           return g.style.display === 'none' ? 0 : +/scale\(([\d.]+)/.exec(g.getAttribute('transform'))[1];
         }

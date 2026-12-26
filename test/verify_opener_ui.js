@@ -1,4 +1,5 @@
 /*
+ * CLASSIC BOARD (?board=classic), 2026-12-26: the old opener dims and points at that board; it is offered nowhere and the new board has its own lessons (verify_experiment_ui.js).
  * verify_opener_ui.js — the full-power opener's OFFER, driven in the real control room (#811
  * follow-up). run_opener.js plays the opener through the service; these are the three things
  * only the page can get wrong:
@@ -25,7 +26,7 @@
 var path = require('path');
 var ROOT = path.join(__dirname, '..');
 var SHELL = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') +
-  '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers';   // the old lesson's door, and the `openers` area (off since 2026-12-25) switched on for this load
+  '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers&board=classic';   // the old lesson's door, and the `openers` area (off since 2026-12-25) switched on for this load
 
 var pass = 0, fail = 0;
 function ck(name, ok, detail) {

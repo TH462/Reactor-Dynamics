@@ -201,7 +201,7 @@
       var x = Math.max(x0, x1 + ((g + 0.5) * group * STEP - t) * per), m = Y(f(s / n)), a = Y(f(lo)), b = Y(f(hi)); if (x > x1 - 0.5) x = x1 - 0.5;
       if (a - b > 2) { if (last != null && Math.abs(last - a) > Math.abs(last - b)) out.push([x, b], [x, a]); else out.push([x, a], [x, b]); } out.push([x, m]); last = m;
     }
-    if (v != null) out.push([x1, Y(v)]); return out.map(function (q) { return n1(q[0]) + ',' + n1(q[1]); }).join(' ');
+    if (v != null) out.push([x1, Y(v)]); if (out.length === 2) out.splice(1, 0, [(out[0][0] + out[1][0]) / 2, (out[0][1] + out[1][1]) / 2]);   /* Safari loses the color of a line of two points: StdPipe.pointsAttr */ return out.map(function (q) { return n1(q[0]) + ',' + n1(q[1]); }).join(' ');
   }
   /* zones and their edges behind a trend; the edge has the color of the worse of its two zones */
   function bands(g, lines, L, X0, X1, a, b, Y, end) {
