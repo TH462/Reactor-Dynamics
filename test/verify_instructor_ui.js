@@ -95,12 +95,13 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
       lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), card: a && a.innerText }; }); };
   var touch = false;   // the next page `begin` opens is a touch screen
   var patch = null;   // a piece of ui/app.js taken out of the page `begin` opens
+  var board = '';   // '&board=classic': the next page has the classic board
   var begin = async function (leg, step, off, noFlags) {
     if (ctx) await ctx.close();
     ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: touch }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
     if (noFlags) await pg.route('**/site/flags.js*', function (r) { r.abort(); });
     if (patch) await pg.route('**/ui/app.js*', function (r) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'); if (t.indexOf(patch) < 0) throw new Error('patch text not found'); r.fulfill({ contentType: 'text/javascript', body: t.split(patch).join('') }); });
-    await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
+    await pg.goto(URL + board); await pg.waitForSelector('#mainMenuBtn');
     if (off) { await ev(function () { RD.Flags.setOverride('instructor_rules', false); }); await pg.reload(); await pg.waitForSelector('#mainMenuBtn'); }   // the switch in Settings, kept by the browser
     if (BREAK) await ev(function (x) { (0, eval)(x); }, BREAKS[BREAK]);
     await ev(function (leg) { document.getElementById('missionOverlay').hidden = true; var p = null; (function w(o) { if (!o || typeof o !== 'object') return; if (o.id === leg && o.steps) p = p || o; else Object.keys(o).forEach(function (k) { w(o[k]); }); })(RD.MANUAL_PROCEDURES);
@@ -154,9 +155,10 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: Primary pressure rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
 
     /* At this size the page itself opens with the panel below its fold: `seen` is about the panel, not the screen. `down`: how far the player has scrolled the panel; `hand`: their pointer moves in the panel as the notice comes up; `cut`: a line of the page taken out */
+    /* CLASSIC BOARD (?board=classic), 2026-12-26: there a small window has the panel in the page, long enough to be scrolled past the notice; the phone board opens it in a sheet from the top */
     var noticeAt = async function (cut, down, hand, finger) {
       touch = !!finger;
-      patch = cut; await begin('pwr_lower_power', 1); patch = null; touch = false; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
+      patch = cut; board = '&board=classic'; await begin('pwr_lower_power', 1); board = ''; patch = null; touch = false; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
       await ev(function (y) { document.getElementById('cklLog').scrollTop = y; }, down); await wait(300);
       var get = function () { return ev(function () { var e = document.querySelector('.ckl-trip'), l = document.getElementById('cklLog'); if (!e || !l) return null; var a = e.getBoundingClientRect(), b = l.getBoundingClientRect(); return { seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, top: Math.round(l.scrollTop), text: e.innerText.slice(0, 110) }; }); };
       await turbineTrip(); await ride(6);
@@ -190,9 +192,9 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
       patch = cut; await begin('pwr_lower_power', 1); patch = null; await to(4);
       if (both) await ev(function (n) { RD.InstructorLayer.prototype._tripRewind = function () { return this.checklist && this.checklist.idx === 3 ? { step: 4 - n, presses: n } : null; }; }, third ? 3 : 2);
       if (both) { await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(3); }
-      var p = await ev(function () { var e = document.querySelector('.wt-rewind'); e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      var where = function () { return ev(function () { var e = document.querySelector('.wt-rewind'); e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }); }, p = await where();   // read again before a later press: on the new board the key moves with the step's length
       await ev(function () { window.__rw = []; document.addEventListener('click', function (e) { window.__rw.push(e.timeStamp); }, true); });
-      if (gap) { await pg.mouse.click(p[0], p[1]); await wait(gap); await pg.mouse.click(p[0], p[1]); } else await pg.mouse.dblclick(p[0], p[1]);
+      if (gap) { await pg.mouse.click(p[0], p[1]); await wait(gap); p = await where(); await pg.mouse.click(p[0], p[1]); } else await pg.mouse.dblclick(p[0], p[1]);
       if (third) { await wait(150); await ev(function () { document.querySelector('.wt-rewind').click(); }); }
       await wait(300); return { step: (await see()).step, gap: await ev(function () { return Math.round(window.__rw[1] - window.__rw[0]); }) };
     };
