@@ -5116,8 +5116,9 @@
     var id = rodButtonId('control_rods', 1), b = id && refs && refs.buttons && refs.buttons[id], t = rodStopWhy(s, Date.now()), n = document.getElementById && document.getElementById('bdRodStop');
     if (!t || !b || !b.getBoundingClientRect) { if (n) n.hidden = true; return; }
     if (!n) { n = document.createElement('div'); n.id = 'bdRodStop'; n.className = 'bd-rodstop'; n.setAttribute('role', 'status'); document.body.appendChild(n); }
-    if (n.textContent !== t) n.textContent = t;
+    var fresh = n.hidden || n.textContent !== t; if (n.textContent !== t) n.textContent = t;
     n.hidden = false;
+    if (RD.BoardCards && RD.BoardCards.note && RD.BoardCards.note(n, b, fresh)) return;   // the card board: on the plant, beside the panel
     /* Above the button it stood over the lower half of SCRAM (play-test 2026-12-26): it stands to the right of the rod buttons, over readings only.
      * Where there is no room (a phone) or the shutdown button is not on the same row, above the button as before. */
     var q = b.getBoundingClientRect(), z = refs.buttons.imrpnyaxsb3, y = z && z.getBoundingClientRect(), x = y && y.width && Math.abs(y.top - q.top) < q.height ? Math.max(q.right, y.right) + 14 : 1e9, side;

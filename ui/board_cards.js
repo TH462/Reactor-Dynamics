@@ -657,5 +657,27 @@
     todo.slice(0, max).forEach(function (x) { var b = mk('button', 'cc-todo cc-c-' + x.c); b.type = 'button'; b.appendChild(mk('b', '', x.t)); b.appendChild(mk('span', '', TABS[x.k])); b.addEventListener('click', function () { show(x.k, x.m); }); ['mouseenter', 'focus'].forEach(function (v) { b.addEventListener(v, function () { near(x.k); }); }); ['mouseleave', 'blur'].forEach(function (v) { b.addEventListener(v, function () { near(null); }); }); el.need.appendChild(b); });
     if (todo.length > max) el.need.appendChild(mk('p', '', 'And ' + (todo.length - max) + ' more in the alarm list.'));
   }
-  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = (open); rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
+  /* The rod stop's note (pwr_board_wiring.js, rodStopNote). Above WITHDRAW it stood on SCRAM here: it stands on the plant, at the free place nearest the button, over no key, box, gauge or
+   * reading (2026-12-26). Looked for when the note appears and when its words, the button or the open tab move, so it does not wander; where all is taken, over a reading. */
+  var noteAt = '';
+  function note(n, b, fresh) {
+    if (!on || !el || !el.panel) return false;
+    var R = function (e) { return e.getBoundingClientRect(); }, q = R(b), key = [n.textContent, q.left, q.top, innerWidth, innerHeight, open, pinned].join(); if (!fresh && key === noteAt) return true; noteAt = key;
+    var w = R(document.querySelector('.pwr-board-wrap')), take = function (s) { return [].filter.call(document.querySelectorAll(s), function (e) { return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; }).map(R).filter(function (r) { return r.right > w.left && r.left < w.right && r.bottom > w.top && r.top < w.bottom; }); };
+    var keys = take((PH() && PH().active() ? '.cc-top, .cc-pin, .cc-slot, .cc-tabs' : '.cc-panel') + ', .cc-two, .bg-gauge, .bp-strip, .app .right-col > *, .app .bottom-row, .app button, .app input'), tags = take('.cc-tag, .cc-tank'), best = null;
+    [keys.concat(tags), keys].forEach(function (no) {
+      if (!best) [260, 180, 128].forEach(function (m, i) {
+        n.style.left = n.style.top = '0px'; n.style.maxWidth = m + 'px'; var W = n.offsetWidth, H = n.offsetHeight, X = [q.left, w.right - W, w.left], Y = [q.top + (q.height - H) / 2, w.bottom - H, w.top];
+        no.forEach(function (r) { X.push(r.right + 2, r.left - 2 - W); Y.push(r.bottom + 2, r.top - 2 - H); });   // the nearest free place touches something
+        X = X.filter(function (x) { return x >= Math.max(2, w.left) && x + W <= Math.min(innerWidth - 2, w.right); }); Y = Y.filter(function (y) { return y >= Math.max(2, w.top) && y + H <= Math.min(innerHeight - 2, w.bottom); });
+        Y.forEach(function (y) { X.forEach(function (x) {
+          var d = Math.hypot(Math.max(q.left - x - W, x - q.right, 0), Math.max(q.top - y - H, y - q.bottom, 0)) + Math.abs(y + H / 2 - q.top - q.height / 2) / 50 + 12 * i;
+          if ((!best || d < best.d) && !no.some(function (r) { return x < r.right + 1 && x + W > r.left - 1 && y < r.bottom + 1 && y + H > r.top - 1; })) best = { d: d, x: x, y: y, m: m };
+        }); });
+      });
+    });
+    if (!best) return false;
+    n.style.maxWidth = best.m + 'px'; n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; return true;
+  }
+  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = (open); rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

@@ -58,6 +58,20 @@ async function load() {
   var T = function () { return [].filter.call(document.querySelectorAll('.cc-panel .cc-going'), function (e) { return e.textContent && ON(e); }).map(function (e) { var r = e.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(e); var x = g.getBoundingClientRect(), row = e.closest('.cc-row'), hit = [].filter.call(row.querySelectorAll('.cc-title, .cc-copy, input, button, .bd-num-frame'), function (q) { var s = q.getBoundingClientRect(), z = document.createRange(); z.selectNodeContents(q); if (/title|copy/.test(q.className)) s = z.getBoundingClientRect(); return s.width && Math.min(s.right, x.right) - Math.max(s.left, x.left) > 1 && Math.min(s.bottom, x.bottom) - Math.max(s.top, x.top) > 2; }); return e.textContent + (x.width > r.width + 1 ? ' CUT ' + Math.round(x.width) + '>' + Math.round(r.width) : '') + (hit.length ? ' OVER ' + hit[0].className : ''); }); };
   var o = { rest: T() }, y = function () { return Math.round(document.querySelector('.cc-panel [data-item="imro8rmka2y"]').getBoundingClientRect().top); }, y0 = y(); V.handleCommand({ action: 'set_load_target', mwe: 96 }); await RUN(2); o.go = T(); o.still = y() === y0; await RUN(20); o.mid = T(); await RUN(50); o.end = T(); V.handleCommand({ action: 'set_load_target', mwe: 100 }); await RUN(70); o.ok = !o.rest.length && o.go.length === 1 && (innerWidth < 1000 ? /^now (99|100|101), 5 MW\/min$/.test(o.go[0]) && /^now 9[789], 5 MW\/min$/.test(o.mid[0]) : o.go[0] === '5 MW/min' && o.mid[0] === '5 MW/min') && !o.end.length && o.still; return o;
 }
+/* 7 the rod stop's note, over every tab, on no key, box, gauge, reading or line of the step; held by a pointer that is really down */
+async function stopNote(off) {
+  var B = RD.BoardCards, keep = B.note, o = { n: 0, bad: [] }; if (off) B.note = null; var paint = function (why) { var n = V._assembleWithInstructor(); n.control_state.rod_groups.forEach(function (g) { if (g.id === 'control_rods') g.withdraw_block = why; }); RD.PwrBoard.render(n); B.tick(n); };
+  for (var k of [null].concat([].map.call(document.querySelectorAll('.cc-tab'), function (e) { return e.getAttribute('data-tab'); }))) {
+    B.show(k); await WAIT(30); KEY('imrpk6qzjq8').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, pointerId: 1, isPrimary: true, button: 0, buttons: 1 })); await WAIT(260);   // the phone takes a press after a moment
+    for (var why of ['pr_high_flux', 'ir_high_flux', 'delta_t']) {
+      paint(why); await WAIT(20); var n = document.getElementById('bdRodStop'), r = n && !n.hidden && n.getBoundingClientRect(); if (!r) { o.bad.push(k + ': no note'); continue; } o.n++; o.at = [r.left, r.top, r.right, r.bottom].map(Math.round).join();
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) o.bad.push(k + ': off the page');
+      [].forEach.call(document.querySelectorAll('.app button, .app input, .bd-num-frame, .bg-gauge, .bp-line, .cc-panel .cc-row, .cc-tag'), function (e) { var c = e.getBoundingClientRect(); if (e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && c.left < r.right && c.right > r.left && c.top < r.bottom && c.bottom > r.top) o.bad.push(k + ': ' + e.textContent.trim().slice(0, 12)); });
+    }
+    if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); paint(null);
+  }
+  B.note = keep; B.show(null); o.bad = o.bad.filter(function (x, i) { return o.bad.indexOf(x) === i; }); return o;
+}
 /* 6 */
 function trend() { var g = RD.BoardGauges.made.ims2immsvn6; return g.state().parts; }
 (async function () {
@@ -82,6 +96,10 @@ function trend() { var g = RD.BoardGauges.made.ims2immsvn6; return g.state().par
       r = await p.evaluate(async function () { RD.BoardPhone.open('instructor'); await WAIT(80); var h = [].map.call(document.querySelectorAll('#cklRun .wt-rewind, #cklRun .wt-continue'), function (e) { return Math.round(e.getBoundingClientRect().height); }); RD.BoardPhone.close(); return h; }); ck(at + 'Rewind and Continue in the card are 40 px high', r.length > 0 && r.every(function (x) { return x >= 40; }), r); }
     r = await p.evaluate(early); ck(at + 'Pressure Control 2: OFF is ringed at 2200 psi, not before; pressed early the line says so and MANUAL is ringed', okEarly(r), r); await p.close();
     if (ph) { p = await open(z[0], z[1], 'pwr_pressure_control'); r = await p.evaluate(function () { var s = V.instructor.checklist.proc.steps[1], n = 0, d = function (s) { s.accs.forEach(function (a) { if (a.hl_when) { delete a.hl_when; n++; } }); s.do = s.do.filter(function (q) { return !q.fix; }); s.do.forEach(function (q) { delete q.hl; delete q.hl_when; }); }; d(s); Object.keys(RD).forEach(function (k) { var L = RD[k]; if (L && typeof L === 'object') Object.keys(L).forEach(function (e) { (Array.isArray(L[e]) ? L[e] : []).forEach(function (q) { if (q && q.id === 'pwr_pressure_control' && q.steps[1] !== s) d(q.steps[1]); }); }); }); return n; }); r = [r, await p.evaluate(early)]; ck('INJECTED OFF ringed from the start and nothing said: noticed', r[0] > 0 && !okEarly(r[1]), r); await p.close(); }
+  }
+  for (z of [[1280, 720], [1863, 998], [2391, 1293], [360, 740], [390, 664], [390, 844]]) {
+    p = await open(z[0], z[1]); at = z.join('x') + ': '; r = await p.evaluate(stopNote); ck(at + 'the rod stop note is clear of SCRAM and of every key, box, gauge and reading, over every tab', r.n === 24 && !r.bad.length, r);
+    r = await p.evaluate(stopNote, true); ck('INJECTED ' + at + 'the note above WITHDRAW as on the older board: noticed', r.bad.length > 0 && (z[0] < 1000 || /SCRAM/.test(r.bad.join())), r); await p.close();
   }
   ck('no page errors', !err.length, err); await b.close(); console.log(pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })();
