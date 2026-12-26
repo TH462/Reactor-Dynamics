@@ -28,7 +28,8 @@
    * the plant leaves in this window. Decided when the board is mounted, and again when the player resizes the window or lets go of a divider: never by itself.
    * The measure is the type: the large layout needs a scale of 0.86 for 11 px (its bounds are at least 1249 by 720). A little play, so that no size sits on the edge. */
   var decided = false;
-  function pick() { var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < (decided && small ? 0.88 : 0.86); }
+  function PH() { return RD.BoardPhone && RD.BoardPhone.active() ? RD.BoardPhone : null; }   // the same board on a phone: ui/board_phone_cards.js
+  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < (decided && small ? 0.88 : 0.86); }
   function room() {
     var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = 720, pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
     return { pw: pw, spare: spare, down: Math.round(Math.max(0, Math.min(60, spare - 24))) };
@@ -39,6 +40,7 @@
   function pin(k) { pinned = null; keepPin = k; keep0 = k ? null : open; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); rebuild(); }
   var fresh = null;   // the panel's width and extra height this window asks for
   function size() {
+    if (PH()) { var q = PH().size(); small = decided = true; fresh = { pw: 0, down: 0 }; LAY = q.lay; TAGS = q.tags; PANEL = q.panel; BOUNDS = q.bounds; GH = 80; GW = 90; GW0 = PANEL.x; TOP = PANEL.y; return; }
     small = pick(); decided = true;
     LAY = RD.BoardLayout.build(null, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = small ? made.tagsSmall : made.tags;
     var g = room(), F = 198, pw = g.pw, W = 913 + 8 + pw + (pinned ? 8 + pw : 0), down = g.down; fresh = g; GH = Math.round(112 + Math.min(24, g.spare));   // a window taller than the plant needs: the panel's rows get the rest (1440x900)
@@ -236,14 +238,14 @@
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
   }
   function prepare(c, main) {
-    on = which && main && !(RD.PhoneView && RD.PhoneView.active()); open = null; page = 'reactor'; mark = null; el = null; deps = {}; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
+    on = which && main; open = null; page = 'reactor'; mark = null; el = null; deps = {}; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
     document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
     listKeys(); if (!on) ['ccNeed', 'ccLinesRow'].forEach(function (i) { var e = which && document.getElementById(i); if (e) e.remove(); });   // the phone's board, or another plant's: nothing of this one stays
     if (on) { small = pick(); if (pinned && !offered()) pinned = null; size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
   }
 
   /* the player made the window or the board another size: the layout that is right there, with the same tab open */
-  function check() { if (!on || !el || !rebuild || (RD.PhoneView && RD.PhoneView.active()) || pick() === small && !other() && pinRight()) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; keepPin = pinned; if (pinned && (pick() || !offered())) { keepPin = null; keep0 = open || pinned; } var f = held(); rebuild(); if (f) f(); }
+  function check() { if (PH() || (RD.BoardPhone && RD.BoardPhone.wanted())) return; if (!on || !el || !rebuild || (RD.PhoneView && RD.PhoneView.active()) || pick() === small && !other() && pinRight()) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; keepPin = pinned; if (pinned && (pick() || !offered())) { keepPin = null; keep0 = open || pinned; } var f = held(); rebuild(); if (f) f(); }
   function pinRight() { return pinned ? offered() : !!el.pinKey === offered(); }   // two panels only where they fit, the pin wherever they would: also where the panel's width stays
   function other() { var g = room(); return Math.abs(g.pw - fresh.pw) > 7 || Math.abs(g.down - fresh.down) > 7; }
   /* what had the keyboard has it again on the new board, with the figure half typed in a box */
@@ -376,7 +378,7 @@
     new MutationObserver(function (L) { if (!queued && L.some(function (m) { return /glow|hl-|bd-key/.test((m.oldValue || '') + m.target.getAttribute('class')); })) { queued = true; requestAnimationFrame(function () { queued = false; guide(); }); } }).observe(stage, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
     /* today's board writes this box's unit in its caption, which the panel does not show: a pressure, or by hand the valve's opening */
     el.advU = mk('span', 'bd-num-unit'); var fr = tile('bdAdvSp').querySelector('.bd-num-frame'); fr.insertBefore(el.advU, fr.querySelector('.bd-num-steps'));
-    split(); leads(); var k0 = keep0; keep0 = null; show(k0);
+    split(); leads(); var k0 = keep0; keep0 = null; if (PH()) PH().mounted({ el: el, homes: homeOf, acts: acts, ctrlOf: ctrlOf, show: show, src: src, tabs: TABS, word: nm, ctx: ctx }); show(k0);
   }
   /* the reactor's drawing in two layers by who controls them, each able to step back alone. The drawing keeps its parts and their order: runs of neighbours get a common parent */
   function split() {
@@ -550,7 +552,7 @@
   function fill(again) {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(el.stage.querySelectorAll('.bd-pop'), function (p) { p.remove(); });
-    el.panel.className = 'cc-panel ' + loop(page) + (open ? ' on' : ''); link(null); acts([]); hint(null);
+    el.panel.className = 'cc-panel ' + loop(page) + (open ? ' on' : '') + (PH() ? ' cp' : ''); link(null); acts([]); hint(null);
     [].forEach.call(el.stage.querySelectorAll('.cc-sec, .cc-pin [data-sec]'), function (x) { x.classList.toggle('cc-mark', !!mark && (x.getAttribute('data-sec') === mark || (WITH[mark] || []).indexOf(x.getAttribute('data-sec')) >= 0)); });
     Object.keys(TABS).forEach(function (i) { var sel = i === page; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open || i === pinned); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); el.tabs[i].tabIndex = sel ? 0 : -1; if (sel) el.slot.setAttribute('aria-labelledby', el.tabs[i].id); });
     if (mark) [].concat([].slice.call(el.bodies[again ? pinned : page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
@@ -604,7 +606,7 @@
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
     var E = calls(s); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
-    dim(); attention(todo);
+    dim(); attention(todo); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
    * failure report keeps its place when the list comes, grows or goes. What the Instructor already names is not said again. An entry opens its tab. */
@@ -635,5 +637,5 @@
     el.seg = row.appendChild(mk('div', 'seg')); [['1', 'On'], ['0', 'Off']].forEach(function (a) { var b = el.seg.appendChild(mk('button', '', a[1])); b.type = 'button'; b.setAttribute('data-lines', a[0]); b.addEventListener('click', function () { try { localStorage.setItem(KEY, a[0]); } catch (e) { /* private mode */ } outline(a[0] === '1'); }); });
     u.parentNode.parentNode.insertBefore(row, u.parentNode.nextSibling); outline(lined());
   }
-  RD.BoardCards = { home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
+  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

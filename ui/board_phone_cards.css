@@ -1,0 +1,61 @@
+/* The card board on a phone: ui/board_phone_cards.js. Every rule hangs off .cp, a class only that file sets. The panel's own sizes are true pixels. */
+.app.cp { --pv-panel-top: calc(134px + var(--cp-dh) + env(safe-area-inset-top)); --pv-panel-bottom: calc(88px + env(safe-area-inset-bottom)); }
+.app.cp .pwr-board-wrap { overflow: hidden; }
+.cp-stage { touch-action: none; }
+.cc .cc-panel.cp { --fs: 13px; --fv: 15px; --ft: 14.5px; --lh: 18px; --key: 42px; transform: scale(calc(1 / var(--bd-s))); transform-origin: 0 0; border: 0; border-radius: 0; background: none; padding: 0; pointer-events: none; display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.cp > * { pointer-events: auto; box-sizing: border-box; }
+.cp > .cp-gap { flex: none; height: var(--cp-dh); pointer-events: none; }
+.cp button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.cp-key { flex: none; min-width: 42px; height: 42px; padding: 0 9px; font: 600 14px var(--cc-font, sans-serif); color: #dbe6ee; background: #16202a; border: 1px solid #35464f; border-radius: 8px; }
+.cp-key.cp-on { background: #40566d; border-color: #7fa6d6; } .cp-key:disabled { opacity: .42; } .cp-paused { border-color: #ffd166; color: #ffd166; }
+/* the top row */
+.cc.cc-small .cc-panel.cp > .cc-top { flex: none; height: 50px; gap: 7px; padding: 4px 7px; background: #05090d; }
+.cp-time { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; } .cp-clock { display: block; font: 600 15.5px/20px ui-monospace, Menlo, monospace; color: #5aad7c; letter-spacing: -.02em; } .cp-note { display: block; font: 500 11px/14px var(--cc-font); color: #b7c6d1; } .cp-note.pv-held, .cp-note.pv-warn { color: #ffd166; }
+.cc.cc-small .cp > .cc-top .cc-tile { flex: 0 0 96px; height: 42px !important; } .cc.cc-small .cp > .cc-top .cc-tile .bd-scram { height: 42px !important; } .cc.cc-small .cp .bd-scram > :first-child { font-size: 15px !important; } .cc.cc-small .cp > .cc-top .bd-scram > * ~ * { font-size: 10px !important; line-height: 1.05 !important; }
+.cp .cp-trip { display: none; }
+/* six gauges, each 62 by 80 at 393 px (gauges/SPEC.md); a stand-in until their component is here */
+.cp > .cp-gauges { flex: none; width: var(--gw); height: 84px; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 3px; padding: 1px 3px 3px; background: #05090d; }
+.cp-g { background: #0e1620; border: 1px solid #22323e; border-radius: 6px; padding: 3px; overflow: hidden; white-space: nowrap; } .cp-gn { display: block; font: 500 10px/14px var(--cc-font); color: #96abbb; letter-spacing: -.03em; } .cp-gv { display: block; font: 700 15px/19px var(--cc-font); font-variant-numeric: tabular-nums; } .cp-gv i { font: 500 10px var(--cc-font); color: #9ab0c0; margin-left: 2px; }
+.cp-g.cp-want { box-shadow: 0 0 0 2px #4fe3ff; } .cp-stage > .cp-gsrc { visibility: hidden; }
+/* the line over the controls */
+.cp > .cp-strip { flex: none; height: 44px; display: flex; align-items: center; gap: 5px; padding: 1px 6px; background: #0b1420; border-top: 1px solid #2b4266; } .cp-strip [hidden] { display: none; }
+.cp-line { flex: 1 1 0; min-width: 0; height: 42px; padding: 0 4px; text-align: left; background: none; border: 0; color: #e6eef4; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font: 500 13px/17px var(--cc-font); } .cp-lt { font-weight: 600; color: #9fc0e6; margin-right: 6px; } .cp-warn .cp-lt { color: #ffd166; }
+.cp-next { padding: 0 9px; font-size: 13px; } .cp-next.cp-ready { background: #2c7a4b; border-color: #4bb277; color: #fff; }
+.cp > .cp-strip.cp-step { background: #13233a; }
+/* the open tab */
+.cc .cp > .cc-slot { flex: 1 1 0; min-height: 0; margin: 0; padding: 0 4px; background: #0e1620; overflow: hidden auto; overscroll-behavior: contain; touch-action: pan-y; border-top: 2px solid var(--tint); }
+.cc-small .cp .cc-body { columns: auto; }
+.cc.cc-small .cp .cc-sec { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 2px 8px; align-items: center; padding: 5px 5px; }
+.cc.cc-small .cp .cc-row { min-height: 21px; grid-column: 1 / 3; } .cp .cc-cap, .cc-small .cp .cc-slot .cc-head { flex-wrap: wrap; gap: 0 8px; }
+.cc-small .cp .cc-tab { height: 42px; }
+.cc-small .cp .cc-sec > .cc-row.cc-cap:first-child:has(+ .cc-row:not(.cc-read):not(.cc-duo):not(.cc-box):not(.cc-text)), .cc-small .cp .cc-sec > .cc-row.cc-head:first-child:has(+ .cc-row:not(.cc-read):not(.cc-duo):not(.cc-box):not(.cc-side):not(.cc-text)) { grid-column: 1; align-content: center; }
+.cc-small .cp .cc-sec > .cc-row:first-child + .cc-row:not(.cc-read):not(.cc-duo):not(.cc-box):not(.cc-side):not(.cc-text) { grid-column: 2; }
+.cc-small .cp .cc-slot .cc-sec > .cc-head > .cc-cells { margin-left: 0; flex-wrap: wrap; gap: 0 8px; } .cc-small .cp .cc-slot .cc-sec > .cc-head:has(.bd-btn) > .cc-cells { margin-left: auto; }
+.cc .cp { --k: 42px !important; } .cc .cc-panel.cp .cc-slot .cc-tile .bd-btn, .cc .cc-panel.cp .cc-slot .cc-tile .bd-num-frame, .cc .cc-panel.cp .cc-slot .cc-tile[data-item="bdRodMg"] button { height: 42px !important; }
+.cc .cc-panel.cp .cc-hold .bd-btn { height: 46px !important; font-size: 14px !important; }
+.cc-small .cp .cc-box > .cc-cells { flex: 0 0 150px; } .cc.cc-small .cp .bd-num-steps { width: 42px; }
+.cc-small .cp .bd-badge { font-size: 12px !important; }
+/* two rows of four keys, where the thumbs are */
+.cc.cc-small .cp > .cc-tabs { flex: none; order: 9; margin: 0; padding: 2px 3px; height: 88px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; background: #05090d; } .cp .cc-brk { display: none; }
+.cc.cc-small .cp .cc-tab, .cp-alarms { height: 41px; margin: 0 !important; font: 600 13px/1 var(--cc-font); border-radius: 6px; } .cp-alarms { color: #d5e0e8; background: #101820; border: 1px solid #47607a; }
+.cp-alarms.cp-act { border-color: #ffd166; color: #ffd166; } .cp-alarms.cp-crit { border-color: #ff6a4d; color: #ffb3a1; } .cp-alarms.cp-new { background: #4a3a10; } .cp-alarms.cp-crit.cp-new { background: #531a10; } .cp-alarms.cp-on { box-shadow: inset 0 0 0 2px #e6eef4; }
+.cp-head[hidden] { display: none !important; }
+.cc-small .cp .cc-sec > .cc-row:first-child > .cc-title { white-space: normal; line-height: 17px; } .cp .cc-cap [data-rd="imrzl4b7g9m"] { display: none; } .cp .cc-cap .cc-cap1:has([data-rd="imrzl4b7g9m"]) { display: none; }   /* power stands in the gauges just above */
+.cc.cc-small .cp .cc-pair [data-item="imrqp6avzkw"] { flex: 1 1 0 !important; } .cc.cc-small .cp .cc-pair .cc-tile:has(.bd-btn) { flex: 0 0 72px; }
+/* the arrows of a number box, side by side, each a key of its own */
+.cc.cc-small .cp .bd-num-steps { flex: none; width: 82px !important; height: 40px !important; flex-direction: row-reverse !important; gap: 2px; margin: 0; } .cc.cc-small .cp .bd-num-steps > * { flex: 1 1 0; width: 40px !important; height: 40px !important; font-size: 13px !important; }
+.cc-small .cp .cc-box > .cc-cells { flex: 0 0 176px; } .cp-line { max-height: 36px; padding-block: 1px; box-sizing: border-box; }
+.cc-small .cp .cc-slot .cc-sec > .cc-row:first-child > .cc-cells { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; gap: 0 8px; } .cc-small .cp .cc-sec > .cc-row:first-child .bd-value { white-space: nowrap; }
+.cc-small .cp .cc-sec[data-sec="Boron"] > .cc-row { grid-column: 1 / 3 !important; }
+.cc .cp .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) { display: none; }   /* a box that is only there by hand takes no room until then */
+.cc.cc-small .cp > .cc-top .bd-scram > :first-child { font-size: 14px !important; } .cc.cc-small .cp > .cc-top .bd-scram > * ~ * { font-size: 9.5px !important; line-height: 1 !important; }
+@media (max-width: 380px) { .cp-gv { font-size: 14px; letter-spacing: -.02em; } .cp-gv i { font-size: 9.5px; margin-left: 1px; } .cp-gn { font-size: 9.6px; letter-spacing: -.05em; } .cp-g { padding: 3px 2px; } }
+/* held sideways: the plant left, the controls right */
+.cc.cp-side .cc-panel.cp { display: grid; grid-template: 50px 84px 44px minmax(0, 1fr) 88px / var(--gw) minmax(0, 1fr); } .cp-side .cp > .cc-top { grid-area: 1 / 1 / 2 / 3; } .cp-side .cp > .cp-gauges { grid-area: 2 / 1; } .cp-side .cp > .cp-gap { grid-area: 3 / 1 / 6 / 2; } .cp-side .cp > .cp-strip { grid-area: 5 / 1; align-self: end; display: none; }
+.cp-side .cp > .cc-slot { grid-area: 2 / 2 / 5 / 3; } .cp-side .cp > .cc-tabs { grid-area: 5 / 2; } .cp-side .cp > .cc-pin { grid-area: 2 / 2; }
+.cp-side .cp > .cp-strip { display: flex; grid-area: 2 / 2 / 3 / 3; align-self: start; } .cp-side .cp > .cc-slot { margin-top: 44px; }
+@media (orientation: landscape) { .app.cp { --pv-panel-top: calc(94px + env(safe-area-inset-top)); } .app.cp .pv-phead, .app.cp.pv-p > .right-col > .panel.tools, .app.cp.pv-p > .right-col > .sim-controls, .app.cp.pv-p .bottom-row { left: 47% !important; } }
+/* the other choice, &pin=1: rods and load in one line over every tab */
+.cc.cc-small .cp > .cc-pin { flex: none; order: 0; margin: 0; padding: 2px 6px 4px; display: grid; grid-template-columns: minmax(0, 1fr) 138px; gap: 0 8px; border-width: 1px 0 0; border-radius: 0; } .cc .cp > .cc-pin[hidden] { display: none; } .cc.cc-small .cp > .cc-pin .cc-row { grid-column: auto !important; } .cp > .cc-pin .cc-hold .bd-btn, .cp > .cc-pin .cc-tile .bd-num-frame { height: 44px !important; } .cc.cc-small .cp > .cc-pin .bd-num-steps { width: 80px !important; }
+.cp > .cc-pin .cc-cap[data-sec="Control rods"] { order: 1; } .cp > .cc-pin .cc-cap[data-sec="Load"] { order: 2; } .cp > .cc-pin .cc-hold { order: 3; } .cp > .cc-pin .cc-pair { order: 4; }
+.cp > .cc-pin .cc-pair .bd-num-unit { display: none; }
