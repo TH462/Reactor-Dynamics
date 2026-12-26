@@ -960,7 +960,7 @@ function dropRows(st, gone) { var keep = st.accs.map(function (e, i) { return go
 function CUT_DO(st, words) { var d = st.do.filter(function (x) { return x.t.indexOf(words) >= 0; })[0]; if (!d) throw new Error('no action says "' + words + '"'); if (d.t === words) st.do.splice(st.do.indexOf(d), 1); else d.t = d.t.replace(words, ''); }
 /* the five-step climb with other boron numbers, on every row and action that names them */
 function BORON5(P, a, b) { [[1, 900, a], [2, 860, b], [3, 860, b]].forEach(function (x) { var st = P.steps[x[0]], n = 0; st.accs.forEach(function (e) { if (e.p === 'boron_target_ppm') { e.v = x[2]; if (e.cmd) e.cmd = Object.assign({}, e.cmd, { value: x[2] }); n++; } });
-  st.do.forEach(function (d) { if (d.t.indexOf('Type ' + x[1] + ' in Boron') >= 0) { d.t = d.t.replace('Type ' + x[1], 'Type ' + x[2]); d.until.v = x[2]; n++; } }); if (st.cmd && st.cmd.channel_id === 'boron_conc') st.cmd.value = x[2]; if (n !== 2) throw new Error('BORON5: ' + n + ' on step ' + (x[0] + 1)); }); }
+  st.do.forEach(function (d) { if (new RegExp('[Tt]ype ' + x[1] + ' in (?:Boron|it)').test(d.t)) { d.t = d.t.split(String(x[1])).join(String(x[2])); d.until.v = x[2]; n++; } }); if (st.cmd && st.cmd.channel_id === 'boron_conc') st.cmd.value = x[2]; if (n !== 2) throw new Error('BORON5: ' + n + ' on step ' + (x[0] + 1)); }); }
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
@@ -1167,7 +1167,7 @@ var MUTATIONS = [
     mutate: function (P) { if (!P.steps[1].accs[2].overtaken) throw new Error('raise_no_row_overtaken_2: no overtaken'); delete P.steps[1].accs[2].overtaken; } },
   { id: 'raise_rate_20', leg: 'pwr_raise_power', route: 'late_pull', expect: 'forbid',
     why: 'raise-power 2 and 3 at Load rate 20, the load in one quick move: late rods light Pressurizer Level Very Low',
-    mutate: function (P) { var n = 0; [1, 2].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.p === 'load_rate_mwe_min') { e.v = 20; n++; } }); P.steps[k].do.forEach(function (d) { if (/[Tt]ype 2 in Load rate/.test(d.t)) { d.t = d.t.replace('ype 2 in', 'ype 20 in'); d.until.v = 20; n++; } }); }); if (n !== 4) throw new Error('raise_rate_20: ' + n); } },
+    mutate: function (P) { var n = 0; [1, 2].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.p === 'load_rate_mwe_min') { e.v = 20; n++; } }); P.steps[k].do.forEach(function (d) { if (/[Tt]ype 2 in (?:Load rate|it)/.test(d.t)) { d.t = d.t.replace('ype 2 in', 'ype 20 in').replace('does not read 2.', 'does not read 20.'); d.until.v = 20; n++; } }); }); if (n !== 4) throw new Error('raise_rate_20: ' + n); } },
   { id: 'raise_2_waits_hot', leg: 'pwr_raise_power', route: 'reader', expect: 'dref_peak',
     why: 'raise-power 2 waiting for the whole boron change before the load: the water warms without a limit',
     mutate: function (P) { BORON5(P, 860, 860); P.steps[1].accs[2].v = 7.8; } },
@@ -1221,7 +1221,7 @@ var MUTATIONS = [
    * trips the reactor (MEASURED 3 of 3 at 10x). The typical route reads its speed off the card, so this goes red on 'complete'. */
   { id: 'startup8_med_hold', route: 'typical', expect: 'complete',
     why: 'step 8 asking for the hold at MED (the rc5 text named no speed; a card with none now stops the run: FACE, hold_count)',
-    mutate: function (P) { var d = doOf(P, 7, 'press SLOW, because'); d.t = d.t.replace('press SLOW', 'press MED'); } },
+    mutate: function (P) { var d = doOf(P, 7, 'ress SLOW, because'); d.t = d.t.replace('ress SLOW', 'ress MED'); } },
   /* 2026-12-23 (#972): step 7 at MED held to the COUNT at 10x, the card before S-10: let go 2 wall-s late it settles near 20,000 counts a
    * second, past step 8's whole range. And step 6 naming no speed: the player keeps step 5's FAST. */
   { id: 'startup7_med_to_count', route: 'late_let_go_7', expect: 'starts_short',
@@ -1233,7 +1233,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[0].alarm = 'Expect an alarm for low pressurizer pressure.'; P.steps.length = 1; } },
   { id: 'startup6_no_speed', route: 'typical', expect: 'rod_speed',
     why: 'step 6 asks for FAST while the board lights MED (a card that names no speed stops the run: FACE, hold_count)',
-    mutate: function (P) { var d = doOf(P, 5, 'press MED, then hold'); d.t = d.t.replace('press MED', 'press FAST'); } },
+    mutate: function (P) { var d = doOf(P, 5, 'ress MED, then hold'); d.t = d.t.replace('ress MED', 'ress FAST'); } },
   /* #824: the three fixes, each re-opened. 12a without its row-level `overtaken`: the stop-short player strands with
    * REACTOR POWER at 1.0 % and trips on SG LO-LO. */
   { id: 'startup12_no_overtaken', route: 'stop_short_12', expect: 'must_complete',
@@ -1403,7 +1403,7 @@ var MUTATIONS = [
   { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
     why: 'cooldown 11 raising Cooler flow by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */
     mutate: function (P) { var d = P.steps[10].do.filter(function (q) { return /raise Cooler flow by 3/.test(q.t); }); if (d.length !== 1) throw new Error('cooldown11_raise_by_10: step 11 moved');
-      d[0].t = d[0].t.replace('cooler by 3', 'cooler by 10'); } },
+      d[0].t = d[0].t.replace('Cooler flow by 3', 'Cooler flow by 10'); if (!/flow by 10/.test(d[0].t)) throw new Error('cooldown11_raise_by_10: the words moved'); } },
   /* RETIRED 2026-12-23: `cooldown11_no_second_spray`. The defect it restored (the cold overpressure relief lifting at 415-419 psia, 8 to 15
    * times) is gone from the plant: the pressurizer's steel cools with the water beside it and loses heat (#855). Without the second spray pressure peaks at 299 psia, seeds 42 / 1 / 3.
    * `forbid_raise` above still names the relief on step 11. */
