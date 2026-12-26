@@ -599,7 +599,7 @@ head('THE HANDS-OFF WALKS (#884)  [the drift is the plant; the twin removes its 
 
 /* The plant with its decay heat and its RHR exchanger both taken away: what these presets were until #863, and still the
  * plant on which one small heat flow can be seen by itself (the loop's temperature moves by nothing else). */
-function noDecay(eng) { eng.rx.kin.H = [0, 0, 0, 0]; eng.rh.hx_fraction = 0; return eng; }
+function noDecay(eng) { eng.rx.kin.H = eng.rx.kin.H.map(function () { return 0; }); eng.rh.hx_fraction = 0; return eng; }
 function pzrRide(eng, secs) {
   var ts = EN.step(eng, DT), P0 = ts.pressure_mpa, T0 = ts.tavg_c;
   for (var t = 0; t < secs; t += DT) ts = EN.step(eng, DT);
@@ -665,17 +665,17 @@ function pzrRide(eng, secs) {
 (function () {  /* B2. #863 *(OWNER, 2026-12-26: "863: yes, cold starts should probably have some decay heat.")* */
   var K = globalThis.RD.pwr2.kinetics;
   /* the reference is the plant's own step, not the closed form the presets are built with */
-  var kin = K.createKinetics({ P: 1 }), sum = function (h) { return h[0] + h[1] + h[2] + h[3]; };
+  var kin = K.createKinetics({ P: 1 }), sum = K.decaySum, m = function (x) { return 1 - x + x * x / 2; };
   kin.P = 0;
-  for (var t = 0; t < 240 * 3600; t += 10) {
-    var dI = -K.XENON.lambda_I * kin.I, dX = K.XENON.lambda_I * kin.I - K.XENON.lambda_X * kin.X;
-    kin.I += dI * 10; kin.X += dX * 10;
-    for (var j = 0; j < 4; j++) kin.H[j] -= K.DECAY.lambda[j] * kin.H[j] * 10;
+  var lI = K.XENON.lambda_I * 10, lX = K.XENON.lambda_X * 10;   /* second order in the 10 s step: first order drifts 3 % in ninety days */
+  for (var t = 0; t < 90 * 86400; t += 10) {
+    kin.X = kin.X * m(lX) + kin.I * lI * (1 - (lI + lX) / 2); kin.I *= m(lI);
+    for (var j = 0; j < kin.H.length; j++) kin.H[j] *= m(K.DECAY.lambda[j] * 10);
   }
   var ids = ['hot_zero_power', 'hot_shutdown', 'cold_shutdown'];
   var got = ids.map(function (id) { return EN.createEngine({ initial_state: id }).rx.kin; });
   ck('shutdown-presets-carry-decay-heat',
-     'the three shutdown starts carry the decay heat, iodine and xenon of ONE history, full power until ten days ago: within 1 % of that history stepped out; none colder is hotter',
+     'the three shutdown starts carry the decay heat, iodine and xenon of ONE history, full power until ninety days ago: within 1 % of that history stepped out; none colder is hotter',
      got.every(function (k, i) { return Math.abs(sum(k.H) / sum(kin.H) - 1) < 0.01 && Math.abs(k.X / kin.X - 1) < 0.01 && Math.abs(k.I / kin.I - 1) < 0.01 &&
                                         (i === 0 || sum(k.H) <= sum(got[i - 1].H)); }),
      got.map(function (k, i) { return ids[i] + ' ' + (sum(k.H) * 100).toFixed(4) + ' %'; }).join(', ') + '; stepped ' + (sum(kin.H) * 100).toFixed(4) + ' %');

@@ -42,18 +42,18 @@ The mode also changes the board. Button colors depend on it (section 2.1.4). On 
 
 Start from **Cold Shutdown (Mode 5)**. The coolant is at 122 °F (50 °C) and 363 psi (2.50 MPa). The goal is Hot Standby: 547 °F (286.1 °C) and 2235 psi (15.41 MPa), with the reactor still shut down.
 
-The coolant pump does the heating. Its work ends up in the water as friction heat, about 60 °F (33.3 °C) an hour. The fuel adds a little: it still gives off decay heat from its last run, ten days ago. The chain reaction plays no part.
+The coolant pump does the heating. Its work ends up in the water as friction heat, about 60 °F (33.3 °C) an hour. The fuel adds a little: it still gives off decay heat from its last run, 90 days ago. The chain reaction plays no part.
 
 | Time | Coolant | Pressure | What happens |
 |---|---|---|---|
 | 0 | 122 °F (50 °C) | 363 psi (2.50 MPa) | Pump on |
 | 1 h 5 min | 200 °F (93.3 °C) | 315 psi (2.17 MPa) | Mode 4 begins |
 | 3 h 5 min | 330 °F (165.6 °C) | 261 psi (1.80 MPa) | Heaters on |
-| 3 h 25 min | 350 °F (176.7 °C) | 384 psi (2.65 MPa) | Mode 3 begins |
-| 3 h 50 min | 379 °F (192.8 °C) | 600 psi (4.14 MPa) | Shutdown cooling shuts itself |
-| 4 h 5 min | 390 °F (198.9 °C) | 665 psi (4.585 MPa) | Open the accumulator valve |
-| 5 h 50 min | 496 °F (257.8 °C) | 1700 psi (11.72 MPa) | Pressure waits here |
-| 6 h 40 min | 542 °F (283.3 °C) | 1730 psi (11.93 MPa) | Steam dump to **AUTO** |
+| 3 h 20 min | 350 °F (176.7 °C) | 384 psi (2.65 MPa) | Mode 3 begins |
+| 3 h 50 min | 380 °F (193.3 °C) | 600 psi (4.14 MPa) | Shutdown cooling shuts itself |
+| 4 h | 391 °F (199.4 °C) | 665 psi (4.585 MPa) | Open the accumulator valve |
+| 5 h 50 min | 500 °F (260 °C) | 1700 psi (11.72 MPa) | Pressure waits here |
+| 6 h 35 min | 542 °F (283.3 °C) | 1730 psi (11.93 MPa) | Steam dump to **AUTO** |
 | 7 h 20 min | 547 °F (286.1 °C) | 2200 psi (15.17 MPa) | Hot Standby |
 
 ### 5.2.1 Get ready
@@ -66,7 +66,7 @@ Do all of this in the first ten minutes, before the plant warms.
 4. Press **AUTO** on the **AUX FEED WATER** card. The steam generator is already full enough, so the card reads **HOLDING**.
 5. Press **OPEN** on the **LETDOWN** card. Letdown is the path that lets coolant out.
 6. Press **AUTO** under **SPRAY**. Press **OFF** under **HEATER**.
-7. Type 0 in **HX SPLIT** on the **RHR** card. RHR is residual heat removal, the shutdown cooling system. It reads 9 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
+7. Type 0 in **HX SPLIT** on the **RHR** card. RHR is residual heat removal, the shutdown cooling system. It reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
 
 Letdown matters because the charging pump always adds water. On the cold plant that water leaves through the shutdown cooling system. That path closes by itself at 600 psi (4.14 MPa). After that, letdown is the only way out.
 

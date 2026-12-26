@@ -151,7 +151,7 @@ The pressurizer is a tank, half water and half steam, that sets the pressure of 
 
 *In step 9 you open the accumulator valve between 665 and 1615 psi, so raise pressure into that range once the plant is warm.*
 
-()8a. Type 0 in HX SPLIT (RHR card) and press Enter, so RHR stops cooling the water. (#863, 2026-12-26: the cold plant arrives at 9 %)
+()8a. Type 0 in HX SPLIT (RHR card) and press Enter, so RHR stops cooling the water. (#863, 2026-12-26: the cold plant arrives at 10 %)
 
 Suggested time warp: 1×.
 

@@ -301,27 +301,22 @@
    *     startup. Fission power seeds at THE SOURCE EQUILIBRIUM for the margin the trim
    *     actually landed — S·Lambda/(-rho), 1.93e-9 at hot zero power (#536); it used to
    *     seed the retired engine's 1e-6 literal, back when this plant had no source. Its decay
-   *     heat and xenon are those of a core shut down ten days ago (SHUTDOWN_H, #863; it was a
+   *     heat and xenon are those of a core shut down ninety days ago (SHUTDOWN_H, #863; it was a
    *     clean core with none until 2026-12-26).
    * cold_shutdown is NOT here YET: the RCP restart it was blocked on exists since wave 9
    * (rcp_start below) — what remains is the cold state's OWN settled construction (a
    * depressurized RHR-held plant, the #468 bank/trim order on a real shutdown bank), the
    * next wave's work, recorded in #507. */
   /* ONE OPERATING HISTORY FOR THE THREE SHUTDOWN PRESETS (#863) *(OWNER, 2026-12-26: "863: yes, cold starts should probably
-   * have some decay heat.")*: full power until xenon and decay heat were at equilibrium, then shut down TEN DAYS ago. Before this
-   * they carried 0.01 W. kinetics.shutdownInventories gives iodine, xenon and the four decay groups from the one time, so they
-   * cannot disagree. MEASURED, the plant's own equations; then the heatup of the manual's section 5.2, full stack, seed 42:
-   *   20 h   0.698 %  xenon 139 % of equilibrium, 3,467 pcm: another startup
-   *   72 h   0.406 %  129 pcm (12.9 ppm of boron)
-   *   120 h  0.247 %  3.8 pcm (0.4 ppm)   542 degF at 309 plant-min, worst hour 90 degF, PRESSURIZER LEVEL peaks 86 %
-   *   168 h  0.151 %  0.1 pcm             354, 79 degF, 68 %
-   *   240 h  0.072 %  (215 kW) none       400, 70 degF, 52 %
-   *   none   0        none                455, 62 degF, 43 %
-   * From five days on the startup's boron and rods stand. What decides between them is the heatup: [sourced] WTSM 19
-   * (ML11223A342 p.19-4) "the reactor coolant begins to heat up at a rate of approximately 50°F per hour" on pump heat. The same
-   * time on all three, so a colder preset never carries more decay heat than a warmer one. DECLARED: the decay fit is good to
-   * 28 h; past it this is the plant's own tail, probably low. */
-  var SHUTDOWN_H = 240;
+   * have some decay heat.")*: full power until xenon and decay heat were at equilibrium, then shut down
+   * NINETY DAYS ago, a plant at the end of a long outage. Before this they carried 0.01 W. kinetics.shutdownInventories gives
+   * iodine, xenon and the decay groups from the one time, so they cannot disagree: 0.077 % of rated, 230 kW, no xenon.
+   * What decides the time is the heatup: [sourced] WTSM 19 (ML11223A342 p.19-4) "the reactor coolant begins to heat up at a
+   * rate of approximately 50°F per hour" on pump heat. MEASURED, the manual's section 5.2 ride, full stack, seed 42, by the
+   * decay heat at the start: 742 kW (about five days) 90 degF in the worst hour and PRESSURIZER LEVEL to 86 %; 452 kW
+   * 79 degF, 68 %; 215 kW 70 degF, 52 %; none 62 degF, 43 %. Any time past five days leaves the startup's boron and rods
+   * alone (xenon under 0.4 ppm). The same time on all three, so a colder preset never carries more heat than a warmer one. */
+  var SHUTDOWN_H = 90 * 24;
   var ICS = {
     /* ---- THE AT-POWER BANK POSITION IS SOURCED, AND IT IS NOT THE TOP STOP (#704) ----------
      * Both at-power ICs used to fall through to `BANK()` below and boot at 627 of 627 — the
@@ -468,7 +463,7 @@
      * its own equilibrium. The old 0.30 booted the controller 5 points above program, so
      * the untouched ride opened with a standing drain demand. */
     hot_shutdown:   { pf: 0, load_mwe: 0, subcritical: true, shutdown_h: SHUTDOWN_H, cold: true,
-                      tavg_c: 121.1, P_mpa: 2.51, pzr_level: 0.25, rhr_hx: 0.015 },
+                      tavg_c: 121.1, P_mpa: 2.51, pzr_level: 0.25, rhr_hx: 0.017 },
     /* MODE 5, COLD SHUTDOWN (#524, 2026-08-31) — representable since Layer 0's floor moved
      * 0.1 -> 0.002 MPa: the SG secondary lands at P_sat(50 degC) ~ 0.0124 MPa (1.8 psia), a
      * state the old floor pinned at 211 degF. 122 degF / 363 psia is the retired preset's
@@ -478,7 +473,7 @@
      * shares, see the pzDrivers note), dumps OFF, P-11 blocks taken, accumulators
      * isolated, and the #468 order pays the shutdown bank's worth in RODS, not boron. */
     cold_shutdown:  { pf: 0, load_mwe: 0, subcritical: true, shutdown_h: SHUTDOWN_H, cold: true,
-                      tavg_c: 50.0, P_mpa: 2.5, pzr_level: 0.25, rhr_hx: 0.09 }
+                      tavg_c: 50.0, P_mpa: 2.5, pzr_level: 0.25, rhr_hx: 0.10 }
   };
 
   /* ratedInventory() -> kg, the primary coolant mass at the hot-full-power design point: THE

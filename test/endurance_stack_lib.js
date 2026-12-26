@@ -235,8 +235,10 @@ var CONDITIONS = {
   },
   hot_shutdown: function (ic, r) {
     ckQuiet(ic, r, []);
-    ckWalk(ic, r, 'tavg', 'rate', -0.90, -0.50);
-    ckWalk(ic, r, 'tavg', 'move', -20, -12);
+    /* -0.90..-0.50 and -20..-12 until 2026-12-26 (#863): it made no heat and cooled on the charging stream. MEASURED with 230 kW of decay heat and
+     * HX SPLIT at 1.7 %: -0.125 degF/h, -3.5 degF in 23 h */
+    ckWalk(ic, r, 'tavg', 'rate', -0.30, 0.05);
+    ckWalk(ic, r, 'tavg', 'move', -7, -1);
     ckWalk(ic, r, 'p', 'rate', -2.3, -0.7);
     ckWalk(ic, r, 'p', 'move', -60, -5);   /* -45..-18 -> -60..-5 (2026-12-23, #855 / #865): MEASURED -46 on this seed and -14 on seed 42, heaters in hand at the 14 kW idle; at 11.8 kW it lost 97 */
     ckFlat(ic, r, 'pzr', 0.1, 0.6, 1);
@@ -244,10 +246,10 @@ var CONDITIONS = {
   },
   cold_shutdown: function (ic, r) {
     ckQuiet(ic, r, []);
-    /* 0.1..0.35 and 2.5..7 until 2026-12-26 (#863): the preset made no heat and only the idle heaters' 4 kW warmed it. It now makes 215 kW of decay
-     * heat behind a FIXED RHR split, and that heat falls 22 % in the day, so the loop warms 0.8 degF, then cools. MEASURED -0.241 degF/h, -3.95 degF in 23 h. */
-    ckWalk(ic, r, 'tavg', 'rate', -0.40, -0.10);
-    ckWalk(ic, r, 'tavg', 'move', -7, -2);
+    /* 0.1..0.35 and 2.5..7 until 2026-12-26 (#863): the preset made no heat and only the idle heaters' 4 kW warmed it. RHR now carries its 230 kW of
+     * decay heat at HX SPLIT 10 %, and Tavg stands: MEASURED -0.004 degF/h, +0.29 degF in 23 h. */
+    ckWalk(ic, r, 'tavg', 'rate', -0.10, 0.10);
+    ckWalk(ic, r, 'tavg', 'move', -1.5, 1.5);
     ckWalk(ic, r, 'p', 'rate', -3.5, -1.0);
     ckWalk(ic, r, 'p', 'move', -70, -30);
     ckFlat(ic, r, 'pzr', 0.1, 0.6, 1);

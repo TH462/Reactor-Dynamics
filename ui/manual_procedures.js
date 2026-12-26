@@ -1119,7 +1119,7 @@
                     say: { learning: 'PRIMARY PRESSURE fell under 665 psi with the accumulator valve open, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) with the isolation valves open. No fill path modeled; the tanks stay below full.' } }],
           accs: [
-            /* HX SPLIT 0 %: the cold IC boots at 9 % (#863, it carries the decay heat; 0 % until 2026-12-26) and a plant brought
+            /* HX SPLIT 0 %: the cold IC boots at 10 % (#863, it carries the decay heat; 0 % until 2026-12-26) and a plant brought
              * down by pwr_cooldown arrives higher. The RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
              * heatup stalled at 314.3 F after 631 plant-min. Never met on entry. */
             { cmd: { action: 'set_rhr_hx', pct: 0 }, p: 'rhr_hx_fraction', op: '<', v: 0.005, exact: true,
@@ -3182,6 +3182,8 @@
          * route (seed 42, bank 213, 7 taps), 26 min on the layman's 6-tap route (bank 212).
          * 12c is `<` 0.105: the tile's "+0.10" render floor. */
         { text: 'Raise power to about 1 %, where the water starts to warm.',
+           /* #863, MEASURED on the plant brought up from cold by the player (chain, seed 42): the hotwell peaks at 58.46 % here against the 58.33 % setpoint (56.7 % while the shutdown starts made no heat) */
+           alarm: 'The Condenser Hotwell Level High alarm is normal here.',
           do: [/* FEED FIRST, THEN THE RODS, as in step 13. MEASURED 2026-12-24, 15 SLOW steps too many in step 10, 20 s a line: with the INSERT order alone the steam generator ran down to 17 % and the reactor tripped */
                { t: 'REACTOR POWER is above 5 %. Type 100 in the SG FEED box (beside RESTORE) and press Enter.', fix: true, rows: [0, 1, 2, 3], until: { p: 'feed_asked_pct', op: '~', v: 10, tol: 0.5, latch: true }, when: { p: 'power_pct', op: '>', v: 5.05 } },
                { t: 'Press SLOW, then tap WITHDRAW once a plant-minute until STARTUP RATE holds at +0.15 or more.', line: 'Press SLOW, then tap WITHDRAW once a plant-minute until STARTUP RATE holds +0.15.', n: 1, wait_s: 60, rows: [0] },
@@ -3222,7 +3224,7 @@
                    label: 'STARTUP RATE +0.15 or more, rods still a plant-minute' },
                  { p: 'power_pct', op: '>=', v: 0.9500000000000001,   /* the "1.0" render floor: 0.95 itself draws "0.9" (binary; run_checklist_pwr2 2ab.4) */
                    tick: 'REACTOR POWER 1.0 % or more',
-                   note: 'Expect this to take 20 to 26 plant-minutes. REACTOR POWER reads 0.0 % for most of that time.',
+                   note: 'Expect this to take 20 to 26 plant-minutes. REACTOR POWER reads 0.0 % for most of that time. You may see an alarm: Condenser Hotwell Level High. The steam dump carries heat away, and its steam turns back to water in the condenser. This is normal.',
                    /* 60x *(OWNER, #809 item 11, 2026-09-27: "walkthrough mode 3-1 step 12b should be at 60x
                     * warp.")*. MEASURED (tools/glance_rung.js pwr_startup 12, seed 42, the whole step): worst
                     * REACTOR POWER change inside one 2.5 s glance — 10x 0.106 % true / 0.172 % indicated, 60x
@@ -5591,7 +5593,7 @@
                { t: 'If COOLDOWN RATE reads below −90 °F/hr, lower the HX SPLIT number by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'COOLDOWN RATE is below −90 °F/hr. Lower HX SPLIT by 3, then wait 10 plant-minutes.' },
                { t: 'Then wait 10 plant-minutes.', wait_s: 600, rows: [1, 3], pace: true }],
           rules: 'After the first 10 plant-minutes',
-        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for ten plant-days, about 11 to 17 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
+        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for months, about 11 to 17 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
           aim: 'HX SPLIT controls how fast the plant cools, and COOLDOWN RATE shows the result.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
           wait_hint: false,

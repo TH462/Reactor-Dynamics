@@ -2253,10 +2253,10 @@ if (!only && RUN_LIVE) {
     var afterHot = PV(tick(c, 10), 'rhr_hx_fraction');
     /* AND THIS IS THE #739 CORRECTION, PINNED: the issue argued the check is not vacuous because
      * `pwr2_engine.js:707` sets `hx_fraction = 0`. That line is inside `if (ic.cold)`. A cold boot
-     * was 0, and is 9 % since #863 (it carries the decay heat); `pwr_cooldown`'s own `hot_zero_power` boot is 1, so the player THROTTLES down
+     * was 0, and is 10 % since #863 (it carries the decay heat); `pwr_cooldown`'s own `hot_zero_power` boot is 1, so the player THROTTLES down
      * to 7 % rather than opening up to it. If either number ever moves, this reddens. */
-    ck('a RESET re-initialises the HX SPLIT per IC and strands nothing — cold boots 0.09, hot boots 1 (#739, #863)',
-       Math.abs(before - 0.07) < 1e-9 && Math.abs(afterCold - 0.09) < 1e-9 && afterHot === 1,
+    ck('a RESET re-initialises the HX SPLIT per IC and strands nothing — cold boots 0.10, hot boots 1 (#739, #863)',
+       Math.abs(before - 0.07) < 1e-9 && Math.abs(afterCold - 0.10) < 1e-9 && afterHot === 1,
        '7 % -> cold_shutdown ' + afterCold + ' -> hot_full_power ' + afterHot);
 
     var ics = {}; POOL.forEach(function (p) { if (p.from) ics[p.from] = 1; });

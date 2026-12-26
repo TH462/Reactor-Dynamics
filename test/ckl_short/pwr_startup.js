@@ -3,7 +3,7 @@ var DO = function (x, words) { var d = x.s.do.filter(function (q) { return q.t.i
 module.exports = function () { return {
   /* seven separate actions: four presses on two cards, two numbers for the feed and the recovery when the level stops */
   /* 16: the goal says why the two trips are blocked */
-  over: { 10: 80, 11: 78, 12: 71, 13: 89, 16: 80 },   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
+  over: { 10: 80, 11: 78, 12: 80, 13: 89, 16: 80 },   /* 12: it names the hotwell alarm a plant brought up from cold lights (#863); 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
   name: { feed_asked_pct: ['SG FEED box', function (v) { return Math.round(v * 10); }], power_pct: ['REACTOR POWER', function (v) { return v === 5.05 ? 5 : v; }] },   /* 12: the gauge shows 5.0 up to 5.05 */
   known: {
   1: [

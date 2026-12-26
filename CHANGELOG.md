@@ -32,8 +32,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Changed — the shutdown starts make decay heat (#863, #887; 2026-12-26)
 
-- **Hot Standby and Cold Shutdown (and the unlisted Mode 4 start) are a plant that ran at full power and shut down ten days ago.** They made 0.01 W; they make 0.072 % of rated, 215 kW, with no xenon. Shutdown cooling carries it: HX SPLIT starts at 9 % in Cold Shutdown. Boron, rods and the startup are unchanged (critical at step 492 before and after).
-- **Startup Part 1 takes about 7½ plant-hours, was 8**, and PRESSURIZER LEVEL peaks near 52 %, was 43 %. Step 8 sets HX SPLIT to 0. Migration: none needed; an old save keeps the decay heat and the HX SPLIT it was saved with.
+- **Hot Standby and Cold Shutdown (and the unlisted Mode 4 start) are a plant that ran at full power and shut down 90 days ago.** They made 0.01 W; they make 0.077 % of rated, 230 kW, with no xenon. Shutdown cooling carries it: HX SPLIT starts at 10 % in Cold Shutdown. Boron, rods and the startup are unchanged (critical at step 492 before and after).
+- **Startup Part 1 takes about 7½ plant-hours, was 8**, and PRESSURIZER LEVEL peaks near 52 %, was 43 %. Step 8 sets HX SPLIT to 0. Migration: an old save keeps the decay heat and the HX SPLIT it was saved with (its slow decay group is shared out over three).
+- **Decay heat follows the published curve out to 90 days** (six groups, were four); the first 28 hours move by at most 1.4 %.
 
 ## [1.12.0-rc3] — 2026-12-26
 

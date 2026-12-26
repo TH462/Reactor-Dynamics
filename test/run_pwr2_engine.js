@@ -3208,13 +3208,13 @@ function runSuite(RD, rec, quiet, only) {
   ckT('opens ON its point: Mode 4 at 250 degF / 350 psig class, level 25 % (#510 batch 1, ' +
       'owner-ruled: the level PROGRAM\'s own value at 250 degF — the old 30 booted the ' +
       'controller 5 points above program), RCPs SECURED, ' +
-      'RHR aligned with the HX at 1.5 % to carry the decay heat (a HOLD, #863), the P-11 blocks taken, nothing latched',
+      'RHR aligned with the HX at 1.7 % to carry the decay heat (a HOLD, #863), the P-11 blocks taken, nothing latched',
       tsC.plant_mode === 4 && /Hot Shutdown/.test(tsC.plant_mode_name) &&
       Math.abs(tsC.tavg_c - 121.1) < 0.2 &&
       tsC.pressure_mpa * 145.038 > 358 && tsC.pressure_mpa * 145.038 < 370 &&
       Math.abs(tsC.pzr_level_pct - 25) < 1.5 &&
       engC.sys.pumpTripped === true && engC.sys.omega === 0 &&
-      engC.rh.valve_open === true && Math.abs(engC.rh.hx_fraction - 0.015) < 1e-9 &&
+      engC.rh.valve_open === true && Math.abs(engC.rh.hx_fraction - 0.017) < 1e-9 &&
       engC.pt.blockLoPress === true && engC.pt.blockSI === true &&
       tsC.scrammed === false && engC.pt.si === false,
       tsC.tavg_c.toFixed(1) + ' degC / ' + (tsC.pressure_mpa * 145.038).toFixed(0) + ' psia');
@@ -4334,7 +4334,7 @@ var MUTATIONS = [
    '                                blockSR: ic.load_mwe > 0,',
    '                                blockSR: false,', { grp: 'K' }],
   ['the RHR hold throttle is dropped (the "held" plant cools at 560 degF/hr and drains)',
-   '      eng.rh.hx_fraction = 0;',
+   '      eng.rh.hx_fraction = ic.rhr_hx;',
    '      eng.rh.hx_fraction = 0.5;', { grp: 'N' }],
   ['the low-pressure block is accepted at power again (#842)',
    '          if (eng.ins.reading.power_range >= PT.P7.frac * 100) {',
@@ -4349,7 +4349,7 @@ var MUTATIONS = [
   /* THE NEUTRON SOURCE'S CONSTRUCTION HALF (#536). The term itself lives in pwr2_kinetics and
    * is mutated there; what these three guard is that the plant is BUILT at the level it holds. */
   ['the subcritical seed reverts to the retired engine\'s 1e-6 literal (free play opens ringing)',
-   '    if (ic.subcritical) {\n      var hCore0;', '    if (false) {\n      var hCore0;',
+   '      rx = R.createReactor({ P: pEq, coolTemp_c: tavg0, I: past.I, X: past.X, H: past.H });', '      rx = R.createReactor({ P: 1e-6, coolTemp_c: tavg0, I: past.I, X: past.X, H: past.H });',
    { grp: 'O' }],
   ['the seed is taken BEFORE the boron trim, so it is built at the wrong margin',
    '      var rho0 = RD.kinetics.reactivity(rx.kin, tavg0, rx.fuel.T_fuel_c, boron0, rodBank,\n' +
