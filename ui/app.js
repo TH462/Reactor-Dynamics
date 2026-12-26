@@ -8683,8 +8683,50 @@
     msel.engine = ui.engineKey;
     msel.init = ui.initState;
     msel.mode = (typeof mode === 'string' && mode) || urlMenuMode();
+    drawNews();
     renderMissionSelect();
     openModal('missionOverlay');
+  }
+  /* ANNOUNCEMENTS (owner, 2026-12-26, RULINGS.md): site/news.js holds the entries. Drawn when the menu opens and then left alone: while it is open only the player's
+   * own press on the heading folds or unfolds it. OPEN FOR EVERYONE, a first visit too (owner, 2026-12-26: "Most people won't bother to open them I think"). Folded only when the
+   * player pressed Hide, until a newer entry exists (`rd_news` = { id: the newest entry at that press, fold }), or, not kept, on a phone held sideways. */
+  var NEWS_KEY = 'rd_news', openSiteDoc = null;   // openSiteDoc: initSiteDocs
+  var newsHere = null;   // the same record for this page: it holds where nothing can be stored
+  function newsFolded(id) {
+    if (newsHere && newsHere.id === id) return newsHere.fold;
+    if (window.innerHeight < 500) return true;   // a phone held sideways: the list first. Not the player's choice, so not kept
+    try {
+      var k = JSON.parse(localStorage.getItem(NEWS_KEY) || 'null'); if (k && k.id === id) return !!k.fold;
+    } catch (e) { /* open */ }
+    return false;
+  }
+  function newsKeep(id, fold) { newsHere = { id: id, fold: fold }; try { localStorage.setItem(NEWS_KEY, JSON.stringify({ id: id, fold: fold })); } catch (e) { /* newsHere has it */ } }
+  function drawNews() {
+    var el = $('mpNews'), all = RD.News ? RD.News.items() : []; if (!el) return;
+    if (!all.length) { el.innerHTML = ''; return; }
+    var fold = newsFolded(all[0].id);
+    el.setAttribute('data-newest', all[0].id);
+    el.innerHTML = '<button type="button" class="news-head" data-news="fold" aria-expanded="' + !fold + '" aria-controls="newsBody"><span class="news-h">Announcements<span class="news-new"' + (fold ? '' : ' hidden') + '>: ' + mesc(all[0].title) + '</span></span><span class="news-tog">' + (fold ? 'Show' : 'Hide') + '</span></button>' +
+      '<div id="newsBody"' + (fold ? ' hidden' : '') + '>' + all.map(function (it) {
+        return '<div class="news-item"><div class="news-t">' + mesc(it.title) + ' <span class="news-v">Version ' + mesc(it.version) + '</span></div><p>' + mesc(it.text) + '</p>' +
+          RD.News.links(it).map(function (l) {
+            var a = RD.News.address(l.to);
+            return '<div class="news-l' + (l.to === 'tour' ? ' pv-not' : '') + '">' + (a ? '<a class="news-a" data-news="' + (l.to === 'classic' ? 'classic' : 'page') + '" target="_blank" rel="noopener" href="' + mesc(a) + '">' + mesc(l.label) + '</a>'
+              : '<button type="button" class="news-a" data-news="' + mesc(l.to) + '">' + mesc(l.label) + '</button>') + (l.note ? ' <span class="news-n">' + mesc(l.note) + '</span>' : '') + '</div>';
+          }).join('') + '</div>';
+      }).join('') + '<button type="button" class="news-a news-all" data-news="changes">All changes</button></div>';
+  }
+  function newsPress(b) {   // each press is reported like a control, by its own name (worker/src/controls.js)
+    var what = b.getAttribute('data-news'), body = $('newsBody'), fold;
+    if (what === 'fold') {
+      fold = !body.hidden; body.hidden = fold;
+      b.setAttribute('aria-expanded', String(!fold)); b.querySelector('.news-tog').textContent = fold ? 'Show' : 'Hide'; b.querySelector('.news-new').hidden = !fold;   // folded, the line still says what is new
+      newsKeep($('mpNews').getAttribute('data-newest'), fold);
+      TEL.command({ action: fold ? 'news_fold' : 'news_unfold' });
+    } else if (what === 'classic') TEL.command({ action: 'news_classic_board' });   // the link itself opens the page
+    else if (what === 'page') TEL.command({ action: 'news_link' });
+    else if (what === 'changes') { TEL.command({ action: 'news_all_changes' }); openSiteDoc('changelog'); }
+    else if (what === 'tour') { TEL.command({ action: 'news_tour' }); missionTipArmed = false; closeMissionSelect(); $('mainMenuTip').hidden = true; $('mainMenuBtn').classList.remove('mm-ring'); openTour(0); }
   }
   /* A FEW SECONDS, then gone *(OWNER DIRECTIVE, 2026-08-11: "a tooltip should point to the
    * button that opens it again. The tooltip should only show up for a few seconds.")*.
@@ -8845,6 +8887,7 @@
     if (msel.mode && document.activeElement === document.body) {
       var onCat = $('mpModes').querySelector('.mp-cat.on'); if (onCat) onCat.focus();
     }
+    $('mpNews').hidden = !!msel.mode || !$('mpNews').firstChild;   // the first view only: a picked category needs the room
     renderContinue();   // Continue (#816), above the list
     // Step 3 — the picked category's content (nothing on the first view)
     $('mpContent').innerHTML =
@@ -11949,6 +11992,7 @@
       feedbackClose: function (sent) { ev('feedback_close', { sent: !!sent }); },
       feedbackNudge: function (act) { ev('feedback_nudge', { act: String(act) }); },
       rating: function (id, kind, v) { ev('rating', { id: String(id), kind: String(kind), v: String(v) }); },
+      saveUse: function (what) { ev('save_use', { what: String(what) }); },   // a closed word; never anything out of a save
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say
        * whether they finished; this says WHERE THEY STOPPED. One row each time the opener's
@@ -13030,15 +13074,17 @@
     });
     $('loadFile').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return; var r = new FileReader();
+      e.target.value = '';   // or picking the same file again fires no change and nothing loads
       /* #553: loadState signals a REFUSAL by RETURNING {type:'error'}, it does not throw —
        * so discarding the return announced every rejected save as "State loaded". Measured
        * on a public build: 4 of 5 reject classes lied, including the common one (a save from
        * the retired engine, whose constructor a published build no longer contains). Same
        * normalise-a-throw-into-the-service's-own-error-shape idiom as cmd(). */
       r.onload = function () {
-        var parsed, err;
-        try { parsed = JSON.parse(r.result); } catch (e2) { err = String(e2 && e2.message || e2); }
-        if (!err) err = applySave(parsed);   // shared with Continue (#816)
+        var parsed, err, why;
+        try { parsed = JSON.parse(r.result); } catch (e2) { err = String(e2 && e2.message || e2); why = 'unreadable'; }
+        if (!err) { err = applySave(parsed); if (err) why = saveWhy(err); }   // shared with Continue (#816)
+        TEL.saveUse(err ? 'file_' + why : 'loaded');
         if (err) {
           showToast('Save not loaded — ' + (err || f.name), 'error');
           return;                            /* no afterPlantChange, no diagReset: nothing moved */
@@ -13379,11 +13425,11 @@
     // packed into RD.SITE_DOCS so the portable single-file build has them offline.
     (function initSiteDocs() {
       var SITE_DOC_TITLES = { disclaimer: 'Disclaimer', license: 'License', changelog: 'Changelog' };   // shown while the file loads
-      function openSiteDoc(id) {
+      openSiteDoc = function (id) {
         if (RD.SITE_DOCS && !RD.SITE_DOCS[id]) return;
         drawSiteDoc(id, false);
         openModal('docOverlay');
-      }
+      };
       function drawSiteDoc(id, failed) {
         var d = (RD.SITE_DOCS || {})[id], name = SITE_DOC_TITLES[id] || id;
         $('docTitle').textContent = (d && d.title) || name;
@@ -13392,7 +13438,8 @@
         lateNote($('docBody'), 'the ' + name.toLowerCase(), failed, function () { drawSiteDoc(id, false); });
         if (!failed) lateLoad('SITE_DOCS', function (ok) { drawSiteDoc(id, !ok || !RD.SITE_DOCS[id]); });   // answered in the order asked, so the last page asked for is the one left on screen
       }
-      function closeSiteDoc() { closeModal('docOverlay'); }
+      /* over the Main Menu or Settings the plant stays paused: that window is still open, and its own close lets go */
+      function closeSiteDoc() { if ($('missionOverlay').hidden && $('settingsOverlay').hidden) closeModal('docOverlay'); else $('docOverlay').hidden = true; }
       var settingsPane = $('settingsOverlay');    // Settings is a modal now (#439)
       if (settingsPane) {
         settingsPane.addEventListener('click', function (e) {
@@ -13515,6 +13562,7 @@
 
     $('missionOverlay').addEventListener('click', function (e) {
       if (e.target === $('missionOverlay')) { closeMissionSelect(); return; }
+      var nw = e.target.closest('[data-news]'); if (nw) { newsPress(nw); return; }
       /* Continue + Start here / Next up (#816). Each press files a cta_click (the existing
        * "did they press the way in" event) with its own `to`; what they then did is already
        * mission_start / walkthrough_start. The leg button IS a [data-wtstart] and falls through
@@ -13626,6 +13674,7 @@
     var SPEED_KEYS = { '1': 1, '2': 5, '3': 10, '4': 60, '5': 600, '6': 3600 };
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
+        if ($('docOverlay') && !$('docOverlay').hidden) { $('docClose').click(); return; }   // it stands over the window it was opened from
         if (!$('manualOverlay').hidden) closeManual();
         if (!$('missionOverlay').hidden) closeMissionSelect();
         if (!$('chartOverlay').hidden) closeChartSettings();
@@ -13634,7 +13683,6 @@
         if (tourOn) closeTour();
         if (!$('featureOverlay').hidden) closeFeaturePanel();
         if (!$('feedbackOverlay').hidden) closeFeedback();
-        if ($('docOverlay') && !$('docOverlay').hidden) closeModal('docOverlay');
         if (RD.Highlight && RD.Highlight.hasPin()) RD.Highlight.clearPin();
         if (ui.rewindPick) toggleRewindPick(false);
         return;
@@ -14892,6 +14940,9 @@
     return null;
   }
 
+  /* The closed reason usage data carries for a save that did not open; the message itself is never sent. */
+  function saveWhy(msg) { return /^bad save state/.test(msg) ? 'unreadable' : /^unknown plant_id/.test(msg) ? 'other_plant' : 'refused'; }
+
   /* ---- AUTOSAVE + CONTINUE (#816) -------------------------------------------------------------
    * Telemetry 2026-09-01..10-01: half of all sessions end inside 1.7 min, and leaving part way
    * through a 6½ plant-hour heatup lost everything — plant state had never been autosaved. One
@@ -14963,12 +15014,13 @@
    * players Continue exists for): acceptance is the file-Load contract, decided by applySave at the
    * click. Dropped silently on a parse failure, an engine mismatch, or an applySave refusal. */
   function readAutosave() {
-    var a = null;
-    try { a = JSON.parse(localStorage.getItem(AUTOSAVE_KEY)); } catch (e) { a = undefined; }
+    var a = null, raw = null;
+    try { raw = localStorage.getItem(AUTOSAVE_KEY); } catch (e) { return null; }   // storage blocked: there is no save to drop
+    try { a = JSON.parse(raw); } catch (e) { a = undefined; }
     if (a === null) return null;
     var ok = a && typeof a === 'object' && a.v === 1 && typeof a.savedAt === 'number' &&
       a.snapshot && a.snapshot.metadata && typeof a.engine === 'string';
-    if (!ok) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) {} return null; }
+    if (!ok) { try { localStorage.removeItem(AUTOSAVE_KEY); TEL.saveUse('continue_unreadable'); } catch (e) {} return null; }   // counted once: it is gone now
     // ANOTHER ENGINE'S SAVE is not offered here and NOT deleted (#816 review: opening
     // ?engine=pwr used to delete the PWR2 save).
     return a.engine === (msel.engine || ui.engineKey) ? a : null;
@@ -14996,12 +15048,15 @@
     var a = readAutosave(); if (!a) { renderMissionSelect(); return; }
     var err = applySave(a.snapshot);
     if (err) {
+      TEL.saveUse('continue_' + saveWhy(err));
       try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) {}
       renderMissionSelect();             // silent: the menu simply no longer offers it
       return;
     }
     closeMissionSelect();
     if (savedXp(a)) startExperiment(a.experiment.id, a.experiment);
+    var h = (Date.now() - a.savedAt) / 3600000;
+    TEL.saveUse('continue_' + (a.walkthrough ? 'walkthrough_' : 'free_') + (h < 1 ? 'hour' : h < 24 ? 'day' : h < 168 ? 'week' : 'older'));
     showToast('Restored — ' + autosaveLabel(a));
   }
 
@@ -15009,6 +15064,7 @@
     var data = serializeSave(true);
     var url = URL.createObjectURL(new Blob([data], { type: 'application/json' }));
     var a = document.createElement('a'); a.href = url; a.download = 'reactor_save.json'; a.click();
+    TEL.saveUse('saved');   // after the click: a save that threw above is not counted
     setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
     showToast('State saved — reactor_save.json');
   }

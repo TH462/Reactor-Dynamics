@@ -113,6 +113,9 @@ function build() {
   html = html.replace(/[ \t]*<!-- classic board:[\s\S]*?<!-- \/classic board -->[ \t]*\r?\n?/, '');
   if (html.indexOf('classicRow') >= 0) throw new Error('the classic board row is still in the single file');
 
+  // --- this copy says so itself: site/news.js then leaves out the links that need the site ---
+  html = html.replace('</head>', '<script>window.RD_OFFLINE = true;</script>\n</head>');
+
   // --- stylesheets -> <style>, in place so cascade order is preserved -----------
   html = html.replace(/[ \t]*<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>[ \t]*\r?\n?/g,
     function (m, href) {

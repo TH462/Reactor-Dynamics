@@ -139,6 +139,10 @@ html.pv-on .help-body p, html.pv-on .fb-lead, html.pv-on .manual-content { font-
 html.pv-on .fb-hint { font-size: 14px; } html.pv-on .fb-mail { font-size: 16px; padding: 10px 0; }
 html.pv-on .fb-note { font-size: 16px; } html.pv-on .fb-attach { font-size: 15px; min-height: 44px; } html.pv-on .fb-attach input { width: 22px; height: 22px; }
 html.pv-on .fb-send-btn { width: 100%; margin-top: 12px; } html.pv-on .fb-send label { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text); } html.pv-on .fb-send .fb-attach:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+html.pv-on .news-head { min-height: 44px; align-items: center; font-size: 14px; padding: 9px 16px; } html.pv-on .news-tog { margin-left: 8px; } html.pv-on :is(.news-item, .news-a) { font-size: 14.5px; } html.pv-on a.news-a, html.pv-on button.news-a { display: inline-block; min-height: 44px; line-height: 44px; } html.pv-on .news-l:not(.pv-not) { display: flex; gap: 12px; align-items: center; } html.pv-on .news-l .news-a { flex: none; } html.pv-on .news-n { font-size: 13px; line-height: 1.35; } html.pv-on .news-item { margin-bottom: 10px; } html.pv-on .news-all { margin-top: -10px; } html.pv-on #newsBody { padding: 0 16px; }
+@media (max-width: 380px) { html.pv-on .news-head { font-size: 13px; } }   /* the newest title whole at 360 px */
+/* a short phone with the announcements open and a Continue button: the names of the list alone, so all of them stay in sight */
+@media (max-height: 740px) { html.pv-on .mp-news:has(#newsBody:not([hidden])) ~ .mp-split:not(.picked) .mp-cat-d { display: none; } }
 /* the manual: the chapters are a row to swipe above the page, not a column beside it */
 html.pv-on #manualTab { display: none; } html.pv-on .manual-body { flex-direction: column; }
 html.pv-on .manual-nav { flex: none; flex-direction: row; gap: 6px; padding: 6px 10px; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--border); }

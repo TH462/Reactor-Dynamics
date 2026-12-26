@@ -305,6 +305,8 @@ const KEY_OF = {
    * `pwr_startup_1:walkthrough:up`. Both ride the key whole, so shown -> clicked and the
    * per-walkthrough thumbs outlive the three-month edge. */
   feedback_nudge: 'act',
+  /* Save, load and Continue (2026-12-26): one closed word (site/telemetry.js save_use), so it all rides the key. */
+  save_use: 'what',
   rating: ['id', 'kind', 'v'],
   /* THE WAY IN (#764). Both ride ENTIRELY in this string and claim no new column, which
    * is deliberate rather than thrifty: `usage_daily` keys on

@@ -600,6 +600,8 @@
                as it is because the chart-settings window reuses it with a real left column. -->
           <div class="mission-body mp-body">
             <div class="mp-right">
+              <!-- Announcements (site/news.js), over the first view only. Drawn by drawNews. -->
+              <section class="mp-news" id="mpNews" aria-label="Announcements" hidden></section>
               <!-- Continue (#816). OUTSIDE #mpContent for the reason the session footer is: it is
                    not the picked category's content, and verify_flags_ui counts start buttons
                    inside #mpContent. Filled by renderMissionSelect. -->
@@ -681,7 +683,7 @@
               <span class="pv-only"><b>Tap a tab</b>, or a part of the diagram, to open its controls and readings.<br></span>
               <b>Instructor</b> — the walkthrough steps, and help in free play.<br>
               <b>Manual</b> — full operator reference and written procedures.<br>
-              <b>Main Menu</b> (<span class="pv-not">in the tools row, beside Settings</span><span class="pv-only">under ☰</span>) — starting condition, Walkthroughs (interactive procedures that check themselves off the instruments) and reset.<br>
+              <b>Main Menu</b> (<span class="pv-not">in the tools row, beside Settings</span><span class="pv-only">under ☰</span>) — announcements, starting condition, Walkthroughs (interactive procedures that check themselves off the instruments) and reset.<br>
               <span class="pv-not"><b>System Scanner</b> — hover anything for what it is and how to use it.</span></p>
             </div>
             <div class="help-sec">
@@ -888,6 +890,7 @@
   <script src="../site/release.js"></script>  <!-- player-facing X.Y.Z, shown by the logo -->
   <script src="../site/channel.js"></script>  <!-- release channel: public | preview | dev -->
   <script src="../site/flags.js"></script>    <!-- feature flags: what this channel OFFERS (#241) -->
+  <script src="../site/news.js"></script>     <!-- RD.News: the announcements at the top of the Main Menu -->
   <!-- Usage data. The endpoint file is GENERATED at deploy and is empty in the repo, so a
        clone, a file:// run and the offline build all collect nothing without anyone having
        to switch them off. tools/make_portable.js blanks it again in the bundle, because it

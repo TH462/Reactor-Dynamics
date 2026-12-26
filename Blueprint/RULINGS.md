@@ -576,3 +576,7 @@ and a quote.
   twice if 12 will be short lived"; "We could hedge and put an option to use the old board."; then, to a Settings link to the frozen
   1.12.0-rc3 instead of a switch: "The link makes sense".)* Replaces 1.13 for the board (2026-12-25, "Sounds good") and "Skip it" for
   the old board. The Instructor becomes 1.13.
+- **The Main Menu has an Announcements section at its top.** *(OWNER, 2026-12-26: "On the top of the main menu I want to add an
+  announcements section. We can put announcements of new features and put the link for the v1.12 board.")* The entries are data in
+  `site/news.js`. Open by default for everyone, a first visit too *(OWNER, 2026-12-26: "Why start the announcements folded?  Most people
+  won't bother to open them I think")*; folded only by the player's own Hide, until a newer entry, or on a phone held sideways.
