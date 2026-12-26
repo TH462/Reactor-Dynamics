@@ -32,6 +32,7 @@ P('pwr_cooldown').trip_ok = false; sc = scram(Q.boot('hot_zero_power'), { max_mi
 function broken(name, id, ic, step, breakIt, o, bad) { var st = P(id).steps[step - 1], keep = JSON.stringify(st.do); breakIt(st); var r = ride(Q.boot(ic), id, o); st.do = JSON.parse(keep); ck('   red when broken: ' + name, bad ? bad(r) : !good(r), tell(r)); }
 var keep = S.now; S.now = function (st, row, dm) { return keep(st, row, dm, null); };
 var x = ride(Q.boot('hot_full_power'), 'pwr_lower_power', { max_min: 90 }); S.now = keep; ck('   red when broken: Lower Power, the rules never reach the line (the boron alone cools the water, in twice the time)', x.min > 1.5 * l.min, tell(x));
-broken('Startup 10, the hold is not done for good once +0.5 was read', 'pwr_startup', 'hot_zero_power', 10, function (st) { delete st.do[1].until.latch; }, { to_step: 10, max_min: 150 });
+/* `worst` = lines in the busiest plant-minute. Judged by good()'s own limit of 6 until 2026-12-26: seed 123 was blind before #863 (8, 8, 6 on seeds 42, 7, 123), seed 42 after it. MEASURED, seeds 42, 7, 123, 3, 11: healthy 3 on every one, broken 5, 6, 5, 6, 25. */
+broken('Startup 10, the hold is not done for good once +0.5 was read', 'pwr_startup', 'hot_zero_power', 10, function (st) { delete st.do[1].until.latch; }, { to_step: 10, max_min: 150 }, function (r) { return r.worst > 4; });
 broken('Cooldown 11, the rules speak from the first minute, before COOLDOWN RATE can tell', 'pwr_cooldown', 'hot_zero_power', 11, function (st) { st.do.forEach(function (q) { delete q.after_s; }); }, {}, function (r) { return !good(r) || parseInt((r.hx || ['99'])[0], 10) < 10; });
 console.log('\n  run_ckl_phone_line_b: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

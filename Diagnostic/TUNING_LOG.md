@@ -35,6 +35,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **"Xenon-free" does not pick the history; the heatup does.** From five days on the startup is untouched (3.8 pcm), but at five days (742 kW) the cold plant heats at up to 90 °F in an hour, the 11 gpm letdown cannot keep up and PRESSURIZER LEVEL reaches 86 %. Ten days: 70 °F, 52 %. None: 62 °F, 43 %.
 - **A preset that was heat-free let small heat flows be measured on it.** Three `run_pwr2_endurance` probes (Mode 4 to Mode 5 on RHR, the bubble with no net surge, the cold charging stream) read a mixture once the plant made heat. They now take the decay heat and the exchanger away (`noDecay`) and measure what they measured before.
 - **An injection went blind because an earlier row became an action.** `heatup_8b_ungraded` proved 8b by its tick time; with 8a a press too, healthy and broken both ticked at 5.4 s. The player now reads 8b for 10 s.
+- **A second blind injection was luck, not this change** (`run_ckl_phone_line_b`, Startup 10 without its latch): it leaned on a noisy count crossing 6, and seed 123 was already blind before. Healthy reads 3 on five seeds, broken 5 to 25; it asks for more than 4 now.
+- Fixtures that heated the cold plant without typing HX SPLIT 0, or pinned HX SPLIT at 0, were stale: `run_checklist_pwr2` 2i and #739, `run_pwr2_engine` Mode 4. The 24 h Mode 5 ride cools 4 °F (2.2 °C) now; it warmed before.
+- Open: `run_usage_page` is red on the base commit too (`rod_speed` has no plain name).
 - `RD.CKL_HL` names lines by letter: removing a `do` line shifts every letter after it.
 
 ## Session log — 2026-12-26-develop-b

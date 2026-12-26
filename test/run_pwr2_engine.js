@@ -3208,13 +3208,13 @@ function runSuite(RD, rec, quiet, only) {
   ckT('opens ON its point: Mode 4 at 250 degF / 350 psig class, level 25 % (#510 batch 1, ' +
       'owner-ruled: the level PROGRAM\'s own value at 250 degF — the old 30 booted the ' +
       'controller 5 points above program), RCPs SECURED, ' +
-      'RHR aligned with the HX throttled (a HOLD), the P-11 blocks taken, nothing latched',
+      'RHR aligned with the HX at 1.5 % to carry the decay heat (a HOLD, #863), the P-11 blocks taken, nothing latched',
       tsC.plant_mode === 4 && /Hot Shutdown/.test(tsC.plant_mode_name) &&
       Math.abs(tsC.tavg_c - 121.1) < 0.2 &&
       tsC.pressure_mpa * 145.038 > 358 && tsC.pressure_mpa * 145.038 < 370 &&
       Math.abs(tsC.pzr_level_pct - 25) < 1.5 &&
       engC.sys.pumpTripped === true && engC.sys.omega === 0 &&
-      engC.rh.valve_open === true && engC.rh.hx_fraction === 0 &&
+      engC.rh.valve_open === true && Math.abs(engC.rh.hx_fraction - 0.015) < 1e-9 &&
       engC.pt.blockLoPress === true && engC.pt.blockSI === true &&
       tsC.scrammed === false && engC.pt.si === false,
       tsC.tavg_c.toFixed(1) + ' degC / ' + (tsC.pressure_mpa * 145.038).toFixed(0) + ' psia');
