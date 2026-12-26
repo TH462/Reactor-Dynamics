@@ -244,10 +244,10 @@ var CONDITIONS = {
   },
   cold_shutdown: function (ic, r) {
     ckQuiet(ic, r, []);
-    /* 0.015..0.06 and 0.3..1.2 until 2026-12-23 (#855 / #865): the idle heaters send about 4 kW down the surge line, and nothing else heats or cools
-     * this loop (no decay heat, RHR exchanger shut). MEASURED +0.207 degF/h, +4.77 degF in 23 h. */
-    ckWalk(ic, r, 'tavg', 'rate', 0.1, 0.35);
-    ckWalk(ic, r, 'tavg', 'move', 2.5, 7);
+    /* 0.1..0.35 and 2.5..7 until 2026-12-26 (#863): the preset made no heat and only the idle heaters' 4 kW warmed it. It now makes 215 kW of decay
+     * heat behind a FIXED RHR split, and that heat falls 22 % in the day, so the loop warms 0.8 degF, then cools. MEASURED -0.241 degF/h, -3.95 degF in 23 h. */
+    ckWalk(ic, r, 'tavg', 'rate', -0.40, -0.10);
+    ckWalk(ic, r, 'tavg', 'move', -7, -2);
     ckWalk(ic, r, 'p', 'rate', -3.5, -1.0);
     ckWalk(ic, r, 'p', 'move', -70, -30);
     ckFlat(ic, r, 'pzr', 0.1, 0.6, 1);

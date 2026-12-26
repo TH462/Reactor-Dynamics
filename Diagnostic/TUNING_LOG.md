@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-26-decay-a
+## Session log — 2026-12-26-develop-d
 
 **The shutdown starts make decay heat (#863, #887).** One history, full power until ten days ago, in `kinetics.shutdownInventories` (iodine, xenon and four decay groups from one time) and `SHUTDOWN_H` in `pwr2_engine.js`; the table of candidate histories and what each does to the heatup stands there. Traps:
 - **"Xenon-free" does not pick the history; the heatup does.** From five days on the startup is untouched (3.8 pcm), but at five days (742 kW) the cold plant heats at up to 90 °F in an hour, the 11 gpm letdown cannot keep up and PRESSURIZER LEVEL reaches 86 %. Ten days: 70 °F, 52 %. None: 62 °F, 43 %.
