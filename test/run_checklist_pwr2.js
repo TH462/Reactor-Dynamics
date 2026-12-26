@@ -683,7 +683,7 @@ if (!only && RUN_LIVE) {
     try { var ans = svc.handleCommand({ action: 'close_accumulator_valve' }); if (ans && ans.type === 'blocked') msg = ans.message; }
     catch (e) { msg = 'THREW: ' + String((e && e.message) || e); }
     ck('the accumulator lock refusal names the heaters/spray recovery, not just "depressurize" (#608)',
-       !/^THREW/.test(msg) && /power is removed/i.test(msg) && /heaters/i.test(msg) && /spray/i.test(msg),
+       !/^THREW/.test(msg) && /has no power above that/i.test(msg) && /heaters/i.test(msg) && /spray/i.test(msg),
        msg ? msg.slice(0, 150) : 'NO REFUSAL THROWN at full power');
     /* #845: a valve found SHUT above the lock can be opened. Shut it under the lock, then
      * pressurize past it with the valve shut — the audit's route — and ask for OPEN. */

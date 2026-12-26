@@ -2056,7 +2056,7 @@ function runSuite(quietRec) {
   var accBurst = w3.log.slice(before511);
   q('accumulator valve close AT POWER refuses with the >1600 psig power-removed lock (B 3.5.1)',
     accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'blocked' &&
-    /power is removed/i.test(accBurst[0].result.message || ''),
+    /has no power above that/i.test(accBurst[0].result.message || ''),
     String(accBurst[0] && accBurst[0].result && accBurst[0].result.message).slice(0, 70));
   /* THE ECCS PUMP SWITCH WORKS (owner, 2026-12-14: "Why not have the ECCS auto button actually work?"). Was "reads
    * disabled" (#503) and then, for one commit, a lamp. Two worlds driven to a real SI signal (large LOCA):

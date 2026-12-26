@@ -215,6 +215,17 @@
    * injected 4.5-5.8 kg/s (71-92 gpm) for the rest of the run with the board's OFF lamp lit and
    * no control on the board that could stop it (owner playtest report, 2026-12-09). The engine's
    * two doors ('hhsi', 'lhsi') stay per train; this switch is what the board and content press. */
+  /* THE REACTOR TRIP BREAKERS ARE STILL SHUT (#829, OWNER RULING 2026-12-26: "829: yes"). Permissive
+   * P-4 is a breaker contact, not the trip signal: WTSM 12.3.2.2-3 (ML11223A310), the SI reset needs
+   * "the P4 contact being closed by the reactor trip". A failure to scram latches the trip
+   * (`pt.reactor_trip`) and leaves the breakers shut, so the latch alone is not P-4.
+   * DECLARED: with both banks on the bottom the crew has opened the breakers locally, and the reset
+   * works. Ginna's procedures dispatch an operator for it: "Verify Rx Trip breakers open" / "Dispatch
+   * AO to locally open reactor trip breakers" (ML023390115, step 25). The board has no such control,
+   * and without this a player who put the rods in with ROD MG could never stop injection. */
+  function tripBreakersShut(e) {
+    return e.scramBlocked === true && !(e.rodSteps <= 0.5 && e.sdSteps <= 0.5);
+  }
   function eccsStop(e, c) {
     /* AUTO (owner, 2026-12-14: "We have AUTO, MAN, OFF. Why not have it put it it auto when it's off or in
      * man?"): arm the switch, so a safety injection signal starts the pumps; the running state is left alone.
@@ -222,6 +233,14 @@
     if (c.auto === true) { EN.command(e, 'eccs_auto', true); return; }
     var on = (c.active !== undefined ? c.active : c.running) !== false;
     if (!on && e.pt.si) {
+      if (tripBreakersShut(e)) {
+        throw EN.blocked('ECCS STOP BLOCKED: the reactor trip breakers are still closed after the failed ' +
+          'scram, so safety injection cannot be reset. Get the rods in first: press ROD MG twice, or ' +
+          'insert both banks. STOP works once both banks read 0.',
+          'Press ROD MG twice, or insert both banks, then press STOP again when both banks read 0. The rods did not drop, so ' +
+          'the reactor trip breakers are still closed and safety injection cannot be reset.',
+          'ECCS STOP BLOCKED: reactor trip breakers closed (no P-4). ROD MG, or insert both banks to 0.');
+      }
       var left = resetDelayS() - e.pt.si_t;
       if (left > 0) {
         throw EN.blocked('ECCS STOP BLOCKED: the SI reset permissive is not yet satisfied — ' +

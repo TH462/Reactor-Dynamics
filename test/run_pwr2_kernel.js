@@ -635,6 +635,7 @@ function runSuite(rec, quiet, only) {
       ['source range block', function (e) { e.ins.reading.intermediate_range = 1e-12; }, { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, /Raise power first\./, /INTER RANGE reads 1\.0e-10 A/],
       ['letdown under the level cut', function (e) { e.pz.lowLevelCut = true; }, { action: 'set_letdown', open: true }, /Raise the pressurizer level above 20 % with charging, then open letdown again\./, /was shut off because the level fell/],
       ['ECCS stop, first minute', function (e) { e.pt.si = true; e.pt.si_t = 18; }, shut, /Press STOP again in 42 s\./, /first minute/],
+      ['ECCS stop, trip breakers closed (#829)', function (e) { e.pt.si = true; e.pt.si_t = 100; e.pt.reactor_trip = true; e.scramBlocked = true; e.rodSteps = 500; }, shut, /Press ROD MG twice, or insert both banks, then press STOP again when both banks read 0\./, /breakers are still closed/],
       ['ECCS stop, no trip', function (e) { e.pt.si = true; e.pt.si_t = 100; }, shut, /Press SCRAM first, then STOP\./, /until the reactor has tripped/],
       ['aux feed stop under safety injection', function (e) { e.pt.si = true; e.pt.afas_mdafw = true; }, afOff, /Press STOP on the ECCS card first, then stop auxiliary feedwater\./, /safety injection is active/],
       ['aux feed stop, first minute', function (e) { e.pt.afas_mdafw = true; e.pt.afas_t = 18; }, afOff, /Press STOP again in 42 s\./, /first minute/],
