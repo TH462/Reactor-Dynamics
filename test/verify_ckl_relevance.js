@@ -1447,8 +1447,8 @@ function readMenu(page) {
     })();
 
     /* HOLD FULL POWER RIDES ITS WAITS (#932 critic M1). A step carrying a `cmd` is held at 1x until that press, and 2 and 3 wait
-     * ten to twenty plant-minutes before their first one: without `wait_first` they idle at 1x. Read off the live clock, nothing
-     * pressed. INJECTION-PROVEN: the same fixture with `wait_first` removed reads 1x (the CONTROL below). */
+     * ten to twenty plant-minutes before their first one. Since 2026-12-25 they have no `cmd`, so no `wait_first` either. Read off the live
+     * clock, nothing pressed. INJECTION-PROVEN: the same fixture with a `cmd` put back reads 1x (the CONTROL below). */
     await (async function () {
       async function speedAt(idx, strip) {
         await page.goto(url + '&dev=1', { waitUntil: 'load' });
@@ -1461,11 +1461,12 @@ function readMenu(page) {
         await page.evaluate(function () { var svc = RD.__dev.service(); svc.attentionStops = false;
           svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45 });
           svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
+          svc.handleCommand({ action: 'rod_speed', speed: 'slow' });
           svc.handleCommand({ action: 'set_speed', value: 10 }); });
         await page.waitForTimeout(9000);
         await page.evaluate(function (a) {
           var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_hold_power'; })[0], svc = RD.__dev.service();
-          if (a.strip) P.steps.forEach(function (st) { delete st.wait_first; });
+          if (a.strip) P.steps[a.idx].cmd = { action: 'rod_nudge', group_id: 'control', steps: 8 };   // the shape these steps had: a press of their own
           svc.attentionStops = false;
           svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_hold_power' });
           var c = svc.instructor.checklist; c.idx = a.idx; c.catchUp = false; c.stepAt = null; c.awaitingAck = false; c.cmdSeen = false; c.predBags = {};
@@ -1478,12 +1479,12 @@ function readMenu(page) {
       ck('#932: hold-power steps 2 and 3 run at 60x from entry, before any rod is touched',
          h2.step === 1 && !h2.cmd && !h2.ack && h2.speed === 60 && h3.step === 2 && !h3.cmd && !h3.ack && h3.speed === 60, JSON.stringify([h2, h3]));
       ck('#932: ...and step 4, whose press comes first, waits at 1x', h4.step === 3 && h4.speed === 1, JSON.stringify(h4));
-      ck('#932 CONTROL: without `wait_first` step 2 sits at 1x (the reported defect)', hc.step === 1 && !hc.ack && hc.speed === 1, JSON.stringify(hc));
+      ck('#932 CONTROL: with a press of its own and no `wait_first`, step 2 sits at 1x (the reported defect)', hc.step === 1 && !hc.ack && hc.speed === 1, JSON.stringify(hc));
       /* THE PLAYER'S SPEED COMES BACK WHEN THE RODS STOP (critic round 2, M1). `moving_speed` drops the clock to 5x; a player who had
        * pressed his own rung stayed at 5x for the rest of the step. Two moves each, on both shipped users of the field.
        * INJECTION-PROVEN: the `cklAuto.back` assignment
        * removed -> both read 5x. */
-      async function rodsThenBack(leg, idx, preset, pre, rung, step) {
+      async function rodsThenBack(leg, idx, preset, pre, rung, step, sp) {
         await page.goto(url + '&dev=1', { waitUntil: 'load' });
         await page.waitForTimeout(1200);
         await page.click('[data-mmode="free"]', { timeout: 4000 }).catch(function () {});
@@ -1492,7 +1493,7 @@ function readMenu(page) {
         await startFreePlay(page).catch(function () {});
         await page.waitForTimeout(1500);
         await page.evaluate(function (a) { var svc = RD.__dev.service(); svc.attentionStops = false;
-          a.pre.forEach(function (c) { if (c.value === 'BORON CHEM minus 45') c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45;   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); }, { pre: pre });
+          a.pre.forEach(function (c) { if (c.value === 'BORON CHEM minus 45') c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45;   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); if (a.sp) svc.handleCommand({ action: 'rod_speed', speed: a.sp }); }, { pre: pre, sp: sp });
         await page.waitForTimeout(9000);
         await page.evaluate(function (a) { var svc = RD.__dev.service();
           svc.handleCommand({ action: 'start_checklist', procedure_id: a.leg });
@@ -1503,7 +1504,7 @@ function readMenu(page) {
         await page.waitForTimeout(800);
         var out = [await page.evaluate(function () { return RD.__dev.service().timeAcceleration; })];
         for (var m = 0; m < 2; m++) {
-          await page.evaluate(function (n) { RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: n, speed: 'normal' }); }, step);
+          await page.evaluate(function (z) { RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: z[0], speed: z[1] }); }, [step, sp || 'normal']);
           await page.waitForFunction(function () { return RD.__dev.service().timeAcceleration === 5; }, { timeout: 5000, polling: 50 }).catch(function () {});
           var mid = await page.evaluate(function () { return RD.__dev.service().timeAcceleration; });
           await page.waitForTimeout(7000);
@@ -1511,8 +1512,10 @@ function readMenu(page) {
         }
         return out;
       }
-      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10);
-      ck('#932: hold-power 2, a player who pressed 60x gets 60x back after each rod move', rHold.join() === '60,5,60,5,60', rHold.join());
+      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10, 'slow');
+      ck('hold-power 2 with SLOW lit: the clock stays at 60x while the rods move (owner, 2026-12-25)', rHold.join() === '60,60,60,60,60', rHold.join());
+      var rMed = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10, 'normal');
+      ck('...and with MED lit it comes down to 10x when they move', rMed[1] === 10 && rMed[3] === 10, rMed.join());
       var rUp = await rodsThenBack('pwr_startup', 7, 'hot_zero_power', [], 10, 10);
       ck('#932: startup 8, a player who pressed 10x gets 10x back after each rod move', rUp.join() === '10,5,10,5,10', rUp.join());
     })();

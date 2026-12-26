@@ -34,7 +34,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **A held WITHDRAW goes on after a rod stop.** The 103 % stop reads a noisy gauge; one reading over the line ended the whole hold. The rods now wait while the stop stands and move again when it clears, for as long as the button is held. A note at the button names the stop.
 - **Startup Part 3: LOAD 90 first, then RATE 1 and LOAD 100.** Keeping ΔREF in range is a numbered step, with the rod moves under it. The line that is due is marked "Now", and only then are the rod buttons ringed.
-- **The long waits run at 60×.** The clock comes down to 5× by itself when the rods are due. Clock time of the part, read by a player who answers in 3 seconds: 200 s, was 403 s.
+- **Startup Part 3 and Hold Full Power: SLOW rods and one clock speed** (owner, 2026-12-25). The clock no longer changes from 60× to 5× under a held button. A rod rule ends at the reading ("hold WITHDRAW until it reads above −7.0, then let go"), not
+  at a step count. With MED or FAST lit the clock stays at 10× or less, and a yellow line says "Press SLOW". MEASURED, seeds 42, 7, 1 and 2: Startup Part 3 takes 6 holds and 81 s on the clock, Hold Full Power 3 to 6 holds and 201 to 233 s, no trip.
+- **Both parts end cooler.** Startup Part 3 ends with ΔREF at −5.0 to +3.0 °F, Hold Full Power at 584 °F (306.7 °C) or less. From 588 °F the first load cut of Shutdown Part 1 lit the high temperature alarm (594 °F, 312.2 °C). Its step 4 no longer ticks "OUTPUT near 30 MW" for a moment on the way down.
+- **Hold Full Power keeps one range, 575 to 588 °F, in every step.** Goal line, actions and rules say the same thing, and the part opens with a short description.
+- **The line under a range says what is true.** It read "in range" while another line came first. Yellow is out of range, green is in range. Red is for a trip or an alarm.
+- **Letting go of a rod button is never refused**, and a save made while the button is held does not move the rods after the load. New command `rod_speed`; `rod_groups[].speed` follows the press. Gate: `run_rod_hold`.
 - A walkthrough can open with a short description of the part (Startup Part 3 has one).
 - "More" on a finished walkthrough opens. The button to the next walkthrough is filled.
 
