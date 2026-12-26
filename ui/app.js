@@ -13987,9 +13987,9 @@
       place: 'bottom',
       title: 'The six readings to watch',
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
-        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line shows the last three minutes. ' +
-        'Green is good, yellow is an alarm and red is a trip limit. ' +
-        'The bar at the bottom shows the whole range, with the trip limits at its ends. Words such as <b>58 to alarm</b> say how far it is to the next limit.</p>'
+        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last three minutes. ' +
+        'Green is good, yellow is past an alarm limit and red is past a trip limit. ' +
+        'The bar at the bottom shows the whole range. A number at an end is the limit where red begins. Outside bright green, words such as <b>58 to alarm</b> say how far it is to the next limit.</p>'
     },
     {
       cards: true,   /* the tab board's own stops: tourSteps() leaves them out where that board is not drawn */
@@ -14025,9 +14025,9 @@
       cards: true,
       sel: '#cpClose-side',
       place: 'left',
-      title: 'More room for the diagram',
-      body: '<p>The side panel, the chart and the alarm list each have a <b>Close</b> button. A button under the diagram opens each one again. ' +
-        'With the side panel closed, a walkthrough shows its step in a line at the diagram.</p>'
+      title: 'Closing parts of the board',
+      body: '<p>The side panel, the chart and the alarm list each have a <b>Close</b> button. Close all three and the diagram is at its largest. ' +
+        'A button under the diagram opens each one again.</p>'
     },
     {
       sel: '#toolsCard',

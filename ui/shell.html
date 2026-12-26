@@ -361,7 +361,7 @@
             <div class="fail-console-note" id="failConsoleNote">Instructor's console: what you injected, and whether it has acted in the plant itself. The board shows only the indications.</div>
             <div id="failList"></div>
             <div class="advanced-exp" id="advExpToggle" data-scanner-hint="Advanced instrument failure — fail any single instrument (stuck, drifting, noisy, or dead) while the plant behind it stays real. Indications and protection read the channel, not the physics (HR1)."
-              data-scanner-detail="The plant keeps behaving correctly; only the reading changes. Use it to test how well you know the couplings: pressure and temperature move together, pressurizer level tracks Tavg, the steam generator is the only heat sink. Those relationships keep holding when one channel stops, which is how you find the bad channel.">▸ Advanced instrument failure (instrument × mode × value)</div>
+              data-scanner-detail="The plant keeps behaving correctly; only the reading changes. Use it to test how well you know the couplings: pressure and temperature move together, pressurizer level follows Tavg and the amount of water, the steam generator is the only heat sink. Those relationships keep holding when one channel stops, which is how you find the bad channel.">▸ Advanced instrument failure (instrument × mode × value)</div>
             <div class="adv-fail" id="advFailPanel" hidden></div>
           </div>
           <!-- Indications — EVERY channel the plant publishes, grouped on the energy-path
@@ -690,20 +690,22 @@
             </div>
             <div class="help-sec">
               <h4>The six readings at the top</h4>
-              <p>The line shows the last three minutes. The bands behind it are the zones: <b>bright green</b> is best, <b>dull green</b> is
-              acceptable, <b>yellow</b> is an alarm and <b>red</b> is a trip limit. The bar at the bottom shows the whole range and marks the reading.<span class="pv-not"> The
-              numbers at its ends are the trip limits. Words such as <b>58 to alarm</b> say how far it is to the next limit.</span></p>
+              <p>The line under each number shows the last three minutes. The bands behind it are the zones: <b>bright green</b> is best, <b>dull green</b> is
+              acceptable, <b>yellow</b> is past an alarm limit and <b>red</b> is past a trip limit. The bar at the bottom shows the whole range and marks the reading. Its colors
+              show where the zones lie, and they are always there.<span class="pv-not"> A number at an end is the limit where red begins. Outside bright green, words such as
+              <b>58 to alarm</b> say how far it is to the next limit. A small <b>LO</b> or <b>HI</b> means an alarm for that reading is on.</span></p>
             </div>
             <div class="help-sec pv-not">
-              <h4>More room for the diagram</h4>
-              <p><b>Close</b> on the side panel, the chart or the alarm list gives its place to the rest. A button under the diagram opens it again.
-              The <b>Alarms</b> button there counts the alarms and names the newest. With the side panel closed, a walkthrough shows its step in a line
-              at the diagram, with <b>Rewind step</b> and <b>Continue</b>.</p>
+              <h4>Closing parts of the board</h4>
+              <p>The side panel, the chart and the alarm list each have a <b>Close</b> button. What you close makes room for the other parts. A button under the diagram opens it again.
+              The <b>Alarms</b> button there counts the alarms and names the newest. The <b>Instructor</b> button turns yellow when there is a new message. With the side panel closed,
+              a walkthrough shows its step in one short line, with <b>Rewind step</b> and <b>Continue</b>.</p>
             </div>
             <div class="help-sec">
               <h4>Watch what moves together</h4>
               <p>This plant is about the <b>couplings</b>: drop the generator load and power
-              follows it down while Tavg rises; pressurizer level tracks Tavg, not inventory;
+              follows it down while Tavg rises; pressurizer level follows how much water the reactor
+              coolant system holds, and rises and falls with Tavg;
               the steam generator is the primary's only heat sink. Change one thing and watch
               what answers — that is the whole exercise.</p>
             </div>

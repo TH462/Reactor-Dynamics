@@ -34,7 +34,7 @@
   function build() {
     var app = document.querySelector('.app'), plant = document.querySelector('.plant-area'), scan = $('scannerPanel'), bar = mk('div', 'cp-bar'), keys = mk('div', 'cp-keys'); el = { app: app, bar: bar, sim: document.querySelector('.sim-controls'), right: document.querySelector('.right-col'), keys: {}, close: {} };
     app.classList.add('cp'); scan.parentNode.insertBefore(bar, scan); bar.appendChild(scan); bar.appendChild(keys);
-    el.keys.alarms = key('alarms', 'Alarms', 'Alarms. Opens the alarm list. The button names the newest alarm; it is yellow, or red when one of the alarms is critical.'); el.name = el.keys.alarms.appendChild(mk('span', 'cp-name'));
+    el.keys.alarms = key('alarms', 'Alarms', 'Alarms. Opens the alarm list. The button names the newest alarm; it is yellow, or red for the most serious alarms.'); el.name = el.keys.alarms.appendChild(mk('span', 'cp-name'));
     el.keys.chart = key('chart', 'Chart', 'Chart. Opens the strip chart.'); el.keys.side = key('side', 'Instructor', 'Instructor. Opens the side panel, with the Instructor, the indications and the failures.');
     el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button says Instructor: that tab, whichever was open last
     keys.appendChild(el.menu); el.menu.addEventListener('click', function () { $('mainMenuBtn').click(); });
@@ -66,7 +66,14 @@
     var t = (s.metadata || {}).sim_time || 0, L = (s.alarms || []).filter(function (a) { return a && a.state !== 'clear' && a.priority !== 'status'; }), was = seen, best = null, tone = '', fresh = false; seen = {};
     L.forEach(function (a) { var q = was[a.id]; seen[a.id] = q && q.p === a.priority && q.t <= t ? q : { t: t, p: a.priority }; if (a.priority === 'critical') tone = 'r'; else if (!tone) tone = 'y'; if (/unack/.test(a.state)) fresh = true;
       if (!best || seen[a.id].t > seen[best.id].t || seen[a.id].t === seen[best.id].t && a.priority === 'critical' && best.priority !== 'critical') best = a; });
-    var b = el.keys.alarms, n = best ? best.tile_label || best.id : 'None'; put(b.firstChild, L.length ? 'Alarms ' + L.length : 'Alarms'); put(el.name, n); attr(b, 'data-tone', tone || null); attr(b, 'data-new', fresh ? 'yes' : null); attr(b, 'title', L.length ? 'Open the alarm list. Newest: ' + n : 'Open the alarm list'); attr(b, 'aria-label', L.length ? 'Alarms, ' + L.length + (tone === 'r' ? ', critical' : '') + '. Newest: ' + n + '. Open the alarm list' : 'Alarms, none. Open the alarm list');
+    var b = el.keys.alarms, n = best ? best.tile_label || best.id : 'None'; put(b.firstChild, L.length ? 'Alarms ' + L.length : 'Alarms'); put(el.name, n); attr(b, 'data-tone', tone || null); attr(b, 'data-new', fresh ? 'yes' : null); attr(b, 'title', L.length ? 'Open the alarm list. Newest: ' + n : 'Open the alarm list'); attr(b, 'aria-label', L.length ? 'Alarms, ' + L.length + (tone === 'r' ? ', at least one very serious' : '') + '. Newest: ' + n + '. Open the alarm list' : 'Alarms, none. Open the alarm list');
+  }
+
+  /* ---- the Instructor button: something new since the panel was last open. A dot in the corner, so the button keeps its size ---- */
+  var read = null;
+  function news(k) {
+    if (!closed.side || read === null) read = k; var yes = k !== read && /[^|]/.test(k), b = el.keys.side; attr(b, 'data-news', yes ? 'yes' : null);
+    attr(b, 'aria-label', yes ? 'Instructor, new message. Open the side panel' : null); attr(b, 'title', yes ? 'The Instructor has a new message' : null);
   }
 
   /* ---- the step line ---- */
@@ -84,7 +91,8 @@
   }
   /* Scanner texts shared with the older board, in this board's words: what a reading is, and why it moves. The gauge that misleads is no theme here (owner, 2026-12-25). */
   var WORDS = [
-    ['Can rise misleadingly during a loss-of-coolant (the TMI trap).', 'It normally shows how much water the reactor coolant system holds. When steam forms in the hot leg, the steam pushes water into the pressurizer: the level then rises while the system loses water.'],
+    ['Can rise misleadingly during a loss-of-coolant (the TMI trap).', 'It normally follows how much water the reactor coolant system holds, and it rises and falls with the coolant temperature. In a break this can fail: steam in the hot leg pushes water into the pressurizer, and the level rises while the system loses water.'],
+    ['Neutron power as a percentage of rated \u2014 the power-range instrument.', 'The rate of fission in the core, as a share of full power.'],
     ['and makes pressurizer level lie — a voiding primary pushes water UP into the pressurizer, so level rises while the plant is losing inventory. That is the deception at the heart of the Three Mile Island accident.', 'and pushes water up into the pressurizer, so its level rises while the reactor coolant system loses water.'],
     ['so a failed sensor lies on the chart exactly as it lies on the board', 'so the chart and the board show the same reading, also when a sensor has failed']
   ];
