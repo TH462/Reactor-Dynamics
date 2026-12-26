@@ -5069,9 +5069,13 @@
     if (!n) { n = document.createElement('div'); n.id = 'bdRodStop'; n.className = 'bd-rodstop'; n.setAttribute('role', 'status'); document.body.appendChild(n); }
     if (n.textContent !== t) n.textContent = t;
     n.hidden = false;
-    var q = b.getBoundingClientRect();
-    n.style.left = Math.max(4, Math.min(window.innerWidth - n.offsetWidth - 4, q.left)) + 'px';
-    n.style.top = Math.max(4, q.top - n.offsetHeight - 4) + 'px';
+    /* Above the button it stood over the lower half of SCRAM (play-test 2026-12-26): it stands to the right of the rod buttons, over readings only.
+     * Where there is no room (a phone) or the shutdown button is not on the same row, above the button as before. */
+    var q = b.getBoundingClientRect(), z = refs.buttons.imrpnyaxsb3, y = z && z.getBoundingClientRect(), x = y && y.width && Math.abs(y.top - q.top) < q.height ? Math.max(q.right, y.right) + 14 : 1e9, side;
+    n.style.maxWidth = x < 1e9 ? Math.round(3 * q.width) + 'px' : '';   // up to the pressurizer's block valve button, at every board size
+    side = x + n.offsetWidth + 4 <= window.innerWidth;
+    n.style.left = (side ? x : Math.max(4, Math.min(window.innerWidth - n.offsetWidth - 4, q.left))) + 'px';
+    n.style.top = Math.max(4, side ? q.top + (q.height - n.offsetHeight) / 2 : q.top - n.offsetHeight - 4) + 'px';
   }
   function startHoldRod(group, direction) { holdingGroup = group; cmd({ action: 'rod_start', group_id: group, direction: direction, speed: rodSpeed }); }
   function armRodTap(group, direction) {

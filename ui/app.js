@@ -8991,7 +8991,7 @@
     pwr_startup:     { group: 'Startup', part: 2, modes: 'Mode 3, Hot Standby → Mode 1, At Power',
                        desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
-                       desc: 'Lower the boron, set the load once, and withdraw the rods to hold the temperature.' },
+                       desc: 'Lower the boron, raise the load to 90 MW and then to 100, and move the rods to hold the temperature.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
     pwr_pressure_control: { group: 'Warm-Up', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
