@@ -30,7 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-### Added — the new desktop board and the phone layout, for 1.13 (2026-12-26)
+### Fixed — LATCH after a trip, and the messages on a phone (2026-12-26)
+- **A turbine trip sets Load to 0.** Westinghouse's digital turbine control does (US patent 3,934,128: on an unlatch the reference and the demand "are immediately reset to zero").
+  The old load came back whole at LATCH: 120 s after a full power scram the turbine tripped again on high steam generator level after 6 s, each time. A number typed while the turbine is
+  tripped stands. `tb.refReset` is in the save; an older save made while tripped gets the reset on its first step.
+- Shutdown Part 2 has two steps: "Type 0 in Load" is gone. A save on the old step 2 or 3 opens on step 2.
+- On a phone a message stands over the plant drawing, not over PLAY and the gauges; a tap closes it. Every message stays 2 s plus 45 ms a character, 5 s at least for a refusal.
+- `test/board_names.js` checks that a key named with its heading or its tab belongs there.
+
+### Added — the new desktop board and the phone layout, for 1.12 (2026-12-26)
 - The board has a drawing of the plant and one panel of controls with six tabs. Rods, Load and SCRAM are always in sight.
 - The phone shows the same board upright, with gauges on top and the tabs at the thumbs.
 - Leaks and breaks are drawn at their place.

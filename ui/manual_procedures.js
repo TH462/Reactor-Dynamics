@@ -4762,7 +4762,7 @@
     {
       id: 'pwr_shutdown', category: 'shutdown', manual_ref: 'PWR-N14', next: 'pwr_cooldown',
       title: 'Mode 1, At Power → Mode 3, Hot Standby — normal shutdown',
-      purpose: 'Shut the reactor down from low power. You scram the reactor, which drops all the rods in and stops the turbine too. Then you set Load to 0 and check the steam dump is carrying away the heat the fuel still makes. Under 10 plant-minutes.',
+      purpose: 'Shut the reactor down from low power. You scram the reactor, which drops all the rods in and stops the turbine too. Then you check the steam dump is carrying away the heat the fuel still makes. Under 10 plant-minutes.',
       /* FROM `low_power` since 2026-12-10 (was hot_full_power): since #933 step 1's LOAD 0 at 100 % trips the
        * reactor on high pressure at 8 to 9 s, before the step that scrams it. low_power boots at 9.55-9.6 % and
        * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it.
@@ -4823,6 +4823,7 @@
        *
        * #880 SWAPPED STEPS 1 AND 2 (scram first, then LOAD 0): the record is on step 1 below. The old step 1's
        * OUTPUT row (`< 4.5`, the "4" band floor) moved onto the scram step. */
+      remap: { 3: [0, 1, 1] },
       steps: [
         /* SCRAM FIRST, THEN LOAD 0 (#880, audit #835 F-835-03, 2026-12-18). The card used to set LOAD 0 first and scram
          * on the next step, telling the player "the turbine trips". From this leg's own `low_power` IC (9.6 %, 10 MWe) it
@@ -4837,8 +4838,7 @@
          * dumps sit in steam pressure mode and take the steam as the turbine unloads) is not reachable from it.
          * Scramming first is PWR-N14's own order (Manuals/04: "SCRAM forces turbine Disconnected"): the reactor
          * trip trips the turbine, C-8 arms the dump's turbine-trip controller, SG PRESS peaks 1010 psig (MEASURED,
-         * seed 42) and nothing lifts however long the player reads. LOAD 0 stays as step 2 so the turbine has no load
-         * waiting when the startup latches it again. `no_lift` (run_walkthrough_routes) grades every route.
+         * seed 42) and nothing lifts however long the player reads. LOAD 0 was step 2 until 2026-12-26 (below). `no_lift` (run_walkthrough_routes) grades every route.
          *
          * THE SCRAM ROWS (moved from step 2): ROD POSITION rows exact integers, `<` latches; REACTOR POWER `< 4.95`
          * (the one-decimal tile's "5.0" band floor). OUTPUT `< 4.5`: drawn `r0()`, so 4.5 is the floor of the band that
@@ -4848,7 +4848,7 @@
                { t: 'Check Control rods and Shutdown rods both read 0 of 627.', rows: [1, 2] },
                { t: 'Wait for Reactor power to read below 5 % and Output below 5 MW.', rows: [3, 4] }],
           alarm: 'Expect these alarms: Reactor Trip and Turbine Trip / Low Steam Demand.',
-        why: 'This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so Output falls to 0 MWe without touching Load, and the steam dump takes the steam the turbine was using. The trip stops main feed, and auxiliary feed starts by itself. Leave RESTORE under Main feed alone. The fuel keeps making about 2 % of full power as decay heat, and step 3 checks where that heat goes.',
+        why: 'This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so Output and Load both go to 0 MWe, and the steam dump takes the steam the turbine was using. The trip stops main feed, and auxiliary feed starts by itself. Leave RESTORE under Main feed alone. The fuel keeps making about 2 % of full power as decay heat, and step 2 checks where that heat goes.',
           aim: 'In Hot Standby the reactor is shut down, and a scram does that in seconds.',
           control: 'SCRAM', target: 'both rod positions 0 of 627; Reactor power falling below 5 %; Output below 5 MWe',
           predicts_alarms: ['reactor_trip', 'turbine_trip'],
@@ -4875,20 +4875,8 @@
                    tick: 'Output below 5 MW',
                    label: 'Output below 5 MW' }],
           hl: ['SCRAM'], hl_watch: ['Control Rod Position', 'Shutdown Rod Position', 'Reactor Power', 'Generator Output'] },
-        /* STEP 2 (#880): LOAD 0 after the trip. Graded on the LOAD box (`load_target_mwe`, the machine's reference, #825),
-         * not on OUTPUT, which the trip already took to 0: an OUTPUT row would tick on entry. `< 0.5` is the floor of the
-         * "0" the box draws. With the turbine tripped the press moves no steam (load_frac is 0 while tripped, pwr2_shell). */
-        { text: 'Set Load to 0, so the turbine takes no load the moment it next starts.',
-          do: [{ t: 'Type 0 in Load and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '<', v: 0.5 } }],
-        why: 'The trip stopped the generator, but Load still holds the 10 to 15 MWe it had. At 0 MWe, the turbine does not pick up load at once when Startup Part 2 latches it again. That walkthrough raises Load itself.',
-          aim: 'The trip leaves the old load setting behind, so clear it.',
-          control: 'Turbine Load', target: 'Load reads 0 MWe',
-          cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false,
-          wait_speed: 1, speed_text: true,
-          accs: [{ p: 'load_target_mwe', op: '<', v: 0.5,
-                   tick: 'Load reads 0 MW',
-                   label: 'Load reads 0 MW' }],
-          hl: ['Load Setpoint'], hl_watch: ['Turbine Load'] },
+        /* THE STEP "Type 0 in Load" IS GONE (2026-12-26): the turbine trip sets Load to 0 itself, as a Westinghouse turbine control
+         * does (pwr2_engine.js, THE TRIP SETS THE LOAD REFERENCE TO ZERO). `remap` brings a save made in the three-step form here. */
         /* THE DUMP'S MODE IS THE SHUTDOWN LEG'S TO SET (layman playtest pass 2, #653 S-11; the seam
          * pass 1 found as S2). After the scram the dump is still in 'tavg' mode from power; AUTO
          * with the turbine tripped selects pressure mode. The tile reads FISSION power (0.2 %
@@ -4913,7 +4901,7 @@
          * is `dumpMode() !== 'off'`, true since the IC's own lineup), so this half of the step
          * always latches at once — that is correct, not a hole: the two REAL gates are the
          * predicate siblings below, which still require the plant to actually get there. */
-        /* STEP 3 (2026-09-24 port): his step line is 3a, his old Note ("Then check…") is 3b's action;
+        /* STEP 3 THEN, 2 NOW (2026-09-24 port): his step line is 3a, his old Note ("Then check…") is 3b's action;
          * his three check-off lines split 1 + 2 across them. `accs[0]` is still the merged
          * cmd+predicate entry above (#697's gate reverts exactly that index). The power row `< 1`
          * became `< 0.95` (the one-decimal tile's "0.9" floor). ⚠ MEASURED, chained route (seeds 42

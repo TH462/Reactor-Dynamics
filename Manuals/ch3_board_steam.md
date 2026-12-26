@@ -239,7 +239,7 @@ The plant can lower **Load** by itself when the core gets too close to a tempera
 
 The load walks from the old value to the new one at the **Load rate** you set, up or down. **Load rate** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
 
-Two things do not walk. **TRIP** and **UNLOAD** take all the load off at once.
+Two things do not walk. **TRIP** and **UNLOAD** take all the load off at once. So does every automatic trip of the turbine or the reactor. **Load** then reads 0.
 
 **Going down.** At 5 MWe a minute the steam dump stays out of the way. At 6 it arms and opens.
 
@@ -279,7 +279,7 @@ The turbine also trips by itself on any of these:
 
 1. Reset the reactor trip, if there was one, and bring the reactor back to power.
 2. Press **LATCH**. If something still holds the turbine off, a message says what.
-3. Type the load. After a trip, the old number may still be in the box.
+3. Type the load. A turbine trip sets **Load** to 0, so the turbine takes no steam until you do this.
 
 If **Load** shows a number and **Output** stays at 0, the turbine is still tripped. Press **LATCH**.
 

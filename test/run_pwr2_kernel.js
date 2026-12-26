@@ -537,7 +537,8 @@ function runSuite(rec, quiet, only) {
     wT.tick(60);
     var eT = wT.eng(), tsT = wT.svc.engine.getTrueState();
     ck('turbine-demand-stands', 'the operator\'s 100 MWe load target survives (was zeroed)',
-       Math.abs(eT.tb.load_target_mwe - 100) < 0.5, eT.tb.load_target_mwe.toFixed(1) + ' MWe');
+       /* the number typed: the trip sets the reference to 0 and it walks up from there at the load rate (2026-12-26) */
+       Math.abs(wT.svc.engine.getControlState().load_cmd_mwe - 100) < 0.5 && eT.tb.load_target_mwe > 1, wT.svc.engine.getControlState().load_cmd_mwe.toFixed(1) + ' MWe typed, reference ' + eT.tb.load_target_mwe.toFixed(1));
     ck('turbine-still-tripped', 'and the turbine stays tripped at 0 MWe — the engine owns it',
        tsT.turbine_tripped === true && tsT.mwe_output < 0.5, tsT.mwe_output.toFixed(2) + ' MWe');
 
@@ -696,7 +697,7 @@ function runSuite(rec, quiet, only) {
        badL.length === 0, badL.length ? badL.slice(0, 4).join(' | ') : 'longest ' + longest + ' characters');
     ck('refuse-action-first', 'each starts with what to do, and that part ends within ' + ACT_CHARS + ' characters',
        badA.length === 0, badA.length ? badA.slice(0, 4).join(' | ') : 'longest ' + longAct);
-    ck('refuse-names', 'every key, tab, heading and valve a refusal names is on the new board (test/board_names.js)', badB.length === 0, badB.slice(0, 6).join(' | '));
+    ck('refuse-names', 'every key, tab, heading and valve a refusal names is on the new board, the key under its heading and on its tab (test/board_names.js)', badB.length === 0, badB.slice(0, 6).join(' | '));
     ck('refuse-industry', '...and the Industry register reads one short line of plant shorthand', badI.length === 0, badI.slice(0, 4).join(' | '));
     /* the scan that keeps the list above honest: a NEW interlock thrown without the player's words */
     var bare = ['pwr2_shell.js', 'pwr2_engine.js'].reduce(function (n, f) {
@@ -1034,6 +1035,10 @@ var MUTS = [
    "'The cooldown system uses the same pumps as safety injection. Press STOP under Safety injection first, then press ALIGN again.'", { grp: 'R' }],
   ['a refusal names a heading the board does not have', 'SH', "Press STOP under Safety injection first, then stop auxiliary feed.", "Press STOP under Emergency cooling first, then stop auxiliary feed.", { grp: 'R' }],
   ['a refusal names a tab the board does not have', 'E', 'TRIP BLOCKS (Reactor tab)', 'TRIP BLOCKS (Protection tab)', { grp: 'R' }],
+  ['a real key under a wrong heading (critic, 2026-12-26)', 'E', "Press RESTORE under Main feed once the level falls.", "Press RESTORE under Steam dump once the level falls.", { grp: 'R' }],
+  ['a real key a machine does not have (critic, 2026-12-26)', 'SH', "Set Heaters to OFF and Spray to MANUAL", "Set Heaters to CLOSE and Spray to MANUAL", { grp: 'R' }],
+  ['a real tab, not the key\'s own', 'E', 'TRIP BLOCKS (Reactor tab)', 'TRIP BLOCKS (Secondary tab)', { grp: 'R' }],
+  ['a wrong tab in the reason sentence (critic, 2026-12-26)', 'E', "reads above its limit, and that block also removes", "reads above its limit, and that block (Turbine tab) also removes", { grp: 'R' }],
   ['a refusal names a key the board does not have', 'E', "The rods cannot be moved while that power is off.", "The rods cannot be moved while that power is off. Press MG START.", { grp: 'R' }],
   ['a refusal names a valve by its old name', 'E', "The turbine gets no steam while that valve is shut.", "The turbine gets no steam while the steam isolation valve is shut.", { grp: 'R' }],
   ['the kernel answers a trip reset without the cause (2026-12-26)', 'K', "this.engine && this.engine.rpsResetRefusal ? this.engine.rpsResetRefusal() : null", "null", { grp: 'R' }],

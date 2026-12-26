@@ -12603,6 +12603,7 @@
     if (!t) {
       t = document.createElement('div'); t.id = 'appToast'; t.className = 'app-toast';
       document.querySelector('.plant-area').appendChild(t);
+      t.addEventListener('click', function () { if (toastTimer) clearTimeout(toastTimer); toastHide(t); });   // only the phone's takes a tap (.bp, the style sheet)
     }
     t.textContent = msg;
     /* INSIDE THE BOTTOM ROW, NOT OVER THE TILES (#818 review). At the top of the plant area it covered
@@ -12614,6 +12615,7 @@
     try {
       t.style.top = 'auto';
       t.style.bottom = '8px';
+      phoneToastPlace(t);
     } catch (e) { /* layout unavailable: the stylesheet's top placement stands */ }
     t.className = 'app-toast show' + (kind === 'error' ? ' error' : '');
     if (toastTimer) clearTimeout(toastTimer);
@@ -12622,10 +12624,27 @@
      * to any page-text read: the reviewer quoted a speed-drop toast an hour after it faded, as if
      * the status line under the speed bar were stale (`#warpInfo` itself read empty). Cleared
      * once the 0.18 s fade has finished, and only if no newer toast has been shown since. */
-    toastTimer = setTimeout(function () {
-      t.classList.remove('show');
-      toastTimer = setTimeout(function () { if (!t.classList.contains('show')) t.textContent = ''; }, 300);
-    }, kind === 'error' ? 5000 : 2500);
+    /* long enough to read: 2 s and 45 ms a character, so the longest refusal (about 230 characters) stands 12 s */
+    toastTimer = setTimeout(function () { toastHide(t); }, Math.max(kind === 'error' ? 5000 : 2500, 2000 + 45 * String(msg).length));
+  }
+  function toastHide(t) {
+    t.classList.remove('show');
+    toastTimer = setTimeout(function () { if (!t.classList.contains('show')) t.textContent = ''; }, 300);
+  }
+  /* THE CARD BOARD ON A PHONE: over the plant drawing, which has no key on it. It lay over PLAY, the clock and four gauges (2026-12-26).
+   * With a tab open on a short phone the Instructor line stands beside the small drawing: the message covers that line and stops above
+   * the keys under it. A longer text scrolls inside. Nothing else moves. */
+  function phoneToastPlace(t) {
+    var S = t.style, q = function (c) { var e = document.querySelector('.cc-panel.bp ' + c); return e ? e.getBoundingClientRect() : null; };
+    S.left = S.width = S.maxHeight = '';
+    if (!document.querySelector('.app.pv.bp')) return;
+    var g = q('.bp-gauges'), gap = q('.bp-gap'), b = document.querySelector('.cc-bldg'), o = t.offsetParent && t.offsetParent.getBoundingClientRect();
+    if (!g || !gap || !b || !o) return;
+    var top = g.bottom, bottom = gap.height > 0 ? gap.bottom : b.getBoundingClientRect().bottom;
+    [].forEach.call(document.querySelectorAll('.cc-panel.bp .bp-strip button:not(.bp-line)'), function (k) {
+      var r = k.getBoundingClientRect(); if (r.width && r.left < g.right && r.top > top && r.top < bottom) bottom = r.top; });
+    S.setProperty('top', Math.round(top - o.top + 2) + 'px', 'important'); S.left = Math.round(g.left - o.left + 3) + 'px';
+    S.width = Math.round(g.width - 6) + 'px'; S.maxHeight = Math.max(40, Math.round(bottom - top - 4)) + 'px';
   }
 
   function bindCommands() {

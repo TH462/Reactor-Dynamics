@@ -1,7 +1,7 @@
 /*
  * verify_phone_cards_ui.js: the card board on a phone (the default since 1.12; ui/board_phone_cards.js), at 393x852 and 360x740. Every control of the desktop's panel is there, can be brought into sight and sends the
  * same commands; keys of 40 px or more, no type under 9 px, no names over each other, a page that does not scroll; a touch on the plant sends nothing, a scroll that starts on a held key moves no rod,
- * a finger that slides off it stops it; a walkthrough's line, ring and Continue; alarms, chart, Instructor, menu, speed. Each check also runs with its defect put back (INJECTED).
+ * a finger that slides off it stops it; a walkthrough's line, ring and Continue; where a refusal stands; alarms, chart, Instructor, menu, speed. Each check also runs with its defect put back (INJECTED).
  * Run: node test/verify_phone_cards_ui.js
  */
 'use strict';
@@ -148,6 +148,20 @@ function page() { var g = RD.BoardPhone.geo(), d = document.documentElement; win
       await p.setViewportSize({ width: 1600, height: 1000 }); await wait(700); r = await p.evaluate(function () { return [RD.BoardPhone.active(), document.documentElement.className, document.querySelectorAll('.bp').length, RD.BoardCards.state().on]; }); ck('on a large screen the desktop board is back, nothing of the phone left', !r[0] && !/pv-on|bp-on/.test(r[1]) && !r[2] && r[3], r);
     } await p.close();
   }
+  /* A REFUSAL (critic, 2026-12-26: it lay over PLAY and four gauges and was gone in 5 s): over the plant, on no key and no gauge, nothing moves, long enough to read, a tap closes it. The longest one: LATCH with three causes standing */
+  var refuse = function (tab) {
+    var q = function (c) { return [].filter.call(document.querySelectorAll(c), function (e) { return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; }); }, box = function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; };
+    var look = function () { return q('.cc-panel.bp button:not(.bp-line), .cc-panel.bp input, .bp-g, .bp-time'); }, T0 = document.getElementById('appToast'); if (T0 && /show/.test(T0.className)) T0.click(); RD.BoardCards.show(tab); T.paint(); var was = JSON.stringify(look().map(box));
+    var e = T.s().engine.eng; e.tb.tripped = true; e.rpsReport.reactor_trip = true; e._mainFeedLost = true; e.msiv.pos = 0; RD.__dev.cmd({ action: 'latch_turbine' }); var t = document.getElementById('appToast'), r = box(t), S = document.querySelector('.cc-slot').getBoundingClientRect();
+    return { chars: t.textContent.length, shown: /show/.test(t.className), out: r[0] < 0 || r[1] < 0 || r[2] > innerWidth || r[3] > innerHeight, small: r[3] - r[1] < 30, reads: t.scrollHeight <= t.clientHeight + 1 || getComputedStyle(t).overflowY === 'auto', moved: JSON.stringify(look().map(box)) !== was,
+      over: look().filter(function (k) { var b = box(k); if (k.closest('.cc-slot')) b = [b[0], Math.max(b[1], S.top), b[2], Math.min(b[3], S.bottom)]; return Math.min(b[2], r[2]) - Math.max(b[0], r[0]) > 1 && Math.min(b[3], r[3]) - Math.max(b[1], r[1]) > 1; }).map(function (k) { return k.className + ' ' + k.textContent.trim().slice(0, 20); }) };
+  }, fine = function (r) { return r.chars > 200 && r.shown && !r.out && !r.small && r.reads && !r.moved && !r.over.length; };
+  for (var q of [[393, 852], [360, 740], [375, 667], [320, 568], [844, 390], [667, 375]]) { p = await open(q[0], q[1]); for (var tb of [null, 'secondary']) { r = await p.evaluate(refuse, tb); ck(q.join('x') + (tb ? ', a tab open' : '') + ': the longest refusal covers no key and no gauge, and nothing moves', fine(r), r); }
+    if (q[0] === 393) {
+      var up = function () { return p.evaluate('/show/.test(document.getElementById("appToast").className)'); }; await p.waitForTimeout(10000); r = [await up()]; await p.waitForTimeout(6000); r.push(await up()); ck('...it stands 10 s, and goes by itself', r[0] && !r[1], r);
+      await p.evaluate(refuse, null); await p.waitForTimeout(250); await p.touchscreen.tap(200, 160); await p.waitForTimeout(100); r = await up(); ck('...a tap on it closes it', !r, r);
+      await p.addStyleTag({ content: '.app.pv.bp .app-toast{top:1px !important}' }); await p.evaluate('window.PL = CSSStyleDeclaration.prototype.setProperty; CSSStyleDeclaration.prototype.setProperty = function (a, b, c) { return a === "top" && c ? undefined : PL.call(this, a, b, c); }'); r = await p.evaluate(refuse, null); ck('INJECTED the message at the top of the screen: noticed', r.over.length > 3, r);
+    } await p.close(); }
   /* THE KEYBOARD: a phone's number pad covers the lower part and has no Enter. The height left is given to the page the way a phone gives it, in window.visualViewport */
   p = await b.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); p.on('pageerror', function (e) { err.push(e.message); });
   await p.addInitScript(function () { var v = new EventTarget(); v.height = innerHeight; v.offsetTop = 0; v.offsetLeft = 0; v.scale = 1; Object.defineProperty(window, 'visualViewport', { value: v }); window.KEYPAD = function (h) { v.height = innerHeight - h; v.dispatchEvent(new Event('resize')); }; });

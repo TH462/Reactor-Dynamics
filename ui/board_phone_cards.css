@@ -3,7 +3,7 @@
 html.bp-on { --sat: env(safe-area-inset-top, 0px); --sar: env(safe-area-inset-right, 0px); --sab: env(safe-area-inset-bottom, 0px); --sal: env(safe-area-inset-left, 0px); --bp-head: 40px; }
 .app.pv.bp { padding: var(--sat) var(--sar) var(--sab) var(--sal); --pv-panel-top: calc(134px + var(--bp-dh) + var(--bp-pin) + var(--sat)); --pv-panel-bottom: calc(88px + var(--sab)); }
 html.bp-on .mission-overlay, html.bp-on .manual-overlay { padding: var(--sat) var(--sar) var(--sab) var(--sal); }
-.app.pv.bp .app-toast { top: calc(1px + var(--sat)) !important; left: calc(3px + var(--sal)); max-width: calc(100vw - var(--sal) - var(--sar) - 160px); } .bp-wide .app.pv.bp .app-toast { max-width: 226px; }
+.app.pv.bp .app-toast { top: auto; box-sizing: border-box; max-width: none; padding: 4px 8px; font-size: 12.5px; line-height: 15px; overflow-y: auto; touch-action: pan-y; } .app.pv.bp .app-toast.show { pointer-events: auto; cursor: pointer; }   /* ui/app.js phoneToastPlace puts it over the plant; a tap closes it */
 /* Safari zooms the page into a box with smaller type; and two fingers can always bring the page back */
 html.bp-on :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select) { font-size: 16px !important; }
 .cc .cc-panel.bp .bd-num-frame input { font-size: 16px !important; }

@@ -36,41 +36,26 @@ Suggested time warp: 1×.
 
 Background
 
-This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while the level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights. Leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making about 2 % of full power as decay heat, and step 3 checks where that heat goes.
+This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so OUTPUT and LOAD both go to 0 MWe, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while the level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights. Leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making about 2 % of full power as decay heat, and step 2 checks where that heat goes.
 
 [HIGHLIGHTED: SCRAM (pulsing); Control Rod Position, Shutdown Rod Position, Reactor Power, Generator Output (steady)]
 
 
-2. Set the turbine's LOAD to 0.
-
-*The trip leaves the old load setting behind, so clear it.*
-
-()2a. Set LOAD to 0 MW.
-
-Suggested time warp: 1×.
-
-Background
-
-The trip stopped the generator, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe, the turbine does not pick up load at once when the startup walkthrough latches it again. That walkthrough raises LOAD itself.
-
-[HIGHLIGHTED: Load Setpoint (pulsing); Turbine Load (steady)]
-
-
-3. Send the decay heat to the steam dump: Mode 3, Hot Standby.
+2. Send the decay heat to the steam dump: Mode 3, Hot Standby.
 
 *With the turbine stopped, the decay heat leaves through the steam dump.*
 
-()3a. Press AUTO on the STEAM DUMP card, even if it is already green: the status word at its top right changes from TAVG to STM PRESS.
+()2a. Press AUTO on the STEAM DUMP card, even if it is already green: the status word at its top right changes from TAVG to STM PRESS.
 
 Suggested time warp: 1×.
 
-()3b. Check REACTOR POWER reads below 1 %.
+()2b. Check REACTOR POWER reads below 1 %.
 
 Note: You may see an alarm about a minute after the trip: Cooldown Rate High (>100 °F/hr). The water cools quickly after a trip. This is normal, and so is no alarm at all.
 
-()3c. Check SG PRESS is holding at 1015 to 1025 psi.
+()2c. Check SG PRESS is holding at 1015 to 1025 psi.
 
-()3d. Check the percent reading beside the DUMP valve on the diagram is above 0 %.
+()2d. Check the percent reading beside the DUMP valve on the diagram is above 0 %.
 
 Suggested time warp: 10×.
 
@@ -275,3 +260,7 @@ was false from the leg's own `low_power` start (9.6 %, 10 MWe): a 10 % cut does 
 0 MWe and the steam dump stays shut, so SG PRESS climbed 986 -> 1090 psig and an SG safety valve lifted 47 s after
 LOAD 0 (MEASURED, full stack, seed 42). Scram first is PWR-N14's own order and lifts nothing (peak 1010 psig). Agent-drafted
 text, for the owner's review: step 1's 1d row and Background, step 2 whole.
+
+**2026-12-26: the LOAD step is gone, two steps left.** The turbine trip now sets LOAD to 0 itself (`engines/pwr2/pwr2_engine.js`;
+Westinghouse digital turbine control, US patent 3,934,128: "the DEH turbine reference given by REFDMD, the demand given by ODMD ...
+are immediately reset to zero"). Old 3a to 3d are 2a to 2d. A save on the old step 2 or 3 opens on step 2.

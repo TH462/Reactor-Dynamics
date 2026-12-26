@@ -248,7 +248,7 @@ if (!only && RUN_A) (function () {
  * 1090 psig, open from 47 s after LOAD 0). The guard must fail it, and the PORV guard must not. */
 if (!only && RUN_A) (function () {
   var sd = JSON.parse(JSON.stringify(POOL.filter(function (p) { return p.id === 'pwr_shutdown'; })[0]));
-  var a = sd.steps[0]; sd.steps[0] = sd.steps[1]; sd.steps[1] = a; sd.steps[0].hold = 120;
+  sd.steps.unshift({ text: 'Load to 0', control: 'Turbine Load', target: 'Load reads 0', cmd: { action: 'set_load_target', mwe: 0 }, hold: 120, accs: [{ p: 'load_target_mwe', op: '<', v: 0.5, label: 'Load reads 0' }] });   /* the LOAD step left the card 2026-12-26: the trip does it */
   var bad = RD.ProceduresHarness.runProcedure('pwr2', sd, { seed: 42 }).checks.filter(function (c) { return !c.pass; });
   ck('RED BY INJECTION: pwr_shutdown in its pre-#880 order (LOAD 0, a 120 s hold, then the scram) fails its no-SG-safety-lift guard (#880)',
      bad.length === 1 && /never sg_safety_open/.test(bad[0].d), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
@@ -1451,17 +1451,16 @@ if (!only && RUN_LIVE) {
     function driveShutdownStep3(maxTicks, pressAuto) {
       var svc = mkSvc('low_power');   /* the leg's own IC since 2026-12-10, was hot_full_power (#880: there LOAD 0 tripped the reactor itself) */
       svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_shutdown' });
-      var s = null, didLoad = false, didScram = false, didAuto = false;
+      var s = null, didScram = false, didAuto = false;
       for (var i = 0; i < maxTicks; i++) {
         s = svc.tick();
         var c = s.instructor && s.instructor.checklist;
         if (!c) continue;
         if (c.complete) return { done: true, step: c.step_index };
-        /* #880: the scram is step 1 (index 0), LOAD 0 step 2 */
+        /* the scram is step 1 (index 0), the dump step 2 since 2026-12-26 (the trip sets LOAD to 0) */
         if (c.step_index === 0 && !didScram) { svc.handleCommand({ action: 'scram' }); didScram = true; }
-        if (c.step_index === 1 && !didLoad) { svc.handleCommand({ action: 'set_load_target', mwe: 0 }); didLoad = true; }
-        // step 3 (index 2): press set_steam_dump auto only when asked to.
-        if (c.step_index === 2 && pressAuto && !didAuto) { svc.handleCommand({ action: 'set_steam_dump', mode: 'auto' }); didAuto = true; }
+        // step 2 (index 1): press set_steam_dump auto only when asked to.
+        if (c.step_index === 1 && pressAuto && !didAuto) { svc.handleCommand({ action: 'set_steam_dump', mode: 'auto' }); didAuto = true; }
         if (c.awaiting_ack && !c.complete) svc.handleCommand({ action: 'checklist_check', index: c.step_index });
       }
       var f = s.instructor && s.instructor.checklist;
@@ -1499,16 +1498,16 @@ if (!only && RUN_LIVE) {
     /* shutdown step 3: PRESS is required now (ruling 2026-09-24). The siblings are still true
      * without the press — the dump answers the scram in TAVG mode — so only the mode holds it. */
     var sdNoPress = driveShutdownStep3(600, false);
-    ck('pwr_shutdown step 3 HOLDS with AUTO never pressed: status reads TAVG, the row reads the mode (ruling 2026-09-24, reverses #697 for this row)',
-       sdNoPress.done === false && sdNoPress.step === 2 && sdNoPress.mode === 'tavg' && sdNoPress.accs &&
+    ck('pwr_shutdown step 2 HOLDS with AUTO never pressed: status reads TAVG, the row reads the mode (ruling 2026-09-24, reverses #697 for this row)',
+       sdNoPress.done === false && sdNoPress.step === 1 && sdNoPress.mode === 'tavg' && sdNoPress.accs &&
        sdNoPress.accs[0].met === false && sdNoPress.accs[1].met === true && sdNoPress.accs[3].met === true,   /* 3b power, 3d dump (3c SG PRESS sits at index 2 since the 2026-09-25 bring-down) */
        'mode ' + sdNoPress.mode + ' ' + JSON.stringify(sdNoPress.accs));
     var sdPress = driveShutdownStep3(600, true);
-    ck('pwr_shutdown step 3 completes once AUTO is pressed (the turbine is tripped, so AUTO selects PRESS)',
+    ck('pwr_shutdown step 2 completes once AUTO is pressed (the turbine is tripped, so AUTO selects PRESS)',
        sdPress.done === true, 'done=' + sdPress.done + ' step_index=' + sdPress.step);
     var sdLamp = (function () {
       var proc = POOL2.filter(function (p) { return p.id === 'pwr_shutdown'; })[0];
-      var entry = proc.steps[2].accs[0], savedP = entry.p;
+      var entry = proc.steps[1].accs[0], savedP = entry.p;
       entry.p = 'steam_dump_auto';                     // the #697 lamp grading, planted back
       try { return driveShutdownStep3(600, false); } finally { entry.p = savedP; }
     })();
@@ -1538,11 +1537,11 @@ if (!only && RUN_LIVE) {
         s = svc.tick();
         var c = s.instructor && s.instructor.checklist; if (!c) continue;
         if (c.complete) break;
-        /* #880: the scram is step 1 (index 0) and LOAD 0 step 2; "1a" below was "2a" */
+        /* #880: the scram is step 1 (index 0); "1a" below was "2a". The dump is step 2 (index 1) since 2026-12-26 */
         /* #959: LOAD walks at the RATE box (default 5 MWe/min) since 2026-12-18, so the LOAD-first route sets RATE to its 200 ceiling
          * first: this fixture is the instant cut that brings SG PRESS in from above (50 MWe off in 15 s, before the 30 s scram).
          * At the default the scram lands at ~47.5 MWe and the 3c injection reads 1024.4 psi, blind (MEASURED). */
-        if ((c.step_index === 1 || (loadFirst && c.step_index === 0)) && !didLoad) { if (loadFirst) svc.handleCommand({ action: 'set_load_rate', mwe_per_min: 200 }); svc.handleCommand({ action: 'set_load_target', mwe: 0 }); didLoad = true; }
+        if (loadFirst && c.step_index === 0 && !didLoad) { svc.handleCommand({ action: 'set_load_rate', mwe_per_min: 200 }); svc.handleCommand({ action: 'set_load_target', mwe: 0 }); didLoad = true; }
         if (c.step_index === 0) {
           var t = s.metadata.sim_time;
           if (t2 == null) t2 = t;
@@ -1550,7 +1549,7 @@ if (!only && RUN_LIVE) {
           if (tScram == null && t - t2 >= waitS) { svc.handleCommand({ action: 'scram' }); tScram = t; continue; }
           if (tScram != null && tick2a == null && c.accs[0].met) tick2a = t - tScram;
         }
-        if (c.step_index === 2) {
+        if (c.step_index === 1) {
           if (!auto) { svc.handleCommand({ action: 'set_steam_dump', mode: 'auto' }); auto = true; }
           if (first3c == null && c.accs[2].met) first3c = c.accs[2].obs * 145.0377;
         }
@@ -1569,14 +1568,14 @@ if (!only && RUN_LIVE) {
        sdNew.pre === false && sdNew.tick2a != null && sdNew.tick2a <= 4.5,   /* measured 3.5 plant-s at this 10x harness (0.3 s at the card's 1x on the route gate; the 10x lag is not traced); the old shape 7.5 */
        'ticked before the press: ' + sdNew.pre + ', plant-s from press to tick: ' + sdNew.tick2a);
     var sdLF = driveShutdownNew(30, true);
-    ck('pwr_shutdown 3c (SG PRESS) ticks only once the gauge reads 1025 psi or less, and the leg completes (LOAD 0 first, the route that brings it in from above, #880)',
+    ck('pwr_shutdown 2c (SG PRESS) ticks only once the gauge reads 1025 psi or less, and the leg completes (LOAD 0 first, the route that brings it in from above, #880)',
        sdNew.done && sdLF.done && sdLF.first3c != null && sdLF.first3c <= 1025.5,
        'first met at ' + (sdLF.first3c == null ? '?' : sdLF.first3c.toFixed(1)) + ' psi, complete ' + sdLF.done + ' (scram first: complete ' + sdNew.done + ')');
     var sdOld2a = withShutdownEdit(function (proc) { proc.steps[0].accs.shift(); }, function () { return driveShutdownNew(30); });
     ck("...RED BY INJECTION: without the latch row (the old rod-rows-first shape), step 1's first row does NOT tick at the press",
        !(sdOld2a.pre === false && sdOld2a.tick2a != null && sdOld2a.tick2a <= 4.5),
        'plant-s from press to tick: ' + sdOld2a.tick2a);
-    var sdWide3c = withShutdownEdit(function (proc) { proc.steps[2].accs[2].tol = 0.15; }, function () { return driveShutdownNew(30, true); });
+    var sdWide3c = withShutdownEdit(function (proc) { proc.steps[1].accs[2].tol = 0.15; }, function () { return driveShutdownNew(30, true); });
     ck("...RED BY INJECTION: with the heatup's +/-0.15 MPa band, 3c ticks while SG PRESS still reads above 1025 psi",
        sdWide3c.first3c != null && sdWide3c.first3c > 1025.5,
        'first met at ' + (sdWide3c.first3c == null ? '?' : sdWide3c.first3c.toFixed(1)) + ' psi');
@@ -4530,7 +4529,7 @@ if (!only && RUN_LIVE) {
       'pwr_lower_power:5:tavg_rate_ind_c_per_hr': 'tavg_rate',   // ~ 0 +/- 16.39 (COOLDOWN RATE -30 to +30 degF/hr, 2026-12-11): the dead readout leaves the band
       'pwr_lower_power:5:tavg_c': 'tavg',                    // ~ 290.0 +/- 4.16, 547-562 degF (#879 floor; a band since 2026-12-11)
       /* pwr_shutdown [low_power] */
-      'pwr_shutdown:3:steam_pressure_mpa': 'steam_pressure', // ~ 7.0327 (1015-1025 psi, 3c, 2026-09-25 bring-down); a dead gauge reads 0
+      'pwr_shutdown:2:steam_pressure_mpa': 'steam_pressure', // ~ 7.0327 (1015-1025 psi, 3c, 2026-09-25 bring-down); a dead gauge reads 0
       /* pwr_cooldown [hot_zero_power] */
       'pwr_cooldown:1:boron_ppm': 'boron_analyzer',          // > 880 [SOLE]  dead 0.000 vs true 718.9 ppm
       'pwr_cooldown:4:steam_pressure_mpa': 'steam_pressure', // moves down   dead 0.000 MPa, flat: the relation row (relations plan, 2026-10-15) cannot see SG PRESS fall
@@ -4556,7 +4555,7 @@ if (!only && RUN_LIVE) {
       'pwr_lower_power:3:power_pct': 1, 'pwr_lower_power:3:tavg_c': 1,
       'pwr_lower_power:4:power_pct': 1, 'pwr_lower_power:4:tavg_c': 1,
       'pwr_lower_power:5:tavg_c': 1,   /* 5:power_pct left with its row (2026-12-11) */
-      'pwr_shutdown:1:mwe_output': 1, 'pwr_shutdown:1:power_pct': 1, 'pwr_shutdown:3:power_pct': 1,   /* #880: the scram is step 1 now, its OUTPUT row beside it */
+      'pwr_shutdown:1:mwe_output': 1, 'pwr_shutdown:1:power_pct': 1, 'pwr_shutdown:2:power_pct': 1,   /* #880: the scram is step 1 now, its OUTPUT row beside it */
       'pwr_pressure_control:2:pressure_mpa': 1, 'pwr_pressure_control:2:spray_flow_pct': 1, 'pwr_pressure_control:2:subcooling_c': 1,   /* #878: 2b, 2b's OFF, 2c read DOWNWARD */
       'pwr_pressure_control:5:pressure_mpa': 1,
       'pwr_sg_level:2:fw_flow_normalized': 1, 'pwr_sg_level:2:sg_level_pct': 1, 'pwr_sg_level:4:sg_level_pct': 1,   /* #878: read DOWNWARD */

@@ -920,6 +920,7 @@
      * by neither measure but IS on the grid at 10 MWe, and a tripped turbine there would be a
      * plant that cannot exist. */
     if (!(ic.load_mwe > 0)) eng.tb.tripped = true;
+    eng.tb.refReset = eng.tb.tripped === true;   /* a start with the turbine stopped has no trip edge behind it */
     /* MODE 3 RUNS ON AUXILIARY FEED, MAIN FEED PUMPS SECURED *(OWNER, 2026-09-27, #808 item A:
      * "Yes", on the proposal "Mode 3 runs on auxiliary feed, main feed pumps off; a new startup
      * step at about 2 % starts main feed and secures auxiliary feed")*. It extends the 2026-09-02
@@ -2671,6 +2672,15 @@
      * block]: close the regulating valve AND trip the turbine ("to protect the turbine
      * against excessive moisture carryover", WTSM 3.2). Level-held while latched. */
     if (ptr.fwi) { eng.fw.isolated = true; eng.tb.tripped = true; }
+    /* THE TRIP SETS THE LOAD REFERENCE TO ZERO, once per trip (2026-12-26) [sourced] — Westinghouse's digital
+     * electro-hydraulic turbine control, US patent 3,934,128: "If unlatched has just occurred, then the DEH turbine
+     * reference given by REFDMD, the demand given by ODMD, and the speed integral controller given by RESSPD are
+     * immediately reset to zero." An EDGE, as there: a number typed while the turbine is tripped stands. Below every line
+     * that trips the turbine. The shell's dial follows (syncLoadDial). Before this the old load came back whole at LATCH:
+     * 120 s after a full power scram the turbine tripped again on high-high steam generator level 6 s later (MEASURED).
+     * `refReset` rides `tb` into every save; an older save has none, so one made while tripped gets its reset on the first step. */
+    if (eng.tb.tripped && eng.tb.refReset !== true) eng.tb.load_target_mwe = 0;
+    eng.tb.refReset = eng.tb.tripped === true;
     /* P-4 + low Tavg feedwater isolation (#818, OWNER RULING 2026-10-01 "R1:a") [sourced —
      * protection's P4FWI block]: close the feed regulating valves while the signal stands. No
      * turbine trip of its own (the reactor trip already holds it, P-4 item 1), no feed-pump

@@ -2448,6 +2448,24 @@ function runSuite(SH, rec, quiet, only) {
        ' | tripped: reference ' + et.eng.tb.load_target_mwe.toFixed(3) + ' one step after LOAD 0');
   })();
 
+  /* CHECK 5c — A TURBINE TRIP SETS LOAD TO 0 (2026-12-26; US patent 3,934,128, quoted at the engine's line). Both numbers, by hand and by
+   * a scram; once per trip, so a number typed while tripped stands; through a save; a save made tripped by an older build gets it too; and
+   * the player who resets and latches 120 s after a full power scram stays latched (100 MWe came back whole: tripped again in 6 s).
+   * INJECTION by hand (this runner mutates the shell, the line is the engine's): without the `load_target_mwe = 0` line, red on all but the typed number. */
+  (function () {
+    var both = function (e) { return [e.eng.tb.load_target_mwe, e.getControlState().load_cmd_mwe].map(function (v) { return +v.toFixed(2); }).join('/'); };
+    var h = new SH.PWR2Engine({}); run(h, 5); h.applyCommand({ action: 'trip_turbine' }); h.step(DT); h.step(DT); var hand = both(h);
+    var old = JSON.parse(JSON.stringify(h.saveState())); delete old.state.tb.refReset; old.state.tb.load_target_mwe = 100; old.state.scalars._loadDialMwe = 100;
+    var o = new SH.PWR2Engine({}); o.loadState(old); o.step(DT); var olds = both(o);
+    h.applyCommand({ action: 'set_load_rate', mwe_per_min: 200 }); h.applyCommand({ action: 'set_load_target', mwe: 10 }); run(h, 5); var typed = both(h);
+    var n = new SH.PWR2Engine({}); n.loadState(JSON.parse(JSON.stringify(h.saveState()))); n.step(DT); var kept = both(n);
+    var s = new SH.PWR2Engine({}); run(s, 5); s.applyCommand({ action: 'scram' }); run(s, 120); var scr = both(s);
+    s.applyCommand({ action: 'reset_rps' }); s.applyCommand({ action: 'latch_turbine' }); run(s, 60);
+    ck('a turbine trip sets LOAD to 0, both numbers, once per trip, also after a scram and in an older save; latched again 120 s after a full power scram the turbine stays latched',
+       hand === '0/0' && olds === '0/0' && typed === '10/10' && kept === '10/10' && scr === '0/0' && s.eng.tb.tripped === false,
+       'by hand ' + hand + ' | older save ' + olds + ' | typed while tripped ' + typed + ', saved and loaded ' + kept + ' | scram ' + scr + ', 60 s after LATCH tripped ' + s.eng.tb.tripped);
+  })();
+
   /* CHECK 6 — AN AUTOMATIC CUT IS NOT LIMITED, AND IT MOVES THE ASK. The OTdT/OPdT runback
    * (sourced 200 %/min) is the only path in the plant that lowers the reference on its own.
    * Without `syncLoadDial` the limiter would spend the runback walking the load straight back
