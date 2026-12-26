@@ -8,7 +8,8 @@ const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); l
 const ck = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (ok || d == null ? '' : '   (' + (typeof d === 'string' ? d : JSON.stringify(d)) + ')')); };
 async function open(q, w, h, init) {
   const c = await B.newContext({ viewport: { width: w || 1600, height: h || 1000 } }), p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); if (init) await p.addInitScript(init);
-  await p.goto(BASE + q); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); await p.waitForTimeout(900); return p;
+  await p.goto(BASE + q + (init ? '' : '&flags=+openers'));   // Lessons are off in every build (site/flags.js, owner 2026-12-25): switched on here, but not for the public page
+  await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); await p.waitForTimeout(900); return p;
 }
 const cats = p => p.evaluate(() => [...document.querySelectorAll('#mpModes [data-mmode]')].map(e => e.getAttribute('data-mmode')).join());
 async function start(p) { if (!await p.isVisible('[data-mmode="lessons"]')) await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); await p.click('[data-mlesson]'); await p.waitForTimeout(150); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.xp-pane [data-xp-choice="stay"]'); await p.waitForTimeout(600); }
