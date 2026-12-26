@@ -7758,10 +7758,18 @@
     if (head < 0 || !st.accs[head].hl_when) return '';
     return cklHlWhenMet(st, ck, head) ? 'w1' : 'w0';
   }
+  /* THE CARD BOARD RINGS TABS, so a key that a LATER row of a short step names as its own (Lower Power 5: Steam Dump — Auto, Load Rate) would light its tab from the start of the step. It waits
+   * for its row there, unless an action due now is done by that same reading (Lower Power 2 and 4: Load rate is typed first). Keys that stand outside the tabs (rods, load) keep the step's ring from the start: they cost no tab. */
+  function cklDueLabels(st, ck) {
+    if (!(RD.BoardCards && RD.BoardCards.state().on) || !ck || !st.do || !st.accs) return st.hl;
+    var h = cklActiveAccsHead(st, ck), later = {}; if (h < 0) return st.hl;
+    st.accs.forEach(function (a, i) { if (i > h) (a.hl || []).forEach(function (l) { later[l] = later[l] || !st.do.some(function (d) { return d.until && [].concat(d.until).some(function (u) { return u.p === a.p; }) && d.rows.indexOf(h) >= 0; }); }); });
+    return st.hl.filter(function (l) { if (!later[l]) return true; var e = hlTarget(l), t = e && e.closest('[data-item]'); return !t || RD.BoardCards.home(t.getAttribute('data-item')) === 'top'; });
+  }
   function stepHlLabels(st, ck) {
     var sub = cklSubstepHl(st, ck);
     if (sub) return sub.hl.length ? sub.hl : null;
-    if (st.hl && st.hl.length) return st.hl;
+    if (st.hl && st.hl.length) return cklDueLabels(st, ck);
     var c = stepControlLabel(st);
     if (c && stepAsksForPress(st)) return [c];
     return null;
