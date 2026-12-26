@@ -9,8 +9,10 @@ module.exports = function () { return {
   1: [
     ['The turbine is not running and makes no power, so the Turbine Trip / Low Steam Demand alarm is lit.', 'why the alarm on the alarm line is normal', 'Turbine Trip / Low Steam Demand']],
   5: [
+    ['Startup rate takes about half a plant-minute to fall after the rods stop.', 'how long the wait takes', 'Startup rate to read'],
     ['Keep the button held down.', 'the face says hold', 'hold WITHDRAW under Control rods until']],
   6: [
+    ['Startup rate takes about half a plant-minute to fall after the rods stop.', 'how long the wait takes', 'Wait for Startup rate to read +0.03 or less'],
     ['Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower.', 'an explanation; "Close" is not an order', '']],
   7: [
     ['At MED the rods move faster than the count can follow, so stop on the rod position.', 'why the face stops on the position', 'until Control rods read 465']],
@@ -39,9 +41,9 @@ module.exports = function () { return {
     ['Press Continue within 5 plant-minutes.', 'the face says it', 'Go on within 5 plant-minutes'],
     ['Power is still rising, and auxiliary feed cannot hold Steam gen. level for long.', 'the reason for the 5 plant-minutes', 'within 5 plant-minutes']],
   13: [
-    ['If Reactor power reads above 5 %, type 100.', 'the line drawn beside More above 5 % says it', ''],
+    ['If Reactor power reads above 5 %, type 100 in Feed by hand.', 'the line drawn beside More above 5 % says it', ''],
     ['Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.', 'the same line', ''],
-    ['If Steam gen. level stops rising for 3 plant-minutes, type 100.', 'the face says it', 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand']],
+    ['If Steam gen. level stops rising for 3 plant-minutes, type 100 in Feed by hand.', 'the face says it', 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand']],
   14: [
     ['Expect about 4 withdrawals over 3 to 5 plant-minutes.', 'how long it takes', '']],
   16: [
@@ -55,8 +57,8 @@ module.exports = function () { return {
     { name: 'step 2 boron number', check: 'numbers', step: 2, run: function (x) { DO(x, 'Type 920').t = 'Type 719 in the box on the Boron card.'; } },
     { name: 'step 8 plot with no lower limit on the rate', check: 'hidden', step: 8, run: function (x) { DO(x, '0.00 to +0.03').t = 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.'; } },
     { name: 'step 8 speed line gone', check: 'lost', step: 8, run: function (x) { delete x.s.speed_text; } },
-    { name: 'step 10 without its predicted stop', check: 'lost', step: 10, run: function (x) { delete DO(x, 'No 1/M').t_1m; } },
-    { name: 'step 10 with a phone line over its prediction', check: 'twoLines', step: 10, run: function (x) { DO(x, 'No 1/M').line = 'Hold WITHDRAW at SLOW.'; } },
+    { name: 'step 10 without its predicted stop', check: 'lost', step: 10, run: function (x) { delete DO(x, 'no 1/M').t_1m; } },
+    { name: 'step 10 with a phone line over its prediction', check: 'twoLines', step: 10, run: function (x) { DO(x, 'no 1/M').line = 'Hold WITHDRAW at SLOW.'; } },
     { name: 'step 11 without its predicted position', check: 'lost', step: 11, run: function (x) { delete DO(x, 'hold INSERT').t_1m; } },
     { name: 'step 13 insert taps', check: 'taps', step: 13, run: function (x) { x.s.more_if[0].say = x.s.more_if[0].say.replace('5 times', '15 times'); } },
     { name: 'step 17 Load', check: 'numbers', step: 17, run: function (x) { x.s.do.pop(); } }]

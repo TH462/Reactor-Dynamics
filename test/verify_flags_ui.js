@@ -1242,8 +1242,8 @@ function pinChannel(ch) {
     return { picked: document.getElementById('mpSplit').classList.contains('picked'),
              paneShown: !!c && c.offsetHeight > 0, starts: c ? c.querySelectorAll('.btn').length : -1 };
   });
-  ck('player window: the first view lists Free Play, Scenarios, Walkthroughs, Lessons and draws no pane (#816)',
-    tabsPlain.join(',') === 'free,accidents,walkthroughs,lessons' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
+  ck('player window: the first view lists Free Play, Scenarios, Walkthroughs, no Lessons on this board (2026-12-25), and draws no pane (#816)',
+    tabsPlain.join(',') === 'free,accidents,walkthroughs' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
     tabsPlain.join(',') + ' ' + JSON.stringify(firstView));
   // Clicking a category moves the list into the left column and draws THAT category's pane.
   await b.page.click('[data-mmode="walkthroughs"]');
@@ -1651,7 +1651,7 @@ function pinChannel(ch) {
    * The shipped plant, both channels. The card sits in #mpStart, OUTSIDE #mpContent, so the
    * "nothing ungated to start" counts above are untouched by it; these checks are its own.
    * `seed` writes localStorage BEFORE the page boots, the way a returning player arrives. */
-  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1';
+  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&lesson1=1';   // the old lesson's own door (2026-12-25): the menu lists it nowhere else
   async function menuPage(channel, seed, q) {
     var c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     if (channel) await c.addInitScript(pinChannel(channel));

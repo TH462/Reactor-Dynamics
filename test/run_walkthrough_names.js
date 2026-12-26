@@ -9,8 +9,7 @@ function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PAS
 var KEY = {}; Object.keys(B.tabKey).forEach(function (k) { KEY[B.tabKey[k]] = k; });
 var ALL = [].concat.apply([], Object.keys(B.heads).map(function (k) { return B.heads[k]; }));
 /* a machine or alarm in the step text may share a word with an old card; the player's reading of a CARD is what is looked for */
-var OLD = ['AVG COOLANT TEMPERATURE', 'SUBCOOLING MARGIN', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL', 'PRIMARY PRESSURE', 'REACTOR POWER', 'RCP FLOW', 'ROD POSITION', 'SOURCE RANGE', 'INTER RANGE', 'STARTUP RATE', 'COOLDOWN RATE', 'HX SPLIT', 'SG PRESS(?! HI)', 'DUMP SETPOINT',
-  'ATMOS DUMP', 'SET PZR PRESSURE', 'AUX FEED WATER', 'SG FEED', 'STEAM DUMP', 'LETDOWN', 'BORON', 'ACCUMULATORS', 'HEATER', 'SPRAY', 'RATE', 'LOAD', 'OUTPUT', 'GOVERNOR', 'FEED FLOW', 'STEAM FLOW', 'ROD CONTROL', 'TURBINE-GENERATOR', 'ECCS card', 'VOL CONTROL TANK', 'CONTROL column'];
+var OLD = B.OLD;
 var PLACE = /\b(card|cards|column|tile|tiles|beside|above the|below the|left of|right of|on the diagram)\b/;
 function texts(o, k, path, cb) { if (typeof o === 'string') cb(o, k, path); else if (o && typeof o === 'object') Object.keys(o).forEach(function (i) { if (['industry', 'cmd', 'hl', 'hl_watch', 'until', 'when', 'id', 'category', 'manual_ref', 'next', 'from', 'p', 'op', 'guard', 'replay_then', 'ramp', 'num', 'trend'].indexOf(i) < 0) texts(o[i], i, path + '.' + i, cb); }); }
 function find(P) { var b = []; P.forEach(function (p) { texts(p, '', p.id, function (t, k, at) {
@@ -25,15 +24,18 @@ function find(P) { var b = []; P.forEach(function (p) { texts(p, '', p.id, funct
   p.steps.forEach(function (s, i) { if (!S.is(s)) return; if (s.tab && !KEY[s.tab]) { b.push(p.id + ' step ' + (i + 1) + ' names a tab "' + s.tab + '"'); return; } var tab = s.tab ? KEY[s.tab] : null, seen = {}, id = p.id + ' step ' + (i + 1); if (s.tab) { seen[tab] = 1; s.do.forEach(function (d) { if (!d.fix && / tab\b/.test(d.t)) b.push(id + ' has one tab over the list and names another in an action: ' + d.t); }); } s.do.forEach(function (d) {
     d.t.split(/(?=\b[A-Z][a-z]+ tab: )/).forEach(function (t) { var m = /^([A-Z][a-z]+) tab: /.exec(t); if (m) { tab = KEY[m[1]]; seen[tab] = 1; } (t.match(/\bon the [A-Z][a-z]+ tab\b/g) || []).forEach(function (w) { seen[KEY[w.split(' ')[2]]] = 1; });
       ALL.forEach(function (h) { if (new RegExp('under ' + esc(h) + '(?![a-z])').test(t) && !Object.keys(seen).some(function (k) { return B.heads[k] && B.heads[k].indexOf(h) >= 0; })) b.push(id + ' does not name the tab of "' + h + '": ' + d.t); });
+      if (/Boron target/.test(t) && !/^Do not/.test(t) && !seen.reactor) b.push(id + ' does not name the tab of "Boron target": ' + d.t);   /* it stands on the Reactor tab (2026-12-25); Boron on the diagram needs no tab */
       if (/TRIP BLOCKS, then|press 1\/M PLOT(?!, then)/.test(t) && !seen.reactor) b.push(id + ' does not name the Reactor tab: ' + d.t);
       if (/press (LATCH|UNLOAD)/.test(t) && !seen.turbine) b.push(id + ' does not name the Turbine tab: ' + d.t);
       if (/ype \d+ in (Load rate|Pressure setting|Cooler flow|Feed by hand|Spray by hand|Power by hand|Dump setting)/.test(t)) { var bx = / in (Load rate|Pressure setting|Cooler flow|Feed by hand|Spray by hand|Power by hand|Dump setting)/.exec(t)[1], w = { 'Load rate': 'turbine', 'Feed by hand': 'secondary', 'Dump setting': 'secondary', 'Cooler flow': 'inventory' }[bx] || 'primary';
         if (!seen[w] && !s.do.some(function (e) { return e.t.indexOf(B.tabKey[w] + ' tab') >= 0; })) b.push(id + ' does not name the tab of the box "' + bx + '": ' + d.t); } }); }); }); }); return b; }
 function copy() { return JSON.parse(JSON.stringify(globalThis.RD.MANUAL_PROCEDURES.pwr2)); }
-ck('the board gives its names: six tabs, their headings, boxes and readings', B.tabs.length === 6 && ALL.length > 20 && B.boxes.length > 8 && B.names.indexOf('Coolant temp') >= 0 && B.names.indexOf('Steam gen. level') >= 0, JSON.stringify(B));
+ck('the board gives its names: seven tabs, their headings, boxes and readings', B.tabs.length === 7 && ALL.length > 20 && B.boxes.length > 8 && B.names.indexOf('Coolant temp') >= 0 && B.names.indexOf('Steam gen. level') >= 0, JSON.stringify(B));
 var bad = find(copy()); ck('every control, tab and reading of the walkthroughs is one the new board prints', !bad.length, bad.length + '\n        ' + bad.slice(0, 40).join('\n        '));
 function red(name, want, run) { var P = copy(); run(P); var n = find(P).filter(function (x) { return x.indexOf(want) >= 0; }).length; ck('   red when broken: ' + name, n > 0); }
 var act = function (P, id, n, w) { var s = P.filter(function (p) { return p.id === id; })[0].steps[n - 1], d = s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error(id + ' ' + n + ' has no "' + w + '"'); return d; };
+red('boron with no tab', 'does not name the tab of "Boron target"', function (P) { delete P.filter(function (p) { return p.id === 'pwr_cooldown'; })[0].steps[0].tab; });
+red('boron with no tab in an action put right', 'does not name the tab of "Boron target"', function (P) { var d = act(P, 'pwr_raise_power', 5, 'near the top'); d.t = d.t.replace('Reactor tab: lower', 'Lower'); });
 red('a tab the board does not have', 'names a tab "Pressurizer"', function (P) { var d = act(P, 'pwr_heatup', 8, 'Primary tab'); d.t = d.t.replace('Primary tab', 'Pressurizer tab'); });
 red('the wrong tab', 'does not name the tab of "Spray"', function (P) { P[0].steps[6].tab = 'Inventory'; });
 red('a wrong name in front of "on the X tab"', 'reads "Load speed"', function (P) { var d = act(P, 'pwr_raise_power', 3, 'on the Turbine tab does'); d.t = d.t.replace('Load rate', 'Load speed'); });

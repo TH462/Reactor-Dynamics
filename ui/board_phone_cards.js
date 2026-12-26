@@ -9,28 +9,28 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}, Q = location.search || '', asked = /[?&]board=cards(?=&|$)/.test(Q);
-  var PINLINE = /[?&]pin=1\b/.test(Q);   // rods and load on a line of their own above every tab; without it they stand at the top of Reactor and Turbine
-  var on = false, geo = null, A = null, el = {}, sheet = null, LAY = null, hold = null, actT = null, tall = 0;
-  var ROW = { top: 50, gauges: 84, strip: 44, tabs: 88 };
+  var PINLINE = !/[?&]pin=0\b/.test(Q);   // rods and load on a line of their own, in sight over every tab
+  var on = false, geo = null, A = null, el = {}, sheet = null, LAY = null, hold = null, actT = null, tabOpen = false;
+  var ROW = { top: 50, gauges: 84, pin: 74, strip: 60, tabs: 88 }, FULL = { chart: 1, alarms: 1, instructor: 1 };
 
   /* ---- the arrangement: today's desktop one (RD.BoardLayout.base), the same order and places relative to each other, with the pipes between them shorter ---- */
   var LEFT = 534, RIGHT = 1315, TOP = 203, FLOOR = 793;
-  var ARR = { P: 760, sg: 780, pump: 70, let: 16, t: { spray: 720, acc: 704, si: 757, chg: 770 }, inv: 991, vw: 157, hx: 906, m: 18, gap: 20, gx: -30, right: 1310, ax: 976, feedX: 1044, x1: 1312,
-    wall: [540, 942, 206, 170], cuts: [711, 798, 1046, 513], fans: [[557, 344], [578, 344], [557, 365], [578, 365]] };
+  var ARR = { P: 760, sg: 780, pump: 70, let: 16, t: { spray: 720, acc: 704, si: 757, chg: 770 }, inv: 991, vw: 157, hx: 906, gap: 20, gov: 152, exh: 1204, cw: 425, row: 552, feed: 1050, right: 1304, ax: 976, feedX: 1026, x1: 1312,
+    wall: [540, 942, 206, 225], fans: [[566, 342], [587, 342], [566, 363], [587, 363]] };
   /* the readings: x, y (r: the right edge), how (1 one line), its line, and whether it stands there at rest. The system, and what brings a hidden one up, come from the desktop's table */
   var AT = {
-    bdCtmtPress: [537, 204, '', [[564, 246], [570, 276]], 1], imrpk4pjcpd: [556, 380, '', [[606, 421], [606, 464]], 1], imrr4fnxhlc: [715, 440, 'r', [[706, 481], [706, 573]], 1], imrr4g29a7c: [786, 660, '1', [[884, 661], [884, 643]], 1],
-    ims3wm0d0bu: [880, 204, '1', [[888, 225], [888, 274]], 1], imrppeh5hkb: [1312, 204, '1r', [[1270, 225], [1270, 262]], 1], ims3xp168iy: [1052, 346, '', [[1080, 387], [1080, 440]], 1], imrsgkz4lq0: [1034, 574, '', [[1050, 575], [1046, 545]], 1], ims2jva1ff5: [954, 631, '1', [[990, 650], [990, 656]], 1],
+    bdCtmtPress: [536, 202, '', [[556, 250], [556, 316]], 1], imrpk4pjcpd: [556, 379, '', [[590, 427], [590, 462]], 1], imrr4fnxhlc: [714, 435, '1r', [[706, 459], [706, 573]], 1], imrr4g29a7c: [786, 660, '1', [[884, 661], [884, 643]], 1],
+    ims3wm0d0bu: [880, 204, '1', [[888, 225], [888, 274]], 1], imrppeh5hkb: [1312, 204, '1r', [[1270, 225], [1270, 262]], 1], ims3xp168iy: [1052, 339, '', [[1080, 387], [1080, 440]], 1], imrsgkz4lq0: [1112, 578, 'r', [[1078, 581], [1078, 566]], 1], ims2jva1ff5: [954, 631, '1', [[990, 650], [990, 656]], 1],
     imrmstovyli: [946, 577, '', [[985, 577], [985, 560]]], imsgti0gnpf: [1311, 631, '1r', [[1244, 650], [1244, 656]]], imsgti1p0rm: [786, 688, '1', [[782, 698], [778, 686]]], ims3w1cb6jc: [786, 710, '1', [[782, 720], [774, 734]]], imrppyp0wfo: [764, 746, '1', [[761, 756], [746, 750]]], imrpq0n2ujv: [764, 767, '1', [[761, 777], [746, 768]]],
     ims2jf7fv7m: [652, 254, 'r', [[654, 266], [672, 266]]], imrsgch20pv: [652, 296, 'r', [[654, 288], [692, 288]]], bdPrtPress: [652, 338, 'r', [[654, 346], [686, 346], [686, 328]]], bdSafetyStatus: [684, 213, '1', [[747, 234], [747, 298]]], imsgt6qmdgx: [713, 352, 'r', [[714, 362], [720, 362]]], ims5gq44zgr: [713, 397, 'r', [[714, 416], [760, 416]]],
-    bdAdvPct: [944, 229, '1', [[941, 240], [934, 244]]], '=imrpp99kx2y': [950, 305, 'n1', [[968, 306], [968, 298]]], imsgunuyvon: [990, 330, 'r', [[992, 340], [1002, 334]]], imrppej8ulo: [1048, 305, '', [[1057, 306], [1057, 296]]], bdTurbRpm: [1198, 326, '', [[1206, 328], [1206, 312]]], imro6qutiht: [598, 336, '', [[596, 372], [546, 384], [546, 640]]],
+    bdAdvPct: [944, 229, '1', [[941, 240], [934, 244]]], '=imrpp99kx2y': [950, 305, 'n1', [[968, 306], [968, 298]]], imsgunuyvon: [1012, 356, 'r', [[1005, 356], [1011, 342]]], imrppej8ulo: [1048, 305, '', [[1057, 306], [1057, 296]]], bdTurbRpm: [1198, 326, '', [[1206, 328], [1206, 312]]], imro6qutiht: [598, 336, '', [[596, 372], [546, 384], [546, 640]]],
     ims3w1lj7n6: null, bdSealInjection: null, imrmsu1bl4r: null, imrqrouhrdr: null, imsgteavgid: null, ims5gprvl7n: null };   // null: only beside its control, there is no room for it at this size
   function wanted() {
     if (!asked || !window.matchMedia) return false; var w = window.innerWidth, h = window.innerHeight;
     if (on && typing()) return true;   // the keyboard takes height, it does not turn the phone
     return (w <= 700 && h >= w) || (h <= 480 && w <= 1000);
   }
-  function typing() { var a = document.activeElement; return !!(a && a.tagName === 'INPUT' && a.closest('.cp-stage')); }
+  function typing() { var a = document.activeElement; return !!(a && a.tagName === 'INPUT' && a.closest('.bp-stage')); }
   function $(i) { return document.getElementById(i); }
   function app() { return document.querySelector('.app'); }
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -39,47 +39,59 @@
   function release() { if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); }
 
   function prepare(main) {
-    var was = on; close(); on = !!main && wanted(); A = null; el = {}; if (was || on) release();
-    document.documentElement.classList.toggle('pv-on', on); document.documentElement.classList.toggle('cp-on', on);
-    var a = app(); a.classList.toggle('pv', on); a.classList.toggle('cp', on); if (!on) return;
-    var c = getComputedStyle(a), W = window.innerWidth, H = Math.round(a.clientHeight - parseFloat(c.paddingTop)); geo = place(W, H);
+    var was = on; shut(); on = !!main && wanted(); A = null; el = {}; tabOpen = false; if (was || on) release();
+    document.documentElement.classList.toggle('pv-on', on); document.documentElement.classList.toggle('bp-on', on);
+    var a = app(); a.classList.toggle('pv', on); a.classList.toggle('bp', on); if (!on) return;
+    var c = getComputedStyle(a), W = window.innerWidth, H = Math.round(a.clientHeight - parseFloat(c.paddingTop)); geo = place(W, H, false);
   }
-  /* the rectangle of the plant on the screen, in pixels */
-  function place(W, H) {
-    var side = W > H, dw = side ? Math.min(Math.round(W * 0.47), Math.floor((H - ROW.top - ROW.gauges) * (RIGHT - LEFT) / (FLOOR - TOP))) : W, s = dw / (RIGHT - LEFT), g = { W: W, H: H, side: side, s: s, dx: 0, dy: ROW.top + ROW.gauges, dw: dw, dh: Math.ceil((FLOOR - TOP) * s) };
-    if (side) g.gw = Math.max(dw, 384); return g;
+  /* The rectangle of the plant on the screen, in pixels. Owner, 2026-12-25: "shrink the phone diagram when a control panel is open." tight: a tab or a card is open, so the plant gives most of its height to
+   * it, more on a short screen. Its names go with it (.bp-small): the open tab has the same readings at full size. Held sideways the plant stands beside the controls and keeps its size. */
+  function place(W, H, tight) {
+    var side = W > H, k = (RIGHT - LEFT) / (FLOOR - TOP), left = H - ROW.top - ROW.gauges - (PINLINE ? ROW.pin : 0) - ROW.strip - ROW.tabs, dw = side ? Math.min(Math.round(W * 0.47), Math.floor((H - ROW.top - ROW.gauges) * k)) : Math.min(W, Math.floor((left - 6) * k));
+    if (tight && !side) dw = Math.round(k * Math.min(dw / k, Math.max(0.42 * W / k, Math.min(0.62 * W / k, left - 290))));
+    var s = dw / (RIGHT - LEFT), g = { W: W, H: H, side: side, tight: !!tight && !side, s: s, dx: side ? 0 : Math.round((W - dw) / 2), dy: ROW.top + ROW.gauges, dw: dw, dh: Math.ceil((FLOOR - TOP) * s) };
+    g.room = left - g.dh; if (side) g.gw = Math.max(dw, 384); return g;
   }
+  function bounds(g) { return { x: LEFT - g.dx / g.s, y: TOP - g.dy / g.s, w: g.W / g.s, h: g.H / g.s }; }
   function size() {
-    var B = RD.BoardLayout, made = B.made[B.PICK].tagsSmall, g = geo, s = g.s, tags = {}, b = { x: LEFT - g.dx / s, y: TOP - g.dy / s, w: g.W / s, h: g.H / s };
+    var B = RD.BoardLayout, made = B.made[B.PICK].tagsSmall, g = geo, tags = {}, b = bounds(g);
     LAY = B.build(B.set(B.base, ARR), true);
     Object.keys(made).forEach(function (i) { var m = made[i], q = AT[i]; if (m && q !== null) tags[i] = q ? [q[0], q[1], m[2], q[4] ? 1 : 0, q[3], m[5].replace(/[1r]/g, '') + q[2]] : [LAY.at.steamGenerator.x + (m[0] - B.base.sg), m[1], m[2], i === 'bdSgPress' ? 1 : 0, m[4], m[5]]; });
     return { lay: LAY, tags: tags, bounds: b, panel: { x: b.x, y: b.y, w: g.W, h: g.H } };
   }
+  /* the plant at the size it has now: no part is made again, the drawing is only scaled and the panel stays where it is */
+  function fit(tab) {
+    if (!on || !A) return; if (tab !== undefined) tabOpen = !!tab; var t = tabOpen || !!FULL[sheet]; if (geo.tight !== (t && !geo.side)) geo = place(geo.W, geo.H, t);
+    var g = geo, b = bounds(g), pn = A.el.panel, st = A.el.stage, z = Math.min(1.08, Math.max(0.94, g.W / 390)); A.ctx.bounds = b; pn.style.left = b.x + 'px'; pn.style.top = b.y + 'px';
+    st.style.setProperty('--fs', (10.4 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (11.6 * z / g.s).toFixed(2) + 'px'); st.style.setProperty('--tl', (11.8 * z / g.s).toFixed(2) + 'px'); st.classList.toggle('bp-small', g.tight); st.classList.toggle('bp-bare', !g.side && !g.tight && g.room < 96);
+    app().style.setProperty('--bp-dh', g.dh + 'px'); app().style.setProperty('--bp-keep', keep(sheet) + 'px'); RD.PwrBoard.layout();
+  }
+  /* what stays in sight under the plant while a card is open: rods and load, and over the chart and the alarms the step line too. On a screen too short for both the card comes first */
+  function keep(p) { if (!FULL[p] || geo.side) return 0; var pin = PINLINE ? ROW.pin : 0, all = pin + (p === 'instructor' ? 0 : strip()); return geo.room + ROW.pin + ROW.strip - all - 46 >= 150 ? all : 0; }
+  function strip() { return el.strip && el.strip.classList.contains('bp-step') ? 60 : 44; }
 
   function mounted(api) {
-    A = api; var pn = A.el.panel, st = A.el.stage, g = geo; st.classList.add('cp-stage'); st.classList.toggle('cp-side', g.side); pn.classList.add('cp');
-    st.style.setProperty('--fs', (Math.max(9.3, 9.8 * Math.min(1, g.s / 0.505)) / g.s).toFixed(2) + 'px'); st.style.setProperty('--fv', (Math.max(9.6, 10.4 * Math.min(1, g.s / 0.505)) / g.s).toFixed(2) + 'px');
-    app().style.setProperty('--cp-dh', g.dh + 'px'); pn.style.setProperty('--gw', (g.side ? g.gw : g.W) + 'px');
+    A = api; var pn = A.el.panel, st = A.el.stage, g = geo; st.classList.add('bp-stage'); st.classList.toggle('bp-side', g.side); pn.classList.add('bp');
+    pn.style.setProperty('--gw', (g.side ? g.gw : g.W) + 'px');
     /* the top row */
-    var top = pn.querySelector('.cc-top'), trip = pn.querySelector('.cc-trip'), time = mk('div', 'cp-time');
-    el.play = key('cp-key cp-play', '', function () { $('playBtn').click(); state(); }, 'Play'); el.clock = time.appendChild(mk('b', 'cp-clock')); el.note = time.appendChild(mk('span', 'cp-note'));
-    el.speed = key('cp-key', '1\u00d7', function () { toggle('speed'); }, 'Speed'); el.menu = key('cp-key', '\u2630', function () { toggle('menu'); }, 'Menu');
+    var top = pn.querySelector('.cc-top'), trip = pn.querySelector('.cc-trip'), time = mk('div', 'bp-time');
+    el.play = key('bp-key bp-play', '', function () { $('playBtn').click(); state(); }, 'Play'); el.clock = time.appendChild(mk('b', 'bp-clock')); el.note = time.appendChild(mk('span', 'bp-note'));
+    el.speed = key('bp-key', '1\u00d7', function () { toggle('speed'); }, 'Speed'); el.menu = key('bp-key', '\u2630', function () { toggle('menu'); }, 'Menu');
     top.insertBefore(time, top.firstChild); top.insertBefore(el.play, top.firstChild); top.insertBefore(el.speed, top.querySelector('.cc-tile')); top.appendChild(el.menu);
-    /* the gauges' places: 62 by 80 at 393 px. Until their component is here, the name, the figure and its colour, from the board's own tile */
-    el.gauges = mk('div', 'cp-gauges'); el.g = [].map.call(st.querySelectorAll('.bd-tile'), function (t) { return t; }).filter(function (t) { return t.querySelector('.cc-gname'); }).sort(function (a, b) { return a.offsetLeft - b.offsetLeft; }).map(function (t) {
-      var i = t.getAttribute('data-item'), b = el.gauges.appendChild(mk('div', 'cp-g')); b.setAttribute('data-gauge', i); b.appendChild(mk('span', 'cp-gn', GN[i])); var v = b.appendChild(mk('span', 'cp-gv')), n = v.appendChild(mk('b')), u = v.appendChild(mk('i')); t.classList.add('cp-gsrc'); return { id: i, t: t, b: b, n: n, u: u }; });
-    pn.insertBefore(el.gauges, top.nextSibling); pn.insertBefore(mk('div', 'cp-gap'), el.gauges.nextSibling);
+    /* the six gauges themselves (ui/board_gauges.js, in its size for the phone), in one row */
+    var cell = Math.floor((g.side ? g.gw : g.W) - 21) / 6; el.gauges = mk('div', 'bp-gauges'); el.g = [].slice.call(st.querySelectorAll('.bd-tile')).filter(function (t) { return RD.BoardGauges.G[t.getAttribute('data-item')]; }).sort(function (a, b) { return a.offsetLeft - b.offsetLeft; }).map(function (t) {
+      var b = el.gauges.appendChild(mk('div', 'bp-g')); b.setAttribute('data-gauge', t.getAttribute('data-item')); t.style.left = t.style.top = '0'; t.style.width = cell.toFixed(1) + 'px'; t.style.height = '80px'; b.appendChild(t); return { t: t, b: b }; });
+    pn.insertBefore(el.gauges, top.nextSibling); pn.insertBefore(mk('div', 'bp-gap'), el.gauges.nextSibling);
     /* the line between the plant and the controls: the walkthrough's step, or what needs attention, or the way to the Instructor */
-    el.strip = mk('div', 'cp-strip'); el.line = key('cp-line', '', function () { toggle('instructor'); }, null); el.lt = el.line.appendChild(mk('b')); el.lx = el.line.appendChild(mk('span')); el.lt.className = 'cp-lt'; el.strip.appendChild(el.line);
-    el.back = key('cp-key cp-back', '\u25c0\u25c0', function () { var b = document.querySelector('#cklRun .wt-rewind, .wt-rewind'); if (b) b.click(); }, 'Rewind step'); el.next = key('cp-key cp-next', 'Continue', function () { var b = document.querySelector('.wt-continue'); if (b) b.click(); }, null); el.strip.appendChild(el.back); el.strip.appendChild(el.next);
-    el.chart = key('cp-key cp-chart', 'Chart', function () { toggle('chart'); }, null); el.strip.appendChild(el.chart); trip.classList.add('cp-trip'); pn.insertBefore(el.strip, A.el.slot);
+    el.strip = mk('div', 'bp-strip'); el.line = key('bp-line', '', function () { toggle('instructor'); }, null); el.lt = el.line.appendChild(mk('b')); el.lx = el.line.appendChild(mk('span')); el.lt.className = 'bp-lt'; el.strip.appendChild(el.line);
+    el.back = key('bp-key bp-back', 'Rewind', function () { var b = document.querySelector('#cklRun .wt-rewind, .wt-rewind'); if (b) b.click(); }, 'Rewind step'); el.next = key('bp-key bp-next', 'Continue', function () { var b = document.querySelector('.wt-continue'); if (b) b.click(); }, null); 
+    el.chart = key('bp-key bp-chart', 'Chart', function () { toggle('chart'); }, null); el.strip.appendChild(el.chart); el.strip.appendChild(el.back); el.strip.appendChild(el.next); trip.classList.add('bp-trip'); pn.insertBefore(el.strip, A.el.slot);
     /* an eighth key in the tabs' second row */
-    el.alarms = key('cp-alarms', 'Alarms 0', function () { toggle('alarms'); }, null); A.el.tabs.emergency.parentNode.appendChild(el.alarms); A.el.tabs.emergency.parentNode.addEventListener('click', function (e) { if (e.target.closest('.cc-tab')) close(); }, true);
-    fixed(); tanks(); touch(st, pn);
-    el.head = mk('div', 'pv-phead cp-head'); el.title = el.head.appendChild(mk('b')); el.head.appendChild(key('cp-key', 'Close', close, null)); app().appendChild(el.head);
+    el.alarms = key('bp-alarms', 'Alarms 0', function () { toggle('alarms'); }, null); A.el.tabs.emergency.parentNode.appendChild(el.alarms); A.el.tabs.emergency.parentNode.addEventListener('click', function (e) { var b = e.target.closest('.cc-tab'); if (!b || !sheet) return; close(); if (b.classList.contains('cc-open')) e.stopPropagation(); }, true);   // a card over the open tab: its key brings the tab back
+    fixed(); tanks(); touch(st, pn); boxes(pn);
+    el.head = mk('div', 'pv-phead bp-head'); el.title = el.head.appendChild(mk('b')); el.head.appendChild(key('bp-key', 'Close', close, null)); app().appendChild(el.head);
     state();
   }
-  var GN = { imrzl4b7g9m: 'Power', ims2immk7ks: 'Coolant', ims2immxl2s: 'Subcool', ims2immsvn6: 'Pressure', ims2immon9z: 'Pressurizer', ims2imn1nny: 'Steam gen.' };   // the gauges' phone names (gauges/SPEC.md)
   /* control rods, boron and load, on the desktop always under SCRAM: here at the top of the tab they belong to */
   function fixed() {
     var pin = A.el.pin, by = {}, order = []; if (!pin) return; A.el.swap = {}; [].forEach.call(pin.querySelectorAll('[data-rd]'), function (e) { A.el.swap[e.getAttribute('data-rd')] = e; });   // startup rate and neutron range change places with power and \u0394REF below 5 %: board_cards.js finds them here
@@ -116,34 +128,46 @@
   function start() { if (!hold || hold.live) return; clearTimeout(hold.t); hold.live = true; fire(hold, 'pointerdown'); }
   function drop() { if (!hold) return; clearTimeout(hold.t); var h = hold; hold = null; if (h.live) fire(h, 'pointerup'); release(); }
 
+  /* A phone's number pad has no Enter. While a box has the keyboard its Enter key stands in the place of the two arrows, so it is in sight wherever the box is; it presses the board's own Enter. A tap selects
+   * the old number and typing replaces it (once more after the tap: Safari puts the caret back when it ends). */
+  function boxes(pn) {
+    [].forEach.call(A.el.stage.querySelectorAll('.cc-panel .bd-num-frame, .cc-store .bd-num-frame'), function (f) {
+      var i = f.querySelector('input'), b = key('bp-enter', 'Enter', function () { i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }, null), all = function () { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }, fresh = false;
+      b.tabIndex = -1; ['mousedown', 'pointerdown'].forEach(function (v) { b.addEventListener(v, function (e) { e.preventDefault(); }); }); i.setAttribute('enterkeyhint', 'done');
+      i.addEventListener('focus', function () { fresh = true; all(); }); i.addEventListener('click', function () { if (fresh) all(); fresh = false; }); f.appendChild(b);
+    });
+  }
+
   /* ---- alarms, chart, Instructor, menu, speed: today's own cards over the controls; the plant stays in sight ---- */
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
   function toggle(p) { if (sheet === p) close(); else open(p); }
-  function close() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) el.head.hidden = true; }
+  function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) el.head.hidden = true; }
+  function close() { if (!sheet) return; shut(); fit(); }
   function open(p) {
-    close(); drop(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark();
+    shut(); drop(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit();
     if (p === 'instructor' && h) h.selectTab('instructor'); if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
   }
-  function mark() { [['alarms', el.alarms], ['chart', el.chart], ['instructor', el.line], ['menu', el.menu], ['speed', el.speed]].forEach(function (q) { if (q[1]) { q[1].classList.toggle('cp-on', sheet === q[0]); q[1].setAttribute('aria-expanded', sheet === q[0] ? 'true' : 'false'); } }); }
+  function mark() { [['alarms', el.alarms], ['chart', el.chart], ['instructor', el.line], ['menu', el.menu], ['speed', el.speed]].forEach(function (q) { if (q[1]) { q[1].classList.toggle('bp-on', sheet === q[0]); q[1].setAttribute('aria-expanded', sheet === q[0] ? 'true' : 'false'); } }); }
 
   function state() {
-    if (!on || !A) return; var b = $('playBtn'), run = b && !b.classList.contains('paused'), h = RD.PhoneView.hook(); put(el.play, run ? '\u275a\u275a' : '\u25b6'); el.play.classList.toggle('cp-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
-    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text); el.note.className = 'cp-note' + (c.cls || ''); }
+    if (!on || !A) return; var b = $('playBtn'), run = b && !b.classList.contains('paused'), h = RD.PhoneView.hook(); put(el.play, run ? '\u275a\u275a' : '\u25b6'); el.play.classList.toggle('bp-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
+    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text); el.note.className = 'bp-note' + (c.cls || ''); }
   }
   function step() {   // the open walkthrough step, as the Instructor card has it
     var k = document.querySelector('.wt-continue') || document.querySelector('.wt-rewind'), s = k && k.closest('.ckl-step'); return s ? { s: s, go: document.querySelector('.wt-continue'), back: document.querySelector('.wt-rewind') } : null;
   }
+  var GUIDE = /ckl-(step|watch|check)-glow|instr-glow|hl-(glow|pin)/;
   function tick(s, todo) {
     if (!on || !A) return; state();
-    el.g.forEach(function (q) { var v = A.src(q.id, s); put(q.n, v.n); put(q.u, v.u); if (q.c !== v.c) q.n.style.color = q.c = v.c; var c = (q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"]'), function (x) { return x.getAttribute('class'); }).join(' ')), w = /ckl-(step|watch|check)-glow|instr-glow|hl-/.test(c); if (q.w !== w) { q.w = w; q.b.classList.toggle('cp-want', w); } });
+    el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });
-    put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('cp-act', n > 0); el.alarms.classList.toggle('cp-crit', crit); el.alarms.classList.toggle('cp-new', fresh);
-    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; el.strip.classList.toggle('cp-step', !!w); el.back.hidden = el.next.hidden = !w; el.chart.hidden = !!w;
+    put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('bp-act', n > 0); el.alarms.classList.toggle('bp-crit', crit); el.alarms.classList.toggle('bp-new', fresh);
+    var w = step(), ck = (s.instructor || {}).checklist, P = s.instruments || {}, off = P.rps_scrammed === true; if (el.strip.classList.contains('bp-step') !== !!w) { el.strip.classList.toggle('bp-step', !!w); app().style.setProperty('--bp-keep', keep(sheet) + 'px'); } el.back.hidden = el.next.hidden = !w;
     if (w) {
       var t = w.s.querySelector('.ckl-line-act') || w.s.querySelector('.ckl-do-now, .ckl-txt'); put(el.lt, ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total : 'Step'); put(el.lx, line(w.s, t));
-      el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('cp-ready', !el.next.disabled);
+      el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
     } else { var m = off ? ['Reactor tripped', A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
-    el.line.classList.toggle('cp-warn', !w && (off || !!(todo && todo.length)));
+    el.line.classList.toggle('bp-warn', !w && (off || !!(todo && todo.length)));
   }
   function line(s, t) { return (t || s).textContent.replace(/\s+/g, ' ').trim().slice(0, 160); }
 
@@ -155,13 +179,13 @@
   }
   /* the keyboard covers the lower half: the page moves up just enough for the box in hand */
   function lift() {
-    var w = document.querySelector('.cp-stage'), v = window.visualViewport; w = w && w.parentNode; if (!w) return; if (!on || !typing() || !v) { w.style.translate = ''; return; }
+    var w = document.querySelector('.bp-stage'), v = window.visualViewport; w = w && w.parentNode; if (!w) return; if (!on || !typing() || !v) { w.style.translate = ''; return; }
     w.style.translate = ''; var b = document.activeElement.getBoundingClientRect(), over = b.bottom + 12 - (v.offsetTop + v.height); if (over > 0) w.style.translate = '0 ' + -Math.round(over) + 'px';
   }
   if (asked) {
     var t = null; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { check(); lift(); }, 150); }); if (window.visualViewport) window.visualViewport.addEventListener('resize', lift);
-    document.addEventListener('focusin', function () { if (on) setTimeout(lift, 250); }); document.addEventListener('focusout', function () { if (on) setTimeout(function () { lift(); check(); }, 60); });
+    document.addEventListener('focusin', function () { if (on) setTimeout(lift, 250); }); document.addEventListener('focusout', function () { if (on) setTimeout(function () { if (!typing()) window.scrollTo(0, 0); lift(); check(); }, 60); });
     ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); } });
   }
-  RD.BoardPhone = { asked: asked, active: function () { return on; }, wanted: wanted, prepare: prepare, size: size, mounted: mounted, tick: tick, open: open, close: close, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
+  RD.BoardPhone = { asked: asked, active: function () { return on; }, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
 })();

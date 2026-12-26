@@ -12,6 +12,8 @@ var heads = {}, boxes = [], names = [];
 var GAUGE = new Function('nm', 'small', 'return function (g) { return ' + /W = (nm\(g\)[^;]*);/.exec(SRC)[1] + '; };')(function (i) { return long(T.NAME[i]); }, false);
 new Function(cut('var GAUGES = [', '];') + ' return GAUGES;')().forEach(function (g) { names.push(GAUGE(g)); });
 Object.keys(T.PARTS).forEach(function (k) { heads[k] = []; T.PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var how = r[2] || '', l = r[0] && long(r[0]); if (how === 'text' || !l) return; (how === 'head' ? heads[k] : how === 'box' ? boxes : names).push(l); }); }); });
+/* a box the board labels only "Target" goes by its heading: Boron target */
+Object.keys(T.PARTS).forEach(function (k) { T.PARTS[k].parts.forEach(function (m) { var h = m[2].filter(function (r) { return r[2] === 'head'; })[0]; if (h && / target$/.test(long(h[0])) && m[2].some(function (r) { return r[0] === 'Target' && r[2] === 'pair'; })) boxes.push(long(h[0])); }); });
 T.PINNED.forEach(function (r) { if (r[2] === 'box') boxes.push(long(r[0])); });
 T.PINNED.forEach(function (r) { if (r[2] === 'cap') boxes.push(long(r[0])); });   // the boxes under the headings of the block under SCRAM: Boron target, Load
 names.push('Pressure');   // steam pressure in the heading of Steam dump (CAP)
@@ -24,5 +26,8 @@ var words = function (s, o) { (s.match(/\b[A-Z][A-Z0-9/]+\b/g) || []).forEach(fu
 new Function('window', rd('ui/diagram/board/pwr_board_data.js'))(g.window);
 g.window.RD_PWR_BOARD_DOC.items.forEach(function (i) { if (SRC.indexOf(i.id) >= 0 && i.kind !== 'number' && i.kind !== 'gauge' && i.kind !== 'value') words(JSON.stringify([i.text, i.label, i.sub, i.name, i.caption, i.options]), caps); });
 var DRV = rd('ui/diagram/board/pwr_arcade_board.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/mg, ''); (DRV.match(/'[^'\n]*'/g) || []).forEach(function (q) { words(q, W); });
-module.exports = { tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
+/* the names of the board before it, written by hand (regular expressions) */
+var OLD = ['AVG COOLANT TEMPERATURE', 'SUBCOOLING MARGIN', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL', 'PRIMARY PRESSURE', 'REACTOR POWER', 'RCP FLOW', 'ROD POSITION', 'SOURCE RANGE', 'INTER RANGE', 'STARTUP RATE', 'COOLDOWN RATE', 'HX SPLIT', 'SG PRESS(?! HI)', 'DUMP SETPOINT',
+  'ATMOS DUMP', 'SET PZR PRESSURE', 'AUX FEED WATER', 'SG FEED', 'STEAM DUMP', 'LETDOWN', 'BORON', 'ACCUMULATORS', 'HEATER', 'SPRAY', 'RATE', 'LOAD', 'OUTPUT', 'GOVERNOR', 'FEED FLOW', 'STEAM FLOW', 'ROD CONTROL', 'TURBINE-GENERATOR', 'ECCS card', 'VOL CONTROL TANK', 'CONTROL column'];
+module.exports = { OLD: OLD, tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
   reading: new RegExp('(?:' + names.slice().sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![a-z])') };

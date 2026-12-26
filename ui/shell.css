@@ -51,7 +51,7 @@ html, body { height: 100%; margin: 0; }
 /* THE PANEL'S OWN COLORS (owner, 2026-12-22). Everything outside the plant diagram: one key style, green for
    what is selected, white and gray for the rest, amber and red for trouble only. No light blue. Scoped, because
    the board's sheets read --muted and --normal too and the diagram keeps its colors. */
-.right-col, .bottom-row, .coach-toast, .ckl-phone {
+.right-col, .bottom-row, .coach-toast, .ckl-phone, .mission-overlay, .manual-overlay, .tour-root {
   --muted: #8a94a0;      /* 5.9:1 on the panel; :root's #69757F is 3.9:1 */
   --normal: #c8d0d8; --accent: #c8d0d8;   /* neutral: links, focus rings, attention outlines */
   --key-bg: #1a2129; --key-bd: #343e4a; --key-hi: #4a5663;
@@ -3836,6 +3836,9 @@ select.num-input { width: auto; }
 .ckl-line span { grid-column: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .ckl-phone:not(.ckl-phone-open) .ckl-line-goal, .ckl-phone-open .ckl-line-act, .ckl-phone-open .ckl-short .ckl-txt { display: none; }
 .ckl-line > i { grid-area: 1 / 2 / span 2; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+.ckl-line-tab { font-style: normal; }
+.ckl-phone-open .ckl-line-tab { display: none; }   /* the open step has the tab as its heading */
+.ckl-line .ckl-line-goal { -webkit-line-clamp: none; }   /* the only place the open step says its goal: whole, three lines if need be */
 .ckl-phone-open .ckl-line-goal { font-weight: 700; }
 .ckl-phone-open .ckl-line > i { border-top: 0; border-bottom: 7px solid currentColor; }
 .ckl-phone:not(.ckl-phone-open) .ckl-short .ckl-body > :not(.ckl-line):not(.ckl-ack-row) { display: none; }

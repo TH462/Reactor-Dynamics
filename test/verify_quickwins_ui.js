@@ -708,13 +708,13 @@ function ck(name, ok, detail) {
   await cm.page.waitForTimeout(300);
   await cmAt(0, 4);
   var m2 = await cmMarks();
-  ck('QW11 pointing at the first names the control, the steps and the plant time', !!m2.tip && /^CONTROL RODS INSERT, 10 steps\s+T\+\d\d:\d\d:\d\d/.test(m2.tip) && m2.line, m2.tip);
+  ck('QW11 pointing at the first names the control, the steps and the plant time', !!m2.tip && /^Control rods INSERT, 10 steps\s+T\+\d\d:\d\d:\d\d/.test(m2.tip) && m2.line, m2.tip);
   await cm.page.waitForTimeout(2500);
   ck('QW11 ...and it stays named while the chart scrolls under a still pointer', (await cmMarks()).tip === m2.tip);
   await cmAt(0, 70);
   ck('QW11 ...but reading the traces above it raises nothing', (await cmMarks()).tip === null);
   var cpt = await cmAt(1, 4), m3 = await cmMarks();
-  ck('QW11 the typed load reads as typed', !!m3.tip && /^LOAD 95 MW/.test(m3.tip), m3.tip);
+  ck('QW11 the typed load reads as typed', !!m3.tip && /^Load 95 MW/.test(m3.tip), m3.tip);
   await cm.page.mouse.click(cpt.x, cpt.y); await cm.page.waitForTimeout(400);
   var m4 = await cmMarks();
   ck('QW11 a click on a mark does not rewind the plant', m4.t >= m3.t && m4.xs.length === 3, m3.t + ' -> ' + m4.t);
@@ -758,7 +758,7 @@ function ck(name, ok, detail) {
   });
   await cm.page.waitForTimeout(250);
   var mT = await cmMarks();
-  ck('QW11 a fingertip near a mark names it', !!mT.tip && /CONTROL RODS/.test(mT.tip), mT.tip);
+  ck('QW11 a fingertip near a mark names it', !!mT.tip && /Control rods/.test(mT.tip), mT.tip);
   await cm.page.evaluate(function () { document.querySelector('.chart-plot').dispatchEvent(new PointerEvent('pointerdown', { pointerType: 'mouse' })); document.querySelector('.chart-plot').dispatchEvent(new MouseEvent('mouseleave')); });
 
   // Boron Target: its own lane, on Boron's scale, off the card's box.
@@ -852,14 +852,14 @@ function ck(name, ok, detail) {
     return { you: document.querySelectorAll('#chartCanvas .soe-t1[stroke-dasharray]').length, head: h, col: col, min: Math.min.apply(null, csv.slice(1).map(function (r) { return +r.split(',')[col]; })), scrammed: all.assembleSnapshot().rps_state.scrammed };
   });
   ck('QW11 Rewind to the checkpoint a SCRAM laid takes the SCRAM off the chart and keeps the press before it',
-     sr.b.marks.length === 2 && sr.b.you === 1 && sr.a.marks.length === 1 && /^PZR PRESSURE/.test(sr.a.marks[0]) && sr2.you === 0 && !sr2.scrammed, JSON.stringify(sr));
+     sr.b.marks.length === 2 && sr.b.you === 1 && sr.a.marks.length === 1 && /^Pressure setting/.test(sr.a.marks[0]) && sr2.you === 0 && !sr2.scrammed, JSON.stringify(sr));
   ck('QW11 ...and no sample read after the SCRAM is left on the traces', sr2.col > 0 && sr2.min > 50, JSON.stringify(sr2));
   await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }); });
   await cm.page.waitForTimeout(700);
   await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'scram' }); });
   await cm.page.waitForTimeout(4000);
   var hs = await cm.page.evaluate(function () { RD.__dev.cmd({ action: 'rod_stop', group_id: 'control_rods' }); return RD.Events.actions().map(function (m) { return m.text; }); });
-  ck('QW11 a rod button held through a SCRAM quotes no steps', hs.indexOf('CONTROL RODS INSERT') >= 0 && !/step/.test(hs.join()), hs.join(' | '));
+  ck('QW11 a rod button held through a SCRAM quotes no steps', hs.indexOf('Control rods INSERT') >= 0 && !/step/.test(hs.join()), hs.join(' | '));
   var rz = await cm.page.evaluate(function () {
     var b = document.createElement('button'); b.setAttribute('data-act', 'reset'); document.body.appendChild(b);
     b.click(); var t0 = RD.__dev.service().simTime; RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); var n0 = RD.Events.actions().length;
@@ -964,7 +964,7 @@ function ck(name, ok, detail) {
   // to warm the water (6a of the old card before 2026-12-24); the clock once stood at 1x there, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
-    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for ΔREF, beside the rod drives, to read above/.test((st.do || []).map(function (d) { return d.t; }).join(' '))) k = i; }); c.idx = k;
+    c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for ΔREF to read above/.test((st.do || []).map(function (d) { return d.t; }).join(' '))) k = i; }); c.idx = k;
     RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }); return k; });
   await qg.p.waitForTimeout(5000);   // 2500 until 2026-12-24: the page asks for 2 s first, and 10x came at 2465 and 2542 ms (MEASURED)
   var bs = await qg.p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
@@ -1008,7 +1008,7 @@ function ck(name, ok, detail) {
     return { txt: e ? e.textContent : null, shown: !!(e && e.getClientRects().length) };
   });
   ck('QW16 side panel: a step with pair [tavg, tavg_tref_dev] draws ONE line under the active step, two chart-series labels, each with a direction',
-     qgp.shown && /^AVG COOLANT TEMPERATURE .+ {2}\| {2}TAVG . TREF .+$/i.test(qgp.txt || '') && ((qgp.txt || '').match(/rising|falling|steady/g) || []).length === 2, JSON.stringify(qgp));
+     qgp.shown && /^Coolant temp .+ {2}\| {2}\u0394REF .+$/.test(qgp.txt || '') && ((qgp.txt || '').match(/rising|falling|steady/g) || []).length === 2, JSON.stringify(qgp));
   var qgd = await QG.page.evaluate(function () {
     function snap(t, tv, dv) { return { metadata: { sim_time: t }, instruments: { tavg: tv, tavg_tref_dev: dv }, true_state: { tavg_c: tv, tref_c: tv - dv, plant_mode: 1 }, control_state: {} }; }
     var P = ['tavg', 'tavg_tref_dev'], out = {};
@@ -1027,8 +1027,8 @@ function ck(name, ok, detail) {
      qdirs(qgd.up) === 'rising,rising' && qdirs(qgd.flat) === 'steady,steady' && qdirs(qgd.down) === 'falling,falling', JSON.stringify([qgd.up, qgd.flat, qgd.down]));
   ck('QW16 the pair clears on a step change (new key: no direction on a lone sample) and on a rewind (clock goes back)',
      qdirs(qgd.fresh) === '' && qdirs(qgd.rew) === '', JSON.stringify([qgd.fresh, qgd.rew]));
-  ck('QW16 pair: true is unchanged byte for byte (PRESSURIZER LEVEL | RCS INVENTORY), with or without the spec argument',
-     qgd.t1 === 'PRESSURIZER LEVEL 50 %  |  RCS INVENTORY 80 %' && qgd.t2 === qgd.t1, JSON.stringify([qgd.t1, qgd.t2]));
+  ck('QW16 pair: true is unchanged byte for byte (Pressurizer level | RCS inventory), with or without the spec argument',
+     qgd.t1 === 'Pressurizer level 50 %  |  RCS inventory 80 %' && qgd.t2 === qgd.t1, JSON.stringify([qgd.t1, qgd.t2]));
   /* THE GRADED SIDE (heatup step 11 review): the pair row reads the SUBCOOLING MARGIN INSTRUMENT the step's `moves` row grades (149 F pegged),
    * not the true 297 F, even with the channel set to physics; CONTROL: the same snapshot without the step prints the truth. */
   var qgh = await QG.page.evaluate(function () {
@@ -1040,7 +1040,7 @@ function ck(name, ok, detail) {
     RD.__dev.setSeries('subcool', on, 'ind'); return out;
   });
   ck('QW16 heatup step 10: the pair row reads the SUBCOOLING MARGIN instrument its moves row grades (149 \u00B0F pegged), not the true 297 \u00B0F',
-     /^AVG COOLANT TEMPERATURE 210\u00B0F {2}\| {2}SUBCOOLING MARGIN 149\u00B0F$/.test(qgh.row || '') && /SUBCOOLING MARGIN 297\u00B0F/.test(qgh.ctl || ''), JSON.stringify(qgh));
+     /^Coolant temp 210\u00B0F {2}\| {2}Subcooling 149\u00B0F$/.test(qgh.row || '') && /Subcooling 297\u00B0F/.test(qgh.ctl || ''), JSON.stringify(qgh));
   /* THE DIRECTION SPAN: a `moves`-graded series is read over that row's own window, any other over 60 plant-s. */
   var qgs = await QG.page.evaluate(function () {
     var lp = { accs: RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_lower_power'; })[0].steps[1].accs, pair: ['power', 'tavg'] };
@@ -1054,10 +1054,10 @@ function ck(name, ok, detail) {
     for (t = 0; t <= 650; t += 50) c = RD.CklPairRow(sn(t, 0, 290 - 2.778 * t / 600, 6.9 - 0.1034 * t / 600), 'g-tailc', P);
     return { pair: lp.pair, a: a, b: b, c: c };
   });
-  ck('QW16 pair direction over the graded window: lower power 2 reads AVG COOLANT TEMPERATURE "rising" beside its tick (not the last-30 s "falling")',
-     /AVG COOLANT TEMPERATURE \S+ rising$/.test(qgs.a || '') && /^REACTOR POWER \S+ falling/.test(qgs.a || ''), JSON.stringify([qgs.pair, qgs.a]));
-  ck('QW16 pair direction on a slow tail (SG PRESS -15 psi / 600 s at 600x): "falling" over the graded 600 s; the ungraded 60 s control reads "steady"',
-     /^SG PRESS \S+ \S+ falling/.test(qgs.b || '') && /^SG PRESS \S+ \S+ steady/.test(qgs.c || ''), JSON.stringify([qgs.b, qgs.c]));
+  ck('QW16 pair direction over the graded window: lower power 2 reads Coolant temp "rising" beside its tick (not the last-30 s "falling")',
+     /Coolant temp \S+ rising$/.test(qgs.a || '') && /^Reactor power \S+ falling/.test(qgs.a || ''), JSON.stringify([qgs.pair, qgs.a]));
+  ck('QW16 pair direction on a slow tail (Steam pressure -15 psi / 600 s at 600x): "falling" over the graded 600 s; the ungraded 60 s control reads "steady"',
+     /^Steam pressure \S+ \S+ falling/.test(qgs.b || '') && /^Steam pressure \S+ \S+ steady/.test(qgs.c || ''), JSON.stringify([qgs.b, qgs.c]));
   await qwJump(QG.page, 0);
   await QG.page.waitForTimeout(900);
   var qgc = await QG.page.evaluate(function () { return !!document.querySelector('#cklRun [data-ckl-pair]'); });
@@ -1102,8 +1102,8 @@ function ck(name, ok, detail) {
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
   var qorow = qot.rows.filter(function (t) { return /\u0394REF above \+5\.0 \u00B0F/.test(t); })[0] || '';
-  ck('QW16 raise power 2: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: LOAD was already raised"), never a plain tick',
-     qot.idx === 1 && qot.ot && /^(2[a-z])?\u21B3 /.test(qorow) && /Skipped: LOAD was already raised/.test(qorow) &&
+  ck('QW16 raise power 2: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: Load was already raised"), never a plain tick',
+     qot.idx === 1 && qot.ot && /^(2[a-z])?\u21B3 /.test(qorow) && /Skipped: Load was already raised/.test(qorow) &&
      !qot.rows.some(function (t) { return /^(2[a-z])?\u2713 .*\u0394REF above \+5\.0 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
   await QO.ctx.close();
 

@@ -39,11 +39,13 @@ var LOOK = {
   warp_status: 'RD.CklShort.warp = function () { return "Time warp: 1×."; };',
   warp_jumps: css('.ckl-chk-h,.ckl-warps{display:block}.ckl-warps>i{display:none}.ckl-short-warp{display:block}'),
   unit_parted: 'RD.CklShort.nb = String;',
+  goal_cut: css('.ckl-line .ckl-line-goal{-webkit-line-clamp:2!important}'),
+  tab_twice: css('.ckl-phone-open .ckl-line-tab{display:inline!important}'),
   number_twice: css('.ckl-phone .ckl-stepno{display:block!important}'),
   grey_faint: css('.ckl-do .ckl-do-done{color:#69757F!important}')
 };
 /* how far an injected look runs: the desktop card, then the phone form, then the phone's page; it stops after the first that must show it */
-var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, number_twice: 2, more_moves_page: 3 };
+var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, number_twice: 2, goal_cut: 2, tab_twice: 2, more_moves_page: 3 };
 (async function () {
   var b = await require('playwright')[process.env.RD_ENGINE || 'chromium'].launch({ headless: true, args: process.env.RD_ENGINE ? [] : ['--mute-audio'] });   // RD_ENGINE=webkit: by hand, CI has Chromium only
   async function ride(br) {
@@ -198,6 +200,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     for (var w of [393, 360]) {
       await p.evaluate(function (w) { var d = document.getElementById('ph') || document.createElement('div'); d.id = 'ph'; d.className = 'ckl-phone'; d.style.cssText = 'position:fixed;z-index:99999;left:0;top:0;padding:8px;box-sizing:border-box;width:' + w + 'px'; document.body.appendChild(d); d.appendChild(document.getElementById('cklRun')); }, w);
       if (w === 360) { var long = await p.evaluate(function () { var S = RD.CklShort, o = [], el = document.querySelector('#ph .ckl-line-act'), was = el.textContent; RD.MANUAL_PROCEDURES.pwr2.forEach(function (q) { q.steps.forEach(function (s, i) { if (S.is(s)) s.do.forEach(function (a) { [a.line || a.t].concat(a.t_1m ? a.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { el.textContent = S.nb(S.lineText(t).replace(/press Enter\b/g, 'press Enter or Set')); if (el.scrollHeight > el.clientHeight + 1 || el.clientHeight > 40) o.push(q.id + ' ' + (i + 1) + ': ' + t); }); }); }); }); el.textContent = was; return o; }); ck('360 px: every action of every short step fits the closed line, "or Set" included', !long.length, long); }
+      if (w === 360) { await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); var whole = await p.evaluate(function () { var o = [], g = document.querySelector('#ph .ckl-line-goal'), was = g.textContent; RD.MANUAL_PROCEDURES.pwr2.forEach(function (q) { q.steps.forEach(function (s, i) { g.textContent = s.text; if (!g.clientHeight || g.scrollHeight > g.clientHeight + 1) o.push(q.id + ' ' + (i + 1)); }); }); g.textContent = was; return o; }); ck('360 px: the open step shows the whole goal, in every step of every walkthrough', !whole.length, whole);
+        var tab = await p.evaluate(function () { var h = document.querySelector('#ph .ckl-tab'), e = document.querySelector('#ph .ckl-line-tab'); return [h && h.getClientRects().length, e && e.getClientRects().length]; }); ck('...and names the tab once, as the heading of its actions', tab[0] === 1 && tab[1] === 0, tab); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); }
       for (var k of [1, 5]) { await go(p, k); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(250); c = await card(p);
         ck(w + ' px, step ' + k + ': opened, "scroll for more" shows exactly when something is cut off', c.cut === c.cue && (k !== 5 || c.cut), [c.cut, c.cue]);
         ck('...the step number is said once, and the head above it takes 50 px or less', says(c.text, /\bstep \d of 5\b|\b\d\/5\b/gi) === 1 && c.lineTop - 8 <= 50, [c.lineTop, c.text.slice(0, 120)]);

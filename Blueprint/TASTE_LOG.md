@@ -18,6 +18,7 @@ when they disagree, his quote wins.
 
 | Date | Reacting to | His words (verbatim) | Taste it implies |
 |---|---|---|---|
+| 2026-12-25 | The thin grey lines on the card board between the parts of the plant that belong to different tabs, with a setting to turn them off | "The thin grey lines segmenting the containment, what are they for?" Then: "Remove those grey lines that segment the sections." | Withdraws the setting of the same day (the row on six tabs, below). A line that is no part of the plant has to be explained, so it goes. The dimming alone shows which parts a tab controls. |
 | 2026-12-25 | The card board's panel, which left out readings that also stand on the diagram | "We can have more than one gauge per item for example we could have one on the board and one near the control that references it." | A figure belongs beside the control that changes it, even when the plant shows it too; the two must always read the same. |
 | 2026-12-25 | The card board as the coming default | "In the settings leave an option to switch to the legacy diagram of 1.12" | Withdrawn the same day ("Should we skip keeping the legacy board?", then "Skip it"): no switch; the new board replaces the old one once approved. |
 | 2026-12-25 | The card board with every control in the panel | "I still want when hovering over a control to highlight the physical thing it's controlling." | Taking a control off the machine must not cut the tie between the two: the hand on the key, the light on the valve. |

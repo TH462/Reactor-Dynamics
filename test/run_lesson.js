@@ -21,7 +21,7 @@ ck('right: the second wait is 120 plant-seconds', Math.abs(A.at['hold!'].t - A.a
 ck('right: at 5x that wait takes 20 to 32 s of the player\'s time', (w => w > 20 && w < 32)(A.at['hold!'].wall - A.at.hold.wall), (A.at['hold!'].wall - A.at.hold.wall).toFixed(0) + ' s');
 ck('right: the clock is back at 1x when it is over', A.svc.timeAcceleration === 1, A.svc.timeAcceleration + 'x');
 ck('right: each wait says plant time and counts down', ['minute', 'hold'].every(k => { const m = A.lines.filter(x => x.step === k).map(x => /(\d):(\d\d) of plant time left/.exec(x.line)).filter(Boolean).map(x => +x[1] * 60 + +x[2]); return m.length > 10 && m.every((x, i) => !i || x < m[i - 1]) && m[m.length - 1] < 5; }), A.lines.filter(x => x.step === 'hold').slice(0, 2).map(x => x.line).join(' | '));
-ck('right: REACTOR POWER is under 1 % at one minute', has(A, /^One minute after shutdown REACTOR POWER read 0\.\d %/), A.lines.filter(x => /after shutdown REACTOR/.test(x.line)).map(x => x.line).join());
+ck('right: Reactor power is under 1 % at one minute', has(A, /^One minute after shutdown Reactor power read 0\.\d %/), A.lines.filter(x => /after shutdown Reactor/.test(x.line)).map(x => x.line).join());
 ck('right: the answer comes back to what the player expected, and the water did not cool', has(A, /^You expected cooler\. .* about the same\.$/) && /did not cool/.test(A.more.holdyes), A.lines.filter(x => /^You expected/.test(x.line)).map(x => x.line).join());
 ck('right: "about 3 %" is said because the plant has it', has(A, /about 3 % of full power now/), A.lines.filter(x => /full power now/.test(x.line)).map(x => x.line).join());
 ck('right: the list has a line for each finding', A.list.length === 11 && !A.list.some(x => /[{}]|undefined/.test(x)), A.list.length + ': ' + A.list.join(' / '));
@@ -72,7 +72,7 @@ const hintOf = s => typeof s.hint === 'function' ? s.hint({ msiv: true }) : s.hi
 const C = play('idle', right, { pace: 240, max: 6000 });
 ck('idle: the same steps, with no wait left for the first minute', C.steps.join() === ALL.replace('minute,', ''), C.steps.join());
 ck('idle: every question that can be answered gives a hint', DEF.steps.filter(s => s.hint).every(s => C.lines.some(x => x.step === s.id && x.line === hintOf(s))), DEF.steps.filter(s => s.hint && !C.lines.some(x => x.line === hintOf(s))).map(s => s.id).join());
-ck('idle: a late reader is not told "one minute"', !has(C, /^One minute after/) && has(C, /minutes after shutdown REACTOR POWER read 0\.0 %/), C.lines.filter(x => /after shutdown REACTOR/.test(x.line)).map(x => x.line).join());
+ck('idle: a late reader is not told "one minute"', !has(C, /^One minute after/) && has(C, /minutes after shutdown Reactor power read 0\.0 %/), C.lines.filter(x => /after shutdown Reactor/.test(x.line)).map(x => x.line).join());
 ck('idle: the decay heat line is the plant\'s own number then', C.lines.some(x => /Decay heat is (about [12] %|less than 1 %)/.test(x.line)), C.lines.filter(x => /full power now/.test(x.line)).map(x => 'T+' + x.t.toFixed(0) + ' ' + x.line).join());
 
 /* ---- 4 off the path */
@@ -93,7 +93,7 @@ ck('ROD MG TRIP: the lesson says the rods dropped, and the list has the number t
 const mgWait = off('ROD MG TRIP and no SCRAM', 'scram', a => { a.cmd({ action: 'trip_rod_mg' }); a.stop = 1; });
 ck('ROD MG TRIP and no SCRAM: the list says who dropped the rods', mgWait.list.some(x => /^You dropped the rods with ROD MG TRIP\. .* from 6\d\d steps to 0\./.test(x)) && !mgWait.list.some(x => /reactor down by itself|with SCRAM/.test(x)), mgWait.list.join(' / '));
 const shut = off('steam dump closed', 'valve', a => { a.cmd({ action: 'set_steam_dump', mode: 'closed' }); a.stop = 0; });
-ck('steam dump closed: says how to put it back', has(shut, /press AUTO on the STEAM DUMP card/), 'no line');
+ck('steam dump closed: says how to put it back', has(shut, /press AUTO under Steam dump on the Secondary tab/), 'no line');
 const shutRods = play('steam dump closed before the valve step', (id, phase, a) => { if (id === 'scram' && phase === 'yes' && !a.did) { a.did = 1; a.cmd({ action: 'set_steam_dump', mode: 'closed' }); } right(id, phase, a); }, { quiet: true });
 ck('steam dump closed early: the lesson takes the valve that is open, or lets the player go on', shutRods.end && shutRods.lines.some(x => x.step === 'valve' && /It read [1-9]\d* % when you clicked\. The atmospheric dump|Wait until one opens/.test(x.line)), shutRods.lines.filter(x => x.step === 'valve').map(x => x.line).join(' | '));
 /* the question is up, then the valve it is about shuts */
@@ -110,15 +110,15 @@ const pump = play('coolant pump stopped in the long wait', (id, phase, a) => {
   if (id === 'source' && phase === 'ask') { a.point('rcp'); pumpSaid = a.L.view().line; }
   right(id, phase, a);
 }, { quiet: true });
-ck('coolant pump stopped: says how to start it', has(pump, /press ON beside the pump/), 'no line');
+ck('coolant pump stopped: says how to start it', has(pump, /press ON under Reactor coolant pump/), 'no line');
 ck('coolant pump stopped: clicking it does not say it adds heat', (l => /stopped/.test(l) && !/does add/.test(l))(pumpSaid), pumpSaid);
 const load = off('LOAD to 80 on step 1', 'hot_leg', a => { a.cmd({ action: 'set_load_target', mwe: 80 }); });
-ck('LOAD to 80: says so once', load.lines.filter(x => /^You changed LOAD/.test(x.line)).length === 1, '');
+ck('LOAD to 80: says so once', load.lines.filter(x => /^You changed Load/.test(x.line)).length === 1, '');
 const open = off('steam dump held wide open', 'hold', a => { a.cmd({ action: 'set_steam_dump', mode: 'manual', pct: 60 }); });
 ck('dump held open: the lesson reports the fall and does not claim it held', has(open, /^You expected cooler and were right\./) && !has(open, /about the same/), open.lines.filter(x => /^You expected/.test(x.line)).map(x => x.line).join());
 const own = off('player sets 60x', 'hold', a => { a.L.playerSpeed(); a.svc.handleCommand({ action: 'set_speed', value: 60 }); a.stop = 1; a.sp = a.svc; a.after(1, () => { a.R.mid = a.svc.timeAcceleration; }); });
 ck('player sets 60x in a wait: the lesson leaves it alone, and the clock is 1x when the wait is over', own.mid === 60 && own.svc.timeAcceleration === 1 && own.at.source.t - own.at['hold!'].t < 60, own.mid + 'x, ' + own.svc.timeAcceleration + 'x, read for ' + (own.at.source.t - own.at['hold!'].t).toFixed(0) + ' plant-seconds');
-ck('player sets 60x: the line stops promising 5x', (i => i >= 0 && !own.lines.slice(i + 1).some(x => /5×/.test(x.line)) && own.lines.slice(i + 1).some(x => /^Watch AVG COOLANT TEMPERATURE for 2 plant-minutes/.test(x.line)))(own.lines.map(x => x.step === 'hold' && /5×/.test(x.line)).lastIndexOf(true)), own.lines.filter(x => x.step === 'hold').map(x => x.line).slice(0, 6).join(' | '));
+ck('player sets 60x: the line stops promising 5x', (i => i >= 0 && !own.lines.slice(i + 1).some(x => /5×/.test(x.line)) && own.lines.slice(i + 1).some(x => /^Watch Coolant temp for 2 plant-minutes/.test(x.line)))(own.lines.map(x => x.step === 'hold' && /5×/.test(x.line)).lastIndexOf(true)), own.lines.filter(x => x.step === 'hold').map(x => x.line).slice(0, 6).join(' | '));
 const slow = off('lesson may not set the clock', 'hot_leg', () => {}, { warp: false });
 ck('box unticked: no line says 5x and the clock stays at 1x', !has(slow, /5×/) && slow.lines.every(x => x.acc === 1), slow.lines.filter(x => /5×/.test(x.line)).map(x => x.line).join());
 const back = off('rewound to before the shutdown', 'valve', a => {
@@ -179,7 +179,7 @@ ck('refused: a short line, the plant\'s reason apart, kept on letting go of the 
   /* what is fed to the steam generator while step 11 stands */
   const N = o => { const L = {}; play('step 11, ' + o.n, (id, ph, a) => { if (o.wait && a.did && id === 'nocool' && ph === 'ask') return false; if (id === 'nocool' && ph === 'ask' && !a.did) { a.did = 1; if (o.do) o.do(a); if (o.wait) { a.after(o.wait, () => { a.L.clearAside(); L.more = a.L.view().more; L.r = a.L.r; a.L.choose('hours'); L.yes = a.L.view().line; }); return false; } L.more = a.L.view().more; L.r = a.L.r; } right(id, ph, a); if (id === 'nocool' && ph === 'ask' && !o.wait) L.yes = a.L.view().line; }, q); return L; };
   const n1 = N({ n: 'as the plant stands' }), n2 = N({ n: 'aux feed stopped by the player', do: a => a.cmd({ action: 'set_afw', active: false }), wait: 4 });
-  ck('step 11: both feeds read 0, the aux pump runs, and the text says that this is not happening and why FEED FLOW is 0', n1.r.feed < .01 && n1.r.afwPump && /^This is not happening now\. FEED FLOW reads 0, but the steam generator still holds/.test(n1.more) && /not happening now/.test(n1.yes), JSON.stringify([n1.more, n1.yes]));
+  ck('step 11: both feeds read 0, the aux pump runs, and the text says that this is not happening and why Feed flow is 0', n1.r.feed < .01 && n1.r.afwPump && /^This is not happening now\. Feed flow reads 0, but the steam generator still holds/.test(n1.more) && /not happening now/.test(n1.yes), JSON.stringify([n1.more, n1.yes]));
   ck('step 11: with the aux pump stopped it does not claim that, and says what to press', !n2.r.afwPump && /press AUTO/.test(n2.more) && !/not happening/.test(n2.more + n2.yes), JSON.stringify([n2.r.afwPump, n2.more, n2.yes]));
   ck('step 11: one sentence says why loop two running dry harms the fuel in loop one', /Nothing would take the heat from loop one\. Its water would boil away and leave the fuel dry\./.test(stepOf('nocool').moreYes), '');
   /* how much 3 % is: this plant's heat, from the engine's own rating */

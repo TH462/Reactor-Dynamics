@@ -75,7 +75,7 @@ export const WALKTHROUGH_STEPS = {
  "pwr_shutdown": [
   "Shut the reactor down.",
   "Set Load to 0, so the turbine takes no load the moment it next starts.",
-  "The fuel still makes heat. Send it to the steam dump. That is Mode 3, Hot Standby."
+  "The fuel still makes heat. Send it to the steam dump. The plant is then in Mode 3, Hot Standby."
  ],
  "pwr_cooldown": [
   "Add the boron a cold reactor needs before any cooling starts.",

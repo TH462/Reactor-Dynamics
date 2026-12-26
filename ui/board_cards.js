@@ -29,7 +29,9 @@
    * The measure is the type: the large layout needs a scale of 0.86 for 11 px (its bounds are at least 1249 by 720). A little play, so that no size sits on the edge. */
   var decided = false;
   function PH() { return RD.BoardPhone && RD.BoardPhone.active() ? RD.BoardPhone : null; }   // the same board on a phone: ui/board_phone_cards.js
-  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < (decided && small ? 0.88 : 0.86); }
+  /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
+  function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
+  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < play(); }
   function room() {
     var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = 720, pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
     return { pw: pw, spare: spare, down: Math.round(Math.max(0, Math.min(60, spare - 24))) };
@@ -51,7 +53,7 @@
 
   /* One name per reading, wherever it stands: 'long|short', the short one in a small window. */
   var NAME = {
-    imrr4fnxhlc: 'Hot leg', imrr4g29a7c: 'Cold leg', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
+    imrr4fnxhlc: 'Hot leg|Hot', imrr4g29a7c: 'Cold leg|Cold', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
     ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Pump pressure|Pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor|Gov.', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
     imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Intermediate range', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
@@ -77,10 +79,10 @@
 
   /* THE STEAM GENERATOR belongs to two systems (owner, 2026-12-25: "For the primary loop it highlights the u tubes and the secondary loop highlights the
    * rest"). Primary: the tubes and the divided bowl under them, the same water as the two legs. Secondary: the shell round them. Edges only, over
-   * the drawing: the water keeps its colour and its level. */
+   * the drawing, on the vessel's own lines (comp_steam_generator.js, in its units) and only while a hand or a tab is on that system: at rest they read as a second wall. */
   var STEAM_GEN = {
-    primary: 'M1003 501V463A43 43 0 0 1 1089 463V501H1099V513A53 49 0 0 1 994 513V501Z',
-    secondary: 'M986 302A60 50 0 0 1 1105 302V426L1099 445V497H1092V463A46 46 0 0 0 1000 463V497H993V445L986 426Z'
+    primary: 'M142.7 436V380.9A67.3 67.3 0 0 1 277.3 380.9V436H288V462A78 73 0 0 1 132 462V436Z',
+    secondary: 'M121 436V352L110 318V112A100 82 0 0 1 310 112V318L299 352V436H277.3V380.9A67.3 67.3 0 0 0 142.7 380.9V436Z'
   };
   /* THE REACTOR too (owner, 2026-12-25: "For the primary loop should we highlight the coolant in the reactor and for reactivity we highlight the control and fuel rods?").
    * Reactor: rods, drives, fuel and the core's glow. Primary: the water round them and the shell that holds it. In the drawing's own units; VES puts them on the board. */
@@ -93,7 +95,7 @@
    * under a label; 'box' = a number box right of its label; 'head' = a machine's name with its main reading; 'duo' = readings side by side. */
   var RODS = [['Control rods', ['imrpk4pjcpd'], 'head'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'big'], ['Speed', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs'], 'keys']],
     /* Boron at the top of the Reactor tab, not under SCRAM (owner, 2026-12-25: "Should boron be on the permanent card?  It's a slow maneuver."): set once, then a long wait. "Boron ppm" is always on the diagram */
-    BORON = [['Boron change', ['ims3wy5oym4'], 'head'], ['In the coolant', ['~ims2jva1ff5']], ['Target', ['imrpq29jo7t', 'imrqp6avzkw'], 'pair']],
+    BORON = [['Boron target', ['ims3wy5oym4'], 'head'], ['In the coolant', ['~ims2jva1ff5']], ['Target', ['imrpq29jo7t', 'imrqp6avzkw'], 'pair']],
     LOAD = [['Turbine load', ['imrppeh5hkb'], 'head'], ['Load', ['imro8rmka2y'], 'box']];
   /* always under SCRAM: [.., the machine each row belongs to]: each group headed by its name and the readings it changes, its keys under them */
   var PINNED = [['Control rods', ['~imrpk4pjcpd', '~imrzl4b7g9m', '~imro6qutiht', '~imro6rctcgm'], 'cap', 'Control rods'], ['', ['imrpk6qzjq8', 'imrpk79mwng'], 'hold', 'Control rods'], ['', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs', '~bdTrefDev', '~imro6qsncb9'], 'keys', 'Control rods'],
@@ -187,7 +189,7 @@
   function letters(e) {
     if (!on || !el || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !LETTER.hasOwnProperty(e.key.toLowerCase())) return; var t = e.target;
     if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) || (RD.PhoneView && RD.PhoneView.active())) return;
-    if ([].some.call(document.querySelectorAll('[role="dialog"], .mission-overlay, .manual-overlay, .modal-overlay, [id$="Overlay"]'), function (o) { return !o.hidden && o.getClientRects().length; })) return;   // a window over the board has the keys
+    if ([].some.call(document.querySelectorAll('[role="dialog"]:not(.bg-large), .mission-overlay, .manual-overlay, .modal-overlay, [id$="Overlay"]'), function (o) { return !o.hidden && o.getClientRects().length; })) return;   // a window over the board has the keys
     var k = LETTER[e.key.toLowerCase()]; show(open !== k ? k : before && before !== pinned ? before : null);   // the letter of the open tab: back to the one before it, so that S, S or P, P swaps between two
   }
   /* WHAT EACH CONTROL ACTS ON (owner, 2026-12-25: "when hovering over a control to highlight the physical thing it's controlling."): a machine or pipe by its id, or a piece
@@ -250,7 +252,7 @@
   function prepare(c, main) {
     on = which && main; open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (keepPin === undefined) before = last = null; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
     document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
-    listKeys(); if (!on) ['ccNeed', 'ccLinesRow'].forEach(function (i) { var e = which && document.getElementById(i); if (e) e.remove(); });   // the phone's board, or another plant's: nothing of this one stays
+    listKeys(); if (!on && which && document.getElementById('ccNeed')) document.getElementById('ccNeed').remove();   // the phone's board, or another plant's: nothing of this one stays
     if (on) { small = pick(); if (pinned && !offered()) pinned = null; size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
   }
 
@@ -315,7 +317,8 @@
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
     if (id === 'emergency') { var t = el.tiles[i]; if (!t) return null; var q = document.createComment(i); el.lend.push({ t: t, there: q, home: t.parentNode.insertBefore(document.createComment(i), t) }); return q; } t = tile(i); if (!t) return null; el.tiles[i] = t; homeOf[i] = id; t.classList.add('cc-tile');
-    var b = t.querySelector('button.bd-btn, button, input'), w = WHO[i]; if (/^(button|number)$/.test((by[i] || {}).kind || '') || /^bd(Vlv|RodMg|OneOverM|LoadRate|Adv(Sp|Auto|Man|Close)|MfwRestore)/.test(i)) { b = t.querySelector('input') || b; if (b && w) { var n = t.appendChild(mk('span', 'cc-name')); n.id = 'cc-name-' + i; n.hidden = true; b.setAttribute('aria-labelledby', n.id); el.said.push({ n: n, b: b, w: w.m + (w.l ? ', ' + w.l : b.tagName === 'INPUT' ? ', ' + ((t.querySelector('.bd-num-cap') || {}).textContent || 'setting').trim() : '') }); naming(el.said[el.said.length - 1]); } }
+    var b = t.querySelector('button.bd-btn, button, input'), w = WHO[i]; if (/^(button|number)$/.test((by[i] || {}).kind || '') || /^bd(Vlv|RodMg|OneOverM|LoadRate|Adv(Sp|Auto|Man|Close)|MfwRestore)/.test(i)) { b = t.querySelector('input') || b; if (b && w) { var n = t.appendChild(mk('span', 'cc-name')); n.id = 'cc-name-' + i; n.hidden = true; b.setAttribute('aria-labelledby', n.id); el.said.push({ n: n, b: b, w: w.m + (w.l && w.l !== w.m ? ', ' + w.l : b.tagName === 'INPUT' ? ', ' + ((t.querySelector('.bd-num-cap') || {}).textContent || 'setting').trim() : '') }); naming(el.said[el.said.length - 1]); } }
+    if (w) [].forEach.call(t.querySelectorAll('.bd-num-steps button'), function (u, j) { u.setAttribute('aria-label', w.m + (w.l && w.l !== w.m ? ', ' + w.l : '') + (j ? ', down' : ', up')); });
     return t;
   }
 
@@ -328,7 +331,7 @@
     by = {}; homeOf = {}; doc.items.forEach(function (i) { by[i.id] = i; if (i.kind === 'component') keep[i.id] = 1; });
     el = { stage: stage, tabs: {}, bodies: {}, lend: [], copies: [], said: [], tags: {}, tiles: {}, hue: {}, near: null };
     stage.classList.toggle('cc-left', LEFT); Object.keys(LAY.flip).forEach(function (i) { tile(i).classList.add('cc-flip'); });
-    [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small && a[0] !== 'ims3vqox0fc' ? 40 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
+    [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
       [].forEach.call(t.querySelectorAll('div, span'), function (e) { var min = small ? 19.4 : 13, f = parseFloat(e.style.fontSize); if (f && f < min) e.style.fontSize = min + 'px'; if (!e.children.length && /^[A-Z][A-Z .]{8,}$/.test(e.textContent)) { e.textContent = W; e.classList.add('cc-gname'); e.parentNode.classList.add('cc-ghead'); } });
@@ -428,13 +431,13 @@
     sv('path', { d: WALL, 'class': 'cc-bldg' }, g);
     /* under every machine: the wall, and what works inside it */
     var c = el.ctmt = sv('g', { 'class': 'cc-ctmt' }, g); sv('clipPath', { id: 'ccBldg' }, c).appendChild(sv('path', { d: WALL }));
-    lines(g); el.sump = sv('rect', { x: 505, y: LAY.floor, width: 965, height: 0, 'class': 'cc-sump', 'clip-path': 'url(#ccBldg)' }, c);
+    el.sump = sv('rect', { x: 505, y: LAY.floor, width: 965, height: 0, 'class': 'cc-sump', 'clip-path': 'url(#ccBldg)' }, c);
     sv('path', { d: 'M' + (mid - 100) + ' ' + ry + 'H' + (mid + 100) + DROPS.map(function (x) { return 'M' + (x - 4) + ' ' + (ry + 5) + 'L' + x + ' ' + ry + 'L' + (x + 4) + ' ' + (ry + 5); }).join(''), 'class': 'cc-ring' }, c);
     el.drops = sv('path', { 'clip-path': 'url(#ccBldg)', d: DROPS.map(function (x, i) { return 'M' + x + ' ' + (ry + 10 + i % 3 * 7) + 'V' + (LAY.floor - 6); }).join(''), 'class': 'cc-drops' }, c);
     el.fans = FANS.map(function (f) { var o = sv('g', { transform: 'translate(' + f + ')' }, c); sv('circle', { r: 9 }, o); return sv('path', { d: 'M0 0C-4 -3 -3 -8 0 -8C2 -6 2 -3 0 0C4 0 8 1 7 4C4 5 1 3 0 0C0 4 -3 8 -6 6C-6 3 -3 1 0 0' }, o); });
     ['cc-wash', 'cc-wall', 'cc-core'].forEach(function (n) { sv('path', { d: WALL, 'class': n }, c); });
-    el.stage.insertBefore(g, el.stage.firstChild); el.backs = g; setting();
-    var h = sv('svg', { 'class': 'cc-sg', width: 2400, height: 1600, 'aria-hidden': 'true' }, el.stage); el.sg = {}; el.shade = {}; var SG = 'translate(' + (LAY.at.steamGenerator.x - 960) + ' ' + (LAY.at.steamGenerator.y - 245) + ')'; Object.keys(STEAM_GEN).forEach(function (k) { el.sg[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-half cc-g-' + k }, h); el.shade[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-shade' }, h); });
+    el.stage.insertBefore(g, el.stage.firstChild); el.backs = g;
+    var h = sv('svg', { 'class': 'cc-sg', width: 2400, height: 1600, 'aria-hidden': 'true' }, el.stage); el.sg = {}; el.shade = {}; var SG = 'matrix(0.6056 0 0 0.6056 ' + (LAY.at.steamGenerator.x + 0.616 - 69 * 0.6056) + ' ' + (LAY.at.steamGenerator.y - 20 * 0.6056) + ')'; Object.keys(STEAM_GEN).forEach(function (k) { el.sg[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'vector-effect': 'non-scaling-stroke', 'class': 'cc-half cc-quiet cc-g-' + k }, h); el.shade[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-shade' }, h); });
     var V = LAY.at.reactorVessel, M = 'matrix(' + [VES[0], 0, 0, VES[0], V.x + VES[1], V.y + VES[2]] + ')'; el.rv = {}; Object.keys(VESSEL).forEach(function (k) { el.rv[k] = sv('path', { d: VESSEL[k], transform: M, 'vector-effect': 'non-scaling-stroke', 'class': 'cc-half cc-quiet cc-g-' + k }, h); });
   }
   /* ---- WITH A SYSTEM OPEN THE REST STEPS BACK (owner, 2026-12-25: "Dim the sections that are not being controlled when a control card is open.") ----
@@ -558,16 +561,16 @@
     el.stage.appendChild(g);
   }
   /* With nothing chosen the panel rests on the Reactor tab and nothing is dimmed */
-  function show(k, m) { if (k && k === pinned) { mark = m || null; fill(true); return; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; page = k || (pinned === 'reactor' ? 'primary' : 'reactor'); mark = m || null; fill(); }
+  function show(k, m) { if (k && k === pinned) { mark = m || null; fill(true); return; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || (pinned === 'reactor' ? 'primary' : 'reactor'); mark = m || null; fill(); }
   function fill(again) {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(el.stage.querySelectorAll('.bd-pop'), function (p) { p.remove(); });
-    el.panel.className = 'cc-panel ' + loop(page) + (open ? ' on' : '') + (PH() ? ' cp' : ''); link(null); acts([]); hint(null);
+    el.panel.className = 'cc-panel ' + loop(page) + (open ? ' on' : '') + (PH() ? ' bp' : ''); link(null); acts([]); hint(null);
     [].forEach.call(el.stage.querySelectorAll('.cc-sec, .cc-pin [data-sec]'), function (x) { x.classList.toggle('cc-mark', !!mark && (x.getAttribute('data-sec') === mark || (WITH[mark] || []).indexOf(x.getAttribute('data-sec')) >= 0)); });
     Object.keys(TABS).forEach(function (i) { var sel = i === page; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open || i === pinned); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); el.tabs[i].tabIndex = sel ? 0 : -1; if (sel) el.slot.setAttribute('aria-labelledby', el.tabs[i].id); });
     if (mark) [].concat([].slice.call(el.bodies[again ? pinned : page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
     el.slot.appendChild(el.bodies[page]); if (pinned) el.slot2.appendChild(el.bodies[pinned]); lend(shown('emergency'));
-    if (el.pinKey) { el.pinKey.hidden = !open; if (open) { var pt = el.tabs[open]; el.pinKey.title = 'Keep ' + TABS[open] + ' open beside another tab. The plant is drawn smaller while two are open.'; el.pinKey.setAttribute('aria-label', 'Keep ' + TABS[open] + ' open beside another tab'); at(el.pinKey, pt.offsetLeft + pt.offsetWidth - 21, pt.offsetTop + 2); } }
+    if (el.pinKey) { el.pinKey.hidden = !open; if (open) { el.pinKey.title = 'Keep ' + TABS[open] + ' open beside another tab. The plant is drawn smaller while two are open.'; el.pinKey.setAttribute('aria-label', 'Keep ' + TABS[open] + ' open beside another tab'); } }
     if (again && !mark) { el.panel2.classList.remove('cc-flash'); void el.panel2.offsetWidth; el.panel2.classList.add('cc-flash'); }
     var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
   }
@@ -643,21 +646,6 @@
     el.need.appendChild(mk('h3', '', 'Needs attention'));
     todo.slice(0, max).forEach(function (x) { var b = mk('button', 'cc-todo cc-c-' + x.c); b.type = 'button'; b.appendChild(mk('b', '', x.t)); b.appendChild(mk('span', '', TABS[x.k])); b.addEventListener('click', function () { show(x.k, x.m); }); ['mouseenter', 'focus'].forEach(function (v) { b.addEventListener(v, function () { near(x.k); }); }); ['mouseleave', 'blur'].forEach(function (v) { b.addEventListener(v, function () { near(null); }); }); el.need.appendChild(b); });
     if (todo.length > max) el.need.appendChild(mk('p', '', 'And ' + (todo.length - max) + ' more in the alarm list.'));
-  }
-  /* SECTION OUTLINES (owner, 2026-12-25: "Let's keep them but put an option in the settings to turn them off."): five straight lines, each from wall to wall or to the edge. The building
-   * is the only curve and it closes the rest. Under everything, one quiet colour. */
-  var KEY = 'rd_board_outlines';
-  function lined() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
-  function lines(g) {
-    var R = 1435, F = LAY.floor, C = LAY.o.cuts, W = LAY.o.wall[1]; el.lines = sv('g', { 'class': 'cc-lines' }, g);
-    sv('path', { 'clip-path': 'url(#ccBldg)', d: 'M' + C[0] + ' 190V' + F + 'M' + C[0] + ' 657H' + (W + 5) + 'M' + C[1] + ' 190V548H' + (W + 5) }, el.lines); sv('path', { d: 'M' + (W + 4) + ' 626H' + R + 'M' + C[2] + (small ? ' 234V' : ' 204V') + C[3] + 'H' + R }, el.lines);
-    outline(lined());
-  }
-  function outline(v) { el.lines.style.display = v ? '' : 'none'; if (el.seg) [].forEach.call(el.seg.children, function (b) { var me = (b.getAttribute('data-lines') === '1') === v; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me ? 'true' : 'false'); }); }
-  function setting() {
-    var u = document.getElementById('unitsSeg'), old = document.getElementById('ccLinesRow'); if (old) old.remove(); if (!u) return; var row = mk('div', 'set-row'); row.id = 'ccLinesRow'; row.setAttribute('data-scanner-hint', 'Section outlines: thin lines on the plant diagram between the parts that belong to different control tabs.'); row.appendChild(mk('span', 'k', 'Section outlines'));
-    el.seg = row.appendChild(mk('div', 'seg')); [['1', 'On'], ['0', 'Off']].forEach(function (a) { var b = el.seg.appendChild(mk('button', '', a[1])); b.type = 'button'; b.setAttribute('data-lines', a[0]); b.addEventListener('click', function () { try { localStorage.setItem(KEY, a[0]); } catch (e) { /* private mode */ } outline(a[0] === '1'); }); });
-    u.parentNode.parentNode.insertBefore(row, u.parentNode.nextSibling); outline(lined());
   }
   RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = (open); rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

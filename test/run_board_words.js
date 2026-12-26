@@ -1,0 +1,54 @@
+/* run_board_words.js — the texts outside the walkthroughs name controls as the new board prints them (test/board_names.js reads the names out of ui/board_cards.js).
+ * Static. Manual ch1 to ch8, the quick tour, Help and the free-play panel, the accident starts, the walkthrough messages, the scanner and the chart marks.
+ * 1 no name or card of the old board;  2 a manual, tour or help "X tab" is a tab of the board, of the side panel or of the menu;
+ * 3 "under X on the Y tab": X is a heading of that tab;  4 "under **X**" is a heading, "beside **X**" a name;  5 a chart mark is a name of the board. Each is run again on a broken copy and must red. */
+'use strict';
+var fs = require('fs'), path = require('path'), R = path.join(__dirname, '..'), B = require('./board_names.js'), pass = 0, fail = 0;
+var rd = function (f) { return fs.readFileSync(path.join(R, f), 'utf8'); };
+function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note && !ok ? '\n        ' + note : '')); }
+var KEY = {}; Object.keys(B.tabKey).forEach(function (k) { KEY[B.tabKey[k]] = k; });
+var HEADS = [].concat.apply(['Time Warp', 'Inject Failure', 'Cold Shutdown', 'Coolant pump', 'Control rods', 'Boron target', 'Load', 'Checks'], Object.keys(B.heads).map(function (k) { return B.heads[k]; }));
+/* tabs that are not the board's: the side panel's and the tour's own words */
+var SIDE = /^(Indications|Failure|Instructor|Alarms|Walkthroughs|the|a|A|The|this|its|own|other|each|Each|that|same)$/;
+var OLD = B.OLD.concat(['CONTROL ROD POSITION', 'SHUTDOWN ROD POSITION', 'BORON CHEM', 'BORON STATUS', 'HTR PWR', 'INJ FLOW', 'SEAL INJ', 'NUC INSTR', 'AFW FLOW', 'CONDENSER COOLING', 'WATER TEMP', 'DISCG', 'CHARGING', 'CTMT', 'under SHUTDOWN', 'under CONTROL']);
+var OLDRE = new RegExp('(?<![A-Za-z-])(' + OLD.join('|') + ')(?![A-Za-z])'), CARD = /\b(on|under|beside) the [^.,;]{1,40}\bcard\b|\b(tile|tiles)\b|\bon the drawing\b/;
+/* words of an alarm, of a status, or of the trip list keep their capitals */
+var KEEP = /NO AUTOMATIC ROD CONTROL ON THIS PLANT|PR HIGH \(LOW SETPT\)|NO CHARGING|LOSS OF [A-Z ]+|TRIP BLOCKS|REACTOR TRIP|PRESSURIZER PRESSURE LOW|CONTAINMENT PRESSURE HIGH/g;
+/* the string literals of a script, comments, control-label lists and mechanism fields left out */
+function lits(src) { return (src.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|hl: \[[^\]]*\]|\b(?:r|id|p|ch|action|sel|channel_id|group_id): '[^']*'/gm, ' ').match(/'(?:[^'\\\n]|\\.)*'/g) || []).map(function (q) { return q.slice(1, -1); }).filter(function (q) { return / |^[A-Z]{4,}$/.test(q) && !/^[A-Z_0-9]+$/.test(q); }); }
+function read() { var T = {}; fs.readdirSync(path.join(R, 'Manuals')).forEach(function (f) { if (/^ch\d/.test(f)) T[f] = rd('Manuals/' + f).split('\n'); });
+  fs.readdirSync(path.join(R, 'scenarios')).forEach(function (f) { if (/^start_.*\.js$|^lesson_shut_down\.js$|^pwr_instructor_rules/.test(f)) T[f] = lits(rd('scenarios/' + f)); });
+  var app = rd('ui/app.js'), cut = function (a, b) { var i = app.indexOf(a); if (i < 0) throw new Error('app.js has no ' + a); return app.slice(i, app.indexOf(b, i)); };
+  T.tour = lits(cut('var TOUR_STEPS = [', 'function tourSteps')); T.idle = lits(cut('var IDLE_INSTR_HTML', 'var IDLE_INSTR_SIMPLE_HTML'));
+  var sh = rd('ui/shell.html'), i = sh.indexOf('id="helpOverlay"'); T.help = sh.slice(i, sh.indexOf('id="helpTourBtn"', i)).split('\n');
+  T.scanner = lits(rd('ui/diagram/board/pwr_board_inspect.js'));
+  T.marks = (rd('ui/event_stream.js').split('var ACTS = {')[1].split('\n  };')[0].match(/\['[^']+'|'(?:Shutdown|Control) rods'/g) || []).map(function (m) { return m.replace(/^\[?'|'$/g, ''); });
+  return T; }
+var plain = function (t) { return t.replace(/<\/?b>|\*\*/g, ''); };
+var MARK = { SCRAM: 1, 'ROD MG': 1, 'TRIP BLOCKS': 1, 'Coolant pump': 1, 'Auxiliary feed valve': 1, 'Accumulator valve': 1, 'Steam to air opens at': 1 };
+function find(T) { var b = []; Object.keys(T).forEach(function (f) { T[f].forEach(function (raw, n) { var t = plain(raw).replace(KEEP, ''), at = f + ' ' + (n + 1) + ': ', m, re;
+    if (f === 'marks') { if (!MARK[raw] && B.names.indexOf(raw) < 0) b.push(at + 'mark "' + raw + '" is no name of the board'); return; }
+    if ((m = OLDRE.exec(t))) b.push(at + 'names "' + m[1] + '" of the old board: ' + t.slice(0, 160)); if (CARD.test(t)) b.push(at + 'names a card, a tile or the drawing: ' + t.slice(0, 160));
+    re = /\b([A-Za-z]+) tab\b/g; while ((m = re.exec(t))) if (/^[A-Z]/.test(m[1]) && !KEY[m[1]] && !SIDE.test(m[1])) b.push(at + 'names a tab "' + m[1] + '": ' + t.slice(0, 160));
+    re = /\bunder ([A-Z][^.,;:|]*?) on the ([A-Z][a-z]+) tab/g; while ((m = re.exec(t))) if (KEY[m[2]] && !(m[2] === 'Emergency' || m[1].split(' and ').every(function (h) { return B.heads[KEY[m[2]]].concat(m[2] === 'Reactor' ? ['Boron target'] : []).indexOf(h.trim()) >= 0; }))) b.push(at + '"' + m[1] + '" is no heading of the ' + m[2] + ' tab');
+    re = /\b(?:[Uu]nder|at) \*\*([A-Z][a-z][^*]*)\*\*/g; while ((m = re.exec(raw))) if (HEADS.indexOf(m[1]) < 0 && B.names.indexOf(m[1]) < 0) b.push(at + 'has no heading "' + m[1] + '"');
+    re = /\bbeside \*\*([A-Z][a-z][^*]*)\*\*/g; while ((m = re.exec(raw))) if (HEADS.indexOf(m[1]) < 0 && B.names.indexOf(m[1]) < 0) b.push(at + 'has no name "' + m[1] + '"');
+    if (/^start_|^pwr_/.test(f)) { re = /\b(?:[Pp]ress [A-Z]+ (?:under|beside|at)|in) ([A-Z][a-z]+(?: (?:[a-z]+|\(RHR\)))*)(?=[.,]|$| and press)/g; while ((m = re.exec(t))) if (!HEADS.concat(B.names).some(function (h) { return m[1].indexOf(h) === 0; })) b.push(at + 'has no control "' + m[1] + '"'); }
+  }); }); return b; }
+var T0 = read(), bad = find(T0);
+ck('every place is read', ['ch2_board_reactor.md', 'tour', 'idle', 'help', 'scanner', 'marks', 'start_tmi2.js', 'pwr_instructor_rules.js'].every(function (k) { return T0[k] && T0[k].length > 3; }), JSON.stringify(Object.keys(T0).map(function (k) { return k + ' ' + T0[k].length; })));
+ck('every control and card they name is one the new board prints', !bad.length, bad.length + '\n        ' + bad.slice(0, 60).join('\n        '));
+function red(name, f, from, to, want) { var T = JSON.parse(JSON.stringify(T0)), hit = 0; T[f] = T[f].map(function (l) { if (!hit && l.indexOf(from) >= 0) { hit = 1; return l.replace(from, to); } return l; }); ck('   red when broken: ' + name, hit && find(T).some(function (x) { return x.indexOf(want) >= 0; }), hit ? '' : f + ' has no "' + from + '"'); }
+red('a manual reading under its old name', 'ch3_board_steam.md', '**Feed flow**', '**FEED FLOW**', 'names "FEED FLOW"');
+red('a manual card', 'ch5_running.md', 'under **Main feed**', 'on the **Main feed** card', 'names a card');
+red('a manual tab the board does not have', 'ch2_board_reactor.md', 'on the Primary tab', 'on the Pressurizer tab', 'names a tab "Pressurizer"');
+red('a manual heading on the wrong tab', 'ch5_running.md', 'under **Letdown** on the Inventory tab', 'under **Letdown** on the Primary tab', 'is no heading of the Primary tab');
+red('a manual heading the board does not have', 'ch4_how_it_works.md', 'under **Safety injection**', 'under **Emergency cooling**', 'has no heading "Emergency cooling"');
+red('a tour reading under its old name', 'tour', '<b>Subcooling</b>', '<b>SUBCOOLING MARGIN</b>', 'names "SUBCOOLING MARGIN"');
+red('a help tile', 'help', 'The six readings', 'The six tiles', 'names a card, a tile');
+red('an accident start with an old card', 'start_tmi2.js', 'press STOP under Safety injection', 'press STOP on the ECCS card', 'names');
+red('an accident start with a control the board does not have', 'start_sbloca.js', 'in Dump setting', 'in Dump target', 'has no control "Dump target');
+red('a scanner text with an old box', 'scanner', 'the Dump setting box', 'the DUMP SETPOINT box', 'names "DUMP SETPOINT"');
+red('a chart mark the board does not print', 'marks', 'Main feed', 'Feed station', 'mark "Feed station"');
+var kn = B.names; B.names = kn.filter(function (n) { return n !== 'Block valve'; }); ck('   red when broken: a name the board drops', find(T0).some(function (x) { return x.indexOf('Block valve') >= 0; })); B.names = kn;
+console.log('\n' + pass + ' passed  ' + fail + ' failed'); process.exit(fail ? 1 : 0);

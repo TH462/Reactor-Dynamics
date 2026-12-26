@@ -366,8 +366,8 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   }
   var withA = ride(true), noA = ride(false), LT = RD.FREE_PLAY_STARTS.three_mile_island.list;
   var vD = RD.startVerdict(LT, { fuel_damaged: true, letdown_flow_actual: 1 }, {}, [19]) || '';
-  ck('block valve and ECCS START at 1 h 40 min save the fuel with the AFW opened at 8 min and not without it, and the damaged verdict and the end line both name the AFW',
-     withA === null && noA !== null && /AFW at 8 min, block valve and ECCS START by 1 h 40 min/.test(vD) && /AFW at 8 min, block valve and ECCS START by 1 h 40 min/.test(LT.end),
+  ck('block valve and ECCS START at 1 h 40 min save the fuel with the AFW opened at 8 min and not without it, and the damaged verdict and the end line both name the auxiliary feed',
+     withA === null && noA !== null && /Auxiliary feed at 8 min, block valve shut and safety injection started by 1 h 40 min/.test(vD) && /Auxiliary feed at 8 min, block valve shut and safety injection started by 1 h 40 min/.test(LT.end),
      'AFW 8 min: ' + (withA === null ? 'never damaged' : 'damaged ' + withA / 60 + ' min') + '; no AFW: ' + (noA === null ? 'never damaged' : 'damaged ' + noA / 60 + ' min'));
 })();
 

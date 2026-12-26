@@ -136,6 +136,8 @@
   function fitColumns(app, r, b) {
     if (app.classList.contains('sim-hidden')) return;   // ⛶ — no column to give it to
     if (manual.simW != null) return;                    // operator dragged it; hands off
+    var kept = RD.BoardPanels && RD.BoardPanels.width();   // the card board's panels open again as they were, not at another balance of board and column
+    if (kept) { app.style.setProperty('--simcol-w', kept + 'px'); return; }
     var sim = Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, cssPx(app, '--simcol-w', SIMCOL_BASE)));
     var slack = r.width - r.height * (b.w / b.h);
     var want = Math.round(Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, sim + slack)));
@@ -195,6 +197,7 @@
   }
 
   function beginDrag(e, app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     e.preventDefault();
     var el = axis === 'v' ? splitV : splitH;
     el.classList.add('bd-dragging');
@@ -261,6 +264,7 @@
    * obvious. Clearing the manual value also hands the axis back to fitColumns, which is the
    * state the board shipped in, not merely a remembered size. */
   function resetSplit(app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     if (axis === 'v') { delete manual.simW; app.style.removeProperty('--simcol-w'); }
     else { delete manual.bottomH; app.style.removeProperty('--bottomrow-h'); }
     saveManual();
@@ -328,7 +332,7 @@
       if (!tiles[r[0]]) return;
       var g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'polyline'), c = document.createElementNS(NS, 'circle'), e = r[3][r[3].length - 1];
       g.setAttribute('data-of', r[0]); g.setAttribute('data-on', r[1]); if (r[2]) g.setAttribute('data-on-role', r[2]);
-      l.setAttribute('points', r[3].map(function (p) { return p.join(','); }).join(' '));
+      l.setAttribute('points', window.StdPipe.pointsAttr(r[3]));
       c.setAttribute('cx', e[0]); c.setAttribute('cy', e[1]);
       g.appendChild(l); g.appendChild(c); leadSvg.appendChild(g);
     });
@@ -2198,6 +2202,7 @@
     // Programmatic momentary rod drive (keyboard ↑/↓) — delegates to the plant driver's
     // tap-or-hold machine so speed (S/M/F), tap-vs-hold and the pressed cue all match a click.
     driveRod: function (group, direction, down) { var d = driver(); return !!(d && d.driveRod && d.driveRod(group, direction, down)); },
+    layout: layout,   // the phone gives the plant another size inside the same board (ui/board_phone_cards.js)
     refreshLayout: function () { layout(); if (scanPorts()) buildPipes(); },
     rescanPorts: function () { if (scanPorts()) buildPipes(); },
     ports: function () { return ports; },

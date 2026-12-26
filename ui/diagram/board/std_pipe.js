@@ -973,7 +973,17 @@
       return [p[0] + (n1[0] + n2[0]) / m * o, p[1] + (n1[1] + n2[1]) / m * o];
     });
   }
-  function str(pts) { return pts.map(function (p) { return p[0].toFixed(2) + ',' + p[1].toFixed(2); }).join(' '); }
+  /* EVERY `points` ON THE BOARD GOES THROUGH HERE: A STRAIGHT LINE IS WRITTEN WITH ITS MIDDLE POINT TOO (owner, 2026-12-26, Safari 27.2:
+   * "I am getting a lot of strobing /flashing on most of the pipes. seems to go away when time warping. comes back at 1x."). WebKit
+   * strokes a polyline of exactly two points by a short cut that can lose the stroke's own colour when only part of the page is
+   * redrawn: the pipe's water then shows the steel's or the sheen's gray for a frame or more. MEASURED, WebKit 26.5, 1863x998, real
+   * frames at 25 a second: 45 to 60 of 100 frames gray at 1x, 0 with a third point, 0 in Chromium. The page's own colours never
+   * changed. A still board in Chromium differs by at most 15 steps of 255, on 2,484 edge pixels. Gate: verify_pipe_flicker.js. */
+  function pointsAttr(pts, dp) {
+    var q = pts.length === 2 ? [pts[0], [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2], pts[1]] : pts;
+    return q.map(function (p) { return dp == null ? p[0] + ',' + p[1] : p[0].toFixed(dp) + ',' + p[1].toFixed(dp); }).join(' ');
+  }
+  function str(pts) { return pointsAttr(pts, 2); }
   function put(el, k, val) { val = String(val); if (el['__' + k] !== val) { el['__' + k] = val; el.setAttribute(k, val); } }
   function svgEl(tag, parent) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); e.setAttribute('fill', 'none'); parent.appendChild(e); return e; }
 
@@ -1012,11 +1022,12 @@
     var n = 0, still0 = (parseFloat(el.getAttribute('data-dash-dir')) < 0 ? 100 : -100) * (parseFloat(el.getAttribute('data-dash-w')) || 0);
     // the line laid in a slow wave, fixed to world position like the marks, so a wisp curls along it and crosses a joint whole
     function wavePts(pts, rw, at, side) {
-      var out = [], s = at, i, q, sd = side || sideOf(pts);
+      var out = [], s0 = at, s = at, i, q, sd = side || sideOf(pts);
       function put1(p, nx, ny) { var o = sd * (rw.o + rw.wave[0] * Math.sin((s + still0) / rw.wave[1] * 2 * Math.PI + rw.wave[2])); out.push([p[0] + nx * o, p[1] + ny * o]); }
       for (i = 1; i < pts.length; i++) {
         var a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.max(1, Math.round(l / 5)), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
-        for (q = i > 1 ? 1 : 0; q <= m; q++) { put1([a[0] + (b[0] - a[0]) * q / m, a[1] + (b[1] - a[1]) * q / m], nx, ny); if (q < m) s += l / m; }
+        for (q = i > 1 ? 1 : 0; q <= m; q++) { s = s0 + l * q / m; put1([a[0] + (b[0] - a[0]) * q / m, a[1] + (b[1] - a[1]) * q / m], nx, ny); }   // s: the point's own place along the line (it ran one step late after every point)
+        s0 += l;
       }
       return out;
     }
@@ -1090,7 +1101,7 @@
     for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     var shift = j.atEnd ? j.len + (gap || 0) : -len - (gap || 0);
     function at(P, t) { var off = (back ? 1 : -1) * P * t + shift; return ((((back ? off : -off) / P) % 1 + 1) % 1).toFixed(6); }
-    el.setAttribute('points', pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '));
+    el.setAttribute('points', pointsAttr(pts));
     el.setAttribute('data-dash-t', at(DASH_PERIOD, j.t));
     el.setAttribute('data-dash-w', at(100, j.w || 0));
     el.setAttribute('data-dash-side', String((j.side || 0) * (mirrored ? -1 : 1)));
@@ -1122,14 +1133,18 @@
   // offset / d, width / d, colour, opacity, offset / wall: the lit edge of the steel, the shade low in the water, the light high in it
   var SHEEN = [[-0.5, 0, '#c4d3dc', 0.9, -0.62], [0.33, 0.34, '#060a0e', 0.26], [-0.25, 0.17, '#ffffff', 0.34]];
   /* A pipe's corners as bends with a proper radius (centre line): the same polyline, each corner replaced by the points of an arc,
-   * so everything that follows the line (marks, settled layers, joints) follows the bend. */
-  function bend(pts, d) {
+   * so everything that follows the line (marks, settled layers, joints) follows the bend. `keep`: how much of a run's first and last
+   * stretch stays straight, for the flange on it. */
+  function bend(pts, d, keep) {
+    if (keep == null) keep = 4;
+    pts = plumb(pts);
     var R = Math.max(8, d * 1.2), out = [pts[0]], weld = [], hw = d * 0.7 + 0.5;
     function unit(a, b) { var x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l, l]; }
     for (var i = 1; i < pts.length - 1; i++) {
       var p = pts[i], u = unit(pts[i - 1], p), v = unit(p, pts[i + 1]), th = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
       if (th < 0.05) { out.push(p); continue; }
-      var room = Math.min(u[2] * (i === 1 ? 1 : 0.5) - (i === 1 ? 4 : 0), v[2] * (i === pts.length - 2 ? 1 : 0.5) - (i === pts.length - 2 ? 4 : 0));
+      var room = Math.min(u[2] * (i === 1 ? 1 : 0.5) - (i === 1 ? keep : 0), v[2] * (i === pts.length - 2 ? 1 : 0.5) - (i === pts.length - 2 ? keep : 0));
+      if (room < 0.5) { out.push(p); continue; }   // no room to bend: a square corner, never an arc run backwards
       var t = Math.min(R * Math.tan(th / 2), room), r = t / Math.tan(th / 2), s = u[0] * v[1] - u[1] * v[0] < 0 ? -1 : 1, n = Math.max(2, Math.ceil(th / 0.26));
       var a = [p[0] - u[0] * t, p[1] - u[1] * t], c = [a[0] - u[1] * r * s, a[1] + u[0] * r * s];
       for (var k = 0; k <= n; k++) { var f = s * th * k / n, x = a[0] - c[0], y = a[1] - c[1]; out.push([c[0] + x * Math.cos(f) - y * Math.sin(f), c[1] + x * Math.sin(f) + y * Math.cos(f)]); }
@@ -1141,13 +1156,21 @@
     out.weld = weld;
     return out;
   }
+  /* A corner lies on its end's own line, and none lies on the end itself: a port stands on a whole px, the corner was worked out to a part of one,
+   * and the run between them sloped by that part, or doubled back over it. */
+  function plumb(pts) {
+    if (pts.length < 3) return pts;
+    var q = pts.map(function (p) { return [p[0], p[1]]; }), n = q.length - 1;
+    [[0, 1], [n, n - 1]].forEach(function (e) { var a = q[e[0]], w = q[e[1]], x = Math.abs(w[0] - a[0]), y = Math.abs(w[1] - a[1]); if (x < 1 && y >= 1) w[0] = a[0]; else if (y < 1 && x >= 1) w[1] = a[1]; });
+    return q.filter(function (p, i) { return !i || i === n || (Math.hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) >= 1.5 && Math.hypot(p[0] - q[n][0], p[1] - q[n][1]) >= 1.5); });
+  }
   /* the line moved o px off the centre, minus = the side the light is on (above, or left of a riser). Through a bend that swaps the
    * sides it crosses over, as a reflection on a bent pipe does. */
-  function lit(pts, o, split) {
+  function lit(pts, o, split, mirror) {   // mirror: drawn in a picture that is turned left to right, where the light must still come from the left
     var n = pts.length, seg = [], i;
-    for (i = 1; i < n; i++) { var x = pts[i][0] - pts[i - 1][0], y = pts[i][1] - pts[i - 1][1], l = Math.hypot(x, y) || 1, nx = -y / l, ny = x / l; seg.push({ n: [nx, ny], l: l, s: nx * 0.45 + ny * 0.9 > 0 ? 1 : -1 }); }
+    for (i = 1; i < n; i++) { var x = pts[i][0] - pts[i - 1][0], y = pts[i][1] - pts[i - 1][1], l = Math.hypot(x, y) || 1, nx = -y / l, ny = x / l; seg.push({ n: [nx, ny], l: l, s: nx * (mirror ? -0.45 : 0.45) + ny * 0.9 > 0 ? 1 : -1 }); }
     // straight runs keep their own side; the short chords of a bend pass from one to the other
-    var long = seg.map(function (q) { return q.l > 5 || n === 2; }), sg = seg.map(function (q, k) {
+    var long = seg.map(function (q, k) { return q.l > 5 || n === 2 || ((k === 0 || k === n - 2) && Math.min(Math.abs(q.n[0]), Math.abs(q.n[1])) < 0.001); }), sg = seg.map(function (q, k) {
       if (long[k]) return q.s;
       var a = k, b = k; while (a >= 0 && !long[a]) a--; while (b < seg.length && !long[b]) b++;
       if (a < 0 || b >= seg.length) return a < 0 ? (b < seg.length ? seg[b].s : q.s) : seg[a].s;
@@ -1157,6 +1180,8 @@
     pts.forEach(function (p, k) {
       var A = seg[Math.max(0, k - 1)], B = seg[Math.min(seg.length - 1, k)], sa = sg[Math.max(0, k - 1)], sb = sg[Math.min(sg.length - 1, k)];
       if (split && Math.abs(sa) < 1 && Math.abs(sb) < 1) { if (out[out.length - 1].length) out.push([]); return; }
+      /* a square corner that takes the light to the other side: one run ends there and the next begins, or it would cross the pipe on the slant all the way along */
+      if (sa !== sb && Math.abs(sa) === 1 && Math.abs(sb) === 1) { out[out.length - 1].push([p[0] + A.n[0] * o * sa, p[1] + A.n[1] * o * sa]); out.push([[p[0] + B.n[0] * o * sb, p[1] + B.n[1] * o * sb]]); return; }
       if (split && sa !== sb) { sa = sb = Math.abs(sa) === 1 ? sa : sb; if (k && Math.abs(sg[k - 1]) < 1 && out[out.length - 1].length) out.push([]); }
       var mx = A.n[0] + B.n[0], my = A.n[1] + B.n[1], ml = Math.hypot(mx, my) || 1, e = o * (sa + sb) / 2;
       out[out.length - 1].push([p[0] + mx / ml * e, p[1] + my / ml * e]);
@@ -1185,17 +1210,17 @@
       if (o.flow !== false && !fl.empty) {
         kids.push(flowLine(o, d, fl));
       }
-      if (o.sheen !== false && !fl.empty) kids.push(sheen(P, d, wall));
+      if (o.sheen !== false && !fl.empty) kids.push(sheen(P, d, wall, o.mirror));
       return h('g', { key: o.key }, kids);
     }
     function line(pts, w, col, op) { return h('polyline', { points: pts, fill: 'none', stroke: col, strokeWidth: +w.toFixed(2), strokeOpacity: op == null ? undefined : op, strokeLinecap: 'butt', strokeLinejoin: 'bevel' }); }
     /* light on a round pipe, laid over the water and its marks */
-    function sheen(P, d, wall) {
+    function sheen(P, d, wall, mirror) {
       var kids = [];
       SHEEN.forEach(function (q, i) {
         if (d < 6 && i === 1) return;   // no room for shade on a small pipe
         // on the wall (q[4]) the light stops at a bend that takes it to the other side; in the water it crosses over
-        lit(P, q[0] * d + (q[4] || 0) * wall, !!q[4]).forEach(function (run) { kids.push(line(str(run), Math.max(0.7, q[1] * d), q[2], q[3])); });
+        lit(P, q[0] * d + (q[4] || 0) * wall, !!q[4], mirror).forEach(function (run) { kids.push(line(str(run), Math.max(0.7, q[1] * d), q[2], q[3])); });
       });
       if (P.weld) kids.push(h('path', { d: P.weld.map(function (w) { return 'M' + str(w).replace(' ', ' L'); }).join(' '), stroke: EDGE, strokeWidth: 0.9, strokeOpacity: 0.75, fill: 'none', 'data-role': 'pipe-weld' }));
       return h('g', { key: 'sheen', 'data-role': 'pipe-sheen' }, kids);
@@ -1207,7 +1232,7 @@
         var cyc = DASH_CYCLE_S / (o.speed || 1);
         var ph = dashPhase(ptArray(o), o.dir == null ? 1 : o.dir, cyc, o.phaseX, o.phaseY);
         return h('polyline', {
-          key: 'flow', points: ph.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '),
+          key: 'flow', points: pointsAttr(ph.pts),
           fill: 'none', stroke: fl.flow,
           strokeWidth: Math.max(2, d * 0.42), strokeLinecap: 'round', strokeLinejoin: 'bevel',
           strokeDasharray: '10 15', strokeDashoffset: ph.offset,
@@ -1376,6 +1401,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); maybeLeavePaint(); }
-  window.StdPipe = { dress: dress, streakPath: streakPath, STREAK: STREAK, AHEAD: AHEAD, LANES: LANES, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
+  window.StdPipe = { pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, STREAK: STREAK, AHEAD: AHEAD, LANES: LANES, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
     _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();

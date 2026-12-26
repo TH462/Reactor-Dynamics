@@ -667,7 +667,7 @@
         { id: 'boron',    instr: 'boron_analyzer', grp: 'Reactor core', label: 'Boron',    c: '#9a7ab8', get: function (i) { return i.boron_analyzer; }, tru: function (t) { return t.boron_ppm; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; } },
         // The BORON card's target box (#938), the control layer's setpoint rather than a plant
         // reading. `scaleOf` draws it on Boron's axis, so the two lanes read against each other.
-        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set on the BORON card.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. Turning BORON ON sets it to the boron already in the coolant. With BORON OFF it keeps the last number set and nothing is dosed.' },
+        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set in Boron target, on the Reactor tab.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. After STOP it keeps the last number set and nothing is dosed.' },
         { id: 'fuel_temp',grp: 'Reactor core', label: 'Fuel Temp (Doppler)', c: '#c07850', tru: function (t) { return t.fuel_temp_c; }, range: [200, 1300], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'decay',    grp: 'Reactor core', label: 'Decay Heat', c: '#a08850', tru: function (t) { return t.decay_heat_pct; }, range: [0, 8], fmt: function (v) { return v.toFixed(2) + '%'; } },
         // TOTAL core heat, not fission — the two are equal by construction at steady
@@ -713,7 +713,7 @@
         // #818: the Tavg program (Tref, off turbine load) and indicated Tavg's deviation from it —
         // the number manual rod control is about, shown as ΔREF beside the rod drives.
         { id: 'tref',     instr: 'tref', grp: 'Primary coolant', label: 'Tref (Tavg program)', c: '#8a7a50', hint: 'the average coolant temperature the plant is programmed to hold at the present turbine load', get: function (i) { return i.tref; }, tru: function (t) { return t.tref_c; }, range: [270, 330], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
-        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, beside the rod drives', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
+        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, with the control rods', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
         { id: 'thot',     instr: 'thot', grp: 'Primary coolant', label: 'Hot Leg',  c: '#c0563e', get: function (i) { return i.thot; }, tru: function (t) { return t.thot_c; }, range: [270, 335], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'tcold',    instr: 'tcold', grp: 'Primary coolant', label: 'Cold Leg', c: '#4a86c0', get: function (i) { return i.tcold; }, tru: function (t) { return t.tcold_c; }, range: [260, 320], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
@@ -838,7 +838,7 @@
         { id: 'ctmt_sump',instr: 'containment_sump_level', grp: 'Containment', label: 'Containment Sump', c: '#7898c0', get: function (i) { return i.containment_sump_level; }, tru: function (t) { return t.containment_sump_pct; }, range: [0, 100], dHi: 0.1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d75374', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
         stat({ id: 'ctmt_spray', grp: 'Containment', label: 'Containment Spray', c: '#88a8d0', ins: 'ctmt_spray_active', tru: 'ctmt_spray_active', on: 'SPRAY', off: 'off', alarm: 'on', hint: 'whether containment spray is running.', detail: 'Sprays water into the building atmosphere to condense steam and knock pressure down, starting automatically on the high-high containment pressure signal. It is a big hammer: it works, and it floods the building floor. Running spray is unambiguous evidence that containment pressure reached the actuation point.' }),
-        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this tile reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
+        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this row reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
         stat({ id: 'ctmt_recomb',grp: 'Containment', label: 'H₂ Recombiners', c: '#b06888', ins: 'ctmt_recomb_active', tru: 'ctmt_recomb_active', on: 'RUN', off: 'idle', hint: 'whether the hydrogen recombiners are running.', detail: 'Recombiners burn hydrogen back to water catalytically and slowly, over hours. They start automatically on rising concentration and secure themselves once it is back down. They are sized for the slow accumulation a small leak produces, not for a rapidly oxidizing core — against a real core-damage hydrogen source they cannot keep up.' }),
         stat({ id: 'ctmt_burn',  grp: 'Containment', label: 'H₂ Burn Occurred', c: '#e84364', ins: 'ctmt_h2_burned', tru: 'ctmt_h2_burned', on: 'BURNED', off: 'no', alarm: 'on', hint: 'whether a hydrogen deflagration has already happened in the building.', detail: 'Latches forever, because a burn is a one-time event: it consumes most of the hydrogen inventory in seconds and leaves a sharp pressure spike the containment is designed to survive. At Three Mile Island the spike was recorded at 9 hours 50 minutes and the operators first read it as electrical noise.' }),
 
@@ -1243,7 +1243,7 @@
             } },
           { k: 'Heat removal',
             hint: 'which containment heat-removal trains are running — sprays and safety-realigned fan coolers.',
-            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Four fan coolers also run at power and hold the building at 125 °F (51.7 °C); this tile shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
+            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Four fan coolers also run at power and hold the building at 125 °F (51.7 °C); this row shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
             v: function (t) {
               var s = t.ctmt_spray_active ? 'SPRAY' : null, f = t.ctmt_fan_active ? 'FANS-SI' : null;
               return s && f ? 'SPRAY + FANS-SI' : (s || f || 'PASSIVE');
@@ -1876,7 +1876,7 @@
       out.push('Normally classed ' + a.base_priority + ' — shown lower here because this condition ' +
                'is the planned state of the plant in this mode or lineup.');
     }
-    out.push('Click the tile to acknowledge; acknowledging silences the tile, it does not fix ' +
+    out.push('Click the alarm to acknowledge; acknowledging silences the alarm, it does not fix ' +
              'anything. The response procedure is in Alarm Response.');
     return out.join(' ');
   }
@@ -2808,6 +2808,7 @@
         renderNow(snap);
         if (RD.PhoneView) RD.PhoneView.tick(snap);   // after the paint: it copies what the paint wrote
         if (RD.BoardCards) RD.BoardCards.tick(snap);
+        if (RD.BoardPanels) RD.BoardPanels.tick(snap, instrNews(snap));   // after the paint: the step line reads the step drawn in the Instructor
         if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
@@ -3991,7 +3992,7 @@
   }
   var IDLE_INSTR_HTML =
     '<div class="instr-idle">' +
-    '<p class="instr-idle-lead">Free play — operate the plant on the left. This panel is your coach and walkthrough host.</p>' +
+    '<p class="instr-idle-lead">Free play: you operate the plant. The Instructor explains what happens and runs the walkthroughs.</p>' +
     '<ol class="instr-idle-list">' +
     /* F11 IS THE FIRST LINE *(OWNER DIRECTIVE, 2026-08-11: "I would like the helpful hints
      * list that shows in the instructor during free play to mention F11 makes the screen
@@ -4000,7 +4001,8 @@
      * window, so the hint is worth most before the player has arranged anything. */
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
-    '<li><b>System Scanner</b> (the line under the board) — hover anything for what it is.</li>' +
+    '<li><b>Tabs</b> of the control panel hold the controls. Click a tab, press its first letter, or click a part of the plant diagram.</li>' +
+    '<li><b>System Scanner</b>: hover anything for what it is.</li>' +
     '<li><b>Walkthroughs</b> — guided procedures, one step at a time, that check themselves off the instruments (the bar above opens them).</li>' +
     '<li><b>Manual</b> — full operator reference and written procedures.</li>' +
     '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition, courses and reset.</li>' +
@@ -4014,7 +4016,7 @@
     '<div class="instr-idle">' +
     '<p class="instr-idle-lead">Free play: you operate the plant. After a trip or a failure this panel explains what happened.</p>' +
     '<ol class="instr-idle-list">' +
-    '<li><b>Tap a machine</b> or a card on the diagram to open its controls and readings. Tap it again to close them.</li>' +
+    '<li><b>Tap a tab</b> at the bottom, or a part of the plant diagram, to open its controls and readings. Tap it again to close them.</li>' +
     '<li><b>Numbers</b>: tap the box, type the new number and press <b>Set</b>.</li>' +
     '<li><b>Speed</b> is the key beside the menu. The line under the clock tells you when the plant slows the clock down.</li>' +
     '<li><b>Menu</b> (☰) has the Manual, Help, and the Main Menu with walkthroughs, starting conditions and reset.</li>' +
@@ -4442,8 +4444,14 @@
     var t = $('coachToast');
     if (t) t.classList.remove('show');
   }
+  /* what the Instructor says now, as a key that changes with a new message; for the button that stands in its place while the side panel is closed */
+  function instrNews(s) {
+    var c = lessonOn() || xpOn() ? null : coachOf(s); if (c && coachUi.hidden[c.seq]) c = null;
+    return [c ? c.seq : '', xpOn() ? RD.ExperimentView.stepIndex() : '', lessonOn() ? RD.LessonView.stepIndex() : '', ui.scenario && s && s.instructor && s.instructor.message ? JSON.stringify(s.instructor.message).length : ''].join('|');
+  }
   function coachToastTick(s) {
-    var c = lessonOn() ? null : coachOf(s), t = $('coachToast');
+    var c = lessonOn() || xpOn() ? null : coachOf(s), t = $('coachToast');
+    if (RD.BoardPanels && RD.BoardPanels.live() && RD.BoardPanels.closed().side) { if (t) coachToastHide(); return; }   // no tab bar to stand under: the Instructor button in the bar says it
     /* the Instructor's rules use the same one small notice, once per message */
     var wr = s && s.instructor && s.instructor.checklist && s.instructor.checklist.watch_notice;
     if (wr && wr.rule && wr.state === 'broken') c = { seq: 'rule:' + wr.id, line: (wr.text[ui.register] || wr.text.learning).lead + ' The Instructor tab says what to do.' };
@@ -4545,6 +4553,7 @@
     // is just a synced mirror. This survives start_follow's internal plant reset,
     // save/load restores, and anything else that broadcasts mid-transition.
     if (lessonOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.LessonView.render(s); return; }
+    if (xpOn()) { if (cklState.key) resetCkl(); setInstrRole('Lesson'); RD.ExperimentView.render(s); return; }
     var cklRun = $('cklRun');
     var runningCkl = !!(s.instructor && s.instructor.checklist);
     if (!runningCkl && cklState.view === 'run') cklState.view = 'list';
@@ -4928,11 +4937,11 @@
     }
     var dl = dir('l', lvl), di = dir('i', inv);
     var showInv = truthShown() && inv != null;
-    return 'PRESSURIZER LEVEL ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
-      (showInv ? 'RCS INVENTORY ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
+    return 'Pressurizer level ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
+      (showInv ? 'RCS inventory ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
         // the strip chart traces a no-instrument series as truth in BOTH modes (sideOf), and this
         // walkthrough plots RCS INVENTORY there, so point at it rather than call it unavailable
-        : ui.series.inventory ? 'RCS INVENTORY: on the strip chart' : 'RCS INVENTORY: Learning mode only');
+        : ui.series.inventory ? 'RCS inventory: on the strip chart' : 'RCS inventory: Learning mode only');
   }
   /* THE GENERAL PAIR (2026-10-14, OWNER RULING: a walkthrough leg grades ONE plant relationship, chart-led).
    * `pair: [idA, idB]` names two strip-chart series; the row reads `LABEL A nn unit direction  |  LABEL B ...`
@@ -4957,10 +4966,10 @@
     return out;
   }
   /* The BOARD's name for a pair series (review item 3): the tile engraving the step text uses, not the strip-chart
-   * lane label ("TAVG", "SUBCOOL"). Ids not listed fall back to the lane label. */
+   * lane label ("Tavg", "Subcool"). Ids not listed fall back to the lane label, as the chart writes it: no name in capitals beside one that is not (2026-12-25). */
   var CKL_PAIR_NAMES = { tavg: 'Coolant temp', subcool: 'Subcooling', pressure: 'Primary pressure',
     steam_p: 'Steam pressure', power: 'Reactor power', sur: 'Startup rate', pzr_level: 'Pressurizer level',
-    inventory: 'RCS INVENTORY', dump_valve: 'Steam dump' };
+    inventory: 'RCS inventory', dump_valve: 'Steam dump', tavg_tref_dev: '\u0394REF', tref: 'Target temp' };
   var cklSerHist = { gk: null, rows: [], dir: {} };
   /* THE DIRECTION WORD IS TAKEN OVER A FIXED PLANT-TIME SPAN (lower power 2 / cooldown 4 reviews, 2026-10-15), not
    * against the previous broadcast: at 600x broadcasts land 43-60 plant-s apart, and cooldown's SG PRESS (15 psi
@@ -5016,7 +5025,7 @@
       }
       var txt;
       try { txt = ser.fmt ? ser.fmt(vals[k]) : vals[k].toFixed(1); } catch (e) { txt = vals[k].toFixed(1); }
-      return (CKL_PAIR_NAMES[ser.id] || String(ser.label).toUpperCase()) + ' ' + txt + (cklSerHist.dir[k] ? ' ' + cklSerHist.dir[k] : '');
+      return (CKL_PAIR_NAMES[ser.id] || ser.label) + ' ' + txt + (cklSerHist.dir[k] ? ' ' + cklSerHist.dir[k] : '');
     }).join('  |  ');
   }
   /* The side-panel half: one line under the ACTIVE step, filled IN PLACE every broadcast (its text moves
@@ -5619,7 +5628,7 @@
     if (!btn) return;
     var ins = s && s.instructor || {};
     /* the instructor's one free-play predicate (#818 review); opener/scenario are UI-side state */
-    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario || lessonOn() ||
+    var busy = ins.free_play === false || !!ui.opener || !!ui.scenario || lessonOn() || xpOn() ||
       /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */
       engSimp();
     /* hidden, it can no longer be where "hand it back to the tools" goes (#950 critic round 2) */
@@ -6131,7 +6140,7 @@
     porv_tailpipe_temp_c:   { label: 'PORV tailpipe temperature', dim: 'temp' },
     rcp_cavitating:         { bool: 'the pump cavitation alarm is standing' },
     fw_flow_normalized:     { label: 'Feed flow', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 2 (the opening's feed-flow event; a fraction on the wire)
-    hpi_flow_normalized:    { label: 'INJ FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 8/10 `overtaken` (a fraction on the wire)
+    hpi_flow_normalized:    { label: 'Injection', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 8/10 `overtaken` (a fraction on the wire)
     clad_temp_c:            { label: 'Peak Clad Temp', dim: 'temp' },   // pwr_tmi2_meltdown 11 (true state: no instrument inside the cladding)
     fuel_damaged:           { bool: 'the fuel is damaged (cladding past 2,200 °F or 17 % oxidized)' },   // pwr_tmi2_meltdown 11
     afw_blocked:            { bool: 'the AFW block valves are shut' },   // pwr_tmi2_meltdown 7 (position half of the press row)
@@ -6443,7 +6452,7 @@
   function cklMarkLine(en, av) {
     return (av.no_1m ? '<div class="ckl-crit-when">The 1/M plot shows no prediction, so this ticks once the rods have been still a plant-minute.</div>' : '') +
       (!av.met && en.below_1m != null && av.pred_1m != null && typeof av.obs === 'number' && av.obs > av.pred_1m - en.below_1m
-        ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m + ', so this ticks with CONTROL ROD POSITION at ' +
+        ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m + ', so this ticks with Control rods at ' +
           (av.pred_1m - en.below_1m) + ' or below. It reads ' + av.obs + '.</div>' : '');
   }
   function cklProgLine(en, av) {
@@ -7757,10 +7766,18 @@
     if (head < 0 || !st.accs[head].hl_when) return '';
     return cklHlWhenMet(st, ck, head) ? 'w1' : 'w0';
   }
+  /* THE CARD BOARD RINGS TABS, so a key that a LATER row of a short step names as its own (Lower Power 5: Steam Dump — Auto, Load Rate) would light its tab from the start of the step. It waits
+   * for its row there, unless an action due now is done by that same reading (Lower Power 2 and 4: Load rate is typed first). Keys that stand outside the tabs (rods, load) keep the step's ring from the start: they cost no tab. */
+  function cklDueLabels(st, ck) {
+    if (!(RD.BoardCards && RD.BoardCards.state().on) || !ck || !st.do || !st.accs) return st.hl;
+    var h = cklActiveAccsHead(st, ck), later = {}; if (h < 0) return st.hl;
+    st.accs.forEach(function (a, i) { if (i > h) (a.hl || []).forEach(function (l) { later[l] = later[l] || !st.do.some(function (d) { return d.until && [].concat(d.until).some(function (u) { return u.p === a.p; }) && d.rows.indexOf(h) >= 0; }); }); });
+    return st.hl.filter(function (l) { if (!later[l]) return true; var e = hlTarget(l), t = e && e.closest('[data-item]'); return !t || RD.BoardCards.home(t.getAttribute('data-item')) === 'top'; });
+  }
   function stepHlLabels(st, ck) {
     var sub = cklSubstepHl(st, ck);
     if (sub) return sub.hl.length ? sub.hl : null;
-    if (st.hl && st.hl.length) return st.hl;
+    if (st.hl && st.hl.length) return cklDueLabels(st, ck);
     var c = stepControlLabel(st);
     if (c && stepAsksForPress(st)) return [c];
     return null;
@@ -8015,8 +8032,9 @@
     return el.classList.contains('ckl-step-glow') ||
            CKL_WATCH_CLASSES.some(function (c) { return el.classList.contains(c); });
   }
+  var cklLastWatch = null;   // what was asked for last, so that a board built anew has it again (cklRefreshStepGlow)
   function applyCklWatchGlow(labels, pressLabels) {
-    clearCklWatchGlow();
+    clearCklWatchGlow(); cklLastWatch = { labels: labels, press: pressLabels };
     (labels || []).forEach(function (lab) {
       var el = hlTarget(lab);
       if (!el || el.classList.contains('ckl-step-glow')) return;
@@ -8117,7 +8135,8 @@
    * ranking itself survives in InstructorLayer.prototype.rankProcedures. A run started from the
    * Manual's 📋 Walkthrough button or a finished card's "Next:" still lands here. */
   function startChecklist(id) {
-    lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    xpStop(); lessonDrop();   // from the Manual: the walkthrough's card and the lesson's list share the Instructor tab
+    if (RD.BoardPanels) RD.BoardPanels.open('side');   // a walkthrough starts in the open
     var running = latest && latest.instructor && latest.instructor.checklist;
     if (running && running.procedure_id === id) {
       cklState.view = 'run';
@@ -8588,7 +8607,7 @@
   // `?mmode=` picks a category at open (dev/screenshots/gates); without it every open is the list.
   function urlMenuMode() {
     var m = /[?&]mmode=(free|campaign|scenarios|walkthroughs|lessons|accidents)/.exec(location.search || '');
-    if (m && m[1] === 'lessons' && !flagOn('openers')) return null;   // not offered here: open the list
+    if (m && m[1] === 'lessons' && !lessonsForEngine(ui.engineKey).length && !experimentsFor(ui.engineKey).length) return null;   // not offered here: open the list
     return m ? m[1] : null;
   }
   // `mode` opens straight at a category ('walkthroughs' from the idle bar, "← All walkthroughs"
@@ -8643,7 +8662,7 @@
     closeModal('missionOverlay');
     if (!missionTipArmed) return;
     missionTipArmed = false;
-    var tip = $('mainMenuTip'); if (!tip) return;
+    var tip = $('mainMenuTip'); if (!tip || xpOn()) return;
     tip.hidden = false;
     aimMainMenuTip(tip);
     var mmb = $('mainMenuBtn'); if (mmb) mmb.classList.add('mm-ring');
@@ -8896,10 +8915,19 @@
     } catch (e) { /* never break the menu */ }
   }
   function lessonsForEngine(key) {
-    if (!flagOn('openers') || engSimp(key)) return [];   // none on the Simplified PWR (#950 critic H2)
+    if (!flagOn('openers') || engSimp(key) || !oldLessonDoor()) return [];   // none on the Simplified PWR (#950 critic H2)
     var pid = engId(key), all = RD.LESSONS || {};
     return Object.keys(all).map(function (k) { return all[k]; }).filter(function (l) { return l.plant_id === pid; })
       .sort(function (a, b) { return a.number - b.number; });
+  }
+  /* THE LESSONS ON OFFER are the experiments (scenarios/experiment_*.js), and only on the card board they are written for (owner, 2026-12-25: "Hide the lessons
+   * in 1.12 until we perfect them in the new diagram."). The old one opens by `?lesson1=1` alone: its gates play it there. */
+  function oldLessonDoor() { return /[?&]lesson1=1(?=&|$)/.test(location.search || ''); }
+  function cardBoardOn() { return !!(RD.BoardCards && RD.BoardCards.state().on); }
+  function experimentsFor(key) {
+    if (!flagOn('openers') || engSimp(key) || !cardBoardOn() || !RD.ExperimentView) return [];
+    var pid = engId(key), all = RD.EXPERIMENTS || {};
+    return Object.keys(all).map(function (k) { return all[k]; }).filter(function (x) { return x.plant_id === pid; }).sort(function (a, b) { return a.number - b.number; });
   }
   // The legs in chain order: the pool's first leg, then each `next` (pwr2's round trip; the loop
   // back to the first leg ends it). A pool without `next` pointers is taken in list order.
@@ -8927,7 +8955,7 @@
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
     if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short warm-ups.' : 'Step-by-step guides, such as a full startup from cold.' });
-    if (flagOn('openers')) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short lessons you answer by clicking the plant itself.' });
+    if (lessonsForEngine(msel.engine).length || experimentsFor(msel.engine).length) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short experiments: make a guess, try it on the plant, and see why.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
              { id: 'scenarios', name: 'Instructor scenarios', desc: 'Instructor-led situations (dev door).' });
@@ -8988,7 +9016,8 @@
     var el = $('mpStart'); if (!el) return;
     var h = '', a = readAutosave();
     /* while a lesson runs, Continue is the lesson: the autosave holds another plant, and the lesson is never saved */
-    if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
+    if (xpOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.ExperimentView.title()) + '</button></div>';
+    else if (lessonOn()) h = '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mlesson-back="1">▶ Continue — ' + mesc(RD.LessonView.label()) + '</button></div>';
     else if (a) {
       h += '<div class="mp-sh-row"><button class="btn mp-sh-main" data-mcontinue="1">▶ Continue — ' +
         mesc(autosaveLabel(a)) + ', saved ' + mesc(agoText(a.savedAt)) + '</button></div>';
@@ -9000,7 +9029,11 @@
   }
   /* The Lessons pane: RD.LESSONS for this plant, in order (scenarios/lesson_*.js). */
   function mpLessons() {
-    var all = lessonsForEngine(msel.engine), doneL = progress().completed_openers || [];
+    var all = lessonsForEngine(msel.engine), doneL = progress().completed_openers || [], xs = experimentsFor(msel.engine);
+    if (xs.length) return xs.map(function (l) {
+      return '<div class="wt-row"><div class="wt-main"><div class="wt-name">' + (doneL.indexOf(l.id) !== -1 ? '✓ ' : '') + mesc(l.title) + '<span class="wt-modes"> · ' + mesc(l.mins) + '</span></div>' +
+        '<div class="wt-desc">' + mesc(l.desc) + '</div></div><button class="btn" data-mlesson="' + mesc(l.id) + '">▶ Start</button></div>';
+    }).join('');
     if (!all.length) return '<div class="m-note">More lessons are on the way.</div>';
     return all.map(function (l) {
       return '<div class="wt-row"><div class="wt-main">' +
@@ -9010,6 +9043,38 @@
         (kept(l.id) ? '<button class="btn" data-mlesson-go="' + mesc(l.id) + '">▶ Go on from step ' + (lessonKept.runner.n + 1) + '</button>' : '') +
         '<button class="btn" data-mlesson="' + mesc(l.id) + '">' + (kept(l.id) ? 'Start again' : '▶ Start') + '</button></div>';
     }).join('');
+  }
+  /* AN EXPERIMENT (ui/experiment_view.js draws it on the Instructor tab). It takes nothing from the page. It ends with its plant (rebuildPlantUI), or when a
+   * walkthrough takes the tab. The autosave carries its place, so Continue after a reload goes on with it. */
+  function xpOn() { return !!(RD.ExperimentView && RD.ExperimentView.active()); }
+  function startExperiment(id, saved) {
+    var def = (RD.EXPERIMENTS || {})[id]; if (!def) return;
+    xpStop(); lessonDrop();
+    if (RD.BoardPanels) RD.BoardPanels.open('side');   // the lesson's text is on the Instructor tab
+    if (!saved) { switchEngine(msel.engine || ui.engineKey, def.initial_state); diagReset('scenario', { scenario_id: id }); }
+    resetInstrFlow();
+    if ($('mainMenuTip')) $('mainMenuTip').hidden = true; if ($('mainMenuBtn')) $('mainMenuBtn').classList.remove('mm-ring');   // the menu's hint is not about the lesson
+    RD.ExperimentView.start(def, {
+      conv: conv, unit: unit, running: function () { return !!service.running; },
+      drawn: function (s) { return RD.PwrBoardDriver && RD.PwrBoardDriver.dampedInstruments ? RD.PwrBoardDriver.dampedInstruments(s) : null; },
+      met: function () { if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 }); },   // what it asked for has settled: 1x while the player reads
+      done: function () {
+        var co = progress().completed_openers || [];
+        if (co.indexOf(id) === -1) { co.push(id); saveProgress({ completed_openers: co }); }
+        TEL.lessonComplete(id);
+      },
+      again: function () { msel.engine = ui.engineKey; startExperiment(id); },
+      leave: function () { xpStop(); if (latest) render(latest); }
+    }, saved);
+    setFocus('instructor', true);
+    resumeSim();
+    if (latest) render(latest);
+  }
+  function xpStop() {
+    if (!xpOn()) return;
+    TEL.missionAbandon(RD.ExperimentView.id(), RD.ExperimentView.stepIndex());
+    RD.ExperimentView.stop();
+    lastInstrMsg = null; msgHold.shown = null; showIdleInstructor();
   }
   /* A LESSON ON THE BOARD (ui/lesson_view.js draws it, ui/lesson_runner.js runs it). It starts the free-play plant, so everything
    * that belongs to a new plant happens by switchEngine; `lessonStarting` keeps that same reset from ending the lesson. */
@@ -9042,6 +9107,7 @@
     lessonMark(id);
     if (runner) TEL.lessonResume(id);
     resetInstrFlow();
+    if (RD.BoardPanels) RD.BoardPanels.open('side');
     RD.LessonView.start(def, {
       service: function () { return service; }, board: scopeBoard, cmd: cmd,
       warpOk: function () { return cklAutoWarpOn; },
@@ -9356,6 +9422,7 @@
     if (!sc) return;
     ui.follow = null;
     ui.scenario = id;
+    if (RD.BoardPanels) RD.BoardPanels.open('side');   // its texts are on the Instructor tab
     pauseSim('content');
     service.handleCommand({ action: 'start_scenario', scenario_id: id });
     afterPlantChange();          // the scenario may have switched the plant
@@ -9417,7 +9484,7 @@
   function followProcedure(id) {
     var procs = (RD.MANUAL_PROCEDURES || {})[ui.engineKey] || [];
     if (!procs.filter(function (x) { return x.id === id; })[0]) return;
-    lessonDrop();
+    xpStop(); lessonDrop();
     // start_follow resets the plant to the procedure's `from` state and loads it;
     // ui.follow syncs from the resulting snapshot in renderInstructor. Fresh
     // timeline → fresh trend history and gauge smoothing.
@@ -9442,6 +9509,7 @@
     if (chart) chart.classList.toggle('rewind-pick', ui.rewindPick);
     var hint = $('rewindHint'); if (hint) hint.hidden = !ui.rewindPick;
     if (ui.rewindPick) {
+      if (RD.BoardPanels) RD.BoardPanels.open('chart');   // the moment is picked on it
       // Freeze the target: picking a moment on a moving graph is a carnival game.
       // The REASON is load-bearing beyond the freeze — #441 forbids the lanes
       // rescaling during rewind review, and `pausedFor('rewind')` is how it asks.
@@ -9759,7 +9827,7 @@
     /* THE FREE-PLAY DEBRIEF IS LIVE TOO (#818): its readings and lines update in place, and the
      * welcome it replaces is not a message. Measured in headless Chromium: without this the
      * welcome text was folded into the log above the debrief. */
-    if (cur.querySelector('.coach, .start-list, .lsn-pane')) { instrLog.key = null; instrLog.html = ''; return; }
+    if (cur.querySelector('.coach, .start-list, .lsn-pane, .xp-pane')) { instrLog.key = null; instrLog.html = ''; return; }
     var first = (cur.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 160);
     if (!first) return;
     if (first === instrLog.key) { instrLog.html = cur.innerHTML; return; }  // same message, live
@@ -11116,7 +11184,7 @@
   }
   /* Centred over the board; the board's ResizeObserver (updatePausedVeil) calls it again when the board moves. */
   function placeWarpTab() {
-    if ($('warpTab').hidden) return;
+    if (!$('warpTab') || $('warpTab').hidden) return;
     var r = $('viewArea').getBoundingClientRect();
     warpBox = { w: r.width };
     $('warpTab').style.left = Math.round(r.left + r.width / 2) + 'px';
@@ -11256,6 +11324,20 @@
       'start of this run) and play on, or <strong>Reset plant</strong> to start over.';
   }
 
+  /* THE KEYBOARD GOES WITH THE WINDOW: opened, it has the focus (so Tab starts in it); closed, what had it before has it again, if that is still on the page and nothing else took it.
+   * One watcher on `hidden`, because the windows are opened and closed in some twenty places. */
+  function windowFocus() {
+    if (typeof MutationObserver === 'undefined') return;
+    [].forEach.call(document.querySelectorAll('.mission-overlay, .manual-overlay'), function (o) {
+      var box = o.firstElementChild, from = null; if (!box) return; box.tabIndex = -1;
+      new MutationObserver(function () {
+        var a = document.activeElement;
+        if (!o.hidden) { if (o.contains(a)) return; from = a; box.focus({ preventScroll: true }); return; }
+        if ((a === document.body || !a || o.contains(a)) && from && from !== document.body && from.isConnected && from.getClientRects().length) from.focus({ preventScroll: true });
+        from = null;
+      }).observe(o, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  }
   function openModal(id) {
     if (nudge.el) nudgeHide('outside');   // a window opening over it is the player moving on
     var wasRunning = service.running;
@@ -11920,7 +12002,7 @@
         if (mission) {
           var op = mission.openerBeat && RD.OPENERS && RD.OPENERS[mission.id];
           var beat = op ? Math.max(0, op.beats.map(function (b) { return b.id; }).indexOf(mission.openerBeat)) :
-            RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;
+            RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : RD.ExperimentView && RD.ExperimentView.id() === mission.id ? RD.ExperimentView.stepIndex() : 0;
           ev('mission_abandon', { id: mission.id, seconds: since(mission.at), beat: beat });
         }
         // A walkthrough still running when the tab goes away never sees another tick, so
@@ -12042,7 +12124,7 @@
    * are not scenarios here; their check-offs are the trigger. */
   function nudgeHeld() {
     var ins = latest && latest.instructor;
-    return lessonOn() || !!(ins && ins.scenario_id && !ins.level_complete);
+    return lessonOn() || xpOn() || !!(ins && ins.scenario_id && !ins.level_complete);
   }
   function nudgeTrigger(why) {
     if (nudge.el || nudgeOff() || nudgeHeld()) return;
@@ -13067,6 +13149,7 @@
     // (#689, owner 2026-09-09). It replaced the full-width .sim-status bar under the speed
     // controls, which had itself replaced the Operate tab's "Plant & Mission…" button
     // (#439/#443). One door, and it now lives with the other chrome.
+    windowFocus();
     $('mainMenuBtn').addEventListener('click', openMissionSelect);
     $('missionClose').addEventListener('click', closeMissionSelect);
     /* #520 — the halt dialog. Two ways out, and they are different decisions: reset rebuilds
@@ -13390,7 +13473,7 @@
         return;
       }
       var mo = e.target.closest('[data-mlesson]');
-      if (mo) { menuCta('start_opener'); closeMissionSelect(); startLesson(mo.getAttribute('data-mlesson')); return; }
+      if (mo) { menuCta('start_opener'); closeMissionSelect(); var mid = mo.getAttribute('data-mlesson'); if ((RD.EXPERIMENTS || {})[mid]) startExperiment(mid); else startLesson(mid); return; }
       if (e.target.closest('[data-mcta]')) menuCta(e.target.closest('[data-mcta]').getAttribute('data-mcta'));
       // Reset lives here because reset is "restart what the session bar describes"
       // (#443, spec §9) — and it is a two-press arm rather than a browser confirm(),
@@ -13420,6 +13503,7 @@
       if (ms || e.target.closest('[data-mfree]')) {
         closeMissionSelect(); switchEngine(msel.engine, ms ? ms.getAttribute('data-mscenario') : msel.init);
         if (startDef(latest)) {                       // a start with a list opens on it (#934)
+          if (RD.BoardPanels) RD.BoardPanels.open('side');
           var slTab = document.querySelector('#tabbar [data-tab="instructor"]');
           if (slTab) slTab.click();
         }
@@ -13653,7 +13737,7 @@
     return { key: 'hint:' + hint,
              title: dash > -1 ? hint.slice(0, dash) : null,
              brief: dash > -1 ? hint.slice(dash + 3) : hint,
-             detail: el.getAttribute('data-scanner-detail') || null,
+             detail: (RD.BoardPanels ? RD.BoardPanels.words(el.getAttribute('data-scanner-detail')) : el.getAttribute('data-scanner-detail')) || null,
              doc: el.getAttribute('data-scanner-doc') || null,
              sec: el.getAttribute('data-scanner-sec') || null,
              inherited: false };
@@ -13734,7 +13818,7 @@
       var meta = [];
       // An inherited entry describes the CARD, not the part under the cursor. Say so — a
       // group summary read as a per-item one is a quiet lie about coverage.
-      if (it.inherited) meta.push('<span class="scan-hint">Describes this card as a whole.</span>');
+      if (it.inherited) meta.push('<span class="scan-hint">Describes this group as a whole.</span>');
       if (it.doc) {
         meta.push('<button class="scan-manual" data-scan-doc="' + esc(it.doc) + '" data-scan-sec="' +
                   esc(it.sec || '') + '">Manual' + (it.sec ? ' §' + mesc(it.sec) : '') + '</button>');
@@ -13872,8 +13956,8 @@
       sel: '#viewArea',
       place: 'right',
       title: 'The plant',
-      body: '<p>This diagram <b>is</b> the plant. Operate rods, pumps, valves, ' +
-        'feed, and the turbine here — not in a separate menu.</p>'
+      body: '<p>The diagram shows the real plant: the water, the steam and where each valve stands. ' +
+        'Click a part of it to open its controls.</p>'
     },
     {
       /* RETARGETED FROM '#gaugeStrip' (#720, OWNER RULING 2026-09-12: "A").
@@ -13902,56 +13986,61 @@
       sels: ['[data-item="imrzl4b7g9m"]', '[data-item="ims2immk7ks"]', '[data-item="ims2immxl2s"]',
              '[data-item="ims2immsvn6"]', '[data-item="ims2immon9z"]', '[data-item="ims2imn1nny"]'],
       place: 'bottom',
-      title: 'Vital indications',
-      body: '<p>Six tiles across the top of the board: <b>REACTOR POWER</b>, <b>AVG COOLANT ' +
-        'TEMPERATURE</b>, <b>SUBCOOLING MARGIN</b>, <b>PRIMARY PRESSURE</b>, <b>PRESSURIZER ' +
-        'LEVEL</b> and <b>STEAM GENERATOR LEVEL</b> — the readings you watch first. Each one ' +
-        'draws the last three minutes beside the number, and the number turns amber as the ' +
-        'reading reaches an alarm setpoint and red at a trip setpoint.</p>'
+      title: 'The six readings to watch',
+      body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
+        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last three minutes. ' +
+        'Green is good, yellow is past an alarm limit and red is past a trip limit. ' +
+        'The bar at the bottom shows the whole range. A number at an end is the limit where red begins. Outside bright green, words such as <b>58 to alarm</b> say how far it is to the next limit.</p>'
+    },
+    {
+      cards: true,   /* the tab board's own stops: tourSteps() leaves them out where that board is not drawn */
+      sel: '.cc-panel',
+      place: 'left',
+      title: 'The control panel',
+      body: '<p>Every control is here. <b>SCRAM</b> shuts the reactor down: press it twice. ' +
+        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls gets an outline.</p>'
+    },
+    {
+      cards: true,
+      sel: '.cc-tabs',
+      place: 'left',
+      title: 'The tabs',
+      body: '<p>Each tab opens the controls of one part of the plant, and the diagram then shows more readings of that part. The keys <b>R P I C S T E</b> open them too. ' +
+        '<b>Emergency</b> repeats the controls most accidents need. A tab turns yellow or red when an alarm belongs to it.</p>'
     },
     {
       sel: '.alarm-panel',
       place: 'left',
       title: 'Alarms',
-      body: '<p>Annunciators read instruments, so a failed channel can raise one — or ' +
-        'withhold one. Click a tile to acknowledge. Empty is good news.</p>'
+      body: '<p>Active alarms are listed here. Click one to acknowledge ' +
+        'it.</p>'
     },
     {
       sel: '.strip-chart',
       place: 'top',
       title: 'Trends & rewind',
-      body: '<p>Multi-parameter strip chart. <b>Rewind</b> restores an earlier ' +
-        'plant state so you can try again — failure is not game over.</p>'
+      body: '<p>The chart draws the readings over time. <b>Rewind</b> takes the plant back to an ' +
+        'earlier moment, so you can try again.</p>'
     },
     {
-      sel: '#instructorCard',
+      cards: true,
+      sel: '#cpClose-side',
       place: 'left',
-      title: 'Instructor',
-      body: '<p>Free-play coaching lives here. The title changes when a walkthrough, ' +
-        'procedure, or scenario is running. Expand the card to read more.</p>',
-      prep: function () {
-        var c = $('instructorCard');
-        if (c) { c.classList.remove('collapsed'); c.classList.add('expanded'); }
-      }
+      title: 'Closing parts of the board',
+      body: '<p>The side panel, the chart and the alarm list each have a <b>Close</b> button. Close all three and the diagram is at its largest. ' +
+        'A button under the diagram opens each one again.</p>'
     },
     {
       sel: '#toolsCard',
       place: 'left',
-      title: 'The reference tabs',
-      body: '<p><b>Indications</b> for every reading the plant produces, and <b>Inject ' +
-        'Failure</b> (free play) when you are ready for casualties. A running walkthrough ' +
-        'shows in the <b>Instructor</b> tab. None of them stops the plant.</p>',
+      title: 'Instructor, Indications, Inject Failure',
+      body: '<p><b>Instructor</b> explains what happened and runs the walkthroughs. <b>Indications</b> lists every ' +
+        'reading of the plant. <b>Inject Failure</b> breaks something in free play. None of them stops the plant.</p>',
       prep: function () {
-        var t = document.querySelector('#tabbar [data-tab="indications"]');
+        var c = $('instructorCard'), t = document.querySelector('#tabbar [data-tab="indications"]');
+        if (c) { c.classList.remove('collapsed'); c.classList.add('expanded'); }
         if (t) t.click();
       }
-    },
-    {
-      sel: '#manualBtn',
-      place: 'bottom',
-      title: 'Manual',
-      body: '<p>Full operator manuals: controls, procedures, alarms, and setpoints. ' +
-        'Same plant you are sitting.</p>'
     },
     {
       /* moved from '#simStatus' with the button itself (#689) — a tour step whose selector
@@ -13960,24 +14049,25 @@
       place: 'bottom',
       title: 'Main Menu',
       body: '<p>Free Play, Scenarios and guided <b>Walkthroughs</b>, plus Reset. Walkthroughs ' +
-        'are interactive procedures that check themselves off the instruments — the best next ' +
-        'step after this tour. Starting any of them restarts the plant from a clean initial state.</p>'
+        'guide you one step at a time and are the best next step after this tour. Starting one ' +
+        'restarts the plant. The <b>Manual</b> has the controls, procedures, alarms and setpoints.</p>'
     },
     {
       sel: '#scannerPanel',
       place: 'top',
       title: 'System Scanner',
-      body: '<p>The line under the board. Hover anything and it says what that is; ' +
-        '<b>Click to expand</b> opens the detail and a Manual link.</p>'
+      body: '<p>Hover anything and this line says what it is. ' +
+        '<b>Click to expand</b> opens the detail and a link to the Manual.</p>'
     },
     {
       sel: '#playBtn',
       place: 'bottom',
       title: 'Press Play when ready',
-      body: '<p>Starts the clock. The pause overlay (and this tour) leave when you ' +
-        'run. Use <b>Help</b> anytime; open a <b>Walkthrough</b> to practice a procedure.</p>'
+      body: '<p>Starts the clock. The tour closes. ' +
+        'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>'
     }
   ];
+  function tourSteps() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }); }
   var tourIdx = 0;
   var tourLiveEls = [];
   var tourOn = false;
@@ -14032,7 +14122,8 @@
 
   function openTour(i) {
     if (!$('tourRoot')) return;
-    tourIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, i || 0));
+    if (RD.BoardPanels) ['side', 'chart', 'alarms'].forEach(RD.BoardPanels.open);   // a stop whose panel is closed was left out without a word
+    tourIdx = Math.max(0, Math.min(tourSteps().length - 1, i || 0));
     tourOn = true;
     pauseSim('user');   /* the tour's last card says "Press Play when ready" — hold the clock, and leave it held (#818) */
     $('tourRoot').hidden = false;
@@ -14094,7 +14185,7 @@
   }
   function renderTour() {
     if (!tourOn || !$('tourRoot')) return;
-    var step = TOUR_STEPS[tourIdx];
+    var step = tourSteps()[tourIdx];
     if (!step) { closeTour(); return; }
     tourClearLive();
     try { if (step.prep) step.prep(); } catch (e) {}
@@ -14107,12 +14198,12 @@
          * the tour a whole step for months and printed nothing (#720). verify_e2e_ui now
          * reds on the skip itself; the warning is for whoever is looking at a live board. */
         try {
-          console.warn('[tour] step ' + (tourIdx + 1) + '/' + TOUR_STEPS.length + ' "' +
+          console.warn('[tour] step ' + (tourIdx + 1) + '/' + tourSteps().length + ' "' +
             step.title + '" SKIPPED — no visible target for ' +
             (step.sels ? step.sels.join(', ') : step.sel) +
             (step.fallback ? ' (fallback ' + step.fallback + ')' : ''));
         } catch (eW) {}
-        if (tourIdx < TOUR_STEPS.length - 1) { tourIdx++; renderTour(); }
+        if (tourIdx < tourSteps().length - 1) { tourIdx++; renderTour(); }
         else closeTour();
         return;
       }
@@ -14121,10 +14212,10 @@
       tourLiveEls = els;
       if ($('tourTitle')) $('tourTitle').textContent = step.title;
       if ($('tourBody')) $('tourBody').innerHTML = step.body;
-      if ($('tourProg')) $('tourProg').textContent = (tourIdx + 1) + ' / ' + TOUR_STEPS.length;
+      if ($('tourProg')) $('tourProg').textContent = (tourIdx + 1) + ' / ' + tourSteps().length;
       var prev = $('tourPrev'), next = $('tourNext');
       if (prev) prev.disabled = tourIdx <= 0;
-      if (next) next.textContent = tourIdx >= TOUR_STEPS.length - 1 ? 'Done' : 'Next →';
+      if (next) next.textContent = tourIdx >= tourSteps().length - 1 ? 'Done' : 'Next →';
       // Second frame: after scroll/expand, tip height is known.
       requestAnimationFrame(function () {
         if (!tourOn || !tourLiveEls.length) return;
@@ -14138,7 +14229,7 @@
       if (tourIdx > 0) { tourIdx--; renderTour(); }
     });
     $('tourNext').addEventListener('click', function () {
-      if (tourIdx >= TOUR_STEPS.length - 1) closeTour();
+      if (tourIdx >= tourSteps().length - 1) closeTour();
       else { tourIdx++; renderTour(); }
     });
     $('tourSkip').addEventListener('click', closeTour);
@@ -14626,6 +14717,7 @@
   }
 
   function rebuildPlantUI() {
+    xpStop();   /* another plant */
     lessonKept = null;
     lessonStop();   /* another plant: the lesson was about the one that is gone */
     lessonMark(null);
@@ -14786,6 +14878,7 @@
         v: 1, savedAt: Date.now(), release: window.RD_RELEASE || '', engine: ui.engineKey,
         initState: ui.initState, mode: typeof pm === 'number' ? Math.round(pm) : null,
         walkthrough: ck && !ck.complete ? { id: ck.procedure_id, step: ck.idx } : null,
+        experiment: xpOn() && !RD.ExperimentView.runner().over() ? RD.ExperimentView.save() : null,
         snapshot: snap,
       }));
       if (bootUntouched) bootWrote = true;
@@ -14822,8 +14915,11 @@
       var pr = procsFor(a.engine).filter(function (x) { return x.id === a.walkthrough.id; })[0];
       if (pr) return legName(a.engine, pr) + ', step ' + (a.walkthrough.step + 1);
     }
+    if (savedXp(a)) return savedXp(a).title;
     return 'Free Play, ' + (MODE_NAMES[a.mode] || 'your plant');
   }
+  /* the experiment a save was made in, if this page offers it */
+  function savedXp(a) { return a.experiment && experimentsFor(a.engine).filter(function (x) { return x.id === a.experiment.id; })[0] || null; }
   function continueAutosave() {
     var a = readAutosave(); if (!a) { renderMissionSelect(); return; }
     var err = applySave(a.snapshot);
@@ -14833,6 +14929,7 @@
       return;
     }
     closeMissionSelect();
+    if (savedXp(a)) startExperiment(a.experiment.id, a.experiment);
     showToast('Restored — ' + autosaveLabel(a));
   }
 
@@ -15436,7 +15533,7 @@
      * +39 % and not the +75 % the ratio implies (the timer reschedules AFTER the tick). */
     if (service.configurePacing) service.configurePacing({ stepBudgetMs: 40, warpStepBudgetMs: 70, warp: true });
     service.subscribe(render);
-    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) render(latest); } });   // ?board=cards only
+    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) { render(latest); cklRefreshStepGlow(); if (cklLastWatch && cklState.key) applyCklWatchGlow(cklLastWatch.labels, cklLastWatch.press); } } });   // ?board=cards only; the step's ring goes onto the keys just built
     if (RD.PhoneView) {
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now

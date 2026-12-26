@@ -18,7 +18,7 @@ module.exports = function (h) {
     ['Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping.', 'what the two presses do', ['PZR PRESS LO-LO row', 'SI REACTOR TRIP row']],
     ['STOP takes the injection pumps out of AUTO, as a second safeguard.', 'what the press does', 'Press STOP under Safety injection']],
   4: [
-    ['At 120 psi steam boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in Dump setting'],
+    ['At 120 psi water boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in Dump setting'],
     ['The controller holds about 60 °F per hour, under the 100 °F per hour limit.', 'the controller keeps the limit, not the player', '']],
   5: [
     ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in Pressure setting'],
