@@ -1,3 +1,5 @@
+/* CLASSIC BOARD (?board=classic), 2026-12-26: the dashed or solid box, its HI / LO tag and the air round it are that board's readings and tiles. On the new board an alarm stands
+ * on its tab, its row and its gauge: verify_card_board_ui.js, verify_gauges_ui.js. The table alarm -> reading (readoutDeps) that both use is graded here. */
 /* verify_readout_alarm.js — the reading an alarm is watching takes the alarm's colour (2026-12-18).
  *
  * *(OWNER RULING, 2026-12-18: "Les go with your idea")* on "the number itself turns amber or red,
@@ -280,7 +282,7 @@ var TOOLKIT = function () {
   var page = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   var errs = [];
   page.on('pageerror', function (e) { errs.push(String(e.message)); });
-  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
+  await page.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1&board=classic', { waitUntil: 'networkidle', timeout: 90000 });
   await page.waitForSelector('#mainMenuBtn');
   await page.evaluate(TOOLKIT);
 
@@ -512,17 +514,17 @@ var TOOLKIT = function () {
   }
   var small = await browser.newPage({ viewport: { width: 1366, height: 768 } });
   small.on('pageerror', function (e) { errs.push(String(e.message)); });
-  await small.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
+  await small.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1&board=classic', { waitUntil: 'networkidle', timeout: 90000 });
   try { if (await small.isVisible('#missionOverlay')) await small.click('#missionClose'); } catch (e) {}
   await small.waitForTimeout(800);
   var big = await browser.newPage({ viewport: { width: 1600, height: 1000 } });
   big.on('pageerror', function (e) { errs.push(String(e.message)); });
-  await big.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
+  await big.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1&board=classic', { waitUntil: 'networkidle', timeout: 90000 });
   try { if (await big.isVisible('#missionOverlay')) await big.click('#missionClose'); } catch (e) {}
   await big.waitForTimeout(800);
   var hd = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   hd.on('pageerror', function (e) { errs.push(String(e.message)); });
-  await hd.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1', { waitUntil: 'networkidle', timeout: 90000 });
+  await hd.goto('http://127.0.0.1:' + PORT + '/ui/shell.html?engine=pwr2&dev=1&board=classic', { waitUntil: 'networkidle', timeout: 90000 });
   try { if (await hd.isVisible('#missionOverlay')) await hd.click('#missionClose'); } catch (e) {}
   await hd.waitForTimeout(800);
   await geomAt(big, '1600x1000');

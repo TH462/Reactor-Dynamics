@@ -1,5 +1,5 @@
 /*
- * verify_gauges_ui.js: the six gauges of the new desktop board (ui/board_gauges.js, ?board=cards) and their small size for the phone (test/gauges_phone.html).
+ * verify_gauges_ui.js: the six gauges of the new desktop board (ui/board_gauges.js) and their small size for the phone (test/gauges_phone.html).
  * ZONES: the color of every place on every bar against the plant's own alarm and trip tables, in nine states of the plant: worked out here from those tables, for each
  * reading in turn, not from the gauge's list. SAME: figure, word, border, marker, bar, band and dot say one zone in every picture of a break and of a load change, and the line is never cut.
  * WORDS, PLACES, FIT, CONTRAST, LARGE, STATES (cold, blocked, no reading, SI, rewind, another run), ALARMS, CALM, OLD (today's board has its own tiles).
@@ -72,7 +72,7 @@ var LONGPH = [['2485', 'psi', '', '374 to trip', '', 'Primary'], ['1.3e-11', 'A'
   async function open(ic, w, h, ch, qs) {
     var c = await b.newContext({ viewport: { width: w || 1600, height: h || 1000 } }); p = await c.newPage(); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); });
     if (ch) { p.hit = 0; await p.route('**/board_gauges.js*', function (g) { var t = fs.readFileSync(path.join(ROOT, 'ui', 'board_gauges.js'), 'utf8'); p.hit = t.split(ch[0]).length - 1; return g.fulfill({ contentType: 'text/javascript', body: t.replace(ch[0], function () { return ch[1]; }) }); }); }
-    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=' + (ic || 'hot_full_power') + (qs == null ? '&board=cards' : qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(500); await p.evaluate(boot); return p;
+    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=' + (ic || 'hot_full_power') + (qs == null ? '' : qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(500); await p.evaluate(boot); return p;
   }
   async function shut() { await p.context().close(); }
   var STATES = [['full power', 'hot_full_power', function () { T.run(20); }], ['30 to 60 % power', 'low_power', function () { T.run(20); }], ['startup, source range trip in force', 'hot_zero_power', function () { T.run(20); }],
@@ -157,6 +157,6 @@ var LONGPH = [['2485', 'psi', '', '374 to trip', '', 'Primary'], ['1.3e-11', 'A'
 
   var c = await b.newContext({ viewport: { width: 393, height: 600 } }); p = await c.newPage(); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); await p.goto('file://' + path.join(__dirname, 'gauges_phone.html')); r = await p.evaluate(function () { return ROWS.map(function (R) { return R.map(function (q) { return q[1].state().zone + ':' + q[1].el.querySelector('.bg-word').textContent; }); }); });
   var f = await p.evaluate('(' + touch + ')([])'), f2 = await p.evaluate('(' + touch + ')(' + JSON.stringify(LONGPH) + ')'), wide = await p.evaluate(function () { return document.documentElement.scrollWidth; }); ck('PHONE: five states at 393 px, the texts touch nothing, 10 px or more', r.length === 5 && !f.bad.length && !f2.bad.length && f2.least >= 9.95 && wide <= 393 && /alarm:\d+ to trip/.test(r[1].join('|')) && /trip:BOILING/.test(r[2].join('|')) && !p.errs.length, [f2.least, f.bad.concat(f2.bad).slice(0, 5), r[1], p.errs]); await shut();
-  await open('hot_full_power', 1600, 1000, null, '').catch(function () {}); r = await p.evaluate(function () { return [document.querySelectorAll('.bg-gauge').length, document.querySelectorAll('.bd-ip-val').length, String(RD.BoardComps['Indicator Panel'].build).indexOf('sparkline') > 0]; }); ck('OLD: without ?board=cards today\'s six tiles stand, none of these', r[0] === 0 && r[1] === 6 && r[2], r); await shut();
+  await open('hot_full_power', 1600, 1000, null, '&board=classic').catch(function () {}); r = await p.evaluate(function () { return [document.querySelectorAll('.bg-gauge').length, document.querySelectorAll('.bd-ip-val').length, String(RD.BoardComps['Indicator Panel'].build).indexOf('sparkline') > 0]; }); ck('OLD: without ?board=cards today\'s six tiles stand, none of these', r[0] === 0 && r[1] === 6 && r[2], r); await shut();
   await b.close(); console.log('\n' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });

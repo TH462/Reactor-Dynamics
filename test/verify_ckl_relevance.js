@@ -425,34 +425,23 @@ function readMenu(page) {
     await page.waitForTimeout(1300);
     await startFreePlay(page);
     await page.waitForTimeout(2400);
-    var band = await page.evaluate(function () {
-      /* RE-DERIVED 2026-12-22 (the control cards): the tile's corner is the box's corner now and its range line hangs above
-       * it as the tile's own child, so the band outside the frame IS that line. Same fault, same press. INJECTION: the tile's
-       * own pointerdown handler (pwr_board.js buildNumber) returned early -> red, keystrokes lost. */
-      var hit = null;
-      [].forEach.call(document.querySelectorAll('.bd-num-hint, .bd-num-cap'), function (h) {
-        var tile = h.closest('.bd-tile'), i = tile && tile.querySelector('input'), r = h.getBoundingClientRect();
-        if (hit || !i || i.disabled || i.readOnly || r.width < 4 || getComputedStyle(h).visibility === 'hidden') return;
-        var x = r.left + r.width / 2, y = r.top + r.height / 2, f = tile.querySelector('.bd-num-frame').getBoundingClientRect();
-        if (y < f.top && h.contains(document.elementFromPoint(x, y))) hit = { x: x, y: y, px: Math.round(f.top - r.top) };
-      });
-      return hit;
+    /* RE-DERIVED 2026-12-26 (the new board): a tile there is its frame, and what is left outside the input is the frame's own rim and the unit beside the number.
+     * Load, the box a player works most: a press 2 px inside each corner, in the middle and on the unit, its step buttons aside.
+     * INJECTION: the tile's own pointerdown handler (pwr_board.js buildNumber) returned early -> red. */
+    var spots = await page.evaluate(function () {
+      var t = document.querySelector('[data-item="imro8rmka2y"]'), r = t.getBoundingClientRect(), i = t.querySelector('input'), L = [[2, 2], [r.width - 2, 2], [2, r.height - 2], [r.width - 2, r.height - 2], [r.width / 2, r.height / 2]].map(function (q) { return [r.left + q[0], r.top + q[1]]; });
+      [].forEach.call(t.querySelectorAll('.bd-num-unit, [class*=unit]'), function (u) { var q = u.getBoundingClientRect(); if (q.width) L.push([q.left + q.width / 2, q.top + q.height / 2]); });
+      return L.filter(function (q) { var e = document.elementFromPoint(q[0], q[1]); return e && t.contains(e) && !e.closest('button'); }).map(function (q) { return { x: q[0], y: q[1], out: document.elementFromPoint(q[0], q[1]) !== i }; });
     });
-    if (!band) {
-      ck('a number tile has a band outside its frame (the fixture is not vacuous)', false,
-         'no tile has one — the geometry changed; re-derive this check');
-    } else {
-      await page.mouse.click(band.x, band.y);
-      await page.keyboard.type('2235');
-      var landed = await page.evaluate(function () {
-        var a = document.activeElement;
-        return { tag: a ? a.tagName : null, val: (a && a.value !== undefined) ? a.value : null };
-      });
-      ck('clicking a number tile OUTSIDE its frame still types into the box (#615)',
-         landed.tag === 'INPUT' && /2235/.test(String(landed.val || '')),
-         band.px + ' px band; focus landed on ' + landed.tag +
-         (landed.tag === 'INPUT' ? ' value ' + landed.val : ' — keystrokes lost to the global shortcuts'));
+    var lost = [];
+    for (var sp of spots) {
+      await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
+      await page.mouse.click(sp.x, sp.y); await page.keyboard.type('75');
+      var got = await page.evaluate(function () { var a = document.activeElement; return a && a.tagName === 'INPUT' ? a.value : a && a.tagName; });
+      if (!/75/.test(got)) lost.push([Math.round(sp.x), Math.round(sp.y), got]); await page.keyboard.press('Escape');
     }
+    ck('a number tile has places outside its input (the fixture is not vacuous)', spots.some(function (q) { return q.out; }), JSON.stringify(spots));
+    ck('a press anywhere on the Load box, its step buttons aside, types into it (#615)', spots.length >= 3 && !lost.length, spots.length + ' places; lost ' + JSON.stringify(lost));
 
     /* ---- 6. THE REWIND BUTTON FOLLOWS THE RING, ON THE BOARD (#660 items 17-18) -------- */
     /* `rewind_ready` is computed in M5 and gated in Node by run_checklist — but whether the

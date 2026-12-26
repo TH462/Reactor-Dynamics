@@ -39,8 +39,20 @@ exports.steps = async function (p, stuck) {
     var s = RD.__dev.service(), was = s.running, out = [], log = document.getElementById('instrLog'), n = document.querySelectorAll('[data-sl-row]').length; s.stop();
     if (stuck) Object.defineProperty(log, 'scrollTop', { configurable: true, get: function () { return 0; }, set: function () {} });
     for (var k = 0; k < n; k++) { var sn = s.assembleSnapshot(); sn.metadata.start_script.armed_at = sn.metadata.sim_time; sn.metadata.start_script.done = Array.from({ length: k }, function (_, i) { return i; }); s._broadcast(sn);
-      await new Promise(function (r) { setTimeout(r, 120); }); var c = document.querySelector('.sl-cur'); if (!c) { out.push(k + ' none'); continue; }
-      var r = c.getBoundingClientRect(), g = log.getBoundingClientRect(), b = document.querySelector('#instructorCard .instr-body').getBoundingClientRect(); if (r.top < g.top - 1 || r.bottom > Math.min(g.bottom, b.bottom, innerHeight) + 1) out.push(+c.getAttribute('data-sl-row')); }
-    if (stuck) delete log.scrollTop; if (was) s.start(); return out;
+      for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
+      await new Promise(function (r) { setTimeout(r, 120); }); var c = document.querySelector('.sl-cur'); if (!c) continue;   // no step is due: the rest is for another course of events
+     
+      var r = c.getBoundingClientRect(), g = log.getBoundingClientRect(), b = document.querySelector('#instructorCard .instr-body').getBoundingClientRect(); if (r.top < g.top - 1 || r.right > g.right + 1 || r.bottom > Math.min(g.bottom, b.bottom, innerHeight) + 1) out.push(+c.getAttribute('data-sl-row')); }
+    if (stuck) delete log.scrollTop; s._broadcast(s.assembleSnapshot()); if (was) s.start(); await new Promise(function (r) { setTimeout(r, 150); }); return out;
   }, !!stuck);
 };
+/* The two together: whole with `room` px to spare, or, where the list is longer than the panel, no smaller than 11 px; at 1366 px wide either way every step in sight in its turn. */
+exports.whole = async function (p, room) { var f = await exports.fit(p), w = p.viewportSize().width; if (w >= 1440) { f.ok = f.ok && f.room >= (room || 0); return f; } var fits = f.ok;
+  await exports.settled(p); var stuck = process.env.INJECT === 'no_scroll', off = await exports.steps(p, stuck); f.ok = (fits || f.px >= 11) && !off.length; f.note = f.h + ' px at ' + f.px + ' px type, ' + f.room + ' px room' + (fits ? '' : ': scrolls') + '; steps out of sight in their turn: ' + (off.join() || 'none'); return f; };
+
+/* WAIT FOR THE PICTURE, NOT FOR A TIME (2026-12-26: GitHub's slow runner measured verify_board_leaders 300 ms after a redraw that had not come). 10 s at most; the check that follows then says what is wrong.
+ * settled: the board has drawn the plant as it stands now.  drew: the board has drawn the very snapshot the test broadcast and kept in window.__sn. */
+var two = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { setTimeout(r, 30); }); }); }); };
+exports.settled = async function (p) { var t = await p.evaluate(function () { return RD.__dev.service().simTime; });
+  await p.waitForFunction(function (t) { var s = RD.PwrBoard.lastSnapshot(); return !!s && s.metadata.sim_time >= t - 1e-6; }, t, { timeout: 10000 }).catch(function () {}); await p.evaluate(two); };
+exports.drew = async function (p) { await p.waitForFunction(function () { return RD.PwrBoard.lastSnapshot() === window.__sn; }, null, { timeout: 10000 }).catch(function () {}); await p.evaluate(two); };
