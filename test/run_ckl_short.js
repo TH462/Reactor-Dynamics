@@ -99,12 +99,12 @@ function lost(L) { var b = []; L.forEach(function (x) {
 /* 9: the expected alarms (`alarms`). `named_alarms` in run_walkthrough_routes holds the list to the rides; this holds its form. A name typed in a step's text is a second
  * source, so none is, but where the text tells the player's own mistake or what to do about it (`typed`, by step, in test/ckl_short/<procedure id>.js) */
 function alarmList(L) { var b = [], A = {}; RD.PWR_PROTECTION.alarms.forEach(function (a) { A[a.id] = a; }); L.forEach(function (x) { var seen = {}, typed = ex(x.p.id).typed[x.i + 1] || [];
-  (x.s.alarms || []).forEach(function (e) { var a = A[e.id]; if (!a) return b.push(x.k + ' lists "' + e.id + '", no alarm of the board'); if (seen[e.id]) b.push(x.k + ' lists ' + e.id + ' twice'); seen[e.id] = 1;
-    Object.keys(e).forEach(function (f) { if (['id', 'why', 'when', 'maybe', 'if_on', 'keeps_speed'].indexOf(f) < 0) b.push(x.k + ' ' + e.id + ' has a field the section does not draw: ' + f); });
-    if (!e.why || !/^[a-z].*\.$/.test(e.why) || (e.when && !/^[a-z].*[^.]$/.test(e.when))) b.push(x.k + ' ' + e.id + ' has no reason, or one that does not read on from its time');
+  (x.s.alarms || []).forEach(function (e, k) { var a = A[e.id], shares = k > 0 && !e.why; if (!a) return b.push(x.k + ' lists "' + e.id + '", no alarm of the board'); if (seen[e.id]) b.push(x.k + ' lists ' + e.id + ' twice'); seen[e.id] = 1;
+    Object.keys(e).forEach(function (f) { if (['id', 'why', 'when', 'own', 'maybe', 'if_on', 'keeps_speed'].indexOf(f) < 0) b.push(x.k + ' ' + e.id + ' has a field the section does not draw: ' + f); });
+    if (shares ? e.when : !e.why || !/^[a-z].*\.$/.test(e.why) || (e.when && !/^[a-z].*[^.]$/.test(e.when)) || (e.own && !/^[A-Z].*\.$/.test(e.own))) b.push(x.k + ' ' + e.id + ' has no reason, or one that does not read on from its time');
     if (e.keeps_speed && ['critical', 'warning'].indexOf(a.priority) < 0) b.push(x.k + ' ' + e.id + ' is a ' + a.priority + ': it never drops the clock, so keeps_speed says nothing'); });
   if (x.s.alarms && !x.s.alarms.length) b.push(x.k + ' has an empty list');
-  var t = [S.face(x.s, true), x.s.aim, x.s.note, x.s.why].concat(x.s.accs.map(function (e) { return e.note; }), (x.s.alarms || []).map(function (e) { return (e.when || '') + ' ' + e.why; })).filter(Boolean).join(' ');
+  var t = [S.face(x.s, true), x.s.aim, x.s.note, x.s.why].concat(x.s.accs.map(function (e) { return e.note; }), (x.s.alarms || []).map(function (e) { return [e.when, e.why, e.own].filter(Boolean).join(' '); })).filter(Boolean).join(' ');
   Object.keys(A).forEach(function (id) { var n = A[id].label_learning.split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, ''), has = new RegExp('\\b' + n.replace(/[/]/g, '\\/') + '(?!-)\\b(?! (?:Low|High|—))').test(t); if (id === 'reactor_trip') return;
     if (has && typed.indexOf(id) < 0) b.push(x.k + ' types the name "' + n + '" in its text'); if (!has && typed.indexOf(id) >= 0) b.push(x.k + ' TYPED lists a name that is gone: ' + id); }); }); return b; }
 /* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most three lines at 360 px (two until 2026-12-26; the strip of the new board has room for the words, measured by verify_phone_step_line_ui), and the key that enters a number is in the action that types it */

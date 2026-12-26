@@ -5906,8 +5906,7 @@ if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO
    * A new one is a decision about the clock: measure it, then add it here. */
   (function () {
     var WAS = { 'pwr_heatup:8': 'low_tavg pzr_pressure_lolo pzr_pressure_low rhr_not_aligned turbine_trip', 'pwr_heatup:10': 'low_tavg pzr_pressure_lolo pzr_pressure_low turbine_trip',
-      'pwr_raise_power:3': 'heatup_rate_high pzr_pressure_low', 'pwr_raise_power:4': 'heatup_rate_high pzr_pressure_low', 'pwr_raise_power:5': 'heatup_rate_high pzr_pressure_low',
-      'pwr_shutdown:3': 'cooldown_rate_high pzr_pressure_low', 'pwr_cooldown:1': 'cooldown_rate_high' };
+      'pwr_raise_power:3': 'heatup_rate_high pzr_pressure_low', 'pwr_raise_power:4': 'heatup_rate_high pzr_pressure_low', 'pwr_raise_power:5': 'heatup_rate_high pzr_pressure_low' };   /* Shutdown 3 and Cooldown 1 had marks for Cooldown Rate High and Pressurizer Pressure Low until 2026-12-26: only a trip from high power lights them, and that is no part of those walkthroughs */
     function marks(pool) { var o = {}; pool.forEach(function (pr) { (pr.steps || []).forEach(function (q, i) { var k = (q.alarms || []).filter(function (e) { return e.keeps_speed; }).map(function (e) { return e.id; }).sort().join(' '); if (k) o[pr.id + ':' + (i + 1)] = k; }); }); return o; }
     function off(m) { return Object.keys(Object.assign({}, WAS, m)).filter(function (k) { return WAS[k] !== m[k]; }); }
     var bad = off(marks(POOL));

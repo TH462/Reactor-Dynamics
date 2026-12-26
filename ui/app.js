@@ -6558,10 +6558,13 @@
   function cklAlarmsBox(pr, i, s) {
     var st = pr.steps[i], on = cklAlarmsOn(st, s), key = pr.id + '#' + i; if (cklAlarmRows.key !== key) cklAlarmRows = { key: key, ids: {} };
     on.forEach(function (id) { cklAlarmRows.ids[id] = 1; });
-    var L = RD.CklShort.alarms(st).filter(function (e) { return !e.if_on || cklAlarmRows.ids[e.id]; }); if (!L.length) return '';
-    return '<div class="ckl-alarms"><b class="ckl-alarms-h">Expected alarms</b><ul>' + L.map(function (e) { var lit = on.indexOf(e.id) >= 0;
-      return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(RD.CklShort.nb(RD.CklShort.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
-        '<span class="ckl-alarm-s"' + (lit ? '' : ' aria-hidden="true"') + '>On</span><span class="ckl-alarm-w">' + mesc(RD.CklShort.nb(RD.CklShort.alarmText(e))) + '</span></li>'; }).join('') + '</ul></div>';
+    var C = RD.CklShort, text = function (t) { return '<span class="ckl-alarm-w">' + mesc(C.nb(t)) + '</span>'; };
+    var H = C.alarmGroups(C.alarms(st)).map(function (g) {   // several alarms with one reason: the reason once, then the names
+      var L = g.filter(function (e) { return !e.if_on || cklAlarmRows.ids[e.id]; }), many = L.length > 1; if (!L.length) return '';
+      return '<div class="ckl-alarm-g">' + (many ? text(C.alarmText(g[0])) : '') + '<ul>' + L.map(function (e) { var lit = on.indexOf(e.id) >= 0, own = many ? e.own : [C.alarmText(g[0]), e.own].filter(Boolean).join(' ');
+        return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(C.nb(C.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
+          '<span class="ckl-alarm-s"' + (lit ? '' : ' aria-hidden="true"') + '>On</span>' + (own ? text(own) : '') + '</li>'; }).join('') + '</ul></div>'; }).join('');
+    return H && '<div class="ckl-alarms"><b class="ckl-alarms-h">Expected alarms</b>' + H + '</div>';
   }
   /* The row over the ticks: "Checks", so that they are not read as a second list of things to do, and the suggested time warp. The warp is said while it is
    * above 1×, or while the clock runs faster than a 1× row; every wording the step can show keeps its place, so nothing below moves when it changes. */

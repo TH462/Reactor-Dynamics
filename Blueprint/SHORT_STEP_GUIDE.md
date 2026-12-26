@@ -156,9 +156,11 @@ A walkthrough whose number of steps changes also needs `remap`, `{ old number of
    - An order in a note that has nothing to do with the goal ("If LETDOWN reads ISOLATED, press OPEN ...") is an action with `fix`
      (it shows only while the board needs it; with `when` it also waits for its row to be the one the player is on), or a `more_if` line. A `more_if` line is not drawn while the Instructor's rules are on, so use it
      only for what the Instructor also says. It is not a `known` sentence: the player would miss it.
-3. **Expected alarms.** The step's `alarms` list, `{ id, why, when, maybe, if_on, keeps_speed }`, is the only place for them. The card draws it
+3. **Expected alarms.** The step's `alarms` list, `{ id, why, when, own, maybe, if_on, keeps_speed }`, is the only place for them. The card draws it
    between Checks and More information, and the alarm list marks the same alarms "Expected". Do not name an expected alarm in a goal, an action or a note.
    - `id` is the alarm's id in `pwr_control.js`; the name comes from there. `why` is the reason it is normal; `when` stands before it ("at 350 °F").
+   - Alarms that come together for one reason are one group: only the first entry has `when` and `why`, the next ones have neither. `own` is one short
+     sentence that is true for that alarm only. Do not say when it goes out unless it goes out in this step.
    - `maybe`: "possible", some runs only. `if_on`: an earlier step or walkthrough left it on; its line shows only in a run where it is on.
      Without either, every healthy route must have the alarm on during the step.
    - An alarm that stays on is listed again in each later step where it stands, or its mark goes away at Continue while it is still on.

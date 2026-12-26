@@ -83,13 +83,16 @@
  *           is a conditional press (grep `press_expected` for the current list); `run_manual_controls` reddens on a pwr2 step
  *           that pulses a label without one. DO NOT use it to keep a ring on a pure
  *           verification — that is the defect the ruling exists to remove.
- *   alarms  OPTIONAL array of { id, why, when, maybe, if_on, keeps_speed } — THE ALARMS THAT ARE NORMAL IN THIS STEP (owner, 2026-12-26:
+ *   alarms  OPTIONAL array of { id, why, when, own, maybe, if_on, keeps_speed } — THE ALARMS THAT ARE NORMAL IN THIS STEP (owner, 2026-12-26:
  *           "Do we have a standardized clear, dedicated, expected alarm section for steps?"). The one list behind three things: the
  *           card's section "Expected alarms" (between Checks and "More information"), the word "Expected" on the line in the alarm
  *           list (`cklPredictedAlarms`, ui/app.js), and, for the entries that say so, the fast-forward rule.
  *           id      the alarm's id. Its NAME is never typed: RD.CklShort.alarmName takes it from the alarm definitions.
  *           why     why it is normal, in plain words; it may also say when the alarm goes out.
  *           when    optional, when it comes: 'at 350 °F'. Drawn in front of `why`.
+ *                   ONE REASON FOR SEVERAL ALARMS: only the first has `why` (and `when`); the entries after it that have none share it. They are
+ *                   drawn as one group: the reason once, then a row for each name.
+ *           own     optional, in a group: one short sentence that is true for this alarm only.
  *           maybe   true: it does not come in every run. Drawn as "possible". Without it the alarm must be on in the step on
  *                 every typical ride, or it is an `if_on` one.
  *           if_on   true: an alarm that an earlier walkthrough or step may leave on. Its line is drawn only in a run where it was on when the
@@ -568,8 +571,7 @@
         /* THE SHORT FORM (`do`, `tick`; see RD.CklShort at the end of this file; owner, 2026-12-24). The rows, their order and every
          * threshold are the old ones. "8d" and the like in the comments below count the rows of `accs`; the card draws no letters. */
         { text: 'Start the reactor coolant pumps.',
-          alarms: [{ id: 'subcooling_low', when: 'if Primary pressure reads under about 25 psi', why: 'because water boils more easily at low pressure. The heaters in step 8 clear it.', maybe: true },
-                   { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],   /* subcooling_low: only after a cooldown to nearly no pressure; no measured ride lights it */
+          alarms: [{ id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],   /* not listed: subcooling_low. MEASURED 2026-12-26: this plant (128 °F) needs 15 psi for it, over an hour of full spray away */
           do: [{ t: 'Check Coolant temp reads below 200 °F.', rows: [0] },
                { t: 'Check Primary pressure reads below 725 psi.', rows: [1] },
                { t: 'Primary tab: check OFF is lit under Reactor coolant pump.', rows: [2] },
@@ -1089,11 +1091,11 @@
          * (MEASURED, chain:pwr_heatup#2, 67.4 plant-min, 415 psia). The heaters are the FOURTH row (#952 added the OFF check), pressed only once the
          * cold-leg heat-up row is met (accs_ordered); no step-level `cmd`, so no replay presses them at entry. */
         { text: 'Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.',
-          alarms: [{ id: 'low_tavg', when: 'at 350 °F', why: 'because the plant enters Mode 3, Hot Standby. Until then the alarm list has this line in words for a cold plant. The water is still warming up.', keeps_speed: true },
-                   { id: 'pzr_pressure_low', when: 'at 350 °F', why: 'for the same reason. Primary pressure is still rising.', keeps_speed: true },
-                   { id: 'pzr_pressure_lolo', when: 'at 350 °F', why: 'for the same reason. Primary pressure is still rising.', keeps_speed: true },
-                   { id: 'turbine_trip', when: 'at 350 °F', why: 'for the same reason. The turbine is off on purpose.', keeps_speed: true },
-                   { id: 'rhr_not_aligned', when: 'if Primary pressure reaches 598 psi before Coolant temp passes 350 °F', why: 'because the shutdown cooling (RHR) valves close by themselves at that pressure.', maybe: true, keeps_speed: true },
+          alarms: [{ id: 'low_tavg', when: 'at 350 °F', why: 'because the plant enters Mode 3, Hot Standby. It is not at its normal temperature and pressure yet, and the turbine is off.', keeps_speed: true },
+                   { id: 'pzr_pressure_low', keeps_speed: true },
+                   { id: 'pzr_pressure_lolo', keeps_speed: true },
+                   { id: 'turbine_trip', keeps_speed: true },
+                   { id: 'rhr_not_aligned', when: 'if Primary pressure reaches 598 psi before Coolant temp passes 350 °F', why: 'because the shutdown cooling (RHR) valves close by themselves at that pressure.', if_on: true, keeps_speed: true },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
           /* #863: the cold plant arrives with Cooler flow open (RHR carries its decay heat), so this is an action, no longer a check with a fix line */
           do: [{ t: 'Inventory tab: type 0 in Cooler flow and press Enter, so RHR stops cooling the water.', rows: [0], until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
@@ -1282,10 +1284,10 @@
          * Named by BEHAVIOUR rather than colour so a palette change cannot make it wrong again. */
         { tab: 'Inventory', text: 'Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.',
           alarms: [{ id: 'accum_aligned', when: 'when the valve opens', why: 'because Primary pressure is still under 1615 psi. It goes out by itself above that, in step 10.' },
-                   { id: 'low_tavg', when: 'on since step 8', why: 'because the water is still warming up. It goes out near 533 °F.' },
-                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is still low. It goes out in step 13.' },
-                   { id: 'pzr_pressure_lolo', when: 'on since step 8', why: 'because Primary pressure is still under 1800 psi. It stays on until then, even while the pressure rises.' },
-                   { id: 'turbine_trip', when: 'on since step 8', why: 'because the turbine is off on purpose.' },
+                   { id: 'low_tavg', when: 'on since step 8', why: 'because the plant is not at its normal temperature and pressure yet, and the turbine is off.' },
+                   { id: 'pzr_pressure_low' },
+                   { id: 'pzr_pressure_lolo' },
+                   { id: 'turbine_trip' },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
           do: [{ t: 'Press OPEN under Accumulator.', rows: [0, 1] }],
         why: 'The accumulators are tanks of water and boron, pushed by nitrogen gas at 665 psi. If the pressure in the reactor coolant falls below that, they push their water into the plant. That is why their valve stays shut while the plant is cold and pressure is low.',
@@ -1331,10 +1333,10 @@
         { text: 'Let the pumps heat the plant to 542 °F.',
           alarms: [{ id: 'pzr_level_dev_high', when: 'near 400 °F', why: 'because water takes up more room as it warms, so the level rises. Leave it alone while Subcooling stays high: level control lets the extra water out, and the alarm goes out by itself, in step 13 at the latest.' },
                    { id: 'accum_aligned', when: 'on since step 9', why: 'because the accumulator valve is open. It goes out when Primary pressure passes 1615 psi.' },
-                   { id: 'low_tavg', when: 'on since step 8', why: 'because the water is still warming up. It goes out near 533 °F, in this step.', keeps_speed: true },
-                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is still low. It goes out in step 13.', keeps_speed: true },
-                   { id: 'pzr_pressure_lolo', when: 'on since step 8', why: 'because Primary pressure is still under 1800 psi. It stays on until then, even while the pressure rises.', keeps_speed: true },
-                   { id: 'turbine_trip', when: 'on since step 8', why: 'because the turbine is off on purpose.', keeps_speed: true },
+                   { id: 'low_tavg', when: 'on since step 8', why: 'because the plant is not at its normal temperature and pressure yet, and the turbine is off.', own: 'It goes out near 533 °F.', keeps_speed: true },
+                   { id: 'pzr_pressure_low', keeps_speed: true },
+                   { id: 'pzr_pressure_lolo', own: 'It goes out above 1800 psi.', keeps_speed: true },
+                   { id: 'turbine_trip', keeps_speed: true },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
           do: [{ t: 'Watch Subcooling (how far the water is below boiling) rise to about 115 °F, then fall.', rows: [0] },
                { t: 'Wait for Coolant temp to read 542 °F.', rows: [1] },
@@ -1495,9 +1497,9 @@
          * and RHR out is satisfied by a plant with no letdown path at all. */
         { tab: 'Inventory', text: 'Confirm water still leaves through letdown now that RHR has closed.',
           alarms: [{ id: 'pzr_level_dev_high', when: 'on since step 10', why: 'because warm water takes up more room. Level control lets the extra water out, and the alarm goes out by itself, in step 13 at the latest.' },
-                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is still low. It goes out in step 13.' },
-                   { id: 'pzr_pressure_lolo', when: 'on since step 8', why: 'because Primary pressure is still under 1800 psi. It stays on until then, even while the pressure rises.' },
-                   { id: 'turbine_trip', when: 'on since step 8', why: 'because the turbine is off on purpose.' },
+                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is not at its normal value until step 13, and the turbine is off.' },
+                   { id: 'pzr_pressure_lolo' },
+                   { id: 'turbine_trip' },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
           do: [{ t: 'Check ISOLATE is lit under Cooldown system (RHR).', rows: [0] },
                { t: 'Check Letdown reads above 0 gpm.', rows: [1] },
@@ -1563,9 +1565,9 @@
          * confirmation below, which reads the atmospheric dump valve and the header pressure. */
         { tab: 'Secondary', text: 'Set the steam dump to hold steam pressure at 1020 psi.',
           alarms: [{ id: 'pzr_level_dev_high', when: 'on since step 10', why: 'because warm water takes up more room. Level control lets the extra water out, and the alarm goes out by itself, in step 13 at the latest.' },
-                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is still low. It goes out in step 13.' },
-                   { id: 'pzr_pressure_lolo', when: 'on since step 8', why: 'because Primary pressure is still under 1800 psi. It stays on until then, even while the pressure rises.' },
-                   { id: 'turbine_trip', when: 'on since step 8', why: 'because the turbine is off on purpose.' },
+                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is not at its normal value until step 13, and the turbine is off.' },
+                   { id: 'pzr_pressure_lolo' },
+                   { id: 'turbine_trip' },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
           do: [{ t: 'Check Dump setting reads 1020 psi.', rows: [0] },
                { t: 'Dump setting does not read 1020 psi. Type 1020 in it and press Enter.', rows: [0], fix: true, until: { p: 'steam_dump_setpoint', op: '~', v: 7.0327, tol: 0.0034 } },
@@ -1598,9 +1600,9 @@
           hl_watch: ['Steam Dump', 'Steam Dump Status', 'SG Pressure', 'Dump Setpoint'] },
         { text: 'Raise Primary pressure to normal operating pressure.',
           alarms: [{ id: 'pzr_level_dev_high', when: 'on since step 10', why: 'because warm water takes up more room. Level control lets the extra water out, and the alarm goes out by itself, in step 13 at the latest.' },
-                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is still low. It goes out above about 2175 psi.' },
-                   { id: 'pzr_pressure_lolo', when: 'on since step 8', why: 'because Primary pressure is still low. It goes out above 1800 psi.' },
-                   { id: 'turbine_trip', when: 'on since step 8', why: 'because the turbine is off on purpose.' },
+                   { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is not at its normal value yet, and the turbine is off.', own: 'It goes out above about 2175 psi.' },
+                   { id: 'pzr_pressure_lolo', own: 'It goes out above 1800 psi.' },
+                   { id: 'turbine_trip' },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the steam it dumped is still water in the condenser.', if_on: true }],
           do: [{ t: 'Inventory tab: check AUTO is lit under Safety injection. If not, press AUTO.', rows: [0] },
                { t: 'Primary tab: type 2235 in Pressure setting and press Enter.', rows: [1, 3], until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
@@ -3739,8 +3741,8 @@
           ],
           hl: ['Rod Speed — Slow', 'Load Rate', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration', 'ΔREF'] },
         { text: 'Raise the load to 90 MW and lower the boron again.',
-          alarms: [{ id: 'pzr_pressure_low', why: 'because the water shrinks as it cools, so the pressure falls. It goes out by itself.', maybe: true, keeps_speed: true },
-                   { id: 'tavg_dev_low', why: 'because the higher load cools the water before the lower boron and the rods warm it.', maybe: true },
+          alarms: [{ id: 'pzr_pressure_low', why: 'because the higher load cools the water before the lower boron and the rods warm it.', own: 'Cooler water shrinks, so the pressure falls.', maybe: true, keeps_speed: true },
+                   { id: 'tavg_dev_low', maybe: true },
                    { id: 'heatup_rate_high', why: 'because the lower boron and the rods warm the water.', maybe: true, keeps_speed: true }],   /* heatup_rate_high: 1 of 30 chained rides, 100.4 °F/hr (2026-12-22) */
           do: [
             RP_LATCH([1, 2, 3, 4, 5]), RP_RATE([0, 1, 2, 3, 4, 5]),
@@ -4902,7 +4904,7 @@
          * draws "4" (#749); never met on entry (10 MWe standalone, ~15 chained). */
         { tab: 'Reactor', text: 'Shut the reactor down.',
           alarms: [{ id: 'reactor_trip', when: 'when you press SCRAM', why: 'because you shut the reactor down on purpose.' },
-                   { id: 'turbine_trip', when: 'when you press SCRAM', why: 'because the reactor trip also stops the turbine.' }],
+                   { id: 'turbine_trip', own: 'The reactor trip also stops the turbine.' }],
           do: [{ t: 'Press SCRAM twice within 3 seconds.', rows: [0] },
                { t: 'Check Control rods and Shutdown rods both read 0 of 627.', rows: [1, 2] },
                { t: 'Wait for Reactor power to read below 5 % and Output below 5 MW.', rows: [3, 4] }],
@@ -4936,7 +4938,7 @@
          * "0" the box draws. With the turbine tripped the press moves no steam (load_frac is 0 while tripped, pwr2_shell). */
         { text: 'Set Load to 0, so the turbine takes no load the moment it next starts.',
           alarms: [{ id: 'reactor_trip', when: 'on since step 1', why: 'because you shut the reactor down on purpose.' },
-                   { id: 'turbine_trip', when: 'on since step 1', why: 'because the reactor trip also stopped the turbine.' }],
+                   { id: 'turbine_trip', own: 'The reactor trip also stopped the turbine.' }],
           do: [{ t: 'Type 0 in Load and press Enter.', rows: [0], until: { p: 'load_cmd_mwe', op: '<', v: 0.5 } }],
         why: 'The trip stopped the generator, but Load still reads the 10 to 15 it had before the trip. With Load at 0, the turbine makes no power the moment Startup Part 2 latches it again. That walkthrough raises Load itself.',
           aim: 'The trip leaves the old load setting behind, so clear it.',
@@ -4989,10 +4991,8 @@
          * for 120 s with AUTO never pressed, met and Continue lit on the first broadcast after the
          * press (the turbine is tripped, so AUTO selects pressure mode). */
         { tab: 'Secondary', text: 'The fuel still makes heat. Send it to the steam dump. The plant is then in Mode 3, Hot Standby.',
-          alarms: [{ id: 'cooldown_rate_high', when: 'about a minute after the trip', why: 'because the water cools quickly after a trip.', maybe: true, keeps_speed: true },
-                   { id: 'pzr_pressure_low', why: 'because the water shrinks as it cools, so the pressure falls.', maybe: true, keeps_speed: true },
-                   { id: 'reactor_trip', when: 'on since step 1', why: 'because you shut the reactor down on purpose.' },
-                   { id: 'turbine_trip', when: 'on since step 1', why: 'because the reactor trip also stopped the turbine.' }],   /* the first two: no ride lights them here since #855; the trip leaves the plant about 1 °F/hr from the first (step 1 of the cooldown) */
+          alarms: [{ id: 'reactor_trip', when: 'on since step 1', why: 'because you shut the reactor down on purpose.' },
+                   { id: 'turbine_trip', own: 'The reactor trip also stopped the turbine.' }],   /* not listed: cooldown_rate_high and pzr_pressure_low. MEASURED 2026-12-26: a trip from 12 or 28 % power lights neither, one from 47 % lights both, which is a player who skipped Lower Power */
           do: [{ t: 'Press AUTO under Steam dump, even if it is already green. Holds then reads Steam pressure.', line: 'Press AUTO under Steam dump, even if it is already green.', rows: [0] },
                { t: 'Wait for Reactor power to read below 1 %.', rows: [1] },
                { t: 'Check Pressure under Steam dump stays at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
@@ -5068,7 +5068,6 @@
         { tab: 'Reactor', text: 'Add the boron a cold reactor needs before any cooling starts.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is off on purpose.' },
                    { id: 'hotwell_lvl_hi', when: 'if the reactor was running earlier today', why: 'because the steam dump is still carrying heat away, and its steam turns back to water in the condenser.', maybe: true },
-                   { id: 'cooldown_rate_high', when: 'after the shutdown', why: 'because the water cools quickly after a trip.', maybe: true, keeps_speed: true },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true }],
           do: [{ t: 'Type 938 in Boron target and press Enter.', rows: [0, 1], until: { p: 'boron_target_ppm', op: '~', v: 938, tol: 0.5 } },
                { t: 'Wait for "In the coolant" to read 880 ppm or more. The cooling starts after that.', rows: [1] }],
@@ -6229,6 +6228,8 @@
     alarms: function (st) { return (st && st.alarms) || []; },
     /* the name as the alarm list has it while the alarm is on: never typed in a step */
     alarmName: function (id, reg) { var d = ((RD.PWR_CONTROL || {}).protection || {}).alarms || []; d = d.filter(function (a) { return a.id === id; })[0]; return !d ? '' : (reg === 'industry' ? d.label_industry : d.label_learning) || id; },
+    /* the list as the card draws it: [[entry with the reason, the entries that share it ...], ...] */
+    alarmGroups: function (L) { return L.reduce(function (g, e) { if (e.why || !g.length) g.push([e]); else g[g.length - 1].push(e); return g; }, []); },
     alarmText: function (e) { var t = (e.when ? e.when + ', ' : '') + e.why; return t.charAt(0).toUpperCase() + t.slice(1); },
     is: function (st) { return !!(st && st.do && st.do.length); },
     /* the first row not met yet, -1 when all are */

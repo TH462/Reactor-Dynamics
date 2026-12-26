@@ -84,7 +84,7 @@ var BARE_MW = /\d\s*MW(?![et])\b/;
 
 /* every string a SHORT step (`do`, RD.CklShort) draws that an old step does not have; its goal-line exempt phrases live per walkthrough in test/ckl_short/ */
 function shortText(st) {
-  return [].concat.apply([], (st.alarms || []).map(function (e, k) { return [['alarm' + k, e.why], ['alarm' + k + '.when', e.when]]; })).concat([].concat.apply([], (st.do || []).map(function (d, k) { return [['do' + k, d.t], ['do' + k + '.t_1m', d.t_1m]]; })),
+  return [].concat.apply([], (st.alarms || []).map(function (e, k) { return [['alarm' + k, e.why], ['alarm' + k + '.when', e.when], ['alarm' + k + '.own', e.own]]; })).concat([].concat.apply([], (st.do || []).map(function (d, k) { return [['do' + k, d.t], ['do' + k + '.t_1m', d.t_1m]]; })),
     (st.more_if || []).map(function (m, k) { return ['more_if' + k, m.say]; })).filter(function (q) { return typeof q[1] === 'string'; });
 }
 var SHORT_EXEMPT = [].concat.apply([], require('./ckl_short_view.js').files().map(function (id) { return require('./ckl_short_view.js').extras(id).exempt; }));
