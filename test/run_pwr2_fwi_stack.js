@@ -130,7 +130,7 @@ function tryCmd(svc, c) { try { var r = svc.handleCommand(c); return r && r.type
   var r = tryCmd(svc, { action: 'isolate_feedwater', active: false });
   s = svc.runTo(svc.simTime + 10);
   ck('a main feed RESTORE is refused by name while the signal stands, and nothing changes',
-     !!r.err && /shut off because the reactor tripped and the coolant is below 554 °F/.test(r.err) && e.fw.isolated === true && e.fw.feed_frac < 0.05,
+     !!r.err && /shut off because the reactor tripped and the average coolant temperature is below 554 °F/.test(r.err) && e.fw.isolated === true && e.fw.feed_frac < 0.05,
      (r.err || 'accepted').slice(0, 90));
 
   var rr = tryCmd(svc, { action: 'reset_rps' });
