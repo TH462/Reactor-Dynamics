@@ -128,13 +128,13 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
 
   await begin('pwr_raise_power', 3);
   await type(RATE, 10); await ride(10); v2 = await see(); await pic('6_rate');
-  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /RATE is above 2/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
+  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /Load rate is above 2/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
   await type(RATE, 2); await ride(3); v2 = await see();
   ck('RATE 2 typed: back in order', /Back in order/.test(v2.msg || ''), v2);
 
   await begin('pwr_lower_power', 2);
   await type(LOAD, 50); await ride(10); v2 = await see(); await pic('7_load');
-  ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /LOAD is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
+  ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /Load is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
   await type(LOAD, 75); await ride(3); v2 = await see();
   ck('LOAD 75 typed: back in order, the pause is over', /Back in order/.test(v2.msg || '') && !v2.hold, v2);
 
