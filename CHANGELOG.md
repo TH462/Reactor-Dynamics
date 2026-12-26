@@ -32,6 +32,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.0-rc3] — 2026-12-26
 
+- **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f.
+
 ### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)
 
 - **Hold Full Power no longer waits for a rod position.** Steps 3 to 5 ended on CONTROL ROD POSITION 600, which no line told the player to do. Step 3 now waits for the water to fall below 575 °F (301.7 °C) and asks for WITHDRAW until 577 °F (302.8 °C). Steps 4 and 5 end on BORON STATUS HOLD and
