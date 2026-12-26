@@ -22,7 +22,7 @@
   var K_IR = 8.333e-3, SR = K_IR / 2.6e11;   // amps at 100 % power, and amps per count of the source range (engines/pwr2/pwr2_true_state.js NIS)
   var WIN = 180, HIST = 600, NB = 60, SHOW = 0.72, LEAST = 0.15, NOALARM = 5;   // s of the trend and of the large view; parts of the trend; the part of its height data and edges take; its least span of the bar; points of yellow before a trip that has no alarm
   var G = {
-    imrzl4b7g9m: { name: 'Reactor power', phone: 'Power', ins: 'power_range', dead: 1, say: 'The heat the reactor makes, as a share of full power.' },
+    imrzl4b7g9m: { name: 'Reactor power', phone: 'Power', ins: 'power_range', dead: 1, say: 'The rate of fission in the core, as a share of full power.' },
     ims2immk7ks: { name: 'Coolant temp', phone: 'Coolant', ins: 'tavg', dev: 'tavg_tref_dev', ref: function (s) { return s.instruments.tref; }, fam: 'temp', dead: 1, say: 'The average temperature of the water entering and leaving the reactor.' },
     ims2immxl2s: { name: 'Subcooling', phone: 'Subcool', ins: 'subcooling_margin', fam: 'tempd', dead: 1.5, word: 'BOILING', to: ' to boiling', toPh: ' to boil', say: 'How far the reactor coolant is below its boiling temperature.' },
     ims2immsvn6: { name: 'Primary pressure', phone: 'Pressure', ins: 'primary_pressure', fam: 'press', dead: 8, block: 'lo_press', say: 'Pressure keeps the hot coolant from boiling.' },
@@ -76,13 +76,13 @@
     }
     ['al', 'ah', 'tl', 'th'].forEach(function (q) { o[q] = L[q] == null ? null : f.f(L[q]); });
     o.nl = p.normLo; o.nh = p.normHi; o.lo = p.min; o.hi = p.max;
-    if (id === 'imrzl4b7g9m') { o.nl = null; o.nh = 101; if (o.th != null && o.th < 50) { k = (B.pr_low_setpoint || {}).permissive_pct; o.nh = fin(k) ? k : 8; } }
+    if (id === 'imrzl4b7g9m') { o.nl = null; o.nh = 101; var irT = B.ir_high || {}; if (!irT.blocked && fin(irT.setpoint)) o.th = o.th == null ? irT.setpoint : Math.min(o.th, irT.setpoint);   /* the intermediate range trip reads its own detector, in the same percent; until it is blocked it comes first */ if (o.th != null && o.th < 50) { k = (B.pr_low_setpoint || {}).permissive_pct; o.nh = fin(k) ? k : 8; } }
     if (id === 'ims2immk7ks') { if (mode >= 5) o.nl = null; else { o.lo = f.f(mode >= 4 ? 65.6 : 274.44); o.hi = f.f(315.56); } }   // 526 to 600 °F, so that both alarms stand on the bar; 150 to 600 in Mode 4
     if (id === 'ims2immxl2s') { o.nh = null; if (mode >= 4) o.hi = f.f(222.2); }   // a cold plant stands far from boiling: up to 400 °F
     if (o.th != null && (o.ah == null || o.ah >= o.th)) o.ah = Math.max(o.th - (G[id].fam ? 0.05 * (o.hi - o.lo) : NOALARM), o.nh == null ? -Infinity : o.nh);   // a trip with no alarm before it: the last points before it are yellow
     if (o.tl != null && (o.al == null || o.al <= o.tl)) o.al = o.tl + (G[id].fam ? 0.05 * (o.hi - o.lo) : NOALARM);
     if (o.nl != null && o.al != null) o.nl = Math.max(o.nl, o.al); if (o.nh != null && o.ah != null) o.nh = Math.min(o.nh, o.ah); if (o.nl != null && o.nh != null && o.nh < o.nl) o.nh = o.nl;
-    if (G[id].block && (s.rps_state || {}).trip_blocks && s.rps_state.trip_blocks[G[id].block]) o.blocked = true;
+    if (G[id].block && L.tl == null && (s.rps_state || {}).trip_blocks && s.rps_state.trip_blocks[G[id].block]) o.blocked = true;   // not while another low trip (safety injection) still stands
     return o;
   }
   /* the zones from low to high, without gaps; q says on which side of best a zone stands */
@@ -275,11 +275,10 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
 
       /* rate: at most every 2 s of plant time and once a second for the eye; comes at its threshold, goes at half of it */
       if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 1 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
-      var say = z ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
+      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[z.q < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.wide ? ' %' : ' % power');   // the steps of a startup name this figure
       var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);
-      alarms(s, z);
 
       /* bar */
       var bk = JSON.stringify([o.tl, o.al, o.nl, o.nh, o.ah, o.th, o.lo, o.hi, o.end, x == null, si]); if (bk !== keys.bar || fresh) { keys.bar = bk; drawBar(o, Z); keys.win = null; }
@@ -310,17 +309,17 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         if (!a || a.state === 'clear' || a.priority === 'status') return; var r = R.filter(function (q) { return q.id === a.id; })[0]; if (!r || r.instrument !== g.ins && r.instrument !== g.dev || !/^(low|high)$/.test(r.direction)) return;
         var un = /unack/.test(a.state); if (un) new_ = true; dir[r.direction] = 1; on.push([a.tile_label || r.label_learning, a.priority, un]);
       });
-      var w = !on.length || dir.low && dir.high ? '' : dir.low ? 'LO' : 'HI', k = w + new_ + JSON.stringify(on) + (z && z.c); if (keys.al === k) return; keys.al = k;
+      var w = !on.length || dir.low && dir.high ? '' : dir.low ? 'LO' : 'HI', k = w + new_ + JSON.stringify(on) + (z && z.c); if (keys.al === k) return dir; keys.al = k;
       var c = z && z.c === 'trip' ? NUM.trip : NUM.alarm; put(tag, 'visibility', w && !ph ? 'visible' : 'hidden'); put(tagText, 'text', w); put(tagBox, 'fill', new_ ? c : 'none'); put(tagText, 'fill', new_ ? '#0e1620' : c);
       var worst = on.some(function (q) { return q[1] === 'critical'; }) ? 'critical' : on.length ? 'caution' : ''; if (worst) root.setAttribute('data-alarm', worst); else root.removeAttribute('data-alarm'); if (on.length) root.setAttribute('data-ack', new_ ? 'no' : 'yes'); else root.removeAttribute('data-ack');
-      root.title = on.map(function (q) { return (q[1] === 'critical' ? 'Critical alarm: ' : 'Alarm: ') + q[0] + (q[2] ? ' (not acknowledged)' : ' (acknowledged)'); }).join('\n'); root.setAttribute('aria-label', g.name + '. Show the last ten minutes.' + (on.length ? ' ' + root.title : ''));
+      root.title = on.map(function (q) { return (q[1] === 'critical' ? 'Critical alarm: ' : 'Alarm: ') + q[0] + (q[2] ? ' (not acknowledged)' : ' (acknowledged)'); }).join('\n'); root.setAttribute('aria-label', g.name + '. Show the last ten minutes.' + (on.length ? ' ' + root.title : '')); return dir;   // the sides on which an alarm stands: there no "12 to alarm" while the reading comes back
     }
 
     function open() { if (big) { big.close(); return; } big = large(id, root, function () { big = null; }); if (last) update(last); }
     var last = null; root.addEventListener('click', function (e) { e.stopPropagation(); open(); }); root.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); } });
     return {
       el: root, update: function (p) { if (p && p.snap) last = p; update(p); }, reset: function () { epoch = undefined; }, destroy: function () { if (big) big.close(); },
-      texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: view, count: win && win.count, why: win && win.why, startup: startup, parts: mem.b.length }; }
+      texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: view, count: win && win.count, why: win && win.why, startup: startup, parts: mem.b.length, limits: Math.max(lim.h.length, limLog.h.length) }; }
     };
   }
 
@@ -345,7 +344,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         key = k2; trim(bar, 0); trim(names, 0); trim(scale, 0); var ls = [], lab = function (v) { return o.log ? amps(Math.pow(10, v), 0) + ' A' : show(v, f.d); };
         st.Z.forEach(function (q) {
           var p = Math.max(a, isFinite(q.b) ? Y(q.b) : a), r = Math.min(b, isFinite(q.a) ? Y(q.a) : b); if (r - p < 0.5) return; sv('rect', { x: x1 + 6, y: n1(p), width: 10, height: n1(Math.max(1, r - p - 0.8)), fill: BAR[q.c] }, bar);
-          var t0 = q.c === 'ok' ? 'acceptable' : q.c === 'best' ? 'best ' + (o.nl == null ? 'up to ' + lab(o.nh) : o.nh == null ? 'above ' + lab(o.nl) : lab(o.nl) + (st.f.d ? '–' : ' to ') + lab(o.nh)) : (q.c === 'alarm' ? 'alarm ' : q.q < 0 && !o.loTrip ? (id === 'ims2immxl2s' ? 'boiling ' : 'critical ') : 'trip ') + lab(q.q < 0 ? q.b : q.a);
+          var t0 = q.c === 'ok' ? 'acceptable' : q.c === 'best' ? 'best ' + (o.nl == null ? 'up to ' + lab(o.nh) : o.nh == null ? 'above ' + lab(o.nl) : lab(o.nl) + (st.f.d ? '–' : ' to ') + lab(o.nh)) : (q.c === 'alarm' ? 'alarm ' : q.q < 0 && !o.loTrip ? (id === 'ims2immxl2s' ? 'boiling ' : 'too low ') : 'trip ') + lab(q.q < 0 ? q.b : q.a);
           ls.push({ y: (p + r) / 2, t: t0 });
         });
         ls.sort(function (p, q) { return p.y - q.y; }); ls.forEach(function (l, j) { l.l = Math.max(l.y, j ? ls[j - 1].l + 14 : a + 2); }); for (var j = ls.length - 1, m = b; j >= 0; j--) { ls[j].l = Math.min(ls[j].l, m); m = ls[j].l - 14; }

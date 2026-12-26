@@ -125,7 +125,7 @@ function boot() {
     await open(1600, 1000, inj); return p.evaluate(async function () {
       ['side', 'chart', 'alarms'].forEach(function (k) { RD.BoardPanels.set(k, true); }); await T.wait(600); document.getElementById('helpTourBtn').click(); await T.wait(400); var L = [], n; for (n = 0; n < 20; n++) { var e = document.getElementById('tourProg'); if (!e || document.getElementById('tourRoot').hidden) break; L.push(e.textContent + ' ' + document.getElementById('tourTitle').textContent); document.getElementById('tourNext').click(); await T.wait(120); } return L; });
   }
-  var tu = function (L) { return L.length > 9 && L.every(function (x, i) { return +/\d+/.exec(x)[0] === i + 1; }) && L.some(function (x) { return /Alarms/.test(x); }) && L.some(function (x) { return /More room/.test(x); }); };
+  var tu = function (L) { return L.length > 9 && L.every(function (x, i) { return +/\d+/.exec(x)[0] === i + 1; }) && L.some(function (x) { return /Alarms/.test(x); }) && L.some(function (x) { return /Closing parts/.test(x); }); };
   r = await tour(); ck('TOUR: with all closed it opens them and shows every stop', tu(r) && !p.errs.length, r); await shut();
   r = await tour(['app.js', "if (RD.BoardPanels) ['side', 'chart', 'alarms'].forEach(RD.BoardPanels.open);", '']); ck('INJECTED the tour leaves them closed -> TOUR goes red', p.hit === 1 && !tu(r), r); await shut();
   async function dragged(inj) {
@@ -147,7 +147,7 @@ function boot() {
       /* a trip blocked by hand, a program that moved: the older stretch keeps what was in force. Each gauge in turn: what stood behind the line when it was drawn */
       var H = {}; o.bad = []; for (var i = 0; i < 40; i++) { run(3); if (i === 20) break; } Object.keys(G.made).forEach(function (id) { var s = G.made[id].state(), z = at(id, 1); if (z.split(',').indexOf(s.zone) < 0) o.bad.push(id + ' ' + z + ' ' + s.zone); }); G.made[P].el.click(); T.paint(); var L = document.querySelector('.bg-large'); o.large = [].filter.call(L.querySelectorAll('svg > g:nth-of-type(1) rect'), function (r) { return r.getAttribute('data-zone') === 'trip'; }).map(function (r) { return +r.getAttribute('x') > 60; }); run(160); o.later = at(P, 0.02); return o; });
   }
-  r = await past(); ck('TIME: after a trip the stretch at full power stands on the zones it was drawn in, the present one on those of now, small and large', r.trip === 35 && /best/.test(r.old) && !/trip/.test(r.old) && r.large.length && r.large.every(Boolean) && !r.bad.length && r.now.indexOf(r.dot) >= 0 && !p.errs.length, [r, p.errs]); await shut();
+  r = await past(); ck('TIME: after a trip the stretch at full power stands on the zones it was drawn in, the present one on those of now, small and large', r.trip === 25 && /best/.test(r.old) && !/trip/.test(r.old) && r.large.length && r.large.every(Boolean) && !r.bad.length && r.now.indexOf(r.dot) >= 0 && !p.errs.length, [r, p.errs]); await shut();
   r = await past(['board_gauges.js', 'past = Lm.last(t, WIN, F, Z); }', '}']); ck('INJECTED the zones of now behind every stretch -> TIME goes red', p.hit === 1 && /trip/.test(r.old), [p.hit, r.old]); await shut();
 
   /* the words of the Scanner; the tab ring; the older board */
