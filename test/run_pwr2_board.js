@@ -169,7 +169,7 @@ function fakeWalk(n, fn) { fn(n); n.children.forEach(function (c) { fakeWalk(c, 
  * on the real kit, in run_pwr2_board_art. */
 function fakeKit(extra) {
   var tag = function (ph, t) { return { bore: ph + '@' + t, flow: ph + '~' + t }; }, no = function () {};
-  var kit = { flange: function () { return fakeNode('g'); }, flowLine: function () { return fakeH('polyline'); }, setFlowSpeed: no, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
+  var kit = { flange: function () { return fakeNode('g'); }, flowLine: function () { return fakeH('polyline'); }, sheen: function () { return fakeH('g'); }, setFlowSpeed: no, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
     pipe: function () { return fakeH('g', null, [fakeH('polyline'), fakeH('polyline'), fakeH('polyline')]); } };
   return Object.assign({ createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tag,
     fluidAt: function (ph, t, v) { return ph === 'water' && v > 0 ? tag('mix' + v.toFixed(2), t) : tag(ph, t); },

@@ -238,13 +238,39 @@
       }
       env.StdPipe.follow(ring, Object.assign({}, s, { strat: 0 }), true);
     }
-    // the suction pipe inside the casing, over the fluid and under the wheel: its walls, and the eye it opens into
-    var u = DIRV[inDir];
-    var inner = h('path', { 'data-role': 'pump-suction', d: 'M0,0 L' + u[0] * (G.r0 + 2) + ',' + u[1] * (G.r0 + 2), stroke: EDGE, strokeWidth: G.d + 2.2, fill: 'none' });
-    var eye = h('circle', { cx: 0, cy: 0, r: G.d / 2 + 1.6, fill: 'url(#' + SU.grad + ')', stroke: EDGE, strokeWidth: 1.1 });
+    /* THE SUCTION OPENS THROUGH THE RIM (owner, 2026-12-26: "The condensate and feed pumps are a bit funky"): its water runs into the casing's own, one
+     * body, and under the wheel to the eye. The two dark lines are the edges of the opening in the steel; none is drawn inside the casing. */
+    var mouth = h('path', { 'data-role': 'pump-suction', d: [-1, 1].map(function (k) {
+      var u = DIRV[inDir], o = k * (G.d / 2 + 0.5), from = innerAt(u, o), to = G.inn - 2;
+      function q(r) { return (u[0] * r - u[1] * o).toFixed(2) + ',' + (u[1] * r + u[0] * o).toFixed(2); }
+      return 'M' + q(from) + ' L' + q(to);
+    }).join(' '), stroke: EDGE, strokeWidth: 1, fill: 'none' });
+    // how far out along `u`, `o` px beside the shaft's line, the casing's water ends
+    function innerAt(u, o) {
+      var best = G.r0, p = shellPts(0, 0).map(function (q) { return at(q[0], q[1]); }), near = 1e9;
+      p.forEach(function (q) { var r = q[0] * u[0] + q[1] * u[1], d = Math.abs(-q[0] * u[1] + q[1] * u[0] - o); if (r > 0 && d < near) { near = d; best = r; } });
+      return best;
+    }
+    /* The pipes' light runs on through their flanges and fades out where the pipe ends and the casing begins, so that neither ends at a line. The coolant
+     * pump's outlet keeps the look it was approved with. */
+    function fade(g, a, b) {   // strokes that fade from a to b
+      [].slice.call(g.childNodes).forEach(function (e) {
+        if (!e.getAttribute('stroke')) return;
+        var id = gid + 'f' + fades.length, c = e.getAttribute('stroke');
+        fades.push(h('linearGradient', { id: id, gradientUnits: 'userSpaceOnUse', x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, [h('stop', { offset: 0, stopColor: c }), h('stop', { offset: 1, stopColor: c, stopOpacity: 0 })]));
+        e.setAttribute('stroke', 'url(#' + id + ')');
+      });
+      g.setAttribute('data-no-outline', '1'); return g;
+    }
+    var fades = [], su = DIRV[inDir], lightIn = fade(K.sheen([SU.q, SU.c], G.d, Math.max(1.5, G.d * 0.2)), [su[0] * (G.rm + G.w), su[1] * (G.rm + G.w)], [su[0] * (G.tip - 1), su[1] * (G.tip - 1)]), lightOut = null;
+    if (portSize !== 'large') {
+      var run = [[-G.e, -G.out - DI.over], [-G.e, 0]];
+      for (var ga = 530; ga > 440; ga -= 10) { var gr = rad(ga) - G.d / 2, gt = ga * Math.PI / 180; run.push([gr * Math.cos(gt), gr * Math.sin(gt)]); }
+      lightOut = fade(K.sheen(run.map(function (q) { return at(q[0], q[1]); }), G.d, 0), at(-G.e, -G.r0 * 0.8), at(-G.e, G.r0 * 0.6));
+    }
     var svg = h('svg', { viewBox: [-W / 2, -H / 2, W, H].join(' '), style: { width: '100%', height: '100%', overflow: 'visible' } },
-      h('g', { key: 'rcpScene' }, [h('defs', null, [SU.def, DI.def]), SU.wall, casing, bolts, SU.flange, DI.flange, volute,
-        DI.flow, ringG, hol.g, inner, eye, SU.bore, SU.flow, wheelG, bodyG, arcsG, ctrlG, SU.port, DI.port]));
+      h('g', { key: 'rcpScene' }, [h('defs', null, [SU.def, DI.def].concat(fades)), SU.wall, casing, bolts, SU.flange, DI.flange, volute,
+        DI.flow, ringG, hol.g, mouth, SU.bore, SU.flow, lightIn, lightOut, wheelG, bodyG, arcsG, ctrlG, SU.port, DI.port]));
 
     // a neck's marks cross the flange unbroken (std_pipe seat); its own end stands `over` px up the pipe
     function seat(N) { if (N.join) env.StdPipe.seat(N.flow, [N.q, N.c], N.join, -N.over); }

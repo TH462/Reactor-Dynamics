@@ -34,6 +34,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - The board has a drawing of the plant and one panel of controls with six tabs. Rods, Load and SCRAM are always in sight.
 - The phone shows the same board upright, with gauges on top and the tabs at the thumbs.
 - Leaks and breaks are drawn at their place.
+- The pumps are one piece: the suction opens through the rim, nothing lies over the blades, and the water runs on from pipe to casing to pipe. The condensate pump hangs straight under the condenser, the polishers stand beside it. On the phone the feed pump no longer covers the auxiliary feed turbine (`test/verify_phone_cards_ui.js`).
 - After a trip the report says what to do now. On the Simplified PWR it asks for less feed when the feed is still high.
 
 ### Changed
