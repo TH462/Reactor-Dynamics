@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — an "Expected alarms" section in the walkthrough steps (2026-12-26)
+
+- **A step that raises alarms lists them between Checks and More information**: the name as the alarm list has it, when, and why it is normal; "possible" when it comes in some runs only, "On" while it is on. The alarm list marks the same alarms "Expected".
+- Steps carry one `alarms` list in place of `alarm`, `expect_alarms` and `predicts_alarms`. The clock drops for the same alarms as before.
+- Lower Power 2 no longer announces three alarms that came on none of the measured rides.
+
 ### Changed — the shutdown starts make decay heat (#863, #887; 2026-12-26)
 
 - **Hot Standby and Cold Shutdown (and the unlisted Mode 4 start) are a plant that ran at full power and shut down 90 days ago.** They made 0.01 W; they make 0.077 % of rated, 230 kW, with no xenon. Shutdown cooling carries it: Cooler flow starts at 10 % in Cold Shutdown. Boron, rods and the startup are unchanged (critical at step 492 before and after).

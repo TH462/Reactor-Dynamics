@@ -5640,7 +5640,7 @@ if (!only && RUN_LIVE) {
 
 /* 12. AN ALARM THE STEP DECLARED DOES NOT DROP THE CLOCK *(OWNER RULING, 2026-09-14: "Only
  * alarms the step is not expecting")*. A walkthrough step declares the alarms its own evolution
- * causes in `expect_alarms`; those do not break fast-forward, anything else does.
+ * causes in `alarms`; the ones marked `keeps_speed` do not break fast-forward, anything else does.
  *
  * MEASURED ON A REAL SERVICE with a real running plant, through the real `_attentionStop` — the
  * same call `_assembleWithInstructor` makes every broadcast. Only the ALARM ROW is synthetic,
@@ -5808,7 +5808,7 @@ if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO
     // a two-step synthetic procedure: only step 0 declares anything
     svc.instructor.checklist = {
       procedure_id: 'probe', profile_key: 'pwr2', idx: 0, complete: false,
-      proc: { id: 'probe', steps: [{ text: 'declaring step', expect_alarms: expect || [] },
+      proc: { id: 'probe', steps: [{ text: 'declaring step', alarms: (expect || []).map(function (e) { return typeof e === 'string' ? { id: e, keeps_speed: true } : e; }) },
                                    { text: 'the next step' }] },
       done: [false, false], doneBy: [null, null],
     };
@@ -5833,8 +5833,11 @@ if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO
   ck('12. an alarm the active step does NOT declare still drops fast-forward (the control)',
      verdict(undeclared, RHR) === 'alarm', 'verdict ' + verdict(undeclared, RHR));
   var declared = svcWithStep(['rhr_not_in_service']);
-  ck('12. ...and the SAME alarm, declared in that step’s expect_alarms, does not (2026-09-14 ruling)',
+  ck('12. ...and the SAME alarm, declared in that step’s list with `keeps_speed`, does not (2026-09-14 ruling)',
      verdict(declared, RHR) === null, 'verdict ' + verdict(declared, RHR));
+  var listed = svcWithStep([{ id: 'rhr_not_in_service', why: 'because it is expected.' }]);
+  ck('12. ...and one that is only listed as expected, without the mark, still drops it: "Expected" is not "does not break fast-forward"',
+     verdict(listed, RHR) === 'alarm', 'verdict ' + verdict(listed, RHR));
   var declared2 = svcWithStep(['rhr_not_in_service']);
   ck('12. ...while a DIFFERENT alarm on the same step still does ("only alarms it is not expecting")',
      verdict(declared2, OTHER) === 'alarm', 'verdict ' + verdict(declared2, OTHER));
@@ -5882,7 +5885,7 @@ if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO
     var bad = [], carriers = [];
     POOL.forEach(function (pr) {
       (pr.steps || []).forEach(function (st2, i) {
-        (st2.expect_alarms || []).forEach(function (id) {
+        (st2.alarms || []).filter(function (e) { return e.keeps_speed; }).forEach(function (e) { var id = e.id;
           var where = pr.id + ':' + (i + 1) + ' ' + id;
           var a = ALARM[id];
           if (!a) { bad.push(where + ' is not an id in the alarm registry'); return; }
@@ -5892,41 +5895,25 @@ if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO
         });
       });
     });
-    ck('12. every shipped `expect_alarms` id is a real alarm of a drop priority (#655)',
+    ck('12. every shipped `keeps_speed` id is a real alarm of a drop priority (#655)',
        bad.length === 0 && carriers.length >= 1,
        bad.length ? bad.join('; ')
                   : (carriers.length ? carriers.join(' · ')
-                                     : 'NO step declares expect_alarms — the engine half is inert again'));
+                                     : 'NO step declares keeps_speed — the engine half is inert again'));
   })();
 
-  /* EVERY PREDICTED ALARM IS NAMED, AS NORMAL, IN ITS OWN STEP (#969 critic M1, 2026-12-22). A `predicts_alarms` id puts "step N"
-   * on the alarm tile and "named in step N of the walkthrough, which says why it lights" in its hint. Three ids had no such line:
-   * cooldown 11 subcooling_low (a real warning, lit only when the spray shut-off was missed), heat-up 8 pzr_level_dev_high, raise
-   * power 8 pzr_pressure_low. The claim is per NOTE: one note holds the alarm's board name AND says it is normal. NOT COVERED:
-   * whether the reason given is the right one, or whether the alarm lights (`named_alarms` in run_walkthrough_routes does that). */
+  /* THE CLOCK RULE DID NOT MOVE WITH THE LIST (2026-12-26): the marks shipped are the ones `expect_alarms` held before, step by step, and nothing else.
+   * A new one is a decision about the clock: measure it, then add it here. */
   (function () {
-    var LBL = {};
-    ((RD.PWR_CONTROL && RD.PWR_CONTROL.protection && RD.PWR_CONTROL.protection.alarms) || []).forEach(function (a) {
-      LBL[a.id] = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); });
-    function unnamed(pool) {
-      var bad = [], n = 0;
-      pool.forEach(function (pr) { (pr.steps || []).forEach(function (st2, i) { (st2.predicts_alarms || []).forEach(function (id) {
-        n++;
-        var notes = [st2.note || ''].concat((st2.accs || []).map(function (e) { return e.note || ''; }));
-        if (!LBL[id] || !notes.some(function (t) { return t.toLowerCase().indexOf(LBL[id]) >= 0 && /\bnormal\b/.test(t); })) bad.push(pr.id + ':' + (i + 1) + ' ' + id);
-      }); }); });
-      return { bad: bad, n: n };
-    }
-    var got = unnamed(POOL);
-    ck('12. every `predicts_alarms` id is named, and called normal, in a note of its own step (#969)', got.bad.length === 0 && got.n >= 10,
-       got.bad.join('; ') || got.n + ' ids');
-    var inj = JSON.parse(JSON.stringify(POOL.filter(function (pr) { return pr.id === 'pwr_cooldown' || pr.id === 'pwr_startup'; })));
-    inj.forEach(function (pr) {
-      if (pr.id === 'pwr_cooldown') pr.steps[10].predicts_alarms = ['subcooling_low'];
-      else pr.steps[0].note = pr.steps[0].note.replace(' This is normal.', ''); });
-    var ib = unnamed(inj).bad.sort().join('; ');
-    ck('12. INJECTION: subcooling_low put back on cooldown 11, and startup 1 without "This is normal" -> both reported, nothing else',
-       ib === 'pwr_cooldown:11 subcooling_low; pwr_startup:1 turbine_trip', ib || 'nothing reported');
+    var WAS = { 'pwr_heatup:8': 'low_tavg pzr_pressure_lolo pzr_pressure_low rhr_not_aligned turbine_trip', 'pwr_heatup:10': 'low_tavg pzr_pressure_lolo pzr_pressure_low turbine_trip',
+      'pwr_raise_power:3': 'heatup_rate_high pzr_pressure_low', 'pwr_raise_power:4': 'heatup_rate_high pzr_pressure_low', 'pwr_raise_power:5': 'heatup_rate_high pzr_pressure_low',
+      'pwr_shutdown:3': 'cooldown_rate_high pzr_pressure_low', 'pwr_cooldown:1': 'cooldown_rate_high' };
+    function marks(pool) { var o = {}; pool.forEach(function (pr) { (pr.steps || []).forEach(function (q, i) { var k = (q.alarms || []).filter(function (e) { return e.keeps_speed; }).map(function (e) { return e.id; }).sort().join(' '); if (k) o[pr.id + ':' + (i + 1)] = k; }); }); return o; }
+    function off(m) { return Object.keys(Object.assign({}, WAS, m)).filter(function (k) { return WAS[k] !== m[k]; }); }
+    var bad = off(marks(POOL));
+    ck('12. the alarms that do not break fast-forward are the measured ones, on their own steps', bad.length === 0, bad.map(function (k) { return k + ' ' + (marks(POOL)[k] || 'none'); }).join('; ') || Object.keys(WAS).length + ' steps');
+    var inj = JSON.parse(JSON.stringify(POOL)); inj.forEach(function (pr) { if (pr.id === 'pwr_cooldown') pr.steps[1].alarms[0].keeps_speed = true; });
+    ck('12. INJECTION: a mark added to cooldown 2 is reported, nothing else', off(marks(inj)).join() === 'pwr_cooldown:2', off(marks(inj)).join());
   })();
 })();
 }   // end if (RUN_B) -- section 12

@@ -2,8 +2,10 @@
 module.exports = function (h) {
   var psi = function (v) { return v * 145.0377; }, act = function (s, w) { return s.do.filter(function (d) { return d.t.indexOf(w) >= 0; })[0]; };
   return {
-  /* 8: five separate actions in a fixed order, and the four alarms of 350 °F; 14: seven separate checks of eleven readings */
-  over: { 8: 84, 14: 86 },
+  /* 14: seven separate checks of eleven readings */
+  over: { 14: 86 },
+  /* alarms whose name stands in the text, because the text says what the player's own mistake does, or what to do then (run_ckl_short 9) */
+  typed: { 8: ['rhr_not_aligned'] },
   no_rods: [1, 14],
   name: { mwe_output: ['Output', Math.floor], pressure_mpa: ['Primary pressure', function (v) { return Math.ceil(psi(v)); }], rhr_hx_fraction: ['Cooler flow', function (v) { return Math.floor(v * 100); }], steam_dump_setpoint: ['Dump setting', function (v) { return Math.round(psi(v)); }], pressure_setpoint: ['Pressure setting', function (v) { return Math.round(psi(v)); }] },
   /* rows that must rise to a number: the words the tick must hold for the number graded */
@@ -18,8 +20,7 @@ module.exports = function (h) {
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say] */
   known: {
   1: [
-    ['In Cold Shutdown (Mode 5) the water is far below boiling and pressure is low.', 'what the plant is like', ''],
-    ['If Primary pressure reads under about 25 psi, you may see an alarm: Low Subcooling Margin.', 'only after a cooldown to nearly no pressure; no measured route lights it (2026-12-24)', '']],
+    ['In Cold Shutdown (Mode 5) the water is far below boiling and pressure is low.', 'what the plant is like', '']],
   2: [
     ['It stays fully out while the plant runs, so a trip (SCRAM, a fast shutdown) can drop it in and stop the reactor.', 'what the bank is for', 'Withdraw the shutdown bank all the way out'],
     ['If SCRAM reads SCRAMMED / PRESS TO RESET, press it once first.', 'an action that shows while SCRAM needs it', 'SCRAM reads SCRAMMED. Press it once']],
@@ -29,15 +30,11 @@ module.exports = function (h) {
     ['Above 600 psi, letdown is the only way for water to leave the reactor coolant loop.', 'the reason for the step', 'Press OPEN under Letdown']],
   8: [
     ['While you wait, Primary pressure stays under 425 psi.', 'what the player sees while the heaters are off', 'Leave the heaters off until Coolant temp reads 330 °F'],
-    ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel, so the heaters stay off until 330 °F.', 'why the heaters wait', 'Leave the heaters off until Coolant temp reads 330 °F'],
-    ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']]],
+    ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel, so the heaters stay off until 330 °F.', 'why the heaters wait', 'Leave the heaters off until Coolant temp reads 330 °F']],
   9: [
     ['Above 1615 psi you can still open it, but you cannot close it again.', 'the goal gives the range', 'between 665 and 1615 psi']],
   10: [
-    ['Steam pressure, the steam generator\'s pressure, rises toward 1020 psi, and in step 12 you set the steam dump to hold it there.', 'a later step', ''],
-    ['You may see an alarm near 400 °F: Pressurizer Level Above Program.', 'the alarm on the alarm line', 'Pressurizer Level Above Program'],
-    ['Expect four alarms, lit since Coolant temp passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']],
-    ['Pressurizer Pressure Very Low stays lit while Primary pressure is under 1800 psi, even while pressure rises.', 'when that alarm clears', 'Pressurizer Pressure Very Low']],
+    ['Steam pressure, the steam generator\'s pressure, rises toward 1020 psi, and in step 12 you set the steam dump to hold it there.', 'a later step', '']],
   13: [
     ['Above 1972 psi, safety injection turns back on by itself, and it starts if Steam pressure falls to 328 psi.', 'why this waited until now', 'AUTO is lit under Safety injection'],
     ['Steam pressure now reads near 1020 psi, far above that, so it is safe to raise pressure.', 'why this waited until now', ''],
@@ -57,6 +54,5 @@ module.exports = function (h) {
     { name: '544 °F typed wrong in the tick', check: 'numbers', step: 14, run: function (x) { x.s.accs[0].tick = x.s.accs[0].tick.replace('544', '534'); } },
     { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { act(x.s, 'Leave the heaters off').t = 'Wait for the pumps.'; } },
     { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { x.s.do = x.s.do.filter(function (d) { return d !== act(x.s, 'TRIP BLOCKS'); }); } },
-    { name: 'the alarm line of step 8 without turbine trip', check: 'hidden', step: 8, run: function (x) { x.s.alarm = x.s.alarm.replace(' and Turbine Trip / Low Steam Demand', ''); } },
     { name: 'an `until` the layer cannot read', check: 'readable', step: 2, run: function (x) { act(x.s, 'SCRAMMED').until.p = 'scram_latched'; } }]
   }; };

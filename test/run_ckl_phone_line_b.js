@@ -4,15 +4,13 @@
  * does not name. The three rides ran as the player acts on the words, so a rule that hides a press the row needs (SPRAY in Cooldown 11) or comes too early fails here.
  *   node test/run_ckl_phone_line_b.js [--log] [--seed=N] */
 var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, S = RD.CklShort, pass = 0, fail = 0;
-var SRC = require('fs').readFileSync(require('path').join(__dirname, 'run_walkthrough_routes.js'), 'utf8');
-var named = new Function(SRC.slice(SRC.indexOf('function alarmKind('), SRC.indexOf('\n}', SRC.indexOf('function faceAlarm(')) + 2) + ' return faceAlarm;')();
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
 function P(id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }
 function ride(v, id, o) {
   var was = null, at = -1, un = [], st = P(id).steps, seen = 0;
   var r = Q.play(v, id, Object.assign({ react_s: 3, max_min: 900, watch: function (s, out, step, t) {
     var on = {}; (s.alarms || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = a; });
-    if (was) Object.keys(on).forEach(function (k) { if (was[k] || !st[step]) return; seen++; var q = st[step], ok = (q.predicts_alarms || []).concat(q.expect_alarms || []).indexOf(k) >= 0 || named(q.alarm, on[k].label || on[k].text || ''); if (!ok) un.push((step + 1) + ': ' + k + ' at ' + (t / 60).toFixed(1) + ' min'); });
+    if (was) Object.keys(on).forEach(function (k) { if (was[k] || !st[step]) return; seen++; var q = st[step], ok = S.alarms(q).some(function (e) { return e.id === k; }); if (!ok) un.push((step + 1) + ': ' + k + ' at ' + (t / 60).toFixed(1) + ' min'); });
     was = on; at = step; } }, o || {}));
   r.unnamed = un; r.lit = seen; return r;
 }

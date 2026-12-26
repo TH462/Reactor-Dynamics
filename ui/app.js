@@ -3387,7 +3387,7 @@
      * too, it is a second label that changes without its id changing */
     var msivC = (RD.PwrBoardDriver && RD.PwrBoardDriver.msivCause) ? RD.PwrBoardDriver.msivCause(s, ui.register) : null;
     tripCause += msivC ? '\u0003' + msivC.tile : '';
-    var predA = cklPredictedAlarms(s);   /* #818: "predicted by step N" tags, keyed so they come and go */
+    var predA = cklPredictedAlarms(s);   /* #818: the "Expected" tags, keyed so they come and go */
     var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
         (a.base_priority || '') + '\u0001' + (alarmSeen[a.id] || 0);
@@ -3416,6 +3416,7 @@
       // NUREG-0700 §4.3.6-3 warns that personnel can misread an alarm when they
       // do not realise a mode-defined change took effect, so the tile says what
       // it is NORMALLY classed as — the reworded label already says why.
+      var tagged = predA[a.id] && a.priority !== 'status';   // a status line is no alarm: the cold plant's own say "expected" in their name
       var prioTxt = a.priority + (a.base_priority ? ' (normally ' + a.base_priority + ')' : '');
       // Inspection (#96): the tile carries both tiers. The summary is the tile's
       // own facts; the detail says what condition brought it in, from the plant's
@@ -3424,12 +3425,12 @@
         ? ' data-scanner-doc="ch6_when_things_go_wrong" data-scanner-sec="6.2"' : '';
       return '<div class="alarm-tile ' + sev + unack + '" data-ack="' + a.id +
         '" data-scanner-hint="' + esc(label) + ' — ' + prioTxt + ' alarm (' + cat + '), annunciated ' + stamp + ' sim time' +
-          (predA[a.id] ? ', named in step ' + predA[a.id] + ' of the walkthrough, which says why it lights' : '') +
+          (tagged ? ', expected in step ' + predA[a.id] + ' of the walkthrough, which says why it lights' : '') +
           '. Reads the instrument; ' + (unack ? 'click to acknowledge.' : 'acknowledged.') + '"' +
         ' data-scanner-detail="' + esc(alarmDetail(a)) + '"' + docAttr + '>' +
         '<span class="bar" role="img" aria-label="' + a.priority + '"></span>' + (stamp ? '<span class="alarm-t">' + stamp.replace('T+', '') + '</span>' : '') +
         '<span class="label">' + label +
-        (predA[a.id] ? ' <span class="alarm-pred">step ' + predA[a.id] + '</span>' : '') + '</span></div>';
+        (tagged ? ' <span class="alarm-pred">Expected</span>' : '') + '</span></div>';
     }).join('');
     layoutAlarms(top);
   }
@@ -6393,10 +6394,9 @@
    * the button is always on screen — and what can be hidden instead is TEXT behind it. `.ckl-more`
    * says so: a fade and a "scroll for more" label on the pinned row, gone once the reader reaches
    * the end. Measured off the scroller's own geometry, never a guess from the step's length. */
-  /* WHICH ACTIVE ALARMS THE CURRENT WALKTHROUGH STEP TOLD THE PLAYER TO EXPECT (#818) —
-   * `{ alarmId: stepNumber }` off the active step's authored `predicts_alarms`. The tile stays red;
-   * renderAlarms only adds a tag, and the tag goes when the step does. Read off the POOL like the
-   * step text; the snapshot supplies only which leg and step are live. */
+  /* WHICH ALARMS THE CURRENT WALKTHROUGH STEP TELLS THE PLAYER TO EXPECT (#818): `{ alarmId: stepNumber }` off the active step's `alarms`,
+   * the same list its section "Expected alarms" is drawn from (owner, 2026-12-26). The tile keeps its colour; renderAlarms only adds the word
+   * "Expected", and it goes when the step does. Read off the POOL like the step text; the snapshot supplies only which leg and step are live. */
   function cklPredictedAlarms(s) {
     var ck = s && s.instructor && s.instructor.checklist, out = {};
     if (!ck || ck.complete || ck.step_index == null) return out;
@@ -6404,7 +6404,7 @@
     var pr = null;
     for (var i = 0; i < pool.length; i++) if (pool[i].id === ck.procedure_id) { pr = pool[i]; break; }
     var st = pr && pr.steps && pr.steps[ck.step_index];
-    (st && st.predicts_alarms || []).forEach(function (id) { out[id] = ck.step_index + 1; });
+    RD.CklShort.alarms(st).forEach(function (e) { out[e.id] = ck.step_index + 1; });
     return out;
   }
 
@@ -6545,7 +6545,23 @@
       var unseen = d.until && ck.do_met && !ck.do_met[k] && ck.do_ever && !ck.do_ever[k];   // the board has not shown it done in this step: another number was typed
       var past = !on && !unseen && (row < 0 || (ck.do_met && ck.do_met[k]) || d.rows[d.rows.length - 1] < row);
       return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : past ? 'ckl-do-done' : 'ckl-do-next') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, RD.CklShort.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
-    }).join('') + '</ol>' + (band ? '' : rules) + (st.alarm && !over ? '<div class="ckl-alarm">' + mesc(st.alarm) + '</div>' : '');
+    }).join('') + '</ol>' + (band ? '' : rules);
+  }
+  /* THE SECTION "EXPECTED ALARMS" (owner, 2026-12-26: "a standardized clear, dedicated, expected alarm section for steps"): the same in every step that
+   * has any, between Checks and "More information", never folded. The name is the alarm list's own. An alarm that is on gets light gray and the word "On",
+   * not an alarm colour: it is not trouble. "On" keeps its room while the alarm is off, so nothing moves when it comes. */
+  var cklAlarmRows = { key: '', ids: {} };   // the `if_on` alarms this step has drawn: once drawn, a line stays to the end of the step
+  function cklAlarmsOn(st, s) {
+    var on = {}; ((s && s.alarms) || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = 1; });
+    return RD.CklShort.alarms(st).filter(function (e) { return on[e.id]; }).map(function (e) { return e.id; });
+  }
+  function cklAlarmsBox(pr, i, s) {
+    var st = pr.steps[i], on = cklAlarmsOn(st, s), key = pr.id + '#' + i; if (cklAlarmRows.key !== key) cklAlarmRows = { key: key, ids: {} };
+    on.forEach(function (id) { cklAlarmRows.ids[id] = 1; });
+    var L = RD.CklShort.alarms(st).filter(function (e) { return !e.if_on || cklAlarmRows.ids[e.id]; }); if (!L.length) return '';
+    return '<div class="ckl-alarms"><b class="ckl-alarms-h">Expected alarms</b><ul>' + L.map(function (e) { var lit = on.indexOf(e.id) >= 0;
+      return '<li class="ckl-alarm' + (lit ? ' ckl-alarm-on' : '') + '"><span class="ckl-alarm-n">' + mesc(RD.CklShort.nb(RD.CklShort.alarmName(e.id, ui.register))) + (e.maybe ? ' <i>possible</i>' : '') + '</span>' +
+        '<span class="ckl-alarm-s"' + (lit ? '' : ' aria-hidden="true"') + '>On</span><span class="ckl-alarm-w">' + mesc(RD.CklShort.nb(RD.CklShort.alarmText(e))) + '</span></li>'; }).join('') + '</ul></div>';
   }
   /* The row over the ticks: "Checks", so that they are not read as a second list of things to do, and the suggested time warp. The warp is said while it is
    * above 1×, or while the clock runs faster than a 1× row; every wording the step can show keeps its place, so nothing below moves when it changes. */
@@ -6660,7 +6676,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck), cklDueKey(pr, ck),
-      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.more_on || []).join(), (ck.row_now || []).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.more_on || []).join(), (ck.row_now || []).join(), cklAlarmsOn(pr.steps && pr.steps[ck.step_index], s).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -7359,7 +7375,8 @@
        * the background. we just need to clean up the steps and subtext to be more streamlined and
        * concise.")*. #818 package C made this a <details> closed on arrival; the answer to unread
        * subtext is SHORTER subtext (#819), not hidden subtext. Do not re-fold it. */
-      if (short) det = cklShortMore(pr, st, i, ck);
+      if (active && !lastShown) det += cklAlarmsBox(pr, i, s);
+      if (short) det += cklShortMore(pr, st, i, ck);
       else if (st.why && cklWhyFolded(pr, st)) {
         /* `why_fold` (opt-in, see the field block): the ruling above stands for every step that does not author it */
         var whyOpen = cklWhyOpenKey === pr.id + '#' + i;
@@ -7680,7 +7697,7 @@
    *
    * `press_expected` IS FOR THE CONTINGENCY PRESS — a step that really does want the pulsing ring
    * but is graded on the PLANT rather than on a command ("if it does not, press AUTO"). It is a
-   * declaration and not a heuristic for the same reason `expect_alarms` is one: nothing outside
+   * declaration and not a heuristic for the same reason `alarms[].keeps_speed` is one: nothing outside
    * the step can tell a conditional press from a lamp the player is only meant to read. MEASURED
    * on the built pools 2026-09-20: exactly THREE steps in the shipped pwr2 pool carry `hl` with
    * no command behind it — `pwr_startup` 3, 11 and 12 — and all three are real contingency

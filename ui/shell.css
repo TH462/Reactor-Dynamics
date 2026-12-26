@@ -2965,7 +2965,7 @@ select.num-input { width: auto; }
   content: ''; position: absolute; left: 0; right: 0; top: -22px; height: 22px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--bg-elevated));
 }
-/* "step N" on an alarm tile the walkthrough predicted (#818; its words moved to the hint, #939) — the tile keeps its severity colour,
+/* "Expected" on an alarm tile the walkthrough step lists (#818; owner, 2026-12-26) — the tile keeps its severity colour,
    this only says the walkthrough told the player it was coming. */
 .alarm-pred { display: inline-block; font-size: 9px; line-height: 11px; padding: 0 3px; font-weight: 400; border: 1px solid var(--border);
   border-radius: 3px; color: var(--text-2); white-space: nowrap; }
@@ -3855,7 +3855,15 @@ select.num-input { width: auto; }
 .ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
 .ckl-intro p { margin: 4px 0 0; } .ckl-intro .ckl-intro-skip { color: var(--text-2); }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }
-.ckl-alarm { font-size: 13px; line-height: 1.35; color: var(--text-2); margin: 4px 0 6px; }
+/* EXPECTED ALARMS: light gray marks one that is on; yellow and red are for trouble, and the card's blue is for what to do now. "On" keeps its room, so nothing moves when an alarm comes */
+.ckl-alarms { margin: 8px 0 2px; } .ckl-alarms-h { display: block; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }
+.ckl-alarms ul { list-style: none; margin: 2px 0 0; padding: 0; }
+.ckl-alarm { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 2px 0 3px 8px; border-left: 3px solid var(--border); font-size: 12.5px; line-height: 1.35; color: var(--text-2); }
+.ckl-alarm + .ckl-alarm { margin-top: 3px; }
+.ckl-alarm-n { color: var(--text); font-weight: 600; } .ckl-alarm-n > i { font-style: normal; font-weight: 400; color: var(--text-2); }
+.ckl-alarm-s { visibility: hidden; align-self: start; padding: 0 5px; border-radius: 3px; font-size: 11px; line-height: 16px; font-weight: 600; background: #c8d0d8; color: #0d141b; }
+.ckl-alarm-w { grid-column: 1 / -1; }
+.ckl-alarm-on { border-left-color: #c8d0d8; } .ckl-alarm-on .ckl-alarm-s { visibility: visible; }
 .ckl-chk-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; align-items: baseline; margin: 2px 0 1px; font-size: 12px; line-height: 1.4; color: var(--text-2); }
 .ckl-last-kept.ckl-short { opacity: 1; }   /* read again after the finish: the ticks say it is done, and dimming made the grey text too faint */
 .ckl-chk-h > b { font-weight: 600; }

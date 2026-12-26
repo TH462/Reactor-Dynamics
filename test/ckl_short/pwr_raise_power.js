@@ -2,7 +2,7 @@
 module.exports = function (h) {
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
-  over: { 3: 92, 4: 80 },   /* the load once, then both rod buttons and when to let go */
+  over: { 3: 76, 4: 72 },   /* the load once, then both rod buttons and when to let go */
   known: {
   1: [['On the way up the reactor trips at 25 % or 35 % if a startup trip is still on, so check first.', 'why the check is there; the goal under the title', 'rows read BLOCKED'],
       ['IR HIGH FLUX trips it at 25 % power, and PR HIGH (LOW SETPT) at 35 %.', 'why the check is there', 'rows read BLOCKED'],

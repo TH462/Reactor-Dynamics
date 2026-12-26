@@ -969,6 +969,10 @@ function CUT_DO(st, words) { var d = st.do.filter(function (x) { return x.t.inde
 /* the five-step climb with other boron numbers, on every row and action that names them */
 function BORON5(P, a, b) { [[1, 900, a], [2, 860, b], [3, 860, b]].forEach(function (x) { var st = P.steps[x[0]], n = 0; st.accs.forEach(function (e) { if (e.p === 'boron_target_ppm') { e.v = x[2]; if (e.cmd) e.cmd = Object.assign({}, e.cmd, { value: x[2] }); n++; } });
   st.do.forEach(function (d) { if (new RegExp('[Tt]ype ' + x[1] + ' in (?:Boron|it)').test(d.t)) { d.t = d.t.split(String(x[1])).join(String(x[2])); d.until.v = x[2]; n++; } }); if (st.cmd && st.cmd.channel_id === 'boron_conc') st.cmd.value = x[2]; if (n !== 2) throw new Error('BORON5: ' + n + ' on step ' + (x[0] + 1)); }); }
+/* a step's list of expected alarms, broken: gone, or one alarm off it, with another promised in its place */
+function noList(P, n) { if (!(P.steps[n - 1].alarms || []).length) throw new Error('step ' + n + ' has no list to delete'); delete P.steps[n - 1].alarms; }
+function offList(P, n, id, put) { var st = P.steps[n - 1], l = (st.alarms || []).length; st.alarms = (st.alarms || []).filter(function (e) { return e.id !== id; });
+  if (st.alarms.length !== l - 1) throw new Error('step ' + n + ' does not list ' + id); if (put) st.alarms.push({ id: put, why: 'because the injection says so.' }); }
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
@@ -1077,31 +1081,31 @@ var MUTATIONS = [
     why: '#952: 8b graded on any pressure instead of the OFF lamp: it ticks on entry with the heaters ON and the wait runs heated',
     mutate: function (P) { var e = P.steps[7].accs[1]; e.p = 'pressure_mpa'; e.op = '>'; e.v = 0; } },
   { id: 'heatup_8e_stale_alarms', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'layman #952 S-1: step 8\'s alarm line put back to the two alarms of the pre-2026-12-17 text (Shutdown Cooling Not In Service and Pressurizer Level Above Program), two alarms the player\'s route no longer raises in step 8',
-    mutate: function (P) { if (!/Low Coolant Temperature/.test(P.steps[7].alarm)) throw new Error('heatup_8e_stale_alarms: no alarm line'); P.steps[7].alarm = 'Expect alarms for shutdown cooling not in service and high pressurizer level.'; } },   /* the face's alarm line since 2026-12-24 (short form) */
+    why: 'layman #952 S-1: step 8 listing an alarm that its evolution does not raise (Reactor Trip), promised to the player',
+    mutate: function (P) { offList(P, 8, 'low_tavg', 'reactor_trip'); } },
   { id: 'heatup_10_standing_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'critic round 1 MEDIUM 1: step 10\'s alarm line without low coolant temperature, which is lit at entry',
-    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace('Low Coolant Temperature, ', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_standing_unnamed: not on the line'); } },
+    why: 'critic round 1 MEDIUM 1: step 10\'s list without Low Coolant Temperature, which is on when the step opens',
+    mutate: function (P) { offList(P, 10, 'low_tavg'); } },
   /* RE-AIMED 2026-12-21-develop-e (#860). Was heatup_10_caution_unnamed (step 10 without its Pressurizer Level Above Program note); on the
    * slower heat-up that caution no longer lights on the typical route (the note is now hedged for chain round 2, where it does), and the injection went blind. The invariant
    * it guards is the caution half of `named_alarms` (a newly-lit caution on an operating leg's typical route is named), so it moves to the
    * caution the typical route still lights: step 9's Accumulators Still Lined Up (accum_aligned, at 690 psia, MEASURED), the layman case the
    * rule was built from. Validated on both plants: that caution lit in step 9 before #860 too (manual_procedures LAYMAN 2026-12-21 S-1). */
   { id: 'heatup_9_caution_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: '2026-12-21 cautions sweep: step 9 without its Accumulators Still Lined Up note -- the caution lights at 690 psia unnamed (the layman case the rule was built from)',
-    mutate: function (P) { if (!P.steps[8].alarm) throw new Error('heatup_9_caution_unnamed: no alarm line'); delete P.steps[8].alarm; } },
+    why: '2026-12-21 cautions sweep: step 9\'s list without Accumulators Still Lined Up -- the caution lights at 690 psia (the layman case the rule was built from)',
+    mutate: function (P) { offList(P, 9, 'accum_aligned'); } },
   { id: 'heatup_8_no_alarm_line', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'step 8 without its alarm line: the four alarms of 350 degF light unnamed',
-    mutate: function (P) { if (!P.steps[7].alarm) throw new Error('heatup_8_no_alarm_line: no line to delete'); delete P.steps[7].alarm; } },
+    why: 'step 8 without its list: the four alarms of 350 degF light and are not expected',
+    mutate: function (P) { noList(P, 8); } },
   { id: 'heatup_10_low_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'step 10\'s alarm line with "very low" alone: Pressurizer Pressure Low stands lit too, and "low ..." is not read inside "very low ..."',
-    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace('Pressurizer Pressure Low, ', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_low_unnamed: not on the line'); } },
+    why: 'step 10\'s list with Pressurizer Pressure Very Low alone: Pressurizer Pressure Low stands lit too',
+    mutate: function (P) { offList(P, 10, 'pzr_pressure_low'); } },
   { id: 'press_dead_spray_fix_5', leg: 'pwr_pressure_control', route: 'spray_off_5', expect: 'must_fire',
     why: 'step 5\'s AUTO recovery with an `until` that is always met: the card never draws it, so the player never reads it',
     mutate: function (P) { var d = P.steps[4].do.filter(function (q) { return q.fix; }); if (d.length !== 1) throw new Error('press_dead_spray_fix_5: ' + d.length); d[0].until.v = -1; } },
   { id: 'heatup_10_level_unnamed', leg: 'pwr_heatup', route: 'typical', expect: 'named_alarms',
-    why: 'step 10\'s alarm line without high pressurizer level, which lights near 397 degF',
-    mutate: function (P) { var a = P.steps[9].alarm; P.steps[9].alarm = a.replace(', Pressurizer Level Above Program', ''); if (P.steps[9].alarm === a) throw new Error('heatup_10_level_unnamed: not on the line'); } },
+    why: 'step 10\'s list without Pressurizer Level Above Program, which lights near 397 degF',
+    mutate: function (P) { offList(P, 10, 'pzr_level_dev_high'); } },
   /* critic round 1 L2: raise power 5's caution note removed. The caution lights on seeds 42/123/1 (2 s) and on late_pull_7 / cold_late_6; the
    * typical route is graded on its default seed, so the injection is a typical-route one and reds only where the seed lights it (measured below). */
   /* seed 5 since 2026-12-23 (lane/findings): 4a at 1x and the step's own rung after it moved the noise phase. MEASURED pzr_level_dev_low in step 5 at +404 s on
@@ -1122,14 +1126,14 @@ var MUTATIONS = [
   /* RAISE POWER ON THE FIVE-STEP CARD (2026-12-24). The 28 injections of the ten-step card, each at the step where its fault can happen now; the old forms and their
    * histories: git show c06fad4e:test/run_walkthrough_routes.js. RW5 / DROP5: change or remove the action that says it, on each listed step. */
   { id: 'raise_3_pressure_unnamed', leg: 'pwr_raise_power', route: 'reader', expect: 'named_alarms',
-    why: 'raise-power 3 naming another alarm in place of low pressurizer pressure: it lights unnamed on the player who reads',
-    mutate: function (P) { var st = P.steps[2], a = st.alarm; st.alarm = String(a).replace('Pressurizer Pressure Low', 'Heatup Rate High'); if (st.alarm === a) throw new Error('raise_3_pressure_unnamed: alarm line not found'); } },
+    why: 'raise-power 3 listing another alarm in place of Pressurizer Pressure Low: it lights unlisted on the player who reads',
+    mutate: function (P) { offList(P, 3, 'pzr_pressure_low', 'cooldown_rate_high'); } },
   { id: 'raise_3_no_alarm_line', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms',
-    why: 'raise-power 3 without its alarm line: low pressurizer pressure lights unnamed on the player who does everything right',
-    mutate: function (P) { if (!/Pressurizer Pressure Low/.test(P.steps[2].alarm || '')) throw new Error('raise_3_no_alarm_line: alarm line not found'); delete P.steps[2].alarm; } },
+    why: 'raise-power 3 without its list: Pressurizer Pressure Low lights unlisted on the player who does everything right',
+    mutate: function (P) { noList(P, 3); } },
   { id: 'raise_3_alarm_drops', leg: 'pwr_raise_power', route: 'reader', expect: 'clock_kept',
-    why: 'raise-power 3 without pzr_pressure_low in expect_alarms: the alarm drops the clock to 1x in the long climb',
-    mutate: function (P) { var x = P.steps[2].expect_alarms, q = x.indexOf('pzr_pressure_low'); if (q < 0) throw new Error('raise_3_alarm_drops: not declared'); x.splice(q, 1); } },
+    why: 'raise-power 3 with Pressurizer Pressure Low listed but not marked `keeps_speed`: expected, and it still drops the clock to 1x in the long climb',
+    mutate: function (P) { var e = P.steps[2].alarms.filter(function (q) { return q.id === 'pzr_pressure_low' && q.keeps_speed; })[0]; if (!e) throw new Error('raise_3_alarm_drops: not marked'); delete e.keeps_speed; } },
   /* on the startup's plant this player still finishes (MEASURED: ΔREF peaks at +40.5 degF, the card's INSERT lines bring it back): what it breaks is the rods, pinned at 627 */
   { id: 'chain_count_pulls', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     why: 'ten steps every plant-minute of the climb and ΔREF never read, on the plant the startup hands over',
@@ -1201,17 +1205,14 @@ var MUTATIONS = [
    * 20 21 26), and stands into step 3, so an unnamed step 3 lit nothing new. Same verdict, on the step that lights it. Was `lower_3_ppl_unnamed`. */
   /* on step 2 until 2026-12-25: Raise Power and Hold Full Power now end cooler, and step 2 of the climb chain lights no alarm any more */
   { id: 'lower_3_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
-    why: 'lower power 3 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 3 on the climb chain',
-    /* the sentence is SWAPPED, not deleted: `named_alarms` grades a raised warning only on a step with an "expected" note (a caution on
-     * any operating-leg step), so a bare deletion can leave the step ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
-    mutate: function (P) { var n = 0; var st = P.steps[2], was = st.alarm; st.alarm = was.replace('Pressurizer Pressure Low', 'Heatup Rate High'); if (st.alarm !== was) n++;   /* the face's alarm line since 2026-12-24 (short form) */
-      if (n !== 1) throw new Error('lower_3_ppl_unnamed: sentence not found'); } },
+    why: 'lower power 3 listing another alarm in place of Pressurizer Pressure Low -- the alarm lights unlisted in step 3 on the climb chain',
+    mutate: function (P) { offList(P, 3, 'pzr_pressure_low', 'heatup_rate_high'); } },
   { id: 'lower_2_no_rate_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'own_row',
     why: 'lower power 2 without "Load rate does not read 5": the load walks down at the Load rate 1 Raise Power left, and the first check ticks only on its relief',
     mutate: function (P) { P.steps[1].do = P.steps[1].do.filter(function (d) { return !/Load rate on the Turbine tab does not read/.test(d.t); }); } },
   { id: 'lower_3_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
-    why: 'lower power 3 without its alarm line: a short step is graded for alarms whether or not it names any',
-    mutate: function (P) { if (!P.steps[2].alarm) throw new Error('lower_3_no_alarm_line: no line to delete'); delete P.steps[2].alarm; } },
+    why: 'lower power 3 without its list: a step is graded for alarms whether or not it lists any',
+    mutate: function (P) { noList(P, 3); } },
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
     /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
@@ -1241,8 +1242,8 @@ var MUTATIONS = [
     mutate: function (P) { var a = P.steps[6]; delete a.moving_speed; doOf(P, 6, 'until Control rods').t = 'Press MED, then hold WITHDRAW until Source range reads 3.0e3 or more.'; } },
   /* a promised alarm that does not light, and the one standing at entry left unnamed. (The line deleted: run_ckl_short, `known` 1 in test/ckl_short/pwr_startup.js.) */
   { id: 'startup_1_wrong_alarm', route: 'typical', expect: 'named_alarms',
-    why: 'step 1 promising low pressurizer pressure instead of the turbine trip that is lit',
-    mutate: function (P) { P.steps[0].alarm = 'Expect an alarm for low pressurizer pressure.'; P.steps.length = 1; } },
+    why: 'step 1 promising Pressurizer Pressure Low instead of the turbine trip that is lit',
+    mutate: function (P) { offList(P, 1, 'turbine_trip', 'pzr_pressure_low'); P.steps.length = 1; } },
   { id: 'startup6_no_speed', route: 'typical', expect: 'rod_speed',
     why: 'step 6 asks for FAST while the board lights MED (a card that names no speed stops the run: FACE, hold_count)',
     mutate: function (P) { var d = doOf(P, 5, 'ress MED, then hold'); d.t = d.t.replace('ress MED', 'ress FAST'); } },
@@ -1510,24 +1511,24 @@ var MUTATIONS = [
   /* 2026-12-21-develop-g: shutdown step 1 without its scram note -- a no-note step, where `named_alarms` never looked; Reactor Trip and
    * Turbine Trip light at the press (+30 s, MEASURED seed 42) and only `named_wc` sees them. */
   { id: 'shutdown_1_trip_unnamed', leg: 'pwr_shutdown', route: 'typical', expect: 'named_wc',
-    why: 'shutdown step 1 with no "expected" note -- the scram raises Reactor Trip and Turbine Trip unnamed',
-    mutate: function (P) { if (!P.steps[0].alarm) throw new Error('shutdown_1_trip_unnamed: no line to delete'); delete P.steps[0].alarm; delete P.steps[0].predicts_alarms; } },
+    why: 'shutdown step 1 with no list -- the scram raises Reactor Trip and Turbine Trip unlisted',
+    mutate: function (P) { noList(P, 1); } },
   /* 2026-12-24, the short form: each promised or named alarm line deleted, seen by the alarm grading of the route that lights it */
   { id: 'cooldown_1_no_alarm_line', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'named_alarms',
-    why: 'cooldown 1 without its alarm line: the condenser hotwell alarm light unnamed',
-    mutate: function (P) { if (!P.steps[0].alarm) throw new Error('cooldown_1_no_alarm_line: no line to delete'); delete P.steps[0].alarm; delete P.steps[0].predicts_alarms; } },
+    why: 'cooldown 1 without its list: the condenser hotwell alarm lights unlisted',
+    mutate: function (P) { noList(P, 1); } },
   { id: 'cooldown_2_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
-    why: 'cooldown 2 without its alarm line: the relief valve and low pressure alarms light unnamed',
-    mutate: function (P) { if (!P.steps[1].alarm) throw new Error('cooldown_2_no_alarm_line: no line to delete'); delete P.steps[1].alarm; delete P.steps[1].predicts_alarms; } },
+    why: 'cooldown 2 without its list: the relief valve and low pressure alarms light unlisted',
+    mutate: function (P) { noList(P, 2); } },
   { id: 'cooldown_4_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
-    why: 'cooldown 4 without its alarm line: the coolant temperature, hotwell and shutdown cooling alarms light unnamed',
-    mutate: function (P) { if (!P.steps[3].alarm) throw new Error('cooldown_4_no_alarm_line: no line to delete'); delete P.steps[3].alarm; delete P.steps[3].predicts_alarms; } },
+    why: 'cooldown 4 without its list: the coolant temperature, hotwell and shutdown cooling alarms light unlisted',
+    mutate: function (P) { noList(P, 4); } },
   { id: 'cooldown_5_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
-    why: 'cooldown 5 without its alarm line: the relief valve alarm light unnamed',
-    mutate: function (P) { if (!P.steps[4].alarm) throw new Error('cooldown_5_no_alarm_line: no line to delete'); delete P.steps[4].alarm; delete P.steps[4].predicts_alarms; } },
+    why: 'cooldown 5 without its list: the relief valve alarm lights unlisted',
+    mutate: function (P) { noList(P, 5); } },
   { id: 'cooldown_6_no_alarm_line', leg: 'pwr_cooldown', route: 'typical', expect: 'named_alarms',
-    why: 'cooldown 6 without its alarm line: the accumulator alarm light unnamed',
-    mutate: function (P) { if (!P.steps[5].alarm) throw new Error('cooldown_6_no_alarm_line: no line to delete'); delete P.steps[5].alarm; delete P.steps[5].predicts_alarms; } },
+    why: 'cooldown 6 without its list: the accumulator alarm lights unlisted',
+    mutate: function (P) { noList(P, 6); } },
   /* shutdown 3 has no alarm line: no route lights Cooldown Rate High, MEASURED 2026-12-24 on typical, dump_auto_late and chain down, 8 seeds each. The note behind More still names it. */
   { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
     why: 'pwr_shutdown as it was before #880 (Load 0, then the scram a minute\'s read later): an SG safety valve lifts',
@@ -1917,6 +1918,7 @@ function runJob(legId, routeId, mutId, ctx) {
       return { type: 'error', message: msg };
     }
   }
+  function keepIds(st) { return RD.CklShort.alarms(st).filter(function (e) { return e.keeps_speed; }).map(function (e) { return e.id; }); }   /* the listed alarms that do not break fast-forward */
   function activeAlarms() { var o = {}; (s.alarms || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') o[a.id] = 1; }); return o; }
   /* #931 THE PULL THE ROD STOP CUT: what each withdraw pull asked for against what the bank did (`v.pulls`). A stop cancels the rest
    * of a pull (#907), and a refused one moves nothing; either way the bank comes to rest short. */
@@ -2064,42 +2066,16 @@ function runJob(legId, routeId, mutId, ctx) {
       if (table.peak_check && pk) out[k].peak_max = +pk[1];
       Object.keys(table.forbid_raise || {}).forEach(function (fk) { if (resolveKey(proc, fk) === k) out[k].forbid = table.forbid_raise[fk]; });
       out[k].tap_again = (st.accs || []).some(function (e) { return /Keep holding: they move again when the power falls below it\./.test(e.more_note || e.note || ''); });   /* `pulls` */
-      if (st.expect_alarms) out[k].expect = st.expect_alarms.slice();   /* #825: the rate verdict counts an alarm unless its step declares it */
+      if (keepIds(st).length) out[k].expect = keepIds(st);   /* #825: the rate verdict counts an alarm unless its step declares it */
       S.alarm0 = activeAlarms();
-      /* THE ALARMS A NOTE NAMES AS EXPECTED (2026-12-17, layman #952 S-1): heatup 8e's note named two alarms that
-       * #952 had moved out of the step and missed the four that do come, and no gate read prose. The registry
-       * alarms whose board label (before any " — " qualifier) appears in a note that says "expected" are the
-       * step's claim; `named_alarms` grades it on the typical route. */
-      /* Per NOTE (critic round 1, LOW 2): only a note that says "expected" (not "unexpected") names alarms, and the hedge
-       * ("can light", "may come in ... or not at all") is that note's own. */
-      var expN = [st.note || ''].concat((st.accs || []).map(function (e) { return e.note || ''; }))
-        .filter(function (n) { return /(^|[^n])expected|\b(?:expect|see) (?:an|two|three|four) alarms?\b/i.test(n.replace(/unexpected/gi, ''));   /* #969: the template is now "Expect an alarm ...: Name. This is normal." or "You may see an alarm" (the hedge) */ });
-      if (expN.length || st.do) {   /* a SHORT step is always graded: its claim is the alarm line on its face, and no line claims no alarm */
-        var lcA = expN.join(' ').toLowerCase();
-        /* labels match with any trailing " (...)" qualifier stripped too (2026-12-21, critic L1): "Heatup Rate High (...)" and the other
-         * bracketed labels are named in prose without the bracket. BLIND SPOT (critic L3): a caution lit and cleared BETWEEN broadcasts
-         * (6 plant-s at 60x, 60 plant-s at 600x) is invisible to this gate and to the player. */
-        /* the REGISTRY's Learning label, not the live `tile_label`: in Modes 4/5 the cold-plant alarms carry their status
-         * reclassification at step entry, and the note is written for the board the player reaches */
-        var nmA = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && (st.do ? faceAlarm(st.alarm, lb) : lcA.indexOf(lb) >= 0); })
-          .map(function (a) { return a.id; });
-        /* PER-NOTE HEDGE (CI rc12 run 50628960128, chain heatup#2 step 8): a hedged note ("can light") names an alarm the step
-         * MAY raise -- it satisfies the second half (raised and named) but is not required lit. `named_req` holds only names from
-         * unhedged notes. Before, one hedged sentence beside an unhedged one was all-or-nothing. */
-        var reqN = expN.filter(function (n) { return !/\b(can|may|might)\b|or not at all/i.test(n); }).join(' ').toLowerCase();
-        var nmR = ((RD.PWR_PROTECTION || {}).alarms || []).filter(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim().toLowerCase(); return lb.length > 3 && reqN.indexOf(lb) >= 0; })
-          .map(function (a) { return a.id; });
-        if (st.do) { var hd = alarmHedged(st.alarm); out[k].named = nmA; out[k].named_req = []; out[k].named_hedged = hd; out[k].standing = Object.keys(S.alarm0);
-          /* "Expect an alarm for ...": each KIND it names must light (one alarm of the kind is enough). "... are normal here" and "may" do not promise */
-          out[k].named_kinds = hd ? [] : alarmKinds(st.alarm, ((RD.PWR_PROTECTION || {}).alarms || []));
-          /* a note behind More that says the alarms are "lit since" an earlier step: the line must name all that stand at entry, as in the old form */
-          if (!hd && (st.accs || []).some(function (e) { return /lit since|still lit/i.test(e.more_note || ''); })) out[k].standing_wc = (s.alarms || []).filter(function (a) { return S.alarm0[a.id] && (a.priority === 'warning' || a.priority === 'critical'); }).map(function (a) { return a.id; }); }
-        else if (nmA.length) { out[k].named = nmA; out[k].named_req = nmR; out[k].standing = Object.keys(S.alarm0);
-          /* warning/critical already lit at entry: a note that claims the standing set ("lit since", "still lit") must name them
-           * all (critic round 1, MEDIUM 1). An arrival note ("... come in: expected") claims only what arrives. */
-          if (expN.some(function (n) { return /lit since|still lit/i.test(n); })) out[k].standing_wc = (s.alarms || []).filter(function (a) { return S.alarm0[a.id] && (a.priority === 'warning' || a.priority === 'critical'); }).map(function (a) { return a.id; });
-          out[k].named_hedged = expN.every(function (n) { return /\b(can|may|might)\b|or not at all/i.test(n); }); }
-      }
+      out[k].stood = (s.alarms || []).filter(function (a) { return a.state && a.state !== 'clear' && a.priority !== 'status'; }).map(function (a) { return a.id; });
+      /* THE STEP'S LIST OF EXPECTED ALARMS (`alarms`, ui/manual_procedures.js; owner, 2026-12-26) is its claim; until then the claim was read out
+       * of the prose. `named`: every alarm of the list; `named_req`: the ones not marked `maybe` or `if_on`, which must be on in the step. `named_alarms`
+       * grades it. BLIND SPOT: a caution lit and cleared BETWEEN broadcasts (6 plant-s at 60x, 60 plant-s at 600x) is invisible to this gate and
+       * to the player. */
+      out[k].standing = out[k].stood;
+      var lstA = RD.CklShort.alarms(st);
+      if (lstA.length) { out[k].named = lstA.map(function (e) { return e.id; }); out[k].named_req = lstA.filter(function (e) { return !e.maybe && !e.if_on; }).map(function (e) { return e.id; }); }
     }
     /* the step's pressure / subcooling floor and the alarms it RAISED (layman pass 5, S-4/S-5/S-6:
      * a stepped report of what the player's board did, printed by stepTable, asserted nowhere) */
@@ -2118,7 +2094,7 @@ function runJob(legId, routeId, mutId, ctx) {
     hourTrack();
     (s.alarms || []).forEach(function (a) {
       if (a.state && a.state !== 'clear' && !S.alarm0[a.id] && a.priority !== 'status') {
-        S.alarm0[a.id] = 1; out[k].expects = st.expect_alarms || []; (out[k].raised = out[k].raised || []).push(a.id + '@' + f(pNow, 0) + 'psia/' + f(pv('tavg_c') * 9 / 5 + 32) + 'F');
+        S.alarm0[a.id] = 1; out[k].expects = keepIds(st); (out[k].raised = out[k].raised || []).push(a.id + '@' + f(pNow, 0) + 'psia/' + f(pv('tavg_c') * 9 / 5 + 32) + 'F');
         if (a.priority === 'warning' || a.priority === 'critical') { (out[k].raised_wc = out[k].raised_wc || []).push(a.id); (out[k].wc_at = out[k].wc_at || {})[a.id] = Math.round(t() - S.t0); }   /* named_alarms */
         if (a.priority === 'caution') { (out[k].raised_caut = out[k].raised_caut || []).push(a.id); (out[k].caut_at = out[k].caut_at || {})[a.id] = Math.round(t() - S.t0); }   /* named_alarms, cautions (2026-12-21) */
         ALON[a.id] = t();
@@ -3459,49 +3435,26 @@ function faceSpec(st, spec) {
 /* the regexes a route step carries itself (`from_text`, `if_text`, `re`), at any depth */
 function specTexts(o, d) { if (!o || typeof o !== 'object' || o instanceof RegExp || d > 4) return []; return (o.from_text ? [o] : []).concat([].concat.apply([], Object.keys(o).map(function (k) { return specTexts(o[k], (d || 0) + 1); }))); }
 function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o !== 'object' || d > 4) return []; return [].concat.apply([], Object.keys(o).map(function (k) { return specRes(o[k], (d || 0) + 1); })); }
-/* the alarm line of a short step names the board's alarms ("Pressurizer Pressure Low", from 2026-12-24; "low pressurizer pressure" before, still read); is this alarm of a kind it names */
-function alarmKind(label) {
-  if (/ \/ /.test(label)) return label.toLowerCase();   // two names in one ("Turbine Trip / Low Steam Demand"): said whole
-  if (/ Very Low$/i.test(label)) return 'very low ' + label.replace(/ Very Low$/i, '').toLowerCase();   // "very low pressurizer pressure", which a line about "low pressurizer pressure" does not name
-  var dir = /\b(High|Above Program)\b/i.test(label) ? 'high ' : /\bLow\b/i.test(label) ? 'low ' : '';
-  return (dir + label.replace(/\b(High|Low|Above Program)\b/gi, '').replace(/\s+/g, ' ').trim()).toLowerCase();   // no direction word: the label's own words
-}
-/* "low and very low pressurizer pressure" names both; "very low pressurizer pressure" alone does not name the low one */
-function faceAlarm(line, label) {
-  var t = String(line || '').replace(/\b(?!The |Expect )((?:[A-Z][a-z]+ )+?)(Very Low|Low|High|Above Program)(?![\w-]| [A-Z])/g, function (m, a, b) { return (b === 'Above Program' ? 'high' : b) + ' ' + a.trim(); }).toLowerCase().replace(/\blow and very low ([^,.]+?)(?= and |,|\.|$)/g, 'low $1, very low $1'), k = alarmKind(label), i = -1;
-  while ((i = t.indexOf(k, i + 1)) >= 0) if (!/very $/.test(t.slice(0, i))) return true;
-  return false;
-}
-/* the line may promise ("Expect an alarm for ...") or allow ("... are normal here", "You may see ...") */
-function alarmHedged(line) { return !line || /\b(may|can|might)\b|\bnormal here\b/i.test(line); }
-function alarmKinds(line, alarms) {
-  var by = {}; alarms.forEach(function (a) { var lb = String(a.label_learning || '').split(' — ')[0].replace(/\s*\([^)]*\)\s*$/, '').trim();
-    if (lb.length > 3 && faceAlarm(line, lb)) (by[alarmKind(lb)] = by[alarmKind(lb)] || []).push(a.id); });
-  return Object.keys(by).map(function (k) { return { kind: k, ids: by[k] }; });
-}
+/* THE LIST AGAINST THE RIDE, both ways (2026-12-26; the prose was graded before, from 2026-12-17). On an unbroken ride:
+ *   - an alarm the list promises (no `maybe`) is on in the step, standing at entry or raised in it;
+ *   - a warning, critical or caution the step raises is on its list;
+ *   - an alarm that STANDS when the step opens is on its list too: without it the word "Expected" would go from the alarm list at Continue
+ *     while the alarm stays, which reads as trouble.
+ * A step with no list does not pass by silence. An incident leg would be excluded: there the alarms are the lesson. Typical routes and the reading
+ * player only: a mistake route's alarm is the slip's own consequence (WR_ALARMS writes those down). INJECTIONS heatup_8e_stale_alarms (one that
+ * never comes), heatup_8_no_alarm_line (one that comes, not listed), heatup_10_standing_unnamed (one that stands, not listed). */
 function namedAlarms(r) {
-  var nmS = (r.steps || []).filter(function (st) { return st.named; }), nmBad = [], nmCaut = 0;
-  nmS.forEach(function (st) {
-    var rw = st.raised_wc || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; });
-    if (!st.named_hedged) (st.named_req || st.named).forEach(function (id) { if (ra.indexOf(id) < 0 && (st.standing || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' names ' + id + ', never lit in the step'); });
-    (st.named_kinds || []).forEach(function (q) { if (!q.ids.some(function (id) { return ra.indexOf(id) >= 0 || (st.standing || []).indexOf(id) >= 0; })) nmBad.push('step ' + st.n + ' promises an alarm for ' + q.kind + ', never lit in the step'); });
-    rw.forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' raises ' + id + ', not named'); });
-    if (!st.named_hedged) (st.standing_wc || []).forEach(function (id) { if (st.named.indexOf(id) < 0) nmBad.push('step ' + st.n + ' opens with ' + id + ' lit, not named'); });
+  var bad = [], n = 0, op = CAUT_LEGS[r.leg.replace(/#\d+$/, '')];
+  (r.steps || []).forEach(function (st) {
+    var L = st.named || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; }), was = st.standing || [];
+    n += L.length;
+    (st.named_req || []).forEach(function (id) { if (ra.indexOf(id) < 0 && was.indexOf(id) < 0) bad.push('step ' + st.n + ' lists ' + id + ', never on in the step'); });
+    if (!op && !L.length) return;
+    ra.forEach(function (id) { n++; if (L.indexOf(id) < 0) bad.push('step ' + st.n + ' raises ' + id + ' at +' + ((st.wc_at || {})[id] != null ? st.wc_at[id] : (st.caut_at || {})[id]) + ' s, not listed'); });
+    was.forEach(function (id) { n++; if (L.indexOf(id) < 0) bad.push('step ' + st.n + ' opens with ' + id + ' on, not listed'); });
   });
-  /* NEWLY-LIT CAUTIONS ARE NAMED TOO (2026-12-21, layman: heat-up 9's Accumulators Still Lined Up lit unnamed on a step with no
-   * "expected" note, and the gate above only graded warning/critical on steps that had one). On the OPERATING legs every caution a
-   * step newly lights on the typical route must be named in that step's "expected" note (a hedged "can light" note is enough);
-   * a step with no expected note does not pass by silence -- its caution is unnamed. Lit-since cautions (standing at entry) are
-   * not graded: the step that lit them named them. An incident leg would be excluded: there the alarms are the
-   * lesson and the card reads them out beat by beat. Typical routes only: a mistake route's caution is the slip's own
-   * consequence (measured at build: see BASELINES' note). INJECTION heatup_9_caution_unnamed (was heatup_10_caution_unnamed until 2026-12-21-develop-e). */
-  if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) (r.steps || []).forEach(function (st) {
-    (st.raised_caut || []).forEach(function (id) { nmCaut++;
-      if ((st.named || []).indexOf(id) < 0) nmBad.push('step ' + st.n + ' newly lights caution ' + id + ' at +' + (st.caut_at || {})[id] + ' s, ' + (st.named ? 'not named' : 'no "expected" note names it')); });
-  });
-  return nmS.length || nmCaut ? { ok: nmBad.length === 0,
-    name: 'every alarm a step note names as expected is lit during that step (standing or raised), and the step raises (or, for a "lit since" note, opens with) no warning or critical it does not name, and on an operating leg newly lights no caution it does not name',
-    note: nmBad.length ? nmBad.join('; ') : nmS.map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') + (nmCaut ? ' | cautions graded ' + nmCaut : '') } : null;
+  return n ? { ok: bad.length === 0, name: 'the expected alarms of every step are the ones that come: each listed one not marked "possible" is on in the step, and each alarm the step raises or opens with is listed',
+    note: bad.length ? bad.join('; ') : r.steps.filter(function (st) { return st.named; }).map(function (st) { return 'step ' + st.n + ' ' + st.named.join(','); }).join(' | ') } : null;
 }
 function stepPeakOver(st) { return st.peak_max != null && st.thi != null && st.thi > st.peak_max; }
 function plotBandOk(pp, critL, critX) {
@@ -3654,24 +3607,14 @@ function verdicts(r) {
     var fe = fl('first_entry'), fex = (ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm;
     v.first = { ok: fe.length === 0 && (!!fex || r.first_struct !== false), name: 'the first step carries a command and is not complete on entry: Continue waits for the player\'s first action (#823)',
       note: (!fex && r.first_struct === false ? 'step 1 carries no command (no step cmd, no cmd row); ' : '') + (fe.length ? 'step 1 lit at +' + f(fe[0].at_s) + ' s with nothing pressed' : ((ROUTES[r.leg.replace(/#2$/, '')] || {}).first_step_confirm ? 'exempt: ' + ROUTES[r.leg.replace(/#2$/, '')].first_step_confirm : 'none')) };
-    /* A NOTE'S "EXPECTED ALARMS" ARE A MEASUREMENT (2026-12-17, layman #952 S-1; see `named` at step entry). Two halves on the
-     * typical route: every alarm the note names is lit during that step (standing at entry or raised in it), and every warning or critical the step raises is
-     * named. Only steps whose note names an alarm and says "expected" are graded; a hedged note only on the second half. INJECTION heatup_8e_stale_alarms. */
     var nmV = namedAlarms(r); if (nmV) v.named_alarms = nmV;
-    /* A STEP WITH NO "EXPECTED" NOTE RAISES NO WARNING OR CRITICAL EITHER (2026-12-21-develop-g). `named_alarms` above grades a raised
-     * warning/critical only on a step whose note names an alarm as expected (51 of the 67 operating-leg steps carry none), so a
-     * no-note step could light one unnamed and the gate stayed silent. On the OPERATING legs (CAUT_LEGS, the same set as the caution
-     * half) every warning or critical a no-note step newly raises on the typical route is red. A SEPARATE check, not folded into
-     * `named_alarms`, so a tracked red here (heat-up step 1's 2-s Reactor Coolant Pump Trip, see BASELINES) cannot blind that
-     * check's injections. MEASURED at build, typical seed 42 + chains seeds 42/7/4242: heat-up 1 rcp_trip (+5 s, cleared +7 s, a
-     * board defect: the held RCPs SECURED tile re-classified critical during its dropout hold; FIXED 2026-12-21 lane/grade,
-     * control_kernel alarmHeldClass, now 0 raised) and shutdown 1 reactor_trip + turbine_trip (+30 s, the scram; Ginna UFSAR ch10 ML20339A040, turbine
-     * solenoid trip "1. Reactor trip (from trip breakers)": named in the note). INJECTION shutdown_1_trip_unnamed. */
+    /* A STEP WITH NO LIST RAISES NO WARNING OR CRITICAL EITHER (2026-12-21-develop-g), on the operating legs (CAUT_LEGS). `named_alarms` covers it since
+     * 2026-12-26; kept as a check of its own, so that a tracked red in the one cannot blind the other's injections. INJECTION shutdown_1_trip_unnamed. */
     if (CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) { var wcBad = [], wcN = 0;
-      (r.steps || []).forEach(function (st) { if (st.named && st.named.length) return; wcN++;   /* a short step's `named` is empty when its face names no alarm */
-        (st.raised_wc || []).forEach(function (id) { wcBad.push('step ' + st.n + ' raises ' + id + ' at +' + (st.wc_at || {})[id] + ' s, no "expected" note names it'); }); });
-      v.named_wc = { ok: wcBad.length === 0, name: 'on an operating leg, a step with no "expected" note raises no warning or critical',
-        note: wcBad.length ? wcBad.join('; ') : wcN + ' no-note steps graded, none raised' }; }
+      (r.steps || []).forEach(function (st) { if (st.named && st.named.length) return; wcN++;   
+        (st.raised_wc || []).forEach(function (id) { wcBad.push('step ' + st.n + ' raises ' + id + ' at +' + (st.wc_at || {})[id] + ' s, not listed'); }); });
+      v.named_wc = { ok: wcBad.length === 0, name: 'on an operating leg, a step with no expected alarms raises no warning or critical',
+        note: wcBad.length ? wcBad.join('; ') : wcN + ' steps without a list graded, none raised' }; }
     /* THE WATCHDOG RAISES NOTHING ON THE TYPICAL ROUTE (WATCHDOG_SPEC §9, the false-positive guard, same as the 0-strand guard): no watch_notice
      * on any broadcast, and no watchdog clock drop. INJECTION: the heater_auto watch's `v` raised to 1 (a lamp that can never read above 1) -> red. */
     if ((r.watch || {}).has) v.no_watch = { ok: !((r.watch || {}).ids || []).length && !((r.watch || {}).drops || []).length && !Object.keys((r.watch || {}).broke || {}).length,
@@ -3684,7 +3627,7 @@ function verdicts(r) {
     /* WR_CAUT_DIAG (a measurement knob, never the gate): the caution half of `named_alarms` on a mistake route, to count what a
      * wider rule would red */
     if (process.env.WR_CAUT_DIAG && CAUT_LEGS[r.leg.replace(/#\d+$/, '')]) { var cdB = [];
-      (r.steps || []).forEach(function (st) { (st.raised_caut || []).forEach(function (id) { if ((st.named || []).indexOf(id) < 0) cdB.push('step ' + st.n + ' ' + id + ' +' + (st.caut_at || {})[id] + ' s' + (st.named ? '' : ' (no expected note)')); }); });
+      (r.steps || []).forEach(function (st) { (st.raised_caut || []).forEach(function (id) { if ((st.named || []).indexOf(id) < 0) cdB.push('step ' + st.n + ' ' + id + ' +' + (st.caut_at || {})[id] + ' s'); }); });
       v.caut_diag = { ok: cdB.length === 0, name: 'DIAG cautions named on a mistake route', note: cdB.join('; ') || 'none' }; }
     var ov = (r.steps || []).filter(function (st) { return st.by === 'overtaken'; }).map(function (st) { return st.n; });
     v.invariant = { ok: res.kind === 'complete' || res.kind === 'trip_named' || res.kind === 'strand_named',
@@ -3809,7 +3752,7 @@ function verdicts(r) {
       (r.steps || []).forEach(function (st) {
         if (st.ratelo != null && st.n >= (ROUTES[r.leg].rate_from_step || 1) && (worst == null || st.ratelo < worst.v)) worst = { v: st.ratelo, n: st.n };
         /* A raised rate alarm fails at any step UNLESS THAT STEP DECLARES IT (#825 critic round 1): `pwr_cooldown` 1 declares
-         * the shutdown's scram transient, measured landing there on the chain since #825 (see its expect_alarms note). */
+         * the shutdown's scram transient, measured landing there on the chain since #825 (see its `alarms` list). */
         (st.raised || []).forEach(function (a) { var id = a.split('@')[0];
           if (/^(cooldown|heatup)_rate_high$/.test(id) && (st.expect || []).indexOf(id) < 0) rz.push('step ' + st.n + ' ' + a); });
       });
@@ -4030,10 +3973,10 @@ function verdicts(r) {
   /* REAL TIME (2026-12-23-develop-r). Visits that finished this walkthrough fell from 74 % (1.8.0 to 1.10.2) to 3 of 17 (1.11.x) when step 4's
    * median went from 144-205 s to 850-1677 s, and no gate read real seconds. Graded on the reading player,
    * attention stops on: 140 s a step (180 on step 9), 300 s for the one who taps every 90 s. Step 9 is included; dawdlers are not. */
-  /* every warning or critical a step raises on the reading player is declared in its `expect_alarms`: an undeclared one drops the clock to 1x for the rest of the row */
+  /* every warning or critical a step raises on the reading player is listed in its `alarms` with `keeps_speed`: another one drops the clock to 1x for the rest of the row */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var dcB = [];
     (r.steps || []).forEach(function (st) { (st.raised_wc || []).forEach(function (id) { if ((st.expects || []).indexOf(id) < 0) dcB.push('step ' + st.n + ' ' + id); }); });
-    v.clock_kept = { ok: (r.steps || []).length > 0 && dcB.length === 0, name: 'no step raises a warning or critical its expect_alarms does not declare (it would drop the clock)', note: dcB.join('; ') || 'none' }; }
+    v.clock_kept = { ok: (r.steps || []).length > 0 && dcB.length === 0, name: 'no step raises a warning or critical its list does not mark `keeps_speed` (it would drop the clock)', note: dcB.join('; ') || 'none' }; }
   /* and NAMED in the step's note, cautions included (2026-12-23, lane/raise4): the instant player never lit Pressurizer Pressure Low in steps 9 and 10 or, on this
    * plant, Steam Generator Pressure High in step 5; the reading player after the startup does. INJECTION raise_4_pressure_unnamed. */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var nmR = namedAlarms(r); if (nmR) v.named_alarms = nmR; }
@@ -4114,6 +4057,10 @@ function report() {
     var nd = []; results.forEach(function (r) { (r.leg === 'chain' ? (r.chain || []).map(function (x) { return [r.route + ':' + x.leg, x]; }) : [[r.leg + ':' + r.route + (r.mut ? ':' + r.mut : ''), r]]).forEach(function (p) {
       (p[1].steps || []).forEach(function (st) { nd.push({ job: p[0], n: st.n, named: st.named || null, raised: st.raised || null, near: st.near || {} }); }); }); });
     require('fs').writeFileSync(process.env.WR_NEAR, JSON.stringify(nd)); }
+  if (process.env.WR_ALARMS) {   /* WR_ALARMS=<file>: a measurement knob, never the gate -- per step, the alarms standing at entry and the ones that came, for the expected-alarm lists */
+    var ad = []; results.forEach(function (r) { (r.leg === 'chain' ? (r.chain || []).map(function (x) { return [r.route + ':' + x.leg, x]; }) : [[r.leg + ':' + r.route + (r.mut ? ':' + r.mut : ''), r]]).forEach(function (p) {
+      (p[1].steps || []).forEach(function (st) { ad.push({ job: p[0], typical: !!r.typical, leg: p[1].leg, n: st.n, stood: st.stood || [], came: (st.raised || []).concat(), at: Object.assign({}, st.wc_at, st.caut_at), cleared: st.cleared || [] }); }); }); });
+    require('fs').writeFileSync(process.env.WR_ALARMS, JSON.stringify(ad)); }
   var order = {}; jobs.forEach(function (j, i) { order[j] = i; });
   var key = function (r) { return r.leg + ':' + r.route + (r.mut ? ':' + r.mut : ''); };
   results.sort(function (a, b) { return order[key(a)] - order[key(b)]; });

@@ -3,16 +3,16 @@ module.exports = function (h) {
   var psi = function (v) { return Math.ceil(v * 145.0377 - 0.05); };
   return {
   /* six actions with seven numbers and limits: the pressure to wait for, the pressure to stop at, and the cooldown rate band */
-  over: { 4: 72, 11: 108 },
+  over: { 11: 108 },
+  /* alarms whose name stands in the text, because the text says what the player's own mistake does, or what to do then (run_ckl_short 9) */
+  typed: { 11: ['cooldown_rate_high'] },
   /* the rods are in: nothing on these steps is cooled with INSERT */
   no_rods: [4, 11, 13],
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   2: [
     ['The plant only lets you block its low-pressure protection below 1972 psi.', 'why the pressure comes down; the wait is on the face', 'below 1972 psi'],
-    ['They act at 1775 psi and 1715 psi, the figures on the TRIP BLOCKS rows.', 'what the two protections are for', ''],
-    ['Pressure Relief Valve Open lights as you lower Pressure setting, because the valve opens when pressure is 100 psi above it.', 'the alarm on the alarm line', 'Pressure Relief Valve Open'],
-    ['Pressurizer Pressure Low lights below 2150 psi and stays on, because you are lowering the pressure on purpose.', 'the alarm on the alarm line', 'Pressurizer Pressure Low']],
+    ['They act at 1775 psi and 1715 psi, the figures on the TRIP BLOCKS rows.', 'what the two protections are for', '']],
   3: [
     ['Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping.', 'what the two presses do', ['PZR PRESS LO-LO row', 'SI REACTOR TRIP row']],
     ['STOP takes the injection pumps out of AUTO, as a second safeguard.', 'what the press does', 'Press STOP under Safety injection']],
@@ -20,8 +20,7 @@ module.exports = function (h) {
     ['At 120 psi water boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in Dump setting'],
     ['The controller holds about 60 °F per hour, under the 100 °F per hour limit.', 'the controller keeps the limit, not the player', '']],
   5: [
-    ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in Pressure setting'],
-    ['The valve opens when pressure is 100 psi above Pressure setting, and you just lowered that by 200 psi.', 'the alarm on the alarm line', 'Pressure Relief Valve Open']],
+    ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in Pressure setting']],
   6: [
     ['Lower pressure also shrinks Subcooling, how far the reactor water is below boiling.', 'what the player sees later', ''],
     ['At 50 % spray, pressure falls about 3 psi a second, so this takes under a minute.', 'how long it takes', ''],

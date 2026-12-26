@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-g (lane/v112alarms: expected alarms, one list per step)
+
+**Every step lists the alarms its evolution raises, and the routes check the list.** All walkthroughs ridden on every route at seed 42, the typical and chained ones also at 7 and 123: 857 healthy step rides, every alarm listed, every promised one on.
+
+- **Three announced alarms never came.** Lower Power 2 named Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program; none lit on any ride. Removed.
+- **Alarms no step named**: Condenser Hotwell Level High stands from Cooldown to the end of the next heatup, Reactor Trip through a chained cooldown, Turbine Trip in most startup steps. Now listed (`if_on` where only a chained plant has them). None looked like a defect.
+- **"Expected" and "does not slow the clock" are two questions.** They were two fields holding overlapping names. Now one list, with `keeps_speed` on the second; `run_checklist_pwr2_b` holds a table of the old marks, step by step, so the clock rule did not move.
+- Pressurizer Level Above Program lights in Heatup 10 near 400 °F (204 °C) on every ride; the text said "may".
+- No ride lights Low Subcooling Margin in Heatup 1, or Cooldown Rate High and Pressurizer Pressure Low in Shutdown 3. They stay as "possible": the clock rule already covered them.
+
 ## Session log — 2026-12-26-develop-f
 
 **The shutdown starts make decay heat (#863, #887).** One history, full power until 90 days ago (0.077 %, 230 kW), in `kinetics.shutdownInventories` (iodine, xenon and four decay groups from one time) and `SHUTDOWN_H` in `pwr2_engine.js`; the table of candidate histories and what each does to the heatup stands there. Traps:

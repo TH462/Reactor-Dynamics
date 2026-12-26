@@ -2,6 +2,8 @@
 module.exports = function (h) { var psi = function (v) { return v * 145.0377; }; return {
   name: { pressure_mpa: ['Primary pressure', function (v) { return Math.floor(psi(v)); }], pressure_setpoint: ['Pressure setting', function (v) { return Math.round(psi(v)); }],
     subcooling_c: ['Subcooling', function (v) { return Math.floor(v * 9 / 5); }] },
+  /* an alarm whose name stands in the text, because the text says what to do when it lights (run_ckl_short 9) */
+  typed: { 2: ['pzr_pressure_low'] },
   known: {
   1: [['Turn AUTO off first, so every change after this is one you made.', 'why the step comes first; OFF is what turns AUTO off', ['Press OFF under Heaters', 'Press OFF under Spray']]],
   2: [['Press OFF at once.', 'for a player already past 2200 psi; the action holds below it too, and the leg finishes (route spray_late_120)', '2200 psi or lower, press OFF under Spray']],

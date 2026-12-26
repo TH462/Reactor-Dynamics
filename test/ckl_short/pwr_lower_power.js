@@ -1,12 +1,13 @@
 /* What the lower power walkthrough adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. */
 module.exports = function (h) { return {
   /* steps over the word limit, and what they may hold: five actions, one press or one condition each, with nine numbers and limits the player must keep to */
-  over: { 2: 82, 3: 73, 4: 87, 5: 93 },   /* the words over the rules say what to do while none is lit */   /* 2: the words over the rule and its pace */   /* 4: the goal says why this cut is slower */
+  over: { 4: 76, 5: 93 },   /* the words over the rules say what to do while none is lit */   /* 4: the goal says why this cut is slower */
+  /* alarms whose name stands in the text, because the text says what the player's own mistake does, or what to do then (run_ckl_short 9) */
+  typed: { 4: ['sg_press_high'], 5: ['sg_press_high'] },
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   2: [
     ['The inserts keep Coolant temp under about 593 °F.', 'what the inserts do, not a limit to act on', '577 °F or more, tap INSERT 3 times'],
-    ['You may see three alarms as Output nears 75 MW: Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program.', 'the names of the alarms on the alarm line', ['Pressurizer Level High', 'Coolant Temperature Above Program']],
     ['If you insert faster, Primary pressure falls toward 1775 psi, where low pressure trips the reactor.', 'why the pace matters; the face sets the pace', ['INSERT 3 times', 'Wait a plant-minute']],
     ['Press Continue as soon as the last check ticks.', 'Continue lights and the card says Press Continue', ''],
     ['If Load falls faster than 5 MW/min, the plant treats it as a lost load and Steam dump reads ARMED.', 'the reason for the Load rate limit, which is a check and an action while Load rate is above it', 'Load rate on the Turbine tab does not read 5. Type 5 in it']],

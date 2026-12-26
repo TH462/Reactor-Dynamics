@@ -84,7 +84,7 @@ var BARE_MW = /\d\s*MW(?![et])\b/;
 
 /* every string a SHORT step (`do`, RD.CklShort) draws that an old step does not have; its goal-line exempt phrases live per walkthrough in test/ckl_short/ */
 function shortText(st) {
-  return [['alarm', st.alarm]].concat([].concat.apply([], (st.do || []).map(function (d, k) { return [['do' + k, d.t], ['do' + k + '.t_1m', d.t_1m]]; })),
+  return [].concat.apply([], (st.alarms || []).map(function (e, k) { return [['alarm' + k, e.why], ['alarm' + k + '.when', e.when]]; })).concat([].concat.apply([], (st.do || []).map(function (d, k) { return [['do' + k, d.t], ['do' + k + '.t_1m', d.t_1m]]; })),
     (st.more_if || []).map(function (m, k) { return ['more_if' + k, m.say]; })).filter(function (q) { return typeof q[1] === 'string'; });
 }
 var SHORT_EXEMPT = [].concat.apply([], require('./ckl_short_view.js').files().map(function (id) { return require('./ckl_short_view.js').extras(id).exempt; }));
@@ -429,7 +429,7 @@ var CHECKS = [
                                 ask: 'Set Load to 50 MWe at 11.14 MPa.' }];
     }, function (d) { d.steps[0].step.do = [{ t: 'Hold Primary pressure at 11.14 MPa.', rows: [0] }]; },
        function (d) { d.steps[0].step.do = [{ t: 'x', t_1m: 'Hold 11.14 MPa.', rows: [0] }]; },
-       function (d) { d.steps[0].step.alarm = 'Expect an alarm for pressure below 11.14 MPa.'; },
+       function (d) { d.steps[0].step.alarms = [{ id: 'pzr_pressure_low', why: 'because the pressure is below 11.14 MPa.' }]; },
        function (d) { d.steps[0].step.more_if = [{ say: 'Steam pressure is over 7.03 MPa.' }]; },
        function (d) { d.steps[0].step.accs = [{ label: 'x', tick: 'Primary pressure at 11.14 MPa' }];
     }, function (d) { d.steps[0].step.aim = 'Steam pressure holds at 7.03 MPa here.'; },
