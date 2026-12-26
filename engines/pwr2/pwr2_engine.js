@@ -1038,7 +1038,7 @@
       'delta-T recover'
   };
 
-  function rodDriveDoor(eng, value, steps) {
+  function rodDriveDoor(eng, value, steps, held) {
     var target = Math.max(0, Math.min(BANK(), value));
     var moving = Math.abs(target - steps) > 1e-9;
     /* THE MG SETS TRIPPED (#903): the supply upstream of the trip breakers is gone, so there
@@ -1081,7 +1081,7 @@
     var why = causes.ir_high_flux ? ROD_STOP_WHY.ir_high_flux
             : causes.pr_high_flux ? ROD_STOP_WHY.pr_high_flux
             : causes.delta_t      ? ROD_STOP_WHY.delta_t : null;
-    if (!why) return;
+    if (!why || held) return;   /* a HELD button is taken: the step block keeps the bank still while the stop stands ('rod_hold' below) */
     throw new Error('ROD WITHDRAWAL BLOCKED: ' + why + '. Inward motion is still available.');
   }
 
@@ -1119,7 +1119,20 @@
             'active; clear the failure first');
         }
         rodDriveDoor(eng, +value, eng.rodSteps);
+        eng.rodHeld = false;
         eng.rodTarget = Math.max(0, Math.min(BANK(), +value)); break;
+      /* A BUTTON HELD DOWN (2026-12-25; owner: "at 5x for some reason i couldnt hold the control rod button i could only tap for one step at a time").
+       * The 103 % stop is a bistable on a noisy reading. MEASURED, the owner's recording and full stack: at 102 to 102.5 % one sample over 103 % cancelled
+       * the demand (#907) and WITHDRAW stayed dead for the rest of the hold, 34 plant-seconds, while the power sank to 101.8 %. The stops "prevent outward
+       * rod motion during predefined conditions" (WTSM 8.1, ML11223A252): the condition gone, the hand still on the switch, the rods move again. #907 stands
+       * for a demand nobody holds: `rod_target` cancels at the stop, and every release (rod_stop) or tap ends the hold. */
+      case 'rod_hold':
+        if (eng.runaway) {
+          throw new Error('pwr2_engine: rod command REFUSED — continuous withdrawal failure ' +
+            'active; clear the failure first');
+        }
+        rodDriveDoor(eng, +value, eng.rodSteps, true);
+        eng.rodTarget = Math.max(0, Math.min(BANK(), +value)); eng.rodHeld = true; break;
       case 'sd_target':
         rodDriveDoor(eng, +value, eng.sdSteps);
         eng.sdTarget = Math.max(0, Math.min(BANK(), +value)); break;
@@ -1876,8 +1889,9 @@
        * latched target left standing, the bank withdrew ITSELF again in every gap the signal
        * dropped out — at the 103 % flux stop the stop pulls power under its own line, so one
        * press rode the bank to full out through 67 assertions. More outward motion is a new
-       * operator press, which rodDriveDoor refuses while the stop stands. */
-      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; eng.rodTarget = eng.rodSteps; }   /* none on the simplified plant (owner, 2026-12-16) */
+       * operator press, which rodDriveDoor refuses while the stop stands, or a button still held
+       * (`rodHeld`, 2026-12-25): there the demand waits and the bank moves again when the stop clears. */
+      if (eng._rodStopSig && move > 0 && eng.simplified !== true) { move = 0; if (!eng.rodHeld) eng.rodTarget = eng.rodSteps; }   /* none on the simplified plant (owner, 2026-12-16) */
       eng.rodSteps += move;
     }
     /* the shutdown bank's manual drive — a real evolution (post-scram re-withdrawal is
