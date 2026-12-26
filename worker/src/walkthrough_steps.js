@@ -43,11 +43,11 @@ export const WALKTHROUGH_STEPS = {
   "Let the plant settle at 100 MW."
  ],
  "pwr_hold_power": [
-  "Xenon, a gas that absorbs neutrons, is building up. Lower the boron to stay ahead of it.",
-  "Insert the rods as AVG COOLANT TEMPERATURE rises.",
-  "Withdraw the rods as xenon cools the water and AVG COOLANT TEMPERATURE falls.",
-  "Lower the boron again. Control the temperature with the rods.",
-  "Do it once more, by yourself."
+  "Lower the boron before xenon cools the water.",
+  "Keep the water between 575 and 588 °F while the boron falls.",
+  "Keep the water between 575 and 588 °F while xenon cools it.",
+  "Lower the boron again, and keep the water between 575 and 588 °F.",
+  "Do the same once more, and keep the water between 575 and 588 °F."
  ],
  "pwr_pressure_control": [
   "Switch both pressure controls off and see that pressure holds.",

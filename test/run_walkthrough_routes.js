@@ -96,9 +96,9 @@ var PASS_S = 10;
  * see the grading block in verdicts() */
 /* What each policy needs the player to read (null: it reads nothing off the card, its numbers are checked by run_ckl_short's `numbers`).
  * A new policy needs its entry here and a fixture in run_ckl_short.js. */
-var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/, hold: /ΔREF|(?:tap|hold) (?:INSERT|WITHDRAW)|[Ll]eave/,
+var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/,
   hold_count: /Press (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:SOURCE RANGE|CONTROL ROD POSITION) reads/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
-  card: /Type \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
+  card: /hold (?:INSERT|WITHDRAW) until|Type \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
   /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|BORON box|BORON target|BORON number) by (\d+) ppm/,
@@ -424,10 +424,12 @@ var ROUTES = {
   pwr_raise_power: {
     first_step_confirm: 'confirm-only first step, the #823 shape',
     own_row: { step: 2, row: 3 },   // the warm-up ticks on ΔREF itself, never by "LOAD was already raised"
-    steps: { '#2': { policy: 'card' }, '#3': { policy: 'card', taps: 5, bound_s: 10800 }, '#4': { policy: 'card', taps: 5, bound_s: 7200 }, '#5': { policy: 'card', taps: 5, bound_s: 28800 } },
+    steps: { '#2': { policy: 'card' }, '#3': { policy: 'card', bound_s: 10800 }, '#4': { policy: 'card', bound_s: 7200 }, '#5': { policy: 'card', bound_s: 28800 } },
     entry_met: ['cmd:latch_turbine'], settle_check: true,
     mistakes: [
       { id: 'late_pull', kind: 'slow', at: '#3', must_complete: true, forbid: ['pzr_level_lolo'], set: { rod_late_s: 2400 } },   /* no rod move for 40 plant-minutes after the step opens */
+      { id: 'med_60_3', kind: 'wrong speed', at: '#3', must_complete: true, set: { med: true, late: 1.5, at_speed: 60 } },        // MED pressed under every held button, with the clock at 60x
+      { id: 'slow_hand_3', kind: 'reads', at: '#3', must_complete: true, set: { react: 3, late: 1.5 } },
       { id: 'overpull_60', kind: 'overshoot', at: '#3', must_complete: true, set: { early: 60 } },                              /* 60 steps out at once, after LOAD */
       { id: 'forget_boron', kind: 'forgets', at: '#3', must_complete: true, set: { skip: 'BORON', skip_s: 3600 } },            /* LOAD 100 typed, BORON 860 left for an hour */
       { id: 'forget_load', kind: 'forgets', at: '#3', must_complete: true, set: { skip: 'LOAD', skip_s: 3600 } },              /* LOAD forgotten: with BORON 860 first this tripped after 30 plant-minutes */
@@ -440,13 +442,11 @@ var ROUTES = {
       { id: 'rewind_mid_climb', kind: 'rewind mid-step', at: '#3', set: { rewind_after: 600 } }
     ],
   },
-  /* HOLD FULL POWER (#932). The typical player is the card's own rod rules, read off its text: a look at the tile every 5 wall-s at
-   * 60x, INSERT 10 above 584, WITHDRAW 3 below 577. */
+  /* HOLD FULL POWER (#932). The typical player is the card's own marked line: SLOW, one clock speed, a button held until the water is back in 575 to 588 °F. */
   pwr_hold_power: {
-    /* `taps`: the first tap count on each face; the policy plays the numbers it reads there (step 1: 3 in or 2 out, once a plant-minute) */
-    steps: { '#1': { policy: 'hold', taps: 3 }, '#2': { policy: 'hold', bound_s: 7200 }, '#3': { policy: 'hold', bound_s: 14400, taps: 3 },
-      '#4': { policy: 'hold', bound_s: 21600, taps: 3 }, '#5': { policy: 'hold', bound_s: 21600, taps: 3 } },
-    own_row: { step: 3, row: 1 },   // 3a ticks on the rods' own effect, never by its top-of-travel relief
+    steps: { '#1': { policy: 'card' }, '#2': { policy: 'card', bound_s: 7200 }, '#3': { policy: 'card', bound_s: 14400 },
+      '#4': { policy: 'card', bound_s: 21600 }, '#5': { policy: 'card', bound_s: 21600 } },
+    own_row: { step: 3, row: 2 },   // the temperature row ticks on the water itself, never by its top-of-travel relief
     /* #873 critic round 2: on the LATE chain only (dawdle_9's climb, ctx.late) the rods arrive at 600 or more and the water at or
      * below 580 degF, so step 3 is met on arrival and its card says so ("If CONTROL ROD POSITION already reads 600 or more, go on to
      * step 4."). Never global: on the typical chain the hollow check binds step 3 (injection hold_3_met_on_entry). */
@@ -460,12 +460,14 @@ var ROUTES = {
       { id: 'cold_start', kind: 'late', at: '#1', must_complete: true, set: {},   // critic round 2 M2: hours late, the bank at 620 and the water at 563: step 2's old band stranded it
         setup: [], setup_bank: 621, setup_until: { p: 'tavg_c', op: '<', v: 295 } },
       { id: 'no_insert_2', until_step: 3, kind: 'ignored', at: '#2', must_complete: true, set: { norods: true } },
-      { id: 'late_pull_3', kind: 'slow', at: '#3', must_complete: true, set: { delay_s: 5400 } },        // away for 90 plant-min
-      { id: 'big_pull_3', until_step: 4, kind: 'overshoot', at: '#3', must_complete: true, set: { wd: 25 } },
+      { id: 'late_pull_3', kind: 'slow', at: '#3', must_complete: true, set: { rod_late_s: 5400 } },        // away for 90 plant-min
+      { id: 'big_pull_3', until_step: 4, kind: 'overshoot', at: '#3', must_complete: true, set: { over: 25 } },
       { id: 'no_rods_4', kind: 'ignored', at: '#4', must_complete: true, set: { norods: true } },       // the rods never move in step 4
       { id: 'double_dose_4', kind: 'double press', at: '#4', must_complete: true, set: { value: 805 } },
       { id: 'all_at_once', kind: 'overshoot', at: '#1', set: { value: 605 } },                             // the whole two days' boron in one press
       { id: 'rewind_mid_4', kind: 'rewind mid-step', at: '#4', must_complete: true, set: { rewind_after: 3000 } },
+      { id: 'med_60_3', kind: 'wrong speed', at: '#3', must_complete: true, set: { med: true, at_speed: 60 } },        // MED pressed under every held button, with the clock at 60x
+      { id: 'slow_player', kind: 'reads', at: '#4', must_complete: true, set: { react: 3, late: 1.5 } },
       { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} }
     ],
@@ -964,25 +966,25 @@ function BORON5(P, a, b) { [[1, 900, a], [2, 860, b], [3, 860, b]].forEach(funct
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
-    why: 'step 3 relation row relieved whatever the rods do: it never ticks on the water warming',
-    mutate: function (P) { P.steps[2].accs[0].overtaken.v = 0; P.steps.length = 3; } },
+    why: 'step 3 temperature row relieved whatever the rods do: it never ticks on the water',
+    mutate: function (P) { var o = P.steps[2].accs[1].overtaken = Object.assign({}, P.steps[2].accs[1].overtaken); o.v = 0; delete o.and; P.steps.length = 3; } },
   /* #873 critic round 2: step 3 is declared met on arrival ONLY on the late chain (late_entry_met). On the typical plant a step 3 met on
-   * entry is still hollow: this makes all three rows true at entry and the check must see it. */
+   * entry is still hollow: this makes both rows true at entry and the check must see it. */
   { id: 'hold_3_met_on_entry', leg: 'pwr_hold_power', route: 'typical', expect: 'hollow',
     why: 'hold step 3 true on arrival on the typical plant: late_entry_met must not leak out of the late chain',
-    mutate: function (P) { var a = P.steps[2].accs; a[0].overtaken.v = 0; a[1].v = 0; a[2].v = 400; P.steps.length = 3; } },
+    mutate: function (P) { var a = P.steps[2].accs; a[0].v = 0; a[1].tol = 400; delete a[1].hold_s; P.steps[2].wait_speed = 1; } },
   { id: 'hold_3_met_on_entry_chain', chain: 'hold', leg: 'pwr_hold_power', route: 'chain', expect: 'hollow',   /* the same, on chain:hold (ctx.chain, not ctx.late) */
     why: 'hold step 3 true on arrival on the typical chain:hold: late_entry_met must not leak onto it',
-    mutate: function (P) { var a = P.steps[2].accs; a[0].overtaken.v = 0; a[1].v = 0; a[2].v = 400; } },
-  { id: 'hold_no_insert_2', leg: 'pwr_hold_power', route: 'typed_835', expect: 'must_complete',
-    why: 'step 2 without its INSERT line (as first built): 835 typed in step 1 trips the reactor',
-    mutate: function (P) { var st = P.steps[1]; reword(st, /hold INSERT/, null); var e0 = st.accs[0]; dropRows(st, function (e) { return e === e0; }); st.do.push({ t: 'Wait. Leave the rods.', rows: [0, 1] }); } },
+    mutate: function (P) { var a = P.steps[2].accs; a[0].v = 0; a[1].tol = 400; delete a[1].hold_s; P.steps[2].wait_speed = 1; } },
+  { id: 'hold_no_insert_2', leg: 'pwr_hold_power', route: 'typed_825', expect: 'must_complete',
+    why: 'step 2 without its INSERT line (as first built): a number too low typed in step 1 trips the reactor',
+    mutate: function (P) { reword(P.steps[1], /hold INSERT/, null); reword(P.steps[2], /hold INSERT/, null); P.steps.length = 3; } },
   { id: 'hold_cold_band_2', leg: 'pwr_hold_power', route: 'cold_start', expect: 'must_complete',
-    why: "step 2 as first built, its temperature row two-sided and no word on a cold plant: it strands there",
-    mutate: function (P) { var e = P.steps[1].accs[2]; e.op = '~'; e.v = 304.444; e.tol = 4.722; delete e.cont; reword(P.steps[1], /below 572 °F/, null); } },
+    why: "step 2 with a two-sided temperature row and no way round it on a cold plant with the rods out: it strands there",
+    mutate: function (P) { delete P.steps[1].accs[1].overtaken; } },
   { id: 'hold_no_withdraw_3', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
-    why: 'step 3 without its WITHDRAW line: the xenon cools the plant and the leg never finishes',
-    mutate: function (P) { reword(P.steps[2], /.*tap WITHDRAW 3 times.*/, 'Leave the rods.'); } },
+    why: 'the steps without their WITHDRAW line: the xenon cools the plant and the leg never finishes',
+    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /hold WITHDRAW/, null); }); } },
   /* PRESSURE CONTROL (#878) */
   /* RETIRED 2026-12-23 (#855): `press_no_restart_note_2`, `press_grade_2200_2` and `press_no_note_5`. Each restored a strand that came from
    * pressure turning back UP once the spray stopped with the heaters off. The pressurizer loses heat now, so pressure goes on DOWN by itself and
@@ -1130,8 +1132,11 @@ var MUTATIONS = [
     why: 'the same player from this walkthrough\'s own start',
     override: { '#3': { policy: 'card', recipe: 10, bound_s: 10800 } }, mutate: function () {} },
   { id: 'raise_pull_at_100', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
-    why: 'raise-power 4 keeping the range of step 3, the warm range left to 5: the withdrawals are made at full load, where the 103 % rod stop cuts them',
-    mutate: function (P) { var w4 = P.steps[3].do.filter(function (x) { return x.n === 10; })[0]; w4.t = w4.t.replace('+2.0', '−7.0'); w4.when.v = -3.917; var d = P.steps[4].do.filter(function (x) { return x.n === 5; })[0]; d.t = 'If ΔREF is below +2.0, press MED and hold WITHDRAW for 10 steps.'; d.n = 10; d.when.v = 1.083; } },
+    why: 'the rod stop at 97 % REACTOR POWER in place of 103: the bank stands still under the held button for seconds on end',
+    mutate: function () { globalThis.RD.pwr2.protection.ROD_STOP.pr_frac = 0.97; } },
+  { id: 'raise_60x_at_med', leg: 'pwr_raise_power', route: 'med_60_3', expect: 'med_far',
+    why: 'MED at 60x with nothing that takes the clock down: the button is held at 60x',
+    mutate: function () { globalThis.RD.InstructorLayer.prototype._slowRods = function () {}; } },
   { id: 'raise_no_warm_4', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
     why: 'raise-power 4 without its withdrawals: the water cools until OUTPUT cannot reach 98 MW',
     mutate: function (P) { reword(P.steps[3], /^If ΔREF is below/, null); dropRows(P.steps[4], function (e) { return e.p === 'tavg_tref_dev_c'; }); reword(P.steps[4], /^If ΔREF is below/, null); } },
@@ -1148,8 +1153,8 @@ var MUTATIONS = [
     why: 'raise-power 3 to 5 withdrawing one step a plant-minute: finished after 162 plant-minutes, not 60',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /hold WITHDRAW for \d+ steps/, 'hold WITHDRAW for 1 steps'); }); } },
   { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',
-    why: 'raise-power 3 asking for 20 steps in one hold',
-    mutate: function (P) { reword(P.steps[2], /hold WITHDRAW for 10 steps/, 'hold WITHDRAW for 20 steps'); } },
+    why: 'raise-power 3 letting go at +25 instead of −7: one hold of over 60 steps',
+    mutate: function (P) { reword(P.steps[2], /until it reads above −7\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.line) d.line = d.line.replace('until it reads above −7.0', 'until it reads above +25.0'); }); } },
   { id: 'raise_no_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_peak',
     why: 'raise-power 3 to 5 without their INSERT lines: 60 steps too many warm the water 5 degF further',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^If ΔREF is above/, null); }); } },
@@ -1188,18 +1193,19 @@ var MUTATIONS = [
    * Since 2026-12-23 (lane/findings) the climb seeds that light it first in step 3 are 13 and 5 (+1 s); 7, 42, 2, 3 and 123 light it in step 2. */
   /* MOVED TO STEP 2, 2026-12-23 (#855): with the pressurizer losing heat the alarm lights first in step 2 on every climb seed ridden (1 2 3 5 7 11 13
    * 20 21 26), and stands into step 3, so an unnamed step 3 lit nothing new. Same verdict, on the step that lights it. Was `lower_3_ppl_unnamed`. */
-  { id: 'lower_2_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
-    why: 'lower power 2 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 2 on the climb chain',
+  /* on step 2 until 2026-12-25: Raise Power and Hold Full Power now end cooler, and step 2 of the climb chain lights no alarm any more */
+  { id: 'lower_3_ppl_unnamed', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
+    why: 'lower power 3 naming another alarm in place of Pressurizer Pressure Low -- the alarm lights unnamed in step 3 on the climb chain',
     /* the sentence is SWAPPED, not deleted: `named_alarms` grades a raised warning only on a step with an "expected" note (a caution on
      * any operating-leg step), so a bare deletion can leave the step ungraded and the injection hollow (MEASURED 2026-12-21, part C 181/1) */
-    mutate: function (P) { var n = 0; var st = P.steps[1], was = st.alarm; st.alarm = was.replace('Pressurizer Pressure Low', 'Heatup Rate High'); if (st.alarm !== was) n++;   /* the face's alarm line since 2026-12-24 (short form) */
-      if (n !== 1) throw new Error('lower_2_ppl_unnamed: sentence not found'); } },
+    mutate: function (P) { var n = 0; var st = P.steps[2], was = st.alarm; st.alarm = was.replace('Pressurizer Pressure Low', 'Heatup Rate High'); if (st.alarm !== was) n++;   /* the face's alarm line since 2026-12-24 (short form) */
+      if (n !== 1) throw new Error('lower_3_ppl_unnamed: sentence not found'); } },
   { id: 'lower_2_no_rate_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'own_row',
     why: 'lower power 2 without "RATE does not read 5": the load walks down at the RATE 1 Raise Power left, and the first check ticks only on its relief',
     mutate: function (P) { P.steps[1].do = P.steps[1].do.filter(function (d) { return !/RATE does not read/.test(d.t); }); } },
-  { id: 'lower_2_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
-    why: 'lower power 2 without its alarm line: a short step is graded for alarms whether or not it names any',
-    mutate: function (P) { if (!P.steps[1].alarm) throw new Error('lower_2_no_alarm_line: no line to delete'); delete P.steps[1].alarm; } },
+  { id: 'lower_3_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
+    why: 'lower power 3 without its alarm line: a short step is graded for alarms whether or not it names any',
+    mutate: function (P) { if (!P.steps[2].alarm) throw new Error('lower_3_no_alarm_line: no line to delete'); delete P.steps[2].alarm; } },
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
     /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
@@ -1748,7 +1754,7 @@ function runJob(legId, routeId, mutId, ctx) {
     .concat(ctx && ctx.round ? (table.round_entry_met || []) : [])
     .concat(ctx && ctx.late ? (table.late_entry_met || []) : []).forEach(function (k) { var i = resolveKey(proc, k); if (i >= 0) entryMet[i] = true; });
   if (!table.final) proc.steps.forEach(function (st, i) {   // provisional default: a step with no operator action
-    if (!st.cmd && !(st.accs || []).some(function (e) { return e.cmd; })) entryMet[i] = true;
+    if (!st.cmd && !(st.accs || []).some(function (e) { return e.cmd; }) && !(st.do || []).some(function (d) { return d.hold; })) entryMet[i] = true;   /* a step that keeps a reading in range has no press of its own and must still not be met on arrival */
   });
   function specFor(i) {
     var base = byIdx[i] || { policy: 'default' };
@@ -1909,7 +1915,19 @@ function runJob(legId, routeId, mutId, ctx) {
     if (out[cur]) out[cur].set_max = Math.max(out[cur].set_max || 0, Math.abs(n));   /* the biggest set of taps in one go (`set_cap`) */
     if (n > 0 && !moving()) pullW = { from: bank(), n: n, at: t(), p: pv('power_pct'), step: cur }; else pullW = null;
     send({ action: 'rod_nudge', group_id: 'control', steps: n, speed: sp || 'normal' }); }
+  /* THE BUTTON HELD UNTIL THE READING (2026-12-25): down on a `hold` rule of the card, up `late` real seconds after the gauge passes the number the rule names (`over`: that many steps too many). The rod stop
+   * holds the bank for a moment and the hand stays on the button, as the engine's `rod_hold` does */
+  var RH = null;
+  function holdRod(dir, inst, v, o) { o = o || {}; RH = { dir: dir, inst: inst, v: v, late: o.late == null ? 0.5 : o.late, over: o.over || 0, at: null, bank: null, wall: 0, from: bank() };
+    send({ action: 'rod_start', group_id: 'control_rods', direction: dir, speed: o.speed || grp().speed || 'normal' }); }
+  function watchHold() { if (!RH) return; RH.wall += 0.1; var x = (s.instruments || {})[RH.inst]; x = (x && typeof x === 'object' ? x.value : x) * 9 / 5 + (RH.inst === 'tavg' ? 32 : 0); if (!isFinite(x)) throw new Error('watchHold cannot read ' + RH.inst);
+    if (grp().held && !moving()) RH.stop = (RH.stop || 0) + 0.1;
+    if (rodSel === 'normal' && out[cur]) out[cur].med_clock = Math.max(out[cur].med_clock || 0, svc.timeAcceleration);
+    if (RH.at == null && (RH.dir > 0 ? x > RH.v : x < RH.v)) { RH.at = RH.wall; RH.bank = bank(); }
+    if ((RH.at != null && RH.wall - RH.at >= RH.late - 1e-9 && Math.abs(bank() - RH.bank) >= RH.over) || (RH.dir > 0 ? bank() >= 627 : bank() <= 0) || RH.wall > 60) {
+      send({ action: 'rod_stop', group_id: 'control_rods' }); if (out[cur] && RH.stop > 3) (out[cur].cut = out[cur].cut || []).push({ asked: 'a hold to ' + RH.v, got: 'the rod stop for ' + RH.stop.toFixed(1) + ' s', p: +pv('power_pct').toFixed(1) }); if (out[cur]) out[cur].set_max = Math.max(out[cur].set_max || 0, Math.abs(bank() - RH.from)); RH = null; } }
   function watchPull() {
+    watchHold();
     if (!pullW || moving() || t() - pullW.at < 2) return;
     var got = bank() - pullW.from; if (out[pullW.step] && got < pullW.n - 0.6) (out[pullW.step].cut = out[pullW.step].cut || []).push({ asked: pullW.n, got: +got.toFixed(2), p: +pullW.p.toFixed(1) });
     pullW = null; }
@@ -2268,17 +2286,17 @@ function runJob(legId, routeId, mutId, ctx) {
      * (instruments.tavg_tref_dev x 1.8, the tile's channel), bank, OUTPUT MWe, LOAD MWe] every 5 plant-seconds on every step */
     /* develop-l `dref_hold`: every hold row's tick checked against the tile's own trailing readings (the card's printed band) */
     if (S.dh == null) S.dh = [];
-    var dhv = drefTile(); if (dhv != null) { out[k].dref_max = Math.max(out[k].dref_max == null ? -1e9 : out[k].dref_max, dhv); S.dh.push([t(), dhv]); while (S.dh.length && S.dh[0][0] < t() - 400) S.dh.shift(); }
+    var dhv = drefTile(); if (dhv != null) { out[k].dref_max = Math.max(out[k].dref_max == null ? -1e9 : out[k].dref_max, dhv); if (dhv > 10 && S.dhT != null) out[k].dref_hot_s = (out[k].dref_hot_s || 0) + t() - S.dhT; S.dhT = t(); S.dh.push([t(), dhv]); while (S.dh.length && S.dh[0][0] < t() - 400) S.dh.shift(); }
     (c.accs || []).forEach(function (rw, q) { var en = (proc.steps[k].accs || [])[q];
       if (!en || !en.hold_s || en.p !== 'tavg_tref_dev_c' || !rw.met || (S.dhDone = S.dhDone || {})[q]) return; S.dhDone[q] = true;
-      var b1 = /within ±(\d+(?:\.\d+)?) °F/.exec(en.label || ''), b2 = /between −(\d+(?:\.\d+)?) and \+(\d+(?:\.\d+)?) °F/.exec(en.label || ''); if (!(b1 || b2) || rw.overtaken) return;
-      var bLo = -(b1 || b2)[1], bHi = +(b1 ? b1[1] : b2[2]);
+      var b1 = /within ±(\d+(?:\.\d+)?) °F/.exec(en.label || ''), b2 = /between ([−+]\d+(?:\.\d+)?) and \+(\d+(?:\.\d+)?) °F/.exec(en.label || ''); if (!(b1 || b2) || rw.overtaken) return;
+      var bLo = b1 ? -b1[1] : +b2[1].replace('−', '-'), bHi = +(b1 ? b1[1] : b2[2]);
       var win = S.dh.filter(function (x) { return x[0] >= t() - en.hold_s + 1; }), worst = win.reduce(function (a, x) { return Math.abs(x[1]) > Math.abs(a) ? x[1] : a; }, 0);
       /* 2026-12-19-develop-b: the hold forgives readout noise (InstructorLayer.HOLD_GRACE_S), so the tile may draw one or two
        * readings past the band inside the hold; what it must never do is STAY past it longer than the grace. `run` = the
        * longest spell of tile readings outside the printed band, first to last, in plant-seconds. */
       var run = 0, r0 = null; win.forEach(function (x) { if (x[1] > bHi + 1e-9 || x[1] < bLo - 1e-9) { if (r0 == null) r0 = x[0]; run = Math.max(run, x[0] - r0); } else r0 = null; });
-      (out[k].dref_hold = out[k].dref_hold || []).push({ row: q + 1, band: bLo + '..+' + bHi, worst: worst, run: run, grace: IL.HOLD_GRACE_S, n: win.length }); });
+      (out[k].dref_hold = out[k].dref_hold || []).push({ row: q + 1, band: bLo + '..+' + bHi, worst: worst, run: run, bc: win.length > 1 ? win[1][0] - win[0][0] : 0, grace: IL.HOLD_GRACE_S, n: win.length }); });
     if (process.env.WR_DREF && t() - (S.drT == null ? -1e9 : S.drT) >= 5) {
       S.drT = t(); (out[k].dref = out[k].dref || []).push([+(el / 60).toFixed(3), S.lastReadings.tref_dev_F != null ? +S.lastReadings.tref_dev_F.toFixed(3) : null,
         S.lastReadings.bank, +(S.lastReadings.mwe || 0).toFixed(2), pv('load_target_mwe'), +(pv('pzr_level_pct') || 0).toFixed(1), pv('letdown_open'), +(pv('tavg_c') * 1.8 + 32).toFixed(1)].concat((function () {
@@ -2342,9 +2360,11 @@ function runJob(legId, routeId, mutId, ctx) {
     /* `moving_speed` (startup 7 and 8): the app's auto rung while the control bank moves (ui/app.js cklStepSpeed,
      * OWNER RULING 2026-09-28 option D "In step 8 5x while the rods move") -- the player's clock during the hold */
     if (!S.spec.at_speed && +st.moving_speed > 0 && spd > +st.moving_speed && grp().moving) spd = +st.moving_speed;
+    /* SLOW asked for and not lit: 10x or less, as the app has it (RD.CklShort.capped) */
+    if (!S.spec.at_speed && spd > 10 && globalThis.RD.CklShort.capped(st, c)) spd = 10;
     /* a lit Continue hands the clock back to 1x (ui/app.js cklStepSpeed). Without this the hold-based fallback above ran the lit card at 600x: MEASURED 2 plant-minutes and
      * 2 MW gone in one broadcast on Raise Power 3. `ack_speed`: the player who is away with the clock turned up. Raise Power only: the other legs' rides are not re-measured. */
-    if (c.awaiting_ack && legId === 'pwr_raise_power') spd = (MIS0 && MIS0.ack_speed && cur === resolveKey(proc, MIS0.at)) ? MIS0.ack_speed : 1;
+    if (c.awaiting_ack && (legId === 'pwr_raise_power' || legId === 'pwr_hold_power')) spd = (MIS0 && MIS0.ack_speed && cur === resolveKey(proc, MIS0.at)) ? MIS0.ack_speed : 1;
     setSpeed(spd);
     /* `grant` (#952): the speed the SERVICE granted while the named row is the first unmet one and the card asks for its rung */
     if (MIS0 && MIS0.grant && k === MIS0.grant.step - 1 && out[k]) {
@@ -2507,6 +2527,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (P === 'observe') return;
     /* THE CARD ITSELF (2026-12-24): what RD.CklShort.now marks, done as printed. delay_s: nothing before that; early: N steps out once LOAD is set; rod_late_s: no rods before that; skip/skip_s: that box is forgotten */
     if (P === 'card') {
+      if (st2.accs.some(function (e) { return e.p === 'tavg_c'; })) { var tl = Math.round((s.instruments || {}).tavg * 9 / 5 + 32); out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, tl); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, tl); }
       if (el2 < (spec.delay_s || 0)) return;
       var CKS = globalThis.RD.CklShort, rwC = rows2.findIndex(function (x) { return !x.met; }), mk = rwC < 0 ? [] : CKS.now(st2, rwC, c2.do_met, c2.when_on, c2.do_wait || null);
       if (spec.early && !S.memo.early && rows2[1] && rows2[1].met && !moving()) { S.memo.early = true; S.acts++; nudge(spec.early, 'normal'); S.memo.rodC = t(); return; }
@@ -2518,9 +2539,16 @@ function runJob(legId, routeId, mutId, ctx) {
         if (spec.skip && x.indexOf(spec.skip) >= 0 && el2 < spec.skip_s) return;
         if ((m = /Type (\d+) in (LOAD|RATE|the BORON box)/.exec(x))) { if (due(30)) press(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); return; }
         if (spec.recipe && /ΔREF is (?:below|above)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
+        if (/Press SLOW beside the rods\./.test(x)) { if (due(30)) { rodSel = 'slow'; send({ action: 'rod_speed', speed: 'slow' }); } return; }
+        if ((m = /hold (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(x))) { if (spec.norods || el2 < (spec.rod_late_s || 0) || moving() || RH) return;
+          if (S.memo.hr !== i) { S.memo.hr = i; S.memo.hrW = 0; } S.memo.hrW += 0.1; if (S.memo.hrW < (spec.react || 1)) return; S.memo.hr = null; S.acts++;
+          out[cur].holds_n = (out[cur].holds_n || 0) + 1; out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] = (out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] || 0) + 1;
+          holdRod(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(x) ? 'tavg_tref_dev' : 'tavg', +m[2].replace('−', '-'), { late: spec.late, over: m[1] === 'WITHDRAW' ? spec.over : 0 });
+          if (spec.med) { rodSel = 'normal'; send({ action: 'rod_speed', speed: 'normal' }); }   /* back to MED under the held button: the clock has to come down by itself */ return; }
+        if ((m = /Type BORON CHEM minus (\d+)/.exec(x))) { if (due(30)) press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_ppm')) - m[1] }); return; }
         if ((m = /(?:hold (WITHDRAW) for|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < Math.max(60, spec.dwell || 60))) return; S.memo.rodC = t(); S.acts++;
           if (m[1]) out[cur].holds_n = (out[cur].holds_n || 0) + 1; else out[cur].taps = (out[cur].taps || 0) + +m[3]; nudge(m[1] ? +m[3] : -m[3], 'normal'); return; }
-        if ((m = /Lower the BORON target by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
+        if ((m = /Lower the BORON target by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }
         if (/Press LATCH/.test(x)) { if (due(60)) press({ action: 'latch_turbine' }); return; }
         if (/LETDOWN reads ISOLATED/.test(x) && due(60)) press({ action: 'set_letdown', open: true });
       });
@@ -3237,30 +3265,6 @@ function runJob(legId, routeId, mutId, ctx) {
       }
       return;
     }
-    /* HOLD FULL POWER's rules (#932), read off the leg's own text so the text is its own injection: the step's boron target,
-     * step 1's taps, then INSERT / WITHDRAW. `value` a wrong target, `wd` a wrong pull, `norods` a player who leaves them alone. */
-    if (P === 'hold') {
-      /* the open step's own text, never another step's: read over the whole leg, a step that lost its rule still found it in the next (2026-12-24) */
-      var hAsk = function (x) { return (x.accs || []).map(function (e) { return e.ask || ''; }).join(' '); };
-      var hAll = hAsk(st2), hM1 = /reads (\d{3}) to (\d{3}) °F/.exec(hAsk(st2)), hTile = Math.round((s.instruments || {}).tavg * 9 / 5 + 32);
-      var hIn = /above (\d{3}) °F, press MED, then hold INSERT for (\d+) steps/.exec(hAll);
-      var hOut = /below (\d{3}) °F, tap WITHDRAW (\d+) times/.exec(hAll);
-      var hTgt = (st2.accs || []).filter(function (e) { return e.cmd && e.cmd.channel_id === 'boron_conc'; })[0];
-      out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, hTile); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, hTile);
-      if (hTgt && !S.memo.go) { S.memo.go = true; S.acts++;
-        var hBy = /(?:boron target|BORON box|BORON target|BORON number) by (\d+) ppm/.exec(hTgt.ask); if (hBy) send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(pv('boron_target_ppm') - hBy[1]) }); }
-      var hWait = cur === 0 ? 60 : 5 * Math.max(60, speedNow);
-      if (moving() || spec.norods || t() - (S.memo.look == null ? -1e9 : S.memo.look) < hWait) return;
-      S.memo.look = t();
-      var hN = 0;
-      if (cur === 0) hN = hM1 && hTile > +hM1[2] ? -3 : hM1 && hTile < +hM1[1] ? 2 : 0;
-      else if (hIn && hTile > +hIn[1]) hN = -hIn[2];
-      else if (hOut && hTile < +hOut[1]) hN = Math.max(0, Math.min(spec.wd || +hOut[2], 617 - bank()));
-      var hX = /below (\d{3}) °F and the rods are near the top\. Lower the BORON target by (\d+) ppm/.exec((st2.accs || []).map(function (e) { return e.note || ''; }).join(' '));
-      if (hX && hTile < +hX[1] && bank() >= 610 && pv('boron_status_hold') > 0) { send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_target_ppm') - hX[2]) }); S.acts++; }
-      if (hN) { nudge(hN, 'normal'); S.acts++; out[cur][hN < 0 ? 'ins_n' : 'wd_n'] = (out[cur][hN < 0 ? 'ins_n' : 'wd_n'] || 0) + 1; }
-      return;
-    }
     throw new Error('unknown policy ' + P);
   }
 }
@@ -3845,7 +3849,7 @@ function verdicts(r) {
    * Validated against the old form: overpull_60 under raise_dref_band_wide still reds it (see that injection). */
   /* the parent never loads RD: the child records the grace it graded with (`grace`); a missing one fails closed (0) */
   var GR = dhs.length ? Math.min.apply(null, dhs.map(function (x) { return +x.h.grace || 0; })) : 0;
-  if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return (x.h.run || 0) <= GR + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints for the whole hold, bar readout-noise spells of the hold\'s grace (2 plant-s) or less',
+  if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return (x.h.run || 0) <= Math.max(GR, x.h.bc || 0) + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints for the whole hold, bar readout-noise spells of the hold\'s grace (2 plant-s) or less',
     note: dhs.map(function (x) { return x.n + String.fromCharCode(96 + x.h.row) + ' worst ' + x.h.worst.toFixed(1) + '/' + x.h.band + ' longest out ' + (x.h.run || 0).toFixed(1) + ' s'; }).join(', ') };
   var wpx = (r.steps || []).filter(function (st) { return st.wait_top != null && st.wait_hi > st.wait_top; });
   /* on Raise Power always, wait or no wait: whether a ride meets one is the seed's business, and the count moved with it (CI run 51518140595: 141 for 140; 138 to 141 over 8 seeds) */
@@ -3885,6 +3889,8 @@ function verdicts(r) {
       note: lt.map(function (x) { return 'step ' + x.step + ' row ' + x.row + ' (' + x.label + ') ticked ' + f(x.ticked_s) + ' plant-s in, ' + (x.early_of ? 'while row ' + x.early_of + ' was still open' : x.after_cut_s != null ? f(x.after_cut_s) + ' plant-s after a LOAD cut' : 'crossed back by ' + f(x.over) + (x.after_continue ? ' after Continue' : '')) + ' @ ' + f(x.t_min) + ' min'; }).join('; ') || 'none' };
   }
   var fz = fl('flash').concat(fl('untick')).concat(fl('cmdwait'));
+  /* a player away for hours with the clock turned up comes back to water out of its range: the step is not finished then (coordinator, 2026-12-25), so a Continue lit for over a plant-minute may go out on that route. A short flash is still red */
+  if (misP && misP.ack_speed) fz = fz.filter(function (x) { return !(x.kind === 'flash' && x.lit_s > 60); });
   v.flash = { ok: fz.length === 0, name: 'Continue never lights and goes out again (flash), no drawn row un-ticks, no step waits on a rod press the gauge does not call for',
     note: fz.map(function (x) { return x.kind + ' step ' + x.step + (x.row ? ' row ' + x.row + ' (' + x.label + ')' : '') + (x.lit_s != null ? ' lit ' + f(x.lit_s) + ' s' : '') + (x.held_s != null ? ' after ' + f(x.held_s) + ' s met' : '') + ' @ ' + f(x.t_min) + ' min'; }).join('; ') || 'none' };
   /* 2026-09-26-develop-k: pwr_startup 9 as the owner played it — 9a ticks within ONE broadcast of
@@ -4023,9 +4029,14 @@ function verdicts(r) {
   /* step 7 on the reading player: MEASURED peak +6 to +9 degF at 4 to 15 s a row, +12 to +17 with 7a's overtaken gone (6 s a row and up) */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var pk6 = ((r.steps || []).filter(function (st) { return st.n === 3; })[0] || {}).dref_max;
     v.dref_peak = { ok: pk6 != null && pk6 <= 13, name: 'step 3 never lets ΔREF pass +13 °F while the player reads', note: 'peak ' + f(pk6) + ' °F' }; }
-  /* INSERT decides how hot a 60-step mistake gets, not whether it finishes: MEASURED seed 42 peak +24.0 with the lines, +29.3 without */
-  if (r.leg === 'pwr_raise_power' && r.route === 'overpull_60') { var pkO = Math.max.apply(null, (r.steps || []).map(function (st) { return st.dref_max == null ? -99 : st.dref_max; }));
-    v.dref_peak = { ok: pkO > 0 && pkO <= 26.5, name: 'INSERT holds ΔREF under +26.5 °F after 60 steps too many', note: 'peak ' + f(pkO) + ' °F' }; }
+  /* INSERT decides how long a 60-step mistake stays hot. (It was the peak until 2026-12-25: with SLOW pressed first the water peaks before the rods are in, MEASURED 29.4 °F with the lines and without) */
+  if (r.leg === 'pwr_raise_power' && r.route === 'overpull_60') { var hotO = (r.steps || []).reduce(function (a, st) { return a + (st.dref_hot_s || 0); }, 0) / 60;
+    v.dref_peak = { ok: hotO > 0 && hotO <= 20, name: 'INSERT brings ΔREF back under +10 °F within 20 plant-minutes after 60 steps too many (MEASURED 13, and 32 without the INSERT lines)', note: f(hotO) + ' plant-minutes above +10 °F' }; }
+  /* MED under a held button at 60x: the clock comes down by itself, so one hold is not much longer than at SLOW */
+  if (r.leg === 'pwr_raise_power' && r.route === 'med_60_3') { var mh = Math.max.apply(null, (r.steps || []).map(function (st) { return st.med_clock || 0; })); v.med_far = { ok: mh > 0 && mh <= 10, name: 'MED pressed under a held button at 60x: the clock comes down to 10x or less while the button is held', note: mh + 'x; the longest hold ' + Math.max.apply(null, (r.steps || []).map(function (st) { return st.set_max || 0; })).toFixed(0) + ' steps; ΔREF at most ' + (r.steps || []).map(function (st) { return st.n + ':' + st.dref_max; }).join(' ') }; }
+  /* HOLD FULL POWER keeps the range the card names (575 to 588 °F), a few degrees past it while the rods act: MEASURED 2026-12-25, 4 seeds, 573 to 590, at most 2 more for a slow hand */
+  if (r.leg === 'pwr_hold_power' && /^(typical|slow_player|med_60_3|chain)/.test(r.route)) { var tb = (r.steps || []).filter(function (st) { return st.n > 1 && st.tile_hi; }), tLo = Math.min.apply(null, tb.map(function (st) { return st.tile_lo; })), tHi = Math.max.apply(null, tb.map(function (st) { return st.tile_hi; }));
+    v.tile = { ok: tb.length > 0 && tLo >= 571 && tHi <= 592, name: 'AVG COOLANT TEMPERATURE stays within 571 to 592 °F for the player who does the marked line', note: tLo + ' to ' + tHi + ' °F; holds ' + tb.map(function (st) { return st.n + ':' + (st.holds_n || 0); }).join(' ') }; }
   if (r.leg === 'pwr_raise_power' && /^reader/.test(r.route)) { var RSM = r.route === 'reader' ? 300 : 360, RS9 = RSM,   /* reader MEASURED 264 s on step 3, reader_slow (sets 5 plant-minutes apart) 309 */
     /* 180 -> 140 on every step but the step 9 warm-up, 2026-12-23-develop-t: MEASURED longest 113 s (step 7), step 9 up to 136 s. INJECTION raise_set_uncapped. */
     rsB = (r.steps || []).filter(function (st) { return !(st.wall_s <= (st.n === 9 ? RS9 : RSM)); });
@@ -4034,7 +4045,7 @@ function verdicts(r) {
   /* THE CAP ITSELF (2026-12-23, CI run on fafa37fb: `raise_set_uncapped` never ran a step past its time on GitHub's processor, 8 seeds). What a big set costs in time
    * depends on the ride; that the card never asks for more than 8 does not. */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var SC = (r.steps || []).filter(function (st) { return st.n >= 3 && st.set_max; });
-    v.set_cap = { ok: SC.length > 0 && SC.every(function (st) { return st.set_max <= 10; }), name: 'steps 3 to 5 never have the reading player move the rods more than 10 steps in one go',
+    v.set_cap = { ok: SC.length > 0 && SC.every(function (st) { return st.set_max <= 60; }), name: 'steps 3 to 5 never have the reading player move the rods more than 60 steps in one hold (MEASURED 22 to 44)',
       note: SC.map(function (st) { return st.n + ':' + st.set_max; }).join(' ') || 'no set was tapped' }; }
   /* #931 (owner, 2026-12-10): no pull on the player's route is cut by the rod stop, and the climb ends in the AVG COOLANT TEMPERATURE
    * tile's green band (program +/- 5.04 degF, pwr_board_wiring tavgBand); the typical route within 4 of the program. */
@@ -4046,7 +4057,7 @@ function verdicts(r) {
       cutP.push('step ' + st.n + ': asked ' + q.asked + ', got ' + q.got + ' at ' + q.p + ' %'); }); });
     if (r.typical) v.pulls = { ok: cutP.length === 0, name: 'no rod pull on the player route is cut short by the rod stop', note: cutP.join('; ') || 'none cut' + (cutOk ? ', ' + cutOk + ' single tap(s) the card says to repeat' : '') };
     /* pause_5 presses Finish after an hour at 1x: xenon has cooled the water (MEASURED -10.7 degF), as the outcome text says. It grades the lit Finish, not the end state */
-    if (r.route !== 'pause_5' && res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.0 : 5.04;
+    if (r.route !== 'pause_5' && res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.0 : 5.3;   /* 5.04 and the gauge's noise: at 60x one broadcast is 6 plant-seconds */
       v.end_band = { ok: Math.abs(res.end.tref_dev_F) <= edg && res.end.mwe >= 98.5, name: 'the climb ends at 100 MW, inside the AVG COOLANT TEMPERATURE tile\'s green band (within ' + edg + ' degF of program)', note: f(res.end.mwe) + ' MW, ' + f(res.end.tref_dev_F) + ' degF off program, ' + f(res.end.tavg_F) + ' degF' }; }
   }
   /* a leg that PINS the bank and then trips is still pinned: the verdict above needs a finished leg (#870 review round 2, where
