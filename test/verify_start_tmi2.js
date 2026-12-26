@@ -106,8 +106,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): with the RCP ON row checked, the end line becomes the
      * result (RD.startVerdict; the fuel is intact this early, so the saved case), and the list still fits. Drawn from one hand-made
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
-    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([19]); s._broadcast(sn); });
-    await p.waitForTimeout(400);
+    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([19]); s._broadcast(window.__sn = sn); });
+    await TABS.drew(p); await p.waitForTimeout(400);
     var vtxt = await text('.sl-end'), vf = await fit();
     ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
@@ -222,9 +222,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       await p.mouse.click(at.x, at.y); await p.waitForTimeout(300); };
     var setPaused = async function (want) { if (want === await p.evaluate(function () { return RD.__dev.service().running; })) await p.click('#playBtn'); await p.waitForTimeout(200); };
     await p.click('[data-sl-start]');
-    await ride(8); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP (8 min since #140)
-    await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
-    await ride(76); await p.waitForTimeout(400); await setPaused(paused);
+    await ride(8); await TABS.settled(p); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP (8 min since #140)
+    await ride(73); await TABS.settled(p); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
+    await ride(76); await TABS.settled(p); await p.waitForTimeout(400); await setPaused(paused);
     if (paused) {
       var coveredBy = function () { return p.evaluate(function () {
         var v = document.getElementById('pausedVeil'), bad = [];
@@ -283,8 +283,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   var seen = [];
   var go = async function (min, cmds) {
     await sp.evaluate(function (a) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
-      a[1].forEach(function (c) { s.handleCommand(c); }); while (s.simTime < a[0] * 60 + 5) s.advanceCycles(1); s._broadcast(s.assembleSnapshot()); }, [min, cmds]);
-    await sp.waitForTimeout(500);
+      a[1].forEach(function (c) { s.handleCommand(c); }); while (s.simTime < a[0] * 60 + 5) s.advanceCycles(1); s._broadcast(window.__sn = s.assembleSnapshot()); }, [min, cmds]);
+    await TABS.drew(sp); await sp.waitForTimeout(500);
     var o = await sp.evaluate(function () { var s = RD.__dev.service(), z = s.assembleSnapshot(), c = document.querySelector('.sl-cur');
       var on = [].slice.call(document.querySelectorAll('.ckl-glow')), want = function (l) { var e = RD.PwrBoard.controlCard(l); return !!e && on.length === 1 && on[0] === e; };
       return { min: Math.round((s.simTime - 5) / 60), row: c ? +c.getAttribute('data-sl-row') : -1, lit: on.length, afw: want('AFW — Block Valve'), blk: want('PORV Block Valve'), htr: want('Pressurizer Heater — Auto'), eccs: want('ECCS — Start') || want('ECCS — Stop'), rcp: want('RCP — On') || want('RCP — Off'),

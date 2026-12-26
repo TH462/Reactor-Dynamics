@@ -52,7 +52,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // ride on to 65 s (the boil ticks at 0:43 at 20 %, #946): the trip, ECCS, AFW and the boil have come; the RCPs are still on
     await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 65) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
-    await p.waitForTimeout(800);
+    await TABS.settled(p); await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the break running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at 65 seconds the five event rows are checked, and neither step', on === '0,1,2,3,4', on);

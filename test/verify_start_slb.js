@@ -68,7 +68,7 @@ var STARTS = [
     var doneRows = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); }); };
     var flow = function () { return p.evaluate(function () { var b = RD.PwrBoard, sn = RD.__dev.service().assembleSnapshot();
       return { msiv: sn.instruments.msiv_open, up: b.pipeFlowState('pmsgu7y5cn4'), dn: b.pipeFlowState('pmsgu7mar1c') }; }); };
-    if (S.early) { await ride(S.early.at); await p.waitForTimeout(800); var e0 = await doneRows();
+    if (S.early) { await ride(S.early.at); await TABS.settled(p); await p.waitForTimeout(800); var e0 = await doneRows();
       ck(T + 'at ' + S.early.at + ' s only the break and trip rows are checked (the MSIV still open)', e0 === S.early.doneAt, e0);
       /* MSIV OPEN, turbine tripped, dump shut: the inside break is upstream, so the line past the MSIV is a dead end and
        * stands still (critic 2026-12-15). INJECTION: msl back on sg_steam_flow -> red. */
@@ -76,7 +76,7 @@ var STARTS = [
       ck(T + 'MSIV open after the trip: the dead-end line past it stands still, the SG outlet runs', f0.msiv === true && f0.dn === 'paused' && f0.up === 'running', JSON.stringify(f0)); }
     await p.evaluate(function (sec) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, S.at);
-    await p.waitForTimeout(800);
+    await TABS.settled(p); await p.waitForTimeout(800);
     room(await fit(), 'with the break running');
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at ' + S.at + ' s the opening rows are checked (inside: the MSIV row too, the valve shut itself near 100 s, spray at 2:08 and Containment past 35 psig at 2:11; #799 walls and the 0 psig start, was 110 s)', on === S.doneAt, on);
@@ -176,6 +176,7 @@ var STARTS = [
       if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
       var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
         for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
+          for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
           await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater key' : g.length + ' lit'); }
         if (was) s.start(); return out.join(', '); }, S.n);
       ck(T + 'the last row lights the heater AUTO key only while the heaters are shed', ht === 'none, heater key, none', ht); await p.waitForTimeout(400);

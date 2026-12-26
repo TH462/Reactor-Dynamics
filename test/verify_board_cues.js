@@ -346,7 +346,7 @@ var TOOLKIT = [
 
   // ---- the shutdown bank, driven for real: its lamp is the BOARD's latch, not the plant's flag
   await page.evaluate(function (id) { window.__c.click(id); }, SD_IN);   // it sits at the top stop
-  await page.waitForTimeout(450);
+  await require('./card_tabs').settled(page); await page.waitForTimeout(450);
   var sdMov = await page.evaluate(function (a) {
     return { read: window.__c.tile(a.SD_READ), lamp: window.__c.button(a.SD_IN),
              other: window.__c.tile(a.CTRL_READ),
@@ -360,7 +360,7 @@ var TOOLKIT = [
     sdMov.read.w + ' x ' + sdMov.read.h + ' px · INSERT=' + sdMov.lamp.cls);
 
   await page.evaluate(function (id) { window.__c.click(id); }, SD_IN);   // second press = stop
-  await page.waitForTimeout(450);
+  await require('./card_tabs').settled(page); await page.waitForTimeout(450);
   var sdStop = await page.evaluate(function (id) { return window.__c.tile(id); }, SD_READ);
   ck('  …and clears when the latch is released',
     !/\bbd-val-moving\b/.test(sdStop.cls), sdStop.cls + ' / ' + sdStop.color);
@@ -380,7 +380,8 @@ var TOOLKIT = [
    * so a colour read in the same turn as the press returns the OLD value — measured here: the class
    * and the strike-through were already correct while `color` still read the base grey
    * rgb(124, 147, 164). The cue stands for REFUSE_MS = 1100 ms, so 300 is inside it with room. */
-  await page.waitForTimeout(300);
+  /* the new board's reading is a copy, marked on the next paint: wait for the mark, then for the button's colour */
+  await page.waitForFunction(function (id) { return /bd-val-refused/.test(window.__c.tile(id).cls); }, CTRL_READ, { timeout: 10000 }).catch(function () {}); await page.waitForTimeout(200);
   var refused = await page.evaluate(function (a) {
     return { btn: window.__c.button(a.CTRL_OUT), read: window.__c.tile(a.CTRL_READ),
              sd: window.__c.tile(a.SD_READ) };

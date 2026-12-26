@@ -53,7 +53,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.evaluate(function (inj) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
       if (inj === 'no_auto') RD.FREE_PLAY_STARTS.davis_besse.events.forEach(function (e) { e.commands.forEach(function (c) { delete c.cause; }); });
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 120) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, INJ);
-    await p.waitForTimeout(800);
+    await TABS.settled(p); await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the incident running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at 2 minutes the feed, MSIV and relief valve rows are checked, and no other', on === '0,1,2', on);
@@ -86,7 +86,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       if (a.cmd) s.handleCommand(a.cmd); var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + a.sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, { sec: sec, cmd: cmd || null }); };
     var lateNow = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-late'); }).map(function (r) {
       var td = r.querySelector('td'); return r.getAttribute('data-sl-row') + ':' + getComputedStyle(td).color + ':' + getComputedStyle(r.querySelector('.sl-time'), '::after').content; }).join(); }); };
-    await ride(450); await p.waitForTimeout(800);
+    await ride(450); await TABS.settled(p); await p.waitForTimeout(800);
     var ln5 = await lateNow();
     ck(T + 'at 7 min 30 s with STOP not pressed, only the STOP row is late: amber, with a "!"', ln5 === '5:rgb(217, 164, 65):"!"', ln5);
     /* the owner's own example: at the STOP row the STOP key is lit, and nothing else */
@@ -95,7 +95,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'with no pointer, the STOP row lights ECCS STOP and only that (owner 2026-12-23)', own === 'imrldz0wqds', own);
     f = await fit(); ck(T + 'the list still fits with a late row', f.ok, f.note);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_late.png') });
-    await ride(455, { action: 'set_hpi', active: false }); await p.waitForTimeout(800);
+    await ride(455, { action: 'set_hpi', active: false }); await TABS.settled(p); await p.waitForTimeout(800);
     var ln6 = await lateNow(), d5 = await p.evaluate(function () { return document.querySelector('[data-sl-row="5"]').classList.contains('sl-done'); });
     ck(T + 'pressing STOP checks the row and clears the amber', ln6 === '' && d5, ln6 + ' done ' + d5);
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
