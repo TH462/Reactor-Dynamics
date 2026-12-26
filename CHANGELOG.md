@@ -43,6 +43,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Very hot steam at high pressure keeps losing density as it heats** (#563 item 7). It used to stop changing above about 4000 kJ/kg. Only a badly damaged core gets there; every cooler state is unchanged to the last digit.
 - **A command the plant refuses says why in plain words, and what to do** (#568 item 4). The engine and the shell attach a sentence per register to each interlock; the service returns it as `blocked` / `INTERLOCK` instead of throwing. `cmd()` in `ui/app.js` no longer rewrites codes.
+- **Refusals name the new board's keys, headings and tabs, and the way out by its cause.** The turbine LATCH refusal names the failure that took the condenser or the feed pumps (grid power, circulating water, air leak); a refused trip reset names the standing cause, which the control kernel used to hide behind a general text. Gate: `run_pwr2_kernel` group R checks every key, tab, heading and valve against the board (`test/board_names.js` `unknown`), 5 new injections.
 - **Refusals and the charging, letdown and seal injection rows follow the Units setting** (#840 F8).
 - **Declared: the low pressurizer pressure trip stays armed below 8 % power** (#842, `DESIGN_COMPANION.md` 8.64). No plant change.
 - **A walkthrough restarted with `start_follow` gets the plant's normal automatic controls** (#905), as `start_checklist` does.

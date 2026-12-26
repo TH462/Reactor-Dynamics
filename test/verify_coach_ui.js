@@ -156,7 +156,7 @@ function ck(name, ok, detail) {
              overTile: tiles.some(function (q) { return ov(tr, q); }), overScanner: ov(tr, R(document.getElementById('scannerPanel'))) };
   });
   ck('a refusal in the Learning register says why main feedwater is off and what to press, with no code (#568)',
-     tz.shown && /^⛔ Reset the reactor trip, then press RESTORE again\. Main feedwater is shut off because /.test(tz.text) && !/MFW|BLOCKED/.test(tz.text), tz.text.slice(0, 160));
+     tz.shown && /^⛔ Reset the reactor trip \(SCRAM, once it reads PRESS TO RESET\), then press RESTORE again\. Main feed is shut off because /.test(tz.text) && !/MFW|BLOCKED/.test(tz.text), tz.text.slice(0, 160));
   /* the Units setting (#840 F8): the same refusals and the three charging-system rows, US then SI */
   var un = await page.evaluate(function () {
     function set(u) { document.querySelector('#unitsSeg button[data-units="' + u + '"]').click(); }

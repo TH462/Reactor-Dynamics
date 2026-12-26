@@ -29,5 +29,21 @@ var DRV = rd('ui/diagram/board/pwr_arcade_board.js').replace(/\/\*[\s\S]*?\*\//g
 /* the names of the board before it, written by hand (regular expressions) */
 var OLD = ['AVG COOLANT TEMPERATURE', 'SUBCOOLING MARGIN', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL', 'PRIMARY PRESSURE', 'REACTOR POWER', 'RCP FLOW', 'ROD POSITION', 'SOURCE RANGE', 'INTER RANGE', 'STARTUP RATE', 'COOLDOWN RATE', 'HX SPLIT', 'SG PRESS(?! HI)', 'DUMP SETPOINT',
   'ATMOS DUMP', 'SET PZR PRESSURE', 'AUX FEED WATER', 'SG FEED', 'STEAM DUMP', 'LETDOWN', 'BORON', 'ACCUMULATORS', 'HEATER', 'SPRAY', 'RATE', 'LOAD', 'OUTPUT', 'GOVERNOR', 'FEED FLOW', 'STEAM FLOW', 'ROD CONTROL', 'TURBINE-GENERATOR', 'ECCS card', 'VOL CONTROL TANK', 'CONTROL column'];
-module.exports = { OLD: OLD, tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
+/* every key, status and list row in capitals, as one phrase ('PRESS TO RESET'): the labels of the tiles the board keeps and the phrases the driver writes */
+var keys = {}, WIRE = rd('ui/diagram/board/pwr_board_wiring.js').replace(/\/\*[\s\S]*?\*\//g, '');
+g.window.RD_PWR_BOARD_DOC.items.forEach(function (i) { if (SRC.indexOf(i.id) >= 0 && i.label && (i.kind === 'button' || i.kind === 'scram')) keys[i.label] = 1; });
+(WIRE.match(/'[A-Z0-9][A-Z0-9 /()-]*'/g) || []).forEach(function (q) { keys[q.slice(1, -1)] = 1; });
+/* what a sentence names that the board does not have. `also`: names that are not the board's, such as a failure of the failure list.
+ * Phrases in capitals are keys; "X tab" is a tab; a name with a capital inside a sentence is a name of the board, and after "under" a heading; "... valve" is one of its valves; no name of the board before it. */
+function unknown(text, also) {
+  var bad = [], t = text, m, re, all = [].concat.apply([], Object.keys(heads).map(function (k) { return heads[k]; })), low = names.map(function (n) { return n.toLowerCase(); });
+  (also || []).forEach(function (a) { t = t.split(a).join('~'); });
+  if ((m = new RegExp('(?<![A-Za-z-])(' + OLD.join('|') + '|ECCS|feedwater|isolation valve|[Rr]esidual heat removal)(?![A-Za-z])|\\b(card|panel|tile)\\b').exec(t))) bad.push('old name "' + m[0] + '"');
+  re = /(?<![A-Za-z])[A-Z][A-Z0-9/]*[A-Z](?: [A-Z][A-Z0-9/]*[A-Z])*(?![A-Za-z])/g; while ((m = re.exec(t))) if (!keys[m[0]]) bad.push('no key "' + m[0] + '"');
+  re = /([A-Z][a-z]+) tab\b/g; while ((m = re.exec(t))) if (Object.keys(T.TABS).every(function (k) { return T.TABS[k] !== m[1]; })) bad.push('no tab "' + m[1] + '"');
+  re = /(\w+) ([A-Z][a-z]+(?: [a-z]+)*)(?! tab)/g; while ((m = re.exec(t))) if (!(m[1] === 'under' ? all : names).some(function (n) { return (m[2] + ' ').indexOf(n + ' ') === 0; })) bad.push('no ' + (m[1] === 'under' ? 'heading' : 'name') + ' "' + m[2] + '"');
+  re = /((?:[a-z]+ )+)valve\b/g; while ((m = re.exec(t))) { var w = m[1].replace(/^.*\b(the|a|that|this)\b ?/, ''); if (w && low.indexOf(w + 'valve') < 0) bad.push('no "' + w + 'valve"'); }
+  return bad;
+}
+module.exports = { unknown: unknown, keys: keys, OLD: OLD, tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
   reading: new RegExp('(?:' + names.slice().sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![a-z])') };

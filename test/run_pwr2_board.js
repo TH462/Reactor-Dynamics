@@ -2054,7 +2054,7 @@ function runSuite(quietRec) {
   var accBurst = w3.log.slice(before511);
   q('accumulator valve close AT POWER refuses with the >1600 psig power-removed lock (B 3.5.1)',
     accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'blocked' &&
-    /has no power above that/i.test(accBurst[0].result.message || ''),
+    /Above that the valve has no power/.test(accBurst[0].result.message || ''),
     String(accBurst[0] && accBurst[0].result && accBurst[0].result.message).slice(0, 70));
   /* THE ECCS PUMP SWITCH WORKS (owner, 2026-12-14: "Why not have the ECCS auto button actually work?"). Was "reads
    * disabled" (#503) and then, for one commit, a lamp. Two worlds driven to a real SI signal (large LOCA):
@@ -2165,7 +2165,7 @@ function runSuite(quietRec) {
     e3.fw.isolated === true, 'isolated ' + e3.fw.isolated);
   var rMfw = w3.cmd({ action: 'isolate_feedwater', active: false });
   q('MFW RESTORE while the isolation signal stands REFUSES with the signal named',
-    rMfw && rMfw.type === 'blocked' && /shut off because safety injection is active/.test(rMfw.message || ''),
+    rMfw && rMfw.type === 'blocked' && /Safety injection shuts off main feed/.test(rMfw.message || ''),
     String(rMfw && rMfw.message).slice(0, 70));
 
   /* RESET UNDER A STANDING SIGNAL — REWRITTEN AT #571, and the original check's concern is
