@@ -162,9 +162,9 @@ function runSuite(R, rec, quiet) {
       'created at ' + R.createReactor({ P: 1.0, coolTemp_c: TREF }).fuel.T_fuel_c.toFixed(1) +
       ' degC against a solve of ' + F.steadyFuelTemp(F.deriveGeometry(), RATED, TREF).toFixed(1));
   ckT('a shutdown core is built with its fuel settled on its DECAY heat, not on the fission power alone (#863)', (function () {
-        var past = K.shutdownInventories(240 * 3600), q = past.H[0] + past.H[1] + past.H[2] + past.H[3];
+        var past = K.shutdownInventories(90 * 86400), q = K.decaySum(past.H);
         var t = R.createReactor({ P: 2e-9, coolTemp_c: 200, H: past.H }).fuel.T_fuel_c;
-        return t > 200.1 && Math.abs(t - F.steadyFuelTemp(F.deriveGeometry(), RATED * q, 200)) < 1e-3; })(), 'coolant 200 degC, ten days after full power');
+        return t > 200.1 && Math.abs(t - F.steadyFuelTemp(F.deriveGeometry(), RATED * q, 200)) < 1e-3; })(), 'coolant 200 degC, ninety days after full power');
   ckT('...and a reactor built at PART power settles its fuel lower',
       R.createReactor({ P: 0.5, coolTemp_c: TREF }).fuel.T_fuel_c <
       R.createReactor({ P: 1.0, coolTemp_c: TREF }).fuel.T_fuel_c - 100,

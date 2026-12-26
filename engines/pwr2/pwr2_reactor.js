@@ -142,7 +142,7 @@
      * the heat reaching the coolant on step one. */
     /* a caller's own decay inventory (a shutdown core, #863) is heat the fission power does not show */
     var q0 = opts.H === undefined ? kin.P
-           : kin.P * (1 - K.f0()) + kin.H[0] + kin.H[1] + kin.H[2] + kin.H[3];
+           : kin.P * (1 - K.f0()) + K.decaySum(kin.H);
     var fuel  = F.createFuel({ rated_thermal_kW: rated,
                                T_fuel_c: F.steadyFuelTemp(geom, rated * q0, cool),
                                T_clad_c: F.steadyCladTemp(geom, rated * q0, cool) });

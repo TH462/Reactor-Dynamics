@@ -616,7 +616,7 @@ var PZR_SP_PSI = RD.pwr2.pressurizer.CONTROL.setpoint_default_mpa * PSI;   /* th
   — a config constant, not a settled reading; the plant runs a few psi off it by design (§3.0's
   psi-vs-psig note), so this row is checked against the constant it actually documents. */
 var DECAY_H0 = RD.pwr2.kinetics.DECAY.H0;
-var DECAY_PCT = (DECAY_H0[0] + DECAY_H0[1] + DECAY_H0[2] + DECAY_H0[3]) * 100;   /* the decay-heat
+var DECAY_PCT = DECAY_H0.reduce(function (a, b) { return a + b; }, 0) * 100;   /* the decay-heat
   groups are seeded AT EQUILIBRIUM with the initial power (pwr2_kinetics createKinetics), so this
   sum IS "decay heat after a long power run" — not merely close to it. */
 var BANK_STEPS = RD.pwr2.kinetics.RODS.max_steps;
