@@ -2453,7 +2453,7 @@ function runSuite(SH, rec, quiet, only) {
 
   /* CHECK 5c — A TURBINE TRIP SETS LOAD TO 0 (2026-12-26; US patent 3,934,128, quoted at the engine's line). Both numbers, by hand and by
    * a scram; once per trip, so a number typed while tripped stands; through a save; a save made tripped by an older build gets it too; and
-   * the player who resets and latches 120 s after a full power scram stays latched (100 MWe came back whole: tripped again in 6 s).
+   * the player who resets and latches 120 s after a full power scram stays latched (100 MWe came back whole: tripped again in 5 s).
    * INJECTION by hand (this runner mutates the shell, the line is the engine's): without the `load_target_mwe = 0` line, red on all but the typed number. */
   (function () {
     var both = function (e) { return [e.eng.tb.load_target_mwe, e.getControlState().load_cmd_mwe].map(function (v) { return +v.toFixed(2); }).join('/'); };

@@ -2675,9 +2675,11 @@
     /* THE TRIP SETS THE LOAD REFERENCE TO ZERO, once per trip (2026-12-26) [sourced] — Westinghouse's digital
      * electro-hydraulic turbine control, US patent 3,934,128: "If unlatched has just occurred, then the DEH turbine
      * reference given by REFDMD, the demand given by ODMD, and the speed integral controller given by RESSPD are
-     * immediately reset to zero." An EDGE, as there: a number typed while the turbine is tripped stands. Below every line
-     * that trips the turbine. The shell's dial follows (syncLoadDial). Before this the old load came back whole at LATCH:
-     * 120 s after a full power scram the turbine tripped again on high-high steam generator level 6 s later (MEASURED).
+     * immediately reset to zero." An EDGE, as there. Scope of the source: a vendor's patent ("TURBINE LATCH LOGIC"),
+     * its worked example a fossil unit, and it says the design "can also be applied" to nuclear units; no nuclear plant's own
+     * document found. DECLARED, not sourced: a number typed while the turbine is tripped stands (there, latching sets the
+     * reference to the existing speed; this board has no speed reference). Below every line that trips the turbine. The shell's dial follows (syncLoadDial). Before this the old load came back whole at LATCH:
+     * 120 s after a full power scram the turbine tripped again on high-high steam generator level 5 s later (MEASURED).
      * `refReset` rides `tb` into every save; an older save has none, so one made while tripped gets its reset on the first step. */
     if (eng.tb.tripped && eng.tb.refReset !== true) eng.tb.load_target_mwe = 0;
     eng.tb.refReset = eng.tb.tripped === true;
