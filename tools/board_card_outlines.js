@@ -32,7 +32,7 @@ function place(L, small) {
   const rds = Object.entries(R).map(([id, r]) => {
     const nm = (NAMES[id] || '').split('|'), name = small || /k/.test(r[2]) ? nm[1] || nm[0] : nm[0], a = name.length * cw, b = r[6].length * vw, one = /1/.test(r[2]), o = { id, r, w: one ? a + b + 6 : Math.max(a, b), h: one ? lh : 2 * lh, w1: a + b + 6, target: r[3] };
     const hd = ((L.o.hand || {})[small ? 'small' : 'big'] || {})[id]; if (hd) { if (/1/.test(hd[2])) { o.w = o.w1; o.h = lh; } o.hand = hd; return o; }
-    if (/i/.test(r[2])) { o.fix = [sg.x + (fs2 ? 108 : 130), sg.y + r[5] - (small ? 4 : 0)]; return o; }
+    if (/i/.test(r[2])) { o.fix = [sg.x + (small ? 130.5 : 128), sg.y + r[5] + (small && r[5] > 50 ? 1 : 0)]; return o; }
     if (r[3] === '@cold') { const c = ['pms3x37ze9p', 'pms3yu3x86i', 'pmColdSpray', 'pms3yu50gqp', 'pms2kp1148p'].map(q => L.ways.find(z => z[0] === q)).map(z => [z[1], z[z.length - 1]]).sort((p, q) => Math.abs(q[0][0] - q[1][0]) - Math.abs(p[0][0] - p[1][0]))[0]; o.a = [(c[0][0] + c[1][0]) / 2, c[0][1]]; o.free = 1; o.a2 = [L.at.reactorVessel.p.cold[0], c[0][1], L.at[RCPID].p.discharge[0]]; return o; }
     const w = L.ways.find(z => z[0] === r[3]); if (w) { const p = w[1 + r[4]], q = w[2 + r[4]]; o.a = [p[0] + (q[0] - p[0]) * r[5], p[1] + (q[1] - p[1]) * r[5]]; o.seg = [p, q]; return o; }
     const p = L.parts[r[3]] || ['', rv.x + 21, rv.y + 123, 145, 220], f = L.flip[r[3]]; o.a = [p[1] + p[3] * (f ? 1 - r[4] : r[4]), p[2] + p[4] * r[5]]; return o;

@@ -37,8 +37,8 @@ function all() {
   var o = {}, L = T.L, way = function (id) { return L.ways.filter(function (w) { return w[0] === id; })[0].slice(1); };
   var off = function (p, id) { var w = way(id), best = 1e9; for (var i = 1; i < w.length; i++) { var a = w[i - 1], b = w[i], u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((p[0] - a[0]) * u + (p[1] - a[1]) * v) / (u * u + v * v || 1))); best = Math.min(best, Math.hypot(p[0] - a[0] - t * u, p[1] - a[1] - t * v)); } return Math.round(best); };
   var inn = function (p, id, m) { var a = L.parts[id]; return p[0] > a[1] - m && p[0] < a[1] + a[3] + m && p[1] > a[2] - m && p[1] < a[2] + a[4] + m; }, sg = L.at.steamGenerator, c;
-  c = o['cold leg break'] = T.leak('large_loca', 'cold-leg', 1); if (c) c.on = off(c.hole, 'pms3yu3x86i') <= 10 && c.hole[0] > L.at.reactorVessel.p.cold[0] && c.hole[0] < L.parts.imrobpq4a70[1] && c.hole[1] > way('pms3yu3x86i')[0][1] && c.out === 0;
-  c = o['cold leg break, small'] = T.leak('large_loca', 'cold-leg', 0.05); if (c) c.on = off(c.hole, 'pms3yu3x86i') <= 10 && c.out === 0 && c.size < 0.6 * o['cold leg break'].size;
+  c = o['cold leg break'] = T.leak('large_loca', 'cold-leg', 1); if (c) c.on = off(c.hole, 'pms3x37ze9p') <= 10 && c.hole[0] > L.at.reactorVessel.p.cold[0] && c.hole[0] < L.parts.imrobpq4a70[1] && c.hole[1] > way('pms3x37ze9p')[0][1] && c.out === 0;
+  c = o['cold leg break, small'] = T.leak('large_loca', 'cold-leg', 0.05); if (c) c.on = off(c.hole, 'pms3x37ze9p') <= 10 && c.out === 0 && c.size < 0.6 * o['cold leg break'].size;
   c = o['tube leak'] = T.leak('sgtr', 'tube', 1); if (c) c.on = Math.abs(c.hole[0] - sg.p['cold-out'][0]) < 26 && c.hole[0] > sg.x + sg.w / 2 && Math.abs(c.hole[1] - (sg.y + 252)) < 12 && c.out === 0;
   c = o['tube leak, small'] = T.leak('sgtr', 'tube', 0.05); if (c) c.on = c.size < o['tube leak'].size && Math.abs(c.hole[0] - o['tube leak'].hole[0]) < 2;
   c = o['pump seal leak'] = T.leak('rcp_seal_leak', 'seal', 1); if (c) c.on = Math.hypot(c.hole[0] - (L.at.imrobpq4a70.x + 40), c.hole[1] - (L.at.imrobpq4a70.y + 26)) < 3 && c.out === 0;
