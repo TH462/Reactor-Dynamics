@@ -27,8 +27,9 @@ if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(
  * the old numbers were taken on). Of the pixels, 131 to 134 are the page above the step, 14 to 16 the step's head, 10 stand between two numbered actions (3 inside each edge of the
  * marked action's box, 4 between boxes: they keep one action apart from the next), 9 to 13 stand over "Checks", 1 to 2 between ticks, 8 to 9 over More. The old form had one
  * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4.
- * pwr_startup 230 -> 245 and 221 -> 235, MEASURED 2026-12-26 (241 and 231): its step 1 has six actions where it had four (1e0f50b0 names the tab in each). The opening is left out, below. */
-const GAP = { 1600: { pwr_pressure_control: 213, pwr_sg_level: 211, pwr_heatup: 235, pwr_startup: 245 }, 1366: { pwr_pressure_control: 204, pwr_sg_level: 203, pwr_heatup: 225, pwr_startup: 235 } };
+ * pwr_startup 230 -> 245 and 221 -> 235, MEASURED 2026-12-26 (241 and 231): its step 1 has six actions where it had four (1e0f50b0 names the tab in each). The opening is left out, below.
+ * 245 -> 252, MEASURED 2026-12-26 (248): the edge and the head of "Expected alarms". */
+const GAP = { 1600: { pwr_pressure_control: 213, pwr_sg_level: 211, pwr_heatup: 235, pwr_startup: 252 }, 1366: { pwr_pressure_control: 204, pwr_sg_level: 203, pwr_heatup: 225, pwr_startup: 235 } };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
   const w = document.querySelector('.ckl-active .ckl-ack-row'); if (!w) return null; w.style.position = 'static';   // where it stands by itself, not held at the panel's edge

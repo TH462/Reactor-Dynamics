@@ -161,8 +161,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
   }
   /* THE LAYOUT IS NOT READ ON EVERY PAINT while a reader has More open and a row ticks: the wait to bring the live row up is taken up again when they scroll
    * or press More. Lower Power 4 on a frozen plant, its first row met; 20 broadcasts, a paint each. The injection serves the page the old line of ui/app.js. */
-  async function paints(old) {
-    var p = await b.newPage({ viewport: { width: 1600, height: 1000 } }), hit = 0; p.setDefaultTimeout(15000);
+  async function paints(old) {   // 1300 high: with "Expected alarms" above it, the open text began under the edge of the panel at 1000, and neither check read anything (2026-12-26)
+    var p = await b.newPage({ viewport: { width: 1600, height: 1300 } }), hit = 0; p.setDefaultTimeout(15000);
     if (old) await p.route(/\/ui\/app\.js/, function (q) { var s = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'), n = s.replace('cklState.livePend = false; cklState.moreHeld = true; return;', 'return;'); hit = n !== s; q.fulfill({ contentType: 'text/javascript', body: n }); });
     await start(p); await go(p, 4); await p.mouse.move(5, 5); await p.waitForTimeout(5300);   // open on arrival
     var o = await p.evaluate(async function () {
