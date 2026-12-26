@@ -130,8 +130,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     if (br) console.log('        ' + [rl.at, rk.at, rh.at].join(' | ') + ' ' + rl.line + ' / ' + rk.line + ' / ' + rk.lit.join());
     /* the action that puts a thing right has a "!" and takes no number */
     await p.evaluate(function () { window.__D = null; var c = RD.__dev.service(); c.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'low_power' }); c.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); c.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); c.instructor.checklist.idx = 2; c.instructor.checklist.accsState = null; }); await run(3); await p.waitForTimeout(450);
-    var fx = await p.evaluate(function () { var l = document.querySelectorAll('#ph .ckl-do-fix'), c = l[0] && getComputedStyle(l[0], '::before').content; return { n: l.length, c: c, inc: l[0] && getComputedStyle(l[0]).counterIncrement }; });
-    ck('an action that puts something right is marked "!" and takes no number', fx.n >= 1 && fx.c === '"!"' && fx.inc === 'none');
+    var fx = await p.evaluate(function () { var l = document.querySelectorAll('#ph .ckl-do-fix'), c = l[0] && getComputedStyle(l[0], '::before').content; return { n: l.length, c: c, now: !!(l[0] && l[0].querySelector('.ckl-now')), inc: l[0] && getComputedStyle(l[0]).counterIncrement }; });
+    ck('an action that puts something right is marked "!", or "Now" in a step with a range, and takes no number', fx.n >= 1 && (fx.now ? fx.c === 'none' : fx.c === '"!"') && fx.inc === 'none', fx);
     await p.close();
     /* a touch screen at phone width: its number pad has no Enter key */
     p = await b.newPage({ viewport: { width: 393, height: 800 }, hasTouch: true, isMobile: true }); await p.goto(URL); await p.waitForSelector('#cklRun', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, BREAKS[br]);

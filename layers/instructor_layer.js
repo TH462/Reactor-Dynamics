@@ -3929,6 +3929,7 @@
       if (p === undefined) p = c.value;
       return p === undefined ? 'none' : (+p === 0 ? 'shut' : 'open');
     },
+    rod_speed: function (c) { return String(c.speed); },                                     /* SLOW and FAST are two buttons: FAST is no evidence for SLOW (2026-12-26) */
     set_lpi: function (c) { return CMD_SENSE.set_hpi(c); },                                 /* the alias, same switch (pwr2_shell) */
     set_letdown: function (c) { return c.open === true ? 'open' : 'shut'; },                  /* shell: open iff open === true */
     set_afw_block: function (c) { return c.open === false ? 'shut' : 'open'; },               /* shell: blocked iff open === false */

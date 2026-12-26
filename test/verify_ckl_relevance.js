@@ -1457,10 +1457,9 @@ function readMenu(page) {
         await page.waitForTimeout(200);
         await startFreePlay(page).catch(function () {});
         await page.waitForTimeout(1500);
-        /* a dilution on its way and the rods in (50 plant-s at MED), so neither step is already met; its rows latch */
+        /* a dilution on its way, so neither step is already met. The rods stay where they are: while they move, or with the water out of range, the clock is not the step's own (2026-12-26) */
         await page.evaluate(function () { var svc = RD.__dev.service(); svc.attentionStops = false;
           svc.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45 });
-          svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
           svc.handleCommand({ action: 'rod_speed', speed: 'slow' });
           svc.handleCommand({ action: 'set_speed', value: 10 }); });
         await page.waitForTimeout(9000);
@@ -1493,7 +1492,7 @@ function readMenu(page) {
         await startFreePlay(page).catch(function () {});
         await page.waitForTimeout(1500);
         await page.evaluate(function (a) { var svc = RD.__dev.service(); svc.attentionStops = false;
-          a.pre.forEach(function (c) { if (c.value === 'BORON CHEM minus 45') c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - 45;   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); if (a.sp) svc.handleCommand({ action: 'rod_speed', speed: a.sp }); }, { pre: pre, sp: sp });
+          a.pre.forEach(function (c) { var by = /^BORON CHEM minus (\d+)$/.exec(c.value); if (by) c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - by[1];   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); if (a.sp) svc.handleCommand({ action: 'rod_speed', speed: a.sp }); }, { pre: pre, sp: sp });
         await page.waitForTimeout(9000);
         await page.evaluate(function (a) { var svc = RD.__dev.service();
           svc.handleCommand({ action: 'start_checklist', procedure_id: a.leg });
@@ -1512,7 +1511,7 @@ function readMenu(page) {
         }
         return out;
       }
-      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10, 'slow');
+      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'rod_nudge', group_id: 'control', steps: -8 }, { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 28' }], 60, -2, 'slow');   /* 8 steps in first, then 2 at a time: 28 ppm warms the water to 589 °F without them, and out of range the clock comes down for the rods */
       ck('hold-power 2 with SLOW lit: the clock stays at 60x while the rods move (owner, 2026-12-25)', rHold.join() === '60,60,60,60,60', rHold.join());
       var rMed = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10, 'normal');
       ck('...and with MED lit it comes down to 10x when they move', rMed[1] === 10 && rMed[3] === 10, rMed.join());

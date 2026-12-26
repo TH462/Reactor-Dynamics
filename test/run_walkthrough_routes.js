@@ -1154,7 +1154,7 @@ var MUTATIONS = [
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /until it reads above [−+]\d+\.\d/, 'until it reads above −90.0'); }); } },
   { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',
     why: 'raise-power 3 letting go at +25 instead of −3: one hold of over 60 steps',
-    mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
+    mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.when && /WITHDRAW/.test(d.t || '') && d.when.off != null) { var o = d.when.off; d.when.off = 25 / 1.8; if (o === d.when.off) throw new Error('raise_set_uncapped: the rule already lets go there'); } if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
   { id: 'raise_no_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_peak',
     why: 'raise-power 3 to 5 without their INSERT lines: 60 steps too many warm the water 5 degF further',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^If ΔREF is above/, null); }); } },
@@ -1394,7 +1394,7 @@ var MUTATIONS = [
    * this; the rolling hour must not. */
   { id: 'cooldown_dump_doubled', leg: 'pwr_cooldown', route: 'typical', expect: 'rate_hour',
     why: 'the dump ramp at twice its rate (120 degF/hr)',
-    mutate: function () { globalThis.RD.pwr2.dumpctl.RAMP.cooldown_f_per_hr = 120; } },
+    elsewhere: true, mutate: function () { var R = globalThis.RD.pwr2.dumpctl.RAMP; if (R.cooldown_f_per_hr !== 60) throw new Error('the dump ramp is not at 60'); R.cooldown_f_per_hr = 120; } },
   /* RETIRED 2026-09-28: `cooldown_4min_waits` (layman pass 6 S-4, the stair at 4.1 plant-minutes, tile
    * -117 degF/hr). Its subject -- a player pacing DUMP SETPOINT too fast -- no longer exists: the
    * controller paces the typed target (OWNER RULING, the automatic ramp, quoted on pwr2_dumpctl.js
@@ -1881,6 +1881,9 @@ function runJob(legId, routeId, mutId, ctx) {
   function bank() { return grp().steps; }
   function moving() { return !!grp().moving; }
   /* the ROD CONTROL card's ΔREF as the tile draws it: degF, one decimal (bdTrefDev) -- develop-l */
+  /* every reading the layer grades, once a plant-second: at 60x the harness itself sees one in six, and three marginal ones in a row read as 12 s out of the band (2026-12-26, pause_3) */
+  var DHL = [], gA0 = svc.instructor._gradeAccs; svc.instructor._gradeAccs = function (h, st, sn) { var x = ((sn || {}).instruments || {}).tavg_tref_dev, m = sn && sn.metadata; x = x && typeof x === 'object' ? x.value : x;
+    if (m && typeof x === 'number' && isFinite(x)) { while (DHL.length && (DHL[DHL.length - 1][0] >= m.sim_time || DHL.length > 900)) DHL[DHL[DHL.length - 1][0] >= m.sim_time ? 'pop' : 'shift'](); DHL.push([m.sim_time, Math.round(x * 18) / 10]); } return gA0.apply(this, arguments); };
   function drefTile() { var x = (s.instruments || {}).tavg_tref_dev; x = x && typeof x === 'object' ? x.value : x; return typeof x === 'number' && isFinite(x) ? Math.round(x * 18) / 10 : null; }
   /* #963 round 2: REACTOR POWER as its tile draws it (power_range, one decimal), and the card's "Above P % REACTOR POWER, tap WITHDRAW
    * once" -- the set shrinks to one tap there (raise 9c, the 103 % rod stop). `no_once`: the player who skips the clause. */
@@ -1919,12 +1922,12 @@ function runJob(legId, routeId, mutId, ctx) {
   /* THE BUTTON HELD UNTIL THE READING (2026-12-25): down on a `hold` rule of the card, up `late` real seconds after the gauge passes the number the rule names (`over`: that many steps too many). The rod stop
    * holds the bank for a moment and the hand stays on the button, as the engine's `rod_hold` does */
   var RH = null;
-  function holdRod(dir, inst, v, o) { o = o || {}; RH = { dir: dir, inst: inst, v: v, late: o.late == null ? 0.5 : o.late, over: o.over || 0, at: null, bank: null, wall: 0, from: bank() };
+  function holdRod(dir, inst, v, o) { o = o || {}; RH = { dir: dir, inst: inst, v: v, late: o.late == null ? 0.5 : o.late, over: o.over || 0, asks: o.asks || null, at: null, bank: null, wall: 0, from: bank() };
     send({ action: 'rod_start', group_id: 'control_rods', direction: dir, speed: o.speed || grp().speed || 'normal' }); }
   function watchHold() { if (!RH) return; RH.wall += 0.1; var x = (s.instruments || {})[RH.inst]; x = (x && typeof x === 'object' ? x.value : x) * 9 / 5 + (RH.inst === 'tavg' ? 32 : 0); if (!isFinite(x)) throw new Error('watchHold cannot read ' + RH.inst);
     if (grp().held && !moving()) RH.stop = (RH.stop || 0) + 0.1;
     if (rodSel === 'normal' && out[cur]) out[cur].med_clock = Math.max(out[cur].med_clock || 0, svc.timeAcceleration);
-    if (RH.at == null && (RH.dir > 0 ? x > RH.v : x < RH.v)) { RH.at = RH.wall; RH.bank = bank(); }
+    if (RH.at == null && ((RH.dir > 0 ? x > RH.v : x < RH.v) || (RH.asks && RH.wall - (RH.askT = RH.asks() ? RH.wall : RH.askT || 0) > 1.5)))   /* `asks`: the card has stopped asking for the button (the rods are near the top: lower the boron), so the hand comes off (2026-12-26) */ { RH.at = RH.wall; RH.bank = bank(); }
     if ((RH.at != null && RH.wall - RH.at >= RH.late - 1e-9 && Math.abs(bank() - RH.bank) >= RH.over) || (RH.dir > 0 ? bank() >= 627 : bank() <= 0) || RH.wall > 60) {
       send({ action: 'rod_stop', group_id: 'control_rods' }); if (out[cur] && RH.stop > 3) (out[cur].cut = out[cur].cut || []).push({ asked: 'a hold to ' + RH.v, got: 'the rod stop for ' + RH.stop.toFixed(1) + ' s', p: +pv('power_pct').toFixed(1) }); if (out[cur]) out[cur].set_max = Math.max(out[cur].set_max || 0, Math.abs(bank() - RH.from)); RH = null; } }
   function watchPull() {
@@ -2292,7 +2295,7 @@ function runJob(legId, routeId, mutId, ctx) {
       if (!en || !en.hold_s || en.p !== 'tavg_tref_dev_c' || !rw.met || (S.dhDone = S.dhDone || {})[q]) return; S.dhDone[q] = true;
       var b1 = /within ±(\d+(?:\.\d+)?) °F/.exec(en.label || ''), b2 = /between ([−+]\d+(?:\.\d+)?) and \+(\d+(?:\.\d+)?) °F/.exec(en.label || ''); if (!(b1 || b2) || rw.overtaken) return;
       var bLo = b1 ? -b1[1] : +b2[1].replace('−', '-'), bHi = +(b1 ? b1[1] : b2[2]);
-      var win = S.dh.filter(function (x) { return x[0] >= t() - en.hold_s + 1; }), worst = win.reduce(function (a, x) { return Math.abs(x[1]) > Math.abs(a) ? x[1] : a; }, 0);
+      var win = DHL.filter(function (x) { return x[0] >= t() - en.hold_s + 1; }), worst = win.reduce(function (a, x) { return Math.abs(x[1]) > Math.abs(a) ? x[1] : a; }, 0);
       /* 2026-12-19-develop-b: the hold forgives readout noise (InstructorLayer.HOLD_GRACE_S), so the tile may draw one or two
        * readings past the band inside the hold; what it must never do is STAY past it longer than the grace. `run` = the
        * longest spell of tile readings outside the printed band, first to last, in plant-seconds. */
@@ -2530,6 +2533,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (P === 'card') {
       if (st2.accs.some(function (e) { return e.p === 'tavg_c'; })) { var tl = Math.round((s.instruments || {}).tavg * 9 / 5 + 32); out[cur].tile_lo = Math.min(out[cur].tile_lo == null ? 999 : out[cur].tile_lo, tl); out[cur].tile_hi = Math.max(out[cur].tile_hi || 0, tl); }
       if (el2 < (spec.delay_s || 0)) return;
+      var asksHold = function (dir) { return function () { var k = s.instructor && s.instructor.checklist, q = k && k.step_index === cur0 ? globalThis.RD.CklShort : null; if (!q || k.awaiting_ack) return false; var r = k.accs.findIndex(function (a) { return !a.met; }); return r >= 0 && q.now(st2, r, k.do_met, k.when_on, null).some(function (i) { return new RegExp('[Hh]old ' + dir + ' until').test(st2.do[i].t); }); }; }, cur0 = c2.step_index;
       var CKS = globalThis.RD.CklShort, rwC = rows2.findIndex(function (x) { return !x.met; }), mk = rwC < 0 ? [] : CKS.now(st2, rwC, c2.do_met, c2.when_on, c2.do_wait || null);
       if (spec.early && !S.memo.early && rows2[1] && rows2[1].met && !moving()) { S.memo.early = true; S.acts++; nudge(spec.early, 'normal'); S.memo.rodC = t(); return; }
       if (spec.recipe && !moving() && (S.memo.rodC == null || t() - S.memo.rodC >= 60)) { S.memo.rodC = t(); S.acts++; nudge(spec.recipe, 'normal'); }
@@ -2544,7 +2548,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if ((m = /[Hh]old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(x))) { if (spec.norods || el2 < (spec.rod_late_s || 0) || moving() || RH) return;
           if (S.memo.hr !== i) { S.memo.hr = i; S.memo.hrW = 0; } S.memo.hrW += 0.1; if (S.memo.hrW < (spec.react || 1)) return; S.memo.hr = null; S.acts++;
           out[cur].holds_n = (out[cur].holds_n || 0) + 1; out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] = (out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] || 0) + 1;
-          holdRod(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(x) ? 'tavg_tref_dev' : 'tavg', +m[2].replace('−', '-'), { late: spec.late, over: m[1] === 'WITHDRAW' ? spec.over : 0 });
+          holdRod(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(x) ? 'tavg_tref_dev' : 'tavg', +m[2].replace('−', '-'), { late: spec.late, over: m[1] === 'WITHDRAW' ? spec.over : 0, asks: spec.over ? null : asksHold(m[1]) });
           if (spec.med) { rodSel = 'normal'; send({ action: 'rod_speed', speed: 'normal' }); }   /* back to MED under the held button: the clock has to come down by itself */ return; }
         if ((m = /Type BORON CHEM minus (\d+)/.exec(x))) { if (due(30)) press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_ppm')) - m[1] }); return; }
         if ((m = /(?:hold (WITHDRAW) for|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < Math.max(60, spec.dwell || 60))) return; S.memo.rodC = t(); S.acts++;
