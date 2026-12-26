@@ -3,9 +3,11 @@
  *           them; the Scanner's manual link lands on its section; a double open makes one request, with the build stamp; About pages.
  *  FAILURE  the file is blocked, or answered with something else: a message and a Retry, and Retry still lands on the section.
  *           A request that never answers gets the same after LATE_MS (cut to 1.5 s in the copy this test serves).
+ *  BOARD    ui/board_new.js of the built site (the new board's eight scripts in one file) throws at its first or its last part, or does not arrive: one
+ *           message with Reload and the address, never the old board; Reload brings the plant; ?board=classic is asked for and gets its board.
  *  FILE     ui/shell.html from file://, Full and Simplified board.
  *  OFFLINE  the single-file build with every request refused.
- * Prove a check: node test/verify_late_load.js --inject=eager|twice|stamp|anchor|silent|reopen|last|hang|bundle  (must FAIL). */
+ * Prove a check: node test/verify_late_load.js --inject=eager|twice|stamp|anchor|silent|reopen|last|hang|quiet|half|bundle  (must FAIL). */
 'use strict';
 const fs = require('fs'), os = require('os'), path = require('path'), http = require('http'), cp = require('child_process');
 const { chromium } = require('playwright-core');
@@ -21,6 +23,8 @@ const MUT = {
   reopen: ['app.js', "if (!$('manualOverlay').hidden) renderManual();\n});", "$('manualOverlay').hidden = false; renderManual();\n});"],
   last: ['app.js', 'lateWait[name].push(done)', 'lateWait[name].unshift(done)'],
   hang: ['app.js', 'end(); }, LATE_MS);', '}, LATE_MS);'],
+  quiet: ['app.js', 'if (boardMissing()) sayBoardMissing(); else init();', 'init();'],
+  half: ['app.js', ' && RD.BoardPanels && RD.BoardGauges', ''],   // the last part of the file throws: the board was there, its gauges were not
   bundle: ['bundle', /<script>\n\/\* ===== manual_md\.js ===== \*\/[\s\S]*?\n<\/script>\n/, '<link rel="late-script" data-late="MANUAL_MD" href="manual_md.js">\n']
 };
 if (INJ && !MUT[INJ]) { console.error('unknown injection ' + INJ); process.exit(2); }
@@ -147,6 +151,21 @@ const aboutOk = a => a[0][0] === 'Disclaimer' && a[1][0] === 'License' && a[2][0
     await drawn(p); r = await landed(p, at[1]);
     ck('failure: a request that never answers: a message after the time limit, and Retry lands on the section', cut === 1 && /^Could not load the manual\. .*Retry$/.test(hm) && onSection(r), cut + ' ' + hm + ' then ' + JSON.stringify(r));
     await s.c.close();
+
+    // ---- BOARD
+    const NEW = '**/ui/board_new.js*', told = async (how, act, q) => {
+      const c = await b.newContext({ viewport: q === 'phone' ? { width: 390, height: 844 } : { width: 1366, height: 768 } }), p = await c.newPage(); await p.route(NEW, act); await p.goto(URL_ + (q === 'classic' ? '&board=classic' : '')); await p.waitForTimeout(1500);
+      const r = await p.evaluate(() => { const d = document.getElementById('boardMissing'), k = d && d.querySelector('button').getBoundingClientRect(); return { said: d ? d.textContent : '', shown: !!d && document.elementFromPoint(innerWidth / 2, 5).closest('#boardMissing') === d && k.bottom < innerHeight, plants: [].filter.call(document.querySelectorAll('.pwr-board-stage'), e => e.checkVisibility()).length, mail: !!d && !!d.querySelector('a[href^="mailto:reactordynamics@gmail.com"]') }; });
+      if (process.env.SHOTDIR) await p.screenshot({ path: path.join(process.env.SHOTDIR, 'board_missing_' + how.replace(/\W+/g, '_') + '.png') });
+      if (r.said) { await p.unroute(NEW); await p.click('#boardMissing button'); r.back = await p.waitForFunction(() => window.RD && RD.BoardCards && RD.BoardCards.state().on && !document.getElementById('boardMissing'), null, { timeout: 15000 }).then(() => true, () => false); }
+      await c.close(); return r; };
+    const src = fs.readFileSync(path.join(SITE, 'ui', 'board_new.js'), 'utf8'), js = t => r => r.fulfill({ status: 200, contentType: 'text/javascript', body: t }), cutAt = src.lastIndexOf('\n;\n');
+    for (const [how, act, q] of [['throws at its start', js('throw new Error("first part");\n' + src)], ['throws in its last part', js(src.slice(0, cutAt) + '\n;throw new Error("last part");\n' + src.slice(cutAt))], ['does not arrive, on a phone', r => r.abort(), 'phone']]) {
+      r = await told(how, act, q);
+      ck('board: the file ' + how + ': one message with Reload and the address, no plant drawn, and Reload brings the new board', cutAt > 0 && r.shown && /did not load completely.*Reload/.test(r.said) && r.mail && !r.plants && r.back, JSON.stringify(r));
+    }
+    r = await told('classic', js('throw new Error("first part");\n' + src), 'classic');
+    ck('board: ?board=classic with the same fault gets the classic board and no message', !r.said && r.plants === 1, JSON.stringify(r));
 
     // ---- FILE and OFFLINE
     const FILE = 'file://' + path.join(ROOT, 'ui', 'shell.html');

@@ -412,8 +412,11 @@ function ck(name, ok, detail) {
   // ---- QW6 ---------------------------------------------------------------------------------
   var z = await session({ width: 1366, height: 768 });
   /* every tab of the new board: its number boxes too. A reading next to an arrow takes nothing of its zone, another KEY does; a tab key has no tile and may not.
+   * WIDTH counts whatever stands beside it (2026-12-26: the excuse for a neighbouring key hid the Boron arrows, 17 px beside STOP): the whole touch area is walked, left and right,
+   * here and in a 1280x720 window. INJECTION: the two rules for the boron box and STOP out of board_cards.css -> red at both sizes, `imrpq29jo7t 17` and `15`.
    * INJECTION (2026-12-26): board_cards.css `.cc-tile:has(.bd-num-steps)` z-index out -> red; the 11 px over the tabs back to 4 -> red. */
-  var zall = []; for (var ztab of ['', 'reactor', 'primary', 'inventory', 'secondary', 'turbine', 'emergency']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
+  var zall = [], znar = []; for (var zvp of [1366, 1280]) { if (zvp === 1280) { await z.ctx.close(); z = await session({ width: 1280, height: 720 }); }
+  for (var ztab of ['', 'reactor', 'primary', 'inventory', 'secondary', 'turbine', 'emergency']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
   zall.push(await z.page.evaluate(function () {
     var btns = [].slice.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'));
     var bad = [], small = 0, shrunk = 0, stolen = 0, minZoneW = 1e9, minZoneH = 1e9, sc = parseFloat(getComputedStyle(document.querySelector('.pwr-board-stage')).transform.match(/matrix\(([^,]+)/)[1]);
@@ -442,8 +445,17 @@ function ck(name, ok, detail) {
       if (h && h !== b && h.closest('.bd-num-steps')) stolen++;
     });
     return { n: btns.length, seen: btns.filter(function (b) { return b.getBoundingClientRect().width >= 2; }).length, bad: bad.length, shrunk: shrunk, stolen: stolen, sc: sc };
-  })); }
-  var zr = zall.reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
+  }));
+  znar = znar.concat((await z.page.evaluate(function () {
+    return [].map.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'), function (b) {
+      var r = b.getBoundingClientRect(); if (r.width < 2 || getComputedStyle(b).visibility === 'hidden') return null;
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2, on = function (x) { var e = document.elementFromPoint(x, cy); return !!e && e.closest('button') === b; }, L = 0, R = 0;
+      while (L < 60 && on(cx - L - 0.5)) L += 0.5; while (R < 60 && on(cx + R + 0.5)) R += 0.5;
+      return L + R < 23.5 ? b.closest('[data-item]').getAttribute('data-item') + ' ' + (L + R) : null;
+    }).filter(Boolean);
+  })).map(function (q) { return zvp + ' ' + q; })); } }
+  ck('QW6 the touch area of every step arrow is 24 px wide on the screen, beside another key too (1366x768, 1280x720)', !znar.length && zall.length === 14, znar.join(', ') || zall.length + ' tabs');
+  var zr = zall.slice(0, 7).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
   ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact',
      zr.seen >= 30 && zr.bad === 0, JSON.stringify(zr));
   ck('QW6 the arrows themselves are drawn at their old size', zr.shrunk === 0, JSON.stringify(zr));

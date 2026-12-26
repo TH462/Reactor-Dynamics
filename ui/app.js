@@ -15755,6 +15755,18 @@
     openMissionSelect(loadMenuMode);
     missionTipArmed = true;            // the NEXT close is the one that needs the pointer
   }
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  /* THE NEW BOARD DID NOT LOAD. The published page has its scripts in one file (site/build_site.js, ui/board_new.js): one that throws, or a file that does not
+   * arrive, takes all of them, and the page then drew the old board without a word. So nothing starts, and the player is told what to do. ?board=classic needs none of them. */
+  function boardMissing() { return !(RD.BoardChoice && RD.BoardChoice.classic) && !(RD.BoardLayout && RD.BoardPhone && RD.BoardCards && RD.BoardPanels && RD.BoardGauges); }
+  function sayBoardMissing() {
+    var app = document.querySelector('.app'), d = document.createElement('div'); if (app) app.hidden = true; document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; });
+    d.id = 'boardMissing'; d.setAttribute('role', 'alert'); d.style.cssText = 'position:fixed;inset:0;z-index:99999;overflow:auto;display:flex;background:#070A0C;color:#e6eef4;font:16px/1.5 ui-sans-serif,"Segoe UI",system-ui,sans-serif';
+    d.innerHTML = '<div style="margin:auto;max-width:460px;padding:24px"><h1 style="font-size:20px;margin:0 0 10px">The simulator did not load completely</h1>' +
+      '<p style="margin:0 0 16px">A part of it is missing, so the plant cannot be shown. Reload the page to try again.</p><p style="margin:0 0 16px"><button type="button" class="btn" style="min-height:44px;padding:0 20px;font-size:16px">Reload</button></p>' +
+      '<p style="margin:0">If this message comes back, please write to <a style="color:inherit" href="mailto:reactordynamics@gmail.com?subject=Reactor%20Dynamics%20does%20not%20load">reactordynamics@gmail.com</a> and say which browser you use.</p></div>';
+    document.body.appendChild(d); var b = d.querySelector('button'); b.addEventListener('click', function () { window.location.reload(); }); b.focus();
+  }
+  function start() { if (boardMissing()) sayBoardMissing(); else init(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
+  else start();
 })();
