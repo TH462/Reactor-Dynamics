@@ -837,7 +837,7 @@ var BASELINES = {
   // the x-lines, not 3x the pressure lines. The worst point was 6 degC water, BELOW Layer 0's
   // declared 20 degC liquid floor, where its correlations clamp. The table was being blamed for
   // reproducing a clamp faithfully. Probing outside a declared envelope manufactures defects.
-  'run_pwr2_vtable.js':    { code: 0, score: '24passed 0failed 24checks', secs: 14,
+  'run_pwr2_vtable.js':    { code: 0, score: '27passed 0failed 27checks', secs: 14,   // 24 -> 27 MEASURED 2026-12-26 (#563 item 7): the hot end past x = 2.6
     note: 'CONTENTION-SENSITIVE AT TWO CHECKS: the two WALL-CLOCK RATIO assertions (the vtable ' +
           'path must be at least 100x faster than the direct one). Measured 2026-09-12 on a ' +
           'loaded machine: 22/24, both reds being that ratio at 99x -- 372 ns against 36,984 ns, ' +

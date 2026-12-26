@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+- **Very hot steam at high pressure keeps losing density as it heats** (#563 item 7). It used to stop changing above about 4000 kJ/kg. Only a badly damaged core gets there; every cooler state is unchanged to the last digit.
+
 ## [1.12.0-rc3] — 2026-12-26
 
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f.

@@ -29,6 +29,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-c (lane/small: six leftovers)
+
+- **#563 item 7: the volume table's hot end.** The grid stopped at x = 2.6 (3,980 kJ/kg at 2466 psia / 17 MPa); 20 lines now run to x = 10. 17 MPa, 4000 / 4200 kJ/kg: 37.34 / 37.34 -> 36.12 / 33.35 kg/m3 (direct 36.08 / 33.32). 1.5 million states below x = 2.6: none differ. Blackout with aux feed failed, full stack: identical to 8,100 s, then 2324.2 -> 2319.4 psia (16.02 -> 15.99 MPa) at 9,000 s. Fuel damage with no cooling at all (the Shut Down lesson's 4 hours and 40 minutes), seeds 42 / 7 / 123: 278.5 / 278.5 / 279 -> 275 / 279 / 279 min. The words stand; `run_lesson` rides seed 42 alone and its under-5-minute band is now 5 or under.
+- **#563 item 10 no longer reproduces.** Loss of feed + aux feed failed: dry at about 2,300 s, SG STEAM FLOW 0.3 to 0.5 % (was 117 %). With a failure to scram: 0.1 % (was 28 %). Pressure falls to 15 and 3 psia (0.10 and 0.02 MPa), not up.
+
 ## Session log — 2026-12-26-develop-b
 
 **1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**
