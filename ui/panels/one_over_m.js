@@ -298,7 +298,7 @@
      * here is the player past the approach. The live checklist marks its plot steps overtaken on
      * the same condition. */
     var smp = core().sample(s);
-    if (smp.why === 'sr_off') { setMsg('SOURCE RANGE blocked at P-6 — no more points. Watch the startup rate and the intermediate range.', true); return; }
+    if (smp.why === 'sr_off') { setMsg('Source range blocked at P-6 — no more points. Watch the startup rate and the intermediate range.', true); return; }
     if (smp.why === 'no_reading') { setMsg('no source-range reading', true); return; }
     if (smp.why === 'pegged') { setMsg('SR pegged near full scale — past 1/M territory', true); return; }
     if (!smp.ok) return;

@@ -26,5 +26,8 @@ var words = function (s, o) { (s.match(/\b[A-Z][A-Z0-9/]+\b/g) || []).forEach(fu
 new Function('window', rd('ui/diagram/board/pwr_board_data.js'))(g.window);
 g.window.RD_PWR_BOARD_DOC.items.forEach(function (i) { if (SRC.indexOf(i.id) >= 0 && i.kind !== 'number' && i.kind !== 'gauge' && i.kind !== 'value') words(JSON.stringify([i.text, i.label, i.sub, i.name, i.caption, i.options]), caps); });
 var DRV = rd('ui/diagram/board/pwr_arcade_board.js').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/mg, ''); (DRV.match(/'[^'\n]*'/g) || []).forEach(function (q) { words(q, W); });
-module.exports = { tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
+/* the names of the board before it, written by hand (regular expressions) */
+var OLD = ['AVG COOLANT TEMPERATURE', 'SUBCOOLING MARGIN', 'PRESSURIZER LEVEL', 'STEAM GENERATOR LEVEL', 'PRIMARY PRESSURE', 'REACTOR POWER', 'RCP FLOW', 'ROD POSITION', 'SOURCE RANGE', 'INTER RANGE', 'STARTUP RATE', 'COOLDOWN RATE', 'HX SPLIT', 'SG PRESS(?! HI)', 'DUMP SETPOINT',
+  'ATMOS DUMP', 'SET PZR PRESSURE', 'AUX FEED WATER', 'SG FEED', 'STEAM DUMP', 'LETDOWN', 'BORON', 'ACCUMULATORS', 'HEATER', 'SPRAY', 'RATE', 'LOAD', 'OUTPUT', 'GOVERNOR', 'FEED FLOW', 'STEAM FLOW', 'ROD CONTROL', 'TURBINE-GENERATOR', 'ECCS card', 'VOL CONTROL TANK', 'CONTROL column'];
+module.exports = { OLD: OLD, tabs: Object.keys(T.TABS).map(function (k) { return T.TABS[k]; }), tabKey: T.TABS, heads: heads, boxes: uniq(boxes), names: names, caps: caps, status: W,
   reading: new RegExp('(?:' + names.slice().sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }).join('|') + ')(?![a-z])') };

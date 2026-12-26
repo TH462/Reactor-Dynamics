@@ -217,28 +217,28 @@ var BREAKS = [
 /* E: what a sentence orders, as commands. Each pattern is one order; every order word must be used up by a pattern. */
 var SAYS = [
   [/Press SCRAM once to reset it/, { action: 'reset_rps' }],
-  [/Press FAST, then click WITHDRAW under SHUTDOWN once/, { action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }],
-  [/Press OFF under HEATER/, { action: 'set_heater', power_pct: 0 }], [/Press AUTO under HEATER/, { action: 'set_heater', auto: true }],
-  [/and AUTO under SPRAY|Press AUTO under SPRAY/, { action: 'set_spray', auto: true }], [/Press OFF under SPRAY/, { action: 'set_spray', open: false }],
-  [/Type (\d+) (?:in the box )?under SPRAY(?:, press Enter, then press MANUAL| and press Enter)/, function (m) { return SPRAY(+m[1]); }],
+  [/Reactor tab: press FAST, then click WITHDRAW under Shutdown rods once/, { action: 'rod_nudge', group_id: 'shutdown_rods', steps: 627, speed: 'fast' }],
+  [/press OFF under Heaters/, { action: 'set_heater', power_pct: 0 }], [/press AUTO under Heaters/, { action: 'set_heater', auto: true }],
+  [/press AUTO under Spray/, { action: 'set_spray', auto: true }], [/press OFF under Spray/, { action: 'set_spray', open: false }],
+  [/[Tt]ype (\d+) in Spray by hand(?:, press Enter, then press MANUAL| and press Enter)/, function (m) { return SPRAY(+m[1]); }],
   [/Go back to the start of step (\{step\}|\d+)/, function (m) { return { action: 'rewind_to_step', step: isNaN(m[1]) ? m[1] : +m[1] }; }],
-  [/open the accumulator valve(?: again| now)/i, { action: 'open_accumulator_valve' }], [/close the accumulator valve/i, { action: 'close_accumulator_valve' }],
-  [/Hold INSERT under CONTROL until CONTROL ROD POSITION reads 0/, ROD(-627)],
-  [/Press MED and hold INSERT until CONTROL ROD POSITION reads (\d+)/, function (m) { return { action: 'rod_nudge', group_id: 'control', to: +m[1], speed: 'normal' }; }],
-  [/Type (\d+) in the BORON box and press Enter/, function (m) { return { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }; }],
+  [/open the accumulator valve(?: again| now)|press OPEN under Accumulator/i, { action: 'open_accumulator_valve' }], [/close the accumulator valve|press CLOSE under Accumulator/i, { action: 'close_accumulator_valve' }],
+  [/Hold INSERT under Control rods until they read 0/, ROD(-627)],
+  [/Press MED and hold INSERT until Control rods read (\d+)/, function (m) { return { action: 'rod_nudge', group_id: 'control', to: +m[1], speed: 'normal' }; }],
+  [/type (\d+) in Boron target and press Enter/, function (m) { return { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }; }],
   [/Press BLOCK on the PR HIGH \(LOW SETPT\) row/, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }],
-  [/Press TRIP BLOCKS, then BLOCK on the (SR|IR) HIGH FLUX row/i, function (m) { return { action: 'set_trip_block', trip_id: m[1].toLowerCase() + '_high', blocked: true }; }],
-  [/Press TRIP BLOCKS, then BLOCK on the (PZR PRESS LO-LO|SI REACTOR TRIP) row/, function (m) { return { action: 'set_trip_block', trip_id: /^SI/.test(m[1]) ? 'si_trip' : 'lo_press', blocked: true }; }],
-  [/Type (\d+) in SET PZR PRESSURE and press Enter/, function (m) { return { action: 'set_pressure_setpoint', mpa: +(m[1] / 145.038).toFixed(2) }; }],
+  [/Reactor tab: press TRIP BLOCKS, then BLOCK on the (SR|IR) HIGH FLUX row/i, function (m) { return { action: 'set_trip_block', trip_id: m[1].toLowerCase() + '_high', blocked: true }; }],
+  [/Reactor tab: press TRIP BLOCKS, then BLOCK on the (PZR PRESS LO-LO|SI REACTOR TRIP) row/, function (m) { return { action: 'set_trip_block', trip_id: /^SI/.test(m[1]) ? 'si_trip' : 'lo_press', blocked: true }; }],
+  [/type (\d+) in Pressure setting and press Enter/, function (m) { return { action: 'set_pressure_setpoint', mpa: +(m[1] / 145.038).toFixed(2) }; }],
   [/tap (INSERT|WITHDRAW) (\d+) times/i, function (m) { return ROD((m[1] === 'INSERT' ? -1 : 1) * m[2]); }],
-  [/Type (\d+) in the gpm box beside RESTORE on the SG FEED card and press Enter/, function (m) { return { action: 'set_feed_pump_speed', pct: m[1] / 10 }; }],
-  [/Press RESTORE on the SG FEED card/, { action: 'isolate_feedwater', active: false }], [/(?:, then AUTO|Press AUTO on the SG FEED card)/, { action: 'set_feed_coupled', active: true }],
-  [/Press LATCH on the TURBINE-GENERATOR card once/, { action: 'latch_turbine' }], [/Type (\d+) in LOAD on the turbine card and press Enter/, function (m) { return { action: 'set_load_target', mwe: +m[1] }; }],
-  [/Type (\d+) in RATE on the turbine card and press Enter/, function (m) { return { action: 'set_load_rate', mwe_per_min: +m[1] }; }],
-  [/Press OPEN on the LETDOWN card/, { action: 'set_letdown', open: true }], [/When AUTO on the STEAM DUMP card turns yellow, press AUTO/, { action: 'set_steam_dump', mode: 'auto' }],
-  [/Type 1020 in DUMP SETPOINT and press Enter/, { action: 'set_steam_dump_setpoint', mpa: 7.0327 }],
-  [/Type (\d+) in HX SPLIT and press Enter/, function (m) { return { action: 'set_rhr_hx', pct: +m[1] }; }],
-  [/(raise|lower) HX SPLIT by (\d+)/i, function (m) { return { action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: (/raise/i.test(m[1]) ? 1 : -1) * m[2] } }; }]
+  [/Type (\d+) in Feed by hand on the Secondary tab and press Enter/, function (m) { return { action: 'set_feed_pump_speed', pct: m[1] / 10 }; }],
+  [/press RESTORE under Main feed/, { action: 'isolate_feedwater', active: false }], [/(?:, then AUTO|press AUTO under Main feed)/, { action: 'set_feed_coupled', active: true }],
+  [/Turbine tab: press LATCH once/, { action: 'latch_turbine' }], [/Type (\d+) in Load and press Enter/, function (m) { return { action: 'set_load_target', mwe: +m[1] }; }],
+  [/type (\d+) in Load rate and press Enter/, function (m) { return { action: 'set_load_rate', mwe_per_min: +m[1] }; }],
+  [/press OPEN under Letdown/, { action: 'set_letdown', open: true }], [/when AUTO under Steam dump turns yellow, press AUTO/, { action: 'set_steam_dump', mode: 'auto' }],
+  [/type 1020 in Dump setting and press Enter/, { action: 'set_steam_dump_setpoint', mpa: 7.0327 }],
+  [/type (\d+) in Cooler flow and press Enter/, function (m) { return { action: 'set_rhr_hx', pct: +m[1] }; }],
+  [/(raise|lower) Cooler flow by (\d+)/i, function (m) { return { action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: (/raise/i.test(m[1]) ? 1 : -1) * m[2] } }; }]
 ];
 var ORDER = /\b([Pp]ress|[Tt]ype|[Tt]ap|[Cc]lick|[Gg]o back|[Oo]pen the|[Cc]lose the|[Rr]aise HX|[Ll]ower HX|[Hh]old (?:INSERT|WITHDRAW))\b/;
 function key(c) { var x = JSON.parse(JSON.stringify(c)); if (x.action === 'rod_nudge' && x.group_id === 'control') delete x.speed; return JSON.stringify(Object.keys(x).sort().map(function (k) { return [k, x[k]]; })); }
@@ -355,8 +355,8 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       /* steer: the player keeps AVG COOLANT TEMPERATURE at the program (547 degF + LOAD / 3) with the gauge the MESSAGE names, one tap a degree, 8 at most, each plant-minute.
        * It goes on by the last gauge named while no message stands, as the step's own lines ask (2026-12-23: with ten steps, row 1 of step 6 finds the water on its way from 552 to
        * 588 degF, and a player who stopped there met raise.water_too_hot, rightly). steer_before: it starts at the slip, by AVG COOLANT TEMPERATURE, as the card says. */
-      if (CASE.steer && (o.m || rep.by || CASE.steer_before) && t - (rep.steered || followFrom || t0) >= 60) { rep.steered = t; var by = o.m && /^Go by (AVG COOLANT|the middle of T-HOT)/.exec(o.m.next); if (by) rep.by = by[1]; else if (!rep.by && CASE.steer_before) rep.by = 'AVG COOLANT';
-        if (!rep.by) rep.followed.push('no gauge named: ' + o.m.next.slice(0, 60)); else { var off = 547 + E.read(s, 'LOAD') / 3 - E.read(s, rep.by === 'AVG COOLANT' ? 'TAVG' : 'LOOP_AVG'); if (Math.abs(off) > 1) send(ROD(Math.max(-8, Math.min(8, Math.round(off))))); } }
+      if (CASE.steer && (o.m || rep.by || CASE.steer_before) && t - (rep.steered || followFrom || t0) >= 60) { rep.steered = t; var by = o.m && /^Go by (Coolant temp|the middle of Hot leg)/.exec(o.m.next); if (by) rep.by = by[1]; else if (!rep.by && CASE.steer_before) rep.by = 'Coolant temp';
+        if (!rep.by) rep.followed.push('no gauge named: ' + o.m.next.slice(0, 60)); else { var off = 547 + E.read(s, 'LOAD') / 3 - E.read(s, rep.by === 'Coolant temp' ? 'TAVG' : 'LOOP_AVG'); if (Math.abs(off) > 1) send(ROD(Math.max(-8, Math.min(8, Math.round(off))))); } }
       if (rule && rep.spoke_s == null) {
         if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; rep.cleared_min = null; }
         else if ((!CASE.ref || refAt != null) && t - (CASE.ref ? refAt : t0) > CASE.within_s + 60) { rep.stuck = 'never spoke in ' + (CASE.within_s + 60) + ' s'; break; }
@@ -474,9 +474,9 @@ function unit() {
   var long = [], nameless = [];
   RULES.forEach(function (r) { r.next.map(function (n) { return n.say; }).concat(r.doubt ? [r.doubt.next] : []).forEach(function (x) { x.split('\n').forEach(function (l) {
     if ((l.match(/[^.]+(?:\.(?!\s|$)[^.]*)*/g) || []).filter(function (y) { return ORDER.test(y); }).length > 1 && !/^If it names/.test(l)) long.push(r.id + ' "' + l.slice(0, 50) + '"'); }); });
-    [[r.why.learning].concat(r.next.map(function (n) { return n.say; })).join(' ')].concat(r.doubt ? [r.doubt.next] : []).forEach(function (x) { if (/T-HOT|T-COLD/.test(x) && !/to the right of the reactor on the diagram/.test(x)) nameless.push(r.id); }); });
+    [[r.why.learning].concat(r.next.map(function (n) { return n.say; })).join(' ')].concat(r.doubt ? [r.doubt.next] : []).forEach(function (x) { if (/T-HOT|T-COLD/.test(x) || /[Hh]ot leg|[Cc]old leg/.test(x) && !/Hot leg.*Cold leg/.test(x)) nameless.push(r.id); }); });
   check('one action per line', long.length === 0, long.join(' | '));
-  check('a message that names T-HOT or T-COLD says where they are: the board draws them without a name', nameless.length === 0, nameless.join(' '));
+  check('a message calls the two pipe temperatures Hot leg and Cold leg, as the diagram does', nameless.length === 0, nameless.join(' '));
   shipped();
   var un = RULES.filter(function (r) { return !CASES.some(function (c) { return c.rule === r.id; }); }).map(function (r) { return r.id; });
   check('every rule has a mistake case', un.length === 0, un.join(' ') || RULES.length + ' rules');

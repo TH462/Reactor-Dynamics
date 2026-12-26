@@ -62,7 +62,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     await press(AUTO); var via = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().control_state.heater_auto; });
     ck(T + 'the heater button took a real click', !!via, via);
     await run(20); await p.waitForTimeout(300); v = await look(); await shot('1_paused');
-    ck(T + 'the message says what, why and the one thing to do', /too early/.test(v.msg || '') && /Press OFF under HEATER/.test(v.msg || ''), v);
+    ck(T + 'the message says what, why and the one thing to do', /too early/.test(v.msg || '') && /press OFF under Heaters/.test(v.msg || ''), v);
     ck(T + 'one control is lit, and it is HEATER OFF', v.lit.length === 1 && v.lit[0] === OFF, v.lit);
     ck(T + 'the card says it is paused and Continue is dark', v.card && /paused/i.test(v.hold || '') && !v.cont, v);
     var pz = await p.evaluate(function () { return (document.body.innerText.match(/step[^.]{0,12}(?:is )?paused/gi) || []); });
@@ -122,19 +122,19 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
 
   await begin('pwr_heatup');
   await type(BORON, 900); await ride(10); v2 = await see(); await pic('5_boron');
-  ck('BORON 900 typed: the message, the pause, one light on the BORON box', /boron target was lowered/.test(v2.msg || '') && /Type 938/.test(v2.msg || '') && v2.hold && v2.lit.join() === BORON, v2);
+  ck('BORON 900 typed: the message, the pause, one light on the BORON box', /boron target was lowered/.test(v2.msg || '') && /type 938/.test(v2.msg || '') && v2.hold && v2.lit.join() === BORON, v2);
   await type(BORON, 938); await ride(45); v2 = await see();
   ck('BORON 938 typed: back in order, the pause is over', !/lowered/.test(v2.msg || '') && !v2.hold, v2);
 
   await begin('pwr_raise_power', 3);
   await type(RATE, 10); await ride(10); v2 = await see(); await pic('6_rate');
-  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /RATE is above 2/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
+  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /Load rate is above 2/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
   await type(RATE, 2); await ride(3); v2 = await see();
   ck('RATE 2 typed: back in order', /Back in order/.test(v2.msg || ''), v2);
 
   await begin('pwr_lower_power', 2);
   await type(LOAD, 50); await ride(10); v2 = await see(); await pic('7_load');
-  ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /LOAD is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
+  ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /Load is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
   await type(LOAD, 75); await ride(3); v2 = await see();
   ck('LOAD 75 typed: back in order, the pause is over', /Back in order/.test(v2.msg || '') && !v2.hold, v2);
 

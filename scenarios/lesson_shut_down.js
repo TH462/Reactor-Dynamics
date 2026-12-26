@@ -63,7 +63,7 @@
     mins: 'About 5 minutes', desc: 'See where the heat goes, shut the reactor down, and find out what still has to be cooled.',
     plant_id: 'pwr2', initial_state: 'hot_full_power',
     /* the widest line of the lesson: the bar takes its room from it, once (verify_lesson_ui.js holds every line to it) */
-    widest: 'You expected warmer. AVG COOLANT TEMPERATURE was 555 °F and is 555 °F now, about the same.',
+    widest: 'You expected warmer. Coolant temp was 555 °F and is 555 °F now, about the same.',
     steps: [
       { id: 'hot_leg', move: 'point',
         ask: 'Fuel in the reactor heats water by a nuclear reaction. Click the pipe where the water leaves.',
@@ -88,12 +88,12 @@
                   { id: 'tower', label: 'Cooling tower', items: ['coolingTower'] }],
         right: ['turbine'],
         yes: function (r) { return r.tripped ? 'Steam turns the turbine, and that makes electricity, but the turbine has just been stopped.'
-          : 'The steam turns the turbine, and that makes electricity. OUTPUT reads {mwe} MW. This is loop two.'; },
+          : 'The steam turns the turbine, and that makes electricity. Output reads {mwe} MW. This is loop two.'; },
         yesShown: 'It is the outlined machine. Steam turns it, and that makes electricity. This is loop two.',
         no: { condenser: 'Steam gets there second. Follow the pipe from the top of the steam generator.',
               tower: 'Steam never reaches the tower. Follow the pipe from the top of the steam generator.' },
         more: 'The hot water of loop one flows inside thin tubes. The water of loop two boils around them.',
-        moreYes: 'OUTPUT is on the TURBINE-GENERATOR card at the right. MW means megawatts. One megawatt is a million watts.',
+        moreYes: 'Output stands above the generator. MW means megawatts. One megawatt is a million watts.',
         /* the pipe the hint names, with its fittings and valves, as far as the turbine */
         anyItem: each(['imsgu622dld', 'imrpp99kx2y', 'bdVlvMsiv', 'imsgu024ehh', 'imrr45syy4v', 'imsgupfprkp'], STEAM_WAY),
         anyPipe: each(['pmsgu7y5cn4', 'pmsgu7yzs7q', 'pmsgu7mar1c', 'pmsgu156z57', 'pmrr499yfkb'], STEAM_WAY),
@@ -124,18 +124,18 @@
         falling: 'The rods are dropping between the fuel.',
         lapsed: 'The button went back. Press SCRAM twice, with less than 3 seconds between the presses.',
         more: 'The reaction needs small particles called neutrons, and the control rods absorb them. Press SCRAM again within 3 seconds. Alarms will come on, and they are expected.',
-        moreYes: function (r) { return 'CONTROL ROD POSITION counts small steps up from the bottom. It read {rods0} before the shutdown and reads {rods} now.' +
+        moreYes: function (r) { return 'The Control rods number counts small steps up from the bottom. It read {rods0} before the shutdown and reads {rods} now.' +
           (r.skipped ? ' Rewind is the button above the graph. If you press it, the lesson goes back to the step you were on.' : ''); },
-        any: 'That is not SCRAM. It is the outlined button at the top left, on the ROD CONTROL card.',
+        any: 'That is not SCRAM. It is the outlined button at the top of the control panel.',
         hint: 'Take your time. If you would like it pressed for you, press Show me.',
-        yes: function (r) { return !r.rcp ? 'The reactor is shut down. The coolant pump is off. To start it, press ON beside the pump.'
+        yes: function (r) { return !r.rcp ? 'Reactor shut down. The coolant pump is off. Primary tab: press ON under Reactor coolant pump.'
           : r.skipped ? 'The reactor is shut down. The alarms are expected. Rewind brings back the loops you skipped.'
           : 'The rods are in and the reactor is shut down. The alarms are expected and need no action.'; },
-        found: 'You shut the reactor down with SCRAM. CONTROL ROD POSITION went from {rods0} steps to {rods}.',
+        found: 'You shut the reactor down with SCRAM. The rods went from {rods0} steps to {rods}.',
         /* a trip nobody asked for with SCRAM: coolant pump off, turbine tripped (critic round 4, 2026-12-23) */
-        foundSelf: 'The plant shut the reactor down by itself. CONTROL ROD POSITION went from {rods0} steps to {rods}.',
-        foundMg: 'You dropped the rods with ROD MG TRIP. CONTROL ROD POSITION went from {rods0} steps to {rods}.',
-        foundShown: 'The lesson pressed SCRAM for you. CONTROL ROD POSITION went from {rods0} steps to {rods}.' },
+        foundSelf: 'The plant shut the reactor down by itself. The rods went from {rods0} steps to {rods}.',
+        foundMg: 'You dropped the rods with ROD MG TRIP. The rods went from {rods0} steps to {rods}.',
+        foundShown: 'The lesson pressed SCRAM for you. The rods went from {rods0} steps to {rods}.' },
 
       { id: 'valve', move: 'point', follows: 'ask',
         /* the answer is a valve that really passes steam, whichever the player left open */
@@ -168,7 +168,7 @@
         more: function (r) { return !r.msiv ? 'No steam passes the main steam valve while it is shut. Look for an open valve on the pipe before it.'
           : byHand(r) ? 'The plant shut off the steam to the turbine, so the heat has to leave another way.'
           : 'The plant shut off the steam to the turbine, so it opened another valve to carry the heat away.'; },
-        moreYes: function (r) { return byHand(r) ? 'You set this valve by hand. To let the plant adjust it again, press AUTO on its card.' : 'The number keeps changing, because the plant adjusts the valve by itself.'; },
+        moreYes: function (r) { return byHand(r) ? 'You set this valve by hand. To let the plant adjust it again, press AUTO under its name on the Secondary tab.' : 'The number keeps changing, because the plant adjusts the valve by itself.'; },
         any: 'That is not one of the three outlined valves. Find the one that reads more than 0 %.',
         hint: function (r) { return !r.msiv ? 'Click the open valve that stands before the main steam valve. It is the one named ADV.'
           : 'Each outlined valve has a number beside it. Click the one that reads more than 0 %.'; },
@@ -176,14 +176,14 @@
 
       { id: 'minute', move: 'wait', until: 'trip', seconds: 60, scope: RODS, outline: [{ frame: ['imrzl4b7g9m'] }],
         ask: function (r) {
-          return r.fast ? 'The clock runs at 5× for this wait. Watch REACTOR POWER fall. {left} of plant time left.'
-            : 'Watch REACTOR POWER fall until one minute after the shutdown. {left} of plant time left.';
+          return r.fast ? 'The clock runs at 5× for this wait. Watch Reactor power fall. {left} of plant time left.'
+            : 'Watch Reactor power fall until one minute after the shutdown. {left} of plant time left.';
         },
         more: 'The clock at the top right shows plant time.',
-        any: 'There is nothing to click in this wait. Watch REACTOR POWER at the top left.',
-        yes: function (r) { return r.power < 1 ? '{=Since} after shutdown REACTOR POWER read {=power} %. The reaction has almost stopped.'
-          : '{=Since} after shutdown REACTOR POWER read {=power} %. It read {power0} % before the shutdown.'; },
-        found: 'REACTOR POWER read {power} % {since} after shutdown.' },
+        any: 'There is nothing to click in this wait. Watch Reactor power in the top row.',
+        yes: function (r) { return r.power < 1 ? '{=Since} after shutdown Reactor power read {=power} %. The reaction has almost stopped.'
+          : '{=Since} after shutdown Reactor power read {=power} %. It read {power0} % before the shutdown.'; },
+        found: 'Reactor power read {power} % {since} after shutdown.' },
 
       { id: 'expect', move: 'choose', scope: LOOP1.concat(STEAM), omit: OVER_VESSEL, outline: [AVG],
         ask: 'In 2 plant-minutes, will the reactor water be warmer, cooler or the same?',
@@ -194,21 +194,21 @@
 
       { id: 'hold', move: 'wait', until: 'start', seconds: 120, scope: LOOP1.concat(STEAM), omit: OVER_VESSEL, outline: function (r) { return [AVG, r.msiv ? DUMP : ADV]; },
         ask: function (r) {
-          return r.fast ? 'The clock runs at 5×. Watch AVG COOLANT TEMPERATURE. {left} of plant time left.'
-            : 'Watch AVG COOLANT TEMPERATURE for 2 plant-minutes. {left} of plant time left.';
+          return r.fast ? 'The clock runs at 5×. Watch Coolant temp. {left} of plant time left.'
+            : 'Watch Coolant temp for 2 plant-minutes. {left} of plant time left.';
         },
         /* true all the while, and it moves: the steam is still leaving */
-        more: function (r) { return 'You expect {expect}. AVG COOLANT TEMPERATURE read {tavg0} °F at the start.' +
+        more: function (r) { return 'You expect {expect}. Coolant temp read {tavg0} °F at the start.' +
           (r.dumpOn ? ' The steam dump is still open, at {dump} %, so steam is taking heat away.'
             : r.leaving ? ' Steam is leaving through the atmospheric dump, and it takes heat away.' : ''); },
         moreYes: function (r) { return Math.abs(r.moved) <= 5 ? (r.leaving ? 'Steam carried heat away all this time, and the water did not cool.' : '') : r.moved < 0 ? 'More heat left than the plant made this time.' : 'Less heat left than the plant made this time.'; },
-        any: 'There is nothing to click in this wait. Watch AVG COOLANT TEMPERATURE in the top row.',
+        any: 'There is nothing to click in this wait. Watch Coolant temp in the top row.',
         yes: function (r) {
-          var is = Math.abs(r.moved) <= 5 ? 'same' : r.moved < 0 ? 'cooler' : 'warmer', t = 'AVG COOLANT TEMPERATURE was {tavg0} °F and is {=tavg} °F now';
+          var is = Math.abs(r.moved) <= 5 ? 'same' : r.moved < 0 ? 'cooler' : 'warmer', t = 'Coolant temp was {tavg0} °F and is {=tavg} °F now';
           return r.choice === is ? 'You expected {expect} and were right. ' + t + '.' : 'You expected {expect}. ' + t + (is === 'same' ? ', about the same.' : '.');
         },
-        found: function (r) { return 'You expected {expect}. ' + (Math.abs(r.moved) <= 5 ? 'AVG COOLANT TEMPERATURE stayed near {tavg} °F for {waited}' + (r.leaving ? ' with steam still leaving.' : '.')
-          : 'AVG COOLANT TEMPERATURE went from {tavg0} °F to {tavg} °F in {waited}.'); } },
+        found: function (r) { return 'You expected {expect}. ' + (Math.abs(r.moved) <= 5 ? 'Coolant temp stayed near {tavg} °F for {waited}' + (r.leaving ? ' with steam still leaving.' : '.')
+          : 'Coolant temp went from {tavg0} °F to {tavg} °F in {waited}.'); } },
 
       { id: 'source', move: 'point',
         ask: function (r) {
@@ -239,7 +239,7 @@
           return r.decay >= 1 ? 'Decay heat is about {=decay} % of full power now. That is {=decayMw} MW, or {=kettles} electric kettles.'
             : 'Decay heat is less than 1 % of full power now. That is still about {=kettles} electric kettles.';
         },
-        more: 'It fades for days, and no control stops it. REACTOR POWER reads {power} %, because it counts the reaction only. A kettle here is 1,500 watts.',
+        more: 'It fades for days, and no control stops it. Reactor power reads {power} %, because it counts the reaction only. A kettle here is 1,500 watts.',
         any: 'Nothing to click here. Press Go on.',
         found: function (r) { return r.decay >= 1 ? 'Decay heat was about {decay} % of full power, {decayMw} MW, {since} after shutdown.'
           : 'Decay heat was less than 1 % of full power {since} after shutdown.'; } },
@@ -252,10 +252,10 @@
         more: function (r) {
           var full = r.sg > 45;
           return r.afw > 0.01 ? 'This is not happening now. The aux (auxiliary) feed pump, a second feed pump, is feeding the steam generator.'
-            : r.feed > 0.01 ? 'This is not happening now. FEED FLOW shows water going to the steam generator.'
-            : r.afwPump && r.afwOpen ? 'This is not happening now. FEED FLOW reads 0, but ' + (full ? 'the steam generator still holds plenty of water. The' : 'the') + ' aux (auxiliary) feed pump, a second feed pump, is running and adds water when the level gets low.'
+            : r.feed > 0.01 ? 'This is not happening now. Feed flow shows water going to the steam generator.'
+            : r.afwPump && r.afwOpen ? 'This is not happening now. Feed flow reads 0, but ' + (full ? 'the steam generator still holds plenty of water. The' : 'the') + ' aux (auxiliary) feed pump, a second feed pump, is running and adds water when the level gets low.'
             : r.afwPump ? 'No water can reach the steam generator now, because the valve after the aux (auxiliary) feed pump is shut. To open it, click the outlined valve on the diagram.'
-            : 'No feed pump is running now' + (full ? ', but the steam generator still holds plenty of water.' : '.') + ' To start one, press AUTO on the AUX FEED WATER card.' +
+            : 'No feed pump is running now' + (full ? ', but the steam generator still holds plenty of water.' : '.') + ' To start one, press AUTO under Auxiliary feed on the Secondary tab.' +
               (r.afwOpen ? '' : ' The valve after that pump is shut too. To open it, click the outlined valve.');
         },
         moreYes: 'Nothing would take the heat from loop one. Its water would boil away and leave the fuel dry. On this plant, with no water added to either loop, the top of the fuel was dry after 80 minutes and damaged after 4 hours and 40 minutes.',
@@ -316,7 +316,7 @@
       imrmssto6d: ['Aux feed water', 'The buttons of the second feed pump.']
     },
     /* stands on the Instructor tab for as long as the pump is off */
-    pumpOff: 'The coolant pump is off. To start it, press ON beside the pump.',
+    pumpOff: 'The coolant pump is off. Primary tab: press ON under Reactor coolant pump.',
     /* lit while the lesson speaks of it */
     lit: { rcp: ['imrobpq4a70', 'imrsjy1m9g', 'imrsjy59pnu'], dump: ['imrop5ouw7h'], load: TURBINE_CARD, rods: ['ims14ylw4az'], refused: ['ims14ylw4az', 'imro8k5pzem', 'imrqxsodu5j'], reset: ['ims14ylw4az'], out: ['ims14ylw4az'], msiv: ['imrpp99kx2y', 'bdVlvMsiv'], afwv: ['imrpp2g2m8k'], boron: ['imrmtlyf64y'] },
 
@@ -324,19 +324,19 @@
       rewound: 'The reactor is running again. The lesson goes on from the step you were on.',
       refused: 'The plant does not allow that now. The reason is in the lesson panel.',
       paused: 'The plant is paused. Press Play beside the clock.',
-      load: { early: 'You changed LOAD. That is fine. To put it back, type 100 in the LOAD box.',
-              late: 'LOAD does nothing now, because the turbine has stopped. The lesson can go on.' },
+      load: { early: 'You changed Load. That is fine. To put it back, type 100 in Load.',
+              late: 'Load does nothing now, because the turbine has stopped. The lesson can go on.' },
       rods: { early: 'You moved the rods. That is fine. The lesson can go on as it is.',
               late: 'You used a rod control. The lesson can go on as it is.' },
       mg: 'ROD MG TRIP cut the power to the rods, and they dropped. The lesson goes on with SCRAM.',
       boron: 'You changed the boron. It acts slowly, so the lesson can go on as it is.',
-      dump: 'You changed the steam dump. To put it back, press AUTO on the STEAM DUMP card.',
-      rcp: 'You stopped the coolant pump. To start it again, press ON beside the pump.',
+      dump: 'You changed the steam dump. To put it back, press AUTO under Steam dump on the Secondary tab.',
+      rcp: 'You stopped the coolant pump. Primary tab: press ON under Reactor coolant pump.',
       msiv: { early: 'You shut the main steam valve, so the plant shuts down soon. To reopen it, click the valve.',
               late: 'You shut the main steam valve. To open it again, click the same valve.' },
       afwv: 'You shut the valve after the aux feed pump. To open it again, click the same valve.',
       reset: 'You reset SCRAM. The rods stay in and the reactor stays shut down. The lesson can go on.',
-      out: 'You moved the rods out. To put them back in, hold INSERT on the ROD CONTROL card.',
+      out: 'You moved the rods out. To put them back in, hold INSERT under Control rods.',
       other: 'You used another control. That is fine. The lesson can go on as it is.'
     }
   };

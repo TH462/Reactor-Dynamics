@@ -667,7 +667,7 @@
         { id: 'boron',    instr: 'boron_analyzer', grp: 'Reactor core', label: 'Boron',    c: '#9a7ab8', get: function (i) { return i.boron_analyzer; }, tru: function (t) { return t.boron_ppm; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; } },
         // The BORON card's target box (#938), the control layer's setpoint rather than a plant
         // reading. `scaleOf` draws it on Boron's axis, so the two lanes read against each other.
-        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set on the BORON card.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. Turning BORON ON sets it to the boron already in the coolant. With BORON OFF it keeps the last number set and nothing is dosed.' },
+        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set in Boron target, on the Reactor tab.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. After STOP it keeps the last number set and nothing is dosed.' },
         { id: 'fuel_temp',grp: 'Reactor core', label: 'Fuel Temp (Doppler)', c: '#c07850', tru: function (t) { return t.fuel_temp_c; }, range: [200, 1300], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'decay',    grp: 'Reactor core', label: 'Decay Heat', c: '#a08850', tru: function (t) { return t.decay_heat_pct; }, range: [0, 8], fmt: function (v) { return v.toFixed(2) + '%'; } },
         // TOTAL core heat, not fission — the two are equal by construction at steady
@@ -713,7 +713,7 @@
         // #818: the Tavg program (Tref, off turbine load) and indicated Tavg's deviation from it —
         // the number manual rod control is about, shown as ΔREF beside the rod drives.
         { id: 'tref',     instr: 'tref', grp: 'Primary coolant', label: 'Tref (Tavg program)', c: '#8a7a50', hint: 'the average coolant temperature the plant is programmed to hold at the present turbine load', get: function (i) { return i.tref; }, tru: function (t) { return t.tref_c; }, range: [270, 330], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
-        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, beside the rod drives', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
+        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, with the control rods', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
         { id: 'thot',     instr: 'thot', grp: 'Primary coolant', label: 'Hot Leg',  c: '#c0563e', get: function (i) { return i.thot; }, tru: function (t) { return t.thot_c; }, range: [270, 335], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'tcold',    instr: 'tcold', grp: 'Primary coolant', label: 'Cold Leg', c: '#4a86c0', get: function (i) { return i.tcold; }, tru: function (t) { return t.tcold_c; }, range: [260, 320], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
@@ -838,7 +838,7 @@
         { id: 'ctmt_sump',instr: 'containment_sump_level', grp: 'Containment', label: 'Containment Sump', c: '#7898c0', get: function (i) { return i.containment_sump_level; }, tru: function (t) { return t.containment_sump_pct; }, range: [0, 100], dHi: 0.1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'ctmt_h2',  instr: 'ctmt_h2', grp: 'Containment', label: 'Containment H₂', c: '#d75374', get: function (i) { return i.ctmt_h2; }, tru: function (t) { return t.ctmt_h2_pct; }, range: [0, 10], dHi: 4.1, fmt: function (v) { return v.toFixed(2) + '% vol'; } },
         stat({ id: 'ctmt_spray', grp: 'Containment', label: 'Containment Spray', c: '#88a8d0', ins: 'ctmt_spray_active', tru: 'ctmt_spray_active', on: 'SPRAY', off: 'off', alarm: 'on', hint: 'whether containment spray is running.', detail: 'Sprays water into the building atmosphere to condense steam and knock pressure down, starting automatically on the high-high containment pressure signal. It is a big hammer: it works, and it floods the building floor. Running spray is unambiguous evidence that containment pressure reached the actuation point.' }),
-        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this tile reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
+        stat({ id: 'ctmt_fans',  grp: 'Containment', label: 'Fan Coolers (safety)', c: '#7898b0', ins: 'ctmt_fan_active', tru: 'ctmt_fan_active', on: 'SI MODE', off: 'normal', hint: 'whether the fan coolers have realigned to their safety mode.', detail: 'Four fan coolers run all the time at power and hold the building at its normal 125 °F (51.7 °C); on any safety injection signal they realign to their safety lineup and this row reads SI MODE. In this build the realign keeps all four running, so it adds no capacity. Unlike spray they need no water and leave nothing behind, so they carry the long tail of containment heat removal after the initial pressure spike is over.' }),
         stat({ id: 'ctmt_recomb',grp: 'Containment', label: 'H₂ Recombiners', c: '#b06888', ins: 'ctmt_recomb_active', tru: 'ctmt_recomb_active', on: 'RUN', off: 'idle', hint: 'whether the hydrogen recombiners are running.', detail: 'Recombiners burn hydrogen back to water catalytically and slowly, over hours. They start automatically on rising concentration and secure themselves once it is back down. They are sized for the slow accumulation a small leak produces, not for a rapidly oxidizing core — against a real core-damage hydrogen source they cannot keep up.' }),
         stat({ id: 'ctmt_burn',  grp: 'Containment', label: 'H₂ Burn Occurred', c: '#e84364', ins: 'ctmt_h2_burned', tru: 'ctmt_h2_burned', on: 'BURNED', off: 'no', alarm: 'on', hint: 'whether a hydrogen deflagration has already happened in the building.', detail: 'Latches forever, because a burn is a one-time event: it consumes most of the hydrogen inventory in seconds and leaves a sharp pressure spike the containment is designed to survive. At Three Mile Island the spike was recorded at 9 hours 50 minutes and the operators first read it as electrical noise.' }),
 
@@ -1243,7 +1243,7 @@
             } },
           { k: 'Heat removal',
             hint: 'which containment heat-removal trains are running — sprays and safety-realigned fan coolers.',
-            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Four fan coolers also run at power and hold the building at 125 °F (51.7 °C); this tile shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
+            detail: 'Automatic in this build: containment spray starts on the 30 psig high-high signal (two 100 % trains at the reference plant), and the fan coolers realign to their safety mode on any safety injection. Four fan coolers also run at power and hold the building at 125 °F (51.7 °C); this row shows only spray and the safety realign, so PASSIVE here is the healthy reading; a blackout stops both trains even with the signals standing.',
             v: function (t) {
               var s = t.ctmt_spray_active ? 'SPRAY' : null, f = t.ctmt_fan_active ? 'FANS-SI' : null;
               return s && f ? 'SPRAY + FANS-SI' : (s || f || 'PASSIVE');
@@ -1876,7 +1876,7 @@
       out.push('Normally classed ' + a.base_priority + ' — shown lower here because this condition ' +
                'is the planned state of the plant in this mode or lineup.');
     }
-    out.push('Click the tile to acknowledge; acknowledging silences the tile, it does not fix ' +
+    out.push('Click the alarm to acknowledge; acknowledging silences the alarm, it does not fix ' +
              'anything. The response procedure is in Alarm Response.');
     return out.join(' ');
   }
@@ -3992,7 +3992,7 @@
   }
   var IDLE_INSTR_HTML =
     '<div class="instr-idle">' +
-    '<p class="instr-idle-lead">Free play — operate the plant on the left. This panel is your coach and walkthrough host.</p>' +
+    '<p class="instr-idle-lead">Free play: you operate the plant. The Instructor explains what happens and runs the walkthroughs.</p>' +
     '<ol class="instr-idle-list">' +
     /* F11 IS THE FIRST LINE *(OWNER DIRECTIVE, 2026-08-11: "I would like the helpful hints
      * list that shows in the instructor during free play to mention F11 makes the screen
@@ -4001,7 +4001,8 @@
      * window, so the hint is worth most before the player has arranged anything. */
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
-    '<li><b>System Scanner</b> (the line under the board) — hover anything for what it is.</li>' +
+    '<li><b>Tabs</b> of the control panel hold the controls. Click a tab, press its first letter, or click a part of the plant diagram.</li>' +
+    '<li><b>System Scanner</b>: hover anything for what it is.</li>' +
     '<li><b>Walkthroughs</b> — guided procedures, one step at a time, that check themselves off the instruments (the bar above opens them).</li>' +
     '<li><b>Manual</b> — full operator reference and written procedures.</li>' +
     '<li><b>Main Menu</b> (in the tools row, beside Settings) — starting condition, courses and reset.</li>' +
@@ -4015,7 +4016,7 @@
     '<div class="instr-idle">' +
     '<p class="instr-idle-lead">Free play: you operate the plant. After a trip or a failure this panel explains what happened.</p>' +
     '<ol class="instr-idle-list">' +
-    '<li><b>Tap a machine</b> or a card on the diagram to open its controls and readings. Tap it again to close them.</li>' +
+    '<li><b>Tap a tab</b> at the bottom, or a part of the plant diagram, to open its controls and readings. Tap it again to close them.</li>' +
     '<li><b>Numbers</b>: tap the box, type the new number and press <b>Set</b>.</li>' +
     '<li><b>Speed</b> is the key beside the menu. The line under the clock tells you when the plant slows the clock down.</li>' +
     '<li><b>Menu</b> (☰) has the Manual, Help, and the Main Menu with walkthroughs, starting conditions and reset.</li>' +
@@ -4929,7 +4930,7 @@
     }
     var dl = dir('l', lvl), di = dir('i', inv);
     var showInv = truthShown() && inv != null;
-    return 'PRESSURIZER LEVEL ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
+    return 'Pressurizer level ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
       (showInv ? 'RCS INVENTORY ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
         // the strip chart traces a no-instrument series as truth in BOTH modes (sideOf), and this
         // walkthrough plots RCS INVENTORY there, so point at it rather than call it unavailable
@@ -6132,7 +6133,7 @@
     porv_tailpipe_temp_c:   { label: 'PORV tailpipe temperature', dim: 'temp' },
     rcp_cavitating:         { bool: 'the pump cavitation alarm is standing' },
     fw_flow_normalized:     { label: 'Feed flow', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 2 (the opening's feed-flow event; a fraction on the wire)
-    hpi_flow_normalized:    { label: 'INJ FLOW', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 8/10 `overtaken` (a fraction on the wire)
+    hpi_flow_normalized:    { label: 'Injection', u: '% of rated', scale: 100 },   // pwr_tmi2_meltdown 8/10 `overtaken` (a fraction on the wire)
     clad_temp_c:            { label: 'Peak Clad Temp', dim: 'temp' },   // pwr_tmi2_meltdown 11 (true state: no instrument inside the cladding)
     fuel_damaged:           { bool: 'the fuel is damaged (cladding past 2,200 °F or 17 % oxidized)' },   // pwr_tmi2_meltdown 11
     afw_blocked:            { bool: 'the AFW block valves are shut' },   // pwr_tmi2_meltdown 7 (position half of the press row)
@@ -6444,7 +6445,7 @@
   function cklMarkLine(en, av) {
     return (av.no_1m ? '<div class="ckl-crit-when">The 1/M plot shows no prediction, so this ticks once the rods have been still a plant-minute.</div>' : '') +
       (!av.met && en.below_1m != null && av.pred_1m != null && typeof av.obs === 'number' && av.obs > av.pred_1m - en.below_1m
-        ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m + ', so this ticks with CONTROL ROD POSITION at ' +
+        ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m + ', so this ticks with Control rods at ' +
           (av.pred_1m - en.below_1m) + ' or below. It reads ' + av.obs + '.</div>' : '');
   }
   function cklProgLine(en, av) {
@@ -13746,7 +13747,7 @@
       var meta = [];
       // An inherited entry describes the CARD, not the part under the cursor. Say so — a
       // group summary read as a per-item one is a quiet lie about coverage.
-      if (it.inherited) meta.push('<span class="scan-hint">Describes this card as a whole.</span>');
+      if (it.inherited) meta.push('<span class="scan-hint">Describes this group as a whole.</span>');
       if (it.doc) {
         meta.push('<button class="scan-manual" data-scan-doc="' + esc(it.doc) + '" data-scan-sec="' +
                   esc(it.sec || '') + '">Manual' + (it.sec ? ' §' + mesc(it.sec) : '') + '</button>');
@@ -13884,8 +13885,8 @@
       sel: '#viewArea',
       place: 'right',
       title: 'The plant',
-      body: '<p>This diagram <b>is</b> the plant. Operate rods, pumps, valves, ' +
-        'feed, and the turbine here — not in a separate menu.</p>'
+      body: '<p>The diagram shows the real plant: the water, the steam and where each valve stands. ' +
+        'Click a part of it to open its controls.</p>'
     },
     {
       /* RETARGETED FROM '#gaugeStrip' (#720, OWNER RULING 2026-09-12: "A").
@@ -13914,56 +13915,52 @@
       sels: ['[data-item="imrzl4b7g9m"]', '[data-item="ims2immk7ks"]', '[data-item="ims2immxl2s"]',
              '[data-item="ims2immsvn6"]', '[data-item="ims2immon9z"]', '[data-item="ims2imn1nny"]'],
       place: 'bottom',
-      title: 'Vital indications',
-      body: '<p>Six tiles across the top of the board: <b>REACTOR POWER</b>, <b>AVG COOLANT ' +
-        'TEMPERATURE</b>, <b>SUBCOOLING MARGIN</b>, <b>PRIMARY PRESSURE</b>, <b>PRESSURIZER ' +
-        'LEVEL</b> and <b>STEAM GENERATOR LEVEL</b> — the readings you watch first. Each one ' +
-        'draws the last three minutes beside the number, and the number turns amber as the ' +
-        'reading reaches an alarm setpoint and red at a trip setpoint.</p>'
+      title: 'The six readings to watch',
+      body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
+        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. Each one draws the last three minutes under ' +
+        'the number. The number turns yellow at an alarm and red close to a trip.</p>'
+    },
+    {
+      cards: true,   /* the tab board's own stops: tourSteps() leaves them out where that board is not drawn */
+      sel: '.cc-panel',
+      place: 'left',
+      title: 'The control panel',
+      body: '<p>Every control is here. <b>SCRAM</b> shuts the reactor down: press it twice. ' +
+        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls gets an outline.</p>'
+    },
+    {
+      cards: true,
+      sel: '.cc-tabs',
+      place: 'left',
+      title: 'The tabs',
+      body: '<p>Each tab opens the controls of one part of the plant, and the diagram then shows more readings of that part. The keys <b>R P I C S T E</b> open them too. ' +
+        '<b>Emergency</b> repeats the controls most accidents need. A tab turns yellow or red when an alarm belongs to it.</p>'
     },
     {
       sel: '.alarm-panel',
       place: 'left',
       title: 'Alarms',
-      body: '<p>Annunciators read instruments, so a failed channel can raise one — or ' +
-        'withhold one. Click a tile to acknowledge. Empty is good news.</p>'
+      body: '<p>Active alarms are listed here. Click one to acknowledge ' +
+        'it.</p>'
     },
     {
       sel: '.strip-chart',
       place: 'top',
       title: 'Trends & rewind',
-      body: '<p>Multi-parameter strip chart. <b>Rewind</b> restores an earlier ' +
-        'plant state so you can try again — failure is not game over.</p>'
-    },
-    {
-      sel: '#instructorCard',
-      place: 'left',
-      title: 'Instructor',
-      body: '<p>Free-play coaching lives here. The title changes when a walkthrough, ' +
-        'procedure, or scenario is running. Expand the card to read more.</p>',
-      prep: function () {
-        var c = $('instructorCard');
-        if (c) { c.classList.remove('collapsed'); c.classList.add('expanded'); }
-      }
+      body: '<p>The chart draws the readings over time. <b>Rewind</b> takes the plant back to an ' +
+        'earlier moment, so you can try again.</p>'
     },
     {
       sel: '#toolsCard',
       place: 'left',
-      title: 'The reference tabs',
-      body: '<p><b>Indications</b> for every reading the plant produces, and <b>Inject ' +
-        'Failure</b> (free play) when you are ready for casualties. A running walkthrough ' +
-        'shows in the <b>Instructor</b> tab. None of them stops the plant.</p>',
+      title: 'Instructor, Indications, Inject Failure',
+      body: '<p><b>Instructor</b> explains what happened and runs the walkthroughs. <b>Indications</b> lists every ' +
+        'reading of the plant. <b>Inject Failure</b> breaks something in free play. None of them stops the plant.</p>',
       prep: function () {
-        var t = document.querySelector('#tabbar [data-tab="indications"]');
+        var c = $('instructorCard'), t = document.querySelector('#tabbar [data-tab="indications"]');
+        if (c) { c.classList.remove('collapsed'); c.classList.add('expanded'); }
         if (t) t.click();
       }
-    },
-    {
-      sel: '#manualBtn',
-      place: 'bottom',
-      title: 'Manual',
-      body: '<p>Full operator manuals: controls, procedures, alarms, and setpoints. ' +
-        'Same plant you are sitting.</p>'
     },
     {
       /* moved from '#simStatus' with the button itself (#689) — a tour step whose selector
@@ -13972,24 +13969,25 @@
       place: 'bottom',
       title: 'Main Menu',
       body: '<p>Free Play, Scenarios and guided <b>Walkthroughs</b>, plus Reset. Walkthroughs ' +
-        'are interactive procedures that check themselves off the instruments — the best next ' +
-        'step after this tour. Starting any of them restarts the plant from a clean initial state.</p>'
+        'guide you one step at a time and are the best next step after this tour. Starting one ' +
+        'restarts the plant. The <b>Manual</b> has the controls, procedures, alarms and setpoints.</p>'
     },
     {
       sel: '#scannerPanel',
       place: 'top',
       title: 'System Scanner',
-      body: '<p>The line under the board. Hover anything and it says what that is; ' +
-        '<b>Click to expand</b> opens the detail and a Manual link.</p>'
+      body: '<p>Hover anything and this line says what it is. ' +
+        '<b>Click to expand</b> opens the detail and a link to the Manual.</p>'
     },
     {
       sel: '#playBtn',
       place: 'bottom',
       title: 'Press Play when ready',
-      body: '<p>Starts the clock. The pause overlay (and this tour) leave when you ' +
-        'run. Use <b>Help</b> anytime; open a <b>Walkthrough</b> to practice a procedure.</p>'
+      body: '<p>Starts the clock. The tour closes. ' +
+        'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>'
     }
   ];
+  function tourSteps() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }); }
   var tourIdx = 0;
   var tourLiveEls = [];
   var tourOn = false;
@@ -14044,7 +14042,7 @@
 
   function openTour(i) {
     if (!$('tourRoot')) return;
-    tourIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, i || 0));
+    tourIdx = Math.max(0, Math.min(tourSteps().length - 1, i || 0));
     tourOn = true;
     pauseSim('user');   /* the tour's last card says "Press Play when ready" — hold the clock, and leave it held (#818) */
     $('tourRoot').hidden = false;
@@ -14106,7 +14104,7 @@
   }
   function renderTour() {
     if (!tourOn || !$('tourRoot')) return;
-    var step = TOUR_STEPS[tourIdx];
+    var step = tourSteps()[tourIdx];
     if (!step) { closeTour(); return; }
     tourClearLive();
     try { if (step.prep) step.prep(); } catch (e) {}
@@ -14119,12 +14117,12 @@
          * the tour a whole step for months and printed nothing (#720). verify_e2e_ui now
          * reds on the skip itself; the warning is for whoever is looking at a live board. */
         try {
-          console.warn('[tour] step ' + (tourIdx + 1) + '/' + TOUR_STEPS.length + ' "' +
+          console.warn('[tour] step ' + (tourIdx + 1) + '/' + tourSteps().length + ' "' +
             step.title + '" SKIPPED — no visible target for ' +
             (step.sels ? step.sels.join(', ') : step.sel) +
             (step.fallback ? ' (fallback ' + step.fallback + ')' : ''));
         } catch (eW) {}
-        if (tourIdx < TOUR_STEPS.length - 1) { tourIdx++; renderTour(); }
+        if (tourIdx < tourSteps().length - 1) { tourIdx++; renderTour(); }
         else closeTour();
         return;
       }
@@ -14133,10 +14131,10 @@
       tourLiveEls = els;
       if ($('tourTitle')) $('tourTitle').textContent = step.title;
       if ($('tourBody')) $('tourBody').innerHTML = step.body;
-      if ($('tourProg')) $('tourProg').textContent = (tourIdx + 1) + ' / ' + TOUR_STEPS.length;
+      if ($('tourProg')) $('tourProg').textContent = (tourIdx + 1) + ' / ' + tourSteps().length;
       var prev = $('tourPrev'), next = $('tourNext');
       if (prev) prev.disabled = tourIdx <= 0;
-      if (next) next.textContent = tourIdx >= TOUR_STEPS.length - 1 ? 'Done' : 'Next →';
+      if (next) next.textContent = tourIdx >= tourSteps().length - 1 ? 'Done' : 'Next →';
       // Second frame: after scroll/expand, tip height is known.
       requestAnimationFrame(function () {
         if (!tourOn || !tourLiveEls.length) return;
@@ -14150,7 +14148,7 @@
       if (tourIdx > 0) { tourIdx--; renderTour(); }
     });
     $('tourNext').addEventListener('click', function () {
-      if (tourIdx >= TOUR_STEPS.length - 1) closeTour();
+      if (tourIdx >= tourSteps().length - 1) closeTour();
       else { tourIdx++; renderTour(); }
     });
     $('tourSkip').addEventListener('click', closeTour);

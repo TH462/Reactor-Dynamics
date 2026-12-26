@@ -16,25 +16,25 @@ The nine parts below can be done in any order. Each needs a fresh start: press *
 
 ### 4.1.1 Power follows the load
 
-**Do this.** Type 80 in **LOAD** on the **TURBINE-GENERATOR** card. Do not touch the rods.
+**Do this.** Type 80 in **Load**. Do not touch the rods.
 
 | Reading | Before | After 5 minutes |
 |---|---|---|
-| **OUTPUT** | 100 MWe | 80 MWe |
-| **REACTOR POWER** | 100 % | 79 % |
-| **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 590 °F (310 °C) |
+| **Output** | 100 MWe | 80 MWe |
+| **Reactor power** | 100 % | 79 % |
+| **Coolant temp** | 580 °F (304.4 °C) | 590 °F (310 °C) |
 
 **Why.** The turbine takes less heat, so the coolant warms. Neutrons must be slowed by water before they can split more atoms. Warm water is less dense and slows them less well, so power falls. As power falls the fuel cools, and cooler fuel absorbs fewer neutrons. Power stops falling when the two effects cancel.
 
 ### 4.1.2 The rods set the temperature
 
-**Do this.** After the load cut above, wait until 15 minutes have passed. Then hold **INSERT** under **CONTROL** at **MED** until the bank has moved 54 steps, from 606 to 552.
+**Do this.** After the load cut above, wait until 15 minutes have passed. Then hold **INSERT** under **Control rods** at **MED** until the bank has moved 54 steps, from 606 to 552.
 
 | Reading | Before | 9 minutes later |
 |---|---|---|
-| **AVG COOLANT TEMPERATURE** | 588 °F (308.9 °C) | 574 °F (301.1 °C) |
+| **Coolant temp** | 588 °F (308.9 °C) | 574 °F (301.1 °C) |
 | **ΔREF** | about +15 °F (8.3 °C) | about +1 °F (0.6 °C) |
-| **REACTOR POWER** | 79 % | 79 % |
+| **Reactor power** | 79 % | 79 % |
 
 **Why.** Power dips to about 73 % while the rods move. The turbine still takes the same heat, so the coolant cools. Cooler water brings the power back. The rods changed the temperature, and the load kept the power.
 
@@ -42,21 +42,21 @@ The nine parts below can be done in any order. Each needs a fresh start: press *
 
 ### 4.1.3 Pressure is the margin against boiling
 
-**Do this.** Type 2160 in **SET PZR PRESSURE** with **SPRAY** and **HEATER** in **AUTO**.
+**Do this.** Type 2160 in **Pressure setting** with **Spray** and **Heaters** in **AUTO**.
 
 | Reading | Before | After 1 minute |
 |---|---|---|
-| **PRIMARY PRESSURE** | 2236 psi (15.42 MPa) | 2187 psi (15.08 MPa) |
-| **SUBCOOLING MARGIN** | 42 °F (23.3 °C) | 39 °F (21.7 °C) |
-| **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 580 °F (304.4 °C) |
+| **Primary pressure** | 2236 psi (15.42 MPa) | 2187 psi (15.08 MPa) |
+| **Subcooling** | 42 °F (23.3 °C) | 39 °F (21.7 °C) |
+| **Coolant temp** | 580 °F (304.4 °C) | 580 °F (304.4 °C) |
 
-**Why.** Water boils at a higher temperature when the pressure is higher. **SUBCOOLING MARGIN** is the distance between the hottest water and boiling. It shrinks when pressure falls and when the water warms.
+**Why.** Water boils at a higher temperature when the pressure is higher. **Subcooling** is the distance between the hottest water and boiling. It shrinks when pressure falls and when the water warms.
 
 Temperature also moves pressure. During the load cut in 4.1.1 the water swelled as it warmed, pushed into the pressurizer and squeezed the steam there. Pressure rose to 2265 psi (15.62 MPa) before the spray stopped it.
 
 ### 4.1.4 Level is not the amount of water
 
-**Do this.** Repeat 4.1.1 and watch **PRESSURIZER LEVEL**.
+**Do this.** Repeat 4.1.1 and watch **Pressurizer level**.
 
 The level climbs from 62 to 70 % in 4½ minutes. No water was added. The amount in the loop went down slightly, by less than 1 %.
 
@@ -72,21 +72,21 @@ The level climbs from 62 to 70 % in 4½ minutes. No water was added. The amount 
 | 7.5 seconds | The reactor tripped on high pressure |
 | 10 seconds | The coolant was 8 °F (4.4 °C) hotter, at 588 °F (308.9 °C) |
 | 40 seconds | Auxiliary feedwater began to flow |
-| 8 minutes | **STEAM GENERATOR LEVEL** was steady near 35 % and the coolant near 549 °F (287.2 °C) |
+| 8 minutes | **Steam gen. level** was steady near 35 % and the coolant near 549 °F (287.2 °C) |
 
 **Why.** At power, the steam generator is the only thing large enough to cool the reactor. The moment it takes less heat, the coolant warms. A steam generator needs both water to boil and somewhere for the steam to go. Check both after any trip.
 
 ### 4.1.6 A reactor cannot be switched off
 
-**Do this.** Press **SCRAM** twice. Watch the steam dump on the drawing after **REACTOR POWER** reaches 0.
+**Do this.** Press **SCRAM** twice. Watch **Steam dump** on the Secondary tab after **Reactor power** reaches 0.
 
-**REACTOR POWER** reads below 1 % after one minute. The dump valve is still about 11 % open ten minutes later, because the core is still making steam.
+**Reactor power** reads below 1 % after one minute. The dump valve is still about 11 % open ten minutes later, because the core is still making steam.
 
-**Why.** Splitting atoms stops within seconds. The pieces left behind are radioactive and keep giving off heat. This is called decay heat. **REACTOR POWER** does not show it. Section 4.2 gives the amounts.
+**Why.** Splitting atoms stops within seconds. The pieces left behind are radioactive and keep giving off heat. This is called decay heat. **Reactor power** does not show it. Section 4.2 gives the amounts.
 
 ### 4.1.7 Xenon builds up after a power cut
 
-**Do this.** Repeat 4.1.1. Speed up the clock and watch **AVG COOLANT TEMPERATURE** for a day.
+**Do this.** Repeat 4.1.1. Speed up the clock and watch **Coolant temp** for a day.
 
 | Hours after the cut | Coolant temperature | Xenon, compared with full power |
 |---|---|---|
@@ -101,9 +101,9 @@ No gauge shows xenon. A real operator sees only the temperature drift. Here the 
 
 ### 4.1.8 Boron sets where, the rods set how fast
 
-**Do this.** On the **BORON** card type 700 and press Enter. Full power starts at 613 ppm (parts per million). Do not touch the rods.
+**Do this.** On the Reactor tab, type 700 in **Boron target** and press Enter. Full power starts at 613 ppm (parts per million). Do not touch the rods.
 
-| Time | **BORON CHEM** | **AVG COOLANT TEMPERATURE** | **REACTOR POWER** |
+| Time | **Boron** | **Coolant temp** | **Reactor power** |
 |---|---|---|---|
 | Start | 613 ppm | 580 °F (304.4 °C) | 100 % |
 | 10 minutes | 638 ppm | 567 °F (297.2 °C) | 94 % |
@@ -115,7 +115,7 @@ Here power fell although the load box still said 100. The coolant became so cool
 
 ### 4.1.9 A gauge can move the wrong way
 
-**Do this.** Press **TRIP** on the **TURBINE-GENERATOR** card. Watch **STEAM GENERATOR LEVEL**.
+**Do this.** Press **TRIP** under **Turbine** on the Turbine tab. Watch **Steam gen. level**.
 
 The gauge falls from 65 to about 43 % in 13 seconds. During the same time the water in the steam generator increased by 5 %. The gauge then rises past 75 % before it settles.
 
@@ -149,11 +149,11 @@ At its highest it held the reactor back by a further 2,100 pcm. A pcm is a unit 
 
 ### 4.2.3 When the loop boils
 
-If pressure falls far enough, **SUBCOOLING MARGIN** reaches 0 and the coolant boils. Steam in the loop pushes water up into the pressurizer. The level rises while the plant loses water.
+If pressure falls far enough, **Subcooling** reaches 0 and the coolant boils. Steam in the loop pushes water up into the pressurizer. The level rises while the plant loses water.
 
-**Do this.** At full power, start **PORV Stuck Open** on the **Inject Failure** tab. On the drawing, press **OPEN** beside the relief valve (PORV), then **CLOSE** a few seconds later. The valve does not close. Emergency injection starts after about 3 minutes. At 5½ minutes, press **STOP** on the **ECCS** card.
+**Do this.** At full power, start **PORV Stuck Open** on the **Inject Failure** tab. On the Emergency tab, press **OPEN** beside **Relief valve**, then **CLOSE** a few seconds later. The valve does not close. Safety injection starts after about 3 minutes. At 5½ minutes, press **STOP** under **Safety injection**.
 
-| Time | **SUBCOOLING MARGIN** | **PRESSURIZER LEVEL** | Water really in the loop |
+| Time | **Subcooling** | **Pressurizer level** | Water really in the loop |
 |---|---|---|---|
 | 5 minutes | 40 °F (22.2 °C) | 41 % | 99 % |
 | 9 minutes | 1 °F (0.6 °C) | 36 % | 98 % |
@@ -164,12 +164,12 @@ With injection left running, the water never fell below 98 %, and the margin ret
 
 Do not leave the valve on **OPEN**. It then opens much further, and the plant loses water about four times as fast: 16 % was left after 1 hour. The margin was 0 within 2 minutes, and it stayed at 0 with injection running.
 
-The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave emergency injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
+The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave safety injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
 
 ## 4.3 How the gauges work
 <!-- was 03 §16.0 -->
 
-The board shows what the gauges say. A gauge differs from the plant in four ways.
+The plant diagram always shows the real plant: the water, the steam and where each valve stands. The numbers, the alarms and the automatic controls go by gauges. A gauge differs from the plant in four ways.
 
 - **It is late.** Temperatures follow about 4 seconds behind, levels 2 to 3 seconds, pressure half a second.
 - **It wanders.** A steady reading moves a little by itself. Look for a trend before you act.
@@ -180,18 +180,18 @@ The plant reads the same gauges. Trips, alarms and nearly every **AUTO** control
 
 Two readings need special care:
 
-- **PORV** shows what the pressurizer relief valve was told to do. It can read **CLOSED** while the valve is open.
-- **SUBCOOLING MARGIN** is worked out from the pressure gauge and the hotter of two temperature gauges. If one of these is wrong, the margin is wrong.
+- **Relief valve** shows what the pressurizer relief valve was told to do. It can read **CLOSED** while the valve is open.
+- **Subcooling** is worked out from the pressure gauge and the hotter of two temperature gauges. If one of these is wrong, the margin is wrong.
 
 **How to catch a bad reading.** Compare it with a second one that should agree.
 
 | If you doubt | Compare it with |
 |---|---|
-| **PRESSURIZER LEVEL** | **SUBCOOLING MARGIN**, **PRIMARY PRESSURE**, and **CHARGING** against **LETDOWN** |
-| **AVG COOLANT TEMPERATURE** | The hot and cold pipe readings, and steam pressure |
-| **PORV** | The temperature beside the valve and the relief tank pressure |
-| **STEAM GENERATOR LEVEL** | **STEAM FLOW** against **FEED FLOW** |
-| **REACTOR POWER** | **OUTPUT** and **Δ TEMP AVG** |
+| **Pressurizer level** | **Subcooling**, **Primary pressure**, and **Charging** against **Letdown** |
+| **Coolant temp** | The hot and cold pipe readings, and steam pressure |
+| **Relief valve** | **Relief pipe** and **Relief tank**, with the Emergency tab open |
+| **Steam gen. level** | **Steam flow** against **Feed flow** |
+| **Reactor power** | **Output** and **Core temperature rise** |
 
 **See both at once.** The **Indications** tab lists every reading in two columns. **Plant** is the gauge. **Physics** is the truth. A row is marked when they disagree. A real control room has no such column, so try to decide first and look afterwards.
 
@@ -211,7 +211,7 @@ This is a small plant designed for learning. It behaves like a real pressurized 
 
 - **You move the rods.** A real plant can hold its temperature with automatic rods, and has several groups of control rods. Here there is one control bank and one shutdown bank, and neither moves unless you move it or the reactor trips.
 - **One press puts the generator on the grid.** A real crew brings the turbine up to speed and matches it to the grid first. Here **LATCH** does it all.
-- **Boron is read live.** A real crew takes samples and waits for the result. Here **BORON CHEM** always shows it.
+- **Boron is read live.** A real crew takes samples and waits for the result. Here **Boron** always shows it.
 - **Containment spray and fans have no switch.** They start by themselves. A real crew can also start the spray by hand.
 
 **What happens in an accident**

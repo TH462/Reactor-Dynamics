@@ -73,10 +73,10 @@
     // ------------------------------------------------------------ rod control
     ims14ylw4az: e('Reactor / Rod Control',
       'The reactivity station: both rod banks, rod speed, the SCRAM — and no automatic rod control.',
-      'Everything that moves neutrons by hand lives on this card. The control bank is the trim ' +
-      'control, the shutdown bank is the protection group that is parked fully out at power, and ' +
-      'SCRAM drives them all in. Reactivity you cannot see directly — you infer it from startup ' +
-      'rate, power and Tavg on the Nuclear Instrumentation System (NIS) card beside it. ' +
+      'Everything that moves neutrons by hand is here. The control bank is the one ' +
+      'you steer with, the shutdown bank is the protection group that is parked fully out at power, and ' +
+      'SCRAM drives them all in. Reactivity you cannot see directly — you infer it from Startup ' +
+      'rate under Neutrons on the Reactor tab, and from Reactor power and Coolant temp. ' +
       'THERE IS NO AUTOMATIC ROD CONTROL ON THIS PLANT, deliberately. A real plant hands the ' +
       'control bank to a controller that holds average coolant temperature on a programmed ' +
       'reference while the operator watches; this simulator does not, and that is a teaching ' +
@@ -123,15 +123,15 @@
       'Reserved for intentional large moves. At low power a fast held withdrawal will run the ' +
       'startup rate past 1 decade per minute (DPM); no startup-rate interlock stops the drive, so the rate keeps ' +
       'climbing until you let go and insert.', RX, '2.2.4'),
-    imrpk4pjcpd: e('Control Rod Position',
+    imrpk4pjcpd: e('Control rods — position',
       'Control bank position in steps — 0 fully inserted, 627 fully withdrawn.',
       'Reads the rod group position from the control state, in drive steps rather than percent, ' +
       'because steps are what the operator commands. 606 of 627 — 96.7 % withdrawn — is the normal ' +
       'full-power position; parked low it means the plant is holding power with rods instead of boron, which ' +
       'costs shutdown margin and trips the insertion-limit alarm.', RX, '2.2.3'),
-    ims2hvqbvee: e('Control Rod Position',
+    ims2hvqbvee: e('Control rods — position',
       'The control bank\'s step-count indication.',
-      'Frame around the control-bank step readout. See the Control Bank card for what the number ' +
+      'Frame around the control-bank step readout. See WITHDRAW and INSERT for what the number ' +
       'means and where it should sit.', RX, '2.2.3'),
 
     imrpny66npx: e('Shutdown Bank',
@@ -150,13 +150,13 @@
       'The planned-shutdown direction. Inserting the shutdown bank at power is abnormal: it turns ' +
       'the group that exists to guarantee shutdown margin into a reactivity control. Do it as part ' +
       'of a shutdown, not as a substitute for control-bank trim.', RX, '2.2.5'),
-    imrpnzfsfcx: e('Shutdown Rod Position',
+    imrpnzfsfcx: e('Shutdown rods — position',
       'Shutdown bank position in steps — should read fully withdrawn at power.',
       'Same scale as the control bank. Anything short of fully withdrawn during power operation is ' +
       'abnormal and shows red: the bank is meant to be banked out, ready to fall in.', RX, '2.2.5'),
-    ims2hvv0wgo: e('Shutdown Rod Position',
+    ims2hvv0wgo: e('Shutdown rods — position',
       'The shutdown bank\'s step-count indication.',
-      'Frame around the shutdown-bank step readout. See the Shutdown Bank card for what the number ' +
+      'Frame around the shutdown-bank step readout. See its WITHDRAW and INSERT for what the number ' +
       'should read.', RX, '2.2.5'),
 
     /* THIS BUTTON IS DARK ON PURPOSE AND STAYS THAT WAY (#528, 2026-08-30). The card used to
@@ -170,7 +170,7 @@
       'Two-press by design: the first press arms, the second inserts all rods. Power collapses in ' +
       'seconds, the turbine goes offline and decay heat remains — which is why the steps that follow ' +
       'a trip are about the heat sink (Steam Generator (SG) level, Auxiliary Feedwater (AFW)) and inventory, not about the reactor. The ' +
-      'REACTOR TRIP tile names the first-out cause.', RX, '2.2.6'),
+      'line beside SCRAM names the first cause.', RX, '2.2.6'),
     bdRodMg: e('ROD MG',
       'Cuts power to the rod drive motor-generator sets, so every rod falls in. Arm, then confirm.',
       'SCRAM opens the reactor trip breakers; this trips the supply that feeds them. Use it when ' +
@@ -197,7 +197,7 @@
       'The flux instruments: source range, intermediate range, startup rate, ΔT and the 1/M plot.',
       'Three overlapping detector ranges cover twelve decades of neutron flux, because no single ' +
       'instrument can. Startup is a handoff up that chain — source range to intermediate range to ' +
-      'power range — and this card is where you watch it happen. Everything here reads an ' +
+      'power range — and this is where you watch it happen. Everything here reads an ' +
       'instrument, so a failed detector ' + (CARDS ? 'shows' : 'lies') + ' here first.', RX, '2.3'),
     ims176nions: e('Source Range',
       'The lowest flux range — counts per second, the only instrument that reads a shutdown core.',
@@ -206,7 +206,7 @@
       '1e-10 A (P-6) you BLOCK it on the TRIP BLOCKS panel, which also switches the detector off. ' +
       'It turns amber at 5e4 cps to say the block is due; miss it and it trips the reactor at 1e5 ' +
       'cps. Below 5e-11 A on the way down the block clears itself and the detector comes back on.', RX, '2.3.1'),
-    imro6qutiht: e('Source Range indication',
+    imro6qutiht: e('Source range',
       'Neutron counts per second — the shutdown-core flux instrument. Amber at the source-range to intermediate-range handoff.',
       'Logarithmic, 1 to 1e6 cps. Watch it double as rods come out: the doubling rate IS the ' +
       'approach to criticality, which is what the 1/M plot formalises. The number itself carries ' +
@@ -222,7 +222,7 @@
       'between those two: it comes on scale at the P-6 permissive, 1e-10 A, and the power range ' +
       'takes over at P-10, 8 % rated. The indication is green over exactly that span and grey ' +
       'outside it.', RX, '2.3.1'),
-    imro6rctcgm: e('Intermediate Range indication',
+    imro6rctcgm: e('Intermediate range',
       'Intermediate-range detector current in amps — 1e-11 to 2.5e-3, logarithmic.',
       'Reads amps, not percent: the scale is logarithmic because flux is. Its high-flux trip is one ' +
       'of the two blocked deliberately during a startup, since a normal ascent walks straight ' +
@@ -237,7 +237,7 @@
       'Startup rate is the operator\'s real-time reactivity feedback. Target 1 DPM or less on ' +
       'approach to criticality; the SUR HI alarm comes in at 1 DPM. No interlock stops the rods on ' +
       'startup rate.', RX, '2.3'),
-    imro6qsncb9: e('Startup Rate indication',
+    imro6qsncb9: e('Startup rate',
       'Startup rate in decades per minute — positive is rising power, negative falling.',
       'A 2-second lag sits between the core and this number, which is why a big held withdrawal is ' +
       'already too much by the time the meter shows it. Watch the trend, not the instant value. ' +
@@ -248,13 +248,13 @@
       'With flow constant, ΔT is proportional to core power — and unlike the flux instruments it ' +
       'measures the heat actually being removed. On natural circulation (Reactor Coolant Pumps (RCPs) stopped) it widens ' +
       'sharply, which is the tell that flow has fallen rather than that power has risen.', RX, '2.3'),
-    imro6qpci2d: e('ΔT Average indication',
+    imro6qpci2d: e('Core temperature rise',
       'Thot − Tcold across the core — the rise the coolant picks up on its way through.',
       'Runs 59.4 °F (33.0 °C) at full power on this plant, near zero when the reactor is shut down and the ' +
       'pumps are running. Both legs carry a 4-second instrument lag, so ΔT lags a load change.', RX, '2.3'),
     // (The REACTIVITY readout went 2026-08-04 and the PERIOD readout 2026-12-09, owner ruling "Remove
     // PERIOD (Recommended)": startup rate is the PWR's one rate indication; their entries went with them.)
-    imsgteavgid: e('Reactor Coolant Flow (RCP FLOW)',
+    imsgteavgid: e('Coolant flow',
       'Reactor Coolant System (RCS) loop flow, as a percentage of rated flow.',
       'Measured at an elbow tap in the loop, and it is the same channel the low-flow reactor trip ' +
       'acts on — so this is the gauge the protection is watching. It is not the same fact as the ' +
@@ -262,7 +262,7 @@
       'and flow does not fall to zero — it settles at a few percent on natural circulation, driven by ' +
       'the density difference between the hot and cold legs, which is enough to carry decay heat but ' +
       'nothing like enough for power operation.', RX, '2.3'),
-    imsgt6qmdgx: e('Pressurizer Spray Flow',
+    imsgt6qmdgx: e('Spray — flow',
       'Spray water actually reaching the pressurizer, as a percentage of maximum spray flow.',
       'Different from the spray demand in the box above it. While the Reactor Coolant Pump (RCP) runs, the ' +
       'water comes off the cold leg and this reads the demand. With the pump stopped the water comes from ' +
@@ -283,9 +283,9 @@
       'The pressure station: heaters, spray and the pressure setpoint they work toward.',
       'The pressurizer is the only place in the primary where steam and water coexist, and pressure ' +
       'is set by what happens there: heaters boil water to raise pressure, spray condenses steam to ' +
-      'lower it. Everything on this card is about holding the Reactor Coolant System (RCS) well above saturation so the ' +
+      'lower it. Everything here is about holding the Reactor Coolant System (RCS) well above saturation so the ' +
       'coolant stays liquid.', RX, '2.4'),
-    imro94kec8b: e('Pressurizer Heaters',
+    imro94kec8b: e('Heaters',
       'Electric heaters in the pressurizer water space — the way you RAISE primary pressure.',
       'AUTO runs them proportionally when pressure is below the setpoint band; MANUAL holds the ' +
       'percentage you type; OFF removes heater power. Heaters are how you restore subcooling after ' +
@@ -294,7 +294,7 @@
     imro969lnex: e('AUTO (heaters)',
       'Heaters follow the pressure controller toward the setpoint.',
       'The normal lineup at power. The controller modulates heater power against the pressure ' +
-      'setpoint box on this card, so raising that setpoint on a heatup makes the heaters pressurize ' +
+      'Pressure setting box, so raising that setpoint on a heatup makes the heaters pressurize ' +
       'the plant to the new target.', RX, '2.4.1'),
     imro96ei9hd: e('MANUAL (heaters)',
       'Heaters run at the percentage you set, ignoring pressure.',
@@ -305,11 +305,11 @@
       'No heater power.',
       'Pressure then drifts with ambient losses and whatever spray or relief is doing. On a cooldown ' +
       'this is the deliberate setting; at power it means pressure control is one-sided.', RX, '2.4.1'),
-    imro96mj15p: e('Heater power %',
+    imro96mj15p: e('Power by hand (heaters)',
       'Heater output demand, 0–100 %. Typing here takes the heaters to MANUAL.',
       'Under AUTO this box shows the controller\'s live demand, greyed, because it is an indication ' +
       'and not your command. Type a number and you take the heaters manual at that power.', RX, '2.4.1'),
-    imrsg8b7b9o: e('Pressure Setpoint',
+    imrsg8b7b9o: e('Pressure setting',
       'The primary pressure the AUTO heaters and spray drive toward.',
       'Normal operating pressure is 2235 psi (15.41 MPa). Raise the setpoint during a heatup ' +
       'and the heaters pressurize toward it; lower it on a cooldown and spray brings pressure down. ' +
@@ -321,14 +321,14 @@
       'setpoint under the span; once you dial the box, you are in the span and the floor applies.',
       RX, '2.4.4'),
 
-    imro8ymb0jw: e('Pressurizer Spray',
+    imro8ymb0jw: e('Spray',
       'Cooler water sprayed into the steam space — the way you LOWER primary pressure.',
       'AUTO sprays when pressure is above the setpoint band; MANUAL opens the valve to the percentage ' +
       'you set; OFF shuts it. The Reactor Coolant Pump (RCP) drives this water. With the pump stopped, ' +
-      'MANUAL sprays water from the charging pumps instead: the percentage is the share of the CHARGING ' +
+      'MANUAL sprays water from the charging pumps instead: the percentage is the share of the Charging ' +
       'flow, so it is weaker, and more charging makes it stronger. AUTO does not do this, as on a real ' +
       'plant. With no charging flow there is no spray. After the pump stops on a cooldown this box is ' +
-      'your pressure control: the heaters are off and the SET PZR PRESSURE box stops ' +
+      'your pressure control: the heaters are off and the Pressure setting box stops ' +
       'reaching at 1700 psi. A spray valve stuck open depressurizes continuously.', RX, '2.4.1'),
     imro8zestdm: e('AUTO (spray)',
       'Spray follows the pressure controller — opens above the setpoint band.',
@@ -343,10 +343,10 @@
       'Spray valve shut.',
       'The correct setting whenever you want pressure to rise, and the first thing to check if ' +
       'pressure is falling with no obvious leak.', RX, '2.4.1'),
-    imro929i738: e('Spray valve %',
+    imro929i738: e('Spray by hand',
       'Spray valve position demand, 0–100 %. Typing here takes spray to MANUAL.',
       'With the Reactor Coolant Pump (RCP) running, spray flow follows this number. With the pump stopped, ' +
-      'it is the share of the CHARGING flow sent to the spray instead of the cold leg.', RX, '2.4.1'),
+      'it is the share of the Charging flow sent to the spray instead of the cold leg.', RX, '2.4.1'),
 
     pressurizer: e('Pressurizer',
       'The steam bubble that sets primary pressure. Water below, steam above, heaters and spray inside.',
@@ -356,13 +356,13 @@
       'proxy and it can lie: during a loss-of-coolant accident (LOCA) a void in the hot leg pushes water INTO the pressurizer, so ' +
       'level rises while the plant is emptying. That is the Three Mile Island Unit 2 (TMI-2) trap. The water colour tracks live ' +
       'saturation temperature at Reactor Coolant System (RCS) pressure.' +
-      (CUTAWAY ? ' The drawing shows the real water level. PRESSURIZER LEVEL at the top is a gauge, and a gauge can be wrong.' : ''), RX, '2.4.2'),
+      (CUTAWAY ? ' The drawing shows the real water level. Pressurizer level in the top row is a gauge, and a gauge can be wrong.' : ''), RX, '2.4.2'),
     ims5gq44zgr: e('Pressurizer Temperature',
       'Saturation temperature at current Reactor Coolant System (RCS) pressure — how hot the pressurizer water is.',
       'Not a separate measurement: the pressurizer sits at saturation, so its temperature IS the ' +
       'saturation temperature of the pressure you are holding. It falls as the plant depressurizes ' +
       'and is the same source that colours the pressurizer water on the mimic.', RX, '2.4'),
-    ims5gprvl7n: e('Heater Power',
+    ims5gprvl7n: e('Heaters — power',
       'Live heater output as a percentage — what the heaters are actually doing.',
       'This is the indication half of the heater panel: under AUTO it shows the controller\'s demand, ' +
       'under MANUAL it shows your setting. Read it against pressure trend to see whether the heaters ' +
@@ -372,13 +372,13 @@
       'shed is undone with one button, and securing injection does not undo it.', RX, '2.4.1'),
 
     // ------------------------------------------------------------ relief valves
-    porv: e('PORV',
+    porv: e('Relief valve (PORV)',
       'Power-operated relief valve — the pressurizer\'s controlled steam vent.',
       'Opens automatically near 2335 psi (16.10 MPa) and reseats about 2320 psi (15.996 MPa), relieving primary pressure ' +
       'into the relief line. ' + (CUTAWAY
-        ? 'The drawing shows the real valve; the PORV status light beside it shows only what the valve was told to do. '
+        ? 'The drawing shows the real valve; the Relief valve reading shows only what the valve was told to do. '
         : 'The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV ' +
-      'status light beside it; neither shows the disc itself. ') + 'At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
+      'status reading; neither shows the disc itself. ') + 'At Three Mile Island Unit 2 (TMI-2) the light read closed while the valve stuck open ' +
       'for over two hours and drained the core. The tailpipe temperature is the direct tell; a pressure that will not recover corroborates it.', RX, '2.4.1'),
     bdSafetyValve: e('Pressurizer Safety Valves',
       'Spring-loaded code safeties on top of the pressurizer, the last relief. No switch: they lift on pressure alone.',
@@ -388,19 +388,19 @@
       'joins the PORV\'s, to the relief tank (the flow is modelled, not the tank\'s level). Shown open, with steam ' +
       'in the line, while they lift and for 20 s after the last lift, so a valve chattering on a water-solid ' +
       'pressurizer reads as lifting, not as a blinking lamp.', RX, '2.4.2'),
-    bdSafetyStatus: e('Pressurizer Safety Valve Status',
+    bdSafetyStatus: e('Safety valves',
       'SHUT, or OPEN while the code safeties are lifting.',
       'Reads the valves themselves, not a command: they have none. OPEN means primary pressure reached ' +
       '2500 psi (17.24 MPa) and coolant is going to the relief tank. It holds OPEN for 20 s past the last lift. ' +
       'On a healthy plant, a reactor trip or a turbine trip it stays SHUT; the power-operated relief valve (PORV) ' +
       'and the high-pressure trip act first.', RX, '2.4.2'),
-    ims2jf7fv7m: e('Power-Operated Relief Valve (PORV) Status',
+    ims2jf7fv7m: e('Relief valve — state of the Power-Operated Relief Valve (PORV)',
       'The PORV position light — it shows the COMMANDED position, not the disc.',
       'It reports what the valve was told to do, not what the disc did. A valve that fails to reseat ' +
       'leaves this reading CLOSED while steam keeps leaving the plant — so read it against what the ' +
       'plant is doing: pressure that will not come back up, and the tailpipe temperature next to it ' +
       'climbing. Indications and protection read instruments, not truth (HR1).', TMI, '7.1.3'),
-    imrsgch20pv: e('Power-Operated Relief Valve (PORV) Tailpipe Temperature',
+    imrsgch20pv: e('Relief pipe — temperature after the Power-Operated Relief Valve (PORV)',
       'Discharge-line temperature downstream of the PORV — the tell that the valve is passing.',
       /* 120 °F, NOT 180 (#670 Phase 3). Measured on the shipped plant at 100 % power with the
        * valve seated: 122 °F. The 180 °F was the retired engine's baseline and it reached the
@@ -409,7 +409,7 @@
       'A seated valve leaves the tailpipe at a leaky-seat baseline around 120 °F (48.9 °C); a passing ' +
       'valve drives it up, amber as it climbs and pegged at 482 °F (250 °C) within a minute if it stays open. The Three Mile Island Unit 2 (TMI-2) crew had this reading and ' +
       'read it as normal residual heat. Compare it against the PORV light, never in isolation.', TMI, '7.1.3'),
-    imrppb3kuav: e('Power-Operated Relief Valve (PORV) Block Valve',
+    imrppb3kuav: e('Block valve — ahead of the Power-Operated Relief Valve (PORV)',
       'Motor-operated isolation valve upstream of the PORV. Normally open.',
       'The recovery action when the PORV will not reseat: closing this stops all flow through the ' +
       'relief line even with the PORV stuck open. Closing it also removes the relief path, so ' +
@@ -420,14 +420,14 @@
        * shell's handleCommand instrumented: ten clicks on the symbol emit ten commands,
        * close/open/close/open — `comp_valve_vertical`'s hit circle is a plain toggle. */
       'One click shuts it; a second click opens it again.', RX, '2.4.1'),
-    imrsi2svtgn: e('Pressurizer Relief Tank',
+    imrsi2svtgn: e('Relief tank',
       'Where the PORV (power-operated relief valve) and the code safety valves discharge. Steam is condensed under water inside it.',
       'The number under it is the tank pressure above containment, about 3 psig (0.02 MPa) normally. It climbs while a relief valve passes ' +
       'and holds after the valve shuts. A cooling spray starts by itself when the tank water reaches 200 °F (93.3 °C), ' +
       'the PRT HI TEMP alarm, and stops at 120 °F (48.9 °C); it needs AC power and cannot keep up with a relief valve ' +
       'that keeps lifting. At 100 psig (0.69 MPa) the rupture disc blows, the tank ' +
       'opens to containment and the reading falls to about 1 psig while containment pressure rises.', RX, '2.4'),
-    bdPrtPress: e('Relief Tank Pressure',
+    bdPrtPress: e('Relief tank — pressure',
       'The pressurizer relief tank pressure, measured above containment pressure.',
       'About 3 psig (0.02 MPa) normally. A steady climb means a relief valve is still passing, even with its lamp shut. ' +
       'At 100 psig (0.69 MPa) the rupture disc blows and the reading falls to about 0.1 psig on a stuck PORV (power-operated relief valve) while relief continues. In a break that pressurizes containment it goes negative and pegs at -15 psig (-0.10 MPa), because the sealed tank is below the building. There is no alarm on it.', RX, '2.4'),
@@ -446,7 +446,7 @@
       'in water, white bubbles that grow and join as the water boils away, soft curling wisps in steam. With little flow the steam lies ' +
       'along the top of the level pipes. Decay heat ' +
       'continues after a trip — a shut-down reactor still needs a heat sink.', RX, '2.3'),
-    imrzl4b7g9m: e('Reactor Power',
+    imrzl4b7g9m: e('Reactor power',
       'Neutron power as a percentage of rated — the power-range instrument.',
       'The scale and the coloured bands follow WHICH POWER TRIP IS ARMED. Through a startup the ' +
       'power-range LOW SETPOINT trip sits at 25 %, so the meter reads to 27 % and shows green to ' +
@@ -456,32 +456,32 @@
       '25 % band comes back the moment power falls under P-10 again, because the block reinstates ' +
       'itself down there. It measures FLUX, which leads thermal power — after a trip flux ' +
       'collapses while decay heat does not.', RX, '2.3'),
-    imrobpq4a70: e('Reactor Coolant Pump',
+    imrobpq4a70: e('Reactor coolant pump',
       'The RCP — forced primary flow. One representative pump on this plant.',
       'Running, it circulates coolant through the core and steam generator and provides the driving ' +
       'head for pressurizer spray. Stopped, the plant falls back to natural circulation: flow drops, ' +
       'ΔT widens, and spray stops working. At power a loss of flow is an immediate trip condition. ' +
       'White bubbles in the wheel mean the water at its inlet is close to boiling (cavitation): a few at first, more as it gets worse. A pump full of steam shows none, but it still shakes. The casing shows how much of the coolant in it is steam: ' +
       'pale pockets among the water while it flows, steam above a flat water surface when it hardly does.', RX, '2.6'),
-    imrsjyqoq6t: e('RCP Control',
+    imrsjyqoq6t: e('Reactor coolant pump — keys',
       'Start and stop the reactor coolant pump.',
       'ON starts the pump and clears an RCP trip failure; OFF secures it. Starting the RCPs is the ' +
       'first step of the Mode 5→3 heatup — pump heat alone will warm the plant. Do not stop them at ' +
       'power except under an emergency procedure.', RX, '2.6'),
-    imrsjy1m9g: e('ON (RCP)',
+    imrsjy1m9g: e('ON (reactor coolant pump)',
       'Starts the reactor coolant pump.',
       'Also clears a previously injected RCP trip. Blocked while the station is blacked out — the ' +
       'pump needs AC power, which is exactly what a station blackout removes.', RX, '2.6'),
-    imrsjy59pnu: e('OFF (RCP)',
+    imrsjy59pnu: e('OFF (reactor coolant pump)',
       'Stops the reactor coolant pump.',
       'Deliberate on a cooldown (it decouples the steam generator once Residual Heat Removal (RHR) is carrying the plant), ' +
       'catastrophic at power. Expect flow to coast down, ΔT to widen, and spray to stop working.', RX, '2.6'),
-    imrr4fnxhlc: e('T-hot',
+    imrr4fnxhlc: e('Hot leg temperature (T-hot)',
       'Hot-leg temperature — coolant leaving the core.',
       'The hotter half of the pair that makes Tavg and ΔT. It is the temperature closest to ' +
       'saturation, so it is the leg that flashes first when pressure falls — which is why subcooling ' +
       'margin is computed against it.', RX, '2.3'),
-    imrr4g29a7c: e('T-cold',
+    imrr4g29a7c: e('Cold leg temperature (T-cold)',
       'Cold-leg temperature — coolant returning from the steam generator.',
       'Set by how much heat the secondary side is removing. On a load increase T-cold falls first, ' +
       'and the reactor answers through moderator feedback before you touch a rod.', RX, '2.3'),
@@ -513,7 +513,7 @@
 
     // ------------------------------------------------------------------- CVCS
     ims3l6k3mb0: e('Chemical and Volume Control System (CVCS) and Safety Injection Panel',
-      'The four cards that own primary inventory: Residual Heat Removal (RHR), Emergency Core Cooling System (ECCS), charging and letdown.',
+      'The four systems that hold primary inventory: Residual Heat Removal (RHR), Emergency Core Cooling System (ECCS), charging and letdown.',
       'Inventory is a balance — charging in, letdown out, with ECCS and RHR as the emergency and ' +
       'shutdown-cooling paths on the same train. Grouped here because in practice you operate them ' +
       'against each other: what one adds, another removes.', RX, '2.5'),
@@ -547,7 +547,7 @@
     imrqp87ueqb: e('Charging Pump',
       'The positive-displacement pump that injects make-up into the primary.',
       'Drawn from the volume control tank, cold. Its art follows the pump\'s run state — the controls ' +
-      'live on the CHARGING card rather than on the pump itself.', RX, '2.5.1'),
+      'are under Charging on the Inventory tab.', RX, '2.5.1'),
     ims3x01kvp4: e('Charging Pump Suction',
       'Where the charging pump takes suction — the volume control tank and the Emergency Core Cooling System (ECCS) cross-tie.',
       'The cross-tie is why the Chemical and Volume Control System (CVCS) and safety-injection trains appear on the same panel: they share ' +
@@ -557,7 +557,7 @@
       'The letdown orifices — coolant OUT of the primary. Lowers inventory and pressurizer level.',
       'Two buttons: OPEN puts letdown in service, SHUT takes it out. Flow is pressure-driven, not a ' +
       'throttled setpoint, so it tails off as Reactor Coolant System (RCS) pressure falls during a cooldown. ' +
-      'OPEN with the charging pump off walks level down about 2 % a minute. The status word at the bottom of the card reads NORMAL while letdown is ' +
+      'OPEN with the charging pump off walks level down about 2 % a minute. The word beside Letdown reads NORMAL while letdown is ' +
       'flowing, SHUT when it is not, and ISOLATED when the automatic low-level cut has shut it for you.',
       RX, '2.5.4'),
     imrmtin8wm3: e('SHUT (letdown)',
@@ -593,12 +593,12 @@
       'channel out of automatic.', RX, '2.5.5'),
     imrpq29jo7t: e('Boron target',
       'Target Reactor Coolant System (RCS) boron concentration in ppm. Type it and press Enter: the batch dose starts.',
-      'This is what you ASKED for, not what is in the water — the measurement is the CHEM reading ' +
-      'below it, which tracks the loop continuously. Watch the two converge as a dose runs: the ' +
-      'target stands still and CHEM walks toward it. A real control room has no continuous boron ' +
+      'This is what you ASKED for, not what is in the water — the measurement is Boron on the diagram, ' +
+      'which tracks the loop continuously. Watch the two converge as a dose runs: the ' +
+      'target stands still and Boron moves toward it. A real control room has no continuous boron ' +
       'display at all, so this pairing is a teaching departure from the real board, recorded in ' +
       'Simulator Physics and Simplifications.', RX, '2.5.5'),
-    ims3wy5oym4: e('Boron Status',
+    ims3wy5oym4: e('Boron target — status',
       'Whether a dose is running: BORATING, DILUTING, MIXING or HOLD, with the ppm remaining.',
       'The arrow figure counts down the metered ppm still to deliver. It pauses if the charging pump ' +
       'stops and resumes when it restarts — a dose is a delivery, not a timer. MIXING means the ' +
@@ -608,7 +608,7 @@
     /* The SAMPLE button's entry went with the button itself (#698, 2026-09-11) — see
      * DOC_REMOVE in pwr_board_wiring.js. It is deleted rather than left: `run_inspect`
      * reads DOC_REMOVE and fails an entry with no live item behind it. */
-    ims2jva1ff5: e('CHEM (boron)',
+    ims2jva1ff5: e('Boron in the coolant',
       'Measured boron concentration in the loop, in ppm — live and continuous.',
       'This is the number the dose controller works from, shown to you as well. It lags the loop ' +
       'by about a minute of sensing time, so through a steady dilution it trails the true ' +
@@ -618,18 +618,18 @@
       'the reading deliberately, and Simulator Physics and Simplifications records why.', RX, '2.5.5'),
 
     // ---------------------------------------------------------- ECCS / SIT / RHR
-    imrzpfd4qox: e('Emergency Core Cooling System (ECCS) Control',
+    imrzpfd4qox: e('Safety injection — Emergency Core Cooling System (ECCS)',
       'Starts, stops or arms emergency core cooling — high and low pressure injection on one train.',
       'START and STOP are manual operation; AUTO arms the system to actuate on its own when primary ' +
       'pressure falls to about 1799 psi (12.4 MPa). Manual action takes the system out of AUTO — press AUTO to ' +
       're-arm. The pump delivers a high-head trickle at operating pressure and real volume once the ' +
       'plant is below about 653 psi (4.5 MPa).', RX, '2.7.1'),
-    imrldymb837: e('START (Emergency Core Cooling System (ECCS))',
+    imrldymb837: e('START (safety injection, Emergency Core Cooling System (ECCS))',
       'Starts emergency injection by hand.',
       'Takes the system to MANUAL, which disarms the automatic actuation until you press AUTO again. ' +
       'On a small-break loss-of-coolant accident (LOCA) do not throttle injection just because pressurizer level is rising — ' +
       'check subcooling.', RX, '2.7.1'),
-    imrldz0wqds: e('STOP (Emergency Core Cooling System (ECCS))',
+    imrldz0wqds: e('STOP (safety injection, Emergency Core Cooling System (ECCS))',
       'Stops emergency injection by hand.',
       'Also takes the system to MANUAL. Stopping injection with subcooling eroding is the Three Mile Island Unit 2 (TMI-2) error ' +
       /* §3.2, NOT §5.5 (#670 Phase 3). Phase 2 rewrote Manuals/08 against PWR2 and renumbered it;
@@ -638,18 +638,18 @@
        * this card describes. Found by the verification pass, not by the gate — the gate DID say
        * so, and nothing read it. */
       'in one button — the crew throttled injection on a rising level while the core was uncovering.', TMI, '7.1.2'),
-    imrle1mc0lk: e('AUTO (Emergency Core Cooling System (ECCS))',
+    imrle1mc0lk: e('AUTO (safety injection, Emergency Core Cooling System (ECCS))',
       'Puts the injection pumps in AUTO: a safety injection signal starts them.',
       'START and STOP take the pumps to MAN, where a signal leaves them as you set them. AUTO is the normal lineup. ' +
       'It flashes orange while safety injection is actuated. After a reset no signal can start the pumps until the ' +
-      'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.', RX, '2.7.1'),
+      'reactor trip is reset: then the button turns yellow and reads RESET TRIP, and the word beside Safety injection reads NO AUTO.', RX, '2.7.1'),
     ims3vqox0fc: e('Refueling Water Storage Tank',
       'This tank holds the cold borated water that the emergency core cooling pump sends into the reactor.',
-      'The readings on the tank belong to the Emergency Core Cooling System (ECCS), whose pump is drawn above it: injection flow, pump discharge pressure and MODE. The simulator does not calculate a level for this ' +
-      'tank, so none is drawn. One pump serves two suctions on this plant, so MODE is the readout that tells you what it is ' +
+      'The readings on the tank belong to the Emergency Core Cooling System (ECCS), whose pump is drawn beside it: injection flow, pump pressure and the word beside Safety injection. The simulator does not calculate a level for this ' +
+      'tank, so none is drawn. One pump serves two suctions on this plant, so that word is what tells you what it is ' +
       'doing: High Pressure Injection (HPI)/Low Pressure Injection (LPI) on the injection alignment, Residual Heat Removal (RHR) when the hot-leg suction valve is open, OFF ' +
       'when it is neither.', RX, '2.7.1'),
-    ims3w1cb6jc: e('INJ FLOW — Emergency Core Cooling System (ECCS) injection flow',
+    ims3w1cb6jc: e('Injection — flow from the Emergency Core Cooling System (ECCS)',
       'Emergency injection flow — a trickle at operating pressure, real volume once the plant is down.',
       'Not zero at operating pressure, which surprises people: the high-head segment still passes ' +
       'about 1.7 % of rated against 2235 psi (15.41 MPa), because its shutoff head is ' +
@@ -659,46 +659,46 @@
       'THROUGHOUT A SHUTDOWN COOLDOWN, BY DESIGN: this is the INJECTION gauge, a cooldown injects ' +
       'nothing, and the same pumps are meanwhile circulating the plant in their Residual Heat Removal ' +
       '(RHR) lineup, which a real board indicates separately and this one does not indicate at all. ' +
-      'The MODE word beside this number is the cue — it reads RHR when that is what the train is ' +
+      'The word beside Safety injection is the cue — it reads RHR when that is what the train is ' +
       'doing.', RX, '2.7.1'),
-    ims3w1lj7n6: e('Emergency Core Cooling System (ECCS) Discharge Pressure',
+    ims3w1lj7n6: e('Safety injection pump — outlet pressure, Emergency Core Cooling System (ECCS)',
       'Injection pump discharge pressure — the pump\'s head, not the plant\'s.',
       'A running pump against a closed system sits at its shutoff head. Discharge high with flow at ' +
       'zero means the pump is healthy and the plant is simply at higher pressure than it can inject ' +
       'against.', RX, '2.7.1'),
-    ims3w61jjbi: e('Emergency Core Cooling System (ECCS) Mode',
+    ims3w61jjbi: e('Safety injection — State, Emergency Core Cooling System (ECCS)',
       'Which alignment the shared injection train is in: HPI, LPI, RHR or OFF.',
       'The single most useful Emergency Core Cooling System (ECCS) readout on this plant, because one ' +
       'pump serves both the injection and the shutdown-cooling suctions. High Pressure Injection (HPI) ' +
       'and Low Pressure Injection (LPI) are the two injection alignments; Residual Heat Removal (RHR) ' +
       'here means the hot-leg suction valve is open and the system is carrying decay heat, not ' +
       'injecting.', RX, '2.7.3'),
-    imrobnzlha1: e('Emergency Core Cooling System (ECCS) Pump',
+    imrobnzlha1: e('Safety injection pump — Emergency Core Cooling System (ECCS)',
       'The emergency injection pump — drawn from the refuelling water storage tank, cold.',
       'A dedicated train, not the charging pump doing double duty, which is why ECCS and charging read ' +
-      'on different flow scales. Its controls are on the ECCS card; the art follows delivery.', RX, '2.7.1'),
+      'on different flow scales. Its controls are under Safety injection on the Inventory tab; the art follows delivery.', RX, '2.7.1'),
 
-    imrppx5n1ay: e('Accumulators (SIT)',
+    imrppx5n1ay: e('Accumulator',
       'Passive safety injection tanks — nitrogen-pressurized borated water. No pump, no command.',
       'They inject on their own when cold-leg pressure falls below the check-valve setpoint, and stop ' +
       'when they empty. Nothing on this panel starts them; the only operator action is the isolation ' +
       'valve. The water is cold and heavily borated, so a discharge cools Tavg as well as refilling ' +
       'the plant.', RX, '2.7.2'),
-    imrppyp0wfo: e('Accumulator N₂ Pressure',
+    imrppyp0wfo: e('Accumulator — nitrogen pressure',
       'Cover-gas pressure in the accumulators — the driving head for passive injection.',
       'It falls as the tanks empty, because the nitrogen expands into the space the water leaves. ' +
       'It is an absolute pressure, like every pressure on this board (about 665 psi when full). ' +
       'A dash means the save predates the field rather than a pressure of zero.', RX, '2.7.2'),
-    imrppztrng1: e('Accumulator Status',
+    imrppztrng1: e('Accumulator — State',
       'ARMED, INJECTING or ISOLATED.',
       'ARMED is the normal standing state — lined up and waiting on pressure. ISOLATED means the ' +
       'discharge valve is shut and they cannot inject at any pressure, which is the correct lineup ' +
       'before a planned depressurization below the check-valve setpoint.', RX, '2.7.2'),
-    imrpq0n2ujv: e('Accumulator Fill',
+    imrpq0n2ujv: e('Accumulator — Water left',
       'How much borated water is left in the tanks, as a percentage.',
       'A finite resource: once discharged they do not refill during the event. Watching this fall is ' +
       'watching a passive system spend itself.', RX, '2.7.2'),
-    imrppxt2aqd: e('Accumulator Isolation Valve',
+    imrppxt2aqd: e('Accumulator valve',
       'Motor-operated valve in series with the accumulator check valves. Normally open.',
       'Shut it before deliberately depressurizing below the check-valve setpoint on a normal cooldown, ' +
       'or the tanks will dump into a plant that does not need them. A shut valve blocks discharge at ' +
@@ -725,7 +725,7 @@
       'the valve will not open above 440 psi (3.03 MPa), and force-closes only if pressure comes back ' +
       'up past 600 psi (4.14 MPa) — the low-pressure piping cannot take Reactor Coolant System (RCS) pressure. The gap between ' +
       'them is deliberate, so the valve does not chatter on a plant hunting around one number.', RX, '2.7.3'),
-    ims3wg27iif: e('ALIGN (Residual Heat Removal (RHR))',
+    ims3wg27iif: e('ALIGN (cooldown system, Residual Heat Removal (RHR))',
       'Opens the RHR hot-leg suction valve — puts the plant on shutdown cooling.',
       /* 440 psi, not 400 — see the RHR card's entry above (#701). */
       'Refused above the 440 psi (3.03 MPa) interlock; ' + (CARDS ? 'the button does not light.' : 'the button visibly fails to latch rather than lying about ' +
@@ -733,24 +733,24 @@
       'Shutdown and holds it there. NOTHING ALIGNS RHR FOR YOU — placing shutdown cooling in service ' +
       'is an operator evolution, and on a real plant a deliberate, throttled one: set the heat-exchanger ' +
       'flow split low BEFORE you open this, or you shock the plant with a cooldown rate far past the limit.', RX, '2.7.3'),
-    ims3xfeye1q: e('ISOLATE (Residual Heat Removal (RHR))',
+    ims3xfeye1q: e('ISOLATE (cooldown system, Residual Heat Removal (RHR))',
       'Shuts the RHR suction valve — takes the train off shutdown cooling.',
       'Necessary before repressurizing: the interlock will force the valve shut anyway once you pass ' +
       '600 psi (4.14 MPa), but doing it deliberately is how a heatup starts.', RUN, '5.2'),
-    ims3xu86zm5: e('HX SPLIT — Residual Heat Removal (RHR) heat-exchanger split',
-      'How much RHR flow goes through the heat exchanger rather than the bypass — the cooldown RATE knob.',
+    ims3xu86zm5: e('Cooler flow — Residual Heat Removal (RHR) heat-exchanger split',
+      'How much RHR flow goes through the heat exchanger rather than the bypass — it sets how fast the plant cools.',
       'This sets cooling rate without disturbing inventory: heat removed scales straight off this number, ' +
       'so it is a rate lever with a percent sign on it, not a valve position. Type a figure here and read ' +
-      'the consequence on COOLDOWN RATE beside it — that pairing is what the box is for. Walk it up ' +
+      'the consequence on Cooldown rate — that pairing is what the box is for. Walk it up ' +
       'slowly: full heat-exchanger flow on a hot plant overshoots the 100 °F/h (55.6 °C/h) cooldown limit ' +
       'long before you notice.', RX, '2.7.3'),
     /* The readout that closes the loop on the box above (#700). Its numbers are the plant's own
      * constants (the alarm setpoint) and a measured noise floor, NOT copied from the retired
      * engine — `run_inspect` does not gate the figures in this copy, so they are measured here
      * and the measurement is in the commit. */
-    bdRhrCooldownRate: e('COOLDOWN RATE',
+    bdRhrCooldownRate: e('Cooldown rate',
       'How fast average coolant temperature is actually moving, in degrees per hour. Negative is cooling.',
-      'This is the consequence of the HX SPLIT box beside it, and it is the same signal the cooldown and ' +
+      'This is the consequence of the Cooler flow box, and it is the same signal the cooldown and ' +
       'heatup alarms watch — they annunciate at 100 °F/hr in either direction, and the working limit you ' +
       'are taught to hold is 90 °F/hr. It is a measured trend, not a calculation: it differentiates ' +
       'indicated average coolant temperature and damps the result, so it lags a change by the better part ' +
@@ -762,7 +762,7 @@
       'Where primary heat becomes steam — the plant\'s heat sink and the boundary between the loops.',
       /* First, so a 1366x768 screen shows it without a scroll. MEASURED 2026-12-25, trip from full power:
        * 33.7 points at 23 s (36.6 with the cutaway), over 10 points for 105 s. */
-      'For about two minutes after a trip from full power, STEAM GENERATOR LEVEL reads up to about 35 points below the water drawn here. ' +
+      'For about two minutes after a trip from full power, Steam gen. level reads up to about 35 points below the water drawn here. ' +
       'Primary water flows through the U-tubes; secondary water boils around them. The tube boundary ' +
       'is what keeps the two sides separate, and a tube rupture is what breaches it. If the primary boils, the tubes and the bowl under ' +
       'them show it: white bubbles while it flows, steam over standing water when it hardly does. Level, pressure ' +
@@ -773,22 +773,22 @@
       'generator) and falls when demand exceeds boiling. Its saturation temperature sets how much heat ' +
       'the primary can dump into it.', ST, '3.1'),
     bdSgPress: e('Steam Generator (SG) Pressure',
-      'Pressure of the steam in the generator, the same reading as SG PRESS on the STEAM DUMP card.',
+      'Pressure of the steam in the generator, the same reading as Pressure under Steam dump.',
       'About 825 psi (5.69 MPa) at full power. The temperature above it is the boiling point at this pressure, so ' +
       'the two always move together.', ST, '3.1'),
-    ims31ngjkf8: e('Steam Flow',
+    ims31ngjkf8: e('Steam flow',
       'Total main-steam-line flow, on the same scale as feed flow — everything leaving the generator.',
       'Turbine plus steam dump plus any lifted safety, not turbine flow alone. Through a turbine trip ' +
       'the governor shuts and the dump opens, and this number barely moves — which is exactly why feed ' +
       'must follow it rather than the governor.', ST, '3.1'),
 
-    imrqxsodu5j: e('Steam Generator Feed',
+    imrqxsodu5j: e('Main feed',
       'Main feedwater control — AUTO is the three-element controller, MAN is a fixed pump speed.',
       'AUTO regulates level on three inputs: level, steam flow and feed flow. MAN holds the speed you ' +
       'set, with no level feedback at all, which is safe only while you keep feed matched to steam. ' +
       'There is no speed that is safe at every power — matching flow is about 1000 gpm (227 m³/h) at full load ' +
       'and 50 gpm (11 m³/h) at 6 %.', ST, '3.1'),
-    ims89lnqmip: e('Steam Generator (SG) FEED status',
+    ims89lnqmip: e('Main feed — status',
       'What the feedwater controller is doing: HOLDING, NO FLOW, SAT HI/LO, ISOLATED, MANUAL or OFF.',
       'The AUTO and MAN lamps tell you WHICH mode the controller is in; this tells you whether it is ' +
       'actually regulating. HOLDING (green) is the only state where level is being looked after for ' +
@@ -799,7 +799,7 @@
       'trap: the lamp still reads AUTO, but the pump is against a stop with no authority left to ' +
       'correct with, so level keeps going the way it is already going. Hover any feed control for ' +
       'the full sentence.', RX, '2.1'),
-    bdSealInjection: e('Seal injection',
+    bdSealInjection: e('Seal water',
       'Water the charging pump is forcing into the reactor coolant pump seals, which enters the primary.',
       'About 5 gpm (0.32 kg/s) per pump (5 gpm on this one-pump plant) flows whenever the charging pump ' +
       'is powered and the chemical and volume control system is not isolated, whatever the charging demand box above says: the box is ' +
@@ -808,9 +808,9 @@
       'the case to watch, because seal injection is what keeps hot coolant out of the seals.',
       RX, '2.3'),
     bdSealInjectionLabel: e('Seal injection caption',
-      'The label for the seal injection reading beside it.',
-      'See the SEAL INJ reading: the flow actually entering the reactor coolant pump seals, as opposed ' +
-      'to the charging demand you typed above it.', RX, '2.3'),
+      'The label for the Seal water reading.',
+      'See Seal water: the flow actually entering the reactor coolant pump seals, as opposed ' +
+      'to the charging demand you typed.', RX, '2.3'),
     bdLetdownStatus: e('Letdown status',
       'Whether letdown is flowing: NORMAL, SHUT, or ISOLATED by the automatic low-level cut.',
       'NORMAL (green) means coolant is leaving the primary through the letdown path — which is not ' +
@@ -825,7 +825,7 @@
     // redundant against the IN-OUT lamps. This file is a THIRD independent copy of the
     // board's meaning — an orphan entry here describes an item nobody can click, which is
     // the rot `run_inspect` exists to catch, so it goes out with the item.)
-    bdTrefDev: e('Tavg minus Tref (ΔREF)',
+    bdTrefDev: e('ΔREF — coolant temperature minus target',
       'How far average coolant temperature (Tavg) sits above (+) or below (−) its programmed value for this load (Tref).',
       'The plant has a temperature PROGRAM: the reference (Tref) slides from 547 °F with no load to ' +
       '580 °F at full load, set by turbine load. You move the rods to bring Tavg back to Tref, and the ' +
@@ -834,7 +834,7 @@
       'load cut, for example, Tavg stays about 10 °F above Tref until you insert rods or borate. ' +
       'It turns amber more than about 1.4 °F off program, the band an operator holds Tavg inside. ' +
       'Tavg is the indicated value, so a failed Tavg transmitter moves this number with it.', RX, '2.2.3'),
-    bdDtMargin: e('Core ΔT margin',
+    bdDtMargin: e('Margin to trip',
       'Loop ΔT left before the nearer of the two core-protection trips, and which trip. MGN means margin: distance to the trip, not ΔT.',
       'The reactor has two trips computed from the temperature RISE across the core rather than from ' +
       'any single reading: Overtemperature ΔT (OTΔT) protects against departure from nucleate boiling, Overpower ΔT (OPΔT) against ' +
@@ -869,37 +869,37 @@
       'Re-opens main feedwater after an automatic isolation. Lit while feed is isolated.',
       'Three signals isolate main feed automatically: a reactor trip with Tavg low, steam generator ' +
       'level high, and safety injection. Any of them latches the isolation, and Auxiliary Feedwater (AFW) becomes the only ' +
-      'feed path — the SG FEED corner reads ISOLATED. This button is the operator\'s way back, and it ' +
+      'feed path — Main feed reads ISOLATED. This button is the operator\'s way back, and it ' +
       'is REFUSED while the signal that closed the valves is still present; the plant will tell you ' +
       'so. After a trip, that usually means resetting the reactor protection system first, which is ' +
       'what clears the trip half of the low-Tavg signal. Restoring full feed into a generator that ' +
       'is already recovering will overfill it and isolate you again at 90 % level.', ST, '3.1'),
-    imro8xhy2me: e('Steam Generator (SG) Feed Rate setpoint',
+    imro8xhy2me: e('Feed by hand',
       'MANUAL: commanded feed pump speed. AUTO: measured feed flow. 0–1200 gpm (0–273 m³/h). Typing takes feed to MANUAL.',
       'The scale is pump speed expressed as flow: 1200 gpm (273 m³/h) is 120 % speed. Arrows step by 20 gpm (4.5 m³/h). ' +
-      'Compare your setting against the STEAM FLOW indication above — matching them is what stops ' +
+      'Compare your setting against the Steam flow reading — matching them is what stops ' +
       'level moving. In MANUAL this number is a DEMAND, not a measurement: when it goes amber, the plant is ' +
-      'delivering none of it (dead feed train — the FEED FLOW readout below has the truth). ' +
-      'In AUTO the controller sets the demand and the box shows the measured FEED FLOW instead; a dead ' +
-      'feed train reads near 0 gpm there, still in amber, and the SG FEED corner reads NO FLOW.', ST, '3.1'),
-    imrsgkz4lq0: e('Feed Flow',
+      'delivering none of it (dead feed train — the Feed flow reading has the truth). ' +
+      'In AUTO the controller sets the demand and the box shows the measured Feed flow instead; a dead ' +
+      'feed train reads near 0 gpm there, still in amber, and Main feed reads NO FLOW.', ST, '3.1'),
+    imrsgkz4lq0: e('Feed flow',
       'MEASURED feedwater flow — what is actually reaching the generator.',
       'Not pump demand. Through a feed pump trip the demand stays where you left it while this falls ' +
-      'to zero, and that divergence is the point of having both numbers on the card.', ST, '3.1'),
-    ims3wm0d0bu: e('Steam Flow',
+      'to zero, and that divergence is the point of having both numbers.', ST, '3.1'),
+    ims3wm0d0bu: e('Steam flow',
       'Total steam leaving the generator, on the same scale as feed flow.',
-      'Deliberately stacked above FEED FLOW so matching them in MANUAL is a visual comparison rather ' +
+      'Shown with Feed flow so matching them in MANUAL is a visual comparison rather ' +
       'than arithmetic. Feed below steam means level is falling, whatever level currently reads.', ST, '3.1'),
     imrobph7xrq: e('Feed Pump',
       'The main feedwater pump — secondary-side water back into the generator.',
-      'Its speed is what the Steam Generator (SG) FEED card commands, and its discharge temperature tracks load because ' +
+      'Its speed is what the Main feed keys command, and its discharge temperature tracks load because ' +
       'the feedwater heater train is warmed by turbine extraction steam.', ST, '3.1'),
     ims31q71cmu: e('Feedwater Junction',
       'Where main feed and auxiliary feed join on the way to the generator.',
       'Two separate trains, one line into the generator. The Auxiliary Feedwater (AFW) branch animates only when AFW is ' +
       'actually delivering — pumps running behind a shut block valve deliver nothing.', ST, '3.2'),
 
-    imrmssto6d: e('Auxiliary Feedwater',
+    imrmssto6d: e('Auxiliary feed — Auxiliary Feedwater (AFW)',
       'The emergency feed path — starts, stops or arms AFW to the steam generator.',
       'AFW is the heat sink of last resort after main feed is lost. The pumps start by themselves on low-low SG ' +
       'level (17 % of narrow range) while AUTO is lit; STOP stops them and turns that start off. It delivers far less than main ' +
@@ -911,50 +911,50 @@
      * ruling) — their entries go with them. `run_inspect` fails on an entry whose item is not
      * on the board, which is what caught these: a Scanner description for a control nobody can
      * point at is copy that can never be read. */
-    imrmssoa137: e('STOP (Auxiliary Feedwater (AFW))',
-      'Stops BOTH auxiliary feed pumps and turns off their automatic start. The card reads SECURED.',
+    imrmssoa137: e('STOP (auxiliary feed, Auxiliary Feedwater (AFW))',
+      'Stops BOTH auxiliary feed pumps and turns off their automatic start. State reads SECURED.',
       'While STOP is lit nothing starts the pumps: not low-low steam generator level, not a safety ' +
       'injection, not a loss of main feed or of offsite power. In Modes 1 to 3 the button is red, because ' +
       'the plant needs that start; in Modes 4 and 5 it is white, because residual heat removal carries ' +
       'the heat. It works the turbine-driven pump as well as the motor-driven one. If a safety injection is standing, it will refuse and say so: an SI ' +
       'signal is itself an aux feed start, so secure the injection first.', ST, '3.2'),
-    imrmssr9ihq: e('AUTO (Auxiliary Feedwater (AFW))',
+    imrmssr9ihq: e('AUTO (auxiliary feed, Auxiliary Feedwater (AFW))',
       'Lets the aux feed pumps start by themselves. Lit whenever that start is on.',
       'The pumps then start on low-low steam generator level, a safety injection, loss of main feed ' +
       'above 5 % power, loss of offsite power, or a reactor trip with low Tavg. With main feed in service a ' +
       'press starts nothing, and a pump you started goes back to STANDBY. With main feed off, a press ' +
       'also starts the motor-driven pump, as in Hot Standby: its level hold lets water in only while ' +
       'steam generator level is below 38 %.', ST, '3.2'),
-    ims2k81zwi8: e('Auxiliary Feedwater (AFW) Pumps',
+    ims2k81zwi8: e('Auxiliary feed pumps — Auxiliary Feedwater (AFW)',
       'These two pumps feed the steam generator when main feedwater is lost. A motor drives the left one and a turbine the right one.',
       'Each wheel turns only when the shaft of its own pump turns. With no electrical power, only the turbine-driven pump can ' +
       'run, because steam drives it. The panel below shows the flow and the discharge pressure. Read them together. Discharge at shutoff head with flow at zero is a pump running against a ' +
       'shut valve — the Three Mile Island Unit 2 (TMI-2) lineup, where the AFW block valves were closed and the crew had run ' +
       'lights but no water.', TMI, '7.1.3'),
-    imrmstovyli: e('Auxiliary Feedwater (AFW) Flow',
+    imrmstovyli: e('Auxiliary feed — flow, Auxiliary Feedwater (AFW)',
       'Measured auxiliary feed flow — what AFW is actually delivering.',
       'The honest number in the AFW system: it reads what is being delivered, not what was demanded. ' +
       'If this is zero with the pump running, water is not reaching the generator.', ST, '3.2'),
-    imrmsu1bl4r: e('Auxiliary Feedwater (AFW) Discharge Pressure',
-      'AFW pump discharge pressure — read it against AFW FLOW, never alone.',
+    imrmsu1bl4r: e('Auxiliary feed — pump pressure, Auxiliary Feedwater (AFW)',
+      'AFW pump discharge pressure — read it against the Auxiliary feed flow, never alone.',
       'A pump with nowhere to send water pins at its shutoff head — 1204 psia (8.3 MPa). High discharge ' +
       'with zero flow is the signature of a shut block valve, and it is also the ordinary ' +
       'post-trip picture once the level controller throttles the valve shut.', ST, '3.2'),
-    ims3xw3vue6: e('Auxiliary Feedwater (AFW) Status',
+    ims3xw3vue6: e('Auxiliary feed — State, Auxiliary Feedwater (AFW)',
       'RUNNING, HOLDING, STANDBY or SECURED.',
       'HOLDING means a pump is running and the AUTO level hold is keeping its valve shut (level above ' +
       'the hold band), so FLOW reads 0 on purpose. With the level hold out of service it reads RUNNING instead. ' +
       'RUNNING reads pump demand, not delivery — deliberately, because that is the divergence the ' +
       'Three Mile Island Unit 2 (TMI-2) lesson turns on. STANDBY means armed and waiting for a low-level signal; SECURED means ' +
       'stopped and disarmed.', TMI, '7.1.3'),
-    imrpp2g2m8k: e('Auxiliary Feedwater (AFW) Block Valve',
+    imrpp2g2m8k: e('Auxiliary feed valve — Auxiliary Feedwater (AFW)',
       'The AFW discharge valve — independent of the pump start/stop buttons.',
       'Shut it with the pumps running and you recreate Three Mile Island Unit 2 (TMI-2): run lights on, discharge pressure at ' +
       'shutoff, and no water reaching the generator. It is the valve the 1979 crew found closed eight ' +
       'minutes into the accident.', TMI, '7.1.1'),
 
     // -------------------------------------------------------- steam and turbine
-    imrpp99kx2y: e('MSIV',
+    imrpp99kx2y: e('Main steam valve (MSIV)',
       'Main steam isolation valve — the steam path from generator to turbine and dump.',
       'Open is the normal lineup. Closing isolates main steam: the turbine trips, the generator ' +
       'bottles up toward its safeties, and with feed lost the level can drain to a trip. As a casualty ' +
@@ -963,29 +963,29 @@
     // --- ADV (#371) — the condenser-independent steam path -------------------
     // ---- indications authored in the 2026-08-05 diagram (#371) --------------
     // the ADV branch hardware, and the two header tees the 2026-08-05 diagram added
-    imsgu6qi776: e('Atmospheric Dump Valve',
+    imsgu6qi776: e('Steam to air valve (atmospheric dump)',
       'The relief valve on the main steam pipe. It lets steam out to the air.',
       'It sits on the steam-generator side of the isolation valve, so it keeps working when the ' +
       'main steam line is isolated and when the condenser is gone. It opens part way or all the way: the disc ' +
       'rises off its seat and the plume grows as it opens. Steam leaving here is heat leaving the plant, and ' +
-      'water leaving the steam generator, which feed has to make up. Work it from the ATMOS DUMP card.', ST, '3.3'),
+      'water leaving the steam generator, which feed has to make up. Its keys are under Steam to air on the Secondary tab.', ST, '3.3'),
     // --- the OPEN / CLOSE button beside each valve the player can work (owner, 2026-12-23)
-    bdVlvPorv: e('PORV: OPEN / CLOSE',
+    bdVlvPorv: e('Relief valve: OPEN / CLOSE',
       'Opens or closes the power-operated relief valve (PORV). The word on it is what a press does.',
       'It reads CLOSE while the valve is indicated open and OPEN while it is indicated shut. ' +
       (CARDS ? TABBED : CUTAWAY ? 'A click on the valve itself closes it if it is drawn open and opens it if it is drawn shut. '
         : 'A click on the valve itself does the same. ') +
       'The indication is the commanded position: a valve that has stuck open can still offer you OPEN.', RX, '2.4.1'),
-    bdVlvBlock: e('PORV Block Valve: OPEN / CLOSE',
+    bdVlvBlock: e('Block valve: OPEN / CLOSE',
       'Opens or closes the block valve upstream of the power-operated relief valve (PORV). The word on it is what a press does.',
       'Closing it stops the flow through the relief line, even with the PORV stuck open.' + (CARDS ? ' ' + TABBED.trim() : ' A click on the valve itself does the same.'), RX, '2.4.1'),
-    bdVlvAccum: e('Accumulator Isolation Valve: OPEN / CLOSE',
+    bdVlvAccum: e('Accumulator valve: OPEN / CLOSE',
       'Opens or closes the accumulator isolation valve. The word on it is what a press does.',
       'Above 1600 psig (11.0 MPa) the valve has no power and a press is refused.' + (CARDS ? ' ' + TABBED.trim() : ' A click on the valve itself does the same.'), RX, '2.7.2'),
-    bdVlvAfw: e('AFW Block Valve: OPEN / CLOSE',
+    bdVlvAfw: e('Auxiliary feed valve: OPEN / CLOSE',
       'Opens or closes the auxiliary feedwater (AFW) block valve. The word on it is what a press does.',
       'With this valve shut the auxiliary feed pumps run and no water reaches the steam generator.' + (CARDS ? ' ' + TABBED.trim() : ' A click on the valve itself does the same.'), TMI, '7.1.1'),
-    bdVlvMsiv: e('MSIV: OPEN / CLOSE',
+    bdVlvMsiv: e('Main steam valve: OPEN / CLOSE',
       'Opens or closes the main steam isolation valve (MSIV). The word on it is what a press does.',
       'Closing takes two presses, because it trips the turbine and the reactor. After the first press the button turns yellow and reads ' +
       'CONFIRM? for 3 seconds. Press again in that time to close the valve. Opening takes one press.', ST, '3.1'),
@@ -997,21 +997,21 @@
       'Splits main steam between the turbine and the condenser dump.',
       'Everything downstream of the isolation valve. Both legs die when the valve shuts, which ' +
       'is why an isolated generator has only its safeties and the atmospheric dump.', ST, '3.3'),
-    imsguptyg16: e('Atmospheric Dump Position',
+    imsguptyg16: e('Steam to air — valve position',
       'How far the atmospheric dump valve is open, in per cent.',
       'This is the valve on the steam-generator side of the isolation valve — the one that vents ' +
       'to atmosphere. It reads position, not demand. At zero it is seated and nothing is leaving ' +
       'the plant.', ST, '3.3'),
-    imsgunuyvon: e('Steam Dump Position',
+    imsgunuyvon: e('Steam dump — valve position',
       'How far the turbine-bypass dump valve is open, in per cent.',
       'The dump that discharges to the condenser, downstream of the isolation valve. It goes to ' +
       'zero whenever the condenser is unavailable, which is exactly when the atmospheric dump ' +
       'becomes your only steam path.', ST, '3.3'),
-    imsgupfprkp: e('Turbine Steam Flow',
+    imsgupfprkp: e('Steam to the turbine',
       'Steam admitted to the turbine, as a percentage of rated flow.',
       'Follows the turbine control valve. It falls to zero on a turbine trip or an isolation, ' +
       'while total generator output can still be leaving through the dumps.', ST, '3.3'),
-    imsgt98wjjc: e('Steam Generator (SG) Temperature',
+    imsgt98wjjc: e('Steam temperature',
       'Saturation temperature of the steam in the generator.',
       'Derived from steam pressure — the secondary is saturated, so pressure and temperature ' +
       'are one measurement in two units. Watching it fall is watching a cooldown happen.', RX, '2.6'),
@@ -1030,32 +1030,32 @@
       'in AUTO, which holds a bottled generator at the ADV setpoint instead of parking it on the code ' +
       'safeties — but that caps pressure, it does not cool the plant. After a loss of vacuum or a ' +
       'blackout, opening the valves with MAN is what starts a cooldown.', ST, '3.3'),
-    bdAdvAuto: e('AUTO (atmospheric dump)',
+    bdAdvAuto: e('AUTO (steam to air)',
       'ADV opens when Steam Generator (SG) pressure passes its fixed 1040 psig (7.17 MPa) setpoint.',
       'Relief only: it caps a bottled generator below the code safeties, it does not cool the plant. ' +
       'The setpoint is a plant constant; to walk a cooldown down without a condenser, press MAN and ' +
       'set a position.', ST, '3.3'),
-    bdAdvClose: e('CLOSE (atmospheric dump)',
+    bdAdvClose: e('CLOSE (steam to air)',
       'Shuts the atmospheric dump valves and holds them shut until you press AUTO or MAN.',
       'With the valves shut the plant behaves exactly as it did before they existed — the code ' +
       'safeties are the only relief on a bottled generator. Shut them when the cooldown is done or ' +
       'when the rate needs arresting.', ST, '3.3'),
-    bdAdvSp: e('ADV Set Point / Position',
+    bdAdvSp: e('Opens at (steam to air)',
       'In AUTO or CLOSE: the 1040 psig (7.17 MPa) automatic setpoint, fixed. In MAN: the valve position you ask for, 0-100 %.',
       'The automatic setpoint is a plant constant, so the box is dark until you press MAN. Then it ' +
       'takes a position (the caption reads POS 0-100 %). In MAN the automatic relief stays in parallel: if ' +
       'steam pressure climbs past 1040 psig the valve opens further than your position, never less. ' +
       'Opening it cools the plant through the steam generator; watch the cooldown rate.', ST, '3.3'),
-    bdAdvMan: e('MAN (atmospheric dump)',
+    bdAdvMan: e('MAN (steam to air)',
       'Manual position control: the box above becomes the valve position, 0-100 %.',
       'Remote-manual ADV operation is how a cooldown is paced without a condenser (Ginna Tech Spec ' +
       'Bases B 3.7.4). Pressing MAN starts from where the valve already is. AUTO or CLOSE returns ' +
       'the manual demand to zero.', ST, '3.3'),
-    bdAdvPct: e('ADV Position',
+    bdAdvPct: e('Steam to air — valve position',
       'How far the atmospheric dump valves are open, in per cent.',
       'Reads the valve position, not the demand. At zero the valves are seated and nothing is venting ' +
       'to atmosphere.', ST, '3.3'),
-    imrop5ouw7h: e('Steam Dump',
+    imrop5ouw7h: e('Steam dump',
       'Dumps steam straight to the condenser, bypassing the turbine — the secondary heat sink.',
       'AUTO holds SG pressure at the dump setpoint; CLOSE shuts it. The dump is what ' +
       'carries the plant after a turbine trip, and lowering its setpoint is how you cool the primary ' +
@@ -1077,7 +1077,7 @@
       'about 60 °F/hr (33.3 °C/hr) of cooling, never in one jump; the status reads RAMPING until it ' +
       'arrives.', ST, '3.3'),
     imrppquqg16: e('MAN (steam dump)',
-      'Manual position: the DUMP SETPOINT box becomes the dump valve position, 0-100 %.',
+      'Manual position: the Dump setting box becomes the dump valve position, 0-100 %.',
       'The steam-pressure controller\'s manual station: you set the opening, nothing paces it. A ' +
       'small opening cools fast — 20 % at hot standby measured about 110 °F (61.1 °C) in 10 minutes, ' +
       'far past the 100 °F/hr limit, and the boiling-off level tripped the reactor on low-low steam ' +
@@ -1088,7 +1088,7 @@
       'Shuts the dump manually.',
       'Stops secondary heat removal through the bypass path. On a plant with the turbine offline, ' +
       'closing the dump with no other sink is how Steam Generator (SG) pressure climbs to the safeties.', ST, '3.3'),
-    ims31tq7mgc: e('Dump Setpoint',
+    ims31tq7mgc: e('Dump setting',
       'Steam pressure AUTO holds (ramps ~60 °F/hr); valve % in MAN; dark in TAVG.',
       'In steam-pressure mode this is the steam pressure the AUTO dump holds. In MAN it is the dump ' +
       'valve position, 0-100 %. In TAVG mode the box is dark: that controller never reads it. ' +
@@ -1096,25 +1096,25 @@
       'down through the tubes; raise it back toward the no-load point on a heatup. A lowered value ' +
       'is a target the dump approaches at about 60 °F/hr (33.3 °C/hr) of cooling; a raised one takes ' +
       'effect at once. The engine clamps the entry into the steam generator (SG) safety band.', RX, '2.7.3'),
-    imrppq5r7kw: e('Dump Status',
+    imrppq5r7kw: e('Steam dump — what it Holds',
       'STM PRESS, RAMPING, TAVG, ARMED, MAN n%, NO VACUUM, NO CIRC WTR, LO TAVG or CLOSED.',
       'STM PRESS means AUTO is holding steam pressure at the dump setpoint (turbine off). RAMPING means ' +
       'AUTO is still walking steam pressure down to a lowered setpoint with the dump open, about 60 °F/hr (33.3 °C/hr) ' +
       'of cooling, and reads STM PRESS once it arrives, or while something else is cooling the plant faster and ' +
       'the dump has nothing to vent. TAVG means the ' +
       'turbine is on line and the dump stays shut unless a load cut of more than 10 % arms it, or the turbine ' +
-      'trips; the DUMP SETPOINT box is dark then. ARMED means such a cut has armed it: it opens if the ' +
+      'trips; the Dump setting box is dark then. ARMED means such a cut has armed it: it opens if the ' +
       'coolant runs hot, until AUTO resets it. MAN n% is ' +
       'the manual position you set with MAN. NO VACUUM means the condenser interlock (C-9) is holding the dump shut, ' +
       'in AUTO or MAN, because the condenser has lost its vacuum; NO CIRC WTR means the same with no circulating-water ' +
       'pump running. Either outranks LO TAVG. LO TAVG means the plant has cooled below 543 °F (283.9 °C) and the ' +
       'low-low temperature interlock (P-12) is holding the dump shut until it warms. CLOSED means CLOSE is pressed and the dump ' +
       'stays shut, whatever pressure does.', ST, '3.3'),
-    imrprmm4u5q: e('Steam Dump Valve',
+    imrprmm4u5q: e('Steam dump valve',
       'The bypass valve itself — steam from the main line to the condenser.',
       'Position follows the dump command. Its schematic fills and animates only when it is actually ' +
       'passing steam.', ST, '3.3'),
-    imrr45syy4v: e('Turbine Control Valve',
+    imrr45syy4v: e('Governor (turbine control valve)',
       'The governor valve — how much steam the turbine is allowed to take.',
       'Position follows the turbine\'s load command until the valve is wide open; past that the turbine ' +
       'can take no more steam at this pressure and its output falls short of the load target. ' +
@@ -1152,20 +1152,20 @@
       'TRIP shuts the stop valves and latches the machine out; getting back needs LATCH and every trip cause cleared. Same place on the ' +
       'board, minutes apart in consequence. The lamp lights while the load target is at zero.',
       ST, '3.4.1'),
-    imro8rmka2y: e('Generator Load',
+    imro8rmka2y: e('Load',
       'Electrical load target in MWe, up to about 100 MWe rated. The plant will drive this number down itself if the core gets close to a ΔT limit.',
       'Setting a target forces MANUAL mode. Raise load before, or together with, adding reactivity — ' +
       'load and reactor power have to move together or Tavg walks off program. ' +
       'AND THE PLANT CAN MOVE THIS NUMBER WITHOUT YOU: if the core ΔT margin falls to the rod stop, ' +
       'a turbine runback starts walking load down and keeps walking it down until the margin ' +
-      'recovers — so if you see the target falling on its own, check the ΔT margin on the Nuclear Instrumentation System (NIS) card ' +
+      'recovers — so if you see the target falling on its own, check Margin to trip under Trips on the Reactor tab ' +
       'and the Overtemperature / Overpower ΔT (OTΔT / OPΔT) ROD STOP annunciators. It is not reducing reactor power directly; it is ' +
-      'reducing LOAD, and the reactor follows the load down on its own through the moderator ' +
+      'reducing Load, and the reactor follows the load down on its own through the moderator ' +
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', ST, '3.4.1'),
-    bdLoadRate: e('Load Rate',
-      'How fast the turbine walks to the LOAD you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
-      'LOAD says where; RATE says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
+    bdLoadRate: e('Load rate',
+      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
+      'Load says where; Load rate says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
       'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
       'and the reactor follows part of the way on its own, to about 75 MWe. Insert rods from the start as the load falls. Faster, the dump arms and opens. ' +
       'From low power a fast RAISE can empty the pressurizer. The ceiling, 200 MWe/min, stands for how fast the turbine valves can move. ' +
@@ -1179,11 +1179,11 @@
       'How fast the turbine and generator shaft is turning, in revolutions per minute.',
       'The generator turns in step with the grid, so this holds 1800 rpm whenever the plant is making power. After a turbine trip ' +
       'the steam is shut off and you can watch the shaft slow down.', ST, '3.4'),
-    imrppeh5hkb: e('Generator Output',
+    imrppeh5hkb: e('Output',
       'Gross electrical output in MWe.',
       'The plant\'s product, and the honest measure of how much heat the secondary side is removing. ' +
       'It is also the number the grid sees, so a load rejection is this number going away suddenly.', ST, '3.4.2'),
-    imrppej8ulo: e('Governor Valve',
+    imrppej8ulo: e('Governor',
       'Steam admission valve position, 0–100 %.',
       'The turbine\'s throttle. It shuts on a trip and opens to take load; watching it against steam ' +
       'flow tells you whether the turbine or the dump is carrying the generator. About 95 % at full ' +
@@ -1206,14 +1206,14 @@
       'water means the condenser can only pull down to a warmer saturation, so vacuum falls ' +
       'and the turbine trip gets closer. Output falls too: at full power, 85 °F (29.4 °C) water costs ' +
       'about 6 MWe, with the reactor unchanged.', ST, '3.5'),
-    ims3v42jghn: e('WATER TEMP — circulating-water inlet temperature',
+    ims3v42jghn: e('Cooling water — inlet temperature',
       'Sets how cold the water entering the condenser is.',
       'Raise it and vacuum falls: MWe drops within a minute and the low-vacuum turbine trip gets closer. The governor holds steam flow, so reactor power stays put. ' +
       'Residual Heat Removal (RHR) cooling does not read this water. It is the one number here that represents the weather.', ST, '3.5'),
     ims3xp168iy: e('Condenser Vacuum',
-      'Condenser vacuum, beside the water temperature that drives it.',
+      'Condenser vacuum, and the water temperature that drives it.',
       'The same instrument as on the condenser itself, repeated here so cause and effect sit together ' +
-      'on one card.', ST, '3.5'),
+      'in one place.', ST, '3.5'),
     coolingTower: e('Cooling Tower',
       'Rejects the plant\'s waste heat to atmosphere — the end of the line for every joule.',
       'Roughly two thirds of the reactor\'s thermal power leaves here rather than through the ' +
@@ -1234,36 +1234,36 @@
       'hard-coded NORMAL would be an instrument that cannot ever tell you anything.', ST, '3.5'),
 
     // ------------------------------------------------- vital parameter tile strip
-    ims2immk7ks: e('Average Coolant Temperature',
+    ims2immk7ks: e('Coolant temp — average',
       'Tavg — the average of hot and cold leg. The plant\'s thermal state in one number.',
       'Tavg is programmed against load: it is what the rod controller holds and what tells you ' +
       'whether reactor power and turbine load are matched. The coloured bands behind the trace are ' +
-      'the live alarm and trip setpoints, so the tile agrees with the annunciator.', RX, '2.3'),
-    ims2immsvn6: e('Primary Pressure',
+      'the live alarm and trip setpoints, so the gauge agrees with the annunciator.', RX, '2.3'),
+    ims2immsvn6: e('Primary pressure',
       'Reactor Coolant System (RCS) pressure — normally about 2235 psi (15.41 MPa) at power.',
       'Pressure keeps the coolant liquid. Read it with temperature rather than alone: the same ' +
       'pressure is comfortable at 550 °F (287.8 °C) and boiling at 620 °F (326.7 °C), which is what the subcooling margin ' +
-      'tile computes for you. The bands follow the protection that is actually in force: at power ' +
+      'gauge computes for you. The bands follow the protection that is actually in force: at power ' +
       'the low-pressure reactor trip sits at 1800 psi (12.41 MPa) in red, but on a depressurized plant the P-11 ' +
       'permissive has BLOCKED that trip and the Safety Injection (SI) signal with it, so the low band goes away, the ' +
-      'tile reads ' + (CARDS ? 'TRIP BLOCKED (BLOCKED in a small window)' : 'LO TRIP BLKD') + ' and rescales to the pressure you are actually holding on heaters. ' +
+      'gauge reads ' + (CARDS ? 'TRIP BLOCKED (BLOCKED in a small window)' : 'LO TRIP BLKD') + ' and rescales to the pressure you are actually holding on heaters. ' +
       'Pressurize past 1972 psi (13.60 MPa) and the block reinstates itself and the red band comes back. This ' +
       'is why a cold plant at 363 psi (2.50 MPa) reads green and a loss-of-coolant accident (LOCA) at 363 psi (2.50 MPa) reads hard red — same ' +
       'number, opposite meanings, and the difference is which trips are armed.', RX, '2.4'),
-    ims2immxl2s: e('Subcooling Margin',
+    ims2immxl2s: e('Subcooling',
       'How far the coolant is from boiling. The primary accident diagnostic.',
       'It combines pressure and temperature into the one question that matters during a loss-of-coolant accident (LOCA): is the ' +
       'coolant still liquid? Green is healthy, amber is approaching saturation, and below zero the ' +
       'core is boiling. Do not throttle injection while this is eroding, whatever pressurizer level ' +
       'says.', TMI, '7.1.3'),
-    ims2immon9z: e('Pressurizer Level',
+    ims2immon9z: e('Pressurizer level',
       CARDS ? 'Water level in the pressurizer. Normally it shows how much water the reactor coolant system holds.' :
       'Water level in the pressurizer — the usual inventory proxy, and the one that can lie.',
       CARDS ? 'About 61.5 % at full power (25 % at no load), controlled by charging and letdown. ' + STEAM.trim() :
       'About 61.5 % at full power (25 % at no load), controlled by charging and letdown. During a loss-of-coolant accident (LOCA) it can RISE while ' +
       'the plant empties, because voiding in the hot leg pushes water into the pressurizer. Confirm ' +
       'inventory against subcooling before you believe it.', TMI, '7.1.3'),
-    ims2imn1nny: e('Steam Generator Level',
+    ims2imn1nny: e('Steam gen. level — Steam Generator (SG)',
       'Narrow-range SG level — the heat sink, and the fastest way to lose one.',
       'About 65 % nominal. The ladder above and below matters: at 17 % low-low the reactor trips ' +
       'AND Auxiliary Feedwater (AFW) auto-starts — one signal for both, as in the real plant — and at 90 % you get a ' +
