@@ -571,3 +571,8 @@ and a quote.
   supposed to be one plant not two.")* The one kept is the Arcade PWR (its own engine and board, the replacement ruled
   2026-12-17); the Simplified PWR card and its flag are gone. Its code stays for old saves (`?engine=pwr_simple`) and
   can be removed after v1.12.
+- **1.12 ships the new desktop board and the new phone layout; the old board stays reachable as a link to a frozen copy, not as a
+  switch.** *(OWNER, 2026-12-26: "We have made so much progress should we move the new board to v1.12? That would save me from testing
+  twice if 12 will be short lived"; "We could hedge and put an option to use the old board."; then, to a Settings link to the frozen
+  1.12.0-rc3 instead of a switch: "The link makes sense".)* Replaces 1.13 for the board (2026-12-25, "Sounds good") and "Skip it" for
+  the old board. The Instructor becomes 1.13.
