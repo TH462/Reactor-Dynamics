@@ -1,0 +1,8 @@
+/* the six gauges of the new board (ui/board_gauges.js): the drawing is SVG; here only its frame and the large view */
+.bg-gauge { width: 100%; height: 100%; cursor: pointer; border-radius: 8px; }
+.bg-gauge > svg, .bg-large > svg { display: block; width: 100%; height: 100%; font-family: 'IBM Plex Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.bg-gauge:focus-visible { outline: 2px solid #e6eef4; outline-offset: 1px; }
+.bg-large { position: fixed; z-index: 900; border-radius: 8px; box-shadow: 0 10px 34px rgba(0, 0, 0, .6); }
+.bg-close { position: absolute; top: 2px; right: 2px; border: 0; background: none; color: #dfe7ec; cursor: pointer; line-height: 1; border-radius: 6px; }
+.bg-close:hover, .bg-close:focus-visible { background: #22323e; outline: none; }
+.cc-small .bd-tile .bg-gauge svg text { display: inline; }   /* board_cards.css takes the machines' own lettering away there */

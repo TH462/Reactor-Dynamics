@@ -1,6 +1,6 @@
 /*
  * verify_card_board_ui.js: the card board (?board=cards), what its first review found (2026-12-25). Beside verify_card_leaks_ui.js, which has the leaks, the
- * dimming and the tabs. Rings on readings that stand only in the panel; a held key let go over the plant; a tab for every warning; the gauges' notes; 11 px type; the
+ * dimming and the tabs. Rings on readings that stand only in the panel; a held key let go over the plant; a tab for every warning; 11 px type (the gauges have their own: verify_gauges_ui.js); the
  * layout chosen again on a new size; nothing left behind on the phone; keyboard and names; the report's room; rods, boron and load under SCRAM; rewind, leaving a
  * walkthrough, reduced motion. Each check of the panel, tabs and rings is also run on a board with its defect put back (INJECTED).
  * Run: node test/verify_card_board_ui.js
@@ -16,16 +16,6 @@ function boot() {
 var KEYS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
 /* what is written in the panel past its edge, on every tab */
 function past() { var P = document.querySelector('.cc-panel').getBoundingClientRect(), o = []; ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'].forEach(function (k) { RD.BoardCards.show(k); [].forEach.call(document.querySelectorAll('.cc-panel .cc-lab, .cc-panel .cc-title, .cc-panel .cc-n, .cc-panel .cc-u, .cc-panel .cc-tile'), function (e) { var q = e.getBoundingClientRect(); if (q.width && (q.left < P.left || q.right > P.right || q.bottom > P.bottom + 0.5)) o.push(k + ': ' + e.textContent.slice(0, 24)); }); }); var C = document.querySelector('.cc-top .bd-scram'), c = C.getBoundingClientRect(); [].forEach.call(C.querySelectorAll('*'), function (e) { var q = e.getBoundingClientRect(); if (q.height && (q.top < c.top || q.bottom > c.bottom)) o.push('SCRAM: ' + e.textContent + Math.round(q.bottom - c.bottom)); }); RD.BoardCards.show(null); return o; }
-/* two pieces of text of one gauge that touch, with a four-digit and a negative figure and the longest note */
-function touch() {
-  var o = []; [['2485', ''], ['-120', ''], ['2485', 'LO TRIP BLKD'], ['-120', 'LO TRIP BLKD']].forEach(function (c) { [].forEach.call(document.querySelectorAll('.cc-gname'), function (G) { var H = G.parentNode;
-    var t = H.closest('.bd-tile'), v = t.querySelector('.bd-ip-val'), n = H.children[1], was = [v.textContent, n.textContent, n.style.display], id = t.getAttribute('data-item'); if (c[1] && id !== 'ims2immsvn6') return; v.textContent = c[0]; if (c[1]) { n.textContent = c[1]; n.style.display = ''; }
-    var B = [], w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT), x; while (x = w.nextNode()) { if (!x.nodeValue.trim() || !x.parentElement.getClientRects().length) continue; var r = document.createRange(); r.selectNodeContents(x); var b = r.getBoundingClientRect(), k = b.height * 0.15; B.push([x.nodeValue, b.left, b.right, b.top + k, b.bottom - k]); }
-    var U = t.querySelector('.bd-ip-unit'), was2 = [U.getAttribute('data-ro-dir'), U.getAttribute('data-ro-sev')]; U.setAttribute('data-ro-dir', 'LO'); U.setAttribute('data-ro-sev', 'ro-alarm-alarm'); var ub = U.getBoundingClientRect(), red = v.classList.contains('ro-alarm-alarm'); v.classList.add('ro-alarm-alarm'); var vs = getComputedStyle(v), zz = t.getBoundingClientRect().width / t.offsetWidth; if (v.getBoundingClientRect().right + (parseFloat(vs.outlineWidth) + parseFloat(vs.outlineOffset)) * zz > ub.left + 0.2) o.push(id + ': red frame / unit'); if (!red) v.classList.remove('ro-alarm-alarm'); B = B.filter(function (q) { return q[0] !== U.textContent && !/^[▲▼–]$/.test(q[0]); }); B.push(['LO', ub.left, ub.right, ub.top + 3, ub.bottom - 3]); [].forEach.call(t.querySelectorAll('.cc-ghead + * > :last-child'), function (e) { var b = e.getBoundingClientRect(); B.push(['arrow', b.left + 1, b.right - 1, b.top + 3, b.bottom - 3]); });
-    [].forEach.call(t.querySelectorAll('svg'), function (g) { var b = g.getBoundingClientRect(); B.push(['chart', b.left, b.right, b.top, b.bottom]); }); var R = t.getBoundingClientRect();
-    B.forEach(function (a, i) { if (a[2] > R.right - 1 || a[4] > R.bottom) o.push(id + ': ' + a[0] + ' past the tile'); B.slice(i + 1).forEach(function (b) { if (Math.min(a[2], b[2]) - Math.max(a[1], b[1]) > -1 && Math.min(a[4], b[4]) - Math.max(a[3], b[3]) > 0.5) o.push(id + ': ' + a[0] + ' / ' + b[0]); }); }); v.textContent = was[0]; n.textContent = was[1]; n.style.display = was[2]; [['data-ro-dir', 0], ['data-ro-sev', 1]].forEach(function (q) { if (was2[q[1]] == null) U.removeAttribute(q[0]); else U.setAttribute(q[0], was2[q[1]]); }); }); });
-  return o;
-}
 /* PANEL FIT: every key, box, arrow, unit and word of the panel lies inside it, none on another's, no figure or key's word is cut; on every tab */
 function fits() {
   var o = {}, st = document.querySelector('.pwr-board-stage'), z = st.getBoundingClientRect().width / 2400, was = RD.BoardCards.state().open; ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'].forEach(function (k) {
@@ -75,16 +65,13 @@ function table() {
   var CHECK = {}, r, p, S = [[1600, 1000], [1366, 768], [2391, 1293], [1280, 720]], st = function () { return p.evaluate(function () { return RD.BoardCards.state(); }); };
   for (var i = 0; i < 4; i++) {
     p = await open('', S[i][0], S[i][1]); var z = S[i].join('x') + ' ';
-    r = await p.evaluate(touch); ck(z + 'GAUGE: a note, a four-digit and a negative figure touch nothing', !r.length, r.slice(0, 5));
     await p.evaluate(function () { T.cmd({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); T.adv(120); }); r = await p.evaluate(past); ck(z + 'PANEL: in a large break nothing goes past its edge', !r.length, r.slice(0, 5));
     r = await p.evaluate(least); ck(z + 'TYPE: 11 px or more', r[0] >= 10.95, r);
-    if (!i) { await p.addStyleTag({ content: '.cc:not(.cc-small) .cc-ghead + * .bd-ip-val { font-size: 28px !important; } .cc .cc-ghead + * > :last-child { width: 22px !important; }' }); r = await p.evaluate(touch); ck('INJECTED the figure and arrow at their old size -> GAUGE goes red', r.length > 0, r.slice(0, 2)); }
     if (i === 1) {
       r = await p.evaluate(function () { var L = document.getElementById('instrLog'), n = document.getElementById('ccNeed'), c = document.getElementById('instrCurrent'), d = document.createElement('div'); d.textContent = 'A long report. '.repeat(120); c.appendChild(d); var a = Math.round(L.getBoundingClientRect().height), on = !n.hidden; n.hidden = true; var b = Math.round(L.getBoundingClientRect().height); n.hidden = false; var B = n.parentNode; B.scrollTop = 9999; var q = n.getBoundingClientRect(), R = B.getBoundingClientRect(); d.remove(); return { on: on, with: a, without: b, seen: q.top < R.bottom - 20 && q.bottom <= R.bottom + 1 }; });
       ck(z + 'REPORT: a long one keeps its room, the list is reached below it', r.on && r.with >= r.without - 1 && r.seen, r);
       await p.addStyleTag({ content: '.instr-body > #instrLog { flex: 0 1 auto !important; }' }); r = await p.evaluate(function () { var L = document.getElementById('instrLog'), d = document.createElement('div'); d.textContent = 'A long report. '.repeat(120); document.getElementById('instrCurrent').appendChild(d); var n = document.getElementById('ccNeed'), a = L.getBoundingClientRect().height; n.hidden = true; var b = L.getBoundingClientRect().height; n.hidden = false; return [a, b]; }); ck('INJECTED the list pushes the report -> REPORT goes red', r[0] < r[1] - 1, r);
       await p.addStyleTag({ content: '.cc.cc-small .cc-n { font-size: 34px !important; }' }); r = await p.evaluate(past); ck('INJECTED wider figures -> PANEL goes red', r.length > 0, r.length);
-      await p.addStyleTag({ content: '.cc .cc-ghead { flex-wrap: nowrap !important; }' }); r = await p.evaluate(touch); ck('INJECTED the note on the name\'s line -> GAUGE goes red', r.length > 0, r.slice(0, 2));
     }
     ck(z + 'no page error', !p.errs.length, p.errs[0]); await p.context().close();
   }
