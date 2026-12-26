@@ -93,10 +93,11 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     var q = function (x) { return document.querySelector(x); }, vis = function (e) { return !!(e && e.offsetWidth); }, m = q('#instrCurrent .ins-msg'), s = RD.__dev.service(), k = s.instructor.checklist, c = q('.wt-continue'), a = q('.ckl-step.ckl-active');
     return { msg: vis(m) ? m.innerText : null, hold: !!q('.ins-hold'), step: k && k.idx + 1, speed: s.timeAcceleration, back: vis(q('[data-wd-back]')) ? q('[data-wd-back]').innerText : null, cont: !!(c && !c.disabled),
       lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), card: a && a.innerText }; }); };
+  var touch = false;   // the next page `begin` opens is a touch screen
   var patch = null;   // a piece of ui/app.js taken out of the page `begin` opens
   var begin = async function (leg, step, off, noFlags) {
     if (ctx) await ctx.close();
-    ctx = await b.newContext({ viewport: { width: 1366, height: 768 } }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
+    ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: touch }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
     if (noFlags) await pg.route('**/site/flags.js*', function (r) { r.abort(); });
     if (patch) await pg.route('**/ui/app.js*', function (r) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'); if (t.indexOf(patch) < 0) throw new Error('patch text not found'); r.fulfill({ contentType: 'text/javascript', body: t.split(patch).join('') }); });
     await pg.goto(URL); await pg.waitForSelector('#mainMenuBtn');
@@ -153,16 +154,20 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: PRIMARY PRESSURE rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
 
     /* At this size the page itself opens with the panel below its fold: `seen` is about the panel, not the screen. `down`: how far the player has scrolled the panel; `hand`: their pointer moves in the panel as the notice comes up; `cut`: a line of the page taken out */
-    var noticeAt = async function (cut, down, hand) {
-      patch = cut; await begin('pwr_lower_power', 1); patch = null; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
+    var noticeAt = async function (cut, down, hand, finger) {
+      touch = !!finger;
+      patch = cut; await begin('pwr_lower_power', 1); patch = null; touch = false; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
       await ev(function (y) { document.getElementById('cklLog').scrollTop = y; }, down); await wait(300);
       var get = function () { return ev(function () { var e = document.querySelector('.ckl-trip'), l = document.getElementById('cklLog'); if (!e || !l) return null; var a = e.getBoundingClientRect(), b = l.getBoundingClientRect(); return { seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, top: Math.round(l.scrollTop), text: e.innerText.slice(0, 110) }; }); };
       await turbineTrip(); await ride(6);
       if (hand) { var r = await ev(function () { var l = document.getElementById('cklLog'); l.scrollIntoView({ block: 'end' }); var b = l.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); await pg.mouse.move(r[0], r[1]); await pg.mouse.move(r[0] + 3, r[1]); }
-      await ride(8); var o = await get(); if (o && hand) { await pg.mouse.move(2, 2); await ride(1); o.after = await get(); }
+      if (finger) { var q = await ev(function () { var l = document.getElementById('cklLog'); l.scrollIntoView({ block: 'end' }); var b = l.getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2]; }); await ride(1.5);
+        if (finger === 'tap') { await pg.touchscreen.tap(q[0], q[1]); await wait(150); await ev(function (q) { document.elementFromPoint(q[0], q[1]).dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', clientX: q[0], clientY: q[1], bubbles: true })); }, q); }   // the mouse move WebKit adds after a tap (MEASURED there, 145 to 156 ms)
+        else { var cdp = await ctx.newCDPSession(pg), at = function (type, y) { return cdp.send('Input.dispatchTouchEvent', { type: type, touchPoints: type === 'touchEnd' ? [] : [{ x: q[0], y: y }] }); }; await at('touchStart', q[1]); for (var m = 1; m <= 3; m++) await at('touchMove', q[1] + m); } }
+      await ride(8); var o = await get(); if (o && finger === 'move') { await at('touchEnd'); await ride(1); o.after = await get(); } if (o && hand) { await pg.mouse.move(2, 2); await ride(1); o.after = await get(); }
       return o;
     };
-    var GO = 'cklState.tripPend = false;\n    log.scrollTop = 0;', SEEN = 'if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }', HAND = 'if (pointerBusyIn(log)) return;';
+    var GO = 'cklState.tripPend = false;\n    log.scrollTop = 0;', SEEN = 'if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }', HAND = 'if (pointerBusyIn(log) && !lastPtr.up) return;';
     var ns = await noticeAt(null, 1e4), nb = await noticeAt(GO, 1e4);
     ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view in the panel', ns && ns.seen && /^The reactor tripped: PRIMARY PRESSURE rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
     ck('   and it is out of view in the panel with the scroll taken out', nb && !nb.seen, nb);
@@ -170,6 +175,32 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck('a notice that comes up in view does not move the panel (and does with that line taken out)', nv && nv.seen && nv.top === 15 && nvb && nvb.top === 0, [nv, nvb]);
     var nh = await noticeAt(null, 1e4, true), nhb = await noticeAt(HAND, 1e4, true);
     ck('the panel does not move under the player\'s pointer; the notice is shown when it leaves (and at once with that line taken out)', nh && !nh.seen && nh.top > 50 && nh.after && nh.after.seen && nhb && nhb.seen, [nh, nhb]);
+  }
+
+  /* a finger is not a mouse: a tap that has ended is not a hand in the panel, a finger still on it is */
+  if (!BREAK) {
+    var UP = ' && !lastPtr.up', OWN = ", up: e.type === 'pointermove' && e.pointerType === 'mouse' && Date.now() - upAt < 1000";
+    var tp = await noticeAt(null, 1e4, false, 'tap'), tpb = await noticeAt(UP, 1e4, false, 'tap'), tpc = await noticeAt(OWN, 1e4, false, 'tap');
+    ck('a tap in the panel just before the trip does not hold the notice back (and does with either part taken out)', tp && tp.seen && tpb && !tpb.seen && tpc && !tpc.seen, [tp, tpb, tpc]);
+    var fm = await noticeAt(null, 1e4, false, 'move');
+    ck('a finger still moving in the panel does, until it is lifted', fm && !fm.seen && fm.after && fm.after.seen, fm);
+
+    /* Rewind step pressed twice, `gap` ms apart by the events' own times */
+    var twice = async function (cut, gap, both, third) {
+      patch = cut; await begin('pwr_lower_power', 1); patch = null; await to(4);
+      if (both) await ev(function (n) { RD.InstructorLayer.prototype._tripRewind = function () { return this.checklist && this.checklist.idx === 3 ? { step: 4 - n, presses: n } : null; }; }, third ? 3 : 2);
+      if (both) { await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(3); }
+      var p = await ev(function () { var e = document.querySelector('.wt-rewind'); e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+      await ev(function () { window.__rw = []; document.addEventListener('click', function (e) { window.__rw.push(e.timeStamp); }, true); });
+      if (gap) { await pg.mouse.click(p[0], p[1]); await wait(gap); await pg.mouse.click(p[0], p[1]); } else await pg.mouse.dblclick(p[0], p[1]);
+      if (third) { await wait(150); await ev(function () { document.querySelector('.wt-rewind').click(); }); }
+      await wait(300); return { step: (await see()).step, gap: await ev(function () { return Math.round(window.__rw[1] - window.__rw[0]); }) };
+    };
+    var d1 = await twice(null), d1b = await twice(' && !rewindAgain(e)'), d2 = await twice(null, 700), d3 = await twice(null, 0, true);
+    ck('Rewind step double-clicked in step 4 goes back one step (two with that part taken out)', d1.step === 3 && d1.gap < 400 && d1b.step === 2, [d1, d1b]);
+    var ASK = 'e.timeStamp - rewindLast.at < 5000 ? rewindLast.asked - 1 : 0', d4 = await twice(null, 550, true, true), d4b = await twice(ASK, 550, true, true);
+    ck('a notice that asked for three presses gets all three, at any pace (two with that part taken out)', d4.step === 1 && d4b.step === 2, [d4, d4b]);
+    ck('two presses apart go back two steps, and so does a double-click when the notice asks for two presses', d2.step === 2 && d2.gap >= 400 && d3.step === 2 && d3.gap < 400, [d2, d3]);
   }
 
   /* a SCRAM where the card's own notice says that the walkthrough cannot carry on */

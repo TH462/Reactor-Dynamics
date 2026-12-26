@@ -290,6 +290,15 @@
     return o;
   }
   InstructorLayer.splitSaved = splitSaved;
+  /* A SAVE MADE IN A STEP WHOSE CHECKS HAVE CHANGED SINCE: `accs_from` = { old number of checks: [for each check now, its old place, or null] } on the step. Without an entry a save with another number of checks starts the step's checks
+   * afresh (2026-12-26). A save with the SAME number of checks keeps every tick at its place, whatever the check there is now: Hold Full Power 1 is the one released step where that moves them, and its three moved checks are judged as they read now (`now`) */
+  function rowsSaved(cs, st) {
+    var m = cs && cs.accs_met, n = st && st.accs && st.accs.length; if (!m || !n || m.length === n || cs.complete) return cs;
+    var o = Object.assign({}, cs), map = st.accs_from && st.accs_from[m.length];
+    ['accs_met', 'accs_relief', 'accs_open'].forEach(function (k) { o[k] = map && cs[k] ? map.map(function (q) { return q == null || cs[k][q] == null ? (k === 'accs_open' ? null : k === 'accs_met' ? false : 0) : cs[k][q]; }) : null; });
+    return o;
+  }
+  InstructorLayer.rowsSaved = rowsSaved;
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
     if (pred && pred.op === 'stopped') return InstructorLayer.gradeStopped(bag, snapshot, pred);
@@ -592,7 +601,7 @@
       scramArmed: false,   // this run has seen the plant NOT tripped at least once
       scramSeen: false,    // the notice is standing RIGHT NOW (published as `trip_notice`)
       scramMsg: false,     // the standing instructor comment is OURS to take down
-      tripCause: null,     // { id, si, turb }: what tripped the reactor, held while it is tripped, saved as `trip_cause`
+      tripCause: null,     // { id, si, turb, mg }: what tripped the reactor, held while it is tripped, saved as `trip_cause`
       strandRow: -1,       // #965 — the active step's row whose `strand` condition stands (-1 none), published as `strand_notice`
       strandMsg: false,    // #965 — the standing instructor comment is the strand notice's, OURS to take down
       rules: null,         // the Instructor's rules (`_rulesTick`): { state, refused, dropped, msg, fixed }, plain JSON, saved in `checklist.rules`
@@ -1084,7 +1093,7 @@
     if (!this._rodHold) return false;
     var rgs = snapshot && snapshot.control_state && snapshot.control_state.rod_groups;
     for (var i = 0; rgs && i < rgs.length; i++) {
-      if (rgs[i].id === this._rodHold && rgs[i].moving === false) { this._rodHold = null; return false; }
+      if (rgs[i].id === this._rodHold && rgs[i].moving === false && !rgs[i].held) { this._rodHold = null; return false; }
     }
     return true;
   };
@@ -1420,15 +1429,26 @@
    * at the start of step 4, 62.9 plant-min earlier, and surprised the player). `toStep` is the snapshot's
    * `rewind_to_step`, read off the checkpoint the button restores. Absent (step 1, a loaded save's empty ring)
    * the button is disabled, so the notice offers only the way out. */
-  function scramNoticeMsg(toStep) {
+  /* `presses`: how many presses of Rewind step reach it, 1 when absent. More than one when the nearest checkpoints were laid with the
+   * reactor already tripped (Heatup: SCRAM in step 1, reset in step 2, SCRAM in step 3; step 2 began tripped): "before the trip" is only
+   * said of a point that was (`tripRewind`). */
+  function scramNoticeMsg(toStep, presses) {
+    var n = presses > 1 ? presses : 1;
     var L = SCRAM_NOTICE_LEAD;
     return toStep > 0
-      ? { learning: L.learning + 'press Rewind step to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
-          industry: L.industry + 'Rewind to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
+      ? { learning: L.learning + 'press Rewind step ' + (n > 1 ? strandTimes(n) + ' ' : '') + 'to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
+          industry: L.industry + 'Rewind ' + (n > 1 ? n + ' checkpoints ' : '') + 'to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
       : { learning: L.learning + 'press ← All walkthroughs to leave this one and start it again from the beginning.',
           industry: L.industry + 'No pre-trip checkpoint is available; exit the procedure.' };
   }
   InstructorLayer.scramNoticeMsg = scramNoticeMsg;
+  /* Where Rewind step reaches a reactor that is not tripped: { step (1-based), presses }, or null */
+  InstructorLayer.prototype._tripRewind = function () {
+    var ring = this._rewindRing || [], hot = this._rewindTripped || [];
+    for (var k = 0; k < ring.length; k++) if (!hot[k]) return { step: ring[k] + 1, presses: k + 1 };
+    return null;
+  };
+  InstructorLayer.prototype._tripNoticeMsg = function () { var to = this._tripRewind(); return to ? scramNoticeMsg(to.step, to.presses) : scramNoticeMsg(0); };
   /* WHAT TRIPPED THE REACTOR, for the card's trip notice: [learning, industry], keyed by the protection system's own first
    * cause (`rps_state.last_trip_reason`; for a safety injection, `rps_state.si_cause`). Branch lane/coach has a second list of these
    * learning words, CAUSE in its instructor_rules.js (not in this tree): when it merges, make the two one. `{sp}` is the trip's own
@@ -1439,7 +1459,8 @@
     'manual scram': ['you pressed SCRAM', 'manual trip'],
     manual: ['you pressed SCRAM', 'manual trip'],
     hi_pzr_press: ['PRIMARY PRESSURE rose to {sp} psi', 'high pressurizer pressure'],
-    lo_pzr_press: ['PRIMARY PRESSURE fell to its low limit', 'low pressurizer pressure'],
+    /* "was", not "fell": the trip also comes at once when its block is released on a cold plant (MEASURED, Heatup: 362 psi, never higher) */
+    lo_pzr_press: ['PRIMARY PRESSURE was below its low limit of {sp} psi', 'low pressurizer pressure'],
     sr_high_flux: ['SOURCE RANGE rose too high while the SR HIGH FLUX trip was not blocked', 'source range high flux'],
     ir_high_flux: ['INTER RANGE rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
     hi_flux_lo: ['REACTOR POWER rose past {sp} % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
@@ -1447,22 +1468,26 @@
     lo_flow: ['RCP FLOW fell too low, so too little water was cooling the reactor', 'low reactor coolant loop flow'],
     hi_pzr_level: ['PRESSURIZER LEVEL rose to {sp} %', 'high pressurizer level'],
     sg_lolo_level: ['STEAM GENERATOR LEVEL fell to {sp} %', 'steam generator low-low level'],
-    ot_delta_t: ['the water in the reactor got too hot for its pressure', 'overtemperature delta-T'],
+    ot_delta_t: ['the water in the reactor was too hot for its pressure', 'overtemperature delta-T'],
     op_delta_t: ['the reactor made more heat than it is allowed to', 'overpower delta-T'],
     safety_injection: ['the emergency pumps (ECCS) started, and that always trips the reactor', 'safety injection'],
-    si_lo_pzr_press: ['PRIMARY PRESSURE fell so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
-    si_lo_steam_press: ['SG PRESS fell so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
+    si_lo_pzr_press: ['PRIMARY PRESSURE was so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
+    si_lo_steam_press: ['SG PRESS was so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
     si_hi_ctmt_press: ['CONTAINMENT PRESSURE rose so high that the emergency pumps (ECCS) started', 'safety injection on high containment pressure'],
     turbine_trip: ['the turbine tripped, and that always trips the reactor', 'turbine trip'],   // saves made before #933 only
     /* a turbine trip does not trip the reactor here (#933); the steam has nowhere to go and the pressure does it. MEASURED at
      * full power: turbine, vacuum or feed lost, reactor trip on hi_pzr_press 7 to 8 s later; overfed steam generator, 10 s */
-    turbine_first: ['PRIMARY PRESSURE rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure']
+    turbine_first: ['PRIMARY PRESSURE rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure'],
+    /* ROD MG TRIP drops the rods and is no reactor trip signal; the pressure follows the lost power. MEASURED: low-pressure trip 26 s
+     * later at full power, 33 s at half power, 205 s at Raise Power's start; the gauge read 1734 to 1753 psi, limit 1775 */
+    rod_mg_first: ['PRIMARY PRESSURE fell below {sp} psi after ROD MG TRIP dropped the rods', 'rod drive MG sets tripped, then low pressurizer pressure']
   };
-  InstructorLayer.tripWhy = function (rps, turbineFirst) {
+  InstructorLayer.tripWhy = function (rps, turbineFirst, rodMgFirst) {
     var id = rps && rps.last_trip_reason, own = Object.prototype.hasOwnProperty;
     if (id === 'safety_injection' && own.call(TRIP_WHY, rps.si_cause)) id = rps.si_cause;
     var row = ((rps && rps.trip_setpoints) || []).filter(function (r) { return r.id === id; })[0];
     if (id === 'hi_pzr_press' && turbineFirst) id = 'turbine_first';
+    if (id === 'lo_pzr_press' && rodMgFirst) id = 'rod_mg_first';
     if (!own.call(TRIP_WHY, id)) return null;
     var say = TRIP_WHY[id][0];
     if (say.indexOf('{sp}') >= 0) {
@@ -1719,18 +1744,24 @@
       if (turbOff && c.turbOff === false) c.turbOffT = simTime; else if (!turbOff) c.turbOffT = null;
       c.turbOff = turbOff;
       c.turbFirst = c.turbOffT != null && simTime - c.turbOffT < 60;
+      /* the same for ROD MG TRIP: rods that were out, on a reactor making power, with the pressure above the limit that then trips it */
+      var insM = snapshot.instruments || {}, mgOff = !!insM.rod_mg_tripped, rowM = ((snapshot.rps_state && snapshot.rps_state.trip_setpoints) || []).filter(function (r) { return r.id === 'lo_pzr_press'; })[0];
+      if (mgOff && c.mgOff === false && c.mgRodsOut && rowM && insM.primary_pressure > rowM.setpoint) c.mgOffT = simTime; else if (!mgOff) c.mgOffT = null;
+      c.mgOff = mgOff;
+      if (!mgOff) c.mgRodsOut = insM.power_range > 1 && ((snapshot.control_state && snapshot.control_state.rod_groups) || []).some(function (g) { return g.steps > 0; });
+      c.mgFirst = c.mgOffT != null && simTime - c.mgOffT < 300;
     }
     /* THE CAUSE IS HELD FROM THE FIRST TRIPPED TICK UNTIL THE REACTOR IS UNTRIPPED: ECCS STOP clears `si_cause` while the trip
-     * stands, and the notice then lost "SG PRESS fell so low". The ids are held and saved (`trip_cause`), never the words. */
+     * stands, and the notice then lost "SG PRESS was so low". The ids are held and saved (`trip_cause`), never the words. */
     var rs = snapshot.rps_state;
     if (!tripped) c.tripCause = null;
-    else if (!c.tripCause && rs && rs.last_trip_reason) c.tripCause = { id: rs.last_trip_reason, si: rs.si_cause || null, turb: !!c.turbFirst };
-    c.tripWhy = c.tripCause ? InstructorLayer.tripWhy({ last_trip_reason: c.tripCause.id, si_cause: c.tripCause.si, trip_setpoints: rs && rs.trip_setpoints }, c.tripCause.turb) : null;
+    else if (!c.tripCause && rs && rs.last_trip_reason) c.tripCause = { id: rs.last_trip_reason, si: rs.si_cause || null, turb: !!c.turbFirst, mg: !!c.mgFirst };
+    c.tripWhy = c.tripCause ? InstructorLayer.tripWhy({ last_trip_reason: c.tripCause.id, si_cause: c.tripCause.si, trip_setpoints: rs && rs.trip_setpoints }, c.tripCause.turb, c.tripCause.mg) : null;
     c.scramSeen = tripped && !!c.scramArmed && !c.scramExempt;
     if (c.scramSeen && !tripOk(c) && !c.scramMsg && (!this.pendingMessage || c.precondMsg)) {
       c.scramMsg = true;
       c.precondMsg = false;
-      this.pendingMessage = scramNoticeMsg(this._rewindReady && this._rewindToIdx >= 0 ? this._rewindToIdx + 1 : 0);
+      this.pendingMessage = this._tripNoticeMsg();
     } else if ((!c.scramSeen || tripOk(c)) && c.scramMsg) {
       /* `scramMsg` is the flag saying the standing comment is OURS to clear — the same
        * ownership idiom `precondMsg` uses, and for the same reason: an unconditional clear
@@ -2332,6 +2363,11 @@
      * isolated, orifice A AND orifice B), so ONE row means both orifices are open. A row on
      * `letdown_orifice_a` alone would tick on the A 3 % button, which opens A only. */
     /* row 4 (2026-12-14): the A+B lamp became OPEN — same test, one selection */
+    /* SLOW LIT BESIDE THE RODS (2026-12-25): the board's selector, as the control rods' own group publishes it */
+    rod_speed_slow: function (cs) {
+      var g = ((cs && cs.rod_groups) || []).filter(function (x) { return x && x.function === 'control'; })[0];
+      return g && typeof g.speed === 'string' ? (g.speed === 'slow' ? 1 : 0) : undefined;
+    },
     letdown_open_lit: function (cs) {
       if (!cs || typeof cs.letdown_open !== 'boolean') return undefined;
       return (cs.letdown_isolated !== true && cs.letdown_open) ? 1 : 0;
@@ -2613,9 +2649,13 @@
     var key = c.procedure_id + '#' + c.idx, w = this._numSt, rd = function (p) { var v = readParam(sn, p).value; return typeof v === 'number' && isFinite(v) ? v : null; };
     if (!w || w.key !== key || w.c !== c) { w = this._numSt = { key: key, c: c, v: st.do.map(function () { return null; }), at: [] }; }
     if (w.stale === sn) return w.v;   // just loaded: the last snapshot is still the plant from before the load
-    st.do.forEach(function (d, i) { if (!d.num) return; var r = rd(d.num.p), box = rd(d.num.box), own = box != null && w.v[i] != null && InstructorLayer.numErr(d.num, w.v[i], box) < 0.5;
-      if (w.adopt) { if (box != null && r != null) { w.v[i] = box; w.at[i] = r; w.adopt = false; } }
-      else if (r != null && (w.v[i] == null || (!own && Math.abs(r - w.at[i]) >= d.num.again))) { w.v[i] = r < d.num.from ? d.num.else : 5 * Math.round((r + d.num.plus) / 5); w.at[i] = r; } });
+    st.do.forEach(function (d, i) { if (!d.num) return;
+      /* a dose off the box itself ("10 ppm lower"): its own check knows what the box read when the step opened (`drop`), and the card counts from that same reading. Two readings a moment apart asked for a number the check did not take (2026-12-26) */
+      var dk = d.num.p !== d.num.box ? -1 : d.rows.filter(function (q) { return (st.accs[q] || {}).drop; })[0], ds = dk >= 0 && (c.accsState || [])[dk];
+      if (ds && !ds.met && ds.open != null) { w.v[i] = Math.round(ds.open + d.num.plus); w.at[i] = ds.open; w.adopt = false; return; }
+      var r = rd(d.num.p), box = rd(d.num.box), own = box != null && w.v[i] != null && InstructorLayer.numErr(d.num, w.v[i], box) < 0.5;
+      if (w.adopt && !(dk >= 0 && !(ds && ds.met))) { if (box != null && r != null) { w.v[i] = box; w.at[i] = r; w.adopt = false; } }
+      else if (r != null && (w.v[i] == null || (!own && Math.abs(r - w.at[i]) >= d.num.again))) { w.v[i] = r < d.num.from ? d.num.else : (d.num.step || 5) * Math.round((r + d.num.plus) / (d.num.step || 5)); w.at[i] = r; w.adopt = false; } });
     return w.v;
   };
   /* how far the box is from the card's number: `else` is exact, the sum takes `tol` either way */
@@ -2640,7 +2680,39 @@
    * boron, the rods) has no margin and no wait: the rule comes and goes at the press. Nothing is saved: a new step, a Rewind or a loaded game starts from the plain reading. */
   var WHEN_BAND = { tavg_tref_dev_c: 0.1, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, boron_gap_ppm: 4, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3, WHEN_MEAN = { tavg_tref_dev_c: 10 };
   InstructorLayer.WHEN_HOLD_S = WHEN_HOLD_S;
+  /* FAST ONLY WITH SLOW RODS (2026-12-25; owner: "a higher time warp but a slow speed rod insertion is still quick but overshoots less"). MEASURED: a held button at MED and 60x tripped the reactor in
+   * 4 of 4 rides of Raise Power, at SLOW and 60x in none. A step whose actions ask for SLOW (`slow: true`, RD.CklShort) runs at SLOW_MOST or less while another speed is lit: the service takes the clock
+   * down when the other speed is pressed, and again if the rods are moved with it at a higher clock (the watchdog's door, `_watchDrop`). It works with Auto warp off too. With SLOW lit the clock never changes under a held button. */
+  InstructorLayer.prototype._slowRods = function (on) {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
+    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._slowSt = null; return; }
+    var off = K.capped(st, { do_met: this._doMet(), when_on: on }), w = this._slowSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
+    if (off && !(w && w.c === c && w.idx === c.idx && w.off && !(g && (g.moving || g.held))) && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'slow', slow: true, to: K.SLOW_MOST, detail: 'SLOW is not lit' };
+    this._slowSt = { c: c, idx: c.idx, off: off };
+  };
+  /* THE CLOCK WAITS FOR THE HAND (2026-12-26, newcomer: "from in range to -13.3 between two looks"). The moment a rule asks for the rods and no button is held, the clock comes down to SLOW_MOST, once, and the card suggests that speed
+   * until the button is up and the reading is where the rule says to stop. It never changes under a held button. MEASURED, Raise Power, 60x against this: a player who looks every 2 s had 11 holds and ΔREF -15 to +11, now 6 and -10 to +5;
+   * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
+  InstructorLayer.prototype._lookNow = function (on) {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
+    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._lookSt = null; return; }
+    var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
+    if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
+    if (g && (g.moving || g.held)) return;
+    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: false });
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, to: K.SLOW_MOST, detail: ask };
+    q.on = !!ask;
+  };
+  /* `was`: a rule has been due in this step (the "back in range" line) */
   InstructorLayer.prototype._shortWhen = function () {
+    var on = this._shortWhenRead(), c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], w = this._whenSt;
+    this._slowRods(on); this._lookNow(on);
+    if (on && w && st && RD.CklShort && RD.CklShort.band(st) && RD.CklShort.ruleOn(st, { accs: c.accsState, when_on: on, awaiting_ack: !!c.awaitingAck })) w.was = true;
+    return on;
+  };
+  InstructorLayer.prototype._bandOut = function () { return !!(this._whenSt && this._whenSt.out); };
+  InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
+  InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
     if (!st || !st.do || !snapshot || !st.do.some(function (d) { return d.when; })) { this._whenSt = null; return null; }
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
@@ -2649,14 +2721,23 @@
     /* how fast ΔREF moves, °C a plant-second, over the last 20 */
     var H = w.hist || (w.hist = []); H.push([t, w.mean.tavg_tref_dev_c]); while (H.length > 2 && t - H[1][0] >= 20) H.shift(); w.pace = t - H[0][0] >= 10 ? (H[H.length - 1][1] - H[0][1]) / (t - H[0][0]) : 0;
     w.t = t; var bank = readParam(snapshot, 'control_bank_steps').value; if (w.bankT == null || bank !== w.bank) { w.bank = bank; w.bankT = t; }
+    /* THE RANGE OF A `band` ACTION, judged by itself (critic, 2026-12-25): the line under it read the rules, and a `fix` that comes first puts the rules out, so it said "in range" at -9 °F. The same mean, margin and time as the rules */
+    var bd = st.do.filter(function (d) { return d.out; })[0], q0 = bd && bd.out; w.out = null;
+    if (q0) { var bv = q0.p in w.mean ? w.mean[q0.p] : readParam(snapshot, q0.p).value, m = w.outOn ? WHEN_BAND[q0.p] || 0 : 0, is = typeof bv === 'number' && (bv < q0.lo + m || bv > q0.hi - m);
+      if (w.outOn == null || is === w.outOn) { w.outOn = is; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = is; w.outT = null; }
+      w.out = w.outOn; }
     return st.do.map(function (d, i) {
       if (!d.when) return false;
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
       if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
+      /* A HELD ROD RULE GOES OUT WITH THE TILE (2026-12-26). At 1x the mean is 10 to 15 real seconds behind it: MEASURED in the browser, "hold WITHDRAW until it reads above +3.0" stood lit over a tile that read +3.1, and a player who does the lit line pressed 16 times for nothing */
+      var hq = d.hold && w.on[i] ? [].concat(d.when).filter(function (q) { return q.off != null; })[0] : null, hv = hq && readParam(snapshot, hq.p).value;
+      if (hq && typeof hv === 'number' && (/</.test(hq.op) ? hv >= hq.off : hv <= hq.off)) { w.on[i] = false; w.since[i] = null; if (hq.p in w.mean) w.mean[hq.p] = hv; if (w.out) { w.out = w.outOn = false; w.outT = null; } return false; }
       var was = !!w.on[i], set = true, all = true;   // `set`: what the player sets; `all`: with the gauges
       [].concat(d.when).forEach(function (q) {
         var v = q.p in w.mean ? w.mean[q.p] : readParam(snapshot, q.p).value, b = WHEN_BAND[q.p];
-        if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
+        if (was && q.off != null) q = Object.assign({}, q, { v: q.off });   // `off`: the reading the rule tells the player to stop at. It stays lit until then
+        else if (was && b) q = Object.assign({}, q, q.op === '~' ? { tol: (q.tol != null ? q.tol : 1) + b } : { v: q.v + (/</.test(q.op) ? b : -b) });
         if (self._predMet(v, q)) return; all = false; if (!b) set = false;
       });
       if (d.turn && !self._turned(w, d, t)) all = false;
@@ -3848,6 +3929,7 @@
       if (p === undefined) p = c.value;
       return p === undefined ? 'none' : (+p === 0 ? 'shut' : 'open');
     },
+    rod_speed: function (c) { return String(c.speed); },                                     /* SLOW and FAST are two buttons: FAST is no evidence for SLOW (2026-12-26) */
     set_lpi: function (c) { return CMD_SENSE.set_hpi(c); },                                 /* the alias, same switch (pwr2_shell) */
     set_letdown: function (c) { return c.open === true ? 'open' : 'shut'; },                  /* shell: open iff open === true */
     set_afw_block: function (c) { return c.open === false ? 'shut' : 'open'; },               /* shell: blocked iff open === false */
@@ -4308,7 +4390,7 @@
     /* The standing trip comment is re-worded on each read from the ring (M5 writes `_rewindToIdx` just before the
      * block): a trip on the first tick after a step change, or a Rewind used since, moves the landing step. */
     if (this.checklist && this.checklist.scramMsg && this.pendingMessage) {
-      this.pendingMessage = scramNoticeMsg(this._rewindReady && this._rewindToIdx >= 0 ? this._rewindToIdx + 1 : 0);
+      this.pendingMessage = this._tripNoticeMsg();
     }
     return this.pendingMessage
       ? { message: this.pendingMessage[this.register] || null, message_register: this.register }
@@ -4414,6 +4496,7 @@
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
         trip_notice: this._tripNotice(),
+        trip_rewind: this._tripNotice() ? this._tripRewind() : null,   // { step, presses }: the nearest start of a step that was not tripped
         trip_why: this._tripNotice() ? this.checklist.tripWhy || null : null,   // { learning, industry }: what tripped it
         /* #968 — the cooling-water line in both registers, or null: the player's own change if the step waits on it, else
          * the start that put the water back */
@@ -4437,7 +4520,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4511,7 +4594,8 @@
   InstructorLayer.prototype.setRegister = function (value) { this.register = value; };
   // M5 → M6, written just before each snapshot assemble (#660 items 17-18). The rewind ring
   // is M5's; whether the walkthrough may offer "back one step" is a fact about that ring.
-  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring, steps) {
+  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring, steps, tripped) {
+    this._rewindTripped = (v && tripped) ? tripped : [];   // parallel to `ring`: that checkpoint's reactor was already tripped
     this._rewindSteps = steps || [];   // WATCHDOG_SPEC §6 — every step index (0-based) the ring holds a start checkpoint for, ready or not
     this._rewindReady = !!v;
     this._rewindRing = (v && ring) ? ring : [];   // #965 — the step index each successive Rewind press lands on
@@ -4662,7 +4746,7 @@
       var cproc = null;
       if (cpool) for (var ci = 0; ci < cpool.length; ci++) if (cpool[ci].id === cs.procedure_id) cproc = cpool[ci];
       if (cproc) {
-        cs = splitSaved(cs, cproc);
+        cs = splitSaved(cs, cproc); cs = rowsSaved(cs, cproc.steps[cs.idx]);
         // acc_streak absent = a save written before #142; 0 is exactly what that
         // save used to restore as, so old saves keep their old behaviour.
         var cStreak = cs.acc_streak || 0;

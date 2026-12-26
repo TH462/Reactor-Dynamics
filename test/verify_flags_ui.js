@@ -1230,7 +1230,7 @@ function pinChannel(ch) {
           : 'pwr_startup start button not found');
   await b.ctx.close();
 
-  // The player's window (no `mmode` in the URL) offers Lessons, Walkthroughs and Free Play
+  // The player's window (no `mmode` in the URL) offers Free Play, Scenarios and Walkthroughs
   // (#816); the campaign and scenario areas are reachable only through the door.
   b = await build('dev', SHELL.replace('&mmode=free', ''));
   await b.page.click('#mainMenuBtn');
@@ -1242,8 +1242,8 @@ function pinChannel(ch) {
     return { picked: document.getElementById('mpSplit').classList.contains('picked'),
              paneShown: !!c && c.offsetHeight > 0, starts: c ? c.querySelectorAll('.btn').length : -1 };
   });
-  ck('player window: the first view lists Free Play, Scenarios, Walkthroughs, Lessons and draws no pane (#816)',
-    tabsPlain.join(',') === 'free,accidents,walkthroughs,lessons' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
+  ck('player window: the first view lists Free Play, Scenarios, Walkthroughs, no Lessons, and draws no pane (#816)',
+    tabsPlain.join(',') === 'free,accidents,walkthroughs' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
     tabsPlain.join(',') + ' ' + JSON.stringify(firstView));
   // Clicking a category moves the list into the left column and draws THAT category's pane.
   await b.page.click('[data-mmode="walkthroughs"]');
@@ -1693,10 +1693,25 @@ function pinChannel(ch) {
 
   var s1 = await menuPage('public');
   var v1 = await sh(s1.page);
-  ck('#816 public, first visit: three categories, no Lessons (preview since 2026-12-23); the Walkthroughs pane marks the first warm-up NEXT (owner, 2026-12-24)',
+  ck('#816 public, first visit: three categories, no Lessons (off since 2026-12-25); the Walkthroughs pane marks the first warm-up NEXT (owner, 2026-12-24)',
     v1.cats.join() === 'free,accidents,walkthroughs' && v1.next === 'pwr_pressure_control' && !v1.opener && !v1.lesson, JSON.stringify(v1));
-  var sL = await menuPage('preview'), vL = await sh(sL.page);
-  ck('#816 preview: Lessons is the fourth category and offers Lesson 1',
+  /* HIDDEN IN EVERY BUILD (owner, 2026-12-25: "Hide the lessons in 1.12 until we perfect them in the new diagram."): the test site and a
+   * local checkout list no row, no pane and no opener, also by the ?mmode= and ?opener=1 doors. Red if the stage goes back to 'preview'. */
+  for (const ch of ['preview', 'dev']) {
+    var h = await menuPage(ch, null, '&mmode=lessons&opener=1'), vh = await sh(h.page);
+    var said = await h.page.evaluate(function () {
+      document.querySelector('[data-mmode="free"]').click();
+      return { offer: !!document.querySelector('[data-opener-start], [data-mlesson]'),
+        text: /\blessons?\b/i.test(document.getElementById('missionOverlay').textContent + document.getElementById('instructorCard').textContent + document.getElementById('mainMenuBtn').title) };
+    });
+    ck('lessons hidden on ' + ch + ': no menu row, no lesson or opener offered, no text naming one',
+      vh.cats.indexOf('lessons') === -1 && !vh.opener && !vh.lesson && !said.offer && !said.text, JSON.stringify([vh.cats, said]));
+    await h.ctx.close();
+  }
+  /* the area switched on by hand (the ?flags= override lifts 'off') keeps what a player would get covered */
+  var ON = '&flags=+openers';
+  var sL = await menuPage('preview', null, ON), vL = await sh(sL.page);
+  ck('#816 lessons switched on by hand: Lessons is the fourth category and offers Lesson 1',
     vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
   ck('#816 public: the two warm-ups, then the six parts named Startup/Shutdown Part 1-3, in cycle order',
     v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
@@ -1780,7 +1795,7 @@ function pinChannel(ch) {
     var t = await pg.evaluate(function () { return RD.__dev.service().simTime; });
     await pg.waitForFunction(function (t) { return RD.__dev.service().simTime > t; }, t + secs, { timeout: 30000 });
   }
-  var s5 = await menuPage(null);
+  var s5 = await menuPage(null, null, ON);
   var p5 = s5.page;
   await p5.click('#missionClose');
   await runFor(p5, 1);
@@ -1852,7 +1867,7 @@ function pinChannel(ch) {
     (await p5.evaluate(function () { return RD.__dev.autosave(); })) === true);
   await s5.ctx.close();
 
-  var s6 = await menuPage(null, prog({ completed_openers: ['lesson_shut_down'] }));
+  var s6 = await menuPage(null, prog({ completed_openers: ['lesson_shut_down'] }), ON);
   var v6 = await sh(s6.page);
   ck('#816: only the lesson done -> NEXT is the first warm-up (2026-12-24), and the lesson carries its ✓',
     v6.next === 'pwr_pressure_control' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));

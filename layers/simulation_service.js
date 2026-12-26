@@ -1148,9 +1148,9 @@
     var wd = this.instructor.consumeWatchDrop ? this.instructor.consumeWatchDrop() : null;
     if (wd) {
       /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
-      if (this.timeAcceleration > 1) {
-        this.timeAcceleration = 1.0; this._authoredSpeed = false; this._applyTier();
-        if (!stop) snap.metadata.speed_snap = { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
+      if (this.timeAcceleration > (wd.to || 1)) {   // `to`: a walkthrough step that asks for SLOW rods has another speed lit (InstructorLayer._slowRods)
+        this.timeAcceleration = wd.to || 1.0; this._authoredSpeed = false; this._applyTier();
+        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? 'look' : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
       }
     }
     this._warpDrop = null;
@@ -1206,7 +1206,7 @@
   /* THE STEP EACH SUCCESSIVE "REWIND STEP" PRESS LANDS ON (0-based), first press first (#965: the strand notice says
    * how many presses reach the step it names). Press k restores checkpoints[length - 1 - k] — the button restores
    * [length - 2] and truncates the ring to it, so the next press restores the one under it. Stops at the first
-   * checkpoint that is not this procedure's. [] unless the button is ready. */
+   * checkpoint that is not this procedure's, and at step 1. [] unless the button is ready. */
   SimulationService.prototype._checklistRewindRing = function () {
     if (!this._checklistRewindReady()) return [];
     var pid = this.instructor.checklist.procedure_id, out = [];
@@ -1214,8 +1214,19 @@
       var cs = this.checkpoints[j] && this.checkpoints[j].instructor && this.checkpoints[j].instructor.checklist;
       if (!cs || cs.procedure_id !== pid || !(cs.idx >= 0)) break;
       out.push(cs.idx);
+      if (cs.idx === 0) break;   // the button is off on step 1: an earlier run's checkpoints lie under it and no press reaches them
     }
     return out;
+  };
+
+  /* Whether the reactor was already tripped at each of those checkpoints, same order: the trip notice offers "before the trip" and
+   * a checkpoint laid on a tripped plant is not that. */
+  SimulationService.prototype._checklistRewindTripped = function () {
+    var n = this.checkpoints.length;
+    return this._checklistRewindRing().map(function (_, k) {
+      var cp = this.checkpoints[n - 2 - k], cf = cp.control_failure, e = cp.engine && cp.engine.state;
+      return !!((cf && cf.rps && cf.rps.scrammed) || (e && e.pt && e.pt.reactor_trip));
+    }, this);
   };
 
   /* EVERY STEP (0-based) THE RING HOLDS A START-OF-STEP CHECKPOINT FOR, this procedure only (WATCHDOG_SPEC §6): what decides
@@ -1352,7 +1363,7 @@
      * 17-18). Answered HERE rather than at the one call site that matters, because
      * assembleSnapshot() builds an instructor block of its own and is called standalone —
      * a value written once per tick would ride out of those calls stale. */
-    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps());
+    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps(), this._checklistRewindTripped());
     return this.instructor.getSnapshotBlock
       ? this.instructor.getSnapshotBlock()
       : this.instructor.getMessage();

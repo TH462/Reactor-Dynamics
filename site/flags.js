@@ -93,8 +93,9 @@
      * tried it. Going public also means putting Lessons back into the texts a public reader sees: the manual (ch1 §1.4, ch3 §3.6, ch7 §7.2),
      *  the Main Menu tooltip and quick tour, about.html, README.md, changelog.html. */
     openers: {
+      /* OFF since 2026-12-25 (owner: "Hide the lessons in 1.12 until we perfect them in the new diagram."): also on the test site. */
       label: 'Lessons',
-      stage: 'preview',
+      stage: 'off',
       desc: 'Main Menu, Lessons: short lessons answered by clicking the plant (scenarios/lesson_*.js; new design 2026-12-23).',
       soon: 'The first lesson is being tried out. The walkthroughs and Free Play are open now.',
     },

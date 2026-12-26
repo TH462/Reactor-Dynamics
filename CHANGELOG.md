@@ -30,7 +30,56 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.0-rc2] — 2026-12-25
+## [1.12.0-rc3] — 2026-12-26
+
+- **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f.
+
+### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)
+
+- **Hold Full Power no longer waits for a rod position.** Steps 3 to 5 ended on CONTROL ROD POSITION 600, which no line told the player to do. Step 3 now waits for the water to fall below 575 °F (301.7 °C) and asks for WITHDRAW until 577 °F (302.8 °C). Steps 4 and 5 end on BORON STATUS HOLD and
+  580 °F (304.4 °C) or less. MEASURED, 4 seeds, chained and from the menu: 3 or 4 holds, 173 to 213 plant-minutes, 573.9 to 590.5 °F.
+- **Let go of the rods inside the range**, not at the number that started the move: ΔREF −7.0 to −3.0 and +7.0 to +5.0 in Startup Part 3, 575 to 577 and 588 to 586 °F in Hold Full Power. The rule stays lit until then, and goes out as soon as the gauge on the board shows it.
+- **The clock comes down to 10× once when the rods are needed**, with a short note, and never while a rod button is held.
+- **Boron steps print the player's own next number** ("Type 847 in the BORON box and press Enter. That is 10 ppm lower.").
+- **The outline stands on the control the marked line names, and not before its cue**, in all nine walkthroughs (`RD.CKL_HL`, `ui/manual_procedures.js`). Read by script before: 126 marked lines had the outline on another control, on none, or too early; Startup Part 2 step 11 said "tap WITHDRAW" with INSERT outlined.
+  It is dark while the card counts a wait. Pressure Control step 2 outlines OFF at 2200 psi (15.17 MPa), and asks for MANUAL again only while the spray is off and pressure is above 2205 psi (15.20 MPa). A cue is forgotten when plant time goes back (Rewind step, a loaded save).
+- **Startup Part 3 step 4 keeps ΔREF between 0.0 and +7.0** and lets go of WITHDRAW at +2.0 °F (1.1 °C), not +3.0: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0. **Hold Full Power step 3 is done at 577 °F (302.8 °C)**, not at rod step 617 under a held button. With the rods at 627 the note at WITHDRAW says so in place of "Keep holding."
+- SLOW is a check of its own in the first step that needs it. After a trip no rod line is marked. A save made in one of the changed steps keeps its ticks on the right checks (`accs_from`).
+- An injection in `run_walkthrough_routes` that throws or changes nothing now fails loudly.
+
+### Changed — Startup Part 3 after the owner's play (2026-12-25)
+
+- **A held WITHDRAW goes on after a rod stop.** The 103 % stop reads a noisy gauge; one reading over the line ended the whole hold. The rods now wait while the stop stands and move again when it clears, for as long as the button is held. A note at the button names the stop.
+- **Startup Part 3: LOAD 90 first, then RATE 1 and LOAD 100.** Keeping ΔREF in range is a numbered step, with the rod moves under it. The line that is due is marked "Now", and only then are the rod buttons ringed.
+- **Startup Part 3 and Hold Full Power: SLOW rods and one clock speed** (owner, 2026-12-25). The clock no longer changes from 60× to 5× under a held button. A rod rule ends at a reading ("hold WITHDRAW until it reads above −3.0, then let go"), not
+  at a step count. With MED or FAST lit the clock stays at 10× or less, and a yellow line says "Press SLOW". MEASURED, seeds 42, 7, 1 and 2: Startup Part 3 takes 6 holds and 81 s on the clock, Hold Full Power 3 to 6 holds and 201 to 233 s, no trip.
+- **Both parts end cooler.** Startup Part 3 ends with ΔREF at −5.0 to +3.0 °F, Hold Full Power at 584 °F (306.7 °C) or less. From 588 °F the first load cut of Shutdown Part 1 lit the high temperature alarm (594 °F, 312.2 °C). Its step 4 no longer ticks "OUTPUT near 30 MW" for a moment on the way down.
+- **Hold Full Power keeps one range, 575 to 588 °F, in every step.** Goal line, actions and rules say the same thing, and the part opens with a short description.
+- **The line under a range says what is true.** It read "in range" while another line came first. Yellow is out of range, green is in range. Red is for a trip or an alarm.
+- **Letting go of a rod button is never refused**, and a save made while the button is held does not move the rods after the load. New command `rod_speed`; `rod_groups[].speed` follows the press. Gate: `run_rod_hold`.
+- A walkthrough can open with a short description of the part (Startup Part 3 has one).
+- "More" on a finished walkthrough opens. The button to the next walkthrough is filled.
+
+### Changed — screens and Safari (2026-12-26)
+
+- **Lessons are hidden in every build**, the test site and a local copy included (were: test site only), until they are reworked on the new
+  diagram (owner, 2026-12-25). `?flags=+openers` switches them on for one page load.
+
+- **An arrow beside a number box changes its own box** (review, 2026-12-26). The arrows' invisible 24 px tap areas reached over the next box. MEASURED on the older board at 390x844 and 1366x768: LOAD's arrows moved RATE, the heater arrows moved the
+  pressure setpoint, SG FEED's up arrow was partly the STEAM DUMP setpoint's, and on a phone the charging box (in MANUAL) could not be tapped. Each area is now cut out where another control is drawn (`clipZones`, pwr_board.js) and unchanged elsewhere.
+  In 1.11.2 too, but for LOAD, whose RATE box is new. Gate: `verify_phone_ui` `covered`.
+
+- **Phone: Set sends the typed number in Safari** (review, 2026-12-26). In free play the number box took the press on its own Set key as a press on the box and cancelled the touch; Safari then sends no click, so Set did nothing and BORON went
+  back to its old value. MEASURED in WebKit 26.5 by touch at 390x844 and 375x667: 0 commands from Set in all ten boxes, now 1 each. The box leaves a key inside it alone (`buildNumber`, pwr_board.js). Not in 1.11.2, which has no Set key.
+  Gate: `verify_phone_ui` `setkey`, `slide`, `arrows`, `dead`.
+
+- **The pipes no longer flash in Safari** (owner, 2026-12-26: "strobing /flashing on most of the pipes"). WebKit can lose the colour of a straight line of two points when part of the page is redrawn, so a pipe turned gray for a frame or more. MEASURED in
+  WebKit 26.5 at 1x: 76 of 90 frames showed a gray pipe, now 0. Straight lines on the board are written with their middle point (`StdPipe.pointsAttr`); nothing else about the drawing changes. Gate: `verify_pipe_flicker` (new).
+- **The trip notice, after a play test of rc2** (2026-12-25). ROD MG TRIP is named as the start when the low pressure it causes trips the reactor (MEASURED 26 s later at full power, 205 s at Raise Power's start). The low-pressure cause gives its
+  limit, 1775 psi. "Before the trip" is only said of a step that began with the reactor untripped, with the number of presses that reach it (`checklist.trip_rewind`). On a touch screen, a tap that has ended no longer holds the notice out of view.
+  A double-click on Rewind step (under 400 ms) goes back one step, not two.
+
+### Changed — up to rc2 (2026-12-25)
 
 - **When the reactor trips during a walkthrough, the notice says what tripped it** (2026-12-25). "The reactor tripped: PRESSURIZER LEVEL rose to 87 %." It takes the protection system's first cause, so later trips do not replace it, and a
   Rewind clears it. A safety injection names the reading that started it (new `rps_state.si_cause`). A turbine trip does not trip this reactor by itself; MEASURED at full power, the pressure does 7 to 8 s later, and the notice says both. A cause

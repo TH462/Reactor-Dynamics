@@ -47,7 +47,7 @@
   var nudge = {};        // itemId -> {dx,dy}
   var pipeFlow = [];     // [{fromKey,toKey,flowEl,dir,dur}]
   var ro = null, scanTimer = null, lastSnap = null;
-  var releaseHandler = null;   // board-wide pointerup/cancel/blur → ends any held momentary button
+  var hiddenRelease = null, releaseHandler = null;   // board-wide pointerup/cancel/blur → ends any held momentary button
   var scrollGuard = null;      // #717 backstop — force the board wrap's scrollport back to origin
 
   function driver() { return RD.PwrBoardDriver || null; }
@@ -314,6 +314,34 @@
     stage.style.setProperty('--bd-s', s.toFixed(4));   // the stage scale, for hit zones sized in SCREEN px (.bd-num-steps)
     focusRescale();
     tuneLeaders(s);
+    clipZones();
+  }
+
+  /* A CONTROL'S OWN BOX WINS OVER ANOTHER BOX'S ARROW ZONE. The arrows' invisible tap areas (pwr_board.css, 24 screen px) reach over the
+   * neighbours once the board is small. MEASURED 2026-12-26 at 390x844: a tap on LOAD's arrows moved RATE, on HEATERS' arrows the pressure
+   * setpoint, and the charging box could not be typed in. Each zone is cut out where another control is drawn, and keeps the rest.
+   * Runs when the board changes size and when a box is shown or hidden, never per frame. */
+  var zonesOld = false;
+  function clipZones() {
+    if (!stage) return;
+    var C = [].map.call(stage.querySelectorAll('.bd-num-frame, button'), function (e) { return { e: e, r: e.getBoundingClientRect(), t: e.closest('[data-item]') }; })
+      .filter(function (c) { return c.r.width && c.e.parentNode.className !== 'bd-num-steps' && getComputedStyle(c.e).visibility !== 'hidden'; });
+    var W = [].map.call(stage.querySelectorAll('.bd-num-steps button'), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]') }; });
+    W.map(function (a) {   // all reading first, then all writing
+      var w = parseFloat(a.z.width), h = parseFloat(a.z.height), k = a.r.width / a.b.offsetWidth; if (!(w && h && k)) return null;
+      var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k, X = [0, w], Y = [0, h];
+      var H = C.filter(function (c) { return c.t !== a.t; }).map(function (c) { return [c.r.left / k - x0, c.r.right / k - x0, c.r.top / k - y0, c.r.bottom / k - y0]; })
+        .filter(function (q) { return q[0] < w && q[1] > 0 && q[2] < h && q[3] > 0; });
+      if (!H.length) return '';
+      H.forEach(function (q) { X.push(q[0], q[1]); Y.push(q[2], q[3]); });
+      var sort = function (v, m) { return v.filter(function (n) { return n >= 0 && n <= m; }).sort(function (p, q) { return p - q; }); }, d = '';
+      X = sort(X, w); Y = sort(Y, h);
+      for (var i = 1; i < X.length; i++) for (var j = 1; j < Y.length; j++) {
+        var x = (X[i] + X[i - 1]) / 2, y = (Y[j] + Y[j - 1]) / 2;
+        if (X[i] > X[i - 1] && Y[j] > Y[j - 1] && !H.some(function (q) { return x > q[0] && x < q[1] && y > q[2] && y < q[3]; })) d += 'M' + X[i - 1].toFixed(1) + ' ' + Y[j - 1].toFixed(1) + 'H' + X[i].toFixed(1) + 'V' + Y[j].toFixed(1) + 'H' + X[i - 1].toFixed(1) + 'Z';
+      }
+      return "path('" + (d || 'M0 0Z') + "')";
+    }).forEach(function (v, i) { if (v) W[i].b.style.setProperty('--bd-zone', v); else W[i].b.style.removeProperty('--bd-zone'); });
   }
 
   /* THE LINES FROM A READING TO ITS PART (driver `leaders`): static, over the drawings and under the buttons, built once at mount.
@@ -328,7 +356,7 @@
       if (!tiles[r[0]]) return;
       var g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'polyline'), c = document.createElementNS(NS, 'circle'), e = r[3][r[3].length - 1];
       g.setAttribute('data-of', r[0]); g.setAttribute('data-on', r[1]); if (r[2]) g.setAttribute('data-on-role', r[2]);
-      l.setAttribute('points', r[3].map(function (p) { return p.join(','); }).join(' '));
+      l.setAttribute('points', window.StdPipe.pointsAttr(r[3]));
       c.setAttribute('cx', e[0]); c.setAttribute('cy', e[1]);
       g.appendChild(l); g.appendChild(c); leadSvg.appendChild(g);
     });
@@ -782,6 +810,9 @@
       onPointerdown: function (e) {
         if (!editable || input.disabled) return;
         if (e.target === input || (stepBox && stepBox.contains(e.target))) return;
+        /* A key put into the box (the phone's Set, ui/phone_view.js) keeps its own press: Safari sends no click after a touch
+         * whose pointerdown was cancelled, so Set sent nothing (MEASURED in WebKit 26.5, 2026-12-26). */
+        if (e.target.closest('button:enabled')) return;
         e.preventDefault();
         input.focus();
         input.select();
@@ -1870,8 +1901,10 @@
     // Board-wide release for hold buttons — see endMomentary/buildButton.
     releaseHandler = function () { endMomentary(); };
     document.addEventListener('pointerup', releaseHandler);
+    hiddenRelease = function (e) { if (document.hidden) releaseHandler(e); };
     document.addEventListener('pointercancel', releaseHandler);
     window.addEventListener('blur', releaseHandler);
+    document.addEventListener('visibilitychange', hiddenRelease);   // a phone that goes to another app may send no blur
 
     /* #717 BACKSTOP. The real fix is `overflow: clip` on .pwr-board-wrap (pwr_board.css),
      * which stops the wrap being a scrollport at all. This catches the cases that CSS
@@ -1921,6 +1954,7 @@
       document.removeEventListener('pointerup', releaseHandler);
       document.removeEventListener('pointercancel', releaseHandler);
       window.removeEventListener('blur', releaseHandler);
+      document.removeEventListener('visibilitychange', hiddenRelease);
       releaseHandler = null;
     }
     if (scrollGuard) {
@@ -2048,7 +2082,7 @@
         /* Hidden (#69, 2026-12-14): driver.numberHidden — a box whose demand nothing reads right now. Visibility,
          * not display, so the board's geometry never moves. */
         var nhid = d.numberHidden ? !!d.numberHidden(rec.item, s) : false;
-        if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; }
+        if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; zonesOld = true; }
         if (rec.input.disabled !== ndis) rec.input.disabled = ndis;
         // Display unit, resolution and range hint (#238). Driven every frame like the value
         // itself, because a units change is not an event the board is told about — it just
@@ -2099,6 +2133,7 @@
         var str = v.toFixed(rec.digits);
         if (rec.input.value !== str) rec.input.value = str;
       });
+      if (zonesOld) { zonesOld = false; clipZones(); }
       // button select/disable states
       Object.keys(buttonEls).forEach(function (id) {
         var btn = buttonEls[id];

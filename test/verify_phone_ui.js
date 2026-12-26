@@ -15,6 +15,11 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   caret: ['typing', PV, 'setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);', '', 'type'],
   oldcaret: ['typing', PV, 'setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);', '', 'oldset'],
   oldset: ['typing', PV, "document.addEventListener('focusin', showSet);", ''],
+  setkey: ['setkey', 'ui/diagram/board/pwr_board.js', "if (e.target.closest('button:enabled')) return;", ''],   // the defect of 2026-12-26: Set sent nothing in Safari
+  slide: ['setkey', PV, "b.addEventListener('mousedown', function (e) { e.preventDefault(); });", "b.addEventListener('pointerdown', function () { b.click(); });"],   // sends at the press, not at the lift
+  dead: ['setkey', PV, "b.addEventListener('mousedown', function (e)", "b.addEventListener('pointerdown', function (e)"],
+  zones: ['setkey', 'ui/diagram/board/pwr_board.css', ' clip-path: var(--bd-zone, none);', '', 'covered'],   // arrow tap areas over the neighbours, as until 2026-12-26
+  zonesgone: ['setkey', 'ui/diagram/board/pwr_board.js', "return \"path('\" + (d || 'M0 0Z') + \"')\";", "return \"path('M0 0Z')\";", 'covered'],
   message: ['typing', PC, '.app.pv .app-toast { top: 1px !important; bottom: auto !important;', '.app.pv .app-toast {'],
   opens: ['sheets', PC, 'left: 0 !important; top: 0 !important; height: 132px !important;', ''],
   trend: ['sheets', PC, 'position: relative !important; left: 0 !important; top: 0 !important;', 'position: relative !important;', 'opens'],
@@ -153,6 +158,21 @@ function same() {   // the phone's figures against the board's own tiles and dri
   });
   return { marks: marks, bad: out, colours: Object.keys(cols).length, press: document.querySelectorAll('.pv-g b')[3].textContent };
 }
+function over() {   // 49 points of every control's own box: what a finger meets there; then the arrows' tap areas outside every other box
+  var st = document.querySelector('.pwr-board-stage'), bad = [], C = [].filter.call(st.querySelectorAll('button,.bd-num-frame'), function (e) { return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; });
+  var name = function (e) { return e.closest('[data-item]').getAttribute('data-item') + ' ' + (e.textContent.trim() || 'box'); }, own = function (e) { return e.closest('.bd-num-frame') || e; };
+  C.forEach(function (e) {
+    e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); var r = e.getBoundingClientRect(), n = 0, by = '';
+    for (var i = 0; i < 49; i++) { var h = document.elementFromPoint(r.left + r.width * (i % 7 + .5) / 7, r.top + r.height * (Math.floor(i / 7) + .5) / 7), k = h && h.closest('button,.bd-num-frame'); if (k && own(k) !== own(e)) { n++; by = name(k); } }
+    if (n) bad.push(name(e) + ' under ' + by + ' at ' + n + ' of 49 points');
+  });
+  C.filter(function (e) { return e.closest('.bd-num-steps'); }).forEach(function (e) {
+    e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); var r = e.getBoundingClientRect(), up = e.parentNode.firstChild === e, B = C.filter(function (c) { return own(c) === c; }).map(function (c) { return c.getBoundingClientRect(); }), n = 0, miss = 0;
+    for (var x = 1; x < 24; x += 2) for (var y = 1; y < 24; y += 2) { var X = r.left + x, Y = up ? r.bottom - y : r.top + y; if (B.some(function (q) { return X > q.left - 1 && X < q.right + 1 && Y > q.top - 1 && Y < q.bottom + 1; })) continue; var h = document.elementFromPoint(X, Y); if (!h || !st.contains(h)) continue; n++; if (!h.closest('.bd-num-steps')) miss++; }
+    if (miss > n * .5) bad.push(name(e) + ' lost ' + miss + ' of ' + n + ' points of its tap area');   // a caption drawn over a zone takes some of it, as it always did
+  });
+  return { n: C.length, bad: bad };
+}
 (async function () {
   await new Promise(function (r) { srv.listen(0, '127.0.0.1', r); });
   var url = 'http://127.0.0.1:' + srv.address().port + '/ui/shell.html?dev=1&engine=';
@@ -232,6 +252,66 @@ function same() {   // the phone's figures against the board's own tiles and dri
       var st = await p.evaluate(function (q) { var s = document.querySelector('.pwr-board-wrap .pv-set'), f = document.querySelector(q + ' .bd-num-frame').getBoundingClientRect(); if (!s) return null; var r = s.getBoundingClientRect(); return { size: Math.min(r.width, r.height), away: Math.max(r.left - f.right, f.left - r.right), dy: Math.abs((r.top + r.bottom - f.top - f.bottom) / 2) }; }, bor), o1 = '', o2 = '', left = -1;
       if (st) { await p.locator('.pwr-board-wrap .pv-set').tap(); await p.W(900); o1 = await i.inputValue(); left = await p.locator('.pwr-board-wrap .pv-set').count(); await i.tap(); await p.W(150); await p.keyboard.type('92'); await p.evaluate(function () { document.activeElement.blur(); }); await p.W(900); o2 = await i.inputValue(); }
       ok('oldset', !!st && st.size >= 44 && st.away >= 0 && st.away < 12 && st.dy < 25 && o1 === '700' && o2 === '700' && left === 0, 'the older small board: a Set key stands beside the box being typed in (' + JSON.stringify(st) + '), sends 700 (' + o1 + ') and goes; 92 left without it is dropped (' + o2 + ')'); await p.context().close();
+    },
+    /* Set, Enter and the arrows of every number box, by touch. Safari sends no click after a touch whose pointerdown was cancelled (MEASURED in
+     * WebKit 26.5, 2026-12-26: Set sent nothing). Chromium sends it, so there the page drops that click. WebKit itself is driven where it is installed. */
+    setkey: async function () {
+      var pw = require('playwright'), E = ['chromium'], bad = [], slid = [], step = [], dead = [], n = 0, m = 0, k = 0, runs = 0, cov = [], cn = 0;
+      if (process.argv.indexOf('--no-webkit') < 0 && fs.existsSync(pw.webkit.executablePath())) E.push('webkit'); else console.log('     setkey: without WebKit, Chromium alone');
+      for (var e of E) {
+        var b = e === 'webkit' ? await pw.webkit.launch({ headless: true }) : browser;
+        for (var size of brk ? [[390, 844]] : [[390, 844], [375, 667]]) {
+          var c = await b.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), p = await c.newPage(), cdp = e === 'chromium' && await c.newCDPSession(p), at = e + ' ' + size[0];
+          runs++; p.on('pageerror', function (x) { errs.push(x.message); }); p.setDefaultTimeout(5000); p.W = function (ms) { return p.waitForTimeout(ms); };
+          await p.goto(url + 'pwr2'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.W(1000);
+          await p.evaluate(function (safari) {
+            var x = document.getElementById('missionClose'); if (x) x.click(); window.SENT = []; var s = RD.__dev.service(), h = s.handleCommand; s.handleCommand = function (q) { SENT.push(q.action); return h.apply(this, arguments); };
+            if (safari) return; var gone = false; window.addEventListener('pointerdown', function (v) { gone = v.defaultPrevented; }); window.addEventListener('click', function (v) { if (gone && v.isTrusted) { v.stopImmediatePropagation(); v.preventDefault(); } gone = false; }, true);
+          }, e === 'webkit');
+          for (var walk of [false, true]) {
+            if (walk) { await menu(p, 'walkthroughs', '[data-wtstart="pwr_lower_power"]'); await p.W(500); }
+            await cmd(p, { action: 'set_charging_pump', running: true }); await cmd(p, { action: 'set_cvcs_auto', active: false }); await p.W(400);   // the charging box shows in MAN only
+            var B = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.bd-num-frame input'), function (i) { return !i.disabled && !i.readOnly && !RD.PwrBoardDriver.numberHidden({ id: i.closest('[data-item]').getAttribute('data-item') }, RD.PwrBoard.lastSnapshot()); }).map(function (i) { var t = i.closest('[data-item]'), g = t.closest('.pv-group'); return [t.getAttribute('data-item'), g && RD.PhoneView.sheets()[[].indexOf.call(g.parentNode.querySelectorAll('.pv-group'), g)]]; }); });
+            if (B.length < 8) bad.push(at + ' only ' + B.length + ' boxes');
+            for (var q of B) {
+              var sel = '[data-item="' + q[0] + '"]', i = p.locator(sel + ' .bd-num-frame input'), who = at + (walk ? ' walkthrough ' : ' ') + q[0]; if (q[1]) await sheet(p, q[1]);
+              try { for (var how of ['Set', 'Enter', 'slide']) {
+                await i.scrollIntoViewIfNeeded(); await i.tap(); await p.W(60);
+                await p.keyboard.type(await p.evaluate(function (id) { var i = document.querySelector('[data-item="' + id + '"] .bd-num-frame input'), x = parseFloat(i.value), r = RD.PwrBoardDriver.boundsFor({ id: id }), d = (i.value.split('.')[1] || '').length; return (r && x + 1 > r[1] ? x - 1 : x + 1).toFixed(d); }, q[0]));
+                await p.evaluate(function () { SENT.length = 0; }); var set = p.locator(walk ? '.pwr-board-wrap > .pv-set' : sel + ' .pv-set');
+                if (how === 'Set') await set.tap(); else if (how === 'Enter') await p.keyboard.press('Enter');
+                else {   // the finger goes down on Set and is lifted 150 px away
+                  var r = await set.boundingBox(), x = r.x + r.width / 2, y = r.y + r.height / 2, y2 = y > 200 ? y - 150 : y + 150;
+                  if (cdp) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x, y: y }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x, y: y2 }] }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+                  else { await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y2); await p.mouse.up(); }
+                }
+                await p.W(60); var sent = await p.evaluate(function () { return SENT.slice(); }); n++;
+                if (how === 'slide') { if (sent.length) slid.push(who + ' ' + sent); } else if (sent.length !== 1) bad.push(who + ' ' + how + ' sent ' + sent.length);
+                await p.evaluate(function () { document.activeElement.blur(); }); await p.W(30);
+                /* the sliding finger scrolls the page, which coasts on: a tap aimed while it moves lands elsewhere (MEASURED 2026-12-26) */
+                if (how === 'slide') await p.evaluate(function () { return new Promise(function (d) { var y = -1, n = 0, t = setInterval(function () { var q = document.body.scrollTop + document.documentElement.scrollTop; n = q === y ? n + 1 : 0; y = q; if (n > 4) { clearInterval(t); d(); } }, 30); }); });
+              }
+              await p.evaluate(function () { SENT.length = 0; }); for (var a of [0, 1]) await p.locator(sel + ' .bd-num-steps button').nth(a).tap(); await p.W(60); m++;
+              var s2 = await p.evaluate(function () { return SENT.length; }); if (s2 !== 2) step.push(who + ' ' + s2);
+              } catch (x) { bad.push(who + ' ' + x.message.split('\n')[0]); }
+            }
+            if (walk) for (var auto of [false, true]) { await cmd(p, { action: 'set_cvcs_auto', active: auto }); await p.W(500); var V = await p.evaluate(over); cn += V.n; V.bad.forEach(function (x) { cov.push(at + (auto ? ' AUTO ' : ' MAN ') + x); }); }
+            /* any other key whose press is cancelled, and that waits for a click, is dead in Safari; a held key and an arrow act on the press itself */
+            var D = await p.evaluate(function () { var out = [], n = 0; [].forEach.call(document.querySelectorAll('.pv-set'), function (b) { b.disabled = false; });
+              [].forEach.call(document.querySelectorAll('.app button'), function (b) { if (b.disabled || b.hasAttribute('data-momentary') || b.closest('.bd-num-steps') || /hold/.test(b.className)) return; n++; var v = new PointerEvent('pointerdown', { bubbles: true, cancelable: true }); b.dispatchEvent(v); if (v.defaultPrevented) out.push(b.textContent.trim() || b.id); b.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true })); });
+              document.activeElement.blur(); return [n, out]; });
+            k += D[0]; D[1].forEach(function (x) { dead.push(at + (walk ? ' walkthrough ' : ' ') + x); });
+          }
+          await c.close();
+        }
+        if (b !== browser) await b.close();
+      }
+      var w = await open(1366, 768, false); await cmd(w, { action: 'set_charging_pump', running: true }); await cmd(w, { action: 'set_cvcs_auto', active: false }); await w.W(500); var U = await w.evaluate(over); cn += U.n; U.bad.forEach(function (x) { cov.push('desktop 1366 ' + x); }); await w.context().close();
+      ok('covered', cn >= (runs * 2 + 1) * 80 && !cov.length, 'no control of the older board lies under another one\'s tap area, and the arrows keep the rest of theirs, on the phones and at 1366x768 (' + cn + ' controls): ' + (cov.slice(0, 6).join('; ') || 'all'));
+      ok('setkey', n >= runs * 50 && !bad.length, 'Set and Enter each send the typed number once, every box, free play and walkthrough, 390x844 and 375x667 (' + E.join(', ') + ', ' + n + ' presses): ' + (bad.slice(0, 6).join('; ') || 'all'));
+      ok('slide', n >= runs * 50 && !slid.length, 'a finger that slides off Set sends nothing: ' + (slid.slice(0, 6).join('; ') || 'all'));
+      ok('arrows', m >= runs * 18 && !step.length, 'a tap on an arrow is one step (' + m + ' boxes): ' + (step.slice(0, 6).join('; ') || 'all'));
+      ok('dead', k >= runs * 200 && !dead.length, k + ' keys that wait for a click do not cancel the touch: ' + (dead.slice(0, 6).join('; ') || 'all'));
     },
     sheets: async function () {
       var S = [[360, 640], [393, 760]], cut = [], gap = [], vis = true, shut = [], n = 0, ALL = '.pv-zone,.pv-card,.pv-g';
@@ -390,7 +470,7 @@ function same() {   // the phone's figures against the board's own tiles and dri
       ok('noflow', a[0] === 'In use' && a[3] === true && b[0] === 'No flow' && b[3] === false && b.indexOf('rgb(255, 106, 77)') > 0 && !cut.length, 'cold shutdown, a blackout: Cooldown goes from "' + a[0] + '" to "' + b[0] + '" in red (' + b.slice(1, 3) + '), cut off: ' + (cut.join('; ') || 'nothing')); await p.context().close();
     },
     guided: async function () {
-      var p = await open(393, 760, true, 'pwr2&opener=1'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
+      var p = await open(393, 760, true, 'pwr2&opener=1&flags=+openers'), out = [], txt = [], K = [['walkthrough', 'walkthroughs', '[data-wtstart="pwr_lower_power"]'], ['scenario', 'accidents', '[data-mscenario="three_mile_island"]'], ['lesson', 'lessons', '[data-mlesson]'], ['start'], ['opener']];
       for (var i = 0; i < K.length; i++) {
         if (!(await on(p))) out.push('no phone layout before ' + K[i][0]);
         if (K[i][1]) {

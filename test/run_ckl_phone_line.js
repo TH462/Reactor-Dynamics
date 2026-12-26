@@ -20,7 +20,9 @@ function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act">([
  *   `look_s` plant-seconds later, as somebody does who thinks it is typed. resume: the walkthrough is already running (a loaded game). */
 var BOXES = { set_load_target: ['LOAD', 'mwe', 1, 0, 100], set_load_rate: ['RATE', 'mwe_per_min', 1, 1, 200], set_auto_setpoint: ['BORON', 'value', 1, 0, 2500], set_rhr_hx: ['HX SPLIT', 'pct', 1, 0, 100], set_spray: ['SPRAY', 'pct', 1, 0, 100],
   set_feed_pump_speed: ['SG FEED', 'pct', 0.1, 0, 1200], set_steam_dump_setpoint: ['DUMP SETPOINT', 'mpa', 1 / 145.038, 30, 1099], set_pressure_setpoint: ['SET PZR PRESSURE', 'mpa', 1 / 145.038, 1715, 2515] };   // the last two: what the box takes; it moves a number outside to the nearest end (NUM_BOUNDS_BASE, pwr_board_wiring.js)
-/* tap_s: a set takes the player this many real seconds a tap, and they stop when the line no longer orders taps. glance: they do what is lit, again and again, and do not count the wait themselves */
+/* late_s: real seconds from the reading the rule names to the moment the button is up (0.5). med: the player who never presses SLOW and turns the clock back to `med` after every drop. keep_med: presses MED again
+ * once, in that step. early: { at, to, step }: inserts by himself from `at` °F down to `to` °F, before any rule asks. taps: moves the rods by taps, one each `taps` real seconds, not by holding
+ * tap_s: a set takes the player this many real seconds a tap, and they stop when the line no longer orders taps. glance: they do what is lit, again and again, and do not count the wait themselves */
 function play(svc, id, opt) {
   var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0], s, line = '', since = 0, rodT = -1e9, done = {}, out = { id: id, steps: [], changes: [], taps: 0, presses: 0, most: 0, unknown: [], dose: 0 };
   if (!opt.resume) svc.handleCommand({ action: 'start_checklist', procedure_id: id }); svc.running = true; if (opt.first) s = opt.snap; else { svc.tick(); s = svc.tick(); }   /* first: an action the player does before the clock has moved (run_ckl_paused.js) */
@@ -33,7 +35,12 @@ function play(svc, id, opt) {
     if (y) { ty.splice(ty.indexOf(y), 1); c = Object.assign({}, c); c[b[1]] = Math.max(b[3], Math.min(b[4], y.put)) * b[2]; out.typo_t = s.metadata.sim_time; busy = out.typo_t + y.look_s; done = {}; out.typos = (out.typos || 0) + 1; }
     try { svc.handleCommand(c); } catch (e) { if (!/BLOCKED|REFUSED/i.test(e.message)) throw e; out.refused = (out.refused || 0) + 1; }   // the board says no; the player goes on reading
     out.presses++; };
-  var queue = null, tap1 = function (n) { send({ action: 'rod_nudge', group_id: rods().id, steps: n, speed: 'normal' }); out.taps += Math.abs(n); rodT = s.metadata.sim_time; };
+  var held = null, sel = opt.med || opt.start_sel === 'normal' ? 'normal' : null, wall = 0, setTo = function (v) { sel = v; send({ action: 'rod_speed', speed: v }); };
+  var reads = function (h) { return h.r === 'dref' ? iv('tavg_tref_dev') * 1.8 : iv('tavg') * 1.8 + 32; };
+  /* down on the button until the reading is past the number, up `late_s` real seconds later */
+  var press = function (d, r, v) { if (held) return; held = { d: d, r: r, v: v, up: null }; out.holds = (out.holds || 0) + 1; out[d > 0 ? 'outs' : 'ins'] = (out[d > 0 ? 'outs' : 'ins'] || 0) + 1; svc.handleCommand({ action: 'rod_start', group_id: rods().id, direction: d, speed: rods().speed }); };
+  var letGo = function () { if (!held) return; if (opt.taps) return; var x = reads(held), hit = (held.d > 0 ? x > held.v : x < held.v) || (!held.own && !/old (?:WITHDRAW|INSERT) until/.test(line));   /* the line asks for something else now: the hand comes off (rods at the top, 2026-12-26) */ if (held.up == null && hit) held.up = wall; if (held.up != null && wall - held.up >= (opt.late_s == null ? 0.5 : opt.late_s) - 1e-9) { svc.handleCommand({ action: 'rod_stop', group_id: rods().id }); held = null; since = s.metadata.sim_time; } };
+  var queue = null, tap1 = function (n) { send({ action: 'rod_nudge', group_id: rods().id, steps: n, speed: sel || rods().speed || 'normal' }); out.taps += opt.taps ? 0 : Math.abs(n); rodT = s.metadata.sim_time; };
   var tap = function (n) { if (!opt.tap_s) return tap1(n); queue = { d: n > 0 ? 1 : -1, left: Math.abs(n), next: 0 }; };
   if (opt.first) { step = s.instructor.checklist.step_index; line = opt.first; since = -1e9; act(t0); if (queue) { tap1(queue.d * queue.left); queue = null; } out.unknown = []; }
   while (true) {
@@ -43,23 +50,30 @@ function play(svc, id, opt) {
     if ((t - t0) / 60 > opt.max_min) { out.end = 'not finished after ' + opt.max_min + ' plant-minutes, step ' + (c.step_index + 1) + ': ' + line; break; }
     if (opt.until_lit && c.awaiting_ack) { out.end = 'lit'; break; }
     if (c.step_index !== step) { if (step >= 0) out.steps.push([step + 1, +((t - stepT) / 60).toFixed(1)]); step = c.step_index; stepT = t; done = {}; }
-    var st = pr.steps[step], now = lineOf(pr, c), w = S.warp(st, S.nextRow(st, c.accs)), m;
+    var st = pr.steps[step], now = lineOf(pr, c), w = S.warp(st, S.nextRow(st, c.accs), c, rods().moving), m;
     var sp = (m = /(\d+)×(?:, or (\d+)× while the rods move)?/.exec(w)) ? (rods().moving && m[2] ? +m[2] : +m[1]) : 1;
-    if (sp !== speed) { speed = sp; svc.handleCommand({ action: 'set_speed', value: sp }); }
+    if (opt.med && sp > 1) sp = opt.med;
+    if (sp !== speed || (opt.med && s.metadata.time_acceleration < sp)) { speed = sp; svc.handleCommand({ action: 'set_speed', value: sp }); }
     var CNT = /: \d+ of \d+( plant-seconds)?/, bare = now.replace(CNT, ': counting');   // the count of a wait is one line, not twelve
     if (now !== line && bare === line.replace(CNT, ': counting')) line = now; else if (now !== line) { if (LOG) console.log('  ' + ((t - t0) / 60).toFixed(1).padStart(6) + '  step ' + (step + 1) + '  ΔREF ' + (iv('tavg_tref_dev') * 1.8).toFixed(1) + '  ' + (iv('tavg') * 1.8 + 32).toFixed(0) + ' °F  rods ' + rods().steps + '  | ' + now); line = now; since = t; out.changes.push([t, step + 1]); }
     if (opt.watch) opt.watch(s, out, step, t - t0);
+    letGo();
+    if (opt.keep_med === step + 1 && !out.medAgain && t - stepT > 300) { out.medAgain = 1; setTo('normal'); svc.handleCommand({ action: 'set_speed', value: 60 }); }
+    if (opt.early && step + 1 === opt.early.step && !held && !out.early && iv('tavg') * 1.8 + 32 >= opt.early.at) { out.early = 1; press(-1, 'tavg', opt.early.to); held.own = true; }
     if (queue) { if (!/[Tt]ap |[Hh]old (?:INSERT|WITHDRAW)/.test(now)) queue = null; else if (t >= queue.next) { tap1(queue.d); queue.next = t + opt.tap_s * speed; if (!--queue.left) queue = null; } }
-    else if (t - since >= Math.min(60, opt.react_s * speed) && !rods().moving && t >= busy) act(t);
-    s = svc.tick() || s;
+    else if (!held && t - since >= (/old (?:WITHDRAW|INSERT) until/.test(line) ? opt.react_s * speed : Math.min(60, opt.react_s * speed)) && !rods().moving && t >= busy) act(t);
+    s = svc.tick() || s; wall += 0.1;
   }
-  out.min = +((s.metadata.sim_time - t0) / 60).toFixed(1); out.bank = rods().steps; out.dref = +(iv('tavg_tref_dev') * 1.8).toFixed(1);
+  out.wall = Math.round(wall); out.min = +((s.metadata.sim_time - t0) / 60).toFixed(1); out.bank = rods().steps; out.dref = +(iv('tavg_tref_dev') * 1.8).toFixed(1);
   out.worst = out.changes.reduce(function (a, x) { return Math.max(a, out.changes.filter(function (y) { return y[1] === x[1] && y[0] >= x[0] && y[0] < x[0] + 60; }).length); }, 0);
   return out;
   function act(t) {
     if (more(t)) return;
     var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
     if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.branch && out.branched !== step) { out.branched = step; opt.branch(svc, step, s); } if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
+    if ((m = /Press SLOW beside the rods\.$/.exec(line))) { if (sel !== 'slow' && !opt.med) setTo('slow'); return; }
+    if ((m = /old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(line))) { n = +m[2].replace('−', '-'); if (opt.taps) { if (wall - (done.tp || -9) >= opt.taps) { done.tp = wall; out.taps++; tap1(m[1] === 'WITHDRAW' ? 1 : -1); } return; }
+      return press(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(line) ? 'dref' : 'tavg', n); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
     if (/^BORON is over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
     /* once each time the line comes up */
@@ -81,7 +95,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/LETDOWN reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Leave|Do not|ΔREF is still moving|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Keep ΔREF|Keep AVG|Raise ΔREF|Leave|Do not|ΔREF is still moving|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
@@ -126,7 +140,7 @@ var BOX = [[/Type (\d+) in SET PZR PRESSURE/, function (n) { return [{ action: '
   [/SET PZR PRESSURE does not read 2235 psi\. Type (\d+) in it/, function (n) { return [{ action: 'set_pressure_setpoint', mpa: n / PSI }]; }],
   [/Type (\d+) in the SG FEED box/, function (n) { return [{ action: 'set_feed_pump_speed', pct: n / 10 }]; }]];
 function boot(ic) { var v = new RD.SimulationService({ seed: SEED }); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); return v; }
-function say(r) { return r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps, ' + (r.holds || 0) + ' holds (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
+function say(r) { return r.end + ' in ' + r.min + ' plant-minutes, ' + r.taps + ' taps, ' + (r.holds || 0) + ' holds (' + (r.outs || 0) + ' out, ' + (r.ins || 0) + ' in), ' + r.wall + ' s of clock time (' + r.most + ' at most in one go), rods ' + r.bank + ', ΔREF ' + r.dref + ', ' + r.changes.length + ' lines, at most ' + r.worst + ' in a plant-minute; steps ' + r.steps.map(function (x) { return x.join(':'); }).join(' '); }
 function good(r) { return r.end === 'complete' && !r.unknown.length && r.most <= 8; }
 module.exports = { play: play, boot: boot, say: say };
 if (require.main !== module) return;
@@ -143,10 +157,10 @@ if (process.argv.indexOf('--chain-only') < 0) {
   ck('Raise Power, 300 plant-minutes away before step 5: the rods reach 619, the boron line comes, and it is finished', good(g) && g.top >= 619 && g.dose >= 1, say(g) + '; highest rods ' + g.top + ', boron doses ' + g.dose + (g.unknown.length ? '; not understood: ' + g.unknown.join(' | ') : ''));
   var d10 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].do, r10 = d10.map(function (d) { return d.rows; }); d10.forEach(function (d) { if (d.when || d.pace) d.rows = [2]; });
   g = gone(); d10.forEach(function (d, i) { d.rows = r10[i]; }); ck('   red when broken: the way back belongs to the last check only, so REACTOR POWER and OUTPUT never send for it', !good(g), say(g));
-  /* THE WAIT IS COUNTED (newcomer, 2026-12-24): a player who taps whenever the line says tap, and never reads "wait". Before: 123 taps, rods 614, 592 °F in step 9 */
+  /* THE WAIT IS COUNTED (newcomer, 2026-12-24): a player who taps whenever the line says tap, and never reads "wait". Before: 123 taps, rods 614, 592 °F in step 9. Since 2026-12-25 the wait is broken off by a hold, not taps: MEASURED uncounted 12 holds and 21 INSERT taps, counted 10 holds and none */
   var glance = function () { var hot = 0, r = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, glance: 3, tap_s: 0.7, max_min: 120, watch: function (s2) { var q = s2.instruments.tavg; hot = Math.max(hot, (q && typeof q === 'object' ? q.value : q) * 1.8 + 32); } }); r.hot = hot; return r; }, gl = glance();
-  ck('a player who taps whenever the line says so stays under 110 taps, 605 steps and 588 °F', good(gl) && gl.taps < 110 && gl.bank < 605 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
-  var kw = RD.InstructorLayer.prototype._waitTick; RD.InstructorLayer.prototype._waitTick = function () {}; gl = glance(); RD.InstructorLayer.prototype._waitTick = kw; ck('   red when broken: the wait is not counted', !(gl.taps < 110 && gl.bank < 605 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  ck('a player who taps whenever the line says so stays under 610 steps and 588 °F and seldom has to put the rods back in (2 INSERT holds at most: MEASURED 1, and 5 with the injection below; the lines ask for holds now, so a count of taps saw nothing)', good(gl) && (gl.ins || 0) <= 2 && gl.bank < 610 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  var w3 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do.filter(function (d) { return d.hold && /WITHDRAW/.test(d.t); })[0], kl = w3.line; var glw = gl.worst; w3.line = kl.replace('above −3.0', 'above +12.0'); if (w3.line === kl) throw new Error('the injection changes nothing'); var kv = w3.when.v, ko = w3.when.off; w3.when.v = 6.667; w3.when.off = 6.7; gl = glance(); w3.line = kl; w3.when.v = kv; w3.when.off = ko; ck('   red when broken: the rule asks for +12.0 in place of −3.0', !((gl.ins || 0) <= 2 && gl.bank < 610 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
   /* RATE 20 and LOAD 100 before the walkthrough asks for either (2026-12-24): the card asks for RATE 2 first. Red: nothing asks for it, and the plant trips on the way up */
   var early = function () { var v5 = boot('low_power'); v5.running = true; v5.tick(); v5.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); v5.handleCommand({ action: 'set_load_target', mwe: 100 }); return play(v5, 'pwr_raise_power', { react_s: 3, max_min: 90 }); }, e5 = early();
   ck('Raise Power, LOAD 100 at RATE 20 before step 1: sent back to RATE 2, and finished', good(e5), say(e5));
@@ -158,10 +172,10 @@ if (process.argv.indexOf('--chain-only') < 0) {
   var d6 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do, fl = d6.shift(); tr = trip(); d6.unshift(fl); ck('   red when broken: nothing asks for LATCH', !(good(tr) && tr.latched), say(tr));
   /* 200 plant-minutes away with the boron still going in, before Lower Power 5 */
   var l5 = play(boot('hot_full_power'), 'pwr_lower_power', { react_s: 3, max_min: 500, idle: [4, 200] }); ck('Lower Power, 200 plant-minutes away before step 5: finished', good(l5), say(l5));
-  ck('the line changes at most 6 times in any plant-minute of one step', Math.max(a.worst, h.worst, b.worst, gl.worst) <= 6, [a.worst, h.worst, b.worst, gl.worst].join(', '));
+  ck('the line changes at most 6 times in any plant-minute of one step', Math.max(a.worst, h.worst, b.worst, glw) <= 6, [a.worst, h.worst, b.worst, glw].join(', '));   /* `glw`: the ride on the real card, not the broken one after it */
   var keep = S.now; S.now = function (st, row, dm) { return keep(st, row, dm, null); };
-  var x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 60 }); S.now = keep; ck('   red when broken: the rules never reach the line', !good(x), say(x));
-  var k2 = S.lineAct; S.lineAct = function (st, row, c) { return k2(st, row, c.do_tap ? Object.assign({}, c, { do_tap: null }) : c).replace(/, at most 8\. (?:Then w|W)ait a plant-minute\./, '.'); };
-  x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 60 }); S.lineAct = k2; ck('   red when broken: the line does not say how many or how long to wait', !good(x), say(x) + (x.unknown.length ? '; not understood: ' + x.unknown[0] : ''));
+  var x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 90 }); S.now = keep; ck('   red when broken: the rules never reach the line', !good(x), say(x));
+  var k2 = S.lineAct; S.lineAct = function (st, row, c) { return k2(st, row, c).replace(/ until it reads .*, then let go\./, '.'); };
+  x = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, max_min: 90 }); S.lineAct = k2; ck('   red when broken: the line does not say when to let go', !good(x), say(x) + (x.unknown.length ? '; not understood: ' + x.unknown[0] : ''));
 }
 console.log('\n  run_ckl_phone_line: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

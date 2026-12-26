@@ -824,17 +824,31 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   function msg(svc, c) { try { var r = svc.handleCommand(c); return r && r.message ? String(r.message) : ''; } catch (e) { return String(e.message || e); } }
   function ride(svc, T, f) { var t0 = svc.simTime; while (svc.simTime - t0 < T - 1e-9) { var s = svc.tick(); if (f && s) f(s, svc.simTime - t0); } }
   function holdOut(simp) {
-    var svc = boot(simp), e = svc.engine.eng, r = { stop: false, refused: '' }; svc.timeAcceleration = 1; svc.tick();
+    var svc = boot(simp), e = svc.engine.eng, r = { stop: false, refused: '', tap: '', named: true, slip: 0, under: 0, went_on: false }; svc.timeAcceleration = 1; svc.tick();
+    /* every engine step: one broadcast holds several, and the stop comes and goes inside one */
+    var EN = globalThis.RD.pwr2.engine, real = EN.step;
+    EN.step = function (x) { var on = x === e && !!e._rodStopSig, at = e.rodSteps, out = real.apply(this, arguments);
+      if (on) { r.under++; r.slip = Math.max(r.slip, e.rodSteps - at); } else if (r.under && e.rodSteps > at) r.went_on = true;
+      return out; };
+    try {
     msg(svc, { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'normal' });
-    ride(svc, 20, function () { if (e.rpsReport && e.rpsReport.rod_stop) { r.stop = true;
+    ride(svc, 20, function (s) { var on = !!e._rodStopSig, g = s.control_state.rod_groups.filter(function (x) { return x['function'] === 'control'; })[0];
+      if (on && g.withdraw_block !== 'pr_high_flux') r.named = false;
+      if (e.rpsReport && e.rpsReport.rod_stop) { r.stop = true;
+      if (simp && !r.tap) r.tap = msg(svc, { action: 'rod_nudge', group_id: 'control_rods', steps: 1 }) || 'accepted';   // a tap, mid-travel: a held press is taken on both plants, only a tap tells them apart. The press below goes on
       if (!r.refused) r.refused = msg(svc, { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'normal' }) || 'accepted'; } });
-    r.rod = e.rodSteps; return r;
+    r.rod = e.rodSteps; ride(svc, 60, function () { if (!r.tap && e._rodStopSig) r.tap = msg(svc, { action: 'rod_nudge', group_id: 'control_rods', steps: 1 }) || 'accepted'; });
+    } finally { EN.step = real; }
+    return r;
   }
   var hS = holdOut(true), hF = holdOut(false);
-  ck('rod stops, simplified: the rod stop computes (alarm source) but the control bank drives through it to full out, and a press is accepted',
-     hS.stop && hS.rod === 627 && hS.refused === 'accepted', 'stop seen ' + hS.stop + ', rod ' + hS.rod.toFixed(1) + ', press ' + hS.refused.slice(0, 40));
-  ck('rod stops, full PWR: unchanged — the 103 % stop holds the bank and refuses the press by name',
-     hF.stop && hF.rod < 615 && /ROD WITHDRAWAL BLOCKED/.test(hF.refused), 'rod ' + hF.rod.toFixed(1) + ', press "' + hF.refused.slice(0, 40) + '"');
+  ck('rod stops, simplified: the rod stop computes (alarm source) but the control bank drives through it to full out, and a press and a tap are accepted',
+     hS.stop && hS.rod === 627 && hS.refused === 'accepted' && hS.tap === 'accepted', 'tap ' + hS.tap.slice(0, 40) + ', stop seen ' + hS.stop + ', rod ' + hS.rod.toFixed(1) + ', press ' + hS.refused.slice(0, 40));
+  /* a HELD button waits out the stop since 1.12.0-rc3 (11ed6490): the press is taken, the bank stands still while the stop stands, the board names the stop (`withdraw_block`, the note at the button) and the
+   * bank goes on when it clears. A tap is still refused by name. Until then this read `rod < 615` and a refused press. */
+  ck('rod stops, full PWR: the 103 % stop holds the bank under a held WITHDRAW and is named; it goes on when the stop clears; a tap is refused by name',
+     hF.stop && hF.under > 0 && hF.slip < 1e-9 && hF.named && hF.went_on && hF.refused === 'accepted' && /ROD WITHDRAWAL BLOCKED/.test(hF.tap),
+     'moved ' + hF.slip.toFixed(3) + ' steps in ' + hF.under + ' engine steps under the stop, named ' + hF.named + ', went on ' + hF.went_on + ', rod ' + hF.rod.toFixed(1) + ', press ' + hF.refused.slice(0, 20) + ', tap "' + hF.tap.slice(0, 40) + '"');
   function tripPlant(simp, ic, dppm) { var s = boot(simp, ic), e = s.engine.eng; s.timeAcceleration = 1; s.tick(); s.handleCommand({ action: 'scram' });
     var n = 0; while ((e.sdSteps > 0 || e.rodSteps > 0) && n++ < 200) s.tick(); e.cv.boron_ppm -= dppm || 0; s.tick(); return s; }
   var R = tripPlant(true, 'hot_full_power'), eR = R.engine.eng, wR = R.assembleSnapshot().control_state.sd_pull_warning, tR = null;
