@@ -82,12 +82,17 @@
     var psig = (e.ins.reading.primary_pressure !== undefined
                 ? e.ins.reading.primary_pressure : e.sys.P) * 145.038 - 14.7;
     if (psig > ACC_LOCK_PSIG && open !== true) {
-      throw new Error('ACCUMULATOR VALVE BLOCKED: power is removed from the valve operator ' +
+      var lockPsi = EN.boardPsi((ACC_LOCK_PSIG + 14.7) / 145.038);
+      throw EN.blocked('ACCUMULATOR VALVE BLOCKED: power is removed from the valve operator ' +
         'above ' + ACC_LOCK_PSIG + ' psig pressurizer pressure (administrative lock, ' +
         'TS Bases B 3.5.1) — indicated ' + psig.toFixed(0) + ' psig. The Pressure SP dial ' +
         'floors at 1700 psig and cannot take you back down: to get under the lock, put the ' +
         'pressurizer heaters in MANUAL and off, then hold spray open until pressure is below ' +
-        ACC_LOCK_PSIG + ' psig.');
+        ACC_LOCK_PSIG + ' psig.',
+        'Turn the pressurizer heaters off and hold spray open until pressure is below ' + lockPsi +
+        '. The accumulator valve has no power above that. PRIMARY PRESSURE reads ' + EN.boardPsi((psig + 14.7) / 145.038) + '.',
+        'ACCUMULATOR VALVE BLOCKED: power is removed above ' + lockPsi + ', indicated ' + EN.boardPsi((psig + 14.7) / 145.038) +
+        '. Heaters off, spray open.');
     }
     EN.command(e, 'accumulator_valve', open);
   }
@@ -169,18 +174,25 @@
     if (cur === 'primary_leak' && id === 'large_loca') return;
     var defs = root.RD.PWR_CONFIG && root.RD.PWR_CONFIG.protection && root.RD.PWR_CONFIG.protection.failures;
     var def = defs && defs[cur];
-    throw new Error('BREAK BLOCKED: one leak or break at a time, and one is already open: ' +
-      (def ? def.display : 'primary leak') + '. Clear that failure first.');
+    var nm = def ? def.display : 'primary leak';
+    throw EN.blocked('BREAK BLOCKED: one leak or break at a time, and one is already open: ' + nm + '. Clear that failure first.',
+      'Clear the open leak or break first: ' + nm + '. Only one can be open at a time.',
+      'BREAK BLOCKED: ' + nm + ' already open. Clear it first.');
   }
   function refuseLetdownUnderCut(e, opening) {
     if (!opening || !e.pz || e.pz.lowLevelCut !== true) return;
     var rd = e.ins && e.ins.reading && e.ins.reading.pzr_level;
     var cfg = root.RD.pwr2.pressurizer.LEVEL;
-    throw new Error('LETDOWN BLOCKED: the pressurizer low-level cut (' + cfg.low_cut_pct + ' %) is holding ' +
+    var lvl = rd !== undefined && isFinite(rd) ? rd.toFixed(1) + ' %' : null;
+    throw EN.blocked('LETDOWN BLOCKED: the pressurizer low-level cut (' + cfg.low_cut_pct + ' %) is holding ' +
       'letdown isolated. You can ' +
       'open letdown again once pressurizer level is above ' + cfg.low_cut_restore_pct + ' %' +
       (rd !== undefined && isFinite(rd) ? ' (indicating ' + rd.toFixed(1) + ' %)' : '') +
-      '. Raise level with charging first.');
+      '. Raise level with charging first.',
+      'Raise the pressurizer level above ' + cfg.low_cut_restore_pct + ' % with charging, then open letdown again. ' +
+      'Letdown was shut off because the level fell below ' + cfg.low_cut_pct + ' %.' + (lvl ? ' The level reads ' + lvl + '.' : ''),
+      'LETDOWN BLOCKED: low PZR level cut (' + cfg.low_cut_pct + ' %)' + (lvl ? ', level ' + lvl : '') + '. Restore level above ' +
+      cfg.low_cut_restore_pct + ' %.');
   }
   /* THE STEAM DUMP MODE IN SERVICE (#629). One resolver, two readers: `steam_dump_auto` (the
    * boolean the lamps have always read) and `steam_dump_mode` (the word the card's status
@@ -203,6 +215,17 @@
    * injected 4.5-5.8 kg/s (71-92 gpm) for the rest of the run with the board's OFF lamp lit and
    * no control on the board that could stop it (owner playtest report, 2026-12-09). The engine's
    * two doors ('hhsi', 'lhsi') stay per train; this switch is what the board and content press. */
+  /* THE REACTOR TRIP BREAKERS ARE STILL SHUT (#829, OWNER RULING 2026-12-26: "829: yes"). Permissive
+   * P-4 is a breaker contact, not the trip signal: WTSM 12.3.2.2-3 (ML11223A310), the SI reset needs
+   * "the P4 contact being closed by the reactor trip". A failure to scram latches the trip
+   * (`pt.reactor_trip`) and leaves the breakers shut, so the latch alone is not P-4.
+   * DECLARED: with both banks on the bottom the crew has opened the breakers locally, and the reset
+   * works. Ginna's procedures dispatch an operator for it: "Verify Rx Trip breakers open" / "Dispatch
+   * AO to locally open reactor trip breakers" (ML023390115, step 25). The board has no such control,
+   * and without this a player who put the rods in with ROD MG could never stop injection. */
+  function tripBreakersShut(e) {
+    return e.scramBlocked === true && !(e.rodSteps <= 0.5 && e.sdSteps <= 0.5);
+  }
   function eccsStop(e, c) {
     /* AUTO (owner, 2026-12-14: "We have AUTO, MAN, OFF. Why not have it put it it auto when it's off or in
      * man?"): arm the switch, so a safety injection signal starts the pumps; the running state is left alone.
@@ -210,15 +233,27 @@
     if (c.auto === true) { EN.command(e, 'eccs_auto', true); return; }
     var on = (c.active !== undefined ? c.active : c.running) !== false;
     if (!on && e.pt.si) {
+      if (tripBreakersShut(e)) {
+        throw EN.blocked('ECCS STOP BLOCKED: the reactor trip breakers are still closed after the failed ' +
+          'scram, so safety injection cannot be reset. Get the rods in first: press ROD MG twice, or ' +
+          'insert both banks. STOP works once both banks read 0.',
+          'Press ROD MG twice, or insert both banks, then press STOP again when both banks read 0. The rods did not drop, so ' +
+          'the reactor trip breakers are still closed and safety injection cannot be reset.',
+          'ECCS STOP BLOCKED: reactor trip breakers closed (no P-4). ROD MG, or insert both banks to 0.');
+      }
       var left = resetDelayS() - e.pt.si_t;
       if (left > 0) {
-        throw new Error('ECCS STOP BLOCKED: the SI reset permissive is not yet satisfied — ' +
+        throw EN.blocked('ECCS STOP BLOCKED: the SI reset permissive is not yet satisfied — ' +
           'the reset time-delay relay has ' + Math.ceil(left) + ' s to run (45-60 s class, ' +
-          'WTSM 12.3.2.3). Actuated on ' + (e.pt.si_cause || 'SI') + '.');
+          'WTSM 12.3.2.3). Actuated on ' + (e.pt.si_cause || 'SI') + '.',
+          'Press STOP again in ' + Math.ceil(left) + ' s. Safety injection cannot be stopped in its first minute.',
+          'ECCS STOP BLOCKED: SI reset delay, ' + Math.ceil(left) + ' s remaining.');
       }
       if (!e.pt.reactor_trip) {
-        throw new Error('ECCS STOP BLOCKED: the SI reset requires P-4 (a reactor trip) — ' +
-          'the trip contact is not made (WTSM 12.3.2.3).');
+        throw EN.blocked('ECCS STOP BLOCKED: the SI reset requires P-4 (a reactor trip) — ' +
+          'the trip contact is not made (WTSM 12.3.2.3).',
+          'Press SCRAM first, then STOP. Safety injection cannot be stopped until the reactor has tripped.',
+          'ECCS STOP BLOCKED: SI reset needs P-4 (reactor trip).');
       }
       EN.command(e, 'reset_si', true);   /* permissive met: reset + secure, one click */
     }
@@ -371,15 +406,19 @@
   function afwUnlatch(e) {
     if (!(e.pt.afas_mdafw || e.pt.afas_tdafw)) return;
     if (e.pt.si) {
-      throw new Error('AFW STOP BLOCKED: a latched safety injection is a standing aux feed ' +
-        'start signal — secure the ECCS first, then stop the aux feed pumps.');
+      throw EN.blocked('AFW STOP BLOCKED: a latched safety injection is a standing aux feed ' +
+        'start signal — secure the ECCS first, then stop the aux feed pumps.',
+        'Press STOP on the ECCS card first, then stop auxiliary feedwater. It cannot be stopped while safety injection is active.',
+        'AFW STOP BLOCKED: SI latched. Reset SI at the ECCS panel first.');
     }
     var left = resetDelayS() - e.pt.afas_t;
     if (left > 0) {
-      throw new Error('AFW STOP BLOCKED: the actuation reset permissive is not yet satisfied — ' +
+      throw EN.blocked('AFW STOP BLOCKED: the actuation reset permissive is not yet satisfied — ' +
         'the reset time-delay relay has ' + Math.ceil(left) + ' s to run (45-60 s class, the ' +
         'WTSM 12.3.2.3 logic family). Actuated on ' +
-        (e.pt.afas_mdafw_cause || e.pt.afas_tdafw_cause || 'AFAS') + '.');
+        (e.pt.afas_mdafw_cause || e.pt.afas_tdafw_cause || 'AFAS') + '.',
+        'Press STOP again in ' + Math.ceil(left) + ' s. Auxiliary feedwater started by itself and cannot be stopped in its first minute.',
+        'AFW STOP BLOCKED: actuation reset delay, ' + Math.ceil(left) + ' s remaining.');
     }
     EN.command(e, 'reset_afas', true);
   }
@@ -628,21 +667,27 @@
       if (e.pt.reactor_trip) {
         var live = standingTrip(e);
         if (live && live.siLatch) {
-          throw new Error('RPS RESET BLOCKED: safety injection is latched (actuated on ' +
+          throw EN.blocked('RPS RESET BLOCKED: safety injection is latched (actuated on ' +
             (e.pt.si_cause || 'SI') + ') and a safety injection trips the reactor — a breaker ' +
-            'will not hold in against it. Reset SI at its own panel first, then reset the RPS.');
+            'will not hold in against it. Reset SI at its own panel first, then reset the RPS.',
+            'Press STOP on the ECCS card first, then reset the trip. The reactor trip cannot be reset while safety injection is active.',
+            'RPS RESET BLOCKED: SI latched. Reset SI first.');
         }
         if (live) {
-          throw new Error('RPS RESET BLOCKED: the ' + live.name + ' trip signal is still ' +
+          throw EN.blocked('RPS RESET BLOCKED: the ' + live.name + ' trip signal is still ' +
             'asserted (' + live.value.toFixed(3) + ' against a setpoint of ' +
             live.setpoint.toFixed(3) + ' ' + (live.unit || '') + ') — a breaker will not hold ' +
-            'in against a live trip signal. Clear the condition first.');
+            'in against a live trip signal. Clear the condition first.',
+            'Correct the cause of the reactor trip first: ' + live.name + '. The trip cannot be reset while its cause is present.',
+            'RPS RESET BLOCKED: ' + live.name + ' still asserted.');
         }
       }
       if (e.pt.reactor_trip && !(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {
-        throw new Error('RPS RESET BLOCKED: the rods are not at the bottom of their travel ' +
+        throw EN.blocked('RPS RESET BLOCKED: the rods are not at the bottom of their travel ' +
           '(control ' + e.rodSteps.toFixed(0) + ', shutdown ' + e.sdSteps.toFixed(0) +
-          ' of ' + bankSteps() + ' steps) — the reactor trip breakers reset with the rods in.');
+          ' of ' + bankSteps() + ' steps) — the reactor trip breakers reset with the rods in.',
+          'Wait for both rod banks to drop to the bottom, or insert them. The reactor trip cannot be reset until then.',
+          'RPS RESET BLOCKED: rods not at bottom.');
       }
       EN.command(e, 'reset_protection', true);
       e.rodTarget = e.rodSteps; e.sdTarget = e.sdSteps;
@@ -667,9 +712,11 @@
     reset_rod_mg:     function (e, c) {
       if (!e.rodMgTripped) return;
       if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {
-        throw new Error('ROD MG RESTORE BLOCKED: the rods are not at the bottom of their travel ' +
+        throw EN.blocked('ROD MG RESTORE BLOCKED: the rods are not at the bottom of their travel ' +
           '(control ' + e.rodSteps.toFixed(0) + ', shutdown ' + e.sdSteps.toFixed(0) + ' of ' +
-          bankSteps() + ' steps). The MG sets are restored with both banks in.');
+          bankSteps() + ' steps). The MG sets are restored with both banks in.',
+          'Wait for both rod banks to drop to the bottom, then press ROD MG again. Rod drive power cannot be restored until then.',
+          'ROD MG RESTORE BLOCKED: rods not at bottom.');
       }
       EN.command(e, 'rod_mg_trip', false);
       e.rodTarget = 0; e.sdTarget = 0;   /* on the bottom: the demand is the bottom, exactly */
@@ -746,9 +793,12 @@
       if (!e.tb.tripped) return;                          /* already latched — a no-op, not an error */
       var causes = EN.turbineTripCauses(e);
       if (causes.length) {
-        throw new Error('TURBINE LATCH BLOCKED: ' +
+        throw EN.blocked('TURBINE LATCH BLOCKED: ' +
           causes.map(function (x) { return x.why; }).join('; and ') +
-          '. Clear it and latch again.');
+          '. Clear it and latch again.',
+          causes.map(function (x) { return x.act; }).join(' ') + ' Then press LATCH. The turbine cannot be latched yet. ' +
+            causes.map(function (x) { return x.say; }).join(' '),
+          'TURBINE LATCH BLOCKED: ' + causes.map(function (x) { return x.say; }).join(' '));
       }
       EN.command(e, 'turbine_trip', false);
     },
@@ -844,9 +894,11 @@
         /* #510 LOW: the old message claimed "(SI actuated)" — the pumps can be running on a
          * manual start with no ESFAS signal — and named "RHR pumps" for a condition that
          * also covers the high-head set. Say what is TRUE: injection pumps are running. */
-        throw new Error('RHR ALIGN BLOCKED: injection pumps are running (the low-head pumps ' +
+        throw EN.blocked('RHR ALIGN BLOCKED: injection pumps are running (the low-head pumps ' +
           'ARE the shutdown-cooling pumps — the #458 lineup rule). Hot-leg suction ' +
-          'unavailable until injection is secured.');
+          'unavailable until injection is secured.',
+          'Press STOP on the ECCS card first. Residual heat removal uses the same pumps.',
+          'RHR ALIGN BLOCKED: injection pumps running. Secure the ECCS first.');
       }
       /* INDICATED pressure, quoted to the player as such (#510 M-2 — HR1: the refusal used
        * to read AND quote true pressure while the P-11 guards forty lines away correctly
@@ -854,9 +906,13 @@
       var psig = (e.ins.reading.primary_pressure !== undefined
                   ? e.ins.reading.primary_pressure : e.sys.P) * 145.038 - 14.7;
       if (psig >= RD.rhr.RHR.permissive_open_psig) {
-        throw new Error('RHR ALIGN BLOCKED: RCS pressure indicates ' + psig.toFixed(0) +
+        var openPsi = EN.boardPsi((RD.rhr.RHR.permissive_open_psig + 14.7) / 145.038), nowPsi = EN.boardPsi((psig + 14.7) / 145.038);
+        throw EN.blocked('RHR ALIGN BLOCKED: RCS pressure indicates ' + psig.toFixed(0) +
           ' psig, above the ' + RD.rhr.RHR.permissive_open_psig +
-          ' psig suction-valve permissive (WTSM 5.1). Depressurize below it, then align.');
+          ' psig suction-valve permissive (WTSM 5.1). Depressurize below it, then align.',
+          'Lower PRIMARY PRESSURE below ' + openPsi + ', then press ALIGN again. Residual heat removal cannot be aligned above that. ' +
+          'The pressure reads ' + nowPsi + '.',
+          'RHR ALIGN BLOCKED: RCS pressure ' + nowPsi + ', suction valve permissive ' + openPsi + '.');
       }
       EN.command(e, 'rhr_align', true);
     },
@@ -990,22 +1046,28 @@
        * one click resets the latch and restores. */
       if (c.active === false) {
         if (e.pt.si && e.fw.isolated) {
-          throw new Error('MFW RESTORE BLOCKED — feedwater is isolated by the latched ' +
+          throw EN.blocked('MFW RESTORE BLOCKED — feedwater is isolated by the latched ' +
             'safety injection (' + (e.pt.si_cause || 'SI') + '). Secure the ECCS first, ' +
-            'then restore main feed.');
+            'then restore main feed.',
+            'Press STOP on the ECCS card first, then press RESTORE again. Main feedwater is shut off because safety injection is active.',
+            'MFW RESTORE BLOCKED: isolated on SI. Reset SI first.');
         }
         if (e.pt.fwi_lo_tavg) {
-          throw new Error('MFW RESTORE BLOCKED — feedwater isolation on reactor trip with low ' +
+          throw EN.blocked('MFW RESTORE BLOCKED — feedwater isolation on reactor trip with low ' +
             'Tavg is standing (Tavg below the 554 °F (290 °C) setpoint with the reactor trip ' +
-            'breakers open). It clears when the reactor trip is reset or Tavg recovers.');
+            'breakers open). It clears when the reactor trip is reset or Tavg recovers.',
+            'Reset the reactor trip, then press RESTORE again. Main feedwater is shut off because the reactor tripped and the coolant is below 554 °F.',
+            'MFW RESTORE BLOCKED: P-4 with low Tavg (554 °F). Reset the RPS or recover Tavg.');
         }
         if (e.pt.fwi) {
           var leftF = resetDelayS() - e.pt.fwi_t;
           if (leftF > 0) {
-            throw new Error('MFW RESTORE BLOCKED — the isolation reset permissive is not yet ' +
+            throw EN.blocked('MFW RESTORE BLOCKED — the isolation reset permissive is not yet ' +
               'satisfied: the reset time-delay relay has ' + Math.ceil(leftF) + ' s to run ' +
               '(45-60 s class, the WTSM 12.3.2.3 logic family). Isolated on ' +
-              (e.pt.fwi_cause || 'FWI') + '.');
+              (e.pt.fwi_cause || 'FWI') + '.',
+              'Press RESTORE again in ' + Math.ceil(leftF) + ' s. Main feedwater was shut off by itself and cannot be restored in the first minute.',
+              'MFW RESTORE BLOCKED: isolation reset delay, ' + Math.ceil(leftF) + ' s remaining.');
           }
           EN.command(e, 'reset_fwi', true);   /* permissive met: reset + restore, one click */
         }
@@ -1415,8 +1477,11 @@
          * the same id is the slider; the other location is refused, not silently moved. */
         var inside = c.failure_id === 'steam_line_break_upstream';
         if (e.slb && e.slb.inside !== inside) {
-          throw new Error('BREAK BLOCKED: one steam line break at a time, and one is already open ' +
-            (e.slb.inside ? 'inside containment' : 'downstream of the MSIV') + '. Clear that failure first.');
+          throw EN.blocked('BREAK BLOCKED: one steam line break at a time, and one is already open ' +
+            (e.slb.inside ? 'inside containment' : 'downstream of the MSIV') + '. Clear that failure first.',
+            'Clear the open steam line break first. Only one can be open at a time, and this one is ' +
+            (e.slb.inside ? 'inside containment' : 'outside containment') + '.',
+            'BREAK BLOCKED: steam line break already open ' + (e.slb.inside ? 'inside containment' : 'downstream of the MSIV') + '.');
         }
         var sevB = c.severity !== undefined ? c.severity : 0.3;
         EN.command(e, 'steam_break', { area_m2: Math.max(1e-5, sevB * SLB_FULL_M2), inside: inside });

@@ -260,7 +260,8 @@
           try { this.engine.applyCommand(command); return null; }
           catch (eTB) {
             return { type: 'error', code: 'COMMAND_ERROR',
-                     message: String(eTB && eTB.message), received: command.trip_id };
+                     message: String(eTB && eTB.message), received: command.trip_id,
+                     refusal: eTB && eTB.refusal };
           }
         }
         return this.setTripBlock(command.trip_id, command.blocked);

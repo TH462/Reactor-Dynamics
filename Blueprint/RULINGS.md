@@ -576,3 +576,15 @@ and a quote.
   twice if 12 will be short lived"; "We could hedge and put an option to use the old board."; then, to a Settings link to the frozen
   1.12.0-rc3 instead of a switch: "The link makes sense".)* Replaces 1.13 for the board (2026-12-25, "Sounds good") and "Skip it" for
   the old board. The Instructor becomes 1.13.
+- **The shutdown starting conditions carry decay heat (#863).** *(OWNER, 2026-12-26: "863: yes, cold starts should probably
+  have some decay heat.")*
+- **After a failed scram with the reactor trip breakers still closed, the safety injection reset is refused (#829).** *(OWNER,
+  2026-12-26: "829: yes", to "should the safety injection reset be refused while the reactor trip breakers are still closed?")*
+- **A step's Background text: target three sentences, five the absolute most (#815).** *(OWNER, 2026-12-26: "815: three. Would it
+  make sense to make a target of three but 5 absolute max if necessary?")* Replaces the cap of 10 (2026-09-25, "C").
+- **The Industry wording no player can reach is deleted; one plain wording is kept (#792).** *(OWNER, 2026-12-26: "792: delete.")*
+  Replaces the "two registers for every label" convention.
+- **The atmospheric dump valve is sized for this plant by measurement, not by scaling a real one (#876).** *(OWNER, 2026-12-26:
+  "For the atmo dump valve I think we should measure and decide the correct size for our plant not just go with a scaled down one
+  from real plant specs. I consider the real plant specs to be a starting point and reference.")* Replaces "scale by thermal
+  power" (2026-09-08, #659) for this valve. 4.98 % stands until a size is chosen.

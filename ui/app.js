@@ -200,6 +200,18 @@
     var us = { pressure: 'psi', temp: '°F', tempdiff: '°F', vacuum: 'inHg', flow: 'gpm' };
     return (ui.units === 'SI' ? si : us)[dim] || '';
   }
+  /* A refusal's sentence is the plant's, written in US units like the board's own text; in SI its figures follow the toggle
+   * (#840 F8). `psi` is absolute, as on the board; every `°F` in a refusal is a temperature, not a difference. */
+  function unitText(text) {
+    if (ui.units !== 'SI' || !text) return text;
+    return String(text).replace(/(-?\d[\d,]*(?:\.\d+)?) (psig|psia?|°F\/hr|°F|gpm)(?![A-Za-z/])/g, function (m, n, u) {
+      var v = +n.replace(/,/g, '');
+      if (u === 'gpm') return conv(v, 'flow').toFixed(v < 100 ? 1 : 0) + ' m³/h';
+      if (u === '°F/hr') return (v * 5 / 9).toFixed(0) + ' °C/hr';
+      if (u === '°F') return ((v - 32) * 5 / 9).toFixed(0) + ' °C';
+      return ((u === 'psig' ? v + 14.7 : v) / 145.038).toFixed(2) + ' MPa';
+    });
+  }
   function dispP(mpa) { return mpa == null ? '—' : conv(mpa, 'pressure').toFixed(0) + ' ' + unit('pressure'); }
   function dispT(c) { return c == null ? '—' : conv(c, 'temp').toFixed(0) + ' ' + unit('temp'); }
   function dispTd(c) { return c == null ? '—' : conv(c, 'tempdiff').toFixed(0) + ' ' + unit('tempdiff'); }
@@ -939,9 +951,9 @@
         // gpm = frac/s × 450,000 (the declared 7,500 gal RCS, #408 — same constant as
         // GPM_CHARGING/GPM_LETDOWN in pwr_board_wiring.js; the old ×100 "%" plotted the
         // real currency as a flat-line at 0.007 %).
-        { id: 'charging', instr: 'charging_flow', grp: 'Controls', label: 'Charging Flow', c: '#7ab0d8', get: function (i) { return i.charging_flow * GPM_PER_FRAC; }, tru: function (t) { return t.charging_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
-        { id: 'letdown',  instr: 'letdown_flow', grp: 'Controls', label: 'Letdown Flow', c: '#b87a90', get: function (i) { return i.letdown_flow * GPM_PER_FRAC; }, tru: function (t) { return t.letdown_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return v.toFixed(0) + ' gpm'; } },
-        { id: 'seal_inj', instr: 'seal_injection_flow', grp: 'Controls', label: 'Seal Injection', c: '#8fb8c8', get: function (i) { return i.seal_injection_flow * GPM_PER_FRAC; }, tru: function (t) { return t.seal_injection_flow_actual * GPM_PER_FRAC; }, range: [0, 20], fmt: function (v) { return v.toFixed(1) + ' gpm'; }, hint: 'the water the charging pump forces into the reactor coolant pump seals, about 5 gpm (0.32 kg/s).', detail: 'It enters the primary whenever the charging supply is powered and the chemical and volume control system is not isolated, regardless of the charging demand box. It falls to zero only if that supply is lost.' },
+        { id: 'charging', instr: 'charging_flow', grp: 'Controls', label: 'Charging Flow', c: '#7ab0d8', get: function (i) { return i.charging_flow * GPM_PER_FRAC; }, tru: function (t) { return t.charging_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
+        { id: 'letdown',  instr: 'letdown_flow', grp: 'Controls', label: 'Letdown Flow', c: '#b87a90', get: function (i) { return i.letdown_flow * GPM_PER_FRAC; }, tru: function (t) { return t.letdown_flow_actual * GPM_PER_FRAC; }, range: [0, 120], fmt: function (v) { return conv(v, 'flow').toFixed(0) + ' ' + unit('flow'); } },
+        { id: 'seal_inj', instr: 'seal_injection_flow', grp: 'Controls', label: 'Seal Injection', c: '#8fb8c8', get: function (i) { return i.seal_injection_flow * GPM_PER_FRAC; }, tru: function (t) { return t.seal_injection_flow_actual * GPM_PER_FRAC; }, range: [0, 20], fmt: function (v) { return conv(v, 'flow').toFixed(1) + ' ' + unit('flow'); }, hint: 'the water the charging pump forces into the reactor coolant pump seals, about 5 gpm (1.1 m³/h).', detail: 'It enters the primary whenever the charging supply is powered and the chemical and volume control system is not isolated, regardless of the charging demand box. It falls to zero only if that supply is lost.' },
         /* THE LOAD SETTING (owner bundle 2026-12-17: "Add load setting to the strip chart options") — what the player
          * dialled, `control_state.load_cmd_mwe`, which steps at the press. `load_tgt` under it is the machine's REFERENCE,
          * which walks to the dial at the ramp rate and is what the generator follows, so on a load change the two part.
@@ -6134,7 +6146,7 @@
      * `pwr_board_data.js`) — `ui/app.js:762` is the Indications tab's row, a different surface,
      * and citing it is how the wrong string got here in the first place. */
     spray_flow_pct:         { label: 'Spray', u: '%' },
-    letdown_flow_actual:    { label: 'Letdown', u: 'gpm', scale: 450000 },
+    letdown_flow_actual:    { label: 'Letdown', dim: 'flow', scale: 450000 },
     sr_energized:           { bool: 'Source range is switched on' },
     sg_safety_open:         { bool: 'an SG code safety is open' },
     porv_open:              { bool: 'the PORV is open' },
@@ -6178,7 +6190,7 @@
   function fmtPredValue(pd, v) {
     if (v == null || isNaN(+v)) return String(v);
     if (pd && pd.dim) {
-      var us = conv(+v, pd.dim), sfx = pd.suffix || '';
+      var us = conv(pd.scale ? +v * pd.scale : +v, pd.dim), sfx = pd.suffix || '';
       return (Math.abs(us) >= 100 ? Math.round(us) : Math.round(us * 10) / 10) + ' ' + unit(pd.dim) + sfx;
     }
     /* A DISPLAY SCALE, for the params published in the #408 currency (#624 item 25). The CVCS
@@ -11463,68 +11475,14 @@
     anchor.parentNode.insertBefore(row, anchor.nextSibling);
     var go = row.querySelector('[data-mconfirm-go]'); if (go && go.focus) go.focus();
   }
-  /* Player-facing text for an engine "… BLOCKED: …" refusal: the trip-latched rod drive refusal says
-   * what to do in the board's own words; any other keeps its text minus a bracketed "[sourced, …]"
-   * citation (the citation belongs in the engine comment and the manual, not on the player's board). */
-  /* LEARNING REGISTER: A CODE IS SPELLED OUT THE FIRST TIME A REFUSAL USES IT (#818 review). The
-   * engine's refusals are written in plant shorthand ("MFW RESTORE BLOCKED", "Secure the ECCS",
-   * "requires P-4"); the rod drive one was rewritten whole, every other reached a newcomer raw.
-   * The Industry register keeps the engine's text. A code already followed by its own
-   * parenthesis ("P-4 (a reactor trip)") is left alone. */
-  var BLOCK_CODES = {
-    MFW: 'main feedwater', AFW: 'auxiliary feedwater', ECCS: 'emergency core cooling system',
-    RPS: 'reactor protection system', RHR: 'residual heat removal', SI: 'safety injection',
-    RCS: 'reactor coolant system', FWI: 'feedwater isolation', SG: 'steam generator',
-    PORV: 'pressurizer relief valve', MSIV: 'main steam isolation valve',
-    'P-4': 'the reactor-tripped signal', 'P-6': 'the intermediate-range permissive',
-    'P-7': 'the low-power permissive',
-    'P-10': 'the power-range permissive', 'P-11': 'the low-pressure permissive', 'P-14': 'the high steam generator level signal'
-  };
-  function spellCodes(m) {
-    var seen = {};
-    /* "MFW RESTORE BLOCKED — rest" -> "Main feedwater (MFW) restore blocked — rest" */
-    m = m.replace(/^([A-Z][A-Z0-9 /-]*?) BLOCKED\b/, function (all, head) {
-      var words = head.split(' ').map(function (w) {
-        if (BLOCK_CODES[w]) { seen[w] = true; return BLOCK_CODES[w] + ' (' + w + ')'; }
-        return w.toLowerCase();
-      }).join(' ');
-      return words.charAt(0).toUpperCase() + words.slice(1) + ' blocked';
-    });
-    return m.replace(/\b(P-\d+|[A-Z]{2,5})\b(\s*\()?/g, function (all, code, paren) {
-      if (!BLOCK_CODES[code] || seen[code]) return all;
-      seen[code] = true;
-      if (paren) return all;   // already explained in place
-      return /^P-/.test(code) ? code + ' (' + BLOCK_CODES[code] + ')' : BLOCK_CODES[code] + ' (' + code + ')';
-    });
-  }
-  function blockedText(m) {
-    if (/ROD DRIVE BLOCKED/.test(m) && /LATCHED/.test(m))
-      return "Rods can't move: the reactor trip is latched. Reset it first — press the SCRAM button once it reads PRESS TO RESET.";
-    /* THE RESET-RELAY REFUSALS, IN THE PLAYER'S WORDS (TMI-2 layman pass 2026-10-14, S-3). The
-     * engine's text names the relay class, the source section and the actuating bistable's id
-     * ("Actuated on si_lo_pzr_press") — right for the Industry register and the gates, a riddle
-     * in Learning. What the player needs is how long, and to press it again. */
-    if (ui.register !== 'industry') {
-      var rly = /^(ECCS STOP|AFW STOP|MFW RESTORE) BLOCKED\b[\s\S]*?time-delay relay has (\d+) s to run/.exec(m);
-      if (rly) {
-        var btn = rly[1] === 'MFW RESTORE' ? 'RESTORE' : 'STOP';
-        var sig = rly[1] === 'ECCS STOP' ? 'Safety injection' : rly[1] === 'AFW STOP' ? 'The automatic aux feed start' : 'The feedwater isolation';
-        return 'Not yet: ' + btn + ' works in ' + rly[2] + ' s. ' + sig + ' cannot be reset in its first minute. Press ' + btn + ' again then.';
-      }
-      if (/^ECCS STOP BLOCKED\b[\s\S]*P-4/.test(m))
-        return 'Not yet: STOP works only once the reactor has tripped. Safety injection cannot be reset before that.';
-    }
-    m = m.replace(/\s*\[sourced[^\]]*\]/g, '').replace(/\s{2,}/g, ' ').trim();
-    return ui.register === 'industry' ? m : spellCodes(m);
-  }
   // For the chart's control marks (#938): numbers as the board draws them, and the bank's own
   // position at each end of a held rod button (a fresh snapshot: the last broadcast is 6 s of
   // plant time old at 60x). Once per press.
   var ACT_UNITS = {
     press: function (v) { return Math.round(conv(v, 'pressure')) + ' ' + unit('pressure'); },
     temp: function (v) { return Math.round(conv(v, 'temp')) + ' ' + unit('temp'); },
-    charging: function (f) { return Math.round(f * GPM_PER_FRAC) + ' gpm'; },
-    feed: function (pct) { return Math.round(pct * 10) + ' gpm'; }        // board: GPM_FEED_PER_PCT
+    charging: function (f) { return Math.round(conv(f * GPM_PER_FRAC, 'flow')) + ' ' + unit('flow'); },
+    feed: function (pct) { return Math.round(conv(pct * 10, 'flow')) + ' ' + unit('flow'); }        // board: GPM_FEED_PER_PCT
   };
   function rodPosNow(c, when) {
     if (!c || c.action !== when) return null;
@@ -11547,13 +11505,10 @@
     var r, rodPos0 = rodPosNow(c, 'rod_start');   // where the bank was BEFORE a hold moved it
     try { r = service.handleCommand(c); }
     catch (e) {
-      var em = String(e && e.message || e);
-      /* AN ENGINE REFUSAL NAMED "BLOCKED" IS AN INTERLOCK, NOT A FAULT (#818): the rod drive door's
-       * "ROD DRIVE BLOCKED: the reactor trip is LATCHED…" threw and drew as "⚠ Command error".
-       * Route it down the ⛔ Blocked path, in the player's words. */
-      r = /\bBLOCKED\b/.test(em) ? { type: 'blocked', code: 'INTERLOCK', message: blockedText(em) }
-                                  : { type: 'error', code: 'COMMAND_ERROR', message: em };
+      /* A plant interlock never lands here: the service answers `blocked` with the player's own words (#568 item 4). */
+      r = { type: 'error', code: 'COMMAND_ERROR', message: String(e && e.message || e) };
     }
+    if (r && r.message && (r.type === 'blocked' || r.type === 'error')) r.message = unitText(r.message);
     var cmdT = latest && latest.metadata ? latest.metadata.sim_time : 0;
     if (c && (c.action === 'rewind' || c.action === 'rewind_to_step') && RD.Events && !(r && r.type === 'error')) {
       var cpNow = service.checkpoints[service.checkpoints.length - 1];   // the one landed on
@@ -14693,7 +14648,7 @@
   function tsCell(f, x) {
     // #408 real currency: these three are inventory-frac/s, not 0–1 normalized — render
     // gpm on the declared 7,500 gal (× 450,000, the board's GPM_CHARGING scale).
-    if (/^(leak_flow|charging_flow_actual|letdown_flow_actual)$/.test(f)) return Math.round(x * GPM_PER_FRAC) + ' gpm';
+    if (/^(leak_flow|charging_flow_actual|letdown_flow_actual)$/.test(f)) return Math.round(conv(x * GPM_PER_FRAC, 'flow')) + ' ' + unit('flow');
     if (/_normalized$/.test(f) || f === 'steam_to_turbine' ||
         f === 'void_fraction_avg' || f === 'core_void_fraction') return Math.round(x * 100) + ' %';
     if (/_pct(_eq)?$/.test(f)) return Math.round(x * 10) / 10 + ' %';
@@ -15561,6 +15516,7 @@
           o[k] = { lo: h.lo, hi: h.hi, small: h.small, vmin: e ? e[0] : null, vmax: e ? e[1] : null }; }); return o; },
         chartMeans: function () { return chartLastMeans; }, seriesNoise: function () { return prof().series.filter(function (s) { return s.get; }).map(function (s) { return { id: s.id, get: s.get, sd: seriesNoise(s), wander: s.wander || 0 }; }); }, setWindow: function (w) { ui.window = w; ui.windowAuto = false; chartRange = {}; },
         drawChart: function () { drawChart(); },
+        seriesText: function (id, v) { return prof().series.filter(function (s) { return s.id === id; })[0].fmt(v); },   /* verify_coach_ui: the unit a row prints (#840 F8) */
       };
     }
     // Fine strip-chart sampling. The service calls this on a fixed SIM-time interval inside

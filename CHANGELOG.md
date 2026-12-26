@@ -39,6 +39,19 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Changed
 - The outline comes from one table, `RD.CKL_HL`, with the 1.12 code in `ui/app.js` (`cklMarked`). `RD.CklShort.ring` and `test/run_ckl_rings.js` are gone; `test/ckl_ring.js` reads the new names. Kept from them: a cue is forgotten on another timeline, and a set of taps rings its own direction.
 
+### Fixed — six small fixes (2026-12-26)
+
+- **Very hot steam at high pressure keeps losing density as it heats** (#563 item 7). It used to stop changing above about 4000 kJ/kg. Only a badly damaged core gets there; every cooler state is unchanged to the last digit.
+- **A command the plant refuses says why in plain words, and what to do** (#568 item 4). The engine and the shell attach a sentence per register to each interlock; the service returns it as `blocked` / `INTERLOCK` instead of throwing. `cmd()` in `ui/app.js` no longer rewrites codes.
+- **Refusals and the charging, letdown and seal injection rows follow the Units setting** (#840 F8).
+- **Declared: the low pressurizer pressure trip stays armed below 8 % power** (#842, `DESIGN_COMPANION.md` 8.64). No plant change.
+- **A walkthrough restarted with `start_follow` gets the plant's normal automatic controls** (#905), as `start_checklist` does.
+- **COOLDOWN RATE reads 0 °F/hr on a steady plant** instead of flickering between -1 and +1 (#923). Rates of 4 °F/hr (2.2 °C/hr) and more show as before.
+
+### Changed — rulings of 2026-12-26
+
+- **ECCS STOP is refused after a failed scram while the reactor trip breakers are still closed (#829)**, and the message says what to do: ROD MG twice, or insert both banks. It works once both banks read 0, past the 60 s relay. The trip signal alone used to count as open breakers. Gate: `run_pwr2_shell` (+4 checks, +2 injections).
+
 ## [1.12.0-rc3] — 2026-12-26
 
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f. On the card board and the phone it stands on the plant, at the free place nearest the button. Gate: `verify_first_play_ui`.

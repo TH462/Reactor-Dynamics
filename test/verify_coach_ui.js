@@ -143,7 +143,7 @@ function ck(name, ok, detail) {
 
   // ---------------------------------------------------------------- 6. a refusal's toast (#818 review)
   /* the plant is tripped (above); ride on until the post-trip feedwater isolation stands, then
-   * ask for a main feed restore — the engine refuses it in plant shorthand */
+   * ask for a main feed restore — the plant refuses it */
   await ticks(150);
   var tz = await page.evaluate(async function () {
     RD.__dev.cmd({ action: 'isolate_feedwater', active: false });
@@ -155,8 +155,17 @@ function ck(name, ok, detail) {
     return { text: t ? t.textContent : '', shown: !!(t && /show/.test(t.className)), tilesFound: tiles.filter(Boolean).length,
              overTile: tiles.some(function (q) { return ov(tr, q); }), overScanner: ov(tr, R(document.getElementById('scannerPanel'))) };
   });
-  ck('a refusal in the Learning register spells its codes out on first use (main feedwater (MFW))',
-     tz.shown && /^⛔ Main feedwater \(MFW\) restore blocked/.test(tz.text) && !/MFW RESTORE BLOCKED/.test(tz.text), tz.text.slice(0, 120));
+  ck('a refusal in the Learning register says why main feedwater is off and what to press, with no code (#568)',
+     tz.shown && /^⛔ Reset the reactor trip, then press RESTORE again\. Main feedwater is shut off because /.test(tz.text) && !/MFW|BLOCKED/.test(tz.text), tz.text.slice(0, 160));
+  /* the Units setting (#840 F8): the same refusals and the three charging-system rows, US then SI */
+  var un = await page.evaluate(function () {
+    function set(u) { document.querySelector('#unitsSeg button[data-units="' + u + '"]').click(); }
+    function look() { var D = RD.__dev; return { t: D.cmd({ action: 'isolate_feedwater', active: false }).message, p: D.cmd({ action: 'set_rhr', active: true }).message,
+      f: ['charging', 'letdown', 'seal_inj'].map(function (id) { return D.seriesText(id, 40); }).join(', ') }; }
+    var o = {}; set('SI'); o.si = look(); set('US'); o.us = look(); return o; });
+  ck('a refusal gives its temperature and pressure in the unit the player chose',
+     /554 °F/.test(un.us.t) && /440 psi/.test(un.us.p) && /290 °C/.test(un.si.t) && /3\.03 MPa/.test(un.si.p) && !/°F|psi/.test(un.si.t + un.si.p), un.si.t + ' | ' + un.si.p);
+  ck('the charging, letdown and seal injection rows follow the Units setting', un.us.f === '40 gpm, 40 gpm, 40.0 gpm' && un.si.f === '9 m³/h, 9 m³/h, 9.1 m³/h', un.us.f + ' / ' + un.si.f);
   ck('the refusal toast covers neither the level/pressure/temperature tiles nor the scanner bar',
      tz.shown && tz.tilesFound === 4 && !tz.overTile && !tz.overScanner,
      'tiles found ' + tz.tilesFound + ', over a tile ' + tz.overTile + ', over the scanner ' + tz.overScanner);

@@ -847,7 +847,7 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   /* a HELD button waits out the stop since 1.12.0-rc3 (11ed6490): the press is taken, the bank stands still while the stop stands, the board names the stop (`withdraw_block`, the note at the button) and the
    * bank goes on when it clears. A tap is still refused by name. Until then this read `rod < 615` and a refused press. */
   ck('rod stops, full PWR: the 103 % stop holds the bank under a held WITHDRAW and is named; it goes on when the stop clears; a tap is refused by name',
-     hF.stop && hF.under > 0 && hF.slip < 1e-9 && hF.named && hF.went_on && hF.refused === 'accepted' && /ROD WITHDRAWAL BLOCKED/.test(hF.tap),
+     hF.stop && hF.under > 0 && hF.slip < 1e-9 && hF.named && hF.went_on && hF.refused === 'accepted' && /^Lower REACTOR POWER first\. The rods cannot be withdrawn/.test(hF.tap),
      'moved ' + hF.slip.toFixed(3) + ' steps in ' + hF.under + ' engine steps under the stop, named ' + hF.named + ', went on ' + hF.went_on + ', rod ' + hF.rod.toFixed(1) + ', press ' + hF.refused.slice(0, 20) + ', tap "' + hF.tap.slice(0, 40) + '"');
   function tripPlant(simp, ic, dppm) { var s = boot(simp, ic), e = s.engine.eng; s.timeAcceleration = 1; s.tick(); s.handleCommand({ action: 'scram' });
     var n = 0; while ((e.sdSteps > 0 || e.rodSteps > 0) && n++ < 200) s.tick(); e.cv.boron_ppm -= dppm || 0; s.tick(); return s; }

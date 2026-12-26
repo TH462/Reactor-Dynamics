@@ -672,7 +672,7 @@ if (!only && RUN_LIVE) {
   /* 2f. THE REFUSAL NAMES A TOOL THE PLAYER HAS (#608 item 3). The lock's message used to end
    * "Depressurize below 1600 psig first" — which the Pressure SP dial cannot do, because its
    * sourced floor is 1700 psig, 85 psi ABOVE the lock. A refusal that sends you to a control that
-   * refuses you again is the dead-end shape #509 is the record of. Asserted on the LIVE thrown
+   * refuses you again is the dead-end shape #509 is the record of. Asserted on the LIVE reply's
    * message, not on the source: the point is what reaches the player. */
   if (SEL('2f')) (function () {
     var svc = mkSvc('hot_full_power');
@@ -680,10 +680,10 @@ if (!only && RUN_LIVE) {
     var msg = '';
     /* CLOSE is the locked direction (#845): open above the lock is the way back into the
      * requirement, so the refusal is asserted on the close. */
-    try { svc.handleCommand({ action: 'close_accumulator_valve' }); }
-    catch (e) { msg = String((e && e.message) || e); }
+    try { var ans = svc.handleCommand({ action: 'close_accumulator_valve' }); if (ans && ans.type === 'blocked') msg = ans.message; }
+    catch (e) { msg = 'THREW: ' + String((e && e.message) || e); }
     ck('the accumulator lock refusal names the heaters/spray recovery, not just "depressurize" (#608)',
-       /power is removed/i.test(msg) && /heaters/i.test(msg) && /spray/i.test(msg),
+       !/^THREW/.test(msg) && /has no power above that/i.test(msg) && /heaters/i.test(msg) && /spray/i.test(msg),
        msg ? msg.slice(0, 150) : 'NO REFUSAL THROWN at full power');
     /* #845: a valve found SHUT above the lock can be opened. Shut it under the lock, then
      * pressurize past it with the valve shut — the audit's route — and ask for OPEN. */
@@ -697,7 +697,7 @@ if (!only && RUN_LIVE) {
       if (sh.true_state.pressure_mpa * 145.038 - 14.7 > 1700) break;
     }
     var shutAbove = sh && sh.true_state.accumulator_valve_open === false;
-    try { hs.handleCommand({ action: 'open_accumulator_valve' }); } catch (e) { err = String(e && e.message || e); }
+    try { var ao = hs.handleCommand({ action: 'open_accumulator_valve' }); if (ao && /blocked|error/.test(ao.type)) err = ao.message; } catch (e) { err = String(e && e.message || e); }
     sh = hs.tick();
     ck('a heatup that crosses the 1600 psig lock with the valve shut can still OPEN it (#845)',
        shutAbove && !err && sh.true_state.accumulator_valve_open === true,
@@ -1220,7 +1220,7 @@ if (!only && RUN_LIVE) {
     var issued = [];
     function issue(c) {
       issued.push(c.action);
-      try { svc.handleCommand(c); } catch (e) { issued[issued.length - 1] += '(refused)'; }
+      try { var ri = svc.handleCommand(c); if (ri && ri.type === 'blocked') issued[issued.length - 1] += '(refused)'; } catch (e) { issued[issued.length - 1] += '(refused)'; }
     }
     if (st && st.cmd) issue(JSON.parse(JSON.stringify(st.cmd)));
     (st && st.accs || []).forEach(function (en) {
@@ -3671,8 +3671,8 @@ if (!only && RUN_LIVE) {
           var r = s.instruments.startup_rate, d = r > 1.0 ? -1 : (r < FLOOR9 ? 1 : 0);   /* the card's target (#807) */
           if (d) {
             goal += d; lastMove = t();
-            try { svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: d, speed: 'slow' }); }
-            catch (e) { goal -= d; }                          /* a rod stop refusing the tap */
+            var ro = svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: d, speed: 'slow' });
+            if (ro && ro.type === 'blocked') goal -= d;       /* a rod stop refusing the tap */
           }
         }
       }
@@ -3979,8 +3979,8 @@ if (!only && RUN_LIVE) {
             var sr = s.instruments.startup_rate, d = sr > 1.0 ? -1 : (sr < FLOOR9 ? 1 : 0);   /* the card's target (#807) */
             if (d) {
               goal += d; lastMove = t();
-              try { svc.handleCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: d, speed: 'slow' }); }
-              catch (e) { goal -= d; }
+              var rp = svc.handleCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: d, speed: 'slow' });
+              if (rp && rp.type === 'blocked') goal -= d;
             }
           }
         }

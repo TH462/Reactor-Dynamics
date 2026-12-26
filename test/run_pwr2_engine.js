@@ -4215,7 +4215,7 @@ var MUTATIONS = [
    '      eng.rodSteps = Math.min(BANK(), eng.rodSteps + eng.runaway.rate * dt);',
    '', { grp: 'I' }],
   ['the rod-command refusal is severed (a faulted drive quietly obeys the lever)',
-   "        if (eng.runaway) {\n          throw new Error('pwr2_engine: rod command REFUSED — continuous withdrawal failure ' +\n            'active; clear the failure first');\n        }",
+   "        if (eng.runaway) {\n          throw blocked('pwr2_engine: rod command REFUSED — continuous withdrawal failure ' +\n            'active; clear the failure first', RUNAWAY_SAY[0], RUNAWAY_SAY[1]);\n        }",
    '', { grp: 'I' }],
   /* THE INITIAL CONDITIONS (#507 §F, wave 7) */
   /* re-pointed 2026-08-27 (#539): the anchor quoted the whole two-line `sg` expression, and
