@@ -2,7 +2,6 @@
 module.exports = function (h) {
   var psi = function (v) { return v * 145.0377; }, act = function (s, w) { return s.do.filter(function (d) { return d.t.indexOf(w) >= 0; })[0]; };
   return {
-  /* 8: five separate actions in a fixed order, and the four alarms of 350 °F; 14: seven separate checks of eleven readings */
   over: { 8: 86, 14: 86 },
   no_rods: [1, 14],
   name: { mwe_output: ['Output', Math.floor], pressure_mpa: ['Primary pressure', function (v) { return Math.ceil(psi(v)); }], rhr_hx_fraction: ['Cooler flow', function (v) { return Math.floor(v * 100); }], steam_dump_setpoint: ['Dump setting', function (v) { return Math.round(psi(v)); }], pressure_setpoint: ['Pressure setting', function (v) { return Math.round(psi(v)); }] },
@@ -18,7 +17,7 @@ module.exports = function (h) {
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say] */
   known: {
   1: [
-    ['If Primary pressure reads under about 25 psi, you may see an alarm: Low Subcooling Margin.', 'only after a cooldown to nearly no pressure; no measured route lights it (2026-12-24)', '']],
+    ],
   2: [
     ],
   4: [
@@ -26,13 +25,11 @@ module.exports = function (h) {
   6: [
     ],
   8: [
-    ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']]],
+    ],
   9: [
     ],
   10: [
-    ['You may see an alarm near 400 °F: Pressurizer Level Above Program.', 'the alarm on the alarm line', 'Pressurizer Level Above Program'],
-    ['Expect four alarms, lit since Coolant temp passed 350 °F and the plant entered Mode 3, Hot Standby: Low Coolant Temperature (it clears near 533 °F), Pressurizer Pressure Very Low, Pressurizer Pressure Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']],
-    ['Pressurizer Pressure Very Low stays lit while Primary pressure is under 1800 psi, even while pressure rises.', 'when that alarm clears', 'Pressurizer Pressure Very Low']],
+    ],
   13: [
     ],
   14: [
@@ -48,6 +45,5 @@ module.exports = function (h) {
     { name: '544 °F typed wrong in the tick', check: 'numbers', step: 14, run: function (x) { x.s.accs[0].tick = x.s.accs[0].tick.replace('544', '534'); } },
     { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { act(x.s, 'Leave the heaters off').t = 'Wait for the pumps.'; } },
     { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { x.s.do = x.s.do.filter(function (d) { return d !== act(x.s, 'TRIP BLOCKS'); }); } },
-    { name: 'the alarm line of step 8 without turbine trip', check: 'hidden', step: 8, run: function (x) { x.s.alarm = x.s.alarm.replace(' and Turbine Trip / Low Steam Demand', ''); } },
     { name: 'an `until` the layer cannot read', check: 'readable', step: 2, run: function (x) { act(x.s, 'SCRAMMED').until.p = 'scram_latched'; } }]
   }; };

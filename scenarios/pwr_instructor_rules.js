@@ -4,7 +4,7 @@
  * KNOWN LIMIT: two failed gauges at once. The temperature rules use SG PRESS to decide which temperature gauge is wrong; with SG PRESS and AVG COOLANT TEMPERATURE both stuck,
  * a player who steers by what the message says trips the reactor (critic round 3, 2026-12-23).
  * Shown behind the preview flag `instructor_rules` (site/flags.js); layers/instructor_layer.js runs them. `watch [id...]` on a rule: the
- * walkthrough watchdog's checks it takes over, silent while the rule listens. RD.INSTRUCTOR_NOTES at the end: the step-card sentences it replaces.
+ * walkthrough watchdog's checks it takes over, silent while the rule listens.
  * One action per line: \n in a sentence starts the next line on the page.
  * Numbers are board units (US). The words are a first draft and have not had a voice pass. */
 (function () {
@@ -319,11 +319,4 @@
              { say: 'Wait 10 plant-minutes. If Cooldown rate still reads slower than −48 °F per hour, raise Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 9, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'Cooldown rate', 'Coolant temp on the chart', 'Leave Cooler flow where it is.', 600) }
   ];
-  /* THE STEP-CARD SENTENCES THE RULES REPLACE *(OWNER, 2026-12-22: "Yes, remove the if this goes wrong text once the instructor can handle that")*.
-   * Hidden while the flag is on. Key: walkthrough and step. Value: how each sentence that goes begins, in the step's own note or in a row's; what stays tells the
-   * player how to do the step, what to expect or which limit to keep. A sentence that is reworded shows again, and run_instructor_rules_a says so. */
-  /* the other sentences it replaced left the step card on 2026-12-26 (RD.CKL_LEARN); this last one goes with the alarm notes */
-  RD.INSTRUCTOR_NOTES = {
-    'pwr_cooldown-11': ["If the Cooldown Rate High alarm lights,"]
-  };
 })();

@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
+
+**Every step lists the alarms its evolution raises, and the routes check the list.** All walkthroughs ridden on every route at seed 42, the typical and chained ones also at 7 and 123: 857 healthy step rides, every alarm listed, every promised one on.
+
+- **Three announced alarms never came.** Lower Power 2 named Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program; none lit on any ride. Removed.
+- **Alarms no step named**: Condenser Hotwell Level High stands from Cooldown to the end of the next heatup, Reactor Trip through a chained cooldown, Turbine Trip in most startup steps. Now listed (`if_on` where only a chained plant has them). None looked like a defect.
+- **"Expected" and "does not slow the clock" are two questions.** They were two fields holding overlapping names. Now one list, with `keeps_speed` on the second; `run_checklist_pwr2_b` holds a table of the old marks, step by step, so the clock rule did not move.
+- Pressurizer Level Above Program lights in Heatup 10 near 400 °F (204 °C) on every ride; the text said "may".
+- **Four "possible" alarms came on no ride; the condition was then tried on the plant, and they went.** Low Subcooling Margin at 128 °F (53 °C) needs 15 psi (0.10 MPa), not the 25 the text said, after more than an hour of full spray. Cooldown Rate High and Pressurizer Pressure Low (Shutdown 3; the first also in Cooldown 1): a trip from 12 or 28 % power lights neither, one from 47 % lights both within 16 s. Their `keeps_speed` marks went with them.
+- **A flex list that grows takes half the free room, also when it is one line.** "Needs attention" was `flex: 1 0 auto` beside a card with the same grow factor, so the card scrolled over an empty half panel.
+- Open: "Steam dump: close" stands in "Needs attention" from Mode 4 to Heatup 12, where the walkthrough wants it closed. The button-color table paints CLOSE yellow in Modes 1 to 4 (`BUTTON_FIT`, imrppqxggbj).
+
 ## Session log — 2026-12-26-develop-j (lane/v112learn: "More information")
 
 **The background of the 75 short steps is one story, in `RD.CKL_LEARN`, under the Continue row; waits stand in `RD.CKL_TAKES`.** Traps:

@@ -4,7 +4,7 @@ module.exports = function (h) { return {
   known: {
   2: [],
   3: [
-    ['Type 450 until the level is back near 65 %, then 500.', 'the leg finishes without it: 500 typed at the alarm, then straight on (route feed_high_75)', 'Type 500 in Feed by hand']],
+    ],
   4: [],
   5: []
   },

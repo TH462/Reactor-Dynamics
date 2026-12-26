@@ -2,7 +2,7 @@
 module.exports = function (h) {
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
-  over: { 3: 92, 4: 80 },   /* the load once, then both rod buttons and when to let go */
+  over: { 3: 76, 4: 72 },   /* the load once, then both rod buttons and when to let go */
   known: {
   1: [
       ],

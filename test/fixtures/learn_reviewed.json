@@ -116,19 +116,10 @@
    "Press OPEN under Letdown"
   ],
   "pwr_heatup-8": [
-   "Leave the heaters off until Coolant temp reads 330 °F",
-   "Low Coolant Temperature",
-   "Pressurizer Pressure Very Low",
-   "Turbine Trip / Low Steam Demand"
+   "Leave the heaters off until Coolant temp reads 330 °F"
   ],
   "pwr_heatup-9": [
    "between 665 and 1615 psi"
-  ],
-  "pwr_heatup-10": [
-   "Pressurizer Level Above Program",
-   "Low Coolant Temperature",
-   "Pressurizer Pressure Very Low",
-   "Turbine Trip / Low Steam Demand"
   ],
   "pwr_heatup-13": [
    "AUTO is lit under Safety injection",
@@ -140,9 +131,6 @@
    "Boron target reads HOLD",
    "Reactor power reads 0.0 %",
    "Startup rate reads −0.02 to +0.02"
-  ],
-  "pwr_startup-1": [
-   "Turbine Trip / Low Steam Demand"
   ],
   "pwr_startup-2": [
    "type 920 in Boron target"
@@ -243,8 +231,6 @@
   ],
   "pwr_lower_power-2": [
    "577 °F or more, tap INSERT 3 times",
-   "Pressurizer Level High",
-   "Coolant Temperature Above Program",
    "INSERT 3 times",
    "Wait a plant-minute",
    "Load rate on the Turbine tab does not read 5. Type 5 in it"
@@ -265,17 +251,13 @@
    "When its AUTO turns yellow, press it"
   ],
   "pwr_shutdown-1": [
-   "Reactor Trip",
-   "Turbine Trip / Low Steam Demand",
    "Output below 5 MW"
   ],
   "pwr_shutdown-2": [
    "Press AUTO under Steam dump"
   ],
   "pwr_cooldown-2": [
-   "below 1972 psi",
-   "Pressure Relief Valve Open",
-   "Pressurizer Pressure Low"
+   "below 1972 psi"
   ],
   "pwr_cooldown-3": [
    "PZR PRESS LO-LO row",
@@ -286,8 +268,7 @@
    "Type 120 in Dump setting"
   ],
   "pwr_cooldown-5": [
-   "Type 1700 in Pressure setting",
-   "Pressure Relief Valve Open"
+   "Type 1700 in Pressure setting"
   ],
   "pwr_cooldown-7": [
    "before Primary pressure reads 665 psi",

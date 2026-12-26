@@ -4,7 +4,7 @@ module.exports = function (h) { var psi = function (v) { return v * 145.0377; };
     subcooling_c: ['Subcooling', function (v) { return Math.floor(v * 9 / 5); }] },
   known: {
   1: [],
-  2: [['Press OFF at once.', 'for a player already past 2200 psi; the action holds below it too, and the leg finishes (route spray_late_120)', '2200 psi or lower, press OFF under Spray']],
+  2: [],
   3: [],
   5: [
     ],

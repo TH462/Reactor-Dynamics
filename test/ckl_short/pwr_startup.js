@@ -6,8 +6,6 @@ module.exports = function () { return {
   over: { 10: 81, 11: 79, 12: 105, 13: 89, 16: 97, 5: 72, 6: 75 },   /* 12: the long wait at 0.0 %, that it is normal, and the hotwell alarm a plant brought up from cold lights (#863); 16: IR and PR spelled out (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length") */   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
   name: { feed_asked_pct: ['Main feed box', function (v) { return Math.round(v * 10); }], power_pct: ['Reactor power', function (v) { return v === 5.05 ? 5 : v; }] },   /* 12: the gauge shows 5.0 up to 5.05 */
   known: {
-  1: [
-    ['The turbine is not running and makes no power, so the Turbine Trip / Low Steam Demand alarm is lit.', 'why the alarm on the alarm line is normal', 'Turbine Trip / Low Steam Demand']],
   5: [
     ],
   6: [
@@ -38,7 +36,6 @@ module.exports = function () { return {
   },
   breaks: [
     { name: 'step 12 without the long wait at 0.0 %', check: 'hidden', step: 12, run: function (x) { var d = DO(x, 'Leave the rods alone'); d.t = d.t.replace(/ For more than half.*/, ''); } },
-    { name: 'step 1 without its alarm line', check: 'hidden', step: 1, run: function (x) { delete x.s.alarm; } },
     { name: 'step 1 temperature band moved on the face', check: 'numbers', step: 1, run: function (x) { DO(x, '544 to 549').t = 'Check Coolant temp reads 540 to 549 °F.'; } },
     { name: 'step 2 boron number', check: 'numbers', step: 2, run: function (x) { DO(x, 'Type 920').t = 'Type 719 in the box on the Boron card.'; } },
     { name: 'step 8 plot with no lower limit on the rate', check: 'hidden', step: 8, run: function (x) { DO(x, '0.00 to +0.03').t = 'Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.'; } },

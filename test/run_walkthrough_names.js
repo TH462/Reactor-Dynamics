@@ -58,17 +58,4 @@ red('a reading the board does not have', 'reads "Check Loop temperature"', funct
 red('a place', 'says a place, "beside"', function (P) { act(P, 'pwr_heatup', 1, 'press ON').t += ' It is beside the pump.'; });
 red('a tab the board renames', 'names a tab "Secondary"', function () { var k = KEY.Secondary; delete KEY.Secondary; red.k = k; }); KEY.Secondary = red.k;
 red('a gauge the board renames', 'Coolant temp', function () { red.n = B.names; B.names = B.names.filter(function (n) { return n !== 'Coolant temp'; }); }); B.names = red.n;
-/* the note sentences the Instructor replaces are found by how they begin (RD.INSTRUCTOR_NOTES, insNote in ui/app.js): one that no longer begins so stays on the card beside the message */
-require('../layers/instructor_rules.js'); require('../scenarios/pwr_instructor_rules.js');
-var src = require('fs').readFileSync(require('path').join(__dirname, '../ui/app.js'), 'utf8'), fn = /function insNote\(pr, i, text\) \{[\s\S]*?\n  \}/.exec(src)[0], NOTES = globalThis.RD.INSTRUCTOR_NOTES;
-var insNote = new Function('insOn', 'RD', fn + '; return insNote;')(function () { return true; }, globalThis.RD);
-function notesLeft() { var b = []; Object.keys(NOTES).forEach(function (k) { var q = /^(.*)-(\d+)$/.exec(k), p = copy().filter(function (x) { return x.id === q[1]; })[0], s = p.steps[q[2] - 1], T = [s.note].concat(s.accs.map(function (e) { return e.note; })).filter(Boolean);
-  NOTES[k].forEach(function (g) { if (!T.some(function (t) { return t.indexOf(g) >= 0; })) b.push(k + ' has no sentence "' + g + '"'); });
-  T.forEach(function (t) { var o = insNote(p, q[2] - 1, t); if (NOTES[k].some(function (g) { return o.indexOf(g) >= 0; }) || /^[a-z]/.test(o) || /[.] [a-z]/.test(o.replace(/(gen|Interm)\. /g, ''))) b.push(k + ' is not taken off whole: ' + o); }); }); return b; }
-bad = notesLeft(); ck('every note sentence the Instructor replaces is found on its step and goes whole', !bad.length, bad.join('\n        '));
-var kn = NOTES['pwr_cooldown-11']; NOTES['pwr_cooldown-11'] = ['If the COOLDOWN alarm']; ck('   red when broken: a sentence reworded on the step only', notesLeft().length > 0); NOTES['pwr_cooldown-11'] = kn;
-/* "Steam gen." ends no sentence, on made-up words, since no note names it now */
-var SG = 'If Steam gen. level drops, wait. Go on.', sgCut = function (f) { NOTES['pwr_cooldown-11'] = ['If Steam gen. level']; var o = f({ id: 'pwr_cooldown' }, 10, SG); NOTES['pwr_cooldown-11'] = kn; return o; };
-ck('a sentence with "Steam gen." in it goes whole', sgCut(insNote) === 'Go on.', sgCut(insNote));
-ck('   red when broken: "Steam gen." ends a sentence', sgCut(new Function('insOn', 'RD', fn.replace("replace(/\\b(gen|Interm)\\. /g, '$1.\\u0001').", '') + '; return insNote;')(function () { return true; }, globalThis.RD)) !== 'Go on.');
 console.log('\n' + pass + ' passed  ' + fail + ' failed'); process.exit(fail ? 1 : 0);

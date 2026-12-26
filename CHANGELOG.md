@@ -30,6 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — an "Expected alarms" section in the walkthrough steps (2026-12-26)
+
+- **A step that raises alarms lists them between Checks and Continue**: the name as the alarm list has it, when, and why it is normal; "possible" when it comes in some runs only, "On" while it is on. The alarm list marks the same alarms "Expected".
+- Steps carry one `alarms` list in place of `alarm`, `expect_alarms` and `predicts_alarms`. The clock drops for the same alarms as before, but for the two below.
+- Alarms that come together for one reason share one line, then a row for each name.
+- **The step card fills the Instructor panel.** It scrolled in the upper half over an empty lower half. "Needs attention" keeps its room below, so its lines do not move Continue.
+- Shutdown 3 and Cooldown 1 no longer hold the clock through Cooldown Rate High or Pressurizer Pressure Low: only a trip from high power raises them.
+- Lower Power 2 no longer announces three alarms that came on none of the measured rides.
+
 ### Changed: "More information" in the walkthroughs (2026-12-26)
 
 - **The background of each step is new and is one story through a walkthrough.** It says why the step is done and what happens in the plant. It no longer repeats alarms or holds instructions: those are actions, checks, or lines that appear when the plant needs them.

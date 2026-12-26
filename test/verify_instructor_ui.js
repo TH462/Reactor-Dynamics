@@ -2,8 +2,7 @@
  * Heatup step 1: heaters pressed to AUTO too early -> message, light, pause, repair; the same again -> Leave it; tab hidden -> one notice;
  * save and load keep the message; the flag off -> nothing. Then, at 1366x768 only: BORON 900 (a wrong number, typed), RATE 10 in raise power (a message that
  * does not pause), LOAD 50 in lower power step 2, the accumulator valve opened too early (its own Back to step button), a control rod pulled and the card's
- * Rewind step, a page reload and the Main Menu's Continue, the clock's drop to 1x and a speed raised again, heatup steps 1 to 6 done right, and the note
- * sentences the rules replace. NOT COVERED: a phone, the other rules' words, the walkthroughs past those steps.
+ * Rewind step, a page reload and the Main Menu's Continue, the clock's drop to 1x and a speed raised again, heatup steps 1 to 6 done right. NOT COVERED: a phone, the other rules' words, the walkthroughs past those steps.
  * IU_BREAK=<name> breaks one thing on purpose (BREAKS below); the run must then be red, and always exits 1.
  * RD_WIDE_FONT=1 NODE_OPTIONS="--require <repo>/test/wide_font.js" draws it in GitHub's font widths. IR_SHOTS=<dir> writes pictures.
  * Run: node test/verify_instructor_ui.js */
@@ -15,8 +14,6 @@ var BREAKS = {
   no_drop: 'RD.InstructorLayer.prototype.consumeWatchDrop = function () { this._watchDrop = null; return null; };',
   drops_again: 'RD.InstructorLayer.prototype.consumeWatchDrop = function () { this._watchDrop = null; return this._rulePaused() ? { id: "x", detail: "x" } : null; };',
   nags: 'RD.INSTRUCTOR_RULES.filter(function (r) { return r.id === "heatup.heaters_early"; })[0].when[1].r = "HEATER_ON";',
-  notes_shown: 'RD.INSTRUCTOR_NOTES = {};',
-  notes_all_gone: 'Object.keys(RD.INSTRUCTOR_NOTES).forEach(function (k) { RD.INSTRUCTOR_NOTES[k] = [""]; });',
   always_pauses: 'RD.INSTRUCTOR_RULES.forEach(function (r) { r.pause = true; });',
   never_pauses: 'RD.INSTRUCTOR_RULES.forEach(function (r) { r.pause = false; });',
   no_light: 'RD.INSTRUCTOR_RULES.forEach(function (r) { r.next.forEach(function (n) { n.hl = []; }); });',
@@ -264,20 +261,11 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   }
   ck('six steps done right: not one message', v2.step === 7 && !said.length, [v2.step, said]);
 
-  /* the note sentences the rules replace. [walkthrough, step, a sentence that goes, a sentence of the same card that stays] */
   /* a short step (`do`) keeps its notes behind More: open it before reading the card */
   var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
-  for (var nt of [   /* heatup 8 and 14 and lower power 2 went 2026-12-26: their orders are actions and checks now, on the card with the rules on or off */
-    ['pwr_cooldown', 11, 'If the Cooldown Rate High alarm', 'Cooldown rate reads negative while']]) {
-    await begin(nt[0], nt[1]); await more(); var on = (await see()).card || '';
-    await pic('10_note_on');
-    await begin(nt[0], nt[1], true); await more();
-    var offT = (await see()).card || ''; await pic('11_note_off');
-    ck('the note of ' + nt[0] + ' step ' + nt[1] + ': gone with the Instructor on, there with it off, the rest stays', on.indexOf(nt[2]) < 0 && offT.indexOf(nt[2]) >= 0 && on.indexOf(nt[3]) >= 0 && offT.indexOf(nt[3]) >= 0, [on.slice(-500), offT.slice(-500)]);
-  }
-  /* site/flags.js did not load: the rules are off, so the card keeps its sentences */
+  /* site/flags.js did not load: the rules are off, and the card keeps its text */
   await begin('pwr_lower_power', 1, false, true); await to(2, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
-  ck('site/flags.js missing: the rules are off and the sentences they replace are on the card', !rl[0] && !rl[1] && (nf.card || '').indexOf('A faster Load rate makes the steam dump') >= 0, [rl, (nf.card || '').slice(0, 200)]);
+  ck('site/flags.js missing: the rules are off and the card has its text', !rl[0] && !rl[1] && (nf.card || '').indexOf('A faster Load rate makes the steam dump') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();
   await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail || BREAK ? 1 : 0);

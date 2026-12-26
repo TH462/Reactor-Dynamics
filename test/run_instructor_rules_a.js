@@ -467,11 +467,6 @@ function unit() {
   [['no INSERT', 'startup.power_too_high_for_feed', [{ action: 'set_feed_pump_speed', pct: 10 }]], ['1 step for 5', 'lower.still_cooling', [ROD(1)]], ['scram', 'lower.sg_pressure_high', [{ action: 'scram' }]],
     ['1700 for 1900', 'cooldown.blocks_released', [{ action: 'set_pressure_setpoint', mpa: 11.72 }]], ['the other row', 'cooldown.blocks_released', [{ action: 'set_trip_block', trip_id: 'si_trip', blocked: true }], 1]].forEach(function (b) {
     var r = RULES.filter(function (x) { return x.id === b[1]; })[0]; check('broken: ' + b[1] + ' pressing "' + b[0] + '" is noticed by the sentence check', !!sayVsPress(Object.assign({}, r.next[b[3] || 0], { press: b[2] }))); });
-  globalThis.RD.MANUAL_PROCEDURES || require(path.join(ROOT, 'ui', 'manual_procedures.js'));
-  var pool = {}, lost = []; (function walk(o) { if (!o || typeof o !== 'object') return; if (o.id && o.steps) pool[o.id] = o; else Object.keys(o).forEach(function (k) { walk(o[k]); }); })(globalThis.RD.MANUAL_PROCEDURES);
-  Object.keys(globalThis.RD.INSTRUCTOR_NOTES).forEach(function (k) { var m = /^(.*)-(\d+)$/.exec(k), s = pool[m[1]].steps[m[2] - 1], said = [s.note].concat((s.accs || []).map(function (a) { return a.note; })).filter(Boolean).join(' ').split(/(?<=(?<!\bgen|\bInterm)[.!?])\s+/);
-    globalThis.RD.INSTRUCTOR_NOTES[k].forEach(function (g0) { if (!said.some(function (x) { return x.indexOf(g0) === 0; })) lost.push(k + ' "' + g0 + '"'); }); });
-  check('every card sentence the rules replace is still on its card', lost.length === 0, lost.join(' | '));
   var long = [], nameless = [];
   RULES.forEach(function (r) { r.next.map(function (n) { return n.say; }).concat(r.doubt ? [r.doubt.next] : []).forEach(function (x) { x.split('\n').forEach(function (l) {
     if ((l.match(/[^.]+(?:\.(?!\s|$)[^.]*)*/g) || []).filter(function (y) { return ORDER.test(y); }).length > 1 && !/^If it names/.test(l)) long.push(r.id + ' "' + l.slice(0, 50) + '"'); }); });

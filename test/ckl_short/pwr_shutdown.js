@@ -5,10 +5,9 @@ module.exports = function (h) { return {
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   1: [
-    ['Expect two alarms at the scram: Reactor Trip and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Reactor Trip', 'Turbine Trip / Low Steam Demand']],
     ],
   2: [
-    ['You may see an alarm about a minute after the trip: Cooldown Rate High (>100 °F/hr).', 'behind More only: no measured route lights it (8 seeds each on typical, dump_auto_late and chain down, 2026-12-24)', '']]
+    ]
   },
   name: { power_pct: ['Reactor power', Math.ceil], mwe_output: ['Output', Math.ceil] },
   breaks: [{ name: 'the 5 % row read as 6', check: 'numbers', step: 1, run: function (x) { x.s.accs[3].tick = 'Reactor power below 6 %'; } },

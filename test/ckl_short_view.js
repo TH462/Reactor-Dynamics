@@ -28,7 +28,7 @@ function apply(proc, shown, fixOn) {
   return proc;
 }
 var F = function (c) { return Math.round(c * 9 / 5 + 32); };
-function extras(id) { var f = path.join(DIR, id + '.js'); return Object.assign({ over: {}, known: {}, name: {}, no_rods: [], exempt: [], breaks: [] }, fs.existsSync(f) ? require(f)({ F: F }) : {}); }
+function extras(id) { var f = path.join(DIR, id + '.js'); return Object.assign({ over: {}, known: {}, name: {}, no_rods: [], typed: {}, exempt: [], breaks: [] }, fs.existsSync(f) ? require(f)({ F: F }) : {}); }
 function files() { return fs.existsSync(DIR) ? fs.readdirSync(DIR).filter(function (f) { return /\.js$/.test(f); }).map(function (f) { return f.slice(0, -3); }) : []; }
 /* HOW MANY LINES an action takes on the closed line of a phone 360 px wide (`ckl-phone`): Arial's advance widths (thousandths of the size) at 14 px, in the
  * 308 px the line gives its words. MEASURED 2026-12-24 on the actions of all nine walkthroughs, in Chromium and WebKit, each in the Mac's own font and in

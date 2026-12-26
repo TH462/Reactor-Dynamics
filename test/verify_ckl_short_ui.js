@@ -185,6 +185,16 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await p.evaluate(function () { document.querySelector('#manualContent [data-checklist="pwr_lower_power"]').click(); }); await p.waitForSelector('.ckl-short', { state: 'attached' });
   }
   var run2 = function (p, s) { return p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = true; var t = v.simTime; while (v.simTime - t < s) v.tick(); v.running = false; }, s); };
+  /* THE CARD HAS THE PANEL (2026-12-26): it scrolled in the upper half over an empty lower half, because "Needs attention" grew as fast. Its room is kept: no line that goes moves Continue. */
+  async function panel(css) {
+    var p = await b.newPage({ viewport: { width: 1863, height: 998 } }); p.setDefaultTimeout(15000); await start(p); await go(p, 3); if (css) await p.addStyleTag({ content: css });
+    var r = await p.evaluate(async function () {
+      var v = RD.__dev.service(), N = function () { return document.getElementById('ccNeed'); }, h = function () { return Math.round(N().getBoundingClientRect().height); }, H = {}, step = v.instructor.checklist.idx; v.stop();
+      var draw = function (ids) { var s = v._assembleWithInstructor(); s.alarms = ids.map(function (id) { return { id: id, state: 'unacked', priority: 'warning', tile_label: id }; }); RD.BoardCards.tick(s); };
+      draw([]); H.none = h(); draw(['pzr_level_high', 'sg_level_high', 'turbine_trip', 'low_tavg', 'hotwell_lvl_hi']); H.lines = N().querySelectorAll('.cc-todo').length; H.many = h(); draw([]); H.after = h(); v.instructor.checklist.idx = step + 1; draw([]); H.next = h();
+      var l = document.getElementById('cklLog').getBoundingClientRect(), k = document.getElementById('cklBtns').getBoundingClientRect(); H.log = Math.round(l.height); H.room = Math.round(k.top - l.top); return H; });
+    await p.close(); r.fills = r.next < 110 && r.room - r.log - r.next <= 24; r.keeps = r.none >= 62 && r.lines === 3 && r.many > r.none && r.after === r.many && r.next < r.many; return r;
+  }
   var go = async function (p, n) { await p.evaluate(function (n) { RD.__dev.service().instructor.checklist.idx = n - 1; }, n); await run2(p, 3); await p.waitForTimeout(400); };
   /* the card as drawn: what is cut off, what says so, where More's text is, every box's scroll */
   var card = function (p) { return p.evaluate(function () {
@@ -280,5 +290,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     var q0 = await paints(false), q1 = clean ? null : await paints(true); [['More open and a row ticks: at most one read of its layout in 20 paints', q0.open && q0.reads <= 1, q0], ['...and when More closes, the live row is in view', q0.up, q0]].concat(q1 ? [['red by injection: the wait kept while More is open', q1.hit && q1.reads >= 15, q1]] : []).forEach(function (c) { n++; if (!c[1]) f++; console.log((c[1] ? '  PASS  ' : '  FAIL  ') + c[0] + ' ' + JSON.stringify(c[2])); });
     for (var a of all) { var r = await a[1](null); n += r.n; f += r.bad.length; }
     if (!clean) for (a of all) for (var k of Object.keys(a[0])) { var x = await a[1](k); n++; if (!x.bad.length) f++; console.log((x.bad.length ? '  PASS  ' : '  FAIL  ') + 'red by injection ' + k + ': ' + x.bad.join('; ')); } }
+  var say = function (ok, t, r) { n++; if (!ok) f++; console.log((ok ? '  PASS  ' : '  FAIL  ') + t + (ok ? '' : ': ' + JSON.stringify(r))); }, q = await panel(); say(q.fills, 'the card has the panel down to "Needs attention"', q); say(q.keeps, 'the list keeps its room when its lines go, to the end of the step', q);
+  if (!clean) { q = await panel('#instructorCard.wt-headerless .instr-body > #ccNeed { flex: 1 0 auto !important; }'); say(!q.fills, 'red by injection: the list grows as fast as the card', q); q = await panel('#ccNeed { min-height: 0 !important; }'); say(!q.keeps, 'red by injection: no room kept', q); }
   await b.close(); console.log('\n  verify_ckl_short_ui: ' + (n - f) + ' passed, ' + f + ' failed'); process.exit(f ? 1 : 0);
 })().catch(function (e) { console.log('  FAIL  ' + e.message); process.exit(1); });

@@ -286,10 +286,9 @@ defined anywhere a player will see.
   - **Full sentences**, even when a step gets a little longer. No verbless fragments.
   - **Explain a plant term in a few words the first time a walkthrough uses it.** Avoid "in
     service", "interlock" and "re-arms". Never use "critical" without saying what it means.
-  - **Call an alarm an alarm, by its board name, and say whether it is normal.** The template:
-    `Expect an alarm <when>: <Alarm Name>. <Why it lights.> This is normal. <When it clears.>` Use
-    `You may see an alarm` when it does not light on every route. "Expected alarms: X, Y" and
-    "X can light: expected" are the old forms.
+  - **An expected alarm goes in the step's `alarms` list, not in a sentence** (2026-12-26; form:
+    `SHORT_STEP_GUIDE.md`). The list gives the name, when it comes and why it is normal. "Expect an
+    alarm" and "You may see an alarm" are the old forms, also in the last pair below.
 
   The approved pairs (`pwr_heatup` steps 6, 7 and 10):
 

@@ -643,21 +643,26 @@
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
     var E = calls(s, dry); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
-    dim(); attention(todo); if (PH()) PH().tick(s, todo);
+    dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
    * failure report keeps its place when the list comes, grows or goes. What the Instructor already names is not said again. An entry opens its tab. */
   function need() {
     var log = document.getElementById('instrLog'), old = document.getElementById('ccNeed'); if (old) old.remove(); el.need = mk('section', 'cc-need'); el.need.id = 'ccNeed'; el.need.hidden = true; el.need.setAttribute('aria-label', 'Needs attention'); if (log) log.parentNode.insertBefore(el.need, document.getElementById('cklBtns'));
   }
-  function attention(todo) {
+  function needRoom(s, fresh) {   // under a walkthrough step the list keeps the height it grew to, to the end of the step (shell.css, "NEEDS ATTENTION")
+    var c = (s.instructor || {}).checklist, k = c ? c.procedure_id + c.step_index : '', h = el.need.style.minHeight; if (el.step !== k) { el.step = k; el.need.style.minHeight = h = ''; fresh = true; }
+    if (k && fresh && !el.need.hidden && !(PH() && PH().active())) { var n = el.need.offsetHeight; if (n > 62 && n > (parseFloat(h) || 0)) el.need.style.minHeight = n + 'px'; }
+  }
+  function attention(todo, s) {
     var said = ['instrCurrent', 'cklRun'].map(function (i) { var e = document.getElementById(i); return e && !e.hidden ? e.textContent : ''; }).join(' ').toLowerCase(), have = {}, max = 3;   // the report above comes first; the alarm list has them all
    
     todo = todo.filter(function (x) { var t = x.t.toLowerCase(); if (have[t] || said.indexOf(t) >= 0) return false; return have[t] = true; }).sort(function (a, b) { return b.p - a.p; });
-    var key = todo.map(function (x) { return x.k + x.t + x.c; }).join('|'); if (el.key === key) return; el.key = key; el.need.textContent = ''; el.need.hidden = !todo.length; if (!todo.length) return;
+    var key = todo.map(function (x) { return x.k + x.t + x.c; }).join('|'); if (el.key === key) return needRoom(s); el.key = key; el.need.textContent = ''; el.need.hidden = !todo.length; if (!todo.length) return needRoom(s);
     el.need.appendChild(mk('h3', '', 'Needs attention'));
     todo.slice(0, max).forEach(function (x) { var b = mk('button', 'cc-todo cc-c-' + x.c); b.type = 'button'; b.appendChild(mk('b', '', x.t)); b.appendChild(mk('span', '', TABS[x.k])); b.addEventListener('click', function () { show(x.k, x.m); }); ['mouseenter', 'focus'].forEach(function (v) { b.addEventListener(v, function () { near(x.k); }); }); ['mouseleave', 'blur'].forEach(function (v) { b.addEventListener(v, function () { near(null); }); }); el.need.appendChild(b); });
     if (todo.length > max) el.need.appendChild(mk('p', '', 'And ' + (todo.length - max) + ' more in the alarm list.'));
+    needRoom(s, true);
   }
   /* The rod stop's note (pwr_board_wiring.js, rodStopNote). Above WITHDRAW it stood on SCRAM here: it stands on the plant, at the free place nearest the button, over no key, box, gauge or
    * reading (2026-12-26). Looked for when the note appears and when its words, the button or the open tab move, so it does not wander; where all is taken, over a reading. */

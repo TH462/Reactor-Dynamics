@@ -19,7 +19,7 @@ If a check or the form itself must change, say so in your report. Do not change 
 
 ## What the card looks like
 
-- **Goal, numbered actions, rules (if any), alarm line, "Checks", the lines that come with the plant (`more_if`), the buttons, More information, the feedback line.** The ticks stand under the word "Checks", so they do not read as a second list of
+- **Goal, numbered actions, rules (if any), "Checks", the lines that come with the plant (`more_if`), "Expected alarms" (if any), the buttons, More information, the feedback line.** The ticks stand under the word "Checks", so they do not read as a second list of
   things to do. The suggested time warp is on the same line, at the right.
 - **One action is marked.** Entries that share a row and have no `until` are marked together, because the board cannot tell them apart.
 - **On a phone the closed step is "Step 2 of 5" and under it the marked action, two lines at most.** Words in brackets, "(CONTROL column)", are left to the
@@ -61,7 +61,7 @@ A step is short when it has `do`.
 | `do[].pace: true` | one line for all rules of the step: how many taps, how long to wait. A rule with `pace: false` has its own | last of the rules, lit with them |
 | `rules` | the few words over the rules, "While you wait" if left out | over the rules |
 | `do[].t_1m` | said instead of `t` while the 1/M plot has a prediction. `{pred}` is the prediction, `{stop}` is `reach_1m` steps short of it | in place of `t` |
-| `alarm` | the alarm line (below) | under the actions |
+| `alarms` | the expected alarms (below) | between Checks and Rewind step / Continue |
 | `accs[].tick` | the row as a reading, at most 9 words, never an order | the tick list, at most four |
 | `accs[].exact: true` | with `cmd` and `p`: the press alone does not tick the row, its own reading does, a moment later. For a row whose number the card names whole (BORON 680) | nothing |
 | `accs[].drop: { p, by }` | the row is met when `p` reads `by` below what it read when the step opened; the press alone does not tick it. For "Lower the BORON target by 10 ppm" (Hold Power 1: `by: 5`). The start value is saved | nothing |
@@ -157,13 +157,18 @@ A walkthrough whose number of steps changes also needs `remap`, `{ old number of
    - An order in a note that has nothing to do with the goal ("If LETDOWN reads ISOLATED, press OPEN ...") is an action with `fix`
      (it shows only while the board needs it; with `when` it also waits for its row to be the one the player is on), or a `more_if` line. A `more_if` line is not drawn while the Instructor's rules are on, so use it
      only for what the Instructor also says. It is not a `known` sentence: the player would miss it.
-3. **Alarm line.** Name kinds: "low pressurizer pressure" (low or high, then the board label's own words); a label with no direction is
-   named whole ("letdown isolated"). Two forms, no others:
-   - "Expect an alarm for ...": the step always raises it. The typical route fails if no alarm of that kind lights.
-   - "Alarms for ... are normal here.": it may come. Nothing requires it.
-   The notes behind More promise one in heatup 8 and 10, startup 1, shutdown 1, cooldown 2, 4 and 5: use the first form there.
-   One gated route must light each named kind, and an injection that deletes the line must go red **on that route**. An alarm that lights
-   only on the chained plant needs `chain: '...'` on the injection (example: `lower_2_no_alarm_line`).
+3. **Expected alarms.** The step's `alarms` list, `{ id, why, when, own, maybe, if_on, keeps_speed }`, is the only place for them. The card draws it
+   between Checks and the Rewind step / Continue row, never in the fold, and the alarm list marks the same alarms "Expected". Do not name an expected alarm in a goal, an action or a note.
+   - `id` is the alarm's id in `pwr_control.js`; the name comes from there. `why` is the reason it is normal; `when` stands before it ("at 350 °F").
+   - Alarms that come together for one reason are one group: only the first entry has `when` and `why`, the next ones have neither. `own` is one short
+     sentence that is true for that alarm only. Do not say when it goes out unless it goes out in this step.
+   - `maybe`: "possible", some runs only. `if_on`: an earlier step or walkthrough left it on; its line shows only in a run where it is on.
+     Without either, every healthy route must have the alarm on during the step.
+   - An alarm that stays on is listed again in each later step where it stands, or its mark goes away at Continue while it is still on.
+   - `keeps_speed`: this alarm does not take the clock back to 1×. That is a second question: an expected alarm without it still does.
+   - An alarm only a mistake raises is not expected. An action, a rule or a `more_if` line says what to do then, and the fold does not name it.
+   `run_walkthrough_routes.js` compares every healthy ride with the lists (`named_alarms`), and an injection per list must go red.
+   `WR_ALARMS=<file>` writes what each step raised, for a new walkthrough.
 4. **Time warp.** The card says "Suggested time warp: 10×." It follows the row the player is on: the row's `speed_text`, else its `wait_speed`, else the
    step's `speed_text`, else the step's `wait_speed`. At 1× it says nothing, unless the clock runs faster than that: then "Suggested time warp: 1×."
    Nothing below it moves when it changes. The longest one counts against the word limit, so shorten a
@@ -185,7 +190,7 @@ A walkthrough whose number of steps changes also needs `remap`, `{ old number of
 - `name: { p: ['NAME ON THE BOARD', function (v) { return shown; }] }`: a reading `NAME` in `run_ckl_short.js` lacks. `h.F` is °C to °F.
 - `exempt: [goal lines that print "MW" as the turbine card does]`, for `run_style`.
 - `breaks: [{ name, check, step, run: function (x) { change x.s } }]`: your own injections. `check` is one of words, rows, numbers,
-  hidden, readable, kept, taps, lost, alarmLine, twoLines, first. They share one line of output, so the count in `run_all.js` does not move.
+  hidden, readable, kept, taps, lost, alarmList, twoLines, first. They share one line of output, so the count in `run_all.js` does not move.
 
 ## Route policies
 
