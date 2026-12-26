@@ -19,6 +19,9 @@
 #cpKey-alarms[data-tone="r"][data-new] { background: #56190f; color: #ffd9cf; }
 .cp-key:focus-visible, .cp-close:focus-visible, .cp-step .btn:focus-visible { outline: 2px solid #6fd3e8; outline-offset: 1px; }
 
+#cpKey-side { position: relative; } #cpKey-side[data-news] { border-color: #d0a238; color: #ffd166; }
+#cpKey-side[data-news]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #ffd166; border: 2px solid var(--bg-plant); }
+
 /* closed parts */
 .app.cp.cp-nochart .bottom-row > .strip-chart, .app.cp.cp-noalarms .bottom-row > .alarm-panel, .app.cp.cp-nochart.cp-noalarms .bottom-row, .app.cp.cp-nochart.cp-noalarms > .bd-split-h { display: none; }
 .app.pwr-synoptic.cp.cp-nochart .plant-area > .bottom-row > .alarm-panel { flex: 1 1 0; max-width: none; }
@@ -47,7 +50,7 @@
 .cp.cp-side .cp-bar .speed button { padding: 7px 8px; }
 .cp.cp-side .cp-bar .sim-tools { order: 4; }
 .cp.cp-side .cp-bar .warp-row { order: 5; height: auto; min-height: 0; max-width: 220px; }
-.cp.cp-side .cp-bar .warp-info { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cp.cp-side .cp-bar .warp-info { line-height: 13px; max-height: 26px; } .cp.cp-side .cp-bar .sim-controls:has(.warp-info.dropped:not(:empty)) .warp-row { flex: 0 0 auto; width: 250px; max-width: none; }   /* why the clock dropped, whole: the Scanner's line gives the room, no key moves */
 
 /* the step line: one height, whatever it says */
 .cp-step { flex: 0 0 auto; height: 48px; display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 270px) auto auto; align-items: center; gap: 14px; padding: 0 10px 0 12px; margin-bottom: 5px; background: var(--bg-elevated); border: 1px solid var(--border); border-left: 3px solid #d0a238; border-radius: 4px; line-height: 1.25; }

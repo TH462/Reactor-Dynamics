@@ -187,7 +187,7 @@
   function letters(e) {
     if (!on || !el || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !LETTER.hasOwnProperty(e.key.toLowerCase())) return; var t = e.target;
     if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) || (RD.PhoneView && RD.PhoneView.active())) return;
-    if ([].some.call(document.querySelectorAll('[role="dialog"], .mission-overlay, .manual-overlay, .modal-overlay, [id$="Overlay"]'), function (o) { return !o.hidden && o.getClientRects().length; })) return;   // a window over the board has the keys
+    if ([].some.call(document.querySelectorAll('[role="dialog"]:not(.bg-large), .mission-overlay, .manual-overlay, .modal-overlay, [id$="Overlay"]'), function (o) { return !o.hidden && o.getClientRects().length; })) return;   // a window over the board has the keys
     var k = LETTER[e.key.toLowerCase()]; show(open !== k ? k : before && before !== pinned ? before : null);   // the letter of the open tab: back to the one before it, so that S, S or P, P swaps between two
   }
   /* WHAT EACH CONTROL ACTS ON (owner, 2026-12-25: "when hovering over a control to highlight the physical thing it's controlling."): a machine or pipe by its id, or a piece
@@ -315,7 +315,8 @@
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
     if (id === 'emergency') { var t = el.tiles[i]; if (!t) return null; var q = document.createComment(i); el.lend.push({ t: t, there: q, home: t.parentNode.insertBefore(document.createComment(i), t) }); return q; } t = tile(i); if (!t) return null; el.tiles[i] = t; homeOf[i] = id; t.classList.add('cc-tile');
-    var b = t.querySelector('button.bd-btn, button, input'), w = WHO[i]; if (/^(button|number)$/.test((by[i] || {}).kind || '') || /^bd(Vlv|RodMg|OneOverM|LoadRate|Adv(Sp|Auto|Man|Close)|MfwRestore)/.test(i)) { b = t.querySelector('input') || b; if (b && w) { var n = t.appendChild(mk('span', 'cc-name')); n.id = 'cc-name-' + i; n.hidden = true; b.setAttribute('aria-labelledby', n.id); el.said.push({ n: n, b: b, w: w.m + (w.l ? ', ' + w.l : b.tagName === 'INPUT' ? ', ' + ((t.querySelector('.bd-num-cap') || {}).textContent || 'setting').trim() : '') }); naming(el.said[el.said.length - 1]); } }
+    var b = t.querySelector('button.bd-btn, button, input'), w = WHO[i]; if (/^(button|number)$/.test((by[i] || {}).kind || '') || /^bd(Vlv|RodMg|OneOverM|LoadRate|Adv(Sp|Auto|Man|Close)|MfwRestore)/.test(i)) { b = t.querySelector('input') || b; if (b && w) { var n = t.appendChild(mk('span', 'cc-name')); n.id = 'cc-name-' + i; n.hidden = true; b.setAttribute('aria-labelledby', n.id); el.said.push({ n: n, b: b, w: w.m + (w.l && w.l !== w.m ? ', ' + w.l : b.tagName === 'INPUT' ? ', ' + ((t.querySelector('.bd-num-cap') || {}).textContent || 'setting').trim() : '') }); naming(el.said[el.said.length - 1]); } }
+    if (w) [].forEach.call(t.querySelectorAll('.bd-num-steps button'), function (u, j) { u.setAttribute('aria-label', w.m + (w.l && w.l !== w.m ? ', ' + w.l : '') + (j ? ', down' : ', up')); });
     return t;
   }
 

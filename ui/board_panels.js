@@ -36,7 +36,7 @@
     app.classList.add('cp'); scan.parentNode.insertBefore(bar, scan); bar.appendChild(scan); bar.appendChild(keys);
     el.keys.alarms = key('alarms', 'Alarms', 'Alarms. Opens the alarm list. The button names the newest alarm; it is yellow, or red when one of the alarms is critical.'); el.name = el.keys.alarms.appendChild(mk('span', 'cp-name'));
     el.keys.chart = key('chart', 'Chart', 'Chart. Opens the strip chart.'); el.keys.side = key('side', 'Instructor', 'Instructor. Opens the side panel, with the Instructor, the indications and the failures.');
-    el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { set(k, false, true); }); });
+    el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button says Instructor: that tab, whichever was open last
     keys.appendChild(el.menu); el.menu.addEventListener('click', function () { $('mainMenuBtn').click(); });
     el.close.side = closer('side', $('tabbar')); el.close.chart = closer('chart', document.querySelector('.chart-ctl')); el.close.alarms = closer('alarms', document.querySelector('.alarm-head'));
     var l = el.step = mk('div', 'cp-step'); l.hidden = true; l.setAttribute('role', 'region'); l.setAttribute('aria-label', 'Walkthrough step'); el.no = l.appendChild(mk('b', 'cp-no')); el.act = l.appendChild(mk('span', 'cp-act')); el.act.setAttribute('role', 'status'); el.need = l.appendChild(mk('span', 'cp-need'));
@@ -89,9 +89,9 @@
     ['so a failed sensor lies on the chart exactly as it lies on the board', 'so the chart and the board show the same reading, also when a sensor has failed']
   ];
   function words(t) { if (ON && t) WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); }); return t; }
-  function tick(s) {
+  function tick(s, k) {
     if (!ON || !s) return; last = s; if (!el) { if (!document.querySelector('.app.pwr-synoptic')) return; load(); build(); } phone = !!(RD.PhoneView && RD.PhoneView.active());
-    step(s); if (applied !== wanted()) apply(); if (live() && closed.alarms) alarms(s);
+    step(s); if (applied !== wanted()) apply(); if (live() && closed.alarms) alarms(s); if (k != null) news(k);
   }
   RD.BoardPanels = { on: ON, words: words, tick: tick, set: set, open: function (k) { if (ON) set(k, false); }, width: width, free: function () { return live() && closed.side && closed.chart; }, forget: function () { if (ON) { closed.w = 0; save(); } }, closed: function () { return { side: !!closed.side, chart: !!closed.chart, alarms: !!closed.alarms }; }, live: live };
 })();

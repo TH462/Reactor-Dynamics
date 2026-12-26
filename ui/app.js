@@ -2808,7 +2808,7 @@
         renderNow(snap);
         if (RD.PhoneView) RD.PhoneView.tick(snap);   // after the paint: it copies what the paint wrote
         if (RD.BoardCards) RD.BoardCards.tick(snap);
-        if (RD.BoardPanels) RD.BoardPanels.tick(snap);   // after the paint: the step line reads the step drawn in the Instructor
+        if (RD.BoardPanels) RD.BoardPanels.tick(snap, instrNews(snap));   // after the paint: the step line reads the step drawn in the Instructor
         if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
       } finally { if (RD.Perf) RD.Perf.renderEnd(t0); }
@@ -4444,8 +4444,14 @@
     var t = $('coachToast');
     if (t) t.classList.remove('show');
   }
+  /* what the Instructor says now, as a key that changes with a new message; for the button that stands in its place while the side panel is closed */
+  function instrNews(s) {
+    var c = lessonOn() || xpOn() ? null : coachOf(s); if (c && coachUi.hidden[c.seq]) c = null;
+    return [c ? c.seq : '', xpOn() ? RD.ExperimentView.stepIndex() : '', lessonOn() ? RD.LessonView.stepIndex() : '', ui.scenario && s && s.instructor && s.instructor.message ? JSON.stringify(s.instructor.message).length : ''].join('|');
+  }
   function coachToastTick(s) {
     var c = lessonOn() || xpOn() ? null : coachOf(s), t = $('coachToast');
+    if (RD.BoardPanels && RD.BoardPanels.live() && RD.BoardPanels.closed().side) { if (t) coachToastHide(); return; }   // no tab bar to stand under: the Instructor button in the bar says it
     /* the Instructor's rules use the same one small notice, once per message */
     var wr = s && s.instructor && s.instructor.checklist && s.instructor.checklist.watch_notice;
     if (wr && wr.rule && wr.state === 'broken') c = { seq: 'rule:' + wr.id, line: (wr.text[ui.register] || wr.text.learning).lead + ' The Instructor tab says what to do.' };
@@ -9415,6 +9421,7 @@
     if (!sc) return;
     ui.follow = null;
     ui.scenario = id;
+    if (RD.BoardPanels) RD.BoardPanels.open('side');   // its texts are on the Instructor tab
     pauseSim('content');
     service.handleCommand({ action: 'start_scenario', scenario_id: id });
     afterPlantChange();          // the scenario may have switched the plant
@@ -11316,6 +11323,20 @@
       'start of this run) and play on, or <strong>Reset plant</strong> to start over.';
   }
 
+  /* THE KEYBOARD GOES WITH THE WINDOW: opened, it has the focus (so Tab starts in it); closed, what had it before has it again, if that is still on the page and nothing else took it.
+   * One watcher on `hidden`, because the windows are opened and closed in some twenty places. */
+  function windowFocus() {
+    if (typeof MutationObserver === 'undefined') return;
+    [].forEach.call(document.querySelectorAll('.mission-overlay, .manual-overlay'), function (o) {
+      var box = o.firstElementChild, from = null; if (!box) return; box.tabIndex = -1;
+      new MutationObserver(function () {
+        var a = document.activeElement;
+        if (!o.hidden) { if (o.contains(a)) return; from = a; box.focus({ preventScroll: true }); return; }
+        if ((a === document.body || !a || o.contains(a)) && from && from !== document.body && from.isConnected && from.getClientRects().length) from.focus({ preventScroll: true });
+        from = null;
+      }).observe(o, { attributes: true, attributeFilter: ['hidden'] });
+    });
+  }
   function openModal(id) {
     if (nudge.el) nudgeHide('outside');   // a window opening over it is the player moving on
     var wasRunning = service.running;
@@ -13127,6 +13148,7 @@
     // (#689, owner 2026-09-09). It replaced the full-width .sim-status bar under the speed
     // controls, which had itself replaced the Operate tab's "Plant & Mission…" button
     // (#439/#443). One door, and it now lives with the other chrome.
+    windowFocus();
     $('mainMenuBtn').addEventListener('click', openMissionSelect);
     $('missionClose').addEventListener('click', closeMissionSelect);
     /* #520 — the halt dialog. Two ways out, and they are different decisions: reset rebuilds
@@ -13480,6 +13502,7 @@
       if (ms || e.target.closest('[data-mfree]')) {
         closeMissionSelect(); switchEngine(msel.engine, ms ? ms.getAttribute('data-mscenario') : msel.init);
         if (startDef(latest)) {                       // a start with a list opens on it (#934)
+          if (RD.BoardPanels) RD.BoardPanels.open('side');
           var slTab = document.querySelector('#tabbar [data-tab="instructor"]');
           if (slTab) slTab.click();
         }

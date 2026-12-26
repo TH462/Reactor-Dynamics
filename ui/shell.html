@@ -435,6 +435,10 @@
           <input type="file" id="loadFile" accept="application/json" style="display:none">
         </div>
       </div>
+    </div>
+
+      <!-- EVERY WINDOW OVER THE BOARD STANDS HERE, BESIDE THE SIDE PANEL, NEVER IN IT: with the panel closed it is
+           display:none, and so was all in it. Main Menu then stopped the plant and showed nothing (2026-12-25). -->
       <!-- Settings — MODAL class (#439, spec §1): it covers the board, so it pauses.
            Was a tab in the strip, which put global preferences in the same lane as the
            live reference panels and, worse, put the CHART's window and export behind a
@@ -869,7 +873,6 @@
       <!-- No data-scanner-hint on this panel: the block deliberately does not
            describe itself (see inspectResolve) — hovering it would wipe the text
            you are reading and steal the click on its own manual link. -->
-    </div>
   </div>
 
   <!-- The simulation stack, then the UI app. PWR2 is THE PWR since 2026-08-26; the
