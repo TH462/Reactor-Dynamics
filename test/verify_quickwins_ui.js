@@ -255,7 +255,7 @@ function ck(name, ok, detail) {
     /* THE TOGGLE EXISTS ONLY FOR AN ENTRY WITH A FULL DESCRIPTION (#439), AND THE SCANNER KEEPS THE LAST THING POINTED AT.
      * On CI (rc10/rc11, 2026-12-13) closing the welcome dialog left the pointer over Help, which has none, so the toggle
      * was hidden and the click timed out; locally the pointer landed on nothing. Point at a board tile that has one. */
-    await sq.page.hover('.pwr-board-stage [data-item="imrsgch20pv"]');
+    await sq.page.hover('.pwr-board-stage [data-item="imro8rmka2y"]');   // the Load box
     await sq.page.waitForTimeout(300);
     var s0 = await sg();
     await shot(sq.page, 'qw1b_scanner_idle_' + stag);
@@ -447,7 +447,7 @@ function ck(name, ok, detail) {
   await z.ctx.close();
 
   // ---- QW7 ---------------------------------------------------------------------------------
-  var o = await session({ width: 1366, height: 768 });
+  var o = await session({ width: 1366, height: 768 }, '&board=classic');   // CLASSIC BOARD, 2026-12-26: the opener lesson was drawn for it (verify_opener_ui.js)
   await o.page.click('#tabbar [data-tab="instructor"]').catch(function () {});
   await o.page.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 10000 });
   await o.page.click('#instrCurrent [data-opener-start]');

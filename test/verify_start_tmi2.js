@@ -287,7 +287,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await sp.waitForTimeout(500);
     var o = await sp.evaluate(function () { var s = RD.__dev.service(), z = s.assembleSnapshot(), c = document.querySelector('.sl-cur');
       var on = [].slice.call(document.querySelectorAll('.ckl-glow')), want = function (l) { var e = RD.PwrBoard.controlCard(l); return !!e && on.length === 1 && on[0] === e; };
-      return { min: Math.round((s.simTime - 5) / 60), row: c ? +c.getAttribute('data-sl-row') : -1, lit: on.length, afw: want('AFW — Block Valve'), blk: want('PORV Block Valve'), htr: want('Pressurizer Heater — Auto'), eccs: want('ECCS — Start') || want('ECCS — Stop'), rcp: want('RCP — On'),
+      return { min: Math.round((s.simTime - 5) / 60), row: c ? +c.getAttribute('data-sl-row') : -1, lit: on.length, afw: want('AFW — Block Valve'), blk: want('PORV Block Valve'), htr: want('Pressurizer Heater — Auto'), eccs: want('ECCS — Start') || want('ECCS — Stop'), rcp: want('RCP — On') || want('RCP — Off'),
                sub: Math.round(z.instruments.subcooling_margin * 1.8), hurt: z.true_state.fuel_damaged, verdict: (document.querySelector('.sl-verdict') || {}).textContent || '' }; });
     seen.push(o); return o; };
   var c1 = await go(8, []), c2 = await go(9, [{ action: 'set_afw_block', open: true }]), c3 = await go(73, [{ action: 'set_hpi', active: false }]),

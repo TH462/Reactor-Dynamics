@@ -108,7 +108,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   }, VALVE);
   /* the new board (2026-12-26): a click on the valve orders nothing, it opens the tab with the valve's key; the key is ringed and does the work */
   await q.mouse.click(at.x, at.y); await q.waitForTimeout(500);
-  var tab = await q.evaluate(function (k) { var t = document.querySelector('[data-item="' + k + '"]'), e = t && t.querySelector('button'); return { sent: window.__seen.slice(), tab: RD.BoardCards.state().open, home: RD.BoardCards.home(k), seen: !!(e && e.offsetWidth), lit: !!(t && /ckl-step-glow/.test(t.outerHTML)) }; }, KEY);
+  var tab = await q.evaluate(function (k) { var t = document.querySelector('[data-item="' + k + '"]'), e = t && t.querySelector('button'); return { sent: window.__seen.slice(), tab: RD.BoardCards.state().open, home: RD.BoardCards.home(k), seen: !!(e && e.offsetWidth), lit: !!(t && /ckl-step-glow|bd-key-press/.test(t.outerHTML)) }; }, KEY);
   await require('./card_tabs.js').press(q, KEY);
   await q.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return !!(c.idx > 8 || (c.accsState && c.accsState[0] && c.accsState[0].met)); }, null, { timeout: 25000 }).catch(function () {});
   var got = await q.evaluate(function () { var sv = RD.__dev.service(), c = sv.instructor.checklist;

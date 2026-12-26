@@ -169,7 +169,7 @@ function boot() {
   }
   var SG = 'For about two minutes after a trip from full power, Steam gen. level reads up to about 35 points below the water drawn here.';
   var okShrink = function (r) { return r.sg.indexOf(SG) === 0 && r.low < -31 && r.low > -39 && r.over > 90 && r.over < 125 && r.end > -5; };
-  var PZR = 'The drawing shows the real water level. Pressurizer level in the top row is a gauge, and a gauge can be wrong.', VLV = 'The drawing shows the real valve; the Relief valve reading shows only what the valve was told to do.', DISCTXT = 'A click on the valve itself closes it if it is drawn open and opens it if it is drawn shut.';
+  var PZR = 'The drawing shows the real water level. Pressurizer level in the top row is a gauge, and a gauge can be wrong.', VLV = 'The drawing shows the real valve; the Relief valve reading shows only what the valve was told to do.', DISCTXT = 'A click on the valve in the diagram shows this button. It does not move the valve.';
   function notANumber() {   // every number the plant publishes, one at a time not a number: what the drawings then hold
     T.fresh(); var base = JSON.stringify(T.paint()), o = { n: 0, bad: [] };
     Object.keys(JSON.parse(base).true_state).forEach(function (k, i) {

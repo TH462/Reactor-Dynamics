@@ -283,7 +283,7 @@ var STARTS = [
   var race = await p.evaluate(async function () {
     var say = function () { var e = document.querySelector('[data-item="bdVlvMsiv"]'); return e.querySelector('button').textContent + (e.classList.contains('bd-msiv-confirm') ? '+tag' : ''); }, o = { armed: say() };
     /* the board is SHOWN the shut valve, the plant's clock stopped: waiting for the plant to shut it outlasted CONFIRM?'s 3 s on a slow machine (CI run 51475434116) */
-    var v = RD.__dev.service(), was = v.running; v.stop(); var sn = Object.assign({}, v.assembleSnapshot()); sn.instruments = Object.assign({}, sn.instruments, { msiv_open: false }); v._broadcast(sn); window.__cmds.length = 0;   // a copy: the board keeps its own reading of an object it has drawn
+    var v = RD.__dev.service(), was = v.running; v.stop(); var sn = Object.assign({}, v.assembleSnapshot()); sn.instruments = Object.assign({}, sn.instruments, { msiv_open: false }); sn.true_state = Object.assign({}, sn.true_state, { msiv_open: false }); v._broadcast(sn); window.__cmds.length = 0;   // a copy: the board keeps its own reading of an object it has drawn
     for (var i = 0; i < 60 && RD.PwrBoard.lastSnapshot().instruments.msiv_open; i++) { if (i % 10 === 9) v._broadcast(Object.assign({}, sn)); await new Promise(function (r) { setTimeout(r, 40); }); }   // again: a paint of the running plant may still have been due
     document.querySelector('[data-item="bdVlvMsiv"] button').click(); await new Promise(function (r) { setTimeout(r, 500); });
     o.after = say(); o.cmds = window.__cmds.join(','); o.open = RD.PwrBoard.lastSnapshot().instruments.msiv_open;
