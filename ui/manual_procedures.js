@@ -5481,7 +5481,7 @@
         { tab: 'Primary', text: 'Keep the spray on until pressure is under the RHR limit.',
           do: [{ t: 'Wait for Primary pressure to read below 413 psi. Leave the spray on.', rows: [0] }],
           /* MEASURED 2026-12-26 (own start and the chain): the level is 25 to 28 % when the check ticks. The old second action, "past 80 %, lower Spray by hand", did nothing: with the check long met the level rises about 0.5 % a plant-minute at 50, 25 and 10 % spray and with the spray off */
-          note: 'Go on when Continue lights. If you wait here, Pressurizer level rises slowly, from about 27 % to about 50 % in an hour.',
+          note: 'Go on when Continue lights. If you wait here, Pressurizer level rises from about 27 % to about 50 % in an hour.',
         why: 'ALIGN under Cooldown system (RHR) does not work above 440 psi, so leave the spray running. If you shut it now, pressure stops falling, or rises again, and stays above that limit. Subcooling stays above 100 °F in this step.',
           aim: 'You cannot connect RHR above 440 psi. The spray brings the pressure down that low.',
           control: '(observe)', target: 'Primary pressure below 413 psi',
