@@ -98,7 +98,7 @@ var PASS_S = 10;
  * A new policy needs its entry here and a fixture in run_ckl_short.js. */
 var FACE = { load_stair: null, 'default': null, observe: null, seq: null, when: null, 'final': null, block_when: /BLOCK/, feed_fill: /FEED|AFW/,
   hold_count: /Press (?:SLOW|MED|FAST).*hold (?:CONTROL )?WITHDRAW until (?:SOURCE RANGE|CONTROL ROD POSITION) reads/, approach: /[Hh]old (?:CONTROL )?WITHDRAW/, level: /INSERT/, tap_until: /[Tt]ap WITHDRAW/, pulses: /WITHDRAW/,
-  card: /hold (?:INSERT|WITHDRAW) until|Type \d+ in|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
+  card: /[Hh]old (?:INSERT|WITHDRAW) until|Type (?:\d+ in|a BORON number \d+ ppm lower)|[Tt]ap INSERT \d+ times/, to_band: /[Tt]ap (?:INSERT|WITHDRAW)/, pull_plot: /WITHDRAW/, pull_count: /WITHDRAW/, hold_until: /WITHDRAW/ };
 /* every sentence a policy or a watcher reads out of a row */
 var READS = [/\bPress (SLOW|MED|FAST)\b/, /until CONTROL ROD POSITION reads (\d+)/, /[Ww]henever ΔREF reads above \+(\d+(?:\.\d+)?) °F, tap INSERT/, /reads (?:above )?(\d{3}) °F( or more)?, tap INSERT (\d+) times/,
   /At CONTROL ROD POSITION (\d+)( or more)?, lower the boron target (\d+) ppm instead/, /above \d+(?:, tap INSERT until it (?:does|reads)|\. At \d+ MW, tap INSERT until)/, /withdraw at MED in (\d+)-step pulls/, /(?:up to \d+ in one go|at most \d+)/, /(?:boron target|BORON box|BORON target|BORON number) by (\d+) ppm/,
@@ -446,7 +446,7 @@ var ROUTES = {
   pwr_hold_power: {
     steps: { '#1': { policy: 'card' }, '#2': { policy: 'card', bound_s: 7200 }, '#3': { policy: 'card', bound_s: 14400 },
       '#4': { policy: 'card', bound_s: 21600 }, '#5': { policy: 'card', bound_s: 21600 } },
-    own_row: { step: 3, row: 2 },   // the temperature row ticks on the water itself, never by its top-of-travel relief
+    own_row: { step: 3, row: 2 },   // the 577 row ticks on the water itself, never by its top-of-travel relief
     /* #873 critic round 2: on the LATE chain only (dawdle_9's climb, ctx.late) the rods arrive at 600 or more and the water at or
      * below 580 degF, so step 3 is met on arrival and its card says so ("If CONTROL ROD POSITION already reads 600 or more, go on to
      * step 4."). Never global: on the typical chain the hollow check binds step 3 (injection hold_3_met_on_entry). */
@@ -966,16 +966,16 @@ function BORON5(P, a, b) { [[1, 900, a], [2, 860, b], [3, 860, b]].forEach(funct
 var MUTATIONS = [
   /* HOLD FULL POWER (#932). `P.steps.length` cuts the leg after the step under test: the rest is the typical route's. */
   { id: 'hold_row_always_overtaken_3', leg: 'pwr_hold_power', route: 'typical', expect: 'own_row',
-    why: 'step 3 temperature row relieved whatever the rods do: it never ticks on the water',
+    why: 'step 3 back-to-577 row relieved whatever the rods do: it never ticks on the water',
     mutate: function (P) { var o = P.steps[2].accs[1].overtaken = Object.assign({}, P.steps[2].accs[1].overtaken); o.v = 0; delete o.and; P.steps.length = 3; } },
   /* #873 critic round 2: step 3 is declared met on arrival ONLY on the late chain (late_entry_met). On the typical plant a step 3 met on
    * entry is still hollow: this makes both rows true at entry and the check must see it. */
   { id: 'hold_3_met_on_entry', leg: 'pwr_hold_power', route: 'typical', expect: 'hollow',
     why: 'hold step 3 true on arrival on the typical plant: late_entry_met must not leak out of the late chain',
-    mutate: function (P) { var a = P.steps[2].accs; a[0].v = 0; a[1].tol = 400; delete a[1].hold_s; P.steps[2].wait_speed = 1; } },
+    mutate: function (P) { var a = P.steps[2].accs; a[0].v = 400; a[1].v = 0; P.steps[2].wait_speed = 1; } },
   { id: 'hold_3_met_on_entry_chain', chain: 'hold', leg: 'pwr_hold_power', route: 'chain', expect: 'hollow',   /* the same, on chain:hold (ctx.chain, not ctx.late) */
     why: 'hold step 3 true on arrival on the typical chain:hold: late_entry_met must not leak onto it',
-    mutate: function (P) { var a = P.steps[2].accs; a[0].v = 0; a[1].tol = 400; delete a[1].hold_s; P.steps[2].wait_speed = 1; } },
+    mutate: function (P) { var a = P.steps[2].accs; a[0].v = 400; a[1].v = 0; P.steps[2].wait_speed = 1; } },
   { id: 'hold_no_insert_2', leg: 'pwr_hold_power', route: 'typed_825', expect: 'must_complete',
     why: 'step 2 without its INSERT line (as first built): a number too low typed in step 1 trips the reactor',
     mutate: function (P) { reword(P.steps[1], /hold INSERT/, null); reword(P.steps[2], /hold INSERT/, null); P.steps.length = 3; } },
@@ -984,7 +984,7 @@ var MUTATIONS = [
     mutate: function (P) { delete P.steps[1].accs[1].overtaken; } },
   { id: 'hold_no_withdraw_3', leg: 'pwr_hold_power', route: 'typical', expect: 'complete',
     why: 'the steps without their WITHDRAW line: the xenon cools the plant and the leg never finishes',
-    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /hold WITHDRAW/, null); }); } },
+    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /[Hh]old WITHDRAW/, null); }); } },
   /* PRESSURE CONTROL (#878) */
   /* RETIRED 2026-12-23 (#855): `press_no_restart_note_2`, `press_grade_2200_2` and `press_no_note_5`. Each restored a strand that came from
    * pressure turning back UP once the spray stopped with the heaters off. The pressurizer loses heat now, so pressure goes on DOWN by itself and
@@ -1133,10 +1133,10 @@ var MUTATIONS = [
     override: { '#3': { policy: 'card', recipe: 10, bound_s: 10800 } }, mutate: function () {} },
   { id: 'raise_pull_at_100', leg: 'pwr_raise_power', route: 'typical', expect: 'pulls',
     why: 'the rod stop at 97 % REACTOR POWER in place of 103: the bank stands still under the held button for seconds on end',
-    mutate: function () { globalThis.RD.pwr2.protection.ROD_STOP.pr_frac = 0.97; } },
+    elsewhere: true, mutate: function () { var S = globalThis.RD.pwr2.protection.ROD_STOP; if (S.pr_frac !== 1.03) throw new Error('the rod stop is not at 103 %'); S.pr_frac = 0.97; } },
   { id: 'raise_60x_at_med', leg: 'pwr_raise_power', route: 'med_60_3', expect: 'med_far',
     why: 'MED at 60x with nothing that takes the clock down: the button is held at 60x',
-    mutate: function () { globalThis.RD.InstructorLayer.prototype._slowRods = function () {}; } },
+    elsewhere: true, mutate: function () { var I = globalThis.RD.InstructorLayer.prototype; ['_slowRods', '_lookNow'].forEach(function (k) { if (typeof I[k] !== 'function') throw new Error('no ' + k); I[k] = function () {}; }); } },
   { id: 'raise_no_warm_4', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
     why: 'raise-power 4 without its withdrawals: the water cools until OUTPUT cannot reach 98 MW',
     mutate: function (P) { reword(P.steps[3], /^If ΔREF is below/, null); dropRows(P.steps[4], function (e) { return e.p === 'tavg_tref_dev_c'; }); reword(P.steps[4], /^If ΔREF is below/, null); } },
@@ -1150,11 +1150,11 @@ var MUTATIONS = [
     why: 'raise-power 5 asks for less boron only at the top stop, 627: the rods are pulled to it first',
     mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps') { w.v = 626.5; n++; } }); }); if (n !== 2) throw new Error('raise_dawdle_no_dose: ' + n); } },
   { id: 'raise_pace_slow', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s',
-    why: 'raise-power 3 to 5 withdrawing one step a plant-minute: finished after 162 plant-minutes, not 60',
-    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /hold WITHDRAW for \d+ steps/, 'hold WITHDRAW for 1 steps'); }); } },
+    why: 'raise-power 3 to 5 whose WITHDRAW rule lets go as soon as the button is down: a step or two a press',
+    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /until it reads above [−+]\d+\.\d/, 'until it reads above −90.0'); }); } },
   { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',
-    why: 'raise-power 3 letting go at +25 instead of −7: one hold of over 60 steps',
-    mutate: function (P) { reword(P.steps[2], /until it reads above −7\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.line) d.line = d.line.replace('until it reads above −7.0', 'until it reads above +25.0'); }); } },
+    why: 'raise-power 3 letting go at +25 instead of −3: one hold of over 60 steps',
+    mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
   { id: 'raise_no_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_peak',
     why: 'raise-power 3 to 5 without their INSERT lines: 60 steps too many warm the water 5 degF further',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^If ΔREF is above/, null); }); } },
@@ -1166,21 +1166,21 @@ var MUTATIONS = [
     mutate: function (P) { BORON5(P, 900, 890); [2, 3, 4].forEach(function (k) { P.steps[k].do = P.steps[k].do.filter(function (d) { return !/^The rods are at 619/.test(d.t); }); }); } },
   { id: 'raise_2_met_on_entry', leg: 'pwr_raise_power', route: 'typical', expect: 'own_row',
     why: 'raise-power 2 whose ΔREF row is ticked by its relief on any LOAD: the warm-up proves nothing',
-    mutate: function (P) { P.steps[1].accs[2].overtaken.v = 0; P.steps[1].accs[2].v = 20; } },
+    mutate: function (P) { P.steps[1].accs[3].overtaken.v = 0; P.steps[1].accs[3].v = 20; } },
   { id: 'raise_no_row_overtaken_2', leg: 'pwr_raise_power', route: 'load_first_2', expect: 'must_complete',
     why: 'raise-power 2 without its relief: a player who raised LOAD first waits for a warm reading that cannot come',
-    mutate: function (P) { if (!P.steps[1].accs[2].overtaken) throw new Error('raise_no_row_overtaken_2: no overtaken'); delete P.steps[1].accs[2].overtaken; } },
+    mutate: function (P) { if (!P.steps[1].accs[3].overtaken) throw new Error('raise_no_row_overtaken_2: no overtaken'); delete P.steps[1].accs[3].overtaken; } },
   { id: 'raise_rate_20', leg: 'pwr_raise_power', route: 'late_pull', expect: 'forbid',
     why: 'raise-power 2 and 3 at RATE 20, the load in one quick move: late rods light Pressurizer Level Very Low',
     mutate: function (P) { var n = 0; [1, 2].forEach(function (k) { P.steps[k].accs.forEach(function (e) { if (e.p === 'load_rate_mwe_min') { e.v = 20; n++; } }); P.steps[k].do.forEach(function (d) { if (/Type 2 in RATE/.test(d.t)) { d.t = d.t.replace('Type 2 in', 'Type 20 in'); d.until.v = 20; n++; } }); }); if (n !== 4) throw new Error('raise_rate_20: ' + n); } },
   { id: 'raise_2_waits_hot', leg: 'pwr_raise_power', route: 'reader', expect: 'dref_peak',
     why: 'raise-power 2 waiting for the whole boron change before the load: the water warms without a limit',
-    mutate: function (P) { BORON5(P, 860, 860); P.steps[1].accs[2].v = 7.8; } },
+    mutate: function (P) { BORON5(P, 860, 860); P.steps[1].accs[3].v = 7.8; } },
   { id: 'raise_pause_5_unlatched', leg: 'pwr_raise_power', route: 'pause_5', expect: 'stays_lit',
     why: 'raise-power 5 with its ΔREF row unlatched: Finish goes dark on a player who pauses an hour',
     mutate: function (P) { var e = P.steps[4].accs[2]; if (!e.latch) throw new Error('raise_pause_5_unlatched: no latch'); e.latch = false; } },
   { id: 'raise_dref_band_wide', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'dref_hold',
-    why: 'raise-power 5 graded at +/-20 degF while the card prints +/-5.0: a mistake route ticks it off-band',
+    why: 'raise-power 5 graded at +/-20 degF while the card prints −5.0 to +3.0: a mistake route ticks it off-band',
     mutate: function (P) { P.steps[4].accs[2].tol = 11.111; } },
   { id: 'raise_no_letdown_cue', leg: 'pwr_raise_power', route: 'rate_10', expect: 'must_complete',
     why: 'the card never says to open an isolated letdown: a player who typed RATE 10 trips on pressurizer level high',
@@ -1718,7 +1718,8 @@ function runJob(legId, routeId, mutId, ctx) {
   var proc = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === legId; })[0];
   var MUT = mutId ? MUTATIONS.filter(function (m) { return m.id === mutId; })[0] : null;
   if (MUT && MUT.legs) MUT = MUT.legs[legId] || MUT;   // #870: one injection that touches more than one leg of the chain
-  if (MUT && MUT.mutate) MUT.mutate(proc);
+  /* AN INJECTION THAT BREAKS NOTHING PROVES NOTHING (critic, 2026-12-26): one that throws, or leaves the card as it was, ends the ride as an error, and an error is a FAIL below. `elsewhere`: it breaks the layer or the plant, not the card */
+  if (MUT && MUT.mutate) { var was0 = JSON.stringify(proc); MUT.mutate(proc); if (!MUT.override && !MUT.elsewhere && JSON.stringify(proc) === was0) throw new Error('injection ' + mutId + ' changed nothing on ' + legId); }
   /* WR_PATCH=<file.js>: a measurement knob, never the gate -- module.exports = function (proc, harness-RD) edits the card in the child */
   if (process.env.WR_PATCH) require(path.resolve(process.env.WR_PATCH))(proc, RD);
   require('./ckl_short_view.js').apply(proc, function (i, j) { var q = s && s.instructor && s.instructor.checklist; return !!(q && q.step_index === i && q.more_on && q.more_on[j]) && !(svc && svc.instructor && svc.instructor.rulesOn); },
@@ -2535,12 +2536,12 @@ function runJob(legId, routeId, mutId, ctx) {
       if (spec.rate && !S.memo.rt && rows2[1] && rows2[1].met) { S.memo.rt = true; press({ action: 'set_load_rate', mwe_per_min: spec.rate }); }
       if (spec.load_first && !S.memo.lf) { S.memo.lf = true; press({ action: 'set_load_target', mwe: 100 }); }
       mk.forEach(function (i) {
-        var x = st2.do[i].t, m = null, due = function (w) { if (S.memo['c' + i] != null && t() - S.memo['c' + i] < w) return false; S.memo['c' + i] = t(); S.acts++; return true; };
+        var x = st2.do[i].num ? CKS.say(st2, i, c2.accs, c2.do_num) : st2.do[i].t, m = null, due = function (w) { if (S.memo['c' + i] != null && t() - S.memo['c' + i] < w) return false; S.memo['c' + i] = t(); S.acts++; return true; };
         if (spec.skip && x.indexOf(spec.skip) >= 0 && el2 < spec.skip_s) return;
-        if ((m = /Type (\d+) in (LOAD|RATE|the BORON box)/.exec(x))) { if (due(30)) press(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); return; }
+        if ((m = /Type (\d+) in (LOAD|RATE|the BORON box)/.exec(x))) { if (due(30)) press(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value && st2.do[i].num ? spec.value : +m[1] }); return; }
         if (spec.recipe && /ΔREF is (?:below|above)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
         if (/Press SLOW beside the rods\./.test(x)) { if (due(30)) { rodSel = 'slow'; send({ action: 'rod_speed', speed: 'slow' }); } return; }
-        if ((m = /hold (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(x))) { if (spec.norods || el2 < (spec.rod_late_s || 0) || moving() || RH) return;
+        if ((m = /[Hh]old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(x))) { if (spec.norods || el2 < (spec.rod_late_s || 0) || moving() || RH) return;
           if (S.memo.hr !== i) { S.memo.hr = i; S.memo.hrW = 0; } S.memo.hrW += 0.1; if (S.memo.hrW < (spec.react || 1)) return; S.memo.hr = null; S.acts++;
           out[cur].holds_n = (out[cur].holds_n || 0) + 1; out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] = (out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] || 0) + 1;
           holdRod(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(x) ? 'tavg_tref_dev' : 'tavg', +m[2].replace('−', '-'), { late: spec.late, over: m[1] === 'WITHDRAW' ? spec.over : 0 });
@@ -3849,7 +3850,7 @@ function verdicts(r) {
    * Validated against the old form: overpull_60 under raise_dref_band_wide still reds it (see that injection). */
   /* the parent never loads RD: the child records the grace it graded with (`grace`); a missing one fails closed (0) */
   var GR = dhs.length ? Math.min.apply(null, dhs.map(function (x) { return +x.h.grace || 0; })) : 0;
-  if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return (x.h.run || 0) <= Math.max(GR, x.h.bc || 0) + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints for the whole hold, bar readout-noise spells of the hold\'s grace (2 plant-s) or less',
+  if (dhs.length) v.dref_hold = { ok: dhs.every(function (x) { return (x.h.run || 0) <= Math.max(GR, x.h.bc || 0) + 1e-9; }), name: 'every ΔREF hold row ticks with the ROD CONTROL tile inside the band it prints for the whole hold, bar spells no longer than the hold\'s grace (2 plant-s) or one broadcast (6 plant-s at 60x)',
     note: dhs.map(function (x) { return x.n + String.fromCharCode(96 + x.h.row) + ' worst ' + x.h.worst.toFixed(1) + '/' + x.h.band + ' longest out ' + (x.h.run || 0).toFixed(1) + ' s'; }).join(', ') };
   var wpx = (r.steps || []).filter(function (st) { return st.wait_top != null && st.wait_hi > st.wait_top; });
   /* on Raise Power always, wait or no wait: whether a ride meets one is the seed's business, and the count moved with it (CI run 51518140595: 141 for 140; 138 to 141 over 8 seeds) */
@@ -4057,8 +4058,8 @@ function verdicts(r) {
       cutP.push('step ' + st.n + ': asked ' + q.asked + ', got ' + q.got + ' at ' + q.p + ' %'); }); });
     if (r.typical) v.pulls = { ok: cutP.length === 0, name: 'no rod pull on the player route is cut short by the rod stop', note: cutP.join('; ') || 'none cut' + (cutOk ? ', ' + cutOk + ' single tap(s) the card says to repeat' : '') };
     /* pause_5 presses Finish after an hour at 1x: xenon has cooled the water (MEASURED -10.7 degF), as the outcome text says. It grades the lit Finish, not the end state */
-    if (r.route !== 'pause_5' && res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.0 : 5.3;   /* 5.04 and the gauge's noise: at 60x one broadcast is 6 plant-seconds */
-      v.end_band = { ok: Math.abs(res.end.tref_dev_F) <= edg && res.end.mwe >= 98.5, name: 'the climb ends at 100 MW, inside the AVG COOLANT TEMPERATURE tile\'s green band (within ' + edg + ' degF of program)', note: f(res.end.mwe) + ' MW, ' + f(res.end.tref_dev_F) + ' degF off program, ' + f(res.end.tavg_F) + ' degF' }; }
+    if (r.route !== 'pause_5' && res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.0 : 5.3;   /* the card's own −5.0 for step 5, and 0.3 for the gauge's noise */
+      v.end_band = { ok: Math.abs(res.end.tref_dev_F) <= edg && res.end.mwe >= 98.5, name: 'the climb ends at 100 MW with the water within ' + edg + ' degF of program' + (r.typical ? '' : ' (the card\'s −5.0 and 0.3 of gauge noise)'), note: f(res.end.mwe) + ' MW, ' + f(res.end.tref_dev_F) + ' degF off program, ' + f(res.end.tavg_F) + ' degF' }; }
   }
   /* a leg that PINS the bank and then trips is still pinned: the verdict above needs a finished leg (#870 review round 2, where
    * raise_no_boron_hold began tripping on hi_pzr_level at step 8 and its proof vanished) */
@@ -4159,7 +4160,8 @@ function report() {
     var m = MUTATIONS.filter(function (x) { return x.id === r.mut; })[0];
     var rr = r.leg === 'chain' ? (r.chain.filter(function (x) { return x.leg === (m.check || m.leg); })[0] || null) : r;
     var v = rr ? verdicts(rr)[m.expect] : { ok: false, note: 'the chain stopped before ' + (m.check || m.leg) };
-    ck('INJECTION ' + m.id + ': ' + m.why + ' -> ' + r.route + ' "' + m.expect + '" goes RED', !!v && !v.ok && !r.blind,
+    var err = (rr || r).result.kind === 'error' ? 'THE INJECTION DID NOT RUN: ' + String((rr || r).result.why).slice(-300) : r.result.kind === 'error' ? 'THE INJECTION DID NOT RUN: ' + String(r.result.why).slice(-300) : '';
+    ck('INJECTION ' + m.id + ': ' + m.why + ' -> ' + r.route + ' "' + m.expect + '" goes RED', !!v && !v.ok && !r.blind && !err, err ||
        (r.tried && r.tried.length > 1 ? 'seeds ' + r.tried.join(', ') + ' ridden | ' : '') + (v ? v.note : 'check not produced'));
   });
   console.log('\n' + '='.repeat(74));
