@@ -2730,6 +2730,9 @@
       if (!d.when) return false;
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
       if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
+      /* A HELD ROD RULE GOES OUT WITH THE TILE (2026-12-26). At 1x the mean is 10 to 15 real seconds behind it: MEASURED in the browser, "hold WITHDRAW until it reads above +3.0" stood lit over a tile that read +3.1, and a player who does the lit line pressed 16 times for nothing */
+      var hq = d.hold && w.on[i] ? [].concat(d.when).filter(function (q) { return q.off != null; })[0] : null, hv = hq && readParam(snapshot, hq.p).value;
+      if (hq && typeof hv === 'number' && (/</.test(hq.op) ? hv >= hq.off : hv <= hq.off)) { w.on[i] = false; w.since[i] = null; if (hq.p in w.mean) w.mean[hq.p] = hv; if (w.out) { w.out = w.outOn = false; w.outT = null; } return false; }
       var was = !!w.on[i], set = true, all = true;   // `set`: what the player sets; `all`: with the gauges
       [].concat(d.when).forEach(function (q) {
         var v = q.p in w.mean ? w.mean[q.p] : readParam(snapshot, q.p).value, b = WHEN_BAND[q.p];

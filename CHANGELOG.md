@@ -34,7 +34,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Hold Full Power no longer waits for a rod position.** Steps 3 to 5 ended on CONTROL ROD POSITION 600, which no line told the player to do. Step 3 now waits for the water to fall below 575 °F (301.7 °C) and asks for WITHDRAW until 577 °F (302.8 °C). Steps 4 and 5 end on BORON STATUS HOLD and
   580 °F (304.4 °C) or less. MEASURED, 4 seeds, chained and from the menu: 3 or 4 holds, 173 to 213 plant-minutes, 573.9 to 590.5 °F.
-- **Let go of the rods inside the range**, not at the number that started the move: ΔREF −7.0 to −3.0 and +7.0 to +5.0 in Startup Part 3, 575 to 577 and 588 to 586 °F in Hold Full Power. The rule stays lit until then.
+- **Let go of the rods inside the range**, not at the number that started the move: ΔREF −7.0 to −3.0 and +7.0 to +5.0 in Startup Part 3, 575 to 577 and 588 to 586 °F in Hold Full Power. The rule stays lit until then, and goes out as soon as the gauge on the board shows it.
 - **The clock comes down to 10× once when the rods are needed**, with a short note, and never while a rod button is held.
 - **Boron steps print the player's own next number** ("Type 847 in the BORON box and press Enter. That is 10 ppm lower.").
 - SLOW is a check of its own in the first step that needs it. After a trip no rod line is marked. A save made in one of the changed steps keeps its ticks on the right checks (`accs_from`).
