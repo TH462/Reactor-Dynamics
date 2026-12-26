@@ -162,6 +162,9 @@ ck('there are short steps to read', L.length >= 5, L.map(function (x) { return x
   var got = R.cue(RD, pc).join('|'), calls = function (s) { return /function renderChecklist\(s, ck\) \{\n    cklCueClock\(s\);/.test(s) && /function applySave[\s\S]{0,900}cklCueClock\(null\);/.test(s); };
   ck('Pressure Control 2: OFF is ringed at 2200 psi, and not after a Rewind, a loaded save or a second MANUAL until 2200 comes again', got === want && calls(src), got);
   [['the cue outlives a Rewind and a save', 'cklSnap.metadata.sim_time)) cklWhenLatch', 'cklSnap.metadata.sim_time)) var none'], ['the cue outlives the line it belongs to', "if (at !== cklWhenAt) {", "if (false) {"]].forEach(function (q) { var s2 = src.replace(q[1], q[2]); if (s2 === src) throw new Error('the injection changes nothing'); var r = R.cue(RD, pc, s2).join('|'); ck('   red when broken: ' + q[0], r !== want, r); });
+  /* critic of 1.12.0-rc3: at the peak the rate reads exactly 0, and the line went on asking for WITHDRAW with the rods at 627 */
+  var out = at(L, 'pwr_hold_power', 3).s.accs.filter(function (q) { return q.overtaken; })[0].overtaken, down = function (o, rate) { var v = { control_bank_steps: 627, tavg_c: 302, tavg_rate_ind_c_per_hr: rate }; return [o].concat(o.and).every(function (w) { var x = v[w.p]; return w.op === '>=' ? x >= w.v : w.op === '<=' ? x <= w.v : w.op === '<' ? x < w.v : x > w.v; }); };
+  ck('Hold Full Power 3 stands down with the rods out and the water at its peak, not while it still warms', down(out, 0) && down(out, -1) && !down(out, 1));
   red('Startup 15 rings AUTO before it is yellow', 'pwr_startup', 15, 'turns yellow', function (x, d) { delete d.hl_when; });
 })();
 var SHOULD = ['If you insert more than 40 steps in a row, low pressure trips the reactor.', 'You must hold SG PRESS under 1035 psi.', 'Never tap INSERT more than 5 times in one minute.', 'Then turn RATE down to 1.',

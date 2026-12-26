@@ -6762,7 +6762,8 @@
     // Steam in the loop as drawn, {hot, cold, strat}: the simplified board's own pipes read it too.
     loopFill: loopFill,
     loopFillReset: loopFillReset,
-    dumpAutoYellow: dumpAutoWrong,   // STEAM DUMP AUTO is yellow: a walkthrough's ring waits for it (ui/app.js cklHlWhenMet)
+    /* also with AUTO not lit at all (CLOSE or MANUAL pressed): it never turns yellow then, and the player needs AUTO now */
+    dumpAutoYellow: function (s) { return CS(s).steam_dump_auto === false || dumpAutoWrong(s); },   // STEAM DUMP AUTO is yellow: a walkthrough's ring waits for it (ui/app.js cklHlWhenMet)
     compProps: function (item, s) {
       var f = COMPPROPS[item.id] || COMPPROPS[item.comp === undefined ? item.id : item.id];
       // fall back to comp-name keyed entries for the singletons
