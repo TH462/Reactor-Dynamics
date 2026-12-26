@@ -154,10 +154,20 @@
     + 'shell building ims3w1cb6jc imrmstovyli ims2jf7fv7m bdPrtPress imrsgch20pv =imrpp99kx2y imsgunuyvon bdAdvPct imsgteavgid bdCtmtPress bdSgPress imsgt98wjjc').split(' ').forEach(function (i) { BRIGHT[i] = 1; });
   /* WHEN ITS TAB LIGHTS. An alarm lights the tab its controls are at home in; Emergency besides, only for these. Red: safety injection runs, containment pressure is at its highest alarm, or the reactor has tripped
    * and any other critical alarm stands. Yellow: containment pressure is high, or the reactor has tripped and coolant or steam generator water is going: subcooling, steam generator level or pressurizer level low.
-   * After a plain trip pressure is low, the cooldown fast and the turbine tripped for a few minutes (Manuals/ch6 §6.1, "That is normal"): it stays dark. */
+   * After a plain trip pressure is low, the cooldown fast and the turbine tripped for a few minutes (Manuals/ch6 §6.1, "That is normal"): it stays dark.
+   * Yellow too, in one sentence: the reactor has tripped, the coolant is still too hot for the cooldown system, no feedwater, main or auxiliary, has reached the steam generator for 30 s, and either auxiliary feed is
+   * left on AUTO behind a shut valve with the level under 50 %, or the level is under 35 %, where auxiliary feed should be filling it (it holds 33 %; in a plain trip it starts near 37 %).
+   * All of it from what the board shows. Dark when the player stops auxiliary feed on purpose, until the level is under 35 %. */
   var CALLS = { r: ['hpi_active', 'ctmt_press_hihi'], y: ['ctmt_press_hi'], trip: ['subcooling_low', 'sg_level_low', 'pzr_level_low'] };
+  var DRY = { flow: 0.02, wait: 30, hot: 177, shut: 50, low: 35 }, dry0 = null, dryOn = false;   // hot: 350 °F, where the cooldown system can take over
+  function unfed(s) {
+    var F = s.instruments || {}, now = (s.metadata || {}).sim_time || 0, lv = F.sg_level, m = dryOn ? 2 : 0;   // m: once lit, the noise of the level does not put it out
+    if (F.rps_scrammed !== true || !(F.tavg > DRY.hot) || !(F.fw_flow < DRY.flow && F.afw_flow < DRY.flow)) { dry0 = null; return dryOn = false; }
+    if (dry0 === null || now < dry0) dry0 = now;
+    return dryOn = now - dry0 >= DRY.wait && (lv < DRY.low + m || (lv < DRY.shut + m && F.afw_block_open === false && (s.control_state || {}).afw_auto === true));
+  }
   function calls(s) {
-    var off = (s.instruments || {}).rps_scrammed === true, t = ''; (s.alarms || []).forEach(function (a) {
+    var off = (s.instruments || {}).rps_scrammed === true, t = unfed(s) ? 'y' : ''; (s.alarms || []).forEach(function (a) {
       var p = a.state !== 'clear' && PRIO[a.priority], i = a.id; if (!p || i === 'reactor_trip') return; if (CALLS.r.indexOf(i) >= 0 || (off && p === 3)) t = 'r'; else if (!t && (CALLS.y.indexOf(i) >= 0 || (off && p === 2 && CALLS.trip.indexOf(i) >= 0))) t = 'y'; });
     return t;
   }
@@ -211,7 +221,7 @@
   }
 
   var SCRAM = 'imrqr8ecji6';
-  var keep0 = null, rebuild = null, on = false, ctx = null, by = {}, homeOf = {}, el = null, open = null, page = 'reactor', mark = null, deps = {}, queued = false, pinned = null, keepPin = null;
+  var keep0 = null, rebuild = null, on = false, ctx = null, by = {}, homeOf = {}, el = null, open = null, page = 'reactor', mark = null, deps = {}, queued = false, pinned = null, keepPin;   // keepPin: what the next board pins, null for none; undefined, when somebody else rebuilds it (another condition, a walkthrough): as it was
   function drv() { return RD.PwrBoardDriver; }
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function sv(t, a, host) { var e = document.createElementNS(NS, t); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (host) host.appendChild(e); return e; }
@@ -226,14 +236,15 @@
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
   }
   function prepare(c, main) {
-    on = which && main && !(RD.PhoneView && RD.PhoneView.active()); open = null; page = 'reactor'; mark = null; el = null; deps = {}; pinned = on ? keepPin : null; keepPin = null;
+    on = which && main && !(RD.PhoneView && RD.PhoneView.active()); open = null; page = 'reactor'; mark = null; el = null; deps = {}; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
     document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
     listKeys(); if (!on) ['ccNeed', 'ccLinesRow'].forEach(function (i) { var e = which && document.getElementById(i); if (e) e.remove(); });   // the phone's board, or another plant's: nothing of this one stays
-    if (on) { size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
+    if (on) { small = pick(); if (pinned && !offered()) pinned = null; size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
   }
 
   /* the player made the window or the board another size: the layout that is right there, with the same tab open */
-  function check() { if (!on || !el || !rebuild || (RD.PhoneView && RD.PhoneView.active()) || pick() === small && !other()) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; keepPin = pinned; if (pinned && (pick() || !offered())) { keepPin = null; keep0 = open || pinned; } var f = held(); rebuild(); if (f) f(); }
+  function check() { if (!on || !el || !rebuild || (RD.PhoneView && RD.PhoneView.active()) || pick() === small && !other() && pinRight()) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; keepPin = pinned; if (pinned && (pick() || !offered())) { keepPin = null; keep0 = open || pinned; } var f = held(); rebuild(); if (f) f(); }
+  function pinRight() { return pinned ? offered() : !!el.pinKey === offered(); }   // two panels only where they fit, the pin wherever they would: also where the panel's width stays
   function other() { var g = room(); return Math.abs(g.pw - fresh.pw) > 7 || Math.abs(g.down - fresh.down) > 7; }
   /* what had the keyboard has it again on the new board, with the figure half typed in a box */
   function held() {
@@ -339,7 +350,8 @@
     var tb = pn.appendChild(mk('div', 'cc-tabs')); tb.setAttribute('role', 'tablist'); tb.setAttribute('aria-label', 'Controls');
     Object.keys(TABS).forEach(function (t) { var b = el.tabs[t] = tb.appendChild(mk('button', 'cc-tab ' + loop(t), TABS[t])); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'cc-tab-' + t; b.setAttribute('aria-controls', 'ccPage'); b.setAttribute('data-tab', t); var q = Object.keys(LETTER).filter(function (l) { return LETTER[l] === t; })[0].toUpperCase(); b.title = TABS[t] + ' controls (key ' + q + ')'; b.setAttribute('aria-keyshortcuts', q); opener(b, t); if (Object.keys(el.tabs).length === ROW1) tb.appendChild(mk('i', 'cc-brk')); });
     if (offered() && !pinned) { stage.classList.add('cc-canpin'); el.pinKey = tb.appendChild(mk('button', 'cc-pinkey')); el.pinKey.type = 'button'; el.pinKey.hidden = true; pinIcon(el.pinKey); el.pinKey.addEventListener('click', function () { pin(open); }); } else stage.classList.remove('cc-canpin');
-    tb.addEventListener('keydown', function (e) { var K = Object.keys(TABS), i = K.indexOf(e.target.getAttribute('data-tab')), N = K.length, d = { ArrowRight: 1, ArrowLeft: N - 1 }[e.key], n = e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : d ? (i + d) % N : /^Arrow(Down|Up)$/.test(e.key) ? (i < ROW1 ? Math.min(N - 1, i + ROW1) : i - ROW1) : -1; if (i < 0 || n < 0) return; e.preventDefault(); show(K[n]); el.tabs[K[n]].focus(); });
+    /* not Up and Down: on this board they are the rods (ui/app.js), whatever has the focus */
+    tb.addEventListener('keydown', function (e) { var K = Object.keys(TABS), i = K.indexOf(e.target.getAttribute('data-tab')), N = K.length, d = { ArrowRight: 1, ArrowLeft: N - 1 }[e.key], n = e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : d ? (i + d) % N : -1; if (i < 0 || n < 0) return; e.preventDefault(); show(K[n]); el.tabs[K[n]].focus(); });
     el.slot = pn.appendChild(mk('div', 'cc-slot')); el.slot.id = 'ccPage'; el.slot.setAttribute('role', 'tabpanel');
     if (pinned) { var p2 = el.panel2 = mk('div', 'cc-panel cc-two on ' + loop(pinned)), h2 = p2.appendChild(mk('div', 'cc-twohead')); p2.setAttribute('role', 'region'); p2.setAttribute('aria-label', TABS[pinned] + ' controls, kept open'); h2.appendChild(mk('b', 'cc-title', TABS[pinned])); var un = h2.appendChild(mk('button', 'cc-unpin', 'Unpin')); un.type = 'button'; un.title = 'Close this second panel; the plant takes its full size again'; un.addEventListener('click', function () { pin(null); }); el.slot2 = p2.appendChild(mk('div', 'cc-slot')); at(p2, PANEL.x + PANEL.w + 8, PANEL.y, PANEL.w, PANEL.h); }
     need();
