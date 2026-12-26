@@ -30,6 +30,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed — Startup Part 3 after the owner's play (2026-12-25)
+
+- **A held WITHDRAW goes on after a rod stop.** The 103 % stop reads a noisy gauge; one reading over the line ended the whole hold. The rods now wait while the stop stands and move again when it clears, for as long as the button is held. A note at the button names the stop.
+- **Startup Part 3: LOAD 90 first, then RATE 1 and LOAD 100.** Keeping ΔREF in range is a numbered step, with the rod moves under it. The line that is due is marked "Now", and only then are the rod buttons ringed.
+- **The long waits run at 60×.** The clock comes down to 5× by itself when the rods are due. Clock time of the part, read by a player who answers in 3 seconds: 200 s, was 403 s.
+- A walkthrough can open with a short description of the part (Startup Part 3 has one).
+- "More" on a finished walkthrough opens. The button to the next walkthrough is filled.
+
 - **The trip notice, after a play test of rc2** (2026-12-25). ROD MG TRIP is named as the start when the low pressure it causes trips the reactor (MEASURED 26 s later at full power, 205 s at Raise Power's start). The low-pressure cause gives its
   limit, 1775 psi. "Before the trip" is only said of a step that began with the reactor untripped, with the number of presses that reach it (`checklist.trip_rewind`). On a touch screen, a tap that has ended no longer holds the notice out of view.
   A double-click on Rewind step (under 400 ms) goes back one step, not two.

@@ -1148,9 +1148,9 @@
     var wd = this.instructor.consumeWatchDrop ? this.instructor.consumeWatchDrop() : null;
     if (wd) {
       /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
-      if (this.timeAcceleration > 1) {
-        this.timeAcceleration = 1.0; this._authoredSpeed = false; this._applyTier();
-        if (!stop) snap.metadata.speed_snap = { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
+      if (this.timeAcceleration > (wd.to || 1)) {   // `to`: a walkthrough step's own rods are due (`due_speed`), and the clock comes down to the speed they are moved at
+        this.timeAcceleration = wd.to || 1.0; this._authoredSpeed = false; this._applyTier();
+        if (!stop) snap.metadata.speed_snap = wd.due ? { reason: 'due', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
       }
     }
     this._warpDrop = null;

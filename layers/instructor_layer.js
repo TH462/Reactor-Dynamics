@@ -2662,7 +2662,19 @@
    * boron, the rods) has no margin and no wait: the rule comes and goes at the press. Nothing is saved: a new step, a Rewind or a loaded game starts from the plain reading. */
   var WHEN_BAND = { tavg_tref_dev_c: 0.1, tavg_c: 0.28, power_pct: 0.4, pzr_level_pct: 0.6, mwe_output: 0.5, boron_gap_ppm: 4, tavg_rate_ind_c_per_hr: 3, startup_rate_dpm: 0.02, pressure_mpa: 0.03 }, WHEN_HOLD_S = 3, WHEN_MEAN = { tavg_tref_dev_c: 10 };
   InstructorLayer.WHEN_HOLD_S = WHEN_HOLD_S;
+  /* THE CLOCK COMES DOWN WHEN A RULE FALLS DUE (2026-12-25; owner: the lit line "didnt draw me toward doing it", and 10x was "way too slow" for a wait whose only danger is
+   * that nobody looks). A step with `due_speed` runs fast; a rule that asks for rods comes on, and the service takes the clock to that speed, once, with the rule's own words as the
+   * reason: the watchdog's door (`_watchDrop`, simulation_service.js). It works with Auto warp off too, as an alarm does. `was`: a rule has been due in this step (the "back in range" line). */
   InstructorLayer.prototype._shortWhen = function () {
+    var on = this._shortWhenRead(), c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], w = this._whenSt;
+    if (!on || !w || !st || !(+st.due_speed > 0) || !RD.CklShort) return on;
+    var ck = { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: !!c.awaitingAck }, d = RD.CklShort.due(st, ck)[0];
+    if (d === undefined) { w.due = null; return on; }
+    if (w.due !== d) { w.due = d; w.was = true; this._watchDrop = { id: 'due', due: true, to: +st.due_speed, detail: st.do[d].line || st.do[d].t }; }
+    return on;
+  };
+  InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
+  InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
     if (!st || !st.do || !snapshot || !st.do.some(function (d) { return d.when; })) { this._whenSt = null; return null; }
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
@@ -4460,7 +4472,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the

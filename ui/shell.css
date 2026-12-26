@@ -3009,6 +3009,7 @@ select.num-input { width: auto; }
 .ckl-pair { font-size: 12px; line-height: 1.35; font-weight: 600; font-variant-numeric: tabular-nums; margin: 4px 0 2px; white-space: pre-wrap; }
 .ckl-pair[hidden] { display: none; }
 .ckl-next { border-color: var(--running); font-weight: 700; }
+#cklBtns .ckl-next-main { background: #1f6b45; border-color: #58c98d; color: #fff; }
 .ckl-done { opacity: 0.62; border-left: 3px solid var(--running); }
 .ckl-done .ckl-ico { color: var(--running); }
 .ckl-active { border-left: 3px solid var(--caution); }
@@ -3813,8 +3814,16 @@ select.num-input { width: auto; }
 .ckl-rules { margin: 2px 0 6px; padding: 5px 0 3px; border-top: 1px solid var(--rule); }
 .ckl-rules-h { padding: 0 6px 2px 7px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }
 .ckl-rules ul { margin: 0; padding: 0; list-style: none; }
-.ckl-rule { padding: 3px 6px 3px 28px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
-.ckl-rules .ckl-rule-now { border-left-color: #6aa9e0; background: rgba(106, 169, 224, .22); }
+.ckl-rule { position: relative; padding: 3px 6px 3px 44px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
+.ckl-rules .ckl-rule-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* the line that is due: the same look in every step */
+.ckl-now { position: absolute; left: 5px; top: 4px; padding: 0 4px; border-radius: 3px; background: #ffd166; color: #1a1408; font-size: 12px; line-height: 17px; }
+.ckl-rules-in { margin: 2px 0 0 -28px; padding: 0; border-top: 0; font-weight: 400; }
+.ckl-do .ckl-rules-in li { counter-increment: none; padding: 3px 6px 3px 60px; }
+.ckl-do .ckl-rules-in li::before { content: "•"; left: 48px; font-weight: 400; }
+.ckl-rules-in .ckl-now { left: 5px; }
+.ckl-band { margin-top: 2px; font-weight: 600; } .ckl-band-in, .ckl-band-back { color: #7fd6a0; } .ckl-band-out { color: #ffd166; }
+.ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
+.ckl-intro p { margin: 4px 0 0; }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }
 .ckl-alarm { font-size: 13px; line-height: 1.35; color: var(--text-2); margin: 4px 0 6px; }
 .ckl-chk-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; align-items: baseline; margin: 2px 0 1px; font-size: 12px; line-height: 1.4; color: var(--text-2); }

@@ -43,7 +43,7 @@ function play(svc, id, opt) {
     if ((t - t0) / 60 > opt.max_min) { out.end = 'not finished after ' + opt.max_min + ' plant-minutes, step ' + (c.step_index + 1) + ': ' + line; break; }
     if (opt.until_lit && c.awaiting_ack) { out.end = 'lit'; break; }
     if (c.step_index !== step) { if (step >= 0) out.steps.push([step + 1, +((t - stepT) / 60).toFixed(1)]); step = c.step_index; stepT = t; done = {}; }
-    var st = pr.steps[step], now = lineOf(pr, c), w = S.warp(st, S.nextRow(st, c.accs)), m;
+    var st = pr.steps[step], now = lineOf(pr, c), w = S.warp(st, S.nextRow(st, c.accs), c, rods().moving), m;
     var sp = (m = /(\d+)×(?:, or (\d+)× while the rods move)?/.exec(w)) ? (rods().moving && m[2] ? +m[2] : +m[1]) : 1;
     if (sp !== speed) { speed = sp; svc.handleCommand({ action: 'set_speed', value: sp }); }
     var CNT = /: \d+ of \d+( plant-seconds)?/, bare = now.replace(CNT, ': counting');   // the count of a wait is one line, not twelve
@@ -81,7 +81,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'LOAD' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'RATE' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/LETDOWN reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Leave|Do not|ΔREF is still moving|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Keep ΔREF|Leave|Do not|ΔREF is still moving|Then AVG|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
@@ -143,10 +143,10 @@ if (process.argv.indexOf('--chain-only') < 0) {
   ck('Raise Power, 300 plant-minutes away before step 5: the rods reach 619, the boron line comes, and it is finished', good(g) && g.top >= 619 && g.dose >= 1, say(g) + '; highest rods ' + g.top + ', boron doses ' + g.dose + (g.unknown.length ? '; not understood: ' + g.unknown.join(' | ') : ''));
   var d10 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].do, r10 = d10.map(function (d) { return d.rows; }); d10.forEach(function (d) { if (d.when || d.pace) d.rows = [2]; });
   g = gone(); d10.forEach(function (d, i) { d.rows = r10[i]; }); ck('   red when broken: the way back belongs to the last check only, so REACTOR POWER and OUTPUT never send for it', !good(g), say(g));
-  /* THE WAIT IS COUNTED (newcomer, 2026-12-24): a player who taps whenever the line says tap, and never reads "wait". Before: 123 taps, rods 614, 592 °F in step 9 */
+  /* THE WAIT IS COUNTED (newcomer, 2026-12-24): a player who taps whenever the line says tap, and never reads "wait". Before: 123 taps, rods 614, 592 °F in step 9. Since 2026-12-25 the wait is broken off by a hold, not taps: MEASURED uncounted 12 holds and 21 INSERT taps, counted 10 holds and none */
   var glance = function () { var hot = 0, r = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, glance: 3, tap_s: 0.7, max_min: 120, watch: function (s2) { var q = s2.instruments.tavg; hot = Math.max(hot, (q && typeof q === 'object' ? q.value : q) * 1.8 + 32); } }); r.hot = hot; return r; }, gl = glance();
-  ck('a player who taps whenever the line says so stays under 110 taps, 605 steps and 588 °F', good(gl) && gl.taps < 110 && gl.bank < 605 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
-  var kw = RD.InstructorLayer.prototype._waitTick; RD.InstructorLayer.prototype._waitTick = function () {}; gl = glance(); RD.InstructorLayer.prototype._waitTick = kw; ck('   red when broken: the wait is not counted', !(gl.taps < 110 && gl.bank < 605 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  ck('a player who taps whenever the line says so stays under 610 steps and 588 °F and never overshoots so far that the rods must go back in (under 10 INSERT taps)', good(gl) && Math.abs(gl.taps) < 10 && gl.bank < 610 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  var kw = RD.InstructorLayer.prototype._waitTick; RD.InstructorLayer.prototype._waitTick = function () {}; gl = glance(); RD.InstructorLayer.prototype._waitTick = kw; ck('   red when broken: the wait is not counted', !(Math.abs(gl.taps) < 10 && gl.bank < 610 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
   /* RATE 20 and LOAD 100 before the walkthrough asks for either (2026-12-24): the card asks for RATE 2 first. Red: nothing asks for it, and the plant trips on the way up */
   var early = function () { var v5 = boot('low_power'); v5.running = true; v5.tick(); v5.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); v5.handleCommand({ action: 'set_load_target', mwe: 100 }); return play(v5, 'pwr_raise_power', { react_s: 3, max_min: 90 }); }, e5 = early();
   ck('Raise Power, LOAD 100 at RATE 20 before step 1: sent back to RATE 2, and finished', good(e5), say(e5));

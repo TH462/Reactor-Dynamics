@@ -102,6 +102,11 @@
    * Twelve literal 200s lived in this file, four of them inside `(24 / 912) * 200` rate
    * conversions where the number is doing real work and reads like arithmetic. */
   function bankSteps() { return root.RD.pwr2.kinetics.RODS.max_steps; }
+  /* the rod stop that keeps the control bank from moving out now, the cause the engine's own refusal names; none acts on the simplified plant */
+  function withdrawBlock(e) {
+    var c = e._rodStopSig && e.simplified !== true && e.rpsReport && e.rpsReport.rod_stop_causes;
+    return !c ? null : c.ir_high_flux ? 'ir_high_flux' : c.pr_high_flux ? 'pr_high_flux' : c.delta_t ? 'delta_t' : null;
+  }
 
   /* MIRROR-ONLY: a NUMERIC board reading the reused pwr instrument layer publishes and this
    * engine has no internal twin for. Such a failure is landed by _mirrorInstr on the board
@@ -680,7 +685,7 @@
     },
     rod_start:        function (e, c) {
       if (c.speed) EN.command(e, 'rod_speed', c.speed);
-      EN.command(e, c.group_id === 'shutdown_rods' ? 'sd_target' : 'rod_target',
+      EN.command(e, c.group_id === 'shutdown_rods' ? 'sd_target' : 'rod_hold',   /* held until rod_stop: it waits out a rod stop */
         c.direction > 0 ? bankSteps() : 0);
     },
     rod_stop:         function (e, c) {
@@ -2434,7 +2439,9 @@
         { id: 'control_rods', name: 'Control Rods', function: 'control',
           steps: Math.round(e.rodSteps), max_steps: bankSteps(),
           position_pct: 100 * e.rodSteps / bankSteps(),
-          moving: !ts.scrammed && e.rodSteps !== e.rodTarget,
+          moving: !ts.scrammed && e.rodSteps !== e.rodTarget && !(withdrawBlock(e) && e.rodTarget > e.rodSteps),
+          /* which rod stop keeps WITHDRAW from moving the rods now ('pr_high_flux', 'ir_high_flux', 'delta_t'), or null; `held`: the button is down */
+          withdraw_block: withdrawBlock(e), held: !!e.rodHeld && e.rodSteps !== e.rodTarget,
           direction: e.rodTarget > e.rodSteps ? 1 : (e.rodTarget < e.rodSteps ? -1 : 0),
           speed: e.rodSpeedSel || 'normal', scrammed: !!ts.scrammed,
           /* LIVE since #507 wave 8: the facade's power-dependent RIL — null below its 5 %
