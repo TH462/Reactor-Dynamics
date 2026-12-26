@@ -82,7 +82,7 @@
   var GN = { imrzl4b7g9m: 'Power', ims2immk7ks: 'Coolant', ims2immxl2s: 'Subcool', ims2immsvn6: 'Pressure', ims2immon9z: 'Pressurizer', ims2imn1nny: 'Steam gen.' };   // the gauges' phone names (gauges/SPEC.md)
   /* control rods, boron and load, on the desktop always under SCRAM: here at the top of the tab they belong to */
   function fixed() {
-    var pin = A.el.pin, by = {}, order = []; if (!pin) return;
+    var pin = A.el.pin, by = {}, order = []; if (!pin) return; A.el.swap = {}; [].forEach.call(pin.querySelectorAll('[data-rd]'), function (e) { A.el.swap[e.getAttribute('data-rd')] = e; });   // startup rate and neutron range change places with power and \u0394REF below 5 %: board_cards.js finds them here
     [].slice.call(pin.querySelectorAll('.cc-row')).forEach(function (r) { var s = r.getAttribute('data-sec'); if (!by[s]) { by[s] = []; order.push(s); } by[s].push(r); });
     order.reverse().forEach(function (s) {
       var tab = s === 'Load' ? 'turbine' : 'reactor', stay = PINLINE && s !== 'Boron', rows = by[s].filter(function (r) { return !(stay && (r.classList.contains('cc-cap') || r.classList.contains('cc-hold') || s === 'Load')); }); if (!rows.length) return;
