@@ -12,7 +12,7 @@ async function start() {
   window.PAINT = function () { var n = v._assembleWithInstructor(); RD.PwrBoard.render(n); RD.BoardCards.tick(n); }; PAINT();
   var S = RD.CklShort, out = window.LINES = [], seen = {}, add = function (q, i, s, t, kind) { t = S.lineText(t).replace(/\s+/g, ' ').trim(); var k = q.id + i + t; if (seen[k]) return; seen[k] = 1; out.push({ id: q.id.slice(4) + ' ' + (i + 1), n: i + 1, of: q.steps.length, t: t, tab: S.is(s) ? S.lineTab(s, t) : '', kind: kind, open: s.tab || '' }); };
   RD.MANUAL_PROCEDURES.pwr2.forEach(function (q) { q.steps.forEach(function (s, i) {
-    (s.do || []).forEach(function (d) { [d.line, !d.line && (d.t_num ? d.t_num.split('{num}').join('1850') : d.t), d.t_1m && d.t_1m.split('{pred}').join('211').split('{stop}').join('208')].forEach(function (t) { if (t) add(q, i, s, t, 'do'); }); });
+    (s.do || []).forEach(function (d) { [d.line, !d.line && (d.t_num ? d.t_num.split('{num}').join('1850') : d.t), d.t_1m && d.t_1m.split('{pred}').join('211').split('{stop}').join('208')].forEach(function (t) { if (t) add(q, i, s, d.line ? t : S.bare(d, t), 'do'); }); });
     (s.accs || []).forEach(function (a) { if (a.tick) add(q, i, s, (a.keep ? 'Still needed: ' : 'Wait for this check: ') + a.tick + '.', 'check'); if (!S.is(s) && a.ask) add(q, i, s, a.ask, 'do'); });
     add(q, i, s, S.waitText(1200, 1150), 'wait'); add(q, i, s, S.waitText(60, 1, true), 'wait'); add(q, i, s, 'Step done. Press Continue.', 'done'); add(q, i, s, 'The reactor has tripped. Open this step to see the way back.', 'trip');
   }); });

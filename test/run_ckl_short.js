@@ -123,7 +123,7 @@ function alarmList(L) { var b = [], A = {}; RD.PWR_PROTECTION.alarms.forEach(fun
     if (has && typed.indexOf(id) < 0) b.push(x.k + ' types the name "' + n + '" in its text'); if (!has && typed.indexOf(id) >= 0) b.push(x.k + ' TYPED lists a name that is gone: ' + id); }); }); return b; }
 /* 10: on a phone the closed line shows the action to do now, and nothing cut off: at most three lines at 360 px (two until 2026-12-26; the strip of the new board has room for the words, measured by verify_phone_step_line_ui), and the key that enters a number is in the action that types it */
 function twoLines(L) { var b = []; L.forEach(function (x) { x.s.do.forEach(function (d) {
-  [d.line || d.t].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 3) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
+  [d.line || S.bare(d, d.t)].concat(d.t_1m ? d.t_1m.split('{pred}').join('211').split('{stop}').join('208') : []).forEach(function (t) { var n = V.phoneLines(t); if (n > 3) b.push(x.k + ' takes ' + n + ' lines at 360 px, split it or shorten it: ' + t); });
   if (d.line && (d.t_1m || d.t_num)) b.push(x.k + ' its phone line hides the number the card works out (`t_1m`, `t_num`): ' + d.line);
   if (/^(Then )?press Enter\.?$/i.test(d.t)) b.push(x.k + ' "Press Enter." is an action of its own: put it in the one that types'); });
   x.s.accs.forEach(function (e) { if (e.keep && V.phoneLines('Still needed: ' + e.tick + '.') > 2) b.push(x.k + ' "Still needed: ' + e.tick + '." takes more than two lines'); }); }); return b; }

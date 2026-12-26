@@ -6564,6 +6564,8 @@
       return (live && bs ? '<span class="ckl-count ckl-band ckl-band-' + bs + '" role="status"><span>' + mesc(K.bandSay(d, bs)) + '</span>' + Object.keys(K.BAND).map(function (q) { return '<i aria-hidden="true" data-w="' + mesc(K.nb(K.bandSay(d, q))) + '"></i>'; }).join('') + '</span>' : '') + rules; };
     /* why an open action is not done, when its own words cannot say it: the 1/M plot's two cases, and a gauge the player has failed. In the action's own text */
     var why = function (k) { return over ? '' : K.own(st, k).map(function (r) { var av = (ck.accs || [])[r] || {}; return (av.voided ? ' Not verified: you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.' : '') + cklMarkLine(st.accs[r], av).replace(/<div[^>]*>/g, ' ').replace(/<\/div>/g, ''); }).join(''); };
+    /* a check the plant moved past (`overtaken`): why its action has the X though the player never did it */
+    var skip = function (k) { return over ? '' : K.own(st, k).map(function (r) { return ((ck.accs || [])[r] || {}).overtaken ? '<span class="ckl-skip">' + mesc(cklOvertakenSay(st.accs[r]).replace(/ \u2014.*/, '.')) + '</span>' : ''; }).join(''); };
     var fn = over ? 0 : cklDone.n, all = st.do.filter(function (d) { return !d.fix && !K.isRule(d); }).length, no = 0, hid = fn > 0 && !cklDone.open;
     var fold = !fn ? '' : '<li class="ckl-fold"><button type="button" data-ckl-donefold aria-expanded="' + cklDone.open + '">' + K.markSvg('done') + '<span>' + mesc(K.foldSay(fn, all)) + '</span><i aria-hidden="true"></i></button></li>';
     if (hid && fn === all) rules = '';   // all done: the rules have nothing left to say either
@@ -6574,7 +6576,7 @@
       var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
       var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
       return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') +
-        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
+        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
     }).join('') + '</ol>' + (band ? '' : rules);
   }
   /* THE SECTION "EXPECTED ALARMS" (owner, 2026-12-26: "a standardized clear, dedicated, expected alarm section for steps"): the same in every step that

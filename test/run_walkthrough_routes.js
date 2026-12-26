@@ -1283,7 +1283,7 @@ var MUTATIONS = [
   { id: 'startup13_no_power_branch', route: 'overpull_10', expect: 'must_complete',
     why: "13a's note without 'If Reactor power reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %, or (#870, the 920 ppm startup) trips on SG LO-LO -- either way the leg never completes",
     /* RE-AIMED 2026-12-24: step 12 now holds Continue above 5 % and gives the same orders, so the overpulled arrival no longer reaches 13 above 5 %. The old step 12 comes back with it. */
-    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix; }); P.steps[11].accs.pop(); } },
+    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix; }); P.steps[11].accs.pop(); P.steps[11].do.forEach(function (d) { delete d.cond; d.rows = d.rows.filter(function (r) { return r < P.steps[11].accs.length; }); }); } },
   { id: 'startup12_no_orders', route: 'overpull_10', expect: 'must_complete',
     why: 'step 12 holds Continue above 5 % and does not say what to do: the steam generator runs dry and the reactor trips on SG LO-LO',
     mutate: function (P) { var n = P.steps[11].do.length; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix; }); if (n - P.steps[11].do.length !== 3) throw new Error('startup12_no_orders: the orders moved'); } },
@@ -3424,7 +3424,7 @@ function faceSpec(st, spec) {
     return spec;
   }
   var f = S.face(st), need = function (re) { var m = re.exec(f); if (!m) throw new Error('the face of "' + st.text + '" does not say ' + re); return m; };
-  var ld = +need(/(?:Type|tab: type) (\d+) in Load(?! rate)/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:(?:Type|tab: type) (\d+) in Load rate|Leave Load rate at (\d+))/.exec(f);
+  var ld = +need(/(?:Type|tab: type) (\d+) in Load(?! rate)/)[1], ins = need(/reads (\d{3}) °F or more, tap INSERT (\d+) times/), rt = /(?:(?:Type|tab: type) (\d+) in Load rate|Leave Load rate at (\d+)(?! MW\/min or less))/.exec(f);
   need(/If Coolant temp reads \d{3} °F or more, tap INSERT \d+ times/); need(/[Ww]ait a plant-minute/);
   var o = Object.assign({}, spec, { to: ld, step: spec.from - ld, ins_above: +ins[1], pull: +ins[2], dwell: 60 });
   if (rt) o.rate = +(rt[1] || rt[2]); else delete o.rate;

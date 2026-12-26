@@ -3849,6 +3849,8 @@ select.num-input { width: auto; }
 .ckl-do .ckl-do-fix::before { content: "!"; left: 30px; }
 .ckl-do .ckl-do-fix.ckl-do-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* something to put right is yellow, as a rule that is due (owner, 2026-12-25) */
 .ckl-do .ckl-do-badge { padding-left: 62px; } .ckl-do-badge .ckl-now { left: 24px; } .ckl-do .ckl-do-badge.ckl-do-now::before { content: none; }   /* room for the Now badge: it stood on the first letter ("LOW is not lit") */
+/* "Skipped: Load was already raised." */
+.ckl-skip { display: block; font-size: 13px; color: var(--text-2); }
 /* a phone: the finished worksteps in one line (owner, 2026-12-26) */
 .ckl-do .ckl-fold { padding: 0; border-left: 0; } .ckl-do .ckl-fold::before { content: none; }
 .ckl-fold button { position: relative; display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 10px 0 29px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }

@@ -2,7 +2,7 @@
 
 **Status: technique, not authority.** The ruling is in `RULINGS.md` (owner, 2026-12-24): the short form replaces the long one, on
 the desktop and on the phone. Lower Power (`pwr_lower_power`) is the worked example. The code is `RD.CklShort`, end of
-`ui/manual_procedures.js`; the card is `cklShortDo`, `cklShortHead`, `cklShortTicks` and `cklShortMore` in `ui/app.js`.
+`ui/manual_procedures.js`; the card is `cklShortDo`, `cklShortHead`, `cklFoldNow` (the phone's fold) and `cklShortMore` in `ui/app.js`.
 
 ## Which files you may touch
 
@@ -22,6 +22,8 @@ If a check or the form itself must change, say so in your report. Do not change 
 - **Goal, one quiet line ("Takes about ..." and the suggested time warp), numbered actions, rules (if any), the lines that come with the plant (`more_if`), "Expected alarms" (if any), the buttons, More information, the feedback line.**
 - **There are no separate checks: the action is the check** (owner, 2026-12-26: "We could just make the check a part of the workstep."). Every row in `accs` belongs to one action (`CklShort.home`), and that action's sentence says
   what the row asks for: "Press OPEN under Accumulator. It then reads ARMED, and Water left 100 %." Two waits are two actions. Every number in the sentence comes from the row.
+- **The phone's fold** (owner, 2026-12-26: "On the phone we could hide the completed worksteps to save room"). The finished worksteps before the one in work stand in one line, "1 to 3 done"; a tap shows them, and it is shut again at the
+  next step. One that is finished behind the one in work stays in its place. Nothing to write for it. `verify_ckl_fold_ui.js` holds it.
 - **Circle and X** (owner, 2026-12-26: "Only the in work workstep should have a circle."). Left of the number, in room that is always kept: an open circle on the one workstep in work, which is the highlighted one; a circle with an X when all its checks hold; nothing on the others. The number always stays.
   In work is the first numbered action not finished (`CklShort.work`), so one that falls out again is in work again and later ones keep their X. While a `fix` has to be done first, the circle is on that line. A rule that is due lights yellow; the circle stays on its action. A row that counts shows its count at the right end of the action's first line.
 - **A condition that holds while the player waits is a sentence of that wait** (`cond`, written with `COND`): "Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F." The sentence is yellow while it is out of range. "Keep" for a reading the player steers, "Leave" for a number already typed.

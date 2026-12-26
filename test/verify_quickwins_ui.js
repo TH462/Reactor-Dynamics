@@ -1132,13 +1132,13 @@ function ck(name, ok, detail) {
     var c = RD.__dev.service().instructor.checklist;
     var ix = c.proc.steps[1].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; });
     var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
-    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); });   // the card keeps a number and its unit together
+    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-do > li'), function (x) { return x.className + ' ' + x.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); });   // the card keeps a number and its unit together; the check is its action's own since 2026-12-26
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF above \+5\.0 \u00B0F/.test(t); })[0] || '';
-  ck('QW16 raise power 2: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: Load was already raised"), never a plain tick',
-     qot.idx === 1 && qot.ot && /^(2[a-z])?\u21B3 /.test(qorow) && /Skipped: Load was already raised/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(2[a-z])?\u2713 .*\u0394REF above \+5\.0 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
+  var qorow = qot.rows.filter(function (t) { return /Skipped:/.test(t); })[0] || '';
+  ck('QW16 raise power 2: an action whose check was stood down by its own overtaken names the condition ("Skipped: Load was already raised"), on that action only',
+     qot.idx === 1 && qot.ot && /\u0394REF/.test(qorow) && /Skipped: Load was already raised\.$/.test(qorow) &&
+     qot.rows.filter(function (t) { return /Skipped:/.test(t); }).length === 1, JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
   await QO.ctx.close();
 
   /* QW17: BORON STATUS and its longest words share no pixel and stay on the card (2026-12-23: "DILUTING 749→" ran 15 to 28 px into the caption, in rc32). */

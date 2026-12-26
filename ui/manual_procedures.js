@@ -6070,7 +6070,7 @@
     ]
   };
   PWR2.forEach(function (p) { var T = RD.CKL_LEARN[p.id] || []; p.steps.forEach(function (st, i) { if (T[i]) st.learn = T[i]; }); });
-  /* HOW LONG A STEP TAKES on the player's typical route, in plant-minutes, MEASURED (2026-12-26): one number or a range. The card says it beside "Checks" (S.takes) and nowhere else says it.
+  /* HOW LONG A STEP TAKES on the player's typical route, in plant-minutes, MEASURED (2026-12-26): one number or a range. The card says it under the goal (S.takes) and nowhere else says it.
    * Steps under two plant-minutes and steps never measured are absent. test/run_walkthrough_routes.js holds every number against its own rides. */
   RD.CKL_TAKES = {
     pwr_heatup: { 2: 9, 8: 235, 10: 150, 13: 45 },
@@ -6277,6 +6277,8 @@
       Secondary: /\b(?:Auxiliary feed|Main feed|Feed by hand|Feed flow|Steam flow|Steam dump|Dump setting|Holds|Steam to air|Main steam valve)\b/, Turbine: /\b(?:TRIP|LATCH|UNLOAD|Load rate|Governor|Vacuum)\b/ },
     lineTab: function (st, t) { var r = st.tab && S.ON_TAB[st.tab]; return r && !/ tab\b/.test(t) && r.test(t) ? st.tab : ''; },
     lineText: function (t) { return t.replace(/ \([^)]*\)/g, ''); },
+    /* the words of an action on the closed line when it has no `line`: a `quiet` condition is left to the card */
+    bare: function (d, t) { return d.cond && d.cond.quiet ? t.replace(' ' + d.cond.t, '') : t; },
     lineAct: function (st, row, ck) {
       /* a limit the board keeps, before its check has ticked (the first seconds of a step), is nothing to ask for: the line goes on to the next row */
       if (row >= 0 && st.accs[row].keep && ck.row_now && ck.row_now[row]) for (var j = row + 1; j < st.accs.length; j++) if (!((ck.accs && ck.accs[j]) || {}).met && !st.accs[j].keep) { row = j; break; }
@@ -6288,7 +6290,7 @@
       if (i >= 0 && st.do[i].line && !(keep && !st.do[i].fix && !S.isRule(st.do[i]))) return st.do[i].line;
       if (!(i >= 0) && row >= 0 && !keep) return 'Wait for this check: ' + st.accs[row].tick + '.';   // only rules are left for this row, and none applies now
       if (keep && !(i >= 0 && S.off(st, i, ck.do_met, ck.when_on))) return 'Still needed: ' + st.accs[row].tick + '.';   // no action of its own to put the limit right
-      var w = i >= 0 ? S.say(st, i, ck.accs, ck.do_num) : '', c = i >= 0 && st.do[i].cond; return (c && c.quiet ? w.replace(' ' + c.t, '') : w) || st.text;
+      return (i >= 0 ? S.bare(st.do[i], S.say(st, i, ck.accs, ck.do_num)) : '') || st.text;
     },
     line: function (pr, ck, open) {
       var n = ck.step_index, st = pr.steps[n]; if (!st) return '';

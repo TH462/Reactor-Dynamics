@@ -41,12 +41,12 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       svc._broadcast(window.__sn = svc._assembleWithInstructor()); }, { n: n, k: k }).then(function () { return require('./card_tabs').drew(p); }); };
     var where = function () { return p.evaluate(function () {
       var log = document.getElementById('cklLog'), a = log && log.querySelector('.ckl-active'); if (!a) return null;
-      var rs = a.querySelectorAll('.ckl-crit'), live = null, idx = -1;
-      for (var q = 0; q < rs.length; q++) { var c = rs[q].classList; if (!c.contains('ckl-crit-met') && !c.contains('ckl-crit-wait')) { live = rs[q]; idx = q; break; } }
+      var rs = a.querySelectorAll('.ckl-do > li, .ckl-rule'), live = a.querySelector('.ckl-rule-now, .ckl-do-now'), idx = live ? [].indexOf.call(rs, live) : -1;   // the action in work, or the rule that is due (no list of checks since 2026-12-26)
+      var K = RD.__dev.service().instructor.checklist, ST = K.proc.steps[K.idx], S = RD.CklShort, C = window.__sn.instructor.checklist, row = S.nextRow(ST, C.accs), flat = function (t) { return t.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); }, want = row < 0 ? '' : flat(ST.do[S.marked(ST, C, row)[0]].t).slice(0, 25);
       var g = log.getBoundingClientRect(), s = a.getBoundingClientRect();
       if (!live) return { idx: -1, stepTop: Math.round(s.top - g.top) };
       var r = live.getBoundingClientRect();
-      return { idx: idx, says: live.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'), tick: RD.__dev.service().instructor.checklist.proc.steps[RD.__dev.service().instructor.checklist.idx].accs.map(function (e) { return e.tick || e.label; }), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - g.bottom), stepTop: Math.round(s.top - g.top), tall: a.offsetHeight > log.clientHeight };
+      return { idx: idx, says: flat(live.textContent), want: want, row: row, top: Math.round(r.top - g.top), bot: Math.round(r.bottom - g.bottom), stepTop: Math.round(s.top - g.top), tall: a.offsetHeight > log.clientHeight };
     }); };
     await p.mouse.move(5, 5);   /* the launcher click leaves the pointer over the log, which (rightly) freezes its scrolling */
     await push(12, 0); await p.waitForTimeout(500);
@@ -55,11 +55,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     /* Raise Power 4 is short now (2026-12-25): Startup Part 2 steps 12 and 13 are the tall ones whose rows go live one after another */
     for (var rw of [[12, 3], [13, 3]]) {
       if (rw[0] === 13) { await push(13, 0); await p.waitForTimeout(500); var w5 = await where();
-        ck(T + 'step 13 opens at its own top', w5 && w5.idx === 0 && w5.stepTop >= -2 && w5.stepTop <= 40, JSON.stringify(w5)); }
+        ck(T + 'step 13 opens at its own top', w5 && w5.row === 0 && w5.stepTop >= -2 && w5.stepTop <= 40, JSON.stringify(w5)); }
       for (var k = 1; k <= rw[1]; k++) {
         await push(rw[0], k); await p.waitForTimeout(400);
         var w = await where();
-        ck(T + 'step ' + rw[0] + ' row ' + 'abcdef'[k] + ' live: wholly inside the log', w && w.says.indexOf(w.tick[k]) >= 0 && w.top >= -1 && w.bot <= 1, JSON.stringify([w.says, w.idx, w.top, w.bot]));   /* the row by its words: a short step draws at most four ticks, so its place in the list is not its number */
+        ck(T + 'step ' + rw[0] + ' row ' + 'abcdef'[k] + ' live: wholly inside the log', w && w.want && w.says.indexOf(w.want) >= 0 && w.top >= -1 && w.bot <= 1, JSON.stringify([w.says, w.want, w.idx, w.top, w.bot]));   /* the action in work by its words: it says what the row waits for */
       }
     }
     await p.close();
