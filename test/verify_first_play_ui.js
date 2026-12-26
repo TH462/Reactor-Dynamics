@@ -45,7 +45,7 @@ async function early() {
   V.instructor.checklist.idx = 1; V.handleCommand({ action: 'set_heater', power_pct: 0 }); V.handleCommand({ action: 'set_spray', pct: 0 }); await RUN(1); o.a = LIT(); KEY('imro900yzeq').click(); await RUN(12); o.b = [psi(), LIT(), T()]; KEY('imro901sddd').click(); await RUN(6); await WAIT(30); await SHOW(); o.c = [psi(), LIT(), T()];
   KEY('imro900yzeq').click(); var n = 0; while (psi() > 2199 && n++ < 60) await RUN(1); await RUN(1); o.d = [psi(), LIT(), T()]; return o;
 }
-var okEarly = function (o) { var M = 'Pressurizer Spray — Manual', F = 'Pressurizer Spray — Off'; return o.a.join() === M && o.b[0] > 2203 && o.b[1].indexOf(F) < 0 && /2200 psi or lower/.test(o.b[2]) && o.c[0] > 2206 && o.c[1].join() === M && /still above 2205 psi/.test(o.c[2]) && /MANUAL/.test(o.c[2]) && o.d[0] <= 2200 && o.d[1].join() === F; };
+var okEarly = function (o) { var M = 'Pressurizer Spray — Manual', F = 'Pressurizer Spray — Off'; return o.a.join() === M && o.b[0] > 2203 && o.b[1].indexOf(F) < 0 && /2200 psi or lower/.test(o.b[2]) && o.c[0] > 2206 && o.c[1].join() === M && /is above 2205 psi/.test(o.c[2]) && /MANUAL/.test(o.c[2]) && o.d[0] <= 2200 && o.d[1].join() === F; };
 /* 4 */
 async function falling() {
   V.handleCommand({ action: 'set_pressure_setpoint', mpa: 15.03 }); var id = 'ims2immsvn6', o = [], g = RD.BoardGauges.made[id], i, last = null, turns = 0; g.reset(); RD.BoardGauges.tune({ now: function () { return V.simTime; } });   // the player's clock goes with the plant's: 1x
