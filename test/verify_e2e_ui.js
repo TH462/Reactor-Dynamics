@@ -4340,13 +4340,11 @@ async function testWatchGlowRendered(page) {
        * grading flags of the render it painted — re-deriving it here from a later tick would race),
        * so it is read off `data-ckl-hl-head`; WHAT that substep lights is recomputed from the step. */
       var el0 = document.querySelector('.ckl-step[data-ckl-step]');
-      var head0 = el0 ? el0.getAttribute('data-ckl-hl-head') : '-1', head = +head0;
-      /* the marked ACTION owns the ring (RD.CklShort.ring): its letter and number; what it lights is counted from the words in test/run_ckl_rings.js, here from the action's own list */
-      var am = /^([awtnl])(\d+)(c?)$/.exec(head0);
-      if (am) { var L = globalThis.RD.CklShort, rw = L.nextRow(st, c.accs || []); press = am[1] === 'a' ? (document.querySelector('.ckl-step-glow') || !am[3] ? st.do[+am[2]].hl.slice() : []) : am[1] === 't' ? [].map.call(document.querySelectorAll('.ckl-step-glow'), function (e) { return e.getAttribute('data-ckl-hl'); }) : [];
-        var aw = rw >= 0 && st.accs[rw]; watch = ((aw && (aw.hl || aw.hl_watch) ? aw.hl_watch : st.hl_watch) || []).slice(); head = -3; }
+      /* '3', or since 2026-12-26 '3/d1' (line 2 of the short step is marked and rings its own `hl`) and '3/w' (nothing to press now) */
+      var hd = el0 ? el0.getAttribute('data-ckl-hl-head') : '-1', head = parseInt(hd, 10), mk = /\/(w|d(\d+))$/.exec(hd);
       var sub = head >= 0 && st.accs && st.accs[head];
       if (sub && (sub.hl || sub.hl_watch)) { press = (sub.hl || []).slice(); watch = (sub.hl_watch || []).slice(); }
+      if (mk) press = mk[1] === 'w' ? [] : (st.do[+mk[2]].hl || []).slice();
       /* -2: every row met on a step that authors substep lists — nothing pulses, the step's watch
        * list stays (#809 quality pass; `cklSubstepHl`). */
       if (head === -2) { press = []; watch = (st.hl_watch || []).slice(); }

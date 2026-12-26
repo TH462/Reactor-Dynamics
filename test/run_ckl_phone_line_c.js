@@ -19,7 +19,7 @@ function T(step, box, was, put, look) { return { step: step, box: box, was: was,
 /* walkthrough, start, ride to the end of this step (0 = to its end), most plant-minutes, the slips, the old form */
 var RIDES = [
   /* five steps since 2026-12-24: one LOAD, so its slips are RATE 20, a boron number with a digit missing and LOAD 10 */
-  ['pwr_raise_power', 'low_power', 0, 80, [T(2, 'Load rate', 2, 20), T(2, 'Boron', 900, 90), T(3, 'Load', 100, 10)], any('pwr_raise_power', 3, 'Type 100 in Load')],
+  ['pwr_raise_power', 'low_power', 0, 80, [T(2, 'Load rate', 2, 20), T(2, 'Boron', 900, 90), T(3, 'Load', 90, 9)], any('pwr_raise_power', 3, 'Type 90 in Load')],
   ['pwr_hold_power', 'full_power_fresh', 0, 420, [T(1, 'Boron', null, 84), T(4, 'Boron', null, 82), T(5, 'Boron', null, 8050)], none('pwr_hold_power', 4, 'over 50 ppm')],
   ['pwr_lower_power', 'hot_full_power', 0, 75, [T(1, 'Boron', 680, 920), T(2, 'Load', 75, 7), T(3, 'Load', 50, 500), T(4, 'Load', 30, 50), T(5, 'Load', 15, 1)], sticky('pwr_lower_power', rowAny('pwr_lower_power', 1, 0))],
   ['pwr_startup', 'hot_zero_power', 0, 200, [T(2, 'Boron', 920, 92), T(13, 'Main feed', 50, 5), T(15, 'Load', 10, 1)], any('pwr_startup', 15, 'Type 10 in Load')],

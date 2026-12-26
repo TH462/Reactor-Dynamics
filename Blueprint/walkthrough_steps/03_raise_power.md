@@ -10,6 +10,8 @@
 
 ---
 
+Opening, above the first step: The generator makes 10 MW. In this part you take the plant to full power, 100 MW: you lower the boron, raise the turbine's LOAD to 90 MW, and then more slowly to 100. While the power climbs you keep one reading in its range by moving the control rods: ΔREF, beside the rod drives. It shows how many °F the water is above or below the temperature it should have. It is often yellow during the climb, so go by the range on this card.
+
 1. Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.
 
 - 1.1 Check AUTO is lit on the SG FEED card.
@@ -30,13 +32,14 @@ Both startup trips must be blocked. A trip is an automatic shutdown. If they are
 
 2. Lower the boron a little and let the water warm up before you raise the load.
 
-- 2.1 Type 2 in RATE and press Enter.
-- 2.2 Type 900 in the BORON box (marked 0-2500 ppm) and press Enter.
-- 2.3 Wait for ΔREF, beside the rod drives, to read above +5.0.
+- 2.1 Press SLOW beside the rods.
+- 2.2 Type 2 in RATE and press Enter.
+- 2.3 Type 900 in the BORON box (marked 0-2500 ppm) and press Enter.
+- 2.4 Wait for ΔREF, beside the rod drives, to read above +5.0.
 
-Checks: RATE 2 MW/min · BORON target reads 900 ppm · ΔREF above +5.0 °F
+Checks: SLOW is lit · RATE 2 MW/min · BORON target reads 900 ppm · ΔREF above +5.0 °F
 
-Suggested time warp: 1×, 1×, 10× (one for each check).
+Suggested time warp: 1×, 1×, 1×, 60× (one for each check).
 
 More: ΔREF compares the water with the temperature this load calls for. + means warmer, − means cooler. BORON CHEM starts near 920 ppm. The wait takes about 7 to 12 plant-minutes. Less boron warms the water.
 
@@ -45,26 +48,23 @@ As the fuel and water heat up, they weaken the reaction, and something has to ma
 The load cools the water at first, so you start with the water a few degrees warm.
 
 
-3. Raise the load to 100 MW and lower the boron again.
+3. Raise the load to 90 MW and lower the boron again.
 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: RATE does not read 2. Type 2 in RATE and press Enter.
-- 3.1 Type 100 in LOAD and press Enter.
+- 3.1 Type 90 in LOAD and press Enter.
 - 3.2 Type 860 in the BORON box and press Enter.
-- 3.3 Wait for OUTPUT to read 90 MW.
+- Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
+- 3.3 Keep ΔREF between −7.0 and +7.0 while OUTPUT climbs to 90 MW.
+  - If ΔREF is below −7.0, hold WITHDRAW until it reads above −3.0, then let go.
+  - If ΔREF is above +7.0, hold INSERT until it reads below +5.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
 
-While it climbs:
+The Pressurizer Pressure Low and Coolant Temperature Below Program alarms are normal here.
 
-- If ΔREF is below −7.0, press MED and hold WITHDRAW for 10 steps.
-- If ΔREF is above +7.0, tap INSERT 5 times.
-- Then wait a plant-minute. Between −7.0 and +7.0, leave the rods alone.
+Checks: RATE 2 MW/min · LOAD set to 90 MW · BORON target reads 860 ppm · OUTPUT 50 MW · OUTPUT 90 MW · ΔREF within ±7.0 °F
 
-The Pressurizer Pressure Low alarm is normal here.
-
-Checks: RATE 2 MW/min · LOAD set to 100 MW · BORON target reads 860 ppm · OUTPUT 50 MW · OUTPUT 90 MW
-
-Suggested time warp: 1×, 1×, 1×, 10×, 10× (one for each check).
+Suggested time warp: 1×, 1×, 1×, 60×, 60×, 60× (one for each check).
 
 More: The turbine sets the power. The boron and the rods set the water temperature. You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself. If LOAD changes by itself, the plant lowered it because the water was too hot.
 
@@ -73,59 +73,62 @@ More load draws more steam, which cools the reactor water. Cooler water strength
 Real plants switch rod control to automatic near 15 %. This simulator keeps the rods manual on purpose.
 
 
-4. Slow the climb for the last 10 MW.
+4. Raise the last 10 MW at half speed.
 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: The BORON target is not 860. Type 860 in the BORON box and press Enter.
 - 4.1 Type 1 in RATE and press Enter.
-- Only if: LOAD reads below 100. Type 100 in LOAD and press Enter.
-- 4.2 Wait for OUTPUT to read 98 MW.
+- 4.2 Type 100 in LOAD and press Enter.
+- Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
+- 4.3 Raise ΔREF above +2.0, then keep it between +2.0 and +7.0 until OUTPUT reads 98 MW.
+  - If ΔREF is below +2.0, hold WITHDRAW until it reads above +3.0, then let go.
+  - If ΔREF is above +7.0, hold INSERT until it reads below +5.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
-
-While it climbs:
-
-- If ΔREF is below +2.0, press MED and hold WITHDRAW for 10 steps.
-- If ΔREF is above +7.0, tap INSERT 5 times.
-- Then wait a plant-minute. Between +2.0 and +7.0, leave the rods alone.
 
 The Pressurizer Pressure Low alarm is normal here.
 
-Checks: RATE 1 MW/min · BORON target reads 860 ppm · OUTPUT 98 MW
+Checks: RATE 1 MW/min · BORON target reads 860 ppm · LOAD set to 100 MW · OUTPUT 98 MW · ΔREF +2.0 to +7.0 °F
 
-Suggested time warp: 1×, 1×, 10× (one for each check).
+Suggested time warp: 1×, 1×, 1×, 60×, 60× (one for each check).
 
-More: The load is already set. Only the speed changes. If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.
+More: The turbine follows the new LOAD at the slower RATE. If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.
 
-The last of the load cools the water, so you start with the water a few degrees warm. Withdrawing rods raises REACTOR POWER for a moment. At full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.
+The last of the load cools the water, so the water must be a few degrees warm before it arrives. Withdrawing rods raises REACTOR POWER for a moment. At full load that could reach 103 %, where the plant stops the rods. So make the last withdrawals now. The rods end near the top of their travel, so that almost the whole height of the core makes heat.
 
 
-5. Let the plant settle at 100 MW. Keep ΔREF between −5.0 and +5.0 °F.
+5. Let the plant settle at 100 MW.
 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: LOAD reads below 100. Type 100 in LOAD and press Enter.
 - Only if: The rods are at 619, near the top. Lower the BORON target by 50 ppm, once.
 - Only if: Then wait up to 40 plant-minutes for ΔREF to rise.
-- 5.1 Wait for OUTPUT to read 100 MW.
+- Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
+- 5.1 Keep ΔREF between −5.0 and +3.0 while OUTPUT reaches 100 MW, then for 5 plant-minutes more.
+  - If ΔREF is below −5.0, hold WITHDRAW until it reads above −3.0, then let go.
+  - If ΔREF is above +3.0, hold INSERT until it reads below +2.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
-
-Meanwhile:
-
-- If ΔREF is below −5.0, press MED and hold WITHDRAW for 5 steps.
-- If ΔREF is above +5.0, tap INSERT 5 times.
-- Then wait a plant-minute. Between −5.0 and +5.0, leave the rods alone.
 
 The Pressurizer Pressure Low alarm is normal here.
 
-Checks: OUTPUT 100 MW · REACTOR POWER near 100 % · ΔREF within ±5.0 °F for 5 plant-minutes
+Checks: OUTPUT 100 MW · REACTOR POWER near 100 % · ΔREF −5.0 to +3.0 °F for 5 plant-minutes
 
-Suggested time warp: 10×, 5×, 5× (one for each check).
+Suggested time warp: 60×.
 
-More: You are finished when ΔREF stays in its range at full load. The rods stop withdrawing at 103 % REACTOR POWER. If a tap does nothing, wait a plant-minute and tap again. You may see an alarm: Pressurizer Pressure Low, because the last of the load increase cools the water. This is normal. This walkthrough ends here. The plant will cool as xenon builds up, and diluting the boron makes up for it.
+More: You are finished when ΔREF stays in its range at full load. This walkthrough ends here. The plant will cool as xenon builds up, and diluting the boron makes up for it. The rods stop withdrawing at 103 % REACTOR POWER. Keep holding: they move again when the power falls below it. You may see an alarm: Pressurizer Pressure Low, because the last of the load increase cools the water. This is normal.
 
 REACTOR POWER reads near 101 % because it counts only fission, the splitting of atoms. What is left after fission also gives off heat, called decay heat. That has not built up yet, so fission makes up the difference.
 
 
 ## Notes — agent record, NOT step text
+
+### 2026-12-26 — let go inside the range, the clock comes down once (lane/hold5)
+
+MEASURED, seeds 42 and 7, a look every 1, 2, 3 and 5 s. The clock drops to 10× when a rod line falls due and nobody holds a button: ΔREF −9.4 to −11.6 °F at worst in step 3, 151 to 221 s. At 60× throughout: −12 to −24 °F, with alarms from 2 s looks on. A rule due 1.5 °F early gains nothing (−15.9 to −22 °F), and both together take 190 to 328 s.
+Step 3 lets go at −3.0, because −5.0 took more holds (5 to 11) and −1.0 no fewer. Step 4 lets go at +3.0, step 5 at −3.0 and +2.0. A player who lets go exactly on the number made 24 to 30 short holds, because the rule reads a 10-second mean and stood lit over a tile that was back (16 empty presses in the browser at 1×). A held rule now goes out with the tile: 6 or 7 holds, 133 s. Looks of 1 to 5 s: 3 to 6 holds, 149 to 196 s. Never SLOW: the card stays at that line, 1×, no trip in 180 plant-minutes.
+
+### 2026-12-25 — SLOW, one clock speed, a rule ends at a reading (lane/hold5)
+
+MEASURED on a held button until the reading is back in range: SLOW at 60× ends 0 to 4 °F past the other side, MED with the clock taken down in mid-hold up to 16, MED at 60× tripped the reactor in 4 of 4 rides. So the steps ask for SLOW, `due_speed` is gone, and another speed takes the clock to 10×. Typical player, seeds 42/7/1/2: 6 holds, 67 plant-minutes, 81 s at the card's speeds, rods at 603 to 606, ΔREF −12.2 to +6.5. Slow player (3 s to press, 1.5 s late to let go): 5 holds, −17.6 to +7.7, 110 s. Step 5 keeps −5.0 to +3.0 (it was +5.0): a climb that ended 4.2 °F warm gave 594.1 °F and the high temperature alarm in Shutdown Part 1 step 2, and one more INSERT hold prevents it. Step 4 opens at −4 to −6, outside its own range, so its line says "Raise ΔREF above +2.0, then keep it". 60 steps too many in step 3: peak +29.4 °F with the INSERT rule and without it, because SLOW is pressed first; the rule decides how long the water stays hot.
 
 ### 2026-12-24 — ten steps became five
 

@@ -23,7 +23,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return { names: [].map.call(m.querySelectorAll('.mp-cat-t'), function (e) { return e.firstChild.textContent; }).join(),
                ch: RD.Flags.channel ? RD.Flags.channel() : '?',
                badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).backgroundColor; }).join() }; });
-    /* Lessons went to preview on 2026-12-23 (046c2721), so the public menu lists it only once `openers` is public again */
+    /* Lessons went to preview on 2026-12-23 and off on 2026-12-25, so the public menu lists it only once `openers` is public again */
     var lsn = await p.evaluate(function () { return RD.Flags.entry('openers').stage === 'public'; });
     ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, and Lessons only when public', menu.names === 'Free Play,Scenarios,Walkthroughs' + (lsn ? ',Lessons' : '') && menu.ch === 'public', JSON.stringify(menu));
     ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(47, 107, 74)', menu.badges);
