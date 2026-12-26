@@ -558,7 +558,7 @@ var INOPERABLE_PHRASES = [
         .concat([].concat.apply([], (st.do || []).map(function (d, k) { return [d.t, d.t_1m].filter(Boolean).map(function (t) {
           return { t: t, hl: [].concat.apply([], d.rows.map(function (r) { return (st.accs[r] || {}).hl || st.hl || []; })), w: ' action ' + (k + 1) }; }); })))
         .forEach(function (it) {
-          var re = /\bPress (SLOW|MED|FAST)\b/g, m;
+          var re = /\b[Pp]ress (SLOW|MED|FAST)\b/g, m;   /* "Reactor tab: press SLOW" too: four checks stopped running with the tab words (2026-12-26) */
           while ((m = re.exec(it.t || ''))) {
             n++;
             ck('speed press glows its button: ' + proc.id + ' ' + (i + 1) + it.w + ' "' + m[0] + '"', (it.hl || []).indexOf(BTN[m[1]]) >= 0,
