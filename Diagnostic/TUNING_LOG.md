@@ -58,6 +58,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Saves from the three-step form** (made on 160deb50, at 10 and 100 MW, before the scram, on "Type 0 in Load", before and after AUTO): all eight open on the right step, Load goes to 0 within a second, all complete.
 - **LATCH 5 s after a full power scram still trips again**, on high steam generator level 108 s later, with no load at all; at 120 s and 600 s it holds for 30 minutes. Same on the lane before the merge.
 - **Stale since 9ffed364, on the lane too**: `run_pwr2_kernel` asked for the load reference to climb while the turbine is tripped (55 of 56), and `run_manual_controls` still counted the Load step (1141, is 1133).
+- **Three more fixtures, two of them stale before the merge.** `run_pwr2_vacuum_output_b` looked for "OUTPUT" after the line had become "Output", so one injection went blind. `run_pwr2_sg` and `run_pwr2_cvcs` score 59, their baselines said 60 (raised by mistake in 1dfc66e6). `run_pwr2_ctmt_esf`: with the pressure solve taken out (#929), none of its nine rides freezes any more on the merged plant; kilograms and energy still show the fault, and the freeze check has a fault of its own.
 - The LATCH refusal after a reactor trip says what loading would do. Only when the reactor trip stands alone: with two or three causes the message passed 320 characters.
 
 ## Session log — 2026-12-26-develop-h (lane/small: six leftovers)
