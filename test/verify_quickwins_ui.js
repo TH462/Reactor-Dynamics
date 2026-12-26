@@ -24,7 +24,7 @@
 var path = require('path');
 var fs = require('fs');
 var ROOT = path.join(__dirname, '..');
-var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1';   // opener=1: QW7 needs the old lesson, which is offered nowhere else
+var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers';   // flags: the area is off in every build (2026-12-25). opener=1: QW7 needs the old lesson, which is offered nowhere else
 var SHOTDIR = process.env.SHOTDIR || null;
 
 var pass = 0, fail = 0;

@@ -72,7 +72,7 @@ const APP = 'ui/app.js', VIEW = 'ui/lesson_view.js', PATCH = {
   toast: [APP, "if (!lessonOn()) showToast('⛔ ' + r.message", "showToast('⛔ ' + r.message"],
   narrow: [APP, 'var least = lessonOn() && !stacked ? cap : 1;', 'var least = 1;'],
   beat0: [APP, 'RD.LessonView && RD.LessonView.id() === mission.id ? RD.LessonView.stepIndex() : 0;', '0;'],
-  public: ['site/flags.js', "label: 'Lessons',\n      stage: 'preview',", "label: 'Lessons',\n      stage: 'public',"]
+  public: ['site/flags.js', "label: 'Lessons',\n      stage: 'off',", "label: 'Lessons',\n      stage: 'public',"]
 };
 const ROOT = path.join(__dirname, '..');
 function root() {
@@ -126,7 +126,8 @@ const look = () => {
     list: [...document.querySelectorAll('.lsn-list li')].map(e => e.textContent), dimming: !!q('.pwr-board-stage.bd-dimming') };
 };
 
-const SHELL = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1';
+/* Lessons are OFF in every build (owner, 2026-12-25); SHELL switches them on for this page load, BARE is the page as shipped */
+const BARE = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1', SHELL = BARE + '&flags=+openers';
 async function play(b, W, H, keys) {
   const at = ' at ' + W + 'x' + H, p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
   p.on('pageerror', e => errs.push(e.message));
@@ -311,7 +312,7 @@ async function play(b, W, H, keys) {
 async function off(b) {
   const errs = [], open = async (q, init) => {
     const c = await b.newContext({ viewport: { width: 1366, height: 768 } }); if (init) await c.addInitScript(init);
-    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto(SHELL + (q || '')); await p.waitForTimeout(1200); return p;
+    const p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); await p.goto((init ? BARE : SHELL) + (q || '')); await p.waitForTimeout(1200); return p;
   };
   const begin = async p => { if (!await p.isVisible('[data-mmode="lessons"]')) await p.click('#mainMenuBtn'); await p.click('[data-mmode="lessons"]'); await p.click('[data-mlesson]'); await p.waitForTimeout(200); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForSelector('.lsn-hit'); };
   const speed = p => p.evaluate(() => RD.__dev.service().timeAcceleration), go = async p => { await p.waitForTimeout(600); await p.click('#lessonKey'); };
