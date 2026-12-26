@@ -390,7 +390,7 @@
 .bd-num-steps button { position: relative; }
 .bd-num-steps button:first-child { border-top-right-radius: 3px; }
 .bd-num-steps button:last-child  { border-bottom-right-radius: 3px; }
-.bd-num-steps button::before { content: ''; position: absolute; left: 0; right: calc(-1 * max(0px, 24px / var(--bd-s, 1) - 20px)); }
+.bd-num-steps button::before { content: ''; position: absolute; left: 0; right: calc(-1 * max(0px, 24px / var(--bd-s, 1) - 20px)); clip-path: var(--bd-zone, none); }   /* --bd-zone: cut out where another control is drawn, clipZones() in pwr_board.js */
 .bd-num-steps button:first-child::before { bottom: 0; top: calc(-1 * max(0px, 24px / var(--bd-s, 1) - 14px)); }
 .bd-num-steps button:last-child::before  { top: 0; bottom: calc(-1 * max(0px, 24px / var(--bd-s, 1) - 14px)); }
 

@@ -18,6 +18,8 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   setkey: ['setkey', 'ui/diagram/board/pwr_board.js', "if (e.target.closest('button:enabled')) return;", ''],   // the defect of 2026-12-26: Set sent nothing in Safari
   slide: ['setkey', PV, "b.addEventListener('mousedown', function (e) { e.preventDefault(); });", "b.addEventListener('pointerdown', function () { b.click(); });"],   // sends at the press, not at the lift
   dead: ['setkey', PV, "b.addEventListener('mousedown', function (e)", "b.addEventListener('pointerdown', function (e)"],
+  zones: ['setkey', 'ui/diagram/board/pwr_board.css', ' clip-path: var(--bd-zone, none);', '', 'covered'],   // arrow tap areas over the neighbours, as until 2026-12-26
+  zonesgone: ['setkey', 'ui/diagram/board/pwr_board.js', "return \"path('\" + (d || 'M0 0Z') + \"')\";", "return \"path('M0 0Z')\";", 'covered'],
   message: ['typing', PC, '.app.pv .app-toast { top: 1px !important; bottom: auto !important;', '.app.pv .app-toast {'],
   opens: ['sheets', PC, 'left: 0 !important; top: 0 !important; height: 132px !important;', ''],
   trend: ['sheets', PC, 'position: relative !important; left: 0 !important; top: 0 !important;', 'position: relative !important;', 'opens'],
@@ -156,6 +158,21 @@ function same() {   // the phone's figures against the board's own tiles and dri
   });
   return { marks: marks, bad: out, colours: Object.keys(cols).length, press: document.querySelectorAll('.pv-g b')[3].textContent };
 }
+function over() {   // 49 points of every control's own box: what a finger meets there; then the arrows' tap areas outside every other box
+  var st = document.querySelector('.pwr-board-stage'), bad = [], C = [].filter.call(st.querySelectorAll('button,.bd-num-frame'), function (e) { return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden'; });
+  var name = function (e) { return e.closest('[data-item]').getAttribute('data-item') + ' ' + (e.textContent.trim() || 'box'); }, own = function (e) { return e.closest('.bd-num-frame') || e; };
+  C.forEach(function (e) {
+    e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); var r = e.getBoundingClientRect(), n = 0, by = '';
+    for (var i = 0; i < 49; i++) { var h = document.elementFromPoint(r.left + r.width * (i % 7 + .5) / 7, r.top + r.height * (Math.floor(i / 7) + .5) / 7), k = h && h.closest('button,.bd-num-frame'); if (k && own(k) !== own(e)) { n++; by = name(k); } }
+    if (n) bad.push(name(e) + ' under ' + by + ' at ' + n + ' of 49 points');
+  });
+  C.filter(function (e) { return e.closest('.bd-num-steps'); }).forEach(function (e) {
+    e.scrollIntoView({ block: 'nearest', inline: 'nearest' }); var r = e.getBoundingClientRect(), up = e.parentNode.firstChild === e, B = C.filter(function (c) { return own(c) === c; }).map(function (c) { return c.getBoundingClientRect(); }), n = 0, miss = 0;
+    for (var x = 1; x < 24; x += 2) for (var y = 1; y < 24; y += 2) { var X = r.left + x, Y = up ? r.bottom - y : r.top + y; if (B.some(function (q) { return X > q.left - 1 && X < q.right + 1 && Y > q.top - 1 && Y < q.bottom + 1; })) continue; var h = document.elementFromPoint(X, Y); if (!h || !st.contains(h)) continue; n++; if (!h.closest('.bd-num-steps')) miss++; }
+    if (miss > n * .5) bad.push(name(e) + ' lost ' + miss + ' of ' + n + ' points of its tap area');   // a caption drawn over a zone takes some of it, as it always did
+  });
+  return { n: C.length, bad: bad };
+}
 (async function () {
   await new Promise(function (r) { srv.listen(0, '127.0.0.1', r); });
   var url = 'http://127.0.0.1:' + srv.address().port + '/ui/shell.html?dev=1&engine=';
@@ -239,7 +256,7 @@ function same() {   // the phone's figures against the board's own tiles and dri
     /* Set, Enter and the arrows of every number box, by touch. Safari sends no click after a touch whose pointerdown was cancelled (MEASURED in
      * WebKit 26.5, 2026-12-26: Set sent nothing). Chromium sends it, so there the page drops that click. WebKit itself is driven where it is installed. */
     setkey: async function () {
-      var pw = require('playwright'), E = ['chromium'], bad = [], slid = [], step = [], dead = [], n = 0, m = 0, k = 0, runs = 0;
+      var pw = require('playwright'), E = ['chromium'], bad = [], slid = [], step = [], dead = [], n = 0, m = 0, k = 0, runs = 0, cov = [], cn = 0;
       if (process.argv.indexOf('--no-webkit') < 0 && fs.existsSync(pw.webkit.executablePath())) E.push('webkit'); else console.log('     setkey: without WebKit, Chromium alone');
       for (var e of E) {
         var b = e === 'webkit' ? await pw.webkit.launch({ headless: true }) : browser;
@@ -253,12 +270,12 @@ function same() {   // the phone's figures against the board's own tiles and dri
           }, e === 'webkit');
           for (var walk of [false, true]) {
             if (walk) { await menu(p, 'walkthroughs', '[data-wtstart="pwr_lower_power"]'); await p.W(500); }
-            await cmd(p, { action: 'set_charging_pump', running: true }); await cmd(p, { action: 'set_cvcs_auto', active: walk }); await p.W(400);   // the charging box shows in MAN only; on the small board the cooldown arrow's tap area lies over it, so not there
+            await cmd(p, { action: 'set_charging_pump', running: true }); await cmd(p, { action: 'set_cvcs_auto', active: false }); await p.W(400);   // the charging box shows in MAN only
             var B = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.bd-num-frame input'), function (i) { return !i.disabled && !i.readOnly && !RD.PwrBoardDriver.numberHidden({ id: i.closest('[data-item]').getAttribute('data-item') }, RD.PwrBoard.lastSnapshot()); }).map(function (i) { var t = i.closest('[data-item]'), g = t.closest('.pv-group'); return [t.getAttribute('data-item'), g && RD.PhoneView.sheets()[[].indexOf.call(g.parentNode.querySelectorAll('.pv-group'), g)]]; }); });
             if (B.length < 8) bad.push(at + ' only ' + B.length + ' boxes');
             for (var q of B) {
               var sel = '[data-item="' + q[0] + '"]', i = p.locator(sel + ' .bd-num-frame input'), who = at + (walk ? ' walkthrough ' : ' ') + q[0]; if (q[1]) await sheet(p, q[1]);
-              for (var how of ['Set', 'Enter', 'slide']) {
+              try { for (var how of ['Set', 'Enter', 'slide']) {
                 await i.scrollIntoViewIfNeeded(); await i.tap(); await p.W(60);
                 await p.keyboard.type(await p.evaluate(function (id) { var i = document.querySelector('[data-item="' + id + '"] .bd-num-frame input'), x = parseFloat(i.value), r = RD.PwrBoardDriver.boundsFor({ id: id }), d = (i.value.split('.')[1] || '').length; return (r && x + 1 > r[1] ? x - 1 : x + 1).toFixed(d); }, q[0]));
                 await p.evaluate(function () { SENT.length = 0; }); var set = p.locator(walk ? '.pwr-board-wrap > .pv-set' : sel + ' .pv-set');
@@ -272,9 +289,11 @@ function same() {   // the phone's figures against the board's own tiles and dri
                 if (how === 'slide') { if (sent.length) slid.push(who + ' ' + sent); } else if (sent.length !== 1) bad.push(who + ' ' + how + ' sent ' + sent.length);
                 await p.evaluate(function () { document.activeElement.blur(); }); await p.W(30);
               }
-              if (walk) continue; await p.evaluate(function () { SENT.length = 0; }); for (var a of [0, 1]) await p.locator(sel + ' .bd-num-steps button').nth(a).tap(); await p.W(60); m++;
+              await p.evaluate(function () { SENT.length = 0; }); for (var a of [0, 1]) await p.locator(sel + ' .bd-num-steps button').nth(a).tap(); await p.W(60); m++;
               var s2 = await p.evaluate(function () { return SENT.length; }); if (s2 !== 2) step.push(who + ' ' + s2);
+              } catch (x) { bad.push(who + ' ' + x.message.split('\n')[0]); }
             }
+            if (walk) for (var auto of [false, true]) { await cmd(p, { action: 'set_cvcs_auto', active: auto }); await p.W(500); var V = await p.evaluate(over); cn += V.n; V.bad.forEach(function (x) { cov.push(at + (auto ? ' AUTO ' : ' MAN ') + x); }); }
             /* any other key whose press is cancelled, and that waits for a click, is dead in Safari; a held key and an arrow act on the press itself */
             var D = await p.evaluate(function () { var out = [], n = 0; [].forEach.call(document.querySelectorAll('.pv-set'), function (b) { b.disabled = false; });
               [].forEach.call(document.querySelectorAll('.app button'), function (b) { if (b.disabled || b.hasAttribute('data-momentary') || b.closest('.bd-num-steps') || /hold/.test(b.className)) return; n++; var v = new PointerEvent('pointerdown', { bubbles: true, cancelable: true }); b.dispatchEvent(v); if (v.defaultPrevented) out.push(b.textContent.trim() || b.id); b.dispatchEvent(new PointerEvent('pointercancel', { bubbles: true })); });
@@ -285,9 +304,11 @@ function same() {   // the phone's figures against the board's own tiles and dri
         }
         if (b !== browser) await b.close();
       }
+      var w = await open(1366, 768, false); await cmd(w, { action: 'set_charging_pump', running: true }); await cmd(w, { action: 'set_cvcs_auto', active: false }); await w.W(500); var U = await w.evaluate(over); cn += U.n; U.bad.forEach(function (x) { cov.push('desktop 1366 ' + x); }); await w.context().close();
+      ok('covered', cn >= (runs * 2 + 1) * 80 && !cov.length, 'no control of the older board lies under another one\'s tap area, and the arrows keep the rest of theirs, on the phones and at 1366x768 (' + cn + ' controls): ' + (cov.slice(0, 6).join('; ') || 'all'));
       ok('setkey', n >= runs * 50 && !bad.length, 'Set and Enter each send the typed number once, every box, free play and walkthrough, 390x844 and 375x667 (' + E.join(', ') + ', ' + n + ' presses): ' + (bad.slice(0, 6).join('; ') || 'all'));
       ok('slide', n >= runs * 50 && !slid.length, 'a finger that slides off Set sends nothing: ' + (slid.slice(0, 6).join('; ') || 'all'));
-      ok('arrows', m >= runs * 9 && !step.length, 'a tap on an arrow is one step (' + m + ' boxes): ' + (step.slice(0, 6).join('; ') || 'all'));
+      ok('arrows', m >= runs * 18 && !step.length, 'a tap on an arrow is one step (' + m + ' boxes): ' + (step.slice(0, 6).join('; ') || 'all'));
       ok('dead', k >= runs * 200 && !dead.length, k + ' keys that wait for a click do not cancel the touch: ' + (dead.slice(0, 6).join('; ') || 'all'));
     },
     sheets: async function () {

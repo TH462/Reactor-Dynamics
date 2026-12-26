@@ -33,6 +33,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Lessons are hidden in every build**, the test site and a local copy included (were: test site only), until they are reworked on the new
   diagram (owner, 2026-12-25). `?flags=+openers` switches them on for one page load.
 
+- **An arrow beside a number box changes its own box** (review, 2026-12-26). The arrows' invisible 24 px tap areas reached over the next box. MEASURED on the older board at 390x844 and 1366x768: LOAD's arrows moved RATE, the heater arrows moved the
+  pressure setpoint, SG FEED's up arrow was partly the STEAM DUMP setpoint's, and on a phone the charging box (in MANUAL) could not be tapped. Each area is now cut out where another control is drawn (`clipZones`, pwr_board.js) and unchanged elsewhere.
+  In 1.11.2 too, but for LOAD, whose RATE box is new. Gate: `verify_phone_ui` `covered`.
+
 - **Phone: Set sends the typed number in Safari** (review, 2026-12-26). In free play the number box took the press on its own Set key as a press on the box and cancelled the touch; Safari then sends no click, so Set did nothing and BORON went
   back to its old value. MEASURED in WebKit 26.5 by touch at 390x844 and 375x667: 0 commands from Set in all ten boxes, now 1 each. The box leaves a key inside it alone (`buildNumber`, pwr_board.js). Not in 1.11.2, which has no Set key.
   Gate: `verify_phone_ui` `setkey`, `slide`, `arrows`, `dead`.
