@@ -8,7 +8,7 @@ The walkthroughs in the **Main Menu** cover the same ground, one press at a time
 
 | Stage | Walkthrough | Plant time | Section |
 |---|---|---|---|
-| Cold to hot | Startup Part 1 | 8 hours | 5.2 |
+| Cold to hot | Startup Part 1 | 7½ hours | 5.2 |
 | Hot to critical, and onto the grid | Startup Part 2 | 2 h 20 min | 5.3 |
 | Low power to full power | Startup Part 3 | 60 minutes | 5.4 |
 | Full power to low power | Shutdown Part 1 | 40 minutes | 5.4 |
@@ -42,19 +42,19 @@ The mode also changes the board. Button colors depend on it (section 2.1.4). On 
 
 Start from **Cold Shutdown (Mode 5)**. The coolant is at 122 °F (50 °C) and 363 psi (2.50 MPa). The goal is Hot Standby: 547 °F (286.1 °C) and 2235 psi (15.41 MPa), with the reactor still shut down.
 
-The coolant pump does the heating. Its work ends up in the water as friction heat, about 50 °F (27.8 °C) an hour. The reactor plays no part.
+The coolant pump does the heating. Its work ends up in the water as friction heat, about 60 °F (33.3 °C) an hour. The fuel adds a little: it still gives off decay heat from its last run, ten days ago. The chain reaction plays no part.
 
 | Time | Coolant | Pressure | What happens |
 |---|---|---|---|
 | 0 | 122 °F (50 °C) | 363 psi (2.50 MPa) | Pump on |
-| 1 h 15 min | 200 °F (93.3 °C) | 313 psi (2.16 MPa) | Mode 4 begins |
-| 3 h 30 min | 330 °F (165.6 °C) | 255 psi (1.76 MPa) | Heaters on |
-| 3 h 50 min | 350 °F (176.7 °C) | 390 psi (2.69 MPa) | Mode 3 begins |
-| 4 h 20 min | 376 °F (191.1 °C) | 600 psi (4.14 MPa) | Shutdown cooling shuts itself |
-| 4 h 30 min | 385 °F (196.1 °C) | 665 psi (4.585 MPa) | Open the accumulator valve |
-| 6 h 10 min | 473 °F (245 °C) | 1700 psi (11.72 MPa) | Pressure waits here |
-| 7 h 35 min | 542 °F (283.3 °C) | 1695 psi (11.69 MPa) | Steam dump to **AUTO** |
-| 8 h 10 min | 547 °F (286.1 °C) | 2200 psi (15.17 MPa) | Hot Standby |
+| 1 h 5 min | 200 °F (93.3 °C) | 315 psi (2.17 MPa) | Mode 4 begins |
+| 3 h 5 min | 330 °F (165.6 °C) | 261 psi (1.80 MPa) | Heaters on |
+| 3 h 25 min | 350 °F (176.7 °C) | 384 psi (2.65 MPa) | Mode 3 begins |
+| 3 h 50 min | 379 °F (192.8 °C) | 600 psi (4.14 MPa) | Shutdown cooling shuts itself |
+| 4 h 5 min | 390 °F (198.9 °C) | 665 psi (4.585 MPa) | Open the accumulator valve |
+| 5 h 50 min | 496 °F (257.8 °C) | 1700 psi (11.72 MPa) | Pressure waits here |
+| 6 h 40 min | 542 °F (283.3 °C) | 1730 psi (11.93 MPa) | Steam dump to **AUTO** |
+| 7 h 20 min | 547 °F (286.1 °C) | 2200 psi (15.17 MPa) | Hot Standby |
 
 ### 5.2.1 Get ready
 
@@ -66,7 +66,7 @@ Do all of this in the first ten minutes, before the plant warms.
 4. Press **AUTO** on the **AUX FEED WATER** card. The steam generator is already full enough, so the card reads **HOLDING**.
 5. Press **OPEN** on the **LETDOWN** card. Letdown is the path that lets coolant out.
 6. Press **AUTO** under **SPRAY**. Press **OFF** under **HEATER**.
-7. Check that **HX SPLIT** on the **RHR** card reads 0 %. RHR is residual heat removal, the shutdown cooling system. Above 0 % it cools the water you are trying to heat.
+7. Type 0 in **HX SPLIT** on the **RHR** card. RHR is residual heat removal, the shutdown cooling system. It reads 9 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
 
 Letdown matters because the charging pump always adds water. On the cold plant that water leaves through the shutdown cooling system. That path closes by itself at 600 psi (4.14 MPa). After that, letdown is the only way out.
 
@@ -76,7 +76,7 @@ Wait for 330 °F (165.6 °C). Then press **AUTO** under **HEATER**.
 
 Below 322 °F (161.1 °C) the relief valve (PORV) opens at 425 psi (2.93 MPa), because cold steel is brittle. If the heaters run before that, they push pressure up to the valve again and again.
 
-Do not wait much longer either. With the heaters off, pressure falls slowly while the water warms, so **SUBCOOLING MARGIN** shrinks. It was 73 °F (40.6 °C) when the heaters came on at 330 °F.
+Do not wait much longer either. With the heaters off, pressure falls slowly while the water warms, so **SUBCOOLING MARGIN** shrinks. It was 75 °F (41.7 °C) when the heaters came on at 330 °F.
 
 **SET PZR PRESSURE** can stay at 1700 psi (11.72 MPa), its lowest value. The heaters run at full power until pressure is close to it. From 330 °F that takes more than 2½ hours, because all the water in the tank has to be heated too.
 
@@ -90,7 +90,7 @@ The alarm **Accumulators Still Lined Up — RCS Below Their Isolation Pressure**
 
 ### 5.2.4 Wait at 1700 psi
 
-Pressure stops at your setting while the pump goes on heating. **PRESSURIZER LEVEL** rises to about 43 % near 440 °F (226.7 °C), because water swells as it warms. Letdown then brings it back to 25 % by 542 °F.
+Pressure stops at your setting while the pump goes on heating. **PRESSURIZER LEVEL** rises to about 52 % near 480 °F (248.9 °C), because water swells as it warms. Letdown takes the extra water out slowly. The level is back to 25 % when you reach Hot Standby.
 
 Check that **LETDOWN** reads above 0 gpm. If it reads **ISOLATED**, press **OPEN**.
 
@@ -102,7 +102,7 @@ At 542 °F (283.3 °C):
 
 1. Check that **DUMP SETPOINT** reads 1020 psi, then press **AUTO** on the **STEAM DUMP** card. The dump now takes away the extra heat and holds the coolant at 547 °F.
 2. Check that **AUTO** is lit on the **ECCS** card, the emergency injection pumps. If not, press it.
-3. Type 2235 in **SET PZR PRESSURE**. The rise takes about half an hour.
+3. Type 2235 in **SET PZR PRESSURE**. The rise takes about 40 minutes.
 
 **You are done when**
 
@@ -368,4 +368,4 @@ From 341 °F to 199 °F (171.7 to 92.8 °C) took 2 hours. Below 200 °F (93.3 °
 | Accumulator valve left open | The tank emptied into the loop (section 5.5.5) |
 | **HX SPLIT** set to 100 % | The coolant cooled at several times the limit (section 2.7.3) |
 
-If you meant to restart soon, stop at Hot Standby. Going cold and back takes 15 hours.
+If you meant to restart soon, stop at Hot Standby. Going cold and back takes more than 14 hours.

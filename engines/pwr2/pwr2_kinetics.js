@@ -763,6 +763,19 @@
            (XENON.lambda_X + XENON.sigma_phi * P);
   }
 
+  /* shutdownInventories(t_s) -> { I, X, H }: what a core that ran at full power until equilibrium holds t_s seconds after
+   * the rods went in. The closed form of stepKinetics' own iodine, xenon and decay-heat equations at zero power, so the
+   * decay heat and the xenon of a shutdown starting condition always belong to one operating history (#863). */
+  function shutdownInventories(t_s) {
+    var eI = Math.exp(-XENON.lambda_I * t_s), eX = Math.exp(-XENON.lambda_X * t_s);
+    var I0 = XENON.gamma_I / XENON.lambda_I;
+    return {
+      I: I0 * eI,
+      X: xenonEq(1.0) * eX + I0 * XENON.lambda_I / (XENON.lambda_I - XENON.lambda_X) * (eX - eI),
+      H: DECAY.H0.map(function (h0, j) { return h0 * Math.exp(-DECAY.lambda[j] * t_s); })
+    };
+  }
+
   /* A save made before #866 carries X on the old burnout's scale. Keep its PERCENT of equilibrium, so
    * the reactivity it loads with is the one it saved; the rates are the new ones. */
   function migrateState(kin) {
@@ -1042,6 +1055,6 @@
     voidReactivity: voidReactivity, boronFactor: boronFactor, liqRho: liqRho,
     calibration: calibration,
     rodReactivity: rodReactivity, scruve: scruve, scruveSlope: scruveSlope,
-    xenonEq: xenonEq, migrateState: migrateState, f0: f0
+    xenonEq: xenonEq, shutdownInventories: shutdownInventories, migrateState: migrateState, f0: f0
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

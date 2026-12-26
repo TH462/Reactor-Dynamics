@@ -147,6 +147,7 @@ These four are the choices for free play. The scenarios in chapter 7 have their 
 | Cooling | steam generator | steam generator | steam dump | shutdown cooling (RHR) |
 
 - At **At Power — power ascension**, xenon builds from the start. Expect to correct for it over the next two days.
+- **Hot Standby** and **Cold Shutdown** are a plant that ran at full power and shut down ten days ago. The xenon is gone. The fuel still makes 0.07 % of full power in decay heat, about 215 kW. At **Cold Shutdown** shutdown cooling carries it away with **HX SPLIT** at 9 %.
 - The **SUBCOOLING MARGIN** tile stops at 149 °F (82.8 °C), so it reads 149 at **Cold Shutdown**.
 - **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **SET PZR PRESSURE** does nothing until you press **AUTO** on **HEATER**. The accumulator valve is shut and both low-pressure blocks are in place.
 

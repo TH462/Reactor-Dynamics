@@ -391,7 +391,13 @@ var ROUTES = {
         set: { policy: 'when', bound_s: 40000, on: [
           { p: 'pressure_mpa', op: '>', v: 0, after_row: 4, after_row_s: 60, cmd: { action: 'set_heater', power_pct: 0 } },
           { p: 'subcooling_margin', ins: true, op: '<', v: 0.83, after_row: 4, after_row_s: 120, then_s: 3600, cmd: { action: 'set_heater', auto: true } }] } },
-      { id: 'heaters_on_entry', kind: 'press early', at: '#7', must_complete: true, row_hold: { step: 8, row: 2, min_s: 5 },
+      { id: 'heaters_on_entry', kind: 'press early', at: '#7', must_complete: true, row_hold: { step: 8, row: 2, min_s: 12 },
+        /* #863: 8a (HX SPLIT 0) is a press now, and it orders 8b, so a graded and an ungraded 8b both ticked on the player's one round of
+         * presses at 5.4 s and the injection went blind. The player types 8a, then reads 8b for 10 s before pressing OFF. */
+        override: { '#8': { policy: 'when', base_spec: { policy: 'observe' }, on: [
+          { p: 'pressure_mpa', op: '>', v: 0, after_s: 5, cmd: { action: 'set_rhr_hx', pct: 0 } },
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 1, after_row_s: 10, cmd: { action: 'set_heater', power_pct: 0 } },
+          { p: 'pressure_mpa', op: '>', v: 0, after_row: 3, cmd: { action: 'set_heater', auto: true } }] } },
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', auto: true } }] } },
       /* 6a's inline recovery (2026-09-25, phase 2): "If AUTO is lit, press CLOSE." The dump pressed
        * to AUTO early — step 13's press, made at step 5 — so step 6 opens with 6a unmet, which is

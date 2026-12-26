@@ -259,7 +259,7 @@ A **four-term exponential** model with a production term, so decay heat **builds
 | 3 | 0.0077 | 3.5 h |
 | 4 | 0.0086 | 4.0 days |
 
-A core that has been at power carries **≈ 6.2 %** decay heat at scram. A core that has just been started carries almost none — which is why a fresh startup and a post-trip plant behave completely differently with the same rod position.
+A core that has been at power carries **≈ 6.2 %** decay heat at scram. A core that has just been started carries little — which is why a fresh startup and a post-trip plant behave completely differently with the same rod position.
 
 > **Where this curve comes from.** The four groups are fitted to the published decay-heat
 > standard — ANSI/ANS 5.1-1971 fission-product decay as tabulated by the NRC (ADAMS
@@ -272,6 +272,8 @@ A core that has been at power carries **≈ 6.2 %** decay heat at scram. A core 
 > noticeably longer than they used to be, and closer to a real plant's.
 
 Total core heat is **prompt fission power plus the tracked decay inventory**, always. At any steady state that is exactly the neutron power. Through a fast runback it is not: the decay heat lags, so several percent of thermal output persists after the flux has gone. Measured after a scram from full power: 10.5 % of rated at 3 seconds (part of it is still fission), 4.4 % at 1 minute, 3.2 % at 3 minutes and 1.7 % at 30 minutes.
+
+**The shutdown starting conditions** (*Mode 3, Hot Standby*, *Mode 5, Cold Shutdown* and the unlisted *Mode 4, Hot Shutdown*) share one history: full power, then ten days shut down. The model then gives 0.072 % of rated decay heat, 215 kW, and no xenon. Ten days is past the 28 hours the fit is checked over, so the real figure is probably higher. Mode 5 holds within 1 °F (0.6 °C) for 6 hours untouched, with **HX SPLIT** at 9 %; with the RHR valve shut it heats up.
 
 ### 4.6 Xenon and iodine
 

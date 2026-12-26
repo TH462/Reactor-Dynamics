@@ -535,7 +535,7 @@
     {
       id: 'pwr_heatup', category: 'startup', manual_ref: 'PWR-N01', trip_ok: 2, next: 'pwr_startup',
       title: 'Mode 5, Cold Shutdown → Mode 3, Hot Standby — plant heatup (pump heat)',
-      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole way. About 8 plant-hours.',
+      purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole way. About 7½ plant-hours.',
       from: 'cold_shutdown',
       prereq: ['Plant in Mode 5, Cold Shutdown: AVG COOLANT TEMPERATURE below 200 °F, PRIMARY PRESSURE below 725 psi, reactor shut down, residual heat removal (RHR) running (auto-checked).', 'Reactor coolant pumps stopped and ready to start. They are the heat source.'],
       precond: [
@@ -1086,8 +1086,8 @@
          * (MEASURED, chain:pwr_heatup#2, 67.4 plant-min, 415 psia). The heaters are the FOURTH row (#952 added the OFF check), pressed only once the
          * cold-leg heat-up row is met (accs_ordered); no step-level `cmd`, so no replay presses them at entry. */
         { text: 'Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.',
-          do: [{ t: 'Check HX SPLIT (RHR card) reads 0 %.', rows: [0] },
-               { t: 'HX SPLIT does not read 0 %. Type 0 in HX SPLIT and press Enter.', rows: [0], fix: true, until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
+          /* #863: the cold plant arrives with HX SPLIT open (RHR carries its decay heat), so this is an action, no longer a check with a fix line */
+          do: [{ t: 'Type 0 in HX SPLIT (RHR card) and press Enter, so RHR stops cooling the water.', rows: [0], until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
                { t: 'Press OFF under HEATER (PRESSURIZER card).', rows: [1, 2], fix: true, until: { p: 'heater_off_lit', op: '>', v: 0 } },
                { t: 'Leave HEATER off until AVG COOLANT TEMPERATURE reads 330 °F.', rows: [1, 2] },
                { t: 'Press AUTO under HEATER.', rows: [3, 4, 5], until: { p: 'heater_auto', op: '>', v: 0 } },
@@ -1113,15 +1113,15 @@
                     say: { learning: 'SUBCOOLING MARGIN is under 5 °F, so the coolant is close to boiling. The heaters in AUTO raise the pressure again, and the margin grows.',
                            industry: 'Subcooling margin below 5 °F; PZR heaters in AUTO restore pressure.' } },
                   /* The valve is opened early IN step 8 (8e says "Leave the accumulator valve shut until then"), so the watch rides step 8 from row 0
-                   * (HX SPLIT, met on entry), not step 9, which cannot complete on drained tanks. One level test: nothing refills the tanks. */
+                   * (HX SPLIT, its first press), not step 9, which cannot complete on drained tanks. One level test: nothing refills the tanks. */
                   { id: 'heatup.accum_floor', from: 0, until: 14, p: 'accumulator_volume_pct', op: '>=', v: 99.5, grace_s: 30,
                     kind: 'rewind', expect: ['accum_aligned', 'pzr_level_high', 'pzr_level_dev_high', 'ltop_porv_lift'],
                     say: { learning: 'PRIMARY PRESSURE fell under 665 psi with the accumulator valve open, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) with the isolation valves open. No fill path modeled; the tanks stay below full.' } }],
           accs: [
-            /* HX SPLIT 0 %: the cold IC boots there (pwr2_engine, "a HOLD, not a cooldown"); a plant brought down by
-             * pwr_cooldown arrives with it open, and the RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
-             * heatup stalled at 314.3 F after 631 plant-min. Met on entry from the cold IC. */
+            /* HX SPLIT 0 %: the cold IC boots at 9 % (#863, it carries the decay heat; 0 % until 2026-12-26) and a plant brought
+             * down by pwr_cooldown arrives higher. The RHR heat exchanger then out-pulls pump heat: MEASURED, the chained
+             * heatup stalled at 314.3 F after 631 plant-min. Never met on entry. */
             { cmd: { action: 'set_rhr_hx', pct: 0 }, p: 'rhr_hx_fraction', op: '<', v: 0.005, exact: true,
               tick: 'HX SPLIT 0 %',
               wait_speed: 1, label: 'HX SPLIT at 0 %', hl: ['RHR — HX Split'] },
@@ -1317,11 +1317,11 @@
          * LEVEL peaks 41.34 % at 418.9 °F inside this step, below 25 % at 522.6 °F (24 % at 529.1); non-boil mistake routes 41.3-42.2 %
          * at 409-420 °F, 25 % at 518-525 °F. Boiling routes (heaters off in step 8) differ and carry their own strand. */
         { text: 'Let the pumps heat the plant to 542 °F.',
-          do: [{ t: 'Watch SUBCOOLING MARGIN (how far the water is below boiling) rise to about 140 °F, then fall.', rows: [0] },
+          do: [{ t: 'Watch SUBCOOLING MARGIN (how far the water is below boiling) rise to about 115 °F, then fall.', rows: [0] },
                { t: 'Wait for AVG COOLANT TEMPERATURE to read 542 °F.', rows: [1] },
                { t: 'Do not move the rods or change BORON.', rows: [0, 1] }],
           alarm: 'Expect these alarms: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, Pressurizer Level Above Program and Turbine Trip / Low Steam Demand.',
-        why: 'The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 43 % near 445 °F. Then level control lets the extra water out, and the level is back to about 25 % by 542 °F, the right level for a plant this cool. SG PRESS, the steam generator\'s pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.',
+        why: 'The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 52 % near 480 °F. Level control lets the extra water out, and the level is back to about 25 % at the end of step 13, the right level for a plant this cool. SG PRESS, the steam generator\'s pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.',
           predicts_alarms: ['pzr_pressure_lolo', 'pzr_pressure_low', 'turbine_trip', 'pzr_level_dev_high'], aim: 'The pumps warm the plant to operating temperature (Hot Standby) without using the reactor.',
           /* 600x, NOT 3600x (OWNER RULING, 2026-10-14: "Change as you recommend", relations plan: heatup 11 capped at
            * 600x). 3600x was the rung the 30 s rule gave `hold: 40000`; at it the whole ride is about 5 s of wall and the
@@ -1370,7 +1370,8 @@
                     * (WR_HLOG, seed 42) ON at 373.6 °F / 896 psia, OFF at 420.9 °F / 1725 psia, level peak 37.6 % at 397.4 °F; unnamed it
                     * redded `named_alarms` on part C. So the note is back HEDGED ("can light", graded only on the second half) and
                     * conditioned on the margin, so a boiling plant is not told to leave it. */
-                   note: 'You may see an alarm near 400 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself near 495 °F.',
+                   note: 'You may see an alarm near 400 °F: Pressurizer Level Above Program. Water expands as it warms, so the level rises. This is normal while SUBCOOLING MARGIN stays high, so leave it alone. Level control lets the extra water out, and the alarm clears by itself, in step 13 at the latest.',
+                   /* #863, MEASURED (typical route, seed 42): ON at 400.2 °F / 731 psia, OFF in step 13 at 1918 psia; level peak 52 % at 481 °F, margin peak 116 °F at 491 °F. */
                    tick: 'AVG COOLANT TEMPERATURE rising while SUBCOOLING MARGIN falls',   /* RE-MEASURED 2026-12-17 (layman #952 S-2, typical seed 42): since #952 the tile ARRIVES at 137 °F and climbs, pegs at 149.4 °F (83 degC, its scale top) from about 211 to 283 plant-min, then falls (71.8 °F at the step's end). The old "come off its top" skipped the climb the player sees first. */
                    label: 'On the chart, AVG COOLANT TEMPERATURE rises 5 °F within 10 plant-minutes while SUBCOOLING MARGIN falls 5 °F',
                    /* #965: on a plant already boiling the margin reads 0 and can never fall 5 °F (MEASURED, player route
@@ -5590,7 +5591,7 @@
                { t: 'If COOLDOWN RATE reads below −90 °F/hr, lower the HX SPLIT number by 3.', n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'COOLDOWN RATE is below −90 °F/hr. Lower HX SPLIT by 3, then wait 10 plant-minutes.' },
                { t: 'Then wait 10 plant-minutes.', wait_s: 600, rows: [1, 3], pace: true }],
           rules: 'After the first 10 plant-minutes',
-        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for a long time, about 11 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
+        why: 'A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for ten plant-days, about 11 to 17 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.',
           aim: 'HX SPLIT controls how fast the plant cools, and COOLDOWN RATE shows the result.',
           control: 'Residual Heat Removal (RHR)', target: 'AVG COOLANT TEMPERATURE below 199 °F',
           wait_hint: false,
@@ -6074,7 +6075,7 @@
   var WD = ['Withdraw'], IN = ['Insert'], BO = ['Boron Target'], LO = ['Load Setpoint'], RA = ['Load Rate'], LA = ['Turbine — Latch'], FE = ['SG Feed Rate'], FA = ['SG Feed AUTO'], HX = ['RHR — HX Split'], PS = ['Pressure SP'], SP = ['Pressurizer Spray — Manual'],
     HA = ['Pressurizer Heater — Auto'], HO = ['Pressurizer Heater — Off'], HM = ['Pressurizer Heater — Manual'], LD = ['Letdown — OPEN'], DY = [['Steam Dump — Auto'], { yellow: true }];
   RD.CKL_HL = {
-    pwr_heatup: { 2: { a: ['SCRAM'] }, 8: { a: [], b: HX, c: HO, d: [], e: HA, f: [] }, 11: { c: LD }, 12: { a: [], b: ['Dump Setpoint'] }, 13: { b: PS, c: HA }, 14: { c: PS } },
+    pwr_heatup: { 2: { a: ['SCRAM'] }, 8: { a: HX, b: HO, c: [], d: HA, e: [] }, 11: { c: LD }, 12: { a: [], b: ['Dump Setpoint'] }, 13: { b: PS, c: HA }, 14: { c: PS } },
     pwr_startup: { 3: { d: [] }, 7: { b: [], c: [] }, 10: { c: [WD, { p: 'startup_rate_dpm', op: '<', v: 0.295 }], d: IN }, 11: { d: IN, e: WD }, 12: { a: FE, f: IN, g: IN },
       13: { a: FE, b: [FE, { p: 'power_pct', op: '>=', v: 1.45 }] }, 15: { c: [], d: DY }, 17: { c: LO } },
     pwr_raise_power: { 1: { b: ['Trip Blocks'], d: LA, e: [], f: LO }, 2: { b: RA, c: BO }, 3: { a: LA, b: RA, c: LO, d: BO, i: LD }, 4: { a: LA, b: BO, c: RA, d: LO, i: LD }, 5: { a: LA, b: LO, c: BO, d: [], i: LD } },

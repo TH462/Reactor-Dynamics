@@ -140,9 +140,12 @@
      * is ~1/50th of the fuel's, so a clad starting at the wrong temperature does not merely
      * settle, it dumps or absorbs its error in a fraction of a second and shows up as a spike in
      * the heat reaching the coolant on step one. */
+    /* a caller's own decay inventory (a shutdown core, #863) is heat the fission power does not show */
+    var q0 = opts.H === undefined ? kin.P
+           : kin.P * (1 - K.f0()) + kin.H[0] + kin.H[1] + kin.H[2] + kin.H[3];
     var fuel  = F.createFuel({ rated_thermal_kW: rated,
-                               T_fuel_c: F.steadyFuelTemp(geom, rated * kin.P, cool),
-                               T_clad_c: F.steadyCladTemp(geom, rated * kin.P, cool) });
+                               T_fuel_c: F.steadyFuelTemp(geom, rated * q0, cool),
+                               T_clad_c: F.steadyCladTemp(geom, rated * q0, cool) });
     /* Seeded at the initial fission fraction, so the FIRST step's period compares against the
      * condition the plant actually started at rather than against undefined. A reactor created
      * already at steady state therefore reports Infinity/0 on step one, correctly. */

@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-decay-a
+
+**The shutdown starts make decay heat (#863, #887).** One history, full power until ten days ago, in `kinetics.shutdownInventories` (iodine, xenon and four decay groups from one time) and `SHUTDOWN_H` in `pwr2_engine.js`; the table of candidate histories and what each does to the heatup stands there. Traps:
+- **"Xenon-free" does not pick the history; the heatup does.** From five days on the startup is untouched (3.8 pcm), but at five days (742 kW) the cold plant heats at up to 90 °F in an hour, the 11 gpm letdown cannot keep up and PRESSURIZER LEVEL reaches 86 %. Ten days: 70 °F, 52 %. None: 62 °F, 43 %.
+- **A preset that was heat-free let small heat flows be measured on it.** Three `run_pwr2_endurance` probes (Mode 4 to Mode 5 on RHR, the bubble with no net surge, the cold charging stream) read a mixture once the plant made heat. They now take the decay heat and the exchanger away (`noDecay`) and measure what they measured before.
+- **An injection went blind because an earlier row became an action.** `heatup_8b_ungraded` proved 8b by its tick time; with 8a a press too, healthy and broken both ticked at 5.4 s. The player now reads 8b for 10 s.
+- `RD.CKL_HL` names lines by letter: removing a `do` line shifts every letter after it.
+
 ## Session log — 2026-12-26-develop-b
 
 **1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**
