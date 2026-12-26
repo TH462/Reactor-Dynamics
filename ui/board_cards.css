@@ -64,7 +64,7 @@
 .cc .cc-slot:has(.bd-pop) .cc-sec:not([data-sec="Trips"]) { display: none; }
 .cc .cc-marks { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; }
 .cc .cc-sec { display: flex; flex-direction: column; gap: 4px; padding: 5px 7px 6px; margin: 0 -1px; border-top: 1px solid #24374c; border-left: 3px solid transparent; break-inside: avoid; } .cc .cc-sec:first-child { border-top-color: transparent; } .cc .cc-sec.cc-mark { background: color-mix(in srgb, var(--tint) 13%, transparent); border-left-color: var(--tint); }
-.cc-small .cc-body { columns: 2; column-gap: 14px; } .cc-small .cc-sec { gap: 5px; padding: 6px 6px 8px; }
+.cc-small .cc-body { columns: 2; column-gap: 14px; } .cc .cc-col2 { break-before: column; } .cc-small .cc-sec { gap: 5px; padding: 6px 6px 8px; }
 .cc .cc-panel .bd-pop { position: static !important; min-width: 0; max-width: none; margin: 6px 4px 0; padding: 6px 0; border: 0; border-top: 1px solid #24374c; box-shadow: none; background: none; }
 .cc .cc-tank { position: absolute; z-index: 3; font: 500 var(--fs)/var(--lh) var(--cc-font); color: #b9c8d4; text-align: center; pointer-events: none; }
 .cc .cc-say { white-space: normal; } .cc .cc-tile.bd-value > :not(.bd-unit):not(.ro-tag):not(.bd-halo) { display: none; } .cc .cc-tile.bd-value > .bd-halo { inset: -2px -4px !important; border-radius: 3px; }   /* a walkthrough's ring on a reading that stands only here */

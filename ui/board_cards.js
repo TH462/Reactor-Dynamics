@@ -111,14 +111,14 @@
       ['Core', [], [['Core', [], 'head'], ['', ['imro6qpci2d']], ['', ['bdTrefDev']]]],
       ['Trips', [], [['Trips', [], 'head'], ['', ['bdDtMargin']], ['', ['imrsk4xz2dm']]]]] },
     primary: { parts: [
-      ['Coolant pump', ['imrsjy1m9g', 'imrsjy59pnu'], [['Reactor coolant pump', [], 'head'], ['', ['imrsjy1m9g', 'imrsjy59pnu']], ['', ['imsgteavgid', 'bdSealInjection'], 'duo']]],
       ['Pressurizer', [], [['Pressurizer', ['~ims2immsvn6'], 'head'], ['Pressure setting', ['imrsg8b7b9o'], 'box']]],
       ['Heaters', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip'], [['Heaters', ['ims5gprvl7n'], 'head'], ['', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']], ['Power by hand', ['imro96mj15p'], 'box']]],
       ['Spray', ['imro8zestdm', 'imro900yzeq', 'imro901sddd'], [['Spray', ['imsgt6qmdgx'], 'head'], ['', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']], ['Spray by hand', ['imro929i738'], 'box']]],
-      ['Relief valves', [], [['Relief valves', ['~bdPrtPress'], 'head'], ['', ['ims2jf7fv7m', 'bdVlvPorv'], 'side'], ['', ['=imrppb3kuav', 'bdVlvBlock'], 'side']]]] },
+      ['Relief valves', [], [['Relief valves', ['~bdPrtPress'], 'head'], ['', ['ims2jf7fv7m', 'bdVlvPorv'], 'side'], ['', ['=imrppb3kuav', 'bdVlvBlock'], 'side']]],
+      ['Coolant pump', ['imrsjy1m9g', 'imrsjy59pnu'], [['Reactor coolant pump', [], 'head'], ['', ['imrsjy1m9g', 'imrsjy59pnu']], ['', ['imsgteavgid', 'bdSealInjection'], 'duo']]]] },
     secondary: { parts: [
-      ['Main feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], [['Main feed', ['~ims2imn1nny', 'ims89lnqmip'], 'head'], ['', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 'bdMfwRestore'], 'keys'], ['Feed by hand', ['imro8xhy2me'], 'box'], ['', ['imrsgkz4lq0', 'ims3wm0d0bu'], 'duo']]],
       ['Auxiliary feed', ['imrmssr9ihq', 'imrmssoa137'], [['Auxiliary feed|Aux. feed', ['~ims2imn1nny'], 'head'], ['', ['imrmssr9ihq', 'imrmssoa137']], ['', ['ims3xw3vue6', 'imrmstovyli'], 'duo'], ['', ['=imrpp2g2m8k', 'bdVlvAfw'], 'side']]],
+      ['Main feed', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0'], [['Main feed', ['~ims2imn1nny', 'ims89lnqmip'], 'head'], ['', ['imrsgkz4lq0', 'ims3wm0d0bu'], 'duo'], ['Feed by hand', ['imro8xhy2me'], 'box'], ['', ['imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 'bdMfwRestore'], 'keys']]],
       ['Main steam valve', [], [['Main steam valve|Steam valve', ['=imrpp99kx2y', 'bdVlvMsiv'], 'head']]],
       ['Steam dump', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], [['Steam dump', ['~bdSgPress', 'imsgunuyvon'], 'head'], ['', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj']], ['', ['imrppq5r7kw']], ['Dump setting', ['ims31tq7mgc'], 'box']]],
       ['Steam to air', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose'], [['Steam to air', ['~~bdSgPress', 'bdAdvPct'], 'head'], ['', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']], ['Opens at', ['bdAdvSp'], 'box']]]] },
@@ -127,29 +127,37 @@
       ['Turbine', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi'], [['Turbine', ['bdTurbRpm'], 'head'], ['', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi']], ['Load rate', ['bdLoadRate'], 'box'], ['', ['imrppej8ulo']], ['', ['imsgupfprkp']]]],
       ['Condenser', [], [['Condenser', [], 'head'], ['', ['ims3xp168iy']], ['Cooling water', ['ims3v42jghn'], 'box']]]] },
     inventory: { parts: [
+      ['Safety injection', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], [['Safety injection', ['ims3w61jjbi'], 'head'], ['', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds']], ['', ['ims3w1cb6jc', '~ims2immsvn6'], 'duo']]],
       ['Charging', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], [['Charging', ['~ims2immon9z', 'imsgti1p0rm'], 'head'], ['', ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b']], ['Flow by hand', ['imrpq48hn3t'], 'box']]],
       ['Letdown', ['imrmtimyxef', 'imrmtin8wm3'], [['Letdown', ['bdLetdownStatus', 'imsgti0gnpf'], 'head'], ['', ['imrmtimyxef', 'imrmtin8wm3']], ['', ['~~ims2immon9z']]]],
-      ['Safety injection', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], [['Safety injection', ['ims3w61jjbi'], 'head'], ['', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds']], ['', ['ims3w1cb6jc', '~ims2immsvn6'], 'duo']]],
       ['Accumulator', [], [['Accumulator', ['imrppyp0wfo'], 'head'], ['', ['imrppztrng1', 'imrpq0n2ujv'], 'duo'], ['', ['=imrppxt2aqd', 'bdVlvAccum'], 'side']]],
       ['Cooldown system', ['ims3wg27iif', 'ims3xfeye1q'], [['Cooldown system (RHR)|Cooldown (RHR)', ['~ims2immk7ks'], 'head'], ['', ['ims3wg27iif', 'ims3xfeye1q']], ['Cooler flow', ['ims3xu86zm5'], 'box'], ['', ['bdRhrCooldownRate']]]]] },
     containment: { parts: [
       ['Containment', [], [['Air inside the building', [], 'head'], ['Pressure', ['bdCtmtPress']], ['', ['=temp']]]],
       ['Cooling', [], [['Works by itself', [], 'head'], ['', ['=fans']], ['', ['=cspray']], ['The spray starts by itself at 30 psig (207 kPa).', [], 'text']]]] }
   };
-  /* THE EMERGENCY TAB (2026-12-25, against the presses an accident costs when its controls stand in three tabs): what the procedures of Manuals/ch6 §6.3 use most, in the order they are
-   * needed. Its keys and boxes are not copies: while it is open the very tiles of the other tabs stand in it (lend()), so name, command, state and colour are the same by construction.
+  /* THE EMERGENCY TAB (2026-12-25, against the presses an accident costs when its controls stand in three tabs): what the procedures of Manuals/ch6 §6.3 use most, water for
+   * the core and for the steam generator first. Its keys and boxes are not copies: while it is open the very tiles of the other tabs stand in it (lend()), so name, command, state and colour are the same by construction.
    * '~' and '=' are readings, which may stand twice. */
   var EMERGENCY = [
-    ['Shutdown rods', [], [['Rod drive power|Rod power', ['bdRodMg'], 'side']]],
     ['Safety injection', [], [['Safety injection', ['~~ims3w61jjbi', '~ims3w1cb6jc'], 'head'], ['', ['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds']]]],
+    ['Shutdown rods', [], [['Rod drive power|Rod power', ['bdRodMg'], 'side']]],
+    ['Cooling', [], [['Containment spray|Building spray', ['=cspray', '~~bdCtmtPress'], 'head']]],
     ['Auxiliary feed', [], [['Auxiliary feed|Aux. feed', ['~ims2imn1nny', '~imrmstovyli'], 'head'], ['', ['imrmssr9ihq', 'imrmssoa137']]]],
     ['Relief valves', [], [['', ['~ims2jf7fv7m', 'bdVlvPorv'], 'side'], ['', ['=imrppb3kuav', 'bdVlvBlock'], 'side']]],
     ['Main steam valve', [], [['Main steam valve|Steam valve', ['=imrpp99kx2y', 'bdVlvMsiv'], 'head']]],
     ['Steam dump', [], [['Steam dump', ['~~bdSgPress', '~imsgunuyvon'], 'head'], ['', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj']], ['Dump setting', ['ims31tq7mgc'], 'box']]],
     ['Steam to air', [], [['Steam to air', ['~bdAdvPct'], 'head'], ['', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']]]],
-    ['Coolant pump', [], [['Coolant pump', ['~imsgteavgid', 'imrsjy1m9g', 'imrsjy59pnu'], 'head']]],
-    ['Cooling', [], [['Containment spray|Building spray', ['=cspray', '~~bdCtmtPress'], 'head']]]
+    ['Coolant pump', [], [['Coolant pump', ['~imsgteavgid', 'imrsjy1m9g', 'imrsjy59pnu'], 'head']]]
   ];
+  /* THE ORDER OF THE MACHINES IN A TAB is chosen by where their keys come to stand. The danger: a player thinks another tab is open, presses where its key would be, and stops a safety function. So
+   * safety injection STOP, auxiliary feed STOP and the auxiliary feed valve lie under no key of another tab that an accident asks for (valves, steam dump, feed, coolant pump OFF, any AUTO), with 8 px round
+   * them, in every window: test/verify_card_board_ui.js, SAME SPOT. Safety injection heads Inventory and Emergency alike. In a small window COL2 begins the second column. */
+  var COL2 = { primary: 'Relief valves', inventory: 'Accumulator', secondary: 'Main steam valve', emergency: 'Main steam valve' };
+  function machines(k) {
+    var L = (k === 'emergency' ? EMERGENCY : PARTS[k].parts).slice(); if (small && k === 'primary') L.splice(3, 0, L.splice(2, 1)[0]);   // the spray under the relief valves there, so that the coolant pump's OFF is under nobody's key
+    return L.map(function (m) { return { m: m, c: small && COL2[k] === m[0] }; });
+  }
   /* what of the plant stays bright with it: the machines those keys move, their pipes, and the readings beside them */
   var BRIGHT = {}; ('porv imrppb3kuav imrsi2svtgn imrobpq4a70 imrobnzlha1 ims3vqox0fc ims2k81zwi8 imrpp2g2m8k imrpp99kx2y imrprmm4u5q imsgu6qi776 imsgu622dld imsgu024ehh pms3ytv6lm2 pms3x1rbkod pms31ro0qi0 pms3kx59u4x pmsgu7y5cn4 pmsgu7yzs7q pmsgu7mar1c pmsgu16h63l pms3tcop5ni pms3tda86bw pms3tdwi5n9 '
     + 'shell building ims3w1cb6jc imrmstovyli ims2jf7fv7m bdPrtPress imrsgch20pv =imrpp99kx2y imsgunuyvon bdAdvPct imsgteavgid bdCtmtPress bdSgPress imsgt98wjjc').split(' ').forEach(function (i) { BRIGHT[i] = 1; });
@@ -328,9 +336,9 @@
     if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top'); }
     Object.keys(PARTS).forEach(function (k) {
       var body = mk('div', 'cc-body cc-b-' + k); el.bodies[k] = body;
-      PARTS[k].parts.forEach(function (m) { var sec = mk('section', 'cc-sec'); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
+      machines(k).forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
     });
-    var eb = el.bodies.emergency = mk('div', 'cc-body cc-b-emergency'); EMERGENCY.forEach(function (m) { var sec = mk('section', 'cc-sec'); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, 'emergency'); eb.appendChild(sec); });
+    var eb = el.bodies.emergency = mk('div', 'cc-body cc-b-emergency'); machines('emergency').forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, 'emergency'); eb.appendChild(sec); });
     homeOf[SCRAM] = 'top'; var ids = {}, d = drv(); d.pressableIds().concat(d.actionableIds()).forEach(function (i) { ids[i] = 1; });
     doc.items.forEach(function (i) { if (/button|number|scram/.test(i.kind)) ids[i.id] = 1; });
     var left = Object.keys(ids).filter(function (i) { return !homeOf[i] && tile(i) && by[i] && by[i].kind !== 'component' && getComputedStyle(tile(i)).display !== 'none'; }); el.left = left;
