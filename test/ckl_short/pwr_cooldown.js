@@ -10,8 +10,6 @@ module.exports = function (h) {
   known: {
   2: [
     ['The plant only lets you block its low-pressure protection below 1972 psi.', 'why the pressure comes down; the wait is on the face', 'below 1972 psi'],
-    ['On a running plant, falling pressure means a leak, so two protections act on it, at 1775 psi and 1715 psi (the figures on the TRIP BLOCKS rows).', 'what the two protections are for', ''],
-    ['You can block them only below 1972 psi.', 'why the pressure comes down; the wait is on the face', 'below 1972 psi'],
     ['Pressure Relief Valve Open lights as you lower the setpoint, because the valve opens when pressure is 100 psi above the setpoint.', 'the alarm on the alarm line', 'Pressure Relief Valve Open'],
     ['Pressurizer Pressure Low lights below 2150 psi and stays on, because you are lowering the pressure on purpose.', 'the alarm on the alarm line', 'Pressurizer Pressure Low']],
   3: [
@@ -19,7 +17,7 @@ module.exports = function (h) {
     ['STOP takes the injection pumps out of AUTO, as a second safeguard.', 'what the press does', 'Press STOP on the ECCS card']],
   4: [
     ['At 120 psi steam boils at about 341 °F, where RHR can take over.', 'why 120', 'Type 120 in DUMP SETPOINT'],
-    ['The controller holds about 60 °F per hour, under the 100 °F per hour limit.', 'the controller keeps the limit, not the player', '']],
+    ['The controller holds about 60 °F per hour, under the 100 °F per hour limit; a real operator does this by hand.', 'the controller keeps the limit, not the player', '']],
   5: [
     ['Below 1700 psi the heaters have no target to hold.', 'why the setpoint stops there', 'Type 1700 in SET PZR PRESSURE'],
     ['The valve opens when pressure is 100 psi above the setpoint, and you just lowered the setpoint by 200 psi.', 'the alarm on the alarm line', 'Pressure Relief Valve Open']],
@@ -37,18 +35,19 @@ module.exports = function (h) {
     ['SUBCOOLING MARGIN stays above 100 °F in this step.', 'what the player sees', '']],
   9: [
     ['ALIGN opens RHR\'s inlet valve, which the plant allows only below 440 psi.', 'step 8 ended below 413 psi, under this limit', 'Press ALIGN'],
-    ['It may read 100 %, so you turn it down before you connect RHR.', 'why 7 comes first', 'Type 7 in HX SPLIT']],
+    ['It may read 100 %, so you turn it down to 7 %, a gentle start, before you connect RHR.', 'why 7 comes first', 'Type 7 in HX SPLIT']],
   11: [
     ['If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.', 'the face asks for it earlier, at −90', 'below −90 °F/hr, lower the HX SPLIT number by 3'],
-    ['The limit is 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
+    ['COOLDOWN RATE averages over less than an hour, so its alarm comes before the real limit, 100 °F in any one hour.', 'the goal line has the limit', 'under 100 °F/hr'],
     ['That is normal, and it stays under the 440 psi RHR limit.', 'what the player sees after OFF', 'press OFF under SPRAY']],
   12: [
     ['The heaters are off and the spray is shut, so PRIMARY PRESSURE changes slowly, by less than 1 psi a plant-minute.', 'what the player sees', '']],
   13: [
     ['PRIMARY PRESSURE usually reads 330 to 380 psi, lower if you took your time in step 11.', 'what the player sees', ''],
     ['It changes by less than 1 psi a plant-minute.', 'what the player sees', ''],
-    ['RHR stays on, because the 440 psi limit applies only to pressing ALIGN.', 'why the 440 psi limit does not matter here', 'ALIGN is lit'],
-    ['In Cold Shutdown the water is below 199 °F, the pumps are off, RHR carries the heat, and pressure is low with the spray shut.', 'what the four checks are for', 'below 199 °F']]
+    ['RHR stays on, because the 440 psi limit applies only to pressing ALIGN.', 'why the 440 psi limit does not matter here', 'ALIGN is lit']],
+  14: [
+    ['CLOSE keeps the dump shut until Startup Part 1 presses AUTO at Hot Standby.', 'what the press does', 'Press CLOSE on the STEAM DUMP card']]
   },
   name: { pressure_mpa: ['PRIMARY PRESSURE', psi], pressure_setpoint: ['SET PZR PRESSURE', psi], steam_dump_setpoint: ['DUMP SETPOINT', psi],
     rhr_hx_fraction: ['HX SPLIT', function (v) { return Math.round(v * 100); }], tavg_c: ['AVG COOLANT TEMPERATURE', function (c) { return Math.ceil(c * 9 / 5 + 32 - 1e-9); }] },

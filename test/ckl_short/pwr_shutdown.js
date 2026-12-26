@@ -4,9 +4,8 @@ module.exports = function (h) { return {
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   1: [
-    ['The reactor trip also trips the turbine, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using.', 'what happens by itself', 'OUTPUT below 5 MW'],
-    ['The trip stops main feed and auxiliary feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while the level is still high).', 'what happens by itself', ''],
-    ['Leave it alone, because auxiliary feed now supplies the steam generator.', 'nothing to press: the face asks for nothing on SG FEED', '']],
+    ['The reactor trip also trips the turbine, so OUTPUT falls to 0 MWe, and the steam dump takes the steam the turbine was using.', 'what happens by itself', 'OUTPUT below 5 MW'],
+    ['The trip stops main feed and auxiliary feed takes over by itself, so leave the amber RESTORE button on SG FEED alone.', 'nothing to press: the face asks for nothing on SG FEED', '']],
   2: [
     ['The trip stopped the generator, but LOAD still holds the 10 to 15 MWe it had.', 'why there is a load to clear', 'Type 0 in LOAD']],
   3: [

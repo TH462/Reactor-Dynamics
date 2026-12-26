@@ -3,10 +3,9 @@ module.exports = function (h) { return {
   /* over the word limit: the range, both rules and the dose */
   over: { 4: 85, 5: 85 },
   known: {
-  1: [['It falls to 100 % over the next plant-day.', 'what the reading does by itself', ''],
+  1: [['REACTOR POWER counts only fission, so it reads near 101 % until decay heat, left by earlier fissions, has built up over the next plant-day.', 'what the reading does by itself', ''],
       ['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to fall.', 'why the temperature matters; the next step keeps it at 575 °F or more', '']],
-  2: [['Below about 574 °F the GOVERNOR reaches 100 % and OUTPUT starts to drop.', 'why the temperature matters; the face keeps it at 575 °F or more', '575 and 588 °F'],
-      ['HOLD means the dilution is finished.', 'what the word on the board means', 'BORON STATUS reads HOLD']],
+  2: [['HOLD means the dilution is finished.', 'what the word on the board means', 'BORON STATUS reads HOLD']],
   3: [['The rods stop by themselves above 103 % REACTOR POWER.', 'the plant does it', 'Hold WITHDRAW until it reads 577 °F'],
       ['Keep holding: they move again when the power falls below it.', 'it explains the hold on the face', 'Hold WITHDRAW until it reads 577 °F']]
   },

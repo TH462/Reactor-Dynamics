@@ -12,7 +12,7 @@ module.exports = function (h) { return {
     ['Press Continue as soon as the last check ticks.', 'Continue lights and the card says Press Continue', ''],
     ['If LOAD falls faster than 5 MW/min, the plant treats it as a lost load and the STEAM DUMP card reads ARMED.', 'the reason for the RATE limit, which is a check and an action while RATE is above it', 'Type 5 in RATE']],
   3: [
-    ['COOLDOWN RATE (in the RHR column) reads below zero for most of steps 3 to 5, down to about −95 °F/hr, because the inserts are cooling the water on purpose, from 580 °F toward about 550 °F.', 'what the player sees', 'tap INSERT 5 times'],
+    ['COOLDOWN RATE (in the RHR column) reads below zero for most of steps 3 to 5, down to about −95 °F/hr.', 'what the player sees', 'tap INSERT 5 times'],
     ['The inserts keep AVG COOLANT TEMPERATURE under about 582 °F.', 'what the inserts do, not a limit to act on', '569 °F or more, tap INSERT 5 times'],
     ['If AVG COOLANT TEMPERATURE reads below 559 °F, leave the rods: the boron is still cooling the water, and the next load drop warms it.', 'the face inserts only at 569 °F or more', '569 °F or more, tap INSERT']],
   4: [

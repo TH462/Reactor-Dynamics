@@ -379,9 +379,12 @@ Two rules the table implies, both broken repeatedly in the shipped set:
   held open, back down through 1600 psig" (heatup step 10) — each is the only statement of a
   load-bearing action, and each is in dim grey behind a click. Move it into the step line of
   the step *before* the one it protects.
-- **F2. The `why` is at most three sentences and one causal chain, with at most one number.**
+- **F2. The `why` aims for three sentences and one causal chain, with at most one number.**
+  **Five is the absolute most, and only if necessary** *(OWNER, 2026-12-26, #815: "three. Would it
+  make sense to make a target of three but 5 absolute max if necessary?")*. `run_style`
+  `WHY_MAX_SENTENCES` = 5; it lists the steps with four or five. This replaces the cap of ten:
   **⚠ CAP RAISED TO TEN, 2026-09-25** *(OWNER RULING, 2026-09-25: "C" — option (c), raise the
-  cap, over folding the Background or cutting it to three)*. `run_style` `WHY_MAX_SENTENCES` = 10,
+  cap, over folding the Background or cutting it to three)*. the cap was 10,
   the longest Background in the owner's §16 model. The rest of this bullet is the record of the
   three-sentence rule; one causal chain per paragraph still reads best.
   **GATED since #692** (2026-09-11) — `run_style` `checklist_why_length`, which had been set at

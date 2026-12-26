@@ -183,8 +183,9 @@ function scanSteps(data, fields, re) {
   return hits;
 }
 
-/* `checklist_why_length`'s cap — see the TEN, NOT THREE note on that check. */
-var WHY_MAX_SENTENCES = 10;
+/* `checklist_why_length`'s cap and its target — see the FIVE, AIMING FOR THREE note on that check. */
+var WHY_MAX_SENTENCES = 5, WHY_TARGET_SENTENCES = 3;
+function whySentences(w) { return w.replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/).filter(function (x) { return x.trim().length > 1; }).length; }
 
 var CHECKS = [
   {
@@ -295,16 +296,19 @@ var CHECKS = [
    * check's own splitter on `Blueprint/walkthrough_steps/02_mode3_to_mode1.md`: step 3 = 10,
    * step 2 = 8, every other step 1 to 5. Ten is the model's longest, not a round number.
    * The two 2-3 sentence quotes above are superseded for `why`, not deleted: they are the record
-   * of why the cap was once three. WHY_MAX_SENTENCES is declared above CHECKS. */
+   * of why the cap was once three.
+   *
+   * FIVE, AIMING FOR THREE (2026-12-26, #815). *(OWNER, 2026-12-26: "three. Would it make sense to
+   * make a target of three but 5 absolute max if necessary?")* It replaces the ten. Over five fails;
+   * four and five pass, and the backlog block below names each of those steps, so the target stays
+   * in view. WHY_MAX_SENTENCES and WHY_TARGET_SENTENCES are declared above CHECKS. */
   {
     id: 'checklist_why_length',
     rule: 'W-detail — a step\'s details paragraph is supplemental context: at most ' + WHY_MAX_SENTENCES + ' sentences',
     run: function (d) {
       return d.steps.filter(function (s) { return typeof s.step.why === 'string'; })
         .map(function (s) {
-          var n = s.step.why.replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/)
-            .filter(function (x) { return x.trim().length > 1; }).length;
-          return { s: s, n: n };
+          return { s: s, n: whySentences(s.step.why) };
         })
         .filter(function (r) { return r.n > WHY_MAX_SENTENCES; })
         .map(function (r) {
@@ -312,7 +316,7 @@ var CHECKS = [
         });
     },
     inject: function (d) {
-      d.steps[0].step.why = 'One. Two. Three. Four. Five. Six. Seven. Eight. Nine. Ten. Eleven sentences is a chapter.';
+      d.steps[0].step.why = 'One. Two. Three. Four. Five. Six sentences is one too many.';
     },
   },
   /* THE STEP LINE'S WORD CAP, SCORED (#692, 2026-09-11). `Blueprint/STYLE_GUIDE.md` W2 caps a
@@ -582,6 +586,10 @@ console.log(D + '    step details (why) word count: mean ' +
   ' · longest ' + Math.max.apply(null, whyW.concat([0])) +
   ' · over 80 words: ' + whyW.filter(function (w) { return w > 80; }).length +
   ' of ' + whyW.length + X);
+/* #815: the target is three; four and five are allowed only if necessary, so each one is named. */
+var whyOver = data.steps.filter(function (s) { return typeof s.step.why === 'string' && whySentences(s.step.why) > WHY_TARGET_SENTENCES; });
+console.log(D + '    step details (why) over the target of ' + WHY_TARGET_SENTENCES + ' sentences (cap ' + WHY_MAX_SENTENCES + '): ' + whyOver.length + ' of ' + whyW.length +
+  whyOver.map(function (s) { return '\n      ' + s.proc + ' step ' + s.n + ': ' + whySentences(s.step.why); }).join('') + X);
 console.log(D + '    Manuals/ lines carrying a modal (W16): ' + manualCount(MODAL) +
   ' · a reversal (W17): ' + manualCount(REVERSAL) +
   ' · a vague quantifier (W12): ' + manualCount(VAGUE) + X);
