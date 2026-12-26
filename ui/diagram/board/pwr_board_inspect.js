@@ -56,6 +56,9 @@
   var CARDS = /[?&]board=cards(&|$)/.test((typeof window !== 'undefined' && window.location && window.location.search) || ''), TABBED = 'A click on the valve in the diagram shows this button. It does not move the valve. ';
   var CUTAWAY = /[?&](failart=1|board=cards)(&|$)/.test((typeof window !== 'undefined' && window.location && window.location.search) || '');
 
+  /* the new board says what the level shows and why it moves; it makes no theme of a gauge that misleads (owner, 2026-12-25) */
+  var STEAM = 'When steam forms in the hot leg, as in a loss-of-coolant accident (LOCA), the steam pushes water into the pressurizer. Its level then rises while the system loses water. Read it together with the subcooling margin. ';
+
   // entry(title, brief, detail, manualDoc, manualSection)
   function e(t, b, d, doc, sec) {
     return { title: t, brief: b, detail: d, doc: doc || null, sec: sec || null };
@@ -195,7 +198,7 @@
       'Three overlapping detector ranges cover twelve decades of neutron flux, because no single ' +
       'instrument can. Startup is a handoff up that chain — source range to intermediate range to ' +
       'power range — and this card is where you watch it happen. Everything here reads an ' +
-      'instrument, so a failed detector lies here first.', RX, '2.3'),
+      'instrument, so a failed detector ' + (CARDS ? 'shows' : 'lies') + ' here first.', RX, '2.3'),
     ims176nions: e('Source Range',
       'The lowest flux range — counts per second, the only instrument that reads a shutdown core.',
       'A proportional counter reading 1 to 1e6 cps. It is the instrument for approach to criticality ' +
@@ -347,6 +350,8 @@
 
     pressurizer: e('Pressurizer',
       'The steam bubble that sets primary pressure. Water below, steam above, heaters and spray inside.',
+      CARDS ? 'The level normally shows how much water the Reactor Coolant System (RCS) holds: about 61.5 % at full power (25 % at no load). ' + STEAM + 'The water color follows the saturation temperature at the present ' +
+      'pressure. The drawing shows the real water level.' :
       'Level here is inventory\'s most visible proxy, normally about 61.5 % at full power (25 % at no load) — but it is a ' +
       'proxy and it can lie: during a loss-of-coolant accident (LOCA) a void in the hot leg pushes water INTO the pressurizer, so ' +
       'level rises while the plant is emptying. That is the Three Mile Island Unit 2 (TMI-2) trap. The water colour tracks live ' +
@@ -723,8 +728,8 @@
     ims3wg27iif: e('ALIGN (Residual Heat Removal (RHR))',
       'Opens the RHR hot-leg suction valve — puts the plant on shutdown cooling.',
       /* 440 psi, not 400 — see the RHR card's entry above (#701). */
-      'Refused above the 440 psi (3.03 MPa) interlock; the button visibly fails to latch rather than lying about ' +
-      'the lineup. Below it, aligning RHR is the step that carries the plant from Mode 4 to Cold ' +
+      'Refused above the 440 psi (3.03 MPa) interlock; ' + (CARDS ? 'the button does not light.' : 'the button visibly fails to latch rather than lying about ' +
+      'the lineup.') + ' Below it, aligning RHR is the step that carries the plant from Mode 4 to Cold ' +
       'Shutdown and holds it there. NOTHING ALIGNS RHR FOR YOU — placing shutdown cooling in service ' +
       'is an operator evolution, and on a real plant a deliberate, throttled one: set the heat-exchanger ' +
       'flow split low BEFORE you open this, or you shock the plant with a cooldown rate far past the limit.', RX, '2.7.3'),
@@ -1241,7 +1246,7 @@
       'tile computes for you. The bands follow the protection that is actually in force: at power ' +
       'the low-pressure reactor trip sits at 1800 psi (12.41 MPa) in red, but on a depressurized plant the P-11 ' +
       'permissive has BLOCKED that trip and the Safety Injection (SI) signal with it, so the low band goes away, the ' +
-      'tile reads LO TRIP BLKD and rescales to the pressure you are actually holding on heaters. ' +
+      'tile reads ' + (CARDS ? 'TRIP BLOCKED (BLOCKED in a small window)' : 'LO TRIP BLKD') + ' and rescales to the pressure you are actually holding on heaters. ' +
       'Pressurize past 1972 psi (13.60 MPa) and the block reinstates itself and the red band comes back. This ' +
       'is why a cold plant at 363 psi (2.50 MPa) reads green and a loss-of-coolant accident (LOCA) at 363 psi (2.50 MPa) reads hard red — same ' +
       'number, opposite meanings, and the difference is which trips are armed.', RX, '2.4'),
@@ -1252,7 +1257,9 @@
       'core is boiling. Do not throttle injection while this is eroding, whatever pressurizer level ' +
       'says.', TMI, '7.1.3'),
     ims2immon9z: e('Pressurizer Level',
+      CARDS ? 'Water level in the pressurizer. Normally it shows how much water the reactor coolant system holds.' :
       'Water level in the pressurizer — the usual inventory proxy, and the one that can lie.',
+      CARDS ? 'About 61.5 % at full power (25 % at no load), controlled by charging and letdown. ' + STEAM.trim() :
       'About 61.5 % at full power (25 % at no load), controlled by charging and letdown. During a loss-of-coolant accident (LOCA) it can RISE while ' +
       'the plant empties, because voiding in the hot leg pushes water into the pressurizer. Confirm ' +
       'inventory against subcooling before you believe it.', TMI, '7.1.3'),

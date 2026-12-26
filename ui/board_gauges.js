@@ -172,6 +172,20 @@
   Memory.prototype.back = function (t) { var k = Math.floor(t / STEP); this.b = this.b.filter(function (q) { return q.k < k; }); };
   Memory.prototype.last = function (t, sec) { return this.b.filter(function (q) { return q.k * STEP >= t - sec - STEP; }); };
 
+  /* THE LIMITS OF THEIR TIME. A trip comes into force or goes out of it, a program moves: behind the line stand the zones that were in force when that stretch was drawn, so a calm hour at
+   * 100 % stays on green after the 35 % trip is back. h: [{ t: from when, k: key, Z: zones in the plant's own units }] */
+  function Limits() { this.h = []; }
+  Limits.prototype.note = function (t, Z, inv) {
+    var h = this.h, k = Z.map(function (z) { return z.c + z.q + (isFinite(z.b) ? Math.round(inv(z.b) * 1e4) / 1e4 : z.b); }).join(); if (h.length && h[h.length - 1].k === k) return;
+    h.push({ t: h.length ? t : -Infinity, k: k, Z: Z.map(function (z) { return { a: inv(z.a), b: inv(z.b), c: z.c, q: z.q }; }) }); while (h.length > 1 && h[1].t < t - HIST) h.shift();
+  };
+  Limits.prototype.back = function (t) { this.h = this.h.filter(function (q) { return q.t < t; }); };
+  /* what stood behind the last sec seconds, oldest first, in the units shown; the last one is what is in force now */
+  Limits.prototype.last = function (t, sec, F, Z) {
+    var h = this.h, o = []; h.forEach(function (q, i) { var to = i < h.length - 1 ? h[i + 1].t : t; if (to > t - sec && i < h.length - 1) o.push({ from: Math.max(0, 1 - (t - q.t) / sec), Z: q.Z.map(function (z) { return { a: F(z.a), b: F(z.b), c: z.c, q: z.q }; }) }); });
+    o.push({ from: o.length ? Math.max(0, 1 - (t - h[h.length - 1].t) / sec) : 0, Z: Z }); return o;
+  };
+
   /* the line of a trend: one path through the middle of each part, by its lowest and highest where they stand apart, so that a short spike is seen */
   function path(parts, t, sec, f, x0, x1, Y, v) {
     var out = [], per = (x1 - x0) / sec, group = Math.max(1, Math.round(sec / STEP / NB)), i = 0, last = null;
@@ -183,12 +197,12 @@
     if (v != null) out.push([x1, Y(v)]); return out.map(function (q) { return n1(q[0]) + ',' + n1(q[1]); }).join(' ');
   }
   /* zones and their edges behind a trend; the edge has the color of the worse of its two zones */
-  function bands(g, lines, Z, x0, x1, a, b, Y) {
-    var n = 0, m = 0; Z.forEach(function (z, j) {
+  function bands(g, lines, L, X0, X1, a, b, Y) {
+    var n = 0, m = 0; L.forEach(function (s, i) { var Z = s.Z, x0 = X0 + s.from * (X1 - X0), x1 = i < L.length - 1 ? X0 + L[i + 1].from * (X1 - X0) : X1; if (x1 - x0 < 0.05) return; Z.forEach(function (z, j) {
       var t = isFinite(z.b) ? Math.max(a, Math.min(b, Y(z.b))) : a, u = isFinite(z.a) ? Math.max(a, Math.min(b, Y(z.a))) : b, e; if (u - t < 0.3) return;
       e = pool(g, n++, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(t)); put(e, 'height', n1(u - t)); put(e, 'fill', BAR[z.c]); put(e, 'fill-opacity', BACK[z.c]); put(e, 'data-zone', z.c);
       if (j < Z.length - 1 && t > a + 0.5) { var w = RANK[Z[j + 1].c] > RANK[z.c] ? Z[j + 1].c : z.c; e = pool(lines, m++, 'path'); put(e, 'd', 'M' + n1(x0) + ' ' + n1(t) + 'H' + n1(x1)); put(e, 'stroke', EDGE[w]); }
-    }); trim(g, n); trim(lines, m);
+    }); }); trim(g, n); trim(lines, m);
   }
 
   var now = function () { return performance.now() / 1000; }, calm = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -203,7 +217,7 @@
     var num = sv('text', { 'class': 'bd-ip-val', 'font-weight': 700, 'letter-spacing': -0.2 }, svg), unit = sv('text', { 'class': 'bd-ip-unit', fill: '#9ab0c0', 'font-weight': 500 }, svg), rate = sv('text', { 'class': 'bg-rate', fill: '#d5e0e8' }, svg), word = sv('text', { 'class': 'bg-word' }, svg);
     var ground = sv('rect', { fill: '#0a1118' }, svg), back = sv('g', { 'class': 'bg-back' }, svg), edges = sv('g', { 'stroke-width': 1 }, svg), line = sv('polyline', { 'class': 'bg-line', fill: 'none', stroke: '#f2f7fa', 'stroke-linejoin': 'round' }, svg), dot = sv('circle', { r: 2.4, stroke: '#05080b', 'stroke-width': 0.8 }, svg);
     var bar = sv('g', { 'class': 'bg-bar' }, svg), limLo = sv('text', { fill: '#8499a9' }, svg), limHi = sv('text', { fill: '#8499a9', 'text-anchor': 'end' }, svg), mark = sv('path', { 'class': 'bg-mark', fill: '#fff', stroke: '#05080b', 'stroke-width': 1 }, svg);
-    var mem = new Memory(), memLog = new Memory(), lastT = null, epoch = null, startup = false, held = null, win = null, view = null, ease = null, keys = {}, shownRate = 0, rateAt = null, rateWall = -9, lineT = null, slot = '', slotAt = 0, st = {}, X = null, big = null, keep = {};
+    var mem = new Memory(), memLog = new Memory(), lim = new Limits(), limLog = new Limits(), lastT = null, epoch = null, startup = false, held = null, win = null, view = null, ease = null, keys = {}, shownRate = 0, rateAt = null, rateWall = -9, lineT = null, slot = '', slotAt = 0, st = {}, X = null, big = null, keep = {};
 
     /* sizes: the tile's own, asked for only when the board has given it others */
     function size() {
@@ -241,8 +255,8 @@
       if (!p) return; var s = p.snap; if (!s) return;
       var I = s.instruments || {}, M = s.metadata || {}, t = fin(M.sim_time) ? M.sim_time : null, si = p.unitKey === 'SI', f = famOf(id, si), v = p.value, raw = I[g.ins], fresh = size(), wall = now();
       if (v != null && !fin(v) || !fin(raw)) v = null;
-      if (epoch !== M.timeline_epoch) { mem = new Memory(); memLog = new Memory(); epoch = M.timeline_epoch; lastT = null; win = view = held = null; slot = ''; shownRate = 0; rateAt = null; lineT = null; }
-      if (t != null && lastT != null && t < lastT) { mem.back(t); memLog.back(t); win = view = held = null; lineT = null; rateAt = null; lastT = null; }   // a rewind: what came before that moment did happen
+      if (epoch !== M.timeline_epoch) { mem = new Memory(); memLog = new Memory(); lim = new Limits(); limLog = new Limits(); epoch = M.timeline_epoch; lastT = null; win = view = held = null; slot = ''; shownRate = 0; rateAt = null; lineT = null; }
+      if (t != null && lastT != null && t < lastT) { mem.back(t); memLog.back(t); lim.back(t); limLog.back(t); win = view = held = null; lineT = null; rateAt = null; lastT = null; }   // a rewind: what came before that moment did happen
       if (keys.si !== si) { keys.si = si; win = view = ease = held = null; keep = {}; slot = ''; lineT = null; }   // what is remembered is in the plant's units
       if (t != null && (lastT == null || t > lastT)) {
         var inv = function (x) { return (x - f.f(0)) / (f.f(1) - f.f(0)); }; (lastT == null ? [] : p.fine || []).forEach(function (q) { if (fin(q.t) && q.t < t && (lastT == null || q.t > lastT)) mem.add(q.t, inv(q.v), inv(q.lo), inv(q.hi)); });
@@ -250,7 +264,9 @@
       }
       if (id === 'imrzl4b7g9m') { var was = startup; startup = v != null && !I.rps_scrammed && fin(I.intermediate_range) && I.intermediate_range > 0 && v < (startup ? 1.5 : 1); if (was !== startup) { win = view = held = null; lineT = null; slot = ''; keep = {}; } }
       var o = still(frame(id, s, opt.rows || rows(live()), p, si, startup), f), Z = zonesOf(o), log = !!o.log, x = v == null ? null : log ? lg(I.intermediate_range) : f.f(raw), id0 = function (q) { return q; }, F = log ? id0 : f.f, Mm = log ? memLog : mem, d = p.decimals != null ? p.decimals : id === 'imrzl4b7g9m' ? 1 : f.d;
-      st = { v: x, si: si, o: o, Z: Z, log: log, f: f };
+      var inv0 = function (q) { return isFinite(q) ? (q - f.f(0)) / (f.f(1) - f.f(0)) : q; }, Lm = log ? limLog : lim, past = [{ from: 0, Z: Z }];
+      if (t != null) { Lm.note(t, Z, log ? id0 : inv0); if (id === 'imrzl4b7g9m') (log ? lim : limLog).note(t, zonesOf(frame(id, s, opt.rows || rows(live()), p, si, !log)), id0); past = Lm.last(t, WIN, F, Z); }   // power has two scales: each keeps its own limits
+      st = { v: x, si: si, o: o, Z: Z, log: log, f: f, past: past, lim: Lm };
       var z = held = x == null ? null : zoneAt(Z, x, held, 0.01 * (o.hi - o.lo)), c = z ? NUM[z.c] : '#8499a9';
 
       /* the figure and its unit: the unit gives way at once and comes back after ten seconds, so a digit that comes and goes does not throw it about */
@@ -280,8 +296,9 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         if (ease) { var e = Math.min(1, (wall - ease.at) / 0.5), k = e * e * (3 - 2 * e); view = { lo: ease.from.lo + (win.n.lo - ease.from.lo) * k, hi: ease.from.hi + (win.n.hi - ease.from.hi) * k }; if (e >= 1) { ease = null; view = win.n; } else if (mn < view.lo || mx > view.hi) view = { lo: Math.min(view.lo, mn), hi: Math.max(view.hi, mx) }; }   // the line is never cut
         var strip = 0.1 * (view.hi - view.lo); if (z.b < view.lo + strip) view = { lo: z.b - strip, hi: view.hi }; else if (z.a > view.hi - strip) view = { lo: view.lo, hi: z.a + strip };   // and the zone it is in is always seen
         var a = S.top, b = H - S.low, x0 = S.p, x1 = W - S.p, Y = function (q) { return Math.max(a, Math.min(b, b - (q - view.lo) / (view.hi - view.lo) * (b - a))); }, wk = view.lo + '|' + view.hi, moved = wk !== keys.win;
-        if (moved) { keys.win = wk; bands(back, edges, Z, x0, x1, a, b, Y); }
-        if (moved || lineT == null || t < lineT || t - lineT >= 0.7 || Math.abs(Y(x) - keys.y) > 0.4) { lineT = t; keys.y = Y(x); put(line, 'points', path(parts, t, WIN, F, x0, x1 - 4, Y, x)); put(dot, 'cx', n1(x1 - 4)); put(dot, 'cy', n1(Y(x))); }
+        
+        var turn = keys.past !== past.length || past.length > 1 && Math.abs(past[past.length - 1].from - keys.from) > 0.004; if (moved || turn) { keys.win = wk; keys.past = past.length; keys.from = past[past.length - 1].from; bands(back, edges, past, x0, x1 - (past.length > 1 ? 4 : 0), a, b, Y); }
+        if (moved || turn || lineT == null || t < lineT || t - lineT >= 0.7 || Math.abs(Y(x) - keys.y) > 0.4) { lineT = t; keys.y = Y(x); put(line, 'points', path(parts, t, WIN, F, x0, x1 - 4, Y, x)); put(dot, 'cx', n1(x1 - 4)); put(dot, 'cy', n1(Y(x))); }
         put(dot, 'r', 2.4); put(dot, 'fill', c);
       }
       if (big) big.draw(st, Mm, t, F, z, say || rt, num.textContent, unit.textContent);
@@ -318,13 +335,14 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     var name = tx('#96abbb', 14, { x: 14, y: 24 }); name.textContent = g.name; var num = tx('#fff', 30, { x: 14, y: 55, 'font-weight': 700 }), unit = tx('#9ab0c0', 14, { y: 55 }), word = tx('#dfe7ec', 14, { y: 55, 'font-weight': 500 }), x0 = 48, x1 = W - 138, a = 70, b = 220;
     sv('rect', { x: x0, y: a, width: x1 - x0, height: b - a, fill: '#0a1118' }, s); var back = sv('g', {}, s), lines = sv('g', { 'stroke-width': 1 }, s), bar = sv('g', {}, s), names = sv('g', {}, s), scale = sv('g', {}, s), line = sv('polyline', { fill: 'none', stroke: '#f2f7fa', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, s), dot = sv('circle', { r: 3, stroke: '#05080b' }, s);
     [10, 8, 6, 4, 2, 0].forEach(function (m) { var t = tx('#8499a9', 11, { x: x1 - m / 10 * (x1 - x0), y: b + 16, 'text-anchor': 'middle' }); t.textContent = m ? '−' + m + (m === 10 ? ' min' : '') : 'now'; }); var say = tx('#dbe5ec', 13, { x: 14, y: 259 });
-    e.appendChild(x); document.body.appendChild(e); var key = '', done = false;
+    e.appendChild(x); document.body.appendChild(e); var key = '', ago = '', done = false;
     function draw(st, mem, t, F, z, w, n, u) {
       var o = st.o, f = st.f, parts = mem.last(t, HIST), lo = o.lo, hi = o.hi, sz = z ? NUM[z.c] : '#8499a9', hot = z && RANK[z.c] > 1; 
-      parts.forEach(function (q) { lo = Math.min(lo, F(q.lo)); hi = Math.max(hi, F(q.hi)); }); var Y = function (v) { return b - (v - lo) / (hi - lo) * (b - a); }, k2 = [lo, hi, o.tl, o.al, o.nl, o.nh, o.ah, o.th, f.u, o.log].join();
+      parts.forEach(function (q) { lo = Math.min(lo, F(q.lo)); hi = Math.max(hi, F(q.hi)); }); var Y = function (v) { return b - (v - lo) / (hi - lo) * (b - a); }, k2 = [lo, hi, o.tl, o.al, o.nl, o.nh, o.ah, o.th, f.u, o.log].join(), L = st.lim ? st.lim.last(t, HIST, F, st.Z) : [{ from: 0, Z: st.Z }], lk = L.map(function (q) { return Math.round(q.from * 400); }).join();
       put(num, 'text', n); put(num, 'fill', sz); put(unit, 'text', u); var ex = 14 + wide(num, 30) + 5; put(unit, 'x', n1(ex)); put(word, 'text', w); put(word, 'fill', hot ? sz : '#dfe7ec'); put(word, 'x', n1(ex + wide(unit, 14) + 14)); put(box, 'stroke', hot ? sz : '#34495a'); put(say, 'text', o.log ? SAY_LOW : g.say);
+      if (k2 !== key || lk !== ago) bands(back, lines, L, x0, x1, a, b, Y); ago = lk;
       if (k2 !== key) {
-        key = k2; bands(back, lines, st.Z, x0, x1, a, b, Y); trim(bar, 0); trim(names, 0); trim(scale, 0); var ls = [], lab = function (v) { return o.log ? amps(Math.pow(10, v), 0) + ' A' : show(v, f.d); };
+        key = k2; trim(bar, 0); trim(names, 0); trim(scale, 0); var ls = [], lab = function (v) { return o.log ? amps(Math.pow(10, v), 0) + ' A' : show(v, f.d); };
         st.Z.forEach(function (q) {
           var p = Math.max(a, isFinite(q.b) ? Y(q.b) : a), r = Math.min(b, isFinite(q.a) ? Y(q.a) : b); if (r - p < 0.5) return; sv('rect', { x: x1 + 6, y: n1(p), width: 10, height: n1(Math.max(1, r - p - 0.8)), fill: BAR[q.c] }, bar);
           var t0 = q.c === 'ok' ? 'acceptable' : q.c === 'best' ? 'best ' + (o.nl == null ? 'up to ' + lab(o.nh) : o.nh == null ? 'above ' + lab(o.nl) : lab(o.nl) + (st.f.d ? '–' : ' to ') + lab(o.nh)) : (q.c === 'alarm' ? 'alarm ' : q.q < 0 && !o.loTrip ? (id === 'ims2immxl2s' ? 'boiling ' : 'critical ') : 'trip ') + lab(q.q < 0 ? q.b : q.a);
