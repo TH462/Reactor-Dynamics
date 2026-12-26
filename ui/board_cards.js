@@ -220,7 +220,8 @@
   var GHOME = { ims2immsvn6: 'primary', ims2immon9z: 'primary', ims2imn1nny: 'secondary' }, PRIO = { critical: 3, warning: 2, caution: 1 };
   var GLOW = ['ckl-step-glow', 'ckl-watch-glow', 'ckl-check-glow', 'ckl-glow', 'instr-glow', 'hl-glow', 'hl-pin', 'ckl-panel-glow', 'bd-key-press', 'bd-key-watch'];
   var SAME = { imrr1gwi93j: 'bdSgPress', ims31ngjkf8: 'ims3wm0d0bu', imrqzuhzre3: 'ims3xp168iy', imsguptyg16: 'bdAdvPct',   // the board's second tile of the same reading
-    imro94kec8b: 'ims5gprvl7n', imro8ymb0jw: 'imsgt6qmdgx', imrsjyqoq6t: 'imsgteavgid', imrqxsodu5j: 'imrsgkz4lq0', imrmssto6d: 'imrmstovyli', imrop5ouw7h: 'imsgunuyvon', imrzpfd4qox: 'ims3w1cb6jc', imrmslginf9: 'imsgti1p0rm', imrmslvu2c0: 'imsgti0gnpf' };   // a card of today's board: here its main reading is lit
+    imro94kec8b: 'ims5gprvl7n', imro8ymb0jw: 'imsgt6qmdgx', imrsjyqoq6t: 'imsgteavgid', imrqxsodu5j: 'imrsgkz4lq0', imrmssto6d: 'imrmstovyli', imrop5ouw7h: 'imsgunuyvon', imrzpfd4qox: 'ims3w1cb6jc', imrmslginf9: 'imsgti1p0rm', imrmslvu2c0: 'imsgti0gnpf',   // a card of today's board: here its main reading is lit
+    imro8k5pzem: 'imrppeh5hkb', ims3xf18pk8: 'bdRhrCooldownRate', imsgt1ebv1d: 'bdAdvPct' };   // and the turbine, cooldown system and steam-to-air cards, which this board does not draw at all
 
   /* two tiles whose words this board says its own way; the driver of today's board keeps its own (owner's writing review, 2026-12-25). The dump's line: what it holds, or, with no name before it, what state it is in */
   var HELD = { TAVG: 'Coolant temp', 'STM PRESS': 'Steam pressure' }, STATE = { 'LO TAVG': 'COOLANT TOO COLD' };

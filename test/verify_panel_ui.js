@@ -4,7 +4,7 @@
  *  3 STEP       above More on step 1 of four walkthroughs there is no more empty space than measured.
  *  4 SPEED BAR  the speed buttons do not move when the actual-rate readout appears, widens or goes.
  *  5 NOTICE     the panel under the header does not move when a notice comes or goes, and each notice fits its two lines.
- * Prove a check: node test/verify_panel_ui.js --inject=contrast|cut|step|speed|notice|long|focus|order  (must FAIL).
+ * Prove a check: node test/verify_panel_ui.js --inject=contrast|cut|step|tabgap|speed|notice|long|focus|order  (must FAIL).
  * --wide draws the page in a font about 15% wider (a stand-in for CI's Linux fonts); the same checks must pass. */
 'use strict';
 const path = require('path'), { chromium } = require('playwright-core');
@@ -17,6 +17,7 @@ const CSS = {
   long: '.warp-info { font-size: 14px !important; }',
   focus: '.speed button:focus-visible, .seg button:focus-visible { outline-offset: 1px !important; }',
   order: '.sim-controls .brand { grid-row: 1 !important; } .sim-controls > .clock { grid-row: 4 !important; }',
+  tabgap: '#instructorCard .ckl-tab { margin-top: 12px !important; }',
   speed: '.warp-label { grid-row: 5 !important; } .speed { grid-column: 1 / 3 !important; }'
 };
 const WIDE = process.argv.includes('--wide') ? 'body, body * { font-family: Verdana, "DejaVu Sans" !important; }' : '';
@@ -33,9 +34,9 @@ const above = () => {
   const y = w.getBoundingClientRect().top, iv = [];
   document.querySelectorAll('.sim-controls *, #toolsCard *').forEach(e => {
     if (e.closest('.warp-row, #mainMenuTip, svg') || ![...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) return;
-    while (getComputedStyle(e).display.indexOf('inline') === 0 && e.parentElement) e = e.parentElement;
+    while (getComputedStyle(e).display.indexOf('inline') === 0 && e.parentElement && !e.classList.contains('ckl-tab')) e = e.parentElement;   // the tab's name is an inline block on a line of its own: its own words are the text
     const r = e.getBoundingClientRect(), c = getComputedStyle(e), n = k => parseFloat(c[k]) || 0;
-    const a = r.top + n('paddingTop') + n('borderTopWidth'), b = r.bottom - n('paddingBottom') - n('borderBottomWidth');
+    const t = e.classList.contains('ckl-tab') ? 0 : 1, a = r.top + t * (n('paddingTop') + n('borderTopWidth')), b = r.bottom - t * (n('paddingBottom') + n('borderBottomWidth'));   // the tab's underline is drawn, so it is part of that line; its margins are still empty space
     if (r.width && b > a && b <= y + 1) iv.push([a, b]);
   });
   iv.sort((a, b) => a[0] - b[0]); let sum = 0, end = -1e9;
