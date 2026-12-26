@@ -115,7 +115,8 @@
   // Once the operator drags an edge, that axis is THEIRS: fitColumns must stop moving it,
   // or the next relayout would silently undo the drag. Persisted so the board opens the way
   // they left it.
-  var SPLIT_KEY = 'RD_BOARD_SPLIT';
+  // The new board keeps its own sizes: those dragged for the board before 1.12 were chosen for another drawing and left its text at 8 px in a 1366x768 window. They stay stored, and ?board=classic still reads them.
+  var SPLIT_KEY = RD.BoardChoice && RD.BoardChoice.classic ? 'RD_BOARD_SPLIT' : 'RD_CARD_SPLIT';
   var manual = (function () {
     try { return JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}') || {}; } catch (e) { return {}; }
   })();
@@ -333,7 +334,7 @@
     var W = [].map.call(stage.querySelectorAll('.bd-num-steps button'), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]') }; });
     W.map(function (a) {   // all reading first, then all writing
       var w = parseFloat(a.z.width), h = parseFloat(a.z.height), k = a.r.width / a.b.offsetWidth; if (!(w && h && k)) return null;
-      var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k, X = [0, w], Y = [0, h];
+      var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k + (parseFloat(a.z.left) || 0), X = [0, w], Y = [0, h];
       var H = C.filter(function (c) { return c.t !== a.t; }).map(function (c) { return [c.r.left / k - x0, c.r.right / k - x0, c.r.top / k - y0, c.r.bottom / k - y0]; })
         .filter(function (q) { return q[0] < w && q[1] > 0 && q[2] < h && q[3] > 0; });
       if (!H.length) return '';
