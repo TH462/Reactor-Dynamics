@@ -91,7 +91,7 @@ When the plant is cold, the alarms for low temperature, low pressure and turbine
 
 ## 6.3 Every failure
 
-You start a failure yourself, in **Tools**, under **Inject Failure**. Nine of them have a slider for size, and one has three settings. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
+You start a failure yourself, on the **Inject Failure** tab of the side panel. On a phone, tap the **Instructor** line to find that tab. Nine of them have a slider for size, and one has three settings. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
 
 A few failures wait. The menu says **Armed** until the thing they spoil is needed.
 

@@ -8,7 +8,7 @@
  * RD_WIDE_FONT=1 NODE_OPTIONS="--require <repo>/test/wide_font.js" draws it in GitHub's font widths. IR_SHOTS=<dir> writes pictures.
  * Run: node test/verify_instructor_ui.js */
 'use strict';
-var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1';
+var TAB = require('./card_tabs.js'), path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1';
 var BREAKS = {
   no_save: 'RD.InstructorLayer.prototype.loadState = (function (f) { return function (d) { if (d && d.checklist) d.checklist.rules = null; if (d && d.instructor && d.instructor.checklist) d.instructor.checklist.rules = null; return f.apply(this, arguments); }; })(RD.InstructorLayer.prototype.loadState);',
   keeps_after_rewind: 'RD.InstructorLayer.prototype.loadState = (function (f) { return function () { var o = this.checklist && this.checklist.rules; var r = f.apply(this, arguments); if (this.checklist && o) { this.checklist.rules = o; o.state.t = -1e9; Object.keys(o.state.rules).forEach(function (k) { if (o.state.rules[k].on) o.state.rules[k].since = 0; }); RD.InstructorRules = Object.assign({}, RD.InstructorRules, { step: function (a, st, s, c) { return { state: Object.assign({}, st, { t: c.t }), message: o.kept }; } }); } return r; }; })(RD.InstructorLayer.prototype.loadState); RD.InstructorRules.step = (function (g) { return function () { var x = g.apply(this, arguments); if (x.message) { var c = RD.__dev.service().instructor.checklist; if (c && c.rules) c.rules.kept = x.message; } return x; }; })(RD.InstructorRules.step);',
@@ -58,7 +58,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     await run(30); await p.waitForTimeout(300);
     var v = await look();
     ck(T + 'a player who has done nothing wrong hears nothing', !v.msg && !v.hold, v);
-    var press = function (id) { return p.click('[data-item="' + id + '"]', { timeout: 5000 }); }, AUTO = 'imro969lnex', OFF = 'imro96h8lip';
+    var press = function (id) { return TAB.press(p, id); }, AUTO = 'imro969lnex', OFF = 'imro96h8lip';
     await press(AUTO); var via = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().control_state.heater_auto; });
     ck(T + 'the heater button took a real click', !!via, via);
     await run(20); await p.waitForTimeout(300); v = await look(); await shot('1_paused');
@@ -116,7 +116,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     s.handleCommand({ action: 'set_instructor_rules', on: !a[1] }); }, [n, !!off]); await ride(2); };
   /* how often the page shows a sentence, and whether anything visible also speaks of the clock coming down */
   var told = function (re) { return ev(function (src) { var t = document.body.innerText; return { n: (t.match(new RegExp(src, 'g')) || []).length, where: Array.from(document.querySelectorAll('body *')).filter(function (e) { return e.offsetWidth && Array.from(e.childNodes).some(function (c) { return c.nodeType === 3 && new RegExp(src).test(c.nodeValue); }); }).map(function (e) { return (e.id || e.className) + ' in ' + ((e.closest('[id]') || {}).id); }), drop: (/Dropped to real time[^\n]*/.exec(t) || [])[0] || null }; }, re.source); };
-  var type = async function (id, v) { await pg.fill('[data-item="' + id + '"] input', String(v)); await pg.press('[data-item="' + id + '"] input', 'Enter'); };
+  var type = function (id, v) { return TAB.type(pg, id, v); };
   var pic = function (n) { return process.env.IR_SHOTS ? pg.screenshot({ path: path.join(process.env.IR_SHOTS, n + '.png') }) : null; };
   var BORON = 'imrpq29jo7t', LOAD = 'imro8rmka2y', RATE = 'bdLoadRate', v2;
 
@@ -215,7 +215,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   ck('Leave it: step 2 asks for the reset and goes on, from step 3 the trip notice is back', two && !/still reads/.test(v2.msg || '') && await bn(), [two, v2]);
 
   await begin('pwr_heatup', 3);
-  await pg.click('[data-item="imrppxt2aqd"]', { timeout: 5000 }); await ride(15); v2 = await see(); await pic('8_tanks');
+  await TAB.press(pg, 'bdVlvAccum'); await ride(15); v2 = await see(); await pic('8_tanks');
   ck('accumulator valve opened in step 3: the message offers the way back', /tanks are emptying/.test(v2.msg || '') && /Back to step 3/.test(v2.back || ''), v2);
   if (v2.back) await pg.click('[data-wd-back]'); await ride(20); v2 = await see();
   var tank = await ev(function () { var s = RD.__dev.service().assembleSnapshot(); return [s.true_state.accumulator_volume_pct, s.instruments.accum_valve_open && s.instruments.accum_valve_open.value != null ? s.instruments.accum_valve_open.value : s.instruments.accum_valve_open]; });

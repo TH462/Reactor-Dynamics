@@ -7,9 +7,11 @@ This chapter covers how the board works, then the reactor side. Chapter 3 covers
 ## 2.1 How the board works
 <!-- was 03 §14.1 -->
 
-The board has three parts: a row of six readings across the top, the plant diagram under it, and one control panel to the right of the diagram. Every control is in the panel. There are none on the diagram. On a phone the tabs of the panel stand at the bottom of the screen.
+The board has three parts: a row of six readings across the top, the plant diagram under it, and one control panel to the right of the diagram. Every control is in the panel. There are none on the diagram. A phone has the same three parts, one above the other (section 2.1.7).
 
 **The diagram always shows the real plant:** the water, the steam, the leaks and where each valve stands. Orange pipes carry hot water away from the reactor. Green pipes carry it back. The numbers are gauges, and a failed gauge shows a wrong number. The automatic controls believe it. Section 4.3 explains how to notice.
+
+**A leak is drawn where the hole is:** at the cold pipe, inside the steam generator, at the shaft of the coolant pump or on the steam line. More flow draws a larger jet, and the jet is gone when the flow stops.
 
 ### 2.1.1 The six readings
 
@@ -58,6 +60,7 @@ Click a gauge to see it large, with the last ten minutes and every limit written
 - **From the diagram.** Click a part of the plant to open its tab. The rest of the plant goes dim. Click a free place to close the tab. Press the letter of the open tab to go back to the tab before it.
 - **More readings.** While a tab is open, the diagram shows more readings of that part. **Relief pipe** and **Relief tank**, for example, show with the Primary or the Emergency tab.
 - **From a control.** Point at a control and the part it controls gets an outline.
+- **Two tabs at once.** In a large window a small button with a pin stands beside the tabs. It keeps the open tab in sight beside the next one you open. The plant is drawn smaller meanwhile. **Unpin** puts it back.
 - **Colored tabs.** A tab turns yellow or red when an alarm belongs to it.
 - **Scanner.** Point at anything. The line under the diagram says what it is. Click the line to see more.
 - **Number boxes.** Type a number and press Enter, or use the small arrows. **Power by hand** and **Spray by hand** are gray while **AUTO** is lit, because the plant then sets the number. **Flow by hand** appears only when **MANUAL** is lit under **Charging**.
@@ -106,7 +109,43 @@ The side panel is the column at the far right, with the clock and the **Instruct
 
 If you close the side panel during a walkthrough, a step line takes its place. It says what to do now and which check is still **To be met**, and it has the **Rewind step** and **Continue** buttons. When the Instructor has a message, the line says so. Open the Instructor to read it. Its left edge is yellow while there is something to do, green when the step is done and red when the reactor has tripped.
 
-A phone has no **Close** buttons. Its three parts open from the bottom of the screen.
+A phone has no such bar. The next section covers it.
+
+### 2.1.7 On a phone, and on a small window
+
+Hold the phone upright. The screen has these parts, from the top:
+
+| Part | What it does |
+|---|---|
+| Top row | Start or stop the clock, the time, the speed, **SCRAM** and the menu **☰** |
+| Six gauges | The same six readings. Tap one to see it large |
+| The diagram | Tap a part of the plant to open its tab. The diagram gets smaller while a tab is open |
+| **Control rods** and **Load** | Always in sight |
+| **Instructor** line | In a walkthrough it shows the step, with **Rewind** and **Continue**. Tap it to open the **Instructor**, **Indications** and **Inject Failure** tabs. **Chart** beside it opens the strip chart |
+| The controls of the open tab | Scroll to see all of them |
+| The seven tabs and **Alarms** | Tap a tab to open it. Tap it again to close it. **Alarms** shows how many there are |
+
+- **Rod speed** and **ΔREF** are at the top of the Reactor tab, not beside the rod keys.
+- **☰** holds the **Manual**, **Help**, **Feedback**, **Settings** and the **Main Menu**.
+- **To type a number,** tap the box, type it and press Enter.
+- **To move the rods,** hold the key. They start after a short moment, so that scrolling past a key moves nothing.
+- Turned sideways, the diagram stands at the left and the controls at the right.
+
+A phone and a small window have less room, so some names are shorter there. This manual uses the long ones.
+
+| In this manual | Short name |
+|---|---|
+| **Coolant temp**, **Primary pressure**, **Steam gen. level** on the gauges of a phone | Coolant, Pressure, Steam gen. |
+| **Auxiliary feed** | Aux. feed |
+| **Main steam valve** | Steam valve |
+| **Source range**, **Startup rate** | Source, Startup |
+| **Core temperature rise** | Core temp rise |
+| **Cooldown system (RHR)** | Cooldown (RHR) |
+| **Rod drive power** | Rod power |
+| **Coolant flow**, **Seal water** | Flow, Seals |
+| **Relief valve**, **Relief pipe**, **Relief tank**, **Safety valves** | Relief, Pipe, Tank, Safety |
+| **Water left**, **Pump pressure**, **Governor** | Left, Pump, Gov. |
+| **Containment spray** | Building spray |
 
 ## 2.2 Rods and SCRAM
 <!-- was 03 §3.0 -->

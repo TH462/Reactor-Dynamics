@@ -330,7 +330,7 @@ A level that keeps falling means steam is leaving the plant and not coming back.
 
 The ▶ button beside the plant's clock starts and stops the plant. When you start it again it always runs at 1×.
 
-The speed buttons are under **Time Warp**. From 1× to 60× the plant is calculated in the same small steps. At 600× and 3600× the steps are larger. Use those two for long quiet waits, such as a heatup.
+The speed buttons are under **Time Warp**. On a phone, tap the speed at the top to open them. From 1× to 60× the plant is calculated in the same small steps. At 600× and 3600× the steps are larger. Use those two for long quiet waits, such as a heatup.
 
 - At any speed above 1×, gray dashes move around the plant diagram. A tab over the board shows the speed and how much plant time has passed.
 - The number beside **Time Warp** is the speed you are really getting. Amber means your computer cannot reach the speed you asked for.
@@ -357,7 +357,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 ### 3.6.4 Saving and starting again
 
-- Press **Settings**, then **Save**. Your browser downloads a file named `reactor_save.json`. **Load** opens it again.
+- Press **Settings**, then **Save**. On a phone, **Settings** is under **☰**. Your browser downloads a file named `reactor_save.json`. **Load** opens it again.
 - Free play and walkthroughs also save themselves about every 30 seconds in your browser. **Continue**, at the top of the **Main Menu**, brings that plant back. Scenarios are not saved this way.
 - **Reset the plant**, in the **Main Menu**, returns to the start you chose. It asks first, because your present plant is lost.
 
@@ -366,6 +366,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 | Setting | What it does |
 |---|---|
 | **Units** | US or SI, for the whole board and the chart |
+| **Sound** | Alarm tones, the reactor trip, the turbine, the coolant pump and the steam valves, on or off |
 | **Fast-forward dropout** | Off stops trips, failures and alarms from dropping the speed to 1× |
 | **Save / Load** | As above |
 | **About** | The disclaimer, the license, the changelog and a contact address |

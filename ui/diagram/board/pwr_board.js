@@ -2324,7 +2324,7 @@
       var isCard = function (e) { return e.classList.contains('bd-card') || e.classList.contains('bd-cell'); };
       var d = driver(), id = d && d.controlLabelItem ? d.controlLabelItem(label) : null, t = id && tiles[id];
       if (!t) return null;
-      if (isCard(t)) return haloFor(id);
+      if (isCard(t) || (RD.BoardCards && RD.BoardCards.state().on)) return haloFor(id);   // the new board has no cards: the control itself, on its tab
       var r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, best = null, area = Infinity;
       Object.keys(tiles).forEach(function (k) {
         if (k === id || !isCard(tiles[k])) return;

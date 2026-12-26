@@ -523,7 +523,7 @@
     Object.keys(want).forEach(function (t) {
       if (BIT[t]) { tile(BIT[t][0]).classList.add('cc-full'); if (BIT[t][0] === 'reactorVessel') el.rvg.reactor.forEach(function (g) { g.classList.add('cc-full'); }); return; } var w = LAY.ways.filter(function (q) { return q[0] === t; })[0];
       if (!w) { tile(t).classList.add('cc-hit'); return; }
-      [].forEach.call(el.stage.querySelectorAll('[data-pipe="' + t + '"]'), function (g) { g.classList.add('cc-full'); }); sv('polyline', { points: w.slice(1).map(function (a) { return a.join(','); }).join(' '), 'data-hit': t, style: 'stroke-width:' + (LAY.pipes.filter(function (q) { return q[0] === t; })[0][4] + 7) }, el.glow);
+      [].forEach.call(el.stage.querySelectorAll('[data-pipe="' + t + '"]'), function (g) { g.classList.add('cc-full'); }); sv('polyline', { points: window.StdPipe.pointsAttr(w.slice(1)), 'data-hit': t, style: 'stroke-width:' + (LAY.pipes.filter(function (q) { return q[0] === t; })[0][4] + 7) }, el.glow);
     }); bits();
   }
   function bits() {
@@ -557,7 +557,7 @@
     Object.keys(TAGS).forEach(function (id) {
       var t = TAGS[id], L = t[4]; if (!L) return;
       var pts = L, e = pts[pts.length - 1];
-      var o = sv('g', { 'data-line': id }, g); sv('polyline', { points: pts.map(function (a) { return a.join(','); }).join(' ') }, o); sv('circle', { cx: e[0], cy: e[1], r: small ? 3.4 : 2.6 }, o); el.tags[id].l = o;
+      var o = sv('g', { 'data-line': id }, g); sv('polyline', { points: window.StdPipe.pointsAttr(pts) }, o); sv('circle', { cx: e[0], cy: e[1], r: small ? 3.4 : 2.6 }, o); el.tags[id].l = o;
     });
     el.stage.appendChild(g);
   }
@@ -584,7 +584,7 @@
     GLOW.forEach(function (c) { [].forEach.call(el.stage.querySelectorAll('.' + c), function (h) {
       var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id;
       if (TAGS[id]) lit[id] = 1;
-      var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!PARTS[g] || !hid && (g === page || g === pinned || (t.closest('.cc-slot'))) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press') && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
+      var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!PARTS[g] || !hid && (g === page || g === pinned || (t.closest('.cc-slot'))) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); }); });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags(); dim();

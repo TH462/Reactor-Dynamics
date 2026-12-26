@@ -38,7 +38,7 @@ const run = (script, args, env) => { const r = cp.spawnSync(process.execPath, [p
   if (r.status !== 0) throw new Error(script + ' exited ' + r.status + '\n' + r.stderr); };
 
 const LATE = /\/(manual_md|site_docs)\.js/, base = u => u.split('/').pop();
-const board = async (p) => { await p.waitForSelector('.pwr-board-stage [data-item], [data-sb-slider]', { timeout: 60000 }); await p.waitForTimeout(400);
+const board = async (p) => { await p.waitForSelector('.pwr-board-stage [data-item], [data-sb-slider]', { state: 'attached', timeout: 60000 }); await p.waitForTimeout(400);
   if (await p.isVisible('#missionOverlay')) { await p.keyboard.press('Escape'); await p.waitForTimeout(150); } };
 /* The player's way in: rest on a board item whose entry cites a section, open the full description, press its Manual link. */
 const cite = async (p) => {

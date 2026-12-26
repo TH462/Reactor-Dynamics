@@ -15,7 +15,8 @@ there is nothing to install.
 
 ## What you can do
 
-- **Run the plant.** Rods, boron, pressurizer, feedwater, steam and turbine, all live.
+- **Run the plant.** Rods, boron, pressurizer, feedwater, steam and turbine, all live. The diagram
+  shows the plant, and one control panel beside it holds every control, under seven tabs.
 - **Follow a walkthrough.** Startup in three parts, shutdown in three parts, and two short ones to
   begin with. They explain the plant terms as they come up.
 - **Play an accident.** Three Mile Island in 1979, Davis-Besse in 1977, a small pipe break, and a
@@ -23,7 +24,8 @@ there is nothing to install.
 - **Break something.** Pipe breaks, stuck valves, pump trips, failed sensors, loss of feedwater.
 - **Read the manual.** Eight chapters, in the simulator and on the website.
 
-The desktop is the main version. The phone version is an early work in progress.
+The desktop is the main version. The phone version has the same diagram and the same tabs. It is an
+early work in progress.
 
 ## What it teaches
 
