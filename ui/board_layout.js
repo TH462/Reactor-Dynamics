@@ -109,8 +109,7 @@
     bdCtmtPress: [526, 206, '', [[575, 247], [590, 258]]], imrpk4pjcpd: [560, 401, '1', [[606, 423], [606, 464]]], ims2jva1ff5: [1027, 631, '1', [[1057, 650], [1057, 656]]], imrppeh5hkb: [1435, 211, '1r', [[1386, 231], [1386, 262]]],
     imro6qutiht: [534, 378, '1', [[544, 400], [544, 650]]]
   } };
-  /* cuts: the section lines, left of the pressurizer, between it and the steam generator, between the main steam side and the turbine, under the condenser */
-  var A = { hot: 580, rx: 531, P: 816, way: -1, sg: 859, floor: 790, t: { spray: 706, acc: 728, si: 790, chg: 806 }, inv: 1070, iy: 656, y1: 784, vw: 199, where: 'beside', hx: 985, mx: 18, gap: 22, ax: 1055, feedX: 1124, ts: 1.3, cs: 1.18, cdx: 13, ws: 1.12, cy: 70, x1: 1438, wall: [526, 1019, 206, 165], cuts: [696, 866, 1132, 513], fans: [[582, 308], [605, 308], [582, 331], [605, 331]], hand: HAND };
+  var A = { hot: 580, rx: 531, P: 816, way: -1, sg: 859, floor: 790, t: { spray: 706, acc: 728, si: 790, chg: 806 }, inv: 1070, iy: 656, y1: 784, vw: 199, where: 'beside', hx: 985, mx: 18, gap: 22, ax: 1055, feedX: 1124, ts: 1.3, cs: 1.18, cdx: 13, ws: 1.12, cy: 70, x1: 1438, wall: [526, 1019, 206, 165], fans: [[582, 308], [605, 308], [582, 331], [605, 331]], hand: HAND };
   function set(o, n) { var r = {}, k; for (k in o) r[k] = o[k]; for (k in n) r[k] = n[k]; return r; }
   var SETS = { a: A };
 

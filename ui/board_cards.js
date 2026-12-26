@@ -248,7 +248,7 @@
   function prepare(c, main) {
     on = which && main && !(RD.PhoneView && RD.PhoneView.active()); open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (keepPin === undefined) before = last = null; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
     document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
-    listKeys(); if (!on) ['ccNeed', 'ccLinesRow'].forEach(function (i) { var e = which && document.getElementById(i); if (e) e.remove(); });   // the phone's board, or another plant's: nothing of this one stays
+    listKeys(); if (!on && which && document.getElementById('ccNeed')) document.getElementById('ccNeed').remove();   // the phone's board, or another plant's: nothing of this one stays
     if (on) { small = pick(); if (pinned && !offered()) pinned = null; size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
   }
 
@@ -426,12 +426,12 @@
     sv('path', { d: WALL, 'class': 'cc-bldg' }, g);
     /* under every machine: the wall, and what works inside it */
     var c = el.ctmt = sv('g', { 'class': 'cc-ctmt' }, g); sv('clipPath', { id: 'ccBldg' }, c).appendChild(sv('path', { d: WALL }));
-    lines(g); el.sump = sv('rect', { x: 505, y: LAY.floor, width: 965, height: 0, 'class': 'cc-sump', 'clip-path': 'url(#ccBldg)' }, c);
+    el.sump = sv('rect', { x: 505, y: LAY.floor, width: 965, height: 0, 'class': 'cc-sump', 'clip-path': 'url(#ccBldg)' }, c);
     sv('path', { d: 'M' + (mid - 100) + ' ' + ry + 'H' + (mid + 100) + DROPS.map(function (x) { return 'M' + (x - 4) + ' ' + (ry + 5) + 'L' + x + ' ' + ry + 'L' + (x + 4) + ' ' + (ry + 5); }).join(''), 'class': 'cc-ring' }, c);
     el.drops = sv('path', { 'clip-path': 'url(#ccBldg)', d: DROPS.map(function (x, i) { return 'M' + x + ' ' + (ry + 10 + i % 3 * 7) + 'V' + (LAY.floor - 6); }).join(''), 'class': 'cc-drops' }, c);
     el.fans = FANS.map(function (f) { var o = sv('g', { transform: 'translate(' + f + ')' }, c); sv('circle', { r: 9 }, o); return sv('path', { d: 'M0 0C-4 -3 -3 -8 0 -8C2 -6 2 -3 0 0C4 0 8 1 7 4C4 5 1 3 0 0C0 4 -3 8 -6 6C-6 3 -3 1 0 0' }, o); });
     ['cc-wash', 'cc-wall', 'cc-core'].forEach(function (n) { sv('path', { d: WALL, 'class': n }, c); });
-    el.stage.insertBefore(g, el.stage.firstChild); el.backs = g; setting();
+    el.stage.insertBefore(g, el.stage.firstChild); el.backs = g;
     var h = sv('svg', { 'class': 'cc-sg', width: 2400, height: 1600, 'aria-hidden': 'true' }, el.stage); el.sg = {}; el.shade = {}; var SG = 'translate(' + (LAY.at.steamGenerator.x - 960) + ' ' + (LAY.at.steamGenerator.y - 245) + ')'; Object.keys(STEAM_GEN).forEach(function (k) { el.sg[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-half cc-g-' + k }, h); el.shade[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-shade' }, h); });
     var V = LAY.at.reactorVessel, M = 'matrix(' + [VES[0], 0, 0, VES[0], V.x + VES[1], V.y + VES[2]] + ')'; el.rv = {}; Object.keys(VESSEL).forEach(function (k) { el.rv[k] = sv('path', { d: VESSEL[k], transform: M, 'vector-effect': 'non-scaling-stroke', 'class': 'cc-half cc-quiet cc-g-' + k }, h); });
   }
@@ -641,21 +641,6 @@
     el.need.appendChild(mk('h3', '', 'Needs attention'));
     todo.slice(0, max).forEach(function (x) { var b = mk('button', 'cc-todo cc-c-' + x.c); b.type = 'button'; b.appendChild(mk('b', '', x.t)); b.appendChild(mk('span', '', TABS[x.k])); b.addEventListener('click', function () { show(x.k, x.m); }); ['mouseenter', 'focus'].forEach(function (v) { b.addEventListener(v, function () { near(x.k); }); }); ['mouseleave', 'blur'].forEach(function (v) { b.addEventListener(v, function () { near(null); }); }); el.need.appendChild(b); });
     if (todo.length > max) el.need.appendChild(mk('p', '', 'And ' + (todo.length - max) + ' more in the alarm list.'));
-  }
-  /* SECTION OUTLINES (owner, 2026-12-25: "Let's keep them but put an option in the settings to turn them off."): five straight lines, each from wall to wall or to the edge. The building
-   * is the only curve and it closes the rest. Under everything, one quiet colour. */
-  var KEY = 'rd_board_outlines';
-  function lined() { try { return localStorage.getItem(KEY) !== '0'; } catch (e) { return true; } }
-  function lines(g) {
-    var R = 1435, F = LAY.floor, C = LAY.o.cuts, W = LAY.o.wall[1]; el.lines = sv('g', { 'class': 'cc-lines' }, g);
-    sv('path', { 'clip-path': 'url(#ccBldg)', d: 'M' + C[0] + ' 190V' + F + 'M' + C[0] + ' 657H' + (W + 5) + 'M' + C[1] + ' 190V548H' + (W + 5) }, el.lines); sv('path', { d: 'M' + (W + 4) + ' 626H' + R + 'M' + C[2] + (small ? ' 234V' : ' 204V') + C[3] + 'H' + R }, el.lines);
-    outline(lined());
-  }
-  function outline(v) { el.lines.style.display = v ? '' : 'none'; if (el.seg) [].forEach.call(el.seg.children, function (b) { var me = (b.getAttribute('data-lines') === '1') === v; b.classList.toggle('on', me); b.setAttribute('aria-pressed', me ? 'true' : 'false'); }); }
-  function setting() {
-    var u = document.getElementById('unitsSeg'), old = document.getElementById('ccLinesRow'); if (old) old.remove(); if (!u) return; var row = mk('div', 'set-row'); row.id = 'ccLinesRow'; row.setAttribute('data-scanner-hint', 'Section outlines: thin lines on the plant diagram between the parts that belong to different control tabs.'); row.appendChild(mk('span', 'k', 'Section outlines'));
-    el.seg = row.appendChild(mk('div', 'seg')); [['1', 'On'], ['0', 'Off']].forEach(function (a) { var b = el.seg.appendChild(mk('button', '', a[1])); b.type = 'button'; b.setAttribute('data-lines', a[0]); b.addEventListener('click', function () { try { localStorage.setItem(KEY, a[0]); } catch (e) { /* private mode */ } outline(a[0] === '1'); }); });
-    u.parentNode.parentNode.insertBefore(row, u.parentNode.nextSibling); outline(lined());
   }
   RD.BoardCards = { home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();
