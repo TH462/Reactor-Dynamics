@@ -7939,6 +7939,13 @@
    *
    * HR5 is untouched: this reads coordinates and adds a class. It issues no command, grades
    * nothing, and never consumes the event. */
+  /* ON THE NEW BOARD THE DRAWING ORDERS NOTHING (2026-12-26): a click on a valve opens the tab with its key. So a ring on the
+   * drawing stands down when that KEY is pressed, never when the drawing is; it went steady with nothing done. Everything else: the ring itself. */
+  function cklArtPress(g, target, inside) {
+    var t = g.closest('.pwr-board-stage [data-item]'), B = RD.PwrBoard;
+    if (!t || t.closest('.cc-panel') || !B || !B.stepKeys || !RD.BoardCards || !RD.BoardCards.state().on) return inside;
+    return B.stepKeys(t.getAttribute('data-item')).some(function (k) { return k.contains(target); });
+  }
   function cklNotePress(e) {
     var x = e.clientX, y = e.clientY;
     if (!isFinite(x) || !isFinite(y)) return;
@@ -7946,7 +7953,7 @@
     document.querySelectorAll('.ckl-step-glow').forEach(function (g) {
       var r = g.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      if (x < r.left || x > r.right || y < r.top || y > r.bottom) return;
+      if (!cklArtPress(g, e.target, x >= r.left && x <= r.right && y >= r.top && y <= r.bottom)) return;
       var lab = g.getAttribute('data-ckl-hl');
       if (lab) { if (held) cklHeld[lab] = true; else cklPressed[lab] = true; }
       g.classList.add('ckl-step-done');

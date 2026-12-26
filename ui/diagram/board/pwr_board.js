@@ -1751,11 +1751,13 @@
   }
   /* A valve's outline follows its art, so the OPEN / CLOSE button beside it is ringed on its own: the step says "click the MSIV", and
    * the button is where to click (2026-12-23). On the button's own tile, so the ring keeps the size of CONFIRM? too. */
-  function stepKeyRing(id, kind) {
+  function stepKeys(id) {
     var d = driver(), mates = (d && d.haloWith && d.haloWith()[id]) || [];
-    mates.forEach(function (m) {
-      if (!tiles[m] || !buttonEls[m]) return;
-      tiles[m].classList.toggle('bd-key-press', kind === 'press'); tiles[m].classList.toggle('bd-key-watch', kind === 'watch');
+    return mates.filter(function (m) { return tiles[m] && buttonEls[m]; }).map(function (m) { return tiles[m]; });
+  }
+  function stepKeyRing(id, kind) {
+    stepKeys(id).forEach(function (t) {
+      t.classList.toggle('bd-key-press', kind === 'press'); t.classList.toggle('bd-key-watch', kind === 'watch');
     });
   }
   function setStepOutlines(spec) {
@@ -2294,6 +2296,7 @@
     pointAt: function (names) { return pointAt(names); },
     clearPointers: function () { clearPointers(); },
     // A walkthrough step's standing silhouettes (see setStepOutlines): null clears them.
+    stepKeys: function (id) { return stepKeys(id); },   // the keys that work a drawn valve
     setStepOutlines: function (spec) { return setStepOutlines(spec); },
     stepOutlineState: function () {
       var o = {};
