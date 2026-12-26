@@ -1,4 +1,4 @@
-/* RD.BoardPanels: closing the panels round the diagram of the new desktop board (?board=cards), and the step line.
+/* RD.BoardPanels: closing the panels round the diagram of the new desktop board (ui/board_cards.js), and the step line.
  *
  * Owner, 2026-12-25: "We could also make it obvious you can close the right panel if you want a bigger diagram on a small screen." The side panel, the chart and the alarms each have a Close
  * button; what is closed has a button in the bar under the diagram. This is the only way on the new board: the older board's focus button is hidden there.
@@ -13,7 +13,7 @@
  * a press on that panel's keys. */
 (function () {
   'use strict';
-  var RD = window.RD = window.RD || {}, KEY = 'RD_CARD_PANELS', ON = /[?&]board=cards(?=&|$)/.test(location.search || ''), PARTS = { side: 'Instructor', alarms: 'Alarms', chart: 'Chart' };
+  var RD = window.RD = window.RD || {}, KEY = 'RD_CARD_PANELS', ON = !(RD.BoardChoice && RD.BoardChoice.classic), PARTS = { side: 'Instructor', alarms: 'Alarms', chart: 'Chart' };
   var closed = {}, el = null, seen = {}, applied = '', phone = false, last = null, stacked = window.matchMedia ? matchMedia('(max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10)') : { matches: false };
   function $(i) { return document.getElementById(i); }
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
@@ -21,7 +21,8 @@
   function attr(e, k, v) { if (v == null) { if (e.hasAttribute(k)) e.removeAttribute(k); } else if (e.getAttribute(k) !== v) e.setAttribute(k, v); }
   function load() { try { var o = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; Object.keys(PARTS).forEach(function (k) { closed[k] = o[k] === true; }); closed.w = o.w > 300 && o.w < 901 ? o.w : 0; closed.at = o.at; } catch (e) { closed = {}; } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(closed)); } catch (e) {} }
-  function live() { return ON && !!el && !phone && !stacked.matches; }
+  function main() { return !!(RD.BoardCards && RD.BoardCards.state().on); }   // the Simplified plant has its own board and none of this
+  function live() { return ON && main() && !!el && !phone && !stacked.matches; }
 
   function key(k, words, hint) {
     var b = mk('button', 'btn cp-key'); b.type = 'button'; b.id = 'cpKey-' + k; b.appendChild(mk('b', '', words)); b.setAttribute('data-scanner-hint', hint); return b;
@@ -96,9 +97,9 @@
     ['and makes pressurizer level lie — a voiding primary pushes water UP into the pressurizer, so level rises while the plant is losing inventory. That is the deception at the heart of the Three Mile Island accident.', 'and pushes water up into the pressurizer, so its level rises while the reactor coolant system loses water.'],
     ['so a failed sensor lies on the chart exactly as it lies on the board', 'so the chart and the board show the same reading, also when a sensor has failed']
   ];
-  function words(t) { if (ON && t) WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); }); return t; }
+  function words(t) { if (ON && main() && t) WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); }); return t; }
   function tick(s, k) {
-    if (!ON || !s) return; last = s; if (!el) { if (!document.querySelector('.app.pwr-synoptic')) return; load(); build(); } phone = !!(RD.PhoneView && RD.PhoneView.active());
+    if (!ON || !s) return; last = s; if (!el) { if (!main() || !document.querySelector('.app.pwr-synoptic')) return; load(); build(); } el.app.classList.toggle('cp', main()); phone = !!(RD.PhoneView && RD.PhoneView.active());
     step(s); if (applied !== wanted()) apply(); if (live() && closed.alarms) alarms(s); if (k != null) news(k);
   }
   RD.BoardPanels = { on: ON, words: words, tick: tick, set: set, open: function (k) { if (ON) set(k, false); }, width: width, free: function () { return live() && closed.side && closed.chart; }, forget: function () { if (ON) { closed.w = 0; save(); } }, closed: function () { return { side: !!closed.side, chart: !!closed.chart, alarms: !!closed.alarms }; }, live: live };

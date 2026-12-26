@@ -477,6 +477,9 @@
             <div class="set-row" id="featureRow" hidden data-scanner-hint="Features — which parts of the simulator this build offers. Preview features are playable here but hidden from the public website until they are vetted."
               data-scanner-detail="The same bundle ships everywhere; a release channel decides what it offers. Preview content is finished in the build but not yet played end to end by the author, so the public site shows a coming-soon panel in its place.">
               <span class="k">Features</span><button class="btn" id="featureBtn">Features…</button></div>
+            <!-- classic board: shown once RD.BoardChoice.url (ui/board_choice.js) has an address; tools/make_portable.js takes it out of the single file -->
+            <div class="set-row set-classic" id="classicRow" hidden data-scanner-hint="Use the classic board. Opens the older version of the simulator in a new tab. This plant stays open here."><span class="k"><a id="classicLink" target="_blank" rel="noopener">Use the classic board</a><span class="set-note">Opens the older version. It gets no updates, and saved plants do not carry over.</span></span></div>
+            <!-- /classic board -->
             <div class="g-section-title" style="margin-top:12px">About</div>
             <div class="set-row" data-scanner-hint="About — the disclaimer, the software licence, and what changed in each version. Works offline in the portable build too."
               data-scanner-detail="These open in-app popups packed from the site pages (legal.html, changelog.html). A single-file download has no sibling site pages, so the text ships inside the control room (#259).">
@@ -969,6 +972,7 @@
   <!-- PWR learning board — data-driven synoptic (Claude Design import); mounted by app.js when plant_id === 'pwr' -->
   <script src="chart_math.js"></script>      <!-- RD.ChartMath: the held-axis policy, shared by the chart and the vital tiles (#393) -->
   <script src="highlight_bus.js"></script>   <!-- RD.Highlight: the one highlight bus (#444) -->
+  <script src="board_choice.js"></script>   <!-- RD.BoardChoice: the new board, or ?board=classic for tests -->
   <script src="diagram/board/board_h.js"></script>
   <script src="diagram/board/std_pipe.js"></script>
   <script src="diagram/board/pwr_board_data.js"></script>
@@ -990,14 +994,14 @@
   <script src="diagram/board/components/comp_indicator_panel.js"></script>
   <script src="diagram/board/pwr_board_inspect.js"></script>
   <script src="diagram/board/pwr_board_wiring.js"></script>
-  <script src="diagram/board/pwr_failart.js"></script>   <!-- RD.FailArt: leaks drawn at the hole (?failart=1, off by default) -->
+  <script src="diagram/board/pwr_failart.js"></script>   <!-- RD.FailArt: leaks drawn at the hole -->
   <script src="diagram/board/pwr_board.js"></script>
   <script src="phone_layout.js"></script>   <!-- RD.PhoneLayout: where everything stands on a phone held upright -->
   <script src="phone_view.js"></script>   <!-- RD.PhoneView: the board on a phone held upright -->
   <script src="board_layout.js"></script>   <!-- RD.BoardLayout: where everything stands on the card board -->
   <script src="board_layout_made.js"></script>
-  <script src="board_phone_cards.js"></script>   <!-- RD.BoardPhone: the card board on a phone, ?board=cards -->
-  <script src="board_cards.js"></script>   <!-- RD.BoardCards: a prototype, ?board=cards -->
+  <script src="board_phone_cards.js"></script>   <!-- RD.BoardPhone: the card board on a phone -->
+  <script src="board_cards.js"></script>   <!-- RD.BoardCards: the PWR's board -->
   <script src="board_panels.js"></script>   <!-- RD.BoardPanels: closing the panels of the card board, and the step line -->
   <script src="board_gauges.js"></script>   <!-- RD.BoardGauges: the six gauges of the card board -->
   <script src="diagram/board/pwr_simple_board_data.js"></script>

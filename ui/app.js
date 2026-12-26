@@ -13224,6 +13224,11 @@
     $('settingsOverlay').addEventListener('click', function (e) {
       if (e.target === $('settingsOverlay')) closeModal('settingsOverlay');
     });
+    var old = RD.BoardChoice && RD.BoardChoice.url;   // the frozen older version (ui/board_choice.js)
+    if (old && $('classicRow')) {
+      $('classicLink').href = old; $('classicRow').hidden = false;
+      $('classicLink').addEventListener('click', function () { TEL.command({ action: 'open_classic_board' }); });
+    }
     initFeaturePanel();          // Features — development toggles (#241)
     // Help + quick tour. (The paused veil used to offer the tour too; it was removed
     // 2026-08-11 and Help is now the only route to it.)
@@ -15429,7 +15434,7 @@
   function mountBoard(host, ctx) {
     if (RD.PhoneView) RD.PhoneView.prepare(ctx, activePwrBoard() === RD.PwrBoard);
     CHART_PLOT_FRAC = RD.PhoneView && RD.PhoneView.active() ? 0.74 : 0.86;   // a phone's chart needs a wider name column
-    if (RD.BoardCards) RD.BoardCards.prepare(ctx, activePwrBoard() === RD.PwrBoard);   // ?board=cards only
+    if (RD.BoardCards) RD.BoardCards.prepare(ctx, activePwrBoard() === RD.PwrBoard);
     activePwrBoard().mount(host, ctx);
     if (RD.PhoneView) RD.PhoneView.mounted();
     if (RD.BoardCards) RD.BoardCards.mounted();
@@ -15586,7 +15591,7 @@
      * +39 % and not the +75 % the ratio implies (the timer reschedules AFTER the tick). */
     if (service.configurePacing) service.configurePacing({ stepBudgetMs: 40, warpStepBudgetMs: 70, warp: true });
     service.subscribe(render);
-    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) { render(latest); cklRefreshStepGlow(); if (cklLastWatch && cklState.key) applyCklWatchGlow(cklLastWatch.labels, cklLastWatch.press); } } });   // ?board=cards only; the step's ring goes onto the keys just built
+    if (RD.BoardCards) RD.BoardCards.init({ rebuild: function () { buildPlantDisplay(); if (latest) { render(latest); cklRefreshStepGlow(); if (cklLastWatch && cklState.key) applyCklWatchGlow(cklLastWatch.labels, cklLastWatch.press); } } });   // the step's ring goes onto the keys just built
     if (RD.PhoneView) {
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now

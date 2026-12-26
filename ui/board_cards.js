@@ -1,7 +1,7 @@
-/* RD.BoardCards: a prototype of a calmer desktop board, ?board=cards (owner, 2026-12-24: "a new desktop board with hidden controls for the
+/* RD.BoardCards: the PWR's desktop board since 1.12 (owner, 2026-12-24: "a new desktop board with hidden controls for the
  * less used controls"; 2026-12-25: "The fixed panel design is best."; "all controls should be in the right hand control panel ... SCRAM could always stay at the
  * top"; "there's usually an operator for the primary loop, one for the secondary loop and one for tertiary. The three panels would split the board like that.").
- * Without the parameter nothing here runs.
+ * With ?board=classic (ui/board_choice.js) nothing here runs.
  *
  * ONE PANEL holds every control: SCRAM and the trip state at its top whatever is open, then seven tabs, the seventh with the keys an accident needs ("We could have tabs for the six panels at the top of the
  * control panel as well as letting the player click on the diagram."), then the controls of the chosen one. A tab, or a click on a part or pipe, opens it; the
@@ -19,7 +19,7 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}, NS = 'http://www.w3.org/2000/svg';
-  var which = /[?&]board=cards(?=&|$)/.test(location.search || '');
+  var which = !(RD.BoardChoice && RD.BoardChoice.classic);
   var LAY = null;   // where everything stands: ui/board_layout.js
   var Q = location.search || '', LEFT = /[?&]panel=left\b/.test(Q), PIN = !/[?&]pin=0\b/.test(Q);
   var small = false, PANEL, BOUNDS, GW, GW0, GH, TOP;

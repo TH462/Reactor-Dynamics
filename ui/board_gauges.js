@@ -1,4 +1,4 @@
-/* RD.BoardGauges: the six gauges at the top of the new desktop board (?board=cards), and, at a small size, the row of six for the phone.
+/* RD.BoardGauges: the six gauges at the top of the new desktop board (ui/board_cards.js), and, at a small size, the row of six for the phone.
  *
  * Owner, 2026-12-25: "My reasoning for the bar at the bottom is so the player who is unfamiliar with nuc plants knows when they are in the correct parameters and if they
  * are going out of them or getting close to a trip."; "They grey sections are acceptable but not optimal. Green is optimal. Yellow is when you get alerts and red area is a
@@ -7,7 +7,7 @@
  * THE RULE OF THE ZONES: bright green best, dull green acceptable, yellow from where an alarm comes, red from where a trip comes. The alarms and trips are the running
  * plant's own tables, read with every snapshot (limits()); none is typed here. Two critical alarms that are no trip are red as well: RED below.
  *
- * It stands in for the Indicator Panel, with the same build / update / reset, only while the new board is on; without ?board=cards nothing here draws anything.
+ * It stands in for the Indicator Panel, with the same build / update / reset, only while the new board is on; with ?board=classic nothing here draws anything.
  * Bar, bands, number, word, marker and dot all come from ONE list of zones and ONE held zone, so they cannot say two things. */
 (function () {
   'use strict';
@@ -374,7 +374,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
   /* ---- in place of today's tile, on the new board only ---- */
   function on() { var c = RD.BoardCards; return !!(c && c.state && c.state().on); }
   var old = RD.BoardComps && RD.BoardComps['Indicator Panel'], made = {}, D = RD.PwrBoardDriver;
-  if (old && /[?&]board=cards(?=&|$)/.test(location.search || '')) {
+  if (old && !(RD.BoardChoice && RD.BoardChoice.classic)) {
     RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, { size: RD.BoardPhone && RD.BoardPhone.active() ? 'phone' : null, from: made[cfg.id] && made[cfg.id].memory() }) : old.build(cfg, env); } };
     var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) p.snap = s; return p; };
   }

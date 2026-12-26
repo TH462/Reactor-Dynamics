@@ -1,4 +1,4 @@
-/* The card board (?board=cards): ui/board_cards.js. Every rule is under .cc, a class only that file sets.
+/* The card board : ui/board_cards.js. Every rule is under .cc, a class only that file sets.
  * Sizes are the diagram's own pixels: --fs is 11 px on screen or more at the scale each window draws it. */
 .cc { --cc-font: ui-sans-serif, "Segoe UI", system-ui, sans-serif; --fs: 12.8px; --fv: 15px; --ft: 14.5px; --lh: 17px; --key: 27px; --tint: #8aa0b2; }
 .cc.cc-small { --fs: 19.4px; --fv: 19.6px; --ft: 19.4px; --lh: 20px; --key: 31px; }

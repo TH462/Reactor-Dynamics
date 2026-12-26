@@ -1,4 +1,4 @@
-/* RD.BoardLayout: where everything stands on the card board (?board=cards), in one place: parts, pipes, the building, the names, the cards.
+/* RD.BoardLayout: where everything stands on the card board (ui/board_cards.js), in one place: parts, pipes, the building, the names, the cards.
  * Owner, 2026-12-25: "You could try adjusting the diagrams themselves like mirroring the PORV and relief valve to the left side and moving the SG
  * closer to it ... Try a bunch until you find the optimal arrangement that works with the controls and indications."
  * &arr=a|b|c picks one of three; without it the board draws PICK. The outlines and the places of the readings are worked out from this

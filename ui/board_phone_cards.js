@@ -1,4 +1,4 @@
-/* RD.BoardPhone: the card board (?board=cards) on a phone (owner, 2026-12-25: "We should try to make the phone version work similarly to the new desktop version so the design
+/* RD.BoardPhone: the card board (ui/board_cards.js) on a phone (owner, 2026-12-25: "We should try to make the phone version work similarly to the new desktop version so the design
  * language is familiar"; "We could just accept the diagram will be small on the phone."; "what if we compress some of the components closer together?").
  *
  * The board is ui/board_cards.js as on the desktop: its tabs, panel contents, names, colours, outlines, dimming and leaks are used, none is repeated here. This file has only what a
@@ -8,7 +8,7 @@
  * Top: play, clock, speed, SCRAM, menu; six gauges; the plant, always whole; the walkthrough's line; the open tab's controls (they scroll if they must); the tabs. */
 (function () {
   'use strict';
-  var RD = window.RD = window.RD || {}, Q = location.search || '', asked = /[?&]board=cards(?=&|$)/.test(Q);
+  var RD = window.RD = window.RD || {}, Q = location.search || '', asked = !(RD.BoardChoice && RD.BoardChoice.classic);
   var PINLINE = !/[?&]pin=0\b/.test(Q);   // rods and load on a line of their own, in sight over every tab
   var on = false, geo = null, A = null, el = {}, sheet = null, LAY = null, hold = null, actT = null, tabOpen = false;
   var ROW = { top: 50, gauges: 84, pin: 74, strip: 60, tabs: 88 }, SHORT = 740;   // under this height an open tab puts the step line beside the plant, as every card does

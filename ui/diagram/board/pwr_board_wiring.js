@@ -386,9 +386,8 @@
   }
   /* THE DRAWING IS A TRUE CUTAWAY OF THE PLANT (owner, 2026-12-25, RULINGS.md; amends #943): water levels, colors, steam, valve and
    * rotor positions and moving dashes are true_state. Every figure, word, lamp, tile, bar, alarm and key reads IN(s) and may be
-   * wrong (Hard Rule 1). ONE SWITCH: cutaway() is true with ?failart=1 (and on the preview ?board=cards) only, because 1.12 ships the old drawing. To make it the
-   * default (1.13 or later) return true there, and turn the #943 rows of run_pwr2_board.js, the PORV text of pwr_board_inspect.js and
-   * Manuals ch2 2.4.10 with it. The leak effects of pwr_failart.js have their own switch, ON.
+   * wrong (Hard Rule 1). ONE SWITCH: cutaway() is false only with ?board=classic (ui/board_choice.js), the 1.12.0-rc3 drawing
+   * kept for tests until the release.
    *
    * DR(s) answers by the INSTRUMENT'S OWN NAME, so a drawing reads DR(s).pzr_level where a gauge reads IN(s).pzr_level. Each name
    * maps to the field its transmitter watches. A field that is absent (an old save, another plant) or not a finite number leaves the
@@ -411,7 +410,7 @@
     afw_block_open: function (t) { return typeof t.afw_blocked === 'boolean' ? !t.afw_blocked : null; },
     accumulator_flow: 'accumulator_flow_normalized', accumulators_discharging: 'accumulators_discharging'
   };
-  function cutaway() { return !!(RD.FailArt && RD.FailArt.on); }
+  function cutaway() { return !(RD.BoardChoice && RD.BoardChoice.classic); }
   var _drawn = { snap: null, out: null };
   function DR(s) {
     var i = IN(s), t = s && s.true_state;
@@ -1771,7 +1770,7 @@
     // PORV position light — the COMMANDED state, not the disc. This is the TMI-2 lie: it
     // reads CLOSED while a stuck valve keeps venting, and the tailpipe temperature below is
     // the direct tell. The DRAWING beside it is a cutaway and shows the real disc and flow (owner, 2026-12-25, amending #943's
-    // "943 yes"; behind ?failart=1 for now, see DR). This WORD stays on the command: TMI-2 in 1979 had no disc-position or
+    // "943 yes"; see DR). This WORD stays on the command: TMI-2 in 1979 had no disc-position or
     // flow indication on the relief line (post-TMI plants do: NUREG-0737 II.D.3; DESIGN_COMPANION 8.44).
     // The code safeties' status word, the PORV word's style: OPEN yellow, SHUT the authored green (see safetyLifting).
     bdSafetyStatus: function (s) { var o = safetyLifting(s); return { text: o ? 'OPEN' : 'SHUT', color: o ? BD_WARN : BD_OK }; },

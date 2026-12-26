@@ -1,4 +1,4 @@
-/* pwr_failart.js — RD.FailArt: a hole in the plant, drawn where the plant has it (preview, `?failart=1`, default off; on with the card board, `?board=cards`).
+/* pwr_failart.js — RD.FailArt: a hole in the plant, drawn where the plant has it (on everywhere but on the ?board=classic board).
  *
  * Owner, 2026-12-25: "Can we add animations for failures. Eg, leaking primary loop, leaking u tube, etc?  They should be in
  * their proper location and scale with severity."
@@ -39,7 +39,7 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {};
-  var ON = /[?&](failart=1|board=cards)(&|$)/.test((window.location && window.location.search) || '');
+  var ON = !(RD.BoardChoice && RD.BoardChoice.classic);
   var KGS = 60 * 264.172 / 1000 / 450000;   // true_state.leak_flow's unit, per kg/s (pwr2_true_state FRAC_PER_KGS)
   var FLOOR = 0.12, STEP = 0.02;            // spec.floor: more where the art is small or crowded; a change of size under 2 % of full is noise
   var STEAM = '#e8eff3';

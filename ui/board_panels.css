@@ -1,5 +1,6 @@
 /* RD.BoardPanels (board_panels.js): Close buttons, the bar under the diagram and the step line. The new desktop board only: every rule hangs on .cp */
 .app.cp #demoBtn { display: none; }
+.app:not(.cp) :is(.cp-close, .cp-keys, .cp-step) { display: none; }   /* another plant's board */
 .cp-close, .cp .cp-close { flex: 0 0 auto; white-space: nowrap; font-size: 12px; padding: 3px 8px; color: var(--text); border: 1px solid var(--border); background: var(--bg-elevated); }
 .cp .tabbar > .cp-close { flex: 0 0 auto; margin: 3px 4px 3px auto; }
 .cp .chart-ctl > .cp-close, .cp .alarm-head > .cp-close { margin-left: 4px; }

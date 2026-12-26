@@ -51,10 +51,10 @@
   var RUN = 'ch5_running';
   var TMI = 'ch7_three_mile_island';
 
-  // The drawing is the plant itself with ?failart=1 or ?board=cards (pwr_board_wiring cutaway(), the default with 1.13 or later): these lines go with it.
+  // The drawing is the plant itself except with ?board=classic (pwr_board_wiring cutaway()): these lines go with it.
   /* the card board: every control is in the panel, a click on a valve in the diagram only opens its tab */
-  var CARDS = /[?&]board=cards(&|$)/.test((typeof window !== 'undefined' && window.location && window.location.search) || ''), TABBED = 'A click on the valve in the diagram shows this button. It does not move the valve. ';
-  var CUTAWAY = /[?&](failart=1|board=cards)(&|$)/.test((typeof window !== 'undefined' && window.location && window.location.search) || '');
+  var CARDS = !(RD.BoardChoice && RD.BoardChoice.classic), TABBED = 'A click on the valve in the diagram shows this button. It does not move the valve. ';
+  var CUTAWAY = CARDS;
 
   /* the new board says what the level shows and why it moves; it makes no theme of a gauge that misleads (owner, 2026-12-25) */
   var STEAM = 'When steam forms in the hot leg, as in a loss-of-coolant accident (LOCA), the steam pushes water into the pressurizer. Its level then rises while the system loses water. Read it together with the subcooling margin. ';

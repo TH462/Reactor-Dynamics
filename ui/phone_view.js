@@ -177,7 +177,7 @@
   function cp(o) { return JSON.parse(JSON.stringify(o)); }
 
   function wanted() {
-    if (RD.BoardPhone && RD.BoardPhone.asked) return false;   // ?board=cards has its own page for a phone
+    if (RD.BoardPhone && RD.BoardPhone.asked) return false;   // the new board has its own page for a phone; this one is the classic board's
     if (!hook || !hook.isPwr() || hook.guided() || !window.matchMedia) return false;
     if (!window.matchMedia('(max-width: 700px)').matches) return false;
     if (window.matchMedia('(orientation: portrait)').matches) return true;
