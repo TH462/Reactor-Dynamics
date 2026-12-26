@@ -79,9 +79,9 @@
       h('path', { d: 'M215,207 L329,207 L332,219 L212,219 Z', fill: 'url(#' + ids.water + ')', stroke: EDGE, strokeWidth: 1 }),
       h('line', { x1: 216, x2: 328, y1: 208.5, y2: 208.5, stroke: '#cfeaff', strokeWidth: 1.8, opacity: 0.7 }),
       // nozzle to the spray header
-      h('rect', { x: 239, y: 96, width: 11, height: 10, fill: '#6c8292', stroke: EDGE, strokeWidth: 1.2 }),
+      h('rect', { x: 241, y: 96, width: 9, height: 10, fill: '#6c8292', stroke: EDGE, strokeWidth: 1.2 }),
       h('circle', { cx: 238, cy: 101, r: 0.75, fill: 'none', 'data-port': 'hot-in', 'data-fluid': 'hotWater', 'data-dir': 'left', 'data-size': 'small', 'data-out': '0' }),
-      h('circle', { cx: 208, cy: 207, r: 0.75, fill: 'none', 'data-port': 'cold-out', 'data-fluid': 'coldWater', 'data-dir': 'left', 'data-size': 'small', 'data-out': '1' }));
+      h('circle', { cx: 206.5, cy: 214, r: 0.75, fill: 'none', 'data-port': 'cold-out', 'data-fluid': 'coldWater', 'data-dir': 'left', 'data-size': 'small', 'data-out': '1' }));
 
     // ---- update ----
     var last = {};

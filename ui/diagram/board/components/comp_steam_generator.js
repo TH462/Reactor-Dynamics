@@ -388,6 +388,7 @@
       brEls.push(h('text', Object.assign({ x: brx + 12, y: (brY0 + brY100) / 2 + 6 }, brTxt), 'NR'));
     }
 
+    var PLATE = Array.isArray(cfg.readingPlate) ? cfg.readingPlate : [142, 73, 141, 81];   // a board that sets its readings elsewhere hands the place over
     // ---- root svg (tight, controls-hidden viewBox crop) ----
     var svg = h('svg', {
       viewBox: '69 20 244 535', preserveAspectRatio: 'xMidYMid meet',
@@ -429,7 +430,7 @@
        * green water with the line through them cannot be read. Always drawn, so nothing pops in with the level,
        * wide enough for the pressure reading's HI flag and tall enough for CI's Linux font (its digits end at 150.4; run 51321022209). Half clear, so the level shows through it (owner, 2026-12-22); the digits
        * carry a dark edge of their own (pwr_board.css). */
-      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: 142, y: 73, width: 141, height: 81, rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
+      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: PLATE[0], y: PLATE[1], width: PLATE[2], height: PLATE[3], rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
       h('circle', { cx: FW[0], cy: FW[1], r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
       h('circle', { cx: ST[0], cy: ST[1], r: 0.75, fill: 'none', 'data-port': 'steam-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '1' }),
       h('circle', { cx: HOT[0], cy: HOT[1], r: 0.75, fill: 'none', 'data-port': 'hot-in', 'data-fluid': 'hotLeg', 'data-dir': 'left', 'data-size': 'large', 'data-out': '0' }),

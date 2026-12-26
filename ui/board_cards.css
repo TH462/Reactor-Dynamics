@@ -11,7 +11,7 @@
 .cc-ring, .cc-ctmt circle { fill: none; stroke: #94a3b0; stroke-width: 1.3; opacity: .5; } .cc-ctmt g path { fill: #94a3b0; opacity: .5; } .cc-drops { fill: none; stroke: #8fb6d6; stroke-width: 1.8; stroke-dasharray: 6 12; opacity: .5; display: none; } .cc-spraying .cc-drops { display: inline; } .cc-spraying .cc-ring, .cc-safety circle, .cc-safety g path { opacity: .9; }
 .cc-sump { fill: #4d7fae; opacity: .45; }
 .cc .cc-sg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; } .cc-half { fill: none; stroke: var(--tint); stroke-width: 1.6; opacity: .5; } .cc-half.cc-near { opacity: 1; stroke-width: 2.4; } .cc-half.cc-open { opacity: 1; stroke-width: 3.6; }
-.cc-half.cc-quiet:not(.cc-near):not(.cc-open) { opacity: 0; }   /* round the reactor only when it is in hand */
+.cc-half.cc-quiet:not(.cc-near):not(.cc-open) { opacity: 0; }   /* round the reactor and on the steam generator only when that system is in hand */
 .cc-bldg { fill: #18212a; }
 /* what is not in hand steps back: the drawing more than the text (at least 4.5:1, test/verify_card_leaks_ui.js) */
 .cc .bd-tile, .cc .cc-rv, .cc [data-pipe], .cc .cc-tag, .cc .cc-leads g, .cc .cc-tank, .cc .cc-ctmt, .cc .cc-shade { transition: opacity .16s linear; }
@@ -30,9 +30,11 @@
 /* trouble in a system: its tab in the board's yellow or red, open or not */
 .cc .cc-tab.cc-is-y { background: #4a3a10; border-color: #ffd166; color: #ffd166; } .cc .cc-tab.cc-is-r { background: #531a10; border-color: #ff6a4d; color: #ffb3a1; } .cc .cc-tab.cc-is-y.cc-open, .cc .cc-tab.cc-is-y.cc-sel { background: #ffd166; color: #0a1017; } .cc .cc-tab.cc-is-r.cc-open, .cc .cc-tab.cc-is-r.cc-sel { background: #ff6a4d; color: #0a1017; }
 /* readings on the diagram: plain type, no box; the line ends on what is measured */
-.cc .cc-tag { position: absolute; z-index: 4; display: flex; flex-direction: column; white-space: nowrap; cursor: pointer; border-radius: 3px; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; } .cc .cc-tag.cc-line1 { flex-direction: row; gap: 6px; } .cc .cc-tag.cc-r { align-items: flex-end; }
+.cc .cc-tag { position: absolute; z-index: 4; display: flex; flex-direction: column; white-space: nowrap; cursor: pointer; border-radius: 3px; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; --tl: 17px; padding: 0 2px; margin: 0 -2px; line-height: var(--tl); }
+/* each line of a reading is one height, so that the box lit round it is the one its place was measured with (test/verify_card_drawing_ui.js) */
+.cc .cc-tag > * { height: var(--tl); line-height: var(--tl); } .cc .cc-tag .cc-n, .cc .cc-tag .cc-u { line-height: var(--tl); } .cc.cc-small .cc-tag { padding: 0 1px; margin: 0 -1px; } .cc.cc-small .cc-tag .cc-u { margin-left: 1px; } .cc .cc-tag > * { position: relative; top: -1px; } .cc.cc-small .cc-tag > * { top: -2px; } .cc .cc-tag.cc-line1 { flex-direction: row; gap: 6px; align-items: baseline; height: var(--tl); } .cc .cc-tag.cc-r { align-items: flex-end; }
 .cc .cc-copy { font: 600 var(--fv)/var(--lh) var(--cc-font); color: #e6eef4; white-space: nowrap; font-variant-numeric: tabular-nums; } .cc .cc-n { font-weight: 600; } .cc .cc-u { font: 500 var(--fs)/var(--lh) var(--cc-font); font-style: normal; opacity: .85; margin-left: 3px; } .cc .cc-u:empty { display: none; }
-.cc .cc-lit { outline: 2px solid #e6eef4; outline-offset: 2px; border-radius: 3px; } .cc .cc-tag.cc-guide { outline: 2px solid #4fe3ff; outline-offset: 3px; }
+.cc .cc-lit { outline: 2px solid #e6eef4; outline-offset: 2px; border-radius: 3px; } .cc .cc-tag.cc-lit, .cc .cc-tag:focus-visible { outline-offset: 0; } .cc .cc-tag.cc-guide { outline: 2px solid #4fe3ff; outline-offset: 0; }
 .cc .cc-leads { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 3; } .cc-leads polyline { fill: none; stroke: #b9c8d4; stroke-width: 1.2; opacity: .75; } .cc-leads circle { fill: #e4edf4; stroke: #05090d; } .cc-leads .cc-lit polyline { stroke-width: 2.4; opacity: 1; } .cc-small .cc-leads polyline { stroke-width: 1.8; }
 /* rows of controls: the board's own tiles, out of their fixed places */
 .cc .cc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--lh); } .cc .cc-row > .cc-cells { display: flex; gap: 6px; flex: 1; min-width: 0; align-items: center; }

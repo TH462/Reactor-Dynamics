@@ -51,10 +51,11 @@
     T.vessel = function (x, y, w, hh, e) {
       return 'M' + x + ',' + (y + e) + ' A' + w / 2 + ' ' + e + ' 0 0 1 ' + (x + w) + ',' + (y + e) + ' V' + (y + hh - e) + ' A' + w / 2 + ' ' + e + ' 0 0 1 ' + x + ',' + (y + hh - e) + ' Z';
     };
-    // a run of pipe inside the drawing, from the board pipe's end inward; `id` its port
-    T.run = function (id, pts, d) {
-      var g = K.pipe({ points: pts, d: d, fluid: { phase: 'water', temp: 40 }, phaseX: cfg.left || 0, phaseY: cfg.top || 0 });
-      (legs[id] = legs[id] || []).push({ pts: pts, bore: g.childNodes[1], flow: g.childNodes[2], gap: 0 });
+    // a run of pipe inside the drawing, from the board pipe's end inward, its corners bent as the board's; `id` its port, `gap` how far along the water has come where it starts
+    T.run = function (id, pts, d, gap) {
+      pts = K.bend(pts, d, 1);
+      var g = K.pipe({ points: pts, d: d, fluid: { phase: 'water', temp: 40 }, mirror: !!cfg.turned, phaseX: cfg.left || 0, phaseY: cfg.top || 0 });
+      (legs[id] = legs[id] || []).push({ pts: pts, bore: g.childNodes[1], flow: g.childNodes[2], gap: gap || 0 });
       return g;
     };
     T.flange = function (x, y, d, level) { return K.flange({ x: x, y: y, angle: level ? 0 : 90, d: d, over: 2.6, t: 3 }); };
@@ -79,9 +80,10 @@
     if (/ted2hiw/.test(cfg.ports[0].id)) { var q = IN; IN = OUT; OUT = q; }
     var pin = '~ptmrqteexd9e', pout = '~ptmrqted2hiw';
     // the header in along the top, the header out along the bottom and up to the feed pump
-    kids.push(T.run(pin, [[IN, 0], [IN, 6], [xs[0], 6], [xs[0], top + 3]], 5));
-    if (Math.abs(xs[1] - IN) > 1) kids.push(T.run(pin, [[IN, 6], [xs[1], 6], [xs[1], top + 3]], 5));
-    kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 5), T.run(pout, [[xs[0], 51.5], [xs[0], bot - 3]], 5));
+    if (Math.abs(xs[1] - IN) > 1) {   // a header over both beds, the pipe joined to it from above, bore to bore
+      var riser = T.run(pin, [[IN, 0], [IN, 3.6]], 5); xs.forEach(function (x) { kids.push(T.run(pin, [[IN, 6], [x, 6], [x, top + 3]], 5, 6)); }); kids.push(riser);
+    } else kids.push(T.run(pin, [[IN, 0], [IN, top + 3]], 5), T.run(pin, [[IN - 2.4, 6], [xs[0], 6], [xs[0], top + 3]], 5, 8.4));
+    kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 5), T.run(pout, [[xs[0], 49.1], [xs[0], bot - 3]], 5, 51.5 + Math.abs(xs[0] - OUT)));
     xs.forEach(function (x) {
       var o = T.vessel(x - w / 2, top, w, bot - top, 8), inner = T.vessel(x - w / 2 + 3, top + 3, w - 6, bot - top - 6, 6), beads = [], i;
       // one stroke of round dots a colour, not 26 circles: the lines beside them move, so the bed is drawn again in every paint
@@ -102,7 +104,7 @@
   RD.BoardComps['AFW Pumps'] = { build: function (cfg, env) {
     var T = shop(cfg, env), h = T.h, id = '~ptmrqtdx1sos', x0 = cfg.ports[0].off, cy = 30, R = 9, kids = [], wheels = [];
     var set = [{ x: x0 + 5, m: 1 }, { x: x0 + 29, m: -1 }];   // shaft centres; the outlet leaves each casing on its left (m 1) or right
-    kids.push(T.run(id, [[x0, 0], [x0, cy]], 4), T.run(id, [[x0, 9], [set[1].x + 5, 9], [set[1].x + 5, cy]], 4));
+    kids.push(T.run(id, [[x0, 0], [x0, cy]], 4), T.run(id, [[x0 + 1.9, 9], [set[1].x + 5, 9], [set[1].x + 5, cy]], 4, 10.9));
     var X = x0 - 26; function on(kid) { return h('g', { transform: 'translate(' + X + ' 0)' }, kid); }
     kids.push(on([T.box(0, 43, 40, 4, PLATE, 0.8), T.box(48, 43, 40, 4, PLATE, 0.8)]));   // each set on its own base
     // the motor: finned frame, end bells, terminal box, feet
@@ -138,6 +140,11 @@
 
   RD.BoardComps['Refueling Water Tank'] = { build: function (cfg, env) {
     var T = shop(cfg, env), h = T.h, up = cfg.ports[0].id === 'ptms3x17rrim' ? cfg.ports[0] : cfg.ports[1], side = up === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0], y = side.off, X = 82, w = 73, H = cfg.bare ? T.H : 130; T.face = w;   // bare (the phone): as tall as its box
+    if (cfg.sides) {   // both suction lines leave the tank's side, each at its own nozzle, straight to its pump (the card board)
+      w = T.W;
+      return T.done([T.path('M0,15 Q' + w / 2 + ',1 ' + w + ',15 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 3.5, 8, 4.5, PLATE, 1), T.box(0, 15, w, T.H - 19, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
+        T.box(-1, 14, w + 2, 3, STEEL, 0.6), T.box(-3, T.H - 4.5, w + 6, 4.5, PLATE, 0.8), T.K.flange({ x: w, y: up.off, angle: 0, d: 4 }), T.K.flange({ x: w, y: side.off, angle: 0, d: 4 })], [T.title(6, 28, 11, '0.04em')]);
+    }
     var kids = [T.run('~' + side.id, [[T.W, y], [X, y]], 4), T.run('~' + up.id, [[up.off, 0], [up.off, y], [X, y], [X, H - 11], [w - 1, H - 11]], 4),
       T.path('M0,24 Q' + w / 2 + ',10 ' + w + ',24 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 12.5, 8, 4.5, PLATE, 1),
       T.box(0, 24, w, H - 28, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
@@ -162,7 +169,7 @@
       T.box(x + 3, 50, 4, 18, DARK), T.box(x + w - 7, 50, 4, 18, DARK),
       T.path(T.vessel(x, top, w, bot - top, 12), T.round(x, x + w), { stroke: HI, strokeWidth: 1 }), T.path(inner, '#3d4b56'),
       h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, water, line),
-      T.box(m - 3, top - 2.5, 6, 4, STEEL, 0.8), T.flange(m, bot + 1, 4), T.flange(P.off, 0, 4), T.box(x - 9, 40, 9, 3, STEEL), T.panel(0, 19, x - 8, T.H - 19)];
+      T.box(m - 3, top - 2.5, 6, 4, STEEL, 0.8), T.flange(m, bot + 1, 4), T.flange(P.off, 0, 4), cfg.bare ? null : T.box(x - 9, 40, 9, 3, STEEL) /* what holds the reading panel */, T.panel(0, 19, x - 8, T.H - 19)];
     T.face = x - 8;
     var key = null, col = null;
     return T.done(kids, [T.title(8, 22)], function (p) {

@@ -15,7 +15,7 @@
     reactorVessel: [180, 355, { hot: [160, 161], cold: [160, 201] }], steamGenerator: [149, 324, { 'fw-in': [154, 150], 'steam-out': [86, 0], 'hot-in': [24, 290], 'cold-out': [111, 323] }],
     pressurizer: [108, 231, { 'spray-in': [17, 102], surge: [50, 309], 'pressure-tap': [36.6, 84], safety: [65, 84] }], turbineGenerator: [165, 90, { 'steam-in': [-2, 27], 'exhaust-out': [84, 66] }],
     condenser: [168, 107, { 'steam-in': [148, 9], 'bypass-in': [8, 31], 'cw-return': [160, 36], 'cw-supply': [160, 59], 'condensate-out': [122, 98] }],
-    coolingTower: [90, 145, { 'hot-in': [25, 56], 'cold-out': [7, 118] }], porv: [30, 65, { 'in': [-16, 35], out: [-3, 49] }], bdSafetyValve: [18, 40, { 'in': [11, 39], out: [19, 31] }],
+    coolingTower: [90, 145, { 'hot-in': [25, 56], 'cold-out': [6, 122.6] }], porv: [30, 65, { 'in': [-16, 35], out: [-3, 49] }], bdSafetyValve: [18, 40, { 'in': [11, 39], out: [19, 31] }],
     imrsi2svtgn: [50, 35, { 'in': [9, 0], safety: [0, 9] }], imsgu6qi776: [40, 36, { 'in': [24, 36] }]
   };
   var RCP = 'imrobpq4a70', FEED = 'imrobph7xrq', COND = 'imrqvzbd9hd', SI = 'imrobnzlha1', CHG = 'imrqp87ueqb', MSIV = 'imrpp99kx2y', GOV = 'imrr45syy4v', DUMP = 'imrprmm4u5q', ADV = 'imsgu6qi776',
@@ -203,7 +203,7 @@
     var pzr = { name: 'pressurizer', title: 'Pressurizer', ctl: 190, box: [bx, by, tk.x + tk.w + 12 - bx, hot + 3 - by],
       keep: ['pressurizer', 'porv', BLOCK, 'bdSafetyValve', TANK, 'pms2kupl3b2', 'pms3ytzwwqw', 'pms3tcop5ni', 'pms3tda86bw', 'pms3tdwi5n9', 'pmSafetyDisch'], reads: [
         { id: 'block', name: 'Block valve', side: 'l', at: [BLOCK, 0.2, 0.5] }, { id: 'imsgt6qmdgx', name: 'Spray', side: 'l', at: ['pressurizer'], v: [93, 134] },
-        { id: 'pressure', gauge: 'g_press', name: 'Pressure', side: 'l', at: ['pressurizer'], v: [84, 205] }, { id: 'level', gauge: 'g_pzr', name: 'Level', side: 'l', at: ['pressurizer'], v: [57, 278], role: 'pzr-normal' }, { id: 'ims5gprvl7n', name: 'Heaters', side: 'l', at: ['pressurizer'], v: [64, 486] },
+        { id: 'pressure', gauge: 'g_press', name: 'Pressure', side: 'l', at: ['pressurizer'], v: [84, 205] }, { id: 'level', gauge: 'g_pzr', name: 'Level', side: 'l', at: ['pressurizer'], v: [57, 278], role: 'pzr-normal' }, { id: 'ims5gprvl7n', name: 'Heaters', side: 'l', at: ['pressurizer'], v: [62, 486] },
         { id: 'ims2jf7fv7m', name: 'Relief valve', how: 'plain', side: 'r', at: ['porv', 0.8, 0.55] }, { id: 'imrsgch20pv', name: 'Tailpipe', side: 'r', at: ['porv', -0.1, 0.9] }, { id: 'bdPrtPress', name: 'Relief tank', side: 'r', at: [TANK, 0.86, 0.5] },
         { id: 'bdSafetyStatus', name: 'Safety valves', how: 'plain', side: 'r', at: ['bdSafetyValve', 0.62, 0.3], under: [TANK, 'pressurizer'] }, { id: 'ims5gq44zgr', name: 'Temperature', side: 'r', at: ['pressurizer'], v: [138, 385] }] };
     var sgs = { name: 'sg', title: 'Steam generator', ctl: 136, box: [sx, sg.y - 40, W - sx, sg.h + 52],
