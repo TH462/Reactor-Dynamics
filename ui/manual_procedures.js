@@ -3727,7 +3727,7 @@
             { p: 'mwe_output', op: '>=', v: 97.5,
               overtaken: { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 95 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'GOVERNOR is at 100 % and OUTPUT is short of 98 MW: the water is too cool. Step 5 warms it' }, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'OUTPUT 98 MW', wait_speed: 60,
               note: 'If LOAD changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'OUTPUT 98 MW' },
-            { p: 'tavg_tref_dev_c', op: '~', v: 2.5, tol: 1.4166, hold_s: 15, overtaken: RP_TOP_COLD(1.083), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF +2.0 to +7.0 °F', wait_speed: 60, label: 'ΔREF between +2.0 and +7.0 °F' }
+            { p: 'tavg_tref_dev_c', op: '~', v: 2.5, tol: 1.4166, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(1.083), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF +2.0 to +7.0 °F', wait_speed: 60, label: 'ΔREF between +2.0 and +7.0 °F' }
           ]),
           press_expected: true, hl: ['Load Rate', 'Load Setpoint', 'Boron Target', 'Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },
         { text: 'Let the plant settle at 100 MW.',
@@ -3757,7 +3757,7 @@
           press_expected: true, hl: ['Rod Speed — Slow', 'Insert', 'Withdraw'], hl_watch: ['Reactor Power', 'Generator Output', 'Tavg', 'ΔREF'] }
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
-      outcome: 'The plant is at full power: OUTPUT 100 MW. Xenon, a gas that absorbs neutrons, now builds up and cools the water. Next: Hold Full Power shows how to keep it warm, on this same plant.',
+      outcome: 'The plant is at full power: OUTPUT 100 MW. Xenon, a gas that absorbs neutrons, now builds up and cools the water. The next part goes on with this same plant.',
     },
     {
       /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.
@@ -3856,7 +3856,7 @@
           hl: ['Boron Target', 'Rod Speed — Slow', 'Insert', 'Withdraw'], hl_watch: ['Tavg', 'Boron Status'] },
         { text: 'Lower the boron once more.',
           do: [HP_DOSE([0], 20), ROD_SLOW_FIX([1, 2, 3]), HP_KEEP([1, 2, 3], ' until BORON STATUS reads HOLD and the water has cooled to 580 °F or less.')].concat(HP_RULES([1, 2, 3]), [
-               { t: 'The rods read 610 or more, so do not withdraw. Lower the BORON target by 20 ppm, once.', rows: [1, 2, 3], fix: true, when: [{ p: 'tavg_c', op: '<', v: 301.389 }, { p: 'control_bank_steps', op: '>=', v: 610 }, { p: 'boron_status_hold', op: '>', v: 0 }] },
+               { t: 'The rods read 610 or more, so do not withdraw. Lower the BORON target by 20 ppm, once.', line: 'The rods read 610 or more. Lower the BORON target by 20 ppm, once.', rows: [1, 2, 3], fix: true, when: [{ p: 'tavg_c', op: '<', v: 301.389 }, { p: 'control_bank_steps', op: '>=', v: 610 }, { p: 'boron_status_hold', op: '>', v: 0 }] },
                HP_GAP([0, 1, 2, 3], 20)]),
         why: 'Xenon stops building up when it is removed as fast as it is made. One plant-day after you reach full power, it is nine tenths of the way there. Until then the job stays the same: boron for changes over hours, rods for changes over minutes.',
           aim: 'OUTPUT stays the same all the way: with less boron, the plant makes the same power with more xenon in it.',

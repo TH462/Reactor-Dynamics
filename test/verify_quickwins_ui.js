@@ -1088,6 +1088,8 @@ function ck(name, ok, detail) {
     var st = RD.__dev.service().instructor.checklist.proc.steps[1];
     var e = st.accs[st.accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; })];
     e.v = 99; e.overtaken.v = -99;
+    /* the rows before it are on the board (they must be true now) */
+    [{ action: 'rod_speed', speed: 'slow' }, { action: 'set_load_rate', mwe_per_min: 2 }, { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }].forEach(function (c) { RD.__dev.service().handleCommand(c); });
   });
   await qwJump(QO.page, 1);
   /* the rows before it ticked, as they are when a player reaches it: a short step draws four ticks at most, the open ones first (2026-12-24) */
