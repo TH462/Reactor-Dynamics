@@ -43,6 +43,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f. On the card board and the phone it stands on the plant, at the free place nearest the button. Gate: `verify_first_play_ui`.
 - **Background text under More is shorter: three sentences in most steps, never more than five** (#815). 42 texts rewritten; no number changed. Gate: `run_style`, five at most.
+- **Walkthrough steps say again what the short form had left out** (owner, 2026-12-26). Startup Part 2 step 12 says on its face that the wait takes about 20 plant-minutes, that REACTOR POWER reads 0.0 % for more than half of it, and that this is normal. SR, IR and PR are spelled out beside their buttons, RATE names its card, and the
+  STEAM DUMP steps say where the status word is. Under More: why the steam dump's AUTO turns yellow, the 17 % level trip, rods that stop at 103 %, LETDOWN that shuts by itself, a LOAD the plant lowered, and what a late withdrawal costs. Measured numbers: `Diagnostic/TUNING_LOG.md`, 2026-12-26-develop-c.
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f.
 
 ### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)

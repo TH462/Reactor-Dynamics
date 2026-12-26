@@ -28,6 +28,7 @@ module.exports = function (h) {
   6: [
     ['Above 600 psi, letdown is the only way for water to leave the reactor coolant loop.', 'the reason for the step', 'Press OPEN under Letdown']],
   8: [
+    ['While you wait, Primary pressure stays under 425 psi.', 'what the player sees while the heaters are off', 'Leave the heaters off until Coolant temp reads 330 °F'],
     ['Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel.', 'why the heaters wait', 'Leave the heaters off until Coolant temp reads 330 °F'],
     ['Expect four alarms at 350 °F: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low, and Turbine Trip / Low Steam Demand.', 'the alarms on the alarm line', ['Low Coolant Temperature', 'Pressurizer Pressure Very Low', 'Turbine Trip / Low Steam Demand']]],
   9: [

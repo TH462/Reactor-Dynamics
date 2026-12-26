@@ -1094,6 +1094,7 @@
                { t: 'Wait for Primary pressure to read 665 psi.', rows: [4, 5] }],
           alarm: 'Expect these alarms: Low Coolant Temperature, Pressurizer Pressure Low, Pressurizer Pressure Very Low and Turbine Trip / Low Steam Demand.',
         why: 'The steel reactor vessel is brittle when cold, so pressure stays low until it is warm. Below 322 °F the relief valve (PORV) opens by itself at 425 psi to protect the vessel. Past 665 psi the heaters stay in AUTO, and pressure keeps rising to about 1700 psi, the lowest value Pressure setting takes. It holds there until step 13, which explains why.',
+        note: 'While you wait, Primary pressure stays under 425 psi.',   /* MEASURED 2026-12-26: 356 psi at most, typical; 339 for a player five plant-minutes late at each Continue */
           predicts_alarms: ['rhr_not_aligned'], aim: 'In step 9 you open the accumulator valve between 665 and 1615 psi, so raise pressure into that range once the plant is warm.',
           control: 'Pressurizer Heaters (PZR)', target: 'Cooler flow 0 %; OFF lit under Heaters; Coolant temp 330 °F, then AUTO lit under Heaters; Primary pressure rising to 665 psi',
           hold: 17000, wait_hint: false, accs_ordered: true,   /* 15000 -> 17000 s (2026-12-23, #855): the route reaches 665 psia at 259.6 plant-min. 12600 -> 15000 s (2026-12-21-develop-e, #860): the player route reaches 665 psia 230.5 plant-min into this step (MEASURED, seed 42; heaters_early 217.2, heater_off_8d 233.4 step-end), so 210 min left the replay at 453 psia; 250 min is the route plus ~17 min. Replay-side only (wait_hint false). */
@@ -2553,7 +2554,7 @@
          * needs the count) and before the final pulls. */
         { tab: 'Reactor', text: 'Block the source range trip once the plant gives permission (P-6).',
           do: [{ t: 'Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count.', rows: [0], line: 'Check Intermediate range reads 1.0e-10 A or more and Source range a count.' },
-               { t: 'Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row.', rows: [1] },
+               { t: 'Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row (SR is Source range).', rows: [1] },
                { t: 'Check Source range reads a dash, then press TRIP BLOCKS to close the list.', rows: [1] }],
         why: 'Source range trips the reactor above 1.0e5 counts a second. Intermediate range is the next neutron gauge up, for higher power. When it reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip. The TRIP BLOCKS list shows this as P-6 PERMISSIVE. Real plants usually reach P-6 after the reactor is critical, but this core\'s strong neutron source brings it earlier, near rod position 465.',
           aim: 'A trip is an automatic shutdown. Once the reactor is critical, the count passes this trip\'s limit within minutes.',
@@ -2568,7 +2569,7 @@
                  { p: 'sr_high_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'],
                    tick: 'SR HIGH FLUX reads BLOCKED',
-                   note: 'If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step. SR is Source range.',
+                   note: 'If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step.',
                    label: 'SR HIGH FLUX reads BLOCKED on the TRIP BLOCKS list' }],
           hl: ['Trip Blocks'], hl_watch: ['Intermediate Range', 'Source Range'] },
         /* SPELL IT OUT *(OWNER, 2026-09-03, #619 item 21: "uses acronym (SUR) without spelling
@@ -3187,7 +3188,9 @@
                { t: 'Press SLOW, then tap WITHDRAW under Control rods once a plant-minute until Startup rate holds +0.15.', line: 'Press SLOW, then tap WITHDRAW once a plant-minute until Startup rate holds +0.15.', n: 1, wait_s: 60, rows: [0] },
                { t: 'Read Startup rate just before each tap.', rows: [0] },
                { t: 'Close the 1/M PLOT window with its ✕.', rows: [0] },
-               { t: 'Leave the rods alone until Reactor power reads 1.0 % or more.', rows: [1] },
+               /* THE LONG WAIT IS ON THE FACE (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"). MEASURED, full stack, from the last tap to 1.0 %: seeds 42 7 1 123 5
+                * 21.9 / 21.8 / 20.2 / 21.4 / 20.3 plant-min, the reading player's chain 20.0, 16.0 for a player two plant-minutes late at each Continue; the gauge draws 0.0 for the first 11 to 13 of them */
+               { t: 'Leave the rods alone until Reactor power reads 1.0 % or more. The wait is about 20 plant-minutes, and for more than half of it the reading stays at 0.0 %. This is normal.', line: 'Leave the rods alone until Reactor power reads 1.0 %. A long 0.0 % is normal.', rows: [1] },
                /* a player who arrives with the rate far too high. MEASURED 2026-12-24: from +1.0 in step 10 with nothing done, steps 10 to 12 passed by themselves and power went to 12 % */
                { t: 'Startup rate is above +0.4. Tap INSERT 8 times, then wait half a plant-minute.', fix: true, n: -8, wait_s: 30, rows: [0, 1], when: { p: 'startup_rate_dpm', op: '>', v: 0.405 } },
                { t: 'Reactor power is above 5 %. Tap INSERT 5 times, then wait a plant-minute.', fix: true, n: -5, wait_s: 60, rows: [0, 1, 2, 3], when: { p: 'power_pct', op: '>', v: 5.05 } },
@@ -3222,7 +3225,7 @@
                    label: 'Startup rate +0.15 or more, rods still a plant-minute' },
                  { p: 'power_pct', op: '>=', v: 0.9500000000000001,   /* the "1.0" render floor: 0.95 itself draws "0.9" (binary; run_checklist_pwr2 2ab.4) */
                    tick: 'Reactor power 1.0 % or more',
-                   note: 'Expect the rise to 1.0 % to take 20 to 26 plant-minutes. Reactor power reads 0.0 % for most of that time.',
+                   note: 'Do not tap WITHDRAW because of the 0.0 %. The power rises the whole time, but at first it is too low for the Reactor power gauge to show. Intermediate range shows it: that number keeps climbing. If you waited before you went on to this step, it takes less time.',
                    /* 60x *(OWNER, #809 item 11, 2026-09-27: "walkthrough mode 3-1 step 12b should be at 60x
                     * warp.")*. MEASURED (tools/glance_rung.js pwr_startup 12, seed 42, the whole step): worst
                     * REACTOR POWER change inside one 2.5 s glance — 10x 0.106 % true / 0.172 % indicated, 60x
@@ -3360,7 +3363,8 @@
           accs_ordered: true,
           accs: [{ p: 'sg_level_pct', op: '>=', v: 59.5,
                    tick: 'Steam gen. level 60 % or more',
-                   note: 'If Reactor power reads above 5 %, type 100 in Feed by hand. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %. This takes about 30 taps. If Steam gen. level stops rising for 3 plant-minutes, type 100 in Feed by hand.',
+                   /* 17 %, 9 plant-minutes: MEASURED 2026-12-26, main feed 0 and auxiliary feed off from step entry, seed 42: 35.2 % to the trip in 8.7 */
+                   note: 'A Steam gen. level of 17 % trips the reactor. With no feed at all, the level falls that far in about 9 plant-minutes. If Reactor power reads above 5 %, type 100 in Feed by hand. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %. This takes about 30 taps. If Steam gen. level stops rising for 3 plant-minutes, type 100 in Feed by hand.',
                    /* #768 (coordinator ruling 2026-11-18): THE OVERPULLED ARRIVAL. A player who let go of 10's pull at ~1.5 DPM arrives
                     * here at 8.5-10 % and climbing; aux feed + 100 gpm cannot carry 11 % (1/T Doppler plant: level held 33 %, a SILENT
                     * strand 60 plant-min; linear term: 13.4 %, SG lo-lo trip at 36.7). INSERT FIRST, THEN FEED was measured and REFUTED:
@@ -3487,6 +3491,7 @@
                  { cmd: { action: 'set_steam_dump', mode: 'auto' }, p: 'steam_dump_tavg_mode', op: '>', v: 0,
                    hl: ['Steam Dump — Auto'], hl_watch: ['Steam Dump Status'],
                    tick: 'Steam dump holds Coolant temp',
+                   note: 'AUTO turns yellow once the turbine is running, because the steam dump is still set for a stopped turbine. The press sets it for a running one: AUTO turns green, and Holds under Steam dump reads Coolant temp.',   /* MEASURED on the board 2026-12-26: yellow with STM PRESS, green with TAVG after the press */
                    wait_speed: 1,
                    label: 'Steam dump holds Coolant temp' }],
           hl: ['Turbine — Latch', 'Load Setpoint', 'Steam Dump — Auto'], hl_watch: ['Turbine Load', 'Generator Output', 'Steam Dump Status'] },
@@ -3508,9 +3513,9 @@
          * replay still presses both: the step `cmd` (IR) and `replay_then` (PR, once 16b latches). */
         { tab: 'Reactor', text: 'Block the two startup trips, which would shut the reactor down at 25 % and 35 %.',
           do: [{ t: 'Wait for Reactor power to read 8.5 % or more.', rows: [0] },
-               { t: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row.', rows: [1] },
+               { t: 'Press TRIP BLOCKS, then BLOCK on the IR HIGH FLUX row (IR is Intermediate range).', rows: [1] },
                { t: 'Leave the SR HIGH FLUX row alone.', rows: [1] },
-               { t: 'Press BLOCK on the PR HIGH (LOW SETPT) row.', rows: [2] },
+               { t: 'Press BLOCK on the PR HIGH (LOW SETPT) row (PR is power range).', rows: [2] },
                { t: 'If a block does not stay on, let power rise and press it again.', rows: [1, 2] },
                { t: 'Check both rows read BLOCKED, then press TRIP BLOCKS to close the list.', rows: [2] }],
           wait_first: true,   // 16a waits for power before the first BLOCK press
@@ -3546,12 +3551,11 @@
                  { p: 'ir_high_blocked', op: '>', v: 0,
                    hl: ['Trip Blocks'], hl_watch: ['Reactor Power'],
                    tick: 'IR HIGH FLUX reads BLOCKED',
-                   note: 'If BLOCK is dark or the block does not stay on, let power rise and press it again. The red RELEASE? on the SR HIGH FLUX row is normal. IR is Intermediate range.',   // layman chain pass 2 S-7 (2026-10-15): SR HIGH FLUX was blocked earlier in the leg and its setpoint is long crossed, so the row warns a release would trip
+                   note: 'If BLOCK is dark or the block does not stay on, let power rise and press it again. The red RELEASE? on the SR HIGH FLUX row is normal.',   // layman chain pass 2 S-7 (2026-10-15): SR HIGH FLUX was blocked earlier in the leg and its setpoint is long crossed, so the row warns a release would trip
                    wait_speed: 1, label: 'IR HIGH FLUX reads BLOCKED on the TRIP BLOCKS list' },
                  { p: 'pr_low_setpoint_blocked', op: '>', v: 0,   /* #731, as 16b */
                    hl: ['Trip Blocks'],
                    tick: 'PR HIGH (LOW SETPT) reads BLOCKED',
-                   note: 'PR is short for power range.',
                    wait_speed: 1, label: 'PR HIGH (LOW SETPT) reads BLOCKED on the TRIP BLOCKS list' }],
           hl: ['Trip Blocks'], hl_watch: ['Reactor Power'] },
         /* 9 %, NOT 10 % *(OWNER RULING, 2026-09-23: selected "Keep 10 MWe, grade 9 %" — option text:
@@ -3702,9 +3706,9 @@
           accs: (function (k) { return [k[0], { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5, hl: ['Load Setpoint'], tick: 'Load set to 90 MW', wait_speed: 1, label: 'Load set to 90 MW' }, k[1]]; })(
             RP_KEPT(2, { keep: false, cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 } })).concat([
             { p: 'mwe_output', op: '>=', v: 49.5, overtaken: RP_TOP, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 50 MW', wait_speed: 60,
-              note: 'You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself.', label: 'Output 50 MW' },
+              note: 'You may see an alarm: Pressurizer Pressure Low. The water shrinks as it cools, so pressure falls. This is normal, and it clears by itself. Letdown lets water out of the reactor coolant. If the water cools a lot, Pressurizer level drops and letdown shuts by itself. If it stays shut, the warming water fills the pressurizer and trips the reactor.', label: 'Output 50 MW' },
             { p: 'mwe_output', op: '>=', v: 89.5, overtaken: RP_TOP, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 90 MW', wait_speed: 60,
-              note: 'If Load changes by itself, the plant lowered it because the water was too hot.', label: 'Output 90 MW' },
+              note: 'If Load changes by itself, the plant lowered it because the water was too hot. Hold INSERT until ΔREF is back in its range, then type the Load again. If the water gets much hotter, the reactor trips.', label: 'Output 90 MW' },
             { p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 3.917, hold_s: 15, overtaken: RP_TOP_COLD(-3.917), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF within ±7.0 °F', wait_speed: 60, label: 'ΔREF between −7.0 and +7.0 °F' }
           ]),
           hl: ['Load Setpoint', 'Load Rate', 'Boron Target', 'Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'ΔREF', 'Boron Concentration', 'Reactor Power'] },
@@ -3730,8 +3734,9 @@
              * out. MEASURED dawdle_5, seed 42: 96.4 MW, bank 627, no way on. Step 5 has the boron line for this plant, so this step lets the player go there */
             { p: 'mwe_output', op: '>=', v: 97.5,
               overtaken: { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 95 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor is at 100 % and Output is short of 98 MW: the water is too cool. Step 5 warms it' }, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 98 MW', wait_speed: 60,
-              note: 'If Load changes by itself, the plant lowered it because the water was too hot. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'Output 98 MW' },
-            { p: 'tavg_tref_dev_c', op: '~', v: 1.9445, tol: 1.9725, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(-0.028), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF 0.0 to +7.0 °F', wait_speed: 60, label: 'ΔREF between 0.0 and +7.0 °F' }
+              note: 'If Load changes by itself, the plant lowered it because the water was too hot. Hold INSERT until ΔREF is back in its range, then type the Load again. If the water gets much hotter, the reactor trips. You may see an alarm: Pressurizer Pressure Low, because more load cools the water. This is normal.', label: 'Output 98 MW' },
+            { p: 'tavg_tref_dev_c', op: '~', v: 1.9445, tol: 1.9725, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(-0.028), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF 0.0 to +7.0 °F', note: 'The rods stop withdrawing at 103 % Reactor power. Keep holding: they move again when the power falls below it.',   /* MEASURED 2026-12-26: 86 s of it on the reading player's chain, 31 to 61 s with the rods 7 to 20 plant-minutes late; none on the typical route (98.6 % at most) */
+              wait_speed: 60, label: 'ΔREF between 0.0 and +7.0 °F' }
           ]),
           press_expected: true, hl: ['Load Rate', 'Load Setpoint', 'Boron Target', 'Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Turbine Load', 'Tavg', 'Generator Output', 'Reactor Power', 'ΔREF', 'Boron Concentration'] },
         { text: 'Let the plant settle at 100 MW.',
@@ -3836,7 +3841,8 @@
                    tick: 'Coolant temp below 575 °F', label: 'Coolant temp below 575 °F' },
                  { p: 'tavg_c', op: '>=', v: 302.5, latch: true, overtaken: HP_OUT, press_expected: true, hl: ['Withdraw'], hl_watch: ['Tavg', 'Control Rod Position'],   /* 576.5 degF: the tile reads 577 */
                    tick: 'Coolant temp 577 °F or more',
-                   note: 'The rods stop by themselves above 103 % Reactor power. Keep holding: they move again when the power falls below it.',
+                   /* late: MEASURED 2026-12-26, no withdrawal at all, seed 4242: 575.6 °F after 1 plant-hour, trip after 10.4 (safety injection, near 447 °F). 90 plant-minutes late the step still completes, Output 96 MW at worst */
+                   note: 'The rods stop by themselves above 103 % Reactor power. Keep holding: they move again when the power falls below it. If the rods are at the top and the water is still cool, go on: the next step lowers the boron again. A late withdrawal does no harm. The plant takes many plant-hours to cool to a trip.',
                    label: 'Coolant temp back to 577 °F or more' }],
           hl: ['Rod Speed — Slow', 'Withdraw', 'Insert'], hl_watch: ['Tavg', 'Control Rod Position', 'Reactor Power'] },
         { tab: 'Reactor', text: 'Lower the boron again.',
@@ -4931,7 +4937,7 @@
          * for 120 s with AUTO never pressed, met and Continue lit on the first broadcast after the
          * press (the turbine is tripped, so AUTO selects pressure mode). */
         { tab: 'Secondary', text: 'The fuel still makes heat. Send it to the steam dump. The plant is then in Mode 3, Hot Standby.',
-          do: [{ t: 'Press AUTO under Steam dump, even if it is already green.', rows: [0] },
+          do: [{ t: 'Press AUTO under Steam dump, even if it is already green. Holds then reads Steam pressure.', line: 'Press AUTO under Steam dump, even if it is already green.', rows: [0] },
                { t: 'Wait for Reactor power to read below 1 %.', rows: [1] },
                { t: 'Check Pressure under Steam dump holds at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
                { t: 'Check Steam dump reads above 0 %.', rows: [3] }],

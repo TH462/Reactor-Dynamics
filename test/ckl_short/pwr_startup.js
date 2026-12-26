@@ -3,7 +3,7 @@ var DO = function (x, words) { var d = x.s.do.filter(function (q) { return q.t.i
 module.exports = function () { return {
   /* seven separate actions: four presses on two cards, two numbers for the feed and the recovery when the level stops */
   /* 16: the goal says why the two trips are blocked */
-  over: { 10: 81, 11: 79, 12: 73, 13: 89, 16: 84 },   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
+  over: { 10: 81, 11: 79, 12: 94, 13: 89, 16: 92 },   /* 12: the long wait at 0.0 %, and that it is normal; 16: IR and PR spelled out (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length") */   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
   name: { feed_asked_pct: ['Main feed box', function (v) { return Math.round(v * 10); }], power_pct: ['Reactor power', function (v) { return v === 5.05 ? 5 : v; }] },   /* 12: the gauge shows 5.0 up to 5.05 */
   known: {
   1: [
@@ -14,6 +14,8 @@ module.exports = function () { return {
   6: [
     ['Startup rate takes about half a plant-minute to fall after the rods stop.', 'how long the wait takes', 'Wait for Startup rate to read +0.03 or less'],
     ['Close to critical each rod step has a bigger effect, so the line gets steeper and the predicted rod position usually moves lower.', 'an explanation; "Close" is not an order', '']],
+  15: [
+    ['The press sets it for a running one: AUTO turns green, and Holds under Steam dump reads Coolant temp.', 'what the board shows after the press', 'when AUTO under Steam dump turns yellow, press it']],
   2: [
     ['At 920 ppm the reactor goes critical near rod position 492 of 627, with plenty of rod still above the core to shut it down.', 'why 920', 'type 920 in Boron target']],
   7: [
@@ -39,11 +41,13 @@ module.exports = function () { return {
     ['Read Startup rate two plant-minutes after the rods stop.', 'the face says it', 'When the rods have been still 2 plant-minutes, read Startup rate'],
     ['Expect Intermediate range to settle near 1.0e-8 to 2.0e-8 A, or higher if you start inserting late or stop early.', 'what the player sees', '']],
   12: [
+    ['Do not tap WITHDRAW because of the 0.0 %.', 'the face says to leave the rods alone, and that the 0.0 % is normal', 'the reading stays at 0.0 %. This is normal.'],
     ['Expect about 7 taps, over 8 to 10 plant-minutes.', 'how long it takes', ''],
     ['Do not tap while you wait.', 'the face sets the pace', 'once a plant-minute'],
     ['Press Continue within 5 plant-minutes.', 'the face says it', 'Go on within 5 plant-minutes'],
     ['Power is still rising, and auxiliary feed cannot hold Steam gen. level for long.', 'the reason for the 5 plant-minutes', 'within 5 plant-minutes']],
   13: [
+    ['A Steam gen. level of 17 % trips the reactor.', 'why the level matters; the face says what to do when it stops rising', 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand'],
     ['If Reactor power reads above 5 %, type 100 in Feed by hand.', 'the line drawn beside More above 5 % says it', ''],
     ['Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.', 'the same line', ''],
     ['If Steam gen. level stops rising for 3 plant-minutes, type 100 in Feed by hand.', 'the face says it', 'If the level stops rising for 3 plant-minutes, type 100 in Feed by hand']],
@@ -54,6 +58,7 @@ module.exports = function () { return {
     ['Above 8 % power the 115 % trip protects against power rising out of control, so neither is needed.', 'an explanation', '']]
   },
   breaks: [
+    { name: 'step 12 without the long wait at 0.0 %', check: 'hidden', step: 12, run: function (x) { var d = DO(x, 'Leave the rods alone'); d.t = d.t.replace(/ The wait is about.*/, ''); } },
     { name: 'step 1 without its alarm line', check: 'hidden', step: 1, run: function (x) { delete x.s.alarm; } },
     { name: 'step 1 temperature band moved on the face', check: 'numbers', step: 1, run: function (x) { DO(x, '544 to 549').t = 'Check Coolant temp reads 540 to 549 °F.'; } },
     { name: 'step 2 boron number', check: 'numbers', step: 2, run: function (x) { DO(x, 'Type 920').t = 'Type 719 in the box on the Boron card.'; } },
