@@ -34,6 +34,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A command the plant refuses says why in plain words, and what to do** (#568 item 4). The engine and the shell attach a sentence per register to each interlock; the service returns it as `blocked` / `INTERLOCK` instead of throwing. `cmd()` in `ui/app.js` no longer rewrites codes.
 - **Refusals and the charging, letdown and seal injection rows follow the Units setting** (#840 F8).
 - **Declared: the low pressurizer pressure trip stays armed below 8 % power** (#842, `DESIGN_COMPANION.md` 8.64). No plant change.
+- **A walkthrough restarted with `start_follow` gets the plant's normal automatic controls** (#905), as `start_checklist` does.
 
 ## [1.12.0-rc3] — 2026-12-26
 

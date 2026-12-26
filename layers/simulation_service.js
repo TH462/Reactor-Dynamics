@@ -1821,6 +1821,9 @@
           this.layer.setAutoChannel('all', false);   // clean board even without a plant reset
         }
         this.instructor.loadProcedure(proc, { procedure_id: proc.id, profile_key: key });
+        /* ON PWR2 A WALKTHROUGH STARTS WITH THE PLANT'S OWN AUTOMATION (#905), as `start_checklist` on a fresh plant does. The
+         * clean board left the aux feed valve lamp-lit in AUTO and standing at 100 %, held by nothing. */
+        if (key === 'pwr2' && this.layer.engageDefaults) this.layer.engageDefaults();
         this._applyAutoPreset(proc.auto_channels);
         var fsnap = this._assembleWithInstructor();
         this._broadcast(fsnap);
