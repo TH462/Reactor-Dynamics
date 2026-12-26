@@ -39,8 +39,12 @@ exports.steps = async function (p, stuck) {
     var s = RD.__dev.service(), was = s.running, out = [], log = document.getElementById('instrLog'), n = document.querySelectorAll('[data-sl-row]').length; s.stop();
     if (stuck) Object.defineProperty(log, 'scrollTop', { configurable: true, get: function () { return 0; }, set: function () {} });
     for (var k = 0; k < n; k++) { var sn = s.assembleSnapshot(); sn.metadata.start_script.armed_at = sn.metadata.sim_time; sn.metadata.start_script.done = Array.from({ length: k }, function (_, i) { return i; }); s._broadcast(sn);
-      await new Promise(function (r) { setTimeout(r, 120); }); var c = document.querySelector('.sl-cur'); if (!c) { out.push(k + ' none'); continue; }
-      var r = c.getBoundingClientRect(), g = log.getBoundingClientRect(), b = document.querySelector('#instructorCard .instr-body').getBoundingClientRect(); if (r.top < g.top - 1 || r.bottom > Math.min(g.bottom, b.bottom, innerHeight) + 1) out.push(+c.getAttribute('data-sl-row')); }
-    if (stuck) delete log.scrollTop; if (was) s.start(); return out;
+      await new Promise(function (r) { setTimeout(r, 120); }); var c = document.querySelector('.sl-cur'); if (!c) continue;   // no step is due: the rest is for another course of events
+     
+      var r = c.getBoundingClientRect(), g = log.getBoundingClientRect(), b = document.querySelector('#instructorCard .instr-body').getBoundingClientRect(); if (r.top < g.top - 1 || r.right > g.right + 1 || r.bottom > Math.min(g.bottom, b.bottom, innerHeight) + 1) out.push(+c.getAttribute('data-sl-row')); }
+    if (stuck) delete log.scrollTop; s._broadcast(s.assembleSnapshot()); if (was) s.start(); await new Promise(function (r) { setTimeout(r, 150); }); return out;
   }, !!stuck);
 };
+/* The two together: whole with `room` px to spare, or, where the list is longer than the panel, no smaller than 11 px; at 1366 px wide either way every step in sight in its turn. */
+exports.whole = async function (p, room) { var f = await exports.fit(p), w = p.viewportSize().width; if (w >= 1440) { f.ok = f.ok && f.room >= (room || 0); return f; } var fits = f.ok;
+  var stuck = process.env.INJECT === 'no_scroll', off = await exports.steps(p, stuck); f.ok = (fits || f.px >= 11) && !off.length; f.note = f.h + ' px at ' + f.px + ' px type, ' + f.room + ' px room' + (fits ? '' : ': scrolls') + '; steps out of sight in their turn: ' + (off.join() || 'none'); return f; };

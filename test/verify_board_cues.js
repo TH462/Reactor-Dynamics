@@ -124,7 +124,8 @@ var TOOLKIT = [
   '             w: +r.width.toFixed(2), h: +r.height.toFixed(2), vis: cs.visibility,',
   '             text: (el.textContent || "").slice(0, 200) };',
   '  },',
-  '  tile: function (id) { return window.__c.read(window.__c.el(id)); },',
+  /* the new board shows a reading as a copy of its item: read the one that is drawn */
+  '  tile: function (id) { var e = window.__c.el(id), c = [].filter.call(document.querySelectorAll("[data-rd=\\"" + id + "\\"]"), function (q) { return q.getClientRects().length; })[0]; return window.__c.read(e && e.getClientRects().length ? e : c || e); },',
   '  button: function (id) { return window.__c.read(window.__c.btn(id)); },',
   '  snap: function () { return JSON.parse(JSON.stringify(RD.PwrBoard.lastSnapshot())); },',
   /* Doctor ONE rod group on a clone of the live snapshot and render it through the production
@@ -134,7 +135,7 @@ var TOOLKIT = [
   '    (s.control_state.rod_groups || []).forEach(function (g) {',
   '      if (g.id === group) { Object.keys(patch).forEach(function (k) { g[k] = patch[k]; }); }',
   '    });',
-  '    RD.PwrBoard.render(s);',
+  '    RD.PwrBoard.render(s); if (RD.BoardCards && RD.BoardCards.state().on) RD.BoardCards.tick(s);',   // the page calls both on a paint
   '    return s;',
   '  },',
   /* The live status with a set of rows overridden — see the header for why it is not a literal. */
@@ -428,7 +429,7 @@ var TOOLKIT = [
    * what decides it, and nothing else in this repo would notice if that order were swapped. */
   var both = await page.evaluate(function (a) {
     window.__c.rods('control_rods', { position_pct: 100, moving: true, direction: 1, scrammed: false });
-    window.__c.tapDown(a.CTRL_OUT);
+    window.__c.tapDown(a.CTRL_OUT); if (RD.BoardCards && RD.BoardCards.state().on) RD.BoardCards.tick(RD.PwrBoard.lastSnapshot());
     var out = window.__c.tile(a.CTRL_READ);
     window.__c.tapUp();
     return out;

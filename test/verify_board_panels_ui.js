@@ -17,7 +17,7 @@ function boot() {
   async function page(c, inj) {
     p = await c.newPage(); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); p.hit = inj ? 0 : 1;
     if (inj) await p.route('**/' + inj[0] + '*', function (g) { var t = fs.readFileSync(path.join(ROOT, 'ui', inj[0]), 'utf8'); p.hit = t.split(inj[1]).length - 1; return g.fulfill({ contentType: /css/.test(inj[0]) ? 'text/css' : 'text/javascript', body: t.replace(inj[1], function () { return inj[2]; }) }); });
-    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=hot_full_power' + (c.qs == null ? '&board=cards' : c.qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(700); await p.evaluate(boot); return p;
+    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=hot_full_power' + (c.qs == null ? '' : c.qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(700); await p.evaluate(boot); return p;
   }
   async function open(w, h, inj, o) { ctx = await b.newContext(Object.assign({ viewport: { width: w, height: h } }, o || {})); ctx.qs = o && o.qs; return page(ctx, inj); }
   async function shut() { await ctx.close(); }

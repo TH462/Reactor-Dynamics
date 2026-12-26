@@ -1,10 +1,10 @@
 /*
- * verify_first_play_ui.js: what a newcomer tripped over on the card board (play-test by touch, 390x664, 2026-12-26), on the phone and on the desktop (?board=cards). Everything opens at its top; after SCRAM the
+ * verify_first_play_ui.js: what a newcomer tripped over on the card board (play-test by touch, 390x664, 2026-12-26), on the phone and on the desktop (the default since 1.12). Everything opens at its top; after SCRAM the
  * next action is said first and no trip is counted down to; a walkthrough rings only the key its text asks for now, and says when pressure is still too high after OFF; the words count to the alarm the reading moves toward;
  * Load on its way says so. Each check also runs with its defect put back (INJECTED). Run: node test/verify_first_play_ui.js [webkit|chromium]
  */
 'use strict';
-var path = require('path'), URL0 = 'file://' + path.join(process.env.TREE || path.join(__dirname, '..'), 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1&board=cards', pass = 0, fail = 0;
+var path = require('path'), URL0 = 'file://' + path.join(process.env.TREE || path.join(__dirname, '..'), 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', pass = 0, fail = 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 420) + ')' : '')); }
 function boot() {
   document.querySelectorAll('.mission-overlay').forEach(function (o) { o.hidden = true; }); var v = RD.__dev.service(); v.attentionStops = false; v.stop(); window.V = v; window.WAIT = function (ms) { return new Promise(function (d) { setTimeout(d, ms); }); };

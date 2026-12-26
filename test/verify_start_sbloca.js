@@ -5,6 +5,7 @@
  * board, and Reset puts the button back. Modelled on verify_start_davis_besse.js; the plant side is
  * run_start_sbloca.js's. SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_sbloca.js */
 'use strict';
+var TABS = require('./card_tabs');   // the new board (2026-12-26): a list longer than the panel scrolls to its step; a control may stand on a shut tab
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
@@ -24,15 +25,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(700);
     var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).join(); });
     ck(T + 'the chart starts on plant pressure, subcooling, inventory and steam pressure (drawn in the chart\'s own group order)', ln === 'pressure,subcool,inventory,steam_p', ln);
-    var fit = function () { return p.evaluate(function () {
-      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
-      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
-        var e = document.querySelector(q), r = e.getBoundingClientRect();
-        if (l.bottom > r.bottom + 0.5 || l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
-      });
-      if (l.bottom > innerHeight) bad.push('window');
-      return { ok: !bad.length && l.height > 200, note: Math.round(l.height) + ' px ' + bad.join(' ') };
-    }); };
+    var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
     ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
@@ -65,15 +58,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'at 65 seconds the five event rows are checked, and neither step', on === '0,1,2,3,4', on);
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.small_break_loca.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
-        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
-      return out.join(); });
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
+      return out; });
+    dead = (await TABS.dark(p, dead)).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the current step here is the player's (RCP OFF), so with no pointer its card is lit and nothing else (owner 2026-12-23) */
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit(), own = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#viewArea .ckl-glow'), function (e) { return e.closest('[data-item]').getAttribute('data-item'); }).join(); });
     await p.hover('[data-sl-row="8"]'); var one = await lit();   // the accumulators row: one label
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at the accumulators row lights them, leaving brings back the RCP card the current step is worked on (owner 2026-12-23)', one === 1 && own === 'imrsjyqoq6t' && off === 1, one + ',' + off + ' (current ' + base + ' ' + own + ')');
+    ck(T + 'pointing at the accumulators row lights them, leaving brings back the RCP OFF key the current step is worked on (owner 2026-12-23)', one === 1 && own === 'imrsjy59pnu' && off === 1, one + ',' + off + ' (current ' + base + ' ' + own + ')');
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the break reads active on the Inject Failure tab', act === 'fail-large_loca', act);

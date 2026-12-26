@@ -345,7 +345,8 @@
       machines(k).forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
     });
     var eb = el.bodies.emergency = mk('div', 'cc-body cc-b-emergency'); machines('emergency').forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, 'emergency'); eb.appendChild(sec); });
-    homeOf[SCRAM] = 'top'; var ids = {}, d = drv(); d.pressableIds().concat(d.actionableIds()).forEach(function (i) { ids[i] = 1; });
+    homeOf[SCRAM] = 'top'; homeOf.ims3l6k3mb0 = 'emergency';   /* the classic board's ECCS card, which the accident lists still name: its keys stand there */
+    var ids = {}, d = drv(); d.pressableIds().concat(d.actionableIds()).forEach(function (i) { ids[i] = 1; });
     doc.items.forEach(function (i) { if (/button|number|scram/.test(i.kind)) ids[i.id] = 1; });
     var left = Object.keys(ids).filter(function (i) { return !homeOf[i] && tile(i) && by[i] && by[i].kind !== 'component' && getComputedStyle(tile(i)).display !== 'none'; }); el.left = left;
     if (left.length) rows([['Other controls', left, 'keys']], el.bodies.reactor, 'reactor');
@@ -584,7 +585,7 @@
     GLOW.forEach(function (c) { [].forEach.call(el.stage.querySelectorAll('.' + c), function (h) {
       var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id;
       if (TAGS[id]) lit[id] = 1;
-      var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!PARTS[g] || !hid && (g === page || g === pinned || (t.closest('.cc-slot'))) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
+      var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || g === pinned || (t.closest('.cc-slot'))) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); }); });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags(); dim();
@@ -626,7 +627,8 @@
   function tick(s) {
     if (!on || !el || !s) return; slots(s); going(s);
     building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
-    el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; });
+    el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
+      ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
     put(el.trip, off ? 'Reactor tripped' : 'Not tripped'); put(el.why, off ? why : 'Reactor'); el.trip.parentNode.classList.toggle('cc-tripped', off);

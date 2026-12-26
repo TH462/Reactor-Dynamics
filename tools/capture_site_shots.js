@@ -65,7 +65,7 @@ function said(what, html, re) {
     const c = await b.newContext(phone ? { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
                                        : { viewport: view || VIEW, deviceScaleFactor: 2 });
     const p = await c.newPage();
-    await p.goto(SHELL + '?engine=pwr2&board=cards' + query);   // the tab board, also where it is not yet the default
+    await p.goto(SHELL + '?engine=pwr2' + query);
     await p.waitForFunction(() => document.querySelector('[data-item="reactorVessel"]'));
     await p.addStyleTag({ content: '.logo-test{display:none!important}' });   // the test-build mark
     if (!/mmode/.test(query)) { await p.waitForTimeout(1500); if (await p.isVisible('#missionClose')) await p.click('#missionClose'); }

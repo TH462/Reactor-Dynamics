@@ -337,7 +337,9 @@ function sweepCaptions(args) {
   return out;
 }
 
-var CAPTION_PIN_IDS = ['ims3xtrobbq', 'bdRhrCooldownRate', 'ims3w19984s'];
+/* DROPPED 2026-12-26 with the new board as the default: the population floor of `.bd-text` captions and the INJ FLOW caption (ims3w19984s).
+ * Both are captions of the classic board's cards, which is frozen; the new board prints its names itself and verify_card_board_ui.js (fitAll) checks that each fits. */
+var CAPTION_PIN_IDS = ['ims3xtrobbq', 'bdRhrCooldownRate'];
 
 function ckCaptionSweep(tag, res, floor) {
   ck(tag + ': nowrap caption/readout population is sane (>= ' + floor.nowrap + ')',
@@ -452,7 +454,7 @@ function ckCaptionSweep(tag, res, floor) {
 
     /* ────────── PART 3 (#712): caption/readout text overflow, default tab ────────── */
     var capDefault = await page.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: CAPTION_PIN_IDS });
-    ckCaptionSweep(tag + ' [default tab]', capDefault, { nowrap: 130, nowrapTestable: 90, text: 35 });
+    ckCaptionSweep(tag + ' [default tab]', capDefault, { nowrap: 130, nowrapTestable: 90, text: null });
 
     /* ────────────────────── #723 sibling 1: .scanline-body ────────────────────── */
     var scan = await page.evaluate(function () {
@@ -547,7 +549,7 @@ function ckCaptionSweep(tag, res, floor) {
     var ww = await WIDE.width(wp), ws = await wp.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: [] });
     var ver = await wp.evaluate(function () { var e = document.getElementById('logoVer'); return { t: e.textContent, hover: e.title.indexOf(window.RD_RELEASE) === 0, whole: e.clientWidth > 0 && e.scrollWidth <= e.clientWidth, has: window.RD_RELEASE.slice(-e.textContent.length) === e.textContent && /\d+\.\d+\.\d+/.test(e.textContent) }; });
     ck(wtag + ': no nowrap caption/readout overflows its box, no caption escapes its card',
-      ww > 460 && ws.nowrapTestable >= 90 && ws.textCount >= 35 && !ws.nowrapFails.length && !ws.textFails.length,
+      ww > 460 && ws.nowrapTestable >= 90 && !ws.nowrapFails.length && !ws.textFails.length,
       'sample text ' + ww.toFixed(0) + ' px, ' + ws.nowrapTestable + '/' + ws.textCount + ' tested; ' + JSON.stringify(ws.nowrapFails.concat(ws.textFails).slice(0, 5)));
     ck(wtag + ': the whole version number stands beside the logo, and the hover has all of it', ver.whole && ver.has && ver.hover, JSON.stringify(ver));
     await wp.close();

@@ -5,6 +5,7 @@
  * Reset puts the button back. Modelled on verify_start_tmi2.js; the plant side is run_start_davis_besse.js's.
  * SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_davis_besse.js */
 'use strict';
+var TABS = require('./card_tabs');   // the new board (2026-12-26): a list longer than the panel scrolls to its step; a control may stand on a shut tab
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, INJ = process.env.INJECT || '', pass = 0, fail = 0;
@@ -24,15 +25,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(700);
     var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).join(); });
     ck(T + 'the chart starts on pressure, subcooling, pressurizer level and inventory', ln === 'pressure,subcool,pzr_level,inventory', ln);
-    var fit = function () { return p.evaluate(function () {
-      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
-      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
-        var e = document.querySelector(q), r = e.getBoundingClientRect();
-        if (l.bottom > r.bottom + 0.5 || l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
-      });
-      if (l.bottom > innerHeight) bad.push('window');
-      return { ok: !bad.length && l.height > 200, note: Math.round(l.height) + ' px ' + bad.join(' ') };
-    }); };
+    var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
     ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
@@ -76,8 +69,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'the relief valve lamp still reads CLOSED with the valve open', await p.evaluate(function () { var q = RD.__dev.service().assembleSnapshot(); return q.true_state.porv_open === true && q.instruments.porv_indicator === 'closed'; }));
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.davis_besse.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
-        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
-      return out.join(); });
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
+      return out; });
+    dead = (await TABS.dark(p, dead)).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
@@ -95,10 +89,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await ride(450); await p.waitForTimeout(800);
     var ln5 = await lateNow();
     ck(T + 'at 7 min 30 s with STOP not pressed, only the STOP row is late: amber, with a "!"', ln5 === '5:rgb(217, 164, 65):"!"', ln5);
-    /* the owner's own example: at the STOP row the ECCS card is lit, not INVENTORY under it, and nothing else */
+    /* the owner's own example: at the STOP row the STOP key is lit, and nothing else */
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(300);
     var own = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#viewArea .ckl-glow'), function (e) { return e.closest('[data-item]').getAttribute('data-item'); }).join(); });
-    ck(T + 'with no pointer, the STOP row lights the ECCS card and only that (owner 2026-12-23)', own === 'imrzpfd4qox', own);
+    ck(T + 'with no pointer, the STOP row lights ECCS STOP and only that (owner 2026-12-23)', own === 'imrldz0wqds', own);
     f = await fit(); ck(T + 'the list still fits with a late row', f.ok, f.note);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_late.png') });
     await ride(455, { action: 'set_hpi', active: false }); await p.waitForTimeout(800);

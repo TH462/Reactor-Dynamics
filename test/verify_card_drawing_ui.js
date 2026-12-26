@@ -1,5 +1,5 @@
 /*
- * verify_card_drawing_ui.js: the drawing of the card board (?board=cards), measured on the page (owner, 2026-12-25: "Some of the pipe connections are ugly. Some of the text encroaches on
+ * verify_card_drawing_ui.js: the drawing of the card board (the default since 1.12), measured on the page (owner, 2026-12-25: "Some of the pipe connections are ugly. Some of the text encroaches on
  * component and some text boxes do when lit up.").
  *   LABELS  every reading's name and figure at its longest, with the box a walkthrough or the pointer lights round it, against the shape (fill and stroke, not the frame) of everything drawn
  *           and against every other reading; every leader line touches only its own part. At four windows, the side panels open and shut. All readings at once: any of them can stand there at once.
@@ -9,7 +9,7 @@
  * Run: node test/verify_card_drawing_ui.js [--list]
  */
 'use strict';
-var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1&board=cards', pass = 0, fail = 0, LIST = process.argv.indexOf('--list') > 0;
+var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', pass = 0, fail = 0, LIST = process.argv.indexOf('--list') > 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d) + ')' : '')); }
 
 /* in the page */

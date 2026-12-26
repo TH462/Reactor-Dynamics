@@ -4352,7 +4352,7 @@
       if (log.scrollHeight <= log.clientHeight && el.getBoundingClientRect().bottom <= log.getBoundingClientRect().bottom - 30) break;
     }
     /* A long list beside the new board on a small window (Three Mile Island at 1366x768, 71 px too long at 10 px): it scrolls whatever the type, so the type stays readable and the current step is kept in view */
-    if (log.scrollHeight > log.clientHeight + 40) el.style.fontSize = '11px';
+    if (log.scrollHeight > log.clientHeight + 1) el.style.fontSize = '11px';
     fitBusy = false; startCurInView();
   }
   function startCurInView() {

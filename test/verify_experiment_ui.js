@@ -71,15 +71,15 @@ const RED = {
   B = await chromium.launch({ headless: true, args: ['--mute-audio'] }); let p;
   const PUB = 'Object.defineProperty(window, "RD_CHANNEL", { value: "public", writable: false, configurable: false });';
   if (!ONLY || ONLY === 'offer') {
-    p = await open('&board=cards'); ck('card board: the menu ends with Lessons', await cats(p) === 'free,accidents,walkthroughs,lessons', await cats(p)); await p.click('[data-mmode="lessons"]');
+    p = await open(''); ck('card board: the menu ends with Lessons', await cats(p) === 'free,accidents,walkthroughs,lessons', await cats(p)); await p.click('[data-mmode="lessons"]');
     const l = await p.$$eval('#mpContent [data-mlesson]', e => e.map(x => x.getAttribute('data-mlesson')).join()); ck('and Lessons offers this one alone', l === 'experiment_load', l); await p.context().close();
-    p = await open(''); ck('the board of 1.12: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
-    p = await open('&board=cards', 0, 0, PUB); ck('public, card board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
+    p = await open('&board=classic'); ck('the classic board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
+    p = await open('', 0, 0, PUB); ck('public, card board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
     p = await open('&mmode=lessons'); ck('a link to Lessons opens the list where there are none', !/lesson/i.test(await p.textContent('#mpContent'))); await p.context().close();
     p = await open('&lesson1=1'); await p.click('[data-mmode="lessons"]'); ck('the old lesson opens by its own door alone', !!await p.$('[data-mlesson="lesson_shut_down"]') && !await p.$('[data-mlesson="experiment_load"]')); await p.context().close();
   }
   if (!ONLY || ONLY === 'play') for (const [w, h] of [[1600, 1000], [1366, 768]].filter(q => !process.argv.includes("--small") || q[0] === 1366)) {
-    const z = w + 'x' + h + ': '; p = await open('&board=cards', w, h); await start(p); const l0 = await lay(p);
+    const z = w + 'x' + h + ': '; p = await open('', w, h); await start(p); const l0 = await lay(p);
     ck(z + 'question: all choices and Skip are there, none cut', (await p.$$('.xp-choices .btn')).length === 3 && await p.isVisible('.xp-keys [data-xp-choice=""]') && !(await cut(p)).length, await cut(p));
     ck(z + 'question: it fits without scrolling', await p.evaluate(() => { const t = document.querySelector('.xp-text'); return t.scrollHeight - t.clientHeight; }) <= OVER, await p.evaluate(() => { const t = document.querySelector('.xp-text'); return t.scrollHeight - t.clientHeight; }));
     await p.click('[data-xp-choice="stay"]'); await load(p, 80); await p.click('[data-speed="60"]'); await p.waitForTimeout(500); ck(z + 'Continue waits for the plant', await p.isDisabled('.xp-go') && /on its way/.test(await note(p)), await note(p));
@@ -103,7 +103,7 @@ const RED = {
     ck(z + 'no page error', !p.errs.length, p.errs); await p.context().close();
   }
   if (!ONLY || ONLY === 'odd') {
-    p = await open('&board=cards'); await start(p); await p.click('[data-xp-choice="stay"]'); await p.click('#playBtn'); await p.waitForTimeout(900); ck('paused: said', /paused/.test(await note(p)), await note(p)); await p.click('#playBtn'); await p.waitForTimeout(700); ck('and gone again', !/paused/.test(await note(p)));
+    p = await open(''); await start(p); await p.click('[data-xp-choice="stay"]'); await p.click('#playBtn'); await p.waitForTimeout(900); ck('paused: said', /paused/.test(await note(p)), await note(p)); await p.click('#playBtn'); await p.waitForTimeout(700); ck('and gone again', !/paused/.test(await note(p)));
     await load(p, 8); await p.waitForTimeout(700); ck('load typed 8: said', /set to 8.MW/.test(await note(p)), await note(p));
     await p.click('[data-xp="again"]'); ck('Start again asks once', await p.evaluate(() => RD.ExperimentView.stepIndex()) === 1 && /Restart now/.test(await p.innerText('[data-xp="again"]'))); await p.click('[data-xp="again"]'); await p.waitForTimeout(900); ck('and starts at the question, at full power', await p.evaluate(() => RD.ExperimentView.stepIndex() === 0 && RD.PwrBoard.lastSnapshot().control_state.load_cmd_mwe === 100));
     await p.click('#mainMenuBtn'); ck('the menu offers to go on with it', /Who sets the power/.test(await p.innerText('#mpStart'))); await p.click('[data-mlesson-back]'); await p.waitForTimeout(400); ck('and it stands as it was', await p.isVisible('[data-xp-choice="stay"]'));
@@ -111,8 +111,8 @@ const RED = {
     ck('a walkthrough takes the tab: the lesson is over', !await p.$('.xp-pane') && await p.evaluate(() => !RD.ExperimentView.active()) && await p.isVisible('#cklRun')); ck('no page error on the odd ways', !p.errs.length, p.errs); await p.context().close();
   }
   if (!ONLY || ONLY === 'red') for (const k of Object.keys(T)) {
-    p = await open('&board=cards', k === 'keys' ? 1366 : 0, k === 'keys' ? 768 : 0); await T[k](p, (n, ok, d) => ck(n, ok, d)); await p.context().close();
-    p = await open('&board=cards', k === 'keys' ? 1366 : 0, k === 'keys' ? 768 : 0); await RED[k](p); let red = false; try { await T[k](p, (n, ok) => { if (!ok) red = true; }); } catch (e) { red = true; console.log('      (' + e.message.split('\n')[0] + ')'); } ck('RED ' + k + ': the defect is seen', red); await p.context().close();
+    p = await open('', k === 'keys' ? 1366 : 0, k === 'keys' ? 768 : 0); await T[k](p, (n, ok, d) => ck(n, ok, d)); await p.context().close();
+    p = await open('', k === 'keys' ? 1366 : 0, k === 'keys' ? 768 : 0); await RED[k](p); let red = false; try { await T[k](p, (n, ok) => { if (!ok) red = true; }); } catch (e) { red = true; console.log('      (' + e.message.split('\n')[0] + ')'); } ck('RED ' + k + ': the defect is seen', red); await p.context().close();
   }
   await B.close(); console.log('\n' + (fail ? 'FAIL' : 'PASS') + '  verify_experiment_ui ' + pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

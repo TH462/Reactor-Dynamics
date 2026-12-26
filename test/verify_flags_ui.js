@@ -1709,7 +1709,8 @@ function pinChannel(ch) {
     await h.ctx.close();
   }
   /* the area switched on by hand (the ?flags= override lifts 'off') keeps what a player would get covered */
-  var ON = '&flags=+openers';
+  /* Lesson 1 and the opener are the classic board's (app.js oldLessonDoor); the new board's lessons are experiments (verify_experiment_ui.js) */
+  var ON = '&flags=+openers&board=classic';
   var sL = await menuPage('preview', null, ON), vL = await sh(sL.page);
   ck('#816 lessons switched on by hand: Lessons is the fourth category and offers Lesson 1',
     vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));

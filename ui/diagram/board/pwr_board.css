@@ -463,7 +463,7 @@
    a bank reporting `moving` while every press is being refused. The tint therefore cannot strand
    the flash, and the flash removes itself on its own timer (flashRefused) rather than waiting for
    the tint to clear. */
-.bd-value.bd-val-moving { color: #ffd166 !important; }
+:is(.bd-value, .cc-copy).bd-val-moving { color: #ffd166 !important; }
 
 /* THE REFUSAL FLASH ON THE READING — the same cue as the button's `.bd-refused`, on the number the
    dead button was about *(OWNER, 2026-09-14: "We could flash the step indication red as well to
@@ -478,7 +478,7 @@
    that only exists for the player who asked for it is a fallback nobody else's colour-vision gets).
    1px at 2px offset is a tuple no other signal on this board carries — the protection latch is the
    nearest at solid 2px, and the width is what separates them. */
-.bd-value.bd-val-refused {
+:is(.bd-value, .cc-copy).bd-val-refused {
   color: #ff6b6b !important;
   outline: 1px solid #ff6b6b; outline-offset: 2px;
   animation: bdRefusedFlash 0.22s steps(1, end) 3;
@@ -487,7 +487,7 @@
    written above would lose outright and go on flashing for a player who asked it not to. That
    defect is recorded three times in this file already (`.bd-info`, `bdMsgFlash`, `.bd-refused`). */
 @media (prefers-reduced-motion: reduce) {
-  .bd-value.bd-val-refused { animation: none; }
+  :is(.bd-value, .cc-copy).bd-val-refused { animation: none; }
 }
 
 /* THE BORON WORD WHILE HIGH FLUX AT SHUTDOWN IS IN AND THE DOSE IS STILL DILUTING (#904,

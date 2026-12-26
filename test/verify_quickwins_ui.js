@@ -120,8 +120,8 @@ function ck(name, ok, detail) {
   // ---- QW1c: THE ALARM PANEL IS AS WIDE AS ITS COLUMNS (#939, owner 2026-12-10: "have it grow width wise depending on
   // how many columns it needs ... All we really need is the time it alarmed and the name right?"). The first N alarms of
   // the real registry are forced active at the layer's getAlarms; every third one acknowledged.
-  async function alarmRig(vp) {
-    var r = await session(vp);
+  async function alarmRig(vp, qs) {
+    var r = await session(vp, qs);
     await r.page.evaluate(function () {
       var svc = RD.__dev.service(), L = svc.layer, o = L.getAlarms, hc = svc.handleCommand;
       window.__n = 0; window.__acks = [];
@@ -198,9 +198,9 @@ function ck(name, ok, detail) {
     await ar.ctx.close();
   }
   var ph = await alarmRig({ width: 390, height: 844 });
-  /* Free play held upright is the phone board (ui/phone_view.js): the same 14 alarms in its Alarms panel. */
+  /* A phone held upright is the phone board: the same 14 alarms behind its Alarms key. */
   await ph.set(14);
-  await ph.page.evaluate(function () { [].filter.call(document.querySelectorAll('.pv-bar .pv-key'), function (k) { return /^Alarms/.test(k.textContent); })[0].click(); });
+  await ph.page.evaluate(function () { document.querySelector('.bp-alarms').click(); });
   await ph.page.waitForTimeout(500);
   var pa = await ph.page.evaluate(function () {
     var ts = [].slice.call(document.querySelectorAll('#alarmStack .alarm-tile')), wide = 0;
@@ -211,7 +211,9 @@ function ck(name, ok, detail) {
     return { on: RD.PhoneView.active(), tiles: ts.length, wide: wide, hidden: hid };
   });
   ck('QW1c phone board 390x844: 14 alarms in the Alarms panel, each inside the screen and reachable', pa.on && pa.tiles === 14 && pa.wide === 0 && pa.hidden.length === 0, JSON.stringify(pa));
-  /* A walkthrough keeps the older small layout, which the checks below are about. */
+  await ph.ctx.close();
+  /* CLASSIC BOARD (?board=classic), 2026-12-26: a walkthrough there keeps the older small layout, a page that scrolls, which the checks below are about; the phone board has no such page. */
+  ph = await alarmRig({ width: 390, height: 844 }, '&board=classic');
   await ph.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); });
   await ph.page.waitForFunction(function () { return !RD.PhoneView.active(); }, null, { timeout: 15000 }); await ph.page.waitForTimeout(800);
   ck('the RESTORE lamp lit in one run does not light in the next, after a reset', await ph.page.evaluate(function () {
