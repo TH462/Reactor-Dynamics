@@ -17,7 +17,7 @@ const CSS = {
   long: '.warp-info { font-size: 14px !important; }',
   focus: '.speed button:focus-visible, .seg button:focus-visible { outline-offset: 1px !important; }',
   order: '.sim-controls .brand { grid-row: 1 !important; } .sim-controls > .clock { grid-row: 4 !important; }',
-  tabgap: '#instructorCard .ckl-tab { margin-top: 12px !important; }',
+  tabgap: '#instructorCard .ckl-tab, #instructorCard .ckl-do { margin-top: 18px !important; }',   // the tab's line is gone from these steps since 2026-12-25 (the actions name it), so the gap is put over the actions as well
   speed: '.warp-label { grid-row: 5 !important; } .speed { grid-column: 1 / 3 !important; }'
 };
 const WIDE = process.argv.includes('--wide') ? 'body, body * { font-family: Verdana, "DejaVu Sans" !important; }' : '';
@@ -26,11 +26,13 @@ if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(
  * step moves both sides. RE-MEASURED 2026-12-24 for the short form, by walkthrough and no longer by place in the menu (the two Warm-Ups now come first, so places 1 to 4 were other walkthroughs than
  * the old numbers were taken on). Of the pixels, 131 to 134 are the page above the step, 14 to 16 the step's head, 10 stand between two numbered actions (3 inside each edge of the
  * marked action's box, 4 between boxes: they keep one action apart from the next), 9 to 13 stand over "Checks", 1 to 2 between ticks, 8 to 9 over More. The old form had one
- * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4. */
-const GAP = { 1600: { pwr_pressure_control: 213, pwr_sg_level: 211, pwr_heatup: 235, pwr_startup: 230 }, 1366: { pwr_pressure_control: 204, pwr_sg_level: 203, pwr_heatup: 225, pwr_startup: 221 } };
+ * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4.
+ * pwr_startup 230 -> 245 and 221 -> 235, MEASURED 2026-12-26 (241 and 231): its step 1 has six actions where it had four (1e0f50b0 names the tab in each). The opening is left out, below. */
+const GAP = { 1600: { pwr_pressure_control: 213, pwr_sg_level: 211, pwr_heatup: 235, pwr_startup: 245 }, 1366: { pwr_pressure_control: 204, pwr_sg_level: 203, pwr_heatup: 225, pwr_startup: 235 } };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
   const w = document.querySelector('.ckl-active .ckl-ack-row'); if (!w) return null; w.style.position = 'static';   // where it stands by itself, not held at the panel's edge
+  const intro = document.querySelector('.ckl-active .ckl-intro'); if (intro) intro.style.display = 'none';   // the opening of a part (2026-12-25) stands on step 1 only: the limits are for the step itself, and stay as they were
   const y = w.getBoundingClientRect().top, iv = [];
   document.querySelectorAll('.sim-controls *, #toolsCard *').forEach(e => {
     if (e.closest('.warp-row, #mainMenuTip, svg') || ![...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) return;
@@ -41,7 +43,7 @@ const above = () => {
   });
   iv.sort((a, b) => a[0] - b[0]); let sum = 0, end = -1e9;
   iv.forEach(v => { sum += Math.max(0, v[1] - Math.max(v[0], end)); end = Math.max(end, v[1]); });
-  w.style.position = ''; return { y: Math.round(y), text: Math.round(sum) };
+  w.style.position = ''; if (intro) intro.style.display = ''; return { y: Math.round(y), text: Math.round(sum) };
 };
 /* One notice through the service's own snapshot, then the panel's top and whether the words fit. */
 const SNAPS = [{ reason: 'failure' }, { reason: 'watchdog', detail: 'LOAD reads below 75 MW, so OUTPUT keeps falling past the 75 MW where step 2 stops, and step 2 cannot finish.' },
