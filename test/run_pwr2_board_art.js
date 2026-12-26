@@ -145,7 +145,7 @@ function suite(ck) {
   ck('pump: vane tips trail the rotation (backward-curved)', Math.min.apply(null, xs) < -15 && Math.max.apply(null, xs) < 5 && /rcpSpin\{to\{transform:rotate\(360deg\)\}\}/.test(CSS), xs.join(' '));
 
   /* ---- every pump as it stands on the three boards: the outlet leaves along the casing's edge, the way the wheel throws it ---- */
-  var bad = { edge: [], wide: [], shaft: [], pipe: [] }, table = [];
+  var bad = { edge: [], wide: [], shaft: [], pipe: [], mouth: [] }, table = [];
   PLACED().forEach(function (P) {
     var c = build('Pump', P.it), wh = c.find(function (n) { return n.attrs['data-role'] === 'pump-wheel'; })[0];
     var sense = parseFloat(/scale\(([-\d.]+)/.exec(wh.attrs.transform)[1]) > 0 ? 1 : -1;       // +1 clockwise: a mirrored group turns the other way, vanes and all
@@ -160,6 +160,8 @@ function suite(ck) {
     var rr = pts('pump-fluid').slice(2, -2).map(function (q) { return Math.hypot(q[0], q[1]); });
     if (!(rr.length > 50 && rr.every(function (r, i) { return !i || r <= rr[i - 1] + 0.01; }) && rr[0] - rr[rr.length - 1] > 2.9)) bad.wide.push(P.name + ' ' + rr[0].toFixed(1) + ' to ' + rr[rr.length - 1].toFixed(1));
     if (Math.abs(s.x * s.v[1] - s.y * s.v[0]) > 0.01 || side([s.x, s.y]) > far - 3 && s.v[0] * n[0] + s.v[1] * n[1] > 0) bad.shaft.push(P.name);
+    // the edges of the suction's opening are in the casing's wall: none runs on over the water to the wheel (owner, 2026-12-26)
+    var mo = pts('pump-suction').map(function (q) { return Math.hypot(q[0], q[1]); }); if (mo.length !== 4 || Math.min.apply(null, mo) < tip + 0.5) bad.mouth.push(P.name + ' ' + mo.map(function (v) { return v.toFixed(1); }) + ' wheel ' + tip.toFixed(1));
     // the pipe at each port: its next corner straight out from the flange
     ['suction', 'discharge'].forEach(function (id) {
       var q = pt(id), X = P.it.left + P.it.width / 2 + q.x, Y = P.it.top + P.it.height / 2 + q.y, got = P.next(id);
@@ -170,6 +172,7 @@ function suite(ck) {
   ck('pump: on every board the outlet lies on the casing\'s edge, along the way the rim moves there', table.length === 9 && !bad.edge.length, bad.edge.join(' | ') + ' of ' + table.length);
   ck('pump: every casing widens with the rotation, tongue to throat', !bad.wide.length, bad.wide.join(' | '));
   ck('pump: every suction runs to the shaft', !bad.shaft.length, bad.shaft.join());
+  ck('pump: the suction opens through the rim, no line of it lies over the water or the blades', !bad.mouth.length, bad.mouth.join(' | '));
   ck('pump: every pipe meets its flange and runs straight out of it', !bad.pipe.length, bad.pipe.join(' | '));
   suite.table = table;
 
