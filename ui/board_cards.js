@@ -300,7 +300,7 @@
   }
   /* the tab a reading belongs to: where its tile stands, or, for one that stands on the diagram alone, its system */
   /* the keys of this board in the guide's list of keys, and gone with it */
-  function listKeys() { var p = document.querySelector('.help-keys'), o = document.getElementById('ccKeys'); if (o) o.remove(); if (on && p) { o = p.appendChild(mk('span', '', ' · ' + Object.keys(LETTER).map(function (q) { return q.toUpperCase() + ' — ' + TABS[LETTER[q]]; }).join(' · ') + ' controls')); o.id = 'ccKeys'; } }
+  function listKeys() { var p = document.querySelector('.help-keys'), o = document.getElementById('ccKeys'); if (o) o.remove(); if (on && p && !PH()) { o = p.appendChild(mk('span', '', ' · ' + Object.keys(LETTER).map(function (q) { return q.toUpperCase() + ' — ' + TABS[LETTER[q]]; }).join(' · ') + ' controls')); o.id = 'ccKeys'; } }
   function homeAt(id) { return homeOf[id] || (TAGS[id] || [])[2]; }
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
@@ -637,5 +637,5 @@
     el.seg = row.appendChild(mk('div', 'seg')); [['1', 'On'], ['0', 'Off']].forEach(function (a) { var b = el.seg.appendChild(mk('button', '', a[1])); b.type = 'button'; b.setAttribute('data-lines', a[0]); b.addEventListener('click', function () { try { localStorage.setItem(KEY, a[0]); } catch (e) { /* private mode */ } outline(a[0] === '1'); }); });
     u.parentNode.parentNode.insertBefore(row, u.parentNode.nextSibling); outline(lined());
   }
-  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
+  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = (open); rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, pinned: pinned, pin: !!(el && el.pinKey), panel: LEFT ? 'left' : 'right', left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

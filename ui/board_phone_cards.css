@@ -65,3 +65,5 @@
 .app.cp.pv-p-instructor .instr-body { display: block !important; overflow-y: auto !important; } .app.cp #cklRun:not([hidden]), .app.cp #cklLog { display: block !important; height: auto !important; max-height: none !important; overflow: visible !important; }
 .app.cp #cklLog .ckl-more-cue, .app.cp #cklRun .ckl-back, .app.cp #cklRun .ckl-head { display: none !important; } .app.cp #cklLog .ckl-active, .app.cp #cklLog .ckl-body { max-height: none !important; overflow: visible !important; -webkit-mask: none !important; mask: none !important; } .app.cp #cklLog .ckl-ack-row { position: static !important; }
 .app.cp .pv-phead { height: 46px; } .app.cp.pv-p-instructor > .right-col > .panel.tools { top: calc(var(--pv-panel-top) + 46px); }
+/* no section lines and no setting for them (owner, 2026-12-25: "Remove those grey lines that segment the sections.") */
+.cp-stage .cc-lines, html.cp-on #ccLinesRow { display: none !important; }
