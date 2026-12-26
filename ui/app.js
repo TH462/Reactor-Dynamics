@@ -8681,26 +8681,25 @@
     openModal('missionOverlay');
   }
   /* ANNOUNCEMENTS (owner, 2026-12-26, RULINGS.md): site/news.js holds the entries. Drawn when the menu opens and then left alone: while it is open only the player's
-   * own press on the heading folds or unfolds it. `rd_news` = { id: the newest entry at that press, fold }. Folded stays folded until a newer entry exists. A first
-   * visit starts folded, and that is kept too: what was new before a player came is not news to them later. No storage: folded. */
+   * own press on the heading folds or unfolds it. OPEN FOR EVERYONE, a first visit too (owner, 2026-12-26: "Most people won't bother to open them I think"). Folded only when the
+   * player pressed Hide, until a newer entry exists (`rd_news` = { id: the newest entry at that press, fold }), or, not kept, on a phone held sideways. */
   var NEWS_KEY = 'rd_news', openSiteDoc = null;   // openSiteDoc: initSiteDocs
+  var newsHere = null;   // the same record for this page: it holds where nothing can be stored
   function newsFolded(id) {
+    if (newsHere && newsHere.id === id) return newsHere.fold;
+    if (window.innerHeight < 500) return true;   // a phone held sideways: the list first. Not the player's choice, so not kept
     try {
       var k = JSON.parse(localStorage.getItem(NEWS_KEY) || 'null'); if (k && k.id === id) return !!k.fold;
-      if (k) return false;
-      var v = JSON.parse(sessionStorage.getItem('rd_visit') || 'null');   // TEL's record of this visit: was this device here before?
-      if (v && v.returning) return false;
-      newsKeep(id, true);
-    } catch (e) { /* folded */ }
-    return true;
+    } catch (e) { /* open */ }
+    return false;
   }
-  function newsKeep(id, fold) { try { localStorage.setItem(NEWS_KEY, JSON.stringify({ id: id, fold: fold })); } catch (e) { /* this page only */ } }
+  function newsKeep(id, fold) { newsHere = { id: id, fold: fold }; try { localStorage.setItem(NEWS_KEY, JSON.stringify({ id: id, fold: fold })); } catch (e) { /* newsHere has it */ } }
   function drawNews() {
     var el = $('mpNews'), all = RD.News ? RD.News.items() : []; if (!el) return;
     if (!all.length) { el.innerHTML = ''; return; }
     var fold = newsFolded(all[0].id);
     el.setAttribute('data-newest', all[0].id);
-    el.innerHTML = '<button type="button" class="news-head" data-news="fold" aria-expanded="' + !fold + '" aria-controls="newsBody"><span class="news-h">Announcements</span><span class="news-tog">' + (fold ? 'Show' : 'Hide') + '</span></button>' +
+    el.innerHTML = '<button type="button" class="news-head" data-news="fold" aria-expanded="' + !fold + '" aria-controls="newsBody"><span class="news-h">Announcements<span class="news-new"' + (fold ? '' : ' hidden') + '>: ' + mesc(all[0].title) + '</span></span><span class="news-tog">' + (fold ? 'Show' : 'Hide') + '</span></button>' +
       '<div id="newsBody"' + (fold ? ' hidden' : '') + '>' + all.map(function (it) {
         return '<div class="news-item"><div class="news-t">' + mesc(it.title) + ' <span class="news-v">Version ' + mesc(it.version) + '</span></div><p>' + mesc(it.text) + '</p>' +
           RD.News.links(it).map(function (l) {
@@ -8714,7 +8713,7 @@
     var what = b.getAttribute('data-news'), body = $('newsBody'), fold;
     if (what === 'fold') {
       fold = !body.hidden; body.hidden = fold;
-      b.setAttribute('aria-expanded', String(!fold)); b.querySelector('.news-tog').textContent = fold ? 'Show' : 'Hide';
+      b.setAttribute('aria-expanded', String(!fold)); b.querySelector('.news-tog').textContent = fold ? 'Show' : 'Hide'; b.querySelector('.news-new').hidden = !fold;   // folded, the line still says what is new
       newsKeep($('mpNews').getAttribute('data-newest'), fold);
       TEL.command({ action: fold ? 'news_fold' : 'news_unfold' });
     } else if (what === 'classic') TEL.command({ action: 'news_classic_board' });   // the link itself opens the page

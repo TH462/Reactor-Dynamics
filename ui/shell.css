@@ -3305,10 +3305,16 @@ select.num-input { width: auto; }
   border: none; color: var(--key-on-tx); font-size: 9px; font-weight: 700; letter-spacing: .08em; background: var(--key-on);
 }
 /* Continue (#816), above the category list */
+/* The first view scrolls as one: announcements, Continue and list. Below 500 px (a phone held sideways) the whole window does, under its title, so no row is out of reach. */
+.mp-right:has(.mp-split:not(.picked)) { overflow-y: auto; } .mp-right:has(.mp-split:not(.picked)) > * { flex: none; } .mp-split:not(.picked) .mp-modes { overflow: visible; }
+@media (max-height: 499px) {
+  #missionOverlay .mission-modal { overflow-y: auto; } #missionOverlay .mission-head { position: sticky; top: 0; z-index: 2; flex: none; }
+  #missionOverlay .mission-body { flex: none; } #missionOverlay :is(.mp-right, .mp-modes, .mp-content) { overflow: visible; }
+}
 /* Announcements (site/news.js), over the first view of the Main Menu: one line folded, at most two short entries open. Plain text and a rule, no box. */
 .mp-news { flex: none; border-bottom: 1px solid var(--rule); }
 .news-head { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: 9px 18px; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
-.news-h { font-weight: 600; } .news-tog { color: var(--text-2); } .news-head:hover { background: #ffffff07; } .news-head:hover .news-tog { color: var(--text); text-decoration: underline; }
+.news-h { font-weight: 600; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .news-new { font-weight: 400; } .news-tog { flex: none; margin-left: 12px; color: var(--text-2); } .news-head:hover { background: #ffffff07; } .news-head:hover .news-tog { color: var(--text); text-decoration: underline; }
 #newsBody { padding: 0 18px 10px; } #newsBody[hidden] { display: none; }
 .news-item { margin-bottom: 9px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
 .news-t { color: var(--text); font-weight: 700; } .news-v { margin-left: 4px; font-weight: 400; color: var(--text-2); font-size: 12px; } .news-item p { margin: 1px 0 0; }

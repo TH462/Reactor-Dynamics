@@ -97,7 +97,7 @@
      README.md e4d994d3cc54bca4
      ch1_first_ten_minutes.md 8a094069d00425ea
      ch2_board_reactor.md dababeba258f9517
-     ch3_board_steam.md 2d251b095f7a5663
+     ch3_board_steam.md f6afcc2248c82140
      ch4_how_it_works.md 45057f3cb35338cb
      ch5_running.md 171f65cffe53f9fb
      ch6_when_things_go_wrong.md 6bce14e05639e329

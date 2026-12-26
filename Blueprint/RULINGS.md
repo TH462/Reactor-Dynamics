@@ -578,4 +578,5 @@ and a quote.
   the old board. The Instructor becomes 1.13.
 - **The Main Menu has an Announcements section at its top.** *(OWNER, 2026-12-26: "On the top of the main menu I want to add an
   announcements section. We can put announcements of new features and put the link for the v1.12 board.")* The entries are data in
-  `site/news.js`.
+  `site/news.js`. Open by default for everyone, a first visit too *(OWNER, 2026-12-26: "Why start the announcements folded?  Most people
+  won't bother to open them I think")*; folded only by the player's own Hide, until a newer entry, or on a phone held sideways.

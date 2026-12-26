@@ -2113,7 +2113,7 @@ var BASELINES = {
   // That is also the assurance worth having here: the step points at a control the player
   // can actually reach on the board in a real browser, which no Node gate can tell you.
   'run_news.js':            { code: 0, score: '30passed 0failed' },   // NEW (2026-12-26): the Announcements entries (site/news.js)
-  'verify_news_ui.js':      { code: 0, secs: 45, score: '46passed 0failed' },   // NEW (2026-12-26): the section on the Main Menu
+  'verify_news_ui.js':      { code: 0, secs: 90, score: '82passed 0failed' },   // NEW (2026-12-26): the section on the Main Menu
   'verify_manual_follow.js': { code: 0, secs: 132, score: '132checks', slow: true },   // 140 -> 132 MEASURED 2026-12-25: Raise Power has five control steps for nine, 2 checks each. 148 -> 138 MEASURED 2026-12-23: the Three Mile Island walkthrough is gone, five control steps at 2 checks each. 124 -> 148 MEASURED 2026-12-22 (#878): two new legs, 6 steps each.
        // 126 -> 124 MEASURED 2026-12-14 (lane/simple, #30/#149): startup's PR block and cooldown's folded steps left as separate steps. // 140 -> 126 MEASURED 2026-12-12: the retired pwr_tmi2_incident's step pills leave (140 on 7d3f2af0, the tree before its merge).   // 264 -> 225 (#514, 2026-08-25): PWR-only, same reason and same change as verify_e2e_ui — an ?engine=rbmk_pre follow cannot start on a shell that does not load that engine (the nav renders hidden; this gate timed out on it). The rbmk/bwr rows in manual_ui_map.js stay as data.
   // NEW 2026-08-08 (#387): freshness gate for the GENERATED ui/manual_data.js — every

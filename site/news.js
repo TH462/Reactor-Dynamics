@@ -2,7 +2,7 @@
  *
  * TO ANNOUNCE SOMETHING: add one entry at the TOP of ITEMS. No code. The menu shows the first two a visitor may see; the
  * rest of the history is the changelog, behind "All changes". An entry:
- *   id       never used before. A player who folded the section sees it open again when a new id is on top
+ *   id       never used before. A player who folded the section sees it open again when a new id is on top. Folded, the line shows the title
  *   version  the release that brings it, 'X.Y' or 'X.Y.Z'. The public site hides an entry that is newer than its own release
  *   title    a few words
  *   text     one or two plain sentences: facts, no advertising
