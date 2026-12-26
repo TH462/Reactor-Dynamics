@@ -178,7 +178,7 @@
     if (!on || !el || e.repeat || e.ctrlKey || e.metaKey || e.altKey || !LETTER.hasOwnProperty(e.key.toLowerCase())) return; var t = e.target;
     if (t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable) || (RD.PhoneView && RD.PhoneView.active())) return;
     if ([].some.call(document.querySelectorAll('[role="dialog"], .mission-overlay, .manual-overlay, .modal-overlay, [id$="Overlay"]'), function (o) { return !o.hidden && o.getClientRects().length; })) return;   // a window over the board has the keys
-    var k = LETTER[e.key.toLowerCase()]; show(open === k ? null : k);
+    var k = LETTER[e.key.toLowerCase()]; show(open !== k ? k : before && before !== pinned ? before : null);   // the letter of the open tab: back to the one before it, so that S, S or P, P swaps between two
   }
   /* WHAT EACH CONTROL ACTS ON (owner, 2026-12-25: "when hovering over a control to highlight the physical thing it's controlling."): a machine or pipe by its id, or a piece
    * of one machine (BIT). Every control needs an entry: test/verify_card_leaks_ui.js walks over all of them. RHR has no pump of its own: it uses the injection
@@ -222,7 +222,8 @@
   }
 
   var SCRAM = 'imrqr8ecji6';
-  var keep0 = null, rebuild = null, on = false, ctx = null, by = {}, homeOf = {}, el = null, open = null, page = 'reactor', mark = null, deps = {}, queued = false, pinned = null, keepPin;   // keepPin: what the next board pins, null for none; undefined, when somebody else rebuilds it (another condition, a walkthrough): as it was
+  var keep0 = null, rebuild = null, on = false, ctx = null, by = {}, homeOf = {}, el = null, open = null, page = 'reactor', mark = null, deps = {}, queued = false, pinned = null, before = null, last = null, keepPin;   // before: the tab open before this one; last: the one closed last
+  // keepPin: what the next board pins, null for none; undefined, when somebody else rebuilds it (another condition, a walkthrough): as it was
   function drv() { return RD.PwrBoardDriver; }
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function sv(t, a, host) { var e = document.createElementNS(NS, t); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (host) host.appendChild(e); return e; }
@@ -237,7 +238,7 @@
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
   }
   function prepare(c, main) {
-    on = which && main && !(RD.PhoneView && RD.PhoneView.active()); open = null; page = 'reactor'; mark = null; el = null; deps = {}; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
+    on = which && main && !(RD.PhoneView && RD.PhoneView.active()); open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (keepPin === undefined) before = last = null; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
     document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
     listKeys(); if (!on) ['ccNeed', 'ccLinesRow'].forEach(function (i) { var e = which && document.getElementById(i); if (e) e.remove(); });   // the phone's board, or another plant's: nothing of this one stays
     if (on) { small = pick(); if (pinned && !offered()) pinned = null; size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
@@ -299,7 +300,7 @@
   }
   /* the tab a reading belongs to: where its tile stands, or, for one that stands on the diagram alone, its system */
   /* the keys of this board in the guide's list of keys, and gone with it */
-  function listKeys() { var p = document.querySelector('.help-keys'), o = document.getElementById('ccKeys'); if (o) o.remove(); if (on && p) { o = p.appendChild(mk('span', '', ' · ' + Object.keys(LETTER).map(function (q) { return q.toUpperCase() + ' — ' + TABS[LETTER[q]]; }).join(' · ') + ' controls')); o.id = 'ccKeys'; } }
+  function listKeys() { var p = document.querySelector('.help-keys'), o = document.getElementById('ccKeys'); if (o) o.remove(); if (on && p) { o = p.appendChild(mk('span', '', ' · ' + Object.keys(LETTER).map(function (q) { return q.toUpperCase() + ' — ' + TABS[LETTER[q]]; }).join(' · ') + ' controls; the same letter again — back to the tab before')); o.id = 'ccKeys'; } }
   function homeAt(id) { return homeOf[id] || (TAGS[id] || [])[2]; }
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
@@ -349,7 +350,7 @@
     var tr = top.appendChild(mk('div', 'cc-trip')); el.trip = tr.appendChild(mk('b', 'cc-title')); el.why = tr.appendChild(mk('span', 'cc-lab')); tr.setAttribute('role', 'status');
     if (PIN) pn.appendChild(el.pin);
     var tb = pn.appendChild(mk('div', 'cc-tabs')); tb.setAttribute('role', 'tablist'); tb.setAttribute('aria-label', 'Controls');
-    Object.keys(TABS).forEach(function (t) { var b = el.tabs[t] = tb.appendChild(mk('button', 'cc-tab ' + loop(t), TABS[t])); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'cc-tab-' + t; b.setAttribute('aria-controls', 'ccPage'); b.setAttribute('data-tab', t); var q = Object.keys(LETTER).filter(function (l) { return LETTER[l] === t; })[0].toUpperCase(); b.title = TABS[t] + ' controls (key ' + q + ')'; b.setAttribute('aria-keyshortcuts', q); opener(b, t); if (Object.keys(el.tabs).length === ROW1) tb.appendChild(mk('i', 'cc-brk')); });
+    Object.keys(TABS).forEach(function (t) { var b = el.tabs[t] = tb.appendChild(mk('button', 'cc-tab ' + loop(t), TABS[t])); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'cc-tab-' + t; b.setAttribute('aria-controls', 'ccPage'); b.setAttribute('data-tab', t); var q = Object.keys(LETTER).filter(function (l) { return LETTER[l] === t; })[0].toUpperCase(); b.title = TABS[t] + ' controls (key ' + q + '; ' + q + ' again: back to the tab before)'; b.setAttribute('aria-keyshortcuts', q); opener(b, t); if (Object.keys(el.tabs).length === ROW1) tb.appendChild(mk('i', 'cc-brk')); });
     if (offered() && !pinned) { stage.classList.add('cc-canpin'); el.pinKey = tb.appendChild(mk('button', 'cc-pinkey')); el.pinKey.type = 'button'; el.pinKey.hidden = true; pinIcon(el.pinKey); el.pinKey.addEventListener('click', function () { pin(open); }); } else stage.classList.remove('cc-canpin');
     /* not Up and Down: on this board they are the rods (ui/app.js), whatever has the focus */
     tb.addEventListener('keydown', function (e) { var K = Object.keys(TABS), i = K.indexOf(e.target.getAttribute('data-tab')), N = K.length, d = { ArrowRight: 1, ArrowLeft: N - 1 }[e.key], n = e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : d ? (i + d) % N : -1; if (i < 0 || n < 0) return; e.preventDefault(); show(K[n]); el.tabs[K[n]].focus(); });
@@ -547,7 +548,7 @@
     el.stage.appendChild(g);
   }
   /* With nothing chosen the panel rests on the Reactor tab and nothing is dimmed */
-  function show(k, m) { if (k && k === pinned) { mark = m || null; fill(true); return; } open = k || null; page = k || (pinned === 'reactor' ? 'primary' : 'reactor'); mark = m || null; fill(); }
+  function show(k, m) { if (k && k === pinned) { mark = m || null; fill(true); return; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; page = k || (pinned === 'reactor' ? 'primary' : 'reactor'); mark = m || null; fill(); }
   function fill(again) {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(el.stage.querySelectorAll('.bd-pop'), function (p) { p.remove(); });
