@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Changed: "More information" in the walkthroughs (2026-12-26)
+
+- **The background of each step is new and is one story through a walkthrough.** It says why the step is done and what happens in the plant. It no longer repeats alarms or holds instructions: those are actions, checks, or lines that appear when the plant needs them.
+- **It stands under Rewind step and Continue**, open at first. Close it and it stays closed until you open it again, also on your next visit. Opening or closing it does not move Continue.
+- **Waits have one place:** "Takes about 4 plant-minutes" beside "Checks".
+
 ### Changed — the shutdown starts make decay heat (#863, #887; 2026-12-26)
 
 - **Hot Standby and Cold Shutdown (and the unlisted Mode 4 start) are a plant that ran at full power and shut down 90 days ago.** They made 0.01 W; they make 0.077 % of rated, 230 kW, with no xenon. Shutdown cooling carries it: Cooler flow starts at 10 % in Cold Shutdown. Boron, rods and the startup are unchanged (critical at step 492 before and after).

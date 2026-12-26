@@ -373,9 +373,8 @@ function readMenu(page) {
      * "move it slightly away" means in pixels. Measured on this tree at 12 px; banded at >= 10 so
      * a spacing tweak does not red it but reverting to the old 6 px does. */
     /* RE-AIMED 2026-12-24 (OWNER RULING, the short form): the heat-up's steps keep the background behind More. The same three claims on
-     * that block: it is labelled, it is a box, and it is as the ruling has it on arrival (shut; one press draws it in full). */
-    var shut = await page.evaluate(function () { var b = document.querySelector('#cklLog .ckl-why [data-ckl-whyfold]'); return !!b && b.getAttribute('aria-expanded') === 'false' && !document.querySelector('#cklLog .ckl-why-body'); });
-    await page.click('#cklLog .ckl-why [data-ckl-whyfold]').catch(function () {}); await page.waitForTimeout(400);
+     * that block: it is labelled, it is a box, and it is as the ruling has it on arrival (open since 2026-12-26). */
+    var onArr = await page.evaluate(function () { var b = document.querySelector('#cklLog .ckl-why [data-ckl-whyfold]'); return !!b && b.getAttribute('aria-expanded') === 'true' && !!document.querySelector('#cklLog .ckl-why-body'); });
     var whyLbl = await page.evaluate(function () {
       var log = document.getElementById('cklLog');
       var w = log && log.querySelector('.ckl-why');
@@ -405,8 +404,8 @@ function readMenu(page) {
        * ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: "B" = "revert to Background always
      * open", reversing #818 package C's closed-on-arrival <details>)*. The box must be drawn at more
      * than one line tall with no <details> around or inside it. Inverted from #818's fold check. */
-    ck('...and it is SHUT on arrival, and one press draws it in full (the short form, owner ruling 2026-12-24)',
-       shut && !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 80,
+    ck('...and it is OPEN on arrival, its text drawn in full (the short form, owner ruling 2026-12-26)',
+       onArr && !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 80,
        JSON.stringify(whyLbl.fold));
 
     /* ---- 5. EVERY PIXEL OF A NUMBER TILE TYPES INTO ITS BOX (#615) --------------------- */

@@ -19,7 +19,7 @@ If a check or the form itself must change, say so in your report. Do not change 
 
 ## What the card looks like
 
-- **Goal, numbered actions, rules (if any), alarm line, "Checks", More, the buttons.** The ticks stand under the word "Checks", so they do not read as a second list of
+- **Goal, numbered actions, rules (if any), alarm line, "Checks", the lines that come with the plant (`more_if`), the buttons, More information, the feedback line.** The ticks stand under the word "Checks", so they do not read as a second list of
   things to do. The suggested time warp is on the same line, at the right.
 - **One action is marked.** Entries that share a row and have no `until` are marked together, because the board cannot tell them apart.
 - **On a phone the closed step is "Step 2 of 5" and under it the marked action, two lines at most.** Words in brackets, "(CONTROL column)", are left to the
@@ -30,7 +30,8 @@ If a check or the form itself must change, say so in your report. Do not change 
   goes in brackets. A recovery is an action of its own, or a `fix` when the layer can read that it is needed (`spray_auto`, `heater_auto`). The phone's closed
   line shows only the first of the marked actions, so put the one that does the job first, not "Check ...", "Close ..." or "Press SLOW" alone (`run_ckl_short` fails on it).
 - A number and its unit stay on one line, and "plant-minute" and "1.0e-8" keep whole. The card does that; write a plain space.
-- More's text scrolls into view when it opens. "scroll for more" shows whenever the button row covers something.
+- **More information stands under the buttons** (owner, 2026-12-26: "You could put more info below the continue bar"). It is open at first; closed, it stays closed on every later step and visit until it is opened (`rd_more_open`). A press on it scrolls nothing, so Continue stays where it is. "scroll for more" shows whenever the button row covers something, or the line "More information" is under the panel's edge.
+- **Its text has one home: `RD.CKL_LEARN` in `ui/manual_procedures.js`**, one list per walkthrough in step order, and is written as one story from step to step. `aim`, `why` and the notes are gone from the short steps, except notes that explain an alarm. **Plant times have one home too: `RD.CKL_TAKES`**, drawn as "Takes about N plant-minutes" beside "Checks"; measure a new number on the typical ride, the routes gate holds it.
 
 ## The fields
 
@@ -67,8 +68,8 @@ A step is short when it has `do`.
 | `accs[].hold_s` | plant-seconds the row's own reading must stay in range, without a break, before the tick (Raise Power 5: ΔREF within ±5.0 for 300). A gauge outside for 2 plant-seconds or less does not restart the count. With `latch: true` the tick then stays | the card counts it |
 | `accs[].now`, `accs[].release` | never written by hand: they come from the table `RD.CKL_NOW` (below) | the tick goes off again |
 | `accs[].keep: true` | a limit that only has to stay true | only while it is broken |
-| `more_if: [{ p, op, v, say }]` | a line by More, from the first time the board reads that to the end of the step; begin it with "If" | only while the Instructor's rules are off |
-| `aim`, `note`, `why`, rows' `note` | background | behind More, unchanged |
+| `more_if: [{ p, op, v, say }]` | a line over the buttons, from the first time the board reads that to the end of the step; begin it with "If" | only while the Instructor's rules are off, or always with `own: true` (no rule says it) |
+| `RD.CKL_LEARN` (not a step field) | background | under the buttons, in More information |
 | `wait_speed`, `speed_text`, rows' own | the suggested time warp (below) | beside "Checks" |
 
 **Not drawn:** `target`, `control`, `label`, `pair`. A row's `ask` and `ask_1m` must be deleted. `run_ckl_short` fails on any

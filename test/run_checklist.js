@@ -1488,7 +1488,7 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
      fxs.learning.lead_fast === fxf.learning.lead,
      fxs.learning.lead + ' | ' + fxf.learning.lead + ' | ' + fxf.industry.lead);
   /* STEP NUMBERS WRITTEN IN `say` (voice pass, flagged): a number is right when it is the carrying step, or the step it names holds the same number the
-   * sentence quotes (e.g. "the 47 °F that step 11 waits for": step 11's own accs say 47). A renumbering reds this instead of going stale. */
+   * sentence quotes (e.g. "the 47 °F that step 11 waits for": step 11's own accs say 47), or the background of the step before it does (`learn` is one story, 2026-12-26: Cooldown 8 tells the 440 psi that ALIGN in step 9 needs). A renumbering reds this instead of going stale. */
   (function () {
     var bad = [], seen = 0;
     RD.MANUAL_PROCEDURES.pwr2.forEach(function (pr) { (pr.steps || []).forEach(function (st, i) { (st.watch || []).forEach(function (w) {
@@ -1499,7 +1499,7 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
             seen++; var n = +m[1];
             if (n === i + 1) continue;
             var tgt = pr.steps[n - 1], nums = (sent.match(/\b\d{2,}\b/g) || []);
-            if (!tgt || !nums.length || !nums.every(function (q) { return JSON.stringify(tgt).indexOf(q) >= 0; })) bad.push(w.id + '/' + reg + ': step ' + n);
+            if (!tgt || !nums.length || !nums.every(function (q) { return JSON.stringify(tgt).indexOf(q) >= 0 || String((pr.steps[n - 2] || {}).learn || '').indexOf(q) >= 0; })) bad.push(w.id + '/' + reg + ': step ' + n);
           }
         });
       });

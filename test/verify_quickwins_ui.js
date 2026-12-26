@@ -1157,8 +1157,8 @@ function ck(name, ok, detail) {
   await pg.evaluate(function () { var b = document.createElement('button'); b.setAttribute('data-ckl-start', 'pwr_raise_power'); document.body.appendChild(b); b.click(); b.remove(); }); await pg.waitForTimeout(600);
   var in8 = await pg.locator('#cklRun .ckl-intro').textContent().catch(function () { return ''; }); ck('QW18b the opening of the part stands on step 1', /^In this part/.test(in8) && /100\sMW/.test(in8), in8.slice(0, 80));
   await pg.evaluate(async function () { var s = RD.__dev.service(), c = s.instructor.checklist; for (var i = 0; i < 40 && !s.instructor.checklist.complete; i++) { s.handleCommand({ action: 'checklist_check', index: c.idx }); await new Promise(function (r) { setTimeout(r, 150); }); } });
-  await pg.waitForTimeout(700); await pg.click('#cklRun .ckl-why-tog', { timeout: 5000 }); await pg.waitForTimeout(500);
-  ck('QW18c More on the finished card opens', await pg.locator('#cklRun .ckl-why-body').count() === 1);
+  await pg.waitForTimeout(700); var m8 = [await pg.locator('#cklRun .ckl-why-body').count()]; for (var j8 = 0; j8 < 2; j8++) { await pg.click('#cklRun .ckl-why-tog', { timeout: 5000 }); await pg.waitForTimeout(500); m8.push(await pg.locator('#cklRun .ckl-why-body').count()); }
+  ck('QW18c More on the finished card is open, shuts and opens', m8.join() === '1,0,1', m8.join());
   var t8 = await pg.evaluate(function () { return RD.__dev.service().simTime; }); await pg.click('#cklBtns .ckl-next-main', { timeout: 5000 }); await pg.waitForTimeout(700);
   var n8 = await pg.evaluate(function () { var s = RD.__dev.service(); return { id: s.instructor.checklist.procedure_id, t: s.simTime }; }); ck('QW18d the first button goes on into Hold Full Power, the clock kept', n8.id === 'pwr_hold_power' && n8.t >= t8, JSON.stringify([t8, n8]));
   await pg.close();

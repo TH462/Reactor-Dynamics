@@ -5829,6 +5829,7 @@ async function testWalkthroughPanelChrome(page) {
         var w = document.querySelector('.ckl-active .ckl-why'), a = document.querySelector('.ckl-active .ckl-ack-row');
         return !!(w && a && (w.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING));
       })(),
+      short: !!document.querySelector('.ckl-active.ckl-short'),
     };
   });
   /* positive control: the card really is drawn, with a why on the active step — without this
@@ -5888,11 +5889,14 @@ async function testWalkthroughPanelChrome(page) {
    * claim is READING ORDER — the buttons come after the why — so that is asserted on the DOM, and the
    * geometric form still binds unless the row is the pinned one at the log floor. Against the OLD
    * (unpinned) card: order true, and the row sat below the why, so it passes there too. */
-  if (!r.ackAfterWhy) {
-    throw new Error('#687 item 3: Rewind/Continue precedes the why block in reading order');
+  /* A STEP IN THE SHORT FORM IS THE OTHER WAY ROUND (OWNER, 2026-12-26: "You could put more info below the continue bar"): its background
+   * is under the row, in reading order and on the screen. The older form keeps #687. */
+  if (r.short ? r.ackAfterWhy : !r.ackAfterWhy) {
+    throw new Error('#687 item 3: Rewind/Continue ' + (r.short ? 'follows "More information"' : 'precedes the why block') + ' in reading order');
   }
+  if (r.short && r.why.top < r.ackRow.bottom - 1) throw new Error('"More information" (top ' + r.why.top + ') is drawn over the Continue row (bottom ' + r.ackRow.bottom + ')');
   var pinned = r.logBox && Math.abs(r.ackRow.bottom - r.logBox.bottom) <= 2;
-  if (r.ackRow.top < r.why.bottom && !pinned) {
+  if (!r.short && r.ackRow.top < r.why.bottom && !pinned) {
     throw new Error('#687 item 3: Rewind/Continue (top ' + r.ackRow.top + ') is drawn ABOVE the ' +
       'why block (bottom ' + r.why.bottom + ') and is not the row pinned at the log floor (' +
       (r.logBox ? r.logBox.bottom : 'no log') + ')');

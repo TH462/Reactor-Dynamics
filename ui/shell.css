@@ -2944,7 +2944,9 @@ select.num-input { width: auto; }
   display: block; color: var(--muted);
   font-size: 10px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; font-weight: 700;
 }
-/* CONTINUE IS ALWAYS ON SCREEN (#818). The Rewind / Continue row stays the LAST thing in the step
+/* A SHORT STEP HAS "MORE INFORMATION" UNDER THIS ROW (owner, 2026-12-26): the row stands in its own place after the checks and is
+   held at the floor only while the actions and checks alone are longer than the panel.
+   CONTINUE IS ALWAYS ON SCREEN (#818). In the other steps the Rewind / Continue row stays the LAST thing in the step
    (#687 item 3: under the text) but is pinned to the floor of the scrolling #cklLog, so a long step
    scrolls its TEXT behind the row instead of scrolling the button out of sight. Opaque, on the
    step card's own ground, so text passing under it does not show through. */
@@ -2956,7 +2958,7 @@ select.num-input { width: auto; }
 /* ...and the scroll cue: a fade above the pinned row plus a "scroll for more" label, shown only
    while text is hidden below the fold (`.ckl-more`, set by cklMoreCue in ui/app.js). */
 .ckl-more-cue { display: none; margin-left: auto; font-size: 11px; color: var(--muted); }
-.ckl-log.ckl-more .ckl-active .ckl-more-cue { display: inline; }
+.ckl-log.ckl-more .ckl-active .ckl-more-cue, .ckl-log.ckl-more-under .ckl-active .ckl-more-cue { display: inline; }
 /* the same cue for the recap at the end of a finished leg, pinned to the panel floor (the kept step's scrolls away with it) */
 .ckl-end-cue { display: none; position: sticky; bottom: 0; z-index: 3; text-align: center; padding: 4px 0; font-size: 12px; color: var(--text); background: var(--bg-elevated); }
 .ckl-log.ckl-more .ckl-end-cue { display: block; }

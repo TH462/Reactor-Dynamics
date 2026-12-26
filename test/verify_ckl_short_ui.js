@@ -25,8 +25,18 @@ var BREAKS = {
   line_wide: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do li{min-width:420px}</style>");' };
 /* one broken thing per item of the look */
 var css = function (x) { return 'document.head.insertAdjacentHTML("beforeend", "<style>' + x + '</style>");'; };
+var OBS = function (f) { return 'var OB = function () { var m = document.querySelector(".ckl-active .ckl-more-box"), k = document.querySelector(".ckl-active .ckl-ack-row"); if (!m || !k) return; ' + f + ' }; new MutationObserver(OB).observe(document.body, { childList: true, subtree: true });'; };
+/* where "More information" stands and what remembers it (owner, 2026-12-26: "You could put more info below the continue bar") */
+var PLACE = {
+  fold_above: OBS('if (k.compareDocumentPosition(m) & 4) k.parentNode.insertBefore(m, k);'),
+  order_unseen: OBS('if (k.compareDocumentPosition(m) & 4) k.parentNode.insertBefore(m, k.parentNode.firstChild);') + ' ' + css('.ckl-active .ckl-body{display:flex;flex-direction:column}.ckl-active .ckl-more-box{order:5}.ckl-active .fb-step{order:6}'),
+  hint_no_under: css('.ckl-more-under .ckl-more-cue{display:none!important}'),
+  row_loose: css('.ckl-ack-row{position:static!important}'),
+  fold_scrolls: 'document.addEventListener("click", function (e) { if (e.target.closest("[data-ckl-whyfold]")) setTimeout(function () { document.getElementById("cklLog").scrollTop += 60; }, 80); });',
+  say_in_fold: OBS('var q = document.querySelector(".ckl-active .ckl-more-say"); if (q && q.parentNode !== m) m.appendChild(q);'),
+  fold_forgets: 'var s1 = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k !== "rd_more_open") return s1.call(this, k, v); };'
+};
 var LOOK = {
-  more_unseen: 'var d0 = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop"); window.__open = 0; document.addEventListener("click", function (e) { if (e.target.closest("[data-ckl-whyfold]")) window.__open = Date.now(); }, true); Object.defineProperty(Element.prototype, "scrollTop", { configurable: true, get: d0.get, set: function (v) { if (Date.now() - window.__open < 300) return; d0.set.call(this, v); } });',
   more_moves_page: 'document.addEventListener("click", function (e) { if (e.target.closest("[data-ckl-whyfold]")) setTimeout(function () { document.getElementById("cklBtns").scrollIntoView({ block: "start" }); for (var e = document.getElementById("cklLog").parentElement; e; e = e.parentElement) e.scrollTop -= 37; }, 100); });',
   more_again: 'setInterval(function () { var m = document.querySelector(".ckl-more-box.ckl-why-open"), l = document.getElementById("cklLog"); if (m && l) l.scrollTop += m.getBoundingClientRect().top - l.getBoundingClientRect().top; }, 200);',
   hint_stale: 'window.ResizeObserver = function () { return { observe: function () {}, disconnect: function () {}, unobserve: function () {} }; };',
@@ -154,7 +164,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
   async function paints(old) {
     var p = await b.newPage({ viewport: { width: 1600, height: 1000 } }), hit = 0; p.setDefaultTimeout(15000);
     if (old) await p.route(/\/ui\/app\.js/, function (q) { var s = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'), n = s.replace('cklState.livePend = false; cklState.moreHeld = true; return;', 'return;'); hit = n !== s; q.fulfill({ contentType: 'text/javascript', body: n }); });
-    await start(p); await go(p, 4); await p.mouse.move(5, 5); await p.click('[data-ckl-whyfold]'); await p.mouse.move(5, 5); await p.waitForTimeout(5300);
+    await start(p); await go(p, 4); await p.mouse.move(5, 5); await p.waitForTimeout(5300);   // open on arrival
     var o = await p.evaluate(async function () {
       var v = RD.__dev.service(), c = v.instructor.checklist, cast = function () { v._broadcast(v._assembleWithInstructor()); return new Promise(function (ok) { requestAnimationFrame(function () { requestAnimationFrame(ok); }); }); }; v.stop(); v.running = false;
       Object.assign(c.proc.steps[3].accs[0], { p: 'power_pct', op: '>', v: 0, tol: undefined });   // a row the frozen plant meets, so it stays ticked
@@ -171,7 +181,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await p.goto(URL + (q || '')); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     await p.evaluate(function () { var o = document.getElementById('missionOverlay'); if (o) o.hidden = true; RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); document.getElementById('manualBtn').click(); });
     await p.waitForSelector('#manualNav [data-msec="procedures"]', { state: 'attached' }); await p.evaluate(function () { document.querySelector('#manualNav [data-msec="procedures"]').click(); });
-    await p.waitForSelector('#manualContent [data-checklist="pwr_lower_power"]', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, LOOK[br]);
+    await p.waitForSelector('#manualContent [data-checklist="pwr_lower_power"]', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, LOOK[br] || PLACE[br]);
     await p.evaluate(function () { document.querySelector('#manualContent [data-checklist="pwr_lower_power"]').click(); }); await p.waitForSelector('.ckl-short', { state: 'attached' });
   }
   var run2 = function (p, s) { return p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = true; var t = v.simTime; while (v.simTime - t < s) v.tick(); v.running = false; }, s); };
@@ -184,7 +194,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
       var f = rgb(getComputedStyle(e).color).map(function (v, i) { return i > 2 ? v : bg[i] + (v - bg[i]) * o; }), a = lum(f), b = lum(bg); return (Math.max(a, b) + .05) / (Math.min(a, b) + .05); };
     var log = document.getElementById('cklLog'), ack = q('.ckl-ack-row'), pv = ack.previousElementSibling, body = q('.ckl-why-body'), done = q('.ckl-do-done'), c = q('.wt-continue'), w = q('.wt-rewind'), cs = c && getComputedStyle(c), t = q('.ckl-tick'), box = document.getElementById('ph') || document.getElementById('cklRun');
     var sc = [], e = log.parentElement; for (; e; e = e.parentElement) sc.push(e.scrollTop);
-    return { cut: vis(pv) && r(pv).bottom > r(ack).top + 2, cue: vis(q('.ckl-more-cue')), more: body ? { seen: Math.min(r(body).bottom, r(ack).top) - Math.max(r(body).top, r(log).top), top: r(body).top - r(log).top, h: r(body).height } : null,
+    return { cut: vis(pv) && r(pv).bottom > r(ack).top + 2, cue: vis(q('.ckl-more-cue')), under: r(q('.ckl-why-tog')).bottom > r(log).bottom + 2, ack: r(ack).top, more: body ? { below: r(body).top - r(ack).bottom, h: r(body).height } : null,
       up: sc.join(), top: log.scrollTop, now: document.querySelectorAll('.ckl-do-now').length, done: done ? contrast(done) : null, tick: t && r(t).top - r(q('.ckl-do')).top, head: vis(q('.ckl-chk-h b')) ? q('.ckl-chk-h b').textContent : '', warp: vis(q('.ckl-short-warp')) ? q('.ckl-short-warp').textContent : '',
       cont: c && { bg: cs.backgroundColor, color: contrast(c), edge: cs.borderTopColor, off: c.disabled }, rew: { edge: getComputedStyle(w).borderTopColor }, text: box.innerText, wide: Math.max.apply(null, [].map.call(document.querySelectorAll('.ckl-short *'), function (x) { return r(x).right; })) - r(box).right,
       ends: [].map.call(document.querySelectorAll('.ckl-do li, .ckl-alarm, .ckl-tick, .ckl-txt, .ckl-line span'), function (x) { return x.textContent; }).join(' | '), lineTop: q('.ckl-line') && r(q('.ckl-line')).top - r(box).top }; }); };
@@ -202,8 +212,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await go(p, 2); await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'set_load_target', mwe: 75 }); }); await run2(p, 3); await p.waitForTimeout(400); c = await card(p); var dark = c;
     ck('a finished action reads at 4.5 to 1 or better on the desktop card', c.done >= 4.5, c.done);
     ck('no number is parted from its unit', /577\u00a0°F/.test(c.ends) && /75\u00a0MW/.test(c.ends) && /2\u00a0plant\u2011minutes/.test(c.ends) && !/plant-(?:minute|second|hour)/.test(c.ends) && !/\d (?:°F|%|MW|psi|times|plant-)/.test(c.ends), c.ends);
-    var at = c.up; await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(400); c = await card(p); ck('desktop: More opens with its text in view, the page unmoved', c.more && c.more.top >= 0 && c.more.seen >= Math.min(c.more.h, 200) - 2 && c.up === at, c.more);
-    await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 0; }); await run2(p, 40); await p.waitForTimeout(500); c = await card(p); ck('...and only once: the reader scrolls back up, the plant redraws the card, it stays', c.top < 2 && !!c.more, c.top);
+    var at = c.up; await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(300); var sh = await card(p); await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(400); c = await card(p); ck('desktop: More shut and opened again, its text under Continue, the page unmoved', !sh.more && c.more && c.more.below >= 0 && c.more.h > 40 && c.up === at && sh.up === at, [sh, c.more]);
+    await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 0; }); await run2(p, 40); await p.waitForTimeout(500); c = await card(p); ck('...the reader is at the top, the plant redraws the card, it stays', c.top < 2 && !!c.more, c.top);
     await p.click('[data-ckl-whyfold]'); await p.waitForTimeout(200);
     if (br && !(FAR[br] > 1)) { await p.close(); return { n: n, bad: bad }; }
     /* every action of every short step on the closed line, at 360 px, in the font this machine has */
@@ -214,10 +224,9 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
         await go(p, 4); await run2(p, 2); await p.waitForTimeout(300); if (await p.evaluate(function () { return !document.querySelector('#ph .ckl-phone-open') && !document.getElementById('ph').classList.contains('ckl-phone-open'); })) await p.click('#ph [data-ckl-line]');   // step 4 has a tab of its own and its first line stands on it (step 2 has none since the tab belongs to the line)
         var tab = await p.evaluate(function () { var h = document.querySelector('#ph .ckl-tab'), e = document.querySelector('#ph .ckl-line-tab'); return [h && h.getClientRects().length, e && e.getClientRects().length]; }); ck('...and names the tab once, as the heading of its actions', tab[0] === 1 && tab[1] === 0, tab); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); }
       for (var k of [1, 5]) { await go(p, k); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(250); c = await card(p);
-        ck(w + ' px, step ' + k + ': opened, "scroll for more" shows exactly when something is cut off', c.cut === c.cue && (k !== 5 || c.cut), [c.cut, c.cue]);
+        ck(w + ' px, step ' + k + ': opened, "scroll for more" shows exactly when something of the step or the line "More information" is cut off', (c.cut || c.under) === c.cue && (k !== 5 || c.cut), [c.cut, c.under, c.cue]);
         ck('...the step number is said once, and the head above it takes 50 px or less', says(c.text, /\bstep \d of 5\b|\b\d\/5\b/gi) === 1 && c.lineTop - 8 <= 50, [c.lineTop, c.text.slice(0, 120)]);
-        if (k === 5) { await p.click('#ph [data-ckl-whyfold]'); await p.waitForTimeout(400); c = await card(p); ck('...More opens with its text in view', c.more && c.more.top >= 0 && c.more.seen >= 120, c.more);
-          await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 1e5; }); await p.waitForTimeout(200); c = await card(p); ck('...and at its end the hint is gone', !c.cut && !c.cue, [c.cut, c.cue]); await p.click('#ph [data-ckl-whyfold]'); await p.waitForTimeout(150); }
+        if (k === 5) { await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 1e5; }); await p.waitForTimeout(200); c = await card(p); ck('...and at its end the hint is gone', !c.cut && !c.under && !c.cue, [c.cut, c.under, c.cue]); }
         await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(150); }
     }
     await go(p, 2); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(200); c = await card(p);
@@ -231,14 +240,42 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     for (var z of [[393, 760], [360, 640]]) { var o = { viewport: { width: z[0], height: z[1] }, hasTouch: true, isMobile: true }, nm = z.join('x') + ' page, '; p = await b.newPage(o); p.setDefaultTimeout(15000); await start(p, br, '&board=classic'); await p.evaluate(function () { document.querySelectorAll('.manual-overlay, #manualOverlay').forEach(function (e) { e.hidden = true; }); });
       for (k of [2, 5]) { await go(p, k); await p.evaluate(function () { document.getElementById('cklRun').scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); c = await card(p); at = c.up;
         ck(nm + 'step ' + k + ': the hint shows what is cut off, nothing runs over the edge', c.cut && c.cue && c.wide < 1, [c.cut, c.cue, c.wide]);
-        await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 1e5; }); await p.waitForTimeout(150); await p.tap('[data-ckl-whyfold]'); await p.waitForTimeout(450); c = await card(p); ck('...More opens with its text in view, and the page does not move', c.more && c.more.top >= 0 && c.more.seen >= 120 && c.up === at, [c.more, c.up, at]);
-        await p.tap('[data-ckl-whyfold]'); await p.waitForTimeout(200); }
+        await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 1e5; }); await p.waitForTimeout(150); await p.tap('[data-ckl-whyfold]'); await p.waitForTimeout(450); c = await card(p); var c2 = c; await p.tap('[data-ckl-whyfold]'); await p.waitForTimeout(300); c = await card(p); ck('...More shuts and opens under Continue, and the page does not move', !c2.more && c.more && c.more.below >= 0 && c2.up === at && c.up === at, [c2.up, c.more, c.up, at]); }
       ck(nm + 'an unlit Continue is the quiet one of the desktop card, the step number is said once', c.cont.edge === dark.cont.edge && c.cont.bg === dark.cont.bg && says(c.text, /\bstep \d of 5\b|\b\d\/5\b/gi) === 1, [c.cont, dark.cont]); await p.close(); }
     return { n: n, bad: bad };
   }
+  /* MORE INFORMATION UNDER CONTINUE (owner, 2026-12-26: "You could put more info below the continue bar"): at every step Continue is in view on arrival; the fold is under it on the screen and for the Tab key; a press
+   * on the fold moves neither; a line that comes with the plant stays over Continue, also with the fold shut; the choice outlives a reload; a browser that keeps nothing still keeps it for the visit. */
+  async function place(br) {
+    var bad = [], n = 0, ck = function (t, ok, note) { n++; if (!ok) bad.push(t); if (!br) console.log((ok ? '  PASS  ' : '  FAIL  ') + t + (ok || note == null ? '' : '\n        ' + JSON.stringify(note))); };
+    var at = function (p) { return p.evaluate(function () { var q = function (s) { return document.querySelector('.ckl-active ' + s); }, r = function (e) { return e.getBoundingClientRect(); }, l = document.getElementById('cklLog'), k = q('.ckl-ack-row'), m = q('.ckl-more-box'), y = q('.ckl-more-say'), nx = document.querySelector('.bp-next'), f = q('.fb-step');
+      return { row: Math.round(r(k).top), seen: r(k).top >= r(l).top - 1 && r(k).bottom <= Math.min(r(l).bottom, innerHeight) + 1, below: r(m).top >= r(k).bottom - 1 && !!(k.compareDocumentPosition(m) & 4), last: !f || r(f).top >= r(m).bottom - 1, say: y ? r(y).height > 0 && !!(y.compareDocumentPosition(k) & 4) && !m.contains(y) : null, open: !!q('.ckl-why-body'), line: !!nx && nx.getClientRects().length > 0 && r(nx).bottom <= innerHeight && r(nx).top >= 0 }; }); };
+    var press = async function (p) { await p.evaluate(function () { document.querySelector('.ckl-active [data-ckl-whyfold]').click(); }); await p.waitForTimeout(300); };
+    var p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(15000); await start(p, br);
+    await p.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_lower_power'; })[0].steps.forEach(function (st) { st.more_if = [{ own: true, say: 'A line that comes with the plant.' }]; }); var o = RD.InstructorLayer.prototype, g = RD.__dev.service()._assembleWithInstructor; RD.__dev.service()._assembleWithInstructor = function () { var s = g.apply(this, arguments); if (s.instructor && s.instructor.checklist) s.instructor.checklist.more_on = [true]; return s; }; });
+    var out = [], moved = [], put = [], says = [];
+    for (var k = 1; k <= 5; k++) { await go(p, k); await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 0; }); await p.waitForTimeout(100); var a = await at(p); await press(p); var c = await at(p); await press(p); var d = await at(p);
+      if (!a.seen) out.push(k); if (!a.below || !d.last) put.push([k, a]); if (Math.abs(c.row - a.row) > 1 || Math.abs(d.row - a.row) > 1 || c.open || !d.open) moved.push([k, a.row, c.row, d.row]); if (!a.say || !c.say) says.push([k, a.say, c.say]); }
+    ck('1280x720: Continue is in view on arrival at every step of Lower Power', !out.length, out); ck('..."More information" stands under it, and the feedback line under that', !put.length, put);
+    ck('...a press on "More information" does not move Continue', !moved.length, moved); ck('...a line that comes with the plant stands over Continue, with the fold open or shut', !says.length, says);
+    /* a panel that ends just under Continue: nothing of the step is covered, the hint says there is more */
+    var hint = await p.evaluate(async function () { var l = document.getElementById('cklLog'), was = l.style.cssText, k = document.querySelector('.ckl-active .ckl-ack-row'), e = document.querySelector('.ckl-active .ckl-more-cue'); RD.__dev.service().stop(); k.style.position = 'static'; l.scrollTop = 0; l.style.cssText = was + ';flex:none;max-height:none;height:' + Math.ceil(k.getBoundingClientRect().bottom - l.getBoundingClientRect().top + 4) + 'px'; k.style.position = ''; await new Promise(function (d) { setTimeout(d, 300); }); var o = getComputedStyle(e).display !== 'none', f = l.classList.contains('ckl-more'); l.style.cssText = was; return [o, f]; });
+    ck('...with only "More information" under the panel\u2019s edge, "scroll for more" shows and nothing is faded', hint[0] && !hint[1], hint);
+    await p.evaluate(function () { var v = RD.__dev.service(); v.stop(); var c = document.querySelector('.ckl-active .wt-continue'); c.disabled = false; c.focus({ preventScroll: true }); }); await p.keyboard.press('Tab');
+    ck('...and the Tab key goes from Continue to "More information"', await p.evaluate(function () { return !!document.activeElement && document.activeElement.hasAttribute('data-ckl-whyfold'); }));
+    await press(p); await start(p, br); await go(p, 1); var e1 = (await at(p)).open; await press(p); await start(p, br); await go(p, 1); var e2 = (await at(p)).open; ck('shut, it is shut after a reload; opened, open after the next', !e1 && e2, [e1, e2]); await p.close();
+    if (br) return { n: n, bad: bad };
+    p = await b.newPage({ viewport: { width: 1280, height: 720 } }); p.setDefaultTimeout(15000); var err = []; p.on('pageerror', function (e) { err.push(e.message); });
+    await p.addInitScript(function () { ['getItem', 'setItem'].forEach(function (f) { var o = Storage.prototype[f]; Storage.prototype[f] = function (k) { if (k === 'rd_more_open') throw new Error('blocked'); return o.apply(this, arguments); }; }); });
+    await start(p); await go(p, 1); var b1 = (await at(p)).open; await press(p); await go(p, 2); var b2 = (await at(p)).open; ck('a browser that keeps nothing: open at first, shut on the next step once shut, no error', b1 && !b2 && !err.length, [b1, b2, err]); await p.close();
+    for (var z of [[390, 844], [360, 740]]) { p = await b.newPage({ viewport: { width: z[0], height: z[1] }, hasTouch: true, isMobile: true }); p.setDefaultTimeout(15000); await start(p); var lost = [], mv = [];
+      for (k = 1; k <= 5; k++) { await go(p, k); await p.evaluate(function () { RD.BoardPhone.open('instructor'); }); await p.waitForTimeout(150); a = await at(p); await press(p); c = await at(p); await press(p); if (!a.line || !a.below) lost.push([k, a]); if (Math.abs(c.row - a.row) > 1) mv.push([k, a.row, c.row]); }
+      ck(z.join('x') + ': the step line has its Continue at every step, the card has "More information" under Continue, and a press on it moves nothing', !lost.length && !mv.length, [lost, mv]); await p.close(); }
+    return { n: n, bad: bad };
+  }
   var one = (process.argv.find(function (a) { return /^--break=/.test(a); }) || '').slice(8), only = process.argv.indexOf('--look') >= 0, clean = process.argv.indexOf('--clean') >= 0;
-  var all = [[BREAKS, ride], [LOOK, look]].slice(only ? 1 : 0), n = 0, f = 0;
-  if (one) { var r1 = await (LOOK[one] ? look : ride)(one); console.log(r1.bad); }
+  var all = process.argv.indexOf('--place') >= 0 ? [[PLACE, place]] : [[BREAKS, ride], [PLACE, place], [LOOK, look]].slice(only ? 2 : 0), n = 0, f = 0;
+  if (one) { var r1 = await (LOOK[one] ? look : PLACE[one] ? place : ride)(one); console.log(r1.bad); }
   else {
     var q0 = await paints(false), q1 = clean ? null : await paints(true); [['More open and a row ticks: at most one read of its layout in 20 paints', q0.open && q0.reads <= 1, q0], ['...and when More closes, the live row is in view', q0.up, q0]].concat(q1 ? [['red by injection: the wait kept while More is open', q1.hit && q1.reads >= 15, q1]] : []).forEach(function (c) { n++; if (!c[1]) f++; console.log((c[1] ? '  PASS  ' : '  FAIL  ') + c[0] + ' ' + JSON.stringify(c[2])); });
     for (var a of all) { var r = await a[1](null); n += r.n; f += r.bad.length; }

@@ -5378,7 +5378,7 @@
    * stays closed on subsequent steps until opened"). Kept for the next visit; with the storage blocked it lasts as long as the page. */
   var cklFoldOpen = (function () { try { return localStorage.getItem('rd_more_open') !== '0'; } catch (e) { return true; } })();
   function cklFoldSet(on) { cklFoldOpen = on; try { localStorage.setItem('rd_more_open', on ? '1' : '0'); } catch (e) { /* cklFoldOpen has it */ } }
-  var cklWhyOpenKey = null, cklWhyFocus = false, cklMoreOpened = false;
+  var cklWhyOpenKey = null, cklWhyFocus = false;
   function cklWhyFolded(pr, st) {
     if (!st || !st.why) return false;
     if (st.why_fold != null) return !!st.why_fold;
@@ -6420,7 +6420,12 @@
     var more = log.scrollHeight - log.scrollTop - log.clientHeight > 4 + (rr ? rr.offsetHeight + 6 : 0);
     /* a short step: text is hidden when the pinned row covers what stands before it. Read off the two, so it holds whichever box round the card scrolls. */
     var box = $('cklLog'), sh = box && box.querySelector('.ckl-active.ckl-short:not(.ckl-last-kept) .ckl-ack-row'), pv = sh && sh.previousElementSibling;
-    if (sh) { log = box; more = !!pv && pv.getBoundingClientRect().bottom > sh.getBoundingClientRect().top + 2; }
+    if (sh) {
+      log = box; more = !!pv && pv.getBoundingClientRect().bottom > sh.getBoundingClientRect().top + 2;
+      /* nothing of the step is covered, but the line "More information" itself is under the edge: the hint alone, without the fade over the checks */
+      var tg = box.querySelector('.ckl-active .ckl-more-box .ckl-why-tog'), under = !more && !!tg && tg.getBoundingClientRect().bottom > box.getBoundingClientRect().bottom + 2;
+      if (log.classList.contains('ckl-more-under') !== under) log.classList.toggle('ckl-more-under', under);
+    }
     if (log.classList.contains('ckl-more') !== more) log.classList.toggle('ckl-more', more);
   }
 
@@ -6433,16 +6438,10 @@
     if (cklCueRO) cklCueRO.disconnect(); else cklCueRO = new ResizeObserver(function () { cklMoreCue($('cklLog')); });
     cklCueRO.observe(box); [].forEach.call(box.querySelectorAll('.ckl-step'), function (e) { cklCueRO.observe(e); });
   }
-  /* MORE WAS OPENED: bring its text into view, once, in the card's own box and never the page (the box is #cklLog or #instrLog). */
-  function cklShowMore(log) {
-    var m = log.querySelector('.ckl-more-box.ckl-why-open'); if (!m || (log.id !== 'cklLog' && log.id !== 'instrLog')) return;
-    var b = m.getBoundingClientRect(), d = Math.min(b.top - log.getBoundingClientRect().top - 4, b.bottom - cklLiveFloor(log) + 6);
-    if (d > 0) log.scrollTop += Math.ceil(d);
-  }
   /* is the reader in More's text: the live row does not pull them out of it */
   function cklInMore(log) {
     var m = log.querySelector('.ckl-more-box .ckl-why-body'); if (!m) return false;
-    var b = m.getBoundingClientRect(); return b.top < cklLiveFloor(log) - 20 && b.bottom > log.getBoundingClientRect().top + 20;
+    var b = m.getBoundingClientRect(), g = log.getBoundingClientRect(); return b.top < g.bottom - 20 && b.bottom > g.top + 20;
   }
 
   /* THE HOLD-PROGRESS LINE (#818). A row that needs PLANT TIME as well as a reading — the rods
@@ -6570,11 +6569,15 @@
         (x.wait || x.met ? '' : p && p.k === 'hold' && p.counting === false ? '<div class="ckl-crit-when ckl-prog">Must hold for ' + Math.round(p.need) + ' plant-seconds</div>' : cklProgLine(en, av) + cklMarkLine(en, av)) + '</div>';
     }).join('');
   }
+  /* The lines that come and go with the plant (`more_if`) are not background: they stand at the checks, over Continue, whether the fold is open or not. */
+  function cklShortSay(st, ck) {
+    return (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k] && (m.own || !insOn()); }).map(function (m) { return '<div class="ckl-more-say">' + mesc(m.say) + '</div>'; }).join('');
+  }
+  /* MORE INFORMATION STANDS UNDER THE CONTINUE ROW (owner, 2026-12-26: "You could put more info below the continue bar"): neither a long text nor a press on the fold moves Continue. */
   function cklShortMore(pr, st, i, ck) {
-    var open = cklFoldOpen, say = (st.more_if || []).filter(function (m, k) { return ck.more_on && ck.more_on[k] && (m.own || !insOn()); });
+    var open = cklFoldOpen;
     var h = '<div class="ckl-why ckl-why-fold ckl-more-box' + (open ? ' ckl-why-open' : '') + '"><button type="button" class="ckl-why-tog" data-ckl-whyfold="' + i +
-      '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More information</button>' +
-      say.map(function (m) { return '<div class="ckl-more-say">' + mesc(m.say) + '</div>'; }).join('');
+      '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More information</button>';
     if (open) {
       /* `learn` is the whole text of a short step (owner, 2026-12-26); the alarm notes follow it until the step has its own list of expected alarms */
       var ps = [st.learn].concat((st.accs || []).map(function (e) { return insNote(pr, i, e.note); }), insNote(pr, i, cklRouteField(st, ck, 'note'))).filter(Boolean);
@@ -7364,7 +7367,7 @@
        * the background. we just need to clean up the steps and subtext to be more streamlined and
        * concise.")*. #818 package C made this a <details> closed on arrival; the answer to unread
        * subtext is SHORTER subtext (#819), not hidden subtext. Do not re-fold it. */
-      if (short) det = cklShortMore(pr, st, i, ck);
+      if (short) det = cklShortSay(st, ck);
       else if (st.why && cklWhyFolded(pr, st)) {
         /* `why_fold` (opt-in, see the field block): the ruling above stands for every step that does not author it */
         var whyOpen = cklWhyOpenKey === pr.id + '#' + i;
@@ -7401,6 +7404,7 @@
           (ahRow && short ? 'do this: ' + mesc(RD.CklShort.ask(st, ck.act_hold_row)) : ahRow && ahRow.ask ? 'do this: ' + mesc(ahRow.ask) : 'make this step\'s press.') + '</span></div>';
       }
       h += ackRow;
+      if (short && active) h += cklShortMore(pr, st, i, ck);
       /* "IF YOU HAD ANY ISSUES WITH THIS STEP, LEAVE FEEDBACK." (owner, 2026-12-21; per-step thumbs 2026-12-16 before it)
        * -- the card's last element, under Continue. The finished leg's kept step draws none (the leg-end rating below
        * is the one asked there). Id `<leg>.<step number>`: steps author no id. */
@@ -7658,7 +7662,6 @@
       /* THE LIVE ROW IS AN EVENT TOO (2026-12-14-develop-l, critic M1): `cklFollowLive`. Never on the advance itself (the step opens at its top). */
       cklFollowLive(log, ck, advanced || firstBuild);
       cklShowTrip(log, ck);
-      if (cklMoreOpened) { cklMoreOpened = false; cklShowMore(log); }
       cklMoreCue(log); cklCueWatch();
       cklState.readyStep = (!!ck.awaiting_ack && !ck.complete) ? ck.step_index : null;
       /* The scroll event is asynchronous, so the guard has to outlive this frame. */
@@ -13247,7 +13250,6 @@
         var wfKey = wfCk ? wfCk.procedure_id + '#' + wf.getAttribute('data-ckl-whyfold') : null;
         var wfShort = !!wf.closest('.ckl-more-box');
         if (wfShort) cklFoldSet(!cklFoldOpen); else cklWhyOpenKey = (cklWhyOpenKey === wfKey) ? null : wfKey;
-        cklMoreOpened = wfShort ? cklFoldOpen : cklWhyOpenKey !== null;   // ...and scrolls to the text, once (cklShowMore)
         cklWhyFocus = true;   // renderChecklist puts focus back on the rebuilt line
         if (cklState.moreHeld) { cklState.moreHeld = false; cklState.livePend = true; }
         if (latest) render(latest);

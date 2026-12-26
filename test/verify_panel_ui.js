@@ -22,7 +22,7 @@ const CSS = {
 };
 const WIDE = process.argv.includes('--wide') ? 'body, body * { font-family: Verdana, "DejaVu Sans" !important; }' : '';
 if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(2); }
-/* What stands above More on step 1, in pixels that are NOT lines of text: borders, padding, gaps, keys. The text is measured again in every run, so a wider font or a reworded
+/* What stands above the Continue row on step 1 (until 2026-12-26 it was above More, which now stands under that row: the row's 5 px over it took the place of More's 8), in pixels that are NOT lines of text: borders, padding, gaps, keys. The text is measured again in every run, so a wider font or a reworded
  * step moves both sides. RE-MEASURED 2026-12-24 for the short form, by walkthrough and no longer by place in the menu (the two Warm-Ups now come first, so places 1 to 4 were other walkthroughs than
  * the old numbers were taken on). Of the pixels, 131 to 134 are the page above the step, 14 to 16 the step's head, 10 stand between two numbered actions (3 inside each edge of the
  * marked action's box, 4 between boxes: they keep one action apart from the next), 9 to 13 stand over "Checks", 1 to 2 between ticks, 8 to 9 over More. The old form had one
@@ -30,7 +30,7 @@ if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(
 const GAP = { 1600: { pwr_pressure_control: 213, pwr_sg_level: 211, pwr_heatup: 235, pwr_startup: 230 }, 1366: { pwr_pressure_control: 204, pwr_sg_level: 203, pwr_heatup: 225, pwr_startup: 221 } };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
-  const w = document.querySelector('.ckl-active .ckl-why'); if (!w) return null;
+  const w = document.querySelector('.ckl-active .ckl-ack-row'); if (!w) return null; w.style.position = 'static';   // where it stands by itself, not held at the panel's edge
   const y = w.getBoundingClientRect().top, iv = [];
   document.querySelectorAll('.sim-controls *, #toolsCard *').forEach(e => {
     if (e.closest('.warp-row, #mainMenuTip, svg') || ![...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) return;
@@ -41,7 +41,7 @@ const above = () => {
   });
   iv.sort((a, b) => a[0] - b[0]); let sum = 0, end = -1e9;
   iv.forEach(v => { sum += Math.max(0, v[1] - Math.max(v[0], end)); end = Math.max(end, v[1]); });
-  return { y: Math.round(y), text: Math.round(sum) };
+  w.style.position = ''; return { y: Math.round(y), text: Math.round(sum) };
 };
 /* One notice through the service's own snapshot, then the panel's top and whether the words fit. */
 const SNAPS = [{ reason: 'failure' }, { reason: 'watchdog', detail: 'LOAD reads below 75 MW, so OUTPUT keeps falling past the 75 MW where step 2 stops, and step 2 cannot finish.' },

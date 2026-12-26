@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-g (lane/v112learn: "More information")
+
+**The background of the 75 short steps is one story, in `RD.CKL_LEARN`, under the Continue row; waits stand in `RD.CKL_TAKES`.** Traps:
+- **A route part's parent process loads no page scripts**, only its rides do: a check on step data in `report()` threw. An empty table would have passed every ride, so the loader throws and the check also proves that a wrong time is noticed.
+- **Removing a note removes what a check read from it.** Startup 9's "about 2 plant-minutes" was the limit of `no_sr_block`; it is 4 plant-minutes now (2.67 measured). `cooldown.spray_until_rhr` names step 9 for a limit that the story tells in step 8.
+- **"Open at first" turned every test that clicked to open into one that closed.** Five browser files.
+- **The row's sticky rule stays**: with the actions and checks alone, MEASURED on each part's own start at 1366x768, 52 of 74 steps are longer than the panel. On the phone the card's row scrolls and the step line keeps its Continue.
+- Open: with an alarm lit, the Instructor column keeps room for "Needs attention" and the step's box shrinks to about 140 px at 1366x768 with about 200 px empty under it (seen at Startup 8).
+
 ## Session log — 2026-12-26-develop-f
 
 **The shutdown starts make decay heat (#863, #887).** One history, full power until 90 days ago (0.077 %, 230 kW), in `kinetics.shutdownInventories` (iodine, xenon and four decay groups from one time) and `SHUTDOWN_H` in `pwr2_engine.js`; the table of candidate histories and what each does to the heatup stands there. Traps:

@@ -1226,8 +1226,8 @@ var MUTATIONS = [
    * plant-minutes, read) reaches the trip long after the rods start moving, past the note's "about 2" --
    * so the `sr_trip` check must go red on it. */
   { id: 'sr_note_too_soon', route: 'no_sr_block', expect: 'sr_trip',
-    why: 'step 9 note claiming the trip "about 1 plant-minute" after the rods move (the check reads the card; measured 2.5)',
-    mutate: function (P) { P.steps[8].accs[1].note = P.steps[8].accs[1].note.replace(/about \d+ plant-minutes/, 'about 1 plant-minute'); } },
+    why: 'a step 9 note claiming the trip "about 1 plant-minute" after the rods move (the check reads the card; measured 2.5)',
+    mutate: function (P) { P.steps[8].accs[1].note = 'The reactor trips about 1 plant-minute after the rods start moving.'; } },
   /* CYCLE LAYMAN PASS S-1 (2026-10-15): 8a without 'Press SLOW' -- the player holds WITHDRAW at MED to the count, the
    * count lags the rods about 5 steps, the core passes critical (207.1-207.7) before the tile reads 7.0e3, and SR HIGH FLUX
    * trips the reactor (MEASURED 3 of 3 at 10x). The typical route reads its speed off the card, so this goes red on 'complete'. */
@@ -2792,7 +2792,7 @@ function runJob(legId, routeId, mutId, ctx) {
       if (S.memo.move0 == null && moving()) { S.memo.move0 = t(); out[cur].move0_min = +((t() - T0) / 60).toFixed(2); }
       if (spec.sr_trip_max_min != null && out[cur].sr_trip_max_min == null) {   /* the step 9 note's own number, 1.5x */
         var n9 = ((st2.accs || []).map(function (e) { return e.more_note || e.note || ''; }).join(' ').match(/about (\d+(?:\.\d+)?) plant-minutes? after the rods start moving/) || [])[1];
-        out[cur].sr_trip_max_min = n9 != null ? 1.5 * +n9 : 0;
+        out[cur].sr_trip_max_min = n9 != null ? 1.5 * +n9 : 4;   // no text gives a time since 2026-12-26 (the background says why the trip is blocked): 1.5 x the 2.67 measured
       }
       /* `hold_to` (2026-09-27-develop-a, 10b): after the mark, WITHDRAW held at SLOW -- one step after another
        * -- until the TILE reads `hold_to`, then let go and read a plant-minute (`dwell`) later */
@@ -3927,8 +3927,8 @@ function verdicts(r) {
   if (srs.length) {
     var s0 = srs[0], dtm = s0.move0_min != null && res.t_min != null ? res.t_min - s0.move0_min : null;
     v.sr_trip = { ok: res.kind === 'trip_named' && /sr_high/.test(res.why || '') && dtm != null && dtm <= s0.sr_trip_max_min,
-      name: 'skipping the SR block trips the reactor on SR HIGH FLUX, named, within the minutes the step 9 note states',
-      note: res.kind + ' ' + (res.why || '') + ' | ' + f(dtm, 2) + ' plant-min after the first rod motion (stated at most ' + s0.sr_trip_max_min + ')' };
+      name: 'skipping the SR block trips the reactor on SR HIGH FLUX, named, within the minutes a step 9 note states, or 4',
+      note: res.kind + ' ' + (res.why || '') + ' | ' + f(dtm, 2) + ' plant-min after the first rod motion (at most ' + s0.sr_trip_max_min + ')' };
   }
   /* #824 THE PLOT BAND, TWO-SIDED (critic rounds 1-2; the band's top is the coordinator's call, 2026-11-03). What step
    * 10 says: its aim, "The prediction is good to about three steps, so the rods stop short of it" -- "it" is the
@@ -4099,7 +4099,10 @@ function verdicts(r) {
 }
 /* "Takes about 4 plant-minutes." (RD.CKL_TAKES) against the typical ride of the same step: within 30 % and a plant-minute of the number, or of the range's ends */
 function takesOk(takes, dur) { var a = [].concat(takes); return dur >= a[0] * 0.7 - 1 && dur <= a[a.length - 1] * 1.3 + 1; }
-function takesBad(r) { var T = (globalThis.RD.CKL_TAKES || {})[r.leg] || {}; return (r.steps || []).filter(function (st) { return T[st.n] && st.dur_min != null && !takesOk(T[st.n], st.dur_min); }).map(function (st) { return 'step ' + st.n + ' says ' + [].concat(T[st.n]).join(' to ') + ', the ride took ' + f(st.dur_min); }); }
+/* The parent process loads no page scripts (the rides are children), so it loads the table here. A missing table throws: an empty one would pass every ride. */
+function cklTakes() { if (!globalThis.RD || !globalThis.RD.CKL_TAKES) require(path.join(ROOT, 'ui', 'manual_procedures.js')); if (!globalThis.RD.CKL_TAKES) throw new Error('RD.CKL_TAKES is not there'); return globalThis.RD.CKL_TAKES; }
+/* `wrong`: every number put at twice its longest and three more; each measured step must then be named, or the check could not fail */
+function takesBad(r, wrong) { var T0 = cklTakes()[r.leg] || {}, T = {}; Object.keys(T0).forEach(function (n) { T[n] = wrong ? 2 * Math.max.apply(null, [].concat(T0[n])) + 3 : T0[n]; }); return (r.steps || []).filter(function (st) { return T[st.n] && st.dur_min != null && !takesOk(T[st.n], st.dur_min); }).map(function (st) { return 'step ' + st.n + ' says ' + [].concat(T[st.n]).join(' to ') + ', the ride took ' + f(st.dur_min); }); }
 function stepTable(r, head) {
   console.log(D + '    ' + head + X);
   (r.steps || []).forEach(function (st) {
@@ -4125,7 +4128,8 @@ function report() {
     if (r.leg !== lastLeg) { lastLeg = r.leg; console.log(B + '\n  — ' + r.leg + (ROUTES[r.leg].final ? '' : '  (PROVISIONAL: port in flight)') + ' —' + X); }
     var tag = r.leg + ':' + r.route, v = verdicts(r);
     var anyRed = Object.keys(v).some(function (k) { return !v[k].ok; });
-    if (r.typical) { var tb = takesBad(r); ck(tag + ': the time each step says it takes is the time it took', !tb.length, tb.join('; ') || Object.keys((globalThis.RD.CKL_TAKES || {})[r.leg] || {}).length + ' steps', tag + ':takes'); }
+    if (r.typical) { var tb = takesBad(r), tm = (r.steps || []).filter(function (st) { return (cklTakes()[r.leg] || {})[st.n] && st.dur_min != null; }).length, tw = takesBad(r, true).length;
+      ck(tag + ': the time each step says it takes is the time it took, and a wrong time would be noticed', !tb.length && tw === tm, tb.join('; ') || (tw !== tm && 'of ' + tm + ' wrong times ' + tw + ' noticed') || Object.keys(cklTakes()[r.leg] || {}).length + ' steps', tag + ':takes'); }
     if (r.typical || process.env.WR_PEAKS) stepTable(r, r.route + ' route, per step (plant-minutes in the step, then the readings when Continue was pressed):');
     else if (anyRed) stepTable(r, r.route + ' (red), per step:');
     Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
