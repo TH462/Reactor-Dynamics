@@ -347,8 +347,8 @@ function playData() {
     states: [st('s1', 'milestone', 'on_grid', 0, 30), st('s1', 'plant_mode', '', 0, 30, 5), st('s1', 'command', 'scram', 0, 40), st('s1', 'milestone', 'scram', 3, 40), st('s1', 'plant_mode', '', 3, 40, 3),
       st('s2', 'plant_mode', '', 900, 100, 4), st('s2', 'milestone', 'on_grid', 2000, 200), st('s2', 'command', 'rewind_to_step', 0, 300), st('s2', 'plant_mode', '', 700, 301, 1),
       st('s3', 'milestone', 'scram', 80000, 2), st('s4', 'milestone', 'scram', 9000, 60), st('s4', 'plant_mode', '', 9000, 60, 3), st('s5', 'milestone', 'scram', 500, -1)],
-    parts: [{ part: 'walkthrough', n: 4 }, { part: 'feedback', n: 1 }, { part: '', n: 12 }],
-    firsts: [{ part: 'walkthrough', first_seen: '2026-01-01 00:00:00' }, { part: 'feedback', first_seen: DAY0 + ' 16:00:20' }], named: [{ first_seen: DAY0 + ' 16:02:00' }],
+    parts: [{ part: 'walkthrough', n: 4 }, { part: 'feedback', n: 1 }, { part: 'save', n: 6 }, { part: '', n: 12 }],
+    firsts: [{ part: 'walkthrough', first_seen: '2026-01-01 00:00:00' }, { part: 'feedback', first_seen: DAY0 + ' 16:00:20' }, { part: 'save', first_seen: DAY0 + ' 16:00:20' }], named: [{ first_seen: DAY0 + ' 16:02:00' }],
     refused: [{ action: 'reset_rps', code: '', presses: 10, refused: 6, sessions: 3 }, { action: 'reset_rps', code: 'hot', presses: 10, refused: 1, sessions: 1 }, { action: 'scram', code: '', presses: 9, refused: 0, sessions: 3 }],
     minute: [{ ev: 'command', session: 's1', k: 'set_rcp', t: 30 }, { ev: 'command', session: 's1', k: 'scram', t: 5 }, { ev: 'panel_open', session: 's2', k: 'failures', t: 9 }, { ev: 'command', session: 's3', k: 'rod_nudge', t: 9 }, { ev: 'command', session: 's4', k: 'rod_start', t: 9 }],
     hours: [{ s: 's1', h: DAY0 + ' 16:00:00', o: 1, p: 1 }, { s: 's2', h: DAY0 + ' 16:00:00', o: 1, p: 0 }] };
@@ -393,7 +393,7 @@ async function play(c) {
     && row(ctl.split('<summary>Control rods')[1] || '', 'Button held down') === '6 (50 %)' && row(ctl.split('<summary>Control rods')[1] || '', 'One step at a time') === '5 (42 %)');
   c('letting go of a rod is no touch in the first minute', seen.some(function (q) { return /double5 <= 60/.test(q) && /blob5 <> 'rod_stop'/.test(q); }));
   var sv = sec(all, 'Saving, loading and Continue');
-  c('saves and Continue have plain names', row(sv, 'Saved a plant to a file') === '4 (33 %)' && row(sv, 'Continued free play, save under a day old') === '2 (17 %)' && row(sv, 'A file did not load: it was for another plant') === '1 (8 %)' && !/continue_free|file_other/.test(sv), row(sv, 'Saved a plant to a file'));
+  c('saves and Continue have plain names', row(sv, 'Saved a plant to a file') === '4 (40 % of 10 since ' + SHORT0 + ')' && row(sv, 'Continued free play, save under a day old') === '2 (20 % of 10 since ' + SHORT0 + ')' && row(sv, 'A file did not load: it was for another plant') === '1 (10 % of 10 since ' + SHORT0 + ')' && !/continue_free|file_other/.test(sv), row(sv, 'Saved a plant to a file'));
   c('the played count does not count a save', !/save_use/.test(seen.filter(function (q) { return /GROUP BY s, h/.test(q); }).join(' ')) && seen.some(function (q) { return /GROUP BY s, h/.test(q); }));
   c('nothing from the wire is markup', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
   var first = sec(all, 'The first control');
@@ -413,7 +413,7 @@ async function play(c) {
   c('scenarios and failures are counted by their older commands too', /'begin_start_script'\)\), 'scenario'/.test(pq) && /'inject_failure', 'set_instrument_failure'\)\)\), 'failure'/.test(pq));
   c('the first row of a part is asked without range or version', seen.some(function (q) { return /AS part, min\(/.test(q) && !/timestamp >/.test(q) && !/blob3 =/.test(q); }));
   c('the failures say since when they are named', /Which failure it was is recorded since /.test(sec(all, 'Failures they')));
-  c('every share says of what', (all.match(/% of the 12 visits counted here/g) || []).length === 10, (all.match(/% of the 12 visits counted here/g) || []).length + '');
+  c('every share says of what', (all.match(/% of the 12 visits counted here/g) || []).length === 9, (all.match(/% of the 12 visits counted here/g) || []).length + '');
   c('how many pressed SCRAM is counted, not guessed', /Of the 3 visits with a trip, 1 also pressed SCRAM\./.test(all) && !/on purpose/.test(all));
   c('a failure has its menu name', row(sec(all, 'Failures they'), 'PORV Stuck Open') === '3');
   c('an instrument failure is in words', row(sec(all, 'Failures they'), 'Instrument failure: pzr level \\(drift\\)') === '1');

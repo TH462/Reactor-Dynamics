@@ -130,7 +130,8 @@
     /* --- saving, loading and Continue (owner, 2026-12-26 asked whether saves were counted) ---
      * One closed word per press, never a file name, its text or a value from the plant. `saved`: the
      * browser was handed the file (it does not say whether a save dialog was then cancelled).
-     * `loaded`: a chosen file was accepted. `file_*` / `continue_*`: it could not be opened.
+     * `loaded`: a chosen file was accepted. `file_*` / `continue_*`: it could not be opened
+     * (`continue_unreadable` is also a broken automatic save dropped before Continue was offered).
      * `continue_<walkthrough|free>_<age>`: Continue restored the automatic save. Automatic saves
      * themselves are not counted. NOT a `command`: nothing here operates the plant, and every
      * "how many played" and "most used control" read counts commands. */

@@ -402,10 +402,14 @@ export async function usagePage(env, url) {
   const PART = { walkthrough: 'Started a walkthrough', scenario: 'Started a scenario', lesson: 'Started a lesson', failure: 'Injected a failure',
     rewind: 'Rewound a walkthrough', feedback: 'Opened the feedback form', rating: 'Rated a part' };
   /* A part that is newer than the oldest visit here is a share of the visits that were still open when its first row came. */
-  const partRows = (v) => v.filter((r) => PART[r.part]).map((r) => {
-    const n = num(r.n), f = (firsts.v || []).find((x) => x.part === r.part), at = f ? utc(f.first_seen) : 0;
+  const sinceNote = (n, part) => {
+    const f = (firsts.v || []).find((x) => x.part === part), at = f ? utc(f.first_seen) : 0;
     const of = lengths.v ? lengths.v.filter((x) => x.end >= at).length : null;
-    return { name: PART[r.part], n, note: count(n) + (!firsts.v || of == null ? '' : of < total ? (of >= SMALL_SAMPLE ? pct(n, of).replace(')', ' of ' + count(of) + ' since ' + say(etDay(at)) + ')') : ' since ' + say(etDay(at))) : pct(n, of)) };
+    return count(n) + (!firsts.v || of == null ? '' : of < total ? (of >= SMALL_SAMPLE ? pct(n, of).replace(')', ' of ' + count(of) + ' since ' + say(etDay(at)) + ')') : ' since ' + say(etDay(at))) : pct(n, of));
+  };
+  const partRows = (v) => v.filter((r) => PART[r.part]).map((r) => {
+    const n = num(r.n);
+    return { name: PART[r.part], n, note: sinceNote(n, r.part) };
   }).sort((a, b) => b.n - a.n);
   const ofAll = total == null || total < SMALL_SAMPLE ? '' : sub('% of the ' + visits(total) + ' counted here.');
   const cut0 = (v) => (v.capped ? '<p class="warn">Too many rows to read; these counts are short.</p>' : '');
@@ -442,8 +446,8 @@ export async function usagePage(env, url) {
       + sub('Only what people pressed: what a walkthrough or a scenario does by itself is not in here. The exception is a lesson: it sets the simulation speed itself, and its Show me button can press SCRAM. Quick repeats of one control count as one press.'))
     + '<div>' + box('Parts and features', parts, 'Parts and features', (v) => top(partRows(v), total, { none: 'None of them was used.' }) + ofAll + sub('A part that is newer than the first of these visits is a share of the visits since then.') + '<p class="sub"><a href="?view=walkthroughs' + range.qs + '">How far they get in each one</a></p>') + '<div style="height:10px"></div>'
     + box('Panels', panels, 'Panels', (v) => top(v, total, { none: 'No panel was opened.' }) + ofAll + uses(v, 'Panel', 'Times opened')) + '<div style="height:10px"></div>'
-    + box('Saving, loading and Continue', saves, 'Saves', (v) => top(v, total, { none: 'Nobody saved, loaded or pressed Continue.' }) + ofAll + uses(v, 'What happened', 'Times')
-      + sub('Only presses: the automatic save is not counted. Counted from version 1.12 on.'))
+    + box('Saving, loading and Continue', saves, 'Saves', (v) => top(v.map((r) => ({ ...r, note: sinceNote(r.n, 'save') })), total, { none: 'Nobody saved, loaded or pressed Continue.' }) + uses(v, 'What happened', 'Times')
+      + sub('A share of the visits since the first one of these was recorded. Automatic saves are not counted; one that could not be read is.'))
     + '</div><div>' + box('Failures they injected', failures, 'Failures', (v) => top(v, 0, { none: 'Nobody injected a failure.' }) + uses(v, 'Failure', 'Times injected')
       + sub('Visits per failure, only those chosen on the Inject Failure tab.' + which)) + '</div>'
 

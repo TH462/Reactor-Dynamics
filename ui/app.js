@@ -13067,6 +13067,7 @@
     });
     $('loadFile').addEventListener('change', function (e) {
       var f = e.target.files[0]; if (!f) return; var r = new FileReader();
+      e.target.value = '';   // or picking the same file again fires no change and nothing loads
       /* #553: loadState signals a REFUSAL by RETURNING {type:'error'}, it does not throw —
        * so discarding the return announced every rejected save as "State loaded". Measured
        * on a public build: 4 of 5 reject classes lied, including the common one (a save from
@@ -15006,12 +15007,13 @@
    * players Continue exists for): acceptance is the file-Load contract, decided by applySave at the
    * click. Dropped silently on a parse failure, an engine mismatch, or an applySave refusal. */
   function readAutosave() {
-    var a = null;
-    try { a = JSON.parse(localStorage.getItem(AUTOSAVE_KEY)); } catch (e) { a = undefined; }
+    var a = null, raw = null;
+    try { raw = localStorage.getItem(AUTOSAVE_KEY); } catch (e) { return null; }   // storage blocked: there is no save to drop
+    try { a = JSON.parse(raw); } catch (e) { a = undefined; }
     if (a === null) return null;
     var ok = a && typeof a === 'object' && a.v === 1 && typeof a.savedAt === 'number' &&
       a.snapshot && a.snapshot.metadata && typeof a.engine === 'string';
-    if (!ok) { try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) {} return null; }
+    if (!ok) { try { localStorage.removeItem(AUTOSAVE_KEY); TEL.saveUse('continue_unreadable'); } catch (e) {} return null; }   // counted once: it is gone now
     // ANOTHER ENGINE'S SAVE is not offered here and NOT deleted (#816 review: opening
     // ?engine=pwr used to delete the PWR2 save).
     return a.engine === (msel.engine || ui.engineKey) ? a : null;
@@ -15036,7 +15038,7 @@
   /* the experiment a save was made in, if this page offers it */
   function savedXp(a) { return a.experiment && experimentsFor(a.engine).filter(function (x) { return x.id === a.experiment.id; })[0] || null; }
   function continueAutosave() {
-    var a = readAutosave(); if (!a) { TEL.saveUse('continue_unreadable'); renderMissionSelect(); return; }
+    var a = readAutosave(); if (!a) { renderMissionSelect(); return; }
     var err = applySave(a.snapshot);
     if (err) {
       TEL.saveUse('continue_' + saveWhy(err));

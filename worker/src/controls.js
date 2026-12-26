@@ -34,6 +34,7 @@ const AGES = { hour: 'under an hour old', day: 'under a day old', week: 'under a
 const WHY = { unreadable: 'it could not be read', other_plant: 'it was for another plant', refused: 'the simulator refused it' };
 const SAVES = { saved: 'Saved a plant to a file', loaded: 'Loaded a plant from a file' };
 Object.keys(WHY).forEach((k) => { SAVES['file_' + k] = 'A file did not load: ' + WHY[k]; SAVES['continue_' + k] = 'Continue did not work: ' + WHY[k]; });
+SAVES.continue_unreadable = 'The automatic save could not be read';
 Object.keys(AGES).forEach((k) => { SAVES['continue_walkthrough_' + k] = 'Continued a walkthrough, save ' + AGES[k]; SAVES['continue_free_' + k] = 'Continued free play, save ' + AGES[k]; });
 const PANELS = { indications: 'Indications', instructor: 'Instructor', failures: 'Inject Failure' };
 const STARTS = {

@@ -37,7 +37,7 @@ export const USED = {
   scenario: "(blob1 IN ('guided_start', 'guided_row') OR (blob1 = 'command' AND blob5 = 'begin_start_script'))",
   lesson: "blob1 IN ('mission_start', 'opener_beat')",
   failure: "(blob1 = 'failure_inject' OR (blob1 = 'command' AND blob5 IN ('inject_failure', 'set_instrument_failure')))",
-  rewind: "blob1 = 'walkthrough_rewind'", feedback: "blob1 = 'feedback_open'", rating: "blob1 = 'rating'",
+  rewind: "blob1 = 'walkthrough_rewind'", feedback: "blob1 = 'feedback_open'", rating: "blob1 = 'rating'", save: "blob1 = 'save_use'",
 };
 export const PART_KEY = Object.keys(USED).reduceRight((rest, k) => `if(${USED[k]}, '${k}', ${rest})`, "''");
 

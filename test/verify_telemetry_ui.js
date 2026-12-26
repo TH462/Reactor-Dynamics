@@ -16,7 +16,7 @@
  * from_snapshot counts injections off active_failures instead of the button (counts the scripted break);
  * fb_unnamed files the header button as settings; fb_no_close drops the close; fb_sent_true closes as sent;
  * fb_esc_bypass closes on Escape without the event; no_guided_rate drops the guided list's thumbs.
- * Save/Load/Continue (2026-12-26): no_saved, no_loaded, one_reason, no_continue, save_as_command (each run and seen red).
+ * Save/Load/Continue (2026-12-26): no_saved, no_loaded, one_reason, no_continue, save_as_command, keep_value, drop_silent (each run and seen red).
  * A patched copy of ui/app.js is served from a shadow tree of symlinks in the OS temp dir. Run:
  * node test/verify_telemetry_ui.js */
 'use strict';
@@ -37,6 +37,8 @@ var PATCH = {
   fb_sent_true: ['TEL.feedbackClose(fbShown.sent);', 'TEL.feedbackClose(true);'],
   fb_esc_bypass: ["        if (!$('feedbackOverlay').hidden) closeFeedback();", "        if (!$('feedbackOverlay').hidden) closeModal('feedbackOverlay');"],
   no_guided_rate: ["    if (ss.armed_at != null && nRows && done.length >= nRows && ", "    if (false && "],
+  keep_value: ["      e.target.value = '';", '      '],
+  drop_silent: ["localStorage.removeItem(AUTOSAVE_KEY); TEL.saveUse('continue_unreadable');", 'localStorage.removeItem(AUTOSAVE_KEY);'],
   no_saved: ["    TEL.saveUse('saved');", ''],
   no_loaded: ["TEL.saveUse(err ? 'file_' + why : 'loaded');", "if (err) TEL.saveUse('file_' + why);"],
   one_reason: ["function saveWhy(msg) { return ", "function saveWhy(msg) { return 'refused'; return "],
@@ -203,6 +205,19 @@ function shadowRoot() {
     await auto(snapshot, hours, walkthrough);   // opening the menu autosaves: put the planted one back
     await step(name, want, function () { return p.click('[data-mcontinue]'); });
   };
+  /* THE SAME FILE TWICE: a real path through the file chooser (a buffer payload fires change whatever the value is). */
+  var twiceDir = fs.mkdtempSync(path.join(os.tmpdir(), 'rd_save_')), twice = path.join(twiceDir, 's.json');
+  fs.writeFileSync(twice, saved);
+  var pick = async function (f) { var w = await Promise.all([p.waitForEvent('filechooser'), p.evaluate(function () { document.getElementById('loadFile').click(); })]); await w[0].setFiles(f); await p.waitForTimeout(500); };
+  await step('the same file picked twice loads twice', 'loaded,loaded', async function () { await pick(twice); await pick(twice); });
+  fs.writeFileSync(twice, 'nope');
+  await step('the same refused file picked twice is counted twice', 'file_unreadable,file_unreadable', async function () { await pick(twice); await pick(twice); });
+  fs.unlinkSync(twice); fs.rmdirSync(twiceDir);
+  await step('a broken automatic save is dropped and counted ONCE, with no press', 'continue_unreadable', async function () {
+    if (await p.isVisible('#missionOverlay')) await p.evaluate(function () { document.getElementById('missionClose').click(); });
+    await p.click('#mainMenuBtn'); await p.waitForTimeout(200);
+    await p.evaluate(function () { document.getElementById('missionClose').click(); localStorage.setItem('rd_autosave', '{broken'); RD.__dev.readAutosave(); RD.__dev.readAutosave(); });
+  });
   var good = JSON.parse(saved);
   var wt = { id: 'pwr_startup_1', step: 0 };
   await press('Continue on a fresh free-play save', 'continue_free_hour', good, 0.1, null);
