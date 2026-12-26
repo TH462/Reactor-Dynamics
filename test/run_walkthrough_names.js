@@ -46,7 +46,7 @@ red('the wrong tab', 'does not name the tab of "Spray"', function (P) { P[0].ste
 red('a wrong name in front of "on the X tab"', 'reads "Load speed"', function (P) { var d = act(P, 'pwr_raise_power', 3, 'on the Turbine tab does'); d.t = d.t.replace('Load rate', 'Load speed'); });
 red('the wrong tab after "on the"', 'does not name the tab of "Spray"', function (P) { var d = act(P, 'pwr_cooldown', 11, 'OFF is lit under Spray'), D = P.filter(function (p) { return p.id === 'pwr_cooldown'; })[0].steps[10].do; d.t = d.t.replace('Primary', 'Turbine'); D.forEach(function (e) { e.t = e.t.replace('Primary tab: ', ''); }); });
 red('ΔREF asked for with the Turbine tab open', 'does not name the tab a phone has it on: ΔREF', function (P) { act(P, 'pwr_raise_power', 4, 'hold WITHDRAW').line = 'ΔREF went below 0.0. Hold WITHDRAW until it reads above +2.0, then let go.'; });
-red('SLOW with no tab', 'does not name the tab a phone has it on: SLOW', function (P) { act(P, 'pwr_raise_power', 5, 'SLOW').line = 'SLOW is not lit. Press SLOW for the rods.'; });
+red('SLOW with no tab', 'does not name the tab a phone has it on: SLOW', function (P) { act(P, 'pwr_raise_power', 5, 'SLOW').line = 'SLOW is not lit. Press SLOW under Control rods.'; });
 red('no tab', 'does not name the tab of "Letdown"', function (P) { delete P[0].steps[5].tab; });
 red('a header the board does not have', 'names a tab "Pressurizer"', function (P) { P[0].steps[6].tab = 'Pressurizer'; });
 red('a second tab under a header', 'names another in an action', function (P) { act(P, 'pwr_heatup', 7, 'Press AUTO').t = 'Inventory tab: press AUTO under Spray.'; });

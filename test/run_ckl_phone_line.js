@@ -72,7 +72,7 @@ function play(svc, id, opt) {
     if (more(t)) return;
     var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
     if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.branch && out.branched !== step) { out.branched = step; opt.branch(svc, step, s); } if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
-    if ((m = /[Pp]ress SLOW for the rods\.$/.exec(line))) { if (sel !== 'slow' && !opt.med) setTo('slow'); return; }
+    if ((m = /[Pp]ress SLOW under Control rods\.$/.exec(line))) { if (sel !== 'slow' && !opt.med) setTo('slow'); return; }
     if ((m = /old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(line))) { n = +m[2].replace('−', '-'); if (opt.taps) { if (wall - (done.tp || -9) >= opt.taps) { done.tp = wall; out.taps++; tap1(m[1] === 'WITHDRAW' ? 1 : -1); } return; }
       return press(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(line) ? 'dref' : 'tavg', n); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
@@ -97,7 +97,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/Letdown reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Keep ΔREF|Keep Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Keep ΔREF|(?:Keep|Bring) Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
@@ -116,7 +116,7 @@ function play(svc, id, opt) {
     if (/^When Reactor power reads 1\.5 % or more, type 100 in Feed by hand and press Enter\.$/.test(line)) { if (iv('power_range') >= 1.5 && stood) { done[key] = t; send({ action: 'set_feed_pump_speed', pct: 10 }); } return true; }   // the SG FEED box, named by the line before
     if (/then tap WITHDRAW under Control rods twice/.test(line)) { if (t - rodT >= 60) tap(2); return true; }
     if ((m = /Wait for Startup rate to read (?:0\.00 to )?\+0\.03(?: or less)?, then press 1\/M PLOT/.exec(line)) || /^Press 1\/M PLOT/.test(line)) { if (m && (rate > 0.035 || (/0\.00 to/.test(line) && rate < -0.005))) return true; if (!stood) return true; var pt = RD.OneOverMCore.sample(s); if (pt && pt.ok) { done[key] = t; send({ action: 'plot_1m_point', x: pt.x, counts: pt.counts, t: t }); } return true; }
-    if (/^Type 680 in Boron target, or "In the coolant" plus 30 if more/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.max(680, Math.round(iv('boron_analyzer')) + 30) }); } return true; }
+    if (/^Type 680 in Boron target, or "In the coolant" plus 30 if that is more/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.max(680, Math.round(iv('boron_analyzer')) + 30) }); } return true; }
     if (/[Pp]ress FAST, then INSERT under Shutdown rods once/.test(line)) { if (stood) { done[key] = t; send({ action: 'rod_nudge', group_id: 'shutdown_rods', steps: -627, speed: 'fast' }); } return true; }
     if (/^When Primary pressure reads 2200 psi or lower, press OFF under Spray\.$/.test(line)) { if (iv('primary_pressure') * PSI < 2200.5) send({ action: 'set_spray', open: false }); return true; }
     if (/^Steam dump reads ARMED on the Secondary tab\. When its AUTO turns yellow, press it\.$/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_steam_dump', mode: 'auto' }); } return true; }

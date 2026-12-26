@@ -255,7 +255,7 @@
     /* ---- Shutdown Part 3: cool down to Mode 5 ---- */
     { id: 'cooldown.cooling_before_boron', leg: 'pwr_cooldown', steps: [1, 1], after_trip: true, hold_s: 5, priority: 80, pause: true, quiet_s: null, notes: ['cooldown-1'],
       when: [{ r: 'DUMP_SETPOINT', op: '<', v: 1000 }, { r: 'BORON_CHEM', op: '<', v: 879 }], clear: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }],
-      say: W('The plant has started to cool before the boron in the coolant reads 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in first.'),
+      say: W('The plant has started to cool before "In the coolant" reads 880 ppm.'), why: W('Cold water makes the reactor easier to start. The boron must be in first.'),
       next: [{ say: 'Secondary tab: type 1020 in Dump setting and press Enter.', done: [{ r: 'DUMP_SETPOINT', op: '>', v: 1015 }], press: [{ action: 'set_steam_dump_setpoint', mpa: 7.0327 }], hl: ['Dump Setpoint'] }] },
     /* a second press on a BLOCK button lets the trip go. MEASURED 2026-12-24: with PZR PRESS LO-LO let go in step 3, SET PZR PRESSURE 1700 trips the reactor near 1770 psi */
     { id: 'cooldown.blocks_released', leg: 'pwr_cooldown', steps: [4, 6], after_trip: true, hold_s: 1, priority: 82, pause: true, quiet_s: null, notes: [],

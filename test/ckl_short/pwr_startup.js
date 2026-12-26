@@ -23,11 +23,10 @@ module.exports = function () { return {
   8: [
     ['Check that SLOW is lit first: at MED the reactor trips here.', 'the face says it', 'Press SLOW, because MED trips the reactor here'],
     ['Keep the clock at 5× while you hold the button.', 'the clock does it by itself; the time warp line says it', '5× while the rods move'],
-    ['If Source range passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once Startup rate rises back to 0.00 or more.', 'the line drawn beside More above 2.0e4 says it; the face plots at 0.00 to +0.03 only', 'Startup rate to read 0.00 to +0.03'],
-    ['Startup rate shows how fast the chain reaction is growing, so a reading that stays above zero with the rods still means it is growing.', 'an explanation', '']],
+    ['If Source range passes 2.0e4, the rods went too far: press MED, insert to 485, then plot once Startup rate rises back to 0.00 or more.', 'the line drawn beside More above 2.0e4 says it; the face plots at 0.00 to +0.03 only', 'Startup rate to read 0.00 to +0.03']],
   9: [
     ['The TRIP BLOCKS list shows this as P-6 PERMISSIVE.', 'what the list calls the reading above it', 'press TRIP BLOCKS'],
-    ['Source range trips the reactor above 1.0e5 counts a second.', 'why the trip is blocked', 'BLOCK on the SR HIGH FLUX row'],
+    ['Source range trips the reactor above 1.0e5 (100,000) counts a second.', 'why the trip is blocked', 'BLOCK on the SR HIGH FLUX row'],
     ['When it reads 1.0e-10 A, both gauges can see the reactor, so the plant lets you block that trip.', 'the reason for the first check', 'Intermediate range reads 1.0e-10 A or more'],
     ['If you skip this, the reactor trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving in the next step.', 'what happens without the block, which Continue waits for', 'BLOCK on the SR HIGH FLUX row']],
   10: [
@@ -54,7 +53,6 @@ module.exports = function () { return {
   14: [
     ['Expect about 4 withdrawals over 3 to 5 plant-minutes.', 'how long it takes', '']],
   16: [
-    ['If they stay active, these trips shut the reactor down at 25 % and 35 % on the way up.', 'why they are blocked', 'BLOCK on the PR HIGH (LOW SETPT) row'],
     ['Above 8 % power the 115 % trip protects against power rising out of control, so neither is needed.', 'an explanation', '']]
   },
   breaks: [
