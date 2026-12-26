@@ -2500,6 +2500,7 @@
        * `heater_power_pct` is DELIVERY (zero under a shed); a slider's thumb is the demand. */
       heater_demand_pct: e.pzDrivers.heaters_manual === undefined ? null : 100 * e.pzDrivers.heaters_manual,
       primary_auto_fill: e.primary_auto_fill === true,   /* #950 PRIMARY AUTO-FILL; always false on the full PWR */
+      simplified: e.simplified === true,   /* which PWR this is: the Instructor's report after a trip names other controls there (it has no auxiliary feed and no Safety injection) */
       /* #953 PRT SPRAY (automatic 2026-12-18): the demand (the controller's latch, or the manual
        * selector with auto off), whether water is actually going in (vital AC), and the mode */
       prt_spray: e.prtSprayDemand === true,

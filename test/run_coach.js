@@ -294,6 +294,15 @@ function watch(c, label) {
   s = go([inj('loss_of_feedwater')], 300); ck('another failure: shut down and cooled, look at the alarms, never "nothing to do"', /Press Alarms/.test(next(s)), next(s));
   s = go([S], 240, [{ action: 'set_afw', active: false }]); ck('auxiliary feed switched off with the level still high: no alarm of missing water yet', s.instruments.afw_pump_running !== true && s.instruments.sg_level > 45 && !/No water/.test(next(s)), [next(s), s.instruments.sg_level]);
   s = go([inj('porv_stuck_open')], 5); ck('no trip: no order is given', !(coach(s) && coach(s).next), next(s));
+  /* THE SIMPLIFIED PWR (critic, 2026-12-26): feed is set by hand and no trip stops it */
+  function simple(cmds, t, later) { var v = boot(); v.selectPlant('pwr2', 'hot_full_power', null, { simplified: true }); v.running = true; v.timeAcceleration = 10; v.runTo(5); v.handleCommand({ action: 'set_feedwater_flow', pct: 100 }); v.runTo(10); v.handleCommand(S); (cmds || []).forEach(function (c) { v.handleCommand(c); }); var t0 = v.simTime, l = (later || []).slice(), q = [], last, s;
+    while (v.simTime < t0 + t) { if (l.length && v.simTime >= t0 + l[0][0]) v.handleCommand(l.shift()[1]); s = v.tick(); if (!s) continue; var b = brief(s); if (b !== last) { q.push(Math.round(s.metadata.sim_time - t0) + ' ' + b); last = b; } } return { s: s, I: s.instruments, F: s.instruments.tavg * 1.8 + 32, b: brief(s), n: next(s), all: q.join(' | ') }; }
+  var Z = { action: 'set_feedwater_flow', pct: 0 }, FA = { action: 'set_feed_coupled', active: true }, okS = function (x) { return /^Too much feed\. Move DEMAND to 0/.test(x.b) && x.I.sg_level > 80 && x.F < 540; };
+  r = simple([], 90); ck('Simplified PWR, 90 s after SCRAM with feed at 100 %: the line names the slider, never "nothing to do"', okS(r) && !/shut down|Auxiliary|Safety/.test(r.all), [r.F, r.I.sg_level, r.all]);
+  bent("return 'feedOver';", ';', function () { var x = simple([], 90); ck('INJECTED without it: "nothing to do" at 537 °F and falling', !okS(x) && /do not have to do anything/.test(x.b) && x.F < 540, [x.F, x.b]); });
+  [['DEMAND to 0', Z], ['AUTO', FA]].forEach(function (q) { var x = simple([], 300, [[60, q[1]]]); ck('...and it works, ' + q[0] + ' at 60 s: the line goes, feed stops, Coolant temp is back at 547 °F or more', !/Too much/.test(x.b) && x.I.fw_flow < 0.01 && x.F > 547, [x.F, x.I.fw_flow, x.all]); });
+  r = simple([Z], 3600, [[3000, FA]]); ck('...50 minutes without feed: AUTO under Feedwater is asked for, brings water, and nothing names a system this plant lacks', /No feedwater\. Press AUTO, Feedwater/.test(r.all) && !/No feedwater/.test(r.b) && r.I.sg_level > 40 && !/uxiliary|Safety/.test(r.all), [r.all, r.I.sg_level]);
+  r = ride({ pre: [{ action: 'set_feedwater_flow', pct: 100 }], settle: 5, t: 200 }); ck('the full plant with feed by hand: the trip stops the feed itself, so the line is not there', !/Too much/.test(r.all), r.all);
 })();
 
 console.log('\n' + '='.repeat(74));

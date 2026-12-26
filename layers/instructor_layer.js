@@ -4089,7 +4089,7 @@
     for (var k in src) I[k] = src[k];
     return { t: t, epoch: snap.metadata ? snap.metadata.timeline_epoch : null, I: I,
              rp: { scrammed: !!rp.scrammed, last_trip_reason: rp.last_trip_reason || null }, scrammed: !!rp.scrammed,
-             C: { afw_auto: cs.afw_auto, si_running: cs.eccs_pumps_running === true, block_open: cs.porv_block_open !== false, si_blocked: !!(rp.trip_blocks && rp.trip_blocks.si_trip) }, fails: fails, failIds: af.map(function (f) { return f.id; }), alarms: al };
+             C: { afw_auto: cs.afw_auto, si_running: cs.eccs_pumps_running === true, block_open: cs.porv_block_open !== false, simple: cs.simplified === true, feed_auto: cs.feed_coupled === true, feed_pct: cs.feed_demand_pct, si_blocked: !!(rp.trip_blocks && rp.trip_blocks.si_trip) }, fails: fails, failIds: af.map(function (f) { return f.id; }), alarms: al };
   }
   function coachSample(I) {
     return { p: I.primary_pressure, pz: I.pzr_level, sg: I.sg_level, cet: I.core_exit_temp, scm: I.subcooling_margin };
@@ -4215,7 +4215,9 @@
    *   relief    a relief valve that reads open well below its opening pressure is stuck; the block valve ends it (manual 6.3.6)
    *   siDone    after a steam line break injection fills the pressurizer to 100 %: "leave it on" was wrong there. Subcooling, level AND a pressure that no longer falls, ten minutes in: at 8 s of that break the first two still read well
    *   low       very low pressure ALONE is a cooldown with its blocks in (1740 psi (12.0 MPa), subcooling 70 °F (39 °C), level steady), so a low level has to stand with it */
-  var COACH_ORDER = ['rods', 'blackout', 'feed', 'relief', 'siDone', 'si', 'low', 'alarms', 'failure', 'rest', null];
+  /*   feedOver  the Simplified PWR (critic, 2026-12-26): its feed is set by hand and no trip stops it. "Nothing to do" stood while 100 % feed took Coolant temp to 537 °F (281 °C) and the level to 86 % in 90 s. DEMAND at 0, or AUTO,
+   *             ends it (550 °F (288 °C) and rising within a minute). That plant has no auxiliary feed and no Safety injection, so none of the lines that name them are for it */
+  var COACH_ORDER = ['rods', 'blackout', 'feedOver', 'feed', 'relief', 'siDone', 'si', 'low', 'alarms', 'failure', 'rest', null];
   /* a reading that trips a flag at one value and lets it go at another */
   function coachFlag(c, k, on, off) { var F = c.flags || (c.flags = {}); F[k] = F[k] ? !off : !!on; return F[k]; }
   function coachSees(c, cur, t) {
@@ -4236,6 +4238,10 @@
     c.seesWhy = { shut: shut, off: off, dry: dry, low: low, auxFed: c.auxFed != null && t - c.auxFed < 900 };
     if (out) return since < 5 ? null : 'rods';
     if (A.sbo) return 'blackout';
+    if (C.simple) {
+      if (coachFlag(c, 'over', !C.feed_auto && C.feed_pct > 10 && since > 15 && sg > 45, C.feed_auto || !(C.feed_pct > 10) || sg < 35)) return 'feedOver';
+      return !(I.tavg > 177) ? null : dry ? 'feed' : red ? 'alarms' : 'rest';
+    }
     if (dry || idle) return I.tavg > 177 ? 'feed' : null;
     if (stuck) return 'relief';
     if (si) return back ? 'siDone' : 'si';
@@ -4271,7 +4277,9 @@
         return say('No electric power. Watch Steam generator level.',
           'The plant has no electric power. ' + (w.auxFed ? 'The steam-driven auxiliary feed pump still runs. ' : '') + 'Watch Steam generator level.' + (w.low || I.hpi_active === true ? ' Safety injection cannot pump water without power.' : ''),
           'Station blackout. ' + (w.auxFed ? 'The turbine-driven AFW pump is in service. ' : '') + 'Monitor SG level.' + (w.low || I.hpi_active === true ? ' The SI pumps have no power.' : ''));
+      case 'feedOver': return say('Too much feed. Move DEMAND to 0, Feedwater.', 'The feedwater still runs as you set it, and it cools the reactor too much. Under Feedwater, move DEMAND to 0.', 'Main feedwater is still in manual at ' + Math.round(cur.C.feed_pct) + ' % and is overcooling the RCS. Reduce feedwater demand to 0.');
       case 'feed':
+        if (cur.C.simple) return say('No feedwater. Press AUTO, Feedwater.', 'No water reaches the steam generator. Under Feedwater, press AUTO.', 'No feedwater flow to the SG. Place feedwater in AUTO.');
         var none = w.dry ? 'No water reaches the steam generator. ' : '', noneI = w.dry ? 'No feedwater flow to the SG. ' : '';
         return w.shut ? say('Open the auxiliary feed valve.', none + 'The auxiliary feed valve is closed. Under Auxiliary feed, press OPEN beside Valve.', noneI + 'The AFW block valve is closed. Open it.')
           : w.off ? say('Auxiliary feed is off. Press AUTO.', none + 'Auxiliary feed is off. Under Auxiliary feed, press AUTO.', noneI + 'AFW is secured. Place it in AUTO.')

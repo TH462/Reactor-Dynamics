@@ -13,7 +13,7 @@ var WORD = { AUTO: 'Auto', OFF: 'Off', ON: 'On', MANUAL: 'Manual', STOP: 'Stop',
 var BOX = { 'Load rate': 'Load Rate', Load: 'Load Setpoint', 'Boron target': 'Boron Target', 'Feed by hand': 'SG Feed Rate', 'Pressure setting': 'Pressure SP', 'Dump setting': 'Dump Setpoint', 'Cooler flow': 'RHR — HX Split' };
 function named(t) {
   var o = [], add = function (x) { if (o.indexOf(x) < 0) o.push(x); }, m, sd = /WITHDRAW under Shutdown|INSERT under Shutdown/.test(t);
-  if (/\b(tap|hold|Hold|Tap|press|Press)\b[^.]*\bWITHDRAW\b/.test(t) || /^Withdraw by/.test(t)) add(sd ? 'Shutdown Bank — Withdraw' : 'Withdraw'); if (/\b(tap|hold|Tap|Hold|press|Press)\b[^.]*\bINSERT\b/.test(t)) add(sd ? 'Shutdown Bank — Insert' : 'Insert');
+  if (/\b(tap|hold|Hold|Tap|press|Press)\b[^.]*\bWITHDRAW\b/.test(t)) add(sd ? 'Shutdown Bank — Withdraw' : 'Withdraw'); if (/\b(tap|hold|Tap|Hold|press|Press)\b[^.]*\bINSERT\b/.test(t)) add(sd ? 'Shutdown Bank — Insert' : 'Insert');
   [['FAST', 'Fast'], ['MED', 'Normal'], ['SLOW', 'Slow']].forEach(function (q) { if (new RegExp('\\b(press|Press|at) ' + q[0] + '\\b').test(t)) add('Rod Speed — ' + q[1]); });
   Object.keys(UNDER).forEach(function (c) { var re = new RegExp('\\b(AUTO|OFF|ON|MANUAL|MAN|STOP|CLOSE|OPEN)\\b(?: is (?:not )?lit)? under ' + c, 'g'); while ((m = re.exec(t))) { if (/press/i.test(t)) add(c === 'Main feed' ? 'SG Feed ' + m[1] : UNDER[c] + ' — ' + WORD[m[1]]); } });
   if (/Holds under Steam dump/.test(t) || /Steam dump reads ARMED|AUTO under Steam dump turns/.test(t)) add('Steam Dump — Auto');
@@ -68,6 +68,11 @@ var st = POOL.filter(function (p) { return p.id === 'pwr_startup'; })[0].steps[1
 var q = S.ring(st, C, yes); ck('Startup 11, rate below -0.02: WITHDRAW alone', q && q.hl.join() === 'Withdraw', q);
 C.do_tap = { i: 4, n: 3, done: 1, dir: 1 }; q = S.ring(st, C, yes); ck('a set of taps under way rings its own direction', q && q.hl.join() === 'Withdraw', q);
 C.do_tap = null; C.when_on = []; q = S.ring(st, C, yes); ck('no rule applies: nothing is ringed', q && !q.hl.length, q);
+/* THE LIVE FUNCTION: ui/app.js's own cklSubstepHl, not only RD.CklShort.ring it should ask (critic, 2026-12-26: with its line deleted everything here stayed green) */
+var AP = require('fs').readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8'), LIVE = AP.slice(AP.indexOf('  function cklSubstepHl('), AP.indexOf('  /* Graded the way the ROW would be')), LINE = '    if (act) return { head: act.head,';
+function live(src, w) { var f = new Function('RD', 'cklBeatRow', 'cklActiveAccsHead', 'cklCue', 'cklHlWhenMet', src + '\nreturn cklSubstepHl;')(RD, function () { return -1; }, function (st, ck) { return S.nextRow(st, ck.accs); }, yes, yes), r = f(st, { accs: [{ met: true }, {}, {}], do_met: [false, true], when_on: [false, false, false, w === 3, w === 4] }); return r.hl.join(); }
+ck('live, Startup 11: the rule to withdraw rings WITHDRAW, the rule to insert rings INSERT, no rule rings nothing', live(LIVE, 4) === 'Withdraw' && live(LIVE, 3) === 'Insert' && live(LIVE, null) === '', [live(LIVE, 4), live(LIVE, 3), live(LIVE, null)]);
+ck('INJECTED the line that uses the ring deleted from ui/app.js: WITHDRAW is not what is ringed', LIVE.split(LINE).length === 2 && live(LIVE.replace(LINE, '    if (0) return { head: act.head,'), 4) !== 'Withdraw', live(LIVE.replace(LINE, '    if (0) return { head: act.head,'), 4));
 /* THE CUE AND THE PLANT'S OWN TIME: ui/app.js's own lines, run alone. Pressure Control 2, OFF from 2200 psi (15.17 MPa) on: `play` gives the plant one reading after another */
 require(path.join(ROOT, 'engines/load_mode.js')); require(path.join(ROOT, 'layers/instructor_layer.js'));
 var APP = require('fs').readFileSync(path.join(ROOT, 'ui/app.js'), 'utf8'), A0 = APP.indexOf('  var cklSnap = null;'), A1 = APP.indexOf('  function cklHlWhenKey(');
