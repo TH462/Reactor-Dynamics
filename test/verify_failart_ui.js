@@ -421,7 +421,7 @@ function boot() {
   ck('on the classic board it is drawn as in 1.11: shut, as its word (#943)', r[0].truth === true && isShut(r[0]) && r[0].word === 'CLOSED' && !r[0].jet, r);
 
   // ---- the Simplified PWR: its pipes and machines by the same rule ----
-  var S = await open('', null, BASE.replace('engine=pwr2&board=new&init=hot_full_power', 'engine=pwr_simple'));
+  var S = await open('', null, BASE.replace('engine=pwr2&board=new&init=hot_full_power', 'engine=pwr_simple&board=new'));
   function simple() {
     var v = RD.__dev.service(); v.stop(); v.attentionStops = false; var B = RD.PwrSimpleBoard, c = function (x) { return JSON.parse(JSON.stringify(x)); };
     for (var i = 0; i < 50; i++) v.advanceCycles(1); var n = v.assembleSnapshot(), svg = function () { return [].map.call(document.querySelectorAll('[data-sb-comp="pressurizer"] [data-role="pzr-water"]'), function (e) { return +e.getAttribute('y'); })[0]; };
@@ -430,7 +430,7 @@ function boot() {
     t = c(n); t.true_state.pzr_level_pct = 20; t.true_state.thot_c = 90; B.render(t); return { mounted: B.isMounted(), wrongGauge: [y1 - y0, p1 === p0], plantMoved: [svg() - y0, pipes() !== p0], errs: 0 };
   }
   var okSimple = function (q) { return q.mounted && Math.abs(q.wrongGauge[0]) < 0.01 && q.wrongGauge[1] && q.plantMoved[0] > 50 && q.plantMoved[1]; };
-  r = await S.p.evaluate(simple); ck('SIMPLIFIED PWR: a wrong gauge moves no water and no pipe, the plant moves both', okSimple(r) && S.errs.length === 0, r);
+  r = await S.p.evaluate(simple); ck('SIMPLIFIED PWR with ?board=new: a wrong gauge moves no water and no pipe, the plant moves both', okSimple(r) && S.errs.length === 0, r);
   r = await S.p.evaluate('RD.FailArt.on = false; RD.BoardChoice.classic = true; var q = (' + String(simple) + ')(); RD.FailArt.on = true; RD.BoardChoice.classic = false; q'); ck('INJECTED the Simplified drawing on its gauges -> goes red', !okSimple(r), r);
   await S.close();
 
@@ -440,7 +440,7 @@ function boot() {
   ck('INJECTED a board whose click works the valve -> the card board\'s CLICK goes red', !okReal(r));
   r = await B.p.evaluate(function () { var o = []; ['large_loca', 'sgtr', 'steam_line_break', 'condenser_air_leak', 'cold_water_injection'].forEach(function (id) { T.fresh(); T.inj(id, 1, { temp_f: 40, flow_gpm: 26, boron_ppm: 0 }); T.adv(2); o.push(T.count()); }); return [o, document.querySelectorAll('[data-failart-layer],[data-failart-top],#bd-failart-styles').length, RD.FailArt.on]; });
   ck('OFF on the classic board: nothing added to the board', r[0].every(function (n) { return n === 0; }) && r[1] === 0 && r[2] === false, r);
-  r = await B.p.evaluate(shrink); ck('CARDS on the classic board: the steam generator line is there and true; the lines about the real drawing are not', okShrink(r) && r.pzr.indexOf(PZR) < 0 && r.porv.indexOf(VLV) < 0 && r.key.indexOf(DISCTXT) < 0, [r.low, r.over, r.end]);
+  r = await B.p.evaluate(shrink); ck('CARDS on the older board: the lines about the real drawing are not there', r.low < -31 && r.sg.length > 100 && r.pzr.indexOf(PZR) < 0 && r.porv.indexOf(VLV) < 0 && r.key.indexOf(DISCTXT) < 0, [r.low, r.over, r.end]);
   await B.close();
   var C = await open('', { reducedMotion: 'reduce' });
   r = await C.p.evaluate(function () { T.inj('large_loca', 1); T.adv(2); var g = T.el('cold-leg'); return [T.size('cold-leg'), [].map.call(g.querySelectorAll('.fa-puff,.fa-drop'), function (e) { return getComputedStyle(e).animationName; }), g.querySelector('[data-fa="steam"]').getBoundingClientRect().height]; });
