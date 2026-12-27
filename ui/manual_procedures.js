@@ -3674,7 +3674,7 @@
             { t: 'Reactor tab: type 860 in Boron target and press Enter.', hl: BO, rows: [2, 3, 4, 5], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
             ROD_SLOW_FIX([0, 1, 2, 3, 4, 5], 'Reactor tab: press'),
             COND(BAND_WAIT([3, 4, 5], 'Wait for Output to read 90 MW and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 90 MW. Keep ΔREF between −7.0 and +7.0.'), 'Leave Load rate at 2 MW/min.', [0], true),
-            RP_OUT([0, 1, 2, 3, 4, 5], '−7.0', -3.917, '−5.0', -2.75),   /* until −3.0, 2026-12-27: with 860 typed late the boron is still on its way in, and from −10 °F the water went on to +7.8 °F (let go at −1.7: +10.2, and Heatup Rate High in the play-test). MEASURED: let go at −5.0, +5.5 at most; typed in time, −3 */
+            RP_OUT([0, 1, 2, 3, 4, 5], '−7.0', -3.917, '−5.0', -2.75),   /* until −3.0, 2026-12-27: with 860 typed late the boron is still on its way in, and from −10 °F the water went on to +7.8 °F (let go at −1.7: +10.2, and Heatup Rate High in the play-test). MEASURED, the line followed, seeds 42/7/3, highest ΔREF up to 40 plant-minutes after Continue is lit: 860 typed 20 plant-minutes late +6.3 to +7.0 (let go at −3.0: +7.1 to +7.9); typed 30 late +8.5 to +9.2, no gain (+8.6 to +9.1) */
             RP_CUT([0, 1, 2, 3, 4, 5], 90, 3.917, '+5.0', 2.75, true), RP_IN([0, 1, 2, 3, 4, 5], '+7.0', 3.917, '+5.0', 2.75, 90), RP_LETDOWN([2, 3, 4, 5])],
           stand: RP_STAND('−7.0', '+7.0', -3.917, 3.917, { hi_done: 'load_cmd_mwe' }),   /* step 2 warms the water on purpose, and the load cools it: INSERT before Load is typed would undo that */
           control: 'Turbine Load', target: 'Output 90 MWe; ΔREF between −7.0 and +7.0 °F',
@@ -6344,13 +6344,14 @@
     },
     line: function (pr, ck, open) {
       var n = ck.step_index, st = pr.steps[n]; if (!st) return '';
-      var row = S.nextRow(st, ck.accs), late = S.is(st) ? S.late(st, ck) : -1, done = !!ck.awaiting_ack && late < 0, t;
+      var row = S.nextRow(st, ck.accs), late = S.is(st) ? S.late(st, ck) : -1, un = S.is(st) && ck.awaiting_ack && late < 0 ? S.unlooked(st, ck) : -1, done = !!ck.awaiting_ack && late < 0 && un < 0, t;
       if (late >= 0) t = st.do[late].line;
+      else if (un >= 0) t = st.do[un].line || S.bare(st.do[un], S.say(st, un, ck.accs, ck.do_num));   // Continue is lit and the circle stands on a press that only opens or closes a list: its own words, as on the card
       else if (done) t = 'Step done. Press Continue.';
       else if (ck.trip_notice) t = 'The reactor has tripped. Open this step to see the way back.';
       else if (S.is(st)) t = S.lineAct(st, row, ck);
       else t = (row >= 0 && st.accs[row] && st.accs[row].ask) || st.text;
-      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>Step ' + (n + 1) + ' of ' + pr.steps.length + (S.is(st) && !done && S.lineTab(st, t) ? '<em class="ckl-line-tab">, ' + esc(S.lineTab(st, t)) + ' tab</em>' : '') + '</b>' + (S.is(st) ? S.markSvg(done ? 'done' : ck.trip_notice ? '' : 'now') : '') + '<span class="ckl-line-act' + (S.is(st) && !done && (S.out(st, S.work(st, ck), ck) || S.soonLine(st, ck, S.marked(st, ck, S.nextRow(st, ck.accs))[0])) ? ' ckl-line-out' : '') + '">' + esc(S.lineText(t)) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
+      return '<button type="button" class="ckl-line' + (done ? ' ckl-line-done' : '') + '" data-ckl-line="1" aria-expanded="' + (open ? 'true' : 'false') + '"><b>Step ' + (n + 1) + ' of ' + pr.steps.length + (S.is(st) && !done && S.lineTab(st, t) ? '<em class="ckl-line-tab">, ' + esc(S.lineTab(st, t)) + ' tab</em>' : '') + '</b>' + (S.is(st) ? S.markSvg(done ? 'done' : ck.trip_notice ? '' : 'now') : '') + '<span class="ckl-line-act' + (S.is(st) && !done && un < 0 && (S.out(st, S.work(st, ck), ck) || S.soonLine(st, ck, S.marked(st, ck, S.nextRow(st, ck.accs))[0])) ? ' ckl-line-out' : '') + '">' + esc(S.lineText(t)) + '</span><span class="ckl-line-goal">' + esc(st.text) + '</span><i aria-hidden="true"></i></button>';
     }
   };
   /* A GAUGE IS MARKED FOR WATCHING ONLY WHEN A SENTENCE SAYS WHAT FOR (owner, 2026-12-26: "Reactor power and coolant temp were often highlighted during the walkthrough but nothing told me what to watch them for."). The `hl_watch` lists above are

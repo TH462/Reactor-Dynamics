@@ -29,56 +29,69 @@
       title: 'Steam break outside containment',
       button: 'Start the break',
       show: 'Show the steam break list',
+      open: 'The first minute is fast. Read the first five lines now, and pause when you need to.',
+      rev: 2, renumber: { 1: [0, 1, 2, 3, 4, 5, 6, 7, 9] },   // rev 2: the heater row went in before the last
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:01 both seeds. The feed card prints STEAM FLOW in gpm of feed (1.0 of rated = 1,000 gpm, pwr_board_wiring steamFlowDisp).
-          ['0 s', 'A 6-inch steam pipe breaks outside containment.', 'Steam flow jumps past 1,000 gpm.',
+          ['0 s', 'A 6-inch steam pipe breaks outside containment.', 'Steam flow jumps from 1,000 to about 1,280 gpm.',
             { done: { id: 'brk', p: 'steam_out_total', min: 1.1 }, hl: ['Steam Flow'] }],
           // MEASURED 0:25 both seeds, high flux (peak 115.1 %).
-          ['by 30 s', 'Reactor power nears 115 %; the reactor trips by itself.', '',
+          ['by 30 s', 'Reactor power rises to about 115 %, and the reactor trips by itself.', 'The extra steam flow cools the reactor water. Cooler water slows neutrons better, so more atoms split.',
             { done: { id: 'trip', p: 'scrammed', v: true, after: 'brk' }, hl: ['Reactor Power'] }],
+          // The chart's `steam_flow` lane is the turbine's instrument (instruments.steam_flow), its `sg_draw` lane the SG FEED card's STEAM FLOW (instruments.sg_steam_flow): both right.
           // The dumps' shut waits out their trip surge (STEAM FLOW ~500 gpm at 26-30 s, reviewer M1). No STEAM FLOW band
           // (critic round 2): SHUT pressed early must not strand the row. MEASURED: the gauges at the tick, run_start_slb
           // section 2 (307 gpm, 0.0 %, 0.00 psig at the 0:49 tick, both seeds: #960's 3 s positioner lag holds the closing dumps over 1 % 9 s longer, was 0:40; containment starts at 0 psig, owner 2026-12-15). A plain trip with no break reads 29 gpm at 40 s.
           // `ch: 'instr'` on the turbine's STEAM (#851 critic M1): graded on true state, seed 2024 met all three at the trip second
           // (true STEAM 0.000 the instant the turbine trips, dumps 0.67 % not yet past the 1 % cap) and ticked at 0:26 with the
           // tiles reading STEAM 89.0 % and STEAM FLOW 1,155 gpm. The tile's channel (1 s lag) reaches 0.5 % at 0:31-0:34.
-          ['from 40 s', 'The turbine takes 0 % steam, yet Steam flow stays near 300 gpm.', 'Containment stays near 0 psig, so the break is outside.',
+          ['from 40 s', 'The turbine takes no steam, yet Steam flow stays near 300 gpm.', 'This steam leaves through the break. Containment pressure stays near 0 psig, so the break is outside. On the chart, Total SG Steam Draw shows this flow; Steam Flow there shows only the turbine.',
             { done: { id: 'tell', ch: 'instr', p: 'steam_flow', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
-          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', '',
+          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'The break is after this valve.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
+          // STEAM GENERATOR LEVEL LOW: 1:07, bottom 26 % at 1:12-1:15, back over 33 % by 1:30 (seeds 42 / 7 / 123, 2026-12-27).
           // MEASURED 1:05: the break 0.0 kg/s, the lagging gauge 35 gpm (under the text's 100); 49 gpm on the 32 s early-shut route.
-          ['1 min', 'Steam flow drops under 100 gpm.', 'The break has stopped.',
+          ['1 min', 'Steam flow drops under 100 gpm.', 'The break gets no more steam. Steam Generator Level Low alarms for a moment.',
             { done: { id: 'stop', p: 'steam_out_total', max: 0.01, after: 'msiv' }, hl: ['Steam Flow'] }],
           // THE LETDOWN CUE, the raise-power card's words (playtest 2026-12-14). MEASURED (run_start_slb section 3d): shut at 1:00 letdown
           // never isolates (pressurizer low 24.4 %) and the row ticks with the stop row; shut at 1:40 the level falls to 10.1 %, letdown
           // isolates at 1:23, and left shut the pressurizer is solid at 43:30 and the PORV cycles near 2,330 psi from 48:33; OPEN at the
           // cue (3:14) keeps it off solid. Graded on the letdown flow itself, so the row stays open while letdown is isolated.
-          // `if` (text review 2026-12-15): MEASURED seeds 42 / 7 on the route (SHUT at 1:00) the card reads NORMAL throughout; SHUT at 1:40, ISOLATED from 1:19.
-          ['if', 'Inventory tab: if Letdown reads ISOLATED, press OPEN once Pressurizer level is above 20 %.', 'Else the pressurizer fills.',
+          // What fills it, MEASURED 2026-12-27, seeds 42 / 7, shut at 1:40 with letdown shut: charging stops by itself by 10 min, and level still goes 63 % at 10 min to 87 % at 30: seal water.
+          // The time cell was `if` (text review 2026-12-15): MEASURED seeds 42 / 7 on the route (SHUT at 1:00) the card reads NORMAL throughout; SHUT at 1:40, ISOLATED from 1:19.
+          ['any time', 'Inventory tab: if Letdown reads ISOLATED, press OPEN once Pressurizer level is above 20 %.', 'Letdown takes water out. While it is shut, seal water still comes in, so the pressurizer fills.',
             { act: true, done: { id: 'ltdn', p: 'letdown_flow_actual', min: 1e-5, after: 'stop', and: { p: 'pzr_level_pct', min: 20 } }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] },   // due: false: cued on a reading (critic round 2; the cue came at 3:14 on the playtest route)
         { head: 'Feed and hold the sealed-off generator', rows: [
           // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min. Text review 2026-12-15, a
           // range: MEASURED seeds 42 / 7, SG PRESS 805 psi at 1:10, 1,008 at 4:00, ADV open 4:52, the alarm 4:58; MSIV shut at 1:40, ADV 10:28.
-          ['1–5 min', 'Steam pressure rises; Steam to air (the atmospheric dump valve) opens by itself.', 'Steam Generator Pressure High alarms.',
+          // 2026-12-27, seeds 42 / 7 / 123: shut at 60 s, ADV 4:50-4:55; at 65 s, 5:26-5:30; at 75 s, 6:40-6:45; at 90 s, 8:44-8:51. A player takes a few seconds, hence 5-7 min (was 1-5).
+          ['5–7 min', 'Steam pressure rises, and Steam to air (atmospheric dump) opens by itself.', 'The core still makes heat, and the steam from it has no other way out. Steam Generator Pressure High alarms.',
             { done: { id: 'adv', p: 'steam_pressure_mpa', min: 7.3085, after: 'stop' }, hl: ['SG Pressure', 'ADV'] }],
           // MEASURED 13:50 / 13:36: SG LEVEL back to 38 % and the AFW valve open again (pwr2_shell AFW_LEVEL_CHANNEL, 28-38 %).
-          ['from 14 min', 'Auxiliary feed holds Steam gen. level near 35 %.', '',
+          ['from 14 min', 'Auxiliary feed holds Steam gen. level near 35 %.', 'It replaces the water that leaves as steam.',
             { done: { id: 'feed', p: 'sg_level_pct', max: 38, after: 'adv', and: { p: 'afw_flow_normalized', min: 0.05 } }, hl: ['AFW', 'SG Level'] }],
+          // THE HEATER PRESS HAS ITS OWN ROW (Fable's writing review 2026-12-27: the order to press stood last in the 34 min reason). `quiet`: drawn only while it is the current
+          // step, as Three Mile Island's letdown row: with the valve shut at 1 min the heaters never leave AUTO and the row checks itself unseen with the feed row.
+          ['any time', 'Primary tab: if AUTO under Heaters lights, press it.', 'Safety injection switched the heaters off, and only they bring the pressure back.',
+            { act: true, quiet: true, done: { id: 'htr', p: 'pzr_heaters_shed', v: false, live: true, after: 'feed' }, hl: ['Pressurizer Heater — Auto', 'Plant Pressure'], due: false,
+              act_if: { p: 'pzr_heaters_shed', hl: 'Pressurizer Heater — Auto' } }],   // the HEATER card lights while its AUTO asks for the press
           // MEASURED post-heat-sinks (2026-12-15, tile channel): 26:52 / 26:58 seeds 42 / 7 at 60x, 27:00 at 1x; MSIV shut at 1:40,
           // 1:00:31 / 45:25 (the layman's 2,071 psi at 28 min was a late MSIV). Earlier: 26:57 both seeds; Tavg 553.1-553.3 degF and SG LEVEL 35.7-35.8 % at 25-30 min.
           // #960 (2026-12-18), MSIV shut at 1:40, letdown re-opened at its cue: seed 42 sags to 1697 psig, ECCS starts 18:48, the SI
           // edge sheds the heaters (heater AUTO lit) and pressure sits at 1,550-1,580 psig for 2 h; heater AUTO pressed 30 s later
-          // (19:18): stable 51:06. Seed 7 never reaches SI: stable 50:21. Hence the note's heater cue.
+          // (19:18): stable 51:06. Seed 7 never reaches SI: stable 50:21. Hence the heater row above.
+          // 2026-12-27, seed 42: shut at 1:40 no longer reaches safety injection (59:00); shut at 2:00 it starts at 1:55, and pressure is back at 72 min with AUTO pressed, 1,355 psi at 2 h without.
           // RE-MEASURED 2026-12-23 (#855): 31:12 / 30:48 / 31:48 / 31:42, seeds 42 / 7 / 1 / 2024, and 32:30 on seed 5 (critic) (26:52 before the pressurizer lost heat: the heaters
           // run full and pay 16.7 kW of loss and 1.5 of bypass spray). MSIV shut at 1:40: 47:24 / 47:30.
           // Before: 'by 28 min' (layman replay 2026-12-15: at 1x the tile read 2,198 at 27:14, unticked): 2,215-2,217 psi at 28:00 at 1x / 10x / 60x.
-          ['by 34 min', 'Primary pressure is back at 2,200 psi; the plant is stable.', 'MSIV shut 40 s late: 45 min to an hour. If AUTO under Heaters lights (safety injection switched the heaters off), press it.',
-            { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg', 'Pressurizer Heater — Auto'],
-              act_if: { p: 'pzr_heaters_shed', hl: 'Pressurizer Heater — Auto' } }]] }],   // the HEATER card lights while its AUTO asks for the press
-      /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". */
-      end: 'The MSIV shut at 1 min and stopped the break: Pressurizer level bottomed at 24 % and came back. Left open, the break empties the pressurizer by 2½ min.'
+          ['by 34 min', 'Primary pressure is back at 2,200 psi, and the plant is stable.', 'The pressurizer heaters bring it back. With the valve shut 40 s late, this takes 45 min to an hour.',
+            { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg', 'Pressurizer Heater — Auto'] }]] }],
+      /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". The tile, 2026-12-27, seeds 42 / 7 / 123: 24.2-24.9 % shut at 60 s, 22.1-22.6 at 65 s, 17.7-18.5 at 75 s. */
+      end: 'With the valve shut at 1 min, Pressurizer level falls to between 22 and 25 % and comes back. With the valve left open, the break empties the pressurizer by 2½ min.',
+      /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end` */
+      verdict: { after: 'stable', cases: [{ text: 'Done. One valve stopped this break. The lost steam cooled the plant, and cooler water takes less room, so Pressurizer level fell. Then the plant warmed up, and level and pressure came back.' }] }
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

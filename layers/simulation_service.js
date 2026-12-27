@@ -493,6 +493,7 @@
     var def = this._startDef(this.activeInitialState, this.activePlantId);
     if (!def) return;
     this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0, done: [] };
+    this._setSpeed(1, false);   // a start opens at real time: the clock kept the last plant's 10x (played 2026-12-27)
     /* the window a start's `lineup` commands need (pwr2_shell applyCommand); closed whatever a setup row throws */
     var eng = this.engine;
     if (eng) eng._startSetupOpen = true;
@@ -629,7 +630,7 @@
   RD.startRowTime = function (text) {
     var s = String(text == null ? '' : text).trim(), m, k = 'at', hi, lo, u;
     if (!s) return null;
-    if (/^if\b/i.test(s)) return { kind: 'if', t: null };
+    if (/^(if|any time)\b/i.test(s)) return { kind: 'if', t: null };
     if ((m = /^(~|from |by )\s*(.*)$/.exec(s))) { k = m[1] === '~' ? 'cue' : m[1].trim(); s = m[2]; }
     if (k === 'at' && (m = /^(.+?)\s*[–-]\s*(.+)$/.exec(s))) {
       hi = startDur(m[2]); u = /(min|s)\s*$/.exec(m[2]);

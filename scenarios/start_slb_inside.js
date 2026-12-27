@@ -34,25 +34,27 @@
       title: 'Steam break inside containment',
       button: 'Start the break',
       show: 'Show the steam break list',
+      open: 'The first minute is fast. Read the first three lines now, and pause when you need to.',
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:05 both seeds (0 psig start; 0:03 from 1.0 psig): CTMT past 2 psig (0.115 MPa absolute).
-          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'Containment rises above 0 psig.',
+          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'The steam stays in this sealed building, so the pressure in it rises.',
             { done: { id: 'brk', p: 'containment_pressure_mpa', min: 0.11512 }, hl: ['Containment Pressure'] }],
-          // MEASURED 0:12 both seeds (0:09 from 1.0 psig), cause si_hi_ctmt_press; injection flow starts at 2:20, primary 1,387 psia (the pumps' head).
-          ['10 s', 'The reactor trips; safety injection actuates.', 'On CONTAINMENT PRESSURE HIGH. Flow starts near 2 min.',
+          // MEASURED 0:12 both seeds (0:09 from 1.0 psig), cause si_hi_ctmt_press; injection flow starts at 2:20, primary 1,387 psia (the pumps' top pressure: 1,389.7 psia, pwr2_eccs HHSI_PSIA_GPM).
+          ['10 s', 'The reactor trips, and safety injection (ECCS) starts.', 'High containment pressure causes both. The ECCS pumps cannot add water until Primary pressure is under 1,400 psi, at about 2 min.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, after: 'brk', and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
-          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'Or it shuts itself near 100 s.',
+          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'This stops a break that is after the valve. If you do not press, the valve shuts by itself near 100 s.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // MEASURED 2026-12-21 (after the #848 2.0 s high-high confirmation): spray flowing at 2:13-2:14, 35.9 psig. Earlier: MEASURED 2:08: spray flowing at 35.4 psig. The high-high signal came at 1:41 (30 psig); the fans run from SI. (#799 walls, 0 psig start, 2026-12-15)
-          ['2 min', 'Spray starts (30 psig signal).', 'Containment Spray Running sounds.',
+          ['2 min', 'Containment spray starts by itself.', 'The signal comes at 30 psig. The cold spray water turns steam back into water. Containment Spray Running alarms.',
             { done: { id: 'spray', p: 'ctmt_spray_active', v: true, after: 'si' }, hl: ['Containment Pressure', 'Containment Spray Alarm'] }],
           // MEASURED 2:06: containment past 35 psig (0.343 MPa absolute) with the MSIV shut since 1:00. (#799 walls, 0 psig start; was 40 psig at 2:07)
-          ['2 min', 'Containment keeps rising with the MSIV shut.', 'Upstream of the valve.',
+          ['2 min', 'Containment pressure keeps rising.', 'The break is before the valve, so the valve cannot stop it.',
             { done: { id: 'rise', p: 'containment_pressure_mpa', min: 0.34264, after: 'msiv' }, hl: ['Containment Pressure', 'MSIV'] }]] },
         { head: 'Keep cooling until containment pressure falls', rows: [
+          // STEAM GENERATOR LEVEL, seeds 42 / 7 / 123 (2026-12-27): LOW 2:04-2:10, CRITICAL LOW 4:44-5:00, bottom 6.1-6.2 % at 11:55-13:15, back at 33 % by 30 min; the pumps give their full flow from 2 min.
           // MEASURED 2:06 (after the rise row). `live`: un-checks if aux feed is blocked or its pumps stop (10:01 on the mistake route).
-          ['2 min', 'Leave AFW (auxiliary feed) running.', 'The only heat sink: core heat goes there.',
+          ['2 min', 'Leave auxiliary feed (AFW) running.', 'It feeds the steam generator, which cools the core. The break boils water away faster than the pump adds it, so Steam gen. level falls to about 6 % near 12 min. Steam Generator Level Critical Low alarms near 5 min.',
             { done: { id: 'afw', p: 'afw_pump_running', v: true, live: true, after: 'rise', and: { p: 'afw_blocked', v: false } }, hl: ['AFW', 'AFW — Block Valve'] }],
           // MEASURED: peak 48.9 psig (0.439 MPa abs) at 7:23-7:24, both seeds; the row ticks at 48.8 psig (0.438 MPa abs) on the
           // flat top (critic: it ticked at 49 psig, 2 min early). #960 (2026-12-18), MEASURED A/B on one tree: dump positioner
@@ -61,21 +63,25 @@
           // MEASURED 7:54-7:57 on seeds 42 / 7 / 1 / 3 with the MSIV at 5 s, 60 s and hands off (peaks 48.86-48.88 at 7:23-7:24,
           // 57.07 at 7:29 with the MSIV at 5 s), printed 8 min (was 7). Structural heat sinks (#799) and the 0 psig start (owner
           // 2026-12-15): under the 60 psig design (was 62.7 psig at 8:41). MSIV at 5 s: 59.0 psig at 7:28.
-          ['8 min', 'Containment peaks near 49 psig.', 'Under its 60 psig design.',
+          ['8 min', 'Containment pressure peaks near 49 psig.', 'The design limit is 60 psig. The colder generator now gives less steam than spray and coolers remove.',
             { done: { id: 'over', p: 'containment_pressure_mpa', min: 0.41160, peak: 0.000345, after: 'rise' }, hl: ['Containment Pressure'] }],
           // MEASURED 12:33-12:38, seeds 42 / 7 / 1 / 3 (2026-12-23: the thinner vessel steel holds less heat; 12:49 on rc30). Earlier: 13:37 under 45 psig (0.412 MPa absolute). (#799, 0 psig start; was under 60 psig at 12:54)
-          ['12½ min', 'Containment falls under 45 psig.', 'Spray and fan coolers.',
+          ['12½ min', 'Containment pressure falls under 45 psig.', 'Spray and fan coolers still turn steam into water.',
             { done: { id: 'fall', p: 'containment_pressure_mpa', max: 0.41160, after: 'over' }, hl: ['Containment Pressure'] }],
           // MEASURED 2026-12-23 (steel in slices, sourced thickness): LTOP and the PORV at 12:37-12:42, 955-964 psia, seeds 42 / 7 / 1 / 3, with the
           // vessel's heat loss (#855); 13:52 at 1,369 psia on rc30. Earlier: MEASURED 2026-12-21 after #860 (pump heat follows density): LTOP arms and the PORV opens at 13:55-13:56, 1365-1371 psia, Tavg 321.2 degF; 502 psia at 30 min. Earlier: MEASURED 14:28 both seeds (15:18 before the #799 walls): Tavg crosses 322 degF (321.4), low-temperature overpressure protection (LTOP) arms by itself
           // (OWNER RULING 2026-12-11 "854 = A.", BUILD_DECISIONS develop-h; 410 psig lift, Ginna FTI ML17264B045) and the PORV
           // opens at 1,376 psia and stays open: 542 psia at 20 min, 520 at 30, 486 at 1 h; pressurizer 100 % from 17:48.
-          ['12½ min', 'The PORV (relief valve) opens and stays open.', 'LTOP (low-temperature overpressure protection): expected.',
+          ['12½ min', 'The relief valve (PORV) opens and stays open.', 'The steel of a cold reactor can crack under high pressure, so below 320 °F the plant opens this valve. Cold Overpressure Relief Lifted alarms.',
             { done: { id: 'ltop', p: 'porv_open', v: true, after: 'fall' }, hl: ['PORV Status', 'Pressurizer Level'] }],
           // MEASURED 18:39-18:45, seeds 42 / 7 / 1 / 3 (2026-12-23). Earlier: 20:03 at 35 psig (0.343 MPa absolute); 23.4 at 30 min, 19.6 at 35 min. (#799, 0 psig start; was 27:27)
-          ['19 min', 'Containment under 35 psig, falling.', '',
+          // The break's steam, 2026-12-27, seeds 42 / 7: 27 % of full steam flow at 1 min, 1.6 % at the tick.
+          ['19 min', 'Containment pressure is under 35 psig and falling.', 'The break gives little steam now.',
             { done: { id: 'low', p: 'containment_pressure_mpa', max: 0.34264, after: 'fall' }, hl: ['Containment Pressure', 'SG Level'] }]] }],
-      end: 'Before: AFW blocked at 10 min, the plant reheats past 600 °F. After: AFW on, Tavg falls 300 °F in 30 min, six times the 100 °F an hour cooldown limit; with one generator, unavoidable.'
+      /* MEASURED 2026-12-27, seeds 42 / 7 / 123: coolant temperature 580 degF at the break, 290 at 18:49, 287 at 20 min, 267 at 30 min. AFW blocked at 10 min: 659 degF at 2 h 30 min. */
+      end: 'Only auxiliary feed gives water to the steam generator. If you block it at 10 min, the plant heats up past 600 °F within 2½ hours.',
+      /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end` */
+      verdict: { after: 'low', cases: [{ text: 'Done. No valve could stop this break. Spray and fan coolers brought the pressure down. The lost steam cooled the plant by almost 300 °F in 20 min; the normal limit is 100 °F an hour.' }] }
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

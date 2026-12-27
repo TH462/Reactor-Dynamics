@@ -25,6 +25,6 @@ exports.bad = function (S, pr, ck) {
     if (i >= 0 && st.do[i].fix && !(d === st.do[i])) b.push('a circle on a line that is not drawn');
     m.forEach(function (q, k) { if (q === 'done' && S.own(st, k).some(function (r) { return !((ck.accs || [])[r] || {}).met && !(ck.row_now || [])[r]; })) b.push('an X with an open check: ' + st.do[k].t.slice(0, 40)); });
   }
-  var want = row < 0 ? S.late && S.late(st, ck) >= 0 ? 'now' : 'done' : ck.trip_notice ? undefined : 'now'; if ((line || [])[1] !== want) b.push('the closed line has ' + (line || [])[1] + ', the card ' + want);
+  var want = row < 0 ? S.late && S.late(st, ck) >= 0 || un.length ? 'now' : 'done' : ck.trip_notice ? undefined : 'now'; if ((line || [])[1] !== want) b.push('the closed line has ' + (line || [])[1] + ', the card ' + want);
   return b.join('; ');
 };

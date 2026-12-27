@@ -70,6 +70,9 @@ function play(svc, id, opt) {
   out.worst = out.changes.reduce(function (a, x) { return Math.max(a, out.changes.filter(function (y) { return y[1] === x[1] && y[0] >= x[0] && y[0] < x[0] + 60; }).length); }, 0);
   return out;
   function act(t) {
+    /* Continue is lit and the line asks for the press that opens or closes a list (2026-12-27): the button turns the list over; one never opened is opened first */
+    var kc = s.instructor.checklist, ks = pr.steps[kc.step_index], ku = kc.awaiting_ack ? S.unlooked(ks, kc) : -1;
+    if (ku >= 0 && /[Pp]ress TRIP BLOCKS|Close the 1\/M PLOT/.test(line)) { var kw = ks.do[ku].look.win, wo = svc.instructor._wins || []; out.lists = (out.lists || 0) + 1; return send({ action: 'set_windows', open: wo.indexOf(kw) >= 0 ? wo.filter(function (x) { return x !== kw; }) : wo.concat(kw) }); }
     if (more(t)) return;
     var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
     if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.branch && out.branched !== step) { out.branched = step; opt.branch(svc, step, s); } if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
