@@ -34,10 +34,10 @@
   /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
   function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
   /* THE BOARD'S HEIGHT: 720 and what the gauges with the arc need (RD.BoardGauges.taller). The width is the diagram's own; the controls stand beside it in a column of their own */
-  function wide() { return 927 + RD.BoardLayout.WIDER; }
+  function broad() { return 927 + RD.BoardLayout.WIDER; }
   function tall(s) { var t = (RD.BoardGauges || {}).taller; return 720 + (!t || PH() ? 0 : s ? t.mini : t.stack); }
-  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1500; return Math.min(v.clientWidth / wide(), h / tall(false)) < play(); }
-  function room() { var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : 1.3; return { spare: Math.max(0, wide() / a - tall(small)) }; }   // a window taller than the plant needs
+  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1500; return Math.min(v.clientWidth / broad(), h / tall(false)) < play(); }
+  function room() { var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : 1.3; return { spare: Math.max(0, broad() / a - tall(small)) }; }   // a window taller than the plant needs
   var fresh = null;   // the height this window leaves over
   function size() {
     if (PH()) { var q = PH().size(); small = decided = true; fresh = { spare: 0 }; LAY = q.lay; TAGS = q.tags; PANEL = q.panel; BOUNDS = q.bounds; GH = 80; GW = 90; GW0 = PANEL.x; TOP = PANEL.y; return; }

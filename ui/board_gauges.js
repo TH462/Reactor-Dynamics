@@ -295,8 +295,8 @@
   function wide(e, size) { if (!e.textContent) return 0; var k = size + e.textContent.replace(/\d/g, '0'); if (!WIDE[k]) { var w = 0; try { w = e.getComputedTextLength(); } catch (x) { w = 0; } if (!w) return e.textContent.length * size * 0.58; WIDE[k] = w; } return WIDE[k]; }
   /* Places in the gauge's own px; it is scaled to its tile. stack: the arc over the trend, in a large window. mini: the same at 98 px a tile (1366x768), its trend as high as the flat gauge's was. phone: figure, bands and bar */
   var SIZE = {
-    stack: { w: 138, h: 130, p: 8, name: [13, 16], num: [25, 61], unit: [12, 74.5], ends: 74.5, row: 89, arc: [88, 62, 12], deg: 124, foot: 54, trend: [93, 125], tag: 6, r: 8 },
-    mini: { w: 98, h: 86, p: 5, name: [11, 11.5], num: [17, 41], unit: [11, 52], ends: 52, row: 63, arc: [52.5, 34, 7], deg: 124, foot: 31, trend: [66, 83], tag: 14, r: 6 },
+    stack: { w: 138, h: 130, p: 8, name: [13, 16], num: [24, 60.5], unit: [12, 74.5], ends: 74.5, row: 89, arc: [88, 62, 12], deg: 124, foot: 54, trend: [93, 125], tag: 6, r: 8 },
+    mini: { w: 98, h: 86, p: 5, name: [11, 10.5], num: [17, 41], unit: [11, 52], ends: 52, row: 63, arc: [52.5, 34, 7], deg: 124, foot: 31, trend: [66, 83], tag: 53, r: 6 },
     phone: { w: 62, h: 80, p: 4, name: [10, 13], num: [15, 29], unit: 10, sub: 10, rate: [0, 41], word: [0, 41], top: 45, low: 19, bar: [5, 9], mark: [8, 6], lim: 0, line: 1.4, r: 5 }
   };
   var STEP = 3;   // s of plant time in one part of the trend, on a fixed grid: a part once drawn keeps its shape
@@ -368,7 +368,7 @@
     /* the board is made again when the phone is turned or the window changes: the ten minutes behind go with it, in the plant's units. Another plant or start has another epoch, and update() drops them */
     if (opt.from) { mem = opt.from.mem; memLog = opt.from.memLog; lim = opt.from.lim; limLog = opt.from.limLog; lastT = opt.from.lastT; if (opt.from.askLo) { askLo = opt.from.askLo; askHi = opt.from.askHi; ask = opt.from.ask; } epoch = opt.from.epoch; }
 
-    var cx = 0;
+    var cx = 0, tagged = false;
     /* sizes: the tile's own, asked for only when the board has given it others */
     function size() {
       var t = opt.w ? null : root.parentNode && root.parentNode.parentNode, sc = t && t.parentNode ? parseFloat(t.parentNode.style.getPropertyValue('--bd-s')) || 1 : 1, k = opt.w ? opt.w + 'x' + opt.h : t ? t.style.width + t.style.height + sc : ''; if (k === keys.size && W) return false; keys.size = k;
@@ -376,12 +376,12 @@
       S = ph ? SIZE.phone : w * sc < 130 ? SIZE.mini : SIZE.stack; var P = S.p, u = ph ? Math.min(h / S.h, w / S.w) : Math.min(h / S.h, w / (S === SIZE.stack && id === 'imrzl4b7g9m' ? 155 : S.w)), R; W = w / u; H = h / u; R = W - P;
       least = ph ? 0 : (S === SIZE.mini ? 11.05 : 12.05) / (u * sc); mu = ZMIN / (u * sc); small = ph ? S.sub : least; keys.bar = keys.win = null; lineT = null; course.back();
       put(svg, 'viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2)); put(box, 'rx', S.r); put(name, 'x', P); put(name, 'y', S.name[1]); put(name, 'font-size', Math.max(S.name[0], least).toFixed(2));
-      put(tag, 'transform', 'translate(' + n1((!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? P + wide(name, Math.max(S.name[0], least)) + 8 : R - 20 * (ph ? 0.5 : least / 24)) + (!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? 10 : 0)) + ' ' + (ph ? S.num[1] - 11 : S.tag) + ')' + (ph ? '' : ' scale(' + (least / 12).toFixed(2) + ')')); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', ph ? 11 : 12);
+      put(tag, 'transform', 'translate(' + n1((!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? P + wide(name, Math.max(S.name[0], least)) + 8 : ph ? R - 10 : S === SIZE.mini ? P + 10 * least / 12 : R - 20 * least / 24) + (!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? 10 : 0)) + ' ' + (ph ? S.num[1] - 11 : S.tag) + ')' + (ph ? '' : ' scale(' + (least / 12).toFixed(2) + ')')); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', ph ? 11 : 12);
       if (ph) {
         var at = function (e, q, z) { put(e, 'x', n1(q[0] ? R : P)); put(e, 'y', q[1]); put(e, 'font-size', z); put(e, 'text-anchor', q[0] ? 'end' : 'start'); };
         put(num, 'x', P); put(num, 'y', S.num[1]); put(unit, 'y', S.num[1]); put(unit, 'font-size', S.unit); at(rate, S.rate, small); at(word, S.word, small); put(line, 'stroke-width', S.line); put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', n1(H - S.low - S.top)); return true;
       }
-      cx = W / 2; put(num, 'x', n1(cx)); put(num, 'y', S.num[1]); put(unit, 'x', n1(cx)); put(unit, 'y', S.unit[1]); put(unit, 'font-size', Math.max(S.unit[0], least).toFixed(2)); [rate, word].forEach(function (e, i) { put(e, 'x', n1(i ? R : P)); put(e, 'y', S.row); put(e, 'font-size', small.toFixed(2)); put(e, 'text-anchor', i ? 'end' : 'start'); });
+      cx = W / 2 - (S === SIZE.stack && id === 'imrzl4b7g9m' ? 9 : 0);   /* room for To trip beside the arc */ put(num, 'x', n1(cx)); put(num, 'y', S.num[1]); put(unit, 'x', n1(cx)); put(unit, 'y', S.unit[1]); put(unit, 'font-size', Math.max(S.unit[0], least).toFixed(2)); [rate, word].forEach(function (e, i) { put(e, 'x', n1(i ? R : P)); put(e, 'y', S.row); put(e, 'font-size', small.toFixed(2)); put(e, 'text-anchor', i ? 'end' : 'start'); });
       return true;
     }
     /* limits taken from a program that moves drift by a step to and fro: a new value counts when it is a full step away */
@@ -391,7 +391,7 @@
     function texts(fig, u, rt, say, color, hot) {
       var amp = /e/.test(fig), z = !ph ? Math.max(least, S.num[0] * (fig.length > 6 ? 0.68 : fig.length > 5 ? 0.8 : 1)) : fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u);
       if (ph) { w = wide(num, z); if (!slot || w >= slot) { slot = w; slotAt = wall; } else if (wall - slotAt > 10) slot = w; put(unit, 'x', n1(S.p + slot + 2)); }
-      put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (!ph) put(word, 'font-style', /( in \d+ min| soon)$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (NUREG-0700 Rev. 2, 1.2.5-11) */ put(rate, 'text', rt);
+      if (S === SIZE.mini) { say = say.replace(/ in (\d+) min$/, ' $1 min'); if (say && tagged) rt = ''; } put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (!ph) put(word, 'font-style', /( \d+ min| soon)$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (NUREG-0700 Rev. 2, 1.2.5-11) */ put(rate, 'text', rt);
       if (rt && say && !ph && wide(rate, small) + wide(word, small + (hot ? 100 : 0)) + 5 > W - 2 * S.p) put(rate, 'text', '');
     }
 
@@ -504,7 +504,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         var un = /unack/.test(a.state); if (un) new_ = true; dir[r.direction] = 1; on.push([a.tile_label || r.label_learning, a.priority, un]);
       });
       var w = !on.length || dir.low && dir.high ? '' : dir.low ? 'LO' : 'HI', k = w + new_ + JSON.stringify(on) + (z && z.c); if (keys.al === k) return dir; keys.al = k;
-      var c = z && z.c === 'trip' ? NUM.trip : NUM.alarm; put(tag, 'visibility', w && !ph ? 'visible' : 'hidden'); put(tagText, 'text', w); put(tagBox, 'fill', new_ ? c : 'none'); put(tagText, 'fill', new_ ? '#0e1620' : c);
+      var c = z && z.c === 'trip' ? NUM.trip : NUM.alarm; tagged = !!w; put(tag, 'visibility', w && !ph ? 'visible' : 'hidden'); put(tagText, 'text', w); put(tagBox, 'fill', new_ ? c : 'none'); put(tagText, 'fill', new_ ? '#0e1620' : c);
       var worst = on.some(function (q) { return q[1] === 'critical'; }) ? 'critical' : on.length ? 'caution' : ''; if (worst) root.setAttribute('data-alarm', worst); else root.removeAttribute('data-alarm'); if (on.length) root.setAttribute('data-ack', new_ ? 'no' : 'yes'); else root.removeAttribute('data-ack');
       root.title = on.map(function (q) { return (q[1] === 'critical' ? 'Critical alarm: ' : 'Alarm: ') + q[0] + (q[2] ? ' (not acknowledged)' : ' (acknowledged)'); }).join('\n'); root.setAttribute('aria-label', g.name + '. Show the last ten minutes.' + (on.length ? ' ' + root.title : '')); return dir;   // the sides on which an alarm stands: there no "12 to alarm" while the reading comes back
     }

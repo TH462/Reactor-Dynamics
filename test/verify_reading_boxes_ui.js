@@ -6,17 +6,17 @@
  * Run: node test/verify_reading_boxes_ui.js [-v: every box and what is nearest to it]
  */
 'use strict';
-var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', V = process.argv.indexOf('-v') > 0, pass = 0, fail = 0, MIN = 4;
+var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', V = process.argv.indexOf('-v') > 0, pass = 0, fail = 0, MIN = 4, LESS = 2.5;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + d + ')' : '')); }
 /* in the page: the boxes, the other texts, the lines; screen pixels */
 function shapes() {
   var st = document.querySelector('.pwr-board-stage:not(.pp-col)'), z = st.getBoundingClientRect().width / 2400, R = function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, seen = function (e) { var r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };
   var box = [], text = [], line = []; [].forEach.call(st.querySelectorAll('.cc-tag'), function (t) {
     if (!seen(t)) return; var id = t.getAttribute('data-tag'), n = t.getAttribute('title') || id, b = getComputedStyle(t, '::before'), r = R(t);
-    if (b.content !== 'none' && !t.classList.contains('pp-more')) { var l = parseFloat(b.left) * z, u = parseFloat(b.top) * z; box.push({ id: id, n: n, r: [r[0] + l, r[1] + u, r[2] - parseFloat(b.right) * z, r[3] - parseFloat(b.bottom) * z], full: [].map.call(t.children, R).every(function (q) { return q[0] >= r[0] - 1 && q[2] <= r[2] + 1; }) }); }
-    else [].forEach.call(t.children, function (c) { text.push({ id: id, n: n, r: R(c) }); });
+    if (b.content !== 'none' && (!t.classList.contains('pp-more') || t.classList.contains('vrb'))) { var l = parseFloat(b.left) * z, u = parseFloat(b.top) * z; box.push({ id: id, n: n, r: [r[0] + l, r[1] + u, r[2] - parseFloat(b.right) * z, r[3] - parseFloat(b.bottom) * z], full: [].map.call(t.children, R).every(function (q) { return q[0] >= r[0] - 1 && q[2] <= r[2] + 1; }) }); }
+    else [].forEach.call(t.children, function (c) { text.push({ id: id, n: n, r: R(c), gauge: t.classList.contains('pp-in') }); });
   });
-  [].forEach.call(st.querySelectorAll('.pp-li > *, .cc-tank, .pp-read, .bd-ip-val'), function (e) { if (seen(e) && seen(e.parentNode)) text.push({ n: e.textContent, r: R(e) }); });
+  [].forEach.call(st.querySelectorAll('.pp-li > *, .cc-tank, .pp-read, .bd-ip-val'), function (e) { if (seen(e) && seen(e.parentNode)) text.push({ n: e.textContent, r: R(e), gauge: !e.closest('.pp-li') || !!e.closest('.pp-head') }); });
   [].forEach.call(st.querySelectorAll('.cc-leads [data-line]'), function (g) { if (getComputedStyle(g).display === 'none') return; var p = g.querySelector('polyline'), m = p.getScreenCTM(), a = p.getAttribute('points').trim().split(/\s+/).map(function (q) { q = q.split(',').map(Number); return [q[0] * m.a + m.e, q[1] * m.d + m.f]; }); line.push({ id: g.getAttribute('data-line'), a: a }); });
   return { box: box, text: text, line: line, z: z, view: R(document.getElementById('viewArea')) };
 }
@@ -34,13 +34,18 @@ function cuts(p, q, r) { for (var i = 0; i <= 60; i++) { var x = p[0] + (q[0] - 
 var J = function (x) { return Math.round(x * 10) / 10; };
 (async function () {
   var pw; try { pw = require('playwright'); } catch (e) { console.log('SKIP: playwright is not installed'); process.exit(1); } var b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), low = [99, ''], ONLY = process.argv[process.argv.indexOf('-w') + 1];
-  async function look(p) {
+  async function look(p, more) {
     var S = await p.evaluate(shapes); await p.evaluate(bare, true); var png = (await p.screenshot()).toString('base64'); var px = await p.evaluate(pixels, { png: png, box: S.box.map(function (q) { return q.r; }), k: 2, ground: await p.evaluate(ground, png) }); await p.evaluate(bare, false);
     return S.box.map(function (q, i) {
       var d = px[i][0], n = 'drawing at ' + px[i].slice(1); S.text.concat(S.box).forEach(function (t) { if (t.id === q.id) return; var g = gap(q.r, t.r); if (g < d) { d = g; n = t.n; } });
       S.line.forEach(function (l) { for (var j = 1; l.id !== q.id && j < l.a.length; j++) if (cuts(l.a[j - 1], l.a[j], q.r)) { d = -1; n = 'line of ' + l.id; } }); var own = S.line.filter(function (l) { return l.id === q.id; })[0], s = own && own.a[0], at = s && Math.max(q.r[0] - s[0], s[0] - q.r[2], q.r[1] - s[1], s[1] - q.r[3]);
       return { id: q.id, n: q.n, d: d, by: n, full: q.full, foot: !own || Math.abs(at) < 1.5, w: q.r };
     });
+  }
+  /* the texts themselves against the drawing and each other; a text's rect without the air over and under its letters */
+  async function words(p) {
+    var S = await p.evaluate(shapes), T = S.text.filter(function (t) { return t.r[2] - t.r[0] > 2 && !t.gauge; }).map(function (t) { var h = t.r[3] - t.r[1]; return { n: t.n, id: t.id, r: [t.r[0], t.r[1] + h * 0.2, t.r[2], t.r[3] - h * 0.2] }; }); await p.evaluate(bare, true); var png = (await p.screenshot()).toString('base64'), px = await p.evaluate(pixels, { png: png, box: T.map(function (q) { return q.r; }), k: 2, ground: await p.evaluate(ground, png) }); await p.evaluate(bare, false);
+    return T.map(function (q, i) { var d = px[i][0], at = px[i].slice(1).join(); T.forEach(function (t, j) { if (j === i) return; var g = gap(q.r, t.r); if (g < d) { d = g; at = t.n; } }); return { n: q.n, d: d, at: at }; }).sort(function (a, b) { return a.d - b.d; });
   }
   function ground(png) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var g = c.getContext('2d'); g.drawImage(im, 0, 0); var D = g.getImageData(0, 0, im.width, Math.round(im.height * 0.7)).data, H = {}, best = 0, col; for (var i = 0; i < D.length; i += 44) { if ((i / 4) % im.width > im.width * 0.55) continue; var k = D[i] + ',' + D[i + 1] + ',' + D[i + 2]; H[k] = (H[k] || 0) + 1; if (H[k] > best) { best = H[k]; col = k; } } ok(col.split(',').map(Number)); }; im.src = 'data:image/png;base64,' + png; }); }
   for (var w of [[1863, 998], [1366, 768], [2560, 1300]]) {
@@ -53,6 +58,13 @@ var J = function (x) { return Math.round(x * 10) / 10; };
       ck(k + ': every box has ' + MIN + ' px free', L.length > 7 && L.every(function (q) { return q.d >= MIN - 0.05; }), L.filter(function (q) { return q.d < MIN - 0.05; }).map(function (q) { return q.n + ' ' + J(q.d) + ' ' + q.by; }).join('; ') || L.length + ' boxes, least ' + J(L[0].d) + ', ' + L[0].n);
       ck(k + ': each line starts at its own box, and its text stands inside', L.every(function (q) { return q.foot && q.full; }), L.filter(function (q) { return !q.foot || !q.full; }).map(function (q) { return q.n; }).join(', '));
     }
+    /* A SECONDARY READING OUT OF ITS RANGE has a box too: each in turn, with all the others drawn, and with Main where All is not offered. And no secondary text lies on a pipe or a machine */
+    var ids = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.pwr-board-stage:not(.pp-col) .cc-tag.pp-more:not(.pp-in)'), function (t) { return t.getBoundingClientRect().width > 0; }).map(function (t) { return t.getAttribute('data-tag'); }); }), odd = [];
+    for (var id of ids) { await p.evaluate(function (i) { document.querySelectorAll('.pp-more.vrb').forEach(function (e) { e.classList.remove('vrb', 'pp-odd'); }); document.querySelector('.pp-more[data-tag="' + i + '"]').classList.add('vrb', 'pp-odd'); }, id); var q0 = (await look(p, true)).filter(function (q) { return q.id === id; })[0]; if (q0) odd.push(q0); }
+    if (ids.length) { odd.sort(function (a, q) { return a.d - q.d; }); if (V) odd.forEach(function (q) { console.log('   ~  ' + J(q.d) + '  ' + q.n + '  <- ' + q.by + '  ' + q.w.map(Math.round)); });
+      ck(nm + ': the box of each secondary reading has ' + LESS + ' px free', odd.length === ids.length && odd.every(function (q) { return q.d >= LESS - 0.05; }), odd.filter(function (q) { return q.d < LESS - 0.05; }).map(function (q) { return q.n + ' ' + J(q.d) + ' ' + q.by; }).join('; ') || odd.length + ' boxes, least ' + J(odd[0].d) + ', ' + odd[0].n);
+      await p.evaluate(function () { document.querySelectorAll('.pp-more.vrb').forEach(function (e) { e.classList.remove('vrb', 'pp-odd'); }); }); var X = await words(p); if (V) X.slice(0, 12).forEach(function (q) { console.log('   t  ' + J(q.d) + '  ' + q.n + ' at ' + q.at); });
+      ck(nm + ': no secondary text lies on a pipe, a machine or another text', X.length > 20 && X[0].d >= 1, X.filter(function (q) { return q.d < 1; }).map(function (q) { return q.n + ' ' + J(q.d) + ' at ' + q.at; }).join('; ') || X.length + ' texts, least ' + J(X[0].d) + ', ' + X[0].n); }
     if (w[0] === 1863) { await p.evaluate(function () { var t = document.querySelector('[data-tag="imrr4g29a7c"]'); t.style.top = parseFloat(t.style.top) - 14 + 'px'; }); var I = (await look(p)).filter(function (q) { return q.id === 'imrr4g29a7c'; })[0]; ck('INJECTED: the Cold leg box pushed up onto its pipe is found', !!I && I.d < MIN, J(I.d)); }
     await c.close();
   }

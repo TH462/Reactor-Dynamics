@@ -79,26 +79,27 @@
       b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small && a[1]) { put(lab, 'All needs a larger window'); setTimeout(function () { put(lab, 'Readings'); }, 4000); return; } if (h.small) return; every = a[1]; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} [].forEach.call(e.querySelectorAll('button'), function (q) { q.setAttribute('aria-pressed', (q === b) + ''); }); h.tick(); }); });
   }
   var LISTS = [
-    [541, 376, '', 'reactor', [['Startup rate', 'imro6qsncb9']]], [541, 391, '', 'reactor', [['Source', 'imro6qutiht']]], [625, 391, '', 'reactor', [['Interm.', 'imro6rctcgm']]],
+    [541, 380, '', 'reactor', [['Startup rate', 'imro6qsncb9']], 'pp-group'], [541, 395, '', 'reactor', [['Source', 'imro6qutiht']], 'pp-group'], [625, 395, '', 'reactor', [['Interm.', 'imro6rctcgm']]],
     [757, 590.5, '', 'reactor', [['ΔT hot − cold', 'imro6qpci2d']]],
-    [641, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two'],   // in the head of the Reactor power gauge
-    [736, 213, '', 'containment', [['Building spray', '=cspray']]],
-    [541, 361, '', 'containment', [['Air', '=temp']]], [630, 361, '', 'containment', [['Fans', '=fans']]],
+    [694, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'],   // in the head of the Reactor power gauge
+    [741, 213, '', 'containment', [['Building spray', '=cspray']]],
+    [682, 493, '', 'containment', [['Air', '=temp']], 'pp-two'], [677, 462, '', 'containment', [['Fans', '=fans']], 'pp-two'],
     [905, 278, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-two'],
     [1133, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'],
     [1072, 394, '', 'secondary', [['Dump holds', 'imrppq5r7kw']], 'pp-two'],
     [1293, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
-    [753, 690, '', 'inventory', [['Valve', '=imrppxt2aqd']]], [914, 749, '', 'inventory', [['', 'imrppztrng1']]]
+    [753, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [914, 755.3, '', 'inventory', [['', 'imrppztrng1']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 };   // injection and auxiliary feed: any flow is out of the ordinary
   /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before
    * in ui/board_ctl.css draws it. A box keeps the widest figure it has held, so that it does not breathe with the digits */
-  var MOVE = { big: { imrr4g29a7c: [8, 5], imsgteavgid: [-24.4, 4.9], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3], imrpk4pjcpd: [2, -5], ims3wm0d0bu: [6, 2] }, small: { imrr4g29a7c: [12, 1], imrr4fnxhlc: [-3, 0], imrsgkz4lq0: [-9, 7], imrppeh5hkb: [-3, -8], ims2jva1ff5: [0, 6], ims3wm0d0bu: [4, 5], imrpk4pjcpd: [-6, -44], imsgteavgid: [-12, 10] } }, PX = 5, PY = 3,
+  var MOVE = { big: { imrr4g29a7c: [8, 5], imsgteavgid: [-22, 5.25], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3], imrpk4pjcpd: [2, -5], ims3wm0d0bu: [6, 2], bdCtmtPress: [0, 5], ims2jf7fv7m: [0, 1], bdSafetyStatus: [-8.5, -1], imsgunuyvon: [-4, 0], ims3w1lj7n6: [-1, 1.8], imrppyp0wfo: [0, 5.8], imrpq0n2ujv: [0, 4.6], imsgti1p0rm: [0, 1.5], imrmstovyli: [0, 1], bdTurbRpm: [-2, 0] }, small: { imrr4g29a7c: [10, 1], imrr4fnxhlc: [-4.8, 0], imrsgkz4lq0: [-9, 7], imrppeh5hkb: [-3, -8], ims2jva1ff5: [0, 6], ims3wm0d0bu: [4, 5], imrpk4pjcpd: [-6, -44], imsgteavgid: [-12, 10] } }, PX = 4, PY = 2,
     WIDE = { imrr4fnxhlc: '610', imrr4g29a7c: '610', imsgteavgid: '110', imrpk4pjcpd: '627', ims3wm0d0bu: '1000', imrsgkz4lq0: '1000', imrppeh5hkb: '100', ims2jva1ff5: '2500' };   // the longest value each can show: its box has that width from the start
-  function widest(t, i) { var n = t.e.querySelector('.cc-n'), was = n.textContent, w; if (!t.e.offsetWidth) return; if (was.length < WIDE[i].length) n.textContent = WIDE[i]; w = t.e.offsetWidth; n.textContent = was; t.wide = true; t.e.style.minWidth = w + 'px'; }
+  function widest(t, i) { var n = t.e.querySelector('.cc-n'), was = n.textContent, w; if (!t.e.offsetWidth) return; if (was.length < WIDE[i].length) n.textContent = WIDE[i]; w = t.e.offsetWidth; var l = t.e.querySelector('.cc-lab'), one = l && l.offsetTop < n.offsetTop + 9 && l.offsetTop + l.offsetHeight > n.offsetTop, k = one ? n.offsetWidth : 0; n.textContent = was; t.wide = true; t.e.style.minWidth = w + 'px';
+    if (k) { n.style.display = 'inline-block'; n.style.minWidth = k + 'px'; n.style.textAlign = 'right'; } }   // name and figure in one line: the figure stands at its unit, so that the room for a longer one is between the two and no empty end
   function ends(el) {
     Object.keys(el.tags).forEach(function (i) {
-      var t = el.tags[i], e = t.e; if (WIDE[i] && !t.wide) widest(t, i); var w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var x0 = e.offsetLeft - PX, y0 = e.offsetTop - PY, x1 = x0 + w + 2 * PX, y1 = y0 + e.offsetHeight + 2 * PY, L = t.l.querySelector('polyline');
+      var t = el.tags[i], e = t.e; if (WIDE[i] && !t.wide) widest(t, i); var w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var more = e.classList.contains('pp-more'), px = more ? 3 : PX, py = more ? 0 : PY, x0 = e.offsetLeft - px, y0 = e.offsetTop - py, x1 = x0 + w + 2 * px, y1 = y0 + e.offsetHeight + 2 * py, L = t.l.querySelector('polyline');
       var P = t.pts || (t.pts = L.getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); })), n = P.length - 1, z = P[n], a = P[n - 1], q = [Math.max(x0, Math.min(x1, z[0])), Math.max(y0, Math.min(y1, z[1]))];
       if (P.length > 2 && !(z[0] >= x0 && z[0] <= x1 || z[1] >= y0 && z[1] <= y1)) { var b = [Math.max(x0, Math.min(x1, a[0])), Math.max(y0, Math.min(y1, a[1]))]; L.setAttribute('points', [b, a, z].map(function (k) { return k.join(','); }).join(' ')); } else L.setAttribute('points', q.join(',') + ' ' + z.join(','));
     });
@@ -109,7 +110,7 @@
     /* TWO RANKS, fixed (owner, 2026-12-26: "On the diagram we could have primary and secondary indications. The secondary ones are hidden with the switch. These could be physically smaller and less prominent than primary.") */
     SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; }); Object.keys(M).forEach(function (i) { var t = h.tags[i], k = t && t.e.style.right ? 'right' : 'left'; if (t) { t.e.style[k] = parseFloat(t.e.style[k]) + (k === 'right' ? -1 : 1) * M[i][0] + 'px'; t.e.style.top = parseFloat(t.e.style.top) + M[i][1] + 'px'; } }); if (h.small) return R;
     Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });
-    LISTS.forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = (L[1] === 'gauge' ? h.top + 5 : L[1]) + 'px'; if (L[5]) e.classList.add(L[5]);
+    LISTS.forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = (L[1] === 'gauge' ? h.top + 3 : L[1]) + 'px'; if (L[5]) e.className += ' ' + L[5];
       L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); d.setAttribute('data-li', r[1]); R[r[1]] = { e: d, tab: L[3] }; }); e.addEventListener('click', function () { h.show(L[3]); }); }); return R;
   }
 
