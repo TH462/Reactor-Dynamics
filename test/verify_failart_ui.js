@@ -84,7 +84,7 @@ function boot() {
     function at(id, key) { T.fresh(); T.inj(id, 1); T.adv(2); o[key] = T.hole(key); }
     o.none = T.count();
     at('large_loca', 'cold-leg'); at('sgtr', 'tube'); at('rcp_seal_leak', 'seal'); at('steam_line_break_upstream', 'steam-in'); at('steam_line_break', 'steam-out'); at('condenser_air_leak', 'air');
-    o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.msiv = T.tile('imrpp99kx2y'); o.sg = T.tile('steamGenerator'); o.wall = T.shell();
+    o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.msiv = T.tile('imrpp99kx2y'); o.sg = T.tile('steamGenerator'); o.wall = T.shell(); o.tee = T.tile('imsgu024ehh');
     var svg = document.querySelector('[data-item="steamGenerator"] svg'); o.sheet = T.px(svg, 210, 436); o.leg = T.px(svg, 272, 436);
     return o;
   });
@@ -93,7 +93,7 @@ function boot() {
   ck('PLACE tube rupture: inside the generator, on the cold leg side, just above the tube sheet', r.tube.x > r.sheet.x + 30 && r.tube.x < r.sg.r && r.tube.y < r.sheet.y && r.sheet.y - r.tube.y < 10 && Math.abs(r.tube.x - r.leg.x) < 5, r.tube);
   ck('PLACE seal leak: at the pump shaft', Math.abs(r.seal.x - (r.rcp.l + r.rcp.r) / 2) < 2 && Math.abs(r.seal.y - (r.rcp.t + r.rcp.b) / 2) < 2, r.seal);
   ck('PLACE inside steam break: between the generator and the steam line valve', r['steam-in'].x > (r.sg.l + r.sg.r) / 2 && r['steam-in'].x < r.msiv.l, r['steam-in']);
-  ck('PLACE outside steam break: past the steam line valve', r['steam-out'].x > (r.msiv.l + r.msiv.r) / 2 + 15 && r['steam-out'].x < 1210, r['steam-out']);
+  ck('PLACE outside steam break: past the steam line valve', r['steam-out'].x > (r.msiv.l + r.msiv.r) / 2 + 15 && r['steam-out'].x < r.tee.l, r['steam-out']);
   /* 2026-12-26: against the shell's own upper wall as comp_condenser.js draws it (outer face y 185, inner 198; inner left 243, tube sheet 481), not against the tile: the tile reaches 17 units above the shell, for the exhaust neck. */
   var okAir = function (a, w) { return !!a && a.x > w.l && a.x < w.r && a.y > w.t - 1 && a.y < w.b + 1; };
   ck('PLACE air leak: in the condenser shell\'s upper wall, over the steam space', okAir(r.air, r.wall), [r.air, r.wall]);
