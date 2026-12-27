@@ -45,7 +45,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - Steps carry one `alarms` list in place of `alarm`, `expect_alarms` and `predicts_alarms`. The clock drops for the same alarms as before, but for those named below.
 - Alarms that come together for one reason share one line, then a row for each name.
 - **The step card fills the Instructor panel.** It scrolled in the upper half over an empty lower half. "Needs attention" keeps the room of one line below it. A second or third line still takes room from the card and can lift Continue, by up to 82 px in a 998 px high window; that room is then kept to the end of the step.
-- **"Expected" means this raise of the alarm, not its name.** A trip the player did not press is never Expected; an alarm that goes out and comes back on a later step is not either. A save made before this shows such an alarm without the word.
+- **"Expected" means this raise of the alarm, not its name.** A trip the player did not press is never Expected; an alarm that goes out and comes back on a later step is not either. After a reactor trip or safety injection that the step does not list, nothing is Expected until Rewind or a new start. A save made before this shows such an alarm without the word.
 - Raise Power 3 to 5 no longer list Heatup Rate High (a limit), and steps 4 and 5, Lower Power 2 and 4 no longer list Pressurizer Pressure Low (it came only after a mistake). The clock drops to 1× for them.
 - Shutdown 3 and Cooldown 1 no longer hold the clock through Cooldown Rate High or Pressurizer Pressure Low: only a trip from high power raises them.
 - Lower Power 2 no longer announces three alarms that came on none of the measured rides.

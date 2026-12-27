@@ -98,6 +98,7 @@
  *           if_on   true: an alarm that an earlier walkthrough or step may leave on. Its line is drawn only in a run where it was on when the
  *                   step opened, so the section does not list what this player never sees.
  *           A TRIP OR A FAULT CAN RAISE THE SAME ALARM, so the board judges the raise, not the name (InstructorLayer._trackAlarms; run_expected_alarms):
+ *           After a reactor trip or safety injection that the step does not list, nothing is expected any more, until Rewind or a new start.
  *           held    true: it stands from an earlier step or from the start. A raise in this step is another one: no "Expected", no line. `if_on` says the same.
  *           by_scram true: only while the reactor is tripped by the player's own SCRAM.
  *           while   { p, op: '>' or '<', v, of }: only while that reading (less the reading `of`) keeps to that side; from healthy rides, with room.
