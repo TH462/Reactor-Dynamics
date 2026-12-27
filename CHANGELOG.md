@@ -34,7 +34,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **The walkthrough no longer goes from 10× to 60× while a press is needed.** Letdown ISOLATED took the mark from WITHDRAW at ΔREF −40 °F (−22 °C) and the clock went up. It stays at 10× or less while the Continuous action or a line that puts something right waits for the player.
 - **A loaded walkthrough has a way back.** Rewind step returns to the moment the saved game was loaded, on that step and from the later ones, and the trip notice names it. Saves are unchanged.
-- **Startup Part 3 step 3 lets go of WITHDRAW at ΔREF −5.0 °F (−2.8 °C), not −3.0.** With the boron typed late the water went on to +7.8 °F (+4.3 °C); now +5.5 °F (+3.1 °C) at most.
+- **Startup Part 3 step 3 lets go of WITHDRAW at ΔREF −5.0 °F (−2.8 °C), not −3.0.** Measured on three seeds with the line followed: boron typed 20 plant-minutes late, the water goes on to +6.3 to +7.0 °F (+3.5 to +3.9 °C), before +7.1 to +7.9 °F (+3.9 to +4.4 °C); typed 30 minutes late, +8.5 to +9.2 °F (+4.7 to +5.1 °C), no better than before.
+- **A clock the player set to 1× or 5× stays there when a rule asks for 10× or less**, also after the rule is over. It went up to 10× and stayed (letdown ISOLATED or ΔREF at −12 °F (−6.7 °C) in Startup Part 3 step 4).
+- **The clock comes back to 60× when a rule asked for something for a moment only.** In Cooldown step 11, Cooler flow raised just before "Out of range" left the clock at 10× through the wait, with no line marked.
 - "In range" and "Rising toward" beside the Continuous action no longer change places on gauge noise.
 - The Instructor's report names the failure that was armed when injected, in place of "It".
 - A phone held sideways in free play says to hold it upright. The line can be dismissed.

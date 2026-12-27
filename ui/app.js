@@ -5617,7 +5617,7 @@
   }
   /* What speed should the plant be running at for the step on screen — null when no walkthrough
    * is running, in which case the clock is nobody's business but the player's. */
-  function cklStepSpeed(s, a) {
+  function cklStepSpeed(s, a, free) {   // `free`: without the drop to SLOW_MOST that a rule asks for
     if (!a) return null;
     var rung = cklRungFor(a.st, a.ck);
     if (!rung) return 1;
@@ -5634,7 +5634,7 @@
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
     if (+a.st.moving_speed > 0 && rung.speed > +a.st.moving_speed && cklRodsMoving(s)) return +a.st.moving_speed;
-    if (rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // SLOW is not lit, or a rule waits for the player's hand
+    if (!free && rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // SLOW is not lit, or a rule waits for the player's hand
     if (!rung.warp) return rung.speed;
     var p = s.metadata && s.metadata.pacing;
     if (!p || p.warp_available !== false) return rung.speed;
@@ -5664,7 +5664,7 @@
   function cklGoBack(v) {   // the walkthrough goes on pacing the step from here: this press is not an override
     var a = latest && cklActiveStep(latest), own = !!a && v < cklStepSpeed(latest, a);
     cklWent = { step: cklNoteStepKey(latest), why: cklCause(warpNote), at: Date.now() };
-    retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest) : null; cklAuto.key = null; cklHand = null;   // back to a speed of the player's own, below the step's: still theirs
+    retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest, v) : null; cklAuto.key = null; cklHand = null;   // back to a speed of the player's own, below the step's: still theirs
     cmd({ action: 'set_speed', value: v });
   }
   function cklOffer(s) {
@@ -5715,11 +5715,19 @@
            suffix +
            ((s.true_state && s.true_state.speed_hold) ? '|h' : '');
   }
-  function cklAutoKey(s) {
+  /* `v`: the speed the player takes. At SLOW_MOST or less it is recorded against the step's own speed, also while a rule holds the clock at SLOW_MOST, so it is still theirs when the rule is over */
+  function cklAutoKey(s, v) {
     var a = cklActiveStep(s);
-    var want = cklStepSpeed(s, a);
+    var want = cklStepSpeed(s, a, v <= RD.CklShort.SLOW_MOST);
     if (want == null) return null;
     return cklAutoKeyStr(a, s, want);
+  }
+  /* THE DROP TO SLOW_MOST ONLY EVER LOWERS THE CLOCK OF A PLAYER WHO CHOSE A SPEED. MEASURED 2026-12-27 (critic): Startup Part 3 step 4 at the player's 1× or 5×, letdown ISOLATED or ΔREF −12 °F: the drop is a key of its
+   * own, so the walkthrough raised the clock to 10× and it stayed there. True while such a rule stands, the clock is at `want` or under it, and the player's own speed on this step is the reason */
+  function cklOwnSlow(s, a, want, cur) {
+    if (!a || cur > want || !cklAuto.over) return false;
+    var free = cklStepSpeed(s, a, true);
+    return free > want && cklAuto.over === cklAutoKeyStr(a, s, free);
   }
   /* THE INJECT FAILURE TAB IS FREE PLAY ONLY (OWNER RULING 2026-10-01: "Hide the inject failures tab
    * unless in free play."). Hidden while a walkthrough, lesson or campaign mission runs; back when it
@@ -5770,7 +5778,7 @@
      * an alarm, trip or failure stop's note stands, since those stops are never put back (rule in syncCklAutoSpeed). */
     var held = !!(s && s.true_state && s.true_state.speed_hold);
     var otherStop = !!(warpNote && warpNote.reason && warpNote.reason !== 'watchdog');
-    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want) && !cklOwnSlow(s, a, want, cur));
     /* RECOVERY PUTS THE CLOCK BACK (render check 2026-12-20, MEASURED: 600x -> 1x on the break, "Fixed. ... the clock is back at this
      * step's speed" printed, clock still 1x 40 s later). The break landed mid-step, after the step-entry raise had latched
      * `cklAuto.key`, so nothing re-raised. Unlatch it here (same want/cur test as the clause, so the clause is true by
@@ -5853,12 +5861,15 @@
     else if (cur !== cklAuto.was) cklAuto.look = 0;   // moved since: that stands
     cklAuto.was = cur;
     if (cklHand && cklHand.v !== cur) cklHand = null;
-    if (cklAuto.look > cur && cklAuto.over === key && want > cur && !cklRodsMoving(s)) {
+    /* `key === cklAuto.key`: the walkthrough's own speed, taken down by a rule that was over again in the same broadcast. No other key was ever seen, so nothing put the clock back. MEASURED 2026-12-27: Cooldown 11, Cooler flow raised one broadcast before
+     * "Out of range": 10× through the whole wait, with no line marked */
+    if (cklAuto.look > cur && (cklAuto.over === key || cklAuto.key === key) && want > cur && !cklRodsMoving(s)) {
       var up = Math.min(cklAuto.look, want); cklAuto.look = 0; cklAuto.was = up;
       try { service.handleCommand({ action: 'set_speed', value: up }); } catch (e) { return; }
       if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
       return;
     }
+    if (cklOwnSlow(s, a, want, cur)) return;
     if (cklAuto.over === key) {              // the player took this step's clock; it is theirs
       if (cklAuto.back && !moved) {
         var back = cklAuto.back, ours = cur === cklAuto.set;   // moved it again since? then that stands
@@ -12980,12 +12991,12 @@
        * `SPEED_KEYS` clicks this button rather than sending its own command — and `resumeSim`'s
        * drop to 1× does NOT, because it goes straight to `cmd()`: a resume is not the player
        * choosing a rate. */
-      cklAuto.over = cklAutoKey(latest);
+      var hv = +b.getAttribute('data-speed'), hs = cklNoteStepKey(latest);
+      cklAuto.over = cklAutoKey(latest, hv);
       if (lessonOn()) RD.LessonView.playerSpeed();
       /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
        * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
       cklAuto.key = null;
-      var hv = +b.getAttribute('data-speed'), hs = cklNoteStepKey(latest);
       cklHand = { v: hv, step: hs }; cklAuto.look = 0; cklAuto.top = hv; cklAuto.topStep = hs;
       cmd({ action: 'set_speed', value: hv });
     });
