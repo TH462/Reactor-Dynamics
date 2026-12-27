@@ -62,7 +62,7 @@
           // MEASURED: feed flow under 1 % at 25 s; SG FEED reads NO FLOW from 0:20 to 3:55, then ISOLATED (seeds 42 / 7, text review 2026-12-15); MSIV shut at 59 s; the valve open at 67 s (the start opens it, see the header).
           ['0 s', 'The feed is lost: Main feed reads NO FLOW.', 'A false signal shut the feed valve, unseen in 1977.',
             { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
-          ['1 min', 'The MSIV (main steam isolation valve) shuts by itself.', 'Steam stops leaving; the coolant heats up.',
+          ['1 min', 'The main steam isolation valve shuts by itself.', 'Steam stops leaving for a moment, so the coolant heats up.',
             { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
           ['1 min', 'The relief valve (PORV) opens by itself and sticks.', 'Relief valve reads CLOSED; 1977\'s board had no lamp.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status'] }],
@@ -72,8 +72,10 @@
           // MEASURED 3 min 50 s. B&W-1589 p. 3: safety features at 1,600 psig, 21:37:17 (2 min 57 s).
           ['4 min', 'Safety injection (emergency cooling, ECCS) starts by itself.', '(1977: 3 min.)',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
+          // THE MISTAKE, SOURCED (ML12167A079 pp. 47-48): "Relying on that indication alone, the operator terminated HPI"; Dunn: "This action would have been acceptable only after the primary system had been in
+          // a subcooled state ... they were continuously losing important fluid inventory"; as trained: "the operators at Toledo responded in the correct manner considering how they had been trained".
           // TECo chronology 21:40:22: "HPI pumps were shutdown at this time as pressurizer level was normal." (ML19322D924)
-          ['6 min', 'Emergency tab: press STOP under Safety injection.', 'Pressurizer level looks normal, as in 1977.',
+          ['6 min', 'Emergency tab: press STOP under Safety injection.', 'This was the mistake. The 1977 crew went by Pressurizer level, as trained, and it looked normal. But water was still leaving through the stuck relief valve.',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           // MEASURED 9 min 11 to 14 s (8 min 14 s until 2026-12-23: the pressurizer's steel now boils water as pressure falls, which holds
           // pressure up longer). TECo 21:41:50, "Saturation pressure was reached" (7 min 30 s).
@@ -83,7 +85,7 @@
           // `hold: 5` (layman replay 2026-12-15: ticked at 12:06 with the tile on 99): the tile is the transmitter damped 2.5 s
           // (pwr_board_wiring DISPLAY_DAMP), so at the first 99.5 it drew 99.04-99.25 (seeds 42 / 7 / 4660 / 13); held 5 s it
           // draws 99.68-99.93, i.e. 100, at 12:14-12:19. Still graded on the transmitter (#670 ruling A), not on the drawn value.
-          ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam pushes the water up. (1977: 8 min.)',
+          ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam forms in the loop and pushes water up into the pressurizer. (1977: 8 min.)',
             { done: { id: 'full', ch: 'instr', p: 'pzr_level', min: 99.5, hold: 5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
           ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the pipe before the relief valve. (1977: about 21 min.)',
@@ -108,7 +110,9 @@
             { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: { p: 'subcooling_c', min: 5.6 } }, hl: ['ECCS — Stop'], due: false }]] }],
       /* Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */
-      end: 'Low power saved this core. A B&W engineer wrote in 1978 that at full power "it is possible, perhaps probable, that core uncovery and possible fuel damage would have resulted." The warning reached operators a week after Three Mile Island.'
+      end: 'Low power saved this core. An engineer of the reactor\'s maker wrote in 1978 that at full power "it is possible, perhaps probable, that core uncovery and possible fuel damage would have resulted." Uncovery means the water falls below the top of the fuel. The warning reached operators a week after Three Mile Island.',
+      /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end` */
+      verdict: { after: 'stop2', cases: [{ text: 'Done. The open valve let the pressure fall until the water boiled, and steam filled part of the loop. The block valve stopped the leak. Then cold water turned the steam back into water, and the loop was full again.' }] }
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

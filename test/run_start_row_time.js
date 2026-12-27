@@ -59,5 +59,16 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
     ck(id + ': renumber from rev ' + k + ' sends no two rows to one, and none off the list of ' + n, m.length > 0 && new Set(t).size === t.length && t.every(function (i) { return i >= 0 && i < n; })); });
 });
 
+/* THE SENTENCE BEFORE THE PRESS AND THE CLOSING LINE (played 2026-12-27: the first lines of three lists passed faster than they can be read, and a list ended without a word).
+ * INJECTIONS: INJECT=no_open, INJECT=no_done. */
+Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
+  var L = RD.FREE_PLAY_STARTS[id].list, n = 0, soon = 0, last = null; L.parts.forEach(function (p) { p.rows.forEach(function (r, i) { n++; last = r; var w = RD.startRowTime(r[0]); if (w && w.t != null && w.t <= 60 && n === soon + 1) soon = n; }); });
+  var WORD = { three: 3, five: 5, six: 6 }, m = /first (\w+) lines/.exec(process.env.INJECT === 'no_open' ? '' : L.open || '');
+  if (/^(small_break|steam_break)/.test(id)) ck(id + ': the sentence before the press names as many lines as fall in the first minute, and says to pause', !!m && WORD[m[1]] === soon && /pause/.test(L.open), (L.open || 'none') + ' / ' + soon + ' lines');
+  var all = []; L.parts.forEach(function (p) { p.rows.forEach(function () { all.push(all.length); }); });
+  var done = process.env.INJECT === 'no_done' ? null : RD.startVerdict(L, { letdown_flow_actual: 1 }, {}, all), before = RD.startVerdict(L, {}, {}, all.slice(0, -1).filter(function (i) { return id !== 'three_mile_island' || i < 19; }));
+  ck(id + ': the last line checked, the list closes with a line of its own, and not before', typeof done === 'string' && /^(Done|Result)[.:] /.test(done) && before === null, done);
+});
+
 console.log('\n' + (pass + fail) + ' checks ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

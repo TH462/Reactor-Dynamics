@@ -105,9 +105,12 @@ function ride(ic, seed, o) {
     r.Pmax = Math.max(r.Pmax || 0, t > 600 ? psia(ts.pressure_mpa) : 0);
     if (r.solid == null && ts.pzr_level_pct >= 99.5) r.solid = t;
     if (t === 0) r.tavg0 = F(ts.tavg_c);
+    if (r.tavgLast == null && done.indexOf(rows(RD.FREE_PLAY_STARTS[ic]).length - 1) >= 0) r.tavgLast = F(ts.tavg_c);   // at the closing line
     r.tw = r.tw || []; r.tw.push(F(ts.tavg_c)); if (r.tw.length > 601) r.tw.shift();
     if (r.tw.length === 601) r.rate10 = Math.max(r.rate10 || 0, (r.tw[0] - r.tw[600]) * 6);   // degF/h over 10 min
     r.sgSafety = r.sgSafety || ts.sg_safety_open;
+    r.flowMax = Math.max(r.flowMax || 0, z.instruments.sg_steam_flow); if (r.sgLvlMin == null || z.instruments.sg_level < r.sgLvlMin) { r.sgLvlMin = z.instruments.sg_level; r.sgLvlMinT = t; }
+    if (t < 600) r.pzrTileMin = Math.min(r.pzrTileMin == null ? 1e9 : r.pzrTileMin, z.instruments.pzr_level);
     r.pzrMin = Math.min(r.pzrMin, ts.pzr_level_pct); r.tavgMin = Math.min(r.tavgMin, F(ts.tavg_c)); r.pwMax = Math.max(r.pwMax, ts.power_pct);
     var cp = psig(ts.containment_pressure_mpa); if (cp > r.ctmtMax) { r.ctmtMax = cp; r.ctmtMaxT = t; }
     r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
@@ -170,6 +173,12 @@ var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
      'Tavg ' + e.tavg.toFixed(1) + ' / ' + f.tavg.toFixed(1) + ' degF, SG ' + f.sg.toFixed(1) + ' %, steam ' + f.Ps.toFixed(0) + ' psi, safety lifted ' + r.sgSafety, 'o_adv_shut');
 });
 
+/* The numbers the rows print, on the tiles (2026-12-27, seeds 42 / 7 / 2024 here; 42 / 7 / 123 by hand: the same). */
+Object.keys(oT).forEach(function (seed) { var r = oT[seed], T2 = INJ === 'o_num_text' ? 1500 : 1280;
+  ck('outside seed ' + seed + ': the printed numbers: STEAM FLOW jumps to about 1,280 gpm, PRESSURIZER LEVEL bottoms at 22-25 %, STEAM GENERATOR LEVEL LOW sounds within 30 s of the shut and level is back over 30 % by 25 min',
+     Math.abs(r.flowMax * 1000 - T2) < 25 && r.pzrTileMin > 22 && r.pzrTileMin < 25.5 && r.al.sg_level_low >= 60 && r.al.sg_level_low <= 90 && r.at[1500].sg > 30 && /22–25 %/.test(DO.list.end) && /about 1,280 gpm/.test(RO[0][2]),
+     (r.flowMax * 1000).toFixed(0) + ' gpm, level ' + r.pzrTileMin.toFixed(1) + ' %, alarm ' + mmss(r.al.sg_level_low), 'o_num_text'); });
+
 /* 3. OUTSIDE, HANDS OFF (the scripted mistake: the MSIV never shut). The isolation does not catch a 6-inch break. */
 var oN = ride(OUT, 42, { end: 1800, msiv: INJ === 'o_shut_anyway' ? 60 : null, marks: [1200] });
 ck('outside, MSIV never shut: the valve is still open at 30 min (the automatic isolation does not catch 14 %)', oN.msivShut === null && oN.chk[ix(RO, 'msiv')] == null && oN.chk[ix(RO, 'stop')] == null,
@@ -226,6 +235,8 @@ var iT = {};
      'hi-hi ' + mmss(r.al.ctmt_press_hihi) + ', spray ' + mmss(r.spray) + ' at ' + r.ctmtAtSpray.toFixed(1) + ' psig', 'i_sev100');
   ck('inside seed ' + seed + ': (02 section 5.7) the pressurizer empties at 2:00-2:20 and injection has it full (99 %+) by 25 min, the relief valve lifting', r.pzrEmpty >= 120 && r.pzrEmpty <= 140 && r.at[1500].pzr >= 99 && r.porv !== null,
      'empty ' + mmss(r.pzrEmpty) + ', ' + r.at[1500].pzr.toFixed(1) + ' % at 25 min, PORV first open ' + mmss(r.porv), 'i_sev100');
+  ck('inside seed ' + seed + ': the feed row: STEAM GENERATOR LEVEL CRITICAL LOW sounds near 5 min (4:15-5:45), and the tile bottoms at 5-7.5 % ("about 6 %") at 10:30-14:00', r.al.sg_level_lolo >= 255 && r.al.sg_level_lolo <= 345 && r.sgLvlMin > 5 && r.sgLvlMin < 7.5 && r.sgLvlMinT >= 630 && r.sgLvlMinT <= 840,
+     'alarm ' + mmss(r.al.sg_level_lolo) + ', ' + (+r.sgLvlMin).toFixed(1) + ' % at ' + mmss(r.sgLvlMinT), 'i_sev100');
   /* critic round 2 MEDIUM-1: low-temperature overpressure protection (LTOP) arms itself on the cooldown (OWNER RULING 2026-12-11,
    * "854 = A.") and opens the PORV, which stays open; the 15 min row names it. */
   ck('inside seed ' + seed + ': LTOP arms and opens the PORV at 11.5-13.75 min (Tavg under 322 degF), primary 500-560 psi at 30 min ("near 520"), pressurizer full by 20 min',
@@ -233,8 +244,8 @@ var iT = {};
      'armed ' + mmss(r.ltop) + ', PORV ' + mmss(r.porv) + ' at ' + (r.porvP || 0).toFixed(0) + ' psi, Tavg ' + (r.porvTavg || 0).toFixed(1) + ' degF; ' + r.at[1800].P.toFixed(0) + ' psi at 30 min; full ' + mmss(r.solid), 'i_sev100');
   /* critic round 2 MEDIUM-2: the overcooling the end line names */
   var drop = r.tavg0 - r.at[1800].tavg;
-  ck('inside seed ' + seed + ': Tavg falls 270-330 degF in 30 min ("300"), 5.4-6.6 times the 100 degF/h limit ("six times"), as the end line says',
-     drop > 270 && drop < 330 && /Tavg falls 300 °F in 30 min, six times the 100 °F an hour cooldown limit/.test(INJ === 'i_end_text' ? '' : DI.list.end),
+  ck('inside seed ' + seed + ': Tavg falls 270-330 degF in 30 min ("300"), 5.4-6.6 times the 100 degF/h limit, and 280-310 degF by the last row ("almost 300"), as the closing line says',
+     drop > 270 && drop < 330 && r.tavg0 - r.tavgLast > 280 && r.tavg0 - r.tavgLast < 310 && /cooled the plant by almost 300 °F, far faster than the normal limit of 100 °F an hour/.test(INJ === 'i_end_text' ? '' : DI.list.verdict.cases[0].text),
      r.tavg0.toFixed(1) + ' -> ' + r.at[1800].tavg.toFixed(1) + ' degF = ' + (drop * 2).toFixed(0) + ' degF/h average; the fastest 10 min ' + r.rate10.toFixed(0) + ' degF/h', 'i_sev3; INJECT=i_end_text');
   var f = r.at[1800];
   ck('inside seed ' + seed + ': at 30 min CTMT under 35 psig and falling, SG LEVEL back over 25 %, AFW row still checked', f.ctmt < 35 && r.at[2100].ctmt < f.ctmt && f.sg > 25 && r.unchk[ix(RI, 'afw')] == null,
@@ -291,7 +302,7 @@ var iB = ride(IN, 42, { end: 9000, msiv: 60, afwBlock: INJ === 'i_no_block' ? nu
 ck('inside, AFW blocked at 10 min: the AFW row un-checks when the block valve shuts', iB.unchk[ix(RI, 'afw')] != null && Math.abs(iB.unchk[ix(RI, 'afw')] - 600) <= 2,
    'un-checked ' + mmss(iB.unchk[ix(RI, 'afw')]), 'i_no_live');
 ck('inside, AFW blocked at 10 min (the end line\'s Before): by 2 h 30 min the generator is dry and the primary heats past 600 degF, against under 300 degF with AFW on',
-   iB.at[9000].mass < 0.02 && iB.at[9000].tavg > 600 && iT[42].at[1800].tavg < 300 && /AFW blocked at 10 min, the plant reheats past 600 °F/.test(INJ === 'i_end_text' ? '' : DI.list.end),
+   iB.at[9000].mass < 0.02 && iB.at[9000].tavg > 600 && iT[42].at[1800].tavg < 300 && /block auxiliary feed at 10 min, the plant heats up past 600 °F within 2½ hours/.test(INJ === 'i_end_text' ? '' : DI.list.end),
    'SG mass ' + iB.at[9000].mass.toFixed(3) + ', Tavg ' + iB.at[9000].tavg.toFixed(1) + ' degF, subcooling ' + iB.at[9000].sub.toFixed(0) + ' degF, inventory ' + iB.at[9000].inv.toFixed(0) + ' %, PORV open at ' + mmss(iB.porv) + ', saturated at ' + mmss(iB.sat) + ', PORV first (LTOP) ' + mmss(iB.porv) + ', again above 2,000 psi ' + mmss(iB.porvHi), 'i_no_block; INJECT=i_end_text');
 
 /* THE ROWS TICK AT ANY CLOCK SPEED (critic round 3, 2026-12-15). Rows were checked once per broadcast: 60 plant-s at 600x,

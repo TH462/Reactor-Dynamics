@@ -493,6 +493,7 @@
     var def = this._startDef(this.activeInitialState, this.activePlantId);
     if (!def) return;
     this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0, done: [] };
+    this._setSpeed(1, false);   // a start opens at real time: the clock kept the last plant's 10x (played 2026-12-27)
     /* the window a start's `lineup` commands need (pwr2_shell applyCommand); closed whatever a setup row throws */
     var eng = this.engine;
     if (eng) eng._startSetupOpen = true;

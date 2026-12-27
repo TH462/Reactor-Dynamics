@@ -62,7 +62,7 @@ function ids(s) { return s.layer.getActiveFailures().map(function (f) { return f
 function psig(mpa) { return mpa * 145.038 - 14.7; }
 function F(c) { return c * 1.8 + 32; }
 function mmss(t) { return t == null ? 'never' : Math.floor(t / 60) + ':' + ('0' + Math.round(t % 60)).slice(-2); }
-function printed(r) { var m = /^(?:(\d+) h)?\s*(?:(\d+)\s*(min|s))?$/.exec(r[0]); if (!m || !(m[1] || m[2])) return null;
+function printed(r) { var w = RD.startRowTime(r[0]); if (w && w.kind === 'range') return w.t; var m = /^(?:(\d+) h)?\s*(?:(\d+)\s*(min|s))?$/.exec(r[0]); if (!m || !(m[1] || m[2])) return null;
   return (m[1] ? +m[1] * 3600 : 0) + (m[2] ? (m[3] === 'min' ? 60 : 1) * +m[2] : 0); }
 
 var SEC = process.env.SEC, SEEDS = process.env.SEEDS ? process.env.SEEDS.split(',').map(Number) : [42, 7, 123];
@@ -130,6 +130,11 @@ function ride(seed, o) {
     if (r.uncAt === null && ts.core_uncovered_frac > 0) r.uncAt = t;
     r.invMin = Math.min(r.invMin, ts.core_inventory_pct);
     if (r.L10 === null && chk[R_ACC] != null && ts.pzr_level_pct > 10) r.L10 = t;
+    /* what the tiles draw, for the sentences of the pump row and the 1 h 8 min row */
+    var pt = z.instruments.primary_pressure * 145.038, lt = z.instruments.pzr_level;
+    if (t >= 90 && t <= 5280) r.lvlEarly = Math.max(r.lvlEarly || 0, lt); if (t > 5280) r.lvlLate = Math.max(r.lvlLate || 0, lt);
+    if (r.pAtHold == null && chk[R_HOLD] != null) r.pAtHold = pt;
+    if (t >= 5700 && t <= 9000) { r.pLate = [Math.min(r.pLate ? r.pLate[0] : 1e9, pt), Math.max(r.pLate ? r.pLate[1] : 0, pt)]; r.pSum = (r.pSum || 0) + pt; r.pN = (r.pN || 0) + 1; }
     r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
     if (t >= 15 && t <= 180) r.sgMin = Math.min(r.sgMin == null ? 1e9 : r.sgMin, z.instruments.sg_level);
     if (r.afwRowL == null && chk[3] != null) r.afwRowL = z.instruments.sg_level;
@@ -167,8 +172,8 @@ SEEDS.forEach(function (seed) {
   var r = typ[seed] = ride(seed, { end: 10800, rcp: TYP.rcp, cd: TYP.cd, cdAt: TYP.cdAt });
   /* THE LATE SIDE IS THE BOARD'S OWN AMBER LINE (lane/sbfix, 2026-12-21): RD.startRowDue where the row has one, else the 45 s (or 5 %)
    * the early side has. The dump row checks at 5:52-5:58 for a press at 5:00 (the valve has to pass 2 %), and falls due at 7:00. */
-  var off = ROWS.map(function (row, i) { var p = printed(row), c = r.chk[i], tol = Math.max(45, 0.05 * p), due = RD.startRowDue(row);
-    return c == null ? 'row ' + i + ' never' : (p - c > tol || c > (due != null ? due : p + tol)) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] + (due != null ? ', amber at ' + mmss(due) : '') : null; }).filter(Boolean);
+  var off = ROWS.map(function (row, i) { var p = printed(row), rg = RD.startRowTime(row[0]), c = r.chk[i], tol = Math.max(45, 0.05 * p), due = RD.startRowDue(row);
+    return c == null ? 'row ' + i + ' never' : ((rg.kind === 'range' ? rg.lo : p) - c > tol || c > (due != null ? due : p + tol)) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] + (due != null ? ', amber at ' + mmss(due) : '') : null; }).filter(Boolean);
   ck('seed ' + seed + ': every row checks off no more than 45 s (or 5 %) early and before the board marks it late (RD.startRowDue)', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '), 'cd_late');
   ck('seed ' + seed + ': the reactor trips and SI starts by itself inside the first 45 s (any cause)', r.eccs !== null && r.eccs < 45 && r.trip !== null && r.trip < 45,
      'trip ' + mmss(r.trip) + ', ECCS ' + mmss(r.eccs), 'sev5');
@@ -195,6 +200,15 @@ SEEDS.forEach(function (seed) {
   /* The 1 h 8 min row: primary settles near 100 psig while steam keeps falling. MEASURED 77-138 psig, steam to 17-18. */
   ck('seed ' + seed + ': 1 h 15 min to 2 h 45 min primary holds 60-160 psig while steam falls below 40 psig', r.holdP[0] > 60 && r.holdP[1] < 160 && r.holdPs < 40,
      r.holdP[0].toFixed(0) + '-' + r.holdP[1].toFixed(0) + ' psig, steam down to ' + r.holdPs.toFixed(0) + ' psig', 'no_lhsi');
+  /* Played 2026-12-27: "settles near 120 psi" stood on the 1 h 8 min row with 152 on the tile, and "level comes back" beside a level of 0. */
+  var stl = +(/settles near (\d+) psi after 1½ hours/.exec(INJ === 'settle_text' ? 'settles near 150 psi after 1½ hours' : ROWS[R_HOLD][1]) || [])[1];
+  ck('seed ' + seed + ': the 1 h 8 min row: the tile reads 140-160 psi when it ticks ("about 150"), and averages within 10 psi of the printed ' + stl + ' from 1 h 35 min to 2 h 30 min, never 25 off',
+     r.pAtHold > 140 && r.pAtHold < 160 && Math.abs(r.pSum / r.pN - stl) < 10 && r.pLate[0] > stl - 25 && r.pLate[1] < stl + 25,
+     r.pAtHold.toFixed(0) + ' psi at the tick, then ' + r.pLate[0].toFixed(0) + '-' + r.pLate[1].toFixed(0) + ', mean ' + (r.pSum / r.pN).toFixed(0), 'settle_text');
+  ck('seed ' + seed + ': the pump row: PRESSURIZER LEVEL reads 0 (under 2.5 %) to 1 h 28 min, then "a little water shows" (6-30 %)', r.lvlEarly < 2.5 && r.lvlLate > 6 && r.lvlLate < 30,
+     'highest ' + r.lvlEarly.toFixed(1) + ' % before, ' + r.lvlLate.toFixed(1) + ' % after', 'rcp_stay');
+  ck('seed ' + seed + ': the closing line: the break lets out "almost half the water" (44-50 % gone at the lowest), and it is being refilled when the last row checks', r.invMin > 50 && r.invMin < 56 && r.inv7200 > 90,
+     r.invMin.toFixed(0) + ' % at the lowest, ' + r.inv7200.toFixed(0) + ' % at 2 h', 'no_lhsi');
   /* The 5 min row: the dumps start the cooldown at 60 degF/h (Tavg, 5 to 15 min); later the break cools the plant faster with the
    * dumps shut (core exit, 30-45 min, every leg saturated). */
   ck('seed ' + seed + ': Tavg under 75 degF/h to 15 min; core exit falls over 200 degF/h inside 30-45 min with the dumps shut', r.rateEarly > 45 && r.rateEarly < 75 && r.rateCet > 200,
