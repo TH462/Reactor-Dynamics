@@ -249,7 +249,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     await cg.close();
   }
   var cgp = await ctxFor(390, 844), pgp = await cgp.newPage();
-  await pgp.goto(URL + '&board=new'); await pgp.waitForSelector('.bp-alarms'); await closeMenu(pgp); await pgp.click('.bp-alarms'); await pgp.evaluate(function () { RD.__dev.nudge().runS = 200; }); await pgp.waitForTimeout(2500);
+  await pgp.goto(URL.replace('&channel=public', '&board=new')); await pgp.waitForSelector('.bp-alarms'); await closeMenu(pgp); await pgp.click('.bp-alarms'); await pgp.evaluate(function () { RD.__dev.nudge().runS = 200; }); await pgp.waitForTimeout(2500);
   ck('390 px, the phone board: the button is in the menu, so no note points at it over the plant', await pgp.evaluate(function () { return RD.BoardPhone.active() && !document.getElementById('fbNudge') && !document.getElementById('fbHeaderBtn').offsetParent; }));
   await pgp.goto(URL + ''); await pgp.waitForSelector('#mainMenuBtn', { state: 'attached' }); await closeMenu(pgp); await oldPhone(pgp); await pgp.click('#tabbar button[data-tab="indications"]');
   await pgp.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});

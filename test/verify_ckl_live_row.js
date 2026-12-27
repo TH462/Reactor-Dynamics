@@ -67,7 +67,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   // ------------------------------------------------- the step outlines (see the header), on the board players have and on the new one
   for (var NB of [false, true]) { var on = NB ? ' (new board)' : '';
   var q = await b.newPage({ viewport: { width: 1600, height: 1000 } }), VALVE = 'imrppxt2aqd', KEY = 'bdVlvAccum';
-  await q.goto(URL + '&init=cold_shutdown' + (NB ? '&board=new' : '')); await q.waitForSelector('#mainMenuBtn');   // cold: the valve starts shut
+  await q.goto((NB ? URL.replace('&channel=public', '&board=new') : URL) + '&init=cold_shutdown'); await q.waitForSelector('#mainMenuBtn');   // cold: the valve starts shut
   var outlines = function () { return q.evaluate(function () {
     var stage = document.querySelector('.pwr-board-stage'), st = RD.PwrBoard.stepOutlineState(), ols = {}, halos = {}, cards = [];
     [].forEach.call(stage.querySelectorAll('.bd-step-ol'), function (o) {
