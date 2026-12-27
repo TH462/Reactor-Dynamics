@@ -2573,15 +2573,22 @@
         ck('outline: nothing in the walkthrough copy of the SG or the pressurizer lies outside its shell, nozzles aside', oS.n > 30 && oP.n > 10 && !oS.bad.length && !oP.bad.length, JSON.stringify([oS, oP]));
         /* the water's path keeps moving with the pumps off (it was tied to the pump's switch, so natural circulation stood still), and
          * stops only when the loop does. INJECTION: showFlow back on rcp_running -> red. */
-        function flowS(q) { shot(function (s) { s.true_state.pump_flow_pct = q; s.true_state.pump_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
-        var fNat = flowS(4), fNone = flowS(0);
-        ck('vessel: the water streams creep in natural circulation and stand still with no flow', /^running true/.test(fNat) && /^paused/.test(fNone), fNat + ' / ' + fNone);
-        function flowW(pos) {
-          shot(function (s) { (s.control_state.rod_groups || []).forEach(function (g) { g.position_pct = pos; }); }, 2);
-          return [].map.call(rv.querySelectorAll('[data-role="rv-stream"][stroke^="url"]'), function (e) { return +e.getAttribute('stroke-width'); });   // canvas px since 2026-12-23; a rod is 5
+        function flowS(q) {   // since 2026-12-26 the streams are filled marks: seen or hidden as one, their tails as long as the flow is fast; the rate glides, so 5 s go by first
+          shot(function (s) { s.true_state.pump_flow_pct = q; s.true_state.pump_running = false; }, 2);
+          var P = window.StdPipe, E = [].slice.call(rv.querySelectorAll('[data-role="rv-stream"]')), d = function () { P._writeDashes(); return E.map(function (e) { return e.getAttribute('d'); }); };
+          for (var k = 0; k < 50; k++) { P._advanceClock(100); P._writeDashes(); } var a = d(); P._advanceClock(400); var b = d();
+          return { n: E.length, seen: E.filter(function (e) { return getComputedStyle(e).visibility !== 'hidden' && e.getAttribute('d').length > 100; }).length, moving: a.filter(function (x, k) { return x !== b[k]; }).length };
         }
-        var fOut = flowW(100), fIn = flowW(0);
-        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fOut.length === 12 && fIn.every(function (w) { return w >= 6; }) && fOut.every(function (w) { return w < 5; }), fOut + ' / ' + fIn);
+        var fNat = flowS(4), fNone = flowS(0);
+        ck('vessel: the water streams creep in natural circulation and stand still with no flow', fNat.n === 2 && fNat.seen === 2 && fNat.moving === 2 && fNone.seen === 0, JSON.stringify([fNat, fNone]));
+        function flowW(pos) {   // the rising marks beside each rod, in canvas px off its middle, at the height of the fuel: the nearest to it on either side. A rod is 5 wide
+          shot(function (s) { (s.control_state.rod_groups || []).forEach(function (g) { g.position_pct = pos; }); }, 2);
+          var P = window.StdPipe; P._advanceClock(100); P._writeDashes(); var svg = rv.querySelector('svg'), inv = svg.getScreenCTM().inverse(), e = rv.querySelectorAll('[data-role="rv-stream"]')[1], m = inv.multiply(e.getScreenCTM()), pin = rv.querySelector('[data-role="fuel-pin"]'), box = function (q) { var b = q.getBBox(), w = inv.multiply(q.getScreenCTM()), a = new DOMPoint(b.x, b.y).matrixTransform(w), z = new DOMPoint(b.x + b.width, b.y + b.height).matrixTransform(w); return { x: (a.x + z.x) / 2, y0: a.y, y1: z.y }; }, f = box(pin), pts = [], L = e.getTotalLength();
+          for (var k = 0; k < L; k += 1) { var q = e.getPointAtLength(k).matrixTransform(m); if (q.y > f.y0 + 4 && q.y < f.y1 - 4) pts.push(q.x); }
+          return [].map.call(rv.querySelectorAll('[data-role="rv-absorber"]'), function (a) { var x = box(a).x, d = pts.map(function (v) { return v - x; }), l = Math.max.apply(null, d.filter(function (v) { return v < 0; })), r = Math.min.apply(null, d.filter(function (v) { return v >= 0; })); return [+l.toFixed(1), +r.toFixed(1)]; });
+        }
+        var fOut = flowW(100), fIn = flowW(0), fPast = function (w) { return w.every(function (q) { return q[0] < -3 && q[0] > -10 && q[1] > 3 && q[1] < 10; }); };
+        ck('vessel: the upflow between the bundles shows past an inserted 10 px absorber', fIn.length >= 4 && fPast(fIn) && fPast(fOut), JSON.stringify([fOut, fIn]));
 
         // 15c. the control rods (owner, 2026-12-22): each one piece from its drive to the core, and its travel is the indication
         function rodsAt(ctl, sd) {

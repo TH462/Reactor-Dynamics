@@ -679,7 +679,9 @@
    * rate."). flowRate(sys, speed) is where a circuit is going (0 = standing); what is drawn follows it, a second behind, speed and tail together,
    * so a pump that stops is seen running down and no mark jumps. Everything on one circuit reads one number, so it is one length all the way round. */
   var rateWant = {}, rateNow = {}, GLIDE_MS = 350;
-  function flowRate(sys, speed) { rateWant[sys] = speed > 0 ? clampSpeed(speed) : 0; if (rateNow[sys] == null) rateNow[sys] = rateWant[sys]; }
+  /* `told`: the board has said it from the circuit's own measured flow. A machine's neck repainted in the same broadcast then leaves it alone: it asks for the slowest creep where the flow is 0, and its marks crept on in a loop that stood still (2026-12-27) */
+  var told = {};
+  function flowRate(sys, speed, neck) { if (neck && told[sys]) return; if (!neck) told[sys] = true; rateWant[sys] = speed > 0 ? clampSpeed(speed) : 0; if (rateNow[sys] == null) rateNow[sys] = rateWant[sys]; }
   function glide(ms) {
     for (var k in rateWant) {
       var a = rateNow[k], b = rateWant[k];
@@ -800,7 +802,7 @@
     var cyc = DASH_CYCLE_S / clampSpeed(speed);
     if (sys) {
       if (flowPhase[sys] == null) flowPhase[sys] = 0;
-      flowRate(sys, speed); if (flowCyc[sys] == null) flowCyc[sys] = cyc;
+      flowRate(sys, speed, true); if (flowCyc[sys] == null) flowCyc[sys] = cyc;
       el.setAttribute('data-dash-sys', sys);
     }
     var dir0 = parseFloat(el.getAttribute('data-dash-dir'));
