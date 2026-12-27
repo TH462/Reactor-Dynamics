@@ -14,7 +14,6 @@
   var PICKS = {
     acidWithMakeup: true,       // the boric acid runs too while lost water is replaced: that water carries the plant's own boron
     returnByInjection: true,    // the cooldown system returns through the injection pipe, as in a real plant (WTSM 5.1, ML11223A219); false: a pipe of its own
-    arrows: true,               // an arrowhead where the cooldown system leaves the hot leg and one where it enters the cold leg, while it runs; its flow marks alone are 2 px on the screen
     injectionTankOff: true      // the injection tank stands below the diagram and only its pipe comes in; false: a small tank beside the pump
   };
   var GREY = -400, ACID = -500;   // two "temperatures" std_pipe.js draws as a dull grey without marks, and as boric acid
@@ -107,7 +106,7 @@
   }
   /* pumps that should run and do not: ringed */
   function faults(s) { var o = {}; o[SI] = stateOf('injection', s) === 'fault'; o.pvRhrPump = stateOf('cooldown', s) === 'fault'; o[CHG] = stateOf('charging', s) === 'fault' || !!C(s).boron_adjust && stateOf('charging', s) !== 'run'; return o; }
-  function paint(s, tile, stage) { if (stage) stage.classList.toggle('cc-cooling', PICKS.arrows && stateOf('cooldown', s) === 'run'); var f = faults(s); Object.keys(f).forEach(function (i) { var t = tile(i); if (t && t.classList.contains('cc-fault') !== f[i]) t.classList.toggle('cc-fault', f[i]); }); }
+  function paint(s, tile, stage) { var f = faults(s); Object.keys(f).forEach(function (i) { var t = tile(i); if (t && t.classList.contains('cc-fault') !== f[i]) t.classList.toggle('cc-fault', f[i]); }); }
 
   /* ---- the parts ---- */
   RD.BoardComps = RD.BoardComps || {};

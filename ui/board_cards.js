@@ -404,7 +404,6 @@
     if (PANEL) at(pn, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
     /* closed bodies stay in the page: the board keeps painting their tiles */
     el.store = mk('div', 'cc-store'); Object.keys(el.bodies).forEach(function (k) { el.store.appendChild(el.bodies[k]); }); if (pp()) Object.keys(C1.boxes()).forEach(function (n) { if (C1.TOP.indexOf(n) < 0) el.store.appendChild(C1.boxes()[n]); }); (el.col || stage).appendChild(el.store); (el.col || stage).appendChild(pn);
-    if (sys) { var aw = sv('svg', { 'class': 'cc-marks cc-ways', width: 2400, height: 1600, 'aria-hidden': 'true' }, stage), T0 = LAY.at.pvRhrTee, T1 = LAY.at.ims3yt5oyp8, hx = T0.x + T0.w / 2, cx1 = T1.x + T1.w / 2; sv('path', { 'data-way': 'out', d: 'M' + (hx - 6) + ' ' + (LAY.o.hot + 14) + 'h12l-6 11Z' }, aw); sv('path', { 'data-way': 'in', d: 'M' + (cx1 - 6) + ' ' + (LAY.o.hot + 69) + 'h12l-6 -11Z' }, aw); }
     el.marks = sv('svg', { 'class': 'cc-marks', width: 2400, height: 1600 }, stage);
     el.glow = sv('svg', { 'class': 'cc-glow', width: 2400, height: 1600, 'aria-hidden': 'true' }); stage.insertBefore(el.glow, el.backs.nextSibling); el.bits = sv('svg', { 'class': 'cc-bits', width: 2400, height: 1600, 'aria-hidden': 'true' }, stage);
     ctx.popHost = el.slot;   // the trip-block list opens in the panel
