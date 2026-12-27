@@ -84,7 +84,7 @@ function boot() {
     function at(id, key) { T.fresh(); T.inj(id, 1); T.adv(2); o[key] = T.hole(key); }
     o.none = T.count();
     at('large_loca', 'cold-leg'); at('sgtr', 'tube'); at('rcp_seal_leak', 'seal'); at('steam_line_break_upstream', 'steam-in'); at('steam_line_break', 'steam-out'); at('condenser_air_leak', 'air');
-    o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.msiv = T.tile('imrpp99kx2y'); o.sg = T.tile('steamGenerator'); o.wall = T.shell();
+    o.rcp = T.tile('imrobpq4a70'); o.vessel = T.tile('reactorVessel'); o.msiv = T.tile('imrpp99kx2y'); o.sg = T.tile('steamGenerator'); o.wall = T.shell(); o.tee = T.tile('imsgu024ehh');
     var svg = document.querySelector('[data-item="steamGenerator"] svg'); o.sheet = T.px(svg, 210, 436); o.leg = T.px(svg, 272, 436);
     return o;
   });
@@ -93,7 +93,7 @@ function boot() {
   ck('PLACE tube rupture: inside the generator, on the cold leg side, just above the tube sheet', r.tube.x > r.sheet.x + 30 && r.tube.x < r.sg.r && r.tube.y < r.sheet.y && r.sheet.y - r.tube.y < 10 && Math.abs(r.tube.x - r.leg.x) < 5, r.tube);
   ck('PLACE seal leak: at the pump shaft', Math.abs(r.seal.x - (r.rcp.l + r.rcp.r) / 2) < 2 && Math.abs(r.seal.y - (r.rcp.t + r.rcp.b) / 2) < 2, r.seal);
   ck('PLACE inside steam break: between the generator and the steam line valve', r['steam-in'].x > (r.sg.l + r.sg.r) / 2 && r['steam-in'].x < r.msiv.l, r['steam-in']);
-  ck('PLACE outside steam break: past the steam line valve', r['steam-out'].x > (r.msiv.l + r.msiv.r) / 2 + 15 && r['steam-out'].x < 1210, r['steam-out']);
+  ck('PLACE outside steam break: past the steam line valve', r['steam-out'].x > (r.msiv.l + r.msiv.r) / 2 + 15 && r['steam-out'].x < r.tee.l, r['steam-out']);
   /* 2026-12-26: against the shell's own upper wall as comp_condenser.js draws it (outer face y 185, inner 198; inner left 243, tube sheet 481), not against the tile: the tile reaches 17 units above the shell, for the exhaust neck. */
   var okAir = function (a, w) { return !!a && a.x > w.l && a.x < w.r && a.y > w.t - 1 && a.y < w.b + 1; };
   ck('PLACE air leak: in the condenser shell\'s upper wall, over the steam space', okAir(r.air, r.wall), [r.air, r.wall]);
@@ -323,9 +323,9 @@ function boot() {
     var last = 0; wrap(function (s) { if (s.true_state.steam_break_kgs > 1) last = s.true_state.steam_break_kgs; else if ((s.active_failures || []).length) s.true_state.steam_break_kgs = last; }); o.msiv = f[2]();
     RD.FailArt.render = real;
     // the hole hung on the wrong pipe: swap the two pipes' ids, as a wrong anchor would read them
-    T.fresh(); var P = function (id) { return document.querySelector('[data-pipe="' + id + '"]'); }, a = P('pms3x37ze9p'), b = P('pmsgu7y5cn4');
-    a.setAttribute('data-pipe', 'pmsgu7y5cn4'); b.setAttribute('data-pipe', 'pms3x37ze9p'); T.inj('large_loca', 1); T.adv(1); o.place = T.hole('cold-leg');
-    a.setAttribute('data-pipe', 'pms3x37ze9p'); b.setAttribute('data-pipe', 'pmsgu7y5cn4'); T.fresh(); return o;
+    T.fresh(); var P = function (id) { return document.querySelector('[data-pipe="' + id + '"]'); }, a = P('pms3yu3x86i'), b = P('pmsgu7y5cn4');
+    a.setAttribute('data-pipe', 'pmsgu7y5cn4'); b.setAttribute('data-pipe', 'pms3yu3x86i'); T.inj('large_loca', 1); T.adv(1); o.place = T.hole('cold-leg');
+    a.setAttribute('data-pipe', 'pms3yu3x86i'); b.setAttribute('data-pipe', 'pmsgu7y5cn4'); T.fresh(); return o;
   }, [scale, follows, msiv].map(String));
   var inj = await p.evaluate(function (src) {
     var o = {}, real = RD.FailArt.render, f = src.map(function (x) { return new Function('return (' + x + ')()'); });
@@ -347,6 +347,8 @@ function boot() {
   ck('INJECTED only the stuck failure drawn -> healthy valve goes red', !okHealthy(inj.healthy), inj.healthy.healthy);
   ck('INJECTED a jet that stops growing, always steam -> both go red', !okGrow(inj.capped) && !okWet(inj.capped), [inj.capped.stuck, inj.capped.healthy, inj.capped.relief]);
   ck('INJECTED the wrong pipe -> PLACE goes red', Math.abs(r.place.y - 627) > 100, r.place);
+  var past = await p.evaluate(function () { var F = RD.FailArt.places['steam-out'], was = F.at; F.at = [{ pipe: 'pmsgu156z57', frac: 0.5 }]; T.fresh(); T.inj('steam_line_break', 1); T.adv(2); var o = { hole: T.hole('steam-out'), tee: T.tile('imsgu024ehh') }; F.at = was; T.fresh(); return o; });
+  ck('INJECTED the outside steam break past the dump line\'s tee -> PLACE goes red', !!past.hole && !(past.hole.x < past.tee.l), [past.hole, past.tee.l]);
   ck('INJECTED one flow for every size -> SCALE goes red', !okScale(r.scale), r.scale);
   ck('INJECTED the first flow kept -> FLOW NOW goes red', !okFollow(r.follows), r.follows);
   ck('INJECTED steam that ignores the valve -> STOPS goes red', !okMsiv(r.msiv), r.msiv);

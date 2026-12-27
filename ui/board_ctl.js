@@ -218,8 +218,8 @@
       if (q.dev) { drawDev(q, s, c); return; }
       var C = s.control_state || {}, d = C.load_cmd_mwe - C.load_target_mwe, go = fin(d) && Math.abs(d) > 0.05 && (s.instruments || {}).turbine_tripped !== true && C.load_rate_mwe_min > 0; put(q.e, go ? (d > 0 ? '+' : '\u2212') + +(+C.load_rate_mwe_min).toFixed(1) + '/min' : '');   // on its way: 96 typed and the output still 100 looked dead (play-test, 2026-12-26)
     });
-    /* a box that nothing reads now is faint, at its place: the automatic has it. Its row says so by its look, and the keyboard passes by one that cannot be worked */
-    [].forEach.call(col.querySelectorAll('.bd-num-frame input'), function (i) { var t = i.closest('.cc-tile'), r = i.closest('.pp-q'); if (!t) return; var off = t.style.visibility === 'hidden' || i.disabled, f = off || !i.classList.contains('bd-alarm-hue') && !/79, 227, 255|4fe3ff/.test(i.style.color); if (r && r.__f !== f) { r.__f = f; r.classList.toggle('pp-faint', f); } if (t.inert !== off) t.inert = off; });
+    /* a box that nothing reads now is faint, at its place: the automatic has it. Its row says so by its look, and the keyboard passes by one that cannot be worked. The frame inside the tile, not the tile: the pointer on it still shows what it belongs to */
+    [].forEach.call(col.querySelectorAll('.bd-num-frame input'), function (i) { var t = i.closest('.cc-tile'), r = i.closest('.pp-q'); if (!t) return; var off = t.style.visibility === 'hidden' || i.disabled, f = off || !i.classList.contains('bd-alarm-hue') && !/79, 227, 255|4fe3ff/.test(i.style.color); if (r && r.__f !== f) { r.__f = f; r.classList.toggle('pp-faint', f); } var h = i.parentNode; if (h.inert !== off) h.inert = off; });
   }
   /* A tab longer than the window scrolls, and says so at its foot. Looked at when the tab, the panel's size or the box above it changes, and as it is scrolled: never per frame */
   function more(el) {

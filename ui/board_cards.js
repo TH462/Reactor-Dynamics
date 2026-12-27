@@ -252,6 +252,7 @@
   function leaks() {
     var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
+    var cold = on && !PH() && RD.BoardLayout.SETS[RD.BoardLayout.NOW].cold; if (cold) of('cold-leg').at = [Object.assign({}, N['cold-leg'][0], { pipe: cold })];
     if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334 })];   // the phone's steam flow stands over the pipe: there the leak goes down
   }
   function prepare(c, main) {
@@ -562,9 +563,10 @@
   /* the other way: a machine under the pointer shows its controls when their tab is there (the tab is lit by near()) */
   function hint(h) {
     if (!el) return;   // the pointer leaves a board that is gone (the phone's came)
-    var key = h ? h.k + h.m + h.i : ''; if (el.hint === key) return; el.hint = key; [].forEach.call(all('.cc-hint'), function (x) { x.classList.remove('cc-hint'); }); if (!h || !pp() && !(shown(h.k) || (shown('emergency') && has(h.m)))) return;
+    var key = h ? h.k + h.m + h.i : ''; if (el.hint === key) return; el.hint = key; [].forEach.call(all('.cc-hint'), function (x) { x.classList.remove('cc-hint'); }); if (el.aim) { el.tabs[el.aim].classList.toggle('cc-near', el.aim === el.near); el.aim = null; } if (!h || !pp() && !(shown(h.k) || (shown('emergency') && has(h.m)))) return;
     var c = h.i ? [].filter.call(all('.cc-panel .cc-tile[data-item]'), function (q) { return (ACT[q.getAttribute('data-item')] || []).indexOf(h.i) >= 0; }) : [];
     if (!c.length && h.m) c = [].filter.call(all('.cc-slot .cc-sec'), function (x) { var n = x.getAttribute('data-sec'); return n === h.m || (WITH[h.m] || []).indexOf(n) >= 0; }); c.forEach(function (x) { x.classList.add('cc-hint'); });
+    var w = !c.length && pp() && C1.where(h.k, h.m, open); if (w && el.tabs[w.tab]) { el.aim = w.tab; el.tabs[w.tab].classList.add('cc-near'); }   // its controls are under another tab: the one a press would open
   }
   function near(k) { if (!el || el.near === k) return; el.near = k; Object.keys(TABS).concat(pp() ? ['reactor', 'primary', 'secondary'] : []).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); if (pp()) PP.mark(); dim(); }
   function idIn(x) { if (x.getAttribute('data-tag')) return x.getAttribute('data-tag'); var c = [].filter.call(x.querySelectorAll('[data-rd], .cc-tile'), function (q) { return q.getClientRects().length && TAGS[q.getAttribute('data-rd') || q.getAttribute('data-item')]; })[0]; return c && (c.getAttribute('data-rd') || c.getAttribute('data-item')); }

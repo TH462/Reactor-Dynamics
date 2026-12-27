@@ -15,12 +15,13 @@ function boot(KEYS) {
   T.name = function (b) { var t = b.closest('[data-item]'); return t.getAttribute('data-item') + '#' + [].indexOf.call(t.querySelectorAll('button, input'), b); };
   /* every control, tab by tab: what it sends. A held key is pressed and let go; a box gets another figure */
   T.all = function () {
-    var out = {}; KEYS.forEach(function (k) { RD.BoardCards.show(k); T.paint(); T.keys().map(T.name).forEach(function (n) {
-      if (out[n]) return; T.fresh(); RD.BoardCards.show(k); T.paint(); var b = T.keys().filter(function (q) { return T.name(q) === n; })[0]; if (!b) { out[n] = 'gone'; return; } SENT.length = 0;
+    var out = {}, tabs = RD.BoardPhone.active() ? KEYS : Object.keys(RD.BoardCol.TABS);   // the desktop's panel has tabs of its own, by operation
+    tabs.forEach(function (k) { RD.BoardCards.show(k); T.paint(); T.keys().map(T.name).forEach(function (n) {
+      if (out[n] != null) return; T.fresh(); RD.BoardCards.show(k); T.paint(); var b = T.keys().filter(function (q) { return T.name(q) === n; })[0]; if (!b) { out[n] = 'gone'; return; } SENT.length = 0;
       if (b.tagName === 'INPUT') { if (!b.disabled) { b.focus(); b.value = String(Math.round(parseFloat(b.value) * 0.9)); b.dispatchEvent(new Event('input', { bubbles: true })); b.blur(); } }
       else if (b.hasAttribute('data-momentary') || b.closest('.bd-num-steps')) { ['pointerdown', 'pointerup'].forEach(function (v) { var e = new PointerEvent(v, { bubbles: true, cancelable: true, pointerId: 1, button: 0 }); e.__cp = true; b.dispatchEvent(e); }); }
-      else b.click();
-      out[n] = (b.disabled ? 'off ' : '') + SENT.join(' '); }); }); T.fresh(); RD.BoardCards.show(null); document.querySelectorAll('.cc-panel [data-item] button, .cc-panel [data-item] input, .cc-store [data-item] button, .cc-store [data-item] input').forEach(function (b) { var n = T.name(b); if (!out[n]) out[n] = b.disabled || getComputedStyle(b).visibility === 'hidden' || b.closest('.cc-row').style.display === 'none' || !b.offsetWidth ? 'off ' : 'unseen'; }); return out;
+      else { b.click(); if (!SENT.length && !b.disabled) { b = T.keys().filter(function (q) { return q.closest('[data-item]') && T.name(q) === n; })[0] || b; b.click(); } }   // steam line valve and rod power ask for a second press
+      out[n] = (b.disabled ? 'off ' : '') + SENT.join(' '); }); }); T.fresh(); RD.BoardCards.show(null); document.querySelectorAll('.cc-panel [data-item] button, .cc-panel [data-item] input, .cc-store [data-item] button, .cc-store [data-item] input').forEach(function (b) { var n = T.name(b); if (out[n] == null) out[n] = b.disabled || getComputedStyle(b).visibility === 'hidden' || (b.closest('.cc-row') || b).style.display === 'none' || !b.offsetWidth ? 'off ' : 'unseen'; }); return out;
   };
 }
 function reach(KEYS) { RD.OneOverM.close(); var bad = []; KEYS.forEach(function (k) { RD.BoardCards.show(k); T.paint(); var P = document.querySelector('.cc-slot').getBoundingClientRect(); T.keys().forEach(function (b) { if (!b.closest('.cc-slot')) return; b.scrollIntoView({ block: 'nearest' }); var r = b.getBoundingClientRect(); if (r.top < P.top - 1 || r.bottom > P.bottom + 1 || r.left < -1 || r.right > innerWidth + 1 || !b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) && !b.disabled) bad.push(k + ' ' + T.name(b)); }); }); RD.BoardCards.show(null); return bad; }

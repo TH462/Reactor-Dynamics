@@ -428,6 +428,9 @@
     afw_block_open: function (t) { return typeof t.afw_blocked === 'boolean' ? !t.afw_blocked : null; },
     accumulator_flow: 'accumulator_flow_normalized', accumulators_discharging: 'accumulators_discharging'
   };
+  /* DRAWN AS FINE AS IT CAN BE SEEN. The plant at steady power drifts by a few millionths, and every such step wrote the whole machine again: 93,000 writes in a minute, 42,000 of them the turbine's control
+   * valve alone, whose edge moved 0.00002 px (measured 2026-12-27). A hundredth of a percent of a level is 0.03 px. Under 1 nothing is rounded: a valve just off its seat, or a reactor being started, is not zero. */
+  var GRAIN = { power_range: 0.1, pzr_level: 0.01, sg_level: 0.01, sg_level_wide: 0.01, hotwell_level: 0.01, governor_valve: 0.1, steam_dump_valve: 0.1, adv_valve: 0.1 };
   function cutaway() { return !(RD.BoardChoice && RD.BoardChoice.classic); }
   var _drawn = { snap: null, out: null };
   function DR(s) {
@@ -438,7 +441,7 @@
     for (k in i) out[k] = i[k];
     for (k in DRAWN_FROM) {
       v = typeof DRAWN_FROM[k] === 'function' ? DRAWN_FROM[k](t) : t[DRAWN_FROM[k]];
-      if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) out[k] = v;
+      if (typeof v === 'boolean' || (typeof v === 'number' && isFinite(v))) out[k] = GRAIN[k] && v > 1 ? Math.round(v / GRAIN[k]) * GRAIN[k] : v;
     }
     _drawn = { snap: s, from: i, out: out };
     return out;
