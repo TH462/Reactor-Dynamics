@@ -8768,7 +8768,7 @@
         return '<div class="news-item"><div class="news-t">' + mesc(it.title) + ' <span class="news-v">Version ' + mesc(it.version) + '</span></div><p>' + mesc(it.text) + '</p>' +
           RD.News.links(it).map(function (l) {
             var a = RD.News.address(l.to);
-            return '<div class="news-l' + (l.to === 'tour' ? ' pv-not' : '') + '">' + (a ? '<a class="news-a" data-news="' + (l.to === 'classic' ? 'classic' : 'page') + '" target="_blank" rel="noopener" href="' + mesc(a) + '">' + mesc(l.label) + '</a>'
+            return '<div class="news-l' + (l.to === 'tour' ? ' pv-not' : '') + '">' + (a ? '<a class="news-a" data-news="page" target="_blank" rel="noopener" href="' + mesc(a) + '">' + mesc(l.label) + '</a>'
               : '<button type="button" class="news-a" data-news="' + mesc(l.to) + '">' + mesc(l.label) + '</button>') + (l.note ? ' <span class="news-n">' + mesc(l.note) + '</span>' : '') + '</div>';
           }).join('') + '</div>';
       }).join('') + '<button type="button" class="news-a news-all" data-news="changes">All changes</button></div>';
@@ -8780,8 +8780,7 @@
       b.setAttribute('aria-expanded', String(!fold)); b.querySelector('.news-tog').textContent = fold ? 'Show' : 'Hide'; b.querySelector('.news-new').hidden = !fold;   // folded, the line still says what is new
       newsKeep($('mpNews').getAttribute('data-newest'), fold);
       TEL.command({ action: fold ? 'news_fold' : 'news_unfold' });
-    } else if (what === 'classic') TEL.command({ action: 'news_classic_board' });   // the link itself opens the page
-    else if (what === 'page') TEL.command({ action: 'news_link' });
+    } else if (what === 'page') TEL.command({ action: 'news_link' });   // the link itself opens the page
     else if (what === 'changes') { TEL.command({ action: 'news_all_changes' }); openSiteDoc('changelog'); }
     else if (what === 'tour') { TEL.command({ action: 'news_tour' }); missionTipArmed = false; closeMissionSelect(); $('mainMenuTip').hidden = true; $('mainMenuBtn').classList.remove('mm-ring'); openTour(0); }
   }

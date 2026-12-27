@@ -70,7 +70,7 @@
   var RE = new RegExp('(^|[^A-Za-z-])(' + Object.keys(NAMES).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.()]/g, '\\$&'); }).join('|') + ')(?![A-Za-z])', 'g');
   var KEEP = {}; ['cmd', 'hl', 'hl_watch', 'until', 'id', 'category', 'manual_ref', 'next', 'from', 'p', 'op', 'guard', 'replay_then', 'ramp', 'num', 'trend', 'inject', 'plant', 'ic', 'key', 'kind', 'title'].forEach(function (k) { KEEP[k] = 1; });
   var cache = {};
-  function cap(t) { return t.replace(/(^|[.!?:]["”)]?\s+)((?:<b>|\*\*)?)([a-z])/g, function (m, a, b, c, at) { return /:/.test(a) || (at && /\b(?:vs|approx|e\.g|i\.e|gen|temp)\.\s*$|CONFIRM\?\s*$/.test(t.slice(0, at + a.length))) ? m : a + b + c.toUpperCase(); }); }
+  function cap(t) { return t.replace(/(^|[.!?:]["”)]?\s+)((?:<b>|\*\*)?)([a-z])/g, function (m, a, b, c, at) { return /:/.test(a) || (at && /\b(?:vs|approx|e\.g|i\.e|gen|temp)\.\s*$|(?:CONFIRM|RELEASE)\?\s*$/.test(t.slice(0, at + a.length))) ? m : a + b + c.toUpperCase(); }); }
   /* a check's tick or label is no sentence: "Primary pressure below 725 psi" names the gauge */
   var TICK = /^(?: (?:below|above|under|about|near|still|steady|falling|counting|set to|AUTO|CLOSE|STOP|OFF|pump stopped|\d)|$)/, TICKS = { tick: 1, label: 1, target: 1, control: 1, read: 1 };
   function text(s, tick) {
