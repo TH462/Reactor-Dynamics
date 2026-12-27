@@ -868,6 +868,7 @@
     if (this.checklist && !graded) this._stepChecklist(snapshot);
     this._moreTick();
     this._didTick();
+    this._winTick();
     this._waitTick(snapshot);
     this._coachStep(snapshot, simTime);
     if (!this._heldPass) this._continueRequested = false;    // a Continue click satisfies at most one pass
@@ -2652,6 +2653,19 @@
     return now && now.map(function (m, i) { return st.do[i].until && st.do[i].until.latch ? !!k[i] : m; });
   };
   InstructorLayer.prototype._doEver = function () { var c = this.checklist; return c && !c.complete && c.didOn && c.didOn.idx === c.idx && c.didOn.ever ? c.didOn.ever.slice() : null; };
+  /* A PRESS THAT ONLY OPENS OR CLOSES A LIST OR A WINDOW (`look`, RD.CklShort): the page says which are open (`set_windows`), the step remembers the ones opened. Kept in `checklist.lookOn` { idx, on } as `moreOn` is: a new step starts it empty, a
+   * save carries it, a Rewind restores it. It grades nothing. */
+  InstructorLayer.prototype.setWindows = function (open) { var was = this._wins || []; this._wins = (open || []).slice(); this._winTick(); return was.join() !== this._wins.join(); };
+  InstructorLayer.prototype._winTick = function () {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], W = this._wins || []; if (!st || !st.do || !st.do.some(function (d) { return d.look; })) return;
+    var was = c.lookOn && c.lookOn.idx === c.idx ? c.lookOn.on : [];
+    c.lookOn = { idx: c.idx, on: st.do.map(function (d, i) { return !!(d.look && d.look.open && (was[i] || W.indexOf(d.look.win) >= 0)); }) };
+  };
+  InstructorLayer.prototype._doLook = function () {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], W = this._wins || []; if (!st || !st.do || !st.do.some(function (d) { return d.look; })) return null;
+    var on = c.lookOn && c.lookOn.idx === c.idx ? c.lookOn.on : [];
+    return st.do.map(function (d, i) { return !d.look || (d.look.open ? !!on[i] : W.indexOf(d.look.win) < 0 && st.do.every(function (q, k) { return k >= i || !q.look || !q.look.open || q.look.win !== d.look.win || !!on[k]; })); });
+  };
   InstructorLayer.prototype._moreShown = function () { var c = this.checklist; return c && !c.complete && c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on.slice() : null; };
   InstructorLayer.prototype._shortReads = function (list, key) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
@@ -4628,7 +4642,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), stand: this._standSay(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), stand: this._standSay(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), do_look: this._doLook(), windows: (this._wins || []).slice(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4806,6 +4820,7 @@
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
         alarm_st: this.checklist.alarmSt ? JSON.parse(JSON.stringify(this.checklist.alarmSt)) : null,   // which alarms that are on were expected when they came; absent in an older save: none that an earlier step left on
+        look_on: this.checklist.lookOn && this.checklist.lookOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.lookOn)) : null,   // the lists the player opened (`look`); absent in an older save: none
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
         /* #670 — the per-step-entry fired-set RIDES IN THE CHECKPOINT. A `scope:'full'` rewind
          * is a loadState of a saved checkpoint, so this is what makes "Rewind un-does the
@@ -4892,6 +4907,7 @@
           didOn: cs.did_on ? JSON.parse(JSON.stringify(cs.did_on)) : null,
           waitOn: cs.wait_on ? JSON.parse(JSON.stringify(cs.wait_on)) : null,
           alarmSt: cs.alarm_st ? JSON.parse(JSON.stringify(cs.alarm_st)) : { t0: -1e9, on: {} },
+          lookOn: cs.look_on ? JSON.parse(JSON.stringify(cs.look_on)) : null,
           moreOn: cs.more_on ? { idx: cs.idx, on: cs.more_on.slice() } : null,
           // absent on an older save: null, i.e. the delay and the ask start again from the load
           enterT: (cs.enter_t == null ? null : cs.enter_t), injectIn: 0,

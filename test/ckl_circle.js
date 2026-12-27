@@ -4,7 +4,7 @@
 /* for a ride: one look a tick, asked again only when the state is another one. `tally` { n, bad: [first few] } */
 exports.watch = function (S, pr, ck, tally) {
   if (!ck || ck.complete || !pr.steps[ck.step_index] || !S.is(pr.steps[ck.step_index])) return;
-  var k = [ck.step_index, !!ck.awaiting_ack, !!ck.trip_notice, (ck.accs || []).map(function (a) { return a.met ? 1 : 0; }).join(''), (ck.row_now || []).join(), (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), ck.do_wait ? ck.do_wait.k : ''].join('/');
+  var k = [ck.step_index, !!ck.awaiting_ack, !!ck.trip_notice, (ck.accs || []).map(function (a) { return a.met ? 1 : 0; }).join(''), (ck.row_now || []).join(), (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.do_look || []).join(), (ck.when_on || []).join(), ck.do_wait ? ck.do_wait.k : ''].join('/');
   if (k === tally.k) return; tally.k = k; tally.n = (tally.n || 0) + 1; var b = exports.bad(S, pr, ck); if (b && (tally.bad = tally.bad || []).length < 3) tally.bad.push('step ' + (ck.step_index + 1) + ': ' + b);
 };
 exports.bad = function (S, pr, ck) {
@@ -12,7 +12,10 @@ exports.bad = function (S, pr, ck) {
   var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), m = st.do.map(function (d, i) { return S.isRule(d) ? '' : S.mark(st, i, ck, false); }), open = [], b = [], line = /class="ckl-mark(?: ckl-mark-(\w+))?"/.exec(S.line(pr, ck));
   m.forEach(function (q, i) { if (q === 'now') open.push(i); });
   if (open.length > 1) b.push(open.length + ' open circles');
-  if (row < 0) { if (open.length) b.push('an open circle on a finished step'); if (st.do.some(function (d, i) { return !d.fix && !S.isRule(d) && m[i] !== 'done'; })) b.push('a finished step has an action with no X'); }
+  /* a press that only opens or closes a list (`look`): with Continue lit the first one not made has the circle, and none of them has an X */
+  var un = st.do.map(function (d, i) { return d.look && ck.do_look && !ck.do_look[i] ? i : -1; }).filter(function (i) { return i >= 0; });
+  if (un.some(function (i) { return m[i] === 'done'; })) b.push('an X on a press that was not made');
+  if (row < 0) { if (open.join() !== un.slice(0, 1).join()) b.push('Continue lit, the circle is on [' + open + '], the first press not made is [' + un.slice(0, 1) + ']'); if (st.do.some(function (d, i) { return !d.fix && !S.isRule(d) && un.indexOf(i) < 0 && m[i] !== 'done'; })) b.push('a finished step has an action with no X'); }
   else if (ck.trip_notice) { if (open.length) b.push('an open circle after a trip'); }
   else {
     if (!open.length) b.push('no open circle and Continue dark');

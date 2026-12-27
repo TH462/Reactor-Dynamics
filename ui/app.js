@@ -5634,6 +5634,17 @@
     for (var i = 0; i < lad.length; i++) if (!lad[i].warp) top = lad[i].speed;
     return top;
   }
+  /* THE LISTS AND WINDOWS THAT ARE OPEN, for the worksteps whose press only opens or closes one (`look`, RD.CklShort). Asked after every press and at every drawing, so it holds for the list's own button, the ✕, a press beside it and Escape */
+  function cklWinSync() {
+    var ck = latest && latest.instructor && latest.instructor.checklist; if (!ck || !ck.do_look) return;
+    var pop = document.querySelector('.bd-pop'), w = []; if (pop && pop.getClientRects().length) w.push('trip_blocks'); if (RD.OneOverM && RD.OneOverM.isOpen()) w.push('plot_1m');
+    if (w.join() !== (ck.windows || []).join()) service.handleCommand({ action: 'set_windows', open: w });
+  }
+  ['click', 'pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { setTimeout(cklWinSync, 0); }, true); });
+  /* the speeds this walkthrough has run at: the button says "Go back to" only for one of them */
+  var cklRan = { id: null, v: {} };
+  function cklRanTick(s) { var ck = s && s.instructor && s.instructor.checklist, id = ck ? ck.procedure_id : null; if (cklRan.id !== id) cklRan = { id: id, v: {} }; if (id && service.running && s.metadata) cklRan.v[s.metadata.time_acceleration] = 1; }
+  function cklGoSay(v) { return 'Go ' + (cklRan.v[v] ? 'back to ' : 'to ') + v + '×'; }
   /* THE WAY BACK UP, ONE PRESS, AT THE WORKSTEP (owner, 2026-12-26: "it dropped me out of time warp and if I didn't notice would have been annoying"). The speed the card offers when the row on screen is a
    * wait and the clock runs slower than that wait is meant to: after an alarm took it down (never put back by itself), with Auto warp off, after a pause. 0: nothing to offer. Not while the walkthrough is
    * about to raise it, the player chose this speed or "Stay at 1×", a message waits to be put right, or the reactor has tripped. Never above a speed the player pressed on this step. */
@@ -6676,7 +6687,7 @@
     var K = RD.CklShort, up = cklSnap ? cklOffer(cklSnap) : 0, now = ck.awaiting_ack || up ? '' : K.warp(st, K.nextRow(st, ck.accs), ck) || (cklFast() ? K.ONE : '');
     return '<div class="ckl-chk-h">' + (K.takes(st) ? '<span class="ckl-takes">' + mesc(K.takes(st)) + '</span>' : '') + '<span class="ckl-warps">' + K.warps(st).concat(K.ONE).map(function (w) {
       return w === now ? '<span class="ckl-short-warp">' + mesc(w) + '</span>' : '<i aria-hidden="true" data-w="' + mesc(K.nb(w)) + '"></i>'; }).join('') +
-      (up ? '<button type="button" class="ckl-go-warp" data-ckl-warp="' + up + '" title="' + mesc(warpNote ? warpNote.text : 'The clock runs at ' + ((cklSnap.metadata || {}).time_acceleration || 1) + '×.') + '">Go back to ' + up + '×</button>' : '') + '</span></div>';
+      (up ? '<button type="button" class="ckl-go-warp" data-ckl-warp="' + up + '" title="' + mesc(warpNote ? warpNote.text : 'The clock runs at ' + ((cklSnap.metadata || {}).time_acceleration || 1) + '×.') + '"><span>' + cklGoSay(up) + '</span><i aria-hidden="true" data-w="Go back to ' + up + '×"></i></button>' : '') + '</span></div>';
   }
   function cklFast() { return !!(cklSnap && cklSnap.metadata && cklSnap.metadata.time_acceleration > 1); }
   /* The lines that come and go with the plant (`more_if`) are not background: they stand under the actions, over Continue, whether the fold is open or not. */
@@ -6696,7 +6707,7 @@
   }
   function renderChecklist(s, ck) {
     cklCueClock(s);
-    cklSnap = s;
+    cklSnap = s; if (ck && ck.do_look) setTimeout(cklWinSync, 0);
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -6776,7 +6787,7 @@
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck), cklDueKey(pr, ck),
-      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.more_on || []).join(), (ck.row_now || []).join(), cklAlarmsOn(pr.steps && pr.steps[ck.step_index], s).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
+      (ck.do_met || []).join(), (ck.do_ever || []).join(), (ck.when_on || []).join(), (ck.do_num || []).join(), ck.do_wait ? 'w' + ck.do_wait.k + ':' + ck.do_wait.el + (ck.do_wait.more ? '+' : '') : '', ck.do_tap ? 't' + [ck.do_tap.i, ck.do_tap.n, ck.do_tap.dir, ck.do_tap.done].join(':') : '', (ck.do_look || []).join(), (ck.more_on || []).join(), (ck.row_now || []).join(), cklAlarmsOn(pr.steps && pr.steps[ck.step_index], s).join(), insOn() ? 'ins' : '', cklFast() ? 'fast' : '',   // a short step's marks (RD.CklShort)
       /* …and, on the one step that authors `moving_speed`, whether the bank is moving (the speed
        * rung it marks follows the rods, OWNER 2026-09-28) */
       (pr && pr.steps[ck.step_index] && pr.steps[ck.step_index].moving_speed) ? (cklRodsMoving(s) ? 'm1' : 'm0') : '',
@@ -15755,6 +15766,7 @@
       });
     }
     service.subscribe(diagTick);
+    service.subscribe(cklRanTick);   // every snapshot, not only the drawn ones
     // renderAutomate and inspectLiveTick are called from renderNow instead, so every DOM
     // write for one broadcast happens inside the same rAF frame. Subscribing them here put
     // them on the broadcast's setTimeout, off the paint cycle — see renderNow.

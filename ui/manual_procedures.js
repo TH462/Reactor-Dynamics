@@ -2561,7 +2561,7 @@
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
           do: [{ t: 'Check Intermediate range reads 1.0e-10 A or more and Source range still shows a count.', rows: [0], line: 'Check Intermediate range reads 1.0e-10 A or more and Source range a count.' },
                { t: 'Press TRIP BLOCKS, then BLOCK on the SR HIGH FLUX row (SR is Source range).', proves: [1], rows: [1] },
-               { t: 'Check Source range reads a dash, then press TRIP BLOCKS to close the list.', rows: [1] }],
+               { t: 'Check Source range reads a dash, then press TRIP BLOCKS to close the list.', look: { win: 'trip_blocks' }, rows: [1] }],
           control: 'Trip Blocks', target: 'SR HIGH FLUX reads BLOCKED; Source range off',
           cmd: { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, hold: 10,
           wait_hint: false, wait_speed: 1,
@@ -3190,7 +3190,7 @@
                { t: 'Reactor power is above 5 %. Secondary tab: type 100 in Feed by hand and press Enter.', hl: FE, line: 'Power is above 5 %. Secondary tab: type 100 in Feed by hand and press Enter.', fix: true, rows: [0, 1, 2, 3], until: { p: 'feed_asked_pct', op: '~', v: 10, tol: 0.5, latch: true }, when: { p: 'power_pct', op: '>', v: 5.05 } },
                { t: 'Press SLOW, then tap WITHDRAW under Control rods once a plant-minute. Stop when Startup rate still reads +0.15 or more a plant-minute after a tap.', line: 'Press SLOW, then tap WITHDRAW once a plant-minute until Startup rate holds +0.15.', n: 1, wait_s: 60, proves: [0], rows: [0] },
                { t: 'Read Startup rate just before each tap.', rows: [0] },
-               { t: 'Close the 1/M PLOT window with its ✕.', rows: [0] },
+               { t: 'Close the 1/M PLOT window with its ✕.', look: { win: 'plot_1m', alone: true }, rows: [0] },
                /* THE LONG WAIT IS ON THE FACE (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"). MEASURED, full stack, from the last tap to 1.0 %: seeds 42 7 1 123 5
                 * 21.9 / 21.8 / 20.2 / 21.4 / 20.3 plant-min, the reading player's chain 20.0, 16.0 for a player two plant-minutes late at each Continue; with the decay heat (#863, 2026-12-26) 21.6 from the menu, the chain 25.1 / 23.3 / 25.1 / 25.2 / 24.3; the gauge draws 0.0 for the first 11 to 13 of them */
                { t: 'Leave the rods alone until Reactor power reads 1.0 % or more. For more than half of the wait the reading stays at 0.0 %. This is normal.', line: 'Leave the rods alone until Reactor power reads 1.0 %. It reads 0.0 % for a long time.', rows: [1] },
@@ -3508,7 +3508,7 @@
                { t: 'Leave the SR HIGH FLUX row alone. Its red RELEASE? is normal.', rows: [1] },
                { t: 'Press BLOCK on the PR HIGH (LOW SETPT) row (PR is power range).', proves: [2], rows: [2] },
                { t: 'If a block does not stay on, let power rise and press it again.', rows: [1, 2] },
-               { t: 'Check both rows read BLOCKED, then press TRIP BLOCKS to close the list.', rows: [2] }],
+               { t: 'Check both rows read BLOCKED, then press TRIP BLOCKS to close the list.', look: { win: 'trip_blocks' }, rows: [2] }],
           wait_first: true,   // 16a waits for power before the first BLOCK press
           control: 'Trip Blocks', target: 'IR HIGH FLUX and PR HIGH (LOW SETPT) read BLOCKED on the TRIP BLOCKS list',
           cmd: { action: 'set_trip_block', trip_id: 'ir_high', blocked: true }, hold: 20,
@@ -3631,8 +3631,8 @@
         { text: 'Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.',
           do: [
             { t: 'Secondary tab: check AUTO is lit under Main feed.', rows: [0] },
-            { t: 'Reactor tab: press TRIP BLOCKS. Check the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED.', hl: ['Trip Blocks'], proves: [1, 2], rows: [1, 2] },
-            { t: 'Press TRIP BLOCKS again to close the list.', rows: [2] },
+            { t: 'Reactor tab: press TRIP BLOCKS. Check the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED.', hl: ['Trip Blocks'], look: { win: 'trip_blocks', open: true }, proves: [1, 2], rows: [1, 2] },
+            { t: 'Press TRIP BLOCKS again to close the list.', look: { win: 'trip_blocks' }, rows: [2] },
             { t: 'TRIP is lit on the Turbine tab. Press LATCH.', hl: LA, rows: [3], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
             { t: 'Check Output reads 8 MW or more.', hl: [], rows: [3] },
             { t: 'Load reads below 10. Type 10 in Load and press Enter.', hl: LO, rows: [3], fix: true, when: { p: 'load_cmd_mwe', op: '<', v: 9.5 } }
@@ -6126,6 +6126,8 @@
    *   do[].after_done  a parameter: the entry applies only once the action whose `until` reads it has been done in this step
    *   do[].over     a rule drawn in place of the next one, only while it is the marked line. do[].first: a `fix` the rods need, so it goes before a due standing order. stand.lead: that order goes before every other `fix`. stand.hi_done: the upper limit counts once that number was typed in this step
    *   rules        the words over the rules ("While the power rises"); 'While you wait' when it is left out
+   *                `look` { win, open, alone }: a press that changes nothing in the plant, it only opens (`open`) or closes a list or a window ('trip_blocks', 'plot_1m'). Its X comes from the press, never from the reading alone, and Continue does not wait
+   *                for it (`looked`). A list that was opened keeps its X; one to be closed has it while the list is closed and was open before if the step asks for that. `alone`: its `rows` say only where it stands, no reading is needed for the X
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *                `proves`: the check-off rows this action's words say, where `rows` cannot tell (S.home): its circle gets the X when they hold. No check is drawn apart from its action
    *                `cond` { t, rows, quiet }: a condition of the wait (COND): `t` stands word for word in the action's text and is yellow while one of `rows` is out of range. `quiet`: on the phone's line only then
@@ -6159,10 +6161,15 @@
     /* does row r hold? A limit that only has to stay true (`keep`, or the row of a `cond`) says so by its own reading, before its turn and after it */
     holds: function (st, r, ck, row) { var met = !!((ck.accs || [])[r] || {}).met, now = ck.row_now && ck.row_now[r];
       return r === row ? false : (st.accs[r].keep || st.accs[r].cont && st.do.some(function (d) { return d.cond && d.cond.rows.indexOf(r) >= 0; })) && now != null ? now && (met || r > row) : met; },
+    /* has the player made the press of a `look` action (`do_look`, the layer's)? true for every other action */
+    looked: function (st, i, ck) { return !st.do[i].look || !ck.do_look || !!ck.do_look[i]; },
+    /* the first `look` press not made, -1 for none: with Continue lit the circle stands there, and Continue stays lit */
+    unlooked: function (st, ck) { return st.do.findIndex(function (d, i) { return !S.looked(st, i, ck); }); },
     /* is numbered action i finished: all its checks hold (one that falls out again opens it), or the board has shown it done */
     finished: function (st, i, ck, row) {
       var d = st.do[i], own = st.accs.map(function (e, r) { return S.home(st, r) === i ? r : -1; }).filter(function (r) { return r >= 0; });
-      if (row < 0) return true;
+      if (!S.looked(st, i, ck)) return false;
+      if (row < 0 || (d.look && d.look.alone)) return true;
       /* the board has not shown it done in this step: another number was typed. Once every check it is there for holds, Continue does not need it any more and it is passed over (Startup 13 with 50 in Feed by hand since step 12: "type 100" kept the
        * circle for 6.7 plant-minutes at a level of 84 %). Not a Load: Output passes the
        * right number on its way to a wrong one (30 for 10 in Startup 15 trips the reactor). A Load near enough to the right one counts as shown done (`_didTick`, layers/instructor_layer.js) */
@@ -6176,20 +6183,22 @@
       var n = S.now(st, row, ck.do_met, ck.when_on, ck.do_wait)[0]; if (n >= 0 && (st.do[n].fix || (S.waits(st, row, ck.do_wait) && !S.isRule(st.do[n])))) return n;   // a wait with a count ("tap twice", "wait one plant-minute", again and again) is in work while it counts
       return S.first(st, ck, row);
     },
-    first: function (st, ck, row) { var last = -1; for (var i = 0; i < st.do.length; i++) if (!st.do[i].fix && !S.isRule(st.do[i])) { last = i; if (!S.finished(st, i, ck, row)) return i; } return last; },
+    first: function (st, ck, row) { var last = -1; for (var i = 0; i < st.do.length; i++) if (!st.do[i].fix && !S.isRule(st.do[i])) { last = i; if (!S.finished(st, i, ck, row) && !(row >= 0 && S.passed(st, i, ck))) return i; } return last; },
+    /* a `look` press not made whose checks are met: while Continue is dark the circle goes on to what Continue needs */
+    passed: function (st, i, ck) { return !S.looked(st, i, ck) && st.do[i].rows.every(function (r) { return !!((ck.accs || [])[r] || {}).met; }); },
     /* what is marked: a rule or a `fix` that is due, or the count of a wait, as S.now has it; else the workstep in work */
     marked: function (st, ck, row) { var n = S.now(st, row, ck.do_met, ck.when_on, ck.do_wait), d = st.do[n[0]]; return d && (d.fix || S.isRule(d) || S.waits(st, row, ck.do_wait)) ? n : [S.first(st, ck, row)]; },
     /* THE MARK LEFT OF AN ACTION'S NUMBER: 'done' (a circle with an X), 'now' (an open circle: the workstep in work, never two), '' (its number only) */
     mark: function (st, i, ck, over) {
       var row = over || ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs);
-      if (row < 0) return st.do[i].fix ? '' : 'done';
+      if (row < 0) return st.do[i].fix ? '' : over || S.looked(st, i, ck) ? 'done' : S.unlooked(st, ck) === i ? 'now' : '';
       if (S.work(st, ck) === i) return 'now';
       return !st.do[i].fix && S.finished(st, i, ck, row) && S.own(st, i).every(function (r) { return !!((ck.accs || [])[r] || {}).met || i < S.first(st, ck, row); }) ? 'done' : '';
     },
     /* THE FINISHED WORKSTEPS A PHONE FOLDS INTO ONE LINE (owner, 2026-12-26: "On the phone we could hide the completed worksteps to save room"): how many numbered actions stand before the first unfinished one, and how many there are. One that is
      * finished between unfinished ones stays in its place */
-    folded: function (st, ck) { var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), num = st.do.map(function (d, i) { return d.fix || S.isRule(d) ? -1 : i; }).filter(function (i) { return i >= 0; }), f = row < 0 ? -1 : S.first(st, ck, row);
-      return { n: row < 0 ? num.length : num.indexOf(f), of: num.length }; },
+    folded: function (st, ck) { var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), num = st.do.map(function (d, i) { return d.fix || S.isRule(d) ? -1 : i; }).filter(function (i) { return i >= 0; }), f = row < 0 ? -1 : S.first(st, ck, row), u = num.indexOf(S.unlooked(st, ck)), n = row < 0 ? num.length : num.indexOf(f);
+      return { n: u >= 0 ? Math.min(u, n) : n, of: num.length }; },
     foldSay: function (n, of) { return n === of && of > 1 ? 'All ' + of + ' done' : n === 1 ? '1 done' : n === 2 ? '1 and 2 done' : '1 to ' + n + ' done'; },
     /* is the condition in the words of action i out of its range now? A check that is judged once (no `keep`, no `cont`) counts at its own turn only: Output's needle dips under 99.5 MW for a few seconds again and again, and the line
      * changed ten times a plant-minute in Hold Power 5 (MEASURED) over something that held nothing up */

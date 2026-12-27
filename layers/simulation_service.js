@@ -1706,6 +1706,9 @@
       case 'set_instructor_rules':   // the preview flag `instructor_rules`, sent by the page
         if (this.instructor.setRules) this.instructor.setRules(command.on);
         return null;
+      case 'set_windows':   // which lists and windows of the page are open, sent by the page (a walkthrough's `look` worksteps): not a plant command
+        if (this.instructor.setWindows && this.instructor.setWindows(command.open)) this._broadcast(this._assembleWithInstructor());
+        return null;
       case 'save_state': return this.saveState();
       /* TRY AGAIN (#950 arcade — coordinator proposal 2026-12-16 on the owner's "make it easier for
        * player to operate and see effects"). The board's ZERO lays the mark; Try again restores it, or

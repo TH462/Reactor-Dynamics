@@ -507,6 +507,7 @@
       render();
     },
     close: function () { if (win) win.hidden = true; },
+    isOpen: function () { return !!win && !win.hidden; },
     // Per-broadcast: self-clear when the world the points describe is gone —
     // plant change, reset, or a rewind (which drops only the later points).
     tick: function (s) {
