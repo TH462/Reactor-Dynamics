@@ -363,7 +363,7 @@
     /* the board is made again when the phone is turned or the window changes: the ten minutes behind go with it, in the plant's units. Another plant or start has another epoch, and update() drops them */
     if (opt.from) { mem = opt.from.mem; memLog = opt.from.memLog; lim = opt.from.lim; limLog = opt.from.limLog; lastT = opt.from.lastT; if (opt.from.askLo) { askLo = opt.from.askLo; askHi = opt.from.askHi; ask = opt.from.ask; } epoch = opt.from.epoch; }
 
-    var cx = 0;
+    var cx = 0, slack = 0;   // slack: what a wide tile gives the arc and its figures beyond their least
     /* sizes: the tile's own, asked for only when the board has given it others */
     function size() {
       var t = opt.w ? null : root.parentNode && root.parentNode.parentNode, sc = t && t.parentNode ? parseFloat(t.parentNode.style.getPropertyValue('--bd-s')) || 1 : 1, k = opt.w ? opt.w + 'x' + opt.h : t ? t.style.width + t.style.height + sc : ''; if (k === keys.size && W) return false; keys.size = k;
@@ -376,7 +376,7 @@
         var at = function (e, q, z) { put(e, 'x', n1(q[0] ? R : P)); put(e, 'y', q[1]); put(e, 'font-size', z); put(e, 'text-anchor', q[0] ? 'end' : 'start'); };
         put(num, 'x', P); put(num, 'y', S.num[1]); put(unit, 'y', S.num[1]); put(unit, 'font-size', S.unit); at(rate, S.rate, small); at(word, S.word, small); put(line, 'stroke-width', S.line); put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', n1(H - S.low - S.top)); return true;
       }
-      cx = S === SIZE.side ? P + 37 : W / 2; put(num, 'x', n1(cx)); put(num, 'y', S.num[1]); put(unit, 'x', n1(cx)); put(unit, 'y', S.unit[1]); put(unit, 'font-size', Math.max(S.unit[0], least).toFixed(2)); [rate, word].forEach(function (e, i) { put(e, 'x', n1(i ? R : P)); put(e, 'y', S.row); put(e, 'font-size', small.toFixed(2)); put(e, 'text-anchor', i ? 'end' : 'start'); });
+      slack = S === SIZE.side ? Math.min(20, (W - S.w) * 0.4) : 0; cx = S === SIZE.side ? P + 37 + slack / 2 : W / 2; put(num, 'x', n1(cx)); put(num, 'y', S.num[1]); put(unit, 'x', n1(cx)); put(unit, 'y', S.unit[1]); put(unit, 'font-size', Math.max(S.unit[0], least).toFixed(2)); [rate, word].forEach(function (e, i) { put(e, 'x', n1(i ? R : P)); put(e, 'y', S.row); put(e, 'font-size', small.toFixed(2)); put(e, 'text-anchor', i ? 'end' : 'start'); });
       return true;
     }
     /* limits taken from a program that moves drift by a step to and fro: a new value counts when it is a full step away */
@@ -412,11 +412,10 @@
     var tint = '#fff';
     function drawDesk(o, Z, z, x, t, F, log, wall, I, f) {
       var Q = arcOn(o, Z, x, I), E = endsOf(o, f), R = W - S.p, side = S === SIZE.side; Q.cx = cx; Q.cy = S.arc[0]; Q.r = S.arc[1]; Q.w = S.arc[2]; Q.min = mu; arc.draw(Q);
-      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = Math.max(side ? 28 : 54, 0); put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? Math.min(side ? cx + 39 - hw : R - hw + 3, cx + d) : Math.max(S.p - 1 + hw, cx - d))); });
-      var x0 = side ? cx + 41 : S.p; trend.draw({ box: [x0, S.trend[0], R, S.trend[1]], t: t, sec: WIN, parts: t == null || x == null ? [] : (log ? memLog : mem).last(t, WIN), F: F, value: x, zone: z ? z.c + z.q : '', zones: Z, span: o.hi - o.lo, dir: Math.sign(log ? (I.startup_rate || 0) : shownRate), range: ask, past: [askLo, askHi],
+      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = side ? 28 + slack / 2 : 54; put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? Math.min(side ? cx + 39 + slack / 2 - hw : R - hw + 3, cx + d) : Math.max(S.p - 1 + hw, cx - d))); });
+      var x0 = side ? cx + 41 + slack / 2 : S.p; trend.draw({ box: [x0, S.trend[0], R, S.trend[1]], t: t, sec: WIN, parts: t == null || x == null ? [] : (log ? memLog : mem).last(t, WIN), F: F, value: x, zone: z ? z.c + z.q : '', zones: Z, span: o.hi - o.lo, dir: Math.sign(log ? (I.startup_rate || 0) : shownRate), range: ask, past: [askLo, askHi],
         color: num.getAttribute('fill'), fig: side ? 0 : least, show: function (v) { return log ? amps(Math.pow(10, v), 0) : show(v, f.d); }, log: log, zero: !log && f === FAM.pct, wall: wall, still: calm || opt.still });
     }
-    var slow = null;
 
     function update(p) {
       if (!p) return; var s = p.snap; if (!s) return;
@@ -442,14 +441,13 @@
       /* the figure and its unit: the unit gives way at once and comes back after ten seconds, so a digit that comes and goes does not throw it about */
 if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; num.setAttribute('fill', c); }
       var fig = x == null ? '—' : log ? amps(I.intermediate_range) : show(x, ph && f.d ? 1 : d);
-      /* A FIGURE IS RENEWED ONCE A SECOND AT MOST. NUREG-0700 Rev. 2, 1.4-3: "Changing alphanumeric values that the user must reliably read should not be updated more often than once per second". The first change
-       * after a quiet second is seen at once, and so is another zone; pointer, bar and line go on moving between two figures */
-      if (!slow || wall < slow.at || wall - slow.at >= 1 || slow.log !== log || slow.u !== f.u || (x == null) !== (slow.fig === '—') || slow.z !== (z && z.c + z.q)) { if (!slow || slow.fig !== fig || slow.u !== f.u) slow = { at: wall, fig: fig, u: f.u, log: log, z: z && z.c + z.q, sur: (p.drawn || I).startup_rate }; } else fig = slow.fig;
+      /* no hold of its own: the drawn reading (IN, pwr_board_wiring.js) already stands still at a steady plant. A second one here showed a trip up to 1 s late and stood over a pause, a Rewind and another plant (critic 2026-12-26);
+       * MEASURED without it: the same 0.33 changes a second at most at a steady plant */
 
       /* rate: at most every 2 s, of plant time and for the eye; comes at its threshold, goes at half of it */
       if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 2 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
       if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
-      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d ? { d: 1 } : f, ph, S === SIZE.side, aim) : '', rt = x == null ? '' : log ? (fin(slow.sur) ? (slow.sur < -0.05 ? '−' : '+') + Math.abs(slow.sur).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
+      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d ? { d: 1 } : f, ph, S === SIZE.side, aim) : '', sur = (p.drawn || I).startup_rate, rt = x == null ? '' : log ? (fin(sur) ? (sur < -0.05 ? '−' : '+') + Math.abs(sur).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.side ? ' %' : ' % power');   // the steps of a startup name this figure
       var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); if (!ph) {
         var tripped = I.rps_scrammed === true; if (tripped !== keys.tripped) { keys.tripped = tripped; course.back(); }

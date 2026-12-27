@@ -3797,6 +3797,7 @@
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
       warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: pend.step, at: Date.now() };
+      if (cklWent && warpNote && cklWent.step === pend.step && cklWent.why === cklCause(warpNote) && Date.now() - cklWent.at < 10000) cklWent.again = true;
       warpWhy = snap.rule ? null : speedSnapText(snap);   // the tab's "Back to 1×" names the same reason (syncWarpFrame)
       if (isRateSnap(snap)) {   // counted for #warpInfo's recurrence wording (syncWarpInfo)
         /* a new step, or the clock went BACK on the same one (a Rewind, a restarted leg): count afresh */
@@ -5592,8 +5593,8 @@
     /* the clock never changes under a held rod button, not even when the step is done, but for one case: at 1× it goes up to SLOW_MOST, after its warning, while SLOW is lit and the row waits. */
     /* MEASURED 2026-12-26 (owner: "stuck trying to do it in real time"): Startup Part 3 step 4 opens with ΔREF 6 °F low, WITHDRAW held at once kept the clock at 1×, and 2 minutes later it was still held */
     if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) {
-      var at = (s.metadata && s.metadata.time_acceleration) || 1;
-      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
+      var at = (s.metadata && s.metadata.time_acceleration) || 1, own = cklHand && cklHand.step === cklNoteStepKey(s) && cklHand.v === at;   // the player pressed 1× on this step: it stays theirs, under the held button and after it
+      return at <= 1 && !own && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
     }
     if (met) return 1;                                    // the wait is over — hand it back
     if (press) return 1;                                  // the action first, then the wait (S-1)
@@ -5613,6 +5614,14 @@
    * wait and the clock runs slower than that wait is meant to: after an alarm took it down (never put back by itself), with Auto warp off, after a pause. 0: nothing to offer. Not while the walkthrough is
    * about to raise it, the player chose this speed or "Stay at 1×", a message waits to be put right, or the reactor has tripped. Never above a speed the player pressed on this step. */
   var cklHand = null;   // { v, step }: the speed the player pressed last, while the clock still stands there
+  var cklWent = null;   // { step, why, at, again }: the last press of the button, and the cause it went up against
+  function cklCause(n) { return n ? n.reason + ' ' + String(n.detail || '').replace(/[\d.,]+/g, '#') : ''; }
+  function cklGoBack(v) {   // the walkthrough goes on pacing the step from here: this press is not an override
+    var a = latest && cklActiveStep(latest), own = !!a && v < cklStepSpeed(latest, a);
+    cklWent = { step: cklNoteStepKey(latest), why: cklCause(warpNote), at: Date.now() };
+    retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest) : null; cklAuto.key = null; cklHand = null;   // back to a speed of the player's own, below the step's: still theirs
+    cmd({ action: 'set_speed', value: v });
+  }
   function cklOffer(s) {
     var a = cklActiveStep(s), st = a && a.st, ck = a && a.ck, cur = (s && s.metadata && s.metadata.time_acceleration) || 1;
     if (!a || !RD.CklShort.is(st) || ck.acc_met || ck.awaiting_ack || warpAsk || warpStay || !service.running || cklRodsMoving(s)) return 0;
@@ -5620,6 +5629,9 @@
     var to = cklStepSpeed(s, a);
     if (cklHand && cklHand.step === cklNoteStepKey(s) && cklHand.v === cur) return 0;
     if (cklAuto.top > 1 && cklAuto.topStep === cklNoteStepKey(s)) to = Math.min(to, cklAuto.top);
+    /* not into the next drop for the same cause: a plant that swung fast twice on this step is offered 60× at most, and a cause that took the clock down again within 10 s of this button is not offered again */
+    if (rateDrops.step === cklNoteStepKey(s) && rateDrops.n >= 2) to = Math.min(to, 60);
+    if (cklWent && cklWent.again && cklWent.step === cklNoteStepKey(s)) return 0;
     return to > cur ? to : 0;
   }
   /* THE KEY — what "auto has already had its act" is scoped to. Named because TWO places need the
@@ -13227,11 +13239,7 @@
       // "← All walkthroughs" opens the list where it lives now, Main Menu -> Walkthroughs (#818);
       // the menu pauses the plant and the run stays live behind it.
       var goUp = e.target.closest('[data-ckl-warp]');
-      if (goUp) {   // the walkthrough goes on pacing the step from here: this press is not an override
-        var gv = +goUp.getAttribute('data-ckl-warp'), ga = latest && cklActiveStep(latest), own = !!ga && gv < cklStepSpeed(latest, ga);
-        retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest) : null; cklAuto.key = null; cklHand = null;   // back to a speed of the player's own, below the step's: still theirs
-        cmd({ action: 'set_speed', value: gv }); return;
-      }
+      if (goUp) { cklGoBack(+goUp.getAttribute('data-ckl-warp')); return; }
       if (e.target.closest('[data-ckl-list]')) { openMissionSelect('walkthroughs'); return; }
       /* the leg-caution block (#653 defect 1). Latching a BOOLEAN — not toggling a null — is the
        * point: once the player has said open or shut, the underway default stops deciding for
@@ -15574,14 +15582,14 @@
   var PHONE_NOTE = { scram: 'Now 1×: reactor trip', trip_limit: 'Now 1×: trip limit', failure: 'Now 1×: equipment failure', alarm: 'Now 1×: new alarm',
     transient: 'Now 60×: plant changing fast', warp_locked: '60× is the limit now', hold: 'Held at 1× for now' };
   function phoneClock() {
-    var run = !!service.running, rate = service.timeAcceleration || 1, t = '';
+    var run = !!service.running, rate = service.timeAcceleration || 1, t = '', up = run && latest ? cklOffer(latest) : 0;   // `up`: the walkthrough card's "Go back to 60×", for a phone whose card is closed
     if (!run) return { rate: 1, text: 'PAUSED', cls: ' pv-held' };   // Play always starts at 1×
-    if (warpNote && PHONE_NOTE[warpNote.reason] && (warpNote.reason === 'hold' || Date.now() - warpNote.at < 10000)) return { rate: rate, text: PHONE_NOTE[warpNote.reason], cls: ' pv-warn' };
+    if (warpNote && PHONE_NOTE[warpNote.reason] && (warpNote.reason === 'hold' || Date.now() - warpNote.at < 10000)) return { rate: rate, text: PHONE_NOTE[warpNote.reason], cls: ' pv-warn', up: up };
     if (rate > 1 && warpRun) {
       t = warpPlantTime(Math.max(0, service.simTime - warpRun.t0)) + ' of plant time';
       t = _shownReq === rate && _badgeRate < rate ? 'At ' + _badgeRate + '× · ' + t.replace(' of plant time', ' passed') : t.length < 22 ? t + ' passed' : t;
     } else if (warpEnd && !warpEnd.said) t = warpPlantTime(warpEnd.sec) + ' of plant time passed';
-    return { rate: rate, text: t, cls: '' };
+    return { rate: rate, text: t, cls: '', up: up };
   }
 
   function buildPlantDisplay() {
@@ -15722,7 +15730,7 @@
       RD.PhoneView.init({
         guided: phoneGuided,   // these keep the older layout for now
         isPwr: function () { return ui.plant === 'pwr' && activePwrBoard() === RD.PwrBoard; },   // the Simplified PWR has its own board
-        clock: phoneClock,
+        clock: phoneClock, goBack: cklGoBack,
         showGuide: function () { if (lessonOn()) return; selectTab('instructor'); $('instructorCard').scrollIntoView({ block: 'start' });
           if (!startHidden(latest) && startDef(latest)) $('instrLog').scrollTop = 0; },   // a list of steps is read from its top; selectTab goes to the newest line
         rebuild: function () { buildPlantDisplay(); if (latest) render(latest); },

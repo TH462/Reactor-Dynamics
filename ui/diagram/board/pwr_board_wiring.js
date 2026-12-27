@@ -361,7 +361,7 @@
     var r = spec.range;
     return (r && isFinite(r[1] - r[0])) ? (r[1] - r[0]) * 0.002 : 0;
   }
-  function _dampNew() { return { t: null, vals: {}, gap: {}, held: {}, wait: 0, snap: null, out: null }; }   // one shape for the live filter and readoutDeps' probe
+  function _dampNew() { return { t: null, epoch: null, vals: {}, gap: {}, held: {}, wait: 0, snap: null, out: null }; }   // one shape for the live filter and readoutDeps' probe
   var _damp = _dampNew();
   /* tile id -> its reading function, perturbed by readoutDeps like a VALUES formatter. Declared up here because
    * tile() is first called while the VALUES table builds, long before its own definition site runs. */
@@ -372,7 +372,8 @@
     var t = (s && s.metadata && s.metadata.sim_time != null) ? s.metadata.sim_time : null;
     // Rewind, reset or a fresh mount restarts the filters; a pause (no time advance) holds
     // them where they are rather than snapping back to the raw value.
-    var reseed = (t == null || _damp.t == null || t < _damp.t);
+    // So does another history at a LATER time (a loaded save, another starting condition).
+    var ep = (s && s.metadata && s.metadata.timeline_epoch) || 0, reseed = (t == null || _damp.t == null || t < _damp.t || ep !== _damp.epoch); _damp.epoch = ep;
     var dt = (!reseed && t != null && _damp.t != null) ? (t - _damp.t) : 0;
     var out = {}, k;
     for (k in raw) out[k] = raw[k];
