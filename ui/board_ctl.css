@@ -80,3 +80,5 @@
 @media (max-width: 1450px) { .app.pp-on .chart-ctl { gap: 2px; } .app.pp-on .chart-ctl button { padding-left: 5px; padding-right: 5px; } }
 /* the added readings are 11 px on the screen or more in every window that draws them all */
 .cc.pp:not(.pp-col) { --more: max(11.5px, calc(11.05px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-lab, .cc.pp .cc-tag.pp-more .cc-u, .cc.pp .pp-li .cc-lab, .cc.pp .pp-li .cc-u { font-size: var(--more) !important; }
+/* a narrow panel: the number box and STOP stand whole; the box needs no second name there */
+@container (max-width: 350px) { .pp-load .pp-tolab, .pp-aimrow:has([data-item="imrqp6avzkw"]) .pp-now > .cc-lab { display: none; } .pp-load .pp-say { margin-right: auto; } .cc.pp .pp-load .pp-aimrow { gap: 7px; } .cc.pp .cc-slot .pp-aimrow { gap: 5px; } }
