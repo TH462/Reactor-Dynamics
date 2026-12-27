@@ -1644,9 +1644,9 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 **What happened.** Main feed runs at 120 %, and the buttons under **Main feed** change nothing.
 >>>
 <<<
-**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1075 psi (7.41 MPa) instead of 1040 psi (7.17 MPa).
+**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1065 psi (7.34 MPa) instead of 1040 psi (7.17 MPa).
 ===
-**What you see.** The same trip as above, at 7 seconds. But the **Steam dump** stays shut, and steam pressure settles near 1075 psi (7.41 MPa) instead of 1040 psi (7.17 MPa).
+**What you see.** The same trip as above, at 7 seconds. But the **Steam dump** stays shut, and steam pressure settles near 1065 psi (7.34 MPa) instead of 1040 psi (7.17 MPa).
 >>>
 <<<
 **What to do.** Check that **ATMOS DUMP** is in **AUTO**. It opens and blows the steam outside. Watch the water supply, because this steam does not come back.
@@ -1659,9 +1659,9 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 **What to do.** You have about 5 minutes from the first alarm. Press **SCRAM** before the turbine trips. With a **SCRAM** at 5 minutes the relief valve did not open, and the steam dump to the condenser kept working. If you wait for the turbine, the dump is blocked. Then check that **Steam to air** is in **AUTO**.
 >>>
 <<<
-**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 555 °F (290.6 °C) on **ATMOS DUMP**.
+**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 554 °F (290 °C) on **ATMOS DUMP**.
 ===
-**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 555 °F (290.6 °C) on **Steam to air**.
+**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 554 °F (290 °C) on **Steam to air**.
 >>>
 <<<
 1. Check that **AUX FEED WATER** is feeding and **ATMOS DUMP** is in **AUTO**.
