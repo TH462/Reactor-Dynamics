@@ -15830,7 +15830,7 @@
     missionTipArmed = true;            // the NEXT close is the one that needs the pointer
   }
   /* THE NEW BOARD DID NOT LOAD. The published page has its scripts in one file (site/build_site.js, ui/board_new.js): one that throws, or a file that does not
-   * arrive, takes all of them, and the page then drew the old board without a word. So nothing starts, and the player is told what to do. ?board=classic needs none of them. */
+   * arrive, takes all of them, and the page then drew the old board without a word. So nothing starts, and the player is told what to do. The old board, which 1.12 ships, needs none of them. */
   function boardMissing() { return !(RD.BoardChoice && RD.BoardChoice.classic) && !(RD.BoardLayout && RD.BoardPhone && RD.BoardCards && RD.BoardPanels && RD.BoardGauges); }
   function sayBoardMissing() {
     var app = document.querySelector('.app'), d = document.createElement('div'); if (app) app.hidden = true; document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; });

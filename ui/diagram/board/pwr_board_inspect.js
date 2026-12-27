@@ -51,7 +51,7 @@
   var RUN = 'ch5_running';
   var TMI = 'ch7_three_mile_island';
 
-  // The drawing is the plant itself except with ?board=classic (pwr_board_wiring cutaway()): these lines go with it.
+  // On the new board (1.13) the drawing is the plant itself; on the one 1.12 ships it is not (pwr_board_wiring cutaway()): these lines go with it.
   /* the card board: every control is in the panel, a click on a valve in the diagram only opens its tab */
   var CARDS = !(RD.BoardChoice && RD.BoardChoice.classic), TABBED = 'A click on the valve in the diagram shows this button. It does not move the valve. ';
   var CUTAWAY = CARDS;

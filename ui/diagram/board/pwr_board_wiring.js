@@ -386,8 +386,8 @@
   }
   /* THE DRAWING IS A TRUE CUTAWAY OF THE PLANT (owner, 2026-12-25, RULINGS.md; amends #943): water levels, colors, steam, valve and
    * rotor positions and moving dashes are true_state. Every figure, word, lamp, tile, bar, alarm and key reads IN(s) and may be
-   * wrong (Hard Rule 1). ONE SWITCH: cutaway() is false only with ?board=classic (ui/board_choice.js), the 1.12.0-rc3 drawing
-   * kept for tests until the release.
+   * wrong (Hard Rule 1). ONE SWITCH: cutaway() is true only on the new board (ui/board_choice.js, 1.13); false gives the 1.12.0-rc3 drawing,
+   * which is the one 1.12 ships.
    *
    * DR(s) answers by the INSTRUMENT'S OWN NAME, so a drawing reads DR(s).pzr_level where a gauge reads IN(s).pzr_level. Each name
    * maps to the field its transmitter watches. A field that is absent (an old save, another plant) or not a finite number leaves the

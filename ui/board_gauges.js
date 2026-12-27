@@ -7,7 +7,7 @@
  * THE RULE OF THE ZONES: bright green best, dull green acceptable, yellow from where an alarm comes, red from where a trip comes. The alarms and trips are the running
  * plant's own tables, read with every snapshot (limits()); none is typed here. Two critical alarms that are no trip are red as well: RED below.
  *
- * It stands in for the Indicator Panel, with the same build / update / reset, only while the new board is on; with ?board=classic nothing here draws anything.
+ * It stands in for the Indicator Panel, with the same build / update / reset, only while the new board is on (ui/board_choice.js: ?board=new, for 1.13).
  * Bar, bands, number, word, marker and dot all come from ONE list of zones and ONE held zone, so they cannot say two things. */
 (function () {
   'use strict';
