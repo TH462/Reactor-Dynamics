@@ -46,8 +46,8 @@ exports.steps = async function (p, stuck) {
     if (stuck) delete log.scrollTop; s._broadcast(s.assembleSnapshot()); if (was) s.start(); await new Promise(function (r) { setTimeout(r, 150); }); return out;
   }, !!stuck);
 };
-/* The two together: whole with `room` px to spare, or, where the list is longer than the panel, no smaller than 11 px; at 1366 px wide either way every step in sight in its turn. */
-exports.whole = async function (p, room) { var f = await exports.fit(p), w = p.viewportSize().width; if (w >= 1440) { f.ok = f.ok && f.room >= (room || 0); return f; } var fits = f.ok;
+/* The two together: whole with `room` px to spare (on the default board at every size, as 1.12.0-rc3 asked), or, on the new board where the list is longer than the panel, no smaller than 11 px; at 1366 px wide either way every step in sight in its turn. */
+exports.whole = async function (p, room) { var f = await exports.fit(p), w = p.viewportSize().width, cards = await p.evaluate(function () { return !!(RD.BoardCards && RD.BoardCards.state().on); }); if (!cards || w >= 1440) { f.ok = f.ok && f.room >= (room || 0); return f; } var fits = f.ok;
   await exports.settled(p); var stuck = process.env.INJECT === 'no_scroll', off = await exports.steps(p, stuck); f.ok = (fits || f.px >= 11) && !off.length; f.note = f.h + ' px at ' + f.px + ' px type, ' + f.room + ' px room' + (fits ? '' : ': scrolls') + '; steps out of sight in their turn: ' + (off.join() || 'none'); return f; };
 
 /* WAIT FOR THE PICTURE, NOT FOR A TIME (2026-12-26: GitHub's slow runner measured verify_board_leaders 300 ms after a redraw that had not come). 10 s at most; the check that follows then says what is wrong.

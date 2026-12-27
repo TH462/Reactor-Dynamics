@@ -5,7 +5,7 @@
  * board, and Reset puts the button back. Modelled on verify_start_davis_besse.js; the plant side is
  * run_start_sbloca.js's. SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_sbloca.js */
 'use strict';
-var TABS = require('./card_tabs');   // the new board (2026-12-26): a list longer than the panel scrolls to its step; a control may stand on a shut tab
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
@@ -67,7 +67,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit(), own = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#viewArea .ckl-glow'), function (e) { return e.closest('[data-item]').getAttribute('data-item'); }).join(); });
     await p.hover('[data-sl-row="8"]'); var one = await lit();   // the accumulators row: one label
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at the accumulators row lights them, leaving brings back the RCP OFF key the current step is worked on (owner 2026-12-23)', one === 1 && own === 'imrsjy59pnu' && off === 1, one + ',' + off + ' (current ' + base + ' ' + own + ')');
+    ck(T + 'pointing at the accumulators row lights them, leaving brings back the RCP card the current step is worked on (owner 2026-12-23)', one === 1 && own === 'imrsjyqoq6t' && off === 1, one + ',' + off + ' (current ' + base + ' ' + own + ')');
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the break reads active on the Inject Failure tab', act === 'fail-large_loca', act);
