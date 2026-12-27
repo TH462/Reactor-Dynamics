@@ -279,7 +279,7 @@
     info = info || {};
     var w = ACTS[a] ? ACTS[a](c, info.units || UNITS) : null;
     var ev = this.push(t, 'cmd_' + a, tier, CMD_REF[a] || null, 'operator',
-                       w ? { action: a, control: w[0], set: w[1] } : { action: a });
+                       w ? { action: a, control: RD.BoardWords ? RD.BoardWords.act(w[0]) : w[0], set: w[1] } : { action: a });
     // The newest checkpoint standing when this landed — see rewind().
     ev.seq = info.seq;
     // `act` is what actions() groups on. rod_stop is not a mark; it ends the one rod_start opened.
