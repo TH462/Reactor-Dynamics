@@ -278,10 +278,10 @@
   /* today's board with its parts and pipes at this arrangement's places; every control tile stays in it, to be moved into the cards */
   function arranged() {
     var D = window.RD_PWR_BOARD_DOC, d = drv(), have = {}, put = {}, cp = function (o) { return JSON.parse(JSON.stringify(o)); }; if (d.docPatches) d.docPatches(D);
-    D.items.forEach(function (i) { have[i.id] = 1; }); (d.extraItems() || []).forEach(function (i) { if (!have[i.id]) D.items.push(i); });
+    D.items.forEach(function (i) { have[i.id] = 1; }); var like = (RD.BoardSystems || {}).LIKE || {}, SYS = LAY.o.where === 'systems', by0 = {}; if (SYS) RD.BoardSystems.hook(d, function () { return on && !!el && LAY && LAY.o.where === 'systems'; }); (d.extraItems() || []).forEach(function (i) { if (!have[i.id]) D.items.push(i); });
     LAY.items.forEach(function (q) { put[q[0]] = q[1]; });
-    var gone = {}, items = D.items.filter(function (i) { if (i.kind === 'component' && !put[i.id] && !/Indicator/.test(i.comp)) gone[i.id] = 1; return !gone[i.id]; }).map(function (i) { return Object.assign(cp(i), put[i.id]); });
-    return { grid: D.grid, items: items, pipes: LAY.pipes.map(function (q) { var o = cp(D.pipes.filter(function (z) { return z.id === q[0]; })[0]); o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; o.flowDir = q[6]; return o; }) };
+    var gone = {}, items = D.items.filter(function (i) { if (i.kind === 'component' && !put[i.id] && !/Indicator/.test(i.comp)) gone[i.id] = 1; return !gone[i.id]; }).map(function (i) { return Object.assign(cp(i), put[i.id]); }); if (SYS) { D.items.forEach(function (i) { by0[i.id] = i; }); LAY.items.forEach(function (q) { if (!by0[q[0]]) items.push(Object.assign(like[q[0]] ? cp(by0[like[q[0]]]) : {}, { id: q[0], clickable: false }, q[1])); }); }
+    return { grid: D.grid, items: items, pipes: LAY.pipes.map(function (q) { var o = cp(D.pipes.filter(function (z) { return z.id === (SYS && like[q[0]] || q[0]); })[0]); o.id = q[0]; o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; o.flowDir = q[6]; return o; }) };
   }
 
   /* ---- one source for every copy of a reading: what the board's own tile shows ---- */
@@ -300,6 +300,9 @@
     if (id === '=tref') return { n: F.tref == null ? '\u2014' : (si() ? F.tref : F.tref * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     /* states that only a key of the panel said (owner, 2026-12-27: "A player should be able to understand the plant without looking at the control panel.") */
     if (MODE[id]) return lit(id); if (id === '=turb') return { n: F.turbine_tripped === true ? 'TRIPPED' : 'LATCHED', u: '', c: F.turbine_tripped === true ? '#ffd166' : '', odd: F.turbine_tripped === true };
+    if (id.slice(0, 3) === '=w:' && RD.BoardSystems) { var ws = RD.BoardSystems.word(id.slice(3), s); return ws ? { n: ws.n, u: '', c: ws.c, odd: ws.odd } : src({ injection: 'ims3w61jjbi', charging: '=m:chg', letdown: 'bdLetdownStatus', boron: 'ims3wy5oym4' }[id.slice(3)], s); }
+    if (id === '=cool') { var hx = (s.control_state || {}).rhr_hx_fraction; return { n: hx == null ? '\u2014' : Math.round(hx * 100) + '', u: '%', c: '' }; }
+    if (id === '=rhr' && LAY.o.where === 'systems') { var wr = RD.BoardSystems.word('cooldown', s); return { n: wr.n, u: '', c: wr.c, odd: wr.odd }; }
     if (id === '=rhr') return { n: F.rhr_valve_open ? F.rhr_running === true ? 'RUNNING' : 'ALIGNED' : 'ISOLATED', u: '', c: '', odd: !!F.rhr_valve_open };
     if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
@@ -348,7 +351,9 @@
     by = {}; homeOf = {}; doc.items.forEach(function (i) { by[i.id] = i; if (i.kind === 'component') keep[i.id] = 1; });
     el = { stage: stage, col: pp() ? PP.col() : null, tabs: {}, bodies: {}, lend: [], copies: [], said: [], tags: {}, tiles: {}, hue: {}, near: null };
     Object.keys(LAY.flip).forEach(function (i) { tile(i).classList.add('cc-flip'); });
-    [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
+    var sys = LAY.o.where === 'systems';
+    if (sys) { [['pvAcidTank', 'Boric acid', 0, small ? 7 : 11, 54], ['imrmsjta95r', small ? 'Volume' : 'Volume tank', 16, 18, 84], ['pvEdgeSi', small ? 'Injection' : 'Injection water', small ? -92 : -104, small ? -24 : -26, small ? 88 : 100], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? -71 : -58, small ? -81 : -80, small ? 66 : 50], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (a[1] === 'Boric acid' || a[1] === 'Makeup water') t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
+    else [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     wide = false; GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
       [].forEach.call(t.querySelectorAll('div, span'), function (e) { var min = small ? 19.9 : 13, f = parseFloat(e.style.fontSize); if (f && f < min) e.style.fontSize = min + 'px'; if (!e.children.length && /^[A-Z][A-Z .]{8,}$/.test(e.textContent)) { e.textContent = W; e.classList.add('cc-gname'); e.parentNode.classList.add('cc-ghead'); } });
@@ -653,6 +658,7 @@
     el.going.forEach(function (e) { put(e, t); });
   }
   function tick(s) {
+    if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); });
     if (!on || !el || !s) return; slots(s); going(s);
     building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */

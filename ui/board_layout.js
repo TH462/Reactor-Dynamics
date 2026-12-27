@@ -15,24 +15,25 @@
   var BODY = { pressurizer: ['primary', 108, 231, 21, 95, 59, 217], porv: ['primary', 30, 65, -12, 22, 52, 28], imrsi2svtgn: ['primary', 50, 35, 0, 0, 50, 34], bdSafetyValve: ['primary', 18, 40, 0, 4, 18, 36], imrppb3kuav: ['primary', 40, 40, 3, 2, 34, 36], imrobpq4a70: ['primary', 80, 52, 2, 2, 78, 48],
     imrpp99kx2y: ['secondary', 56, 56, 1, 9, 54, 45], imsgu6qi776: ['secondary', 40, 36, 9, 2, 28, 34], imrprmm4u5q: ['secondary', 56, 56, 8, 2, 48, 52], imrpp2g2m8k: ['secondary', 40, 40, 4, 2, 32, 36], ims2k81zwi8: ['secondary', 92, 54, 2, 6, 86, 44], imrobph7xrq: ['secondary', 60, 60, 6, 4, 50, 52], imrqvzbd9hd: ['secondary', 60, 60, 4, 4, 52, 52], imrqrnclhn: ['secondary', 138, 87, 60, 8, 62, 48],
     imrr45syy4v: ['turbine', 56, 56, 4, 3, 48, 48], turbineGenerator: ['turbine', 165, 90, 7, 2, 158, 66], condenser: ['turbine', 168, 107, 8, 9, 152, 90], coolingTower: ['turbine', 90, 145, 5, 30, 76, 100],
-    imrppx5n1ay: ['inventory', 60, 69, 12, 0, 44, 67], imrppxt2aqd: ['inventory', 40, 40, 3, 2, 34, 36], ims3vqox0fc: ['inventory', 90, 0, 0, 0, 90, 0], imrobnzlha1: ['inventory', 40, 44, 2, 4, 36, 36], imrqp87ueqb: ['inventory', 40, 44, 2, 4, 36, 36], imrmsjta95r: ['inventory', 0, 0, 0, 0, 0, 0] };
+    imrppx5n1ay: ['inventory', 60, 69, 12, 0, 44, 67], imrppxt2aqd: ['inventory', 40, 40, 3, 2, 34, 36], ims3vqox0fc: ['inventory', 90, 0, 0, 0, 90, 0], imrobnzlha1: ['inventory', 40, 44, 2, 4, 36, 36], imrqp87ueqb: ['inventory', 40, 44, 2, 4, 36, 36], imrmsjta95r: ['inventory', 0, 0, 0, 0, 0, 0],
+    pvRhrPump: ['inventory', 40, 44, 2, 4, 36, 36], pvCooler: ['inventory', 0, 0, 0, 0, 0, 0], pvRhrValve: ['inventory', 40, 40, 3, 2, 34, 36], pvAcidTank: ['inventory', 0, 0, 0, 0, 0, 0] };
   var RV = [50, 44, 127, 44, 133, 88, 155, 111, 166, 123, 166, 321, 130, 348, 90, 353, 50, 348, 21, 321, 21, 123, 25, 111, 45, 88], BOWL = [34, 261, 139, 261, 135, 290, 112, 313, 86, 318, 60, 313, 38, 290], SHELL = [26, 57, 45, 30, 86, 6, 126, 30, 145, 57, 145, 181, 139, 200, 139, 252, 33, 252, 33, 200, 26, 181];
   var WHOSE = {}; 'pms2ktktnan pms2ktjq4ma pms2kovvgnh pms2kozvu94 pms2kp1148p pms3yu50gqp pmColdSpray pms3yu3x86i pms3x37ze9p pms2kupl3b2 pms3ytzwwqw pms3tcop5ni pms3tda86bw pms3tdwi5n9 pmSafetyDisch'.split(' ').forEach(function (i) { WHOSE[i] = 'primary'; });
   'pmsgu7y5cn4 pmsgu7yzs7q pmsgu7mar1c pmsgu156z57 pmsgu16h63l pmrr0u9nib3 pms31qjbqhy pms31qm4iqh pms31ro0qi0 pms3kx59u4x pmrr0uryodr pmrr0ustj2z pms2ihy5skm'.split(' ').forEach(function (i) { WHOSE[i] = 'secondary'; });
   'pmrr499yfkb pmrr14xbt2h pms3l83etan pms3l89l83h'.split(' ').forEach(function (i) { WHOSE[i] = 'turbine'; });
-  'pms3x3czo4r pms3l053p3x pms3x1rbkod pms3ytv6lm2 pms3l178g39 pms3x29yoq0 pms3x28fhhm pms3xe4ia7n pms3l18h7og'.split(' ').forEach(function (i) { WHOSE[i] = 'inventory'; });
+  'pms3x3czo4r pms3l053p3x pms3x1rbkod pms3ytv6lm2 pms3l178g39 pms3x29yoq0 pms3x28fhhm pms3xe4ia7n pms3l18h7og pvRhr pvRhrBack pvSiOut pvMake pvAcid'.split(' ').forEach(function (i) { WHOSE[i] = 'inventory'; });
 
   function side(L, id, x, y, w, h, ports, flip) {   // a tank whose pipes leave on its side (flip: on its left)
     var p = {}; ports.forEach(function (q) { p['~' + q[0]] = [flip ? x : x + w, y + q[1]]; });
     L.put(id, x, y, w, h, p, { bare: true, title: '', ports: ports.map(function (q) { return { id: q[0], edge: 'right', off: q[1], size: 'small', out: true, phase: 'water', temp: 60 }; }) }); if (flip) L.flip[id] = 1;
   }
   /* The valves on the pressurizer. way 1: they stand to its right, -1: to its left, over the reactor. */
-  function relief(L, P, hot, way) {
+  function relief(L, P, hot, way, low) {
     var X = function (d) { return P + way * d; }, f = way < 0; if (f) L.flip.porv = L.flip[SAFE] = L.flip[TANK] = 1;
     /* The spray comes in from the left either way (owner, 2026-12-25: "If you moved spray to the left of the pzr you could move the SG an other components to the left a little"), so the
      * vessel is not mirrored: only its two relief necks change places (reliefDx below 0: the relief line's on the right, under its block valve). */
     var v = L.art('pressurizer', P - 50.2, hot - 342, 1, { reliefDx: way * 30.5 }); v.p['pressure-tap'][0] = X(-15); v.p.surge[1] = hot - 25; v.p.safety[0] = X(15);
-    L.valve(BLOCK, X(-15), hot - 286, 40, 'v'); L.art('porv', f ? P - 90 : P + 60, hot - 354, 1, null, f); L.art(SAFE, f ? P - 22 : P + 4, hot - 297, 1, null, f);
+    L.valve(BLOCK, X(-15), hot - 286, 40, 'v'); L.art('porv', f ? P - 90 : P + 60, hot - 354 + low, 1, null, f); L.art(SAFE, f ? P - 22 : P + 4, hot - 297, 1, null, f);
     L.art(TANK, f ? P - 98 : P + 48, hot - 289, 1, { title: '', portOff: 9, safetyPortY: 23 }, f).p.safety[1] += 14;   // over the spray line
     L.pipe('pms3tcop5ni', 'porv/in', BLOCK + '/a', 'water', 'small', 'h'); L.pipe('pms3tda86bw', BLOCK + '/b', 'pressurizer/pressure-tap', 'steam', 'small');
     L.pipe('pms3tdwi5n9', 'porv/out', TANK + '/in', 'water', 'small'); L.pipe('pmSafetyDisch', SAFE + '/out', TANK + '/safety', 'steam', 'small');
@@ -40,10 +41,11 @@
   /* The loop. P, SG: the pressurizer's middle and the steam generator's left edge. t: where the branches join the cold leg. */
   function loop(L, o) {
     var hot = o.hot, cold = hot + 40, out = o.sg + 111, p = out - (o.pump || 101), t = o.t;
-    L.art('reactorVessel', o.rx, hot - 161); L.art('steamGenerator', o.sg, hot - 290, 1, { readingPlate: L.small ? [137.3, 82.7, 151.9, 77.6] : [165.4, 82.7, 123.8, 71] }); relief(L, o.P, hot, o.way);
+    L.art('reactorVessel', o.rx, hot - 161); L.art('steamGenerator', o.sg, hot - 290, 1, { readingPlate: L.small ? [137.3, 82.7, 151.9, 77.6] : [165.4, 82.7, 123.8, 71] }); relief(L, o.P, hot, o.way, o.porvDown || 0);
     L.tee(T_SURGE, o.P, hot, 'up'); L.pump(RCP, p, cold + 15, 'large', 0, 180, true); L.tee(T_LET, out - (o.let || 31), cold + 15, 'down');
+    if (t.rhr) L.thin('pvRhrTee', t.rhr, hot, 'down');
     L.thin(T_ACC, t.acc, cold, 'down'); L.thin(T_SI, t.si, cold, 'down'); L.thin(T_CHG, t.chg, cold, 'down'); L.thin(T_SPRAY, t.spray, cold, 'up');
-    L.pipe('pms2kupl3b2', T_SURGE + '/c', 'pressurizer/surge', 'water', 'medium'); L.pipe('pms2ktktnan', T_SURGE + '/a', 'reactorVessel/hot-out', 'water', 'large'); L.pipe('pms2ktjq4ma', 'steamGenerator/hot-in', T_SURGE + '/b', 'water', 'large');
+    L.pipe('pms2kupl3b2', T_SURGE + '/c', 'pressurizer/surge', 'water', 'medium'); L.pipe('pms2ktktnan', T_SURGE + '/a', 'reactorVessel/hot-out', 'water', 'large'); if (t.rhr) L.pipe('pms2ktjq4ma', 'steamGenerator/hot-in', 'pvRhrTee/b', 'water', 'large'); L.pipe('pms2ktjq4ma', t.rhr ? 'pvRhrTee/a' : 'steamGenerator/hot-in', T_SURGE + '/b', 'water', 'large');
     L.pipe('pms2kovvgnh', 'steamGenerator/cold-out', T_LET + '/b', 'water', 'large', 'v'); L.pipe('pms2kozvu94', T_LET + '/a', RCP + '/suction', 'water', 'large');
     /* the cold leg from the pump to the vessel: its four branches */
     var row = [[T_ACC, t.acc], [T_SI, t.si], [T_CHG, t.chg], [T_SPRAY, t.spray]].sort(function (a, b) { return a[1] - b[1]; }), ids = ['pms3yu50gqp', 'pms3x37ze9p', 'pms3yu3x86i', 'pmColdSpray', 'pms2kp1148p'];
@@ -60,6 +62,28 @@
     L.pipe('pms3l178g39', CHG + '/discharge', T_CHG + '/c', 'water', 'small', 'h'); L.pipe('pms3ytv6lm2', SI + '/discharge', T_SI + '/c', 'water', 'small', 'h'); L.pipe('pms3x29yoq0', T_MIX + '/a', CHG + '/suction', 'water', 'small');
     L.pipe('pms3x1rbkod', RWST + '/~ptms3x17rrim', SI + '/suction', 'water', 'small'); L.pipe('pms3xe4ia7n', RWST + '/~ptms3x1d13ra', T_MIX + '/c', 'water', 'small', 'h');
     L.pipe('pms3x28fhhm', VCT + '/~ptmrqtdq8ikl', T_MIX + '/b', 'water', 'small', 'v'); L.pipe('pms3l18h7og', VCT + '/~ptmrqtds2bn9', T_LET + '/c', 'water', 'small', 'v', [y]);
+  }
+  /* THE STRIP UNDER THE LOOP WITH EVERY SYSTEM THAT WORKS THERE (owner, 2026-12-27, points 56 to 64): the cooldown system in the cut corner of the containment, emergency injection from the bottom edge, boric acid and makeup water
+   * into the charging pump's suction. Lines from the top: letdown, charging, injection with the cooldown system's return, the cooldown system's suction; each crosses the wall once, level. What runs is ui/board_systems.js. */
+  function systems(L, o) {
+    var x = o.inv, S = o.strip, y = S.let, c = S.chg, i = S.inj, r = S.rhr, P = RD.BoardSystems.PICKS, B = 803, back = P.returnByInjection, own = !P.injectionTankOff;
+    function thing(id, comp, x0, y0, w, h, p, more) { L.put(id, x0, y0, w, h, p, Object.assign({ kind: 'component', comp: comp, isNew: true }, more)); }
+    function edge(id, at) { thing(id, 'Diagram Edge', at - 4, B, 8, 4, { a: [at, B] }); }
+    /* letdown, charging, volume tank */
+    L.pump(CHG, x, c + 12, 'small', 0, 180, true); L.vct(S.vct, c + 24, 118, 65); L.thin(T_MIX, S.make, c + 12, 'down');
+    L.pipe('pms3l178g39', CHG + '/discharge', T_CHG + '/c', 'water', 'small', 'h'); L.pipe('pms3x29yoq0', T_MIX + '/a', CHG + '/suction', 'water', 'small'); L.pipe('pms3x28fhhm', VCT + '/~ptmrqtdq8ikl', T_MIX + '/b', 'water', 'small', 'v'); L.pipe('pms3l18h7og', VCT + '/~ptmrqtds2bn9', T_LET + '/c', 'water', 'small', 'v', [y]);
+    /* makeup water from below, boric acid joins it */
+    L.stand('pvAcidTee', S.make, S.acid + 29); edge('pvEdgeMake', S.make); thing('pvAcidTank', 'Boric Acid Tank', S.make - 66, S.acid, 54, 45, { a: [S.make - 12, S.acid + 29] }, { portY: 29 });
+    L.pipe('pvMake', 'pvEdgeMake/a', 'pvAcidTee/b', 'water', 'small'); L.pipe('pvMake', 'pvAcidTee/a', T_MIX + '/c', 'water', 'small'); L.pipe('pvAcid', 'pvAcidTank/a', 'pvAcidTee/c', 'water', 'small');
+    /* emergency injection */
+    L.pump(SI, S.si, i + 12, 'small', 0, 180, true);
+    if (own) { side(L, RWST, S.si + 34, i + 4, 54, 50, [['ptms3x17rrim', 8], ['ptms3x1d13ra', 20]], true); L.items[L.items.length - 1][1].sides = true; L.pipe('pms3x1rbkod', RWST + '/~ptms3x17rrim', SI + '/suction', 'water', 'small'); }
+    else { edge('pvEdgeSi', S.si + 34); L.pipe('pms3x1rbkod', 'pvEdgeSi/a', SI + '/suction', 'water', 'small', 'v'); }
+    /* the cooldown system: hot leg, valve inside the building, pump, cooler, cold leg */
+    L.valve('pvRhrValve', o.t.rhr, o.hot + 90, 34, 'v'); L.pump('pvRhrPump', S.pump, r, 'small', 180, 0); var q = L.at.pvRhrPump.p.discharge; thing('pvCooler', 'Cooldown Cooler Lying', q[0] + 12, q[1] - S.high / 2, 56, S.high, { b: [q[0] + 12, q[1]], a: [q[0] + 68, q[1]] });
+    L.pipe('pvRhr', 'pvRhrTee/c', 'pvRhrValve/a', 'water', 'small'); L.pipe('pvRhr', 'pvRhrValve/b', 'pvRhrPump/suction', 'water', 'small', 'v'); L.pipe('pvRhr', 'pvRhrPump/discharge', 'pvCooler/b', 'water', 'small');
+    if (back) { L.thin('pvRhrRet', q[0] + 84, i, 'down'); L.pipe('pvRhrBack', 'pvCooler/a', 'pvRhrRet/c', 'water', 'small', 'h'); L.pipe('pvSiOut', SI + '/discharge', 'pvRhrRet/b', 'water', 'small', 'h'); L.pipe('pms3ytv6lm2', 'pvRhrRet/a', T_SI + '/c', 'water', 'small', 'h'); }
+    else { L.thin('pvRhrRet', o.t.rhr - 20, o.hot + 40, 'down'); L.pipe('pvRhrBack', 'pvCooler/a', 'pvRhrRet/c', 'water', 'small', 'h', [q[0] + 84, c + 25]); L.pipe('pms3ytv6lm2', SI + '/discharge', T_SI + '/c', 'water', 'small', 'h'); }
   }
   /* The same under the loop, each pump under the place its water enters. */
   function under(L, o) {
@@ -90,7 +114,7 @@
   }
   /* One round-topped building with a flat floor. */
   /* cut: [x, y], a rectangle out of the bottom right corner, for what stands outside (owner, 2026-12-27: "You could probably cut a rectangle into the bottom right corner of the containment to better fit some of the equipment that's outside the containment.") */
-  function dome(x0, x1, top, floor, rise, k, cut) { k = k || 0.6; var m = (x0 + x1) / 2, a = (x1 - x0) / 2, s = top + rise; return ['M', x0 + 14, floor, 'Q', x0, floor, x0, floor - 14, 'V', s, 'C', x0, s - rise * k, m - a * k, top, m, top, 'C', m + a * k, top, x1, s - rise * k, x1, s].concat(cut ? ['V', cut[1] - 10, 'Q', x1, cut[1], x1 - 10, cut[1], 'H', cut[0] + 10, 'Q', cut[0], cut[1], cut[0], cut[1] + 10, 'V', floor - 14, 'Q', cut[0], floor, cut[0] - 14, floor, 'Z'] : ['V', floor - 14, 'Q', x1, floor, x1 - 14, floor, 'Z']); }
+  function dome(x0, x1, top, floor, rise, k, cut) { k = k || 0.6; var m = (x0 + x1) / 2, a = (x1 - x0) / 2, s = top + rise; return ['M', x0 + 14, floor, 'Q', x0, floor, x0, floor - 14, 'V', s, 'C', x0, s - rise * k, m - a * k, top, m, top, 'C', m + a * k, top, x1, s - rise * k, x1, s].concat(cut ? ['V', cut[1] - 7, 'Q', x1, cut[1], x1 - 7, cut[1], 'H', cut[0] + 7, 'Q', cut[0], cut[1], cut[0], cut[1] + 7, 'V', floor - 10, 'Q', cut[0], floor, cut[0] - 10, floor, 'Z'] : ['V', floor - 14, 'Q', x1, floor, x1 - 14, floor, 'Z']); }
 
   /* The readings of arrangement a, put by hand, the tool only checks them: x, y of the text (r: its right edge), how (1 one line, k the short name), the line to
    * what is measured. The row between the charging and the injection line, and the strip under it, hold what the loop's lower half needs. */
@@ -137,26 +161,27 @@
    * indications in the space above the reactor."). From ui/diagram/board/pwr_board_data.js, moved by -4, +45: reactor 535 -> 531, pressurizer 795 -> 791, steam generator 960 -> 956, pump 930 -> 926, relief valve 905 -> 901, block valve 810 -> 806,
    * and the relief valves on the right of the pressurizer. Everything right of the loop goes W on; the building's own readings stand at its fans and its spray header, under the roof. ?loop=was: the arrangement before, for the comparison only */
   var W = 70, K = SETS.desk;
-  SETS.wide = set(K, { cold: 'pms3yu3x86i', /* the cold leg break: here the stretch right of the reading Cold leg, whose box would hide it */ way: 1, P: 841, sg: 956, let: 31, t: { acc: 716, spray: 787, si: 850, chg: 870 }, inv: K.inv + W, hx: K.hx + W, ax: K.ax + W, feedX: K.feedX + W, exh: K.exh + W, feed: K.feed + W, x1: K.x1 + W, right: K.right + W, /* a high round roof: it passes under the switch in the corner and over everything inside, and the valves to air stand outside it */ wall: [526, 1131, 202, 190, 0.74], notch: [905, 728], ring: [748, 246, 46], /* the fans in a row over the spray header (owner, 2026-12-27) */ fans: [[712, 227], [736, 227], [760, 227], [784, 227]] });
+  SETS.wide = set(K, { cold: 'pms3yu3x86i', /* the cold leg break: here the stretch right of the reading Cold leg, whose box would hide it */ where: 'systems', strip: { let: 659, chg: 701, inj: 748, rhr: 778, high: 22, pump: 938, si: 1333, make: 1452, acid: 750, vct: 1466 }, way: 1, P: 841, sg: 956, let: 31, t: { acc: 716, spray: 787, si: 886, chg: 906, rhr: 866 }, inv: K.inv + W + 55, hx: K.hx + W, ax: K.ax + W, feedX: K.feedX + W, exh: K.exh + W, feed: K.feed + W, x1: K.x1 + W, right: K.right + W, /* a high round roof: it passes under the switch in the corner and over everything inside, and the valves to air stand outside it */ porvDown: 6, wall: [526, 1131, 200, 192, 0.78], notch: [905, 713], ring: [748, 243.6, 46], /* the fans in a row over the spray header (owner, 2026-12-27) */ fans: [[712, 227], [736, 227], [760, 227], [784, 227]] });
   var LOOP = {   // the readings of the loop, by hand: x, y, how, line. Those right of the loop go W with their machines
-    imrr4fnxhlc: [710, 525, '', [[737, 565], [737, 578]]], imrr4g29a7c: [745, 643, '', [[772, 635], [772, 626]]], imsgteavgid: [886, 668, '1', [[966, 659], [966, 648]]], imsgt6qmdgx: [886, 366, '', [[883, 371], [846, 371], [846, 352]]],
-    ims5gq44zgr: [886, 406, '', [[883, 431], [852, 431]]], ims5gprvl7n: [886, 452, '', [[883, 477], [852, 477]]], bdPrtPress: [956.5, 248.5, '', [[961, 284], [961, 302], [920, 302]]], imrsgch20pv: [898, 222.5, '1k', null], ims2jf7fv7m: [803, 214, '', [[864, 240], [878, 240], [878, 252], [889, 252]]],
-    bdSafetyStatus: [881, 328, '', [[880, 326], [880, 314]]], imrppyp0wfo: [786, 754, '1', [[783, 762.5], [763, 762.5]]], imrpq0n2ujv: [786, 773, '1', [[783, 781.5], [761, 781.5]]], imsgti1p0rm: [886, 703, '1', [[930, 701], [930, 694]]], ims3w1cb6jc: [886, 725, '1', [[930, 744], [930, 747]]], ims3w1lj7n6: [1121, 704, 'r', [[1112, 736], [1112, 747]]], bdCtmtPress: [813, 254.5, '1r', null], imrpk4pjcpd: 0, imro6qutiht: 0
-  }, HALL_S = { bdAdvPct: [-3, 1], '=imrpp99kx2y': [4, 0], imrmsu1bl4r: [-8, 4], imrqrouhrdr: [0, 1.5], imrppej8ulo: [2, -1], ims3xp168iy: [0, 4], bdTurbRpm: [0, -2] },   // the same where the type is larger
-  HALL = { bdAdvPct: [-12, -2, '', 0, 1], '=imrpp99kx2y': [27.5, -1.5, null, 10.5], imrmsu1bl4r: [-17, 2, null, 0, 1], ims3wm0d0bu: [6, 0, null, 6], bdTurbRpm: [4, 0], imrmstovyli: [-30, 0], imrsgkz4lq0: [9, 0, null, 3] }, LOOP_S = { ims2jf7fv7m: [803, 209, '', null], imrsgch20pv: [898, 221, '1', null], bdPrtPress: [951, 247, '', null], imsgt6qmdgx: [886, 369, '', null], ims5gq44zgr: [886, 409.5, '', null], bdCtmtPress: [686, 258, '', null], imsgteavgid: [886, 670, '1', [[966, 661], [966, 648]]], imrr4fnxhlc: [704, 494, '', [[737, 535], [737, 578]]], imrr4g29a7c: [742, 643, '', [[772, 635], [772, 626]]] };
+    imrr4fnxhlc: [710, 525, '', [[737, 565], [737, 578]]], imrr4g29a7c: [745, 643, '', [[772, 635], [772, 626]]], imsgteavgid: [920, 670.5, '1', [[966, 661], [966, 648]]], imsgt6qmdgx: [886, 366, '', [[883, 371], [846, 371], [846, 352]]],
+    ims5gq44zgr: [886, 406, '', [[883, 431], [852, 431]]], ims5gprvl7n: [886, 452, '', [[883, 477], [852, 477]]], bdPrtPress: [960, 251, '', [[963, 287], [961, 302], [920, 302]]], imrsgch20pv: [907, 213.6, '', [[951.5, 233], [951.5, 287], [898, 287]]], ims2jf7fv7m: [803, 214, '', [[864, 240], [878, 240], [878, 258], [889, 258]]],
+    bdSafetyStatus: [881, 328, '', [[880, 326], [880, 314]]], imrppyp0wfo: [778, 717, '', [[775, 742], [761, 742]]], imrpq0n2ujv: [778, 756, '', [[775, 775], [761, 775]]], imsgti1p0rm: [1138, 670, '1', [[1160, 689], [1160, 700]]], ims3w1cb6jc: [914, 719.5, '1', [[930, 740], [930, 747]]], ims3w1lj7n6: [1113, 719.5, '1', [[1127, 738], [1127, 747]]], bdSealInjection: [1285, 722, '1k', [[1282, 728], [1268, 722]]], ims2jva1ff5: [1314, 670.5, '1', [[1318, 668], [1318, 660]]], bdCtmtPress: [813.6, 253.2, '1r', null], imrpk4pjcpd: 0, imro6qutiht: 0
+  }, HALL_S = { imsgti0gnpf: [0, -13], bdAdvPct: [-19.5, 0.6], '=imrpp99kx2y': [4, 0], imrmsu1bl4r: [-8, 4], imrqrouhrdr: [0, 1.5], imrppej8ulo: [2, 1], ims3xp168iy: [0, 6], bdTurbRpm: [0, -2.5] },   // the same where the type is larger
+  HALL = { imsgti0gnpf: [0, -4], bdAdvPct: [-16, -2, '', 0, 1], '=imrpp99kx2y': [27.5, -1.5, null, 10.5], imrmsu1bl4r: [-17, 2, null, 0, 1], ims3wm0d0bu: [6, 0, null, 6], bdTurbRpm: [4, 0], imrmstovyli: [-30, 0], imrsgkz4lq0: [9, 0, null, 3] }, LOOP_S = { ims2jf7fv7m: [803, 209, '', null], imrsgch20pv: [890, 224, '1', null], bdPrtPress: [951, 247, '', null], imsgt6qmdgx: [886, 369, '', null], ims5gq44zgr: [886, 409.5, '', null], bdCtmtPress: [683, 258, '', null], imsgteavgid: [920, 669, '1', [[966, 661], [966, 648]]], ims3w1lj7n6: [1075, 776, '1', [[1070, 786], [1060, 786], [1060, 749]]], imrppyp0wfo: [774, 711, '', [[771, 740], [761, 740]]], imrpq0n2ujv: [774, 752, '', [[771, 778], [761, 778]]], ims3w1cb6jc: [913, 718, '1', [[930, 740], [930, 747]]], bdSealInjection: [1242, 720, '1', [[1239, 728], [1224, 722]]], imsgti1p0rm: [1138, 669, '1', [[1160, 689], [1160, 700]]], ims2jva1ff5: [1346, 669, '1', [[1350, 667], [1350, 660]]], imrr4fnxhlc: [704, 494, '', [[737, 535], [737, 578]]], imrr4g29a7c: [742, 643, '', [[772, 635], [772, 626]]] };
   function wide(made, small) {
     var t = desk(made, small), out = {}; Object.keys(t).forEach(function (i) { var q = t[i], h = small && LOOP_S[i] || LOOP[i]; if (h === 0 || !q) return; q = q.slice(); if (h) { out[i] = [h[0], h[1], q[2], q[3], h[3], READS[i][2] + h[2], 1]; return; }
-      var d = /^(imsgt98wjjc|bdSgPress)$/.test(i) ? SETS.wide.sg - K.sg : W, m = (small ? HALL_S : HALL)[i]; q[0] += d + (m ? m[0] : 0); if (m) { q[1] += m[1]; if (m[2] != null) q[5] = READS[i][2] + m[2]; if (m[4]) { q[4] = null; out[i] = q; return; } } if (q[4]) q[4] = q[4].map(function (p) { return [p[0] + d + (m && m[3] || 0), p[1]]; }); out[i] = q; }); return out;
+      var d = /^(imsgt98wjjc|bdSgPress)$/.test(i) ? SETS.wide.sg - K.sg : W, m = (small ? HALL_S : HALL)[i]; q[0] += d + (m ? m[0] : 0); if (m) { q[1] += m[1]; if (m[2] != null) q[5] = READS[i][2] + m[2]; if (m[4]) { q[4] = null; out[i] = q; return; } } if (q[4]) q[4] = q[4].map(function (p) { return [p[0] + d + (m && m[3] || 0), p[1]]; }); if (i === 'imsgti0gnpf') q[4] = q[4].map(function (p) { return [p[0], p[1] + m[1]]; }); out[i] = q; }); return out;
   }
-  var NOTCH = /[?&]notch=1\b/.test((globalThis.location || {}).search || '');   // off until the cooldown system and the readings of the strip are laid out in it
+  var NOTCH = !/[?&]notch=0\b/.test((globalThis.location || {}).search || '');   // the cut corner; &notch=0: the outline without it, for the comparison only
   var WAS = /[?&]loop=was\b/.test((globalThis.location || {}).search || '');
 
   function build(o, small) {
     if (!o || typeof o === 'string') o = SETS[o] || SETS[PICK];
-    if (small && (o === SETS.desk || o === SETS.wide)) o = set(o, { iy: A.iy + 16, t: o === SETS.desk ? { spray: 738, acc: 730, si: 828, chg: 842 } : o.t });   // its type is larger against the pipes: more room between pump and charging line
+    if (small && o === SETS.wide) o = set(o, { inv: o.inv - 44, wall: [526, 1131, 202, 190, 0.74] });   // room for the larger type right of the charging pump
+    if (small && o === SETS.desk) o = set(o, { iy: A.iy + 16, t: { spray: 738, acc: 730, si: 828, chg: 842 } });   // its type is larger against the pipes: more room between pump and charging line
     var L = RD.PhoneLayout.sheet(); L.flip = {}; L.small = !!small;
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };
-    loop(L, o); (o.where === 'under' ? under : beside)(L, o); hall(L, o);
+    loop(L, o); ({ under: under, systems: systems }[o.where] || beside)(L, o); hall(L, o);
     L.wall = typeof o.wall === 'string' ? o.wall.match(/[A-Z]|-?[\d.]+/g).map(function (x) { return isNaN(x) ? x : +x; }) : dome(o.wall[0], o.wall[1], o.wall[2], o.floor, o.wall[3], o.wall[4], NOTCH && o.notch);
     L.o = o; L.floor = o.floor; L.small = !!small; L.top = 204;
     L.jets = jets(L); 
@@ -173,7 +198,7 @@
   }
   /* id -> [system, x, y, w, h] of what is drawn, and the two vessels as outlines */
   function parts(L) {
-    var out = {}; Object.keys(BODY).forEach(function (i) { var a = L.at[i], b = BODY[i], kx = b[1] ? a.w / b[1] : 1, ky = b[2] ? a.h / b[2] : 1, w = b[5] * kx || a.w, h = b[6] * ky || a.h, x = b[3] * kx; if (L.flip[i]) x = a.w - x - w; out[i] = [b[0], a.x + x, a.y + b[4] * ky, w, h]; });
+    var out = {}; Object.keys(BODY).forEach(function (i) { if (!L.at[i]) return; var a = L.at[i], b = BODY[i], kx = b[1] ? a.w / b[1] : 1, ky = b[2] ? a.h / b[2] : 1, w = b[5] * kx || a.w, h = b[6] * ky || a.h, x = b[3] * kx; if (L.flip[i]) x = a.w - x - w; out[i] = [b[0], a.x + x, a.y + b[4] * ky, w, h]; });
     function poly(i, p) { var a = L.at[i], f = L.flip[i]; return p.map(function (v, n) { return n % 2 ? a.y + v : a.x + (f ? a.w - v : v); }); }
     L.poly = { primary: [poly('reactorVessel', RV), poly('steamGenerator', BOWL)], secondary: [poly('steamGenerator', SHELL)] }; L.whose = WHOSE; return out;
   }
@@ -195,5 +220,6 @@
     imrppyp0wfo: ['inventory', 0, '', ACC, 0.5, 0.35, '665 psi'], imrpq0n2ujv: ['inventory', 0, '', ACC, 0.5, 0.7, '100 %'], bdCtmtPress: ['containment', 1, '', 'bldg', 0.1, 0.1, '0.0 psig'], ims2jva1ff5: ['reactor', 1, '1', 'pms3l18h7og', 1, 0.8, '613 ppm'], imrpk4pjcpd: ['reactor', 1, '', 'reactorVessel', 0.4, 0.1, '606/627'], imrppeh5hkb: ['turbine', 1, '1', 'turbineGenerator', 0.8, 0.3, '100 MW'],
     imro6qutiht: ['reactor', 0, '', 'reactorVessel', 0.3, 0.75, '5e5 cps']
   };
+  if (!WAS) READS.ims3w1lj7n6[3] = 'pvSiOut';   // the pump's own outlet, before the cooldown system joins
   RD.BoardLayout = { READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, NOW: WAS ? 'desk' : 'wide', desk: WAS ? desk : wide, WIDER: D + R + (WAS ? 0 : W), PICK: PICK, set: set, base: A, made: {} };
 })();

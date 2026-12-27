@@ -134,7 +134,7 @@
       var s = steamRGB();
       return { bore: toHex(s), flow: toHex(mix3(s, [0x10, 0x17, 0x1d], DASH_MIX)), phase: 'steam', temp: tempC };
     }
-    var w = sampleRamp(WATER_RAMP, t);
+    var w = waterRGB(tempC);
     return { bore: toHex(w), flow: toHex(mix3(w, [0x06, 0x0a, 0x0e], DASH_MIX)), phase: 'water', temp: tempC };
   }
 
@@ -885,7 +885,11 @@
   }
   /* FROTH: boiling water with its steam still in it, share v of steam. Never steam's flat gray: bubbles are drawn in it (`bubble`). The more steam, the closer to steam's colour */
   function frothAt(tempC, v) { var b = mix3(mix3(waterRGB(tempC), WHITE, 0.3), STEAM, clamp01(v)); return { body: toHex(b), bubble: toHex(mix3(b, WHITE, 0.3)) }; }
-  function waterRGB(t) { return sampleRamp(WATER_RAMP, rampT(t)); }
+  /* Two marks that are no temperatures (ui/board_systems.js): under -300 a system that is off, a dull grey without marks (owner, 2026-12-27: "if its shut off then it goes dull grey"); under -450 boric acid.
+   * In the one place every pipe, pump, valve and tee takes its colour from: no CSS filter, which is slow where the browser draws without a graphics card. */
+  var OFF_RGB = [0x46, 0x52, 0x5c], ACID_RGB = [0xb0, 0x82, 0x46];
+  function isOff(t) { return t < -300 && t > -450; }
+  function waterRGB(t) { return t < -450 ? ACID_RGB : t < -300 ? OFF_RGB : sampleRamp(WATER_RAMP, rampT(t)); }
   var BUBBLE = mix3(steamRGB(STEAM_LEG_C), WHITE, 0.72);   // every bubble of steam in the coolant: pipes, SG tubes and bowls, the pump's wheel
   function steamShare(v) { return ss(0.66, 0.9, v); }      // how far a bore's own colour has gone from water to steam
   // the colour of a pipe's contents at steam fraction v, as phaseTempColor gives it for one phase
@@ -1098,7 +1102,7 @@
     var w = waterRGB(s.temp), sg = steamRGB(steamy ? s.temp : STEAM_LEG_C), list = [];
     if (s.pool) { if (mixed) LOOK.pool(list, d, v); }
     else {
-    if (!steamy && !empty && !s.noDash) LOOK.water(list, d, w, 1 - ss(0.02, 0.22, v), fwd, moving);
+    if (!steamy && !empty && !s.noDash && !isOff(s.temp)) LOOK.water(list, d, w, 1 - ss(0.02, 0.22, v), fwd, moving);
     if (mixed) LOOK.mixture(list, d, v, w);
     LOOK.steam(list, d, sg, steamy ? 1 : ss(0.86, 1, v), strong);
     }

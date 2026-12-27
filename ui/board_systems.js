@@ -1,0 +1,124 @@
+/* RD.BoardSystems: what runs and what does not, on the desktop board of 1.13 (owner, 2026-12-27: "I think if any system is running it has its running animation if its shut off then it goes dull grey.").
+ * One place answers for pipes, pumps, valves, tanks and words: stateOf(system, snapshot) =
+ *   run     water moves: its colour, its marks, a turning wheel
+ *   noflow  the pump turns against a pressure it cannot reach: its colour, no marks, a turning wheel, NO FLOW
+ *   ready   off, and would start by itself: grey, with its mode word
+ *   fault   it should run and does not: grey, the pump ringed in the warning colour
+ *   off     grey
+ * hook() lays these over the board's own driver while the desktop board is on; the classic board and the phone never ask.
+ * It also holds the parts only this board draws: the lying cooler, the boric acid tank and the ends of pipes that come from below the diagram. */
+(function () {
+  'use strict';
+  var RD = globalThis.RD = globalThis.RD || {};
+  /* THREE CHOICES of the owner's, each to be turned round here alone */
+  var PICKS = {
+    acidWithMakeup: true,       // the boric acid runs too while lost water is replaced: that water carries the plant's own boron
+    returnByInjection: true,    // the cooldown system returns through the injection pipe, as in a real plant (WTSM 5.1, ML11223A219); false: a pipe of its own
+    injectionTankOff: true      // the injection tank stands below the diagram and only its pipe comes in; false: a small tank beside the pump
+  };
+  var GREY = -400, ACID = -500;   // two "temperatures" std_pipe.js draws as a dull grey without marks, and as boric acid
+  var SI = 'imrobnzlha1', CHG = 'imrqp87ueqb', FEED = 'imrobph7xrq', COND = 'imrqvzbd9hd', AFW = 'ims2k81zwi8', AFWV = 'imrpp2g2m8k', ACCV = 'imrppxt2aqd', MIX = 'ims3x01kvp4';
+  function I(s) { return (s && s.instruments) || {}; } function T(s) { return (s && s.true_state) || {}; } function C(s) { return (s && s.control_state) || {}; }
+  var MIN = 1e-6, GPM = 450000, base = null, topping = false;
+  function chg(s) { return I(s).charging_flow || 0; }
+  function net(s) { return ((T(s).charging_flow_actual || 0) + (T(s).seal_injection_flow_actual || 0) - (T(s).letdown_flow_actual || 0)) * GPM; }   // gpm the plant gains
+  /* Lost water is being replaced: more goes in than comes out. MEASURED at rest over an hour: within 1.3 gpm of nothing; a 14 gpm leak: +14. On above 3, off again below 1.5 */
+  function refill(s) { var n = net(s); topping = n > 3 || topping && n > 1.5; return topping; }
+  function stateOf(k, s) {
+    var i = I(s), t = T(s), c = C(s), a;
+    if (k === 'injection') return i.hpi_flow > 1e-4 ? 'run' : t.eccs_pumps_running ? 'noflow' : t.hpi_active ? 'fault' : 'ready';
+    if (k === 'cooldown') return !i.rhr_valve_open ? 'off' : i.rhr_running === true ? 'run' : 'fault';   // not eccs_mode: it stays "rhr" with the pump dead (measured)
+    if (k === 'charging') return !c.charging_pump_running ? 'off' : chg(s) + (t.seal_injection_flow_actual || 0) > MIN ? 'run' : 'fault';
+    a = stateOf('charging', s) === 'run';
+    if (k === 'makeup') return c.boron_adjust ? a ? 'run' : 'fault' : a && refill(s) ? 'run' : 'off';
+    if (k === 'acid') return c.boron_adjust > 0 ? a ? 'run' : 'fault' : !c.boron_adjust && a && PICKS.acidWithMakeup && refill(s) ? 'run' : 'off';
+    if (k === 'aux') return i.afw_flow > 1e-4 ? 'run' : ((base && base.comp({ id: AFW }, s)) || {}).motor || ((base && base.comp({ id: AFW }, s)) || {}).turbine ? 'noflow' : 'ready';
+    return '';
+  }
+  function wet(q) { return q === 'run' || q === 'noflow'; }
+  /* pipe -> the system it goes with; '' = its own flow says it */
+  var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
+    pms3l178g39: '', pms3l18h7og: '', pms3x3czo4r: '', pms3l053p3x: '', pms2ihy5skm: '', pmrr0uryodr: '', pmrr0ustj2z: '', pms31qm4iqh: '', pms31qjbqhy: '', pms3l83etan: '', pms3l89l83h: '' };
+  var RUN = { pvRhr: ['rhr', 1], pvRhrBack: ['rhr', 1], pvMake: ['make', 0.6], pvAcid: ['acid', 0.4] };
+  function line(s) { return stateOf('injection', s) === 'run' ? 'injection' : stateOf('cooldown', s) === 'run' && PICKS.returnByInjection ? 'cooldown' : 'injection'; }   // whose water stands in the shared pipe
+  function shareSpeed(id, s) { var add = C(s).boron_adjust > 0 ? share(s) : 0.5; return Math.max(0.15, id === 'pvAcid' ? 1.2 * add : 1.2 * (1 - add)); }
+  /* MEASURED at 613 ppm: the normal rate mixes 1762 ppm, 70 % acid and 30 % water; four times the rate is acid alone. In between by the rate asked for, at the charging flow there is (1.73: the same two measurements) */
+  function share(s) { var f = (chg(s) + (T(s).seal_injection_flow_actual || 0)), cb = T(s).boron_ppm || 0, ask = C(s).boron_adjust || 0; if (!(f > MIN) || !(ask > 0)) return 0; return Math.max(0, Math.min(1, (cb + ask / (1.73 * f)) / 2500)); }
+  function flow(id, s) {
+    if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
+    if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
+    if (RUN[id]) { var on = stateOf(OF[id], s) === 'run'; if (id === 'pvMake' && C(s).boron_adjust > 0 && share(s) > 0.985) on = false; return { speed: OF[id] === 'cooldown' ? 1 : shareSpeed(id, s), active: on, phase: null, dir: 1, sys: RUN[id][0], v: null, strat: 0 }; }
+    var b = base.flow(id, s); if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; return Object.assign({}, b, { active: r, speed: r ? b.speed || 0.5 : 0, sys: 'chgsuct' }); }
+    return b;
+  }
+  function temp(id, s) {
+    if (id === 'pms3ytv6lm2') { if (line(s) === 'cooldown') return I(s).tcold; return wet(stateOf('injection', s)) ? base.temp(id, s) : GREY; }
+    if (!(id in OF)) return base.temp(id, s);
+    var k = OF[id]; if (k ? id === 'pvMake' ? !flow(id, s).active : !wet(stateOf(k, s)) : !(flow(id, s) || {}).active) return GREY;
+    return id === 'pvRhr' ? I(s).thot : id === 'pvRhrBack' ? I(s).tcold : id === 'pvAcid' ? ACID : base.temp(id === 'pvSiOut' ? 'pms3ytv6lm2' : id === 'pvMake' ? 'pms3x28fhhm' : id, s);
+  }
+  function legs(main, on, b, c, s) { return { temp: main, contents: 'water', flowing: on, speed: 1, legB: b ? 'in' : 'off', legC: c ? 'in' : 'off' }; }
+  function comp(item, s) {
+    var id = item.id, p, q, o;
+    if (id === 'pvRhrValve') { o = I(s).rhr_valve_open; q = stateOf('cooldown', s); return { openFrac: o ? 1 : 0, contents: 'water', temp: temp('pvRhr', s), flow: q === 'run', speed: 1, sys: 'rhr' }; }
+    if (id === 'pvRhrPump') { q = stateOf('cooldown', s) === 'run'; return { running: q, speed: q ? 0.6 : 0, temp: temp('pvRhr', s) }; }
+    if (id === 'pvCooler') { q = stateOf('cooldown', s) === 'run'; return { on: q && C(s).rhr_hx_fraction > 0, wet: q, temp: temp('pvRhrBack', s) }; }
+    if (id === 'pvAcidTank') return { on: stateOf('acid', s) === 'run' };
+    if (id === 'pvRhrTee') { p = base.comp({ id: 'ims2kt7fu64' }, s) || {}; return Object.assign({}, p, { legC: stateOf('cooldown', s) === 'run' ? 'out' : 'off' }); }
+    if (id === 'pvRhrRet') { q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s); }
+    if (id === 'pvAcidTee') { q = flow('pvMake', s).active; o = stateOf('acid', s) === 'run'; return legs(q ? temp('pvMake', s) : o ? ACID : GREY, q || o, q, o, s); }
+    if (id === 'pvEdgeSi' || id === 'pvEdgeMake') return {};
+    p = base.comp(item, s); if (!p) return p;
+    if (id === SI) { q = stateOf('injection', s); o = wet(q); return Object.assign({}, p, { running: o, speed: q === 'run' ? p.speed || 0.3 : o ? 0.3 : 0, temp: temp('pvSiOut', s) }); }   // it turns when its motor does, not when water moves; the cooldown system has its own pump here
+    if (id === CHG) { q = stateOf('charging', s) === 'run'; return Object.assign({}, p, { running: q, speed: q ? 0.8 : 0, temp: q ? p.temp : GREY }); }   // seal water counts: at charging 0 the pump still gives 5 gpm (measured)
+    if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', s); }
+    if (id === FEED || id === COND) return p.running ? p : Object.assign({}, p, { temp: GREY });
+    if (id === AFWV) return Object.assign({}, p, { temp: temp('pms31ro0qi0', s) });
+    if (id === ACCV) return Object.assign({}, p, { temp: temp('pms3x3czo4r', s) });
+    return p;
+  }
+  function hook(d, on) {
+    if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
+    base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); } };
+    d.pipeFlow = function (i, s) { return s && on() ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return s && on() ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return s && on() ? comp(i, s) : c0.call(d, i, s); };
+  }
+  var WARN = '#ffd166';
+  /* The word beside a reading, where it is not the plain mode; null = the board's own word stands */
+  function word(k, s) {
+    var q, c = C(s);
+    if (k === 'injection') return stateOf(k, s) === 'noflow' ? { n: 'NO FLOW', c: WARN, odd: true } : stateOf('cooldown', s) !== 'off' && stateOf(k, s) === 'ready' ? { n: 'OFF', c: '', odd: false } : null;   // the board's word names the cooldown system then, which has a word of its own here
+    if (k === 'cooldown') { q = stateOf(k, s); return { n: { run: 'RUNNING', fault: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', off: 'OFF' }[q], c: q === 'fault' ? WARN : '', odd: q !== 'off' }; }
+    if (k === 'charging') return stateOf(k, s) === 'fault' ? { n: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', c: WARN, odd: true } : null;
+    if (k === 'boron') return c.boron_adjust && stateOf('charging', s) !== 'run' ? { n: 'WAITING FOR CHARGING', c: WARN, odd: true } : null;
+    if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'FROM COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
+    return null;
+  }
+  /* pumps that should run and do not: ringed */
+  function faults(s) { var o = {}; o[SI] = stateOf('injection', s) === 'fault'; o.pvRhrPump = stateOf('cooldown', s) === 'fault'; o[CHG] = stateOf('charging', s) === 'fault' || !!C(s).boron_adjust && stateOf('charging', s) !== 'run'; return o; }
+  function paint(s, tile) { var f = faults(s); Object.keys(f).forEach(function (i) { var t = tile(i); if (t && t.classList.contains('cc-fault') !== f[i]) t.classList.toggle('cc-fault', f[i]); }); }
+
+  /* ---- the parts ---- */
+  RD.BoardComps = RD.BoardComps || {};
+  function port(h, n, x, y, dir, out) { return h('circle', { cx: x, cy: y, r: 0.75, fill: 'none', 'data-port': n, 'data-dir': dir, 'data-size': 'small', 'data-out': out ? '1' : '0' }); }
+  function svg(h, W, H, kids) { return h('svg', { viewBox: '0 0 ' + W + ' ' + H, style: { position: 'absolute', left: 0, top: 0, width: '100%', height: '100%', overflow: 'visible' } }, kids); }
+  function steel(h, id, up) { return h('defs', null, h('linearGradient', Object.assign({ id: id }, up ? { x1: 0, y1: 0, x2: 0, y2: 1 } : {}), h('stop', { offset: 0, stopColor: '#33454f' }), h('stop', { offset: 0.35, stopColor: '#91a5b2' }), h('stop', { offset: 1, stopColor: '#26343e' }))); }
+  /* water in at the left (b), out at the right (a) */
+  RD.BoardComps['Cooldown Cooler Lying'] = { build: function (cfg, env) {
+    var h = env.h, id = env.uid('cl'), W = cfg.width, H = cfg.height, t = [], n; for (n = 0; n < 3; n++) t.push(h('path', { d: 'M9,' + (H * (0.3 + n * 0.2)) + ' H' + (W - 9), stroke: '#46525c', strokeWidth: 2.4, fill: 'none' }));
+    var g = h('g', null, t), was = null, el = svg(h, W, H, [steel(h, id, true), h('rect', { x: 0.5, y: 1, width: W - 1, height: H - 2, rx: 6, fill: 'url(#' + id + ')', stroke: '#8ea4b3', strokeWidth: 1 }), h('rect', { x: 6, y: 5, width: W - 12, height: H - 10, rx: 3, fill: '#0b141b' }), g,
+      h('path', { d: 'M8,1 V' + (H - 1) + ' M' + (W - 8) + ',1 V' + (H - 1), stroke: '#7d92a0', strokeWidth: 2.4 }), port(h, 'b', 0, H / 2, 'left', false), port(h, 'a', W, H / 2, 'right', true)]);
+    return { el: el, update: function (p) { var c = p.on ? '#4a94f0' : p.wet ? '#7d92a0' : '#46525c'; if (c === was) return; was = c; [].forEach.call(g.childNodes, function (e) { e.setAttribute('stroke', c); }); el.setAttribute('data-cooling', p.on ? '1' : '0'); } };
+  } };
+  /* full to the same mark always: the plant keeps no level for it. Its pipe leaves on the right */
+  RD.BoardComps['Boric Acid Tank'] = { build: function (cfg, env) {
+    var h = env.h, id = env.uid('ba'), W = cfg.width, H = cfg.height, B = H - 4, fill = h('path', { d: 'M4,11 H' + (W - 4) + ' V' + (B - 6) + ' Q' + (W - 4) + ',' + (B - 3) + ' ' + (W - 7) + ',' + (B - 3) + ' H7 Q4,' + (B - 3) + ' 4,' + (B - 6) + ' Z', fill: '#3a444d' }), was = null;
+    var el = svg(h, W, H, [steel(h, id), h('path', { d: 'M1,9 Q' + W / 2 + ',-1 ' + (W - 1) + ',9 V' + (B - 6) + ' Q' + (W - 1) + ',' + B + ' ' + (W - 7) + ',' + B + ' H7 Q1,' + B + ' 1,' + (B - 6) + ' Z', fill: 'url(#' + id + ')', stroke: '#8ea4b3', strokeWidth: 1 }), h('rect', { x: 3.5, y: 9, width: W - 7, height: B - 11, rx: 4, fill: '#0b141b' }), fill,
+      h('rect', { x: 0, y: B, width: W, height: 4, fill: '#4a5e6c' }), port(h, 'a', W, cfg.portY, 'right', true)]);
+    return { el: el, update: function (p) { if (p.on === was) return; was = p.on; fill.setAttribute('fill', p.on ? '#8a6434' : '#3a444d'); el.setAttribute('data-running', p.on ? '1' : '0'); } };
+  } };
+  RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
+
+  /* new id -> the item or pipe of the board it is copied from */
+  var LIKE = { pvRhrTee: 'bdSprayTee', pvRhrRet: 'bdSprayTee', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
+  RD.BoardSystems = { PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
+})();

@@ -132,3 +132,8 @@
 .cc .cc-going { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; font: 500 12px/14px var(--cc-font); color: #dfe7ec; } .cc-small .cc-going { font-size: calc(var(--fs) * .92); line-height: 1.1; }
 .cc .cc-cap:has(> .cc-going) > .cc-cells { order: 1; }   /* between the name and the output: the box keeps its place */
 .cc:not(.cc-small) .cc-pin .cc-cap:has(> .cc-going) > .cc-cells { flex: 0 0 168px; justify-content: flex-end; }   /* Safari counts the number box at its unshrunk width and left no room beside the name */
+/* the names of the strip: on two lines where the tank is narrow; the water that comes from below the diagram, in the tone of the other names */
+.cc-tank.cc-two { white-space: normal; line-height: 1.05; }
+.cc-tank.cc-from { color: #8497a6; }
+/* a pump that should run and does not: ringed in the warning colour (ui/board_systems.js) */
+.cc .cc-fault [data-role="pump-casing"] { stroke: #ffd166; stroke-width: 3; }

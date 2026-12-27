@@ -4,7 +4,7 @@
  * Readings: the nearest free place to the point that is measured, clear of every part, pipe, name, card and other reading, on a straight line if one exists. */
 'use strict';
 const fs = require('fs'), path = require('path'), UI = path.join(__dirname, '..', 'ui'), OUT = path.join(UI, 'board_layout_made.js');
-global.window = global.window || globalThis; require(path.join(UI, 'phone_layout.js')); require(path.join(UI, 'board_layout.js'));
+global.window = global.window || globalThis; require(path.join(UI, 'phone_layout.js')); require(path.join(UI, 'board_systems.js')); require(path.join(UI, 'board_layout.js'));
 const HALF = { small: 5, medium: 7, large: 8 };
 
 function poly(d) {   // the wall's path as points: M H V L C Q Z, absolute
