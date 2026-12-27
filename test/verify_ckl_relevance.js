@@ -885,7 +885,7 @@ function readMenu(page) {
         svc._broadcast(svc._assembleWithInstructor()); }, { n: n, k: k }); };
       var where = function () { return page.evaluate(function () {
         var log = document.querySelector('#cklRun .ckl-log'), a = log.querySelector('.ckl-active'), ack = a.querySelector('.ckl-ack-row').getBoundingClientRect();
-        var live = [].filter.call(a.querySelectorAll('.ckl-crit'), function (r) { return !r.classList.contains('ckl-crit-met') && !r.classList.contains('ckl-crit-wait'); })[0];
+        var live = a.querySelector('.ckl-rule-now, .ckl-do-now') || [].filter.call(a.querySelectorAll('.ckl-crit'), function (r) { return !r.classList.contains('ckl-crit-met') && !r.classList.contains('ckl-crit-wait'); })[0];   /* a short step: the action in work, or the rule that is due */
         var g = log.getBoundingClientRect(), r = live && live.getBoundingClientRect(), tl = live && live.nextElementSibling;
         var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
         return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
@@ -893,6 +893,8 @@ function readMenu(page) {
       /* the ticks here are put in by hand on a plant at 10 MW: a check that must be true now would rightly take OUTPUT 15 MW off again */
       await page.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].accs.forEach(function (e) { e.now = false; }); });
       var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].accs.findIndex(function (e) { return e.p === 'tavg_tref_dev_c' && e.hold_s; }); });
+      /* one long action for each check: the shipped step has two short ones since the checks went into them (2026-12-26), and the one in work never left the window, so nothing here proved anything */
+      await page.evaluate(function () { var st = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4]; st.do = st.accs.map(function (e, i) { return { t: 'Wait for check ' + (i + 1) + '. ' + 'These words only make the action long enough to fill the window. '.repeat(3).trim(), hl: [], rows: [i] }; }); });
       var on = function (w) { return w.top >= -1 && w.bot <= 1; };
       await page.mouse.move(5, 5);
       await push(5, K - 1); await page.waitForTimeout(500);
