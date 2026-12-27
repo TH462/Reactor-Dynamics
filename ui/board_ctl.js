@@ -70,20 +70,22 @@
   function readings(el, G, H, S, small) {
     var now = Date.now(), all = every && !small, rows = el.rows || {}, strange = function (i) { var v = S[i] || {}; return v.odd || v.shut || BUSY[i] && v.n && BUSY[i].test(v.n); }, yes = function (o, i) { var v = S[i] || {}, bad = strange(i) || o.st && strange(o.st) || H[i] || RUNS[i] && parseFloat(v.n) > 0 || i === 'bdTrefDev' && loud(hue()); if (bad) o.till = now + HOLD; return all || !!G[i] || !!bad || !!seen[i] || used[i] > now || o.till > now; };
     Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], y = !!t.always || yes(t, i); if (t.st) t.sx.hidden = small && !strange(t.st); if (t.e.hidden === y) t.e.hidden = !y; if (!t.always) t.e.classList.toggle('pp-odd', !!(t.till > now)); var al = (S[i] || {}).odd ? S[i].c : ''; if (t.al !== al) { t.al = al; if (al) t.e.style.setProperty('--al', al); else t.e.style.removeProperty('--al'); } if (t.l) sty(t.l, 'display', y ? '' : 'none'); });
-    Object.keys(rows).forEach(function (i) { var o = rows[i], y = !!(o.main || yes(o, i)); if (o.fold) { if (o.e.hidden === y) { o.e.hidden = !y; foot = null; } } else sty(o.e, 'visibility', y ? '' : 'hidden'); o.e.classList.toggle('cc-guide', !!G[i]); }); stand();
+    Object.keys(rows).forEach(function (i) { var o = rows[i], y = !!(o.main || yes(o, i)); if (o.fold) { if (o.e.hidden === y) { o.e.hidden = !y; foot = null; } } else sty(o.e, 'visibility', y ? '' : 'hidden'); o.e.classList.toggle('cc-guide', !!G[i]); }); if (clus) clus.lines(rows); stand();
   }
   /* THE REACTOR'S OWN GROUP, over its rods (owner, 2026-12-27: "There are other reactor stats we should probably have above the reactor like deltaT and deltaREF? Thats where I look for them."). Temperatures, then rods, startup rate and the neutron range that is in
    * use; under them, with All or when one is out of the ordinary, the shutdown rods and the other range. The group grows downward, so that no main reading ever moves. Its line starts at its foot */
-  var foot = null, group = null;
+  var foot = null, group = null, clus = null;
   function core(h, R) {
-    var e = group = h.stage.appendChild(mk('div', 'pp-rx')), at = h.small ? [543, 288] : [540, 295], add = function (id, name, cls, main) { var d = e.appendChild(mk('div', 'pp-ri ' + cls)); d.appendChild(mk('span', 'cc-lab', name)); d.appendChild(h.copy(id)); d.setAttribute('data-li', id); R[id] = { e: d, tab: 'reactor', main: main, fold: !main }; return d; };
+    clus = RD.BoardCluster && RD.BoardCluster.on(h.small) ? RD.BoardCluster : null; if (clus) { group = null; h.mk = mk; clus.build(h, R); return; }
+    var e = group = h.stage.appendChild(mk('div', 'pp-rx')), at = h.small ? [543, 288] : [540, 295], add = function (id, name, cls, main) { var d = e.appendChild(mk('div', 'pp-ri ' + cls)); d.appendChild(mk('span', 'cc-lab', name)); d.appendChild(h.copy(id)); d.setAttribute('data-li', id); R[id] = { e: id === '=trip' ? d.lastChild : d, tab: 'reactor', main: main, fold: !main && id !== '=trip' }; return d; };
     e.style.left = at[0] + 'px'; e.style.top = at[1] + 'px'; e.addEventListener('click', function () { h.show('reactor'); });
-    add('=trip', 'Reactor', 'pp-rh', 1); add('bdTrefDev', '\u0394REF', 'pp-ra', 1); add('imro6qpci2d', '\u0394T', 'pp-rb', 1); add('imrpk4pjcpd', 'Control rods', '', 1); add('imro6qsncb9', 'Startup rate', '', 1);
+    add('=trip', 'Reactor', 'pp-rh'); add('bdTrefDev', '\u0394REF', 'pp-ra', 1); add('imro6qpci2d', '\u0394T', 'pp-rb', 1); add('imrpk4pjcpd', 'Control rods', '', 1); add('imro6qsncb9', 'Startup rate', '', 1);
     add('imro6qutiht', h.small ? 'Source' : 'Source range', 'pp-r2'); add('imro6rctcgm', h.small ? 'Interm.' : 'Interm. range', 'pp-r2'); if (!h.small) add('imrpnzfsfcx', 'Shutdown rods', 'pp-r2');
     var N = function (n, p, a) { var x = p.appendChild(document.createElementNS(NS, n)); Object.keys(a).forEach(function (k) { x.setAttribute(k, a[k]); }); return x; }, o = N('g', N('svg', h.stage, { 'class': 'cc-leads', width: 2400, height: 1600 }), { 'data-line': 'rx' });
     e.line = N('polyline', o, { points: '631.3,440 631.3,467' }); N('circle', o, { cx: 631.3, cy: 467, r: h.small ? 3.4 : 2.6 }); foot = null;
   }
-  function range(s, el) {   // the range in use is a main reading, the other one stands under it, smaller
+  function range(s, el) {
+    if (clus && el.rows && el.rows['=trip']) { if (clus.main(s, el.rows) && retag) retag(); return; }   // the range in use is a main reading, the other one stands under it, smaller
     if (!group || !el.rows || !el.rows.imro6qutiht) return; var on = !!(s.instruments || {}).sr_energized; ['imro6qutiht', 'imro6rctcgm'].forEach(function (i, n) { var o = el.rows[i], use = n ? !on : on; if (!!o.main === use) return; o.main = use; o.fold = !use; o.e.hidden = false; o.e.classList.toggle('pp-r2', !use); foot = null; if (retag) retag(); });
     stand();
   }
@@ -115,15 +117,15 @@
   ];
   /* the same on the board with the old loop */
   var NEAR = [
-    [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [770, 214, '', 'containment', [['Fans', '=fans']]], [770, 229, '', 'containment', [['Spray', '=cspray']]], [648, 274.5, '', 'containment', [['Air', '=temp']]],
-    [735, 280, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-two'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
+    [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [726, 233, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt'],
+    [693, 280, '', 'primary', [['Block valve', '=imrppb3kuav']]], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
     [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1391, 702, '', 'reactor', [['', 'ims3wy5oym4']]], [1296, 628, '', 'secondary', [['', 'ims89lnqmip']]],
     [908, 773, '', 'inventory', [['Cooldown system', '=rhr']]], [959, 757, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 }; if (RD.BoardLayout.NOW !== 'desk') RUNS.imsgunuyvon = RUNS.bdAdvPct = RUNS.imsgt6qmdgx = 1;   // the dump, the valve to air and the spray while they are open; injection and auxiliary feed: any flow is out of the ordinary
   /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before
    * in ui/board_ctl.css draws it. A box keeps the widest figure it has held, so that it does not breathe with the digits */
-  var MOVE = { big: { imrr4g29a7c: [8, 5], imsgteavgid: [-22, 5.25], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3], imrpk4pjcpd: [2, -5], ims3wm0d0bu: [6, 2], bdCtmtPress: [0, 5], ims2jf7fv7m: [0, 1], bdSafetyStatus: [-8.5, -1], imsgunuyvon: [-4, 0], ims3w1lj7n6: [-1, 1.8], imrppyp0wfo: [0, 5.8], imrpq0n2ujv: [0, 4.6], imsgti1p0rm: [0, 1.5], imrmstovyli: [0, 1], bdTurbRpm: [-2, 0] }, small: { imrr4g29a7c: [10, 1], imrr4fnxhlc: [-4.8, 0], imrsgkz4lq0: [-9, 7], imrppeh5hkb: [-3, -8], ims2jva1ff5: [0, 6], ims3wm0d0bu: [4, 5], imrpk4pjcpd: [-6, -44], imsgteavgid: [-12, 10] } }, PX = 4, PY = 2,
+  var MOVE = { big: { imrr4g29a7c: [8, 5], imsgteavgid: [-22, 5.25], imrsgkz4lq0: [2, 8], imrppeh5hkb: [-16, 0], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3], imrpk4pjcpd: [2, -5], ims3wm0d0bu: [6, 2], bdCtmtPress: [0, 5], ims2jf7fv7m: [0, 1], bdSafetyStatus: [-8.5, -1], imsgunuyvon: [-4, 0], ims3w1lj7n6: [-1, 1.8], imrppyp0wfo: [0, 5.8], imrpq0n2ujv: [0, 4.6], imsgti1p0rm: [0, 1.5], imrmstovyli: [0, 1], bdTurbRpm: [-2, 0] }, small: { imrr4g29a7c: [10, 1], imrr4fnxhlc: [-4.8, 0], imrsgkz4lq0: [-10, 7], imrppeh5hkb: [-3, -8], ims2jva1ff5: [0, 6], ims3wm0d0bu: [4, 5], imrpk4pjcpd: [-6, -44], imsgteavgid: [-12, 10] } }, PX = 4, PY = 2,
     WIDE = { imrr4fnxhlc: '610', imrr4g29a7c: '610', imsgteavgid: '110', imrpk4pjcpd: '627', ims3wm0d0bu: '1000', imrsgkz4lq0: '1000', imrppeh5hkb: '100', ims2jva1ff5: '2500' };   // the longest value each can show: its box has that width from the start
   function widest(t, i) { var n = t.e.querySelector('.cc-n'), was = n.textContent, w; if (!t.e.offsetWidth) return; if (was.length < WIDE[i].length) n.textContent = WIDE[i]; w = t.e.offsetWidth; var l = t.e.querySelector('.cc-lab'), one = l && l.offsetTop < n.offsetTop + 9 && l.offsetTop + l.offsetHeight > n.offsetTop, k = one ? n.offsetWidth : 0; n.textContent = was; t.wide = true; t.e.style.minWidth = w + 'px';
     if (k) { n.style.display = 'inline-block'; n.style.minWidth = k + 'px'; n.style.textAlign = 'right'; } }   // name and figure in one line: the figure stands at its unit, so that the room for a longer one is between the two and no empty end
@@ -184,7 +186,7 @@
   function size() { var p = col && col.querySelector('.cc-panel'); if (p) RD.BoardCol.scale(col, p); }
   /* ΔREF, or below 5 % power the startup rate, over the rods' keys: the figure and a quiet bar */
   function dev(h) { return function (y) {
-    var e = mk('div', 'pp-dev'), q = { dev: 1, e: e, n: e.appendChild(mk('span', 'pp-text')) }; e.style.top = y + 'px'; q.d = e.appendChild(h.tile('bdTrefDev')); q.d.classList.add('pp-fig'); q.d.classList.remove('cc-gone'); q.u = e.appendChild(h.copy('imro6qsncb9')); q.u.classList.add('pp-fig'); e.appendChild(gauge('pp_dref', function () { return null; }));
+    var e = mk('div', 'pp-dev'), q = { dev: 1, e: e, n: e.appendChild(mk('span', 'pp-text')) }; e.style.top = y + 'px'; q.d = e.appendChild(h.tile('bdTrefDev')); q.d.classList.add('pp-fig', 'pp-hue'); q.d.classList.remove('cc-gone'); q.u = e.appendChild(h.copy('imro6qsncb9')); q.u.classList.add('pp-fig'); e.appendChild(gauge('pp_dref', function () { return null; }));
     var t = e.appendChild(mk('div', 'pp-track')); ['ok', 'mid', 'goal', 'is'].forEach(function (x) { q[x] = t.appendChild(mk('i', 'pp-' + x)); }); aims.push(q); return e; }; }
   var again = null, ro = null;
 
@@ -200,10 +202,18 @@
 
   /* one colour for one reading: ΔREF has its colour from its own gauge, and every copy of it, on the diagram and in the panel, from there */
   function hue() { var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
+  /* LOAD ON ITS WAY, beside the output: "to 90" while it moves there, gone when it has arrived. After the ramp has ended the output has a minute of plant time to come within 1 MW, or a plant that cannot reach it would say so for ever */
+  var way = null;
+  function arriving(s, el) {
+    var t = el.tags.imrppeh5hkb, C = s.control_state || {}, I = s.instruments || {}, d = C.load_cmd_mwe - C.load_target_mwe, now = (s.metadata || {}).sim_time || 0, out = parseFloat(((el.seen || {}).imrppeh5hkb || {}).n), on; if (!t || el.stage.classList.contains('cc-small')) return;
+    if (I.turbine_tripped === true || !fin(d)) way = null; else if (Math.abs(d) > 0.05) way = now; else if (way != null && (now < way || now - way > 60 || Math.abs(out - C.load_cmd_mwe) <= 1)) way = null; on = way != null;
+    if (!t.to) { t.to = t.e.appendChild(mk('span', 'pp-to')); t.to.hidden = true; } if (on) put(t.to, 'to ' + Math.round(C.load_cmd_mwe)); if (t.to.hidden === on) t.to.hidden = !on;
+  }
   function tick(s, c) {
     again = function () { tick(s, c); more(c.el); }; ends(c.el); range(s, c.el); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
     gauges.forEach(function (q) { q.g.update(props(s, c)); });
-    var dh = hue(); if (dh) c.el.copies.forEach(function (q) { if (q.id === 'bdTrefDev') sty(q.e, 'color', dh); });
+    if (clus) { var pr = c.ctx.protection && c.ctx.protection(); clus.draw(s, (pr && pr.alarms) || [], !!(c.ctx.units && c.ctx.units() === 'SI')); }
+    arriving(s, c.el); var dh = hue(); if (dh) c.el.copies.forEach(function (q) { if (q.id === 'bdTrefDev') sty(q.e, 'color', dh); }); if (dh && col && col.__dh !== dh) { col.__dh = dh; col.style.setProperty('--dref', dh); }   // the tile beside the rod keys too: it went yellow at 5 °F while the gauge was green
     aims.forEach(function (q) {
       if (q.dev) { drawDev(q, s, c); return; }
       var C = s.control_state || {}, d = C.load_cmd_mwe - C.load_target_mwe, go = fin(d) && Math.abs(d) > 0.05 && (s.instruments || {}).turbine_tripped !== true && C.load_rate_mwe_min > 0; put(q.e, go ? (d > 0 ? '+' : '\u2212') + +(+C.load_rate_mwe_min).toFixed(1) + '/min' : '');   // on its way: 96 typed and the output still 100 looked dead (play-test, 2026-12-26)

@@ -129,3 +129,21 @@
 /* running: light and turning; shut off: dull grey and still (owner, 2026-12-27) */
 .pp .cc-ctmt:not(.cc-fansoff) .cc-fan :is(circle, path) { opacity: .85; } .pp .cc-ctmt.cc-fansoff .cc-fan :is(circle, path) { opacity: .3; }
 .pp-read span { background: #0a1017; }   /* its notice in a small window lies over the fans for four seconds */
+
+/* THE GAUGES OVER THE REACTOR, ui/board_cluster.js: no frame, every text at its fixed place */
+.pp-rx.pp-cl { display: block; padding: 0; border: 0; background: none; } .pp-cls { position: absolute; left: 0; top: 0; overflow: visible; }
+.pp-cl .pp-ri { position: absolute; display: block; height: auto; white-space: nowrap; } .cc.pp .pp-cl .pp-ri .cc-lab { display: block; font: 500 12px/14px var(--cc-font); color: #96abbb; } .cc.pp .pp-cl .pp-ri .cc-copy { display: block; }
+.cc.pp .pp-cl .pp-ri :is(.cc-copy, .cc-n) { font-size: 16.5px; line-height: 18px; } .cc.pp .pp-cl .pp-ri .cc-u { font: 500 12px/14px var(--cc-font); color: #9ab0c0; }
+.cc.pp .pp-cl .pp-c1 .cc-lab { font-size: 13px; line-height: 16px; color: #c3d0da; } .cc.pp .pp-cl .pp-c1 :is(.cc-copy, .cc-n) { font-size: 27px; line-height: 29px; font-weight: 700; } .cc.pp .pp-cl .pp-c1s :is(.cc-copy, .cc-n) { font-size: 21px; line-height: 22px; }
+.pp-w { position: absolute; transform: translateX(-50%); font: 500 12px/13px var(--cc-font); color: #96abbb; }
+.cc.pp .pp-cl .pp-other :is(.cc-copy, .cc-n) { font-size: 13.2px; color: #93a5b3; } .cc.pp .pp-cl .pp-other .cc-lab { color: #7f92a1; }
+.pp-cl .pp-under .cc-copy { position: absolute; top: 127px; } .cc.pp .pp-cl .pp-under.pp-c1 :is(.cc-copy, .cc-n) { font-size: 22px; line-height: 23px; } .cc.pp .pp-cl .pp-u2 :is(.cc-copy, .cc-n) { font-size: 15px; } .pp-cl .pp-u2 .cc-copy { top: 92px; } .cc.pp .pp-cl .pp-u2 .cc-u { margin-left: 2px; }
+.pp-cl .pp-under.pp-other .cc-lab { visibility: hidden; } .cc.pp .pp-cl .pp-under.pp-other .cc-copy { top: 107px; } .cc.pp .pp-cl .pp-under.pp-other :is(.cc-copy, .cc-n) { font-size: 12.5px; }
+.pp-cl .pp-arc .cc-copy { position: absolute; left: 0; right: 0; top: 28px; } .cc.pp .pp-cl .pp-arc :is(.cc-copy, .cc-n) { font-size: 14.5px; line-height: 15px; } .cc.pp .pp-cl .pp-arc .cc-u { display: block; line-height: 13px; margin: 0; } .pp-cl .pp-arc.pp-other .cc-lab { visibility: hidden; } .pp-cl .pp-arc.pp-other .cc-copy { top: 63px; } .cc.pp .pp-cl .pp-arc.pp-other .cc-u { display: inline; margin-left: 3px; }
+.cc.pp .pp-cl .pp-rod-c .cc-lab { color: #8fd3e0; } .cc.pp .pp-cl .pp-rod-s .cc-lab { color: #c3ced6; } .cc.pp .pp-rodline circle { display: none; } .cc.pp .pp-rodline polyline { stroke-width: 1.6; }
+.pp-cl .pp-trip { left: 166px; top: 161px; width: 68px; } .cc.pp .pp-cl .pp-trip .cc-copy { white-space: normal; } .cc.pp .pp-cl .pp-trip :is(.cc-copy, .cc-n) { font-size: 12px; line-height: 14px; font-weight: 600; color: inherit; } .pp-cl .pp-trip { color: #8497a6; }
+.cc.pp .pp-to { position: absolute; left: 100%; margin-left: 9px; top: 0; font: 600 12.5px/20px var(--cc-font); color: #dfe7ec; white-space: nowrap; }
+.pp-col .pp-hue:not(.bd-val-moving):not(.bd-val-refused), .pp-col .pp-hue:not(.bd-val-moving):not(.bd-val-refused) .bd-value { color: var(--dref) !important; } .pp-to[hidden] { display: none; }
+.cc.pp .pp-cl .pp-su .cc-lab { white-space: normal; } .pp-cl .pp-su .cc-copy { top: 106px; } .cc.pp .pp-cl .pp-su .cc-u { display: block; margin: -1px 0 0; line-height: 12px; }
+.cc.pp .pp-cl .pp-idle.pp-idle :is(.cc-copy, .cc-n) { font-size: 17px; line-height: 27px; color: #93a5b3 !important; font-weight: 600; } .cc.pp .pp-cl .pp-idle.pp-idle:is(.pp-c1s, .pp-under) :is(.cc-copy, .cc-n) { font-size: 14.5px; line-height: 22px; }
+.pp-col .pp-tone, .pp-col .pp-tone .bd-value { color: var(--tone) !important; }   /* CLOSED and SECURED in the panel: the colour of the lit key beside them */

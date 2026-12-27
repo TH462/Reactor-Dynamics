@@ -252,7 +252,7 @@
   function leaks() {
     var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
-    if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })];   // the phone's steam flow stands over the pipe: there the leak goes down
+    if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334 })];   // the phone's steam flow stands over the pipe: there the leak goes down
   }
   function prepare(c, main) {
     on = which && main; open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (!keep0) before = last = null; if (which) tables();
@@ -289,6 +289,9 @@
   /* the lit key of a control as a word at its machine: the first of each list is the ordinary one */
   var MODE = { '=m:spray': ['imro8zestdm', 'imro900yzeq', 'imro901sddd'], '=m:heat': ['imro969lnex', 'imro96ei9hd', 'imro96h8lip'], '=m:chg': ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], '=m:adv': ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose'] };
   function lit(id) { var L = MODE[id], n = -1, w = ''; L.forEach(function (i, k) { var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'); if (n < 0 && b && b.classList.contains('bd-active')) { n = k; w = (b.firstChild.nodeValue || b.textContent || '').trim(); } }); return { n: w === 'MANUAL' ? 'MAN' : w, u: '', c: n > 0 ? '#ffd166' : '', odd: n > 0 }; }
+  /* a system the player has shut: its word has the colour of its lit key, as the panel's frame and the attention list have it */
+  var OFF = { imrppq5r7kw: ['CLOSED', 'imrppqxggbj'], ims3xw3vue6: ['SECURED', 'imrmssoa137'] };
+  function tone(i) { var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'), m = b && b.classList.contains('bd-active') && /bd-fit-([yr])/.exec(b.className); return !m ? '' : m[1] === 'r' ? 'rgb(255, 138, 114)' : 'rgb(255, 209, 102)'; }
   function src(id, s) {
     var F = s.instruments || {}, T = s.true_state || {};
     if (id === '=temp') return { n: F.containment_temp == null ? '\u2014' : (si() ? F.containment_temp : F.containment_temp * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
@@ -297,7 +300,7 @@
     /* states that only a key of the panel said (owner, 2026-12-27: "A player should be able to understand the plant without looking at the control panel.") */
     if (MODE[id]) return lit(id); if (id === '=turb') return { n: F.turbine_tripped === true ? 'TRIPPED' : 'LATCHED', u: '', c: F.turbine_tripped === true ? '#ffd166' : '', odd: F.turbine_tripped === true };
     if (id === '=rhr') return { n: F.rhr_valve_open ? F.rhr_running === true ? 'RUNNING' : 'ALIGNED' : 'ISOLATED', u: '', c: '', odd: !!F.rhr_valve_open };
-    if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, nb = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }).length, off = F.rps_scrammed === true; return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : '', odd: off }; }
+    if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
     var t = el.tiles[id] || (el.tiles[id] = tile(id)); if (!t) return { n: '', u: '', c: '' };
@@ -306,7 +309,7 @@
     /* the colour as drawn: an alarm paints a reading by class, not by its own style. Asked for only when one of the two changed */
     var key = t.className + '|' + v.className + '|' + v.style.color, k = el.hue[id] || (el.hue[id] = {}); if (k.key !== key) { k.key = key; k.c = getComputedStyle(v).color; }
     var c = k.c, m = /rgb\((\d+), (\d+), (\d+)/.exec(c);
-    n = n.trim(); if (id === 'imrppq5r7kw') n = HELD[n] || STATE[n] || n; return { n: n, u: u ? u.textContent.trim() : '', c: c, odd: !!(m && +m[1] > 200 && +m[3] < 170) };
+    n = n.trim(); if (id === 'imrppq5r7kw') n = HELD[n] || STATE[n] || n; if (OFF[id] && n === OFF[id][0]) c = tone(OFF[id][1]) || c; m = /rgb\((\d+), (\d+), (\d+)/.exec(c) || m; return { n: n, u: u ? u.textContent.trim() : '', c: c, odd: !!(m && +m[1] > 200 && +m[3] < 170) };
   }
   function copy(id) { var e = mk('span', 'cc-copy'); e.setAttribute('data-rd', id); el.copies.push({ id: id, e: e, n: e.appendChild(mk('b', 'cc-n')), u: e.appendChild(mk('i', 'cc-u')) }); return e; }
 
@@ -652,6 +655,7 @@
     building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
+    if (pp()) Object.keys(OFF).forEach(function (i) { var t = tile(i), v = src(i, s), c = v.n === OFF[i][0] ? tone(OFF[i][1]) : ''; if (t && t.__tone !== c) { t.__tone = c; t.classList.toggle('pp-tone', !!c); t.style.setProperty('--tone', c); } });
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
     put(el.trip, off ? 'Reactor tripped' : 'Not tripped'); put(el.why, off ? why : 'Reactor'); el.trip.parentNode.classList.toggle('cc-tripped', off);
