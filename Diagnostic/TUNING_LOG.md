@@ -29,15 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-26-develop-l (lane/oldboard: 1.12 ships the board of rc3)
+## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
 
-**The new board waits for 1.13 (`RULINGS.md`); every text a player reads names what stands on the old one.** `ui/board_choice.js` decides: `?board=new` on a test build only.
+- **Step data that joins a table after the turn to the old board's names must be known to it.** `S.trimWatch` (lane/v112inline) leaves each check a list `watch` of control labels; `ui/board_words.js` (lane/oldboard) turns every string it does not know as an id, so "Letdown Flow" became "LETDOWN Flow" and the outline would never have come. Neither lane was red alone. The lists are left alone now; `run_board_names_old` compares every marking list before and after the turn.
+- "Standing order" is "Continuous action" for the player, "Leave it" is "Dismiss" (`RULINGS.md`). Code names stay.
 
-- **Texts are written once, in the new board's names, and turned at the start** (`ui/board_words.js`: phrases, then tabs, then names). A bare name table is not enough: 59 kinds of sentence have their own rule (without one: "Low SUBCOOLING MARGIN margin", "Its red RELEASE? Is normal"). `run_board_names_old` checks each capital word against the labels the board prints; grammar was read by eye.
-- **The hot and cold leg numbers have no label on the old board**, so the texts say where they stand, not a name.
-- **The manual is not turned by the table.** `Manuals/` is rc3's text plus the facts changed since; `Blueprint/manual_new_board.txt` keeps the 305 passages the new board needs otherwise. A paired passage changed on one side only turns `run_manual_new_board` red. 1.13: `node tools/manual_new_board.js --apply`, then delete the three files.
-- **The fold of finished worksteps did nothing on the old phone**: it asked `PhoneView.active()`, which is false during a walkthrough there (a stacked page, 700 px and under). It asks the width now.
-- Limits: the one-line phone texts (`line`) are not shown on the old board. With `?board=new` the in-app manual is still the old board's.
+## Session log — 2026-12-26-develop-n (lane/v112inline: standing orders, the load cut)
+
+- MEASURED, full stack, 90 plant-minutes, a player who does the marked line 3 s after it comes. Boron target 760 or lower in place of 860 (the dilution runs at its own rate, so 700 to 820 give the same ride).
+  Marked line obeyed from the start: no load cut in Raise Power 3, 4 or 5; ΔREF at most +9.2, +9.3, +6.1 °F (5.1, 5.2, 3.4 °C).
+  Rods left alone until the cut: step 3 cut 90 to 85 MW at +24.8 °F (13.8 °C), saved; step 4 cut 100 to 95 at +15 °F (8.3 °C), saved, load back at 100; step 5 cut 100 to 85 at +16.3 °F (9.1 °C), TRIP 1.4 plant-minutes later.
+  Step 5 with the hand on INSERT from +15 °F (8.3 °C): no cut, no trip. The order asks from +3 °F (1.7 °C), so it does not have to come earlier; it was silent while Continue was lit, and that was the hole.
+- TRAP: a rule that starts at the number it ends at changes places with the next line for ever (30 times in 2 plant-minutes). The line for the cut starts where INSERT starts.
 
 ## Session log — 2026-12-26-develop-m (lane/warpback: the way back to the time warp, for the old board)
 
@@ -47,13 +50,15 @@ Owner's playtest of Startup Part 3: "During step 4.3 it dropped me out of time w
 - "Go back to 60×" is not offered again when the same cause took the clock down within 10 s of the press, nor above 60x after two fast swings of the plant on the step.
 - The old board's readings, MEASURED at steady full power, changes a second at 1x / 5x / 10x / 60x: ΔREF 9.0 / 9.0 / 9.4 / 9.0, Margin to trip 9.7 / 9.6 / 9.3 / 9.5, Reactor power 0.3 / 2.0 / 3.8 / 7.2. Not changed here.
 
-## Session log — 2026-12-26-develop-n (lane/v112inline: standing orders, the load cut)
+## Session log — 2026-12-26-develop-l (lane/oldboard: 1.12 ships the board of rc3)
 
-- MEASURED, full stack, 90 plant-minutes, a player who does the marked line 3 s after it comes. Boron target 760 or lower in place of 860 (the dilution runs at its own rate, so 700 to 820 give the same ride).
-  Marked line obeyed from the start: no load cut in Raise Power 3, 4 or 5; ΔREF at most +9.2, +9.3, +6.1 °F (5.1, 5.2, 3.4 °C).
-  Rods left alone until the cut: step 3 cut 90 to 85 MW at +24.8 °F (13.8 °C), saved; step 4 cut 100 to 95 at +15 °F (8.3 °C), saved, load back at 100; step 5 cut 100 to 85 at +16.3 °F (9.1 °C), TRIP 1.4 plant-minutes later.
-  Step 5 with the hand on INSERT from +15 °F (8.3 °C): no cut, no trip. The order asks from +3 °F (1.7 °C), so it does not have to come earlier; it was silent while Continue was lit, and that was the hole.
-- TRAP: a rule that starts at the number it ends at changes places with the next line for ever (30 times in 2 plant-minutes). The line for the cut starts where INSERT starts.
+**The new board waits for 1.13 (`RULINGS.md`); every text a player reads names what stands on the old one.** `ui/board_choice.js` decides: `?board=new` on a test build only.
+
+- **Texts are written once, in the new board's names, and turned at the start** (`ui/board_words.js`: phrases, then tabs, then names). A bare name table is not enough: 59 kinds of sentence have their own rule (without one: "Low SUBCOOLING MARGIN margin", "Its red RELEASE? Is normal"). `run_board_names_old` checks each capital word against the labels the board prints; grammar was read by eye.
+- **The hot and cold leg numbers have no label on the old board**, so the texts say where they stand, not a name.
+- **The manual is not turned by the table.** `Manuals/` is rc3's text plus the facts changed since; `Blueprint/manual_new_board.txt` keeps the 305 passages the new board needs otherwise. A paired passage changed on one side only turns `run_manual_new_board` red. 1.13: `node tools/manual_new_board.js --apply`, then delete the three files.
+- **The fold of finished worksteps did nothing on the old phone**: it asked `PhoneView.active()`, which is false during a walkthrough there (a stacked page, 700 px and under). It asks the width now.
+- Limits: the one-line phone texts (`line`) are not shown on the old board. With `?board=new` the in-app manual is still the old board's.
 
 ## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
 

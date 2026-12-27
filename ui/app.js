@@ -3475,7 +3475,7 @@
     slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW for the rods.',
     // a rule of the step asks for the rods and nobody holds the button yet (InstructorLayer._lookNow)
     look: 'Slowed to 10× because the rods are needed. Do the marked line.',
-    order: 'Slowed to 10× because the standing order applies now. Do its marked line.',
+    order: 'Slowed to 10× because the continuous action is due now. Do its marked line.',
   };
   /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
   function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'order'; }
@@ -4561,7 +4561,7 @@
   function insRuleHtml(wn, p, lead) {
     if (wn.state === 'fixed') return '<div class="ins-msg ins-ok">' + mesc(lead) + '</div>';
     var acts = (p.button ? '<button type="button" class="btn wd-back" data-wd-back="' + (+wn.step) + '">' + mesc(p.button) + '</button>' : '') +
-      '<button type="button" class="btn ins-leave" data-ins-leave="' + mesc(wn.id) + '" title="Take this message away' + (wn.pause ? ' and go on with the step' : '') + '">Leave it</button>';
+      '<button type="button" class="btn ins-leave" data-ins-leave="' + mesc(wn.id) + '" title="Take this message away' + (wn.pause ? ' and go on with the step' : '') + '">Dismiss</button>';
     return '<div class="ins-msg" role="status"><p class="ins-lead">' + mesc(lead) + '</p><p>' + mesc(p.body) + '</p>' + insDo(p.action.replace(/^Do this: /, '')) +
       (p.restart ? '<p>' + mesc(p.restart) + '</p>' : '') + '<div class="ins-acts">' + acts + '</div></div>';
   }
@@ -6630,9 +6630,9 @@
       if (!K.isRule(d) || !K.shown(st, k, now)) return ''; var on = now.indexOf(k) >= 0;
       return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : next.indexOf(k) >= 0 ? ' ckl-rule-soon' : !sq && (row < 0 || d.rows[d.rows.length - 1] < row) ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && !d.pace ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, d.t) + '</li>';
     }).join(''), rules = over || !head ? '' : '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + lines + '</ul></div>';
-    /* THE STANDING ORDER (`stand`; owner, 2026-12-26: "keep the open circle on it and bring attention to it when it become relevant"): its own block over the worksteps, no number, its own circle for the whole step. This amends "only the in work
+    /* THE CONTINUOUS ACTION (`stand`, a "standing order" in the code's comments; owner, 2026-12-26: "keep the open circle on it and bring attention to it when it become relevant"): its own block over the worksteps, no number, its own circle for the whole step. This amends "only the in work
      * workstep should have a circle": one for the workstep in work, one for the standing order. While one of its lines is due the workstep steps back. The word at the right end is all that changes, so nothing moves */
-    var back = sq === 'out', stand = !sq ? '' : '<div class="ckl-stand ckl-stand-' + sq + '">' + K.markSvg(sq === 'done' ? 'done' : sq === 'off' ? '' : 'now') + '<div class="ckl-stand-h"><b>Standing order</b><span role="status">' + mesc(K.nb(K.standWord(st, ck, sq))) + '</span></div><p>' + mesc(st.stand.t) + '</p><ul>' + lines + '</ul></div>';
+    var back = sq === 'out', stand = !sq ? '' : '<div class="ckl-stand ckl-stand-' + sq + '">' + K.markSvg(sq === 'done' ? 'done' : sq === 'off' ? '' : 'now') + '<div class="ckl-stand-h"><b>Continuous action</b><span role="status">' + mesc(K.nb(K.standWord(st, ck, sq))) + '</span></div><p>' + mesc(st.stand.t) + '</p><ul>' + lines + '</ul></div>';
     /* why an open action is not done, when its own words cannot say it: the 1/M plot's two cases, and a gauge the player has failed. In the action's own text */
     var why = function (k) { return over ? '' : K.own(st, k).map(function (r) { var av = (ck.accs || [])[r] || {}; return (av.voided ? ' Not verified: you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.' : '') + cklMarkLine(st.accs[r], av).replace(/<div[^>]*>/g, ' ').replace(/<\/div>/g, ''); }).join(''); };
     /* a check the plant moved past (`overtaken`): why its action has the X though the player never did it */
@@ -13286,7 +13286,7 @@
        * plant. The chart's rewind is disabled while a walkthrough runs. */
       /* ⏪ BACK TO STEP N (WATCHDOG_SPEC §6): the watchdog's own button, in the instructor's comment. Down through the service
        * like every command (HR5); the service lands on the newest checkpoint laid at the start of that step. */
-      var ilv = e.target.closest('[data-ins-leave]');   // "Leave it" on the Instructor's message
+      var ilv = e.target.closest('[data-ins-leave]');   // "Dismiss" on the Instructor's message
       if (ilv) { cmd({ action: 'instructor_leave', id: ilv.getAttribute('data-ins-leave') }); return; }
       var wdb = e.target.closest('[data-wd-back]');
       if (wdb) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind_to_step', step: +wdb.getAttribute('data-wd-back') }); return; }

@@ -94,7 +94,8 @@
       return a + name; });
     t = low ? t : cap(t); cache[key] = t; return t;
   }
-  function all(o, k) { if (!o || typeof o !== 'object') return o; Object.keys(o).forEach(function (i) { if (KEEP[i] && !(i === 'next' && (typeof o[i] === 'object' || / /.test(o[i])))) return;   // a rule's `next` holds sentences, a walkthrough's an id
+  function all(o, k) { if (!o || typeof o !== 'object') return o; Object.keys(o).forEach(function (i) { if (i === 'watch' && Array.isArray(o[i]) && typeof o[i][0] === 'string') return;   // the gauges S.trimWatch leaves a check: labels of the board's controls, as in hl_watch
+    if (KEEP[i] && !(i === 'next' && (typeof o[i] === 'object' || / /.test(o[i])))) return;   // a rule's `next` holds sentences, a walkthrough's an id
     if (typeof o[i] === 'string') o[i] = text(o[i], !!TICKS[i]); else all(o[i], i); }); return o; }
   function off() { return !(RD.BoardChoice && RD.BoardChoice.classic); }
   /* the authored tables of the walkthroughs, their messages and the accident starts, once, when the page has loaded them. The step's tab heading goes: the old board has no tabs */

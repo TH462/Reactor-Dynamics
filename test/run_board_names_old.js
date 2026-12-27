@@ -19,6 +19,10 @@ ck('every word in capitals is printed on the board', !r.caps.length, r.caps);
 ck('no name and no tab of the new board is left', !r.left.length, r.left);
 ck('turning a text twice changes nothing', !r.twice.length, r.twice);
 var big = O.texts(RD).filter(function (x) { return /[A-Z]\?["\u201d]? [A-Z][a-z]/.test(x[1]); }).map(function (x) { return x[0] + ': ' + x[1]; }); ck('no capital after a key that ends in a question mark (RELEASE?)', !big.length, big);
+/* the gauges a check marks (`watch`, `hl_watch`, `hl`) are the control labels of the board, not words of a text: "Letdown Flow" turned to "LETDOWN Flow" is an outline that never comes */
+function marks(edit, asWritten) { var R0 = O.load(edit, asWritten), l = []; R0.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (s, i) { [s.hl, s.hl_watch, (s.stand || {}).watch].concat([].concat.apply([], (s.accs || []).map(function (a) { return [a.hl, a.hl_watch, a.watch]; }))).forEach(function (x) { l.push(p.id + ' ' + (i + 1) + ' ' + JSON.stringify(x)); }); }); }); return l; }
+var m0 = marks(null, true), differ = function (e) { return marks(e).filter(function (x, i) { return x !== m0[i]; }); }, md = differ(); ck('the labels of the gauges to mark are left as they are', m0.length > 500 && !md.length, md.concat(m0.length + ' lists'));
+ck('   red when broken: the lists of a check (`watch`) are turned with the texts', differ({ 'ui/board_words.js': [["if (i === 'watch' && Array", "if (i === 'no' && Array"]] }).length > 0);
 var W = 'ui/board_words.js', red = function (n, q, want, list) { ck('   red when broken: ' + n, q[list].some(function (x) { return x.indexOf(want) >= 0; }), [q[list].length + ' found']); };
 red('a name in the table (STEAM GENERATOR LEVEL -> SG LEVEL)', look(O.load((function (o) { o[W] = [["'Steam gen. level': 'STEAM GENERATOR LEVEL'", "'Steam gen. level': 'SG LEVEL'"]]; return o; })({})), D), '"LEVEL"', 'caps');
 red('a card in the table (AUX FEED WATER -> AUX FEEDWATER)', look(O.load((function (o) { o[W] = [["'Auxiliary feed': 'AUX FEED WATER', 'Safety", "'Auxiliary feed': 'AUX FEEDWATER', 'Safety"]]; return o; })({})), D), 'FEEDWATER', 'caps');

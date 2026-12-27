@@ -1,5 +1,5 @@
 /* verify_instructor_ui.js — the Instructor's rules on the page (flag `instructor_rules`), real clicks at 1366x768 and 1600x1000.
- * Heatup step 1: heaters pressed to AUTO too early -> message, light, pause, repair; the same again -> Leave it; tab hidden -> one notice;
+ * Heatup step 1: heaters pressed to AUTO too early -> message, light, pause, repair; the same again -> Dismiss; tab hidden -> one notice;
  * save and load keep the message; the flag off -> nothing. Then, at 1366x768 only: BORON 900 (a wrong number, typed), RATE 10 in raise power (a message that
  * does not pause), LOAD 50 in lower power step 2, the accumulator valve opened too early (its own Back to step button), a control rod pulled and the card's
  * Rewind step, a page reload and the Main Menu's Continue, the clock's drop to 1x and a speed raised again, heatup steps 1 to 6 done right. NOT COVERED: a phone, the other rules' words, the walkthroughs past those steps.
@@ -68,7 +68,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck(T + 'a paused step cannot be checked off', (await look()).idx === 0);
     await p.evaluate(function () { window.__sv = JSON.parse(JSON.stringify(RD.__dev.service().saveState())); });
     await p.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await run(60); await p.waitForTimeout(300); v = await look(); await shot('2_left');
-    ck(T + 'Leave it: message gone, step free, still quiet a minute later', !v.msg && !v.hold, v);
+    ck(T + 'Dismiss: message gone, step free, still quiet a minute later', !v.msg && !v.hold, v);
     await p.evaluate(function () { RD.__dev.service().loadState(window.__sv); }); await run(2); await p.waitForTimeout(300); v = await look();
     ck(T + 'a loaded save brings the message back', /too early/.test(v.msg || ''), v);
     await press(OFF); await run(8); await p.waitForTimeout(300); v = await look(); await shot('3_resolved');
@@ -211,7 +211,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   var two = !/still reads/.test(v2.msg || '') && !(await bn()) && /Press it once to reset it/.test(v2.card || '');   // step 2 asks for the reset itself (`trip_ok`, 2026-12-24)
   await begin('pwr_heatup', 3); await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(10);
   await pg.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await ride(3); v2 = await see();
-  ck('Leave it: step 2 asks for the reset and goes on, from step 3 the trip notice is back', two && !/still reads/.test(v2.msg || '') && await bn(), [two, v2]);
+  ck('Dismiss: step 2 asks for the reset and goes on, from step 3 the trip notice is back', two && !/still reads/.test(v2.msg || '') && await bn(), [two, v2]);
 
   await begin('pwr_heatup', 3);
   await TAB.press(pg, 'bdVlvAccum'); await ride(15); v2 = await see(); await pic('8_tanks');

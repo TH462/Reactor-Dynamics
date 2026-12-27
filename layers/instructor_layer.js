@@ -702,7 +702,7 @@
     var c = this.checklist;
     if (!c || c.complete) return;
     if (index != null && index !== c.idx) return;
-    if (this._rulePaused()) return;   // the Instructor has paused this step; "Leave it" or the fix lets it go on
+    if (this._rulePaused()) return;   // the Instructor has paused this step; "Dismiss" or the fix lets it go on
     /* Continue on a step the instruments already satisfied is a confirmation, not a hand
      * tick: the record keeps 'auto' (HR1 — graded off the instrument). 'manual' is only a
      * step ticked before its acceptance was met (harnesses; the board's Continue is dark). */
@@ -3119,7 +3119,7 @@
       this._continueRequested = (typeof command.button === 'string' && command.button) ? command.button : true;
       return null;
     }
-    if (command && command.action === 'instructor_leave') {   // the "Leave it" button on the Instructor's message
+    if (command && command.action === 'instructor_leave') {   // the "Dismiss" button on the Instructor's message
       this._ruleLeave(command.id);
       return null;
     }
@@ -3660,7 +3660,7 @@
       if (m.pause && R.dropped[m.id] !== m.since) { R.dropped[m.id] = m.since; this._watchDrop = { id: m.id, rule: true, detail: m.say[this.register] || m.say.learning }; }
     } else {
       R.msg = null;
-      /* "back in order" only when the condition itself cleared: not after a trip, a Leave it, or a step the rule does not listen in */
+      /* "back in order" only when the condition itself cleared: not after a trip, a Dismiss, or a step the rule does not listen in */
       if (was && q && !q.on && !q.quiet && was.idx === c.idx) R.fixed = { id: was.id, t: simTime, after_trip: was.after_trip };
       if (R.fixed && (simTime < R.fixed.t || simTime - R.fixed.t >= WATCH_FIXED_SHOW_S)) R.fixed = null;
     }
@@ -3680,7 +3680,7 @@
     var c = this.checklist;
     if (this._legRules(c) && !c.complete) (c.rules || (c.rules = { state: null, refused: {}, dropped: {}, msg: null, fixed: null })).refused[action] = simTime;
   };
-  /* Does a rule speak for this watchdog check now? While it stands, is about to, or was told "Leave it".
+  /* Does a rule speak for this watchdog check now? While it stands, is about to, or was told "Dismiss".
    * A `fixable` check also in the rule's own steps: the rule sees the same plant and may be silent on purpose. (MEASURED 2026-12-23: after cooldown.spray_too_long was obeyed the
    * check cooldown.spray_until_rhr asked for the spray again.) Not a `rewind` check: what was lost earlier, for instance in a save made with the rules off, no rule sees, and
    * until 2026-12-23 nobody then said that the tanks were at 69 %. */
