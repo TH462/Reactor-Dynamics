@@ -20,6 +20,8 @@
   'use strict';
   var RD = window.RD = window.RD || {}, NS = 'http://www.w3.org/2000/svg';
   var which = !(RD.BoardChoice && RD.BoardChoice.classic);
+  var PP = RD.PanelProto && RD.PanelProto.v ? RD.PanelProto : null;   // the prototype ?panel=a|b: ui/board_panel_proto.js. Never on a phone
+  function pp() { return PP && !PH() ? PP : null; }
   var LAY = null;   // where everything stands: ui/board_layout.js
   var Q = location.search || '', LEFT = /[?&]panel=left\b/.test(Q), PIN = !/[?&]pin=0\b/.test(Q);
   var small = false, PANEL, BOUNDS, GW, GW0, GH, TOP;
@@ -31,14 +33,14 @@
   function PH() { return RD.BoardPhone && RD.BoardPhone.active() ? RD.BoardPhone : null; }   // the same board on a phone: ui/board_phone_cards.js
   /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
   function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
-  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < play(); }
+  function pick() { if (PH()) return true; if (pp()) return false; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < play(); }
   function room() {
-    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = 720, pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
+    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = 720; if (pp()) return { pw: 0, down: 0, spare: Math.max(0, (927 + PP.LEFT) / a - H) }; var pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
     return { pw: pw, spare: spare, down: Math.round(Math.max(0, Math.min(60, spare - 24))) };
   }
   /* A SECOND TAB STANDS BESIDE THE FIRST when the player pins one. The room comes from the plant's size, only while a tab is pinned: so only in a window where everything stays 11 px or more with
    * two panels (about 1750 wide). In a smaller one the only two tabs that fit under each other are Turbine and Containment, so the pin is not there. */
-  function offered() { var v = document.getElementById('viewArea'); return !LEFT && !small && !!v && v.clientHeight / 720 >= 0.86 && v.clientWidth / (913 + 8 + 314 + 8 + 314 + 14) >= 0.86; }
+  function offered() { var v = document.getElementById('viewArea'); return !pp() && !LEFT && !small && !!v && v.clientHeight / 720 >= 0.86 && v.clientWidth / (913 + 8 + 314 + 8 + 314 + 14) >= 0.86; }
   function pin(k) { pinned = null; keepPin = k; keep0 = k ? null : open; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); rebuild(); }
   var fresh = null;   // the panel's width and extra height this window asks for
   function size() {
@@ -47,7 +49,7 @@
     LAY = RD.BoardLayout.build(null, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = small ? made.tagsSmall : made.tags;
     var g = room(), F = 198, pw = g.pw, W = 913 + 8 + pw + (pinned ? 8 + pw : 0), down = g.down; fresh = g; GH = Math.round(112 + Math.min(24, g.spare));   // a window taller than the plant needs: the panel's rows get the rest (1440x900)
     TOP = F - GH; var x0 = LEFT ? 514 - pw : 522, y = small ? F + 6 : TOP;
-    PANEL = { x: LEFT ? x0 : 1443, y: y, w: pw, h: 792 - y + down }; BOUNDS = { x: x0 - 7, y: TOP - 7, w: W + 14, h: 792 - TOP + 14 + down }; GW = ((small ? W : 913) + 5) / 6; GW0 = small ? x0 : 522;
+    PANEL = { x: LEFT ? x0 : 1443, y: y, w: pw, h: 792 - y + down }; BOUNDS = { x: x0 - 7, y: TOP - 7, w: W + 14, h: 792 - TOP + 14 + down }; GW = ((small ? W : 913) + 5) / 6; GW0 = small ? x0 : 522; if (pp()) { x0 = 522 - PP.LEFT; BOUNDS.x = x0 - 7; BOUNDS.w = 913 + PP.LEFT + 14; PANEL.w = 100; GW0 = x0; GW = (913 + PP.LEFT + 5) / 6; }
   }
   var GAUGES = ['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'];
 
@@ -210,7 +212,9 @@
   var WITH = { Pressurizer: ['Heaters', 'Spray'], Charging: ['Letdown'] };   // one drawing, more than one set of controls
   /* a control's name for a screen reader, with its machine: "Heaters, AUTO", "Relief valves, Block valve, CLOSE". Its own tooltip stays its description */
   var WHO = {}; Object.keys(PARTS).forEach(function (k) { PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var l = r[0].split('|')[0] || (r[2] === 'side' ? (NAME[(r[1][0] || '').replace(/~/g, '')] || '').split('|')[0] : ''); r[1].forEach(function (i) { WHO[i] = { m: m[0], l: r[2] === 'side' || r[2] === 'box' || i === 'imrpq29jo7t' ? l : '' }; }); }); }); });
+  if (PP) PP.words(TABS);
   if (PIN) { PARTS.reactor.parts.splice(0, 1); PARTS.turbine.parts.splice(0, 1); }   // rods and load stand whole in the block under SCRAM
+  if (PP) { PP.parts(PARTS); LETTER.o = 'overview'; NAME.imro6qpci2d = 'ΔT hot − cold'; }
   /* which tab, and which machine in it, an alarm belongs to: where the controls that help are (ids as in ui/phone_view.js PLACE). The pressurizer level is made with charging and
    * letdown. In a blackout the auxiliary feed is the first control that still does something: its steam-driven pump needs no power. */
   var PLACE = { rcp_trip: 'primary', rcp_cavitation: 'primary', pzr_heaters_shed: 'primary', pzr_level_low: 'inventory/Charging', pzr_level_cutoff: 'inventory/Charging', pzr_level_lolo: 'inventory/Charging', pzr_level_high: 'inventory/Charging', pzr_level_dev_low: 'inventory/Charging', pzr_level_dev_high: 'inventory/Charging',
@@ -251,7 +255,7 @@
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
   }
   function prepare(c, main) {
-    on = which && main; open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (keepPin === undefined) before = last = null; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
+    on = which && main; open = null; page = pp() ? 'overview' : 'reactor'; mark = null; el = null; deps = {}; if (keepPin === undefined) before = last = null; pinned = !on ? null : keepPin === undefined ? pinned : keepPin; keepPin = undefined;
     document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
     listKeys(); if (!on && which && document.getElementById('ccNeed')) document.getElementById('ccNeed').remove();   // the phone's board, or another plant's: nothing of this one stays
     if (on) { small = pick(); if (pinned && !offered()) pinned = null; size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
@@ -301,6 +305,7 @@
 
   function rows(list, host, id) {
     list.forEach(function (r) {
+      if (pp() && PP.kinds[r[2]]) { host.appendChild(PP.row(r, function (i) { return cell(i, id); })); return; }
       var kind = r[2] || '', row = mk('div', 'cc-row' + (kind ? ' cc-' + kind : '')), a = (r[1][0] || '').replace('~', '');
       var only = r[1].every(function (i) { return /^[=~]/.test(i) || /value|readout/.test((by[i] || {}).kind || ''); });
       if (small && !kind && !r[0] && r[1].every(function (i) { return i.slice(0, 2) === '~~'; })) return; if (r[3]) row.setAttribute('data-sec', r[3]); if (kind === 'text') { host.appendChild(mk('div', 'cc-lab cc-say', r[0])); return; }
@@ -339,7 +344,7 @@
       var more = small ? 0 : 15;   /* the first one also carries its trip limit */ t.style.left = (GW0 + i * GW + (i ? more - (i - 1) * more / 5 : 0)) + 'px'; t.style.width = (GW - 5 + (i ? -more / 5 : more)) + 'px'; t.style.height = GH + 'px'; t.style.top = TOP + 'px';
     });
     backs();
-    if (PIN) { el.pin = mk('div', 'cc-pin'); rows(PINNED, el.pin, 'top'); } el.going = [];
+    if (PP) PP.column(!!pp(), stage); if (PIN) { el.pin = mk('div', 'cc-pin'); if (pp()) rows(PP.pinned, el.pin, 'top'); else rows(PINNED, el.pin, 'top'); } stage.classList.toggle('pp', !!pp()); stage.classList.toggle('pp-b', !!pp() && PP.v === 'b'); el.going = [];
     Object.keys(PARTS).forEach(function (k) {
       var body = mk('div', 'cc-body cc-b-' + k); el.bodies[k] = body;
       machines(k).forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
@@ -360,6 +365,7 @@
       stage.appendChild(e); el.tags[id] = { e: e, g: t[2], always: t[3], how: how };
       e.addEventListener('keydown', function (x) { if (x.key === 'Enter') show(el.tags[id].g); });
     });
+    if (pp()) PP.extra({ stage: stage, copy: copy, mk: mk, nm: nm, tags: el.tags, TAGS: TAGS, show: show });
     /* the panel. SCRAM is always there, whatever is open, and so is the reason for a trip */
     var pn = el.panel = mk('div', 'cc-panel'), top = pn.appendChild(mk('div', 'cc-top')), sc = tile(SCRAM); sc.classList.remove('cc-gone'); sc.classList.add('cc-tile'); top.appendChild(sc);
     var tr = top.appendChild(mk('div', 'cc-trip')); el.trip = tr.appendChild(mk('b', 'cc-title')); el.why = tr.appendChild(mk('span', 'cc-lab')); tr.setAttribute('role', 'status');
@@ -412,7 +418,7 @@
   /* THE PANEL'S HEIGHT goes to its rows (owner, 2026-12-25: "There's some blank space on the board. What should we do with it?"): one row height for all six tabs, the largest at which the
    * fullest of them fits. Worked out once, at the board's first paint: its figures must stand in it. */
   function fit() {
-    var pn = el.panel, room = function () { return el.slot.clientHeight; }, k = 1, all = Object.keys(PARTS), kept = pinned && el.bodies[pinned]; lend(false);
+    if (pp()) { el.grow = 1; return; } var pn = el.panel, room = function () { return el.slot.clientHeight; }, k = 1, all = Object.keys(PARTS), kept = pinned && el.bodies[pinned]; lend(false);
     all.forEach(function (i) { el.slot.appendChild(el.bodies[i]); }); var tall = function () { return Math.max.apply(0, all.map(function (i) { return el.bodies[i].offsetHeight; })); };
     for (k = 1.5; k > 0.9; k = Math.round((k - 0.02) * 100) / 100) { pn.style.setProperty('--grow', k); if (tall() <= room()) break; } lend(true); el.slot.appendChild(el.bodies.emergency); for (; k > 0.9 && el.bodies.emergency.offsetHeight > room(); k = Math.round((k - 0.02) * 100) / 100) pn.style.setProperty('--grow', Math.round((k - 0.02) * 100) / 100); el.store.appendChild(el.bodies.emergency); pn.style.setProperty('--grow', k); el.grow = k; all.forEach(function (i) { el.store.appendChild(el.bodies[i]); }); el.slot.appendChild(el.bodies[page]); if (kept) { el.panel2.style.setProperty('--grow', k); el.slot2.appendChild(kept); } lend(shown('emergency'));
   }
@@ -448,7 +454,7 @@
    * a figure or a name that is yellow or red, or that a walkthrough points at, keeps its full colour. Hovering a zone brings it up.
    * At rest nothing is dimmed: only the player's own choice of a tab dims the others. */
   var TEES = { ims2kt7fu64: 'primary', ims2k3q7ehq: 'primary', ims2k1rhzh3: 'primary', bdSprayTee: 'primary', ims3yt5oyp8: 'primary', ims3x2n4o2p: 'primary', imsgu024ehh: 'secondary', imsgu622dld: 'secondary', ims31q71cmu: 'secondary', ims3x01kvp4: 'inventory' };
-  function level(k, id) { var n = el.near; return !open && !pinned ? (n && n !== k && !(n === 'emergency' && BRIGHT[id]) ? 1 : 0) : k === open || k === pinned || k === n || (BRIGHT[id] && (open === 'emergency' || pinned === 'emergency' || n === 'emergency')) ? 0 : 2; }   // 0 full, 1 a little back, 2 back
+  function level(k, id) { if (pp() && !PP.light) return 0; if (pp() && !open) return 0; var n = el.near; return !open && !pinned ? (n && n !== k && !(n === 'emergency' && BRIGHT[id]) ? 1 : 0) : k === open || k === pinned || k === n || (BRIGHT[id] && (open === 'emergency' || pinned === 'emergency' || n === 'emergency')) ? 0 : 2; }   // 0 full, 1 a little back, 2 back
   function set(e, v) { if (e && e.__ccDim !== v) { e.__ccDim = v; e.classList.toggle('cc-dim', v === 2); e.classList.toggle('cc-dim1', v === 1); } }
   function dim() {
     if (!el || !el.sg) return; var G = el.guide || {}, H = el.hot || {};
@@ -563,7 +569,7 @@
     el.stage.appendChild(g);
   }
   /* With nothing chosen the panel rests on the Reactor tab and nothing is dimmed */
-  function show(k, m) { if (k && k === pinned) { mark = m || null; fill(true); return; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || (pinned === 'reactor' ? 'primary' : 'reactor'); mark = m || null; fill(); }
+  function show(k, m) { if (pp() && k === 'overview') k = null; if (k && k === pinned) { mark = m || null; fill(true); return; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || (pp() ? 'overview' : pinned === 'reactor' ? 'primary' : 'reactor'); mark = m || null; fill(); }
   function fill(again) {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(el.stage.querySelectorAll('.bd-pop'), function (p) { p.remove(); });
@@ -576,7 +582,7 @@
     (again ? el.slot2 : el.slot).scrollTop = 0; if (PH()) PH().opened();
     if (el.pinKey) { el.pinKey.hidden = !open; if (open) { el.pinKey.title = 'Keep ' + TABS[open] + ' open beside another tab. The plant is drawn smaller while two are open.'; el.pinKey.setAttribute('aria-label', 'Keep ' + TABS[open] + ' open beside another tab'); } }
     if (again && !mark) { el.panel2.classList.remove('cc-flash'); void el.panel2.offsetWidth; el.panel2.classList.add('cc-flash'); }
-    var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
+    if (pp()) PP.place(el); var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
   }
   /* A walkthrough lights a control that may be on a page that is shut: then its tab is lit, and once it is
    * open the control. A reading is lit at its place on the diagram. */
@@ -592,7 +598,7 @@
   }
   function tags() {
     var G = el.guide || {};
-    Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], v = t.v || {}, yes = !!(t.always || t.g === open || t.g === pinned || (BRIGHT[i] && (open === 'emergency' || pinned === 'emergency')) || v.odd || G[i] || (t.how.indexOf('v') >= 0 && parseFloat(v.n) > 0) || (t.how.indexOf('s') >= 0 && v.shut)); if (t.e.hidden === yes) t.e.hidden = !yes; if (t.l) t.l.style.display = yes ? '' : 'none'; });
+    Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], v = t.v || {}, yes = !!(t.always || pp() && (PP.all || !open) || t.g === open || t.g === pinned || (BRIGHT[i] && (open === 'emergency' || pinned === 'emergency')) || v.odd || G[i] || (t.how.indexOf('v') >= 0 && parseFloat(v.n) > 0) || (t.how.indexOf('s') >= 0 && v.shut)); if (t.e.hidden === yes) t.e.hidden = !yes; if (t.l) t.l.style.display = yes ? '' : 'none'; });
   }
   /* THE ORDER OF WHAT NEEDS ATTENTION, in one sentence: after a trip first what says that the steam generator gets no water (Secondary, auxiliary feed), then what says that the core loses water or
    * pressure (Inventory, safety injection), then the rest, in each the worse first; before a trip the worse first. So the first entry leads to the control that helps. */
@@ -614,12 +620,13 @@
    * below 5 % indicated power, the neutron range that is on scale (the source range while its detector is on, else the intermediate range) and the startup rate; above 6 % power and ΔREF; between the two
    * whichever stood there. One short name each, in every window: the long ones do not fit beside each other. */
   function slots(s) {
-    var F = s.instruments || {}, P = F.power_range; if (!el.pin || typeof P !== 'number' || !isFinite(P)) return; if (P < 5) el.low = true; else if (P > 6 || el.low === undefined) el.low = false;
+    if (pp()) return; var F = s.instruments || {}, P = F.power_range; if (!el.pin || typeof P !== 'number' || !isFinite(P)) return; if (P < 5) el.low = true; else if (P > 6 || el.low === undefined) el.low = false;
     var L = el.low, src = !!F.sr_energized; [['imrzl4b7g9m', !L], ['imro6qutiht', L && src], ['imro6rctcgm', L && !src], ['bdTrefDev', !L], ['imro6qsncb9', L]].forEach(function (a) { var e = (el.swap ? el.swap[a[0]] : el.pin.querySelector('[data-rd="' + a[0] + '"]')).parentNode; if (e.hidden === a[1]) e.hidden = !a[1]; });
   }
   /* LOAD ON ITS WAY (play-test 2026-12-26: 96 typed, the output still read 100 eight seconds later, and it looked dead). By each Load box: what the output is now (on the desktop it stands before the box) and how fast it goes, only while the ramp
    * is short of the figure in the box. The place is kept, so nothing moves when it comes and goes. */
   function going(s) {
+    if (pp()) return;
     var C = s.control_state || {}, I = s.instruments || {}, d = C.load_cmd_mwe - C.load_target_mwe, yes = isFinite(d) && Math.abs(d) > 0.05 && I.turbine_tripped !== true && C.load_rate_mwe_min > 0, r = +(+C.load_rate_mwe_min).toFixed(1) + ' MW/min', t = !yes ? '' : PH() && !(PH().geo().side && PH().geo().W < 720) ? 'now ' + src('imrppeh5hkb', s).n + ', ' + r : r;   // elsewhere the output stands before the box, or on the plant beside it
     if (!el.going.length) [].forEach.call(document.querySelectorAll('.cc-panel [data-item="imro8rmka2y"], .cc-store [data-item="imro8rmka2y"]'), function (b) { el.going.push(b.closest('.cc-row').appendChild(mk('span', 'cc-going'))); });
     el.going.forEach(function (e) { put(e, t); });
@@ -643,7 +650,7 @@
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
     var E = calls(s, dry); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
-    dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
+    if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, ctx: ctx, src: src }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
    * failure report keeps its place when the list comes, grows or goes. What the Instructor already names is not said again. An entry opens its tab. */

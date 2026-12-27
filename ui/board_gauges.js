@@ -29,10 +29,18 @@
     ims2immon9z: { name: 'Pressurizer level', phone: 'Pressurizer', ins: 'pzr_level', dev: 'pzr_level_dev', ref: function (s) { return (s.control_state || {}).pzr_level_program_pct; }, dead: 1.5, word: 'TOO LOW', say: 'Normally shows how much water the reactor coolant system holds.' },
     ims2imn1nny: { name: 'Steam gen. level', phone: 'Steam gen.', ins: 'sg_level', dead: 1.5, say: 'Water here carries the reactor heat away.' }
   };
+  /* the gauges in the prototype's panel (?panel=a|b, ui/board_panel_proto.js): the same drawing, limits and colours */
+  G.pp_dref = { name: 'ΔREF', ins: 'tavg_tref_dev', fam: 'tempd1', dead: 1, say: 'Coolant temp minus its target. The target rises with the load.' };
+  G.pp_sgp = { name: 'Steam pressure', ins: 'steam_pressure', fam: 'press', dead: 8, say: 'Pressure of the steam in the steam generator.' };
+  G.pp_vac = { name: 'Vacuum', ins: 'condenser_vacuum', fam: 'vac', dead: 0.2, say: 'The condenser pulls steam through the turbine.' };
+  G.pp_sur = { name: 'Startup rate', ins: 'startup_rate', fam: 'dpm', dead: 9, say: 'How fast the neutrons multiply.' };
   var SAY_LOW = 'Below 1 % power, a neutron detector shows what the reactor does.';
   var FAM = {
     temp: { US: { u: '°F', f: function (v) { return v * 1.8 + 32; }, q: 1, d: 0, r: 0 }, SI: { u: '°C', f: function (v) { return v; }, q: 0.5, d: 0, r: 0 } },
     tempd: { US: { u: '°F', f: function (v) { return v * 1.8; }, q: 1, d: 0, r: 0 }, SI: { u: '°C', f: function (v) { return v; }, q: 0.5, d: 0, r: 0 } },
+    tempd1: { US: { u: '°F', f: function (v) { return v * 1.8; }, q: 1, d: 1, r: 0 }, SI: { u: '°C', f: function (v) { return v; }, q: 0.5, d: 1, r: 1 } },
+    vac: { US: { u: 'inHg', f: function (v) { return v * 0.2953; }, q: 0.1, d: 1, r: 1 }, SI: { u: 'kPa', f: function (v) { return v; }, q: 0.5, d: 0, r: 0 } },
+    dpm: { US: { u: 'DPM', f: function (v) { return v; }, q: 0.05, d: 2, r: 1 }, SI: { u: 'DPM', f: function (v) { return v; }, q: 0.05, d: 2, r: 1 } },
     press: { US: { u: 'psi', f: function (v) { return v * 145.0377; }, q: 1, d: 0, r: 0 }, SI: { u: 'MPa', f: function (v) { return v; }, q: 0.01, d: 2, r: 2 } },
     pct: { u: '%', f: function (v) { return v; }, q: 1, d: 0, r: 0 }
   };
@@ -166,6 +174,8 @@
   var SIZE = {
     tall: { w: 138, h: 107, p: 8, name: [13, 18], num: [26, 43], unit: 12, sub: 11.5, rate: [0, 57], word: [1, 57], top: 62, low: 25, bar: [7, 12], mark: [11, 8], lim: 11, line: 1.7, r: 8 },
     wide: { w: 168, h: 92, p: 8, name: [13, 16], num: [24, 42], unit: 12, sub: 11.5, rate: [1, 30], word: [1, 43.5], top: 49, low: 25, bar: [7, 11], mark: [11, 8], lim: 11, line: 1.7, r: 8 },
+    panel: { w: 190, h: 118, p: 8, name: [13, 17], num: [22, 40], unit: 12, sub: 12, rate: [1, 17], word: [1, 39], top: 48, low: 27, bar: [8, 14], mark: [12, 9], lim: 11, line: 1.8, r: 6 },
+    flat: { w: 190, h: 52, p: 8, name: [13, 19], num: [18, 19], unit: 12, sub: 12, rate: [0, -20], word: [1, 19], top: 27, low: 25, bar: [8, 14], mark: [12, 9], lim: 11, line: 0, r: 6 },
     phone: { w: 62, h: 80, p: 4, name: [10, 13], num: [15, 29], unit: 10, sub: 10, rate: [0, 41], word: [0, 41], top: 45, low: 19, bar: [5, 9], mark: [8, 6], lim: 0, line: 1.4, r: 5 }
   };
   var STEP = 3;   // s of plant time in one part of the trend, on a fixed grid: a part once drawn keeps its shape
@@ -217,7 +227,7 @@
   function live() { var D = RD.PwrBoardDriver; return D && D.__dev ? D.__dev().ctx : null; }
 
   function build(cfg, env, opt) {
-    opt = opt || {}; var id = cfg.id, g = G[id], ph = opt.size === 'phone', root = document.createElement('div'), S = null, W = 0, H = 0, least = 0, small = 0, lims = 0;   // least: 11 px on the screen, in the gauge's own px
+    opt = opt || {}; var id = cfg.id, g = G[id], ph = opt.size === 'phone', root = document.createElement('div'), S = null, W = 0, H = 0, nx = 0, least = 0, small = 0, lims = 0;   // least: 11 px on the screen, in the gauge's own px
     root.className = 'bg-gauge'; root.tabIndex = 0; root.setAttribute('role', 'button');
     var svg = sv('svg', { 'aria-hidden': 'true' }, root), box = sv('rect', { fill: '#0e1620' }, svg), name = sv('text', { fill: '#96abbb', 'font-weight': 500 }, svg); name.textContent = ph ? g.phone : g.name;
     var tag = sv('g', { 'class': 'bg-tag' }, svg), tagBox = sv('rect', { rx: 2 }, tag), tagText = sv('text', { 'text-anchor': 'middle', 'font-weight': 700 }, tag);
@@ -232,24 +242,29 @@
     function size() {
       var t = opt.w ? null : root.parentNode && root.parentNode.parentNode, sc = t && t.parentNode ? parseFloat(t.parentNode.style.getPropertyValue('--bd-s')) || 1 : 1, k = opt.w ? opt.w + 'x' + opt.h : t ? t.style.width + t.style.height + sc : ''; if (k === keys.size && W) return false; keys.size = k;
       var w = opt.w || root.offsetWidth, h = opt.h || root.offsetHeight; if (!w || !h) { keys.size = null; if (W) return false; w = 145; h = 112; }
-      S = ph ? SIZE.phone : (opt.size ? opt.size === 'wide' : w / h > 1.6 || !!(RD.BoardCards && RD.BoardCards.state && RD.BoardCards.state().small)) ? SIZE.wide : SIZE.tall;
-      var u = Math.min(h / S.h, w / (S === SIZE.tall && id === 'imrzl4b7g9m' ? 155 : S.w)); W = w / u; H = h / u; least = ph ? 0 : 11.05 / (u * sc); small = Math.max(S.sub, least); lims = S.lim && Math.max(S.lim, least); keys.bar = keys.win = null; lineT = null;
+      var fix = opt.size === 'panel' || opt.size === 'flat'; S = fix ? SIZE[opt.size] : ph ? SIZE.phone : (opt.size ? opt.size === 'wide' : w / h > 1.6 || !!(RD.BoardCards && RD.BoardCards.state && RD.BoardCards.state().small)) ? SIZE.wide : SIZE.tall;
+      var u = fix ? 1 : Math.min(h / S.h, w / (S === SIZE.tall && id === 'imrzl4b7g9m' ? 155 : S.w)); W = w / u; H = h / u; least = ph || fix ? 0 : 11.05 / (u * sc); small = Math.max(S.sub, least); lims = S.lim && Math.max(S.lim, least); keys.bar = keys.win = null; lineT = null;
       put(svg, 'viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2)); var P = S.p, R = W - P, at = function (e, q, z) { put(e, 'x', n1(q[0] ? R : P)); put(e, 'y', q[1]); put(e, 'font-size', z); put(e, 'text-anchor', q[0] ? 'end' : 'start'); };
       put(name, 'x', P); put(name, 'y', S.name[1]); put(name, 'font-size', Math.max(S.name[0], least).toFixed(2)); put(num, 'x', P); put(num, 'y', S.num[1]); put(unit, 'y', S.num[1]); put(unit, 'font-size', Math.max(S.unit, least).toFixed(2)); at(rate, S.rate, small.toFixed(2)); at(word, S.word, small.toFixed(2));
-      put(box, 'rx', S.r); put(line, 'stroke-width', S.line); put(tag, 'transform', 'translate(' + n1(R - 10) + ' ' + (S === SIZE.tall ? S.num[1] - 11 : S.name[1] - 10) + ')'); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', 11);
-      put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', n1(H - S.low - S.top)); return true;
+      nx = opt.size === 'flat' ? S.p + wide(name, 13) + 9 : S.p; put(num, 'x', n1(nx)); put(box, 'rx', S.r); put(line, 'stroke-width', S.line); put(tag, 'transform', 'translate(' + n1(R - 10) + ' ' + (S === SIZE.tall ? S.num[1] - 11 : S.name[1] - 10) + ')'); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', 11);
+      put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', n1(Math.max(0, H - S.low - S.top))); return true;
     }
     /* limits taken from a program that moves drift by a step to and fro: a new value counts when it is a full step away */
     function still(o, f) { ['nl', 'nh', 'al', 'ah'].forEach(function (k) { var v = o[k], h = keep[k]; if (v != null && h != null && Math.abs(v - h) <= f.q * 1.01 && keep.u === f.u && !o.log) o[k] = h; else keep[k] = v; }); keep.u = f.u; return o; }
 
     /* figure, unit, rate and word. Where rate and word do not both fit in their line the word stays: the slope says the rest */
     function texts(fig, u, rt, say, color, hot) {
-      var amp = /e/.test(fig), z = ph ? (fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0]) : S !== SIZE.wide ? (u === 'MPa' ? 23 : S.num[0]) : amp ? 21 : u === 'MPa' ? 19 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u); w = wide(num, z);
-      if (!slot || w >= slot) { slot = w; slotAt = wall; } else if (wall - slotAt > 10) slot = w; put(unit, 'x', n1(S.p + slot + (ph ? 2 : 4)));
+      var amp = /e/.test(fig), z = S === SIZE.flat || S === SIZE.panel ? S.num[0] : ph ? (fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0]) : S !== SIZE.wide ? (u === 'MPa' ? 23 : S.num[0]) : amp ? 21 : u === 'MPa' ? 19 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u); w = wide(num, z);
+      if (!slot || w >= slot) { slot = w; slotAt = wall; } else if (wall - slotAt > 10) slot = w; put(unit, 'x', n1(nx + slot + (ph ? 2 : 4)));
       put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); put(rate, 'text', rt);
       if (rt && say && S === SIZE.tall && wide(rate, small) + wide(word, small + (hot ? 100 : 0)) + 5 > W - 2 * S.p) put(rate, 'text', '');
     }
 
+    var hb = null;
+    function hourBar(a, lim) {
+      if (a == null) { if (hb) trim(hb, 0); return; } if (!hb) hb = sv('g', { 'class': 'bg-hour' }, svg); var y = S.word[1] - 7, w = Math.min(52, W * 0.33), x = W - S.p - w, k = w / (1.3 * lim), over = a > lim, q = [[x, w, '#263644', 0], [x, Math.min(w, a * k), over ? NUM.alarm : '#9fb4c4', 0], [x + lim * k, w - lim * k, BAR.alarm, 0], [x + lim * k - 0.8, 1.6, '#fff', 3]];
+      q.forEach(function (b, i) { var e = pool(hb, i, 'rect'); put(e, 'x', n1(b[0])); put(e, 'y', n1(y - b[3])); put(e, 'width', n1(Math.max(0, b[1]))); put(e, 'height', 6 + 2 * b[3]); put(e, 'fill', b[2]); if (i === 2) put(e, 'fill-opacity', over ? 1 : 0.55); });
+    }
     function drawBar(o, Z) {
       var ends = [o.tl != null && o.tl > o.lo ? show(o.tl, f_().d) : '', o.end || (o.th != null && o.th < o.hi ? show(o.th, f_().d) : '')], P = S.p, R = W - P, y = H - S.bar[1], h = S.bar[0];
       put(limLo, 'text', S.lim ? ends[0] : ''); put(limHi, 'text', S.lim ? ends[1] : ''); [limLo, limHi].forEach(function (e, i) { put(e, 'x', n1(i ? R : P)); put(e, 'y', n1(y + 4)); put(e, 'font-size', (lims || 1).toFixed(2)); });
@@ -259,6 +274,18 @@
       function e_() { var e = pool(bar, 0, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(y - h / 2)); put(e, 'height', h); put(e, 'fill', '#263644'); put(e, 'data-zone', 'none'); }
     }
     function f_() { return famOf(id, st.si); }
+    /* prototype: the range a walkthrough step names, in its own colour (cyan), on the bar and behind the line; p.mid: the target in the middle */
+    var gl = null;
+    function goal(o, view, p) {
+      var q = (RD.PanelGoals || {})[id], on_ = q && X && st.v != null && !o.log; if (!on_ && p.mid == null) { if (gl) trim(gl, 0); return; } if (!gl) gl = sv('g', { 'class': 'bg-goal' }); if (gl.nextSibling !== line) svg.insertBefore(gl, line);
+      var n = 0, a = S.top, b = H - S.low, Y = view && b - a > 8 ? function (v) { return b - (v - view.lo) / (view.hi - view.lo) * (b - a); } : null, P = S.p, R = W - P, el_ = function (t, at) { var e = gl.childNodes[n]; if (!e || e.tagName !== t) { if (e) trim(gl, n); e = sv(t, {}, gl); } n++; for (var k in at) put(e, k, at[k]); };
+      if (p.mid != null) { if (Y) el_('path', { d: 'M' + n1(P) + ' ' + n1(Y(p.mid)) + 'H' + n1(R), stroke: '#dfe7ec', 'stroke-width': 1, 'stroke-dasharray': '2 4', fill: 'none', opacity: .8 }); if (X) el_('path', { d: 'M' + n1(X.at(p.mid)) + ' ' + n1(X.y - X.h / 2 - 1) + 'v' + (X.h + 2), stroke: '#fff', 'stroke-width': 1.6, fill: 'none' }); }
+      if (on_) {
+        var x0 = X.at(q.lo), x1 = X.at(q.hi), y = X.y + X.h / 2 + 3, one = q.lo === q.hi;
+        if (Y) { var t = Math.max(a, Math.min(b, Y(q.hi))), u = Math.max(a, Math.min(b, Y(q.lo))); if (u - t > 0.5) el_('rect', { x: n1(P), y: n1(t), width: n1(R - P), height: n1(u - t), fill: '#4fe3ff', 'fill-opacity': .13 }); [[q.hi, t], [q.lo, u]].forEach(function (k) { if (k[1] > a + 0.3 && k[1] < b - 0.3) el_('path', { d: 'M' + n1(P) + ' ' + n1(k[1]) + 'H' + n1(R), stroke: '#4fe3ff', 'stroke-width': 1.3, fill: 'none' }); }); }
+        el_('path', { d: one ? 'M' + n1(x0) + ' ' + n1(X.y - X.h / 2 - 2) + 'V' + n1(y + 1) : 'M' + n1(x0) + ' ' + n1(X.y - X.h / 2) + 'V' + n1(y) + 'H' + n1(x1) + 'V' + n1(X.y - X.h / 2), stroke: '#4fe3ff', 'stroke-width': 2, fill: 'none' });
+      } trim(gl, n);
+    }
 
     function update(p) {
       if (!p) return; var s = p.snap; if (!s) return;
@@ -286,8 +313,12 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
       if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 1 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
       if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
       var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
+      /* prototype: while the plant is heated up or cooled down (Mode 3 to 5) the rate stands per hour, as its limit does, with a small bar and a mark at the limit (the plant's own alarm on that rate) */
+      var hr = !ph && RD.PanelProto && RD.PanelProto.v && id === 'ims2immk7ks' && I.plant_mode >= 3 && fin(I.tavg_rate), hl = null; if (hr) { (opt.rows || rows(live())).forEach(function (a) { if (a.instrument === 'tavg_rate' && fin(a.setpoint)) hl = hl == null ? Math.abs(a.setpoint) : Math.min(hl, Math.abs(a.setpoint)); }); var rh = I.tavg_rate * (si ? 1 : 1.8), r1 = Math.round(rh); rt = (r1 < 0 ? '−' : '+') + Math.abs(r1) + ' ' + f.u + '/h'; if (hl != null) { hl = hl * (si ? 1 : 1.8); if (!z || RANK[z.c] < 2) say = ''; } }
+      hourBar(hr && hl != null && !say ? Math.abs(rh) : null, hl);
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.wide ? ' %' : ' % power');   // the steps of a startup name this figure
-      var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
+      var gq = p.sayGoal && (RD.PanelGoals || {})[id]; if (gq && x != null) say = x > gq.hi ? off(x, gq.hi, f) + ' above range' : x < gq.lo ? off(x, gq.lo, f) + ' below range' : 'in range';
+      var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : gq && say !== 'in range' ? '#4fe3ff' : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);
 
       /* bar */
@@ -303,13 +334,14 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         var mn = x, mx = x; parts.forEach(function (b) { mn = Math.min(mn, F(b.lo)); mx = Math.max(mx, F(b.hi)); }); var n0 = win && win.count; win = windowOf(win, Z, z, mn, mx, x, Math.sign(log ? (I.startup_rate || 0) : shownRate), o.hi - o.lo, log, wall);
         if (win.count !== n0) { ease = view && !calm && !opt.still ? { from: view, at: wall } : null; if (!ease) view = win.n; }
         if (ease) { var e = Math.min(1, (wall - ease.at) / 0.5), k = e * e * (3 - 2 * e); view = { lo: ease.from.lo + (win.n.lo - ease.from.lo) * k, hi: ease.from.hi + (win.n.hi - ease.from.hi) * k }; if (e >= 1) { ease = null; view = win.n; } else if (mn < view.lo || mx > view.hi) view = { lo: Math.min(view.lo, mn), hi: Math.max(view.hi, mx) }; }   // the line is never cut
-        var strip = 0.1 * (view.hi - view.lo); if (z.b < view.lo + strip) view = { lo: z.b - strip, hi: view.hi }; else if (z.a > view.hi - strip) view = { lo: view.lo, hi: z.a + strip };   // and the zone it is in is always seen
+        if (p.view) view = p.view; var strip = p.view ? -1e9 : 0.1 * (view.hi - view.lo); if (z.b < view.lo + strip) view = { lo: z.b - strip, hi: view.hi }; else if (z.a > view.hi - strip) view = { lo: view.lo, hi: z.a + strip };   // and the zone it is in is always seen
         var a = S.top, b = H - S.low, x0 = S.p, x1 = W - S.p, Y = function (q) { return Math.max(a, Math.min(b, b - (q - view.lo) / (view.hi - view.lo) * (b - a))); }, wk = view.lo + '|' + view.hi, moved = wk !== keys.win;
         
         var turn = keys.past !== past.length || past.length > 1 && Math.abs(past[past.length - 1].from - keys.from) > 0.004; if (moved || turn) { keys.win = wk; keys.past = past.length; keys.from = past[past.length - 1].from; bands(back, edges, past, x0, x1 - 4, a, b, Y, x1); }
         if (moved || turn || lineT == null || t < lineT || t - lineT >= 0.7 || Math.abs(Y(x) - keys.y) > 0.4) { lineT = t; keys.y = Y(x); put(line, 'points', path(parts, t, WIN, F, x0, x1 - 4, Y, x)); put(dot, 'cx', n1(x1 - 4)); put(dot, 'cy', n1(Y(x))); }
         put(dot, 'r', 2.4); put(dot, 'fill', c);
       }
+      goal(o, view, p);
       if (big) big.draw(st, Mm, t, F, z, say || rt, num.textContent, unit.textContent);
     }
 

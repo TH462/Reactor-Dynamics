@@ -137,6 +137,7 @@
   function fitColumns(app, r, b) {
     if (app.classList.contains('sim-hidden')) return;   // ⛶ — no column to give it to
     if (manual.simW != null) return;                    // operator dragged it; hands off
+    if (app.hasAttribute('data-pp-held')) return;       // prototype ?panel=: the player set the controls' column; the walkthrough keeps its width
     var kept = RD.BoardPanels && RD.BoardPanels.width();   // the card board's panels open again as they were, not at another balance of board and column
     if (kept) { app.style.setProperty('--simcol-w', kept + 'px'); return; }
     var sim = Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, cssPx(app, '--simcol-w', SIMCOL_BASE)));
@@ -172,8 +173,9 @@
     var va = view.getBoundingClientRect();
     var right = app.querySelector('.right-col'), plant = app.querySelector('.plant-area');
     if (right && plant) {
-      splitV.style.left = (va.right - ar.left) + 'px';
-      splitV.style.width = Math.max(9, right.getBoundingClientRect().left - va.right) + 'px';
+      var ctl = document.getElementById('ctlCol'), vr = ctl && ctl.offsetWidth ? ctl.getBoundingClientRect().right - 2 : va.right;   // prototype ?panel=: the controls stand between
+      splitV.style.left = (vr - ar.left) + 'px';
+      splitV.style.width = Math.max(9, right.getBoundingClientRect().left - vr) + 'px';
       splitV.style.setProperty('--grip-x', ((plant.getBoundingClientRect().right - va.right) / 2) + 'px');
       splitV.style.setProperty('--grip-y', (va.top - ar.top + va.height / 2) + 'px');
     }
