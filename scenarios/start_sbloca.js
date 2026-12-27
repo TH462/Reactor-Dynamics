@@ -86,14 +86,14 @@
           // MEASURED ticks at 5:52-5:58 for the press at 5:00, so it falls due at 7 min. The row grades the mode AUTO selects, not the
           // valve alone (#960): the post-trip Tavg-mode dumps stand 2.6 % open with no press.
           // Skipped, the core uncovers for a while at 20:46 (3.6 %, cladding 677 degF).
-          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 in Dump setting and press Enter.', 'Cooling lowers the pressure, so more water gets in. The dump cools the plant by 60 °F an hour. Near 15 min the break cools faster. If you press later, it may never open.',
+          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 in Dump setting and press Enter.', 'Cooling lowers the pressure, so more water gets in. The dump cools the plant by 60 °F an hour. Near 15 min the break cools it faster, and then the dump may never open.',
             { act: true, due: 420, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 17:22-17:28 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15).
           ['17 min', 'Primary pressure follows Steam pressure down.', 'Boiling water is as hot as its pressure allows. When the steam generator cools it, the pressure falls.',
             { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'boil' }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // MEASURED 33:16-33:22 at 650 psig, which the board prints as 663-665 psi (it reads absolute). Ginna's analysis: 714.7 psia.
-          ['33 min', 'The accumulators inject.', 'Gas pushes the water out of these tanks at about 665 psi. Pressurizer level is 0 until about 1½ hours.',
+          ['33 min', 'The accumulators inject.', 'Below about 665 psi, gas pushes water out of these tanks. Pressurizer level is 0 until about 1½ hours.',
             { done: { id: 'acc', p: 'accumulators_discharging', v: true }, hl: ['Accumulators'] }],
           // MEASURED 67:37-67:43 at 140 psig (1.066 MPa absolute); from 1 h 15 min to 3 h it stays 77-138 psig while steam falls to
           // 18. On the board (absolute, seeds 42 / 7 / 123, 2026-12-27): 154 psi at the tick, 106-129 psi from 1 h 30 min to 3 h, 119-121 at 2 h. The low-head pumps' curve starts at 200 psig, 215 psi on the board (pwr2_eccs LHSI, sourced there; the row had the number until 2026-12-27, no room) and carries most of the flow by 100.

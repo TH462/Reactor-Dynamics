@@ -49,7 +49,7 @@
           ['from 40 s', 'The turbine takes no steam, yet Steam flow stays near 300 gpm.', 'This steam leaves through the break. Containment pressure stays near 0 psig, so the break is outside. On the chart this flow is Total SG Steam Draw.',
             { done: { id: 'tell', ch: 'instr', p: 'steam_flow', max: 0.005, after: 'trip', and: [{ p: 'steam_dump_valve_pct', max: 1 }, { p: 'containment_pressure_mpa', max: 0.11512 }] },
               hl: ['Steam Flow', 'Turbine Steam Flow', 'Containment Pressure'] }],
-          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'The break is on the turbine side, so shutting this valve cuts off its steam.',
+          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'The break is on the turbine side, so shutting this valve stops the steam to it.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // STEAM GENERATOR LEVEL LOW: 1:07, bottom 26 % at 1:12-1:15, back over 33 % by 1:30 (seeds 42 / 7 / 123, 2026-12-27).
           // MEASURED 1:05: the break 0.0 kg/s, the lagging gauge 35 gpm (under the text's 100); 49 gpm on the 32 s early-shut route.
@@ -61,7 +61,7 @@
           // cue (3:14) keeps it off solid. Graded on the letdown flow itself, so the row stays open while letdown is isolated.
           // What fills it, MEASURED 2026-12-27, seeds 42 / 7, shut at 1:40 with letdown shut: charging stops by itself by 10 min, and level still goes 63 % at 10 min to 87 % at 30: seal water.
           // The time cell was `if` (text review 2026-12-15): MEASURED seeds 42 / 7 on the route (SHUT at 1:00) the card reads NORMAL throughout; SHUT at 1:40, ISOLATED from 1:19.
-          ['any time', 'Inventory tab: if Letdown reads ISOLATED, press OPEN once Pressurizer level is above 20 %.', 'With letdown shut, water pumped into the coolant pump\'s seals fills the pressurizer.',
+          ['any time', 'Inventory tab: if Letdown reads ISOLATED, press OPEN once Pressurizer level is above 20 %.', 'Letdown lets water out. With it shut, water pumped into the pump seals fills the pressurizer.',
             { act: true, done: { id: 'ltdn', p: 'letdown_flow_actual', min: 1e-5, after: 'stop', and: { p: 'pzr_level_pct', min: 20 } }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] },   // due: false: cued on a reading (critic round 2; the cue came at 3:14 on the playtest route)
         { head: 'Feed and hold the sealed-off generator', rows: [
           // MEASURED 4:55 / 4:54 at 1,060 psi (7.31 MPa); SG PRESS HI at 4:58; the ADV 26-29 % open at 25 min. Text review 2026-12-15, a

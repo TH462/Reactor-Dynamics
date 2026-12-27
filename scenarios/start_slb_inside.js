@@ -43,7 +43,7 @@
           // MEASURED 0:12 both seeds (0:09 from 1.0 psig), cause si_hi_ctmt_press; injection flow starts at 2:20, primary 1,387 psia (the pumps' top pressure: 1,389.7 psia, pwr2_eccs HHSI_PSIA_GPM).
           ['10 s', 'The reactor trips, and safety injection (ECCS) starts.', 'High containment pressure causes both. The ECCS pumps cannot add water until Primary pressure is under 1,400 psi, at about 2 min.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, after: 'brk', and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
-          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'Shutting this valve cuts off the steam to a break on its turbine side. Without a press it shuts by itself near 100 s.',
+          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'Shutting this valve cuts off the steam to a break on its turbine side. Left alone, it shuts by itself near 100 s.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // MEASURED 2026-12-21 (after the #848 2.0 s high-high confirmation): spray flowing at 2:13-2:14, 35.9 psig. Earlier: MEASURED 2:08: spray flowing at 35.4 psig. The high-high signal came at 1:41 (30 psig); the fans run from SI. (#799 walls, 0 psig start, 2026-12-15)
           ['2 min', 'Containment spray starts by itself.', 'The signal comes at 30 psig. The cold spray water turns steam back into water. Containment Spray Running alarms.',
