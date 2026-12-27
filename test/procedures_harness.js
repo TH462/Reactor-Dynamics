@@ -405,7 +405,7 @@
         var num = function (d) { var e = /old (WITHDRAW|INSERT) until (?:it|Coolant temp) reads (?:above |below )?([+−]?\d+(?:\.\d)?)/.exec(d.t), m = /(?:below|above) ([+−]?\d+(?:\.\d)?)/.exec(d.t.slice(0, e.index)), n = function (x) { return +x.replace('−', '-'); }; return { lo: e[1] === 'WITHDRAW', to: n(e[2]), v: d.when ? n(m[1]) : null }; };
         if (trim.held) { var h = num(trim.held), y = val(trim.held); if ((h.lo ? y >= h.to : y <= h.to) || g.steps >= 626) { issue({ action: 'rod_stop', group_id: gid }); trim.held = null; } return; }
         var j = ordMet ? ordMet.indexOf(false) : 0; if (j < 0) j = st.accs.length - 1;   /* every row met: the range is kept until Continue */
-        st.do.forEach(function (d) { if (trim.held || !d.hold || d.rows.indexOf(j) < 0) return; var h = num(d), y = val(d); if (h.lo ? (h.v == null ? y < h.to : y < h.v) && g.steps < 616 : y > h.v) { trim.held = d; issue({ action: 'rod_start', group_id: gid, direction: h.lo ? 1 : -1, speed: 'slow' }); } });
+        st.do.forEach(function (d) { if (trim.held || !d.hold || d.over || d.rows.indexOf(j) < 0) return;   /* `over`: drawn in place of the next line only after the plant lowered Load */  var h = num(d), y = val(d); if (h.lo ? (h.v == null ? y < h.to : y < h.v) && g.steps < 616 : y > h.v) { trim.held = d; issue({ action: 'rod_start', group_id: gid, direction: h.lo ? 1 : -1, speed: 'slow' }); } });
       }
       function cardTrim(s) {
         if ((st.do || []).some(function (d) { return d.hold; })) return cardHold(s);

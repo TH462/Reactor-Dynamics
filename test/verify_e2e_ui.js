@@ -5974,7 +5974,7 @@ async function testObservationStepAckButton(page) {
    * held the last), so the first heatup step is stripped to one, before the walkthrough reads the pool. */
   await page.evaluate(function () {
     var s0 = globalThis.RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[0];
-    delete s0.acc; delete s0.accs;
+    delete s0.acc; delete s0.accs; delete s0.do;   /* and out of the short form: a short step always has checks (run_ckl_short) */
   });
   await startWalkthrough(page, 'pwr_heatup');
 
