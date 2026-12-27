@@ -3015,6 +3015,7 @@ select.num-input { width: auto; }
 .ckl-pair[hidden] { display: none; }
 .ckl-next { border-color: var(--running); font-weight: 700; }
 #cklBtns .ckl-next-main { background: #1f6b45; border-color: #58c98d; color: #fff; }
+#cklBtns:has(.ckl-offer) { flex-wrap: wrap; } .ckl-offer { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; } .ckl-offer p { flex: 1; margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-2); } .ckl-offer b { color: var(--text); } #cklBtns .ckl-offer .btn { flex: 0 0 auto; }
 .ckl-done { opacity: 0.62; border-left: 3px solid var(--running); }
 .ckl-done .ckl-ico { color: var(--running); }
 .ckl-active { border-left: 3px solid var(--caution); }
@@ -3303,6 +3304,16 @@ select.num-input { width: auto; }
 .wt-desc { font-size: 13px; color: var(--text); margin-top: 2px; line-height: 1.45; }
 .wt-modes { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
 .wt-row > .btn { flex: 0 0 auto; white-space: nowrap; }
+/* A walkthrough's row is a card that opens in place: the whole head is the key (44 px or more for a finger), Start stands under the introduction */
+.wt-row:has(> .wt-head) { display: block; padding: 0; }
+.wt-row.wt-open { border: 1px solid var(--key-bd); border-radius: 4px; background: var(--bg-elevated); margin: 6px 0; } .wt-row.wt-open.wt-next { border-color: var(--key-on-bd); background: #2f6b4a26; }
+.wt-head { display: block; position: relative; width: 100%; min-height: 44px; padding: 10px 34px 10px 10px; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.wt-head > span { display: block; } .wt-head:hover { background: #ffffff07; } .wt-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wt-head > i { position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: translateY(-75%) rotate(45deg); } .wt-open .wt-head > i { transform: translateY(-25%) rotate(225deg); }
+.wt-open .wt-desc { display: none; }
+.wt-body { padding: 0 10px 12px; } .wt-body[hidden] { display: none; }
+.wt-intro { margin: 0 0 8px; max-width: 68ch; font-size: 14px; line-height: 1.5; color: var(--text); } .wt-body .wt-modes { font-size: 13px; color: var(--text-2); margin: 0 0 10px; }
+.wt-row .wt-body .btn.wt-start { min-width: 120px; min-height: 36px; background: var(--key-on); border-color: var(--key-on-bd); color: var(--key-on-tx); } .wt-body .mp-confirm { margin-top: 10px; }
 /* the restart confirm takes its own line under the row instead of squeezing the name and the button (playtest 2026-12-14) */
 .wt-row:has(> .mp-confirm) { flex-wrap: wrap; }
 .wt-row > .mp-confirm { flex: 1 0 100%; }
@@ -3873,8 +3884,6 @@ select.num-input { width: auto; }
 .ckl-stand:is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) { border-left-color: #ffd166; } :is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) .ckl-stand-h > span { color: #ffd166; } .ckl-stand-in .ckl-stand-h > span { color: #7fd6a0; }
 .ckl-stand-done { color: var(--text-2); }
 .ckl-do-back { opacity: .62; } .ckl-do-back .ckl-do-now { border-left-color: transparent; background: none; }
-.ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
-.ckl-intro p { margin: 4px 0 0; } .ckl-intro .ckl-intro-skip { color: var(--text-2); }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }
 /* EXPECTED ALARMS: light gray marks one that is on; yellow and red are for trouble, and the card's blue is for what to do now. "On" keeps its room, so nothing moves when an alarm comes */
 .ckl-alarms { margin: 8px 0 2px; } .ckl-alarms-h { display: block; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }

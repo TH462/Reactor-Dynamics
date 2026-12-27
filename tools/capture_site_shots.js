@@ -136,7 +136,7 @@ function said(what, html, re) {
     const alt = /alt="[^"]*\bat step (\d+) of (Startup Part \d)/.exec(HOME);
     if (!alt || +alt[1] !== n) throw new Error('FIG. 2: the alt text and the caption name different steps');
     const q = await sim('&mmode=walkthroughs');
-    await q.evaluate((leg) => { const row = [...document.querySelectorAll('#missionOverlay .wt-row')].find((x) => x.textContent.indexOf(leg) >= 0); row.querySelector('button').click(); }, alt[2]);
+    await q.evaluate((leg) => { const row = [...document.querySelectorAll('#missionOverlay .wt-row')].find((x) => x.textContent.indexOf(leg) >= 0); row.querySelector('[data-wtstart]').click(); }, alt[2]);
     await q.waitForTimeout(4000);
     const col = await q.$('.right-col'), text = await col.innerText(), at = /step (\d+) of (\d+)/i.exec(text);
     if (!at || +at[1] !== n || +at[2] !== of || text.indexOf(alt[2]) < 0) throw new Error('FIG. 2 says step ' + n + ' of ' + of + ' of ' + alt[2] + '; the panel says ' + (at ? at[0] : 'no step') + ':\n' + text.slice(0, 300));

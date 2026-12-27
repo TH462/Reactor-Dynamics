@@ -422,7 +422,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
   }); }
   async function menu(p, mode, sel) {   // the player's way in
     await p.locator('.pv-top [aria-label=Menu]').tap(); await p.W(300); await p.locator('#mainMenuBtn').tap(); await p.W(500);
-    await p.locator('#missionOverlay [data-mmode="' + mode + '"]').first().tap(); await p.W(400); await p.locator('#missionOverlay ' + sel).first().tap(); await p.W(1300);
+    await p.locator('#missionOverlay [data-mmode="' + mode + '"]').first().tap(); await p.W(400); if (/data-wtstart/.test(sel)) { await p.locator('#missionOverlay ' + sel.replace('wtstart', 'wtopen')).first().tap(); await p.W(200); } await p.locator('#missionOverlay ' + sel).first().tap(); await p.W(1300);
     if (await p.locator('#missionOverlay [data-mconfirm-go]').count()) { await p.locator('#missionOverlay [data-mconfirm-go]').first().tap(); await p.W(1300); }
   }
 
