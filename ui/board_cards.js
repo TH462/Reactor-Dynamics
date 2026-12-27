@@ -154,7 +154,7 @@
    * them, in every window: test/verify_card_board_ui.js, SAME SPOT. Safety injection heads Inventory and Emergency alike. In a small window COL2 begins the second column. */
   var COL2 = { primary: 'Relief valves', inventory: 'Accumulator', secondary: 'Main steam valve', emergency: 'Main steam valve' };
   function machines(k) {
-    var L = (k === 'emergency' ? EMERGENCY : PARTS[k].parts).slice(); if (small && k === 'primary') L.splice(3, 0, L.splice(2, 1)[0]);   // the spray under the relief valves there, so that the coolant pump's OFF is under nobody's key
+    var L = (k === 'emergency' ? (pp() ? PP.emergency : EMERGENCY) : PARTS[k].parts).slice(); if (small && k === 'primary') L.splice(3, 0, L.splice(2, 1)[0]);   // the spray under the relief valves there, so that the coolant pump's OFF is under nobody's key
     return L.map(function (m) { return { m: m, c: small && COL2[k] === m[0] }; });
   }
   /* what of the plant stays bright with it: the machines those keys move, their pipes, and the readings beside them */
@@ -229,7 +229,7 @@
   function words() {
     say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); });   // the ppm still to come is the target less what "now" reads; both stand under it
     say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); var held = false, t = say('imrppq5r7kw', function (w) { w = HELD[w] || STATE[w] || w; held = w === HELD.TAVG || w === HELD['STM PRESS']; return w; });
-    var l = t.closest('.cc-row').querySelector('.cc-lab'); if (l) l.style.visibility = held ? '' : 'hidden';
+    var l = t.closest('.cc-row'); if (l = l && l.querySelector('.cc-lab')) l.style.visibility = held ? '' : 'hidden';
   }
 
   var SCRAM = 'imrqr8ecji6';
@@ -285,6 +285,7 @@
     var F = s.instruments || {}, T = s.true_state || {};
     if (id === '=temp') return { n: F.containment_temp == null ? '\u2014' : (si() ? F.containment_temp : F.containment_temp * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     if (id === '=fans') return { n: F.ctmt_fan_active ? small ? 'Emergency' : 'Emergency cooling' : fansOn(s) ? 'Running' : 'Stopped', u: '', c: '' };
+    if (id === '=tref') return { n: F.tref == null ? '\u2014' : (si() ? F.tref : F.tref * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
     var t = el.tiles[id] || (el.tiles[id] = tile(id)); if (!t) return { n: '', u: '', c: '' };
@@ -313,7 +314,7 @@
   /* the tab a reading belongs to: where its tile stands, or, for one that stands on the diagram alone, its system */
   /* the keys of this board in the guide's list of keys, and gone with it */
   function listKeys() { var p = document.querySelector('.help-keys'), o = document.getElementById('ccKeys'); if (o) o.remove(); if (on && p && !PH()) { o = p.appendChild(mk('span', '', ' · ' + Object.keys(LETTER).map(function (q) { return q.toUpperCase() + ' — ' + TABS[LETTER[q]]; }).join(' · ') + ' controls; the same letter again — back to the tab before')); o.id = 'ccKeys'; } }
-  function homeAt(id) { return homeOf[id] || (TAGS[id] || [])[2]; }
+  function homeAt(id) { return homeOf[id] || (TAGS[id] || [])[2] || pp() && PP.home(el, id); }
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
     if (id === 'emergency') { var t = el.tiles[i]; if (!t) return null; var q = document.createComment(i); el.lend.push({ t: t, there: q, home: t.parentNode.insertBefore(document.createComment(i), t) }); return q; } t = tile(i); if (!t) return null; el.tiles[i] = t; homeOf[i] = id; t.classList.add('cc-tile');
@@ -369,7 +370,6 @@
     Object.keys(TABS).forEach(function (t) { var b = el.tabs[t] = tb.appendChild(mk('button', 'cc-tab ' + loop(t), TABS[t])); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'cc-tab-' + t; b.setAttribute('aria-controls', 'ccPage'); b.setAttribute('data-tab', t); var q = Object.keys(LETTER).filter(function (l) { return LETTER[l] === t; })[0].toUpperCase(); b.title = TABS[t] + ' controls (key ' + q + '; ' + q + ' again: back to the tab before)'; b.setAttribute('aria-keyshortcuts', q); opener(b, t); if (Object.keys(el.tabs).length === (pp() ? 3 : ROW1)) tb.appendChild(mk('i', 'cc-brk')); });
     /* not Up and Down: on this board they are the rods (ui/app.js), whatever has the focus */
     tb.addEventListener('keydown', function (e) { var K = Object.keys(TABS), i = K.indexOf(e.target.getAttribute('data-tab')), N = K.length, d = { ArrowRight: 1, ArrowLeft: N - 1 }[e.key], n = e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : d ? (i + d) % N : -1; if (i < 0 || n < 0) return; e.preventDefault(); show(K[n]); el.tabs[K[n]].focus(); });
-    if (pp()) { el.askBox = pn.appendChild(mk('div', 'pp-step')); rows([['', [], 'watch']], el.askBox, 'reactor'); }
     el.slot = pn.appendChild(mk('div', 'cc-slot')); el.slot.id = 'ccPage'; el.slot.setAttribute('role', 'tabpanel');
     need();
     if (PANEL) at(pn, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
@@ -518,7 +518,7 @@
     return row ? [].map.call(row.querySelectorAll('.cc-tile[data-item]'), function (q) { return q.getAttribute('data-item'); }).filter(function (q) { return ACT[q]; }) : [];
   }
   function acts(ids) {
-    var want = {}; ids.forEach(function (i) { ACT[i].forEach(function (t) { want[t] = 1; }); }); var key = Object.keys(want).join(); if (!el || (el.act || '') === key) return; el.act = key;
+    if (pp()) PP.point(ids); var want = {}; ids.forEach(function (i) { ACT[i].forEach(function (t) { want[t] = 1; }); }); var key = Object.keys(want).join(); if (!el || (el.act || '') === key) return; el.act = key;
     [].forEach.call(el.stage.querySelectorAll('.cc-hit, .cc-full'), function (x) { x.classList.remove('cc-hit', 'cc-full'); }); el.glow.textContent = '';
     Object.keys(want).forEach(function (t) {
       if (BIT[t]) { tile(BIT[t][0]).classList.add('cc-full'); if (BIT[t][0] === 'reactorVessel') el.rvg.reactor.forEach(function (g) { g.classList.add('cc-full'); }); return; } var w = LAY.ways.filter(function (q) { return q[0] === t; })[0];
@@ -544,7 +544,7 @@
     var c = h.i ? [].filter.call(all('.cc-panel .cc-tile[data-item]'), function (q) { return (ACT[q.getAttribute('data-item')] || []).indexOf(h.i) >= 0; }) : [];
     if (!c.length && h.m) c = [].filter.call(all('.cc-slot .cc-sec'), function (x) { var n = x.getAttribute('data-sec'); return n === h.m || (WITH[h.m] || []).indexOf(n) >= 0; }); c.forEach(function (x) { x.classList.add('cc-hint'); });
   }
-  function near(k) { if (!el || el.near === k) return; el.near = k; Object.keys(TABS).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); dim(); }
+  function near(k) { if (!el || el.near === k) return; el.near = k; Object.keys(TABS).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); if (pp()) PP.mark(); dim(); }
   function idIn(x) { if (x.getAttribute('data-tag')) return x.getAttribute('data-tag'); var c = [].filter.call(x.querySelectorAll('[data-rd], .cc-tile'), function (q) { return q.getClientRects().length && TAGS[q.getAttribute('data-rd') || q.getAttribute('data-item')]; })[0]; return c && (c.getAttribute('data-rd') || c.getAttribute('data-item')); }
   function link(id) {
     if (!el || el.link === id) return; el.link = id;
@@ -581,7 +581,8 @@
     if (!el) return; var want = {}, lit = {};
     GLOW.forEach(function (c) { [].forEach.call(all('.' + c), function (h) {
       var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id;
-      if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1;
+      if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1; if (lit[id] && pp() && !homeOf[id]) return;   // it stands in the diagram, not under a tab
+     
       var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); }); });
