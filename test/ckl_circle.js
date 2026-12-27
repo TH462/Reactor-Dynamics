@@ -18,7 +18,7 @@ exports.bad = function (S, pr, ck) {
     if (!open.length) b.push('no open circle and Continue dark');
     var n = S.marked(st, ck, row), d = st.do[n[0]], i = open[0];
     if (open.length && !S.isRule(d) && n[0] !== i) b.push('the circle is on "' + st.do[i].t.slice(0, 40) + '", the marked line is "' + d.t.slice(0, 40) + '"');
-    if (i >= 0 && !st.do[i].fix && !st.do[S.home(st, row)].fix && !(ck.do_wait && ck.do_wait.k === i) && !((st.do[i].until || {}).p === 'load_cmd_mwe' && ck.do_ever && !ck.do_ever[i]) && st.do[i].rows.concat(S.own(st, i)).every(function (r) { var e = st.accs[r], out = (ck.row_now || [])[r] === false; return ((ck.accs || [])[r] || {}).met && !(out && (e.keep || e.cont)); })) b.push('the circle is on "' + st.do[i].t.slice(0, 40) + '", and Continue does not need it any more');
+    if (i >= 0 && !st.do[i].fix && !(st.do[S.home(st, row)] || {}).fix && !(ck.do_wait && ck.do_wait.k === i) && !((st.do[i].until || {}).p === 'load_cmd_mwe' && ck.do_ever && !ck.do_ever[i]) && st.do[i].rows.concat(S.own(st, i)).every(function (r) { var e = st.accs[r], out = (ck.row_now || [])[r] === false; return ((ck.accs || [])[r] || {}).met && !(out && (e.keep || e.cont)); })) b.push('the circle is on "' + st.do[i].t.slice(0, 40) + '", and Continue does not need it any more');
     if (i >= 0 && st.do[i].fix && !(d === st.do[i])) b.push('a circle on a line that is not drawn');
     m.forEach(function (q, k) { if (q === 'done' && S.own(st, k).some(function (r) { return !((ck.accs || [])[r] || {}).met && !(ck.row_now || [])[r]; })) b.push('an X with an open check: ' + st.do[k].t.slice(0, 40)); });
   }
