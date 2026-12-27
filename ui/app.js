@@ -5627,7 +5627,7 @@
   }
   /* What speed should the plant be running at for the step on screen — null when no walkthrough
    * is running, in which case the clock is nobody's business but the player's. */
-  function cklStepSpeed(s, a, free) {   // `free`: without the drop to SLOW_MOST that a rule asks for
+  function cklStepSpeed(s, a) {
     if (!a) return null;
     var rung = cklRungFor(a.st, a.ck);
     if (!rung) return 1;
@@ -5635,8 +5635,8 @@
     /* the clock never changes under a held rod button, not even when the step is done, but for one case: at 1× it goes up to SLOW_MOST, after its warning, while SLOW is lit and the row waits. */
     /* MEASURED 2026-12-26 (owner: "stuck trying to do it in real time"): Startup Part 3 step 4 opens with ΔREF 6 °F low, WITHDRAW held at once kept the clock at 1×, and 2 minutes later it was still held */
     if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) {
-      var at = (s.metadata && s.metadata.time_acceleration) || 1, own = cklHand && cklHand.step === cklNoteStepKey(s) && cklHand.v === at;   // the player pressed 1× on this step: it stays theirs, under the held button and after it
-      return at <= 1 && !own && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
+      var at = (s.metadata && s.metadata.time_acceleration) || 1;   // 1× pressed by the player or set by an alarm stays, under the held button and after it (`cklMost`, asked where the clock is raised)
+      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
     }
     if (met) return 1;                                    // the wait is over — hand it back
     if (press) return 1;                                  // the action first, then the wait (S-1)
@@ -5644,7 +5644,7 @@
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
     if (+a.st.moving_speed > 0 && rung.speed > +a.st.moving_speed && cklRodsMoving(s)) return +a.st.moving_speed;
-    if (!free && rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // SLOW is not lit, or a rule waits for the player's hand
+    if (rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // SLOW is not lit, or a rule waits for the player's hand
     if (!rung.warp) return rung.speed;
     var p = s.metadata && s.metadata.pacing;
     if (!p || p.warp_available !== false) return rung.speed;
@@ -5666,6 +5666,18 @@
   /* THE WAY BACK UP, ONE PRESS, AT THE WORKSTEP (owner, 2026-12-26: "it dropped me out of time warp and if I didn't notice would have been annoying"). The speed the card offers when the row on screen is a
    * wait and the clock runs slower than that wait is meant to: after an alarm took it down (never put back by itself), with Auto warp off, after a pause. 0: nothing to offer. Not while the walkthrough is
    * about to raise it, the player chose this speed or "Stay at 1×", a message waits to be put right, or the reactor has tripped. Never above a speed the player pressed on this step. */
+  /* THE MOST THE WALKTHROUGH MAY RAISE THE CLOCK TO, IN ONE PLACE (critic, 2026-12-27). A speed the player presses, "Stay at 1×", an alarm or a failure that takes the clock down (`stop`), and Play after a pause each set it;
+   * every automatic raise asks `cklMost`. It holds for the part of the step it was set on (`cklAutoKeyStr` without the wanted speed), so a rule that comes and goes, a held rod button or a typed number cannot pass it. Gone
+   * with a Rewind and with Auto warp switched on again; a saved game carries it. MEASURED before it, Startup Part 3 step 4: an alarm at 60×, then a rule: 1× -> 10× -> 60×; 5×, an alarm, WITHDRAW held: 1× -> 10×; 5×, save, load: 60× */
+  /* After a reactor trip only the player's own speed counts, as before: an accident walkthrough runs on through its trip and the alarms after it, and the card offers no button back there (`cklOffer`) */
+  var cklCap = null;    // { v, stop, at }: 0 is no limit
+  function cklCapAt(a) { return cklAutoKeyStr(a, {}, ''); }
+  function cklMost(s, a) { return a && cklCap && cklCap.at === cklCapAt(a) ? Math.min(cklCap.v || Infinity, (!(s.rps_state && s.rps_state.scrammed) && cklCap.stop) || Infinity) : Infinity; }
+  function cklCapSet(a, v, stop) { cklCap = a && (v || stop) ? { v: v || 0, stop: stop || 0, at: cklCapAt(a) } : null; }
+  /* an event of the plant took the clock down: not a half-second rate, not the walkthrough's own drop or its watch, which are put back */
+  function cklStopped(sn) { return !!sn && (/^(failure|alarm|trip_limit)$/.test(sn.reason) || (sn.reason === 'transient' && !isRateSnap(sn))); }
+  /* what the player chose, kept where a saved game picks it up (simulation_service.js `playerClock`) */
+  function cklKeep() { if (cklAuto.epoch === service.timelineEpoch) service.playerClock = cklCap || cklAuto.over ? { cap: cklCap, over: cklAuto.over, hand: cklHand, top: cklAuto.top, topStep: cklAuto.topStep } : null; }
   var cklHand = null;   // { v, step }: the speed the player pressed last, while the clock still stands there
   var cklWent = null;   // { step, why, at, again }: the last press of the button, and the cause it went up against
   function cklCause(n) { return n ? n.reason + ' ' + String(n.detail || '').replace(/[\d.,]+/g, '#') : ''; }
@@ -5674,7 +5686,9 @@
   function cklGoBack(v) {   // the walkthrough goes on pacing the step from here: this press is not an override
     var a = latest && cklActiveStep(latest), own = !!a && v < cklStepSpeed(latest, a);
     cklWent = { step: cklNoteStepKey(latest), why: cklCause(warpNote), at: Date.now() };
-    retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest, v) : null; cklAuto.key = null; cklHand = null;   // back to a speed of the player's own, below the step's: still theirs
+    retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest) : null; cklAuto.key = null; cklHand = null;
+    var top = cklAuto.top > 1 && cklAuto.topStep === cklNoteStepKey(latest) ? cklAuto.top : 0;
+    cklCapSet(a, own ? Math.min(v, top || v) : top); cklKeep();   // back to a speed of the player's own, below the step's: still theirs
     cmd({ action: 'set_speed', value: v });
   }
   function cklOffer(s) {
@@ -5725,19 +5739,11 @@
            suffix +
            ((s.true_state && s.true_state.speed_hold) ? '|h' : '');
   }
-  /* `v`: the speed the player takes. At SLOW_MOST or less it is recorded against the step's own speed, also while a rule holds the clock at SLOW_MOST, so it is still theirs when the rule is over */
-  function cklAutoKey(s, v) {
+  function cklAutoKey(s) {
     var a = cklActiveStep(s);
-    var want = cklStepSpeed(s, a, v <= RD.CklShort.SLOW_MOST);
+    var want = cklStepSpeed(s, a);
     if (want == null) return null;
     return cklAutoKeyStr(a, s, want);
-  }
-  /* THE DROP TO SLOW_MOST ONLY EVER LOWERS THE CLOCK OF A PLAYER WHO CHOSE A SPEED. MEASURED 2026-12-27 (critic): Startup Part 3 step 4 at the player's 1× or 5×, letdown ISOLATED or ΔREF −12 °F: the drop is a key of its
-   * own, so the walkthrough raised the clock to 10× and it stayed there. True while such a rule stands, the clock is at `want` or under it, and the player's own speed on this step is the reason */
-  function cklOwnSlow(s, a, want, cur) {
-    if (!a || cur > want || !cklAuto.over) return false;
-    var free = cklStepSpeed(s, a, true);
-    return free > want && cklAuto.over === cklAutoKeyStr(a, s, free);
   }
   /* THE INJECT FAILURE TAB IS FREE PLAY ONLY (OWNER RULING 2026-10-01: "Hide the inject failures tab
    * unless in free play."). Hidden while a walkthrough, lesson or campaign mission runs; back when it
@@ -5776,7 +5782,7 @@
     var was = warpAsk;
     if (warpStay && !warpSame(warpStay, s)) warpStay = null;
     warpAsk = null;
-    cklAutoSpeed(s, warpSame(was, s) ? was : null);
+    cklAutoSpeed(s, warpSame(was, s) ? was : null); cklKeep();
     if (was && !warpAsk && service.timeAcceleration === 1) wdFast.fast = false;   // the warning ended with no raise (1× pressed, a pause, the step met): the clock is not "back"
   }
   function syncWatchFast(a, s, want, cur, idle) {
@@ -5788,7 +5794,7 @@
      * an alarm, trip or failure stop's note stands, since those stops are never put back (rule in syncCklAutoSpeed). */
     var held = !!(s && s.true_state && s.true_state.speed_hold);
     var otherStop = !!(warpNote && warpNote.reason && warpNote.reason !== 'watchdog');
-    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want) && !cklOwnSlow(s, a, want, cur));
+    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want) && cur < cklMost(s, a));
     /* RECOVERY PUTS THE CLOCK BACK (render check 2026-12-20, MEASURED: 600x -> 1x on the break, "Fixed. ... the clock is back at this
      * step's speed" printed, clock still 1x 40 s later). The break landed mid-step, after the step-entry raise had latched
      * `cklAuto.key`, so nothing re-raised. Unlatch it here (same want/cur test as the clause, so the clause is true by
@@ -5804,12 +5810,17 @@
     if (pausedFor('beat')) return;
     /* A REWIND STARTS THE STEP OVER, SO A SPEED PRESSED BEFORE IT NO LONGER COUNTS (2026-12-22, chained layman S-3): `over` is keyed on
      * step, row and rung, which come back the same, so a 600× pressed on cooldown 11 before a Rewind held the clock at 10× after it. */
-    if (cklAuto.t != null && service.simTime < cklAuto.t - 1e-6) { cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }
+    if (cklAuto.t != null && service.simTime < cklAuto.t - 1e-6) { cklCap = null; cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }
+    if (cklAuto.epoch !== service.timelineEpoch) {   // another plant: what its saved game says the player had chosen, or nothing
+      var pc = service.playerClock || {}; cklAuto.epoch = service.timelineEpoch; cklAuto.key = null; cklAuto.back = 0; cklAuto.look = 0; cklAuto.drop = null;
+      cklCap = pc.cap || null; cklAuto.over = pc.over || null; cklHand = pc.hand || null; cklAuto.top = pc.top || 0; cklAuto.topStep = pc.topStep || null;
+    }
     cklAuto.t = service.simTime;
     var a = cklActiveStep(s);
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
-    var idle = !service || !service.running || Object.keys(pauseWhy).length > 0;
+    if (a && cklStopped(s.metadata && s.metadata.speed_snap)) cklCapSet(a, cklCap && cklCap.at === cklCapAt(a) ? cklCap.v : 0, cur);
+    var most = cklMost(s, a), idle = !service || !service.running || Object.keys(pauseWhy).length > 0;
     syncWatchFast(a, s, want, cur, idle);
     /* ---- THE BOX OFF MEANS NO AUTOMATIC RAISE *OR DROP*, ANYWHERE (#807 review, 2026-09-26) ----
      * This test used to sit below the hand-back branch, so with the box off a rung-less step or
@@ -5830,7 +5841,7 @@
      * dropped and the hand-back never fires. ("← All walkthroughs" is unaffected: the checklist
      * stays live, so this branch is not reached.) */
     if (want == null) {
-      cklAuto.key = null; cklAuto.over = null;
+      cklAuto.key = null; cklAuto.over = null; cklCap = null;
       if (cklAuto.set > 1) {
         if (cur !== cklAuto.set) { cklAuto.set = 0; return; }   // the player has moved it since
         if (idle) return;                                       // try again when the clock runs
@@ -5871,6 +5882,8 @@
     else if (cur !== cklAuto.was) cklAuto.look = 0;   // moved since: that stands
     cklAuto.was = cur;
     if (cklHand && cklHand.v !== cur) cklHand = null;
+    if (want >= cur && cur >= most) return;   // as fast as the player or the last alarm lets it be
+    if (want > cur) want = Math.min(want, most);
     /* `key === cklAuto.key`: the walkthrough's own speed, taken down by a rule that was over again in the same broadcast. No other key was ever seen, so nothing put the clock back. MEASURED 2026-12-27: Cooldown 11, Cooler flow raised one broadcast before
      * "Out of range": 10× through the whole wait, with no line marked */
     if (cklAuto.look > cur && (cklAuto.over === key || cklAuto.key === key) && want > cur && !cklRodsMoving(s)) {
@@ -5879,7 +5892,6 @@
       if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
       return;
     }
-    if (cklOwnSlow(s, a, want, cur)) return;
     if (cklAuto.over === key) {              // the player took this step's clock; it is theirs
       if (cklAuto.back && !moved) {
         var back = cklAuto.back, ours = cur === cklAuto.set;   // moved it again since? then that stands
@@ -11545,6 +11557,7 @@
      * render(...)` fires and the 1x button is lit immediately rather than waiting on the next
      * broadcast. */
     retireWarpNote();
+    if (cklCap && cklCap.v) cklCap.v = Math.min(cklCap.v, 1);   // a rule after the pause does not go back to the speed from before it
     cmd({ action: 'set_speed', value: 1 });
     if (!service.running) service.start();
     syncPlayBtn();
@@ -13002,17 +13015,17 @@
        * drop to 1× does NOT, because it goes straight to `cmd()`: a resume is not the player
        * choosing a rate. */
       var hv = +b.getAttribute('data-speed'), hs = cklNoteStepKey(latest);
-      cklAuto.over = cklAutoKey(latest, hv);
+      cklAuto.over = cklAutoKey(latest); cklCapSet(cklActiveStep(latest), hv);
       if (lessonOn()) RD.LessonView.playerSpeed();
       /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
        * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
       cklAuto.key = null;
-      cklHand = { v: hv, step: hs }; cklAuto.look = 0; cklAuto.top = hv; cklAuto.topStep = hs;
+      cklHand = { v: hv, step: hs }; cklAuto.look = 0; cklAuto.top = hv; cklAuto.topStep = hs; cklKeep();
       cmd({ action: 'set_speed', value: hv });
     });
     $('warpStay').addEventListener('click', function () {
       if (!warpAsk || !latest) return;
-      warpAsk = null; warpStay = warpMark(latest);
+      warpAsk = null; warpStay = warpMark(latest); cklCapSet(cklActiveStep(latest), 1); cklKeep();
       wdFast.fast = false;   // the "Fixed" line must not say the clock is back at the step's speed
       warpEnd = { said: 'Staying at 1× for this step.', until: Date.now() + 2000 };
       render(latest);
@@ -13027,7 +13040,7 @@
       saveCklAutoWarpPref(cklAutoWarpOn);
       // back ON = the walkthrough may pace THIS step again: forget the stale latch and any
       // override of it, or the step's rung would wait for the next step to apply
-      if (cklAutoWarpOn) { cklAuto.key = null; cklAuto.over = null; warpStay = null; }
+      if (cklAutoWarpOn) { cklCap = null; cklAuto.key = null; cklAuto.over = null; warpStay = null; }
     });
     // Settings: Units only under Display (#277 removed Values / Terminology /
     // Physics Overlay). RBMK/BWR All-view Instruments/True/Both still lives on
