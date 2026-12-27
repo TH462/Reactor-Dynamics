@@ -995,7 +995,7 @@ T.push(test('Kernel-seam defects on an engine-owned plant (#568 items 1, 2, 3, 5
   c.cmd({ action: 'inject_failure', failure_id: 'stuck_porv_open', severity: 0.4 }); c.run(0.2);
   var ownRow = c.layer.getActiveFailures();
   ck('item 7: a row the operator injected keeps its own severity, one row', ownRow.length + '/' + ownRow[0].severity,
-    ownRow.length === 1 && ownRow[0].severity === null, '1/null (slider rides to the engine, row unscaled)');
+    ownRow.length === 1 && ownRow[0].severity === 0.4, '1/0.4 (the row reports the size the plant got, so the box shows it after a load; null until 2026-12-27)');
   // item 3: the stuck-fraction slider reaches the plant
   ck('item 3: the PORV stuck fraction the slider sends is what the engine latches', c.engine.eng.pzDrivers.porv_stick,
     c.engine.eng.pzDrivers.porv_stick === 0.4, 0.4);
