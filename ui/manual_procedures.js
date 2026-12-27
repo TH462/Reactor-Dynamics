@@ -3091,7 +3091,7 @@
          * 120 s as 11b) and asks for the comparison with the 1/M prediction. */
         { tab: 'Reactor', text: 'Hold power near 1.0e-8 A. Find the critical rod position.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
-          do: [{ t: 'Wait for Intermediate range to read near 1.0e-8 A (9.0e-9 or more). If it stops rising below that, tap WITHDRAW.', rows: [0] },
+          do: [{ t: 'Wait for Intermediate range to read near 1.0e-8 A (9.0e-9 or more). If it stops below that, tap WITHDRAW.', rows: [0] },
                { t: 'Press MED, then hold INSERT about 16 steps.', hl: ['Rod Speed — Normal', 'Insert'], t_1m: 'Press MED, then hold INSERT to step {pred}, the 1/M prediction.', rows: [1], until: { p: 'control_bank_steps', op: '<=', pred_1m: true, down: 16, latch: true } },
                { t: 'Wait for Startup rate to stay at −0.02 to +0.02 with the rods still for two plant-minutes.', hl: [], rows: [1] },
                { t: 'Leave the rods alone for the same two plant-minutes, then compare Control rods with the 1/M prediction.', rows: [2] },
