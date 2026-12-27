@@ -3432,7 +3432,7 @@
       }
       /* THE PLANT WAS PAST STEP 1 WHEN THE WALKTHROUGH OPENED (`openPast`): a check it does not meet stands down, after as many readings as
        * a check needs to be marked, so the ones it does meet are marked as themselves */
-      if (en && holder.openPast && !ax.met) { ax.pastN = (ax.pastN || 0) + 1; if (ax.pastN > ACC_STABLE_N) { ax.met = true; ax.overtaken = true; } }
+      if (en && holder.openPast && !holder.idx && !ax.met) { ax.pastN = (ax.pastN || 0) + 1; if (ax.pastN > ACC_STABLE_N) { ax.met = true; ax.overtaken = true; } }
       /* A ROW-LEVEL `strand` (#965) — `{p, op, v, rewind_to, text, industry}`: the plant condition under which THIS ROW
        * CAN NO LONGER BE MET from where the plant stands. It latches NOTHING and relieves nothing — the opposite of
        * `overtaken` — it only arms the notice (`_strandTick`). Graded every tick on an unmet row, blocked or not (a

@@ -44,7 +44,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { c ? pass++ : fail++; console.l
 
   /* the names */
   async function names(w, h, inj, q) {
-    const p = await open(w, h, inj, q), say = () => p.evaluate(() => { const t = document.querySelector('#tabbar [data-tab="instructor"]'), k = document.querySelector('#cpKey-side b'), ph = document.querySelector('.bp-head b'), old = [].filter.call(document.querySelectorAll('.pv-bar .pv-key'), x => /^(Instructor|Walkthrough|Scenario)$/.test(x.textContent))[0]; return [t.textContent, k ? k.textContent : ph ? ph.textContent : old ? old.textContent : t.textContent].join('/'); }), o = {}, W = m => p.waitForTimeout(m);
+    const p = await open(w, h, inj, q), say = () => p.evaluate(() => { const t = document.querySelector('#tabbar [data-tab="instructor"]'), k = document.querySelector('#cpKey-side b'), ph = document.querySelector('.bp-head b'), old = [].filter.call(document.querySelectorAll('.pv-bar .pv-key'), x => !/^(Alarms|Chart)/.test(x.textContent))[0]; return [t.textContent, k ? k.textContent : ph ? ph.textContent : old ? old.textContent : t.textContent].join('/'); }), o = {}, W = m => p.waitForTimeout(m);
     const side = async () => { if (w < 500) await p.evaluate(() => { if (RD.BoardPhone && RD.BoardPhone.active()) { RD.BoardPhone.close(); RD.BoardPhone.open('instructor'); } }); await W(500); };
     await p.evaluate(() => document.getElementById('missionClose').click()); await side(); o.free = await say();
     await p.evaluate(() => { document.getElementById('mainMenuBtn').click(); document.querySelector('[data-mmode="walkthroughs"]').click(); }); await p.click('[data-wtopen="pwr_sg_level"]'); await p.click('[data-wtstart="pwr_sg_level"]'); await W(200); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await W(900); await side(); o.walk = await say();
@@ -55,6 +55,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { c ? pass++ : fail++; console.l
   const named = o => o.free === 'Instructor/Instructor' && o.walk === 'Walkthrough/Walkthrough' && o.after === 'Instructor/Instructor' && o.scen === 'Scenario/Scenario' && !o.cut.length && !o.errs.length;
   for (const [w, h, q] of [[1863, 998, OLD], [390, 844, OLD], [1863, 998], [390, 844]]) { const o = await names(w, h, null, q); ck('NAME: Instructor in free play, Walkthrough in one, Instructor after it, Scenario in one; on the tab and on ' + (w < 500 ? 'the phone\'s own key or card' : 'the closed panel\'s key, where there is one') + ' (' + w + 'x' + h + (q ? ', the old board' : '') + ')', named(o), o); }
   const o = await names(1863, 998, ['app.js', "if (b && b.textContent !== w) b.textContent = w;", '']); ck('INJECTED the tab keeps one name -> NAME goes red', o.hit === 1 && !named(o), o);
+
 
   /* the end */
   const p = await open(1863, 998, null, OLD); await p.click('[data-wtopen="pwr_raise_power"]'); await p.click('[data-wtstart="pwr_raise_power"]'); await p.waitForTimeout(600);
