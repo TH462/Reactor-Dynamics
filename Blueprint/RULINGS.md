@@ -335,6 +335,10 @@ and a quote.
   the alpha stuff")* — supersedes "only after audit #831 closes" of 2026-12-09, and keeps that day's
   numbering *(OWNER, 2026-12-09: "Keep the version numbering as we have it now and just drop the
   alpha stuff")*. What shipped up to `Alpha 1.11.2` keeps its name: entries, seals, tags.
+- **1.12 ships the board of 1.12.0-rc3; the new board waits for 1.13.** *(OWNER, 2026-12-26: "I'm
+  having second thoughts about the new diagram being ready for v1.12. I'm thinking we push it until
+  it's perfect instead of trying to rush it into 1.12. We can get the other fixes out in 1.12 much
+  faster.")* `?board=new` opens it on test builds only, never on the live site or in the offline file.
 - **A release is not done until a Production deployment exists.** *(OWNER, 2026-08-04: "Let's fix
   the gap and release.")*
 - **Version and changelog ticked at the first push to `develop` after a release.** *(OWNER
