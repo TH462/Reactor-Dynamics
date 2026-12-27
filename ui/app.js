@@ -7889,6 +7889,8 @@
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
     var lt = !e && RD.CklShort.is(st) ? RD.CklShort.late(st, ck) : -1; if (lt >= 0) return { head: '-2/d' + lt, hl: st.do[lt].hl, hl_watch: st.stand.watch };   // Continue is lit, and the standing order is due
+    /* Continue is lit and the circle stands on a press that only opens or closes a list or a window (`look`): its button is outlined, as for any other line with the circle. Same question as the circle's (K.mark) */
+    var un = !e && RD.CklShort.is(st) ? RD.CklShort.unlooked(st, ck) : -1; if (un >= 0) return { head: '-2/d' + un, hl: st.do[un].hl || [], hl_watch: [] };
     if (!e) return { head: -2, hl: [], hl_watch: RD.CklShort.is(st) ? [] : st.hl_watch || [] };   // a short step that is done has nothing left to watch
     /* A SHORT STEP RINGS WHAT ITS MARKED LINE ASKS FOR (2026-12-26): that line's own `hl` (ui/manual_procedures.js), dark until its `hl_when`; a line without one leaves the row's lists. Dark while the card counts a wait, while
      * nothing is marked, and after a trip. MEASURED before: Startup 11 said "tap WITHDRAW" with INSERT ringed, and 126 marked lines of the nine walkthroughs had a ring on another control, none, or one before its cue */

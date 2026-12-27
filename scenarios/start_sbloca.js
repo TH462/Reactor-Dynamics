@@ -86,7 +86,7 @@
             { act: true, due: 420, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 17:22-17:28 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15).
-          ['17 min', 'Primary pressure follows Steam pressure down.', 'The loop is boiling, and boiling water is as hot as its pressure allows. As the steam generator cools the water, the pressure falls with it.',
+          ['17 min', 'Primary pressure follows Steam pressure down.', 'The loop is boiling, and boiling water is as hot as its pressure allows. As the steam generator cools the water, the pressure falls.',
             { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'boil' }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // MEASURED 33:16-33:22 at 650 psig, which the board prints as 663-665 psi (it reads absolute). Ginna's analysis: 714.7 psia.
           ['33 min', 'The accumulators inject.', 'Primary pressure is below the pressure of their gas, about 665 psi.',

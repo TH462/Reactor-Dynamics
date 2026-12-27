@@ -4798,7 +4798,7 @@
     'Pressurizer Heater — Off': 'imro96h8lip', 'Pressurizer Spray — Manual': 'imro900yzeq',
     'Pressurizer Spray — Off': 'imro901sddd', 'RHR — Align': 'ims3wg27iif', 'RHR — HX Split': 'ims3xu86zm5',
     'AFW — Block Valve': 'imrpp2g2m8k',
-    'Plot point': 'bdOneOverM',
+    'Plot point': 'bdOneOverM', 'Plot window close': 'bdOneOverM',
     'Primary Pressure': 'ims2immsvn6',
     // #341 / #319 item 2 — the post-trip procedure's restore step points here.
     'MFW Restore': 'bdMfwRestore'
