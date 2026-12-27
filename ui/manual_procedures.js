@@ -5276,7 +5276,7 @@
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because the reactor was shut down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
           do: [{ t: 'Press OFF under Heaters.', rows: [0] },
                { t: 'Type 50 in Spray by hand and press Enter, then press MANUAL under Spray.', hl: SP, rows: [1], until: { p: 'spray_demand_pct', op: '~', v: 50, tol: 5 } },
-               { t: 'Do not set Spray by hand above 50 %. More spray leaves less time to close the accumulator valve in step 7.', hl: [], rows: [1] },
+               { t: 'Do not set Spray by hand above 50 %. More spray leaves less time to close the accumulator valve in step 7.', line: 'Do not set Spray by hand above 50 %.', hl: [], rows: [1] },
                { t: 'Wait for Primary pressure to read below 1615 psi.', rows: [2] }],
           control: 'Pressurizer Heaters (PZR)', target: 'OFF lit under Heaters; Spray MANUAL at 50 %; Primary pressure below 1615 psi',
           cmd: { action: 'set_heater', power_pct: 0 }, hold: 240,
