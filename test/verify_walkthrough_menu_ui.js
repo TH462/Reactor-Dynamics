@@ -3,7 +3,7 @@
  * CARDS: a press on a walkthrough opens its card in place, one at a time, with the introduction, how long it takes and Start; the keyboard does the same and keeps its place.
  * STEP: no step carries an introduction, and a walkthrough from its own Start opens at step 1. END: the next one is offered with its name, one line and Start.
  * NAME: the tab, the key that stands for the closed panel and the phone's title read Walkthrough, Scenario or Instructor, whichever is running, and every message names it so.
- * Both boards: the old one (?board=classic) ships in 1.12.
+ * Both boards: the old one is the default and ships in 1.12; the new one is ?board=new on a test build.
  * Each part has an INJECTED line: the page with that piece broken, which must go red.   node test/verify_walkthrough_menu_ui.js */
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), ROOT = path.join(__dirname, '..');
@@ -31,12 +31,12 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { c ? pass++ : fail++; console.l
     const run = await p.evaluate(() => { const c = RD.__dev.service().instructor.checklist; return { id: c && c.procedure_id, step: c && c.idx + 1, intro: document.querySelectorAll('.ckl-intro').length, text: (document.getElementById('cklRun') || {}).textContent || '' }; });
     const r = { n: ids.length, first, bad, shut, key: k1.length === 1 && k1[0].id === 'pwr_raise_power' && at === 'pwr_raise_power' && next === 'pwr_raise_power', run, errs: p.errs, hit: p.hit, owner: k1[0] && k1[0].intro }; r.page = p; return r;
   }
-  const OLD = '&board=classic', good = r => r.n === 9 && !r.first && !r.bad.length && !r.shut && r.key && !r.errs.length;
+  const OLD = '', NEW = '&board=new', good = r => r.n === 9 && !r.first && !r.bad.length && !r.shut && r.key && !r.errs.length;
   const OWNER = 'The plant is running at 10% power. In this walkthrough you take the plant to 100%. To do this you will lower the boron, raise the turbine load and maintain reactor temperature by manipulating the control rods.';
   const clean = r => { const x = Object.assign({}, r); delete x.page; return x; };
-  for (const [w, h, q] of [[1863, 998, OLD], [390, 844, OLD], [1863, 998], [1366, 768], [390, 844]]) {
-    const r = await cards(w, h, null, q), at = ' (' + w + 'x' + h + (q ? ', the old board' : '') + ')'; ck('CARDS: nine walkthroughs, each opens its own card alone, with two to four sentences, the time and Start in sight; the keyboard too' + at, good(r), clean(r));
-    if (w === 1863 && q) ck('CARDS: Startup Part 3 has the owner\'s text word for word', r.owner === OWNER, r.owner);
+  for (const [w, h, q] of [[1863, 998, OLD], [1366, 768, OLD], [390, 844, OLD], [1863, 998, NEW], [390, 844, NEW]]) {
+    const r = await cards(w, h, null, q), at = ' (' + w + 'x' + h + (q ? ', the new board' : '') + ')'; ck('CARDS: nine walkthroughs, each opens its own card alone, with two to four sentences, the time and Start in sight; the keyboard too' + at, good(r), clean(r));
+    if (w === 1863 && !q) ck('CARDS: Startup Part 3 has the owner\'s text word for word', r.owner === OWNER, r.owner);
     ck('STEP: Start opens step 1, and the step has no introduction and no "already done" line' + at, r.run.id === 'pwr_raise_power' && r.run.step === 1 && !r.run.intro && !/In this walkthrough|already done on this plant/.test(r.run.text), r.run);
     await r.page.context().close();
   }
@@ -53,7 +53,7 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { c ? pass++ : fail++; console.l
     o.cut = await p.evaluate(() => [].filter.call(document.querySelectorAll('#tabbar button'), b => b.getClientRects().length && b.scrollWidth > b.clientWidth + 1).map(b => b.textContent)); o.errs = p.errs; o.hit = p.hit; await p.context().close(); return o;
   }
   const named = o => o.free === 'Instructor/Instructor' && o.walk === 'Walkthrough/Walkthrough' && o.after === 'Instructor/Instructor' && o.scen === 'Scenario/Scenario' && !o.cut.length && !o.errs.length;
-  for (const [w, h, q] of [[1863, 998, OLD], [390, 844, OLD], [1863, 998], [390, 844]]) { const o = await names(w, h, null, q); ck('NAME: Instructor in free play, Walkthrough in one, Instructor after it, Scenario in one; on the tab and on ' + (w < 500 ? 'the phone\'s own key or card' : 'the closed panel\'s key, where there is one') + ' (' + w + 'x' + h + (q ? ', the old board' : '') + ')', named(o), o); }
+  for (const [w, h, q] of [[1863, 998, OLD], [390, 844, OLD], [1863, 998, NEW], [390, 844, NEW]]) { const o = await names(w, h, null, q); ck('NAME: Instructor in free play, Walkthrough in one, Instructor after it, Scenario in one; on the tab and on ' + (w < 500 ? 'the phone\'s own key or card' : 'the closed panel\'s key, where there is one') + ' (' + w + 'x' + h + (q ? ', the new board' : '') + ')', named(o), o); }
   const o = await names(1863, 998, ['app.js', "if (b && b.textContent !== w) b.textContent = w;", '']); ck('INJECTED the tab keeps one name -> NAME goes red', o.hit === 1 && !named(o), o);
 
 

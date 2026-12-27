@@ -4142,7 +4142,7 @@ async function testWalkthroughWarpTogglePref(page) {
     var go = document.querySelector('.ckl-step .ckl-go-warp');   // or the button of the same speed in its place, while the clock runs slower than the step suggests (2026-12-26): it changes nothing until it is pressed
     return el ? el.textContent : go ? go.textContent : '';
   });
-  if (!/^Suggested time warp: \d/.test(advice.trim()) && advice.trim() !== 'Go back to ' + j2.speed + '×') {
+  if (!/^Suggested time warp: \d/.test(advice.trim()) && advice.trim() !== 'Go to ' + j2.speed + '×') {   // "Go to", not "Go back to": this run of the walkthrough never had that speed
     throw new Error('#807: the step\'s own "Suggested time warp" text must still print with the box OFF — read "' + advice + '"');
   }
   log.push('OFF: card still reads "' + advice.trim() + '"');
