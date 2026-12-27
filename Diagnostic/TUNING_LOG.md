@@ -39,6 +39,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **The fold of finished worksteps did nothing on the old phone**: it asked `PhoneView.active()`, which is false during a walkthrough there (a stacked page, 700 px and under). It asks the width now.
 - Limits: the one-line phone texts (`line`) are not shown on the old board. With `?board=new` the in-app manual is still the old board's.
 
+## Session log — 2026-12-26-develop-m (lane/warpback: the way back to the time warp, for the old board)
+
+Owner's playtest of Startup Part 3: "During step 4.3 it dropped me out of time warp". Taken out of lane/gaugenoise without the gauges of the card board; checked on `?board=classic`.
+- Step 4 opens with ΔREF as low as -7 °F and asks for 0 to +7. "The clock never changes under a held rod button" kept a player who held WITHDRAW at once at 1x: still holding after 2 real minutes. At 1x with SLOW lit the clock
+  now goes to 10x under the held button, but not when the player pressed 1x on this step (critic: it went to 10x and stayed there after letting go).
+- "Go back to 60×" is not offered again when the same cause took the clock down within 10 s of the press, nor above 60x after two fast swings of the plant on the step.
+- The old board's readings, MEASURED at steady full power, changes a second at 1x / 5x / 10x / 60x: ΔREF 9.0 / 9.0 / 9.4 / 9.0, Margin to trip 9.7 / 9.6 / 9.3 / 9.5, Reactor power 0.3 / 2.0 / 3.8 / 7.2. Not changed here.
+
 ## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
 
 **Every step lists the alarms its evolution raises, and the routes check the list.** All walkthroughs ridden on every route at seed 42, the typical and chained ones also at 7 and 123: 857 healthy step rides, every alarm listed, every promised one on.
