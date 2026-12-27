@@ -67,8 +67,8 @@
     OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: { s: 'startup', p: 'power', h: 'cooldown', e: 'emergency' }, build: build, boxes: function () { return boxes; }, W: W,
     parts: function () { var P = {}; Object.keys(IN).forEach(function (t) { P[t] = { parts: IN[t].filter(function (b) { return STATE[b]; }).map(function (b) { return [STATE[b][0], STATE[b][1].split(' '), []]; }) }; }); return P; },
     home: function (id, page) { return of[id] ? tabOf(of[id], page) : null; }, boxOf: function (id) { return of[id]; }, machine: function (k, m) { return MACH[m] || SYS[k]; },
-    /* WHICH TAB LIGHTS when a control is out of its normal state: one, never all that hold it, because a light says "go there" and two lights say nothing. The open tab if the control stands in it; after a trip Emergency; else the first that
-     * holds it. A control over the tabs lights none: it is in sight. The box itself is framed in the same colour, so that the eye ends at the control (owner's question of 2026-12-26 on yellow tabs) */
+    /* WHICH TAB LIGHTS when a control is out of its normal state (decided 2026-12-26; before, every tab that held it lit): ONE at most, the one to go to. A light says "go there", and two lights say nothing. So not the open tab, where the control
+     * is in sight: its box is framed in yellow or red instead. In an accident Emergency alone; otherwise the tab of the worst trouble, and the next one when that is dealt with. The Instructor's list names all of them */
     tone: function (T) { Object.keys(boxes).forEach(function (n) { ['y', 'r'].forEach(function (c) { boxes[n].classList.toggle('pp-is-' + c, T[n] === c); }); }); },
     /* a machine or system of the drawing -> its box and the tab to open */
     where: function (k, m, page) { if (TABS[k] && !m) return { tab: k, box: null }; var b = MACH[m] || SYS[k]; if (!b) return null; var t = tabOf(b, page); return { tab: t === 'top' ? page : t, box: b }; },

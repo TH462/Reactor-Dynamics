@@ -108,4 +108,4 @@
 
 .pp-col .pp-side { right: 8px; font-size: 11px; letter-spacing: 0; } .pp-col .pp-side .cc-copy, .pp-col .pp-side .cc-n { font: 700 12px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; color: #dfe7ec; } .pp-col .pp-side .cc-u { font-size: 11px; font-weight: 400; font-style: normal; margin-left: 3px; }
 .pp-col .cc-tab { flex: 1 0 auto; } .pp-col .cc-tab:is([data-tab="startup"], [data-tab="power"]) { flex-basis: 50%; }
-.pp-box.pp-is-y { box-shadow: 0 0 0 1.5px #ffd166; border-radius: 8px; } .pp-box.pp-is-r { box-shadow: 0 0 0 1.5px #ff6a4d; border-radius: 8px; }   /* the control the yellow or red tab leads to */
+.pp-box.pp-is-y::after, .pp-box.pp-is-r::after { content: ""; position: absolute; inset: 0; border: 2px solid #ffd166; border-radius: 8px; pointer-events: none; } .pp-box.pp-is-r::after { border-color: #ff6a4d; }   /* the control the yellow or red tab leads to */

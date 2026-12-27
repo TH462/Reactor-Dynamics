@@ -644,7 +644,7 @@
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
     put(el.trip, off ? 'Reactor tripped' : 'Not tripped'); put(el.why, off ? why : 'Reactor'); el.trip.parentNode.classList.toggle('cc-tripped', off);
-    var dry = unfed(s), A = alarms(s, dry), RANK = { g: 0, w: 1, y: 2, r: 3 }, todo = [], BT = {}, box = function (n, c) { if (n && (!BT[n] || RANK[c] > RANK[BT[n]])) BT[n] = c; };
+    var dry = unfed(s), A = alarms(s, dry), RANK = { g: 0, w: 1, y: 2, r: 3 }, todo = [], TN = [], BT = {}, box = function (n, c) { if (n && (!BT[n] || RANK[c] > RANK[BT[n]])) BT[n] = c; };
     Object.keys(PARTS).forEach(function (k) {
       var tone = '';
       PARTS[k].parts.forEach(function (g) { g[1].forEach(function (i) {
@@ -652,9 +652,10 @@
         var m = /bd-fit-([gwyr])/.exec(b.className), c = b.classList.contains('bd-actuated') || b.classList.contains('bd-warn') ? 'y' : m ? m[1] : 'w', x = (b.firstChild.nodeValue || '').trim();
         if (RANK[c] < 2) return; if (pp()) { var ho = C1.home(i, page); box(C1.boxOf(i), c); if (ho === 'top') { if (k === page) todo.push({ k: k, t: g[0] + ': ' + x.toLowerCase(), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); return; } if (ho !== k) return; } todo.push({ k: k, t: g[0] + ': ' + (x === 'AUTO' ? 'running' : x.toLowerCase()), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); if (!tone || RANK[c] > RANK[tone]) tone = c; }); });
       (A[k] || []).forEach(function (a) { todo.push({ k: k, t: a.t, c: a.p === 3 ? 'r' : 'y', p: a.p + 0.5 + 10 * a.g, m: a.m }); var bn = pp() && a.m && C1.machine(null, a.m); if (bn) { box(bn, a.p === 3 ? 'r' : 'y'); if (C1.TOP.indexOf(bn) >= 0) return; } tone = a.p === 3 || tone === 'r' ? 'r' : 'y'; });
+      if (pp()) { if (tone && k !== page && k !== 'emergency') TN.push({ k: k, c: tone, p: Math.max.apply(0, todo.filter(function (q) { return q.k === k; }).map(function (q) { return q.p; }).concat(0)) }); return; }
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
-    if (pp()) C1.tone(BT); var E = calls(s, dry); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
+    var E = calls(s, dry); if (pp()) { C1.tone(BT); TN.sort(function (a, b) { return RANK[b.c] - RANK[a.c] || b.p - a.p; }); var go = !E && TN[0]; Object.keys(TABS).forEach(function (k) { if (k !== 'emergency') parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, !!go && go.k === k && go.c === c); }); }); }); } parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
     if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, small: small, ctx: ctx, src: src, bright: BRIGHT }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
