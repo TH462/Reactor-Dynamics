@@ -5830,7 +5830,7 @@
     var moved = +a.st.moving_speed > 0 && cklRodsMoving(s);
     /* the same for the drop to 10× when a rule asks for the rods (InstructorLayer._lookNow): the reading back in its range, a player's own speed is put back too. */
     var why = s.metadata && s.metadata.speed_snap && s.metadata.speed_snap.reason;
-    if (why === 'look' || why === 'slow_rods') cklAuto.look = cklAuto.was || 0;
+    if (slowedByStep(why)) cklAuto.look = cklAuto.was || 0;   // the continuous action's drop too
     else if (cur !== cklAuto.was) cklAuto.look = 0;   // moved since: that stands
     cklAuto.was = cur;
     if (cklHand && cklHand.v !== cur) cklHand = null;
@@ -5892,7 +5892,7 @@
     if (want > cur) autoSpeedNote = { rate: want, step: cklNoteStepKey(s) };   // announce it in #warpInfo (#818)
     else if (a.ck && (a.ck.acc_met || a.ck.awaiting_ack)) {
       autoSpeedNote = { rate: want, step: cklNoteStepKey(s), done: true };   // ...and the hand-back on a met step (#825 S-10)
-      if (warpNote && (warpNote.reason === 'look' || warpNote.reason === 'slow_rods')) warpNote = null;   // "Slowed to 10×" stood over a clock at 1× and hid why
+      if (warpNote && slowedByStep(warpNote.reason)) warpNote = null;   // "Slowed to 10×" stood over a clock at 1× and hid why
     }
     /* ...and a DROP on a step still open (layman 2026-12-20, heatup 8c 600x -> 8d 1x; cooldown 11b 60x -> 11c 10x): the clock fell
      * with #warpInfo blank and no cause named. The next row's own rung is lower because its action needs the player. */
