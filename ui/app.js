@@ -7799,16 +7799,16 @@
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
     var lt = !e && RD.CklShort.is(st) ? RD.CklShort.late(st, ck) : -1; if (lt >= 0) return { head: '-2/d' + lt, hl: st.do[lt].hl, hl_watch: st.stand.watch };   // Continue is lit, and the standing order is due
-    if (!e) return { head: -2, hl: [], hl_watch: st.hl_watch || [] };
+    if (!e) return { head: -2, hl: [], hl_watch: RD.CklShort.is(st) ? [] : st.hl_watch || [] };   // a short step that is done has nothing left to watch
     /* A SHORT STEP RINGS WHAT ITS MARKED LINE ASKS FOR (2026-12-26): that line's own `hl` (ui/manual_procedures.js), dark until its `hl_when`; a line without one leaves the row's lists. Dark while the card counts a wait, while
      * nothing is marked, and after a trip. MEASURED before: Startup 11 said "tap WITHDRAW" with INSERT ringed, and 126 marked lines of the nine walkthroughs had a ring on another control, none, or one before its cue */
     var m = cklMarked(st, ck);
     /* THE STANDING ORDER: due, its button and its gauge, and nothing of the workstep; on its way out, its gauge too; in range, nothing */
     var od = RD.CklShort.band(st) ? RD.CklShort.standState(st, ck) : '';
     if (od === 'out' && m && m.i >= 0) return { head: head + '/d' + m.i, hl: m.hl || [], hl_watch: st.stand.watch };
-    if (od === 'soon') { var g = st.stand.watch.filter(function (l) { return (e.hl_watch || []).indexOf(l) < 0; }); if (g.length) e = Object.assign({}, e, { hl_watch: (e.hl_watch || []).concat(g) }); }
-    if (m && (m.hl || m.i < 0)) return { head: head + '/' + (m.i < 0 ? 'w' : 'd' + m.i), hl: m.i < 0 || (m.when && !cklHlWhenMet(st, ck, head)) ? [] : m.hl, hl_watch: e.hl_watch || (e.hl ? [] : st.hl_watch) || [] };
-    if (!(e.hl || e.hl_watch)) return null;
+    if (od === 'soon') { var g = st.stand.watch.filter(function (l) { return (e.hl_watch || e.watch || []).indexOf(l) < 0; }); if (g.length) e = Object.assign({}, e, { hl_watch: (e.hl_watch || e.watch || []).concat(g) }); }
+    if (m && (m.hl || m.i < 0)) return { head: head + '/' + (m.i < 0 ? 'w' : 'd' + m.i), hl: m.i < 0 || (m.when && !cklHlWhenMet(st, ck, head)) ? [] : m.hl, hl_watch: e.hl_watch || (e.hl ? [] : e.watch || st.hl_watch) || [] };
+    if (!(e.hl || e.hl_watch)) return e.watch ? { head: head, hl: st.hl || [], hl_watch: e.watch } : null;
     /* `hl_when` (#809 layman pass 14 S-3): the substep's PRESS list stays dark until its own
      * condition reads true on the board — startup 5b-8b's "Wait for STARTUP RATE to read +0.03 or
      * less, then press 1/M PLOT" lit the opener the moment the pull row ticked, at +0.05 to +0.11
