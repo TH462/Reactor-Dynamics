@@ -599,7 +599,7 @@ get right:
   plant; adding a failure to a `*_FAILURES` config makes it appear with no UI change. It rebuilds on
   every `reset`/plant change.
 - **Magnitude in engineering units.** Every failure that declares `severity_scales` shows a labeled
-  slider in its own unit via `severity_meta` (e.g. "Leak Rate: 8 % of rated flow"); the command still
+  number box in its own unit via `size_meta` (range beside it, live flow for leaks and breaks; owner, 2026-12-26; before that a slider via `severity_meta`) (e.g. "Leak Rate: 8 % of rated flow"); the command still
   carries severity `0–1`. The wire is always 0–1; the engineering unit is UI-only. Worked examples:
 
   | Failure | Label | Unit | min–max | default |

@@ -2939,7 +2939,7 @@ async function testAdvFailPanel(page) {
 }
 
 /* COLD WATER INJECTION, THE THREE SETTINGS (owner request, 2026-12-09). The Failures tab draws
- * one slider per `params_meta` row in its own unit (degF / ppm / gpm); Inject sends all three as
+ * one number box per `params_meta` row in its own unit (degF / ppm / gpm); Inject sends all three as
  * `params`, a slider moved while injected re-sends them, and the plant holds exactly what the
  * sliders say. Only a browser sees the DOM half: the sliders, their labels, and the click path.
  * Control: the row is read before anything is touched, so a page that never drew it fails here,
@@ -2950,17 +2950,18 @@ async function testColdWaterRow(page) {
                   { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page, 20000);
+  await page.click('#tabbar [data-tab="failures"]');   /* a hidden box takes no focus */
   var r = await page.evaluate(function () {
     var row = document.getElementById('fail-cold_water_injection');
     if (!row) return { err: 'no cold_water_injection row on the Failures tab' };
-    var sl = row.querySelectorAll('input[type="range"][data-parfor="cold_water_injection"]');
+    var sl = row.querySelectorAll('.fail-size[data-sizefor="cold_water_injection"]');
     var keys = Array.prototype.map.call(sl, function (x) { return x.getAttribute('data-par'); });
     function set(key, v) {
-      var el = row.querySelector('[data-par="' + key + '"]');
-      el.value = String(v); el.dispatchEvent(new Event('input', { bubbles: true }));
+      var el = document.getElementById('fs-cold_water_injection-' + key);
+      el.focus(); el.value = String(v); el.blur();
     }
     set('temp_f', 70); set('boron_ppm', 0); set('flow_gpm', 20);
-    var label = row.querySelector('[data-parlabel="cold_water_injection:flow_gpm"]').textContent;
+    var label = row.querySelector('[data-par="flow_gpm"]').textContent;
     row.querySelector('.fail-toggle').dispatchEvent(new MouseEvent('click', { bubbles: true }));
     var svc = globalThis.RD.__dev.service();
     var cw1 = svc.engine.eng.cwi ? JSON.parse(JSON.stringify(svc.engine.eng.cwi)) : null;
@@ -2971,9 +2972,9 @@ async function testColdWaterRow(page) {
     return { keys: keys.join(','), label: label, cw1: cw1, cw2: cw2, cleared: svc.engine.eng.cwi === null };
   });
   if (r.err) throw new Error('cold water injection: ' + r.err);
-  if (r.keys !== 'temp_f,boron_ppm,flow_gpm') throw new Error('cold water injection: expected three sliders temp_f,boron_ppm,flow_gpm, got "' + r.keys + '"');
-  if (!/Flow: 20 gpm/.test(r.label)) throw new Error('cold water injection: the flow label must read the slider in gpm, read "' + r.label + '"');
-  log.push('three sliders drawn: ' + r.keys + '; label "' + r.label + '"');
+  if (r.keys !== 'temp_f,boron_ppm,flow_gpm') throw new Error('cold water injection: expected three boxes temp_f,boron_ppm,flow_gpm, got "' + r.keys + '"');
+  if (!/^Flowgpm\(4\.54 m³\/h\)You can enter 0\.0 to [\d.]+ gpm/.test(r.label)) throw new Error('cold water injection: the flow box must be in gpm with its range, read "' + r.label + '"');
+  log.push('three boxes drawn: ' + r.keys + '; label "' + r.label + '"');
   if (!r.cw1 || r.cw1.temp_f !== 70 || r.cw1.boron_ppm !== 0 || r.cw1.flow_gpm !== 20) {
     throw new Error('cold water injection: Inject must deliver the sliders\' settings to the plant, got ' + JSON.stringify(r.cw1));
   }
@@ -2994,13 +2995,13 @@ async function testColdWaterRow(page) {
   await page.waitForTimeout(1500);
   var sy = await page.evaluate(function () {
     var row = document.getElementById('fail-cold_water_injection');
-    function v(k) { return +row.querySelector('[data-par="' + k + '"]').value; }
+    function v(k) { return +document.getElementById('fs-cold_water_injection-' + k).value; }
     var out = { t: v('temp_f'), b: v('boron_ppm'), f: v('flow_gpm'),
-                lbl: row.querySelector('[data-parlabel="cold_water_injection:boron_ppm"]').textContent };
+                lbl: row.querySelector('[data-par="boron_ppm"]').textContent };
     globalThis.RD.__dev.service().handleCommand({ action: 'clear_failure', failure_id: 'cold_water_injection' });
     return out;
   });
-  if (sy.t !== 100 || sy.b !== 1000 || sy.f !== 5 || !/1000 ppm/.test(sy.lbl)) {
+  if (sy.t !== 100 || sy.b !== 1000 || sy.f !== 5 || !/ppm/.test(sy.lbl)) {
     throw new Error('cold water injection: the sliders must show the INJECTED settings after a service-side inject, read ' + JSON.stringify(sy));
   }
   log.push('sliders follow a service-side inject: ' + JSON.stringify(sy));

@@ -54,7 +54,7 @@ var MUTATIONS = [
   ['the inside break discharges water, not steam, into containment', 'engines/pwr2/pwr2_engine.js',
    'var hSlb = mSlb > 0 ? W.h_g(sr.P_sec) : 0;', 'var hSlb = mSlb > 0 ? W.h_f(sr.P_sec) : 0;'],
   ['severity ignored', 'engines/pwr2/pwr2_shell.js',
-   'area_m2: Math.max(1e-5, sevB * SLB_FULL_M2)', 'area_m2: 0.3 * SLB_FULL_M2'],
+   'area_m2: holeArea(c.failure_id, sevB)', 'area_m2: 0.3 * SLB_FULL_M2'],
   ['clear does nothing', 'engines/pwr2/pwr2_shell.js',
    "          EN.command(e, 'steam_break', false);", '          ;'],
   ['detector never lists it', 'engines/pwr2/pwr2_shell.js',

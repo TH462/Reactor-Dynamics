@@ -1547,9 +1547,20 @@ html[data-channel="dev"] .logo-test {
    classify a row; they are not warnings, so they don't get a saturated fill). */
 .fail-cat { font-size: 9.5px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 /* E4 — desaturated category pills (they classify a row; they are not status). */
-.fail-slider { display: flex; align-items: center; gap: 2px 8px; flex-wrap: wrap; margin: 7px 0 0 64px; }
-.fail-slider input[type=range] { flex: 1 1 auto; accent-color: #9aa5b1; height: 16px; }
-.fail-slider .sv { font-size: 11.5px; color: var(--text-2); min-width: 0; text-align: left; order: -1; flex: 1 0 100%; font-family: inherit; }
+/* the size of a failure: a number box as on the board (bd-num-frame), the range under it, and the flow it gives */
+.fail-size { margin: 8px 0 0 64px; font-size: 12px; line-height: 1.45; color: var(--text-2); }
+.fail-size label { display: block; color: var(--text); }
+.fail-size .fs-line { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; margin: 3px 0; }
+.fail-size .bd-num-frame { flex: none; }
+.fail-size .bd-num-frame input { flex: 0 0 auto; width: 66px; font-size: 14px; padding: 4px 6px; color: #4fe3ff; }
+.fail-size .bd-num-unit { font-size: 12px; }
+.fail-size .bd-num-frame:focus-within { border-color: #4fe3ff; }
+.fail-size.bad .bd-num-frame { border-color: #ff6b6b; box-shadow: 0 0 0 1px rgba(255, 107, 107, .55); }
+.fail-size.bad .bd-num-frame input { color: #ff6b6b; }
+.fail-size.bad .fs-range { display: none; }
+.fail-size .fs-msg { color: #ff8f8f; }
+.fail-flow { margin: 4px 0 0 64px; font-size: 12.5px; line-height: 1.45; color: var(--text); }
+.fail-flow:empty { display: none; }
 .fail-row.active { background: rgba(229,72,77,.06); }
 .fail-row.active .fail-name { color: var(--text); }
 .m-filter { display: block; width: 240px; margin: 6px 0 10px; }

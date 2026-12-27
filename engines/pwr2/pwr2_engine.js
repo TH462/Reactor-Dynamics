@@ -1842,8 +1842,8 @@
    * this model leaves in the generator. */
   var SLB_K = 1.135;
   var SLB_PCRIT = Math.pow(2 / (SLB_K + 1), SLB_K / (SLB_K - 1));
-  function steamBreakKgs(eng) {
-    var b = eng.slb;
+  function steamBreakKgs(eng, at) {
+    var b = at || eng.slb;            /* `at`: a break that is not open, for breakFlowNow below */
     if (!b || !(b.area_m2 > 0)) return 0;
     var P1 = eng.sg.P;
     var P2 = b.inside ? (eng._ctP > 0 ? eng._ctP : 0.101325) : 0.101325;   /* 0 psig initial (owner 2026-12-15; was 0.1082) */
@@ -1854,6 +1854,27 @@
              (Math.pow(pr, 2 / SLB_K) - Math.pow(pr, (SLB_K + 1) / SLB_K));
     var mdot = b.area_m2 * Math.sqrt(Math.max(0, G2));
     return b.inside ? mdot : mdot * eng.msiv.pos;
+  }
+
+  /* What a primary break sees outside its hole: a ruptured tube the steam generator, any other break the containment. */
+  function breakDrivers(eng, toSG, P_sec) {
+    return toSG ? { backpressure_mpa: P_sec }
+                : { backpressure_mpa: eng._ctP,
+                    /* #946: how far the phases have settled in the pipe, on the
+                     * core's own lagged circulating flow (one step old) */
+                    separation: eng.rx.fuel.f_sep === undefined ? 0
+                                : RD.fuel.separation(eng.rx.fuel.f_sep) };
+  }
+
+  /* breakFlowNow(eng, spec) -> { kgs, fluid }: what a hole would pass at the conditions the plant has NOW, whether or not it
+   * is open (the size field on the Inject Failure tab, owner 2026-12-26). It asks the laws the step itself uses and writes nothing.
+   *   { area_m2, node }  a primary break      { area_m2, inside }  a steam line break      { porv }  the stuck fraction */
+  function breakFlowNow(eng, spec) {
+    if (spec.porv !== undefined) return PZ.stuckPorvFlow(eng.pz, eng.sys.P, spec.porv);
+    if (spec.node === undefined) return { kgs: steamBreakKgs(eng, spec), fluid: 'steam' };
+    var r = BK.stepBreak(BK.createBreak({ area_m2: spec.area_m2, node: spec.node, open: true }), eng.sys, 0,
+                         breakDrivers(eng, spec.node === 'sg_primary', eng.sg.P));
+    return { kgs: r.mdot_kgs, fluid: r.quality > 0.5 ? 'steam' : 'water' };
   }
 
   function stepInner(eng, dt) {
@@ -2347,13 +2368,7 @@
      * passed RCS pressure: measured, 12,857 kg moved UP a 19.6 psi adverse gradient and total
      * discharge ran 15 % high at 1800 s. */
     var toSG = !!(eng.brk && eng.brk.node === 'sg_primary');
-    var br = eng.brk ? BK.stepBreak(eng.brk, sys, dt,
-                                    toSG ? { backpressure_mpa: sr.P_sec }
-                                         : { backpressure_mpa: eng._ctP,
-                                             /* #946: how far the phases have settled in the pipe, on the
-                                              * core's own lagged circulating flow (one step old) */
-                                             separation: eng.rx.fuel.f_sep === undefined ? 0
-                                                         : RD.fuel.separation(eng.rx.fuel.f_sep) }) : null;
+    var br = eng.brk ? BK.stepBreak(eng.brk, sys, dt, breakDrivers(eng, toSG, sr.P_sec)) : null;
     eng._sgtrKgs = toSG && br ? br.mdot_kgs : 0;
     eng._sgtrH = toSG && br && br.mdot_kgs > 0 ? br.source.h : 0;
     /* THE BACKPRESSURE THE BREAK ACTUALLY USED, recovered from its own reported dP (#574). It
@@ -3165,7 +3180,7 @@
     command: command,
     blocked: blocked, boardPsi: boardPsi,
     mainFeedInService: mainFeedInService,
-    step: step,
+    step: step, breakFlowNow: breakFlowNow,
     turbineTripCauses: turbineTripCauses,
     designHmap: designHmap,   /* exported so the equivalence fixture boots the SAME plant */
     ICS: ICS,                 /* the initial-condition registry — the shell/UI menu reads it */

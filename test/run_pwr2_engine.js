@@ -4163,8 +4163,8 @@ var MUTATIONS = [
    * house rule forbids. The write stays in the command as documented intent. */
   /* THE SGTR (#507 wave 5) — one mutation per seam */
   ['the SGTR backpressure driver is cut (the tube discharges against containment pressure)',
-   'toSG ? { backpressure_mpa: sr.P_sec }\n                                         : { backpressure_mpa: eng._ctP,',
-   'toSG ? { backpressure_mpa: eng._ctP }\n                                         : { backpressure_mpa: eng._ctP,', { grp: 'H' }],
+   'toSG ? { backpressure_mpa: P_sec }',
+   'toSG ? { backpressure_mpa: eng._ctP }', { grp: 'H' }],
   ['the break backpressure is the frozen constant again (#543 — coolant climbs the gradient)',
    '{ backpressure_mpa: eng._ctP,',   /* anchors re-aimed 2026-12-23: #946 put a second driver on this line, and both read ANCHOR MISS */
    '{', { grp: 'D' }],

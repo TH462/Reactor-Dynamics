@@ -1340,6 +1340,49 @@
    * area grew by it and the leak at operating pressure did not move. */
   var SEAL_REFIT = 1.3615, SEAL_FULL_M2 = 1.2e-5 * SEAL_REFIT;
 
+  /* THE HOLE EACH BREAK OPENS: its area at severity 1, the smallest the engine takes, and where it is. The injection, the size field on
+   * the Inject Failure tab and its flow line all read this table. Sources for the areas: SLB_FULL_M2 and SEAL_FULL_M2 above,
+   * the LOCA and tube rows at their injections below. */
+  var HOLES = {
+    large_loca:                { full_m2: 0.002, min_m2: 1e-5, node: 'cold_leg' },
+    sgtr:                      { full_m2: 4.33e-4, min_m2: 1e-6, node: 'sg_primary' },
+    rcp_seal_leak:             { full_m2: SEAL_FULL_M2, min_m2: 1e-6 * SEAL_REFIT, node: 'rcp' },
+    steam_line_break:          { full_m2: SLB_FULL_M2, min_m2: 1e-5, inside: false },
+    steam_line_break_upstream: { full_m2: SLB_FULL_M2, min_m2: 1e-5, inside: true }
+  };
+  function holeArea(id, sev) { return Math.max(HOLES[id].min_m2, sev * HOLES[id].full_m2); }
+
+  /* THE SIZE FIELD OF EACH FAILURE (owner, 2026-12-26: "a fill in field and tells the range that can be entered"). The player's number
+   * runs linearly from `v0` at severity 0 to `v1` at severity 1; the command and the saves keep the severity. `lo`..`hi` is what the
+   * field takes, `dp` its decimals, `si` the second unit and its factor, `flow` a live flow line. */
+  var IN2 = 1550.0031, CM2 = { unit: 'cm²', k: 6.4516 }, GPM_PER_KGS = 60 * 264.172 / 1000;
+  function sizeMeta() {
+    var B = root.RD.pwr2.break_, W = root.RD.pwr2.water, rs = EN.ROD_SPEEDS;
+    function hole(id, dp, siDp, note) {
+      var h = HOLES[id], v1 = h.full_m2 * IN2, u = Math.pow(10, dp);
+      return { label: 'Hole size', unit: 'in²', v0: 0, v1: v1, lo: Math.max(1, Math.ceil(h.min_m2 * IN2 * u - 1e-6)) / u,
+               hi: Math.round(v1 * u) / u, dp: dp, si: { unit: CM2.unit, k: CM2.k, dp: siDp }, round_hole: true, note: note, flow: true };
+    }
+    /* the seal leak in gallons a minute at normal operating pressure, through the break law itself (SEAL_REFIT's plant state) */
+    var P = 2236 / 145.0377, h = W.h_l((550.8 - 32) / 1.8, P);
+    var seal = SEAL_FULL_M2 * B.chokedFlux(h, P, B.BREAK.backpressure_mpa, B.BREAK.slip) * GPM_PER_KGS;
+    var pct = { v0: 0, v1: 100, lo: 1, hi: 100, dp: 0 };
+    return {
+      large_loca: hole('large_loca', 2, 1),
+      sgtr: Object.assign(hole('sgtr', 3, 2, 'The largest is one tube broken right through.'), { round_hole: false }),
+      rcp_seal_leak: { label: 'Leak at normal pressure', unit: 'gpm', v0: 0, v1: seal, dp: 1,
+        lo: Math.ceil(seal * HOLES.rcp_seal_leak.min_m2 / SEAL_FULL_M2 * 10 - 1e-6) / 10, hi: Math.round(seal * 10) / 10,
+        si: { unit: 'm³/h', k: 0.2271247, dp: 2 }, flow: true },
+      steam_line_break: hole('steam_line_break', 1, 0),
+      steam_line_break_upstream: hole('steam_line_break_upstream', 1, 0),
+      stuck_porv_open: Object.assign({ label: 'How far open it sticks', unit: '%', flow: true }, pct),
+      condenser_air_leak: Object.assign({ label: 'Leak size', unit: '% of the largest' }, pct),
+      degraded_hpi: { label: 'Injection flow that is left', unit: '% of normal', v0: 100, v1: 0, lo: 0, hi: 100, dp: 0 },
+      continuous_rod_withdrawal: { label: 'Rod speed', unit: 'steps a minute', v0: rs.slow * 60, v1: rs.fast * 60,
+        lo: Math.ceil(rs.slow * 60 - 1e-6), hi: Math.floor(rs.fast * 60 + 1e-6), dp: 0 }
+    };
+  }
+
   var REHOMED = {
     /* severity was a fitted leak scalar; PWR2's break takes an AREA and a LOCATION. The scale
      * [derived]: severity 1.0 = 20 cm2 (0.002 m2), the run_pwr2_coredamage class of small
@@ -1348,7 +1391,7 @@
     primary_leak: function (e, c) {
       refuseSecondBreak(e, c.injected_id || 'primary_leak');
       var sev = c.severity !== undefined ? c.severity : 0.5;
-      EN.command(e, 'break_open', { area_m2: Math.max(1e-5, sev * 0.002), node: c.node || 'cold_leg' });
+      EN.command(e, 'break_open', { area_m2: holeArea('large_loca', sev), node: c.node || 'cold_leg' });
     },
     /* THE OPERATOR'S PORV (2026-08-25): a real manual open demand on one valve. Until this
      * date the button was routed through the STICK lever, so "open PORV" was a failure
@@ -1506,7 +1549,7 @@
             'BREAK BLOCKED: steam line break already open ' + (e.slb.inside ? 'inside containment' : 'downstream of the MSIV') + '.');
         }
         var sevB = c.severity !== undefined ? c.severity : 0.3;
-        EN.command(e, 'steam_break', { area_m2: Math.max(1e-5, sevB * SLB_FULL_M2), inside: inside });
+        EN.command(e, 'steam_break', { area_m2: holeArea(c.failure_id, sevB), inside: inside });
       }
       else if (c.failure_id === 'rcp_seal_leak') {
         /* [derived] scale, MEASURED: two thirds of SEAL_FULL_M2 leaks ~1.2 kg/s at operating pressure
@@ -1518,7 +1561,7 @@
          * control that did nothing); linear in area, and sev 1.0 sits at the edge of what charging can carry. */
         refuseSecondBreak(e, 'rcp_seal_leak');
         var sevS = c.severity !== undefined ? c.severity : 2 / 3;
-        EN.command(e, 'break_open', { area_m2: Math.max(1e-6 * SEAL_REFIT, sevS * SEAL_FULL_M2), node: 'rcp' });
+        EN.command(e, 'break_open', { area_m2: holeArea('rcp_seal_leak', sevS), node: 'rcp' });
         e.brk.choked = true;   /* marks the refitted area, so loadState can tell an older save's */
       }
       /* ---- the wave-6 rows (#507): each an engine lever, each with its own probe ---- */
@@ -1568,8 +1611,7 @@
          * subcooled overstatement (pwr2_break.js) is the honest error bar either way. */
         refuseSecondBreak(e, 'sgtr');
         var sevT = c.severity !== undefined ? c.severity : 0.4;
-        EN.command(e, 'break_open', { area_m2: Math.max(1e-6, sevT * 4.33e-4),
-                                      node: 'sg_primary' });
+        EN.command(e, 'break_open', { area_m2: holeArea('sgtr', sevT), node: 'sg_primary' });
       }
       /* INDICATOR ONLY (owner ruling 2026-10-10, pwr_control.js): no polisher model, so the
        * engine has nothing to break. The board reads the control layer's active_failures. */
@@ -2231,6 +2273,8 @@
                                default: +((rs.slow + rs.fast) * 30).toFixed(1) }
             };
           }
+          var sizes = sizeMeta();
+          Object.keys(sizes).forEach(function (id) { if (out[id]) out[id] = Object.assign({}, out[id], { size_meta: sizes[id] }); });
           return out;
         })()
       });
@@ -2509,6 +2553,24 @@
         (e.pt.reactor_trip === true && !e.scramBlocked);   /* ATWS: the breakers are shut (#903) */
     }
     return out;
+  };
+
+  /* THE FLOW A FAILURE OF THIS SIZE HAS, OR WOULD HAVE, AT THE CONDITIONS NOW (owner, 2026-12-26: "it could give more info like gpm at
+   * current conditions"). { kgs, fluid, waits, shut }: `waits` = the relief valve has not lifted yet, `shut` = the valve that stops the flow
+   * now. null for a failure with no flow of its own. Reads only. */
+  PWR2Engine.prototype.getFailureFlow = function (id, severity) {
+    var e = this.eng, sev = Math.max(0, Math.min(1, +severity)), h = HOLES[id];
+    if (!isFinite(sev)) return null;
+    if (id === 'stuck_porv_open') {
+      var p = EN.breakFlowNow(e, { porv: sev });
+      p.waits = !e.pz.porvStuck;
+      if (!e.pz.blockOpen) p.shut = 'block_valve';
+      return p;
+    }
+    if (!h) return null;
+    var r = EN.breakFlowNow(e, h.node ? { area_m2: holeArea(id, sev), node: h.node } : { area_m2: holeArea(id, sev), inside: h.inside });
+    if (!h.node && !h.inside && e.msiv.pos <= 0) r.shut = 'msiv';
+    return r;
   };
 
   PWR2Engine.prototype.getControlState = function () {

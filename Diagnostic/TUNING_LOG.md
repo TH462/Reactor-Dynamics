@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-a (lane/failsize13: the size of a failure is typed; LOCA size study)
+
+- Owner, 2026-12-26: "injected failure slider should be a fill in field and tells the range that can be entered". `HOLES` in pwr2_shell is the one table of break areas; `size_meta`, the injection and `getFailureFlow` read it. The flow line calls the step's own laws (`EN.breakFlowNow`): equal to the next step's flow to 1e-5 (tube, seal, cold leg, steam line, relief valve), injection x1.05 red.
+- Cold-leg break sweep, full stack, seed 42 and others: charging holds to 0.14 cm² (0.022 in²), trip at 0.17 cm² after 3 h 27 min. The 46 cm² latch of 2026-08-29 (#580) is gone. No run latched to 1,000 cm² (155 in²): 11 seeds from full power, 4 from 50 % and hot standby. First latch: 1,333 cm² (207 in²) from hot standby, P_JUMP_MAX in the first second (2.03 MPa against 2.0). The 2,667 cm² shear latched in 3 of 19 runs. The mass residual is at most 0.9 kg.
+- Trap: one seed hides it. 2,667 cm² from full power rode clean on seed 42 and 11 others; seed 7 latched at 8.4 s.
+
 ## Session log — 2026-12-26-develop-l (lane/gaugenoise: figures that stand still, the way back to the time warp)
 
 Owner's playtest of Startup Part 3: "A lot of the vital gauges had a lot of noise in the readings. Check the filters."; "During step 4.3 it dropped me out of time warp".

@@ -1316,13 +1316,13 @@
    * failure injected at full power that has not acted yet no longer looks like a dead button.
    * Each line describes the SHIPPED plant (PWR2), measured 2026-10-01 from hot full power. */
   var PWR_FAILURE_COPY = {
-    continuous_rod_withdrawal: { blurb: 'The control rods pull out on their own and keep going. Slider sets the speed.',
+    continuous_rod_withdrawal: { blurb: 'The control rods pull out on their own and keep going. You set the speed.',
       armed_text: 'Armed — pulls the control rods out whenever they can move and are not already fully out.',
       fired_text: 'Fired — the control rods are pulling out on their own.' },
     failure_to_scram: { blurb: 'The reactor trip signal comes in, but the control rods do not drop.',
       armed_text: 'Armed — keeps the rods out the next time the reactor trips.',
       fired_text: 'Fired — the reactor tripped and the rods did not drop.' },
-    large_loca: { blurb: 'A reactor coolant pipe breaks and coolant pours into containment. Slider sets hole size.' },
+    large_loca: { blurb: 'A reactor coolant pipe breaks and coolant pours into containment. You set the size of the hole.' },
     sgtr: { blurb: 'A steam generator tube breaks; reactor coolant leaks into the steam side.' },
     rcp_seal_leak: { blurb: 'The reactor coolant pump seal leaks a small, steady flow into containment.' },
     stuck_porv_open: { blurb: 'The pressurizer relief valve sticks open the next time it opens.',
@@ -1338,10 +1338,10 @@
     sg_overfeed: { blurb: 'Main feedwater runs far too high, overfilling the steam generator.' },
     turbine_trip: { blurb: 'The turbine trips offline. From full power, high pressure trips the reactor seconds later.' },
     loss_of_condenser_vacuum: { blurb: 'Both circulating-water pumps stop: the turbine trips at once and the steam dumps are blocked (C-9).' },
-    condenser_air_leak: { blurb: 'Air leaks into the condenser faster than the ejectors remove it; vacuum falls slowly. Slider sets leak size.' },
+    condenser_air_leak: { blurb: 'Air leaks into the condenser faster than the ejectors remove it; vacuum falls slowly. You set the size of the leak.' },
     loss_of_offsite_power: { blurb: 'The grid is lost: the main pumps stop and diesel generators power the safety equipment.' },
     station_blackout: { blurb: 'All AC power is lost — the grid and the diesel generators both.' },
-    degraded_hpi: { blurb: 'High-pressure injection delivers only part of its flow. Slider sets how much is lost.',
+    degraded_hpi: { blurb: 'High-pressure injection delivers only part of its flow. You set how much is left.',
       armed_text: 'Armed — takes effect the next time high-pressure injection starts.',
       fired_text: 'Fired — high-pressure injection is running at reduced flow.' },
     afw_failure: { blurb: 'Auxiliary feedwater cannot deliver any flow when it is needed.',
