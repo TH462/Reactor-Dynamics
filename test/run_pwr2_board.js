@@ -1226,6 +1226,29 @@ function runSuite(quietRec) {
     });
     q('board smoothing is adaptive at 1x, 5x, 10x and 60x: calm at steady power, close behind a 5 % a minute ramp, no delay on a trip', ok, say.join(' | '));
   })();
+  /* THE FIGURES STAND STILL (owner, 2026-12-26: "a lot of noise in the readings. Check the filters"): ten broadcasts a second, the instruments' own noise, a steady
+   * plant. The figure as the board rounds it changes at most once in 2 s at every speed, whatever the last digit sits on; a step and a ramp still show. ΔREF moves with Coolant temp */
+  (function () {
+    var seed = 11, T = 5e6, base = rcpSnap(false, true, 100), say = [], ok = true, same = 0, C = globalThis.RD.PWR_CONFIG.instruments;
+    function U() { seed = (seed * 1664525 + 1013904223) >>> 0; return (seed + 0.5) / 4294967296; }
+    function G() { return Math.sqrt(-2 * Math.log(U())) * Math.cos(2 * Math.PI * U()); }
+    var R = { power_range: [99.65, function (v) { return v.toFixed(1); }], tavg: [304.72, function (v) { return Math.round(v * 1.8 + 32); }], primary_pressure: [2235.5 / 145.0377, function (v) { return Math.round(v * 145.0377); }], pzr_level: [61.5, Math.round] };
+    [1, 5, 10, 60].forEach(function (acc) {
+      var last = {}, n = {}, worst = 0, off = 0;
+      for (var i = 0; i < 1400; i++) {
+        T += 0.1 * acc; var ins = {}; Object.keys(base.instruments).forEach(function (q) { ins[q] = base.instruments[q]; });
+        Object.keys(R).forEach(function (k) { ins[k] = R[k][0] + C[k].noise * G(); }); ins.tref = 304; ins.tavg_tref_dev = ins.tavg - 304; if (i >= 1300) ins.power_range -= (i - 1299) * 0.25;
+        var o = D.dampedInstruments({ metadata: { sim_time: T, time_acceleration: acc }, instruments: ins, true_state: base.true_state, control_state: base.control_state });
+        if (Math.abs(o.tavg - 304 - o.tavg_tref_dev) > 1e-9) same++;
+        if (i >= 1300) { if (i > 1310) off = Math.max(off, Math.abs(o.power_range - (99.65 - (i - 1299) * 0.25))); continue; }
+        Object.keys(R).forEach(function (k) { var x = R[k][1](o[k]); if (i > 100 && x !== last[k]) n[k] = (n[k] || 0) + 1; last[k] = x; });
+      }
+      Object.keys(R).forEach(function (k) { worst = Math.max(worst, (n[k] || 0) / 119.9); }); if (worst > 0.55 || off > 1.3) ok = false;
+      say.push(acc + 'x: ' + worst.toFixed(2) + ' changes/s, ramp behind ' + off.toFixed(2));
+    });
+    q('a figure at a steady plant changes at most once in 2 s at 1x, 5x, 10x and 60x, and a falling power is followed within 1.3 %', ok, say.join(' | '));
+    q('ΔREF is the drawn Coolant temp less its program, in every broadcast', same === 0, same + ' apart');
+  })();
   function surTxt(v) { var sn = rcpSnap(false, true, 100), i = {}; Object.keys(sn.instruments).forEach(function (k) { i[k] = sn.instruments[k]; }); i.startup_rate = v; sn.instruments = i; sn.metadata = {};   /* no time: the display damping starts fresh */ return D.valueFor({ id: 'imro6qsncb9' }, sn).text; }
   var st = [surTxt(-0.004), surTxt(0.004), surTxt(-0.02), surTxt(0.02)].join(' ');
   q('STARTUP RATE that rounds to zero has no sign, a real rate keeps it', st === '0.00 0.00 -0.02 +0.02', st);
@@ -3168,7 +3191,11 @@ var MUTS = [
   ['the board smoothing has no heavy damping when steady (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
    "DAMP_STEADY = 2.5", "DAMP_STEADY = 1"],
   ['the board smoothing reads noise as movement above 1x (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
-   "DAMP_GAP_NOISE = 2.75", "DAMP_GAP_NOISE = 0"]
+   "DAMP_GAP_NOISE = 2.75", "DAMP_GAP_NOISE = 0"],
+  ['the drawn figures are renewed in every broadcast (owner, 2026-12-26)', WIRING_PATH, WSRC, "HOLD_S = 2,", "HOLD_S = 0,"],
+  ['a held figure is never let go when the plant moves', WIRING_PATH, WSRC,
+   "if (due || Math.abs(_dampZ(k, g, b)) > 1 || Math.abs(prev - _damp.held[k]) > HOLD_SIGMA * sig) _damp", "if (due) _damp"],
+  ['ΔREF reads its own instrument beside a smoothed Coolant temp', WIRING_PATH, WSRC, "raw.tavg_tref_dev + (out.tavg - raw.tavg)", "raw.tavg_tref_dev"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an

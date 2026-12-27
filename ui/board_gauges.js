@@ -259,16 +259,18 @@
       function e_() { var e = pool(bar, 0, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(y - h / 2)); put(e, 'height', h); put(e, 'fill', '#263644'); put(e, 'data-zone', 'none'); }
     }
     function f_() { return famOf(id, st.si); }
+    var slow = null;
 
     function update(p) {
       if (!p) return; var s = p.snap; if (!s) return;
-      var I = s.instruments || {}, M = s.metadata || {}, t = fin(M.sim_time) ? M.sim_time : null, si = p.unitKey === 'SI', f = famOf(id, si), v = p.value, raw = I[g.ins], fresh = size(), wall = now();
+      var I = s.instruments || {}, M = s.metadata || {}, t = fin(M.sim_time) ? M.sim_time : null, si = p.unitKey === 'SI', f = famOf(id, si), v = p.value, raw = (p.drawn || I)[g.ins], fresh = size(), wall = now();
       if (v != null && !fin(v) || !fin(raw)) v = null;
       if (epoch !== M.timeline_epoch) { mem = new Memory(); memLog = new Memory(); lim = new Limits(); limLog = new Limits(); epoch = M.timeline_epoch; lastT = null; win = view = held = null; slot = ''; shownRate = 0; rateAt = null; lineT = null; }
       if (t != null && lastT != null && t < lastT) { mem.back(t); memLog.back(t); lim.back(t); limLog.back(t); win = view = held = null; lineT = null; rateAt = null; lastT = null; }   // a rewind: what came before that moment did happen
       if (keys.si !== si) { keys.si = si; win = view = ease = held = null; keep = {}; slot = ''; lineT = null; }   // what is remembered is in the plant's units
+      var sg = p.noise > 0 ? 4 * p.noise : 0, quiet = function (q) { return Math.abs(q - raw) <= sg ? raw : q; };   // the line keeps what the plant did between two paints, not the noise about the figure
       if (t != null && (lastT == null || t > lastT)) {
-        var inv = function (x) { return (x - f.f(0)) / (f.f(1) - f.f(0)); }; (lastT == null ? [] : p.fine || []).forEach(function (q) { if (fin(q.t) && q.t < t && (lastT == null || q.t > lastT)) mem.add(q.t, inv(q.v), inv(q.lo), inv(q.hi)); });
+        var inv = function (x) { return (x - f.f(0)) / (f.f(1) - f.f(0)); }; (lastT == null ? [] : p.fine || []).forEach(function (q) { if (fin(q.t) && q.t < t && (lastT == null || q.t > lastT)) mem.add(q.t, quiet(inv(q.v)), quiet(inv(q.lo)), quiet(inv(q.hi))); });
         if (v != null) mem.add(t, raw); if (id === 'imrzl4b7g9m' && fin(I.intermediate_range) && I.intermediate_range > 0) memLog.add(t, lg(I.intermediate_range)); lastT = t;
       }
       if (id === 'imrzl4b7g9m') { var was = startup; startup = v != null && !I.rps_scrammed && fin(I.intermediate_range) && I.intermediate_range > 0 && v < (startup ? 1.5 : 1); if (was !== startup) { win = view = held = null; lineT = null; slot = ''; keep = {}; } }
@@ -281,11 +283,14 @@
       /* the figure and its unit: the unit gives way at once and comes back after ten seconds, so a digit that comes and goes does not throw it about */
 if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; num.setAttribute('fill', c); }
       var fig = x == null ? '—' : log ? amps(I.intermediate_range) : show(x, ph && f.d ? 1 : d);
+      /* A FIGURE IS RENEWED ONCE A SECOND AT MOST. NUREG-0700 Rev. 2, 1.4-3: "Changing alphanumeric values that the user must reliably read should not be updated more often than once per second". The first change
+       * after a quiet second is seen at once, and so is another zone; pointer, bar and line go on moving between two figures */
+      if (!slow || wall < slow.at || wall - slow.at >= 1 || slow.log !== log || slow.u !== f.u || (x == null) !== (slow.fig === '—') || slow.z !== (z && z.c + z.q)) { if (!slow || slow.fig !== fig || slow.u !== f.u) slow = { at: wall, fig: fig, u: f.u, log: log, z: z && z.c + z.q, sur: (p.drawn || I).startup_rate }; } else fig = slow.fig;
 
-      /* rate: at most every 2 s of plant time and once a second for the eye; comes at its threshold, goes at half of it */
-      if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 1 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
+      /* rate: at most every 2 s, of plant time and for the eye; comes at its threshold, goes at half of it */
+      if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 2 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
       if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
-      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
+      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', rt = x == null ? '' : log ? (fin(slow.sur) ? (slow.sur < -0.05 ? '−' : '+') + Math.abs(slow.sur).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.wide ? ' %' : ' % power');   // the steps of a startup name this figure
       var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);
@@ -376,7 +381,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
   var old = RD.BoardComps && RD.BoardComps['Indicator Panel'], made = {}, D = RD.PwrBoardDriver;
   if (old && !(RD.BoardChoice && RD.BoardChoice.classic)) {
     RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, { size: RD.BoardPhone && RD.BoardPhone.active() ? 'phone' : null, from: made[cfg.id] && made[cfg.id].memory() }) : old.build(cfg, env); } };
-    var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) p.snap = s; return p; };
+    var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) { p.snap = s; p.drawn = D.dampedInstruments(s); p.noise = D.readingNoise(G[item.id].ins); }   /* the figure of the whole board, not the instrument's own: this row read the instrument and turned a digit 2 to 8 times a second */ return p; };
   }
   RD.BoardGauges = { G: G, RED: RED, K_IR: K_IR, limits: limits, frame: frame, zones: zonesOf, zoneAt: zoneAt, aim: aimOf, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
 })();
