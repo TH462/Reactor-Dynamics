@@ -30,6 +30,18 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.0-rc4] — 2026-12-27
+
+### Fixed — from the reviews of the merged candidate (2026-12-27)
+
+- **A workstep that only opens or closes a list gets its X from the press**, not before (Startup Part 2 steps 9, 12, 16; Startup Part 3 step 1). Continue does not wait for it.
+- **The accumulator valve opens above 1615 psi (11.13 MPa); only closing is refused.** Startup Part 1 step 14 said the opposite and asked for a Rewind.
+- The trip report names the alarm list as the board in front of the player does, and the causes in the trip notice use the board's names.
+- Presses in the Announcements are no plant commands in the usage numbers.
+- Continue in the Main Menu names the step that opens.
+- The button after a slowed clock reads "Go to 600×" when the clock never ran at that speed.
+- Two text reviews: nine walkthroughs, the Instructor, two scenario lists, manual chapters 1 to 8.
+
 ### Fixed — the way back to the time warp (2026-12-26)
 
 - **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".** It is not offered where it would lead into the same drop again.
@@ -136,7 +148,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **ECCS STOP is refused after a failed scram while the reactor trip breakers are still closed (#829)**, and the message says what to do: ROD MG twice, or insert both banks. It works once both banks read 0, past the 60 s relay. The trip signal alone used to count as open breakers. Gate: `run_pwr2_shell` (+4 checks, +2 injections).
 
-## [1.12.0-rc3] — 2026-12-26
 
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f. On the card board and the phone it stands on the plant, at the free place nearest the button. Gate: `verify_first_play_ui`.
 - **Background text under More is shorter: three sentences in most steps, never more than five** (#815). 42 texts rewritten; no number changed. Gate: `run_style`, five at most.

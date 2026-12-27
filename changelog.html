@@ -159,15 +159,17 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
-      <h2>Turbine load rate</h2>
-      <span class="log-ver mono">1.12.0-rc3</span>
-      <time class="log-date mono" datetime="2026-12-26">26 December 2026</time>
+      <h2>Shorter walkthroughs, a new manual</h2>
+      <span class="log-ver mono">1.12.0-rc4</span>
+      <time class="log-date mono" datetime="2026-12-27">27 December 2026</time>
     </summary>
     <ul>
-      <li><span class="log-tag changed">Changed</span><strong>Walkthrough steps are short.</strong> Each step has one goal line and a few numbered actions, and each action says what must be true for it to be finished. The rest is under More information.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Walkthrough steps are short.</strong> Each step has one goal line and a few numbered actions. A circle marks the action you are on, and it gets an X when it is done. On a phone the finished ones fold into one line.</li>
+      <li><span class="log-tag changed">Changed</span><strong>More information tells why.</strong> It gives the background of each step, and the steps of a part read as one story. It starts open and stays closed once you close it.</li>
       <li><span class="log-tag added">Added</span><strong>Continuous actions in the walkthroughs.</strong> What has to stay in range through a step stands above the actions, with a word for its state: in range, moving toward a limit, or out of range. When it is due, its line is marked first.</li>
       <li><span class="log-tag changed">Changed</span><strong>A walkthrough opens as a card in the Main Menu</strong>, with a new introduction, how long it takes and Start. It always begins at step 1, also when the plant has already done it.</li>
       <li><span class="log-tag added">Added</span><strong>Two short walkthroughs to start with.</strong> Pressure Control and Steam Generator Level come first in the list and take a few minutes each.</li>
+      <li><span class="log-tag added">Added</span><strong>Announcements at the top of the Main Menu.</strong></li>
       <li><span class="log-tag added">Added</span><strong>A plant diagram made for phones.</strong> Hold the phone upright in free play and the diagram is rearranged to fit, with six gauges on top. Tap a machine to see its readings and controls.</li>
       <li><span class="log-tag changed">Changed</span><strong>The operator’s manual is rewritten.</strong> Eight chapters in plain language: the board, how the plant works, running it, and what to do when something fails.</li>
       <li><span class="log-tag changed">Changed</span><strong>Startup Part 3 has five steps.</strong> You lower the boron, raise the load to 90 MW and then to 100, and hold a rod button at SLOW when ΔREF leaves its range. The step says at which reading to let go.</li>
@@ -175,11 +177,12 @@
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> LOAD moves at the RATE you set: 1 to 200 MW/min, normally 5. At 5 a load cut no longer opens the steam dump. UNLOAD and TRIP still take the load off at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>All walkthroughs are reworded in plain language.</strong> Plant terms are explained, waiting times and board locations are corrected, and expected alarms are named and said to be normal.</li>
       <li><span class="log-tag added">Added</span><strong>Walkthrough steps list their expected alarms.</strong> Each line says when the alarm comes and why it is normal, and shows when it is on. The alarm list marks the same alarms Expected.</li>
+      <li><span class="log-tag added">Added</span><strong>Steps say about how long they take</strong> in plant time.</li>
       <li><span class="log-tag added">Added</span><strong>A button to go back to the time warp.</strong> After an alarm slows the clock during a walkthrough, one press takes it back to the speed of the step.</li>
       <li><span class="log-tag changed">Changed</span><strong>The first tab of the side panel is named for what runs</strong>: Walkthrough, Scenario, or Instructor in free play.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough outlines stand on the control the step names</strong>, and wait until it is time to use it.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A turbine trip sets Load to 0.</strong> The turbine no longer takes its old load back when you press LATCH, which tripped it again within seconds.</li>
-      <li><span class="log-tag added">Added</span><strong>Walkthrough watchdog.</strong> If something an earlier step set up comes undone, the clock drops to 1× once and the instructor panel says which step, what is wrong and the fix; the control pulses. Where only going back helps, ⏪ Back to step N. Six checks across heat-up, cooldown and lower power.</li>
+      <li><span class="log-tag added">Added</span><strong>Walkthroughs watch what earlier steps set up.</strong> If one of those settings comes undone, the clock drops to 1× once, and the Instructor panel says which step, what is wrong and how to fix it. Where only going back helps, it offers ⏪ Back to step N.</li>
       <li><span class="log-tag added">Added</span><strong>A trip says what caused it.</strong> When the reactor trips during a walkthrough, the notice names the cause, then how to go back.</li>
       <li><span class="log-tag added">Added</span><strong>Add the control room to your phone’s home screen.</strong> It opens full screen, like an app.</li>
       <li><span class="log-tag changed">Changed</span><strong>Readings stand beside their parts on the diagram.</strong> A thin line leads from the number to the pipe or machine it measures.</li>
