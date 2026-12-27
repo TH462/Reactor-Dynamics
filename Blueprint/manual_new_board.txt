@@ -989,12 +989,6 @@ The plant's clock is at the top of the side panel. The ▶ button beside it star
 ===
 The ▶ button beside the plant's clock starts and stops the plant. When you start it again it always runs at 1×.
 >>>
-<<<
-| **Units** | US or SI, for the whole board and the chart |
-===
-| **Units** | US or SI, for the whole board and the chart |
-| **Sound** | Alarm tones, the reactor trip, the turbine, the coolant pump and the steam valves, on or off |
->>>
 
 ## ch4_how_it_works.md
 <<<
