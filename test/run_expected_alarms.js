@@ -1,0 +1,59 @@
+/* run_expected_alarms.js -- "EXPECTED" IS NEVER SAID OF TROUBLE (2026-12-26). A step's `alarms` names an alarm, and a trip or a fault can raise the same one.
+ * Found by a critic: Cooldown from its own start, step 2, Pressure setting typed 1700 psi instead of 1900: the reactor trips on low pressure, and the card said
+ * "because you shut the reactor down with SCRAM". The verdict is InstructorLayer._trackAlarms (`alarms_ok`, `alarms_not`); ui/app.js draws the word and the lines from it.
+ * Full stack, no browser: mistakes and injected faults, each with what must still read Expected, then the same with the rule broken. The rides of the slips are
+ * graded by run_walkthrough_routes (`expected_real`). */
+var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, IL = RD.InstructorLayer.prototype, pass = 0, fail = 0;
+function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (ok || !note ? '' : ': ' + note)); }
+function psi(x) { return x / 145.0377; }
+function type(p) { return { action: 'set_pressure_setpoint', mpa: psi(p) }; }
+function fault(id, sev) { return { action: 'inject_failure', failure_id: id, severity: sev }; }
+function go(v, s, f) { v.running = true; for (var t = v.simTime; v.simTime - t < s;) { v.tick(); if (f) f(v); } v.running = false; }
+function start(v, leg, n) { v.attentionStops = false; v.handleCommand({ action: 'start_checklist', procedure_id: leg }); go(v, 8); if (n > 1) { v.instructor.checklist.idx = n - 1; go(v, 1); } return v; }
+function at(ic, leg, n) { return start(Q.boot(ic), leg, n); }
+function now(v) { var s = v._assembleWithInstructor(), c = s.instructor.checklist; return { ok: c.alarms_ok, not: c.alarms_not, on: s.alarms.filter(function (a) { return a.state !== 'clear' && a.priority !== 'status'; }).map(function (a) { return a.id; }), trip: s.rps_state.scrammed && s.rps_state.last_trip_reason, p: s.instruments.primary_pressure * 145.0377 }; }
+/* every id that was Expected at any moment of `s` seconds */
+function watch(v, s) { var o = { ok: {}, on: {} }; go(v, s, function () { var n = now(v); n.ok.forEach(function (i) { o.ok[i] = 1; }); n.on.forEach(function (i) { o.on[i] = 1; }); }); return Object.assign(o, { end: now(v) }); }
+function has(l, id) { return l.indexOf(id) >= 0; }
+
+var CASES = {
+  'Cooldown 2 as written: the relief valve and the low pressure are Expected, and nothing trips': function () { var v = at('hot_zero_power', 'pwr_cooldown', 2); v.handleCommand(type(1900)); var w = watch(v, 300);
+    return !w.end.trip && w.ok.porv_open && w.ok.pzr_pressure_low && has(w.end.ok, 'pzr_pressure_low') && has(w.end.ok, 'turbine_trip') || JSON.stringify(w); },
+  'Cooldown 2, 1700 typed for 1900: the trip is not Expected, nor after Continue, a save and a load, or a rewind': function () { var v = at('hot_zero_power', 'pwr_cooldown', 2), bad = []; v.handleCommand(type(1700)); var w = watch(v, 300);
+    if (!w.end.trip || !w.on.reactor_trip) return 'no trip: ' + JSON.stringify(w); if (w.ok.reactor_trip) bad.push('in the step');
+    v.instructor.checklist.idx = 2; if (watch(v, 20).ok.reactor_trip) bad.push('after Continue');
+    var st = JSON.parse(JSON.stringify(v.saveState())), q = Q.boot('hot_zero_power'); q.attentionStops = false; q.loadState(st); if (watch(q, 20).ok.reactor_trip) bad.push('after a load');
+    v.handleCommand({ action: 'rewind', steps: 1, scope: 'full', exact: true }); w = watch(v, 90); if (w.ok.reactor_trip) bad.push('after a rewind');
+    return !bad.length || bad.join(', '); },
+  'Cooldown 2 with a relief valve stuck open: no trip is Expected, and the low pressure only until it falls away from the setting': function () { var v = at('hot_zero_power', 'pwr_cooldown', 2); v.handleCommand(fault('stuck_porv_open')); v.handleCommand(type(1900)); var w = watch(v, 400);
+    return w.end.trip && !w.ok.reactor_trip && has(w.end.not, 'pzr_pressure_low') || JSON.stringify(w); },
+  'Raise Power 3 with a small leak: the low pressure is not called Expected once it is lower than the step makes it': function () { var v = at('low_power', 'pwr_raise_power', 3); v.handleCommand(fault('large_loca', 0.02)); var w = watch(v, 900);
+    return w.on.pzr_pressure_low && has(w.end.not, 'pzr_pressure_low') && !w.ok.reactor_trip || JSON.stringify(w); },
+  'Startup 1 with a relief valve stuck open on a hot plant: no trip and no low pressure is Expected': function () { var v = at('hot_zero_power', 'pwr_startup', 1); v.handleCommand(fault('stuck_porv_open')); v.handleCommand({ action: 'open_porv_manual' }); var w = watch(v, 300);
+    return w.on.pzr_pressure_low && !w.ok.reactor_trip && !w.ok.pzr_pressure_low || JSON.stringify(w); },
+  'Shutdown 1: SCRAM is Expected, a trip by a fault is not': function () { var v = at('low_power', 'pwr_shutdown', 1); v.handleCommand({ action: 'scram' }); var a = watch(v, 60); v = at('low_power', 'pwr_shutdown', 1); v.handleCommand(fault('stuck_porv_open')); v.handleCommand({ action: 'open_porv_manual' }); var w = watch(v, 400);
+    return a.ok.reactor_trip && a.ok.turbine_trip && w.end.trip && !w.ok.reactor_trip && !w.ok.turbine_trip || JSON.stringify([a, w]); },
+  'Cooldown after a SCRAM: that trip stays Expected through a save and a load; an old save, or a second trip, does not get the word': function () { var v = at('low_power', 'pwr_shutdown', 1), bad = []; v.handleCommand({ action: 'scram' }); go(v, 120); start(v, 'pwr_cooldown', 2); if (!has(now(v).ok, 'reactor_trip')) bad.push('not Expected at the start');
+    var st = JSON.parse(JSON.stringify(v.saveState())), load = function (x) { var q = Q.boot('hot_zero_power'); q.attentionStops = false; q.loadState(x); go(q, 5); return now(q); }; if (!has(load(st).ok, 'reactor_trip')) bad.push('lost in a load');
+    var old = JSON.parse(JSON.stringify(st)), hit = 0; (function cut(o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (k === 'alarm_st') { delete o[k]; hit++; } else cut(o[k]); }); })(old); var n = load(old); if (!hit || !has(n.on, 'reactor_trip') || has(n.ok, 'reactor_trip')) bad.push('an old save reads Expected');
+    v.handleCommand({ action: 'reset_rps' }); go(v, 10); if (has(now(v).on, 'reactor_trip')) return 'the trip did not reset'; v.handleCommand({ action: 'scram' }); go(v, 10); n = now(v); if (!has(n.on, 'reactor_trip') || has(n.ok, 'reactor_trip')) bad.push('a second trip reads Expected');
+    return !bad.length || bad.join(', '); }
+};
+function run() { var o = {}; Object.keys(CASES).forEach(function (k) { o[k] = CASES[k](); }); return o; }
+var R = run(); Object.keys(R).forEach(function (k) { ck(k, R[k] === true, R[k]); });
+
+/* THE LISTS: what a player's mistake or a fault pushes past a limit is on no step's list, except where the step itself does it on purpose or the reading says which it is */
+var LIMITS = ['heatup_rate_high', 'cooldown_rate_high', 'subcooling_low', 'subcooling_lost', 'sur_high', 'sr_high_flux', 'pzr_level_high', 'pzr_level_low', 'sg_level_low', 'sg_level_high', 'sg_press_high', 'tavg_dev_low', 'tavg_dev_high', 'hpi_active'];
+function lists(pool) { var b = []; pool.forEach(function (p) { p.steps.forEach(function (s, i) { (s.alarms || []).forEach(function (e) { var w = p.id + ' ' + (i + 1) + ' ' + e.id;
+  if (LIMITS.indexOf(e.id) >= 0) b.push(w + ': a limit'); if (e.id === 'reactor_trip' && !e.by_scram) b.push(w + ': no by_scram');
+  if (e.id === 'pzr_pressure_low' && p.id !== 'pwr_heatup' && !e.while) b.push(w + ': no reading that tells it from a leak'); }); }); }); return b; }
+var P = RD.MANUAL_PROCEDURES.pwr2, copy = JSON.parse(JSON.stringify(P)), b = lists(P); ck('no list holds a limit, and a trip or a low pressure says what tells it from a fault', !b.length, b.join('; '));
+copy.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].alarms.push({ id: 'heatup_rate_high', why: 'x.' }); ck('   red when broken: a limit on a list', lists(copy).length === 1);
+
+/* BROKEN: each form must turn its cases red */
+var track = IL._trackAlarms, names = Object.keys(CASES);
+function broken(what, mk, want) { IL._trackAlarms = mk; var bad = want.filter(function (i) { return CASES[names[i]]() === true; }); IL._trackAlarms = track; ck('   red when broken: ' + what, !bad.length, 'still green: ' + bad.map(function (i) { return names[i]; }).join('; ')); }
+broken('any alarm on a list is Expected (as it was)', function (s) { track.call(this, s); var A = this.checklist.alarmSt.on; Object.keys(A).forEach(function (k) { A[k].ok = true; }); }, [1, 2, 3, 5, 6]);
+broken('Continue lets the step in hand take what is on', function (s) { var c = this.checklist; if (c.seenIdx !== c.idx) { c.seenIdx = c.idx; c.alarmSt = null; } track.call(this, s); (c.alarmSt.on.reactor_trip || {}).ok = true; }, [1]);
+broken('the readings (`while`) are not looked at', function (s) { var L = (this.checklist.proc.steps[this.checklist.idx] || {}).alarms || [], w = L.map(function (e) { var x = e.while; delete e.while; return x; }); track.call(this, s); L.forEach(function (e, i) { if (w[i]) e.while = w[i]; }); }, [2, 3]);
+console.log('\n  run_expected_alarms: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

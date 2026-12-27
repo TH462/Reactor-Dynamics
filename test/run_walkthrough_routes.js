@@ -1128,6 +1128,9 @@ var MUTATIONS = [
   { id: 'raise_3_pressure_unnamed', leg: 'pwr_raise_power', route: 'reader', expect: 'named_alarms',
     why: 'raise-power 3 listing another alarm in place of Pressurizer Pressure Low: it lights unlisted on the player who reads',
     mutate: function (P) { offList(P, 3, 'pzr_pressure_low', 'cooldown_rate_high'); } },
+  { id: 'raise_3_limit_listed', leg: 'pwr_raise_power', route: 'forget_boron', expect: 'expected_real',
+    why: 'raise-power 3 listing Heatup Rate High: a player who forgets the boron heats the water past 100 °F an hour, and the board calls it Expected',
+    mutate: function (P) { P.steps[2].alarms.push({ id: 'heatup_rate_high', why: 'because the rods warm the water.' }); } },
   { id: 'raise_3_no_alarm_line', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms',
     why: 'raise-power 3 without its list: Pressurizer Pressure Low lights unlisted on the player who does everything right',
     mutate: function (P) { noList(P, 3); } },
@@ -1163,7 +1166,7 @@ var MUTATIONS = [
     why: 'raise-power 3 to 5 whose WITHDRAW rule lets go as soon as the button is down: a step or two a press',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /until it reads above [−+]\d+\.\d/, 'until it reads above −90.0'); }); } },
   { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',
-    why: 'raise-power 3 letting go at +25 instead of −3: one hold of over 60 steps',
+    why: 'raise-power 3 letting go at +25 instead of −3: one hold of over 50 steps',
     mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.when && /WITHDRAW/.test(d.t || '') && d.when.off != null) { var o = d.when.off; d.when.off = 25 / 1.8; if (o === d.when.off) throw new Error('raise_set_uncapped: the rule already lets go there'); } if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
   { id: 'raise_no_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_peak',
     why: 'raise-power 3 to 5 without their INSERT lines: 60 steps too many warm the water 5 degF further',
@@ -2103,6 +2106,13 @@ function runJob(legId, routeId, mutId, ctx) {
         ALON[a.id] = t();
       }
     });
+    /* what the board calls Expected (`alarms_ok`), and a listed alarm that is on but is another raise (`alarms_not`): `expected_real`, `named_alarms` */
+    out[k].exp = out[k].exp || {}; out[k].expno = out[k].expno || [];
+    if (rIns != null && isFinite(rIns)) out[k].ratehi = Math.max(out[k].ratehi == null ? -1e9 : out[k].ratehi, rIns * 9 / 5);
+    (c.alarms_not || []).forEach(function (id) { if (out[k].expno.indexOf(id) < 0) out[k].expno.push(id); });
+    (c.alarms_ok || []).forEach(function (id) { var x = out[k].exp[id] = out[k].exp[id] || { pmin: 1e9, dmin: 1e9, lmax: 0, t0: t(), t: 0 }, rp = s.rps_state || {};
+      x.pmin = Math.min(x.pmin, pNow); x.dmin = Math.min(x.dmin, pNow - pv('pressure_setpoint') * 145.0377); x.lmax = Math.max(x.lmax, (s.instruments || {}).pzr_level || 0); x.t = t() - x.t0;
+      if (rp.scrammed) x.trip = rp.last_trip_reason; });
     /* how long a raised alarm stood (layman pass 7: PORV OPEN beside a diagram reading CLOSED) */
     Object.keys(ALON).forEach(function (id) {
       var live = (s.alarms || []).some(function (a) { return a.id === id && a.state && a.state !== 'clear'; });
@@ -3446,12 +3456,24 @@ function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o
  * A step with no list does not pass by silence. An incident leg would be excluded: there the alarms are the lesson. Typical routes and the reading
  * player only: a mistake route's alarm is the slip's own consequence (WR_ALARMS writes those down). INJECTIONS heatup_8e_stale_alarms (one that
  * never comes), heatup_8_no_alarm_line (one that comes, not listed), heatup_10_standing_unnamed (one that stands, not listed). */
+/* EVERY ride, the slips too (2026-12-26): what the board calls Expected is never a trip the player did not press, never a limit, never a pressure below what the step makes.
+ * null on a ride where nothing read Expected. INJECTION raise_3_limit_listed. Mistakes and faults with the rule itself broken: run_expected_alarms.js. */
+var NEVER = ['heatup_rate_high', 'cooldown_rate_high', 'subcooling_low', 'subcooling_lost', 'pzr_level_high', 'pzr_level_low', 'sg_level_low', 'sg_level_high', 'sg_press_high', 'sur_high', 'sr_high_flux', 'hpi_active'];
+function expectedReal(r) {
+  var bad = [], n = 0, hot = /^pwr_(raise|lower)_power/.test(r.leg), cool = /^pwr_cooldown/.test(r.leg);
+  (r.steps || []).forEach(function (st) { Object.keys(st.exp || {}).forEach(function (id) { var x = st.exp[id], w = 'step ' + st.n + ' ' + id; n++;
+    if (NEVER.indexOf(id) >= 0) bad.push(w + ', a limit');
+    if (id === 'reactor_trip' && !/^manual/.test(x.trip || '')) bad.push(w + ', tripped by ' + x.trip);
+    if (id === 'pzr_pressure_low' && (hot && x.pmin < 2095 || cool && x.dmin < -55)) bad.push(w + ' at ' + f(x.pmin, 0) + ' psi'); }); });
+  return n ? { ok: !bad.length, name: 'no trip, no limit and no pressure below what the step makes reads Expected', note: bad.join('; ') } : null;
+}
 function namedAlarms(r) {
   var bad = [], n = 0, op = CAUT_LEGS[r.leg.replace(/#\d+$/, '')];
   (r.steps || []).forEach(function (st) {
     var L = st.named || [], ra = (st.raised || []).map(function (a) { return a.split('@')[0]; }), was = st.standing || [];
     n += L.length;
     (st.named_req || []).forEach(function (id) { if (ra.indexOf(id) < 0 && was.indexOf(id) < 0) bad.push('step ' + st.n + ' lists ' + id + ', never on in the step'); });
+    (st.expno || []).forEach(function (id) { bad.push('step ' + st.n + ' lists ' + id + ', and the board does not call it Expected'); });
     if (!op && !L.length) return;
     ra.forEach(function (id) { n++; if (L.indexOf(id) < 0) bad.push('step ' + st.n + ' raises ' + id + ' at +' + ((st.wc_at || {})[id] != null ? st.wc_at[id] : (st.caut_at || {})[id]) + ' s, not listed'); });
     was.forEach(function (id) { n++; if (L.indexOf(id) < 0) bad.push('step ' + st.n + ' opens with ' + id + ' on, not listed'); });
@@ -3982,6 +4004,7 @@ function verdicts(r) {
     v.clock_kept = { ok: (r.steps || []).length > 0 && dcB.length === 0, name: 'no step raises a warning or critical its list does not mark `keeps_speed` (it would drop the clock)', note: dcB.join('; ') || 'none' }; }
   /* and NAMED in the step's note, cautions included (2026-12-23, lane/raise4): the instant player never lit Pressurizer Pressure Low in steps 9 and 10 or, on this
    * plant, Steam Generator Pressure High in step 5; the reading player after the startup does. INJECTION raise_4_pressure_unnamed. */
+  var erV = expectedReal(r); if (erV) v.expected_real = erV;
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var nmR = namedAlarms(r); if (nmR) v.named_alarms = nmR; }
   /* step 7 on the reading player: MEASURED peak +6 to +9 degF at 4 to 15 s a row, +12 to +17 with 7a's overtaken gone (6 s a row and up) */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var pk6 = ((r.steps || []).filter(function (st) { return st.n === 3; })[0] || {}).dref_max;
@@ -4000,9 +4023,10 @@ function verdicts(r) {
     v.real_s = { ok: (r.steps || []).length > 0 && rsB.length === 0, name: 'no step takes more than ' + RSM + ' s of real time at the speeds the card gives' + (RS9 !== RSM ? ' (step 9: ' + RS9 + ')' : ''),
       note: (r.steps || []).map(function (st) { return st.n + ':' + f(st.wall_s, 0); }).join(' ') }; }
   /* THE CAP ITSELF (2026-12-23, CI run on fafa37fb: `raise_set_uncapped` never ran a step past its time on GitHub's processor, 8 seeds). What a big set costs in time
-   * depends on the ride; that the card never asks for more than 8 does not. */
+   * depends on the ride; that the card never asks for more than 8 does not. 60 -> 50 on 2026-12-26: Heatup Rate High, no longer listed, drops the clock and
+   * ends the broken card's hold at 56 (3:56 4:18); healthy 39 at most, 4 seeds. */
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var SC = (r.steps || []).filter(function (st) { return st.n >= 3 && st.set_max; });
-    v.set_cap = { ok: SC.length > 0 && SC.every(function (st) { return st.set_max <= 60; }), name: 'steps 3 to 5 never have the reading player move the rods more than 60 steps in one hold (MEASURED 22 to 44)',
+    v.set_cap = { ok: SC.length > 0 && SC.every(function (st) { return st.set_max <= 50; }), name: 'steps 3 to 5 never have the reading player move the rods more than 50 steps in one hold (MEASURED 25 to 39)',
       note: SC.map(function (st) { return st.n + ':' + st.set_max; }).join(' ') || 'no set was tapped' }; }
   /* #931 (owner, 2026-12-10): no pull on the player's route is cut by the rod stop, and the climb ends in the AVG COOLANT TEMPERATURE
    * tile's green band (program +/- 5.04 degF, pwr_board_wiring tavgBand); the typical route within 4 of the program. */
@@ -4068,7 +4092,7 @@ function report() {
     require('fs').writeFileSync(process.env.WR_NEAR, JSON.stringify(nd)); }
   if (process.env.WR_ALARMS) {   /* WR_ALARMS=<file>: a measurement knob, never the gate -- per step, the alarms standing at entry and the ones that came, for the expected-alarm lists */
     var ad = []; results.forEach(function (r) { (r.leg === 'chain' ? (r.chain || []).map(function (x) { return [r.route + ':' + x.leg, x]; }) : [[r.leg + ':' + r.route + (r.mut ? ':' + r.mut : ''), r]]).forEach(function (p) {
-      (p[1].steps || []).forEach(function (st) { ad.push({ job: p[0], typical: !!r.typical, leg: p[1].leg, n: st.n, stood: st.stood || [], came: (st.raised || []).concat(), at: Object.assign({}, st.wc_at, st.caut_at), cleared: st.cleared || [] }); }); }); });
+      (p[1].steps || []).forEach(function (st) { ad.push({ job: p[0], typical: !!r.typical, leg: p[1].leg, n: st.n, stood: st.stood || [], came: (st.raised || []).concat(), at: Object.assign({}, st.wc_at, st.caut_at), exp: st.exp, expno: st.expno, ratehi: st.ratehi, cleared: st.cleared || [] }); }); }); });
     require('fs').writeFileSync(process.env.WR_ALARMS, JSON.stringify(ad)); }
   var order = {}; jobs.forEach(function (j, i) { order[j] = i; });
   var key = function (r) { return r.leg + ':' + r.route + (r.mut ? ':' + r.mut : ''); };
