@@ -6347,7 +6347,9 @@
   S.trimWatch = function (st) {
     var own = (st.stand && st.stand.watch) || [], says = function (t) { return function (l) { return !!S.WATCH[l] && S.WATCH[l].test(t); }; }, all = st.hl_watch || [];
     st.accs.forEach(function (e, r) { if (e.hidden || (!e.hl_watch && e.hl)) return; e[e.hl_watch ? 'hl_watch' : 'watch'] = (e.hl_watch || all).filter(says(S.watchText(st, r))).filter(function (l) { return own.indexOf(l) < 0 || e.p === st.stand.out.p; }); });
-    if (all.length) st.hl_watch = all.filter(function (l) { return own.indexOf(l) >= 0 || says(S.watchText(st))(l); }); };
+    /* a control a check rings (its `hl`) stays in the step's list: the manual's preview reads the step's (run_manual_controls) */
+    var rung = function (l) { return st.accs.some(function (e) { return (e.hl || []).indexOf(l) >= 0; }); };
+    if (all.length) st.hl_watch = all.filter(function (l) { return own.indexOf(l) >= 0 || rung(l) || says(S.watchText(st))(l); }); };
   PWR2.forEach(function (p) { p.steps.forEach(function (st) { if (S.is(st)) S.trimWatch(st); }); });
 
 })(globalThis.RD || (globalThis.RD = {}));

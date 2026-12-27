@@ -374,7 +374,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 The plant is paused while the window is open.
 
-**Sound.** You hear the alarms, the reactor trip, the turbine, the coolant pump and the steam valves. Sound is on by default at half volume, and it starts with your first click or key press. To turn it off, press **Off** beside **Sound**, or press the loudspeaker button in the row with **Settings**. Above 10× only the alarms and the trip sound. Everything you hear is also shown on the board.
+You hear the alarms, the reactor trip, the turbine, the coolant pump and the steam valves. Sound is on by default at half volume, and it starts with your first click or key press. To turn it off, press **Off** in that row, or press the loudspeaker button in the row with **Settings**. Above 10× only the alarms and the trip sound. Everything you hear is also shown on the board.
 
 ### 3.6.6 Making something fail
 
