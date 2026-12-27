@@ -307,8 +307,16 @@
     if (id === '=rhr' && LAY.o.where === 'systems') { var wr = RD.BoardSystems.word('cooldown', s); return { n: wr.n, u: '', c: wr.c, odd: wr.odd }; }
     if (id === '=rhr') return { n: F.rhr_valve_open ? F.rhr_running === true ? 'RUNNING' : 'ALIGNED' : 'ISOLATED', u: '', c: '', odd: !!F.rhr_valve_open };
     if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
+    if (id === '=flowpct') { var fp = small ? flow(plain(FLOW), s) : {}; return { n: (fp.p || '').replace(' %', ''), u: fp.p ? '%' : '', c: fp.c || '' }; }   // a small window: the diagram has gpm alone
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
+    if (id === FLOW) return flow(plain(id), s);
+    return plain(id);
+  }
+  /* Coolant flow: the board's own tile has the meter's percent, and its colour is the low-flow trip's; here gpm, and the percent made from it (RD.BoardSystems.LOOP) */
+  var FLOW = 'imsgteavgid', stay = {};
+  function flow(v, s) { var L = RD.BoardSystems.LOOP, g = L.gauge(drv().dampedInstruments(s)); return g == null ? v : { n: L.text(g, si(), stay), u: si() ? 'm\u00b3/h' : 'gpm', p: L.pct(g, stay) + ' %', c: v.c, odd: v.odd }; }
+  function plain(id) {
     var t = el.tiles[id] || (el.tiles[id] = tile(id)); if (!t) return { n: '', u: '', c: '' };
     var g = t.querySelector('.bd-ip-val'), v = g || (/bd-value/.test(t.className) ? t : t.querySelector('.bd-value, .bd-ro-read') || t), u = t.querySelector(g ? '.bd-ip-unit' : '.bd-unit');
     var n = ''; if (g) n = g.textContent; else [].forEach.call(v.childNodes, function (x) { if (x.nodeType === 3) n += x.nodeValue; });
@@ -317,7 +325,7 @@
     var c = k.c, m = /rgb\((\d+), (\d+), (\d+)/.exec(c);
     n = n.trim(); if (id === 'imrppq5r7kw') n = HELD[n] || STATE[n] || n; if (OFF[id] && n === OFF[id][0]) c = tone(OFF[id][1]) || c; m = /rgb\((\d+), (\d+), (\d+)/.exec(c) || m; return { n: n, u: u ? u.textContent.trim() : '', c: c, odd: !!(m && +m[1] > 200 && +m[3] < 170) };
   }
-  function copy(id) { var e = mk('span', 'cc-copy'); e.setAttribute('data-rd', id); el.copies.push({ id: id, e: e, n: e.appendChild(mk('b', 'cc-n')), u: e.appendChild(mk('i', 'cc-u')) }); return e; }
+  function copy(id) { var e = mk('span', 'cc-copy'); e.setAttribute('data-rd', id); el.copies.push({ id: id, e: e, n: e.appendChild(mk('b', 'cc-n')), u: e.appendChild(mk('i', 'cc-u')), p: id === FLOW ? e.appendChild(mk('i', 'cc-u cc-p')) : null }); return e; }
 
   function rows(list, host, id) {
     list.forEach(function (r) {
@@ -339,7 +347,7 @@
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
     if (id === 'emergency') { var t = el.tiles[i]; if (!t) return null; var q = document.createComment(i); el.lend.push({ t: t, there: q, home: t.parentNode.insertBefore(document.createComment(i), t) }); return q; } t = tile(i); if (!t) return null; el.tiles[i] = t; homeOf[i] = id; t.classList.add('cc-tile');
-    named(t, i); return t;
+    named(t, i); if (i === FLOW) { var w = mk('span', 'cc-flow'); w.appendChild(t); w.appendChild(copy(FLOW)); return w; } return t;   // the phone's tab has the tile itself: its own percent is the meter's and is not drawn, src() reads it for its colour
   }
   /* every key and box says its machine to a screen reader: 'Heaters, AUTO'. Three machines have an AUTO, and the title of a box is no name of its keys */
   function named(t, i) {
@@ -678,7 +686,7 @@
     if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); }, el.stage);
     if (!on || !el || !s) return; slots(s); going(s);
     building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
-    el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
+    el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.p) put(c.p, v.p || ''); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     if (pp()) Object.keys(OFF).forEach(function (i) { var t = tile(i), v = src(i, s), c = v.n === OFF[i][0] ? tone(OFF[i][1]) : ''; if (t && t.__tone !== c) { t.__tone = c; t.classList.toggle('pp-tone', !!c); t.style.setProperty('--tone', c); } });
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();

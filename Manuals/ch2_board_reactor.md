@@ -499,6 +499,8 @@ After safety injection, read **Boron** before you type a target. The injected wa
 
 The reactor coolant pump (RCP) drives water through the core and the steam generator. This plant has one. **ON** and **OFF** are under **Reactor coolant pump** on the Primary pressure tab, and beside **Coolant pump** on the Emergency tab.
 
+On the new board **Coolant flow** is in gallons per minute, with the percent of full flow beside it. In a small window the percent is in the RCP box of the control panel. A running pump moves about 34,500 gpm (7,840 m³/h), cold or hot: that is 100 %. The board works both out from the flow meter and the cold leg temperature, so if one of them fails, this reading is wrong too. The low-flow trip uses the flow meter alone; at power the two agree.
+
 Do not stop it at power. **Coolant flow** falls at once, and the reactor trips when flow is below 87 % and power is above 8 %.
 
 | After pressing **OFF** at full power | **Coolant flow** |

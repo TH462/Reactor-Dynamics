@@ -16,7 +16,7 @@
     boron: [61, 'BORON', 'P', [['ims2jva1ff5', 119, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 26, 55, 28], ['imrpq29jo7t', 75, 25, 110, 30]]],
     shut: [59, 'SHUTDOWN', 'P', [['imrpnzfsfcx', 185, 2], ['imrpnyaxsb3', 10, 25, 85, 28], ['imrpnyf37ju', 100, 25, 85, 28]]],
     om: [42, '', 'P', [['bdOneOverM', 6, 5, 83, 32]], 1], blocks: [42, '', 'P', [['imrsk4xz2dm', 6, 5, 83, 32]], 1], mg: [42, '', 'P', [['bdRodMg', 6, 4, 83, 34]], 1],
-    rcp: [42, '', 'P', [T(8, 2, 'RCP'), ['imrsjy59pnu', 6, 17, 39, 22], ['imrsjy1m9g', 50, 17, 39, 22]], 1],
+    rcp: [42, '', 'P', [T(8, 2, 'RCP'), C(2, '', '=flowpct'), ['imrsjy59pnu', 6, 17, 39, 22], ['imrsjy1m9g', 50, 17, 39, 22]], 1],
     turbine: [89, 'TURBINE', 'S', [T(10, 32, 'RATE'), ['bdLoadRate', 62, 25, 123, 30], ['imro8ktzs3u', 10, 59, 85, 25], ['imro8len0oi', 100, 59, 85, 25]]],
     pzr: [171, 'PRESSURIZER (PZR)', 'P', [T(10, 30, 'SPRAY'), ['imro929i738', 105, 23, 80, 26]].concat(K3('imro8zestdm', 'imro900yzeq', 'imro901sddd', 52), [T(10, 86, 'HEATER'), ['imro96mj15p', 105, 79, 80, 26]], K3('imro969lnex', 'imro96ei9hd', 'imro96h8lip', 108), [T(10, 138, 'SET PZR'), T(10, 153, 'PRESSURE'), ['imrsg8b7b9o', 85, 137, 100, 30]])],
     feed: [89, 'SG FEED', 'S', [['ims89lnqmip', 185, 4]].concat(K3('imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 25), [['bdMfwRestore', 10, 55, 66, 28], ['imro8xhy2me', 82, 54, 103, 30]])],

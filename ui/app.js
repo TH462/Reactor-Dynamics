@@ -178,6 +178,8 @@
   // this file alone, and a display currency spelled as a literal is the drift `run_manual_units`
   // exists to catch on the board side.
   var GPM_PER_FRAC = 450000;
+  // The new board shows the coolant flow in gpm (owner, 2026-12-27; ui/board_systems.js LOOP); ?board=classic keeps the meter's percent
+  var FLOW_GPM = !(RD.BoardChoice && RD.BoardChoice.classic) && RD.BoardSystems && RD.BoardSystems.LOOP || null;
   function conv(v, dim) {
     if (v == null) return v;
     // FLOW IS THE EXCEPTION AND IT IS DELIBERATE: its base unit is US, not SI. The gpm
@@ -738,7 +740,9 @@
         // RCS loop flow (#247). The PWR was the only plant with no flow trend at all —
         // RBMK has Channel Flow and BWR has Recirc Flow — which is what an unbuilt
         // instrument looks like from the UI side. dLo marks the low-flow trip setpoint.
-        { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: function (i) { return i.rcs_flow; }, tru: function (t) { return t.pump_flow_pct; }, range: [0, 120], dLo: 90, fmt: function (v) { return v.toFixed(0) + '%'; } },
+        FLOW_GPM ? { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: FLOW_GPM.gauge, tru: FLOW_GPM.plant, range: [0, 42000], minSpan: 1000, dLo: 30000 /* the 87 % of the low-flow trip */, fmt: function (v) { return FLOW_GPM.text(v, ui.units === 'SI') + ' ' + unit('flow'); },
+          hint: 'coolant flow round the loop, about 34,500 gpm (7,840 m³/h) with the pump running, cold or hot.', detail: 'Worked out from two instruments, the flow meter and the cold leg temperature. The low-flow reactor trip uses the flow meter alone. What follows describes that meter.' }
+        : { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: function (i) { return i.rcs_flow; }, tru: function (t) { return t.pump_flow_pct; }, range: [0, 120], dLo: 90, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'inventory',grp: 'Primary coolant', label: 'RCS Inventory', c: '#4a9a70', tru: function (t) { return t.core_inventory_pct; }, range: [0, 150], dLo: 90, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'loop_void',grp: 'Primary coolant', label: 'Loop Void', c: '#7090b8', tru: function (t) { return t.primary_void_fraction * 100; }, range: [0, 100], dHi: 1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         // Leak flow traces GPM, not the fraction-per-second the engine carries. The physics
@@ -1133,10 +1137,11 @@
           // them apart is what makes a blackout confusing: 3 % is either a dying pump or a
           // healthy natural-circulation loop, and only the mode says which.
           { k: 'RCS loop flow', ser: 'rcs_flow',
-            hint: 'coolant flow through the loop as a percentage of rated, and whether it is pumped or buoyancy-driven.',
+            hint: 'coolant flow through the loop' + (FLOW_GPM ? ', with the percentage' : ' as a percentage') + ' of rated, and whether it is pumped or buoyancy-driven.',
             detail: '100 % with the Reactor Coolant Pumps (RCPs) running. Stop them and it does not fall to zero: buoyancy between the hot and cold legs keeps a few per cent circulating — natural circulation — which is enough to carry decay heat to the steam generator but nothing like enough for power operation. It only works while the loop is full of liquid, so it is the first thing voiding takes away, and the mode word here is the difference between a loop that is coasting down and one that has established a standing circuit.',
             v: function (t) {
               var mode = t.pump_running ? 'FORCED' : t.natural_circulation && t.pump_flow_pct > 0.5 ? 'NATURAL CIRC' : t.pump_flow_pct > 0.5 ? 'COASTING DOWN' : 'STAGNANT';
+              if (FLOW_GPM) { var g = FLOW_GPM.plant(t); return FLOW_GPM.text(g, ui.units === 'SI') + ' ' + unit('flow') + ' · ' + FLOW_GPM.pct(g) + ' % · ' + mode; }
               return t.pump_flow_pct.toFixed(0) + ' % · ' + mode;
             },
             cls: function (t) { return t.pump_running ? 'q-ok' : (t.pump_flow_pct > 0.5 ? 'q-caution' : 'q-alarm'); } },

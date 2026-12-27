@@ -104,6 +104,22 @@
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
     d.pipeFlow = function (i, s) { return s && on() ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return s && on() ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return s && on() ? comp(i, s) : c0.call(d, i, s); };
   }
+  /* COOLANT FLOW IN GPM (owner, 2026-12-26: "should we add rcp flow in GPM along with the %?"; 2026-12-27, for the percent beside it: "Calculate it from gpm"). Made from the two instruments the player has, so a failed one fails it:
+   * the flow meter, which reads mass flow by the root of the density (pwr2_engine.js rcs_flow_dp_pct), and Tcold, for the density of the water at the pump. 100 % is what the pump moves, 34,500 gpm, cold and hot. MEASURED 2026-12-27:
+   * 34,400 gpm at 124 F, 34,650 at full power; the meter itself reads 115 % and 100 %. The low-flow trip, its alarm and every walkthrough check keep the meter; from hot zero to full power the two are 0.2 points apart or less.
+   * Real plants convert with the cold leg too (Ginna UFSAR 4.4.5.8, ML20339A022: "specific volume of the reactor coolant system cold leg"). DECLARED: the density is taken at normal pressure, 0.3 % off at 360 psi */
+  function thick(c) { var E = RD.pwr2 || {}, S = E.sources; return S.rhoRated() / E.water.rho_l(Math.max(5, Math.min(340, c)), S.DESIGN.P_mpa); }
+  function full() { var S = (RD.pwr2 || {}).sources; return S ? Math.round(S.PUMP.mdot_rated / S.rhoRated() * 158.50323) * 100 : 34500; }   // kg/s over kg/m3 is m3/s; 15,850 gpm each
+  function num(x) { return typeof x === 'number' && isFinite(x); }
+  var LOOP = {
+    full: full,
+    gauge: function (i) { return !num(i.rcs_flow) ? null : i.rcs_flow / 100 * full() * (num(i.tcold) ? Math.sqrt(thick(i.tcold)) : 1); },
+    plant: function (t) { return !num(t.pump_flow_pct) ? null : t.pump_flow_pct / 100 * full() * (num(t.tcold_c) ? thick(t.tcold_c) : 1); },
+    /* 34,500 gpm, or to 20 m3/h. In a figure that stands on the board (hold) the last one stays until the value has left it: full power lies at 34,650, between two hundreds */
+    text: function (g, si, hold) { var k = si ? 0.2271247 : 1, d = si ? 20 : 100, v = g * k, r = Math.round(v / d) * d; if (hold) { if (hold.si === si && num(hold.r) && Math.abs(v - hold.r) < 0.8 * d) r = hold.r; hold.r = r; hold.si = si; } return String(r).replace(/\B(?=(\d{3})+$)/g, ','); },
+    /* full power is 100.4 to 100.6: 100, and it stays */
+    pct: function (g, hold) { var p = 100 * g / full(), r = Math.floor(p + 0.35); if (hold) { if (num(hold.p) && Math.abs(p - hold.p) < 0.75) r = hold.p; hold.p = r; } return Math.max(0, r); }
+  };
   var WARN = '#ffd166';
   /* The word beside a reading, where it is not the plain mode; null = the board's own word stands */
   function word(k, s) { gauges = true; try { return words(k, s); } finally { gauges = false; } }
@@ -145,6 +161,6 @@
   /* new id -> the item or pipe of the board it is copied from */
   var LIKE = { pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'bdSprayTee', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
-  var HOVER = { imrobnzlha1: 'pvSiPump' };
-  RD.BoardSystems = { HOVER: HOVER, PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
+  var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
+  RD.BoardSystems = { LOOP: LOOP, HOVER: HOVER, PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
 })();

@@ -556,6 +556,12 @@
       'It runs alone when boron is lowered, and together with boric acid when boron is added or lost water is replaced.', RX, '2.5'),
     pvRhrPump: e('Cooldown Pump', 'Pumps coolant from the hot leg through the cooler and back, once the reactor is shut down.',
       'The cooldown procedure changes over to it below 350 °F (177 °C). It runs while the cooldown valve is open and there is power, and that valve cannot be opened above 440 psi (3.03 MPa).', RX, '2.7.3'),
+    pvFlow: e('Coolant flow',
+      'The water the reactor coolant pump moves round the loop, in gallons per minute, with the percent of full flow beside it.',
+      'A running pump moves about 34,500 gpm (7,840 m³/h), cold or hot: that is 100 %. The board works this out from two instruments, ' +
+      'the flow meter and the cold leg temperature, so if one of them fails, this reading is wrong too. The low-flow reactor trip uses the flow meter alone; at power the ' +
+      'two agree. With the pump stopped, a few percent still flow: hot water rises to the steam generator and cooled water sinks back. ' +
+      'That carries away the heat left in the fuel after a shutdown, and is far too little for power operation.', RX, '2.3'),
     pvCooler: e('Cooldown Cooler', 'Takes the remaining heat of the fuel out of the coolant during a shutdown.',
       'Cooler flow sets how much of the water goes through the cooler, and so how fast the plant cools. At 0 % the pump still runs, but nothing is cooled.', RX, '2.7.3'),
     pvRhrValve: e('Cooldown Valve', 'Opens the cooldown system to the hot leg. ALIGN opens it, ISOLATE shuts it.',
