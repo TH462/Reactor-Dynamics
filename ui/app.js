@@ -6550,14 +6550,14 @@
     return 'fd' + cklDone.n + (cklDone.open ? '+' : '-');
   }
   function cklShortDo(st, ck, over) {
-    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack || ck.trip_notice ? [] : RD.CklShort.marked(st, ck, row), head = RD.CklShort.ruleHead(st);
+    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), late = over ? -1 : RD.CklShort.late(st, ck), now = late >= 0 ? [late] : row < 0 || ck.awaiting_ack || ck.trip_notice ? [] : RD.CklShort.marked(st, ck, row), head = RD.CklShort.ruleHead(st);
     /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
     var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
       if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
       return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el, w.more) : tp || t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(spare)) + '"></i></span>'; };
     /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
     var sq = K.band(st) ? over ? 'done' : K.standState(st, ck) : '', next = sq === 'soon' ? K.standNext(st, ck) : [], lines = over && !sq ? '' : st.do.map(function (d, k) {
-      if (!K.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
+      if (!K.isRule(d) || !K.shown(st, k, now)) return ''; var on = now.indexOf(k) >= 0;
       return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : next.indexOf(k) >= 0 ? ' ckl-rule-soon' : !sq && (row < 0 || d.rows[d.rows.length - 1] < row) ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && !d.pace ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, d.t) + '</li>';
     }).join(''), rules = over || !head ? '' : '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + lines + '</ul></div>';
     /* THE STANDING ORDER (`stand`; owner, 2026-12-26: "keep the open circle on it and bring attention to it when it become relevant"): its own block over the worksteps, no number, its own circle for the whole step. This amends "only the in work
@@ -7798,6 +7798,7 @@
     if (bEn && (bEn.hl || bEn.hl_watch)) return { head: 'b' + bRow, hl: [], hl_watch: (bEn.hl_watch || []).concat(bEn.hl || []) };
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
+    var lt = !e && RD.CklShort.is(st) ? RD.CklShort.late(st, ck) : -1; if (lt >= 0) return { head: '-2/d' + lt, hl: st.do[lt].hl, hl_watch: st.stand.watch };   // Continue is lit, and the standing order is due
     if (!e) return { head: -2, hl: [], hl_watch: st.hl_watch || [] };
     /* A SHORT STEP RINGS WHAT ITS MARKED LINE ASKS FOR (2026-12-26): that line's own `hl` (ui/manual_procedures.js), dark until its `hl_when`; a line without one leaves the row's lists. Dark while the card counts a wait, while
      * nothing is marked, and after a trip. MEASURED before: Startup 11 said "tap WITHDRAW" with INSERT ringed, and 126 marked lines of the nine walkthroughs had a ring on another control, none, or one before its cue */
