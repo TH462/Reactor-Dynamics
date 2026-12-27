@@ -32,9 +32,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — gauges that stand still, and the way back to the time warp (2026-12-26)
 
-- **The figures of the gauges at the top, ΔREF and Margin to trip no longer flicker at a steady plant**, at any speed: at most one change in 2 seconds, where Reactor power had 8. When the plant moves, a gauge's figure is renewed once a second.
-- **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".**
-- **Holding a rod button at 1× no longer keeps the clock there.** With SLOW lit it goes up to 10×, after the usual two-second notice.
+- **The figures of the gauges at the top, ΔREF and Margin to trip no longer flicker at a steady plant**, at any speed: at most one change in 2 seconds, where Reactor power had 8. When the plant moves, the figure moves with it: a gauge always shows the reading the rest of the board shows, also after a pause, a Rewind and a loaded save.
+- **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".** On a phone with the step's card closed it stands over the clock. It is not offered where it would lead into the same drop again.
+- **Holding a rod button at 1× no longer keeps the clock there.** With SLOW lit it goes up to 10×, after the usual two-second notice. A 1× the player pressed on that step stays.
 
 
 ### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)

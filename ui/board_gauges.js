@@ -259,7 +259,6 @@
       function e_() { var e = pool(bar, 0, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(y - h / 2)); put(e, 'height', h); put(e, 'fill', '#263644'); put(e, 'data-zone', 'none'); }
     }
     function f_() { return famOf(id, st.si); }
-    var slow = null;
 
     function update(p) {
       if (!p) return; var s = p.snap; if (!s) return;
@@ -283,14 +282,13 @@
       /* the figure and its unit: the unit gives way at once and comes back after ten seconds, so a digit that comes and goes does not throw it about */
 if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; num.setAttribute('fill', c); }
       var fig = x == null ? '—' : log ? amps(I.intermediate_range) : show(x, ph && f.d ? 1 : d);
-      /* A FIGURE IS RENEWED ONCE A SECOND AT MOST. NUREG-0700 Rev. 2, 1.4-3: "Changing alphanumeric values that the user must reliably read should not be updated more often than once per second". The first change
-       * after a quiet second is seen at once, and so is another zone; pointer, bar and line go on moving between two figures */
-      if (!slow || wall < slow.at || wall - slow.at >= 1 || slow.log !== log || slow.u !== f.u || (x == null) !== (slow.fig === '—') || slow.z !== (z && z.c + z.q)) { if (!slow || slow.fig !== fig || slow.u !== f.u) slow = { at: wall, fig: fig, u: f.u, log: log, z: z && z.c + z.q, sur: (p.drawn || I).startup_rate }; } else fig = slow.fig;
+      /* no hold of its own: the drawn reading (IN, pwr_board_wiring.js) already stands still at a steady plant. A second one here showed a trip up to 1 s late and stood over a pause, a Rewind and another plant (critic 2026-12-26);
+       * MEASURED without it: the same 0.33 changes a second at most at a steady plant */
 
       /* rate: at most every 2 s, of plant time and for the eye; comes at its threshold, goes at half of it */
       if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 2 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
       if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
-      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', rt = x == null ? '' : log ? (fin(slow.sur) ? (slow.sur < -0.05 ? '−' : '+') + Math.abs(slow.sur).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
+      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', sur = (p.drawn || I).startup_rate, rt = x == null ? '' : log ? (fin(sur) ? (sur < -0.05 ? '−' : '+') + Math.abs(sur).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.wide ? ' %' : ' % power');   // the steps of a startup name this figure
       var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);

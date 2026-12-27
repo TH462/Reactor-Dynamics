@@ -71,7 +71,7 @@ var LONGPH = [['2485', 'psi', '', '374 to trip', '', 'Primary'], ['1.3e-11', 'A'
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] }), p, r;
   async function open(ic, w, h, ch, qs) {
     var c = await b.newContext({ viewport: { width: w || 1600, height: h || 1000 } }); p = await c.newPage(); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); });
-    if (ch) { p.hit = 0; await p.route('**/board_gauges.js*', function (g) { var t = fs.readFileSync(path.join(ROOT, 'ui', 'board_gauges.js'), 'utf8'); p.hit = t.split(ch[0]).length - 1; return g.fulfill({ contentType: 'text/javascript', body: t.replace(ch[0], function () { return ch[1]; }) }); }); }
+    if (ch) { p.hit = 0; await p.route('**/' + (ch[2] || 'board_gauges.js') + '*', function (g) { var t = fs.readFileSync(path.join(ROOT, 'ui', ch[2] || 'board_gauges.js'), 'utf8'); p.hit = t.split(ch[0]).length - 1; return g.fulfill({ contentType: 'text/javascript', body: t.replace(ch[0], function () { return ch[1]; }) }); }); }
     await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=' + (ic || 'hot_full_power') + (qs == null ? '' : qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(500); await p.evaluate(boot); return p;
   }
   async function shut() { await p.context().close(); }
@@ -121,14 +121,25 @@ var LONGPH = [['2485', 'psi', '', '374 to trip', '', 'Primary'], ['1.3e-11', 'A'
       if (was[q[0]] !== x) { n[q[0]] = (n[q[0]] || 0) + 1; was[q[0]] = x; } }); } Object.keys(n).forEach(function (k) { if (n[k] / 30 > o.most) { o.most = n[k] / 30; o.who = a + 'x ' + RD.BoardGauges.G[k].name; } }); }); return o; }); }
   if (!FAST) { r = await steady(); ck('STEADY: no figure turns more than once in 2 s at 1x, 5x, 10x and 60x, and each is the reading of the whole board', r.most <= 0.55 && !r.apart.length && !p.errs.length, [r, p.errs]); await shut();
     r = await steady(['(p.drawn || I)[g.ins]', 'I[g.ins]']); ck('INJECTED the gauges read the instrument -> STEADY goes red', p.hit === 1 && r.most > 0.7 && r.apart.length > 0, [p.hit, r.most, r.who]); await shut(); }
-  /* ONCE A SECOND (NUREG-0700 Rev. 2, 1.4-3): in a trip and in a load change a figure turns at most once in a second, but for another zone; the trip is seen in the first picture after it, the pointer goes on between two figures */
-  async function second(ch) { await open('hot_full_power', 1600, 1000, ch); return p.evaluate(function () {
-    var o = { fast: [], first: '', marks: 0, figs: 0 }, g = RD.BoardGauges.made.imrzl4b7g9m, last = {}; T.run(60, 10); T.step(1); T.wall += 1; T.step(1); T.wall += 1; var f0 = g.el.querySelector('.bd-ip-val').textContent, m0 = ''; T.cmd({ action: 'scram' });
-    for (var i = 0; i < 120; i++) { T.step(1); T.g().forEach(function (q) { var x = q[1].el.querySelector('.bd-ip-val').textContent, z = q[1].state(), y = z.zone + z.side, w = last[q[0]]; if (w && w.x !== x) { if (T.wall - w.at < 0.999 && w.z === y && o.fast.length < 4) o.fast.push([q[0], w.x, x, T.wall - w.at]); if (q[1] === g) o.figs++; }
-        if (!w || w.x !== x) last[q[0]] = { x: x, z: y, at: w || i ? T.wall : -9 }; else w.z = y; }); var mk = g.el.querySelector('.bg-mark').getAttribute('d'); if (mk !== m0) { m0 = mk; o.marks++; } if (!o.first && g.el.querySelector('.bd-ip-val').textContent !== f0) o.first = i + 1; }
-    return o; }); }
-  if (!FAST) { r = await second(); ck('SECOND: in a trip each figure is renewed once a second at most, the first within 0.3 s, and the pointer moves between two figures', !r.fast.length && r.first && r.first <= 3 && r.figs >= 4 && r.marks > r.figs, r); await shut();
-    r = await second(['wall - slow.at >= 1 ||', 'true ||']); ck('INJECTED the figure in every picture -> SECOND goes red', p.hit === 1 && r.fast.length > 0, [p.hit, r.fast]); await shut(); }
+  /* PROMPT: in every picture each figure is the reading the rest of the board draws, to its last digit: a scram at 1x in the picture after the power figure turned (critic 2026-12-26: a hold of one second in the gauge showed it
+   * up to 65 points off; the check before this one waited a quiet second first and never saw it), a tube rupture at 60x (609 psi), and a pause, a Rewind, a loaded save and another start 0.9 s after a scram, with no time for the eye.
+   * After those three the reading is the new plant's own, also 8 times in a load change, where it is within the noise of the old one */
+  var HOLD = ['var stands = alarms(s, z)', 'var hw = root._h; if (!hw || wall - hw.at >= 1) { if (!hw || hw.fig !== fig) root._h = { at: wall, fig: fig }; } else fig = hw.fig; var stands = alarms(s, z)'];
+  async function prompt_(k, ch) { await open('hot_full_power', 1600, 1000, ch); return p.evaluate(function (k) {
+    var o = { n: 0, bad: 0, u: 0, last: '' }, g = RD.BoardGauges.made.imrzl4b7g9m, s = T.s, F = function (q) { return q.el.querySelector('.bd-ip-val').textContent; }, D = RD.PwrBoardDriver, save, w;
+    var look = function (m, fresh) { var d = D.dampedInstruments(m); T.g().forEach(function (q) { var i = RD.BoardGauges.G[q[0]].ins, f = RD.BoardGauges.fam(q[0], false), x = F(q[1]), log = q[1].state().frame.log; if (log) return; o.n++; var e = Math.abs(parseFloat(x) - f.f(d[i])), late = fresh && Math.abs(d[i] - m.instruments[i]) > 1e-9;
+      if (e > 0.5 / Math.pow(10, (x.split('.')[1] || '').length) + 1e-6 || late) { o.bad++; if (e > o.u || !o.last) { o.u = Math.max(o.u, Math.round(e * 10) / 10); o.last = RD.BoardGauges.G[q[0]].name + ' ' + x + ' for ' + f.f(d[i]).toFixed(2) + (late ? ', the plant has ' + f.f(m.instruments[i]).toFixed(2) : ''); } } }); };
+    var scram = function () { T.cmd({ action: 'scram' }); T.cmd({ action: 'scram' }); }; T.run(60, 10);
+    if (k === 'trip') { w = F(g); for (var j = 0; j < 400 && F(g) === w; j++) T.step(1); scram(); for (var i = 0; i < 100; i++) look(T.step(1)); return o; }
+    if (k === 'rupture') { T.cmd({ action: 'inject_failure', failure_id: 'sgtr', severity: 1 }); for (i = 0; i < 60; i++) look(T.step(60)); return o; }
+    save = JSON.stringify(s.saveState()); for (var c = 0; c < 9; c++) {
+      s.loadState(JSON.parse(save)); s.stop(); T.paint(); T.wall += 5; T.run(2, 1); var from = JSON.stringify(s.saveState()), to; if (k === 'later') { T.run(3, 1); to = JSON.stringify(s.saveState()); s.loadState(JSON.parse(from)); s.stop(); T.paint(); T.wall += 5; }
+      if (c) { T.cmd({ action: 'set_load_rate', mwe_per_min: 5 }); T.cmd({ action: 'set_load_target', mwe: 80 }); } else scram(); var m; for (i = 0; i < (k === 'rewind' ? 14 : 9) + c; i++) m = T.step(1);
+      if (k === 'rewind') T.cmd({ action: 'rewind', seconds: 10 }); if (k === 'load') s.loadState(JSON.parse(from)); if (k === 'later') s.loadState(JSON.parse(to)); if (k === 'start') T.cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'low_power' }); s.stop(); look(k === 'pause' ? m : T.paint(), k !== 'pause'); }
+    return o; }, k); }
+  if (!FAST) { for (var kk of [['trip', 600], ['rupture', 360], ['pause', 54], ['rewind', 54], ['load', 54], ['later', 54], ['start', 54]]) { r = await prompt_(kk[0]); ck('PROMPT ' + kk[0] + ': every figure is the reading of the whole board, in every picture', !r.bad && r.n === kk[1] && !p.errs.length, [r, p.errs]); await shut(); }
+    for (kk of ['trip', 'rupture', 'pause', 'rewind', 'later', 'start']) { r = await prompt_(kk, HOLD); ck('INJECTED a hold of one second in the gauge -> PROMPT ' + kk + ' goes red', p.hit === 1 && r.bad > 0 && !p.errs.length, [p.hit, r, p.errs]); await shut(); }
+    r = await prompt_('later', [' || ep !== _damp.epoch', '', 'diagram/board/pwr_board_wiring.js']); ck('INJECTED the smoothing goes on over a loaded save -> PROMPT later goes red', p.hit === 1 && r.bad > 0, [p.hit, r]); await shut(); }
   if (process.argv.indexOf('-new') > 0) { await b.close(); console.log(pass + '/' + (pass + fail)); return; }
 
   /* in motion */

@@ -34,8 +34,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 Owner's playtest of Startup Part 3: "A lot of the vital gauges had a lot of noise in the readings. Check the filters."; "During step 4.3 it dropped me out of time warp".
 - `ui/board_gauges.js` took only "is there a reading" from the board's filter and drew the instrument itself. Reactor power changed 8 to 9 times a second at 1x to 60x; ΔREF and Margin to trip never had a filter (9 a second).
 - The filter alone was not enough above 1x: replayed on recorded plants, Reactor power 2.2 / 4.0 / 7.4 changes a second at 5x / 10x / 60x (a broadcast is 6 s of plant at 60x). Now a broadcast counts as at most 0.5 s,
-  and the drawn value is held up to 2 s unless the plant moves. A trip is seen as early as before; a slow drift shows up to about 1.5 s later, never more than 1.5 sigma behind.
-- Trap: a limit of one renewal a second INSIDE `IN()` broke words and lamps that read it. The once-a-second rule (NUREG-0700 Rev. 2, 1.4-3) is on the gauges' figures only.
+  and the drawn value is held up to 2 s unless the plant moves. A trip is seen as early as before on the board's readings (the gauges had a hold of their own, below); a slow drift shows up to about 1.5 s later, never more than 1.5 sigma behind.
+- Trap: a limit of one renewal a second INSIDE `IN()` broke words and lamps that read it. A second hold of one second in the gauges (NUREG-0700 Rev. 2, 1.4-3) was wrong too, and is gone. MEASURED by the critic and again here:
+  Reactor power 63 to 65 points behind for up to 1 s after a scram at 1x, pressure 609 to 987 psi (4.2 to 6.8 MPa) at 60x in a tube rupture, and the old figure stood over a pause, a Rewind and a loaded save. Without it: 0 of 960 figures differ
+  from the board's own reading in those rides, and a steady plant is as calm (at most 0.33 changes a second with it and without it); in a load change at 10x Reactor power turns 3.4 times a second, with it 2.3.
+- Trap: the check for it let quiet seconds pass before the scram, so the scram always met a hold that had run out. The new one presses right after the figure turned.
 - Step 4 opens with ΔREF as low as -7 °F (allowed in step 3) and asks for 0 to +7. "The clock never changes under a held rod button" kept a player who held WITHDRAW at once at 1x: still holding after 2 real minutes.
   At 1x with SLOW lit the clock now goes to 10x under the held button. A player who waits 2 s first never met it, so a slow test player does not find it.
 
