@@ -28,8 +28,8 @@
     [/\bHot leg (and|or) Cold leg\b/g, function (m, o) { return 'the hot leg ' + o + ' cold leg temperature' + (o === 'and' ? 's' : ''); }],
     [/: (Output|Reactor power|Primary pressure) (?=above|below|at or)/g, function (m, n) { return ': ' + n.toUpperCase() + ' '; }], [/\bMain feed in AUTO\b/g, 'SG FEED in AUTO'], [/\bCoolant flow about\b/g, 'RCP FLOW about'],
     [/\b(Control|Shutdown) rods (?=below \d+ of|\d+ of 627[;.])/g, function (m, n) { return n.toUpperCase() + ' ROD POSITION '; }],
-    [/\bLoad was already raised\b/g, 'LOAD was already raised'], [/\bCoolant temp (?=\d)/g, 'AVG COOLANT TEMPERATURE '],
-    [/\bReactor power (does not answer|doesn't show)\b/g, 'REACTOR POWER $1'], [/\bSubcooling does not answer\b/g, 'SUBCOOLING MARGIN does not answer'], [/\bLoad is set (above|below)\b/g, 'LOAD is set $1'], [/\bMain feed is not in AUTO\b/g, 'SG FEED is not in AUTO'],
+    [/\bLoad (was already raised|went down)\b/g, 'LOAD $1'], [/\bthe steam generator level fell to\b/g, 'STEAM GENERATOR LEVEL fell to'], [/\bControl rods have to read\b/g, 'CONTROL ROD POSITION has to read'], [/\bControl rods (?=3 steps short)/g, 'CONTROL ROD POSITION '], [/\bCoolant temp (?=\d)/g, 'AVG COOLANT TEMPERATURE '],
+    [/\bReactor power (has not moved|doesn't show)\b/g, 'REACTOR POWER $1'], [/\bSubcooling has not moved\b/g, 'SUBCOOLING MARGIN has not moved'], [/\bLoad is set (above|below)\b/g, 'LOAD is set $1'], [/\bMain feed is not in AUTO\b/g, 'SG FEED is not in AUTO'],
     [/\bCheck Control rods and\b(?! Shutdown)/g, 'Check CONTROL ROD POSITION and'], [/\bBoron reading\b/g, 'BORON STATUS'],
     [/\bSteam dump holds Coolant temp\b/g, 'The STEAM DUMP card reads TAVG'], [/\bSteam dump holds Steam pressure\b/g, 'The STEAM DUMP card reads STM PRESS'],
     [/\bthe steam dump holds steam pressure \(Holds reads Steam pressure, or Steam dump reads RAMPING\)/g, 'the steam dump holds steam pressure (its card reads STM PRESS or RAMPING)'],
@@ -74,9 +74,9 @@
   var RE = new RegExp('(^|[^A-Za-z-])(' + Object.keys(NAMES).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.()]/g, '\\$&'); }).join('|') + ')(?![A-Za-z])', 'g');
   var KEEP = {}; ['cmd', 'hl', 'hl_watch', 'until', 'id', 'category', 'manual_ref', 'next', 'from', 'p', 'op', 'guard', 'replay_then', 'ramp', 'num', 'trend', 'inject', 'plant', 'ic', 'key', 'kind', 'title', 'control'].forEach(function (k) { KEEP[k] = 1; });
   var cache = {};
-  function cap(t) { return t.replace(/(^|[.!?:]["”)]?\s+)((?:<b>|\*\*)?)([a-z])/g, function (m, a, b, c, at) { return /:/.test(a) || (at && /\b(?:vs|approx|e\.g|i\.e|gen|temp)\.\s*$|(?:CONFIRM|RELEASE)\?\s*$/.test(t.slice(0, at + a.length))) ? m : a + b + c.toUpperCase(); }); }
+  function cap(t) { return t.replace(/(^|[.!?:]["”)]?\s+)((?:<b>|\*\*)?)([a-z])/g, function (m, a, b, c, at) { return /:/.test(a) || (at && /\b(?:vs|approx|e\.g|i\.e|gen|temp|[Aa]ux)\.\s*$|(?:CONFIRM|RELEASE)\?\s*$/.test(t.slice(0, at + a.length))) ? m : a + b + c.toUpperCase(); }); }
   /* a check's tick or label is no sentence: "Primary pressure below 725 psi" names the gauge */
-  var TICK = /^(?: (?:below|above|under|about|near|still|steady|falling|counting|settled|at \d|open,|set to|AUTO|CLOSE|STOP|OFF|pump stopped|\d)|$)/, TICKS = { tick: 1, label: 1, target: 1, read: 1 };
+  var TICK = /^(?: (?:below|above|under|about|near|still|steady|falling|counting|left alone|held|settled|at \d|open,|set to|AUTO|CLOSE|STOP|OFF|pump stopped|\d)|$)/, TICKS = { tick: 1, label: 1, target: 1, read: 1 };
   function text(s, tick) {
     if (typeof s !== 'string' || !/[A-Z]/.test(s)) return s; tick = tick === true; var key = (tick ? '1' : '0') + s; if (cache.hasOwnProperty(key)) return cache[key];
     var t = s, low = /^\s*(?:<b>|\*\*)?[a-z]/.test(s);
@@ -90,7 +90,7 @@
     t = t.replace(RE, function (m, a, n, at) {
       var pre = t.slice(0, at) + a, rest = t.slice(at + m.length), start = /(?:^|[.!?:]["”)]?\s+)(?:<b>|\*\*)?$/.test(pre), name = NAMES[n];
       if (/^ (?:alarm|High|Low|Rate)\b/.test(rest) || (n === 'Injection' && /\b(?:Pressure|Safety|Seal) $/.test(pre)) || (n === 'Spray' && /\bContainment $/.test(pre))) return m;
-      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:lit|over|under|above|below)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
+      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may |already )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:still )?(?:lit|over|under|above|below|too low)\b| does nothing\b| stays? at\b| rose (?:to|past|too)\b| was (?:below|so)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
       if (/^the /.test(name) && /\b(?:[Tt]he|its|your|a) (?:<b>|\*\*)?$/.test(pre)) name = name.slice(4);
       return a + name; });
     t = low ? t : cap(t); if (tick) t = t.replace(/^The (?=BORON target )/, ''); cache[key] = t; return t;

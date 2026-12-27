@@ -356,7 +356,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       /* steer: the player keeps AVG COOLANT TEMPERATURE at the program (547 degF + LOAD / 3) with the gauge the MESSAGE names, one tap a degree, 8 at most, each plant-minute.
        * It goes on by the last gauge named while no message stands, as the step's own lines ask (2026-12-23: with ten steps, row 1 of step 6 finds the water on its way from 552 to
        * 588 degF, and a player who stopped there met raise.water_too_hot, rightly). steer_before: it starts at the slip, by AVG COOLANT TEMPERATURE, as the card says. */
-      if (CASE.steer && (o.m || rep.by || CASE.steer_before) && t - (rep.steered || followFrom || t0) >= 60) { rep.steered = t; var by = o.m && /^Go by (Coolant temp|the middle of Hot leg)/.exec(o.m.next); if (by) rep.by = by[1]; else if (!rep.by && CASE.steer_before) rep.by = 'Coolant temp';
+      if (CASE.steer && (o.m || rep.by || CASE.steer_before) && t - (rep.steered || followFrom || t0) >= 60) { rep.steered = t; var by = o.m && /^(?:Go by|Use) (Coolant temp|the value halfway between Hot leg)/.exec(o.m.next); if (by) rep.by = by[1]; else if (!rep.by && CASE.steer_before) rep.by = 'Coolant temp';
         if (!rep.by) rep.followed.push('no gauge named: ' + o.m.next.slice(0, 60)); else { var off = 547 + E.read(s, 'LOAD') / 3 - E.read(s, rep.by === 'Coolant temp' ? 'TAVG' : 'LOOP_AVG'); if (Math.abs(off) > 1) send(ROD(Math.max(-8, Math.min(8, Math.round(off))))); } }
       if (rule && rep.spoke_s == null) {
         if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; rep.cleared_min = null; }

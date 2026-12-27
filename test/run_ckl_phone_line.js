@@ -77,7 +77,7 @@ function play(svc, id, opt) {
     if ((m = /old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(line))) { n = +m[2].replace('−', '-'); if (opt.taps) { if (wall - (done.tp || -9) >= opt.taps) { done.tp = wall; out.taps++; tap1(m[1] === 'WITHDRAW' ? 1 : -1); } return; }
       return press(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(line) ? 'dref' : 'tavg', n); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
-    if (/^Boron target is over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
+    if (/^Boron target is over 50 ppm from/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
     /* once each time the line comes up */
     if ((m = /[Tt]ype a Boron number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in Boron|Boron(?: number| target| box)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;

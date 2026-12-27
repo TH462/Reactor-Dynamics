@@ -1464,7 +1464,7 @@
     /* "was", not "fell": the trip also comes at once when its block is released on a cold plant (MEASURED, Heatup: 362 psi, never higher) */
     lo_pzr_press: ['Primary pressure was below its low limit of {sp} psi', 'low pressurizer pressure'],
     sr_high_flux: ['Source range rose too high while the SR HIGH FLUX trip was not blocked', 'source range high flux'],
-    ir_high_flux: ['the intermediate range reading rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
+    ir_high_flux: ['Intermediate range rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
     hi_flux_lo: ['Reactor power rose past {sp} % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
     hi_flux_hi: ['Reactor power rose too high', 'power range high flux, high setpoint'],
     lo_flow: ['Coolant flow fell too low, so too little water was cooling the reactor', 'low reactor coolant loop flow'],

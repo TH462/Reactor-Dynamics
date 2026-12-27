@@ -2,7 +2,7 @@
 module.exports = function (h) { return {
   /* steps over the word limit, and what they may hold: five actions, one press or one condition each, with nine numbers and limits the player must keep to */
   /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
-  over: { 2: 104, 3: 87, 4: 105, 5: 158 },   /* the words over the rules say what to do while none is lit */   /* 4: the goal says why this cut is slower */
+  over: { 2: 104, 3: 87, 4: 105, 5: 162 },   /* the words over the rules say what to do while none is lit */   /* 4: the goal says why this cut is slower */
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   2: [

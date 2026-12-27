@@ -2546,7 +2546,7 @@ function runJob(legId, routeId, mutId, ctx) {
           out[cur].holds_n = (out[cur].holds_n || 0) + 1; out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] = (out[cur][m[1] === 'INSERT' ? 'ins_n' : 'wd_n'] || 0) + 1;
           holdRod(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(x) ? 'tavg_tref_dev' : 'tavg', +m[2].replace('−', '-'), { late: spec.late, over: m[1] === 'WITHDRAW' ? spec.over : 0, asks: spec.over ? null : asksHold(m[1]) });
           if (spec.med) { rodSel = 'normal'; send({ action: 'rod_speed', speed: 'normal' }); }   /* back to MED under the held button: the clock has to come down by itself */ return; }
-        if ((m = /[Tt]ype "In the coolant" minus (\d+)/.exec(x))) { if (due(30)) press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_ppm')) - m[1] }); return; }
+        if ((m = /Take that reading minus (\d+)/.exec(x))) { if (due(30)) press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(pv('boron_ppm')) - m[1] }); return; }
         if ((m = /(?:hold (WITHDRAW) for|tap (INSERT)) (\d+) (?:steps|times)/.exec(x))) { if (el2 < (spec.rod_late_s || 0) || moving() || (S.memo.rodC != null && t() - S.memo.rodC < Math.max(60, spec.dwell || 60))) return; S.memo.rodC = t(); S.acts++;
           if (m[1]) out[cur].holds_n = (out[cur].holds_n || 0) + 1; else out[cur].taps = (out[cur].taps || 0) + +m[3]; nudge(m[1] ? +m[3] : -m[3], 'normal'); return; }
         if ((m = /[Ll]ower Boron target by (\d+) ppm/.exec(x))) { if (due(2400)) { out[cur].doses = (out[cur].doses || 0) + 1; press({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value || Math.round(svc.instructor._grade(s, { p: 'boron_target_ppm', op: '>', v: 0 }).value) - m[1] }); } return; }

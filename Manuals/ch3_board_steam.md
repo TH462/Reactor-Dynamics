@@ -34,7 +34,7 @@ In **AUTO** the box shows the flow that is really reaching the steam generator. 
 
 Compare the two flows first. If feed is less than steam, the level is going to fall, whatever it reads now. If feed is more than steam, it is going to rise. The level shows the result later.
 
-After a sudden load change the level can move the wrong way for a short time. A rise in steam flow lowers the pressure, more bubbles form, and the water swells. Watch the two flows and do not chase the level.
+After a sudden load change the level can move the wrong way for a short time. A rise in steam flow lowers the pressure, more bubbles form, and the water swells. Watch the two flows and do not correct for the level.
 
 The word at the top of the card can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
 
@@ -174,7 +174,7 @@ Insert rods first, until the coolant is back near its normal temperature. Wait a
 
 **Cooling down.** After a trip, press **AUTO** first and check that the card reads **STM PRESS**. While it reads **TAVG**, **DUMP SETPOINT** does nothing. Then type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
 
-**By hand is much faster.** With the reactor hot and at no power, 20 % cooled the coolant from 547 to 439 °F (286 to 226 °C) in 10 minutes. The limit is 100 °F (55.6 °C) an hour. The low steam generator level tripped the reactor protection at 6 minutes.
+**By hand is much faster.** With the reactor hot and at no power, 20 % cooled the coolant from 547 to 439 °F (286 to 226 °C) in 10 minutes. The limit is 100 °F (55.6 °C) an hour. Low steam generator level set off the reactor trip at 6 minutes.
 
 ### 3.3.2 Atmospheric dump
 
@@ -237,17 +237,17 @@ The plant can lower **LOAD** by itself when the core gets too close to a tempera
 
 ### 3.4.3 How LOAD and RATE work
 
-The load walks from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
+The load moves from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
 
-Trips and **UNLOAD** do not walk. They take all the load off at once, and **LOAD** then reads 0. That goes for every trip of the turbine or the reactor.
+Trips and **UNLOAD** do not use **RATE**. They take all the load off at once, and **LOAD** then reads 0. That goes for every trip of the turbine or the reactor.
 
-**Going down.** At 5 MWe a minute the steam dump stays out of the way. At 6 it arms and opens.
+**Going down.** At 5 MWe a minute the steam dump stays shut. At 6 it arms and opens.
 
 | From full power, rods left alone | What happened |
 |---|---|
 | 100 to 75 MWe at 5 a minute | Reactor power followed to 74 %. The coolant warmed from 580 to 591 °F (304 to 311 °C) |
 | 100 to 75 MWe at 6 a minute | The dump opened. Reactor power went back up to 92 % |
-| 100 to 0 MWe at 5 a minute | The coolant ran hot all the way, and the reactor tripped after 22 minutes |
+| 100 to 0 MWe at 5 a minute | The coolant stayed too hot the whole time, and the reactor tripped after 22 minutes |
 
 Insert rods from the start of the change. **ΔREF**, beside the rod drives, shows how far the coolant is from its normal temperature. Keep it near zero.
 
@@ -374,7 +374,7 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 The plant is paused while the window is open.
 
-You hear the alarms, the reactor trip, the turbine, the coolant pump and the steam valves. Sound is on by default at half volume, and it starts with your first click or key press. To turn it off, press **Off** in that row, or press the loudspeaker button in the row with **Settings**. Above 10× only the alarms and the trip sound. Everything you hear is also shown on the board.
+You hear the alarms, the reactor trip, the turbine, the coolant pump and the steam valves. Sound is on by default at half volume, and it starts with your first click or key press. To turn it off, press **Off** in the **Sound** row, or press the loudspeaker button in the row with **Settings**. Above 10× you hear only the alarms and the reactor trip. Everything you hear is also shown on the board.
 
 ### 3.6.6 Making something fail
 

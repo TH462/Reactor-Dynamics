@@ -66,9 +66,9 @@ These six readings are the ones to learn first:
 | **Pressurizer level** | 62 % | 65 % | 70 % |
 >>>
 <<<
-The load moves 5 MWe a minute, the number in the **RATE** box.
+The load moves 5 MWe a minute, the number in the **RATE** box. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
 ===
-The load moves 5 MWe a minute, the number in the **Load rate** box on the Turbine tab.
+The load moves 5 MWe a minute, the number in the **Load rate** box on the Turbine tab. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
 >>>
 <<<
 Now type 100 in **LOAD** and press Enter. In about 5 minutes the output and power are back at 100, and the water has cooled to about 578 °F (303.3 °C).
@@ -546,7 +546,7 @@ If **HTR PWR** shows power and pressure still will not rise, the heaters may be 
 If **Heaters** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
 >>>
 <<<
-This happened in the Three Mile Island accident. The **PORV** word shows **CLOSED** because the valve was told to close. Steam is still leaving.
+This happened in the Three Mile Island accident. The **PORV** reading shows **CLOSED** because the valve was told to close. Steam is still leaving.
 
 **How to tell**
 
@@ -563,7 +563,7 @@ This happened in the Three Mile Island accident. The **PORV** word shows **CLOSE
 
 **How long you have.** At full power, **Pressurizer Pressure Low** came 31 seconds after the valve stuck and the reactor tripped at 2 min 38 s. With the block valve shut at 1 minute, the reactor did not trip.
 
-If you open the valve yourself, it is larger. The reactor tripped after 38 seconds.
+If you open the valve yourself, the opening is larger than in the failure. The reactor tripped after 38 seconds.
 ===
 This happened in the Three Mile Island accident. **Relief valve** reads **CLOSED** because the valve was told to close, while the diagram shows the steam leaving. Section 6.3.6 says how to tell and what to do.
 >>>
@@ -950,14 +950,14 @@ The plant can lower **Load** by itself when the core gets too close to a tempera
 ### 3.4.3 How Load and Load rate work
 >>>
 <<<
-The load walks from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
+The load moves from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
 ===
-The load walks from the old value to the new one at the **Load rate** you set, up or down. **Load rate** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
+The load moves from the old value to the new one at the **Load rate** you set, up or down. **Load rate** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
 >>>
 <<<
-Trips and **UNLOAD** do not walk. They take all the load off at once, and **LOAD** then reads 0. That goes for every trip of the turbine or the reactor.
+Trips and **UNLOAD** do not use **RATE**. They take all the load off at once, and **LOAD** then reads 0. That goes for every trip of the turbine or the reactor.
 ===
-Trips and **UNLOAD** do not walk. They take all the load off at once, and **Load** then reads 0. That goes for every trip of the turbine or the reactor.
+Trips and **UNLOAD** do not use **Load rate**. They take all the load off at once, and **Load** then reads 0. That goes for every trip of the turbine or the reactor.
 >>>
 <<<
 Insert rods from the start of the change. **ΔREF**, beside the rod drives, shows how far the coolant is from its normal temperature. Keep it near zero.
