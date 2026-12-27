@@ -30,6 +30,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — the way back to the time warp (2026-12-26)
+
+- **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".** It is not offered where it would lead into the same drop again.
+- **Holding a rod button at 1× no longer keeps the clock there.** With SLOW lit it goes up to 10×, after the usual two-second notice. A 1× the player pressed on that step stays.
+
 ### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
 
 - **The list "Checks" under the steps is gone.** Each action says what must be true for it to be finished ("Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F.").
