@@ -1168,8 +1168,8 @@ var MUTATIONS = [
     why: 'raise-power 3 to 5 whose WITHDRAW rule lets go as soon as the button is down: a step or two a press',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /until it reads above [−+]\d+\.\d/, 'until it reads above −90.0'); }); } },
   { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',
-    why: 'raise-power 3 letting go at +25 instead of −3: one hold of over 50 steps',
-    mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.when && /WITHDRAW/.test(d.t || '') && [].concat(d.when)[0].off != null) { var w0 = [].concat(d.when)[0], o = w0.off; w0.off = 25 / 1.8; if (o === w0.off) throw new Error('raise_set_uncapped: the rule already lets go there'); } if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
+    why: 'raise-power 3 letting go at +25 instead of −5: one hold of over 50 steps',
+    mutate: function (P) { reword(P.steps[2], /until it reads above −5\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.when && /WITHDRAW/.test(d.t || '') && [].concat(d.when)[0].off != null) { var w0 = [].concat(d.when)[0], o = w0.off; w0.off = 25 / 1.8; if (o === w0.off) throw new Error('raise_set_uncapped: the rule already lets go there'); } if (d.line) d.line = d.line.replace('until it reads above −5.0', 'until it reads above +25.0'); }); } },
   { id: 'raise_no_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_peak',
     why: 'raise-power 3 to 5 without their INSERT lines: 60 steps too many warm the water 5 degF further',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^(?:If|After Load reads 90: if) ΔREF is above/, null); }); } },
@@ -2512,12 +2512,13 @@ function runJob(legId, routeId, mutId, ctx) {
     if (S.memo.sq === undefined) {
       var tx = [st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '), m = q.set || q.re.exec(tx);
       S.memo.sq = m ? (q.set ? m : q.order.map(function (g) { return +m[g + 1]; })) : null;
+      var mb = q.set ? null : /If Cooldown rate reads above −(\d+) °F\/hr \(for example 0\), raise Cooler flow by (\d+)/.exec(tx); S.memo.sbig = mb ? [+mb[1], +mb[2]] : null;   // the one larger raise after a recent run (2026-12-27)
     }
     var n = S.memo.sq; if (!n || !(rows2[q.after_row - 1] && rows2[q.after_row - 1].met)) return;
     if (S.memo.st0 == null) { S.memo.st0 = t(); }
     if (t() - S.memo.st0 < n[4] * 60) return;
     var r = Math.round((s.instruments || {}).tavg_rate * 9 / 5), hx = Math.round(pv('rhr_hx_fraction') * 100);
-    var to = r >= -n[0] ? hx + n[1] : r < -n[2] ? hx - n[3] : hx;
+    var to = S.memo.sbig && r > -S.memo.sbig[0] ? hx + S.memo.sbig[1] : r >= -n[0] ? hx + n[1] : r < -n[2] ? hx - n[3] : hx;
     if (to === hx) return;
     to = Math.max(0, Math.min(100, to)); S.memo.st0 = t(); S.acts++; press({ action: 'set_rhr_hx', pct: to });
     (out[cur].fired = out[cur].fired || []).push('hx ' + to + '@' + f((t() - S.t0) / 60, 0) + 'min(' + r + ')');

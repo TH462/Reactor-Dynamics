@@ -704,6 +704,7 @@
     return f && parseFloat(f.text) > 0 ? { text: f.text, unit: f.unit, color: m && m.color } : plain(m);
   }
   function tick(s) {
+    upright();
     if (!hook || !s) return;
     var moved = prepared && wanted() !== on; if (moved) hook.rebuild();
     /* The player just started something guided: the older layout opens at its text. Asked here, not where the layout changes, because a
@@ -733,7 +734,16 @@
     if (el.alarms._act !== !!act) { el.alarms.classList.toggle('pv-act', !!act); el.alarms._act = !!act; }
   }
 
-  function check() { if (hook && prepared && wanted() !== on) { hook.rebuild(); left0 = false; } }   // the phone was turned: nothing was started
+  /* A PHONE HELD SIDEWAYS IN FREE PLAY draws the whole board as a small picture (play-test, 2026-12-27: its buttons 7 by 2 px). The page for a phone comes when it is held upright, so one line says that, until it is
+   * dismissed. Not in a walkthrough, a scenario or a lesson: those keep the older layout both ways. The new board has a page of its own for this */
+  var up = null, upNo = false;
+  function upright() {
+    var want = !upNo && !on && !!hook && prepared && !(RD.BoardPhone && RD.BoardPhone.asked) && hook.isPwr() && !hook.guided() && !!window.matchMedia && window.matchMedia('(orientation: landscape) and (max-height: 499px) and (pointer: coarse)').matches;
+    if (!want) { if (up) { up.remove(); up = null; } return; }
+    if (up) return; up = mk('div', 'pv-upright'); up.setAttribute('role', 'status'); up.appendChild(mk('span', '', 'Hold the phone upright for controls you can press.'));
+    var x = mk('button', '', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss'); x.addEventListener('click', function () { upNo = true; upright(); }); up.appendChild(x); document.body.insertBefore(up, app());
+  }
+  function check() { upright(); if (hook && prepared && wanted() !== on) { hook.rebuild(); left0 = false; } }   // the phone was turned: nothing was started
   function init(h) {
     hook = h;
     document.addEventListener('focusin', showSet); document.addEventListener('focusout', function (e) { if (e.target === setBox) hideSet(); });

@@ -143,7 +143,7 @@ function watch(c, label) {
   ck('stuck PORV at full power: reported armed (the valve has not lifted)', af && af.armed === true, JSON.stringify(af));
   var c = coach(s);
   ck('stuck PORV: the debrief says it was armed when injected and leaves "has it acted" to the board',
-     /armed when injected: it sticks open the next time pressure lifts the valve\. Whether it has acted shows only on the board\./.test(line(c, 'happened')), line(c, 'happened'));
+     /(?:^|\. )(?!It\b)[A-Z][^.]* was armed when injected: it sticks open the next time pressure lifts the valve\. Whether it has acted shows only on the board\./.test(line(c, 'happened')), line(c, 'happened'));
   ck('stuck PORV: the catalog carries the plain line and the armed/fired wording', (function () {
     var f = svc.layer.getFailureCatalog().filter(function (x) { return x.id === 'stuck_porv_open'; })[0];
     return !!(f && f.blurb && /^Armed — /.test(f.armed_text) && /^Fired — /.test(f.fired_text));

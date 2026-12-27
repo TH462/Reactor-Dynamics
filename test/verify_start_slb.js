@@ -15,9 +15,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 55, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 10, act: '3,5,8', end: /^With the valve shut at 1 min[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 55, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*until containment pressure falls/,
-    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
+    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Only auxiliary feed gives water to the steam generator\. If you block it at 10 min[\s\S]*within 2½ hours\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
@@ -43,13 +43,14 @@ var STARTS = [
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     room(await fit(), 'button up');
     ck(T + 'the button heads the list, under the title', /^Start the break$/.test(await text('.sl-start')) && (await p.textContent('#instructorCard')).indexOf(S.title) >= 0);
+    ck(T + 'the sentence to read ahead stands under the button', /^The first minute is fast\./.test(await text('.sl-open') || ''), await text('.sl-open'));
     ck(T + 'every row of the list is drawn', await p.evaluate(function (a) {
       var n = 0; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { n += x.rows.length; });
       return document.querySelectorAll('.sl-t tr').length === n && n === a[1]; }, [S.id, S.n]));
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
     ck(T + 'the player\'s steps (the MSIV; outside, the letdown cue) are underlined, no event is', und === S.act, und);
-    ck(T + 'the list ends on its Before/After line', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
+    ck(T + 'the list ends on what the other choice leads to', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, S.id + '_' + vp.width + '_ready.png') });
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
     await p.waitForTimeout(800);
@@ -57,6 +58,7 @@ var STARTS = [
     ck(T + 'at power before the break: the line past the MSIV runs', fp === 'running', fp);
     await p.click('[data-sl-start]'); await p.waitForTimeout(300);
     var t1 = await text('.sl-start');
+    ck(T + 'the sentence goes with the button\'s press', !(await text('.sl-open')));
     ck(T + 'the button counts down', /^Starting in [1-5] s$/.test(t1 || ''), t1);
     room(await fit(), 'counting down');
     await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
@@ -169,17 +171,18 @@ var STARTS = [
       return { on: document.activeElement.getAttribute('data-sl-row') === String(a[1]), lit: flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }) }; }, [S.id, other]);
     await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
     ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
-    /* THE HEATER CUE (critic 2026-12-23): the outside list's last row says "If heater AUTO lights ... press it", and the press had nothing
+    /* THE HEATER CUE (critic 2026-12-23): the outside list says "if AUTO under Heaters lights, press it" (a row of its own since 2026-12-27, drawn only while it is the current step), and the press had nothing
      * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red.
      * It does happen on the plant: MSIV shut at 2 / 2.5 / 3 / 4 min, seed 42, the last row stands with the heaters shed at 16.6 / 18.4 / 21.2 / 30.5 min (seed 7 agrees). */
     if (S.id === 'steam_break_outside') {
       if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
       var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
-        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
+        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 2; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
           for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
-          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit'); }
+          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit');
+          if (shed) { var l = document.getElementById('instrLog'), r = document.querySelector('[data-sl-row="' + (n - 2) + '"]'); out.push(!r.hidden && l.scrollHeight <= l.clientHeight + 1 ? 'row drawn, list whole' : 'row hidden ' + r.hidden + ', over by ' + (l.scrollHeight - l.clientHeight)); } }
         if (was) s.start(); return out.join(', '); }, S.n);
-      ck(T + 'the last row lights the HEATER card only while the heaters are shed', ht === 'none, heater card, none', ht); await p.waitForTimeout(400);
+      ck(T + 'the heater row lights the HEATER card only while the heaters are shed, and the list still shows whole with it', ht === 'none, heater card, row drawn, list whole, none', ht); await p.waitForTimeout(400);
     }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
@@ -219,6 +222,39 @@ var STARTS = [
     ck('switch ' + pr[0] + ' -> ' + pr[1] + ': the list shows ' + pr[1] + '\'s own rows under its title', got.ok, got.first);
   }
   ck('switching: no page errors', !errs.length, errs[0]);
+  await p.close();
+  /* A START TAKES NOTHING OVER FROM THE PLANT BEFORE IT (played 2026-12-27): the small break opened at the last scenario's 10x, and "Dropped to real time — new alarm: Subcooling Lost" stood in
+   * red over a fresh plant until a speed was pressed. The small break is run to that very drop, the clock set to 10x, then the steam break chosen. A second time through a saved plant put back.
+   * INJECTIONS (each seen red 2026-12-27): INJECT=old_note takes the plant number off the note check; INJECT=old_speed drops the start's own 1x. */
+  p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  if (INJ === 'old_note') await p.route('**/ui/app.js*', function (r) { r.fulfill({ contentType: 'text/javascript', body: require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8').replace(' || warpNote.epoch !== s.metadata.timeline_epoch) warpNote = null;', ') warpNote = null;') }); });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+  if (INJ === 'old_speed') await p.evaluate(function () { var P = RD.SimulationService.prototype, f = P._beginStartScript; P._beginStartScript = function () { var v = this.timeAcceleration; f.call(this); this.timeAcceleration = v; }; });
+  if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+  await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="small_break_loca"]'); await p.waitForSelector('.start-list'); await p.waitForTimeout(500);
+  await p.click('[data-sl-start]');
+  var dropTo = function () { return p.evaluate(function () { var s = RD.__dev.service(); s.stop(); var t = s.simTime + 120;
+    while (s.simTime < t) { s.handleCommand({ action: 'set_speed', value: 10 }); while (s.simTime < t && s.timeAcceleration > 1) s.advanceCycles(1); var a = s.assembleSnapshot().alarms.some(function (x) { return x.id === 'subcooling_lost' && x.state !== 'clear'; }); if (a) break; } }); };
+  var note = function () { return p.evaluate(function () { var e = document.getElementById('warpInfo'); return e && e.offsetParent !== null ? e.textContent.trim() : ''; }); };
+  await dropTo(); await TABS.settled(p); await p.waitForTimeout(400);
+  var n0 = await note(); ck('the small break drops the clock and says why under the speed buttons', /[Dd]ropped to real time|New alarm/.test(n0), n0);
+  await p.evaluate(function () { var s = RD.__dev.service(); window.__save = s.saveState(); });
+  await p.evaluate(function () { RD.__dev.service().loadState(window.__save); }); await p.waitForTimeout(500);
+  var nl = await note(); ck('a saved plant put back: the message of the plant before it is gone', nl === '', nl);
+  await p.evaluate(function () { RD.__dev.service().timeAcceleration = 10; });
+  await p.click('#mainMenuBtn'); await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="small_break_loca"]'); await p.click('[data-mconfirm-go]').catch(function () {}); await p.waitForTimeout(900);
+  if (await p.isVisible('[data-sl-start]')) await p.click('[data-sl-start]'); await dropTo(); await TABS.settled(p); await p.waitForTimeout(400);
+  var n1 = await note(); await p.evaluate(function () { RD.__dev.service().timeAcceleration = 10; });
+  await p.click('#mainMenuBtn'); await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="steam_break_outside"]'); await p.click('[data-mconfirm-go]').catch(function () {}); await p.waitForTimeout(900);
+  var n2 = await note(), v2 = await p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
+  ck('the next scenario: no message of the last one under the speed buttons', n1 !== '' && n2 === '', 'before "' + n1 + '", after "' + n2 + '"');
+  ck('the next scenario opens at 1x, whatever the last one ran at', v2 === 1, v2 + 'x');
+  /* THE CLOSING LINE takes the end line's place when the last row checks, and the list still fits */
+  await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
+  await p.evaluate(function () { var s = RD.__dev.service(), n = document.querySelectorAll('[data-sl-row]').length; s.stop(); s.handleCommand({ action: 'begin_start_script' }); s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); });
+  await p.waitForTimeout(700);
+  var last = await p.evaluate(function () { return document.querySelector('.sl-end').textContent; }), lf = await TABS.whole(p, 0);
+  ck('every row checked: the list closes with its own line and still fits', /^Done\. One valve stopped this break\./.test(last) && lf.ok, last + ' / ' + lf.note);
   await p.close();
   /* THE OTHER THREE LISTS GET THE SAME ROOM UNDER VERDANA (critic round 3, 2026-12-15): Three Mile Island had 3 px at
    * 1440x900 and no room gate (its own runner checks a fit, not room). Freshly opened, button up, both viewports.

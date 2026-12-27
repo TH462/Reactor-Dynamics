@@ -317,7 +317,7 @@
       when: [{ r: 'RATE_F_HR', op: '>', v: -40 }, { r: 'TAVG', op: '>', v: 200 }], clear: [{ r: 'RATE_F_HR', op: '<', v: -48 }],
       say: W('The plant is cooling slower than 40 °F/hr.'), why: W('RHR is not taking much more heat than the reactor still makes.'),
       next: [{ say: 'Inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '>', v: 10.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
-             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads above −48 °F/hr (for example −40), raise Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
+             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads above −50 °F/hr (for example −40), raise Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -49.5 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -49.5 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 9, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'Cooldown rate', 'Coolant temp on the chart', 'Leave Cooler flow where it is.', 600) }
   ];
 })();

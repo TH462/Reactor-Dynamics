@@ -68,11 +68,16 @@ function warp() { var b = [], n = 0; IDS.forEach(function (id) { P(id).steps.for
   d.rows.forEach(function (r) { var ck2 = { accs: st.accs.map(function (e, k) { return { met: k < r }; }), do_met: st.do.map(function (q, k) { return k !== j; }), when_on: st.do.map(function (q, k) { return !!d.when && k === j; }) }; n++;
     if (!S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' runs fast with the wrong number: ' + d.t); if (d.until) { ck2.do_met[j] = true; if (S.typing(st, ck2)) b.push(id + ' ' + (i + 1) + ' holds 1x with the right number: ' + d.t); } }); }); }); }); if (n < 60) b.push('only ' + n + ' cases'); return b; }
 ck('the time warp waits until the number on the board is the number asked for', !warp().length, warp().slice(0, 4).join(' | '));
+/* THE COUNT OF STARTUP 14 (newcomer, 2026-12-27): its actions have no `until`, so what step 13 had shown done stood on as its own, and "tap twice" was neither counted nor followed by the wait. Tapped on a live plant */
+function count14(stale) { var v = Q.boot('hot_zero_power'); v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' }); v.running = true; v.tick(); var c = v.instructor.checklist; c.idx = 13; c.accsState = null; c.waitOn = null;
+  var old = { idx: 12, on: [true, true, false], ever: [true, true, false], from: [] }, s, f = v.instructor._didTick; c.didOn = old; if (stale) v.instructor._didTick = function () { f.call(this); this.checklist.didOn = old; };
+  for (var i = 0; i < 80; i++) { s = v.tick() || s; if (i === 5 || i === 8) v.handleCommand({ action: 'rod_nudge', group_id: 'control_rods', steps: 1, speed: 'slow' }); } var w = s.instructor.checklist.do_wait; return w ? w.k + ' ' + w.need : 'none'; }
+ck('Startup 14 counts the plant-minute after two taps', count14() === '1 60', count14()); ck('   red when broken: what the step before had done stands on', count14(true) === 'none', count14(true));
 var ty = S.typing; red('any number starts it', function () { S.typing = function () { return false; }; }, function () { S.typing = ty; }, warp);
 /* every typed number has a reading to compare with, or its own row grades it exactly at 1x */
 var loose = []; IDS.forEach(function (id) { P(id).steps.forEach(function (st, i) { st.do.forEach(function (d) { if (/^Type \d/.test(d.t) && !d.until && !d.when && d.rows.some(function (r) { return (+st.accs[r].wait_speed || +st.wait_speed || 1) > 1; })) loose.push(id + ' ' + (i + 1) + ': ' + d.t); }); }); });
 ck('no number is typed in a fast step without a reading to compare it with', !loose.length, loose.join(' | '));
-var app = require('fs').readFileSync(require('path').join(__dirname, '../ui/app.js'), 'utf8'); ck('the clock asks (cklActionPending, ui/app.js)', /function cklActionPending\(a\) \{[^}]*RD\.CklShort\.typing\(a\.st, a\.ck\)\) return true/.test(app));
+var app = require('fs').readFileSync(require('path').join(__dirname, '../ui/app.js'), 'utf8'); ck('the clock asks (cklActionPending, ui/app.js)', /function cklActionPending\(a\) \{[^}]*RD\.CklShort\.typing\(a\.st, a\.ck\) && !\(m && m\.i >= 0 && m\.when && !cklHlWhenMet/.test(app));
 
 function plot() { var C = RD.OneOverMCore, x = [0, 383, 436, 470, 484, 484, 484], y = [1, 0.6855, 0.3537, 0.1465, 0.0581, 0.0583, 0.0579], v = C.predictSteps(x.map(function (q, i) { return { x: q / 627, y: y[i] }; }), 627); return v > 484 && v < 510 ? [] : ['prediction ' + v]; }
 ck('Plot point pressed three times at one position: the prediction stays', !plot().length, plot().join());
