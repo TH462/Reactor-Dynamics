@@ -1455,19 +1455,20 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
   ck('after a reactor trip the trip notice owns the panel and the watchdog is silent', cT.trip_notice === true && cT.watch_notice === null, 'trip ' + cT.trip_notice + ', watch ' + JSON.stringify(cT.watch_notice && cT.watch_notice.id));
   /* ---- (6) critic LOWs (2026-12-20): the 1x snap, a caught-up step arms, `expect` is drawn ---- */
   proc('zz_wd_e', { 1: [W('zz.e', 'fixable')] });
-  RD.MANUAL_PROCEDURES.pwr2[RD.MANUAL_PROCEDURES.pwr2.length - 1].steps.forEach(function (st, i) { if (i < 3) st.past = { p: 'power_pct', op: '>', v: 50 }; });   // the plant is already past steps 1-3: caught_up
+  /* steps 1-3 checked off `caught_up`: only a save from before 2026-12-26 carries that, so the run is put there by hand */
+  function caught(svc) { var c = svc.instructor.checklist; for (var i = 0; i < 3; i++) { c.done[i] = true; c.doneBy[i] = 'caught_up'; } c.idx = 3; c.accsState = null; c.stepAt = null; }
   var Sv = boot('zz_wd_a'); through(Sv, 2); Sv.handleCommand({ action: 'set_speed', value: 1 }); run(Sv, 2);
   Sv.handleCommand({ action: 'set_heater', power_pct: 0 }); var snaps1 = runUntilNotice(Sv, 400);
   ck('LOW-1: a watchdog break at 1x stamps NO speed_snap (nothing dropped, so no "Dropped to real time" toast)',
      !!note(Sv) && snaps1.filter(function (x) { return x.reason === 'watchdog'; }).length === 0, snaps1.length + ' snap(s) at 1x, notice ' + !!note(Sv));
-  var Ev2 = boot('zz_wd_e'); run(Ev2, 10);   // the steps are all already satisfied by the live plant: checked off caught_up, none by the player
+  var Ev2 = boot('zz_wd_e'); caught(Ev2); run(Ev2, 10);   // none of them by the player
   var cE = Ev2.instructor.checklist, byE = cE.doneBy[1], wE = cE.watch['zz.e'];
   var armedCU = !!wE && wE.armed === true;
   Ev2.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Ev2, 400);
   ck('LOW-2: a step checked off caught_up/overtaken arms its watch when the condition reads true then, and the later slip is raised',
      (byE === 'caught_up' || byE === 'overtaken') && armedCU && !!note(Ev2) && note(Ev2).state === 'broken', 'step 2 done by ' + byE + ', armed ' + armedCU + ', notice ' + !!note(Ev2));
   var Ov = mkService(); Ov.tick(); Ov.handleCommand({ action: 'set_heater', power_pct: 0 }); run(Ov, 3);   // heaters already OFF when the walkthrough starts
-  Ov.handleCommand({ action: 'start_checklist', procedure_id: 'zz_wd_e' }); for (var o = 0; o < 150; o++) Ov.tick();
+  Ov.handleCommand({ action: 'start_checklist', procedure_id: 'zz_wd_e' }); caught(Ov); for (var o = 0; o < 150; o++) Ov.tick();
   ck('LOW-2: but a caught-up step whose condition reads FALSE then does not arm (no false break at the start)',
      note(Ov) === null && Ov.instructor.checklist.watch['zz.e'].armed === false, 'armed ' + Ov.instructor.checklist.watch['zz.e'].armed + ', notice ' + !!note(Ov));
   var xp = IL.watchParts({ id: 'zz.x', kind: 'rewind', say: { learning: 'L.', industry: 'I.' }, expect: ['subcooling_low', 'subcooling_lost'] }, { state: 'broken', step: 8, more: 0, rewind_ok: false });

@@ -408,7 +408,7 @@ var ROUTES = {
         { action: 'set_afw', auto: true }, { action: 'set_steam_dump', mode: 'auto' }] } },
       /* OFF-PRESET STARTS (#823 critic round 1, MEDIUM). The manual's Walkthrough button starts this leg on the plant
        * as it stands, and Manuals/04 tells a player to secure the RCP to hold a heatup. Before the fold the confirm
-       * step's catch-up (`past`: shutdown bank >= 98 %, Mode < 5) skipped these; on the merged step those clauses
+       * step's catch-up (gone since 2026-12-26: a walkthrough opens at step 1) skipped these; on the merged step those clauses
        * would skip the pump start, so the cold-state rows carry their own `overtaken` instead. ON at +2 s, as the
        * critic measured; the route stops once step 1 checks off (the rest of the leg is not what it tests). */
       { id: 'hot_start', kind: 'off-preset start (Mode 4, pumps off)', from: 'hot_shutdown', until_step: 1,

@@ -580,7 +580,7 @@
       profile_key: (meta && meta.profile_key) || null,
       idx: 0,
       done: proc.steps.map(function () { return false; }),
-      doneBy: proc.steps.map(function () { return null; }),   // 'auto' | 'manual' | 'observed' | 'caught_up' | 'overtaken' (#641)
+      doneBy: proc.steps.map(function () { return null; }),   // 'auto' | 'manual' | 'observed' | 'overtaken' (#641); 'caught_up' only in a save from before 2026-12-26
       cmdSeen: false, sawSeen: false, accStreak: 0, accMetNow: false,
       accVoided: null, sawVoided: null,
       gradedBy: null, complete: false,
@@ -590,7 +590,8 @@
       precondMsg: false,   // an unmet-precondition instructor comment is standing
       precondSaid: false,  // #732 — it has been said ONCE for this run and will not be said again
                            //   (restored by loadState too: a REWIND is not a new run)
-      catchUp: true,       // first _stepChecklist tick walks past already-done steps (#607)
+      catchUp: true,       // the first _stepChecklist tick asks once whether the plant is already past step 1 (`past`)
+      openPast: false,     // ...and it is: step 1's unmet checks stand down, see _gradeAccs. Saved, because checkpoint 0 is laid after that tick
       /* THE REACTOR-TRIP NOTICE (#709) — see `_stepChecklist`. `scramExempt` is a property of
        * the CONTENT and so is recomputed from the proc here and on restore, never serialized;
        * `scramArmed` is per-RUN and does ride the save (a rewind is not a new run, same rule as
@@ -1653,21 +1654,14 @@
       }
     }
 
-    /* CATCH-UP AT START (#607 item 7). Sequential grading of the first unchecked step
-     * traps a player who already did the early actions: heatup step 1 wanted pumps
-     * secured, and a plant whose pumps are running can never satisfy the prose even
-     * when later accs are already true. Walking BACKWARD from "a later acc is met"
-     * would skip the whole heatup — the last confirms are `power_pct < 1`, true the
-     * entire ride. So walk FORWARD once, and skip a step only when:
-     *   · an authored `past` predicate is met (the starting-state confirmation no
-     *     longer applies), or
-     *   · it is an ACTION (has `cmd`) whose `acc` is already true.
-     * A pure observation whose acc still describes this plant is left standing. */
+    /* A WALKTHROUGH OPENS AT STEP 1, ALWAYS (owner, 2026-12-26: "It jumps straight to step 2 and so I don't know what step 1
+     * is."). It used to walk past every step the plant had already done (#607 item 7). Now step 1 stands there with its checks
+     * marked and Continue lit, and so does each later step the plant has done: the ordinary grading does that by itself. What it
+     * cannot do is a check the plant can no longer meet ("the pumps are off", on a plant whose pumps run): a step says with `past`
+     * that it lies behind the plant, and then its open checks stand down as overtaken instead of holding the player there. */
     if (c.catchUp) {
       c.catchUp = false;
-      while (c.idx < c.proc.steps.length && this._stepAlreadyDone(snapshot, c.proc.steps[c.idx])) {
-        this._checklistCheckOff('caught_up');
-      }
+      c.openPast = c.idx === 0 && this._stepPast(snapshot, c.proc.steps[0]);
     }
 
     var st = c.proc.steps[c.idx];
@@ -2106,36 +2100,12 @@
     return owed;
   };
 
-  /* See the catch-up block in `_stepChecklist`. `past` is one predicate or an array (OR).
-   * Reads paramValue (true_state / control_state), not the instrument-first `_grade`:
-   * catch-up is "has the plant already done this", and a lagged channel would leave the
-   * player on a start-pumps step whose flow is already 110 % true. The ACTIVE step still
-   * grades instruments. */
-  InstructorLayer.prototype._stepAlreadyDone = function (snapshot, st) {
-    if (!st) return false;
-    var self = this;
-    function met(pred) {
-      return self._predMet(InstructorLayer.paramValue(snapshot, pred.p), pred);
-    }
-    var past = st.past ? (Array.isArray(st.past) ? st.past : [st.past]) : [];
-    for (var i = 0; i < past.length; i++) {
-      if (met(past[i])) return true;
-    }
-    if (!st.cmd) return false;
-    if (st.acc) return met(st.acc);
-    if (st.accs && st.accs.length) {
-      var anyPred = false;
-      for (var j = 0; j < st.accs.length; j++) {
-        var en = st.accs[j];
-        if (en && en.cmd && !en.p) return false;   // still owes a command this tick never saw
-        if (en && en.p) {
-          anyPred = true;
-          if (!met(en)) return false;
-        }
-      }
-      return anyPred;
-    }
-    return false;
+  /* Is the plant already past this step? `past` is one predicate or an array (OR). Reads paramValue (true_state /
+   * control_state), not the instrument-first `_grade`: a lagged channel would leave the player on a start-pumps step whose
+   * flow is already 110 % true. The step's own checks still grade instruments. */
+  InstructorLayer.prototype._stepPast = function (snapshot, st) {
+    var self = this, past = !st || !st.past ? [] : Array.isArray(st.past) ? st.past : [st.past];
+    return past.some(function (q) { return self._predMet(InstructorLayer.paramValue(snapshot, q.p), q); });
   };
 
   InstructorLayer.prototype._checklistCheckOff = function (by) {
@@ -2160,8 +2130,8 @@
      * and no new serialized state: this clears unconditionally, and the ONE caller that speaks
      * through a check-off now raises its message AFTER the call. The alternative — stamping each
      * message with the step index it belongs to — buys the same behaviour for a new field in
-     * `serialize`/`restore` and a second rule to keep in step; declined. The other two callers
-     * (`checklistCheck`, the Continue button; and the `caught_up` loop) raise no message at all.
+     * `serialize`/`restore` and a second rule to keep in step; declined. The other caller
+     * (`checklistCheck`, the Continue button) raises no message at all.
      *
      * `precondMsg` COMES DOWN WITH IT, and that is deliberate rather than incidental: it is the
      * flag saying "the standing comment is OURS to clear", so leaving it true over a cleared
@@ -2169,33 +2139,19 @@
      * defect facing the other way. The precondition ROWS are unaffected; the walkthrough panel
      * still lists every failed one, which is where that detail has always lived.
      *
-     * ⚠ EXCEPT ON THE CATCH-UP, AND THE REASON THE FIRST DRAFT MISSED IT IS IN THE PARAGRAPH
-     * ABOVE: it enumerated the CALLERS ("the caught_up loop raises no message at all") when the
-     * question is what is STANDING when the caller runs. The catch-up loop is not a player
-     * action — it is the runtime fast-forwarding past steps the plant has already done, on the
-     * first `_stepChecklist` pass — and the precondition comment is raised EARLIER IN THAT SAME
-     * PASS, a few lines up. So an unconditional clear ate it before it was ever drawn, and
-     * `precondSaid` latches for the life of the run, so it could never come back.
-     *
-     * MEASURED (quality pass, 2026-09-18), `start_checklist pwr_shutdown` on `hot_zero_power` —
-     * preconditions unmet (REACTOR POWER above 10 %: the plant reads 1.9e-7 %) and step 1's own
-     * acceptance already true, so the catch-up fires: before this guard `instructor.message` was
-     * NULL on every broadcast; with it the comment stands, exactly as it did before #749 item 4.
-     * The case is not exotic — it is precisely "the plant is not where the procedure assumes",
-     * which is the only case that comment exists for. A plain Continue on step 0 still retires
-     * it (the author's stated intent, and §2ac.3 pins it). */
-    if (by !== 'caught_up') {
-      this.pendingMessage = null;
-      c.precondMsg = false;
-      c.cwResetC = null;   // #968
-      /* #709 — and this is the half that is easy to forget. The trip notice is a fact about
-       * the PLANT, not about the outgoing step, so clearing the comment without clearing its
-       * ownership flag would retire it for good the first time any step ticked while the
-       * reactor was tripped. Cleared, it is re-raised on the next tick for as long as the trip
-       * stands — and on the LAST step the `!st` branch above takes it down instead, so it
-       * never reaches the completion card. */
-      c.scramMsg = false;
-    }
+     * (Until 2026-12-26 a catch-up at the start checked steps off by itself and was kept out of this, so that it could not eat
+     * the precondition comment. A walkthrough now opens at step 1 and every check-off is the player's or an `overtaken`.) */
+    this.pendingMessage = null;
+    c.precondMsg = false;
+    c.cwResetC = null;   // #968
+    /* #709 — and this is the half that is easy to forget. The trip notice is a fact about
+     * the PLANT, not about the outgoing step, so clearing the comment without clearing its
+     * ownership flag would retire it for good the first time any step ticked while the
+     * reactor was tripped. Cleared, it is re-raised on the next tick for as long as the trip
+     * stands — and on the LAST step the `!st` branch above takes it down instead, so it
+     * never reaches the completion card. */
+    c.scramMsg = false;
+    c.openPast = false;
     c.done[c.idx] = true;
     c.doneBy[c.idx] = by;
     c.idx++;
@@ -3470,6 +3426,9 @@
         if (en.overtaken.live && !otRow) ax.otArmed = false;
         if (ax.otArmed && !blocked && !ax.met) { ax.met = true; ax.overtaken = true; }
       }
+      /* THE PLANT WAS PAST STEP 1 WHEN THE WALKTHROUGH OPENED (`openPast`): a check it does not meet stands down, after as many readings as
+       * a check needs to be marked, so the ones it does meet are marked as themselves */
+      if (en && holder.openPast && !ax.met) { ax.pastN = (ax.pastN || 0) + 1; if (ax.pastN > ACC_STABLE_N) { ax.met = true; ax.overtaken = true; } }
       /* A ROW-LEVEL `strand` (#965) — `{p, op, v, rewind_to, text, industry}`: the plant condition under which THIS ROW
        * CAN NO LONGER BE MET from where the plant stands. It latches NOTHING and relieves nothing — the opposite of
        * `overtaken` — it only arms the notice (`_strandTick`). Graded every tick on an unmet row, blocked or not (a
@@ -4864,6 +4823,7 @@
          * reason `precond_said` does. Absent in an old save reads as false, which simply
          * re-arms on the first untripped broadcast — the conservative direction. */
         scram_armed: !!this.checklist.scramArmed,
+        open_past: this.checklist.openPast || undefined,   // absent in an older save: that run was past its opening
         trip_cause: this.checklist.tripCause ? JSON.parse(JSON.stringify(this.checklist.tripCause)) : null,   // absent in an older save: taken from the protection system on the first tick
         cw_follows: this.checklist.cwFollows,
         cw_reset_c: this.checklist.cwResetC,   // #968; absent in an older save reads null: nothing was moved
@@ -4940,7 +4900,7 @@
           scramExempt: InstructorLayer.legScriptsScram(cproc),
           cwResetC: cs.cw_reset_c != null ? cs.cw_reset_c : null,
           cwFollows: cs.cw_follows !== false,
-          scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
+          openPast: !!cs.open_past, scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
           tripCause: cs.trip_cause ? JSON.parse(JSON.stringify(cs.trip_cause)) : null,
           watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
           rules: cs.rules ? JSON.parse(JSON.stringify(cs.rules)) : null,   // absent in an older save: nothing has been said
