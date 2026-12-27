@@ -2600,7 +2600,10 @@
     /* `down`: so many steps below where the rods stood when the row opened, or the 1/M prediction once the plot has one (`pred_1m`) */
     var bank = readParam(this._lastSnapshot, 'control_bank_steps').value, pred = this._oneOverMPredSteps(this._lastSnapshot);
     /* `ever`: the board has shown this action done at some time in this step. The card draws no done mark without it (a wrong number typed in LOAD, 2026-12-24) */
-    var ever = old.ever || []; c.didOn = { idx: c.idx, ever: now.map(function (m, i) { return m || !!ever[i]; }), from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
+    /* ...or a Load that holds its Output check too: 11 for 10. Then nothing is left to type */
+    var self = this, near = function (d) { var L = !d.until || d.until.p !== 'load_cmd_mwe' ? [] : d.rows.map(function (r) { return st.accs[r]; }).filter(function (e) { return e.p === 'mwe_output' && e.op === '~'; });
+      return L.length > 0 && L.every(function (e) { return self._grade(self._lastSnapshot, { p: 'load_cmd_mwe', op: '~', v: e.v, tol: e.tol }).met; }); };
+    var ever = old.ever || []; c.didOn = { idx: c.idx, ever: now.map(function (m, i) { return m || !!ever[i] || near(st.do[i]); }), from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
     c.didOn.on = st.do.map(function (d, i) { var u = d.until, f = c.didOn.from[i];
       return !!(u && u.latch && (was[i] || (d.rows.indexOf(row) >= 0 && (u.turn ? now[i] && d.rows[d.rows.length - 1] === row : u.down ? bank <= (u.pred_1m && typeof pred === 'number' ? pred : f - u.down) + 0.5 : now[i])))); });
   };

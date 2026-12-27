@@ -6148,7 +6148,10 @@
     finished: function (st, i, ck, row) {
       var d = st.do[i], own = st.accs.map(function (e, r) { return S.home(st, r) === i ? r : -1; }).filter(function (r) { return r >= 0; });
       if (row < 0) return true;
-      if (d.until && ck.do_met && !ck.do_met[i] && ck.do_ever && !ck.do_ever[i]) return false;   // the board has not shown it done in this step: another number was typed
+      /* the board has not shown it done in this step: another number was typed. Once every check it is there for holds, Continue does not need it any more and it is passed over (Startup 13 with 50 in Feed by hand since step 12: "type 100" kept the
+       * circle for 6.7 plant-minutes at a level of 84 %). Not a Load: Output passes the
+       * right number on its way to a wrong one (30 for 10 in Startup 15 trips the reactor). A Load near enough to the right one counts as shown done (`_didTick`, layers/instructor_layer.js) */
+      if (d.until && ck.do_met && !ck.do_met[i] && ck.do_ever && !ck.do_ever[i] && (d.until.p === 'load_cmd_mwe' || d.rows.some(function (r) { return !((ck.accs || [])[r] || {}).met; }))) return false;
       return own.length ? own.every(function (r) { return S.holds(st, r, ck, row); }) : !!(d.until && ck.do_met && ck.do_met[i]) || d.rows.every(function (r) { return !!((ck.accs || [])[r] || {}).met; });
     },
     /* THE ONE WORKSTEP IN WORK (owner, 2026-12-26: "Only the in work workstep should have a circle."): the first numbered action not finished, so one that falls back out is in work again; while a `fix` has to be done first,
