@@ -6253,8 +6253,9 @@
       if (q.s === 'out') return S.now(st, row, ck.do_met, ck.when_on, null).some(function (i) { return st.do[i].fix; }) ? 'first' : 'far';
       return q.s === 'soon' ? 'soon' : 'in'; },
     /* Continue is lit and the reading has gone out since: the line that is due still speaks, -1 for none (`lead` only). MEASURED 2026-12-26, Raise Power 5, boron 40 ppm too low, Continue lit from minute 5: nothing was said from +3 to the load cut at
-     * +17.6 °F, and INSERT from there no longer saved the reactor; from +14.5 it did */
-    late: function (st, ck) { return ck && ck.awaiting_ack && !ck.complete && !ck.trip_notice && st.stand && st.stand.lead && ck.when_on ? st.do.findIndex(function (d, i) { return S.isRule(d) && !d.pace && ck.when_on[i]; }) : -1; },
+     * +17.6 °F, and INSERT from there no longer saved the reactor; from +15 it did.
+     * INSERT only: too cold trips nothing, and after hours at a lit Continue the rods stand at the top, so "hold WITHDRAW" never ended (Raise Power 4); the next step has the boron for that */
+    late: function (st, ck) { return ck && ck.awaiting_ack && !ck.complete && !ck.trip_notice && st.stand && st.stand.lead && ck.when_on ? st.do.findIndex(function (d, i) { return S.isRule(d) && !d.pace && ck.when_on[i] && />/.test([].concat(d.when)[0].op); }) : -1; },
     STAND: { done: '', off: '', idle: 'Not yet', in: 'In range', out: 'Out of range', first: 'Out of range', far: 'Out of range', wait: 'Wait' },
     /* `over`: line k is drawn in place of the next one, and only while it is the marked one */
     shown: function (st, k, now) { var p = st.do[k - 1]; return st.do[k].over ? now.indexOf(k) >= 0 : !(p && p.over && now.indexOf(k - 1) >= 0); },

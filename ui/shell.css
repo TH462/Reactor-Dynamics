@@ -3874,7 +3874,7 @@ select.num-input { width: auto; }
 .ckl-stand-done { color: var(--text-2); }
 /* a phone draws only the line that is due or next: in range the two lines filled the card and the workstep in work stood under its edge (seen at 390x844, 2026-12-26) */
 @media (max-width: 700px) { .ckl-stand .ckl-rule:not(.ckl-rule-now, .ckl-rule-soon) { display: none; } }
-.ckl-do-back { opacity: .62; } .ckl-do-back .ckl-do-now { border-left-color: transparent; background: none; }
+.ckl-do-back { opacity: .8; } .ckl-do-back .ckl-do-now { border-left-color: transparent; background: none; }
 .ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
 .ckl-intro p { margin: 4px 0 0; } .ckl-intro .ckl-intro-skip { color: var(--text-2); }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }
