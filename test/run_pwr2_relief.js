@@ -24,6 +24,7 @@ var MUT = require('./mut_flags.js');   /* --no-mutations / --mut= / --grp= (#602
 /* pwr2_water is loaded ONLY for the ADV's 4%-of-RTP cross-check (h_fg at the setpoint) --
  * relief itself carries fractions and needs no properties, which the sandbox loader preserves. */
 require(path.join(__dirname, '..', 'engines', 'pwr2', 'pwr2_water.js'));
+require(path.join(__dirname, '..', 'engines', 'pwr2', 'pwr2_kinetics.js'));   /* the decay heat table, for the size check (#876) */
 var E = path.join(__dirname, '..', 'engines', 'pwr2');
 var LIB = path.join(E, 'pwr2_relief.js');
 var SRC = fs.readFileSync(LIB, 'utf8').replace(/\r\n/g, '\n');
@@ -79,6 +80,8 @@ var DOC = { safety_pop_psig: 1085.0, dump_frac: 0.28, blowdown: 0.033,
              * A capacity is never a bare mass flow, and every one of these carries its pressure.
              * Retyped independently of the engine's copy, like everything else in this block. */
             adv_ref_psig: 1005.0,
+            /* NOT a source: this plant's own size, chosen by measurement (#876, owner 2026-12-26). */
+            adv_frac: 0.09,
             /* the dumps' reference is this plant's RATED steam pressure — §10.4's "28% rated
              * steam flow" is a statement about the load they stand in for, so it means 28 % AT
              * rated conditions. pwr2_sg.js owns the number; the cross-check below reads it from
@@ -467,14 +470,20 @@ function runSuite(R, rec, quiet) {
   head('THE ADV  [below the safeties, above the dump — and it does NOT need the condenser]');
   ck('the auto setpoint sits BELOW the safety pop, [derived] at the WAT-05 margin',
      (R.RELIEF.safety_pop_mpa - R.RELIEF.adv_setpoint_mpa) * 145.0377, 45, 0.5, 'psi');
-  ck("capacity is Ginna's 329,000 lb/hr per-MWt scaled, one valve on one loop",
-     R.RELIEF.adv_kgs, 329000 / 7936.64 * 300 / 1520, 1e-9, 'kg/s');
-  ckT('...which is the source own "approximately 4% of RTP" cross-check',
-      (function () {
-        var W2 = globalThis.RD.pwr2.water;
-        var rtp = R.RELIEF.adv_kgs * W2.h_fg(R.RELIEF.adv_setpoint_mpa) / 300000;
-        return rtp > 0.035 && rtp < 0.05;
-      })(), 'capacity x h_fg at the setpoint, over 300 MWt');
+  /* #876: THE SIZE IS THIS PLANT'S OWN, so the first check holds the flow and the second the JOB that chose it: with
+   * the coolant pump running, the valve wide open must still carry the heat at 350 degF, where the shutdown cooling
+   * system takes over. The balance is made here from the decay heat table, the pump's design point and the water
+   * properties. It agrees with the full-stack rides: 8 % runs out short of 350 degF at 3 h and arrives at 4 h 9 min. */
+  ck('wide open at its reference pressure it passes 9 % of rated steam flow',
+     step(R.createRelief({}), (DOC.adv_ref_psig + 14.7) / PSI, { adv_demand: 1 }).adv_kgs / RATED, DOC.adv_frac, 1e-6, 'of rated');
+  (function () {
+    var W2 = globalThis.RD.pwr2.water, K = globalThis.RD.pwr2.kinetics, Tc = (350 - 32) / 1.8, Ps = W2.P_sat(Tc), H = 3.5;   /* 30 min of hold, then 3 h of cooldown */
+    var decay = K.decaySum(K.shutdownInventories(H * 3600).H) * DOC.plant_mwt;
+    var pump = 0.58 * 1630 / W2.rho_l(288.95, 15.41) * W2.rho_l(Tc, 2.9) / W2.rho_l(288.95, 15.41);       /* MW: dP x volume, dP goes as density */
+    var out = step(R.createRelief({}), Ps, { adv_demand: 1 }).adv_kgs * (W2.h_g(Ps) - W2.h_l(38, Ps)) / 1000;   /* fed at 100 degF */
+    ckT('at 350 degF it still carries the decay heat and the running pump 3.5 h after a trip (#876)', out > decay + pump,
+        out.toFixed(2) + ' MW out against ' + decay.toFixed(2) + ' decay + ' + pump.toFixed(2) + ' pump');
+  })();
   var rlA = R.createRelief({});
   (function () {
     var rl = R.createRelief({}), at = function (frac) { return step(rl, 7, { adv_press_mpa: R.RELIEF.adv_setpoint_mpa + frac * R.RELIEF.adv_band_mpa }).adv_frac; };
@@ -523,7 +532,7 @@ function runSuite(R, rec, quiet) {
   ckT('...and that is BELOW the ADV setpoint, so the valve passes MORE than rated when it opens',
       R.RELIEF.adv_ref_mpa < R.RELIEF.adv_setpoint_mpa &&
       step(R.createRelief({}), R.RELIEF.adv_setpoint_mpa, { adv_demand: 1 }).adv_kgs >
-        R.RELIEF.adv_kgs,
+        DOC.adv_frac * RATED,
       'a clamp at the quoted capacity would silently re-introduce a pressure-independent flow ' +
       'at exactly the overpressure end');
   ck('each safety stage references its OWN set pressure + the sourced 3 % accumulation',
@@ -549,7 +558,7 @@ function runSuite(R, rec, quiet) {
         var worst = 0;
         for (var p = 0.11; p <= 8.0; p += 0.03) {
           var got = step(R.createRelief({}), p, { adv_demand: 1.0 }).adv_kgs;
-          var want = R.RELIEF.adv_kgs * docFactor(p, ATM_MPA, (DOC.adv_ref_psig + 14.7) / PSI);
+          var want = DOC.adv_frac * RATED * docFactor(p, ATM_MPA, (DOC.adv_ref_psig + 14.7) / PSI);
           worst = Math.max(worst, Math.abs(got - want));
         }
         return worst < 1e-9;
@@ -573,7 +582,7 @@ function runSuite(R, rec, quiet) {
         return bad === 0;
       })(), 'swept 0.02 MPa to atmospheric with every lever commanded fully open');
   ck('at 15 psia the ADV passes a fraction of a per cent of its rating, not 100 %',
-     100 * step(R.createRelief({}), 15 / PSI, { adv_demand: 1.0 }).adv_kgs / R.RELIEF.adv_kgs,
+     100 * step(R.createRelief({}), 15 / PSI, { adv_demand: 1.0 }).adv_kgs / (DOC.adv_frac * RATED),
      0.386, 0.02, '% of rated');
   ckT('the dump takes the CONDENSER pressure and the ADV takes ATMOSPHERE', (function () {
         /* the two paths must not share a discharge: a dump into a vacuum stays choked far
@@ -743,7 +752,9 @@ var MUTATIONS = [
    '    var dump = demand * dumpFrac * rated * msivFrac * dumpF;'],
   /* ---- #633 ITSELF, replayed. The top one IS the shipped defect. ---- */
   ['#633: THE ADV IGNORES UPSTREAM PRESSURE (the shipped defect — SG to -14 psig)',
-   '    var adv = advFrac * RELIEF.adv_kgs * advF;', '    var adv = advFrac * RELIEF.adv_kgs;'],
+   '    var adv = advFrac * advRated * advF;', '    var adv = advFrac * advRated;'],
+  ['#876: the dump valve is one Ginna valve scaled by power again (4.98 %)',
+   '    adv_capacity_frac:   0.09, ', '    adv_capacity_frac:   0.0498, '],
   ['#633: the DUMPS ignore upstream pressure',
    '    var dump = avail ? demand * dumpFrac * rated * msivFrac * dumpF : 0;',
    '    var dump = avail ? demand * dumpFrac * rated * msivFrac : 0;'],

@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-a (lane/dumpsize: the atmospheric dump valve at 9 %, #876, for 1.13)
+
+- **The valve passes 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** `RELIEF.adv_capacity_frac`, a fraction of rated steam as the safeties and the dump are; `adv_kgs` left the constants. Nothing about it is saved, so old saves need no migration.
+- MEASURED again on this tree, full stack, seed 42, 9 % against 5 %. By hand, pump running, condenser lost: 350 °F (176.7 °C) in 2 h 51 min against a stall at 378 °F (192 °C). In AUTO, condenser lost at full power: safeties shut at 26 s against 29 s, valve 8 to 16 % open and 1056.6 to 1058.8 psi (7.29 to 7.30 MPa) at two hours. Tube rupture, 40 %: 500 °F (260 °C) in 4.7 min against 8.7.
+- Worse with the bigger valve: with the main steam valve shut at half power it carries more steam away, so the hotwell is empty at 13 min instead of 15 and the reactor trips at 16 min instead of 18. After a trip from full power without the condenser, low Tavg isolates main feed at 3½ to 4½ min instead of 9.
+- The size check is a heat balance at 350 °F, 3.5 h after a trip: 5.10 MW out against 3.32 decay + 1.51 pump. 8 % gives 4.53 and is red, 4.98 % gives 2.82. It agrees with the rides (8 % arrives at 4 h 9 min).
+- `12_SIM_PHYSICS` heat-up table, "never selected" row: the 4.5 % is the old 8.1 % scaled by a ride at Hot Standby (mean opening 3.4 against 6.2 %, steam lost 8,346 against 8,338 lb); the heat-up itself was not ridden again.
+- TRAP: "10 % open cools to 515 °F in 60 min" in the manual had gone stale before this change (97 min on the old valve). A figure quoted at a valve opening dates with the decay heat and with the valve.
+
 ## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
 
 - **Step data that joins a table after the turn to the old board's names must be known to it.** `S.trimWatch` (lane/v112inline) leaves each check a list `watch` of control labels; `ui/board_words.js` (lane/oldboard) turns every string it does not know as an id, so "Letdown Flow" became "LETDOWN Flow" and the outline would never have come. Neither lane was red alone. The lists are left alone now; `run_board_names_old` compares every marking list before and after the turn.

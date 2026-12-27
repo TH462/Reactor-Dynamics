@@ -281,11 +281,11 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The cooling water pumps for the condenser stop. The turbine trips at once, and the steam dump to the condenser is blocked.
 
-**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1075 psi (7.41 MPa) instead of 1040 psi (7.17 MPa).
+**What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1065 psi (7.34 MPa) instead of 1040 psi (7.17 MPa).
 
 **What to do.** Check that **ATMOS DUMP** is in **AUTO**. It opens and blows the steam outside. Watch the water supply, because this steam does not come back.
 
-**How you know it worked.** Temperature holds near 555 °F (290.6 °C).
+**How you know it worked.** Temperature holds near 554 °F (290 °C).
 
 ### 6.3.17 Condenser Air Leak
 <!-- check:failure condenser_air_leak -->
@@ -296,7 +296,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What to do.** You have about 5 minutes from the first alarm. Press **SCRAM** before the turbine trips. With a **SCRAM** at 5 minutes the relief valve did not open, and the steam dump to the condenser kept working. If you wait for the turbine, the dump is blocked. Then check that **ATMOS DUMP** is in **AUTO**.
 
-**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 555 °F (290.6 °C) on **ATMOS DUMP**.
+**How you know it worked.** Temperature is steady near 551 °F (288.3 °C) with the steam dump open, or near 554 °F (290 °C) on **ATMOS DUMP**.
 
 ### 6.3.18 Loss of Offsite Power
 <!-- check:failure loss_of_offsite_power -->

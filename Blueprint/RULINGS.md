@@ -598,7 +598,7 @@ and a quote.
 - **The atmospheric dump valve is sized for this plant by measurement, not by scaling a real one (#876).** *(OWNER, 2026-12-26:
   "For the atmo dump valve I think we should measure and decide the correct size for our plant not just go with a scaled down one
   from real plant specs. I consider the real plant specs to be a starting point and reference.")* Replaces "scale by thermal
-  power" (2026-09-08, #659) for this valve. 4.98 % stands until a size is chosen.
+  power" (2026-09-08, #659) for this valve. 4.98 % stood until 2026-12-27; the measured size is 9 % of rated steam flow (for 1.13).
 - **A walkthrough step has no separate checks: the numbered action is the check.** *(OWNER, 2026-12-26: "It shows checks below the
   worksteps. Shouldn't checks be part of the worksteps?  The location under the steps is confusing as to when they should be
   completed. Is it part of the current workstep or a later one?"; then "We could just make the check a part of the workstep. Why
