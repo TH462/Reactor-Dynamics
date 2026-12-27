@@ -1,11 +1,11 @@
 /*
  * verify_news_ui.js: the Announcements at the top of the Main Menu (site/news.js; owner, 2026-12-26), on a page. Open for everyone, a first visit too (owner, 2026-12-26); folded, one line with the newest title. The
  * player's own fold is kept until a newer entry exists; nothing folds by itself; Free Play, Scenarios and Walkthroughs are all in sight at every size, with a Continue button too; keyboard, names
- * for a screen reader, contrast; the classic link has the address of the one in Settings; every press is counted; the changelog closes back into a menu that still holds the plant.
+ * for a screen reader, contrast; every press is counted; the changelog closes back into a menu that still holds the plant.
  * INJECTED: each of the checks that can rot is run once with its defect. Run: node test/verify_news_ui.js
  */
 'use strict';
-var path = require('path'), U = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&channel=public', OLD = 'https://classic.example.com/', pass = 0, fail = 0;
+var path = require('path'), U = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&channel=public', pass = 0, fail = 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 300) + ')' : '')); }
 function state() {
   var h = document.querySelector('.news-head'), b = document.getElementById('newsBody'), s = document.getElementById('mpNews');
@@ -28,8 +28,7 @@ var ALL = 'free,accidents,walkthroughs';
     await p.addInitScript(function (a) {
       if (a.block) Storage.prototype.getItem = Storage.prototype.setItem = function () { throw new Error('blocked'); };
       if (a.old && !localStorage.rd_last_seen) localStorage.rd_last_seen = String(Date.now() - 864e5);
-      if (a.url) { var R = window.RD = window.RD || {}, v; Object.defineProperty(R, 'BoardChoice', { get: function () { return v; }, set: function (x) { x.url = a.url; v = x; } }); }
-    }, { block: !!o.block, old: !!o.old, url: o.url || '' });
+    }, { block: !!o.block, old: !!o.old });
     p.go = async function () { await p.goto(U); await p.waitForSelector('#mpModes .mp-cat'); await p.waitForTimeout(300); };
     await p.go(); return p;
   }
@@ -49,16 +48,14 @@ var ALL = 'free,accidents,walkthroughs';
     await p.context().close(); }
 
   /* A RETURNING PLAYER */
-  p = await open({ old: true, url: OLD }); s = await p.evaluate(state); ck('a returning player: open', s.open && s.exp === 'true' && s.word === 'Hide', s);
+  p = await open({ old: true }); s = await p.evaluate(state); ck('a returning player: open', s.open && s.exp === 'true' && s.word === 'Hide', s);
   r = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.news-item'), function (e) { return e.innerText.replace(/\s+/g, ' ').trim(); }); });
-  ck('two entries, newest first, each with its version', r.length === 2 && /^New board and phone layout Version 1\.12 /.test(r[0]) && /^Shorter walkthroughs Version 1\.12 /.test(r[1]), r);
+  ck('two entries, newest first, each with its version', r.length === 2 && /^Shorter walkthroughs Version 1\.12 /.test(r[0]) && /^Phone layout Version 1\.12 /.test(r[1]), r);
   await p.waitForTimeout(1500); await p.evaluate(function () { RD.__dev.service()._broadcast && RD.__dev.service().assembleSnapshot(); }); ck('it does not move while the menu stands open', JSON.stringify(await p.evaluate(state)) === JSON.stringify(s));
-  r = await p.evaluate(function () { var a = document.querySelector('[data-news="classic"]'), k = document.getElementById('classicLink'); return { href: a.href, set: k.href, rel: a.rel, target: a.target, said: a.parentNode.textContent }; });
-  ck('the classic link: the address of the one in Settings, a new tab, and what it lacks', r.href === OLD && r.set === OLD && r.target === '_blank' && /noopener/.test(r.rel) && /no updates/.test(r.said) && /saved plants do not carry over/.test(r.said), r);
   /* keyboard and screen reader */
   await p.focus('.news-head'); r = [];
-  for (var i = 0; i < 4; i++) { r.push(await p.evaluate(function () { var a = document.activeElement; return (a.getAttribute('data-news') || a.tagName) + ':' + getComputedStyle(a).outlineStyle; })); await p.keyboard.press('Tab'); }
-  ck('Tab goes heading, tour, classic, all changes, and each shows its focus', r.join() === 'fold:solid,tour:solid,classic:solid,changes:solid', r);
+  for (var i = 0; i < 3; i++) { r.push(await p.evaluate(function () { var a = document.activeElement; return (a.getAttribute('data-news') || a.tagName) + ':' + getComputedStyle(a).outlineStyle; })); await p.keyboard.press('Tab'); }
+  ck('Tab goes heading, tour, all changes, and each shows its focus', r.join() === 'fold:solid,tour:solid,changes:solid', r);
   r = await p.evaluate(function () { var h = document.querySelector('.news-head'), x = document.getElementById('mpNews'); return [h.tagName, h.getAttribute('aria-controls') === 'newsBody', x.tagName, x.getAttribute('aria-label')].join(); }); ck('names for a screen reader', r === 'BUTTON,true,SECTION,Announcements', r);
   /* contrast */
   var con = function () {
@@ -71,7 +68,6 @@ var ALL = 'free,accidents,walkthroughs';
   await p.evaluate(function () { window.SENT = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, q) { if (n === 'command') SENT.push(q.action); return o.apply(this, arguments); }; });
   await p.focus('.news-head'); await p.keyboard.press('Enter'); s = await p.evaluate(state); ck('Enter folds it', !s.open && s.exp === 'false' && s.word === 'Show' && await p.evaluate(function () { return document.activeElement.className === 'news-head'; }), s);
   await p.keyboard.press('Space'); s = await p.evaluate(state); ck('Space opens it again', s.open, s);
-  var pop = p.context().waitForEvent('page'); await p.click('[data-news="classic"]'); pop = await pop; ck('the classic link opens in a new tab, the plant stays', pop.url() === OLD && await p.isVisible('#missionOverlay'), pop.url()); await pop.close();
   var run = function () { return RD.__dev.service().running; };
   await p.click('[data-news="changes"]'); await p.waitForFunction(function () { return /1\.1\d/.test(document.getElementById('docBody').textContent); }); ck('All changes opens the changelog', await p.isVisible('#docOverlay') && await p.textContent('#docTitle') === 'Changelog');
   await p.keyboard.press('Escape'); r = [await p.isVisible('#docOverlay'), await p.isVisible('#missionOverlay'), await p.evaluate(run)]; ck('Escape closes it, back in the menu, the plant still stopped', r.join() === 'false,true,false', r);
@@ -79,7 +75,7 @@ var ALL = 'free,accidents,walkthroughs';
   await p.click('[data-mmode="free"]'); s = await p.evaluate(state); ck('a picked category has the room to itself', !s.on, s);
   await p.click('#missionClose'); ck('closing the menu starts the plant', await p.evaluate(run)); await p.click('#mainMenuBtn');
   await p.click('[data-news="tour"]'); r = [await p.isVisible('#missionOverlay'), await p.isVisible('#tourRoot'), await p.isVisible('#mainMenuTip')]; ck('the quick tour starts, over the board', r.join() === 'false,true,false', r); await p.keyboard.press('Escape');
-  r = await p.evaluate(function () { return SENT.filter(function (x) { return /^news/.test(x); }).join(); }); ck('every press is counted by its name', r === 'news_fold,news_unfold,news_classic_board,news_all_changes,news_all_changes,news_tour', r);
+  r = await p.evaluate(function () { return SENT.filter(function (x) { return /^news/.test(x); }).join(); }); ck('every press is counted by its name', r === 'news_fold,news_unfold,news_all_changes,news_all_changes,news_tour', r);
   /* the choice is kept */
   await p.click('#mainMenuBtn'); await p.click('.news-head'); await p.evaluate(function () { sessionStorage.clear(); }); await p.go(); s = await p.evaluate(state); ck('folded by the player: folded at the next visit', s.on && !s.open, s);
   s = await newer(p, null); ck('and each time the menu opens', !s.open, s); s = await newer(p, 'newer-2'); ck('until a newer entry exists', s.open, s);
@@ -87,9 +83,9 @@ var ALL = 'free,accidents,walkthroughs';
   await p.evaluate(function () { document.getElementById('missionClose').click(); RD.News.ITEMS.splice(0); document.getElementById('mainMenuBtn').click(); }); s = await p.evaluate(state); ck('nothing to announce: no section', !s.on, s);
   await p.context().close();
 
-  /* EVERYTHING IN SIGHT, with the most there can be: two entries, the classic link, a Continue button */
+  /* EVERYTHING IN SIGHT, with the most there can be: two entries, a Continue button */
   for (var z of [[1863, 998], [1366, 768], [1366, 650], [390, 844], [390, 664]]) {
-    p = await open({ w: z[0], h: z[1], old: true, url: OLD }); var at = z.join('x') + ': '; r = await p.evaluate(fits); ck(at + 'open, the whole list is in sight', r === ALL, r);
+    p = await open({ w: z[0], h: z[1], old: true }); var at = z.join('x') + ': '; r = await p.evaluate(fits); ck(at + 'open, the whole list is in sight', r === ALL, r);
     await p.click('#missionClose'); await p.waitForTimeout(1500); await p.evaluate(function () { document.getElementById('mainMenuBtn').click(); }); r = [await p.isVisible('[data-mcontinue]'), await p.evaluate(state), await p.evaluate(fits)]; ck(at + 'and with a Continue button', r[0] && r[1].open && r[2] === ALL, r);
     if (z[0] < 500) { r = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.news-head, .news-a'), function (e) { var q = e.getBoundingClientRect(); return q.height && q.height < 43.5; }).length; }); ck(at + 'every press is 44 px high', r === 0, r); ck(at + 'no tour button, the tour is not on a phone', !await p.isVisible('[data-news="tour"]')); }
     if (z[1] === 768 || z[1] === 844) { await p.addStyleTag({ content: '.news-item { padding-bottom: 60px; }' }); r = await p.evaluate(fits); ck(at + 'INJECTED longer entries: the check goes red', r !== ALL, r); }
@@ -113,7 +109,7 @@ var ALL = 'free,accidents,walkthroughs';
         var r = e.getBoundingClientRect(); return [0.1, 0.5, 0.9].every(function (f) { var y = r.top + r.height * f; return y > 0 && y < innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, y)); }) ? 'ok' : 'CUT ' + q; }, q)); } return out.join(); };
   var OK5 = 'ok,ok,ok,ok,ok';
   for (var e of [b, wk]) for (z of [[844, 390], [844, 340], [667, 375]]) {
-    p = await open({ w: z[0], h: z[1], old: true, url: OLD, br: e, touch: true }); at = (e === wk ? 'WebKit ' : 'Chromium ') + z.join('x') + ': '; s = await p.evaluate(state); r = await p.evaluate(function () { return localStorage.getItem('rd_news'); });
+    p = await open({ w: z[0], h: z[1], old: true, br: e, touch: true }); at = (e === wk ? 'WebKit ' : 'Chromium ') + z.join('x') + ': '; s = await p.evaluate(state); r = await p.evaluate(function () { return localStorage.getItem('rd_news'); });
     ck(at + 'starts folded, and that is not kept as a choice', s.on && !s.open && r === null, [s, r]);
     await p.evaluate(function () { document.getElementById('missionClose').click(); }); await p.waitForTimeout(1500); await p.evaluate(function () { document.getElementById('mainMenuBtn').click(); });
     r = await reach(p); ck(at + 'with Continue, every row can be reached', r === OK5, r); await p.evaluate(function () { document.querySelector('.news-head').click(); }); r = [await p.evaluate(state), await reach(p)]; ck(at + 'and with the announcements open', r[0].open && r[1] === OK5, r);
@@ -124,7 +120,7 @@ var ALL = 'free,accidents,walkthroughs';
   await wk.close();
   /* INJECTED: the public page with an unreleased entry on top */
   p = await open({ old: true }); r = await p.evaluate(function () { document.getElementById('missionClose').click(); RD.News.ITEMS.unshift({ id: 'z', version: '1.12', stage: 'preview', title: 'SECRET', text: 'A.' }); document.getElementById('mainMenuBtn').click(); return document.getElementById('mpNews').textContent; }); ck('an unreleased entry is not on the public page', !/SECRET/.test(r) && /New board/.test(r));
-  ck('no address: no classic link and no sentence about it', !/classic|carry over/.test(r));
+  ck('no word about another board', !/classic|carry over/.test(r));
   r = await p.evaluate(function () { document.getElementById('missionClose').click(); RD.News.ITEMS[0].stage = 'public'; document.getElementById('mainMenuBtn').click(); return document.getElementById('mpNews').textContent; }); ck('INJECTED, the same entry called public: it shows, so the check can see it', /SECRET/.test(r));
   ck('no page errors', !errs.length, errs); await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('FAIL  threw: ' + e.stack); process.exit(1); });

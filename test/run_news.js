@@ -26,7 +26,6 @@ function wrong(list) {   // everything wrong with a list of entries, in words
     (it.links || []).forEach(function (l) {
       if (!l.label) no('a link without a label');
       if (!N.TARGETS[l.to] && !(/^[\w./-]+\.html$/.test(l.to || '') && fs.existsSync(path.join(ROOT, l.to)))) no('link to ' + l.to);
-      if (l.to === 'classic' && !(/no updates/.test(l.note) && /saved plants do not carry over/.test(l.note))) no('the classic link must say what the older version lacks');
     });
   });
   return bad;
@@ -36,7 +35,7 @@ ck('every entry is whole (' + N.ITEMS.length + ')', !wrong(N.ITEMS).length, wron
 /* INJECTED */
 var good = { id: 'x', version: '1.12', stage: 'public', title: 'T', text: 'A fact.', links: [] };
 [['id', { id: '' }], ['version', { version: 'soon' }], ['title', { title: '' }], ['text', { text: '' }], ['text', { text: 'One. Two. Three.' }], ['text', { text: 'Now even better!' }], ['stage', { stage: undefined }], ['newer than this build', { version: '99.0' }],
-  ['flag', { flag: 'no_such' }], ['link to', { links: [{ label: 'a', to: 'nowhere.html' }] }], ['label', { links: [{ to: 'tour' }] }], ['more than two', { links: [1, 2, 3].map(function () { return { label: 'a', to: 'tour' }; }) }], ['older version lacks', { links: [{ label: 'a', to: 'classic' }] }]
+  ['flag', { flag: 'no_such' }], ['link to', { links: [{ label: 'a', to: 'nowhere.html' }] }], ['label', { links: [{ to: 'tour' }] }], ['more than two', { links: [1, 2, 3].map(function () { return { label: 'a', to: 'tour' }; }) }], ['link to classic', { links: [{ label: 'a', to: 'classic' }] }]
 ].forEach(function (b) { var w = wrong([Object.assign({}, good, b[1])]); ck('INJECTED ' + b[0] + ' ' + JSON.stringify(b[1]).slice(0, 60) + ': refused', w.length && w.join().indexOf(b[0]) >= 0, w.join()); });
 ck('INJECTED: the whole entry the others are made from is accepted', !wrong([good]).length, wrong([good]).join());
 ck('INJECTED: two entries with one id are refused', /twice/.test(wrong([good, good]).join()));
@@ -51,7 +50,7 @@ var mix = [Object.assign({}, good, { id: 'prev', stage: 'preview' }), Object.ass
 var publicOk = function (News) { return shown(News, 'public', mix, '1.12.0') === 'x'; };
 ck('the public site shows the released entry and none of the five that are not', publicOk(N), shown(N, 'public', mix, '1.12.0'));
 ck('a test build shows them, two at most, never one that is off', shown(N, 'preview', mix, '1.12.0') === 'prev,typo' && shown(N, 'preview', mix.slice(2), '1.12.0') === 'gated,future', shown(N, 'preview', mix.slice(2), '1.12.0'));
-ck('the 1.12 entries are hidden on a public 1.11.2 and shown on a public 1.12.0', shown(N, 'public', null, 'Alpha 1.11.2') === '' && shown(N, 'public', null, '1.12.0') === 'board-1.12,short-walkthroughs-1.12');
+ck('the 1.12 entries are hidden on a public 1.11.2 and shown on a public 1.12.0', shown(N, 'public', null, 'Alpha 1.11.2') === '' && shown(N, 'public', null, '1.12.0') === 'short-walkthroughs-1.12,phone-1.12');
 [["it.stage !== 'public'", 'false', 'the stage'], ["if (pub && newer(", 'if (false && newer(', 'the version'], ["!it.flag ||", 'true ||', 'the flag']].forEach(function (b) {
   var src = read('site/news.js'), keep = RD.News; if (src.indexOf(b[0]) < 0) { ck('INJECTED ' + b[2] + ' is in the file', false); return; }
   (0, eval)(src.replace(b[0], b[1])); var ok = publicOk(RD.News); RD.News = keep; ck('INJECTED, ' + b[2] + ' ignored: the public check goes red', !ok);
@@ -59,14 +58,12 @@ ck('the 1.12 entries are hidden on a public 1.11.2 and shown on a public 1.12.0'
 
 /* LINKS */
 var one = N.ITEMS[0], to = function () { return N.links(one).map(function (l) { return l.to; }).join(); };
-ck('the board entry offers the tour and the classic board', one.links.map(function (l) { return l.to; }).join() === 'tour,classic');
-RD.BoardChoice = { url: '' }; ck('no address: the classic link is not drawn', to() === 'tour', to());
-RD.BoardChoice = { url: 'https://classic.example.com/' }; ck('with an address it is, and it is the address of the link in Settings', to() === 'tour,classic' && N.address('classic') === RD.BoardChoice.url && /old = RD\.BoardChoice && RD\.BoardChoice\.url/.test(read('ui/app.js')), to());
+ck('the first entry offers the tour, and no entry speaks of another board (owner, 2026-12-26: the new board waits for 1.13)', to() === 'tour' && !/classic|new board/i.test(JSON.stringify(N.ITEMS)), to());
 G.RD_OFFLINE = true; ck('the offline single file leaves out what needs the site', to() === 'tour' && !N.links({ links: [{ label: 'a', to: 'physics.html' }] }).length, to()); delete G.RD_OFFLINE;
 var html = require(path.join(ROOT, 'tools', 'make_portable.js')).build().html;
 ck('the offline single file says that it is one, before the entries', html.indexOf('window.RD_OFFLINE = true') > 0 && html.indexOf('window.RD_OFFLINE = true') < html.indexOf('/* ===== ../site/news.js ===== */'));
 
 /* COUNTED */
 var app = read('ui/app.js'), names = read('worker/src/controls.js'), sent = (app.match(/'news_(?!item)[a-z_]+'/g) || []).map(function (s) { return s.slice(1, -1); });
-ck('every press has a plain name on the usage page (' + sent.length + ')', sent.length === 6 && sent.every(function (s) { return new RegExp('\\b' + s + ": 'Announcements: ").test(names); }), sent.join());
+ck('every press has a plain name on the usage page (' + sent.length + ')', sent.length === 5 && sent.every(function (s) { return new RegExp('\\b' + s + ": 'Announcements: ").test(names); }), sent.join());
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
