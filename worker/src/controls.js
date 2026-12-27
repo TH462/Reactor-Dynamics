@@ -26,7 +26,7 @@ const CONTROLS = {
   stop_scenario: 'End a scenario', trip_rod_mg: 'Cut rod drive power (ROD MG)', reset_rod_mg: 'Restore rod drive power (ROD MG)', stop_checklist: 'Close a walkthrough',
   remove_start_tag: 'Remove a tag', set_prt_spray: 'Relief tank spray', set_primary_auto_fill: 'Primary auto-fill', set_attention_stops: 'Fast-forward dropout setting',
   rewind_to_step: 'Walkthrough: back to a step', set_instrument_failure: 'Fail an instrument', clear_instrument_failure: 'Repair an instrument',
-  open_classic_board: 'Settings: use the classic board', news_classic_board: 'Announcements: use the classic board', news_fold: 'Announcements: fold', news_unfold: 'Announcements: unfold',
+  news_fold: 'Announcements: fold', news_unfold: 'Announcements: unfold',
   news_all_changes: 'Announcements: all changes', news_tour: 'Announcements: quick tour', news_link: 'Announcements: a page of the site',
 };
 /* Save, load and Continue (the `save_use` event's one word). */

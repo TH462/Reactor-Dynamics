@@ -203,6 +203,7 @@
   /* A refusal's sentence is the plant's, written in US units like the board's own text; in SI its figures follow the toggle
    * (#840 F8). `psi` is absolute, as on the board; every `°F` in a refusal is a temperature, not a difference. */
   function unitText(text) {
+    if (text && RD.BoardWords) text = RD.BoardWords.say(text);   // a refusal names the board drawn
     if (ui.units !== 'SI' || !text) return text;
     return String(text).replace(/(-?\d[\d,]*(?:\.\d+)?) (psig|psia?|°F\/hr|°F|gpm)(?![A-Za-z/])/g, function (m, n, u) {
       var v = +n.replace(/,/g, '');
@@ -4019,7 +4020,7 @@
      * window, so the hint is worth most before the player has arranged anything. */
     '<li><b>F11</b> goes fullscreen — the plant diagram gets the extra room, and it plays better that way.</li>' +
     '<li><b>Play</b> starts the clock (the ▶ button flashes whenever the plant is stopped).</li>' +
-    '<li><b>Tabs</b> of the control panel hold the controls. Click a tab, press its first letter, or click a part of the plant diagram.</li>' +
+    '<li class="nb-only"><b>Tabs</b> of the control panel hold the controls. Click a tab, press its first letter, or click a part of the plant diagram.</li>' +
     '<li><b>System Scanner</b>: hover anything for what it is.</li>' +
     '<li><b>Walkthroughs</b> — guided procedures, one step at a time, that check themselves off the instruments (the bar above opens them).</li>' +
     '<li><b>Manual</b> — full operator reference and written procedures.</li>' +
@@ -4034,8 +4035,10 @@
     '<div class="instr-idle">' +
     '<p class="instr-idle-lead">Free play: you operate the plant. After a trip or a failure this panel explains what happened.</p>' +
     '<ol class="instr-idle-list">' +
-    '<li><b>Tap a tab</b> at the bottom, or a part of the plant diagram, to open its controls and readings. Tap it again to close them.</li>' +
-    '<li><b>Numbers</b>: tap the box, type the new number and press <b>Enter</b>.</li>' +
+    '<li class="nb-only"><b>Tap a tab</b> at the bottom, or a part of the plant diagram, to open its controls and readings. Tap it again to close them.</li>' +
+    '<li class="nb-only"><b>Numbers</b>: tap the box, type the new number and press <b>Enter</b>.</li>' +
+    '<li class="ob-only"><b>Tap a machine</b> or a card on the diagram to open its controls and readings. Tap it again to close them.</li>' +
+    '<li class="ob-only"><b>Numbers</b>: tap the box, type the new number and press <b>Set</b>.</li>' +
     '<li><b>Speed</b> is the key beside the menu. The line under the clock tells you when the plant slows the clock down.</li>' +
     '<li><b>Menu</b> (☰) has the Manual, Help, and the Main Menu with walkthroughs, starting conditions and reset.</li>' +
     '</ol>' +
@@ -13296,11 +13299,6 @@
     $('settingsOverlay').addEventListener('click', function (e) {
       if (e.target === $('settingsOverlay')) closeModal('settingsOverlay');
     });
-    var old = RD.BoardChoice && RD.BoardChoice.url;   // the frozen older version (ui/board_choice.js)
-    if (old && $('classicRow')) {
-      $('classicLink').href = old; $('classicRow').hidden = false;
-      $('classicLink').addEventListener('click', function () { TEL.command({ action: 'open_classic_board' }); });
-    }
     initFeaturePanel();          // Features — development toggles (#241)
     // Help + quick tour. (The paused veil used to offer the tour too; it was removed
     // 2026-08-11 and Help is now the only route to it.)
@@ -15835,7 +15833,12 @@
       '<p style="margin:0">If this message comes back, please write to <a style="color:inherit" href="mailto:reactordynamics@gmail.com?subject=Reactor%20Dynamics%20does%20not%20load">reactordynamics@gmail.com</a> and say which browser you use.</p></div>';
     document.body.appendChild(d); var b = d.querySelector('button'); b.addEventListener('click', function () { window.location.reload(); }); b.focus();
   }
-  function start() { if (boardMissing()) sayBoardMissing(); else init(); }
+  /* the texts of this file that name controls, in the names of the board drawn (ui/board_words.js); the authored tables turn themselves */
+  function boardNames() {
+    var W = RD.BoardWords; if (!W || !(RD.BoardChoice && RD.BoardChoice.classic)) return;
+    W.turn(); W.names(CKL_PAIR_NAMES); Object.keys(PRED_DISPLAY).forEach(function (k) { W.names(PRED_DISPLAY[k]); });
+  }
+  function start() { boardNames(); if (boardMissing()) sayBoardMissing(); else init(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
   else start();
 })();

@@ -1250,7 +1250,8 @@ html[data-channel="dev"] .logo-test {
 .perf-verdict.bad  { border-color: var(--caution); color: var(--text); }
 .perf-rows .set-row .k { text-transform: none; letter-spacing: 0; cursor: help; }
 
-.set-classic a { color: #6fd3e8; } .set-classic .set-note { display: block; margin-top: 3px; font-size: 12px; line-height: 1.4; }
+/* Help says what the board drawn has: ui/board_choice.js puts board-old or board-new on <html> */
+html.board-old .nb-only, html.board-new .ob-only { display: none !important; }
 .set-about-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .help-sec { margin-bottom: 14px; }
 .help-sec h4 { margin: 0 0 4px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); }
