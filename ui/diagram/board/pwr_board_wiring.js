@@ -320,7 +320,8 @@
     charging_flow: 3, letdown_flow: 3,
     hpi_flow: 2, accumulator_flow: 2, primary_leak_flow: 2,
     mwe_output: 2, turbine_rpm: 2, governor_valve: 2, steam_dump_valve: 2, adv_valve: 2,
-    boron_analyzer: 6, startup_rate: 3, porv_tailpipe_temp: 5, condenser_vacuum: 4
+    boron_analyzer: 6, startup_rate: 3, porv_tailpipe_temp: 5, condenser_vacuum: 4,
+    otdt_margin: 2, opdt_margin: 2
   };
   // A damped indicator must never hide a real transient. Past this many sigma of change in
   // one step the filter is bypassed, so a scram, a trip or a break reads instantly — which
@@ -332,24 +333,35 @@
    * noise of its own (subcooling, derived) has nothing to judge the gap by and keeps the fixed time constant, and so does SG level: its
    * wobble is the boiling, not the sensor, and the adaptive filter followed it (MEASURED at full power: 0.31 % rms against 0.28). */
   var DAMP_STEADY = 2.5, DAMP_GAP_TAU = 1, DAMP_GAP_SIGMA = 0.6, DAMP_GAP_NOISE = 2.75, DAMP_GAP_GAIN = 4;
-  function _dampTau(k, gap, b) {
+  /* AND THE FIGURE STANDS STILL (owner, 2026-12-26: "A lot of the vital gauges had a lot of noise in the readings. Check the filters.").
+   * Smoothing alone leaves a last digit that turns 2 to 5 times a second whenever the reading sits between two of them, and at 60x a
+   * broadcast is 6 s of plant, longer than any time constant here, so the filter passed the noise nearly whole. Two parts:
+   *   DAMP_MOST   a broadcast counts as at most this much time for the filter (or the wall time it covers, if that is longer);
+   *   HOLD_S      what is DRAWN is renewed at most once in 2 s of wall time, for all readings at the same moment, unless a reading is really
+   *               moving: the gap average is past its threshold (z > 1), or the smoothed value has left the drawn one by HOLD_SIGMA of the noise. */
+  var DAMP_MOST = 0.5, HOLD_S = 2, HOLD_SIGMA = 1.5;
+  function _dampZ(k, gap, b) {
     var n = ((_CFG.instruments || {})[k] || {}).noise;
-    if (!(n > 0) || k === 'sg_level') return DISPLAY_DAMP[k];
+    return n > 0 && k !== 'sg_level' ? gap / (n * Math.max(DAMP_GAP_SIGMA, DAMP_GAP_NOISE * Math.sqrt(b / (2 - b)))) : null;
+  }
+  function _dampTau(k, gap, b) {
+    var z = _dampZ(k, gap, b);
+    if (z == null) return DISPLAY_DAMP[k];
     /* b is the gap average's own weight for this step. Above 1x a step is 0.5 s or more, the average holds only a few samples and still
      * carries noise in proportion to sqrt(b/(2-b)), so the threshold grows with it (critic round 1: a fixed one read noise as movement,
      * and pressure jumped twice as far per update at 5x and 10x as under the fixed filter). */
-    var z = gap / (n * Math.max(DAMP_GAP_SIGMA, DAMP_GAP_NOISE * Math.sqrt(b / (2 - b))));
     return DISPLAY_DAMP[k] * DAMP_STEADY / (1 + DAMP_GAP_GAIN * z * z);
   }
   function _dampSigma(id) {
     var spec = (_CFG.instruments || {})[id];
     if (!spec) return 0;
     if (spec.noise > 0) return spec.noise;
+    if (spec.noise_failure > 0) return spec.noise_failure;   // a derived reading: the noise of what it is worked out from
     // Derived/noise-free indications still need a step threshold; use a slice of range.
     var r = spec.range;
     return (r && isFinite(r[1] - r[0])) ? (r[1] - r[0]) * 0.002 : 0;
   }
-  function _dampNew() { return { t: null, vals: {}, gap: {}, snap: null, out: null }; }   // one shape for the live filter and readoutDeps' probe
+  function _dampNew() { return { t: null, vals: {}, gap: {}, held: {}, wait: 0, snap: null, out: null }; }   // one shape for the live filter and readoutDeps' probe
   var _damp = _dampNew();
   /* tile id -> its reading function, perturbed by readoutDeps like a VALUES formatter. Declared up here because
    * tile() is first called while the VALUES table builds, long before its own definition site runs. */
@@ -364,22 +376,27 @@
     var dt = (!reseed && t != null && _damp.t != null) ? (t - _damp.t) : 0;
     var out = {}, k;
     for (k in raw) out[k] = raw[k];
+    var acc = s && s.metadata && s.metadata.time_acceleration > 1 ? s.metadata.time_acceleration : 1, dw = dt / acc;
+    var de = Math.min(dt, Math.max(DAMP_MOST, dw)), due = (_damp.wait += dw) >= HOLD_S - 1e-9;
+    if (due || reseed) _damp.wait = 0;
     for (k in DISPLAY_DAMP) {
       var v = raw[k];
-      if (v == null || typeof v !== 'number' || !isFinite(v)) { delete _damp.vals[k]; delete _damp.gap[k]; continue; }
+      if (v == null || typeof v !== 'number' || !isFinite(v)) { delete _damp.vals[k]; delete _damp.gap[k]; delete _damp.held[k]; continue; }
       var prev = _damp.vals[k];
-      if (reseed || prev == null) { _damp.vals[k] = v; _damp.gap[k] = 0; out[k] = v; continue; }
+      if (reseed || prev == null) { _damp.vals[k] = _damp.held[k] = v; _damp.gap[k] = 0; out[k] = v; continue; }
       var sig = _dampSigma(k);
-      if (sig > 0 && Math.abs(v - prev) > DAMP_STEP_SIGMA * sig) { _damp.vals[k] = v; _damp.gap[k] = 0; out[k] = v; continue; }
+      if (sig > 0 && Math.abs(v - prev) > DAMP_STEP_SIGMA * sig) { _damp.vals[k] = _damp.held[k] = v; _damp.gap[k] = 0; out[k] = v; continue; }
       if (dt > 0) {
-        // dt is SIM time, so under time acceleration a = dt/(tau+dt) → 1 and the indicator
-        // settles the way a real one does when you look away for a minute.
-        var b = dt / (DAMP_GAP_TAU + dt), g = _damp.gap[k] || 0; g += (v - prev - g) * b; _damp.gap[k] = g;
-        prev += (v - prev) * (dt / (_dampTau(k, g, b) + dt));
+        // dt is SIM time, `de` what the filter takes of it (DAMP_MOST). The gap average makes up for the rest: a real change grows it at once.
+        var b = de / (DAMP_GAP_TAU + de), g = _damp.gap[k] || 0; g += (v - prev - g) * b; _damp.gap[k] = g;
+        prev += (v - prev) * (de / (_dampTau(k, g, b) + de));
         _damp.vals[k] = prev;
+        if (due || Math.abs(_dampZ(k, g, b)) > 1 || Math.abs(prev - _damp.held[k]) > HOLD_SIGMA * sig) _damp.held[k] = prev;
       }
-      out[k] = prev;
+      out[k] = _damp.held[k];
     }
+    /* ΔREF is Coolant temp less its program: worked out from the SAME drawn Coolant temp, so the two always agree */
+    if (typeof raw.tavg_tref_dev === 'number' && isFinite(raw.tavg_tref_dev) && typeof raw.tavg === 'number' && isFinite(out.tavg)) out.tavg_tref_dev = raw.tavg_tref_dev + (out.tavg - raw.tavg);
     if (t != null) _damp.t = t;
     _damp.snap = s; _damp.out = out;
     return out;
@@ -6667,6 +6684,7 @@
      * (`raw` = before the declared exclusions). */
     readoutAlarms: function (s) { return readoutAlarms(s); },
     dampedInstruments: function (s) { return IN(s); },   // what the board draws; ui/app.js shows it on the Indications tab and the chart's number rows
+    readingNoise: function (id) { return _dampSigma(id); },   // how far the noise of a reading goes (one sigma): the gauges' trend leaves it out
     readoutDeps: function (inst, s, raw) { return readoutDeps(inst, s, raw); },
     alarmReadoutExclude: function () { return ALARM_READOUT_EXCLUDE; },
     valueCue: function (item, s) {

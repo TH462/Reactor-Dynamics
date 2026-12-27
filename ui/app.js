@@ -4955,7 +4955,7 @@
     }
     var dl = dir('l', lvl), di = dir('i', inv);
     var showInv = truthShown() && inv != null;
-    return 'Pressurizer level ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
+    return 'Pressurizer level ' + Math.round(+drawnInstruments(s).pzr_level) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
       (showInv ? 'RCS inventory ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
         // the strip chart traces a no-instrument series as truth in BOTH modes (sideOf), and this
         // walkthrough plots RCS INVENTORY there, so point at it rather than call it unavailable
@@ -5041,8 +5041,9 @@
         if (dw !== 'steady' && pegS) { try { var f0 = ser.fmt ? ser.fmt(baseAt(k)) : baseAt(k).toFixed(1), f1 = ser.fmt ? ser.fmt(vals[k]) : vals[k].toFixed(1); if (f0 === f1) dw = 'steady'; } catch (e) {} }
         cklSerHist.dir[k] = dw;
       }
-      var txt;
-      try { txt = ser.fmt ? ser.fmt(vals[k]) : vals[k].toFixed(1); } catch (e) { txt = vals[k].toFixed(1); }
+      var txt, fig = vals[k];   // the direction is the instrument's own; the figure is the one the board draws
+      if (s.instruments && ser.get && ser.get(s.instruments) === fig) { var dv = ser.get(drawnInstruments(s)); if (typeof dv === 'number' && isFinite(dv)) fig = dv; }
+      try { txt = ser.fmt ? ser.fmt(fig) : fig.toFixed(1); } catch (e) { txt = fig.toFixed(1); }
       return (CKL_PAIR_NAMES[ser.id] || ser.label) + ' ' + txt + (cklSerHist.dir[k] ? ' ' + cklSerHist.dir[k] : '');
     }).join('  |  ');
   }
@@ -5587,9 +5588,15 @@
     if (!a) return null;
     var rung = cklRungFor(a.st, a.ck);
     if (!rung) return 1;
-    if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) return (s.metadata && s.metadata.time_acceleration) || 1;   // the clock never changes under a held rod button, not even when the step is done
-    if (a.ck.acc_met || a.ck.awaiting_ack) return 1;      // the wait is over — hand it back
-    if (rung.speed > 1 && cklActionPending(a)) return 1;  // the action first, then the wait (S-1)
+    var met = !!(a.ck.acc_met || a.ck.awaiting_ack), press = rung.speed > 1 && cklActionPending(a);
+    /* the clock never changes under a held rod button, not even when the step is done, but for one case: at 1× it goes up to SLOW_MOST, after its warning, while SLOW is lit and the row waits. */
+    /* MEASURED 2026-12-26 (owner: "stuck trying to do it in real time"): Startup Part 3 step 4 opens with ΔREF 6 °F low, WITHDRAW held at once kept the clock at 1×, and 2 minutes later it was still held */
+    if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) {
+      var at = (s.metadata && s.metadata.time_acceleration) || 1;
+      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
+    }
+    if (met) return 1;                                    // the wait is over — hand it back
+    if (press) return 1;                                  // the action first, then the wait (S-1)
     /* `moving_speed` (startup 7 and 8, hold power 2-5) — the rung while the control bank is moving NOW, not merely
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
@@ -5601,6 +5608,19 @@
     var lad = speedLadder(), top = 1;                     // WARP is refused: the best PLAY rung
     for (var i = 0; i < lad.length; i++) if (!lad[i].warp) top = lad[i].speed;
     return top;
+  }
+  /* THE WAY BACK UP, ONE PRESS, AT THE WORKSTEP (owner, 2026-12-26: "it dropped me out of time warp and if I didn't notice would have been annoying"). The speed the card offers when the row on screen is a
+   * wait and the clock runs slower than that wait is meant to: after an alarm took it down (never put back by itself), with Auto warp off, after a pause. 0: nothing to offer. Not while the walkthrough is
+   * about to raise it, the player chose this speed or "Stay at 1×", a message waits to be put right, or the reactor has tripped. Never above a speed the player pressed on this step. */
+  var cklHand = null;   // { v, step }: the speed the player pressed last, while the clock still stands there
+  function cklOffer(s) {
+    var a = cklActiveStep(s), st = a && a.st, ck = a && a.ck, cur = (s && s.metadata && s.metadata.time_acceleration) || 1;
+    if (!a || !RD.CklShort.is(st) || ck.acc_met || ck.awaiting_ack || warpAsk || warpStay || !service.running || cklRodsMoving(s)) return 0;
+    if ((s.true_state && s.true_state.speed_hold) || (s.rps_state && s.rps_state.scrammed) || (ck.watch_notice && ck.watch_notice.state === 'broken')) return 0;
+    var to = cklStepSpeed(s, a);
+    if (cklHand && cklHand.step === cklNoteStepKey(s) && cklHand.v === cur) return 0;
+    if (cklAuto.top > 1 && cklAuto.topStep === cklNoteStepKey(s)) to = Math.min(to, cklAuto.top);
+    return to > cur ? to : 0;
   }
   /* THE KEY — what "auto has already had its act" is scoped to. Named because TWO places need the
    * same string: this driver, and the speed-button handler that records an override against it.
@@ -5770,6 +5790,18 @@
      * The rod rung is a key of its own, so auto drops a clock the player had set; when the bank stops the key is the player's
      * again and this returned, leaving it at 5x for the rest of the step. `back` is the speed from before the bank moved. */
     var moved = +a.st.moving_speed > 0 && cklRodsMoving(s);
+    /* the same for the drop to 10× when a rule asks for the rods (InstructorLayer._lookNow): the reading back in its range, a player's own speed is put back too. */
+    var why = s.metadata && s.metadata.speed_snap && s.metadata.speed_snap.reason;
+    if (why === 'look' || why === 'slow_rods') cklAuto.look = cklAuto.was || 0;
+    else if (cur !== cklAuto.was) cklAuto.look = 0;   // moved since: that stands
+    cklAuto.was = cur;
+    if (cklHand && cklHand.v !== cur) cklHand = null;
+    if (cklAuto.look > cur && cklAuto.over === key && want > cur && !cklRodsMoving(s)) {
+      var up = Math.min(cklAuto.look, want); cklAuto.look = 0; cklAuto.was = up;
+      try { service.handleCommand({ action: 'set_speed', value: up }); } catch (e) { return; }
+      if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
+      return;
+    }
     if (cklAuto.over === key) {              // the player took this step's clock; it is theirs
       if (cklAuto.back && !moved) {
         var back = cklAuto.back, ours = cur === cklAuto.set;   // moved it again since? then that stands
@@ -5820,7 +5852,10 @@
     try { service.handleCommand({ action: 'set_speed', value: want }); }
     catch (e) { return; }                                 // a refusal is not a crash (#505/#506)
     if (want > cur) autoSpeedNote = { rate: want, step: cklNoteStepKey(s) };   // announce it in #warpInfo (#818)
-    else if (a.ck && (a.ck.acc_met || a.ck.awaiting_ack)) autoSpeedNote = { rate: want, step: cklNoteStepKey(s), done: true };   // ...and the hand-back on a met step (#825 S-10)
+    else if (a.ck && (a.ck.acc_met || a.ck.awaiting_ack)) {
+      autoSpeedNote = { rate: want, step: cklNoteStepKey(s), done: true };   // ...and the hand-back on a met step (#825 S-10)
+      if (warpNote && (warpNote.reason === 'look' || warpNote.reason === 'slow_rods')) warpNote = null;   // "Slowed to 10×" stood over a clock at 1× and hid why
+    }
     /* ...and a DROP on a step still open (layman 2026-12-20, heatup 8c 600x -> 8d 1x; cooldown 11b 60x -> 11c 10x): the clock fell
      * with #warpInfo blank and no cause named. The next row's own rung is lower because its action needs the player. */
     else autoSpeedNote = { rate: want, step: cklNoteStepKey(s), down: true, rods: !!(moved && want === +a.st.moving_speed) };   // critic LOW-1: the moving_speed drop lands while the player holds the rod button
@@ -6602,9 +6637,10 @@
    * every wording the step can show keeps its place, so nothing below moves when it changes. */
   function cklShortHead(st, ck, over) {
     if (over) return '';
-    var K = RD.CklShort, now = ck.awaiting_ack ? '' : K.warp(st, K.nextRow(st, ck.accs), ck) || (cklFast() ? K.ONE : '');
+    var K = RD.CklShort, up = cklSnap ? cklOffer(cklSnap) : 0, now = ck.awaiting_ack || up ? '' : K.warp(st, K.nextRow(st, ck.accs), ck) || (cklFast() ? K.ONE : '');
     return '<div class="ckl-chk-h">' + (K.takes(st) ? '<span class="ckl-takes">' + mesc(K.takes(st)) + '</span>' : '') + '<span class="ckl-warps">' + K.warps(st).concat(K.ONE).map(function (w) {
-      return w === now ? '<span class="ckl-short-warp">' + mesc(w) + '</span>' : '<i aria-hidden="true" data-w="' + mesc(K.nb(w)) + '"></i>'; }).join('') + '</span></div>';
+      return w === now ? '<span class="ckl-short-warp">' + mesc(w) + '</span>' : '<i aria-hidden="true" data-w="' + mesc(K.nb(w)) + '"></i>'; }).join('') +
+      (up ? '<button type="button" class="ckl-go-warp" data-ckl-warp="' + up + '" title="' + mesc(warpNote ? warpNote.text : 'The clock runs at ' + ((cklSnap.metadata || {}).time_acceleration || 1) + '×.') + '">Go back to ' + up + '×</button>' : '') + '</span></div>';
   }
   function cklFast() { return !!(cklSnap && cklSnap.metadata && cklSnap.metadata.time_acceleration > 1); }
   /* The lines that come and go with the plant (`more_if`) are not background: they stand under the actions, over Continue, whether the fold is open or not. */
@@ -6735,6 +6771,7 @@
        * churn: `time_acceleration` moves only when the player, this walkthrough, or an attention
        * stop moves it, which is a handful of times in a whole leg. */
       (s && s.metadata && s.metadata.time_acceleration) || 1,
+      cklOffer(s),   // the button back to the time warp comes and goes with it
       cklState.view].join('|');
     if (key === cklState.key) {
       cklPairPanel(s, ck, pr);
@@ -11257,7 +11294,7 @@
       while (h > 0 && accs[h].cont) h--;
       out.ends = !!accs[h].act_first || (+accs[h].wait_speed || +a.st.wait_speed || fast) < fast;
     }
-    var u = num[3] || '', v = IL && (IL.gradedInstrument(s, e.p) || IL.isControlParam(e.p)) ? reads(e) : null;   // never a true state shown as a reading (HR1)
+    var u = num[3] || '', gi = IL && IL.gradedInstrument(s, e.p), v = gi ? drawnInstruments(s)[gi] : IL && IL.isControlParam(e.p) ? reads(e) : null;   // never a true state shown as a reading (HR1); the figure the board draws, not the instrument's own
     if (e.mean_s) return out;   // graded on an average the snapshot does not carry: the reading now is not the figure waited for
     if (typeof v !== 'number' || !isFinite(v) || pd.scale || (pd.dim && unit(pd.dim) + (pd.suffix || '') !== u)) return out;
     if (pd.dim) v = conv(v, pd.dim);
@@ -12901,7 +12938,9 @@
       /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
        * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
       cklAuto.key = null;
-      cmd({ action: 'set_speed', value: +b.getAttribute('data-speed') });
+      var hv = +b.getAttribute('data-speed'), hs = cklNoteStepKey(latest);
+      cklHand = { v: hv, step: hs }; cklAuto.look = 0; cklAuto.top = hv; cklAuto.topStep = hs;
+      cmd({ action: 'set_speed', value: hv });
     });
     $('warpStay').addEventListener('click', function () {
       if (!warpAsk || !latest) return;
@@ -13187,6 +13226,12 @@
       }
       // "← All walkthroughs" opens the list where it lives now, Main Menu -> Walkthroughs (#818);
       // the menu pauses the plant and the run stays live behind it.
+      var goUp = e.target.closest('[data-ckl-warp]');
+      if (goUp) {   // the walkthrough goes on pacing the step from here: this press is not an override
+        var gv = +goUp.getAttribute('data-ckl-warp'), ga = latest && cklActiveStep(latest), own = !!ga && gv < cklStepSpeed(latest, ga);
+        retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest) : null; cklAuto.key = null; cklHand = null;   // back to a speed of the player's own, below the step's: still theirs
+        cmd({ action: 'set_speed', value: gv }); return;
+      }
       if (e.target.closest('[data-ckl-list]')) { openMissionSelect('walkthroughs'); return; }
       /* the leg-caution block (#653 defect 1). Latching a BOOLEAN — not toggling a null — is the
        * point: once the player has said open or shut, the underway default stops deciding for

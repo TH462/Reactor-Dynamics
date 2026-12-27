@@ -266,8 +266,8 @@
     var k = ck.procedure_id + ck.step_index; if (step0.k === k) return step0.st; var P = RD.MANUAL_PROCEDURES || {}, pr = null; [ck.profile_key, 'pwr2'].forEach(function (q) { pr = pr || (P[q] || []).filter(function (x) { return x.id === ck.procedure_id; })[0]; });
     step0 = { k: k, st: pr && pr.steps[ck.step_index] || null }; return step0.st;
   }
-  function asked(id, s, f) {
-    var ck = (s.instructor || {}).checklist, st = ck && !ck.complete ? stepNow(ck) : null, I = s.instruments || {}, o = null; if (!st) return null;
+  function asked(id, s, f, drawn) {
+    var ck = (s.instructor || {}).checklist, st = ck && !ck.complete ? stepNow(ck) : null, I = drawn || s.instruments || {}, o = null; if (!st) return null;
     var here = function (p) { var a = ASKS[p]; return a && a[0] === id && (!a[1] || fin(I.tref)) ? a : null; }, set = function (p, lo, hi, keep, n) { var q = here(p)[1] ? I.tref : 0; o = { lo: lo == null || lo <= -900 ? null : f.f(lo + q), hi: hi == null || hi >= 900 ? null : f.f(hi + q), keep: keep, id: ck.procedure_id + ck.step_index + (keep ? 'k' : 'a' + n) }; if (o.lo == null && o.hi == null) o = null; };
     (st.do || []).some(function (d) { if (d.out && here(d.out.p)) { set(d.out.p, d.out.lo, d.out.hi, true); return true; } });
     if (!o) (st.accs || (st.acc ? [st.acc] : [])).some(function (a, i) { if ((ck.row_now || [])[i] || !here(a.p) || !fin(a.v)) return false; var t = a.tol || 0; if (a.op === '~') set(a.p, a.v - t, a.v + t, false, i); else if (/^>/.test(a.op)) set(a.p, a.v, null, false, i); else if (/^</.test(a.op)) set(a.p, null, a.v, false, i); return !!o; });
@@ -286,8 +286,8 @@
   function wide(e, size) { if (!e.textContent) return 0; var k = size + e.textContent.replace(/\d/g, '0'); if (!WIDE[k]) { var w = 0; try { w = e.getComputedTextLength(); } catch (x) { w = 0; } if (!w) return e.textContent.length * size * 0.58; WIDE[k] = w; } return WIDE[k]; }
   /* Places in the gauge's own px; it is scaled to its tile. stack: the arc over the trend, in a large window. side: the arc beside the trend, in a small one, where a trend under the arc would be 16 px high. phone: figure, bands and bar */
   var SIZE = {
-    stack: { w: 138, h: 149, p: 8, name: [13, 18], num: [26, 66], unit: [12, 79.5], ends: 91, row: 102, arc: [88, 57, 12], trend: [106, 143], r: 8 },
-    side: { w: 127, h: 92, p: 5, name: [12, 13.5], num: [18, 51], unit: [12, 64], ends: 76, row: 88, arc: [56, 33, 8], trend: [21, 75], r: 7 },
+    stack: { w: 138, h: 149, p: 8, name: [13, 18], num: [26, 66], unit: [12, 79.5], ends: 87.5, row: 103, arc: [88, 57, 12], trend: [107.5, 143], r: 8 },
+    side: { w: 127, h: 92, p: 5, name: [12, 13.5], num: [18, 51], unit: [12, 64], ends: 76, row: 88, arc: [57, 34, 8], trend: [33, 75], r: 7 },
     phone: { w: 62, h: 80, p: 4, name: [10, 13], num: [15, 29], unit: 10, sub: 10, rate: [0, 41], word: [0, 41], top: 45, low: 19, bar: [5, 9], mark: [8, 6], lim: 0, line: 1.4, r: 5 }
   };
   var STEP = 3;   // s of plant time in one part of the trend, on a fixed grid: a part once drawn keeps its shape
@@ -367,12 +367,12 @@
       S = ph ? SIZE.phone : w / h > 1.2 ? SIZE.side : SIZE.stack; var P = S.p, u = ph ? Math.min(h / S.h, w / S.w) : Math.min(h / S.h, w / (S === SIZE.stack && id === 'imrzl4b7g9m' ? 155 : S.w)), R; W = w / u; H = h / u; R = W - P;
       least = ph ? 0 : 12.05 / (u * sc); mu = ZMIN / (u * sc); small = ph ? S.sub : least; keys.bar = keys.win = null; lineT = null; course.back();
       put(svg, 'viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2)); put(box, 'rx', S.r); put(name, 'x', P); put(name, 'y', S.name[1]); put(name, 'font-size', Math.max(S.name[0], least).toFixed(2));
-      put(tag, 'transform', 'translate(' + n1(R - 10) + ' ' + (ph ? S.num[1] - 11 : S === SIZE.side ? 3 : 22) + ')' + (ph ? '' : ' scale(' + (least / 12).toFixed(2) + ')')); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', ph ? 11 : 12);
+      put(tag, 'transform', 'translate(' + n1(R - 10) + ' ' + (ph ? S.num[1] - 11 : S === SIZE.side ? 18 : 22) + ')' + (ph ? '' : ' scale(' + (least / 12).toFixed(2) + ')')); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', ph ? 11 : 12);
       if (ph) {
         var at = function (e, q, z) { put(e, 'x', n1(q[0] ? R : P)); put(e, 'y', q[1]); put(e, 'font-size', z); put(e, 'text-anchor', q[0] ? 'end' : 'start'); };
         put(num, 'x', P); put(num, 'y', S.num[1]); put(unit, 'y', S.num[1]); put(unit, 'font-size', S.unit); at(rate, S.rate, small); at(word, S.word, small); put(line, 'stroke-width', S.line); put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', n1(H - S.low - S.top)); return true;
       }
-      cx = S === SIZE.side ? P + 36 : W / 2; put(num, 'x', n1(cx)); put(num, 'y', S.num[1]); put(unit, 'x', n1(cx)); put(unit, 'y', S.unit[1]); put(unit, 'font-size', Math.max(S.unit[0], least).toFixed(2)); [rate, word].forEach(function (e, i) { put(e, 'x', n1(i ? R : P)); put(e, 'y', S.row); put(e, 'font-size', small.toFixed(2)); put(e, 'text-anchor', i ? 'end' : 'start'); });
+      cx = S === SIZE.side ? P + 37 : W / 2; put(num, 'x', n1(cx)); put(num, 'y', S.num[1]); put(unit, 'x', n1(cx)); put(unit, 'y', S.unit[1]); put(unit, 'font-size', Math.max(S.unit[0], least).toFixed(2)); [rate, word].forEach(function (e, i) { put(e, 'x', n1(i ? R : P)); put(e, 'y', S.row); put(e, 'font-size', small.toFixed(2)); put(e, 'text-anchor', i ? 'end' : 'start'); });
       return true;
     }
     /* limits taken from a program that moves drift by a step to and fro: a new value counts when it is a full step away */
@@ -399,7 +399,7 @@
     function topOf(o) { return o.log ? null : id === 'imrzl4b7g9m' ? Math.min(100, o.nh) : id === 'ims2immxl2s' ? o.nl : o.nl != null && o.nh != null ? (o.nl + o.nh) / 2 : null; }
     /* what the arc says, for the gauge and for its large view */
     function arcOn(o, Z, x, I) { return { lo: o.lo, hi: o.hi, zones: Z, top: topOf(o), value: x, color: tint, range: ask, tick: id === 'imrzl4b7g9m' && !o.log && fin(I.mwe_output) && I.mwe_output > 1 ? I.mwe_output : null }; }
-    function endsOf(o, f) { return [[o.tl != null ? o.tl : o.al, o.tl != null], [o.th != null ? o.th : o.ah, o.th != null]].map(function (q) { return q[0] == null ? null : { t: o.log ? amps(Math.pow(10, q[0]), 0) : show(q[0], f.d), c: q[1] ? '#ffab98' : '#ffdc8c' }; }); }
+    function endsOf(o, f) { return [[o.tl != null ? o.tl : o.al, o.tl != null], [o.th != null ? o.th : o.ah, o.th != null]].map(function (q) { return q[0] == null || q[0] <= o.lo || q[0] >= o.hi ? null : { t: o.log ? amps(Math.pow(10, q[0]), 0) : show(q[0], f.d), c: q[1] ? '#ffab98' : '#ffdc8c' }; }); }
     /* THE STEP'S RANGE COLORS THE READING (owner, 2026-12-26, "where they should keep plant conditions during the walkthrough"): outside it yellow, inside it green. As the figures are read: 549 is in 549 to 563. It turns at most every 3 s */
     function outside(x, f, wall) {
       if (!ask || !ask.keep || x == null) { off = 0; offAt = -9; return 0; } var k = Math.pow(10, f.d), n = Math.round(x * k), s = ask.lo != null && n < Math.round(ask.lo * k) ? -1 : ask.hi != null && n > Math.round(ask.hi * k) ? 1 : 0;
@@ -412,23 +412,25 @@
       var x0 = side ? cx + 41 : S.p; trend.draw({ box: [x0, S.trend[0], R, S.trend[1]], t: t, sec: WIN, parts: t == null || x == null ? [] : (log ? memLog : mem).last(t, WIN), F: F, value: x, zone: z ? z.c + z.q : '', zones: Z, span: o.hi - o.lo, dir: Math.sign(log ? (I.startup_rate || 0) : shownRate), range: ask, past: [askLo, askHi],
         color: num.getAttribute('fill'), fig: side ? 0 : least, show: function (v) { return log ? amps(Math.pow(10, v), 0) : show(v, f.d); }, log: log, zero: !log && f === FAM.pct, wall: wall, still: calm || opt.still });
     }
+    var slow = null;
 
     function update(p) {
       if (!p) return; var s = p.snap; if (!s) return;
-      var I = s.instruments || {}, M = s.metadata || {}, t = fin(M.sim_time) ? M.sim_time : null, si = p.unitKey === 'SI', f = famOf(id, si), v = p.value, raw = I[g.ins], fresh = size(), wall = now();
+      var I = s.instruments || {}, M = s.metadata || {}, t = fin(M.sim_time) ? M.sim_time : null, si = p.unitKey === 'SI', f = famOf(id, si), v = p.value, raw = (p.drawn || I)[g.ins], fresh = size(), wall = now();
       if (v != null && !fin(v) || !fin(raw)) v = null;
       if (epoch !== M.timeline_epoch) { mem = new Memory(); memLog = new Memory(); lim = new Limits(); limLog = new Limits(); epoch = M.timeline_epoch; lastT = null; win = view = held = null; slot = ''; shownRate = 0; rateAt = null; lineT = null; again(); }
       if (t != null && lastT != null && t < lastT) { again(t); mem.back(t); memLog.back(t); lim.back(t); limLog.back(t); win = view = held = null; lineT = null; rateAt = null; lastT = null; }   // a rewind: what came before that moment did happen
       if (keys.si !== si) { keys.si = si; again(1e12); win = view = ease = held = null; keep = {}; slot = ''; lineT = null; }   // what is remembered is in the plant's units
+      var sg = p.noise > 0 ? 4 * p.noise : 0, quiet = function (q) { return Math.abs(q - raw) <= sg ? raw : q; };   // the line keeps what the plant did between two paints, not the noise about the figure
       if (t != null && (lastT == null || t > lastT)) {
-        var inv = function (x) { return (x - f.f(0)) / (f.f(1) - f.f(0)); }; (lastT == null ? [] : p.fine || []).forEach(function (q) { if (fin(q.t) && q.t < t && (lastT == null || q.t > lastT)) mem.add(q.t, inv(q.v), inv(q.lo), inv(q.hi)); });
+        var inv = function (x) { return (x - f.f(0)) / (f.f(1) - f.f(0)); }; (lastT == null ? [] : p.fine || []).forEach(function (q) { if (fin(q.t) && q.t < t && (lastT == null || q.t > lastT)) mem.add(q.t, quiet(inv(q.v)), quiet(inv(q.lo)), quiet(inv(q.hi))); });
         if (v != null) mem.add(t, raw); if (id === 'imrzl4b7g9m' && fin(I.intermediate_range) && I.intermediate_range > 0) memLog.add(t, lg(I.intermediate_range)); lastT = t;
       }
       if (id === 'imrzl4b7g9m') { var was = startup; startup = v != null && !I.rps_scrammed && fin(I.intermediate_range) && I.intermediate_range > 0 && v < (startup ? 1.5 : 1); if (was !== startup) { again(1e12); win = view = held = null; lineT = null; slot = ''; keep = {}; } }
       var o = still(frame(id, s, opt.rows || rows(live()), p, si, startup), f), Z = zonesOf(o), log = !!o.log, x = v == null ? null : log ? lg(I.intermediate_range) : f.f(raw), id0 = function (q) { return q; }, F = log ? id0 : f.f, Mm = log ? memLog : mem, d = p.decimals != null ? p.decimals : id === 'imrzl4b7g9m' ? 1 : f.d;
       var inv0 = function (q) { return isFinite(q) ? (q - f.f(0)) / (f.f(1) - f.f(0)) : q; }, Lm = log ? limLog : lim, past = [{ from: 0, Z: Z }];
       if (t != null) { Lm.note(t, Z, log ? id0 : inv0); if (id === 'imrzl4b7g9m') (log ? lim : limLog).note(t, zonesOf(frame(id, s, opt.rows || rows(live()), p, si, !log)), id0); past = Lm.last(t, WIN, F, Z); }   // power has two scales: each keeps its own limits
-      if (!ph) { var was0 = ask && ask.id; ask = log ? null : asked(id, s, f); if ((ask && ask.id) !== was0) { askLo = new Memory(); askHi = new Memory(); } if (ask && t != null) { if (ask.lo != null) askLo.add(t, inv0(ask.lo)); if (ask.hi != null) askHi.add(t, inv0(ask.hi)); } }
+      if (!ph) { var was0 = ask && ask.id; ask = log ? null : asked(id, s, f, p.drawn); if ((ask && ask.id) !== was0) { askLo = new Memory(); askHi = new Memory(); } if (ask && t != null) { if (ask.lo != null) askLo.add(t, inv0(ask.lo)); if (ask.hi != null) askHi.add(t, inv0(ask.hi)); } }
       st = { v: x, si: si, o: o, Z: Z, log: log, f: f, past: past, lim: Lm };
       var z = held = x == null ? null : zoneAt(Z, x, held, 0.01 * (o.hi - o.lo)), c = z ? NUM[z.c] : '#8499a9', hue = z && RANK[z.c] > 1, away = ph ? 0 : outside(x, f, wall); if (!ph && z && !hue && ask && ask.keep) c = away ? NUM.alarm : NUM.best;   // an alarm or a trip has its own color, always
       tint = hue || away || ask && ask.keep ? c : '#fff';
@@ -436,11 +438,14 @@
       /* the figure and its unit: the unit gives way at once and comes back after ten seconds, so a digit that comes and goes does not throw it about */
 if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; num.setAttribute('fill', c); }
       var fig = x == null ? '—' : log ? amps(I.intermediate_range) : show(x, ph && f.d ? 1 : d);
+      /* A FIGURE IS RENEWED ONCE A SECOND AT MOST. NUREG-0700 Rev. 2, 1.4-3: "Changing alphanumeric values that the user must reliably read should not be updated more often than once per second". The first change
+       * after a quiet second is seen at once, and so is another zone; pointer, bar and line go on moving between two figures */
+      if (!slow || wall < slow.at || wall - slow.at >= 1 || slow.log !== log || slow.u !== f.u || (x == null) !== (slow.fig === '—') || slow.z !== (z && z.c + z.q)) { if (!slow || slow.fig !== fig || slow.u !== f.u) slow = { at: wall, fig: fig, u: f.u, log: log, z: z && z.c + z.q, sur: (p.drawn || I).startup_rate }; } else fig = slow.fig;
 
-      /* rate: at most every 2 s of plant time and once a second for the eye; comes at its threshold, goes at half of it */
-      if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 1 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
+      /* rate: at most every 2 s, of plant time and for the eye; comes at its threshold, goes at half of it */
+      if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 2 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
       if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
-      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d ? { d: 1 } : f, ph, S === SIZE.side, aim) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
+      var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d ? { d: 1 } : f, ph, S === SIZE.side, aim) : '', rt = x == null ? '' : log ? (fin(slow.sur) ? (slow.sur < -0.05 ? '−' : '+') + Math.abs(slow.sur).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.side ? ' %' : ' % power');   // the steps of a startup name this figure
       var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); if (!ph) {
         way = log || !z ? (course.back(), null) : course.say(t, x, [[o.al, -1, 'low'], [o.tl, -1, o.loTrip ? 'trip' : id === 'ims2immxl2s' ? 'boiling' : 'too low'], [o.ah, 1, 'high'], [o.th, 1, 'trip']].filter(function (q) { return q[0] != null && !(q[2] === 'trip' && o.off); }).map(function (q) { return { v: q[0], d: q[1], w: q[2] }; }), Math.sign(shownRate), M.time_acceleration || 1, wall);
@@ -554,7 +559,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
   var old = RD.BoardComps && RD.BoardComps['Indicator Panel'], made = {}, D = RD.PwrBoardDriver;
   if (old && !(RD.BoardChoice && RD.BoardChoice.classic)) {
     RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, { size: RD.BoardPhone && RD.BoardPhone.active() ? 'phone' : null, from: made[cfg.id] && made[cfg.id].memory() }) : old.build(cfg, env); } };
-    var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) p.snap = s; return p; };
+    var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) { p.snap = s; p.drawn = D.dampedInstruments(s); p.noise = D.readingNoise(G[item.id].ins); }   /* the figure of the whole board, not the instrument's own: this row read the instrument and turned a digit 2 to 8 times a second */ return p; };
   }
   RD.BoardGauges = { G: G, taller: TALLER, arc: arcOf, trend: trendOf, Memory: Memory, Course: Course, asked: asked, RED: RED, K_IR: K_IR, limits: limits, frame: frame, zones: zonesOf, zoneAt: zoneAt, aim: aimOf, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
 })();
