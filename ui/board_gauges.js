@@ -29,9 +29,9 @@
     ims2immon9z: { name: 'Pressurizer level', phone: 'Pressurizer', ins: 'pzr_level', dev: 'pzr_level_dev', ref: function (s) { return (s.control_state || {}).pzr_level_program_pct; }, dead: 1.5, word: 'TOO LOW', say: 'Normally shows how much water the reactor coolant system holds.' },
     ims2imn1nny: { name: 'Steam gen. level', phone: 'Steam gen.', ins: 'sg_level', dead: 1.5, say: 'Water here carries the reactor heat away.' }
   };
-  /* the gauges in the control panel (ui/board_ctl.js): the same drawing, limits and colours */
-  G.pp_dref = { name: 'ΔREF', ins: 'tavg_tref_dev', fam: 'tempd1', dead: 1, say: 'Coolant temp minus its target. The target rises with the load.' };
-  G.pp_sur = { name: 'Startup rate', ins: 'startup_rate', fam: 'dpm', dead: 9, say: 'How fast the neutrons multiply.' };
+  /* two readings beside the rods' keys (ui/board_ctl.js): the same limits and colours. Not enumerable: whoever goes through G means the six */
+  Object.defineProperty(G, 'pp_dref', { value: { name: 'ΔREF', ins: 'tavg_tref_dev', fam: 'tempd1', dead: 1, say: 'Coolant temp minus its target. The target rises with the load.' } });
+  Object.defineProperty(G, 'pp_sur', { value: { name: 'Startup rate', ins: 'startup_rate', fam: 'dpm', dead: 9, say: 'How fast the neutrons multiply.' } });
   var SAY_LOW = 'Below 1 % power, a neutron detector shows what the reactor does.';
   var FAM = {
     temp: { US: { u: '°F', f: function (v) { return v * 1.8 + 32; }, q: 1, d: 0, r: 0 }, SI: { u: '°C', f: function (v) { return v; }, q: 0.5, d: 0, r: 0 } },
@@ -296,7 +296,7 @@
   /* Places in the gauge's own px; it is scaled to its tile. stack: the arc over the trend, in a large window. mini: the same at 98 px a tile (1366x768), its trend as high as the flat gauge's was. phone: figure, bands and bar */
   var SIZE = {
     stack: { w: 138, h: 130, p: 8, name: [13, 16], num: [24, 60.5], unit: [12, 74.5], ends: 74.5, row: 89, arc: [88, 62, 12], deg: 124, foot: 54, trend: [93, 125], tag: 6, r: 8 },
-    mini: { w: 98, h: 86, p: 5, name: [11, 10.5], num: [17, 41], unit: [11, 52], ends: 52, row: 63, arc: [52.5, 34, 7], deg: 124, foot: 31, trend: [66, 83], tag: 53, r: 6 },
+    mini: { w: 98, h: 86, p: 5, name: [11, 10.5], num: [17, 40.3], unit: [11, 52], ends: 52, row: 63, arc: [52.5, 34, 7], deg: 124, foot: 34, trend: [66, 83], tag: 53, r: 6 },
     phone: { w: 62, h: 80, p: 4, name: [10, 13], num: [15, 29], unit: 10, sub: 10, rate: [0, 41], word: [0, 41], top: 45, low: 19, bar: [5, 9], mark: [8, 6], lim: 0, line: 1.4, r: 5 }
   };
   var STEP = 3;   // s of plant time in one part of the trend, on a fixed grid: a part once drawn keeps its shape
@@ -375,8 +375,8 @@
       var w = opt.w || root.offsetWidth, h = opt.h || root.offsetHeight; if (!w || !h) { keys.size = null; if (W) return false; w = 145; h = 112; }
       S = ph ? SIZE.phone : w * sc < 130 ? SIZE.mini : SIZE.stack; var P = S.p, u = ph ? Math.min(h / S.h, w / S.w) : Math.min(h / S.h, w / (S === SIZE.stack && id === 'imrzl4b7g9m' ? 155 : S.w)), R; W = w / u; H = h / u; R = W - P;
       least = ph ? 0 : (S === SIZE.mini ? 11.05 : 12.05) / (u * sc); mu = ZMIN / (u * sc); small = ph ? S.sub : least; keys.bar = keys.win = null; lineT = null; course.back();
-      put(svg, 'viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2)); put(box, 'rx', S.r); put(name, 'x', P); put(name, 'y', S.name[1]); put(name, 'font-size', Math.max(S.name[0], least).toFixed(2));
-      put(tag, 'transform', 'translate(' + n1((!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? P + wide(name, Math.max(S.name[0], least)) + 8 : ph ? R - 10 : S === SIZE.mini ? P + 10 * least / 12 : R - 20 * least / 24) + (!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? 10 : 0)) + ' ' + (ph ? S.num[1] - 11 : S.tag) + ')' + (ph ? '' : ' scale(' + (least / 12).toFixed(2) + ')')); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', ph ? 11 : 12);
+      put(svg, 'viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2)); put(box, 'rx', S.r); put(name, 'x', P); put(name, 'y', S.name[1]); put(name, 'font-size', Math.max(S.name[0], least).toFixed(2)); [name, unit, endLo, endHi].forEach(function (e) { if (e) put(e, 'letter-spacing', S === SIZE.mini ? -0.4 : 0); }); if (S === SIZE.mini) { name.textContent = g.name; if (name.getComputedTextLength() > W - 2 * P - 1) name.textContent = g.phone; }
+      put(tag, 'transform', 'translate(' + n1((!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? P + wide(name, Math.max(S.name[0], least)) + 8 : ph ? R - 10 : S === SIZE.mini ? P - 2 + 10 * least / 12 : R - 20 * least / 24) + (!ph && S === SIZE.stack && id === 'imrzl4b7g9m' && RD.BoardCtl ? 10 : 0)) + ' ' + (ph ? S.num[1] - 11 : S.tag) + ')' + (ph ? '' : ' scale(' + (least / 12).toFixed(2) + ')')); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', ph ? 11 : 12);
       if (ph) {
         var at = function (e, q, z) { put(e, 'x', n1(q[0] ? R : P)); put(e, 'y', q[1]); put(e, 'font-size', z); put(e, 'text-anchor', q[0] ? 'end' : 'start'); };
         put(num, 'x', P); put(num, 'y', S.num[1]); put(unit, 'y', S.num[1]); put(unit, 'font-size', S.unit); at(rate, S.rate, small); at(word, S.word, small); put(line, 'stroke-width', S.line); put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', n1(H - S.low - S.top)); return true;
@@ -391,7 +391,7 @@
     function texts(fig, u, rt, say, color, hot) {
       var amp = /e/.test(fig), z = !ph ? Math.max(least, S.num[0] * (fig.length > 6 ? 0.68 : fig.length > 5 ? 0.8 : 1)) : fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u);
       if (ph) { w = wide(num, z); if (!slot || w >= slot) { slot = w; slotAt = wall; } else if (wall - slotAt > 10) slot = w; put(unit, 'x', n1(S.p + slot + 2)); }
-      if (S === SIZE.mini) { say = say.replace(/ in (\d+) min$/, ' $1 min'); if (say && tagged) rt = ''; } put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (!ph) put(word, 'font-style', /( \d+ min| soon)$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (NUREG-0700 Rev. 2, 1.2.5-11) */ put(rate, 'text', rt);
+      if (S === SIZE.mini) { say = say.replace(/ in (\d+) min$/, ' $1 min').replace(/ to boiling$/, ' to boil').replace(/^boiling (?=\d)/, 'boil ').replace(/^(keep|goal) (?=[\d.]+–)/, ''); if (say || tagged) rt = tagged || wide(rate, small) + wide(word, small) > W - 2 * S.p ? '' : rt; } put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (!ph) put(word, 'font-style', /( \d+ min| soon)$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (NUREG-0700 Rev. 2, 1.2.5-11) */ put(rate, 'text', rt);
       if (rt && say && !ph && wide(rate, small) + wide(word, small + (hot ? 100 : 0)) + 5 > W - 2 * S.p) put(rate, 'text', '');
     }
 
@@ -413,7 +413,7 @@
     function topOf(o) { return o.log ? null : id === 'imrzl4b7g9m' ? Math.min(100, o.nh) : id === 'ims2immxl2s' ? o.nl : o.nl != null && o.nh != null ? (o.nl + o.nh) / 2 : null; }
     /* what the arc says, for the gauge and for its large view */
     function arcOn(o, Z, x, I) { return { lo: o.lo, hi: o.hi, zones: Z, top: topOf(o), value: x, color: tint, range: ask, tick: id === 'imrzl4b7g9m' && !o.log && fin(I.mwe_output) && I.mwe_output > 1 ? I.mwe_output : null }; }
-    function endsOf(o, f) { return [[o.tl != null ? o.tl : o.al, o.tl != null], [o.th != null ? o.th : o.ah, o.th != null]].map(function (q) { return q[0] == null || q[0] <= o.lo || q[0] >= o.hi ? null : { t: o.log ? amps(Math.pow(10, q[0]), 0) : show(q[0], f.d), c: q[1] ? '#ffab98' : '#ffdc8c' }; }); }
+    function endsOf(o, f) { return [[o.tl != null ? o.tl : o.al, o.tl != null], [o.th != null ? o.th : o.ah, o.th != null]].map(function (q) { return q[0] == null || q[0] <= o.lo || q[0] >= o.hi ? null : { t: o.log ? amps(Math.pow(10, q[0]), 0) : show(q[0], S === SIZE.mini ? Math.min(1, f.d) : f.d), c: q[1] ? '#ffab98' : '#ffdc8c' }; }); }
     /* THE STEP'S RANGE COLORS THE READING (owner, 2026-12-26, "where they should keep plant conditions during the walkthrough"): outside it yellow, inside it green. As the figures are read: 549 is in 549 to 563. It turns at most every 3 s */
     function outside(x, f, wall) {
       if (!ask || !ask.keep || x == null) { off = 0; offAt = -9; return 0; } var k = Math.pow(10, f.d), n = Math.round(x * k), s = ask.lo != null && n < Math.round(ask.lo * k) ? -1 : ask.hi != null && n > Math.round(ask.hi * k) ? 1 : 0;
@@ -422,7 +422,7 @@
     var tint = '#fff';
     function drawDesk(o, Z, z, x, t, F, log, wall, I, f) {
       var Q = arcOn(o, Z, x, I), E = endsOf(o, f), R = W - S.p; Q.deg = S.deg; Q.cx = cx; Q.cy = S.arc[0]; Q.r = S.arc[1]; Q.w = S.arc[2]; Q.min = mu; arc.draw(Q);
-      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = S.foot; put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? Math.min(R - hw + 3, cx + d) : Math.max(S.p - 1 + hw, cx - d))); });
+      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = S.foot; put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? Math.min(R - hw + (S === SIZE.mini ? 1 : 3), cx + d) : Math.max(S.p - 1 + hw, cx - d))); });
       var x0 = S.p; trend.draw({ box: [x0, S.trend[0], R, S.trend[1]], t: t, sec: WIN, parts: t == null || x == null ? [] : (log ? memLog : mem).last(t, WIN), F: F, value: x, zone: z ? z.c + z.q : '', zones: Z, span: o.hi - o.lo, dir: Math.sign(log ? (I.startup_rate || 0) : shownRate), range: ask, past: [askLo, askHi],
         color: num.getAttribute('fill'), fig: S === SIZE.mini ? 0 : least, show: function (v) { return log ? amps(Math.pow(10, v), 0) : show(v, f.d); }, log: log, zero: !log && f === FAM.pct, wall: wall, still: calm || opt.still });
     }
