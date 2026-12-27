@@ -217,7 +217,7 @@
    * letdown. In a blackout the auxiliary feed is the first control that still does something: its steam-driven pump needs no power. */
   var PLACE = { rcp_trip: 'primary', rcp_cavitation: 'primary', pzr_heaters_shed: 'primary', pzr_level_low: 'inventory/Charging', pzr_level_cutoff: 'inventory/Charging', pzr_level_lolo: 'inventory/Charging', pzr_level_high: 'inventory/Charging', pzr_level_dev_low: 'inventory/Charging', pzr_level_dev_high: 'inventory/Charging',
     high_flux: 'reactor/Control rods', high_tavg: 'reactor', low_tavg: 'reactor', rod_limit_approach: 'reactor/Control rods', rod_limit: 'reactor/Control rods', rod_max_travel: 'reactor/Control rods', subcooling_low: 'primary/Pressurizer', subcooling_lost: 'primary/Pressurizer', sbo: 'secondary/Auxiliary feed', ctmt_h2_hi: 'containment', ctmt_h2_burn: 'containment',
-    prt_temp_hi: 'primary', otdt_approach: 'reactor', opdt_approach: 'reactor', sr_high_flux: 'reactor', hi_flux_shutdown: 'reactor', msiv_closed: 'secondary', rhr_not_aligned: 'inventory', hpi_active: 'inventory', accum_aligned: 'inventory',
+    prt_temp_hi: 'primary', otdt_approach: 'reactor', opdt_approach: 'reactor', sr_high_flux: 'reactor', hi_flux_shutdown: 'reactor', msiv_closed: 'secondary', rhr_not_aligned: 'inventory/Cooldown system', hpi_active: 'inventory', accum_aligned: 'inventory',
     turbine_trip: 'turbine', load_imbalance: 'secondary', hotwell_lvl_lo: 'turbine', hotwell_lvl_hi: 'turbine', cst_lvl_lo: 'secondary' };
   /* the warnings that light no tab, each with its reason; every other warning or critical alarm must have one (test/verify_card_leaks_ui.js walks the plant's table) */
   var NOTAB = { reactor_trip: 'said beside SCRAM, whatever is open', heatup_rate_high: 'a rate of the whole plant, no one part', cooldown_rate_high: 'a rate of the whole plant, no one part' };
@@ -267,8 +267,8 @@
   function check() { if (PH() || (RD.BoardPhone && RD.BoardPhone.wanted())) return; if (!on || !el || !rebuild || (RD.PhoneView && RD.PhoneView.active()) || pick() === small && Math.abs(Math.min(24, room().spare) - Math.min(24, fresh.spare)) <= 7) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; var f = held(); rebuild(); if (f) f(); }
   /* what had the keyboard has it again on the new board, with the figure half typed in a box */
   function held() {
-    var e = document.activeElement, t = e && e.closest('.cc [data-item], .cc .cc-tab, .cc .cc-tag'); if (!t) return null; var a = ['data-item', 'data-tab', 'data-tag'].filter(function (n) { return t.hasAttribute(n); })[0], n = [].indexOf.call(t.querySelectorAll('button, input'), e), v = e.tagName === 'INPUT' ? e.value : null;
-    return function () { var q = document.querySelector('.cc ' + (a === 'data-tag' ? '.cc-tag' : a === 'data-tab' ? '.cc-tab' : '') + '[' + a + '="' + t.getAttribute(a) + '"]'), x = q && (n < 0 ? q : q.querySelectorAll('button, input')[n]); if (!x) return; x.focus({ preventScroll: true }); if (v != null && x.value !== v) x.value = v; };
+    var e = document.activeElement, t = e && e.closest('.cc [data-item], .cc .cc-tab, .cc .cc-tag, .pp-col [data-item], .pp-col .cc-tab'); if (!t) return null; var col = t.closest('.pp-col') ? '.pp-col ' : '.cc ';   /* the control panel is a column of its own, not inside .cc (2026-12-27) */ var a = ['data-item', 'data-tab', 'data-tag'].filter(function (n) { return t.hasAttribute(n); })[0], n = [].indexOf.call(t.querySelectorAll('button, input'), e), v = e.tagName === 'INPUT' ? e.value : null;
+    return function () { var q = document.querySelector(col + (a === 'data-tag' ? '.cc-tag' : a === 'data-tab' ? '.cc-tab' : '') + '[' + a + '="' + t.getAttribute(a) + '"]'), x = q && (n < 0 ? q : q.querySelectorAll('button, input')[n]); if (!x) return; x.focus({ preventScroll: true }); if (v != null && x.value !== v) x.value = v; };
   }
   function init(h) {
     if (!which) return; rebuild = h.rebuild; document.addEventListener('keydown', letters); var t = null, soon = function () { clearTimeout(t); t = setTimeout(check, 200); }, drag = false; window.addEventListener('resize', soon);
@@ -334,9 +334,12 @@
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
     if (id === 'emergency') { var t = el.tiles[i]; if (!t) return null; var q = document.createComment(i); el.lend.push({ t: t, there: q, home: t.parentNode.insertBefore(document.createComment(i), t) }); return q; } t = tile(i); if (!t) return null; el.tiles[i] = t; homeOf[i] = id; t.classList.add('cc-tile');
+    named(t, i); return t;
+  }
+  /* every key and box says its machine to a screen reader: 'Heaters, AUTO'. Three machines have an AUTO, and the title of a box is no name of its keys */
+  function named(t, i) {
     var b = t.querySelector('button.bd-btn, button, input'), w = WHO[i]; if (/^(button|number)$/.test((by[i] || {}).kind || '') || /^bd(Vlv|RodMg|OneOverM|LoadRate|Adv(Sp|Auto|Man|Close)|MfwRestore)/.test(i)) { b = t.querySelector('input') || b; if (b && w) { var n = t.appendChild(mk('span', 'cc-name')); n.id = 'cc-name-' + i; n.hidden = true; b.setAttribute('aria-labelledby', n.id); el.said.push({ n: n, b: b, w: w.m + (w.l && w.l !== w.m ? ', ' + w.l : b.tagName === 'INPUT' ? ', ' + ((t.querySelector('.bd-num-cap') || {}).textContent || 'setting').trim() : '') }); naming(el.said[el.said.length - 1]); } }
     if (w) [].forEach.call(t.querySelectorAll('.bd-num-steps button'), function (u, j) { u.setAttribute('aria-label', w.m + (w.l && w.l !== w.m ? ', ' + w.l : '') + (j ? ', down' : ', up')); });
-    return t;
   }
 
   function naming(q) { var x = ''; if (q.b.tagName !== 'INPUT') [].forEach.call(q.b.childNodes, function (c) { if (!(c.classList && c.classList.contains('bd-badge'))) x += ' ' + c.textContent; }); x = x.trim(); put(q.n, q.w + (x ? ', ' + x : '')); }
@@ -416,7 +419,7 @@
   }
   /* the desktop's column: the old board's boxes, ui/board_col.js */
   function boxed(doc) {
-    C1.build({ host: el.col, items: doc.items, tile: tile, copy: copy, dev: PP.dev({ tile: tile, copy: copy }) }); Object.keys(C1.boxes()).forEach(function (n) { [].forEach.call(C1.boxes()[n].querySelectorAll('.cc-tile[data-item]'), function (t) { var i = t.getAttribute('data-item'); el.tiles[i] = t; homeOf[i] = n; }); });
+    C1.build({ host: el.col, items: doc.items, tile: tile, copy: copy, dev: PP.dev({ tile: tile, copy: copy }) }); Object.keys(C1.boxes()).forEach(function (n) { [].forEach.call(C1.boxes()[n].querySelectorAll('.cc-tile[data-item]'), function (t) { var i = t.getAttribute('data-item'); el.tiles[i] = t; homeOf[i] = n; named(t, i); }); });
   }
   /* the reactor's drawing in two layers by who controls them, each able to step back alone. The drawing keeps its parts and their order: runs of neighbours get a common parent */
   function split() {
@@ -586,7 +589,7 @@
     el.stage.appendChild(g);
   }
   /* With nothing chosen the panel stands on the Reactor tab; on the desktop a tab is always open */
-  function show(k, m) { var box = null; if (pp()) { if (!k) k = open || C1.first(); var w = C1.where(k, m, open || C1.first()); if (!w) return; k = w.tab; box = w.box; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || (pp() ? C1.first() : 'reactor'); mark = box || m || null; fill(); if (pp()) PP.more(el); }
+  function show(k, m) { var box = null; if (pp()) { if (!k) k = open || C1.first(); var w = C1.where(k, m, TABS[k] ? k : open || C1.first()); /* a tab that is named and holds the machine is the one that opens */ if (!w) return; k = w.tab; box = w.box; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || (pp() ? C1.first() : 'reactor'); mark = box || m || null; fill(); if (pp()) PP.more(el); }
   function fill() {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(all('.bd-pop'), function (p) { p.remove(); });
@@ -630,7 +633,7 @@
     (s.alarms || []).forEach(function (a) {
       var p = a.state !== 'clear' && PRIO[a.priority], w = rowsOf[a.id]; if (!p || NOTAB[a.id]) return;
       var at0 = (off && HELPS[a.id] || PLACE[a.id] || '').split('/'); if (pp() && at0[0]) at0[0] = (C1.where(at0[0], at0[1], page) || { tab: 'emergency' }).tab; var hs = at0[0] ? [at0[0]] : [];
-      if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { i = SAME[i] || i; hot[i] = 1; var h = GHOME[i] || homeAt(i); if (pp() && h && !TABS[h]) h = h === 'top' ? page : (C1.where(h, null, page) || {}).tab; if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); }
+      if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { i = SAME[i] || i; hot[i] = 1; var h = GHOME[i] || homeAt(i); if (pp() && h && !TABS[h]) h = h === 'top' ? page : (C1.where(h, null, page) || {}).tab; if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); if (!hs.length && pp()) hs = ['emergency']; /* no control of its own (containment pressure): the list says it all the same */ }
       hs.forEach(function (h) { (out[h] = out[h] || []).push({ p: p, t: a.tile_label, m: at0[1], g: off && FIRST[a.id] || 0 }); });
     });
     if (dry) (out[pp() ? 'emergency' : 'secondary'] = out[pp() ? 'emergency' : 'secondary'] || []).push({ p: 2, t: 'No feedwater reaches the steam generator', m: 'Auxiliary feed', g: 3 });

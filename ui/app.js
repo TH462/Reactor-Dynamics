@@ -14187,7 +14187,7 @@
       sel: '.cc-tabs',
       place: 'left',
       title: 'The tabs',
-      body: '<p>Each tab opens the controls of one part of the plant, with the readings that belong to them. The keys <b>R P I C S T E</b> open the tabs too. <b>Readings</b> at the edge of the diagram chooses whether it shows the main readings or all of them. ' +
+      body: '<p>Each tab opens the controls for one phase of operation. The keys <b>S P H E</b> open the tabs too. <b>Readings</b> at the edge of the diagram chooses whether it shows the main readings or all of them. ' +
         '<b>Emergency</b> repeats the controls most accidents need. A tab turns yellow or red when an alarm belongs to it.</p>'
     },
     {
