@@ -11,7 +11,7 @@
  */
 'use strict';
 var path = require('path');
-var BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1';
+var BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&init=hot_full_power&dev=1';
 var pass = 0, fail = 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? '\x1b[32mPASS' : '\x1b[31mFAIL') + '\x1b[0m  ' + n + (d != null ? '   (' + (typeof d === 'string' ? d : JSON.stringify(d)) + ')' : '')); }
 
@@ -44,7 +44,7 @@ function boot() {
   async function open(qs, opt, base) {
     var c = await browser.newContext(Object.assign({ viewport: { width: 1600, height: 1000 } }, opt || {})), p = await c.newPage(), errs = [];
     p.on('pageerror', function (e) { errs.push(e.message); });
-    await p.goto((base || BASE) + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
+    await p.goto(require('./card_tabs').at((base || BASE) + qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (base) return { p: p, errs: errs, close: function () { return c.close(); } };
     if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
     await p.mouse.move(5, 5);   // the Close key can lie on a board tab, and a pointer resting on a tab brings its system forward
@@ -417,11 +417,11 @@ function boot() {
   }
   r = await tmi('');
   ck('THREE MILE ISLAND: the valve is drawn open and passing, the word reads CLOSED, nothing is hidden', isOpen(r[0]) && r[0].jet && r[0].word === 'CLOSED' && r[1] === false && r[3] === 0, r);
-  r = await tmi('&board=classic');
+  r = await tmi('&board=old');
   ck('on the classic board it is drawn as in 1.11: shut, as its word (#943)', r[0].truth === true && isShut(r[0]) && r[0].word === 'CLOSED' && !r[0].jet, r);
 
   // ---- the Simplified PWR: its pipes and machines by the same rule ----
-  var S = await open('', null, BASE.replace('engine=pwr2&init=hot_full_power', 'engine=pwr_simple'));
+  var S = await open('', null, BASE.replace('engine=pwr2&board=new&init=hot_full_power', 'engine=pwr_simple'));
   function simple() {
     var v = RD.__dev.service(); v.stop(); v.attentionStops = false; var B = RD.PwrSimpleBoard, c = function (x) { return JSON.parse(JSON.stringify(x)); };
     for (var i = 0; i < 50; i++) v.advanceCycles(1); var n = v.assembleSnapshot(), svg = function () { return [].map.call(document.querySelectorAll('[data-sb-comp="pressurizer"] [data-role="pzr-water"]'), function (e) { return +e.getAttribute('y'); })[0]; };
@@ -435,7 +435,7 @@ function boot() {
   await S.close();
 
   // ---- off on the classic board; still under reduced motion ----
-  var B = await open('&board=classic');
+  var B = await open('&board=old');
   r = await realDiscs(B.p); ck('CLICK on the classic board a click on a valve works it, by what is drawn there', okOld(r), r);
   ck('INJECTED a board whose click works the valve -> the card board\'s CLICK goes red', !okReal(r));
   r = await B.p.evaluate(function () { var o = []; ['large_loca', 'sgtr', 'steam_line_break', 'condenser_air_leak', 'cold_water_injection'].forEach(function (id) { T.fresh(); T.inj(id, 1, { temp_f: 40, flow_gpm: 26, boron_ppm: 0 }); T.adv(2); o.push(T.count()); }); return [o, document.querySelectorAll('[data-failart-layer],[data-failart-top],#bd-failart-styles').length, RD.FailArt.on]; });

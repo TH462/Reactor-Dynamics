@@ -1,4 +1,4 @@
-/* CLASSIC BOARD (?board=classic), 2026-12-26: the LEADERS table draws that board's lines alone. The new board's lines and readings are verify_card_drawing_ui.js. Goes with the classic code.
+/* THE DEFAULT BOARD, 2026-12-26: the LEADERS table draws that board's lines alone. The new board's lines and readings are verify_card_drawing_ui.js. Goes with the classic code.
  * verify_board_leaders.js — the thin lines from a reading to its part on the desktop plant diagram (owner, 2026-12-24: "it's not clear
  * what they are referring to in the diagram to a new player"; "it would be beneficial to add leaders ... to most other indications").
  *
@@ -133,7 +133,7 @@ function grade(at, m, full) {
 }
 
 (async function () {
-  var server = await serve(), url = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1&board=classic', browser = await require('playwright').chromium.launch({ args: ['--mute-audio'] });
+  var server = await serve(), url = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1', browser = await require('playwright').chromium.launch({ args: ['--mute-audio'] });
   try {
     var runs = [[1366, 768], [1600, 1000], [1920, 1080], [2391, 1293], [1366, 768, 1], [1600, 1000, 1]]; if (INJ) runs = [runs[1]];
     await Promise.all(runs.map(async function (v) {

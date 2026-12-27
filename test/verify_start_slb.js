@@ -7,7 +7,7 @@
  * INJECTIONS (each run and seen red 2026-12-14, lane/slbscen): ROOM=200 asks for 200 px of room (red on fit);
  * a dropped `act` reds the underline check; a bogus `hl` label reds the light-up check. Run: node test/verify_start_slb.js */
 'use strict';
-var TABS = require('./card_tabs');   // the new board (2026-12-26): a list longer than the panel scrolls to its step; a control may stand on a shut tab
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, ROOM = +(process.env.ROOM || 30), INJ = process.env.INJECT || '', pass = 0, fail = 0, worst = {};
@@ -147,15 +147,15 @@ var STARTS = [
     ck(T + 'the current step is the first unchecked row, cyan (amber if overdue) with the cyan gutter bar', cur.n === cur.want && cur.want >= 0 && /rgb\(90, 240, 255\)/.test(cur.bar) &&
       (cur.late ? !/124, 241, 255/.test(cur.color) : /124, 241, 255/.test(cur.color)), JSON.stringify(cur));
     ck(T + 'with no pointer, only a step the player must act on lights anything: the card that holds its control (owner 2026-12-23)', cur.ok, JSON.stringify(cur));
-    /* every guided scenario's action rows: the first label is the control, what lights is that control itself, and a tab holds it
-     * (the classic board lit the smallest card). INJECTION: BoardCards.state().on taken out of controlCard in pwr_board.js -> red. */
+    /* every guided scenario's action rows: the first label is the control, and what lights is the smallest card (INVENTORY holds ECCS,
+     * CHARGING and LETDOWN cards, so it is never the answer). INJECTION: `isCard` in pwr_board.js controlCard back to bd-card alone -> red. */
     var acts = await p.evaluate(function () { var bad = [], n = 0, d = RD.PwrBoardDriver, press = d.pressableIds();
       Object.keys(RD.FREE_PLAY_STARTS).forEach(function (k) { var L = RD.FREE_PLAY_STARTS[k].list; if (!L || RD.FREE_PLAY_STARTS[k].plant_id !== 'pwr2') return; L.parts.forEach(function (x) { x.rows.forEach(function (r) { if (!r[3] || !r[3].act) return; n++;
-        var l = r[3].hl[0], id = d.controlLabelItem(l), e = RD.PwrBoard.controlCard(l), t = e && e.closest('[data-item]');
+        var l = r[3].hl[0], id = d.controlLabelItem(l), e = RD.PwrBoard.controlCard(l), t = e && e.closest('[data-item]'), q = t && t.getBoundingClientRect();
         if (!t || (press.indexOf(id) < 0 && !document.querySelector('[data-item="' + id + '"] .vlv-hit, [data-item="' + id + '"] [class*="hit"]')) ||
-          t.getAttribute('data-item') !== ((d.haloWith()[id] || [id])[0]) || !RD.BoardCards.home(t.getAttribute('data-item'))) bad.push(k + ': ' + l); }); }); });
+          [].some.call(document.querySelectorAll('.pwr-board-stage > .bd-cell'), function (c) { var b = c.getBoundingClientRect(); return c !== t && b.left >= q.left && b.right <= q.right && b.top >= q.top && b.bottom <= q.bottom; })) bad.push(k + ': ' + l); }); }); });
       return { n: n, bad: bad.join('; ') }; });
-    ck(T + 'every action row of the five scenarios lights the control itself, one the player can press, and a tab holds it', acts.n >= 16 && acts.bad === '', JSON.stringify(acts));
+    ck(T + 'every action row of the five scenarios lights the smallest card holding a control the player can press', acts.n >= 16 && acts.bad === '', JSON.stringify(acts));
     var other = S.hover === cur.want ? (S.hover + 1) : S.hover;
     await p.hover('[data-sl-row="' + other + '"]'); var one = await lit();
     var oneOk = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
@@ -177,9 +177,9 @@ var STARTS = [
       var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
         for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
           for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
-          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater key' : g.length + ' lit'); }
+          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit'); }
         if (was) s.start(); return out.join(', '); }, S.n);
-      ck(T + 'the last row lights the heater AUTO key only while the heaters are shed', ht === 'none, heater key, none', ht); await p.waitForTimeout(400);
+      ck(T + 'the last row lights the HEATER card only while the heaters are shed', ht === 'none, heater card, none', ht); await p.waitForTimeout(400);
     }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
@@ -231,7 +231,7 @@ var STARTS = [
     await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + oid + '"]');
     await p.waitForSelector('.start-list'); await p.waitForTimeout(900);
     var of = await TABS.whole(p, ROOM); worst[oid + ' ' + ovp.width] = of.room;
-    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list fits with ' + ROOM + ' px of room or more, or every step is in sight in its turn', of.ok, of.note);
+    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list fits with ' + ROOM + ' px of room or more', of.ok, of.note);
     await p.close();
   }
   /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, landed on the turbine valve that

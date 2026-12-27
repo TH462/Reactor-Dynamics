@@ -3,7 +3,7 @@
  * its own tab open and with a card open, and the last letter has to stand inside the strip, clear of its keys. Each engine also runs with the defect put back (INJECTED).
  * Run: node test/verify_phone_step_line_ui.js [webkit|chromium]   (none: both)   --list: every cut line; --sizes=390x844,...: only these */
 'use strict';
-var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&board=cards&init=hot_full_power', pass = 0, fail = 0, LIST = process.argv.indexOf('--list') >= 0;
+var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1&init=hot_full_power', pass = 0, fail = 0, LIST = process.argv.indexOf('--list') >= 0;
 var ask = (process.argv.filter(function (a) { return /^--sizes=/.test(a); })[0] || '').slice(8);
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 900) + ')' : '')); }
 var SIZES = [[390, 844], [393, 852], [360, 740], [375, 667], [390, 664], [375, 548], [412, 915], [844, 390], [740, 360], [667, 375]];

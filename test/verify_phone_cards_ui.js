@@ -5,7 +5,7 @@
  * Run: node test/verify_phone_cards_ui.js
  */
 'use strict';
-var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', pass = 0, fail = 0, KEYS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
+var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&init=hot_full_power&dev=1', pass = 0, fail = 0, KEYS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 700) + ')' : '')); }
 function boot(KEYS) {
   document.querySelectorAll('.mission-overlay').forEach(function (o) { o.hidden = true; });
