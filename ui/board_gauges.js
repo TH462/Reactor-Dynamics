@@ -384,7 +384,7 @@
 
     /* figure, unit, rate and word. Where rate and word do not both fit in their line the word stays: the slope says the rest */
     function texts(fig, u, rt, say, color, hot) {
-      var amp = /e/.test(fig), z = !ph ? S.num[0] * (fig.length > 6 ? 0.68 : fig.length > 5 ? 0.8 : 1) : fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u);
+      var amp = /e/.test(fig), z = !ph ? Math.max(least, S.num[0] * (fig.length > 6 ? 0.68 : fig.length > 5 ? 0.8 : 1)) : fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u);
       if (ph) { w = wide(num, z); if (!slot || w >= slot) { slot = w; slotAt = wall; } else if (wall - slotAt > 10) slot = w; put(unit, 'x', n1(S.p + slot + 2)); }
       put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (!ph) put(word, 'font-style', /( in \d+ min| soon)$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (NUREG-0700 Rev. 2, 1.2.5-11) */ put(rate, 'text', rt);
       if (rt && say && !ph && wide(rate, small) + wide(word, small + (hot ? 100 : 0)) + 5 > W - 2 * S.p) put(rate, 'text', '');
@@ -412,7 +412,7 @@
     var tint = '#fff';
     function drawDesk(o, Z, z, x, t, F, log, wall, I, f) {
       var Q = arcOn(o, Z, x, I), E = endsOf(o, f), R = W - S.p, side = S === SIZE.side; Q.cx = cx; Q.cy = S.arc[0]; Q.r = S.arc[1]; Q.w = S.arc[2]; Q.min = mu; arc.draw(Q);
-      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = Math.max(side ? 28 : 54, 0); put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? Math.min(side ? cx + 39 - hw : R - hw + 3, cx + d) : Math.max(S.p - 3 + hw, cx - d))); });
+      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = Math.max(side ? 28 : 54, 0); put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? Math.min(side ? cx + 39 - hw : R - hw + 3, cx + d) : Math.max(S.p - 1 + hw, cx - d))); });
       var x0 = side ? cx + 41 : S.p; trend.draw({ box: [x0, S.trend[0], R, S.trend[1]], t: t, sec: WIN, parts: t == null || x == null ? [] : (log ? memLog : mem).last(t, WIN), F: F, value: x, zone: z ? z.c + z.q : '', zones: Z, span: o.hi - o.lo, dir: Math.sign(log ? (I.startup_rate || 0) : shownRate), range: ask, past: [askLo, askHi],
         color: num.getAttribute('fill'), fig: side ? 0 : least, show: function (v) { return log ? amps(Math.pow(10, v), 0) : show(v, f.d); }, log: log, zero: !log && f === FAM.pct, wall: wall, still: calm || opt.still });
     }
