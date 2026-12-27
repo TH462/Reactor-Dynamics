@@ -212,7 +212,7 @@
     var id = RD.BoardH.uid('noz'), box = {}; ['x', 'y', 'width', 'height'].forEach(function (k) { box[k] = bore.getAttribute(k); });
     var g = h('g', null), run = null, join = null, state = null, pts = null;
     var hold = h('g', { 'data-role': 'nozzle-flow', clipPath: 'url(#' + id + ')' }, h('clipPath', { id: id }, h('rect', box)), g);
-    function seat() { if (join && run) S.seat(run, pts, join, 0); }
+    function seat() { if (join && run) S.seat(run, pts, join, -1); }   // its line starts a px up the pipe, as its bore does (neck): no gap at the seam
     function paint() {
       if (!state || !run) return;
       bore.setAttribute('fill', state.bore);
@@ -224,6 +224,7 @@
         RD.BoardH.clear(g);
         g.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
         pts = inward.map(function (q) { return [q[0] * s, q[1] * s]; });
+        var l = Math.hypot(pts[0][0] - pts[1][0], pts[0][1] - pts[1][1]) || 1; pts[0] = [0, 1].map(function (k) { return pts[0][k] + (pts[0][k] - pts[1][k]) / l; });
         run = K.flowLine({ x1: pts[0][0], y1: pts[0][1], x2: pts[1][0], y2: pts[1][1], d: d, fluid: { bore: '#000000', flow: '#000000' } });
         g.appendChild(run);
         S.dress(run, { phase: 'water', temp: 20, v: 0, moving: false, noDash: true });
@@ -236,36 +237,47 @@
     };
   }
 
-  /* A VESSEL'S NOZZLE IN SECTION, ONE FAMILY FOR EVERY CONNECTION (owner, 2026-12-23: "The pipe connections to the SG ... need work"):
-   * the pipe's wall goes on from the flange as a thicker collar and flares into the shell; the water runs through it with the pipe's
-   * own light and shade, which fade out at the mouth. o: { x, y the flange's middle; dir the way it faces; d bore; fill the shell's own paint; wall, flare
-   * in drawing units; skin(n), inner(n) how far in from the flange the shell's outer and inner faces stand at n off the middle line;
-   * reach how far in the bore is drawn (default: to the inner face) }. Off the middle, minus is up or left: the lit side.
-   * Gives { steel, box (the bore's rect), light }: draw them in that order, the bore between the last two. */
+  /* A WELDED JOINT, ONE FOR EVERY CONNECTION (owner, 2026-12-26: "lets try to make seamless, smooth pipe connections to compoenents and use flanges only when
+   * appropriate"). A forged nozzle: it leaves the pipe with the pipe's own wall, thickens slowly and runs into the component's face on that face's own line. The
+   * steel, the light on it and the shade in the water go on from the pipe without a step and die out in the component; nothing marks the weld.
+   * o: { x, y the pipe's end; dir the way it faces; d bore; u drawing units a canvas px; fill the component's own paint; flare how much wider it ends;
+   * skin(n), inner(n) how far in from the pipe's end the outer and inner faces stand at n off the middle line; reach how far in the bore is drawn }.
+   * Off the middle, minus is up or left: the lit side. Gives { steel, box (the bore's rect), light }: draw them in that order, the bore between the last two. */
+  var JOINT = { from: 0, belly: 0.62, weld: 0 };   // where the wall starts to thicken, how long it stays slender (shares of the neck), a weld line (px)
   function neck(h, o) {
-    var v = { left: [1, 0], right: [-1, 0], up: [0, 1], down: [0, -1] }[o.dir], r = o.d / 2, hw = r + o.wall, ends = [];
+    var v = { left: [1, 0], right: [-1, 0], up: [0, 1], down: [0, -1] }[o.dir], u = o.u || 1, r = o.d / 2, wall = Math.max(1.5, 0.2 * o.d / u) * u, hw = r + wall, LAP = u, J = RD.BoardH.JOINT, id = RD.BoardH.uid('nk');
     function P(t, n) { return v[0] ? [o.x + v[0] * t, o.y + n] : [o.x + n, o.y + v[1] * t]; }
     function at(t, n) { return P(t, n).map(function (q) { return +q.toFixed(2); }).join(','); }
     function box(t0, t1, n0, n1) { var a = P(t0, n0), b = P(t1, n1); return { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), width: Math.abs(b[0] - a[0]), height: Math.abs(b[1] - a[1]) }; }
-    var reach = o.reach || Math.max(o.inner(-r), o.inner(r)) + 1;
-    // each side: straight behind the flange, then one curve that meets the shell's own line at its slope
-    var sides = [-1, 1].map(function (k) {
-      var c = o.skin(k * hw), e = o.skin(k * (hw + o.flare)), a = Math.max(1, c - o.flare);
+    var reach = o.reach || Math.max(o.inner(-r), o.inner(r)) + 1, ends = [];
+    // one curve a side, `less` inside the outer line at the pipe and on it at the component, where it has the face's own slope
+    function side(k, less) {
+      var n1 = hw + o.flare, e = o.skin(k * n1), b = o.skin(k * (n1 + 1)) - e, m = o.flare * 0.85, t0 = e * J.from;
       ends.push(e);
-      return 'L' + at(a, k * hw) + ' Q' + at(c, k * hw) + ' ' + at(e, k * (hw + o.flare));
-    });
-    var line = function (d, c, w) { return h('path', { d: d, fill: 'none', stroke: c, strokeWidth: w, strokeLinejoin: 'round' }); };
-    var steel = h('g', { 'data-role': 'neck' },
-      sides.map(function (d, i) { var k = i ? 1 : -1; return h('path', { d: 'M' + at(0, 0) + ' L' + at(0, k * hw) + ' ' + d + ' L' + at(ends[i] + 3, k * (hw + o.flare)) + ' L' + at(o.skin(0) + 4, 0) + ' Z', fill: o.fill }); }),
-      line('M' + at(0, hw) + ' ' + sides[1], '#708897', 1.4), line('M' + at(0, -hw) + ' ' + sides[0], '#b4c6d1', 1.8));
-    var id = RD.BoardH.uid('nk'), g0 = P(0, 0), g1 = P(reach, 0);
+      return at(-LAP, k * (hw - less)) + ' L' + at(t0, k * (hw - less)) + ' C' + at(t0 + (e - t0) * J.belly, k * (hw - less)) + ' ' + at(e - b * m, k * (n1 - m)) + ' ' + at(e, k * n1);
+    }
+    var deep = Math.max(o.skin(0), o.skin(hw + o.flare), o.skin(-hw - o.flare)), a0 = P(0, 0), a1 = P(deep, 0);
+    var near = Math.max(1, Math.min(o.skin(hw + o.flare), o.skin(-hw - o.flare)));
+    function along(n, stops) { return h('linearGradient', { id: id + n, gradientUnits: 'userSpaceOnUse', x1: a0[0], y1: a0[1], x2: a1[0], y2: a1[1] }, stops.map(function (q) { return h('stop', { offset: q[0], stopColor: q[1], stopOpacity: q[2] }); })); }
+    var body = [-1, 1].map(function (k, i) { var d = side(k, 0); var c = k * (r + 0.5 * u); return 'M' + at(-LAP, c) + ' L' + d + ' L' + at(ends[i] + 3 * u, k * (hw + o.flare)) + ' L' + at(Math.max(o.skin(0) + 4 * u, ends[i] + 3 * u), c) + ' Z'; }).join(' ');
+    var steel = h('g', { 'data-role': 'neck' }, along('w', [[0, '#4a5e6c', 1], [(near / deep).toFixed(3), '#4a5e6c', 0]]), along('t', [[0, '#c4d3dc', 0.9], [(near / deep * 0.5).toFixed(3), '#c4d3dc', 0.9], [(near / deep).toFixed(3), '#8ea4b3', 1]]), along('d', [[0, '#708897', 0], [1, '#8ea4b3', 1]]),
+      h('path', { d: body, fill: o.fill }), o.fill === '#4a5e6c' ? null : h('path', { d: body, fill: 'url(#' + id + 'w)' }),
+      h('path', { d: 'M' + side(1, 0), fill: 'none', stroke: 'url(#' + id + 'd)', strokeWidth: 0.9 * u }),
+      h('path', { d: 'M' + side(-1, 0.38 * wall), fill: 'none', stroke: 'url(#' + id + 't)', strokeWidth: 0.8 * u }),
+      J.weld ? h('path', { d: [-1, 1].map(function (k) { return 'M' + at(1.6 * u, k * r) + ' L' + at(1.6 * u, k * hw); }).join(' '), stroke: '#0a1218', strokeWidth: J.weld * u, strokeOpacity: 0.7 }) : null);
+    var g1 = P(reach, 0);
     function fade(n, col, op) {
-      return h('linearGradient', { id: id + n, gradientUnits: 'userSpaceOnUse', x1: g0[0], y1: g0[1], x2: g1[0], y2: g1[1] }, h('stop', { offset: '0.45', stopColor: col, stopOpacity: op }), h('stop', { offset: '1', stopColor: col, stopOpacity: 0 }));
+      return h('linearGradient', { id: id + n, gradientUnits: 'userSpaceOnUse', x1: a0[0], y1: a0[1], x2: g1[0], y2: g1[1] }, h('stop', { offset: '0.3', stopColor: col, stopOpacity: op }), h('stop', { offset: '1', stopColor: col, stopOpacity: 0 }));
     }
     var light = h('g', { 'data-no-outline': '1' }, fade('s', '#060a0e', 0.26), fade('l', '#ffffff', 0.34),
-      h('rect', Object.assign(box(0, reach, 0.16 * o.d, 0.5 * o.d), { fill: 'url(#' + id + 's)' })), h('rect', Object.assign(box(0, reach, -0.335 * o.d, -0.165 * o.d), { fill: 'url(#' + id + 'l)' })),
-      line([-1, 1].map(function (k) { return 'M' + at(0, k * (r + 0.4)) + ' L' + at(o.reach || o.inner(k * r), k * (r + 0.4)); }).join(' '), '#0a1218', 1.5));
-    return { steel: steel, box: box(0, reach, -r, r), light: light };
+      h('rect', Object.assign(box(-LAP, reach, 0.16 * o.d, 0.5 * o.d), { fill: 'url(#' + id + 's)' })), h('rect', Object.assign(box(-LAP, reach, -0.335 * o.d, -0.165 * o.d), { fill: 'url(#' + id + 'l)' })),
+      o.d / u > 6 ? h('path', { d: [-1, 1].map(function (k) { return 'M' + at(-LAP, k * (r + 0.25 * u)) + ' L' + at(o.reach || o.inner(k * r), k * (r + 0.25 * u)); }).join(' '), fill: 'none', stroke: '#0a1218', strokeWidth: 0.5 * u }) : null);
+    return { steel: steel, box: box(-LAP, reach, -r, r), light: light };
+  }
+
+  /* the dark skin under a level scale's lines, as its figures have, so the scale reads on the light steam as on the water */
+  function skins(els, col) {
+    return els.filter(function (e) { return e && e.tagName === 'line'; }).map(function (e) { var q = e.cloneNode(false); q.setAttribute('stroke', col); q.setAttribute('stroke-width', +e.getAttribute('stroke-width') + 3.2); q.setAttribute('stroke-linecap', 'square'); return q; });
   }
 
   /* A HOLLOW THAT IS NOT A PIPE, SETTLED: steam in the top of it, water in the bottom, the surface level. `pts` is its outline; the
@@ -326,7 +338,8 @@
     reliefLit: reliefLit,
     valveFlow: valveFlow,
     nozzle: nozzle,
-    neck: neck,
+    neck: neck, skins: skins,
+    JOINT: JOINT,
     hollow: hollow,
     uid: function (prefix) { return (prefix || 'bd') + (++uidCounter).toString(36); },
     clear: function (el) { while (el.firstChild) el.removeChild(el.firstChild); }

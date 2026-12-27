@@ -98,12 +98,16 @@
       return [x * TURN[0] - y * TURN[1], x * TURN[1] + y * TURN[0]];
     }
     function pathOf(pts) { return 'M' + pts.map(function (p) { var q = at(p[0], p[1]); return q[0].toFixed(2) + ',' + q[1].toFixed(2); }).join(' L'); }
+    var welded = portSize === 'large';   // the coolant pump: "The casing is a 304 stainless steel casting whose nozzles are welded to the RCS piping" (WTSM 3.2, ML11223A213); the others are bolted (pwr_board.js bolted)
     var xi = G.e - G.d / 2, xo = G.e + G.d / 2;                     // the outlet's two walls
     var A0 = 180 + Math.acos(xi / G.r0) * 180 / Math.PI;            // the tongue: where the inner wall meets the casing
     function rad(a) { return G.r0 + (G.rm - G.r0) * Math.max(0, (a - A0) / (540 - A0)); }   // widens with the rotation, tongue to throat
     // the outline `w` outside the fluid (w 0: the fluid itself), from the outlet's outer wall round to its inner one
     function shellPts(w, reach) {
-      var pts = [[-(w ? G.rm + w : xo), -reach]], a;
+      var pts = [[-(w ? G.rm + w : xo), -reach]], a, t;
+      // welded: the casing's thick wall comes down to the pipe's own on the way out, on both sides
+      function thin(from, to, out) { for (t = out ? 0 : 10; out ? t <= 10 : t >= 0; t += out ? 1 : -1) { var q = t / 10; pts.push([from + (to - from) * q * q * (3 - 2 * q), -reach + (reach - G.r0 * 0.55) * q]); } }
+      if (w && welded) { pts = []; thin(-(xo + 0.2 * G.d), -(G.rm + w), true); }
       if (!w) pts.push([-xo, -G.out * 0.72]);
       for (a = 540; a > A0; a -= 5) {
         var r = rad(a) + w, t = a * Math.PI / 180, x = r * Math.cos(t), y = r * Math.sin(t);
@@ -111,11 +115,12 @@
         pts.push([x, y]);
       }
       pts.push([-xi + w, -Math.sqrt(Math.max(0, Math.pow(G.r0 + w, 2) - Math.pow(xi - w, 2)))]);
-      pts.push([-xi + w, -reach]);
+      if (w && welded) { var y0 = pts[pts.length - 1][1]; for (t = 8; t >= 0; t--) { var q = t / 8; pts.push([-xi + 0.2 * G.d + (w - 0.2 * G.d) * q * q * (3 - 2 * q), -reach + (reach + y0) * q]); } }
+      else pts.push([-xi + w, -reach]);
       return pts;
     }
     function shell(w, reach) {
-      return pathOf(shellPts(w, reach)) + (w ? ' Z' : '');   // the fluid's outline is left open at the flange: no line across the flow
+      return pathOf(shellPts(w, reach)) + (w && !welded ? ' Z' : '');   // the fluid's outline is left open at the flange: no line across the flow
     }
 
     function fluidColor(tempC, contents) {
@@ -179,7 +184,11 @@
     var impellerG = h('g', { key: 'impeller', style: { transformBox: 'fill-box', transformOrigin: 'center' } }, [vaneG, cavG, hub, nut]);
     var wheelG = h('g', { 'data-role': 'pump-wheel', transform: 'scale(' + (mirror ? -k : k).toFixed(4) + ' ' + k.toFixed(4) + ')' }, impellerG);
 
-    var casing = h('path', { 'data-role': 'pump-casing', d: shell(G.w, G.out), fill: '#4a5e6c', stroke: '#8ea4b3', strokeWidth: 1, strokeLinejoin: 'round' });
+    // the suction's joint, on the casing's curve; the light on the casing's edge fades out along the outlet, where the pipe has its own
+    var root0 = welded ? RD.BoardH.neck(h, { x: SU0().p[0], y: SU0().p[1], dir: inDir, d: G.d, u: 1, fill: '#4a5e6c', flare: 6, skin: function (n) { return G.inn - outerAt(DIRV[inDir], n * (DIRV[inDir][0] ? DIRV[inDir][0] : -DIRV[inDir][1])); }, inner: function () { return 1; } }) : null;
+    function SU0() { return PORT.suction; }
+    var e0 = at(-G.e, -G.out), e1 = at(-G.e, -G.r0 * 0.6), edgeId = gid + 'Edge', edgeDef = h('linearGradient', { id: edgeId, gradientUnits: 'userSpaceOnUse', x1: e0[0], y1: e0[1], x2: e1[0], y2: e1[1] }, [h('stop', { offset: 0, stopColor: '#8ea4b3', stopOpacity: 0 }), h('stop', { offset: 1, stopColor: '#8ea4b3' })]);
+    var casing = h('path', { 'data-role': 'pump-casing', d: shell(G.w, G.out + (welded ? 1 : 0)), fill: '#4a5e6c', stroke: welded ? 'url(#' + edgeId + ')' : '#8ea4b3', strokeWidth: 1, strokeLinejoin: 'round' });
     var volute = h('path', { 'data-role': 'pump-fluid', d: shell(0, G.out + PORT.discharge.over), fill: 'url(#' + PORT.discharge.grad + ')', stroke: EDGE, strokeWidth: 1, strokeLinejoin: 'round' });
 
     /* The shake is carried by a SHAKING RING (the casing's outline and the fluid's) laid over the still body, not by wrapping
@@ -241,11 +250,16 @@
     /* THE SUCTION OPENS THROUGH THE RIM (owner, 2026-12-26: "The condensate and feed pumps are a bit funky"): its water runs into the casing's own, one
      * body, and under the wheel to the eye. The two dark lines are the edges of the opening in the steel; none is drawn inside the casing. */
     var mouth = h('path', { 'data-role': 'pump-suction', d: [-1, 1].map(function (k) {
-      var u = DIRV[inDir], o = k * (G.d / 2 + 0.5), from = innerAt(u, o), to = G.inn - 2;
+      var u = DIRV[inDir], o = k * (G.d / 2 + (welded ? 0.25 : 0.5)), from = innerAt(u, o), to = G.inn + (welded ? 1 : -2);
       function q(r) { return (u[0] * r - u[1] * o).toFixed(2) + ',' + (u[1] * r + u[0] * o).toFixed(2); }
       return 'M' + q(from) + ' L' + q(to);
-    }).join(' '), stroke: EDGE, strokeWidth: 1, fill: 'none' });
+    }).join(' '), stroke: EDGE, strokeWidth: welded ? 0.5 : 1, fill: 'none' });
     // how far out along `u`, `o` px beside the shaft's line, the casing's water ends
+    function outerAt(u, o) {   // the casing's own outline, seen from the shaft along `u`, `o` to the side
+      var best = 0, p = shellPts(G.w, 0).map(function (q) { q = at(q[0], q[1]); return [q[0] * u[0] + q[1] * u[1], -q[0] * u[1] + q[1] * u[0] - o]; }), i;
+      for (i = 1; i < p.length; i++) if (p[i][1] * p[i - 1][1] <= 0 && p[i][0] > 0 && p[i][1] !== p[i - 1][1]) best = Math.max(best, p[i][0] + (p[i - 1][0] - p[i][0]) * p[i][1] / (p[i][1] - p[i - 1][1]));
+      return best || G.r0 + G.w;
+    }
     function innerAt(u, o) {
       var best = G.r0, p = shellPts(0, 0).map(function (q) { return at(q[0], q[1]); }), near = 1e9;
       p.forEach(function (q) { var r = q[0] * u[0] + q[1] * u[1], d = Math.abs(-q[0] * u[1] + q[1] * u[0] - o); if (r > 0 && d < near) { near = d; best = r; } });
@@ -263,13 +277,13 @@
       g.setAttribute('data-no-outline', '1'); return g;
     }
     var fades = [], su = DIRV[inDir], lightIn = fade(K.sheen([SU.q, SU.c], G.d, Math.max(1.5, G.d * 0.2)), [su[0] * (G.rm + G.w), su[1] * (G.rm + G.w)], [su[0] * (G.tip - 1), su[1] * (G.tip - 1)]), lightOut = null;
-    if (portSize !== 'large') {
+    {
       var run = [[-G.e, -G.out - DI.over], [-G.e, 0]];
-      for (var ga = 530; ga > 440; ga -= 10) { var gr = rad(ga) - G.d / 2, gt = ga * Math.PI / 180; run.push([gr * Math.cos(gt), gr * Math.sin(gt)]); }
-      lightOut = fade(K.sheen(run.map(function (q) { return at(q[0], q[1]); }), G.d, 0), at(-G.e, -G.r0 * 0.8), at(-G.e, G.r0 * 0.6));
+      for (var ga = welded ? 0 : 530; ga > 440; ga -= 10) { var gr = rad(ga) - G.d / 2, gt = ga * Math.PI / 180; run.push([gr * Math.cos(gt), gr * Math.sin(gt)]); }
+      lightOut = fade(K.sheen(run.map(function (q) { return at(q[0], q[1]); }), G.d, welded ? 0.2 * G.d : 0), at(-G.e, -G.r0 * (welded ? 1.5 : 0.8)), at(-G.e, G.r0 * (welded ? -0.15 : 0.6)));
     }
     var svg = h('svg', { viewBox: [-W / 2, -H / 2, W, H].join(' '), style: { width: '100%', height: '100%', overflow: 'visible' } },
-      h('g', { key: 'rcpScene' }, [h('defs', null, [SU.def, DI.def].concat(fades)), SU.wall, casing, bolts, SU.flange, DI.flange, volute,
+      h('g', { key: 'rcpScene' }, [h('defs', null, [SU.def, DI.def, edgeDef].concat(fades)), SU.wall, casing, welded ? root0.steel : null, bolts, welded ? null : SU.flange, welded ? null : DI.flange, volute,
         DI.flow, ringG, hol.g, mouth, SU.bore, SU.flow, lightIn, lightOut, wheelG, bodyG, arcsG, ctrlG, SU.port, DI.port]));
 
     // a neck's marks cross the flange unbroken (std_pipe seat); its own end stands `over` px up the pipe

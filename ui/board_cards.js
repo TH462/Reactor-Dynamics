@@ -252,6 +252,7 @@
   function leaks() {
     var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
+    if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })];   // the phone's steam flow stands over the pipe: there the leak goes down
   }
   function prepare(c, main) {
     on = which && main; open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (!keep0) before = last = null; if (which) tables();

@@ -1111,6 +1111,16 @@
     return p.el.getAttribute('data-active') !== '0';
   }
 
+  /* WHERE A JOINT IS BOLTED (owner, 2026-12-26: "use flanges only when appropriate"). Everything else is welded and drawn as one piece with its pipe. Relief and safety
+   * valves and their tank: WTSM 3.2 (ML11223A213): "All joints and connections are welded, except for the piping associated with the pressurizer relief and code safety
+   * valves, where flanged joints are used", "A flanged nozzle is provided"; charging and injection pumps: Ginna UFSAR 9.3.4.4.3 and 6.3.2.2.8.1; the condensate, feed and
+   * auxiliary feed pumps and the cooling water (expansion joints, UFSAR 10.4.3) by the same practice, not by a source of their own. */
+  function bolted(it, port) {
+    if (it.comp === 'Pump') return it.psize !== 'large';
+    if (it.comp === 'Condenser') return /^cw-/.test(port);
+    return it.comp === 'Cooling Tower' || it.comp === 'PORV' || it.comp === 'Relief Tank' || it.comp === 'Atmospheric Dump';   // the auxiliary feed pump draws its own (comp_plant_machines.js)
+  }
+
   function buildPipes() {
     if (!window.StdPipe) return;
     RD.BoardH.clear(underSvg);
@@ -1120,7 +1130,7 @@
     var K = window.StdPipe.createKit(RD.BoardH.h);
     Object.keys(ports).forEach(function (key) {
       var p = ports[key], pit = itemById(endItem(key));
-      if (pit && (pit.comp === 'Tee' || pit.comp === 'Cross')) return;   // a tee is one piece with its pipes (comp_tee.js)
+      if (!pit || !bolted(pit, key.split('/')[1])) return;
       var fAng = (p.dir === 'up' || p.dir === 'down') ? 90 : 0;
       var fl = K.flange({ x: p.x, y: p.y, angle: fAng, d: STD_SIZES[p.size] || 8 });
       underSvg.appendChild(fl);
@@ -1164,10 +1174,35 @@
       if (rec.boreEl) rec.bore = rec.boreEl.getAttribute('stroke');
       if (flowEl) rec.flow = flowEl.getAttribute('stroke');
       pipeFlow.push(rec);
-      joinFittings(rec, pts);
     });
+    carryMarks();
+    pipeFlow.forEach(function (rec) { joinFittings(rec, rec.pts); });
     updatePipes(lastSnap);
     if (focus && focus.dim) focusApplyPipes();   // a rescan rebuilds the pipes under a standing scope
+  }
+
+  /* MARKS THAT GO THROUGH A TEE OR A VALVE GO ON IN STEP. Straight pipes on one line share the board's own grid; a pipe with a bend does not, and its marks
+   * jumped where it met the next one. The bent one is moved along until its marks meet the other's. */
+  function carryMarks() {
+    var ends = {};
+    pipeFlow.forEach(function (rec) { if (rec.flowEl) [rec.fromKey, rec.toKey].forEach(function (k, i) { if (k) (ends[k.split('/')[0]] = ends[k.split('/')[0]] || []).push({ rec: rec, end: i, p: ports[k] }); }); });
+    function out(e) {   // how far out from its joint a mark stands, along the pipe
+      var j = pipeEnd(e.rec.flowEl, e.rec.pts, e.end), h = (e.rec.d < 10 ? 20 : 14) + (j.drawn < 0 ? -100 : 100) * j.w;
+      return { u: j.atEnd ? j.len - h : h, up: j.atEnd ? -1 : 1, drawn: j.drawn };
+    }
+    var left = Object.keys(ends), moved = {}, pass;
+    for (pass = 0; pass < 3; pass++) left.forEach(function (id) {
+      var L = ends[id];
+      L.forEach(function (a, i) { L.slice(i + 1).forEach(function (b) {
+        var ux = Math.abs(a.p.y - b.p.y) < 0.6, uy = Math.abs(a.p.x - b.p.x) < 0.6;
+        if (ux === uy || !/^(left|right)$/.test(a.p.dir) === ux || !/^(left|right)$/.test(b.p.dir) === ux || a.p.dir === b.p.dir || a.rec === b.rec) return;
+        var m = b.rec.pts.length > 2 && !moved[b.rec.id] ? b : a, o = m === b ? a : b, x = out(m), y = out(o), off = (((-(y.u + Math.hypot(a.p.x - b.p.x, a.p.y - b.p.y)) - x.u) % 50) + 50) % 50;
+        if (off < 0.05 || off > 49.95 || moved[m.rec.id]) return;
+        moved[m.rec.id] = true;
+        var el = m.rec.flowEl, turn = off * x.up * (x.drawn < 0 ? -1 : 1);
+        ['w', 't'].forEach(function (k) { var at = parseFloat(el.getAttribute('data-dash-' + k)) || 0; el.setAttribute('data-dash-' + k, (((at + turn / (k === 'w' ? 100 : 25)) % 1 + 1) % 1).toFixed(6)); });
+      }); });
+    });
   }
 
   // A fitting draws each leg from the pipe at that leg (comp_tee.js): tell it which end of the pipe it has.
@@ -1229,6 +1264,7 @@
         rec.speed = lf.speed; rec.dir = lf.dir;
         window.StdPipe.setFlowSpeed(rec.flowEl, lf.speed, lf.dir < 0, lf.sys);
       }
+      if (lf && lf.sys) S.flowRate(lf.sys, lf.active ? lf.speed : 0);
       if (active !== rec.active) {
         rec.active = active;
         rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';

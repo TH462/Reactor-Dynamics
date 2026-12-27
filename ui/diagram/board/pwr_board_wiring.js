@@ -3788,7 +3788,7 @@
   // it under the old 0.04 floor: measured, `board_check` reported the primary loop, the RCP
   // discharge run and the RCP suction run all PAUSED during a blackout while `rcs_flow` read
   // 3.64 %. If natural circulation is ever re-tuned again, check this floor with it.
-  var FRAC_STEPS = [0, 0.02, 0.04, 0.08, 0.15, 0.25, 0.40, 0.60, 0.80, 1.00, 1.25, 1.60, 2.00];
+  var FRAC_STEPS = [0, 0.02, 0.03, 0.04, 0.06, 0.08, 0.11, 0.15, 0.20, 0.25, 0.32, 0.40, 0.50, 0.60, 0.70, 0.80, 0.90, 1.00, 1.12, 1.25, 1.60, 2.00];
   var BAND_HYST = 0.15;      // overshoot past a boundary, as a fraction of the step gap
   var _band = {};
   /* A two-threshold switch for something the board shows or hides on a reading: on at `on`, off again only at `off`.
@@ -3812,11 +3812,13 @@
     _band[key] = i;
     return FRAC_STEPS[i];
   }
+  // (2026-12-26) A tenth of the way up already at the smallest flow drawn, then straight to 1 at the circuit's normal flow, so that natural circulation is
+  // seen to move; the tail of every mark follows the same number (std_pipe tailOf).
   // Fraction of rated → dash speed multiplier. Linear, because the dash IS the fluid: twice
   // the flow through the same pipe is twice the velocity. Floored at 0.1 (StdPipe's own
   // minimum) so a trickle reads as a slow crawl rather than as a stopped line — the
   // difference between "no flow" and "4 % flow" is exactly what item 18 asks the board to show.
-  function speedOf(frac) { return frac <= 0 ? 0 : Math.max(0.1, Math.min(4, frac)); }
+  function speedOf(frac) { return frac <= 0 ? 0 : Math.min(4, 0.16 + 0.84 * frac); }
 
   // Per-snapshot cache: lineFrac reads ~15 instruments and every pipe, fitting and pump asks
   // for it. Same once-per-snapshot idiom as IN().
@@ -3826,8 +3828,13 @@
     _lf.snap = s; _lf.out = lineFrac(s);
     return _lf.out;
   }
+  /* EACH CIRCUIT AGAINST ITS OWN NORMAL FLOW (owner, 2026-12-26: "we could adjust speed and tail length to indicate flow rate"): a mark runs as fast, with as long a tail,
+   * at 6 gpm (0.4 L/s) of charging as the coolant loop's at 100 %. MEASURED on the running plant, 2026-12-26: full power, charging 0.207 and letdown 0.42 of CHG_RATED;
+   * a large loss of coolant, injection at 1000 psi (7 MPa) 0.224; auxiliary feed, one pump delivering, 0.333 of the two pumps' rating. The rest are fractions of their normal flow already. */
+  var NORMAL = { charging: 0.207, letdown: 0.42, chgsuct: 0.207, eccs: 0.224, afw: 0.333, adv: ADV_CAP };
+  function rel(s, sys) { return (LF(s)[sys] || 0) / (NORMAL[sys] || 1); }
   // The banded speed for a system, for anything that draws on it.
-  function sysSpeed(s, sys) { return speedOf(bandOf(sys, LF(s)[sys] || 0)); }
+  function sysSpeed(s, sys) { return speedOf(bandOf(sys, rel(s, sys))); }
 
   // ---- pressurizer surge (#350 item 26) --------------------------------------------
   // The surge line is the one pipe on the board whose flow REVERSES in normal operation:
@@ -3947,7 +3954,7 @@
   function pipeFlowOf(id, s) {
     var sys = PIPE_SYSTEM[id];
     if (!sys) return null;
-    var frac = bandOf(sys, LF(s)[sys] || 0);
+    var frac = bandOf(sys, rel(s, sys));
     var ph = PIPE_PHASE[id], dr = PIPE_DIR[id], leg = PIPE_LEG[id];
     return {
       speed: speedOf(frac),

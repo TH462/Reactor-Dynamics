@@ -131,7 +131,7 @@
     if (phase === 'empty') return { bore: '#101a22', flow: '#101a22', empty: true, phase: 'empty', temp: tempC };
     var t = rampT(tempC);
     if (phase === 'steam') {
-      var s = sampleRamp(STEAM_RAMP, t);
+      var s = steamRGB();
       return { bore: toHex(s), flow: toHex(mix3(s, [0x10, 0x17, 0x1d], DASH_MIX)), phase: 'steam', temp: tempC };
     }
     var w = sampleRamp(WATER_RAMP, t);
@@ -668,10 +668,23 @@
   function advanceClock(ms) {
     if (wantsStill()) return;
     flowClockMs += ms;
+    glide(ms);
     for (var k in flowCyc) {
       var d = ms / 1000 / flowCyc[k];
       if (flowMode === 'paint' && d > PAINT_STEP_FRAC) d = PAINT_STEP_FRAC;   /* paint mode only: no dash steps more than a quarter period per paint (see PAINT_STEP_FRAC); clock mode and a tab resume keep real time */
       flowPhase[k] = (flowPhase[k] + d) % 8;   // eight dash periods = 200 px: the longest repeat of a row of marks (100 px) at half speed
+    }
+  }
+  /* THE FLOW RATE OF A CIRCUIT, GLIDING (owner, 2026-12-26: "for the water movement markers we could adjust speed and tail length to indicate flow
+   * rate."). flowRate(sys, speed) is where a circuit is going (0 = standing); what is drawn follows it, a second behind, speed and tail together,
+   * so a pump that stops is seen running down and no mark jumps. Everything on one circuit reads one number, so it is one length all the way round. */
+  var rateWant = {}, rateNow = {}, GLIDE_MS = 350;
+  function flowRate(sys, speed) { rateWant[sys] = speed > 0 ? clampSpeed(speed) : 0; if (rateNow[sys] == null) rateNow[sys] = rateWant[sys]; }
+  function glide(ms) {
+    for (var k in rateWant) {
+      var a = rateNow[k], b = rateWant[k];
+      if (a !== b) { a += (b - a) * (1 - Math.exp(-ms / GLIDE_MS)); rateNow[k] = a = Math.abs(a - b) < 0.004 ? b : a; }
+      if (a > 0) flowCyc[k] = DASH_CYCLE_S / Math.max(SPEED_MIN, a);
     }
   }
   var beats = new Set();   // a machine's own marks that run with a pipe's (the steam generator's streams): called on every beat, after the pipes
@@ -787,7 +800,7 @@
     var cyc = DASH_CYCLE_S / clampSpeed(speed);
     if (sys) {
       if (flowPhase[sys] == null) flowPhase[sys] = 0;
-      flowCyc[sys] = cyc;
+      flowRate(sys, speed); if (flowCyc[sys] == null) flowCyc[sys] = cyc;
       el.setAttribute('data-dash-sys', sys);
     }
     var dir0 = parseFloat(el.getAttribute('data-dash-dir'));
@@ -847,7 +860,31 @@
   var dressed = new Set(), STEAM_LEG_C = 300;   // the one steam tone of a voided loop leg, whatever its node's temperature does (owner playtest 14)
   function ss(a, b, x) { x = clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
   var WHITE = [255, 255, 255], DARK = [0x06, 0x0a, 0x0e];
-  function steamRGB(t) { return sampleRamp(STEAM_RAMP, rampT(t)); }
+  /* STEAM HAS ONE LOOK, HERE (owner, 2026-12-26: "The steam in the reactor should be the same color as the steam in the pipe."): one light gray at every
+   * temperature, in every pipe, tube, vessel, dome and shell, laid opaque; soft streaks where it moves (wisps in a pipe, steamFlow in a vessel), none where it stands. */
+  var STEAM = sampleRamp(STEAM_RAMP, rampT(STEAM_LEG_C));
+  function steamRGB() { return STEAM; }
+  FLUIDS.steam.bore = FLUIDS.wetSteam.bore = toHex(STEAM);
+  /* the streaks of steam crossing a vessel: `lines` are point lists in the drawing's units, u units a canvas px. Hidden until run(true) */
+  function steamFlow(h, lines, u) {
+    streakPath(h, '', 1, 1); var on = null;
+    var ds = lines.map(function (L) {
+      var M = measure(L), n = Math.max(2, Math.round(M.L / (5 * u))), seg = 1, haze = [], thin = [];
+      for (var i = 0; i <= n; i++) {
+        var s = M.L * i / n; while (seg < L.length - 1 && M.c[seg] < s) seg++;
+        var a = L[seg - 1], b = L[seg], l = M.c[seg] - M.c[seg - 1] || 1, f = (s - M.c[seg - 1]) / l, x = a[0] + (b[0] - a[0]) * f, y = a[1] + (b[1] - a[1]) * f, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+        [[haze, 1.2, 100], [thin, 2.4, 50]].forEach(function (q) { var o = q[1] * u * Math.sin(s / u / q[2] * 2 * Math.PI); q[0].push(rd(x + nx * o) + ',' + rd(y + ny * o)); });
+      }
+      return ['M' + haze.join('L'), 'M' + thin.join('L')];
+    });
+    var g = h('g', { fill: 'none', 'data-role': 'steam-streaks', style: '--pitch:' + 100 * u + ';display:none' }, [[6.7, 0.24, [32, 27, 14, 27], 8], [2.4, 0.5, [46, 12, 30, 12], 4]].map(function (q, i) {
+      return h('path', { d: ds.map(function (d) { return d[i]; }).join(' '), stroke: toHex(mix3(STEAM, WHITE, q[1])), strokeWidth: rd(q[0] * u), strokeLinecap: 'round', strokeLinejoin: 'round', strokeDasharray: q[2].map(function (n) { return rd(n * u); }).join(' '), style: 'animation-duration:' + (q[3] * DASH_CYCLE_S) + 's' });
+    }));
+    g.run = function (v) { v = !!v; if (v === on) return; on = v; g.setAttribute('class', v ? 'flow-streak' : ''); g.style.display = v ? '' : 'none'; };
+    return g;
+  }
+  /* FROTH: boiling water with its steam still in it, share v of steam. Never steam's flat gray: bubbles are drawn in it (`bubble`). The more steam, the closer to steam's colour */
+  function frothAt(tempC, v) { var b = mix3(mix3(waterRGB(tempC), WHITE, 0.3), STEAM, clamp01(v)); return { body: toHex(b), bubble: toHex(mix3(b, WHITE, 0.3)) }; }
   function waterRGB(t) { return sampleRamp(WATER_RAMP, rampT(t)); }
   var BUBBLE = mix3(steamRGB(STEAM_LEG_C), WHITE, 0.72);   // every bubble of steam in the coolant: pipes, SG tubes and bowls, the pump's wheel
   function steamShare(v) { return ss(0.66, 0.9, v); }      // how far a bore's own colour has gone from water to steam
@@ -862,14 +899,61 @@
   function row(o, w, p, c, col, a, still) { return { o: o, w: w, p: p, c: c, col: col, a: a, still: still == null ? 1 : still }; }
   function dots(cs, len) { return cs.map(function (c, i) { return [c, len ? len[i] : 0]; }); }
 
-  /* moving water: the reactor's streaks (comp_reactor_vessel). Long, thin, low in contrast and pointed at both ends (strokes laid one in
-   * the other, the shorter the wider, square caps), in the water's own colour, lit; off the middle line where the pipe has room. NEVER
-   * ROUND, never outlined, never as wide as the pipe: that is what a bubble or a slug is (owner, 2026-12-23: "One thing to watch is
-   * that the new water flow look doesn't get confused with a steam water mix"). STREAK: [length px, width / bore, strength, how far its
-   * middle stands ahead of the streak's]. They fade out as the bubbles take over. `fwd`: which way the line runs against its drawing. */
-  var STREAK = [[36, 0.08, 0.6], [19, 0.17, 0.85]], AHEAD = [0, 3], LIT = 0.5, LANES = [[-0.17, 14], [0.2, 39]];   // LANES: a large pipe's two lines of streaks, [offset / bore, place in the repeat]
-  function litOf(hex) { var n = parseInt(hex.slice(1), 16); return toHex(mix3([n >> 16, (n >> 8) & 255, n & 255], WHITE, LIT)); }
-  /* the same streaks on a machine's own water path (generator tubes, condenser tubes, tower rain): one <g> to colour (`stroke`), show
+  /* MOVING WATER: ONE MARK, THE SAME EVERYWHERE (owner, 2026-12-26: "some of the flow movements in the reactor are large and then suddenly become
+   * small in the pipe exiting the reactor. I think we shoul dkeep the flows the same size. Also, the light color of the flow indications could be
+   * comfused for steam. what if we used a slightly darker shade of the coolant color"). A round head and a tail that tapers away to nothing, in canvas px whatever
+   * the pipe: HEAD its radius, one every PITCH px. The tail tells the way and, with the speed, the flow rate of the circuit (tailOf). The water's own colour,
+   * darker (markOf): light is left to steam, bubbles and froth, and a bubble has a bright face and an edge (owner, 2026-12-23: "One thing to watch is that the new
+   * water flow look doesn't get confused with a steam water mix"). Standing water has no marks. LANES: a large pipe's two lines, [offset / bore, place of the head].
+   * Drawn as filled shapes laid along the MIDDLE line of the pipe (comets), so a mark that crosses a joint is one shape in two drawings, whatever bends lie before it. */
+  var HEAD = 1.35, PITCH = 50, SHADE = 0.46, LANES = [[-0.08, 14], [0.25, 39]];
+  function markRGB(w) { return mix3(w, DARK, SHADE); }
+  function markOf(hex) { var n = parseInt(hex.slice(1), 16); return toHex(markRGB([n >> 16, (n >> 8) & 255, n & 255])); }
+  // px of tail at a speed: 10 at a few per cent of the normal flow, 36 at the normal flow, 40 at most; the last of it draws in as the flow ends
+  function tailLen(speed) { return speed > 0 ? Math.min(40, 5 + 31 * speed) * Math.min(1, speed / 0.12) : 0; }
+  function tailOf(sys) { return tailLen(rateNow[sys] == null ? 1 : rateNow[sys]); }
+  // a line to lay marks on: its points, the way along to each, and, for paths that part from or join another, how much of the mark is drawn there (0 to 1)
+  function measure(pts, g) { var c = [0], i; for (i = 1; i < pts.length; i++) c.push(c[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1])); var L = c[c.length - 1], a = pts[0], b = pts[pts.length - 1], bent = L - Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.05; return { p: pts, c: c, L: L, g: g || null, bent: bent }; }
+  /* `g` for a path that shares part of its way with `main`: nothing where the two lie on each other, all of the mark once they are `far` apart */
+  function apart(pts, main, far) {
+    return pts.map(function (q) {
+      var best = 1e9, i;
+      for (i = 1; i < main.length; i++) { var a = main[i - 1], b = main[i], x = b[0] - a[0], y = b[1] - a[1], t = clamp01(((q[0] - a[0]) * x + (q[1] - a[1]) * y) / (x * x + y * y || 1)); best = Math.min(best, Math.hypot(q[0] - a[0] - x * t, q[1] - a[1] - y * t)); }
+      return ss(0.35 * far, far, best);
+    });
+  }
+  var BODY = [[0, 0], [0.12, 0.48], [0.45, 0.85], [1, 1]], TAIL = [0.16, 0.38, 0.62, 0.84, 1], BENT = [0.07, 0.14, 0.21, 0.28, 0.36, 0.44, 0.52, 0.6, 0.68, 0.76, 0.84, 0.92, 1];   // the head: [along / radius, half width / radius]; the tail's stations
+  /* the marks on `line`, heads `head` px along and every PITCH from there, running `way`, tails of `len` px, `o` px off the middle: one path string.
+   * `u`: drawing units a px across, `k`: the same along (a path stretched a little to fit) */
+  function comets(line, head, way, len, o, r, u, k) {
+    if (!(len > 0.3)) return '';
+    u = u || 1; k = k || u; r = r || HEAD; way = way < 0 ? -1 : 1;
+    var P = PITCH * k, reach = Math.max(len, r) * k, h = ((head * k) % P + P) % P, out = '', st = BODY.map(function (q) { return [q[0] * r * k, q[1] * r * u]; }), seg = 0;
+    (line.bent ? BENT : TAIL).forEach(function (t) { if (len > r) st.push([(r + (len - r) * t) * k, Math.max(0.06, 1 - Math.pow(t, 0.8)) * r * u]); });
+    while (h - P > -reach) h -= P;
+    for (; h < line.L + reach; h += P) {
+      var A = [], B = [], i, was = null;
+      for (i = 0; i < st.length; i++) {
+        var s = h - way * st[i][0], w = st[i][1], inn = s >= 0 && s <= line.L;
+        if (was && inn !== was[2]) {   // the line's end cuts the mark: the other drawing has the rest
+          var e = (was[0] < 0 || s < 0) ? 0 : line.L, t = (e - was[0]) / (s - was[0] || 1); put1(e, was[1] + (w - was[1]) * t);
+        }
+        if (inn) put1(s, w);
+        was = [s, w, inn];
+      }
+      if (A.length > 1) out += 'M' + A.join('L') + 'L' + B.reverse().join('L') + 'Z';
+    }
+    return out;
+    function put1(s, w) {
+      var c = line.c, n = c.length; if (c[seg] > s) seg = 0; while (seg < n - 2 && c[seg + 1] < s) seg++;
+      var a = line.p[seg], b = line.p[seg + 1], l = c[seg + 1] - c[seg] || 1, f = (s - c[seg]) / l, nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+      if (line.g) w *= line.g[seg] + (line.g[seg + 1] - line.g[seg]) * f;
+      var x = a[0] + (b[0] - a[0]) * f + nx * o, y = a[1] + (b[1] - a[1]) * f + ny * o;
+      A.push(rd(x + nx * w) + ' ' + rd(y + ny * w)); B.push(rd(x - nx * w) + ' ' + rd(y - ny * w));
+    }
+  }
+  function rd(v) { return Math.round(v * 100) / 100; }
+  /* the same marks on a machine's own water path (condenser tubes, tower rain): one <g> to colour (`stroke`), show
    * and run (class 'flow-streak'), one mark every `pitch` drawing units, all heads at the repeat's end. */
   function streakPath(h, d, w, pitch) {
     if (!document.getElementById('std-pipe-streaks')) {
@@ -877,30 +961,23 @@
       css.textContent = '@keyframes flowstreak{to{stroke-dashoffset:calc(var(--pitch) * -1px)}}.flow-streak>path{animation:flowstreak 2.2s linear infinite}';
       document.head.appendChild(css);
     }
-    return h('g', { fill: 'none', 'data-role': 'streaks', style: '--pitch:' + pitch }, STREAK.map(function (q, i) {
-      var len = q[0] / 50 * pitch, end = (STREAK[0][0] / 2 - AHEAD[i] - q[0] / 2) / 50 * pitch;   // end: how far this one stops short of the longest
-      return h('path', { d: d, strokeWidth: (w * q[1] / STREAK[1][1]).toFixed(2), strokeOpacity: q[2] * 0.8, strokeLinecap: 'butt', strokeLinejoin: 'bevel', strokeDasharray: '0 ' + (pitch - len - end).toFixed(2) + ' ' + len.toFixed(2) + ' ' + end.toFixed(2) });
+    return h('g', { fill: 'none', 'data-role': 'streaks', style: '--pitch:' + pitch }, [[1, 1.2], [0.45, 2.5]].map(function (q) {
+      var len = tailLen(1) * q[0] / PITCH * pitch;
+      return h('path', { d: d, strokeWidth: (w * q[1] / 2.5).toFixed(2), strokeLinecap: 'butt', strokeLinejoin: 'bevel', strokeDasharray: '0 ' + (pitch - len).toFixed(2) + ' ' + len.toFixed(2) + ' 0' });
     }));
   }
   function streaks(out, d, w, a, fwd, moving) {
-    if (a <= 0.02) return;
-    var c = mix3(w, WHITE, LIT), way = fwd < 0 ? -1 : 1;
-    (d < 6 ? [[0, 20]] : d < 10 ? [[0.13, 20]] : LANES).forEach(function (lane, second) {
-      STREAK.forEach(function (q, i) {
-        if (i && (!moving || second || d < 10)) return;   // the second line of streaks is the fainter; under 2 px on the screen a point cannot be seen: one thin stroke   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
-        var rw = row(lane[0] * d, d < 6 ? 0.3 * d : d < 10 ? 0.14 * d : d * q[1], 50, [[lane[1] + way * AHEAD[i], q[0]]], mix3(w, c, !moving ? 0.45 : d < 10 ? 0.75 : q[2]), a, 0.8);
-        rw.cap = 'butt'; out.push(rw);
-      });
-    });
+    if (a <= 0.02 || !moving) return;
+    (d < 10 ? [[0, 20]] : LANES).forEach(function (lane) { var rw = row(lane[0] * d, 1, PITCH, [[lane[1], 1]], markRGB(w), a); rw.head = lane[1]; out.push(rw); });
   }
   /* steam: a gas. A wide pale haze drifting at half the speed of a thin wisp that curls through it (both lie in a slow wave, so
    * nothing runs down the middle of the pipe as water's streak does). */
   function wisps(out, d, sg, a, strong) {
     if (a <= 0.02) return;
     var c = mix3(sg, WHITE, strong ? 0.95 : 0.8), f = strong ? 1.25 : 1, S = [];
-    S.push(row(-0.02 * d, 0.56 * d, 100, [[30, 32], [80, 14]], mix3(sg, c, 0.24 * f), a, 0.6), row(-0.02 * d, d * (d < 6 ? 0.34 : 0.2), 100, [[26, 46], [76, 30]], mix3(sg, c, (d < 6 ? 0.8 : 0.65) * f), a, 0.6));
+    S.push(row(-0.02 * d, 0.56 * d, 100, [[30, 32], [80, 14]], mix3(sg, c, 0.24 * f), a, 0), row(-0.02 * d, d * (d < 6 ? 0.34 : 0.2), 100, [[26, 46], [76, 30]], mix3(sg, c, (d < 6 ? 0.8 : 0.65) * f), a, 0));
     S[0].k = 0.5; S[0].wave = [0.1 * d, 100, 0]; S[1].wave = [0.2 * d, 50, 0];
-    S.forEach(function (rw) { rw.thread = true; out.push(rw); });   // they stay when the rest settles
+    S.forEach(function (rw) { rw.thread = true; out.push(rw); });   // standing steam has none
   }
   /* a few small bubbles, then more and larger; past about 35 % the big ones stretch into slugs and take the small ones in, so from
    * there the lit share of the pipe is the steam share; at the end the last of the water rides as drops in the steam */
@@ -937,7 +1014,7 @@
    * of a settled pipe, and how opaque each lies over the mixture (aw water, as steam) as the flow dies. settle() draws the pipes
    * with the same steam colour, so the layers meet in one tone. Both come in over the first few per cent of steam: the water layer hides
    * the mixture's own dashes, and at one per cent it must not wipe them out at a stroke. `body`: a small part drawn in one colour. */
-  function layerRGB(sg, v) { return mix3(sg, WHITE, 0.5 - 0.35 * ss(0.75, 0.97, v)); }
+  function layerRGB(sg) { return sg; }
   function settledAt(tempC, v, strat) {
     v = clamp01(v || 0);
     var e = v > 0 ? ss(0.05, 0.75, clamp01(strat || 0)) : 0, aw = e * ss(0, 0.06, v) * (1 - ss(0.96, 1, v)), w = waterRGB(tempC);
@@ -946,7 +1023,7 @@
   }
 
   // the rows of a level stretch as it settles: k 0 = mixed as given, 1 = a layer of steam over a layer of water
-  function settle(list, d, v, k, flip, w, sg) {
+  function settle(list, d, v, k, flip, w, sg, moving) {
     var h = Math.max(0.6, v * d), out = [], lay = layerRGB(sg, v), e = ss(0, 1, k), few = ss(0, 0.06, v);
     out.push(row(d / 2 - (d - h) / 2, Math.max(0.1, d - h), 100, [[50, 99.98]], w, e * (1 - ss(0.96, 1, v))));   // the water's own colour back under it
     out[0].cap = 'butt';
@@ -958,11 +1035,12 @@
         out.push(row(rw.o * flip * (1 - e) - (d - h) / 2 * e, rw.w + (h - rw.w) * e, 100, c, mix3(rw.col, lay, e), rw.a + (ss(0, 0.03, v) - rw.a) * e));
         if (e > 0.98) out[out.length - 1].cap = 'butt';
       } else out.push(row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (rw.thread ? 1 : 1 - ss(0, 0.6, k) * few), rw.still));
-      if (!rw.big) { var last = out[out.length - 1]; last.k = rw.k; last.wave = rw.wave; last.cap = rw.cap; }
+      if (!rw.big) { var last = out[out.length - 1]; last.k = rw.k; last.wave = rw.wave; last.cap = rw.cap; last.head = rw.head; }
     });
     // the water still moves under it, slowly
-    out.push(row(d / 2 - (d - h) / 2, Math.max(0.8, Math.min(0.12 * d, 0.3 * (d - h))), 50, [[14, 30]], mix3(w, WHITE, LIT), 0.8 * e * few * (1 - ss(0.8, 0.93, v)), 0.3));
-    out[out.length - 1].cap = 'butt';
+    if (moving) {
+      var run = row(d / 2 - (d - h) / 2, Math.min(1, 0.36 * (d - h) / HEAD), PITCH, [[14, 1]], markRGB(w), e * few * (1 - ss(0.8, 0.93, v))); run.head = 14; out.push(run);
+    }
     return out;
   }
 
@@ -1036,7 +1114,9 @@
       }
       return out;
     }
+    D.marks = [];
     function draw(rw, pts, at, side) {
+      if (rw.head != null) { D.marks.push({ line: measure(pts), o: rw.o * (side || sideOf(pts)), r: HEAD * rw.w * Math.sqrt(rw.a), head: rw.head - at }); D.markCol = toHex(rw.col); return; }
       var L = D.rows[n]; if (!L) L = D.rows[n] = { el: svgEl('polyline', D.g) }; n++;
       var c = rw.c.slice().sort(function (p, q) { return p[0] - p[1] / 2 - q[0] + q[1] / 2; }), da = [], i;
       for (i = 0; i < c.length; i++) { var end = c[i][0] + c[i][1] / 2, nx = i < c.length - 1 ? c[i + 1][0] - c[i + 1][1] / 2 : c[0][0] - c[0][1] / 2 + rw.p; da.push(Math.max(0.01, c[i][1]).toFixed(2), Math.max(0.01, nx - end).toFixed(2)); }
@@ -1059,7 +1139,7 @@
     function stretch(pts, level) {
       var own = level ? sideOf(pts) : D.side, flip = level && D.side && D.side !== own ? -1 : 1, at = arc, q;
       for (q = 1; q < pts.length; q++) arc += Math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1]);
-      (level ? LOOK.settled(list, d, v, strat, flip, w, sg) : list).forEach(function (rw) { if (rw.a > 0.02) draw(rw, pts, at, own); });
+      (level ? LOOK.settled(list, d, v, strat, flip, w, sg, moving) : list).forEach(function (rw) { if (rw.a > 0.02) draw(rw, pts, at, own); });
     }
     for (var j = n; j < D.rows.length; j++) put(D.rows[j].el, 'display', 'none');
     D.n = n;
@@ -1073,7 +1153,15 @@
       var sys = el.getAttribute('data-dash-sys'), cyc = parseFloat(el.getAttribute('data-dash-cyc')) || DASH_CYCLE_S;
       D.sign = sg; D.base = (sg < 0 ? 100 : -100) * T; D.run = (sg < 0 ? 25 : -25) * ((sys && flowPhase[sys] != null ? flowPhase[sys] : flowClockMs / 1000 / cyc) % 8);
     }
-    for (var i = 0; i < D.n; i++) { var L = D.rows[i]; var o = ((D.base + D.run * L.k - L.s0) % 100).toFixed(2); if (o !== L.off) { L.off = o; L.el.setAttribute('stroke-dashoffset', o); } }
+    if (D.marks && (D.marks.length || D.mk)) {
+      var sys0 = el.getAttribute('data-dash-sys'), len = sys0 ? tailOf(sys0) : tailLen(DASH_CYCLE_S / (parseFloat(el.getAttribute('data-dash-cyc')) || DASH_CYCLE_S)), path = '';
+      D.marks.forEach(function (m) { path += comets(m.line, m.head - D.base - D.run, D.sign, len, m.o, m.r); });
+      if (!D.mk) { D.mk = document.createElementNS('http://www.w3.org/2000/svg', 'path'); D.mk.setAttribute('data-role', 'flow-marks'); D.mk.setAttribute('stroke', 'none'); D.g.appendChild(D.mk); }
+      if (D.marks.length) put(D.mk, 'fill', D.markCol);
+      put(D.mk, 'd', path || 'M0 0'); put(D.mk, 'display', path ? 'inline' : 'none');
+    }
+    for (var i = 0; i < D.n; i++) { var L = D.rows[i];
+      var o = ((D.base + D.run * L.k - L.s0) % 100).toFixed(2); if (o !== L.off) { L.off = o; L.el.setAttribute('stroke-dashoffset', o); } }
   }
   function writeRows() {
     dressed.forEach(function (el) {
@@ -1081,7 +1169,7 @@
       el.__seen = true;
       if (el.style.display === 'none') { put(el.__dress.g, 'display', 'none'); return; }
       put(el.__dress.g, 'display', 'inline');
-      if (el.style.animationPlayState !== 'paused') placeRows(el, el.__dress, true);
+      if (el.style.animationPlayState !== 'paused' || el.getAttribute('data-dash-sys')) placeRows(el, el.__dress, true);   // on a circuit: it runs down with the circuit's own rate
     });
   }
   /* where line i of a large pipe's streaks stands NOW on a dressed line `el`: its two ends, its length, and `at`, the arc length from
@@ -1220,14 +1308,14 @@
     }
     function line(pts, w, col, op) { return h('polyline', { points: pts, fill: 'none', stroke: col, strokeWidth: +w.toFixed(2), strokeOpacity: op == null ? undefined : op, strokeLinecap: 'butt', strokeLinejoin: 'bevel' }); }
     /* light on a round pipe, laid over the water and its marks */
-    function sheen(P, d, wall, mirror) {
+    function sheen(P, d, wall, mirror, part) {   // part: 'wall' or 'water' alone
       var kids = [];
       SHEEN.forEach(function (q, i) {
+        if (part && (part === 'wall') !== !!q[4]) return;
         if (d < 6 && i === 1) return;   // no room for shade on a small pipe
         // on the wall (q[4]) the light stops at a bend that takes it to the other side; in the water it crosses over
         lit(P, q[0] * d + (q[4] || 0) * wall, !!q[4], mirror).forEach(function (run) { kids.push(line(str(run), Math.max(0.7, q[1] * d), q[2], q[3])); });
       });
-      if (P.weld) kids.push(h('path', { d: P.weld.map(function (w) { return 'M' + str(w).replace(' ', ' L'); }).join(' '), stroke: EDGE, strokeWidth: 0.9, strokeOpacity: 0.75, fill: 'none', 'data-role': 'pipe-weld' }));
       return h('g', { key: 'sheen', 'data-role': 'pipe-sheen' }, kids);
     }
     // the dashes alone: pipe()'s third stroke, and a component's own line that carries on from a pipe (its nozzle, bore or riser)
@@ -1406,6 +1494,6 @@
 
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
   function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); maybeLeavePaint(); }
-  window.StdPipe = { pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, STREAK: STREAK, AHEAD: AHEAD, LANES: LANES, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
+  window.StdPipe = { STEAM: toHex(STEAM), steamFlow: steamFlow, frothAt: frothAt, pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, PITCH: PITCH, LANES: LANES, measure: measure, apart: apart, comets: comets, tailOf: tailOf, flowRate: flowRate, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, markOf: markOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
     _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();

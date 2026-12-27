@@ -50,7 +50,7 @@
     var sizeD = (K.SIZES && K.SIZES[vsize]) || 8;
 
     var cx = 70, cy = 70, R = 29, Rc = 21, Rb = 14;
-    var bore = vsize === 'small' ? 10 : vsize === 'large' ? 17 : 14;
+    var bore = vsize === 'small' ? 6.2 : vsize === 'large' ? 12.4 : 8.3;   // the pipe's own bore at the sizes it stands on the board: the water goes through without a step
 
     // live display state — authoritative values come from update(); no local toggling
     var st = {
@@ -114,7 +114,7 @@
     var svg = h('svg', {
       viewBox: '41 41 58 58',
       style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' }
-    }, defs, connG, body, bolts, channelEl, walls, ballbg, ballRotG, runG, portEls.a, portEls.b, hit, hoverring);
+    }, defs, body, bolts, connG, channelEl, walls, ballbg, ballRotG, runG, portEls.a, portEls.b, hit, hoverring);
 
     // Stubs are rebuilt only on scale change (so the dash animation never restarts);
     // fluid recolor + flow show/hide are cheap in-place mutations via colorizeConns.
@@ -128,7 +128,8 @@
         var pg = K.pipe({ x1: (cx + s * Rc) * sc, y1: cy * sc, x2: (cx + s * R) * sc, y2: cy * sc, d: sizeD, fluid: { bore: '#000000', flow: '#ffffff' }, flow: true, dir: s * flowDir > 0 ? 1 : -1 });
         legs.neck(s < 0 ? 'a' : 'b', pg, P(s * R), P(s * Rc));
         connG.appendChild(pg);
-        connG.appendChild(K.flange({ x: (cx + s * R) * sc, y: cy * sc, angle: 0, d: sizeD }));
+        var face = (R - Rc) * sc, wd = RD.BoardH.neck(h, { x: (cx + s * R) * sc, y: cy * sc, dir: s < 0 ? 'left' : 'right', d: sizeD, u: 1, fill: CUT, flare: Math.min(3.5, 13.2 * sc - sizeD * 0.7), skin: function () { return face; }, inner: function () { return face; } });
+        connG.insertBefore(wd.steel, connG.firstChild);
       });
       var run = K.flowLine({ x1: P(-Rc)[0], y1: P(-Rc)[1], x2: P(Rc)[0], y2: P(Rc)[1], d: sizeD, fluid: { bore: '#000000', flow: '#000000' }, dir: flowDir });
       runG.appendChild(run);

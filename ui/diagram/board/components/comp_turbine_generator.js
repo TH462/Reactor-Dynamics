@@ -38,7 +38,7 @@
     var h = env.h;
     var gid = env.uid('tg');
     var cy = 150;
-    var STEAM_IN = env.StdPipe.phaseTempColor('steam', 272).bore, STEAM_LP = '#8d999f';   // 825 psi (5.69 MPa) steam, as the pipe that feeds it
+    var STEAM_IN = env.StdPipe.phaseTempColor('steam', 272).bore, STEAM_LP = STEAM_IN;   // 825 psi (5.69 MPa) steam, as the pipe that feeds it
 
     function R(x, y, w, ht, fill, sw, rx, stroke) {
       return h('rect', { x: x, y: y, width: w, height: ht, rx: rx || 0, fill: fill, stroke: sw ? (stroke || EDGE) : 'none', strokeWidth: sw || 0 });

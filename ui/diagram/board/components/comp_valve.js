@@ -48,7 +48,7 @@
 
     // The gate's lift and the needle both read openFrac.
     var cx = 70, cy = 70, R = 30, Rc = 21;
-    var bore = vsize === 'small' ? 13 : vsize === 'large' ? 20 : 16;
+    var bore = vsize === 'small' ? 6.2 : vsize === 'large' ? 12.4 : 10.1;   // the pipe's own bore at this drawing's size on the board (as comp_valve_horizontal.js)
     var GTOP = cy - Rc + 3, rNeed = 11.5, D2R = Math.PI / 180;
 
     // live display state — authoritative values come from update(); no local toggling
@@ -146,7 +146,8 @@
         var pg = K.pipe({ x1: ex, y1: ey, x2: px, y2: py, d: sizeD, fluid: { bore: '#000000', flow: '#ffffff' }, flow: true, dir: sg * flowDir > 0 ? 1 : -1 });
         legs.neck(sg < 0 ? 'a' : 'b', pg, [px, py], [ex, ey]);
         connG.appendChild(pg);
-        connG.appendChild(K.flange({ x: px, y: py, angle: orient === 'vertical' ? 90 : 0, d: sizeD }));
+        var face = (R - Rc) * sc, wd = RD.BoardH.neck(h, { x: px, y: py, dir: dirFor(sg), d: sizeD, u: 1, fill: CUT, flare: Math.min(3.5, 13.2 * sc - sizeD * 0.7), skin: function () { return face; }, inner: function () { return face; } });
+        connG.insertBefore(wd.steel, connG.firstChild);
       });
       runEl = K.flowLine({ x1: 0, y1: 0, x2: 1, y2: 0, d: sizeD, fluid: { bore: '#000000', flow: '#000000' }, dir: flowDir });
       runG.appendChild(runEl);
