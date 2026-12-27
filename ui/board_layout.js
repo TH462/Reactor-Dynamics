@@ -127,9 +127,25 @@
     var out = {}, H = HAND_D[small ? 'small' : 'big']; Object.keys(made).forEach(function (i) { var t = made[i]; if (!t) return; var d = i in STAY ? STAY[i] : LOOPS.test(t[2]) && i !== 'ims2jva1ff5' || /^(imsgt98wjjc|bdSgPress|imsgti1p0rm|ims3w1cb6jc|ims3w1lj7n6)$/.test(i) ? D : D + (/^(bdAdvPct|=imrpp99kx2y|ims3wm0d0bu|imsgunuyvon|imrmstovyli|imrmsu1bl4r|imrppej8ulo|bdSealInjection)$/.test(i) ? G : R), h = H[i] || {}; t = t.slice(); if (/^(imsgti1p0rm|bdSealInjection|imsgti0gnpf|ims3w1cb6jc|ims3w1lj7n6|ims2jva1ff5)$/.test(i)) { var dy = small ? 16 : 7; t[1] += dy; t[4] = t[4].map(function (q) { return [q[0], q[1] + dy]; }); } t[0] = h.x != null ? h.x : t[0] + d; if (h.y != null) t[1] = h.y; if (h.how != null) t[5] = h.how; t[4] = h.l || (t[4] ? t[4].map(function (q) { return [q[0] + d, q[1]]; }) : t[4]); out[i] = t; }); return out;
   }
 
+  /* THE LOOP WITH THE OLD BOARD'S DISTANCES AGAIN (owner, 2026-12-27: "The primary loop is squished together ... I think we should make it like the old board again and try from there. I also think we should put the more important reactor
+   * indications in the space above the reactor."). From ui/diagram/board/pwr_board_data.js, moved by -4, +45: reactor 535 -> 531, pressurizer 795 -> 791, steam generator 960 -> 956, pump 930 -> 926, relief valve 905 -> 901, block valve 810 -> 806,
+   * and the relief valves on the right of the pressurizer. Everything right of the loop goes W on; the building's own readings stand at its fans and its spray header, under the roof. ?loop=was: the arrangement before, for the comparison only */
+  var W = 70, K = SETS.desk;
+  SETS.wide = set(K, { way: 1, P: 841, sg: 956, let: 31, t: { acc: 716, spray: 787, si: 850, chg: 870 }, inv: K.inv + W, hx: K.hx + W, ax: K.ax + W, feedX: K.feedX + W, exh: K.exh + W, feed: K.feed + W, x1: K.x1 + W, right: K.right + W, wall: [526, 1131, 204, 84], ring: [716, 247, 74], /* the fans in a row over the spray header (owner, 2026-12-27) */ fans: [[677, 227], [703, 227], [729, 227], [755, 227]] });
+  var LOOP = {   // the readings of the loop, by hand: x, y, how, line. Those right of the loop go W with their machines
+    imrr4fnxhlc: [710, 525, '', [[737, 565], [737, 578]]], imrr4g29a7c: [745, 643, '', [[772, 635], [772, 626]]], imsgteavgid: [886, 668, '1', [[966, 659], [966, 648]]], imsgt6qmdgx: [886, 364, '', [[883, 371], [846, 371], [846, 352]]],
+    ims5gq44zgr: [886, 406, '', [[883, 431], [852, 431]]], ims5gprvl7n: [886, 452, '', [[883, 477], [852, 477]]], bdPrtPress: [955, 263, '', [[962, 293], [962, 302], [920, 302]]], imrsgch20pv: [955, 229, '', [[949, 255], [949, 284], [898, 284]]], ims2jf7fv7m: [872, 214, '', [[915, 243], [915, 251]]],
+    bdSafetyStatus: [881, 330, '', [[880, 328], [880, 314]]], imrppyp0wfo: [786, 754, '1', [[783, 762.5], [763, 762.5]]], imrpq0n2ujv: [786, 773, '1', [[783, 781.5], [761, 781.5]]], imsgti1p0rm: [886, 703, '1', [[930, 701], [930, 694]]], ims3w1cb6jc: [886, 725, '1', [[930, 744], [930, 747]]], ims3w1lj7n6: [1121, 704, 'r', [[1112, 736], [1112, 747]]], bdCtmtPress: [648, 256, '1', null], imrpk4pjcpd: 0, imro6qutiht: 0
+  }, HALL = { bdAdvPct: [-4, -4, ''], '=imrpp99kx2y': [0, 4], imrmsu1bl4r: [-9, 0, null, -6], ims3wm0d0bu: [6, 0], bdTurbRpm: [4, 0], imrmstovyli: [-3, 0], imrsgkz4lq0: [9, 0, null, 9] }, LOOP_S = { imsgteavgid: [886, 670, '1', [[966, 661], [966, 648]]], imrr4fnxhlc: [704, 494, '', [[737, 535], [737, 578]]], imrr4g29a7c: [742, 643, '', [[772, 635], [772, 626]]] };
+  function wide(made, small) {
+    var t = desk(made, small), out = {}; Object.keys(t).forEach(function (i) { var q = t[i], h = small && LOOP_S[i] || LOOP[i]; if (h === 0 || !q) return; q = q.slice(); if (h) { out[i] = [h[0], h[1], q[2], q[3], h[3], READS[i][2] + h[2], 1]; return; }
+      var d = /^(imsgt98wjjc|bdSgPress)$/.test(i) ? SETS.wide.sg - K.sg : W, m = !small && HALL[i]; q[0] += d + (m ? m[0] : 0); if (m) { q[1] += m[1]; if (m[2] != null) q[5] = READS[i][2] + m[2]; } if (q[4]) q[4] = q[4].map(function (p) { return [p[0] + d + (m && m[3] || 0), p[1]]; }); out[i] = q; }); return out;
+  }
+  var WAS = /[?&]loop=was\b/.test((globalThis.location || {}).search || '');
+
   function build(o, small) {
     if (!o || typeof o === 'string') o = SETS[o] || SETS[PICK];
-    if (small && o === SETS.desk) o = set(o, { iy: A.iy + 16, t: { spray: 738, acc: 730, si: 828, chg: 842 } });   // its type is larger against the pipes: more room between pump and charging line
+    if (small && (o === SETS.desk || o === SETS.wide)) o = set(o, { iy: A.iy + 16, t: o === SETS.desk ? { spray: 738, acc: 730, si: 828, chg: 842 } : o.t });   // its type is larger against the pipes: more room between pump and charging line
     var L = RD.PhoneLayout.sheet(); L.flip = {}; L.small = !!small;
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };
     loop(L, o); (o.where === 'under' ? under : beside)(L, o); hall(L, o);
@@ -171,5 +187,5 @@
     imrppyp0wfo: ['inventory', 0, '', ACC, 0.5, 0.35, '665 psi'], imrpq0n2ujv: ['inventory', 0, '', ACC, 0.5, 0.7, '100 %'], bdCtmtPress: ['containment', 1, '', 'bldg', 0.1, 0.1, '0.0 psig'], ims2jva1ff5: ['reactor', 1, '1', 'pms3l18h7og', 1, 0.8, '613 ppm'], imrpk4pjcpd: ['reactor', 1, '', 'reactorVessel', 0.4, 0.1, '606/627'], imrppeh5hkb: ['turbine', 1, '1', 'turbineGenerator', 0.8, 0.3, '100 MW'],
     imro6qutiht: ['reactor', 0, '', 'reactorVessel', 0.3, 0.75, '5e5 cps']
   };
-  RD.BoardLayout = { READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, desk: desk, WIDER: D + R, PICK: PICK, set: set, base: A, made: {} };
+  RD.BoardLayout = { READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, NOW: WAS ? 'desk' : 'wide', desk: WAS ? desk : wide, WIDER: D + R + (WAS ? 0 : W), PICK: PICK, set: set, base: A, made: {} };
 })();

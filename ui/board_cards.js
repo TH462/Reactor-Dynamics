@@ -42,7 +42,7 @@
   function size() {
     if (PH()) { var q = PH().size(); small = decided = true; fresh = { spare: 0 }; LAY = q.lay; TAGS = q.tags; PANEL = q.panel; BOUNDS = q.bounds; GH = 80; GW = 90; GW0 = PANEL.x; TOP = PANEL.y; return; }
     small = pick(); decided = true;
-    LAY = RD.BoardLayout.build('desk', small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = RD.BoardLayout.desk(small ? made.tagsSmall : made.tags, small);
+    LAY = RD.BoardLayout.build(RD.BoardLayout.NOW, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = RD.BoardLayout.desk(small ? made.tagsSmall : made.tags, small);
     var F = 198, L = RD.BoardLayout.WIDER, x0 = 522; fresh = room(); GH = Math.round(tall(small) - 608 + Math.min(24, fresh.spare)); TOP = F - GH; PANEL = null;   // the gauges get what the plant leaves
     BOUNDS = { x: x0 - 7, y: TOP - 7, w: 913 + L + 14, h: 792 - TOP + 14 }; GW = (913 + L + 5) / 6; GW0 = x0;
   }
@@ -285,11 +285,18 @@
   /* ---- one source for every copy of a reading: what the board's own tile shows ---- */
   function valve(id, s) { var o = drv().compProps({ id: id }, s), f = o && o.openFrac; return f == null ? '' : f >= 0.98 ? 'Open' : f <= 0.02 ? 'Shut' : Math.round(f * 100) + ' %'; }
   function si() { return !!(ctx && ctx.units && ctx.units() === 'SI'); }
+  /* the lit key of a control as a word at its machine: the first of each list is the ordinary one */
+  var MODE = { '=m:spray': ['imro8zestdm', 'imro900yzeq', 'imro901sddd'], '=m:heat': ['imro969lnex', 'imro96ei9hd', 'imro96h8lip'], '=m:chg': ['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b'], '=m:adv': ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose'] };
+  function lit(id) { var L = MODE[id], n = -1, w = ''; L.forEach(function (i, k) { var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'); if (n < 0 && b && b.classList.contains('bd-active')) { n = k; w = (b.firstChild.nodeValue || b.textContent || '').trim(); } }); return { n: w === 'MANUAL' ? 'MAN' : w, u: '', c: n > 0 ? '#ffd166' : '', odd: n > 0 }; }
   function src(id, s) {
     var F = s.instruments || {}, T = s.true_state || {};
     if (id === '=temp') return { n: F.containment_temp == null ? '\u2014' : (si() ? F.containment_temp : F.containment_temp * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     if (id === '=fans') return { n: F.ctmt_fan_active ? pp() || small ? 'Emergency' : 'Emergency cooling' : fansOn(s) ? 'Running' : 'Stopped', u: '', c: '' };
     if (id === '=tref') return { n: F.tref == null ? '\u2014' : (si() ? F.tref : F.tref * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
+    /* states that only a key of the panel said (owner, 2026-12-27: "A player should be able to understand the plant without looking at the control panel.") */
+    if (MODE[id]) return lit(id); if (id === '=turb') return { n: F.turbine_tripped === true ? 'TRIPPED' : 'LATCHED', u: '', c: F.turbine_tripped === true ? '#ffd166' : '', odd: F.turbine_tripped === true };
+    if (id === '=rhr') return { n: F.rhr_valve_open ? F.rhr_running === true ? 'RUNNING' : 'ALIGNED' : 'ISOLATED', u: '', c: '', odd: !!F.rhr_valve_open };
+    if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, nb = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }).length, off = F.rps_scrammed === true; return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : '', odd: off }; }
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
     var t = el.tiles[id] || (el.tiles[id] = tile(id)); if (!t) return { n: '', u: '', c: '' };
@@ -438,15 +445,15 @@
   function has(m) { return EMERGENCY.some(function (q) { return q[0] === m; }); }
   /* ---- the backings ---- */
   function backs() {
-    var WALL = LAY.wall.join(' '), W = LAY.o.wall, mid = (W[0] + W[1]) / 2, ry = W[2] + 34, DROPS = [], i, FANS = LAY.o.fans; for (i = -5; i < 6; i++) DROPS.push(mid + i * 19);
+    var WALL = LAY.wall.join(' '), W = LAY.o.wall, RG = LAY.o.ring || [(W[0] + W[1]) / 2, W[2] + 34, 100], mid = RG[0], ry = RG[1], half = RG[2], DROPS = [], i, FANS = LAY.o.fans; for (i = -5; i < 6; i++) DROPS.push(mid + i * half * 0.19);
     var g = sv('svg', { 'class': 'cc-backs', width: 2400, height: 1600, 'aria-hidden': 'true' });
     sv('path', { d: WALL, 'class': 'cc-bldg' }, g);
     /* under every machine: the wall, and what works inside it */
     var c = el.ctmt = sv('g', { 'class': 'cc-ctmt' }, g); sv('clipPath', { id: 'ccBldg' }, c).appendChild(sv('path', { d: WALL }));
     el.sump = sv('rect', { x: 505, y: LAY.floor, width: 1023, height: 0, 'class': 'cc-sump', 'clip-path': 'url(#ccBldg)' }, c);
-    sv('path', { d: 'M' + (mid - 100) + ' ' + ry + 'H' + (mid + 100) + DROPS.map(function (x) { return 'M' + (x - 4) + ' ' + (ry + 5) + 'L' + x + ' ' + ry + 'L' + (x + 4) + ' ' + (ry + 5); }).join(''), 'class': 'cc-ring' }, c);
+    sv('path', { d: 'M' + (mid - half) + ' ' + ry + 'H' + (mid + half) + DROPS.map(function (x) { return 'M' + (x - 4) + ' ' + (ry + 5) + 'L' + x + ' ' + ry + 'L' + (x + 4) + ' ' + (ry + 5); }).join(''), 'class': 'cc-ring' }, c);
     el.drops = sv('path', { 'clip-path': 'url(#ccBldg)', d: DROPS.map(function (x, i) { return 'M' + x + ' ' + (ry + 10 + i % 3 * 7) + 'V' + (LAY.floor - 6); }).join(''), 'class': 'cc-drops' }, c);
-    el.fans = FANS.map(function (f) { var o = sv('g', { transform: 'translate(' + f + ')' }, c); sv('circle', { r: 9 }, o); return sv('path', { d: 'M0 0C-4 -3 -3 -8 0 -8C2 -6 2 -3 0 0C4 0 8 1 7 4C4 5 1 3 0 0C0 4 -3 8 -6 6C-6 3 -3 1 0 0' }, o); });
+    el.fans = FANS.map(function (f) { var o = sv('g', { transform: 'translate(' + f + ')', 'class': 'cc-fan' }, c); sv('circle', { r: 9 }, o); return sv('path', { d: 'M0 0C-4 -3 -3 -8 0 -8C2 -6 2 -3 0 0C4 0 8 1 7 4C4 5 1 3 0 0C0 4 -3 8 -6 6C-6 3 -3 1 0 0' }, o); });
     ['cc-wash', 'cc-wall', 'cc-core'].forEach(function (n) { sv('path', { d: WALL, 'class': n }, c); });
     el.stage.insertBefore(g, el.stage.firstChild); el.backs = g;
     var h = sv('svg', { 'class': 'cc-sg', width: 2400, height: 1600, 'aria-hidden': 'true' }, el.stage); el.sg = {}; el.shade = {}; var SG = 'matrix(0.6056 0 0 0.6056 ' + (LAY.at.steamGenerator.x + 0.616 - 69 * 0.6056) + ' ' + (LAY.at.steamGenerator.y - 20 * 0.6056) + ')'; Object.keys(STEAM_GEN).forEach(function (k) { el.sg[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'vector-effect': 'non-scaling-stroke', 'class': 'cc-half cc-quiet cc-g-' + k }, h); el.shade[k] = sv('path', { d: STEAM_GEN[k], transform: SG, 'class': 'cc-shade' }, h); });
@@ -493,7 +500,7 @@
   /* moved once per paint, as the plant's pumps are: nothing here has a timer */
   function building(s) {
     var T = s.true_state || {}, F = s.instruments || {}, on = !!T.ctmt_spray_active, safe = !!T.ctmt_fan_safety, run = fansOn(s), h = Math.round(Math.max(0, Math.min(100, T.containment_sump_pct || 0)) * 0.7);
-    el.ctmt.classList.toggle('cc-spraying', on); el.ctmt.classList.toggle('cc-safety', safe && run); if (el.sumpH !== h) { el.sumpH = h; el.sump.setAttribute('y', LAY.floor - h); el.sump.setAttribute('height', h); }
+    el.ctmt.classList.toggle('cc-spraying', on); el.ctmt.classList.toggle('cc-safety', safe && run); el.ctmt.classList.toggle('cc-fansoff', !run); if (el.sumpH !== h) { el.sumpH = h; el.sump.setAttribute('y', LAY.floor - h); el.sump.setAttribute('height', h); }
     if (el.still == null) el.still = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); if (el.still || (s.metadata && s.metadata.running === false)) return;
     el.turn = ((el.turn || 0) + 1) % 360; if (run) el.fans.forEach(function (f) { f.setAttribute('transform', 'rotate(' + el.turn * 24 % 360 + ')'); }); if (on) el.drops.setAttribute('stroke-dashoffset', -el.turn * 5 % 18);
   }

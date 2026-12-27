@@ -114,3 +114,18 @@
 /* To trip: in the right corner of the Reactor power gauge. The readings of the reactor, above it, are one group with a line at its left; the building's stand apart from them */
 .pp-list.pp-head { transform: translateX(-100%); } .pp-head .pp-li { align-items: flex-end; } .pp-group .pp-li { position: relative; } .pp-group .pp-li::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 2px; background: #3a4a58; }
 .cc.pp .cc-tag.pp-more:not(.pp-in)::before { inset: 0 -3px !important; }   /* the box of a secondary reading is closer: it has less room */
+
+/* the reactor's group: names left, figures right, one faint frame. ui/board_ctl.js core() */
+.pp-rx { position: absolute; z-index: 4; box-sizing: border-box; width: 188px; padding: 2px 7px 3px; display: flex; flex-wrap: wrap; cursor: pointer; border: 1px solid #3a4a58; border-radius: 5px; background: #0a1017; } .pp-rx [hidden], .cc-tag .pp-st[hidden] { display: none !important; }
+.pp-ri { flex: 0 0 100%; order: 1; display: flex; justify-content: space-between; align-items: baseline; height: 18px; line-height: 18px; white-space: nowrap; } .cc.pp .pp-ri * { line-height: 18px; } .cc.pp .pp-ri .cc-copy, .cc.pp .pp-ri .cc-n { font-size: 16.5px; }
+.pp-ra { flex: 1 1 auto; justify-content: flex-start; gap: 5px; } .pp-rb { flex: 0 0 auto; gap: 5px; }
+.pp-rh, .pp-r2 { height: 15px; } .cc.pp :is(.pp-rh, .pp-r2) * { line-height: 15px; } .pp-r2 { order: 2; } .cc.pp :is(.pp-rh, .pp-r2) :is(.cc-lab, .cc-u) { font: 500 var(--more)/15px var(--cc-font); color: #8497a6; } .cc.pp .pp-r2 .cc-copy, .cc.pp .pp-r2 .cc-n { font-size: max(13.2px, var(--more)); } .cc.pp .pp-r2 .cc-copy { color: #b3c2ce; } .cc.pp .pp-rh .cc-copy { color: #8497a6; } .cc.pp .pp-rh .cc-copy, .cc.pp .pp-rh .cc-n { font-size: var(--more); font-weight: 600; }
+.cc.cc-small .pp-rx { width: 232px; } .cc.cc-small .pp-ri { height: 21px; } .cc.pp.cc-small .pp-ri * { font-size: 19.9px !important; line-height: 21px !important; } .pp-ri.cc-guide { outline: 2px solid #4fe3ff; border-radius: 3px; }
+/* the word of what a system does, behind its reading */
+.cc.pp .cc-tag .pp-st.cc-copy, .cc.pp .cc-tag .pp-st .cc-n { font-size: var(--more) !important; font-weight: 600 !important; } .cc.pp .cc-tag .pp-st { color: #8497a6; } .cc.pp .cc-copy > .pp-st { margin-left: 6px; }
+/* the copy of ΔREF beside the rod keys is small: the reading itself stands over the reactor */
+.pp-col .pp-dev .pp-text { font-size: 12px; } .pp-col .pp-dev .pp-fig, .pp-col .pp-dev .pp-fig * { font-size: 12px !important; } .pp-col .pp-dev .pp-fig .cc-u, .pp-col .pp-dev .pp-fig .bd-unit { font-size: 10.5px !important; }
+.cc.pp .cc-tag:not(.cc-line1):not(.cc-r):not(.pp-in) { align-items: flex-start; }   /* name and figure are as wide as their words, not as each other */
+/* running: light and turning; shut off: dull grey and still (owner, 2026-12-27) */
+.pp .cc-ctmt:not(.cc-fansoff) .cc-fan :is(circle, path) { opacity: .85; } .pp .cc-ctmt.cc-fansoff .cc-fan :is(circle, path) { opacity: .3; }
+.pp-read span { background: #0a1017; }   /* its notice in a small window lies over the fans for four seconds */
