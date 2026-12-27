@@ -88,7 +88,7 @@
    "1700 psi is the lowest value the setting takes, and below that you lower the pressure by hand."
   ],
   "pwr_cooldown-6": [
-   "The gauge reads no higher than 149 °F, so it shows this only below about 600 psi.",
+   "Subcooling reads no higher than 149 °F, so it shows this only below about 600 psi.",
    "That is why the cooling came first: water at 547 °F would begin to boil at about 1020 psi, and the pressure has to go far below that."
   ],
   "pwr_cooldown-7": [

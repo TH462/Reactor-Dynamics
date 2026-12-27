@@ -113,13 +113,14 @@
    * label — which on `pwr_startup` 4 is defensible (the step tells them to open the tool first),
    * but is not what was written here, and a gate that counts elements by class cannot see it.
    * Do not re-derive the old claim from the `||` below; the DOM, not the operator, decides it. */
-  /* ONE ENTRY ON PURPOSE. `Speed control` was here and is DELETED (quality pass, 2026-09-12):
+  /* EVERY ENTRY IS A LABEL A STEP NAMES. `Speed control` was here and is DELETED (quality pass, 2026-09-12):
    * nothing resolved it — the speed-bar glow is COMPUTED in ui/app.js from the active step's own
    * hold, not authored as an `hl` label — and a step that did name it would red
    * `run_manual_controls`, because the label is not in the board's CONTROL_LABEL_MAP. A shell
    * target only belongs here if a step can name it. */
   var SHELL_TARGETS = {
     'Plot point': '#oomWin [data-oom="plot"]',
+    'Plot window close': '#oomWin [data-oom="close"]',
     /* the inside steam break's spray row (2026-12-14-develop-q): the annunciator tile, present only while it sounds */
     'Containment Spray Alarm': '#alarmStack .alarm-tile[data-ack="ctmt_spray_on"]'
   };

@@ -292,7 +292,13 @@ var missed = SHOULD.filter(function (t) { var m = pool(); LP(m, 2).s.learn += ' 
   /* Startup 12: the plot window left open, the check beside it met: the circle goes on to what Continue needs, and the press gets no X; closed early, it has its X at once */
   var s12 = at(L, 'pwr_startup', 12).s, k = s12.do.findIndex(function (d) { return d.look; }), c12 = function (row, seen) { var c = { step_index: 0, accs: s12.accs.map(function (e, r) { return { met: r < row }; }), row_now: [], do_met: s12.do.map(function () { return false; }), do_ever: [], when_on: [], do_look: s12.do.map(function (d) { return !d.look || seen; }) };
     return s12.do.map(function (d, i) { return d.fix ? '' : i === k ? '[' + S.mark(s12, i, c) + ']' : S.mark(s12, i, c) === 'now' ? 'o' : ''; }).join('').replace(/^o?/, function (m) { return m ? 'first' : ''; }); };
-  got = [c12(0, true), c12(1, false), c12(1, true)].join(' '); ck('Startup 12: with the plot window left open the circle goes on to the wait', got === 'first[done] []o [done]o', got); })();
+  got = [c12(0, true), c12(1, false), c12(1, true)].join(' '); ck('Startup 12: with the plot window left open the circle goes on to the wait', got === 'first[done] []o [done]o', got);
+  /* THE CIRCLE AND THE OUTLINE (critic of 1.12.0-rc4, 2026-12-27): Continue is lit and the circle stands on such a press: its button is outlined, in all five; the press made, nothing is. The names are written here, not read from the pool */
+  var RG = require('./ckl_ring.js'), src = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'), rings = function (src) { var R = RG.rings(RD, function () { return true; }, src), o = []; L.forEach(function (x) { x.s.do.forEach(function (d, i) { if (!d.look) return;
+    var c = { procedure_id: x.p.id, step_index: x.i, awaiting_ack: true, accs: x.s.accs.map(function () { return { met: true }; }), do_met: [], do_ever: [], when_on: [], do_look: x.s.do.map(function (q, k) { return k !== i; }) }, a = R(x.s, c).join(), m = S.mark(x.s, i, c); c.do_look[i] = true; o.push(x.k + ' ' + m + ' ' + (a || 'dark') + '/' + (R(x.s, c).join() || 'dark')); }); }); return o.sort().join(' | '); };
+  want = ['pwr_raise_power-1 now Trip Blocks/dark', 'pwr_raise_power-1 now Trip Blocks/dark', 'pwr_startup-12 now Plot window close/dark', 'pwr_startup-16 now Trip Blocks/dark', 'pwr_startup-9 now Trip Blocks/dark'].join(' | '); got = rings(src);
+  ck('a press that only opens or closes a list has the outline while it has the circle, Continue lit, and not after it', got === want, got);
+  var cutSrc = src.replace('if (un >= 0) return {', 'if (false) return {'); ck('   red when broken: the outline is out once Continue is lit', cutSrc !== src && rings(cutSrc) !== want, rings(cutSrc)); })();
 /* 12: on a live plant at startup 8, SOURCE RANGE put at 2.1e4 for a moment and back at 1.0e4 */
 (function () {
   var run = function (br) {

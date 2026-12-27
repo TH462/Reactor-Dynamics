@@ -4350,7 +4350,8 @@ async function testWatchGlowRendered(page) {
       if (mk) press = mk[1] === 'w' ? [] : (st.do[+mk[2]].hl || []).slice();
       /* -2: every row met on a step that authors substep lists — nothing pulses, the step's watch
        * list stays (#809 quality pass; `cklSubstepHl`). */
-      if (head === -2) { press = []; watch = st.do ? [] : (st.hl_watch || []).slice(); }   // a short step that is done marks nothing
+      if (head === -2) { if (!mk) press = [];   /* '-2/d2': Continue is lit and line 2 still carries the circle (a list to close, or the standing order) */
+        watch = st.do ? (mk && st.stand && st.do[+mk[2]].when ? st.stand.watch.slice() : []) : (st.hl_watch || []).slice(); }   // a short step that is done marks nothing
       /* The watch count reads `data-ckl-w`, the AUTHORED watch labels: since #809 a watch label wears
        * one of three classes by what its element is (solid indication / dashed checked control / dim
        * card), and the cards derived from a lit control carry the dim class with no attribute. */

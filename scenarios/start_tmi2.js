@@ -172,7 +172,7 @@
           // (MEASURED seed 42, ECCS STOP one minute late at 9 min: 2,457 psi and five safety lifts by 7 h 30 min).
           // `pump_running`: RCP ON pressed before this step holds 37 degF of margin at 1,378 psi, and the card stayed dark for good (MEASURED, ON at 5 h, seeds 42 / 7;
           // run_start_tmi2_b rides it). The pump is off here on the listed route, so it cannot light the card early.
-          ['~7 h 30 min', 'Press OPEN beside Block valve.', 'Hydrogen gas goes out, water comes in.',
+          ['~7 h 30 min', 'Open the block valve again.', 'Hydrogen gas goes out, water comes in.',
             { act: true, only: DETOUR.concat({ p: 'rcs_h2_kg', min: 6.6 }), cue: [{ any: [{ clock: 27000 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }, { any: [{ p: 'subcooling_margin', ch: 'instr', max: 2.8 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }, { p: 'pump_running', v: true }] }],
               done: { id: 'vent', p: 'block_valve_open', v: true, live: true, after: 'restart2' }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
           /* WATER OVER THE GAS (not in 1979's order). MEASURED with the ECCS STOP at 9 min (seeds 42, 7) or everything 20 min late: the open valve lets
@@ -182,7 +182,7 @@
           ['~7 h 45 min', 'Subcooling over 50 °F, block valve open: press ON beside Coolant pump.', 'The pump moves water past the gas.',
             { act: true, quiet: true, only: DETOUR.slice(0, 2).concat([{ p: 'block_valve_open', v: true }, { p: 'rcs_h2_kg', min: 6.6 }, { p: 'subcooling_margin', ch: 'instr', min: 45 / 1.8 }]), cue: { p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 },
               done: { id: 'rcp_early', p: 'pump_running', v: true, live: true, after: 'vent' }, hl: ['RCP — On', 'Subcooling Margin'], due: false }],
-          ['~10 h', 'Hydrogen alarm or pump on: press CLOSE beside Block valve.', 'The gas is out.',
+          ['~10 h', 'Hydrogen alarm or pump on: close the block valve again.', 'The gas is out.',
             { act: true, only: [WHOLE, { p: 'block_valve_open', v: true }], cue: [{ any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] }, { any: [{ p: 'ctmt_h2', ch: 'instr', min: 4.1 }, { p: 'rcs_h2_kg', max: 3 }, { p: 'pump_running', v: true }] }],
               done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
           ['~10 h', 'Primary tab: press AUTO under Heaters.', 'Higher pressure stops the boiling.',
@@ -194,7 +194,7 @@
            * reading of 50 counts. LEVEL is the rule's normal 5 %: with the heaters on it settles at 25 %, and a 30 % cue
            * was missed by a point on a saved core (31 % at 50 degF, 23 % ten minutes on). `after: 'heat'`: the crew's STOP, on a cold minute, met this row's
            * two readings and checked it (seed 42). */
-          ['~11 h', 'Subcooling over 50 °F, level over 5 %: press STOP.', 'The loop has enough water.',
+          ['~11 h', 'Subcooling over 50 °F, level over 5 %: press STOP.', 'The water is enough.',
             { act: true, only: WHOLE, cue: [{ p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 }, { p: 'pzr_level', ch: 'instr', min: 5 }],
               done: { id: 'stop3', p: 'eccs_pumps_running', v: false, after: 'heat', and: [{ p: 'subcooling_margin', ch: 'instr', min: 25 }, { p: 'pzr_level', ch: 'instr', min: 4 }] },
               hl: ['ECCS — Stop', 'Subcooling Margin', 'Pressurizer Level'], due: false }],

@@ -44,7 +44,7 @@ module.exports = function (h) {
     { name: '725 psi graded elsewhere', check: 'numbers', step: 1, run: function (x) { x.s.accs[1].v = 5.5; } },
     { name: 'another setpoint to type', check: 'numbers', step: 13, run: function (x) { act(x.s, 'Pressure setting').t = act(x.s, 'Pressure setting').t.replace('2235', '2225'); } },
     { name: '544 °F typed wrong in the tick', check: 'numbers', step: 14, run: function (x) { x.s.accs[0].tick = x.s.accs[0].tick.replace('544', '534'); } },
-    { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { act(x.s, 'Leave the heaters off').t = 'Wait for the pumps.'; } },
+    { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { var a = act(x.s, 'Leave the heaters off'); a.t = 'Wait for the pumps.'; delete a.line; } },
     { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { x.s.do = x.s.do.filter(function (d) { return d !== act(x.s, 'TRIP BLOCKS'); }); } },
     { name: 'an `until` the layer cannot read', check: 'readable', step: 2, run: function (x) { act(x.s, 'SCRAMMED').until.p = 'scram_latched'; } }]
   }; };
