@@ -59,6 +59,18 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.0-rc5] — 2026-12-27
 
+### Fixed — from the play test of 1.12.0-rc5 (2026-12-27)
+
+- **The injection pumps show no discharge pressure without power.** Station blackout, then a 40 % small-break LOCA: DISCG on the ECCS TANK read 1,383 psi (9.54 MPa) beside INJ FLOW 0. The auxiliary feed pump already read 0; the cooldown pump has no pressure reading.
+- **A number box that takes no number now is gray and says why when pressed** (DUMP SETPOINT while the card reads TAVG, ADV SP unless MAN is lit). The reason stands where a refused button puts it.
+- **Digits that belong to a number box are no clock keys.** 135 typed on the locked DUMP SETPOINT, or typed again right after Enter, took the clock to 600×. From Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 seconds pass without a digit (after a locked press, from the first digit on).
+- **Davis-Besse: the STOP row lights when STOP works**, 60 s after injection starts, not at once. New field `eccs_stop_ready` in the control state; saves are unchanged.
+- **Cooldown step 11: the card and the Instructor name the same Cooldown rate**, below −90 °F/hr (−50 °C/hr); the message said −92. The two orders for a slow cooldown no longer overlap in words.
+- Startup Part 2 step 11 asks for and ticks at one number, 9.0e-9 A. It is the number that was graded.
+- Main Menu's Continue names a scenario. It said "Free Play, Mode 3, Hot Standby".
+- Scenario lists: a range of times stays on one line. Chart names: no word breaks in the middle ("Containmen / t Press" at 1366x768).
+- Wording in four scenario lists, Cooldown step 11, Raise Power and the trip report.
+
 ### Fixed — from the reviews of the merged candidate (2026-12-27)
 
 - **A workstep that only opens or closes a list gets its X from the press**, not before (Startup Part 2 steps 9, 12, 16; Startup Part 3 step 1). Continue does not wait for it.

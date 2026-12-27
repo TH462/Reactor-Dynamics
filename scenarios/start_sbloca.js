@@ -62,7 +62,7 @@
             { done: { p: 'pzr_level_pct', max: 40 }, hl: ['Plant Pressure', 'Pressurizer Level'] }],
           // MEASURED: the reactor trips at 0:22-0:25 (printed 25-35 s for the two together) on OVERTEMPERATURE DELTA-T (ot_delta_t), SI at 0:34 on LOW PRESSURIZER PRESSURE.
           // Ginna's analysis trips on low pressurizer pressure (UFSAR ch15 §15.6.4.1.3.4): the departure of DESIGN_COMPANION 8.55.
-          ['25–35 s', 'The reactor trips, then safety injection (ECCS) starts.', 'The water is too hot for its pressure, and that trips the reactor. Low pressure starts safety injection.',
+          ['25–35 s', 'The reactor trips, then safety injection (ECCS) starts.', 'Water too hot for its pressure trips the reactor. Low pressure starts safety injection.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
           // MEASURED 0:34. Level shrinks 65 -> 39.9-40.7 %, just above the 28-38 % band the AFW valve feeds in (33 +/- 5 %, WTSM 19.0
           // step 15), then main feed's coast-down lifts it past 75 % (2:25). AFW delivers 0.000 all run.
@@ -79,21 +79,21 @@
           // WHY A CREW STOPS IT: Rogovin report, NUREG/CR-1250 Vol. 2 Pt. 2 (inbox/sources): "an immediate trip of the reactor coolant pumps during some small-break LOCAs are required to
           // limit the loss of inventory through the break". Primary is the higher of the two at the press, MEASURED 2026-12-27, seeds 42 / 7 / 123: 337-404 psi above at 0:40, 76-85 at 0:50, 18-20 at 1:10.
           // The JPM's "[240 psi adverse CNMT]" variant has no threshold in the corpus, so the row keeps 210, UNVERIFIED.
-          ['1 min', 'Emergency tab: when safety injection is running and Primary pressure is less than 210 psi above Steam pressure, press OFF beside Coolant pump.', 'Real crews stop the pump because a running pump can push more water out of the break. In this plant the core stays covered either way.',
+          ['1 min', 'Emergency tab: when safety injection is running and Primary pressure is less than 210 psi above Steam pressure, press OFF beside Coolant pump.', 'Real crews stop it because a running pump can push more water out of the break. Here the core stays covered either way.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }]] },   // due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
           // 5 min, was 10 (2026-12-23): at 10 min the 20 % break leaves the dumps 5 min of work, and they touch 2 % by luck (10:46-12:46).
           // MEASURED ticks at 5:52-5:58 for the press at 5:00, so it falls due at 7 min. The row grades the mode AUTO selects, not the
           // valve alone (#960): the post-trip Tavg-mode dumps stand 2.6 % open with no press.
           // Skipped, the core uncovers for a while at 20:46 (3.6 %, cladding 677 degF).
-          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 in Dump setting and press Enter.', 'Cooling lowers the pressure, so more water gets in. The dump cools by 60 °F an hour. From about 15 min the break cools faster and the dump shuts. If you press later, it may never open.',
+          ['5 min', 'Emergency tab: press AUTO under Steam dump, even if lit, then type 135 in Dump setting and press Enter.', 'Cooling lowers the pressure, so more water gets in. The dump cools the plant by 60 °F an hour. Near 15 min the break cools faster. If you press later, it may never open.',
             { act: true, due: 420, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 17:22-17:28 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15).
-          ['17 min', 'Primary pressure follows Steam pressure down.', 'Boiling water is as hot as its pressure allows. So when the steam generator cools the water, the pressure falls.',
+          ['17 min', 'Primary pressure follows Steam pressure down.', 'Boiling water is as hot as its pressure allows. When the steam generator cools it, the pressure falls.',
             { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'boil' }, hl: ['Plant Pressure', 'SG Pressure'] }],
           // MEASURED 33:16-33:22 at 650 psig, which the board prints as 663-665 psi (it reads absolute). Ginna's analysis: 714.7 psia.
-          ['33 min', 'The accumulators inject.', 'Their gas pushes water in below about 665 psi. Pressurizer level reads 0 until about 1½ hours.',
+          ['33 min', 'The accumulators inject.', 'Gas pushes the water out of these tanks at about 665 psi. Pressurizer level is 0 until about 1½ hours.',
             { done: { id: 'acc', p: 'accumulators_discharging', v: true }, hl: ['Accumulators'] }],
           // MEASURED 67:37-67:43 at 140 psig (1.066 MPa absolute); from 1 h 15 min to 3 h it stays 77-138 psig while steam falls to
           // 18. On the board (absolute, seeds 42 / 7 / 123, 2026-12-27): 154 psi at the tick, 106-129 psi from 1 h 30 min to 3 h, 119-121 at 2 h. The low-head pumps' curve starts at 200 psig, 215 psi on the board (pwr2_eccs LHSI, sourced there; the row had the number until 2026-12-27, no room) and carries most of the flow by 100.
@@ -105,12 +105,12 @@
           // checked. Subcooling alone passes 20 degF near 1 h 40 min on all 16 (98:49-99:43), for 216 to 321 s in all.
           // The board's ECCS STOP stops both pumps (owner 2026-12-09), so this is a row to watch, not a step: pressed here the core
           // uncovers about 1 h 40 min later (run_start_sbloca section 7).
-          ['1 h 40 min', 'Subcooling rises above 20 °F for a few minutes.', 'Do not press STOP: the water would later fall below the top of the fuel.',
+          ['1 h 40 min', 'Subcooling rises above 20 °F for a few minutes.', 'That is how far the water is below boiling. Do not press STOP, or the water later falls below the top of the fuel.',
             { done: { id: 'back', p: 'subcooling_c', min: 11.12, after: 'acc' }, hl: ['Subcooling Margin', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
       /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end`. MEASURED: water in the plant 54 % at its lowest (30-60 min), 81-82 % at 1 h 40 min, 97-101 % at 2 h */
       verdict: { after: 'back', cases: [{ text: 'Done. The break let out almost half the water. Cooling lowered the pressure, so the accumulators and the low-pressure pumps could refill the loop.' }] },
-      end: 'With these steps the fuel stays covered.'   // what the RCP trip does is on its row and in Manuals 02 section 5.6, not here (owner 2026-12-15, note 5)
+      end: 'With these steps the fuel stays covered with water.'   // what the RCP trip does is on its row and in Manuals 02 section 5.6, not here (owner 2026-12-15, note 5)
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

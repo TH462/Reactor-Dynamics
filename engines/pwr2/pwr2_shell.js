@@ -227,6 +227,14 @@
   function tripBreakersShut(e) {
     return e.scramBlocked === true && !(e.rodSteps <= 0.5 && e.sdSteps <= 0.5);
   }
+  /* what stands between STOP and a safety injection that started by itself: the breakers, the relay, P-4; null when STOP works.
+   * `eccs_stop_ready` in the control state is its answer (the Davis-Besse list lights its STOP row on it) */
+  function eccsStopHeld(e) {
+    if (!e.pt.si) return null;
+    if (tripBreakersShut(e)) return 'breakers';
+    if (resetDelayS() - e.pt.si_t > 0) return 'delay';
+    return e.pt.reactor_trip ? null : 'trip';
+  }
   function eccsStop(e, c) {
     /* AUTO (owner, 2026-12-14: "We have AUTO, MAN, OFF. Why not have it put it it auto when it's off or in
      * man?"): arm the switch, so a safety injection signal starts the pumps; the running state is left alone.
@@ -234,7 +242,8 @@
     if (c.auto === true) { EN.command(e, 'eccs_auto', true); return; }
     var on = (c.active !== undefined ? c.active : c.running) !== false;
     if (!on && e.pt.si) {
-      if (tripBreakersShut(e)) {
+      var held = eccsStopHeld(e);
+      if (held === 'breakers') {
         throw EN.blocked('ECCS STOP BLOCKED: the reactor trip breakers are still closed after the failed ' +
           'scram, so safety injection cannot be reset. Get the rods in first: press ROD MG twice, or ' +
           'insert both banks. STOP works once both banks read 0.',
@@ -243,14 +252,14 @@
           'ECCS STOP BLOCKED: reactor trip breakers closed (no P-4). ROD MG, or insert both banks to 0.');
       }
       var left = resetDelayS() - e.pt.si_t;
-      if (left > 0) {
+      if (held === 'delay') {
         throw EN.blocked('ECCS STOP BLOCKED: the SI reset permissive is not yet satisfied — ' +
           'the reset time-delay relay has ' + Math.ceil(left) + ' s to run (45-60 s class, ' +
           'WTSM 12.3.2.3). Actuated on ' + (e.pt.si_cause || 'SI') + '.',
           'Press STOP again in ' + Math.ceil(left) + ' s. Safety injection cannot be stopped in its first minute.',
           'ECCS STOP BLOCKED: SI reset delay, ' + Math.ceil(left) + ' s remaining.');
       }
-      if (!e.pt.reactor_trip) {
+      if (held) {
         throw EN.blocked('ECCS STOP BLOCKED: the SI reset requires P-4 (a reactor trip) — ' +
           'the trip contact is not made (WTSM 12.3.2.3).',
           'Press SCRAM first, then STOP. Safety injection cannot be stopped until the reactor has tripped.',
@@ -2718,6 +2727,7 @@
       /* the post-reset re-arm block (2026-12-14, #35): automatic SI is held off until P-4 clears — the board's
        * ECCS MODE word draws it */
       si_rearm_blocked: e.pt.si_rearm_block === true,
+      eccs_stop_ready: e.ec.hhsiRunning === true && eccsStopHeld(e) === null,   /* STOP would be taken now */
       eccs_auto: e.ec.auto !== false,   /* the ECCS pump switch in AUTO (2026-12-14) */
       afw_auto: e.aw.auto !== false,    /* the aux feed selector in AUTO: standing by or running (2026-12-23) */
       afas_actuated: e.pt.afas_mdafw === true || e.pt.afas_tdafw === true,

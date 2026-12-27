@@ -11,7 +11,7 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
 var TABS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
 async function open(b, o) {
   var x = await b.newContext(Object.assign({ viewport: { width: 1863, height: 998 } }, o.phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {})), p = await x.newPage();
-  if (o.cut) await p.route('**/pwr_board.js*', async function (r) { var fs = require('fs'), t = fs.readFileSync(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board.js'), 'utf8'), u = t.split(o.cut[0]).join(o.cut[1]); if (u === t) throw new Error('nothing to break'); await r.fulfill({ body: u, contentType: 'text/javascript' }); });
+  if (o.cut) await p.route('**/' + (o.cut[2] || 'pwr_board.js') + '*', async function (r) { var fs = require('fs'), t = fs.readFileSync(o.cut[2] ? path.join(__dirname, '..', 'ui', o.cut[2]) : path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board.js'), 'utf8'), u = t.split(o.cut[0]).join(o.cut[1]); if (u === t) throw new Error('nothing to break'); await r.fulfill({ body: u, contentType: 'text/javascript' }); });
   await p.goto(URL0 + (o.q || '')); await p.waitForTimeout(1500);
   await p.evaluate(function () {
     document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; }); var v = RD.__dev.service(), h = v.handleCommand; v.stop(); window.SENT = [];
@@ -53,16 +53,33 @@ async function keys(p) {   // SET PZR PRESSURE, the desktop board
   await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await p.waitForTimeout(80); out.enter = await l.inputValue(); out.sent = await p.evaluate(function () { return SENT.join(); });
   return out;
 }
+/* THE CLOCK KEYS (gauntlet, 1.12.0-rc5: 135 typed on the locked DUMP SETPOINT, or typed again after Enter, took the clock to 600x). What the page sent to the clock after each. */
+async function clock(p) {
+  var out = {}, mid = async function (q) { var r = await p.locator('[data-item="' + q + '"] .bd-num-frame').boundingBox(); return [r.x + r.width * 0.4, r.y + r.height / 2]; };
+  var sent = function () { return p.evaluate(function () { var s = SENT.filter(function (a) { return /accel|speed/.test(a); }).length; SENT.length = 0; return s; }); };
+  out.look = await p.evaluate(function () { return ['ims31tq7mgc', 'bdAdvSp', 'imrsg8b7b9o'].map(function (q) { var i = document.querySelector('[data-item="' + q + '"] input'); return (i.disabled ? 'locked ' : 'live ') + getComputedStyle(i).color; }); });
+  var d = await mid('ims31tq7mgc'); await p.mouse.click(d[0], d[1]); await p.waitForTimeout(150); out.why = await p.evaluate(function () { return document.getElementById('scanner').textContent; }); await sent();
+  await p.waitForTimeout(2300); await p.keyboard.type('135', { delay: 60 }); out.locked = await sent();
+  await p.waitForTimeout(2300); await p.keyboard.type('3'); out.later = await sent();
+  var z = await mid('imrsg8b7b9o'); await p.mouse.click(z[0], z[1]); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await sent(); await p.waitForTimeout(500); await p.keyboard.type('135', { delay: 60 }); out.enter = await sent();
+  await p.mouse.click(d[0], d[1]); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.elsewhere = await sent();
+  return out;
+}
 var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
 (async function () {
   var pw = require('playwright'), only = process.argv[2];
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 7 checks are counted as passed'); pass += 7; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 10 checks are counted as passed'); pass += 10; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
+    p = await open(b, {}); k = await clock(p); await p.context().close();
+    ck(eng + ': a locked box is gray, says why when pressed, and digits typed on it or right after Enter leave the clock alone; 2 s later, or after a press elsewhere, they are clock keys again',
+      k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1, k);
+    p = await open(b, { cut: ["boxKeys && /^", "false && /^", 'app.js'] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': the digits are clock keys at once', k.locked > 0 && k.enter > 0, k);
+    p = await open(b, { cut: ["d.pressLocked(it", "void (it"] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': a press on a locked box says nothing', !/After a turbine trip/.test(k.why) && k.locked > 0, k);
     r = await layout(b, { cut: ['i.select()', 'void 0'] }); ck('INJECTED ' + eng + ': nothing selects the number', r.bad.length > 0, r.bad.slice(0, 3));
     r = await layout(b, { cut: ['putBack = true', 'void 0'] }); ck('INJECTED ' + eng + ': Escape leaves the typed number', r.bad.some(function (x) { return /Escape/.test(x); }), r.bad.slice(0, 2));
     await b.close();

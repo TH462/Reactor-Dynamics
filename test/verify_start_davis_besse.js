@@ -86,6 +86,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       if (a.cmd) s.handleCommand(a.cmd); var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + a.sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, { sec: sec, cmd: cmd || null }); };
     var lateNow = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-late'); }).map(function (r) {
       var td = r.querySelector('td'); return r.getAttribute('data-sl-row') + ':' + getComputedStyle(td).color + ':' + getComputedStyle(r.querySelector('.sl-time'), '::after').content; }).join(); }); };
+    /* the STOP row is dark while STOP is refused, 3:50 to 4:50 (run_start_davis_besse has the times). INJECTION: INJECT=no_wait -> red */
+    if (INJ === 'no_wait') await p.evaluate(function () { delete RD.FREE_PLAY_STARTS.davis_besse.list.parts[0].rows[5][3].lit_when; });
+    var stopRow = function () { return p.evaluate(function () { return (document.querySelector('[data-sl-row="5"]').classList.contains('sl-cur') ? 'row' : '-') + document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    await ride(270); await p.waitForTimeout(600); var w1 = await stopRow(); await ride(300); await p.waitForTimeout(600); var w2 = await stopRow();
+    ck(T + 'at 4 min 30 s neither the STOP row nor its card is lit, at 5 min both are', w1 === '-0' && w2 === 'row1', w1 + ' ' + w2);
     await ride(450); await TABS.settled(p); await p.waitForTimeout(800);
     var ln5 = await lateNow();
     ck(T + 'at 7 min 30 s with STOP not pressed, only the STOP row is late: amber, with a "!"', ln5 === '5:rgb(217, 164, 65):"!"', ln5);

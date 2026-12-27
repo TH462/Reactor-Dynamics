@@ -201,7 +201,7 @@
       <li><span class="log-tag changed">Changed</span><strong>The Small-break LOCA scenario uses a 20 % hole</strong>, 0.62 in² (4.0 cm²), and takes 1 h 40 min of plant time, not 2 h 34 min.</li>
       <li><span class="log-tag changed">Changed</span><strong>AUX FEED WATER has a working AUTO.</strong> AUTO starts the pumps when feedwater is lost. STOP turns those starts off.</li>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island follows the 1979 order to the end.</strong> The crew’s emergency cooling stops and starts, the block valve, the hydrogen and the coolant pump start each have a step. The plant then stays stable.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Four accident scenarios say why.</strong> Both steam line breaks, the small-break LOCA and Davis-Besse give the reason for each event and end with a short summary. Every scenario starts at 1×.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Four accident scenarios say why.</strong> Both steam line breaks, the small pipe break (small-break LOCA) and Davis-Besse give the reason for each event and end with a short summary. Every scenario starts at 1×.</li>
       <li><span class="log-tag changed">Changed</span><strong>Scenarios light the board only when you must act.</strong> Point at any step to see its parts.</li>
       <li><span class="log-tag changed">Changed</span><strong>More equipment is drawn as machines.</strong> The condensate polisher, the auxiliary feedwater pumps and an open relief valve’s steam.</li>
       <li><span class="log-tag changed">Changed</span><strong>You can follow the water through the reactor</strong>, down the side, round the bottom and up through the core.</li>
@@ -238,10 +238,12 @@
       <li><span class="log-tag changed">Changed</span><strong>The intermediate-range trip reads the intermediate-range detector.</strong> Its scale now ends at 2.5e-3 A so the trip is on scale.</li>
       <li><span class="log-tag changed">Changed</span><strong>Failing the board’s RCS FLOW low now trips the reactor on low flow.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Loading a saved walkthrough shows its card.</strong> The Instructor panel stayed empty before.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>A number box selects its whole number when you enter it</strong>, so typing replaces it. Escape brings the old number back.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>A walkthrough never makes the clock faster than the speed you chose</strong>, also after an alarm or a loaded save.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A number box selects its whole number when you click or tap it</strong>, so typing replaces it. Escape brings the old number back.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A walkthrough never makes the clock faster than the speed you chose</strong>, not after an alarm and not in a loaded save.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The emergency cooling flow reads right.</strong> It read about 9 % low.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>In a blackout the emergency cooling reads NO POWER</strong>, in red. It read NOT AUTO.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Emergency cooling pumps without power show no pressure.</strong> They read up to 1,390 psi (9.58 MPa) in a blackout.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A number box you cannot use is gray and says why when pressed.</strong> Digits typed there, or right after a number box, no longer change the clock.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Alarms keep their own time after Rewind and in saved games.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min (8.9 °C/min) over a minute. This works right after a load or a Rewind too.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthroughs say what went wrong and how to recover.</strong> Heat-up covers the accumulators, the heaters and boiling coolant. Cooldown covers the accumulators and the spray. Lower power covers LOAD.</li>

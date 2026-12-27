@@ -857,6 +857,9 @@
      *
      * Same guard as the frame's: a click ON the input keeps its caret, and the step buttons keep
      * their own press-and-hold. Everything else in the tile now means "type in this box". */
+    /* A LOCKED BOX SAYS WHY (gauntlet, 1.12.0-rc5: DUMP SETPOINT without AUTO looked live, and 135 typed there took the clock to 600x). On the click, not the press, so a
+     * finger that scrolls the phone past it raises nothing. The input is `pointer-events: none` while disabled (pwr_board.css): browsers send no click for a disabled input */
+    el.addEventListener('click', function () { var d = driver(); if (editable && input.disabled && d && d.pressLocked) d.pressLocked(it, frame, lastSnap); });
     el.addEventListener('pointerdown', function (e) {
       if (!editable || input.disabled) return;
       if (e.target === input || (stepBox && stepBox.contains(e.target))) return;
@@ -2100,7 +2103,7 @@
          * not display, so the board's geometry never moves. */
         var nhid = d.numberHidden ? !!d.numberHidden(rec.item, s) : false;
         if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; zonesOld = true; }
-        if (rec.input.disabled !== ndis) rec.input.disabled = ndis;
+        if (rec.input.disabled !== ndis) { rec.input.disabled = ndis; rec.tileEl.classList.toggle('bd-num-locked', ndis); }
         // Display unit, resolution and range hint (#238). Driven every frame like the value
         // itself, because a units change is not an event the board is told about — it just
         // renders again. All three are no-ops in US, where the driver hands back exactly what

@@ -37,7 +37,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
     ck(T + 'the two steps the player takes are underlined, no event is', und === '5,6', und);
-    ck(T + 'the list ends on the plain promise: follow the steps and the fuel stays covered', /^With these steps the fuel stays covered\.$/.test(await text('.sl-end') || ''), await text('.sl-end'));
+    ck(T + 'the list ends on the plain promise: follow the steps and the fuel stays covered', /^With these steps the fuel stays covered with water\.$/.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'sbloca_' + vp.width + '_ready.png') });
     // the press, on a running clock
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
@@ -72,6 +72,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var act = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.fail-row.active'), function (r) { return r.id; }).sort().join(); });
     ck(T + 'the break reads active on the Inject Failure tab', act === 'fail-large_loca', act);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'sbloca_' + vp.width + '_running.png') });
+    /* CONTINUE NAMES THE SCENARIO (gauntlet, 1.12.0-rc5: "Free Play, Mode 3, Hot Standby"). INJECTION: INJECT=no_name, the save without its start -> red */
+    await p.evaluate(function (inj) { RD.__dev.autosave(); if (inj === 'no_name') { var a = JSON.parse(localStorage.getItem('rd_autosave')); a.snapshot.metadata.start_script = null; localStorage.setItem('rd_autosave', JSON.stringify(a)); } }, process.env.INJECT);
+    await p.click('#mainMenuBtn'); var con = await text('[data-mcontinue]');
+    ck(T + 'Continue in the Main Menu names the scenario', /Continue — Small-break LOCA, saved just now$/.test(con || ''), con);
+    /* a range of times stays on one line, and inside its cell. INJECTION: INJECT=range_breaks -> red */
+    await p.keyboard.press('Escape'); await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(300);
+    if (process.env.INJECT === 'range_breaks') await p.addStyleTag({ content: '.sl-nb { white-space: normal !important; }' });
+    var rng = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.sl-nb'), function (e) { return /–/.test(e.textContent); }).map(function (e) { return e.getClientRects().length + (e.getBoundingClientRect().right > e.closest('td').getBoundingClientRect().right ? ' out' : ''); }).join(); });
+    ck(T + 'a range of times stands on one line in its cell', rng === '1', rng);
     await p.click('#mainMenuBtn'); await p.click('[data-mreset="arm"]').catch(function () {});
     await p.click('[data-mconfirm-go], [data-mreset="go"]').catch(function () {});
     await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(400);

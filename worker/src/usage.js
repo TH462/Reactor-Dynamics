@@ -230,7 +230,7 @@ export const GUIDED_STARTS = {
     "Press CLOSE at the main steam isolation valve, then press CONFIRM? there within 3 s.",
     "STEAM FLOW drops under 100 gpm.",
     "If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.",
-    "SG PRESS rises, and ATMOS DUMP (atmospheric dump) opens by itself.",
+    "SG PRESS rises, and ATMOS DUMP, the valve to the open air, opens by itself.",
     "Auxiliary feed holds STEAM GENERATOR LEVEL near 35 %.",
     "PRIMARY PRESSURE is back at 2,200 psi, and the plant is stable.",
   ] },

@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If Cooldown rate reads above −(\d+) °F\/hr \(for example −\d+\), raise Cooler flow by (\d+)\. If Cooldown rate reads below −(\d+) °F\/hr \(for example −\d+\), lower Cooler flow by (\d+)\. After each change wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
+var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If Cooldown rate reads between −(\d+) and −\d+ °F\/hr \(for example −\d+\), raise Cooler flow by (\d+)\. If Cooldown rate reads below −(\d+) °F\/hr \(for example −\d+\), lower Cooler flow by (\d+)\. After each change wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -2512,7 +2512,7 @@ function runJob(legId, routeId, mutId, ctx) {
     if (S.memo.sq === undefined) {
       var tx = [st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '), m = q.set || q.re.exec(tx);
       S.memo.sq = m ? (q.set ? m : q.order.map(function (g) { return +m[g + 1]; })) : null;
-      var mb = q.set ? null : /If Cooldown rate reads above −(\d+) °F\/hr \(for example 0\), raise Cooler flow by (\d+)/.exec(tx); S.memo.sbig = mb ? [+mb[1], +mb[2]] : null;   // the one larger raise after a recent run (2026-12-27)
+      var mb = q.set ? null : /If Cooldown rate reads between −(\d+) and 0 °F\/hr, or above 0, raise Cooler flow by (\d+)/.exec(tx); S.memo.sbig = mb ? [+mb[1], +mb[2]] : null;   // the one larger raise after a recent run (2026-12-27)
     }
     var n = S.memo.sq; if (!n || !(rows2[q.after_row - 1] && rows2[q.after_row - 1].met)) return;
     if (S.memo.st0 == null) { S.memo.st0 = t(); }

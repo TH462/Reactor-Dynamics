@@ -4201,7 +4201,7 @@
   }
   /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
    * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
-  function slTimeHtml(t) { return mesc(t).replace(/ /g, '\u00a0').replace(/^(from|by)\u00a0/, '$1 '); }
+  function slTimeHtml(t) { var m = /^(from |by )?(.*)$/.exec(t); return (m[1] || '') + '<span class="sl-nb">' + mesc(m[2]).replace(/ /g, '\u00a0') + '</span>'; }   // .sl-nb: a range ("4–7 min") stays on one line too
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
@@ -4246,7 +4246,7 @@
     var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments); })) return true;
       return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
     if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
-    var moved = false;
+    var moved = false, litN = curN >= 0 && startHeld(flat[curN][3], s) ? -1 : curN;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
       /* A SIDE STEP (`quiet`, #972): drawn only while it is the current step. Most runs never need it, and the list has no room for it. */
@@ -4254,7 +4254,7 @@
       if (hide !== tr.hidden) { tr.hidden = hide; moved = true; }
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
       tr.classList.toggle('sl-done', isDone);
-      if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
+      if ((n === litN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === litN);
       if (late !== tr.classList.contains('sl-late')) {
         tr.classList.toggle('sl-late', late);
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
@@ -4311,6 +4311,8 @@
    * row; pointing at a row replaces it, leaving the rows brings it back (startRowGlow). A row that asks for a press only in one case
    * (`act_if: { p, hl }`) lights that control while the plant is in that case (`p`, a published true-or-false state). Re-applied when the board has re-drawn a tile out
    * from under it. `startListGone` takes it back when the list leaves the tab. */
+  /* `lit_when` (conditions shaped like `done`): the step is next, but its button is refused until they hold, so neither the row nor its card lights before (Davis-Besse's STOP) */
+  function startHeld(o, s) { return !!(o && o.lit_when) && ![].concat(o.lit_when).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments, s.control_state); }); }
   function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
@@ -4318,7 +4320,7 @@
     /* a step cued on a reading lights its card only once the reading is there (`cue`, conditions shaped like `done`; #972): STOP lit from
      * the moment START was pressed invites an early stop */
     if (r && r[3] && r[3].cue && ![].concat(r[3].cue).every(function (c) { return RD.startCondMet(c, latest.true_state, latest.instruments, null, sst.fired ? latest.metadata.sim_time - sst.starts_at : null); })) return null;
-    var o = r && r[3], c = o && o.act_if;
+    var o = r && r[3], c = o && o.act_if; if (o && startHeld(o, latest)) return null;
     if (c) return latest && latest.true_state && latest.true_state[c.p] === true ? c.hl : null;
     return (o && o.act && o.hl && o.hl[0]) || null;
   }
@@ -11074,10 +11076,11 @@
    * in the Mac's own font. At 1024x768 the column is 58 px and many names are cut in any font; those keep their size. */
   function fitLaneNames(host, colW) {
     if (laneDom.colW === colW) return;
-    laneDom.colW = colW; var phone = !!RD.PhoneView && RD.PhoneView.active();   // only there a word never breaks, so it can be too wide
+    laneDom.colW = colW;
     host.querySelectorAll('.lane-value .lane-name').forEach(function (n) {
-      n.style.fontSize = '';
-      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && (n.scrollHeight > n.clientHeight + 1 || phone && n.scrollWidth > n.clientWidth + 1);) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
+      n.style.fontSize = ''; n.style.overflowWrap = 'normal';   // measured with whole words ("Containmen / t Press" at 1366x768); a word too long at the smallest size may break as before
+      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth);) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
+      if (n.scrollWidth > n.clientWidth) n.style.overflowWrap = '';
       if (n.scrollHeight > n.clientHeight + 1) n.style.fontSize = '';
     });
   }
@@ -13796,6 +13799,15 @@
      * missing button must not silently renumber the rest; a key with no matching button does
      * nothing. The help string in shell.html says "1 to 6" and moves with this. */
     var SPEED_KEYS = { '1': 1, '2': 5, '3': 10, '4': 60, '5': 600, '6': 3600 };
+    /* DIGITS THAT BELONG TO A NUMBER BOX ARE NO CLOCK KEYS (gauntlet, 1.12.0-rc5: 135 typed on a locked DUMP SETPOINT, or typed again after Enter, took the clock to 600x).
+     * One rule: from Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 s pass without a digit.
+     * After a locked press the 2 s start at the first digit (`t` null until then), because the reason takes longer than that to read. */
+    var boxKeys = null;
+    document.addEventListener('pointerdown', function () { boxKeys = null; }, true);
+    document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') && e.target && e.target.closest && e.target.closest('.bd-num-frame input, input.num-input')) boxKeys = { t: Date.now() }; }, true);
+    document.addEventListener('rd-box-locked', function (e) {
+      boxKeys = { t: null }; var why = unitText(bw(e.detail)); inspectFlash('⛔ Blocked', why); if (!lessonOn()) showToast('⛔ ' + why, 'error');
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if ($('docOverlay') && !$('docOverlay').hidden) { $('docClose').click(); return; }   // it stands over the window it was opened from
@@ -13817,6 +13829,10 @@
       if (e.key === ' ') {
         if (t && (t.tagName === 'BUTTON' || t.closest && t.closest('[data-hold]'))) return;   // native activation wins
         e.preventDefault(); $('playBtn').click(); return;
+      }
+      if (boxKeys && /^\d$/.test(e.key)) {
+        if (boxKeys.t == null || Date.now() - boxKeys.t < 2000) { boxKeys.t = Date.now(); return; }
+        boxKeys = null;
       }
       if (SPEED_KEYS[e.key]) {
         var sb = document.querySelector('#speed [data-speed="' + SPEED_KEYS[e.key] + '"]');
@@ -15171,6 +15187,7 @@
       }
     }
     if (savedXp(a)) return savedXp(a).title;
+    var sc = startDef(a.snapshot); if (sc) return sc.list.title;   // a scenario by its name (it read "Free Play, Mode 3, Hot Standby")
     return 'Free Play, ' + (MODE_NAMES[a.mode] || 'your plant');
   }
   /* the experiment a save was made in, if this page offers it */

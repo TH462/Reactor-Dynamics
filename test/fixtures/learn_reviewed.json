@@ -164,7 +164,7 @@
   ],
   "pwr_startup-11": [
    "hold INSERT",
-   "If it stops below that, tap WITHDRAW.",
+   "If it stops lower, tap WITHDRAW.",
    "When the rods have been still 2 plant-minutes, read Startup rate"
   ],
   "pwr_startup-12": [

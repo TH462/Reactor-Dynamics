@@ -6425,6 +6425,13 @@
      * that knows the clamp bit); the driver owns WHAT IT LOOKS LIKE, which is why this is a
      * hook and not a class name hard-coded in pwr_board.js. */
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
+    /* a press on a box that takes no number now: the same red flash, and the reason where a refused button puts it (ui/app.js listens) */
+    pressLocked: function (item, el, s) {
+      flashRefused(el, 'bd-num-refused');
+      var why = item.id === 'ims31tq7mgc' ? 'After a turbine trip, press AUTO under Steam dump, then type here. Until then the steam dump holds Coolant temp and does not use this number.'
+        : item.id === 'bdAdvSp' ? 'Press MAN under Steam to air to set a position here. The pressure at which AUTO opens the valve cannot be changed.' : 'This box takes no number now.';
+      if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-locked', { detail: why }));
+    },
     // ▲/▼ step for an editable number box (null = use the authored it.step). NUM_STEP is an
     // absolute override and outranks the family — both boxes in it are unit-neutral.
     stepFor: function (item) {

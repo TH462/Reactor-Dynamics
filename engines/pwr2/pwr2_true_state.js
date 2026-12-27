@@ -816,9 +816,12 @@
      * a running pump with no discharge head, which is exactly the shut-check-valve branch the
      * paragraph at the top of this block exists to model. `hpi_active` (the SI signal) is the
      * only "the pumps have been started and latch in" reading this shim can see — the step
-     * result's `running` (#934) adds pumps started by hand above the shutoff head. */
+     * result's `running` (#934) adds pumps started by hand above the shutoff head.
+     *
+     * ⚠ AND NOTHING WITHOUT POWER (2026-12-27): the signal stands through a blackout, the shaft does not turn. MEASURED: station blackout,
+     * then a 40 % small-break LOCA from full power: INJ FLOW 0, MODE NO POWER and 1,383 psi (9.54 MPa) here. */
     put('hpi_discharge_pressure_mpa',
-        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);
+        ec.powered !== false && (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);
     /* ⚠ AFW: GATED ON A TURNING SHAFT, AND IT READS SHUTOFF WHEN THE PATH IS SHUT (#786).
      * This line was `ts.afw_active === true ? Math.min(8.3, SG pressure) : 0`, and `afw_active`
      * is `total_kgs > 0` — DELIVERED flow. That is the same delivery gate on a discharge gauge

@@ -4424,7 +4424,7 @@
       var def = cat[f.id];
       if (!cur.fails[f.id] || !def || !def.armed_text) return;
       var m = /^Armed — (.*?)\.?$/.exec(def.armed_text);
-      if (m) s1.push(name(f.id) + ' was armed when injected: it ' + m[1] + '. Whether it has acted shows only on the board.');
+      if (m) s1.push(name(f.id) + ' was set to wait: it ' + m[1] + '. Whether that has happened shows only on the board.');
     });
     var firsts = c.alarms.filter(function (a) { return a.prio !== 'status'; }).slice()
       .sort(function (a, b) { return (a.t - b.t) || ((PRIO[a.prio] || 3) - (PRIO[b.prio] || 3)); }).slice(0, 3);

@@ -63,7 +63,7 @@
           ['0 s', 'The feed is lost: Main feed reads NO FLOW.', 'A false signal shut the feed valve, unseen in 1977.',
             { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
           // MEASURED 2026-12-27, seeds 42 / 7: no steam leaves from 1:04 to 1:15; the atmospheric dump is 40-42 % open at 1:20, full at 1:30; coolant 551.9 degF at 1:00, 558.5 at 1:30.
-          ['1 min', 'The main steam isolation valve shuts by itself.', 'Steam stops leaving, so the coolant heats up. About 20 s later Steam to air (atmospheric dump valve) opens and lets some out.',
+          ['1 min', 'The main steam isolation valve shuts by itself.', 'Steam stops leaving, so the coolant heats up. About 20 s later Steam to air (the valve to the open air) opens and lets some steam out.',
             { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
           ['1 min', 'The relief valve (PORV) opens by itself and sticks.', 'Relief valve reads CLOSED. The 1977 board had no lamp for this valve.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status'] }],
@@ -77,7 +77,8 @@
           // a subcooled state ... they were continuously losing important fluid inventory"; as trained: "the operators at Toledo responded in the correct manner considering how they had been trained".
           // TECo chronology 21:40:22: "HPI pumps were shutdown at this time as pressurizer level was normal." (ML19322D924)
           ['6 min', 'Emergency tab: press STOP under Safety injection.', 'This is the 1977 mistake. The crew judged by Pressurizer level, as trained, and it looked normal. But water still left through the stuck relief valve.',
-            { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
+            // `lit_when`: injection starts at 3 min 50 s and STOP is refused in its first minute, so the row lights when STOP works (it lit at 4.0 min, 58 s too early; 2026-12-27)
+            { act: true, lit_when: { p: 'eccs_stop_ready', ch: 'ctl', v: true }, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           // MEASURED 9 min 11 to 14 s (8 min 14 s until 2026-12-23: the pressurizer's steel now boils water as pressure falls, which holds
           // pressure up longer). TECo 21:41:50, "Saturation pressure was reached" (7 min 30 s).
           ['9 min', 'The water boils.', 'Subcooling reads 0. (1977: 7½ min.)',

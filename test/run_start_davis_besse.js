@@ -191,6 +191,20 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
   ck('STOP pressed seconds after START: the last row stays open, and the START row opens again', d.indexOf(11) < 0 && d.indexOf(10) < 0 && d.indexOf(9) >= 0, d.join());
 })();
 
+/* THE STOP ROW LIGHTS WHEN STOP WORKS (gauntlet, 1.12.0-rc5: it lit at 4.0 min, and STOP was refused for 58 s more). `lit_when` on the row reads `eccs_stop_ready`; STOP is pressed
+ * every second from the start of injection. INJECTION: INJECT=no_wait drops the condition -> red. */
+(function () {
+  var q = boot(42), row = ROWS[5][3], lit = null, si = null, took = null; to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 1;
+  if (process.env.INJECT === 'no_wait') delete row.lit_when;
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at; q.timeAcceleration = 10;
+  for (var t = 0; t <= 330 && took === null; t += 1) {
+    while (q.simTime < t0 + t - 1e-6) q.advanceCycles(1); var z = q.assembleSnapshot(); if (!z.true_state.eccs_pumps_running) continue; if (si === null) si = t;
+    var on = !row.lit_when || RD.startCondMet(row.lit_when, z.true_state, z.instruments, z.control_state); if (on && lit === null) lit = t;
+    if (q.handleCommand({ action: 'set_hpi', active: false }).type !== 'blocked') took = t;
+  }
+  ck('the STOP row lights in the second in which STOP is first accepted, a minute after injection starts', took !== null && lit === took && took - si > 50 && took < 360, 'injection ' + mmss(si) + ', lit ' + mmss(lit) + ', accepted ' + mmss(took));
+})();
+
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer
  * level reads 100 % to 2 h 50 min while the water in the system falls to 24 %; the core starts to uncover at
  * 3 h 9 min (now 2 h 33 min, below); a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged.

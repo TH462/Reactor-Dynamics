@@ -36,6 +36,10 @@ var STARTS = [
     await p.waitForTimeout(700);
     var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).sort().join(); });
     ck(T + 'the chart starts on its four channels', ln === S.lanes, ln);
+    /* no word of a chart name breaks ("Containmen / t Press", gauntlet, 1.12.0-rc5). INJECTION: INJECT=word_breaks, the names as they were -> red at 1366x768 */
+    if (INJ === 'word_breaks') await p.evaluate(function () { document.querySelectorAll('.lane-value .lane-name').forEach(function (n) { n.style.fontSize = '10px'; n.style.overflowWrap = 'anywhere'; }); });
+    var brk = await p.evaluate(function () { var bad = []; document.querySelectorAll('.lane-value .lane-name').forEach(function (n) { var x = n.firstChild, r = document.createRange(), re = /\S+/g, m; while (x && x.nodeType === 3 && (m = re.exec(x.data))) { r.setStart(x, m.index); r.setEnd(x, m.index + m[0].length); if (r.getClientRects().length > 1) bad.push(m[0]); } }); return bad.join(); });
+    ck(T + 'no word of a chart name is broken', brk === '', brk);
     /* ROOM: the least distance from the list's bottom to the bottom of each box that holds it, and of the window */
     var fit = function () { return TABS.whole(p, ROOM); };
     var room = function (f, state) { var k = S.id + ' ' + vp.width; worst[k] = Math.min(worst[k] == null ? 1e9 : worst[k], f.room);
