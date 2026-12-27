@@ -1,7 +1,7 @@
 /* The card board : ui/board_cards.js. Every rule is under .cc, a class only that file sets.
  * Sizes are the diagram's own pixels: --fs is 11 px on screen or more at the scale each window draws it. */
 .cc { --cc-font: ui-sans-serif, "Segoe UI", system-ui, sans-serif; --fs: 12.8px; --fv: 15px; --ft: 14.5px; --lh: 17px; --key: 27px; --tint: #8aa0b2; }
-.cc.cc-small { --fs: 19.4px; --fv: 19.6px; --ft: 19.4px; --lh: 20px; --key: 31px; }
+.cc.cc-small { --fs: 19.9px; --fv: 19.9px; --ft: 19.9px; --lh: 20px; --key: 31px; }
 .cc-g-primary { --tint: #7fa6d6; } .cc-g-secondary { --tint: #b9a692; } .cc-g-turbine { --tint: #bb93c4; } .cc-g-emergency { --tint: #d3dbe2; }   /* quiet, and none of them a status colour or a pipe temperature */
 .cc > .cc-gone, .cc .cc-store, .cc .bd-leads, .cc [hidden] { display: none !important; }
 .cc.cc-point { cursor: pointer; }
@@ -38,7 +38,7 @@
 .cc .cc-leads { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 3; } .cc-leads polyline { fill: none; stroke: #b9c8d4; stroke-width: 1.2; opacity: .75; } .cc-leads circle { fill: #e4edf4; stroke: #05090d; } .cc-leads .cc-lit polyline { stroke-width: 2.4; opacity: 1; } .cc-small .cc-leads polyline { stroke-width: 1.8; }
 /* rows of controls: the board's own tiles, out of their fixed places */
 .cc .cc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--lh); } .cc .cc-row > .cc-cells { display: flex; gap: 6px; flex: 1; min-width: 0; align-items: center; }
-.cc .cc-read > .cc-cells, .cc .cc-side > .cc-cells, .cc .cc-head > .cc-cells { flex: none; } .cc .cc-box > .cc-cells { flex: 0 0 112px; } .cc-small .cc-box > .cc-cells { flex: 0 1 134px; min-width: 112px; } .cc .cc-tile .bd-num-frame input { padding: 0 !important; } .cc .cc-tile .bd-num-frame .bd-num-unit { margin-left: 3px; padding: 0 3px 0 0; }   /* a four-digit figure stands whole in its box */ .cc:not(.cc-small) .cc-pin .bd-num-frame input { padding-right: 4px !important; }
+.cc .cc-read > .cc-cells, .cc .cc-side > .cc-cells, .cc .cc-head > .cc-cells { flex: none; } .cc .cc-box > .cc-cells { flex: 0 0 112px; } .cc-small .cc-box > .cc-cells { flex: 0 1 140px; min-width: 112px; } .cc .cc-tile .bd-num-frame input { padding: 0 !important; } .cc .cc-tile .bd-num-frame .bd-num-unit { margin-left: 3px; padding: 0 3px 0 0; } .cc.cc-small .cc-tile .bd-num-frame .bd-num-unit { margin-left: 1px; padding: 0; }   /* a four-digit figure stands whole in its box */ .cc:not(.cc-small) .cc-pin .bd-num-frame input { padding-right: 4px !important; }
 .cc .cc-duo { justify-content: flex-start; gap: 0 14px; flex-wrap: wrap; } .cc .cc-one { display: flex; gap: 6px; align-items: baseline; flex: 1 0 auto; justify-content: space-between; }
 .cc .cc-tile { position: relative !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; transform: none !important; flex: 1 1 0; min-width: 0; margin: 0 !important; }
 .cc .cc-tile.bd-value { flex: none; font: 600 var(--fv)/var(--lh) var(--cc-font) !important; white-space: nowrap; padding: 0; } .cc .cc-tile .bd-unit, .cc .bd-num-frame .bd-unit, .cc .bd-num-frame span { font: 500 var(--fs)/var(--lh) var(--cc-font) !important; } .cc .cc-tile.bd-value .bd-unit { margin-left: 3px !important; }
@@ -74,7 +74,7 @@
 .cc .bd-scram * { font-size: 13px !important; } .cc .bd-scram > :first-child, .cc .bd-scram b { font-size: 17px !important; }
 /* a small window: the scale figures engraved in the vessels would be under 11 px, so they go; the top row carries the levels */
 .cc-small .bd-tile svg text { display: none; }
-.cc.cc-small .bd-scram * { font-size: 19.4px !important; }
+.cc.cc-small .bd-scram * { font-size: 19.9px !important; }
 .cc .bd-badge { font-size: 13px !important; } .cc-small .bd-badge { font-size: 20px !important; }
 .cc-small .cc-u { margin-left: 5px !important; }
 
@@ -100,7 +100,7 @@
 /* the height left over, in the rows */
 .cc .cc-panel { --k: calc(var(--key) * var(--grow, 1)); } .cc .cc-slot .cc-tile .bd-btn, .cc .cc-slot .cc-tile .bd-num-frame, .cc .cc-slot .cc-tile[data-item="bdRodMg"] button { height: var(--k) !important; } .cc .cc-slot .cc-row { min-height: calc(var(--lh) * var(--grow, 1)); }
 .cc:not(.cc-small) .cc-sec { padding: calc(3px * var(--grow, 1)) 7px calc(4px * var(--grow, 1)); gap: calc(4px * var(--grow, 1)); }
-.cc .cc-top .bd-scram { overflow: hidden; } .cc .cc-top .bd-scram * { max-width: 100%; white-space: normal !important; } .cc .cc-top .bd-scram > * ~ * { font-size: 12.8px !important; line-height: 1.02 !important; } .cc.cc-small .cc-top .bd-scram > * ~ * { font-size: 19.4px !important; line-height: 1 !important; }
+.cc .cc-top .bd-scram { overflow: hidden; } .cc .cc-top .bd-scram * { max-width: 100%; white-space: normal !important; } .cc .cc-top .bd-scram > * ~ * { font-size: 12.8px !important; line-height: 1.02 !important; } .cc.cc-small .cc-top .bd-scram > * ~ * { font-size: 19.9px !important; line-height: 1 !important; }
 .cc .cc-gname { white-space: nowrap !important; } .cc:not(.cc-small) .cc-gname { font-size: 12.8px !important; }
 /* a gauge's note (a trip limit, LO TRIP BLKD) beside its name while both fit, else on a line of its own */
 .cc .cc-ghead { flex-wrap: wrap; gap: 2px 6px !important; } .cc .cc-gname + * { letter-spacing: 0 !important; }

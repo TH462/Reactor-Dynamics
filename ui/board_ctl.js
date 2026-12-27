@@ -115,17 +115,17 @@
 
   /* ---- ΔREF, the one gauge of the panel: a quiet bar beside the rods. The figure's colour comes from the gauge of the strip's make, built but not shown, so that yellow means the same here, there and in the diagram ---- */
   function gauge(id, cell) {
-    var e = mk('div', 'pp-hid'), o = { size: 'panel', w: 200, h: 118 }, was = own.filter(function (q) { return q.id === id; })[0], c = cell('bdTrefDev'); if (c) e.appendChild(c);
+    var e = mk('div', 'pp-hid'), o = { w: 200, h: 130 }, was = own.filter(function (q) { return q.id === id; })[0], c = cell('bdTrefDev'); if (c) e.appendChild(c);
     if (was) o.from = was.g.memory(); var g = RD.BoardGauges.build({ id: id }, {}, o); e.appendChild(g.el); gauges.push({ id: id, e: e, g: g, o: o }); own = [{ id: id, g: g }]; return e;
   }
   function props(s, c) {
     var I = s.instruments || {}, si = c.ctx.units && c.ctx.units() === 'SI', k = si ? 5 / 9 : 1;
-    return { snap: s, unitKey: si ? 'SI' : 'US', value: I.tavg_tref_dev, min: -25 * k, max: 25 * k, normLo: -5 * k, normHi: 5 * k, view: { lo: -25 * k, hi: 25 * k }, mid: 0, sayGoal: true, signed: true };
+    return { snap: s, unitKey: si ? 'SI' : 'US', value: I.tavg_tref_dev, min: -25 * k, max: 25 * k, normLo: -5 * k, normHi: 5 * k };
   }
   function drawDev(q, s, c) {
-    var I = s.instruments || {}, si = c.ctx.units && c.ctx.units() === 'SI', k = si ? 1 : 1.8, o = low ? { v: I.startup_rate, lo: -1, hi: 2, a: -1, b: 1 } : { v: I.tavg_tref_dev * k, lo: -14 * k, hi: 14 * k, a: -5 / 1.8 * k, b: 5 / 1.8 * k }, G = (RD.PanelGoals || {})[low ? 'pp_sur' : 'pp_dref'], at = function (x) { return (Math.max(0, Math.min(1, (x - o.lo) / (o.hi - o.lo))) * 100).toFixed(1) + '%'; }, w = function (a, b) { return (parseFloat(at(b)) - parseFloat(at(a))).toFixed(1) + '%'; };
+    var I = s.instruments || {}, si = c.ctx.units && c.ctx.units() === 'SI', k = si ? 1 : 1.8, o = low ? { v: I.startup_rate, lo: -1, hi: 2, a: -1, b: 1 } : { v: I.tavg_tref_dev * k, lo: -14 * k, hi: 14 * k, a: -5 / 1.8 * k, b: 5 / 1.8 * k }, B = RD.BoardGauges, G = B.asked(low ? 'pp_sur' : 'pp_dref', s, B.fam(low ? 'pp_sur' : 'pp_dref', si)), at = function (x) { return (Math.max(0, Math.min(1, (x - o.lo) / (o.hi - o.lo))) * 100).toFixed(1) + '%'; }, w = function (a, b) { return (parseFloat(at(b)) - parseFloat(at(a))).toFixed(1) + '%'; };
     put(q.n, low ? 'STARTUP RATE' : '\u0394REF'); if (q.d.hidden !== !!low) q.d.hidden = !!low; if (q.u.hidden === !!low) q.u.hidden = !low;
-    sty(q.ok, 'left', at(o.a)); sty(q.ok, 'width', w(o.a, o.b)); sty(q.mid, 'left', at(0)); q.is.hidden = !fin(o.v); if (fin(o.v)) sty(q.is, 'left', at(o.v)); q.goal.hidden = !G; if (G) { sty(q.goal, 'left', at(G.lo)); sty(q.goal, 'width', w(G.lo, G.hi)); }
+    sty(q.ok, 'left', at(o.a)); sty(q.ok, 'width', w(o.a, o.b)); sty(q.mid, 'left', at(0)); q.is.hidden = !fin(o.v); if (fin(o.v)) sty(q.is, 'left', at(o.v)); q.goal.hidden = !G; if (G) { var gl = G.lo == null ? o.lo : G.lo, gh = G.hi == null ? o.hi : G.hi; sty(q.goal, 'left', at(gl)); sty(q.goal, 'width', w(gl, gh)); }
     q.e.classList.toggle('pp-out', !low && !!loud(hue()));
   }
 
@@ -144,19 +144,9 @@
     return e;
   }
 
-  /* ---- what the walkthrough step asks for: a range to keep or a value to reach, for every gauge that shows that reading ---- */
-  function want(s, c) {
-    var ck = s.instructor && s.instructor.checklist, G = {}, I = s.instruments || {}, si = c.ctx.units && c.ctx.units() === 'SI', T = si ? 1 : 1.8, off = si ? 0 : 32, P = si ? 1 : 145.0377; RD.PanelGoals = G; if (!ck || ck.complete) return;
-    var pr = ((RD.MANUAL_PROCEDURES || {}).pwr2 || []).filter(function (p) { return p.id === ck.procedure_id; })[0], st = pr && pr.steps[ck.step_index]; if (!st) return;
-    var MAP = { power_pct: ['imrzl4b7g9m', 1, 0], tavg_c: ['ims2immk7ks', T, off], pressure_mpa: ['ims2immsvn6', P, 0], pzr_level_pct: ['ims2immon9z', 1, 0], sg_level_pct: ['ims2imn1nny', 1, 0], subcooling_c: ['ims2immxl2s', T, 0], steam_pressure_mpa: ['pp_sgp', P, 0], startup_rate_dpm: ['pp_sur', 1, 0] };
-    var one = function (p, lo, hi, keep) { if (p === 'tavg_tref_dev_c') { var dr = Math.round(I.tavg_tref_dev * T * 10) / 10, out = keep && fin(dr) ? dr < Math.round(lo * T * 10) / 10 || dr > Math.round(hi * T * 10) / 10 : undefined;   /* as the figure reads; Coolant temp is the same question */ G.pp_dref = { lo: lo * T, hi: hi * T, keep: keep, out: out }; if (fin(I.tref)) G.ims2immk7ks = { lo: (I.tref + lo) * T + off, hi: (I.tref + hi) * T + off, keep: keep, out: out }; } else if (MAP[p] && !G[MAP[p][0]]) G[MAP[p][0]] = { lo: lo * MAP[p][1] + MAP[p][2], hi: hi * MAP[p][1] + MAP[p][2], keep: keep }; };
-    (st.do || []).forEach(function (d) { if (d.out) one(d.out.p, d.out.lo, d.out.hi, true); if (d.until && d.until.op === '~') one(d.until.p, d.until.v, d.until.v); });
-    (st.accs || []).forEach(function (a, i) { if (!a.op || a.p === 'tavg_tref_dev_c' || (ck.accs || [])[i] && ck.accs[i].met && !a.cont) return; var w = a.tol || 0; if (a.op === '~') one(a.p, a.v - w, a.v + w); else one(a.p, a.v, a.v); });
-  }
-
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
-    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; RD.PanelGoals = {}; app.classList.toggle('pp-on', on); if (!on) return null; RD.BoardCol.words();
+    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); if (!on) return null; RD.BoardCol.words();
     col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (/[?&]font=sans\b/.test(location.search)) col.classList.add('pp-sans'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
@@ -180,7 +170,7 @@
   /* one colour for one reading: ΔREF has its colour from its own gauge, and every copy of it, on the diagram and in the panel, from there */
   function hue() { var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
   function tick(s, c) {
-    again = function () { tick(s, c); more(c.el); }; ends(c.el); want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
+    again = function () { tick(s, c); more(c.el); }; ends(c.el); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
     gauges.forEach(function (q) { q.g.update(props(s, c)); });
     var dh = hue(); if (dh) c.el.copies.forEach(function (q) { if (q.id === 'bdTrefDev') sty(q.e, 'color', dh); });
     aims.forEach(function (q) {

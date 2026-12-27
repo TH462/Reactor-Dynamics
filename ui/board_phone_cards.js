@@ -81,7 +81,7 @@
     pn.style.setProperty('--gw', (g.side ? g.gw : g.W) + 'px');
     /* the top row */
     var top = pn.querySelector('.cc-top'), trip = pn.querySelector('.cc-trip'), time = mk('div', 'bp-time');
-    el.play = key('bp-key bp-play', '', function () { $('playBtn').click(); state(); }, 'Play'); el.clock = time.appendChild(mk('b', 'bp-clock')); el.note = time.appendChild(mk('span', 'bp-note'));
+    el.play = key('bp-key bp-play', '', function () { $('playBtn').click(); state(); }, 'Play'); el.clock = time.appendChild(mk('b', 'bp-clock')); el.note = time.appendChild(mk('span', 'bp-note')); el.up = key('bp-up', '', function () { if (el.up.to) RD.PhoneView.hook().goBack(el.up.to); state(); }, null); el.up.hidden = true; el.upWhy = el.up.appendChild(mk('span')); el.upTo = el.up.appendChild(mk('b')); time.appendChild(el.up);
     el.speed = key('bp-key', '1\u00d7', function () { toggle('speed'); }, 'Speed'); document.getElementById('speed').addEventListener('click', function (e) { if (on && sheet === 'speed' && e.target.closest('[data-speed]')) close(); }); el.menu = key('bp-key', '\u2630', function () { toggle('menu'); }, 'Menu');
     top.insertBefore(time, top.firstChild); top.insertBefore(el.play, top.firstChild); top.insertBefore(el.speed, top.querySelector('.cc-tile')); top.appendChild(el.menu);
     /* the six gauges themselves (ui/board_gauges.js, in its size for the phone), in one row */
@@ -165,7 +165,9 @@
 
   function state() {
     if (!on || !A) return; var b = $('playBtn'), run = b && !b.classList.contains('paused'), h = RD.PhoneView.hook(); put(el.play, run ? '\u275a\u275a' : '\u25b6'); el.play.classList.toggle('bp-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
-    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(/ (min|s|h) of plant time pass/, ' plant-$1 pass')); el.note.className = 'bp-note' + (c.cls || ''); }
+    put(el.clock, $('clock').textContent); var c = h && h.clock(); if (c) { put(el.speed, c.rate + '\u00d7'); put(el.note, c.text.replace(/ (min|s|h) of plant time pass/, ' plant-$1 pass')); el.note.className = 'bp-note' + (c.cls || '');
+      /* the way back to the time warp, over the clock while the step's card is closed (the card has its own): the reason, then the plant's clock, and the button's words under it */
+      var up = sheet !== 'instructor' && c.up || 0; el.up.hidden = !up; el.up.to = up; if (up) { var y = c.text.replace(/^Now \d+\u00d7: /, ''); put(el.upWhy, c.cls ? y.charAt(0).toUpperCase() + y.slice(1) : $('clock').textContent); put(el.upTo, 'Go back to ' + up + '\u00d7'); } }
   }
   function step() {   // the open walkthrough step, as the Instructor card has it
     var k = document.querySelector('.wt-continue') || document.querySelector('.wt-rewind'), s = k && k.closest('.ckl-step'); return s ? { s: s, go: document.querySelector('.wt-continue'), back: document.querySelector('.wt-rewind') } : null;

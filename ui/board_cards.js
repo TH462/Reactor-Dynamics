@@ -33,14 +33,17 @@
   function PH() { return RD.BoardPhone && RD.BoardPhone.active() ? RD.BoardPhone : null; }   // the same board on a phone: ui/board_phone_cards.js
   /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
   function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
-  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1500; return Math.min(v.clientWidth / (927 + RD.BoardLayout.WIDER), h / 720) < play(); }
-  function room() { var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : 1.3; return { spare: Math.max(0, (927 + RD.BoardLayout.WIDER) / a - 720) }; }   // a window taller than the plant needs
+  /* THE BOARD'S HEIGHT: 720 and what the gauges with the arc need (RD.BoardGauges.taller). The width is the diagram's own; the controls stand beside it in a column of their own */
+  function wide() { return 927 + RD.BoardLayout.WIDER; }
+  function tall(s) { var t = (RD.BoardGauges || {}).taller; return 720 + (!t || PH() ? 0 : s ? t.mini : t.stack); }
+  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1500; return Math.min(v.clientWidth / wide(), h / tall(false)) < play(); }
+  function room() { var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : 1.3; return { spare: Math.max(0, wide() / a - tall(small)) }; }   // a window taller than the plant needs
   var fresh = null;   // the height this window leaves over
   function size() {
     if (PH()) { var q = PH().size(); small = decided = true; fresh = { spare: 0 }; LAY = q.lay; TAGS = q.tags; PANEL = q.panel; BOUNDS = q.bounds; GH = 80; GW = 90; GW0 = PANEL.x; TOP = PANEL.y; return; }
     small = pick(); decided = true;
     LAY = RD.BoardLayout.build('desk', small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = RD.BoardLayout.desk(small ? made.tagsSmall : made.tags, small);
-    var F = 198, L = RD.BoardLayout.WIDER, x0 = 522; fresh = room(); GH = Math.round(112 + Math.min(24, fresh.spare)); TOP = F - GH; PANEL = null;   // the gauges get what the plant leaves
+    var F = 198, L = RD.BoardLayout.WIDER, x0 = 522; fresh = room(); GH = Math.round(tall(small) - 608 + Math.min(24, fresh.spare)); TOP = F - GH; PANEL = null;   // the gauges get what the plant leaves
     BOUNDS = { x: x0 - 7, y: TOP - 7, w: 913 + L + 14, h: 792 - TOP + 14 }; GW = (913 + L + 5) / 6; GW0 = x0;
   }
   var GAUGES = ['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'];
@@ -336,7 +339,7 @@
     [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     wide = false; GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
-      [].forEach.call(t.querySelectorAll('div, span'), function (e) { var min = small ? 19.4 : 13, f = parseFloat(e.style.fontSize); if (f && f < min) e.style.fontSize = min + 'px'; if (!e.children.length && /^[A-Z][A-Z .]{8,}$/.test(e.textContent)) { e.textContent = W; e.classList.add('cc-gname'); e.parentNode.classList.add('cc-ghead'); } });
+      [].forEach.call(t.querySelectorAll('div, span'), function (e) { var min = small ? 19.9 : 13, f = parseFloat(e.style.fontSize); if (f && f < min) e.style.fontSize = min + 'px'; if (!e.children.length && /^[A-Z][A-Z .]{8,}$/.test(e.textContent)) { e.textContent = W; e.classList.add('cc-gname'); e.parentNode.classList.add('cc-ghead'); } });
       var more = small ? 0 : 15;   /* the first one also carries its trip limit */ t.style.left = (GW0 + i * GW + (i ? more - (i - 1) * more / 5 : 0)) + 'px'; t.style.width = (GW - 5 + (i ? -more / 5 : more)) + 'px'; t.style.height = GH + 'px'; t.style.top = TOP + 'px';
     });
     backs();
