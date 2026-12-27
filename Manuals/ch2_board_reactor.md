@@ -45,11 +45,10 @@ Click a gauge to see it large, with the last ten minutes and every limit written
 
 ### 2.1.2 The control panel
 
-**SCRAM** is at the top, with the state of the reactor beside it. **Control rods** and **Load** are always in sight. Beside the rod keys stands a gauge of **ΔREF**, with **Coolant temp**, its target and **ΔT hot − cold** under it. Below 5 % power the gauge shows **Startup rate** instead. The other controls are under seven tabs, and an eighth, **Overview**, has none. Press the letter on your keyboard, or click the tab.
+**SCRAM** is at the top, with the state of the reactor beside it. **Control rods** and **Load** are always in sight. Beside the rod keys stands a gauge of **ΔREF**, with **Coolant temp**, its target and **ΔT hot − cold** under it. Below 5 % power the gauge shows **Startup rate** instead. The other controls are under seven tabs. The panel opens on **Reactor**. Press the letter on your keyboard, or click the tab.
 
 | Tab | Key | What is under it |
 |---|---|---|
-| Overview | O | No controls. The diagram shows the readings of all tabs at once. A small window shows them with their own tab only |
 | Reactor | R | **Boron target**, **Shutdown rods**, **Neutrons**, **Trips** |
 | Primary pressure | P | **Reactor coolant pump**, **Pressurizer**, **Heaters**, **Spray**, **Relief valves** |
 | Primary inventory | I | **Charging**, **Letdown**, **Safety injection**, **Accumulator**, **Cooldown system (RHR)** |
@@ -58,8 +57,8 @@ Click a gauge to see it large, with the last ten minutes and every limit written
 | Turbine | T | **Turbine**, **Condenser** |
 | Emergency | E | The controls most accidents need, repeated from the other tabs |
 
-- **From the diagram.** Click a part of the plant to open its tab. The parts that belong to the tab get a quiet frame. Click a free place to go back to **Overview**. Press the letter of the open tab to go back to the tab before it.
-- **More readings.** While a tab is open, the diagram shows more readings of that part. **Relief pipe** and **Relief tank**, for example, show with the Primary pressure or the Emergency tab.
+- **Readings on the diagram.** They do not depend on the open tab. The switch **Readings** at the edge of the diagram chooses **Main** or **All**. With **Main**, another reading appears at its machine when it turns yellow or red or when a walkthrough step names it, and goes after it has been normal for 30 seconds. **All** needs a larger window than 1366 by 768.
+- **From the diagram.** Click a part of the plant to open its tab. The parts that belong to the tab get a quiet frame. Press the letter of the open tab to go back to the tab before it.
 - **From a control.** Point at a control and the part it controls gets an outline.
 - **The range to keep.** When a walkthrough step names a range, the gauge marks it in light blue. The number is green inside the range and yellow outside it.
 - **Two flows.** Under Main feed one bar compares feed with steam, and under Charging one compares charging with letdown. The mark stands in the middle when the two are equal.

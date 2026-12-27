@@ -19,9 +19,9 @@
   var pinned = [['Control rods', ['imrpk6qzjq8', 'imrpk79mwng'].concat(SPEED), 'rods'], ['Load', ['imro8rmka2y'], 'load']];
   function parts(P) {
     P.reactor.parts = [
-      ['Boron', [], [['Boron', ['ims3wy5oym4'], 'title'], ['', ['imrpq29jo7t', 'imrqp6avzkw'], 'aim', 'boron']]],
+      ['Boron', [], [['Boron', ['ims3wy5oym4'], 'title', 'coolant'], ['', ['imrpq29jo7t', 'imrqp6avzkw'], 'aim', 'boron']]],
       ['Shutdown rods', [], [['Shutdown rods', ['imrpnzfsfcx'], 'title'], ['', ['imrpnyaxsb3', 'imrpnyf37ju', 'bdRodMg'], 'keys3']]],
-      ['Neutrons', [], [['Neutrons', [], 'title'], ['', [['Startup rate', 'imro6qsncb9'], ['Source range', 'imro6qutiht'], ['Interm. range', 'imro6rctcgm']], 'tiles'], ['', ['bdOneOverM'], 'keys3']]],
+      ['Neutrons', [], [['Neutrons', [], 'title'], ['', [['Startup rate', 'imro6qsncb9'], ['Source range', 'imro6qutiht'], ['Intermediate range', 'imro6rctcgm']], 'tiles'], ['', ['bdOneOverM'], 'keys3']]],
       ['Trips', [], [['Trips', [], 'title'], ['', [['Margin to trip', 'bdDtMargin']], 'tiles'], ['', ['imrsk4xz2dm'], 'keys3']]]
     ];
     var p = P.primary.parts; p[0][2] = [['', [], 'gauge', 'ims2immsvn6'], ['Pressure setting', ['imrsg8b7b9o'], 'box']]; p[4][2][2] = ['', [['Coolant flow', 'imsgteavgid'], ['Seal water', 'bdSealInjection']], 'tiles'];
@@ -110,7 +110,7 @@
   var BAL = { charge: { n: ['Letdown', 'Charging'], full: 60, near: 6, say: ['losing water', 'in balance', 'gaining water'] }, feed: { n: ['Steam', 'Feed'], full: 400, near: 40, say: ['losing water', 'in balance', 'gaining water'] } };
   function balance(k, ids, cell) {
     var e = mk('div', 'pp-bal'), F = BAL[k], t = e.appendChild(mk('div', 'pp-balrow')), half = function (n, i) { var h = t.appendChild(mk('div', 'pp-now')), c = cell(i); h.appendChild(mk('span', 'cc-lab', n)); if (c) h.appendChild(c); };
-    half(F.n[0], ids[1]); var w = t.appendChild(mk('span', 'cc-lab pp-balsay')); half(F.n[1], ids[0]); var tr = e.appendChild(mk('div', 'pp-track pp-baltrack')); tr.setAttribute('data-bal', k);
+    half(F.n[0], ids[1]); var mid = t.appendChild(mk('div', 'pp-balbar')), w = mid.appendChild(mk('span', 'cc-lab pp-balsay')); half(F.n[1], ids[0]); var tr = mid.appendChild(mk('div', 'pp-track pp-baltrack')); tr.setAttribute('data-bal', k);
     var z = tr.appendChild(mk('i', 'pp-balok')), m = tr.appendChild(mk('i', 'pp-balmid')), is = tr.appendChild(mk('i', 'pp-is')); z.style.left = 50 - 50 * F.near / F.full + '%'; z.style.width = 100 * F.near / F.full + '%'; m.style.left = '50%';
     aims.push({ bal: k, a: ids[0].replace('~', ''), b: ids[1].replace('~', ''), is: is, w: w }); return e;
   }
@@ -128,13 +128,13 @@
       var hd = mk('div', 'pp-aimrow'), nn = hd.appendChild(mk('div', 'pp-now')); nn.appendChild(mk('span', 'cc-lab', 'Boron')); add(nn, '~ims2jva1ff5'); var tl2 = hd.appendChild(mk('span', 'cc-lab pp-tolab')), bb = bar('boron'); W(hd, 'reactor', 'boron', bb); aims[aims.length - 1].ask = tl2;
       W(null, 'primary', 'ims2immsvn6', gauge('ims2immsvn6', 'flat', [], cell)); W(null, 'inventory', 'ims2immon9z', gauge('ims2immon9z', 'flat', [], cell)); W(null, 'secondary', 'pp_sgp', gauge('pp_sgp', 'flat', [], cell)); W(null, 'secondary', 'feed', balance('feed', ['~imrsgkz4lq0', '~ims3wm0d0bu'], cell));
     }
-    if (k === 'title') { e.appendChild(mk('b', 'cc-title', r[0])); r[1].forEach(function (i) { add(e, i); }); }
+    if (k === 'title') { e.appendChild(mk('b', 'cc-title', r[0])); r[1].forEach(function (i) { add(e, i); }); if (r[3] === 'coolant') { var ic = e.appendChild(mk('div', 'pp-now pp-far')); ic.appendChild(mk('span', 'cc-lab', 'In the coolant')); add(ic, '~ims2jva1ff5'); } }   // the walkthroughs call it by that name
     if (k === 'keys3') e.appendChild(cells(r[1]));
     if (k === 'named') { var nt = e.appendChild(mk('div', 'pp-name')); nt.appendChild(mk('b', 'cc-title', r[0])); if (r[3]) add(nt, r[3]); e.appendChild(cells(r[1])); }
     if (k === 'gauge') e.appendChild(gauge(r[3], 'flat', r[1], cell));
     if (k === 'tiles') r[1].forEach(function (t) { var d = e.appendChild(mk('div', 'pp-t cc-one')); d.appendChild(mk('span', 'cc-lab', t[0])); add(d, t[1]); });
     if (k === 'balance') e.appendChild(balance(r[3], r[1], cell));
-    if (k === 'aim' && r[3] === 'boron') { var l = e.appendChild(mk('div', 'pp-aimrow')), n = l.appendChild(mk('div', 'pp-now')); n.appendChild(mk('span', 'cc-lab', 'Now')); add(n, '~ims2jva1ff5'); l.appendChild(mk('span', 'cc-lab pp-tolab', 'Boron target')); add(l, r[1][0]); add(l, r[1][1]); e.appendChild(bar('boron')); }
+    if (k === 'aim' && r[3] === 'boron') { var l = e.appendChild(mk('div', 'pp-aimrow')); l.appendChild(mk('span', 'cc-lab pp-tolab', 'Boron target')); add(l, r[1][0]); add(l, r[1][1]); e.appendChild(bar('boron')); }
     if (k === 'load') { e.setAttribute('data-sec', 'Load'); var l2 = e.appendChild(mk('div', 'pp-aimrow')), n2 = l2.appendChild(mk('div', 'pp-now')); n2.appendChild(mk('b', 'cc-title', 'Load')); add(n2, '~imrppeh5hkb'); var say = l2.appendChild(mk('span', 'cc-lab pp-say')); l2.appendChild(mk('span', 'cc-lab pp-tolab', 'Target')); add(l2, 'imro8rmka2y'); e.appendChild(bar('load')); aims[aims.length - 1].say = say; }
     if (k === 'rods') {
       e.setAttribute('data-sec', 'Control rods'); var K = r[1], h = e.appendChild(mk('div', 'pp-rodhead')); h.appendChild(mk('b', 'cc-title', r[0])); add(h, '~imrpk4pjcpd'); h.appendChild(bar('rods'));
@@ -167,19 +167,20 @@
   /* ---- the machines of the open tab: a quiet plate under them and a line under their pipes ---- */
   var marked = '';
   function mark(c) {
-    var k = c.page, L = c.LAY, g = c.el.mine; if (g && g.__k === k) return; if (!g) { g = c.el.mine = document.createElementNS(NS, 'svg'); g.setAttribute('class', 'cc-glow pp-mine'); c.el.stage.insertBefore(g, c.el.glow); g.setAttribute('width', 2400); g.setAttribute('height', 1600); }
+    var k = c.page, L = c.LAY, g = c.el.mine; c.el.stage.classList.toggle('pp-ctmt', k === 'containment'); if (g && g.__k === k) return; if (!g) { g = c.el.mine = document.createElementNS(NS, 'svg'); g.setAttribute('class', 'cc-glow pp-mine'); c.el.stage.insertBefore(g, c.el.glow); g.setAttribute('width', 2400); g.setAttribute('height', 1600); }
     g.__k = k; g.textContent = ''; g.setAttribute('class', 'cc-glow pp-mine cc-g-' + ({ secondary: 'secondary', turbine: 'turbine', emergency: 'emergency' }[k] || 'primary'));
     L.ways.forEach(function (w) { if (L.whose[w[0]] !== k) return; var e = document.createElementNS(NS, 'polyline'); e.setAttribute('points', window.StdPipe.pointsAttr(w.slice(1))); e.style.strokeWidth = L.pipes.filter(function (q) { return q[0] === w[0]; })[0][4] + 7; g.appendChild(e); });
-    Object.keys(L.parts).forEach(function (i) { var a = L.parts[i]; if (a[0] !== k || /reactorVessel|steamGenerator/.test(i)) return; var e = document.createElementNS(NS, 'rect'), d = 5; [['x', a[1] - d], ['y', a[2] - d], ['width', a[3] + 2 * d], ['height', a[4] + 2 * d], ['rx', 9]].forEach(function (q) { e.setAttribute(q[0], q[1]); }); g.appendChild(e); });
+    var P = Object.assign({}, L.parts), big = function (i, tab) { var q = L.at[i]; if (q) P[i] = [tab, q.x, q.y, q.w, q.h]; }; big('reactorVessel', 'reactor'); big('steamGenerator', 'secondary');   // the two big ones stand in no list of parts
+    Object.keys(P).forEach(function (i) { var a = P[i]; if (k === 'emergency' ? !c.bright[i] : a[0] !== k) return; /* Emergency has no machines of its own: what its keys move */ var e = document.createElementNS(NS, 'rect'), d = 5; [['x', a[1] - d], ['y', a[2] - d], ['width', a[3] + 2 * d], ['height', a[4] + 2 * d], ['rx', 9]].forEach(function (q) { e.setAttribute(q[0], q[1]); }); g.appendChild(e); });
   }
 
   /* one colour for one reading: ΔREF has its colour from its own gauge, and every copy of it, on the diagram and in the panel, from there */
   function hue() { var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
   function tick(s, c) {
-    again = function () { tick(s, c); }; want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
-    if (c.el.step) {   // THIS STEP: what the workstep asks for, above the tab's controls while a walkthrough runs. What the open tab shows itself is not said twice
+    again = function () { tick(s, c); more(c.el); }; want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
+    if (c.el.askBox) {   // THIS STEP: what the workstep asks for, above the tab's controls while a walkthrough runs. What the open tab shows itself is not said twice
       var G = RD.PanelGoals || {}, any = false; put(watch.title, 'This step');
-      watch.forEach(function (q) { var y = (goals[q.goal] != null || !!G[q.goal]) && q.tab !== c.page; any = any || y; if (q.e.hidden === y) q.e.hidden = !y; }); if (c.el.step.hidden === any) c.el.step.hidden = !any;
+      watch.forEach(function (q) { var y = (goals[q.goal] != null || !!G[q.goal]) && q.tab !== c.page; any = any || y; if (q.e.hidden === y) q.e.hidden = !y; }); if (c.el.askBox.hidden === any) { c.el.askBox.hidden = !any; more(c.el); }
     }
     gauges.forEach(function (q) {
       if (/^pp_(dref|sur)$/.test(q.id) && was !== low) q.e.hidden = (q.id === 'pp_sur') !== low; var w = q.e.clientWidth, h = q.e.clientHeight; if (!w || !h) { if (q.id !== 'pp_dref') return; } else { q.o.w = w; q.o.h = h; } var p = props(q.id, s, c); if (p) { p.snap = s; q.g.update(p); }
@@ -192,5 +193,10 @@
       if (q.e.clientWidth) drawBar(q, s, c);
     });
   }
-  RD.BoardCtl = { extra: extra, readings: readings, LEFT: LEFT, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
+  /* A tab longer than the window scrolls, and says so at its foot. Looked at when the tab, the panel's size or the box above it changes, and as it is scrolled: never per frame */
+  function more(el) {
+    var e = el.more; if (!e) { e = el.more = el.panel.appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
+    var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.cc-title'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
+  }
+  RD.BoardCtl = { more: more, extra: extra, readings: readings, LEFT: LEFT, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
 })();

@@ -562,7 +562,7 @@
     el.stage.appendChild(g);
   }
   /* With nothing chosen the panel stands on the Reactor tab; on the desktop a tab is always open */
-  function show(k, m) { if (pp() && !k) k = 'reactor'; if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || 'reactor'; mark = m || null; fill(); }
+  function show(k, m) { if (pp() && !k) k = 'reactor'; if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || 'reactor'; mark = m || null; fill(); if (pp()) PP.more(el); }
   function fill() {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(all('.bd-pop'), function (p) { p.remove(); });
@@ -646,7 +646,7 @@
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
     var E = calls(s, dry); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
-    if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, small: small, ctx: ctx, src: src }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
+    if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, small: small, ctx: ctx, src: src, bright: BRIGHT }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
    * failure report keeps its place when the list comes, grows or goes. What the Instructor already names is not said again. An entry opens its tab. */
