@@ -301,13 +301,11 @@ const KEY_OF = {
   feedback_open: 'from',
   feedback_send: ['attached', 'ok'],
   feedback_close: 'sent',
-  /* The nudge and the rating (owner, 2026-12-15): `shown`, `outside`, `clicked`;
-   * `pwr_startup_1:walkthrough:up`. Both ride the key whole, so shown -> clicked and the
-   * per-walkthrough thumbs outlive the three-month edge. */
+  /* The nudge (owner, 2026-12-15): `shown`, `outside`, `clicked`. It rides the key whole, so shown -> clicked outlives the three-month edge.
+   * `rating` (`pwr_startup_1:walkthrough:up`) was keyed here until the thumbs went (2026-12-26); feedback.js still reads its rows. */
   feedback_nudge: 'act',
   /* Save, load and Continue (2026-12-26): one closed word (site/telemetry.js save_use), so it all rides the key. */
   save_use: 'what',
-  rating: ['id', 'kind', 'v'],
   /* THE WAY IN (#764). Both ride ENTIRELY in this string and claim no new column, which
    * is deliberate rather than thrifty: `usage_daily` keys on
    * [day, channel, release, event, key_str, plant] and carries no numeric columns, so a

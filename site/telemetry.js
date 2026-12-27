@@ -222,23 +222,13 @@
     feedback_send:   { props: { attached: 'bool', ok: 'bool' } },
     feedback_close:  { props: { sent: 'bool' } },
 
-    /* --- the feedback NUDGE and the one-tap RATING (owner, 2026-12-15: "Implement your three
-     * suggestions"). `feedback_nudge` is the once-per-browser callout pointing at the header
+    /* --- the feedback NUDGE (owner, 2026-12-15: "Implement your three
+     * suggestions"). The one-tap rating (event `rating`) is gone since 2026-12-26 with the thumbs; the worker and the dashboard still read the rows filed before. `feedback_nudge` is the once-per-browser callout pointing at the header
      * Feedback button: `act` is shown, how it went away (timeout | x | outside), or clicked
      * (which then files feedback_open{from:'nudge'}). A player who opted out never sees the nudge:
      * ui/app.js nudgeOff() requires enabled() AND granted(), so its shown -> clicked counts only players
-     * whose events are sent anyway. `rating` is the "Was this clear?"
-     * thumbs at the end of a walkthrough leg or a followed procedure (kind 'walkthrough'), a guided
-     * scenario's list (kind 'guided'), the opener lesson (kind 'lesson') or a mission (kind 'mission'): `id` the procedure / scenario / start id, an OPEN
-     * enum for the failure_inject reason; `v` up or down. One per completion. Kind 'step' (owner,
-     * 2026-12-16) is the same thumbs under each walkthrough step: `id` is `<leg id>.<step number>`
-     * (1-based, as the card prints it; steps author no id, so an inserted or removed step renumbers
-     * the rest from the release that ships it), one per step per run of the leg; its 👎 offers the
-     * form, which then opens from:'step_rating'. Kind 'scenario_step' (owner, 2026-12-16) is the same for a
-     * guided scenario's list: `id` `<start id>.<row number>` (1-based down the whole list), the row being the
-     * current one when the line at the list's foot was tapped; its 👎 also opens from:'step_rating'. */
+     * whose events are sent anyway. */
     feedback_nudge:  { props: { act: ['shown', 'timeout', 'x', 'outside', 'clicked'] } },
-    rating:          { props: { id: 'enum', kind: ['walkthrough', 'guided', 'lesson', 'mission', 'step', 'scenario_step'], v: ['up', 'down'] } },
 
     // --- the funnel ---------------------------------------------------------
     // THE MODE IS THE FUNNEL, and it is the engine's own answer rather than a
