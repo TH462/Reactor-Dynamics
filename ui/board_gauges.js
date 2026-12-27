@@ -202,6 +202,7 @@
       if (v < n.lo + 0.05 * h && !(zero && n.lo < 0) || v > n.hi - 0.05 * h || mn < n.lo || mx > n.hi) why = 'edge'; else if (W.c !== zone) { if (other) why = 'zone'; else W.c = zone; } else if (R && other && (gone(R.lo) || gone(R.hi)) && wall - W.quiet > 3) why = 'step';
       if (!why) { if (!other) W.quiet = wall; else if (wall - W.quiet > CALM) why = 'calm'; }
     }
+    if (why === 'edge') { var ahead = 0.2 * (t.hi - t.lo); if (mx > n.hi || v > n.hi - 0.05 * h) t.hi += ahead; if (mn < n.lo || v < n.lo + 0.05 * h) t.lo = zero ? Math.max(Math.min(t.lo, -0.1 * (t.hi - t.lo)), t.lo - ahead) : t.lo - ahead; }   // room ahead, or a line on its way asks again at once
     if (why) { if (n && t.lo === n.lo && t.hi === n.hi) return W; W.n = t; W.c = zone; W.rk = rk; W.span = span; W.log = !!log; W.quiet = wall; W.why = why; W.count++; }
     return W;
   }
@@ -217,7 +218,7 @@
       if (v == null || !q.parts.length) { [line, cast].forEach(function (e) { put(e, 'points', ''); }); trim(edge, 0); trim(goal, 0); trim(figs, 0); put(dot, 'r', 0); lineT = null; return me; }
       var mn = v, mx = v; q.parts.forEach(function (e) { var g = F(e.v / e.n); mn = Math.min(mn, g); mx = Math.max(mx, g); }); var c0 = win && win.count; win = fitted(win, q.zones, q.zone, mn, mx, v, q.dir || 0, q.span, q.log, R, q.zero, q.wall);
       if (win.count !== c0) { ease = view && !q.still ? { from: view, at: q.wall } : null; if (!ease) view = win.n; }
-      if (ease) { var e = Math.min(1, (q.wall - ease.at) / 0.5), k = e * e * (3 - 2 * e); view = { lo: ease.from.lo + (win.n.lo - ease.from.lo) * k, hi: ease.from.hi + (win.n.hi - ease.from.hi) * k }; if (e >= 1) { ease = null; view = win.n; } }
+      if (ease) { var e = Math.min(1, (q.wall - ease.at) / 0.5), k = e * e * (3 - 2 * e); view = { lo: ease.from.lo + (win.n.lo - ease.from.lo) * k, hi: ease.from.hi + (win.n.hi - ease.from.hi) * k }; if (e >= 1) { ease = null; view = win.n; } else if (mn < view.lo || mx > view.hi) view = { lo: Math.min(view.lo, mn), hi: Math.max(view.hi, mx) }; }   // the line is never cut
       var Y = function (e) { return Math.max(a, Math.min(b, b - (e - view.lo) / (view.hi - view.lo) * (b - a))); }, inside = function (e) { return e != null && e > view.lo - 1e-9 && e < view.hi + 1e-9; }, lim = limitsIn(q.zones).filter(function (l) { return inside(l.v); }), nx = lim.length ? nextOf(q.zones, v, q.dir) : null; if (nx && !inside(nx.v)) nx = lim[0];
       var L = []; if (R) ['lo', 'hi'].forEach(function (s) { if (inside(R[s])) L.push({ v: R[s], f: CYAN, w: 700 }); }); if (nx) L.push({ v: nx.v, f: nx.c === 'trip' ? '#ffab98' : '#ffdc8c', w: 500, lim: nx.c });
       var room = fs ? Math.max.apply(0, L.map(function (l) { return q.show(l.v).length; }).concat(3)) * 0.62 * fs + 5 : 3, x1 = xr - room - (R ? 5 : 1), y = Y(v), key = [view.lo, view.hi, x0, x1, a, b, R && [R.lo, R.hi], nx && nx.v, q.sec].join(), at = [];
@@ -518,7 +519,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     /* the same arc as on the board, the words beside it */
     if (desk) { arc = arcOf(sv('g', { 'class': 'bg-arc' }, s)); s.appendChild(num); s.appendChild(unit); [num, unit].forEach(function (q) { q.setAttribute('text-anchor', 'middle'); }); put(num, 'x', 86); put(num, 'y', 84); put(num, 'font-size', 26); put(unit, 'x', 86); put(unit, 'y', 98); put(word, 'x', 178); put(word, 'y', 46);
       ends = [32, 140].map(function (q) { return tx('#ffab98', 12.5, { x: q, y: 109, 'text-anchor': 'middle', 'font-weight': 500 }); }); more = [0, 1, 2, 3].map(function (i) { return tx(i < 2 ? '#dbe5ec' : '#dfe7ec', 13, { x: 178, y: 64 + i * 16.5 + (i > 1 ? 4 : 0) }); }); }
-    function lines(i, t) { var p = '', q = '', E = more[i]; t.split(' ').forEach(function (w) { if (q) { q += ' ' + w; return; } put(E, 'text', p ? p + ' ' + w : w); if (p && E.getComputedTextLength() > W - 178 - 14) q = w; else p = E.textContent; }); put(E, 'text', p); put(more[i + 1], 'text', q); }
+    function twoRows(i, t) { var p = '', q = '', E = more[i]; t.split(' ').forEach(function (w) { if (q) { q += ' ' + w; return; } put(E, 'text', p ? p + ' ' + w : w); if (p && E.getComputedTextLength() > W - 178 - 14) q = w; else p = E.textContent; }); put(E, 'text', p); put(more[i + 1], 'text', q); }
     sv('rect', { x: x0, y: a, width: x1 - x0, height: b - a, fill: '#0a1118' }, s); var back = sv('g', { 'class': 'bg-back' }, s), lines = sv('g', { 'stroke-width': 1 }, s), bar = sv('g', {}, s), names = sv('g', {}, s), scale = sv('g', {}, s), keepG = sv('g', { 'class': 'bg-keep', fill: 'none', stroke: CYAN, 'stroke-linejoin': 'round' }, s), line = sv('polyline', { 'class': 'bg-line', fill: 'none', stroke: '#f2f7fa', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, s), dot = sv('circle', { r: 3, stroke: '#05080b' }, s);
     [10, 8, 6, 4, 2, 0].forEach(function (m) { var t = tx('#8499a9', 11, { x: x1 - m / 10 * (x1 - x0), y: b + 16, 'text-anchor': 'middle' }); t.textContent = m ? '−' + m + (m === 10 ? ' min' : '') : 'now'; }); var say = tx('#dbe5ec', 13, { x: 14, y: 259 + dy });
     e.appendChild(x); document.body.appendChild(e); var key = '', ago = '', done = false, told = '';
@@ -532,7 +533,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         /* what "low in 4 min" means, in words; else what the light blue marks are */
         var y = Q.way, lab0 = function (v) { return show(v, f.d) + ' ' + u; }, tell = y ? '“' + y.text + '”: at this rate it reaches ' + (y.w === 'trip' ? 'the reactor trip at ' : y.w === 'boiling' ? 'boiling at ' : 'the ' + (y.w === 'high' ? 'high' : 'low') + ' alarm at ') + lab0(y.v) + (y.sec ? ' in about ' + y.sec / 60 + ' minutes.' : ' within two minutes.')
           : R ? 'Light blue: ' + (R.keep ? 'keep it ' : 'this step takes it ') + (R.lo == null ? (R.keep ? 'below ' : 'below ') + lab0(R.hi) : R.hi == null ? 'above ' + lab0(R.lo) : (R.keep ? 'between ' : 'to between ') + show(R.lo, f.d) + ' and ' + lab0(R.hi)) + (R.keep ? ' in this step.' : '.') : '';
-        if (about + tell !== told) { told = about + tell; lines(0, about); lines(2, tell); }
+        if (about + tell !== told) { told = about + tell; twoRows(0, about); twoRows(2, tell); }
       }
       if (k2 !== key || lk !== ago) bands(back, lines, L, x0, x1, a, b, Y); ago = lk;
       if (k2 !== key) {
