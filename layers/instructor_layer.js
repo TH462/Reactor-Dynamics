@@ -2754,7 +2754,7 @@
   /* THE STANDING ORDER'S OWN READING (`stand`, RD.CklShort; owner, 2026-12-26), judged by itself, apart from its lines (critic, 2026-12-25: a `fix` that comes first puts the lines out, and the card said "in range" at -9 °F). `out`: past a limit, with the
    * mean, margin and time of the rules. `soon`: inside, and at the pace of the last plant-minute past it in two, or past `near` where the order has one (Startup rate jumps with every step of the rods). Nothing is `soon` until the rods have been still
    * a plant-minute: a held button moves the reading as the player wants it. `from`, `after_s`: not begun. `hi_from`, `hi_done`, `hi_to`: from which reading, once which number was typed, up to which check the upper limit counts */
-  /* SOON_KEEP: the word "Rising toward +7.0" goes out when the forecast has been clear for that long (play-test, 2026-12-27: it changed with "In range" on the noise of the gauge). MEASURED, seeds 42 7 1 2 3, Startup Part 3 and Hold Power: 176 changes between the two words, 78 of them within a plant-minute (one second at 60×); now 117 and 18 */
+  /* SOON_KEEP: the word "Rising toward +7.0" goes out when the forecast has been clear for that long (play-test, 2026-12-27: it changed with "In range" on the noise of the gauge). MEASURED, seeds 42 7 1 2 3, Startup Part 3 and Hold Power: 176 changes between the two words, 78 of them within a plant-minute (one second at 60×); now 118 and 28 */
   var SOON_AHEAD = 120, SOON_OVER = 60, SOON_KEEP = 120;
   InstructorLayer.SOON_KEEP = SOON_KEEP;
   InstructorLayer.prototype._standNow = function (st, sn, w, t) {
@@ -2770,7 +2770,9 @@
     if (!w.out && o.near) side = o.near.hi != null && v > o.near.hi - (T.side ? 2 * m : 0) ? 'hi' : '';
     else if (!w.out && t - T.h[0][0] >= SOON_OVER / 2) { var a = mid(T.h.slice(0, n)), b = mid(T.h.slice(n)); side = past(v + (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * SOON_AHEAD * (T.side ? 1.3 : 1), 0);
       if (side && q.lo != null && q.hi != null && (v > (q.lo + q.hi) / 2) !== (side === 'hi')) side = ''; }   // still in the far half: the last of a pull on the rods, not a way out
-    if (side === T.side) T.since = null; else if (T.since == null) T.since = t; else if (t - T.since >= (side ? WHEN_HOLD_S : InstructorLayer.SOON_KEEP)) { T.side = side; T.since = null; }
+    /* a reading a quarter of the range or more away from the limit is no flicker: the word goes at once */
+    var lim = T.side === 'lo' ? q.lo : q.hi, far = q.lo != null && q.hi != null && Math.abs(v - lim) > (q.hi - q.lo) / 4;
+    if (side === T.side) T.since = null; else if (T.since == null) T.since = t; else if (t - T.since >= (side || far ? WHEN_HOLD_S : InstructorLayer.SOON_KEEP)) { T.side = side; T.since = null; }
     w.stand = w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
