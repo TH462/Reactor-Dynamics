@@ -48,7 +48,7 @@ Ask the turbine for less electricity and see what the reactor does.
 | **AVG COOLANT TEMPERATURE** | 580 °F (304.4 °C) | 584 °F (306.7 °C) | 590 °F (310.0 °C) |
 | **PRESSURIZER LEVEL** | 62 % | 65 % | 70 % |
 
-The load moves 5 MWe a minute, the number in the **RATE** box.
+The load moves 5 MWe a minute, the number in the **RATE** box. MWe means megawatts of electricity. The board and the walkthroughs write it as MW.
 
 You changed only the turbine. The reactor followed by itself, and nobody moved the control rods, which absorb neutrons to slow the reactor:
 
@@ -83,7 +83,7 @@ The clock drops back to 1×. Watch the first minute at that speed:
 
 Several alarms come on. All of them are normal after a trip. The water cooled quickly, so it shrank, and that lowered both the level and the pressure.
 
-**The chain reaction has stopped, but the heat has not.** The used fuel keeps making heat for days. Ten minutes after the trip it still makes about 7 MWt. The steam dump carries that heat to the condenser by itself. Most of this manual is about keeping that heat moving.
+**The chain reaction has stopped, but the heat has not.** The used fuel keeps making heat for days. Ten minutes after the trip it still makes about 7 MWt (megawatts of heat). The steam dump carries that heat to the condenser by itself. Most of this manual is about keeping that heat moving.
 
 To run the plant again, press **Retry from just before** on the **Instructor** tab. The plant goes back to shortly before you pressed **SCRAM**. For a fresh start, press **Reset the plant** in the **Main Menu**.
 

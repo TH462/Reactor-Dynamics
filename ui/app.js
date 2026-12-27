@@ -3470,12 +3470,12 @@
     // The service also REFUSES set_speed while it stands, so this is not merely advisory.
     hold: 'Held at real time for the accumulator valve. This is planned.',
     // WATCHDOG_SPEC §5: a walkthrough watch broke; the service names its first sentence (the watch's own `say`).
-    watchdog: 'Dropped to real time — ',
+    watchdog: 'Dropped to real time: ',
     // a walkthrough step asks for SLOW rods and another speed is lit (InstructorLayer._slowRods). The card's own yellow line says what to press
     slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW for the rods.',
     // a rule of the step asks for the rods and nobody holds the button yet (InstructorLayer._lookNow)
-    look: 'Slowed to 10× because the rods are needed. Do the marked line.',
-    order: 'Slowed to 10× because the continuous action is due now. Do its marked line.',
+    look: 'Slowed to 10× because the rods are needed. Do the line marked Now.',
+    order: 'Slowed to 10× because the Continuous action needs you now. Do the line marked Now.',
   };
   /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
   function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'order'; }
@@ -9194,7 +9194,7 @@
      * over 2026-10-01's "Put the lesson first." Each line fits one row at the menu's own width. */
     if (flagOn('free_play')) c.push({ id: 'free', name: 'Free Play', desc: 'Pick a starting condition and run the plant your own way.' });
     if (ENGINES[msel.engine].scenarioStarts) c.push({ id: 'accidents', name: 'Scenarios', desc: 'Recreate a famous accident, then try to save the plant.', isNew: true });
-    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short warm-ups.' : 'Step-by-step guides, such as a full startup from cold.' });
+    if (walkthroughsOffered()) c.push({ id: 'walkthroughs', name: 'Walkthroughs', desc: warmUps(msel.engine).length ? 'Step-by-step guides. New here? Start with the two short ones under Practice.' : 'Step-by-step guides, such as a full startup from cold.' });
     if (lessonsForEngine(msel.engine).length || experimentsFor(msel.engine).length) c.push({ id: 'lessons', name: LESSONS_NAME, desc: 'Short experiments: make a guess, try it on the plant, and see why.' });
     if (/[?&]mmode=/.test(location.search || '')) {
       c.push({ id: 'campaign', name: 'Campaign', desc: 'The retired guided path (dev door).' },
@@ -9217,9 +9217,9 @@
                        desc: 'Take the plant from 10% to 100% power.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Keep the plant at 100% power while xenon builds up.' },
-    pwr_pressure_control: { group: 'Warm-Up', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
+    pwr_pressure_control: { group: 'Practice', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Control the pressure by hand, then let AUTO do it.' },
-    pwr_sg_level:    { group: 'Warm-Up', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
+    pwr_sg_level:    { group: 'Practice', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Control the steam generator level by hand, then let AUTO do it.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Take the turbine load down to 15 MW.' },
@@ -9416,7 +9416,7 @@
      * leg no group names (another plant's pool, or a leg added later and not placed yet) falls into
      * a trailing group, so nothing can drop off the list. */
     var GROUPS = msel.engine === 'pwr2' ? [
-      { title: 'Warm-Up', note: 'Two short ones, one control at a time.', ids: WT_WARM },
+      { title: 'Practice', note: 'Two short walkthroughs, one control each.', ids: WT_WARM },
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
       { title: 'At Power', note: 'Hold the plant steady at full power.',
@@ -9441,7 +9441,7 @@
         (sub ? '<div class="wt-modes">' + mesc(sub) + '</div>' : '') +
         '<button class="btn wt-start" data-wtstart="' + mesc(x.id) + '"' + (isNext ? ' data-mcta="start_leg"' : '') + '>▶ Start</button></div></div>';
     }
-    var h = '<div class="m-note">' + (warmUps(msel.engine).length ? 'New here? Start with the two warm-ups. ' : '') + (GROUPS.length
+    var h = '<div class="m-note">' + (warmUps(msel.engine).length ? 'New here? Start with the two under Practice. ' : '') + (GROUPS.length
       ? 'A startup takes the plant from Cold Shutdown to full power; a shutdown brings it back. '
       : 'Work down the list. ') +
       'Take the parts in order: most offer the next when they finish. Each part loads its own ' +

@@ -41,7 +41,7 @@
   "pwr_startup-16": [
    "While the rods are starting the reactor, power as high as 25 % or 35 % would mean it is rising out of control, so two trips shut the reactor down there.",
    "The plant lets you block them only above 8 % power.",
-   "From there the trip at 115 % takes over the guard against too much power.",
+   "From there the trip at 115 % protects against too much power.",
    "The two trips use different gauges, Intermediate range and Reactor power, so each has its own block."
   ],
   "pwr_raise_power-2": [
@@ -168,7 +168,7 @@
   "pwr_startup-12": [
    "the reading stays at 0.0 %. This is normal.",
    "once a plant-minute",
-   "Go on within 5 plant-minutes",
+   "press Continue within 5 plant-minutes",
    "within 5 plant-minutes"
   ],
   "pwr_startup-13": [

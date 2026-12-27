@@ -1737,7 +1737,7 @@ function pinChannel(ch) {
   var warm = ['pwr_pressure_control', 'pwr_sg_level'], wNote = function (pg) { return pg.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; }); };
   var w1 = await menuPage('preview'), x1 = await sh(w1.page), n1 = await wNote(w1.page);
   ck('warm-ups: a new player finds the two short walkthroughs first, the first one NEXT, under their own heading',
-    x1.legs.slice(0, 3).join() === warm.concat('pwr_heatup').join() && x1.next === warm[0] && /Start with the two warm-ups/.test(n1) && /Warm-Up · /.test(n1), JSON.stringify([x1.legs, x1.next]));
+    x1.legs.slice(0, 3).join() === warm.concat('pwr_heatup').join() && x1.next === warm[0] && /Start with the two under Practice/.test(n1) && /Practice · /.test(n1), JSON.stringify([x1.legs, x1.next]));
   await w1.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_pressure_control' }); sv.instructor.checklist.complete = true; });
   await w1.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
   var t2 = await w1.page.evaluate(function () { var b = document.querySelector('.ckl-next'), t = document.querySelector('.ckl-offer b').textContent; b.click(); return t; });

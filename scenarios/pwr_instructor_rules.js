@@ -33,7 +33,7 @@
     doubt: { hold_s: 60, any: [[{ r: 'POWER', op: '<', v: 8.4 }, { r: 'BOTH_BLOCKED', op: '<', v: 1 }]], say: W('Reactor power is too low for BLOCK.'), why: W('The two trips can be blocked only above 8 %.'),
       next: 'Go on with the step. When Reactor power reads 9 % or more, press BLOCK on both rows.' } }; }
   /* the text that takes over when the advice was followed and the gauge did not answer */
-  function disagree(any, g, other, stop, hold_s) { return { any: any, hold_s: hold_s || 120, say: W(g + ' does not answer.'), why: W('You did what was asked and the reading did not move. The gauge and the plant disagree.'),
+  function disagree(any, g, other, stop, hold_s) { return { any: any, hold_s: hold_s || 120, say: W(g + ' has not moved.'), why: W('You did what was asked and the reading did not move. The gauge and the plant disagree.'),
     next: stop + ' Compare ' + g + ' with ' + other + ' before you act on it again.' }; }
   /* three temperature gauges and SG PRESS: when AVG COOLANT TEMPERATURE is not halfway between T-HOT and T-COLD, SG PRESS says which side is wrong */
   var LEGS_AT = 'Hot leg and Cold leg are the two pipe temperatures on the diagram.';
@@ -85,7 +85,7 @@
     { id: 'heatup.control_rods_out', leg: 'pwr_heatup', steps: [1, 14], hold_s: 5, priority: 75, pause: true, quiet_s: null, notes: ['heatup-14'],
       when: [{ r: 'ROD_POSITION', op: '>', v: 0.5 }, { r: 'ROD_POSITION', op: 'left', v: 0.5 }],   /* a plant whose rods were out when the walkthrough was opened did not move them */
       clear: [{ r: 'ROD_POSITION', op: '<', v: 0.5 }], clear_hold_s: 5,
-      say: W('The control rods have moved out.'), why: W('This walkthrough keeps the reactor shut down. Control rods must stay at 0.'),
+      say: W('The control rods have moved out.'), why: W('This walkthrough keeps the reactor shut down. Control rods have to read 0.'),
       next: [{ say: 'Hold INSERT under Control rods until they read 0.', done: [{ r: 'ROD_POSITION', op: '<', v: 0.5 }], press: [{ action: 'rod_nudge', group_id: 'control', steps: -627, speed: 'normal' }], hl: ['Insert'] }] },
     { id: 'heatup.boron_low', leg: 'pwr_heatup', steps: [1, 14], hold_s: 5, priority: 74, pause: true, quiet_s: null, notes: ['heatup-14'],
       when: [{ r: 'BORON_TARGET', op: '<', v: 925 }, { r: 'BORON_TARGET', op: 'fell', v: 5 }], clear: [{ r: 'BORON_TARGET', op: '>', v: 930 }, { r: 'BORON_CHEM', op: '>', v: 930 }], clear_hold_s: 30,
@@ -204,7 +204,7 @@
       say: W('Boron target is too high.'), why: W('With this much boron the water cools as the load rises, and the rods cannot make up for it.'),
       next: [{ say: 'Reactor tab: type 860 in Boron target and press Enter.', done: [{ r: 'BORON_TARGET', op: '<', v: 880 }], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], hl: ['Boron Target'] }] },
     tempGauge('raise', 'pwr_raise_power', [1, 5], ['\u0394REF follows Coolant temp, so it is wrong too.',
-      'Go by the middle of Hot leg and Cold leg instead.\nIt should read 547 °F, plus 1 °F for every 3 MW of Load. At 50 MW that is 564 °F.']),
+      'Use the value halfway between Hot leg and Cold leg instead.\nThat value should be 547 °F plus 1 °F for every 3 MW of Load. At 50 MW that is 564 °F.']),
     loopGauge('raise', 'pwr_raise_power', [1, 4]),
 
     /* ---- Shutdown Part 1: lower power ---- */
@@ -250,7 +250,7 @@
              { say: 'Control rods read 627: the rods are all the way out and cannot help any more. There is too much boron in the water.\nGo back to the start of step 5, and leave Boron target as it is.', done: [], press: [{ action: 'rewind_to_step', step: 5 }], hl: [] }],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: 20, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 5 }], [{ r: 'RATE_F_HR', op: '<', v: -28 }, { r: 'TAVG', op: 'rose', v: 1.5, in_s: 240 }]], 'Cooldown rate', 'Coolant temp on the chart', 'Stop tapping WITHDRAW.') },
     tempGauge('lower', 'pwr_lower_power', [1, 5], ['Cooldown rate follows Coolant temp, so it is wrong too.',
-      'Go by the middle of Hot leg and Cold leg instead.\nUse it wherever the step asks for Coolant temp.']),
+      'Use the value halfway between Hot leg and Cold leg instead.\nUse it wherever the step asks for Coolant temp.']),
     loopGauge('lower', 'pwr_lower_power', [1, 5]),
 
     /* ---- Shutdown Part 3: cool down to Mode 5 ---- */
@@ -308,16 +308,16 @@
       next: [{ say: 'Primary tab: press OFF under Spray.', done: [{ r: 'SPRAY', op: '<', v: 1 }], press: [{ action: 'set_spray', open: false }], hl: ['Pressurizer Spray — Off'] }] },
     { id: 'cooldown.too_fast', leg: 'pwr_cooldown', steps: [9, 13], after_trip: true, hold_s: 60, priority: 60, pause: false, quiet_s: 600, notes: ['cooldown-11', 'cooldown-11b'],
       when: [{ r: 'RATE_F_HR', op: '<', v: -98 }, { r: 'RHR_ALIGN', op: '>', v: 0 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -92 }], clear_hold_s: 60,
-      say: W('The plant is cooling faster than 98 °F per hour.'), why: W('The limit is 100 °F per hour. Faster cooling strains the thick steel of the reactor vessel.'),
+      say: W('The plant is cooling faster than 98 °F/hr.'), why: W('The limit is 100 °F/hr. Faster cooling strains the thick steel of the reactor vessel.'),
       next: [{ steps: [9, 10], say: 'Inventory tab: type 7 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 9.5 }], press: [{ action: 'set_rhr_hx', pct: 7 }], hl: ['RHR — HX Split'] },
              { steps: [11, 13], say: 'Inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
-             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads faster than −92 °F per hour, lower Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -92 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -92 }], hl: ['RHR — HX Split'] }],
+             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads below −92 °F/hr (for example −100), lower Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -92 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -92 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: -3, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'Cooldown rate', 'Coolant temp on the chart', 'Leave Cooler flow where it is.', 1200) },
     { id: 'cooldown.too_slow', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [0], hold_s: 900, priority: 30, pause: false, quiet_s: 1200, notes: ['cooldown-11b'],
       when: [{ r: 'RATE_F_HR', op: '>', v: -40 }, { r: 'TAVG', op: '>', v: 200 }], clear: [{ r: 'RATE_F_HR', op: '<', v: -48 }],
-      say: W('The plant is cooling slower than 40 °F per hour.'), why: W('RHR is not taking much more heat than the reactor still makes.'),
+      say: W('The plant is cooling slower than 40 °F/hr.'), why: W('RHR is not taking much more heat than the reactor still makes.'),
       next: [{ say: 'Inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '>', v: 10.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
-             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads slower than −48 °F per hour, raise Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
+             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads above −48 °F/hr (for example −40), raise Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 9, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'Cooldown rate', 'Coolant temp on the chart', 'Leave Cooler flow where it is.', 600) }
   ];
 })();

@@ -29,7 +29,7 @@ export const WALKTHROUGH_STEPS = {
   "Make the reactor critical: the chain reaction keeps itself going. Hold Startup rate at +0.3 to +1.0.",
   "Hold power near 1.0e-8 A. Find the critical rod position.",
   "Raise power to about 1 %, where the water starts to warm.",
-  "Start main feed, then put auxiliary feed (Aux. feed) on standby.",
+  "Start main feed, then put Auxiliary feed on standby.",
   "Raise power past 5 %, into Mode 1, At Power.",
   "Start the turbine and let reactor power rise to match it.",
   "Block the two startup trips, which would shut the reactor down at 25 % and 35 %.",
