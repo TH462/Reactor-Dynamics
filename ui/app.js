@@ -202,8 +202,11 @@
   }
   /* A refusal's sentence is the plant's, written in US units like the board's own text; in SI its figures follow the toggle
    * (#840 F8). `psi` is absolute, as on the board; every `°F` in a refusal is a temperature, not a difference. */
+  function oldBoard() { return !!(RD.BoardChoice && RD.BoardChoice.classic); }
+  /* a text in the names of the board drawn */
+  function bw(text) { return text && RD.BoardWords ? RD.BoardWords.say(text) : text; }
   function unitText(text) {
-    if (text && RD.BoardWords) text = RD.BoardWords.say(text);   // a refusal names the board drawn
+    text = bw(text);   // a refusal names the board drawn
     if (ui.units !== 'SI' || !text) return text;
     return String(text).replace(/(-?\d[\d,]*(?:\.\d+)?) (psig|psia?|°F\/hr|°F|gpm)(?![A-Za-z/])/g, function (m, n, u) {
       var v = +n.replace(/,/g, '');
@@ -680,7 +683,7 @@
         { id: 'boron',    instr: 'boron_analyzer', grp: 'Reactor core', label: 'Boron',    c: '#9a7ab8', get: function (i) { return i.boron_analyzer; }, tru: function (t) { return t.boron_ppm; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; } },
         // The BORON card's target box (#938), the control layer's setpoint rather than a plant
         // reading. `scaleOf` draws it on Boron's axis, so the two lanes read against each other.
-        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set in Boron target, on the Reactor tab.', detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. After STOP it keeps the last number set and nothing is dosed.' },
+        { id: 'boron_sp', setting: true, scaleOf: 'boron', grp: 'Reactor core', label: 'Boron Target', c: '#c0a8d8', ctl: function (c, sp) { return sp ? sp.boron_conc : null; }, range: [0, 1400], fmt: function (v) { return v.toFixed(0) + ' ppm'; }, hint: 'the boron concentration set ' + (oldBoard() ? 'on the BORON card.' : 'in Boron target, on the Reactor tab.'), detail: 'Plot it with Boron and both lanes use one scale, so the gap between the setting and the coolant is on the chart. After STOP it keeps the last number set and nothing is dosed.' },
         { id: 'fuel_temp',grp: 'Reactor core', label: 'Fuel Temp (Doppler)', c: '#c07850', tru: function (t) { return t.fuel_temp_c; }, range: [200, 1300], fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'decay',    grp: 'Reactor core', label: 'Decay Heat', c: '#a08850', tru: function (t) { return t.decay_heat_pct; }, range: [0, 8], fmt: function (v) { return v.toFixed(2) + '%'; } },
         // TOTAL core heat, not fission — the two are equal by construction at steady
@@ -726,7 +729,7 @@
         // #818: the Tavg program (Tref, off turbine load) and indicated Tavg's deviation from it —
         // the number manual rod control is about, shown as ΔREF beside the rod drives.
         { id: 'tref',     instr: 'tref', grp: 'Primary coolant', label: 'Tref (Tavg program)', c: '#8a7a50', hint: 'the average coolant temperature the plant is programmed to hold at the present turbine load', get: function (i) { return i.tref; }, tru: function (t) { return t.tref_c; }, range: [270, 330], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
-        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, with the control rods', get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
+        { id: 'tavg_tref_dev', instr: 'tavg_tref_dev', grp: 'Primary coolant', label: 'Tavg − Tref', c: '#d09a40', hint: 'how far indicated average coolant temperature sits above (+) or below (−) its program; the board shows it as ΔREF, ' + (oldBoard() ? 'beside the rod drives' : 'with the control rods'), get: function (i) { return i.tavg_tref_dev; }, tru: function (t) { return (t.tavg_c != null && t.tref_c != null) ? t.tavg_c - t.tref_c : null; }, range: [-10, 10], fmt: function (v) { return (v >= 0 ? '+' : '') + conv(v, 'tempdiff').toFixed(1) + unit('tempdiff'); } },
         { id: 'thot',     instr: 'thot', grp: 'Primary coolant', label: 'Hot Leg',  c: '#c0563e', get: function (i) { return i.thot; }, tru: function (t) { return t.thot_c; }, range: [270, 335], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         { id: 'tcold',    instr: 'tcold', grp: 'Primary coolant', label: 'Cold Leg', c: '#4a86c0', get: function (i) { return i.tcold; }, tru: function (t) { return t.tcold_c; }, range: [260, 320], minSpan: 1, fmt: function (v) { return conv(v, 'temp').toFixed(0) + unit('temp'); } },
         // Loop ΔT. INSTRUMENTED (both legs are), so it keeps a `get` — and #315 is
@@ -4446,16 +4449,16 @@
       if (ln.kind === 'watch' && ln.items && ln.items.length) {
         body += '<div class="coach-line coach-watch"><span class="coach-lead">Worth watching</span><ul>' +
           ln.items.map(function (it) {
-            return '<li><span class="cw-k">' + mesc(it.label) + '</span> <span class="cw-v mono">' + mesc(it.value) +
+            return '<li><span class="cw-k">' + mesc(bw(it.label)) + '</span> <span class="cw-v mono">' + mesc(it.value) +
               '</span> <span class="cw-t cw-' + mesc(it.trend) + '">' + mesc(it.trend) + '</span></li>';
           }).join('') + '</ul></div>';
       } else {
-        body += '<p class="coach-line coach-' + mesc(ln.kind) + (ln.kind === 'status' && c.settled ? ' settled' : '') + '">' + mesc(ln.text) + '</p>';
+        body += '<p class="coach-line coach-' + mesc(ln.kind) + (ln.kind === 'status' && c.settled ? ' settled' : '') + '">' + mesc(bw(ln.text)) + '</p>';
       }
     });
     var html = '<div class="coach" data-coach-seq="' + (+c.seq) + '">' +
       '<div class="coach-head"><span class="coach-title">' + mesc(c.title) + '</span>' +
-      '<span class="coach-since mono">since ' + alarmClock(c.since) + '</span></div>' + (c.next ? '<p class="coach-line coach-next">' + mesc(c.next.text) + '</p>' : '') +
+      '<span class="coach-since mono">since ' + alarmClock(c.since) + '</span></div>' + (c.next ? '<p class="coach-line coach-next">' + mesc(bw(c.next.text)) + '</p>' : '') +
       '<div class="coach-btns"><button type="button" class="btn coach-retry" data-coach-retry="' + (+c.seq) + '"' +
       (idx < 0 ? ' disabled title="No saved point before this event to go back to."'
                : ' title="Rewind the plant to ' + alarmClock(service.checkpoints[idx].metadata.sim_time) + ', just before this began."') +
@@ -4509,7 +4512,7 @@
       });
       host.appendChild(t);
     }
-    t.querySelector('.coach-toast-msg').textContent = c.line || c.title + ': the Instructor tab has a short summary of what the board shows.';
+    t.querySelector('.coach-toast-msg').textContent = bw(c.line) || c.title + ': the Instructor tab has a short summary of what the board shows.';
     var r = bar.getBoundingClientRect();
     t.style.top = Math.round(r.bottom + 6) + 'px';
     t.style.left = Math.round(r.left + 6) + 'px';
@@ -4730,7 +4733,7 @@
     return min < 2 ? 'a couple of minutes pass' : 'about ' + min + ' minutes pass';
   }
   function chatLineHtml(e) {
-    var txt = e[ui.register] || e.learning || '';
+    var txt = bw(e[ui.register] || e.learning || '');
     var prevStory = chatState.storySec;
     var story = chatStorySec(e);
     var h = '';
@@ -6381,8 +6384,8 @@
   function cklTripNoticeText(register, toStep, why, presses) {
     var many = presses > 1, times = presses === 2 ? 'twice' : presses + ' times';
     var lead = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
-    if (why && register === 'industry') lead = 'REACTOR TRIP: ' + why.industry + '. This procedure is not valid post-trip and the active step will not advance. ';
-    else if (why) lead = 'The reactor tripped: ' + why.learning + '. This walkthrough cannot carry on from here, so Continue stays dark. ';
+    if (why && register === 'industry') lead = 'REACTOR TRIP: ' + bw(why.industry) + '. This procedure is not valid post-trip and the active step will not advance. ';
+    else if (why) lead = 'The reactor tripped: ' + bw(why.learning) + '. This walkthrough cannot carry on from here, so Continue stays dark. ';
     if (register === 'industry') {
       return lead + (toStep > 0 ? 'Rewind ' + (many ? presses + ' checkpoints ' : '') + 'to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
                                 : 'No pre-trip checkpoint is available; exit the procedure.');
@@ -6484,7 +6487,7 @@
   function cklMarkLine(en, av) {
     return (av.no_1m ? '<div class="ckl-crit-when">The 1/M plot shows no prediction, so this ticks once the rods have been still a plant-minute.</div>' : '') +
       (!av.met && en.below_1m != null && av.pred_1m != null && typeof av.obs === 'number' && av.obs > av.pred_1m - en.below_1m
-        ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m + ', so this ticks with Control rods at ' +
+        ? '<div class="ckl-crit-when">Past the mark: the 1/M plot predicts step ' + av.pred_1m + ', so this ticks with ' + (oldBoard() ? 'CONTROL ROD POSITION' : 'Control rods') + ' at ' +
           (av.pred_1m - en.below_1m) + ' or below. It reads ' + av.obs + '.</div>' : '');
   }
   function cklProgLine(en, av) {
@@ -14084,6 +14087,7 @@
     {
       sel: '#viewArea',
       place: 'right',
+      old: { body: '<p>This diagram <b>is</b> the plant. Operate rods, pumps, valves, feed and the turbine here.</p>' },
       title: 'The plant',
       body: '<p>The diagram shows the real plant: the water, the steam, the leaks and where each valve stands. ' +
         'Click a part of it to open its controls.</p>'
@@ -14115,6 +14119,9 @@
       sels: ['[data-item="imrzl4b7g9m"]', '[data-item="ims2immk7ks"]', '[data-item="ims2immxl2s"]',
              '[data-item="ims2immsvn6"]', '[data-item="ims2immon9z"]', '[data-item="ims2imn1nny"]'],
       place: 'bottom',
+      old: { title: 'Vital indications', body: '<p>Six tiles across the top of the board: <b>REACTOR POWER</b>, <b>AVG COOLANT TEMPERATURE</b>, <b>SUBCOOLING MARGIN</b>, <b>PRIMARY PRESSURE</b>, ' +
+        '<b>PRESSURIZER LEVEL</b> and <b>STEAM GENERATOR LEVEL</b>, the readings you watch first. Each one draws the last three minutes beside the number. ' +
+        'The number turns amber when the reading reaches an alarm setpoint and red at a trip setpoint.</p>' },   // the old board's tiles
       title: 'The six readings to watch',
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
         '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last three minutes. ' +
@@ -14196,7 +14203,7 @@
         'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>'
     }
   ];
-  function tourSteps() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }); }
+  function tourSteps() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }).map(function (t) { return !c && t.old ? Object.assign({}, t, t.old) : t; }); }
   var tourIdx = 0;
   var tourLiveEls = [];
   var tourOn = false;
@@ -15836,7 +15843,8 @@
   /* the texts of this file that name controls, in the names of the board drawn (ui/board_words.js); the authored tables turn themselves */
   function boardNames() {
     var W = RD.BoardWords; if (!W || !(RD.BoardChoice && RD.BoardChoice.classic)) return;
-    W.turn(); W.names(CKL_PAIR_NAMES); Object.keys(PRED_DISPLAY).forEach(function (k) { W.names(PRED_DISPLAY[k]); });
+    W.skip = function () { var m = latest && latest.metadata; return !!m && (m.plant_id !== 'pwr2' || !!(service && service._simplified)); };
+    W.turn(); W.names(CKL_PAIR_NAMES); W.names(WARP_NAME); Object.keys(PRED_DISPLAY).forEach(function (k) { W.names(PRED_DISPLAY[k]); });
   }
   function start() { boardNames(); if (boardMissing()) sayBoardMissing(); else init(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start);
