@@ -481,7 +481,7 @@
       var live = {};
       (window.RD_PWR_BOARD_DOC.items || []).forEach(function (it) { live[it.id] = 1; });
       (EXTRA_ITEMS || []).forEach(function (it) { live[it.id] = 1; });   // empty today — see EXTRA_ITEMS
-      var miss = I.ids().filter(function (k) { return !live[k]; });
+      var miss = I.ids().filter(function (k) { return !live[k] && !/^(pv[A-Z]|pms3)/.test(k); });   // the parts and pipes of the 1.13 board stand in its own layout, not in this list: test/run_inspect.js holds those
       var al = I.aliases();
       Object.keys(al).forEach(function (k) { if (!live[k]) miss.push('alias ' + k); });
       return miss.length === 0 ? true : miss.join(',');

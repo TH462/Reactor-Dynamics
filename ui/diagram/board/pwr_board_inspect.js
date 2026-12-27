@@ -560,8 +560,8 @@
       'Cooler flow sets how much of the water goes through the cooler, and so how fast the plant cools. At 0 % the pump still runs, but nothing is cooled.', RX, '2.7.3'),
     pvRhrValve: e('Cooldown Valve', 'Opens the cooldown system to the hot leg. ALIGN opens it, ISOLATE shuts it.',
       'It cannot be opened above 440 psi (3.03 MPa), and shuts by itself at 600 psi (4.14 MPa), because the pipes behind it are not made for more pressure.', RX, '2.7.3'),
-    pvRhr: e('Cooldown suction pipe', 'Takes hot water from the hot leg to the cooldown pump and the cooler.', 'It passes in front of the cold leg without joining it.', RX, '2.7.3'),
-    pvRhrBack: e('Cooldown return pipe', 'Returns cooled water to the cold leg, through the same pipe emergency injection uses.', null, RX, '2.7.3'),
+    pvRhr: e('Cooldown suction pipe', 'Takes hot water from the hot leg to the cooldown pump and the cooler.', 'It crosses in front of the cold leg without joining it. It carries water only while the cooldown valve is open and the cooldown pump runs.', RX, '2.7.3'),
+    pvRhrBack: e('Cooldown return pipe', 'Returns cooled water to the cold leg, through the same pipe emergency injection uses.', 'How cool the water is depends on Cooler flow: at 0 % it comes back as hot as it left the hot leg.', RX, '2.7.3'),
     ims3x01kvp4: e('Charging Pump Suction',
       'Where the charging pump takes suction — the volume control tank and the Emergency Core Cooling System (ECCS) cross-tie.',
       'The cross-tie is why the Chemical and Volume Control System (CVCS) and safety-injection trains appear on the same panel: they share ' +
@@ -687,7 +687,7 @@
       'and Low Pressure Injection (LPI) are the two injection alignments; Residual Heat Removal (RHR) ' +
       'here means the hot-leg suction valve is open and the system is carrying decay heat, not ' +
       'injecting.', RX, '2.7.3'),
-    pms3ytv6lm2: e('Injection and cooldown return pipe', 'Brings water into the cold leg: from the injection pump in an accident, or the cooled water of the cooldown system during a shutdown.', null, RX, '2.7.3'),
+    pms3ytv6lm2: e('Injection and cooldown return pipe', 'Brings water into the cold leg: from the injection pump in an accident, or the cooled water of the cooldown system during a shutdown.', 'At power it is still: neither system runs, and the coolant pump alone moves the water in the cold leg.', RX, '2.7.3'),
     pvSiPump: e('Safety injection pump — Emergency Core Cooling System (ECCS)', 'The emergency injection pump. It takes cold borated water from the injection tank, which stands outside the picture.',
       'The pipe marked Injection water comes from that tank. The pump turns when injection starts, but no water moves while primary pressure is higher than the pump can reach: the word beside Injection then reads NO FLOW. Its controls are under Safety injection on the Emergency tab.', RX, '2.7.1'),
     imrobnzlha1: e('Safety injection pump — Emergency Core Cooling System (ECCS)',

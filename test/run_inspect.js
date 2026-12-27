@@ -94,8 +94,9 @@ var EXTRA_IDS = (function () {
 function liveId(id) {
   if (EXTRA_IDS[id]) return true;
   for (var i = 0; i < ITEMS.length; i++) if (ITEMS[i].id === id) return true;
-  return false;
+  return NEW_BOARD.test(id) && PLACED.indexOf(id) >= 0;   // a part or a pipe of the desktop board of 1.13 stands in its own layout, not in the board's list
 }
+var NEW_BOARD = /^(pv[A-Z]|pms3)/, PLACED = (read('ui/board_layout.js') + read('ui/board_systems.js')).match(/\bp(?:v[A-Z]|ms3)\w*/g);
 
 // ---------------------------------------------------------------- harness
 var T = [];
