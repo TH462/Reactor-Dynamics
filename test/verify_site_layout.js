@@ -90,7 +90,7 @@ function survey(o) {
   Array.prototype.forEach.call(document.body.querySelectorAll('*'), function (el) {
     var q = el.getBoundingClientRect(); if (!q.width || !q.height) return;
     if (q.right > W + 1 && !scrolls(el)) out.past.push(name(el) + ' to ' + Math.round(q.right));
-    if (o.tap && (el.tagName === 'A' || el.tagName === 'SUMMARY') && !el.closest('p:not(.phone-note):not(.manual-crumb), li, td, th, .dev-bar') &&
+    if (o.tap && (el.tagName === 'A' || el.tagName === 'SUMMARY') && !el.closest('p:not(.manual-crumb), li, td, th, .dev-bar') &&
         (q.height < 43.5 || q.width < 43.5)) out.tap.push(name(el) + ' ' + Math.round(q.width) + ' x ' + Math.round(q.height));
     if (o.contrast && Array.prototype.some.call(el.childNodes, function (c) { return c.nodeType === 3 && c.data.trim(); })) {
       var fg = rgba(getComputedStyle(el).color), bg = ground(el);
@@ -197,8 +197,8 @@ function survey(o) {
     console.log('  home page at ' + d[0] + ' px (' + d[2] + 'x screen): ' + (sum / 1024).toFixed(0) + ' KB in ' + Object.keys(seen).length + ' files');
     ck('WEIGHT', 'home page at ' + d[0], sum < MAX_HOME && Object.keys(seen).length > 8, (sum / 1048576).toFixed(2) + ' MB in ' + Object.keys(seen).length + ' files, limit 1.5');
     if (d[0] === 390) {
-      var mail = await p.evaluate(function () { var a = document.querySelector('.phone-note a'); return a.offsetParent ? decodeURIComponent(a.getAttribute('href')) : ''; });
-      ck('EMAIL', 'the phone note mails the site address', /^mailto:\?.*body=https:\/\/reactordynamics\.com\/$/.test(mail), mail);
+      var note = await p.evaluate(function () { var a = document.querySelector('.phone-note'); return { seen: !!a.offsetParent, text: a.textContent, links: a.querySelectorAll('a').length, mail: document.querySelectorAll('a[href^="mailto:?"]').length }; });
+      ck('PHONE', 'the phone note is one plain sentence pair, with no link to mail the page', note.seen && /works on a phone/.test(note.text) && note.links === 0 && note.mail === 0, JSON.stringify(note));
     } else {
       await p.keyboard.press('Tab');
       var ring = [];

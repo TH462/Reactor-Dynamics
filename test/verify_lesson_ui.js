@@ -1,4 +1,5 @@
-/* verify_lesson_ui.js: Lesson 1 in the browser: what is drawn, what a click and a key do, and that nothing moves.
+/* THE DEFAULT BOARD, 2026-12-26: Lesson 1 was drawn for that board and its door (?lesson1=1) is offered nowhere; the new board's lessons are verify_experiment_ui.js.
+ * verify_lesson_ui.js: Lesson 1 in the browser: what is drawn, what a click and a key do, and that nothing moves.
  * 1366x768 is played with the mouse (and every wrong turn), 1600x1000 with the keyboard alone. The words and the plant's
  * numbers are run_lesson.js's; here the board's own drawn numbers are read against the line.
  *
@@ -126,8 +127,8 @@ const look = () => {
     list: [...document.querySelectorAll('.lsn-list li')].map(e => e.textContent), dimming: !!q('.pwr-board-stage.bd-dimming') };
 };
 
-/* Lessons are OFF in every build (owner, 2026-12-25); SHELL switches them on for this page load, BARE is the page as shipped */
-const BARE = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1', SHELL = BARE + '&flags=+openers';
+  /* Lessons are OFF in every build (owner, 2026-12-25); SHELL opens the old lesson by its own door and switches them on for this page load, BARE is the page as shipped */
+const BARE = 'file://' + path.join(root(), 'ui', 'shell.html') + '?engine=pwr2&dev=1', SHELL = BARE + '&lesson1=1&flags=+openers';
 async function play(b, W, H, keys) {
   const at = ' at ' + W + 'x' + H, p = await b.newPage({ viewport: { width: W, height: H } }), errs = [];
   p.on('pageerror', e => errs.push(e.message));
@@ -216,7 +217,7 @@ async function play(b, W, H, keys) {
   /* steps 2 and 3 */
   await hit('condenser'); await see(); ck('step 2, wrong part: told why' + at, /second/.test(s.line), s.line);
   await hit('turbine'); await see();
-  ck('step 2: OUTPUT in the line is the board\'s' + at, Math.abs(num(/OUTPUT reads (\d+)/) - s.mwe) <= 1, s.line + ' / board ' + s.mwe);
+  ck('step 2: OUTPUT in the line is the board\'s' + at, Math.abs(num(/output reads (\d+)/i) - s.mwe) <= 1, s.line + ' / board ' + s.mwe);
   await stands('steam'); await go(); await see();
   if (keys) await go(); else await hit('tower');       // the keyboard route presses Show me here
   await see();
@@ -255,8 +256,8 @@ async function play(b, W, H, keys) {
   await stands('valve'); await go(); await see(3200);
   ck('step 6: the lesson has put the clock at 5x' + at, await p.waitForFunction(() => RD.__dev.service().timeAcceleration === 5, null, { timeout: 10000 }).then(() => true, () => false), 'not 5x in 10 s');   // waited for, not read once: the Pressurizer Pressure Low alarm drops the clock to 1x for 1.3 to 1.6 s about here and the lesson puts it back (run 51411794730 read inside that gap)
   ck('step 6: the line counts plant time down, and the button under the pointer is not replaced' + at, await p.evaluate(async () => { const b = document.querySelector('[data-lsn="leave"]'), l = document.getElementById('lessonLine').textContent; await new Promise(r => setTimeout(r, 700)); const m = document.getElementById('lessonLine').textContent; return b === document.querySelector('[data-lsn="leave"]') && l !== m && /plant time left/.test(m); }), 'no countdown, or a new button');
-  await until('REACTOR POWER read ', 60000); await see();
-  ck('step 6: REACTOR POWER in the line is the board\'s' + at, Math.abs(num(/read ([\d.]+) %/) - s.power) <= .1, s.line + ' / board ' + s.power);
+  await until('(?:Reactor power|REACTOR POWER) read ', 60000); await see();
+  ck('step 6: Reactor power in the line is the board\'s' + at, Math.abs(num(/read ([\d.]+) %/) - s.power) <= .1, s.line + ' / board ' + s.power);
   await stands('minute');
   if (!keys) { await p.waitForTimeout(550); await p.dblclick('#lessonKey'); await p.waitForTimeout(120); } else await go();
   await see(600);

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<!-- A plain page for the small size of the six gauges (ui/board_gauges.js): the row for the phone at 393 px, in the states of test/gauges_phone_data.js.
+     The phone's own layout does not use it yet. Read and checked by test/verify_gauges_ui.js; the data are written by the same file with -write. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Phone gauges, test page</title>
+<link rel="stylesheet" href="../ui/board_gauges.css">
+<style>body { margin: 0; background: #05090d; color: #9ab0c0; font: 12px system-ui, sans-serif; } p { margin: 9px 3px 3px; } .row { display: flex; gap: 3px; padding: 0 3px; } .row > div { width: 62px; height: 80px; }</style></head>
+<body><script src="../ui/board_gauges.js"></script><script src="gauges_phone_data.js"></script>
+<script>
+  var clock = 0; RD.BoardGauges.tune({ now: function () { return clock; }, still: true }); window.ROWS = [];
+  GAUGE_STATES.forEach(function (S) {
+    var p = document.body.appendChild(document.createElement('p')), row = document.body.appendChild(document.createElement('div')), all = []; p.textContent = S.name; row.className = 'row';
+    Object.keys(RD.BoardGauges.G).forEach(function (id) { var c = RD.BoardGauges.build({ id: id }, null, { size: 'phone', w: 62, h: 80, rows: GAUGE_ALARMS }); row.appendChild(document.createElement('div')).appendChild(c.el); all.push([id, c]); });
+    S.trace.forEach(function (r, i) {
+      clock += 1; var I = Object.assign({}, S.snap.instruments); GAUGE_TRACE.forEach(function (k, j) { if (k !== 't') I[k] = r[j]; }); var last = i === S.trace.length - 1, s = Object.assign({}, S.snap, { metadata: { sim_time: r[0], timeline_epoch: 1 }, instruments: last ? S.snap.instruments : I });
+      all.forEach(function (q) { q[1].update(Object.assign({}, S.props[q[0]], { value: s.instruments[RD.BoardGauges.G[q[0]].ins], snap: s })); });
+    });
+    window.ROWS.push(all);
+  });
+</script></body></html>

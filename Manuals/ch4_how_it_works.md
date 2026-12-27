@@ -84,11 +84,11 @@ The level climbs from 62 to 70 % in 4½ minutes. No water was added. The amount 
 
 **Why.** Splitting atoms stops within seconds. The pieces left behind are radioactive and keep giving off heat. This is called decay heat. **REACTOR POWER** does not show it. Section 4.2 gives the amounts.
 
-### 4.1.7 Xenon builds up after a power cut
+### 4.1.7 Xenon builds up after power is lowered
 
 **Do this.** Repeat 4.1.1. Speed up the clock and watch **AVG COOLANT TEMPERATURE** for a day.
 
-| Hours after the cut | Coolant temperature | Xenon, compared with full power |
+| Hours after the change | Coolant temperature | Xenon, compared with full power |
 |---|---|---|
 | 1 | 584 °F (306.7 °C) | 104 % |
 | 5 | 577 °F (302.8 °C) | 109 % |
@@ -99,7 +99,7 @@ The level climbs from 62 to 70 % in 4½ minutes. No water was added. The amount 
 
 No gauge shows xenon. A real operator sees only the temperature drift. Here the **Indications** tab lists it. To hold the temperature, move the rods or change the boron.
 
-### 4.1.8 Boron sets where, the rods set how fast
+### 4.1.8 Boron for slow, large changes, the rods for quick ones
 
 **Do this.** On the **BORON** card type 700 and press Enter. Full power starts at 613 ppm (parts per million). Do not touch the rods.
 
@@ -113,7 +113,7 @@ No gauge shows xenon. A real operator sees only the temperature drift. Here the 
 
 Here power fell although the load box still said 100. The coolant became so cool that steam pressure dropped, and the turbine valve was fully open and could not take more.
 
-### 4.1.9 A gauge can move the wrong way
+### 4.1.9 Shrink and swell: the level first moves the other way
 
 **Do this.** Press **TRIP** on the **TURBINE-GENERATOR** card. Watch **STEAM GENERATOR LEVEL**.
 
@@ -127,13 +127,14 @@ The gauge falls from 65 to about 43 % in 13 seconds. During the same time the wa
 
 Heat still made in the core after a **SCRAM** from a long run at full power:
 
+<!-- check:decay-times -->
 | Time | Share of full power | Heat |
 |---|---|---|
 | 1 minute | 4.4 % | 13 MWt |
 | 10 minutes | 2.5 % | 7.4 MWt |
 | 1 hour | 1.4 % | 4.3 MWt |
 | 6 hours | 0.94 % | 2.8 MWt |
-| 1 day | 0.67 % | 2.0 MWt |
+| 1 day | 0.66 % | 2.0 MWt |
 
 A reactor that has just started has little of this heat. One that has run for weeks has all of it. This is why cooling has to go on for days, and why losing it matters even after a trip.
 
@@ -145,7 +146,7 @@ The coolant pump is not essential for this. When it stopped at full power, the r
 
 After a trip nothing destroys xenon, so it climbs much further than after a small load change. It reached 189 % of its full-power amount after 8 to 9 hours. A day after the trip it was still at 115 %.
 
-At its highest it held the reactor back by a further 2,100 pcm. A pcm is a unit for how far the chain reaction is from balance. That is about half of what the whole control bank can do. If you restart in this period, expect to pull the rods much further or to dilute the boron. As the xenon fades, the reactor moves back toward starting. Watch for that.
+At its highest it held the reactor back by a further 2,100 pcm, about half of what the whole control bank can do. A pcm is a unit for how far the chain reaction is from balance. If you restart in this period, expect to pull the rods much further or to dilute the boron. As the xenon fades, the reactor moves back toward starting. Watch for that.
 
 ### 4.2.3 When the loop boils
 
@@ -164,7 +165,7 @@ With injection left running, the water never fell below 98 %, and the margin ret
 
 Do not leave the valve on **OPEN**. It then opens much further, and the plant loses water about four times as fast: 16 % was left after 1 hour. The margin was 0 within 2 minutes, and it stayed at 0 with injection running.
 
-The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave emergency injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
+The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave safety injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
 
 ## 4.3 How the gauges work
 <!-- was 03 §16.0 -->
@@ -172,7 +173,7 @@ The rule: **when the margin is 0, the pressurizer level does not tell you how mu
 The board shows what the gauges say. A gauge differs from the plant in four ways.
 
 - **It is late.** Temperatures follow about 4 seconds behind, levels 2 to 3 seconds, pressure half a second.
-- **It wanders.** A steady reading moves a little by itself. Look for a trend before you act.
+- **It is never quite still.** A steady reading moves a little by itself. Look for a trend before you act.
 - **It has a range.** A reading at the end of its scale may mean "at least this much".
 - **It can fail.** It can stick, drift or read a wrong value.
 
@@ -205,7 +206,7 @@ This is a small plant designed for learning. It behaves like a real pressurized 
 
 - **One of each.** There is one coolant loop, one steam generator and one coolant pump. Real plants of this type have two to four loops, so one pump can stop while others run. Here losing the only pump trips the reactor in about 5 seconds, and all forced flow is gone.
 - **One button for two pumps.** A real plant has two separate sets of safety pumps. Here one button works both, and you cannot run one set alone.
-- **One gauge for most readings.** Real plants compare three or four, so one failure is outvoted. Here one bad gauge can mislead you and the controls.
+- **One gauge for most readings.** Real plants compare three or four, so one failed gauge does not decide. Here one bad gauge can mislead you and the controls.
 
 **The controls**
 

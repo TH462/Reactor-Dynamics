@@ -52,7 +52,7 @@ import { trend, rankBars, fold, CHART_CSS, CHART_JS } from './charts.js';
 import { dayRange } from './stats.js';
 import { GUIDED_STARTS, OPENER_BEATS, failureName } from './usage.js';
 import { cameWith, jumps, USED, REAL_TRIP, CLOCK_COLUMNS, clockSpan } from './states.js';
-import { controlName, panelName, startName, modeName } from './controls.js';
+import { controlName, panelName, startName, modeName, saveName } from './controls.js';
 import { walkthroughName, LESSONS } from './names.js';
 
 const num = (v) => (v == null || v === '' ? 0 : Number(v));
@@ -384,6 +384,7 @@ function sayEvent(r) {
     case 'mission_abandon': return 'Ended the lesson ' + q(lessonName(r.key)) + ' early';
     case 'opener_beat': return 'Lesson: part ' + n;
     case 'failure_inject': return 'Injected a failure: ' + failureName(p[0]);
+    case 'save_use': return saveName(p[0]);
     case 'feedback_open': return 'Opened the feedback form';
     case 'feedback_send': return p[1] === 'true' ? 'Sent feedback' : 'Tried to send feedback; it did not arrive';
     case 'feedback_close': return p[0] === 'true' ? '' : 'Closed the feedback form without sending';

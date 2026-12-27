@@ -29,6 +29,135 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
+
+- **Step data that joins a table after the turn to the old board's names must be known to it.** `S.trimWatch` (lane/v112inline) leaves each check a list `watch` of control labels; `ui/board_words.js` (lane/oldboard) turns every string it does not know as an id, so "Letdown Flow" became "LETDOWN Flow" and the outline would never have come. Neither lane was red alone. The lists are left alone now; `run_board_names_old` compares every marking list before and after the turn.
+- "Standing order" is "Continuous action" for the player, "Leave it" is "Dismiss" (`RULINGS.md`). Code names stay.
+
+## Session log — 2026-12-26-develop-n (lane/v112inline: standing orders, the load cut)
+
+- MEASURED, full stack, 90 plant-minutes, a player who does the marked line 3 s after it comes. Boron target 760 or lower in place of 860 (the dilution runs at its own rate, so 700 to 820 give the same ride).
+  Marked line obeyed from the start: no load cut in Raise Power 3, 4 or 5; ΔREF at most +9.2, +9.3, +6.1 °F (5.1, 5.2, 3.4 °C).
+  Rods left alone until the cut: step 3 cut 90 to 85 MW at +24.8 °F (13.8 °C), saved; step 4 cut 100 to 95 at +15 °F (8.3 °C), saved, load back at 100; step 5 cut 100 to 85 at +16.3 °F (9.1 °C), TRIP 1.4 plant-minutes later.
+  Step 5 with the hand on INSERT from +15 °F (8.3 °C): no cut, no trip. The order asks from +3 °F (1.7 °C), so it does not have to come earlier; it was silent while Continue was lit, and that was the hole.
+- TRAP: a rule that starts at the number it ends at changes places with the next line for ever (30 times in 2 plant-minutes). The line for the cut starts where INSERT starts.
+- MEASURED again on the last build, seeds 42, 7 and 1, 24 rides (boron 760). Marked line obeyed: 9 of 9 without a load cut, ΔREF at most +9.4, step 5 at most +6.3 °F (5.2, 3.5 °C).
+  Rods left alone until the cut: step 3 cuts 90 to 85 at +24.4 to +24.9 °F (13.6 to 13.8 °C), step 4 100 to 95 at +14.7 to +15 °F (8.2 to 8.3 °C), 6 of 6 saved; step 5 at +15.9 to +16.2 °F (8.8 to 9.0 °C), TRIP on seeds 42 and 7, saved at 90 MW on seed 1.
+  The order asks for INSERT 41 plant-minutes before the cut in step 3, 9 in step 4, 15 in step 5. Step 5 with the hand on INSERT from +10 or +15 °F (5.6, 8.3 °C): 6 of 6 without a cut.
+- TRAP: "the rods first" also held back OPEN under Letdown. Route `rate_10`: cold water isolates Letdown, WITHDRAW was due for 15 plant-minutes, so OPEN was asked for at 28.3 plant-minutes and Pressurizer level 79 % in place of 12.8 and 22 %. The lower boron did not arrive (869 against 862 ppm) and the rods ended at 624. `first: 'cold'`: OPEN before WITHDRAW, never before INSERT. Rods 612, level 63 % at most.
+- The Instructor's "Boron target is too high" stopped the clock over "Hold INSERT" at ΔREF +7.8 °F (4.3 °C) for a slow player who had not been asked for 860 yet (new here; silent on 90ca9144). It now waits for ΔREF below +7.0 °F (3.9 °C).
+
+## Session log — 2026-12-26-develop-m (lane/warpback: the way back to the time warp, for the old board)
+
+Owner's playtest of Startup Part 3: "During step 4.3 it dropped me out of time warp". Taken out of lane/gaugenoise without the gauges of the card board; checked on `?board=classic`.
+- Step 4 opens with ΔREF as low as -7 °F and asks for 0 to +7. "The clock never changes under a held rod button" kept a player who held WITHDRAW at once at 1x: still holding after 2 real minutes. At 1x with SLOW lit the clock
+  now goes to 10x under the held button, but not when the player pressed 1x on this step (critic: it went to 10x and stayed there after letting go).
+- "Go back to 60×" is not offered again when the same cause took the clock down within 10 s of the press, nor above 60x after two fast swings of the plant on the step.
+- The old board's readings, MEASURED at steady full power, changes a second at 1x / 5x / 10x / 60x: ΔREF 9.0 / 9.0 / 9.4 / 9.0, Margin to trip 9.7 / 9.6 / 9.3 / 9.5, Reactor power 0.3 / 2.0 / 3.8 / 7.2. Not changed here.
+
+## Session log — 2026-12-26-develop-l (lane/oldboard: 1.12 ships the board of rc3)
+
+**The new board waits for 1.13 (`RULINGS.md`); every text a player reads names what stands on the old one.** `ui/board_choice.js` decides: `?board=new` on a test build only.
+
+- **Texts are written once, in the new board's names, and turned at the start** (`ui/board_words.js`: phrases, then tabs, then names). A bare name table is not enough: 59 kinds of sentence have their own rule (without one: "Low SUBCOOLING MARGIN margin", "Its red RELEASE? Is normal"). `run_board_names_old` checks each capital word against the labels the board prints; grammar was read by eye.
+- **The hot and cold leg numbers have no label on the old board**, so the texts say where they stand, not a name.
+- **The manual is not turned by the table.** `Manuals/` is rc3's text plus the facts changed since; `Blueprint/manual_new_board.txt` keeps the 305 passages the new board needs otherwise. A paired passage changed on one side only turns `run_manual_new_board` red. 1.13: `node tools/manual_new_board.js --apply`, then delete the three files.
+- **The fold of finished worksteps did nothing on the old phone**: it asked `PhoneView.active()`, which is false during a walkthrough there (a stacked page, 700 px and under). It asks the width now.
+- Limits: the one-line phone texts (`line`) are not shown on the old board. With `?board=new` the in-app manual is still the old board's.
+
+## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
+
+**Every step lists the alarms its evolution raises, and the routes check the list.** All walkthroughs ridden on every route at seed 42, the typical and chained ones also at 7 and 123: 857 healthy step rides, every alarm listed, every promised one on.
+
+- **Three announced alarms never came.** Lower Power 2 named Pressurizer Level Above Program, Pressurizer Level High and Coolant Temperature Above Program; none lit on any ride. Removed.
+- **Alarms no step named**: Condenser Hotwell Level High stands from Cooldown to the end of the next heatup, Reactor Trip through a chained cooldown, Turbine Trip in most startup steps. Now listed (`if_on` where only a chained plant has them). None looked like a defect.
+- **"Expected" and "does not slow the clock" are two questions.** They were two fields holding overlapping names. Now one list, with `keeps_speed` on the second; `run_checklist_pwr2_b` holds a table of the old marks, step by step, so the clock rule did not move.
+- Pressurizer Level Above Program lights in Heatup 10 near 400 °F (204 °C) on every ride; the text said "may".
+- **Four "possible" alarms came on no ride; the condition was then tried on the plant, and they went.** Low Subcooling Margin at 128 °F (53 °C) needs 15 psi (0.10 MPa), not the 25 the text said, after more than an hour of full spray. Cooldown Rate High and Pressurizer Pressure Low (Shutdown 3; the first also in Cooldown 1): a trip from 12 or 28 % power lights neither, one from 47 % lights both within 16 s. Their `keeps_speed` marks went with them.
+- **A list of names calls a real trip expected (critic, HIGH).** Cooldown 2 with 1700 psi (11.72 MPa) typed for 1900 trips on low pressure after 54 s, and the card said the player had pressed SCRAM. The raise is judged now, once, when it comes (`InstructorLayer._trackAlarms`, saved with the game): it stood at the start, or came in a step that lists it as coming. What tells the listed alarms from a fault: a trip, the player's own SCRAM; Pressurizer Pressure Low, a floor under the healthy rides (Raise Power 3 and Lower Power 3 fall to 2112 psi, floor 2100; Cooldown 2 to 4 to 19 psi under Pressure setting, floor 50); Pressurizer Level Above Program, 75 % (healthy 68.7). A 1 % break in Raise Power 3 reaches 2084 psi.
+- Not told apart: a fault that raises nothing new. In Heatup 8 to 12 the low pressure alarms are on anyway, and a leak there shows on other alarms.
+- Raise Power on the five-step card heats at 84 °F/hr (47 °C/hr) at most on 20 healthy rides (4 seeds; limit 100). The 100.4 of 2026-12-22 was the ten-step card, so no pacing words changed.
+- **A flex list that grows takes half the free room, also when it is one line.** "Needs attention" was `flex: 1 0 auto` beside a card with the same grow factor, so the card scrolled over an empty half panel.
+- Settled: "Steam dump: close" stood in "Needs attention" from Mode 4 to Heatup 12, where closed is right. CLOSE of both dumps is white below 532 °F (278 °C) with the reactor shut down. It stays yellow with steam above that dump's own setting, so a cooldown set to 120 psi (0.83 MPa) with the dump shut still shows it (MEASURED at 525, 480, 420 and 360 °F).
+
+## Session log — 2026-12-26-develop-j (lane/v112learn: "More information")
+
+**The background of the 75 short steps is one story, in `RD.CKL_LEARN`, under the Continue row; waits stand in `RD.CKL_TAKES`.** Traps:
+- **A route part's parent process loads no page scripts**, only its rides do: a check on step data in `report()` threw. An empty table would have passed every ride, so the loader throws and the check also proves that a wrong time is noticed.
+- **Removing a note removes what a check read from it.** Startup 9's "about 2 plant-minutes" was the limit of `no_sr_block`; it is 4 plant-minutes now (2.67 measured). `cooldown.spray_until_rhr` names step 9 for a limit that the story tells in step 8.
+- **"Open at first" turned every test that clicked to open into one that closed.** Five browser files.
+- **The row's sticky rule stays**: with the actions and checks alone, MEASURED on each part's own start at 1366x768, 52 of 74 steps are longer than the panel. On the phone the card's row scrolls and the step line keeps its Continue.
+- Open: with an alarm lit, the Instructor column keeps room for "Needs attention" and the step's box shrinks to about 140 px at 1366x768 with about 200 px empty under it (seen at Startup 8).
+
+## Session log — 2026-12-26-develop-i (lane/v112msgs merged into the decay heat)
+
+- **A turbine trip sets Load to 0, and Shutdown Part 2 has two steps.** Ridden on the merged plant: seeds 42, 7 and 123 from the menu, four mistake routes, and Shutdown Parts 1 to 2 on three seeds (Part 3 on seed 42). Load reads 0 at the scram and stays there into Part 3.
+- **"About 2 % of full power" was only true after a long run.** Decay heat in the two steps: 2.45 to 2.09 % after Shutdown Part 1 from full power, but 0.56 to 0.36 % from the menu (a plant that ran at 10 %; 0.60 % before the scram). Step 1 says so now; step 2 no longer repeats the number.
+- Steam pressure is 1023 to 1025 psia (7.05 to 7.07 MPa) when step 2 completes, steam dump 4 to 10 % open, step 2 takes 1.0 plant-min from the menu and 1.75 on the chain, with one minute of reading in it. Cooldown Rate High lit on none of the ten rides; the step says some shutdowns do not raise it.
+- **Saves from the three-step form** (made on 160deb50, at 10 and 100 MW, before the scram, on "Type 0 in Load", before and after AUTO): all eight open on the right step, Load goes to 0 within a second, all complete.
+- **LATCH 5 s after a full power scram still trips again**, on high steam generator level 108 s later, with no load at all; at 120 s and 600 s it holds for 30 minutes. Same on the lane before the merge.
+- **Stale since 9ffed364, on the lane too**: `run_pwr2_kernel` asked for the load reference to climb while the turbine is tripped (55 of 56), and `run_manual_controls` still counted the Load step (1141, is 1133).
+- **Three more fixtures, two of them stale before the merge.** `run_pwr2_vacuum_output_b` looked for "OUTPUT" after the line had become "Output", so one injection went blind. `run_pwr2_sg` and `run_pwr2_cvcs` score 59, their baselines said 60 (raised by mistake in 1dfc66e6). `run_pwr2_ctmt_esf`: with the pressure solve taken out (#929), none of its nine rides freezes any more on the merged plant; kilograms and energy still show the fault, and the freeze check has a fault of its own.
+- The LATCH refusal after a reactor trip says what loading would do. Only when the reactor trip stands alone: with two or three causes the message passed 320 characters.
+
+## Session log — 2026-12-26-develop-h (lane/small: six leftovers)
+
+- **#563 item 7: the volume table's hot end.** The grid stopped at x = 2.6 (3,980 kJ/kg at 2466 psia / 17 MPa); 20 lines now run to x = 10. 17 MPa, 4000 / 4200 kJ/kg: 37.34 / 37.34 -> 36.12 / 33.35 kg/m3 (direct 36.08 / 33.32). 1.5 million states below x = 2.6: none differ. Blackout with aux feed failed, full stack: identical to 8,100 s, then 2324.2 -> 2319.4 psia (16.02 -> 15.99 MPa) at 9,000 s. Fuel damage with no cooling at all (the Shut Down lesson's 4 hours and 40 minutes), seeds 42 / 7 / 123: 278.5 / 278.5 / 279 -> 275 / 279 / 279 min. Seeds 1 to 5 give 278.5 to 279.5, so seed 42 is the outlier: the words stand and `run_lesson` rides seed 7 inside its old under-5-minute band.
+- **#563 item 10 no longer reproduces.** Loss of feed + aux feed failed: dry at about 2,300 s, SG STEAM FLOW 0.3 to 0.5 % (was 117 %). With a failure to scram: 0.1 % (was 28 %). Pressure falls to 15 and 3 psia (0.10 and 0.02 MPa), not up.
+- **#568 item 4: interlock refusals.** `EN.blocked(engine text, learning, industry)`; the engine text stays in `.message` for engine-direct gates. What to do comes first and the reason second: the Scanner line shows about 105 characters at 1366 x 768 and the toast is gone in 5 s, so the instruction must end inside 105 (longest 100). 29 cases pressed through the service in both registers (`run_pwr2_kernel` group R, 51 -> 55, 5 mutations caught), and a scan reddens on a new `BLOCKED` throw without the player's words. Gates that waited for a throw now read `type: 'blocked'`: board, checklist, routes, feedwater isolation, lesson, phone line, coach. Unchanged: the `REFUSED` registry and malformed payloads still carry `pwr2_shell:` text; neither is an interlock.
+- **`run_pwr2_simplified` was red on rc3 before this work** (all three parts, 115 of 116): since 11ed6490 a held WITHDRAW waits out a rod stop, and the check still expected the hold itself to be refused. lane/rc2 re-formed the check on every engine step; its tap now expects the new refusal text.
+- **#840 F8: SI is selectable on the PWR board** (Settings, Units; since #238), so these were defects, not a declaration. Charging, letdown and seal injection rows, the event log's flows, the LETDOWN checklist reading and the refusal sentence now convert: 40 gpm = 9 m3/h, 440 psi = 3.03 MPa, 554 °F = 290 °C. `verify_coach_ui` 21 -> 23, both new checks red with the conversion removed. CLAUDE.md said the toggle was off; corrected.
+- **#842 second half: declared, no plant change.** Ginna blocks this trip by itself below P-7 (TS Bases B 3.3.1, ML20339A221). Ours leaves it to the operator. A player in Hot Standby does reach it: heaters off with full spray 173 s, spray valve stuck open 199 s, pressure setpoint 1700 psig 68 s, each at about 1767 psia (12.18 MPa), 0 % power. With both blocks on, 1168 psia (8.05 MPa) at 1,800 s and no trip.
+- **#905: `start_follow` on PWR2 engages the default lineup.** Before, no channel was engaged and the aux feed valve stood at 100 % under an AUTO lamp; `start_checklist` read 0 % at power. All 9 procedures now match (`run_m6` 120 -> 121; all 9 differ with the fix removed). RBMK and BWR untouched.
+- **#923: COOLDOWN RATE.** The channel wanders within 3.98 °F/hr (2.2 °C/hr) on a steady plant (full power, 50 %, Hot Standby, on RHR; 1x and 60x, seed 4242), so the readout shows 0 below 4. Not blanked off RHR: the power walkthroughs read it. The alarms and the walkthrough grade the channel, not the text. `run_pwr2_board` 238 -> 239, red without the band.
+- **The atmospheric dump valve's text gave 1040 psig as 7.17 MPa**, the figure for 1040 psia. Five places now read 7.27 MPa absolute, which is what the board shows in SI.
+
+## Session log — 2026-12-26-develop-g (lane/answers: #829, #876)
+
+- **#829: P-4 is the breakers, not the trip latch.** `tripBreakersShut` in `pwr2_shell.js` refuses the safety injection reset while a failure to scram holds the breakers shut and a bank is out. WTSM 12.3.2.3 (ML11223A310): the reset needs "the P4 contact being closed by the reactor trip". Declared: with both banks in, the crew has opened the breakers locally (Ginna's procedures, ML023390115 step 25, "Dispatch AO to locally open reactor trip breakers"); the board has no such control.
+- **Two other readers still take the latch for open breakers** and were left: the turbine trip on a reactor trip (`pwr2_engine.js`, WAT 05: it "comes from the P-4 contact") and the low-Tavg feedwater isolation with its aux feed start (`pwr2_protection.js`, `fwi_lo_tavg`), whose refusal text also says the breakers are open.
+- **#876: the atmospheric dump valve is sized by measurement (owner, 2026-12-26); no plant change yet.** Swept 4 to 12 % of rated steam. The cooldown without the condenser decides it: with the pump running, 5 % stalls at 378 °F (192 °C) and 7 % at 352 °F (178 °C), above the 350 °F (176.7 °C) entry to shutdown cooling. 9 % arrives in 2 h 51 min, and still in 3 h 53 min with a tenth of its capacity gone. It is the smallest whole percent that does; the 4 hours and the 10 % are choices, not sourced. Ten percent is the real plant's pair scaled by power.
+- **A service that is not `running` ticks forever at time 0.** Two ad-hoc rides spun for minutes; `measure_stack.js` sets `svc.running = true`.
+
+## Session log — 2026-12-26-develop-f
+
+**The shutdown starts make decay heat (#863, #887).** One history, full power until 90 days ago (0.077 %, 230 kW), in `kinetics.shutdownInventories` (iodine, xenon and four decay groups from one time) and `SHUTDOWN_H` in `pwr2_engine.js`; the table of candidate histories and what each does to the heatup stands there. Traps:
+- **A tail outside its fit window is a wrong number, not a low one.** The first version said ten days and took the four-group model's 0.072 %. ANS 5.1-1971 (ML050910161 Table 8-3, less its 20 %) gives 0.23 %: the model was 22 % low at 100 h, 68 % at ten days and made nothing at 30 days. The slowest group is now three, total kept: within 1.4 % of the old model to 28 h, within 10 % of the source (3.7-year fuel) from 3 to 90 days, but up to 15 % high in the first three, as it was. The manual kept the four-term table; `run_manual_setpoints` reads it now. RHR's 20 h design load read 0.698 %, is 0.688 %; the exchanger keeps its size.
+- **"Xenon-free" does not pick the history; the heatup does.** Xenon is gone after five days, but 742 kW (about what the first model made then) heats the cold plant at up to 90 °F in an hour, the 11 gpm letdown cannot keep up and PRESSURIZER LEVEL reaches 86 %. 230 kW, 90 days, the end of a long outage: about 70 °F, 52 %.
+- **Old saves, MEASURED**: made on develop (full power, an hour after a trip, cold), loaded here: same readings at load, decay heat 1.1540 against 1.1559 % two hours on. The cold one keeps its zero.
+- **A preset that was heat-free let small heat flows be measured on it.** Three `run_pwr2_endurance` probes (Mode 4 to Mode 5 on RHR, the bubble with no net surge, the cold charging stream) read a mixture once the plant made heat. They now take the decay heat and the exchanger away (`noDecay`) and measure what they measured before.
+- **An injection went blind because an earlier row became an action.** `heatup_8b_ungraded` proved 8b by its tick time; with 8a a press too, healthy and broken both ticked at 5.4 s. The player now reads 8b for 10 s.
+- **A second blind injection was luck, not this change** (`run_ckl_phone_line_b`, Startup 10 without its latch): it leaned on a noisy count crossing 6, and seed 123 was already blind before. Healthy reads 3 on five seeds, broken 5 to 25; it asks for more than 4 now.
+- Fixtures that heated the cold plant without typing HX SPLIT 0, or pinned HX SPLIT at 0, were stale: `run_checklist_pwr2` 2i and #739, `run_pwr2_engine` Mode 4. The 24 h Mode 5 ride stands within 0.3 °F (0.2 °C) now; it warmed before.
+- **Startup 12 on a chained plant lights Condenser Hotwell Level High** (58.46 % against 58.33; 56.7 before): decay heat makes steam all through the start, and the dump condenses it. The plant is right; the step names it.
+- **Two step numbers moved with it, found on the merged tree**: Startup 12's wait to 1.0 % is 23.3 to 25.2 plant-min on a plant brought up from cold (five seeds; 21.6 from the menu), so the step says 20 to 25; an hour's wait in Cooldown 8 takes the level from 27 to 56 %, was 50.
+- `RD.CKL_HL` names lines by letter: removing a `do` line shifts every letter after it.
+
+## Session log — 2026-12-26-develop-e (lane/v112steps: the walkthroughs on the running new board)
+
+- **New gate `verify_walkthrough_board_ui`**: opens the card board at 1600x900, 2560x1440 and 393x852, reads what is drawn on each tab in Cold Shutdown and at full power, and looks up every control, reading and tab the walkthroughs and the Instructor name. `run_walkthrough_names` reads the board's tables; it could not see what the phone leaves out.
+- **It found three on the phone, none with an old-board name.** Coolant flow (Startup Part 2 step 1) stands on the phone's Primary tab only. Letdown's state was asked for before its tab was named (Raise Power 3 to 5). The two closed lines for Cooler flow (Cooldown 11) named no tab.
+- **The tab over the phone's closed line belongs to the line** (critic of lane/phone6): Lower Power 5 read "Inventory tab, Type 15 in Load". `RD.CklShort.lineTab` shows the step's tab only when the line names something that stands on it; Lower Power 5 has no step tab any more, its Cooldown rate rule names Inventory itself. The gate holds the table against the running phone, both ways.
+- **"Boron on the diagram" is now "In the coolant"** in the steps and the Instructor: the phone's small diagram has no names, and the Reactor tab has that reading on both.
+- **Open, on the board's side: the phone's step line cuts its end off.** `.bp-step` draws three lines. MEASURED with each line put into the real strip, keys Chart, Rewind and Continue beside it: 106 of 299 lines need four or five at 393 px wide, 169 at 360 px (113 and 181 before the tab went off the lines that do not need it). `run_ckl_short`'s two-line rule measures the older, wider line. A tap opens the whole step.
+
+## Session log — 2026-12-26-develop-d (lane/steps: what the short steps had cut)
+
+**Walkthrough steps: what the short form had cut, put back** *(OWNER RULING, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length"; "I was also talking about worksteps.")*. Audit: 63 steps against 1.11.2, 13 findings; each "measure" item was ridden on the full stack before it was written.
+
+- **Startup 12, the wait at 0.0 %.** Last tap to 1.0 %: 20.2 to 21.9 plant-min (5 seeds), 20.0 for the reading player, 16.0 for one two plant-min late at each Continue. The card said 20 to 26. The gauge draws 0.0 for more than half of it, while INTER RANGE climbs. Now on the step's face.
+- **Raise Power 4, the rods stop by themselves.** Never on the typical route (98.6 % at most, 4 seeds), 86 s on the reading player's chain, 31 to 61 s with the rods 7 to 20 plant-min late. **The trap: the typical route alone would have dropped a line the slow player needs.**
+- **LETDOWN shuts by itself** only on a cold swing: RATE 10 typed (level 10.5 %), or a slow hand five plant-min late at each Continue (17.7 %). Left shut, the reactor trips at 87.6 % level, 28.5 plant-min into step 3. Never on typical (32 % at least).
+- **LOAD lowered by the plant**: 0 of about 40 rides, all rods pulled at once included. With boron at 780 ppm and nobody inserting it moves at 596 °F (313 °C), and the trip follows 1.4 plant-min later at 603 °F (317 °C); INSERT brings the water back in range in 4.
+- **Hold Full Power, nobody withdraws**: trip after 10.4 plant-hours (safety injection). 90 plant-min late does no harm (OUTPUT 96 MW at worst).
+- **Dropped, no longer true.** Heatup Rate High lights on no typical, chain or reading ride of Raise Power, only on a slip (rods 40 plant-min late, an overpull, a box forgotten). Cooldown 11's level jump: PRESSURIZER LEVEL stays 21 to 27 % on 5 rides, 1.5 points a plant-min at most.
+- Board: RATE is on the TURBINE-GENERATOR card under LOAD; the STEAM DUMP status word stands beside the card's name on the desktop. The phone draws its own rows, not the cards, so the text says "beside the card's name", not "top right".
+## Session log — 2026-12-26-develop-c (lane/why3: Background texts of three sentences, #815)
+
+- **42 of 75 Background texts (`why`) rewritten.** Before: 39 over three sentences, longest 8. After a second writer's review and the owner's "we don't want to cut important info just to meet an arbitrary length": 52 at three or fewer, 13 at four, 10 at five. No number is new.
+- `run_style` `WHY_MAX_SENTENCES` 10 to 5, injected with a six-sentence text; steps with four or five are listed, not failed.
+- **Trap: `test/ckl_short/*.js` quotes Background sentences whole** (`known`). A reworded sentence turns `run_ckl_short` red as "gone" and again as "only behind More"; change both together.
+
 ## Session log — 2026-12-26-develop-b
 
 **1.12.0-rc3: Startup Part 3 and Hold Full Power after the owner's play of rc2; touch and Safari faults.**

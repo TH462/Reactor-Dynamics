@@ -139,9 +139,67 @@ html.pv-on .help-body p, html.pv-on .fb-lead, html.pv-on .manual-content { font-
 html.pv-on .fb-hint { font-size: 14px; } html.pv-on .fb-mail { font-size: 16px; padding: 10px 0; }
 html.pv-on .fb-note { font-size: 16px; } html.pv-on .fb-attach { font-size: 15px; min-height: 44px; } html.pv-on .fb-attach input { width: 22px; height: 22px; }
 html.pv-on .fb-send-btn { width: 100%; margin-top: 12px; } html.pv-on .fb-send label { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text); } html.pv-on .fb-send .fb-attach:not([hidden]) { display: flex; align-items: center; gap: 10px; }
+html.pv-on .news-head { min-height: 44px; align-items: center; font-size: 14px; padding: 9px 16px; } html.pv-on .news-tog { margin-left: 8px; } html.pv-on :is(.news-item, .news-a) { font-size: 14.5px; } html.pv-on a.news-a, html.pv-on button.news-a { display: inline-block; min-height: 44px; line-height: 44px; } html.pv-on .news-l:not(.pv-not) { display: flex; gap: 12px; align-items: center; } html.pv-on .news-l .news-a { flex: none; } html.pv-on .news-n { font-size: 13px; line-height: 1.35; } html.pv-on .news-item { margin-bottom: 10px; } html.pv-on .news-all { margin-top: -10px; } html.pv-on #newsBody { padding: 0 16px; }
+@media (max-width: 380px) { html.pv-on .news-head { font-size: 13px; } }   /* the newest title whole at 360 px */
+/* a short phone with the announcements open and a Continue button: the names of the list alone, so all of them stay in sight */
+@media (max-height: 740px) { html.pv-on .mp-news:has(#newsBody:not([hidden])) ~ .mp-split:not(.picked) .mp-cat-d { display: none; } }
 /* the manual: the chapters are a row to swipe above the page, not a column beside it */
 html.pv-on #manualTab { display: none; } html.pv-on .manual-body { flex-direction: column; }
 html.pv-on .manual-nav { flex: none; flex-direction: row; gap: 6px; padding: 6px 10px; overflow: auto hidden; border-right: 0; border-bottom: 1px solid var(--border); }
 html.pv-on .manual-nav button { flex: none; min-height: 44px; padding: 0 12px; font-size: 14.5px; white-space: nowrap; } html.pv-on .mnav-sep { display: none; }
 html.pv-on .manual-nav button.on { box-shadow: inset 0 -2px 0 var(--running); }
 html.pv-on .manual-content { min-height: 0; padding: 16px; overflow-wrap: break-word; } html.pv-on .manual-content table { font-size: 14px; }
+
+/* The trial arrangements (?phone=a | overview, ui/phone_layout.js). The six gauges are one row of name over figure. */
+.pv-trial { --pv-panel-top: calc(104px + env(safe-area-inset-top)) !important; }
+.pv-trial .pv-gauges { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; padding: 0 3px 3px; }
+.pv-trial .pv-g { display: block; height: 46px; padding: 3px 2px 2px; text-align: center; line-height: normal; border-radius: 6px; }
+.pv-trial .pv-g i { font-size: 11.5px; line-height: 14px; letter-spacing: -.05em; } .pv-trial .pv-g i span { display: none; }
+.pv-trial .pv-g b { font-size: 18px; line-height: 23px; letter-spacing: -.03em; margin: 0; } .pv-trial .pv-g u { font-size: 11px; margin-left: 1px; letter-spacing: -.04em; }
+.pv-trial .pv-read { font-size: 15.5px; line-height: 17px; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; } .pv-trial .pv-read i { font-size: 12.5px; line-height: 14px; }
+/* The turbine hall's drawings are mirrored, each word and number in them turned back where it stands */
+.pv-trial [data-item="turbineGenerator"] svg, .pv-trial [data-item="condenser"] svg, .pv-trial [data-item="coolingTower"] svg, .pv-trial .pwr-board-stage [data-item="imrpp99kx2y"] svg, .pv-trial [data-item="imrr45syy4v"] svg { transform: scaleX(-1); }
+.pv-trial [data-item="turbineGenerator"] svg text, .pv-trial [data-item="condenser"] svg text { transform-box: fill-box; transform-origin: center; transform: scaleX(-1); }
+.pv-trial .pv-read u { font-size: 12.5px; text-decoration: none; letter-spacing: -.02em; }
+.pv-read.pv-r { transform: translateX(-100%); text-align: right; }
+@media (max-width: 400px) { .pv-trial .pv-read { font-size: 14px; line-height: 14.5px; letter-spacing: -.02em; } .pv-trial .pv-read i { font-size: 11.5px; line-height: 12.5px; letter-spacing: -.03em; } .pv-trial .pv-read u { font-size: 11.5px; } .pv-trial .pv-read.pv-k { font-size: 12.5px; line-height: 12.5px; } .pv-trial .pv-g b { font-size: 16px; } .pv-trial .pv-g i { font-size: 11px; } }
+@media (max-width: 400px) and (max-height: 700px) { .pv-trial .pv-read { font-size: 13.5px; line-height: 14px; } .pv-trial .pv-read i, .pv-trial .pv-read u { font-size: 11px; line-height: 12px; } }
+@media (max-width: 370px) { .pv-trial .pv-g b { font-size: 14.5px; letter-spacing: -.05em; } .pv-trial .pv-g i { letter-spacing: -.075em; } .pv-trial .pv-g u { margin: 0; } }
+.pv-trial .pv-read.pv-n i { margin: 0; color: #c4d3dc; font-size: 11.5px; }
+/* a message stands in the clock's row beside the clock */
+.app.pv.pv-trial .app-toast { position: fixed; top: calc(4px + env(safe-area-inset-top)) !important; left: auto; right: 104px; box-sizing: border-box; width: fit-content; max-width: calc(100vw - 164px); padding: 2px 6px; line-height: 14px; pointer-events: none; }
+/* the overview: hidden readings keep their place; a component's own screen over the enlarged drawing */
+.pv-off { visibility: hidden; }
+.pv-incomp .pv-over { visibility: hidden; } .pv-incomp .pwr-board-stage [data-item]:not(.pv-keep), .pv-incomp .pwr-board-stage [data-pipe]:not(.pv-keep), .pv-incomp .pwr-board-stage .pv-fl:not(.pv-keep) { opacity: 0 !important; }
+.pv-comp { position: fixed; left: 0; right: 0; z-index: 49; pointer-events: none; } .pv-comp > * { position: absolute; } .pv-comp .pv-leads { left: 0; top: 0; }
+.pv-chead { left: 0; right: 0; top: 0; height: 48px; display: flex; align-items: center; gap: 10px; padding: 0 8px; font: 650 17px var(--pv-font); color: #dbe6ee; pointer-events: auto; } .pv-chead b { flex: 1 0 auto; white-space: nowrap; } .pv-back { flex: none; white-space: nowrap; } .pv-chead .pv-mark { min-width: 0; padding: 0 6px; font-size: 13px; line-height: 13px; letter-spacing: -.02em; margin: 0; } @media (max-width: 400px) { .pv-chead { font-size: 15px; letter-spacing: -.02em; gap: 8px; } .pv-back { padding: 0 9px; } }
+.pv-mark { border-color: #d8a657; color: #ffd166; margin: 0 8px 0 auto; } .pv-mark.pv-red { border-color: #ff6a4d; color: #ff9c86; } .pv-mark::before { content: '▲ '; font-size: 11px; } .pv-mark[hidden] { display: none; }
+.app.pv.pv-incomp .pv-sheet { max-height: none !important; border-radius: 0; box-shadow: none; padding: 6px 8px 0; transition: none; } .pv-incomp .pv-shead, .pv-incomp .pv-sheet .pv-inline { display: none; } .pv-incomp .pv-sbody { padding: 0; }
+.pv-cgrid { display: none; } .pv-incomp .pv-cgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 12px; align-items: end; } .pv-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; } .pv-cc .pv-lab { font-size: 12px; line-height: 15px; } .pv-cc .pv-cells { gap: 5px; }
+.app.pv .pv-cc .bd-btn { font-size: 11.5px !important; letter-spacing: -.03em !important; padding: 0 !important; } .pv-incomp .pv-group > .pv-row { display: none; }
+@media (max-height: 600px) { .pv-ov .pv-read { line-height: 13px; } .pv-ov .pv-read i, .pv-ov .pv-read u { line-height: 11.5px; } }
+/* the feed controller's word beside the name of its keys; the line that says there are more keys below */
+.pv-incomp .pv-cc .pv-lab .pv-tile { display: inline-block; vertical-align: top; height: 15px !important; padding: 0; margin-left: 8px; } .app.pv .pv-cc .pv-lab .bd-value { font: 600 13px/15px var(--pv-font) !important; }
+.pv-incomp .pv-below::after { content: 'More below ↓'; position: absolute; left: 0; right: 0; bottom: 0; height: 26px; font: 600 12.5px/26px var(--pv-font); text-align: center; color: #cfe6ff; background: linear-gradient(#0d151c00, #0d151c 45%); pointer-events: none; }
+/* the trip-block list, opened from the reactor's screen, takes the drawing's room as well; a tap anywhere else shuts it */
+.pv-incomp .pv-sheet:has(.bd-pop) { top: calc(152px + env(safe-area-inset-top)) !important; z-index: 51; } .pv-incomp .pv-sheet .bd-pop { max-height: 100% !important; }
+/* a part's name without a figure; a reading over or under the drawing; the number box the board hides in AUTO takes its name along; the trip-block key on two lines */
+.pv-incomp .pv-keep.pv-plain { clip-path: inset(22% 0 0 0); } .pv-incomp .pv-plain :is([data-role="tee-flare"], [data-role="tee-mix"], [data-role="tee-weld"], polyline:has(+ [data-role="tee-flare"])) { display: none; }   /* a joint without its branch: the main pipe's own wall runs through */
+.pv-comp .pv-bare b { display: none; } .pv-comp .pv-mid { transform: translateX(-50%); text-align: center; } .pv-cc:has(.pv-tile[style*="visibility: hidden"]) .pv-lab { visibility: hidden; }
+.app.pv .pv-cc [data-item="imrsk4xz2dm"] .bd-btn, .app.pv .pv-cc [data-item="bdOneOverM"] .bd-btn { white-space: normal !important; line-height: 14px !important; }
+.pv-incomp [data-item="imrpk6qzjq8"], .pv-incomp [data-item="imrpk79mwng"], .pv-incomp [data-item="imrpnyaxsb3"], .pv-incomp [data-item="imrpnyf37ju"], .pv-incomp .bd-num-steps button { touch-action: none; }   /* held keys: a finger that shakes must not scroll them away */
+/* the control tray */
+.pv-ov .pv-bar { grid-template-columns: 1.15fr repeat(4, minmax(0, 1fr)); gap: 5px; padding-left: 5px; padding-right: 5px; } .pv-ov .pv-bar .pv-key { font-size: 13px; letter-spacing: -.02em; min-width: 0; }
+.pv-here { background: #1c4f9c !important; border-color: #4a94f0 !important; color: #fff !important; }
+.pv-tabs { display: none; } .pv-tonly { display: none; }
+.app.pv .pv-sheet.pv-tray { height: 92px; padding: 1px 8px 0; border-radius: 0; box-shadow: none; transition: none; max-height: none !important; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; } .pv-p .pv-sheet.pv-tray { visibility: hidden; }
+.pv-tray .pv-shead { display: none; } .pv-tray .pv-tabs { display: grid; grid-template-columns: 1fr 1fr 1fr .8fr 48px; gap: 6px; } .pv-tray .pv-tabs .pv-key { padding: 0; } .pv-tray .pv-more { background: none; color: #9db0be; }
+.pv-tray .pv-sbody { overflow: hidden; padding: 1px 0 0; } .pv-tray .pv-row:not(.pv-t) { display: none; } .pv-tray .pv-tonly { display: block; }
+.pv-tray .pv-group:not([hidden]) { display: flex; gap: 10px; } .pv-tray .pv-row.pv-t { flex: 1 1 0; min-width: 0; margin: 0; display: block; } .pv-tray .pv-lab { display: none; } .pv-tray .pv-t { position: relative; } .pv-tray .pv-t:has(.bd-num-frame) .pv-lab { display: block; position: absolute; z-index: 1; left: 46px; right: 46px; top: 2px; z-index: 3; font-size: 11px; line-height: 12px; text-align: center; pointer-events: none; } .pv-tray .bd-num-frame input { padding-top: 11px !important; }
+.app.pv .pv-cc .bd-num-frame input { font-size: 15px !important; padding: 0 !important; } .app.pv .pv-cc .bd-num-frame .bd-num-unit { font-size: 11px !important; padding: 0 4px 0 0; letter-spacing: -.06em; }
+.app.pv .pv-tray .pv-cells:has([data-item="imrqp6avzkw"]) { grid-template-columns: minmax(0, 1fr) 84px !important; } .pv-tray .pv-cells:has([data-item="imrqp6avzkw"]) > * { grid-column: auto !important; } .pv-tray .pv-t:has([data-item="imrqp6avzkw"]) .pv-lab { right: 137px; } .pv-tray .bd-num-unit { padding-top: 11px; }
+.pv-tray .bd-btn { touch-action: none; padding: 0 !important; } .pv-tray .pv-t[data-t="Control rods"] { flex: 1.25; }
+.pv-tray .bd-num-steps, .pv-cc .bd-num-steps { display: contents; }.pv-tray .bd-num-frame input, .pv-cc .bd-num-frame input { order: 2; text-align: center; }.pv-tray .bd-num-unit, .pv-cc .bd-num-unit { order: 2; }.pv-tray .bd-num-steps button, .pv-cc .bd-num-steps button { order: 3; font-size: 0 !important; flex: none; }.pv-tray .bd-num-steps button:last-child, .pv-cc .bd-num-steps button:last-child { order: 1; }.pv-tray .bd-num-steps button::before, .pv-cc .bd-num-steps button::before { content: '+' !important; position: static; font: 600 22px var(--pv-font); }.pv-tray .bd-num-steps button:last-child::before, .pv-cc .bd-num-steps button:last-child::before { content: '\2212' !important; }.pv-tray .bd-num-frame .pv-set, .pv-cc .bd-num-frame .pv-set { order: 4; display: none; }.pv-tray .bd-num-frame:focus-within .pv-set, .pv-cc .bd-num-frame:focus-within .pv-set { display: block; }.pv-tray .bd-num-frame:focus-within .bd-num-steps, .pv-cc .bd-num-frame:focus-within .bd-num-steps { display: none; }.pv-tray .bd-num-hint, .pv-tray .bd-num-cap, .pv-cc .bd-num-hint, .pv-cc .bd-num-cap { display: none; }
+.pv-tmark { position: fixed; left: 25vw; width: 21vw; min-width: 0; padding: 0 2px; font-size: 12px; line-height: 14px; letter-spacing: -.03em; bottom: calc(59px + 92px + 4px + env(safe-area-inset-bottom)); z-index: 49; margin: 0; background: #16202af0; } .pv-mark.pv-run { border-color: #4a94f0; color: #9cc8ff; } .pv-mark.pv-run::before { content: '● '; }
+.pv-incomp .pwr-board-wrap, .pv-incomp .pwr-board-stage { background: none !important; } .pv-incomp .pv-sheet .bd-num-hint, .pv-incomp .pv-sheet .bd-num-cap { display: none; }
+.pv-under { visibility: hidden !important; }

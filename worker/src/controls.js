@@ -27,6 +27,15 @@ const CONTROLS = {
   remove_start_tag: 'Remove a tag', set_prt_spray: 'Relief tank spray', set_primary_auto_fill: 'Primary auto-fill', set_attention_stops: 'Fast-forward dropout setting',
   rewind_to_step: 'Walkthrough: back to a step', set_instrument_failure: 'Fail an instrument', clear_instrument_failure: 'Repair an instrument',
 };
+/* The Announcements in the Main Menu (`cta_click`, so these visits count as playing only if they also did something). */
+const NEWS = { news_fold: 'Hide', news_unfold: 'Show', news_all_changes: 'All changes', news_tour: 'The quick tour', news_link: 'A page of the site' };
+/* Save, load and Continue (the `save_use` event's one word). */
+const AGES = { hour: 'under an hour old', day: 'under a day old', week: 'under a week old', older: 'a week old or more' };
+const WHY = { unreadable: 'it could not be read', other_plant: 'it was for another plant', refused: 'the simulator refused it' };
+const SAVES = { saved: 'Saved a plant to a file', loaded: 'Loaded a plant from a file' };
+Object.keys(WHY).forEach((k) => { SAVES['file_' + k] = 'A file did not load: ' + WHY[k]; SAVES['continue_' + k] = 'Continue did not work: ' + WHY[k]; });
+SAVES.continue_unreadable = 'The automatic save could not be read';
+Object.keys(AGES).forEach((k) => { SAVES['continue_walkthrough_' + k] = 'Continued a walkthrough, save ' + AGES[k]; SAVES['continue_free_' + k] = 'Continued free play, save ' + AGES[k]; });
 const PANELS = { indications: 'Indications', instructor: 'Instructor', failures: 'Inject Failure' };
 const STARTS = {
   hot_full_power: 'Full power', '50_percent': 'Half power', low_power: 'Low power', hot_zero_power: 'Hot, reactor off', cold_shutdown: 'Cold shutdown',
@@ -39,5 +48,7 @@ const plain = (map) => (id) => {
 };
 export const controlName = plain(CONTROLS);
 export const panelName = plain(PANELS);
+export const newsName = plain(NEWS);
+export const saveName = plain(SAVES);
 export const startName = plain(STARTS);
 export const modeName = (n) => (own(MODES, n) ? MODES[n] : 'Mode ' + n);

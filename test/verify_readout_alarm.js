@@ -1,3 +1,5 @@
+/* THE DEFAULT BOARD, 2026-12-26: the dashed or solid box, its HI / LO tag and the air round it are that board's readings and tiles. On the new board an alarm stands
+ * on its tab, its row and its gauge: verify_card_board_ui.js, verify_gauges_ui.js. The table alarm -> reading (readoutDeps) that both use is graded here. */
 /* verify_readout_alarm.js — the reading an alarm is watching takes the alarm's colour (2026-12-18).
  *
  * *(OWNER RULING, 2026-12-18: "Les go with your idea")* on "the number itself turns amber or red,

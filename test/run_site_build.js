@@ -405,6 +405,7 @@ function onlyComments(src, out) {         // every char of src missing from out 
   }
   return j === out.length;
 }
+var JOINED = (fs.readFileSync(path.join(ROOT, 'ui', 'shell.html'), 'utf8').match(/<!-- join [^\s:]+/g) || []).map(function (t) { return t.slice(10); });
 [['public', pub], ['preview', prev]].forEach(function (p) {
   var bad = [], n = 0;
   ['ui', 'engines', 'layers', 'scenarios', 'site'].forEach(function (d) {
@@ -412,6 +413,7 @@ function onlyComments(src, out) {         // every char of src missing from out 
     if (!fs.existsSync(dir)) return;
     relFiles(dir).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
       var out = fs.readFileSync(path.join(dir, f), 'utf8'), name = d + '/' + f, sp = path.join(ROOT, name);
+      if (JOINED.indexOf(name) >= 0) return;   // built from parts: 'joined scripts' below compares it with them
       n++;
       if (!fs.existsSync(sp)) { bad.push(name + ' has no source'); return; }
       var src = fs.readFileSync(sp, 'utf8'), body = out.slice(STRIP.BANNER.length);
@@ -482,6 +484,21 @@ check('STRIP', 'G2 public: files loaded only when opened', lateKB.join(', ') || 
     ? 'the manual and the About pages, and nothing else is left out of the two counts' : null);
 check('STRIP', 'G2 public: requests ui/shell.html makes', refs.length + ' of ' + G2_REQUESTS,
   refs.length <= G2_REQUESTS ? 'script and stylesheet requests under the cap' : null);
+
+/* The joined scripts (site/build_site.js): the published page runs the same scripts in the same order as the repo's page. */
+(function () {
+  var src = fs.readFileSync(path.join(ROOT, 'ui', 'shell.html'), 'utf8'), blocks = [], re = /<!-- join (\S+?)(?:: [^>]*)? -->([\s\S]*?)<!-- \/join -->/g, m, bad = [];
+  while ((m = re.exec(src))) blocks.push({ to: m[1], parts: (m[2].match(/<script src="[^"]+/g) || []).map(function (t) { return t.slice(13); }), all: (m[2].match(/<script/g) || []).length });
+  blocks.forEach(function (b) {
+    var out = fs.readFileSync(path.join(pub.dir, b.to), 'utf8'), at = 0;
+    if (b.parts.length !== b.all) bad.push(b.to + ' drops a script');
+    b.parts.forEach(function (f) { var t = fs.readFileSync(path.join(pub.dir, 'ui', f), 'utf8'), i = out.indexOf(t, at); if (i < 0) bad.push(f + ' is not in ' + b.to + ' at its place'); else at = i + t.length; if (refs.indexOf(f) >= 0) bad.push(f + ' is loaded twice'); });
+    if (refs.filter(function (r) { return 'ui/' + r === b.to; }).length !== 1) bad.push('the page does not load ' + b.to + ' once');
+    try { new Function(out); } catch (e) { bad.push(b.to + ': ' + e.message); }
+  });
+  check('STRIP', 'joined scripts', blocks.map(function (b) { return b.to + ' ' + b.parts.length; }).join(', '), blocks.length === 2 && !bad.length ? 'every part whole, in the page order, loaded once' : null);
+  if (bad.length) console.log('  ' + bad.join('\n  '));
+}());
 
 [pub.dir, prev.dir].forEach(function (d) {
   try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* scratch dir */ }

@@ -260,7 +260,7 @@ Note: Do not tap while you wait for the reading. Every tap starts the plant-minu
 
 Suggested time warp: 60×.
 
-Note: Expect this to take 20 to 26 plant-minutes. REACTOR POWER reads 0.0 % for most of that time.
+Note: Expect this to take 20 to 26 plant-minutes. REACTOR POWER reads 0.0 % for most of that time. You may see an alarm: Condenser Hotwell Level High. The steam dump carries heat away, and its steam turns back to water in the condenser. This is normal.
 
 ()12c. Wait for STARTUP RATE to fall to +0.10 or less.
    Note: Press Continue within 5 plant-minutes. Power is still rising, and auxiliary feed cannot hold STEAM GENERATOR LEVEL for long.

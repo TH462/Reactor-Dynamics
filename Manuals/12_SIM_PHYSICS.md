@@ -250,28 +250,37 @@ The board shows startup rate only; the period below is an engine-internal diagno
 
 ### 4.5 Decay heat
 
-A **four-term exponential** model with a production term, so decay heat **builds while the reactor runs** and persists after a scram. The four groups are a fit to the published decay-heat standard rather than chosen constants — see the note below on where the curve comes from:
+A **six-term exponential** model with a production term, so decay heat **builds while the reactor runs** and persists after a scram. The six groups are a fit to the published decay-heat standard rather than chosen constants — see the note below on where the curve comes from:
 
+<!-- check:decay-groups -->
 | Group | Fraction of rated power at scram | Time constant |
 |---|---|---|
 | 1 | 0.0268 | 33 s |
 | 2 | 0.0194 | 12.8 min |
 | 3 | 0.0077 | 3.5 h |
-| 4 | 0.0086 | 4.0 days |
+| 4 | 0.0060 | 2.6 days |
+| 5 | 0.0018 | 35 days |
+| 6 | 0.00078 | 424 days |
 
-A core that has been at power carries **≈ 6.2 %** decay heat at scram. A core that has just been started carries almost none — which is why a fresh startup and a post-trip plant behave completely differently with the same rod position.
+A core that has been at power carries **≈ 6.2 %** decay heat at scram. A core that has just been started carries little — which is why a fresh startup and a post-trip plant behave completely differently with the same rod position.
 
-> **Where this curve comes from.** The four groups are fitted to the published decay-heat
+> **Where this curve comes from.** The six groups are fitted to the published decay-heat
 > standard — ANSI/ANS 5.1-1971 fission-product decay as tabulated by the NRC (ADAMS
 > ML050910161 Table 8-3), plus actinide decay from ADAMS ML021720702 Table 2 — with the
 > ×1.2 Appendix K margin **removed**, because that margin belongs to a licensing
-> calculation and this is a simulator of a plant. The fit is within **5 %** of that curve
-> from 1 second to 28 hours after shutdown. Before 2026-08-05 the model used two groups
+> calculation and this is a simulator of a plant. From 1 second to
+> 28 hours after shutdown the fit is within **7 %** of that curve for a core that has run without
+> end. Real fuel runs for a few years and makes less. Against fuel that has run for 3.7 years, the
+> model is up to **15 %** high in the first three days, and within **10 %** from 3 to 90 days. Do not
+> use it past 90 days. Before 2026-12-26 there were four
+> groups, and the heat was gone after a month. Before 2026-08-05 the model used two groups
 > and ran as much as **2.4× high** through the ten-minute-to-half-hour band, which is
 > where most casualties in this trainer play out — so post-trip timings here are
 > noticeably longer than they used to be, and closer to a real plant's.
 
 Total core heat is **prompt fission power plus the tracked decay inventory**, always. At any steady state that is exactly the neutron power. Through a fast runback it is not: the decay heat lags, so several percent of thermal output persists after the flux has gone. Measured after a scram from full power: 10.5 % of rated at 3 seconds (part of it is still fission), 4.4 % at 1 minute, 3.2 % at 3 minutes and 1.7 % at 30 minutes.
+
+**The shutdown starting conditions** (*Mode 3, Hot Standby*, *Mode 5, Cold Shutdown* and the unlisted *Mode 4, Hot Shutdown*) share one history: a long run at full power, then 90 days shut down, the end of a long outage. That gives 0.077 % of rated decay heat, 230 kW, and no xenon. Ten days after shutdown the same plant would make three times as much, 0.22 %.
 
 ### 4.6 Xenon and iodine
 
@@ -1057,7 +1066,7 @@ Each of these is intentional, acceptable for the educational purpose, and stated
 |---|---|---|---|
 | 12.1 | **Point kinetics — no spatial flux** | Local power peaking, axial tilts, flux redistribution on rod motion | **No** for this plant. The mechanisms are faithful; only spatial *magnitude* effects are absent. |
 | 12.2 | **One lumped loop, one SG, one RCP** | Loop-to-loop asymmetry, individual SG isolation, single-loop transients | **No** — the plant genuinely *is* single-loop by design. This is the SLS-100's identity, not a compromise. |
-| 12.3 | **Four-group decay heat** | Fitted within 5 % of the published curve from 1 second to 28 hours after shutdown (§4.5); not checked past that | **No.** Decay heat exists, demands cooling for hours, and drives every long transient. |
+| 12.3 | **Six-group decay heat** | Against the published curve for fuel that has run 3.7 years: up to 15 % high in the first three days, within 10 % from 3 to 90 days (§4.5); not checked past that | **No.** Decay heat exists, demands cooling for hours, and drives every long transient. |
 | 12.4 | **Natural-circulation MAGNITUDE is fitted, not sourced** | The mechanism and its scaling are sourced (WTSM 3.2.6.3, ML11223A213); the flow **coefficient** is fitted to this plant's own energy balance, because no primary for the magnitude could be obtained. The "2–5 %" this manual quoted before was uncited inherited prose and is **not** the anchor | **Minor.** The lessons that depend on natural circulation — that a loss of offsite power is survivable, that it needs a liquid loop, and that it still needs a heat sink — are all shape, not scale. Do not quote this plant's percentage as a real-plant figure. |
 | 12.4b | **A cold leg break passes the critical flow of a uniform mixture, not the Moody flow** | 10 CFR 50 Appendix K I.C.1.b requires Moody's model for licensing, with a coefficient of 0.6 to 1.0 on the break area. Moody lets steam slip ahead of the water; this plant keeps the two at one speed (homogeneous equilibrium), with the coefficient at 1.0. The **reactor coolant pump seal leak** follows the same law. A **steam generator tube rupture** does not choke: it follows the square root of the pressure difference, which passes up to 1.2 times the critical flow for under a minute and about 1.02 times after that | **Know which way it errs.** For water at its boiling point at 1000 psi (6.895 MPa), Moody passes about 1.5 times what this break does; for steam or well-subcooled water the two agree. The break weakens as the plant depressurizes. With the loop stopped, the hole takes water while the cold leg's level stands above it, and steam once it is below. **A break above about 70 % still damages fuel here** even with every injection train working; that overstates a real plant. The 70 % needs the charging pump running and electrical power on: with charging off a 65 % break damages fuel in about 40 minutes, and with a blackout over the first 10 minutes a 70 % break does in about 23. Do not read a time-to-empty off this plant as a real-plant figure. |
 | 12.4c | **Water-solid: spray stops working and pressure turns stiff** | When the pressurizer is full of water there is no steam left to squeeze or condense. **Spray does nothing**, because it works by condensing steam. The heaters still heat the water they sit in, and the water swells. Any water added or warmed has to compress the water already there, so a small change moves pressure a long way. The relief valve and the safeties pass water instead of steam | **Yes, and it is the lesson: going solid costs you the pressurizer as a pressure controller.** Spray cannot lower pressure, and the relief valve becomes your pressure control whether you wanted it or not. Do not read the relief valve's cycling *rate* as a real-plant figure. |

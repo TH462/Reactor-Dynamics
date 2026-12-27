@@ -1,4 +1,5 @@
-/* verify_board_leaders.js — the thin lines from a reading to its part on the desktop plant diagram (owner, 2026-12-24: "it's not clear
+/* THE DEFAULT BOARD, 2026-12-26: the LEADERS table draws that board's lines alone. The new board's lines and readings are verify_card_drawing_ui.js. Goes with the classic code.
+ * verify_board_leaders.js — the thin lines from a reading to its part on the desktop plant diagram (owner, 2026-12-24: "it's not clear
  * what they are referring to in the diagram to a new player"; "it would be beneficial to add leaders ... to most other indications").
  *
  * Read off the rendered page, never off the table (LEADERS, pwr_board_wiring.js): the reading each line belongs to and the part it must
@@ -54,6 +55,7 @@ function serve() {
 }
 
 /* the widest state, held: the plant is paused, a doctored copy of its last snapshot drawn, then each reading's digits set to their widest */
+var TABS = require('./card_tabs');
 var EXTREME = function (want) {
   var s = JSON.parse(JSON.stringify(RD.PwrBoard.lastSnapshot())), i = s.instruments, c = s.control_state || (s.control_state = {});
   s.metadata.sim_time += 1e5; i.porv_indicator = 'open'; i.safety_relief_active = true; i.pressurizer_level = i.pzr_level = 100; i.adv_valve = i.steam_dump_valve = 100;
@@ -160,7 +162,8 @@ function grade(at, m, full) {
       ck(at + 'the ring round each pressurizer reading takes in its name', f.ring.length === 0, f.ring.join());
       ck(at + 'dimming: a line is lit with its reading and dark without it; the relief valve lights its tailpipe reading; the pressurizer region lights all four', f.dim.join() === 'true,false,true' && f.porv && f.region && f.back, JSON.stringify(f));
       await page.evaluate(function () { RD.__dev.service().stop(); });
-      await page.waitForTimeout(300); await page.evaluate(EXTREME, WANT); await page.waitForTimeout(300);
+      await TABS.settled(page); await page.evaluate(EXTREME, WANT);   // the running plant's last picture first, or it would be drawn over this one
+      await page.waitForFunction(function () { var e = document.querySelector('.pwr-board-stage [data-item="imrqzuhzre3"]'); return /ro-alarm/.test(e.className) && !!e.querySelector('.ro-tag[data-tag="LO"]'); }, null, { timeout: 10000 }).catch(function () {});
       m = await page.evaluate(MEASURE, WANT); grade(at + 'widest numbers, alarms, valves open, pressurizer full: ', m, false);
       ck(at + 'the vacuum reading is in its alarm colour with its LO tag for this measurement', await page.evaluate(function () { var e = document.querySelector('.pwr-board-stage [data-item="imrqzuhzre3"]'); return /ro-alarm/.test(e.className) && !!e.querySelector('.ro-tag[data-tag="LO"]'); }));
       var u = await under(page, ['imsgt6qmdgx', 'ims5gq44zgr', 'ims5gprvl7n', 'imrsgch20pv', 'imrr4fnxhlc', 'imrr4g29a7c'], m.rows); ck(at + 'no drawing under the letters of the readings that moved, or of the two leg temperatures', u.length === 0, u.join('; '));

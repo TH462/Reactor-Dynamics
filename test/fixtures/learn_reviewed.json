@@ -1,0 +1,300 @@
+{
+ "about": "Read by test/run_ckl_short.js. reviewed: sentences of the fold \"More information\" that carry a limit or a number, each read 2026-12-26 and found to be background. face: the words the face of the step must go on saying, because the player needs them.",
+ "reviewed": {
+  "pwr_heatup-2": [
+   "Once it is out, it can stop the reactor in an emergency: in a trip (SCRAM, a fast shutdown) it falls back in and absorbs the neutrons within seconds."
+  ],
+  "pwr_heatup-4": [
+   "AUTO adds water only when the level reads below 38 %.",
+   "Above that the pump runs with its valve shut, and that is what HOLDING means."
+  ],
+  "pwr_heatup-9": [
+   "The same thing would happen without a leak if the valve were open while the pressure is still below 665 psi, and the tanks would be empty when they are needed.",
+   "Above 1615 psi it can still be opened but no longer closed, so nobody can shut the tanks off by mistake while the plant runs."
+  ],
+  "pwr_heatup-10": [
+   "The plant makes them ready above 1972 psi, and from then on they start when Steam pressure is below 328 psi, because that is what a broken steam pipe looks like.",
+   "Subcooling shows how far the reactor water is below boiling."
+  ],
+  "pwr_heatup-13": [
+   "Steam pressure is near 1020 psi, far above the 328 psi that would start safety injection (ECCS), the pumps that force water into the plant after a break.",
+   "The plant makes these pumps ready above 1972 psi, and with the steam side hot they stay off.",
+   "Later the reactor heats the water well above 547 °F, and at this pressure it still stays liquid around the fuel."
+  ],
+  "pwr_heatup-14": [
+   "The core always gives off a few, so Source range is never zero, and a steady count means the chain reaction isn't growing.",
+   "If the count climbed, or Reactor power showed anything above 0 %, the reaction would be getting stronger."
+  ],
+  "pwr_startup-2": [
+   "At 920 ppm that is near step 492 of 627, so most of the rod length is out of the core and can drop back in to stop the reaction."
+  ],
+  "pwr_startup-7": [
+   "Close to critical, each neutron is multiplied more times before the count is steady, so the count takes longer to settle."
+  ],
+  "pwr_startup-9": [
+   "Source range did its work while there were few neutrons to count, and a critical reactor soon has more than it can count.",
+   "It trips the reactor (shuts it down) above 1.0e5, or 100,000, counts a second, to stop a startup that runs too fast."
+  ],
+  "pwr_startup-13": [
+   "At about 1 % power it loses as much as auxiliary feed can supply, so the large main feed pumps have to take over."
+  ],
+  "pwr_startup-16": [
+   "While the rods are starting the reactor, power as high as 25 % or 35 % would mean it is rising out of control, so two trips shut the reactor down there.",
+   "The plant lets you block them only above 8 % power.",
+   "From there the trip at 115 % protects against too much power.",
+   "The two trips use different gauges, Intermediate range and Reactor power, so each has its own block."
+  ],
+  "pwr_raise_power-2": [
+   "ΔREF shows how far the water is above (+) or below (−) the temperature this load calls for."
+  ],
+  "pwr_hold_power-1": [
+   "The turbine opens its valves further to get the same power from that steam, and below about 574 °F they are fully open (Governor reads 100 %).",
+   "Below that, Output falls."
+  ],
+  "pwr_hold_power-5": [
+   "At full load, Reactor power falls from near 101 % to 100 % over the same day, because the remains of split atoms give off more and more heat of their own, called decay heat."
+  ],
+  "pwr_pressure_control-5": [
+   "Lowering the setting leaves the pressure well above it, so AUTO takes steam away with the spray.",
+   "The spray closes step by step as the pressure comes down, and it is shut again 20 to 25 psi above the setting."
+  ],
+  "pwr_pressure_control-6": [
+   "Raising the setting leaves the pressure below it, so AUTO makes steam with the heaters.",
+   "AUTO acts sooner and more evenly than a person does, but it can't boil water faster than the heaters allow."
+  ],
+  "pwr_sg_level-2": [
+   "That is why the reactor trips (shuts down by itself) at 17 %."
+  ],
+  "pwr_lower_power-3": [
+   "At 1775 psi the low pressure trips the reactor (shuts it down).",
+   "A Cooldown rate below zero is right here, because you are cooling the water on purpose."
+  ],
+  "pwr_lower_power-5": [
+   "From full load that would be a sudden drop of more than 30 °F."
+  ],
+  "pwr_shutdown-1": [
+   "So its steam valves shut (it trips), and Load falls to 0 with them."
+  ],
+  "pwr_shutdown-2": [
+   "Right after a stop from full power it is about 6 % of that power."
+  ],
+  "pwr_cooldown-2": [
+   "The plant lets you block them only below 1972 psi."
+  ],
+  "pwr_cooldown-3": [
+   "STOP makes sure the pumps stay off even if a signal came through."
+  ],
+  "pwr_cooldown-5": [
+   "1700 psi is the lowest value the setting takes, and below that you lower the pressure by hand."
+  ],
+  "pwr_cooldown-6": [
+   "Subcooling reads no higher than 149 °F, so it shows this only below about 600 psi.",
+   "That is why the cooling came first: water at 547 °F would begin to boil at about 1020 psi, and the pressure has to go far below that."
+  ],
+  "pwr_cooldown-7": [
+   "The valve can be closed only below 1615 psi."
+  ],
+  "pwr_cooldown-8": [
+   "The steam dump has cooled the plant about as far as it can, and RHR has to take over.",
+   "Its pipes are built for low pressure, so the plant doesn't let you connect it above 440 psi.",
+   "This step waits for 413 psi to leave some room below that."
+  ],
+  "pwr_cooldown-11": [
+   "The limit of 100 °F in an hour protects the reactor vessel."
+  ],
+  "pwr_cooldown-13": [
+   "In Cold Shutdown the reactor water is below 199 °F, and the boron keeps the reactor shut down at that temperature."
+  ]
+ },
+ "face": {
+  "pwr_heatup-2": [
+   "Withdraw the shutdown bank all the way out",
+   "SCRAM reads SCRAMMED. Press it once"
+  ],
+  "pwr_heatup-4": [
+   "Press AUTO"
+  ],
+  "pwr_heatup-6": [
+   "Press OPEN under Letdown"
+  ],
+  "pwr_heatup-8": [
+   "Leave the heaters off until Coolant temp reads 330 °F"
+  ],
+  "pwr_heatup-9": [
+   "between 665 and 1615 psi"
+  ],
+  "pwr_heatup-13": [
+   "AUTO is lit under Safety injection",
+   "If TRIP BLOCKS on the Reactor tab flashes, leave it alone"
+  ],
+  "pwr_heatup-14": [
+   "Source range is steady",
+   "Control rods read 0",
+   "Boron target reads HOLD",
+   "Reactor power reads below 1 %",
+   "Startup rate reads −0.02 to +0.02"
+  ],
+  "pwr_startup-2": [
+   "type 920 in Boron target"
+  ],
+  "pwr_startup-5": [
+   "Startup rate to read",
+   "hold WITHDRAW under Control rods until"
+  ],
+  "pwr_startup-6": [
+   "Wait for Startup rate to read +0.03 or less"
+  ],
+  "pwr_startup-7": [
+   "until Control rods read 465"
+  ],
+  "pwr_startup-8": [
+   "Press SLOW, because MED trips the reactor here",
+   "5× while the rods move",
+   "Startup rate to read 0.00 to +0.03"
+  ],
+  "pwr_startup-9": [
+   "press TRIP BLOCKS",
+   "BLOCK on the SR HIGH FLUX row",
+   "Intermediate range reads 1.0e-10 A or more"
+  ],
+  "pwr_startup-10": [
+   "reads +0.5",
+   "above +1.0, tap INSERT",
+   "until Startup rate reads +0.5"
+  ],
+  "pwr_startup-11": [
+   "hold INSERT",
+   "If it settles lower, tap WITHDRAW.",
+   "When the rods have been still 2 plant-minutes, read Startup rate"
+  ],
+  "pwr_startup-12": [
+   "the reading stays at 0.0 %. This is normal.",
+   "once a plant-minute",
+   "press Continue within 5 plant-minutes",
+   "within 5 plant-minutes"
+  ],
+  "pwr_startup-13": [
+   "If the level stops rising for 3 plant-minutes, type 100 in Feed by hand"
+  ],
+  "pwr_startup-15": [
+   "when AUTO under Steam dump turns yellow, press it"
+  ],
+  "pwr_raise_power-1": [
+   "rows read BLOCKED",
+   "Press LATCH"
+  ],
+  "pwr_raise_power-3": [
+   "above +7.0, hold INSERT",
+   "in Load and press Enter"
+  ],
+  "pwr_raise_power-4": [
+   "above +7.0, hold INSERT",
+   "in Load and press Enter",
+   "hold WITHDRAW",
+   "hold WITHDRAW until it reads above +2.0"
+  ],
+  "pwr_raise_power-5": [
+   "hold WITHDRAW",
+   "hold WITHDRAW until it reads above −3.0"
+  ],
+  "pwr_hold_power-2": [
+   "Boron target to read HOLD"
+  ],
+  "pwr_hold_power-3": [
+   "Hold WITHDRAW until Coolant temp reads 577 °F"
+  ],
+  "pwr_pressure_control-1": [
+   "Press OFF under Heaters",
+   "Press OFF under Spray"
+  ],
+  "pwr_pressure_control-2": [
+   "2200 psi or lower, press OFF under Spray"
+  ],
+  "pwr_pressure_control-3": [
+   "Press MANUAL under Heaters"
+  ],
+  "pwr_pressure_control-5": [
+   "Primary pressure to read 2215 psi or lower"
+  ],
+  "pwr_pressure_control-6": [
+   "Put Pressure setting back"
+  ],
+  "pwr_sg_level-2": [
+   "read 60 % or lower"
+  ],
+  "pwr_sg_level-3": [
+   "Type 500 in Feed by hand"
+  ],
+  "pwr_sg_level-4": [
+   "press Continue at once"
+  ],
+  "pwr_sg_level-5": [
+   "Press AUTO under Main feed"
+  ],
+  "pwr_lower_power-2": [
+   "577 °F or more, tap INSERT 3 times",
+   "INSERT 3 times",
+   "Wait a plant-minute",
+   "Load rate on the Turbine tab does not read 5. Type 5 in it"
+  ],
+  "pwr_lower_power-3": [
+   "tap INSERT 5 times",
+   "569 °F or more, tap INSERT 5 times",
+   "569 °F or more, tap INSERT"
+  ],
+  "pwr_lower_power-4": [
+   "562 °F or more, tap INSERT 5 times",
+   "562 °F or more, tap INSERT"
+  ],
+  "pwr_lower_power-5": [
+   "15 MW",
+   "557 °F or more, tap INSERT 4 times",
+   "below −30 °F/hr (for example −50), tap WITHDRAW 5 times",
+   "When its AUTO turns yellow, press it"
+  ],
+  "pwr_shutdown-1": [
+   "Output below 5 MW"
+  ],
+  "pwr_shutdown-2": [
+   "Press AUTO under Steam dump"
+  ],
+  "pwr_cooldown-2": [
+   "below 1972 psi"
+  ],
+  "pwr_cooldown-3": [
+   "PZR PRESS LO-LO row",
+   "SI REACTOR TRIP row",
+   "Press STOP under Safety injection"
+  ],
+  "pwr_cooldown-4": [
+   "Type 120 in Dump setting"
+  ],
+  "pwr_cooldown-5": [
+   "Type 1700 in Pressure setting"
+  ],
+  "pwr_cooldown-7": [
+   "before Primary pressure reads 665 psi",
+   "Below 665 psi"
+  ],
+  "pwr_cooldown-8": [
+   "below 413 psi",
+   "Leave the spray on"
+  ],
+  "pwr_cooldown-9": [
+   "Press ALIGN",
+   "Type 7 in Cooler flow"
+  ],
+  "pwr_cooldown-11": [
+   "(for example −100), lower Cooler flow by 3",
+   "under 100 °F/hr",
+   "press OFF under Spray"
+  ],
+  "pwr_cooldown-13": [
+   "ALIGN is lit",
+   "below 199 °F"
+  ],
+  "pwr_cooldown-14": [
+   "ress CLOSE under Steam dump"
+  ]
+ }
+}

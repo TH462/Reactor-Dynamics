@@ -87,7 +87,7 @@ var KIT = function () {
     tile: function (id) { return document.querySelector('[data-item="' + id + '"]').innerText.replace(/\s+/g, ' '); },
     play: function (steps) {
       var P = RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_warp'; }); RD.MANUAL_PROCEDURES.pwr2 = P;
-      P.push({ id: 'zz_warp', category: 'control', manual_ref: 'ZZ-20', title: 'Warp probe', purpose: 'Fixture.', from: 'hot_full_power', steps: steps });
+      P.push({ id: 'zz_warp', category: 'control', manual_ref: 'ZZ-20', title: 'Warp probe', purpose: 'Fixture.', from: 'hot_full_power', steps: RD.BoardWords.walk([{ steps: steps }])[0].steps });   /* a fixture is written in the texts' names and turned, as the shipped ones are, to those of the board drawn */
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 });
       RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'zz_warp' });
     },
@@ -138,8 +138,8 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
   async function cont() { await page.waitForSelector('#cklRun [data-ckl-check]:not([disabled])', { state: 'attached', timeout: 8000 }); await page.evaluate(function () { document.querySelector('#cklRun [data-ckl-check]').click(); }); }
   function play(steps) { return page.evaluate(function (s) { window.__w.play(s); }, steps); }
   function step(accs, more) { return Object.assign({ text: 'Wait.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false, cmd: { action: 'set_pressure_setpoint', mpa: 15.41 }, accs: accs }, more || {}); }
-  var P2400 = { p: 'pressure_mpa', op: '>', v: 16.55, label: 'PRIMARY PRESSURE above 2400 psi', wait_speed: 600 };
-  var T500 = { p: 'tavg_c', op: '<', v: 260, label: 'AVG COOLANT TEMPERATURE below 500 °F (260 °C), then wait', wait_speed: 600 };
+  var P2400 = { p: 'pressure_mpa', op: '>', v: 16.55, label: 'Primary pressure above 2400 psi', wait_speed: 600 };
+  var T500 = { p: 'tavg_c', op: '<', v: 260, label: 'Coolant temp below 500 °F (260 °C), then wait', wait_speed: 600 };
   var ASK = 'Speeding up to 600× until PRIMARY PRESSURE is above 2400 psi';
   try {
     /* ================ the frame */
@@ -321,13 +321,17 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     /* ================ narrow windows and the phone, reduced motion, the other boards */
     var nar = [];
     for (vp of [[1000, 700], [760, 900], [390, 844]]) {
-      ctx = await open({ viewport: { width: vp[0], height: vp[1] } }); await play([step([P2400])]);
+      ctx = await open({ viewport: { width: vp[0], height: vp[1] } }, undefined); await play([step([P2400])]);
       var n0 = await until(function (q) { return q.btn; }, 2500); await page.evaluate(function () { document.body.scrollTop = 0; });   // a phone opens a walkthrough scrolled to its text; this is about the board
       var h2 = await page.evaluate(function () { return window.__w.hits(); });
       await until(function (q) { return q.rate === 600; }, 4000); await wait(400); var n1 = await read();
       nar.push([vp[0], n0.tab, n0.inside && n0.btn, n1.tab, n1.inside, n1.bottom, h2.length, h2.join(), await page.evaluate(function () { return scrollY; })]); await ctx.close();
     }
     ck('narrow windows: the tab stays inside the board, 16 px high, keeps its button and drops words to fit', nar.every(function (n) { return /^Speeding up to 600×/.test(n[1]) && n[2] && /600×/.test(n[3]) && n[4] && n[5] === 16 && !n[6]; }), nar);
+    /* the new phone board (?board=new) has the frame and no tab: the line under its clock says the speed */
+    ctx = await open({ viewport: { width: 390, height: 844 } }, base + '&board=new'); await press(600); await wait(1500);
+    var pl = await page.evaluate(function () { var f = document.getElementById('warpFrame'), t = f && f.querySelector('.wf-t'), r = t && t.getBoundingClientRect(), top = document.querySelector('.bp-play').parentNode; return { on: RD.BoardPhone.active(), tab: !!document.getElementById('warpTab').getBoundingClientRect().height, says: /At \d+× /.test(top.parentNode.textContent), top: top.parentNode.textContent.slice(0, 120) }; });
+    ck('the phone board: no tab over the plant, and the line under the clock says the speed', pl.on && !pl.tab && pl.says, pl); await ctx.close();
     ctx = await open({ reducedMotion: 'reduce' }); var red = [];
     for (v of [5, 60, 3600]) { await press(v); await until(function (q) { return q.frame === WANT[v]; }, 2000); red.push(await page.evaluate(function () { var f = document.getElementById('warpFrame'); return [f.querySelector('.wf-t').style.getPropertyValue('--wf-d'), f.getAnimations({ subtree: true }).length]; })); }
     ck('reduced motion: the dashes stand still and still lengthen', red.map(String).join(' ') === '14px,0 36px,0 130px,0', red); await ctx.close();

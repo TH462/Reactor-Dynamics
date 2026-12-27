@@ -151,7 +151,7 @@
    * `u` formats numbers the way the board draws them. */
   function onOff(v) { return v ? 'ON' : 'OFF'; }
   function openClose(v) { return v ? 'OPEN' : 'CLOSE'; }
-  function rodCard(c) { return c.group_id === 'shutdown_rods' ? 'SHUTDOWN RODS' : 'CONTROL RODS'; }
+  function rodCard(c) { return c.group_id === 'shutdown_rods' ? 'Shutdown rods' : 'Control rods'; }
   function rodDir(d) { return d === 'out' || d > 0 ? 'WITHDRAW' : 'INSERT'; }
   // The TRIP BLOCKS card's row names (BLOCKABLE_TRIPS in the board wiring; run_events compares them).
   var TRIP_BLOCK = { sr_high: 'SR HIGH FLUX', ir_high: 'IR HIGH FLUX', pr_low_setpoint: 'PR HIGH (LOW SETPT)', lo_press: 'PZR PRESS LO-LO', si_trip: 'SI REACTOR TRIP' };
@@ -163,42 +163,42 @@
     rod_start: function (c) { return [rodCard(c), rodDir(c.direction), 'rod']; },
     rod_nudge: function (c) { return [rodCard(c), rodDir(c.direction != null ? c.direction : c.steps), 'rod']; },
     set_auto_channel: function (c) {
-      return c.channel_id === 'boron_conc' ? ['BORON', onOff(c.engaged)]
-        : c.channel_id === 'feed_sg' ? ['SG FEED', c.engaged ? 'AUTO' : 'MAN'] : null;
+      return c.channel_id === 'boron_conc' ? ['Boron target', onOff(c.engaged)]
+        : c.channel_id === 'feed_sg' ? ['Main feed', c.engaged ? 'AUTO' : 'MAN'] : null;
     },
-    set_auto_setpoint: function (c) { return c.channel_id === 'boron_conc' ? ['BORON', Math.round(c.value) + ' ppm', 'n'] : null; },
-    set_load_target: function (c) { return ['LOAD', Math.round(c.mwe) + ' MW', 'n']; },
-    set_load_rate: function (c) { return ['RATE', c.mwe_per_min + ' MW/min', 'n']; },   // #959 the turbine card's RATE box
-    latch_turbine: function () { return ['TURBINE', 'LATCH']; },
-    trip_turbine: function () { return ['TURBINE', 'TRIP']; },
-    disconnect_grid: function () { return ['TURBINE', 'UNLOAD']; },
-    set_rcp: function (c) { return ['RCP', onOff(c.running)]; },
-    set_hpi: function (c) { return ['ECCS', c.active ? 'START' : 'STOP']; },
-    set_afw: function (c) { return ['AUX FEED WATER', c.auto || c.active ? 'AUTO' : 'STOP']; },   // the board's two buttons: {auto:true} and {active:false}
-    set_esf_auto: function (c) { return c.system === 'hpi' ? ['ECCS', c.auto ? 'AUTO' : 'MANUAL'] : null; },
-    set_afw_block: function (c) { return ['AFW BLOCK VALVE', openClose(c.open)]; },
-    set_rhr: function (c) { return ['RHR', c.active ? 'ALIGN' : 'ISOLATE']; },
-    set_rhr_hx: function (c) { return ['RHR HX SPLIT', Math.round(c.pct) + ' %', 'n']; },
-    set_charging_pump: function (c) { return ['CHARGING', onOff(c.running)]; },
-    set_cvcs_auto: function (c) { return ['CHARGING', c.active ? 'AUTO' : 'MANUAL']; },
-    set_charging_flow: function (c, u) { return ['CHARGING', u.charging(c.normalized), 'n']; },
-    set_letdown: function (c) { return ['LETDOWN', c.open ? 'OPEN' : 'SHUT']; },
-    set_letdown_orifices: function (c) { return ['LETDOWN', c.a || c.b ? 'OPEN' : 'SHUT']; },
-    set_spray: function (c) { return c.auto ? ['SPRAY', 'AUTO'] : +c.pct > 0 ? ['SPRAY', Math.round(c.pct) + ' %', 'n'] : ['SPRAY', 'OFF']; },
-    set_heater: function (c) { return c.auto ? ['HEATER', 'AUTO'] : +c.power_pct > 0 ? ['HEATER', Math.round(c.power_pct) + ' %', 'n'] : ['HEATER', 'OFF']; },
-    set_pressure_setpoint: function (c, u) { return ['PZR PRESSURE', u.press(c.mpa), 'n']; },
-    set_steam_dump: function (c) { return c.mode === 'manual' ? ['STEAM DUMP', 'MAN ' + Math.round(c.pct) + ' %', 'n'] : ['STEAM DUMP', c.mode === 'auto' ? 'AUTO' : 'CLOSE']; },
-    set_steam_dump_setpoint: function (c, u) { return ['DUMP SETPOINT', u.press(c.mpa), 'n']; },
-    set_adv: function (c) { return c.mode === 'manual' ? ['ATMOS DUMP', 'MAN ' + Math.round(c.pct) + ' %', 'n'] : ['ATMOS DUMP', c.mode === 'auto' ? 'AUTO' : 'CLOSE']; },
-    set_adv_setpoint: function (c, u) { return ['ADV SP', u.press(c.mpa), 'n']; },
-    set_feed_coupled: function (c) { return ['SG FEED', c.active ? 'AUTO' : 'MAN']; },
-    set_feed_pump_speed: function (c, u) { return c.pct > 0 ? ['SG FEED', 'MAN ' + u.feed(c.pct), 'n'] : ['SG FEED', 'OFF']; },
-    isolate_feedwater: function (c) { return c.active === false ? ['SG FEED', 'RESTORE'] : null; },
-    open_msiv: function () { return ['MSIV', 'OPEN']; }, close_msiv: function () { return ['MSIV', 'CLOSE']; },
-    open_block_valve: function () { return ['PORV BLOCK VALVE', 'OPEN']; }, close_block_valve: function () { return ['PORV BLOCK VALVE', 'CLOSE']; },
-    open_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'OPEN']; }, close_accumulator_valve: function () { return ['ACCUMULATOR VALVE', 'CLOSE']; },
-    open_porv_manual: function () { return ['PORV', 'OPEN']; }, close_porv: function () { return ['PORV', 'CLOSE']; },
-    set_condenser_cw_temp: function (c, u) { return ['WATER TEMP', u.temp(c.c), 'n']; },
+    set_auto_setpoint: function (c) { return c.channel_id === 'boron_conc' ? ['Boron target', Math.round(c.value) + ' ppm', 'n'] : null; },
+    set_load_target: function (c) { return ['Load', Math.round(c.mwe) + ' MW', 'n']; },
+    set_load_rate: function (c) { return ['Load rate', c.mwe_per_min + ' MW/min', 'n']; },   // #959 the turbine card's RATE box
+    latch_turbine: function () { return ['Turbine', 'LATCH']; },
+    trip_turbine: function () { return ['Turbine', 'TRIP']; },
+    disconnect_grid: function () { return ['Turbine', 'UNLOAD']; },
+    set_rcp: function (c) { return ['Coolant pump', onOff(c.running)]; },
+    set_hpi: function (c) { return ['Safety injection', c.active ? 'START' : 'STOP']; },
+    set_afw: function (c) { return ['Auxiliary feed', c.auto || c.active ? 'AUTO' : 'STOP']; },   // the board's two buttons: {auto:true} and {active:false}
+    set_esf_auto: function (c) { return c.system === 'hpi' ? ['Safety injection', c.auto ? 'AUTO' : 'not AUTO'] : null; },
+    set_afw_block: function (c) { return ['Auxiliary feed valve', openClose(c.open)]; },
+    set_rhr: function (c) { return ['Cooldown system (RHR)', c.active ? 'ALIGN' : 'ISOLATE']; },
+    set_rhr_hx: function (c) { return ['Cooler flow', Math.round(c.pct) + ' %', 'n']; },
+    set_charging_pump: function (c) { return ['Charging', onOff(c.running)]; },
+    set_cvcs_auto: function (c) { return ['Charging', c.active ? 'AUTO' : 'MANUAL']; },
+    set_charging_flow: function (c, u) { return ['Charging', u.charging(c.normalized), 'n']; },
+    set_letdown: function (c) { return ['Letdown', c.open ? 'OPEN' : 'SHUT']; },
+    set_letdown_orifices: function (c) { return ['Letdown', c.a || c.b ? 'OPEN' : 'SHUT']; },
+    set_spray: function (c) { return c.auto ? ['Spray', 'AUTO'] : +c.pct > 0 ? ['Spray', Math.round(c.pct) + ' %', 'n'] : ['Spray', 'OFF']; },
+    set_heater: function (c) { return c.auto ? ['Heaters', 'AUTO'] : +c.power_pct > 0 ? ['Heaters', Math.round(c.power_pct) + ' %', 'n'] : ['Heaters', 'OFF']; },
+    set_pressure_setpoint: function (c, u) { return ['Pressure setting', u.press(c.mpa), 'n']; },
+    set_steam_dump: function (c) { return c.mode === 'manual' ? ['Steam dump', 'MAN ' + Math.round(c.pct) + ' %', 'n'] : ['Steam dump', c.mode === 'auto' ? 'AUTO' : 'CLOSE']; },
+    set_steam_dump_setpoint: function (c, u) { return ['Dump setting', u.press(c.mpa), 'n']; },
+    set_adv: function (c) { return c.mode === 'manual' ? ['Steam to air', 'MAN ' + Math.round(c.pct) + ' %', 'n'] : ['Steam to air', c.mode === 'auto' ? 'AUTO' : 'CLOSE']; },
+    set_adv_setpoint: function (c, u) { return ['Steam to air opens at', u.press(c.mpa), 'n']; },
+    set_feed_coupled: function (c) { return ['Main feed', c.active ? 'AUTO' : 'MAN']; },
+    set_feed_pump_speed: function (c, u) { return c.pct > 0 ? ['Main feed', 'MAN ' + u.feed(c.pct), 'n'] : ['Main feed', 'OFF']; },
+    isolate_feedwater: function (c) { return c.active === false ? ['Main feed', 'RESTORE'] : null; },
+    open_msiv: function () { return ['Main steam valve', 'OPEN']; }, close_msiv: function () { return ['Main steam valve', 'CLOSE']; },
+    open_block_valve: function () { return ['Block valve', 'OPEN']; }, close_block_valve: function () { return ['Block valve', 'CLOSE']; },
+    open_accumulator_valve: function () { return ['Accumulator valve', 'OPEN']; }, close_accumulator_valve: function () { return ['Accumulator valve', 'CLOSE']; },
+    open_porv_manual: function () { return ['Relief valve', 'OPEN']; }, close_porv: function () { return ['Relief valve', 'CLOSE']; },
+    set_condenser_cw_temp: function (c, u) { return ['Cooling water', u.temp(c.c), 'n']; },
     set_trip_block: function (c) { return ['TRIP BLOCKS', (TRIP_BLOCK[c.trip_id] || c.trip_id) + (c.blocked ? ' BLOCK' : ' RELEASE')]; }
   };
   // The board's own units (US); ui/app.js passes its converters, a headless caller gets these.
@@ -279,7 +279,7 @@
     info = info || {};
     var w = ACTS[a] ? ACTS[a](c, info.units || UNITS) : null;
     var ev = this.push(t, 'cmd_' + a, tier, CMD_REF[a] || null, 'operator',
-                       w ? { action: a, control: w[0], set: w[1] } : { action: a });
+                       w ? { action: a, control: RD.BoardWords ? RD.BoardWords.act(w[0]) : w[0], set: w[1] } : { action: a });
     // The newest checkpoint standing when this landed — see rewind().
     ev.seq = info.seq;
     // `act` is what actions() groups on. rod_stop is not a mark; it ends the one rod_start opened.

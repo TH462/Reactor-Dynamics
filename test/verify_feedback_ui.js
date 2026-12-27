@@ -24,7 +24,7 @@
  * Telemetry: RD_TELEMETRY_ENDPOINT is set to a dead local port before load (the nudge needs a send form);
  * RD.Telemetry.event is wrapped and every call recorded as _clean() would send it.
  * INJECT=<name>: at_load (shows at load), no_modal_hold (ignores an open modal), no_once (no flag write),
- * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), rate_twice (a re-tap files again), no_timeout (no auto-hide).
+ * outside_blocks (the outside click is swallowed), placed_below (sits on the speed controls), no_timeout (no auto-hide).
  * step_row_missing, step_row_above (drawn over the Continue row), step_wording (the old question back), step_files_rating (the link files a rating), step_link_underlined (shell.css: the old grey underlined link),
  * scen_line_missing, scen_no_hold (the row moves from under a pointer), scen_stale_row (the line never follows), scen_focus_drop (focus on the link lost to a row check), scen_back_after_end, step_no_focus (focus left on <body> after the leg-end tap), step_from_rating (the step's link counted as the leg-end button), step_on_kept (two asks on the finished card).
  * no_clamp (the column edge ignored), no_hold (shown mid-lesson), lesson_as_walkthrough (the opener rated as a walkthrough).
@@ -42,7 +42,6 @@ var PATCH = {
   no_once: ["    try { localStorage.setItem(NUDGE_KEY, '1'); } catch (e) { return; }   // cannot promise once: never", ''],
   outside_blocks: ["    document.addEventListener('pointerdown', nudgeOutside, true);", "    document.addEventListener('pointerdown', nudgeOutside, true); document.addEventListener('click', function (e) { if (!e.target.closest('#fbNudge, #fbHeaderBtn')) e.stopPropagation(); }, true);"],
   placed_below: ['    var h = el.offsetHeight, top = r.top - 9 - h;', '    var h = el.offsetHeight, top = -1;'],
-  rate_twice: ["    if (box.getAttribute('data-rated') || rateDone[key]) return;\n", ''],
   no_clamp: ['    var left = Math.max(clip.l + 4, Math.min(clip.r - w - 4, r.left + r.width / 2 - w / 2));',
     '    var left = Math.max(8, Math.min(document.documentElement.clientWidth - w - 8, r.left + r.width / 2 - w / 2));'],
   no_hold: ['    return !!(ins && ins.scenario_id && !ins.level_complete);\n  }\n  function nudgeTrigger', '    return false;\n  }\n  function nudgeTrigger'],
@@ -90,10 +89,10 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var b = await require('playwright').chromium.launch({ headless: true });
   var errs = [];
   async function open(ctx, opts) {
-    opts = opts || {};
+    opts = opts || {}; var small = opts.w < 700;
     var p = await ctx.newPage();
     p.on('pageerror', function (e) { errs.push(e.message); });
-    await p.goto(URL); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
+    await p.goto(URL + (small ? '' : '')); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (!process.env.NOFONT) await p.addStyleTag({ content: FONT });   // NOFONT=1: the system font, for screenshots
     await p.evaluate(function () {
       window.__ev = [];
@@ -155,14 +154,15 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await ctx.close();
 
   /* ---- 2. fresh browsers: each way out ---- */
-  /* Free play held upright is the phone board, which has no tab row; a walkthrough keeps the older small layout these checks are about. */
+  /* THE DEFAULT BOARD below 700 px, 2026-12-26: the new phone board has no tab row and keeps Feedback in its menu, so nothing points at it there (checked below).
+   * Free play held upright is the phone board, which has no tab row; a walkthrough keeps the older small layout these checks are about. */
   async function oldPhone(q) {
     if (!await q.evaluate(function () { return RD.PhoneView.active(); })) return;
     await q.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); });
     await q.waitForFunction(function () { return !RD.PhoneView.active(); }, null, { timeout: 15000 }); await q.waitForTimeout(500);
   }
   async function fresh(w, h) {
-    var c = await ctxFor(w || 1440, h || 900), q = await open(c);
+    var c = await ctxFor(w || 1440, h || 900), q = await open(c, { w: w || 1440 });
     await closeMenu(q); await oldPhone(q);
     await q.click('#tabbar button[data-tab="' + ((w || 1440) < 700 ? 'indications' : 'failures') + '"]');
     await q.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
@@ -248,7 +248,9 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     await cg.close();
   }
   var cgp = await ctxFor(390, 844), pgp = await cgp.newPage();
-  await pgp.goto(URL); await pgp.waitForSelector('#mainMenuBtn', { state: 'attached' }); await closeMenu(pgp); await oldPhone(pgp); await pgp.click('#tabbar button[data-tab="indications"]');
+  await pgp.goto(URL.replace('&channel=public', '&board=new')); await pgp.waitForSelector('.bp-alarms'); await closeMenu(pgp); await pgp.click('.bp-alarms'); await pgp.evaluate(function () { RD.__dev.nudge().runS = 200; }); await pgp.waitForTimeout(2500);
+  ck('390 px, the phone board: the button is in the menu, so no note points at it over the plant', await pgp.evaluate(function () { return RD.BoardPhone.active() && !document.getElementById('fbNudge') && !document.getElementById('fbHeaderBtn').offsetParent; }));
+  await pgp.goto(URL + ''); await pgp.waitForSelector('#mainMenuBtn', { state: 'attached' }); await closeMenu(pgp); await oldPhone(pgp); await pgp.click('#tabbar button[data-tab="indications"]');
   await pgp.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
   if (SHOTS) await pgp.screenshot({ path: path.join(SHOTS, 'nudge_390.png') });
   if (SHOTS && await shown(pgp)) { await pgp.click('#fbNudgeGo'); await pgp.waitForTimeout(300); await pgp.screenshot({ path: path.join(SHOTS, 'form_390.png') }); }
@@ -276,11 +278,8 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     RD.__dev.service().instructor.levelComplete = { title: 'Full power', outcome: '', actions: ['continue'] }; });
   await po.waitForSelector('.lc-panel .fb-rate', { timeout: 6000 }).catch(function () {});
   var kindL = await po.evaluate(function () { var r = document.querySelector('.lc-panel .fb-rate'); return r && r.getAttribute('data-rate-kind'); });
-  await po.click('.lc-panel [data-rate="down"]').catch(function () {});
-  await po.waitForTimeout(200);
-  var rl = await evs(po, 'rating');
-  ck('the finished lesson card rates as a lesson: rating {' + sid + ', lesson, down}', kindL === 'lesson' && rl.length === 1 && rl[0].id === sid
-    && rl[0].kind === 'lesson' && rl[0].v === 'down', kindL + ' ' + JSON.stringify(rl));
+  var lineL = await po.evaluate(function () { var r = document.querySelector('.lc-panel .fb-rate'); return r && r.textContent.trim() + r.querySelectorAll('[data-rate]').length; });
+  ck('the finished lesson card asks for feedback on the lesson, no thumbs', kindL === 'lesson' && lineL === 'If you had issues with this lesson, leave feedback.0', kindL + ' ' + lineL);
   await po.click('#tabbar button[data-tab="indications"]').catch(function () {});
   await po.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
   ck('after the lesson ends, the next tab opened shows it', await shown(po) && (await acts(po)) === 'shown', await acts(po));
@@ -292,7 +291,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var p5 = await open(c5);
   if (!(await p5.isVisible('#missionOverlay'))) await p5.click('#mainMenuBtn');
   await p5.click('[data-mmode="walkthroughs"]');
-  await p5.click('[data-wtstart="pwr_heatup"]');
+  await p5.click('[data-wtopen="pwr_heatup"]'); await p5.click('[data-wtstart="pwr_heatup"]');
   await p5.waitForTimeout(800);
   if (await p5.isVisible('#missionOverlay')) { var go = await p5.$('#missionOverlay [data-wtstart="pwr_heatup"]'); if (go) await go.click(); await p5.waitForTimeout(800); }
   var pid = await p5.evaluate(function () { var ck = RD.__dev.service().assembleSnapshot().instructor.checklist; return ck && ck.procedure_id; });
@@ -300,21 +299,11 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await p5.evaluate(function () { var s = RD.__dev.service(), c = s.instructor.checklist; c.idx = c.proc.steps.length; if (!s.running) s.start(); });
   await p5.waitForSelector('#cklRun .fb-rate', { timeout: 6000 }).catch(function () {});
   var card = await p5.evaluate(function () { var r = document.querySelector('#cklRun .fb-rate'); return { done: /Walkthrough complete/.test(document.getElementById('cklRun').textContent), rate: r ? r.textContent.replace(/\s+/g, ' ').trim() : null, n: r ? r.querySelectorAll('[data-rate]').length : 0 }; });
-  ck('the finished walkthrough card asks "Was this clear?" with 👍 and 👎', card.done && card.rate === 'Was this clear? 👍👎' && card.n === 2, pid + ' ' + JSON.stringify(card));
+  ck('the finished walkthrough card ends with the feedback line, no thumbs', card.done && card.rate === 'If you had issues with this walkthrough, leave feedback.' && card.n === 0, pid + ' ' + JSON.stringify(card));
   if (SHOTS) await p5.screenshot({ path: path.join(SHOTS, 'rating_1440.png') });
-  await p5.click('#cklRun [data-rate="up"]'); await p5.waitForTimeout(200);
-  var rt = await evs(p5, 'rating');
-  ck('...and keyboard focus moved to "Tell us more", not dropped to the page', await p5.evaluate(function () { var a = document.activeElement; return !!(a && a.matches('#cklRun .fb-rate [data-rate-more]')); }),
-     await p5.evaluate(function () { var a = document.activeElement; return a ? a.tagName + '.' + a.className : ''; }));
-  ck('👍 files ONE rating {id: the walkthrough, kind walkthrough, v up}', rt.length === 1 && rt[0].id === pid && rt[0].kind === 'walkthrough' && rt[0].v === 'up', JSON.stringify(rt));
-  await p5.evaluate(function () { var box = document.querySelector('#cklRun .fb-rate'); var x = document.createElement('button'); x.setAttribute('data-rate', 'down'); box.appendChild(x); x.click(); });
-  await p5.evaluate(function () { var s = RD.__dev.service(); s.timeAcceleration = 60; });
-  await p5.waitForTimeout(1500);   // the finished card is rebuilt on later paints
-  ck('a second tap files nothing, and the card still says Thanks after it is redrawn', (await evs(p5, 'rating')).length === 1
-    && /Thanks\./.test(await p5.textContent('#cklRun .fb-rate')) && !(await p5.$('#cklRun [data-rate="up"]')), JSON.stringify(await evs(p5, 'rating')));
   await p5.click('#cklRun [data-rate-more]'); await p5.waitForTimeout(300);
   var fo5 = await evs(p5, 'feedback_open'), about = await p5.textContent('#fbAboutTxt');
-  ck('"Tell us more" opens the form from:rating with the ticked context line', await p5.isVisible('#feedbackOverlay') && fo5.length === 1 && fo5[0].from === 'rating'
+  ck('its link opens the form from:rating with the ticked context line', await p5.isVisible('#feedbackOverlay') && fo5.length === 1 && fo5[0].from === 'rating'
     && /^About: \S.* \(walkthrough\)$/.test(about) && await p5.isVisible('#fbAbout') && await p5.isChecked('#fbAboutOn') && (await p5.inputValue('#fbNote')) === '',
     JSON.stringify(fo5) + ' ' + about);
   if (SHOTS) await p5.screenshot({ path: path.join(SHOTS, 'form_rating_1440.png') });
@@ -331,7 +320,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   async function startLeg(pg, id) {
     if (!(await pg.isVisible('#missionOverlay'))) await pg.click('#mainMenuBtn');
     await pg.click('[data-mmode="walkthroughs"]');
-    await pg.click('[data-wtstart="' + id + '"]');
+    await pg.click('[data-wtopen="' + id + '"]'); await pg.click('[data-wtstart="' + id + '"]');
     await pg.waitForTimeout(800);
     if (await pg.isVisible('#missionOverlay')) { var g2 = await pg.$('#missionOverlay [data-wtstart="' + id + '"]'); if (g2) await g2.click(); await pg.waitForTimeout(800); }
     await pg.waitForSelector('#cklRun .ckl-active .fb-step', { timeout: 6000 }).catch(function () {});
@@ -393,8 +382,8 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await p6.evaluate(function () { var s = RD.__dev.service(), c = s.instructor.checklist; c.idx = c.proc.steps.length; if (!s.running) s.start(); });
   await p6.waitForSelector('#cklRun .fb-rate', { timeout: 6000 }).catch(function () {});
   var kept = await p6.evaluate(function () { return { leg: document.querySelectorAll('#cklRun .fb-rate [data-rate]').length, step: document.querySelectorAll('#cklRun .fb-step').length,
-    asks: (document.getElementById('cklRun').textContent.match(/Was this clear\?/g) || []).length }; });
-  ck('the finished card asks once: the leg-end "Was this clear?" 👍👎 only, no step line on the kept last step', kept.leg === 2 && kept.step === 0 && kept.asks === 1, JSON.stringify(kept));
+    asks: (document.getElementById('cklRun').textContent.match(/leave feedback/g) || []).length }; });
+  ck('the finished card asks once: the leg-end line only, no step line on the kept last step', kept.leg === 0 && kept.step === 0 && kept.asks === 1, JSON.stringify(kept));
   await c6.close();
 
   /* ---- 5. a guided scenario's list (owner, 2026-12-16: "So we added the thumbs up/down to the walk-throughs, but we never
@@ -457,7 +446,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await p7.waitForTimeout(1200);
   var s7 = await p7.evaluate(function () { return { line: !!document.querySelector('.start-list .sl-rate'), guided: !!document.querySelector('.start-list .fb-rate[data-rate-kind="guided"]'),
     done: RD.__dev.service().assembleSnapshot().metadata.start_script.done.length }; });
-  ck('every row checked (' + s7.done + '/9): the step line goes and the list\'s own "Was this clear?" stands', s7.done === 9 && !s7.line && s7.guided, JSON.stringify(s7));
+  ck('every row checked (' + s7.done + '/9): the step line goes and the list\'s own feedback line stands', s7.done === 9 && !s7.line && s7.guided, JSON.stringify(s7));
   /* a `live` row un-checking after the end (the snapshot's last done row dropped): the step line stays away (critic L2) */
   await p7.evaluate(function () { var s = RD.__dev.service(), o = s.assembleSnapshot;
     s.assembleSnapshot = function () { var x = o.apply(this, arguments); x.metadata.start_script.done = x.metadata.start_script.done.slice(0, -1); return x; }; });

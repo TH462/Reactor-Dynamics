@@ -981,6 +981,7 @@ function runSuite(SH, rec, quiet, only) {
        tsL.turbine_tripped === true && tsL.mwe_output < 0.01 && tsL.scrammed === false,
        'MWe ' + tsL.mwe_output.toFixed(2) + ', scrammed ' + tsL.scrammed);
     eL.applyCommand({ action: 'latch_turbine' });
+    eL.applyCommand({ action: 'set_load_rate', mwe_per_min: 200 });   /* LOAD starts from 0 after a trip (2026-12-26): at 5 MWe/min it read 4.8 MWe after this minute */
     eL.applyCommand({ action: 'set_load_target', mwe: 50 });
     for (i = 0; i < 3000; i++) eL.step(0.02);
     var tsL2 = eL.getTrueState();
@@ -1558,6 +1559,30 @@ function runSuite(SH, rec, quiet, only) {
        eS.eng.tb.tripped === true && tsS.power_pct > 50 &&
        eS.getActiveFailures().indexOf('failure_to_scram') !== -1,
        'power ' + tsS.power_pct.toFixed(1) + ' % with the trip annunciated — the ATWS');
+
+    /* #829 (OWNER RULING 2026-12-26: "829: yes") — P-4 IS THE BREAKERS, NOT THE TRIP LATCH. A leak and a
+     * failure to scram: past the 60 s relay the latch stands but the breakers are shut, so ECCS STOP is
+     * refused and says what to do. Both ways out are ridden: ROD MG puts the rods in; clearing the
+     * failure drops them. */
+    [['trip_rod_mg', { action: 'trip_rod_mg' }], ['clear_failure', { action: 'clear_failure', failure_id: 'failure_to_scram' }]].forEach(function (way) {
+      var eJ = new SH.PWR2Engine({}), msg = null, back = null;
+      eJ.applyCommand({ action: 'inject_failure', failure_id: 'failure_to_scram' });
+      eJ.applyCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.4 });
+      for (i = 0; i < 12000 && !(eJ.eng.pt.si && eJ.eng.pt.si_t > 61); i++) eJ.step(0.02);
+      var up = eJ.eng.rodSteps > 1 && eJ.eng.sdSteps > 1 && eJ.eng.pt.reactor_trip === true && eJ.eng.pt.si_t > 61;
+      try { eJ.applyCommand({ action: 'set_hpi', active: false }); } catch (xj) { msg = xj.message; }
+      var held = eJ.eng.pt.si === true && eJ.eng.ec.hhsiRunning === true && eJ.eng.ec.lhsiRunning === true;
+      eJ.applyCommand(way[1]);
+      for (i = 0; i < 250; i++) eJ.step(0.02);
+      var inNow = eJ.eng.rodSteps <= 0.5 && eJ.eng.sdSteps <= 0.5;
+      try { eJ.applyCommand({ action: 'set_hpi', active: false }); } catch (xk) { back = xk.message; }
+      eJ.step(0.02);
+      ck('#829: failure to scram, breakers shut: ECCS STOP is refused past the relay, names the breakers and ROD MG, and SI and both pumps stand (' + way[0] + ')',
+         up && held && msg !== null && /trip breakers are still closed/.test(msg) && /ROD MG/.test(msg), msg || 'ACCEPTED');
+      ck('#829: ...and once ' + way[0] + ' has put both banks in, the same press resets SI and stops both pumps',
+         inNow && back === null && eJ.eng.pt.si === false && eJ.eng.ec.hhsiRunning === false && eJ.eng.ec.lhsiRunning === false,
+         'rods ' + eJ.eng.rodSteps.toFixed(1) + '/' + eJ.eng.sdSteps.toFixed(1) + ', ' + (back || 'accepted'));
+    });
 
     /* failed_pzr_heaters — dead elements under a standing demand */
     var eH = new SH.PWR2Engine({});
@@ -2415,13 +2440,39 @@ function runSuite(SH, rec, quiet, only) {
     run(et, 20);
     et.applyCommand({ action: 'trip_turbine' });
     run(et, 2);
+    et.applyCommand({ action: 'set_load_target', mwe: 80, immediate: true });   /* the trip itself set it to 0 (2026-12-26), so there is no cut without a new number */
+    et.step(DT); var etUp = et.eng.tb.load_target_mwe;
     et.applyCommand({ action: 'set_load_target', mwe: 0 });
     et.step(DT);
     ck('an `immediate` load command (the automatic runback form) is not walked, nor is a cut on a tripped turbine',
        e.eng.tb.load_target_mwe === 80 && e.getControlState().load_cmd_mwe === 80 &&
-       et.eng.tb.tripped === true && et.eng.tb.load_target_mwe === 0,
+       et.eng.tb.tripped === true && etUp === 80 && et.eng.tb.load_target_mwe === 0,
        'immediate: reference ' + e.eng.tb.load_target_mwe.toFixed(3) + ', cmd ' + e.getControlState().load_cmd_mwe +
        ' | tripped: reference ' + et.eng.tb.load_target_mwe.toFixed(3) + ' one step after LOAD 0');
+  })();
+
+  /* CHECK 5c — A TURBINE TRIP SETS LOAD TO 0 (2026-12-26; US patent 3,934,128, quoted at the engine's line). Both numbers, by hand and by
+   * a scram; once per trip, so a number typed while tripped stands; through a save; a save made tripped by an older build gets it too; and
+   * the player who resets and latches 120 s after a full power scram stays latched (100 MWe came back whole: tripped again in 5 s).
+   * INJECTION by hand (this runner mutates the shell, the line is the engine's): without the `load_target_mwe = 0` line, red on all but the typed number. */
+  (function () {
+    var both = function (e) { return [e.eng.tb.load_target_mwe, e.getControlState().load_cmd_mwe].map(function (v) { return +v.toFixed(2); }).join('/'); };
+    var h = new SH.PWR2Engine({}); run(h, 5); h.applyCommand({ action: 'trip_turbine' }); h.step(DT); h.step(DT); var hand = both(h);
+    var old = JSON.parse(JSON.stringify(h.saveState())); delete old.state.tb.refReset; old.state.tb.load_target_mwe = 100; old.state.scalars._loadDialMwe = 100;
+    var o = new SH.PWR2Engine({}); o.loadState(old); o.step(DT); var olds = both(o);
+    h.applyCommand({ action: 'set_load_rate', mwe_per_min: 200 }); h.applyCommand({ action: 'set_load_target', mwe: 10 }); run(h, 5); var typed = both(h);
+    var n = new SH.PWR2Engine({}); n.loadState(JSON.parse(JSON.stringify(h.saveState()))); n.step(DT); var kept = both(n);
+    var s = new SH.PWR2Engine({}); run(s, 5); s.applyCommand({ action: 'scram' }); run(s, 120); var scr = both(s);
+    s.applyCommand({ action: 'reset_rps' }); run(s, 1); s.applyCommand({ action: 'latch_turbine' }); run(s, 60);
+    var tr = function (e) { return e.eng.tb.load_target_mwe; }, w = new SH.PWR2Engine({}); run(w, 5); w.applyCommand({ action: 'scram' }); run(w, 10);
+    w.applyCommand({ action: 'set_load_rate', mwe_per_min: 20 }); w.applyCommand({ action: 'set_load_target', mwe: 100 }); run(w, 110); var before = both(w);
+    w.applyCommand({ action: 'reset_rps' }); run(w, 1); w.applyCommand({ action: 'latch_turbine' }); w.step(DT); w.step(DT); var first = tr(w); run(w, 60); var minute = tr(w);
+    ck('100 typed 110 s before LATCH, Load rate 20, waits: the box keeps it, and the turbine climbs to it from 0 at Load rate after LATCH (it arrived at once: 37 MW)',
+       before === '0/100' && first < 0.1 && minute > 19.8 && minute < 20.2 && w.eng.tb.tripped === false,
+       'reference/box before LATCH ' + before + ' | reference 2 steps after ' + first.toFixed(3) + ', 60 s after ' + minute.toFixed(2) + ' MW, tripped ' + w.eng.tb.tripped);
+    ck('a turbine trip sets LOAD to 0, both numbers, once per trip, also after a scram and in an older save; latched again 120 s after a full power scram the turbine stays latched',
+       hand === '0/0' && olds === '0/0' && typed === '0/10' && kept === '0/10' && scr === '0/0' && s.eng.tb.tripped === false,
+       'by hand ' + hand + ' | older save ' + olds + ' | typed while tripped ' + typed + ', saved and loaded ' + kept + ' | scram ' + scr + ', 60 s after LATCH tripped ' + s.eng.tb.tripped);
   })();
 
   /* CHECK 6 — AN AUTOMATIC CUT IS NOT LIMITED, AND IT MOVES THE ASK. The OTdT/OPdT runback
@@ -3718,6 +3769,11 @@ var MUTATIONS = [
   ['the retired vacuum_decay verb drops its severity',
    "      var v = (c && typeof c === 'object') ? (c.severity !== undefined ? c.severity : 1.0)",
    "      var v = (c && typeof c === 'object') ? 1.0", { grp: 'V' }],
+  ['the trip latch alone passes for P-4 again: SI resets with the breakers shut (#829)',
+   '      if (tripBreakersShut(e)) {', '      if (false) {', { grp: 'G' }],
+  ['the SI reset stays refused with the rods in: no way out of a failure to scram (#829)',
+   'return e.scramBlocked === true && !(e.rodSteps <= 0.5 && e.sdSteps <= 0.5);',
+   'return e.scramBlocked === true;', { grp: 'G' }],
   ['set_adv swallows an unknown mode again (#875)',
    "      if (c.mode === 'auto' || c.mode === 'closed') {\n        e._advMode",
    "      if (c.mode !== undefined) {\n        e._advMode", { grp: 'M' }],
@@ -4097,6 +4153,8 @@ var MUTATIONS = [
   ['a cut on a TRIPPED turbine walks (the LOAD box runs ahead of a reference that moves no steam)',
    "      if (e.tb.tripped || e.simplified === true) { EN.command(e, 'load_mwe', e._loadDialMwe); return; }",
    '', { grp: 'L' }],
+  ['a Load typed on a TRIPPED turbine climbs unseen and arrives whole at LATCH (critic round 2, 2026-12-26)',
+   '    if (e.tb.tripped) return;\n', '', { grp: 'L' }],
   ['the control layer\'s `immediate` runback form is walked like a dial',
    '      if (c.immediate === true) setLoadImmediate(e, v); else dialLoad(e, v);',
    '      dialLoad(e, v);', { grp: 'L' }],

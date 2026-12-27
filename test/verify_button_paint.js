@@ -13,10 +13,11 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
   line: '[data-item="imrqro8k68f"]{margin-top:-5px}', small: '.bd-num-hint{font-size:10px!important;font-weight:400!important}', tight: '[data-item="bdCtmtPress"],[data-item="bdRhrCooldownRate"] .bd-ro-read{padding:2px!important}' };
 (async function () {
   var b = await pw.chromium.launch(), errs = [];
-  for (var vp of [[1600, 1000], [1366, 768]]) {
-    var p = await b.newPage({ viewport: { width: vp[0], height: vp[1] } }), at = vp.join('x') + ': ';
+  /* old: THE DEFAULT BOARD, 2026-12-26: three checks are about places on its cards (x 774, the card edge, its captions); the rest is about both */
+  for (var old of [false, true]) for (var vp of [[1600, 1000], [1366, 768]]) {
+    var p = await b.newPage({ viewport: { width: vp[0], height: vp[1] } }), at = vp.join('x') + (old ? ' classic: ' : ': ');
     p.on('pageerror', function (e) { errs.push(e.message); });
-    await p.goto('file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1'); await p.waitForTimeout(2000);
+    await p.goto('file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1' + (old ? '' : '&board=new')); await p.waitForTimeout(2000);
     await p.keyboard.press('Escape'); await p.waitForTimeout(400);
     if (INJ) await p.addStyleTag({ content: CSS[INJ] });
     var r = await p.evaluate(function () {
@@ -69,11 +70,11 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
     ck(at + 'every selected key is told from an unselected one by weight and edge, colour aside', ['g', 'w', 'y', 'r'].every(function (k) { return r.keys['bd-fit-' + k].shape !== r.keys.unselected.shape; }), r.keys.unselected.shape + ' against ' + r.keys['bd-fit-g'].shape);
     ck(at + 'the white edge is quieter than it was (11.8:1 on its key) and still plain (5:1 or better)', r.keys['bd-fit-w'].edge >= 5 && r.keys['bd-fit-w'].edge <= 9, r.keys['bd-fit-w'].edge + ':1');
     ck(at + 'the range lines keep their authored size: boron 14 px bold, dump setpoint 14, spray 12', r.hints.imrpq29jo7t === '14px 600 rgb(159, 179, 196)' && /^14px/.test(r.hints.ims31tq7mgc) && /^12px/.test(r.hints.imro929i738), JSON.stringify(r.hints));
-    ck(at + 'an alarm box leaves 2.5 px of air round containment pressure and cooldown rate', r.bx.ctmt && r.bx.rate && r.bx.ctmt.air.concat(r.bx.rate.air).every(function (x) { return x >= 2.5; }), r.bx.ctmt && r.bx.rate ? r.bx.ctmt.air.concat(r.bx.rate.air).join(' ') : 'no box');
-    ck(at + '...and clears the PRESSURE caption, the card edge and the ECCS keys', r.bx.ctmt && r.bx.ctmt.l > r.lbl.r - 0.5 && r.bx.ctmt.r <= 1440 && r.bx.rate.r < 1155, r.bx.ctmt ? [r.lbl.r, r.bx.ctmt.l, r.bx.ctmt.r, r.bx.rate.r].map(function (x) { return x.toFixed(1); }).join(' ') : '');
+    if (old) ck(at + 'an alarm box leaves 2.5 px of air round containment pressure and cooldown rate', r.bx.ctmt && r.bx.rate && r.bx.ctmt.air.concat(r.bx.rate.air).every(function (x) { return x >= 2.5; }), r.bx.ctmt && r.bx.rate ? r.bx.ctmt.air.concat(r.bx.rate.air).join(' ') : 'no box');
+    if (old) ck(at + '...and clears the PRESSURE caption, the card edge and the ECCS keys', r.bx.ctmt && r.bx.ctmt.l > r.lbl.r - 0.5 && r.bx.ctmt.r <= 1440 && r.bx.rate.r < 1155, r.bx.ctmt ? [r.lbl.r, r.bx.ctmt.l, r.bx.ctmt.r, r.bx.rate.r].map(function (x) { return x.toFixed(1); }).join(' ') : '');
     ck(at + 'nothing on the cards overlaps at full power', !r.full.length, r.full.join('; ')); ck(at + 'nor with charging in MANUAL, its box shown', !r.manual.length, r.manual.join('; '));
     ck(at + 'nor with the widest values and their alarm tags in', !r.wide.length, r.wide.join('; ') || r.txt);
-    ck(at + 'the widest ΔREF ends before the spray line (x 774)', r.dref.r < 768, r.dref.r.toFixed(1)); ck(at + 'containment 99.9 psig with its HI tag clears its caption and stays on its card', r.ctmt.l > r.lbl.r - 0.5 && r.ctmt.r < 1440 && r.ctmt.b < 785, [r.lbl.r, r.ctmt.l, r.ctmt.r].map(function (x) { return x.toFixed(1); }).join(' '));
+    if (old) ck(at + 'the widest ΔREF ends before the spray line (x 774)', r.dref.r < 768, r.dref.r.toFixed(1)); if (old) ck(at + 'containment 99.9 psig with its HI tag clears its caption and stays on its card', r.ctmt.l > r.lbl.r - 0.5 && r.ctmt.r < 1440 && r.ctmt.b < 785, [r.lbl.r, r.ctmt.l, r.ctmt.r].map(function (x) { return x.toFixed(1); }).join(' '));
     ck(at + 'ΔREF is grey on its program and yellow off it', r.quiet !== r.off && r.off === 'rgb(216, 166, 87)', r.quiet + ' ' + r.off);
     await p.close();
   }

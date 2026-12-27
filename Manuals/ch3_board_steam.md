@@ -34,7 +34,7 @@ In **AUTO** the box shows the flow that is really reaching the steam generator. 
 
 Compare the two flows first. If feed is less than steam, the level is going to fall, whatever it reads now. If feed is more than steam, it is going to rise. The level shows the result later.
 
-After a sudden load change the level can move the wrong way for a short time. A rise in steam flow lowers the pressure, more bubbles form, and the water swells. Watch the two flows and do not chase the level.
+After a sudden load change the level can move the wrong way for a short time. A rise in steam flow lowers the pressure, more bubbles form, and the water swells. Watch the two flows and do not correct for the level.
 
 The word at the top of the card can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
 
@@ -174,7 +174,7 @@ Insert rods first, until the coolant is back near its normal temperature. Wait a
 
 **Cooling down.** After a trip, press **AUTO** first and check that the card reads **STM PRESS**. While it reads **TAVG**, **DUMP SETPOINT** does nothing. Then type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
 
-**By hand is much faster.** With the reactor hot and at no power, 20 % cooled the coolant from 547 to 439 °F (286 to 226 °C) in 10 minutes. The limit is 100 °F (55.6 °C) an hour. The low steam generator level tripped the reactor protection at 6 minutes.
+**By hand is much faster.** With the reactor hot and at no power, 20 % cooled the coolant from 547 to 439 °F (286 to 226 °C) in 10 minutes. The limit is 100 °F (55.6 °C) an hour. Low steam generator level set off the reactor trip at 6 minutes.
 
 ### 3.3.2 Atmospheric dump
 
@@ -237,17 +237,17 @@ The plant can lower **LOAD** by itself when the core gets too close to a tempera
 
 ### 3.4.3 How LOAD and RATE work
 
-The load walks from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
+The load moves from the old value to the new one at the **RATE** you set, up or down. **RATE** starts at 5 MWe a minute. At that rate, going from 100 to 75 MWe takes 5 minutes, and from 0 to 100 MWe takes 20.
 
-Two things do not walk. **TRIP** and **UNLOAD** take all the load off at once.
+Trips and **UNLOAD** do not use **RATE**. They take all the load off at once, and **LOAD** then reads 0. That goes for every trip of the turbine or the reactor.
 
-**Going down.** At 5 MWe a minute the steam dump stays out of the way. At 6 it arms and opens.
+**Going down.** At 5 MWe a minute the steam dump stays shut. At 6 it arms and opens.
 
 | From full power, rods left alone | What happened |
 |---|---|
 | 100 to 75 MWe at 5 a minute | Reactor power followed to 74 %. The coolant warmed from 580 to 591 °F (304 to 311 °C) |
 | 100 to 75 MWe at 6 a minute | The dump opened. Reactor power went back up to 92 % |
-| 100 to 0 MWe at 5 a minute | The coolant ran hot all the way, and the reactor tripped after 22 minutes |
+| 100 to 0 MWe at 5 a minute | The coolant stayed too hot the whole time, and the reactor tripped after 22 minutes |
 
 Insert rods from the start of the change. **ΔREF**, beside the rod drives, shows how far the coolant is from its normal temperature. Keep it near zero.
 
@@ -279,9 +279,9 @@ The turbine also trips by itself on any of these:
 
 1. Reset the reactor trip, if there was one, and bring the reactor back to power.
 2. Press **LATCH**. If something still holds the turbine off, a message says what.
-3. Type the load. After a trip, the old number may still be in the box.
+3. Type the load. A turbine trip sets **LOAD** to 0, so the turbine takes no steam until you do this. A number typed before **LATCH** waits, then the turbine climbs to it from 0 at **RATE**.
 
-If **LOAD** shows a number and **OUTPUT** stays at 0, the turbine is still tripped. Press **LATCH**.
+If **LOAD** shows a number and **OUTPUT** stays at 0, the turbine is still tripped. With the reactor at power, press **LATCH**.
 
 ## 3.5 Condenser and cooling water
 <!-- was 03 §13.0 -->
@@ -330,7 +330,7 @@ A level that keeps falling means steam is leaving the plant and not coming back.
 
 The plant's clock is at the top of the side panel. The ▶ button beside it starts and stops the plant. When you start it again it always runs at 1×.
 
-The speed buttons are under **Time Warp**. From 1× to 60× the plant is calculated in the same small steps. At 600× and 3600× the steps are larger. Use those two for long quiet waits, such as a heatup.
+The speed buttons are under **Time Warp**. On a phone, tap the speed at the top to open them. From 1× to 60× the plant is calculated in the same small steps. At 600× and 3600× the steps are larger. Use those two for long quiet waits, such as a heatup.
 
 - At any speed above 1×, gray dashes move around the plant diagram. A tab over the board shows the speed and how much plant time has passed.
 - The number beside **Time Warp** is the speed you are really getting. Amber means your computer cannot reach the speed you asked for.
@@ -357,8 +357,9 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 
 ### 3.6.4 Saving and starting again
 
-- Press **Settings**, then **Save**. Your browser downloads a file named `reactor_save.json`. **Load** opens it again.
+- Press **Settings**, then **Save**. On a phone, **Settings** is under **☰**. Your browser downloads a file named `reactor_save.json`. **Load** opens it again.
 - Free play and walkthroughs also save themselves about every 30 seconds in your browser. **Continue**, at the top of the **Main Menu**, brings that plant back. Scenarios are not saved this way.
+- **Announcements**, at the top of the **Main Menu**, says what is new. **Hide** folds it to one line, until there is something newer. **Show** opens it again. On a phone held sideways it starts folded. **All changes** opens the changelog.
 - **Reset the plant**, in the **Main Menu**, returns to the start you chose. It asks first, because your present plant is lost.
 
 ### 3.6.5 Settings
@@ -366,11 +367,14 @@ Press **Rewind** on the chart, then click the moment you want. The plant goes ba
 | Setting | What it does |
 |---|---|
 | **Units** | US or SI, for the whole board and the chart |
+| **Sound** | On or off, and how loud |
 | **Fast-forward dropout** | Off stops trips, failures and alarms from dropping the speed to 1× |
 | **Save / Load** | As above |
 | **About** | The disclaimer, the license, the changelog and a contact address |
 
 The plant is paused while the window is open.
+
+You hear the alarms, the reactor trip, the turbine, the coolant pump and the steam valves. Sound is on by default at half volume, and it starts with your first click or key press. To turn it off, press **Off** in the **Sound** row, or press the loudspeaker button in the row with **Settings**. Above 10× you hear only the alarms and the reactor trip. Everything you hear is also shown on the board.
 
 ### 3.6.6 Making something fail
 

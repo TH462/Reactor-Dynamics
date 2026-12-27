@@ -115,7 +115,8 @@
   // Once the operator drags an edge, that axis is THEIRS: fitColumns must stop moving it,
   // or the next relayout would silently undo the drag. Persisted so the board opens the way
   // they left it.
-  var SPLIT_KEY = 'RD_BOARD_SPLIT';
+  // The new board keeps its own sizes: those dragged for the board before 1.12 were chosen for another drawing and left its text at 8 px in a 1366x768 window. They stay stored, and that board, the one 1.12 ships, still reads them.
+  var SPLIT_KEY = RD.BoardChoice && RD.BoardChoice.classic ? 'RD_BOARD_SPLIT' : 'RD_CARD_SPLIT';
   var manual = (function () {
     try { return JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}') || {}; } catch (e) { return {}; }
   })();
@@ -136,6 +137,8 @@
   function fitColumns(app, r, b) {
     if (app.classList.contains('sim-hidden')) return;   // ⛶ — no column to give it to
     if (manual.simW != null) return;                    // operator dragged it; hands off
+    var kept = RD.BoardPanels && RD.BoardPanels.width();   // the card board's panels open again as they were, not at another balance of board and column
+    if (kept) { app.style.setProperty('--simcol-w', kept + 'px'); return; }
     var sim = Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, cssPx(app, '--simcol-w', SIMCOL_BASE)));
     var slack = r.width - r.height * (b.w / b.h);
     var want = Math.round(Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, sim + slack)));
@@ -195,6 +198,7 @@
   }
 
   function beginDrag(e, app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     e.preventDefault();
     var el = axis === 'v' ? splitV : splitH;
     el.classList.add('bd-dragging');
@@ -261,6 +265,7 @@
    * obvious. Clearing the manual value also hands the axis back to fitColumns, which is the
    * state the board shipped in, not merely a remembered size. */
   function resetSplit(app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     if (axis === 'v') { delete manual.simW; app.style.removeProperty('--simcol-w'); }
     else { delete manual.bottomH; app.style.removeProperty('--bottomrow-h'); }
     saveManual();
@@ -329,7 +334,7 @@
     var W = [].map.call(stage.querySelectorAll('.bd-num-steps button'), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]') }; });
     W.map(function (a) {   // all reading first, then all writing
       var w = parseFloat(a.z.width), h = parseFloat(a.z.height), k = a.r.width / a.b.offsetWidth; if (!(w && h && k)) return null;
-      var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k, X = [0, w], Y = [0, h];
+      var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k + (parseFloat(a.z.left) || 0), X = [0, w], Y = [0, h];
       var H = C.filter(function (c) { return c.t !== a.t; }).map(function (c) { return [c.r.left / k - x0, c.r.right / k - x0, c.r.top / k - y0, c.r.bottom / k - y0]; })
         .filter(function (q) { return q[0] < w && q[1] > 0 && q[2] < h && q[3] > 0; });
       if (!H.length) return '';
@@ -972,6 +977,7 @@
 
   // ----------------------------------------------------------------- ports --
   function portXY(it, p) {
+    if (it.turned) p = Object.assign({}, p, p.edge === 'top' ? { off: it.width - p.off } : { edge: p.edge === 'left' ? 'right' : 'left' });   // a mirrored tank (ui/board_layout.js)
     if (p.edge === 'left') return { x: it.left, y: it.top + p.off, dir: 'left' };
     if (p.edge === 'right') return { x: it.left + it.width, y: it.top + p.off, dir: 'right' };
     if (p.edge === 'top') return { x: it.left + p.off, y: it.top, dir: 'up' };
@@ -1067,7 +1073,7 @@
   // ----------------------------------------------------------------- pipes --
   function endPt(e) {
     if (typeof e === 'string') { var p = ports[e]; return p ? { x: p.x, y: p.y, port: p, key: e } : null; }
-    return (e && typeof e === 'object') ? { x: e.x, y: e.y, junction: true } : null;
+    return (e && typeof e === 'object') ? { x: e.x, y: e.y, junction: !e.cut } : null;   // cut: a square end, where the phone's feed line passes behind another pipe
   }
 
   function portActive(key) {
@@ -1746,11 +1752,13 @@
   }
   /* A valve's outline follows its art, so the OPEN / CLOSE button beside it is ringed on its own: the step says "click the MSIV", and
    * the button is where to click (2026-12-23). On the button's own tile, so the ring keeps the size of CONFIRM? too. */
-  function stepKeyRing(id, kind) {
+  function stepKeys(id) {
     var d = driver(), mates = (d && d.haloWith && d.haloWith()[id]) || [];
-    mates.forEach(function (m) {
-      if (!tiles[m] || !buttonEls[m]) return;
-      tiles[m].classList.toggle('bd-key-press', kind === 'press'); tiles[m].classList.toggle('bd-key-watch', kind === 'watch');
+    return mates.filter(function (m) { return tiles[m] && buttonEls[m]; }).map(function (m) { return tiles[m]; });
+  }
+  function stepKeyRing(id, kind) {
+    stepKeys(id).forEach(function (t) {
+      t.classList.toggle('bd-key-press', kind === 'press'); t.classList.toggle('bd-key-watch', kind === 'watch');
     });
   }
   function setStepOutlines(spec) {
@@ -2217,6 +2225,7 @@
       if (d.afterRender) d.afterRender(s);
     }
     updatePipes(s);
+    if (RD.FailArt) RD.FailArt.render(stage, s);   // leaks drawn at the hole (pwr_failart.js); after the pipes it stands on
   }
 
   RD.PwrBoard = {
@@ -2231,6 +2240,7 @@
     // Programmatic momentary rod drive (keyboard ↑/↓) — delegates to the plant driver's
     // tap-or-hold machine so speed (S/M/F), tap-vs-hold and the pressed cue all match a click.
     driveRod: function (group, direction, down) { var d = driver(); return !!(d && d.driveRod && d.driveRod(group, direction, down)); },
+    layout: layout,   // the phone gives the plant another size inside the same board (ui/board_phone_cards.js)
     refreshLayout: function () { layout(); if (scanPorts()) buildPipes(); },
     rescanPorts: function () { if (scanPorts()) buildPipes(); },
     ports: function () { return ports; },
@@ -2287,6 +2297,7 @@
     pointAt: function (names) { return pointAt(names); },
     clearPointers: function () { clearPointers(); },
     // A walkthrough step's standing silhouettes (see setStepOutlines): null clears them.
+    stepKeys: function (id) { return stepKeys(id); },   // the keys that work a drawn valve
     setStepOutlines: function (spec) { return setStepOutlines(spec); },
     stepOutlineState: function () {
       var o = {};
@@ -2317,6 +2328,7 @@
       var isCard = function (e) { return e.classList.contains('bd-card') || e.classList.contains('bd-cell'); };
       var d = driver(), id = d && d.controlLabelItem ? d.controlLabelItem(label) : null, t = id && tiles[id];
       if (!t) return null;
+      if (RD.BoardCards && RD.BoardCards.state().on) { var key = ((d.haloWith && d.haloWith()[id]) || [])[0]; return haloFor(key && buttonEls[key] ? key : id); }   // the new board has no cards: the control itself, a valve's OPEN / CLOSE key, on its tab
       if (isCard(t)) return haloFor(id);
       var r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, best = null, area = Infinity;
       Object.keys(tiles).forEach(function (k) {

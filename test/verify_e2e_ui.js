@@ -651,8 +651,8 @@ async function testBlockedRodRefusalWording(page) {
     return { type: res && res.type, scan: p ? p.innerText.replace(/\s+/g, ' ') : '', toast: t ? t.textContent : '' };
   });
   var bad = r.type !== 'blocked' || !/Blocked/.test(r.scan) || /Command error/.test(r.scan) ||
-    !/Rods can't move: the reactor trip is latched/.test(r.scan) || /sourced|ML\d{8}/.test(r.scan + r.toast) ||
-    !/Rods can't move/.test(r.toast);
+    !/Press SCRAM once it reads PRESS TO RESET.*The rods cannot move: after a reactor trip/.test(r.scan) || /sourced|ML\d{8}/.test(r.scan + r.toast) ||
+    !/The rods cannot move/.test(r.toast);
   if (bad) {
     console.error('FAIL: a latched-trip rod refusal must draw as a Blocked line in plain words, on the Scanner AND the toast (#818): ' + JSON.stringify(r).slice(0, 400));
     process.exitCode = 1;
@@ -882,7 +882,8 @@ async function testTripBlockPopoverDismissesOnOutsideClick(page) {
     for (var y = sb.top + 8; y < sb.bottom - 8 && !out; y += 17) {
       for (var x = sb.left + 8; x < sb.right - 8; x += 17) {
         if (x > pb.left - 6 && x < pb.right + 6 && y > pb.top - 6 && y < pb.bottom + 6) continue;
-        if (document.elementFromPoint(x, y) !== stage) continue;   // bare board, no control under it
+        var under = document.elementFromPoint(x, y);   // bare board, no control or machine under it (the new board's plant is drawn on layers of the stage)
+        if (under !== stage && !(under && stage.contains(under) && !under.closest('button, input, [data-item], .cc-slot, .cc-tab, .cc-tag, .cp-close'))) continue;
         out = { x: Math.round(x), y: Math.round(y) };
         break;
       }
@@ -1012,7 +1013,7 @@ async function testTripBlockPopoverWidenedDismissal(page) {
       for (var y = sb.top + 8; y < sb.bottom - 8; y += 17) {
         for (var x = sb.left + 8; x < sb.right - 8; x += 17) {
           if (x > pb.left - 6 && x < pb.right + 6 && y > pb.top - 6 && y < pb.bottom + 6) continue;
-          if (document.elementFromPoint(x, y) !== stage) continue;
+          var under = document.elementFromPoint(x, y); if (under !== stage && !(under && stage.contains(under) && !under.closest('button, input, [data-item], .cc-slot, .cc-tab, .cc-tag, .cp-close'))) continue;
           return { x: Math.round(x), y: Math.round(y) };
         }
       }
@@ -4138,9 +4139,10 @@ async function testWalkthroughWarpTogglePref(page) {
   // prose describing the step, not a command, and has nothing to do with `cklAutoWarpOn`.
   var advice = await page.evaluate(function () {
     var el = document.querySelector('.ckl-step .ckl-step-speed, .ckl-step .ckl-short-warp');   // the second: a step in the short form
-    return el ? el.textContent : '';
+    var go = document.querySelector('.ckl-step .ckl-go-warp');   // or the button of the same speed in its place, while the clock runs slower than the step suggests (2026-12-26): it changes nothing until it is pressed
+    return el ? el.textContent : go ? go.textContent : '';
   });
-  if (!/^Suggested time warp: \d/.test(advice.trim())) {
+  if (!/^Suggested time warp: \d/.test(advice.trim()) && advice.trim() !== 'Go to ' + j2.speed + '×') {   // "Go to", not "Go back to": this run of the walkthrough never had that speed
     throw new Error('#807: the step\'s own "Suggested time warp" text must still print with the box OFF — read "' + advice + '"');
   }
   log.push('OFF: card still reads "' + advice.trim() + '"');
@@ -4344,10 +4346,12 @@ async function testWatchGlowRendered(page) {
       var hd = el0 ? el0.getAttribute('data-ckl-hl-head') : '-1', head = parseInt(hd, 10), mk = /\/(w|d(\d+))$/.exec(hd);
       var sub = head >= 0 && st.accs && st.accs[head];
       if (sub && (sub.hl || sub.hl_watch)) { press = (sub.hl || []).slice(); watch = (sub.hl_watch || []).slice(); }
+      else if (sub && sub.watch) watch = sub.watch.slice();   // a check without lists of its own: what its actions name out of the step's (RD.CklShort.trimWatch, 2026-12-26)
       if (mk) press = mk[1] === 'w' ? [] : (st.do[+mk[2]].hl || []).slice();
       /* -2: every row met on a step that authors substep lists — nothing pulses, the step's watch
        * list stays (#809 quality pass; `cklSubstepHl`). */
-      if (head === -2) { press = []; watch = (st.hl_watch || []).slice(); }
+      if (head === -2) { if (!mk) press = [];   /* '-2/d2': Continue is lit and line 2 still carries the circle (a list to close, or the standing order) */
+        watch = st.do ? (mk && st.stand && st.do[+mk[2]].when ? st.stand.watch.slice() : []) : (st.hl_watch || []).slice(); }   // a short step that is done marks nothing
       /* The watch count reads `data-ckl-w`, the AUTHORED watch labels: since #809 a watch label wears
        * one of three classes by what its element is (solid indication / dashed checked control / dim
        * card), and the cards derived from a lit control carry the dim class with no attribute. */
@@ -4417,6 +4421,7 @@ async function testWatchGlowRendered(page) {
       for (var b = 0; b < (procs[a].steps || []).length; b++) {
         var st = procs[a].steps[b];
         if (st.hl_watch && st.hl_watch.length) continue;
+        if (st.overtaken) continue;   /* this plant is at power with Source range off, so the walkthrough skips the 1/M steps by itself and their rings go with them (2026-12-26) */
         if ((st.accs || []).some(function (e) { return e && (e.hl || e.hl_watch); })) continue;   /* #809 */
         /* …and the watch fallback too (#653 S-3b): a step with no `hl_watch`, no `hl` and a
          * press-free `control` now paints a STEADY ring off that `control`, so it is no
@@ -4467,7 +4472,8 @@ async function testWatchGlowRendered(page) {
       var b = svc.__origIB.apply(svc, arguments);
       if (b && b.checklist) {
         b.checklist.acc_met = false; b.checklist.awaiting_ack = false;
-        (b.checklist.accs || []).forEach(function (a) { if (a) a.met = false; });
+        /* the last row is the one with the press: the first line of that step only checks two gauges, and a line that asks for no key rings none (critic, 2026-12-26) */
+        (b.checklist.accs || []).forEach(function (a, i, L) { if (a) a.met = i < L.length - 1; });
       }
       return b;
     };
@@ -5827,6 +5833,7 @@ async function testWalkthroughPanelChrome(page) {
         var w = document.querySelector('.ckl-active .ckl-why'), a = document.querySelector('.ckl-active .ckl-ack-row');
         return !!(w && a && (w.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING));
       })(),
+      short: !!document.querySelector('.ckl-active.ckl-short'),
     };
   });
   /* positive control: the card really is drawn, with a why on the active step — without this
@@ -5886,11 +5893,14 @@ async function testWalkthroughPanelChrome(page) {
    * claim is READING ORDER — the buttons come after the why — so that is asserted on the DOM, and the
    * geometric form still binds unless the row is the pinned one at the log floor. Against the OLD
    * (unpinned) card: order true, and the row sat below the why, so it passes there too. */
-  if (!r.ackAfterWhy) {
-    throw new Error('#687 item 3: Rewind/Continue precedes the why block in reading order');
+  /* A STEP IN THE SHORT FORM IS THE OTHER WAY ROUND (OWNER, 2026-12-26: "You could put more info below the continue bar"): its background
+   * is under the row, in reading order and on the screen. The older form keeps #687. */
+  if (r.short ? r.ackAfterWhy : !r.ackAfterWhy) {
+    throw new Error('#687 item 3: Rewind/Continue ' + (r.short ? 'follows "More information"' : 'precedes the why block') + ' in reading order');
   }
+  if (r.short && r.why.top < r.ackRow.bottom - 1) throw new Error('"More information" (top ' + r.why.top + ') is drawn over the Continue row (bottom ' + r.ackRow.bottom + ')');
   var pinned = r.logBox && Math.abs(r.ackRow.bottom - r.logBox.bottom) <= 2;
-  if (r.ackRow.top < r.why.bottom && !pinned) {
+  if (!r.short && r.ackRow.top < r.why.bottom && !pinned) {
     throw new Error('#687 item 3: Rewind/Continue (top ' + r.ackRow.top + ') is drawn ABOVE the ' +
       'why block (bottom ' + r.why.bottom + ') and is not the row pinned at the log floor (' +
       (r.logBox ? r.logBox.bottom : 'no log') + ')');
@@ -5898,7 +5908,7 @@ async function testWalkthroughPanelChrome(page) {
   /* "Continue is on screen" itself is NOT asserted here: this fixture's step does not outgrow its
    * scroller once the sticky rule is removed (injection run 2026-10-01 stayed green), so a check
    * here could not fail. verify_ckl_relevance's tall-step check carries that claim, injection-proven. */
-  if (r.ackRow.top < r.stepTxt.bottom) {
+  if (r.ackRow.top < r.stepTxt.bottom && !pinned) {   // pinned: the new board's side panel is narrower, a step can outgrow it (2026-12-26)
     throw new Error('#687 item 3: Rewind/Continue is drawn above the numbered step text');
   }
   log.push('buttons: step text ends ' + r.stepTxt.bottom + ' -> why ends ' + r.why.bottom +
@@ -5965,7 +5975,7 @@ async function testObservationStepAckButton(page) {
    * held the last), so the first heatup step is stripped to one, before the walkthrough reads the pool. */
   await page.evaluate(function () {
     var s0 = globalThis.RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[0];
-    delete s0.acc; delete s0.accs;
+    delete s0.acc; delete s0.accs; delete s0.do;   /* and out of the short form: a short step always has checks (run_ckl_short) */
   });
   await startWalkthrough(page, 'pwr_heatup');
 

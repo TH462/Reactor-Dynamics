@@ -1651,7 +1651,7 @@ function pinChannel(ch) {
    * The shipped plant, both channels. The card sits in #mpStart, OUTSIDE #mpContent, so the
    * "nothing ungated to start" counts above are untouched by it; these checks are its own.
    * `seed` writes localStorage BEFORE the page boots, the way a returning player arrives. */
-  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1';
+  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&lesson1=1';   // the old lesson's own door (2026-12-25): the menu lists it nowhere else
   async function menuPage(channel, seed, q) {
     var c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     if (channel) await c.addInitScript(pinChannel(channel));
@@ -1709,6 +1709,7 @@ function pinChannel(ch) {
     await h.ctx.close();
   }
   /* the area switched on by hand (the ?flags= override lifts 'off') keeps what a player would get covered */
+  /* Lesson 1 and the opener are the classic board's (app.js oldLessonDoor); the new board's lessons are experiments (verify_experiment_ui.js) */
   var ON = '&flags=+openers';
   var sL = await menuPage('preview', null, ON), vL = await sh(sL.page);
   ck('#816 lessons switched on by hand: Lessons is the fourth category and offers Lesson 1',
@@ -1736,14 +1737,14 @@ function pinChannel(ch) {
   var warm = ['pwr_pressure_control', 'pwr_sg_level'], wNote = function (pg) { return pg.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; }); };
   var w1 = await menuPage('preview'), x1 = await sh(w1.page), n1 = await wNote(w1.page);
   ck('warm-ups: a new player finds the two short walkthroughs first, the first one NEXT, under their own heading',
-    x1.legs.slice(0, 3).join() === warm.concat('pwr_heatup').join() && x1.next === warm[0] && /Start with the two warm-ups/.test(n1) && /Warm-Up · /.test(n1), JSON.stringify([x1.legs, x1.next]));
+    x1.legs.slice(0, 3).join() === warm.concat('pwr_heatup').join() && x1.next === warm[0] && /Start with the two under Practice/.test(n1) && /Practice · /.test(n1), JSON.stringify([x1.legs, x1.next]));
   await w1.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_pressure_control' }); sv.instructor.checklist.complete = true; });
   await w1.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
-  var t2 = await w1.page.evaluate(function () { var b = document.querySelector('.ckl-next'), t = b.textContent; b.click(); return t; });
+  var t2 = await w1.page.evaluate(function () { var b = document.querySelector('.ckl-next'), t = document.querySelector('.ckl-offer b').textContent; b.click(); return t; });
   await w1.page.waitForFunction(function () { return !!RD.PwrBoard.lastSnapshot(); }, null, { timeout: 30000 });   // the new plant has drawn
   var x2 = await w1.page.evaluate(function (t) { var o = { t: t }, c = RD.__dev.service().instructor.checklist;
     o.id = c && c.procedure_id; o.mw = Math.round(RD.PwrBoard.lastSnapshot().instruments.mwe_output); return o; }, t2);
-  ck('warm-ups: Pressure Control hands on to Steam Generator Level at half load, not on the plant it left', x2.t === 'Next: Steam Generator Level ▸' && x2.id === 'pwr_sg_level' && x2.mw > 40 && x2.mw < 60, JSON.stringify(x2));
+  ck('warm-ups: Pressure Control hands on to Steam Generator Level at half load, not on the plant it left', x2.t === 'Next: Steam Generator Level' && x2.id === 'pwr_sg_level' && x2.mw > 40 && x2.mw < 60, JSON.stringify(x2));
   await w1.ctx.close();
   var w2 = await menuPage('preview', prog({ completed_procedures: ['pwr_heatup'] })), x3 = await sh(w2.page);
   ck('warm-ups: a returning player with a part of the cycle done keeps NEXT on the cycle', x3.next === 'pwr_startup' && x3.legs[0] === warm[0], JSON.stringify([x3.legs, x3.next]));
@@ -1777,13 +1778,13 @@ function pinChannel(ch) {
     var hm = await hs.page.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; });
     await hs.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
     await hs.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
-    var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-next'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
+    var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-offer b'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
     /* the third door: the Manual's "Procedures (live)" list, where a gated leg's prose is readable by design (#241) and this one is not */
     await hs.page.click('#manualBtn'); await hs.page.click('#manualNav [data-msec="procedures"]');
     var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power/i.test(hMan);
     var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Hold the plant steady/.test(hm);
     ck('#932 ' + hch + ': Hold Full Power is ' + (hc ? 'on the menu and on the finished climb' : 'nowhere: no menu row or group, and the finished climb offers the rampdown alone'),
-      /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1 ▸'),
+      /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power | Or: Shutdown Part 1' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1'),
       JSON.stringify({ listed: hListed, group: hGroup, text: hText, manual: hInMan, btns: he.btns }));
     await hs.ctx.close();
   }
@@ -1840,8 +1841,8 @@ function pinChannel(ch) {
   await p5.click('[data-mmode="walkthroughs"]');
   var foc = await p5.evaluate(function () { var e = document.activeElement; return e && e.getAttribute('data-mmode'); });
   ck('#816: after a category click the picked category button holds keyboard focus', foc === 'walkthroughs', String(foc));
-  await p5.click('#mpContent [data-wtstart="pwr_heatup"]');
-  await p5.click('#mpContent [data-wtstart="pwr_startup"]');
+  await p5.click('#mpContent [data-wtopen="pwr_heatup"]'); await p5.click('#mpContent [data-wtstart="pwr_heatup"]');
+  await p5.click('#mpContent [data-wtopen="pwr_startup"]'); await p5.click('#mpContent [data-wtstart="pwr_startup"]');
   var one = await p5.evaluate(function () {
     var a = document.querySelectorAll('#mpContent [data-armed="1"]'), f = document.querySelector('#mpContent [data-wtstart="pwr_heatup"]');
     return { n: a.length, who: a[0] && a[0].getAttribute('data-wtstart'), first: f.textContent };
@@ -1888,7 +1889,7 @@ function pinChannel(ch) {
   var s4 = await menuPage(null);
   var p4 = s4.page;
   await p4.click('[data-mmode="walkthroughs"]');
-  await p4.click('#mpContent [data-wtstart="pwr_heatup"]');
+  await p4.click('#mpContent [data-wtopen="pwr_heatup"]'); await p4.click('#mpContent [data-wtstart="pwr_heatup"]');
   await p4.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === 'pwr_heatup'; });
   var t0 = await p4.evaluate(function () { return RD.__dev.service().simTime; });
   await p4.waitForFunction(function (t) { return RD.__dev.service().simTime > t + 1; }, t0, { timeout: 20000 });
@@ -1935,7 +1936,7 @@ function pinChannel(ch) {
   var s9 = await menuPage(null);
   var p9 = s9.page;
   await p9.click('[data-mmode="walkthroughs"]');
-  await p9.click('#mpContent [data-wtstart="pwr_heatup"]');
+  await p9.click('#mpContent [data-wtopen="pwr_heatup"]'); await p9.click('#mpContent [data-wtstart="pwr_heatup"]');
   await p9.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === 'pwr_heatup'; });
   await runFor(p9, 1);
   var s9a = await p9.evaluate(function () { return RD.__dev.autosave(); });
@@ -1945,6 +1946,27 @@ function pinChannel(ch) {
   ck('layman 2026-12-20: opening Main Menu saves first, so Continue names the step the walkthrough is on now',
     s9a === true && /Continue — Startup Part 1, step 3, saved/.test(s9c), JSON.stringify({ saved_at_step1: s9a, cont: s9c }));
   await s9.ctx.close();
+  /* A WALKTHROUGH WHOSE STEPS HAVE CHANGED SINCE THE SAVE (critic, 2026-12-27): a 1.11.2 save read "Startup Part 3, step 9" and opened step 5. Saves with the old step counts, made of a live one; Continue must name
+   * the step it opens. INJECTED: the label from the number as saved again -> red. */
+  for (var old of [['pwr_raise_power', 10, 8], ['pwr_shutdown', 3, 2], ['pwr_raise_power', 0, 2]]) {
+    var sA = await menuPage(null), pA = sA.page;
+    await pA.evaluate(function (o) { document.getElementById('missionClose').click(); RD.__dev.cmd({ action: 'start_checklist', procedure_id: o[0] }); }, old);
+    await runFor(pA, 1);
+    await pA.evaluate(function (o) {
+      RD.__dev.service().instructor.checklist.idx = o[2]; RD.__dev.autosave(); var a = JSON.parse(localStorage.getItem('rd_autosave')), c = a.snapshot.instructor.checklist;
+      if (o[1]) { c.steps = o[1]; c.done = Array(o[1]).fill(false).map(function (_, i) { return i < o[2]; }); c.done_by = c.done.map(function (d) { return d ? 'auto' : null; }); c.accs_met = c.accs_relief = c.accs_open = null; }
+      Storage.prototype.setItem = (function (f) { return function (k, v) { if (k !== 'rd_autosave') return f.apply(this, arguments); }; })(Storage.prototype.setItem);
+      localStorage.rd_autosave = JSON.stringify(a);   // the page saves again as it closes: that write is stopped above
+    }, old);
+    await pA.reload(); await pA.waitForSelector('#mainMenuBtn');
+    var said = (/, step (\d+), saved/.exec((await sh(pA)).cont) || [])[1];
+    await pA.click('#mpStart [data-mcontinue]');
+    await pA.waitForFunction(function (id) { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === id; }, old[0]);
+    var opens = await pA.evaluate(function () { return RD.__dev.service().instructor.checklist.idx + 1; });
+    ck('Continue names the step it opens: ' + old[0] + (old[1] ? ', a save of its ' + old[1] + '-step form at step ' + (old[2] + 1) : ', a save of today'),
+      said === String(opens) && (old[1] ? opens !== old[2] + 1 : opens === old[2] + 1), 'says ' + said + ', opens ' + opens);
+    await sA.ctx.close();
+  }
   /* AN OLDER RELEASE'S SAVE IS STILL OFFERED AND LOADS (coordinator 2026-10-01): restamp the
    * stored save with another release, then reload without letting pagehide overwrite it. */
   await p4.evaluate(function () {
@@ -2006,13 +2028,13 @@ function pinChannel(ch) {
     catch (e) { return false; } }, null, { timeout: 10000 }).then(function () { return true; }, function () { return false; });
   ck('#816: a finished walkthrough is written to rd_progress (Next up reads it)', rec);
   await p4.waitForSelector('.ckl-next', { timeout: 10000 });
-  var nxt = await p4.evaluate(function () { return document.querySelector('.ckl-next').textContent; });
-  ck('#816: the finished card offers "Next: Startup Part 2 ▸"', nxt === 'Next: Startup Part 2 ▸', nxt);
+  var nxt = await p4.evaluate(function () { return document.querySelector('.ckl-offer b').textContent; });
+  ck('#816: the finished card offers "Next: Startup Part 2"', nxt === 'Next: Startup Part 2', nxt);
   // #932: the climb's finished card offers two ways on.
   await p4.evaluate(function () { var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
   var two = await p4.waitForFunction(function () { return document.querySelectorAll('.ckl-next').length === 2; }, null, { timeout: 10000 }).then(function () { return true; }, function () { return false; });
-  var alts = await p4.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.ckl-next'), function (b) { return b.textContent; }).join(' | '); });
-  ck('#932: the finished climb offers Hold Full Power, or straight to the rampdown', two && alts === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸', alts);
+  var alts = await p4.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.ckl-offer b'), function (b) { return b.textContent; }).join(' | '); });
+  ck('#932: the finished climb offers Hold Full Power, or straight to the rampdown', two && alts === 'Next: Hold Full Power | Or: Shutdown Part 1', alts);
   /* A reload here would autosave on pagehide over the corrupt value (that is the pagehide save
    * working), so the corrupt save is seeded into a FRESH device instead. */
   await s4.ctx.close();

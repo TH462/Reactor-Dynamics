@@ -286,10 +286,9 @@ defined anywhere a player will see.
   - **Full sentences**, even when a step gets a little longer. No verbless fragments.
   - **Explain a plant term in a few words the first time a walkthrough uses it.** Avoid "in
     service", "interlock" and "re-arms". Never use "critical" without saying what it means.
-  - **Call an alarm an alarm, by its board name, and say whether it is normal.** The template:
-    `Expect an alarm <when>: <Alarm Name>. <Why it lights.> This is normal. <When it clears.>` Use
-    `You may see an alarm` when it does not light on every route. "Expected alarms: X, Y" and
-    "X can light: expected" are the old forms.
+  - **An expected alarm goes in the step's `alarms` list, not in a sentence** (2026-12-26; form:
+    `SHORT_STEP_GUIDE.md`). The list gives the name, when it comes and why it is normal. "Expect an
+    alarm" and "You may see an alarm" are the old forms, also in the last pair below.
 
   The approved pairs (`pwr_heatup` steps 6, 7 and 10):
 
@@ -379,9 +378,13 @@ Two rules the table implies, both broken repeatedly in the shipped set:
   held open, back down through 1600 psig" (heatup step 10) — each is the only statement of a
   load-bearing action, and each is in dim grey behind a click. Move it into the step line of
   the step *before* the one it protects.
-- **F2. The `why` is at most three sentences and one causal chain, with at most one number.**
+- **F2. The `why` aims for three sentences and one causal chain, with at most one number.**
+  **Five is the absolute most, and only if necessary** *(OWNER, 2026-12-26, #815: "three. Would it
+  make sense to make a target of three but 5 absolute max if necessary?")*. `run_style`
+  `WHY_MAX_SENTENCES` = 5; three is a guide, and the reason or a term's
+  explanation is never cut to reach it (`RULINGS.md`, #815). This replaces the cap of ten:
   **⚠ CAP RAISED TO TEN, 2026-09-25** *(OWNER RULING, 2026-09-25: "C" — option (c), raise the
-  cap, over folding the Background or cutting it to three)*. `run_style` `WHY_MAX_SENTENCES` = 10,
+  cap, over folding the Background or cutting it to three)*. the cap was 10,
   the longest Background in the owner's §16 model. The rest of this bullet is the record of the
   three-sentence rule; one causal chain per paragraph still reads best.
   **GATED since #692** (2026-09-11) — `run_style` `checklist_why_length`, which had been set at

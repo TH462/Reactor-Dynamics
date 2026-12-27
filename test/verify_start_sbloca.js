@@ -5,6 +5,7 @@
  * board, and Reset puts the button back. Modelled on verify_start_davis_besse.js; the plant side is
  * run_start_sbloca.js's. SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_sbloca.js */
 'use strict';
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
@@ -24,15 +25,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(700);
     var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).join(); });
     ck(T + 'the chart starts on plant pressure, subcooling, inventory and steam pressure (drawn in the chart\'s own group order)', ln === 'pressure,subcool,inventory,steam_p', ln);
-    var fit = function () { return p.evaluate(function () {
-      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
-      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
-        var e = document.querySelector(q), r = e.getBoundingClientRect();
-        if (l.bottom > r.bottom + 0.5 || l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
-      });
-      if (l.bottom > innerHeight) bad.push('window');
-      return { ok: !bad.length && l.height > 200, note: Math.round(l.height) + ' px ' + bad.join(' ') };
-    }); };
+    var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
     ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
@@ -59,14 +52,15 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // ride on to 65 s (the boil ticks at 0:43 at 20 %, #946): the trip, ECCS, AFW and the boil have come; the RCPs are still on
     await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 65) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); });
-    await p.waitForTimeout(800);
+    await TABS.settled(p); await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the break running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at 65 seconds the five event rows are checked, and neither step', on === '0,1,2,3,4', on);
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.small_break_loca.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
-        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
-      return out.join(); });
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
+      return out; });
+    dead = (await TABS.dark(p, dead)).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the current step here is the player's (RCP OFF), so with no pointer its card is lit and nothing else (owner 2026-12-23) */

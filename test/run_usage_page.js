@@ -341,14 +341,14 @@ function playData() {
     session_start: [{ k: 'hot_full_power', sessions: 11, n: 13 }, { k: 'davis_besse', sessions: 1, n: 1 }],
     command: ['scram', 'set_speed', 'set_rcp', 'rods', 'set_steam_dump', 'set_afw', 'set_hpi', 'latch_turbine', '<img src=x>', 'close_porv'].map(function (k, i) { return { k: k, sessions: 10 - i, n: 100 - i }; }),
     rods: [{ k: 'rod_start', sessions: 6, n: 40 }, { k: 'rod_nudge', sessions: 5, n: 57 }],
-    panel_open: [{ k: 'failures', sessions: 3, n: 4 }], failure_inject: [{ k: 'stuck_porv_open', sessions: 3, n: 5 }, { k: 'instr.drift.pzr_level', sessions: 1, n: 1 }],
+    panel_open: [{ k: 'failures', sessions: 3, n: 4 }], news: [{ k: 'news_fold:fine:lg', n: 3 }, { k: 'news_fold:coarse:xs', n: 2 }, { k: 'news_tour:fine:lg', n: 1 }], save_use: [{ k: 'saved', sessions: 4, n: 6 }, { k: 'continue_free_day', sessions: 2, n: 2 }, { k: 'file_other_plant', sessions: 1, n: 1 }], failure_inject: [{ k: 'stuck_porv_open', sessions: 3, n: 5 }, { k: 'instr.drift.pzr_level', sessions: 1, n: 1 }],
     /* s1 loads a plant (grid and Mode 5 at once), then trips it 3 plant seconds later with SCRAM. s2 reaches Mode 4 and the grid itself, and rewinds
      * into Mode 1. s3 opens a saved plant that had tripped. s4 trips by itself, at high speed late in the visit. s5: a client without the visit clock. */
     states: [st('s1', 'milestone', 'on_grid', 0, 30), st('s1', 'plant_mode', '', 0, 30, 5), st('s1', 'command', 'scram', 0, 40), st('s1', 'milestone', 'scram', 3, 40), st('s1', 'plant_mode', '', 3, 40, 3),
       st('s2', 'plant_mode', '', 900, 100, 4), st('s2', 'milestone', 'on_grid', 2000, 200), st('s2', 'command', 'rewind_to_step', 0, 300), st('s2', 'plant_mode', '', 700, 301, 1),
       st('s3', 'milestone', 'scram', 80000, 2), st('s4', 'milestone', 'scram', 9000, 60), st('s4', 'plant_mode', '', 9000, 60, 3), st('s5', 'milestone', 'scram', 500, -1)],
-    parts: [{ part: 'walkthrough', n: 4 }, { part: 'feedback', n: 1 }, { part: '', n: 12 }],
-    firsts: [{ part: 'walkthrough', first_seen: '2026-01-01 00:00:00' }, { part: 'feedback', first_seen: DAY0 + ' 16:00:20' }], named: [{ first_seen: DAY0 + ' 16:02:00' }],
+    parts: [{ part: 'walkthrough', n: 4 }, { part: 'feedback', n: 1 }, { part: 'save', n: 6 }, { part: '', n: 12 }],
+    firsts: [{ part: 'walkthrough', first_seen: '2026-01-01 00:00:00' }, { part: 'feedback', first_seen: DAY0 + ' 16:00:20' }, { part: 'save', first_seen: DAY0 + ' 16:00:20' }], named: [{ first_seen: DAY0 + ' 16:02:00' }],
     refused: [{ action: 'reset_rps', code: '', presses: 10, refused: 6, sessions: 3 }, { action: 'reset_rps', code: 'hot', presses: 10, refused: 1, sessions: 1 }, { action: 'scram', code: '', presses: 9, refused: 0, sessions: 3 }],
     minute: [{ ev: 'command', session: 's1', k: 'set_rcp', t: 30 }, { ev: 'command', session: 's1', k: 'scram', t: 5 }, { ev: 'panel_open', session: 's2', k: 'failures', t: 9 }, { ev: 'command', session: 's3', k: 'rod_nudge', t: 9 }, { ev: 'command', session: 's4', k: 'rod_start', t: 9 }],
     hours: [{ s: 's1', h: DAY0 + ' 16:00:00', o: 1, p: 1 }, { s: 's2', h: DAY0 + ' 16:00:00', o: 1, p: 0 }] };
@@ -358,6 +358,7 @@ function playSql(d, seen, fail) {
     q = String(q); seen.push(q);
     if (fail && fail.test(q)) return Promise.reject(new Error('boom'));
     var m = /AS k, count\(DISTINCT blob4\) AS sessions, sum\(_sample_interval\) AS n\s+FROM \S+ WHERE blob1 = '(\w+)'/.exec(q);
+    if (/blob1 = 'cta_click' AND blob5 LIKE 'news_%'/.test(q)) return Promise.resolve(/'page_view'/.test(q) ? [] : d.news || []);
     return Promise.resolve((m ? d[m[1]] : /AS part, min\(/.test(q) ? d.firsts : /AS part, count/.test(q) ? d.parts : /SELECT min\(timestamp\)/.test(q) ? d.named
       : /AS mode, double2 AS sim/.test(q) ? d.states : /sumIf\(_sample_interval, blob5 <> 'rod_stop'\)/.test(q) ? (/if\(blob5 IN/.test(q) ? d.command : d.rods) : /double11 = 1/.test(q) ? d.bots : /GROUP BY release, channel/.test(q) ? d.releases
       : /AS first_seen, max\(timestamp\) AS last_seen, /.test(q) ? d.spans : /double5 >= 0 AND double5 <= 60/.test(q) ? d.minute
@@ -392,6 +393,12 @@ async function play(c) {
   c('the rods are one control, how they were moved is folded', row(ctl, 'Control rods') === '7 (58 %)' && !/Rods:/.test(ctl) && /if\(blob5 IN \('rod_start', 'rod_nudge', 'rod_stop'\), 'rods', blob5\)/.test(rq)
     && row(ctl.split('<summary>Control rods')[1] || '', 'Button held down') === '6 (50 %)' && row(ctl.split('<summary>Control rods')[1] || '', 'One step at a time') === '5 (42 %)');
   c('letting go of a rod is no touch in the first minute', seen.some(function (q) { return /double5 <= 60/.test(q) && /blob5 <> 'rod_stop'/.test(q); }));
+  var sv = sec(all, 'Saving, loading and Continue');
+  c('saves and Continue have plain names', row(sv, 'Saved a plant to a file') === '4 (40 % of 10 since ' + SHORT0 + ')' && row(sv, 'Continued free play, save under a day old') === '2 (20 % of 10 since ' + SHORT0 + ')' && row(sv, 'A file did not load: it was for another plant') === '1 (10 % of 10 since ' + SHORT0 + ')' && !/continue_free|file_other/.test(sv), row(sv, 'Saved a plant to a file'));
+  c('the played count does not count a save', !/save_use/.test(seen.filter(function (q) { return /GROUP BY s, h/.test(q); }).join(' ')) && seen.some(function (q) { return /GROUP BY s, h/.test(q); }));
+  var nw = sec(all, 'Announcements in the Main Menu');
+  c('the presses in the Announcements have their own box, both sizes of screen together', row(nw, 'Hide') === '5' && row(nw, 'The quick tour') === '1', nw.slice(0, 200));
+  c('the played count reads no press in the menu', !/cta_click/.test((/IN \([^)]*'command'[^)]*\)/.exec(seen.filter(function (q) { return /GROUP BY s, h/.test(q); }).join(' ')) || ["cta_click"])[0]));
   c('nothing from the wire is markup', all.indexOf('<img src=x>') < 0 && all.indexOf('&lt;img src=x&gt;') > 0);
   var first = sec(all, 'The first control');
   c('the first control is the earliest one', row(first, 'Trip the reactor \\(SCRAM\\)') === '1 (8 %)' && row(first, 'Coolant pumps') === null && row(first, 'Control rods') === '2 (17 %)');
@@ -420,7 +427,7 @@ async function play(c) {
   c('test builds and website visits are left out of every read', ours.length >= 12 && ours.filter(function (q) { return /blob2 <> 'dev'/.test(q) && /'page_view', 'cta_click'/.test(q) && /blob4 <> ''/.test(q); }).length >= 12);
   var vs = [], ver = await playPage(d, '&version=' + encodeURIComponent(REL + '|public') + '&days=7', vs);
   var narrowed = vs.filter(function (q) { return q.indexOf("blob3 = '" + REL + "' AND blob2 = 'public'") > 0; }).length;
-  c('a picked version narrows every read but the version list', narrowed === 11, narrowed + ' of ' + vs.length);
+  c('a picked version narrows every read but the version list', narrowed === 13, narrowed + ' of ' + vs.length);
   c('the version form keeps the range', /name="days" value="7"/.test(ver) && /1\.7\.10\|public" selected/.test(ver));
   var none = await playPage(Object.assign({}, d, { spans: [] }), '&version=nope');
   c('an unknown version shows nothing, never all versions', /No visits to the simulator in the last 30 days on version nope/.test(none));
@@ -452,6 +459,9 @@ async function play(c) {
   c('a lesson stops at the latest part, finishers left out', row(lf.split('Visits that reached')[0], 'Part 4 \\(o2_watch\\)') === '1' && (lf.split('Visits that reached')[0].match(/class="rk"/g) || []).length === 1);
 }
 var BREAKS = [
+  ['usage.js', "where.replace(SIM_ROWS, \" AND blob4 <> ''\")", 'where', 'the presses in the Announcements'],
+  ['usage.js', "split(':')[0]; by.set", 'slice(0); by.set', 'the presses in the Announcements'],
+  ['usage.js', "const PLAYED = \"('command',", "const PLAYED = \"('command', 'cta_click',", 'the played count reads'],
   ['usage.js', '<h2>What goes wrong?</h2>', '<h2>Other</h2>', 'four questions'],
   ['charts.js', 'Every day as a table', 'Table', 'two charts'],
   ['usage.js', '[p ? p.played : null]', '[p ? p.opened : null]', 'played counts'],
@@ -784,8 +794,8 @@ async function breaks() {
   });
   var starts = RD.FREE_PLAY_STARTS || {};
   var listed = Object.keys(starts).filter(function (id) { return starts[id].list; }).sort();
-  var copy = {};
-  listed.forEach(function (id) { var rws = []; starts[id].list.parts.forEach(function (p) { p.rows.forEach(function (r) { rws.push(r[1]); }); });
+  var copy = {}, say = require('../tools/default_board.js')(RD);   // in the names of the board players have
+  listed.forEach(function (id) { var rws = []; starts[id].list.parts.forEach(function (p) { p.rows.forEach(function (r) { rws.push(say(r[1])); }); });
     copy[id] = { title: starts[id].list.title, rows: rws }; });
   ck('GUIDED_STARTS covers every guided start with a list (' + listed.length + ')', listed.length >= 5
     && JSON.stringify(Object.keys(umod.GUIDED_STARTS).sort()) === JSON.stringify(listed), Object.keys(umod.GUIDED_STARTS).join(','));

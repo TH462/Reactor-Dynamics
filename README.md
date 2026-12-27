@@ -23,7 +23,7 @@ there is nothing to install.
 - **Break something.** Pipe breaks, stuck valves, pump trips, failed sensors, loss of feedwater.
 - **Read the manual.** Eight chapters, in the simulator and on the website.
 
-The desktop is the main version. The phone version is an early work in progress.
+The simulator works on a phone too. A desktop or laptop shows more of the plant at once.
 
 ## What it teaches
 

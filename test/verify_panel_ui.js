@@ -4,7 +4,7 @@
  *  3 STEP       above More on step 1 of four walkthroughs there is no more empty space than measured.
  *  4 SPEED BAR  the speed buttons do not move when the actual-rate readout appears, widens or goes.
  *  5 NOTICE     the panel under the header does not move when a notice comes or goes, and each notice fits its two lines.
- * Prove a check: node test/verify_panel_ui.js --inject=contrast|cut|step|speed|notice|long|focus|order  (must FAIL).
+ * Prove a check: node test/verify_panel_ui.js --inject=contrast|cut|step|tabgap|speed|notice|long|focus|order  (must FAIL).
  * --wide draws the page in a font about 15% wider (a stand-in for CI's Linux fonts); the same checks must pass. */
 'use strict';
 const path = require('path'), { chromium } = require('playwright-core');
@@ -12,35 +12,39 @@ const INJ = (process.argv.find(a => a.indexOf('--inject=') === 0) || '').slice(9
 const CSS = {
   contrast: '.right-col, .bottom-row { --muted: #69757F !important; }',
   cut: '.num-line .nv-true { white-space: nowrap !important; overflow: hidden !important; }',
-  step: '#instructorCard .ckl-crit { padding-top: 6px !important; padding-bottom: 6px !important; }',
+  step: '#instructorCard .ckl-do > li { padding-top: 6px !important; padding-bottom: 6px !important; }',   // the checks stand inside the actions since 2026-12-26: the old target (.ckl-crit) is gone from the card, and the injection stayed green
   notice: '.warp-row { height: auto !important; }',
   long: '.warp-info { font-size: 14px !important; }',
   focus: '.speed button:focus-visible, .seg button:focus-visible { outline-offset: 1px !important; }',
   order: '.sim-controls .brand { grid-row: 1 !important; } .sim-controls > .clock { grid-row: 4 !important; }',
+  tabgap: '#instructorCard .ckl-tab, #instructorCard .ckl-do { margin-top: 18px !important; }',   // the tab's line is gone from these steps since 2026-12-25 (the actions name it), so the gap is put over the actions as well
   speed: '.warp-label { grid-row: 5 !important; } .speed { grid-column: 1 / 3 !important; }'
 };
 const WIDE = process.argv.includes('--wide') ? 'body, body * { font-family: Verdana, "DejaVu Sans" !important; }' : '';
 if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(2); }
-/* What stands above More on step 1, in pixels that are NOT lines of text: borders, padding, gaps, keys. The text is measured again in every run, so a wider font or a reworded
+/* What stands above the Continue row on step 1 (until 2026-12-26 it was above More, which now stands under that row: the row's 5 px over it took the place of More's 8), in pixels that are NOT lines of text: borders, padding, gaps, keys. The text is measured again in every run, so a wider font or a reworded
  * step moves both sides. RE-MEASURED 2026-12-24 for the short form, by walkthrough and no longer by place in the menu (the two Warm-Ups now come first, so places 1 to 4 were other walkthroughs than
  * the old numbers were taken on). Of the pixels, 131 to 134 are the page above the step, 14 to 16 the step's head, 10 stand between two numbered actions (3 inside each edge of the
  * marked action's box, 4 between boxes: they keep one action apart from the next), 9 to 13 stand over "Checks", 1 to 2 between ticks, 8 to 9 over More. The old form had one
- * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4. */
-const GAP = { 1600: { pwr_pressure_control: 213, pwr_sg_level: 211, pwr_heatup: 235, pwr_startup: 230 }, 1366: { pwr_pressure_control: 204, pwr_sg_level: 203, pwr_heatup: 225, pwr_startup: 221 } };
+ * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4.
+ * pwr_startup 230 -> 245 and 221 -> 235, MEASURED 2026-12-26 (241 and 231): its step 1 has six actions where it had four (1e0f50b0 names the tab in each). The opening is left out, below.
+ * 245 -> 252, MEASURED 2026-12-26 (248): the edge and the head of "Expected alarms".
+ * MEASURED again 2026-12-26 with the checks inside the actions (217, 217, 256; 211, 211, 228, 245, plus 4): the list of checks and its gap are gone, and each wait that is now an action of its own costs the 10 px of an action. The older board, the default again, MEASURED 2026-12-26: 217, 217, 237, 256; 211, 211, 228, 253: its longer names (REACTOR POWER, AVG COOLANT TEMPERATURE) turn a line in two places. 1.12.0-rc3 on this same measure: 229, 227, 251, under 260; 220, 219, 241, under 249. */
+const GAP = { 1600: { pwr_pressure_control: 221, pwr_sg_level: 221, pwr_heatup: 241, pwr_startup: 260 }, 1366: { pwr_pressure_control: 215, pwr_sg_level: 215, pwr_heatup: 232, pwr_startup: 257 } };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
-  const w = document.querySelector('.ckl-active .ckl-why'); if (!w) return null;
+  const w = document.querySelector('.ckl-active .ckl-ack-row'); if (!w) return null; w.style.position = 'static';   // where it stands by itself, not held at the panel's edge
   const y = w.getBoundingClientRect().top, iv = [];
   document.querySelectorAll('.sim-controls *, #toolsCard *').forEach(e => {
     if (e.closest('.warp-row, #mainMenuTip, svg') || ![...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) return;
-    while (getComputedStyle(e).display.indexOf('inline') === 0 && e.parentElement) e = e.parentElement;
+    while (getComputedStyle(e).display.indexOf('inline') === 0 && e.parentElement && !e.classList.contains('ckl-tab')) e = e.parentElement;   // the tab's name is an inline block on a line of its own: its own words are the text
     const r = e.getBoundingClientRect(), c = getComputedStyle(e), n = k => parseFloat(c[k]) || 0;
-    const a = r.top + n('paddingTop') + n('borderTopWidth'), b = r.bottom - n('paddingBottom') - n('borderBottomWidth');
+    const t = e.classList.contains('ckl-tab') ? 0 : 1, a = r.top + t * (n('paddingTop') + n('borderTopWidth')), b = r.bottom - t * (n('paddingBottom') + n('borderBottomWidth'));   // the tab's underline is drawn, so it is part of that line; its margins are still empty space
     if (r.width && b > a && b <= y + 1) iv.push([a, b]);
   });
   iv.sort((a, b) => a[0] - b[0]); let sum = 0, end = -1e9;
   iv.forEach(v => { sum += Math.max(0, v[1] - Math.max(v[0], end)); end = Math.max(end, v[1]); });
-  return { y: Math.round(y), text: Math.round(sum) };
+  w.style.position = ''; return { y: Math.round(y), text: Math.round(sum) };
 };
 /* One notice through the service's own snapshot, then the panel's top and whether the words fit. */
 const SNAPS = [{ reason: 'failure' }, { reason: 'watchdog', detail: 'LOAD reads below 75 MW, so OUTPUT keeps falling past the 75 MW where step 2 stops, and step 2 cannot finish.' },

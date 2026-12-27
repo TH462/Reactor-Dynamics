@@ -139,7 +139,7 @@ function suite() {
   whole('ten minutes after a trip: everything fits, the dump holding temperature too', S.trip,
     { g: AUTO.concat('DUMP AUTO'), w: ['RHR ISOLATE', 'TRIP', 'MED'], O: ['AFW AUTO'] });
   whole('hot zero power', S.hzp, { g: ['ECCS AUTO', 'AFW AUTO', 'CHG AUTO', 'LTDN OPEN', 'SPRAY AUTO', 'HTR AUTO', 'ADV AUTO', 'RCP ON', 'DUMP AUTO'], w: ['RHR ISOLATE', 'FEED OFF', 'TRIP', 'MED'] });
-  whole('cooling down, Mode 4', S.mode4, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO', 'HTR MANUAL'], w: ['AFW STOP', 'FEED OFF', 'TRIP', 'MED'], y: ['RCP OFF', 'LTDN SHUT', 'SPRAY OFF', 'DUMP CLOSE'] });
+  whole('cooling down, Mode 4', S.mode4, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO', 'HTR MANUAL'], w: ['AFW STOP', 'FEED OFF', 'TRIP', 'MED', 'DUMP CLOSE'], y: ['RCP OFF', 'LTDN SHUT', 'SPRAY OFF'] });
   whole('cold, Mode 5', S.cold, { g: ['ECCS AUTO', 'RHR ALIGN', 'CHG AUTO', 'ADV AUTO', 'HTR MANUAL'], w: ['AFW STOP', 'RCP OFF', 'LTDN SHUT', 'FEED OFF', 'SPRAY OFF', 'DUMP CLOSE', 'TRIP', 'MED'] });
   whole('every MANUAL at full power is yellow, and so is ECCS START with nothing calling for it', S.manual,
     { g: ['RCP ON', 'LTDN OPEN', 'LATCH', 'AFW AUTO'], w: ['RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS START', 'CHG MANUAL', 'FEED MAN', 'SPRAY MANUAL', 'HTR MANUAL', 'DUMP MAN', 'ADV MAN'] });
@@ -147,7 +147,7 @@ function suite() {
     { g: ['RCP ON', 'LATCH', 'AFW AUTO'], w: ['RHR ISOLATE', 'BORON STOP', 'MED'], y: ['ECCS STOP', 'CHG OFF', 'LTDN SHUT', 'FEED MAN', 'SPRAY OFF', 'HTR OFF', 'DUMP CLOSE', 'ADV CLOSE'] });
   is('main feed stopped at power', S.feedOff, 'FEED OFF', 'r'); is('main feed stopped after the trip', S.rcpOffHot, 'FEED OFF', 'w');
   is('the turbine being unloaded', S.unload, 'UNLOAD', 'w');
-  ['RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'ADV CLOSE', 'HTR OFF'].forEach(function (n) { is('Mode 4, set by hand', S.mode4off, n, 'y'); });
+  ['RHR ISOLATE', 'ECCS STOP', 'CHG OFF', 'HTR OFF'].forEach(function (n) { is('Mode 4, set by hand', S.mode4off, n, 'y'); }); is('Mode 4, set by hand', S.mode4off, 'ADV CLOSE', 'w');
   is('cold, set by hand', S.coldOff, 'RHR ISOLATE', 'r'); ['ECCS STOP', 'CHG OFF', 'ADV CLOSE', 'HTR OFF'].forEach(function (n) { is('cold, set by hand', S.coldOff, n, 'w'); });
   is('RHR left aligned into Mode 3, ' + (S.rhrHot.instruments.primary_pressure * PSI - 14.7).toFixed(0) + ' psig', S.rhrHot, 'RHR ALIGN', 'r');
   (function () {   // the rod speed keys are a plain highlight, whichever is picked
@@ -180,6 +180,15 @@ function suite() {
   is('Three Mile Island, hot and saturated', S.tmiRcp, 'RCP OFF', 'r');
   /* 3. ONE CONDITION AT A TIME: a kept snapshot with the named reading changed */
   var B = edit(S.off, at350()), A = function (id) { return function (o) { o.alarms = [{ id: id, state: 'unacked' }]; }; };
+  /* a dump that is shut (2026-12-26): white in a heatup, yellow wherever the plant needs it. The shut dumps of a hot plant are in the whole boards above */
+  var SH = edit(B, { rps_scrammed: true, steam_dump_valve: 0, adv_valve: 0 }, { steam_dump_setpoint: 1020 / PSI });
+  [['DUMP CLOSE', 'steam_dump_valve'], ['ADV CLOSE', 'adv_valve']].forEach(function (r) { var v = {}; v[r[1]] = 40;
+    is('heating up at 400 F, shut', SH, r[0], 'w'); is('...at normal temperature', edit(SH, { tavg: F(547), steam_pressure: 1018 / PSI }), r[0], 'y');
+    is('...with the valve still open', edit(SH, v), r[0], 'y'); is('...cold, with the valve still open', edit(SH, Object.assign({ tavg: F(150) }, v)), r[0], 'y');
+    is('...the reactor making power', edit(SH, { rps_scrammed: false, power_range: 3 }), r[0], 'y'); is('...3 % on the way down from a trip', edit(SH, { power_range: 3 }), r[0], 'w');
+    is('...steam near the safety valves', edit(SH, { steam_pressure: 1070 / PSI }, { steam_dump_setpoint: 1100 / PSI, adv_setpoint: 1100 / PSI }), r[0], 'y'); });
+  is('cooling down with the dump set to 120 psi, shut at 400 F', edit(SH, null, { steam_dump_setpoint: 120 / PSI }), 'DUMP CLOSE', 'y'); is('...and the other dump, which holds 1040 psi', edit(SH, null, { steam_dump_setpoint: 120 / PSI }), 'ADV CLOSE', 'w');
+  is('steam above what the atmospheric dump holds', edit(SH, null, { adv_setpoint: 500 / PSI }), 'ADV CLOSE', 'y');
   is('nothing calls for injection', B, 'ECCS STOP', 'y');
   is('its latch alone', edit(B, null, { si_actuated: true }), 'ECCS STOP', 'r');
   is('low pressure alone', edit(B, { primary_pressure: 1700 / PSI }), 'ECCS STOP', 'r');
@@ -221,7 +230,9 @@ function suite() {
   [['tavg', F(350), F(345), hotRcp, 'RCP OFF', 'r', 'y'], ['tavg', F(200), F(205), hotRcp, 'RCP OFF', 'w', 'y'], ['power_range', 5, 3, fo, 'FEED OFF', 'r', 'w'],
    ['primary_pressure', 1715 / PSI, 1765 / PSI, O, 'ECCS STOP', 'r', 'y'], ['steam_pressure', 327.7 / PSI, 347.7 / PSI, O, 'ECCS STOP', 'r', 'y'],
    ['tavg', F(350), F(345), edit(O, null, { afw_auto: false }), 'AFW STOP', 'r', 'w'], ['pzr_level_dev', -20, -16, O, 'CHG OFF', 'r', 'y'], ['pzr_level', 17, 21, O, 'CHG OFF', 'r', 'y'],
-   ['primary_pressure', 449.7 / PSI, 439.7 / PSI, rhr, 'RHR ALIGN', 'r', 'g']].forEach(function (r) {
+   ['primary_pressure', 449.7 / PSI, 439.7 / PSI, rhr, 'RHR ALIGN', 'r', 'g'],
+   ['tavg', 278.0, 280.8, SH, 'DUMP CLOSE', 'w', 'y'], ['steam_pressure', 7.33, 7.19, edit(SH, null, { steam_dump_setpoint: 1200 / PSI }), 'DUMP CLOSE', 'y', 'w'],
+   ['steam_pressure', 500 / PSI + 0.07, 500 / PSI, edit(SH, null, { steam_dump_setpoint: 500 / PSI }), 'DUMP CLOSE', 'y', 'w']].forEach(function (r) {
     var c = [r[1], (r[1] + r[2]) / 2, r[2]].map(function (x) { return course(made(function () { return parked(r[3], r[0], x); }), r[4]); });
     ck(r[4] + ' with ' + r[0] + ' parked on its threshold, noise and all: one change at most', c.every(function (x) { return x.split('>').length <= 2; }), c.join('  '));
     var past = {}, back = {}, d = r[1] - r[2]; past[r[0]] = r[1] + d; back[r[0]] = r[2] - d;
@@ -255,7 +266,7 @@ mut('dump: yellow after every trip (as it was)', 'c.steam_dump_off_normal === tr
 mut('dump: the mode is not read', 'f.c9Lost || f.dumpOff', 'f.c9Lost'); mut('dump: the condenser is not read', 'f.c9Lost || f.dumpOff', 'f.dumpOff');
 mut('dump: no hold on the condenser', 'var FIT_C9_HOLD_S = 20;', 'var FIT_C9_HOLD_S = 0;'); mut('dump: no hold on the mode', 'now - o.offSince >= FIT_HOLD_S', 'true');
 mut('RHR: pressure is not read', 'c.hot && c.aboveRhr', 'c.hot'); mut('RHR: temperature is not read', 'c.hot && c.aboveRhr', 'c.aboveRhr');
-mut('feed: the trip is not read', 'i.rps_scrammed !== true && band', 'band');
+mut('feed: the trip is not read', "i.rps_scrammed !== true && band('atPower'", "band('atPower'");
 ["alarmIn(s, 'pzr_level_low') || ", "alarmIn(s, 'pzr_level_cutoff') || ", "o.lvlDev || ", "o.lvlLow || "].forEach(function (x) { mut('level: without ' + x, x, ''); });
 mut('level: without the low-low alarm', " || alarmIn(s, 'pzr_level_lolo');", ';');
 [["i.tavg, FIT_F(350), FIT_F(345)", "i.tavg, FIT_F(350), FIT_F(349.9)"], ["i.tavg, FIT_F(200), FIT_F(205)", "i.tavg, FIT_F(200), FIT_F(200.1)"], ['i.power_range, 5, 3', 'i.power_range, 5, 4.99'],
@@ -263,6 +274,10 @@ mut('level: without the low-low alarm', " || alarmIn(s, 'pzr_level_lolo');", ';'
  ['i.pzr_level_dev, -20, -16', 'i.pzr_level_dev, -20, -19.99'], ['i.pzr_level, 17, 21', 'i.pzr_level, 17, 17.01'], ['(rp + 10) / psi, rp / psi', '(rp + 10) / psi, (rp + 9.9) / psi']]
   .forEach(function (r) { mut('deadband closed: ' + r[0], r[0], r[1]); });
 mut('the alarm alone, no deadband of its own (the shipped-first form)', 'o.pzrLow = o.lvlDev || o.lvlLow || ', 'o.pzrLow = ');
+mut('dump shut: the valve is not read', "c[id + 'Open'] ? 'y' : ", ''); mut('dump shut: the temperature is not read', 'c.belowTemp && ', ''); mut('dump shut: power is not read', ' && !c.making', '');
+mut('dump shut: the safety valves are not thought of', ' && !c.sgNear', ''); mut('dump shut: its own setting is not read', " && !c[id + 'Wants']", ''); mut('dump shut: a trip is taken for power', "o.making = i.rps_scrammed !== true && ", 'o.making = ');
+mut('dump shut: the wrong setting', 'i.steam_pressure - c.adv_setpoint', 'i.steam_pressure - c.steam_dump_setpoint');
+mut('deadband closed: normal temperature', 'nt, nt + 2.8', 'nt, nt + 0.01'); mut('deadband closed: near the safety valves', 'hi, hi - 0.14', 'hi, hi - 0.001'); mut('deadband closed: the dump setting', 'c.steam_dump_setpoint, 0.07, 0)', 'c.steam_dump_setpoint, 0.001, 0)');
 quiet = true; var blind = 0, t1 = Date.now();
 console.log('\ninjections (' + MUTS.length + '):');
 MUTS.forEach(function (m) {

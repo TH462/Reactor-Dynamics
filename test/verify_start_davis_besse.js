@@ -5,6 +5,7 @@
  * Reset puts the button back. Modelled on verify_start_tmi2.js; the plant side is run_start_davis_besse.js's.
  * SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_davis_besse.js */
 'use strict';
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, INJ = process.env.INJECT || '', pass = 0, fail = 0;
@@ -24,15 +25,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.waitForTimeout(700);
     var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).join(); });
     ck(T + 'the chart starts on pressure, subcooling, pressurizer level and inventory', ln === 'pressure,subcool,pzr_level,inventory', ln);
-    var fit = function () { return p.evaluate(function () {
-      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
-      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
-        var e = document.querySelector(q), r = e.getBoundingClientRect();
-        if (l.bottom > r.bottom + 0.5 || l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
-      });
-      if (l.bottom > innerHeight) bad.push('window');
-      return { ok: !bad.length && l.height > 200, note: Math.round(l.height) + ' px ' + bad.join(' ') };
-    }); };
+    var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
     ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
@@ -60,7 +53,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     await p.evaluate(function (inj) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
       if (inj === 'no_auto') RD.FREE_PLAY_STARTS.davis_besse.events.forEach(function (e) { e.commands.forEach(function (c) { delete c.cause; }); });
       var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + 120) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, INJ);
-    await p.waitForTimeout(800);
+    await TABS.settled(p); await p.waitForTimeout(800);
     f = await fit(); ck(T + 'the list still fits with the incident running', f.ok, f.note);
     var on = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-done'); }).map(function (r) { return r.getAttribute('data-sl-row'); }).join(); });
     ck(T + 'at 2 minutes the feed, MSIV and relief valve rows are checked, and no other', on === '0,1,2', on);
@@ -76,8 +69,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'the relief valve lamp still reads CLOSED with the valve open', await p.evaluate(function () { var q = RD.__dev.service().assembleSnapshot(); return q.true_state.porv_open === true && q.instruments.porv_indicator === 'closed'; }));
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.davis_besse.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
-        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
-      return out.join(); });
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
+      return out; });
+    dead = (await TABS.dark(p, dead)).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
     /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
@@ -92,7 +86,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       if (a.cmd) s.handleCommand(a.cmd); var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + a.sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, { sec: sec, cmd: cmd || null }); };
     var lateNow = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-late'); }).map(function (r) {
       var td = r.querySelector('td'); return r.getAttribute('data-sl-row') + ':' + getComputedStyle(td).color + ':' + getComputedStyle(r.querySelector('.sl-time'), '::after').content; }).join(); }); };
-    await ride(450); await p.waitForTimeout(800);
+    await ride(450); await TABS.settled(p); await p.waitForTimeout(800);
     var ln5 = await lateNow();
     ck(T + 'at 7 min 30 s with STOP not pressed, only the STOP row is late: amber, with a "!"', ln5 === '5:rgb(217, 164, 65):"!"', ln5);
     /* the owner's own example: at the STOP row the ECCS card is lit, not INVENTORY under it, and nothing else */
@@ -101,7 +95,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'with no pointer, the STOP row lights the ECCS card and only that (owner 2026-12-23)', own === 'imrzpfd4qox', own);
     f = await fit(); ck(T + 'the list still fits with a late row', f.ok, f.note);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_late.png') });
-    await ride(455, { action: 'set_hpi', active: false }); await p.waitForTimeout(800);
+    await ride(455, { action: 'set_hpi', active: false }); await TABS.settled(p); await p.waitForTimeout(800);
     var ln6 = await lateNow(), d5 = await p.evaluate(function () { return document.querySelector('[data-sl-row="5"]').classList.contains('sl-done'); });
     ck(T + 'pressing STOP checks the row and clears the amber', ln6 === '' && d5, ln6 + ' done ' + d5);
     await p.click('#tabbar [data-tab="failures"]'); await p.waitForTimeout(300);

@@ -1,3 +1,5 @@
+/* THE DEFAULT BOARD, 2026-12-26: play-test findings on that board's captions, cards and valve buttons (the buttons beside the valves, the PRT box, the SG caption, the tile strip).
+ * On the new board the texts and machines are measured by verify_card_drawing_ui.js, the panel by verify_card_board_ui.js, the vessel's drawn level by verify_board_check.js. */
 /* verify_board_playtest.js — three board items from the owner's playtest of 2026-12-22, read off the rendered page.
  *
  *   4. "The bubbles in the PZR are on top of the level indication obscuring it."

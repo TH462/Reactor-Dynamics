@@ -86,6 +86,7 @@ async function closeMenu(page) {
 async function startFromMenu(page, id) {
   await openWalkthroughList(page);
   var sel = '#missionOverlay [data-wtstart="' + id + '"]';
+  await page.click('#missionOverlay [data-wtopen="' + id + '"]', { timeout: 4000 });
   await page.click(sel, { timeout: 4000 });
   /* every Start asks twice once the plant has run (#816) — the second press confirms */
   var armed = await page.evaluate(function (s) {
@@ -373,9 +374,8 @@ function readMenu(page) {
      * "move it slightly away" means in pixels. Measured on this tree at 12 px; banded at >= 10 so
      * a spacing tweak does not red it but reverting to the old 6 px does. */
     /* RE-AIMED 2026-12-24 (OWNER RULING, the short form): the heat-up's steps keep the background behind More. The same three claims on
-     * that block: it is labelled, it is a box, and it is as the ruling has it on arrival (shut; one press draws it in full). */
-    var shut = await page.evaluate(function () { var b = document.querySelector('#cklLog .ckl-why [data-ckl-whyfold]'); return !!b && b.getAttribute('aria-expanded') === 'false' && !document.querySelector('#cklLog .ckl-why-body'); });
-    await page.click('#cklLog .ckl-why [data-ckl-whyfold]').catch(function () {}); await page.waitForTimeout(400);
+     * that block: it is labelled, it is a box, and it is as the ruling has it on arrival (open since 2026-12-26). */
+    var onArr = await page.evaluate(function () { var b = document.querySelector('#cklLog .ckl-why [data-ckl-whyfold]'); return !!b && b.getAttribute('aria-expanded') === 'true' && !!document.querySelector('#cklLog .ckl-why-body'); });
     var whyLbl = await page.evaluate(function () {
       var log = document.getElementById('cklLog');
       var w = log && log.querySelector('.ckl-why');
@@ -405,8 +405,8 @@ function readMenu(page) {
        * ALWAYS OPEN, NEVER A FOLD *(OWNER RULING, 2026-10-02, #819: "B" = "revert to Background always
      * open", reversing #818 package C's closed-on-arrival <details>)*. The box must be drawn at more
      * than one line tall with no <details> around or inside it. Inverted from #818's fold check. */
-    ck('...and it is SHUT on arrival, and one press draws it in full (the short form, owner ruling 2026-12-24)',
-       shut && !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 80,
+    ck('...and it is OPEN on arrival, its text drawn in full (the short form, owner ruling 2026-12-26)',
+       onArr && !!whyLbl.fold && whyLbl.fold.tag !== 'DETAILS' && !whyLbl.fold.hasDetails && whyLbl.fold.h >= 80,
        JSON.stringify(whyLbl.fold));
 
     /* ---- 5. EVERY PIXEL OF A NUMBER TILE TYPES INTO ITS BOX (#615) --------------------- */
@@ -425,34 +425,23 @@ function readMenu(page) {
     await page.waitForTimeout(1300);
     await startFreePlay(page);
     await page.waitForTimeout(2400);
-    var band = await page.evaluate(function () {
-      /* RE-DERIVED 2026-12-22 (the control cards): the tile's corner is the box's corner now and its range line hangs above
-       * it as the tile's own child, so the band outside the frame IS that line. Same fault, same press. INJECTION: the tile's
-       * own pointerdown handler (pwr_board.js buildNumber) returned early -> red, keystrokes lost. */
-      var hit = null;
-      [].forEach.call(document.querySelectorAll('.bd-num-hint, .bd-num-cap'), function (h) {
-        var tile = h.closest('.bd-tile'), i = tile && tile.querySelector('input'), r = h.getBoundingClientRect();
-        if (hit || !i || i.disabled || i.readOnly || r.width < 4 || getComputedStyle(h).visibility === 'hidden') return;
-        var x = r.left + r.width / 2, y = r.top + r.height / 2, f = tile.querySelector('.bd-num-frame').getBoundingClientRect();
-        if (y < f.top && h.contains(document.elementFromPoint(x, y))) hit = { x: x, y: y, px: Math.round(f.top - r.top) };
-      });
-      return hit;
+    /* RE-DERIVED 2026-12-26 (the new board): a tile there is its frame, and what is left outside the input is the frame's own rim and the unit beside the number.
+     * Load, the box a player works most: a press 2 px inside each corner, in the middle and on the unit, its step buttons aside.
+     * INJECTION, run 2026-12-26: the frame's pointerdown handler (pwr_board.js buildNumber) without its focus -> red, the press on the unit is lost. */
+    var spots = await page.evaluate(function () {
+      var t = document.querySelector('[data-item="imro8rmka2y"]'), r = t.getBoundingClientRect(), i = t.querySelector('input'), L = [[2, 2], [r.width - 2, 2], [2, r.height - 2], [r.width - 2, r.height - 2], [r.width / 2, r.height / 2]].map(function (q) { return [r.left + q[0], r.top + q[1]]; });
+      [].forEach.call(t.querySelectorAll('.bd-num-unit, [class*=unit]'), function (u) { var q = u.getBoundingClientRect(); if (q.width) L.push([q.left + q.width / 2, q.top + q.height / 2]); });
+      return L.filter(function (q) { var e = document.elementFromPoint(q[0], q[1]); return e && t.contains(e) && !e.closest('button'); }).map(function (q) { return { x: q[0], y: q[1], out: document.elementFromPoint(q[0], q[1]) !== i }; });
     });
-    if (!band) {
-      ck('a number tile has a band outside its frame (the fixture is not vacuous)', false,
-         'no tile has one — the geometry changed; re-derive this check');
-    } else {
-      await page.mouse.click(band.x, band.y);
-      await page.keyboard.type('2235');
-      var landed = await page.evaluate(function () {
-        var a = document.activeElement;
-        return { tag: a ? a.tagName : null, val: (a && a.value !== undefined) ? a.value : null };
-      });
-      ck('clicking a number tile OUTSIDE its frame still types into the box (#615)',
-         landed.tag === 'INPUT' && /2235/.test(String(landed.val || '')),
-         band.px + ' px band; focus landed on ' + landed.tag +
-         (landed.tag === 'INPUT' ? ' value ' + landed.val : ' — keystrokes lost to the global shortcuts'));
+    var lost = [];
+    for (var sp of spots) {
+      await page.evaluate(function () { if (document.activeElement) document.activeElement.blur(); });
+      await page.mouse.click(sp.x, sp.y); await page.keyboard.type('75');
+      var got = await page.evaluate(function () { var a = document.activeElement; return a && a.tagName === 'INPUT' ? a.value : a && a.tagName; });
+      if (!/75/.test(got)) lost.push([Math.round(sp.x), Math.round(sp.y), got]); await page.keyboard.press('Escape');
     }
+    ck('a number tile has places outside its input (the fixture is not vacuous)', spots.some(function (q) { return q.out; }), JSON.stringify(spots));
+    ck('a press anywhere on the Load box, its step buttons aside, types into it (#615)', spots.length >= 3 && !lost.length, spots.length + ' places; lost ' + JSON.stringify(lost));
 
     /* ---- 6. THE REWIND BUTTON FOLLOWS THE RING, ON THE BOARD (#660 items 17-18) -------- */
     /* `rewind_ready` is computed in M5 and gated in Node by run_checklist — but whether the
@@ -555,7 +544,7 @@ function readMenu(page) {
     var back = await page.evaluate(function () {
       function vis(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
       var ov = document.getElementById('missionOverlay');
-      var btns = [].filter.call(document.querySelectorAll('#missionOverlay [data-wtstart]'), vis);
+      var btns = [].filter.call(document.querySelectorAll('#missionOverlay [data-wtopen]'), vis);
       var c = RD.__dev.service().instructor.getSnapshotBlock().checklist;
       return { menu: !!ov && !ov.hidden, starts: btns.length, loaded: !!c };
     });
@@ -887,7 +876,7 @@ function readMenu(page) {
       var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1280, height: 620 });
       await page.waitForTimeout(1200);
       await page.click('[data-mmode="walkthroughs"]'); await page.waitForTimeout(400);
-      await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
+      await page.click('[data-wtopen="pwr_raise_power"]'); await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
       await page.evaluate(function () { RD.__dev.service().attentionStops = false; });
       await page.waitForSelector('.ckl-step.ckl-active', { timeout: 20000 });
       var push = function (n, k) { return page.evaluate(function (a) {
@@ -897,7 +886,7 @@ function readMenu(page) {
         svc._broadcast(svc._assembleWithInstructor()); }, { n: n, k: k }); };
       var where = function () { return page.evaluate(function () {
         var log = document.querySelector('#cklRun .ckl-log'), a = log.querySelector('.ckl-active'), ack = a.querySelector('.ckl-ack-row').getBoundingClientRect();
-        var live = [].filter.call(a.querySelectorAll('.ckl-crit'), function (r) { return !r.classList.contains('ckl-crit-met') && !r.classList.contains('ckl-crit-wait'); })[0];
+        var live = a.querySelector('.ckl-rule-now, .ckl-do-now') || [].filter.call(a.querySelectorAll('.ckl-crit'), function (r) { return !r.classList.contains('ckl-crit-met') && !r.classList.contains('ckl-crit-wait'); })[0];   /* a short step: the action in work, or the rule that is due */
         var g = log.getBoundingClientRect(), r = live && live.getBoundingClientRect(), tl = live && live.nextElementSibling;
         var end = tl && tl.classList.contains('ckl-crit-tail') ? tl.getBoundingClientRect().bottom : r ? r.bottom : 0;
         return { st: Math.round(log.scrollTop), top: Math.round(r.top - g.top), bot: Math.round(r.bottom - Math.min(g.bottom, ack.top)), tail: Math.round(end - Math.min(g.bottom, ack.top)), x: g.left + g.width / 2, y: g.top + g.height / 2 };
@@ -905,6 +894,8 @@ function readMenu(page) {
       /* the ticks here are put in by hand on a plant at 10 MW: a check that must be true now would rightly take OUTPUT 15 MW off again */
       await page.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].accs.forEach(function (e) { e.now = false; }); });
       var K = await page.evaluate(function () { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4].accs.findIndex(function (e) { return e.p === 'tavg_tref_dev_c' && e.hold_s; }); });
+      /* one long action for each check: the shipped step has two short ones since the checks went into them (2026-12-26), and the one in work never left the window, so nothing here proved anything */
+      await page.evaluate(function () { var st = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[4]; st.do = st.accs.map(function (e, i) { return { t: 'Wait for check ' + (i + 1) + '. ' + 'These words only make the action long enough to fill the window. '.repeat(3).trim(), hl: [], rows: [i] }; }); });
       var on = function (w) { return w.top >= -1 && w.bot <= 1; };
       await page.mouse.move(5, 5);
       await push(5, K - 1); await page.waitForTimeout(500);
@@ -957,7 +948,8 @@ function readMenu(page) {
       await page.mouse.move(5, 5); await page.setViewportSize({ width: 1280, height: 620 }); await push(5, 0); await page.waitForTimeout(500);
       r0 = await where();
       await page.mouse.move(r0.x, r0.y); await page.mouse.wheel(0, 3000); await page.waitForTimeout(500);
-      var b0 = await where(); await page.mouse.wheel(0, b0.bot + 4); await page.waitForTimeout(500); var b1 = await where();
+      var b0 = await where();   /* the background is under Continue since 2026-12-26: from its end back to the top, then down until the live row stands just over Continue */
+      await page.mouse.wheel(0, -3000); await page.waitForTimeout(400); var bt = await where(); await page.mouse.wheel(0, Math.max(0, bt.bot) + 2); await page.waitForTimeout(500); var b1 = await where();
       await push(5, K); await page.waitForTimeout(300); var b2 = await where();
       for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(5, K); }
       var b3 = await where();
@@ -1263,7 +1255,7 @@ function readMenu(page) {
                  steps: [{ text: 'Pull to the mark.', control: '(observe)', accs_ordered: true,
                            accs: [{ p: 'control_bank_steps', op: 'stopped', v: 60, latch: true, reach_1m: 3.9,
                                     ask: 'Pull to 3 short of the predicted position.',
-                                    ask_1m: 'Pull until CONTROL ROD POSITION reads {stop}, 3 steps short of the predicted {pred}.',
+                                    ask_1m: 'Pull until Control rods read {stop}, 3 steps short of the predicted {pred}.',
                                     label: 'Rods 3 short' },
                                   { p: 'power_pct', op: '<', v: -1, ask: 'Never.', label: 'never' }] }] });
       });
@@ -1303,7 +1295,7 @@ function readMenu(page) {
          !!withP.acc && withP.acc.pred_1m === withP.bank + 10 && !withP.acc.met,
          'pred ' + (withP.acc && withP.acc.pred_1m) + ' bank ' + withP.bank);
       ck('#10a: with a prediction the ask names the stop as a number (prediction minus 3) and the prediction',
-         withP.text.indexOf('reads ' + (withP.bank + 7) + ', 3 steps short of the predicted ' + (withP.bank + 10)) !== -1,
+         withP.text.indexOf('read ' + (withP.bank + 7) + ', 3 steps short of the predicted ' + (withP.bank + 10)) !== -1,
          JSON.stringify(withP.text.slice(0, 140)));
       ck('#10a: ...and draws no "Holding still" count before any rod has moved',
          withP.prog === false && withP.text.indexOf('Holding still') === -1, 'prog ' + withP.prog);
@@ -1327,7 +1319,7 @@ function readMenu(page) {
         var row = ((st[10] || {}).accs || [])[1] || {}, act = ((st[10] || {}).do || []).filter(function (d) { return d.t_1m && d.rows.indexOf(1) >= 0; })[0] || {};
         return { show: row.show_1m === true, op: row.op, reach: row.reach_1m, below: row.below_1m, n: (String(act.t_1m || '').match(/\{pred\}/g) || []).length };
       });
-      ck('#11b: the shipped row is display-only show_1m on its own STARTUP RATE band, its action (t_1m) names {pred}',
+      ck('#11b: the shipped row is display-only show_1m on its own Startup rate band, its action (t_1m) names {pred}',
          real.show && real.op === '~' && real.reach == null && real.below == null && real.n >= 1, JSON.stringify(real));
       await page.evaluate(function () {
         var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_show_probe'; });
@@ -1493,7 +1485,7 @@ function readMenu(page) {
         await page.waitForTimeout(1500);
         await page.evaluate(function (a) { var svc = RD.__dev.service(); svc.attentionStops = false;
           if (a.sp === 'slow') svc.instructor._lookNow = function () {};   /* the water leaves its range on some machines, and the clock then comes down for that (run_rod_hold grades it); this ride is about the button alone */
-          a.pre.forEach(function (c) { var by = /^BORON CHEM minus (\d+)$/.exec(c.value); if (by) c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - by[1];   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); if (a.sp) svc.handleCommand({ action: 'rod_speed', speed: a.sp }); }, { pre: pre, sp: sp });
+          a.pre.forEach(function (c) { var by = /^The Boron reading minus (\d+)$/.exec(c.value); if (by) c.value = Math.round(svc.instructor._grade(svc.instructor._lastSnapshot, { p: 'boron_ppm', op: '>', v: 0 }).value) - by[1];   /* over 50 off is a wrong number: 1x */ svc.handleCommand(c); }); svc.handleCommand({ action: 'set_speed', value: 10 }); if (a.sp) svc.handleCommand({ action: 'rod_speed', speed: a.sp }); }, { pre: pre, sp: sp });
         await page.waitForTimeout(9000);
         await page.evaluate(function (a) { var svc = RD.__dev.service();
           svc.handleCommand({ action: 'start_checklist', procedure_id: a.leg });
@@ -1512,9 +1504,9 @@ function readMenu(page) {
         }
         return out;
       }
-      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 28' }], 60, -2, 'slow');   /* 28 ppm outlasts the two moves; less finishes the step */
+      var rHold = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'The Boron reading minus 28' }], 60, -2, 'slow');   /* 28 ppm outlasts the two moves; less finishes the step */
       ck('hold-power 2 with SLOW lit: the clock stays at 60x while the rods move (owner, 2026-12-25)', rHold.join() === '60,60,60,60,60', rHold.join());
-      var rMed = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'BORON CHEM minus 45' }], 60, -10, 'normal');
+      var rMed = await rodsThenBack('pwr_hold_power', 1, null, [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 'The Boron reading minus 45' }], 60, -10, 'normal');
       ck('...and with MED lit it comes down to 10x when they move', rMed[1] === 10 && rMed[3] === 10, rMed.join());
       var rUp = await rodsThenBack('pwr_startup', 7, 'hot_zero_power', [], 10, 10);
       ck('#932: startup 8, a player who pressed 10x gets 10x back after each rod move', rUp.join() === '10,5,10,5,10', rUp.join());

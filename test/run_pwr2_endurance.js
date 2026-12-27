@@ -210,7 +210,7 @@ head('THE ICs, 30 sim-min each (Mode 4: 90 min — past its #510 failure horizon
    * rate lever — this split overshoots the 100 degF/hr administrative limit (worst 1-min −159, measured at the same duty),
    * which is the checklist's business, not this physics check's. */
   var eng = EN.createEngine({ initial_state: 'hot_shutdown' });
-  eng.rh.hx_fraction = 0.20;   /* 0.15 until #864 re-sized the exchanger to 0.737x: the same duty. At 0.15 only the time cap failed (Mode 5 at 45.5 min against 45) */
+  eng.rh.hx_fraction = 0.22;   /* 0.20 until #863 gave this preset 215 kW of decay heat: 0.02 more carries it, the same net cooling. */   /* 0.15 until #864 re-sized the exchanger to 0.737x: the same duty. At 0.15 only the time cap failed (Mode 5 at 45.5 min against 45) */
   var ts = null, m5at = null, t = 0;
   for (var i = 0; i < 135000 && m5at === null; i++) {           /* up to 45 plant-min */
     ts = EN.step(eng, DT); t += DT;
@@ -597,6 +597,9 @@ head('LONG CASUALTIES  [green today — the window is the point]');
  * 2026-12-14-develop-b). Cost ~60 s engine-direct. */
 head('THE HANDS-OFF WALKS (#884)  [the drift is the plant; the twin removes its cause]');
 
+/* The plant with its decay heat and its RHR exchanger both taken away: what these presets were until #863, and still the
+ * plant on which one small heat flow can be seen by itself (the loop's temperature moves by nothing else). */
+function noDecay(eng) { eng.rx.kin.H = eng.rx.kin.H.map(function () { return 0; }); eng.rh.hx_fraction = 0; return eng; }
 function pzrRide(eng, secs) {
   var ts = EN.step(eng, DT), P0 = ts.pressure_mpa, T0 = ts.tavg_c;
   for (var t = 0; t < secs; t += DT) ts = EN.step(eng, DT);
@@ -608,7 +611,7 @@ function pzrRide(eng, secs) {
   var AM = globalThis.RD.pwr2.pressurizer.AMBIENT, UA0 = AM.UA_kW_per_K;
   var noLoss = function () {
     AM.UA_kW_per_K = 0;
-    var e = EN.createEngine({ initial_state: 'cold_shutdown' });
+    var e = noDecay(EN.createEngine({ initial_state: 'cold_shutdown' }));
     e.pzDrivers.heaters_manual = 0;
     return e;
   };
@@ -645,18 +648,48 @@ function pzrRide(eng, secs) {
      Math.abs(noMix.dP_psi) < 0.5, noMix.dP_psi.toFixed(3) + ' psi in 1 h');
 })();
 
-(function () {  /* B. Mode 4: the clean-core preset cools on the charging stream's parasitic */
+(function () {  /* B. Mode 4 without its decay heat and exchanger cools on the charging stream's parasitic */
   var CVm = globalThis.RD.pwr2.cvcs.CVCS, eff = CVm.regen_effectiveness;
-  var ship = pzrRide(EN.createEngine({ initial_state: 'hot_shutdown' }), 3600);
+  var ship = pzrRide(noDecay(EN.createEngine({ initial_state: 'hot_shutdown' })), 3600);
   CVm.regen_effectiveness = 1.0;
   var twin;
-  try { twin = pzrRide(EN.createEngine({ initial_state: 'hot_shutdown' }), 3600); }
+  try { twin = pzrRide(noDecay(EN.createEngine({ initial_state: 'hot_shutdown' })), 3600); }
   finally { CVm.regen_effectiveness = eff; }
   ck('mode4-cools-on-cvcs-parasitic',
-     'hot_shutdown (no decay heat, declared): Tavg falls 0.4-1.5 degF in 1 h, and a perfect ' +
+     'hot_shutdown with its decay heat and RHR cooling taken away: Tavg falls 0.4-1.5 degF in 1 h, and a perfect ' +
      'regenerative HX takes at least 80 % of that away — the walk is the cold charging stream',
      ship.dT_F < -0.4 && ship.dT_F > -1.5 && Math.abs(twin.dT_F) < 0.2 * Math.abs(ship.dT_F),
-     ship.dT_F.toFixed(2) + ' degF/hr shipped, ' + twin.dT_F.toFixed(2) + ' with regen 1.0');
+     ship.dT_F.toFixed(2) + ' degF/hr, ' + twin.dT_F.toFixed(2) + ' with regen 1.0');
+})();
+
+(function () {  /* B2. #863 *(OWNER, 2026-12-26: "863: yes, cold starts should probably have some decay heat.")* */
+  var K = globalThis.RD.pwr2.kinetics;
+  /* the reference is the plant's own step, not the closed form the presets are built with */
+  var kin = K.createKinetics({ P: 1 }), sum = K.decaySum, m = function (x) { return 1 - x + x * x / 2; };
+  kin.P = 0;
+  var lI = K.XENON.lambda_I * 10, lX = K.XENON.lambda_X * 10;   /* second order in the 10 s step: first order drifts 3 % in ninety days */
+  for (var t = 0; t < 90 * 86400; t += 10) {
+    kin.X = kin.X * m(lX) + kin.I * lI * (1 - (lI + lX) / 2); kin.I *= m(lI);
+    for (var j = 0; j < kin.H.length; j++) kin.H[j] *= m(K.DECAY.lambda[j] * 10);
+  }
+  var ids = ['hot_zero_power', 'hot_shutdown', 'cold_shutdown'];
+  var got = ids.map(function (id) { return EN.createEngine({ initial_state: id }).rx.kin; });
+  ck('shutdown-presets-carry-decay-heat',
+     'the three shutdown starts carry the decay heat, iodine and xenon of ONE history, full power until ninety days ago: within 1 % of that history stepped out; none colder is hotter',
+     got.every(function (k, i) { return Math.abs(sum(k.H) / sum(kin.H) - 1) < 0.01 && Math.abs(k.X / kin.X - 1) < 0.01 && Math.abs(k.I / kin.I - 1) < 0.01 &&
+                                        (i === 0 || sum(k.H) <= sum(got[i - 1].H)); }),
+     got.map(function (k, i) { return ids[i] + ' ' + (sum(k.H) * 100).toFixed(4) + ' %'; }).join(', ') + '; stepped ' + (sum(kin.H) * 100).toFixed(4) + ' %');
+  var ppm = got[0].X / got[0].X_eq_full * K.OPEN.xenon_worth.value / K.BORON.worth_per_ppm;
+  ck('shutdown-presets-xenon-under-1-ppm', '...and that history leaves less xenon than 1 ppm of boron is worth, so the startup boron and rod numbers do not move',
+     ppm < 1, ppm.toFixed(2) + ' ppm');
+  ['hot_shutdown', 'cold_shutdown'].forEach(function (id) {
+    var a = pzrRide(EN.createEngine({ initial_state: id }), 3600);
+    ck(id + '-rhr-carries-the-decay-heat', id + ', nothing touched: RHR carries the decay heat, Tavg within 2 degF over 1 h (SS-7)',
+       Math.abs(a.dT_F) < 2, a.dT_F.toFixed(2) + ' degF');
+    var e = EN.createEngine({ initial_state: id }); e.rh.valve_open = false;
+    var off = pzrRide(e, 3600);
+    ck(id + '-heats-with-rhr-shut', '...and with the RHR valve shut it heats up more than 3 degF in that hour', off.dT_F > 3, off.dT_F.toFixed(2) + ' degF');
+  });
 })();
 
 (function () {  /* C + D. low_power, rods in manual: xenon cools the plant; no level hunt */

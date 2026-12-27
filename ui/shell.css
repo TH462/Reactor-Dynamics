@@ -51,7 +51,7 @@ html, body { height: 100%; margin: 0; }
 /* THE PANEL'S OWN COLORS (owner, 2026-12-22). Everything outside the plant diagram: one key style, green for
    what is selected, white and gray for the rest, amber and red for trouble only. No light blue. Scoped, because
    the board's sheets read --muted and --normal too and the diagram keeps its colors. */
-.right-col, .bottom-row, .coach-toast, .ckl-phone {
+.right-col, .bottom-row, .coach-toast, .ckl-phone, .mission-overlay, .manual-overlay, .tour-root {
   --muted: #8a94a0;      /* 5.9:1 on the panel; :root's #69757F is 3.9:1 */
   --normal: #c8d0d8; --accent: #c8d0d8;   /* neutral: links, focus rings, attention outlines */
   --key-bg: #1a2129; --key-bd: #343e4a; --key-hi: #4a5663;
@@ -1250,6 +1250,8 @@ html[data-channel="dev"] .logo-test {
 .perf-verdict.bad  { border-color: var(--caution); color: var(--text); }
 .perf-rows .set-row .k { text-transform: none; letter-spacing: 0; cursor: help; }
 
+/* Help says what the board drawn has: ui/board_choice.js puts board-old or board-new on <html> */
+html.board-old .nb-only, html.board-new .ob-only { display: none !important; }
 .set-about-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .help-sec { margin-bottom: 14px; }
 .help-sec h4 { margin: 0 0 4px; font-size: 12px; letter-spacing: .05em; text-transform: uppercase; color: var(--text-2); }
@@ -1335,7 +1337,6 @@ html[data-channel="dev"] .logo-test {
 .lc-fb { margin-top: 10px; }
 /* "Was this clear?" (2026-12-15): one line, two thumbs, then the thanks. */
 .fb-rate { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
-.fb-thumb { min-width: 34px; padding: 2px 8px; font-size: 15px; line-height: 1.3; }
 /* ...and per walkthrough step: the step card's last line, under Continue (owner, 2026-12-16: "discreetly below
    everything"). Since 2026-12-21 one statement, "If you had issues with this step, leave feedback.", not thumbs
    (owner: "change it to a statement that says if they had any issues with the step to leave feedback"). Small and
@@ -1822,7 +1823,8 @@ select.num-input { width: auto; }
 .coach-watch .cw-t { font-size: 11px; color: var(--text-2); text-align: right; }
 .coach-watch .cw-rising, .coach-watch .cw-falling { color: var(--text); }
 .coach-status.settled { color: var(--normal); }
-.coach-btns { display: flex; gap: 8px; align-items: center; margin-top: 10px; position: sticky; bottom: -10px; padding: 10px 0; border-top: 1px solid var(--border); background: var(--bg-right); }
+.coach-next { font-size: 14px; font-weight: 600; }
+.coach-btns { display: flex; gap: 8px; align-items: center; margin: 0 0 8px; padding: 0 0 10px; border-bottom: 1px solid var(--border); }
 .coach-btns .btn { padding: 7px 12px; }
 .coach-btns .btn.linkish { background: none; box-shadow: none; border: 1px solid var(--key-bd); text-decoration: none; color: var(--text-2); font-weight: 500; }
 .coach-toast { position: fixed; z-index: 119; display: flex; align-items: center; gap: 8px; box-sizing: border-box;
@@ -2942,7 +2944,9 @@ select.num-input { width: auto; }
   display: block; color: var(--muted);
   font-size: 10px; letter-spacing: .06em; text-transform: uppercase; margin-bottom: 3px; font-weight: 700;
 }
-/* CONTINUE IS ALWAYS ON SCREEN (#818). The Rewind / Continue row stays the LAST thing in the step
+/* A SHORT STEP HAS "MORE INFORMATION" UNDER THIS ROW (owner, 2026-12-26): the row stands in its own place after the checks and is
+   held at the floor only while the actions and checks alone are longer than the panel.
+   CONTINUE IS ALWAYS ON SCREEN (#818). In the other steps the Rewind / Continue row stays the LAST thing in the step
    (#687 item 3: under the text) but is pinned to the floor of the scrolling #cklLog, so a long step
    scrolls its TEXT behind the row instead of scrolling the button out of sight. Opaque, on the
    step card's own ground, so text passing under it does not show through. */
@@ -2954,7 +2958,7 @@ select.num-input { width: auto; }
 /* ...and the scroll cue: a fade above the pinned row plus a "scroll for more" label, shown only
    while text is hidden below the fold (`.ckl-more`, set by cklMoreCue in ui/app.js). */
 .ckl-more-cue { display: none; margin-left: auto; font-size: 11px; color: var(--muted); }
-.ckl-log.ckl-more .ckl-active .ckl-more-cue { display: inline; }
+.ckl-log.ckl-more .ckl-active .ckl-more-cue, .ckl-log.ckl-more-under .ckl-active .ckl-more-cue { display: inline; }
 /* the same cue for the recap at the end of a finished leg, pinned to the panel floor (the kept step's scrolls away with it) */
 .ckl-end-cue { display: none; position: sticky; bottom: 0; z-index: 3; text-align: center; padding: 4px 0; font-size: 12px; color: var(--text); background: var(--bg-elevated); }
 .ckl-log.ckl-more .ckl-end-cue { display: block; }
@@ -2963,7 +2967,7 @@ select.num-input { width: auto; }
   content: ''; position: absolute; left: 0; right: 0; top: -22px; height: 22px; pointer-events: none;
   background: linear-gradient(to bottom, transparent, var(--bg-elevated));
 }
-/* "step N" on an alarm tile the walkthrough predicted (#818; its words moved to the hint, #939) — the tile keeps its severity colour,
+/* "Expected" on an alarm tile the walkthrough step lists (#818; owner, 2026-12-26) — the tile keeps its severity colour,
    this only says the walkthrough told the player it was coming. */
 .alarm-pred { display: inline-block; font-size: 9px; line-height: 11px; padding: 0 3px; font-weight: 400; border: 1px solid var(--border);
   border-radius: 3px; color: var(--text-2); white-space: nowrap; }
@@ -3011,12 +3015,12 @@ select.num-input { width: auto; }
 .ckl-pair[hidden] { display: none; }
 .ckl-next { border-color: var(--running); font-weight: 700; }
 #cklBtns .ckl-next-main { background: #1f6b45; border-color: #58c98d; color: #fff; }
+#cklBtns:has(.ckl-offer) { flex-wrap: wrap; } .ckl-offer { flex: 1 0 100%; display: flex; align-items: center; gap: 10px; } .ckl-offer p { flex: 1; margin: 0; font-size: 13px; line-height: 1.4; color: var(--text-2); } .ckl-offer b { color: var(--text); } #cklBtns .ckl-offer .btn { flex: 0 0 auto; }
 .ckl-done { opacity: 0.62; border-left: 3px solid var(--running); }
 .ckl-done .ckl-ico { color: var(--running); }
 .ckl-active { border-left: 3px solid var(--caution); }
 .ckl-active .ckl-ico { display: none; }
 .ckl-pend { opacity: 0.45; }
-.ckl-mark { margin-top: 6px; font-size: 12px; padding: 3px 8px; }
 .ckl-complete { text-align: center; border: 1px solid var(--running); border-radius: 8px; padding: 8px; color: var(--running); }
 /* THE COMPLETION LINE (#825 layman pass S-3): the banner's title, one line ABOVE the kept last step, so the finish
    scroll shows it with the step head at every viewport; the recap box above stays below the step. */
@@ -3197,8 +3201,13 @@ select.num-input { width: auto; }
 .mp-split:not(.picked) .mp-cat:last-child { border-bottom: none; }
 .mp-split:not(.picked) .mp-cat::after { content: "\203A"; position: absolute; right: 8px; top: 50%; transform: translateY(-55%); font-size: 26px; font-weight: 300; color: var(--muted); }
 .mp-split:not(.picked) .mp-cat:hover::after { color: var(--text); }
+/* The choices are keys and the announcements above them are plain text, so the two do not read as one list (owner, 2026-12-26). */
+.mp-split:not(.picked) .mp-modes { gap: 8px; padding: 12px 16px 14px; }
+.mp-split:not(.picked) .mp-modes .mp-cat { min-height: 44px; padding: 12px 40px 12px 14px; border: 1px solid var(--key-bd); border-radius: 6px; background: var(--key-bg); }
+.mp-split:not(.picked) .mp-modes .mp-cat:hover { border-color: var(--key-hi); background: #1f2830; }
+.mp-split:not(.picked) .mp-modes .mp-cat::after { right: 14px; }
 /* First screen: four rows, so the window is as tall as what is in it. */
-.mission-modal:has(.mp-split:not(.picked)) { width: min(640px, 96vw); height: auto; max-height: min(84vh, 760px); }
+.mission-modal:has(.mp-split:not(.picked)) { width: min(640px, 96vw); height: auto; max-height: min(calc(100vh - 32px), 760px); }
 .mp-split.picked .mp-cat-t { font-size: 13px; }
 .mp-split.picked .mp-cat-d { display: none; }
 @media (max-width: 700px) {
@@ -3295,6 +3304,17 @@ select.num-input { width: auto; }
 .wt-desc { font-size: 13px; color: var(--text); margin-top: 2px; line-height: 1.45; }
 .wt-modes { font-size: 11.5px; color: var(--muted); margin-top: 2px; font-weight: 400; }
 .wt-row > .btn { flex: 0 0 auto; white-space: nowrap; }
+/* A walkthrough's row is a card that opens in place: the whole head is the key (44 px or more for a finger), Start stands under the introduction */
+.wt-row:has(> .wt-head) { display: block; padding: 0; }
+.wt-row.wt-open { border: 1px solid var(--key-bd); border-radius: 4px; background: var(--bg-elevated); margin: 6px 0; } .wt-row.wt-open.wt-next { border-color: var(--key-on-bd); background: #2f6b4a26; }
+.wt-head { display: block; position: relative; width: 100%; min-height: 44px; padding: 10px 34px 10px 10px; background: none; border: 0; font: inherit; text-align: left; cursor: pointer; }
+.wt-head > span { display: block; } .wt-head:hover { background: #ffffff07; } .wt-head:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wt-head > i { position: absolute; right: 14px; top: 50%; width: 7px; height: 7px; border: solid var(--text-2); border-width: 0 2px 2px 0; transform: translateY(-75%) rotate(45deg); } .wt-open .wt-head > i { transform: translateY(-25%) rotate(225deg); }
+.wt-open .wt-desc { display: none; }
+.wt-body { padding: 0 10px 12px; } .wt-body[hidden] { display: none; }
+.wt-intro { margin: 0 0 8px; max-width: 68ch; font-size: 14px; line-height: 1.5; color: var(--text); } .wt-body .wt-modes { font-size: 13px; color: var(--text-2); margin: 0 0 10px; }
+.wt-row .wt-body .btn.wt-start { min-width: 120px; min-height: 36px; background: var(--key-on); border-color: var(--key-on-bd); color: var(--key-on-tx); } .wt-body .mp-confirm { margin-top: 10px; }
+@media (pointer: coarse) { .wt-row .wt-body .btn.wt-start, .ckl-offer .ckl-next { min-height: 44px; } }   /* a thumb */
 /* the restart confirm takes its own line under the row instead of squeezing the name and the button (playtest 2026-12-14) */
 .wt-row:has(> .mp-confirm) { flex-wrap: wrap; }
 .wt-row > .mp-confirm { flex: 1 0 100%; }
@@ -3303,6 +3323,24 @@ select.num-input { width: auto; }
   border: none; color: var(--key-on-tx); font-size: 9px; font-weight: 700; letter-spacing: .08em; background: var(--key-on);
 }
 /* Continue (#816), above the category list */
+/* The first view scrolls as one: announcements, Continue and list. Below 500 px (a phone held sideways) the whole window does, under its title, so no row is out of reach. */
+.mp-right:has(.mp-split:not(.picked)) { overflow-y: auto; } .mp-right:has(.mp-split:not(.picked)) > * { flex: none; } .mp-split:not(.picked) .mp-modes { overflow: visible; }
+@media (max-height: 499px) {
+  #missionOverlay .mission-modal { overflow-y: auto; } #missionOverlay .mission-head { position: sticky; top: 0; z-index: 2; flex: none; }
+  #missionOverlay .mission-body { flex: none; } #missionOverlay :is(.mp-right, .mp-modes, .mp-content) { overflow: visible; }
+}
+/* Announcements (site/news.js), over the first view of the Main Menu: one line folded, at most two short entries open. Plain text and a rule, no box. */
+.mp-news { flex: none; border-bottom: 1px solid var(--rule); }
+.news-head { display: flex; width: 100%; justify-content: space-between; align-items: baseline; padding: 9px 18px; background: none; border: 0; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.news-h { font-weight: 600; flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .news-new { font-weight: 400; } .news-tog { flex: none; margin-left: 12px; color: var(--text-2); } .news-head:hover { background: #ffffff07; } .news-head:hover .news-tog { color: var(--text); text-decoration: underline; }
+#newsBody { padding: 0 18px 10px; } #newsBody[hidden] { display: none; }
+.news-item { margin-bottom: 9px; font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.news-t { color: var(--text); font-weight: 700; } .news-v { margin-left: 4px; font-weight: 400; color: var(--text-2); font-size: 12px; } .news-item p { margin: 1px 0 0; }
+.news-a { padding: 0; background: none; border: 0; font: inherit; font-size: 13px; color: #6fd3e8; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; } .news-a:hover { color: var(--text); }
+.news-l { margin-top: 2px; }
+.mp-news :is(.news-head, .news-a):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; } .news-a:focus-visible { outline-offset: 2px !important; }
+@media (max-height: 740px) { .news-item ~ .news-item { display: none; } }   /* a short window keeps the newest one, so the list under it stays in sight */
+@media (max-height: 740px) { .mp-split:not(.picked) .mp-modes .mp-cat { padding-top: 10px; padding-bottom: 10px; } }
 .mp-start-here { padding: 10px 14px 4px; border-bottom: 1px solid var(--border); }
 .mp-start-here[hidden] { display: none; }
 .mp-sh-row { margin-bottom: 8px; }
@@ -3514,6 +3552,11 @@ select.num-input { width: auto; }
 #instructorCard.wt-headerless .instr-body > #cklRun[hidden] { display: none; }
 #instructorCard.wt-headerless .instr-body > #cklRun .ckl-log { flex: 1 1 0; min-height: 0; max-height: none; }
 #instructorCard.wt-headerless .instr-body > #instrLog { flex: 0 1 auto; }
+/* "NEEDS ATTENTION" UNDER A RUNNING WALKTHROUGH (2026-12-26). It grew as fast as the run (`flex: 1 0 auto`, board_cards.css), so the card scrolled in the
+   upper half of the panel over an empty lower half. The run takes all of it now. The room of the heading and one line is kept, also while there is none,
+   and what the list grew to in a step it keeps to the end of the step (`attention`, board_cards.js): the text and Continue do not go up and down with it. */
+#instructorCard.wt-headerless .instr-body > #ccNeed { flex: 0 0 auto; box-sizing: border-box; min-height: 62px; }
+.app:not(.bp) #instructorCard.wt-headerless .instr-body > #ccNeed[hidden] { display: block; visibility: hidden; }
 
 /* THE LOG. `flex: 1 1 0` with `min-height: 0` is what makes it the scrolling element
    rather than growing the pane — without the min-height a flex child refuses to shrink
@@ -3803,49 +3846,79 @@ select.num-input { width: auto; }
 
 /* THE SHORT FORM OF A WALKTHROUGH STEP (owner, 2026-12-24): goal, numbered actions, ticks, More. */
 .ckl-short .ckl-ico, .ckl-line { display: none; }
-.ckl-do { margin: 6px 0 4px; padding: 0; list-style: none; counter-reset: d; }
-.ckl-do li { counter-increment: d; position: relative; padding: 5px 6px 5px 28px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
-.ckl-do li::before { content: counter(d) "."; position: absolute; left: 7px; font-weight: 700; }
-.ckl-do .ckl-do-now { border-left-color: #6aa9e0; background: rgba(106, 169, 224, .13); font-weight: 600; }
+.ckl-do { margin: 6px 0 4px; padding: 0; list-style: none; }
+.ckl-do li { position: relative; padding: 5px 6px 5px 46px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
+.ckl-do li[hidden] { display: none; }
+.ckl-do li::before { content: attr(data-n) "."; position: absolute; left: 26px; font-weight: 700; }
+.ckl-do .ckl-do-now { border-left-color: #6aa9e0; background: rgba(106, 169, 224, .13); }
 .ckl-do .ckl-do-done { color: var(--text-2); }
-.ckl-do .ckl-do-done::before { content: "✓"; }
-.ckl-do .ckl-do-fix { counter-increment: none; }   /* a thing to put right has no number of its own: the numbers beside it must not change when it comes and goes */
-.ckl-do .ckl-do-fix::before { content: "!"; left: 11px; }
+/* the mark left of the number (owner, 2026-12-26: "The circle x is actually an industry standard"): nothing, an open circle, a circle with an X. Its room is always there */
+.ckl-mark { position: absolute; left: 4px; top: 6px; width: 17px; height: 17px; } .ckl-mark svg { display: block; width: 17px; height: 17px; fill: none; stroke: #9cc8ee; stroke-width: 1.7; stroke-linecap: round; }
+.ckl-mark-done svg { stroke: #7fd6a0; } .ckl-do-fix .ckl-mark svg { stroke: #ffd166; }
+.ckl-cond-out, .ckl-line .ckl-line-out { color: #ffd166; }   /* the condition in a wait's words ("Keep Subcooling above 20 °F.") while it is out of range */
+.ckl-live { float: right; display: grid; margin-left: 10px; font-size: 12.5px; line-height: 19px; font-variant-numeric: tabular-nums; text-align: right; color: var(--text-2); } .ckl-live > * { grid-area: 1 / 1; font-style: normal; } .ckl-live > i { visibility: hidden; } .ckl-live > i::before { content: attr(data-w); }   /* a count at the right end of the action's first line; the room of the longest one is kept */
+:is(.cp-no, .bp-lt) .ckl-mark { position: static; display: inline-block; vertical-align: -4px; margin-right: 6px; }
+.ckl-do .ckl-do-fix::before { content: "!"; left: 30px; }
 .ckl-do .ckl-do-fix.ckl-do-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* something to put right is yellow, as a rule that is due (owner, 2026-12-25) */
-.ckl-do .ckl-do-badge { padding-left: 44px; } .ckl-do .ckl-do-badge.ckl-do-now::before { content: none; }   /* room for the Now badge: it stood on the first letter ("LOW is not lit") */
+.ckl-do .ckl-do-badge { padding-left: 62px; } .ckl-do-badge .ckl-now { left: 24px; } .ckl-do .ckl-do-badge.ckl-do-now::before { content: none; }   /* room for the Now badge: it stood on the first letter ("LOW is not lit") */
+/* "Skipped: Load was already raised." */
+.ckl-skip { display: block; font-size: 13px; color: var(--text-2); }
+/* a phone: the finished worksteps in one line (owner, 2026-12-26) */
+.ckl-do .ckl-fold { padding: 0; border-left: 0; } .ckl-do .ckl-fold::before { content: none; }
+.ckl-fold button { position: relative; display: flex; align-items: center; width: 100%; min-height: 44px; padding: 0 10px 0 29px; border: 0; border-radius: 6px; background: none; color: var(--text-2); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ckl-fold .ckl-mark { left: 7px; top: 13px; } .ckl-fold i { margin-left: auto; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; } .ckl-fold [aria-expanded="true"] i { border-top: 0; border-bottom: 7px solid currentColor; }
 /* the rules of the step, apart from the numbers. The one that applies now is lit by colour alone: the same weight and size, so no line breaks elsewhere */
 .ckl-rules { margin: 2px 0 6px; padding: 5px 0 3px; border-top: 1px solid var(--rule); }
 .ckl-rules-h { padding: 0 6px 2px 7px; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }
+.ckl-tab { display: inline-block; margin: 5px 0 0 7px; padding: 0 0 2px; font-size: 12.5px; color: var(--text); border-bottom: 2px solid #6aa9e0; }   /* the tab all the actions under it are on: a heading, underlined like the open tab of the panel, not a key */
+.ckl-tab + .ckl-do { margin-top: 3px; }
 .ckl-rules ul { margin: 0; padding: 0; list-style: none; }
 .ckl-rule { position: relative; padding: 3px 6px 3px 44px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
 .ckl-rules .ckl-rule-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* the line that is due: the same look in every step */
 .ckl-now { position: absolute; left: 5px; top: 4px; padding: 0 4px; border-radius: 3px; background: #ffd166; color: #1a1408; font-size: 12px; line-height: 17px; }
-.ckl-rules-in { margin: 2px 0 0 -28px; padding: 0; border-top: 0; font-weight: 400; }
-.ckl-do .ckl-rules-in li { counter-increment: none; padding: 3px 6px 3px 60px; }
-.ckl-do .ckl-rules-in li::before { content: "•"; left: 48px; font-weight: 400; }
-.ckl-rules-in .ckl-now { left: 5px; }
-.ckl-band { margin-top: 2px; font-weight: 600; } .ckl-band-in, .ckl-band-back { color: #7fd6a0; } .ckl-band-out, .ckl-band-end { color: #ffd166; }
-.ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
-.ckl-intro p { margin: 4px 0 0; } .ckl-intro .ckl-intro-skip { color: var(--text-2); }
+/* THE STANDING ORDER (owner, 2026-12-26): its own block over the worksteps. In range it is quiet; on its way out its edge, its word and the line it is heading for are yellow; when a line is due that line is lit and the workstep in work steps back */
+.ckl-stand { position: relative; margin: 6px 0 4px; padding: 5px 0 4px; border: 1px solid var(--rule); border-left: 3px solid var(--border); border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.35; color: var(--text); }
+.ckl-stand-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 0 8px 1px 26px; font-size: 12.5px; line-height: 19px; } .ckl-stand-h > span { font-weight: 600; color: var(--text-2); }
+.ckl-stand p { margin: 0; padding: 0 8px 2px 26px; font-weight: 600; } .ckl-stand ul { margin: 0; padding: 0; list-style: none; }
+.ckl-stand .ckl-rule { padding: 3px 8px 3px 47px; } .ckl-stand .ckl-rule::before { content: "•"; position: absolute; left: 33px; } .ckl-stand .ckl-rule-now::before { content: none; }
+.ckl-stand :is(.ckl-rule-now, .ckl-rule-soon) { border-left-color: #ffd166; } .ckl-stand .ckl-rule-now { background: rgba(255, 209, 102, .2); }
+.ckl-stand:is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) { border-left-color: #ffd166; } :is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) .ckl-stand-h > span { color: #ffd166; } .ckl-stand-in .ckl-stand-h > span { color: #7fd6a0; }
+.ckl-stand-done { color: var(--text-2); }
+/* a phone draws only the line that is due or next: in range the two lines filled the card and the workstep in work stood under its edge (seen at 390x844, 2026-12-26) */
+@media (max-width: 700px) { .ckl-stand .ckl-rule:not(.ckl-rule-now, .ckl-rule-soon) { display: none; } }
+.ckl-do-back { opacity: .8; } .ckl-do-back .ckl-do-now { border-left-color: transparent; background: none; }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }
-.ckl-alarm { font-size: 13px; line-height: 1.35; color: var(--text-2); margin: 4px 0 6px; }
+/* EXPECTED ALARMS: light gray marks one that is on; yellow and red are for trouble, and the card's blue is for what to do now. "On" keeps its room, so nothing moves when an alarm comes */
+.ckl-alarms { margin: 8px 0 2px; } .ckl-alarms-h { display: block; font-size: 12px; line-height: 1.4; font-weight: 600; color: var(--text-2); }
+.ckl-alarms ul { list-style: none; margin: 2px 0 0; padding: 0; } .ckl-alarm-g + .ckl-alarm-g { margin-top: 5px; } .ckl-alarm-g > .ckl-alarm-w { display: block; }
+.ckl-alarm { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 1px 0 1px 8px; border-left: 3px solid var(--border); font-size: 12.5px; line-height: 1.35; color: var(--text-2); }
+.ckl-alarm + .ckl-alarm { margin-top: 2px; }
+.ckl-alarm-n { color: var(--text); font-weight: 600; } .ckl-alarm-n > i { font-style: normal; font-weight: 400; color: var(--text-2); }
+.ckl-alarm-s { visibility: hidden; align-self: start; padding: 0 5px; border-radius: 3px; font-size: 11px; line-height: 16px; font-weight: 600; background: #c8d0d8; color: #0d141b; }
+.ckl-alarm-w { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.35; color: var(--text-2); }
+.ckl-alarm-on { border-left-color: #c8d0d8; } .ckl-alarm-on .ckl-alarm-s { visibility: visible; }
 .ckl-chk-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; align-items: baseline; margin: 2px 0 1px; font-size: 12px; line-height: 1.4; color: var(--text-2); }
 .ckl-last-kept.ckl-short { opacity: 1; }   /* read again after the finish: the ticks say it is done, and dimming made the grey text too faint */
-.ckl-chk-h > b { font-weight: 600; }
 /* every wording the step can show lies in one cell: the row is as tall as the longest, and only the one that applies is seen */
 .ckl-count { display: grid; } .ckl-count > * { grid-area: 1 / 1; font-style: normal; } .ckl-count > i { visibility: hidden; } .ckl-count > i::before { content: attr(data-w); }   /* the count of a wait, in the room of the words it stands for */
 .ckl-warps { display: grid; } .ckl-warps > * { grid-area: 1 / 1; font-style: normal; text-align: right; } .ckl-warps > i { visibility: hidden; } .ckl-warps > i::before { content: attr(data-w); }
-.ckl-short .ckl-tick { font-size: 12.5px; font-weight: 400; border-bottom: 0; padding: 1px 0 1px 18px; text-indent: -18px; }
-.ckl-short .ckl-tick .ckl-crit-when { text-indent: 0; }
+.ckl-go-warp { justify-self: end; margin: 0; padding: 0 8px; border: 0; border-radius: 3px; background: #ffd166; color: #14202b; font: inherit; font-weight: 700; line-height: inherit; cursor: pointer; }   /* the way back to the time warp, in the room of the words it stands for */
+.ckl-go-warp { position: relative; display: inline-grid; } .ckl-go-warp > * { grid-area: 1 / 1; text-align: center; pointer-events: none; } .ckl-go-warp > i { visibility: hidden; font-style: normal; } .ckl-go-warp > i::before { content: attr(data-w); } .ckl-go-warp::after { content: ''; position: absolute; inset: -10px -8px; }   /* easy to hit with a thumb; the row keeps its height */
+.ckl-go-warp:hover { background: #ffe09a; } .ckl-go-warp:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .ckl-more-say { font-size: 13px; line-height: 1.35; color: var(--text); margin: 2px 0; }
 .ckl-more-box .ckl-why-body p { margin: 0 0 7px; }
 /* a small screen: `ckl-phone` on the element round the step shows one line; `ckl-phone-open` (its press) shows the step */
-.ckl-phone .ckl-line { display: grid; grid-template-columns: 1fr 10px; align-items: center; gap: 1px 8px; width: 100%; min-height: 48px; padding: 5px 8px; text-align: left;
+.ckl-phone .ckl-line { display: grid; grid-template-columns: auto 1fr 10px; align-items: center; gap: 1px 8px; width: 100%; min-height: 48px; padding: 5px 8px; text-align: left;
   font: 14px/1.2 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Liberation Sans", Arial, sans-serif; letter-spacing: 0; color: var(--text); background: rgba(106, 169, 224, .13); border: 1px solid var(--rule); border-radius: 6px; cursor: pointer; }
-.ckl-line > b { grid-column: 1; font-size: 11px; font-weight: 600; color: var(--text-2); }
-.ckl-line span { grid-column: 1; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ckl-line .ckl-mark { position: static; grid-area: 1 / 1 / span 2; align-self: center; } .ckl-phone-open .ckl-line .ckl-mark { display: none; }
+.ckl-line > b { grid-column: 2; font-size: 11px; font-weight: 600; color: var(--text-2); }
+.ckl-line span:where(:not(.ckl-mark)) { grid-column: 2; min-width: 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.ckl-line .ckl-line-act { -webkit-line-clamp: 3; }
 .ckl-phone:not(.ckl-phone-open) .ckl-line-goal, .ckl-phone-open .ckl-line-act, .ckl-phone-open .ckl-short .ckl-txt { display: none; }
-.ckl-line > i { grid-area: 1 / 2 / span 2; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+.ckl-line > i { grid-area: 1 / 3 / span 2; width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; border-top: 7px solid currentColor; }
+.ckl-line-tab { font-style: normal; }
+.ckl-phone-open .ckl-line-tab { display: none; }   /* the open step has the tab as its heading */
+.ckl-line .ckl-line-goal { -webkit-line-clamp: none; }   /* the only place the open step says its goal: whole, three lines if need be */
 .ckl-phone-open .ckl-line-goal { font-weight: 700; }
 .ckl-phone-open .ckl-line > i { border-top: 0; border-bottom: 7px solid currentColor; }
 .ckl-phone:not(.ckl-phone-open) .ckl-short .ckl-body > :not(.ckl-line):not(.ckl-ack-row) { display: none; }

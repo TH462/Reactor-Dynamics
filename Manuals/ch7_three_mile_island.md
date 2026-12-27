@@ -19,14 +19,14 @@ The board had a lamp for that valve. It showed the signal sent to the valve, not
 
 The auxiliary feedwater pumps started, but two valves in their lines were shut. A repair tag hid one of the lamps that would have shown it. An operator found the valves at 8 minutes.
 
-At 2 minutes the pressure was low enough to start emergency injection, the pumps the board calls **ECCS**. This was the right response, and it was automatic.
+At 2 minutes the pressure was low enough to start safety injection, the pumps the board calls **ECCS**. This was the right response, and it was automatic.
 
 ### 7.1.2 Why they cut back the water
 <!-- was 08 §3.2 -->
 
 Water was leaving through the relief valve, yet the pressurizer level was rising. The coolant was close to boiling, and steam forming in the loop pushed water up into the pressurizer.
 
-The crew had no gauge for the water in the reactor. They had been trained to judge it from the pressurizer level. They had also been trained never to let the pressurizer fill completely, because its steam space is what cushions the pressure. So a rising level looked like too much water.
+The crew had no gauge for the water in the reactor. They had been trained to judge it from the pressurizer level. They had also been trained never to let the pressurizer fill completely, because its steam space is what keeps the pressure from jumping. So a rising level looked like too much water.
 
 At 4½ minutes they cut the injection back. Just over a minute later the level was off the top of the gauge.
 
@@ -51,7 +51,7 @@ The crew opened the block valve again at 7 h 30 min to bring the pressure down. 
 
 1. Open **Main Menu**, **Scenarios**, **Three Mile Island** and press **Start**.
 2. Look around at 97 % power. Nothing goes wrong yet.
-3. Press **Start the accident** on the **Instructor** tab. It begins 5 seconds later.
+3. Press **Start the accident** on the **Scenario** tab. It begins 5 seconds later.
 4. Follow the list on that tab. The underlined steps are yours.
 
 At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a trip or a serious alarm, so press **60×** again. A step that waits for a reading lights its card when the reading is there.
@@ -64,9 +64,9 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1166 psi (8.04 MPa) and falling, **SUBCOOLING MARGIN** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 
-**Press OFF on the RCP FLOW card, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
+**Press OFF beside the reactor coolant pump, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
 
-**Close the block valve, 2 h 18 min.** The word beside the valve says **CLOSED**. The temperature beside it says 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
+**Close the block valve, 2 h 18 min.** The reading beside the relief valve (PORV) shows **CLOSED**. The temperature beside it reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 
 **Press START on ECCS, 3 h 20 min.** Only this covers the core again. It takes 23 minutes.
 
@@ -74,13 +74,13 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the block valve, about 7 h 30 min.** Hydrogen fills the top of the loop, so water cannot go round. The open valve lets the gas out to containment. It also lowers the pressure, so the injection pumps can push more water in.
 
-**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called CTMT H2 HI in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
+**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
 
 **Press AUTO under HEATER, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 
 **Press STOP on ECCS, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 
-**Press ON on the RCP FLOW card.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
+**Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
 
 ### 7.2.2 Now save the core
 
@@ -102,7 +102,7 @@ Start again and change one thing.
 ## 7.3 What this plant shows differently
 
 - **Size and shape.** Three Mile Island had two steam generators and four coolant pumps, and made about nine times the heat. This plant has one of each.
-- **It runs later at first.** The pressurizer reads full at 14½ minutes here, and just before 6 minutes in 1979. The steam generators there boiled dry in under 2 minutes. This one does not.
+- **The first events come later.** The pressurizer reads full at 14½ minutes here, and just before 6 minutes in 1979. The steam generators there boiled dry in under 2 minutes. This one does not.
 - **Injection is on or off.** The crew turned the flow down. Here **STOP** ends it.
 - **One pump stop.** The list stops the only pump at 1 h 13 min, when the first two stopped in 1979.
 - **Lower pressure in the recovery.** The injection pumps here deliver nothing above 1390 psi (9.58 MPa). In 1979 they held the plant above 2000 psi (13.79 MPa) for over an hour.

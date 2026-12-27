@@ -1,0 +1,134 @@
+/* The card board : ui/board_cards.js. Every rule is under .cc, a class only that file sets.
+ * Sizes are the diagram's own pixels: --fs is 11 px on screen or more at the scale each window draws it. */
+.cc { --cc-font: ui-sans-serif, "Segoe UI", system-ui, sans-serif; --fs: 12.8px; --fv: 15px; --ft: 14.5px; --lh: 17px; --key: 27px; --tint: #8aa0b2; }
+.cc.cc-small { --fs: 19.4px; --fv: 19.6px; --ft: 19.4px; --lh: 20px; --key: 31px; }
+.cc-g-primary { --tint: #7fa6d6; } .cc-g-secondary { --tint: #b9a692; } .cc-g-turbine { --tint: #bb93c4; } .cc-g-emergency { --tint: #d3dbe2; }   /* quiet, and none of them a status colour or a pipe temperature */
+.cc > .cc-gone, .cc .cc-store, .cc .bd-leads, .cc [hidden] { display: none !important; }
+.cc.cc-point { cursor: pointer; }
+/* the building and the backings, under every pipe and machine */
+.cc .cc-backs { position: absolute; left: 0; top: 0; z-index: 0; overflow: visible; }
+.cc-ctmt, .cc-ctmt * { pointer-events: none; } .cc-wash { fill: #a9c0d2; opacity: .07; } .cc-wall, .cc-core { fill: none; stroke-linejoin: round; } .cc-wall { stroke: #8496a4; stroke-width: 7; } .cc-core { stroke: #33424f; stroke-width: 4; }
+.cc-ring, .cc-ctmt circle { fill: none; stroke: #94a3b0; stroke-width: 1.3; opacity: .5; } .cc-ctmt g path { fill: #94a3b0; opacity: .5; } .cc-drops { fill: none; stroke: #8fb6d6; stroke-width: 1.8; stroke-dasharray: 6 12; opacity: .5; display: none; } .cc-spraying .cc-drops { display: inline; } .cc-spraying .cc-ring, .cc-safety circle, .cc-safety g path { opacity: .9; }
+.cc-sump { fill: #4d7fae; opacity: .45; }
+.cc .cc-sg { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; } .cc-half { fill: none; stroke: var(--tint); stroke-width: 1.6; opacity: .5; } .cc-half.cc-near { opacity: 1; stroke-width: 2.4; } .cc-half.cc-open { opacity: 1; stroke-width: 3.6; }
+.cc-half.cc-quiet:not(.cc-near):not(.cc-open) { opacity: 0; }   /* round the reactor and on the steam generator only when that system is in hand */
+.cc-bldg { fill: #18212a; }
+/* what is not in hand steps back: the drawing more than the text (at least 4.5:1, test/verify_card_leaks_ui.js) */
+.cc .bd-tile, .cc .cc-rv, .cc [data-pipe], .cc .cc-tag, .cc .cc-leads g, .cc .cc-tank, .cc .cc-ctmt, .cc .cc-shade { transition: opacity .16s linear; }
+.cc .cc-dim { opacity: .36; } .cc .cc-dim1 { opacity: .68; } .cc .cc-tag.cc-dim { opacity: .86; } .cc .cc-tag.cc-dim .cc-u { opacity: 1; } .cc .cc-tag.cc-dim1 { opacity: .92; } .cc .cc-leads .cc-dim { opacity: .5; } .cc .cc-ctmt.cc-dim { opacity: .6; } .cc .cc-tank.cc-dim { opacity: .82; }
+.cc-shade { fill: #0f1720; opacity: .62; }
+@media (prefers-reduced-motion: reduce) { .cc .bd-tile, .cc .cc-rv, .cc [data-pipe], .cc .cc-tag, .cc .cc-leads g, .cc .cc-tank, .cc .cc-ctmt, .cc .cc-shade { transition: none; } }
+.cc .cc-title { font: 600 var(--ft)/var(--lh) var(--cc-font); color: #e6eef4; white-space: nowrap; letter-spacing: 0; }
+.cc .cc-lab { color: #9db0be; font: 500 var(--fs)/var(--lh) var(--cc-font); white-space: nowrap; }
+.cc .cc-tab { padding: 0 2px; font: 600 var(--ft)/1 var(--cc-font); color: #d5e0e8; background: linear-gradient(#26343f, #1a2530); border: 1px solid #47607a; border-top: 3px solid var(--tint); border-bottom: 2px solid #05080c; border-radius: 4px; cursor: pointer; }
+.cc .cc-txt { display: flex; flex-direction: column; min-width: 0; } .cc .cc-note { color: #a9bac7; font: 500 var(--fs)/var(--lh) var(--cc-font); white-space: nowrap; margin-left: auto; }
+.cc .cc-chev { flex: none; width: 8px; height: 8px; border: solid var(--tint); border-width: 0 3px 3px 0; transform: rotate(-45deg); margin-right: 3px; } .cc-small .cc-chev { width: 10px; height: 10px; }
+
+.cc .cc-tab.cc-near { background: #37495b; }
+.cc .cc-tag:focus-visible { outline: 2px solid #e6eef4; outline-offset: 2px; }
+.cc .cc-tab.cc-sel { background: #40566d; color: #fff; } .cc .cc-tab.cc-open { background: var(--tint); border-color: var(--tint); color: #0a1017; }
+/* trouble in a system: its tab in the board's yellow or red, open or not */
+.cc .cc-tab.cc-is-y { background: #4a3a10; border-color: #ffd166; color: #ffd166; } .cc .cc-tab.cc-is-r { background: #531a10; border-color: #ff6a4d; color: #ffb3a1; } .cc .cc-tab.cc-is-y.cc-open, .cc .cc-tab.cc-is-y.cc-sel { background: #ffd166; color: #0a1017; } .cc .cc-tab.cc-is-r.cc-open, .cc .cc-tab.cc-is-r.cc-sel { background: #ff6a4d; color: #0a1017; }
+/* readings on the diagram: plain type, no box; the line ends on what is measured */
+.cc .cc-tag { position: absolute; z-index: 4; display: flex; flex-direction: column; white-space: nowrap; cursor: pointer; border-radius: 3px; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; --tl: 17px; padding: 0 2px; margin: 0 -2px; line-height: var(--tl); }
+/* each line of a reading is one height, so that the box lit round it is the one its place was measured with (test/verify_card_drawing_ui.js) */
+.cc .cc-tag > * { height: var(--tl); line-height: var(--tl); } .cc .cc-tag .cc-n, .cc .cc-tag .cc-u { line-height: var(--tl); } .cc.cc-small .cc-tag { padding: 0 1px; margin: 0 -1px; } .cc.cc-small .cc-tag .cc-u { margin-left: 1px; } .cc .cc-tag > * { position: relative; top: -1px; } .cc.cc-small .cc-tag > * { top: -2px; } .cc .cc-tag.cc-line1 { flex-direction: row; gap: 6px; align-items: baseline; height: var(--tl); } .cc .cc-tag.cc-r { align-items: flex-end; }
+.cc .cc-copy { font: 600 var(--fv)/var(--lh) var(--cc-font); color: #e6eef4; white-space: nowrap; font-variant-numeric: tabular-nums; } .cc .cc-n { font-weight: 600; } .cc .cc-u { font: 500 var(--fs)/var(--lh) var(--cc-font); font-style: normal; opacity: .85; margin-left: 3px; } .cc .cc-u:empty { display: none; }
+.cc .cc-lit { outline: 2px solid #e6eef4; outline-offset: 2px; border-radius: 3px; } .cc .cc-tag.cc-lit, .cc .cc-tag:focus-visible { outline-offset: 0; } .cc .cc-tag.cc-guide { outline: 2px solid #4fe3ff; outline-offset: 0; }
+.cc .cc-leads { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 3; } .cc-leads polyline { fill: none; stroke: #b9c8d4; stroke-width: 1.2; opacity: .75; } .cc-leads circle { fill: #e4edf4; stroke: #05090d; } .cc-leads .cc-lit polyline { stroke-width: 2.4; opacity: 1; } .cc-small .cc-leads polyline { stroke-width: 1.8; }
+/* rows of controls: the board's own tiles, out of their fixed places */
+.cc .cc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: var(--lh); } .cc .cc-row > .cc-cells { display: flex; gap: 6px; flex: 1; min-width: 0; align-items: center; }
+.cc .cc-read > .cc-cells, .cc .cc-side > .cc-cells, .cc .cc-head > .cc-cells { flex: none; } .cc .cc-box > .cc-cells { flex: 0 0 112px; } .cc-small .cc-box > .cc-cells { flex: 0 1 134px; min-width: 112px; } .cc .cc-tile .bd-num-frame input { padding: 0 !important; } .cc .cc-tile .bd-num-frame .bd-num-unit { margin-left: 3px; padding: 0 3px 0 0; }   /* a four-digit figure stands whole in its box */ .cc:not(.cc-small) .cc-pin .bd-num-frame input { padding-right: 4px !important; }
+.cc .cc-duo { justify-content: flex-start; gap: 0 14px; flex-wrap: wrap; } .cc .cc-one { display: flex; gap: 6px; align-items: baseline; flex: 1 0 auto; justify-content: space-between; }
+.cc .cc-tile { position: relative !important; left: 0 !important; top: 0 !important; width: auto !important; height: auto !important; transform: none !important; flex: 1 1 0; min-width: 0; margin: 0 !important; }
+.cc .cc-tile.bd-value { flex: none; font: 600 var(--fv)/var(--lh) var(--cc-font) !important; white-space: nowrap; padding: 0; } .cc .cc-tile .bd-unit, .cc .bd-num-frame .bd-unit, .cc .bd-num-frame span { font: 500 var(--fs)/var(--lh) var(--cc-font) !important; } .cc .cc-tile.bd-value .bd-unit { margin-left: 3px !important; }
+.cc .cc-tile .bd-btn { width: 100%; height: var(--key); font: 600 var(--fs) var(--cc-font) !important; letter-spacing: 0 !important; padding: 0 3px; white-space: nowrap; }
+.cc .cc-side .bd-btn, .cc .cc-head .bd-btn { min-width: 62px; padding: 0 7px; } .cc .cc-big .bd-btn { height: 36px; }
+.cc .cc-tile .bd-num-hint, .cc .cc-tile .bd-num-cap, .cc .cc-tile .bd-ro-label { display: none; } .cc .cc-tile .bd-num-frame { width: 100% !important; height: var(--key) !important; } .cc .cc-tile .bd-num-frame input { min-width: 0; font: 600 var(--fv) var(--cc-font) !important; }
+.cc .cc-pair > .cc-cells .cc-tile { flex: 1 1 0; }
+.cc .cc-tile[data-item="bdAdvSp"] > :not(.bd-num-frame):not(:has(.bd-num-frame)) { display: none; } .cc .cc-tile .bd-ro-read { font: 600 var(--fv)/var(--lh) var(--cc-font) !important; margin: 0 !important; padding: 0 !important; }
+.cc .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) > .cc-lab { visibility: hidden; }
+.cc .cc-tile[data-item="bdRodMg"] { flex: 0 0 auto; } .cc .cc-tile[data-item="bdRodMg"] button, .cc .cc-tile[data-item="bdRodMg"] button * { font: 600 var(--fs) var(--cc-font) !important; display: inline; white-space: nowrap; width: auto; } .cc .cc-tile[data-item="bdRodMg"] button { height: var(--key); padding: 0 8px; } .cc .cc-tile[data-item="bdRodMg"] button span + span { margin-left: 5px !important; }
+.cc .cc-tile .bd-badge { top: -4px; right: 2px; }
+/* the panel, always at the same place. Its top never changes: SCRAM, the trip state, what needs attention */
+.cc .cc-panel { position: absolute; box-sizing: border-box; z-index: 8; background: #0e1620; border: 2px solid #2b4266; border-radius: 6px; padding: 7px 7px 6px; font-family: var(--cc-font); display: flex; flex-direction: column; } .cc .cc-panel.on { border-color: var(--tint); }
+.cc .cc-top { display: flex; align-items: center; gap: 11px; } .cc .cc-top .cc-tile { flex: 0 0 158px; height: 46px !important; } .cc .cc-top .bd-scram { width: 100% !important; height: 46px !important; } .cc.cc-small .cc-top .cc-tile { flex-basis: 236px; } .cc.cc-small .cc-top .cc-tile, .cc.cc-small .cc-top .bd-scram { height: 56px !important; }
+.cc .cc-trip { display: flex; flex-direction: column-reverse; min-width: 0; } .cc .cc-trip .cc-lab { white-space: normal; line-height: 1.15; } .cc .cc-tripped { flex-direction: column; } .cc .cc-tripped .cc-title { color: #ff8a72; } .cc .cc-tripped .cc-lab { color: #e6eef4; }
+.cc .cc-tabs { display: flex; flex-wrap: wrap; position: relative; gap: 0 3px; margin: 7px 0 0; } .cc .cc-tab { flex: 1 1 auto; padding: 0 1px; } .cc .cc-brk { flex: 0 0 100%; height: 4px; } .cc .cc-tab[data-tab="emergency"] { flex-grow: 2; margin-left: 5px; }   /* two rows: the primary side; the steam side and, set apart, Emergency */
+/* the pin has a place of its own at the end of the second row. On the open tab it needed room in every tab, and Containment went to a row by itself in a panel under 400 (2026-12-25) */
+.cc .cc-pinkey { flex: 0 0 26px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; color: #d5e0e8; background: linear-gradient(#26343f, #1a2530); border: 1px solid #47607a; border-bottom: 2px solid #05080c; border-radius: 4px; cursor: pointer; } .cc .cc-pinkey[hidden] { display: flex !important; visibility: hidden; } .cc .cc-pinkey:hover, .cc .cc-pinkey:focus-visible { background: #40566d; color: #fff; }
+/* the pinned tab: a second panel beside the first */
+.cc .cc-twohead { display: flex; align-items: center; justify-content: space-between; padding: 0 3px 5px 7px; border-bottom: 1px solid #24374c; } .cc .cc-unpin { height: 24px; padding: 0 10px; font: 600 var(--fs)/1 var(--cc-font); color: #d5e0e8; background: linear-gradient(#26343f, #1a2530); border: 1px solid #47607a; border-radius: 4px; cursor: pointer; }
+.cc .cc-b-emergency [data-sec="Coolant pump"] .cc-cells { gap: 6px; } .cc .cc-b-emergency [data-sec="Coolant pump"] .cc-tile { flex: 0 0 58px; min-width: 58px; /* Safari reckons the row by the words alone without it: OFF stood 24 px past the panel */ } .cc .cc-b-emergency [data-sec="Coolant pump"] .bd-btn { min-width: 0; }
+.cc .cc-lent { display: none; } .cc .cc-lentnote { padding: 8px 7px; border-top: 1px solid #24374c; } .cc .cc-tab { height: 28px; min-width: 0; white-space: nowrap; } .cc-small .cc-tab { height: 32px; }
+.cc .cc-tab.cc-want { box-shadow: 0 0 0 3px #4fe3ff; } .cc .cc-tab.cc-want2 { box-shadow: 0 0 0 2px #2b8fa3; }
+.cc .cc-slot { flex: 1; min-height: 0; margin-top: 3px; } .cc .cc-gname { letter-spacing: 0 !important; text-transform: none; font-family: var(--cc-font) !important; }
+/* the list of trip blocks opens in the panel, in the place of the other machines */
+.cc .cc-slot:has(.bd-pop) .cc-sec:not([data-sec="Trips"]) { display: none; }
+.cc .cc-marks { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 2; }
+.cc .cc-sec { display: flex; flex-direction: column; gap: 4px; padding: 5px 7px 6px; margin: 0 -1px; border-top: 1px solid #24374c; border-left: 3px solid transparent; break-inside: avoid; } .cc .cc-sec:first-child { border-top-color: transparent; } .cc .cc-sec.cc-mark { background: color-mix(in srgb, var(--tint) 13%, transparent); border-left-color: var(--tint); }
+.cc-small .cc-body { columns: 2; column-gap: 14px; } .cc .cc-col2 { break-before: column; } .cc-small .cc-sec { gap: 5px; padding: 6px 6px 8px; }
+.cc .cc-panel .bd-pop { position: static !important; min-width: 0; max-width: none; margin: 6px 4px 0; padding: 6px 0; border: 0; border-top: 1px solid #24374c; box-shadow: none; background: none; }
+.cc .cc-tank { position: absolute; z-index: 3; font: 500 var(--fs)/var(--lh) var(--cc-font); color: #b9c8d4; text-align: center; pointer-events: none; }
+.cc .cc-say { white-space: normal; } .cc .cc-tile.bd-value > :not(.bd-unit):not(.ro-tag):not(.bd-halo) { display: none; } .cc .cc-tile.bd-value > .bd-halo { inset: -2px -4px !important; border-radius: 3px; }   /* a walkthrough's ring on a reading that stands only here */
+.cc .bd-scram * { font-size: 13px !important; } .cc .bd-scram > :first-child, .cc .bd-scram b { font-size: 17px !important; }
+/* a small window: the scale figures engraved in the vessels would be under 11 px, so they go; the top row carries the levels */
+.cc-small .bd-tile svg text { display: none; }
+.cc.cc-small .bd-scram * { font-size: 19.4px !important; }
+.cc .bd-badge { font-size: 13px !important; } .cc-small .bd-badge { font-size: 20px !important; }
+.cc-small .cc-u { margin-left: 5px !important; }
+
+/* mirrored drawings: the machine is turned, its letters and figures are turned back where they stand */
+.cc .cc-flip svg { transform: scaleX(-1); } .cc .cc-flip svg text { transform-box: fill-box; transform-origin: center; transform: scaleX(-1); }
+.cc .cc-flip svg svg { transform: none; }
+.cc .bd-scram * { letter-spacing: 0 !important; font-family: var(--cc-font) !important; line-height: 1.15 !important; text-align: center; white-space: nowrap; }
+.cc .cc-slot .cc-keys .cc-tile { flex: 1 1 auto; } .cc .cc-slot .cc-keys > .cc-cells { gap: 4px; } .cc.cc-small .cc-tile .bd-btn { padding: 0 1px; } .cc.cc-small .cc-cells { gap: 5px; }
+/* boron's box and its STOP, side by side, as wide as every other box */
+.cc .cc-b-reactor .cc-pair > .cc-cells { justify-content: flex-end; } .cc .cc-b-reactor .cc-pair > .cc-cells [data-item="imrpq29jo7t"] { flex: 0 0 112px; } .cc .cc-b-reactor .cc-pair > .cc-cells .cc-tile:has(.bd-btn) { flex: 0 0 62px; } .cc-small .cc-b-reactor .cc-pair > .cc-cells [data-item="imrpq29jo7t"] { flex: 0 0 134px; }
+/* STOP took the room of the arrows' touch area (17 px of 24 at 1366x768): in a small window the box is only as wide as "2500 ppm" needs and all that is left stands between box and STOP */
+.cc.cc-small .cc-panel:not(.bp) .cc-b-reactor .cc-pair { gap: 4px; } .cc.cc-small .cc-panel:not(.bp) .cc-b-reactor .cc-pair > .cc-cells { justify-content: space-between; } .cc.cc-small .cc-panel:not(.bp) .cc-b-reactor .cc-pair > .cc-cells [data-item="imrpq29jo7t"] { flex: 0 0 126px; } .cc.cc-small .cc-panel:not(.bp) .cc-b-reactor .cc-pair .bd-num-unit { padding: 0; }
+/* what the right side still lacks of 24 px on the screen, the touch area takes at the left, over the unit in the box (35 and 43: the arrow and the free place right of it) */
+.cc.cc-small .cc-panel:not(.bp) .bd-num-steps button::before { left: calc(-1 * max(0px, 24px / var(--bd-s, 1) - 43px)); } .cc.cc-small .cc-panel:not(.bp) .cc-b-reactor .cc-pair .bd-num-steps button::before { left: calc(-1 * max(0px, 24px / var(--bd-s, 1) - 35px)); }
+/* rods and load, always there: each group headed by its name and what it changes */
+.cc .cc-pin { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px 6px; margin: 6px 0 0; padding: 4px 6px 6px; border: 1px solid #2b4266; border-radius: 4px; background: #0b1420; } .cc .cc-pin .cc-row { min-width: 0; }
+.cc .cc-pin .cc-tile .bd-btn { height: calc(var(--key) * max(1, var(--grow, 1))); } .cc .cc-pin .cc-hold .bd-btn { font-size: var(--ft) !important; } .cc .cc-pin .cc-hold > .cc-cells { gap: 5px; } .cc .cc-pin .cc-keys > .cc-cells { gap: 4px; } .cc .cc-pin .cc-cap1 { flex: none; justify-content: flex-end; width: 124px; } .cc .cc-pin .cc-keys .cc-cap1 { width: 128px; } .cc-small .cc-pin .cc-cap1 { width: 164px; } .cc-small .cc-pin .cc-keys .cc-cap1 { width: 178px; }   /* as wide as the longest reading that comes there */ .cc .cc-pin [data-item="imro8rmka2y"] { flex: 0 0 112px; } .cc-small .cc-pin [data-item="imro8rmka2y"] { flex: 0 0 134px; } .cc .bd-num-steps { align-self: center; } .cc .cc-pin .cc-cap1 { gap: 5px; }
+.cc .cc-cap > .cc-cells { flex: none; gap: 12px; } .cc .cc-head > .cc-cells { gap: 12px; } .cc .cc-cap1 { display: flex; gap: 6px; align-items: baseline; }
+/* an arrow's touch area lies over the reading next to it, which nobody presses; where another key stands it is cut out (clipZones) */
+.cc .cc-panel .cc-tile:has(.bd-num-steps) { z-index: 3 !important; }
+/* a wide font: the shutdown rods' WITHDRAW was 2 px past its key */
+.cc.cc-small .cc-slot .cc-tile[data-item="imrpnyaxsb3"] { flex-grow: 1.12; }
+/* the height left over, in the rows */
+.cc .cc-panel { --k: calc(var(--key) * var(--grow, 1)); } .cc .cc-slot .cc-tile .bd-btn, .cc .cc-slot .cc-tile .bd-num-frame, .cc .cc-slot .cc-tile[data-item="bdRodMg"] button { height: var(--k) !important; } .cc .cc-slot .cc-row { min-height: calc(var(--lh) * var(--grow, 1)); }
+.cc:not(.cc-small) .cc-sec { padding: calc(3px * var(--grow, 1)) 7px calc(4px * var(--grow, 1)); gap: calc(4px * var(--grow, 1)); }
+.cc .cc-top .bd-scram { overflow: hidden; } .cc .cc-top .bd-scram * { max-width: 100%; white-space: normal !important; } .cc .cc-top .bd-scram > * ~ * { font-size: 12.8px !important; line-height: 1.02 !important; } .cc.cc-small .cc-top .bd-scram > * ~ * { font-size: 19.4px !important; line-height: 1 !important; }
+.cc .cc-gname { white-space: nowrap !important; } .cc:not(.cc-small) .cc-gname { font-size: 12.8px !important; }
+/* a gauge's note (a trip limit, LO TRIP BLKD) beside its name while both fit, else on a line of its own */
+.cc .cc-ghead { flex-wrap: wrap; gap: 2px 6px !important; } .cc .cc-gname + * { letter-spacing: 0 !important; }
+/* a gauge's figure, unit, HI or LO and trend arrow side by side, a four-digit figure too */
+.cc .cc-ghead + * { gap: 3px !important; } .cc .cc-ghead + * > :last-child { width: 15px !important; } .cc:not(.cc-small) .cc-ghead + * > :first-child { gap: 3px !important; } .cc:not(.cc-small) .cc-ghead + * .bd-ip-val { font-size: 25px !important; } .cc .cc-ghead + * .bd-ip-unit { white-space: nowrap; } .cc .cc-ghead + * .bd-ip-val { outline-offset: 0 !important; outline-width: 2px !important; } .cc.cc-small .cc-ghead + * .bd-ip-val { outline-width: 3px !important; } .cc:not(.cc-small) .cc-gname { letter-spacing: -.15px !important; }
+/* a click on a machine: its controls light for a moment, then keep the quiet mark */
+@keyframes cc-flash { 0%, 60% { box-shadow: 0 0 0 2px #e6eef4; } 100% { box-shadow: 0 0 0 2px transparent; } } .cc .cc-flash { animation: cc-flash 1.4s ease-out 1; }
+@media (prefers-reduced-motion: reduce) { .cc .cc-flash { animation: none; } }
+/* a control in hand: what it moves, in white (yellow and red are trouble, cyan is a walkthrough). Over the dimming; nothing changes its place */
+.cc .cc-hit, .cc .cc-full { opacity: 1 !important; } .cc .cc-hit { filter: drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 1.2px #fff) drop-shadow(0 0 4px #fff); }
+.cc .cc-glow, .cc .cc-bits { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; z-index: 0; } .cc .cc-bits { z-index: 5; } .cc-glow polyline { fill: none; stroke: #fff; stroke-width: 15; stroke-linejoin: round; } .cc-bits rect { fill: none; stroke: #fff; stroke-width: 2.4; } .cc-small .cc-bits rect { stroke-width: 3.4; }
+.cc .cc-panel .cc-tile.cc-hint { outline: 2px solid #fff; outline-offset: 1px; border-radius: 3px; } .cc .cc-sec.cc-hint { box-shadow: inset 0 0 0 1.5px #fff; border-radius: 3px; }
+.cc .cc-tile :disabled { pointer-events: none; }   /* a key that is off still shows what it belongs to */
+/* under the Instructor's own words */
+/* A report keeps all the room it has without the list; the list takes what is left, or stands below it and the card scrolls */
+.instr-body:has(> #ccNeed:not([hidden])) { overflow-y: auto !important; } .instr-body:has(> #ccNeed:not([hidden])) > #instrLog { flex: 0 0 auto; max-height: 100%; } #ccNeed { flex: 1 0 auto; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--border); } #ccNeed[hidden] { display: none; }
+#ccNeed h3 { margin: 0 0 6px; font-size: 13px; font-weight: 600; color: var(--text); } #ccNeed p { margin: 6px 0 0; font-size: 12px; color: var(--text-2); }
+#ccNeed .cc-todo { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; width: 100%; box-sizing: border-box; margin: 0 0 4px; padding: 5px 8px; text-align: left; font-family: inherit; font-size: 12.5px; line-height: 1.3; color: #ffd166; background: #1a222b; border: 1px solid #3a4a58; border-radius: 4px; cursor: pointer; } #ccNeed .cc-todo b { font-weight: 600; } #ccNeed .cc-todo span { flex: none; color: var(--text-2); } #ccNeed .cc-c-r { color: #ff8a72; } #ccNeed .cc-todo:hover, #ccNeed .cc-todo:focus-visible { border-color: #e6eef4; }
+/* a box with a word before it */
+.cc .cc-box > .cc-cells:has(> .bd-value) { flex: none; gap: 10px; } .cc .cc-box > .cc-cells:has(> .bd-value) > .cc-tile:not(.bd-value) { flex: 0 0 112px; } .cc-small .cc-box > .cc-cells:has(> .bd-value) > .cc-tile:not(.bd-value) { flex-basis: 134px; }
+/* a small window: headings that need it take a second line, the sections stand closer */
+.cc-small .cc-slot .cc-head { flex-wrap: wrap; gap: 0 8px; } .cc-small .cc-slot .cc-head > .cc-cells { margin-left: auto; } .cc.cc-small .cc-sec { gap: 4px; padding: 3px 6px 5px; } .cc.cc-small .cc-b-primary .cc-sec { padding: 2px 6px 3px; }   /* in SI the relief tank's pressure takes a second line there */
+.cc.cc-small .cc-pin { margin-top: 4px; padding: 1px 6px 4px; gap: 2px 12px; } .cc.cc-small .cc-tabs { margin-top: 11px; } .cc.cc-small .cc-panel:not(.bp) .cc-tabs { margin-top: 22px; }   /* room for the touch area of Load's down arrow: 24 px on the screen (QW6); the rows give it (fit) */
+ .cc.cc-small .cc-brk { height: 3px; } .cc.cc-small .cc-tab { height: 28px; }
+.cc:not(.cc-small) .cc-tab { height: 26px; } .cc:not(.cc-small) .cc-tabs { margin-top: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap > .cc-cells { gap: 6px; } .cc:not(.cc-small) .cc-pin .cc-cap { gap: 4px; } .cc:not(.cc-small) .cc-pin .cc-title { letter-spacing: -.1px; }
+/* the figures on the plant are the larger ones */
+.cc:not(.cc-small) .cc-tag .cc-copy { font-size: 16.5px; }
+/* Load on its way (going() in ui/board_cards.js): by the Load box, in a place that is always kept */
+.cc .cc-going { flex: 1 1 0; min-width: 0; overflow: hidden; white-space: nowrap; font: 500 12px/14px var(--cc-font); color: #dfe7ec; } .cc-small .cc-going { font-size: calc(var(--fs) * .92); line-height: 1.1; }
+.cc .cc-cap:has(> .cc-going) > .cc-cells { order: 1; }   /* between the name and the output: the box keeps its place */
+.cc:not(.cc-small) .cc-pin .cc-cap:has(> .cc-going) > .cc-cells { flex: 0 0 168px; justify-content: flex-end; }   /* Safari counts the number box at its unshrunk width and left no room beside the name */

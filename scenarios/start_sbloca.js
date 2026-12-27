@@ -57,43 +57,43 @@
           ['0 s', 'A small pipe breaks in the coolant loop.', 'No alarm names it.',
             { done: { p: 'leak_flow', min: 1e-5 }, hl: ['Reactor Vessel'] }],
           // MEASURED: PRESSURIZER PRESSURE LOW at 0:01; level under 40 % at 0:13, all three seeds.
-          ['15 s', 'Plant pressure and pressurizer level fall.', 'PRESSURIZER PRESSURE LOW sounds.',
+          ['15 s', 'Primary pressure and Pressurizer level fall.', 'PRESSURIZER PRESSURE LOW sounds.',
             { done: { p: 'pzr_level_pct', max: 40 }, hl: ['Plant Pressure', 'Pressurizer Level'] }],
           // MEASURED: the reactor trips at 0:22-0:25 on OVERTEMPERATURE DELTA-T (ot_delta_t), SI at 0:34 on LOW PRESSURIZER PRESSURE.
           // Ginna's analysis trips on low pressurizer pressure (UFSAR ch15 §15.6.4.1.3.4): the departure of DESIGN_COMPANION 8.55.
-          ['35 s', 'The reactor trips; safety injection starts.', 'Overtemperature delta-T trips it; low pressurizer pressure starts injection.',
+          ['35 s', 'The reactor trips, and safety injection (ECCS) starts.', 'The water is too hot for its pressure, and that trips the reactor (overtemperature ΔT). Low pressure in the pressurizer starts safety injection.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
           // MEASURED 0:34. Level shrinks 65 -> 39.9-40.7 %, just above the 28-38 % band the AFW valve feeds in (33 +/- 5 %, WTSM 19.0
           // step 15), then main feed's coast-down lifts it past 75 % (2:25). AFW delivers 0.000 all run.
           // One lumped steam generator stands for Ginna's two: the row says it in the singular.
-          ['35 s', 'The AFW (auxiliary feedwater) pumps start.', 'They add no water: level dips to about 40 %, and they feed only below 38 %.',
+          ['35 s', 'The auxiliary feed pumps start.', 'They add no water yet: Steam gen. level dips to about 40 %, and they feed only below 38 %.',
             { done: { p: 'afw_pump_running', v: true, and: { p: 'sg_level_pct', min: 38 } }, hl: ['AFW', 'SG Level'] }],
           // MEASURED 0:43: subcooling 0, the pressurizer empty (0:37).
-          ['45 s', 'The water boils.', 'SUBCOOLING MARGIN reads 0.',
+          ['45 s', 'The water boils.', 'Subcooling reads 0.',
             { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }],
           // The rule (Ginna E-0 step 14): met at 0:40-0:43; the route presses 30 s later. What the trip does here, MEASURED: level is back
           // over 10 % at 1 h 31 min with the pumps off and never in 3 h with them on; the core stays covered either way. It is not all
           // gain: with them on the water bottoms at 68 % and not 54 %, and subcooling is back for good at 1 h 8 min (8.55).
           // The JPM's "[240 psi adverse CNMT]" variant has no threshold in the corpus, so the row keeps 210, UNVERIFIED.
-          ['1 min', 'Press OFF on the RCP (reactor coolant pump) card.', 'Do it once safety injection is running and plant pressure is within 210 psi of steam pressure. The core stays covered either way here, but pressurizer level comes back only with the pumps off.',
+          ['1 min', 'Emergency tab: when safety injection is running and Primary pressure is within 210 psi of Steam pressure, press OFF beside Coolant pump.', 'The core stays covered either way here, but Pressurizer level comes back only with the pump off.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false, after: 'si' }, hl: ['RCP — Off', 'Plant Pressure', 'SG Pressure'], due: false }]] },   // due: false — it waits on a reading (the rule), not the clock (lane/dbfix, 2026-12-15)
         { head: 'Cool down to bring pressure down', rows: [
           // 5 min, was 10 (2026-12-23): at 10 min the 20 % break leaves the dumps 5 min of work, and they touch 2 % by luck (10:46-12:46).
           // MEASURED ticks at 5:52-5:58 for the press at 5:00, so it falls due at 7 min. The row grades the mode AUTO selects, not the
           // valve alone (#960): the post-trip Tavg-mode dumps stand 2.6 % open with no press.
           // Skipped, the core uncovers for a while at 20:46 (3.6 %, cladding 677 degF).
-          ['5 min', 'Steam dump card: press AUTO, type 135 in DUMP SETPOINT.', 'They cool 60 °F an hour. From about 15 min the break cools faster, so they shut; pressed later, they may never open.',
+          ['5 min', 'Emergency tab: press AUTO under Steam dump, then type 135 in Dump setting and press Enter.', 'The steam dump cools the plant by 60 °F an hour. From about 15 min the break cools it faster, so the dump shuts. If you press later, it may never open.',
             { act: true, due: 420, done: { id: 'cd', p: 'steam_pressure_mpa', max: 6.996, after: 'boil', and: [{ p: 'steam_dump_valve_pct', min: 2 }, { p: 'steam_dump_mode', ch: 'ctl', v: 'pressure' }] }, hl: ['Steam Dump — Auto', 'Dump Setpoint'] }],
           // MEASURED 17:22-17:28 at 900 psig (6.307 MPa absolute). An event, not a step: it ticks on the plant whether or not the dumps
           // opened (critic 2026-12-15).
-          ['17 min', 'Plant pressure follows steam pressure down.', 'The loop is boiling.',
+          ['17 min', 'Primary pressure follows Steam pressure down.', 'The loop is boiling, and boiling water is as hot as its pressure allows. As the steam generator cools the water, the pressure falls.',
             { done: { id: 'follow', p: 'pressure_mpa', max: 6.307, after: 'boil' }, hl: ['Plant Pressure', 'SG Pressure'] }],
-          // MEASURED 33:16-33:22 at 650 psig. Ginna's analysis: 714.7 psia.
-          ['33 min', 'The accumulators inject.', 'Below about 650 psi.',
+          // MEASURED 33:16-33:22 at 650 psig, which the board prints as 663-665 psi (it reads absolute). Ginna's analysis: 714.7 psia.
+          ['33 min', 'The accumulators inject.', 'Primary pressure is below the pressure of their gas, about 665 psi.',
             { done: { id: 'acc', p: 'accumulators_discharging', v: true }, hl: ['Accumulators'] }],
           // MEASURED 67:37-67:43 at 140 psig (1.066 MPa absolute); from 1 h 15 min to 3 h it stays 77-138 psig while steam falls to
-          // 18. The low-head pumps' curve starts at 200 psig (pwr2_eccs LHSI, sourced there) and carries most of the flow by 100.
-          ['1 h 8 min', 'Plant pressure settles near 100 psi; steam pressure keeps falling.', 'Low-pressure injection pumps start below 200 psi and hold it there.',
+          // 18. On the board (absolute, seeds 42 / 7 / 123, 2026-12-27): 154 psi at the tick, 106-129 psi from 1 h 30 min to 3 h, 119-121 at 2 h. The low-head pumps' curve starts at 200 psig (pwr2_eccs LHSI, sourced there) and carries most of the flow by 100.
+          ['1 h 8 min', 'Primary pressure settles near 120 psi, and Steam pressure keeps falling.', 'The low-pressure pumps of safety injection add water below 215 psi and hold it there.',
             { done: { id: 'hold', p: 'pressure_mpa', max: 1.066, after: 'acc' }, hl: ['Plant Pressure', 'SG Pressure', 'ECCS'] }],
           // Ginna UFSAR ch15 §15.6.3.3.3.1 (tube rupture): SI is terminated with subcooling above 18 degF and pressurizer level above 10 %
           // (and pressure steady or rising, AFW available); ES-1.2's own numbers UNVERIFIED. Until 2026-12-23 the row
@@ -101,7 +101,7 @@
           // checked. Subcooling alone passes 20 degF near 1 h 40 min on all 16 (98:49-99:43), for 216 to 321 s in all.
           // The board's ECCS STOP stops both pumps (owner 2026-12-09), so this is a row to watch, not a step: pressed here the core
           // uncovers about 1 h 40 min later (run_start_sbloca section 7).
-          ['1 h 40 min', 'Subcooling passes 20 °F for a few minutes.', 'Leave safety injection on: ECCS STOP here uncovers the core later.',
+          ['1 h 40 min', 'Subcooling rises above 20 °F for a few minutes.', 'Leave safety injection on. STOP here lets the water fall below the top of the fuel later.',
             { done: { id: 'back', p: 'subcooling_c', min: 11.12, after: 'acc' }, hl: ['Subcooling Margin', 'ECCS'] }]] }],
       /* MEASURED on the route: see run_start_sbloca section 2 (the end line) and section 7 (ECCS STOP at the cue). */
       end: 'Follow these steps and the fuel stays covered with water the whole way.'   // what the RCP trip does is on its row and in Manuals 02 section 5.6, not here (owner 2026-12-15, note 5)

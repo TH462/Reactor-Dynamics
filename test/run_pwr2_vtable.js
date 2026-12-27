@@ -129,6 +129,26 @@ function runSuite(T, rec, quiet) {
   ckT('deep superheat is the loosest region, and DECLARED', Math.abs(deep.w) < 1.0,
       deep.w.toFixed(4) + ' % at x > 1.5 -- very dry steam, severe-accident territory');
 
+  /* ---- 2a. THE HOT END (#563 item 7) -----------------------------------------------------
+   * The band above stops at x = 2.5 and the grid used to stop at 2.6, so nothing here saw density
+   * freeze at high pressure. Swept in TEMPERATURE, the vapour branch's own limit, to 2900 degC. */
+  function hot(tlo, thi) {
+    var w = 0;
+    for (var pi = 0; pi < 40; pi++) {
+      var P = 10 * Math.pow(1.8, (pi + 0.37) / 40);
+      for (var ti = 0; ti < 80; ti++) {
+        var h = W.h_v(tlo + (thi - tlo) * (ti + 0.41) / 80, P);
+        w = Math.max(w, 100 * Math.abs(T.rho_from_h(h, P) / W.rho_from_h(h, P) - 1));
+      }
+    }
+    return w;
+  }
+  var hv = hot(700, 1000), hx = hot(1000, 2900);
+  ckT('hot steam at 10-18 MPa follows Layer 0 to its 1000 degC limit (#563)', hv < 0.5, hv.toFixed(3) + ' % worst');
+  ckT('...and over the declared extension to 2900 degC', hx < 2.5, hx.toFixed(3) + ' % worst');
+  var sl = (T.rho_from_h(4200, 17) - T.rho_from_h(4000, 17)) / (W.rho_from_h(4200, 17) - W.rho_from_h(4000, 17));
+  ck('density still falls as the steam heats, 4000 to 4200 kJ/kg at 17 MPa', sl, 1, 0.05, '(ratio to Layer 0; 0 when frozen)');
+
   /* ---- 2b. THE DERIVATIVE, WHICH IS WHAT THE SOLVER ACTUALLY READS -------------------
    * ADDED after the first wiring attempt was reverted (D1 §27). The table met the ruled 0.06 %
    * on rho and its d(rho)/dP was **57 % wrong at the scale a timestep moves pressure** — and all
@@ -260,7 +280,9 @@ var MUTATIONS = [
    * the resolution for accuracy's sake -- it is a check on the thing that DOES change, memory,
    * so a future inflation back to 2000 has to justify itself. */
   ['the subcooled table silently inflated 5x in memory',
-   'var NH = 400;', 'var NH = 2000;']];
+   'var NH = 400;', 'var NH = 2000;'],
+  ['the hot end of the wing cut back to x = 2.6 (#563: density freezes)',
+   'var X_TOP = 10, NTOP = 20;', 'var X_TOP = 2.6001, NTOP = 20;']];
 
 /* ---- THE CLEAN-RUN GUARD --------------------------------------------------------------
  * A MUTATION SELF-TEST IS ONLY MEANINGFUL IF THE UNMUTATED SUITE IS GREEN. If any check fails in

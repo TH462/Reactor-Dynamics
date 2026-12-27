@@ -594,6 +594,7 @@
       dump_duty_kW:         Q_dump,
       rejected_kW:          Q_rej,
       air_frac:             cd.air_frac,
+      air_leak_frac:        leak,            /* the hole's size, 0..1 of the largest: the inflow in this law */
       /* ⚠ THE C-9 PERMISSIVE IS REPORTED, NEVER ENFORCED (HR5). This layer says whether the
        * condenser is in a state the interlock would accept; the control layer decides what to do
        * about it, and pwr2_relief.js takes availability as a driver precisely so that decision

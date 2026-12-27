@@ -161,6 +161,10 @@ function runSuite(R, rec, quiet) {
                F.steadyFuelTemp(F.deriveGeometry(), RATED, TREF)) < 0.5,
       'created at ' + R.createReactor({ P: 1.0, coolTemp_c: TREF }).fuel.T_fuel_c.toFixed(1) +
       ' degC against a solve of ' + F.steadyFuelTemp(F.deriveGeometry(), RATED, TREF).toFixed(1));
+  ckT('a shutdown core is built with its fuel settled on its DECAY heat, not on the fission power alone (#863)', (function () {
+        var past = K.shutdownInventories(90 * 86400), q = K.decaySum(past.H);
+        var t = R.createReactor({ P: 2e-9, coolTemp_c: 200, H: past.H }).fuel.T_fuel_c;
+        return t > 200.1 && Math.abs(t - F.steadyFuelTemp(F.deriveGeometry(), RATED * q, 200)) < 1e-3; })(), 'coolant 200 degC, ninety days after full power');
   ckT('...and a reactor built at PART power settles its fuel lower',
       R.createReactor({ P: 0.5, coolTemp_c: TREF }).fuel.T_fuel_c <
       R.createReactor({ P: 1.0, coolTemp_c: TREF }).fuel.T_fuel_c - 100,
@@ -827,16 +831,18 @@ var MUTATIONS = [
    "      if (sys.nodes[i].id === 'core') return TFH(sys.nodes[i].h, sys.P);",
    "      if (sys.nodes[i].id === 'hot_leg') return TFH(sys.nodes[i].h, sys.P);"],
   ['fuel is NOT initialised on its steady solve (a 15 s lurch at t=0 that looks like physics)',
-   '                               T_fuel_c: F.steadyFuelTemp(geom, rated * kin.P, cool),',
+   '                               T_fuel_c: F.steadyFuelTemp(geom, rated * q0, cool),',
    '                               T_fuel_c: 693,'],
   /* THE CLAD IC MATTERS MORE THAN THE FUEL'S, not less: its heat capacity is ~1/50th, so a clad
    * started at the wrong temperature dumps or absorbs its error in a fraction of a second and
    * shows up as a spike in the heat reaching the coolant on step one. */
   ['the CLAD is not initialised on its steady solve (a heat spike into the coolant at t=0)',
-   '                               T_clad_c: F.steadyCladTemp(geom, rated * kin.P, cool) });',
+   '                               T_clad_c: F.steadyCladTemp(geom, rated * q0, cool) });',
    '                               T_clad_c: 20 });'],
   ['the initial fuel solve ignores the power it is built at',
-   'F.steadyFuelTemp(geom, rated * kin.P, cool)', 'F.steadyFuelTemp(geom, rated, cool)'],
+   'F.steadyFuelTemp(geom, rated * q0, cool)', 'F.steadyFuelTemp(geom, rated, cool)'],
+  ['a shutdown core is built with its fuel at coolant temperature, its decay heat ignored (#863)',
+   'var q0 = opts.H === undefined ? kin.P', 'var q0 = true ? kin.P'],
   ['boron never reaches kinetics (the operator control is inert)',
    '      boron_ppm:  drivers.boron_ppm,', '      boron_ppm:  0,'],
   ['rods never reach kinetics (a scram does nothing)',

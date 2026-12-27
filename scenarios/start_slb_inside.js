@@ -37,12 +37,12 @@
       parts: [
         { head: 'Recognize the break', rows: [
           // MEASURED 0:05 both seeds (0 psig start; 0:03 from 1.0 psig): CTMT past 2 psig (0.115 MPa absolute).
-          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'CTMT (containment pressure, psig) rises.',
+          ['0 s', 'A 6-inch steam pipe breaks inside containment.', 'Containment rises above 0 psig.',
             { done: { id: 'brk', p: 'containment_pressure_mpa', min: 0.11512 }, hl: ['Containment Pressure'] }],
           // MEASURED 0:12 both seeds (0:09 from 1.0 psig), cause si_hi_ctmt_press; injection flow starts at 2:20, primary 1,387 psia (the pumps' head).
           ['10 s', 'The reactor trips; safety injection actuates.', 'On CONTAINMENT PRESSURE HIGH. Flow starts near 2 min.',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true, after: 'brk', and: { p: 'scrammed', v: true } }, hl: ['ECCS', 'HPI'] }],
-          ['1 min', 'Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM?.', 'Or it shuts itself near 100 s.',
+          ['1 min', 'Emergency tab: press CLOSE beside Main steam valve (MSIV), then CONFIRM? within 3 s.', 'Or it shuts itself near 100 s.',
             { act: true, done: { id: 'msiv', p: 'msiv_open', v: false, after: 'brk' }, hl: ['MSIV'] }],
           // MEASURED 2026-12-21 (after the #848 2.0 s high-high confirmation): spray flowing at 2:13-2:14, 35.9 psig. Earlier: MEASURED 2:08: spray flowing at 35.4 psig. The high-high signal came at 1:41 (30 psig); the fans run from SI. (#799 walls, 0 psig start, 2026-12-15)
           ['2 min', 'Spray starts (30 psig signal).', 'Containment Spray Running sounds.',

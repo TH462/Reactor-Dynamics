@@ -30,8 +30,129 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-## [1.12.0-rc3] — 2026-12-26
+## [1.12.0-rc4] — 2026-12-27
 
+### Fixed — from the reviews of the merged candidate (2026-12-27)
+
+- **A workstep that only opens or closes a list gets its X from the press**, not before (Startup Part 2 steps 9, 12, 16; Startup Part 3 step 1). Continue does not wait for it.
+- **The accumulator valve opens above 1615 psi (11.13 MPa); only closing is refused.** Startup Part 1 step 14 said the opposite and asked for a Rewind.
+- The trip report names the alarm list as the board in front of the player does, and the causes in the trip notice use the board's names.
+- Presses in the Announcements are no plant commands in the usage numbers.
+- Continue in the Main Menu names the step that opens.
+- The button after a slowed clock reads "Go to 600×" when the clock never ran at that speed.
+- Two text reviews: nine walkthroughs, the Instructor, two scenario lists, manual chapters 1 to 8.
+
+### Fixed — the way back to the time warp (2026-12-26)
+
+- **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".** It is not offered where it would lead into the same drop again.
+- **Holding a rod button at 1× no longer keeps the clock there.** With SLOW lit it goes up to 10×, after the usual two-second notice. A 1× the player pressed on that step stays.
+
+### Added — continuous actions in the walkthroughs (2026-12-26)
+
+- **What has to stay in range through a step stands over the worksteps as a "Continuous action"**, with its own circle and a word for its state: in range, falling or rising toward a limit, out of range. When it is due its line is marked first.
+- **After the plant lowers Load by itself the rods come first, then the Load**, in Raise Power 3, 4 and 5. In step 5 only "Type 100 in Load" was marked, with the water 19 °F (10.6 °C) too hot, and the reactor tripped within 70 plant-seconds.
+- The continuous action also speaks while Continue is lit.
+- The button "Leave it" on the Instructor's messages reads "Dismiss".
+- **A gauge is marked for watching only when a sentence of the step says what for.** With Continue lit none is.
+- The thumbs at the end of a walkthrough are gone; a line offers the feedback form.
+
+### Changed — the walkthrough menu, the introductions, the tab's name, step 1 (2026-12-26)
+
+- **A walkthrough opens as a card in the Main Menu**, one at a time: its introduction, how long it takes and Start. The step card carries no introduction any more. At the end of a walkthrough the next one is offered with one line and Start.
+- **All nine introductions are new**: what the plant is doing, where you take it and by what means.
+- **The side panel's first tab is named for what runs**: Walkthrough, Scenario, or Instructor in free play.
+- **A walkthrough always opens at step 1.** Worksteps the plant has already done carry their X and Continue is lit; before, the steps were skipped. A save comes back on its own step. What a step grades is unchanged.
+
+### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
+
+- **The list "Checks" under the steps is gone.** Each action says what must be true for it to be finished ("Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F.").
+- **One open circle, left of the number of the workstep in work**; a circle with an X on each finished one; only a number on the rest. A finished one whose reading falls out again is in work again.
+- A "Keep ..." sentence turns yellow while its reading is out of range.
+- **On a phone the finished worksteps fold into one line**, "1 to 3 done"; a tap shows them. It never changes under a finger.
+- What a step grades, the order of its checks and when Continue lights are unchanged.
+
+### Fixed — "More information" holds the story of the step and nothing else (2026-12-26)
+
+- The thirteen old notes that still stood under the story are gone. What the player needs of them is a line that shows when it applies.
+- **Raise Power says what to do when the plant lowers Load by itself:** hold INSERT until ΔREF is below +5.0, then type the Load again. Before, the marked action asked for the Load while the water was still too hot.
+- **"Takes about" is right on a plant that comes from the part before.** The first cooldown step takes 3 plant-minutes if the boron is already there, not 60. The route tests now hold these times on every chained ride too.
+- The heat left right after a stop from full power is about 6 % of that power, not 2 %.
+
+### Added — an "Expected alarms" section in the walkthrough steps (2026-12-26)
+
+- **A shut steam dump is no longer yellow during a heatup.** Below normal temperature with the reactor shut down, closed is right, so the button is white and leaves "Needs attention".
+- **A step that raises alarms lists them between the actions and Continue**: the name as the alarm list has it, when, and why it is normal; "possible" when it comes in some runs only, "On" while it is on. The alarm list marks the same alarms "Expected".
+- Steps carry one `alarms` list in place of `alarm`, `expect_alarms` and `predicts_alarms`. The clock drops for the same alarms as before, but for those named below.
+- Alarms that come together for one reason share one line, then a row for each name.
+- **The step card fills the Instructor panel.** It scrolled in the upper half over an empty lower half. "Needs attention" keeps the room of one line below it. A second or third line still takes room from the card and can lift Continue, by up to 82 px in a 998 px high window; that room is then kept to the end of the step.
+- **"Expected" means this raise of the alarm, not its name.** A trip the player did not press is never Expected; an alarm that goes out and comes back on a later step is not either. After a reactor trip or safety injection that the step does not list, nothing is Expected until Rewind or a new start. A save made before this shows such an alarm without the word.
+- Raise Power 3 to 5 no longer list Heatup Rate High (a limit), and steps 4 and 5, Lower Power 2 and 4 no longer list Pressurizer Pressure Low (it came only after a mistake). The clock drops to 1× for them.
+- Shutdown 3 and Cooldown 1 no longer hold the clock through Cooldown Rate High or Pressurizer Pressure Low: only a trip from high power raises them.
+- Lower Power 2 no longer announces three alarms that came on none of the measured rides.
+
+### Changed: "More information" in the walkthroughs (2026-12-26)
+
+- **The background of each step is new and is one story through a walkthrough.** It says why the step is done and what happens in the plant. It no longer repeats alarms or holds instructions: those are actions, checks, or lines that appear when the plant needs them.
+- **It stands under Rewind step and Continue**, open at first. Close it and it stays closed until you open it again, also on your next visit. Opening or closing it does not move Continue.
+- **Waits have one place:** "Takes about 4 plant-minutes" beside "Checks".
+
+### Changed — the shutdown starts make decay heat (#863, #887; 2026-12-26)
+
+- **Hot Standby and Cold Shutdown (and the unlisted Mode 4 start) are a plant that ran at full power and shut down 90 days ago.** They made 0.01 W; they make 0.077 % of rated, 230 kW, with no xenon. Shutdown cooling carries it: Cooler flow starts at 10 % in Cold Shutdown. Boron, rods and the startup are unchanged (critical at step 492 before and after).
+- **Startup Part 1 takes about 7½ plant-hours, was 8**, and Pressurizer level peaks near 52 %, was 43 %. Step 8 sets Cooler flow to 0. Migration: an old save keeps the decay heat and the Cooler flow it was saved with (its slow decay group is shared out over three).
+- **Decay heat follows the published curve out to 90 days** (six groups, were four); the first 28 hours move by at most 1.4 %.
+
+- Usage data counts Save, Load, a save that did not open (one of three reasons) and Continue
+  (walkthrough or free play, age band). New event `save_use`, not a `command`. The Worker must be
+  deployed before these are stored.
+- Fixed: picking the same save file a second time did nothing. It now loads again.
+
+### Added — announcements in the Main Menu (2026-12-26)
+- A section at the top of the Main Menu says what is new, with a link to the quick tour, the changelog and, once it has an address, the classic board. It is open by default. Hide folds it to one line with the newest title, until a newer entry exists. Entries are data in `site/news.js`.
+- Closing the changelog or the legal pages over the Main Menu or Settings no longer starts the plant behind that window.
+
+### Fixed — LATCH after a trip, and the messages on a phone (2026-12-26)
+- **A turbine trip sets Load to 0.** Westinghouse's digital turbine control does (US patent 3,934,128: on an unlatch the reference and the demand "are immediately reset to zero"; its example is a fossil unit, and it says the design also suits nuclear ones).
+  The old load came back whole at LATCH: 120 s after a full power scram the turbine tripped again on high steam generator level after 4 to 5 s, each time. A number typed while the turbine is
+  tripped stands in the box, and the turbine climbs to it from 0 at Load rate after LATCH. `tb.refReset` is in the save; an older save made while tripped gets the reset on its first step.
+- Shutdown Part 2 has two steps: "Type 0 in Load" is gone. A save on the old step 2 or 3 opens on step 2.
+- On a phone a message stands over the plant drawing, not over PLAY and the gauges; a tap closes it. Every message stays 2 s plus 45 ms a character, 5 s at least for a refusal.
+- `test/board_names.js` checks that a key named with its heading or its tab belongs there.
+
+### Changed — 1.12 ships the board of 1.12.0-rc3 (2026-12-26)
+- The new board below waits for 1.13: `?board=new` opens it on a test build, never on the live site or in the offline file (`ui/board_choice.js`). Walkthroughs, messages, scanner, tour and manual name the board that ships (`ui/board_words.js`, `Blueprint/manual_new_board.txt`).
+- On its phone page the finished worksteps fold to one line, by touch and by Enter.
+
+### Added — the new desktop board and the phone layout, for 1.13 (2026-12-26)
+- The board has a drawing of the plant and one panel of controls with six tabs. Rods, Load and SCRAM are always in sight.
+- The phone shows the same board upright, with gauges on top and the tabs at the thumbs.
+- Leaks and breaks are drawn at their place.
+- The pumps are one piece: the suction opens through the rim, nothing lies over the blades, and the water runs on from pipe to casing to pipe. The condensate pump hangs straight under the condenser, the polishers stand beside it. On the phone the feed pump no longer covers the auxiliary feed turbine (`test/verify_phone_cards_ui.js`).
+- After a trip the report says what to do now. On the Simplified PWR it asks for less feed when the feed is still high.
+
+### Changed
+- **Three walkthrough texts name their tab on the phone**: Coolant flow in Startup Part 2 step 1, Letdown in Raise Power steps 3 to 5, Cooler flow in Cooldown step 11. Gate: `verify_walkthrough_board_ui`, every name looked up on the running board.
+- The outline comes from one table, `RD.CKL_HL`, with the 1.12 code in `ui/app.js` (`cklMarked`). `RD.CklShort.ring` and `test/run_ckl_rings.js` are gone; `test/ckl_ring.js` reads the new names. Kept from them: a cue is forgotten on another timeline, and a set of taps rings its own direction.
+
+### Fixed — six small fixes (2026-12-26)
+
+- **Very hot steam at high pressure keeps losing density as it heats** (#563 item 7). It used to stop changing above about 4000 kJ/kg. Only a badly damaged core gets there; every cooler state is unchanged to the last digit.
+- **A command the plant refuses says why in plain words, and what to do** (#568 item 4). The engine and the shell attach a sentence per register to each interlock; the service returns it as `blocked` / `INTERLOCK` instead of throwing. `cmd()` in `ui/app.js` no longer rewrites codes.
+- **Refusals name the new board's keys, headings and tabs, and the way out by its cause.** The turbine LATCH refusal names the failure that took the condenser or the feed pumps (grid power, circulating water, air leak); a refused trip reset names the standing cause, which the control kernel used to hide behind a general text. Gate: `run_pwr2_kernel` group R checks every key, tab, heading and valve against the board (`test/board_names.js` `unknown`), 5 new injections.
+- **Refusals and the charging, letdown and seal injection rows follow the Units setting** (#840 F8).
+- **Declared: the low pressurizer pressure trip stays armed below 8 % power** (#842, `DESIGN_COMPANION.md` 8.64). No plant change.
+- **A walkthrough restarted with `start_follow` gets the plant's normal automatic controls** (#905), as `start_checklist` does.
+- **COOLDOWN RATE reads 0 °F/hr on a steady plant** instead of flickering between -1 and +1 (#923). Rates of 4 °F/hr (2.2 °C/hr) and more show as before.
+
+### Changed — rulings of 2026-12-26
+
+- **ECCS STOP is refused after a failed scram while the reactor trip breakers are still closed (#829)**, and the message says what to do: ROD MG twice, or insert both banks. It works once both banks read 0, past the 60 s relay. The trip signal alone used to count as open breakers. Gate: `run_pwr2_shell` (+4 checks, +2 injections).
+
+
+- **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f. On the card board and the phone it stands on the plant, at the free place nearest the button. Gate: `verify_first_play_ui`.
+- **Background text under More is shorter: three sentences in most steps, never more than five** (#815). 42 texts rewritten; no number changed. Gate: `run_style`, five at most.
+- **Walkthrough steps say again what the short form had left out** (owner, 2026-12-26). Startup Part 2 step 12 says on its face that the wait takes about 20 plant-minutes, that REACTOR POWER reads 0.0 % for more than half of it, and that this is normal. SR, IR and PR are spelled out beside their buttons, RATE names its card, and the
+  STEAM DUMP steps say where the status word is. Under More: why the steam dump's AUTO turns yellow, the 17 % level trip, rods that stop at 103 %, LETDOWN that shuts by itself, a LOAD the plant lowered, and what a late withdrawal costs. Measured numbers: `Diagnostic/TUNING_LOG.md`, 2026-12-26-develop-d.
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f.
 
 ### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)

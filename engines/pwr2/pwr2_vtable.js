@@ -79,9 +79,15 @@
    * (measured: 1.116 -> 1.164 for 3x the pressure lines). */
   var NP1 = 700;   // 400 -> 700 with the #524 span growth, same ln(P) spacing
   var X_LO = -2.2, X_HI = 2.6, NSUB = 40, NDOME = 45, NSUP = 110;
+  /* THE HOT END (#563 item 7): 2.6 stops SHORT of the vapour range above about 2320 psia, where h_fg
+   * is small — at 17 MPa it is 3,980 kJ/kg, and density froze past it (37.34 kg/m3 at 4000 AND at
+   * 4200, direct 36.08 and 33.32). Layer 0 carries steam to TV_EXT_MAX (3000 degC), which is x = 9.95
+   * at P_MAX. These lines are ADDED past X_HI, evenly spaced in ln x; every line at or below 2.6
+   * stays where it was, so a state below it reads bit-identical. */
+  var X_TOP = 10, NTOP = 20;
 
   var Pg = new Float64Array(NP);
-  var Xg = new Float64Array(NSUB + NDOME + NSUP - 1);
+  var Xg = new Float64Array(NSUB + NDOME + NSUP - 1 + NTOP);
   var LNV = null;                                 // ln(v), used ONLY in the superheated wing
   /* ---- THE SUBCOOLED BRANCH IS NOT INTERPOLATED IN PRESSURE AT ALL ----
    * It was, as a ratio to v_f(P), and that destroyed d(rho)/dP: v_f moves strongly with pressure
@@ -144,6 +150,7 @@
     for (i = 0; i < NSUB; i++) Xg[k++] = X_LO + (0 - X_LO) * i / NSUB;          // [X_LO, 0)
     for (i = 0; i < NDOME; i++) Xg[k++] = i / (NDOME - 1);                       // [0, 1] EXACT
     for (i = 1; i < NSUP; i++) Xg[k++] = 1 + (X_HI - 1) * i / (NSUP - 1);        // (1, X_HI]
+    for (i = 1; i <= NTOP; i++) Xg[k++] = X_HI * Math.pow(X_TOP / X_HI, i / NTOP); // (X_HI, X_TOP]
     NX = k;
   }
 

@@ -143,7 +143,7 @@ One click is one step at any speed. The shutdown bank always moves at the **FAST
 
 **Too far in.** The rods must stay far enough out that a trip still has enough of them left to drop. The lowest allowed position rises with power: 51 steps at 10 %, 224 at 50 % and 439 at 100 %. The alarm **Control Rods — Approaching Insertion Limit** comes 10 steps above it. **Control Rods — Insertion Limit** comes at it. Withdraw the bank, or add boron so that you can.
 
-**All the way out.** The alarm **Control Rods — Fully Withdrawn, No Rod Authority Left** comes at the top. Only boron can add more. See section 2.5.
+**All the way out.** The alarm **Control Rods — Fully Withdrawn, No Rod Authority Left** comes at the top. The rods can do no more. To strengthen the reaction further, lower the boron target. See section 2.5.
 
 **When the plant refuses to withdraw.** Four things stop withdrawal. The button flashes red and the message names the cause.
 
@@ -340,7 +340,7 @@ If **HTR PWR** shows power and pressure still will not rise, the heaters may be 
 
 ### 2.4.6 The relief valve is stuck open
 
-This happened in the Three Mile Island accident. The **PORV** word shows **CLOSED** because the valve was told to close. Steam is still leaving.
+This happened in the Three Mile Island accident. The **PORV** reading shows **CLOSED** because the valve was told to close. Steam is still leaving.
 
 **How to tell**
 
@@ -357,7 +357,7 @@ This happened in the Three Mile Island accident. The **PORV** word shows **CLOSE
 
 **How long you have.** At full power, **Pressurizer Pressure Low** came 31 seconds after the valve stuck and the reactor tripped at 2 min 38 s. With the block valve shut at 1 minute, the reactor did not trip.
 
-If you open the valve yourself, it is larger. The reactor tripped after 38 seconds.
+If you open the valve yourself, the opening is larger than in the failure. The reactor tripped after 38 seconds.
 
 ### 2.4.7 The spray is stuck open
 
@@ -520,9 +520,10 @@ If **INJ FLOW** is small, the pumps are not broken. The pressure is high.
 **Stopping it.** Stop only when **SUBCOOLING MARGIN** has recovered and the pressurizer level is steady. A high level alone is not a reason.
 
 1. Wait 60 seconds from the start. Before that, **STOP** is refused and a message counts the seconds.
-2. Press **STOP** once. It stops the pumps even if the pressure is still low.
-3. **MODE** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
-4. After you reset the trip, press **AUTO**.
+2. If the rods did not drop when the reactor tripped, put them in first (section 2.2.8). The reactor trip breakers are still closed, and **STOP** is refused until both banks read 0.
+3. Press **STOP** once. It stops the pumps even if the pressure is still low.
+4. **MODE** reads **NO AUTO**. No signal can start the pumps again until the reactor trip is reset. If you need them, press **START**.
+5. After you reset the trip, press **AUTO**.
 
 ### 2.7.2 Accumulators
 <!-- was 03 §11.1 -->
@@ -540,7 +541,7 @@ Below about 350 °F (176.7 °C) the steam generator is a poor way to remove heat
 
 | To do this | Do this on the **RHR** card |
 |---|---|
-| Put it in service | Set **HX SPLIT** low, then press **ALIGN** |
+| Put it in service | Set **HX SPLIT** to 7 %, then press **ALIGN** |
 | Cool faster or slower | Raise or lower **HX SPLIT** |
 | Take it out of service | Press **ISOLATE** |
 

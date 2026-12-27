@@ -120,7 +120,7 @@
    * actuation, not a consequence the player is already working. MEASURED: scram, relief valve
    * opened 50 s later while PRESSURIZER PRESSURE LOW (22-276 s) and COOLDOWN RATE HIGH (25-204 s)
    * light the board, 3600x: no drop in 4140 plant-s, injection included. Read off the annunciator
-   * (Hard Rule 1); a step's `expect_alarms` and an authored speed silence it as any alarm. */
+   * (Hard Rule 1); a step's `alarms` with `keeps_speed` and an authored speed silence it as any alarm. */
   var ANY_BOARD_ALARMS = { hpi_active: true };
   /* ...AND SO DOES ANY NEW CRITICAL ALARM (#965, player report mxtp0xvr). The quiet-board rule let a lit board swallow
    * every later arrival, and a shut-down plant keeps its board lit for whole legs: from 350 degF the heatup's Mode 3
@@ -130,7 +130,7 @@
    * and heatup 9-14, and ten critical alarms that could never drop WARP there. A critical is the plant's own "act
    * now", read as the kernel reports it after the mode reclassification, so a tile Mode 4-5 calls status is not one.
    * A WARNING arriving on a lit board still rides (#655's reason stands for those). A step that causes a critical on
-   * purpose declares it in `expect_alarms` and is not interrupted (`_stepExpectsAlarm`). */
+   * purpose lists it in `alarms` with `keeps_speed` and is not interrupted (`_stepExpectsAlarm`). */
   var ANY_BOARD_PRIORITIES = { critical: true };
   /* ANY_BOARD_ALARMS above is subsumed while hpi_active is critical (pwr_control.js); kept so a reclassification of that
    * tile cannot silently take safety injection's drop away. */
@@ -1150,7 +1150,7 @@
       /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
       if (this.timeAcceleration > (wd.to || 1)) {   // `to`: a walkthrough step that asks for SLOW rods has another speed lit (InstructorLayer._slowRods)
         this.timeAcceleration = wd.to || 1.0; this._authoredSpeed = false; this._applyTier();
-        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? 'look' : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
+        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? (wd.order ? 'order' : 'look') : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
       }
     }
     this._warpDrop = null;
@@ -1625,7 +1625,8 @@
 
   /* AN ALARM THE ACTIVE WALKTHROUGH STEP DECLARED IS NOT AN INTERRUPTION *(OWNER RULING,
    * 2026-09-14: "Only alarms the step is not expecting")*. A step declares the alarms its own
-   * evolution causes in `expect_alarms`; those do not break fast-forward, anything else does.
+   * evolution causes in `alarms`; the ones marked `keeps_speed` do not break fast-forward, anything else does,
+   * also an alarm the list names without that mark.
    *
    * WHY IT HAD TO BE A DECLARATION AND NOT A HEURISTIC. The board's own quiet rule is `#655`'s
    * (`_boardQuiet`): the FIRST warning or critical on a quiet board drops the clock, and every
@@ -1640,10 +1641,8 @@
    * 200 s of real time, about four minutes lost, and the player escaped it by guessing at Ack
    * All.
    *
-   * MATCHED ON THE ID, OR ON A SUBSTRING OF THE LABEL, case-insensitively. Ids are exact and are
-   * what an author should write; the label form exists because the alarm registry renames labels
-   * far more often than ids, and a declaration that silently stops matching re-creates the defect
-   * while reading as a fix. It is scoped to the ACTIVE step only: a declaration is a statement
+   * MATCHED ON THE ID, which the pool's gate holds to the alarm registry (run_checklist_pwr2_b section 12).
+   * It is scoped to the ACTIVE step only: a declaration is a statement
    * about one evolution, and letting it outlive the step turns it into a permanent exemption.
    *
    * IT IS DELIBERATELY INSIDE `_newAlarmOfPriority`, so BOTH callers inherit it — the fast-forward
@@ -1660,16 +1659,7 @@
     var ckl = this.instructor && this.instructor.checklist;
     if (!a || !ckl || ckl.complete || !ckl.proc || !ckl.proc.steps) return false;
     var st = ckl.proc.steps[ckl.idx];
-    var list = st && st.expect_alarms;
-    if (!list || !list.length) return false;
-    var id = String(a.id || ''), label = String(a.tile_label || a.label || '').toLowerCase();
-    for (var i = 0; i < list.length; i++) {
-      var w = String(list[i] || '');
-      if (!w) continue;
-      if (w === id) return true;
-      if (label && label.indexOf(w.toLowerCase()) !== -1) return true;
-    }
-    return false;
+    return ((st && st.alarms) || []).some(function (e) { return !!e.keeps_speed && e.id === a.id; });
   };
 
   SimulationService.prototype._anyAlarmNewlyFiring = function (now, prev, requireUnacked) {
@@ -1715,6 +1705,9 @@
       case 'set_attention_stops': this.attentionStops = !!command.value; return null;
       case 'set_instructor_rules':   // the preview flag `instructor_rules`, sent by the page
         if (this.instructor.setRules) this.instructor.setRules(command.on);
+        return null;
+      case 'set_windows':   // which lists and windows of the page are open, sent by the page (a walkthrough's `look` worksteps): not a plant command
+        if (this.instructor.setWindows && this.instructor.setWindows(command.open)) this._broadcast(this._assembleWithInstructor());
         return null;
       case 'save_state': return this.saveState();
       /* TRY AGAIN (#950 arcade — coordinator proposal 2026-12-16 on the owner's "make it easier for
@@ -1821,6 +1814,9 @@
           this.layer.setAutoChannel('all', false);   // clean board even without a plant reset
         }
         this.instructor.loadProcedure(proc, { procedure_id: proc.id, profile_key: key });
+        /* ON PWR2 A WALKTHROUGH STARTS WITH THE PLANT'S OWN AUTOMATION (#905), as `start_checklist` on a fresh plant does. The
+         * clean board left the aux feed valve lamp-lit in AUTO and standing at 100 %, held by nothing. */
+        if (key === 'pwr2' && this.layer.engageDefaults) this.layer.engageDefaults();
         this._applyAutoPreset(proc.auto_channels);
         var fsnap = this._assembleWithInstructor();
         this._broadcast(fsnap);
@@ -1909,7 +1905,16 @@
         }
         /* the Instructor's rules may ask whether a press was refused (`refused`): the answer is this very reply, or the engine's throw */
         var ret = null, no = true;
-        try { ret = this.instructor.handleCommand(command); no = !!ret && /^(refused|blocked|error)$/.test(ret.type); }
+        /* A PLANT INTERLOCK ANSWERS, IT DOES NOT THROW (#568 item 4): an engine refusal that carries the player's words
+         * comes back in the kernel's own blocked shape, in the register in force. Any other throw goes on up. */
+        var reg = this.activeRegister === 'industry' ? 'industry' : 'learning';
+        var say = function (q) { return { type: 'blocked', code: 'INTERLOCK', message: q[reg], received: command }; };
+        try {
+          try { ret = this.instructor.handleCommand(command); }
+          catch (eR) { if (!eR || !eR.refusal) throw eR; ret = say(eR.refusal); }
+          if (ret && ret.refusal) ret = say(ret.refusal);
+          no = !!ret && /^(refused|blocked|error)$/.test(ret.type);
+        }
         finally { if (no && this.instructor.noteRefusal) this.instructor.noteRefusal(command.action, this.simTime); }
         return ret;
     }

@@ -8,8 +8,8 @@ var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, MARKS = [5, 30, 
 var arg = function (k) { return (A.filter(function (a) { return a.indexOf('--' + k + '=') === 0; })[0] || '').slice(k.length + 3); };
 /* a wait that ends in a trip, known and accepted: the player has just set the plant moving on purpose, the card says to go on, and Rewind is offered. One that holds again must leave the list */
 var ACCEPTED = {
-  pwr_startup: { 10: 'the reactor is critical and nobody stops the rise; step 11 does. The card says to go on within 5 plant-minutes', 12: 'power rises until the feedwater of step 13 comes. The card says to go on within 5 plant-minutes' },
-  pwr_sg_level: { 2: 'the feed is 50 gpm short on purpose, and the level falls until step 3 feeds more. The card says to go on at once', 4: 'the load is raised with the feed left alone on purpose, and the level falls until step 5. The card says to go on at once' } };
+  pwr_startup: { 10: 'the reactor is critical and nobody stops the rise; step 11 does. The card says to press Continue within 5 plant-minutes', 12: 'power rises until the feedwater of step 13 comes. The card says to press Continue within 5 plant-minutes' },
+  pwr_sg_level: { 2: 'the feed is 50 gpm short on purpose, and the level falls until step 3 feeds more. The card says to press Continue at once', 4: 'the load is raised with the feed left alone on purpose, and the level falls until step 5. The card says to press Continue at once' } };
 var FROM = { pwr_startup: ['hot_zero_power', 200], pwr_raise_power: ['low_power', 120], pwr_hold_power: ['full_power_fresh', 420], pwr_lower_power: ['hot_full_power', 120], pwr_shutdown: ['full_power_fresh', 60],
   pwr_heatup: ['cold_shutdown', 700], pwr_cooldown: ['hot_zero_power', 700], pwr_pressure_control: ['hot_full_power', 60], pwr_sg_level: ['50_percent', 60] };
 function tripped(s) { var x = s.instruments.rps_scrammed; return !!((x && typeof x === 'object' ? x.value : x) || (s.true_state || {}).scrammed || (s.rps_state || {}).scrammed); }
@@ -54,18 +54,18 @@ part(['pwr_startup', 'pwr_lower_power', 'pwr_shutdown'], 'run_ckl_wait', functio
   var T = 'NOT BACK: the reactor tripped'; ck('an accepted step is accepted for a trip at the 30-minute mark or later, and for nothing else', known({ marks: ['lit', T] }) && !known({ marks: [T] }) && !known({ marks: ['lit', 'NOT BACK: not finished after 120 plant-minutes'] }));
   var P = function (id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === id; })[0]; }, e = P('pwr_lower_power').steps[0].accs[0], b;
   e.num = false; try { b = bad(waits('pwr_lower_power', [1], [5, 30])); } finally { e.num = true; }
-  ck('   red when broken: Lower Power 1 is checked against BORON CHEM, not against the number on the card', b.length === 1, b.map(say).join());
+  ck('   red when broken: Lower Power 1 is checked against the Boron reading, not against the number on the card', b.length === 1, b.map(say).join());
   /* the start after Hold Power or the climb: BORON CHEM near 860, so the card works the number out (890). MEASURED before: dark after 5 plant-minutes, "Type 890" with 890 in the box */
   var hot = function (old) { var v = Q.boot('full_power_fresh'), s, n = 0; v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); v.running = true; for (var i = 0; i < 8; i++) s = v.tick() || s;
     var num = s.instructor.checklist.do_num[0]; v.handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: num }); v.handleCommand({ action: 'set_speed', value: 10 }); var t0 = s.metadata.sim_time, lit = 0;
     while (s.metadata.sim_time - t0 < 3600) { s = v.tick() || s; var c = s.instructor.checklist; if (c.awaiting_ack) lit = 1; else if (lit && !n) n = (s.metadata.sim_time - t0) / 60;
       if (old && lit === 1 && s.metadata.sim_time - t0 > 600) { lit = 2; var w = Q.boot('full_power_fresh'); var sv = JSON.parse(JSON.stringify(v.saveState())); if (old === 'older') delete sv.instructor.checklist.do_num; w.loadState(sv); w.running = true; v = w; } if (lit === 2 && c.do_num && c.do_num[0] !== num) return 'the card says ' + c.do_num[0] + ' after a load, not ' + num; }
     return num < 850 ? 'the start does not ask for a sum: ' + num : !lit ? 'Continue never lights' : n ? 'dark after ' + n.toFixed(1) + ' plant-minutes with ' + num + ' in the box' : ''; };
-  ck('Lower Power 1 from BORON CHEM near 860: the number typed as told keeps its tick for a plant-hour', !hot(), hot()); ck('...and through a save and a load', !hot('load'), hot('load'));
+  ck('Lower Power 1 from the Boron reading near 860: the number typed as told keeps its tick for a plant-hour', !hot(), hot()); ck('...and through a save and a load', !hot('load'), hot('load'));
   ck('...and in a save of an older version, which has no number: the one in the box counts', !hot('older'), hot('older'));
   /* the number is worked out again only while the box does not have it and BORON CHEM has moved by 15 ppm */
   var num = function (box, chem) { var v = Q.boot('full_power_fresh'), I = v.instructor, s; v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); v.running = true; for (var i = 0; i < 8; i++) s = v.tick() || s;
     var set = function (c, x) { var q = JSON.parse(JSON.stringify(s)); q.instruments.boron_analyzer = c; q.automation.channels.forEach(function (ch) { if (ch.id === 'boron_conc') ch.setpoint = x; }); I._lastSnapshot = q; return I._doNum()[0]; }; I._numSt = null; return set(860, 860) + ',' + set(chem, box); }, q = [num(890, 885), num(860, 870), num(920, 885)].join(' ');
-  ck('the number stands while it is in the box or BORON CHEM has hardly moved, and is worked out again when neither is so', q === '890,890 890,890 890,915', q);
-  e.num = false; b = hot(); e.num = true; ck('   red when broken: checked against BORON CHEM', /^dark/.test(b), b);
+  ck('the number stands while it is in the box or the Boron reading has hardly moved, and is worked out again when neither is so', q === '890,890 890,890 890,915', q);
+  e.num = false; b = hot(); e.num = true; ck('   red when broken: checked against the Boron reading', /^dark/.test(b), b);
 });

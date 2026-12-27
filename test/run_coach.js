@@ -49,9 +49,9 @@ function ck(name, ok, detail) {
   ok ? nPass++ : nFail++;
   console.log((ok ? '\x1b[32mPASS' : '\x1b[31mFAIL') + '\x1b[0m  ' + name + (detail != null ? '\x1b[2m   (' + detail + ')\x1b[0m' : ''));
 }
-function boot() {
-  var svc = new RD.SimulationService({ seed: 4242 });
-  svc.selectPlant('pwr2', 'hot_full_power');
+function boot(seed, init) {
+  var svc = new RD.SimulationService({ seed: seed || 4242 });
+  svc.selectPlant('pwr2', init || 'hot_full_power');
   svc.running = true; svc.timeAcceleration = 10; svc.attentionStops = false;
   svc.runTo = function (t) { var s = null; while (svc.simTime < t) s = svc.tick(); return s || svc.assembleSnapshot(); };
   return svc;
@@ -248,6 +248,61 @@ function watch(c, label) {
   }
   ck('continuous rod withdrawal injected with the trip latched (rods in, no drive power): Armed',
      armedAt('hot_full_power', 'continuous_rod_withdrawal', function (svc) { svc.handleCommand({ action: 'scram' }); }) === true);
+})();
+
+// ---------------------------------------------------------------- 12. what to do now, after a trip (play-test 2026-12-26)
+(function () {
+  var next = function (s) { var c = coach(s); return c && c.next ? c.next.text : null; }, go = function (cmds, t, pre) { var v = boot(); v.runTo(5); if (pre) { pre.forEach(function (c) { v.handleCommand(c); }); v.runTo(10); } cmds.forEach(function (c) { v.handleCommand(c); }); return v.runTo(v.simTime + t); };
+  var inj = function (id) { return { action: 'inject_failure', failure_id: id }; }, S = { action: 'scram' }, s = go([S], 60);
+  ck('after a plain SCRAM: nothing to do now, and true: feed and steam dump work by themselves, Cooldown Rate High stands', /^You do not have to do anything now/.test(next(s)) && s.instruments.steam_dump_valve > 0 && s.instruments.afw_pump_running === true && s.alarms.some(function (a) { return a.id === 'cooldown_rate_high' && a.state !== 'clear'; }), next(s));
+  s = go([S], 600); ck('ten minutes later the same, and Cooldown Rate High is out by itself', /^You do not have to do anything now/.test(next(s)) && !s.alarms.some(function (a) { return a.id === 'cooldown_rate_high' && a.state !== 'clear'; }), next(s));
+  /* THE STATES A PLAYER MEETS (critic, 2026-12-26). Each line with the reading that makes it true; `seq` is every line said, with the second it came. Every failure of the menu was measured the same way, seeds 42 and 7 */
+  var brief = function (s) { var c = coach(s); return c && c.next ? c.next.brief : null; }, G = 'inject_failure';
+  function ride(o) { var v = boot(o.seed), q = [], last; v.runTo(5); (o.pre || []).forEach(function (c) { v.handleCommand(c); }); if (o.pre) v.runTo(v.simTime + (o.settle || 900)); (o.pre2 || []).forEach(function (c) { v.handleCommand(c); }); if (o.pre2) v.runTo(v.simTime + 900);
+    (o.c || [S]).forEach(function (c) { v.handleCommand(c); }); var t0 = v.simTime, l = (o.later || []).slice(), s, trip = null;
+    while (v.simTime < t0 + o.t) { if (l.length && v.simTime >= t0 + l[0][0]) v.handleCommand(l.shift()[1]); s = v.tick(); if (!s) continue; if (trip == null && s.rps_state.scrammed) trip = s.metadata.sim_time; var b = brief(s); if (b !== last) { q.push([Math.round(s.metadata.sim_time - t0), b]); last = b; } }
+    var back = Infinity; for (var i = 2; i < q.length; i++) if (q[i][1] === q[i - 2][1]) back = Math.min(back, q[i][0] - q[i - 1][0]); return { s: s, q: q, all: q.map(function (x) { return x[1]; }).join(' | '), back: back, I: s.instruments, b: brief(s), n: next(s) }; }
+  /* the layer with one line changed back, for the injections */
+  var LF = path.join(ROOT, 'layers/instructor_layer.js'), LSRC = fs.readFileSync(LF, 'utf8'), load = function (x) { (0, eval)(x); }, bent = function (a, b, f) { if (LSRC.split(a).length !== 2) return ck('INJECTION TARGET GONE: ' + a, false); load(LSRC.replace(a, b)); try { f(); } finally { load(LSRC); } };
+  var A = { c: [inj('failure_to_scram'), S], t: 600 }, r = ride(A), okA = function (r) { return r.I.power_range > 50 && /^Rods still out\. Press ROD MG TRIP twice/.test(r.b) && /still running/.test(r.n) && !/shut down/.test(r.all); };
+  ck('N1 no scram: the rods did not go in, at 64 % power, and never "shut down"', okA(r), [r.I.power_range, r.all]);
+  bent("if (out) return since < 5 ? null : 'rods';", '', function () { var x = ride(A); ck('INJECTED without the look at the rods: "shut down" at power', !okA(x) && /shut down/.test(x.all), x.all); });
+  r = ride({ c: [inj('failure_to_scram'), S], t: 120, later: [[30, { action: 'trip_rod_mg' }]] }); ck('...and that button works: power under 1 % and the line gone', r.I.rods_fully_in === true && r.I.power_range < 1 && !/Rods/.test(r.b), [r.I.power_range, r.all]);
+  var C = { pre: [{ action: 'set_pressure_setpoint', mpa: 13.1 }], pre2: [{ action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, { action: 'set_trip_block', trip_id: 'si_trip', blocked: true }, { action: 'set_pressure_setpoint', mpa: 12.0 }], t: 300 };
+  var hz = boot; boot = function (seed) { return hz(seed, 'hot_zero_power'); }; r = ride(C); ck('N2 a trip in a cooldown at 1740 psi with its blocks in: nothing to do', r.I.primary_pressure < 12.3 && r.s.alarms.some(function (a) { return a.id === 'pzr_pressure_lolo'; }) && /^You do not have to do anything/.test(r.b) && !/START/.test(r.all), [r.I.primary_pressure, r.all]);
+  bent('(lvl < 20 && I.primary_pressure < 12.41)', '(I.primary_pressure < 12.41)', function () { var x = ride(C); ck('INJECTED very low pressure alone: "press START" in a cooldown', /START/.test(x.all), x.all); }); boot = hz;
+  var B = { c: [inj('station_blackout')], t: 3400 }; r = ride(B); ck('N3 a blackout for 55 minutes: one line, never START, which moves no water there', r.q.length <= 2 && /^No electric power/.test(r.b) && !/START/.test(r.all) && r.I.hpi_flow < 0.01, r.all);
+  ck('...and the text says that injection has no power once pressure is low, and that the pump runs (it delivered in the last 15 minutes)', r.I.primary_pressure < 12.41 && /pump still runs/.test(r.n) && r.I.afw_flow > 0.02, [r.n, r.I.afw_flow]);
+  s = go([inj('station_blackout')], 12); ck('"the pump runs" only from water delivered: not at 12 s, with the pump called and no flow', s.instruments.afw_pump_running === true && !(s.instruments.afw_flow > 0.02) && !/still runs/.test(next(s)), next(s));
+  s = go([inj('station_blackout'), { action: 'set_afw_block', open: false }], 8); r = go([inj('station_blackout'), { action: 'set_afw_block', open: false }], 60); ck('a blackout with the feed valve shut: OPEN at once, "no water" only when main feed has run down', s.instruments.fw_flow > 0.02 && /press OPEN/.test(next(s)) && !/no water/.test(next(s)) && /no water/.test(next(r)), [s.instruments.fw_flow, next(s), next(r)]);
+  r = ride({ c: [inj('station_blackout')], t: 1500, later: [[600, { action: 'set_afw', active: false }], [1200, { action: 'set_afw', auto: true }]] }); ck('a blackout with auxiliary feed stopped: AUTO is asked for, brings water, and the line goes', /Press AUTO, Auxiliary feed/.test(r.all) && /Watch Steam generator level/.test(r.b) && r.I.afw_flow > 0.02, r.all);
+  var D = { c: [S, { action: 'set_steam_dump', mode: 'closed' }], t: 1500 }; r = ride(D); ck('N4 steam dump closed: no word of missing water at a high level, no line back within 30 s', !/feed|water/i.test(r.all) && r.back >= 30, r.all);
+  r = ride({ c: [inj('loss_of_condenser_vacuum'), S], t: 1500 }); ck('N4 loss of circulating water: the same', !/feed|water/i.test(r.all) && r.back >= 30, r.all);
+  bent('noFeed && sg < 30, !noFeed || sg > 35', 'noFeed && I.afw_pump_running !== true, !noFeed', function () { var x = ride(D); ck('INJECTED without the low level: "no water" at 70 %', /No feedwater/.test(x.all), x.all); });
+  /* the hold, alone: a red alarm that comes and goes every 3 plant-seconds after a plain trip */
+  function chatter() { var v = boot(); v.runTo(5); v.handleCommand(S); var s = JSON.parse(JSON.stringify(v.runTo(v.simTime + 60))), L = Object.create(RD.InstructorLayer.prototype), t0 = s.metadata.sim_time, q = [], last; L._coachSeq = 0; L.register = 'learning'; s.rps_state.scrammed = false; L._coachStep(s, t0 - 1); s.rps_state.scrammed = true;
+    for (var t = 0; t < 240; t++) { s.alarms = s.alarms.filter(function (a) { return a.id !== 'rcp_trip'; }); if (Math.floor(t / 3) % 2) s.alarms.push({ id: 'rcp_trip', state: 'active_unacknowledged', priority: 'critical' }); L._coachStep(s, t0 + t); var id = L._coach && L._coach.nextId; if (id !== last) { q.push([t, id]); last = id; } }
+    var b = Infinity; for (var i = 2; i < q.length; i++) if (q[i][1] === q[i - 2][1]) b = Math.min(b, q[i][0] - q[i - 1][0]); return { back: b, q: q }; }
+  var h = chatter(); ck('a reading at its limit: no line comes back within 30 plant-seconds', h.q.length >= 2 && h.back >= 30, JSON.stringify(h));
+  bent('if (G[id] != null && t - G[id] < 30) return;', '', function () { bent2('if (t - c.nextWait.t < 10) return;', '', function () { var x = chatter(); ck('INJECTED without the hold: it comes back at once', x.back < 10, JSON.stringify(x).slice(0, 200)); }); });
+  function bent2(a, b, f) { var one = LSRC.replace('if (G[id] != null && t - G[id] < 30) return;', ''); if (one.split(a).length !== 2) return ck('INJECTION TARGET GONE: ' + a, false); load(one.replace(a, b)); f(); }
+  r = ride({ c: [S, { action: 'set_afw_block', open: false }], t: 1300, later: [[1100, { action: 'set_afw_block', open: true }]] }); ck('the auxiliary feed valve closed: the line asks for OPEN, which brings water', /Open the auxiliary feed valve/.test(r.all) && r.I.afw_flow > 0.02 && !/valve/.test(r.b) && !/Check/.test(r.all), [r.all, r.I.afw_flow]);
+  s = go([inj('large_loca')], 60); ck('a large break: Safety injection is on, leave it on', s.instruments.hpi_active === true && /^Safety injection is on\. Leave it on/.test(next(s)), next(s));
+  r = ride({ c: [Object.assign(inj('large_loca'), { severity: 0.02 }), S], t: 330, later: [[300, { action: 'set_hpi', active: true }]] }); ck('a small break: START is asked for; once pressed the line says so, though no signal is in', /START under Safety injection\. \| Safety injection is on/.test(r.all) && r.s.control_state.eccs_pumps_running === true, [r.all, 'signal ' + r.I.hpi_active, r.I.primary_pressure]);
+  r = ride({ c: [inj('steam_line_break')], t: 1500, later: [[900, { action: 'set_hpi', active: false }]] }); ck('a steam line break: when subcooling and level are back STOP is allowed, and START is not asked for after it', /may stop\. Press STOP/.test(r.all) && !/STOP.*START/.test(r.all) && r.I.subcooling_margin > 30 && r.I.pzr_level > 22, r.all);
+  r = ride({ c: [inj('stuck_porv_open'), { action: 'open_porv_manual' }], t: 500, later: [[120, { action: 'close_block_valve' }]] }); ck('a relief valve stuck open: CLOSE beside Block valve is asked for, and the line goes when it is shut', /Relief valve open/.test(r.all) && !/Relief/.test(r.b), r.all);
+  s = go([inj('loss_of_feedwater')], 300); ck('another failure: shut down and cooled, look at the alarms, never "nothing to do"', /Press Alarms/.test(next(s)), next(s));
+  s = go([S], 240, [{ action: 'set_afw', active: false }]); ck('auxiliary feed switched off with the level still high: no alarm of missing water yet', s.instruments.afw_pump_running !== true && s.instruments.sg_level > 45 && !/No water/.test(next(s)), [next(s), s.instruments.sg_level]);
+  s = go([inj('porv_stuck_open')], 5); ck('no trip: no order is given', !(coach(s) && coach(s).next), next(s));
+  /* THE SIMPLIFIED PWR (critic, 2026-12-26): feed is set by hand and no trip stops it */
+  function simple(cmds, t, later) { var v = boot(); v.selectPlant('pwr2', 'hot_full_power', null, { simplified: true }); v.running = true; v.timeAcceleration = 10; v.runTo(5); v.handleCommand({ action: 'set_feedwater_flow', pct: 100 }); v.runTo(10); v.handleCommand(S); (cmds || []).forEach(function (c) { v.handleCommand(c); }); var t0 = v.simTime, l = (later || []).slice(), q = [], last, s;
+    while (v.simTime < t0 + t) { if (l.length && v.simTime >= t0 + l[0][0]) v.handleCommand(l.shift()[1]); s = v.tick(); if (!s) continue; var b = brief(s); if (b !== last) { q.push(Math.round(s.metadata.sim_time - t0) + ' ' + b); last = b; } } return { s: s, I: s.instruments, F: s.instruments.tavg * 1.8 + 32, b: brief(s), n: next(s), all: q.join(' | ') }; }
+  var Z = { action: 'set_feedwater_flow', pct: 0 }, FA = { action: 'set_feed_coupled', active: true }, okS = function (x) { return /^Too much feed\. Move DEMAND to 0/.test(x.b) && x.I.sg_level > 80 && x.F < 540; };
+  r = simple([], 90); ck('Simplified PWR, 90 s after SCRAM with feed at 100 %: the line names the slider, never "nothing to do"', okS(r) && !/shut down|Auxiliary|Safety/.test(r.all), [r.F, r.I.sg_level, r.all]);
+  bent("return 'feedOver';", ';', function () { var x = simple([], 90); ck('INJECTED without it: "nothing to do" at 537 °F and falling', !okS(x) && /do not have to do anything/.test(x.b) && x.F < 540, [x.F, x.b]); });
+  [['DEMAND to 0', Z], ['AUTO', FA]].forEach(function (q) { var x = simple([], 300, [[60, q[1]]]); ck('...and it works, ' + q[0] + ' at 60 s: the line goes, feed stops, Coolant temp is back at 547 °F or more', !/Too much/.test(x.b) && x.I.fw_flow < 0.01 && x.F > 547, [x.F, x.I.fw_flow, x.all]); });
+  r = simple([Z], 3600, [[3000, FA]]); ck('...50 minutes without feed: AUTO under Feedwater is asked for, brings water, and nothing names a system this plant lacks', /No feedwater\. Press AUTO, Feedwater/.test(r.all) && !/No feedwater/.test(r.b) && r.I.sg_level > 40 && !/uxiliary|Safety/.test(r.all), [r.all, r.I.sg_level]);
+  r = ride({ pre: [{ action: 'set_feedwater_flow', pct: 100 }], settle: 5, t: 200 }); ck('the full plant with feed by hand: the trip stops the feed itself, so the line is not there', !/Too much/.test(r.all), r.all);
 })();
 
 console.log('\n' + '='.repeat(74));

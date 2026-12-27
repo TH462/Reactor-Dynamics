@@ -151,7 +151,7 @@ The pressurizer is a tank, half water and half steam, that sets the pressure of 
 
 *In step 9 you open the accumulator valve between 665 and 1615 psi, so raise pressure into that range once the plant is warm.*
 
-()8a. Check HX SPLIT on the RHR card reads 0 %. If it does not, set it to 0 %.
+()8a. Type 0 in HX SPLIT (RHR card) and press Enter, so RHR stops cooling the water. (#863, 2026-12-26: the cold plant arrives at 10 %)
 
 Suggested time warp: 1×.
 
@@ -219,7 +219,7 @@ Suggested time warp: 600×.
 
 Background
 
-The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 43 % near 445 °F. Then level control lets the extra water out, and the level is back to about 25 % by 542 °F, the right level for a plant this cool. SG PRESS, the steam generator's pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.
+The pumps do all the heating, so AVG COOLANT TEMPERATURE rises while REACTOR POWER stays at zero. Water expands as it warms, so PRESSURIZER LEVEL rises to about 52 % near 480 °F. Level control lets the extra water out, and the level is back to about 25 % at the end of step 13, the right level for a plant this cool. SG PRESS, the steam generator's pressure, rises toward 1020 psi. In step 12 you set the steam dump to hold it there.
 
 [HIGHLIGHTED: Tavg, Subcooling Margin (steady)]
 

@@ -120,8 +120,8 @@ function ck(name, ok, detail) {
   // ---- QW1c: THE ALARM PANEL IS AS WIDE AS ITS COLUMNS (#939, owner 2026-12-10: "have it grow width wise depending on
   // how many columns it needs ... All we really need is the time it alarmed and the name right?"). The first N alarms of
   // the real registry are forced active at the layer's getAlarms; every third one acknowledged.
-  async function alarmRig(vp) {
-    var r = await session(vp);
+  async function alarmRig(vp, qs) {
+    var r = await session(vp, qs);
     await r.page.evaluate(function () {
       var svc = RD.__dev.service(), L = svc.layer, o = L.getAlarms, hc = svc.handleCommand;
       window.__n = 0; window.__acks = [];
@@ -198,7 +198,7 @@ function ck(name, ok, detail) {
     await ar.ctx.close();
   }
   var ph = await alarmRig({ width: 390, height: 844 });
-  /* Free play held upright is the phone board (ui/phone_view.js): the same 14 alarms in its Alarms panel. */
+  /* Free play held upright is the phone layout (ui/phone_view.js): the same 14 alarms in its Alarms panel. */
   await ph.set(14);
   await ph.page.evaluate(function () { [].filter.call(document.querySelectorAll('.pv-bar .pv-key'), function (k) { return /^Alarms/.test(k.textContent); })[0].click(); });
   await ph.page.waitForTimeout(500);
@@ -211,7 +211,23 @@ function ck(name, ok, detail) {
     return { on: RD.PhoneView.active(), tiles: ts.length, wide: wide, hidden: hid };
   });
   ck('QW1c phone board 390x844: 14 alarms in the Alarms panel, each inside the screen and reachable', pa.on && pa.tiles === 14 && pa.wide === 0 && pa.hidden.length === 0, JSON.stringify(pa));
-  /* A walkthrough keeps the older small layout, which the checks below are about. */
+  await ph.ctx.close();
+  /* ... and with ?board=new, behind that board's Alarms key */
+  ph = await alarmRig({ width: 390, height: 844 }, '&board=new'); await ph.set(14);
+  await ph.page.evaluate(function () { document.querySelector('.bp-alarms').click(); });
+  await ph.page.waitForTimeout(500);
+  pa = await ph.page.evaluate(function () {
+    var ts = [].slice.call(document.querySelectorAll('#alarmStack .alarm-tile')), wide = 0;
+    var hid = ts.filter(function (t) {
+      t.scrollIntoView({ block: 'nearest' }); var b = t.getBoundingClientRect(), h = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2);
+      if (b.left < -0.5 || b.right > innerWidth + 0.5) wide++; return !h || !t.contains(h);
+    }).map(function (t) { return t.getAttribute('data-ack'); });
+    return { on: RD.BoardPhone.active(), tiles: ts.length, wide: wide, hidden: hid };
+  });
+  ck('QW1c phone of the new board 390x844: 14 alarms in the Alarms panel, each inside the screen and reachable', pa.on && pa.tiles === 14 && pa.wide === 0 && pa.hidden.length === 0, JSON.stringify(pa));
+  await ph.ctx.close();
+  /* THE DEFAULT BOARD, 2026-12-26: a walkthrough there keeps the older small layout, a page that scrolls, which the checks below are about; the new board's phone has no such page. */
+  ph = await alarmRig({ width: 390, height: 844 }, '');
   await ph.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); });
   await ph.page.waitForFunction(function () { return !RD.PhoneView.active(); }, null, { timeout: 15000 }); await ph.page.waitForTimeout(800);
   ck('the RESTORE lamp lit in one run does not light in the next, after a reset', await ph.page.evaluate(function () {
@@ -253,7 +269,7 @@ function ck(name, ok, detail) {
     /* THE TOGGLE EXISTS ONLY FOR AN ENTRY WITH A FULL DESCRIPTION (#439), AND THE SCANNER KEEPS THE LAST THING POINTED AT.
      * On CI (rc10/rc11, 2026-12-13) closing the welcome dialog left the pointer over Help, which has none, so the toggle
      * was hidden and the click timed out; locally the pointer landed on nothing. Point at a board tile that has one. */
-    await sq.page.hover('.pwr-board-stage [data-item="imrsgch20pv"]');
+    await sq.page.hover('.pwr-board-stage [data-item="imro8rmka2y"]');   // the Load box
     await sq.page.waitForTimeout(300);
     var s0 = await sg();
     await shot(sq.page, 'qw1b_scanner_idle_' + stag);
@@ -408,8 +424,16 @@ function ck(name, ok, detail) {
   await d.ctx.close();
 
   // ---- QW6 ---------------------------------------------------------------------------------
-  var z = await session({ width: 1366, height: 768 });
-  var zr = await z.page.evaluate(function () {
+  for (var nb of [false, true]) { var nw6 = nb ? ', new board' : '';
+  var z = await session({ width: 1366, height: 768 }, nb ? '&board=new' : '');
+  /* every tab of the new board: its number boxes too. A reading next to an arrow takes nothing of its zone, another KEY does; a tab key has no tile and may not.
+   * WIDTH counts whatever stands beside it (2026-12-26: the excuse for a neighbouring key hid the Boron arrows, 17 px beside STOP): the whole touch area is walked, left and right,
+   * here and in a 1280x720 window. INJECTION: the two rules for the boron box and STOP out of board_cards.css -> red at both sizes, `imrpq29jo7t 17` and `15`.
+   * INJECTION (2026-12-26): board_cards.css `.cc-tile:has(.bd-num-steps)` z-index out -> red; the 11 px over the tabs back to 4 -> red. */
+  var zall = [], znar = [], zlow = []; for (var zvp of nb ? [1366, 1280] : [1366]) { if (zvp === 1280) { await z.ctx.close(); z = await session({ width: 1280, height: 720 }, '&board=new'); }
+  if (nb) zlow.push(await z.page.evaluate(function () { var b = document.querySelector('.cc-pin [data-item="imro8rmka2y"] .bd-num-steps button:last-child'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = function (v) { var e = document.elementFromPoint(x, v); return !!e && e.closest('button') === b; }, u = 0, d = 0; while (u < 40 && on(y - u - 0.5)) u += 0.5; while (d < 40 && on(y + d + 0.5)) d += 0.5; return u + d; }));
+  for (var ztab of nb ? ['', 'reactor', 'primary', 'inventory', 'secondary', 'turbine', 'emergency'] : ['']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
+  zall.push(await z.page.evaluate(function (nb) {
     var btns = [].slice.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'));
     var bad = [], small = 0, shrunk = 0, stolen = 0, minZoneW = 1e9, minZoneH = 1e9, sc = parseFloat(getComputedStyle(document.querySelector('.pwr-board-stage')).transform.match(/matrix\(([^,]+)/)[1]);
     // A point another TILE's control is painted over is that control's (a neighbour wins where zones meet, and
@@ -417,7 +441,7 @@ function ck(name, ok, detail) {
     var curTile = null;
     function hit(x, y, b) {
       var e = document.elementFromPoint(x, y), t = e && e.closest('[data-item]');
-      if (e && b && t && t !== curTile) return b;
+      if (e && b && t && t !== curTile && (!nb || e.closest('button, .bd-num-frame'))) return b;   // the older board: as rc3 had it
       return e && e.closest('button');
     }
     btns.forEach(function (b) { curTile = b.closest('[data-item]');
@@ -436,13 +460,24 @@ function ck(name, ok, detail) {
       var h = hit(r.left + r.width / 2, r.top + r.height / 2, null);
       if (h && h !== b && h.closest('.bd-num-steps')) stolen++;
     });
-    return { n: btns.length, bad: bad.length, shrunk: shrunk, stolen: stolen, sc: sc };
-  });
-  ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact',
-     zr.n >= 4 && zr.bad === 0, JSON.stringify(zr));
-  ck('QW6 the arrows themselves are drawn at their old size', zr.shrunk === 0, JSON.stringify(zr));
-  ck('QW6 no other board button lost its centre to a zone', zr.stolen === 0, JSON.stringify(zr));
-  await z.ctx.close();
+    return { n: btns.length, seen: btns.filter(function (b) { return b.getBoundingClientRect().width >= 2; }).length, bad: bad.length, shrunk: shrunk, stolen: stolen, sc: sc };
+  }, nb));
+  znar = znar.concat((await z.page.evaluate(function () {
+    return [].map.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'), function (b) {
+      var r = b.getBoundingClientRect(); if (r.width < 2 || getComputedStyle(b).visibility === 'hidden') return null;
+      var cx = r.left + r.width / 2, cy = r.top + r.height / 2, on = function (x) { var e = document.elementFromPoint(x, cy); return !!e && e.closest('button') === b; }, L = 0, R = 0;
+      while (L < 60 && on(cx - L - 0.5)) L += 0.5; while (R < 60 && on(cx + R + 0.5)) R += 0.5;
+      return L + R < 23.5 ? b.closest('[data-item]').getAttribute('data-item') + ' ' + (L + R) : null;
+    }).filter(Boolean);
+  })).map(function (q) { return zvp + ' ' + q; })); } }
+  if (nb) ck('QW6 the touch area of every step arrow is 24 px wide on the screen, beside another key too (1366x768, 1280x720)', !znar.length && zall.length === 14, znar.join(', ') || zall.length + ' tabs');
+  if (nb) ck('QW6 the lower arrow of Load is 24 px high too, clear of the tabs under it (the margin back to 11 -> red, 20 and 18)', zlow.length === 2 && Math.min.apply(0, zlow) >= 23.5, zlow.join(' '));
+  var zr = zall.slice(0, 7).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
+  ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact' + nw6,
+     zr.seen >= (nb ? 30 : 4) && zr.bad === 0, JSON.stringify(zr));
+  ck('QW6 the arrows themselves are drawn at their old size' + nw6, zr.shrunk === 0, JSON.stringify(zr));
+  ck('QW6 no other board button lost its centre to a zone' + nw6, zr.stolen === 0, JSON.stringify(zr));
+  await z.ctx.close(); }
 
   // ---- QW7 ---------------------------------------------------------------------------------
   var o = await session({ width: 1366, height: 768 });
@@ -698,7 +733,7 @@ function ck(name, ok, detail) {
   var cbox = cm.page.locator('.pwr-board-stage [data-item="imro8rmka2y"] input').first();
   await cbox.fill('95'); await cbox.press('Enter');
   await cm.page.waitForTimeout(1500);
-  await cm.page.locator('.pwr-board-stage [data-item="imrsjy59pnu"]').first().click({ force: true });   // RCP OFF
+  await require('./card_tabs').press(cm.page, 'imrsjy59pnu');   // RCP OFF
   await cm.page.waitForTimeout(4000);
   var m1 = await cmMarks();
   ck('QW11 ten rod taps, a typed load and RCP OFF are three marks', m1.xs.length === 3, JSON.stringify(m1));
@@ -771,6 +806,7 @@ function ck(name, ok, detail) {
    * demoted to a numeric row and its lane never draws. */
   await cm.page.locator('#chartOverlay .cs-name', { hasText: /^Reactivity$/ }).first().evaluate(function (e) { var c = (e.closest('.cs-row') || e.parentElement).querySelectorAll('input:checked'); [].forEach.call(c, function (x) { x.click(); }); });
   await cm.page.keyboard.press('Escape');
+  await require('./card_tabs').reach(cm.page, 'imrpq29jo7t');
   var cbor = cm.page.locator('.pwr-board-stage [data-item="imrpq29jo7t"] input').first();
   await cbor.fill('700'); await cbor.press('Enter');
   await cm.page.waitForTimeout(3000);
@@ -809,7 +845,7 @@ function ck(name, ok, detail) {
     await cm.page.waitForTimeout(1500);
     if ((await cmBor()).csv === 700) break;
   }
-  await cm.page.locator('.pwr-board-stage [data-item="imrqp6avzkw"]').first().click({ force: true });   // BORON STOP (was OFF)
+  await require('./card_tabs').press(cm.page, 'imrqp6avzkw');   // BORON STOP (was OFF)
   await cm.page.waitForTimeout(1200);
   var b2 = await cmBor();
   ck('QW11 ...and with BORON STOP it holds that number, as the box does', b2.val === '700 ppm' && +b2.box === 700, JSON.stringify(b2));
@@ -872,19 +908,19 @@ function ck(name, ok, detail) {
   // ---- QW12: A WALKTHROUGH CAN BE READ IN A NARROW WINDOW (2026-12-11). At 1200 px or less the Instructor panel
   // had 260 px under the board, its header took 200, and the step text was drawn 0 px tall. The text has height, and
   // it and Continue can be scrolled to. Side by side when the window is wider than tall, stacked when it is not.
-  var qwOpen = async function (w, h, proc) {
+  var qwOpen = async function (w, h, proc, qs) {
     var c = await browser.newContext({ viewport: { width: w, height: h } }), p = await c.newPage();
-    await p.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&dev=1&channel=public');
+    await p.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&dev=1&channel=public' + (qs || ''));
     await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
     await p.click('[data-mmode="walkthroughs"]');
     var menu = await p.evaluate(function () { return [].map.call(document.querySelectorAll('[data-wtrow]'), function (r) { return r.textContent; }); });
-    await p.click('[data-wtstart="' + proc + '"]');
+    await p.click('[data-wtopen="' + proc + '"]'); await p.click('[data-wtstart="' + proc + '"]');
     await p.waitForTimeout(1500);
     return { c: c, p: p, menu: menu };
   };
   for (var nw of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1180, 820, false], [1200, 1000, true]]) {
-    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup');
+    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup');   // the new board's phone has its own step card: verify_phone_cards_ui.js
     if (nw[0] === 1024) ck('QW12 the menu says how long every walkthrough takes', nq.menu.length >= 6 && nq.menu.every(function (t) { return /About \d+ minutes/.test(t); }), nq.menu.length + ' rows');
     var nr = await nq.p.evaluate(function () {
       var d = document.querySelector('#viewArea').getBoundingClientRect(), c = document.querySelector('#instructorCard').getBoundingClientRect();
@@ -912,12 +948,22 @@ function ck(name, ok, detail) {
     await oq.c.close();
   }
   var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
-  await qsp.addInitScript(function () { localStorage.setItem('RD_BOARD_SPLIT', '{"simW":900}'); });
-  await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
-  await qsp.waitForSelector('.pwr-board-stage [data-item]'); await qsp.waitForTimeout(800);
-  var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; });
+  await qsp.addInitScript(function () { localStorage.setItem('RD_CARD_SPLIT', '{"simW":900}'); });
+  await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&board=new');
+  await qsp.waitForSelector('.pwr-board-stage .cc-panel'); await qsp.waitForTimeout(800);
+  var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_CARD_SPLIT')]; });
   ck('QW12 a panel width saved in a large window leaves the board its room in a small one, and stays saved', qsw[0] > 350 && /900/.test(qsw[1]), qsw.join(' '));
   await qs.close();
+  /* SIZES DRAGGED ON THE BOARD BEFORE 1.12 (RD_BOARD_SPLIT) are not the new board's: it starts at its own, leaves the old ones stored for the default board, and keeps what is dragged on it.
+   * INJECTION (2026-12-26): one key for both boards in pwr_board.js -> red, the plant 642 px wide for 964. */
+  var qr = async function (q, old) { var c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await c.newPage(); if (old) await p.addInitScript(function (v) { if (!localStorage.getItem('RD_BOARD_SPLIT')) localStorage.setItem('RD_BOARD_SPLIT', v); }, old);
+    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
+    qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
+  var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2);
+  var qb = await qr1.locator('.bd-split-v').boundingBox(); await qr1.mouse.move(qb.x + qb.width / 2, qb.y + qb.height / 2); await qr1.mouse.down(); await qr1.mouse.move(qb.x + qb.width / 2 - 100, qb.y + qb.height / 2, { steps: 5 }); await qr1.mouse.up(); await qr1.waitForTimeout(300);
+  var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200); var qrE = await qrw(qr1);
+  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrA[0] - 200 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }), JSON.stringify([qrA, qrB, qrC, qrD, qrE]));
+  await qr0.context().close(); await qr1.context().close(); await qr2.context().close();
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
   var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
@@ -963,6 +1009,7 @@ function ck(name, ok, detail) {
   // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 2 waits 7 to 12 plant-minutes for the boron
   // to warm the water (6a of the old card before 2026-12-24); the clock once stood at 1x there, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
+  await qg.p.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c.idx > 0 || c.awaitingAck; }, null, { timeout: 20000 }); await qg.p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'checklist_check', index: 0 }); });   // the player's own way to step 2: a walkthrough opens at step 1 (2026-12-26)
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
     c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for ΔREF, beside the rod drives, to read above/.test((st.do || []).map(function (d) { return d.t; }).join(' '))) k = i; }); c.idx = k;
     RD.__dev.service().handleCommand({ action: 'rod_speed', speed: 'slow' }); /* at another speed the clock stays at 10x (2026-12-25) */ RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }); return k; });
@@ -1008,7 +1055,7 @@ function ck(name, ok, detail) {
     return { txt: e ? e.textContent : null, shown: !!(e && e.getClientRects().length) };
   });
   ck('QW16 side panel: a step with pair [tavg, tavg_tref_dev] draws ONE line under the active step, two chart-series labels, each with a direction',
-     qgp.shown && /^AVG COOLANT TEMPERATURE .+ {2}\| {2}TAVG . TREF .+$/i.test(qgp.txt || '') && ((qgp.txt || '').match(/rising|falling|steady/g) || []).length === 2, JSON.stringify(qgp));
+     qgp.shown && /^AVG COOLANT TEMPERATURE .+ {2}\| {2}\u0394REF .+$/.test(qgp.txt || '') && ((qgp.txt || '').match(/rising|falling|steady/g) || []).length === 2, JSON.stringify(qgp));
   var qgd = await QG.page.evaluate(function () {
     function snap(t, tv, dv) { return { metadata: { sim_time: t }, instruments: { tavg: tv, tavg_tref_dev: dv }, true_state: { tavg_c: tv, tref_c: tv - dv, plant_mode: 1 }, control_state: {} }; }
     var P = ['tavg', 'tavg_tref_dev'], out = {};
@@ -1100,35 +1147,40 @@ function ck(name, ok, detail) {
     var c = RD.__dev.service().instructor.checklist;
     var ix = c.proc.steps[1].accs.findIndex(function (x) { return x && x.p === 'tavg_tref_dev_c' && x.overtaken; });
     var acc = (RD.__dev.service()._assembleWithInstructor().instructor.checklist.accs || [])[ix] || {};
-    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-crit'), function (x) { return x.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); });   // the card keeps a number and its unit together
+    var rows = [].map.call(document.querySelectorAll('#cklRun .ckl-do > li'), function (x) { return x.className + ' ' + x.textContent.replace(/\u00a0/g, ' ').replace(/\u2011/g, '-'); });   // the card keeps a number and its unit together; the check is its action's own since 2026-12-26
     return { idx: c.idx, ot: !!acc.overtaken, rows: rows };
   });
-  var qorow = qot.rows.filter(function (t) { return /\u0394REF above \+5\.0 \u00B0F/.test(t); })[0] || '';
-  ck('QW16 raise power 2: a row stood down by its own overtaken draws \u21B3 and names the condition ("Skipped: LOAD was already raised"), never a plain tick',
-     qot.idx === 1 && qot.ot && /^(2[a-z])?\u21B3 /.test(qorow) && /Skipped: LOAD was already raised/.test(qorow) &&
-     !qot.rows.some(function (t) { return /^(2[a-z])?\u2713 .*\u0394REF above \+5\.0 \u00B0F/.test(t); }), JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
+  var qorow = qot.rows.filter(function (t) { return /Skipped:/.test(t); })[0] || '';
+  ck('QW16 raise power 2: an action whose check was stood down by its own overtaken names the condition ("Skipped: LOAD was already raised"), on that action only',
+     qot.idx === 1 && qot.ot && /\u0394REF/.test(qorow) && /Skipped: LOAD was already raised\.$/.test(qorow) &&
+     qot.rows.filter(function (t) { return /Skipped:/.test(t); }).length === 1, JSON.stringify({ idx: qot.idx, ot: qot.ot, row: qorow, rows: qot.rows }));
   await QO.ctx.close();
 
   /* QW17: BORON STATUS and its longest words share no pixel and stay on the card (2026-12-23: "DILUTING 749→" ran 15 to 28 px into the caption, in rc32). */
-  for (const qv of [[1600, 1000], [1366, 768]]) {
-    var qp = await browser.newPage({ viewport: { width: qv[0], height: qv[1] } }); await qp.goto(BASE); await qp.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
+  for (const nb7 of [false, true]) for (const qv of [[1600, 1000], [1366, 768]]) {
+    var qp = await browser.newPage({ viewport: { width: qv[0], height: qv[1] } }); await qp.goto(BASE + (nb7 ? '&board=new' : '')); await qp.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
     if (await qp.isVisible('#missionOverlay')) await qp.click('#missionClose');
-    var qb = await qp.evaluate(async function () {
+    /* the new board (2026-12-26): the word stands beside the title "Boron target" in the Reactor tab, without the ppm still to come (both numbers stand under it). INJECTION: the word at 2.2 times its size -> red */
+    if (nb7) await require('./card_tabs').reach(qp, 'ims3wy5oym4');
+    var qb = await qp.evaluate(async function (nb) {
       var v = RD.__dev.service(), out = []; v.stop();
-      function R(id) { var g = document.createRange(); g.selectNodeContents(document.querySelector('[data-item="' + id + '"]')); return g.getBoundingClientRect(); }
+      function T(e) { var g = document.createRange(); g.selectNodeContents(e); return g.getBoundingClientRect(); } function I(id) { return document.querySelector('[data-item="' + id + '"]'); }
       for (var d of [[-1, 749], [1, 1249]]) {
         var sn = JSON.parse(JSON.stringify(v.assembleSnapshot())); sn.control_state.boron_adjust = d[0]; sn.automation.channels.find(function (x) { return x.id === 'boron_conc'; }).dose_remaining = d[1]; v._broadcast(sn);
-        await new Promise(function (r) { setTimeout(r, 300); });
-        var a = R('ims3wxqn8e2'), z = R('ims3wy5oym4'), c = document.querySelector('[data-item="imrmtlyf64y"]').getBoundingClientRect();
-        out.push({ t: document.querySelector('[data-item="ims3wy5oym4"]').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top), out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
+        for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
+        await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
+        var card = nb ? I('ims3wy5oym4').closest('.cc-sec') : I('imrmtlyf64y'), a = T(nb ? card.querySelector('.cc-title') : I('ims3wxqn8e2')), z = T(I('ims3wy5oym4')), c = card.getBoundingClientRect();
+        out.push({ t: I('ims3wy5oym4').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top), out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
       }
-      return out; });
-    ck('QW17 BORON STATUS: "DILUTING 749→" and "BORATING 1249→" clear the caption and stay on the card at ' + qv.join('x'),
+      return out; }, nb7);
+    if (nb7) ck('QW17 the boron word, DILUTING and BORATING, clears the title "Boron target" and stays on its card at ' + qv.join('x') + ', new board',
+       qb.length === 2 && qb.every(function (x) { return /^(DILUTING|BORATING)$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
+    else ck('QW17 BORON STATUS: "DILUTING 749→" and "BORATING 1249→" clear the caption and stay on the card at ' + qv.join('x'),
        qb.length === 2 && qb.every(function (x) { return /49→$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
     await qp.close();
   }
 
-  /* QW18 THE OWNER'S STARTUP PART 3 (2026-12-25): a held WITHDRAW outlasts the 103 % rod stop and the note names the stop; the opening stands on step 1; the finished card's More opens and
+  /* QW18 THE OWNER'S STARTUP PART 3 (2026-12-25): a held WITHDRAW outlasts the 103 % rod stop and the note names the stop; it opens at step 1, no introduction on the step; the finished card's More opens and
    * its first button goes on into Hold Full Power on the same plant. MEASURED before: 0 steps in 20 plant-seconds after the first stop, More drew nothing in Chromium and WebKit */
   var pg = await browser.newPage({ viewport: { width: 1863, height: 998 } }); await pg.goto(BASE); await pg.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
   await pg.evaluate(function () { var m = document.getElementById('missionOverlay'); if (m) m.hidden = true; var s = RD.__dev.service(); if (!s.running) s.start(); s.handleCommand({ action: 'set_speed', value: 5 }); });
@@ -1144,10 +1196,11 @@ function ck(name, ok, detail) {
   await pg.evaluate(function () { var e = RD.__dev.service().engine.eng; e.rodSteps = e.rodTarget = RD.pwr2.kinetics.RODS.max_steps; }); await pg.waitForTimeout(400); await pg.mouse.down(); note8 = '';
   for (k8 = 0; k8 < 40 && !note8; k8++) { await pg.waitForTimeout(100); q8 = await st8(); note8 = q8.note; } await pg.mouse.up(); ck('QW18e at the top of the travel the note says the rods are all the way out', note8 === 'The rods are all the way out.', JSON.stringify([q8.r, q8.stop, note8]));
   await pg.evaluate(function () { var b = document.createElement('button'); b.setAttribute('data-ckl-start', 'pwr_raise_power'); document.body.appendChild(b); b.click(); b.remove(); }); await pg.waitForTimeout(600);
-  var in8 = await pg.locator('#cklRun .ckl-intro').textContent().catch(function () { return ''; }); ck('QW18b the opening of the part stands on step 1', /^In this part/.test(in8) && /100\sMW/.test(in8), in8.slice(0, 80));
+  var in8 = await pg.evaluate(function () { var c = RD.__dev.service().instructor.checklist; return [c.procedure_id, c.idx, document.querySelectorAll('.ckl-intro').length, document.getElementById('cklRun').textContent.indexOf('In this walkthrough')]; });   // the introduction is on the menu's card since 2026-12-26: verify_walkthrough_menu_ui.js
+  ck('QW18b the walkthrough opens at step 1, with no introduction on the step', in8.join() === 'pwr_raise_power,0,0,-1', in8.join());
   await pg.evaluate(async function () { var s = RD.__dev.service(), c = s.instructor.checklist; for (var i = 0; i < 40 && !s.instructor.checklist.complete; i++) { s.handleCommand({ action: 'checklist_check', index: c.idx }); await new Promise(function (r) { setTimeout(r, 150); }); } });
-  await pg.waitForTimeout(700); await pg.click('#cklRun .ckl-why-tog', { timeout: 5000 }); await pg.waitForTimeout(500);
-  ck('QW18c More on the finished card opens', await pg.locator('#cklRun .ckl-why-body').count() === 1);
+  await pg.waitForTimeout(700); var m8 = [await pg.locator('#cklRun .ckl-why-body').count()]; for (var j8 = 0; j8 < 2; j8++) { await pg.click('#cklRun .ckl-why-tog', { timeout: 5000 }); await pg.waitForTimeout(500); m8.push(await pg.locator('#cklRun .ckl-why-body').count()); }
+  ck('QW18c More on the finished card is open, shuts and opens', m8.join() === '1,0,1', m8.join());
   var t8 = await pg.evaluate(function () { return RD.__dev.service().simTime; }); await pg.click('#cklBtns .ckl-next-main', { timeout: 5000 }); await pg.waitForTimeout(700);
   var n8 = await pg.evaluate(function () { var s = RD.__dev.service(); return { id: s.instructor.checklist.procedure_id, t: s.simTime }; }); ck('QW18d the first button goes on into Hold Full Power, the clock kept', n8.id === 'pwr_hold_power' && n8.t >= t8, JSON.stringify([t8, n8]));
   await pg.close();

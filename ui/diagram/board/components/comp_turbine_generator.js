@@ -90,7 +90,7 @@
     var HP = 'M344,128 L428,112 L428,188 L344,172 Z';
     var LP = 'M460,222 L460,120 Q460,87 494,87 L546,87 Q580,87 580,120 L580,222 Z';
     var XO = 'M410,112 V66 Q410,54 422,54 H506 Q518,54 518,66 V84';
-    var NOZ = 'M312,108 L340,108 L350,114 L350,128 L340,124 L312,122 Z', NECK = 'M508,86 L508,122 L532,122 L532,86 Z';
+    var NOZ = 'M318,106.5 H342 L350,112 V128 L342,123.5 H318 Z', NECK = 'M508,86 L508,122 L532,122 L532,86 Z';
     function pipe(stroke, w) { return h('path', { d: XO, fill: 'none', stroke: stroke, strokeWidth: w }); }
     // steam is drawn over the empty machine, in two layers because the cylinders cover the crossover's ends
     var steamXo = h('g', { style: { display: 'none' } }, pipe(STEAM_LP, 13));
@@ -121,8 +121,9 @@
       P('M450,226 L450,118 Q450,76 494,76 L546,76 Q590,76 590,118 L590,226 Z', ref('Lp'), 1.8, CUTHI),
       P(LP, INNER, 1.6), steamIn,
       P('M518,120 L468,100 L468,200 L520,180 L572,200 L572,100 Z', '#1a262f', 1.6, CUTHI),
-      P(NOZ, INNER, 2.6, '#566975'), P(NECK, INNER, 1.2), steamNoz,
-      R(338, 102, 9, 28, STEEL, 1.2, 1),
+      R(318, 103, 22, 24, '#4a5e6c', 0), P('M318,103 H340', 'none', 1.8, CUTHI), P(NOZ, INNER, 1.2),   // the inlet: the steam pipe's own wall and bore, straight on from its flange
+      P(NECK, INNER, 1.2), steamNoz,
+      R(338, 99, 9, 32, STEEL, 1.2, 1),
       // shaft, blade rows
       R(328, 143, 296, 14, ref('Shaft'), 1.4), R(440, 138, 9, 24, STEEL, 1.2, 1), R(594, 136, 12, 28, STEEL, 1.2, 1),
       bladeStrips, h('g', { clipPath: ref('BladeClip') }, bladeScroll), bladeEdges,

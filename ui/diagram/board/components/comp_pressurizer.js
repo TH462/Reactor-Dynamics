@@ -74,6 +74,7 @@
     /* filter-free halos (#613 wave 4) — see RD.BoardH.softGlow. */
     var gHeat = RD.BoardH.softGlow(ids.glow, 'rgb(255,154,60)');
     var gSpray = RD.BoardH.softGlow(env.uid('pzrSprayGlow'), '#3d82d8');
+    var gPlume = RD.BoardH.softGlow(env.uid('pzrPlume'), '#d97c22');   // the surge line's water, over its mouth
 
     // ---- geometry ----
     var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', INNER = '#0b141b', STEEL2 = '#5d7383';
@@ -149,7 +150,7 @@
     // UPRIGHT RODS (2026-12-22): each rod's heated length runs the whole band, top at the band's top
     // and foot at its bottom. The model loses heater authority in proportion to the band left dry
     // (pwr2_pressurizer.js `wetted`), so the dry share of the drawn rods IS the share it has lost.
-    var RODS = [64, 82, 118, 136], ROD_W = 6.8;
+    var RODS = [62, 78, 122, 138], ROD_W = 6.8;   // clear of the surge nozzle in the middle
     var bankTop = 0, bankBot = 0;
 
     // ---- defs (dynamic stops kept as refs) ----
@@ -165,7 +166,7 @@
       /* The heater-bank halo and the spray-nozzle halo were solid shapes behind one shared
        * feGaussianBlur (stdDeviation 7) until #613 wave 4. A gradient carries its own colour,
        * so they hold one each now, both grown by ~2*stdDeviation — RD.BoardH.softGlow. */
-      gHeat.def, gSpray.def);
+      gHeat.def, gSpray.def, gPlume.def);
 
     // ---- vessel contents (dynamic) ----
     var steamRect = h('rect', { x: 40, y: 96, width: 120, height: 0, fill: 'url(#' + ids.steam + ')' });
@@ -181,13 +182,24 @@
       x: 40, y: waterTop, width: 120, height: 0, fill: 'url(#' + ids.water + ')' });
     var surfLine = h('line', { 'data-role': 'pzr-surface', x1: 50, y1: 0, x2: 150, y2: 0, stroke: '#ffe2d2', strokeWidth: 2.4 });
 
-    var surgeBore = h('rect', { x: 88, y: 520, width: 24, height: 34, stroke: EDGE, strokeWidth: 1.4 }), surgeNz = RD.BoardH.nozzle(h, StdPipe, K, surgeBore, 8);
+    /* THE SURGE NOZZLE (owner, 2026-12-25: "The pipe in the bottom of the pressurizer is an issue as well"): one of the family of the steam generator's (RD.BoardH.neck), out through
+     * the bottom head, its wall the head's own, its mouth level with the floor, the flange clear below. The vessel is hotter than the line, so the two waters meet softly on both
+     * sides of the mouth: the line's colour thins out in the water over it, the vessel's in the bore under it. Water on its way OUT is the vessel's own: then nothing of
+     * the line's colour stands in the vessel, and the vessel's reaches further down the bore (2026-12-26). */
+    var SURGE_Y = shellBot + botRy + 12.3, MOUTH = 539, MIX = 0.5, surgeState = null;
+    function headY(b, a, x) { return b * Math.sqrt(1 - x * x / (a * a)); }
+    var surgeArt = RD.BoardH.neck(h, { x: cx, y: SURGE_Y, dir: 'down', d: 16.3, wall: 4.4, flare: 4, fill: CUT, reach: SURGE_Y - MOUTH,
+      skin: function (n) { return SURGE_Y - shellBot - headY(botRy, 60, n); }, inner: function () { return SURGE_Y - MOUTH; } });
+    var surgeBore = h('rect', surgeArt.box), surgeNz = RD.BoardH.nozzle(h, StdPipe, K, surgeBore, 8);
+    var mixStops = [h('stop', { offset: '0', stopOpacity: 1 - MIX }), h('stop', { offset: '0.75', stopOpacity: 0 })], gMix = env.uid('pzrMix');
+    var surgeMix = h('g', { 'data-role': 'surge-mix', 'data-no-outline': '1' }, h('linearGradient', { id: gMix, x1: '0', y1: '0', x2: '0', y2: '1' }, mixStops), h('rect', Object.assign({ fill: 'url(#' + gMix + ')' }, surgeArt.box)));
+    var plume = h('ellipse', { 'data-role': 'surge-plume', cx: cx, cy: MOUTH + 1, rx: 24, ry: 34, fill: gPlume.paint, opacity: MIX });
 
     // ---- heater elements ----
     var heatGlow = h('rect', { x: 0, y: 0, width: 0, height: 0, rx: 24,
       fill: gHeat.paint, style: { display: 'none' } });
     var heaterRods = RODS.map(function (x) {
-      var end = waterBot - dishB + dishB * Math.sqrt(1 - Math.pow((x - cx) / cavR, 2)) + 22;   // out through the lower head
+      var end = waterBot - dishB + dishB * Math.sqrt(1 - Math.pow((x - cx) / cavR, 2)) + 17;   // out through the lower head
       return {
         sheath: h('rect', { x: x - ROD_W / 2, width: ROD_W, rx: 3, fill: CUTHI, stroke: EDGE, strokeWidth: 1.1 }), end: end,
         hot: h('rect', { 'data-role': 'pzr-rod', x: x - ROD_W / 2, width: ROD_W, rx: 3, fill: 'url(#' + ids.heat + ')', stroke: '#2a1a12', strokeWidth: 1 }),
@@ -208,6 +220,12 @@
       heatGlow.setAttribute('y', String(bankTop - 20)); heatGlow.setAttribute('height', String(bankBot - bankTop + 40));
     }
     placeHeaters();
+    /* what is over the mouth: a vessel drained to its floor, or a line full of steam, has no water to mix with */
+    function mouth() {
+      var wet = !(last.level != null && yForLevel(last.level) > MOUTH - 6), rgb = surgeState && surgeState.bore, steam = surgeState && surgeState.v > 0.5, out = !!(surgeState && surgeState.moving && surgeState.rev);
+      surgeMix.style.display = wet ? '' : 'none'; plume.style.display = wet && rgb && !steam && !out ? '' : 'none'; if (rgb) gPlume.setColor(rgb);
+      mixStops[0].setAttribute('stop-opacity', String(out ? 1 : 1 - MIX)); mixStops[1].setAttribute('offset', out ? '1' : '0.75');
+    }
     var heaterBubbles = h('g', { clipPath: 'url(#' + ids.clip + ')' });
 
     // ---- NORMAL BAND (owner, 2026-12-11), drawn like the steam generator's NR bracket: two ticks inside the left wall
@@ -331,6 +349,7 @@
     // ---- ports ----
     var sprayPort = h('circle', { cx: 32, cy: 124, r: 0.75, fill: 'none', 'data-port': 'spray-in', 'data-fluid': 'coldLeg', 'data-dir': 'left', 'data-size': 'small', 'data-out': '0', 'data-active': '0' });
 
+    var bolted = h('g', null);
     // ---- root svg (controls hidden) ----
     // The vessel keeps its full size and is translated DOWN (not shrunk) so it sits near
     // the bottom of its panel card (the box behind it extends below the item tile), leaving
@@ -359,12 +378,10 @@
       h('path', { d: 'M58,512 L50,552 L64,552 L70,530 Z M142,512 L150,552 L136,552 L130,530 Z', fill: '#3a4c59', stroke: EDGE, strokeWidth: 1.4 }),   // skirt
       h('path', { d: outer, fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }),
       h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
-      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, waterRect),
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, waterRect, plume),
       heatGlow,
       h('g', null, heaterRods.map(function (r) { return [r.sheath, r.hot, r.plug]; })),
-      // surge nozzle and its screen
-      surgeBore, surgeNz.g, reliefG,
-      h('rect', { x: 84, y: 512, width: 32, height: 10, rx: 2, fill: CUTHI, stroke: EDGE, strokeWidth: 1.2 }),
+      surgeArt.steel, surgeBore, surgeMix, surgeNz.g, surgeArt.light, reliefG,
       heaterBubbles,
       sprayFan, sprayNozGlow, sprayDrops,
       sprayConns,
@@ -373,13 +390,18 @@
       bandG,   // over the bubbles, which ran across its numbers (owner, 2026-12-22)
       // ports
       sprayPort,
-      h('circle', { cx: cx, cy: shellBot + botRy - 4, r: 0.75, fill: 'none', 'data-port': 'surge', 'data-fluid': 'hotWater', 'data-dir': 'down', 'data-size': 'medium', 'data-out': '0' }),
+      h('circle', { cx: cx, cy: SURGE_Y, r: 0.75, fill: 'none', 'data-port': 'surge', 'data-fluid': 'hotWater', 'data-dir': 'down', 'data-size': 'medium', 'data-out': '0' }),
       // the relief line bolts to its nozzle's face; the safeties' own flange stands on the other one (no port, no spare flange)
       reliefDx ? h('circle', { cx: tapX, cy: NOZ_TOP, r: 0.75, fill: 'none', 'data-port': 'pressure-tap', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '0' }) : null,
-      h('g', null, gEls));
+      bolted, h('g', null, gEls));
 
+    /* the flanges of the three lines drawn on the vessel's own nozzles: over the necks, which hid the board's behind them */
+    function flanges(s) {
+      clearEl(bolted); bolted.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
+      [[cx, SURGE_Y, 90, 8], reliefDx ? [tapX, NOZ_TOP, 90, 4] : null, [32, 124, 0, 4]].forEach(function (q) { if (q) bolted.appendChild(K.flange({ x: q[0] * s, y: q[1] * s, angle: q[2], d: q[3] })); });
+    }
     var unwatch = StdPipe.watchScale(svg, function (s) {
-      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; surgeNz.place(s, [[100, 554], [100, 500]]); if (reliefNz) reliefNz.place(s, [[tapX, NOZ_TOP], [tapX, 130]]); rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
+      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; flanges(s); surgeNz.place(s, [[100, SURGE_Y], [100, 500]]); if (reliefNz) reliefNz.place(s, [[tapX, NOZ_TOP], [tapX, 130]]); rebuildSprayPipes(s, !!lastSprayOn, lastShowFlow !== false);
         // Chrome paints SVG text at the scale it was laid out at: lay the band's text out again (see relayText, comp_steam_generator.js)
         [bandLo, bandHi, bandMid].forEach(function (e) { var x = e.getAttribute('x'); if (x) { e.setAttribute('x', +x + 0.01); e.setAttribute('x', x); } }); }
     });
@@ -494,6 +516,7 @@
         waterStops[0].setAttribute('stop-color', waterC.bore);
         waterStops[1].setAttribute('stop-color', waterC.flow);
         steamGrad.setAttribute('color', steamC.bore);
+        mixStops.forEach(function (q) { q.setAttribute('stop-color', waterC.flow); });
         if (!surgeNz.joined()) surgeBore.setAttribute('fill', waterC.flow);
         last.temp = temp;
       }
@@ -509,7 +532,7 @@
         waterRect.setAttribute('height', String(Math.max(0, waterBot + 20 - levelY)));
         surfLine.style.transform = 'translate(0px,' + levelY.toFixed(2) + 'px)';
         if (cfg.showGauge === true) wlMarker.style.transform = 'translate(0px,' + wlY(level).toFixed(2) + 'px)';
-        last.level = level;
+        last.level = level; mouth();
       }
 
       // THE GLOW AND THE BUBBLE FIELD ARE SPLIT, and the split is the whole fix
@@ -605,7 +628,7 @@
         surgeNz.joinPipe(j);
       },
       paintLeg: function (id, s) {
-        if (id === 'surge') { surgeNz.paintLeg(s); return; }
+        if (id === 'surge') { surgeNz.paintLeg(s); surgeState = s; mouth(); return; }
         // the relief line's first pipe; the safeties stand on the same steam (or water), at rest
         if (id === 'pressure-tap') { if (reliefNz) { reliefNz.paintLeg(s); reliefBores[1].setAttribute('fill', s.bore); } return; }
         var first = !sprayState; sprayState = s;

@@ -580,7 +580,7 @@
       profile_key: (meta && meta.profile_key) || null,
       idx: 0,
       done: proc.steps.map(function () { return false; }),
-      doneBy: proc.steps.map(function () { return null; }),   // 'auto' | 'manual' | 'observed' | 'caught_up' | 'overtaken' (#641)
+      doneBy: proc.steps.map(function () { return null; }),   // 'auto' | 'manual' | 'observed' | 'overtaken' (#641); 'caught_up' only in a save from before 2026-12-26
       cmdSeen: false, sawSeen: false, accStreak: 0, accMetNow: false,
       accVoided: null, sawVoided: null,
       gradedBy: null, complete: false,
@@ -590,7 +590,8 @@
       precondMsg: false,   // an unmet-precondition instructor comment is standing
       precondSaid: false,  // #732 — it has been said ONCE for this run and will not be said again
                            //   (restored by loadState too: a REWIND is not a new run)
-      catchUp: true,       // first _stepChecklist tick walks past already-done steps (#607)
+      catchUp: true,       // the first _stepChecklist tick asks once whether the plant is already past step 1 (`past`)
+      openPast: false,     // ...and it is: step 1's unmet checks stand down, see _gradeAccs. Saved, because checkpoint 0 is laid after that tick
       /* THE REACTOR-TRIP NOTICE (#709) — see `_stepChecklist`. `scramExempt` is a property of
        * the CONTENT and so is recomputed from the proc here and on restore, never serialized;
        * `scramArmed` is per-RUN and does ride the save (a rewind is not a new run, same rule as
@@ -623,8 +624,8 @@
   function cwF(c) { return Math.round(c * 9 / 5 + 32) + ' °F'; }
   InstructorLayer.cwResetText = function (c, follows) {
     if (c == null) return null;
-    return { learning: 'WATER TEMP on the CONDENSER COOLING card was set back to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT takes about a minute to follow.' : ''),
-             industry: 'WATER TEMP was reset to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' OUTPUT follows in about a minute.' : '') };
+    return { learning: 'Cooling water on the Turbine tab was set back to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' Output takes about a minute to follow.' : ''),
+             industry: 'Cooling water was reset to ' + cwF(c) + ' for this walkthrough.' + (follows ? ' Output follows in about a minute.' : '') };
   };
 
   /* WHAT OUTPUT WOULD READ ON 50 degF WATER (#968): the gauge over the condenser's work factor. While the water moves the
@@ -658,7 +659,7 @@
       return a.op === '~' ? Math.abs(d - a.v) <= (a.tol != null ? a.tol : 1) + CW_NOISE_MWE : d >= a.v - CW_NOISE_MWE;
     });
     if (!held) return null;
-    var s = 'WATER TEMP on the CONDENSER COOLING card is ' + now + ', so OUTPUT reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
+    var s = 'Cooling water on the Turbine tab is ' + now + ', so Output reads ' + (warm ? 'low' : 'high') + '. Set it to ' + want + '.';
     return { learning: s, industry: s };
   };
 
@@ -701,7 +702,7 @@
     var c = this.checklist;
     if (!c || c.complete) return;
     if (index != null && index !== c.idx) return;
-    if (this._rulePaused()) return;   // the Instructor has paused this step; "Leave it" or the fix lets it go on
+    if (this._rulePaused()) return;   // the Instructor has paused this step; "Dismiss" or the fix lets it go on
     /* Continue on a step the instruments already satisfied is a confirmation, not a hand
      * tick: the record keeps 'auto' (HR1 — graded off the instrument). 'manual' is only a
      * step ticked before its acceptance was met (harnesses; the board's Continue is dark). */
@@ -867,6 +868,7 @@
     if (this.checklist && !graded) this._stepChecklist(snapshot);
     this._moreTick();
     this._didTick();
+    this._winTick();
     this._waitTick(snapshot);
     this._coachStep(snapshot, simTime);
     if (!this._heldPass) this._continueRequested = false;    // a Continue click satisfies at most one pass
@@ -1458,29 +1460,29 @@
   var TRIP_WHY = {
     'manual scram': ['you pressed SCRAM', 'manual trip'],
     manual: ['you pressed SCRAM', 'manual trip'],
-    hi_pzr_press: ['PRIMARY PRESSURE rose to {sp} psi', 'high pressurizer pressure'],
+    hi_pzr_press: ['Primary pressure rose to {sp} psi', 'high pressurizer pressure'],
     /* "was", not "fell": the trip also comes at once when its block is released on a cold plant (MEASURED, Heatup: 362 psi, never higher) */
-    lo_pzr_press: ['PRIMARY PRESSURE was below its low limit of {sp} psi', 'low pressurizer pressure'],
-    sr_high_flux: ['SOURCE RANGE rose too high while the SR HIGH FLUX trip was not blocked', 'source range high flux'],
-    ir_high_flux: ['INTER RANGE rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
-    hi_flux_lo: ['REACTOR POWER rose past {sp} % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
-    hi_flux_hi: ['REACTOR POWER rose too high', 'power range high flux, high setpoint'],
-    lo_flow: ['RCP FLOW fell too low, so too little water was cooling the reactor', 'low reactor coolant loop flow'],
-    hi_pzr_level: ['PRESSURIZER LEVEL rose to {sp} %', 'high pressurizer level'],
-    sg_lolo_level: ['STEAM GENERATOR LEVEL fell to {sp} %', 'steam generator low-low level'],
+    lo_pzr_press: ['Primary pressure was below its low limit of {sp} psi', 'low pressurizer pressure'],
+    sr_high_flux: ['Source range rose too high while the SR HIGH FLUX trip was not blocked', 'source range high flux'],
+    ir_high_flux: ['Intermediate range rose too high while the IR HIGH FLUX trip was not blocked', 'intermediate range high flux'],
+    hi_flux_lo: ['Reactor power rose past {sp} % while the PR HIGH (LOW SETPT) trip was not blocked', 'power range high flux, low setpoint'],
+    hi_flux_hi: ['Reactor power rose too high', 'power range high flux, high setpoint'],
+    lo_flow: ['Coolant flow fell too low, so too little water was cooling the reactor', 'low reactor coolant loop flow'],
+    hi_pzr_level: ['Pressurizer level rose to {sp} %', 'high pressurizer level'],
+    sg_lolo_level: ['the steam generator level fell to {sp} %', 'steam generator low-low level'],
     ot_delta_t: ['the water in the reactor was too hot for its pressure', 'overtemperature delta-T'],
     op_delta_t: ['the reactor made more heat than it is allowed to', 'overpower delta-T'],
     safety_injection: ['the emergency pumps (ECCS) started, and that always trips the reactor', 'safety injection'],
-    si_lo_pzr_press: ['PRIMARY PRESSURE was so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
-    si_lo_steam_press: ['SG PRESS was so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
-    si_hi_ctmt_press: ['CONTAINMENT PRESSURE rose so high that the emergency pumps (ECCS) started', 'safety injection on high containment pressure'],
+    si_lo_pzr_press: ['Primary pressure was so low that the emergency pumps (ECCS) started', 'safety injection on low pressurizer pressure'],
+    si_lo_steam_press: ['Steam pressure was so low that the emergency pumps (ECCS) started', 'safety injection on low steam pressure'],
+    si_hi_ctmt_press: ['the pressure in the containment rose so high that the emergency pumps (ECCS) started', 'safety injection on high containment pressure'],
     turbine_trip: ['the turbine tripped, and that always trips the reactor', 'turbine trip'],   // saves made before #933 only
     /* a turbine trip does not trip the reactor here (#933); the steam has nowhere to go and the pressure does it. MEASURED at
      * full power: turbine, vacuum or feed lost, reactor trip on hi_pzr_press 7 to 8 s later; overfed steam generator, 10 s */
-    turbine_first: ['PRIMARY PRESSURE rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure'],
+    turbine_first: ['Primary pressure rose to {sp} psi after the turbine tripped', 'turbine trip, then high pressurizer pressure'],
     /* ROD MG TRIP drops the rods and is no reactor trip signal; the pressure follows the lost power. MEASURED: low-pressure trip 26 s
      * later at full power, 33 s at half power, 205 s at Raise Power's start; the gauge read 1734 to 1753 psi, limit 1775 */
-    rod_mg_first: ['PRIMARY PRESSURE fell below {sp} psi after ROD MG TRIP dropped the rods', 'rod drive MG sets tripped, then low pressurizer pressure']
+    rod_mg_first: ['Primary pressure fell below {sp} psi after ROD MG TRIP dropped the rods', 'rod drive MG sets tripped, then low pressurizer pressure']
   };
   InstructorLayer.tripWhy = function (rps, turbineFirst, rodMgFirst) {
     var id = rps && rps.last_trip_reason, own = Object.prototype.hasOwnProperty;
@@ -1498,7 +1500,35 @@
   };
   InstructorLayer.isScramNotice = function (t) { return String(t).indexOf(SCRAM_NOTICE_LEAD.learning) === 0 || String(t).indexOf(SCRAM_NOTICE_LEAD.industry) === 0; };
 
+  /* WHICH ALARMS ARE THE EXPECTED ONES (2026-12-26). A step's `alarms` names an alarm; a trip or a fault can raise the same one. So the RAISE is judged, once, when it comes:
+   * expected if it stood when the walkthrough started, or came in a step that lists it as coming (no `held`, no `if_on`). It stays that raise until it clears; no later step
+   * and no Continue makes a raise expected that was not. `by_scram` and `while` can end it early, for good. `alarmSt` is saved, so Rewind and a load keep it.
+   * `off`: the reactor tripped, or safety injection came, and the step does not list it. From then on no alarm is expected: what follows is the accident, not the walkthrough.
+   * Rewind goes back to a state without it, and a new start makes a new `alarmSt`. */
+  InstructorLayer.prototype._trackAlarms = function (s) {
+    var c = this.checklist, T = (s.metadata && s.metadata.sim_time) || 0, M = c.alarmSt || (c.alarmSt = { t0: T, on: {} }), A = M.on, first = T - M.t0 <= 5, on = {},   // 5 s: a plant just set up raises what stands on it within a second or two
+         st = c.proc.steps[c.idx], L = {};
+    ((st && st.alarms) || []).forEach(function (e) { L[e.id] = e; });
+    (s.alarms || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = 1; });
+    Object.keys(A).forEach(function (id) { if (!on[id]) delete A[id]; });
+    var rp = s.rps_state || {}, scram = !!rp.scrammed && /^manual/.test(rp.last_trip_reason || '');
+    var was = M.was, si = !!(s.control_state && s.control_state.si_actuated), own = scram && !!L.reactor_trip && !L.reactor_trip.held && !L.reactor_trip.if_on; M.was = { trip: !!rp.scrammed, si: si };
+    if (was && !first && ((rp.scrammed && !was.trip && !own) || (si && !was.si))) M.off = true;
+    Object.keys(on).forEach(function (id) {
+      var e = L[id], a = A[id] || (A[id] = { ok: first || !!(e && !e.held && !e.if_on) }); if (M.off) a.ok = false; if (!a.ok) return;
+      if (id === 'reactor_trip' && !scram) a.ok = false;   // whatever the step: a trip the player did not press is never expected
+      if (!e) return;
+      if (e.by_scram && !scram) a.ok = false;
+      if (e.while) { var v = readParam(s, e.while.p).value, o = e.while.of ? readParam(s, e.while.of).value : 0; if (isFinite(v) && isFinite(o) && !(e.while.op === '<' ? v - o < e.while.v : v - o > e.while.v)) a.ok = false; }
+    });
+  };
+  /* for the board: the ids of this step's list that are on, by verdict */
+  InstructorLayer.prototype._alarmIds = function (ok) {
+    var c = this.checklist, st = !c.complete && c.proc.steps[c.idx], A = (c.alarmSt || {}).on || {};
+    return ((st && st.alarms) || []).filter(function (e) { return A[e.id] && !!A[e.id].ok === ok; }).map(function (e) { return e.id; });
+  };
   InstructorLayer.prototype._stepChecklist = function (snapshot) {
+    if (snapshot && !this.checklist.complete) this._trackAlarms(snapshot);
     this._gradeChecklist(snapshot);
     if (this._rulePaused()) this.checklist.awaitingAck = false;   // the Instructor has paused the step: Continue stays dark
     if (this._tripNotice()) this.checklist.awaitingAck = false;   // one truth: the notice says the walkthrough cannot carry on, so Continue does not invite on (Steam Generator Level 4: every check ticked before the trip)
@@ -1625,21 +1655,14 @@
       }
     }
 
-    /* CATCH-UP AT START (#607 item 7). Sequential grading of the first unchecked step
-     * traps a player who already did the early actions: heatup step 1 wanted pumps
-     * secured, and a plant whose pumps are running can never satisfy the prose even
-     * when later accs are already true. Walking BACKWARD from "a later acc is met"
-     * would skip the whole heatup — the last confirms are `power_pct < 1`, true the
-     * entire ride. So walk FORWARD once, and skip a step only when:
-     *   · an authored `past` predicate is met (the starting-state confirmation no
-     *     longer applies), or
-     *   · it is an ACTION (has `cmd`) whose `acc` is already true.
-     * A pure observation whose acc still describes this plant is left standing. */
+    /* A WALKTHROUGH OPENS AT STEP 1, ALWAYS (owner, 2026-12-26: "It jumps straight to step 2 and so I don't know what step 1
+     * is."). It used to walk past every step the plant had already done (#607 item 7). Now step 1 stands there with its checks
+     * marked and Continue lit, and so does each later step the plant has done: the ordinary grading does that by itself. What it
+     * cannot do is a check the plant can no longer meet ("the pumps are off", on a plant whose pumps run): a step says with `past`
+     * that it lies behind the plant, and then its open checks stand down as overtaken instead of holding the player there. */
     if (c.catchUp) {
       c.catchUp = false;
-      while (c.idx < c.proc.steps.length && this._stepAlreadyDone(snapshot, c.proc.steps[c.idx])) {
-        this._checklistCheckOff('caught_up');
-      }
+      c.openPast = c.idx === 0 && this._stepPast(snapshot, c.proc.steps[0]);
     }
 
     var st = c.proc.steps[c.idx];
@@ -2078,36 +2101,12 @@
     return owed;
   };
 
-  /* See the catch-up block in `_stepChecklist`. `past` is one predicate or an array (OR).
-   * Reads paramValue (true_state / control_state), not the instrument-first `_grade`:
-   * catch-up is "has the plant already done this", and a lagged channel would leave the
-   * player on a start-pumps step whose flow is already 110 % true. The ACTIVE step still
-   * grades instruments. */
-  InstructorLayer.prototype._stepAlreadyDone = function (snapshot, st) {
-    if (!st) return false;
-    var self = this;
-    function met(pred) {
-      return self._predMet(InstructorLayer.paramValue(snapshot, pred.p), pred);
-    }
-    var past = st.past ? (Array.isArray(st.past) ? st.past : [st.past]) : [];
-    for (var i = 0; i < past.length; i++) {
-      if (met(past[i])) return true;
-    }
-    if (!st.cmd) return false;
-    if (st.acc) return met(st.acc);
-    if (st.accs && st.accs.length) {
-      var anyPred = false;
-      for (var j = 0; j < st.accs.length; j++) {
-        var en = st.accs[j];
-        if (en && en.cmd && !en.p) return false;   // still owes a command this tick never saw
-        if (en && en.p) {
-          anyPred = true;
-          if (!met(en)) return false;
-        }
-      }
-      return anyPred;
-    }
-    return false;
+  /* Is the plant already past this step? `past` is one predicate or an array (OR). Reads paramValue (true_state /
+   * control_state), not the instrument-first `_grade`: a lagged channel would leave the player on a start-pumps step whose
+   * flow is already 110 % true. The step's own checks still grade instruments. */
+  InstructorLayer.prototype._stepPast = function (snapshot, st) {
+    var self = this, past = !st || !st.past ? [] : Array.isArray(st.past) ? st.past : [st.past];
+    return past.some(function (q) { return self._predMet(InstructorLayer.paramValue(snapshot, q.p), q); });
   };
 
   InstructorLayer.prototype._checklistCheckOff = function (by) {
@@ -2132,8 +2131,8 @@
      * and no new serialized state: this clears unconditionally, and the ONE caller that speaks
      * through a check-off now raises its message AFTER the call. The alternative — stamping each
      * message with the step index it belongs to — buys the same behaviour for a new field in
-     * `serialize`/`restore` and a second rule to keep in step; declined. The other two callers
-     * (`checklistCheck`, the Continue button; and the `caught_up` loop) raise no message at all.
+     * `serialize`/`restore` and a second rule to keep in step; declined. The other caller
+     * (`checklistCheck`, the Continue button) raises no message at all.
      *
      * `precondMsg` COMES DOWN WITH IT, and that is deliberate rather than incidental: it is the
      * flag saying "the standing comment is OURS to clear", so leaving it true over a cleared
@@ -2141,33 +2140,19 @@
      * defect facing the other way. The precondition ROWS are unaffected; the walkthrough panel
      * still lists every failed one, which is where that detail has always lived.
      *
-     * ⚠ EXCEPT ON THE CATCH-UP, AND THE REASON THE FIRST DRAFT MISSED IT IS IN THE PARAGRAPH
-     * ABOVE: it enumerated the CALLERS ("the caught_up loop raises no message at all") when the
-     * question is what is STANDING when the caller runs. The catch-up loop is not a player
-     * action — it is the runtime fast-forwarding past steps the plant has already done, on the
-     * first `_stepChecklist` pass — and the precondition comment is raised EARLIER IN THAT SAME
-     * PASS, a few lines up. So an unconditional clear ate it before it was ever drawn, and
-     * `precondSaid` latches for the life of the run, so it could never come back.
-     *
-     * MEASURED (quality pass, 2026-09-18), `start_checklist pwr_shutdown` on `hot_zero_power` —
-     * preconditions unmet (REACTOR POWER above 10 %: the plant reads 1.9e-7 %) and step 1's own
-     * acceptance already true, so the catch-up fires: before this guard `instructor.message` was
-     * NULL on every broadcast; with it the comment stands, exactly as it did before #749 item 4.
-     * The case is not exotic — it is precisely "the plant is not where the procedure assumes",
-     * which is the only case that comment exists for. A plain Continue on step 0 still retires
-     * it (the author's stated intent, and §2ac.3 pins it). */
-    if (by !== 'caught_up') {
-      this.pendingMessage = null;
-      c.precondMsg = false;
-      c.cwResetC = null;   // #968
-      /* #709 — and this is the half that is easy to forget. The trip notice is a fact about
-       * the PLANT, not about the outgoing step, so clearing the comment without clearing its
-       * ownership flag would retire it for good the first time any step ticked while the
-       * reactor was tripped. Cleared, it is re-raised on the next tick for as long as the trip
-       * stands — and on the LAST step the `!st` branch above takes it down instead, so it
-       * never reaches the completion card. */
-      c.scramMsg = false;
-    }
+     * (Until 2026-12-26 a catch-up at the start checked steps off by itself and was kept out of this, so that it could not eat
+     * the precondition comment. A walkthrough now opens at step 1 and every check-off is the player's or an `overtaken`.) */
+    this.pendingMessage = null;
+    c.precondMsg = false;
+    c.cwResetC = null;   // #968
+    /* #709 — and this is the half that is easy to forget. The trip notice is a fact about
+     * the PLANT, not about the outgoing step, so clearing the comment without clearing its
+     * ownership flag would retire it for good the first time any step ticked while the
+     * reactor was tripped. Cleared, it is re-raised on the next tick for as long as the trip
+     * stands — and on the LAST step the `!st` branch above takes it down instead, so it
+     * never reaches the completion card. */
+    c.scramMsg = false;
+    c.openPast = false;
     c.done[c.idx] = true;
     c.doneBy[c.idx] = by;
     c.idx++;
@@ -2572,7 +2557,10 @@
     /* `down`: so many steps below where the rods stood when the row opened, or the 1/M prediction once the plot has one (`pred_1m`) */
     var bank = readParam(this._lastSnapshot, 'control_bank_steps').value, pred = this._oneOverMPredSteps(this._lastSnapshot);
     /* `ever`: the board has shown this action done at some time in this step. The card draws no done mark without it (a wrong number typed in LOAD, 2026-12-24) */
-    var ever = old.ever || []; c.didOn = { idx: c.idx, ever: now.map(function (m, i) { return m || !!ever[i]; }), from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
+    /* ...or a Load that holds its Output check too: 11 for 10. Then nothing is left to type */
+    var self = this, near = function (d) { var L = !d.until || d.until.p !== 'load_cmd_mwe' ? [] : d.rows.map(function (r) { return st.accs[r]; }).filter(function (e) { return e.p === 'mwe_output' && e.op === '~'; });
+      return L.length > 0 && L.every(function (e) { return self._grade(self._lastSnapshot, { p: 'load_cmd_mwe', op: '~', v: e.v, tol: e.tol }).met; }); };
+    var ever = old.ever || []; c.didOn = { idx: c.idx, ever: now.map(function (m, i) { return m || !!ever[i] || near(st.do[i]); }), from: st.do.map(function (d, i) { return from[i] != null ? from[i] : d.until && d.until.down && d.rows.indexOf(row) >= 0 ? bank : null; }), on: null };
     c.didOn.on = st.do.map(function (d, i) { var u = d.until, f = c.didOn.from[i];
       return !!(u && u.latch && (was[i] || (d.rows.indexOf(row) >= 0 && (u.turn ? now[i] && d.rows[d.rows.length - 1] === row : u.down ? bank <= (u.pred_1m && typeof pred === 'number' ? pred : f - u.down) + 0.5 : now[i])))); });
   };
@@ -2665,6 +2653,19 @@
     return now && now.map(function (m, i) { return st.do[i].until && st.do[i].until.latch ? !!k[i] : m; });
   };
   InstructorLayer.prototype._doEver = function () { var c = this.checklist; return c && !c.complete && c.didOn && c.didOn.idx === c.idx && c.didOn.ever ? c.didOn.ever.slice() : null; };
+  /* A PRESS THAT ONLY OPENS OR CLOSES A LIST OR A WINDOW (`look`, RD.CklShort): the page says which are open (`set_windows`), the step remembers the ones opened. Kept in `checklist.lookOn` { idx, on } as `moreOn` is: a new step starts it empty, a
+   * save carries it, a Rewind restores it. It grades nothing. */
+  InstructorLayer.prototype.setWindows = function (open) { var was = this._wins || []; this._wins = (open || []).slice(); this._winTick(); return was.join() !== this._wins.join(); };
+  InstructorLayer.prototype._winTick = function () {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], W = this._wins || []; if (!st || !st.do || !st.do.some(function (d) { return d.look; })) return;
+    var was = c.lookOn && c.lookOn.idx === c.idx ? c.lookOn.on : [];
+    c.lookOn = { idx: c.idx, on: st.do.map(function (d, i) { return !!(d.look && d.look.open && (was[i] || W.indexOf(d.look.win) >= 0)); }) };
+  };
+  InstructorLayer.prototype._doLook = function () {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], W = this._wins || []; if (!st || !st.do || !st.do.some(function (d) { return d.look; })) return null;
+    var on = c.lookOn && c.lookOn.idx === c.idx ? c.lookOn.on : [];
+    return st.do.map(function (d, i) { return !d.look || (d.look.open ? !!on[i] : W.indexOf(d.look.win) < 0 && st.do.every(function (q, k) { return k >= i || !q.look || !q.look.open || q.look.win !== d.look.win || !!on[k]; })); });
+  };
   InstructorLayer.prototype._moreShown = function () { var c = this.checklist; return c && !c.complete && c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on.slice() : null; };
   InstructorLayer.prototype._shortReads = function (list, key) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
@@ -2695,12 +2696,12 @@
    * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
   InstructorLayer.prototype._lookNow = function (on) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
-    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._lookSt = null; return; }
+    if (!st || !sn || !K || !K.is(st) || !(K.slowAsked(st) || st.stand) || (c.awaitingAck && !(st.stand && st.stand.lead))) { this._lookSt = null; return; }
     var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
     if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
     if (g && (g.moving || g.held)) return;
-    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: false });
-    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, to: K.SLOW_MOST, detail: ask };
+    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: !!c.awaitingAck });
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, order: !!st.stand && (!!c.awaitingAck || K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0), to: K.SLOW_MOST, detail: ask };
     q.on = !!ask;
   };
   /* `was`: a rule has been due in this step (the "back in range" line) */
@@ -2710,24 +2711,24 @@
     if (on && w && st && RD.CklShort && RD.CklShort.band(st) && RD.CklShort.ruleOn(st, { accs: c.accsState, when_on: on, awaiting_ack: !!c.awaitingAck })) w.was = true;
     return on;
   };
+  InstructorLayer.prototype._standSay = function () { return (this._whenSt && this._whenSt.stand) || null; };
   InstructorLayer.prototype._bandOut = function () { return !!(this._whenSt && this._whenSt.out); };
   InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
+  /* the number of parameter p was set as the step asks, once in this step */
+  InstructorLayer.prototype._typedOnce = function (st, p) { var o = this.checklist.didOn, i = this.checklist.idx; return !!(o && o.idx === i && o.ever) && st.do.some(function (x, k) { return x.until && x.until.p === p && o.ever[k]; }); };
   InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
-    if (!st || !st.do || !snapshot || !st.do.some(function (d) { return d.when; })) { this._whenSt = null; return null; }
+    if (!st || !st.do || !snapshot || !(st.stand || st.do.some(function (d) { return d.when; }))) { this._whenSt = null; return null; }
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
     if (!w || w.key !== key || w.c !== c || t < w.t) w = this._whenSt = { key: key, c: c, on: [], since: [], set: [], mean: {} };
     Object.keys(WHEN_MEAN).forEach(function (p) { var r = readParam(snapshot, p).value; w.mean[p] = typeof w.mean[p] !== 'number' || typeof r !== 'number' ? r : r + (w.mean[p] - r) * Math.exp(-(t - w.t) / WHEN_MEAN[p]); });
     /* how fast ΔREF moves, °C a plant-second, over the last 20 */
     var H = w.hist || (w.hist = []); H.push([t, w.mean.tavg_tref_dev_c]); while (H.length > 2 && t - H[1][0] >= 20) H.shift(); w.pace = t - H[0][0] >= 10 ? (H[H.length - 1][1] - H[0][1]) / (t - H[0][0]) : 0;
     w.t = t; var bank = readParam(snapshot, 'control_bank_steps').value; if (w.bankT == null || bank !== w.bank) { w.bank = bank; w.bankT = t; }
-    /* THE RANGE OF A `band` ACTION, judged by itself (critic, 2026-12-25): the line under it read the rules, and a `fix` that comes first puts the rules out, so it said "in range" at -9 °F. The same mean, margin and time as the rules */
-    var bd = st.do.filter(function (d) { return d.out; })[0], q0 = bd && bd.out; w.out = null;
-    if (q0) { var bv = q0.p in w.mean ? w.mean[q0.p] : readParam(snapshot, q0.p).value, m = w.outOn ? WHEN_BAND[q0.p] || 0 : 0, is = typeof bv === 'number' && (bv < q0.lo + m || bv > q0.hi - m);
-      if (w.outOn == null || is === w.outOn) { w.outOn = is; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = is; w.outT = null; }
-      w.out = w.outOn; }
+    this._standNow(st, snapshot, w, t);
     return st.do.map(function (d, i) {
       if (!d.when) return false;
+      if (d.after_done && !self._typedOnce(st, d.after_done)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_done`: the number was there once in this step, so something took it away
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
       if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
       /* A HELD ROD RULE GOES OUT WITH THE TILE (2026-12-26). At 1x the mean is 10 to 15 real seconds behind it: MEASURED in the browser, "hold WITHDRAW until it reads above +3.0" stood lit over a tile that read +3.1, and a player who does the lit line pressed 16 times for nothing */
@@ -2748,6 +2749,26 @@
       else if (t - w.since[i] >= WHEN_HOLD_S) { w.on[i] = all; w.since[i] = null; }
       return w.on[i];
     });
+  };
+  /* THE STANDING ORDER'S OWN READING (`stand`, RD.CklShort; owner, 2026-12-26), judged by itself, apart from its lines (critic, 2026-12-25: a `fix` that comes first puts the lines out, and the card said "in range" at -9 °F). `out`: past a limit, with the
+   * mean, margin and time of the rules. `soon`: inside, and at the pace of the last plant-minute past it in two, or past `near` where the order has one (Startup rate jumps with every step of the rods). Nothing is `soon` until the rods have been still
+   * a plant-minute: a held button moves the reading as the player wants it. `from`, `after_s`: not begun. `hi_from`, `hi_done`, `hi_to`: from which reading, once which number was typed, up to which check the upper limit counts */
+  var SOON_AHEAD = 120, SOON_OVER = 60;
+  InstructorLayer.prototype._standNow = function (st, sn, w, t) {
+    w.out = null; w.stand = null; var o = st.stand, c = this.checklist; if (!o) return; var self = this, q = o.out, met = function (p) { return !p || self._grade(sn, p).met; };
+    if (!met(o.from) || (o.after_s && (c.enterT == null || t - c.enterT < o.after_s))) { w.outOn = null; w.trend = null; w.stand = { s: 'idle' }; return; }
+    var v = q.p in w.mean ? w.mean[q.p] : readParam(sn, q.p).value, m = WHEN_BAND[q.p] || 0, row = RD.CklShort.nextRow(st, c.accsState), top = met(o.hi_from) && (!o.hi_done || this._typedOnce(st, o.hi_done)) && !(o.hi_to != null && row > o.hi_to); if (typeof v !== 'number') return;
+    var past = function (x, k) { return q.lo != null && x < q.lo + k ? 'lo' : top && q.hi != null && x > q.hi - k ? 'hi' : ''; }, now = past(v, w.outOn ? m : 0);
+    if (top !== w.top) { w.top = top; w.outOn = null; now = past(v, 0); }   // the upper limit counts from now on, or no more: judged afresh
+    if (w.outOn == null || !!now === w.outOn) { w.outOn = !!now; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = !!now; w.outT = null; }
+    w.out = w.outOn; var T = w.trend && w.trend.bankT === w.bankT ? w.trend : (w.trend = { bankT: w.bankT, h: [], side: '', since: null });
+    T.h.push([t, v]); while (T.h.length > 2 && t - T.h[1][0] >= SOON_OVER) T.h.shift();
+    var n = T.h.length >> 1, mid = function (a) { var x = 0, y = 0; a.forEach(function (e) { x += e[0]; y += e[1]; }); return [x / a.length, y / a.length]; }, side = '';
+    if (!w.out && o.near) side = o.near.hi != null && v > o.near.hi - (T.side ? 2 * m : 0) ? 'hi' : '';
+    else if (!w.out && t - T.h[0][0] >= SOON_OVER / 2) { var a = mid(T.h.slice(0, n)), b = mid(T.h.slice(n)); side = past(v + (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * SOON_AHEAD * (T.side ? 1.3 : 1), 0);
+      if (side && q.lo != null && q.hi != null && (v > (q.lo + q.hi) / 2) !== (side === 'hi')) side = ''; }   // still in the far half: the last of a pull on the rods, not a way out
+    if (side === T.side) T.since = null; else if (T.since == null) T.since = t; else if (t - T.since >= WHEN_HOLD_S) { T.side = side; T.since = null; }
+    w.stand = w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
    * falls. MEASURED, Raise Power 4 with no taps: -7 °F at 90 s, -14.8 at 199 s, back in the band by 420 s; obeying the rule on the way down cost 16 to 21 taps. ΔREF has turned when its mean stands
@@ -3112,7 +3133,7 @@
       this._continueRequested = (typeof command.button === 'string' && command.button) ? command.button : true;
       return null;
     }
-    if (command && command.action === 'instructor_leave') {   // the "Leave it" button on the Instructor's message
+    if (command && command.action === 'instructor_leave') {   // the "Dismiss" button on the Instructor's message
       this._ruleLeave(command.id);
       return null;
     }
@@ -3423,6 +3444,9 @@
         if (en.overtaken.live && !otRow) ax.otArmed = false;
         if (ax.otArmed && !blocked && !ax.met) { ax.met = true; ax.overtaken = true; }
       }
+      /* THE PLANT WAS PAST STEP 1 WHEN THE WALKTHROUGH OPENED (`openPast`): a check it does not meet stands down, after as many readings as
+       * a check needs to be marked, so the ones it does meet are marked as themselves */
+      if (en && holder.openPast && !holder.idx && !ax.met) { ax.pastN = (ax.pastN || 0) + 1; if (ax.pastN > ACC_STABLE_N) { ax.met = true; ax.overtaken = true; } }
       /* A ROW-LEVEL `strand` (#965) — `{p, op, v, rewind_to, text, industry}`: the plant condition under which THIS ROW
        * CAN NO LONGER BE MET from where the plant stands. It latches NOTHING and relieves nothing — the opposite of
        * `overtaken` — it only arms the notice (`_strandTick`). Graded every tick on an unmet row, blocked or not (a
@@ -3650,7 +3674,7 @@
       if (m.pause && R.dropped[m.id] !== m.since) { R.dropped[m.id] = m.since; this._watchDrop = { id: m.id, rule: true, detail: m.say[this.register] || m.say.learning }; }
     } else {
       R.msg = null;
-      /* "back in order" only when the condition itself cleared: not after a trip, a Leave it, or a step the rule does not listen in */
+      /* "back in order" only when the condition itself cleared: not after a trip, a Dismiss, or a step the rule does not listen in */
       if (was && q && !q.on && !q.quiet && was.idx === c.idx) R.fixed = { id: was.id, t: simTime, after_trip: was.after_trip };
       if (R.fixed && (simTime < R.fixed.t || simTime - R.fixed.t >= WATCH_FIXED_SHOW_S)) R.fixed = null;
     }
@@ -3670,7 +3694,7 @@
     var c = this.checklist;
     if (this._legRules(c) && !c.complete) (c.rules || (c.rules = { state: null, refused: {}, dropped: {}, msg: null, fixed: null })).refused[action] = simTime;
   };
-  /* Does a rule speak for this watchdog check now? While it stands, is about to, or was told "Leave it".
+  /* Does a rule speak for this watchdog check now? While it stands, is about to, or was told "Dismiss".
    * A `fixable` check also in the rule's own steps: the rule sees the same plant and may be silent on purpose. (MEASURED 2026-12-23: after cooldown.spray_too_long was obeyed the
    * check cooldown.spray_until_rhr asked for the spray again.) Not a `rewind` check: what was lost earlier, for instance in a save made with the rules off, no rule sees, and
    * until 2026-12-23 nobody then said that the tanks were at 69 %. */
@@ -3814,6 +3838,8 @@
       if (st.accs[i] && st.accs[i].strand && state[i] && state[i].strandOn && !state[i].met) { row = i; break; }
     }
     if (this._rulesBusy(c)) { row = -1; this._strandCarry = null; }   // one mistake, one voice
+    /* ONE TRIP, ONE MESSAGE: a trip sets Load to 0 and shuts the governor, and a row that cannot be met because of that is the trip's own consequence. It waits until the trip is dealt with (Rewind, reset). One that stood before the trip stays */
+    if (row >= 0 && c.strandRow !== row && this._tripNotice()) row = -1;
     c.strandRow = row;
     if (row >= 0) {
       this._strandLit = st.accs[row].strand; this._strandCarry = null;
@@ -4145,10 +4171,11 @@
     /* COPIES, not references: an engine may hand back the same instruments object every
      * broadcast and update it in place, which would make "just before the event" read the
      * present (measured: every automatic action but the trip went unreported). */
-    var I = {}, src = snap.instruments || {};
+    var I = {}, src = snap.instruments || {}, cs = snap.control_state || {};
     for (var k in src) I[k] = src[k];
     return { t: t, epoch: snap.metadata ? snap.metadata.timeline_epoch : null, I: I,
-             rp: { scrammed: !!rp.scrammed, last_trip_reason: rp.last_trip_reason || null }, scrammed: !!rp.scrammed, fails: fails, failIds: af.map(function (f) { return f.id; }), alarms: al };
+             rp: { scrammed: !!rp.scrammed, last_trip_reason: rp.last_trip_reason || null }, scrammed: !!rp.scrammed,
+             C: { afw_auto: cs.afw_auto, si_running: cs.eccs_pumps_running === true, block_open: cs.porv_block_open !== false, simple: cs.simplified === true, feed_auto: cs.feed_coupled === true, feed_pct: cs.feed_demand_pct, si_blocked: !!(rp.trip_blocks && rp.trip_blocks.si_trip) }, fails: fails, failIds: af.map(function (f) { return f.id; }), alarms: al };
   }
   function coachSample(I) {
     return { p: I.primary_pressure, pz: I.pzr_level, sg: I.sg_level, cet: I.core_exit_temp, scm: I.subcooling_margin };
@@ -4252,6 +4279,7 @@
       });
       if (steady && c.settledAt == null) c.settledAt = t;
       else if (!steady) c.settledAt = null;
+      coachPick(c, cur, t);
     }
     this._coachPrev = cur;
   };
@@ -4264,6 +4292,98 @@
     } catch (e) { /* no catalog: the failure is named by its id */ }
     return cat;
   };
+
+  /* WHAT TO DO NOW, after a trip (play-test 2026-12-26: "the reactor is safe, now do X" was missing). One state at a time, the first in COACH_ORDER that the BOARD's own readings show (HR1); null where none is certain
+   * (a cold plant, no trip, the seconds in which the rods fall). MEASURED for every failure of the menu, seeds 42 and 7 (critic, 2026-12-26). What each line had wrong before:
+   *   rods      the trip record is only a latch: with the rods stuck it said "shut down" at 64 % power. ROD MG TRIP brings power to 1 % in 45 s
+   *   blackout  comes before injection: Safety injection START moves no water without power
+   *   feed      asks for a LOW level: the pumps rest at 40 to 80 %, and with the steam dump shut the line came and went every second
+   *   relief    a relief valve that reads open well below its opening pressure is stuck; the block valve ends it (manual 6.3.6)
+   *   siDone    after a steam line break injection fills the pressurizer to 100 %: "leave it on" was wrong there. Subcooling, level AND a pressure that no longer falls, ten minutes in: at 8 s of that break the first two still read well
+   *   low       very low pressure ALONE is a cooldown with its blocks in (1740 psi (12.0 MPa), subcooling 70 °F (39 °C), level steady), so a low level has to stand with it */
+  /*   feedOver  the Simplified PWR (critic, 2026-12-26): its feed is set by hand and no trip stops it. "Nothing to do" stood while 100 % feed took Coolant temp to 537 °F (281 °C) and the level to 86 % in 90 s. DEMAND at 0, or AUTO,
+   *             ends it (550 °F (288 °C) and rising within a minute). That plant has no auxiliary feed and no Safety injection, so none of the lines that name them are for it */
+  var COACH_ORDER = ['rods', 'blackout', 'feedOver', 'feed', 'relief', 'siDone', 'si', 'low', 'alarms', 'failure', 'rest', null];
+  /* a reading that trips a flag at one value and lets it go at another */
+  function coachFlag(c, k, on, off) { var F = c.flags || (c.flags = {}); F[k] = F[k] ? !off : !!on; return F[k]; }
+  function coachSees(c, cur, t) {
+    var I = cur.I, A = cur.alarms, C = cur.C, since = t - c.trip_t, out = I.rods_fully_in === false, lvl = I.pzr_level, scm = I.subcooling_margin;
+    if (I.fw_flow > 0.02 || I.afw_flow > 0.02) c.fed = t;
+    if (I.afw_flow > 0.02) c.auxFed = t;
+    var shut = I.afw_block_open === false, off = I.afw_pump_running !== true && C.afw_auto !== true;
+    /* since the water last ran, since the trip, or since the player opened the way for it (it takes seconds to run again) */
+    if (c.feedOut && !(shut || off)) c.fed = t; c.feedOut = shut || off;
+    var noFeed = t - Math.max(c.fed == null ? -Infinity : c.fed, c.trip_t) > 45, sg = I.sg_level;
+    var dry = coachFlag(c, 'dry', noFeed && sg < 30, !noFeed || sg > 35), idle = coachFlag(c, 'idle', noFeed && (shut || off) && sg < 45, !noFeed || !(shut || off) || sg > 55);
+    var si = I.hpi_active === true || C.si_running, fall = -coachRate(c, 'p', coachSample(I), t, 120);   // MPa per plant-minute
+    if (!si) c.siSince = null; else if (c.siSince == null) c.siSince = t;
+    var back = coachFlag(c, 'back', si && t - c.siSince > 600 && scm > 30 && lvl > 22 && fall < 0.07, !si || scm < 25 || lvl < 15);   // 54 °F, 45 °F; 10 psi
+    var stuck = coachFlag(c, 'stuck', !!A.porv_open && I.porv_indicator === 'open' && C.block_open && I.primary_pressure < 14.8 && since > 10, I.porv_indicator !== 'open' || !C.block_open);
+    var low = coachFlag(c, 'low', scm < 11.1 || (lvl < 12 && I.primary_pressure < 13.1) || (lvl < 20 && I.primary_pressure < 12.41), scm > 15 && (lvl > 23 || I.primary_pressure > 13.8));
+    var red = Object.keys(A).some(function (id) { return A[id].priority === 'critical' && id !== 'reactor_trip' && !(id === 'pzr_pressure_lolo' && C.si_blocked); });
+    c.seesWhy = { shut: shut, off: off, dry: dry, low: low, auxFed: c.auxFed != null && t - c.auxFed < 900 };
+    if (out) return since < 5 ? null : 'rods';
+    if (A.sbo) return 'blackout';
+    if (C.simple) {
+      if (coachFlag(c, 'over', !C.feed_auto && C.feed_pct > 10 && since > 15 && sg > 45, C.feed_auto || !(C.feed_pct > 10) || sg < 35)) return 'feedOver';
+      return !(I.tavg > 177) ? null : dry ? 'feed' : red ? 'alarms' : 'rest';
+    }
+    if (dry || idle) return I.tavg > 177 ? 'feed' : null;
+    if (stuck) return 'relief';
+    if (si) return back ? 'siDone' : 'si';
+    if (low) return 'low';
+    if (!(I.tavg > 177)) return null;
+    return red ? 'alarms' : cur.failIds.length ? 'failure' : 'rest';
+  }
+  /* A line that has just gone does not come back within 30 plant-seconds, and a less urgent one waits until it has been true for 10: no reading at the edge of its limit makes the report flicker. */
+  function coachPick(c, cur, t) {
+    if (c.trip_t == null || !cur.scrammed) { c.nextId = null; return; }
+    var id = coachSees(c, cur, t), was = c.nextId === undefined ? null : c.nextId, G = c.nextGone || (c.nextGone = {});
+    if (id === was) { c.nextWait = null; c.nextWhy = c.seesWhy; return; }   // a line on its way out keeps its words
+    if (was !== null) {
+      if (G[id] != null && t - G[id] < 30) return;
+      if (COACH_ORDER.indexOf(id) > COACH_ORDER.indexOf(was)) {
+        if (!c.nextWait || c.nextWait.id !== id) c.nextWait = { id: id, t: t };
+        if (t - c.nextWait.t < 10) return;
+      }
+    }
+    G[was] = t; c.nextWait = null; c.nextId = id; c.nextWhy = c.seesWhy;
+  }
+  /* `brief`: the phone's one line; it always holds the one action, where there is one. */
+  function coachNext(c, cur, R) {
+    var w = c.nextWhy || {}, I = cur.I, si = I.hpi_active === true || cur.C.si_running, say = function (brief, l, i) { return { id: c.nextId, brief: brief, text: R ? i : l }; };
+    switch (c.nextId) {
+      case 'rods': return say('Rods still out. Press ROD MG TRIP twice.',
+        'The rods did not go in. ' + (I.power_range > 5 ? 'The reactor is still running. ' : '') + 'On the Emergency tab, press ROD MG TRIP twice.',
+        'Rods not fully inserted. ' + (I.power_range > 5 ? 'The reactor is still at power. ' : '') + 'Trip the rod drive MG set.');
+      case 'blackout':
+        var runs = I.fw_flow > 0.02 ? '' : ', and no water reaches the steam generator';   // main feed runs down for some seconds
+        if (w.dry || w.off || w.shut) return w.shut ? say('No electric power. Open the auxiliary feed valve.', 'The plant has no electric power' + runs + '. Under Auxiliary feed, press OPEN beside Valve.', 'Station blackout. The AFW block valve is closed. Open it.')
+          : say('No electric power. Press AUTO, Auxiliary feed.', 'The plant has no electric power' + runs + '. Under Auxiliary feed, press AUTO. That pump runs on steam.', 'Station blackout. AFW is secured. Place AFW in AUTO to start the turbine-driven pump.');
+        return say('No electric power. Watch Steam generator level.',
+          'The plant has no electric power. ' + (w.auxFed ? 'The steam-driven auxiliary feed pump still runs. ' : '') + 'Watch Steam generator level.' + (w.low || I.hpi_active === true ? ' Safety injection cannot pump water without power.' : ''),
+          'Station blackout. ' + (w.auxFed ? 'The turbine-driven AFW pump is in service. ' : '') + 'Monitor SG level.' + (w.low || I.hpi_active === true ? ' The SI pumps have no power.' : ''));
+      case 'feedOver': return say('Too much feed. Move DEMAND to 0, Feedwater.', 'The feedwater still runs as you set it, and it cools the reactor too much. Under Feedwater, move DEMAND to 0.', 'Main feedwater is still in manual at ' + Math.round(cur.C.feed_pct) + ' % and is overcooling the RCS. Reduce feedwater demand to 0.');
+      case 'feed':
+        if (cur.C.simple) return say('No feedwater. Press AUTO, Feedwater.', 'No water reaches the steam generator. Under Feedwater, press AUTO.', 'No feedwater flow to the SG. Place feedwater in AUTO.');
+        var none = w.dry ? 'No water reaches the steam generator. ' : '', noneI = w.dry ? 'No feedwater flow to the SG. ' : '';
+        return w.shut ? say('Open the auxiliary feed valve.', none + 'The auxiliary feed valve is closed. Under Auxiliary feed, press OPEN beside Valve.', noneI + 'The AFW block valve is closed. Open it.')
+          : w.off ? say('Auxiliary feed is off. Press AUTO.', none + 'Auxiliary feed is off. Under Auxiliary feed, press AUTO.', noneI + 'AFW is secured. Place it in AUTO.')
+          : say('No feedwater. Check Auxiliary feed.', none + 'Check Auxiliary feed.', noneI + 'Check the AFW lineup.');
+      case 'relief': return say('Relief valve open. Press CLOSE, Block valve.', 'A relief valve is still open, and the reactor loses water. On the Emergency tab, press CLOSE beside Block valve.' + (si ? ' Leave Safety injection on.' : ''), 'PORV open below its setpoint. Shut the block valve.' + (si ? ' Leave SI in service.' : ''));
+      case 'siDone': return say('Safety injection may stop. Press STOP.', 'Subcooling and Pressurizer level are back. You can press STOP under Safety injection now.', 'Subcooling margin and pressurizer level are restored. SI may be secured.');
+      case 'si': return say('Safety injection is on. Leave it on.', 'Safety injection is on. Leave it on until Subcooling and Pressurizer level are back to normal.', 'SI is in service. Do not secure it until subcooling margin and pressurizer level are restored.');
+      case 'low': return say('Press START under Safety injection.', 'Water or pressure in the reactor is low. If Safety injection is not on, press START under Safety injection.', 'RCS inventory or pressure is low. If SI has not actuated, start it manually.');
+      case 'alarms': return say('The reactor is shut down. Press Alarms.', 'The reactor is shut down, but a red alarm is on. Press Alarms to see which one.', 'Reactor is tripped. A critical alarm is standing. Review the alarm list.');
+      case 'failure': return say('The reactor is shut down. Press Alarms.', 'The reactor is shut down and still has cooling water. A failure is still present. Press Alarms to see what is on.', 'Reactor is tripped with a heat sink. A failure is still present. Review the alarm list.');
+      case 'rest':
+        /* the alarm that made the player think it was their doing: in from about 30 s after a trip at power, out by itself before five minutes. Not where it stood before the trip: then it is the player's own cooldown */
+        var cool = cur.alarms.cooldown_rate_high && !c.pre.alarms.cooldown_rate_high && c.pre.I.power_range > 5;
+        return say('You do not have to do anything now.', 'You do not have to do anything now. The plant cools the reactor by itself.' + (cool ? ' Coolant temp drops fast for about half a minute, then holds. The Cooldown Rate High alarm goes out by itself.' : ''),
+          'No operator action is required. Decay heat removal is automatic.' + (cool ? ' The initial cooldown and the RCS COOLDOWN RATE HI alarm are expected.' : ''));
+    }
+    return null;
+  }
 
   InstructorLayer.prototype._coachBlock = function () {
     var c = this._coach, cur = this._coachPrev;
@@ -4374,6 +4494,7 @@
       seq: c.seq,
       since: c.t0,
       before_t: c.before_t,
+      next: coachNext(c, cur, R),
       title: c.fails.length ? name(c.fails[0].id) : 'Reactor trip',
       settled: settled,
       lines: [
@@ -4511,6 +4632,7 @@
         /* WATCHDOG_SPEC §4 — the ONE message the watchdog has up (broken or just fixed), or null. Verdicts plus the words in
          * both registers (`text`), built by `InstructorLayer.watchParts`; `hl` is the fix control's board label to pulse. */
         watch_notice: this._watchNotice(),
+        alarms_ok: this._alarmIds(true), alarms_not: this._alarmIds(false),   // the step's listed alarms that are on: the expected raise, and another one
         graded_by: this.checklist.gradedBy,
         complete: this.checklist.complete,
         // #715 — whether the completion banner's `outcome` text is safe to show: re-graded
@@ -4520,7 +4642,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), stand: this._standSay(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), do_look: this._doLook(), windows: (this._wins || []).slice(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -4697,6 +4819,8 @@
         do_num: this._numSt && this._numSt.c === this.checklist && this._doNum() ? { v: this._numSt.v.slice(), at: this._numSt.at.slice() } : null,   // the number a short step's card worked out; absent in an older save: worked out again, or the number in the box when its check is ticked
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
+        alarm_st: this.checklist.alarmSt ? JSON.parse(JSON.stringify(this.checklist.alarmSt)) : null,   // which alarms that are on were expected when they came; absent in an older save: none that an earlier step left on
+        look_on: this.checklist.lookOn && this.checklist.lookOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.lookOn)) : null,   // the lists the player opened (`look`); absent in an older save: none
         more_on: this._moreShown(),   // a short step's `more_if` lines already shown; absent in an older save: none
         /* #670 — the per-step-entry fired-set RIDES IN THE CHECKPOINT. A `scope:'full'` rewind
          * is a loadState of a saved checkpoint, so this is what makes "Rewind un-does the
@@ -4718,6 +4842,7 @@
          * reason `precond_said` does. Absent in an old save reads as false, which simply
          * re-arms on the first untripped broadcast — the conservative direction. */
         scram_armed: !!this.checklist.scramArmed,
+        open_past: this.checklist.openPast || undefined,   // absent in an older save: that run was past its opening
         trip_cause: this.checklist.tripCause ? JSON.parse(JSON.stringify(this.checklist.tripCause)) : null,   // absent in an older save: taken from the protection system on the first tick
         cw_follows: this.checklist.cwFollows,
         cw_reset_c: this.checklist.cwResetC,   // #968; absent in an older save reads null: nothing was moved
@@ -4781,6 +4906,8 @@
           fired: (cs.fired || []).slice(), injected: (cs.injected || []).slice(),
           didOn: cs.did_on ? JSON.parse(JSON.stringify(cs.did_on)) : null,
           waitOn: cs.wait_on ? JSON.parse(JSON.stringify(cs.wait_on)) : null,
+          alarmSt: cs.alarm_st ? JSON.parse(JSON.stringify(cs.alarm_st)) : { t0: -1e9, on: {} },
+          lookOn: cs.look_on ? JSON.parse(JSON.stringify(cs.look_on)) : null,
           moreOn: cs.more_on ? { idx: cs.idx, on: cs.more_on.slice() } : null,
           // absent on an older save: null, i.e. the delay and the ask start again from the load
           enterT: (cs.enter_t == null ? null : cs.enter_t), injectIn: 0,
@@ -4793,7 +4920,7 @@
           scramExempt: InstructorLayer.legScriptsScram(cproc),
           cwResetC: cs.cw_reset_c != null ? cs.cw_reset_c : null,
           cwFollows: cs.cw_follows !== false,
-          scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
+          openPast: !!cs.open_past, scramArmed: !!cs.scram_armed, scramSeen: false, scramMsg: false,
           tripCause: cs.trip_cause ? JSON.parse(JSON.stringify(cs.trip_cause)) : null,
           watch: cs.watch ? JSON.parse(JSON.stringify(cs.watch)) : {},
           rules: cs.rules ? JSON.parse(JSON.stringify(cs.rules)) : null,   // absent in an older save: nothing has been said

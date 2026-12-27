@@ -1,4 +1,5 @@
 /*
+ * THE DEFAULT BOARD, 2026-12-26: the old opener dims and points at that board; it is offered nowhere and the new board has its own lessons (verify_experiment_ui.js).
  * verify_opener_ui.js — the full-power opener's OFFER, driven in the real control room (#811
  * follow-up). run_opener.js plays the opener through the service; these are the three things
  * only the page can get wrong:

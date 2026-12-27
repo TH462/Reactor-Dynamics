@@ -169,7 +169,7 @@ function fakeWalk(n, fn) { fn(n); n.children.forEach(function (c) { fakeWalk(c, 
  * on the real kit, in run_pwr2_board_art. */
 function fakeKit(extra) {
   var tag = function (ph, t) { return { bore: ph + '@' + t, flow: ph + '~' + t }; }, no = function () {};
-  var kit = { flange: function () { return fakeNode('g'); }, flowLine: function () { return fakeH('polyline'); }, setFlowSpeed: no, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
+  var kit = { flange: function () { return fakeNode('g'); }, flowLine: function () { return fakeH('polyline'); }, sheen: function () { return fakeH('g'); }, setFlowSpeed: no, SIZES: { large: 12, medium: 8 }, DASH_CYCLE_S: 1,
     pipe: function () { return fakeH('g', null, [fakeH('polyline'), fakeH('polyline'), fakeH('polyline')]); } };
   return Object.assign({ createKit: function () { return kit; }, watchScale: function () { return function () {}; }, phaseTempColor: tag,
     fluidAt: function (ph, t, v) { return ph === 'water' && v > 0 ? tag('mix' + v.toFixed(2), t) : tag(ph, t); },
@@ -550,6 +550,9 @@ function runSuite(quietRec) {
     coldCol('bdTrefDev', 5, coldRef) === '#9fb3c4' &&
     coldCol('imsgteavgid', 1, lowFlow) === '#ff6a4d' && coldCol('bdTrefDev', 1, coldRef) !== '#9fb3c4',
     JSON.stringify([coldCol('imsgteavgid', 5, lowFlow), coldCol('bdTrefDev', 5, coldRef), coldCol('imsgteavgid', 1, lowFlow), coldCol('bdTrefDev', 1, coldRef)]));
+  /* #923: the gauge's own wander is not a rate. degF/hr in, text out; the last is a real slow cooldown */
+  var rateTxt = [0.9, -1.4, 3.9, -3.9, 4.1, -30].map(function (f) { var v = D.valueFor({ id: 'bdRhrCooldownRate' }, { instruments: { tavg_rate: f / 1.8 } }); return v.text + v.unit; }).join(' ');
+  q('COOLDOWN RATE reads 0 inside its own 4 degF/hr wander and the rate itself outside it (#923)', rateTxt === '0F/hr 0F/hr 0F/hr 0F/hr 4F/hr -30F/hr' || rateTxt === '0°F/hr 0°F/hr 0°F/hr 0°F/hr 4°F/hr -30°F/hr', rateTxt);
   /* #904 (OWNER RULING 2026-12-13, option 1; and "Do the startup rate color"): the boron status
    * word and the startup-rate readout against the board's "reactor shut down" test — source range
    * live AND control bank on the bottom, the two indications that arm HI FLUX AT SHUTDOWN. The
@@ -1064,12 +1067,14 @@ function runSuite(quietRec) {
    * wiring every one of the new ones is red. */
   if (!rec) head('RCS PIPES AND U-TUBES SHOW THEIR STEAM  [fraction from the leg void, no switch, no ramp, owner 13/14 and 2026-12-22]');
   var legBase = w.snap();
+  /* THE DRAWING READS THE PLANT, NOT ITS GAUGES (owner, 2026-12-25; the default since 1.12): these fixtures move true_state and leave the instruments where they stood, so a drawing that
+   * went back to its gauge does not follow. The words and figures are asserted on the instruments below, with the truth elsewhere. */
   function legSnap(hv, cv, thot, tcold) {
     var ts = {}; Object.keys(legBase.true_state).forEach(function (k) { ts[k] = legBase.true_state[k]; });
     ts.primary_void_fraction = hv; ts.cold_leg_void_fraction = cv;
     var ins = {}; Object.keys(legBase.instruments || {}).forEach(function (k) { ins[k] = legBase.instruments[k]; });
-    if (thot != null) ins.thot = thot;
-    if (tcold != null) ins.tcold = tcold;
+    if (thot != null) ts.thot_c = thot;
+    if (tcold != null) ts.tcold_c = tcold;
     var o = {}; Object.keys(legBase).forEach(function (k) { o[k] = legBase[k]; });
     o.true_state = ts; o.instruments = ins;
     o.metadata = Object.assign({}, legBase.metadata, { running: false });   // a stopped clock shows the plant as it is, uneased
@@ -1077,7 +1082,7 @@ function runSuite(quietRec) {
   }
   /* the spray line and the ECCS line each have their own tee (owner, 2026-12-23), so a leg moves only with its own system */
   (function () {
-    function legs(spray, hpi) { var o = Object.assign({}, legBase); o.control_state = Object.assign({}, legBase.control_state, { spray_valve_pct: spray }); o.instruments = Object.assign({}, legBase.instruments, { hpi_flow: hpi });
+    function legs(spray, hpi) { var o = Object.assign({}, legBase); o.control_state = Object.assign({}, legBase.control_state, { spray_valve_pct: spray }); o.true_state = Object.assign({}, legBase.true_state, { hpi_flow_normalized: hpi });
       return ['bdSprayTee', 'ims3yt5oyp8'].map(function (id) { var q = D.compProps({ id: id }, o) || {}; return q.legC + (q.legD === undefined ? '' : '+D'); }).join(); }
     var got = [legs(0, 0), legs(40, 0), legs(0, 0.02), legs(40, 0.02)].join(' ');
     q('cold leg: the spray tee\'s branch moves with the spray valve, the ECCS tee\'s with injection, neither with the other', got === 'off,off out,off off,in out,in', got);
@@ -1103,7 +1108,7 @@ function runSuite(quietRec) {
     paintAt(1, 257) === paintAt(1, 441) && paintAt(0, 257) !== paintAt(0, 441) && paintAt(1, 257) !== paintAt(0, 257),
     'steam ' + paintAt(1, 257) + '/' + paintAt(1, 441) + ', water ' + paintAt(0, 257) + '/' + paintAt(0, 441));
   /* settling follows the flow (15 % and 5 %: a drawing choice, wiring settled) */
-  var stratAt = function (fl) { var sn = legSnap(0.4, 0.4); sn.instruments.rcs_flow = fl * 100; return +D.pipeFlow('pms2ktjq4ma', sn).strat.toFixed(3); };
+  var stratAt = function (fl) { var sn = legSnap(0.4, 0.4); sn.true_state.pump_flow_pct = fl * 100; return +D.pipeFlow('pms2ktjq4ma', sn).strat.toFixed(3); };
   var strs = [1, 0.15, 0.1, 0.05, 0].map(stratAt).join();
   q('steam and water ride mixed at 15 % flow and above, half settled at 10 %, settled at 5 % and below', strs === '0,0,0.5,1,1', strs);
 
@@ -1189,7 +1194,7 @@ function runSuite(quietRec) {
   if (!rec) head('RCP CAVITATION  [prop = plant flag AND turning; the art draws the shake ring + arcs]');
   function rcpSnap(cav, running, speedPct, coldVoid) {
     var sn = legSnap(0.1, coldVoid == null ? 0.1 : coldVoid);
-    var ts = {}; Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.rcp_cavitating = cav; sn.true_state = ts;
+    var ts = {}; Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.rcp_cavitating = cav; ts.pump_running = running; sn.true_state = ts;
     var ins = {}; Object.keys(sn.instruments || {}).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.rcp_running = running; sn.instruments = ins;
     var cs = {}; Object.keys(sn.control_state || {}).forEach(function (k) { cs[k] = sn.control_state[k]; });
     cs.pumps = [{ id: 'rcp', speed_pct: speedPct, flow_pct: speedPct }]; sn.control_state = cs;
@@ -1228,7 +1233,7 @@ function runSuite(quietRec) {
   function bubRcp(f, c, v, on) { var sn = rcpSnap(c, on !== false, on === false ? 0 : 100); sn.true_state.rcp_cavitation_frac = f; sn.true_state.cold_leg_void_fraction = v; return D.compProps({ id: 'imrobpq4a70' }, sn).bubbles; }
   var br = [bubRcp(0, false, 0), bubRcp(0.05, false, 0), bubRcp(0.3, false, 0), bubRcp(0.05, false, 0), bubRcp(0.01, false, 0), bubRcp(0.8, true, 0), bubRcp(1, true, 0.3), bubRcp(1, true, 0.3, false)].join('');
   q('RCP bubbles: none far from boiling, one ring from the onset (held to 3 %), two when it cavitates, three when the loop voids, none stopped', br === '00110230', br);
-  function bubCd(hw, f) { var sn = rcpSnap(false, true, 100), i = {}; Object.keys(sn.instruments).forEach(function (k) { i[k] = sn.instruments[k]; }); i.condensate_flow = f; sn.instruments = i; sn.true_state.hotwell_level_pct = hw; return D.compProps({ id: 'imrqvzbd9hd' }, sn).bubbles; }
+  function bubCd(hw, f) { var sn = rcpSnap(false, true, 100), i = {}; Object.keys(sn.instruments).forEach(function (k) { i[k] = sn.instruments[k]; }); sn.instruments = i; sn.true_state.condensate_flow_normalized = f; sn.true_state.hotwell_level_pct = hw; return D.compProps({ id: 'imrqvzbd9hd' }, sn).bubbles; }
   var bc = [bubCd(50, 1), bubCd(5.2, 1), bubCd(4.8, 1), bubCd(5.2, 1), bubCd(5.5, 1), bubCd(3, 0.6), bubCd(1, 0.2), bubCd(1, 0)].join('');
   q('condensate pump bubbles: none above the 5 % suction knee, more as the hotwell empties, none with no flow', bc === '00110230', bc);
   var pm = buildPump();
@@ -1253,9 +1258,9 @@ function runSuite(quietRec) {
   /* ---- THE RCP SHOWS WHAT IT PUMPS; THE VESSEL SHOWS WHAT FILLS IT; THE LEAK SHOWS (owner 2026-11-13) ------------------------
    * The pump holds the cold-leg pipes' own steam fraction, so casing and run cannot disagree. The vessel is fed froth (pumps turning
    * over a mostly-void core) and hotVoid (the hot leg's). The relief line and the quench tank pass only when the valve is
-   * INDICATED open (the commanded-position lamp, `porv_indicator`) AND the block valve is open -- the true disc is not
-   * consulted (owner 2026-12-12, #943: "943 yes"; it was the reverse, owner 2026-11-13, and the board then drew the TMI-2
-   * leak the lamp denies). The tailpipe temperature is the honest tell. */
+   * TRULY open AND the block valve is open, whatever the lamp says (owner, 2026-12-25: "The drawing shows the real flow ... the
+   * indication in TMI is what is wrong"; amends #943, whose rows held the reverse until 2026-12-26). The lamp's own word and
+   * color stay on `porv_indicator`: asserted beside each row. */
   if (!rec) head('PUMP CONTENTS, VESSEL FROTH/STEAM, RELIEF FLOW  [owner 2026-11-13]');
   var pumpPhase = function (cv) { return D.compProps({ id: 'imrobpq4a70' }, rcpSnap(false, true, 100, cv)).v; };
   var coldPipe = function (cv) { return D.pipeFlow('pms2kovvgnh', legSnap(0.1, cv)).v; };
@@ -1362,51 +1367,48 @@ function runSuite(quietRec) {
   /* relief line + quench tank: four cases of (indicated open, block valve open) */
   function reliefSnap(popen, blockOpen) {
     var sn = legSnap(0.1, 0.1);
-    var ts = {}; Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.porv_open = !popen; sn.true_state = ts;   /* the true disc is always the OPPOSITE of the indication: the board must not read it (#943) */
+    var ts = {}; Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.porv_open = popen; ts.porv_stuck = ts.porv_manual_open = false; sn.true_state = ts;   /* the lamp is always the OPPOSITE of the disc: the drawing must not read it */
     var cs = {}; Object.keys(sn.control_state || {}).forEach(function (k) { cs[k] = sn.control_state[k]; }); cs.porv_block_open = blockOpen; sn.control_state = cs;
-    var ins = {}; Object.keys(sn.instruments || {}).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.porv_indicator = popen ? 'open' : 'closed'; sn.instruments = ins;
+    var ins = {}; Object.keys(sn.instruments || {}).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.porv_indicator = popen ? 'closed' : 'open'; sn.instruments = ins;
     return sn;
   }
   var rl = [[true, true], [true, false], [false, true], [false, false]].map(function (c) {
     var sn = reliefSnap(c[0], c[1]);
     return { pipe: !!(D.pipeFlow('pms3tdwi5n9', sn) || {}).active, tank: D.compProps({ id: 'imrsi2svtgn' }, sn).receiving };
   });
-  q('relief line and quench tank pass ONLY when the valve is INDICATED open AND the block valve is open (true disc is the opposite of the lamp throughout; #943)',
+  q('relief line and quench tank pass ONLY when the valve is TRULY open AND the block valve is open (the lamp says the opposite throughout)',
     rl[0].pipe === true && rl[0].tank === true && !rl[1].pipe && rl[1].tank === false && !rl[2].pipe && rl[2].tank === false && !rl[3].pipe && rl[3].tank === false,
     JSON.stringify(rl));
-  /* #943 (owner 2026-12-12, "943 yes"): the schematic PORV follows the commanded-position lamp, never the disc. With
-   * stuck_porv_open the disc is truly open while the lamp reads CLOSED: disc, block-valve line, relief line and quench tank
-   * all read closed / not flowing; the tailpipe temperature still reads the leak. A healthy valve commanded open reads open
-   * and flowing everywhere. INJECTION: revert any one of the four reads (porv, imrppb3kuav, reliefFlowing, lineFrac) to
-   * true_state.porv_open -> red (mutations 'schematic PORV ... reads the true disc' below). */
+  /* The drawn PORV is the real disc: disc, block-valve line, relief line and quench tank. With stuck_porv_open and the lamp CLOSED all four draw the flow, and the lamp's word still
+   * reads CLOSED. INJECTION: any one of the four reads (porv, imrppb3kuav, reliefFlowing, lineFrac) back on the lamp -> red (mutations 'schematic PORV ... reads the lamp' below). */
   function porvSnap(ind, trueOpen, tail) {
     var sn = reliefSnap(true, true), ts = {}, ins = {};
-    Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.porv_open = trueOpen; sn.true_state = ts;
-    Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.porv_indicator = ind; ins.porv_tailpipe_temp = tail; sn.instruments = ins;
+    Object.keys(sn.true_state).forEach(function (k) { ts[k] = sn.true_state[k]; }); ts.porv_open = trueOpen; ts.porv_tailpipe_temp_c = tail; sn.true_state = ts;
+    Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; }); ins.porv_indicator = ind; sn.instruments = ins;
     return sn;
   }
   function porvRead(sn) {
     var p = D.compProps({ id: 'porv' }, sn), v = D.compProps({ id: 'imrppb3kuav' }, sn);
     return { disc: !!p.open, discFlow: !!p.flowing, valveFlow: !!v.flow, pipe: !!(D.pipeFlow('pms3tdwi5n9', sn) || {}).active,
-      tank: !!D.compProps({ id: 'imrsi2svtgn' }, sn).receiving, tail: D.pipeTemp('pms3tdwi5n9', sn) };
+      tank: !!D.compProps({ id: 'imrsi2svtgn' }, sn).receiving, tail: D.pipeTemp('pms3tdwi5n9', sn), word: (D.valueFor({ id: 'ims2jf7fv7m' }, sn) || {}).text };
   }
-  /* the porv comp's `flowing` takes the block valve from control_state.porv_block_open: lamp OPEN + block valve SHUT = open, not flowing.
+  /* the porv comp's `flowing` takes the block valve from control_state.porv_block_open: disc open (porv_open is false behind a shut block valve, porv_manual_open says it) + block valve SHUT = open, not flowing.
    * INJECTION: hard-code the block valve open in the porv comp -> red. */
-  var pvBlk = porvRead((function () { var sn = porvSnap('open', false, 80), cs = {}; Object.keys(sn.control_state || {}).forEach(function (k) { cs[k] = sn.control_state[k]; }); cs.porv_block_open = false; sn.control_state = cs; return sn; })());
-  q('#943 lamp OPEN with the block valve SHUT: the disc reads open, nothing flows (disc, valve, line, tank)',
+  var pvBlk = porvRead((function () { var sn = porvSnap('closed', false, 80), cs = {}; sn.true_state.porv_manual_open = true; Object.keys(sn.control_state || {}).forEach(function (k) { cs[k] = sn.control_state[k]; }); cs.porv_block_open = false; sn.control_state = cs; return sn; })());
+  q('disc truly OPEN with the block valve SHUT: the disc is drawn open, nothing flows (disc, valve, line, tank)',
     pvBlk.disc && !pvBlk.discFlow && !pvBlk.valveFlow && !pvBlk.pipe && !pvBlk.tank, JSON.stringify(pvBlk));
   var pvStuck = porvRead(porvSnap('closed', true, 150)), pvHealthy = porvRead(porvSnap('open', true, 150)), pvSeated = porvRead(porvSnap('closed', false, 80));
-  q('#943 stuck-open PORV, lamp CLOSED (commanded open then closed): disc, line, tank read closed / not flowing while true_state.porv_open is true; tailpipe still reads the leak',
-    !pvStuck.disc && !pvStuck.discFlow && !pvStuck.valveFlow && !pvStuck.pipe && !pvStuck.tank && Math.round(pvStuck.tail) === 150, JSON.stringify(pvStuck));
-  q('#943 healthy PORV commanded open (lamp OPEN): disc open, line and tank flowing; seated and shut: nothing draws',
+  q('stuck-open PORV, lamp CLOSED (commanded open then closed): disc, line and tank draw the real flow, the word reads CLOSED; tailpipe at the leak\'s temperature',
+    pvStuck.disc && pvStuck.discFlow && pvStuck.valveFlow && pvStuck.pipe && pvStuck.tank && pvStuck.word === 'CLOSED' && Math.round(pvStuck.tail) === 150, JSON.stringify(pvStuck));
+  q('healthy PORV commanded open (lamp OPEN): disc open, line and tank flowing; seated and shut: nothing draws',
     pvHealthy.disc && pvHealthy.discFlow && pvHealthy.valveFlow && pvHealthy.pipe && pvHealthy.tank &&
     !pvSeated.disc && !pvSeated.discFlow && !pvSeated.valveFlow && !pvSeated.pipe && !pvSeated.tank, JSON.stringify([pvHealthy, pvSeated]));
   /* A SHUT BLOCK VALVE CUTS THE LINE ABOVE IT OFF THE PRESSURIZER (owner 2026-12-11: "With the PORV block valve closed the
    * line above it still showed water the same temperature as the line below it"). Solid pressurizer, valve stuck open: the
    * leg below reads water at saturation, the leg above and the tailpipe read steam at the tailpipe temperature.
    * INJECTION: drop blockShut from the pms3tcop5ni temperature and phase -> red. */
-  var solidSnap = function (blockOpen) { var sn = reliefSnap(true, blockOpen), ins = {}; Object.keys(sn.instruments).forEach(function (k) { ins[k] = sn.instruments[k]; });
-    ins.pzr_level = 100; ins.porv_tailpipe_temp = 60; ins.primary_pressure = 15; sn.instruments = ins; return sn; };
+  var solidSnap = function (blockOpen) { var sn = reliefSnap(true, blockOpen);   /* reliefSnap's true_state is its own copy */
+    Object.assign(sn.true_state, { pzr_level_pct: 100, porv_tailpipe_temp_c: 60, pressure_mpa: 15 }); return sn; };
   var blk = [false, true].map(function (o) { var sn = solidSnap(o); return ['pms3tda86bw', 'pms3tcop5ni', 'pms3tdwi5n9'].map(function (id) {
     return (D.pipeFlow(id, sn) || {}).phase + '@' + Math.round(D.pipeTemp(id, sn)); }).join(' '); });
   q('PORV block valve shut: the leg above it and the tailpipe hold steam at the tailpipe temperature; open, the solid pressurizer\'s water',
@@ -1456,13 +1458,13 @@ function runSuite(quietRec) {
   var prtAll = prtV.text + ' ' + prtV.unit + ' | live ' + prtLive.text;
   q('the relief tank pressure reads the INSTRUMENT, in psig (instrument 15 psig, truth 87 psig); the live plant reads the 3 psig normal tank',
     prtV.text === '15' && prtV.unit === 'psig' && prtLive.text === '3', prtAll);
-  /* THE HOTWELL LEVEL (#950, 2026-12-16): the condenser drawing's water reads the INSTRUMENT, % of span — it was a
-   * hard-coded 55. Fixture where instrument and truth differ: instrument 30 %, truth 80 %; the live plant opens at the
-   * 50 % normal. INJECTION: the constant restored -> red. */
+  /* THE HOTWELL LEVEL (#950, 2026-12-16): the condenser drawing's water is the REAL level, % of span (the instrument until the
+   * cutaway, 2026-12-26). Fixture where they differ: instrument 30 %, truth 80 %; the live plant opens at the
+   * 50 % normal. INJECTION: the constant 55 restored, or the instrument -> red. */
   prtIns.hotwell_level = 30; prtTs.hotwell_level_pct = 80;
   var hwV = (D.compProps({ id: 'condenser' }, prtSn) || {}).hotwellLevel, hwLive = (D.compProps({ id: 'condenser' }, sfOff) || {}).hotwellLevel;
-  q('the condenser hotwell level reads the INSTRUMENT (instrument 30 %, truth 80 %); the live plant reads about its 50 % normal',
-    hwV === 30 && Math.abs(hwLive - 50) < 2, hwV + ' | live ' + hwLive);
+  q('the condenser hotwell level is the REAL one (instrument 30 %, truth 80 %); the live plant reads about its 50 % normal',
+    hwV === 80 && Math.abs(hwLive - 50) < 2, hwV + ' | live ' + hwLive);
   /* CONTAINMENT PRESSURE (#100, 2026-12-14): one number beside the relief tank, the INSTRUMENT as gauge. Fixture where
    * instrument and truth differ: instrument 0.2 MPa abs (14.3 psig), truth 0.5 MPa. INJECTION: read true_state -> red. */
   prtIns.containment_pressure = 0.2; prtTs.containment_pressure_mpa = 0.5;
@@ -1478,8 +1480,7 @@ function runSuite(quietRec) {
   q('#69: the charging flow box is shown in MAN only (MAN, AUTO, OFF, no-auto engine)', chAll === 'false,true,true,false', chAll);
   /* Lifting off a water-solid pressurizer the line takes the PORV tailpipe's colour rule (critic H1): water, at the tailpipe
    * temperature. INJECTION: drop safetyLifting from the pmSafetyDisch phase -> red. */
-  var sfSolid = sfSnap(2200, true, 4); var sfIns = {}; Object.keys(sfSolid.instruments).forEach(function (k) { sfIns[k] = sfSolid.instruments[k]; });
-  sfIns.pzr_level = 100; sfIns.porv_tailpipe_temp = 140; sfSolid.instruments = sfIns;
+  var sfSolid = sfSnap(2200, true, 4); sfSolid.true_state = Object.assign({}, sfSolid.true_state, { pzr_level_pct: 100, porv_tailpipe_temp_c: 140 });
   var sfSolidPipe = sfPipe(sfSolid) + '@' + Math.round(D.pipeTemp('pmSafetyDisch', sfSolid));
   q('lifting off a solid pressurizer the safety line flows water at the tailpipe temperature, the PORV tailpipe\'s colour', sfSolidPipe === 'flow water@140', sfSolidPipe);
   /* The two relief valves are drawn passing what their own lines carry (critic M1, 2026-12-22: both drew steam between water
@@ -1832,9 +1833,9 @@ function runSuite(quietRec) {
   w.svc.engine.eng.pz.lowLevelCut = false;
   var rLdOk = w.cmd({ action: 'set_letdown', open: true });
   q('under the 17 % cut an orifice press and a letdown flow demand are REFUSED with a reason naming the 20 % re-open; a close is not; above 20 % the press takes',
-    rLdA && rLdA.type === 'error' && /LETDOWN BLOCKED.*open letdown again once pressurizer level is above 20 %/.test(rLdA.message || '') &&
-    rLdB && rLdB.type === 'error' && rLdX && rLdX.type !== 'error' && stillIso &&
-    rLdOk && rLdOk.type !== 'error' && w.svc.engine.eng.cv.letdownIsolated === false,
+    rLdA && rLdA.type === 'blocked' && /above 20 % with charging, then open letdown again.*Letdown was shut off/.test(rLdA.message || '') &&
+    rLdB && rLdB.type === 'blocked' && rLdX && !/error|blocked/.test(rLdX.type) && stillIso &&
+    rLdOk && !/error|blocked/.test(rLdOk.type) && w.svc.engine.eng.cv.letdownIsolated === false,
     'OPEN under cut: ' + JSON.stringify(rLdA && (rLdA.message || rLdA.type)) + '; flow: ' + (rLdB && rLdB.type) +
     '; close: ' + (rLdX && rLdX.type) + '; after restore: ' + (rLdOk && rLdOk.type));
   w.cmd({ action: 'set_charging_pump', running: false }); w.tick(1);
@@ -1923,7 +1924,7 @@ function runSuite(quietRec) {
        * false in a state the player can reach. That distinction cannot be measured cheaply here
        * (it would mean driving the plant to each permissive), so it is DECLARED, with the
        * condition named. An entry with no condition is a control that can never work. */
-      if (r && r.type === 'error') {
+      if (r && (r.type === 'error' || r.type === 'blocked')) {
         var why = CONDITIONAL[it.id];
         if (!why) alwaysThrows.push(it.id + ':' + b.action);
       }
@@ -2036,9 +2037,9 @@ function runSuite(quietRec) {
   });
   q('valve buttons: each reads CLOSE while its valve is indicated open and OPEN while it is shut, whatever the true position', !vkBad.length, vkBad.join());
   /* THE ATMOSPHERIC DUMP NEEDS STEAM TO SHOW ANY (critic, 2026-12-23): cold shutdown, manual 100 %, 1.8 psia, was lit with a full plume */
-  var dry = function (psia, pct) { var s = JSON.parse(JSON.stringify(w3.snap())); s.instruments.steam_pressure = psia / 145.038; s.instruments.adv_valve = pct; s.true_state.sg_pressure = 5; var v = D.compProps({ id: 'imsgu6qi776' }, s), t = D.compProps({ id: 'imsgu622dld' }, s); return [v.openFrac, v.flowing, t.legC].join(); };
+  var dry = function (psia, pct) { var s = JSON.parse(JSON.stringify(w3.snap())); s.true_state.steam_pressure_mpa = psia / 145.038; s.true_state.adv_valve_pct = pct; var v = D.compProps({ id: 'imsgu6qi776' }, s), t = D.compProps({ id: 'imsgu622dld' }, s); return [v.openFrac, v.flowing, t.legC].join(); };
   var dr = [dry(1.8, 100), dry(14.7, 100), dry(60, 100), dry(900, 0), dry(900, 100)];
-  q('atmospheric dump: open below the pressure of the air outside it shows no steam, by the indicated pressure; above it, it does', dr.join(' ') === '1,false,off 1,false,off 1,true,out 0,false,off 1,true,out', dr.join(' '));
+  q('atmospheric dump: open below the pressure of the air outside it shows no steam, by the real pressure; above it, it does', dr.join(' ') === '1,false,off 1,false,off 1,true,out 0,false,off 1,true,out', dr.join(' '));
   var vkLog = w3.log.length, vkMsiv = { id: 'bdVlvMsiv' };
   D.onButton(vkMsiv, {}); var vk1 = [w3.log.length - vkLog, D.buttonLabel(vkMsiv, w3.snap()), D.buttonFit(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
   var vk2 = [w3.log.length - vkLog, w3.snap().instruments.msiv_open, D.buttonLabel(vkMsiv, w3.snap())]; D.onButton(vkMsiv, {}); w3.tick(8);
@@ -2052,8 +2053,8 @@ function runSuite(quietRec) {
   D.onControl({ id: 'imrppxt2aqd' }, 'toggle', 0);
   var accBurst = w3.log.slice(before511);
   q('accumulator valve close AT POWER refuses with the >1600 psig power-removed lock (B 3.5.1)',
-    accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'error' &&
-    /power is removed/i.test(accBurst[0].result.message || ''),
+    accBurst.length === 1 && accBurst[0].result && accBurst[0].result.type === 'blocked' &&
+    /Above that the valve has no power/.test(accBurst[0].result.message || ''),
     String(accBurst[0] && accBurst[0].result && accBurst[0].result.message).slice(0, 70));
   /* THE ECCS PUMP SWITCH WORKS (owner, 2026-12-14: "Why not have the ECCS auto button actually work?"). Was "reads
    * disabled" (#503) and then, for one commit, a lamp. Two worlds driven to a real SI signal (large LOCA):
@@ -2145,8 +2146,8 @@ function runSuite(quietRec) {
   var lowKept = e3.ec.lhsiRunning === true;
   w3.tick(1);
   q('ECCS STOP inside the reset time-delay window refuses with the time remaining',
-    pre3 && rStop && rStop.type === 'error' &&
-    /not yet satisfied/i.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
+    pre3 && rStop && rStop.type === 'blocked' &&
+    /STOP again in \d+ s/.test(rStop.message || '') && e3.ec.hhsiRunning === true && lowKept,
     'pre ' + pre3 + ' (si_t ' + e3.pt.si_t.toFixed(1) + ' s), msg ' +
     String(rStop && rStop.message).slice(0, 60));
   var csAct = w3.snap().control_state;
@@ -2164,7 +2165,7 @@ function runSuite(quietRec) {
     e3.fw.isolated === true, 'isolated ' + e3.fw.isolated);
   var rMfw = w3.cmd({ action: 'isolate_feedwater', active: false });
   q('MFW RESTORE while the isolation signal stands REFUSES with the signal named',
-    rMfw && rMfw.type === 'error' && /MFW RESTORE BLOCKED/.test(rMfw.message || ''),
+    rMfw && rMfw.type === 'blocked' && /Safety injection shuts off main feed/.test(rMfw.message || ''),
     String(rMfw && rMfw.message).slice(0, 70));
 
   /* RESET UNDER A STANDING SIGNAL — REWRITTEN AT #571, and the original check's concern is
@@ -2653,7 +2654,7 @@ var MUTS = [
   ['the charging flow box is never hidden (#69)', WIRING_PATH, WSRC,
    "      if (item.id !== 'imrpq48hn3t') return false;", "      return false;"],
   ['the hotwell level is a constant again (#950: the gauge that could not move)', WIRING_PATH, WSRC,
-   "hotwellLevel: IN(s).hotwell_level,", "hotwellLevel: 55,"],
+   "hotwellLevel: DR(s).hotwell_level,", "hotwellLevel: 55,"],
   ['the relief tank readout reads true_state, not the instrument (HR1)', WIRING_PATH, WSRC,
    "bdPrtPress: function (s) { var g = IN(s).prt_pressure;", "bdPrtPress: function (s) { var g = s.true_state.prt_pressure_mpa;"],
   ['a rewind eases the old steam out instead of showing the truth', WIRING_PATH, WSRC,
@@ -2689,19 +2690,21 @@ var MUTS = [
   ['the vessel art puts the froth layer on top of the damage art (z-order moved after the rods)', RVPATH, RVSRC,
    "svgKids.push(R.meltGlow = h(", "svgKids.unshift(R.meltGlow = h("],
   ['the quench tank receives with the valve shut (block valve ignored)', WIRING_PATH, WSRC,
-   "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }",
-   "    return porvIndOpen(s);\n  }"],
-  ['the quench tank reads the true disc, not the lamp (#943)', WIRING_PATH, WSRC,
-   "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }",
-   "    return !!((s.true_state || {}).porv_open) && CS(s).porv_block_open !== false;\n  }"],
-  ['the schematic PORV disc (porv) reads the true disc (#943)', WIRING_PATH, WSRC,
-   "      var open = porvIndOpen(s);   // the commanded-position", "      var open = !!(s.true_state || {}).porv_open; // the commanded-position"],
+   "    return porvDrawnOpen(s) && CS(s).porv_block_open !== false;\n  }",
+   "    return porvDrawnOpen(s);\n  }"],
+  ['the quench tank reads the lamp, not the disc', WIRING_PATH, WSRC,
+   "    return porvDrawnOpen(s) && CS(s).porv_block_open !== false;\n  }",
+   "    return porvIndOpen(s) && CS(s).porv_block_open !== false;\n  }"],
+  ['the schematic PORV disc (porv) reads the lamp', WIRING_PATH, WSRC,
+   "      var open = porvDrawnOpen(s);", "      var open = porvIndOpen(s);"],
   ['the porv comp hard-codes the block valve open (#943)', WIRING_PATH, WSRC,
    "      var blockOpen = CS(s).porv_block_open !== false;   // the same", "      var blockOpen = true;   // the same"],
-  ['the relief-line valve (imrppb3kuav) reads the true disc (#943)', WIRING_PATH, WSRC,
-   "      var pOpen = porvIndOpen(s);   // indication", "      var pOpen = !!(s.true_state || {}).porv_open;   // indication"],
-  ['the drawn relief line flow (lineFrac) reads the true disc (#943)', WIRING_PATH, WSRC,
-   "    var porvFlowing = porvIndOpen(s) && c.porv_block_open !== false;", "    var porvFlowing = !!(s.true_state || {}).porv_open && c.porv_block_open !== false;"],
+  ['the relief-line valve (imrppb3kuav) reads the lamp', WIRING_PATH, WSRC,
+   "      var pOpen = porvDrawnOpen(s);", "      var pOpen = porvIndOpen(s);"],
+  ['the drawn relief line flow (lineFrac) reads the lamp', WIRING_PATH, WSRC,
+   "    var porvFlowing = porvDrawnOpen(s) && c.porv_block_open !== false;", "    var porvFlowing = porvIndOpen(s) && c.porv_block_open !== false;"],
+  ['the whole drawing goes back to its gauges (cutaway off)', WIRING_PATH, WSRC,
+   "function cutaway() { return !(RD.BoardChoice && RD.BoardChoice.classic); }", "function cutaway() { return false; }"],
   /* the pressurizer code safeties (owner 2026-12-11): one mutation per claim of the SAFETY checks */
   ['the SAFETY word ignores the opening count (a lift between two frames never shows)', WIRING_PATH, WSRC,
    "if (_sfN != null && n > _sfN && _sfT != null && t != null) {", "if (false) {"],
@@ -2850,7 +2853,7 @@ var MUTS = [
    * is the shipped defect exactly — a pump drawn stopped through the whole shutdown cooldown. */
   ['the ECCS impeller keys on injection flow only again (stopped through all of Mode 4/5)',
    WIRING_PATH, WSRC,
-   '      var rhr = IN(s).rhr_running === true;',
+   '      var rhr = DR(s).rhr_running === true;',
    '      var rhr = false;'],
   /* #699, the PLANT end, and it is the one that matters: the shell stops publishing the
    * DELIVERED flag, so the board has nothing but the alignment button to key on. Distinct from
@@ -2959,8 +2962,8 @@ var MUTS = [
    * is a mass number and stops tracking uncovery — the shipped defect. */
   ['the vessel reads the RCS mass fraction again (its level stops tracking uncovery)',
    WIRING_PATH, WSRC,
-   '          if (unc == null) return t.core_inventory_pct != null ? t.core_inventory_pct : 100;',
-   '          return t.core_inventory_pct != null ? t.core_inventory_pct : 100;'],
+   '          if (unc == null) return fin(t.core_inventory_pct, 100);',
+   '          return fin(t.core_inventory_pct, 100);'],
   /* #516 item 7: the primary runs go back to declaring liquid water unconditionally, so a
    * voided loop draws as coolant — the shipped defect. Not a severed publication but a swapped
    * READ, the #516-item-1 shape: the void can be published perfectly and the pipe ignore it. */
@@ -3101,7 +3104,7 @@ var MUTS = [
   ['the armed MSIV button does not say CONFIRM?', WIRING_PATH, WSRC,
    "id === 'bdVlvMsiv' && msivArmed(s) ? 'CONFIRM?' :", ""],
   ['the MSIV closes on the first click again (#924)', WIRING_PATH, WSRC,
-   "if (msivArm) fireMsivClose(); else armMsivClose();", "fireMsivClose();"],
+   "else armMsivClose();", "else fireMsivClose();"],
   ['the plant stops publishing the loss-of-load arm (#881)', SHPATH, SHSRC,
    "      steam_dump_c7: ts.dump_c7 === true,", "      steam_dump_c7: false,"],
   ['AUTO no longer resets the loss-of-load arm (#881)', SHPATH, SHSRC,

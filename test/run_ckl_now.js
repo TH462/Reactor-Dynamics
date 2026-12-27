@@ -58,7 +58,7 @@ function saved(old) { var b = []; [[1, 10], [4, 20], [5, 20]].forEach(function (
   var sv = JSON.parse(JSON.stringify(v.saveState())), c = sv.instructor.checklist; if (old) delete c.accs_open; var w = Q.boot('hot_full_power'); w.loadState(sv); w.running = true; run(w, 20);
   if (!met(w)) b.push(at + ' loses its tick in a save and a load'); if (!old && w.instructor.checklist.accsState[k].open !== from) b.push(at + ' starts from ' + w.instructor.checklist.accsState[k].open + ', not ' + from);
   set(w, b0); if (met(w)) b.push(at + ' keeps its tick with the number back up'); }); return b; }
-ck('a save and a load keep the tick of a lowered BORON number, and it still goes when the number is raised', !saved().length, saved().join(' | '));
+ck('a save and a load keep the tick of a lowered Boron number, and it still goes when the number is raised', !saved().length, saved().join(' | '));
 ck('...and an older save, which has no start value', !saved(true).length, saved(true).join(' | '));
 var ld = IL.prototype.loadState;
 red('the start value is not in the save, and the tick is judged from the lowered number', function () { IL.prototype.loadState = function (q) { ld.apply(this, arguments); var a = this.checklist && this.checklist.accsState; if (a) a.forEach(function (x) { if (x.open != null) x.open -= 20; }); }; }, function () { IL.prototype.loadState = ld; }, saved);
@@ -87,7 +87,7 @@ var cl = { mode: 'free', oneOverM: null, follow: null, checklist: { idx: 4, proc
 ck('Clear on the 1/M plot forgets it too', cl.checklist.accsState[1].early === null);
 var aw = IL.prototype._accsCmdWatch; red('the early press is forgotten', function () { IL.prototype._accsCmdWatch = function (h) { aw.apply(this, arguments); h.accsState.forEach(function (a) { a.early = null; }); }; }, function () { IL.prototype._accsCmdWatch = aw; }, function () { return early({ rate: 0.03, want: true }); });
 var hx = P('pwr_cooldown').steps[10].accs[0]; function split() { var b = []; if (rider(hx)(1, 8)) b.push('100 % ticks ' + hx.tick); var r = rider(hx); if (!r(0.11, 8)) b.push('11 % does not tick'); if (!r(0.32, 8)) b.push('a later 32 % loses the tick'); if (r(1, 8)) b.push('a later 100 % keeps the tick'); return b; }
-ck('HX SPLIT: 11 ticks and stays while it is raised by 3, 100 does not tick', !split().length, split().join(' | '));
+ck('Cooler flow: 11 ticks and stays while it is raised by 3, 100 does not tick', !split().length, split().join(' | '));
 red('no upper limit', function () { hx.op = '>='; hx.v = 0.105; }, function () { hx.op = '~'; hx.v = 0.11; }, split);
-var L17 = P('pwr_startup').steps[16].accs; ck('Startup Part 2 step 17 asks for LOAD 10, and OUTPUT inside a band', L17.some(function (e) { return e.p === 'load_cmd_mwe' && e.op === '~' && e.v === 10; }) && L17.some(function (e) { return e.p === 'mwe_output' && e.op === '~'; }));
+var L17 = P('pwr_startup').steps[16].accs; ck('Startup Part 2 step 17 asks for Load 10, and Output inside a band', L17.some(function (e) { return e.p === 'load_cmd_mwe' && e.op === '~' && e.v === 10; }) && L17.some(function (e) { return e.p === 'mwe_output' && e.op === '~'; }));
 console.log('\n  run_ckl_now: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

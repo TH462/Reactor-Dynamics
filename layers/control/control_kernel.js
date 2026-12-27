@@ -260,7 +260,8 @@
           try { this.engine.applyCommand(command); return null; }
           catch (eTB) {
             return { type: 'error', code: 'COMMAND_ERROR',
-                     message: String(eTB && eTB.message), received: command.trip_id };
+                     message: String(eTB && eTB.message), received: command.trip_id,
+                     refusal: eTB && eTB.refusal };
           }
         }
         return this.setTripBlock(command.trip_id, command.blocked);
@@ -623,8 +624,10 @@
     for (var j = 0; j < perms.length; j++) {
       var p = perms[j];
       if (crossed(ins[p.instrument], p.direction, p.setpoint)) continue;
+      /* a plant that can name what stands (PWR2) says it in its own words */
+      var said = this.engine && this.engine.rpsResetRefusal ? this.engine.rpsResetRefusal() : null;
       return { reason: p.reason || 'PERMISSIVE_NOT_MET',
-               message: (this.register === 'industry' ? p.message_industry : p.message_learning) ||
+               message: (said && said[this.register === 'industry' ? 'industry' : 'learning']) || (this.register === 'industry' ? p.message_industry : p.message_learning) ||
                         'Blocked by an RPS reset permissive.' };
     }
     return null;

@@ -180,7 +180,7 @@ function runSuite(RD, rec, quiet) {
   while (m1.s.simTime < t1 + 60) { n1++; if (line(m1.s.tick()) !== L1) gaps++; }
   m1.s.timeAcceleration = 10;
   ck('and it stands without a flicker: every tick of 60 s', gaps === 0, gaps + ' of ' + n1 + ' ticks without it');
-  ck('77 degF water under an unmet OUTPUT row: the card says so', L1 === twice('WATER TEMP on the CONDENSER COOLING card is 77 °F, so OUTPUT reads low. Set it to 50 °F.'), L1);
+  ck('77 degF water under an unmet OUTPUT row: the card says so', L1 === twice('Cooling water on the Turbine tab is 77 °F, so Output reads low. Set it to 50 °F.'), L1);
   cw(m1.s, 50); m1.s.handleCommand({ action: 'checklist_check' });
   ck('and stops when the water is back at 50 degF', line(m1.s.tick()) === null);
   /* a row that takes OUTPUT from both sides at full load, put in by hand: the shipped last row is "99.5 or more" since 2026-12-24, which cold water can only help */
@@ -188,7 +188,7 @@ function runSuite(RD, rec, quiet) {
   var m2 = mk('hot_full_power'); m2.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); var x2 = to(m2, 5), k2 = 0;
   while (x2.instructor.checklist.step_index < x2.instructor.checklist.step_total - 1 && k2++ < 40) x2 = m2.handleCommand({ action: 'checklist_check' });
   cw(m2, 35); var L2 = line(to(m2, 60));
-  ck('35 degF water over a last row of 100 MW, 1 either way (fixture): the card says OUTPUT reads high', L2 === twice('WATER TEMP on the CONDENSER COOLING card is 35 °F, so OUTPUT reads high. Set it to 50 °F.'), L2);
+  ck('35 degF water over a last row of 100 MW, 1 either way (fixture): the card says OUTPUT reads high', L2 === twice('Cooling water on the Turbine tab is 35 °F, so Output reads high. Set it to 50 °F.'), L2);
   /* the same row (it takes 1 MW either way, so cold water CAN hold it) with LOAD cut to 90 */
   m2.handleCommand({ action: 'set_load_target', mwe: 90, immediate: true }); var x3 = to(m2, 120), r3 = x3.instructor.checklist.accs.some(function (a) { return !a.met; });
   ck('cold water with OUTPUT short for another reason (LOAD 90) is not blamed', r3 && line(x3) === null && x3.instruments.mwe_output < 99, x3.instruments.mwe_output.toFixed(1) + ' MWe');
@@ -232,7 +232,7 @@ function runSuite(RD, rec, quiet) {
   ck('53 degF water with OUTPUT inside its band while the row waits out its hold: nothing is said', xb.instructor.checklist.step_index === 5 && nb > 20 && sb === 0, nb + ' ticks under 50 MWe, said on ' + sb);
 
   var z = mk('hot_zero_power'); cw(z, 85); to(z, 20); var Lz = line(z.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_startup' }));
-  ck('with no OUTPUT at the start the line does not say that OUTPUT follows', Lz && /50 °F/.test(Lz) && !/OUTPUT/.test(Lz), Lz);
+  ck('with no OUTPUT at the start the line does not say that OUTPUT follows', Lz && /50 °F/.test(Lz) && !/output/i.test(Lz), Lz);
 }
 
 var C = P2 + 'condenser', E = P2 + 'engine', I = 'layers/instructor_layer', S = 'layers/simulation_service';
@@ -251,7 +251,7 @@ var MUTATIONS = [
   ['the walkthrough does not reset the water', S, 'var cwBack = this._cwInletToDesign();', 'var cwBack = null;'],
   ['the reset is silent', S, 'cw_reset_c: cwBack,', 'cw_reset_c: null,'],
   ['the reset line is lost in a save', I, 'cw_reset_c: this.checklist.cwResetC,', 'cw_reset_c: null,'],
-  ['the reset line never comes down', I, '      c.cwResetC = null;   // #968', ''],
+  ['the reset line never comes down', I, '    c.cwResetC = null;   // #968', ''],
   ['the line is said on every start', S, 'Math.abs(cs.cw_inlet_temp_c - d) < 0.01) return null;', 'false) return null;'],
   ['the exhaust temperature ignores the air (the leak costs no output of its own)', C, 'var T_exh = cd.air_frac > 0 ? W.T_sat(P_cond) : T_cond;', 'var T_exh = T_cond;'],
   ['OUTPUT is graded as it reads at the start (the first form of #968)', I, " || (pe.p === 'mwe_output' && this._predMet(designOutput(snapshot), pe))", ''],

@@ -19,7 +19,7 @@
  *   clear [pred...], clear_hold_s     ALL must hold before the message goes away: set with a margin beyond `when`
  *   priority                          the highest speaks when two are true; a tie goes to the one that spoke first
  *   pause                             asks the card to pause the present step while the message stands
- *   quiet_s                           how long it stays silent after "Leave it"; null = until the walkthrough reaches another step
+ *   quiet_s                           how long it stays silent after "Dismiss"; null = until the walkthrough reaches another step
  *   quiet_until_step                  or: silent until this step (a state no later step can cure, so it would only repeat)
  *   say, why  { learning, industry }  what is wrong, and why it matters
  *   next [{ say, done [pred...], press [command...], every_s, wait_s, again [pred...], steps [a, b], seen [a, b], hl [label...] }]
@@ -171,7 +171,7 @@
     return { state: st, message: m };
   }
   function off(quiet) { return { since: null, on: false, at: null, ok: null, quiet: quiet, step0: null }; }
-  /* the "Leave it" button */
+  /* the "Dismiss" button */
   function leave(rules, prev, id, ctx) {
     var st = JSON.parse(JSON.stringify(prev)), r = rules.filter(function (x) { return x.id === id; })[0];
     if (r && st.rules[id]) st.rules[id].quiet = r.quiet_until_step ? (ctx.step < r.quiet_until_step ? { till_step: r.quiet_until_step } : { step: ctx.step }) : r.quiet_s == null ? { step: ctx.step } : { until: ctx.t + r.quiet_s };
