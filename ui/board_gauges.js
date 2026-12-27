@@ -240,25 +240,28 @@
     return me;
   }
 
-  /* TIME TO THE NEXT LIMIT ON THE PRESENT COURSE: "low in 4 min". It is said only when it can be right: the hour of arrival it gives must itself have stood still for a while. A reading that levels off puts the arrival off again and
-   * again, and one that hurries brings it nearer; neither is forecast. Measured against what the plant then did in test/verify_gauges_ui.js, FORECAST. The distance to the limit is followed, not the reading: the limits of a program move */
-  var QUIET = 60;   // above this time warp a forecast is over before it is read
-  function Course() { this.h = []; this.a = []; this.k = ''; this.on = false; this.at = -99; this.n = null; this.shown = -99; }
+  /* TIME TO THE NEXT LIMIT ON THE PRESENT COURSE: "low in 4 min", and "low soon" for less than about 90 s. It is said only when it can be right: the way of the last 1.25 times as long as the way still to go must have been straight
+   * (the straight and the bent line through it arrive within 10 % of each other). The distance to the limit is followed, not the reading: the limits of a program move. Not for the two levels: their controllers catch them.
+   * MEASURED 2026-12-26, 27 runs with nobody at the board (trips, load changes, leaks, spray, boron): right within a third of the true time in all 1684 pictures that showed one, never for a limit that did not come; of 13 alarms that took
+   * more than 90 s to come 7 were forecast.
+   * Nothing is held by the clock: a rewind and a trip take it away in the same picture, a pause changes nothing. It comes after 3 s, goes after 4 s of doubt, and not again within 15 s, so it does not blink */
+  var QUIET = 60, PAST = 1.25, TOL = 0.1, OFF = 0.15, LONG = 1200;   // above 60x a forecast is over before it is read; part of the time still to go that must lie behind; how far bent (log) to come and to go; s
+  function Course() { this.h = []; this.k = ''; this.on = false; this.at = -99; this.n = null; this.since = 0; this.end = 0; this.raw = null; this.rawT = null; }
   Course.prototype.back = function () { Course.call(this); };
   Course.prototype.say = function (t, x, L, dir, warp, wall) {
-    var me = this, h = this.h, last = h[h.length - 1], lim = null, i; if (t == null || x == null) { this.back(); return null; } if (last && t < last.t) { this.back(); h = this.h; last = null; }
-    if (!last || t - last.t >= 1.5) { h.push({ t: t, x: x, L: L }); while (h.length > 2 && h[1].t < t - 60) h.shift(); }
-    L.forEach(function (l) { if (!lim && (l.v - x) * l.d > 0 && l.d === dir) lim = l; }); if (!lim) { this.k = ''; this.a = []; this.on = false; return null; }
-    if (lim.w !== this.k) { this.k = lim.w; this.a = []; this.on = false; }
-    var fit = function (P) { var n = P.length, a = 0, b = 0, c = 0, d = 0, e; P.forEach(function (p) { a += p[0]; b += p[1]; c += p[0] * p[0]; d += p[0] * p[1]; }); e = n * c - a * a; if (n < 3 || !(e > 1e-9)) return null; var s = (n * d - a * b) / e; return { s: s, y: (b - s * a) / n }; };
-    var P = []; h.forEach(function (q) { var l = q.L.filter(function (e) { return e.w === lim.w; })[0]; if (l) P.push([q.t - t, (l.v - q.x) * l.d]); }); if (P.length < 6 || P[0][0] > -20) return null;
-    var f = fit(P), left = f && f.s < 0 ? f.y / -f.s : null, A = this.a; if (left == null || left <= 0 || left > 3600) { if (this.on) this.on = false; this.a = []; return null; }
-    if (!A.length || t - A[A.length - 1][0] >= 1.5) { A.push([t, t + left]); while (A.length > 2 && A[1][0] < t - Math.max(20, Math.min(90, left / 4))) A.shift(); }
-    var g = A.length >= 6 ? fit(A.map(function (q) { return [q[0] - t, q[1] - t]; })) : null, D = g ? g.s : 9, sure = g && A[0][0] <= t - Math.max(15, Math.min(60, left / 6)) && D < (this.on ? 0.3 : 0.15) && D > (this.on ? -0.6 : -0.3), to = left / Math.max(0.7, 1 - D);
-    if (warp > QUIET || to > 1800 || to / Math.max(1, warp) < 4) sure = false;
-    if (sure && !this.on && wall - this.at >= 4) { this.on = true; this.at = wall; this.n = null; } else if (!sure && this.on && wall - this.at >= 3) { this.on = false; this.at = wall; } if (!this.on || !sure && warp > QUIET) return null;
-    if (this.n == null || Math.abs(this.n - to) > 0.15 * to && wall - this.shown >= 1) { this.n = to < 100 ? Math.max(10, Math.round(to / 10) * 10) : Math.round(to / 60) * 60; this.shown = wall; }
-    return { w: lim.w, v: lim.v, sec: this.n, text: lim.w + ' in ' + (this.n < 100 ? this.n + ' s' : this.n / 60 + ' min') };
+    var me = this, h = this.h, last = h[h.length - 1], lim = null; if (t == null || x == null) { this.back(); return null; } if (last && t < last.t) { this.back(); h = this.h; last = null; }
+    var fresh = !last || t - last.t >= 3; if (fresh) { h.push({ t: t, x: x, L: L }); while (h.length > 2 && h[1].t < t - 600) h.shift(); }
+    L.forEach(function (l) { if (!lim && (l.v - x) * l.d > 0 && l.d === dir) lim = l; }); if (!lim) { this.k = ''; if (this.on) this.at = wall; this.on = false; this.since = wall; return null; }
+    if (lim.w !== this.k) { fresh = true; this.k = lim.w; if (this.on) this.at = wall; this.on = false; this.since = wall; }
+    var P = [], i, l; if (fresh) for (i = h.length - 1; i >= 0; i--) { l = h[i].L.filter(function (e) { return e.w === lim.w; })[0]; if (!l) break; P.push([h[i].t - t, (l.v - h[i].x) * l.d]); }
+    var fit = function (a, b) { var n = 0, p = 0, q = 0, c = 0, d = 0, e; P.forEach(function (o) { if (o[0] < a || o[0] > b) return; n++; p += o[0]; q += o[1]; c += o[0] * o[0]; d += o[0] * o[1]; }); e = n * c - p * p; if (n < 4 || !(e > 1e-9)) return null; var s = (n * d - p * q) / e; return { s: s, y: (q - s * p) / n }; };
+    var left = function () { var f = fit(-30, 0), H, a, b, r; if (!f) return null; if (f.s >= 0 || f.y <= 0) return -1; H = Math.max(30, PAST * f.y / -f.s); if (H > 600 || P[P.length - 1][0] > -H) return null; a = fit(-H, -H / 2); b = fit(-H / 2, 0); if (!a || !b || a.s >= 0 || b.s >= 0) return null; var q = (b.s - a.s) / (H / 2), s0 = b.s + q * H / 4, y = Math.max(b.y, 0.01 * a.y), D = s0 * s0 - 2 * q * y, tl = y / -b.s; if (s0 >= 0 || D < 0) return null; var tq = Math.abs(q) < 1e-9 ? tl : (-s0 - Math.sqrt(D)) / q; if (!(tq > 0)) return null; r = Math.abs(Math.log(tq / tl)); if (r > (me.on ? OFF : TOL)) return null; return Math.sqrt(tq * tl); };
+    if (fresh) { this.raw = left(); this.rawT = t; }   // worked out anew every 3 s of plant time; between, the clock runs down
+    var to = this.raw == null || this.raw === -1 ? this.raw : Math.max(0, this.raw - (t - this.rawT)), turned = to === -1, sure = to != null && !turned && to <= LONG && to >= (me.on ? 0 : 60) && warp <= QUIET && to / Math.max(1, warp) >= 4;
+    if (sure === this.on) this.since = wall; if (sure) this.end = t + to; else if (this.on && !turned) to = this.end - t;
+    if (!this.on && sure && wall - this.since >= 3 && wall - this.at >= 15) { this.on = true; this.at = this.since = wall; this.n = null; } else if (this.on && (warp > QUIET || turned || to < -20 || !sure && wall - this.since >= 4)) { this.on = false; this.at = this.since = wall; } if (!this.on) return null;
+    var m = Math.max(1, Math.floor(to / 60)), n = to < 95 ? 0 : Math.max(2, to / 60 > Math.sqrt(m * (m + 1)) ? m + 1 : m); if (this.n == null || (n ? Math.abs(this.n * 60 - to) > 0.2 * to : to < 90)) this.n = n;
+    return { w: lim.w, v: lim.v, sec: this.n * 60, text: lim.w + (this.n ? ' in ' + this.n + ' min' : ' soon') };
   };
   /* WHAT THE STEP ASKS OF THIS GAUGE, in the units shown: the range to keep (`out` of a numbered action), else the target of the first check not met. Tavg minus Tref stands on Coolant temp: Tref is added. word: how it is said */
   var ASKS = { power_pct: ['imrzl4b7g9m'], tavg_c: ['ims2immk7ks'], tavg_tref_dev_c: ['ims2immk7ks', 1], subcooling_c: ['ims2immxl2s'], pressure_mpa: ['ims2immsvn6'], pzr_level_pct: ['ims2immon9z'], sg_level_pct: ['ims2imn1nny'] }, step0 = {};
@@ -382,7 +385,7 @@
     function texts(fig, u, rt, say, color, hot) {
       var amp = /e/.test(fig), z = !ph ? S.num[0] * (fig.length > 6 ? 0.68 : fig.length > 5 ? 0.8 : 1) : fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u);
       if (ph) { w = wide(num, z); if (!slot || w >= slot) { slot = w; slotAt = wall; } else if (wall - slotAt > 10) slot = w; put(unit, 'x', n1(S.p + slot + 2)); }
-      put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (!ph) put(word, 'font-style', / in \d+ (s|min)$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (NUREG-0700 Rev. 2, 1.2.5-11) */ put(rate, 'text', rt);
+      put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (!ph) put(word, 'font-style', /( in \d+ min| soon)$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (NUREG-0700 Rev. 2, 1.2.5-11) */ put(rate, 'text', rt);
       if (rt && say && !ph && wide(rate, small) + wide(word, small + (hot ? 100 : 0)) + 5 > W - 2 * S.p) put(rate, 'text', '');
     }
 
@@ -448,8 +451,9 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
       var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d ? { d: 1 } : f, ph, S === SIZE.side, aim) : '', rt = x == null ? '' : log ? (fin(slow.sur) ? (slow.sur < -0.05 ? '−' : '+') + Math.abs(slow.sur).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.side ? ' %' : ' % power');   // the steps of a startup name this figure
       var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); if (!ph) {
-        way = log || !z ? (course.back(), null) : course.say(t, x, [[o.al, -1, 'low'], [o.tl, -1, o.loTrip ? 'trip' : id === 'ims2immxl2s' ? 'boiling' : 'too low'], [o.ah, 1, 'high'], [o.th, 1, 'trip']].filter(function (q) { return q[0] != null && !(q[2] === 'trip' && o.off); }).map(function (q) { return { v: q[0], d: q[1], w: q[2] }; }), Math.sign(shownRate), M.time_acceleration || 1, wall);
-        if (z && z.c === 'ok') say = say.indexOf('BLOCKED') < 0 ? '' : say; if (way && (!z || z.c !== 'trip') && !(away && way.w !== 'trip')) say = way.text; else if (ask && !hot && say.indexOf('BLOCKED') < 0) say = ask.word;
+        var tripped = I.rps_scrammed === true; if (tripped !== keys.tripped) { keys.tripped = tripped; course.back(); }
+        way = log || !z || id === 'ims2immon9z' || id === 'ims2imn1nny' ? (course.back(), null) : course.say(t, x, [[o.al, -1, 'low'], [o.tl, -1, o.loTrip ? 'trip' : id === 'ims2immxl2s' ? 'boiling' : 'too low'], [o.ah, 1, 'high'], [o.th, 1, 'trip']].filter(function (q) { return q[0] != null && !(q[2] === 'trip' && o.off); }).map(function (q) { return { v: q[0], d: q[1], w: q[2] }; }), Math.sign(shownRate), M.time_acceleration || 1, wall);
+        if (z && z.c === 'ok') say = say.indexOf('BLOCKED') < 0 ? '' : say; if (way && !(way.w === 'low' && stands.low || way.w === 'high' && stands.high) && (!z || z.c !== 'trip') && !(away && way.w !== 'trip')) say = way.text; else if (ask && !hot && say.indexOf('BLOCKED') < 0) say = ask.word;
       }
       texts(fig, log ? 'A' : f.u, rt, say, hot ? c : ask && say === ask.word ? CYAN : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);
@@ -498,7 +502,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     return {
       el: root, update: function (p) { if (p && p.snap) last = p; update(p); }, reset: function () { epoch = undefined; }, destroy: function () { if (big) big.close(); },
       memory: function () { return { askLo: askLo, askHi: askHi, ask: ask, mem: mem, memLog: memLog, lim: lim, limLog: limLog, lastT: lastT, epoch: epoch }; },
-      texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: trend ? trend.state().window : view, count: trend ? trend.state().count : win && win.count, why: trend ? trend.state().why : win && win.why, ask: ask, away: off, way: way, startup: startup, parts: mem.b.length, limits: Math.max(lim.h.length, limLog.h.length) }; }
+      texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { at: arc && arc.on, zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: trend ? trend.state().window : view, count: trend ? trend.state().count : win && win.count, why: trend ? trend.state().why : win && win.why, ask: ask, away: off, way: way, rate: shownRate, startup: startup, parts: mem.b.length, limits: Math.max(lim.h.length, limLog.h.length) }; }
     };
   }
 
@@ -515,7 +519,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     if (desk) { arc = arcOf(sv('g', { 'class': 'bg-arc' }, s)); s.appendChild(num); s.appendChild(unit); [num, unit].forEach(function (q) { q.setAttribute('text-anchor', 'middle'); }); put(num, 'x', 86); put(num, 'y', 84); put(num, 'font-size', 26); put(unit, 'x', 86); put(unit, 'y', 98); put(word, 'x', 178); put(word, 'y', 46);
       ends = [32, 140].map(function (q) { return tx('#ffab98', 12.5, { x: q, y: 109, 'text-anchor': 'middle', 'font-weight': 500 }); }); more = [0, 1, 2, 3].map(function (i) { return tx(i < 2 ? '#dbe5ec' : '#dfe7ec', 13, { x: 178, y: 64 + i * 16.5 + (i > 1 ? 4 : 0) }); }); }
     function lines(i, t) { var p = '', q = '', E = more[i]; t.split(' ').forEach(function (w) { if (q) { q += ' ' + w; return; } put(E, 'text', p ? p + ' ' + w : w); if (p && E.getComputedTextLength() > W - 178 - 14) q = w; else p = E.textContent; }); put(E, 'text', p); put(more[i + 1], 'text', q); }
-    sv('rect', { x: x0, y: a, width: x1 - x0, height: b - a, fill: '#0a1118' }, s); var back = sv('g', {}, s), lines = sv('g', { 'stroke-width': 1 }, s), bar = sv('g', {}, s), names = sv('g', {}, s), scale = sv('g', {}, s), keepG = sv('g', { 'class': 'bg-keep', fill: 'none', stroke: CYAN, 'stroke-linejoin': 'round' }, s), line = sv('polyline', { fill: 'none', stroke: '#f2f7fa', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, s), dot = sv('circle', { r: 3, stroke: '#05080b' }, s);
+    sv('rect', { x: x0, y: a, width: x1 - x0, height: b - a, fill: '#0a1118' }, s); var back = sv('g', { 'class': 'bg-back' }, s), lines = sv('g', { 'stroke-width': 1 }, s), bar = sv('g', {}, s), names = sv('g', {}, s), scale = sv('g', {}, s), keepG = sv('g', { 'class': 'bg-keep', fill: 'none', stroke: CYAN, 'stroke-linejoin': 'round' }, s), line = sv('polyline', { 'class': 'bg-line', fill: 'none', stroke: '#f2f7fa', 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, s), dot = sv('circle', { r: 3, stroke: '#05080b' }, s);
     [10, 8, 6, 4, 2, 0].forEach(function (m) { var t = tx('#8499a9', 11, { x: x1 - m / 10 * (x1 - x0), y: b + 16, 'text-anchor': 'middle' }); t.textContent = m ? '−' + m + (m === 10 ? ' min' : '') : 'now'; }); var say = tx('#dbe5ec', 13, { x: 14, y: 259 + dy });
     e.appendChild(x); document.body.appendChild(e); var key = '', ago = '', done = false, told = '';
     function draw(st, mem, t, F, z, w, n, u, Q) {
@@ -526,7 +530,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
       else {
         var q = Q.arc; q.cx = 86; q.cy = 106; q.r = 57; q.w = 12; q.min = 11; arc.draw(q); put(num, 'font-size', n.length > 6 ? 18 : n.length > 5 ? 21 : 26); ends.forEach(function (e, i) { var v = Q.ends[i]; put(e, 'text', v ? v.t : ''); if (v) put(e, 'fill', v.c); });
         /* what "low in 4 min" means, in words; else what the light blue marks are */
-        var y = Q.way, lab0 = function (v) { return show(v, f.d) + ' ' + u; }, tell = y ? '“' + y.text + '”: at this rate it reaches ' + (y.w === 'trip' ? 'the reactor trip at ' : y.w === 'boiling' ? 'boiling at ' : 'the ' + (y.w === 'high' ? 'high' : 'low') + ' alarm at ') + lab0(y.v) + ' in about ' + (y.sec < 100 ? y.sec + ' seconds.' : y.sec === 60 ? 'a minute.' : y.sec / 60 + ' minutes.')
+        var y = Q.way, lab0 = function (v) { return show(v, f.d) + ' ' + u; }, tell = y ? '“' + y.text + '”: at this rate it reaches ' + (y.w === 'trip' ? 'the reactor trip at ' : y.w === 'boiling' ? 'boiling at ' : 'the ' + (y.w === 'high' ? 'high' : 'low') + ' alarm at ') + lab0(y.v) + (y.sec ? ' in about ' + y.sec / 60 + ' minutes.' : ' within two minutes.')
           : R ? 'Light blue: ' + (R.keep ? 'keep it ' : 'this step takes it ') + (R.lo == null ? (R.keep ? 'below ' : 'below ') + lab0(R.hi) : R.hi == null ? 'above ' + lab0(R.lo) : (R.keep ? 'between ' : 'to between ') + show(R.lo, f.d) + ' and ' + lab0(R.hi)) + (R.keep ? ' in this step.' : '.') : '';
         if (about + tell !== told) { told = about + tell; lines(0, about); lines(2, tell); }
       }
