@@ -33,7 +33,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 **The new board waits for 1.13 (`RULINGS.md`); every text a player reads names what stands on the old one.** `ui/board_choice.js` decides: `?board=new` on a test build only.
 
-- **Texts are written once, in the new board's names, and turned at the start** (`ui/board_words.js`: phrases, then tabs, then names). A bare name table is not enough: 26 kinds of sentence came out wrong ("Low SUBCOOLING MARGIN margin", "Its red RELEASE? Is normal") and have their own rule. `run_board_names_old` checks each capital word against the labels the board prints; grammar was read by eye.
+- **Texts are written once, in the new board's names, and turned at the start** (`ui/board_words.js`: phrases, then tabs, then names). A bare name table is not enough: 59 kinds of sentence have their own rule (without one: "Low SUBCOOLING MARGIN margin", "Its red RELEASE? Is normal"). `run_board_names_old` checks each capital word against the labels the board prints; grammar was read by eye.
 - **The hot and cold leg numbers have no label on the old board**, so the texts say where they stand, not a name.
 - **The manual is not turned by the table.** `Manuals/` is rc3's text plus the facts changed since; `Blueprint/manual_new_board.txt` keeps the 305 passages the new board needs otherwise. A paired passage changed on one side only turns `run_manual_new_board` red. 1.13: `node tools/manual_new_board.js --apply`, then delete the three files.
 - **The fold of finished worksteps did nothing on the old phone**: it asked `PhoneView.active()`, which is false during a walkthrough there (a stacked page, 700 px and under). It asks the width now.
