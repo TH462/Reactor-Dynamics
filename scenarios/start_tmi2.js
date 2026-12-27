@@ -194,7 +194,7 @@
            * reading of 50 counts. LEVEL is the rule's normal 5 %: with the heaters on it settles at 25 %, and a 30 % cue
            * was missed by a point on a saved core (31 % at 50 degF, 23 % ten minutes on). `after: 'heat'`: the crew's STOP, on a cold minute, met this row's
            * two readings and checked it (seed 42). */
-          ['~11 h', 'Subcooling over 50 °F, level over 5 %: press STOP.', 'It has enough water.',
+          ['~11 h', 'Subcooling over 50 °F, level over 5 %: press STOP.', 'The water is enough.',
             { act: true, only: WHOLE, cue: [{ p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 }, { p: 'pzr_level', ch: 'instr', min: 5 }],
               done: { id: 'stop3', p: 'eccs_pumps_running', v: false, after: 'heat', and: [{ p: 'subcooling_margin', ch: 'instr', min: 25 }, { p: 'pzr_level', ch: 'instr', min: 4 }] },
               hl: ['ECCS — Stop', 'Subcooling Margin', 'Pressurizer Level'], due: false }],

@@ -90,7 +90,10 @@ function scan(dir, filter) {
     var rel = dir + '/' + f;
     if (fs.statSync(path.join(ROOT, rel)).isDirectory()) { if (f !== 'node_modules') scan(rel, filter); return; }
     if (!filter.test(f)) return;
-    (fs.readFileSync(path.join(ROOT, rel), 'utf8').match(/PWR-[NTE]\d+[a-z]?/g) || [])
+    var text = fs.readFileSync(path.join(ROOT, rel), 'utf8');
+    /* A RELEASED revision row is frozen (run_released_frozen) and may name a procedure a later manual dropped (Rev 17: PWR-E18). Only the top, pending row must resolve */
+    if (rel === 'Manuals/00_REVISION_HISTORY.md') { var rows = 0; text = text.split('\n').filter(function (l) { return !/^\| \d+ \|/.test(l) || ++rows === 1; }).join('\n'); }
+    (text.match(/PWR-[NTE]\d+[a-z]?/g) || [])
       .forEach(function (id) { (refs[id] = refs[id] || []).push(rel); });
   });
 }

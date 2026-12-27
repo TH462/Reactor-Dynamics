@@ -831,6 +831,9 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
 
   var declared = Object.keys(globalThis.RD.Telemetry.EVENTS);
   var mapped = Object.keys(map);
+  /* STILL SENT BY AN OLDER PUBLIC RELEASE: `rating` left the simulator in 1.12, and 1.11.2 players go on sending it until 1.12 is public. The pass ends by itself with the 1.12 line */
+  var REL_VERSION = /RD_RELEASE = "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'site/release.js'), 'utf8'))[1];
+  if (/^1\.12\./.test(REL_VERSION) && String(map.rating) === 'id,kind,v') mapped = mapped.filter(function (n) { return n !== 'rating'; });
   ck('the Worker map parsed', mapped.length > 0, JSON.stringify(mapped));
 
   declared.forEach(function (name) {
