@@ -103,5 +103,9 @@
 .cc.pp:not(.pp-col) { --more: max(12px, calc(12.1px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .cc-tag.pp-more .cc-copy .cc-n, .cc.pp .pp-li .cc-copy, .cc.pp .pp-li .cc-copy .cc-n { font-size: max(13.2px, var(--more)) !important; }
 .pp-col .pp-dev .pp-text { letter-spacing: 0.02em; }
 /* THE BOX ROUND A READING: this one rule. Take it out and the readings stand free again. Main ones always; a secondary one only when it is out of its range or a step names it. The two inside the steam generator have their common plate */
-.cc.pp:not(.cc-small) .cc-tag:is(:not(.pp-more), .pp-odd, .cc-guide):not(.pp-in)::before { content: ""; position: absolute; z-index: -1; inset: -3px -5px; border: 1px solid var(--al, #3a4a58); border-radius: 4px; background: #0a1017d9; }
-.cc.pp:not(.cc-small) .cc-tag.pp-odd:not(.pp-in)::before { border-color: var(--al, #8fa3b2); } .cc.pp .cc-tag[style*="--al"]:not(.pp-in)::before { border-width: 2px !important; } .cc.pp:not(.cc-small) .cc-tag.cc-guide:not(.pp-in) { outline: none; } .cc.pp:not(.cc-small) .cc-tag.cc-guide:not(.pp-in)::before { border: 2px solid #4fe3ff; }
+.cc.pp .cc-tag:is(:not(.pp-more), .pp-odd, .cc-guide):not(.pp-in)::before { content: ""; position: absolute; z-index: -1; inset: -3px -5px; border: 1px solid var(--al, #3a4a58); border-radius: 4px; background: #0a1017d9; }
+.cc.pp .cc-tag.pp-odd:not(.pp-in)::before { border-color: var(--al, #8fa3b2); } .cc.pp .cc-tag[style*="--al"]:not(.pp-in)::before { border-width: 2px !important; } .cc.pp .cc-tag.cc-guide:not(.pp-in) { outline: none; } .cc.pp .cc-tag.cc-guide:not(.pp-in)::before { border: 2px solid #4fe3ff; }
+
+.pp-col .pp-side { right: 8px; font-size: 11px; letter-spacing: 0; } .pp-col .pp-side .cc-copy, .pp-col .pp-side .cc-n { font: 700 12px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; color: #dfe7ec; } .pp-col .pp-side .cc-u { font-size: 11px; font-weight: 400; font-style: normal; margin-left: 3px; }
+.pp-col .cc-tab { flex: 1 0 auto; } .pp-col .cc-tab:is([data-tab="startup"], [data-tab="power"]) { flex-basis: 50%; }
+.pp-box.pp-is-y { box-shadow: 0 0 0 1.5px #ffd166; border-radius: 8px; } .pp-box.pp-is-r { box-shadow: 0 0 0 1.5px #ff6a4d; border-radius: 8px; }   /* the control the yellow or red tab leads to */

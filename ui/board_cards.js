@@ -33,14 +33,14 @@
   function PH() { return RD.BoardPhone && RD.BoardPhone.active() ? RD.BoardPhone : null; }   // the same board on a phone: ui/board_phone_cards.js
   /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
   function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
-  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1500; return Math.min(v.clientWidth / (927 + PP.LEFT), h / 720) < play(); }
-  function room() { var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : 1.3; return { spare: Math.max(0, (927 + (small ? 0 : PP.LEFT)) / a - 720) }; }   // a window taller than the plant needs
+  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1500; return Math.min(v.clientWidth / (927 + RD.BoardLayout.WIDER), h / 720) < play(); }
+  function room() { var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : 1.3; return { spare: Math.max(0, (927 + RD.BoardLayout.WIDER) / a - 720) }; }   // a window taller than the plant needs
   var fresh = null;   // the height this window leaves over
   function size() {
     if (PH()) { var q = PH().size(); small = decided = true; fresh = { spare: 0 }; LAY = q.lay; TAGS = q.tags; PANEL = q.panel; BOUNDS = q.bounds; GH = 80; GW = 90; GW0 = PANEL.x; TOP = PANEL.y; return; }
     small = pick(); decided = true;
-    LAY = RD.BoardLayout.build(null, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = small ? made.tagsSmall : made.tags;
-    var F = 198, L = small ? 0 : PP.LEFT, x0 = 522 - L; fresh = room(); GH = Math.round(112 + Math.min(24, fresh.spare)); TOP = F - GH; PANEL = null;   // the gauges get what the plant leaves
+    LAY = RD.BoardLayout.build('desk', small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = RD.BoardLayout.desk(small ? made.tagsSmall : made.tags, small);
+    var F = 198, L = RD.BoardLayout.WIDER, x0 = 522; fresh = room(); GH = Math.round(112 + Math.min(24, fresh.spare)); TOP = F - GH; PANEL = null;   // the gauges get what the plant leaves
     BOUNDS = { x: x0 - 7, y: TOP - 7, w: 913 + L + 14, h: 792 - TOP + 14 }; GW = (913 + L + 5) / 6; GW0 = x0;
   }
   var GAUGES = ['imrzl4b7g9m', 'ims2immk7ks', 'ims2immxl2s', 'ims2immsvn6', 'ims2immon9z', 'ims2imn1nny'];
@@ -285,7 +285,7 @@
   function src(id, s) {
     var F = s.instruments || {}, T = s.true_state || {};
     if (id === '=temp') return { n: F.containment_temp == null ? '\u2014' : (si() ? F.containment_temp : F.containment_temp * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
-    if (id === '=fans') return { n: F.ctmt_fan_active ? small ? 'Emergency' : 'Emergency cooling' : fansOn(s) ? 'Running' : 'Stopped', u: '', c: '' };
+    if (id === '=fans') return { n: F.ctmt_fan_active ? pp() || small ? 'Emergency' : 'Emergency cooling' : fansOn(s) ? 'Running' : 'Stopped', u: '', c: '' };
     if (id === '=tref') return { n: F.tref == null ? '\u2014' : (si() ? F.tref : F.tref * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
@@ -364,7 +364,7 @@
       stage.appendChild(e); el.tags[id] = { e: e, g: t[2], always: t[3], how: how };
       e.addEventListener('keydown', function (x) { if (x.key === 'Enter') show(el.tags[id].g); });
     });
-    if (pp()) el.rows = PP.extra({ stage: stage, copy: copy, mk: mk, nm: nm, tags: el.tags, TAGS: TAGS, show: show, small: small, x: GW0, y: TOP + GH + (small ? 5 : 14), tick: function () { tags(); } });
+    if (pp()) el.rows = PP.extra({ stage: stage, copy: copy, mk: mk, nm: nm, tags: el.tags, TAGS: TAGS, show: show, small: small, top: TOP, x: GW0, y: TOP + GH + (small ? 5 : 8), tick: function () { tags(); } });
     /* the panel. SCRAM is always there, whatever is open, and so is the reason for a trip */
     var pn = el.panel = mk('div', 'cc-panel'), top = pn.appendChild(mk('div', 'cc-top')), sc = tile(SCRAM); sc.classList.remove('cc-gone'); sc.classList.add('cc-tile'); if (!pp()) top.appendChild(sc);
     var tr = top.appendChild(mk('div', 'cc-trip')); el.trip = tr.appendChild(mk('b', 'cc-title')); el.why = tr.appendChild(mk('span', 'cc-lab')); tr.setAttribute('role', 'status');
@@ -440,7 +440,7 @@
     sv('path', { d: WALL, 'class': 'cc-bldg' }, g);
     /* under every machine: the wall, and what works inside it */
     var c = el.ctmt = sv('g', { 'class': 'cc-ctmt' }, g); sv('clipPath', { id: 'ccBldg' }, c).appendChild(sv('path', { d: WALL }));
-    el.sump = sv('rect', { x: 505, y: LAY.floor, width: 965, height: 0, 'class': 'cc-sump', 'clip-path': 'url(#ccBldg)' }, c);
+    el.sump = sv('rect', { x: 505, y: LAY.floor, width: 1023, height: 0, 'class': 'cc-sump', 'clip-path': 'url(#ccBldg)' }, c);
     sv('path', { d: 'M' + (mid - 100) + ' ' + ry + 'H' + (mid + 100) + DROPS.map(function (x) { return 'M' + (x - 4) + ' ' + (ry + 5) + 'L' + x + ' ' + ry + 'L' + (x + 4) + ' ' + (ry + 5); }).join(''), 'class': 'cc-ring' }, c);
     el.drops = sv('path', { 'clip-path': 'url(#ccBldg)', d: DROPS.map(function (x, i) { return 'M' + x + ' ' + (ry + 10 + i % 3 * 7) + 'V' + (LAY.floor - 6); }).join(''), 'class': 'cc-drops' }, c);
     el.fans = FANS.map(function (f) { var o = sv('g', { transform: 'translate(' + f + ')' }, c); sv('circle', { r: 9 }, o); return sv('path', { d: 'M0 0C-4 -3 -3 -8 0 -8C2 -6 2 -3 0 0C4 0 8 1 7 4C4 5 1 3 0 0C0 4 -3 8 -6 6C-6 3 -3 1 0 0' }, o); });
@@ -644,17 +644,17 @@
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
     put(el.trip, off ? 'Reactor tripped' : 'Not tripped'); put(el.why, off ? why : 'Reactor'); el.trip.parentNode.classList.toggle('cc-tripped', off);
-    var dry = unfed(s), A = alarms(s, dry), RANK = { g: 0, w: 1, y: 2, r: 3 }, todo = [];
+    var dry = unfed(s), A = alarms(s, dry), RANK = { g: 0, w: 1, y: 2, r: 3 }, todo = [], BT = {}, box = function (n, c) { if (n && (!BT[n] || RANK[c] > RANK[BT[n]])) BT[n] = c; };
     Object.keys(PARTS).forEach(function (k) {
       var tone = '';
       PARTS[k].parts.forEach(function (g) { g[1].forEach(function (i) {
         var t = el.tiles[i] || (el.tiles[i] = tile(i)), b = t && t.querySelector('.bd-btn'); if (!b || !b.classList.contains('bd-active')) return;
         var m = /bd-fit-([gwyr])/.exec(b.className), c = b.classList.contains('bd-actuated') || b.classList.contains('bd-warn') ? 'y' : m ? m[1] : 'w', x = (b.firstChild.nodeValue || '').trim();
-        if (RANK[c] < 2) return; todo.push({ k: k, t: g[0] + ': ' + (x === 'AUTO' ? 'running' : x.toLowerCase()), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); if (!tone || RANK[c] > RANK[tone]) tone = c; }); });
-      (A[k] || []).forEach(function (a) { todo.push({ k: k, t: a.t, c: a.p === 3 ? 'r' : 'y', p: a.p + 0.5 + 10 * a.g, m: a.m }); tone = a.p === 3 || tone === 'r' ? 'r' : 'y'; });
+        if (RANK[c] < 2) return; if (pp()) { var ho = C1.home(i, page); box(C1.boxOf(i), c); if (ho === 'top') { if (k === page) todo.push({ k: k, t: g[0] + ': ' + x.toLowerCase(), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); return; } if (ho !== k) return; } todo.push({ k: k, t: g[0] + ': ' + (x === 'AUTO' ? 'running' : x.toLowerCase()), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); if (!tone || RANK[c] > RANK[tone]) tone = c; }); });
+      (A[k] || []).forEach(function (a) { todo.push({ k: k, t: a.t, c: a.p === 3 ? 'r' : 'y', p: a.p + 0.5 + 10 * a.g, m: a.m }); var bn = pp() && a.m && C1.machine(null, a.m); if (bn) { box(bn, a.p === 3 ? 'r' : 'y'); if (C1.TOP.indexOf(bn) >= 0) return; } tone = a.p === 3 || tone === 'r' ? 'r' : 'y'; });
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
-    var E = calls(s, dry); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
+    if (pp()) C1.tone(BT); var E = calls(s, dry); parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
     if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, small: small, ctx: ctx, src: src, bright: BRIGHT }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a

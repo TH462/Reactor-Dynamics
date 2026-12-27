@@ -117,9 +117,19 @@
   var A = { hot: 580, rx: 531, P: 816, way: -1, sg: 859, floor: 793, t: { spray: 702, acc: 730, si: 806, chg: 820 }, inv: 1070, iy: 656, y1: 784, vw: 199, where: 'beside', hx: 985, mx: 18, gap: 22, ax: 1055, feedX: 1124, gov: 175, exh: 1312, cw: 425, row: 552, feed: 1180, ts: 1.3, cs: 1.18, ws: 1.12, x1: 1438, wall: [526, 1019, 206, 165], fans: [[663, 362], [684, 362], [663, 384], [684, 384]], hand: HAND };
   function set(o, n) { var r = {}, k; for (k in o) r[k] = o[k]; for (k in n) r[k] = n[k]; return r; }
   var SETS = { a: A };
+  /* THE DESKTOP OF 1.13: arrangement a with the machines further apart, so that the boxes round the main readings have 4 px free on every side (owner, 2026-12-26: "We just have to make sure the box doesn't intercept other objects.").
+   * The room comes from the readings that stood left of the reactor ("get rid of the space to the left of the reactor"). The reactor stays, the loop goes D to the right, the steam pipe and the tanks D + G, turbine, condenser and feed pump D + R. The phone keeps arrangement a. */
+  var D = 44, G = 14, R = 34;
+  SETS.desk = set(A, { let: 24, P: A.P + D, sg: A.sg + D, t: { spray: 738, acc: 730, si: 816, chg: 832 }, iy: A.iy + 6, inv: A.inv + D + G, hx: A.hx + D + G, ax: A.ax + D + G, feedX: A.feedX + D + G, vw: A.vw + R - G, exh: A.exh + D + R, feed: A.feed + D + R, x1: A.x1 + D + R, right: X1 + D + R, wall: [526, 1019 + D, 206, 165], fans: [[696, 428], [717, 428], [696, 450], [717, 450]] });
+  /* the places of the readings there: those of arrangement a, moved with their machine, then the ones set by hand (HAND_D) */
+  var STAY = { bdCtmtPress: 0, imrpk4pjcpd: 0, imro6qutiht: 0, imrppyp0wfo: 0, imrpq0n2ujv: 0, imrr4g29a7c: 0 }, LOOPS = /primary|reactor/, HAND_D = { big: { imrmsu1bl4r: { y: 616, how: '' }, '=imrpp99kx2y': { x: 1078, y: 232 }, bdCtmtPress: { x: 541, y: 346, how: '1', l: [[538, 354.5], [528.5, 354.5]] } }, small: { bdCtmtPress: { x: 543, y: 324, l: [[539, 332.5], [534, 332.5]] } } };
+  function desk(made, small) {
+    var out = {}, H = HAND_D[small ? 'small' : 'big']; Object.keys(made).forEach(function (i) { var t = made[i]; if (!t) return; var d = i in STAY ? STAY[i] : LOOPS.test(t[2]) && i !== 'ims2jva1ff5' || /^(imsgt98wjjc|bdSgPress|imsgti1p0rm|ims3w1cb6jc|ims3w1lj7n6)$/.test(i) ? D : D + (/^(bdAdvPct|=imrpp99kx2y|ims3wm0d0bu|imsgunuyvon|imrmstovyli|imrmsu1bl4r|imrppej8ulo|bdSealInjection)$/.test(i) ? G : R), h = H[i] || {}; t = t.slice(); if (/^(imsgti1p0rm|bdSealInjection|imsgti0gnpf|ims3w1cb6jc|ims3w1lj7n6|ims2jva1ff5)$/.test(i)) { var dy = small ? 16 : 6; t[1] += dy; t[4] = t[4].map(function (q) { return [q[0], q[1] + dy]; }); } t[0] = h.x != null ? h.x : t[0] + d; if (h.y != null) t[1] = h.y; if (h.how != null) t[5] = h.how; t[4] = h.l || (t[4] ? t[4].map(function (q) { return [q[0] + d, q[1]]; }) : t[4]); out[i] = t; }); return out;
+  }
 
   function build(o, small) {
     if (!o || typeof o === 'string') o = SETS[o] || SETS[PICK];
+    if (small && o === SETS.desk) o = set(o, { iy: A.iy + 16, t: { spray: 738, acc: 730, si: 828, chg: 842 } });   // its type is larger against the pipes: more room between pump and charging line
     var L = RD.PhoneLayout.sheet(); L.flip = {}; L.small = !!small;
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };
     loop(L, o); (o.where === 'under' ? under : beside)(L, o); hall(L, o);
@@ -161,5 +171,5 @@
     imrppyp0wfo: ['inventory', 0, '', ACC, 0.5, 0.35, '665 psi'], imrpq0n2ujv: ['inventory', 0, '', ACC, 0.5, 0.7, '100 %'], bdCtmtPress: ['containment', 1, '', 'bldg', 0.1, 0.1, '0.0 psig'], ims2jva1ff5: ['reactor', 1, '1', 'pms3l18h7og', 1, 0.8, '613 ppm'], imrpk4pjcpd: ['reactor', 1, '', 'reactorVessel', 0.4, 0.1, '606/627'], imrppeh5hkb: ['turbine', 1, '1', 'turbineGenerator', 0.8, 0.3, '100 MW'],
     imro6qutiht: ['reactor', 0, '', 'reactorVessel', 0.3, 0.75, '5e5 cps']
   };
-  RD.BoardLayout = { READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, PICK: PICK, set: set, base: A, made: {} };
+  RD.BoardLayout = { READS: READS, LEAKS: LEAKS, box: BODY, build: build, SETS: SETS, desk: desk, WIDER: D + R, PICK: PICK, set: set, base: A, made: {} };
 })();

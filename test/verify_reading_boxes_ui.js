@@ -1,0 +1,60 @@
+/*
+ * verify_reading_boxes_ui.js: the box round a main reading of the 1.13 desktop board touches nothing (owner, 2026-12-26: "We just have to make sure the box doesn't intercept other objects.").
+ * Measured on the picture, not on tables: with the readings hidden, every pixel that differs from the empty ground is a drawn thing (pipe, machine, vessel, the containment's line, the switch, the gauges). Each box keeps 4 px free
+ * to those, to every other reading, name and box, in three windows, with Main and with All; no line of a reading runs through a box that is not its own; the box has room for the longest value.
+ * The plate inside the steam generator is no such box. INJECTED: a box pushed onto a pipe -> red.
+ * Run: node test/verify_reading_boxes_ui.js [-v: every box and what is nearest to it]
+ */
+'use strict';
+var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', V = process.argv.indexOf('-v') > 0, pass = 0, fail = 0, MIN = 4;
+function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + d + ')' : '')); }
+/* in the page: the boxes, the other texts, the lines; screen pixels */
+function shapes() {
+  var st = document.querySelector('.pwr-board-stage:not(.pp-col)'), z = st.getBoundingClientRect().width / 2400, R = function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, seen = function (e) { var r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 0 && c.visibility !== 'hidden' && c.display !== 'none'; };
+  var box = [], text = [], line = []; [].forEach.call(st.querySelectorAll('.cc-tag'), function (t) {
+    if (!seen(t)) return; var id = t.getAttribute('data-tag'), n = t.getAttribute('title') || id, b = getComputedStyle(t, '::before'), r = R(t);
+    if (b.content !== 'none' && !t.classList.contains('pp-more')) { var l = parseFloat(b.left) * z, u = parseFloat(b.top) * z; box.push({ id: id, n: n, r: [r[0] + l, r[1] + u, r[2] - parseFloat(b.right) * z, r[3] - parseFloat(b.bottom) * z], full: [].map.call(t.children, R).every(function (q) { return q[0] >= r[0] - 1 && q[2] <= r[2] + 1; }) }); }
+    else [].forEach.call(t.children, function (c) { text.push({ id: id, n: n, r: R(c) }); });
+  });
+  [].forEach.call(st.querySelectorAll('.pp-li > *, .cc-tank, .pp-read, .bd-ip-val'), function (e) { if (seen(e) && seen(e.parentNode)) text.push({ n: e.textContent, r: R(e) }); });
+  [].forEach.call(st.querySelectorAll('.cc-leads [data-line]'), function (g) { if (getComputedStyle(g).display === 'none') return; var p = g.querySelector('polyline'), m = p.getScreenCTM(), a = p.getAttribute('points').trim().split(/\s+/).map(function (q) { q = q.split(',').map(Number); return [q[0] * m.a + m.e, q[1] * m.d + m.f]; }); line.push({ id: g.getAttribute('data-line'), a: a }); });
+  return { box: box, text: text, line: line, z: z, view: R(document.getElementById('viewArea')) };
+}
+function bare(on) { var e = document.getElementById('vrbBare'); if (e) e.remove(); if (on) { e = document.createElement('style'); e.id = 'vrbBare'; e.textContent = '.pwr-board-stage .cc-tag, .pwr-board-stage .pp-list, .pwr-board-stage .cc-leads, .pwr-board-stage .cc-tank, .bd-stray-none { visibility: hidden !important; } .pwr-board-stage .pp-li { visibility: hidden !important; } .cc-bldg, .cc-wash { fill: none !important; } *, *::before { animation: none !important; transition: none !important; }'; document.head.appendChild(e); } }
+/* in the page: how far each box is from the nearest drawn pixel, up to 14 */
+async function pixels(a) {
+  var im = new Image(); im.src = 'data:image/png;base64,' + a.png; await im.decode(); var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0); var D = g.getImageData(0, 0, c.width, c.height).data, W = c.width, k = a.k, o = a.ground;
+  return a.box.map(function (b) {
+    var r = b.map(function (v) { return v * k; }), F = 14 * k, best = [99, 0, 0]; for (var y = Math.floor(r[1] - F); y < r[3] + F; y++) for (var x = Math.floor(r[0] - F); x < r[2] + F; x++) {
+      if (x < 0 || y < 0 || x >= W || y >= c.height) continue; var i = (y * W + x) * 4; if (Math.abs(D[i] - o[0]) + Math.abs(D[i + 1] - o[1]) + Math.abs(D[i + 2] - o[2]) < 40) continue;
+      var dx = Math.max(r[0] - x - 1, x - r[2], 0), dy = Math.max(r[1] - y - 1, y - r[3], 0), d = Math.hypot(dx, dy) / k; if (d < best[0]) best = [d, Math.round(x / k), Math.round(y / k)]; } return best; });
+}
+function gap(a, b) { var x = Math.max(a[0] - b[2], b[0] - a[2]), y = Math.max(a[1] - b[3], b[1] - a[3]); return x > 0 && y > 0 ? Math.hypot(x, y) : Math.max(x, y); }
+function cuts(p, q, r) { for (var i = 0; i <= 60; i++) { var x = p[0] + (q[0] - p[0]) * i / 60, y = p[1] + (q[1] - p[1]) * i / 60; if (x > r[0] && x < r[2] && y > r[1] && y < r[3]) return true; } return false; }
+var J = function (x) { return Math.round(x * 10) / 10; };
+(async function () {
+  var pw; try { pw = require('playwright'); } catch (e) { console.log('SKIP: playwright is not installed'); process.exit(1); } var b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), low = [99, ''], ONLY = process.argv[process.argv.indexOf('-w') + 1];
+  async function look(p) {
+    var S = await p.evaluate(shapes); await p.evaluate(bare, true); var png = (await p.screenshot()).toString('base64'); var px = await p.evaluate(pixels, { png: png, box: S.box.map(function (q) { return q.r; }), k: 2, ground: await p.evaluate(ground, png) }); await p.evaluate(bare, false);
+    return S.box.map(function (q, i) {
+      var d = px[i][0], n = 'drawing at ' + px[i].slice(1); S.text.concat(S.box).forEach(function (t) { if (t.id === q.id) return; var g = gap(q.r, t.r); if (g < d) { d = g; n = t.n; } });
+      S.line.forEach(function (l) { for (var j = 1; l.id !== q.id && j < l.a.length; j++) if (cuts(l.a[j - 1], l.a[j], q.r)) { d = -1; n = 'line of ' + l.id; } }); var own = S.line.filter(function (l) { return l.id === q.id; })[0], s = own && own.a[0], at = s && Math.max(q.r[0] - s[0], s[0] - q.r[2], q.r[1] - s[1], s[1] - q.r[3]);
+      return { id: q.id, n: q.n, d: d, by: n, full: q.full, foot: !own || Math.abs(at) < 1.5, w: q.r };
+    });
+  }
+  function ground(png) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var g = c.getContext('2d'); g.drawImage(im, 0, 0); var D = g.getImageData(0, 0, im.width, Math.round(im.height * 0.7)).data, H = {}, best = 0, col; for (var i = 0; i < D.length; i += 44) { if ((i / 4) % im.width > im.width * 0.55) continue; var k = D[i] + ',' + D[i + 1] + ',' + D[i + 2]; H[k] = (H[k] || 0) + 1; if (H[k] > best) { best = H[k]; col = k; } } ok(col.split(',').map(Number)); }; im.src = 'data:image/png;base64,' + png; }); }
+  for (var w of [[1863, 998], [1366, 768], [2560, 1300]]) {
+    if (process.argv.indexOf('-w') > 0 && +ONLY !== w[0]) continue;
+    var c = await b.newContext({ viewport: { width: w[0], height: w[1] }, deviceScaleFactor: 2 }), p = await c.newPage(), nm = w.join('x'); await p.goto(URL); await p.waitForTimeout(1500);
+    await p.evaluate(async function () { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s._broadcast(s._assembleWithInstructor()); }); await p.waitForTimeout(500);
+    for (var m of [0, 1]) {
+      if (m && await p.evaluate(function () { return document.querySelectorAll('.pp-read button')[1].getAttribute('aria-disabled') === 'true'; })) continue;
+      await p.evaluate(function (i) { document.querySelectorAll('.pp-read button')[i].click(); }, m); await p.waitForTimeout(250); var L = await look(p), k = nm + (m ? ' All' : ' Main'); L.sort(function (a, q) { return a.d - q.d; }); L.forEach(function (q) { if (q.d < low[0]) low = [q.d, k + ', ' + q.n]; if (V) console.log('      ' + J(q.d) + '  ' + q.n + '  <- ' + q.by + '  ' + q.w.map(Math.round)); });
+      ck(k + ': every box has ' + MIN + ' px free', L.length > 7 && L.every(function (q) { return q.d >= MIN - 0.05; }), L.filter(function (q) { return q.d < MIN - 0.05; }).map(function (q) { return q.n + ' ' + J(q.d) + ' ' + q.by; }).join('; ') || L.length + ' boxes, least ' + J(L[0].d) + ', ' + L[0].n);
+      ck(k + ': each line starts at its own box, and its text stands inside', L.every(function (q) { return q.foot && q.full; }), L.filter(function (q) { return !q.foot || !q.full; }).map(function (q) { return q.n; }).join(', '));
+    }
+    if (w[0] === 1863) { await p.evaluate(function () { var t = document.querySelector('[data-tag="imrr4g29a7c"]'); t.style.top = parseFloat(t.style.top) - 14 + 'px'; }); var I = (await look(p)).filter(function (q) { return q.id === 'imrr4g29a7c'; })[0]; ck('INJECTED: the Cold leg box pushed up onto its pipe is found', !!I && I.d < MIN, J(I.d)); }
+    await c.close();
+  }
+  await b.close(); console.log('least gap ' + J(low[0]) + ' px, ' + low[1]); console.log('RESULT: ' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
+})().catch(function (e) { console.log('FAIL  ' + e.stack); process.exit(1); });

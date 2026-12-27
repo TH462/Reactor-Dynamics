@@ -73,40 +73,43 @@
     Object.keys(rows).forEach(function (i) { var o = rows[i]; sty(o.e, 'visibility', yes(o, i) ? '' : 'hidden'); o.e.classList.toggle('cc-guide', !!G[i]); });
   }
   function choice(h) {
-    var e = h.stage.appendChild(mk('div', 'pp-read pp-top' + (h.small ? ' pp-tight' : ''))), lab; e.style.left = h.x + 'px'; e.style.top = h.y + 'px'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Readings on the diagram'); lab = e.appendChild(mk('span', '', 'Readings'));
+    var e = h.stage.appendChild(mk('div', 'pp-read pp-top' + ' pp-tight')), lab; e.style.left = h.x + 'px'; e.style.top = h.y + 'px'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Readings on the diagram'); lab = e.appendChild(mk('span', '', 'Readings'));
     [['Main', false], ['All', true]].forEach(function (a) { var b = e.appendChild(mk('button', '', a[0])), set = function () { b.setAttribute('aria-pressed', every === a[1] && !(h.small && every) || h.small && !a[1] ? 'true' : 'false'); }; b.type = 'button'; set();
       if (h.small && a[1]) { b.setAttribute('aria-disabled', 'true'); b.title = 'All readings need a larger window'; } else b.title = a[1] ? 'Show every reading on the diagram' : 'Show the main readings; another one appears when it leaves its limits or a step names it';
       b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small && a[1]) { put(lab, 'All needs a larger window'); setTimeout(function () { put(lab, 'Readings'); }, 4000); return; } if (h.small) return; every = a[1]; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} [].forEach.call(e.querySelectorAll('button'), function (q) { q.setAttribute('aria-pressed', (q === b) + ''); }); h.tick(); }); });
   }
-  var LEFT = 92, LISTS = [
-    [436, 402, '', 'reactor', [['Startup rate', 'imro6qsncb9'], ['Source range', 'imro6qutiht'], ['Interm. range', 'imro6rctcgm'], ['Margin to trip', 'bdDtMargin'], ['Shutdown rods', 'imrpnzfsfcx'], ['Coolant target', '=tref'], ['Cooldown rate', 'bdRhrCooldownRate'], ['Accumulator', 'imrppztrng1']], 'pp-two'],
-    [713, 590.5, '', 'reactor', [['ΔT hot − cold', 'imro6qpci2d']]],
-    [714, 213, '', 'containment', [['Building spray', '=cspray']]],
-    [537, 386, '', 'containment', [['Air', '=temp'], ['Fans', '=fans']]],
-    [861, 278, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-two'],
-    [1075, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'],
-    [1005, 385, '', 'secondary', [['Dump holds', 'imrppq5r7kw']], 'pp-two'],
-    [1215, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
-    [749, 675, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two']
+  var LISTS = [
+    [541, 376, '', 'reactor', [['Startup rate', 'imro6qsncb9']]], [541, 391, '', 'reactor', [['Source', 'imro6qutiht']]], [630, 391, '', 'reactor', [['Interm.', 'imro6rctcgm']]],
+    [757, 590.5, '', 'reactor', [['ΔT hot − cold', 'imro6qpci2d']]],
+    [641, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two'],   // in the head of the Reactor power gauge
+    [736, 213, '', 'containment', [['Building spray', '=cspray']]],
+    [541, 361, '', 'containment', [['Air', '=temp']]], [630, 361, '', 'containment', [['Fans', '=fans']]],
+    [905, 278, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-two'],
+    [1133, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'],
+    [1070, 394, '', 'secondary', [['Dump holds', 'imrppq5r7kw']], 'pp-two'],
+    [1293, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
+    [753, 688, '', 'inventory', [['Valve', '=imrppxt2aqd'], ['State', 'imrppztrng1']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 };   // injection and auxiliary feed: any flow is out of the ordinary
   /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before
    * in ui/board_ctl.css draws it. A box keeps the widest figure it has held, so that it does not breathe with the digits */
-  var MOVE = { imrr4g29a7c: [2, 8], imsgteavgid: [5, 1], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3] }, PX = 5, PY = 3;
+  var MOVE = { big: { imrr4g29a7c: [8, 5], imsgteavgid: [-24, 3.8], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3], imrpk4pjcpd: [2, -5], ims3wm0d0bu: [6, 2] }, small: { imrr4g29a7c: [12, 1], imrr4fnxhlc: [-3, 0], imrsgkz4lq0: [-9, 7], imrppeh5hkb: [-3, -8], ims2jva1ff5: [0, 6], ims3wm0d0bu: [4, 5], imrpk4pjcpd: [-6, -44], imsgteavgid: [-12, 10] } }, PX = 5, PY = 3,
+    WIDE = { imrr4fnxhlc: '610', imrr4g29a7c: '610', imsgteavgid: '110', imrpk4pjcpd: '627', ims3wm0d0bu: '1000', imrsgkz4lq0: '1000', imrppeh5hkb: '100', ims2jva1ff5: '2500' };   // the longest value each can show: its box has that width from the start
+  function widest(t, i) { var n = t.e.querySelector('.cc-n'), was = n.textContent, w; if (!t.e.offsetWidth) return; if (was.length < WIDE[i].length) n.textContent = WIDE[i]; w = t.e.offsetWidth; n.textContent = was; t.wide = true; t.e.style.minWidth = w + 'px'; }
   function ends(el) {
     Object.keys(el.tags).forEach(function (i) {
-      var t = el.tags[i], e = t.e, w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var x0 = e.offsetLeft - PX, y0 = e.offsetTop - PY, x1 = x0 + w + 2 * PX, y1 = y0 + e.offsetHeight + 2 * PY, L = t.l.querySelector('polyline');
+      var t = el.tags[i], e = t.e; if (WIDE[i] && !t.wide) widest(t, i); var w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var x0 = e.offsetLeft - PX, y0 = e.offsetTop - PY, x1 = x0 + w + 2 * PX, y1 = y0 + e.offsetHeight + 2 * PY, L = t.l.querySelector('polyline');
       var P = t.pts || (t.pts = L.getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); })), n = P.length - 1, z = P[n], a = P[n - 1], q = [Math.max(x0, Math.min(x1, z[0])), Math.max(y0, Math.min(y1, z[1]))];
       if (P.length > 2 && !(z[0] >= x0 && z[0] <= x1 || z[1] >= y0 && z[1] <= y1)) { var b = [Math.max(x0, Math.min(x1, a[0])), Math.max(y0, Math.min(y1, a[1]))]; L.setAttribute('points', [b, a, z].map(function (k) { return k.join(','); }).join(' ')); } else L.setAttribute('points', q.join(',') + ' ' + z.join(','));
     });
   }
   var SECOND = ['ims3w1cb6jc', 'imrmstovyli', 'bdCtmtPress', 'bdTurbRpm', 'ims3xp168iy', 'imsgti0gnpf', 'imsgti1p0rm', 'imsgt6qmdgx', 'ims5gprvl7n'];   // injection, auxiliary feed, containment, turbine speed, vacuum, letdown, charging, spray, heaters
   function extra(h) {
-    var R = {}; retag = h.tick; choice(h); if (h.small) return R;
+    var R = {}, M = MOVE[h.small ? 'small' : 'big']; retag = h.tick; choice(h);
     /* TWO RANKS, fixed (owner, 2026-12-26: "On the diagram we could have primary and secondary indications. The secondary ones are hidden with the switch. These could be physically smaller and less prominent than primary.") */
-    SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; }); Object.keys(MOVE).forEach(function (i) { var t = h.tags[i]; if (t) { t.e.style.left = parseFloat(t.e.style.left) + MOVE[i][0] + 'px'; t.e.style.top = parseFloat(t.e.style.top) + MOVE[i][1] + 'px'; } });
+    SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; }); Object.keys(M).forEach(function (i) { var t = h.tags[i], k = t && t.e.style.right ? 'right' : 'left'; if (t) { t.e.style[k] = parseFloat(t.e.style[k]) + (k === 'right' ? -1 : 1) * M[i][0] + 'px'; t.e.style.top = parseFloat(t.e.style.top) + M[i][1] + 'px'; } }); if (h.small) return R;
     Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });
-    LISTS.forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = L[1] + 'px'; if (L[5]) e.classList.add(L[5]);
+    LISTS.forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = (L[1] === 'gauge' ? h.top + 5 : L[1]) + 'px'; if (L[5]) e.classList.add(L[5]);
       L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); d.setAttribute('data-li', r[1]); R[r[1]] = { e: d, tab: L[3] }; }); e.addEventListener('click', function () { h.show(L[3]); }); }); return R;
   }
 
@@ -177,7 +180,7 @@
   /* one colour for one reading: ΔREF has its colour from its own gauge, and every copy of it, on the diagram and in the panel, from there */
   function hue() { var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
   function tick(s, c) {
-    again = function () { tick(s, c); more(c.el); }; if (!c.small) ends(c.el); want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
+    again = function () { tick(s, c); more(c.el); }; ends(c.el); want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
     gauges.forEach(function (q) { q.g.update(props(s, c)); });
     var dh = hue(); if (dh) c.el.copies.forEach(function (q) { if (q.id === 'bdTrefDev') sty(q.e, 'color', dh); });
     aims.forEach(function (q) {
@@ -192,5 +195,5 @@
     var e = el.more; if (!e) { e = el.more = el.panel.appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
     var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.bd-box-title, .pp-text'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
   }
-  RD.BoardCtl = { size: size, dev: dev, emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, LEFT: LEFT, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
+  RD.BoardCtl = { size: size, dev: dev, emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
 })();

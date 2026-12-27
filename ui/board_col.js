@@ -7,31 +7,33 @@
   var RD = window.RD = window.RD || {}; if (RD.BoardChoice && RD.BoardChoice.classic || !RD.BoardCtl) return;
   var OLD = /[?&]ctl=old\b/.test(location.search || ''), W = 195, KEY = 'RD_CTL_TAB';
   function T(x, y, t) { return { x: x, y: y, t: t }; }
+  function C(y, t, id) { return { y: y, t: t, copy: id }; }   // a word and a reading at the right end
   /* name: [height, title, loop (P primary, S steam, C cooling water), [[tile, x, y, width, height] | text], half as wide] . x of a figure is its right end */
   var K3 = function (a, b, c, y) { return [[a, 10, y, 55, 25], [b, 70, y, 55, 25], [c, 130, y, 55, 25]]; };
   var TIGHT = {
-    rod: [180, 'ROD CONTROL', 'P', [['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 152, 55, 22], ['imrpk8grvcz', 70, 152, 55, 22], ['imrpk8kjsjs', 130, 152, 55, 22]]],
+    rod: [180, 'ROD CONTROL', 'P', [C(4, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 152, 55, 22], ['imrpk8grvcz', 70, 152, 55, 22], ['imrpk8kjsjs', 130, 152, 55, 22]]],
     load: [61, 'TURBINE-GENERATOR', 'S', [T(10, 32, 'LOAD'), ['imro8rmka2y', 48, 25, 78, 30], ['imro8lddxi', 132, 27, 53, 25]]],
     boron: [61, 'BORON', 'P', [['ims2jva1ff5', 119, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 26, 55, 28], ['imrpq29jo7t', 75, 25, 110, 30]]],
     shut: [59, 'SHUTDOWN', 'P', [['imrpnzfsfcx', 185, 2], ['imrpnyaxsb3', 10, 25, 85, 28], ['imrpnyf37ju', 100, 25, 85, 28]]],
-    om: [45, '', 'P', [['bdOneOverM', 6, 6, 83, 33]], 1], blocks: [45, '', 'P', [['imrsk4xz2dm', 6, 6, 83, 33]], 1], mg: [45, '', 'P', [['bdRodMg', 6, 4, 83, 37]], 1],
-    rcp: [45, '', 'P', [T(8, 3, 'RCP'), ['imrsjy59pnu', 6, 18, 39, 22], ['imrsjy1m9g', 50, 18, 39, 22]], 1],
+    om: [42, '', 'P', [['bdOneOverM', 6, 5, 83, 32]], 1], blocks: [42, '', 'P', [['imrsk4xz2dm', 6, 5, 83, 32]], 1], mg: [42, '', 'P', [['bdRodMg', 6, 4, 83, 34]], 1],
+    rcp: [42, '', 'P', [T(8, 2, 'RCP'), ['imrsjy59pnu', 6, 17, 39, 22], ['imrsjy1m9g', 50, 17, 39, 22]], 1],
     turbine: [89, 'TURBINE', 'S', [T(10, 32, 'RATE'), ['bdLoadRate', 62, 25, 123, 30], ['imro8ktzs3u', 10, 59, 85, 25], ['imro8len0oi', 100, 59, 85, 25]]],
-    pzr: [178, 'PRESSURIZER (PZR)', 'P', [T(10, 32, 'SPRAY'), ['imro929i738', 105, 25, 80, 26]].concat(K3('imro8zestdm', 'imro900yzeq', 'imro901sddd', 54), [T(10, 90, 'HEATER'), ['imro96mj15p', 105, 83, 80, 26]], K3('imro969lnex', 'imro96ei9hd', 'imro96h8lip', 112), [T(10, 144, 'SET PZR'), T(10, 159, 'PRESSURE'), ['imrsg8b7b9o', 85, 143, 100, 30]])],
+    pzr: [171, 'PRESSURIZER (PZR)', 'P', [T(10, 30, 'SPRAY'), ['imro929i738', 105, 23, 80, 26]].concat(K3('imro8zestdm', 'imro900yzeq', 'imro901sddd', 52), [T(10, 86, 'HEATER'), ['imro96mj15p', 105, 79, 80, 26]], K3('imro969lnex', 'imro96ei9hd', 'imro96h8lip', 108), [T(10, 138, 'SET PZR'), T(10, 153, 'PRESSURE'), ['imrsg8b7b9o', 85, 137, 100, 30]])],
     feed: [89, 'SG FEED', 'S', [['ims89lnqmip', 185, 4]].concat(K3('imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 25), [['bdMfwRestore', 10, 55, 66, 28], ['imro8xhy2me', 82, 54, 103, 30]])],
     dump: [89, 'STEAM DUMP', 'S', [['imrppq5r7kw', 185, 4]].concat(K3('imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj', 25), [T(10, 54, 'DUMP'), T(10, 69, 'SETPOINT'), ['ims31tq7mgc', 82, 54, 103, 30]])],
     afw: [56, 'AUX FEED WATER', 'S', [['imrmssoa137', 10, 25, 55, 25], ['imrmssr9ihq', 70, 25, 55, 25], ['ims3xw3vue6', 185, 29]]],
     adv: [65, 'ATMOS DUMP', 'S', [['bdAdvSp', 101, 3, 84, 28]].concat(K3('bdAdvAuto', 'bdAdvMan', 'bdAdvClose', 35))],
     cond: [61, 'CONDENSER COOLING', 'C', [T(10, 32, 'WATER TEMP'), ['ims3v42jghn', 105, 25, 80, 30]]],
-    ltd: [35, '', 'P', [T(10, 10, 'LETDOWN'), ['imrmtimyxef', 82, 5, 49, 25], ['imrmtin8wm3', 136, 5, 49, 25]]],
-    accum: [35, '', 'P', [T(10, 10, 'ACCUMULATORS'), ['bdVlvAccum', 130, 5, 55, 25]]],
-    rhr: [64, 'RHR', 'P', [T(42, 10, 'HX SPLIT'), ['ims3xu86zm5', 112, 4, 73, 26], ['ims3wg27iif', 10, 34, 85, 25], ['ims3xfeye1q', 100, 34, 85, 25]]],
+    ltd: [37, '', 'P', [T(10, 4, 'LETDOWN'), ['bdLetdownStatus', 78, 18], ['imrmtimyxef', 82, 6, 49, 25], ['imrmtin8wm3', 136, 6, 49, 25]]],
+    accum: [33, '', 'P', [T(10, 9, 'ACCUMULATORS'), ['bdVlvAccum', 130, 4, 55, 25]]],
+    rhr: [79, 'RHR', 'P', [T(42, 10, 'HX SPLIT'), ['ims3xu86zm5', 112, 4, 73, 26], T(10, 33, 'COOLDOWN'), C(33, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 50, 85, 25], ['ims3xfeye1q', 100, 50, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
     chg: [63, 'CHARGING', 'P', [['imrpq48hn3t', 105, 4, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 33))],
     valves: [66, '', 'P', [T(10, 11, 'PORV'), ['bdVlvPorv', 46, 6, 44, 25], T(97, 11, 'BLOCK'), ['bdVlvBlock', 144, 6, 44, 25], T(10, 41, 'MSIV'), ['bdVlvMsiv', 46, 36, 44, 25], T(97, 41, 'AFW'), ['bdVlvAfw', 144, 36, 44, 25]]]
   };
-  var TABS = { startup: 'Startup', power: 'At power', cooldown: 'Cooldown', emergency: 'Emergency' }, TOP = ['rod', 'load', 'boron'],
-    IN = { startup: ['om', 'blocks', 'shut', 'turbine', 'feed', 'dump', 'afw', 'ltd'], power: ['turbine', 'pzr', 'feed', 'cond', 'ltd'], cooldown: ['rcp', 'blocks', 'shut', 'pzr', 'dump', 'rhr', 'accum'], emergency: ['rcp', 'mg', 'eccs', 'chg', 'afw', 'valves', 'adv', 'dump'] };
+  var TABS = { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, TOP = ['rod', 'load', 'boron'],
+    /* The order of the boxes: no key that stops something or lets water out (ECCS STOP, RCP OFF, PORV OPEN) lies where another tab has a harmless one that is pressed often, and a box of two tabs stands high in both */
+    IN = { startup: ['turbine', 'blocks', 'om', 'afw', 'ltd', 'shut', 'feed', 'dump'], power: ['turbine', 'ltd', 'feed', 'cond', 'pzr'], cooldown: ['rcp', 'blocks', 'rhr', 'eccs', 'accum', 'pzr', 'dump'], emergency: ['rcp', 'mg', 'afw', 'eccs', 'chg', 'valves', 'adv', 'dump'] };
   /* the old boxes: [the rectangle on the old board, what is left out, what is added] */
   var OUT = { feed: 'ims3wlt33dv ims3wv8ph9p ims3wm0d0bu imrsgkz4lq0', load: 'imrppilyy52 imrppim9gdg imrppeh5hkb imrppej8ulo' };
   var WAS = { rod: [330, 190, 195, 235, 'imrpk3wvydp|imrpny66npx'], load: [1455, 190, 195, 170], boron: [330, 430, 195, 115], pzr: [330, 550, 195, 235], feed: [1455, 505, 195, 140], dump: [1455, 365, 195, 135], afw: [1455, 650, 195, 60], cond: [1455, 715, 195, 70], rhr: [1060, 605, 90, 175], ltd: [1345, 605, 90, 117], eccs: [1155, 605, 90, 117], chg: [1250, 605, 90, 117] };
@@ -49,7 +51,7 @@
   function build(h) {
     boxes = {}; of = {};
     Object.keys(TIGHT).forEach(function (n) {
-      var d = TIGHT[n], w = OLD && WAS[n], b; if (!w) { b = frame(n, d[0], d[1], d[2], d[4]); d[3].forEach(function (q) { if (typeof q === 'string') b.appendChild(h.dev(+q.slice(3))); else if (q.t) text(b, q); else if (!of[q[0]]) lay(b, q, h); }); return; }
+      var d = TIGHT[n], w = OLD && WAS[n], b; if (!w) { b = frame(n, d[0], d[1], d[2], d[4]); d[3].forEach(function (q) { if (typeof q === 'string') b.appendChild(h.dev(+q.slice(3))); else if (q.copy) { var c = b.appendChild(mk('div', 'pp-text pp-side', q.t + ' ')); c.style.top = q.y + 'px'; c.appendChild(h.copy(q.copy)); } else if (q.t) text(b, q); else if (!of[q[0]]) lay(b, q, h); }); return; }
       b = mk('div', 'pp-box' + (w[2] < 100 ? ' pp-half' : '')); b.style.height = w[3] + 'px'; b.setAttribute('data-box', n); boxes[n] = b; var out = (OUT[n] || '').split(' ');
       h.items.forEach(function (i) { var x = i.left - w[0], y = i.top - w[1]; if (i.kind === 'component' || out.indexOf(i.id) >= 0 || x < -1 || y < -1 || x > w[2] || y >= w[3] - 4) return; var t = h.tile(i.id); if (!t) return; var l = parseFloat(t.style.left) - w[0], p = parseFloat(t.style.top) - w[1]; lay(b, [i.id, l, p], h); if (/box/.test(i.kind)) t.classList.remove('cc-tile'); });
       if (n === 'rod') { b.appendChild(h.dev(236)); b.style.height = '262px'; } if (out[0]) b.style.height = (w[3] - 40) + 'px'; if (out[0]) { var f = b.querySelector('.bd-card'); if (f) f.style.height = '100%'; }
@@ -62,9 +64,12 @@
   function plain(o) { Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') { if (v.indexOf(' tab') > 0) o[k] = v.replace(R1, function (a, b, c) { return b + c.toUpperCase(); }).replace(R2, ''); } else if (v && typeof v === 'object') plain(v); }); }
   RD.BoardCol = {
     words: function () { if (!said && RD.MANUAL_PROCEDURES) { said = true; plain(RD.MANUAL_PROCEDURES.pwr2 || {}); if (RD.INSTRUCTOR_RULES) plain(RD.INSTRUCTOR_RULES); } },
-    OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: { s: 'startup', p: 'power', c: 'cooldown', e: 'emergency' }, build: build, boxes: function () { return boxes; }, W: W,
+    OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: { s: 'startup', p: 'power', h: 'cooldown', e: 'emergency' }, build: build, boxes: function () { return boxes; }, W: W,
     parts: function () { var P = {}; Object.keys(IN).forEach(function (t) { P[t] = { parts: IN[t].filter(function (b) { return STATE[b]; }).map(function (b) { return [STATE[b][0], STATE[b][1].split(' '), []]; }) }; }); return P; },
-    home: function (id, page) { return of[id] ? tabOf(of[id], page) : null; },
+    home: function (id, page) { return of[id] ? tabOf(of[id], page) : null; }, boxOf: function (id) { return of[id]; }, machine: function (k, m) { return MACH[m] || SYS[k]; },
+    /* WHICH TAB LIGHTS when a control is out of its normal state: one, never all that hold it, because a light says "go there" and two lights say nothing. The open tab if the control stands in it; after a trip Emergency; else the first that
+     * holds it. A control over the tabs lights none: it is in sight. The box itself is framed in the same colour, so that the eye ends at the control (owner's question of 2026-12-26 on yellow tabs) */
+    tone: function (T) { Object.keys(boxes).forEach(function (n) { ['y', 'r'].forEach(function (c) { boxes[n].classList.toggle('pp-is-' + c, T[n] === c); }); }); },
     /* a machine or system of the drawing -> its box and the tab to open */
     where: function (k, m, page) { if (TABS[k] && !m) return { tab: k, box: null }; var b = MACH[m] || SYS[k]; if (!b) return null; var t = tabOf(b, page); return { tab: t === 'top' ? page : t, box: b }; },
     tripped: function (y) { trip = y; },
