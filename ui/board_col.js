@@ -33,7 +33,7 @@
   };
   var TABS = { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, TOP = ['rod', 'load', 'boron'],
     /* The order of the boxes: no key that stops something or lets water out (ECCS STOP, RCP OFF, PORV OPEN) lies where another tab has a harmless one that is pressed often, and a box of two tabs stands high in both */
-    IN = { startup: ['turbine', 'blocks', 'om', 'afw', 'ltd', 'shut', 'feed', 'dump'], power: ['turbine', 'ltd', 'feed', 'cond', 'pzr'], cooldown: ['rcp', 'blocks', 'rhr', 'eccs', 'accum', 'pzr', 'dump'], emergency: ['rcp', 'mg', 'afw', 'eccs', 'chg', 'valves', 'adv', 'dump'] };
+    IN = { startup: ['turbine', 'om', 'blocks', 'afw', 'ltd', 'shut', 'feed', 'dump'], power: ['turbine', 'ltd', 'feed', 'cond', 'pzr'], cooldown: ['rcp', 'blocks', 'accum', 'eccs', 'pzr', 'rhr', 'dump'], emergency: ['rcp', 'mg', 'afw', 'eccs', 'chg', 'valves', 'adv', 'dump'] };
   /* the old boxes: [the rectangle on the old board, what is left out, what is added] */
   var OUT = { feed: 'ims3wlt33dv ims3wv8ph9p ims3wm0d0bu imrsgkz4lq0', load: 'imrppilyy52 imrppim9gdg imrppeh5hkb imrppej8ulo' };
   var WAS = { rod: [330, 190, 195, 235, 'imrpk3wvydp|imrpny66npx'], load: [1455, 190, 195, 170], boron: [330, 430, 195, 115], pzr: [330, 550, 195, 235], feed: [1455, 505, 195, 140], dump: [1455, 365, 195, 135], afw: [1455, 650, 195, 60], cond: [1455, 715, 195, 70], rhr: [1060, 605, 90, 175], ltd: [1345, 605, 90, 117], eccs: [1155, 605, 90, 117], chg: [1250, 605, 90, 117] };
@@ -59,11 +59,9 @@
     Object.keys(boxes).forEach(function (n) { h.host.appendChild(boxes[n]); }); return boxes;
   }
   function tabOf(b, page) { if (TOP.indexOf(b) >= 0) return 'top'; var L = Object.keys(IN).filter(function (t) { return IN[t].indexOf(b) >= 0; }); return L.indexOf(page) >= 0 ? page : trip && L.indexOf('emergency') >= 0 ? 'emergency' : L[0]; }
-  /* the walkthroughs name the tabs by plant part; a control that is always there or lights its tab needs no name of a tab (PROVISIONAL, until the texts are rewritten for these tabs) */
-  var said = false, TB = '(?:Reactor|Primary pressure|Primary inventory|Containment|Secondary|Turbine|Emergency) tab', R1 = new RegExp('(^|[.] )' + TB + ': (\\w)', 'g'), R2 = new RegExp(' on the ' + TB, 'g');
-  function plain(o) { Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') { if (v.indexOf(' tab') > 0) o[k] = v.replace(R1, function (a, b, c) { return b + c.toUpperCase(); }).replace(R2, ''); } else if (v && typeof v === 'object') plain(v); }); }
+  var said = false;   // the texts of the walkthroughs and of the Instructor name this column's tabs: ui/board_tab_words.js
   RD.BoardCol = {
-    words: function () { if (!said && RD.MANUAL_PROCEDURES) { said = true; plain(RD.MANUAL_PROCEDURES.pwr2 || {}); if (RD.INSTRUCTOR_RULES) plain(RD.INSTRUCTOR_RULES); } },
+words: function () { var W = RD.BoardTabWords; if (said || !W || !RD.MANUAL_PROCEDURES) return; said = true; W.all(RD.MANUAL_PROCEDURES.pwr2 || {}); if (RD.INSTRUCTOR_RULES) W.all(RD.INSTRUCTOR_RULES); },
     OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: { s: 'startup', p: 'power', h: 'cooldown', e: 'emergency' }, build: build, boxes: function () { return boxes; }, W: W,
     parts: function () { var P = {}; Object.keys(IN).forEach(function (t) { P[t] = { parts: IN[t].filter(function (b) { return STATE[b]; }).map(function (b) { return [STATE[b][0], STATE[b][1].split(' '), []]; }) }; }); return P; },
     home: function (id, page) { return of[id] ? tabOf(of[id], page) : null; }, boxOf: function (id) { return of[id]; }, machine: function (k, m) { return MACH[m] || SYS[k]; },

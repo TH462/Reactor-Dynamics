@@ -109,3 +109,5 @@
 .pp-col .pp-side { right: 8px; font-size: 11px; letter-spacing: 0; } .pp-col .pp-side .cc-copy, .pp-col .pp-side .cc-n { font: 700 12px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; color: #dfe7ec; } .pp-col .pp-side .cc-u { font-size: 11px; font-weight: 400; font-style: normal; margin-left: 3px; }
 .pp-col .cc-tab { flex: 1 0 auto; } .pp-col .cc-tab:is([data-tab="startup"], [data-tab="power"]) { flex-basis: 50%; }
 .pp-box.pp-is-y::after, .pp-box.pp-is-r::after { content: ""; position: absolute; inset: 0; border: 2px solid #ffd166; border-radius: 8px; pointer-events: none; } .pp-box.pp-is-r::after { border-color: #ff6a4d; }   /* the control the yellow or red tab leads to */
+/* TEST ONLY, ?font=sans : the column in the diagram's sans serif, figures of equal width (owner, 2026-12-26, on fonts). Sizes, colours and words as they are */
+.pp-col.pp-sans, .pp-col.pp-sans *, .pp-col.pp-sans .pp-dev .pp-fig { font-family: var(--cc-font, "Inter", system-ui, sans-serif) !important; font-variant-numeric: tabular-nums; letter-spacing: 0 !important; }

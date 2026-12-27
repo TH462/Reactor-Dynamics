@@ -79,21 +79,21 @@
       b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small && a[1]) { put(lab, 'All needs a larger window'); setTimeout(function () { put(lab, 'Readings'); }, 4000); return; } if (h.small) return; every = a[1]; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} [].forEach.call(e.querySelectorAll('button'), function (q) { q.setAttribute('aria-pressed', (q === b) + ''); }); h.tick(); }); });
   }
   var LISTS = [
-    [541, 376, '', 'reactor', [['Startup rate', 'imro6qsncb9']]], [541, 391, '', 'reactor', [['Source', 'imro6qutiht']]], [630, 391, '', 'reactor', [['Interm.', 'imro6rctcgm']]],
+    [541, 376, '', 'reactor', [['Startup rate', 'imro6qsncb9']]], [541, 391, '', 'reactor', [['Source', 'imro6qutiht']]], [625, 391, '', 'reactor', [['Interm.', 'imro6rctcgm']]],
     [757, 590.5, '', 'reactor', [['ΔT hot − cold', 'imro6qpci2d']]],
     [641, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two'],   // in the head of the Reactor power gauge
     [736, 213, '', 'containment', [['Building spray', '=cspray']]],
     [541, 361, '', 'containment', [['Air', '=temp']]], [630, 361, '', 'containment', [['Fans', '=fans']]],
     [905, 278, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-two'],
     [1133, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'],
-    [1070, 394, '', 'secondary', [['Dump holds', 'imrppq5r7kw']], 'pp-two'],
+    [1072, 394, '', 'secondary', [['Dump holds', 'imrppq5r7kw']], 'pp-two'],
     [1293, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
-    [753, 688, '', 'inventory', [['Valve', '=imrppxt2aqd'], ['State', 'imrppztrng1']]]
+    [753, 690, '', 'inventory', [['Valve', '=imrppxt2aqd']]], [914, 749, '', 'inventory', [['', 'imrppztrng1']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 };   // injection and auxiliary feed: any flow is out of the ordinary
   /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before
    * in ui/board_ctl.css draws it. A box keeps the widest figure it has held, so that it does not breathe with the digits */
-  var MOVE = { big: { imrr4g29a7c: [8, 5], imsgteavgid: [-23.5, 4.8], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3], imrpk4pjcpd: [2, -5], ims3wm0d0bu: [6, 2] }, small: { imrr4g29a7c: [12, 1], imrr4fnxhlc: [-3, 0], imrsgkz4lq0: [-9, 7], imrppeh5hkb: [-3, -8], ims2jva1ff5: [0, 6], ims3wm0d0bu: [4, 5], imrpk4pjcpd: [-6, -44], imsgteavgid: [-12, 10] } }, PX = 5, PY = 3,
+  var MOVE = { big: { imrr4g29a7c: [8, 5], imsgteavgid: [-24.4, 4.9], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3], imrpk4pjcpd: [2, -5], ims3wm0d0bu: [6, 2] }, small: { imrr4g29a7c: [12, 1], imrr4fnxhlc: [-3, 0], imrsgkz4lq0: [-9, 7], imrppeh5hkb: [-3, -8], ims2jva1ff5: [0, 6], ims3wm0d0bu: [4, 5], imrpk4pjcpd: [-6, -44], imsgteavgid: [-12, 10] } }, PX = 5, PY = 3,
     WIDE = { imrr4fnxhlc: '610', imrr4g29a7c: '610', imsgteavgid: '110', imrpk4pjcpd: '627', ims3wm0d0bu: '1000', imrsgkz4lq0: '1000', imrppeh5hkb: '100', ims2jva1ff5: '2500' };   // the longest value each can show: its box has that width from the start
   function widest(t, i) { var n = t.e.querySelector('.cc-n'), was = n.textContent, w; if (!t.e.offsetWidth) return; if (was.length < WIDE[i].length) n.textContent = WIDE[i]; w = t.e.offsetWidth; n.textContent = was; t.wide = true; t.e.style.minWidth = w + 'px'; }
   function ends(el) {
@@ -157,7 +157,7 @@
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
     var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; RD.PanelGoals = {}; app.classList.toggle('pp-on', on); if (!on) return null; RD.BoardCol.words();
-    col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
+    col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (/[?&]font=sans\b/.test(location.search)) col.classList.add('pp-sans'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
   function size() { var p = col && col.querySelector('.cc-panel'); if (p) RD.BoardCol.scale(col, p); }
