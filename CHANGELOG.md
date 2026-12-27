@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — what the first Linux run of 1.12.0-rc4 showed (2026-12-27)
+
+- **Three Mile Island: the last five steps read ~10 h 30 min and ~11 h 45 min** (were ~10 h and ~11 h). Followed at their cues they come between 10 h 8 and 10 h 58, and between 11 h 19 and 12 h 15; which one depends on the last bit of the computer's arithmetic. Manual ch7 the same.
+- New board (`?board=new`, hidden): the divider keeps a drag when the board draws it again under the hand; a slow machine lost the size.
+- The gate takes a `linux` score for ten runners whose failing lines there are all the hidden 1.13 board's, in GitHub's wide fonts.
+
 ## [1.12.0-rc4] — 2026-12-27
 
 ### Fixed — from the reviews of the merged candidate (2026-12-27)

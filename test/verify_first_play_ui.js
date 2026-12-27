@@ -75,7 +75,9 @@ async function stopNote(off) {
 /* 6 */
 function trend() { var g = RD.BoardGauges.made.ims2immsvn6; return g.state().parts; }
 (async function () {
-  var eng = process.argv[2] === 'chromium' ? 'chromium' : 'webkit', b = await require('playwright')[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }), err = [], r;
+  var eng = process.argv[2] === 'chromium' ? 'chromium' : 'webkit', PW = require('playwright'), err = [], r;
+  if (!process.argv[2] && !require('fs').existsSync(PW.webkit.executablePath())) { eng = 'chromium'; console.log('no WebKit on this machine: run in Chromium'); }   // GitHub installs Chromium alone
+  var b = await PW[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] });
   var open = async function (w, h, id) { var c = await b.newContext(w < 1000 ? { viewport: { width: w, height: h }, hasTouch: true, isMobile: true } : { viewport: { width: w, height: h } }), p = await c.newPage(); p.on('pageerror', function (e) { err.push(e.message); }); await p.goto(URL0); await p.waitForFunction('window.RD && RD.BoardCards && document.querySelector(".cc-slot")'); await p.waitForTimeout(600); await p.evaluate(boot); if (id) await p.evaluate(walk, id); return p; };
   for (var z of [[390, 664], [1366, 768], [1600, 1000]]) {
     var at = z.join('x') + ': ', ph = z[0] < 1000, p = await open(z[0], z[1]);

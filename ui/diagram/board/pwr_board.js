@@ -208,6 +208,7 @@
     var startBot = cssPx(app, '--bottomrow-h', 230);
     var x0 = e.clientX, y0 = e.clientY;
     function move(ev) {
+      if (ev.pointerId !== e.pointerId) return;
       if (axis === 'v') {
         // Dragging LEFT widens the sim column (its inner edge moves left), so the delta
         // is inverted relative to pointer motion.
@@ -227,17 +228,20 @@
       window.dispatchEvent(new Event('resize'));
     }
     function up(ev) {
+      if (ev.pointerId !== e.pointerId) return;
       el.classList.remove('bd-dragging');
       try { el.releasePointerCapture(ev.pointerId); } catch (err) {}
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
       saveManual();
       layout();
     }
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    /* ON THE WINDOW, not on the bar (2026-12-27): the new board draws its bars again while it is dragged, and on a slow machine the bar taken hold of was gone before the hand let go. MEASURED, CPU slowed 20
+     * times: the plant stopped at 924 px of 864 and the size was never stored (GitHub run 52106090196 lost it too). The board 1.12 ships keeps its bar, and was right at that speed. */
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
   }
 
   /* CLAMP ON LOAD, not just on drag (#445). A persisted split is a number written by an

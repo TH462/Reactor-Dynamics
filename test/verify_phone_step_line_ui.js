@@ -36,7 +36,8 @@ function places() {
 }
 module.exports = { start: start, view: view, measure: measure };
 if (require.main === module) (async function () {
-  var eng = process.argv.slice(2).filter(function (a) { return /^(webkit|chromium)$/.test(a); }); if (!eng.length) eng = ['chromium', 'webkit'];
+  var eng = process.argv.slice(2).filter(function (a) { return /^(webkit|chromium)$/.test(a); }); var none = !eng.length && !require('fs').existsSync(require('playwright').webkit.executablePath()); if (!eng.length) eng = none ? ['chromium'] : ['chromium', 'webkit'];
+  if (none) console.log('no WebKit on this machine: Chromium only, half the checks (GitHub installs Chromium alone)');
   for (var E of eng) {
     var b = await require('playwright')[E].launch({ headless: true, args: E === 'chromium' ? ['--mute-audio'] : [] }), err = [];
     for (var z of SIZES) {

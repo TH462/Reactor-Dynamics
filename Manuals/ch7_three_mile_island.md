@@ -74,11 +74,11 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the block valve, about 7 h 30 min.** Hydrogen fills the top of the loop, so water cannot go round. The open valve lets the gas out to containment. It also lowers the pressure, so the injection pumps can push more water in.
 
-**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
+**Close it, about 10 h 30 min.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
 
 **Press AUTO under HEATER, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 
-**Press STOP on ECCS, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP on ECCS, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 
 **Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
 
@@ -106,5 +106,5 @@ Start again and change one thing.
 - **Injection is on or off.** The crew turned the flow down. Here **STOP** ends it.
 - **One pump stop.** The list stops the only pump at 1 h 13 min, when the first two stopped in 1979.
 - **Lower pressure in the recovery.** The injection pumps here deliver nothing above 1390 psi (9.58 MPa). In 1979 they held the plant above 2000 psi (13.79 MPa) for over an hour.
-- **It ends sooner,** at about 11 hours, not 16.
+- **It ends sooner,** at about 12 hours, not 16.
 - **No hydrogen burn and no radiation readings.** The alarm for hydrogen works, but the gas never burns.

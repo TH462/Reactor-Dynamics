@@ -3466,7 +3466,9 @@ function expectedReal(r) {
     if (NEVER.indexOf(id) >= 0) bad.push(w + ', a limit');
     if (id === 'reactor_trip' && !/^manual/.test(x.trip || '')) bad.push(w + ', tripped by ' + x.trip);
     if (id === 'pzr_pressure_low' && (hot && x.pmin < 2095 || cool && x.dmin < -55)) bad.push(w + ' at ' + f(x.pmin, 0) + ' psi'); }); });
-  return n ? { ok: !bad.length, name: 'no trip, no limit and no pressure below what the step makes reads Expected', note: bad.join('; ') } : null;
+  /* On the reading climb always, met or not (like `wait_peak`): whether Pressurizer Pressure Low comes there hangs on the last bit of the processor's exp and log. MEASURED 2026-12-27: this Mac's
+   * ride meets none, GitHub's one (run 52106090196: 44 checks for 43), and the Mac's own with one-bit rounding noise put into Math.exp, log and pow one in 3 of 3. */
+  return n || (r.leg === 'pwr_raise_power' && r.route === 'reader') ? { ok: !bad.length, name: 'no trip, no limit and no pressure below what the step makes reads Expected', note: bad.join('; ') || (n ? n + ' read Expected' : 'no alarm came in this ride') } : null;
 }
 function namedAlarms(r) {
   var bad = [], n = 0, op = CAUT_LEGS[r.leg.replace(/#\d+$/, '')];
