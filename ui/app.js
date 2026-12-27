@@ -3477,6 +3477,8 @@
     look: 'Slowed to 10× because the rods are needed. Do the marked line.',
     order: 'Slowed to 10× because the standing order applies now. Do its marked line.',
   };
+  /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
+  function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'order'; }
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
     return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
@@ -3613,12 +3615,12 @@
      *   2. the walkthrough step it was raised on is no longer the active step (retireWarpNote,
      *      which keeps a hold that is still standing). */
     if (warpNote) {
-      var noteRate = (warpNote.reason === 'transient' || warpNote.reason === 'warp_locked') ? 60 : warpNote.reason === 'slow_rods' || warpNote.reason === 'look' ? 10 : 1;
+      var noteRate = (warpNote.reason === 'transient' || warpNote.reason === 'warp_locked') ? 60 : slowedByStep(warpNote.reason) ? 10 : 1;
       if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate) warpNote = null;
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
     }
     if (warpNote) {
-      cls = warpNote.reason === 'slow_rods' || warpNote.reason === 'look' ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
+      cls = slowedByStep(warpNote.reason) ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
       /* A RATE REASON IS A HALF-SECOND READING, NOT A STANDING ONE (2026-10-11 TMI-2 layman pass,
        * S-1). MEASURED on pwr_tmi2_incident step 18 (service probe, inbox/tmi_review3): 600× was
        * ACCEPTED, the first WARP steps kicked primary pressure 476 -> 508 psia, the in-loop watch
@@ -3795,7 +3797,7 @@
        * interrupting you. The 'info' case was the checklist-step drop and went with it
        * (OWNER RULING, 2026-09-17: "Release with the step snap."). */
       /* an Instructor's rule prints its own message in the tab, or its one small notice when the tab is hidden; the upright phone says it under its clock (phoneClock) */
-      if (!snap.rule && snap.reason !== 'slow_rods' && snap.reason !== 'look' && !(RD.PhoneView && RD.PhoneView.active())) showToast(speedSnapText(snap),
+      if (!snap.rule && !slowedByStep(snap.reason) && !(RD.PhoneView && RD.PhoneView.active())) showToast(speedSnapText(snap),
         snap.reason === 'warp_locked' ? 'warn' : snap.reason === 'hold' ? 'info' : 'error');   // a hold is planned (newcomer, 2026-12-24: red words at the end of heatup 8 read as an emergency)
       /* …and, ONLY for the held-at-real-time reason (#686 ruling 3), it stays written under the
        * speed buttons until the player next acts — the other reasons rely on the toast +
