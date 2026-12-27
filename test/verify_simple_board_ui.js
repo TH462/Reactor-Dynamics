@@ -453,7 +453,7 @@ function shadowRoot() {
     return out; });
   var lp6e = await g.evaluate(function () {
     var base = RD.__dev.service().assembleSnapshot();
-    return [100, 3].map(function (fl) { var s = JSON.parse(JSON.stringify(base)); s.metadata.running = false; s.true_state.primary_void_fraction = 0.6; s.true_state.cold_leg_void_fraction = 0.4; s.true_state.pump_flow_pct = fl; RD.PwrSimpleBoard.render(s);
+    return [100, 3].map(function (fl) { var s = JSON.parse(JSON.stringify(base)); s.metadata.running = false; s.true_state.primary_void_fraction = 0.6; s.true_state.cold_leg_void_fraction = 0.4; s.instruments.rcs_flow = fl; RD.PwrSimpleBoard.render(s);
       return [].map.call(document.querySelectorAll('[data-role="settled"], [data-role="sg-tubes-settled"]'), function (e) { return e.style.display === 'none' ? 0 : 1; }).join('') + ' ' + [].filter.call(document.querySelectorAll('[data-role="pump-mixture"] polyline[data-dash-cyc]'), function (e) { return e.__dress; }).length; }); });
   await g.close();
   ck('6e. the coolant pump, the generator bowl and its tubes show their steam: mixed with flow, in layers without it', /^0+ 1$/.test(lp6e[0]) && (lp6e[1].match(/1/g) || []).length >= 5, JSON.stringify(lp6e));
