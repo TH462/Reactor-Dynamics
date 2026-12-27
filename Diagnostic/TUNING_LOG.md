@@ -36,6 +36,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   Rods left alone until the cut: step 3 cut 90 to 85 MW at +24.8 °F (13.8 °C), saved; step 4 cut 100 to 95 at +15 °F (8.3 °C), saved, load back at 100; step 5 cut 100 to 85 at +16.3 °F (9.1 °C), TRIP 1.4 plant-minutes later.
   Step 5 with the hand on INSERT from +15 °F (8.3 °C): no cut, no trip. The order asks from +3 °F (1.7 °C), so it does not have to come earlier; it was silent while Continue was lit, and that was the hole.
 - TRAP: a rule that starts at the number it ends at changes places with the next line for ever (30 times in 2 plant-minutes). The line for the cut starts where INSERT starts.
+- MEASURED again on the last build, seeds 42, 7 and 1, 24 rides (boron 760). Marked line obeyed: 9 of 9 without a load cut, ΔREF at most +9.4, step 5 at most +6.3 °F (5.2, 3.5 °C).
+  Rods left alone until the cut: step 3 cuts 90 to 85 at +24.4 to +24.9 °F (13.6 to 13.8 °C), step 4 100 to 95 at +14.7 to +15 °F (8.2 to 8.3 °C), 6 of 6 saved; step 5 at +15.9 to +16.2 °F (8.8 to 9.0 °C), TRIP on seeds 42 and 7, saved at 90 MW on seed 1.
+  The order asks for INSERT 41 plant-minutes before the cut in step 3, 9 in step 4, 15 in step 5. Step 5 with the hand on INSERT from +10 or +15 °F (5.6, 8.3 °C): 6 of 6 without a cut.
+- TRAP: "the rods first" also held back OPEN under Letdown. Route `rate_10`: cold water isolates Letdown, WITHDRAW was due for 15 plant-minutes, so OPEN was asked for at 28.3 plant-minutes and Pressurizer level 79 % in place of 12.8 and 22 %. The lower boron did not arrive (869 against 862 ppm) and the rods ended at 624. `first: 'cold'`: OPEN before WITHDRAW, never before INSERT. Rods 612, level 63 % at most.
+- The Instructor's "Boron target is too high" stopped the clock over "Hold INSERT" at ΔREF +7.8 °F (4.3 °C) for a slow player who had not been asked for 860 yet (new here; silent on 90ca9144). It now waits for ΔREF below +7.0 °F (3.9 °C).
 
 ## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
 
