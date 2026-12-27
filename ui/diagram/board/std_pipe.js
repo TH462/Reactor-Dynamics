@@ -92,6 +92,11 @@
     [0.00, [0x5a, 0x64, 0x6b]],  // medium-dark grey  (cooler steam)
     [1.00, [0xd8, 0xde, 0xe2]]   // medium/light grey (hotter steam)
   ];
+  /* QUIETER ON THE BOARD OF 1.12 (owner's playtest, 2026-12-26: "The plant seems busy. Maybe we should subdue the colors slightly so that real warnings show up better?"): the water and steam colours
+   * with 18 % less colour and 5 % less light. In the table, once, not with a CSS filter over the plant: that is drawn again at every paint, slow where the browser has no graphics card.
+   * The classic board keeps its own. */
+  function quiet(c) { var m = 0.213 * c[0] + 0.715 * c[1] + 0.072 * c[2]; return c.map(function (v) { return (m + (v - m) * 0.82) * 0.95; }); }
+  if (!((window.RD || {}).BoardChoice && (window.RD || {}).BoardChoice.classic)) [WATER_RAMP, STEAM_RAMP].forEach(function (R) { R.forEach(function (p) { p[1] = quiet(p[1]); }); });
   function clamp01(t) { return t < 0 ? 0 : t > 1 ? 1 : t; }
   function hex2(n) { n = Math.max(0, Math.min(255, Math.round(n))); return (n < 16 ? '0' : '') + n.toString(16); }
   function toHex(a) { return '#' + hex2(a[0]) + hex2(a[1]) + hex2(a[2]); }

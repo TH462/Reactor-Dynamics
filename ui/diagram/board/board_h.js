@@ -81,6 +81,8 @@
     }
   }
 
+  /* The few strong colours of the drawn machines that are neither water nor a status (copper of generator and condenser, the standing blues), quieter as the water is (QUIETER in std_pipe.js). The classic board keeps its own. */
+  var TONE = (window.RD || {}).BoardChoice && window.RD.BoardChoice.classic ? {} : { '#a5692f': '#956034', '#d9a066': '#c8976a', '#c39a56': '#b3915a', '#a57f43': '#977747', '#2a6fb8': '#3269a5', '#5b93b8': '#5d8ba9', '#5aa0e6': '#6097d1', '#3d82d8': '#477cc3' };
   function h(tag, props /* , ...children */) {
     var isSvg = SVG_TAGS[tag] === 1;
     var el = isSvg ? document.createElementNS(SVG_NS, tag) : document.createElement(tag);
@@ -105,7 +107,7 @@
           continue;
         }
         if (!PRESERVE[name] && /[A-Z]/.test(name) && name.indexOf(':') < 0) name = kebab(name);
-        el.setAttribute(name, String(v));
+        el.setAttribute(name, TONE[v] || String(v));
       }
     }
     if (arguments.length > 2) appendKids(el, Array.prototype.slice.call(arguments, 2));

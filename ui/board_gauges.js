@@ -29,7 +29,7 @@
     ims2immon9z: { name: 'Pressurizer level', phone: 'Pressurizer', ins: 'pzr_level', dev: 'pzr_level_dev', ref: function (s) { return (s.control_state || {}).pzr_level_program_pct; }, dead: 1.5, word: 'TOO LOW', say: 'Normally shows how much water the reactor coolant system holds.' },
     ims2imn1nny: { name: 'Steam gen. level', phone: 'Steam gen.', ins: 'sg_level', dead: 1.5, say: 'Water here carries the reactor heat away.' }
   };
-  /* the gauges in the prototype's panel (?panel=a|b, ui/board_panel_proto.js): the same drawing, limits and colours */
+  /* the gauges in the control panel (ui/board_ctl.js): the same drawing, limits and colours */
   G.pp_dref = { name: 'ΔREF', ins: 'tavg_tref_dev', fam: 'tempd1', dead: 1, say: 'Coolant temp minus its target. The target rises with the load.' };
   G.pp_sgp = { name: 'Steam pressure', ins: 'steam_pressure', fam: 'press', dead: 8, say: 'Pressure of the steam in the steam generator.' };
   G.pp_vac = { name: 'Vacuum', ins: 'condenser_vacuum', fam: 'vac', dead: 0.2, say: 'The condenser pulls steam through the turbine.' };
@@ -274,7 +274,7 @@
       function e_() { var e = pool(bar, 0, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(y - h / 2)); put(e, 'height', h); put(e, 'fill', '#263644'); put(e, 'data-zone', 'none'); }
     }
     function f_() { return famOf(id, st.si); }
-    /* prototype: the range a walkthrough step names, in its own colour (cyan), on the bar and behind the line; p.mid: the target in the middle */
+    /* the range a walkthrough step names, in its own colour (cyan), on the bar and behind the line; p.mid: the target in the middle */
     var gl = null;
     function goal(o, view, p) {
       var q = (RD.PanelGoals || {})[id], on_ = q && X && st.v != null && !o.log; if (!on_ && p.mid == null) { if (gl) trim(gl, 0); return; } if (!gl) gl = sv('g', { 'class': 'bg-goal' }); if (gl.nextSibling !== line) svg.insertBefore(gl, line);
@@ -304,6 +304,8 @@
       if (t != null) { Lm.note(t, Z, log ? id0 : inv0); if (id === 'imrzl4b7g9m') (log ? lim : limLog).note(t, zonesOf(frame(id, s, opt.rows || rows(live()), p, si, !log)), id0); past = Lm.last(t, WIN, F, Z); }   // power has two scales: each keeps its own limits
       st = { v: x, si: si, o: o, Z: Z, log: log, f: f, past: past, lim: Lm };
       var z = held = x == null ? null : zoneAt(Z, x, held, 0.01 * (o.hi - o.lo)), c = z ? NUM[z.c] : '#8499a9';
+      /* a range the walkthrough step says to keep: green in it, yellow outside, wherever the reading stands. An alarm or a trip keeps its own colour */
+      var kq = !log && x != null && (RD.PanelGoals || {})[id], k10 = Math.pow(10, d), kx = Math.round(x * k10) / k10, kOut = !!kq && !!kq.keep && (kq.out != null ? kq.out : kx < Math.round(kq.lo * k10) / k10 || kx > Math.round(kq.hi * k10) / k10); if (kq && kq.keep && (!z || RANK[z.c] < 2)) c = kOut ? NUM.alarm : NUM.best;
 
       /* the figure and its unit: the unit gives way at once and comes back after ten seconds, so a digit that comes and goes does not throw it about */
 if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; num.setAttribute('fill', c); }
@@ -313,12 +315,12 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
       if (t != null && (rateAt == null || t - rateAt >= 2 && wall - rateWall >= 1 || t < rateAt)) { rateAt = t; rateWall = wall; var r = log ? 0 : slope(Mm.last(t, 60).map(function (q) { return { t: q.t / q.n, v: q.v / q.n }; }), t), D = g.dead / (g.fam ? FAM[g.fam].US.f(1) - FAM[g.fam].US.f(0) : 1); shownRate = Math.abs(r) >= D || shownRate && r * shownRate > 0 && Math.abs(r) >= D / 2 ? r : 0; }
       if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
       var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
-      /* prototype: while the plant is heated up or cooled down (Mode 3 to 5) the rate stands per hour, as its limit does, with a small bar and a mark at the limit (the plant's own alarm on that rate) */
-      var hr = !ph && RD.PanelProto && RD.PanelProto.v && id === 'ims2immk7ks' && I.plant_mode >= 3 && fin(I.tavg_rate), hl = null; if (hr) { (opt.rows || rows(live())).forEach(function (a) { if (a.instrument === 'tavg_rate' && fin(a.setpoint)) hl = hl == null ? Math.abs(a.setpoint) : Math.min(hl, Math.abs(a.setpoint)); }); var rh = I.tavg_rate * (si ? 1 : 1.8), r1 = Math.round(rh); rt = (r1 < 0 ? '−' : '+') + Math.abs(r1) + ' ' + f.u + '/h'; if (hl != null) { hl = hl * (si ? 1 : 1.8); if (!z || RANK[z.c] < 2) say = ''; } }
+      /* while the plant is heated up or cooled down (Mode 3 to 5) the rate stands per hour, as its limit does, with a small bar and a mark at the limit (the plant's own alarm on that rate) */
+      var hr = !ph && RD.BoardCtl && RD.BoardCtl.col() && id === 'ims2immk7ks' && I.plant_mode >= 3 && fin(I.tavg_rate), hl = null; if (hr) { (opt.rows || rows(live())).forEach(function (a) { if (a.instrument === 'tavg_rate' && fin(a.setpoint)) hl = hl == null ? Math.abs(a.setpoint) : Math.min(hl, Math.abs(a.setpoint)); }); var rh = I.tavg_rate * (si ? 1 : 1.8), r1 = Math.round(rh); rt = (r1 < 0 ? '−' : '+') + Math.abs(r1) + ' ' + f.u + '/h'; if (hl != null) { hl = hl * (si ? 1 : 1.8); if (!z || RANK[z.c] < 2) say = ''; } }
       hourBar(hr && hl != null && !say ? Math.abs(rh) : null, hl);
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.wide ? ' %' : ' % power');   // the steps of a startup name this figure
       var gq = p.sayGoal && (RD.PanelGoals || {})[id]; if (gq && x != null) say = x > gq.hi ? off(x, gq.hi, f) + ' above range' : x < gq.lo ? off(x, gq.lo, f) + ' below range' : 'in range';
-      var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : gq && say !== 'in range' ? '#4fe3ff' : '#dfe7ec', hot);
+      var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : gq && say !== 'in range' ? (gq.keep ? NUM.alarm : '#4fe3ff') : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);
 
       /* bar */

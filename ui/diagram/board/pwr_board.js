@@ -123,7 +123,10 @@
   function saveManual() {
     try { localStorage.setItem(SPLIT_KEY, JSON.stringify(manual)); } catch (e) {}
   }
-  var splitV = null, splitH = null;
+  var splitV = null, splitH = null, splitC = null;   // C: between the diagram and the control panel (ui/board_ctl.js)
+  var CTL_MIN = 320, CTL_MAX = 620;
+  function ctlCol() { var c = document.getElementById('ctlCol'); return c && c.offsetWidth ? c : null; }
+  function ctlBase() { return innerWidth >= 2200 ? 424 : innerWidth >= 1700 ? 380 : innerWidth >= 1300 ? 336 : CTL_MIN; }   // until the player drags it
 
   function cssPx(app, name, fallback) {
     var v = parseFloat(app.style.getPropertyValue(name));
@@ -137,7 +140,6 @@
   function fitColumns(app, r, b) {
     if (app.classList.contains('sim-hidden')) return;   // ⛶ — no column to give it to
     if (manual.simW != null) return;                    // operator dragged it; hands off
-    if (app.hasAttribute('data-pp-held')) return;       // prototype ?panel=: the player set the controls' column; the walkthrough keeps its width
     var kept = RD.BoardPanels && RD.BoardPanels.width();   // the card board's panels open again as they were, not at another balance of board and column
     if (kept) { app.style.setProperty('--simcol-w', kept + 'px'); return; }
     var sim = Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, cssPx(app, '--simcol-w', SIMCOL_BASE)));
@@ -154,6 +156,12 @@
       splitV.addEventListener('pointerdown', function (e) { beginDrag(e, app, 'v'); });
       splitV.addEventListener('dblclick', function () { resetSplit(app, 'v'); });
       app.appendChild(splitV);
+    }
+    if (ctlCol() && !splitC) {
+      splitC = h('div', { className: 'bd-split bd-split-v bd-split-c', title: 'Drag to resize the controls. Double-click to reset.' });
+      splitC.addEventListener('pointerdown', function (e) { beginDrag(e, app, 'c'); });
+      splitC.addEventListener('dblclick', function () { resetSplit(app, 'c'); });
+      app.appendChild(splitC);
     }
     if (!splitH) {
       splitH = h('div', { className: 'bd-split bd-split-h', title: 'Drag to resize the diagram. Double-click to reset.' });
@@ -173,11 +181,15 @@
     var va = view.getBoundingClientRect();
     var right = app.querySelector('.right-col'), plant = app.querySelector('.plant-area');
     if (right && plant) {
-      var ctl = document.getElementById('ctlCol'), vr = ctl && ctl.offsetWidth ? ctl.getBoundingClientRect().right - 2 : va.right;   // prototype ?panel=: the controls stand between
+      var ctl = ctlCol(), cr = ctl && ctl.getBoundingClientRect(), vr = cr ? cr.right : va.right;   // the control panel stands between
       splitV.style.left = (vr - ar.left) + 'px';
       splitV.style.width = Math.max(9, right.getBoundingClientRect().left - vr) + 'px';
-      splitV.style.setProperty('--grip-x', ((plant.getBoundingClientRect().right - va.right) / 2) + 'px');
+      splitV.style.setProperty('--grip-x', (cr ? 4.5 : (plant.getBoundingClientRect().right - va.right) / 2) + 'px');
       splitV.style.setProperty('--grip-y', (va.top - ar.top + va.height / 2) + 'px');
+    }
+    if (splitC && ctl) {
+      splitC.style.left = (cr.left - ar.left - 9) + 'px'; splitC.style.width = '9px';
+      splitC.style.setProperty('--grip-x', '4.5px'); splitC.style.setProperty('--grip-y', (va.top - ar.top + va.height / 2) + 'px');
     }
     var below = app.querySelector('#scannerPanel') || app.querySelector('.plant-area > .bottom-row');
     if (below) {
@@ -193,7 +205,7 @@
       var menu = document.getElementById('missionOverlay');
       if (menu && !menu.hidden) return;
       document.removeEventListener('pointermove', seen);
-      [splitV, splitH].forEach(function (el) { el.classList.add('bd-hint'); });
+      [splitV, splitH, splitC].forEach(function (el) { if (el) el.classList.add('bd-hint'); });
       try { localStorage.setItem('RD_SPLIT_HINT', '1'); } catch (e) {}
     }
     document.addEventListener('pointermove', seen);
@@ -202,19 +214,22 @@
   function beginDrag(e, app, axis) {
     if (RD.BoardPanels) RD.BoardPanels.forget();
     e.preventDefault();
-    var el = axis === 'v' ? splitV : splitH;
+    var el = axis === 'v' ? splitV : axis === 'c' ? splitC : splitH, startCtl = ctlCol() ? ctlCol().offsetWidth : 0, plantW = app.querySelector('.plant-area').offsetWidth;
     el.classList.add('bd-dragging');
     el.setPointerCapture(e.pointerId);
     var ar = app.getBoundingClientRect();
     var startSim = cssPx(app, '--simcol-w', SIMCOL_BASE);
     var startBot = cssPx(app, '--bottomrow-h', 230);
+    if (axis === 'c' && startCtl) { var sim0 = app.querySelector('.right-col'); if (sim0 && sim0.offsetWidth) manual.simW = sim0.offsetWidth; }   // only the diagram gives and takes: the walkthrough keeps its width
     var x0 = e.clientX, y0 = e.clientY;
     function move(ev) {
+      if (axis === 'c') { manual.ctlW = Math.round(Math.max(CTL_MIN, Math.min(CTL_MAX, startCtl - (ev.clientX - x0), startCtl + plantW - 420))); app.style.setProperty('--ctl-w', manual.ctlW + 'px'); }
+      else
       if (axis === 'v') {
         // Dragging LEFT widens the sim column (its inner edge moves left), so the delta
         // is inverted relative to pointer motion.
         var w = Math.max(320, Math.min(SIMCOL_DRAG_MAX, startSim - (ev.clientX - x0)));
-        w = Math.min(w, ar.width - 420);      // never squeeze the diagram out of existence
+        w = Math.min(w, ar.width - 420 - startCtl);      // never squeeze the diagram out of existence
         manual.simW = Math.round(w);
         app.style.setProperty('--simcol-w', manual.simW + 'px');
       } else {
@@ -249,12 +264,14 @@
    * turns "the board opened wrong after an update" into "the board opened at the nearest
    * legal size". */
   function applyManual(app) {
+    var cw = ctlCol() ? Math.max(CTL_MIN, Math.min(CTL_MAX, manual.ctlW || ctlBase(), Math.max(CTL_MIN, innerWidth - 760))) : 0;
+    if (cw) app.style.setProperty('--ctl-w', cw + 'px');
     if (manual.simW != null) {
       var w = Math.max(320, Math.min(SIMCOL_DRAG_MAX, manual.simW));
       if (w !== manual.simW) { manual.simW = w; saveManual(); }
       /* A width saved in a large window can be most of a small one (900 px left a 900 px window's board 1 px
        * wide). Capped for this window only, never saved, so the large window keeps its size. */
-      app.style.setProperty('--simcol-w', Math.max(320, Math.min(w, window.innerWidth - 540)) + 'px');
+      app.style.setProperty('--simcol-w', Math.max(320, Math.min(w, window.innerWidth - 540 - (cw ? cw - 100 : 0))) + 'px');
     }
     if (manual.bottomH != null) {
       var hgt = Math.max(BOTTOM_MIN, Math.min(BOTTOM_MAX, manual.bottomH));
@@ -268,7 +285,8 @@
    * state the board shipped in, not merely a remembered size. */
   function resetSplit(app, axis) {
     if (RD.BoardPanels) RD.BoardPanels.forget();
-    if (axis === 'v') { delete manual.simW; app.style.removeProperty('--simcol-w'); }
+    if (axis === 'c') delete manual.ctlW;
+    else if (axis === 'v') { delete manual.simW; app.style.removeProperty('--simcol-w'); }
     else { delete manual.bottomH; app.style.removeProperty('--bottomrow-h'); }
     saveManual();
     layout();
@@ -328,12 +346,13 @@
    * neighbours once the board is small. MEASURED 2026-12-26 at 390x844: a tap on LOAD's arrows moved RATE, on HEATERS' arrows the pressure
    * setpoint, and the charging box could not be typed in. Each zone is cut out where another control is drawn, and keeps the rest.
    * Runs when the board changes size and when a box is shown or hidden, never per frame. */
+  var BOTH = '.pwr-board-stage *';   // the diagram, and the control panel beside it (ui/board_ctl.js): both carry the class
   var zonesOld = false;
   function clipZones() {
     if (!stage) return;
-    var C = [].map.call(stage.querySelectorAll('.bd-num-frame, button'), function (e) { return { e: e, r: e.getBoundingClientRect(), t: e.closest('[data-item]') }; })
+    var C = [].map.call(document.querySelectorAll(BOTH.replace('*', '.bd-num-frame') + ', ' + BOTH.replace('*', 'button')), function (e) { return { e: e, r: e.getBoundingClientRect(), t: e.closest('[data-item]') }; })
       .filter(function (c) { return c.r.width && c.e.parentNode.className !== 'bd-num-steps' && getComputedStyle(c.e).visibility !== 'hidden'; });
-    var W = [].map.call(stage.querySelectorAll('.bd-num-steps button'), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]') }; });
+    var W = [].map.call(document.querySelectorAll(BOTH.replace('*', '.bd-num-steps button')), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]') }; });
     W.map(function (a) {   // all reading first, then all writing
       var w = parseFloat(a.z.width), h = parseFloat(a.z.height), k = a.r.width / a.b.offsetWidth; if (!(w && h && k)) return null;
       var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k + (parseFloat(a.z.left) || 0), X = [0, w], Y = [0, h];
@@ -726,6 +745,13 @@
       rec.pendingPrev = (d && d.numberFor) ? d.numberFor(it, lastSnap) : null;
       rec.pendingAge = 0;
       if (d && d.onNumber) d.onNumber(it, v);
+    }
+    /* A CLICK INTO THE BOX TAKES THE WHOLE NUMBER, so what is typed replaces it (owner's board, 2026-12-26: 700 typed on 917 became 2500 ppm). On the click, not on focus: Safari drops a selection made
+     * before the pointer is let go. A second click in the box in hand places the caret, as everywhere. */
+    var fresh = false;
+    if (!(RD.BoardChoice && RD.BoardChoice.classic)) {
+      input.addEventListener('pointerdown', function () { fresh = document.activeElement !== input; });
+      input.addEventListener('click', function () { if (fresh && document.activeElement === input) input.select(); fresh = false; });
     }
     input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });
     /* ENTER-ONLY BOXES (OWNER, 2026-12-14, row 3, on "type the amount, and it starts": "This might
@@ -1330,6 +1356,7 @@
       if (!el || !el.getBoundingClientRect) return;
       var tr = el.getBoundingClientRect();
       if (!tr.width || !tr.height) return;      // auto-sized text/value tiles before paint
+      var sc = !stage.contains(el) && el.offsetWidth ? tr.width / el.offsetWidth : ss.scale;   // a tile in the control panel is drawn at its own size
       var l = 0, t = 0, r = 0, b = 0;
       var kids = el.querySelectorAll('*');
       for (var i = 0; i < kids.length; i++) {
@@ -1975,8 +2002,8 @@
     endNumHold();     /* a plant switch mid-hold would otherwise leave the repeat running */
     // The splitters are parented to .app, not to host, so host.innerHTML='' below does not
     // reach them — remove them explicitly or a plant switch leaves dead handles behind.
-    [splitV, splitH].forEach(function (el) { if (el && el.parentNode) el.parentNode.removeChild(el); });
-    splitV = null; splitH = null;
+    [splitV, splitH, splitC].forEach(function (el) { if (el && el.parentNode) el.parentNode.removeChild(el); });
+    splitV = null; splitH = null; splitC = null;
     Object.keys(scramEls).forEach(function (k) { clearTimeout(scramEls[k].timer); });
     Object.keys(comps).forEach(function (k) {
       var inst = comps[k].inst;
@@ -2001,7 +2028,7 @@
   function setRunning(running) {
     if (!stage) return;
     if (pausedEl) pausedEl.className = 'pwr-board-paused' + (running ? '' : ' on');
-    if (running) stage.classList.remove('bd-frozen'); else stage.classList.add('bd-frozen');
+    [stage, document.getElementById('ctlCol')].forEach(function (g) { if (g) g.classList.toggle('bd-frozen', !running); });
   }
 
   function render(s) {
@@ -2242,6 +2269,7 @@
     // Programmatic momentary rod drive (keyboard ↑/↓) — delegates to the plant driver's
     // tap-or-hold machine so speed (S/M/F), tap-vs-hold and the pressed cue all match a click.
     driveRod: function (group, direction, down) { var d = driver(); return !!(d && d.driveRod && d.driveRod(group, direction, down)); },
+    columns: function () { var a = document.querySelector('.app.pwr-synoptic'); if (a) applyManual(a); },   // the panel's width, before the diagram's room is measured (ui/board_cards.js)
     layout: layout,   // the phone gives the plant another size inside the same board (ui/board_phone_cards.js)
     refreshLayout: function () { layout(); if (scanPorts()) buildPipes(); },
     rescanPorts: function () { if (scanPorts()) buildPipes(); },
@@ -2390,7 +2418,7 @@
     itemIdFor: function (el) {
       if (!el || !stage || !el.closest) return null;
       var tile = el.closest('[data-item]');
-      return (tile && stage.contains(tile)) ? tile.getAttribute('data-item') : null;
+      return (tile && tiles[tile.getAttribute('data-item')] === tile) ? tile.getAttribute('data-item') : null;
     },
     // Geometric hit test, in client coordinates → item id. The DOM cannot answer
     // for every object on the board: the reactor vessel is deliberately

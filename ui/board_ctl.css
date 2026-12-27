@@ -1,12 +1,20 @@
-/* PROTOTYPE ?panel=a|b : ui/board_panel_proto.js. Every rule hangs on .pp-on (the app) or .pp (the stage) */
+/* The desktop's control panel : ui/board_ctl.js. An element of the screen between diagram and walkthrough: .pp-on on the app while it is there, .pp on the diagram's stage and on the panel, .pp-col on the panel alone */
+.app.pwr-synoptic.pp-on { --ctl-w: 336px; }
 .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr) var(--ctl-w) minmax(320px, var(--simcol-w)); grid-template-areas: "diagram ctl simcol"; }
 .app.pwr-synoptic.pp-on.sim-hidden { grid-template-columns: minmax(0, 1fr) var(--ctl-w); grid-template-areas: "diagram ctl"; }
-.pp-col { grid-area: ctl; min-width: 0; min-height: 0; background: #0b1118; border: 1px solid var(--border); border-radius: var(--radius); } .app:not(.pp-on) > :is(.pp-col, .pp-split) { display: none; }
-.app.pp-on :is(.plant-area, .main-area, .view-stack, .view-area, .pwr-board-wrap) { overflow: visible !important; } .app.pp-on > .plant-area { z-index: 2; }
-.pp-split { top: 0; bottom: 0; cursor: col-resize; }
+@media (max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10) {
+  .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: 78vh 640px; grid-template-areas: "diagram ctl" "simcol simcol"; }
+}
+@media (max-width: 760px) {
+  .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr); grid-template-rows: 78vh auto 640px; grid-template-areas: "diagram" "ctl" "simcol"; }
+  .app.pwr-synoptic.pp-on.sim-hidden { grid-template-columns: minmax(0, 1fr); grid-template-rows: 78vh auto; grid-template-areas: "diagram" "ctl"; }
+}
+.app:not(.pwr-synoptic) > .pp-col { display: none; }
+.pwr-board-stage.pp-col { grid-area: ctl; position: relative; left: auto; top: auto; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0; padding: 8px; background: #0b1118; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; }
+.pp-col > .cc-panel { flex: 1; min-width: 0; min-height: 0; }
 
 /* the panel: the walkthrough's sizes, in screen pixels */
-.cc.pp .cc-panel { --fs: 13px; --fv: 14px; --ft: 14px; --lh: 18px; --key: 28px; --k: 28px; transform-origin: 0 0; box-sizing: border-box; padding: 0; border: 0; border-radius: 0; background: none; gap: 0; }
+.cc.pp .cc-panel { --fs: 13px; --fv: 14px; --ft: 14px; --lh: 18px; --key: 28px; --k: 28px; position: static; box-sizing: border-box; padding: 0; border: 0; border-radius: 0; background: none; gap: 0; }
 .cc.pp .cc-panel * { box-sizing: border-box; }
 .cc.pp .cc-top { flex: none; gap: 12px; padding: 0 2px; } .cc.pp .cc-top .cc-tile { flex: 0 0 150px; } .cc.pp .cc-top .cc-tile, .cc.pp .cc-top .bd-scram { height: 44px !important; } .cc.pp .cc-top .bd-scram > :first-child { font-size: 16px !important; } .cc.pp .cc-top .bd-scram > * ~ * { font-size: 12px !important; }
 /* the fixed block: a card of its own */
@@ -39,34 +47,29 @@
 .pp-track > .pp-is { width: 0; height: 0; top: -7px; margin-left: -6px; border: 6px solid transparent; border-top: 8px solid #fff; border-bottom: 0; z-index: 3; filter: drop-shadow(0 0 1px #000); }
 .pp-track > .pp-to { width: 9px; height: 9px; top: 9px; margin-left: -5px; border: solid #dfe7ec; border-width: 2px 0 0 2px; transform: rotate(45deg); z-index: 2; }
 .pp-track > .pp-goal { width: 2px; top: -5px; height: 17px; margin-left: -1px; background: #4fe3ff; z-index: 3; }
-.pp-flows { display: grid; gap: 4px; } .pp-flow { display: grid; grid-template-columns: 58px 66px 1fr; align-items: center; gap: 6px; } .cc.pp .pp-flow .cc-tile { display: inline-block; }
+.pp-bal { display: grid; gap: 3px; } .pp-balrow { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; } .pp-baltrack { height: 10px; flex: none; margin: 8px 2px 4px; } .pp-balok { background: #2f7d57; } .pp-track > .pp-balmid { width: 2px; margin-left: -1px; top: -4px; height: 18px; background: #dfe7ec; z-index: 2; } .cc .pp-balsay { color: #dfe7ec; }
 
 /* gauges */
 .pp-g { position: relative; } .pp-g-flat { height: 52px; } .pp-g-panel { height: clamp(118px, 13vh, 168px); } .pp-hid { position: absolute; width: 0; height: 0; overflow: hidden; }
 .pp-g-flat .bg-tag, .pp-g-flat .bg-line, .pp-g-flat circle, .pp-g-flat .bg-rate, .pp-g-flat .bg-back, .pp-g-flat .bg-back + g { display: none; } .pp-g:has(.pp-hid :is(.ckl-watch-glow, .ckl-step-glow, .ckl-glow, .instr-glow)) .bg-gauge { box-shadow: 0 0 0 2px #4fe3ff; }
-.pp-steer { display: grid; gap: 7px 8px; margin-top: 8px; } .cc.pp:not(.pp-b) .pp-steer { grid-template-columns: minmax(0, 1fr) 104px; }
-.cc.pp:not(.pp-b) .pp-keys { display: flex; flex-direction: column; gap: 8px; } .cc.pp:not(.pp-b) .pp-keys .cc-tile { flex: 1 1 0; } .cc.pp:not(.pp-b) .pp-keys .cc-tile .bd-btn { height: 100%; }
+.pp-steer { display: grid; gap: 7px 8px; margin-top: 8px; } .cc.pp .pp-steer { grid-template-columns: minmax(0, 1fr) 104px; }
+.cc.pp .pp-keys { display: flex; flex-direction: column; gap: 8px; } .cc.pp .pp-keys .cc-tile { flex: 1 1 0; } .cc.pp .cc-pin .pp-keys .cc-tile .bd-btn { height: 100%; }
 .cc.pp .pp-three { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; margin-top: 7px; } .cc.pp .pp-three .pp-t { flex-direction: column; align-items: flex-start; gap: 0; } .pp-sprow { display: flex; align-items: center; gap: 10px; margin-top: 7px; } .cc.pp .pp-speed { display: flex; gap: 4px; flex: 1; }
 .cc.pp .cc-pin .cc-tile .bd-btn { height: var(--key); font-size: 13px !important; }
-/* A: names and figures side by side in two columns */
+/* names and figures side by side in two columns */
 .cc.pp .pp-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 14px; } .cc.pp .pp-t { justify-content: flex-start; gap: 6px; }
-/* B: the cluster, the name over its figure */
-.cc.pp.pp-b .pp-tiles { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 5px; } .cc.pp.pp-b .pp-t { flex-direction: column; align-items: flex-start; gap: 0; padding: 3px 7px 4px; background: #16212d; border: 1px solid #243443; border-radius: 4px; } .cc.pp.pp-b .pp-t .cc-lab { font-size: 12px; line-height: 15px; } .cc.pp.pp-b .pp-t .cc-tile { align-self: flex-start; }
-.cc.pp.pp-b .pp-tiles > .pp-t:only-child { flex-direction: row; align-items: baseline; gap: 6px; padding: 0; background: none; border: 0; } .cc.pp.pp-b .pp-t:only-child .cc-lab { font-size: 13px; line-height: 18px; } .cc.pp.pp-b .pp-top4 { grid-template-columns: repeat(4, 1fr); margin-top: 6px; } .cc.pp.pp-b .pp-g-panel { height: clamp(106px, 11vh, 136px); } .cc.pp.pp-b .pp-steer { margin-top: 6px; }
-.cc.pp.pp-b .pp-keys { display: grid; grid-template-columns: minmax(0, 1fr) 144px minmax(0, 1fr); gap: 7px; } .cc.pp.pp-b:not(.cc-small) .cc-sec { padding: 7px 10px 8px 7px; gap: 5px; } .cc.pp.pp-b .cc-tabs { margin-top: 13px; } .cc.pp.pp-b .pp-speed { gap: 2px; } .cc.pp.pp-b .pp-speed .bd-btn { padding: 0; font-size: 12px !important; }
 
-/* the plant: no dimming; the machines of the open tab on a quiet plate; the building a faint outline; colours a little quieter */
-.cc.pp:not(.pp-light) .cc-shade { opacity: 0 !important; } .cc.pp.pp-light .cc-dim, .cc.pp.pp-light .cc-dim1 { opacity: .8; } .cc.pp.pp-light .cc-shade { opacity: .22; } .cc.pp .cc-tag.cc-dim { opacity: .95; }
+/* the machines of the open tab on a quiet plate; the building a faint outline behind everything. Nothing is dimmed */
+.cc.pp .cc-shade { opacity: 0; }
 .pp .cc-bldg { fill: #0c1117; } .pp .cc-wash { opacity: 0; } .pp .cc-wall { stroke: #33414d; stroke-width: 2; } .pp .cc-core { stroke: none; }
 .pp .pp-mine polyline { stroke: var(--tint); opacity: .5; } .pp-mine rect { fill: var(--tint); fill-opacity: .1; stroke: var(--tint); stroke-width: 1.3; stroke-opacity: .55; }
 .pp .cc-half.cc-sel, .pp .cc-half.cc-quiet.cc-sel:not(.cc-near):not(.cc-open), .pp .cc-half.cc-open { opacity: .75; stroke-width: 2; }
-.pp.pp-sat > .bd-tile[data-item]:not(.cc-tile):not(:has(.bg-gauge)), .pp.pp-sat > svg:has([data-pipe]) { filter: saturate(.82) brightness(.95); }
 /* a box that only counts by hand is not there on AUTO: it comes when the player presses MANUAL */
 .cc.pp .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) { display: none; }
 /* a window under 1100 high: the same type, less air */
-@media (max-height: 1100px) { .cc.pp .cc-panel { --key: 25px; --k: 25px; } .cc.pp .cc-pin { margin-top: 7px; } .pp-rods, .pp-load { padding: 6px 10px 7px; } .pp-steer { margin-top: 5px; } .cc.pp .pp-three, .pp-sprow { margin-top: 4px; } .cc.pp .cc-tabs { margin-top: 11px; } .cc.pp .cc-tab { height: 25px; } .cc.pp .cc-slot { margin-top: 5px; } .cc.pp:not(.cc-small) .cc-sec, .cc.pp.pp-b:not(.cc-small) .cc-sec { padding: 5px 10px 6px 7px; gap: 4px; } .pp-g-flat { height: 48px; } .pp-bar { margin-top: 3px; } .cc.pp .pp-g-panel, .cc.pp.pp-b .pp-g-panel { height: 116px; } }
+@media (max-height: 1100px) { .cc.pp .cc-panel { --key: 25px; --k: 25px; } .cc.pp .cc-pin { margin-top: 7px; } .pp-rods, .pp-load { padding: 6px 10px 7px; } .pp-steer { margin-top: 5px; } .cc.pp .pp-three, .pp-sprow { margin-top: 4px; } .cc.pp .cc-tabs { margin-top: 11px; } .cc.pp .cc-tab { height: 25px; } .cc.pp .cc-slot { margin-top: 5px; } .cc.pp:not(.cc-small) .cc-sec { padding: 5px 10px 6px 7px; gap: 4px; } .pp-g-flat { height: 48px; } .pp-bar { margin-top: 3px; } .cc.pp .pp-g-panel { height: 116px; } }
 /* Overview: the added readings stand back behind the essential ones; yellow and red at full strength */
-.pp .cc-tag.pp-more { --tl: 15px; } .pp .cc-tag.pp-more .cc-lab, .pp-li .cc-lab { font-size: 11.5px !important; color: #8497a6 !important; } .cc.pp:not(.cc-small) .cc-tag.pp-more .cc-copy, .cc.pp .pp-li .cc-copy { font-size: 12.5px; font-weight: 600; } .pp .cc-tag.pp-more .cc-u, .pp-li .cc-u { font-size: 11px !important; }
+.pp .cc-tag.pp-more { --tl: 15px; } .pp .cc-tag.pp-more .cc-lab, .pp-li .cc-lab { font-size: 11.5px !important; color: #8497a6 !important; } .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .pp-li .cc-copy { font-size: 12.5px; font-weight: 600; } .pp .cc-tag.pp-more .cc-u, .pp-li .cc-u { font-size: 11px !important; }
 .pp-list { position: absolute; z-index: 4; cursor: pointer; display: grid; gap: 0; } .pp-li { display: flex; gap: 5px; align-items: baseline; height: 15px; line-height: 15px; white-space: nowrap; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; } .cc.pp .pp-li * { line-height: 15px !important; }
 .pp-two .pp-li { flex-direction: column; gap: 0; height: 32px; align-items: flex-start; } .pp .cc-tag[data-tag="imro6qutiht"], .pp .cc-leads [data-line="imro6qutiht"] { display: none !important; }
 .cc.pp .pp-watch { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); justify-content: stretch; } .pp-w { cursor: pointer; } .pp-w:hover { outline: 1px solid #47607a; outline-offset: 3px; border-radius: 4px; }
