@@ -29,8 +29,8 @@ if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(
  * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4.
  * pwr_startup 230 -> 245 and 221 -> 235, MEASURED 2026-12-26 (241 and 231): its step 1 has six actions where it had four (1e0f50b0 names the tab in each). The opening is left out, below.
  * 245 -> 252, MEASURED 2026-12-26 (248): the edge and the head of "Expected alarms".
- * MEASURED again 2026-12-26 with the checks inside the actions (217, 217, 256; 211, 211, 228, 245, plus 4): the list of checks and its gap are gone, and each wait that is now an action of its own costs the 10 px of an action. */
-const GAP = { 1600: { pwr_pressure_control: 221, pwr_sg_level: 221, pwr_heatup: 235, pwr_startup: 260 }, 1366: { pwr_pressure_control: 215, pwr_sg_level: 215, pwr_heatup: 232, pwr_startup: 249 } };
+ * MEASURED again 2026-12-26 with the checks inside the actions (217, 217, 256; 211, 211, 228, 245, plus 4): the list of checks and its gap are gone, and each wait that is now an action of its own costs the 10 px of an action. The older board, the default again, MEASURED 2026-12-26: 217, 217, 237, 256; 211, 211, 228, 253: its longer names (REACTOR POWER, AVG COOLANT TEMPERATURE) turn a line in two places. 1.12.0-rc3 on this same measure: 229, 227, 251, under 260; 220, 219, 241, under 249. */
+const GAP = { 1600: { pwr_pressure_control: 221, pwr_sg_level: 221, pwr_heatup: 241, pwr_startup: 260 }, 1366: { pwr_pressure_control: 215, pwr_sg_level: 215, pwr_heatup: 232, pwr_startup: 257 } };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
   const w = document.querySelector('.ckl-active .ckl-ack-row'); if (!w) return null; w.style.position = 'static';   // where it stands by itself, not held at the panel's edge
