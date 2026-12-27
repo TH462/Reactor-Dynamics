@@ -32,6 +32,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### Fixed — from the play test of 1.12.0-rc4 (2026-12-27)
 
+- **INJ FLOW reads what the pumps deliver.** The board used the retired plant's full scale, 324 gpm (1,226 L/min), and read 9 % low; it now takes the plant's own 355 gpm (1,344 L/min), as the charts did.
+- **MODE on the ECCS TANK reads NO POWER, in red, when the injection pumps are called for in a blackout.** It read NOT AUTO with the switch in AUTO.
 - **The walkthrough no longer goes from 10× to 60× while a press is needed.** Letdown ISOLATED took the mark from WITHDRAW at ΔREF −40 °F (−22 °C) and the clock went up. It stays at 10× or less while the Continuous action or a line that puts something right waits for the player.
 - **A loaded walkthrough has a way back.** Rewind step returns to the moment the saved game was loaded, on that step and from the later ones, and the trip notice names it. Saves are unchanged.
 - **Startup Part 3 step 3 lets go of WITHDRAW at ΔREF −5.0 °F (−2.8 °C), not −3.0.** Measured on three seeds with the line followed: boron typed 20 plant-minutes late, the water goes on to +6.3 to +7.0 °F (+3.5 to +3.9 °C), before +7.1 to +7.9 °F (+3.9 to +4.4 °C); typed 30 minutes late, +8.5 to +9.2 °F (+4.7 to +5.1 °C), no better than before.

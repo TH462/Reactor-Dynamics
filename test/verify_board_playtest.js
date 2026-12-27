@@ -194,7 +194,7 @@ function gradeHotwell(at, h, full) {
  * charging-side flows (26 gpm is the pumps' most, pwr2_cvcs.js) and on the relief tank (its disc bursts at 100 psig). */
 var WIDEST = {
   'AFW Pumps': { imrmstovyli: ['8888'], imrmsu1bl4r: ['8888'] },
-  'Refueling Water Tank': { ims3w1cb6jc: ['8888'], ims3w1lj7n6: ['8888'], ims3w61jjbi: ['STANDBY', 'BLOCKED', 'NOT AUTO', 'NO AUTO'] },
+  'Refueling Water Tank': { ims3w1cb6jc: ['8888'], ims3w1lj7n6: ['8888'], ims3w61jjbi: ['STANDBY', 'BLOCKED', 'NOT AUTO', 'NO AUTO', 'NO POWER'] },
   'Volume Control Tank': { imsgti1p0rm: ['888'], imsgti0gnpf: ['888'], bdSealInjection: ['888'] },
   'Accumulator': { imrppyp0wfo: ['8888'], imrpq0n2ujv: ['100'], imrppztrng1: ['INJECTING', 'ISOLATED'] },
   'Condensate Polisher': { imrqrouhrdr: ['IN SERVICE', 'STANDBY', 'FAILED'] },

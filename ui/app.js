@@ -310,24 +310,15 @@
     var pz = (RD.PWR_CONFIG && RD.PWR_CONFIG.pressurizer) || {};
     return t.pzr_mass_frac * (pz.level_per_mass || 776);
   }
-  // Combined ECCS rated injection in gpm — the SAME derivation as the board's GPM_HPI
-  // (pwr_board_wiring.js), read from config so a retune moves both.
-  // #140 critic L3 (2026-12-14): on PWR2 the two normalizations are DIFFERENT denominators, so each is
-  // turned back into gpm on its own: `hpi_flow_normalized` is pump flow over the nameplate (both trains at
-  // 0 psia, HHSI_PUMPS high-head pumps, power-scaled) and `accumulator_flow_normalized` is over the tank's
-  // design-basis dump rate (pwr2_true_state). The retired engine's config (324 gpm) is the fallback only.
+  // Injection in gpm. #140 critic L3 (2026-12-14): the two normalizations have DIFFERENT denominators, so each is turned back
+  // into gpm on its own: `hpi_flow_normalized` is pump flow over the nameplate (pwr2_eccs ratedGpm, the board's scale too)
+  // and `accumulator_flow_normalized` is over the tank's design-basis dump rate (pwr2_true_state).
   function kgsToGpm(k) { return k / 1000 * 264.172 * 60; }
-  function eccsRatedGpm() {
-    var E = RD.pwr2 && RD.pwr2.eccs;
-    if (E && E.hhsiFlow) return kgsToGpm(E.hhsiFlow(0) + E.lhsiFlow(0));
-    var em = (RD.PWR_CONFIG && RD.PWR_CONFIG.emergency) || {};
-    return ((em.hpi_flow_max || 2.0e-4) +
-            (em.lpi_flow_max || 1.0) * (em.lpi_inventory_gain || 5.2e-4)) * GPM_PER_FRAC;
-  }
   function eccsGpm(t) {
     var E = RD.pwr2 && RD.pwr2.eccs;
-    var accRated = E && E.accK ? kgsToGpm(E.accK() * Math.sqrt(E.ACC.p0_mpa / 2)) : eccsRatedGpm();
-    return (t.hpi_flow_normalized || 0) * eccsRatedGpm() + (t.accumulator_flow_normalized || 0) * accRated;
+    if (!E) return 0;
+    return (t.hpi_flow_normalized || 0) * E.ratedGpm() +
+           (t.accumulator_flow_normalized || 0) * kgsToGpm(E.accK() * Math.sqrt(E.ACC.p0_mpa / 2));
   }
   function fuelDamageC() {
     var th = RD.PWR_CONFIG && RD.PWR_CONFIG.thermal;
@@ -1368,6 +1359,7 @@
             cls: function (t) {
               // 'standby' is PWR2's armed-and-quiet word — off-equivalent, not a caution
               // (it lit this tile amber on every healthy PWR2 plant, #507 wave 2)
+              if (t.eccs_mode === 'no power') return 'q-alarm';   // asked to run, no bus
               if (t.eccs_mode && t.eccs_mode !== 'off' && t.eccs_mode !== 'standby') return 'q-caution';
               return t.rhr_active ? 'q-caution' : 'q-ok';
             } },

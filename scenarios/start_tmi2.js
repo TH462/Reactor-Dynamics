@@ -146,7 +146,7 @@
            * "Reasonably stable conditions had now, for the first time, been established".
            * Before that stop, 14 h 25 min: "Pressurizer heater groups 1 and 2 returned to service" (event 329; pressure 852 psig at 14 h, 2080 at 14 h 39 min).
            * MEASURED 2026-12-23, full stack, following the list. STOP cue 231 min, tile 1,388 psi and 100 %; SUBCOOLING MARGIN 0 three minutes later; it stays
-           * 0 to 7 h 30 min with the pressurizer full and INJ FLOW between 0 and 10 gpm. Block valve open: 1,401 -> 1,302 psi, INJ FLOW about 25 gpm,
+           * 0 to 7 h 30 min with the pressurizer full and INJ FLOW between 0 and 11 gpm. Block valve open: 1,401 -> 1,302 psi, INJ FLOW about 28 gpm (both on the 355 gpm scale, 2026-12-27),
            * gas 16.9 -> 6.6 kg at 10 h 31 min.
            * WHEN TO SHUT IT is the gas left in the loop, not the hour: shut with 10 kg left, the heaters fill the pressurizer and the safety valves lift
            * 190 times by 22 h; with 6.6 kg or less the plant settles at 2,245 psi and 105 degF of margin. The gas goes to containment, so the board shows

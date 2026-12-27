@@ -451,7 +451,7 @@
       put('hpi_active', pt.si === true);
       put('eccs_pumps_running', ec.running === true);   // the pumps themselves: started by hand or by SI, flowing or not (#934)
       if (RD.eccs) {
-        var hpiRated = RD.eccs.hhsiFlow(0) + RD.eccs.lhsiFlow(0);     /* nameplate, both trains */
+        var hpiRated = RD.eccs.ratedKgs();     /* nameplate, both trains */
         if (hpiRated > 0) put('hpi_flow_normalized', pumpKgs / hpiRated);
       }
       /* 'armed' — SAFETY INJECTION HAS ACTUATED AND THE PUMPS ARE MAKING NO FLOW (#603). Without
@@ -468,7 +468,12 @@
       // ...or the player pressed START above the shutoff head: the pumps run, so never 'standby' (#934)
       /* 'armed' is the pumps RUNNING (critic round 2): with the switch in MAN (owner, 2026-12-14) an SI signal
        * latches and the pumps stay off, so the word is 'man', a caution, never 'armed' over idle pumps */
+      /* 'no power': the pumps are asked to run (by the signal in AUTO, or by START) and the bus is dead. It read 'man' until
+       * 2026-12-27: MEASURED, station blackout from full power, switch in AUTO, the signal at 1712 psi (11.80 MPa) after 87 min. */
+      var due = ec.demanded === true || (pt.si === true && ec.auto === true);
       if (ec.running === true) mode = 'armed';
+      else if (due && ec.powered === false) mode = 'no power';
+      else if (due) mode = 'armed';
       else if (pt.si === true) mode = 'man';
       if (ec.hhsi_kgs > 0 && ec.lhsi_kgs > 0) mode = 'both';
       else if (ec.hhsi_kgs > 0) mode = 'hhsi';

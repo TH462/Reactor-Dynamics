@@ -650,12 +650,11 @@
       'doing: High Pressure Injection (HPI)/Low Pressure Injection (LPI) on the injection alignment, Residual Heat Removal (RHR) when the hot-leg suction valve is open, OFF ' +
       'when it is neither.', RX, '2.7.1'),
     ims3w1cb6jc: e('Injection — flow from the Emergency Core Cooling System (ECCS)',
-      'Emergency injection flow — a trickle at operating pressure, real volume once the plant is down.',
-      'Not zero at operating pressure, which surprises people: the high-head segment still passes ' +
-      'about 1.7 % of rated against 2235 psi (15.41 MPa), because its shutoff head is ' +
-      '2384 psi (16.44 MPa). The curve is steep, so the number that matters arrives as the plant falls — near ' +
-      '60 % of rated by 360 psi (2.48 MPa). That is what makes injection effective exactly when it is ' +
-      'needed, and why a bare trickle here is not evidence the pump is failing. IT READS ZERO ' +
+      'Emergency injection flow — nothing at operating pressure, more and more as the pressure falls.',
+      'The pumps cannot push water in above 1390 psi (9.58 MPa), so at the operating pressure of 2235 psi (15.41 MPa) ' +
+      'they run and deliver nothing. At 1000 psi (6.895 MPa) they deliver about 81 gpm (307 L/min), and below ' +
+      '515 psi (3.55 MPa) 118 gpm (447 L/min). Below 215 psi (1.48 MPa) a second pump adds up to 237 gpm (897 L/min). ' +
+      'A small number here means the pressure is high, not that the pump is failing. IT READS ZERO ' +
       'THROUGHOUT A SHUTDOWN COOLDOWN, BY DESIGN: this is the INJECTION gauge, a cooldown injects ' +
       'nothing, and the same pumps are meanwhile circulating the plant in their Residual Heat Removal ' +
       '(RHR) lineup, which a real board indicates separately and this one does not indicate at all. ' +
@@ -672,7 +671,7 @@
       'pump serves both the injection and the shutdown-cooling suctions. High Pressure Injection (HPI) ' +
       'and Low Pressure Injection (LPI) are the two injection alignments; Residual Heat Removal (RHR) ' +
       'here means the hot-leg suction valve is open and the system is carrying decay heat, not ' +
-      'injecting.', RX, '2.7.3'),
+      'injecting. NO POWER in red means the pumps are called for and have no electric power.', RX, '2.7.3'),
     imrobnzlha1: e('Safety injection pump — Emergency Core Cooling System (ECCS)',
       'The emergency injection pump — drawn from the refuelling water storage tank, cold.',
       'A dedicated train, not the charging pump doing double duty, which is why ECCS and charging read ' +
