@@ -110,10 +110,11 @@
  *           (WR_ALARMS=<file> on run_walkthrough_routes writes what stands and what comes, step by step) and list only what the
  *           evolution causes. `named_alarms` in run_walkthrough_routes holds the lists to the rides, both ways. An alarm that stays
  *           on from an earlier step is listed again. Scoped to the ACTIVE step: it is a statement about one evolution.
- *   past    OPTIONAL {p,op,v} or an array (OR) — "has the plant already done this", used only
- *           by catch-up on checklist load (#607): a player who already performed an early
- *           action is walked past a step whose prose no longer applies, rather than trapped
- *           on it. Read once, at load; the ACTIVE step still grades off `acc`/`saw`/`cmd`.
+ *   intro   (on the procedure) two to four sentences: what the plant is doing, where the player takes it, by what means. Drawn on the
+ *           walkthrough's card in the Main Menu, nowhere on a step (owner, 2026-12-26). No worksteps, ranges or tab names.
+ *   past    OPTIONAL {p,op,v} or an array (OR), on step 1 — "the plant already lies behind this step".
+ *           Read once, when the walkthrough opens. It always opens at step 1; with `past` true the checks
+ *           the plant can no longer meet stand down as overtaken, so Continue is lit and nobody is trapped.
  *   story   OPTIONAL {clock, saw, knew, did} — the narrative walkthrough's per-step voice
  *           (#670): a story beat rather than an instruction. Published on the checklist
  *           snapshot's `story` block, ACTIVE STEP ONLY, so a gate or headless probe can see
@@ -437,8 +438,8 @@
 
   // Reusable observation step (no command). `hl` = control/indication labels the UI
   // glows when the step is hovered in the live checklist (ui/app.js glowLabels).
-  // `why` is the expandable details paragraph (#607 item 5); `past` is the catch-up
-  // predicate (#607 item 7) — skip this confirm when the plant has already left it.
+  // `why` is the expandable details paragraph (#607 item 5); `past` says the
+  // plant already lies behind this step when the walkthrough opens (see the header).
   /* THE 1/M STEPS ARE OVERTAKEN WHEN THE SOURCE RANGE GOES OFF (#641, owner playtest 2026-09-05).
    * Since OWNER RULING 2026-09-26 "B" the channel goes off ONLY when the player blocks SR HIGH FLUX
    * at P-6 (the block removes the detector high voltage — pwr2_true_state `sr_energized`); the
@@ -548,7 +549,7 @@
       id: 'pwr_heatup', category: 'startup', manual_ref: 'PWR-N01', trip_ok: 2, next: 'pwr_startup',
       title: 'Mode 5, Cold Shutdown → Mode 3, Hot Standby — plant heatup (pump heat)',
       purpose: 'Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat of the reactor coolant pumps alone. The reactor stays shut down the whole time. About 7½ plant-hours.',
-      intro: 'The plant is cold and shut down, and pressure is low. In this part you start the reactor coolant pumps and let their heat warm the plant, then raise the pressure to 2235 psi. The reactor stays shut down the whole time.',
+      intro: 'The plant is cold and the reactor is shut down. In this walkthrough you heat the plant to its operating temperature and pressure. To do this you will start the reactor coolant pumps, which warm the water as they move it, and raise the pressure with the pressurizer heaters. The reactor stays shut down.',
       from: 'cold_shutdown',
       prereq: ['Plant in Mode 5, Cold Shutdown: Coolant temp below 200 °F, Primary pressure below 725 psi, reactor shut down, residual heat removal (RHR) running (auto-checked).', 'Reactor coolant pumps stopped and ready to start. They are the heat source.'],
       precond: [
@@ -1780,7 +1781,7 @@
       clear_1m: true,   // a new startup is a new 1/M plot (layman pass 8 S-1, 2026-09-26)
       title: 'Mode 3, Hot Standby → Mode 1, At Power — startup to power',
       purpose: 'Start the reactor from Mode 3, Hot Standby. Make it critical, which means the chain reaction keeps itself going. Raise power past 5 % into Mode 1, At Power, then start making electricity with the turbine. About 2 to 2½ plant-hours.',
-      intro: 'The plant is hot and at pressure, and the reactor is shut down. In this part you set the boron, then withdraw the control rods in stages until the chain reaction keeps itself going. Then you raise power past 5 %, start the turbine and make 10 MW.',
+      intro: 'The plant is hot and at operating pressure, and the reactor is shut down. In this walkthrough you start the reactor and take the plant to 10% power. To do this you will set the boron, withdraw the control rods until the chain reaction keeps itself going, and start the turbine.',
       from: 'hot_zero_power',
       prereq: ['Plant at Mode 3, Hot Standby: Coolant temp near 547 °F, Primary pressure 2235 psi, reactor shut down (auto-checked).', 'Coolant flow about 100 %: the reactor coolant pumps are on.', 'Control rods 0 of 627; Shutdown rods 627 of 627.'],
       /* MEASURED on hot_zero_power (2026-08-31, full stack): tavg 286.2 °C, 15.41 MPa,
@@ -3580,7 +3581,7 @@
       id: 'pwr_raise_power', category: 'power', manual_ref: 'PWR-N07', next: 'pwr_hold_power', next_alt: 'pwr_lower_power',
       title: 'Mode 1, At Power — power ascension to 100 %',
       purpose: 'Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then set the turbine\'s Load to 90 MW and later to 100. The falling boron warms the water. The rods correct what is left: you move them when ΔREF, a reading under Control rods, goes out of its range. About 60 plant-minutes.',
-      intro: 'The generator makes 10 MW. In this part you take the plant to full power, 100 MW: you lower the boron, raise the turbine\'s Load to 90 MW, and then more slowly to 100. While the power rises you keep one reading in its range by moving the control rods: ΔREF, a reading under Control rods. It shows how many °F the water is above or below the temperature it should have. It is often yellow while the power rises, so use the range in the step.',
+      intro: 'The plant is running at 10% power. In this walkthrough you take the plant to 100%. To do this you will lower the boron, raise the turbine load and maintain reactor temperature by manipulating the control rods.',
       from: 'low_power',
       prereq: ['Reactor critical: Reactor power above 9 % (auto-checked).', 'Turbine running: Output above 5 MW (auto-checked).', 'IR HIGH FLUX and PR HIGH (LOW SETPT) both read BLOCKED on the TRIP BLOCKS list, from Startup Part 2.'],
       precond: [
@@ -3737,7 +3738,7 @@
       id: 'pwr_hold_power', category: 'power', manual_ref: 'PWR-N09', next: 'pwr_lower_power',
       title: 'Mode 1, At Power — hold full power',
       purpose: 'Hold 100 MW while xenon, a gas that absorbs neutrons, builds up and cools the water. You lower the boron three times and keep Coolant temp between 575 and 588 °F with the rods. About 3 plant-hours.',
-      intro: 'The plant is at full power, 100 MW. Xenon, a gas that absorbs neutrons, now builds up and cools the water. In this part you lower the boron three times to warm it again. You watch one reading, Coolant temp: when it leaves 575 to 588 °F, you move the control rods. ΔREF is often yellow in this part, because the water is kept a little warm on purpose. Use the range in the step.',
+      intro: 'The plant is running at 100% power. In this walkthrough you keep it there while xenon, a gas that absorbs neutrons, builds up and cools the water. To do this you will lower the boron and maintain reactor temperature by manipulating the control rods.',
       from: 'full_power_fresh',
       unlisted_if_gated: true,   /* not even in the Manual's procedure list while its flag is off (owner, 2026-12-10) */
       prereq: ['Full load: Output 100 MW (auto-checked).', 'Just reached full power: Boron reads above 800 ppm (auto-checked).'],
@@ -3853,7 +3854,7 @@
       id: 'pwr_pressure_control', category: 'power', manual_ref: 'PWR-N10', next: 'pwr_sg_level', next_fresh: true,   /* a warm-up; the next one loads its own starting condition */
       title: 'Mode 1, At Power — pressurizer pressure control',
       purpose: 'Change primary pressure by hand: lower it with spray and raise it with the heaters. Then switch both to AUTO and watch AUTO do the same job. About 6 minutes at the speeds the steps give.',
-      intro: 'AUTO holds Primary pressure near 2235 psi. In this part you switch AUTO off, lower the pressure with the spray and raise it with the heaters. Then you switch AUTO on again and watch it do the same.',
+      intro: 'The plant is running at 100% power, and the automatic control holds the pressure. In this walkthrough you control the pressure by hand. To do this you will lower it with the spray and raise it with the heaters. Then you switch the automatic control on again and watch it do the same.',
       from: 'hot_full_power',
       unlisted_if_gated: true,
       prereq: ['Primary pressure near 2235 psi (auto-checked).', 'Coolant pumps running: they drive the spray (auto-checked).'],
@@ -3991,7 +3992,7 @@
       id: 'pwr_sg_level', category: 'power', manual_ref: 'PWR-N12', next: 'pwr_heatup', next_fresh: true,
       title: 'Mode 1, At Power — steam generator level control',
       purpose: 'Hold the steam generator\'s water level by hand with the feed pumps. Then change the load, see the level rise first and then fall, and let AUTO do the job. About 9 minutes at the speeds the steps give.',
-      intro: 'The plant is near half load, and AUTO holds Steam gen. level near 65 %. In this part you control the feed pumps by hand, then raise the load and see the level rise first and then fall. Then you switch the feed pumps back to AUTO and lower the load again.',
+      intro: 'The plant is running at 50% power, and the automatic control holds the water level in the steam generator. In this walkthrough you control that level by hand. To do this you will change the feedwater flow, and see what the level does when you raise the turbine load. Then you give the level back to the automatic control.',
       from: '50_percent',
       unlisted_if_gated: true,
       prereq: ['Near half load: Output 45 to 55 MW (auto-checked).', 'Steam gen. level near 65 % (auto-checked).'],
@@ -4156,7 +4157,7 @@
       id: 'pwr_lower_power', category: 'power', manual_ref: 'PWR-N08', next: 'pwr_shutdown',
       title: 'Mode 1, At Power — lower the load to 15 MW',
       purpose: 'Bring the plant down from full power to low power in stages. In each stage you lower the turbine\'s Load first and let the reactor follow it down. Then you insert rods so Coolant temp does not stay above its band, the range where its number reads green. About 40 plant-minutes.',
-      intro: 'The plant is at full power. In this part you add boron, then bring the load down to 15 MW in four stages. In each stage you lower Load first, then tap INSERT to bring Coolant temp down to the range the step gives.',
+      intro: 'The plant is running at 100% power. In this walkthrough you take the turbine load down to 15 MW. To do this you will add boron, lower the load in stages and maintain reactor temperature by manipulating the control rods.',
       from: 'hot_full_power',
       prereq: ['Reactor at power: Reactor power above 10 % (auto-checked).', 'Turbine running: Output above 5 MW (auto-checked).', 'Main feed in AUTO.'],
       precond: [
@@ -4692,7 +4693,7 @@
        * 10 MWe, nearest the plant pwr_lower_power hands over; the lower bound below moved 10 -> 9 to admit it.
        * #880 (2026-12-18): the steps below were reordered (scram first, LOAD 0 second); "step 1's LOAD 0" here and
        * in the #696 note below means the pre-#880 card. */
-      intro: 'The plant is at low power with the turbine running. In this part you press SCRAM, which drops all the rods in and stops the turbine too. Then you set Load to 0 and check that the steam dump carries away the heat the fuel still makes.',
+      intro: 'The plant is running at low power. In this walkthrough you shut the reactor down and keep the plant hot. To do this you will drop all the rods into the reactor, and send the heat the fuel still makes to the condenser through the steam dump.',
       from: 'low_power',
       prereq: ['Reactor at low power, 9 to 20 %, with the turbine running (auto-checked).'],
       /* THE UPPER BOUND WAS MISSING (#696, owner: "shouldn't we walk down the power instead of
@@ -4887,7 +4888,7 @@
       id: 'pwr_cooldown', category: 'shutdown', manual_ref: 'PWR-N15', trip_ok: true, stack_only: true, next: 'pwr_heatup',
       title: 'Mode 3, Hot Standby → Mode 5, Cold Shutdown — controlled cooldown',
       purpose: 'Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. At the end, residual heat removal (RHR) carries the heat away. About 7 plant-hours.',
-      intro: 'The plant is hot and shut down. In this part you add boron and lower the pressure. Then you cool the plant, first with the steam dump and then with residual heat removal (RHR), until the water is below 199 °F.',
+      intro: 'The reactor is shut down, and the plant is still hot and at pressure. In this walkthrough you cool the plant to Cold Shutdown, below 200 °F. To do this you will add boron, lower the pressure and take the heat out of the water, first with the steam dump and then with the residual heat removal (RHR) system.',
       from: 'hot_zero_power',
       prereq: [
         'Plant at Mode 3, Hot Standby: Coolant temp near 547 °F, Primary pressure 2235 psi, reactor shut down (auto-checked).',
