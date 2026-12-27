@@ -404,10 +404,10 @@
     if (pp()) { top.remove(); el.pin = mk('div', 'cc-pin'); C1.TOP.forEach(function (n) { el.pin.appendChild(C1.boxes()[n]); }); }
     if (PIN) pn.appendChild(el.pin);
     var tb = pn.appendChild(mk('div', 'cc-tabs')); tb.setAttribute('role', 'tablist'); tb.setAttribute('aria-label', 'Controls');
-    Object.keys(TABS).forEach(function (t) { var b = el.tabs[t] = tb.appendChild(mk('button', 'cc-tab ' + loop(t), TABS[t])); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'cc-tab-' + t; b.setAttribute('aria-controls', 'ccPage'); b.setAttribute('data-tab', t); var q = Object.keys(LETTER).filter(function (l) { return LETTER[l] === t; })[0].toUpperCase(); b.title = TABS[t] + ' controls (key ' + q + '; ' + q + ' again: back to the tab before)'; b.setAttribute('aria-keyshortcuts', q); opener(b, t); if (Object.keys(el.tabs).length === (pp() ? 3 : ROW1)) tb.appendChild(mk('i', 'cc-brk')); });
+    Object.keys(TABS).forEach(function (t) { var b = el.tabs[t] = tb.appendChild(mk('button', 'cc-tab ' + loop(t), TABS[t])); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'cc-tab-' + t; b.setAttribute('aria-controls', 'ccPage'); b.setAttribute('data-tab', t); var q = Object.keys(LETTER).filter(function (l) { return LETTER[l] === t; })[0].toUpperCase(); b.title = TABS[t] + ' controls (key ' + q + '; ' + q + ' again: back to the tab before)'; b.setAttribute('aria-keyshortcuts', q); opener(b, t); if (Object.keys(el.tabs).length === (pp() ? 2 : ROW1)) tb.appendChild(mk('i', 'cc-brk')); });
     /* not Up and Down: on this board they are the rods (ui/app.js), whatever has the focus */
     tb.addEventListener('keydown', function (e) { var K = Object.keys(TABS), i = K.indexOf(e.target.getAttribute('data-tab')), N = K.length, d = { ArrowRight: 1, ArrowLeft: N - 1 }[e.key], n = e.key === 'Home' ? 0 : e.key === 'End' ? N - 1 : d ? (i + d) % N : -1; if (i < 0 || n < 0) return; e.preventDefault(); show(K[n]); el.tabs[K[n]].focus(); });
-    el.slot = pn.appendChild(mk('div', 'cc-slot')); el.slot.id = 'ccPage'; el.slot.setAttribute('role', 'tabpanel');
+    el.slot = (pp() ? el.low = pn.appendChild(mk('div', 'pp-low')) : pn).appendChild(mk('div', 'cc-slot'));   /* pp-low: the lower card. It is as high as its page, or as the room; the page scrolls in it */ el.slot.id = 'ccPage'; el.slot.setAttribute('role', 'tabpanel');
     need();
     if (PANEL) at(pn, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
     /* closed bodies stay in the page: the board keeps painting their tiles */
@@ -623,7 +623,7 @@
     [].forEach.call(all('.cc-sec, .cc-pin [data-sec]'), function (x) { x.classList.toggle('cc-mark', !!mark && (x.getAttribute('data-sec') === mark || (WITH[mark] || []).indexOf(x.getAttribute('data-sec')) >= 0)); });
     Object.keys(TABS).forEach(function (i) { var sel = i === page; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); el.tabs[i].tabIndex = sel ? 0 : -1; if (sel) el.slot.setAttribute('aria-labelledby', el.tabs[i].id); });
     if (mark && !pp()) [].concat([].slice.call(el.bodies[page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
-    if (pp()) { C1.fill(el, page, mark); lend(false); } else { el.slot.appendChild(el.bodies[page]); lend(shown('emergency')); }
+    if (pp()) { C1.fill(el, page, mark); PP.rank(el, page); lend(false); } else { el.slot.appendChild(el.bodies[page]); lend(shown('emergency')); }
     /* A TAB OPENS AT ITS TOP (play-test 2026-12-26: Primary opened at Relief, where Reactor had been left, its heaters and spray out of sight). What a walkthrough asks for is then brought into sight: seek(), on the phone its bring() */
     el.slot.scrollTop = 0; el.sought = ''; if (PH()) PH().opened(); else if (mark && pp()) into(C1.boxes()[mark]); else if (mark) into(el.bodies[page].querySelector('.cc-mark'));
     var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();

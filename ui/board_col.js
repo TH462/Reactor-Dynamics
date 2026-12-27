@@ -11,9 +11,9 @@
   /* name: [height, title, loop (P primary, S steam, C cooling water), [[tile, x, y, width, height] | text], half as wide] . x of a figure is its right end */
   var K3 = function (a, b, c, y) { return [[a, 10, y, 55, 25], [b, 70, y, 55, 25], [c, 130, y, 55, 25]]; };
   var TIGHT = {
-    rod: [180, 'ROD CONTROL', 'P', [C(4, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 152, 55, 22], ['imrpk8grvcz', 70, 152, 55, 22], ['imrpk8kjsjs', 130, 152, 55, 22]]],
-    load: [61, 'TURBINE-GENERATOR', 'S', [T(10, 32, 'LOAD'), ['imro8rmka2y', 48, 25, 78, 30], ['imro8lddxi', 132, 27, 53, 25]]],
-    boron: [61, 'BORON', 'P', [['ims2jva1ff5', 119, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 26, 55, 28], ['imrpq29jo7t', 75, 25, 110, 30]]],
+    rod: [180, 'ROD CONTROL', 'P', [C(5, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 152, 55, 22], ['imrpk8grvcz', 70, 152, 55, 22], ['imrpk8kjsjs', 130, 152, 55, 22]]],
+    load: [61, 'TURBINE-GENERATOR', 'S', [T(10, 32, 'LOAD'), ['imro8rmka2y', 50, 25, 78, 30], ['imro8lddxi', 132, 27, 53, 25]]],
+    boron: [61, 'BORON', 'P', [['ims2jva1ff5', 122, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 26, 55, 28], ['imrpq29jo7t', 75, 25, 110, 30]]],
     shut: [59, 'SHUTDOWN', 'P', [['imrpnzfsfcx', 185, 2], ['imrpnyaxsb3', 10, 25, 85, 28], ['imrpnyf37ju', 100, 25, 85, 28]]],
     om: [42, '', 'P', [['bdOneOverM', 6, 5, 83, 32]], 1], blocks: [42, '', 'P', [['imrsk4xz2dm', 6, 5, 83, 32]], 1], mg: [42, '', 'P', [['bdRodMg', 6, 4, 83, 34]], 1],
     rcp: [42, '', 'P', [T(8, 2, 'RCP'), C(2, '', '=flowpct'), ['imrsjy59pnu', 6, 17, 39, 22], ['imrsjy1m9g', 50, 17, 39, 22]], 1],
@@ -29,7 +29,7 @@
     rhr: [79, 'RHR', 'P', [T(42, 10, 'HX SPLIT'), ['ims3xu86zm5', 112, 4, 73, 26], T(10, 33, 'COOLDOWN'), C(33, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 50, 85, 25], ['ims3xfeye1q', 100, 50, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
     chg: [63, 'CHARGING', 'P', [['imrpq48hn3t', 105, 4, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 33))],
-    valves: [66, '', 'P', [T(10, 11, 'PORV'), ['bdVlvPorv', 46, 6, 44, 25], T(97, 11, 'BLOCK'), ['bdVlvBlock', 144, 6, 44, 25], T(10, 41, 'MSIV'), ['bdVlvMsiv', 46, 36, 44, 25], T(97, 41, 'AFW'), ['bdVlvAfw', 144, 36, 44, 25]]]
+    valves: [66, '', 'P', [T(7, 11, 'PORV'), ['bdVlvPorv', 46, 6, 44, 25], T(96, 11, 'BLOCK'), ['bdVlvBlock', 144, 6, 44, 25], T(7, 41, 'MSIV'), ['bdVlvMsiv', 46, 36, 44, 25], T(96, 41, 'AFW'), ['bdVlvAfw', 144, 36, 44, 25]]]
   };
   var TABS = { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, TOP = ['rod', 'load', 'boron'],
     /* The order of the boxes: no key that stops something or lets water out (ECCS STOP, RCP OFF, PORV OPEN) lies where another tab has a harmless one that is pressed often, and a box of two tabs stands high in both */
@@ -78,6 +78,6 @@ words: function () { var W = RD.BoardTabWords; if (said || !W || !RD.MANUAL_PROC
     first: function () { try { var t = localStorage.getItem(KEY); if (TABS[t]) return t; } catch (e) {} return page0; },
     /* the size: the old board's own at the same window or larger, and at 1366x768 the largest at which every tab stands whole */
     base: function () { var s = OLD ? innerHeight * 0.000937 : Math.max(0.87, innerHeight * 0.00101); return Math.round(W * Math.min(1.6, Math.max(0.87, s)) + 8); },
-    scale: function (col, panel) { var s = (col.clientWidth - 8) / W; panel.style.zoom = s; panel.style.width = W + 'px'; var H = Math.floor((col.clientHeight - 2) / s); panel.style.height = H + 'px'; col.classList.toggle('pp-air', H > 950 && !OLD); }
+    scale: function (col, panel) { var s = (col.clientWidth - 8) / W; panel.style.zoom = s; panel.style.setProperty('--zs', s.toFixed(4)); panel.style.width = W + 'px'; var H = Math.floor(col.clientHeight / s * 100) / 100; panel.style.height = H + 'px'; col.classList.toggle('pp-air', H > 950 && !OLD); }
   };
 })();

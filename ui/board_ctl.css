@@ -72,33 +72,19 @@
 
 .cc.pp-ctmt .cc-wall { stroke: #b9cbd8; } .cc.pp-ctmt .cc-wash { opacity: .12; }   /* the Containment tab: the building is its machine */
 
-/* TWO BOXES in the column, with the screen's own gap between them, like the clock and the walkthrough beside it: SCRAM, rods and load above, always there; the tabs and what they hold below
- * (owner, 2026-12-26: "need a divider of some sort between them and the tabs so the tabs are obviously a different panel") */
-.pwr-board-stage.pp-col { padding: 0; border: 0; border-radius: 0; background: none; }
-.cc.pp.pp-col :is(.cc-top, .cc-pin, .cc-tabs, .cc-slot) { background: #0b1118; border: 1px solid var(--border); }
-.cc.pp.pp-col .cc-top { padding: 8px 14px 0; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
-.cc.pp.pp-col .cc-pin { margin: 0; padding: 16px 14px 12px; border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
-.cc.pp.pp-col .cc-tabs { padding: 4px 8px 0; background: #131c26; border-color: var(--border) var(--border) #2c3b49; border-radius: var(--radius) var(--radius) 0 0; }
-.cc.pp.pp-col .cc-slot { padding: 12px 14px 8px; border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
-
 /* ONE COLUMN of the old board's boxes: ui/board_col.js. The tiles bring their own look; here only the column, the gap over the tabs, and the tabs */
 @media (max-width: 1200px) and (max-aspect-ratio: 13/10) { .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr) var(--ctl-w); } }
-.pwr-board-stage.pp-col { display: block; padding: 1px 4px; background: none; } .pp-col [hidden], .pp-col .cc-store, .pp-col .cc-gone { display: none !important; }
+.pwr-board-stage.pp-col { display: block; padding: 0 4px; border: 0; border-radius: 0; background: none; overflow: visible; z-index: 1; } .pp-col [hidden], .pp-col .cc-store, .pp-col .cc-gone { display: none !important; }
 .pp-col > .cc-panel { position: relative; display: flex; flex-direction: column; gap: 0; }
-.pp-col .cc-pin { flex: none; display: flex; flex-direction: column; gap: 3px; } .pp-box { position: relative; flex: 0 0 auto; width: 195px; } .pp-box.pp-half { width: 96px; }
+.pp-col .cc-pin { flex: none; display: flex; flex-direction: column; gap: var(--row); } .pp-box { position: relative; flex: 0 0 auto; width: 195px; } .pp-box.pp-half { width: 96px; }
 .pp-col .pp-text { position: absolute; color: #8ba4b6; font: 600 13px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; white-space: nowrap; }
-.pp-col .cc-tabs { flex: none; display: flex; flex-wrap: wrap; margin: 11px -4px 3px; background: #131c26; border-top: 1px solid #33475a; border-bottom: 1px solid #2c3b49; }
-.pp-col .cc-tab { flex: 0 0 50%; box-sizing: border-box; height: 25px; padding: 0; font: 600 13px/1 var(--font-ui, system-ui, sans-serif); color: #a3b5c2; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
-.pp-col .cc-tab:hover { color: #fff; } .pp-col .cc-tab.cc-sel { color: #fff; background: #22313f; border-color: #dfe7ec; } .pp-col .cc-tab.cc-is-y { color: #ffd166; } .pp-col .cc-tab.cc-is-r { color: #ff8a72; } .pp-col .cc-tab.cc-want { box-shadow: inset 0 0 0 2px #4fe3ff; } .pp-col .cc-tab.cc-want2 { box-shadow: inset 0 0 0 1px #2b8fa3; }
-.pp-col .cc-slot { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; position: relative; } .pp-col .cc-slot:has(.bd-pop) > .pp-box:not([data-box="blocks"]) { display: none; } .pp-col .cc-slot .bd-pop { position: static !important; min-width: 0; max-width: 195px; }
+.pp-col .cc-slot { flex: 0 1 auto; min-height: 0; overflow: hidden auto; scrollbar-width: none; display: flex; flex-wrap: wrap; align-content: flex-start; gap: var(--row) 3px; position: relative; } .pp-col .cc-slot:has(.bd-pop) > .pp-box:not([data-box="blocks"]) { display: none; } .pp-col .cc-slot .bd-pop { position: static !important; min-width: 0; max-width: 195px; }
 .pp-col .cc-hint > * { outline: 2px solid #fff; outline-offset: 1px; } .pp-box.pp-mark { box-shadow: 0 0 0 1.5px #dfe7ec; border-radius: 8px; }
 .pp-col .pp-dev { position: absolute; left: 10px; width: 175px; height: 24px; } .pp-col .pp-dev .pp-text { left: 0; top: 0; } .pp-col .pp-dev .pp-fig { position: absolute; left: auto !important; right: 0; top: -2px !important; transform: none !important; font: 700 15px/18px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace !important; }
 .pp-col .pp-fig .cc-u { font-size: 11px; font-weight: 400; font-style: normal; margin-left: 5px; } .pp-col .pp-track { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #1d2934; } .pp-col .pp-track > .pp-is { top: -3px; height: 11px; } .pp-col .pp-track > .pp-goal { top: -3px; height: 11px; } .pp-ranged .pp-track { background: #c99a2e !important; } .pp-ranged .pp-track > .pp-ok { background: #38a169 !important; }   /* a step's range: green in it, yellow outside */
 .pp-col:not(.pp-was) .bd-num-hint, .pp-col:not(.pp-was) .bd-num-cap { display: none; } .pp-col:not(.pp-was) .bd-num-frame:focus-within { z-index: 3; } .pp-col .bd-tile:focus-within > .bd-num-hint { display: block; z-index: 9; padding: 1px 4px; background: #0b1118; }
-.pp-col .pp-down { height: 26px; }
 .pp-col:not(.pp-was) [data-item="bdAdvSp"] .bd-num-unit, .pp-col:not(.pp-was) [data-item="bdAdvSp"] .bd-num-frame span { font-size: 11px !important; } .pp-col .bd-value { white-space: nowrap; }
 .pp-col:not(.pp-was) .bd-num-frame input { min-width: 0; padding: 0 2px 0 0 !important; } .pp-col:not(.pp-was) .bd-num-frame .bd-num-unit { padding: 0 3px 0 1px !important; margin: 0 !important; }
-.pp-air .cc-pin, .pp-air .cc-slot { gap: 6px 3px; } .pp-air .cc-tabs { margin: 16px -4px 6px; }
 /* a secondary reading: its figure 80 % of a main one, its name dimmer; at least 12 px on the screen where all are drawn. Out of its range or named by a step it is marked */
 .cc.pp:not(.pp-col) { --more: max(12px, calc(12.1px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .cc-tag.pp-more .cc-copy .cc-n, .cc.pp .pp-li .cc-copy, .cc.pp .pp-li .cc-copy .cc-n { font-size: max(13.2px, var(--more)) !important; }
 .pp-col .pp-dev .pp-text { letter-spacing: 0.02em; }
@@ -107,7 +93,6 @@
 .cc.pp .cc-tag.pp-odd:not(.pp-in)::before { border-color: var(--al, #8fa3b2); } .cc.pp .cc-tag[style*="--al"]:not(.pp-in)::before { border-width: 2px !important; } .cc.pp .cc-tag.cc-guide:not(.pp-in) { outline: none; } .cc.pp .cc-tag.cc-guide:not(.pp-in)::before { border: 2px solid #4fe3ff; }
 
 .pp-col .pp-side { right: 8px; font-size: 11px; letter-spacing: 0; } .pp-col .pp-side .cc-copy, .pp-col .pp-side .cc-n { font: 700 12px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; color: #dfe7ec; } .pp-col .pp-side .cc-u { font-size: 11px; font-weight: 400; font-style: normal; margin-left: 3px; }
-.pp-col .cc-tab { flex: 1 0 auto; } .pp-col .cc-tab:is([data-tab="startup"], [data-tab="power"]) { flex-basis: 50%; }
 .pp-box.pp-is-y::after, .pp-box.pp-is-r::after { content: ""; position: absolute; inset: 0; border: 2px solid #ffd166; border-radius: 8px; pointer-events: none; } .pp-box.pp-is-r::after { border-color: #ff6a4d; }   /* the control the yellow or red tab leads to */
 /* THE PLAIN FACE of the panel (.pp-plain; the switch FACE is at the top of ui/board_ctl.js): the diagram's own letters, figures of equal width, no spacing between letters. No box, key or place changes: only the letters, and the smallest of them
  * are larger where their box has the room (owner, 2026-12-26, on fonts) */
@@ -165,3 +150,37 @@
 .cc.pp.cc-small .cc-tag .pp-st.cc-copy, .cc.pp.cc-small .cc-tag .pp-st .cc-n { font-size: calc(var(--more) * 1.02) !important; } .cc.cc-small .pp-two .pp-li { height: 38px; gap: 3px; }
 /* the smallest windows (1280x720): the diagram's lettering is not let under 11 px of the screen; at 1366x768 and above it is as it was, 19.9 of the board's units */
 .cc.pp.cc-small:not(.pp-col) { --sm: max(19.9px, calc(11.05px / var(--bd-s, 1))); --fs: var(--sm); --fv: var(--sm); --ft: var(--sm); }
+
+/* TWO CARDS ON THE DIAGRAM'S EDGE (owner, 2026-12-27: "the control cards would look better if the top and bottom cards were distinctly two separate cards and they were visually attached to the diagram boarder."). Above: rods, load, boron.
+ * Below: the tabs and their page. The panel is drawn with a zoom, --zs; what must be a pixel of the screen is divided by it. --ol is the way from the boxes to the diagram's border, over the gap of the screen and that border itself, --or
+ * the way to the cards' right edge: the bar has its own gap there. The diagram's border has the cards' colour, so that it is one line that runs into them */
+.app.pwr-synoptic.pp-on { --card: #0e1216; --card-line: #3d5266; }
+.app.pwr-synoptic.pp-on > .plant-area { border-color: var(--card-line); border-top-right-radius: 0; } .app.pwr-synoptic.pp-on .view-area { border-right-color: transparent; border-bottom-right-radius: 0; }
+.pp-col > .cc-panel { --px: calc(1px / var(--zs, 1)); --ol: calc(13 * var(--px)); --or: calc(2 * var(--px)); --row: 3px; }
+.pp-col .cc-pin { position: relative; padding: 4px 0 2px; } .pp-col .cc-pin::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--or)) 0 calc(-1 * var(--ol)); }
+.pp-col .cc-pin::before, .pp-col .pp-low { background: var(--card); border: var(--px) solid var(--card-line); border-left: 0; border-radius: 0 10px 10px 0; }
+.pp-col.pp-full .pp-low { flex-grow: 1; } .app.pwr-synoptic.pp-on:has(> .pp-full) > .plant-area { border-bottom-right-radius: 0; }   /* a card that reaches the foot of the diagram ends on its line */
+.pp-col .pp-low { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; margin: 0 calc(-1 * var(--or)) 0 calc(-1 * var(--ol)); border-top-right-radius: 4px; } .pp-col .cc-slot { padding: 2px 0 3px var(--ol); }
+/* the boxes in them: no frame, no fill; a thin line between two groups, upright between two that share a row. A walkthrough's ring comes with its own box-shadow and stays */
+.pp-col:not(.pp-was) .pp-box > .bd-card.bd-card.bd-card { background: none; border-color: transparent; }
+.pp-col .pp-box + .pp-box::before { content: ""; position: absolute; left: 4px; right: 4px; top: calc((var(--row) + var(--px)) / -2); border-top: var(--px) solid #2b3c4b; } .pp-col .pp-box.pp-half + .pp-box.pp-half::before { left: -2px; right: auto; top: 7px; bottom: 5px; border-top: 0; border-left: var(--px) solid #2b3c4b; }
+.pp-col .cc-slot:has(.bd-pop) > .pp-box::before { display: none; }
+/* FILE TABS ("The tabs on the bottom card don't look like selectable cards.  Could you use a file tab look with them?"). .pp-f2: the second row is in front. The back row runs 2 px under the front one; the open tab covers the card's upper line */
+.pp-col .cc-tabs { flex: none; position: relative; z-index: 1; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0 3px; margin: 9px calc(4 * var(--px) - var(--or)) calc(-1 * var(--px)) calc(5 * var(--px) - var(--ol)); }
+.pp-col .cc-brk { flex: 0 0 100%; height: 0; order: 2; margin: 0 0 0 -3px; } .pp-col .cc-tab { order: 3; z-index: 2; } .pp-col .cc-brk ~ .cc-tab { order: 1; z-index: 1; } .pp-col .pp-f2 .cc-tab { order: 1; z-index: 1; } .pp-col .pp-f2 .cc-brk ~ .cc-tab { order: 3; z-index: 2; }
+.pp-col .cc-tab[data-tab="cooldown"] { flex-basis: 58.5%; } .pp-col .cc-tab[data-tab="emergency"] { flex-basis: 37.5%; }   /* shares of the row, not the words' own widths: another face cannot make a third row */
+.pp-col .cc-tab { flex: 1 1 40%; min-width: 0; box-sizing: border-box; position: relative; height: 21px; padding: 0; font: 600 12.5px/1 var(--font-ui, system-ui, sans-serif); color: #a9bccb; background: #1c2833; border: var(--px) solid var(--card-line); border-bottom: 0; border-radius: 8px 8px 0 0; white-space: nowrap; cursor: pointer; }
+.pp-col .cc-tabs:not(.pp-f2) .cc-brk ~ .cc-tab, .pp-col .cc-tabs.pp-f2 .cc-tab:not(.cc-brk ~ .cc-tab) { height: 25px; margin-bottom: -2px; padding-bottom: 1px; }
+.pp-col .cc-tab:is(:hover, .cc-near) { color: #fff; background: #2a3b4a; border-color: #5b7890; }
+.pp-col .cc-tab.cc-is-y { color: #ffd166; background: #362d12; border-color: #a5842f; } .pp-col .cc-tab.cc-is-r { color: #ff9a85; background: #451a12; border-color: #c2503a; } .pp-col .cc-tab:is(.cc-is-y, .cc-is-r):hover { filter: brightness(1.25); }
+.pp-col .cc-tabs .cc-tab.cc-sel { z-index: 3; height: 24px; margin-bottom: calc(-1 * var(--px)); padding-bottom: 0; color: #fff; background: var(--card); border-color: #5b7890; box-shadow: inset 0 2.5px 0 #5fb8e8; } .pp-col .cc-tabs .cc-tab.cc-sel.cc-is-y { color: #ffd166; } .pp-col .cc-tabs .cc-tab.cc-sel.cc-is-r { color: #ff9a85; }
+.pp-col .cc-tabs .cc-tab.cc-want { z-index: 4; box-shadow: inset 0 0 0 2px #4fe3ff; } .pp-col .cc-tabs .cc-tab.cc-want2 { z-index: 4; box-shadow: inset 0 0 0 1px #2b8fa3; } .pp-col .cc-tabs .cc-tab:focus-visible { z-index: 5; outline: 2px solid #dfeaf2; outline-offset: -4px; }
+.pp-col .pp-down { height: 26px; border-radius: 0 0 10px 0; background: linear-gradient(#0e121600, var(--card) 30%); }
+.pp-air > .cc-panel { --row: 6px; } .pp-air .cc-pin { padding: 6px 0 4px; } .pp-air .cc-tabs { margin-top: 20px; } .pp-air .cc-slot { padding-top: 6px; padding-bottom: 6px; }
+/* four words of the plain face that filled their place: MANUAL its key, CLOSE its small key, STANDBY up to AUTO */
+.pp-plain :is([data-item="imro900yzeq"], [data-item="imro96ei9hd"], [data-item="imrprbi6ui1"]) button { font-size: 11px !important; } .pp-plain .cc-slot [data-item="ims3xw3vue6"] { font-size: 11px !important; }
+.pp-col.pp-plain :is([data-item="bdVlvPorv"], [data-item="bdVlvBlock"], [data-item="bdVlvMsiv"], [data-item="bdVlvAfw"]) button { font-weight: 500 !important; letter-spacing: -0.25px !important; }
+/* THE DRAG BARS (owner, 2026-12-27: "The drag bars are encroaching the tabs and no longer look like drag bars."): a grey handle with grip lines, in the gap it moves. The whole edge can be dragged, as before */
+.app.pp-on .bd-split::after, .app.pp-on .bd-split:is(:hover, .bd-dragging)::after { width: 7px; height: 58px; border-radius: 4px; opacity: 1; background: repeating-linear-gradient(#1a232b 0 1.5px, #1a232b00 1.5px 5.5px) center / 5px 23.5px no-repeat, #8d9dab; transition: background-color .12s ease; }
+.app.pp-on .bd-split-h::after, .app.pp-on .bd-split-h:is(:hover, .bd-dragging)::after { width: 58px; height: 7px; background: repeating-linear-gradient(90deg, #1a232b 0 1.5px, #1a232b00 1.5px 5.5px) center / 23.5px 5px no-repeat, #8d9dab; } .app.pp-on .bd-split:is(:hover, .bd-dragging)::after { background-color: #c3d0da !important; }
+@media (max-width: 760px) { .pp-col > .cc-panel { --ol: calc(2 * var(--px)); } .pp-col .cc-pin::before, .pp-col .pp-low { border-left: var(--px) solid var(--card-line); border-radius: 10px; } }   /* the cards stand under the diagram: nothing to be attached to */

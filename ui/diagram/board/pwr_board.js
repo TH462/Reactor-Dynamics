@@ -124,7 +124,9 @@
     try { localStorage.setItem(SPLIT_KEY, JSON.stringify(manual)); } catch (e) {}
   }
   var splitV = null, splitH = null, splitC = null;   // C: between the diagram and the control panel (ui/board_ctl.js)
-  var CTL_MIN = 178, CTL_MAX = 340;
+  /* THE CONTROLS HAVE NO DIVIDER (owner, 2026-12-27: "I don't think we need one to the left of the control panels. Why would we need to resize them?"): their width follows the window. ?ctlgrip=1 brings it back for a comparison;
+     a width dragged while there was one stays stored and counts only there. */
+  var CTL_MIN = 178, CTL_MAX = 340, CTL_GRIP = /[?&]ctlgrip=1\b/.test(location.search || '');
   function ctlCol() { var c = document.getElementById('ctlCol'); return c && c.offsetWidth ? c : null; }
   function ctlBase() { return RD.BoardCol ? RD.BoardCol.base() : CTL_MIN; }   // until the player drags it
 
@@ -157,7 +159,7 @@
       splitV.addEventListener('dblclick', function () { resetSplit(app, 'v'); });
       app.appendChild(splitV);
     }
-    if (ctlCol() && !splitC) {
+    if (CTL_GRIP && ctlCol() && !splitC) {
       splitC = h('div', { className: 'bd-split bd-split-v bd-split-c', title: 'Drag to resize the controls. Double-click to reset.' });
       splitC.addEventListener('pointerdown', function (e) { beginDrag(e, app, 'c'); });
       splitC.addEventListener('dblclick', function () { resetSplit(app, 'c'); });
@@ -181,16 +183,17 @@
     var va = view.getBoundingClientRect();
     var right = app.querySelector('.right-col'), plant = app.querySelector('.plant-area');
     if (right && plant) {
-      var ctl = ctlCol(), cr = ctl && ctl.getBoundingClientRect(), vr = cr ? cr.right : va.right;   // the control panel stands between
+      var ctl = ctlCol(), cr = ctl && ctl.getBoundingClientRect(), vr = cr ? cr.right - 2 : va.right, gap = right.getBoundingClientRect().left - vr;   // the control panel stands between; its cards end 2 px inside it
       splitV.style.left = (vr - ar.left) + 'px';
-      splitV.style.width = Math.max(9, right.getBoundingClientRect().left - vr) + 'px';
-      splitV.style.setProperty('--grip-x', (cr ? 4.5 : (plant.getBoundingClientRect().right - va.right) / 2) + 'px');
+      splitV.style.width = Math.max(9, gap) + 'px';
+      splitV.style.setProperty('--grip-x', (cr ? Math.max(9, gap) / 2 : (plant.getBoundingClientRect().right - va.right) / 2) + 'px');
       splitV.style.setProperty('--grip-y', (va.top - ar.top + va.height / 2) + 'px');
     }
     if (splitC && ctl) {
       splitC.style.left = (cr.left - ar.left - 9) + 'px'; splitC.style.width = '9px';
       splitC.style.setProperty('--grip-x', '4.5px'); splitC.style.setProperty('--grip-y', (va.top - ar.top + va.height / 2) + 'px');
     }
+    if (ctl) RD.BoardCtl.grip();   // beside the cards: the middle of the window
     var below = app.querySelector('#scannerPanel') || app.querySelector('.plant-area > .bottom-row');
     if (below) {
       splitH.style.top = (va.bottom - ar.top) + 'px';
@@ -264,7 +267,7 @@
    * turns "the board opened wrong after an update" into "the board opened at the nearest
    * legal size". */
   function applyManual(app) {
-    var cw = ctlCol() ? Math.max(CTL_MIN, Math.min(CTL_MAX, manual.ctlW || ctlBase(), Math.max(CTL_MIN, innerWidth - 760))) : 0;
+    var cw = ctlCol() ? Math.max(CTL_MIN, Math.min(CTL_MAX, CTL_GRIP && manual.ctlW || ctlBase(), Math.max(CTL_MIN, innerWidth - 760))) : 0;
     if (cw) app.style.setProperty('--ctl-w', cw + 'px');
     if (manual.simW != null) {
       var w = Math.max(320, Math.min(SIMCOL_DRAG_MAX, manual.simW));

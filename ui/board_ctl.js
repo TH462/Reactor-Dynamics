@@ -7,8 +7,8 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}, NS = 'http://www.w3.org/2000/svg';
-  /* THE LETTERS OF THE PANEL, the owner's to choose (asked 2026-12-26): 'typewriter', as on the board before it, or 'plain', the diagram's own. To change it, change this word. ?font=sans and ?font=mono show one or the other for a look */
-  var FACE = 'typewriter';
+  /* THE LETTERS OF THE PANEL: 'plain', the diagram's own, as in the pictures the owner chose the two cards from (2026-12-27), or 'typewriter', as on the board before it. To change it, change this word. ?font=sans and ?font=mono show one or the other for a look */
+  var FACE = 'plain';
   if (RD.BoardChoice && RD.BoardChoice.classic) return;
   var plain = (/[?&]font=(sans|mono)\b/.exec(location.search || '') || [0, FACE === 'plain' ? 'sans' : 'mono'])[1] === 'sans';
   var gauges = [], aims = [], col = null, stage = null, low = null, own = [];
@@ -187,7 +187,23 @@
     col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (plain) col.classList.add('pp-plain'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
-  function size() { var p = col && col.querySelector('.cc-panel'); if (p) RD.BoardCol.scale(col, p); }
+  function size() { var p = col && col.querySelector('.cc-panel'); if (p) RD.BoardCol.scale(col, p); grip(); }
+  /* THE BAR IN THE GAP beside the cards stands in the middle of the window's height (owner, 2026-12-27: "The drag bars are encroaching the tabs and no longer look like drag bars."). Where that comes within 12 px of the tabs it stands just below them */
+  function grip() {
+    var app = document.querySelector('.app'), t = col && col.querySelector('.cc-tabs'), y = window.innerHeight / 2, r = t && t.getBoundingClientRect(), H = 29, FREE = 12; if (!app || !col) return;
+    if (r && r.height && y - H < r.bottom + FREE && y + H > r.top - FREE) y = r.bottom + FREE + H;
+    y = (y - app.getBoundingClientRect().top).toFixed(1) + 'px'; [].forEach.call(app.querySelectorAll('.bd-split-v'), function (e) { if (e.style.getPropertyValue('--grip-y') !== y) e.style.setProperty('--grip-y', y); });
+  }
+  /* THE TABS ARE FILE TABS in two rows (owner, 2026-12-27: "Could you use a file tab look with them?"). The row of the open tab stands in front, at its page; the other behind it. The rows change places only when no press is on them, or the
+   * release would come down on another tab; and the second press of a double click, now on the tab that has come to that place, does nothing. The order in the page, for the keyboard and a screen reader, stays */
+  var press = false, wait = null, last = null;
+  function rank(el, page) {
+    var tb = el.panel.querySelector('.cc-tabs'), b = tb.querySelector('.cc-brk'), t = el.tabs[page]; if (press) { wait = [el, page]; return; } wait = null;
+    tb.classList.toggle('pp-f2', !!(b && t && (b.compareDocumentPosition(t) & 4)));
+  }
+  function free() { press = false; if (wait) rank(wait[0], wait[1]); }
+  document.addEventListener('pointerdown', function (e) { press = !!(e.target.closest && e.target.closest('.pp-col .cc-tabs')); }, true); ['pointerup', 'pointercancel'].forEach(function (v) { document.addEventListener(v, function () { if (press) setTimeout(free, 0); }, true); }); window.addEventListener('blur', free);
+  document.addEventListener('click', function (e) { var t = e.target.closest && e.target.closest('.pp-col .cc-tab'); if (!t) return; if (e.detail > 1 && last && last !== t) { e.stopPropagation(); return; } last = t; }, true);
   /* ΔREF, or below 5 % power the startup rate, over the rods' keys: the figure and a quiet bar */
   function dev(h) { return function (y) {
     var e = mk('div', 'pp-dev'), q = { dev: 1, e: e, n: e.appendChild(mk('span', 'pp-text')) }; e.style.top = y + 'px'; q.d = e.appendChild(h.tile('bdTrefDev')); q.d.classList.add('pp-fig', 'pp-hue'); q.d.classList.remove('cc-gone'); q.u = e.appendChild(h.copy('imro6qsncb9')); q.u.classList.add('pp-fig'); e.appendChild(gauge('pp_dref', function () { return null; }));
@@ -229,8 +245,9 @@
   }
   /* A tab longer than the window scrolls, and says so at its foot. Looked at when the tab, the panel's size or the box above it changes, and as it is scrolled: never per frame */
   function more(el) {
-    var e = el.more; if (!e) { e = el.more = el.panel.appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
+    if (el.low && el.low.offsetHeight) { col.classList.remove('pp-full'); col.classList.toggle('pp-full', el.panel.getBoundingClientRect().bottom - el.low.getBoundingClientRect().bottom < 12); }   // the lower card ends on the diagram's foot, not a hair above it
+    var e = el.more; if (!e) { e = el.more = (el.low || el.panel).appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
     var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.bd-box-title, .pp-text'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
   }
-  RD.BoardCtl = { size: size, dev: dev, emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
+  RD.BoardCtl = { size: size, grip: grip, rank: rank, dev: dev, emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
 })();
