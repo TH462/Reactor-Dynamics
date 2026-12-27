@@ -142,13 +142,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // headless at 6x CPU throttle, 60x: 23 red/amber flips in 12 s). The page-strain verdict here flips every call; the
     // badge must hold. INJECTION: drop the 3 s hold in syncPacingUI -> red.
     var flips = await p.evaluate(function () { return new Promise(function (res) {
-      var real = RD.Perf.summary, n = 0, ch = 0, el = document.getElementById('ffRate'), last = null;
+      var real = RD.Perf.summary, n = 0, ch = 0, t0 = performance.now(), el = document.getElementById('ffRate'), last = null;
       RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; return x; };
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 });
       var mo = new MutationObserver(function () { var b = el.classList.contains('bad'); if (last !== null && b !== last) ch++; last = b; });
       mo.observe(el, { attributes: true, attributeFilter: ['class'] });
-      setTimeout(function () { mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res(ch + ' flips over ' + n + ' verdicts'); }, 2500); }); });
-    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', /^0 flips over ([4-9]|\d{2,}) verdicts$/.test(flips), flips);
+      /* ENOUGH VERDICTS, NOT A FIXED 2.5 s (2026-12-27, GitHub run 52106090196: a slow machine gave 3 verdicts in it, for 4 or more). The badge may change once in 3 s, so `may` grows with the
+       * time taken, and the ride goes on until the verdict has turned at least three times more often than that. INJECTION, by hand: `>= 3000` in syncPacingUI made `>= 0` -> red. */
+      var look = setInterval(function () { var ms = performance.now() - t0, may = Math.floor(ms / 3000); if (ms < 2500 || (n < may + 4 && ms < 30000)) return;
+        clearInterval(look); mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ ch: ch, n: n, may: may }); }, 100); }); });
+    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', flips.ch <= flips.may && flips.n >= flips.may + 4, flips.ch + ' flips over ' + flips.n + ' verdicts, ' + flips.may + ' allowed');
     // AND A STRAIN THAT STANDS STILL SHOWS (critic round 1: the window above is shorter than the hold, so a badge that never
     // goes red would pass it). Strain held true: red after 2.5-4.2 s; released: out of red after 2.5-4.2 s (the floor pins
     // the 3 s hold; the ceiling leaves room for a CI runner's ~450 ms between verdicts; MEASURED locally 3.10-3.20 s).

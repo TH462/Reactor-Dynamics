@@ -11,6 +11,7 @@
  *   id, leg, steps [first, last]      where it listens
  *   row_met / row_unmet               optional, indices of the present step's lines that must be / must not be checked off
  *   row_met_at / row_unmet_at { step: [i...] }   the same, for one step of several
+ *   not_in_wait                       silent, and forgets, while the card counts a wait after a change the player made (ctx.wait): the card says wait, so nothing else asks for a change
  *   after_trip                        it may speak while the reactor is scrammed. Every other rule is silent then, and forgets what it was saying.
  *   owns_trip                         the trip itself is the mistake, and the message cures it: the walkthrough's trip notice stands back while it speaks
  *   when [pred...]                    ALL must hold for `hold_s` plant-seconds, then it speaks
@@ -114,7 +115,7 @@
     return r.leg === ctx.leg && ctx.step >= r.steps[0] && ctx.step <= r.steps[1] &&
       (met || []).every(function (i) { return !!rows[i]; }) && !((r.row_unmet_at ? r.row_unmet_at[ctx.step] : r.row_unmet) || []).some(function (i) { return !!rows[i]; });
   }
-  /* ctx: { leg, step (1-based), rows [checked off?], t (plant seconds), refused { action: time } } */
+  /* ctx: { leg, step (1-based), rows [checked off?], wait: the card counts a wait, t (plant seconds), refused { action: time } } */
   function step(rules, prev, s, ctx) {
     var t = ctx.t, st = prev ? JSON.parse(JSON.stringify(prev)) : fresh(), best = null;
     if (st.leg !== ctx.leg) st = fresh();
@@ -136,7 +137,9 @@
     rules.forEach(function (r) {
       var q = st.rules[r.id] || off(null), hist = Object.assign({ first: st.first, heard: st.heard[r.id], refused: ctx.refused }, st.hist[r.id]);
       if (q.quiet && (q.quiet.till_step != null ? ctx.step >= q.quiet.till_step : q.quiet.step != null ? q.quiet.step !== ctx.step : t >= q.quiet.until)) q.quiet = null;
-      if (!listens(r, ctx) || (q.on && r.unless && all(s, r.unless, null, t))) q = off(q.quiet);   // `unless` takes a standing message down too: LATCH was asked for while main feed had isolated again
+      delete q.hush;
+      if (r.not_in_wait && ctx.wait) { q = off(q.quiet); q.hush = true; }   // `hush`: it went for the wait, not because it was cured
+      else if (!listens(r, ctx) || (q.on && r.unless && all(s, r.unless, null, t))) q = off(q.quiet);   // `unless` takes a standing message down too: LATCH was asked for while main feed had isolated again
       else if (!q.on) {
         var bad = all(s, r.when, hist, t) && !(r.unless && all(s, r.unless, null, t));
         if (bad && q.since == null) q.step0 = ctx.step;

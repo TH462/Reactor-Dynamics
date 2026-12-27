@@ -396,6 +396,11 @@
 
 .bd-num-steps button:hover { color: #e8f2f8; }
 
+/* a box that takes no number now: the grey of a dead key (.bd-btn:disabled); the number stays readable, it may still be a setpoint in force */
+.bd-num-locked .bd-num-frame, .bd-num-locked .bd-num-frame:hover { border-color: #26333d; box-shadow: none; cursor: not-allowed; }
+.bd-num-locked .bd-num-frame input { color: #8a99a6 !important; pointer-events: none; }
+.bd-num-locked .bd-num-steps button { opacity: 0.45; cursor: not-allowed; }
+
 /* THE REFUSED ENTRY — a typed or nudged value the box would not take *(OWNER, 2026-09-14, #755
    item 11: "since i cant set the SET PZR PRESSURE box to below 1700, why dont we not allow this
    number to go belopw 1700 psi.")*. Same keyframe and same three finite blinks as `.bd-refused`

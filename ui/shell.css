@@ -1861,6 +1861,7 @@ select.num-input { width: auto; }
   .sim-controls .speed { grid-row: 5; }
   .sim-controls .warp-row { grid-row: 6; }
 }
+.sl-nb { white-space: nowrap; }
 .sl-go { flex: 1 1 auto; }
 .sl-start { width: 100%; font-weight: 600; }
 .sl-x { background: none; border: 0; color: var(--text-2); font-size: 16px; line-height: 1; cursor: pointer; padding: 0 4px; }

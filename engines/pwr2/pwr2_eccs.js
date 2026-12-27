@@ -193,6 +193,11 @@
     return gpmToKgs(interp(LHSI_PSIA_GPM, P_mpa * PSI_PER_MPA) * s, 1000);
   }
 
+  /* THE NAMEPLATE: every pump delivering into an empty loop, 355 gpm (118 high-head + 237 low-head). The one full scale of
+   * `hpi_flow_normalized` (pwr2_true_state) and of every surface that turns it back into gpm (the board, the charts). */
+  function ratedKgs() { return hhsiFlow(0) + lhsiFlow(0); }
+  function ratedGpm() { return ratedKgs() / 1000 * GAL_PER_M3 * 60; }
+
   var ECCS = {
     HHSI_PSIA_GPM: HHSI_PSIA_GPM,
     LHSI_PSIA_GPM: LHSI_PSIA_GPM,
@@ -321,6 +326,8 @@
         hhsi_shutoff: P * PSI_PER_MPA >= ECCS.hhsi_shutoff_psia,
         lhsi_shutoff: P * PSI_PER_MPA >= ECCS.lhsi_shutoff_psia,
         held: true, running: false,
+        demanded: !!(ec.hhsiRunning || ec.lhsiRunning), auto: ec.auto !== false,
+        powered: !drivers || drivers.ac_available !== false,
         sources: []
       };
     }
@@ -372,6 +379,8 @@
       hhsi_shutoff: P * PSI_PER_MPA >= ECCS.hhsi_shutoff_psia,
       lhsi_shutoff: P * PSI_PER_MPA >= ECCS.lhsi_shutoff_psia,
       running: powered && (ec.hhsiRunning || ec.lhsiRunning),   // a pump is turning, flow or not
+      /* why a pump is NOT turning: asked to run, switch in AUTO, bus alive. The mode word reads these (pwr2_true_state) */
+      demanded: !!(ec.hhsiRunning || ec.lhsiRunning), auto: ec.auto !== false, powered: powered,
       sources: srcs
     };
   }
@@ -381,6 +390,6 @@
   root.RD.pwr2.eccs = {
     ECCS: ECCS, ACC: ACC, createECCS: createECCS, stepECCS: stepECCS,
     createAccumulator: createAccumulator, accPressure: accPressure, accK: accK,
-    hhsiFlow: hhsiFlow, lhsiFlow: lhsiFlow, interp: interp, gpmToKgs: gpmToKgs
+    hhsiFlow: hhsiFlow, lhsiFlow: lhsiFlow, ratedKgs: ratedKgs, ratedGpm: ratedGpm, interp: interp, gpmToKgs: gpmToKgs
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

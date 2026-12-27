@@ -306,18 +306,23 @@
       when: [{ r: 'SUBCOOLING', op: '<', v: 40 }, { r: 'MARGIN_2', op: '<', v: 60 }, { r: 'SPRAY', op: '>', v: 5 }], clear: [{ r: 'SPRAY', op: '<', v: 1 }],
       say: W('Subcooling is below 40 °F and the spray is still on.'), why: W('Water starts to boil at the top of the reactor vessel, and Pressurizer level jumps.'),
       next: [{ say: 'Primary tab: press OFF under Spray.', done: [{ r: 'SPRAY', op: '<', v: 1 }], press: [{ action: 'set_spray', open: false }], hl: ['Pressurizer Spray — Off'] }] },
-    { id: 'cooldown.too_fast', leg: 'pwr_cooldown', steps: [9, 13], after_trip: true, hold_s: 60, priority: 60, pause: false, quiet_s: 600, notes: ['cooldown-11', 'cooldown-11b'],
-      when: [{ r: 'RATE_F_HR', op: '<', v: -98 }, { r: 'RHR_ALIGN', op: '>', v: 0 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -92 }], clear_hold_s: 60,
+    { id: 'cooldown.too_fast', leg: 'pwr_cooldown', steps: [9, 13], after_trip: true, not_in_wait: true, hold_s: 60, priority: 60, pause: false, quiet_s: 600, notes: ['cooldown-11', 'cooldown-11b'],
+      when: [{ r: 'RATE_F_HR', op: '<', v: -98 }, { r: 'RHR_ALIGN', op: '>', v: 0 }], clear: [{ r: 'RATE_F_HR', op: '>', v: -90.5 }], clear_hold_s: 60,
       say: W('The plant is cooling faster than 98 °F/hr.'), why: W('The limit is 100 °F/hr. Faster cooling strains the thick steel of the reactor vessel.'),
       next: [{ steps: [9, 10], say: 'Inventory tab: type 7 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 9.5 }], press: [{ action: 'set_rhr_hx', pct: 7 }], hl: ['RHR — HX Split'] },
-             { steps: [11, 13], say: 'Inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
-             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads below −92 °F/hr (for example −100), lower Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -92 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -92 }], hl: ['RHR — HX Split'] }],
+             /* step 11: the two orders of its card, 11 from above 30 % and 3 less from there on (2026-12-27: "type 11" stood beside the card's "lower Cooler flow by 3") */
+             { steps: [11, 11], say: 'Inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 30.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
+             { steps: [12, 13], say: 'Inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
+             { steps: [11, 11], say: 'If Cooldown rate reads below −90 °F/hr (for example −100), lower Cooler flow by 3. Wait 10 plant-minutes after each change, and repeat.', done: [], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -90.5 }], hl: ['RHR — HX Split'] },
+             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads below −90 °F/hr (for example −100), lower Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -90.5 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -90.5 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: -3, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'Cooldown rate', 'Coolant temp on the chart', 'Leave Cooler flow where it is.', 1200) },
-    { id: 'cooldown.too_slow', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, row_met: [0], hold_s: 900, priority: 30, pause: false, quiet_s: 1200, notes: ['cooldown-11b'],
+    /* `not_in_wait`: MEASURED 2026-12-27, straight from Shutdown Part 2, seed 42, the card followed: 4 plant-minutes after its raise of 12 this message asked for a change while the card said wait */
+    { id: 'cooldown.too_slow', leg: 'pwr_cooldown', steps: [11, 11], after_trip: true, not_in_wait: true, row_met: [0], hold_s: 900, priority: 30, pause: false, quiet_s: 1200, notes: ['cooldown-11b'],
       when: [{ r: 'RATE_F_HR', op: '>', v: -40 }, { r: 'TAVG', op: '>', v: 200 }], clear: [{ r: 'RATE_F_HR', op: '<', v: -48 }],
       say: W('The plant is cooling slower than 40 °F/hr.'), why: W('RHR is not taking much more heat than the reactor still makes.'),
-      next: [{ say: 'Inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '>', v: 10.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
-             { say: 'Wait 10 plant-minutes. If Cooldown rate still reads above −48 °F/hr (for example −40), raise Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -48 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -48 }], hl: ['RHR — HX Split'] }],
+      /* the card's own two orders, with its own numbers (2026-12-27: this message said 3 while the card said 12) */
+      next: [{ say: 'If Cooldown rate reads between −10 and 0 °F/hr, or above 0, raise Cooler flow by 12. Wait 10 plant-minutes after each change, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -9.5 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 12 } }], every_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -9.5 }], hl: ['RHR — HX Split'] },
+             { say: 'If Cooldown rate reads between −50 and −10 °F/hr (for example −40), raise Cooler flow by 3. Wait 10 plant-minutes after each change, and repeat.', done: [{ r: 'RATE_F_HR', op: '<', v: -49.5 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: 3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '>', v: -49.5 }], hl: ['RHR — HX Split'] }],
       doubt: disagree([[{ r: 'HX_SPLIT', op: 'moved', v: 9, did: 1 }, { r: 'RATE_F_HR', op: 'stuck', v: 4 }]], 'Cooldown rate', 'Coolant temp on the chart', 'Leave Cooler flow where it is.', 600) }
   ];
 })();

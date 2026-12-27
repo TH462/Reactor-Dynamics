@@ -961,7 +961,11 @@ function ck(name, ok, detail) {
     qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
   var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2);
   var qb = await qr1.locator('.bd-split-v').boundingBox(); await qr1.mouse.move(qb.x + qb.width / 2, qb.y + qb.height / 2); await qr1.mouse.down(); await qr1.mouse.move(qb.x + qb.width / 2 - 100, qb.y + qb.height / 2, { steps: 5 }); await qr1.mouse.up(); await qr1.waitForTimeout(300);
-  var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200); var qrE = await qrw(qr1);
+  /* the page gets the time it needs, up to 10 s, to store the drag and, after the reload, to take the stored width. GitHub's red (run 52106090196) was a real loss, mended in beginDrag: a slow machine let go of a bar that had been
+   * drawn again. INJECTION, by hand 2026-12-27: saveManual() left out of the drag's end in pwr_board.js -> red. */
+  await qr1.waitForFunction(function () { return /simW/.test(localStorage.getItem('RD_CARD_SPLIT') || ''); }, null, { timeout: 10000 }).catch(function () {});
+  var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200);
+  await qr1.waitForFunction(function (w) { return Math.abs(document.getElementById('viewArea').getBoundingClientRect().width - w) < 2; }, qrD[0], { timeout: 10000 }).catch(function () {}); var qrE = await qrw(qr1);
   ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrA[0] - 200 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }), JSON.stringify([qrA, qrB, qrC, qrD, qrE]));
   await qr0.context().close(); await qr1.context().close(); await qr2.context().close();
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.

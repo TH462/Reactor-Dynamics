@@ -63,9 +63,11 @@
   var _PZ2 = _CFG.pressurizer2 || {};   /* the v2 vessel block — heater ELEVATION lives here */
   var _SG = _CFG.steam_generator || {}, _EM = _CFG.emergency || {}, _TB = _CFG.turbine || {};
   var GPM_CHARGING = 450000, GPM_LETDOWN = 450000;   // = GPM_RCS_PER_FRAC (literals: run_manual_units parses these statically)
-  // ECCS full-scale = the RATED combined injection in real gpm (~324 on the declared
-  // volume — the Ginna-scaled number), computed from config so a retune moves it.
-  var GPM_HPI = Math.round(((_EM.hpi_flow_max || 2.0e-4) +
+  // ECCS full-scale = the RATED combined injection in gpm, the plant's own nameplate (pwr2_eccs ratedGpm, 355), the same
+  // number `hpi_flow` is normalized on. The retired plant's config gave 324 here and the board read 9 % low (2026-12-27);
+  // it stays only for a page that loads no PWR2 engine.
+  var _ECCS2 = (typeof RD !== 'undefined' && RD.pwr2 && RD.pwr2.eccs) || null;
+  var GPM_HPI = _ECCS2 ? _ECCS2.ratedGpm() : Math.round(((_EM.hpi_flow_max || 2.0e-4) +
     (_EM.lpi_flow_max || 1.0) * (_EM.lpi_inventory_gain || 5.2e-4)) * GPM_RCS_PER_FRAC);
   var CHARGING_MAX_GPM = GPM_CHARGING * (_RX.charging_max || 60 / 450000);
 
@@ -1716,7 +1718,7 @@
      * Do not "fix" this by folding Residual Heat Removal circulation into it: that flow is a
      * lineup FRACTION with no pump hydraulics behind it, so it has no gallons-per-minute
      * figure to fold, and putting one here on GPM_HPI's injection scale would render the
-     * plant's 1,000 gpm floor as roughly 324 gpm — a number meaning nothing on either side. */
+     * plant's 1,000 gpm floor as roughly 355 gpm — a number meaning nothing on either side. */
     ims3w1cb6jc: function (s) { return dQ((IN(s).hpi_flow || 0) * GPM_HPI); },   // ECCS flow (true hpi_flow)
     ims3w1lj7n6: function (s) { return dP(IN(s).hpi_discharge_pressure || 0); },  // ECCS discharge (true pump head)
     // Which alignment that one pump is in: RHR when the hot-leg suction valve is open, else
@@ -1740,6 +1742,8 @@
       if (rearmBlocked(s) && (md === 'standby' || md === 'off')) return { text: REG() === 'industry' ? 'BLOCKED' : 'NO AUTO', color: BD_WARN };
       /* SI latched, pumps held off in MAN (critic round 2): a caution, Learning NOT AUTO */
       if (md === 'man') return { text: REG() === 'industry' ? 'MAN' : 'NOT AUTO', color: BD_WARN };
+      /* asked to run and the bus is dead: red, the same word in both registers */
+      if (md === 'no power') return { text: 'NO POWER', color: NIS_TRIP_COLOR };
       return { text: String(cs.eccs_mode || 'off').toUpperCase(), color: BD_OK };
     },
     // AFW flow (true afw_flow). THE FULL SCALE COMES FROM THE PLANT (#557): `afw_flow` is
@@ -6421,6 +6425,13 @@
      * that knows the clamp bit); the driver owns WHAT IT LOOKS LIKE, which is why this is a
      * hook and not a class name hard-coded in pwr_board.js. */
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
+    /* a press on a box that takes no number now: the same red flash, and the reason where a refused button puts it (ui/app.js listens) */
+    pressLocked: function (item, el, s) {
+      flashRefused(el, 'bd-num-refused');
+      var why = item.id === 'ims31tq7mgc' ? 'After a turbine trip, press AUTO under Steam dump, then type here. Until then the steam dump holds Coolant temp and does not use this number.'
+        : item.id === 'bdAdvSp' ? 'Press MAN under Steam to air to set a position here. The pressure at which AUTO opens the valve cannot be changed.' : 'This box takes no number now.';
+      if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-locked', { detail: why }));
+    },
     // ▲/▼ step for an editable number box (null = use the authored it.step). NUM_STEP is an
     // absolute override and outranks the family — both boxes in it are unit-neutral.
     stepFor: function (item) {

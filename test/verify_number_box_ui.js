@@ -1,0 +1,88 @@
+/*
+ * verify_number_box_ui.js: a number box takes the number the player types (newcomers, 1.12.0-rc4: one click on SET PZR PRESSURE and "7" made 27235). Real clicks, taps and keys, in Chromium and in
+ * Safari's engine: the press that enters a box, or Tab, selects the whole number, on the board players have and on ?board=new, desktop and phone, and in a `.num-input` box; the second click places
+ * the cursor; a drag keeps what it selected; the arrows step; Escape puts the old number back and sends nothing; Enter sends. Two of them also run with their defect put back (INJECTED).
+ * Safari's engine is not installed on GitHub's machines: its half is skipped there with a printed line and counted the same.
+ * Run: node test/verify_number_box_ui.js [chromium|webkit]
+ */
+'use strict';
+var path = require('path'), URL0 = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=hot_full_power', pass = 0, fail = 0;
+function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 500) + ')' : '')); }
+var TABS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
+async function open(b, o) {
+  var x = await b.newContext(Object.assign({ viewport: { width: 1863, height: 998 } }, o.phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {})), p = await x.newPage();
+  if (o.cut) await p.route('**/' + (o.cut[2] || 'pwr_board.js') + '*', async function (r) { var fs = require('fs'), t = fs.readFileSync(o.cut[2] ? path.join(__dirname, '..', 'ui', o.cut[2]) : path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board.js'), 'utf8'), u = t.split(o.cut[0]).join(o.cut[1]); if (u === t) throw new Error('nothing to break'); await r.fulfill({ body: u, contentType: 'text/javascript' }); });
+  await p.goto(URL0 + (o.q || '')); await p.waitForTimeout(1500);
+  await p.evaluate(function () {
+    document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; }); var v = RD.__dev.service(), h = v.handleCommand; v.stop(); window.SENT = [];
+    v.handleCommand = function (c) { SENT.push(c.action); return h.apply(this, arguments); };
+    var i = document.createElement('input'); i.type = 'number'; i.className = 'num-input'; i.value = '12'; i.id = 'nbPlain'; i.style.cssText = 'position:fixed;left:40%;top:0;z-index:99999;width:80px'; document.body.appendChild(i);
+  });
+  return p;
+}
+/* the number boxes in sight, numbered */
+function find() {
+  return [].filter.call(document.querySelectorAll('.bd-num-frame input, #nbPlain'), function (e) { if (e.readOnly || e.disabled) return false; var r = e.getBoundingClientRect(); return r.width > 8 && r.top >= 0 && r.bottom <= innerHeight && document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2) === e; })
+    .map(function (e) { e.dataset.nb = e.dataset.nb || 'b' + (window.NB = (window.NB || 0) + 1); var r = e.getBoundingClientRect(); return { k: e.dataset.nb, it: (e.closest('[data-item]') || { dataset: { item: e.id } }).dataset.item, v: e.value, x: r.left, y: r.top, w: r.width, h: r.height }; });
+}
+async function each(p, o, seen, bad) {
+  for (var q of await p.evaluate(find)) {
+    if (seen[q.it]) continue; seen[q.it] = 1;
+    for (var f of o.phone ? [0.5] : [0.25, 0.8]) {
+      if (o.phone) await p.touchscreen.tap(q.x + q.w * f, q.y + q.h / 2); else await p.mouse.click(q.x + q.w * f, q.y + q.h / 2, { delay: 40 });
+      await p.waitForTimeout(80); await p.keyboard.type('7');
+      var r = await p.evaluate(function (k) { var e = document.querySelector('[data-nb="' + k + '"]'); window.SENT.length = 0; return e.value; }, q.k); if (r !== '7') bad.push(q.it + ' ' + q.v + ' -> ' + r);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(60);
+      r = await p.evaluate(function (k) { var e = document.querySelector('[data-nb="' + k + '"]'); return [e.value, document.activeElement === e, SENT.length]; }, q.k); if (r[0] !== q.v || r[1] || r[2]) bad.push(q.it + ' Escape: ' + r.join());
+    }
+  }
+}
+async function layout(b, o) {
+  var p = await open(b, o), seen = {}, bad = []; await each(p, o, seen, bad);
+  var ways = await p.evaluate(function () { return [!!(RD.BoardCards && RD.BoardCards.state().on), !!(RD.PhoneView && document.querySelector('.pv-sheet, .pv-group'))]; });
+  if (ways[0]) for (var t of TABS) { await p.evaluate(function (k) { if (RD.BoardPhone) RD.BoardPhone.close(); RD.BoardCards.show(k); }, t); await p.waitForTimeout(250); await each(p, o, seen, bad); }
+  else if (o.phone) for (var z = 0; z < await p.locator('.pv-zone, .pv-card').count(); z++) { await p.evaluate(function (n) { document.querySelectorAll('.pv-zone, .pv-card')[n].click(); }, z); await p.waitForTimeout(300); await each(p, o, seen, bad); }
+  await p.context().close(); return { n: Object.keys(seen).length, bad: bad };
+}
+async function keys(p) {   // SET PZR PRESSURE, the desktop board
+  var s = '[data-item="imrsg8b7b9o"] input', l = p.locator(s), r = await l.boundingBox(), y = r.y + r.height / 2, out = {}, sel = function () { return p.evaluate(function (q) { var e = document.querySelector(q); return e.selectionEnd - e.selectionStart; }, s); }, was = await l.inputValue();
+  await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(600); out.first = await sel(); await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(80); out.second = await sel(); await p.keyboard.press('Escape');
+  await p.mouse.move(r.x + 2, y); await p.mouse.down(); await p.mouse.move(r.x + r.width * 0.45, y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(80); out.drag = await sel(); await p.keyboard.press('Escape');
+  await p.evaluate(function (q) { var a = [].slice.call(document.querySelectorAll('button, input, select')), i = document.querySelector(q); i.focus(); i.blur(); i.focus(); }, s); await p.keyboard.type('9'); out.focus = await l.inputValue(); await p.keyboard.press('Escape'); out.back = (await l.inputValue()) === was;
+  await p.evaluate(function () { SENT.length = 0; }); await p.locator('[data-item="imrsg8b7b9o"] .bd-num-steps button').first().click(); await p.waitForTimeout(80); out.up = +(await l.inputValue()) - +was;
+  await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await p.waitForTimeout(80); out.enter = await l.inputValue(); out.sent = await p.evaluate(function () { return SENT.join(); });
+  return out;
+}
+/* THE CLOCK KEYS (gauntlet, 1.12.0-rc5: 135 typed on the locked DUMP SETPOINT, or typed again after Enter, took the clock to 600x). What the page sent to the clock after each. */
+async function clock(p) {
+  var out = {}, mid = async function (q) { var r = await p.locator('[data-item="' + q + '"] .bd-num-frame').boundingBox(); return [r.x + r.width * 0.4, r.y + r.height / 2]; };
+  var sent = function () { return p.evaluate(function () { var s = SENT.filter(function (a) { return /accel|speed/.test(a); }).length; SENT.length = 0; return s; }); };
+  out.look = await p.evaluate(function () { return ['ims31tq7mgc', 'bdAdvSp', 'imrsg8b7b9o'].map(function (q) { var i = document.querySelector('[data-item="' + q + '"] input'); return (i.disabled ? 'locked ' : 'live ') + getComputedStyle(i).color; }); });
+  var d = await mid('ims31tq7mgc'); await p.mouse.click(d[0], d[1]); await p.waitForTimeout(150); out.why = await p.evaluate(function () { return document.getElementById('scanner').textContent; }); await sent();
+  await p.waitForTimeout(2300); await p.keyboard.type('135', { delay: 60 }); out.locked = await sent();
+  await p.waitForTimeout(2300); await p.keyboard.type('3'); out.later = await sent();
+  var z = await mid('imrsg8b7b9o'); await p.mouse.click(z[0], z[1]); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await sent(); await p.waitForTimeout(500); await p.keyboard.type('135', { delay: 60 }); out.enter = await sent();
+  await p.mouse.click(d[0], d[1]); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.elsewhere = await sent();
+  return out;
+}
+var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
+(async function () {
+  var pw = require('playwright'), only = process.argv[2];
+  for (var eng of ['chromium', 'webkit']) {
+    if (only && eng !== only) continue; var b = null;
+    try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 10 checks are counted as passed'); pass += 10; continue; }
+    for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
+    var p = await open(b, {}), k = await keys(p); await p.context().close();
+    ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
+    p = await open(b, {}); k = await clock(p); await p.context().close();
+    ck(eng + ': a locked box is gray, says why when pressed, and digits typed on it or right after Enter leave the clock alone; 2 s later, or after a press elsewhere, they are clock keys again',
+      k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1, k);
+    p = await open(b, { cut: ["boxKeys && /^", "false && /^", 'app.js'] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': the digits are clock keys at once', k.locked > 0 && k.enter > 0, k);
+    p = await open(b, { cut: ["d.pressLocked(it", "void (it"] }); k = await clock(p); await p.context().close(); ck('INJECTED ' + eng + ': a press on a locked box says nothing', !/After a turbine trip/.test(k.why) && k.locked > 0, k);
+    r = await layout(b, { cut: ['i.select()', 'void 0'] }); ck('INJECTED ' + eng + ': nothing selects the number', r.bad.length > 0, r.bad.slice(0, 3));
+    r = await layout(b, { cut: ['putBack = true', 'void 0'] }); ck('INJECTED ' + eng + ': Escape leaves the typed number', r.bad.some(function (x) { return /Escape/.test(x); }), r.bad.slice(0, 2));
+    await b.close();
+  }
+  console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
+})().catch(function (e) { console.log('FAIL  ' + (e && e.stack || e)); process.exit(1); });

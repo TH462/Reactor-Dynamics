@@ -3,7 +3,7 @@ module.exports = function (h) {
   var psi = function (v) { return Math.ceil(v * 145.0377 - 0.05); };
   return {
   /* six actions with seven numbers and limits: the pressure to wait for, the pressure to stop at, and the cooldown rate band */
-  over: { 4: 76, 11: 115 },
+  over: { 4: 76, 11: 154 },   /* 11: the larger raise after a recent run, with its reason */
   /* the rods are in: nothing on these steps is cooled with INSERT */
   no_rods: [4, 11, 13],
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */

@@ -710,9 +710,9 @@ The **ECCS** card (emergency core cooling system) runs the pumps that push borat
 **Safety injection** puts water back into the reactor in an emergency. It is the emergency core cooling system (ECCS). Its pumps push borated water from the **ECCS tank** into the loop. Its controls are on the Inventory tab and the Emergency tab. Leave it in **AUTO**.
 >>>
 <<<
-The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**.
+The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**. If the pumps are called for while all AC power is lost, **MODE** reads **NO POWER** in red.
 ===
-The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and the word beside **Safety injection** on the Inventory tab then reads **NOT AUTO**.
+The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and the word beside **Safety injection** on the Inventory tab then reads **NOT AUTO**. If the pumps are called for while all AC power is lost, it reads **NO POWER** in red.
 >>>
 <<<
 | Above 1390 psi (9.58 MPa) | None. **MODE** reads **ARMED** |
@@ -1271,10 +1271,10 @@ The reactor trips at 1.0e5 cps unless you block that trip. When **Intermediate r
 1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then keep holding **WITHDRAW** until **Startup rate** reads +0.5.
 >>>
 <<<
-3. Wait for **INTER RANGE** to reach 1.0e-8 A. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
+3. Wait for **INTER RANGE** to read 9.0e-9 A or more, just under 1.0e-8. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
 4. Write down **CONTROL ROD POSITION**. This is the critical position. It was 492.
 ===
-3. Wait for **Intermediate range** to reach 1.0e-8 A. Then insert about 16 steps, until **Startup rate** stays within 0.02 of zero.
+3. Wait for **Intermediate range** to read 9.0e-9 A or more, just under 1.0e-8. Then insert about 16 steps, until **Startup rate** stays within 0.02 of zero.
 4. Write down **Control rods**. This is the critical position. It was 492.
 >>>
 <<<
@@ -1331,13 +1331,13 @@ One rule covers every power change: **the turbine sets the power.** Change **Loa
 1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**. Set **RATE** to 2.
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
-4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −3.0 °F (−1.7 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
+4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
 5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 ===
 1. Check that both startup trips read **BLOCKED** in **TRIP BLOCKS** on the Reactor tab, and that **AUTO** is lit under **Main feed** on the Secondary tab. On the Turbine tab, set **Load rate** to 2.
 2. On the Reactor tab, type 900 in **Boron target**. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **Load**, then 860 in **Boron target**.
-4. Press **SLOW** under **Control rods**. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −3.0 °F (−1.7 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
+4. Press **SLOW** under **Control rods**. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
 5. At 90 MWe set **Load rate** on the Turbine tab to 1, then **Load** to 100. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 >>>
 <<<
@@ -1671,9 +1671,9 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 2. Press **AUTO** under **Heaters**. The heaters do not come back by themselves.
 >>>
 <<<
-**What to do.** Protect the steam generator, which is your only cooling. Check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs.
+**What to do.** Protect the steam generator, which is your only cooling. Check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and **MODE** on the **ECCS TANK** reads **NO POWER**.
 ===
-**What to do.** Protect the steam generator, which is your only cooling. Check **Auxiliary feed** in **AUTO** and **Steam to air** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs.
+**What to do.** Protect the steam generator, which is your only cooling. Check **Auxiliary feed** in **AUTO** and **Steam to air** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and the word beside **Safety injection** reads **NO POWER**.
 >>>
 <<<
 2. If you cannot, open the **PORV** and press **ECCS START**. Injected water goes in, and carries the heat out through the relief valve. Do it before the steam generator has been dry long.
@@ -1765,9 +1765,9 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 **Press AUTO under Heaters, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 >>>
 <<<
-**Press STOP on ECCS, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP on ECCS, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 ===
-**Press STOP under Safety injection, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP under Safety injection, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 >>>
 <<<
 **Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).

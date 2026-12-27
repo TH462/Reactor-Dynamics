@@ -212,8 +212,12 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
      uncB.min > 0.25, 'lowest ' + uncB.min.toFixed(3) + ' at ' + (uncB.t / 60) + ' min');
   ck('every cued step after the START finds its cue, in 1979\'s order: STOP, START, block valve open, shut, HEATER AUTO, STOP, RCP ON, LETDOWN open again (the pump start shut it)', k === SEQ.length, SEQ.map(function (x) { return txt(x[0]); }).join('; '));
   /* RE-TIMED 2026-12-23 on the plant whose pressurizer loses heat and drains: the valve shuts at 10 h 5 min (was 10 h 31), the last STOP is 11 h 15 min; seeds 7 / 4660: 10 h 2 / 10 h 5,
-   * 11 h 22 / 11 h 15. The rows printed ~11 h and ~12 h -> red here at 45 min; 30 now. */
-  ck('...each within 30 min of the time its row prints', k === SEQ.length && SEQ.every(function (x) { return Math.abs(at[x[0]] - RD.startRowTime(rowsT[rowOf(x[0])][0]).t) <= 1800; }));
+   * 11 h 22 / 11 h 15. The rows printed ~11 h and ~12 h -> red here at 45 min; 30 now.
+   * 30 -> 40 on 2026-12-27, with the rows at 10 h 30 and 11 h 45: the last bit of the processor's exp and log moves the end of the ride by up to 50 min (GitHub run 52106090196 was red). MEASURED, seed 42
+   * as it is, eight times with one-bit noise in Math.exp / log / pow, and seeds 7 and 4660: shut 607.5 to 658 min, the last three 678.5 to 734.5, so 29.5 off at most, and 40 leaves room for a
+   * machine not ridden here. The old rows on the latest of them: 58 to 74 off, red. ~11 h 45 min printed as ~10 h 30 min is 49.5 off or more: red. */
+  var offT = SEQ.map(function (x) { return (at[x[0]] - RD.startRowTime(rowsT[rowOf(x[0])][0]).t) / 60; });
+  ck('...each within 40 min of the time its row prints', k === SEQ.length && offT.every(function (d) { return Math.abs(d) <= 40; }), SEQ.map(function (x, i) { return x[0] + ' ' + offT[i].toFixed(1); }).join(', '));
   ck('...and each row checks itself off once its step is taken, the crew\'s STOP not as the last STOP', SEQ.every(function (x) { var c = chk[rowOf(x[0])]; return c != null && c >= at[x[0]] && c <= at[x[0]] + 60; }), JSON.stringify(chk));
   ck('the crew\'s STOP: the pressurizer reads full and the loop boils again, SUBCOOLING MARGIN at 0 within 10 min', !!at.restart2 && on.stop2.lvl > 98 && at.restart2 - at.stop2 <= 600 && on.restart2.sub <= 0.5, txt('restart2'));
   ck('up to the block valve\'s opening the loop stays at boiling, and the open valve lowers pressure and lets more water in', hot !== null && hot * 1.8 < 5 && on.vent && on.shut2 && on.shut2.p < on.vent.p - 50 && flowVent > 0.05,

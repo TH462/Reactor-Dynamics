@@ -330,7 +330,12 @@ function boot() {
   r = await p.evaluate(async function () {
     function pose() { return [].map.call(T.el('cold-leg').querySelectorAll('.fa-puff'), function (e) { return getComputedStyle(e).transform; }).join(';'); }
     function wait(ms) { return new Promise(function (f) { setTimeout(f, ms); }); }
-    RD.PwrBoard.setRunning(true); var a = pose(); await wait(400); var b = pose(); RD.PwrBoard.setRunning(false); await wait(150); var c = pose(); await wait(400); return [a !== b, c === pose()];
+    /* AS THE APP PAINTS (2026-12-27, GitHub run 52106090196: [false,true]). On a machine that draws slowly the board's motion leaves its own clock and steps once in every paint of the app (std_pipe.js, paint mode); the
+     * plant stands still here, so nothing painted and nothing could move. `step` is what ui/app.js calls in each paint, and does nothing in the usual mode. Up to 8 s for a change; "frozen" is asked over
+     * three times the steps the motion took to show, and four more. MEASURED with the page stalled 700 ms at a time: the old form red from the third try on, this one green. INJECTED by hand, usual mode and stalled: never started -> [false,true]; never paused -> [true,false]. */
+    var step = async function () { StdPipe.paintTick(); await wait(50); await new Promise(function (f) { requestAnimationFrame(f); }); }, i, m = 0;
+    RD.PwrBoard.setRunning(true); await step(); var a = pose(), b = a, end = performance.now() + 8000; while (b === a && performance.now() < end) { await step(); m++; b = pose(); }
+    RD.PwrBoard.setRunning(false); await wait(150); await step(); var c = pose(); await wait(400); for (i = 0; i < 3 * m + 4; i++) await step(); return [a !== b, c === pose()];
   });
   ck('it moves while the plant runs and freezes with the pause', r[0] && r[1], r);
 

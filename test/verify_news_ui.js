@@ -101,7 +101,10 @@ var ALL = 'free,accidents,walkthroughs';
   p = await open({ block: true }); s = await p.evaluate(state); await p.click('.news-head'); r = await newer(p, null); ck('storage blocked: open, and what the player folds stays folded on this page', s.open && !r.open, r); await p.context().close();
 
   /* A PHONE HELD SIDEWAYS, in both browsers: every row can be brought into view and pressed */
-  var wk = await require('playwright').webkit.launch({ headless: true });
+  /* WHERE WEBKIT IS NOT INSTALLED (GitHub installs Chromium alone) the second pass runs in Chromium too, as verify_first_play_ui.js does, and its lines say so: the count stays one number for every machine.
+   * What Safari's engine does is then only checked where WebKit is, on the Mac. Before 2026-12-27 the run ended there without a score (GitHub run 52106090196). */
+  var WK = require('playwright').webkit, hasWk = require('fs').existsSync(WK.executablePath()), wk = await (hasWk ? WK : require('playwright').chromium).launch({ headless: true, args: hasWk ? [] : ['--mute-audio'] });
+  if (!hasWk) console.log('no WebKit on this machine: its pass runs in Chromium');
   var reach = async function (p) {
     var out = []; for (var q of ['[data-mcontinue]', '[data-mmode="free"]', '[data-mmode="accidents"]', '[data-mmode="walkthroughs"]', '#mpSession button']) {
       out.push(await p.evaluate(function (q) {
@@ -109,7 +112,7 @@ var ALL = 'free,accidents,walkthroughs';
         var r = e.getBoundingClientRect(); return [0.1, 0.5, 0.9].every(function (f) { var y = r.top + r.height * f; return y > 0 && y < innerHeight && e.contains(document.elementFromPoint(r.left + r.width / 2, y)); }) ? 'ok' : 'CUT ' + q; }, q)); } return out.join(); };
   var OK5 = 'ok,ok,ok,ok,ok';
   for (var e of [b, wk]) for (z of [[844, 390], [844, 340], [667, 375]]) {
-    p = await open({ w: z[0], h: z[1], old: true, br: e, touch: true }); at = (e === wk ? 'WebKit ' : 'Chromium ') + z.join('x') + ': '; s = await p.evaluate(state); r = await p.evaluate(function () { return localStorage.getItem('rd_news'); });
+    p = await open({ w: z[0], h: z[1], old: true, br: e, touch: true }); at = (e === wk ? (hasWk ? 'WebKit ' : 'Chromium, no WebKit here, ') : 'Chromium ') + z.join('x') + ': '; s = await p.evaluate(state); r = await p.evaluate(function () { return localStorage.getItem('rd_news'); });
     ck(at + 'starts folded, and that is not kept as a choice', s.on && !s.open && r === null, [s, r]);
     await p.evaluate(function () { document.getElementById('missionClose').click(); }); await p.waitForTimeout(1500); await p.evaluate(function () { document.getElementById('mainMenuBtn').click(); });
     r = await reach(p); ck(at + 'with Continue, every row can be reached', r === OK5, r); await p.evaluate(function () { document.querySelector('.news-head').click(); }); r = [await p.evaluate(state), await reach(p)]; ck(at + 'and with the announcements open', r[0].open && r[1] === OK5, r);

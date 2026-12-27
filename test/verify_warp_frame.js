@@ -290,6 +290,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     await page.evaluate(function () { document.getElementById('cklWarpPrefBox').click(); }); await until(function (q) { return q.btn; }, 1500); await press(5); await wait(2700); var o4 = await read();
     ck('a speed the player presses during the warning stands', o4.rate === 5 && !o4.btn && o4.frame === WANT[5], [o4.rate, o4.tab]);
     /* a row that is not one reading against one number */
+    await ctx.close(); ctx = await open();   /* the 5× pressed above is the most the walkthrough may take on that step, whatever the next fixture puts there (2026-12-27) */
     await play([step([{ p: 'tavg_tref_dev_c', op: '~', v: 9, tol: 1, hold_s: 120, label: 'ΔREF held within ±1.5 °F for 2 plant-minutes', wait_speed: 60 }])]);
     var h0 = await until(function (q) { return q.btn; }, 2500); await until(function (q) { return q.rate === 60; }, 4000); await wait(300); var h1 = await read();
     ck('a row with no single reading is left out, not described', h0.tab === 'Speeding up to 60×' && /plant time passed$/.test(h1.tab), [h0.tab, h1.tab]);

@@ -418,6 +418,16 @@ function runSuite(TS, rec, quiet) {
      tsArmed.hpi_flow_normalized === 0,
      'mode=' + tsArmed.eccs_mode + ', flow=' + tsArmed.hpi_flow_normalized +
      ' — the pumps run and deliver nothing at 15.41 MPa');
+  /* NO POWER, NO PRESSURE (gauntlet, 1.12.0-rc5: station blackout and a 40 % small-break LOCA read 1,383 psi beside INJ FLOW 0). The signal stands and the pumps are asked to
+   * run, above their shutoff head and below it. INJECTION: the same steps with `powered` left out, the old gate -> the pressure is back. */
+  (function () {
+    var at = function (P, blind) { var ec = RD.eccs.stepECCS(RD.eccs.createECCS({ hhsiRunning: true, lhsiRunning: true }), { P: P }, 0.02, { ac_available: false });
+      if (blind) ec = Object.assign({}, ec, { powered: undefined }); return TS.buildTrueState({ sys: B.sys, eccs: ec, protection: siOn }); };
+    var hi = at(15.41), lo = at(1.0), old = at(1.0, true);
+    ck('called for but without power, the injection pumps show no discharge pressure; without the power term they would',
+       hi.hpi_active === true && hi.hpi_discharge_pressure_mpa === 0 && lo.hpi_discharge_pressure_mpa === 0 && lo.hpi_flow_normalized === 0 && old.hpi_discharge_pressure_mpa > 0,
+       [hi, lo, old].map(function (x) { return x.hpi_discharge_pressure_mpa.toFixed(2); }).join(' / ') + ' MPa');
+  })();
   /* TURNED AROUND (stage B1): discharge = min(dead-head, system P) while running — with flow
    * the discharge sits at the injection point; against a shut check valve it sits at the
    * sourced 9.58 MPa shutoff head. This fixture's sys is at 15.41, so the pump dead-heads. */
@@ -1128,10 +1138,10 @@ var MUTATIONS = [
    * half-gauge: delivered flow alone blanks the dead-headed actuation, the SI signal alone
    * blanks the operator-restored injection. Both were shipped states of this line. */
   ['the discharge gauge is gated on DELIVERED FLOW alone -- a dead-headed actuation reads 0',
-   "        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
+   "        ec.powered !== false && (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
    "        pumpKgs > 0 ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);"],
   ['the discharge gauge is gated on the SI SIGNAL alone -- an operator-restored injection reads 0',
-   "        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
+   "        ec.powered !== false && (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
    "        ts.hpi_active === true ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);"],
   /* #786, four: the AFW discharge gauge's three branches and its gate. Each is a form this
    * field has actually worn -- the first IS the shipped defect, restored. */

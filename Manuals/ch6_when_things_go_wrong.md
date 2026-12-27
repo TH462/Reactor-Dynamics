@@ -320,7 +320,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What you see.** Like a loss of offsite power, plus the blackout alarm. Pressurizer level falls slowly and letdown shuts at 16½ minutes. Pressure keeps drifting down: 1825 psi (12.58 MPa) at 30 minutes and 1650 psi (11.38 MPa) at 2 hours.
 
-**What to do.** Protect the steam generator, which is your only cooling. Check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs.
+**What to do.** Protect the steam generator, which is your only cooling. Check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and **MODE** on the **ECCS TANK** reads **NO POWER**.
 
 **How you know it worked.** After 2 hours, steam generator level was 36 % and subcooling 47 °F (26.1 °C).
 

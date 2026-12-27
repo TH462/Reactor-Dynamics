@@ -503,7 +503,7 @@ In **AUTO**, any one of these starts the pumps:
 - Steam pressure below about 328 psi (2.26 MPa), unless **SI REACTOR TRIP** is blocked.
 - Containment pressure above 3.5 psig (0.024 MPa).
 
-The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**.
+The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**. If the pumps are called for while all AC power is lost, **MODE** reads **NO POWER** in red.
 
 **How much water goes in depends on pressure.** The pumps cannot push against a high one.
 

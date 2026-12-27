@@ -310,24 +310,15 @@
     var pz = (RD.PWR_CONFIG && RD.PWR_CONFIG.pressurizer) || {};
     return t.pzr_mass_frac * (pz.level_per_mass || 776);
   }
-  // Combined ECCS rated injection in gpm — the SAME derivation as the board's GPM_HPI
-  // (pwr_board_wiring.js), read from config so a retune moves both.
-  // #140 critic L3 (2026-12-14): on PWR2 the two normalizations are DIFFERENT denominators, so each is
-  // turned back into gpm on its own: `hpi_flow_normalized` is pump flow over the nameplate (both trains at
-  // 0 psia, HHSI_PUMPS high-head pumps, power-scaled) and `accumulator_flow_normalized` is over the tank's
-  // design-basis dump rate (pwr2_true_state). The retired engine's config (324 gpm) is the fallback only.
+  // Injection in gpm. #140 critic L3 (2026-12-14): the two normalizations have DIFFERENT denominators, so each is turned back
+  // into gpm on its own: `hpi_flow_normalized` is pump flow over the nameplate (pwr2_eccs ratedGpm, the board's scale too)
+  // and `accumulator_flow_normalized` is over the tank's design-basis dump rate (pwr2_true_state).
   function kgsToGpm(k) { return k / 1000 * 264.172 * 60; }
-  function eccsRatedGpm() {
-    var E = RD.pwr2 && RD.pwr2.eccs;
-    if (E && E.hhsiFlow) return kgsToGpm(E.hhsiFlow(0) + E.lhsiFlow(0));
-    var em = (RD.PWR_CONFIG && RD.PWR_CONFIG.emergency) || {};
-    return ((em.hpi_flow_max || 2.0e-4) +
-            (em.lpi_flow_max || 1.0) * (em.lpi_inventory_gain || 5.2e-4)) * GPM_PER_FRAC;
-  }
   function eccsGpm(t) {
     var E = RD.pwr2 && RD.pwr2.eccs;
-    var accRated = E && E.accK ? kgsToGpm(E.accK() * Math.sqrt(E.ACC.p0_mpa / 2)) : eccsRatedGpm();
-    return (t.hpi_flow_normalized || 0) * eccsRatedGpm() + (t.accumulator_flow_normalized || 0) * accRated;
+    if (!E) return 0;
+    return (t.hpi_flow_normalized || 0) * E.ratedGpm() +
+           (t.accumulator_flow_normalized || 0) * kgsToGpm(E.accK() * Math.sqrt(E.ACC.p0_mpa / 2));
   }
   function fuelDamageC() {
     var th = RD.PWR_CONFIG && RD.PWR_CONFIG.thermal;
@@ -1368,6 +1359,7 @@
             cls: function (t) {
               // 'standby' is PWR2's armed-and-quiet word — off-equivalent, not a caution
               // (it lit this tile amber on every healthy PWR2 plant, #507 wave 2)
+              if (t.eccs_mode === 'no power') return 'q-alarm';   // asked to run, no bus
               if (t.eccs_mode && t.eccs_mode !== 'off' && t.eccs_mode !== 'standby') return 'q-caution';
               return t.rhr_active ? 'q-caution' : 'q-ok';
             } },
@@ -3256,7 +3248,8 @@
   // trip?") needs the sequence — so the UI stamps first-seen sim time per alarm.
   // Re-annunciation re-stamps (the entry clears when the alarm does), and a rewind
   // that lands before a stamp discards it (a stamp from the abandoned future).
-  var alarmSeen = {}, alarmPrio = {};
+  /* THE TIMES LIVE IN THE SERVICE (`alarmTimes`: { id: { a: when it lit, p: its priority } }), written here and kept in every saved game and Rewind point (metadata.alarm_times). So a rewind or a load shows the times of the
+   * plant it goes back to: also of an alarm that has gone out since, and none of a run that was rewound away (reviewer, 2026-12-27: SCRAM at 21 s, Rewind step, SCRAM at 45 s read 00:00:21). */
   // Last rendered tile set, as a key. The stack is a wholesale `innerHTML` rebuild, and
   // rebuilding it on an UNCHANGED alarm list is what produced the transient flicker the
   // owner reported (2026-08-06): `.alarm-tile.unack.crit` carries a 0.9 s
@@ -3372,6 +3365,8 @@
     var now = s.metadata ? s.metadata.sim_time : 0;
     var active = s.alarms.filter(function (a) { return a.state !== 'clear'; });
     var liveIds = {};
+    var times = service.alarmTimes || (service.alarmTimes = {});
+    if (now > service.simTime + 1e-6 || (s.metadata && s.metadata.timeline_epoch != null && s.metadata.timeline_epoch !== service.timelineEpoch)) times = Object.assign({}, times);   // a picture from before a rewind or a load writes nothing
     active.forEach(function (a) {
       liveIds[a.id] = true;
       /* A RECLASSIFICATION RE-ANNUNCIATES (layman pass 7, 2026-09-26, S-6). An alarm reclassified
@@ -3379,16 +3374,15 @@
        * Low back as a critical tile stamped T+00:00:00 -- the moment the cold plant booted -- and
        * the second heatup's as the cooldown hour it went quiet. A change of priority is the moment
        * the operator is told of it, so it re-stamps. */
-      if (alarmSeen[a.id] == null || alarmSeen[a.id] > now + 1e-9 || alarmPrio[a.id] !== a.priority) alarmSeen[a.id] = now;
-      alarmPrio[a.id] = a.priority;
+      var was = times[a.id]; if (!was || was.a > now + 1e-9 || was.p !== a.priority) times[a.id] = { a: now, p: a.priority };
     });
-    Object.keys(alarmSeen).forEach(function (id) { if (!liveIds[id]) { delete alarmSeen[id]; delete alarmPrio[id]; } });
+    Object.keys(times).forEach(function (id) { if (!liveIds[id]) delete times[id]; });
     // Severity keeps the triage order; WITHIN a severity, newest first — the
     // stamps carry the exact sequence either way.
     var prio = { critical: 0, warning: 1, caution: 2, status: 3 };
     active.sort(function (a, b) {
       var d = prio[a.priority] - prio[b.priority];
-      return d !== 0 ? d : (alarmSeen[b.id] || 0) - (alarmSeen[a.id] || 0);
+      return d !== 0 ? d : times[b.id].a - times[a.id].a;
     });
     var title = $('alarmTitle');
     txt(title, 'Alarms (' + active.length + ')');
@@ -3406,7 +3400,7 @@
     var predA = cklPredictedAlarms(s);   /* #818: the "Expected" tags, keyed so they come and go */
     var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
-        (a.base_priority || '') + '\u0001' + (alarmSeen[a.id] || 0);
+        (a.base_priority || '') + '\u0001' + times[a.id].a;
     }).join('\u0002')) : '';
     if (key === lastAlarmKey) { if (alarmShrink) settleAlarmCols(stack.parentNode, Infinity, false); return; }
     lastAlarmKey = key;
@@ -3426,7 +3420,7 @@
       }
       if (a.id === 'msiv_closed' && msivC) label += ' — ' + msivC.tile;
       // Time and name only (#939); everything else the tile used to print is in the Scanner hint.
-      var stamp = alarmSeen[a.id] != null ? alarmClock(alarmSeen[a.id]) : '';
+      var stamp = alarmClock(times[a.id].a);
       // Mode/lineup-reclassified tile (#240): the control layer dropped this
       // alarm's urgency because the condition is the planned state of the plant.
       // NUREG-0700 §4.3.6-3 warns that personnel can misread an alarm when they
@@ -3475,10 +3469,12 @@
     slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW for the rods.',
     // a rule of the step asks for the rods and nobody holds the button yet (InstructorLayer._lookNow)
     look: 'Slowed to 10× because the rods are needed. Do the line marked Now.',
+    // a line that puts something right comes first, letdown before the rods (RD.CklShort.owed)
+    press: 'Slowed to 10× because the walkthrough needs a press from you. Do the line marked Now.',
     order: 'Slowed to 10× because the Continuous action needs you now. Do the line marked Now.',
   };
   /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
-  function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'order'; }
+  function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'press' || reason === 'order'; }
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
     return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
@@ -3616,7 +3612,9 @@
      *      which keeps a hold that is still standing). */
     if (warpNote) {
       var noteRate = (warpNote.reason === 'transient' || warpNote.reason === 'warp_locked') ? 60 : slowedByStep(warpNote.reason) ? 10 : 1;
-      if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate) warpNote = null;
+      /* 3. a new plant (a start, a Reset, a loaded save): the drop belongs to the one before it. Both plants can be in free play, where the step
+       *    is '' on each, and "new alarm: Subcooling Lost" stood in red over a fresh plant (played 2026-12-27; verify_start_slb) */
+      if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate || warpNote.epoch !== s.metadata.timeline_epoch) warpNote = null;
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
     }
     if (warpNote) {
@@ -3803,7 +3801,7 @@
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
-      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, at: Date.now() };
+      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, epoch: pend.epoch, at: Date.now() };
       if (cklWent && warpNote && cklWent.step === pend.step) {   // the same cause within 10 s: not offered again, until another cause takes the clock down
         if (cklWent.why !== cklCause(warpNote)) cklWent.again = false; else if (Date.now() - cklWent.at < 10000) cklWent.again = true;
       }
@@ -4192,7 +4190,8 @@
   function startHidden(s) { return startUi.hiddenEpoch === s.metadata.timeline_epoch; }
   function startGoHtml(s, list) {
     var m = s.metadata, ss = m.start_script;
-    if (ss.armed_at == null) return '<button type="button" class="btn sl-start" data-sl-start="1">' + mesc(list.button) + '</button>';
+    /* `open`: what to know before the press (played 2026-12-27: the first six lines passed faster than they can be read). It goes with the button */
+    if (ss.armed_at == null) return '<button type="button" class="btn sl-start" data-sl-start="1">' + mesc(list.button) + '</button>' + (list.open ? '<p class="sl-legend sl-open">' + mesc(list.open) + '</p>' : '');
     if (!ss.fired) {
       return '<button type="button" class="btn sl-start" disabled>Starting in ' +
         Math.max(1, Math.ceil(ss.starts_at - m.sim_time - 1e-6)) + ' s' +
@@ -4202,7 +4201,7 @@
   }
   /* A PREFIXED TIME MAY BREAK AFTER ITS PREFIX, NOWHERE ELSE (text review 2026-12-15): `from 3 h 39 min` as one unbreakable
    * string widened the time column for every row and pushed the Three Mile Island list past its tab under Verdana. */
-  function slTimeHtml(t) { return mesc(t).replace(/ /g, '\u00a0').replace(/^(from|by)\u00a0/, '$1 '); }
+  function slTimeHtml(t) { var m = /^(from |by )?(.*)$/.exec(t); return (m[1] || '') + '<span class="sl-nb">' + mesc(m[2]).replace(/ /g, '\u00a0') + '</span>'; }   // .sl-nb: a range ("4–7 min") stays on one line too
   function renderStartList(s) {
     var list = startDef(s).list, cur = $('instrCurrent');
     if (!cur) return;
@@ -4247,7 +4246,7 @@
     var pastE = function (k) { var o = flat[k][3]; if (o && o.only && ![].concat(o.only).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments); })) return true;
       return !(flat[k][3] && flat[k][3].act) && flat.some(function (r, j) { return j > k && r[3] && r[3].act && done.indexOf(j) >= 0; }); };
     if (sst.armed_at != null) for (var k = 0; k < flat.length; k++) if (done.indexOf(k) < 0 && !pastE(k)) { curN = k; break; }
-    var moved = false;
+    var moved = false, litN = curN >= 0 && startHeld(flat[curN][3], s) ? -1 : curN;
     cur.querySelectorAll('[data-sl-row]').forEach(function (tr) {
       var n = +tr.getAttribute('data-sl-row'), isDone = done.indexOf(n) >= 0;
       /* A SIDE STEP (`quiet`, #972): drawn only while it is the current step. Most runs never need it, and the list has no room for it. */
@@ -4255,7 +4254,7 @@
       if (hide !== tr.hidden) { tr.hidden = hide; moved = true; }
       var due = RD.startRowDue ? RD.startRowDue(flat[n]) : null, late = !isDone && due != null && since > due;
       tr.classList.toggle('sl-done', isDone);
-      if ((n === curN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === curN);
+      if ((n === litN) !== tr.classList.contains('sl-cur')) tr.classList.toggle('sl-cur', n === litN);
       if (late !== tr.classList.contains('sl-late')) {
         tr.classList.toggle('sl-late', late);
         if (late) tr.setAttribute('title', 'Past its usual time (' + flat[n][0] + ')'); else tr.removeAttribute('title');
@@ -4288,11 +4287,12 @@
     if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {
       if (srEl) srEl.remove();
       if (srKey) {
+        var srNo = TEL.rowNo(list)[curN];   // the number the usage page has, none for a side step
         var srRow = flat[curN] || [], srTxt = String((srRow[1] || '') + ' ' + (srRow[2] || '')).replace(/\s+/g, ' ').trim().split(' ');
         var srWords = srTxt.slice(0, 8).join(' ') + (srTxt.length > 8 ? '…' : '');
         var endP = cur.querySelector('.start-list > .sl-end');
         var srHtml = '<div class="sl-rate" data-sl-key="' + mesc(srKey) + '">' +
-          stepFbHtml(slId + '.' + (curN + 1), 'scenario_step', list.title + ' — step ' + (curN + 1) + ': ' + srWords) + '</div>';
+          stepFbHtml(slId + '.' + (srNo == null ? 'side' : srNo + 1), 'scenario_step', list.title + ' — ' + (srNo == null ? 'side step' : 'step ' + (srNo + 1)) + ': ' + srWords) + '</div>';
         if (endP) endP.insertAdjacentHTML('afterend', srHtml); else cur.querySelector('.start-list').insertAdjacentHTML('beforeend', srHtml);
       }
       if (!!srEl !== !!srKey) fitStartList(cur.querySelector('.start-list'), true);   // one line in or out: refit once
@@ -4311,6 +4311,8 @@
    * row; pointing at a row replaces it, leaving the rows brings it back (startRowGlow). A row that asks for a press only in one case
    * (`act_if: { p, hl }`) lights that control while the plant is in that case (`p`, a published true-or-false state). Re-applied when the board has re-drawn a tile out
    * from under it. `startListGone` takes it back when the list leaves the tab. */
+  /* `lit_when` (conditions shaped like `done`): the step is next, but its button is refused until they hold, so neither the row nor its card lights before (Davis-Besse's STOP) */
+  function startHeld(o, s) { return !!(o && o.lit_when) && ![].concat(o.lit_when).every(function (c) { return RD.startCondMet(c, s.true_state, s.instruments, s.control_state); }); }
   function startCurControl() {
     var d = startDef(latest), all = [];
     if (d) d.list.parts.forEach(function (p) { all = all.concat(p.rows); });
@@ -4318,7 +4320,7 @@
     /* a step cued on a reading lights its card only once the reading is there (`cue`, conditions shaped like `done`; #972): STOP lit from
      * the moment START was pressed invites an early stop */
     if (r && r[3] && r[3].cue && ![].concat(r[3].cue).every(function (c) { return RD.startCondMet(c, latest.true_state, latest.instruments, null, sst.fired ? latest.metadata.sim_time - sst.starts_at : null); })) return null;
-    var o = r && r[3], c = o && o.act_if;
+    var o = r && r[3], c = o && o.act_if; if (o && startHeld(o, latest)) return null;
     if (c) return latest && latest.true_state && latest.true_state[c.p] === true ? c.hl : null;
     return (o && o.act && o.hl && o.hl[0]) || null;
   }
@@ -5604,7 +5606,8 @@
    * held, and the runtime cannot tell the two apart. */
   function cklActionPending(a) {
     if (!(a && a.st && a.st.cmd && a.ck)) return false;
-    if (RD.CklShort.typing(a.st, a.ck)) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
+    var m = cklMarked(a.st, a.ck);   // "When REACTOR POWER reads 1.5 % or more, type 100": until its cue comes the line is a wait, and the clock ran at 1× through it (Startup 13, newcomer 2026-12-27)
+    if (RD.CklShort.typing(a.st, a.ck) && !(m && m.i >= 0 && m.when && !cklHlWhenMet(a.st, a.ck, cklActiveAccsHead(a.st, a.ck)))) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
     var head = cklActiveAccsHead(a.st, a.ck);
     if (head >= 0 && a.st.accs[head].act_first) return a.ck.cmd_head !== head;
     return !a.st.wait_first && a.ck.cmd_seen === false;
@@ -5623,8 +5626,8 @@
     /* the clock never changes under a held rod button, not even when the step is done, but for one case: at 1× it goes up to SLOW_MOST, after its warning, while SLOW is lit and the row waits. */
     /* MEASURED 2026-12-26 (owner: "stuck trying to do it in real time"): Startup Part 3 step 4 opens with ΔREF 6 °F low, WITHDRAW held at once kept the clock at 1×, and 2 minutes later it was still held */
     if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) {
-      var at = (s.metadata && s.metadata.time_acceleration) || 1, own = cklHand && cklHand.step === cklNoteStepKey(s) && cklHand.v === at;   // the player pressed 1× on this step: it stays theirs, under the held button and after it
-      return at <= 1 && !own && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
+      var at = (s.metadata && s.metadata.time_acceleration) || 1;   // 1× pressed by the player or set by an alarm stays, under the held button and after it (`cklMost`, asked where the clock is raised)
+      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
     }
     if (met) return 1;                                    // the wait is over — hand it back
     if (press) return 1;                                  // the action first, then the wait (S-1)
@@ -5654,6 +5657,20 @@
   /* THE WAY BACK UP, ONE PRESS, AT THE WORKSTEP (owner, 2026-12-26: "it dropped me out of time warp and if I didn't notice would have been annoying"). The speed the card offers when the row on screen is a
    * wait and the clock runs slower than that wait is meant to: after an alarm took it down (never put back by itself), with Auto warp off, after a pause. 0: nothing to offer. Not while the walkthrough is
    * about to raise it, the player chose this speed or "Stay at 1×", a message waits to be put right, or the reactor has tripped. Never above a speed the player pressed on this step. */
+  /* THE MOST THE WALKTHROUGH MAY RAISE THE CLOCK TO, IN ONE PLACE (critic, 2026-12-27). A speed the player presses, "Stay at 1×", an alarm or a failure that takes the clock down (`stop`), and Play after a pause each set it;
+   * every automatic raise asks `cklMost`. It holds for the part of the step it was set on (`cklAutoKeyStr` without the wanted speed), so a rule that comes and goes, a held rod button or a typed number cannot pass it. Gone
+   * with a Rewind and with Auto warp switched on again; a saved game carries it. MEASURED before it, Startup Part 3 step 4: an alarm at 60×, then a rule: 1× -> 10× -> 60×; 5×, an alarm, WITHDRAW held: 1× -> 10×; 5×, save, load: 60× */
+  /* After a reactor trip only the player's own speed counts, as before: an accident walkthrough runs on through its trip and the alarms after it, and the card offers no button back there (`cklOffer`).
+   * Not after a trip the walkthrough expects: it goes on after one (`trip_ok`: Cooldown), or its step lists the player's own SCRAM (Shutdown Part 2). MEASURED 2026-12-27, Cooldown 11 with SCRAM standing: an alarm took 60× to 1×, no button, and the next rule raised it to 10× and 60× */
+  function cklTripped(s, ck) { return !!(s.rps_state && s.rps_state.scrammed) && !(ck && (ck.trip_ok || (ck.alarms_ok || []).indexOf('reactor_trip') >= 0)); }
+  var cklCap = null;    // { v, stop, at }: 0 is no limit
+  function cklCapAt(a) { return cklAutoKeyStr(a, {}, ''); }
+  function cklMost(s, a) { return a && cklCap && cklCap.at === cklCapAt(a) ? Math.min(cklCap.v || Infinity, (!cklTripped(s, a.ck) && cklCap.stop) || Infinity) : Infinity; }
+  function cklCapSet(a, v, stop) { cklCap = a && (v || stop) ? { v: v || 0, stop: stop || 0, at: cklCapAt(a) } : null; }
+  /* an event of the plant took the clock down: not a half-second rate, not the walkthrough's own drop or its watch, which are put back */
+  function cklStopped(sn) { return !!sn && (/^(failure|alarm|trip_limit)$/.test(sn.reason) || (sn.reason === 'transient' && !isRateSnap(sn))); }
+  /* what the player chose, kept where a saved game picks it up (simulation_service.js `playerClock`) */
+  function cklKeep() { if (cklAuto.epoch === service.timelineEpoch) service.playerClock = cklCap || cklAuto.over ? { cap: cklCap, over: cklAuto.over, hand: cklHand, top: cklAuto.top, topStep: cklAuto.topStep } : null; }
   var cklHand = null;   // { v, step }: the speed the player pressed last, while the clock still stands there
   var cklWent = null;   // { step, why, at, again }: the last press of the button, and the cause it went up against
   function cklCause(n) { return n ? n.reason + ' ' + String(n.detail || '').replace(/[\d.,]+/g, '#') : ''; }
@@ -5662,13 +5679,15 @@
   function cklGoBack(v) {   // the walkthrough goes on pacing the step from here: this press is not an override
     var a = latest && cklActiveStep(latest), own = !!a && v < cklStepSpeed(latest, a);
     cklWent = { step: cklNoteStepKey(latest), why: cklCause(warpNote), at: Date.now() };
-    retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest) : null; cklAuto.key = null; cklHand = null;   // back to a speed of the player's own, below the step's: still theirs
+    retireWarpNote(); cklAuto.over = own ? cklAutoKey(latest) : null; cklAuto.key = null; cklHand = null;
+    var top = cklAuto.top > 1 && cklAuto.topStep === cklNoteStepKey(latest) ? cklAuto.top : 0;
+    cklCapSet(a, own ? Math.min(v, top || v) : top); cklKeep();   // back to a speed of the player's own, below the step's: still theirs
     cmd({ action: 'set_speed', value: v });
   }
   function cklOffer(s) {
     var a = cklActiveStep(s), st = a && a.st, ck = a && a.ck, cur = (s && s.metadata && s.metadata.time_acceleration) || 1;
     if (!a || !RD.CklShort.is(st) || ck.acc_met || ck.awaiting_ack || warpAsk || warpStay || !service.running || cklRodsMoving(s)) return 0;
-    if ((s.true_state && s.true_state.speed_hold) || (s.rps_state && s.rps_state.scrammed) || (ck.watch_notice && ck.watch_notice.state === 'broken')) return 0;
+    if ((s.true_state && s.true_state.speed_hold) || cklTripped(s, ck) || (ck.watch_notice && ck.watch_notice.state === 'broken')) return 0;
     var to = cklStepSpeed(s, a);
     if (cklHand && cklHand.step === cklNoteStepKey(s) && cklHand.v === cur) return 0;
     if (cklAuto.top > 1 && cklAuto.topStep === cklNoteStepKey(s)) to = Math.min(to, cklAuto.top);
@@ -5756,7 +5775,7 @@
     var was = warpAsk;
     if (warpStay && !warpSame(warpStay, s)) warpStay = null;
     warpAsk = null;
-    cklAutoSpeed(s, warpSame(was, s) ? was : null);
+    cklAutoSpeed(s, warpSame(was, s) ? was : null); cklKeep();
     if (was && !warpAsk && service.timeAcceleration === 1) wdFast.fast = false;   // the warning ended with no raise (1× pressed, a pause, the step met): the clock is not "back"
   }
   function syncWatchFast(a, s, want, cur, idle) {
@@ -5768,7 +5787,7 @@
      * an alarm, trip or failure stop's note stands, since those stops are never put back (rule in syncCklAutoSpeed). */
     var held = !!(s && s.true_state && s.true_state.speed_hold);
     var otherStop = !!(warpNote && warpNote.reason && warpNote.reason !== 'watchdog');
-    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want));
+    wdFast.fast = !!(cklAutoWarpOn && !idle && !held && !otherStop && !warpStay && want != null && want > cur && cklAuto.over !== cklAutoKeyStr(a, s, want) && cur < cklMost(s, a));
     /* RECOVERY PUTS THE CLOCK BACK (render check 2026-12-20, MEASURED: 600x -> 1x on the break, "Fixed. ... the clock is back at this
      * step's speed" printed, clock still 1x 40 s later). The break landed mid-step, after the step-entry raise had latched
      * `cklAuto.key`, so nothing re-raised. Unlatch it here (same want/cur test as the clause, so the clause is true by
@@ -5784,12 +5803,17 @@
     if (pausedFor('beat')) return;
     /* A REWIND STARTS THE STEP OVER, SO A SPEED PRESSED BEFORE IT NO LONGER COUNTS (2026-12-22, chained layman S-3): `over` is keyed on
      * step, row and rung, which come back the same, so a 600× pressed on cooldown 11 before a Rewind held the clock at 10× after it. */
-    if (cklAuto.t != null && service.simTime < cklAuto.t - 1e-6) { cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }
+    if (cklAuto.t != null && service.simTime < cklAuto.t - 1e-6) { cklCap = null; cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }
+    if (cklAuto.epoch !== service.timelineEpoch) {   // another plant: what its saved game says the player had chosen, or nothing
+      var pc = service.playerClock || {}; cklAuto.epoch = service.timelineEpoch; cklAuto.key = null; cklAuto.back = 0; cklAuto.look = 0; cklAuto.drop = null;
+      cklCap = pc.cap || null; cklAuto.over = pc.over || null; cklHand = pc.hand || null; cklAuto.top = pc.top || 0; cklAuto.topStep = pc.topStep || null;
+    }
     cklAuto.t = service.simTime;
     var a = cklActiveStep(s);
     var want = cklStepSpeed(s, a);
     var cur = (s.metadata && s.metadata.time_acceleration) || 1;
-    var idle = !service || !service.running || Object.keys(pauseWhy).length > 0;
+    if (a && cklStopped(s.metadata && s.metadata.speed_snap)) cklCapSet(a, cklCap && cklCap.at === cklCapAt(a) ? cklCap.v : 0, cur);
+    var most = cklMost(s, a), idle = !service || !service.running || Object.keys(pauseWhy).length > 0;
     syncWatchFast(a, s, want, cur, idle);
     /* ---- THE BOX OFF MEANS NO AUTOMATIC RAISE *OR DROP*, ANYWHERE (#807 review, 2026-09-26) ----
      * This test used to sit below the hand-back branch, so with the box off a rung-less step or
@@ -5810,7 +5834,7 @@
      * dropped and the hand-back never fires. ("← All walkthroughs" is unaffected: the checklist
      * stays live, so this branch is not reached.) */
     if (want == null) {
-      cklAuto.key = null; cklAuto.over = null;
+      cklAuto.key = null; cklAuto.over = null; cklCap = null;
       if (cklAuto.set > 1) {
         if (cur !== cklAuto.set) { cklAuto.set = 0; return; }   // the player has moved it since
         if (idle) return;                                       // try again when the clock runs
@@ -5851,7 +5875,11 @@
     else if (cur !== cklAuto.was) cklAuto.look = 0;   // moved since: that stands
     cklAuto.was = cur;
     if (cklHand && cklHand.v !== cur) cklHand = null;
-    if (cklAuto.look > cur && cklAuto.over === key && want > cur && !cklRodsMoving(s)) {
+    if (want >= cur && cur >= most) return;   // as fast as the player or the last alarm lets it be
+    if (want > cur) want = Math.min(want, most);
+    /* `key === cklAuto.key`: the walkthrough's own speed, taken down by a rule that was over again in the same broadcast. No other key was ever seen, so nothing put the clock back. MEASURED 2026-12-27: Cooldown 11, Cooler flow raised one broadcast before
+     * "Out of range": 10× through the whole wait, with no line marked */
+    if (cklAuto.look > cur && (cklAuto.over === key || cklAuto.key === key) && want > cur && !cklRodsMoving(s)) {
       var up = Math.min(cklAuto.look, want); cklAuto.look = 0; cklAuto.was = up;
       try { service.handleCommand({ action: 'set_speed', value: up }); } catch (e) { return; }
       if (s.metadata) s.metadata.time_acceleration = service.timeAcceleration;
@@ -6464,16 +6492,16 @@
    * offers no Rewind at all, only the way out. */
   /* `why` is the runtime's `trip_why`: what tripped the reactor, in both registers. Null names no cause. */
   /* `toStep`, `presses`: `ck.trip_rewind`, the nearest start of a step where the reactor was not tripped, and the presses that reach it. */
-  function cklTripNoticeText(register, toStep, why, presses) {
+  function cklTripNoticeText(register, toStep, why, presses, resumed) {
     var many = presses > 1, times = presses === 2 ? 'twice' : presses + ' times';
     var lead = CKL_TRIP_NOTICE[register] || CKL_TRIP_NOTICE.learning;
     if (why && register === 'industry') lead = 'REACTOR TRIP: ' + bw(why.industry) + '. This procedure is not valid post-trip and the active step will not advance. ';
     else if (why) lead = 'The reactor tripped: ' + bw(why.learning) + '. This walkthrough cannot carry on from here, so Continue stays dark. ';
     if (register === 'industry') {
-      return lead + (toStep > 0 ? 'Rewind ' + (many ? presses + ' checkpoints ' : '') + 'to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.'
+      return lead + (toStep > 0 ? 'Rewind ' + (many ? presses + ' checkpoints ' : '') + 'to ' + (resumed ? 'the save load point in step ' : 'the start of step ') + toStep + ' (pre-trip checkpoint), or exit the procedure.'
                                 : 'No pre-trip checkpoint is available; exit the procedure.');
     }
-    return lead + (toStep > 0 ? 'Press Rewind step ' + (many ? times + ' ' : '') + 'to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
+    return lead + (toStep > 0 ? 'Press Rewind step ' + (many ? times + ' ' : '') + 'to go back to ' + (resumed ? 'where this saved game was loaded, in step ' : 'the start of step ') + toStep + ', before the trip, or ← All walkthroughs to leave this one.'
                               : 'Nothing is broken. Press ← All walkthroughs to leave this one and start it again from the beginning.');
   }
 
@@ -6773,7 +6801,7 @@
        * point of the finding is that the step index sits still, no row latches and no
        * acceptance changes, which is precisely the case the key could never cover by accident.
        * Outside it the banner would never be drawn at all. */
-      ck.trip_notice ? 1 : 0, ck.trip_why ? ck.trip_why.learning : '', ck.trip_rewind ? ck.trip_rewind.step + 'x' + ck.trip_rewind.presses : '',
+      ck.trip_notice ? 1 : 0, ck.trip_why ? ck.trip_why.learning : '', ck.trip_rewind ? ck.trip_rewind.step + 'x' + ck.trip_rewind.presses + (ck.trip_rewind.resumed ? 'r' : '') : '',
       ck.cw_reset_notice ? ck.cw_reset_notice.learning : '',   /* #968: the words, because one line can replace the other */
       /* #965 — the strand notice moves nothing else in this key either (no row latches, the index sits still) */
       ck.strand_notice ? ck.strand_notice.row + ':' + ck.strand_notice.presses : '',
@@ -6789,7 +6817,7 @@
        * a save does). MEASURED in headless Chromium before this line existed: step 1 with the
        * ring cleared reported rewind_ready false in the snapshot while the button on the board
        * stayed enabled, because nothing in the key had moved. */
-      ck.awaiting_ack ? 1 : 0, ck.rewind_ready ? 1 : 0, ck.rewind_to_step || 0,
+      ck.awaiting_ack ? 1 : 0, ck.rewind_ready ? 1 : 0, ck.rewind_to_step || 0, ck.rewind_resumed ? 1 : 0,
       /* the active substep's `hl_when` (#809 layman pass 14 S-3): the pulse it gates moves while
        * nothing else here does, so it joins the key (latched, so it moves once per substep) */
       cklHlWhenKey(pr, ck), cklDueKey(pr, ck),
@@ -6861,7 +6889,7 @@
      * is deliberately NOT latched at entry: it comes and goes with the trip, so PRESS TO RESET
      * or a Rewind to before the trip takes it down on the next broadcast. */
     if (ck.trip_notice) {
-      var tnText = cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
+      var tnText = cklTripNoticeText(ui.register, ck.trip_rewind ? ck.trip_rewind.step : null, ck.trip_why, ck.trip_rewind ? ck.trip_rewind.presses : 1, !!(ck.trip_rewind && ck.trip_rewind.resumed)), tnEnd = tnText.indexOf('. ') + 1;   // the first sentence, what happened, is the bold one
       h += '<div class="m-caution ckl-trip"><b>' + mesc(tnText.slice(0, tnEnd)) + '</b>' + mesc(tnText.slice(tnEnd)) + '</div>';
     }
     /* THE STRAND NOTICE (#965, player report mxtp0xvr: "Couldnt get past step 10a"). The plant has gone where a row can
@@ -7422,15 +7450,15 @@
          * walkthrough back one step: two checkpoints back, because the newest is the start of
          * THIS step (laid on the last Continue). Disabled on the first step — and disabled
          * whenever the step's start checkpoint is NOT on the rewind ring (`rewind_ready`, #660
-         * items 17-18): a loaded save restores the walkthrough's progress but clears the ring,
-         * which used to leave the button lit over a command the service refuses. */
-        var wtRw = ck.step_index > 0 && ck.rewind_ready;
+         * items 17-18). A loaded save clears the ring but lays one checkpoint where it was loaded, and the button goes
+         * back to that one (`rewind_steps` 1) until the next step, on the first step too. */
+        var wtRw = ck.rewind_ready;
         ackRow = '<div class="ckl-ack-row">' +
           '<button class="btn wt-rewind" data-wt-rewind="1"' + (wtRw ? '' : ' disabled') +
             ' title="' + (wtRw
-              ? 'Back one step — the plant and the walkthrough return to the start of the previous step'
+              ? ck.rewind_resumed ? 'Back to where this saved game was loaded' : 'Back one step — the plant and the walkthrough return to the start of the previous step'
               : ck.step_index > 0
-                ? 'Rewind is not available here — this step\'s saved plant state is not in memory (loading a saved game clears it)'
+                ? 'Rewind is not available here — this step\'s saved plant state is not in memory'
                 : 'This is the first step — there is nothing to go back to') +
             '">Rewind step</button>' +
           (ck.complete ? '' :   /* the finished leg's last step keeps Rewind (go back a step) but has nothing to continue to (#825) */
@@ -11048,10 +11076,11 @@
    * in the Mac's own font. At 1024x768 the column is 58 px and many names are cut in any font; those keep their size. */
   function fitLaneNames(host, colW) {
     if (laneDom.colW === colW) return;
-    laneDom.colW = colW; var phone = !!RD.PhoneView && RD.PhoneView.active();   // only there a word never breaks, so it can be too wide
+    laneDom.colW = colW;
     host.querySelectorAll('.lane-value .lane-name').forEach(function (n) {
-      n.style.fontSize = '';
-      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && (n.scrollHeight > n.clientHeight + 1 || phone && n.scrollWidth > n.clientWidth + 1);) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
+      n.style.fontSize = ''; n.style.overflowWrap = 'normal';   // measured with whole words ("Containmen / t Press" at 1366x768); a word too long at the smallest size may break as before
+      for (var px = parseFloat(getComputedStyle(n).fontSize); px > 8.5 && (n.scrollHeight > n.clientHeight + 1 || n.scrollWidth > n.clientWidth);) { px = Math.max(8.5, px - 0.5); n.style.fontSize = px + 'px'; }
+      if (n.scrollWidth > n.clientWidth) n.style.overflowWrap = '';
       if (n.scrollHeight > n.clientHeight + 1) n.style.fontSize = '';
     });
   }
@@ -11522,6 +11551,7 @@
      * render(...)` fires and the 1x button is lit immediately rather than waiting on the next
      * broadcast. */
     retireWarpNote();
+    if (cklCap && cklCap.v) cklCap.v = Math.min(cklCap.v, 1);   // a rule after the pause does not go back to the speed from before it
     cmd({ action: 'set_speed', value: 1 });
     if (!service.running) service.start();
     syncPlayBtn();
@@ -12048,14 +12078,18 @@
        * (simulation_service _checkStartRows). A RUN is one press: a rewind to before the press clears
        * `armed_at`, and pressing again is a second run with its own guided_start. A row counts the first
        * time it checks in a run; a `live` row that un-checks and re-checks is not a second row. Rows
-       * already checked when a run is first seen (a restored save) are taken as read, not as progress. */
+       * already checked when a run is first seen (a restored save) are taken as read, not as progress.
+       * A SIDE STEP (`quiet`: hidden unless it is needed) IS NOT SENT AND NOT COUNTED, and the number of a row is its place among the others (`rowNo`). So a side step put into a list moves no row's number:
+       * "Primary pressure is back" of the steam break outside is 8 of 0 to 8 in 1.11 and after the heater row came in (2026-12-27; it had become 9, and the hidden row 8). */
+      /* each row's number as it is sent: its place in the list without the side steps, null for a side step */
+      rowNo: function (list) { var k = 0, o = []; list.parts.forEach(function (p) { p.rows.forEach(function (r) { o.push(r[3] && r[3].quiet ? null : k++); }); }); return o; },
       guided: function (s) {
         var ss = s.metadata && s.metadata.start_script;
         var def = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
         if (!def || !def.list || ss.armed_at == null) { gd = null; return; }
         var total = 0;
-        def.list.parts.forEach(function (p) { total += p.rows.length; });
-        var done = ss.done || [], i;
+        var no = this.rowNo(def.list); no.forEach(function (k) { if (k != null) total++; });
+        var done = (ss.done || []).filter(function (k) { return no[k] != null; }), i;
         if (!gd || gd.id !== ss.id || gd.armedAt !== ss.armed_at) {
           gd = { id: ss.id, armedAt: ss.armed_at, seen: {}, n: 0, complete: false };
           for (i = 0; i < done.length; i++) if (!gd.seen[done[i]]) { gd.seen[done[i]] = true; gd.n++; }
@@ -12065,7 +12099,7 @@
         for (i = 0; i < done.length; i++) {
           if (gd.seen[done[i]]) continue;
           gd.seen[done[i]] = true; gd.n++;
-          ev('guided_row', { id: gd.id, step: done[i], sim_seconds: t });
+          ev('guided_row', { id: gd.id, step: no[done[i]], sim_seconds: t });
         }
         if (!gd.complete && total > 0 && gd.n >= total) {
           gd.complete = true;
@@ -12978,18 +13012,18 @@
        * `SPEED_KEYS` clicks this button rather than sending its own command — and `resumeSim`'s
        * drop to 1× does NOT, because it goes straight to `cmd()`: a resume is not the player
        * choosing a rate. */
-      cklAuto.over = cklAutoKey(latest);
+      var hv = +b.getAttribute('data-speed'), hs = cklNoteStepKey(latest);
+      cklAuto.over = cklAutoKey(latest); cklCapSet(cklActiveStep(latest), hv);
       if (lessonOn()) RD.LessonView.playerSpeed();
       /* ...and the latch goes with it (layman 2026-12-22, cooldown 1). A speed pressed during the "Speeding up to" warning left the latch on
        * the step's 1× key; the met step asks for that same key, read as already done, and the clock stayed at 600×. */
       cklAuto.key = null;
-      var hv = +b.getAttribute('data-speed'), hs = cklNoteStepKey(latest);
-      cklHand = { v: hv, step: hs }; cklAuto.look = 0; cklAuto.top = hv; cklAuto.topStep = hs;
+      cklHand = { v: hv, step: hs }; cklAuto.look = 0; cklAuto.top = hv; cklAuto.topStep = hs; cklKeep();
       cmd({ action: 'set_speed', value: hv });
     });
     $('warpStay').addEventListener('click', function () {
       if (!warpAsk || !latest) return;
-      warpAsk = null; warpStay = warpMark(latest);
+      warpAsk = null; warpStay = warpMark(latest); cklCapSet(cklActiveStep(latest), 1); cklKeep();
       wdFast.fast = false;   // the "Fixed" line must not say the clock is back at the step's speed
       warpEnd = { said: 'Staying at 1× for this step.', until: Date.now() + 2000 };
       render(latest);
@@ -13004,7 +13038,7 @@
       saveCklAutoWarpPref(cklAutoWarpOn);
       // back ON = the walkthrough may pace THIS step again: forget the stale latch and any
       // override of it, or the step's rung would wait for the next step to apply
-      if (cklAutoWarpOn) { cklAuto.key = null; cklAuto.over = null; warpStay = null; }
+      if (cklAutoWarpOn) { cklCap = null; cklAuto.key = null; cklAuto.over = null; warpStay = null; }
     });
     // Settings: Units only under Display (#277 removed Values / Terminology /
     // Physics Overlay). RBMK/BWR All-view Instruments/True/Both still lives on
@@ -13325,7 +13359,7 @@
          * in instructor_layer.js `_checklistFire`), so the restored state never asked for this
          * pause. Nothing else would ever clear it: release the hold here too, or the plant
          * comes back from the rewind and simply never ticks again. */
-        if (!rw.disabled && !rewindAgain(e)) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind', steps: 2, scope: 'full', exact: true }); }
+        if (!rw.disabled && !rewindAgain(e)) { retireWarpNote(); TEL.walkthroughRewind(); releaseHold('walkthrough'); cmd({ action: 'rewind', steps: (latest && latest.instructor && latest.instructor.checklist || {}).rewind_steps || 2, scope: 'full', exact: true }); }
         return;
       }
       if (e.target.closest('[data-ckl-stop]')) { releaseHold('walkthrough'); cmd({ action: 'stop_checklist' }); return; }
@@ -13765,6 +13799,15 @@
      * missing button must not silently renumber the rest; a key with no matching button does
      * nothing. The help string in shell.html says "1 to 6" and moves with this. */
     var SPEED_KEYS = { '1': 1, '2': 5, '3': 10, '4': 60, '5': 600, '6': 3600 };
+    /* DIGITS THAT BELONG TO A NUMBER BOX ARE NO CLOCK KEYS (gauntlet, 1.12.0-rc5: 135 typed on a locked DUMP SETPOINT, or typed again after Enter, took the clock to 600x).
+     * One rule: from Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 s pass without a digit.
+     * After a locked press the 2 s start at the first digit (`t` null until then), because the reason takes longer than that to read. */
+    var boxKeys = null;
+    document.addEventListener('pointerdown', function () { boxKeys = null; }, true);
+    document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') && e.target && e.target.closest && e.target.closest('.bd-num-frame input, input.num-input')) boxKeys = { t: Date.now() }; }, true);
+    document.addEventListener('rd-box-locked', function (e) {
+      boxKeys = { t: null }; var why = unitText(bw(e.detail)); inspectFlash('⛔ Blocked', why); if (!lessonOn()) showToast('⛔ ' + why, 'error');
+    });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {
         if ($('docOverlay') && !$('docOverlay').hidden) { $('docClose').click(); return; }   // it stands over the window it was opened from
@@ -13786,6 +13829,10 @@
       if (e.key === ' ') {
         if (t && (t.tagName === 'BUTTON' || t.closest && t.closest('[data-hold]'))) return;   // native activation wins
         e.preventDefault(); $('playBtn').click(); return;
+      }
+      if (boxKeys && /^\d$/.test(e.key)) {
+        if (boxKeys.t == null || Date.now() - boxKeys.t < 2000) { boxKeys.t = Date.now(); return; }
+        boxKeys = null;
       }
       if (SPEED_KEYS[e.key]) {
         var sb = document.querySelector('#speed [data-speed="' + SPEED_KEYS[e.key] + '"]');
@@ -15140,6 +15187,7 @@
       }
     }
     if (savedXp(a)) return savedXp(a).title;
+    var sc = startDef(a.snapshot); if (sc) return sc.list.title;   // a scenario by its name (it read "Free Play, Mode 3, Hot Standby")
     return 'Free Play, ' + (MODE_NAMES[a.mode] || 'your plant');
   }
   /* the experiment a save was made in, if this page offers it */

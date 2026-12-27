@@ -176,7 +176,7 @@ export const OPENER_BEATS = {
  * scenarios some can see how far people get in them?"). A guided start (scenarios/start_*.js,
  * RD.FREE_PLAY_STARTS) files `guided_start` when the start button is pressed, `guided_row` the
  * first time each row of its list checks in that run (key `id:NN`, NN the row's number down the
- * whole list), and `guided_complete` once every row has checked. OPENED is the session_start
+ * whole list; a side step, hidden unless it is needed, has none and is not sent), and `guided_complete` once every row has checked. OPENED is the session_start
  * that loaded it (key = initial_state = the start id). All four counts come off blob5, the key,
  * so the funnel survives the daily rollup (index.js KEY_OF).
  *
@@ -186,7 +186,7 @@ export const OPENER_BEATS = {
 export const GUIDED_STARTS = {
   davis_besse: { title: "Davis-Besse, 1977", rows: [
     "The feed is lost: SG FEED reads NO FLOW.",
-    "The MSIV (main steam isolation valve) shuts by itself.",
+    "The main steam isolation valve shuts by itself.",
     "The relief valve (PORV) opens by itself and sticks.",
     "The reactor trips on low pressure.",
     "Safety injection (emergency cooling, ECCS) starts by itself.",
@@ -199,40 +199,40 @@ export const GUIDED_STARTS = {
     "After the dip, when PRESSURIZER LEVEL is back at 100 %, press STOP on the ECCS card.",
   ] },
   small_break_loca: { title: "Small-break LOCA", rows: [
-    "A small pipe breaks in the coolant loop.",
+    "A small coolant pipe breaks.",
     "PRIMARY PRESSURE and PRESSURIZER LEVEL fall.",
-    "The reactor trips, and safety injection (ECCS) starts.",
+    "The reactor trips, then safety injection (ECCS) starts.",
     "The auxiliary feed pumps start.",
     "The water boils.",
-    "When safety injection is running and PRIMARY PRESSURE is within 210 psi of SG PRESS, press OFF beside the reactor coolant pump.",
-    "Press AUTO on the STEAM DUMP card, then type 135 in DUMP SETPOINT and press Enter.",
+    "When safety injection is running and PRIMARY PRESSURE is less than 210 psi above SG PRESS, press OFF beside the reactor coolant pump.",
+    "Press AUTO on the STEAM DUMP card, even if lit, then type 135 in DUMP SETPOINT and press Enter.",
     "PRIMARY PRESSURE follows SG PRESS down.",
     "The accumulators inject.",
-    "PRIMARY PRESSURE settles near 120 psi, and SG PRESS keeps falling.",
+    "PRIMARY PRESSURE reads about 150 psi. It settles near 120 psi by 1½ hours.",
     "SUBCOOLING MARGIN rises above 20 °F for a few minutes.",
   ] },
   steam_break_inside: { title: "Steam break inside containment", rows: [
     "A 6-inch steam pipe breaks inside containment.",
-    "The reactor trips; safety injection actuates.",
-    "Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM? beside it within 3 s.",
-    "Spray starts (30 psig signal).",
-    "Containment keeps rising with the MSIV shut.",
-    "Leave AFW (auxiliary feed) running.",
-    "Containment peaks near 49 psig.",
-    "Containment falls under 45 psig.",
-    "The PORV (relief valve) opens and stays open.",
-    "Containment under 35 psig, falling.",
+    "The reactor trips, and safety injection (ECCS) starts.",
+    "Press CLOSE at the main steam isolation valve, then press CONFIRM? there within 3 s.",
+    "Containment spray starts by itself.",
+    "CONTAINMENT PRESSURE keeps rising.",
+    "Leave auxiliary feed (AFW) running.",
+    "CONTAINMENT PRESSURE peaks near 49 psig.",
+    "CONTAINMENT PRESSURE falls under 45 psig.",
+    "The relief valve (PORV) opens and stays open.",
+    "CONTAINMENT PRESSURE is under 35 psig and falling.",
   ] },
   steam_break_outside: { title: "Steam break outside containment", rows: [
     "A 6-inch steam pipe breaks outside containment.",
-    "REACTOR POWER nears 115 %; the reactor trips by itself.",
-    "The turbine takes 0 % steam, yet STEAM FLOW stays near 300 gpm.",
-    "Click the MSIV (main steam isolation valve) on the steam line, then CONFIRM? beside it within 3 s.",
-    "Steam flow drops under 100 gpm.",
+    "REACTOR POWER rises to about 115 %, and the reactor trips by itself.",
+    "The turbine takes no steam, yet STEAM FLOW stays near 300 gpm.",
+    "Press CLOSE at the main steam isolation valve, then press CONFIRM? there within 3 s.",
+    "STEAM FLOW drops under 100 gpm.",
     "If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.",
-    "SG PRESS rises; ATMOS DUMP (the atmospheric dump valve) opens by itself.",
+    "SG PRESS rises, and ATMOS DUMP, the valve to the open air, opens by itself.",
     "Auxiliary feed holds STEAM GENERATOR LEVEL near 35 %.",
-    "Primary pressure is back at 2,200 psi; the plant is stable.",
+    "PRIMARY PRESSURE is back at 2,200 psi, and the plant is stable.",
   ] },
   three_mile_island: { title: "Three Mile Island", rows: [
     "The CONDENSATE POLISHER trips.",
@@ -250,12 +250,10 @@ export const GUIDED_STARTS = {
     "PRESSURIZER LEVEL full, over 1300 psi: press STOP again.",
     "SUBCOOLING MARGIN falls to 0: press START again.",
     "Open the block valve again.",
-    "SUBCOOLING MARGIN over 50 °F, block valve open: press ON beside the reactor coolant pump.",
     "Hydrogen alarm or pump on: close the block valve again.",
     "Press AUTO under HEATER.",
     "SUBCOOLING MARGIN over 50 °F, level over 5 %: press STOP.",
     "Press ON beside the reactor coolant pump.",
-    "Letdown shut, PRESSURIZER LEVEL over 25 %: press OPEN on the LETDOWN card.",
   ] },
 };
 

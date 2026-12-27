@@ -441,12 +441,12 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   /* every row checked: the line goes, the list's own rating stands in its place */
   await p7.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10; s.handleCommand({ action: 'close_msiv' });
     var at = s.assembleSnapshot().metadata.start_script.starts_at, n = 0;
-    while (s.simTime < at + 5400 && s.assembleSnapshot().metadata.start_script.done.length < 9 && n++ < 600000) s.advanceCycles(1);   // MSIV shut ~60 s late: up to an hour to stable (the row's own note)
+    while (s.simTime < at + 5400 && s.assembleSnapshot().metadata.start_script.done.length < 10 && n++ < 600000) s.advanceCycles(1);   // MSIV shut ~60 s late: up to an hour to stable (the row's own note)
     s.timeAcceleration = 1; s.start(); });
   await p7.waitForTimeout(1200);
   var s7 = await p7.evaluate(function () { return { line: !!document.querySelector('.start-list .sl-rate'), guided: !!document.querySelector('.start-list .fb-rate[data-rate-kind="guided"]'),
     done: RD.__dev.service().assembleSnapshot().metadata.start_script.done.length }; });
-  ck('every row checked (' + s7.done + '/9): the step line goes and the list\'s own feedback line stands', s7.done === 9 && !s7.line && s7.guided, JSON.stringify(s7));
+  ck('every row checked (' + s7.done + '/10): the step line goes and the list\'s own feedback line stands', s7.done === 10 && !s7.line && s7.guided, JSON.stringify(s7));
   /* a `live` row un-checking after the end (the snapshot's last done row dropped): the step line stays away (critic L2) */
   await p7.evaluate(function () { var s = RD.__dev.service(), o = s.assembleSnapshot;
     s.assembleSnapshot = function () { var x = o.apply(this, arguments); x.metadata.start_script.done = x.metadata.start_script.done.slice(0, -1); return x; }; });

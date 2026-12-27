@@ -168,7 +168,7 @@ Do this before you move the rods again. When it was skipped, the reactor tripped
 
 1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then keep holding **WITHDRAW** until **STARTUP RATE** reads +0.5.
 2. Wait one minute. It should read +0.3 to +1.0 with the rods still. That steady rise tells you the reactor is past critical. If it is outside that range, tap **WITHDRAW** or **INSERT** once.
-3. Wait for **INTER RANGE** to reach 1.0e-8 A. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
+3. Wait for **INTER RANGE** to read 9.0e-9 A or more. That is just under 1.0e-8. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
 4. Write down **CONTROL ROD POSITION**. This is the critical position. It was 492.
 
 At this power the reactor does not warm the water, so nothing but the rods and boron changes the reaction. That makes it the right place to measure.
@@ -216,7 +216,7 @@ One rule covers every power change: **the turbine sets the power.** Change **LOA
 1. Check that both startup trips read **BLOCKED** and **SG FEED** is in **AUTO**. Set **RATE** to 2.
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
-4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −3.0 °F (−1.7 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
+4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
 5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 6. At 100 MWe keep **ΔREF** between −5.0 and +3.0 °F (−2.8 and +1.7 °C).
 
