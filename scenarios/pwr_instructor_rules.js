@@ -197,9 +197,9 @@
       when: [{ r: 'TAVG', op: '>', v: 564 }, { r: 'LOAD_TYPED', op: '<', v: 10.5 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }],
       say: W('The water is getting too warm.'), why: W('There is less boron, so the water warms up. The turbine must take more steam to cool it.'),
       next: [{ say: 'Type 90 in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }], press: [{ action: 'set_load_target', mwe: 90 }], hl: ['Load Setpoint'] }] },   // the number step 3 asks for (100 until 2026-12-26: the card then asked for 90 right after)
-    /* a wrong number in the BORON box while the load climbs (930 for 860, left for 15 plant-minutes): MEASURED, ΔREF −108 °F, 146 plant-minutes and 305 taps to recover. 902: step 2 leaves 900 in the box, and step 3 can ask for the rods before it asks for 860 (MEASURED 2026-12-26: more than 120 s with INSERT held as the card said, and this message paused the step) */
+    /* a wrong number in the BORON box while the load climbs (930 for 860, left for 15 plant-minutes): MEASURED, ΔREF −108 °F, 146 plant-minutes and 305 taps to recover. 120 s: step 3 opens at 900 */
     { id: 'raise.boron_too_high', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 120, priority: 66, pause: true, quiet_s: 600, notes: [],
-      when: [{ r: 'BORON_TARGET', op: '>', v: 902 }, { r: 'LOAD_TYPED', op: '>', v: 10.5 }], clear: [{ r: 'BORON_TARGET', op: '<', v: 880 }],
+      when: [{ r: 'BORON_TARGET', op: '>', v: 880 }, { r: 'LOAD_TYPED', op: '>', v: 10.5 }], clear: [{ r: 'BORON_TARGET', op: '<', v: 880 }],
       say: W('Boron target is too high.'), why: W('With this much boron the water cools as the load rises, and the rods cannot make up for it.'),
       next: [{ say: 'Reactor tab: type 860 in Boron target and press Enter.', done: [{ r: 'BORON_TARGET', op: '<', v: 880 }], press: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], hl: ['Boron Target'] }] },
     tempGauge('raise', 'pwr_raise_power', [1, 5], ['\u0394REF follows Coolant temp, so it is wrong too.',
