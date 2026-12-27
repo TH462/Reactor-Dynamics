@@ -12,7 +12,7 @@
   var RD = window.RD = window.RD || {};
   /* id: [width, height, {port: [x, y]}] at the size the desktop draws it (measured, RD.PwrBoard.ports()) */
   var ART = {
-    reactorVessel: [180, 355, { hot: [160, 161], cold: [160, 201] }], steamGenerator: [149, 324, { 'fw-in': [154, 150], 'steam-out': [86, 0], 'hot-in': [24, 290], 'cold-out': [111, 323] }],
+    reactorVessel: [180, 355, { hot: [168, 161], cold: [168, 201] }], steamGenerator: [149, 324, { 'fw-in': [154, 150], 'steam-out': [86, 0], 'hot-in': [24, 290], 'cold-out': [111, 323] }],
     pressurizer: [108, 231, { 'spray-in': [17, 102], surge: [50, 309], 'pressure-tap': [36.6, 84], safety: [65, 84] }], turbineGenerator: [165, 90, { 'steam-in': [-2, 27], 'exhaust-out': [84, 66] }],
     condenser: [168, 107, { 'steam-in': [148, 9], 'bypass-in': [8, 31], 'cw-return': [160, 36], 'cw-supply': [160, 59], 'condensate-out': [122, 98] }],
     coolingTower: [90, 145, { 'hot-in': [25, 56], 'cold-out': [6, 122.6] }], porv: [30, 65, { 'in': [-16, 35], out: [-3, 49] }], bdSafetyValve: [18, 40, { 'in': [11, 39], out: [19, 31] }],
@@ -109,7 +109,7 @@
   function primary(L, o) {
     var hot = o.hot, rs = o.rs, cold = Math.round(hot + 40 * rs), st = (o.H - cold) / 248;
     function Y(n) { return Math.round(cold + n * st); }
-    L.art('reactorVessel', -10, hot - 161 * rs, rs); L.art('steamGenerator', o.sgx, hot - 290 * o.ss, o.ss);
+    L.art('reactorVessel', -17, hot - 161 * rs, rs); L.art('steamGenerator', o.sgx, hot - 290 * o.ss, o.ss);
     L.art('pressurizer', 308 - 50 * o.ps, hot - 24 - 309 * o.ps, o.ps, { reliefDx: 30.5 }); var q = L.at.pressurizer; q.p['spray-in'][1] = q.y + 85 + 17 * o.ps; q.p['pressure-tap'][0] = q.x + o.ps * (36.9 - 11 * (o.ps - 0.84)); relief(L);
     var pz = L.at.pressurizer;
     L.tee('pvRhrTee', 234, hot, 'down'); L.tee(T_SURGE, 308, hot, 'up');
@@ -186,7 +186,7 @@
     // over the reactor, in one block: the readings of the building, the core and its water, which have no part of their own; then the rods
     var sl = fy + 20, sr = fy + 50, tip = hot - 122 * rs, ro = Math.round(tip - 32), top = Math.round(sl + 8), rb = Math.round((top + ro) / 2);
     L.read('bdCtmtPress', 'Containment', 5, top, 's'); L.read('surWord', 'Startup rate', 146, top, 's'); L.read('ims2jva1ff5', 'Boron', 5, rb, 's'); L.read('bdTrefDev', 'ΔREF', 146, rb, 's', 'whole');
-    var rx = -10 + 58 * rs; L.read('imrpk4pjcpd', 'Rods out', 12, ro); L.lead('imrpk4pjcpd', 'reactorVessel', [rx, ro + 28], [rx, tip + 8]);
+    var rx = -17 + 58 * rs; L.read('imrpk4pjcpd', 'Rods out', 12, ro); L.lead('imrpk4pjcpd', 'reactorVessel', [rx, ro + 28], [rx, tip + 8]);
     L.read('acc', 'Accumulator', 145, D - 64, 's r'); L.read('imrr4fnxhlc', 'Hot', 366, hot - 38); L.read('imsgt98wjjc', '', at.steamGenerator.x + at.steamGenerator.w * 0.555, at.steamGenerator.y + at.steamGenerator.h * 0.125, 'c');
     // what a finger opens: rectangles side by side, none over another, none under 44 px on a 360-wide screen (84 units)
     var N = 84, X = at.steamGenerator.x, t = p.split, h0 = hot - 14, h1 = hot - 40, z0 = p.cold + 4, f0 = fw[1] + 28, yb = Math.max(rb - 4, sl + N), y1 = Math.max(yb + N, ro - 4), Z = L.zone, st = 'Steam valves', inj = 'Emergency injection', cc = 'Condenser and cooling';

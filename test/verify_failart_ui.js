@@ -245,7 +245,7 @@ function boot() {
   var okLow = function (r) { return Math.abs(r.low.drawn - r.low.plant) < 0.01 && r.low.plant > 60 && r.low.gauge < 21 && r.low.at < r.level0.at && /20/.test(r.low.tile) && r.solid.join() === 'water,water'; };
   var okBoil = function (r) { return r.dump.turbine < 0.01 && r.dump.out > 0.1 && r.dump.boil > 8 && r.dump.bubbles > 0 && r.dump.bubbles < r.bubFull && r.dump.cond > 10 && r.dump.fails === 0; };
   var okDrift = function (r) { return r.drift.gauge < -5 && r.drift.plant > 40 && r.drift.boil === 0; };
-  var okLoop = function (r) { return r.loop.gauge > 30 && r.loop.plant < 20 && r.loop.drawn <= 0.15; };
+  var okLoop = function (r) { return r.loop.gauge > 30 && r.loop.plant < 20 && r.loop.drawn <= 0.3; };   // at 15 % a mark runs at 0.16 + 0.84 x the flow (pwr_board_wiring speedOf); at the tap's 38 % it would be 0.48
   var okBlind = function (r) { return Object.keys(r.moved).length === 0; };
   r = await p.evaluate(plant);
   ck('PLANT level sensor stuck: the water falls with the plant, the figure stands', okLevel(r), [r.level0, r.stuck]);
@@ -406,7 +406,7 @@ function boot() {
   function simple() {
     var v = RD.__dev.service(); v.stop(); v.attentionStops = false; var B = RD.PwrSimpleBoard, c = function (x) { return JSON.parse(JSON.stringify(x)); };
     for (var i = 0; i < 50; i++) v.advanceCycles(1); var n = v.assembleSnapshot(), svg = function () { return [].map.call(document.querySelectorAll('[data-sb-comp="pressurizer"] [data-role="pzr-water"]'), function (e) { return +e.getAttribute('y'); })[0]; };
-    var pipes = function () { return [].map.call(document.querySelectorAll('svg path[stroke]'), function (e) { return e.getAttribute('stroke'); }).join(); };
+    var pipes = function () { return [].map.call(document.querySelectorAll('svg path[stroke], [data-role="flow-marks"]'), function (e) { return e.getAttribute('stroke') + e.getAttribute('fill'); }).join(); };
     B.render(c(n)); var y0 = svg(), p0 = pipes(), t = c(n); t.instruments.pzr_level = 20; t.instruments.thot = 90; t.instruments.steam_flow = 0; B.render(t); var y1 = svg(), p1 = pipes();
     t = c(n); t.true_state.pzr_level_pct = 20; t.true_state.thot_c = 90; B.render(t); return { mounted: B.isMounted(), wrongGauge: [y1 - y0, p1 === p0], plantMoved: [svg() - y0, pipes() !== p0], errs: 0 };
   }

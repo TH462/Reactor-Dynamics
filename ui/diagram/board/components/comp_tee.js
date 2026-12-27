@@ -71,6 +71,7 @@
       var i = legs.some(function (L) { return L.st === 'in'; }), o = legs.some(function (L) { return L.st === 'out'; });
       return st.rate > 2 && st.contents !== 'empty' && i && o;
     }
+    function at(q, x, y) { return [q.c[0] + q.v[0] * x - q.v[1] * y, q.c[1] + q.v[1] * x + q.v[0] * y]; }   // x along a leg from the centre, y across it
     function set(el, k, v) { v = String(v); if (el.getAttribute(k) !== v) el.setAttribute(k, v); }
 
     // Geometry is drawn once per scale; everything a transient moves is an attribute on it (no rebuild, so no flash).
@@ -113,8 +114,21 @@
       geom = [].concat.apply([], walls).concat(bores, blends, marks);
       legs.forEach(function (L) {   // the light runs along the main pipe, and up a branch from its mouth
         if (L.id === 'b' || (L.id !== 'a' && L.bore < 6)) return;   // a small branch is 5 px of pipe: no room for a sheen
-        var far = L.id === 'a', trim = function (Q) { return [Q.p[0] + Q.v[0], Q.p[1] + Q.v[1]]; }, m = run.bore / 2;
-        geom.push(K.sheen(far ? [trim(L), trim(run)] : [[L.c[0] + L.v[0] * m, L.c[1] + L.v[1] * m], trim(L)], L.bore, wt(L.bore)));
+        var far = L.id === 'a', trim = function (Q) { return [Q.p[0] + Q.v[0], Q.p[1] + Q.v[1]]; }, m = run.bore / 2, w = wt(L.bore);
+        var P = far ? [trim(L), trim(run)] : [[L.c[0] + L.v[0] * m, L.c[1] + L.v[1] * m], trim(L)];
+        geom.push(K.sheen(P, L.bore, w, false, 'water'));
+        if (!far) return;
+        // the light on the steel stops at a branch's mouth, turns the corner with the wall and goes up the branch
+        var up = legs.filter(function (q) { return (q.id === 'c' || q.id === 'd') && (q.v[0] < 0 || q.v[1] < 0); })[0], y1 = m + 0.62 * w;
+        legs.forEach(function (q) { if ((q.id === 'c' || q.id === 'd') && q !== up) geom.push(K.sheen([at(q, m + w + 3.5, 0), trim(q)], q.bore, wt(q.bore), false, 'wall')); });
+        if (!up) { geom.push(K.sheen(P, L.bore, w, false, 'wall')); return; }
+        var b = up.bore / 2, bw = wt(up.bore), x1 = b + 0.62 * bw, g = Math.max(0.5, Math.min(3.5 + 0.38 * w, up.len + LAP - y1)), far0 = trim(up), end = Math.hypot(far0[0] - up.c[0], far0[1] - up.c[1]);
+        function pt(x, y) { return at(up, x, y).map(function (q) { return +q.toFixed(2); }).join(','); }
+        function along(q) { return Math.hypot(q[0] - up.c[0], q[1] - up.c[1]); }
+        // `lit`: the corner on the branch's own lit side; the other corner only ends
+        var lit = up.v[1] < 0 ? -1 : 1;
+        geom.push(h('path', { fill: 'none', stroke: '#c4d3dc', strokeOpacity: 0.9, strokeWidth: Math.max(0.7, 0), 'data-role': 'pipe-sheen-tee',
+          d: 'M' + pt(y1, lit * along(trim(L))) + ' L' + pt(y1, lit * (x1 + g)) + ' Q' + pt(y1, lit * x1) + ' ' + pt(y1 + g, lit * x1) + ' L' + pt(end, lit * x1) + ' M' + pt(y1, -lit * (x1 + g)) + ' L' + pt(y1, -lit * along(trim(run))) }));
       });
       geomG.appendChild(h('g', { transform: 'scale(' + (1 / sc).toFixed(4) + ')' }, geom));
       whole = null;
@@ -125,7 +139,8 @@
     // a leg's marks carry on from its pipe's unbroken (std_pipe seat); its first point stands LAP px up the pipe
     // the main pipe's two halves in one state are one line of marks (half as many to draw): A's runs on through to B's end
     var A = legs.filter(function (L) { return L.id === 'a'; })[0], B = legs.filter(function (L) { return L.id === 'b'; })[0], whole = null;
-    function seat(L) { if (L.join && L.f) env.StdPipe.seat(L.f, [L.p, L === A && whole ? B.p : L.c], L.join, -LAP); }
+    function seat(L) { if (L.join && L.f) env.StdPipe.seat(L.f, [past(L), L === A && whole ? past(B) : L.c], L.join, -LAP - 1); }
+    function past(L) { return [L.p[0] + L.v[0], L.p[1] + L.v[1]]; }   // as far over its pipe as the leg's own water, so no mark is cut there
     function through() {
       var w = !!(A.join && B.join && A.key && A.key === B.key);
       if (w === whole || !A.f) return;

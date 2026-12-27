@@ -92,8 +92,8 @@
     ['sheet', 'plate', 'head', 'deep'].forEach(function (k) { ids[k] = env.uid('sg' + k); });
     function grad(id, v, st) { return h('linearGradient', { id: id, x1: v[0], y1: v[1], x2: v[2], y2: v[3] }, st.map(function (q) { return h('stop', { offset: String(q[0]), stopColor: q[1] }); })); }
     var waterStops = [h('stop', { offset: '0' }), h('stop', { offset: '1' })];
-    var steamGrad = h('linearGradient', { id: ids.steam, x1: '0', y1: '0', x2: '0', y2: '1' },   // one colour, thickening toward the water
-      h('stop', { offset: '0', stopColor: 'currentColor', stopOpacity: 0.34 }), h('stop', { offset: '1', stopColor: 'currentColor', stopOpacity: 0.56 }));
+    var steamGrad = h('linearGradient', { id: ids.steam, x1: '0', y1: '0', x2: '0', y2: '1' },   // the pipes' own steam (std_pipe STEAM)
+      h('stop', { offset: '0', stopColor: 'currentColor', stopOpacity: 1 }), h('stop', { offset: '1', stopColor: 'currentColor', stopOpacity: 1 }));
     // TWO tube gradients now, both running hot-leg side → cold-leg side (#357). `tube` is the
     // tube BODY and already carries the full-strength fluid colour since #350 item 20 inverted
     // the convention; `tubeDash` carries the colour of the moving streaks: the same water, lit
@@ -137,6 +137,7 @@
     var steamRect = h('rect', {
       x: 110, y: 20, width: 200, height: 0, fill: 'url(#' + ids.steam + ')'
     });
+    var steamRun = StdPipe.steamFlow(h, [[[180, 250], [180, 110], [186, 76], [206, 52], [206, 20]], [[240, 250], [240, 110], [234, 76], [214, 52], [214, 20]]], 1 / 0.6056);   // from the two risers to the outlet
     var waterRect = h('rect', {
       x: 110, y: waterBot, width: 200, height: tubeSheetY - waterBot,   /* ends at the tube sheet (#509 item 8) */
       fill: 'url(#' + ids.water + ')'
@@ -244,13 +245,13 @@
     function ellX(a, b, y) { return a * Math.sqrt(Math.max(0, 1 - Math.pow((y - 462) / b, 2))); }
     function ellY(a, b, x, r) { return b * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / a, 2))) + r; }
     var NZ = [
-      { id: 'hot-in', at: HOT, to: [160, 499], d: 12, art: { dir: 'left', d: BORE, wall: 6, flare: 7.5, skin: function (n) { return cx - ellX(89, 84, 499 + n) - HOT[0]; }, inner: function (n) { return cx - ellX(78, 73, 499 + n) - HOT[0]; } } },
-      { id: 'cold-out', at: COLD, to: [COLD[0], 505], d: 12, art: { dir: 'down', d: BORE, wall: 6, flare: 9, skin: function (n) { return COLD[1] - ellY(89, 84, COLD[0] + n, 462); }, inner: function (n) { return COLD[1] - ellY(78, 73, COLD[0] + n, 462); } } },
-      { id: 'steam-out', at: ST, to: [210, 60], d: 8, art: { dir: 'up', d: SMALL, wall: 5, flare: 8, skin: function (n) { return ellY(-100, -82, cx + n, 112) - ST[1]; }, reach: 21.4, inner: function (n) { return ellY(-88, -71, cx + n, 112) - ST[1]; } } },
-      { id: 'fw-in', at: FW, to: [276, FW[1]], d: 8, art: { dir: 'right', d: SMALL, wall: 5, flare: 8, reach: FW[0] - 289, skin: function () { return FW[0] - 310; }, inner: function () { return FW[0] - 298; } } }], NOZ = {};
+      { id: 'hot-in', at: HOT, to: [160, 499], d: 12, art: { dir: 'left', d: BORE, flare: 9, skin: function (n) { return cx - ellX(89, 84, 499 + n) - HOT[0]; }, inner: function (n) { return cx - ellX(78, 73, 499 + n) - HOT[0]; } } },
+      { id: 'cold-out', at: COLD, to: [COLD[0], 505], d: 12, art: { dir: 'down', d: BORE, flare: 9, skin: function (n) { return COLD[1] - ellY(89, 84, COLD[0] + n, 462); }, inner: function (n) { return COLD[1] - ellY(78, 73, COLD[0] + n, 462); } } },
+      { id: 'steam-out', at: ST, to: [210, 60], d: 8, art: { dir: 'up', d: SMALL, flare: 9, skin: function (n) { return ellY(-100, -82, cx + n, 112) - ST[1]; }, reach: 21.4, inner: function (n) { return ellY(-88, -71, cx + n, 112) - ST[1]; } } },
+      { id: 'fw-in', at: FW, to: [276, FW[1]], d: 8, art: { dir: 'right', d: SMALL, flare: 9, reach: FW[0] - 289, skin: function () { return FW[0] - 310; }, inner: function () { return FW[0] - 298; } } }], NOZ = {};
     NZ.forEach(function (q) {
-      q.art = RD.BoardH.neck(h, Object.assign({ x: q.at[0], y: q.at[1], fill: q.d === 12 ? 'url(#' + ids.head + ')' : CUT }, q.art));
-      q.bore = h('rect', q.art.box); q.flow = RD.BoardH.nozzle(h, StdPipe, K, q.bore, q.d, q.id === 'fw-in'); NOZ[q.id] = q;
+      q.art = RD.BoardH.neck(h, Object.assign({ x: q.at[0], y: q.at[1], u: BORE / 12, fill: q.d === 12 ? 'url(#' + ids.head + ')' : CUT }, q.art));
+      q.bore = h('rect', q.art.box); q.flow = RD.BoardH.nozzle(h, StdPipe, K, q.bore, q.d, true); NOZ[q.id] = q;
     });
     var hotNz = NOZ['hot-in'].flow, coldNz = NOZ['cold-out'].flow;
 
@@ -265,27 +266,26 @@
       { g: 32, l: [1, 0], into: function (y) { return 'L128,' + y + ' C160,' + y + ' 178,500 178,462'; }, out: function (x) { return 'C242,484 ' + x + ',494 ' + x + ',522'; } },
       { g: 47, l: [0, 1], into: function (y) { return 'L128,' + y + ' C152,' + y + ' 163,488 163,462'; }, out: function (x) { return 'C257,484 ' + x + ',494 ' + x + ',522'; } },
       { g: 62, l: [0, 0], into: function (y) { return 'L124,' + y + ' C141,' + y + ' 148,482 148,462'; }, out: function (x) { return 'C273,500 ' + x + ',500 ' + x + ',534'; } }];
-    var streams = h('g', { fill: 'none', stroke: 'url(#' + ids.tubeDash + ')', 'data-role': 'sg-streams', 'data-no-outline': '1' });
-    var RIB = [0, 1].map(function () { return h('path', { fill: 'none', strokeWidth: 6, strokeOpacity: 0.13 }); }), ribbons = h('g', { 'data-role': 'sg-ribbons' }, RIB);   // the faint standing path under them, as in the reactor
-    WAY.forEach(function (w) { w.els = StdPipe.STREAK.map(function (q) { var e = h('path', { strokeWidth: 1, strokeOpacity: q[2] }); streams.appendChild(e); return e; }); });
+    var streams = h('g', { fill: 'url(#' + ids.tubeDash + ')', 'data-role': 'sg-streams', 'data-no-outline': '1' });
+        var stream = h('path', { d: 'M0 0' }); streams.appendChild(stream);
     var legs = {}, dryWet = [1, 1], fit = null, lastS = null;
-    // a path's length, from its own commands (no layout read): M, L, C and the bend's half circle
-    function lengthOf(d) {
-      var at = null, sum = 0;
+    // a path's points, from its own commands (no layout read): M, L, C and the bend's half circle
+    function pointsOf(d) {
+      var out = [];
       d.replace(/([MLCA])([^MLCA]*)/g, function (_, c, t) {
-        var n = t.trim().split(/[\s,]+/).map(Number), e = n.slice(-2), k;
-        if (c === 'L') sum += Math.hypot(e[0] - at[0], e[1] - at[1]);
-        if (c === 'A') sum += Math.PI * n[0];
-        if (c === 'C') for (var p = at, i = 1; i <= 24; i++) { k = i / 24; var u = 1 - k, q = [0, 1].map(function (m) { return u * u * u * at[m] + 3 * u * u * k * n[m] + 3 * u * k * k * n[2 + m] + k * k * k * n[4 + m]; }); sum += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
-        at = e;
+        var n = t.trim().split(/[\s,]+/).map(Number), e = n.slice(-2), at = out[out.length - 1], i, m, k;
+        if (c === 'M') out.push(e);
+        if (c === 'L') for (m = Math.max(1, Math.ceil(Math.hypot(e[0] - at[0], e[1] - at[1]) / 10)), i = 1; i <= m; i++) out.push([at[0] + (e[0] - at[0]) * i / m, at[1] + (e[1] - at[1]) * i / m]);
+        if (c === 'A') for (i = 1; i <= 18; i++) { k = Math.PI * i / 18; out.push([at[0] + n[0] - n[0] * Math.cos(k), at[1] - n[0] * Math.sin(k)]); }
+        if (c === 'C') for (i = 1; i <= 14; i++) { k = i / 14; var u = 1 - k; out.push([0, 1].map(function (m) { return u * u * u * at[m] + 3 * u * u * k * n[m] + 3 * u * k * k * n[2 + m] + k * k * k * n[4 + m]; })); }
       });
-      return sum;
+      return out;
     }
     // where line i of the pipe's streaks crosses that flange (drawing units), and how far in from it a streak stands now (canvas px)
     function crossing(id, i) {
       var q = NOZ[id], L = legs[id] && StdPipe.lane(q.flow.els().flow, i), s = lastS || 0.95;
       if (!L) { var o = StdPipe.LANES[i][0] * BORE; return { p: id === 'hot-in' ? [HOT[0], HOT[1] + o] : [COLD[0] + o, COLD[1]], at: StdPipe.LANES[i][1] }; }
-      var here = Math.hypot(L.first[0] - q.at[0] * s, L.first[1] - q.at[1] * s) < 1;
+      var here = Math.hypot(L.first[0] - q.at[0] * s, L.first[1] - q.at[1] * s) < 3;
       return { p: (here ? L.a : L.b).map(function (v) { return +(v / s).toFixed(2); }), at: here ? L.at : L.len - L.at };
     }
     // fit the four paths to the pipes on both flanges: once a layout, and when the loop starts, stops or turns round
@@ -295,36 +295,32 @@
       var key = [s, on, way, !!both].concat(H.concat(C).map(function (q) { return q.p.join(); }), [0, 1].map(function (i) { return Math.round((((H[i].at + C[i].at) % 50) + 50) % 50); })).join('|');
       if (key === (fit && fit.key)) { fit.now = H; ride(); return; }
       fit = { key: key, way: way, on: on, now: H };
-      var rib = ['', ''];
       WAY.forEach(function (w) {
         var a = H[w.l[0]], b = C[w.l[1]], L = cx - w.g, R = cx + w.g, into = 'M' + a.p + ' ' + w.into(a.p[1]), out = w.out(b.p[0]) + ' L' + b.p;
-        var d = into + ' L' + L + ',' + bendY + ' A' + w.g + ' ' + w.g + ' 0 0 1 ' + R + ',' + bendY + ' L' + R + ',462 ' + out, len = lengthOf(d), n = len * s / 50;
-        rib[0] += into + ' V' + (SHEET_BOT - 2) + ' '; rib[1] += 'M' + R + ',' + (SHEET_BOT - 2) + ' V462 ' + out + ' ';
+        var d = into + ' L' + L + ',' + bendY + ' A' + w.g + ' ' + w.g + ' 0 0 1 ' + R + ',' + bendY + ' L' + R + ',462 ' + out, way0 = pointsOf(d), len = StdPipe.measure(way0).L, n = len * s / 50;
         if (both) { var f = (a.at + b.at) / 50; n = Math.max(1 + f - Math.floor(f), Math.round(n - f) + f); }   // whole repeats between the two pipes' own streaks
         w.k = len / n / 50; w.len = len;
-        w.els.forEach(function (e, i) {
-          var q = StdPipe.STREAK[i];
-          e.setAttribute('d', d); e.setAttribute('stroke-width', (q[1] * 12 / s).toFixed(2));
-          e.setAttribute('stroke-dasharray', (q[0] * w.k).toFixed(3) + ' ' + ((50 - q[0]) * w.k).toFixed(3));
-          e.style.display = i && !on ? 'none' : '';   // standing water: the faint line alone, as in the pipes
-          e.setAttribute('stroke-opacity', i || on ? q[2] : 0.36);
-        });
+        w.pts = way0;
       });
-      RIB.forEach(function (e, i) { e.setAttribute('d', rib[i]); });
+      // two tubes share each line of the pipe at each end: one carries the marks there, the other's grow as it parts from it
+      WAY.forEach(function (w, i) {
+        var g = w.pts.map(function () { return 1; }), half = w.pts.length / 2;
+        WAY.forEach(function (q, j) { if (j <= i) return; [0, 1].forEach(function (e) { if (q.l[e] !== w.l[e]) return; StdPipe.apart(w.pts, q.pts, 4 / s).forEach(function (v, n) { if (e ? n > half : n < half) g[n] = Math.min(g[n], v); }); }); });
+        w.line = StdPipe.measure(w.pts, g);
+      });
       var P = 25 / s; bub.setAttribute('stroke-dasharray', [0.01, 0.36 * P, 0.01, 0.27 * P, 0.01, 0.37 * P - 0.03].map(function (v) { return v.toFixed(3); }).join(' '));
       ride();
     }
     // on the pipes' beat: every streak to where the hot pipe's stand now
     function ride() {
-      WAY.forEach(function (w) {
-        var c = fit.now[w.l[0]].at;
-        w.els.forEach(function (e, i) { var q = StdPipe.STREAK[i]; e.setAttribute('stroke-dashoffset', (((q[0] / 2 - c - fit.way * StdPipe.AHEAD[i]) % 50) * w.k).toFixed(2)); });
-      });
+      var len = StdPipe.tailOf('primary'), d = '';   // the loop's own rate: as in its pipes
+      streams.style.visibility = len > 0.3 && (fit.on || legs['hot-in']) ? '' : 'hidden';
+      if (len > 0.3) { WAY.forEach(function (w) { d += StdPipe.comets(w.line, fit.now[w.l[0]].at, fit.way, len, 0, 0, 1 / (lastS || 0.95), w.k); }); stream.setAttribute('d', d || 'M0 0'); }
       if (bub.style.display !== 'none') bub.setAttribute('stroke-dashoffset', (-(fit.now[0].at % 25) / (lastS || 0.95)).toFixed(2));
     }
     function paintStreams() { streams.style.display = dryWet[0] + dryWet[1] > 0 ? '' : 'none'; if (!legs['hot-in']) tie(); }
     var offBeat = StdPipe.beat(function () {
-      if (!fit || !fit.on || !legs['hot-in'] || !svg.isConnected) return;
+      if (!fit || !legs['hot-in'] || !svg.isConnected || (!fit.on && streams.style.visibility === 'hidden')) return;
       fit.now = [0, 1].map(function (i) { return crossing('hot-in', i); }); ride();
     });
 
@@ -336,7 +332,6 @@
       clearEl(connsGroup);
       NZ.forEach(function (q) {
         q.flow.place(s, [q.at, q.to]);
-        connsGroup.appendChild(K.flange({ key: q.id, x: q.at[0] * s, y: q.at[1] * s, angle: q.at[0] === q.to[0] ? 90 : 0, d: q.d }));
       });
       tie();
     }
@@ -386,6 +381,7 @@
       /* under its tick, not beside it: the board's SG pressure reading sits just above, and its HI box covered it (2026-12-22) */
       brEls.push(h('text', Object.assign({ x: brx + 5, y: brY100 + 23.5 }, brTxt), '100'));
       brEls.push(h('text', Object.assign({ x: brx + 12, y: (brY0 + brY100) / 2 + 6 }, brTxt), 'NR'));
+      brEls = RD.BoardH.skins(brEls, INNER).concat(brEls);
     }
 
     var PLATE = Array.isArray(cfg.readingPlate) ? cfg.readingPlate : [142, 73, 141, 81];   // a board that sets its readings elsewhere hands the place over
@@ -400,10 +396,10 @@
       NZ.map(function (q) { return q.art.steel; }),
       h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
       NZ.slice(0, 3).map(function (q) { return [q.bore, q.flow.g]; }),   // under the bowl's water, so there is one body of water at the mouth
-      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, waterRect),
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, steamRun, waterRect),
       h('g', { 'data-no-outline': '1' }, hotcRect, coldcRect, hotBowl.g, coldBowl.g,
         h('path', { d: 'M132,446 V462 A78 73 0 0 0 288,462 V446 Z', fill: 'url(#' + ids.deep + ')' }),   // depth: light under the sheet, dark round the bottom
-        ribbons),
+        null),
       h('path', { d: 'M203.4,40 H216.6 L226,54 H194 Z', fill: 'url(#' + ids.exit + ')' }), NOZ['steam-out'].art.light,   // steam gathering to the outlet
       dryers,
       glowRect,
@@ -591,10 +587,9 @@
         tubeStops[0].setAttribute('stop-color', hotC);          // body, hot-leg side
         tubeStops[1].setAttribute('stop-color', midFl.bore);    // body, mid-tube
         tubeStops[2].setAttribute('stop-color', coldC);         // body, cold-leg side
-        tubeDashStops[0].setAttribute('stop-color', StdPipe.litOf(hotFl.bore));      // streak, hot-leg side
-        tubeDashStops[1].setAttribute('stop-color', StdPipe.litOf(midFl.bore));      // streak, mid-tube
-        tubeDashStops[2].setAttribute('stop-color', StdPipe.litOf(coldFl.bore));     // streak, cold-leg side
-        RIB[0].setAttribute('stroke', StdPipe.litOf(hotFl.bore)); RIB[1].setAttribute('stroke', StdPipe.litOf(coldFl.bore));
+        tubeDashStops[0].setAttribute('stop-color', StdPipe.markOf(hotFl.bore));      // streak, hot-leg side
+        tubeDashStops[1].setAttribute('stop-color', StdPipe.markOf(midFl.bore));      // streak, mid-tube
+        tubeDashStops[2].setAttribute('stop-color', StdPipe.markOf(coldFl.bore));     // streak, cold-leg side
         hotcRect.setAttribute('fill', hotC);
         coldcRect.setAttribute('fill', coldC);
         if (!hotNz.joined()) NOZ['hot-in'].bore.setAttribute('fill', hotC);   // else from the pipe on it
@@ -684,6 +679,7 @@
       paintLeg: function (id, s) {
         if (!NOZ[id]) return;
         NOZ[id].flow.paintLeg(s);
+        if (id === 'steam-out') steamRun.run(s.moving);
         if (id !== 'hot-in' && id !== 'cold-out') return;
         var B = id === 'hot-in' ? hotBowl : coldBowl; B.pipe = s; B.paint(id === 'hot-in' ? last.thot : last.tcold);
         legs[id] = s; tie();

@@ -926,9 +926,8 @@
       'also starts the motor-driven pump, as in Hot Standby: its level hold lets water in only while ' +
       'steam generator level is below 38 %.', ST, '3.2'),
     ims2k81zwi8: e('Auxiliary feed pumps — Auxiliary Feedwater (AFW)',
-      'These two pumps feed the steam generator when main feedwater is lost. A motor drives the left one and a turbine the right one.',
-      'Each wheel turns only when the shaft of its own pump turns. With no electrical power, only the turbine-driven pump can ' +
-      'run, because steam drives it. The panel below shows the flow and the discharge pressure. Read them together. Discharge at shutoff head with flow at zero is a pump running against a ' +
+      'Water for the steam generator when main feedwater is lost. The plant has two of these pumps; one needs no electricity.',
+      'The wheel turns when either pump runs. The panel below shows the flow and the discharge pressure. Read them together. Discharge at shutoff head with flow at zero is a pump running against a ' +
       'shut valve — the Three Mile Island Unit 2 (TMI-2) lineup, where the AFW block valves were closed and the crew had run ' +
       'lights but no water.', TMI, '7.1.3'),
     imrmstovyli: e('Auxiliary feed — flow, Auxiliary Feedwater (AFW)',

@@ -81,18 +81,17 @@
     var pin = '~ptmrqteexd9e', pout = '~ptmrqted2hiw';
     // the header in along the top, the header out along the bottom and up to the feed pump
     if (Math.abs(xs[1] - IN) > 1) {   // a header over both beds, the pipe joined to it from above, bore to bore
-      var riser = T.run(pin, [[IN, 0], [IN, 3.6]], 5); xs.forEach(function (x) { kids.push(T.run(pin, [[IN, 6], [x, 6], [x, top + 3]], 5, 6)); }); kids.push(riser);
-    } else kids.push(T.run(pin, [[IN, 0], [IN, top + 3]], 5), T.run(pin, [[IN - 2.4, 6], [xs[0], 6], [xs[0], top + 3]], 5, 8.4));
-    kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 5), T.run(pout, [[xs[0], 49.1], [xs[0], bot - 3]], 5, 51.5 + Math.abs(xs[0] - OUT)));
+      var riser = T.run(pin, [[IN, 0], [IN, 5]], 8); xs.forEach(function (x) { kids.push(T.run(pin, [[IN, 6], [x, 6], [x, top + 3]], 5, 6)); }); kids.push(riser);
+    } else kids.push(T.run(pin, [[IN, 0], [IN, top + 3]], 8), T.run(pin, [[IN - 2.4, 6], [xs[0], 6], [xs[0], top + 3]], 5, 8.4));
+    kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 8), T.run(pout, [[xs[0], 49.1], [xs[0], bot - 3]], 5, 51.5 + Math.abs(xs[0] - OUT)));
     xs.forEach(function (x) {
       var o = T.vessel(x - w / 2, top, w, bot - top, 8), inner = T.vessel(x - w / 2 + 3, top + 3, w - 6, bot - top - 6, 6), beads = [], i;
       // one stroke of round dots a colour, not 26 circles: the lines beside them move, so the bed is drawn again in every paint
       ['#c39a56', '#8c6a36'].forEach(function (c, k) { var p = ''; for (i = 0; i < 26; i++) if (!(i % 3) === !!k) p += 'M' + (x - 10 + (i * 7 % 21)) + ',' + (28 + (i * 5 % 15)) + ' h0.01 '; beads.push(h('path', { d: p, fill: 'none', stroke: c, strokeWidth: 2.6, strokeLinecap: 'round' })); });
       kids.push(T.path(o, T.round(x - w / 2, x + w / 2), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
         h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 15, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: 27, width: w, height: 20, fill: '#a57f43' }), beads),
-        T.box(x - w / 2 - 1.5, top + 9, w + 3, 3, PLATE, 0.5), T.flange(x, top - 0.5, 5), T.flange(x, bot + 0.5, 5));
+        T.box(x - w / 2 - 1.5, top + 9, w + 3, 3, PLATE, 0.5));
     });
-    kids.push(T.flange(IN, 0, d), T.flange(OUT, 0, d));
     var W8 = null, water = [];
     var c = T.done(kids, null, function (p) {
       var f = T.S.phaseTempColor('water', p.temp == null ? 30 : p.temp).bore;
@@ -101,42 +100,33 @@
     return c;
   } };
 
+  /* AUXILIARY FEED: A TANK, A PUMP, A PIPE (owner, 2026-12-26: "i think all i want to convey is that its a source of make up water for the steam generator and not
+   * go into how it gets there."). The plant has two pumps, one of them driven by steam; the wheel turns when either delivers. */
   RD.BoardComps['AFW Pumps'] = { build: function (cfg, env) {
-    var T = shop(cfg, env), h = T.h, id = '~ptmrqtdx1sos', x0 = cfg.ports[0].off, cy = 30, R = 9, kids = [], wheels = [];
-    var set = [{ x: x0 + 6, m: 1 }, { x: x0 + 29, m: -1 }];   // shaft centres; the outlet leaves each casing on its left (m 1) or right
-    kids.push(T.run(id, [[x0, 0], [x0, cy - 11]], 4), T.run(id, [[x0 + 1.9, 9], [set[1].x + 6, 9], [set[1].x + 6, cy - 11]], 4, 10.9));
-    var X = x0 - 26; function on(kid) { return h('g', { transform: 'translate(' + X + ' 0)' }, kid); }
-    kids.push(on([T.box(0, 43, 40, 4, PLATE, 0.8), T.box(48, 43, 40, 4, PLATE, 0.8)]));   // each set on its own base
-    // the motor: finned frame, end bells, terminal box, feet
-    kids.push(on([T.box(17, cy - 2, 8, 4, STEEL, 0.5), T.box(4, 40, 5, 3.5, DARK), T.box(12, 40, 5, 3.5, DARK), T.box(6, cy - 13, 8, 4.5, PLATE, 0.8), T.box(2, cy - 9, 17, 19, T.round(cy - 9, cy + 10, false, true), 2),
-      [6, 9, 12, 15].map(function (x) { return h('path', { d: 'M' + x + ',' + (cy - 7) + ' V' + (cy + 8), stroke: '#22303a', strokeWidth: 1 }); })]));
-    // the turbine: a casing that widens to its exhaust, on a pedestal
-    kids.push(on([T.box(62, cy - 2, 8, 4, STEEL, 0.5), T.box(73, 38, 8, 5.5, DARK), T.path('M69,' + (cy - 5) + ' L83,' + (cy - 12) + ' V' + (cy + 11) + ' L69,' + (cy + 5) + ' Z', T.round(cy - 12, cy + 11, false, true)),
-      [73, 77].map(function (x) { return h('path', { d: 'M' + x + ',' + (cy - 6 - (x - 73) * 0.5) + ' V' + (cy + 6 + (x - 73) * 0.4), stroke: '#22303a', strokeWidth: 1.1 }); }), T.box(83, cy - 13, 3, 25, STEEL, 0.8)]));
-    set.forEach(function (q) {
-      var vanes = [0, 72, 144, 216, 288].map(function (a) { return h('path', { d: 'M0,-1.6 C-2.6,-3 -4.4,-4.4 -5,-6 C-2.6,-6.6 -0.4,-5.4 1.2,-2 Z', transform: 'rotate(' + a + ')' }); });
-      var wheel = h('g', { 'class': 'pm-wheel', fill: '#7d92a0', style: { transformBox: 'view-box', transformOrigin: '0 0' } }, vanes);
-      // one piece from the wheel to the flange: the outlet, 6 px beside the shaft, leaves along the casing's edge (as comp_pump.js)
-      var body = function (r, hw) { var i = 6 - hw, m = q.m; return 'M' + (q.x - m * r) + ',' + (cy - 12) + ' V' + cy + ' A' + r + ' ' + r + ' 0 1 ' + (m > 0 ? 0 : 1) + ' ' + (q.x - m * i) + ',' + (cy - Math.sqrt(r * r - i * i)).toFixed(2) + ' V' + (cy - 12); };
-      var fluid = h('path', { d: body(R - 1, 2), fill: '#2a6fb8', stroke: EDGE, strokeWidth: 0.8 });
-      kids.push(h('path', { d: body(R + 1.6, 4.4) + ' Z', fill: '#4a5e6c', stroke: HI, strokeWidth: 0.9, strokeLinejoin: 'round' }), T.box(q.x - 5, 39, 10, 4.5, '#4a5e6c'), fluid,
-        h('g', { transform: 'translate(' + q.x + ' ' + cy + ') scale(' + q.m + ' 1)' }, wheel), h('circle', { cx: q.x, cy: cy, r: 1.9, fill: '#c4d3dc', stroke: EDGE, strokeWidth: 0.7 }));
-      wheels.push({ el: wheel, fluid: fluid, on: null });
-    });
-    kids.push(T.flange(x0, 0, 4), T.flange(x0, cy - 12, 4), T.flange(set[1].x + 6, cy - 12, 4));
-    kids.push(T.box(X + 40, 46, 8, 5, DARK), T.panel(0, 50, T.W, T.H - 50));
+    var T = shop(cfg, env), h = T.h, id = '~ptmrqtdx1sos', x0 = cfg.ports[0].off, cy = 30, R = 9, X = x0 + 6, t0 = x0 + 23, t1 = t0 + 25, kids = [];
+    var inner = T.vessel(t0 + 2.4, 5.4, t1 - t0 - 4.8, 36.2, 4), water = h('rect', { x: t0, y: 11, width: t1 - t0, height: 32, fill: '#2a6fb8' });
+    kids.push(T.run(id, [[x0, 0], [x0, cy - 11]], 4),
+      T.box(t0 - 1.5, 43, t1 - t0 + 3, 3.5, PLATE, 0.8), T.path(T.vessel(t0, 3, t1 - t0, 41, 6), T.round(t0, t1), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
+      h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, water, h('path', { d: 'M' + t0 + ',11 H' + t1, stroke: '#cfe6f5', strokeWidth: 1.2 })));
+    var suck = T.run(id, [[X, cy], [t0 + 3, cy]], 4, 40); kids.push(suck);
+    var vanes = [0, 72, 144, 216, 288].map(function (a) { return h('path', { d: 'M0,-1.6 C-2.6,-3 -4.4,-4.4 -5,-6 C-2.6,-6.6 -0.4,-5.4 1.2,-2 Z', transform: 'rotate(' + a + ')' }); });
+    var wheel = h('g', { 'class': 'pm-wheel', fill: '#7d92a0', style: { transformBox: 'view-box', transformOrigin: '0 0' } }, vanes);
+    // one piece from the wheel to the flange: the outlet, 6 px beside the shaft, leaves along the casing's edge (as comp_pump.js)
+    var body = function (r, hw) { var i = 6 - hw; return 'M' + (X - r) + ',' + (cy - 12) + ' V' + cy + ' A' + r + ' ' + r + ' 0 1 0 ' + (X - i) + ',' + (cy - Math.sqrt(r * r - i * i)).toFixed(2) + ' V' + (cy - 12); };
+    var fluid = h('path', { d: body(R - 1, 2), fill: '#2a6fb8', stroke: EDGE, strokeWidth: 0.8 });
+    kids.push(h('path', { d: body(R + 1.6, 4.4) + ' Z', fill: '#4a5e6c', stroke: HI, strokeWidth: 0.9, strokeLinejoin: 'round' }), T.box(X - 5, 39, 10, 4.5, '#4a5e6c'), T.box(X - 8, 43, 16, 3.5, PLATE, 0.8), fluid,
+      h('g', { transform: 'translate(' + X + ' ' + cy + ')' }, wheel), h('circle', { cx: X, cy: cy, r: 1.9, fill: '#c4d3dc', stroke: EDGE, strokeWidth: 0.7 }),
+      T.flange(x0, cy - 12, 4), T.flange(X + R + 3, cy, 4, true), T.panel(0, 50, T.W, T.H - 50));
+    var was = null, col = null;
     return T.done(kids, [T.title(8, 53)], function (p) {
-      var c = T.S.phaseTempColor('water', p.temp == null ? 40 : p.temp).bore;
-      [p.motor, p.turbine].forEach(function (on, i) {
-        var w = wheels[i]; on = !!on;
-        if (w.c !== c) { w.c = c; w.fluid.setAttribute('fill', c); }
-        if (on === w.on) return;
-        w.on = on;
-        w.el.setAttribute('data-turning', on ? '1' : '0');
-        w.el.__animSym = 5;
-        w.el.style.animation = on ? 'pmSpin 1s linear infinite' : '';
-        w.el.setAttribute('fill', on ? '#d5e2ea' : '#7d92a0');
-      });
+      var c = T.S.phaseTempColor('water', p.temp == null ? 40 : p.temp).bore, on = !!(p.motor || p.turbine);
+      if (c !== col) { col = c; fluid.setAttribute('fill', c); water.setAttribute('fill', c); }
+      if (on === was) return;
+      was = on;
+      wheel.setAttribute('data-turning', on ? '1' : '0');
+      wheel.__animSym = 5;
+      wheel.style.animation = on ? 'pmSpin 1s linear infinite' : '';
+      wheel.setAttribute('fill', on ? '#d5e2ea' : '#7d92a0');
     });
   } };
 
@@ -145,12 +135,12 @@
     if (cfg.sides) {   // both suction lines leave the tank's side, each at its own nozzle, straight to its pump (the card board)
       w = T.W;
       return T.done([T.path('M0,15 Q' + w / 2 + ',1 ' + w + ',15 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 3.5, 8, 4.5, PLATE, 1), T.box(0, 15, w, T.H - 19, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
-        T.box(-1, 14, w + 2, 3, STEEL, 0.6), T.box(-3, T.H - 4.5, w + 6, 4.5, PLATE, 0.8), T.K.flange({ x: w, y: up.off, angle: 0, d: 4 }), T.K.flange({ x: w, y: side.off, angle: 0, d: 4 })], [T.title(6, 28, 11, '0.04em')]);
+        T.box(-1, 14, w + 2, 3, STEEL, 0.6), T.box(-3, T.H - 4.5, w + 6, 4.5, PLATE, 0.8)], [T.title(6, 28, 11, '0.04em')]);
     }
     var kids = [T.run('~' + side.id, [[T.W, y], [X, y]], 4), T.run('~' + up.id, [[up.off, 0], [up.off, y], [X, y], [X, H - 11], [w - 1, H - 11]], 4),
       T.path('M0,24 Q' + w / 2 + ',10 ' + w + ',24 Z', T.round(0, w), { stroke: HI, strokeWidth: 0.9 }), T.box(w / 2 - 4, 12.5, 8, 4.5, PLATE, 1),
       T.box(0, 24, w, H - 28, T.round(0, w, true), 0.5, { stroke: HI, strokeWidth: 0.9 }),
-      T.box(-1, 23, w + 2, 3, STEEL, 0.6), T.box(-3, H - 4.5, w + 6, 4.5, PLATE, 0.8), T.flange(w + 1.5, H - 11, 4, true), T.flange(up.off, 0, 4), T.flange(T.W, y, 4, true)];
+      T.box(-1, 23, w + 2, 3, STEEL, 0.6), T.box(-3, H - 4.5, w + 6, 4.5, PLATE, 0.8)];
     return T.done(kids, [T.title(6, 28, 11, '0.04em')]);
   } };
 
@@ -159,8 +149,7 @@
     var x = out.off + 9, w = inn.off - 10 - x, m = x + w / 2, H = cfg.bare ? T.H : 105; T.face = x + w;
     var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, H - 7], [m, H - 7], [m, H - 17]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
       T.box(x + 8, H - 21, 6, 20, DARK), T.box(x + w - 14, H - 21, 6, 20, DARK), T.box(x + 5, H - 3, 12, 3, PLATE), T.box(x + w - 17, H - 3, 12, 3, PLATE),
-      T.path(T.vessel(x, 3, w, H - 18, 11), T.round(x, x + w, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x - 1, 13, w + 2, 2.6, STEEL, 0.5), T.box(x - 1, H - 27.5, w + 2, 2.6, STEEL, 0.5),
-      T.flange(x + w + 1.5, 24, 4, true), T.flange(m, H - 14, 4), T.flange(out.off, 0, 4), T.flange(inn.off, 0, 4)];
+      T.path(T.vessel(x, 3, w, H - 18, 11), T.round(x, x + w, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x - 1, 13, w + 2, 2.6, STEEL, 0.5), T.box(x - 1, H - 27.5, w + 2, 2.6, STEEL, 0.5)];
     return T.done(kids, [T.title(x + 6, 15.5, 10, '0.06em')]);
   } };
 
@@ -171,7 +160,7 @@
       T.box(x + 3, 50, 4, 18, DARK), T.box(x + w - 7, 50, 4, 18, DARK),
       T.path(T.vessel(x, top, w, bot - top, 12), T.round(x, x + w), { stroke: HI, strokeWidth: 1 }), T.path(inner, '#3d4b56'),
       h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, water, line),
-      T.box(m - 3, top - 2.5, 6, 4, STEEL, 0.8), T.flange(m, bot + 1, 4), T.flange(P.off, 0, 4), cfg.bare ? null : T.box(x - 9, 40, 9, 3, STEEL) /* what holds the reading panel */, T.panel(0, 19, x - 8, T.H - 19)];
+      T.box(m - 3, top - 2.5, 6, 4, STEEL, 0.8), cfg.bare ? null : T.box(x - 9, 40, 9, 3, STEEL) /* what holds the reading panel */, T.panel(0, 19, x - 8, T.H - 19)];
     T.face = x - 8;
     var key = null, col = null;
     return T.done(kids, [T.title(8, 22)], function (p) {
