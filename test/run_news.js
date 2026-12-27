@@ -64,6 +64,9 @@ var html = require(path.join(ROOT, 'tools', 'make_portable.js')).build().html;
 ck('the offline single file says that it is one, before the entries', html.indexOf('window.RD_OFFLINE = true') > 0 && html.indexOf('window.RD_OFFLINE = true') < html.indexOf('/* ===== ../site/news.js ===== */'));
 
 /* COUNTED */
-var app = read('ui/app.js'), names = read('worker/src/controls.js'), sent = (app.match(/'news_(?!item)[a-z_]+'/g) || []).map(function (s) { return s.slice(1, -1); });
-ck('every press has a plain name on the usage page (' + sent.length + ')', sent.length === 5 && sent.every(function (s) { return new RegExp('\\b' + s + ": 'Announcements: ").test(names); }), sent.join());
+var app = read('ui/app.js'), names = read('worker/src/controls.js'), sent = (app.match(/'news_(?!item)[a-z_]+'/g) || []).map(function (s) { return s.slice(1, -1); }), enumOf = (/cta_click: [\s\S]*?\]/.exec(read('site/telemetry.js')) || [''])[0];
+var asCommand = function (src) { return /TEL\.command\(\{ action: [^}]*'news_/.test(src); };
+ck('no press here is sent as a control of the plant: who only presses Hide has not played', !asCommand(app) && sent.every(function (s) { return enumOf.indexOf("'" + s + "'") > 0; }), enumOf.slice(0, 200));
+ck('INJECTED, Hide sent as a command again: goes red', asCommand(app.replace("menuCta(fold ? 'news_fold' : 'news_unfold')", "TEL.command({ action: fold ? 'news_fold' : 'news_unfold' })")));
+ck('every press has a plain name on the usage page (' + sent.length + ')', sent.length === 5 && sent.every(function (s) { return new RegExp('\\b' + s + ": '[A-Z]").test(names); }), sent.join());
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

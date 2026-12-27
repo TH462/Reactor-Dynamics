@@ -32,6 +32,26 @@ exports.newNames = function (t, RD) {
   N.forEach(function (n) { var re = new RegExp('(^|[^A-Za-z-])' + n.replace(/[.()]/g, '\\$&') + '(?![A-Za-z])', 'g'), q; while ((q = re.exec(t))) { var pre = t.slice(0, q.index) + q[1], rest = t.slice(re.lastIndex); if (/^ (?:alarm|High|Low|Rate)\b/.test(rest)) continue; if (/(?:^|[.!?:\u2022]["\u201d)]?\s+|["\u201c(])$/.test(pre) && !/^ (?:reads?|shows?|is lit)\b/.test(rest)) continue; bad.push(n); } });
   return bad;
 };
+/* THE REFUSALS (engine, control layer, service): every sentence written there, neighbours of a + put together, a value as 7, turned as unitText() in ui/app.js turns it. A harness's or the Industry wording
+ * ("RHR ALIGN BLOCKED: ...") is read for names and tabs of the new board only; `own` says a sentence is in the player's words */
+exports.refusals = function (RD, edit) {
+  var out = [];
+  ['engines/pwr2/pwr2_engine.js', 'engines/pwr2/pwr2_shell.js', 'layers/control/control_kernel.js', 'layers/control/pwr_control.js', 'layers/simulation_service.js'].forEach(function (f) {
+    var s = rd(f); (edit && edit[f] || []).forEach(function (e) { if (s.split(e[0]).length !== 2) throw new Error(f + ' has not one "' + e[0] + '"'); s = s.replace(e[0], e[1]); });
+    if (/pwr_control/.test(f)) s = (s.match(/message_(?:learning|industry): '(?:[^'\\\n]|\\.)*'/g) || []).join(';\n');   // its other texts are alarms and menu lines
+    s = s.replace(/\/\*[\s\S]*?\*\//g, ' ').replace(/(^|[\s;,{}])\/\/.*$/gm, '$1'); var re = /'((?:[^'\\\n]|\\.)*)'(\s*\+\s*(?:[^'"+;,]{1,160}?\+\s*)?(?='))?/g, m, cur = '';
+    while ((m = re.exec(s))) { cur += m[1].replace(/\\'/g, "'").replace(/\\u([0-9a-f]{4})/gi, function (_, h) { return String.fromCharCode(parseInt(h, 16)); }); if (m[2]) { if (!/^\s*\+\s*$/.test(m[2])) cur += '7'; continue; }
+      if (/ /.test(cur) && /[a-z]/.test(cur)) out.push([f.split('/').pop(), RD.BoardWords.text(cur), /^[A-Z][a-z]+ /.test(cur) && !/\b(?:BLOCKED|REFUSED|WTSM|UFSAR|RPS)\b/.test(cur)]); cur = ''; }
+  }); return out;
+};
+/* THE SCANNER on the old board: what entry() gives for every item, and the sentences of its own table that no longer stand in the text they replace */
+exports.scanner = function (RD, edit) {
+  var c = { console: console, RD: RD }, f = 'ui/diagram/board/pwr_board_inspect.js', s = rd(f); c.window = c; c.globalThis = c; vm.createContext(c); (edit || []).forEach(function (e) { if (s.split(e[0]).length !== 2) throw new Error(f + ' has not one "' + e[0] + '"'); s = s.replace(e[0], e[1]); });
+  vm.runInContext(rd('ui/diagram/board/pwr_board_data.js'), c); vm.runInContext(s, c); var I = c.RD.PwrBoardInspect, out = [];
+  I.ids().forEach(function (id) { var e = I.entry(id); ['brief', 'detail'].forEach(function (k) { if (e[k]) out.push([id + ' ' + k, e[k].replace(/<[^>]+>|\*\*/g, '')]); }); }); return { texts: out, missing: I.oldMissing() };
+};
+/* the hints written into the page itself (data-scanner-hint, data-scanner-detail), which nothing turns */
+exports.hints = function () { return (rd('ui/shell.html') + rd('ui/app.js') + rd('ui/phone_view.js')).match(/data-scanner-(?:hint|detail)="[^"]*"/g) || []; };
 /* what the board's own tables print: every label, caption and text of its items as the driver leaves them, two lines of one name put together, and the words the driver writes on them (a key of a table is not a word on the board) */
 exports.board = function (edit) {
   var F = { data: rd('ui/diagram/board/pwr_board_data.js'), wire: rd('ui/diagram/board/pwr_board_wiring.js'), drv: rd('ui/diagram/board/pwr_arcade_board.js') + rd('ui/diagram/board/pwr_board.js') }, g = {};

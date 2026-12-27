@@ -270,9 +270,12 @@
      * point — what is not collected cannot leak. */
     /* #816 adds the shell's own ways in: the Main Menu's Continue, lesson and Next-part buttons
      * (`continue`, `start_opener`, `start_leg`) and its three category rows (`menu_free`,
-     * `menu_walkthroughs`, `menu_lessons`). Still a closed enum; ui/app.js menuCta(). */
+     * `menu_walkthroughs`, `menu_lessons`). Still a closed enum; ui/app.js menuCta().
+     * `news_*`: the Announcements over that list (2026-12-27). They were a `command` for a day, and
+     * a visitor who only pressed Hide counted as one who had played. */
     cta_click:     { props: { to: ['shell', 'download', 'github', 'other', 'continue', 'start_opener', 'start_leg',
-                                   'menu_free', 'menu_walkthroughs', 'menu_lessons'],
+                                   'menu_free', 'menu_walkthroughs', 'menu_lessons',
+                                   'news_fold', 'news_unfold', 'news_link', 'news_all_changes', 'news_tour'],
                               device: ['fine', 'coarse'],
                               width: ['xs', 'sm', 'md', 'lg'] } },
   };

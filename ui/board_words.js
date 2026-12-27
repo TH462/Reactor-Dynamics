@@ -84,6 +84,7 @@
     if (tick) t = t.replace(/(^|; )(Control|Shutdown) rods (?=(?:\d+ (?:or more )?of|counting|steady)|0$)/g, function (m, a, b) { return a + b.toUpperCase() + ' ROD POSITION '; });
     SAID.forEach(function (r) { t = t.replace(r[0], r[1]); });
     t = t.replace(new RegExp('(^|[.!?:] )On the ' + TAB + ', ', 'g'), '$1');
+    t = t.replace(new RegExp(' ?\\((?:(?:on|in) the )?' + TAB + '(?:\\)|, )', 'g'), function (m) { return /\)$/.test(m) ? '' : ' ('; });   // "TRIP BLOCKS (Reactor tab)", "(Reactor tab, on the right)"
     t = t.replace(new RegExp('(^|[^A-Za-z])' + TAB + '([:,]) (\\S)', 'g'), function (m, a, c, b, at) { return c === ',' && /\bthe $/.test(t.slice(0, at) + a) ? m : a + b; });
     t = t.replace(new RegExp(',? (?:and, )?(?:with|on|in|open) the ' + TAB + '\\b,?', 'g'), function (m) { return /and,/.test(m) ? ' and' : /^[^,].*,$/.test(m) ? ',' : ''; });
     t = t.replace(RE, function (m, a, n, at) {

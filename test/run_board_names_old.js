@@ -30,4 +30,19 @@ red('a name missing from the table (Coolant temp)', look(O.load((function (o) { 
 function noName(edit, want, n) { var d = O.board(edit); red('on the board, ' + n, look(RD, d), want, 'caps'); }
 noName([['wire', "text: 'SG PRESS' } }", "text: 'STEAM PRESS' } }"]], '"PRESS"', 'SG PRESS reads STEAM PRESS again');
 noName([['wire', "label: 'COOLDOWN RATE'", "label: 'COOLING RATE'"]], '"COOLDOWN"', 'COOLDOWN RATE has another label');
+
+/* 4 THE REFUSALS AND THE SCANNER: "Open TRIP BLOCKS (Reactor tab)" reached the toast and the Scanner bar of a board without tabs (critic, 2026-12-27). The Scanner writes words in capitals to stress them, so there only names of the
+ * new board are looked for; "Injection" is a word of it there (High Pressure Injection), never the reading INJ FLOW */
+function said(list, RD) { var o = { n: list.length, own: 0, caps: [], left: [], twice: [] }; list.forEach(function (x) { O.newNames(x[1], RD0).forEach(function (n) { if (n !== 'Injection') o.left.push('"' + n + '" in ' + x[0] + ': ' + x[1]); });
+  if (/\b(?:Reactor|Primary|Secondary|Turbine|Inventory|Containment|Emergency) tab\b|\(\s*\)/.test(x[1])) o.left.push('a tab in ' + x[0] + ': ' + x[1]); if (RD.BoardWords.text(x[1]) !== x[1]) o.twice.push(x[0] + ': ' + x[1]);
+  if (x[2]) { o.own++; O.runs(x[1]).forEach(function (r) { var b = O.left(r, D); if (b.length) o.caps.push('"' + b.join(' ') + '" in ' + x[0] + ': ' + x[1]); }); } }); return o; }
+var ref = said(O.refusals(RD), RD), sc = O.scanner(RD), scan = said(sc.texts, RD);
+ck('refusals: read (over 150 sentences, over 50 in the player\'s words)', ref.n > 150 && ref.own > 50, [ref.n + ', ' + ref.own]);
+ck('refusals: no name and no tab of the new board is left', !ref.left.length, ref.left); ck('refusals: every word in capitals is printed on the board', !ref.caps.length, ref.caps); ck('refusals: turning twice changes nothing', !ref.twice.length, ref.twice);
+ck('the Scanner: read (over 250 texts), no name and no tab of the new board is left', scan.n > 250 && !scan.left.length, scan.left.concat(scan.n + ' texts')); ck('the Scanner: every sentence of its table for this board still stands in the text it replaces', !sc.missing.length, sc.missing);
+var hints = O.hints(), ht = hints.filter(function (h) { return /\b(?:Reactor|Primary|Secondary|Turbine|Inventory|Containment|Emergency) tab\b/.test(h); }); ck('the hints in the page name no tab of the new board', hints.length > 30 && !ht.length, ht.concat(hints.length + ' hints'));
+var noParen = O.load({ 'ui/board_words.js': [["'(?:\\\\)|, )', 'g')", "'(?:NO|NO)', 'g')"]] }); red('a tab in parentheses is not turned', said(O.refusals(noParen), noParen), 'Reactor tab', 'left');
+red('a refusal names a control this board does not print', said(O.refusals(RD, { 'engines/pwr2/pwr2_engine.js': [['block IR HIGH FLUX.', 'block IR FLUX GATE.']] }), RD), 'GATE', 'caps');
+red('the Scanner names a heading of the new board', said(O.scanner(RD, [['Everything that moves neutrons by hand lives on this card.', 'Everything is under Boron target on the Reactor tab, see Rod drive power (Reactor tab).']]).texts.map(function (x) { return [x[0], x[1].replace('ROD MG', 'Rod drive power')]; }), RD), 'Rod drive power', 'left');
+ck('   red when broken: a Scanner sentence edited in one place only', O.scanner(RD, [["['Everything that moves neutrons by hand is here.',", "['Everything that moves neutrons by hand is gone.',"]]).missing.length > 0);
 console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -35,7 +35,7 @@
   function build() {
     var app = document.querySelector('.app'), plant = document.querySelector('.plant-area'), scan = $('scannerPanel'), bar = mk('div', 'cp-bar'), keys = mk('div', 'cp-keys'); el = { app: app, bar: bar, sim: document.querySelector('.sim-controls'), right: document.querySelector('.right-col'), keys: {}, close: {} };
     app.classList.add('cp'); scan.parentNode.insertBefore(bar, scan); bar.appendChild(scan); bar.appendChild(keys);
-    el.keys.alarms = key('alarms', 'Alarms', 'Alarms. Opens the alarm list. The button names the newest alarm; it is yellow, or red for the most serious alarms.'); el.name = el.keys.alarms.appendChild(mk('span', 'cp-name'));
+    el.keys.alarms = key('alarms', 'Alarms', 'Alarms. Opens the alarm list. The button names the newest alarm; it is yellow, or red for the most serious alarms.'); el.keys.alarms.setAttribute('data-alarms-key', ''); el.name = el.keys.alarms.appendChild(mk('span', 'cp-name'));
     el.keys.chart = key('chart', 'Chart', 'Chart. Opens the strip chart.'); el.keys.side = key('side', 'Instructor', '');
     el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button bears the first tab's name: that tab, whichever was open last
     keys.appendChild(el.menu); el.menu.addEventListener('click', function () { $('mainMenuBtn').click(); });
