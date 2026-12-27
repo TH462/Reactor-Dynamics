@@ -1,5 +1,5 @@
 /* ckl_circle.js -- THE CIRCLES OF A SHORT STEP IN ONE STATE (owner, 2026-12-26: "It's showing circles for worksteps that are not in work. Only the in work workstep should have a circle."). Not a runner: the rides of
- * run_ckl_phone_line, run_ckl_circles and run_walkthrough_routes ask it in every state they come through.
+ * run_ckl_phone_line, run_ckl_short and run_walkthrough_routes ask it in every state they come through.
  * bad(S, pr, ck): '' or what is wrong. Never two open circles; never one on a line that is not drawn or not the marked one; none only when the step is done or the reactor has tripped; an X only on an action whose checks hold; the closed line has the same mark. */
 /* for a ride: one look a tick, asked again only when the state is another one. `tally` { n, bad: [first few] } */
 exports.watch = function (S, pr, ck, tally) {

@@ -3842,6 +3842,8 @@
       if (st.accs[i] && st.accs[i].strand && state[i] && state[i].strandOn && !state[i].met) { row = i; break; }
     }
     if (this._rulesBusy(c)) { row = -1; this._strandCarry = null; }   // one mistake, one voice
+    /* ONE TRIP, ONE MESSAGE: a trip sets Load to 0 and shuts the governor, and a row that cannot be met because of that is the trip's own consequence. It waits until the trip is dealt with (Rewind, reset). One that stood before the trip stays */
+    if (row >= 0 && c.strandRow !== row && this._tripNotice()) row = -1;
     c.strandRow = row;
     if (row >= 0) {
       this._strandLit = st.accs[row].strand; this._strandCarry = null;

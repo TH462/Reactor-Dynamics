@@ -85,7 +85,7 @@
     /* a condition of the whole step that is out of range, else the count of the action the player is on */
     var txt = function (q) { return [].map.call(run.querySelectorAll('.ckl-active ' + q), function (x) { return x.textContent.trim(); }).filter(Boolean); }, open = txt('.ckl-cond-out').concat(txt('.ckl-do-now .ckl-live')).slice(0, 1);
     /* red only for a trip, yellow while something is still to be done or met, green when the step is done */
-    var W = ck.watch_notice, say = !ck.complete && !!(ck.strand_notice || W && W.state !== 'fixed'); el.step.classList.toggle('cp-trip', !!ck.trip_notice && !ck.awaiting_ack && !ck.complete); attr(el.keys.side, 'data-tone', say ? 'y' : null);
+    var W = ck.watch_notice, say = !ck.complete && !ck.trip_notice && !!(ck.strand_notice || W && W.state !== 'fixed'); el.step.classList.toggle('cp-trip', !!ck.trip_notice && !ck.awaiting_ack && !ck.complete); attr(el.keys.side, 'data-tone', say ? 'y' : null);
     if (say || ck.trip_notice) open = []; put(el.need, say ? 'The Instructor has a message. Open the Instructor to read it.' : open[0] || ''); attr(el.need, 'title', open[0] || null);
     [['[data-wt-rewind]', el.back], ['[data-ckl-check]', el.go]].forEach(function (q) { var b = run.querySelector(q[0]), no = !b || b.disabled; attr(q[1], 'aria-disabled', no ? 'true' : null);   /* not `disabled`: the keyboard would lose its place at every step */ attr(q[1], 'title', b && b.title ? b.title : null); });
   }
