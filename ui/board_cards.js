@@ -295,7 +295,7 @@
     /* the colour as drawn: an alarm paints a reading by class, not by its own style. Asked for only when one of the two changed */
     var key = t.className + '|' + v.className + '|' + v.style.color, k = el.hue[id] || (el.hue[id] = {}); if (k.key !== key) { k.key = key; k.c = getComputedStyle(v).color; }
     var c = k.c, m = /rgb\((\d+), (\d+), (\d+)/.exec(c);
-    return { n: n.trim(), u: u ? u.textContent.trim() : '', c: c, odd: !!(m && +m[1] > 200 && +m[3] < 170) };
+    n = n.trim(); if (id === 'imrppq5r7kw') n = HELD[n] || STATE[n] || n; return { n: n, u: u ? u.textContent.trim() : '', c: c, odd: !!(m && +m[1] > 200 && +m[3] < 170) };
   }
   function copy(id) { var e = mk('span', 'cc-copy'); e.setAttribute('data-rd', id); el.copies.push({ id: id, e: e, n: e.appendChild(mk('b', 'cc-n')), u: e.appendChild(mk('i', 'cc-u')) }); return e; }
 
@@ -360,7 +360,7 @@
       if (!TAGS[id]) return; var t = TAGS[id], how = t[5] || '', e = mk('div', 'cc-tag' + (how.indexOf('1') >= 0 ? ' cc-line1' : '') + (how.indexOf('r') >= 0 ? ' cc-r' : ''));
       if (how.indexOf('r') >= 0) { e.style.right = (2400 - t[0]) + 'px'; e.style.top = t[1] + 'px'; } else at(e, t[0], t[1]);
       if (how.indexOf('n') < 0) e.appendChild(mk('span', 'cc-lab', how.indexOf('k') >= 0 ? NAME[id].split('|')[1] : nm(id))); else e.setAttribute('aria-label', nm(id));
-      e.appendChild(copy(id)); e.setAttribute('data-tag', id); e.tabIndex = 0; e.title = nm(id);
+      e.appendChild(copy(id)); e.setAttribute('data-tag', id); if (how.indexOf('n') >= 0) e.classList.add('pp-in'); e.tabIndex = 0; e.title = nm(id);
       stage.appendChild(e); el.tags[id] = { e: e, g: t[2], always: t[3], how: how };
       e.addEventListener('keydown', function (x) { if (x.key === 'Enter') show(el.tags[id].g); });
     });
@@ -638,7 +638,7 @@
   }
   function tick(s) {
     if (!on || !el || !s) return; slots(s); going(s);
-    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
+    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();

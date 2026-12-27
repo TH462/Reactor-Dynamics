@@ -68,8 +68,8 @@
   var KEY = 'RD_CARD_READINGS', every = false, HOLD = 30000; try { every = localStorage.getItem(KEY) === 'all'; } catch (e) {}
   function loud(c) { var m = /^#(..)(..)(..)$/.exec(c || '') || null, q = m ? m.slice(1).map(function (x) { return parseInt(x, 16); }) : (/rgb\((\d+), (\d+), (\d+)/.exec(c || '') || []).slice(1).map(Number); return q.length === 3 && q[0] > 200 && q[2] < 170; }
   function readings(el, G, H, S, small) {
-    var now = Date.now(), all = every && !small, rows = el.rows || {}, yes = function (o, i) { var v = S[i] || {}, bad = v.odd || H[i] || i === 'bdTrefDev' && loud(hue()); if (bad) o.till = now + HOLD; return all || !!G[i] || !!bad || !!seen[i] || used[i] > now || o.till > now; };
-    Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], y = !!t.always || yes(t, i); if (t.e.hidden === y) t.e.hidden = !y; if (t.l) sty(t.l, 'display', y ? '' : 'none'); });
+    var now = Date.now(), all = every && !small, rows = el.rows || {}, yes = function (o, i) { var v = S[i] || {}, bad = v.odd || H[i] || RUNS[i] && parseFloat(v.n) > 0 || i === 'bdTrefDev' && loud(hue()); if (bad) o.till = now + HOLD; return all || !!G[i] || !!bad || !!seen[i] || used[i] > now || o.till > now; };
+    Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], y = !!t.always || yes(t, i); if (t.e.hidden === y) t.e.hidden = !y; if (!t.always) t.e.classList.toggle('pp-odd', !!(t.till > now)); var al = (S[i] || {}).odd ? S[i].c : ''; if (t.al !== al) { t.al = al; if (al) t.e.style.setProperty('--al', al); else t.e.style.removeProperty('--al'); } if (t.l) sty(t.l, 'display', y ? '' : 'none'); });
     Object.keys(rows).forEach(function (i) { var o = rows[i]; sty(o.e, 'visibility', yes(o, i) ? '' : 'hidden'); o.e.classList.toggle('cc-guide', !!G[i]); });
   }
   function choice(h) {
@@ -89,11 +89,22 @@
     [1215, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
     [749, 675, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two']
   ];
+  var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 };   // injection and auxiliary feed: any flow is out of the ordinary
+  /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before
+   * in ui/board_ctl.css draws it. A box keeps the widest figure it has held, so that it does not breathe with the digits */
+  var MOVE = { imrr4g29a7c: [2, 8], imsgteavgid: [5, 1], imrsgkz4lq0: [2, 8], ims2jva1ff5: [0, 6], imrr4fnxhlc: [0, -3] }, PX = 5, PY = 3;
+  function ends(el) {
+    Object.keys(el.tags).forEach(function (i) {
+      var t = el.tags[i], e = t.e, w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var x0 = e.offsetLeft - PX, y0 = e.offsetTop - PY, x1 = x0 + w + 2 * PX, y1 = y0 + e.offsetHeight + 2 * PY, L = t.l.querySelector('polyline');
+      var P = t.pts || (t.pts = L.getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); })), n = P.length - 1, z = P[n], a = P[n - 1], q = [Math.max(x0, Math.min(x1, z[0])), Math.max(y0, Math.min(y1, z[1]))];
+      if (P.length > 2 && !(z[0] >= x0 && z[0] <= x1 || z[1] >= y0 && z[1] <= y1)) { var b = [Math.max(x0, Math.min(x1, a[0])), Math.max(y0, Math.min(y1, a[1]))]; L.setAttribute('points', [b, a, z].map(function (k) { return k.join(','); }).join(' ')); } else L.setAttribute('points', q.join(',') + ' ' + z.join(','));
+    });
+  }
   var SECOND = ['ims3w1cb6jc', 'imrmstovyli', 'bdCtmtPress', 'bdTurbRpm', 'ims3xp168iy', 'imsgti0gnpf', 'imsgti1p0rm', 'imsgt6qmdgx', 'ims5gprvl7n'];   // injection, auxiliary feed, containment, turbine speed, vacuum, letdown, charging, spray, heaters
   function extra(h) {
     var R = {}; retag = h.tick; choice(h); if (h.small) return R;
     /* TWO RANKS, fixed (owner, 2026-12-26: "On the diagram we could have primary and secondary indications. The secondary ones are hidden with the switch. These could be physically smaller and less prominent than primary.") */
-    SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; });
+    SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; }); Object.keys(MOVE).forEach(function (i) { var t = h.tags[i]; if (t) { t.e.style.left = parseFloat(t.e.style.left) + MOVE[i][0] + 'px'; t.e.style.top = parseFloat(t.e.style.top) + MOVE[i][1] + 'px'; } });
     Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });
     LISTS.forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = L[1] + 'px'; if (L[5]) e.classList.add(L[5]);
       L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); d.setAttribute('data-li', r[1]); R[r[1]] = { e: d, tab: L[3] }; }); e.addEventListener('click', function () { h.show(L[3]); }); }); return R;
@@ -110,7 +121,7 @@
   }
   function drawDev(q, s, c) {
     var I = s.instruments || {}, si = c.ctx.units && c.ctx.units() === 'SI', k = si ? 1 : 1.8, o = low ? { v: I.startup_rate, lo: -1, hi: 2, a: -1, b: 1 } : { v: I.tavg_tref_dev * k, lo: -14 * k, hi: 14 * k, a: -5 / 1.8 * k, b: 5 / 1.8 * k }, G = (RD.PanelGoals || {})[low ? 'pp_sur' : 'pp_dref'], at = function (x) { return (Math.max(0, Math.min(1, (x - o.lo) / (o.hi - o.lo))) * 100).toFixed(1) + '%'; }, w = function (a, b) { return (parseFloat(at(b)) - parseFloat(at(a))).toFixed(1) + '%'; };
-    put(q.n, low ? 'Startup rate' : '\u0394REF'); if (q.d.hidden !== !!low) q.d.hidden = !!low; if (q.u.hidden === !!low) q.u.hidden = !low;
+    put(q.n, low ? 'STARTUP RATE' : '\u0394REF'); if (q.d.hidden !== !!low) q.d.hidden = !!low; if (q.u.hidden === !!low) q.u.hidden = !low;
     sty(q.ok, 'left', at(o.a)); sty(q.ok, 'width', w(o.a, o.b)); sty(q.mid, 'left', at(0)); q.is.hidden = !fin(o.v); if (fin(o.v)) sty(q.is, 'left', at(o.v)); q.goal.hidden = !G; if (G) { sty(q.goal, 'left', at(G.lo)); sty(q.goal, 'width', w(G.lo, G.hi)); }
     q.e.classList.toggle('pp-out', !low && !!loud(hue()));
   }
@@ -166,7 +177,7 @@
   /* one colour for one reading: ΔREF has its colour from its own gauge, and every copy of it, on the diagram and in the panel, from there */
   function hue() { var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
   function tick(s, c) {
-    again = function () { tick(s, c); more(c.el); }; want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
+    again = function () { tick(s, c); more(c.el); }; if (!c.small) ends(c.el); want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
     gauges.forEach(function (q) { q.g.update(props(s, c)); });
     var dh = hue(); if (dh) c.el.copies.forEach(function (q) { if (q.id === 'bdTrefDev') sty(q.e, 'color', dh); });
     aims.forEach(function (q) {

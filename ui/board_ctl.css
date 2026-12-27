@@ -101,3 +101,7 @@
 .pp-air .cc-pin, .pp-air .cc-slot { gap: 6px 3px; } .pp-air .cc-tabs { margin: 16px -4px 6px; }
 /* a secondary reading: its figure 80 % of a main one, its name dimmer; at least 12 px on the screen where all are drawn. Out of its range or named by a step it is marked */
 .cc.pp:not(.pp-col) { --more: max(12px, calc(12.1px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .cc-tag.pp-more .cc-copy .cc-n, .cc.pp .pp-li .cc-copy, .cc.pp .pp-li .cc-copy .cc-n { font-size: max(13.2px, var(--more)) !important; }
+.pp-col .pp-dev .pp-text { letter-spacing: 0.02em; }
+/* THE BOX ROUND A READING: this one rule. Take it out and the readings stand free again. Main ones always; a secondary one only when it is out of its range or a step names it. The two inside the steam generator have their common plate */
+.cc.pp:not(.cc-small) .cc-tag:is(:not(.pp-more), .pp-odd, .cc-guide):not(.pp-in)::before { content: ""; position: absolute; z-index: -1; inset: -3px -5px; border: 1px solid var(--al, #3a4a58); border-radius: 4px; background: #0a1017d9; }
+.cc.pp:not(.cc-small) .cc-tag.pp-odd:not(.pp-in)::before { border-color: var(--al, #8fa3b2); } .cc.pp .cc-tag[style*="--al"]:not(.pp-in)::before { border-width: 2px !important; } .cc.pp:not(.cc-small) .cc-tag.cc-guide:not(.pp-in) { outline: none; } .cc.pp:not(.cc-small) .cc-tag.cc-guide:not(.pp-in)::before { border: 2px solid #4fe3ff; }

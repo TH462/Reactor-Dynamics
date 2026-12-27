@@ -21,7 +21,7 @@
     feed: [89, 'SG FEED', 'S', [['ims89lnqmip', 185, 4]].concat(K3('imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 25), [['bdMfwRestore', 10, 55, 66, 28], ['imro8xhy2me', 82, 54, 103, 30]])],
     dump: [89, 'STEAM DUMP', 'S', [['imrppq5r7kw', 185, 4]].concat(K3('imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj', 25), [T(10, 54, 'DUMP'), T(10, 69, 'SETPOINT'), ['ims31tq7mgc', 82, 54, 103, 30]])],
     afw: [56, 'AUX FEED WATER', 'S', [['imrmssoa137', 10, 25, 55, 25], ['imrmssr9ihq', 70, 25, 55, 25], ['ims3xw3vue6', 185, 29]]],
-    adv: [65, 'ATMOS DUMP', 'S', [['bdAdvSp', 90, 3, 95, 28]].concat(K3('bdAdvAuto', 'bdAdvMan', 'bdAdvClose', 35))],
+    adv: [65, 'ATMOS DUMP', 'S', [['bdAdvSp', 101, 3, 84, 28]].concat(K3('bdAdvAuto', 'bdAdvMan', 'bdAdvClose', 35))],
     cond: [61, 'CONDENSER COOLING', 'C', [T(10, 32, 'WATER TEMP'), ['ims3v42jghn', 105, 25, 80, 30]]],
     ltd: [35, '', 'P', [T(10, 10, 'LETDOWN'), ['imrmtimyxef', 82, 5, 49, 25], ['imrmtin8wm3', 136, 5, 49, 25]]],
     accum: [35, '', 'P', [T(10, 10, 'ACCUMULATORS'), ['bdVlvAccum', 130, 5, 55, 25]]],
@@ -61,7 +61,7 @@
   var said = false, TB = '(?:Reactor|Primary pressure|Primary inventory|Containment|Secondary|Turbine|Emergency) tab', R1 = new RegExp('(^|[.] )' + TB + ': (\\w)', 'g'), R2 = new RegExp(' on the ' + TB, 'g');
   function plain(o) { Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') { if (v.indexOf(' tab') > 0) o[k] = v.replace(R1, function (a, b, c) { return b + c.toUpperCase(); }).replace(R2, ''); } else if (v && typeof v === 'object') plain(v); }); }
   RD.BoardCol = {
-    words: function () { if (!said && RD.MANUAL_PROCEDURES) { said = true; plain(RD.MANUAL_PROCEDURES.pwr2 || {}); } },
+    words: function () { if (!said && RD.MANUAL_PROCEDURES) { said = true; plain(RD.MANUAL_PROCEDURES.pwr2 || {}); if (RD.INSTRUCTOR_RULES) plain(RD.INSTRUCTOR_RULES); } },
     OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: { s: 'startup', p: 'power', c: 'cooldown', e: 'emergency' }, build: build, boxes: function () { return boxes; }, W: W,
     parts: function () { var P = {}; Object.keys(IN).forEach(function (t) { P[t] = { parts: IN[t].filter(function (b) { return STATE[b]; }).map(function (b) { return [STATE[b][0], STATE[b][1].split(' '), []]; }) }; }); return P; },
     home: function (id, page) { return of[id] ? tabOf(of[id], page) : null; },
@@ -75,6 +75,6 @@
     first: function () { try { var t = localStorage.getItem(KEY); if (TABS[t]) return t; } catch (e) {} return page0; },
     /* the size: the old board's own at the same window or larger, and at 1366x768 the largest at which every tab stands whole */
     base: function () { var s = OLD ? innerHeight * 0.000937 : Math.max(0.87, innerHeight * 0.00101); return Math.round(W * Math.min(1.6, Math.max(0.87, s)) + 8); },
-    scale: function (col, panel) { var s = (col.clientWidth - 8) / W; panel.style.zoom = s; panel.style.width = W + 'px'; var H = Math.floor((col.clientHeight - 2) / s); panel.style.height = H + 'px'; panel.classList.toggle('pp-air', H > 950 && !OLD); }
+    scale: function (col, panel) { var s = (col.clientWidth - 8) / W; panel.style.zoom = s; panel.style.width = W + 'px'; var H = Math.floor((col.clientHeight - 2) / s); panel.style.height = H + 'px'; col.classList.toggle('pp-air', H > 950 && !OLD); }
   };
 })();
