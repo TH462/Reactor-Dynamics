@@ -1128,8 +1128,8 @@ var MUTATIONS = [
   { id: 'raise_3_pressure_unnamed', leg: 'pwr_raise_power', route: 'reader', expect: 'named_alarms',
     why: 'raise-power 3 listing another alarm in place of Pressurizer Pressure Low: it lights unlisted on the player who reads',
     mutate: function (P) { offList(P, 3, 'pzr_pressure_low', 'cooldown_rate_high'); } },
-  { id: 'raise_3_limit_listed', leg: 'pwr_raise_power', route: 'forget_boron', expect: 'expected_real',
-    why: 'raise-power 3 listing Heatup Rate High: a player who forgets the boron heats the water past 100 °F an hour, and the board calls it Expected',
+  { id: 'raise_3_limit_listed', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'expected_real',
+    why: 'raise-power 3 listing Heatup Rate High: a player who withdraws 60 steps too many heats the water past 100 °F an hour, and the board calls it Expected (forget_boron until 2026-12-26: 56 °F an hour there since the rods stop at 619)',
     mutate: function (P) { P.steps[2].alarms.push({ id: 'heatup_rate_high', why: 'because the rods warm the water.' }); } },
   { id: 'raise_3_no_alarm_line', leg: 'pwr_raise_power', route: 'typical', expect: 'named_alarms',
     why: 'raise-power 3 without its list: Pressurizer Pressure Low lights unlisted on the player who does everything right',
@@ -1158,10 +1158,10 @@ var MUTATIONS = [
     mutate: function (P) { reword(P.steps[4], /^The rods are at 619, near the top\. Reactor tab: lower/, null); } },
   { id: 'raise_619_exact_5', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'must_complete',
     why: 'raise-power 5 whose Boron line comes only at 619 exactly: the rods pass it five steps at a time',
-    mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps') { w.op = '~'; w.v = 619; w.tol = 0.5; n++; } }); }); if (n !== 2) throw new Error('raise_619_exact_5: ' + n); } },
+    mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps' && w.op === '>=') { w.op = '~'; w.v = 619; w.tol = 0.5; n++; } }); }); if (n !== 2) throw new Error('raise_619_exact_5: ' + n); } },
   { id: 'raise_dawdle_no_dose', leg: 'pwr_raise_power', route: 'dawdle_5_long', expect: 'rods',
     why: 'raise-power 5 asks for less boron only at the top stop, 627: the rods are pulled to it first',
-    mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps') { w.v = 626.5; n++; } }); }); if (n !== 2) throw new Error('raise_dawdle_no_dose: ' + n); } },
+    mutate: function (P) { var n = 0; P.steps[4].do.forEach(function (d) { (Array.isArray(d.when) ? d.when : []).forEach(function (w) { if (w.p === 'control_bank_steps') { w.v = 626.5; n++; } }); }); if (n !== 3) throw new Error('raise_dawdle_no_dose: ' + n); } },
   { id: 'raise_pace_slow', leg: 'pwr_raise_power', route: 'reader', expect: 'real_s',
     why: 'raise-power 3 to 5 whose WITHDRAW rule lets go as soon as the button is down: a step or two a press',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /until it reads above [−+]\d+\.\d/, 'until it reads above −90.0'); }); } },
@@ -1170,12 +1170,12 @@ var MUTATIONS = [
     mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.when && /WITHDRAW/.test(d.t || '') && [].concat(d.when)[0].off != null) { var w0 = [].concat(d.when)[0], o = w0.off; w0.off = 25 / 1.8; if (o === w0.off) throw new Error('raise_set_uncapped: the rule already lets go there'); } if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
   { id: 'raise_no_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_peak',
     why: 'raise-power 3 to 5 without their INSERT lines: 60 steps too many warm the water 5 degF further',
-    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^If ΔREF is above/, null); }); } },
+    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^(?:If|After Load reads 90: if) ΔREF is above/, null); }); } },
   { id: 'old_boron_plan', chain: true, leg: 'pwr_raise_power', route: 'chain', expect: 'rods',
     why: 'the old plan on the chain: startup at 719 ppm, the climb to 660 (the bank far below 606 at full power)',
     legs: { pwr_startup: { mutate: OLD_BORON_STARTUP, override: OLD_BORON_TOPS }, pwr_raise_power: { mutate: function (P) { BORON5(P, 700, 660); } } } },
-  { id: 'raise_boron_too_high', leg: 'pwr_raise_power', route: 'typical', expect: 'rods',
-    why: 'raise-power 3 lowering the boron to 890 ppm, not 860: the bank reaches its 627 top stop',
+  { id: 'raise_boron_too_high', leg: 'pwr_raise_power', route: 'typical', expect: 'complete',
+    why: 'raise-power 3 lowering the boron to 890 ppm, not 860: the bank reaches 619, where nothing asks for WITHDRAW any more, and the player is stuck',
     mutate: function (P) { BORON5(P, 900, 890); [2, 3, 4].forEach(function (k) { P.steps[k].do = P.steps[k].do.filter(function (d) { return !/^The rods are at 619/.test(d.t); }); }); } },
   { id: 'raise_2_met_on_entry', leg: 'pwr_raise_power', route: 'typical', expect: 'own_row',
     why: 'raise-power 2 whose ΔREF row is ticked by its relief on any Load: the warm-up proves nothing',
@@ -2537,7 +2537,7 @@ function runJob(legId, routeId, mutId, ctx) {
         var x = st2.do[i].num ? CKS.say(st2, i, c2.accs, c2.do_num) : st2.do[i].t, m = null, due = function (w) { if (S.memo['c' + i] != null && t() - S.memo['c' + i] < w) return false; S.memo['c' + i] = t(); S.acts++; return true; };
         if (spec.skip && (spec.skip === 'Load' ? /Load(?! rate)/.test(x) : x.indexOf(spec.skip) >= 0) && el2 < spec.skip_s) return;
         if ((m = /^(?=(Load rate|Boron target)\b.* does not read).*?Type (\d+) in it\b/.exec(x)) && (m = [m[0], m[2], m[1]]) || (m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value && st2.do[i].num ? spec.value : +m[1] }); return; }
-        if (spec.recipe && /ΔREF is (?:below|above)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
+        if (spec.recipe && /ΔREF is (?:below|above|high|low)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
         if (/[Pp]ress SLOW under Control rods\./.test(x)) { if (due(30)) { rodSel = 'slow'; send({ action: 'rod_speed', speed: 'slow' }); } return; }
         if ((m = /[Hh]old (WITHDRAW|INSERT) until (?:it|Coolant temp) reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(x))) { if (spec.norods || el2 < (spec.rod_late_s || 0) || moving() || RH) return;
           if (S.memo.hr !== i) { S.memo.hr = i; S.memo.hrW = 0; } S.memo.hrW += 0.1; if (S.memo.hrW < (spec.react || 1)) return; S.memo.hr = null; S.acts++;

@@ -4345,10 +4345,12 @@ async function testWatchGlowRendered(page) {
       var hd = el0 ? el0.getAttribute('data-ckl-hl-head') : '-1', head = parseInt(hd, 10), mk = /\/(w|d(\d+))$/.exec(hd);
       var sub = head >= 0 && st.accs && st.accs[head];
       if (sub && (sub.hl || sub.hl_watch)) { press = (sub.hl || []).slice(); watch = (sub.hl_watch || []).slice(); }
+      /* a short step's check with no list of its own watches what is left of the step's (`accs[].watch`, S.trimWatch, 2026-12-26) */
+      var short = globalThis.RD.CklShort.is(st); if (short && sub && !sub.hl && !sub.hl_watch && sub.watch) watch = sub.watch.slice();
       if (mk) press = mk[1] === 'w' ? [] : (st.do[+mk[2]].hl || []).slice();
       /* -2: every row met on a step that authors substep lists — nothing pulses, the step's watch
        * list stays (#809 quality pass; `cklSubstepHl`). */
-      if (head === -2) { press = []; watch = (st.hl_watch || []).slice(); }
+      if (head === -2) { press = []; watch = short ? [] : (st.hl_watch || []).slice(); }   /* a short step that is done has nothing left to watch */
       /* The watch count reads `data-ckl-w`, the AUTHORED watch labels: since #809 a watch label wears
        * one of three classes by what its element is (solid indication / dashed checked control / dim
        * card), and the cards derived from a lit control carry the dim class with no attribute. */
