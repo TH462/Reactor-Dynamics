@@ -412,7 +412,7 @@
     var tint = '#fff';
     function drawDesk(o, Z, z, x, t, F, log, wall, I, f) {
       var Q = arcOn(o, Z, x, I), E = endsOf(o, f), R = W - S.p, side = S === SIZE.side; Q.cx = cx; Q.cy = S.arc[0]; Q.r = S.arc[1]; Q.w = S.arc[2]; Q.min = mu; arc.draw(Q);
-      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = Math.max(side ? 28 : 54, 0); put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? side ? cx + d : Math.min(R - hw + 3, cx + d) : Math.max(S.p - 3 + hw, cx - d))); });
+      [endLo, endHi].forEach(function (e, i) { var q = E[i]; put(e, 'text', q ? q.t : ''); if (!q) return; var hw = wide(e, least) / 2 || q.t.length * least * 0.3, d = Math.max(side ? 28 : 54, 0); put(e, 'fill', q.c); put(e, 'font-size', least.toFixed(2)); put(e, 'y', S.ends); put(e, 'x', n1(i ? Math.min(side ? cx + 39 - hw : R - hw + 3, cx + d) : Math.max(S.p - 3 + hw, cx - d))); });
       var x0 = side ? cx + 41 : S.p; trend.draw({ box: [x0, S.trend[0], R, S.trend[1]], t: t, sec: WIN, parts: t == null || x == null ? [] : (log ? memLog : mem).last(t, WIN), F: F, value: x, zone: z ? z.c + z.q : '', zones: Z, span: o.hi - o.lo, dir: Math.sign(log ? (I.startup_rate || 0) : shownRate), range: ask, past: [askLo, askHi],
         color: num.getAttribute('fill'), fig: side ? 0 : least, show: function (v) { return log ? amps(Math.pow(10, v), 0) : show(v, f.d); }, log: log, zero: !log && f === FAM.pct, wall: wall, still: calm || opt.still });
     }
