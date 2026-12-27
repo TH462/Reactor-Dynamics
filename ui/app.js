@@ -8770,7 +8770,7 @@
         return '<div class="news-item"><div class="news-t">' + mesc(it.title) + ' <span class="news-v">Version ' + mesc(it.version) + '</span></div><p>' + mesc(it.text) + '</p>' +
           RD.News.links(it).map(function (l) {
             var a = RD.News.address(l.to);
-            return '<div class="news-l' + (l.to === 'tour' ? ' pv-not' : '') + '">' + (a ? '<a class="news-a" data-news="' + (l.to === 'classic' ? 'classic' : 'page') + '" target="_blank" rel="noopener" href="' + mesc(a) + '">' + mesc(l.label) + '</a>'
+            return '<div class="news-l' + (l.to === 'tour' ? ' pv-not' : '') + '">' + (a ? '<a class="news-a" data-news="page" target="_blank" rel="noopener" href="' + mesc(a) + '">' + mesc(l.label) + '</a>'
               : '<button type="button" class="news-a" data-news="' + mesc(l.to) + '">' + mesc(l.label) + '</button>') + (l.note ? ' <span class="news-n">' + mesc(l.note) + '</span>' : '') + '</div>';
           }).join('') + '</div>';
       }).join('') + '<button type="button" class="news-a news-all" data-news="changes">All changes</button></div>';
@@ -8782,8 +8782,7 @@
       b.setAttribute('aria-expanded', String(!fold)); b.querySelector('.news-tog').textContent = fold ? 'Show' : 'Hide'; b.querySelector('.news-new').hidden = !fold;   // folded, the line still says what is new
       newsKeep($('mpNews').getAttribute('data-newest'), fold);
       TEL.command({ action: fold ? 'news_fold' : 'news_unfold' });
-    } else if (what === 'classic') TEL.command({ action: 'news_classic_board' });   // the link itself opens the page
-    else if (what === 'page') TEL.command({ action: 'news_link' });
+    } else if (what === 'page') TEL.command({ action: 'news_link' });   // the link itself opens the page
     else if (what === 'changes') { TEL.command({ action: 'news_all_changes' }); openSiteDoc('changelog'); }
     else if (what === 'tour') { TEL.command({ action: 'news_tour' }); missionTipArmed = false; closeMissionSelect(); $('mainMenuTip').hidden = true; $('mainMenuBtn').classList.remove('mm-ring'); openTour(0); }
   }
@@ -15832,7 +15831,7 @@
     missionTipArmed = true;            // the NEXT close is the one that needs the pointer
   }
   /* THE NEW BOARD DID NOT LOAD. The published page has its scripts in one file (site/build_site.js, ui/board_new.js): one that throws, or a file that does not
-   * arrive, takes all of them, and the page then drew the old board without a word. So nothing starts, and the player is told what to do. ?board=classic needs none of them. */
+   * arrive, takes all of them, and the page then drew the old board without a word. So nothing starts, and the player is told what to do. The old board, which 1.12 ships, needs none of them. */
   function boardMissing() { return !(RD.BoardChoice && RD.BoardChoice.classic) && !(RD.BoardLayout && RD.BoardPhone && RD.BoardCards && RD.BoardPanels && RD.BoardGauges); }
   function sayBoardMissing() {
     var app = document.querySelector('.app'), d = document.createElement('div'); if (app) app.hidden = true; document.querySelectorAll('.mission-overlay').forEach(function (e) { e.hidden = true; });

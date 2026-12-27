@@ -197,7 +197,7 @@
       openProp = open;
       inFl(props.contents, props.temp);
       outFl(props.outContents, props.outTemp);
-      // Disc position + body-open glow track `open`, which the board feeds (pwr_board_wiring.js porvDrawnOpen: the true disc; the commanded position, #943, with ?board=classic).
+      // Disc position + body-open glow track `open`, which the board feeds (pwr_board_wiring.js porvDrawnOpen: the true disc; the commanded position, #943, on the board 1.12 ships).
       if (open !== appliedOpen) {
         appliedOpen = open;
         bodyRect.setAttribute('stroke', open ? CYAN : CUTHI);

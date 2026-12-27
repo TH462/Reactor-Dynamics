@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-l (lane/oldboard: 1.12 ships the board of rc3)
+
+**The new board waits for 1.13 (`RULINGS.md`); every text a player reads names what stands on the old one.** `ui/board_choice.js` decides: `?board=new` on a test build only.
+
+- **Texts are written once, in the new board's names, and turned at the start** (`ui/board_words.js`: phrases, then tabs, then names). A bare name table is not enough: 59 kinds of sentence have their own rule (without one: "Low SUBCOOLING MARGIN margin", "Its red RELEASE? Is normal"). `run_board_names_old` checks each capital word against the labels the board prints; grammar was read by eye.
+- **The hot and cold leg numbers have no label on the old board**, so the texts say where they stand, not a name.
+- **The manual is not turned by the table.** `Manuals/` is rc3's text plus the facts changed since; `Blueprint/manual_new_board.txt` keeps the 305 passages the new board needs otherwise. A paired passage changed on one side only turns `run_manual_new_board` red. 1.13: `node tools/manual_new_board.js --apply`, then delete the three files.
+- **The fold of finished worksteps did nothing on the old phone**: it asked `PhoneView.active()`, which is false during a walkthrough there (a stacked page, 700 px and under). It asks the width now.
+- Limits: the one-line phone texts (`line`) are not shown on the old board. With `?board=new` the in-app manual is still the old board's.
+
 ## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
 
 **Every step lists the alarms its evolution raises, and the routes check the list.** All walkthroughs ridden on every route at seed 42, the typical and chained ones also at 7 and 123: 857 healthy step rides, every alarm listed, every promised one on.

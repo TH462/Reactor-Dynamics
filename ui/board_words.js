@@ -22,11 +22,12 @@
     [/\bat the top of the control panel\b/g, 'at the top left, on the ROD CONTROL card'],
     [/\bunder its name on the Secondary tab\b/g, 'on its card'],
     [/\bCooling water on the Turbine tab\b/g, 'WATER TEMP on the CONDENSER COOLING card'], [/\bCooling water was reset\b/g, 'WATER TEMP was reset'],
-    [/\bHot leg and Cold leg are the two pipe temperatures on the diagram\./g, 'T-HOT and T-COLD are the two temperatures to the right of the reactor on the diagram: T-HOT on the upper pipe, T-COLD on the lower pipe.'],
-    [/\bThe Hot leg gauge or the Cold leg gauge\b/g, 'The T-HOT gauge or the T-COLD gauge'], [/\bSubcooling and Pressurizer level\b/g, 'SUBCOOLING MARGIN and PRESSURIZER LEVEL'],
-    [/\bHot leg and Cold leg, the two pipe temperatures on the diagram\b/g, 'T-HOT and T-COLD, the two temperatures to the right of the reactor on the diagram'],
-    [/\b(and|between|of|or|use) Hot leg\b/g, '$1 T-HOT'], [/\b(and|or) Cold leg\b/g, '$1 T-COLD'],
-    [/\bCheck Control rods and\b/g, 'Check CONTROL ROD POSITION and'], [/\bBoron reading\b/g, 'BORON STATUS'],
+    [/\bHot leg and Cold leg are the two pipe temperatures on the diagram\./g, 'The hot leg and cold leg temperatures are the two numbers to the right of the reactor on the diagram: the hot leg on the upper pipe, the cold leg on the lower pipe.'],
+    [/\bThe Hot leg gauge or the Cold leg gauge\b/g, 'The hot leg gauge or the cold leg gauge'], [/\bSubcooling and Pressurizer level\b/g, 'SUBCOOLING MARGIN and PRESSURIZER LEVEL'],
+    [/\bHot leg and Cold leg, the two pipe temperatures on the diagram\b/g, 'the hot leg and cold leg temperatures, the two numbers to the right of the reactor on the diagram'],
+    [/\bHot leg (and|or) Cold leg\b/g, function (m, o) { return 'the hot leg ' + o + ' cold leg temperature' + (o === 'and' ? 's' : ''); }],
+    [/\bReactor power (does not answer|doesn't show)\b/g, 'REACTOR POWER $1'], [/\bSubcooling does not answer\b/g, 'SUBCOOLING MARGIN does not answer'], [/\bLoad is set (above|below)\b/g, 'LOAD is set $1'], [/\bMain feed is not in AUTO\b/g, 'SG FEED is not in AUTO'],
+    [/\bCheck Control rods and\b(?! Shutdown)/g, 'Check CONTROL ROD POSITION and'], [/\bBoron reading\b/g, 'BORON STATUS'],
     [/\bSteam dump holds Coolant temp\b/g, 'The STEAM DUMP card reads TAVG'], [/\bSteam dump holds Steam pressure\b/g, 'The STEAM DUMP card reads STM PRESS'],
     [/\bthe steam dump holds steam pressure \(Holds reads Steam pressure, or Steam dump reads RAMPING\)/g, 'the steam dump holds steam pressure (its card reads STM PRESS or RAMPING)'],
     [/\bTRIP is lit on the Turbine tab\b/g, 'The TURBINE-GENERATOR card reads TRIP'],
@@ -70,7 +71,7 @@
   var RE = new RegExp('(^|[^A-Za-z-])(' + Object.keys(NAMES).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.()]/g, '\\$&'); }).join('|') + ')(?![A-Za-z])', 'g');
   var KEEP = {}; ['cmd', 'hl', 'hl_watch', 'until', 'id', 'category', 'manual_ref', 'next', 'from', 'p', 'op', 'guard', 'replay_then', 'ramp', 'num', 'trend', 'inject', 'plant', 'ic', 'key', 'kind', 'title'].forEach(function (k) { KEEP[k] = 1; });
   var cache = {};
-  function cap(t) { return t.replace(/(^|[.!?:]["”)]?\s+)((?:<b>|\*\*)?)([a-z])/g, function (m, a, b, c, at) { return /:/.test(a) || (at && /\b(?:vs|approx|e\.g|i\.e|gen|temp)\.\s*$|CONFIRM\?\s*$/.test(t.slice(0, at + a.length))) ? m : a + b + c.toUpperCase(); }); }
+  function cap(t) { return t.replace(/(^|[.!?:]["”)]?\s+)((?:<b>|\*\*)?)([a-z])/g, function (m, a, b, c, at) { return /:/.test(a) || (at && /\b(?:vs|approx|e\.g|i\.e|gen|temp)\.\s*$|(?:CONFIRM|RELEASE)\?\s*$/.test(t.slice(0, at + a.length))) ? m : a + b + c.toUpperCase(); }); }
   /* a check's tick or label is no sentence: "Primary pressure below 725 psi" names the gauge */
   var TICK = /^(?: (?:below|above|under|about|near|still|steady|falling|counting|set to|AUTO|CLOSE|STOP|OFF|pump stopped|\d)|$)/, TICKS = { tick: 1, label: 1, target: 1, control: 1, read: 1 };
   function text(s, tick) {
