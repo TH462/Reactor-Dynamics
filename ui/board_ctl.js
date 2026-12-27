@@ -96,7 +96,7 @@
    * and there with Main too, in its colour, when it is not */
   var DOES = { imsgt6qmdgx: '=m:spray', ims5gprvl7n: '=m:heat', imsgti1p0rm: '=m:chg', bdAdvPct: '=m:adv', imsgti0gnpf: 'bdLetdownStatus', imrmstovyli: 'ims3xw3vue6', ims3w1cb6jc: 'ims3w61jjbi', imrppyp0wfo: 'imrppztrng1', bdTurbRpm: '=turb' };
   if (RD.BoardLayout.NOW !== 'desk') { DOES.ims3w1cb6jc = '=w:injection'; DOES.imsgti0gnpf = '=w:letdown'; DOES.imsgti1p0rm = '=w:charging'; delete DOES.imrppyp0wfo; }   /* the word also says what the system does (ui/board_systems.js); the accumulator's valve has its own word over the tank */
-  var BUSY = { '=fans': /^(?!Running)./, '=cspray': /^(?!Ready)./, ims3wy5oym4: /^(?!HOLD)./, ims3xw3vue6: /^(?!STANDBY)./, imrppq5r7kw: /^(?!Coolant temp|Steam press|\u2014)./, ims3w61jjbi: /^(?!STANDBY)./, '=w:injection': /^(?!STANDBY)./, '=w:boron': /^(?!HOLD)./, imrppztrng1: /^(?!ARMED)./ };
+  var BUSY = { '=fans': /^(?!Running)./, '=cspray': /^(?!Ready)./, ims3wy5oym4: /^(?!HOLD)./, ims3xw3vue6: /^(?!STANDBY)./, imrppq5r7kw: /^(?!Coolant temp|Steam press|\u2014)./, ims3w61jjbi: /^(?!STANDBY)./, '=w:injection': /^(?!STANDBY|OFF)./, '=w:boron': /^(?!HOLD)./, imrppztrng1: /^(?!ARMED)./ };
   function does(h) { Object.keys(DOES).forEach(function (i) { var t = h.tags[i], c, p; if (!t) return; c = h.copy(DOES[i]); c.classList.add('pp-st'); t.st = DOES[i]; t.sx = c; p = t.e.querySelector('.cc-copy'); (t.e.classList.contains('cc-line1') ? t.e : p).appendChild(c); }); }
   function choice(h) {
     var e = h.stage.appendChild(mk('div', 'pp-read pp-top' + ' pp-tight')), lab; e.style.left = h.x + 'px'; e.style.top = h.y + 'px'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Readings on the diagram'); lab = e.appendChild(mk('span', '', 'Readings'));
@@ -121,7 +121,7 @@
     [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [806, 273, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt pp-rt'],
     [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
     [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1461, 671, '', 'reactor', [['', '=w:boron']]], [1296, 628, '', 'secondary', [['', 'ims89lnqmip']]],
-    [1090, 756, '', 'inventory', [['Cooldown system', '=rhr']]], [1090, 775, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']]], [962, 780.5, '', 'inventory', [['Cooler flow', '=cool']]]
+    [922, 721, '', 'inventory', [['Cooldown', '=rhr']]], [990, 757, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']], 'pp-two'], [899, 779.5, '', 'inventory', [['Cooler', '=cool']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 }; if (RD.BoardLayout.NOW !== 'desk') RUNS.imsgunuyvon = RUNS.bdAdvPct = RUNS.imsgt6qmdgx = 1;   // the dump, the valve to air and the spray while they are open; injection and auxiliary feed: any flow is out of the ordinary
   /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before
@@ -143,7 +143,7 @@
     /* TWO RANKS, fixed (owner, 2026-12-26: "On the diagram we could have primary and secondary indications. The secondary ones are hidden with the switch. These could be physically smaller and less prominent than primary.") */
     SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; }); Object.keys(M).forEach(function (i) { var t = h.tags[i], k = t && t.e.style.right ? 'right' : 'left'; if (t && !h.TAGS[i][6]) { t.e.style[k] = parseFloat(t.e.style[k]) + (k === 'right' ? -1 : 1) * M[i][0] + 'px'; t.e.style.top = parseFloat(t.e.style.top) + M[i][1] + 'px'; } }); var was = RD.BoardLayout.NOW === 'desk'; if (!was) { core(h, R); does(h); } if (h.small && was) return R;
     if (!h.small) Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });
-    (was ? LISTS : h.small ? [[1068, 755, '', 'inventory', [['Cooldown', '=rhr']]]] : NEAR).forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = (L[1] === 'gauge' ? h.top + 3 : L[1]) + 'px'; if (L[5]) e.className += ' ' + L[5];
+    (was ? LISTS : h.small ? [[988, 756, '', 'inventory', [['Cooldown', '=rhr']], 'pp-two']] : NEAR).forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = (L[1] === 'gauge' ? h.top + 3 : L[1]) + 'px'; if (L[5]) e.className += ' ' + L[5];
       L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); d.setAttribute('data-li', r[1]); R[r[1]] = { e: d, tab: L[3] }; }); e.addEventListener('click', function () { h.show(L[3]); }); }); return R;
   }
 

@@ -18,7 +18,9 @@
   };
   var GREY = -400, ACID = -500;   // two "temperatures" std_pipe.js draws as a dull grey without marks, and as boric acid
   var SI = 'imrobnzlha1', CHG = 'imrqp87ueqb', FEED = 'imrobph7xrq', COND = 'imrqvzbd9hd', AFW = 'ims2k81zwi8', AFWV = 'imrpp2g2m8k', ACCV = 'imrppxt2aqd', MIX = 'ims3x01kvp4';
-  function I(s) { return (s && s.instruments) || {}; } function T(s) { return (s && s.true_state) || {}; } function C(s) { return (s && s.control_state) || {}; }
+  /* The drawing is the plant, the words are its gauges (owner, 2026-12-25: a true cutaway): the driver's own drawn values, and the instruments while a word is asked for */
+  var gauges = false;
+  function I(s) { return s ? (!gauges && base ? base.drawn(s) : s.instruments) || {} : {}; } function T(s) { return (s && s.true_state) || {}; } function C(s) { return (s && s.control_state) || {}; }
   var MIN = 1e-6, GPM = 450000, base = null, topping = false;
   function chg(s) { return I(s).charging_flow || 0; }
   function net(s) { return ((T(s).charging_flow_actual || 0) + (T(s).seal_injection_flow_actual || 0) - (T(s).letdown_flow_actual || 0)) * GPM; }   // gpm the plant gains
@@ -44,11 +46,12 @@
   function shareSpeed(id, s) { var add = C(s).boron_adjust > 0 ? share(s) : 0.5; return Math.max(0.15, id === 'pvAcid' ? 1.2 * add : 1.2 * (1 - add)); }
   /* MEASURED at 613 ppm: the normal rate mixes 1762 ppm, 70 % acid and 30 % water; four times the rate is acid alone. In between by the rate asked for, at the charging flow there is (1.73: the same two measurements) */
   function share(s) { var f = (chg(s) + (T(s).seal_injection_flow_actual || 0)), cb = T(s).boron_ppm || 0, ask = C(s).boron_adjust || 0; if (!(f > MIN) || !(ask > 0)) return 0; return Math.max(0, Math.min(1, (cb + ask / (1.73 * f)) / 2500)); }
+  var last = 0; function held(v) { if (Math.abs(v - last) > 0.15) last = v; return last; }   // charging at rest swings between two steps of speed every second (measured)
   function flow(id, s) {
     if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
     if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
     if (RUN[id]) { var on = stateOf(OF[id], s) === 'run'; if (id === 'pvMake' && C(s).boron_adjust > 0 && share(s) > 0.985) on = false; return { speed: OF[id] === 'cooldown' ? 1 : shareSpeed(id, s), active: on, phase: null, dir: 1, sys: RUN[id][0], v: null, strat: 0 }; }
-    var b = base.flow(id, s); if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; return Object.assign({}, b, { active: r, speed: r ? b.speed || 0.5 : 0, sys: 'chgsuct' }); }
+    var b = base.flow(id, s); if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
     return b;
   }
   function temp(id, s) {
@@ -57,7 +60,8 @@
     var k = OF[id]; if (k ? id === 'pvMake' ? !flow(id, s).active : !wet(stateOf(k, s)) : !(flow(id, s) || {}).active) return GREY;
     return id === 'pvRhr' ? I(s).thot : id === 'pvRhrBack' ? I(s).tcold : id === 'pvAcid' ? ACID : base.temp(id === 'pvSiOut' ? 'pms3ytv6lm2' : id === 'pvMake' ? 'pms3x28fhhm' : id, s);
   }
-  function legs(main, on, b, c, s) { return { temp: main, contents: 'water', flowing: on, speed: 1, legB: b ? 'in' : 'off', legC: c ? 'in' : 'off' }; }
+  /* a tee runs at the speed of the pipe `of`: at another, both would write its marks at every picture */
+  function legs(main, on, b, c, s, of) { return { temp: main, contents: 'water', flowing: on, speed: (flow(of, s) || {}).speed || 1, legB: b ? 'in' : 'off', legC: c ? 'in' : 'off' }; }
   function comp(item, s) {
     var id = item.id, p, q, o;
     if (id === 'pvRhrValve') { o = I(s).rhr_valve_open; q = stateOf('cooldown', s); return { openFrac: o ? 1 : 0, contents: 'water', temp: temp('pvRhr', s), flow: q === 'run', speed: 1, sys: 'rhr' }; }
@@ -65,13 +69,13 @@
     if (id === 'pvCooler') { q = stateOf('cooldown', s) === 'run'; return { on: q && C(s).rhr_hx_fraction > 0, wet: q, temp: temp('pvRhrBack', s) }; }
     if (id === 'pvAcidTank') return { on: stateOf('acid', s) === 'run' };
     if (id === 'pvRhrTee') { p = base.comp({ id: 'ims2kt7fu64' }, s) || {}; return Object.assign({}, p, { legC: stateOf('cooldown', s) === 'run' ? 'out' : 'off' }); }
-    if (id === 'pvRhrRet') { q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s); }
-    if (id === 'pvAcidTee') { q = flow('pvMake', s).active; o = stateOf('acid', s) === 'run'; return legs(q ? temp('pvMake', s) : o ? ACID : GREY, q || o, q, o, s); }
+    if (id === 'pvRhrRet') { q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s, 'pms3ytv6lm2'); }
+    if (id === 'pvAcidTee') { q = flow('pvMake', s).active; o = stateOf('acid', s) === 'run'; return legs(q ? temp('pvMake', s) : o ? ACID : GREY, q || o, q, o, s, 'pvMake'); }
     if (id === 'pvEdgeSi' || id === 'pvEdgeMake') return {};
     p = base.comp(item, s); if (!p) return p;
     if (id === SI) { q = stateOf('injection', s); o = wet(q); return Object.assign({}, p, { running: o, speed: q === 'run' ? p.speed || 0.3 : o ? 0.3 : 0, temp: temp('pvSiOut', s) }); }   // it turns when its motor does, not when water moves; the cooldown system has its own pump here
     if (id === CHG) { q = stateOf('charging', s) === 'run'; return Object.assign({}, p, { running: q, speed: q ? 0.8 : 0, temp: q ? p.temp : GREY }); }   // seal water counts: at charging 0 the pump still gives 5 gpm (measured)
-    if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', s); }
+    if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', s, 'pms3x29yoq0'); }
     if (id === FEED || id === COND) return p.running ? p : Object.assign({}, p, { temp: GREY });
     if (id === AFWV) return Object.assign({}, p, { temp: temp('pms31ro0qi0', s) });
     if (id === ACCV) return Object.assign({}, p, { temp: temp('pms3x3czo4r', s) });
@@ -79,15 +83,16 @@
   }
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
-    base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); } };
+    base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
     d.pipeFlow = function (i, s) { return s && on() ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return s && on() ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return s && on() ? comp(i, s) : c0.call(d, i, s); };
   }
   var WARN = '#ffd166';
   /* The word beside a reading, where it is not the plain mode; null = the board's own word stands */
-  function word(k, s) {
+  function word(k, s) { gauges = true; try { return words(k, s); } finally { gauges = false; } }
+  function words(k, s) {
     var q, c = C(s);
     if (k === 'injection') return stateOf(k, s) === 'noflow' ? { n: 'NO FLOW', c: WARN, odd: true } : stateOf('cooldown', s) !== 'off' && stateOf(k, s) === 'ready' ? { n: 'OFF', c: '', odd: false } : null;   // the board's word names the cooldown system then, which has a word of its own here
-    if (k === 'cooldown') { q = stateOf(k, s); return { n: { run: 'RUNNING', fault: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', off: 'OFF' }[q], c: q === 'fault' ? WARN : '', odd: q !== 'off' }; }
+    if (k === 'cooldown') { q = stateOf(k, s); return { n: { run: 'RUNNING', fault: T(s).ac_available === false ? 'NO POWER' : 'STOPPED', off: 'OFF' }[q], c: q === 'fault' ? WARN : '', odd: q !== 'off' }; }
     if (k === 'charging') return stateOf(k, s) === 'fault' ? { n: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', c: WARN, odd: true } : null;
     if (k === 'boron') return c.boron_adjust && stateOf('charging', s) !== 'run' ? { n: 'NO CHARGING', c: WARN, odd: true } : null;
     if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'FROM COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
