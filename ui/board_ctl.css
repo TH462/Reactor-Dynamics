@@ -82,3 +82,10 @@
 .cc.pp:not(.pp-col) { --more: max(11.5px, calc(11.05px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-lab, .cc.pp .cc-tag.pp-more .cc-u, .cc.pp .pp-li .cc-lab, .cc.pp .pp-li .cc-u { font-size: var(--more) !important; }
 /* a narrow panel: the number box and STOP stand whole; the box needs no second name there */
 @container (max-width: 350px) { .pp-load .pp-tolab, .pp-aimrow:has([data-item="imrqp6avzkw"]) .pp-now > .cc-lab { display: none; } .pp-load .pp-say { margin-right: auto; } .cc.pp .pp-load .pp-aimrow { gap: 7px; } .cc.pp .cc-slot .pp-aimrow { gap: 5px; } }
+
+/* the switch at the edge of the diagram: which readings stand in it. Screen pixels */
+.pp-read { position: absolute; transform: scale(calc(1 / var(--bd-s, 1))); transform-origin: 0 100%; z-index: 6; display: flex; flex-wrap: wrap; width: 92px; font: 600 12px/16px var(--font-ui, system-ui, sans-serif); color: #93a5b3; }
+.pp-read span { width: 100%; margin-bottom: 3px; } .pp-read button { flex: 1; height: 24px; padding: 0; font: inherit; color: #b3c2ce; background: #131c26; border: 1px solid #33475a; cursor: pointer; } .pp-read span + button { border-radius: 4px 0 0 4px; border-right: 0; } .pp-read button:last-child { border-radius: 0 4px 4px 0; }
+.pp-read button:hover:not(:disabled) { background: #1c2a38; } .pp-read button[aria-pressed="true"] { background: #2c4257; color: #f2f6fa; } .pp-read button[aria-disabled] { color: #6d7d8a; cursor: default; }
+.pp-read span { white-space: nowrap; } .pp-read.pp-top { transform-origin: 0 0; width: 66px; } .pp-read.pp-top span { margin-bottom: 1px; } .pp-read.pp-top button { height: 20px; }
+.cc.pp .pp-step { flex: none; margin-top: 8px; padding: 6px 10px 8px; border: 1px solid #2a3a4a; border-radius: 4px; } .cc.pp .pp-step[hidden] { display: none; }

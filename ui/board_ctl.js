@@ -8,7 +8,7 @@
   'use strict';
   var RD = window.RD = window.RD || {}, NS = 'http://www.w3.org/2000/svg';
   if (RD.BoardChoice && RD.BoardChoice.classic) return;
-  var watch = [], lists = [], gauges = [], aims = [], col = null, stage = null, low = null, own = [];
+  var watch = [], gauges = [], aims = [], col = null, stage = null, low = null, own = [];
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function put(e, t) { if (e.textContent !== t) e.textContent = t; }
   function sty(e, k, x) { if (e.style[k] !== x) e.style[k] = x; }
@@ -18,7 +18,6 @@
   var SPEED = ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs'];
   var pinned = [['Control rods', ['imrpk6qzjq8', 'imrpk79mwng'].concat(SPEED), 'rods'], ['Load', ['imro8rmka2y'], 'load']];
   function parts(P) {
-    P.overview = { parts: [['Watch', [], [['', [], 'watch']]]] };
     P.reactor.parts = [
       ['Boron', [], [['Boron', ['ims3wy5oym4'], 'title'], ['', ['imrpq29jo7t', 'imrqp6avzkw'], 'aim', 'boron']]],
       ['Shutdown rods', [], [['Shutdown rods', ['imrpnzfsfcx'], 'title'], ['', ['imrpnyaxsb3', 'imrpnyf37ju', 'bdRodMg'], 'keys3']]],
@@ -40,9 +39,24 @@
     var t = P.turbine.parts; t[0][2] = [['Turbine', ['imro8ktzs3u', 'imro8lddxi', 'imro8len0oi'], 'named'], ['', [['Speed', 'bdTurbRpm'], ['Governor', 'imrppej8ulo'], ['Steam to it', 'imsgupfprkp']], 'tiles'], ['Load rate', ['bdLoadRate'], 'box']];
     t[1][2] = [['', ['ims3xp168iy'], 'gauge', 'pp_vac'], ['Cooling water', ['ims3v42jghn'], 'box']];
   }
-  function words(T) { var o = Object.assign({}, T); Object.keys(T).forEach(function (k) { delete T[k]; }); T.overview = 'Overview'; Object.assign(T, o); T.primary = 'Primary pressure'; T.inventory = 'Primary inventory'; }
+  function words(T) { T.primary = 'Primary pressure'; T.inventory = 'Primary inventory'; }
 
-  /* ---- OVERVIEW: every reading of the tabs on the diagram, at its machine. Those that had no place there stand in short lists without a line: [x, y, title, tab, [[name, id]..]]. The added ones are smaller and quieter ---- */
+  /* ---- THE READINGS OF THE DIAGRAM never depend on the open tab (owner, 2026-12-26: "I dontk now if i like different gauges popping up on the diagram with different tabs open."). A switch at its edge, moved only by the player and
+   * remembered: Main, the ones that always stand there; All, every reading of the tabs too, smaller and quieter. With Main one more stands at its machine only while it is yellow or red, or its alarm is in, or the workstep names it; it goes
+   * after 30 s of being normal, so that it does not blink. Those that had no place on the diagram stand in short lists without a line: [x, y, title, tab, [[name, id]..], class] ---- */
+  var KEY = 'RD_CARD_READINGS', every = false, HOLD = 30000; try { every = localStorage.getItem(KEY) === 'all'; } catch (e) {}
+  function loud(c) { var m = /^#(..)(..)(..)$/.exec(c || '') || null, q = m ? m.slice(1).map(function (x) { return parseInt(x, 16); }) : (/rgb\((\d+), (\d+), (\d+)/.exec(c || '') || []).slice(1).map(Number); return q.length === 3 && q[0] > 200 && q[2] < 170; }
+  function readings(el, G, H, S, small) {
+    var now = Date.now(), all = every && !small, rows = el.rows || {}, yes = function (o, i) { var v = S[i] || {}, bad = v.odd || H[i] || i === 'bdTrefDev' && loud(hue()); if (bad) o.till = now + HOLD; return all || !!G[i] || !!bad || o.till > now; };
+    Object.keys(el.tags).forEach(function (i) { var t = el.tags[i], y = !!t.always || yes(t, i); if (t.e.hidden === y) t.e.hidden = !y; if (t.l) sty(t.l, 'display', y ? '' : 'none'); });
+    Object.keys(rows).forEach(function (i) { var o = rows[i]; sty(o.e, 'visibility', yes(o, i) ? '' : 'hidden'); o.e.classList.toggle('cc-guide', !!G[i]); });
+  }
+  function choice(h) {
+    var e = h.stage.appendChild(mk('div', 'pp-read' + (h.small ? ' pp-top' : ''))), lab; e.style.left = h.x + 'px'; if (h.small) e.style.top = h.y + 'px'; else e.style.bottom = 1600 - h.y + 'px'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Readings on the diagram'); lab = e.appendChild(mk('span', '', 'Readings'));
+    [['Main', false], ['All', true]].forEach(function (a) { var b = e.appendChild(mk('button', '', a[0])), set = function () { b.setAttribute('aria-pressed', every === a[1] && !(h.small && every) || h.small && !a[1] ? 'true' : 'false'); }; b.type = 'button'; set();
+      if (h.small && a[1]) { b.setAttribute('aria-disabled', 'true'); b.title = 'All readings need a larger window'; } else b.title = a[1] ? 'Show every reading on the diagram' : 'Show the main readings; another one appears when it leaves its limits or a step names it';
+      b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small && a[1]) { put(lab, 'All needs a larger window'); setTimeout(function () { put(lab, 'Readings'); }, 4000); return; } if (h.small) return; every = a[1]; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} [].forEach.call(e.querySelectorAll('button'), function (q) { q.setAttribute('aria-pressed', (q === b) + ''); }); h.tick(); }); });
+  }
   var LEFT = 92, LISTS = [
     [436, 402, '', 'reactor', [['Startup rate', 'imro6qsncb9'], ['Source range', 'imro6qutiht'], ['Interm. range', 'imro6rctcgm'], ['ΔREF', 'bdTrefDev'], ['Margin to trip', 'bdDtMargin'], ['Shutdown rods', 'imrpnzfsfcx']], 'pp-two'],
     [713, 590.5, '', 'reactor', [['ΔT hot − cold', 'imro6qpci2d']]],
@@ -52,9 +66,10 @@
     [1075, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two']
   ];
   function extra(h) {
+    var R = {}; choice(h); if (h.small) return R;
     Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });
     LISTS.forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = L[1] + 'px'; if (L[5]) e.classList.add(L[5]);
-      L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); }); lists.push({ e: e, g: L[3] }); e.addEventListener('click', function () { h.show(L[3]); }); });
+      L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); R[r[1]] = { e: d }; }); e.addEventListener('click', function () { h.show(L[3]); }); }); return R;
   }
 
   /* ---- a gauge of the vital strip, in the panel ---- */
@@ -109,7 +124,7 @@
   function row(r, cell) {
     var k = r[2], e = mk('div', 'cc-row pp-row pp-' + k), add = function (h, i) { var c = cell(i); if (c) h.appendChild(c); return c; }, cells = function (list, c) { var h = mk('div', 'cc-cells' + (c ? ' ' + c : '')); list.forEach(function (i) { add(h, i); }); return h; };
     if (k === 'watch') {
-      var tt = e.appendChild(mk('b', 'cc-title')), W = function (n, tab, goal, el_) { var d = e.appendChild(mk('div', 'pp-w')); d.appendChild(el_); if (n) d.insertBefore(n, el_); d.addEventListener('click', function () { RD.BoardCards.show(tab); }); d.title = 'Open its controls'; watch.push({ e: d, goal: goal }); }; watch = []; watch.title = tt;
+      var tt = e.appendChild(mk('b', 'cc-title')), W = function (n, tab, goal, el_) { var d = e.appendChild(mk('div', 'pp-w')); d.appendChild(el_); if (n) d.insertBefore(n, el_); d.addEventListener('click', function () { RD.BoardCards.show(tab); }); d.title = 'Open its controls'; watch.push({ e: d, goal: goal, tab: tab }); }; watch = []; watch.title = tt;
       var hd = mk('div', 'pp-aimrow'), nn = hd.appendChild(mk('div', 'pp-now')); nn.appendChild(mk('span', 'cc-lab', 'Boron')); add(nn, '~ims2jva1ff5'); var tl2 = hd.appendChild(mk('span', 'cc-lab pp-tolab')), bb = bar('boron'); W(hd, 'reactor', 'boron', bb); aims[aims.length - 1].ask = tl2;
       W(null, 'primary', 'ims2immsvn6', gauge('ims2immsvn6', 'flat', [], cell)); W(null, 'inventory', 'ims2immon9z', gauge('ims2immon9z', 'flat', [], cell)); W(null, 'secondary', 'pp_sgp', gauge('pp_sgp', 'flat', [], cell)); W(null, 'secondary', 'feed', balance('feed', ['~imrsgkz4lq0', '~ims3wm0d0bu'], cell));
     }
@@ -143,7 +158,7 @@
 
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
-    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } lists = []; gauges = []; aims = []; low = null; stage = null; RD.PanelGoals = {}; app.classList.toggle('pp-on', on); if (!on) return null;
+    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; stage = null; RD.PanelGoals = {}; app.classList.toggle('pp-on', on); if (!on) return null;
     col = mk('div', 'pp-col pwr-board-stage bd-cards cc pp'); col.id = 'ctlCol'; col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { if (again) again(); }); ro.observe(col); return col;   // its gauges are drawn to size, also while the plant is paused
   }
@@ -162,11 +177,10 @@
   function hue() { var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
   function tick(s, c) {
     again = function () { tick(s, c); }; want(s, c); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
-    if (c.page === 'overview') {   // what the step names; without a step, what no gauge of the strip shows
-      var G = RD.PanelGoals || {}, ck = s.instructor && s.instructor.checklist, st = !!(ck && !ck.complete), any = watch.some(function (q) { return goals[q.goal] != null || G[q.goal]; }); put(watch.title, st && any ? 'This step' : 'Worth watching');
-      watch.forEach(function (q) { var y = st && any ? goals[q.goal] != null || !!G[q.goal] : /^(boron|pp_sgp|feed)$/.test(q.goal); if (q.e.hidden === y) q.e.hidden = !y; });
+    if (c.el.step) {   // THIS STEP: what the workstep asks for, above the tab's controls while a walkthrough runs. What the open tab shows itself is not said twice
+      var G = RD.PanelGoals || {}, any = false; put(watch.title, 'This step');
+      watch.forEach(function (q) { var y = (goals[q.goal] != null || !!G[q.goal]) && q.tab !== c.page; any = any || y; if (q.e.hidden === y) q.e.hidden = !y; }); if (c.el.step.hidden === any) c.el.step.hidden = !any;
     }
-    lists.forEach(function (q) { var y = !c.small && (!c.open || c.open === q.g); if (q.e.hidden === y) q.e.hidden = !y; }); c.el.stage.classList.toggle('pp-over', !c.open);
     gauges.forEach(function (q) {
       if (/^pp_(dref|sur)$/.test(q.id) && was !== low) q.e.hidden = (q.id === 'pp_sur') !== low; var w = q.e.clientWidth, h = q.e.clientHeight; if (!w || !h) { if (q.id !== 'pp_dref') return; } else { q.o.w = w; q.o.h = h; } var p = props(q.id, s, c); if (p) { p.snap = s; q.g.update(p); }
     });
@@ -178,5 +192,5 @@
       if (q.e.clientWidth) drawBar(q, s, c);
     });
   }
-  RD.BoardCtl = { extra: extra, LEFT: LEFT, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
+  RD.BoardCtl = { extra: extra, readings: readings, LEFT: LEFT, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
 })();
