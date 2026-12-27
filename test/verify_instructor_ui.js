@@ -265,7 +265,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
   /* site/flags.js did not load: the rules are off, and the card keeps its text */
   await begin('pwr_lower_power', 1, false, true); await to(2, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
-  ck('site/flags.js missing: the rules are off and the card has its text', !rl[0] && !rl[1] && (nf.card || '').indexOf('A faster Load rate makes the steam dump') >= 0, [rl, (nf.card || '').slice(0, 200)]);
+  ck('site/flags.js missing: the rules are off and the card has its text', !rl[0] && !rl[1] && (nf.card || '').indexOf('The reactor water carries its heat to the steam generator') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();
   await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail || BREAK ? 1 : 0);

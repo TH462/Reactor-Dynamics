@@ -6618,9 +6618,8 @@
     var h = '<div class="ckl-why ckl-why-fold ckl-more-box' + (open ? ' ckl-why-open' : '') + '"><button type="button" class="ckl-why-tog" data-ckl-whyfold="' + i +
       '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More information</button>';
     if (open) {
-      /* `learn` is the whole text of a short step (owner, 2026-12-26); what a note still says follows it. Alarms stand in the step's own list, never here */
-      var ps = [st.learn].concat((st.accs || []).map(function (e) { return e.note; }), cklRouteField(st, ck, 'note')).filter(Boolean);
-      h += '<div class="ckl-why-body">' + ps.map(function (t) { return '<p>' + mesc(t) + '</p>'; }).join('') + '</div>';
+      /* `learn` is the whole text of a short step (owner, 2026-12-26). A short step carries no notes; alarms stand in the step's own list */
+      h += '<div class="ckl-why-body"><p>' + mesc(st.learn) + '</p></div>';
     }
     return h + '</div>';
   }

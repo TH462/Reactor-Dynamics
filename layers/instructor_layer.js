@@ -2756,6 +2756,7 @@
     this._standNow(st, snapshot, w, t);
     return st.do.map(function (d, i) {
       if (!d.when) return false;
+      if (d.after_done && !st.do.some(function (x, k) { return x.until && x.until.p === d.after_done && c.didOn && c.didOn.idx === c.idx && c.didOn.ever && c.didOn.ever[k]; })) { w.on[i] = false; w.since[i] = null; return false; }   // `after_done`: the number was there once in this step, so something took it away
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
       if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
       /* A HELD ROD RULE GOES OUT WITH THE TILE (2026-12-26). At 1x the mean is 10 to 15 real seconds behind it: MEASURED in the browser, "hold WITHDRAW until it reads above +3.0" stood lit over a tile that read +3.1, and a player who does the lit line pressed 16 times for nothing */

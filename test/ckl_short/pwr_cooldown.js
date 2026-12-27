@@ -17,8 +17,7 @@ module.exports = function (h) {
   5: [
     ],
   6: [
-    ['At 50 % spray, pressure falls about 3 psi a second, so this takes under a minute.', 'how long it takes', ''],
-    ['The clock drops to 1× just below 1615 psi and stays there until step 7.', 'the clock does this by itself', '']],
+    ],
   7: [
     ],
   8: [
