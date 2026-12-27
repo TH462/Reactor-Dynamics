@@ -20,7 +20,7 @@ var BREAKS = {
   count_moves: 'document.head.insertAdjacentHTML("beforeend", "<style>#ph{width:430px!important}.ckl-count>i{display:none}</style>");',   /* the count alone, without the room of the words it replaces */
   fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do.filter(function (d) { return /OFF is lit under Spray/.test(d.t); })[0].rows = [1, 2];',
   rules_dead: 'RD.InstructorLayer.prototype._shortWhen = function () { return null; };',
-  rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-rules .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
+  rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>:is(.ckl-rules, .ckl-stand) .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
   fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix::before{content:\\"1.\\"!important}</style>");',
   line_wide: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do li{min-width:420px}</style>");' };
 /* one broken thing per item of the look */
