@@ -3675,7 +3675,8 @@
             { t: 'Reactor tab: type 860 in Boron target and press Enter.', hl: BO, rows: [2, 3, 4, 5], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
             ROD_SLOW_FIX([0, 1, 2, 3, 4, 5], 'Reactor tab: press'),
             COND(BAND_WAIT([3, 4, 5], 'Wait for Output to read 90 MW and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 90 MW. Keep ΔREF between −7.0 and +7.0.'), 'Leave Load rate at 2 MW/min.', [0], true),
-            RP_OUT([0, 1, 2, 3, 4, 5], '−7.0', -3.917, '−3.0', -1.639), RP_CUT([0, 1, 2, 3, 4, 5], 90, 3.917, '+5.0', 2.75, true), RP_IN([0, 1, 2, 3, 4, 5], '+7.0', 3.917, '+5.0', 2.75, 90), RP_LETDOWN([2, 3, 4, 5])],
+            RP_OUT([0, 1, 2, 3, 4, 5], '−7.0', -3.917, '−5.0', -2.75),   /* until −3.0, 2026-12-27: with 860 typed late the boron is still on its way in, and from −10 °F the water went on to +7.8 °F (let go at −1.7: +10.2, and Heatup Rate High in the play-test). MEASURED: let go at −5.0, +5.5 at most; typed in time, −3 */
+            RP_CUT([0, 1, 2, 3, 4, 5], 90, 3.917, '+5.0', 2.75, true), RP_IN([0, 1, 2, 3, 4, 5], '+7.0', 3.917, '+5.0', 2.75, 90), RP_LETDOWN([2, 3, 4, 5])],
           stand: RP_STAND('−7.0', '+7.0', -3.917, 3.917, { hi_done: 'load_cmd_mwe' }),   /* step 2 warms the water on purpose, and the load cools it: INSERT before Load is typed would undo that */
           control: 'Turbine Load', target: 'Output 90 MWe; ΔREF between −7.0 and +7.0 °F',
           cmd: { action: 'set_load_target', mwe: 90 }, hold: 2580, wait_hint: false, accs_ordered: true,
@@ -3715,7 +3716,7 @@
         { text: 'Let the plant settle at 100 MW.',
           do: [
             RP_LATCH([0, 1, 2]), RP_LOAD([0, 1, 2]),
-            { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [0, 1, 2], fix: true, first: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
+            { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [0, 1, 2], fix: true, waits: true, first: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
               line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.' },
             { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', hl: [], rows: [0, 1, 2], fix: true, first: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }] },
             ROD_SLOW_FIX([0, 1, 2], 'Reactor tab: press'),
@@ -4529,7 +4530,7 @@
                { t: 'Wait a plant-minute, then read Coolant temp and, on the Inventory tab, Cooldown rate.', wait_s: 60, rows: [0, 1, 2, 3, 4, 5], pace: true },
                /* a player who left the clock running after step 4: xenon grows for hours after a load cut, the rods run out at 627 and the water falls to 496 °F (MEASURED 2026-12-24) */
                { t: 'Coolant temp is above 561 °F. Tap INSERT 4 times.', hl: IN, n: -4, wait_s: 60, rows: [3, 4, 5], fix: true, when: { p: 'tavg_c', op: '>', v: 294.167 }, line: 'Coolant temp is above 561 °F. Tap INSERT 4 times, then wait a plant-minute.' },
-               { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [3, 4, 5], fix: true, line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.',
+               { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [3, 4, 5], fix: true, waits: true, line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.',
                  when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Then wait up to 40 plant-minutes for the water to warm.', hl: [], rows: [3, 4, 5], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Load rate on the Turbine tab reads above 2. Type 2 in it and press Enter.', hl: RA, rows: [0, 1, 2, 7], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },   /* the player who came with 5 in it: the check on it stands last */
@@ -6281,8 +6282,11 @@
     SLOW_MOST: 10,
     slowAsked: function (st) { return S.is(st) && st.do.some(function (d) { return d.slow; }); },
     capped: function (st, ck) { return S.slowAsked(st) && !!ck && st.do.some(function (d, i) { return d.slow && (d.when ? !!(ck.when_on && ck.when_on[i]) : !!(ck.do_met && !ck.do_met[i])); }); },
+    /* a press that puts something right and is asked for now, in a step with a continuous action: it holds the clock at SLOW_MOST as the rods do, also when it comes before them. MEASURED 2026-12-27 (play-test): letdown went ISOLATED at ΔREF −40 °F, its line took the
+     * mark from WITHDRAW and the clock went from 10× to 60×. Not one that is itself a long wait (`waits`, `hl: []`) or that waits for a lamp (`hl_when`): 40 plant-minutes at 10× would be 4 minutes of looking on */
+    owed: function (st, row, ck) { return S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { var d = st.do[k]; return d.fix && !d.waits && !d.hl_when && !(d.hl && !d.hl.length); })[0]; },
     /* the words that ask for a held rod button now: a rule that is due, or a numbered action with `hold`; '' for none */
-    handNow: function (st, ck) { var lt = S.late(st, ck); if (lt >= 0) return st.do[lt].line; var row = ck && S.nextRow(st, ck.accs); if (!ck || row < 0 || S.waits(st, row, ck.do_wait)) return ''; var i = S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { return st.do[k].hold; })[0]; if (i === undefined && st.stand) i = S.due(st, ck)[0]; return i === undefined ? '' : st.do[i].line || st.do[i].t; },   /* a standing order that is due asks for the hand too, taps and Cooler flow alike */
+    handNow: function (st, ck) { var lt = S.late(st, ck); if (lt >= 0) return st.do[lt].line; var row = ck && S.nextRow(st, ck.accs); if (!ck || row < 0 || S.waits(st, row, ck.do_wait)) return ''; var i = S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { return st.do[k].hold; })[0]; if (i === undefined && st.stand) i = S.due(st, ck)[0]; if (i === undefined && st.stand) i = S.owed(st, row, ck); return i === undefined ? '' : st.do[i].line || st.do[i].t; },   /* a standing order that is due asks for the hand too, taps and Cooler flow alike */
     /* the step runs at SLOW_MOST or less: another speed than SLOW is lit, or the player's hand is waited for (`look`, InstructorLayer._lookNow) */
     most10: function (st, ck) { return S.capped(st, ck) || !!(ck && ck.look); },
     /* the words counted against the limit: goal, actions, rules; `all`: the `fix` actions and the rules' phone lines too */

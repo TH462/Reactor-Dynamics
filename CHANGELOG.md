@@ -30,6 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — from the play test of 1.12.0-rc4 (2026-12-27)
+
+- **The walkthrough no longer goes from 10× to 60× while a press is needed.** Letdown ISOLATED took the mark from WITHDRAW at ΔREF −40 °F (−22 °C) and the clock went up. It stays at 10× or less while the Continuous action or a line that puts something right waits for the player.
+- **A loaded walkthrough has a way back.** Rewind step returns to the moment the saved game was loaded, on that step and from the later ones, and the trip notice names it. Saves are unchanged.
+- **Startup Part 3 step 3 lets go of WITHDRAW at ΔREF −5.0 °F (−2.8 °C), not −3.0.** With the boron typed late the water went on to +7.8 °F (+4.3 °C); now +5.5 °F (+3.1 °C) at most.
+- "In range" and "Rising toward" beside the Continuous action no longer change places on gauge noise.
+- The Instructor's report names the failure that was armed when injected, in place of "It".
+- A phone held sideways in free play says to hold it upright. The line can be dismissed.
+
 ## [1.12.0-rc4] — 2026-12-27
 
 ### Fixed — from the reviews of the merged candidate (2026-12-27)

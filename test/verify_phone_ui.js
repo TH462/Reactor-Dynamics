@@ -64,6 +64,9 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   top: ['guided', AP, "$('instrLog').scrollTop = 0; },", '; },', 'text'],
   textsize: ['bigtext', PC, '  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;', '  '],
   wideset: ['others', PV, "var OLD = '(max-width: 700px) and (pointer: coarse)'", "var OLD = '(pointer: coarse)'", 'desktop'],
+  upright: ['others', PV, "var want = !upNo && !on &&", 'var want = false &&'],
+  upgone: ['others', PV, 'upNo = true; upright();', 'upright();', 'upright'],
+  upguide: ['others', PV, 'hook.isPwr() && !hook.guided() && !!window', 'hook.isPwr() && !!window', 'upright'],
   desktop: ['others', PV, "if (!window.matchMedia('(max-width: 700px)').matches) return false;", ''],
   /* the overview prototype, ?phone=overview */
   o_vessel: ['oscreens', PL, 'hot + 3 - by]', 'hot - 24 - by]'],
@@ -930,6 +933,13 @@ function over() {   // 49 points of every control's own box: what a finger meets
       ok('simple', n === 0 && !(await p.evaluate(function () { return RD.PhoneView.active(); })), 'the Simplified PWR keeps its own board, not rebuilt in 3 s (' + n + ')'); await p.context().close();
       var off = [], W = [[1440, 900], [844, 390], [820, 1180]];   // a desktop, a phone on its side, an upright tablet
       for (var i = 0; i < W.length; i++) { p = await open(W[i][0], W[i][1], i > 0); if (await p.evaluate(function () { return RD.PhoneView.active() || !!document.querySelector('.app.pv'); })) off.push(W[i].join('x')); await p.evaluate(function () { document.querySelector('[data-item="imrpq29jo7t"] input').focus(); }); if (await p.locator('.pv-set').count()) off.push(W[i].join('x') + ' has a Set key'); await p.context().close(); }
+      /* a phone held sideways in free play: one line says to turn it, over nothing, until ✕ or the turn; not on a desktop or a tablet, not in a walkthrough */
+      var note = function () { return p.evaluate(function () { var e = document.querySelector('.pv-upright'), r = e && e.getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return !e ? '-' : /^Hold the phone upright/.test(e.textContent) && r.height <= 46 && a.top >= r.bottom - 1 && e.querySelector('button').getBoundingClientRect().height >= 44 ? 'note' : 'wrong ' + e.textContent + r.height; }); }, N = [];
+      for (i = 0; i < W.length; i++) { p = await open(W[i][0], W[i][1], i > 0); await p.waitForTimeout(400); N.push(await note()); if (i !== 1) { await p.context().close(); continue; }
+        await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(500); N.push('up ' + await note()); await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(500); N.push('side ' + await note());
+        await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); }); await p.waitForTimeout(700); N.push('walk ' + await note()); await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'stop_checklist' }); }); await p.waitForTimeout(700); N.push('free ' + await note());
+        if (await p.$('.pv-upright button')) await p.click('.pv-upright button'); await p.waitForTimeout(500); N.push('shut ' + await note()); await p.context().close(); }
+      ok('upright', N.join() === '-,note,up -,side note,walk -,free note,shut -,-', N.join());
       ok('desktop', !off.length, 'desktop, sideways phone and tablet keep their layout: ' + (off.join(' ') || 'all three'));
     }
   };

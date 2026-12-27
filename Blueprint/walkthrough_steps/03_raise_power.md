@@ -56,7 +56,7 @@ The load cools the water at first, so you start with the water a few degrees war
 - 3.2 Type 860 in the BORON box and press Enter.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 3.3 Keep ΔREF between −7.0 and +7.0 while OUTPUT climbs to 90 MW.
-  - If ΔREF is below −7.0, hold WITHDRAW until it reads above −3.0, then let go.
+  - If ΔREF is below −7.0, hold WITHDRAW until it reads above −5.0, then let go.
   - If ΔREF is above +7.0, hold INSERT until it reads below +5.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
 

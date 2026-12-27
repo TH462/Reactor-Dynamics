@@ -1434,12 +1434,13 @@
   /* `presses`: how many presses of Rewind step reach it, 1 when absent. More than one when the nearest checkpoints were laid with the
    * reactor already tripped (Heatup: SCRAM in step 1, reset in step 2, SCRAM in step 3; step 2 began tripped): "before the trip" is only
    * said of a point that was (`tripRewind`). */
-  function scramNoticeMsg(toStep, presses) {
+  /* `resumed`: that point is where a saved game was loaded, inside the step (SimulationService._checklistRewindSlot) */
+  function scramNoticeMsg(toStep, presses, resumed) {
     var n = presses > 1 ? presses : 1;
     var L = SCRAM_NOTICE_LEAD;
     return toStep > 0
-      ? { learning: L.learning + 'press Rewind step ' + (n > 1 ? strandTimes(n) + ' ' : '') + 'to go back to the start of step ' + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
-          industry: L.industry + 'Rewind ' + (n > 1 ? n + ' checkpoints ' : '') + 'to the start of step ' + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
+      ? { learning: L.learning + 'press Rewind step ' + (n > 1 ? strandTimes(n) + ' ' : '') + 'to go back to ' + (resumed ? 'where this saved game was loaded, in step ' : 'the start of step ') + toStep + ', before the trip, or ← All walkthroughs to leave this one.',
+          industry: L.industry + 'Rewind ' + (n > 1 ? n + ' checkpoints ' : '') + 'to ' + (resumed ? 'the save load point in step ' : 'the start of step ') + toStep + ' (pre-trip checkpoint), or exit the procedure.' }
       : { learning: L.learning + 'press ← All walkthroughs to leave this one and start it again from the beginning.',
           industry: L.industry + 'No pre-trip checkpoint is available; exit the procedure.' };
   }
@@ -1447,10 +1448,10 @@
   /* Where Rewind step reaches a reactor that is not tripped: { step (1-based), presses }, or null */
   InstructorLayer.prototype._tripRewind = function () {
     var ring = this._rewindRing || [], hot = this._rewindTripped || [];
-    for (var k = 0; k < ring.length; k++) if (!hot[k]) return { step: ring[k] + 1, presses: k + 1 };
+    for (var k = 0; k < ring.length; k++) if (!hot[k]) return { step: ring[k] + 1, presses: k + 1, resumed: !!(this._rewindResumed || [])[k] };
     return null;
   };
-  InstructorLayer.prototype._tripNoticeMsg = function () { var to = this._tripRewind(); return to ? scramNoticeMsg(to.step, to.presses) : scramNoticeMsg(0); };
+  InstructorLayer.prototype._tripNoticeMsg = function () { var to = this._tripRewind(); return to ? scramNoticeMsg(to.step, to.presses, to.resumed) : scramNoticeMsg(0); };
   /* WHAT TRIPPED THE REACTOR, for the card's trip notice: [learning, industry], keyed by the protection system's own first
    * cause (`rps_state.last_trip_reason`; for a safety injection, `rps_state.si_cause`). Branch lane/coach has a second list of these
    * learning words, CAUSE in its instructor_rules.js (not in this tree): when it merges, make the two one. `{sp}` is the trip's own
@@ -2701,7 +2702,7 @@
     if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
     if (g && (g.moving || g.held)) return;
     var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: !!c.awaitingAck });
-    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, order: !!st.stand && (!!c.awaitingAck || K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0), to: K.SLOW_MOST, detail: ask };
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, press: !/old (?:INSERT|WITHDRAW)|[Tt]ap (?:INSERT|WITHDRAW)/.test(ask) && K.owed(st, K.nextRow(st, c.accsState), { do_met: this._doMet(), when_on: on }) !== undefined, order: !!st.stand && (!!c.awaitingAck || K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0), to: K.SLOW_MOST, detail: ask };
     q.on = !!ask;
   };
   /* `was`: a rule has been due in this step (the "back in range" line) */
@@ -2753,7 +2754,9 @@
   /* THE STANDING ORDER'S OWN READING (`stand`, RD.CklShort; owner, 2026-12-26), judged by itself, apart from its lines (critic, 2026-12-25: a `fix` that comes first puts the lines out, and the card said "in range" at -9 °F). `out`: past a limit, with the
    * mean, margin and time of the rules. `soon`: inside, and at the pace of the last plant-minute past it in two, or past `near` where the order has one (Startup rate jumps with every step of the rods). Nothing is `soon` until the rods have been still
    * a plant-minute: a held button moves the reading as the player wants it. `from`, `after_s`: not begun. `hi_from`, `hi_done`, `hi_to`: from which reading, once which number was typed, up to which check the upper limit counts */
-  var SOON_AHEAD = 120, SOON_OVER = 60;
+  /* SOON_KEEP: the word "Rising toward +7.0" goes out when the forecast has been clear for that long (play-test, 2026-12-27: it changed with "In range" on the noise of the gauge). MEASURED, seeds 42 7 1 2 3, Startup Part 3 and Hold Power: 176 changes between the two words, 78 of them within a plant-minute (one second at 60×); now 117 and 18 */
+  var SOON_AHEAD = 120, SOON_OVER = 60, SOON_KEEP = 120;
+  InstructorLayer.SOON_KEEP = SOON_KEEP;
   InstructorLayer.prototype._standNow = function (st, sn, w, t) {
     w.out = null; w.stand = null; var o = st.stand, c = this.checklist; if (!o) return; var self = this, q = o.out, met = function (p) { return !p || self._grade(sn, p).met; };
     if (!met(o.from) || (o.after_s && (c.enterT == null || t - c.enterT < o.after_s))) { w.outOn = null; w.trend = null; w.stand = { s: 'idle' }; return; }
@@ -2767,7 +2770,7 @@
     if (!w.out && o.near) side = o.near.hi != null && v > o.near.hi - (T.side ? 2 * m : 0) ? 'hi' : '';
     else if (!w.out && t - T.h[0][0] >= SOON_OVER / 2) { var a = mid(T.h.slice(0, n)), b = mid(T.h.slice(n)); side = past(v + (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * SOON_AHEAD * (T.side ? 1.3 : 1), 0);
       if (side && q.lo != null && q.hi != null && (v > (q.lo + q.hi) / 2) !== (side === 'hi')) side = ''; }   // still in the far half: the last of a pull on the rods, not a way out
-    if (side === T.side) T.since = null; else if (T.since == null) T.since = t; else if (t - T.since >= WHEN_HOLD_S) { T.side = side; T.since = null; }
+    if (side === T.side) T.since = null; else if (T.since == null) T.since = t; else if (t - T.since >= (side ? WHEN_HOLD_S : InstructorLayer.SOON_KEEP)) { T.side = side; T.since = null; }
     w.stand = w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
@@ -3829,7 +3832,7 @@
   InstructorLayer.strandNoticeMsg = strandNoticeMsg;
   InstructorLayer.prototype._strandPresses = function (spec) {
     var ring = this._rewindRing || [], want = (spec && spec.rewind_to) - 1;
-    for (var k = 0; k < ring.length; k++) if (ring[k] === want) return k + 1;
+    for (var k = 0; k < ring.length; k++) if (ring[k] === want && !(this._rewindResumed || [])[k]) return k + 1;
     return 0;
   };
   InstructorLayer.prototype._strandTick = function (c, st) {
@@ -4416,7 +4419,7 @@
       var def = cat[f.id];
       if (!cur.fails[f.id] || !def || !def.armed_text) return;
       var m = /^Armed — (.*?)\.?$/.exec(def.armed_text);
-      if (m) s1.push('It was armed when injected: it ' + m[1] + '. Whether it has acted shows only on the board.');
+      if (m) s1.push(name(f.id) + ' was armed when injected: it ' + m[1] + '. Whether it has acted shows only on the board.');
     });
     var firsts = c.alarms.filter(function (a) { return a.prio !== 'status'; }).slice()
       .sort(function (a, b) { return (a.t - b.t) || ((PRIO[a.prio] || 3) - (PRIO[b.prio] || 3)); }).slice(0, 3);
@@ -4664,6 +4667,7 @@
          * step_index 2 restored, checkpoints.length 0, the rewind refused with "no checkpoint
          * to rewind to" while the button sat lit). M5 fills this in from the ring itself. */
         rewind_ready: !!this._rewindReady,
+        rewind_steps: this._rewindBack || 0, rewind_resumed: !!(this._rewindReady && (this._rewindResumed || [])[0]),   // what the button sends, and whether it lands where a saved game was loaded
         /* THE STEP NUMBER "REWIND STEP" LANDS ON (1-based, as the card prints "Step N of M"), or null — what the trip
          * banner names. M5 derives it from the very checkpoint the button restores (layman pass 2026-12-19, S-4). */
         rewind_to_step: (this._rewindReady && this._rewindToIdx >= 0) ? this._rewindToIdx + 1 : null,
@@ -4716,7 +4720,9 @@
   InstructorLayer.prototype.setRegister = function (value) { this.register = value; };
   // M5 → M6, written just before each snapshot assemble (#660 items 17-18). The rewind ring
   // is M5's; whether the walkthrough may offer "back one step" is a fact about that ring.
-  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring, steps, tripped) {
+  InstructorLayer.prototype.setRewindReady = function (v, toIdx, ring, steps, tripped, resumed, back) {
+    this._rewindResumed = (v && resumed) ? resumed : [];   // parallel to `ring`: laid when a saved game was loaded, not at the start of the step
+    this._rewindBack = v ? back || 2 : 0;   // `steps` of the rewind command the button sends
     this._rewindTripped = (v && tripped) ? tripped : [];   // parallel to `ring`: that checkpoint's reactor was already tripped
     this._rewindSteps = steps || [];   // WATCHDOG_SPEC §6 — every step index (0-based) the ring holds a start checkpoint for, ready or not
     this._rewindReady = !!v;
