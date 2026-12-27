@@ -62,13 +62,13 @@ function unknown(text, also) {
   re = /([A-Z][A-Z0-9/]*[A-Z](?: [A-Z][A-Z0-9/]*[A-Z])*) (?:under|beside) (?=([A-Z][a-z][^.,;:]*))/g; while ((m = re.exec(t))) pair(m[1], m[2]);
   re = /(?:[Ss]et|and) ([A-Z][a-z]+(?: [a-z]+)*) to ([A-Z]{2,})/g; while ((m = re.exec(t))) pair(m[2], m[1]);
   /* a tab named holds what its sentence names; a sentence that names nothing else goes by the whole message. The rows of the trip list are no keys of a tab */
-  var places = function (s) { var o = []; s = s.replace(/[A-Z][a-z]+ tab\b/g, '');   // "Turbine tab" is not the heading Turbine
+  var places = function (s) { var o = []; s = s.replace(/[A-Z][a-z]+(?: pressure| inventory)? tab\b/g, '');   // "Turbine tab" is not the heading Turbine
     (s.match(/[A-Z][A-Z0-9/]*[A-Z](?: [A-Z][A-Z0-9/]*[A-Z])*/g) || []).forEach(function (w) { var k = Object.keys(on).filter(function (q) { return on[q][w]; }); if (k.length) o.push([w, k]); });
     var L = all.concat(boxes, 'Rod drive power').filter(function (n) { return new RegExp('(?<![A-Za-z])' + n.replace(/[()]/g, '\\$&') + '(?![a-z])').test(s); }); L.forEach(function (n) { var k = Object.keys(at).filter(function (q) { return at[q].indexOf(n) >= 0; }); if (k.length) o.push([n, k]); }); return o; };
-  t.split(/(?<=\.) /).forEach(function (s) { (s.match(/[A-Z][a-z]+ tab\b/g) || []).forEach(function (w) { var k = Object.keys(T.TABS).filter(function (q) { return T.TABS[q] === w.slice(0, -4); })[0]; if (!k) return;
+  t.split(/(?<=\.) /).forEach(function (s) { (s.match(/[A-Z][a-z]+(?: pressure| inventory)? tab\b/g) || []).forEach(function (w) { var k = Object.keys(T.TABS).filter(function (q) { return T.TABS[q] === w.slice(0, -4); })[0]; if (!k) return;
     var here = places(s), wrong = here.filter(function (p) { return p[1].indexOf(k) < 0; }), whole = places(t);
     if (here.length ? wrong.length : whole.length && whole.every(function (p) { return p[1].indexOf(k) < 0; })) bad.push('"' + (here.length ? wrong : whole)[0][0] + '" is not on the ' + w); }); });
-  re = /([A-Z][a-z]+) tab\b/g; while ((m = re.exec(t))) if (Object.keys(T.TABS).every(function (k) { return T.TABS[k] !== m[1]; })) bad.push('no tab "' + m[1] + '"');
+  re = /([A-Z][a-z]+(?: pressure| inventory)?) tab\b/g; while ((m = re.exec(t))) if (Object.keys(T.TABS).every(function (k) { return T.TABS[k] !== m[1]; })) bad.push('no tab "' + m[1] + '"');
   re = /(\w+) ([A-Z][a-z]+(?: [a-z]+)*)(?! tab)/g; while ((m = re.exec(t))) if (!(m[1] === 'under' ? all : names).some(function (n) { return (m[2] + ' ').indexOf(n + ' ') === 0; })) bad.push('no ' + (m[1] === 'under' ? 'heading' : 'name') + ' "' + m[2] + '"');
   re = /((?:[a-z]+ )+)valve\b/g; while ((m = re.exec(t))) { var w = m[1].replace(/^.*\b(the|a|that|this)\b ?/, ''); if (w && low.indexOf(w + 'valve') < 0) bad.push('no "' + w + 'valve"'); }
   return bad;

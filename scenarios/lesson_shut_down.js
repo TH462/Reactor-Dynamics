@@ -128,7 +128,7 @@
           (r.skipped ? ' Rewind is the button above the graph. If you press it, the lesson goes back to the step you were on.' : ''); },
         any: 'That is not SCRAM. It is the outlined button at the top of the control panel.',
         hint: 'Take your time. If you would like it pressed for you, press Show me.',
-        yes: function (r) { return !r.rcp ? 'Reactor shut down. The coolant pump is off. Primary pressure tab: press ON under Reactor coolant pump.'
+        yes: function (r) { return !r.rcp ? 'Reactor shut down. The pump is off. Primary pressure tab: press ON under Reactor coolant pump.'
           : r.skipped ? 'The reactor is shut down. The alarms are expected. Rewind brings back the loops you skipped.'
           : 'The rods are in and the reactor is shut down. The alarms are expected and need no action.'; },
         found: 'You shut the reactor down with SCRAM. The rods went from {rods0} steps to {rods}.',

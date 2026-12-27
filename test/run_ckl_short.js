@@ -22,8 +22,10 @@ var F = V.F;
 var under = function (c) { return Math.ceil(c * 9 / 5 + 32 + 0.49); };   // the lowest whole degree the tile can show with the row not met
 /* what each reading is called on the board, and how the tile prints the graded number */
 var NAME = { mwe_output: ['Output', Number], tavg_c: ['Coolant temp', F], power_pct: ['Reactor power', Number], load_rate_mwe_min: ['Load rate', Math.floor], tavg_rate_ind_c_per_hr: ['Cooldown rate', function (c) { return Math.round(c * 9 / 5); }] };
-function words(L) { var b = L.filter(function (x) { return S.words(S.face(x.s)) > (ex(x.p.id).over[x.i + 1] || LIMIT); }).map(function (x) { return x.k + ' has ' + S.words(S.face(x.s)); });
-  L.forEach(function (x) { x.s.do.forEach(function (d) { if (d.fix && (S.words(d.t) > FIX_LIMIT || !(d.until || d.when))) b.push(x.k + ' a fix is long or has no `until` and no `when`: ' + d.t); }); }); return b; }
+/* the name of a tab counts as one word: since 2026-12-26 two of them are two words (Primary pressure, Primary inventory), and what is counted is the reading, not the name */
+function count(t) { return S.words(t.replace(/Primary (pressure|inventory)(?= tab\b)/g, 'Primary-$1')); }
+function words(L) { var b = L.filter(function (x) { return count(S.face(x.s)) > (ex(x.p.id).over[x.i + 1] || LIMIT); }).map(function (x) { return x.k + ' has ' + count(S.face(x.s)); });
+  L.forEach(function (x) { x.s.do.forEach(function (d) { if (d.fix && (count(d.t) > FIX_LIMIT || !(d.until || d.when))) b.push(x.k + ' a fix is long or has no `until` and no `when`: ' + d.t); }); }); return b; }
 function rows(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) {
   if (!e.tick) b.push(x.k + ' row ' + k + ' has no tick'); if (e.ask) b.push(x.k + ' row ' + k + ' has an ask');
   if (!S.live(x.s, k).length) b.push(x.k + ' row ' + k + ' belongs to no action');
