@@ -166,7 +166,7 @@ A walkthrough whose number of steps changes also needs `remap`, `{ old number of
      Without either, every healthy route must have the alarm on during the step.
    - **A trip or a fault can raise the same alarm.** `held` (and `if_on`): it stands from before; a raise in this step is not the expected one. `by_scram`: only
      while the reactor is tripped by the player's own SCRAM. `while: { p, op, v, of }`: only while that reading (less `of`) is on the good side; take the number from
-     healthy rides. A limit the player can exceed (a rate, subcooling) is never on a list. `run_expected_alarms.js` holds this with mistakes and faults.
+     healthy rides. A limit the player can exceed (a rate, subcooling) is never on a list. After a trip or safety injection the step does not list, no alarm is expected until Rewind or a new start. `run_expected_alarms.js` holds this with mistakes and faults.
    - An alarm that stays on is listed again in each later step where it stands, or its mark goes away at Continue while it is still on.
    - `keeps_speed`: this alarm does not take the clock back to 1×. That is a second question: an expected alarm without it still does.
    - An alarm only a mistake raises is not expected. An action, a rule or a `more_if` line says what to do then, and the fold does not name it.

@@ -1500,7 +1500,9 @@
 
   /* WHICH ALARMS ARE THE EXPECTED ONES (2026-12-26). A step's `alarms` names an alarm; a trip or a fault can raise the same one. So the RAISE is judged, once, when it comes:
    * expected if it stood when the walkthrough started, or came in a step that lists it as coming (no `held`, no `if_on`). It stays that raise until it clears; no later step
-   * and no Continue makes a raise expected that was not. `by_scram` and `while` can end it early, for good. `alarmSt` is saved, so Rewind and a load keep it. */
+   * and no Continue makes a raise expected that was not. `by_scram` and `while` can end it early, for good. `alarmSt` is saved, so Rewind and a load keep it.
+   * `off`: the reactor tripped, or safety injection came, and the step does not list it. From then on no alarm is expected: what follows is the accident, not the walkthrough.
+   * Rewind goes back to a state without it, and a new start makes a new `alarmSt`. */
   InstructorLayer.prototype._trackAlarms = function (s) {
     var c = this.checklist, T = (s.metadata && s.metadata.sim_time) || 0, M = c.alarmSt || (c.alarmSt = { t0: T, on: {} }), A = M.on, first = T - M.t0 <= 5, on = {},   // 5 s: a plant just set up raises what stands on it within a second or two
          st = c.proc.steps[c.idx], L = {};
@@ -1508,8 +1510,10 @@
     (s.alarms || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = 1; });
     Object.keys(A).forEach(function (id) { if (!on[id]) delete A[id]; });
     var rp = s.rps_state || {}, scram = !!rp.scrammed && /^manual/.test(rp.last_trip_reason || '');
+    var was = M.was, si = !!(s.control_state && s.control_state.si_actuated), own = scram && !!L.reactor_trip && !L.reactor_trip.held && !L.reactor_trip.if_on; M.was = { trip: !!rp.scrammed, si: si };
+    if (was && !first && ((rp.scrammed && !was.trip && !own) || (si && !was.si))) M.off = true;
     Object.keys(on).forEach(function (id) {
-      var e = L[id], a = A[id] || (A[id] = { ok: first || !!(e && !e.held && !e.if_on) }); if (!a.ok) return;
+      var e = L[id], a = A[id] || (A[id] = { ok: first || !!(e && !e.held && !e.if_on) }); if (M.off) a.ok = false; if (!a.ok) return;
       if (id === 'reactor_trip' && !scram) a.ok = false;   // whatever the step: a trip the player did not press is never expected
       if (!e) return;
       if (e.by_scram && !scram) a.ok = false;
