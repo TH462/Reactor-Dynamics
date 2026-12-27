@@ -6,7 +6,8 @@ var BREAKS = {
   'the line counts every finished one, also those behind the one in work': ['manual_procedures.js', 'num.indexOf(f), of', 'num.filter(function (i) { return S.finished(st, i, ck, row); }).length, of'],
   'the fold follows the plant under a finger': ['app.js', 'if (!B.cardBusy()) cklDone.n = n;', 'if (true) cklDone.n = n;'],
   'nothing takes it up again when the hand is gone': ['app.js', 'cklDone.timer = 0; if (latest) render(latest); }, 150);', 'cklDone.timer = 0; }, 150);'],
-  'opened once, it stays open on the next step': ['app.js', 'cklDone.epoch = epoch; cklDone.open = false;', 'cklDone.epoch = epoch;'],
+  'opened once, it stays open on the next step': ['app.js', 'cklDone.open = n > 1 && !!ck.awaiting_ack; cklDone.n = n; }', 'cklDone.open = cklDone.open || n > 1 && !!ck.awaiting_ack; cklDone.n = n; }'],
+  'a step found done is folded away': ['app.js', 'if (!cklDone.n && n > 1 && ck.awaiting_ack) cklDone.open = true;', ''],
   'the desktop card folds too': ['app.js', '!B || !B.folds()) { cklDone.at', '!B) { cklDone.at'],
   'a line too low for a thumb': ['shell.css', 'width: 100%; min-height: 44px; padding: 0 10px 0 29px;', 'width: 100%; min-height: 24px; padding: 0 10px 0 29px;'],
   'the end of a touch is waited for at the document alone': ['board_phone_cards.js', 'q.target.addEventListener(n, gone, { passive: true });', ''],
@@ -59,7 +60,8 @@ var ALL = [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]], S0 = [[0, 0, 0, 0, 0, 0], [0
       if (g[2].length > 1) { await touch(p, g[2][0][0], g[2][0][1]); await p.waitForTimeout(1200); r = await see(p); ck('...also while the second is still down', !r.line, r); }
       var z = g[2][g[2].length - 1]; await touch(p, z[0], z[1]); await p.waitForTimeout(1200); r = await see(p); ck('...and comes when the hand is gone, with no word from the plant', r.line === '1 to 3 done' && r.rows === '4o', r); }
     await p.tap('[data-ckl-donefold]'); await p.waitForTimeout(900); await set(p, [[1, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1]], 8); await set(p, THREE); r = await see(p); ck('shut again at the start of a step', r.open === 'false' && r.rows === '4o', r);
-    await set(p, S0); await p.waitForTimeout(900); await set(p, S0); r2 = await see(p); await set(p, ALL); r = await see(p); await pic('all'); ck('all finished: "All 4 done", and what is under the list moves up', r.line === 'All 4 done' && r.rows === '' && r.al != null && r.al < r2.al - 60, [r, r2.al]);
+    await set(p, S0); await p.waitForTimeout(900); await set(p, S0); r2 = await see(p); await set(p, THREE); await set(p, ALL); r = await see(p); await pic('all'); ck('all finished: "All 4 done", and what is under the list moves up', r.line === 'All 4 done' && r.rows === '' && r.al != null && r.al < r2.al - 60, [r, r2.al]);
+    await set(p, [[1, 0, 0, 0, 0, 0], [1, 1, 1, 1, 1, 1]], 8); await set(p, S0); await p.waitForTimeout(900); await set(p, S0); await set(p, ALL); r = await see(p); ck('a step the plant had already done when the player came to it: "All 4 done", with its worksteps in sight', r.line === 'All 4 done' && r.open === 'true' && r.rows === '1X 2X 3X 4X', r);
     r = await p.evaluate(function () { var c = window.__Q, st = RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'pwr_heatup'; })[0].steps[7], e = document.createElement('div'); e.innerHTML = RD.__dev.cklShortDo(st, { step_index: 7, accs: c.met.map(function () { return { met: true }; }), do_met: [], when_on: [], do_ever: [], awaiting_ack: true }, true); return [e.querySelectorAll('.ckl-fold').length, e.querySelectorAll('li[hidden]').length, e.querySelectorAll('.ckl-mark-done').length]; });
     ck('a finished step read again shows every workstep', r.join() === '0,0,4', r); ck('no error on the page', !p.errs.length, p.errs); await p.close(); return { hit: p.hit, bad: bad, n: n };
   }

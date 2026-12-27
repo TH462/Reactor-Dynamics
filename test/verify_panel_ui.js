@@ -12,7 +12,7 @@ const INJ = (process.argv.find(a => a.indexOf('--inject=') === 0) || '').slice(9
 const CSS = {
   contrast: '.right-col, .bottom-row { --muted: #69757F !important; }',
   cut: '.num-line .nv-true { white-space: nowrap !important; overflow: hidden !important; }',
-  step: '#instructorCard .ckl-crit { padding-top: 6px !important; padding-bottom: 6px !important; }',
+  step: '#instructorCard .ckl-do > li { padding-top: 6px !important; padding-bottom: 6px !important; }',   // the checks stand inside the actions since 2026-12-26: the old target (.ckl-crit) is gone from the card, and the injection stayed green
   notice: '.warp-row { height: auto !important; }',
   long: '.warp-info { font-size: 14px !important; }',
   focus: '.speed button:focus-visible, .seg button:focus-visible { outline-offset: 1px !important; }',
@@ -44,7 +44,7 @@ const above = () => {
   });
   iv.sort((a, b) => a[0] - b[0]); let sum = 0, end = -1e9;
   iv.forEach(v => { sum += Math.max(0, v[1] - Math.max(v[0], end)); end = Math.max(end, v[1]); });
-  w.style.position = ''; if (intro) intro.style.display = ''; return { y: Math.round(y), text: Math.round(sum) };
+  w.style.position = ''; return { y: Math.round(y), text: Math.round(sum) };
 };
 /* One notice through the service's own snapshot, then the panel's top and whether the words fit. */
 const SNAPS = [{ reason: 'failure' }, { reason: 'watchdog', detail: 'LOAD reads below 75 MW, so OUTPUT keeps falling past the 75 MW where step 2 stops, and step 2 cannot finish.' },

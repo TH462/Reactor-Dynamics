@@ -88,11 +88,13 @@ async function dismissMission(page) {
 
 // "On the board" = the board can reveal it, opening the tab or section it hides behind: the
 // path the walkthrough highlight uses.
-function checkControlOnBoard(page, control) {
-  return page.evaluate(function (label) {
-    var RD = globalThis.RD;
+// The name is the PAGE's, as the walkthrough's outline uses it: read here from the file, it hid that the old board's
+// words had turned "Turbine Load" into a label the board does not know (18 steps, 2026-12-27).
+function checkControlOnBoard(page, pid, i) {
+  return page.evaluate(function (a) {
+    var RD = globalThis.RD, label = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === a[0]; })[0].steps[a[1]].control;
     return !!(RD.PwrBoard && RD.PwrBoard.isMounted() && RD.PwrBoard.revealControl(label));
-  }, control);
+  }, [pid, i]);
 }
 
 async function verifyProcedure(page, prof, proc) {
@@ -141,7 +143,7 @@ async function verifyProcedure(page, prof, proc) {
   await page.waitForTimeout(500);
   for (var b = 0; b < expects.length; b++) {
     var stb = proc.steps[expects[b].i];
-    if (!(await checkControlOnBoard(page, stb.control))) {
+    if (!(await checkControlOnBoard(page, proc.id, expects[b].i))) {
       fails++;
       log.push('FAIL ' + prof + ' · ' + proc.id + ' step ' + (expects[b].i + 1) + ': "' + stb.control + '" not on the board');
     } else {
