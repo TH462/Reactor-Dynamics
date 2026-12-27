@@ -946,32 +946,26 @@ if (!only && RUN_LIVE) {
          (holdTick === null ? 'NEVER' : (holdTick - issuedAt[spIdx]) + ' broadcasts after, at ' + pAtHold.toFixed(1) + ' psia'));
   })();
 
-  /* 2h. catch-up (#607 item 7): starting heatup with RCPs already running skips the
-   * "confirm pumps secured" step and lands on the first not-yet-done action. */
+  /* 2h. A WALKTHROUGH ALWAYS OPENS AT STEP 1 (owner, 2026-12-26: "It jumps straight to step 2 and so I don't know what step 1 is."): from its own start, and on
+   * a plant that is past step 1, where the done checks are marked, the ones it can no longer meet stand down and Continue is lit. A save stays where it was.
+   * INJECTIONS, run 2026-12-26: `while (this._stepPast(...) || all rows met) check off` back in the opening tick -> 2h.1, 2h.2 red; `openPast` never set -> 2h.2 red;
+   * `open_past` not restored -> 2h.3 red. */
   if (SEL('2h')) (function () {
-    var svc = mkSvc('cold_shutdown');
-    var s = null; for (var i = 0; i < 8; i++) s = svc.tick();
-    svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
-    for (var j = 0; j < 3; j++) s = svc.tick();
-    var fresh = s.instructor && s.instructor.checklist;
-    ck('a fresh Mode 5 start does NOT skip the opening confirm (#607 catch-up must not eat the happy path)',
-       !!fresh && fresh.procedure_id === 'pwr_heatup' && fresh.step_index === 0,
-       fresh && ('step_index ' + fresh.step_index));
-    svc.handleCommand({ action: 'stop_checklist' });
-
-    svc = mkSvc('cold_shutdown');
-    for (var k = 0; k < 5; k++) s = svc.tick();
-    svc.handleCommand({ action: 'set_rcp', running: true });
-    for (var n = 0; n < 40; n++) {
-      s = svc.tick();
-      if (s.true_state && s.true_state.pump_flow_pct > 90) break;
-    }
-    svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
-    for (var m = 0; m < 4; m++) s = svc.tick();
-    var mid = s.instructor && s.instructor.checklist;
-    ck('heatup started with RCPs already running lands past the opening confirm (#607 item 7)',
-       !!mid && mid.step_index >= 1 && mid.complete !== true,   /* >= 2 until #823: the confirm and the pump start were two steps; both are step 1 now */
-       mid && ('step_index ' + mid.step_index + ' flow ' + (s.true_state && s.true_state.pump_flow_pct)));
+    var bad = [], look = function (svc, n) { var s; for (var i = 0; i < n; i++) s = svc.tick(); return s.instructor.checklist; };
+    var open = function (id, ic, before) { var svc = mkSvc(ic); svc.timeAcceleration = 1; look2(svc, 8); if (before) before(svc); svc.handleCommand({ action: 'start_checklist', procedure_id: id }); return svc; };
+    function look2(svc, n) { for (var i = 0; i < n; i++) svc.tick(); }
+    RD.MANUAL_PROCEDURES.pwr2.forEach(function (pr) { var c = look(open(pr.id, pr.from), 15); if (c.step_index !== 0 || c.done_by[0]) bad.push(pr.id + ' at ' + (c.step_index + 1)); });
+    ck('2h.1 every walkthrough opens at step 1 from its own starting condition', !bad.length, bad.join());
+    bad = [];
+    var past = [['pwr_heatup', 'cold_shutdown', function (svc) { svc.handleCommand({ action: 'set_rcp', running: true }); for (var i = 0; i < 400 && !(svc.assembleSnapshot().true_state.pump_flow_pct > 90); i++) svc.tick(); }],
+      ['pwr_heatup', 'hot_full_power'], ['pwr_startup', 'hot_full_power'], ['pwr_raise_power', 'low_power'], ['pwr_raise_power', 'hot_full_power']];
+    past.forEach(function (q) { var c = look(open(q[0], q[1], q[2]), 20); if (c.step_index !== 0 || !c.awaiting_ack || !c.accs.every(function (a) { return a.met; })) bad.push(q[0] + ' on ' + q[1] + ' step ' + (c.step_index + 1) + ' lit ' + c.awaiting_ack); });
+    ck('2h.2 on a plant past step 1 it still opens there, every check marked and Continue lit', !bad.length, bad.join());
+    /* the save laid in the first moments, before the checks have stood down: the same as the checkpoint a Rewind of step 1 goes back to */
+    var a = open('pwr_startup', 'hot_full_power'); look2(a, 1); var sv = JSON.parse(JSON.stringify(a.saveState())), b = mkSvc('cold_shutdown'); b.loadState(sv); b.running = true; var c = look(b, 20);
+    ck('2h.3 a save from its first moments keeps that', c.step_index === 0 && c.awaiting_ack, c && [c.step_index, c.awaiting_ack].join());
+    a.handleCommand({ action: 'checklist_check', index: 0 }); look2(a, 3); sv = JSON.parse(JSON.stringify(a.saveState())); b = mkSvc('cold_shutdown'); b.loadState(sv); c = look(b, 5);
+    ck('2h.4 a save from step 2 comes back on step 2', c.step_index === 1, c && c.step_index);
   })();
 
   /* 2k. A 1/M STEP THE PLANT HAS MOVED PAST IS OVERTAKEN, NOT A SOFT LOCK (#641, owner playtest
@@ -3581,21 +3575,8 @@ if (!only && RUN_LIVE) {
          ' before Continue and ' + JSON.stringify(drawnAfter || null) + ' after');
     })();
 
-    /* ...BUT THE CATCH-UP IS NOT A CONTINUE, and the first draft of the clear ate the one comment
-     * the player most needs (quality pass, 2026-09-18). `_stepChecklist` raises the
-     * PRECONDITIONS-NOT-MET comment and THEN runs the catch-up fast-forward, in the same pass —
-     * so an unconditional clear inside `_checklistCheckOff` deleted it before any broadcast drew
-     * it, and `precondSaid` latches for the run, so it never came back.
-     *
-     * `pwr_shutdown` on `hot_zero_power` is the shipped case: its first precondition is REACTOR
-     * POWER above 10 % (the plant reads about 1.9e-7 %) and step 1's acceptance — the SCRAM rows since
-     * #880 (OUTPUT below 5 MWe before), met once the fixture has tripped the plant — is already true, so the catch-up fires on the first pass. This is the walkthrough
-     * equivalent of the player opening the wrong procedure, which is exactly when the comment has
-     * something to say.
-     *
-     * INJECTION: drop the `by !== 'caught_up'` guard in `_checklistCheckOff` -> this check red
-     * (message NULL on every broadcast), 2ac.1-2ac.3 all still green — which is why it is written
-     * as its own check and not folded into one of them. */
+    /* ...and the comment about the starting conditions stands when the plant had already done step 1 (quality pass, 2026-09-18: a catch-up at the start ate it).
+     * `pwr_shutdown` on a tripped `hot_zero_power`: step 1 is met as it opens, and nothing but the player's Continue takes the comment away. */
     (function () {
       var svc3 = mkSvc('hot_zero_power');
       var s3 = null, k;
@@ -3606,12 +3587,12 @@ if (!only && RUN_LIVE) {
       svc3.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_shutdown' });
       for (k = 0; k < 4; k++) s3 = svc3.tick();
       var c3 = (s3.instructor && s3.instructor.checklist) || null;
-      var caughtUp = !!c3 && (c3.done_by || []).indexOf('caught_up') !== -1;
+      var atOne = !!c3 && c3.step_index === 0;
       var unmet = c3 && c3.preconditions ? c3.preconditions.filter(function (r) { return !r.met; }).length : 0;
       var m3 = (s3.instructor && s3.instructor.message) || null;
-      ck('2ac.4 ...and the catch-up fast-forward does NOT eat the preconditions comment (#749 item 4)',
-         caughtUp && unmet > 0 && !!m3 && /does not match all of its starting conditions/.test(String(m3)),
-         !c3 ? 'no checklist' : 'caught_up ' + caughtUp + ' (done_by ' + JSON.stringify(c3.done_by) +
+      ck('2ac.4 ...and the preconditions comment stands on a step 1 that was already done (#749 item 4)',
+         atOne && unmet > 0 && !!m3 && /does not match all of its starting conditions/.test(String(m3)),
+         !c3 ? 'no checklist' : 'at step 1 ' + atOne + ' (done_by ' + JSON.stringify(c3.done_by) +
            '), ' + unmet + ' precondition row(s) unmet, message ' +
            (m3 ? JSON.stringify(String(m3).slice(0, 48) + '…') : 'NONE'));
     })();

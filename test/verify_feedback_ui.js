@@ -291,7 +291,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   var p5 = await open(c5);
   if (!(await p5.isVisible('#missionOverlay'))) await p5.click('#mainMenuBtn');
   await p5.click('[data-mmode="walkthroughs"]');
-  await p5.click('[data-wtstart="pwr_heatup"]');
+  await p5.click('[data-wtopen="pwr_heatup"]'); await p5.click('[data-wtstart="pwr_heatup"]');
   await p5.waitForTimeout(800);
   if (await p5.isVisible('#missionOverlay')) { var go = await p5.$('#missionOverlay [data-wtstart="pwr_heatup"]'); if (go) await go.click(); await p5.waitForTimeout(800); }
   var pid = await p5.evaluate(function () { var ck = RD.__dev.service().assembleSnapshot().instructor.checklist; return ck && ck.procedure_id; });
@@ -320,7 +320,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   async function startLeg(pg, id) {
     if (!(await pg.isVisible('#missionOverlay'))) await pg.click('#mainMenuBtn');
     await pg.click('[data-mmode="walkthroughs"]');
-    await pg.click('[data-wtstart="' + id + '"]');
+    await pg.click('[data-wtopen="' + id + '"]'); await pg.click('[data-wtstart="' + id + '"]');
     await pg.waitForTimeout(800);
     if (await pg.isVisible('#missionOverlay')) { var g2 = await pg.$('#missionOverlay [data-wtstart="' + id + '"]'); if (g2) await g2.click(); await pg.waitForTimeout(800); }
     await pg.waitForSelector('#cklRun .ckl-active .fb-step', { timeout: 6000 }).catch(function () {});

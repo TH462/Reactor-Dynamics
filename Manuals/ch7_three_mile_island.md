@@ -51,7 +51,7 @@ The crew opened the block valve again at 7 h 30 min to bring the pressure down. 
 
 1. Open **Main Menu**, **Scenarios**, **Three Mile Island** and press **Start**.
 2. Look around at 97 % power. Nothing goes wrong yet.
-3. Press **Start the accident** on the **Instructor** tab. It begins 5 seconds later.
+3. Press **Start the accident** on the **Scenario** tab. It begins 5 seconds later.
 4. Follow the list on that tab. The underlined steps are yours.
 
 At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a trip or a serious alarm, so press **60×** again. A step that waits for a reading lights its card when the reading is there.

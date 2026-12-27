@@ -4001,9 +4001,21 @@
    * its opacity/visibility/geometry never moved. Said plainly on the issue: the heading's
    * disappearance is NOT reproduced headless; the 10 Hz node churn is the only measurable
    * defect at that node, and this removes it. */
+  /* THE FIRST TAB SAYS WHAT IT HOLDS (owner, 2026-12-26: "Rename the instructor table to "Walkthrough" when a walkthrough is running. Same for
+   * Scenarios change it to say scenario."). A finished walkthrough keeps its name until it is closed, a scenario until another plant is loaded.
+   * Every button and message that names the tab asks here. */
+  function sideWord(s) {
+    var i = (s || latest || {}).instructor || {};
+    return i.checklist || i.follow ? 'Walkthrough' : ui.scenario || (i.chat && !ui.opener) || startDef(s || latest) ? 'Scenario' : 'Instructor';
+  }
+  RD.SideWord = function () { return sideWord(latest); };
+  function syncSideWord(s) {
+    var b = document.querySelector('#tabbar [data-tab="instructor"]'), w = sideWord(s);
+    if (b && b.textContent !== w) b.textContent = w;
+  }
   function setInstrRole(title) {
     var roleEl = $('instrRole') || document.querySelector('#instructorCard .persona .role');
-    var want = title || 'Instructor';
+    var want = title === 'Instructor' || !title ? sideWord(latest) : title;
     if (roleEl && roleEl.textContent !== want) roleEl.textContent = want;
     instrHeaderless(false);
   }
@@ -4161,6 +4173,7 @@
    * -> "First burst: withdraw...") with the transcript frozen at 0 messages the whole way,
    * because the fold-in was on the one branch that never fires during a walkthrough. */
   function renderInstructor(s) {
+    syncSideWord(s);
     renderInstructorInner(s);
     startListGone();   // a start list's current-step glow leaves with the list (hidden, reset, a walkthrough)
     instrLogTick(s);
@@ -4490,7 +4503,7 @@
     if (RD.BoardPanels && RD.BoardPanels.live() && RD.BoardPanels.closed().side) { if (t) coachToastHide(); return; }   // no tab bar to stand under: the Instructor button in the bar says it
     /* the Instructor's rules use the same one small notice, once per message */
     var wr = s && s.instructor && s.instructor.checklist && s.instructor.checklist.watch_notice;
-    if (wr && wr.rule && wr.state === 'broken') c = { seq: 'rule:' + wr.id, line: (wr.text[ui.register] || wr.text.learning).lead + ' The Instructor tab says what to do.' };
+    if (wr && wr.rule && wr.state === 'broken') c = { seq: 'rule:' + wr.id, line: (wr.text[ui.register] || wr.text.learning).lead + ' The ' + sideWord(s) + ' tab says what to do.' };
     else if (coachUi.toastSeq && String(coachUi.toastSeq).indexOf('rule:') === 0) { coachUi.toastSeq = 0; if (t) coachToastHide(); }
     if (!c || coachUi.hidden[c.seq]) { if (t) coachToastHide(); return; }
     if (paneVisible('instructor')) { if (t) coachToastHide(); coachUi.toastSeq = c.seq; return; }
@@ -4506,7 +4519,7 @@
       t = document.createElement('div'); t.id = 'coachToast'; t.className = 'coach-toast';
       t.setAttribute('role', 'status');
       t.innerHTML = '<span class="coach-toast-msg"></span> ' +
-        '<button type="button" class="btn coach-toast-open">Open the Instructor tab</button>' +
+        '<button type="button" class="btn coach-toast-open"></button>' +
         '<button type="button" class="coach-toast-x" aria-label="Dismiss">×</button>';
       t.addEventListener('click', function (e) {
         if (e.target.closest('.coach-toast-open')) {
@@ -4517,7 +4530,8 @@
       });
       host.appendChild(t);
     }
-    t.querySelector('.coach-toast-msg').textContent = bw(c.line) || c.title + ': the Instructor tab has a short summary of what the board shows.';
+    t.querySelector('.coach-toast-msg').textContent = bw(c.line) || c.title + ': the ' + sideWord(s) + ' tab has a short summary of what the board shows.';
+    t.querySelector('.coach-toast-open').textContent = 'Open the ' + sideWord(s) + ' tab';
     var r = bar.getBoundingClientRect();
     t.style.top = Math.round(r.bottom + 6) + 'px';
     t.style.left = Math.round(r.left + 6) + 'px';
@@ -4665,7 +4679,7 @@
     if (msgHold.queue.length && dwellMet) {
       msgHold.shown = msgHold.queue.shift();
       msgHold.at = now;
-      setInstrRole(ui.scenario ? 'Instructor' : 'Instructor');
+      setInstrRole('Instructor');
       cur.textContent = msgHold.shown; cur.classList.remove('instr-standby');
       // No focus steal (#237): the collapsed card already shows this line
       // one-line ellipsized — cue the header and let the player expand.
@@ -6515,10 +6529,6 @@
    * player watching SOURCE RANGE sit on 7.0e2 saw a dark row and no reason. This prints the count
    * the runtime is keeping (`prog`, InstructorLayer.holdProgress: plant-seconds off the grader's own
    * bag) and says so when it starts again. Unmet rows only; a met row has nothing left to count. */
-  /* THE OPENING OF A PART (`intro`, any procedure; owner, 2026-12-25: "a little introduction to it"): where the plant stands and what will be done, over the actions of the first step the player has to do */
-  function cklIntro(pr, i) {
-    return '<div class="ckl-intro"><b>In this part</b>' + pr.intro.split('\n\n').map(function (t) { return '<p>' + mesc(RD.CklShort.nb(t)) + '</p>'; }).join('') + (i ? '<p class="ckl-intro-skip">' + (i === 1 ? 'Step 1 is already done on this plant, so you start at step 2.' : 'Steps 1 to ' + i + ' are already done on this plant, so you start at step ' + (i + 1) + '.') + '</p>' : '') + '</div>';
-  }
   function cklRecapHtml(t) {
     return t ? '<div class="ckl-complete"><div class="m-note' + (t.indexOf('\n') >= 0 ? ' m-note-list' : '') + '">' + mesc(t) + '</div></div>' : '';
   }
@@ -6600,8 +6610,10 @@
   function cklFoldNow(pr, ck) {
     var st = pr && pr.steps[ck.step_index], B = RD.BoardPhone; if (!st || !RD.CklShort.is(st) || ck.complete || !B || !B.folds()) { cklDone.at = ''; cklDone.n = 0; return ''; }
     var at = pr.id + '#' + ck.step_index, n = RD.CklShort.folded(st, ck).n, epoch = cklSnap && cklSnap.metadata && cklSnap.metadata.timeline_epoch;
-    if (cklDone.at !== at || cklDone.epoch !== epoch) { cklDone.at = at; cklDone.epoch = epoch; cklDone.open = false; cklDone.n = n; }
+    if (cklDone.at !== at || cklDone.epoch !== epoch) { cklDone.at = at; cklDone.epoch = epoch; cklDone.open = n > 1 && !!ck.awaiting_ack; cklDone.n = n; }
     else if (n !== cklDone.n) {
+      /* a step the plant had done before the player came to it opens with its worksteps in sight: folded, nobody could see what it was (owner, 2026-12-26: "I don't know what step 1 is") */
+      if (!cklDone.n && n > 1 && ck.awaiting_ack) cklDone.open = true;
       if (!B.cardBusy()) cklDone.n = n;
       else if (!cklDone.timer) cklDone.timer = setTimeout(function () { cklDone.timer = 0; if (latest) render(latest); }, 150);
     }
@@ -7043,7 +7055,6 @@
         ? '<div class="ckl-kind ckl-kind-action"><i aria-hidden="true"></i>Your action</div>'
         : '<div class="ckl-kind ckl-kind-event"><i aria-hidden="true"></i>Watch</div>';
       if (short && !lastShown) h += RD.CklShort.line(pr, ck, !!$('cklRun').closest('.ckl-phone-open'));
-      if (active && !lastShown && pr.intro && (ck.done_by || []).slice(0, i).every(function (d) { return d === 'caught_up'; })) h += cklIntro(pr, i);   // the first step that is the player's: from the menu's start step 1 is met and passes by itself
       h += '<div class="ckl-txt">' + (short ? '' : (i + 1) + '. ') + mesc(st.text) +
         (st.crew ? ' <span class="ckl-crew">what the crew did, not a recommendation</span>' : '') + '</div>';
       /* `idea` — WHAT TO UNDERSTAND, GIVEN MORE WEIGHT THAN WHAT TO DO NEXT *(OWNER RULING, 2026-11-13:
@@ -7557,10 +7568,13 @@
      * launcher could live in two places since #443. */
     var btnsEl = $('cklBtns');
     if (btnsEl) {
-      var bh = (nextPr ? '<button class="btn ckl-next ckl-next-main" data-ckl-start="' + mesc(nextPr.id) + '"' + (pr.next_fresh ? ' data-ckl-fresh="1"' : '') + '>Next: ' +
-                         mesc(legName(ui.engineKey, nextPr)) + ' ▸</button>' : '') +
-        (altPr ? '<button class="btn ckl-next" data-ckl-start="' + mesc(altPr.id) + '">' + (nextPr ? 'Or: ' : 'Next: ') +
-                         mesc(legName(ui.engineKey, altPr)) + ' ▸</button>' : '') +
+      /* what comes next: its name, one line and Start; the introduction is on its card in the Main Menu (owner, 2026-12-26) */
+      var offer = function (x, word, main, fresh) {
+        var nm = legName(ui.engineKey, x), pt = legPart(ui.engineKey, x.id);
+        return '<div class="ckl-offer"><p><b>' + word + mesc(nm) + '</b>' + (pt ? ' <span>' + mesc(pt.desc) + '</span>' : '') + '</p><button class="btn ckl-next' + (main ? ' ckl-next-main' : '') +
+          '" data-ckl-start="' + mesc(x.id) + '"' + (fresh ? ' data-ckl-fresh="1"' : '') + ' aria-label="Start ' + mesc(nm) + '">▶ Start</button></div>';
+      };
+      var bh = (nextPr ? offer(nextPr, 'Next: ', true, pr.next_fresh) : '') + (altPr ? offer(altPr, nextPr ? 'Or: ' : 'Next: ', false, false) : '') +
         '<button class="btn" data-ckl-stop="1">' + (ck.complete ? 'Close' : 'End walkthrough') + '</button>';
       if (btnsEl.innerHTML !== bh) btnsEl.innerHTML = bh;   /* `hidden` is set once, above */
     }
@@ -8769,7 +8783,7 @@
   // pick the plant (left column), then the mode (Free Play / Campaign /
   // Scenarios / Walkthroughs), then the specific start. Nothing changes in the
   // running sim until a start button is pressed.
-  var msel = { engine: 'pwr2', mode: null, init: null };   /* mode null = the category list (#816) */   /* the shipped plant (2026-08-26) */
+  var msel = { engine: 'pwr2', mode: null, init: null, wt: null };   /* wt: the walkthrough whose card is open */   /* mode null = the category list (#816) */   /* the shipped plant (2026-08-26) */
   /* The window PAUSES, and closing it resumes *(OWNER DIRECTIVE, 2026-08-11: "The menu
    * should freeze the plant but when you close the menu it should unfreeze the plant.")*.
    *
@@ -8792,7 +8806,7 @@
     autosave();
     msel.engine = ui.engineKey;
     msel.init = ui.initState;
-    msel.mode = (typeof mode === 'string' && mode) || urlMenuMode();
+    msel.mode = (typeof mode === 'string' && mode) || urlMenuMode(); msel.wt = null;
     drawNews();
     renderMissionSelect();
     openModal('missionOverlay');
@@ -9021,7 +9035,7 @@
     allStarts(rsEng).forEach(function (r) { if (r[0] === ui.initState) rsName = r[1]; });
     setHTML($('mpSession'),
       '<div class="m-note">Reset returns the plant to ' + mesc(rsName) +
-      ' and ends anything the Instructor is running.</div>' +
+      ' and ends any walkthrough or scenario.</div>' +
       '<button class="btn mp-reset" data-mreset="arm">↺ Reset the plant</button>');
   }
   // Every starting condition the engine can be loaded at from the menu: Free Play's, then Scenarios'.
@@ -9177,30 +9191,31 @@
     }
     return c;
   }
-  /* THE SIX LEGS AS THE PLAYER IS OFFERED THEM (#816): "Startup Part N" / "Shutdown Part N", a
-   * plain line on what each covers, and the Mode it starts and ends in. Drafted from each
-   * procedure's own title and purpose in ui/manual_procedures.js; the procedure's title stays
+  /* THE LEGS AS THE PLAYER IS OFFERED THEM (#816): "Startup Part N" / "Shutdown Part N", one plain
+   * line on what each covers (on the closed card, and where the walkthrough before it ends), and the
+   * Mode it starts and ends in. The introduction on the open card is the procedure's `intro`
+   * (ui/manual_procedures.js); the procedure's title stays
    * the in-run heading. pwr2 only — another plant's pool keeps its titles. A part keeps its
    * number when a neighbour is gated, because the number is the leg's place in the cycle. */
   var WT_PARTS = {
     pwr_heatup:      { group: 'Startup', part: 1, modes: 'Mode 5, Cold Shutdown → Mode 3, Hot Standby',
-                       desc: 'Heat the plant up with the coolant pumps alone. The reactor stays shut down.' },
+                       desc: 'Heat the plant to operating temperature and pressure.' },
     pwr_startup:     { group: 'Startup', part: 2, modes: 'Mode 3, Hot Standby → Mode 1, At Power',
-                       desc: 'Start the reactor, bring power up past 5 % and put the turbine on line.' },
+                       desc: 'Start the reactor and take the plant to 10% power.' },
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
-                       desc: 'Lower the boron, raise the load to 90 MW and then to 100, and move the rods to hold the temperature.' },
+                       desc: 'Take the plant from 10% to 100% power.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
-                       desc: 'Hold full power while xenon builds up and cools the plant. Three boron dilutions buy rod travel, and you spend it holding the temperature.' },
+                       desc: 'Keep the plant at 100% power while xenon builds up.' },
     pwr_pressure_control: { group: 'Warm-Up', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
-                       desc: 'Lower pressure with spray, raise it with the heaters, then let AUTO do both.' },
+                       desc: 'Control the pressure by hand, then let AUTO do it.' },
     pwr_sg_level:    { group: 'Warm-Up', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
-                       desc: 'Hold the steam generator level by hand at half load, see it move the wrong way first when the load changes, then let AUTO do it.' },
+                       desc: 'Control the steam generator level by hand, then let AUTO do it.' },
     pwr_lower_power: { group: 'Shutdown', part: 1, modes: 'Starts and ends in Mode 1, At Power',
-                       desc: 'Lower power in stages from full power to 15 MWe. The turbine leads and the rods follow.' },
+                       desc: 'Take the turbine load down to 15 MW.' },
     pwr_shutdown:    { group: 'Shutdown', part: 2, modes: 'Mode 1, At Power → Mode 3, Hot Standby',
-                       desc: 'Shut the reactor down, take the load off the generator, and check the steam dump carries the leftover heat.' },
+                       desc: 'Shut the reactor down and keep the plant hot.' },
     pwr_cooldown:    { group: 'Shutdown', part: 3, modes: 'Mode 3, Hot Standby → Mode 5, Cold Shutdown',
-                       desc: 'Cool the plant down until residual heat removal (RHR) carries the heat.' }
+                       desc: 'Cool the plant to Cold Shutdown.' }
   };
   /* HOW LONG EACH TAKES, in minutes of the player's time *(OWNER, 2026-12-11: "does each walk-through tell
    * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
@@ -9208,6 +9223,7 @@
    * action (an estimate), rounded up to 5. A first run can take longer. */
   var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
                   pwr_shutdown: 5, pwr_cooldown: 15 };
+  function legMins(engKey, id) { return engKey === 'pwr2' ? WT_MINS[id] : 0; }
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
   // The name a leg is OFFERED under: "Startup Part 2" where it has one, else the procedure title.
   function legName(engKey, pr) {
@@ -9356,6 +9372,15 @@
     if (service.timeAcceleration > 1) cmd({ action: 'set_speed', value: 1 });   // whoever raised it, and on a new plant too: the lesson was what the wait was for
     lastInstrMsg = null; msgHold.shown = null;
   }
+  /* one card open at a time. The list is not drawn again, so the keyboard keeps its place; the open card is brought into sight whole */
+  function wtOpenCard(id) {
+    clearRestartConfirm(); msel.wt = id; var open = null;
+    [].forEach.call(document.querySelectorAll('#mpContent [data-wtrow]'), function (r) {
+      var on = r.getAttribute('data-wtrow') === id; if (on) open = r;
+      r.classList.toggle('wt-open', on); r.querySelector('.wt-head').setAttribute('aria-expanded', String(on)); r.querySelector('.wt-body').hidden = !on;
+    });
+    if (open) open.scrollIntoView({ block: 'nearest' });
+  }
   function mpWalkthroughs() {
     /* #244/#526 (owner-ruled 2026-08-31): walkthroughs run the validated procedure artifact
      * itself, and the pwr2 pool is authored and gated ON this plant — so an engine with its
@@ -9388,18 +9413,22 @@
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }
     ] : [];
+    /* A WALKTHROUGH IS A CARD THAT OPENS IN PLACE (owner, 2026-12-26: "you click on it and it expands the scenario card showing the
+     * introduction. This keeps the walkthrough tab cleaner."): the introduction, how long it takes and Start. One is open at a time. */
     function row(x) {
-      var part = legPart(msel.engine, x.id), isNext = x.id === nextId;
+      var part = legPart(msel.engine, x.id), isNext = x.id === nextId, on = msel.wt === x.id, bid = 'wtBody-' + mesc(x.id);
       var from = x.from && ics[x.from] ? ics[x.from] : null;
       var sub = part ? part.modes : (from ? 'Starts at ' + from : '');
-      var mins = msel.engine === 'pwr2' && WT_MINS[x.id];
+      var mins = legMins(msel.engine, x.id);
       if (mins) sub = 'About ' + mins + ' minutes' + (sub ? ' · ' + sub : '');
-      return '<div class="wt-row' + (isNext ? ' wt-next' : '') + '" data-wtrow="' + mesc(x.id) + '"><div class="wt-main">' +
-        '<div class="wt-name">' + (doneP.indexOf(x.id) !== -1 ? '✓ ' : '') + mesc(legName(msel.engine, x)) +
-        (isNext ? '<span class="wt-next-tag">NEXT</span>' : '') + '</div>' +
-        (part ? '<div class="wt-desc">' + mesc(part.desc) + '</div>' : '') +
-        (sub ? '<div class="wt-modes">' + mesc(sub) + '</div>' : '') + '</div>' +
-        '<button class="btn" data-wtstart="' + mesc(x.id) + '"' + (isNext ? ' data-mcta="start_leg"' : '') + '>▶ Start</button></div>';
+      return '<div class="wt-row' + (isNext ? ' wt-next' : '') + (on ? ' wt-open' : '') + '" data-wtrow="' + mesc(x.id) + '">' +
+        '<button type="button" class="wt-head" data-wtopen="' + mesc(x.id) + '" aria-expanded="' + on + '" aria-controls="' + bid + '">' +
+        '<span class="wt-name">' + (doneP.indexOf(x.id) !== -1 ? '✓ ' : '') + mesc(legName(msel.engine, x)) +
+        (isNext ? '<span class="wt-next-tag">NEXT</span>' : '') + '</span>' +
+        (part ? '<span class="wt-desc">' + mesc(part.desc) + '</span>' : '') + '<i aria-hidden="true"></i></button>' +
+        '<div class="wt-body" id="' + bid + '"' + (on ? '' : ' hidden') + '>' + (x.intro ? '<p class="wt-intro">' + mesc(x.intro) + '</p>' : '') +
+        (sub ? '<div class="wt-modes">' + mesc(sub) + '</div>' : '') +
+        '<button class="btn wt-start" data-wtstart="' + mesc(x.id) + '"' + (isNext ? ' data-mcta="start_leg"' : '') + '>▶ Start</button></div></div>';
     }
     var h = '<div class="m-note">' + (warmUps(msel.engine).length ? 'New here? Start with the two warm-ups. ' : '') + (GROUPS.length
       ? 'A startup takes the plant from Cold Shutdown to full power; a shutdown brings it back. '
@@ -12099,8 +12128,7 @@
         // knows which step was ABANDONED — this only sees where it came to rest.
         if (idx < wt.step) { wt.step = idx; wt.stepAt = Date.now(); return; }
 
-        /* ONE ROW PER STEP CROSSED, because `step_index` can jump: the catch-up pass
-         * walks past every step that was already true, and an `overtaken` step is skipped
+        /* ONE ROW PER STEP CROSSED, because `step_index` can jump: an `overtaken` step is skipped
          * in the same broadcast as the one after it. A single row for the jump would hide
          * exactly the steps worth seeing.
          *
@@ -13661,6 +13689,8 @@
         if (/^(free|walkthroughs|lessons)$/.test(msel.mode)) menuCta('menu_' + msel.mode);
         renderMissionSelect(); windowTop('missionOverlay', true); return;   // each page of the menu opens at its top
       }
+      var wo = e.target.closest('[data-wtopen]');
+      if (wo) { wtOpenCard(msel.wt === wo.getAttribute('data-wtopen') ? null : wo.getAttribute('data-wtopen')); return; }
       var ir = e.target.closest('[data-minit]');
       if (ir) { msel.init = ir.getAttribute('data-minit'); renderMissionSelect(); return; }
       var ms = e.target.closest('[data-mscenario]');
@@ -14201,8 +14231,8 @@
     {
       sel: '#toolsCard',
       place: 'left',
-      title: 'Instructor, Indications, Inject Failure',
-      body: '<p><b>Instructor</b> explains what happened and runs the walkthroughs. <b>Indications</b> lists every ' +
+      title: 'The side panel',
+      body: '<p>The first tab is <b>Instructor</b>, which explains what happened. During a walkthrough it is called <b>Walkthrough</b> and shows the steps, and during a scenario <b>Scenario</b>. <b>Indications</b> lists every ' +
         'reading of the plant. <b>Inject Failure</b> breaks something in free play. None of them stops the plant.</p>',
       prep: function () {
         var c = $('instructorCard'), t = document.querySelector('#tabbar [data-tab="indications"]');
@@ -14677,7 +14707,7 @@
     var item = 'procedure:' + pr.id;
     var h = '<div class="m-card"><div class="m-h">' + mesc(pr.title) + ' <span class="m-pill">' + mesc(pr.category) + '</span>' +
       /* the old Follow-in-Instructor walkthrough is gone from the player's menus (#660 item 14) */
-      (flagOn('checklists') && flagOn(item) ? '<button class="btn m-follow" data-checklist="' + mesc(pr.id) + '" title="Run as a walkthrough — one step at a time in the Instructor tab; no reset, steps auto-check off the instruments">📋 Walkthrough</button>' : '') + '</div>';
+      (flagOn('checklists') && flagOn(item) ? '<button class="btn m-follow" data-checklist="' + mesc(pr.id) + '" title="Run as a walkthrough — one step at a time in the side panel; no reset, steps auto-check off the instruments">📋 Walkthrough</button>' : '') + '</div>';
     h += '<div class="m-sub">Start from: ' + mesc(pr.from) + '</div>';
     if (pr.purpose) h += '<p style="margin:8px 0">' + mesc(pr.purpose) + '</p>';
     if (pr.prereq && pr.prereq.length) h += '<div class="m-sub2">Prerequisites</div><ul class="m-ul">' + pr.prereq.map(function (x) { return '<li>' + mesc(x) + '</li>'; }).join('') + '</ul>';

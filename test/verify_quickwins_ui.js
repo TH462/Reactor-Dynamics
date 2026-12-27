@@ -915,7 +915,7 @@ function ck(name, ok, detail) {
     if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
     await p.click('[data-mmode="walkthroughs"]');
     var menu = await p.evaluate(function () { return [].map.call(document.querySelectorAll('[data-wtrow]'), function (r) { return r.textContent; }); });
-    await p.click('[data-wtstart="' + proc + '"]');
+    await p.click('[data-wtopen="' + proc + '"]'); await p.click('[data-wtstart="' + proc + '"]');
     await p.waitForTimeout(1500);
     return { c: c, p: p, menu: menu };
   };
@@ -1009,6 +1009,7 @@ function ck(name, ok, detail) {
   // ---- QW13: THE BORON WAIT RUNS AT ITS OWN SPEED (2026-12-11). Raise power 2 waits 7 to 12 plant-minutes for the boron
   // to warm the water (6a of the old card before 2026-12-24); the clock once stood at 1x there, because auto speed holds 1x until the step's command is seen.
   var qg = await qwOpen(1440, 900, 'pwr_raise_power');
+  await qg.p.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c.idx > 0 || c.awaitingAck; }, null, { timeout: 20000 }); await qg.p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'checklist_check', index: 0 }); });   // the player's own way to step 2: a walkthrough opens at step 1 (2026-12-26)
   var bw = await qg.p.evaluate(function () { var c = RD.__dev.service().instructor.checklist, k = -1;
     c.proc.steps.forEach(function (st, i) { if (st.accs && /Wait for ΔREF, beside the rod drives, to read above/.test((st.do || []).map(function (d) { return d.t; }).join(' '))) k = i; }); c.idx = k;
     RD.__dev.service().handleCommand({ action: 'rod_speed', speed: 'slow' }); /* at another speed the clock stays at 10x (2026-12-25) */ RD.__dev.service().handleCommand({ action: 'set_load_rate', mwe_per_min: 2 }); RD.__dev.service().handleCommand({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 900 }); return k; });
@@ -1179,7 +1180,7 @@ function ck(name, ok, detail) {
     await qp.close();
   }
 
-  /* QW18 THE OWNER'S STARTUP PART 3 (2026-12-25): a held WITHDRAW outlasts the 103 % rod stop and the note names the stop; the opening stands on step 1; the finished card's More opens and
+  /* QW18 THE OWNER'S STARTUP PART 3 (2026-12-25): a held WITHDRAW outlasts the 103 % rod stop and the note names the stop; it opens at step 1, no introduction on the step; the finished card's More opens and
    * its first button goes on into Hold Full Power on the same plant. MEASURED before: 0 steps in 20 plant-seconds after the first stop, More drew nothing in Chromium and WebKit */
   var pg = await browser.newPage({ viewport: { width: 1863, height: 998 } }); await pg.goto(BASE); await pg.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
   await pg.evaluate(function () { var m = document.getElementById('missionOverlay'); if (m) m.hidden = true; var s = RD.__dev.service(); if (!s.running) s.start(); s.handleCommand({ action: 'set_speed', value: 5 }); });
@@ -1195,7 +1196,8 @@ function ck(name, ok, detail) {
   await pg.evaluate(function () { var e = RD.__dev.service().engine.eng; e.rodSteps = e.rodTarget = RD.pwr2.kinetics.RODS.max_steps; }); await pg.waitForTimeout(400); await pg.mouse.down(); note8 = '';
   for (k8 = 0; k8 < 40 && !note8; k8++) { await pg.waitForTimeout(100); q8 = await st8(); note8 = q8.note; } await pg.mouse.up(); ck('QW18e at the top of the travel the note says the rods are all the way out', note8 === 'The rods are all the way out.', JSON.stringify([q8.r, q8.stop, note8]));
   await pg.evaluate(function () { var b = document.createElement('button'); b.setAttribute('data-ckl-start', 'pwr_raise_power'); document.body.appendChild(b); b.click(); b.remove(); }); await pg.waitForTimeout(600);
-  var in8 = await pg.locator('#cklRun .ckl-intro').textContent().catch(function () { return ''; }); ck('QW18b the opening of the part stands on step 1', /^In this part/.test(in8) && /100\sMW/.test(in8), in8.slice(0, 80));
+  var in8 = await pg.evaluate(function () { var c = RD.__dev.service().instructor.checklist; return [c.procedure_id, c.idx, document.querySelectorAll('.ckl-intro').length, document.getElementById('cklRun').textContent.indexOf('In this walkthrough')]; });   // the introduction is on the menu's card since 2026-12-26: verify_walkthrough_menu_ui.js
+  ck('QW18b the walkthrough opens at step 1, with no introduction on the step', in8.join() === 'pwr_raise_power,0,0,-1', in8.join());
   await pg.evaluate(async function () { var s = RD.__dev.service(), c = s.instructor.checklist; for (var i = 0; i < 40 && !s.instructor.checklist.complete; i++) { s.handleCommand({ action: 'checklist_check', index: c.idx }); await new Promise(function (r) { setTimeout(r, 150); }); } });
   await pg.waitForTimeout(700); var m8 = [await pg.locator('#cklRun .ckl-why-body').count()]; for (var j8 = 0; j8 < 2; j8++) { await pg.click('#cklRun .ckl-why-tog', { timeout: 5000 }); await pg.waitForTimeout(500); m8.push(await pg.locator('#cklRun .ckl-why-body').count()); }
   ck('QW18c More on the finished card is open, shuts and opens', m8.join() === '1,0,1', m8.join());

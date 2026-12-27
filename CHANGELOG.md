@@ -43,6 +43,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A gauge is marked for watching only when a sentence of the step says what for.** With Continue lit none is.
 - The thumbs at the end of a walkthrough are gone; a line offers the feedback form.
 
+### Changed — the walkthrough menu, the introductions, the tab's name, step 1 (2026-12-26)
+
+- **A walkthrough opens as a card in the Main Menu**, one at a time: its introduction, how long it takes and Start. The step card carries no introduction any more. At the end of a walkthrough the next one is offered with one line and Start.
+- **All nine introductions are new**: what the plant is doing, where you take it and by what means.
+- **The side panel's first tab is named for what runs**: Walkthrough, Scenario, or Instructor in free play.
+- **A walkthrough always opens at step 1.** Worksteps the plant has already done carry their X and Continue is lit; before, the steps were skipped. A save comes back on its own step. What a step grades is unchanged.
+
 ### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
 
 - **The list "Checks" under the steps is gone.** Each action says what must be true for it to be finished ("Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F.").
