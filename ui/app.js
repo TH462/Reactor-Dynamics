@@ -12072,7 +12072,6 @@
       feedbackSend: function (attached, ok) { ev('feedback_send', { attached: !!attached, ok: !!ok }); },
       feedbackClose: function (sent) { ev('feedback_close', { sent: !!sent }); },
       feedbackNudge: function (act) { ev('feedback_nudge', { act: String(act) }); },
-      rating: function (id, kind, v) { ev('rating', { id: String(id), kind: String(kind), v: String(v) }); },
       saveUse: function (what) { ev('save_use', { what: String(what) }); },   // a closed word; never anything out of a save
 
       /* THE OPENERS, BEAT BY BEAT (#811 follow-up). mission_start / _complete / _abandon say

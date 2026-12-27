@@ -541,7 +541,7 @@
   var HP_OUT = { p: 'control_bank_steps', op: '>=', v: 626.5, and: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'tavg_rate_ind_c_per_hr', op: '<=', v: 0 }], live: true, label: 'the rods are all the way out, so the boron has to warm the water' };
   var HP_TOP = { p: 'control_bank_steps', op: '>=', v: 616.5, and: [{ p: 'tavg_c', op: '<', v: 301.389 }], live: true, label: 'the rods are near the top of their travel, so the boron has to warm the water' };
   var HP_WIDE = { p: 'governor_valve_pct', op: '>=', v: 99, label: 'Governor is at 100 % and Output is short of 100 MW: the water is too cool. The lower boron warms it again.' };
-  function RP_LETDOWN(rows) { return { t: 'Inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown.', line: 'Inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, hl: LD, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
+  function RP_LETDOWN(rows) { return { t: 'Inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown.', line: 'Inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, hl: LD, fix: true, first: 'cold', when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
   /* the way on for a player who waits for hours (review of 1.12.0-rc1, 2026-12-24): xenon cools the water, the rods reach the top and the card would go on asking for WITHDRAW. With the rods near the top and GOVERNOR at 100 % the OUTPUT
    * checks of Raise Power 3 stand down, step 4's does the same, and step 5 has the boron for this plant. `kept`: a tick already there stays while OUTPUT only sags with the steam valves wide open */
   var RP_TOP = { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 80 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor is at 100 % and Output is short: the water is too cool. Step 5 warms it' };
@@ -6228,8 +6228,9 @@
     tapNow: function (st, now, tap) { return tap && now.indexOf(tap.i) >= 0 && (st.do[tap.i].deg != null || tap.done > 0) ? S.tapText(tap) : ''; },
     tapText: function (tap) { var b = 'Tap ' + (tap.dir > 0 ? 'WITHDRAW' : 'INSERT'); return tap.n === 1 ? b + ' once.' : b + ' ' + tap.n + ' times: ' + tap.done + ' of ' + tap.n + '.'; },
     /* is a `fix` action needed right now: its `until` is not reached, and its `when` is true. `stand.lead`: while a line of the standing order is due the rods come first, whatever Load or the boron read; only what the rods need goes before
-     * (`slow`: SLOW is lit; `first`: the turbine is latched, Load rate is the step's, the rods are not at the top) */
-    off: function (st, i, doMet, on) { var d = st.do[i]; return !!(d.fix && !(st.stand && st.stand.lead && !d.slow && !d.first && on && st.do.some(function (r, k) { return on[k] && S.isRule(r); })) && (!d.until || (doMet && !doMet[i])) && (!d.when || (on && on[i]))); },
+     * (`slow`: SLOW is lit; `first`: the turbine is latched, Load rate is the step's, the rods are not at the top; `first: 'cold'`: before WITHDRAW, never before INSERT.
+     * Letdown: it is the cold water that isolates it, and without it the lower boron does not arrive. MEASURED, route rate_10: behind WITHDRAW it was asked for at 28.3 plant-minutes, level 79 %, and the rods ended at 624; before it at 12.8 and 22 %) */
+    off: function (st, i, doMet, on) { var d = st.do[i]; return !!(d.fix && !(st.stand && st.stand.lead && !d.slow && d.first !== true && on && st.do.some(function (r, k) { return on[k] && S.isRule(r) && !(d.first === 'cold' && /</.test([].concat(r.when)[0].op)); })) && (!d.until || (doMet && !doMet[i])) && (!d.when || (on && on[i]))); },
     /* the words of action i now: `t_1m` while a row of its own has a 1/M prediction (`pred_1m`, the layer's), else `t` */
     say: function (st, i, avs, num) {
       var d = st.do[i]; if (d.t_num && num && typeof num[i] === 'number') return d.t_num.split('{num}').join(String(num[i]));   // the sum is the card's to do (`num`, the layer's `do_num`)
@@ -6347,9 +6348,8 @@
   S.trimWatch = function (st) {
     var own = (st.stand && st.stand.watch) || [], says = function (t) { return function (l) { return !!S.WATCH[l] && S.WATCH[l].test(t); }; }, all = st.hl_watch || [];
     st.accs.forEach(function (e, r) { if (e.hidden || (!e.hl_watch && e.hl)) return; e[e.hl_watch ? 'hl_watch' : 'watch'] = (e.hl_watch || all).filter(says(S.watchText(st, r))).filter(function (l) { return own.indexOf(l) < 0 || e.p === st.stand.out.p; }); });
-    /* a control a check rings (its `hl`) stays in the step's list: the manual's preview reads the step's (run_manual_controls) */
-    var rung = function (l) { return st.accs.some(function (e) { return (e.hl || []).indexOf(l) >= 0; }); };
-    if (all.length) st.hl_watch = all.filter(function (l) { return own.indexOf(l) >= 0 || rung(l) || says(S.watchText(st))(l); }); };
+    var rowHl = st.accs.reduce(function (o, e) { return o.concat(e.hl || [], e.hl_watch || []); }, []);   // what a check of its own marks stays in the step's lists: the hover preview reads those
+    if (all.length) st.hl_watch = all.filter(function (l) { return own.indexOf(l) >= 0 || rowHl.indexOf(l) >= 0 || says(S.watchText(st))(l); }); };
   PWR2.forEach(function (p) { p.steps.forEach(function (st) { if (S.is(st)) S.trimWatch(st); }); });
 
 })(globalThis.RD || (globalThis.RD = {}));
