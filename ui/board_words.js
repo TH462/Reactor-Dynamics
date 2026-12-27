@@ -30,7 +30,7 @@
     [/\bShutdown rods (do not )?read\b/g, function (m, no) { return 'SHUTDOWN ROD POSITION ' + (no ? 'does not read' : 'reads'); }],
     [/\b(near|compare|for|with) (Control|Shutdown) rods\b(?= (?:\d|to read|with the|at))/g, function (m, a, b) { return a + ' ' + b.toUpperCase() + ' ROD POSITION'; }],
     [/\bThe (Control|Shutdown) rods number\b/g, function (m, a) { return a.toUpperCase() + ' ROD POSITION'; }],
-    [/\b(\u0394REF,|a reading) under (<b>|\*\*)?Control rods(<\/b>|\*\*)?/g, '$1 beside the rod drives'],
+    [/(\u0394REF,|a reading) under (<b>|\*\*)?Control rods(<\/b>|\*\*)?/g, '$1 beside the rod drives'],
     [/\bunder (<b>|\*\*)?(Control|Shutdown) rods\b/g, function (m, a, b) { return 'under ' + (a || '') + b.toUpperCase(); }],
     [/\bRod drive power\b/g, 'ROD MG'],
     [/\b([Tt]ype \d+ (?:in|under)) (<b>|\*\*)?(Boron target|Feed by hand|Spray by hand|Power by hand)\b/g, function (m, a, b, n) { return a + ' the ' + (b || '') + BOX[n]; }],
@@ -66,7 +66,8 @@
       return a + name; });
     t = low ? t : cap(t); cache[s] = t; return t;
   }
-  function all(o, k) { if (!o || typeof o !== 'object') return o; Object.keys(o).forEach(function (i) { if (KEEP[i]) return; if (typeof o[i] === 'string') o[i] = text(o[i]); else all(o[i], i); }); return o; }
+  function all(o, k) { if (!o || typeof o !== 'object') return o; Object.keys(o).forEach(function (i) { if (KEEP[i] && !(i === 'next' && typeof o[i] === 'object')) return;   // a rule's `next` holds sentences, a walkthrough's an id
+    if (typeof o[i] === 'string') o[i] = text(o[i]); else all(o[i], i); }); return o; }
   function off() { return !(RD.BoardChoice && RD.BoardChoice.classic); }
   /* the authored tables of the walkthroughs, their messages and the accident starts, once, when the page has loaded them. The step's tab heading goes: the old board has no tabs */
   function turn() {
