@@ -4774,6 +4774,8 @@
         { tab: 'Reactor', text: 'Shut the reactor down.',
           alarms: [{ id: 'reactor_trip', when: 'when you press SCRAM', why: 'because you shut the reactor down on purpose.', by_scram: true },
                    { id: 'turbine_trip', own: 'The reactor trip also stops the turbine.', by_scram: true }],
+          /* RESTORE turns amber when main feed isolates (`mfw_isolated`). MEASURED 2026-12-27, seeds 42 7 123: 5 to 6 s into step 1 from the menu and after Lower Power, 11 s after Lower Power left at its step 4, and 18 to 19 s into step 2 from 100 %. So the line is on both steps, and step 2 leaves it out when step 1 has shown it (`once`) */
+          more_if: [{ p: 'mfw_isolated', op: '>', v: 0, own: true, once: true, say: 'If Main feed on the Secondary tab shows an amber RESTORE button, leave it alone. The plant shut main feed off after the trip, and Auxiliary feed supplies the water.' }],
           do: [{ t: 'Press SCRAM twice within 3 seconds. It then reads SCRAMMED.', rows: [0] },
                { t: 'Check Control rods and Shutdown rods both read 0 of 627.', rows: [1, 2] },
                { t: 'Wait for Reactor power to read below 5 % and Output below 5 MW.', rows: [3, 4] }],
@@ -4846,8 +4848,7 @@
         { tab: 'Secondary', text: 'The fuel still makes heat. Send it to the steam dump. The plant is then in Mode 3, Hot Standby.',
           alarms: [{ id: 'reactor_trip', when: 'on since step 1', why: 'because you shut the reactor down on purpose.', held: true, by_scram: true },
                    { id: 'turbine_trip', own: 'The reactor trip also stopped the turbine.', held: true, by_scram: true }],   /* not listed: cooldown_rate_high and pzr_pressure_low. MEASURED 2026-12-26: a trip from 12 or 28 % power lights neither, one from 47 % lights both, which is a player who skipped Lower Power */
-          /* here and not on step 1: the button turns amber in this step (newcomer, 2026-12-27) */
-          more_if: [{ p: 'power_pct', op: '<', v: 5, own: true, say: 'If Main feed on the Secondary tab shows an amber RESTORE button, leave it alone. The plant shut main feed off after the trip, and Auxiliary feed supplies the water.' }],
+          more_if: [{ p: 'mfw_isolated', op: '>', v: 0, own: true, once: true, say: 'If Main feed on the Secondary tab shows an amber RESTORE button, leave it alone. The plant shut main feed off after the trip, and Auxiliary feed supplies the water.' }],
           do: [{ t: 'Press AUTO under Steam dump, even if it is already green. Holds then reads Steam pressure.', line: 'Press AUTO under Steam dump, even if it is already green.', rows: [0] },
                { t: 'Wait for Reactor power to read below 1 %.', rows: [1] },
                { t: 'Check Pressure under Steam dump stays at 1015 to 1025 psi for 10 plant-seconds.', rows: [2] },
@@ -4922,7 +4923,8 @@
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is off on purpose.', held: true },
                    { id: 'hotwell_lvl_hi', when: 'if the reactor ran in the last hours', why: 'because the steam dump is still carrying heat away, and its steam turns back to water in the condenser.', maybe: true },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because the reactor was shut down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
-          more_if: [{ p: 'sg_level_pct', op: '<', v: 40, own: true, say: 'If Steam gen. level reads about 36 %, that is normal. Auxiliary feed holds it there.' }],   /* MEASURED 2026-12-26: 36 to 37 % from the menu, 60 % falling to 36 % after Shutdown Part 2 */
+          more_if: [{ p: 'sg_level_pct', op: '<', v: 40, own: true, say: 'If Steam gen. level reads about 36 %, that is normal. Auxiliary feed holds it there.' },   /* MEASURED 2026-12-26: 36 to 37 % from the menu, 60 % falling to 36 % after Shutdown Part 2 */
+                    { p: 'mfw_isolated', op: '>', v: 0, own: true, say: 'If RESTORE under Main feed is still amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.' }],   /* MEASURED 2026-12-27, seeds 42 7 123: amber from the start to the end of step 14 after Shutdown Part 2, dark from the menu */
           do: [{ t: 'Type 938 in Boron target and press Enter.', hl: BO, rows: [0, 1], until: { p: 'boron_target_ppm', op: '~', v: 938, tol: 0.5 } },
                { t: 'Wait for "In the coolant" to read 880 ppm or more. The cooling starts after that.', rows: [1] }],
           control: 'Boron control', target: 'Boron target 938 ppm',
@@ -6136,7 +6138,7 @@
    *                `proves`: the check-off rows this action's words say, where `rows` cannot tell (S.home): its circle gets the X when they hold. No check is drawn apart from its action
    *                `cond` { t, rows, quiet }: a condition of the wait (COND): `t` stands word for word in the action's text and is yellow while one of `rows` is out of range. `quiet`: on the phone's line only then
    *   accs[].tick  the check-off row in a few words (a reading, never an action), for the phone's "Still needed: ..." and the tests; the card does not draw it. A short step's rows carry no `ask`.
-   *   more_if      [{ p, op, v, say }] a line over Continue, under the actions, once the board has read that, to the end of the step (so write it as "If ..."); not drawn while the Instructor's rules are on, unless it is `own: true` (no rule of the Instructor's says it)
+   *   more_if      [{ p, op, v, say }] a line over Continue, under the actions, once the board has read that, to the end of the step (so write it as "If ..."); not drawn while the Instructor's rules are on, unless it is `own: true` (no rule of the Instructor's says it). `once: true`: not when the step before has shown the same words
    * Behind "More information": `learn`, one connected text: why the player does this step and what it teaches (owner, 2026-12-26). It repeats no action, check, alarm or waiting time. An action, a number or a limit the player must keep to
    * is never only there (test/run_ckl_short.js). Everything here is pure: the card (ui/app.js), the phone view and the tests call the same code. */
   function esc(x) { return String(x == null ? '' : x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }

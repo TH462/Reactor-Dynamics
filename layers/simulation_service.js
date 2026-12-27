@@ -425,6 +425,7 @@
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
     this.playerClock = null;
+    this.alarmTimes = {};
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
@@ -2026,6 +2027,7 @@
         register: this.activeRegister,
         start_script: this._startScriptSave(),   // #934; absent in an old save
         player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
+        alarm_times: Object.keys(this.alarmTimes || {}).length ? JSON.parse(JSON.stringify(this.alarmTimes)) : undefined,   // when each alarm that is on lit, written by the page; absent in an old save: its alarms show the moment of the load
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -2111,6 +2113,7 @@
     this.activeInitialState = m.initial_state || 'hot_full_power';   // #563 item 3
     this.activeDesignVersion = m.design_version || null;
     this.simTime = m.sim_time;
+    this.alarmTimes = m.alarm_times ? JSON.parse(JSON.stringify(m.alarm_times)) : {};   // a load and a rewind alike
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     // A save with no usable speed loads at real time (#914): undefined made the step count NaN

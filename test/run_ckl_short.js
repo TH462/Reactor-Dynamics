@@ -316,6 +316,15 @@ var missed = SHOULD.filter(function (t) { var m = pool(); LP(m, 2).s.learn += ' 
   ck('a `more_if` line, once shown, stays when the gauge falls back and through a save; an old save, a Rewind and a new step start without it', good(a), JSON.stringify(a));
   [['the line follows the gauge', function (il) { il._moreShown = function () { return this._shortReads('more_if', null); }; }], ['nothing takes it down', function (il) { var up = false, f = il._moreShown; il._moreShown = function () { var r = f.call(this); up = up || !!(r && r[0]); return [up]; }; }]].forEach(function (q) {
     var o = run(q[1]); ck('   red when broken: ' + q[0], !good(o), JSON.stringify(o)); }); })();
+/* `once` (Shutdown 1 and 2, the RESTORE line): step 2 leaves out what step 1 has shown, says it when step 1 did not, and says it again after a save without the field */
+(function () {
+  var run = function (early, br) {
+    var v = new RD.SimulationService({ seed: 42 }), o = []; v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'low_power' }); v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_shutdown' }); v.running = true; var il = v.instructor, on = false, rd = il._shortReads; if (br) br(il);
+    il._shortReads = function (l) { var r = rd.apply(this, arguments); return l === 'more_if' && r ? r.map(function () { return on; }) : r; };
+    var go = function (n) { for (var k = 0; k < n; k++) v.tick(); }, see = function () { go(3); o.push((il.getSnapshotBlock().checklist.more_on || [])[0] ? 1 : 0); };
+    see(); on = early; see(); il.checklist.idx = 1; il.checklist.accsState = null; on = false; see(); on = true; see(); var sv = JSON.parse(JSON.stringify(il.saveState())); il.loadState(sv); see(); return o.join(''); };
+  var a = run(true), b = run(false), x = run(true, function (il) { var f = il._moreTick; il._moreTick = function () { var M = this.checklist.moreOn; if (M && M.idx !== this.checklist.idx) this.checklist.moreOn = null; return f.call(this); }; });
+  ck('a line both steps carry (`once`) is shown on one of them: on step 1 when RESTORE turns amber there, on step 2 when it does later', a === '01000' && b === '00011', a + ' ' + b); ck('   red when broken: step 2 does not know what step 1 showed', x === '01011', x); })();
 /* ...and a route's player reads the line only while it is drawn */
 (function () { var p = JSON.parse(JSON.stringify(LP(L, 4).p)), up = false; V.apply(p, function (i, j) { return up && i === 3 && j === 1; }); var r = p.steps[3].accs[0], a = r.note; up = true; var b = r.note, says = function (t) { return /If Steam pressure/.test(t); };
   ck('a route reads a More line only while it is drawn', !says(a) && says(b) && !/Steam dump card/.test(b), a + ' | ' + b); })();

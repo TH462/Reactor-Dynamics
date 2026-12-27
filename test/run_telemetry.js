@@ -1368,6 +1368,11 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     a.TEL.guided(gs(99, [], 99));                        // pressed again
     ck('a re-press after a rewind past the press is a second run',
       a.events.filter(function (e) { return e.name === 'guided_start'; }).length === 2);
+    var q2 = loadTEL();
+    global.RD.FREE_PLAY_STARTS = { st_x: { list: { parts: [{ rows: [['', 'a'], ['', 'side', '', { quiet: true }], ['', 'b']] }] } } };
+    q2.TEL.guided(gs(100, [], 100)); q2.TEL.guided(gs(100, [0, 1], 110)); var qc = names(q2.events).join(' '); q2.TEL.guided(gs(100, [0, 1, 2], 120));
+    var qv = q2.events.map(function (e) { return e.name + (e.props.steps != null ? '/' + e.props.steps : '') + (e.props.step != null ? ':' + e.props.step : ''); }).join(' ');
+    ck('a side step (`quiet`) is not sent, not counted, and moves no row\'s number', qc === 'guided_start guided_row' && qv === 'guided_start/2 guided_row:0 guided_row:1 guided_complete', qv);
     var b2 = loadTEL();
     global.RD.FREE_PLAY_STARTS = { st_x: { list: { parts: [{ rows: [['', 'a'], ['', 'b']] }] } } };
     b2.TEL.guided(gs(100, [0], 300));                    // a restored save, mid-run

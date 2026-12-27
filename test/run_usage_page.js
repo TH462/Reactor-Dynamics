@@ -795,7 +795,7 @@ async function breaks() {
   var starts = RD.FREE_PLAY_STARTS || {};
   var listed = Object.keys(starts).filter(function (id) { return starts[id].list; }).sort();
   var copy = {}, say = require('../tools/default_board.js')(RD);   // in the names of the board players have
-  listed.forEach(function (id) { var rws = []; starts[id].list.parts.forEach(function (p) { p.rows.forEach(function (r) { rws.push(say(r[1])); }); });
+  listed.forEach(function (id) { var rws = []; starts[id].list.parts.forEach(function (p) { p.rows.forEach(function (r) { if (!(r[3] && r[3].quiet)) rws.push(say(r[1])); }); });   // a side step is not sent
     copy[id] = { title: starts[id].list.title, rows: rws }; });
   ck('GUIDED_STARTS covers every guided start with a list (' + listed.length + ')', listed.length >= 5
     && JSON.stringify(Object.keys(umod.GUIDED_STARTS).sort()) === JSON.stringify(listed), Object.keys(umod.GUIDED_STARTS).join(','));

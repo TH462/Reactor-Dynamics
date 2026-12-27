@@ -29,6 +29,7 @@ var PATCH = {
   slider_counts: ["      if (row.classList.contains('active')) cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) });",
     "      if (row.classList.contains('active')) { cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) }); TEL.failureInject(id); }"],
   no_guided: ['        this.guided(s);\n', ''],
+  side_counts: ['o.push(r[3] && r[3].quiet ? null : k++);', 'o.push(k++);'],   // the hidden heater row sent and counted
   no_instr: ["    TEL.failureInject(('instr.' + mode + '.' + id).slice(0, 48));", ''],
   early_complete: ['        if (!gd.complete && total > 0 && gd.n >= total) {', '        if (!gd.complete && total > 0 && gd.n >= 1) {'],
   refused_counts: ["        if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);", '        TEL.failureInject(id);'],
@@ -131,20 +132,22 @@ function shadowRoot() {
   ck('applying an Advanced instrument failure files ONE failure_inject, id instr.stuck.<instrument>',
     !!instr && fiAll.length === 2 && fiAll[1].id === ('instr.stuck.' + instr).slice(0, 48), instr + ' ' + JSON.stringify(fiAll[1]));
   /* COMPLETION ONLY AT THE LAST ROW: every row of the outside break checked (MSIV shut, then
-   * ride until all 9 rows are done, cap 2700 plant-s), and guided_complete files exactly once. 1500 -> 1800 s
+   * ride until all 10 rows are done, one of them the hidden heater row, which is not sent, cap 2700 plant-s), and guided_complete files exactly once. 1500 -> 1800 s
    * (2026-12-18, #960): with SHUT at 55 s the 'stable' row ticks at 1619 s (26:59, MEASURED), inside the start's
    * own 'by 28 min'; 1500 s stopped short of it. 1800 -> 2700 s
    * (2026-12-23, rc32): the pressurizer that loses heat brings pressure back later, by 34 min (was 28). */
   await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 10;
     s.handleCommand({ action: 'close_msiv' });
     var at = s.assembleSnapshot().metadata.start_script.starts_at, n = 0;
-    while (s.simTime < at + 2700 && s.assembleSnapshot().metadata.start_script.done.length < 9 && n++ < 200000) s.advanceCycles(1);
+    while (s.simTime < at + 2700 && s.assembleSnapshot().metadata.start_script.done.length < 10 && n++ < 200000) s.advanceCycles(1);
     s.timeAcceleration = 1; s.start(); });
   await p.waitForTimeout(1200);
   var allDone = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().metadata.start_script.done.length; });
   var gc = await evs('guided_complete');
-  ck('guided_complete files once, only when every row (' + allDone + '/9) has checked', allDone === 9 && gc.length === 1
-    && (await evs('guided_row')).length === 9, allDone + ' rows, ' + gc.length + ' complete');
+  ck('guided_complete files once, only when every row (' + allDone + '/10) has checked', allDone === 10 && gc.length === 1, allDone + ' rows, ' + gc.length + ' complete');
+  /* the last row keeps the number it had before the heater row came in, and the hidden row is not sent */
+  var gAll = (await evs('guided_row')), last = gAll.filter(function (e) { return e.step === 8; })[0];
+  ck('nine rows sent, numbers 0 to 8, number 8 is "Primary pressure is back", the one that ends the list, and the hidden heater row has none', gAll.map(function (e) { return e.step; }).sort().join() === '0,1,2,3,4,5,6,7,8' && !!last && !!gc[0] && last.sim_seconds === gc[0].sim_seconds, JSON.stringify(gAll.slice(-3)) + ' ' + JSON.stringify(gc));
   /* the end of a guided list: the feedback line, no thumbs, nothing rated (owner, 2026-12-26) */
   await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(600);
   var gRate = await p.evaluate(function () { var r = document.querySelector('.start-list .fb-rate'); return r ? r.textContent.replace(/\s+/g, ' ').trim() : null; });

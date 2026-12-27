@@ -3256,12 +3256,8 @@
   // trip?") needs the sequence — so the UI stamps first-seen sim time per alarm.
   // Re-annunciation re-stamps (the entry clears when the alarm does), and a rewind
   // that lands before a stamp discards it (a stamp from the abandoned future).
-  var alarmSeen = {}, alarmPrio = {};
-  /* THE TIMES OF ALARMS THAT WENT OUT, so that a rewind to before they did shows them again (newcomer, 2026-12-27: SCRAM was reset at the end of Cooldown, and after a rewind Reactor Trip read 05:30:44, the moment of the rewind, for 00:42:28).
-   * [{ a: lit, b: seen gone, p: priority }] an alarm. Emptied at the start of a run and when a save is loaded */
-  var alarmPast = {}, alarmNow = 0;
-  function alarmKeep(id, now) { var h = alarmPast[id] = alarmPast[id] || []; h.push({ a: alarmSeen[id], b: Math.max(alarmNow, now), p: alarmPrio[id] }); if (h.length > 40) h.shift(); }
-  function alarmWas(id, p, now) { var h = alarmPast[id] || []; for (var i = h.length - 1; i >= 0; i--) if (h[i].p === p && h[i].a <= now + 1e-9 && h[i].b >= now - 1e-9) return h[i].a; return now; }
+  /* THE TIMES LIVE IN THE SERVICE (`alarmTimes`: { id: { a: when it lit, p: its priority } }), written here and kept in every saved game and Rewind point (metadata.alarm_times). So a rewind or a load shows the times of the
+   * plant it goes back to: also of an alarm that has gone out since, and none of a run that was rewound away (reviewer, 2026-12-27: SCRAM at 21 s, Rewind step, SCRAM at 45 s read 00:00:21). */
   // Last rendered tile set, as a key. The stack is a wholesale `innerHTML` rebuild, and
   // rebuilding it on an UNCHANGED alarm list is what produced the transient flicker the
   // owner reported (2026-08-06): `.alarm-tile.unack.crit` carries a 0.9 s
@@ -3377,7 +3373,8 @@
     var now = s.metadata ? s.metadata.sim_time : 0;
     var active = s.alarms.filter(function (a) { return a.state !== 'clear'; });
     var liveIds = {};
-    if (now < 1) alarmPast = {};
+    var times = service.alarmTimes || (service.alarmTimes = {});
+    if (now > service.simTime + 1e-6 || (s.metadata && s.metadata.timeline_epoch != null && s.metadata.timeline_epoch !== service.timelineEpoch)) times = Object.assign({}, times);   // a picture from before a rewind or a load writes nothing
     active.forEach(function (a) {
       liveIds[a.id] = true;
       /* A RECLASSIFICATION RE-ANNUNCIATES (layman pass 7, 2026-09-26, S-6). An alarm reclassified
@@ -3385,16 +3382,15 @@
        * Low back as a critical tile stamped T+00:00:00 -- the moment the cold plant booted -- and
        * the second heatup's as the cooldown hour it went quiet. A change of priority is the moment
        * the operator is told of it, so it re-stamps. */
-      if (alarmSeen[a.id] == null || alarmSeen[a.id] > now + 1e-9 || alarmPrio[a.id] !== a.priority) { if (alarmSeen[a.id] != null && alarmSeen[a.id] <= alarmNow) alarmKeep(a.id, now); alarmSeen[a.id] = alarmWas(a.id, a.priority, now); }
-      alarmPrio[a.id] = a.priority;
+      var was = times[a.id]; if (!was || was.a > now + 1e-9 || was.p !== a.priority) times[a.id] = { a: now, p: a.priority };
     });
-    Object.keys(alarmSeen).forEach(function (id) { if (!liveIds[id]) { alarmKeep(id, now); delete alarmSeen[id]; delete alarmPrio[id]; } }); alarmNow = now;
+    Object.keys(times).forEach(function (id) { if (!liveIds[id]) delete times[id]; });
     // Severity keeps the triage order; WITHIN a severity, newest first — the
     // stamps carry the exact sequence either way.
     var prio = { critical: 0, warning: 1, caution: 2, status: 3 };
     active.sort(function (a, b) {
       var d = prio[a.priority] - prio[b.priority];
-      return d !== 0 ? d : (alarmSeen[b.id] || 0) - (alarmSeen[a.id] || 0);
+      return d !== 0 ? d : times[b.id].a - times[a.id].a;
     });
     var title = $('alarmTitle');
     txt(title, 'Alarms (' + active.length + ')');
@@ -3412,7 +3408,7 @@
     var predA = cklPredictedAlarms(s);   /* #818: the "Expected" tags, keyed so they come and go */
     var key = active.length ? (clockZero + '\u0002' + tripCause + '\u0002' + JSON.stringify(predA) + '\u0002' + active.map(function (a) {
       return a.id + '\u0001' + a.state + '\u0001' + a.priority + '\u0001' +
-        (a.base_priority || '') + '\u0001' + (alarmSeen[a.id] || 0);
+        (a.base_priority || '') + '\u0001' + times[a.id].a;
     }).join('\u0002')) : '';
     if (key === lastAlarmKey) { if (alarmShrink) settleAlarmCols(stack.parentNode, Infinity, false); return; }
     lastAlarmKey = key;
@@ -3432,7 +3428,7 @@
       }
       if (a.id === 'msiv_closed' && msivC) label += ' — ' + msivC.tile;
       // Time and name only (#939); everything else the tile used to print is in the Scanner hint.
-      var stamp = alarmSeen[a.id] != null ? alarmClock(alarmSeen[a.id]) : '';
+      var stamp = alarmClock(times[a.id].a);
       // Mode/lineup-reclassified tile (#240): the control layer dropped this
       // alarm's urgency because the condition is the planned state of the plant.
       // NUREG-0700 §4.3.6-3 warns that personnel can misread an alarm when they
@@ -4299,11 +4295,12 @@
     if ((srEl ? srEl.getAttribute('data-sl-key') : '') !== srKey && !srHeld) {
       if (srEl) srEl.remove();
       if (srKey) {
+        var srNo = TEL.rowNo(list)[curN];   // the number the usage page has, none for a side step
         var srRow = flat[curN] || [], srTxt = String((srRow[1] || '') + ' ' + (srRow[2] || '')).replace(/\s+/g, ' ').trim().split(' ');
         var srWords = srTxt.slice(0, 8).join(' ') + (srTxt.length > 8 ? '…' : '');
         var endP = cur.querySelector('.start-list > .sl-end');
         var srHtml = '<div class="sl-rate" data-sl-key="' + mesc(srKey) + '">' +
-          stepFbHtml(slId + '.' + (curN + 1), 'scenario_step', list.title + ' — step ' + (curN + 1) + ': ' + srWords) + '</div>';
+          stepFbHtml(slId + '.' + (srNo == null ? 'side' : srNo + 1), 'scenario_step', list.title + ' — ' + (srNo == null ? 'side step' : 'step ' + (srNo + 1)) + ': ' + srWords) + '</div>';
         if (endP) endP.insertAdjacentHTML('afterend', srHtml); else cur.querySelector('.start-list').insertAdjacentHTML('beforeend', srHtml);
       }
       if (!!srEl !== !!srKey) fitStartList(cur.querySelector('.start-list'), true);   // one line in or out: refit once
@@ -5669,10 +5666,12 @@
   /* THE MOST THE WALKTHROUGH MAY RAISE THE CLOCK TO, IN ONE PLACE (critic, 2026-12-27). A speed the player presses, "Stay at 1×", an alarm or a failure that takes the clock down (`stop`), and Play after a pause each set it;
    * every automatic raise asks `cklMost`. It holds for the part of the step it was set on (`cklAutoKeyStr` without the wanted speed), so a rule that comes and goes, a held rod button or a typed number cannot pass it. Gone
    * with a Rewind and with Auto warp switched on again; a saved game carries it. MEASURED before it, Startup Part 3 step 4: an alarm at 60×, then a rule: 1× -> 10× -> 60×; 5×, an alarm, WITHDRAW held: 1× -> 10×; 5×, save, load: 60× */
-  /* After a reactor trip only the player's own speed counts, as before: an accident walkthrough runs on through its trip and the alarms after it, and the card offers no button back there (`cklOffer`) */
+  /* After a reactor trip only the player's own speed counts, as before: an accident walkthrough runs on through its trip and the alarms after it, and the card offers no button back there (`cklOffer`).
+   * Not after a trip the walkthrough expects: it goes on after one (`trip_ok`: Cooldown), or its step lists the player's own SCRAM (Shutdown Part 2). MEASURED 2026-12-27, Cooldown 11 with SCRAM standing: an alarm took 60× to 1×, no button, and the next rule raised it to 10× and 60× */
+  function cklTripped(s, ck) { return !!(s.rps_state && s.rps_state.scrammed) && !(ck && (ck.trip_ok || (ck.alarms_ok || []).indexOf('reactor_trip') >= 0)); }
   var cklCap = null;    // { v, stop, at }: 0 is no limit
   function cklCapAt(a) { return cklAutoKeyStr(a, {}, ''); }
-  function cklMost(s, a) { return a && cklCap && cklCap.at === cklCapAt(a) ? Math.min(cklCap.v || Infinity, (!(s.rps_state && s.rps_state.scrammed) && cklCap.stop) || Infinity) : Infinity; }
+  function cklMost(s, a) { return a && cklCap && cklCap.at === cklCapAt(a) ? Math.min(cklCap.v || Infinity, (!cklTripped(s, a.ck) && cklCap.stop) || Infinity) : Infinity; }
   function cklCapSet(a, v, stop) { cklCap = a && (v || stop) ? { v: v || 0, stop: stop || 0, at: cklCapAt(a) } : null; }
   /* an event of the plant took the clock down: not a half-second rate, not the walkthrough's own drop or its watch, which are put back */
   function cklStopped(sn) { return !!sn && (/^(failure|alarm|trip_limit)$/.test(sn.reason) || (sn.reason === 'transient' && !isRateSnap(sn))); }
@@ -5694,7 +5693,7 @@
   function cklOffer(s) {
     var a = cklActiveStep(s), st = a && a.st, ck = a && a.ck, cur = (s && s.metadata && s.metadata.time_acceleration) || 1;
     if (!a || !RD.CklShort.is(st) || ck.acc_met || ck.awaiting_ack || warpAsk || warpStay || !service.running || cklRodsMoving(s)) return 0;
-    if ((s.true_state && s.true_state.speed_hold) || (s.rps_state && s.rps_state.scrammed) || (ck.watch_notice && ck.watch_notice.state === 'broken')) return 0;
+    if ((s.true_state && s.true_state.speed_hold) || cklTripped(s, ck) || (ck.watch_notice && ck.watch_notice.state === 'broken')) return 0;
     var to = cklStepSpeed(s, a);
     if (cklHand && cklHand.step === cklNoteStepKey(s) && cklHand.v === cur) return 0;
     if (cklAuto.top > 1 && cklAuto.topStep === cklNoteStepKey(s)) to = Math.min(to, cklAuto.top);
@@ -12084,14 +12083,18 @@
        * (simulation_service _checkStartRows). A RUN is one press: a rewind to before the press clears
        * `armed_at`, and pressing again is a second run with its own guided_start. A row counts the first
        * time it checks in a run; a `live` row that un-checks and re-checks is not a second row. Rows
-       * already checked when a run is first seen (a restored save) are taken as read, not as progress. */
+       * already checked when a run is first seen (a restored save) are taken as read, not as progress.
+       * A SIDE STEP (`quiet`: hidden unless it is needed) IS NOT SENT AND NOT COUNTED, and the number of a row is its place among the others (`rowNo`). So a side step put into a list moves no row's number:
+       * "Primary pressure is back" of the steam break outside is 8 of 0 to 8 in 1.11 and after the heater row came in (2026-12-27; it had become 9, and the hidden row 8). */
+      /* each row's number as it is sent: its place in the list without the side steps, null for a side step */
+      rowNo: function (list) { var k = 0, o = []; list.parts.forEach(function (p) { p.rows.forEach(function (r) { o.push(r[3] && r[3].quiet ? null : k++); }); }); return o; },
       guided: function (s) {
         var ss = s.metadata && s.metadata.start_script;
         var def = ss && (RD.FREE_PLAY_STARTS || {})[ss.id];
         if (!def || !def.list || ss.armed_at == null) { gd = null; return; }
         var total = 0;
-        def.list.parts.forEach(function (p) { total += p.rows.length; });
-        var done = ss.done || [], i;
+        var no = this.rowNo(def.list); no.forEach(function (k) { if (k != null) total++; });
+        var done = (ss.done || []).filter(function (k) { return no[k] != null; }), i;
         if (!gd || gd.id !== ss.id || gd.armedAt !== ss.armed_at) {
           gd = { id: ss.id, armedAt: ss.armed_at, seen: {}, n: 0, complete: false };
           for (i = 0; i < done.length; i++) if (!gd.seen[done[i]]) { gd.seen[done[i]] = true; gd.n++; }
@@ -12101,7 +12104,7 @@
         for (i = 0; i < done.length; i++) {
           if (gd.seen[done[i]]) continue;
           gd.seen[done[i]] = true; gd.n++;
-          ev('guided_row', { id: gd.id, step: done[i], sim_seconds: t });
+          ev('guided_row', { id: gd.id, step: no[done[i]], sim_seconds: t });
         }
         if (!gd.complete && total > 0 && gd.n >= total) {
           gd.complete = true;
@@ -15050,7 +15053,7 @@
     catch (err) { res = { type: 'error', message: String(err && err.message || err) }; }
     if (res && res.type === 'error') return res.message || 'not a valid save';
     if (RD.PwrBoardDriver && RD.PwrBoardDriver.loopFillReset) RD.PwrBoardDriver.loopFillReset();   // another history: the pipes show it at once, not eased
-    alarmPast = {}; cklCueClock(null);   // ...and its cues have not come yet, whatever its clock says
+    cklCueClock(null);   // ...and its cues have not come yet, whatever its clock says
     bootUntouched = false;
     /* WHAT IS RUNNING NOW IS WHAT THE SAVE SAYS (#816 review): an opener/scenario/follow from
      * BEFORE the load used to survive it in ui.*, leaving autosave off for the session and the

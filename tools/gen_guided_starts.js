@@ -33,7 +33,7 @@ const ids = Object.keys(starts).filter(id => starts[id].list).sort();
 let out = 'export const GUIDED_STARTS = {\n';
 ids.forEach(id => {
   const L = starts[id].list, rows = [];
-  L.parts.forEach(p => p.rows.forEach(r => rows.push(say(r[1]))));
+  L.parts.forEach(p => p.rows.forEach(r => { if (!(r[3] && r[3].quiet)) rows.push(say(r[1])); }));   // a side step is not sent (`rowNo`)
   out += '  ' + id + ': { title: ' + JSON.stringify(L.title) + ', rows: [\n';
   rows.forEach(t => { out += '    ' + JSON.stringify(t) + ',\n'; });
   out += '  ] },\n';

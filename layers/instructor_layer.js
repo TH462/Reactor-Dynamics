@@ -2379,7 +2379,7 @@
    * threw "no channel rcp_running"). true_state carries no such field. The RCP FLOW number beside
    * the lamp reads natural circulation, 3.9 % with the pumps stopped, so it cannot say OFF.
    * Boolean on the wire, normalised to 1/0. */
-  var STATUS_PARAMS = { rcp_running: 1, afw_pump_running: 1 };   /* afw: the AUX FEED card's RUNNING word (#808) */
+  var STATUS_PARAMS = { rcp_running: 1, afw_pump_running: 1, mfw_isolated: 1 };   /* afw: the AUX FEED card's RUNNING word (#808); mfw_isolated: RESTORE under Main feed is amber */
   function statusParam(snapshot, p) {
     var v = snapshot && snapshot.instruments ? snapshot.instruments[p] : undefined;
     if (typeof v === 'boolean') return v ? 1 : 0;
@@ -2542,11 +2542,13 @@
 
   /* A `more_if` LINE STAYS once the board has read what it waits for, to the end of the step: SOURCE RANGE swings by several hundred counts, so near its
    * number the line of startup 8 went on and off about 30 times in 13 seconds. Kept in `checklist.moreOn` { idx, on }: a new step starts it empty, a save
-   * carries it, and a Rewind restores the checkpoint's own. Written on the tick, never when a snapshot is only read. */
+   * carries it, and a Rewind restores the checkpoint's own. Written on the tick, never when a snapshot is only read.
+   * `once`: not again when the step before has just shown the same words (null in `on`). */
   InstructorLayer.prototype._moreTick = function () {
     var c = this.checklist, now = this._shortReads('more_if', null); if (!c || !now) return;
-    var was = c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on : [];
-    c.moreOn = { idx: c.idx, on: now.map(function (m, i) { return m || !!was[i]; }) };
+    var M = c.moreOn, S = c.proc.steps, said = M && M.idx === c.idx - 1 ? (S[M.idx].more_if || []).filter(function (o, k) { return M.on[k]; }).map(function (o) { return o.say; }) : [];
+    var was = M && M.idx === c.idx ? M.on : S[c.idx].more_if.map(function (o) { return o.once && said.indexOf(o.say) >= 0 ? null : false; });
+    c.moreOn = { idx: c.idx, on: now.map(function (m, i) { return was[i] === null ? null : m || !!was[i]; }) };
   };
   /* AN ACTION THAT IS DONE ONCE AND FOR ALL (`until.latch`, 2026-12-24): startup 10 "Hold WITHDRAW until STARTUP RATE reads +0.5, then let go" -- the rate falls back to
    * about +0.45 once the rods stop (MEASURED), and read bare the closed phone line asked for the hold again. It counts only while the action's own row is the one
@@ -3667,7 +3669,7 @@
     if (!rules) return;
     var R = c.rules || (c.rules = { state: null, refused: {}, dropped: {}, msg: null, fixed: null });
     if (R.state && simTime >= R.state.t && simTime - R.state.t < RULE_EVERY_S - 1e-6) return;
-    var out = RD.InstructorRules.step(rules, R.state, snapshot, { leg: c.procedure_id, step: c.idx + 1, t: simTime, refused: R.refused,
+    var out = RD.InstructorRules.step(rules, R.state, snapshot, { leg: c.procedure_id, step: c.idx + 1, t: simTime, refused: R.refused, wait: !!this._doWait(),
       rows: (c.accsState || []).map(function (a) { return !!(a && a.met); }) });
     var was = R.msg, m = out.message, q = was && out.state.rules[was.id];
     R.state = out.state;
@@ -3681,7 +3683,7 @@
     } else {
       R.msg = null;
       /* "back in order" only when the condition itself cleared: not after a trip, a Dismiss, or a step the rule does not listen in */
-      if (was && q && !q.on && !q.quiet && was.idx === c.idx) R.fixed = { id: was.id, t: simTime, after_trip: was.after_trip };
+      if (was && q && !q.on && !q.quiet && !q.hush && was.idx === c.idx) R.fixed = { id: was.id, t: simTime, after_trip: was.after_trip };
       if (R.fixed && (simTime < R.fixed.t || simTime - R.fixed.t >= WATCH_FIXED_SHOW_S)) R.fixed = null;
     }
   };
@@ -4622,7 +4624,7 @@
          * see `_stepChecklist`. `ui/app.js` draws the panel banner off this and joins it to
          * the card's render key; the instructor's comment is the other half. It changes NO
          * grading: `acc_met`, the per-row verdicts and the step index are untouched. */
-        trip_notice: this._tripNotice(),
+        trip_notice: this._tripNotice(), trip_ok: tripOk(this.checklist),
         trip_rewind: this._tripNotice() ? this._tripRewind() : null,   // { step, presses }: the nearest start of a step that was not tripped
         trip_why: this._tripNotice() ? this.checklist.tripWhy || null : null,   // { learning, industry }: what tripped it
         /* #968 — the cooling-water line in both registers, or null: the player's own change if the step waits on it, else

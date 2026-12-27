@@ -176,7 +176,7 @@ export const OPENER_BEATS = {
  * scenarios some can see how far people get in them?"). A guided start (scenarios/start_*.js,
  * RD.FREE_PLAY_STARTS) files `guided_start` when the start button is pressed, `guided_row` the
  * first time each row of its list checks in that run (key `id:NN`, NN the row's number down the
- * whole list), and `guided_complete` once every row has checked. OPENED is the session_start
+ * whole list; a side step, hidden unless it is needed, has none and is not sent), and `guided_complete` once every row has checked. OPENED is the session_start
  * that loaded it (key = initial_state = the start id). All four counts come off blob5, the key,
  * so the funnel survives the daily rollup (index.js KEY_OF).
  *
@@ -232,7 +232,6 @@ export const GUIDED_STARTS = {
     "If LETDOWN reads ISOLATED, press OPEN once PRESSURIZER LEVEL is above 20 %.",
     "SG PRESS rises, and ATMOS DUMP (atmospheric dump) opens by itself.",
     "Auxiliary feed holds STEAM GENERATOR LEVEL near 35 %.",
-    "If AUTO under HEATER lights, press it.",
     "PRIMARY PRESSURE is back at 2,200 psi, and the plant is stable.",
   ] },
   three_mile_island: { title: "Three Mile Island", rows: [
@@ -251,12 +250,10 @@ export const GUIDED_STARTS = {
     "PRESSURIZER LEVEL full, over 1300 psi: press STOP again.",
     "SUBCOOLING MARGIN falls to 0: press START again.",
     "Open the block valve again.",
-    "SUBCOOLING MARGIN over 50 °F, block valve open: press ON beside the reactor coolant pump.",
     "Hydrogen alarm or pump on: close the block valve again.",
     "Press AUTO under HEATER.",
     "SUBCOOLING MARGIN over 50 °F, level over 5 %: press STOP.",
     "Press ON beside the reactor coolant pump.",
-    "Letdown shut, PRESSURIZER LEVEL over 25 %: press OPEN on the LETDOWN card.",
   ] },
 };
 
