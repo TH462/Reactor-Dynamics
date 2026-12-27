@@ -207,8 +207,9 @@
   var WHO = {}; Object.keys(PARTS).forEach(function (k) { PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var l = r[0].split('|')[0] || (r[2] === 'side' ? (NAME[(r[1][0] || '').replace(/~/g, '')] || '').split('|')[0] : ''); r[1].forEach(function (i) { WHO[i] = { m: m[0], l: r[2] === 'side' || r[2] === 'box' || i === 'imrpq29jo7t' ? l : '' }; }); }); }); });
   if (PIN) { PARTS.reactor.parts.splice(0, 1); PARTS.turbine.parts.splice(0, 1); }   // rods and load stand whole in the block under SCRAM
   /* the phone's tables as they are; the desktop's tabs hold the same machines in rows of their own, and one tab more (chosen in prepare) */
-  var MINE = { phone: { P: PARTS, T: TABS } }; if (PP) { MINE.desk = { P: JSON.parse(JSON.stringify(PARTS)), T: Object.assign({}, TABS) }; PP.parts(MINE.desk.P); PP.words(MINE.desk.T); }
-  function tables() { var m = PH() ? MINE.phone : MINE.desk; PARTS = m.P; TABS = m.T; }
+  var MINE = { phone: { P: PARTS, T: TABS } }; if (PP) { MINE.desk = { P: JSON.parse(JSON.stringify(PARTS)), T: Object.assign({}, TABS) }; PP.parts(MINE.desk.P); if (RD.BoardCol) MINE.desk = { P: RD.BoardCol.parts(), T: RD.BoardCol.TABS }; }
+  var LETTERS = null, C1 = RD.BoardCol;
+  function tables() { var m = PH() ? MINE.phone : MINE.desk; PARTS = m.P; TABS = m.T; LETTERS = LETTERS || LETTER; LETTER = PH() || !C1 ? LETTERS : C1.LETTER; }
   /* which tab, and which machine in it, an alarm belongs to: where the controls that help are (ids as in ui/phone_view.js PLACE). The pressurizer level is made with charging and
    * letdown. In a blackout the auxiliary feed is the first control that still does something: its steam-driven pump needs no power. */
   var PLACE = { rcp_trip: 'primary', rcp_cavitation: 'primary', pzr_heaters_shed: 'primary', pzr_level_low: 'inventory/Charging', pzr_level_cutoff: 'inventory/Charging', pzr_level_lolo: 'inventory/Charging', pzr_level_high: 'inventory/Charging', pzr_level_dev_low: 'inventory/Charging', pzr_level_dev_high: 'inventory/Charging',
@@ -314,7 +315,7 @@
   /* the tab a reading belongs to: where its tile stands, or, for one that stands on the diagram alone, its system */
   /* the keys of this board in the guide's list of keys, and gone with it */
   function listKeys() { var p = document.querySelector('.help-keys'), o = document.getElementById('ccKeys'); if (o) o.remove(); if (on && p && !PH()) { o = p.appendChild(mk('span', '', ' · ' + Object.keys(LETTER).map(function (q) { return q.toUpperCase() + ' — ' + TABS[LETTER[q]]; }).join(' · ') + ' controls; the same letter again — back to the tab before')); o.id = 'ccKeys'; } }
-  function homeAt(id) { return homeOf[id] || (TAGS[id] || [])[2] || pp() && PP.home(el, id); }
+  function homeAt(id) { if (pp()) return C1.home(id, page) || (el.rows && el.rows[id] ? '' : (TAGS[id] || [])[2]); return homeOf[id] || (TAGS[id] || [])[2] || pp() && PP.home(el, id); }
   function cell(i, id) {
     if (/^[=~]/.test(i)) return copy(i.replace('~', ''));
     if (id === 'emergency') { var t = el.tiles[i]; if (!t) return null; var q = document.createComment(i); el.lend.push({ t: t, there: q, home: t.parentNode.insertBefore(document.createComment(i), t) }); return q; } t = tile(i); if (!t) return null; el.tiles[i] = t; homeOf[i] = id; t.classList.add('cc-tile');
@@ -339,17 +340,19 @@
       var more = small ? 0 : 15;   /* the first one also carries its trip limit */ t.style.left = (GW0 + i * GW + (i ? more - (i - 1) * more / 5 : 0)) + 'px'; t.style.width = (GW - 5 + (i ? -more / 5 : more)) + 'px'; t.style.height = GH + 'px'; t.style.top = TOP + 'px';
     });
     backs();
+    if (pp()) boxed(doc); else {
     wide = !!pp(); if (PIN) { el.pin = mk('div', 'cc-pin'); if (pp()) rows(PP.pinned, el.pin, 'top'); else rows(PINNED, el.pin, 'top'); } stage.classList.toggle('pp', !!pp()); el.going = [];
     Object.keys(PARTS).forEach(function (k) {
       var body = mk('div', 'cc-body cc-b-' + k); el.bodies[k] = body;
       machines(k).forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, k); body.appendChild(sec); });
     });
     var eb = el.bodies.emergency = mk('div', 'cc-body cc-b-emergency'); machines('emergency').forEach(function (q) { var m = q.m, sec = mk('section', 'cc-sec' + (q.c ? ' cc-col2' : '')); sec.setAttribute('data-sec', m[0]); rows(m[2], sec, 'emergency'); eb.appendChild(sec); });
-    homeOf[SCRAM] = 'top'; homeOf.ims3l6k3mb0 = 'emergency';   /* the classic board's ECCS card, which the accident lists still name: its keys stand there */
+    }
+    stage.classList.toggle('pp', !!pp()); el.going = []; homeOf[SCRAM] = 'top'; homeOf.ims3l6k3mb0 = 'emergency';   /* the classic board's ECCS card, which the accident lists still name: its keys stand there */
     var ids = {}, d = drv(); d.pressableIds().concat(d.actionableIds()).forEach(function (i) { ids[i] = 1; });
     doc.items.forEach(function (i) { if (/button|number|scram/.test(i.kind)) ids[i.id] = 1; });
     var left = Object.keys(ids).filter(function (i) { return !homeOf[i] && tile(i) && by[i] && by[i].kind !== 'component' && getComputedStyle(tile(i)).display !== 'none'; }); el.left = left;
-    if (left.length) rows([['Other controls', left, 'keys']], el.bodies.reactor, 'reactor');
+    if (left.length && !pp()) rows([['Other controls', left, 'keys']], el.bodies.reactor, 'reactor');
     [].forEach.call(stage.querySelectorAll(':scope > .bd-tile'), function (t) { if (!keep[t.getAttribute('data-item')]) t.classList.add('cc-gone'); });
     wide = false;
     /* the readings at their places */
@@ -363,8 +366,9 @@
     });
     if (pp()) el.rows = PP.extra({ stage: stage, copy: copy, mk: mk, nm: nm, tags: el.tags, TAGS: TAGS, show: show, small: small, x: GW0, y: TOP + GH + (small ? 5 : 14), tick: function () { tags(); } });
     /* the panel. SCRAM is always there, whatever is open, and so is the reason for a trip */
-    var pn = el.panel = mk('div', 'cc-panel'), top = pn.appendChild(mk('div', 'cc-top')), sc = tile(SCRAM); sc.classList.remove('cc-gone'); sc.classList.add('cc-tile'); top.appendChild(sc);
+    var pn = el.panel = mk('div', 'cc-panel'), top = pn.appendChild(mk('div', 'cc-top')), sc = tile(SCRAM); sc.classList.remove('cc-gone'); sc.classList.add('cc-tile'); if (!pp()) top.appendChild(sc);
     var tr = top.appendChild(mk('div', 'cc-trip')); el.trip = tr.appendChild(mk('b', 'cc-title')); el.why = tr.appendChild(mk('span', 'cc-lab')); tr.setAttribute('role', 'status');
+    if (pp()) { top.remove(); el.pin = mk('div', 'cc-pin'); C1.TOP.forEach(function (n) { el.pin.appendChild(C1.boxes()[n]); }); }
     if (PIN) pn.appendChild(el.pin);
     var tb = pn.appendChild(mk('div', 'cc-tabs')); tb.setAttribute('role', 'tablist'); tb.setAttribute('aria-label', 'Controls');
     Object.keys(TABS).forEach(function (t) { var b = el.tabs[t] = tb.appendChild(mk('button', 'cc-tab ' + loop(t), TABS[t])); b.type = 'button'; b.setAttribute('role', 'tab'); b.id = 'cc-tab-' + t; b.setAttribute('aria-controls', 'ccPage'); b.setAttribute('data-tab', t); var q = Object.keys(LETTER).filter(function (l) { return LETTER[l] === t; })[0].toUpperCase(); b.title = TABS[t] + ' controls (key ' + q + '; ' + q + ' again: back to the tab before)'; b.setAttribute('aria-keyshortcuts', q); opener(b, t); if (Object.keys(el.tabs).length === (pp() ? 3 : ROW1)) tb.appendChild(mk('i', 'cc-brk')); });
@@ -374,7 +378,7 @@
     need();
     if (PANEL) at(pn, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
     /* closed bodies stay in the page: the board keeps painting their tiles */
-    el.store = mk('div', 'cc-store'); Object.keys(el.bodies).forEach(function (k) { el.store.appendChild(el.bodies[k]); }); (el.col || stage).appendChild(el.store); (el.col || stage).appendChild(pn);
+    el.store = mk('div', 'cc-store'); Object.keys(el.bodies).forEach(function (k) { el.store.appendChild(el.bodies[k]); }); if (pp()) Object.keys(C1.boxes()).forEach(function (n) { if (C1.TOP.indexOf(n) < 0) el.store.appendChild(C1.boxes()[n]); }); (el.col || stage).appendChild(el.store); (el.col || stage).appendChild(pn);
     el.marks = sv('svg', { 'class': 'cc-marks', width: 2400, height: 1600 }, stage);
     el.glow = sv('svg', { 'class': 'cc-glow', width: 2400, height: 1600, 'aria-hidden': 'true' }); stage.insertBefore(el.glow, el.backs.nextSibling); el.bits = sv('svg', { 'class': 'cc-bits', width: 2400, height: 1600, 'aria-hidden': 'true' }, stage);
     ctx.popHost = el.slot;   // the trip-block list opens in the panel
@@ -389,11 +393,15 @@
     var from = null, inPanel = function (q) { return !!(q && q.closest && q.closest('.cc-panel')); }; stage.addEventListener('pointerdown', function (e) { from = inPanel(e.target); }, true);
     ['pointerdown', 'mousedown', 'touchstart'].forEach(function (v) { stage.addEventListener(v, mine, true); });
     [].forEach.call(stage.querySelectorAll('.bd-tile[data-item] [tabindex="0"], .bd-tile[tabindex="0"]'), function (x) { var t = x.closest('.bd-tile'); if (!t.classList.contains('cc-tile') && !t.classList.contains('cc-gone')) x.tabIndex = -1; });
-    stage.addEventListener('click', function (e) { var was = from; from = null; if (e.detail && was != null && was !== inPanel(document.elementFromPoint(e.clientX, e.clientY))) { e.stopPropagation(); return; } var h = mine(e); if (h) { var k = open === 'emergency' && has(h.m) ? open : h.k; if (open === k && mark === h.m && !pp()) show(null); else show(k, h.m); } else if (open && !pp() && !e.target.closest('button, input, .cc-panel, .bd-pop, .bd-tile')) show(null); }, true);
+    stage.addEventListener('click', function (e) { var was = from; from = null; if (e.detail && was != null && was !== inPanel(document.elementFromPoint(e.clientX, e.clientY))) { e.stopPropagation(); return; } var h = mine(e); if (h) { var k = !pp() && open === 'emergency' && has(h.m) ? open : h.k; if (open === k && !pp() && mark === h.m) show(null); else show(k, h.m); } else if (open && !pp() && !e.target.closest('button, input, .cc-panel, .bd-pop, .bd-tile')) show(null); }, true);
     var mo = new MutationObserver(function (L) { if (!queued && L.some(function (m) { return /glow|hl-|bd-key/.test((m.oldValue || '') + m.target.getAttribute('class')); })) { queued = true; requestAnimationFrame(function () { queued = false; guide(); }); } }); both.forEach(function (g) { mo.observe(g, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true }); });
     /* today's board writes this box's unit in its caption, which the panel does not show: a pressure, or by hand the valve's opening */
     el.advU = mk('span', 'bd-num-unit'); var fr = tile('bdAdvSp').querySelector('.bd-num-frame'); fr.insertBefore(el.advU, fr.querySelector('.bd-num-steps'));
-    split(); leads(); var k0 = keep0; keep0 = null; if (PH()) PH().mounted({ el: el, homes: homeOf, acts: acts, ctrlOf: ctrlOf, show: show, guide: guide, src: src, tabs: TABS, word: nm, ctx: ctx }); show(k0);
+    split(); leads(); var k0 = keep0; keep0 = null; if (PH()) PH().mounted({ el: el, homes: homeOf, acts: acts, ctrlOf: ctrlOf, show: show, guide: guide, src: src, tabs: TABS, word: nm, ctx: ctx }); if (pp()) PP.size(); show(k0);
+  }
+  /* the desktop's column: the old board's boxes, ui/board_col.js */
+  function boxed(doc) {
+    C1.build({ host: el.col, items: doc.items, tile: tile, copy: copy, dev: PP.dev({ tile: tile, copy: copy }) }); Object.keys(C1.boxes()).forEach(function (n) { [].forEach.call(C1.boxes()[n].querySelectorAll('.cc-tile[data-item]'), function (t) { var i = t.getAttribute('data-item'); el.tiles[i] = t; homeOf[i] = n; }); });
   }
   /* the reactor's drawing in two layers by who controls them, each able to step back alone. The drawing keeps its parts and their order: runs of neighbours get a common parent */
   function split() {
@@ -540,11 +548,11 @@
   /* the other way: a machine under the pointer shows its controls when their tab is there (the tab is lit by near()) */
   function hint(h) {
     if (!el) return;   // the pointer leaves a board that is gone (the phone's came)
-    var key = h ? h.k + h.m + h.i : ''; if (el.hint === key) return; el.hint = key; [].forEach.call(all('.cc-hint'), function (x) { x.classList.remove('cc-hint'); }); if (!h || !(shown(h.k) || (shown('emergency') && has(h.m)))) return;
+    var key = h ? h.k + h.m + h.i : ''; if (el.hint === key) return; el.hint = key; [].forEach.call(all('.cc-hint'), function (x) { x.classList.remove('cc-hint'); }); if (!h || !pp() && !(shown(h.k) || (shown('emergency') && has(h.m)))) return;
     var c = h.i ? [].filter.call(all('.cc-panel .cc-tile[data-item]'), function (q) { return (ACT[q.getAttribute('data-item')] || []).indexOf(h.i) >= 0; }) : [];
     if (!c.length && h.m) c = [].filter.call(all('.cc-slot .cc-sec'), function (x) { var n = x.getAttribute('data-sec'); return n === h.m || (WITH[h.m] || []).indexOf(n) >= 0; }); c.forEach(function (x) { x.classList.add('cc-hint'); });
   }
-  function near(k) { if (!el || el.near === k) return; el.near = k; Object.keys(TABS).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); if (pp()) PP.mark(); dim(); }
+  function near(k) { if (!el || el.near === k) return; el.near = k; Object.keys(TABS).concat(pp() ? ['reactor', 'primary', 'secondary'] : []).forEach(function (i) { parts(i).forEach(function (x) { x.classList.toggle('cc-near', i === k); }); }); el.stage.classList.toggle('cc-point', !!k); if (pp()) PP.mark(); dim(); }
   function idIn(x) { if (x.getAttribute('data-tag')) return x.getAttribute('data-tag'); var c = [].filter.call(x.querySelectorAll('[data-rd], .cc-tile'), function (q) { return q.getClientRects().length && TAGS[q.getAttribute('data-rd') || q.getAttribute('data-item')]; })[0]; return c && (c.getAttribute('data-rd') || c.getAttribute('data-item')); }
   function link(id) {
     if (!el || el.link === id) return; el.link = id;
@@ -562,17 +570,17 @@
     el.stage.appendChild(g);
   }
   /* With nothing chosen the panel stands on the Reactor tab; on the desktop a tab is always open */
-  function show(k, m) { if (pp() && !k) k = 'reactor'; if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || 'reactor'; mark = m || null; fill(); if (pp()) PP.more(el); }
+  function show(k, m) { var box = null; if (pp()) { if (!k) k = open || C1.first(); var w = C1.where(k, m, open || C1.first()); if (!w) return; k = w.tab; box = w.box; } if (open && k && k !== open) before = open; else if (!k && open) last = open; else if (k && last && last !== k) before = last; open = k || null; if (PH()) PH().fit(open); page = k || (pp() ? C1.first() : 'reactor'); mark = box || m || null; fill(); if (pp()) PP.more(el); }
   function fill() {
     if (RD.PwrBoard && RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld();
     Object.keys(el.bodies).forEach(function (i) { if (el.bodies[i].parentNode !== el.store) el.store.appendChild(el.bodies[i]); }); [].forEach.call(all('.bd-pop'), function (p) { p.remove(); });
     el.panel.className = 'cc-panel ' + loop(page) + (open ? ' on' : '') + (PH() ? ' bp' : ''); link(null); acts([]); hint(null);
     [].forEach.call(all('.cc-sec, .cc-pin [data-sec]'), function (x) { x.classList.toggle('cc-mark', !!mark && (x.getAttribute('data-sec') === mark || (WITH[mark] || []).indexOf(x.getAttribute('data-sec')) >= 0)); });
     Object.keys(TABS).forEach(function (i) { var sel = i === page; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); el.tabs[i].tabIndex = sel ? 0 : -1; if (sel) el.slot.setAttribute('aria-labelledby', el.tabs[i].id); });
-    if (mark) [].concat([].slice.call(el.bodies[page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
-    el.slot.appendChild(el.bodies[page]); lend(shown('emergency'));
+    if (mark && !pp()) [].concat([].slice.call(el.bodies[page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
+    if (pp()) { C1.fill(el, page, mark); lend(false); } else { el.slot.appendChild(el.bodies[page]); lend(shown('emergency')); }
     /* A TAB OPENS AT ITS TOP (play-test 2026-12-26: Primary opened at Relief, where Reactor had been left, its heaters and spray out of sight). What a walkthrough asks for is then brought into sight: seek(), on the phone its bring() */
-    el.slot.scrollTop = 0; el.sought = ''; if (PH()) PH().opened(); else if (mark) into(el.bodies[page].querySelector('.cc-mark'));
+    el.slot.scrollTop = 0; el.sought = ''; if (PH()) PH().opened(); else if (mark && pp()) into(C1.boxes()[mark]); else if (mark) into(el.bodies[page].querySelector('.cc-mark'));
     var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
   }
   /* A walkthrough lights a control that may be on a page that is shut: then its tab is lit, and once it is
@@ -591,7 +599,7 @@
   /* A LOW WINDOW: a long tab scrolls, so a machine clicked on the diagram and the control a walkthrough step asks for are scrolled into sight. Once for each control, never against the player's own scrolling */
   function into(e) { if (!e || !el.col) return; var b = el.slot.getBoundingClientRect(), r = e.getBoundingClientRect(); if (r.bottom > b.bottom - 4) el.slot.scrollTop += Math.min(r.top - b.top - 4, r.bottom - b.bottom + 10); else if (r.top < b.top) el.slot.scrollTop += r.top - b.top - 4; }
   function seek() {
-    var g = el.slot.querySelector('.ckl-step-glow:not(.ckl-step-done), .bd-key-press'), t = g && g.closest('[data-item]'), k = t ? page + t.getAttribute('data-item') : ''; if (k === el.sought) return; el.sought = k; if (t) into(t.closest('.cc-row') || t);
+    var g = el.slot.querySelector('.ckl-step-glow:not(.ckl-step-done), .bd-key-press'), t = g && g.closest('[data-item]'), k = t ? page + t.getAttribute('data-item') : ''; if (k === el.sought) return; el.sought = k; if (t) into(t.closest('.pp-box, .cc-row') || t);
   }
   function tags() {
     var G = el.guide || {}; if (pp()) { PP.readings(el, G, el.hot || {}, el.seen || {}, small); return; }
@@ -605,11 +613,11 @@
     var P = ctx.protection && ctx.protection(), rowsOf = {}, out = {}, hot = {}; ((P && P.alarms) || []).forEach(function (a) { rowsOf[a.id] = a; });
     (s.alarms || []).forEach(function (a) {
       var p = a.state !== 'clear' && PRIO[a.priority], w = rowsOf[a.id]; if (!p || NOTAB[a.id]) return;
-      var at0 = (off && HELPS[a.id] || PLACE[a.id] || '').split('/'), hs = at0[0] ? [at0[0]] : [];
-      if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { i = SAME[i] || i; hot[i] = 1; var h = GHOME[i] || homeAt(i); if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); }
+      var at0 = (off && HELPS[a.id] || PLACE[a.id] || '').split('/'); if (pp() && at0[0]) at0[0] = (C1.where(at0[0], at0[1], page) || { tab: 'emergency' }).tab; var hs = at0[0] ? [at0[0]] : [];
+      if (!hs.length && w) { var k = w.instrument, ids = deps[k] || drv().readoutDeps(k, s); if (ids.length) deps[k] = ids; ids.forEach(function (i) { i = SAME[i] || i; hot[i] = 1; var h = GHOME[i] || homeAt(i); if (pp() && h && !TABS[h]) h = h === 'top' ? page : (C1.where(h, null, page) || {}).tab; if (PARTS[h] && hs.indexOf(h) < 0) hs.push(h); }); hs = hs.slice(0, 1); }
       hs.forEach(function (h) { (out[h] = out[h] || []).push({ p: p, t: a.tile_label, m: at0[1], g: off && FIRST[a.id] || 0 }); });
     });
-    if (dry) (out.secondary = out.secondary || []).push({ p: 2, t: 'No feedwater reaches the steam generator', m: 'Auxiliary feed', g: 3 });
+    if (dry) (out[pp() ? 'emergency' : 'secondary'] = out[pp() ? 'emergency' : 'secondary'] || []).push({ p: 2, t: 'No feedwater reaches the steam generator', m: 'Auxiliary feed', g: 3 });
     Object.keys(out).forEach(function (h) { out[h].sort(function (a, b) { return b.p - a.p; }); });
     el.hot = hot; return out;
   }
@@ -630,7 +638,7 @@
   }
   function tick(s) {
     if (!on || !el || !s) return; slots(s); going(s);
-    building(s); words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
+    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();

@@ -80,3 +80,24 @@
 .cc.pp.pp-col .cc-pin { margin: 0; padding: 16px 14px 12px; border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
 .cc.pp.pp-col .cc-tabs { padding: 4px 8px 0; background: #131c26; border-color: var(--border) var(--border) #2c3b49; border-radius: var(--radius) var(--radius) 0 0; }
 .cc.pp.pp-col .cc-slot { padding: 12px 14px 8px; border-top: 0; border-radius: 0 0 var(--radius) var(--radius); }
+
+/* ONE COLUMN of the old board's boxes: ui/board_col.js. The tiles bring their own look; here only the column, the gap over the tabs, and the tabs */
+@media (max-width: 1200px) and (max-aspect-ratio: 13/10) { .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr) var(--ctl-w); } }
+.pwr-board-stage.pp-col { display: block; padding: 1px 4px; background: none; } .pp-col [hidden], .pp-col .cc-store, .pp-col .cc-gone { display: none !important; }
+.pp-col > .cc-panel { position: relative; display: flex; flex-direction: column; gap: 0; }
+.pp-col .cc-pin { flex: none; display: flex; flex-direction: column; gap: 3px; } .pp-box { position: relative; flex: 0 0 auto; width: 195px; } .pp-box.pp-half { width: 96px; }
+.pp-col .pp-text { position: absolute; color: #8ba4b6; font: 600 13px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: 0.06em; white-space: nowrap; }
+.pp-col .cc-tabs { flex: none; display: flex; flex-wrap: wrap; margin: 11px -4px 3px; background: #131c26; border-top: 1px solid #33475a; border-bottom: 1px solid #2c3b49; }
+.pp-col .cc-tab { flex: 0 0 50%; box-sizing: border-box; height: 25px; padding: 0; font: 600 13px/1 var(--font-ui, system-ui, sans-serif); color: #a3b5c2; background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; }
+.pp-col .cc-tab:hover { color: #fff; } .pp-col .cc-tab.cc-sel { color: #fff; background: #22313f; border-color: #dfe7ec; } .pp-col .cc-tab.cc-is-y { color: #ffd166; } .pp-col .cc-tab.cc-is-r { color: #ff8a72; } .pp-col .cc-tab.cc-want { box-shadow: inset 0 0 0 2px #4fe3ff; } .pp-col .cc-tab.cc-want2 { box-shadow: inset 0 0 0 1px #2b8fa3; }
+.pp-col .cc-slot { flex: 1 1 0; min-height: 0; overflow: hidden auto; scrollbar-width: none; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 3px; position: relative; } .pp-col .cc-slot:has(.bd-pop) > .pp-box:not([data-box="blocks"]) { display: none; } .pp-col .cc-slot .bd-pop { position: static !important; min-width: 0; max-width: 195px; }
+.pp-col .cc-hint > * { outline: 2px solid #fff; outline-offset: 1px; } .pp-box.pp-mark { box-shadow: 0 0 0 1.5px #dfe7ec; border-radius: 8px; }
+.pp-col .pp-dev { position: absolute; left: 10px; width: 175px; height: 24px; } .pp-col .pp-dev .pp-text { left: 0; top: 0; } .pp-col .pp-dev .pp-fig { position: absolute; left: auto !important; right: 0; top: -2px !important; transform: none !important; font: 700 15px/18px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace !important; }
+.pp-col .pp-fig .cc-u { font-size: 11px; font-weight: 400; font-style: normal; margin-left: 5px; } .pp-col .pp-track { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: #1d2934; } .pp-col .pp-track > .pp-is { top: -3px; height: 11px; } .pp-col .pp-track > .pp-goal { top: -3px; height: 11px; }
+.pp-col:not(.pp-was) .bd-num-hint, .pp-col:not(.pp-was) .bd-num-cap { display: none; } .pp-col:not(.pp-was) .bd-num-frame:focus-within { z-index: 3; } .pp-col .bd-tile:focus-within > .bd-num-hint { display: block; z-index: 9; padding: 1px 4px; background: #0b1118; }
+.pp-col .pp-down { height: 26px; }
+.pp-col:not(.pp-was) [data-item="bdAdvSp"] .bd-num-unit, .pp-col:not(.pp-was) [data-item="bdAdvSp"] .bd-num-frame span { font-size: 11px !important; } .pp-col .bd-value { white-space: nowrap; }
+.pp-col:not(.pp-was) .bd-num-frame input { min-width: 0; padding: 0 2px 0 0 !important; } .pp-col:not(.pp-was) .bd-num-frame .bd-num-unit { padding: 0 3px 0 1px !important; margin: 0 !important; }
+.pp-air .cc-pin, .pp-air .cc-slot { gap: 6px 3px; } .pp-air .cc-tabs { margin: 16px -4px 6px; }
+/* a secondary reading: its figure 80 % of a main one, its name dimmer; at least 12 px on the screen where all are drawn. Out of its range or named by a step it is marked */
+.cc.pp:not(.pp-col) { --more: max(12px, calc(12.1px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .cc-tag.pp-more .cc-copy .cc-n, .cc.pp .pp-li .cc-copy, .cc.pp .pp-li .cc-copy .cc-n { font-size: max(13.2px, var(--more)) !important; }

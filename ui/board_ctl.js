@@ -89,8 +89,11 @@
     [1215, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
     [749, 675, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two']
   ];
+  var SECOND = ['ims3w1cb6jc', 'imrmstovyli', 'bdCtmtPress', 'bdTurbRpm', 'ims3xp168iy', 'imsgti0gnpf', 'imsgti1p0rm', 'imsgt6qmdgx', 'ims5gprvl7n'];   // injection, auxiliary feed, containment, turbine speed, vacuum, letdown, charging, spray, heaters
   function extra(h) {
     var R = {}; retag = h.tick; choice(h); if (h.small) return R;
+    /* TWO RANKS, fixed (owner, 2026-12-26: "On the diagram we could have primary and secondary indications. The secondary ones are hidden with the switch. These could be physically smaller and less prominent than primary.") */
+    SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; });
     Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });
     LISTS.forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = L[1] + 'px'; if (L[5]) e.classList.add(L[5]);
       L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); d.setAttribute('data-li', r[1]); R[r[1]] = { e: d, tab: L[3] }; }); e.addEventListener('click', function () { h.show(L[3]); }); }); return R;
@@ -139,10 +142,15 @@
 
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
-    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; RD.PanelGoals = {}; app.classList.toggle('pp-on', on); if (!on) return null;
-    col = mk('div', 'pp-col pwr-board-stage bd-cards cc pp'); col.id = 'ctlCol'; col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
-    ro = new ResizeObserver(function () { if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
+    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; RD.PanelGoals = {}; app.classList.toggle('pp-on', on); if (!on) return null; RD.BoardCol.words();
+    col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
+    ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
+  function size() { var p = col && col.querySelector('.cc-panel'); if (p) RD.BoardCol.scale(col, p); }
+  /* ΔREF, or below 5 % power the startup rate, over the rods' keys: the figure and a quiet bar */
+  function dev(h) { return function (y) {
+    var e = mk('div', 'pp-dev'), q = { dev: 1, e: e, n: e.appendChild(mk('span', 'pp-text')) }; e.style.top = y + 'px'; q.d = e.appendChild(h.tile('bdTrefDev')); q.d.classList.add('pp-fig'); q.d.classList.remove('cc-gone'); q.u = e.appendChild(h.copy('imro6qsncb9')); q.u.classList.add('pp-fig'); e.appendChild(gauge('pp_dref', function () { return null; }));
+    var t = e.appendChild(mk('div', 'pp-track')); ['ok', 'mid', 'goal', 'is'].forEach(function (x) { q[x] = t.appendChild(mk('i', 'pp-' + x)); }); aims.push(q); return e; }; }
   var again = null, ro = null;
 
   /* ---- the machines of a tab: a quiet plate under them and a line under their pipes, while the pointer is on the tab or on one of them. At rest the diagram is the same whatever tab is open ---- */
@@ -166,12 +174,12 @@
       var C = s.control_state || {}, d = C.load_cmd_mwe - C.load_target_mwe, go = fin(d) && Math.abs(d) > 0.05 && (s.instruments || {}).turbine_tripped !== true && C.load_rate_mwe_min > 0; put(q.e, go ? (d > 0 ? '+' : '\u2212') + +(+C.load_rate_mwe_min).toFixed(1) + '/min' : '');   // on its way: 96 typed and the output still 100 looked dead (play-test, 2026-12-26)
     });
     /* a box that nothing reads now is faint, at its place: the automatic has it. Its row says so by its look, and the keyboard passes by one that cannot be worked */
-    [].forEach.call(col.querySelectorAll('.bd-num-frame input'), function (i) { var t = i.closest('.cc-tile'), r = i.closest('.pp-q'), off = t.style.visibility === 'hidden' || i.disabled, f = off || !i.classList.contains('bd-alarm-hue') && !/79, 227, 255|4fe3ff/.test(i.style.color); if (r && r.__f !== f) { r.__f = f; r.classList.toggle('pp-faint', f); } if (t.inert !== off) t.inert = off; });
+    [].forEach.call(col.querySelectorAll('.bd-num-frame input'), function (i) { var t = i.closest('.cc-tile'), r = i.closest('.pp-q'); if (!t) return; var off = t.style.visibility === 'hidden' || i.disabled, f = off || !i.classList.contains('bd-alarm-hue') && !/79, 227, 255|4fe3ff/.test(i.style.color); if (r && r.__f !== f) { r.__f = f; r.classList.toggle('pp-faint', f); } if (t.inert !== off) t.inert = off; });
   }
   /* A tab longer than the window scrolls, and says so at its foot. Looked at when the tab, the panel's size or the box above it changes, and as it is scrolled: never per frame */
   function more(el) {
     var e = el.more; if (!e) { e = el.more = el.panel.appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
-    var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.cc-title'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
+    var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.bd-box-title, .pp-text'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
   }
-  RD.BoardCtl = { emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, LEFT: LEFT, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
+  RD.BoardCtl = { size: size, dev: dev, emergency: emergency, point: point, mark: function () { mark(); }, home: function (el, i) { return el.rows && el.rows[i] && el.rows[i].tab; }, more: more, extra: extra, readings: readings, LEFT: LEFT, pinned: pinned, parts: parts, words: words, kinds: kinds, row: row, column: column, tick: tick, col: function () { return col; } };
 })();
