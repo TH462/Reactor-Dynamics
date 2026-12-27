@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-26-develop-l (lane/v112inline: standing orders, the load cut)
+
+- MEASURED, full stack, 90 plant-minutes, a player who does the marked line 3 s after it comes. Boron target 760 or lower in place of 860 (the dilution runs at its own rate, so 700 to 820 give the same ride).
+  Marked line obeyed from the start: no load cut in Raise Power 3, 4 or 5; ΔREF at most +9.2, +9.3, +6.1 °F (5.1, 5.2, 3.4 °C).
+  Rods left alone until the cut: step 3 cut 90 to 85 MW at +24.8 °F (13.8 °C), saved; step 4 cut 100 to 95 at +15 °F (8.3 °C), saved, load back at 100; step 5 cut 100 to 85 at +16.3 °F (9.1 °C), TRIP 1.4 plant-minutes later.
+  Step 5 with the hand on INSERT from +15 °F (8.3 °C): no cut, no trip. The order asks from +3 °F (1.7 °C), so it does not have to come earlier; it was silent while Continue was lit, and that was the hole.
+- TRAP: a rule that starts at the number it ends at changes places with the next line for ever (30 times in 2 plant-minutes). The line for the cut starts where INSERT starts.
+
 ## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
 
 **Every step lists the alarms its evolution raises, and the routes check the list.** All walkthroughs ridden on every route at seed 42, the typical and chained ones also at 7 and 123: 857 healthy step rides, every alarm listed, every promised one on.

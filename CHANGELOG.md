@@ -30,6 +30,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Added — standing orders in the walkthroughs (2026-12-26)
+
+- **What has to stay in range through a step stands over the worksteps as a "Standing order"**, with its own circle and a word for its state: in range, falling or rising toward a limit, out of range. When it is due its line is marked first.
+- **After the plant lowers Load by itself the rods come first, then the Load**, in Raise Power 3, 4 and 5. In step 5 only "Type 100 in Load" was marked, with the water 19 °F (10.6 °C) too hot, and the reactor tripped within 70 plant-seconds.
+- The order also speaks while Continue is lit.
+- **A gauge is marked for watching only when a sentence of the step says what for.** With Continue lit none is.
+- The thumbs at the end of a walkthrough are gone; a line offers the feedback form.
+
 ### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
 
 - **The list "Checks" under the steps is gone.** Each action says what must be true for it to be finished ("Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F.").

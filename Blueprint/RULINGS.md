@@ -605,3 +605,6 @@ and a quote.
 - **Only the workstep in work has an open circle.** *(OWNER, 2026-12-26, on the pictures: "It's showing circles for worksteps that are not in work. Only the in work workstep should have a circle.")* One open circle, on the highlighted
   workstep; finished ones have the X, all others only their number. One that falls back out is the one in work again. "Keep ..." conditions are part of the wait they accompany, not worksteps.
 - **On a phone the finished worksteps fold.** *(OWNER, 2026-12-26: "On the phone we could hide the completed worksteps to save room")* One line over the workstep in work, "1 to 3 done"; a tap shows them. Desktop unchanged.
+- **A range to keep is a standing order with its own open circle.** *(OWNER, 2026-12-26: "We could have a standing orders kind of step that says to move the rods if X happens for example.  keep the open circle on it and bring attention to it when it become relevant.")* This amends "Only the workstep in work has an open circle": one on the
+  workstep in work, one on the standing order, never a third. When it is due it comes first, whatever else the step still asks for.
+- **A gauge is marked for watching only when the step says what for.** *(OWNER, 2026-12-26: "Reactor power and coolant temp were often highlighted during the walkthrough but nothing told me what to watch them for.")*
