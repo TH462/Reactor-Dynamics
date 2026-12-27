@@ -264,7 +264,7 @@ function readMenu(page) {
      * statement about the new form and says so. */
     ck('...and the detail line is player-facing: US-only, no raw param, the 8 °C tolerance drawn as a 532-561 °F BAND',
        /* the label is the TILE's word since #653 pass 3 (PRED_DISPLAY: AVG COOLANT TEMPERATURE, not Tavg) */
-       /wants Coolant temp 532(\.\d)? to 561(\.\d)? °F, reads 12\d(\.\d)? °F/.test(detail) &&
+       /wants AVG COOLANT TEMPERATURE 532(\.\d)? to 561(\.\d)? °F, reads 12\d(\.\d)? °F/.test(detail) &&
        !/tavg_c/.test(detail) && !/°C|MPa/.test(detail),
        detail ? detail.replace(/^.*?—/, '').slice(0, 120) : 'no banner text');
     /* ---- 3b. THE ENTRY BANNER NEVER RETURNS MID-CHECKLIST (#614) ----------------------- */
