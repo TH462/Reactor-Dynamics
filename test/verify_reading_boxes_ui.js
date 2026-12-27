@@ -105,5 +105,16 @@ var J = function (x) { return Math.round(x * 10) / 10; };
     if (w[0] === 1863) { await p.evaluate(function () { var t = document.querySelector('[data-tag="imrr4g29a7c"]'); t.style.top = parseFloat(t.style.top) - 14 + 'px'; }); var I = (await look(p)).filter(function (q) { return q.id === 'imrr4g29a7c'; })[0]; ck('INJECTED: the Cold leg box pushed up onto its pipe is found', !!I && I.d < MIN, J(I.d)); }
     await c.close();
   }
+  /* THE OUTLINE WITH THE CORNER CUT OUT (&notch=1; owner, 2026-12-27): the loop inside, charging and injection outside, every pipe across the wall at most once and at a right angle */
+  function sides(cut) {
+    var L = RD.BoardLayout.build(cut ? RD.BoardLayout.set(RD.BoardLayout.SETS.wide, { notch: cut }) : 'wide', false), e = document.createElementNS('http://www.w3.org/2000/svg', 'path'), q = new DOMPoint(0, 0), bad = [], n = 0; e.setAttribute('d', L.wall.join(' ')); document.querySelector('.cc-backs').appendChild(e);
+    function on(x, y) { q.x = x; q.y = y; return e.isPointInFill(q); }
+    [['reactorVessel imrppx5n1ay imrppxt2aqd imrobpq4a70 steamGenerator', true], ['imrqp87ueqb imrobnzlha1 ims3vqox0fc imrmsjta95r', false]].forEach(function (g) { g[0].split(' ').forEach(function (k) { var a = L.at[k]; if (!a) return; n++; if ([[0, 0], [1, 0], [0, 1], [1, 1]].some(function (c) { return on(a.x + 2 + c[0] * (a.w - 4), a.y + 2 + c[1] * (a.h - 4)) !== g[1]; })) bad.push(k + (g[1] ? ' is not inside' : ' is not outside')); }); });
+    L.ways.forEach(function (w) { var was = null, cross = 0, i, k; for (i = 2; i < w.length; i++) { var a = w[i - 1], b = w[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; for (k = 0; k <= d; k += 0.5) { var x = a[0] + u[0] * k, y = a[1] + u[1] * k, now = on(x, y); if (was !== null && now !== was) { cross++; if (y > 600 && [-4, 4].some(function (t) { return on(x - u[1] * t + u[0], y + u[0] * t + u[1]) !== now || on(x - u[1] * t - u[0], y + u[0] * t - u[1]) === now; })) bad.push(w[0] + ' does not cross at a right angle'); } was = now; } } if (cross) n++; if (cross > 1) bad.push(w[0] + ' crosses ' + cross + ' times'); });
+    e.remove(); return { bad: bad, n: n, cut: L.wall.filter(function (v) { return v === 'V'; }).length };
+  }
+  var pn = await b.newPage({ viewport: { width: 1863, height: 998 } }); await pn.goto(URL + '&notch=1'); await pn.waitForTimeout(1500);
+  var N0 = await pn.evaluate(sides); ck('the outline with its corner cut out: the loop inside, charging and injection outside, pipes across it once and at a right angle', !N0.bad.length && N0.cut === 3 && N0.n > 10, JSON.stringify(N0));
+  var N1 = await pn.evaluate(sides, [905, 640]); ck('INJECTED: the corner cut up into the coolant pump is found', N1.bad.some(function (t) { return /imrobpq4a70 is not inside/.test(t); }), N1.bad.join('; ')); await pn.close();
   await b.close(); console.log('least gap ' + J(low[0]) + ' px, ' + low[1]); console.log('RESULT: ' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('FAIL  ' + e.stack); process.exit(1); });
