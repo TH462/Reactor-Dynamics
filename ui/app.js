@@ -6626,7 +6626,6 @@
   function renderChecklist(s, ck) {
     cklCueClock(s);
     cklSnap = s;
-    if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -7474,7 +7473,7 @@
        * withheld here and the warning is the head line's (critic L-4). */
       if (outcomeOk && !recapTop) h += cklRecapHtml(outTxt);   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
       /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
-      h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);   // "Was this clear?" (2026-12-15)
+      h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);
       h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
     }
     h += '</div>';
@@ -8518,7 +8517,6 @@
     var id = (f && f.procedure_id) || sid;
     if (!id) return '';
     var kind = (f && f.procedure_id) ? 'walkthrough' : (RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';
-    delete rateDone['lc|' + id];
     return rateHtml(id, kind, lc.title || id, 'lc|' + id);
   }
   var RATE_KIND_WORD = { walkthrough: 'walkthrough', guided: 'scenario', lesson: 'lesson', mission: 'mission' };
@@ -12325,15 +12323,6 @@
     }, 1000);
   }
 
-  /* "WAS THIS CLEAR?" *(OWNER, 2026-12-15: "Implement your three suggestions")*. One tap, at the end
-   * of a walkthrough leg (the level-complete card, kind 'walkthrough') and of a guided scenario's list
-   * (kind 'guided'). One rating per completion: the thumbs are replaced by the thanks, so a second tap
-   * has nothing to land on. "Tell us more" opens the form from:'rating' with the one context line. */
-  /* `rateDone` holds the tap per completion (key kind|id, or the caller's run key), because the walkthrough's
-   * finished card is rebuilt on later paints: the rebuild draws the thanks, never fresh thumbs. A key is
-   * cleared when its leg is under way again (renderChecklist) or a new finished card is drawn. */
-  var rateDone = {};
-  var RATE_THANKS = '<span>Thanks.</span> <button type="button" class="btn" data-rate-more="1">Tell us more</button>';
   /* PER STEP *(OWNER, 2026-12-21: "I want to change the thumbs up/down after every step. Let's change it to a
    * statement that says if they had any issues with the step to leave feedback. This makes it less ambiguous I
    * think")*, replacing the per-step thumbs of 2026-12-16 ("We should add the "what this clear" thumbs up/down to
@@ -12341,7 +12330,7 @@
    * (a guided list's current row), class `.fb-step` (not `.fb-rate`, so no leg-end selector can land on it): one
    * statement whose link opens the form (from:'step_rating', the step as the context line). Nothing is rated, so
    * nothing changes on a tap: the line stays BELOW the Continue row and never moves the button the player is about
-   * to press. The leg-end and guided-list-end "Was this clear?" thumbs (kinds walkthrough/guided) are unchanged. */
+   * to press. */
   function rateIsStep(kind) { return kind === 'step' || kind === 'scenario_step'; }
   function stepFbHtml(id, kind, title) {
     return '<div class="fb-step" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) + '">' +
@@ -12353,27 +12342,12 @@
       '<span>If you had issues with this ' + (RATE_KIND_WORD[kind] || 'step') + ', <button type="button" class="fb-step-link" data-rate-more="1">leave feedback</button>.</span></div>';
   }
   function rateClick(e) {
-    var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');
+    var t = e.target.closest && e.target.closest('[data-rate-more]');
     var box = t && t.closest('.fb-rate, .fb-step');
     if (!box) return;
     var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
-    if (t.hasAttribute('data-rate-more')) {
       if (rateIsStep(kind)) openFeedback('step_rating', title);
       else openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
-      return;
-    }
-    var key = box.getAttribute('data-rate-key'), v = t.getAttribute('data-rate');
-    if (box.getAttribute('data-rated') || rateDone[key]) return;
-    rateDone[key] = v;
-    box.setAttribute('data-rated', v);
-    TEL.rating(box.getAttribute('data-rate-id'), kind, v);
-    box.innerHTML = RATE_THANKS;
-    /* FOCUS FOLLOWS THE TAP (critic L1, 2026-12-16): the swap removed the button that held it, which dropped a
-     * keyboard player to <body>. It goes to the thanks' "Tell us more" link, else to the thanks itself, announced as a status. preventScroll: moving focus must not
-     * scroll #cklLog under the pinned Continue. */
-    var nextF = box.querySelector('[data-rate-more]');
-    if (!nextF) { box.setAttribute('role', 'status'); box.setAttribute('tabindex', '-1'); nextF = box; }
-    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }
   }
   document.addEventListener('click', rateClick);
 

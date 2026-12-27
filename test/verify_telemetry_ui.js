@@ -145,16 +145,10 @@ function shadowRoot() {
   var gc = await evs('guided_complete');
   ck('guided_complete files once, only when every row (' + allDone + '/9) has checked', allDone === 9 && gc.length === 1
     && (await evs('guided_row')).length === 9, allDone + ' rows, ' + gc.length + ' complete');
-  /* "WAS THIS CLEAR?" at the guided list's end (2026-12-15): every row checked puts the thumbs under the
-   * list; 👎 files ONE rating {steam_break_outside, guided, down} and a second tap files none. */
+  /* the end of a guided list: the feedback line, no thumbs, nothing rated (owner, 2026-12-26) */
   await p.click('#tabbar [data-tab="instructor"]'); await p.waitForTimeout(600);
   var gRate = await p.evaluate(function () { var r = document.querySelector('.start-list .fb-rate'); return r ? r.textContent.replace(/\s+/g, ' ').trim() : null; });
-  ck('the finished guided list asks "Was this clear?"', gRate === 'Was this clear? 👍👎', gRate);
-  await p.click('.start-list [data-rate="down"]').catch(function () {}); await p.waitForTimeout(200);
-  await p.evaluate(function () { var b = document.querySelector('.start-list .fb-rate'); if (!b) return; var x = document.createElement('button'); x.setAttribute('data-rate', 'up'); b.appendChild(x); x.click(); });
-  var rg = await evs('rating');
-  ck('👎 files ONE rating {steam_break_outside, guided, down}; a re-tap files none', rg.length === 1 && rg[0].id === 'steam_break_outside'
-    && rg[0].kind === 'guided' && rg[0].v === 'down', JSON.stringify(rg));
+  ck('the finished guided list ends with the feedback line and rates nothing', /^If you had issues with this \w+, leave feedback\.$/.test(gRate || '') && !(await p.$('.start-list [data-rate]')) && !(await evs('rating')).length, gRate);
 
   /* THE FEEDBACK FORM (owner, 2026-12-15: "Has anybody actually clicked on the feedback button and seen that
    * screen?"): the header button files ONE feedback_open{from:'header'}; closing unsent files feedback_close

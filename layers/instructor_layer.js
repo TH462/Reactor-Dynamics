@@ -2726,7 +2726,7 @@
    * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
   InstructorLayer.prototype._lookNow = function (on) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
-    if (!st || !sn || !K || !(K.slowAsked(st) || st.stand) || (c.awaitingAck && !(st.stand && st.stand.lead))) { this._lookSt = null; return; }
+    if (!st || !sn || !K || !K.is(st) || !(K.slowAsked(st) || st.stand) || (c.awaitingAck && !(st.stand && st.stand.lead))) { this._lookSt = null; return; }
     var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
     if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
     if (g && (g.moving || g.held)) return;

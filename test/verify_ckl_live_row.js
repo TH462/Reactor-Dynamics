@@ -121,7 +121,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
      JSON.stringify(got) + ', was open ' + at.open + ', under the pointer ' + at.under);
   await q.evaluate(function () {
     RD.__dev.cmd({ action: 'stop_checklist' });
-    RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[8].hl_watch.push('Reactor Vessel');
+    RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[8].accs.forEach(function (e) { e.watch.push('Reactor Vessel', 'Primary Pressure'); });
     var x = document.createElement('button'); x.setAttribute('data-ckl-start', 'pwr_heatup'); document.body.appendChild(x); x.click(); x.remove();
   });
   await q.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return !!(c && c.proc && c.idx === 0); }, null, { timeout: 15000 });
