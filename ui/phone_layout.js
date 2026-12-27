@@ -224,7 +224,7 @@
     var rv = at.reactorVessel, RV = ['reactorVessel'], SG = ['steamGenerator'], tb = at.turbineGenerator, cd = at.condenser, gv = at[GOV], cold = p.cold, ONE = 72, TWO = 136, THREE = 190;
     own('rods', 'Reactor', TWO, rv.x + 14, rv.y - 2, 187, rv.y + rv.h, ['reactorVessel', 'pms2ktktnan', 'pms3x37ze9p', 'pms3yu3x86i', T_ACC], [
       R('imrpk4pjcpd', 'Rods out', 'l', RV, [217, 176]), R('imrpnzfsfcx', 'Shutdown rods', 'l', RV, [259, 206]), R('ims2jva1ff5', 'Boron', 'l', RV, [165, 250]), R('imro6qsncb9', 'Startup rate', 'l', RV, [142, 330]), R('imro6qutiht', 'Source range', 'l', RV, [142, 390]), R('imro6rctcgm', 'Intermediate', 'l', RV, [142, 440]),
-      R('bdTrefDev', 'ΔREF', 'r', RV, [350, 190]), R('imrr4fnxhlc', 'Hot leg', 'r', RV, [410, 214]), R('imrr4g29a7c', 'Cold leg', 'r', RV, [410, 295]), R('imro6qpci2d', 'Core rise', 'r', RV, [350, 350]), G('g_power', 'Power', 'r', RV, [350, 400]), R('trip', 'Trip margin', 'r', RV, [350, 440], '', { wide: 78 })],
+      R('bdTrefDev', 'ΔREF', 'r', RV, [350, 190]), R('imrr4fnxhlc', 'Hot leg', 'r', RV, [410, 214]), R('imrr4g29a7c', 'Cold leg', 'r', RV, [431, 295]), R('imro6qpci2d', 'Core rise', 'r', RV, [357, 350]), G('g_power', 'Power', 'r', RV, [357, 400]), R('trip', 'Trip margin', 'r', RV, [357, 440], '', { wide: 78 })],
       [['Control rods', ['imrpk6qzjq8', 'imrpk79mwng']], ['Rod speed', ['imrpk8169ds', 'imrpk8grvcz', 'imrpk8kjsjs']], ['Shutdown rods', ['imrpnyaxsb3', 'imrpnyf37ju']], ['Trips and tools', ['bdRodMg', 'imrsk4xz2dm', 'bdOneOverM']]], ['nuclear']);
     own('turbine', 'Turbine and condenser', TWO, tb.x - 4, 0, gv.x + gv.w + 6, cd.y + cd.h + 4, ['turbineGenerator', 'condenser', GOV, 'pmrr499yfkb', 'pmsgu156z57', 'pmrr14xbt2h', 'pmrr0u9nib3', 'pms3l83etan', 'pms3l89l83h', 'pms2ihy5skm'], [
       R('imrppeh5hkb', 'Output', 'l', ['turbineGenerator', 0.2, 0.35], null, '', { row: 't' }), R('bdTurbRpm', 'Speed', 'l', ['turbineGenerator', 0.6, 0.6], null, '', { row: 't' }), R('ims3xp168iy', 'Vacuum', 'l', ['condenser', 0.45, 0.3], null, '', { row: 'b' }), R('ims3v42jghn', 'Cooling water', 'l', ['condenser', 0, 0.55], null, 'number', { row: 'b' }),
@@ -251,7 +251,7 @@
       R('adv', 'To air', 'r', [ADV, 0.6, 0.6]), R('imrr1gwi93j', 'Steam pressure', 'r', [T_ADV, 0.9, 0.5]), R('msiv', 'Main valve', 'r', [MSIV, 0.6, 0.7])],
       [['Main steam valve', ['bdVlvMsiv']], [], ['Steam dump', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], 'imrppq5r7kw'], ['Steam to air', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']], ['Dump setting', ['ims31tq7mgc']], ['Opens to air at, psi', ['bdAdvSp'], '', 'Valve open, %']], null, 130);
     own('aux', 'Auxiliary feed', ONE, 576, fw[1] - 44, W + 6, Y(132) + 58, [T_AFW, AFWV, AFW, 'pms31qjbqhy', 'pms31qm4iqh', 'pms31ro0qi0', 'pms3kx59u4x'], [
-      R('imrmsu1bl4r', 'Pump pressure', 'l', [AFW, 0.2, 0.4]), R('imrsgkz4lq0', 'Feed flow', 'r', [T_AFW, -0.3, 0.5]), R('imrmstovyli', 'Aux feed flow', 'r', [AFWV, 0.6, 0.5])],
+      R('imrmsu1bl4r', 'Pump pressure', 'l', [AFW, 0.36, 0.55]), R('imrsgkz4lq0', 'Feed flow', 'r', [T_AFW, -0.3, 0.5]), R('imrmstovyli', 'Aux feed flow', 'r', [AFWV, 0.6, 0.5])],
       [['Pumps', ['imrmssr9ihq', 'imrmssoa137'], 'ims3xw3vue6'], ['Auxiliary feed valve', ['bdVlvAfw']]]);
     return L;
   }

@@ -7,7 +7,10 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}, NS = 'http://www.w3.org/2000/svg';
+  /* THE LETTERS OF THE PANEL, the owner's to choose (asked 2026-12-26): 'typewriter', as on the board before it, or 'plain', the diagram's own. To change it, change this word. ?font=sans and ?font=mono show one or the other for a look */
+  var FACE = 'typewriter';
   if (RD.BoardChoice && RD.BoardChoice.classic) return;
+  var plain = (/[?&]font=(sans|mono)\b/.exec(location.search || '') || [0, FACE === 'plain' ? 'sans' : 'mono'])[1] === 'sans';
   var gauges = [], aims = [], col = null, stage = null, low = null, own = [];
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function put(e, t) { if (e.textContent !== t) e.textContent = t; }
@@ -181,7 +184,7 @@
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
     var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); if (!on) return null; RD.BoardCol.words();
-    col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (/[?&]font=sans\b/.test(location.search)) col.classList.add('pp-sans'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
+    col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (plain) col.classList.add('pp-plain'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
   function size() { var p = col && col.querySelector('.cc-panel'); if (p) RD.BoardCol.scale(col, p); }

@@ -51,16 +51,29 @@
   function shareSpeed(id, s) { var add = C(s).boron_adjust > 0 ? share(s) : 0.5; return Math.max(0.15, id === 'pvAcid' ? 1.2 * add : 1.2 * (1 - add)); }
   /* MEASURED at 613 ppm: the normal rate mixes 1762 ppm, 70 % acid and 30 % water; four times the rate is acid alone. In between by the rate asked for, at the charging flow there is (1.73: the same two measurements) */
   function share(s) { var f = (chg(s) + (T(s).seal_injection_flow_actual || 0)), cb = T(s).boron_ppm || 0, ask = C(s).boron_adjust || 0; if (!(f > MIN) || !(ask > 0)) return 0; return Math.max(0, Math.min(1, (cb + ask / (1.73 * f)) / 2500)); }
+  /* THE COOLDOWN SYSTEM ALONE: its water goes from the hot leg to the cold leg and through the reactor, not through the steam generator. Ginna's own overpressure report (Westinghouse, 1991, ML17262A378, 1.3.2.3):
+   * "when the reactor coolant has been cooled down without sufficient circulation, for instance by use of the residual heat removal loop not augmented by the flow from a reactor coolant pump. Under these circumstances the steam
+   * generator secondary side water and the primary side water in the steam generator tubes will remain at an average temperature higher than that of the reactor coolant." The plant has one flow for the whole loop and holds it at the
+   * cooldown pump's own 1000 gpm (63 kg/s) then (pwr2_engine.js, circulation_kgs): the published flow stands there, 3.867 to 3.870 % (MEASURED 2026-12-27, cold and hot shutdown; 1.3 % with the system isolated, 5.7 to 6.5 % in a blackout from full power, 132 % with the pump on). More natural circulation than that, and a turning coolant pump, read otherwise:
+   * then the whole loop is drawn moving, as before. DECLARED: the drawing's rule, not the engine's */
+  function alone(s) {
+    var E = RD.pwr2 || {}, R = E.rhr && E.rhr.RHR, P = E.sources && E.sources.PUMP, q = T(s).pump_flow_pct;
+    return !!(R && P && q != null) && stateOf('cooldown', s) === 'run' && Math.abs(q - 100 * R.circulation_kgs / P.mdot_rated) < 0.02;
+  }
+  /* the loop from the suction round through the steam generator and the pump to the return; the last one lies between charging and the return and carries the charging water */
+  var BEYOND = { pvHotSg: 1, pms2kovvgnh: 1, pms2kozvu94: 1, pms2kp1148p: 1, pmColdSpray: 2 };
   var last = 0; function held(v) { if (Math.abs(v - last) > 0.15) last = v; return last; }   // charging at rest swings between two steps of speed every second (measured)
   function flow(id, s) {
     if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
     if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
     if (RUN[id]) { var on = stateOf(OF[id], s) === 'run'; if (id === 'pvMake' && C(s).boron_adjust > 0 && share(s) > 0.985) on = false; return { speed: OF[id] === 'cooldown' ? 1 : shareSpeed(id, s), active: on, phase: null, dir: 1, sys: RUN[id][0], v: null, strat: 0 }; }
+    if (BEYOND[id]) { var w = base.flow(id === 'pvHotSg' ? 'pms2ktjq4ma' : id, s); return w && alone(s) && !(BEYOND[id] === 2 && chg(s) > MIN) ? Object.assign({}, w, { active: false, speed: 0, sys: 'beyond' }) : w; }   // a name of its own: at speed 0 it would stop the clock of the rest of the loop
     var b = base.flow(id, s); if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
     return b;
   }
   function temp(id, s) {
     if (id === 'pms3ytv6lm2') { if (line(s) === 'cooldown') return I(s).tcold; return wet(stateOf('injection', s)) ? base.temp(id, s) : GREY; }
+    if (id === 'pvHotSg') return base.temp('pms2ktjq4ma', s);
     if (!(id in OF)) return base.temp(id, s);
     var k = OF[id]; if (k ? id === 'pvMake' ? !flow(id, s).active : !wet(stateOf(k, s)) : !(flow(id, s) || {}).active) return GREY;
     return id === 'pvRhr' ? I(s).thot : id === 'pvRhrBack' ? I(s).tcold : id === 'pvAcid' ? ACID : base.temp(id === 'pvSiOut' ? 'pms3ytv6lm2' : id === 'pvMake' ? 'pms3x28fhhm' : id, s);
@@ -130,7 +143,7 @@
   RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
 
   /* new id -> the item or pipe of the board it is copied from */
-  var LIKE = { pvRhrTee: 'bdSprayTee', pvRhrRet: 'bdSprayTee', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
+  var LIKE = { pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'bdSprayTee', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
   var HOVER = { imrobnzlha1: 'pvSiPump' };
   RD.BoardSystems = { HOVER: HOVER, PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };

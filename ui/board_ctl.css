@@ -109,8 +109,13 @@
 .pp-col .pp-side { right: 8px; font-size: 11px; letter-spacing: 0; } .pp-col .pp-side .cc-copy, .pp-col .pp-side .cc-n { font: 700 12px/15px "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace; color: #dfe7ec; } .pp-col .pp-side .cc-u { font-size: 11px; font-weight: 400; font-style: normal; margin-left: 3px; }
 .pp-col .cc-tab { flex: 1 0 auto; } .pp-col .cc-tab:is([data-tab="startup"], [data-tab="power"]) { flex-basis: 50%; }
 .pp-box.pp-is-y::after, .pp-box.pp-is-r::after { content: ""; position: absolute; inset: 0; border: 2px solid #ffd166; border-radius: 8px; pointer-events: none; } .pp-box.pp-is-r::after { border-color: #ff6a4d; }   /* the control the yellow or red tab leads to */
-/* TEST ONLY, ?font=sans : the column in the diagram's sans serif, figures of equal width (owner, 2026-12-26, on fonts). Sizes, colours and words as they are */
-.pp-col.pp-sans, .pp-col.pp-sans *, .pp-col.pp-sans .pp-dev .pp-fig { font-family: var(--cc-font, "Inter", system-ui, sans-serif) !important; font-variant-numeric: tabular-nums; letter-spacing: 0 !important; }
+/* THE PLAIN FACE of the panel (.pp-plain; the switch FACE is at the top of ui/board_ctl.js): the diagram's own letters, figures of equal width, no spacing between letters. No box, key or place changes: only the letters, and the smallest of them
+ * are larger where their box has the room (owner, 2026-12-26, on fonts) */
+.pp-col.pp-plain, .pp-col.pp-plain *, .pp-col.pp-plain .pp-dev .pp-fig { font-family: var(--cc-font, "Inter", system-ui, sans-serif) !important; font-variant-numeric: tabular-nums; letter-spacing: 0 !important; }
+.pp-plain :is(.bd-num-unit, .bd-unit, .cc-u, .pp-side .cc-u, .pp-dev .pp-fig .cc-u, .pp-dev .pp-fig .bd-unit) { font-size: 12px !important; line-height: 1 !important; }
+.pp-col.pp-plain .bd-scram > * ~ * { font-size: 12px !important; line-height: 13px !important; } .pp-plain .bd-badge { font-size: 12px !important; } .pp-plain .pp-side { font-size: 12.5px; }
+.pp-plain :is([data-item="bdVlvPorv"], [data-item="bdVlvBlock"], [data-item="bdVlvMsiv"], [data-item="bdVlvAfw"], [data-item="bdVlvAccum"], [data-item="imrsjy59pnu"], [data-item="imrsjy1m9g"]) button { font-size: 12px !important; }
+.pp-plain .bd-num-frame .bd-num-unit { padding: 0 2px 0 1px !important; } .pp-plain [data-item="imro8rmka2y"] .bd-num-unit { font-size: 11px !important; }   /* the load box is the narrowest: three figures and MW */
 /* To trip: in the right corner of the Reactor power gauge. The readings of the reactor, above it, are one group with a line at its left; the building's stand apart from them */
 .pp-list:is(.pp-head, .pp-rt) { transform: translateX(-100%); } :is(.pp-head, .pp-rt) .pp-li { align-items: flex-end; } .pp-group .pp-li { position: relative; } .pp-group .pp-li::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 2px; background: #3a4a58; }
 .cc.pp .cc-tag.pp-more:not(.pp-in)::before { inset: 0 -3px !important; }   /* the box of a secondary reading is closer: it has less room */
@@ -120,7 +125,7 @@
 .pp-ri { flex: 0 0 100%; order: 1; display: flex; justify-content: space-between; align-items: baseline; height: 18px; line-height: 18px; white-space: nowrap; } .cc.pp .pp-ri * { line-height: 18px; } .cc.pp .pp-ri .cc-copy, .cc.pp .pp-ri .cc-n { font-size: 16.5px; }
 .pp-ra { flex: 1 1 auto; justify-content: flex-start; gap: 5px; } .pp-rb { flex: 0 0 auto; gap: 5px; }
 .pp-rh, .pp-r2 { height: 15px; } .cc.pp :is(.pp-rh, .pp-r2) * { line-height: 15px; } .pp-r2 { order: 2; } .cc.pp :is(.pp-rh, .pp-r2) :is(.cc-lab, .cc-u) { font: 500 var(--more)/15px var(--cc-font); color: #8497a6; } .cc.pp .pp-r2 .cc-copy, .cc.pp .pp-r2 .cc-n { font-size: max(13.2px, var(--more)); } .cc.pp .pp-r2 .cc-copy { color: #b3c2ce; } .cc.pp .pp-rh .cc-copy { color: #8497a6; } .cc.pp .pp-rh .cc-copy, .cc.pp .pp-rh .cc-n { font-size: var(--more); font-weight: 600; }
-.cc.cc-small .pp-rx { width: 232px; } .cc.cc-small .pp-ri { height: 21px; } .cc.pp.cc-small .pp-ri * { font-size: 19.9px !important; line-height: 21px !important; } .pp-ri.cc-guide { outline: 2px solid #4fe3ff; border-radius: 3px; }
+.cc.cc-small .pp-rx { width: 232px; } .cc.cc-small .pp-ri { height: 21px; } .cc.pp.cc-small .pp-ri * { font-size: var(--sm) !important; line-height: 21px !important; } .pp-ri.cc-guide { outline: 2px solid #4fe3ff; border-radius: 3px; }
 /* the word of what a system does, behind its reading */
 .cc.pp .cc-tag .pp-st.cc-copy, .cc.pp .cc-tag .pp-st .cc-n { font-size: var(--more) !important; font-weight: 600 !important; } .cc.pp .cc-tag .pp-st { color: #8497a6; } .cc.pp .cc-copy > .pp-st { margin-left: 6px; }
 /* the copy of ΔREF beside the rod keys is small: the reading itself stands over the reactor */
@@ -150,7 +155,7 @@
 .pp-cl .pp-lo.pp-other { transform: translateY(63px); } .cc.pp .pp-cl .pp-lo.pp-other :is(.cc-lab, .cc-copy) { display: inline; position: static; margin: 0 2px; } .cc.pp .pp-cl .pp-lo.pp-other :is(.cc-copy, .cc-n, .cc-lab, .cc-u) { font-size: 12px; line-height: 12px; }   /* the range that is not in use: one quiet line under the other */
 /* the same in a small window: type as large as its other readings; the unit of a small arc stands in the arc */
 .cc.cc-small .pp-cl .pp-ri { height: auto; } .cc.pp.cc-small .pp-cl .pp-ri.pp-ri * { line-height: 20px !important; } .cc.pp.cc-small .pp-cl .pp-c1 .cc-n { font-size: 25px !important; line-height: 26px !important; } .cc.pp.cc-small .pp-cl .pp-lo .cc-copy { top: 57px; }
-.cc.pp.cc-small .pp-cl .pp-lo:not(.pp-other) .cc-u { position: absolute; left: 50%; transform: translateX(-50%); top: -18px; margin: 0; font-size: 20.4px !important; line-height: 18px !important; } .cc.pp.cc-small .pp-cl .pp-idle .cc-n { font-size: 20px !important; }
+.cc.pp.cc-small .pp-cl .pp-lo:not(.pp-other) .cc-u { position: absolute; left: 50%; transform: translateX(-50%); top: -18px; margin: 0; font-size: 20.4px !important; line-height: 18px !important; } .cc.pp.cc-small .pp-cl .pp-idle .cc-n { font-size: max(20px, var(--sm)) !important; }
 .cc.pp.cc-small .pp-cl .pp-lo.pp-other { transform: translate(83px, -36px); } .cc.pp.cc-small .pp-cl .pp-lo.pp-other :is(.cc-lab, .cc-copy) { display: block; } .cc.cc-small .pp-cl .pp-trip { left: 158px; top: 153px; width: 84px; } .cc.cc-small .pp-cl.pp-short .pp-trip { left: 175px; width: 70px; }
 .pp-col .pp-tone, .pp-col .pp-tone .bd-value { color: var(--tone) !important; }   /* CLOSED and SECURED in the panel: the colour of the lit key beside them */
 /* a small window: the auxiliary feed's word stands under its figure; beside it, it lay on the feed flow */
@@ -158,3 +163,5 @@
 /* the names of the two pipes that come from below the diagram: an arrow from the edge, so that they read as where the water comes from and not as a reading */
 .pwr-board-stage.pp .cc-tank.cc-from::before { content: "\2191\00a0"; font-weight: 700; }
 .cc.pp.cc-small .cc-tag .pp-st.cc-copy, .cc.pp.cc-small .cc-tag .pp-st .cc-n { font-size: calc(var(--more) * 1.02) !important; } .cc.cc-small .pp-two .pp-li { height: 38px; gap: 3px; }
+/* the smallest windows (1280x720): the diagram's lettering is not let under 11 px of the screen; at 1366x768 and above it is as it was, 19.9 of the board's units */
+.cc.pp.cc-small:not(.pp-col) { --sm: max(19.9px, calc(11.05px / var(--bd-s, 1))); --fs: var(--sm); --fv: var(--sm); --ft: var(--sm); }

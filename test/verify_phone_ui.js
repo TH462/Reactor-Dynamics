@@ -53,6 +53,8 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   tags: ['tags', PV, "return !!(s.instruments || {}).accumulators_discharging;", 'return false;'],
   noflow: ['noflow', PV, '.rhr_running === false ?', '.rhr_running === null ?'],
   windows: ['windows', PC, 'html.pv-on .manual-body { flex-direction: column; }', ''],
+  menukey: ['windows', PC, 'html.pv-on .mp-modes .mp-cat { min-height: 44px; }', '', 'windows'],
+  o_inletwall: ['oscreens', PL, "'Cold leg', 'r', RV, [431, 295]", "'Cold leg', 'r', RV, [410, 295]", 'o_lines'], o_tankside: ['oscreens', PL, '[AFW, 0.36, 0.55]', '[AFW, 0.2, 0.4]', 'o_lines'], o_betweenpins: ['oscreens', PL, 'RV, [357, 350])', 'RV, [345, 350])', 'o_lines'],
   thumb: ['windows', PC, 'html.pv-on .mission-modal .seg button { min-height: 44px;', 'html.pv-on .mission-modal .seg button { min-height: 24px;', 'windows'],
   zoom: ['windows', PC, 'html.pv-on .fb-note { font-size: 16px; }', '', 'windows'],
   tickbox: ['windows', PC, '.fb-attach:not([hidden]) {', '.fb-attach {', 'windows'],

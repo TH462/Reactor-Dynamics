@@ -131,7 +131,7 @@ html.pv-on .warp-tab, html.pv-on .paused-veil { display: none !important; }
    menus look good on the phone?"). */
 html.pv-on .mission-overlay, html.pv-on .manual-overlay { padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom); }
 html.pv-on .mission-overlay > .mission-modal:not(.halt-modal), html.pv-on .manual-modal { width: 100% !important; max-width: none; height: 100% !important; max-height: none !important; border: 0; border-radius: 0; }
-html.pv-on .mission-modal .btn, html.pv-on .manual-modal .btn { min-height: 44px; min-width: 44px; font-size: 15px; } html.pv-on .manual-head .btn, html.pv-on .mission-head .btn { white-space: nowrap; }
+html.pv-on .mp-modes .mp-cat { min-height: 44px; } html.pv-on .mission-modal .btn, html.pv-on .manual-modal .btn { min-height: 44px; min-width: 44px; font-size: 15px; } html.pv-on .manual-head .btn, html.pv-on .mission-head .btn { white-space: nowrap; }
 html.pv-on .mission-head, html.pv-on .manual-head { padding: 6px 8px 6px 16px; } html.pv-on .mission-title, html.pv-on .manual-title { font-size: 18px; }
 html.pv-on .mission-modal .seg button { min-height: 44px; min-width: 52px; font-size: 15px; } html.pv-on .set-row .k { font-size: 15.5px; }
 html.pv-on #soundVol { height: 44px; min-width: 0; accent-color: #46a35e; }
