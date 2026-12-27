@@ -57,7 +57,7 @@
     var t = s, low = /^\s*(?:<b>|\*\*)?[a-z]/.test(s);
     SAID.forEach(function (r) { t = t.replace(r[0], r[1]); });
     t = t.replace(new RegExp('(^|[^A-Za-z])' + TAB + ': (\\S)', 'g'), '$1$2');
-    t = t.replace(new RegExp(',? (?:and, )?(?:with|on|in|open) the ' + TAB + '\\b,?', 'g'), function (m) { return /and,/.test(m) ? ' and' : ''; });
+    t = t.replace(new RegExp(',? (?:and, )?(?:with|on|in|open) the ' + TAB + '\\b,?', 'g'), function (m) { return /and,/.test(m) ? ' and' : /^[^,].*,$/.test(m) ? ',' : ''; });
     t = t.replace(RE, function (m, a, n, at) {
       var pre = t.slice(0, at) + a, rest = t.slice(at + m.length), start = /(?:^|[.!?:]["”)]?\s+)(?:<b>|\*\*)?$/.test(pre), name = NAMES[n];
       if (/^ (?:alarm|High|Low|Rate)\b/.test(rest)) return m;
