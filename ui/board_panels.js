@@ -36,8 +36,8 @@
     var app = document.querySelector('.app'), plant = document.querySelector('.plant-area'), scan = $('scannerPanel'), bar = mk('div', 'cp-bar'), keys = mk('div', 'cp-keys'); el = { app: app, bar: bar, sim: document.querySelector('.sim-controls'), right: document.querySelector('.right-col'), keys: {}, close: {} };
     app.classList.add('cp'); scan.parentNode.insertBefore(bar, scan); bar.appendChild(scan); bar.appendChild(keys);
     el.keys.alarms = key('alarms', 'Alarms', 'Alarms. Opens the alarm list. The button names the newest alarm; it is yellow, or red for the most serious alarms.'); el.name = el.keys.alarms.appendChild(mk('span', 'cp-name'));
-    el.keys.chart = key('chart', 'Chart', 'Chart. Opens the strip chart.'); el.keys.side = key('side', 'Instructor', 'Instructor. Opens the side panel, with the Instructor, the indications and the failures.');
-    el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button says Instructor: that tab, whichever was open last
+    el.keys.chart = key('chart', 'Chart', 'Chart. Opens the strip chart.'); el.keys.side = key('side', 'Instructor', '');
+    el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button bears the first tab's name: that tab, whichever was open last
     keys.appendChild(el.menu); el.menu.addEventListener('click', function () { $('mainMenuBtn').click(); });
     el.close.side = closer('side', $('tabbar')); el.close.chart = closer('chart', document.querySelector('.chart-ctl')); el.close.alarms = closer('alarms', document.querySelector('.alarm-head'));
     var l = el.step = mk('div', 'cp-step'); l.hidden = true; l.setAttribute('role', 'region'); l.setAttribute('aria-label', 'Walkthrough step'); el.no = l.appendChild(mk('b', 'cp-no')); el.act = l.appendChild(mk('span', 'cp-act')); el.act.setAttribute('role', 'status'); el.need = l.appendChild(mk('span', 'cp-need'));
@@ -70,11 +70,12 @@
     var b = el.keys.alarms, n = best ? best.tile_label || best.id : 'None'; put(b.firstChild, L.length ? 'Alarms ' + L.length : 'Alarms'); put(el.name, n); attr(b, 'data-tone', tone || null); attr(b, 'data-new', fresh ? 'yes' : null); attr(b, 'title', L.length ? 'Open the alarm list. Newest: ' + n : 'Open the alarm list'); attr(b, 'aria-label', L.length ? 'Alarms, ' + L.length + (tone === 'r' ? ', at least one very serious' : '') + '. Newest: ' + n + '. Open the alarm list' : 'Alarms, none. Open the alarm list');
   }
 
-  /* ---- the Instructor button: something new since the panel was last open. A dot in the corner, so the button keeps its size ---- */
+  /* ---- the side panel's button, named like its first tab: something new since the panel was last open. A dot in the corner, so the button keeps its size ---- */
   var read = null;
   function news(k) {
     if (!closed.side || read === null) read = k; var yes = k !== read && /[^|]/.test(k), b = el.keys.side; attr(b, 'data-news', yes ? 'yes' : null);
-    attr(b, 'aria-label', yes ? 'Instructor, new message. Open the side panel' : null); attr(b, 'title', yes ? 'The Instructor has a new message' : null);
+    var w = RD.SideWord ? RD.SideWord() : 'Instructor'; put(b.firstChild, w); attr(b, 'data-scanner-hint', w + '. Opens the side panel, with the ' + (w === 'Instructor' ? 'Instructor, the indications and the failures.' : w.toLowerCase() + ' and the indications.'));
+    attr(b, 'aria-label', yes ? w + ', new message. Open the side panel' : null); attr(b, 'title', yes ? 'There is a new message' : null);
   }
 
   /* ---- the step line ---- */
@@ -86,7 +87,7 @@
     var txt = function (q) { return [].map.call(run.querySelectorAll('.ckl-active ' + q), function (x) { return x.textContent.trim(); }).filter(Boolean); }, open = txt('.ckl-cond-out').concat(txt('.ckl-do-now .ckl-live')).slice(0, 1);
     /* red only for a trip, yellow while something is still to be done or met, green when the step is done */
     var W = ck.watch_notice, say = !ck.complete && !ck.trip_notice && !!(ck.strand_notice || W && W.state !== 'fixed'); el.step.classList.toggle('cp-trip', !!ck.trip_notice && !ck.awaiting_ack && !ck.complete); attr(el.keys.side, 'data-tone', say ? 'y' : null);
-    if (say || ck.trip_notice) open = []; put(el.need, say ? 'The Instructor has a message. Open the Instructor to read it.' : open[0] || ''); attr(el.need, 'title', open[0] || null);
+    if (say || ck.trip_notice) open = []; put(el.need, say ? 'The Instructor has a message. Open Walkthrough to read it.' : open[0] || ''); attr(el.need, 'title', open[0] || null);
     [['[data-wt-rewind]', el.back], ['[data-ckl-check]', el.go]].forEach(function (q) { var b = run.querySelector(q[0]), no = !b || b.disabled; attr(q[1], 'aria-disabled', no ? 'true' : null);   /* not `disabled`: the keyboard would lose its place at every step */ attr(q[1], 'title', b && b.title ? b.title : null); });
   }
   /* Scanner texts shared with the older board, in this board's words: what a reading is, and why it moves. The gauge that misleads is no theme here (owner, 2026-12-25). */

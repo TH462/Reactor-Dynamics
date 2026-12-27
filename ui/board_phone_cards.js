@@ -147,6 +147,7 @@
 
   /* ---- alarms, chart, Instructor, menu, speed: today's own cards over the controls; the plant stays in sight ---- */
   var TITLE = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
+  function title(p) { return p === 'instructor' && RD.SideWord ? RD.SideWord() : TITLE[p]; }   // the first tab's name: Walkthrough, Scenario or Instructor
   function toggle(p) { if (sheet === p) close(); else open(p); }
   function shut() { if (sheet) app().classList.remove('pv-p', 'pv-p-' + sheet); sheet = null; mark(); if (el.head) { el.head.hidden = true; put(el.chart, 'Chart'); app().classList.remove('bp-nohead', 'bp-inhead'); } }
   /* a card closed again leaves the tab where it was (critic 2026-12-26: it went to its top); a step's key is brought into sight anew */
@@ -154,7 +155,7 @@
   function close() { if (!sheet) return; shut(); fit(); if (A) { A.guide(); if (kept && kept.b === A.el.slot.firstElementChild) A.el.slot.scrollTop = kept.y; kept = null; opened(); } }
   function opened() { asks = null; }   // the tab stands at its top again: what a step asks for is brought into sight anew
   function open(p) {
-    if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, TITLE[p]); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
+    if (!sheet && A) kept = { b: A.el.slot.firstElementChild, y: A.el.slot.scrollTop }; shut(); drop(); if (RD.OneOverM) RD.OneOverM.close(); var h = RD.PhoneView.hook(), a = app(); sheet = p; a.classList.add('pv-p', 'pv-p-' + p); el.head.hidden = false; put(el.title, title(p)); mark(); fit(); var low = geo.side || geo.H < 600; el.head.hidden = p === 'chart' && low; app().classList.toggle('bp-nohead', el.head.hidden); app().classList.toggle('bp-inhead', p === 'instructor' && low); put(el.chart, el.head.hidden ? 'Close' : 'Chart');   // little height: the chart gets the title's too, and its own key closes it
     A.guide(); if (p === 'instructor' && h) { h.selectTab('instructor'); cardTop(); fresh = false; } if (p === 'chart' && h) { window.dispatchEvent(new Event('resize')); h.drawChart(); }
   }
   /* THE INSTRUCTOR'S CARD OPENS AT ITS TOP, and so does each new step, result or report in it: it came up at "More", its goal and actions out of sight (play-test 2026-12-26). A step that comes while a finger is down waits for it. */
@@ -199,7 +200,7 @@
   }
   function tick(s, todo) {
     bring();
-    if (!on || !A) return; state(); news(s);
+    if (!on || !A) return; state(); news(s); if (sheet === 'instructor') put(el.title, title(sheet));
     el.g.forEach(function (q) { var w = GUIDE.test(q.t.className + ' ' + [].map.call(q.t.querySelectorAll('[class*="glow"], [class*="hl-"]'), function (x) { return x.getAttribute('class'); }).join(' ')); if (q.w !== w) { q.w = w; q.b.classList.toggle('bp-want', w); } });
     var n = 0, fresh = false, crit = false; (s.alarms || []).forEach(function (a) { if (a.state === 'clear') return; n++; if (a.state === 'active_unacknowledged') fresh = true; if (a.priority === 'critical') crit = true; });
     put(el.alarms, 'Alarms ' + n); el.alarms.classList.toggle('bp-act', n > 0); el.alarms.classList.toggle('bp-crit', crit); el.alarms.classList.toggle('bp-new', fresh);
@@ -210,7 +211,7 @@
       put(el.lt, end ? (ck.damaged ? 'Walkthrough ended' : 'Walkthrough complete') : ck ? 'Step ' + (ck.step_index + 1) + ' of ' + ck.step_total + (tb && !end ? tb.textContent : '') : 'Step'); put(el.lx, end ? 'Tap here for the result and the next one.' : line(w.s, t));
       var mm = end ? 'done' : ((/ckl-mark-(done|now)/.exec((w.s.querySelector('.ckl-line .ckl-mark') || {}).className) || [])[1] || ''), bad = !!w.s.querySelector('.ckl-line .ckl-line-out'); if (el.bad !== bad) { el.bad = bad; el.lx.classList.toggle('ckl-cond-out', bad); } if (el.mk !== mm) { el.mk = mm; el.lm.innerHTML = RD.CklShort.markSvg(mm); }   // the card's own mark
       el.back.disabled = !w.back || w.back.disabled; el.next.disabled = !w.go || w.go.disabled; el.next.classList.toggle('bp-ready', !el.next.disabled);
-    } else { if (el.mk) { el.mk = ''; el.lm.innerHTML = ''; } var co = (s.instructor || {}).coach, m = off ? ['Reactor tripped', co && co.next && document.querySelector('#instrCurrent .coach') ? co.next.brief : A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
+    } else { if (el.mk) { el.mk = ''; el.lm.innerHTML = ''; } var co = (s.instructor || {}).coach, m = off ? ['Reactor tripped', co && co.next && document.querySelector('#instrCurrent .coach') ? co.next.brief : A.el.why.textContent] : todo && todo.length ? ['Needs attention', todo[0].t] : title('instructor') === 'Scenario' ? ['Scenario', 'Tap here for its steps.'] : ['Instructor', 'Free play']; put(el.lt, m[0]); put(el.lx, m[1] || ''); }
     el.line.classList.toggle('bp-warn', !w && !off && !!(todo && todo.length)); el.line.classList.toggle('bp-red', !w && off);   // the colour rule: red for a trip
   }
   function line(s, t) { return (t || s).textContent.replace(/\s+/g, ' ').trim().slice(0, 160); }

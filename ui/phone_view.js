@@ -653,16 +653,18 @@
     var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = ''; again(); settle();
   }
   var PANELS = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
+  function word() { return RD.SideWord ? RD.SideWord() : 'Instructor'; }   // the first tab's name: Walkthrough, Scenario or Instructor
   function togglePanel(p) { if (panel === p) setPanel(null); else { closeSheet(); setPanel(p); } again(); }
   function setPanel(p) {
     var a = app(); if (!a) return;
     if (panel) a.classList.remove('pv-p', 'pv-p-' + panel);
     panel = p; if (!p || !on) { panel = null; settle(); return; }
-    a.classList.add('pv-p', 'pv-p-' + p); el.ptitle.textContent = PANELS[p];
+    a.classList.add('pv-p', 'pv-p-' + p); el.ptitle.textContent = p === 'instructor' ? word() : PANELS[p];
     if (p === 'instructor') hook.selectTab('instructor');
     if (p === 'chart') { window.dispatchEvent(new Event('resize')); hook.drawChart(); }
   }
   function playState() {
+    if (el.instr && el.instr.textContent !== word()) el.instr.textContent = word(); if (panel === 'instructor') el.ptitle.textContent = word();
     var run = !$('playBtn').classList.contains('paused'); if (run === lastRunning || !el.play) return;
     lastRunning = run; el.play.textContent = run ? '❚❚' : '▶'; el.play.classList.toggle('pv-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
     clock();

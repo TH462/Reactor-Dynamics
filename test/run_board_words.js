@@ -9,7 +9,7 @@ function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PAS
 var KEY = {}; Object.keys(B.tabKey).forEach(function (k) { KEY[B.tabKey[k]] = k; });
 var HEADS = [].concat.apply(['Time Warp', 'Inject Failure', 'Cold Shutdown', 'Coolant pump', 'Control rods', 'Boron target', 'Load', 'Checks'], Object.keys(B.heads).map(function (k) { return B.heads[k]; }));
 /* tabs that are not the board's: the side panel's and the tour's own words */
-var SIDE = /^(Indications|Failure|Instructor|Alarms|Walkthroughs|the|a|A|The|this|its|own|other|each|Each|that|same)$/;
+var SIDE = /^(Indications|Failure|Instructor|Alarms|Walkthroughs|Walkthrough|Scenario|the|a|A|The|this|its|own|other|each|Each|that|same)$/;
 var OLD = B.OLD.concat(['CONTROL ROD POSITION', 'SHUTDOWN ROD POSITION', 'BORON CHEM', 'BORON STATUS', 'HTR PWR', 'INJ FLOW', 'SEAL INJ', 'NUC INSTR', 'AFW FLOW', 'CONDENSER COOLING', 'WATER TEMP', 'DISCG', 'CHARGING', 'CTMT', 'under SHUTDOWN', 'under CONTROL']);
 var OLDRE = new RegExp('(?<![A-Za-z-])(' + OLD.join('|') + ')(?![A-Za-z])'), CARD = /\b(on|under|beside) the [^.,;]{1,40}\bcard\b|\b(tile|tiles)\b|\bon the drawing\b/;
 /* words of an alarm, of a status, or of the trip list keep their capitals */

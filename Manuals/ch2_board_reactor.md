@@ -100,14 +100,14 @@ The plant can also refuse. The control stays where it was and a message says why
 
 ### 2.1.6 Closing parts of the board
 
-The side panel is the column at the far right, with the clock and the **Instructor**. It, the chart and the alarm list each have a **Close** button. What you close gets a button in the bar under the diagram: **Instructor**, **Chart** or **Alarms**. Press it to open that part again. The board remembers what you closed.
+The side panel is the column at the far right, with the clock and three tabs. The first tab is **Instructor** in free play. During a walkthrough it is called **Walkthrough**, and during a scenario **Scenario**. The side panel, the chart and the alarm list each have a **Close** button. What you close gets a button in the bar under the diagram: **Chart**, **Alarms** or, for the side panel, the name of its first tab. Press it to open that part again. The board remembers what you closed.
 
 - **Side panel closed.** The clock, the speeds and **Main Menu** move into the bar. The alarm list moves beside the diagram, and the chart gets the whole width.
 - **All three closed.** The diagram is at its largest.
-- **A message while the side panel is closed.** The **Instructor** button turns yellow and gets a dot. Press it to read the message.
+- **A message while the side panel is closed.** The button for the side panel turns yellow and gets a dot. Press it to read the message.
 - **An alarm while the list is closed.** The list does not open by itself. The **Alarms** button shows how many alarms there are and names the newest. It is yellow, or red for the most serious alarms.
 
-If you close the side panel during a walkthrough, a step line takes its place. It says what to do now and which check is still **To be met**, and it has the **Rewind step** and **Continue** buttons. When the Instructor has a message, the line says so. Open the Instructor to read it. Its left edge is yellow while there is something to do, green when the step is done and red when the reactor has tripped.
+If you close the side panel during a walkthrough, a step line takes its place. It says what to do now and which check is still **To be met**, and it has the **Rewind step** and **Continue** buttons. When the Instructor has a message, the line says so. Press **Walkthrough** to read it. Its left edge is yellow while there is something to do, green when the step is done and red when the reactor has tripped.
 
 A phone has no such bar. The next section covers it.
 
@@ -121,7 +121,7 @@ Hold the phone upright. The screen has these parts, from the top:
 | Six gauges | The same six readings. Tap one to see it large |
 | The diagram | Tap a part of the plant to open its tab. The diagram gets smaller while a tab is open |
 | **Control rods** and **Load** | Always in sight |
-| **Instructor** line | In a walkthrough it shows the step, with **Rewind** and **Continue**. Tap it to open the **Instructor**, **Indications** and **Inject Failure** tabs. **Chart** beside it opens the strip chart |
+| The message line | In a walkthrough it shows the step, with **Rewind** and **Continue**. In free play it reads **Instructor**, and in a scenario **Scenario**. Tap it to open the side panel's tabs. **Chart** beside it opens the strip chart |
 | The controls of the open tab | Scroll to see all of them |
 | The seven tabs and **Alarms** | Tap a tab to open it. Tap it again to close it. **Alarms** shows how many there are |
 
