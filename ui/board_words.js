@@ -26,6 +26,10 @@
     [/\bThe Hot leg gauge or the Cold leg gauge\b/g, 'The hot leg gauge or the cold leg gauge'], [/\bSubcooling and Pressurizer level\b/g, 'SUBCOOLING MARGIN and PRESSURIZER LEVEL'],
     [/\bHot leg and Cold leg, the two pipe temperatures on the diagram\b/g, 'the hot leg and cold leg temperatures, the two numbers to the right of the reactor on the diagram'],
     [/\bHot leg (and|or) Cold leg\b/g, function (m, o) { return 'the hot leg ' + o + ' cold leg temperature' + (o === 'and' ? 's' : ''); }],
+    [/: (Output|Reactor power|Primary pressure) (?=above|below|at or)/g, function (m, n) { return ': ' + n.toUpperCase() + ' '; }], [/\bMain feed in AUTO\b/g, 'SG FEED in AUTO'], [/\bCoolant flow about\b/g, 'RCP FLOW about'],
+    [/\b(Control|Shutdown) rods (?=below \d+ of|\d+ of 627[;.])/g, function (m, n) { return n.toUpperCase() + ' ROD POSITION '; }],
+    [/\bLoad was already raised\b/g, 'LOAD was already raised'], [/\bCoolant temp (?=\d)/g, 'AVG COOLANT TEMPERATURE '],
+    [/\bSafety injection off damaged\b/g, 'ECCS off damaged'], [/\bAuxiliary feed at 8 min, block valve shut and safety injection started\b/g, 'AUX FEED WATER at 8 min, block valve shut and ECCS started'],
     [/\bReactor power (does not answer|doesn't show)\b/g, 'REACTOR POWER $1'], [/\bSubcooling does not answer\b/g, 'SUBCOOLING MARGIN does not answer'], [/\bLoad is set (above|below)\b/g, 'LOAD is set $1'], [/\bMain feed is not in AUTO\b/g, 'SG FEED is not in AUTO'],
     [/\bCheck Control rods and\b(?! Shutdown)/g, 'Check CONTROL ROD POSITION and'], [/\bBoron reading\b/g, 'BORON STATUS'],
     [/\bSteam dump holds Coolant temp\b/g, 'The STEAM DUMP card reads TAVG'], [/\bSteam dump holds Steam pressure\b/g, 'The STEAM DUMP card reads STM PRESS'],
@@ -97,7 +101,7 @@
   function turn() {
     if (off()) return; var P = (RD.MANUAL_PROCEDURES || {}).pwr2 || []; walk(P); all(RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES); all(RD.FREE_PLAY_STARTS);
   }
-  function walk(P) { P.forEach(function (p) { all(p.steps); ['purpose', 'outcome', 'intro', 'open'].forEach(function (k) { if (typeof p[k] === 'string') p[k] = text(p[k]); else all(p[k]); }); p.steps.forEach(function (s) { delete s.tab; }); }); return P; }
+  function walk(P) { P.forEach(function (p) { all(p.steps); ['purpose', 'outcome', 'intro', 'open', 'prereq', 'precond'].forEach(function (k) { if (typeof p[k] === 'string') p[k] = text(p[k]); else all(p[k]); }); p.steps.forEach(function (s) { delete s.tab; }); }); return P; }
   /* a table of labels: a whole name first, then as a sentence */
   var LABEL = { 'Control rods': 'CONTROL ROD POSITION', 'Shutdown rods': 'SHUTDOWN ROD POSITION', 'Boron target': 'BORON target', 'RCS inventory': 'RCS INVENTORY' };
   function names(o) { Object.keys(o).forEach(function (k) { if (typeof o[k] === 'string' && (k === 'label' || k === 'bool' || !/^(dim|u|suffix)$/.test(k))) o[k] = LABEL[o[k]] || NAMES[o[k]] || text(o[k]); }); }

@@ -762,7 +762,7 @@
       'Where primary heat becomes steam — the plant\'s heat sink and the boundary between the loops.',
       /* First, so a 1366x768 screen shows it without a scroll. MEASURED 2026-12-25, trip from full power:
        * 33.7 points at 23 s (36.6 with the cutaway), over 10 points for 105 s. */
-      (CARDS ? 'For about two minutes after a trip from full power, Steam gen. level reads up to about 35 points below the water drawn here. ' : '') +   // the old board draws the water at the gauge's level
+      'For about two minutes after a trip from full power, Steam gen. level reads up to about 35 points below the water drawn here. ' +   // true on both: the old board draws the wide range (33.8 points at the lowest, over 10 for 106 s)
       'Primary water flows through the U-tubes; secondary water boils around them. The tube boundary ' +
       'is what keeps the two sides separate, and a tube rupture is what breaches it. If the primary boils, the tubes and the bowl under ' +
       'them show it: white bubbles while it flows, steam over standing water when it hardly does. Level, pressure ' +
@@ -1330,6 +1330,7 @@
    * through ui/board_words.js in entry(). A pair whose first sentence is no longer in the text above is a text that was edited here and not there: test/run_board_names_old.js reports it (oldMissing). */
   var OLD = {
     bdVlvPorv: { title: 'PORV: OPEN / CLOSE' },
+    steamGenerator: { say: [['Steam gen. level reads up', 'STEAM GENERATOR LEVEL reads up']] },
     ims14ylw4az: { say: [
       ['Everything that moves neutrons by hand is here.',
         'Everything that moves neutrons by hand lives on this card.'],
