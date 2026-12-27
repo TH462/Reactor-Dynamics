@@ -1,4 +1,4 @@
-/* CLASSIC BOARD (?board=classic), 2026-12-26: the first phone layout (ui/phone_view.js, ?phone=a, ?phone=overview), which only that board has. The new phone page: verify_phone_cards_ui.js, verify_phone_sizes_ui.js, verify_first_play_ui.js.
+/* THE DEFAULT BOARD, 2026-12-26: the first phone layout (ui/phone_view.js, ?phone=a, ?phone=overview), which only that board has. The new phone page: verify_phone_cards_ui.js, verify_phone_sizes_ui.js, verify_first_play_ui.js.
  * verify_phone_ui.js: the PWR board on a phone held upright (ui/phone_view.js), real browser, emulated touch.
  * node test/verify_phone_ui.js              the gate
  * node test/verify_phone_ui.js --break=ID   the part that owns ID, with one defect put into the served source: ID's check must go red
@@ -393,7 +393,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
     var c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, isMobile: !!phone, hasTouch: !!phone }), p = await c.newPage();
     p.on('pageerror', function (e) { errs.push(e.message); }); p.setDefaultTimeout(5000);
     if (safe) await p.route(/phone_view\.(js|css)$/, async function (r) { var q = await r.fetch(), x = await q.text(); r.fulfill({ response: q, body: x.split('env(safe-area-inset-top)').join('59px').split('env(safe-area-inset-bottom)').join('34px') }); });
-    await p.goto(url + (engine || 'pwr2') + '&board=classic'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.waitForTimeout(1000);
+    await p.goto(url + (engine || 'pwr2') + ''); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.waitForTimeout(1000);
     await p.evaluate(function () { var m = document.getElementById('missionClose'); if (m) m.click(); }); await p.waitForTimeout(300);
     p.W = function (ms) { return p.waitForTimeout(ms); }; p.cdp = await c.newCDPSession(p); return p;
   }
@@ -523,7 +523,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
         for (var size of brk ? [[390, 844]] : [[390, 844], [375, 667]]) {
           var c = await b.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), p = await c.newPage(), cdp = e === 'chromium' && await c.newCDPSession(p), at = e + ' ' + size[0];
           runs++; p.on('pageerror', function (x) { errs.push(x.message); }); p.setDefaultTimeout(5000); p.W = function (ms) { return p.waitForTimeout(ms); };
-          await p.goto(url + 'pwr2&board=classic'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.W(1000);
+          await p.goto(url + 'pwr2'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.W(1000);
           await p.evaluate(function (safari) {
             var x = document.getElementById('missionClose'); if (x) x.click(); window.SENT = []; var s = RD.__dev.service(), h = s.handleCommand; s.handleCommand = function (q) { SENT.push(q.action); return h.apply(this, arguments); };
             if (safari) return; var gone = false; window.addEventListener('pointerdown', function (v) { gone = v.defaultPrevented; }); window.addEventListener('click', function (v) { if (gone && v.isTrusted) { v.stopImmediatePropagation(); v.preventDefault(); } gone = false; }, true);

@@ -153,7 +153,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     await p.close();
     /* a touch screen at phone width: its number pad has no Enter key */
     p = await b.newPage({ viewport: { width: 393, height: 800 }, hasTouch: true, isMobile: true }); for (var old of [false, true]) {   // the classic board's boxes have a Set key, the phone board's have Enter
-    await p.goto(URL + (old ? '&board=classic' : '')); await p.waitForSelector('#cklRun', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, BREAKS[br]);
+    await p.goto(URL + (old ? '' : '&board=new')); await p.waitForSelector('#cklRun', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, BREAKS[br]);
     await cmd({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); await cmd({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); await p.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 1; }); await run(3);
     await p.waitForFunction(function () { return /Type 75/.test(document.getElementById('cklRun').textContent); });
     var ph = await p.evaluate(function () { return { t: document.getElementById('cklRun').textContent, s: RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === 'pwr_lower_power'; })[0].steps[1].do[1].t }; });
@@ -253,8 +253,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     ck('...a lit one is solid, the same green as on the desktop card', !c.cont.off && c.cont.bg === lit.cont.bg && !/, 0\)/.test(c.cont.bg), [c.cont, lit.cont]);
     ck('...and "Press Continue" is said once on the open step', says(c.text, /press continue/gi) === 1, c.text); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(200); c = await card(p); ck('...and once on the closed line', says(c.text, /press continue/gi) === 1, c.text);
     await p.close(); if (br && FAR[br] < 3) return { n: n, bad: bad };
-    /* CLASSIC BOARD (?board=classic), 2026-12-26: its phone page scrolls and holds the card; the phone board opens it in a sheet (verify_phone_cards_ui.js) */
-    for (var z of [[393, 760], [360, 640]]) { var o = { viewport: { width: z[0], height: z[1] }, hasTouch: true, isMobile: true }, nm = z.join('x') + ' page, '; p = await b.newPage(o); p.setDefaultTimeout(15000); await start(p, br, '&board=classic'); await p.evaluate(function () { document.querySelectorAll('.manual-overlay, #manualOverlay').forEach(function (e) { e.hidden = true; }); });
+    /* THE DEFAULT BOARD, 2026-12-26: its phone page scrolls and holds the card; the phone board opens it in a sheet (verify_phone_cards_ui.js) */
+    for (var z of [[393, 760], [360, 640]]) { var o = { viewport: { width: z[0], height: z[1] }, hasTouch: true, isMobile: true }, nm = z.join('x') + ' page, '; p = await b.newPage(o); p.setDefaultTimeout(15000); await start(p, br, ''); await p.evaluate(function () { document.querySelectorAll('.manual-overlay, #manualOverlay').forEach(function (e) { e.hidden = true; }); });
       for (k of [2, 5]) { await go(p, k); await p.evaluate(function () { document.getElementById('cklRun').scrollIntoView({ block: 'start' }); }); await p.waitForTimeout(200); c = await card(p); at = c.up;
         ck(nm + 'step ' + k + ': the hint shows what is cut off, nothing runs over the edge', c.cut && c.cue && c.wide < 1, [c.cut, c.cue, c.wide]);
         await p.evaluate(function () { document.getElementById('cklLog').scrollTop = 1e5; }); await p.waitForTimeout(150); await p.tap('[data-ckl-whyfold]'); await p.waitForTimeout(450); c = await card(p); var c2 = c; await p.tap('[data-ckl-whyfold]'); await p.waitForTimeout(300); c = await card(p); ck('...More shuts and opens under Continue, and the page does not move', !c2.more && c.more && c.more.below >= 0 && c2.up === at && c.up === at, [c2.up, c.more, c.up, at]); }

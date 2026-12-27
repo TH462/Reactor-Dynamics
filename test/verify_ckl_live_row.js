@@ -64,9 +64,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     }
     await p.close();
   }
-  // ------------------------------------------------- the step outlines (see the header)
+  // ------------------------------------------------- the step outlines (see the header), on the board players have and on the new one
+  for (var NB of [false, true]) { var on = NB ? ' (new board)' : '';
   var q = await b.newPage({ viewport: { width: 1600, height: 1000 } }), VALVE = 'imrppxt2aqd', KEY = 'bdVlvAccum';
-  await q.goto(URL + '&init=cold_shutdown'); await q.waitForSelector('#mainMenuBtn');   // cold: the valve starts shut
+  await q.goto(URL + '&init=cold_shutdown' + (NB ? '&board=new' : '')); await q.waitForSelector('#mainMenuBtn');   // cold: the valve starts shut
   var outlines = function () { return q.evaluate(function () {
     var stage = document.querySelector('.pwr-board-stage'), st = RD.PwrBoard.stepOutlineState(), ols = {}, halos = {}, cards = [];
     [].forEach.call(stage.querySelectorAll('.bd-step-ol'), function (o) {
@@ -98,8 +99,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   };
   await step9();
   var h9 = await outlines(), vo = h9.ols[VALVE];
-  ck('O1 heat-up step 9: the accumulator valve you are asked to PRESS pulses on its own outline', !!vo && vo.kind === 'press' && vo.anim === 'bdStepSil' && vo.w > 5, JSON.stringify(vo || null));
-  ck('O2 ...its rectangle keeps its glow class and paints nothing, while a watched card keeps its rectangle',
+  ck('O1 heat-up step 9: the accumulator valve you are asked to PRESS pulses on its own outline' + on, !!vo && vo.kind === 'press' && vo.anim === 'bdStepSil' && vo.w > 5, JSON.stringify(vo || null));
+  ck('O2 ...its rectangle keeps its glow class and paints nothing, while a watched card keeps its rectangle' + on,
      h9.halos[VALVE] === false && h9.cards.length >= 1 && h9.cards.every(Boolean), JSON.stringify(h9.halos) + ' cards ' + JSON.stringify(h9.cards));
   var at = await q.evaluate(function (id) {
     var sv = RD.__dev.service(), real = sv.handleCommand.bind(sv); window.__seen = [];
@@ -107,17 +108,17 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var r = RD.PwrBoard.tileFor(id).getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, e = document.elementFromPoint(x, y);
     return { x: x, y: y, under: e ? e.localName + '.' + (e.getAttribute('class') || '') : null, clone: !!(e && e.closest('.bd-step-ol')), open: sv.assembleSnapshot().true_state.accumulator_valve_open };
   }, VALVE);
-  /* the new board (2026-12-26): a click on the valve orders nothing, it opens the tab with the valve's key; the key is ringed and does the work */
-  await q.mouse.click(at.x, at.y); await q.waitForFunction(function (k) { var t = document.querySelector('[data-item="' + k + '"]'); return t && t.getClientRects().length && t.classList.contains('bd-key-press'); }, KEY, { timeout: 10000 }).catch(function () {});
-  var tab = await q.evaluate(function (k) { var t = document.querySelector('[data-item="' + k + '"]'), e = t && t.querySelector('button'); return { sent: window.__seen.slice(), tab: RD.BoardCards.state().open, home: RD.BoardCards.home(k), seen: !!(e && e.offsetWidth), lit: !!(t && t.classList.contains('bd-key-press') && getComputedStyle(t, '::after').animationName === 'bdStepSil') }; }, KEY);
+  /* the default board: the click works the valve. The new board: a click on the valve orders nothing, it opens the tab with the valve's key; the key is ringed and does the work */
+  var tab = null; await q.mouse.click(at.x, at.y); if (NB) { await q.waitForFunction(function (k) { var t = document.querySelector('[data-item="' + k + '"]'); return t && t.getClientRects().length && t.classList.contains('bd-key-press'); }, KEY, { timeout: 10000 }).catch(function () {});
+  tab = await q.evaluate(function (k) { var t = document.querySelector('[data-item="' + k + '"]'), e = t && t.querySelector('button'); return { sent: window.__seen.slice(), tab: RD.BoardCards.state().open, home: RD.BoardCards.home(k), seen: !!(e && e.offsetWidth), lit: !!(t && t.classList.contains('bd-key-press') && getComputedStyle(t, '::after').animationName === 'bdStepSil') }; }, KEY);
   await q.waitForTimeout(400);   /* a wrong stand-down comes with the click's own re-apply */
   tab.lit = tab.lit && await q.evaluate(function (k) { return document.querySelector('[data-item="' + k + '"]').classList.contains('bd-key-press'); }, KEY);
-  await require('./card_tabs.js').press(q, KEY);
+  await require('./card_tabs.js').press(q, KEY); }
   await q.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return !!(c.idx > 8 || (c.accsState && c.accsState[0] && c.accsState[0].met)); }, null, { timeout: 25000 }).catch(function () {});
   var got = await q.evaluate(function () { var sv = RD.__dev.service(), c = sv.instructor.checklist;
     return { seen: window.__seen, open: sv.assembleSnapshot().true_state.accumulator_valve_open, row: !!(c.idx > 8 || (c.accsState && c.accsState[0] && c.accsState[0].met)) }; });
-  ck('O3a a click on the valve through its outline orders nothing and opens the tab with its key, which is ringed', !at.clone && !tab.sent.length && tab.tab === tab.home && tab.seen && tab.lit, JSON.stringify(tab));
-  ck('O3 ...and the key opens the valve and checks the row', !at.clone && at.open === false && got.seen.indexOf('open_accumulator_valve') >= 0 && got.open === true && got.row,
+  if (NB) ck('O3a a click on the valve through its outline orders nothing and opens the tab with its key, which is ringed' + on, !at.clone && !tab.sent.length && tab.tab === tab.home && tab.seen && tab.lit, JSON.stringify(tab));
+  ck((NB ? 'O3 ...and the key opens the valve and checks the row' : 'O3 ...and a click on the valve through its outline opens it and checks the row') + on, !at.clone && at.open === false && got.seen.indexOf('open_accumulator_valve') >= 0 && got.open === true && got.row,
      JSON.stringify(got) + ', was open ' + at.open + ', under the pointer ' + at.under);
   await q.evaluate(function () {
     RD.__dev.cmd({ action: 'stop_checklist' });
@@ -128,9 +129,10 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await q.waitForTimeout(900);
   await step9();
   var tm = await outlines(), rv = tm.ols.reactorVessel;
-  ck('O4 a WATCHED component is outlined on its own art: a standing, steady outline on the reactor vessel', !!rv && rv.kind === 'watch' && rv.anim === 'none' && rv.opacity > 0.9 && rv.w > 20, JSON.stringify(rv || null));
-  ck('O5 ...the vessel rectangle paints nothing, and the watched cards keep theirs',
+  ck('O4 a WATCHED component is outlined on its own art: a standing, steady outline on the reactor vessel' + on, !!rv && rv.kind === 'watch' && rv.anim === 'none' && rv.opacity > 0.9 && rv.w > 20, JSON.stringify(rv || null));
+  ck('O5 ...the vessel rectangle paints nothing, and the watched cards keep theirs' + on,
      tm.halos.reactorVessel === false && tm.cards.length >= 1 && tm.cards.every(Boolean), JSON.stringify(tm.halos) + ' cards ' + JSON.stringify(tm.cards));
+  await q.close(); }
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

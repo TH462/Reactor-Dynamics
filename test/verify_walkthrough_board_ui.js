@@ -7,7 +7,7 @@
  * Run: node test/verify_walkthrough_board_ui.js
  */
 'use strict';
-var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&board=cards&init=', pass = 0, fail = 0;
+var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1&init=', pass = 0, fail = 0;
 require('../ui/manual_procedures.js'); require('../layers/instructor_rules.js'); require('../scenarios/pwr_instructor_rules.js');
 var B = require('./board_names.js'), RD = globalThis.RD, S = RD.CklShort, TABS = Object.keys(B.tabKey), KEY = {}; TABS.forEach(function (k) { KEY[B.tabKey[k]] = k; });
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (!ok && d && d.length ? '\n      ' + d.slice(0, 60).join('\n      ') : '')); }

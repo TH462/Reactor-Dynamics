@@ -212,8 +212,8 @@ function ck(name, ok, detail) {
   });
   ck('QW1c phone board 390x844: 14 alarms in the Alarms panel, each inside the screen and reachable', pa.on && pa.tiles === 14 && pa.wide === 0 && pa.hidden.length === 0, JSON.stringify(pa));
   await ph.ctx.close();
-  /* CLASSIC BOARD (?board=classic), 2026-12-26: a walkthrough there keeps the older small layout, a page that scrolls, which the checks below are about; the phone board has no such page. */
-  ph = await alarmRig({ width: 390, height: 844 }, '&board=classic');
+  /* THE DEFAULT BOARD, 2026-12-26: a walkthrough there keeps the older small layout, a page that scrolls, which the checks below are about; the phone board has no such page. */
+  ph = await alarmRig({ width: 390, height: 844 }, '');
   await ph.page.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); });
   await ph.page.waitForFunction(function () { return !RD.PhoneView.active(); }, null, { timeout: 15000 }); await ph.page.waitForTimeout(800);
   ck('the RESTORE lamp lit in one run does not light in the next, after a reset', await ph.page.evaluate(function () {
@@ -465,7 +465,7 @@ function ck(name, ok, detail) {
   await z.ctx.close();
 
   // ---- QW7 ---------------------------------------------------------------------------------
-  var o = await session({ width: 1366, height: 768 }, '&board=classic');   // CLASSIC BOARD, 2026-12-26: the opener lesson was drawn for it (verify_opener_ui.js)
+  var o = await session({ width: 1366, height: 768 }, '');   // CLASSIC BOARD, 2026-12-26: the opener lesson was drawn for it (verify_opener_ui.js)
   await o.page.click('#tabbar [data-tab="instructor"]').catch(function () {});
   await o.page.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 10000 });
   await o.page.click('#instrCurrent [data-opener-start]');
@@ -906,7 +906,7 @@ function ck(name, ok, detail) {
     return { c: c, p: p, menu: menu };
   };
   for (var nw of [[390, 844, true], [820, 1180, true], [1024, 768, false], [1180, 820, false], [1200, 1000, true]]) {
-    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup', nw[0] === 390 ? '&board=classic' : '');   // the phone board has its own step card: verify_phone_cards_ui.js
+    var nt = nw[0] + 'x' + nw[1], nq = await qwOpen(nw[0], nw[1], 'pwr_heatup', nw[0] === 390 ? '' : '');   // the phone board has its own step card: verify_phone_cards_ui.js
     if (nw[0] === 1024) ck('QW12 the menu says how long every walkthrough takes', nq.menu.length >= 6 && nq.menu.every(function (t) { return /About \d+ minutes/.test(t); }), nq.menu.length + ' rows');
     var nr = await nq.p.evaluate(function () {
       var d = document.querySelector('#viewArea').getBoundingClientRect(), c = document.querySelector('#instructorCard').getBoundingClientRect();
@@ -935,17 +935,17 @@ function ck(name, ok, detail) {
   }
   var qs = await browser.newContext({ viewport: { width: 1024, height: 768 } }), qsp = await qs.newPage();
   await qsp.addInitScript(function () { localStorage.setItem('RD_CARD_SPLIT', '{"simW":900}'); });
-  await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
+  await qsp.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&board=new');
   await qsp.waitForSelector('.pwr-board-stage .cc-panel'); await qsp.waitForTimeout(800);
   var qsw = await qsp.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_CARD_SPLIT')]; });
   ck('QW12 a panel width saved in a large window leaves the board its room in a small one, and stays saved', qsw[0] > 350 && /900/.test(qsw[1]), qsw.join(' '));
   await qs.close();
-  /* SIZES DRAGGED ON THE BOARD BEFORE 1.12 (RD_BOARD_SPLIT) are not the new board's: it starts at its own, leaves the old ones stored for ?board=classic, and keeps what is dragged on it.
+  /* SIZES DRAGGED ON THE BOARD BEFORE 1.12 (RD_BOARD_SPLIT) are not the new board's: it starts at its own, leaves the old ones stored for the default, and keeps what is dragged on it.
    * INJECTION (2026-12-26): one key for both boards in pwr_board.js -> red, the plant 642 px wide for 964. */
   var qr = async function (q, old) { var c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await c.newPage(); if (old) await p.addInitScript(function (v) { if (!localStorage.getItem('RD_BOARD_SPLIT')) localStorage.setItem('RD_BOARD_SPLIT', v); }, old);
-    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&channel=public' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
+    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
     qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
-  var qr0 = await qr('', null), qrA = await qrw(qr0), qr1 = await qr('', OLDS), qrB = await qrw(qr1), qr2 = await qr('&board=classic', OLDS), qrC = await qrw(qr2);
+  var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2);
   var qb = await qr1.locator('.bd-split-v').boundingBox(); await qr1.mouse.move(qb.x + qb.width / 2, qb.y + qb.height / 2); await qr1.mouse.down(); await qr1.mouse.move(qb.x + qb.width / 2 - 100, qb.y + qb.height / 2, { steps: 5 }); await qr1.mouse.up(); await qr1.waitForTimeout(300);
   var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200); var qrE = await qrw(qr1);
   ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the classic board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrA[0] - 200 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }), JSON.stringify([qrA, qrB, qrC, qrD, qrE]));

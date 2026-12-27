@@ -3,12 +3,12 @@
  *   node test/verify_experiment_ui.js [--only=<part>]      parts: offer play odd red; --small: play at 1366x768 only
  * RED: the same checks with a defect put into the page; each must fail, or this runner does. */
 'use strict';
-const path = require('path'), { chromium } = require('playwright-core'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1';
+const path = require('path'), { chromium } = require('playwright-core'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1';
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); let pass = 0, fail = 0, B;
 const ck = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (ok || d == null ? '' : '   (' + (typeof d === 'string' ? d : JSON.stringify(d)) + ')')); };
 async function open(q, w, h, init) {
   const c = await B.newContext({ viewport: { width: w || 1600, height: h || 1000 } }), p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); if (init) await p.addInitScript(init);
-  await p.goto(BASE + q + (init ? '' : '&flags=+openers'));   // Lessons are off in every build (site/flags.js, owner 2026-12-25): switched on here, but not for the public page
+  await p.goto(require('./card_tabs').at(BASE + q + (init ? '' : '&flags=+openers')));   // Lessons are off in every build (site/flags.js, owner 2026-12-25): switched on here, but not for the public page
   await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); await p.waitForTimeout(900); return p;
 }
 const cats = p => p.evaluate(() => [...document.querySelectorAll('#mpModes [data-mmode]')].map(e => e.getAttribute('data-mmode')).join());
@@ -73,10 +73,10 @@ const RED = {
   if (!ONLY || ONLY === 'offer') {
     p = await open(''); ck('card board: the menu ends with Lessons', await cats(p) === 'free,accidents,walkthroughs,lessons', await cats(p)); await p.click('[data-mmode="lessons"]');
     const l = await p.$$eval('#mpContent [data-mlesson]', e => e.map(x => x.getAttribute('data-mlesson')).join()); ck('and Lessons offers this one alone', l === 'experiment_load', l); await p.context().close();
-    p = await open('&board=classic'); ck('the classic board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
+    p = await open('&board=old'); ck('the classic board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
     p = await open('', 0, 0, PUB); ck('public, card board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
-    p = await open('&board=classic&mmode=lessons'); ck('a link to Lessons opens the list where there are none', !/lesson/i.test(await p.textContent('#mpContent'))); await p.context().close();
-    p = await open('&board=classic&lesson1=1'); await p.click('[data-mmode="lessons"]'); ck('the old lesson opens by its own door alone', !!await p.$('[data-mlesson="lesson_shut_down"]') && !await p.$('[data-mlesson="experiment_load"]')); await p.context().close();
+    p = await open('&board=old&mmode=lessons'); ck('a link to Lessons opens the list where there are none', !/lesson/i.test(await p.textContent('#mpContent'))); await p.context().close();
+    p = await open('&board=old&lesson1=1'); await p.click('[data-mmode="lessons"]'); ck('the old lesson opens by its own door alone', !!await p.$('[data-mlesson="lesson_shut_down"]') && !await p.$('[data-mlesson="experiment_load"]')); await p.context().close();
   }
   if (!ONLY || ONLY === 'play') for (const [w, h] of [[1600, 1000], [1366, 768]].filter(q => !process.argv.includes("--small") || q[0] === 1366)) {
     const z = w + 'x' + h + ': '; p = await open('', w, h); await start(p); const l0 = await lay(p);

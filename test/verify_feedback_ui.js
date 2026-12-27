@@ -93,7 +93,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     opts = opts || {}; var small = opts.w < 700;
     var p = await ctx.newPage();
     p.on('pageerror', function (e) { errs.push(e.message); });
-    await p.goto(URL + (small ? '&board=classic' : '')); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
+    await p.goto(URL + (small ? '' : '')); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     if (!process.env.NOFONT) await p.addStyleTag({ content: FONT });   // NOFONT=1: the system font, for screenshots
     await p.evaluate(function () {
       window.__ev = [];
@@ -155,7 +155,7 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
   await ctx.close();
 
   /* ---- 2. fresh browsers: each way out ---- */
-  /* CLASSIC BOARD (?board=classic) below 700 px, 2026-12-26: the new phone board has no tab row and keeps Feedback in its menu, so nothing points at it there (checked below).
+  /* THE DEFAULT BOARD below 700 px, 2026-12-26: the new phone board has no tab row and keeps Feedback in its menu, so nothing points at it there (checked below).
    * Free play held upright is the phone board, which has no tab row; a walkthrough keeps the older small layout these checks are about. */
   async function oldPhone(q) {
     if (!await q.evaluate(function () { return RD.PhoneView.active(); })) return;
@@ -249,9 +249,9 @@ var FONT = 'body, body * { font-family: Verdana, sans-serif !important; }';
     await cg.close();
   }
   var cgp = await ctxFor(390, 844), pgp = await cgp.newPage();
-  await pgp.goto(URL); await pgp.waitForSelector('.bp-alarms'); await closeMenu(pgp); await pgp.click('.bp-alarms'); await pgp.evaluate(function () { RD.__dev.nudge().runS = 200; }); await pgp.waitForTimeout(2500);
+  await pgp.goto(URL + '&board=new'); await pgp.waitForSelector('.bp-alarms'); await closeMenu(pgp); await pgp.click('.bp-alarms'); await pgp.evaluate(function () { RD.__dev.nudge().runS = 200; }); await pgp.waitForTimeout(2500);
   ck('390 px, the phone board: the button is in the menu, so no note points at it over the plant', await pgp.evaluate(function () { return RD.BoardPhone.active() && !document.getElementById('fbNudge') && !document.getElementById('fbHeaderBtn').offsetParent; }));
-  await pgp.goto(URL + '&board=classic'); await pgp.waitForSelector('#mainMenuBtn', { state: 'attached' }); await closeMenu(pgp); await oldPhone(pgp); await pgp.click('#tabbar button[data-tab="indications"]');
+  await pgp.goto(URL + ''); await pgp.waitForSelector('#mainMenuBtn', { state: 'attached' }); await closeMenu(pgp); await oldPhone(pgp); await pgp.click('#tabbar button[data-tab="indications"]');
   await pgp.waitForSelector('#fbNudge', { timeout: 3000 }).catch(function () {});
   if (SHOTS) await pgp.screenshot({ path: path.join(SHOTS, 'nudge_390.png') });
   if (SHOTS && await shown(pgp)) { await pgp.click('#fbNudgeGo'); await pgp.waitForTimeout(300); await pgp.screenshot({ path: path.join(SHOTS, 'form_390.png') }); }

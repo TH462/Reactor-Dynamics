@@ -56,3 +56,5 @@ var two = function () { return new Promise(function (r) { requestAnimationFrame(
 exports.settled = async function (p) { var t = await p.evaluate(function () { return RD.__dev.service().simTime; });
   await p.waitForFunction(function (t) { var s = RD.PwrBoard.lastSnapshot(); return !!s && s.metadata.sim_time >= t - 1e-6; }, t, { timeout: 10000 }).catch(function () {}); await p.evaluate(two); };
 exports.drew = async function (p) { await p.waitForFunction(function () { return RD.PwrBoard.lastSnapshot() === window.__sn; }, null, { timeout: 10000 }).catch(function () {}); await p.evaluate(two); };
+/* The runners of the new board ask for it (?board=new, a test build only) in their one address; a case about the board players have adds "&board=old", which takes that away again: no parameter is the default. */
+exports.at = function (url) { return /&board=old\b/.test(url) ? url.replace(/&board=(?:new|old)\b/g, '') : url; };

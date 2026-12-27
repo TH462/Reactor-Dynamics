@@ -92,7 +92,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
       lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), card: a && a.innerText }; }); };
   var touch = false;   // the next page `begin` opens is a touch screen
   var patch = null;   // a piece of ui/app.js taken out of the page `begin` opens
-  var board = '';   // '&board=classic': the next page has the classic board
+  var board = '';   // '': the next page has the classic board
   var begin = async function (leg, step, off, noFlags) {
     if (ctx) await ctx.close();
     ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: touch }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
@@ -152,10 +152,10 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: Primary pressure rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
 
     /* At this size the page itself opens with the panel below its fold: `seen` is about the panel, not the screen. `down`: how far the player has scrolled the panel; `hand`: their pointer moves in the panel as the notice comes up; `cut`: a line of the page taken out */
-    /* CLASSIC BOARD (?board=classic), 2026-12-26: there a small window has the panel in the page, long enough to be scrolled past the notice; the phone board opens it in a sheet from the top */
+    /* THE DEFAULT BOARD, 2026-12-26: there a small window has the panel in the page, long enough to be scrolled past the notice; the phone board opens it in a sheet from the top */
     var noticeAt = async function (cut, down, hand, finger) {
       touch = !!finger;
-      patch = cut; board = '&board=classic'; await begin('pwr_lower_power', 1); board = ''; patch = null; touch = false; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
+      patch = cut; board = ''; await begin('pwr_lower_power', 1); board = ''; patch = null; touch = false; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
       await ev(function (y) { document.getElementById('cklLog').scrollTop = y; }, down); await wait(300);
       var get = function () { return ev(function () { var e = document.querySelector('.ckl-trip'), l = document.getElementById('cklLog'); if (!e || !l) return null; var a = e.getBoundingClientRect(), b = l.getBoundingClientRect(); return { seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, top: Math.round(l.scrollTop), text: e.innerText.slice(0, 110) }; }); };
       await turbineTrip(); await ride(6);

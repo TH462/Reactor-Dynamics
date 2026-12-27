@@ -15,7 +15,7 @@ var IDS = ['missionOverlay', 'settingsOverlay', 'helpOverlay', 'manualOverlay', 
   async function load(qs, inj) {
     p = await ctx.newPage(); p.errs = []; p.hit = 0; p.on('pageerror', function (e) { p.errs.push(e.message); }); var U = 'file://' + path.join(ROOT, 'ui', 'shell.html');
     if (inj) await p.route('**/' + inj[0] + '*', function (g) { var t = fs.readFileSync(path.join(ROOT, 'ui', inj[0]), 'utf8'); p.hit = t.split(inj[1]).length - 1; return g.fulfill({ contentType: /css/.test(inj[0]) ? 'text/css' : /html/.test(inj[0]) ? 'text/html' : 'text/javascript', body: t.replace(inj[1], function () { return inj[2]; }) }); });
-    await p.goto(U + '?engine=pwr2&dev=1&init=hot_full_power' + (qs == null ? '' : qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); await p.waitForTimeout(700); return p;
+    await p.goto(require('./card_tabs').at(U + '?engine=pwr2&board=new&dev=1&init=hot_full_power' + (qs == null ? '' : qs))); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); await p.waitForTimeout(700); return p;
   }
   async function menuShut() { if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(300); }
   async function open(w, h, qs, inj, o) { ctx = await b.newContext(Object.assign({ viewport: { width: w, height: h } }, o || {})); await load(qs, inj); await menuShut(); return p; }
@@ -31,7 +31,7 @@ var IDS = ['missionOverlay', 'settingsOverlay', 'helpOverlay', 'manualOverlay', 
     } return bad;
   }
   var PH = { hasTouch: true, isMobile: true };
-  for (var v of [['1366x768, side panel closed', 1366, 768, null, 'side'], ['1366x768, all closed', 1366, 768, null, 'all'], ['1600x1000, open', 1600, 1000, null], ["the classic board", 1366, 768, '&board=classic'], ["the classic board, its panel hidden", 1366, 768, '&board=classic', 'old'], ['phone', 390, 844, null, null, PH], ['phone sideways', 844, 390, null, null, PH]]) {
+  for (var v of [['1366x768, side panel closed', 1366, 768, null, 'side'], ['1366x768, all closed', 1366, 768, null, 'all'], ['1600x1000, open', 1600, 1000, null], ["the classic board", 1366, 768, '&board=old'], ["the classic board, its panel hidden", 1366, 768, '&board=old', 'old'], ['phone', 390, 844, null, null, PH], ['phone sideways', 844, 390, null, null, PH]]) {
     await open(v[1], v[2], v[3], null, v[5]); await p.evaluate(function (k) { if (k === 'old') document.getElementById('demoBtn').click(); else if (k) (k === 'all' ? ['side', 'chart', 'alarms'] : ['side']).forEach(function (x) { RD.BoardPanels.set(x, true); }); }, v[4]); await p.waitForTimeout(400);
     r = await windows(); ck('WINDOWS ' + v[0] + ': all nine open, are seen, take the focus, close and give it back', !r.length && !p.errs.length, [r, p.errs]); await shut();
   }
