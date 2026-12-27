@@ -2726,12 +2726,12 @@
    * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
   InstructorLayer.prototype._lookNow = function (on) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
-    if (!st || !sn || !K || !K.slowAsked(st) || c.awaitingAck) { this._lookSt = null; return; }
+    if (!st || !sn || !K || !(K.slowAsked(st) || st.stand) || c.awaitingAck) { this._lookSt = null; return; }
     var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
     if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
     if (g && (g.moving || g.held)) return;
     var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: false });
-    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, to: K.SLOW_MOST, detail: ask };
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, order: !!st.stand && K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0, to: K.SLOW_MOST, detail: ask };
     q.on = !!ask;
   };
   /* `was`: a rule has been due in this step (the "back in range" line) */
@@ -2741,22 +2741,19 @@
     if (on && w && st && RD.CklShort && RD.CklShort.band(st) && RD.CklShort.ruleOn(st, { accs: c.accsState, when_on: on, awaiting_ack: !!c.awaitingAck })) w.was = true;
     return on;
   };
+  InstructorLayer.prototype._standSay = function () { return (this._whenSt && this._whenSt.stand) || null; };
   InstructorLayer.prototype._bandOut = function () { return !!(this._whenSt && this._whenSt.out); };
   InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
   InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
-    if (!st || !st.do || !snapshot || !st.do.some(function (d) { return d.when; })) { this._whenSt = null; return null; }
+    if (!st || !st.do || !snapshot || !(st.stand || st.do.some(function (d) { return d.when; }))) { this._whenSt = null; return null; }
     var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._whenSt, key = c.procedure_id + '#' + c.idx;
     if (!w || w.key !== key || w.c !== c || t < w.t) w = this._whenSt = { key: key, c: c, on: [], since: [], set: [], mean: {} };
     Object.keys(WHEN_MEAN).forEach(function (p) { var r = readParam(snapshot, p).value; w.mean[p] = typeof w.mean[p] !== 'number' || typeof r !== 'number' ? r : r + (w.mean[p] - r) * Math.exp(-(t - w.t) / WHEN_MEAN[p]); });
     /* how fast ΔREF moves, °C a plant-second, over the last 20 */
     var H = w.hist || (w.hist = []); H.push([t, w.mean.tavg_tref_dev_c]); while (H.length > 2 && t - H[1][0] >= 20) H.shift(); w.pace = t - H[0][0] >= 10 ? (H[H.length - 1][1] - H[0][1]) / (t - H[0][0]) : 0;
     w.t = t; var bank = readParam(snapshot, 'control_bank_steps').value; if (w.bankT == null || bank !== w.bank) { w.bank = bank; w.bankT = t; }
-    /* THE RANGE OF A `band` ACTION, judged by itself (critic, 2026-12-25): the line under it read the rules, and a `fix` that comes first puts the rules out, so it said "in range" at -9 °F. The same mean, margin and time as the rules */
-    var bd = st.do.filter(function (d) { return d.out; })[0], q0 = bd && bd.out; w.out = null;
-    if (q0) { var bv = q0.p in w.mean ? w.mean[q0.p] : readParam(snapshot, q0.p).value, m = w.outOn ? WHEN_BAND[q0.p] || 0 : 0, is = typeof bv === 'number' && (bv < q0.lo + m || bv > q0.hi - m);
-      if (w.outOn == null || is === w.outOn) { w.outOn = is; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = is; w.outT = null; }
-      w.out = w.outOn; }
+    this._standNow(st, snapshot, w, t);
     return st.do.map(function (d, i) {
       if (!d.when) return false;
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
@@ -2779,6 +2776,25 @@
       else if (t - w.since[i] >= WHEN_HOLD_S) { w.on[i] = all; w.since[i] = null; }
       return w.on[i];
     });
+  };
+  /* THE STANDING ORDER'S OWN READING (`stand`, RD.CklShort; owner, 2026-12-26), judged by itself, apart from its lines (critic, 2026-12-25: a `fix` that comes first puts the lines out, and the card said "in range" at -9 °F). `out`: past a limit, with the
+   * mean, margin and time of the rules. `soon`: inside, and at the pace of the last plant-minute past it in two, or past `near` where the order has one (Startup rate jumps with every step of the rods). Nothing is `soon` until the rods have been still
+   * a plant-minute: a held button moves the reading as the player wants it. `from`, `after_s`: not begun. `hi_from`, `hi_to`: from which reading, up to which check the upper limit counts */
+  var SOON_AHEAD = 120, SOON_OVER = 60;
+  InstructorLayer.prototype._standNow = function (st, sn, w, t) {
+    w.out = null; w.stand = null; var o = st.stand, c = this.checklist; if (!o) return; var self = this, q = o.out, met = function (p) { return !p || self._grade(sn, p).met; };
+    if (!met(o.from) || (o.after_s && (c.enterT == null || t - c.enterT < o.after_s))) { w.outOn = null; w.trend = null; w.stand = { s: 'idle' }; return; }
+    var v = q.p in w.mean ? w.mean[q.p] : readParam(sn, q.p).value, m = WHEN_BAND[q.p] || 0, row = RD.CklShort.nextRow(st, c.accsState), top = met(o.hi_from) && !(o.hi_to != null && row > o.hi_to); if (typeof v !== 'number') return;
+    var past = function (x, k) { return q.lo != null && x < q.lo + k ? 'lo' : top && q.hi != null && x > q.hi - k ? 'hi' : ''; }, now = past(v, w.outOn ? m : 0);
+    if (w.outOn == null || !!now === w.outOn) { w.outOn = !!now; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = !!now; w.outT = null; }
+    w.out = w.outOn; var T = w.trend && w.trend.bankT === w.bankT ? w.trend : (w.trend = { bankT: w.bankT, h: [], side: '', since: null });
+    T.h.push([t, v]); while (T.h.length > 2 && t - T.h[1][0] >= SOON_OVER) T.h.shift();
+    var n = T.h.length >> 1, mid = function (a) { var x = 0, y = 0; a.forEach(function (e) { x += e[0]; y += e[1]; }); return [x / a.length, y / a.length]; }, side = '';
+    if (!w.out && o.near) side = o.near.hi != null && v > o.near.hi - (T.side ? 2 * m : 0) ? 'hi' : '';
+    else if (!w.out && t - T.h[0][0] >= SOON_OVER / 2) { var a = mid(T.h.slice(0, n)), b = mid(T.h.slice(n)); side = past(v + (b[1] - a[1]) / Math.max(1, b[0] - a[0]) * SOON_AHEAD * (T.side ? 1.3 : 1), 0);
+      if (side && q.lo != null && q.hi != null && (v > (q.lo + q.hi) / 2) !== (side === 'hi')) side = ''; }   // still in the far half: the last of a pull on the rods, not a way out
+    if (side === T.side) T.since = null; else if (T.since == null) T.since = t; else if (t - T.since >= WHEN_HOLD_S) { T.side = side; T.since = null; }
+    w.stand = w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
    * falls. MEASURED, Raise Power 4 with no taps: -7 °F at 90 s, -14.8 at 199 s, back in the band by 420 s; obeying the rule on the way down cost 16 to 21 taps. ΔREF has turned when its mean stands
@@ -4649,7 +4665,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), stand: this._standSay(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the

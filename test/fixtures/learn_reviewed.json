@@ -196,7 +196,7 @@
    "hold WITHDRAW until it reads above −3.0"
   ],
   "pwr_hold_power-2": [
-   "Boron target reads HOLD"
+   "Boron target to read HOLD"
   ],
   "pwr_hold_power-3": [
    "Hold WITHDRAW until Coolant temp reads 577 °F"

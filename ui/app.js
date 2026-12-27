@@ -3471,6 +3471,7 @@
     slow_rods: 'Slowed to 10× because SLOW is not lit. Press SLOW for the rods.',
     // a rule of the step asks for the rods and nobody holds the button yet (InstructorLayer._lookNow)
     look: 'Slowed to 10× because the rods are needed. Do the marked line.',
+    order: 'Slowed to 10× because the standing order applies now. Do its marked line.',
   };
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
@@ -6555,13 +6556,13 @@
       if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
       return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el, w.more) : tp || t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(spare)) + '"></i></span>'; };
     /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
-    var band = K.band(st), rules = over ? '' : head || band ? '<div class="ckl-rules' + (band ? ' ckl-rules-in' : '') + '">' + (head ? '<div class="ckl-rules-h">' + mesc(head) + '</div>' : '') + '<ul>' + st.do.map(function (d, k) {
-      if (!RD.CklShort.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
-      return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : row < 0 || d.rows[d.rows.length - 1] < row ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && !d.pace ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, d.t) + '</li>';
-    }).join('') + '</ul></div>' : '';
-    /* the line under the action the rules belong to: in range, out of it, waiting, back. Every wording keeps its room */
-    var bs = band && !over && !ck.awaiting_ack && row >= 0 ? K.bandState(st, ck) : '', bandLine = function (d, live) {
-      return (live && bs ? '<span class="ckl-count ckl-band ckl-band-' + bs + '" role="status"><span>' + mesc(K.bandSay(d, bs)) + '</span>' + Object.keys(K.BAND).map(function (q) { return '<i aria-hidden="true" data-w="' + mesc(K.nb(K.bandSay(d, q))) + '"></i>'; }).join('') + '</span>' : '') + rules; };
+    var sq = K.band(st) ? over ? 'done' : K.standState(st, ck) : '', next = sq === 'soon' ? K.standNext(st, ck) : [], lines = over && !sq ? '' : st.do.map(function (d, k) {
+      if (!K.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
+      return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : next.indexOf(k) >= 0 ? ' ckl-rule-soon' : !sq && (row < 0 || d.rows[d.rows.length - 1] < row) ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && !d.pace ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, d.t) + '</li>';
+    }).join(''), rules = over || !head ? '' : '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + lines + '</ul></div>';
+    /* THE STANDING ORDER (`stand`; owner, 2026-12-26: "keep the open circle on it and bring attention to it when it become relevant"): its own block over the worksteps, no number, its own circle for the whole step. This amends "only the in work
+     * workstep should have a circle": one for the workstep in work, one for the standing order. While one of its lines is due the workstep steps back. The word at the right end is all that changes, so nothing moves */
+    var back = sq === 'out', stand = !sq ? '' : '<div class="ckl-stand ckl-stand-' + sq + '">' + K.markSvg(sq === 'done' ? 'done' : sq === 'off' ? '' : 'now') + '<div class="ckl-stand-h"><b>Standing order</b><span role="status">' + mesc(K.nb(K.standWord(st, ck, sq))) + '</span></div><p>' + mesc(st.stand.t) + '</p><ul>' + lines + '</ul></div>';
     /* why an open action is not done, when its own words cannot say it: the 1/M plot's two cases, and a gauge the player has failed. In the action's own text */
     var why = function (k) { return over ? '' : K.own(st, k).map(function (r) { var av = (ck.accs || [])[r] || {}; return (av.voided ? ' Not verified: you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.' : '') + cklMarkLine(st.accs[r], av).replace(/<div[^>]*>/g, ' ').replace(/<\/div>/g, ''); }).join(''); };
     /* a check the plant moved past (`overtaken`): why its action has the X though the player never did it */
@@ -6569,15 +6570,15 @@
     var fn = over ? 0 : cklDone.n, all = st.do.filter(function (d) { return !d.fix && !K.isRule(d); }).length, no = 0, hid = fn > 0 && !cklDone.open;
     var fold = !fn ? '' : '<li class="ckl-fold"><button type="button" data-ckl-donefold aria-expanded="' + cklDone.open + '">' + K.markSvg('done') + '<span>' + mesc(K.foldSay(fn, all)) + '</span><i aria-hidden="true"></i></button></li>';
     if (hid && fn === all) rules = '';   // all done: the rules have nothing left to say either
-    return (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + '<ol class="ckl-do">' + fold + st.do.map(function (d, k) {
+    return (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + stand + '<ol class="ckl-do' + (back ? ' ckl-do-back' : '') + '">' + fold + st.do.map(function (d, k) {
       if (RD.CklShort.isRule(d)) return ''; if (!d.fix) no++;
       if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       /* the one workstep in work: its circle, its highlight and aria-current go together (K.work). A condition in its words is yellow while it is out of range */
       var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
       var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
-      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (band ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && band ? '<b class="ckl-now">Now</b>' : '') +
-        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + (d.band ? bandLine(d, d.rows.indexOf(row) >= 0) : '') + '</li>';
-    }).join('') + '</ol>' + (band ? '' : rules);
+      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && sq ? '<b class="ckl-now">Now</b>' : '') +
+        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
+    }).join('') + '</ol>' + rules;
   }
   /* THE SECTION "EXPECTED ALARMS" (owner, 2026-12-26: "a standardized clear, dedicated, expected alarm section for steps"): the same in every step that
    * has any, between the actions and the Rewind step / Continue row, never folded. The name is the alarm list's own. An alarm that is on gets light gray and the word "On",
@@ -7802,6 +7803,10 @@
     /* A SHORT STEP RINGS WHAT ITS MARKED LINE ASKS FOR (2026-12-26): that line's own `hl` (ui/manual_procedures.js), dark until its `hl_when`; a line without one leaves the row's lists. Dark while the card counts a wait, while
      * nothing is marked, and after a trip. MEASURED before: Startup 11 said "tap WITHDRAW" with INSERT ringed, and 126 marked lines of the nine walkthroughs had a ring on another control, none, or one before its cue */
     var m = cklMarked(st, ck);
+    /* THE STANDING ORDER: due, its button and its gauge, and nothing of the workstep; on its way out, its gauge too; in range, nothing */
+    var od = RD.CklShort.band(st) ? RD.CklShort.standState(st, ck) : '';
+    if (od === 'out' && m && m.i >= 0) return { head: head + '/d' + m.i, hl: m.hl || [], hl_watch: st.stand.watch };
+    if (od === 'soon') { var g = st.stand.watch.filter(function (l) { return (e.hl_watch || []).indexOf(l) < 0; }); if (g.length) e = Object.assign({}, e, { hl_watch: (e.hl_watch || []).concat(g) }); }
     if (m && (m.hl || m.i < 0)) return { head: head + '/' + (m.i < 0 ? 'w' : 'd' + m.i), hl: m.i < 0 || (m.when && !cklHlWhenMet(st, ck, head)) ? [] : m.hl, hl_watch: e.hl_watch || (e.hl ? [] : st.hl_watch) || [] };
     if (!(e.hl || e.hl_watch)) return null;
     /* `hl_when` (#809 layman pass 14 S-3): the substep's PRESS list stays dark until its own
@@ -7852,7 +7857,7 @@
   /* the rods are due, or their wait runs: which rules, and the speed the head line names */
   function cklDueKey(pr, ck) {
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null, K = RD.CklShort;
-    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.bandState(st, ck) : '') + (K.most10(st, ck) ? '/slow' : '');
+    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.standState(st, ck) + ((ck.stand || {}).side || '') : '') + (K.most10(st, ck) ? '/slow' : '');
   }
   /* plant time goes back (Rewind step, an earlier save), or it is another timeline (a later save): a cue seen before that has not come here. No snapshot: a save was loaded */
   function cklCueClock(s) {
@@ -12342,12 +12347,10 @@
     return '<div class="fb-step" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) + '">' +
       '<span>If you had issues with this step, <button type="button" class="fb-step-link" data-rate-more="1">leave feedback</button>.</span></div>';
   }
-  function rateHtml(id, kind, title, key, ask) {
-    key = key || (kind + '|' + id);
-    return '<div class="fb-rate" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) +
-      '" data-rate-key="' + mesc(key) + '"' + (rateDone[key] ? ' data-rated="' + rateDone[key] + '">' + RATE_THANKS :
-      '><span>' + mesc(ask || 'Was this clear?') + '</span> <button type="button" class="btn fb-thumb" data-rate="up" aria-label="Yes, it was clear">👍</button>' +
-      '<button type="button" class="btn fb-thumb" data-rate="down" aria-label="No, it was not clear">👎</button>') + '</div>';
+  /* THE END OF A WALKTHROUGH, A SCENARIO'S LIST, A LESSON OR A MISSION: the same line as a step's, no thumbs (owner, 2026-12-26: "remove all the "was this clear" with the thumbs. it should be the please leave feedback instead.") */
+  function rateHtml(id, kind, title, key) {
+    return '<div class="fb-rate" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) + '" data-rate-key="' + mesc(key || (kind + '|' + id)) + '">' +
+      '<span>If you had issues with this ' + (RATE_KIND_WORD[kind] || 'step') + ', <button type="button" class="fb-step-link" data-rate-more="1">leave feedback</button>.</span></div>';
   }
   function rateClick(e) {
     var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');

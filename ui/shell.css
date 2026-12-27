@@ -3864,11 +3864,15 @@ select.num-input { width: auto; }
 .ckl-rule { position: relative; padding: 3px 6px 3px 44px; font-size: 14px; line-height: 1.35; border-left: 3px solid transparent; color: var(--text); }
 .ckl-rules .ckl-rule-now { border-left-color: #ffd166; background: rgba(255, 209, 102, .2); }   /* the line that is due: the same look in every step */
 .ckl-now { position: absolute; left: 5px; top: 4px; padding: 0 4px; border-radius: 3px; background: #ffd166; color: #1a1408; font-size: 12px; line-height: 17px; }
-.ckl-rules-in { margin: 2px 0 0 -46px; padding: 0; border-top: 0; font-weight: 400; }
-.ckl-do .ckl-rules-in li { padding: 3px 6px 3px 60px; }
-.ckl-do .ckl-rules-in li::before { content: "•"; left: 48px; font-weight: 400; }
-.ckl-rules-in .ckl-now { left: 5px; }
-.ckl-band { margin-top: 2px; font-weight: 600; } .ckl-band-in, .ckl-band-back { color: #7fd6a0; } .ckl-band-out, .ckl-band-end { color: #ffd166; }
+/* THE STANDING ORDER (owner, 2026-12-26): its own block over the worksteps. In range it is quiet; on its way out its edge, its word and the line it is heading for are yellow; when a line is due that line is lit and the workstep in work steps back */
+.ckl-stand { position: relative; margin: 6px 0 4px; padding: 5px 0 4px; border: 1px solid var(--rule); border-left: 3px solid var(--border); border-radius: 0 6px 6px 0; font-size: 14px; line-height: 1.35; color: var(--text); }
+.ckl-stand-h { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 0 8px 1px 26px; font-size: 12.5px; line-height: 19px; } .ckl-stand-h > span { font-weight: 600; color: var(--text-2); }
+.ckl-stand p { margin: 0; padding: 0 8px 2px 26px; font-weight: 600; } .ckl-stand ul { margin: 0; padding: 0; list-style: none; }
+.ckl-stand .ckl-rule { padding: 3px 8px 3px 47px; } .ckl-stand .ckl-rule::before { content: "•"; position: absolute; left: 33px; } .ckl-stand .ckl-rule-now::before { content: none; }
+.ckl-stand :is(.ckl-rule-now, .ckl-rule-soon) { border-left-color: #ffd166; } .ckl-stand .ckl-rule-now { background: rgba(255, 209, 102, .2); }
+.ckl-stand:is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) { border-left-color: #ffd166; } :is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) .ckl-stand-h > span { color: #ffd166; } .ckl-stand-in .ckl-stand-h > span { color: #7fd6a0; }
+.ckl-stand-done { color: var(--text-2); }
+.ckl-do-back { opacity: .62; } .ckl-do-back .ckl-do-now { border-left-color: transparent; background: none; }
 .ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
 .ckl-intro p { margin: 4px 0 0; } .ckl-intro .ckl-intro-skip { color: var(--text-2); }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }
