@@ -523,11 +523,13 @@ var tag = function (h) { return h.replace(/<style>[\s\S]*?<\/style>/g, '').repla
   console.log('\nNames');
   globalThis.RD = {};
   require(path.join(ROOT, 'ui', 'manual_procedures.js'));
-  var live = RD.MANUAL_PROCEDURES.pwr2;
+  var live = RD.MANUAL_PROCEDURES.pwr2, say = require('../tools/default_board.js')(RD);
   ck('every live walkthrough has a name, and no other is called live', JSON.stringify(live.map(function (p) { return p.id; }).sort()) === JSON.stringify(Object.keys(names.WALKTHROUGHS).sort()));
   ck('no live walkthrough is called retired', live.every(function (p) { return !/retired/.test(names.walkthroughName(p.id)); }));
   ck('the step words are current (node tools/gen_guided_starts.js)', live.every(function (p) {
-    return JSON.stringify(p.steps.map(function (s) { return s.text; })) === JSON.stringify(steps.WALKTHROUGH_STEPS[p.id]); }));
+    return JSON.stringify(p.steps.map(function (s) { return say(s.text); })) === JSON.stringify(steps.WALKTHROUGH_STEPS[p.id]); }));
+  ck('...in the names of the board players have, not as written for the new one', live.some(function (p) { return p.steps.some(function (s, i) { return s.text !== steps.WALKTHROUGH_STEPS[p.id][i]; }); })
+    && !/\b(?:Primary pressure|Pressure setting|Startup rate|Boron target)\b/.test(JSON.stringify(steps.WALKTHROUGH_STEPS)));
   ck('an unknown id prints as itself', names.walkthroughName('constructor') === 'constructor' && names.walkthroughName('') === '(none)');
   ck('the week holds across the clock change', JSON.stringify(home.weekEnding('2026-11-03')) === '{"from":"2026-10-27","to":"2026-11-02"}');
 

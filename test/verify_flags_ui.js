@@ -1946,6 +1946,27 @@ function pinChannel(ch) {
   ck('layman 2026-12-20: opening Main Menu saves first, so Continue names the step the walkthrough is on now',
     s9a === true && /Continue — Startup Part 1, step 3, saved/.test(s9c), JSON.stringify({ saved_at_step1: s9a, cont: s9c }));
   await s9.ctx.close();
+  /* A WALKTHROUGH WHOSE STEPS HAVE CHANGED SINCE THE SAVE (critic, 2026-12-27): a 1.11.2 save read "Startup Part 3, step 9" and opened step 5. Saves with the old step counts, made of a live one; Continue must name
+   * the step it opens. INJECTED: the label from the number as saved again -> red. */
+  for (var old of [['pwr_raise_power', 10, 8], ['pwr_shutdown', 3, 2], ['pwr_raise_power', 0, 2]]) {
+    var sA = await menuPage(null), pA = sA.page;
+    await pA.evaluate(function (o) { document.getElementById('missionClose').click(); RD.__dev.cmd({ action: 'start_checklist', procedure_id: o[0] }); }, old);
+    await runFor(pA, 1);
+    await pA.evaluate(function (o) {
+      RD.__dev.service().instructor.checklist.idx = o[2]; RD.__dev.autosave(); var a = JSON.parse(localStorage.getItem('rd_autosave')), c = a.snapshot.instructor.checklist;
+      if (o[1]) { c.steps = o[1]; c.done = Array(o[1]).fill(false).map(function (_, i) { return i < o[2]; }); c.done_by = c.done.map(function (d) { return d ? 'auto' : null; }); c.accs_met = c.accs_relief = c.accs_open = null; }
+      Storage.prototype.setItem = (function (f) { return function (k, v) { if (k !== 'rd_autosave') return f.apply(this, arguments); }; })(Storage.prototype.setItem);
+      localStorage.rd_autosave = JSON.stringify(a);   // the page saves again as it closes: that write is stopped above
+    }, old);
+    await pA.reload(); await pA.waitForSelector('#mainMenuBtn');
+    var said = (/, step (\d+), saved/.exec((await sh(pA)).cont) || [])[1];
+    await pA.click('#mpStart [data-mcontinue]');
+    await pA.waitForFunction(function (id) { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === id; }, old[0]);
+    var opens = await pA.evaluate(function () { return RD.__dev.service().instructor.checklist.idx + 1; });
+    ck('Continue names the step it opens: ' + old[0] + (old[1] ? ', a save of its ' + old[1] + '-step form at step ' + (old[2] + 1) : ', a save of today'),
+      said === String(opens) && (old[1] ? opens !== old[2] + 1 : opens === old[2] + 1), 'says ' + said + ', opens ' + opens);
+    await sA.ctx.close();
+  }
   /* AN OLDER RELEASE'S SAVE IS STILL OFFERED AND LOADS (coordinator 2026-10-01): restamp the
    * stored save with another release, then reload without letting pagehide overwrite it. */
   await p4.evaluate(function () {

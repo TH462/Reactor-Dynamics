@@ -26,9 +26,9 @@ const CONTROLS = {
   stop_scenario: 'End a scenario', trip_rod_mg: 'Cut rod drive power (ROD MG)', reset_rod_mg: 'Restore rod drive power (ROD MG)', stop_checklist: 'Close a walkthrough',
   remove_start_tag: 'Remove a tag', set_prt_spray: 'Relief tank spray', set_primary_auto_fill: 'Primary auto-fill', set_attention_stops: 'Fast-forward dropout setting',
   rewind_to_step: 'Walkthrough: back to a step', set_instrument_failure: 'Fail an instrument', clear_instrument_failure: 'Repair an instrument',
-  news_fold: 'Announcements: fold', news_unfold: 'Announcements: unfold',
-  news_all_changes: 'Announcements: all changes', news_tour: 'Announcements: quick tour', news_link: 'Announcements: a page of the site',
 };
+/* The Announcements in the Main Menu (`cta_click`, so these visits count as playing only if they also did something). */
+const NEWS = { news_fold: 'Hide', news_unfold: 'Show', news_all_changes: 'All changes', news_tour: 'The quick tour', news_link: 'A page of the site' };
 /* Save, load and Continue (the `save_use` event's one word). */
 const AGES = { hour: 'under an hour old', day: 'under a day old', week: 'under a week old', older: 'a week old or more' };
 const WHY = { unreadable: 'it could not be read', other_plant: 'it was for another plant', refused: 'the simulator refused it' };
@@ -48,6 +48,7 @@ const plain = (map) => (id) => {
 };
 export const controlName = plain(CONTROLS);
 export const panelName = plain(PANELS);
+export const newsName = plain(NEWS);
 export const saveName = plain(SAVES);
 export const startName = plain(STARTS);
 export const modeName = (n) => (own(MODES, n) ? MODES[n] : 'Mode ' + n);

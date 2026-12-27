@@ -4456,27 +4456,33 @@
       }
     });
   }
+  /* "Press Alarms" holds where a button of that name is in sight (a phone; the new board while its list is closed). Elsewhere the list itself is in sight, headed ALARMS */
+  function alarmsWord(t) {
+    var b = [].some.call(document.querySelectorAll('[data-alarms-key]'), function (e) { return e.getClientRects().length > 0; });
+    return b ? t : t.replace(/\bPress Alarms to see (which one|what is on)\./, function (m, w) { return 'The ALARMS list' + (oldBoard() ? ' under the diagram' : '') + ' shows ' + w + '.'; });
+  }
   function renderCoach(s) {
     coachBind();
     var c = coachOf(s), cur = $('instrCurrent');
     if (!c || !cur) return;
     setInstrRole('Instructor');
     var idx = coachRetryIdx(c);
+    /* only the line that says what to press goes through bw(): the rest quotes the names of failures and alarms and speaks of quantities, no control ("Condenser Vacuum Trip Level" came out as "Condenser COND VAC Trip Level") */
     var body = '';
     (c.lines || []).forEach(function (ln) {
       if (ln.kind === 'watch' && ln.items && ln.items.length) {
         body += '<div class="coach-line coach-watch"><span class="coach-lead">Worth watching</span><ul>' +
           ln.items.map(function (it) {
-            return '<li><span class="cw-k">' + mesc(bw(it.label)) + '</span> <span class="cw-v mono">' + mesc(it.value) +
+            return '<li><span class="cw-k">' + mesc(it.label) + '</span> <span class="cw-v mono">' + mesc(it.value) +
               '</span> <span class="cw-t cw-' + mesc(it.trend) + '">' + mesc(it.trend) + '</span></li>';
           }).join('') + '</ul></div>';
       } else {
-        body += '<p class="coach-line coach-' + mesc(ln.kind) + (ln.kind === 'status' && c.settled ? ' settled' : '') + '">' + mesc(bw(ln.text)) + '</p>';
+        body += '<p class="coach-line coach-' + mesc(ln.kind) + (ln.kind === 'status' && c.settled ? ' settled' : '') + '">' + mesc(ln.text) + '</p>';
       }
     });
     var html = '<div class="coach" data-coach-seq="' + (+c.seq) + '">' +
       '<div class="coach-head"><span class="coach-title">' + mesc(c.title) + '</span>' +
-      '<span class="coach-since mono">since ' + alarmClock(c.since) + '</span></div>' + (c.next ? '<p class="coach-line coach-next">' + mesc(bw(c.next.text)) + '</p>' : '') +
+      '<span class="coach-since mono">since ' + alarmClock(c.since) + '</span></div>' + (c.next ? '<p class="coach-line coach-next">' + mesc(alarmsWord(bw(c.next.text))) + '</p>' : '') +
       '<div class="coach-btns"><button type="button" class="btn coach-retry" data-coach-retry="' + (+c.seq) + '"' +
       (idx < 0 ? ' disabled title="No saved point before this event to go back to."'
                : ' title="Rewind the plant to ' + alarmClock(service.checkpoints[idx].metadata.sim_time) + ', just before this began."') +
@@ -8851,16 +8857,16 @@
           }).join('') + '</div>';
       }).join('') + '<button type="button" class="news-a news-all" data-news="changes">All changes</button></div>';
   }
-  function newsPress(b) {   // each press is reported like a control, by its own name (worker/src/controls.js)
+  function newsPress(b) {   // reported as a press in the menu (menuCta), never as a control of the plant: who only presses Hide has not played
     var what = b.getAttribute('data-news'), body = $('newsBody'), fold;
     if (what === 'fold') {
       fold = !body.hidden; body.hidden = fold;
       b.setAttribute('aria-expanded', String(!fold)); b.querySelector('.news-tog').textContent = fold ? 'Show' : 'Hide'; b.querySelector('.news-new').hidden = !fold;   // folded, the line still says what is new
       newsKeep($('mpNews').getAttribute('data-newest'), fold);
-      TEL.command({ action: fold ? 'news_fold' : 'news_unfold' });
-    } else if (what === 'page') TEL.command({ action: 'news_link' });   // the link itself opens the page
-    else if (what === 'changes') { TEL.command({ action: 'news_all_changes' }); openSiteDoc('changelog'); }
-    else if (what === 'tour') { TEL.command({ action: 'news_tour' }); missionTipArmed = false; closeMissionSelect(); $('mainMenuTip').hidden = true; $('mainMenuBtn').classList.remove('mm-ring'); openTour(0); }
+      menuCta(fold ? 'news_fold' : 'news_unfold');
+    } else if (what === 'page') menuCta('news_link');   // the link itself opens the page
+    else if (what === 'changes') { menuCta('news_all_changes'); openSiteDoc('changelog'); }
+    else if (what === 'tour') { menuCta('news_tour'); missionTipArmed = false; closeMissionSelect(); $('mainMenuTip').hidden = true; $('mainMenuBtn').classList.remove('mm-ring'); openTour(0); }
   }
   /* A FEW SECONDS, then gone *(OWNER DIRECTIVE, 2026-08-11: "a tooltip should point to the
    * button that opens it again. The tooltip should only show up for a few seconds.")*.
@@ -15126,7 +15132,10 @@
   function autosaveLabel(a) {
     if (a.walkthrough) {
       var pr = procsFor(a.engine).filter(function (x) { return x.id === a.walkthrough.id; })[0];
-      if (pr) return legName(a.engine, pr) + ', step ' + (a.walkthrough.step + 1);
+      if (pr) {   // a walkthrough whose steps have changed since: the step that opens, by the rule the load itself uses
+        var ck = (a.snapshot.instructor || {}).checklist, at = ck && ck.procedure_id === pr.id ? RD.InstructorLayer.splitSaved(ck, pr).idx : a.walkthrough.step;
+        return legName(a.engine, pr) + ', step ' + (at + 1);
+      }
     }
     if (savedXp(a)) return savedXp(a).title;
     return 'Free Play, ' + (MODE_NAMES[a.mode] || 'your plant');

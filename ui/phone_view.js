@@ -298,7 +298,7 @@
     /* bottom bar: the board's own SCRAM button, then the panels */
     el.bar = mk('div', 'pv-bar');
     var sc = tile('imrqr8ecji6'); sc.classList.add('pv-scram'); el.bar.appendChild(sc);
-    el.alarms = btn('pv-key', 'Alarms 0', function () { togglePanel('alarms'); });
+    el.alarms = btn('pv-key', 'Alarms 0', function () { togglePanel('alarms'); }); el.alarms.setAttribute('data-alarms-key', '');
     el.chart = btn('pv-key', 'Chart', function () { togglePanel('chart'); });
     el.instr = btn('pv-key', 'Instructor', function () { togglePanel('instructor'); });
     if (over) { el.ctl = btn('pv-key', 'Controls', function () { if (tray && !open && !panel) hideTray(); else { setPanel(null); closeSheet(); showTray(tray || last); } }); el.bar.appendChild(el.ctl); }

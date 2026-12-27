@@ -65,7 +65,7 @@ var ALL = 'free,accidents,walkthroughs';
   r = await p.evaluate(con); ck('text at 4.5:1 or better on the menu', r >= 4.5, r);
   await p.addStyleTag({ content: '.news-item p { color: #56606a !important; }' }); r = await p.evaluate(con); ck('INJECTED grey text: the contrast check goes red', r < 4.5, r);
   /* counted */
-  await p.evaluate(function () { window.SENT = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, q) { if (n === 'command') SENT.push(q.action); return o.apply(this, arguments); }; });
+  await p.evaluate(function () { window.SENT = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, q) { if (n === 'command' || n === 'cta_click') SENT.push(n === 'command' ? 'command ' + q.action : q.to); return o.apply(this, arguments); }; });
   await p.focus('.news-head'); await p.keyboard.press('Enter'); s = await p.evaluate(state); ck('Enter folds it', !s.open && s.exp === 'false' && s.word === 'Show' && await p.evaluate(function () { return document.activeElement.className === 'news-head'; }), s);
   await p.keyboard.press('Space'); s = await p.evaluate(state); ck('Space opens it again', s.open, s);
   var run = function () { return RD.__dev.service().running; };
@@ -75,7 +75,7 @@ var ALL = 'free,accidents,walkthroughs';
   await p.click('[data-mmode="free"]'); s = await p.evaluate(state); ck('a picked category has the room to itself', !s.on, s);
   await p.click('#missionClose'); ck('closing the menu starts the plant', await p.evaluate(run)); await p.click('#mainMenuBtn');
   await p.click('[data-news="tour"]'); r = [await p.isVisible('#missionOverlay'), await p.isVisible('#tourRoot'), await p.isVisible('#mainMenuTip')]; ck('the quick tour starts, over the board', r.join() === 'false,true,false', r); await p.keyboard.press('Escape');
-  r = await p.evaluate(function () { return SENT.filter(function (x) { return /^news/.test(x); }).join(); }); ck('every press is counted by its name', r === 'news_fold,news_unfold,news_all_changes,news_all_changes,news_tour', r);
+  r = await p.evaluate(function () { return SENT.filter(function (x) { return /news/.test(x); }).join(); }); ck('every press is counted by its name', r === 'news_fold,news_unfold,news_all_changes,news_all_changes,news_tour', r);
   /* the choice is kept */
   await p.click('#mainMenuBtn'); await p.click('.news-head'); await p.evaluate(function () { sessionStorage.clear(); }); await p.go(); s = await p.evaluate(state); ck('folded by the player: folded at the next visit', s.on && !s.open, s);
   s = await newer(p, null); ck('and each time the menu opens', !s.open, s); s = await newer(p, 'newer-2'); ck('until a newer entry exists', s.open, s);
