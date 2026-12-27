@@ -1,5 +1,6 @@
 /* RD.BoardCluster: the readings over the reactor on the 1.13 desktop board, as gauges (owner, 2026-12-27: "I want the indications above the reactor to be more of a gauge/indicstion cluster than a list.").
- * Three designs, ?cluster=a|b|c: a, a dome of one half-round gauge on a strip; b, four upright scales side by side; c, small arcs as in the row at the top. ?cluster=list is the list before; a small window has the list too.
+ * ?cluster=d is the one in use: the large half-round ΔREF of a over the middle of the reactor, under it three small arcs in a row as in c, each with its number below; a small window has it too, with larger type (PLAN.ds). For comparison
+ * ?cluster=a|b|c: a, a dome of one half-round gauge on a strip; b, four upright scales side by side; c, small arcs as in the row at the top. ?cluster=list is the list before; with a, b and c a small window has the list too.
  * Under every design stand the numbers of the two kinds of rods and nothing else for them, each with a short line to a rod of its kind (owner, 2026-12-27: "The control and shutdown rods are already indicated by the diagram. They just need
  * a number above the rods.").
  * The figures are the board's own (copies of its tiles). A scale has the limits the plant has: ui/board_gauges.js frame() and zones(). A gauge that says nothing now is grey and keeps its place: startup rate at power, ΔREF without a running turbine.
@@ -7,7 +8,7 @@
 (function () {
   'use strict';
   var RD = window.RD = window.RD || {}, NS = 'http://www.w3.org/2000/svg'; if (RD.BoardChoice && RD.BoardChoice.classic) return;
-  var PICK = 'a', m = /[?&]cluster=(a|b|c|list)\b/.exec(location.search || ''), D = m ? m[1] : PICK, AT = [541, 258], W = 237, H = 193, GREY = '#2b3a48', TONE = { control: '#6cc3d4', shutdown: '#a9b7c1' };
+  var PICK = 'd', m = /[?&]cluster=(a|b|c|d|list)\b/.exec(location.search || ''), D = m ? m[1] : PICK, AT = [541, 258], W = 237, H = 193, GREY = '#2b3a48', TONE = { control: '#6cc3d4', shutdown: '#a9b7c1' };
   var el = null, G = {}, was = {};
   function fin(v) { return typeof v === 'number' && isFinite(v); }
   function n1(v) { return v.toFixed(1); }
@@ -30,18 +31,22 @@
       sr: { t: [0, 97, 74, 'l'] }, ir: { t: [80, 97, 80, 'r'] }, nis: { s: lying(1, 158, 141), w: 5 } },
     b: { dref: { s: upright(17, 122, 20), w: 13, t: [0, 1, 70, 'l', 'pp-c1 pp-under'] }, words: [['hot', 46, 17], ['cold', 48, 111]],
       dt: { s: upright(76, 122, 56), w: 6, t: [67, 37, 38, 'l', 'pp-under pp-u2'] }, sur: { s: upright(120, 122, 56), w: 6, t: [106, 23, 44, 'l', 'pp-under pp-u2 pp-su'] }, nis: { s: upright(181, 122, 56), w: 5 }, sr: { t: [164, 37, 72, 'l', 'pp-under pp-u2'] }, ir: { t: [164, 37, 72, 'l', 'pp-under pp-u2'] } },
-    c: { dref: { s: arc(CX, 58, 47, 150), w: 10, t: [CX, 18, 80, 'c', 'pp-c1 pp-c1s'], in: 1 }, words: [], sur: { s: arc(36, 121, 26, 180), w: 6, t: [36, 79, 72, 'c', 'pp-arc'] }, nis: { s: arc(120, 124, 30, 180), w: 4, out: 1 }, sr: { t: [120, 75, 80, 'c', 'pp-arc'] }, ir: { t: [120, 75, 80, 'c', 'pp-arc'] }, dt: { s: arc(203, 121, 26, 180), w: 6, t: [203, 79, 64, 'c', 'pp-arc'] } }
+    c: { dref: { s: arc(CX, 58, 47, 150), w: 10, t: [CX, 18, 80, 'c', 'pp-c1 pp-c1s'], in: 1 }, words: [], sur: { s: arc(36, 121, 26, 180), w: 6, t: [36, 79, 72, 'c', 'pp-arc'] }, nis: { s: arc(120, 124, 30, 180), w: 4, out: 1 }, sr: { t: [120, 75, 80, 'c', 'pp-arc'] }, ir: { t: [120, 75, 80, 'c', 'pp-arc'] }, dt: { s: arc(203, 121, 26, 180), w: 6, t: [203, 79, 64, 'c', 'pp-arc'] } },
+    d: { dref: { s: arc(CX, 65, 60, 180), w: 11, t: [CX, 13, 100, 'c', 'pp-c1'], in: 1 }, words: [['cold', 25, 67], ['hot', 134, 67]],
+      sur: { s: arc(36, 130, 25, 180), w: 6, t: [36, 83, 78, 'c', 'pp-lo'] }, nis: { s: arc(120, 130, 23.2, 180), w: 4, inn: 1 }, sr: { t: [120, 83, 84, 'c', 'pp-lo'] }, ir: { t: [120, 83, 84, 'c', 'pp-lo'] }, dt: { s: arc(203, 130, 25, 180), w: 6, t: [203, 83, 68, 'c', 'pp-lo'] } },
+    ds: { dref: { s: arc(CX, 68, 60, 180), w: 12, t: [CX, 18, 110, 'c', 'pp-c1'], in: 1 }, words: [],
+      sur: { s: arc(36, 134, 28, 180), w: 7, t: [36, 76, 84, 'c', 'pp-lo'] }, nis: { s: arc(120, 134, 26, 180), w: 4.6, inn: 1 }, sr: { t: [120, 76, 84, 'c', 'pp-lo'] }, ir: { t: [120, 76, 84, 'c', 'pp-lo'] }, dt: { s: arc(203, 134, 28, 180), w: 7, t: [203, 76, 84, 'c', 'pp-lo'] } }
   };
   function build(h, R) {
-    var P = PLAN[D], e = el = h.stage.appendChild(h.mk('div', 'pp-rx pp-cl pp-cl-' + D)), svg = sv('svg', { width: W, height: H, 'class': 'pp-cls', 'aria-hidden': 'true' }, e); was = {}; G = { P: P, svg: svg };
+    var P = PLAN[h.small ? D + 's' : D], e = el = h.stage.appendChild(h.mk('div', 'pp-rx pp-cl pp-cl-' + D)), svg = sv('svg', { width: W, height: H, 'class': 'pp-cls', 'aria-hidden': 'true' }, e); was = {}; G = { P: P, svg: svg };
     e.style.left = AT[0] + 'px'; e.style.top = AT[1] + 'px'; e.style.width = W + 'px'; e.style.height = H + 'px'; e.addEventListener('click', function () { h.show('reactor'); });
     ['nis', 'sur', 'dt', 'dref'].forEach(function (k) { G[k] = sv('g', { 'data-gauge': k }, svg); G[k + 'P'] = sv('path', { 'class': 'pp-ptr', stroke: '#05080b', 'stroke-width': 1, 'stroke-linejoin': 'round' }, svg); });
     var add = function (id, name, t, main) {
       var d = e.appendChild(h.mk('div', 'pp-ri ' + (t[4] || ''))), w = t[2]; d.appendChild(h.mk('span', 'cc-lab', name)); d.appendChild(h.copy(id)); d.setAttribute('data-li', id); d.style.top = t[1] + 'px'; d.style.width = w + 'px'; d.style.left = (t[3] === 'c' ? t[0] - w / 2 : t[0]) + 'px'; d.style.textAlign = { c: 'center', l: 'left', r: 'right' }[t[3]];
       R[id] = { e: d, tab: 'reactor', main: main }; return d; };
-    G.drefE = add('bdTrefDev', '\u0394REF', P.dref.t, 1); add('imro6qsncb9', 'Startup rate', P.sur.t, 1); add('imro6qpci2d', '\u0394T', P.dt.t, 1); G.srE = add('imro6qutiht', D === 'a' ? 'Source range' : 'Source', P.sr.t); G.irE = add('imro6rctcgm', D === 'a' ? 'Interm. range' : 'Interm.', P.ir.t);
+    G.drefE = add('bdTrefDev', '\u0394REF', P.dref.t, 1); add('imro6qsncb9', h.small ? 'Startup' : 'Startup rate', P.sur.t, 1); add('imro6qpci2d', '\u0394T', P.dt.t, 1); G.srE = add('imro6qutiht', D === 'a' ? 'Source range' : 'Source', P.sr.t); G.irE = add('imro6rctcgm', D === 'a' ? 'Interm. range' : 'Interm.', P.ir.t);
     P.words.forEach(function (w) { var d = e.appendChild(h.mk('span', 'pp-w', w[0])); d.style.left = w[1] + 'px'; d.style.top = w[2] + 'px'; });
-    add('imrpk4pjcpd', 'Control', [39, 160, 70, 'c', 'pp-rod pp-rod-c'], 1); add('imrpnzfsfcx', 'Shutdown', [122, 160, 70, 'c', 'pp-rod pp-rod-s']);
+    add('imrpk4pjcpd', 'Control', [39, h.small ? 153 : 160, 70, 'c', 'pp-rod pp-rod-c'], 1); add('imrpnzfsfcx', 'Shutdown', [h.small ? 130 : 122, h.small ? 153 : 160, 84, 'c', 'pp-rod pp-rod-s']);
     var tr = e.appendChild(h.mk('div', 'pp-ri pp-trip')); tr.appendChild(h.copy('=trip')); R['=trip'] = { e: tr, tab: 'reactor' };
     var o = sv('svg', { 'class': 'cc-leads', width: 2400, height: 1600 }, h.stage); [[589.2, 463, 'control'], [651.8, 463, 'shutdown']].forEach(function (q) { var g = sv('g', { 'data-line': 'rx', 'data-rod': q[2], 'class': 'pp-rodline' }, o); sv('polyline', { points: q[0] + ',' + (AT[1] + H) + ' ' + q[0] + ',' + q[1], style: 'stroke:' + TONE[q[2]] }, g); if (q[2] === 'shutdown') G.sLine = g; });
   }
@@ -70,7 +75,7 @@
       [[-n.w / 2 - 0.8, N(K), N(1e6 * K), us, on, on && !tS.blocked && fin(tS.setpoint) ? N(tS.setpoint * K) : null], [n.w / 2 + 0.8, N(1e-11), N(1e-2), ui, !on, !tI.blocked && fin(tI.setpoint) ? N(tI.setpoint / 100 * B.K_IR) : null]].forEach(function (y) {
         band(g, n.s, y[1], y[2], y[0], n.w, y[4] ? C.ok : GREY, 'range'); if (y[3] != null && y[3] > y[1]) band(g, n.s, y[1], Math.min(y[2], y[3]), y[0], n.w, y[4] ? C.best : '#4a5d6c', 'fill'); if (y[5] != null) band(g, n.s, y[5], y[2], y[0], n.w, C.trip, 'trip'); });
       for (var i = 1; i < top - lo; i++) tick(g, n.s, i / (top - lo), -n.w - 1.4, n.w + 1.4, '#0a1017', 1.1); });
-    var dn = on && !n.out; pointer(G.nisP, n.s, on ? us : ui, dn ? -n.w * 0.55 : n.w * 0.55, dn ? -n.w - 7 : n.w + 7, 4);
+    var dn = on && !n.out; if (n.inn) pointer(G.nisP, n.s, on ? us : ui, on ? -n.w * 0.7 : n.w * 0.4, (on ? -n.w * 0.7 : n.w * 0.4) - 9, 4); else pointer(G.nisP, n.s, on ? us : ui, dn ? -n.w * 0.55 : n.w * 0.55, dn ? -n.w - 7 : n.w + 7, 4);
     [[G.srE, on], [G.irE, !on]].forEach(function (y) { y[0].classList.toggle('pp-use', y[1]); y[0].classList.toggle('pp-other', !y[1]); });
   }
   /* which rows are main ones now: the range in use, and the shutdown rods while the reactor runs without having them all out, which is not normal */
@@ -78,6 +83,6 @@
     var F = s.instruments || {}, g = ((s.control_state || {}).rod_groups || []).filter(function (q) { return q.id === 'shutdown_rods'; })[0], on = !!F.sr_energized, full = g && (g.max_steps || g.steps_max || 627), short = !!g && F.power_range > 1 && F.rps_scrammed !== true && g.steps < full - 1, ch = false;
     [['imro6qutiht', on], ['imro6rctcgm', !on], ['imrpnzfsfcx', short]].forEach(function (q) { if (!!R[q[0]].main !== q[1]) { R[q[0]].main = q[1]; ch = true; } }); return ch;
   }
-  function lines(R) { if (G.sLine) G.sLine.style.display = R.imrpnzfsfcx.e.style.visibility === 'hidden' ? 'none' : ''; }
-  RD.BoardCluster = { design: D, on: function (small) { return D !== 'list' && !small; }, build: build, draw: draw, main: main, lines: lines };
+  function lines(R) { if (el) el.classList.toggle('pp-short', R.imrpnzfsfcx.e.style.visibility !== 'hidden'); if (G.sLine) G.sLine.style.display = R.imrpnzfsfcx.e.style.visibility === 'hidden' ? 'none' : ''; }
+  RD.BoardCluster = { design: D, on: function (small) { return D === 'd' || D !== 'list' && !small; }, build: build, draw: draw, main: main, lines: lines };
 })();

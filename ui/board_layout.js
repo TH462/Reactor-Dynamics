@@ -89,7 +89,7 @@
     L.pipe('pms3l83etan', 'condenser/cw-supply', 'coolingTower/cold-out', 'water', 'small', 'h', [(r['cw-supply'][0] + L.at.coolingTower.p['cold-out'][0]) / 2]); L.pipe('pms3l89l83h', 'condenser/cw-return', 'coolingTower/hot-in', 'water', 'small');
   }
   /* One round-topped building with a flat floor. */
-  function dome(x0, x1, top, floor, rise) { var m = (x0 + x1) / 2, k = 0.6, a = (x1 - x0) / 2, s = top + rise; return ['M', x0 + 14, floor, 'Q', x0, floor, x0, floor - 14, 'V', s, 'C', x0, s - rise * k, m - a * k, top, m, top, 'C', m + a * k, top, x1, s - rise * k, x1, s, 'V', floor - 14, 'Q', x1, floor, x1 - 14, floor, 'Z']; }
+  function dome(x0, x1, top, floor, rise, k) { k = k || 0.6; var m = (x0 + x1) / 2, a = (x1 - x0) / 2, s = top + rise; return ['M', x0 + 14, floor, 'Q', x0, floor, x0, floor - 14, 'V', s, 'C', x0, s - rise * k, m - a * k, top, m, top, 'C', m + a * k, top, x1, s - rise * k, x1, s, 'V', floor - 14, 'Q', x1, floor, x1 - 14, floor, 'Z']; }
 
   /* The readings of arrangement a, put by hand, the tool only checks them: x, y of the text (r: its right edge), how (1 one line, k the short name), the line to
    * what is measured. The row between the charging and the injection line, and the strip under it, hold what the loop's lower half needs. */
@@ -136,12 +136,12 @@
    * indications in the space above the reactor."). From ui/diagram/board/pwr_board_data.js, moved by -4, +45: reactor 535 -> 531, pressurizer 795 -> 791, steam generator 960 -> 956, pump 930 -> 926, relief valve 905 -> 901, block valve 810 -> 806,
    * and the relief valves on the right of the pressurizer. Everything right of the loop goes W on; the building's own readings stand at its fans and its spray header, under the roof. ?loop=was: the arrangement before, for the comparison only */
   var W = 70, K = SETS.desk;
-  SETS.wide = set(K, { way: 1, P: 841, sg: 956, let: 31, t: { acc: 716, spray: 787, si: 850, chg: 870 }, inv: K.inv + W, hx: K.hx + W, ax: K.ax + W, feedX: K.feedX + W, exh: K.exh + W, feed: K.feed + W, x1: K.x1 + W, right: K.right + W, wall: [526, 1131, 204, 84], ring: [660, 247, 52], /* the fans in a row over the spray header (owner, 2026-12-27) */ fans: [[624, 227], [648, 227], [672, 227], [696, 227]] });
+  SETS.wide = set(K, { way: 1, P: 841, sg: 956, let: 31, t: { acc: 716, spray: 787, si: 850, chg: 870 }, inv: K.inv + W, hx: K.hx + W, ax: K.ax + W, feedX: K.feedX + W, exh: K.exh + W, feed: K.feed + W, x1: K.x1 + W, right: K.right + W, /* a high round roof: it passes under the switch in the corner and over everything inside, and the valves to air stand outside it */ wall: [526, 1131, 202, 190, 0.74], ring: [748, 246, 46], /* the fans in a row over the spray header (owner, 2026-12-27) */ fans: [[712, 227], [736, 227], [760, 227], [784, 227]] });
   var LOOP = {   // the readings of the loop, by hand: x, y, how, line. Those right of the loop go W with their machines
     imrr4fnxhlc: [710, 525, '', [[737, 565], [737, 578]]], imrr4g29a7c: [745, 643, '', [[772, 635], [772, 626]]], imsgteavgid: [886, 668, '1', [[966, 659], [966, 648]]], imsgt6qmdgx: [886, 364, '', [[883, 371], [846, 371], [846, 352]]],
-    ims5gq44zgr: [886, 406, '', [[883, 431], [852, 431]]], ims5gprvl7n: [886, 452, '', [[883, 477], [852, 477]]], bdPrtPress: [955, 263, '', [[962, 293], [962, 302], [920, 302]]], imrsgch20pv: [955, 229, '', [[949, 255], [949, 284], [898, 284]]], ims2jf7fv7m: [872, 214, '', [[915, 243], [915, 251]]],
-    bdSafetyStatus: [881, 330, '', [[880, 328], [880, 314]]], imrppyp0wfo: [786, 754, '1', [[783, 762.5], [763, 762.5]]], imrpq0n2ujv: [786, 773, '1', [[783, 781.5], [761, 781.5]]], imsgti1p0rm: [886, 703, '1', [[930, 701], [930, 694]]], ims3w1cb6jc: [886, 725, '1', [[930, 744], [930, 747]]], ims3w1lj7n6: [1121, 704, 'r', [[1112, 736], [1112, 747]]], bdCtmtPress: [726, 215, '1', null], imrpk4pjcpd: 0, imro6qutiht: 0
-  }, HALL = { bdAdvPct: [-4, -4, ''], '=imrpp99kx2y': [0, 4], imrmsu1bl4r: [10, 0, null, 0, 1], ims3wm0d0bu: [6, 0], bdTurbRpm: [4, 0], imrmstovyli: [-3, 0], imrsgkz4lq0: [9, 0, null, 9] }, LOOP_S = { imsgteavgid: [886, 670, '1', [[966, 661], [966, 648]]], imrr4fnxhlc: [704, 494, '', [[737, 535], [737, 578]]], imrr4g29a7c: [742, 643, '', [[772, 635], [772, 626]]] };
+    ims5gq44zgr: [886, 406, '', [[883, 431], [852, 431]]], ims5gprvl7n: [886, 452, '', [[883, 477], [852, 477]]], bdPrtPress: [955, 264.1, '', [[960, 298], [962, 302], [920, 302]]], imrsgch20pv: [952, 230.1, '', [[945, 257], [945, 284], [898, 284]]], ims2jf7fv7m: [863, 214, '', [[915, 243], [915, 251]]],
+    bdSafetyStatus: [881, 330, '', [[880, 328], [880, 314]]], imrppyp0wfo: [786, 754, '1', [[783, 762.5], [763, 762.5]]], imrpq0n2ujv: [786, 773, '1', [[783, 781.5], [761, 781.5]]], imsgti1p0rm: [886, 703, '1', [[930, 701], [930, 694]]], ims3w1cb6jc: [886, 725, '1', [[930, 744], [930, 747]]], ims3w1lj7n6: [1121, 704, 'r', [[1112, 736], [1112, 747]]], bdCtmtPress: [806, 254.5, '1r', null], imrpk4pjcpd: 0, imro6qutiht: 0
+  }, HALL = { bdAdvPct: [-4, -4, ''], '=imrpp99kx2y': [0, 4], imrmsu1bl4r: [10, 0, null, 0, 1], ims3wm0d0bu: [6, 0], bdTurbRpm: [4, 0], imrmstovyli: [-3, 0], imrsgkz4lq0: [9, 0, null, 9] }, LOOP_S = { bdCtmtPress: [686, 258, '', null], imsgteavgid: [886, 670, '1', [[966, 661], [966, 648]]], imrr4fnxhlc: [704, 494, '', [[737, 535], [737, 578]]], imrr4g29a7c: [742, 643, '', [[772, 635], [772, 626]]] };
   function wide(made, small) {
     var t = desk(made, small), out = {}; Object.keys(t).forEach(function (i) { var q = t[i], h = small && LOOP_S[i] || LOOP[i]; if (h === 0 || !q) return; q = q.slice(); if (h) { out[i] = [h[0], h[1], q[2], q[3], h[3], READS[i][2] + h[2], 1]; return; }
       var d = /^(imsgt98wjjc|bdSgPress)$/.test(i) ? SETS.wide.sg - K.sg : W, m = !small && HALL[i]; q[0] += d + (m ? m[0] : 0); if (m) { q[1] += m[1]; if (m[2] != null) q[5] = READS[i][2] + m[2]; if (m[4]) { q[4] = null; out[i] = q; return; } } if (q[4]) q[4] = q[4].map(function (p) { return [p[0] + d + (m && m[3] || 0), p[1]]; }); out[i] = q; }); return out;
@@ -154,7 +154,7 @@
     var L = RD.PhoneLayout.sheet(); L.flip = {}; L.small = !!small;
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };
     loop(L, o); (o.where === 'under' ? under : beside)(L, o); hall(L, o);
-    L.wall = typeof o.wall === 'string' ? o.wall.match(/[A-Z]|-?[\d.]+/g).map(function (x) { return isNaN(x) ? x : +x; }) : dome(o.wall[0], o.wall[1], o.wall[2], o.floor, o.wall[3]);
+    L.wall = typeof o.wall === 'string' ? o.wall.match(/[A-Z]|-?[\d.]+/g).map(function (x) { return isNaN(x) ? x : +x; }) : dome(o.wall[0], o.wall[1], o.wall[2], o.floor, o.wall[3], o.wall[4]);
     L.o = o; L.floor = o.floor; L.small = !!small; L.top = 204;
     L.jets = jets(L); 
     L.items.forEach(function (q) { if (L.flip[q[0]] && q[1].ports) q[1].turned = true; });

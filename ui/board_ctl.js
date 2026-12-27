@@ -101,7 +101,7 @@
     var e = h.stage.appendChild(mk('div', 'pp-read pp-top' + ' pp-tight')), lab; e.style.left = h.x + 'px'; e.style.top = h.y + 'px'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Readings on the diagram'); lab = e.appendChild(mk('span', '', 'Readings'));
     [['Main', false], ['All', true]].forEach(function (a) { var b = e.appendChild(mk('button', '', a[0])), set = function () { b.setAttribute('aria-pressed', every === a[1] && !(h.small && every) || h.small && !a[1] ? 'true' : 'false'); }; b.type = 'button'; set();
       if (h.small && a[1]) { b.setAttribute('aria-disabled', 'true'); b.title = 'All readings need a larger window'; } else b.title = a[1] ? 'Show every reading on the diagram' : 'Show the main readings; another one appears when it leaves its limits or a step names it';
-      b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small && a[1]) { put(lab, 'All needs a larger window'); setTimeout(function () { put(lab, 'Readings'); }, 4000); return; } if (h.small) return; every = a[1]; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} [].forEach.call(e.querySelectorAll('button'), function (q) { q.setAttribute('aria-pressed', (q === b) + ''); }); h.tick(); }); });
+      b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small && a[1]) { put(lab, 'All needs a larger window'); e.classList.add('pp-says'); setTimeout(function () { put(lab, 'Readings'); e.classList.remove('pp-says'); }, 4000); return; } if (h.small) return; every = a[1]; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} [].forEach.call(e.querySelectorAll('button'), function (q) { q.setAttribute('aria-pressed', (q === b) + ''); }); h.tick(); }); });
   }
   var LISTS = [
     [541, 380, '', 'reactor', [['Startup rate', 'imro6qsncb9']], 'pp-group'], [541, 395, '', 'reactor', [['Source', 'imro6qutiht']], 'pp-group'], [625, 395, '', 'reactor', [['Interm.', 'imro6rctcgm']]],
@@ -117,8 +117,8 @@
   ];
   /* the same on the board with the old loop */
   var NEAR = [
-    [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [726, 233, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt'],
-    [693, 280, '', 'primary', [['Block valve', '=imrppb3kuav']]], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
+    [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [806, 273, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt pp-rt'],
+    [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
     [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1391, 702, '', 'reactor', [['', 'ims3wy5oym4']]], [1296, 628, '', 'secondary', [['', 'ims89lnqmip']]],
     [908, 773, '', 'inventory', [['Cooldown system', '=rhr']]], [959, 757, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']]]
   ];
