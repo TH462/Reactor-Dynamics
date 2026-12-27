@@ -3314,6 +3314,7 @@ select.num-input { width: auto; }
 .wt-body { padding: 0 10px 12px; } .wt-body[hidden] { display: none; }
 .wt-intro { margin: 0 0 8px; max-width: 68ch; font-size: 14px; line-height: 1.5; color: var(--text); } .wt-body .wt-modes { font-size: 13px; color: var(--text-2); margin: 0 0 10px; }
 .wt-row .wt-body .btn.wt-start { min-width: 120px; min-height: 36px; background: var(--key-on); border-color: var(--key-on-bd); color: var(--key-on-tx); } .wt-body .mp-confirm { margin-top: 10px; }
+@media (pointer: coarse) { .wt-row .wt-body .btn.wt-start, .ckl-offer .ckl-next { min-height: 44px; } }   /* a thumb */
 /* the restart confirm takes its own line under the row instead of squeezing the name and the button (playtest 2026-12-14) */
 .wt-row:has(> .mp-confirm) { flex-wrap: wrap; }
 .wt-row > .mp-confirm { flex: 1 0 100%; }
