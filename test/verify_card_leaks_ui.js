@@ -53,7 +53,7 @@ function all() {
 
 (async function () {
   var browser = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
-  async function open(qs, w, h) { var p = await browser.newPage({ viewport: { width: w, height: h } }); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); await p.goto(BASE + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); return p; }
+  async function open(qs, w, h) { var p = await browser.newPage({ viewport: { width: w, height: h } }); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); await p.goto(BASE + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.mouse.move(5, 5); /* the Close key can lie on a board tab, and a pointer resting on a tab brings its system forward */ await p.waitForTimeout(900); return p; }
   var S = [[1600, 1000], [1366, 768], [2391, 1293]], r;
   for (var i = 0; i < 3; i++) {
     var p = await open('', S[i][0], S[i][1]), z = S[i].join('x') + ' '; await p.evaluate(boot); r = await p.evaluate(all);
