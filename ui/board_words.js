@@ -73,15 +73,16 @@
     'Letdown': 'LETDOWN', 'Charging': 'CHARGING', 'Heaters': 'HEATER', 'Spray': 'SPRAY', 'Load': 'LOAD', 'Output': 'OUTPUT', 'Governor': 'GOVERNOR', 'Accumulator': 'ACCUMULATORS', 'Injection': 'INJ FLOW', 'Vacuum': 'COND VAC' };
   var PLAIN = { Subcooling: 1, 'Seal water': 1, Letdown: 1, Charging: 1, Heaters: 1, Spray: 1, Load: 1, Output: 1, Governor: 1, Accumulator: 1, Injection: 1, Vacuum: 1, 'Relief valve': 1, 'Relief valves': 1, 'Safety injection': 1, 'Steam pressure': 1, 'Auxiliary feed': 1, 'Main feed': 1, 'Steam dump': 1, 'Coolant flow': 1, 'Steam flow': 1, 'Feed flow': 1, 'Primary pressure': 1, 'Reactor power': 1 };
   var RE = new RegExp('(^|[^A-Za-z-])(' + Object.keys(NAMES).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[.()]/g, '\\$&'); }).join('|') + ')(?![A-Za-z])', 'g');
-  var KEEP = {}; ['cmd', 'hl', 'hl_watch', 'until', 'id', 'category', 'manual_ref', 'next', 'from', 'p', 'op', 'guard', 'replay_then', 'ramp', 'num', 'trend', 'inject', 'plant', 'ic', 'key', 'kind', 'title'].forEach(function (k) { KEEP[k] = 1; });
+  var KEEP = {}; ['cmd', 'hl', 'hl_watch', 'until', 'id', 'category', 'manual_ref', 'next', 'from', 'p', 'op', 'guard', 'replay_then', 'ramp', 'num', 'trend', 'inject', 'plant', 'ic', 'key', 'kind', 'title', 'control'].forEach(function (k) { KEEP[k] = 1; });
   var cache = {};
   function cap(t) { return t.replace(/(^|[.!?:]["”)]?\s+)((?:<b>|\*\*)?)([a-z])/g, function (m, a, b, c, at) { return /:/.test(a) || (at && /\b(?:vs|approx|e\.g|i\.e|gen|temp)\.\s*$|(?:CONFIRM|RELEASE)\?\s*$/.test(t.slice(0, at + a.length))) ? m : a + b + c.toUpperCase(); }); }
   /* a check's tick or label is no sentence: "Primary pressure below 725 psi" names the gauge */
-  var TICK = /^(?: (?:below|above|under|about|near|still|steady|falling|counting|set to|AUTO|CLOSE|STOP|OFF|pump stopped|\d)|$)/, TICKS = { tick: 1, label: 1, target: 1, control: 1, read: 1 };
+  var TICK = /^(?: (?:below|above|under|about|near|still|steady|falling|counting|settled|at \d|open,|set to|AUTO|CLOSE|STOP|OFF|pump stopped|\d)|$)/, TICKS = { tick: 1, label: 1, target: 1, read: 1 };
   function text(s, tick) {
     if (typeof s !== 'string' || !/[A-Z]/.test(s)) return s; tick = tick === true; var key = (tick ? '1' : '0') + s; if (cache.hasOwnProperty(key)) return cache[key];
     var t = s, low = /^\s*(?:<b>|\*\*)?[a-z]/.test(s);
     if (tick) t = t.replace(/(^|; )(Control|Shutdown) rods (?=(?:\d+ (?:or more )?of|counting|steady)|0$)/g, function (m, a, b) { return a + b.toUpperCase() + ' ROD POSITION '; });
+    if (tick) t = t.replace(/(^|; )Boron (?=\d)/g, '$1BORON CHEM ');   // the gauge's own name there, as in the workstep above it
     SAID.forEach(function (r) { t = t.replace(r[0], r[1]); });
     t = t.replace(new RegExp('(^|[.!?:] )On the ' + TAB + ', ', 'g'), '$1');
     t = t.replace(new RegExp('(^|[^A-Za-z])' + TAB + '([:,]) (\\S)', 'g'), function (m, a, c, b, at) { return c === ',' && /\bthe $/.test(t.slice(0, at) + a) ? m : a + b; });
@@ -92,7 +93,7 @@
       if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may )?(?:reads?|shows?|falls?|rises?)\b| is (?:lit|over|under|above|below)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
       if (/^the /.test(name) && /\b(?:[Tt]he|its|your|a) (?:<b>|\*\*)?$/.test(pre)) name = name.slice(4);
       return a + name; });
-    t = low ? t : cap(t); cache[key] = t; return t;
+    t = low ? t : cap(t); if (tick) t = t.replace(/^The (?=BORON target )/, ''); cache[key] = t; return t;
   }
   function all(o, k) { if (!o || typeof o !== 'object') return o; Object.keys(o).forEach(function (i) { if (i === 'watch' && Array.isArray(o[i]) && typeof o[i][0] === 'string') return;   // the gauges S.trimWatch leaves a check: labels of the board's controls, as in hl_watch
     if (KEEP[i] && !(i === 'next' && (typeof o[i] === 'object' || / /.test(o[i])))) return;   // a rule's `next` holds sentences, a walkthrough's an id
@@ -104,7 +105,7 @@
   }
   function walk(P) { P.forEach(function (p) { all(p.steps); ['purpose', 'outcome', 'intro', 'open', 'prereq', 'precond'].forEach(function (k) { if (typeof p[k] === 'string') p[k] = text(p[k]); else all(p[k]); }); p.steps.forEach(function (s) { delete s.tab; }); }); return P; }
   /* a table of labels: a whole name first, then as a sentence */
-  var LABEL = { 'Control rods': 'CONTROL ROD POSITION', 'Shutdown rods': 'SHUTDOWN ROD POSITION', 'Boron target': 'BORON target', 'RCS inventory': 'RCS INVENTORY' };
+  var LABEL = { 'Control rods': 'CONTROL ROD POSITION', 'Shutdown rods': 'SHUTDOWN ROD POSITION', 'Boron target': 'BORON target', 'Boron': 'BORON CHEM', 'RCS inventory': 'RCS INVENTORY' };
   function names(o) { Object.keys(o).forEach(function (k) { if (typeof o[k] === 'string' && (k === 'label' || k === 'bool' || !/^(dim|u|suffix)$/.test(k))) o[k] = LABEL[o[k]] || NAMES[o[k]] || text(o[k]); }); }
   /* the control's name on a mark of the chart (ui/event_stream.js) */
   var ACT = { 'Boron target': 'BORON', 'Load rate': 'RATE', 'Coolant pump': 'RCP', 'Auxiliary feed valve': 'AFW BLOCK VALVE', 'Cooldown system (RHR)': 'RHR', 'Cooler flow': 'RHR HX SPLIT', 'Pressure setting': 'PZR PRESSURE', 'Steam to air opens at': 'ADV SP', 'Main steam valve': 'MSIV',
