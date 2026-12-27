@@ -192,7 +192,7 @@ Two readings need special care:
 | **Coolant temp** | The hot and cold pipe readings, and steam pressure |
 | **Relief valve** | **Relief pipe** and **Relief tank**, with the Emergency tab open |
 | **Steam gen. level** | **Steam flow** against **Feed flow** |
-| **Reactor power** | **Output** and **Core temperature rise** |
+| **Reactor power** | **Output** and **ΔT hot − cold** |
 
 **See both at once.** The **Indications** tab lists every reading in two columns. **Plant** is the gauge. **Physics** is the truth. A row is marked when they disagree. A real control room has no such column, so try to decide first and look afterwards.
 

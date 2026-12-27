@@ -150,7 +150,6 @@ A phone and a small window have less room, so some names are shorter there. This
 | **Steam to the turbine**, **Governor** | Steam to turbine, Gov. |
 | **Control rods** on the diagram | Rods |
 | **Source range**, **Startup rate** | Source, Startup |
-| **Core temperature rise** | Core temp rise |
 | **Rod drive power** | Rod power |
 | **Cooldown system (RHR)** | Cooldown (RHR) |
 | **Relief valve**, **Relief pipe**, **Relief tank**, **Safety valves** | Relief, Pipe, Tank, Safety |
@@ -267,7 +266,7 @@ The small numbers are written with an exponent. 1.0e-10 A is ten times larger th
 
 **Startup rate** turns yellow if the count is rising while the reactor is shut down.
 
-**Core temperature rise** is the difference between the hot and cold pipes, about 59 °F (32.8 °C) at full power. **Margin to trip** shows how close the core is to its overpower or overtemperature trip, whichever is nearer. It is about 15 % at full power. At 3 % the rods cannot be withdrawn, and at zero the reactor trips.
+**ΔT hot − cold** is the difference between the hot and cold pipes, about 59 °F (32.8 °C) at full power. **Margin to trip** shows how close the core is to its overpower or overtemperature trip, whichever is nearer. It is about 15 % at full power. At 3 % the rods cannot be withdrawn, and at zero the reactor trips.
 
 ### 2.3.1 From one counter to the next
 <!-- was 03 §4.3, 03 §17.1 -->

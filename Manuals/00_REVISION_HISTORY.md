@@ -96,9 +96,9 @@
      12_SIM_PHYSICS.md b9588d5549eef51b
      README.md e4d994d3cc54bca4
      ch1_first_ten_minutes.md 8a094069d00425ea
-     ch2_board_reactor.md bcb3888f736abd80
+     ch2_board_reactor.md 422555d92aceaff1
      ch3_board_steam.md 359ea682a70bcd72
-     ch4_how_it_works.md f4d2ab8ef004eae7
+     ch4_how_it_works.md e33055a65d8383e7
      ch5_running.md 2ae06bbab313956a
      ch6_when_things_go_wrong.md c795c1c957d5ab20
      ch7_three_mile_island.md 9d0eaed622e8a551
