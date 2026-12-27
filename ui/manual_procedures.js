@@ -6197,8 +6197,9 @@
     },
     /* THE FINISHED WORKSTEPS A PHONE FOLDS INTO ONE LINE (owner, 2026-12-26: "On the phone we could hide the completed worksteps to save room"): how many numbered actions stand before the first unfinished one, and how many there are. One that is
      * finished between unfinished ones stays in its place */
-    folded: function (st, ck) { var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), num = st.do.map(function (d, i) { return d.fix || S.isRule(d) ? -1 : i; }).filter(function (i) { return i >= 0; }), f = row < 0 ? -1 : S.first(st, ck, row), u = num.indexOf(S.unlooked(st, ck)), n = row < 0 ? num.length : num.indexOf(f);
-      return { n: u >= 0 ? Math.min(u, n) : n, of: num.length }; },
+    folded: function (st, ck) { var row = ck.awaiting_ack ? -1 : S.nextRow(st, ck.accs), num = st.do.map(function (d, i) { return d.fix || S.isRule(d) ? -1 : i; }).filter(function (i) { return i >= 0; }), f = row < 0 ? -1 : S.first(st, ck, row), u = S.unlooked(st, ck);
+      if (u >= 0 && (f < 0 || u < f)) f = u;   // a press not made is not folded away
+      return { n: f < 0 ? num.length : num.indexOf(f), of: num.length }; },
     foldSay: function (n, of) { return n === of && of > 1 ? 'All ' + of + ' done' : n === 1 ? '1 done' : n === 2 ? '1 and 2 done' : '1 to ' + n + ' done'; },
     /* is the condition in the words of action i out of its range now? A check that is judged once (no `keep`, no `cont`) counts at its own turn only: Output's needle dips under 99.5 MW for a few seconds again and again, and the line
      * changed ten times a plant-minute in Hold Power 5 (MEASURED) over something that held nothing up */

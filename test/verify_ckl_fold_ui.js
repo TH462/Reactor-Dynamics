@@ -3,10 +3,10 @@
  * On the phone layout of 1.12, and on the new board's (?board=new). A press of Enter on the line does what a tap does, and the focus stays on it. Each injection serves the page one changed line of a file. --clean: no injections; --shots=<folder>: pictures; RD_ENGINE=webkit. */
 var path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..'), URL = 'file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&init=cold_shutdown&dev=1', NEW = '', SHOTS = (process.argv.find(function (a) { return /^--shots=/.test(a); }) || '').slice(8);
 var BREAKS = {
-  'the line counts every finished one, also those behind the one in work': ['manual_procedures.js', 'num.length : num.indexOf(f)', 'num.length : num.filter(function (i) { return S.finished(st, i, ck, row); }).length'],
+  'the line counts every finished one, also those behind the one in work': ['manual_procedures.js', 'num.indexOf(f), of', 'num.filter(function (i) { return S.finished(st, i, ck, row); }).length, of'],
   'the fold follows the plant under a finger': ['app.js', 'if (!B.cardBusy()) cklDone.n = n;', 'if (true) cklDone.n = n;'],
   'nothing takes it up again when the hand is gone': ['app.js', 'cklDone.timer = 0; if (latest) render(latest); }, 150);', 'cklDone.timer = 0; }, 150);'],
-  'opened once, it stays open on the next step': ['app.js', 'cklDone.epoch = epoch; cklDone.open = n > 1 && !!ck.awaiting_ack;', 'cklDone.epoch = epoch;'],
+  'opened once, it stays open on the next step': ['app.js', 'cklDone.epoch = epoch; cklDone.open = false;', 'cklDone.epoch = epoch;'],
   'the desktop card folds too': ['app.js', '!B || !B.folds()) { cklDone.at', '!B) { cklDone.at'],
   'a line too low for a thumb': ['shell.css', 'width: 100%; min-height: 44px; padding: 0 10px 0 29px;', 'width: 100%; min-height: 24px; padding: 0 10px 0 29px;'],
   'the end of a touch is waited for at the document alone': ['board_phone_cards.js', 'q.target.addEventListener(n, gone, { passive: true });', ''],
