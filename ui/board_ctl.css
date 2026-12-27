@@ -112,5 +112,5 @@
 /* TEST ONLY, ?font=sans : the column in the diagram's sans serif, figures of equal width (owner, 2026-12-26, on fonts). Sizes, colours and words as they are */
 .pp-col.pp-sans, .pp-col.pp-sans *, .pp-col.pp-sans .pp-dev .pp-fig { font-family: var(--cc-font, "Inter", system-ui, sans-serif) !important; font-variant-numeric: tabular-nums; letter-spacing: 0 !important; }
 /* To trip: in the right corner of the Reactor power gauge. The readings of the reactor, above it, are one group with a line at its left; the building's stand apart from them */
-.pp-list.pp-head { transform: translateX(-100%); } .pp-head .pp-li { align-items: flex-end; } .pp-list.pp-group::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 2px; background: #3a4a58; }
+.pp-list.pp-head { transform: translateX(-100%); } .pp-head .pp-li { align-items: flex-end; } .pp-group .pp-li { position: relative; } .pp-group .pp-li::before { content: ""; position: absolute; left: -7px; top: 0; bottom: 0; width: 2px; background: #3a4a58; }
 .cc.pp .cc-tag.pp-more:not(.pp-in)::before { inset: 0 -3px !important; }   /* the box of a secondary reading is closer: it has less room */
