@@ -352,7 +352,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
 /* THE VERDICT'S AND THE END LINE'S CLAIM, ON BOTH ROUTES (critic round 1, 2026-12-15): "AFW at 8 min, block valve and ECCS START by
  * 1 h 40 min save it". With the AFW at 8 min those two at 1 h 40 min keep the fuel intact; with the AFW never opened they do not
  * (critic MEASURED seeds 42 and 7: uncovered 1:19:30, damaged 1:34:00), so the AFW must be in the line.
- * INJECTION: "AFW at 8 min, " dropped from the damaged verdict -> red. */
+ * INJECTION: "open the auxiliary feed valve at 8 min, and" dropped from the damaged verdict -> red. */
 (function () {
   function ride(afw) {
     var q = boot(); to(q, 2); q.attentionStops = false; press(q); q.timeAcceleration = 60; var t0 = q.simTime, dmg = null;
@@ -367,7 +367,7 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
   var withA = ride(true), noA = ride(false), LT = RD.FREE_PLAY_STARTS.three_mile_island.list;
   var vD = RD.startVerdict(LT, { fuel_damaged: true, letdown_flow_actual: 1 }, {}, [19]) || '';
   ck('block valve and ECCS START at 1 h 40 min save the fuel with the AFW opened at 8 min and not without it, and the damaged verdict and the end line both name the auxiliary feed',
-     withA === null && noA !== null && /Auxiliary feed at 8 min, block valve shut and safety injection started by 1 h 40 min/.test(vD) && /Auxiliary feed at 8 min, block valve shut and safety injection started by 1 h 40 min/.test(LT.end),
+     withA === null && noA !== null && /open the auxiliary feed valve at 8 min, and shut the block valve and start safety injection by 1 h 40 min/.test(vD) && /open the auxiliary feed valve at 8 min, and shut the block valve and start safety injection by 1 h 40 min/.test(LT.end),
      'AFW 8 min: ' + (withA === null ? 'never damaged' : 'damaged ' + withA / 60 + ' min') + '; no AFW: ' + (noA === null ? 'never damaged' : 'damaged ' + noA / 60 + ' min'));
 })();
 

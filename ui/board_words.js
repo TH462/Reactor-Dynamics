@@ -12,7 +12,7 @@
   var SAID = [
     /* the accident lists, the report after a trip and the lesson: valves and pump stand on the diagram, not under a tab */
     [/\b[Pp]ress (CLOSE|OPEN) beside Main steam valve \(MSIV\), then CONFIRM\? within 3 s/g, 'click the MSIV (main steam isolation valve) on the steam line, then CONFIRM? beside it within 3 s'],
-    [/\b[Cc]lick the yellow tag, then press OPEN\b/g, 'click the yellow tag above AFW FLOW, then the valve'],
+    [/\b[Cc]lick the yellow tag, then press OPEN\b/g, 'click the yellow tag above AFW FLOW, then click the valve to open it'],
     [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Click the AFW block valve on the diagram to open it'],
     [/\b([Pp])ress (CLOSE|OPEN) beside Block valve\b/g, function (m, p, b) { return (b === 'OPEN' ? 'open' : 'close') + ' the PORV block valve (left of the PORV)'; }],
     [/\bPress CLOSE, Block valve\b/g, 'Close the PORV block valve'],
@@ -23,13 +23,12 @@
     [/\bunder its name on the Secondary tab\b/g, 'on its card'],
     [/\bCooling water on the Turbine tab\b/g, 'WATER TEMP on the CONDENSER COOLING card'], [/\bCooling water was reset\b/g, 'WATER TEMP was reset'],
     [/\bHot leg and Cold leg are the two pipe temperatures on the diagram\./g, 'The hot leg and cold leg temperatures are the two numbers to the right of the reactor on the diagram: the hot leg on the upper pipe, the cold leg on the lower pipe.'],
-    [/\bThe Hot leg gauge or the Cold leg gauge\b/g, 'The hot leg gauge or the cold leg gauge'], [/\bSubcooling and Pressurizer level\b/g, 'SUBCOOLING MARGIN and PRESSURIZER LEVEL'],
+    [/\bThe Hot leg gauge or the Cold leg gauge\b/g, 'The hot leg gauge or the cold leg gauge'], [/\bSubcooling and Pressurizer level\b/g, 'SUBCOOLING MARGIN and PRESSURIZER LEVEL'], [/\bPrimary pressure and Pressurizer level\b/g, 'PRIMARY PRESSURE and PRESSURIZER LEVEL'],
     [/\bHot leg and Cold leg, the two pipe temperatures on the diagram\b/g, 'the hot leg and cold leg temperatures, the two numbers to the right of the reactor on the diagram'],
     [/\bHot leg (and|or) Cold leg\b/g, function (m, o) { return 'the hot leg ' + o + ' cold leg temperature' + (o === 'and' ? 's' : ''); }],
     [/: (Output|Reactor power|Primary pressure) (?=above|below|at or)/g, function (m, n) { return ': ' + n.toUpperCase() + ' '; }], [/\bMain feed in AUTO\b/g, 'SG FEED in AUTO'], [/\bCoolant flow about\b/g, 'RCP FLOW about'],
     [/\b(Control|Shutdown) rods (?=below \d+ of|\d+ of 627[;.])/g, function (m, n) { return n.toUpperCase() + ' ROD POSITION '; }],
     [/\bLoad was already raised\b/g, 'LOAD was already raised'], [/\bCoolant temp (?=\d)/g, 'AVG COOLANT TEMPERATURE '],
-    [/\bSafety injection off damaged\b/g, 'ECCS off damaged'], [/\bAuxiliary feed at 8 min, block valve shut and safety injection started\b/g, 'AUX FEED WATER at 8 min, block valve shut and ECCS started'],
     [/\bReactor power (does not answer|doesn't show)\b/g, 'REACTOR POWER $1'], [/\bSubcooling does not answer\b/g, 'SUBCOOLING MARGIN does not answer'], [/\bLoad is set (above|below)\b/g, 'LOAD is set $1'], [/\bMain feed is not in AUTO\b/g, 'SG FEED is not in AUTO'],
     [/\bCheck Control rods and\b(?! Shutdown)/g, 'Check CONTROL ROD POSITION and'], [/\bBoron reading\b/g, 'BORON STATUS'],
     [/\bSteam dump holds Coolant temp\b/g, 'The STEAM DUMP card reads TAVG'], [/\bSteam dump holds Steam pressure\b/g, 'The STEAM DUMP card reads STM PRESS'],
@@ -89,7 +88,7 @@
     t = t.replace(RE, function (m, a, n, at) {
       var pre = t.slice(0, at) + a, rest = t.slice(at + m.length), start = /(?:^|[.!?:]["”)]?\s+)(?:<b>|\*\*)?$/.test(pre), name = NAMES[n];
       if (/^ (?:alarm|High|Low|Rate)\b/.test(rest) || (n === 'Injection' && /\b(?:Pressure|Safety|Seal) $/.test(pre)) || (n === 'Spray' && /\bContainment $/.test(pre))) return m;
-      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may )?(?:reads?|shows?|falls?|rises?)\b| is (?:lit|over|under|above|below)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
+      if (PLAIN[n] && start && !(tick && TICK.test(rest)) && !/^(?:<\/b>|\*\*)?(?: (?:then |does not |still |now |may )?(?:reads?|shows?|falls?|fell|rises?|jumps|settles|follows|first)\b|, the gap\b| is (?:lit|over|under|above|below)\b| (?:near|over \d|[\d−])|:)/.test(rest)) return m;
       if (/^the /.test(name) && /\b(?:[Tt]he|its|your|a) (?:<b>|\*\*)?$/.test(pre)) name = name.slice(4);
       return a + name; });
     t = low ? t : cap(t); cache[key] = t; return t;

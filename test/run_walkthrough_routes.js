@@ -123,7 +123,7 @@ var LP_FORBID = ['pzr_pressure_high', 'high_tavg', 'heatup_rate_high', 'sg_press
  * walkthrough's Rewind once) and `rewind_on_lit` (press Rewind instead of Continue the first time the
  * step lights: back into the previous step) and `delay_s` (the player acts no sooner than this). */
 /* cooldown 11's steering, read off the card: [slower than, raise by, faster than, lower by, wait plant-min] */
-var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If Cooldown rate reads above −(\d+) °F\/hr \(for example −\d+\), raise Cooler flow by (\d+)\. If Cooldown rate reads below −(\d+) °F\/hr, lower Cooler flow by (\d+)\. Then wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
+var COOL11_STEER = { after_row: 1,   /* from the start of the wait for 330 psi. MEASURED 2026-12-24: steering only after the spray is off lights Steam Generator Level Low on the plant that ran at full power */ re: /If Cooldown rate reads above −(\d+) °F\/hr \(for example −\d+\), raise Cooler flow by (\d+)\. If Cooldown rate reads below −(\d+) °F\/hr \(for example −\d+\), lower Cooler flow by (\d+)\. After each change wait (\d+) plant-minutes/, order: [0, 1, 2, 3, 4] };
 var ROUTES = {
   pwr_startup: {
     first_step_confirm: 'confirm-only first step, the #823 shape; outside the 2026-11-02 ruling (heatup only), put to the owner 2026-11-02',
@@ -382,10 +382,12 @@ var ROUTES = {
       { id: 'heater_off_at_10', kind: 'undo', at: '#10', named_strand_step: 14,
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'set_heater', power_pct: 0 } }] } },
       /* Opus critic round 1 on the sweep: the accumulator valve SHUT again at step 10's entry (pressure ~685 psia, under the
-       * 1615 psia lock, so the close is accepted). Step 14's volume row reads 100 % on isolated tanks; its new valve row must
-       * hold the leg on a named strand (Rewind to step 9: above 1615 psia the valve has no power). INJECTION: the content
-       * without 14's valve row -> the leg completes on isolated tanks, `named_strand` red. */
-      { id: 'acc_shut_at_10', kind: 'undo', at: '#10', named_strand_step: 14,
+       * 1615 psia lock, so the close is accepted). Step 14's volume row reads 100 % on isolated tanks; its valve row
+       * holds the leg, its fix line says OPEN, and the player presses it at 2235 psia, 60 s into step 14: only CLOSE is refused above
+       * 1615 psia (#845), so the leg COMPLETES with no Rewind (until 2026-12-27 the card sent the player back to step 9 for nothing).
+       * INJECTION: OPEN refused above 1615 psia in pwr2_shell.js accValve -> the leg stands in step 14, `must_complete` red. */
+      { id: 'acc_shut_at_10', kind: 'undo, then put right', at: '#10', must_complete: true,
+        override: { '#14': { policy: 'when', on: [{ p: 'accumulator_valve_open', op: '<', v: 0.5, after_s: 60, cmd: { action: 'open_accumulator_valve' } }] } },
         set: { policy: 'when', on: [{ p: 'pressure_mpa', op: '>', v: 0, cmd: { action: 'close_accumulator_valve' } }] } },
       { id: 'heater_auto_boil_1h', kind: 'undo, then recover an hour late', at: '#8', must_complete: true,
         set: { policy: 'when', bound_s: 40000, on: [
@@ -1414,7 +1416,7 @@ var MUTATIONS = [
    * it strands at 340 degF, 528 psia (MEASURED). */
   { id: 'cooldown11_fixed_split', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'complete',
     why: 'cooldown 11 at a fixed Cooler flow 11 % with no steering by Cooldown rate, on the plant that ran at full power',
-    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !/Cooler flow by 3|^Then wait 10/.test(d.t); });
+    mutate: function (P) { var st = P.steps[10], n = st.do.length; st.do = st.do.filter(function (d) { return !/Cooler flow by 3|^After each change wait 10/.test(d.t); });
       if (st.do.length !== n - 3) throw new Error('cooldown11_fixed_split: step 11 moved'); } },
   { id: 'cooldown11_raise_by_10', chain: 'down', leg: 'pwr_cooldown', route: 'chain', expect: 'rate',
     why: 'cooldown 11 raising Cooler flow by 10: Cooldown Rate High lights on the plant that ran at full power',   /* MEASURED seed 42: -111 degF/hr, the alarm for 411 s; by 8 -93 and by 5 -87, no alarm (by 5 lit it while a second spray slowed the reading) */

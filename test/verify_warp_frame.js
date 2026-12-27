@@ -377,7 +377,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
     ctx = await open(); await page.evaluate(function () { window.__w.svc().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_cooldown' }); }); await wait(2600);
     var k0 = await read(); await page.fill('[data-item="imrpq29jo7t"] input', '938'); await page.keyboard.press('Enter');
     var k1 = await until(function (q) { return q.btn; }, 4000), k2 = await until(function (q) { return q.rate === 600; }, 4000); await wait(500); k2 = await read();
-    ck('pwr_cooldown step 1: 1× until the target is set, then the warning and the reading in the card\'s words', k0.rate === 1 && k0.tab == null && /^Speeding up to 600× until Boron is 880 ppm or more$/.test(k1.tab) && /Waiting for Boron 880 ppm or more, now \d+ ppm$/.test(k2.tab), [k0.tab, k1.tab, k2.tab]);
+    ck('pwr_cooldown step 1: 1× until the target is set, then the warning and the reading in the card\'s words', k0.rate === 1 && k0.tab == null && /^Speeding up to 600× until BORON CHEM is 880 ppm or more$/.test(k1.tab) && /Waiting for Boron 880 ppm or more, now \d+ ppm$/.test(k2.tab), [k0.tab, k1.tab, k2.tab]);
     await ctx.close();
     /* a speed pressed during the warning still ends with the step (layman 2026-12-22, cooldown 1: 600× ran on 46 plant-minutes past a met
      * step). The step opens at 1× on its own action, so the latch holds a 1× key before the warning. The speed is the STEP's, as on cooldown 1: a row's own speed gives the met step a different key, and the defect hides. */

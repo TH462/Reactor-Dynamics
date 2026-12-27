@@ -1,5 +1,7 @@
 /* What the steam generator level walkthrough adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. */
 module.exports = function (h) { return {
+  /* the reasons for "at once" and for the dashed line (text review 2, 2026-12-27) */
+  over: { 4: 79 },
   name: { fw_flow_normalized: ['Feed flow', function (v) { return Math.round(v * 1000); }], feed_asked_pct: ['Main feed', function (v) { return Math.round(v * 10); }], sg_level_pct: ['Steam gen. level', Math.floor] },
   known: {
   2: [],
