@@ -157,7 +157,7 @@
    * Owner, 2026-12-26: "the new vital gauges seem hard to see in some ways.the stirps are small, the bands at the bottom are sometimes very narrow."; "what about a round gauge with a number in the middle
    * and the trendline under? the gauge would be kind of like the strip but in an arc". The zones are stretched on the arc, where no time is drawn, so that none is under ZMIN px; the pointer is exact at every
    * limit. The scale of the trend is straight, so that a steady fall is a straight line. arcOf() and trendOf() know nothing of the six gauges: other panels may use them. The phone keeps bar and bands. */
-  var ZMIN = 11, CYAN = '#5fe0ff', TALLER = 43;
+  var ZMIN = 11, CYAN = '#5fe0ff', TALLER = { stack: 43, side: 20 };   /* how much higher than 720 the board is for it: ui/board_cards.js */
   /* places from P to R for the zones: in proportion, but none under the length min; on1: the place of a value, exact at every limit */
   function spread(Z, lo, hi, P, R, min) {
     var V = Z.map(function (z) { return { z: z, a: Math.max(lo, z.a), b: Math.min(hi, z.b) }; }).filter(function (q) { return q.b > q.a; }), free = V.slice(), full = R - P, k, go = true, at = P; min = Math.min(min, full / Math.max(1, V.length));
@@ -368,7 +368,7 @@
     function size() {
       var t = opt.w ? null : root.parentNode && root.parentNode.parentNode, sc = t && t.parentNode ? parseFloat(t.parentNode.style.getPropertyValue('--bd-s')) || 1 : 1, k = opt.w ? opt.w + 'x' + opt.h : t ? t.style.width + t.style.height + sc : ''; if (k === keys.size && W) return false; keys.size = k;
       var w = opt.w || root.offsetWidth, h = opt.h || root.offsetHeight; if (!w || !h) { keys.size = null; if (W) return false; w = 145; h = 112; }
-      S = ph ? SIZE.phone : w / h > 1.2 ? SIZE.side : SIZE.stack; var P = S.p, u = ph ? Math.min(h / S.h, w / S.w) : Math.min(h / S.h, w / (S === SIZE.stack && id === 'imrzl4b7g9m' ? 155 : S.w)), R; W = w / u; H = h / u; R = W - P;
+      S = ph ? SIZE.phone : w / h > 1.1 ? SIZE.side : SIZE.stack; var P = S.p, u = ph ? Math.min(h / S.h, w / S.w) : Math.min(h / S.h, w / (S === SIZE.stack && id === 'imrzl4b7g9m' ? 155 : S.w)), R; W = w / u; H = h / u; R = W - P;
       least = ph ? 0 : 12.05 / (u * sc); mu = ZMIN / (u * sc); small = ph ? S.sub : least; keys.bar = keys.win = null; lineT = null; course.back();
       put(svg, 'viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2)); put(box, 'rx', S.r); put(name, 'x', P); put(name, 'y', S.name[1]); put(name, 'font-size', Math.max(S.name[0], least).toFixed(2));
       put(tag, 'transform', 'translate(' + n1(R - 10) + ' ' + (ph ? S.num[1] - 11 : S === SIZE.side ? 18 : 22) + ')' + (ph ? '' : ' scale(' + (least / 12).toFixed(2) + ')')); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', ph ? 11 : 12);

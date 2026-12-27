@@ -31,15 +31,18 @@
   function PH() { return RD.BoardPhone && RD.BoardPhone.active() ? RD.BoardPhone : null; }   // the same board on a phone: ui/board_phone_cards.js
   /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
   function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
-  function tall() { return 720 + ((RD.BoardGauges || {}).taller || 0); }   // the board's height: with the arcs of ui/board_gauges.js
-  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / tall()) < play(); }
+  /* THE BOARD'S HEIGHT. Large layout: 763, the arc over the trend. Small layout: 740, the arc beside the trend; more would take the panel's type under 11 px at 1280x720. A window that is only just large enough for the
+   * large layout at 720 (1366x768 with all closed) keeps it, with the arc beside the trend */
+  function fits(v, H) { return Math.min(v.clientWidth / 1249, v.clientHeight / H) >= play(); }
+  function tall() { var v = document.getElementById('viewArea'), t = (RD.BoardGauges || {}).taller; if (!t || PH()) return 720; if (!v || v.clientHeight <= 200) return 720 + (pick() ? t.side : t.stack); return fits(v, 720 + t.stack) ? 720 + t.stack : fits(v, 720) ? 720 : 720 + t.side; }
+  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'); if (!v || v.clientHeight <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return !fits(v, 720); }
   function room() {
     var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = tall(), pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
     return { pw: pw, spare: spare, down: Math.round(Math.max(0, Math.min(60, spare - 24))) };
   }
   /* A SECOND TAB STANDS BESIDE THE FIRST when the player pins one. The room comes from the plant's size, only while a tab is pinned: so only in a window where everything stays 11 px or more with
    * two panels (about 1750 wide). In a smaller one the only two tabs that fit under each other are Turbine and Containment, so the pin is not there. */
-  function offered() { var v = document.getElementById('viewArea'); return !LEFT && !small && !!v && v.clientHeight / tall() >= 0.86 && v.clientWidth / (913 + 8 + 314 + 8 + 314 + 14) >= 0.86; }
+  function offered() { var v = document.getElementById('viewArea'); return !LEFT && !small && !!v && v.clientHeight / tall() >= 0.86 && v.clientWidth / (913 + 8 + 314 + 8 + 314 + 14) >= 0.85; }   // 0.85: the higher board leaves the diagram 1345 px at 1920x1080, and with the pin it gets the room back
   function pin(k) { pinned = null; keepPin = k; keep0 = k ? null : open; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); rebuild(); }
   var fresh = null;   // the panel's width and extra height this window asks for
   function size() {
@@ -336,7 +339,7 @@
     [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
-      [].forEach.call(t.querySelectorAll('div, span'), function (e) { var min = small ? 19.4 : 13, f = parseFloat(e.style.fontSize); if (f && f < min) e.style.fontSize = min + 'px'; if (!e.children.length && /^[A-Z][A-Z .]{8,}$/.test(e.textContent)) { e.textContent = W; e.classList.add('cc-gname'); e.parentNode.classList.add('cc-ghead'); } });
+      [].forEach.call(t.querySelectorAll('div, span'), function (e) { var min = small ? 19.9 : 13, f = parseFloat(e.style.fontSize); if (f && f < min) e.style.fontSize = min + 'px'; if (!e.children.length && /^[A-Z][A-Z .]{8,}$/.test(e.textContent)) { e.textContent = W; e.classList.add('cc-gname'); e.parentNode.classList.add('cc-ghead'); } });
       var more = small ? 0 : 15;   /* the first one also carries its trip limit */ t.style.left = (GW0 + i * GW + (i ? more - (i - 1) * more / 5 : 0)) + 'px'; t.style.width = (GW - 5 + (i ? -more / 5 : more)) + 'px'; t.style.height = GH + 'px'; t.style.top = TOP + 'px';
     });
     backs();
