@@ -3,7 +3,7 @@ module.exports = function (h) {
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
   /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
-  over: { 3: 105, 4: 98, 5: 81 },   /* the load once, then both rod buttons and when to let go */
+  over: { 3: 105, 4: 102, 5: 86 },   /* 4 and 5 name the Reactor tab, where a phone has ΔREF (2026-12-26). the load once, then both rod buttons and when to let go */
   known: {
   1: [
       ],
