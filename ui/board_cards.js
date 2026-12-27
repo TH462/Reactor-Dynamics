@@ -31,21 +31,22 @@
   function PH() { return RD.BoardPhone && RD.BoardPhone.active() ? RD.BoardPhone : null; }   // the same board on a phone: ui/board_phone_cards.js
   /* With the side panel and the chart closed no divider is left to drag, so no size sits on the edge: the large layout as soon as its type is 11 px (1366x768 with the step line: 0.866). */
   function play() { return decided && small && !(RD.BoardPanels && RD.BoardPanels.free()) ? 0.88 : 0.86; }
-  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / 720) < play(); }
+  function tall() { return 720 + ((RD.BoardGauges || {}).taller || 0); }   // the board's height: ?strip=a|b has taller gauges (prototype, 2026-12-26)
+  function pick() { if (PH()) return true; var v = document.getElementById('viewArea'), h = v ? v.clientHeight : 0; if (h <= 200) return window.innerHeight < 860 || window.innerWidth < 1440; return Math.min(v.clientWidth / 1249, h / tall()) < play(); }
   function room() {
-    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = 720, pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
+    var v = document.getElementById('viewArea'), a = v && v.clientHeight > 200 ? v.clientWidth / v.clientHeight : small ? 2.03 : 1.55, H = tall(), pw = Math.round(Math.max(small ? 592 : 314, Math.min(small ? 640 : 400, pinned ? (H * a - 913 - 30) / 2 : H * a - 913 - 22))), spare = Math.max(0, (913 + 8 + pw + (pinned ? 8 + pw : 0) + 14) / a - H);
     return { pw: pw, spare: spare, down: Math.round(Math.max(0, Math.min(60, spare - 24))) };
   }
   /* A SECOND TAB STANDS BESIDE THE FIRST when the player pins one. The room comes from the plant's size, only while a tab is pinned: so only in a window where everything stays 11 px or more with
    * two panels (about 1750 wide). In a smaller one the only two tabs that fit under each other are Turbine and Containment, so the pin is not there. */
-  function offered() { var v = document.getElementById('viewArea'); return !LEFT && !small && !!v && v.clientHeight / 720 >= 0.86 && v.clientWidth / (913 + 8 + 314 + 8 + 314 + 14) >= 0.86; }
+  function offered() { var v = document.getElementById('viewArea'); return !LEFT && !small && !!v && v.clientHeight / tall() >= 0.86 && v.clientWidth / (913 + 8 + 314 + 8 + 314 + 14) >= 0.86; }
   function pin(k) { pinned = null; keepPin = k; keep0 = k ? null : open; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); rebuild(); }
   var fresh = null;   // the panel's width and extra height this window asks for
   function size() {
     if (PH()) { var q = PH().size(); small = decided = true; fresh = { pw: 0, down: 0 }; LAY = q.lay; TAGS = q.tags; PANEL = q.panel; BOUNDS = q.bounds; GH = 80; GW = 90; GW0 = PANEL.x; TOP = PANEL.y; return; }
     small = pick(); decided = true;
     LAY = RD.BoardLayout.build(null, small); var made = RD.BoardLayout.made[RD.BoardLayout.PICK]; TAGS = small ? made.tagsSmall : made.tags;
-    var g = room(), F = 198, pw = g.pw, W = 913 + 8 + pw + (pinned ? 8 + pw : 0), down = g.down; fresh = g; GH = Math.round(112 + Math.min(24, g.spare));   // a window taller than the plant needs: the panel's rows get the rest (1440x900)
+    var g = room(), F = 198, pw = g.pw, W = 913 + 8 + pw + (pinned ? 8 + pw : 0), down = g.down; fresh = g; GH = Math.round(tall() - 608 + Math.min(24, g.spare));   // a window taller than the plant needs: the panel's rows get the rest (1440x900)
     TOP = F - GH; var x0 = LEFT ? 514 - pw : 522, y = small ? F + 6 : TOP;
     PANEL = { x: LEFT ? x0 : 1443, y: y, w: pw, h: 792 - y + down }; BOUNDS = { x: x0 - 7, y: TOP - 7, w: W + 14, h: 792 - TOP + 14 + down }; GW = ((small ? W : 913) + 5) / 6; GW0 = small ? x0 : 522;
   }

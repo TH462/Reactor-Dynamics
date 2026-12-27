@@ -153,6 +153,62 @@
     return W;
   }
 
+  /* ---- PROTOTYPE, ?strip=a | b (owner, 2026-12-26: "the new vital gauges seem hard to see in some ways.the stirps are small, the bands at the bottom are sometimes very narrow.") ----
+   * a: one drawing, the trend, three times as high, with its zones and limits; the bar goes. b: the bar is the main thing, thick, the trend small above it. c: a round gauge, the number in its middle, an arrow for the trend, no history (owner, 2026-12-26: "what about round gauges and a trend arrow?"). 
+   * d: the zones as a flat arc, the number in it, the trend line across the width under it (owner, 2026-12-26: "what about a round gauge with a number in the middle and the trendline under? the gauge would be kind of like the strip but in an arc"). Without it: as before.
+   * THE TREND'S SCALE IS ALWAYS STRAIGHT, so that a steady fall is a straight line. No zone is thinner than ZMIN px because the RANGE is chosen for that: a stretch round the reading, as many limits
+   * in it as fit, first the next one in the direction of travel. What does not fit is left out whole, and the line may come in from the edge. Only the bar of b and the arc of c, where no time is drawn, are stretched. */
+  var STRIP = (/[?&]strip=([abcd])\b/.exec(location.search || '') || [])[1] || '', TALLER = STRIP === 'd' ? 43 : STRIP ? 20 : 0, ZMIN = 8.8, CYAN = '#5fe0ff';
+  /* is every zone that shows between lo and hi at least the share m of the height? */
+  function clear(Z, lo, hi, m) { return Z.every(function (z) { var h = Math.min(hi, z.b) - Math.max(lo, z.a); return h <= 1e-9 * (hi - lo) || h >= 0.985 * m * (hi - lo); }); }
+  /* R: the range the walkthrough step asks for ({ lo, hi }, either may be missing) */
+  /* d draws no zones behind its line: the whole line, the range of the step, and the next alarm or trip if it is not far */
+  function plain(Z, v, mn, mx, dir, span, log, R, zero) {
+    var S = [v, mn, mx], c = []; if (R) S.push(R.lo == null ? v : R.lo, R.hi == null ? v : R.hi); Z.forEach(function (z, i) { if (i && (z.q > 0 && RANK[z.c] > 1 || Z[i - 1].q < 0 && RANK[Z[i - 1].c] > 1)) c.push(z.a); });
+    c.sort(function (p, q) { var w = function (e) { return Math.abs(e - v) * (dir && (e - v) * dir < 0 ? 3 : 1); }; return w(p) - w(q); }); if (c.length && Math.abs(c[0] - v) < (log ? 3 : 0.25 * span)) S.push(c[0]);
+    var lo = Math.min.apply(0, S), hi = Math.max.apply(0, S), h = Math.max((hi - lo) / 0.74, log ? 2 : 0.12 * span), k = (lo + hi) / 2; if (!dir && !R && mx - mn < 0.1 * span) { h = 2.7 * Math.max(hi - v, v - lo, 0.044 * span); k = v; } lo = k - h / 2; if (zero && lo < -0.1 * h) lo = -0.1 * h; return { lo: lo, hi: lo + h };
+  }
+  function fit(Z, v, mn, mx, dir, span, m, log, R, zero) {
+    if (STRIP === 'd') return plain(Z, v, mn, mx, dir, span, log, R, zero);
+    var E = [], best = null, top = -1e9, i, j; Z.forEach(function (z) { if (isFinite(z.b)) E.push(z.b); });
+    var up = E.filter(function (e) { return e > v; })[0], dn = E.filter(function (e) { return e <= v; }).pop(), least = log ? 2 : (STRIP === 'b' ? 0.14 : LEAST) * span, far = log ? 2 : 0.42 * span, near = up == null ? dn : dn == null || up - v < v - dn ? up : dn;
+    var test = function (S, bonus) {
+      var lo = Math.min.apply(0, S), hi = Math.max.apply(0, S), a = lo === v ? 0.16 : m, b = hi === v ? 0.16 : m, H = Math.max((hi - lo) / (1 - a - b), least), over = H - (hi - lo) / (1 - a - b); lo -= a * H + over * 0.5; hi = lo + H; if (!E.some(function (e) { return e > lo && e < hi; }) && H < far) { lo -= (far - H) / 2; hi = lo + far; } if (zero && lo < -0.07 * (hi - lo)) { hi = Math.max(hi, v / 0.84, Math.min(hi - lo, far)); lo = -0.07 * hi; }
+      [-1, 1].forEach(function (d) { E.forEach(function (e) { if (d < 0 && e > lo && e - lo < 0.98 * m * (hi - lo) && e < v) lo = e; if (d > 0 && e < hi && hi - e < 0.98 * m * (hi - lo) && e > v) hi = e; }); });   // a sliver at the edge is left out
+      if (!clear(Z, lo, hi, m) || v < lo + 0.06 * (hi - lo) && !(zero && lo < 0) || v > hi - 0.06 * (hi - lo)) return;
+      var c = bonus, wide = Math.max(mx - mn, 1e-9); E.forEach(function (e) { if (e <= lo + 1e-9 || e >= hi - 1e-9) return; c += 1; if (e === up) c += dir > 0 ? 6 : 3; if (e === dn) c += dir < 0 ? 6 : 3; if (e === near) c += 2; });
+      c += 5 * (Math.min(hi, mx) - Math.max(lo, mn)) / wide; if (c > top + 1e-9) { top = c; best = { lo: lo, hi: hi }; }
+    };
+    var sets = [[v]]; for (i = 0; i < E.length; i++) for (j = i; j < E.length; j++) sets.push([v, E[i], E[j]]);
+    sets.forEach(function (S) { test(S, 0); test(S.concat(mn, mx), 0.5); if (R) { var q = S.concat(R.lo == null ? [] : R.lo, R.hi == null ? [] : R.hi); test(q, 9); test(q.concat(mn, mx), 9.5); if (R.lo != null && v < R.lo) test(S.concat(R.lo), 5); if (R.hi != null && v > R.hi) test(S.concat(R.hi), 5); } });
+    if (!best) { var z = Z.filter(function (q) { return v < q.b; })[0], k = Math.min(least, z.b - z.a), l0 = Math.max(z.a, Math.min(z.b - k, v - k / 2)); best = { lo: l0, hi: l0 + k }; }   // a zone too narrow for any neighbor: it alone
+    return best;
+  }
+  /* set anew only when the reading nears the edge, comes into another zone whose next limit is not in the picture, a limit has moved so that a zone would be thin, the step asks for another range, or after a long calm */
+  function fitted(W, Z, z, mn, mx, v, dir, span, m, log, R, zero, now) {
+    var n = W && W.n, why = null, t, h; W = W || { quiet: now, count: 0 }; var rk = R ? [R.lo == null, R.hi == null, R.id].join() : ''; if (!n || W.log !== !!log || W.span !== span || W.rk !== rk) why = 'new'; else {
+      h = n.hi - n.lo; t = fit(Z, v, mn, mx, dir, span, m, log, R, zero); var other = t.lo < n.lo - 0.1 * h || t.hi > n.hi + 0.1 * h || t.hi - t.lo < 0.7 * h;
+      if (v < n.lo + 0.05 * h && !(zero && n.lo < 0) || v > n.hi - 0.05 * h || STRIP === 'd' && (mn < n.lo || mx > n.hi)) why = 'edge'; else if (STRIP !== 'd' && !clear(Z, n.lo, n.hi, m * 0.925)) why = 'thin'; else if (W.c !== z.c + z.q) { if (other) why = 'zone'; else W.c = z.c + z.q; } else if (R && other && (R.lo != null && (R.lo < n.lo || R.lo > n.hi) || R.hi != null && (R.hi > n.hi || R.hi < n.lo)) && now - W.quiet > 3) why = 'step';
+      if (!why) { if (!other) W.quiet = now; else if (now - W.quiet > CALM) why = 'calm'; }
+    }
+    if (why) { t = fit(Z, v, mn, mx, dir, span, m, log, R, zero); if (n && t.lo === n.lo && t.hi === n.hi) return W; W.n = t; W.c = z.c + z.q; W.rk = rk; W.span = span; W.log = !!log; W.quiet = now; W.why = why; W.count++; }
+    return W;
+  }
+  /* WHAT THE STEP ASKS OF THIS GAUGE, in the units shown: the range to keep (`out` of a numbered action), else the target of the first check not met. Tavg minus Tref stands on Coolant temp: Tref is added. word: how it is said */
+  var ASKS = { power_pct: ['imrzl4b7g9m'], tavg_c: ['ims2immk7ks'], tavg_tref_dev_c: ['ims2immk7ks', 1], subcooling_c: ['ims2immxl2s'], pressure_mpa: ['ims2immsvn6'], pzr_level_pct: ['ims2immon9z'], sg_level_pct: ['ims2imn1nny'] }, step0 = {};
+  function stepNow(ck) {
+    var k = ck.procedure_id + ck.step_index; if (step0.k === k) return step0.st; var P = RD.MANUAL_PROCEDURES || {}, pr = null; [ck.profile_key, 'pwr2'].forEach(function (q) { pr = pr || (P[q] || []).filter(function (x) { return x.id === ck.procedure_id; })[0]; });
+    step0 = { k: k, st: pr && pr.steps[ck.step_index] || null }; return step0.st;
+  }
+  function asked(id, s, f) {
+    var ck = (s.instructor || {}).checklist, st = ck && !ck.complete ? stepNow(ck) : null, I = s.instruments || {}, o = null; if (!st) return null;
+    var here = function (p) { var a = ASKS[p]; return a && a[0] === id && (!a[1] || fin(I.tref)) ? a : null; }, set = function (p, lo, hi, keep, n) { var q = here(p)[1] ? I.tref : 0; o = { lo: lo == null || lo <= -900 ? null : f.f(lo + q), hi: hi == null || hi >= 900 ? null : f.f(hi + q), keep: keep, id: ck.procedure_id + ck.step_index + (keep ? 'k' : 'a' + n) }; if (o.lo == null && o.hi == null) o = null; };
+    (st.do || []).some(function (d) { if (d.out && here(d.out.p)) { set(d.out.p, d.out.lo, d.out.hi, true); return true; } });
+    if (!o) (st.accs || (st.acc ? [st.acc] : [])).some(function (a, i) { if ((ck.row_now || [])[i] || !here(a.p) || !fin(a.v)) return false; var t = a.tol || 0; if (a.op === '~') set(a.p, a.v - t, a.v + t, false, i); else if (/^>/.test(a.op)) set(a.p, a.v, null, false, i); else if (/^</.test(a.op)) set(a.p, null, a.v, false, i); return !!o; });
+    if (o) { var n = function (v) { return show(v, f.d); }, w = o.keep ? 'keep ' : 'goal '; o.word = w + (o.lo == null ? 'below ' + n(o.hi) : o.hi == null ? 'above ' + n(o.lo) : n(o.lo) === n(o.hi) ? n(o.lo) : n(o.lo) + '–' + n(o.hi)); }
+    return o;
+  }
+
   /* ---- drawing ---- */
   function sv(t, a, host) { var e = document.createElementNS(NS, t); for (var k in a) e.setAttribute(k, a[k]); if (host) host.appendChild(e); return e; }
   function put(e, k, v) { var c = e.__w || (e.__w = {}); if (c[k] !== v) { c[k] = v; if (k === 'text') e.textContent = v; else e.setAttribute(k, v); } }
@@ -168,6 +224,8 @@
     wide: { w: 168, h: 92, p: 8, name: [13, 16], num: [24, 42], unit: 12, sub: 11.5, rate: [1, 30], word: [1, 43.5], top: 49, low: 25, bar: [7, 11], mark: [11, 8], lim: 11, line: 1.7, r: 8 },
     phone: { w: 62, h: 80, p: 4, name: [10, 13], num: [15, 29], unit: 10, sub: 10, rate: [0, 41], word: [0, 41], top: 45, low: 19, bar: [5, 9], mark: [8, 6], lim: 0, line: 1.4, r: 5 }
   };
+  if (STRIP) { SIZE.tall.h = 126; SIZE.wide.h = 110; ['tall', 'wide'].forEach(function (k) { SIZE[k].low = STRIP === 'b' ? 41 : 6; }); if (STRIP === 'd') { SIZE.tall.h = 149; SIZE.tall.top = 102; SIZE.tall.rate = [0, 97]; SIZE.tall.word = [1, 97]; } }
+  var SMALL = Object.assign({}, SIZE.tall, { top: 117, rate: [0, 111], word: [1, 111], flat: 5 });   // d in a small window (1366x768): the same type is twice as large here, so the figures of the ends stand beside the arc
   var STEP = 3;   // s of plant time in one part of the trend, on a fixed grid: a part once drawn keeps its shape
 
   /* what one gauge remembers: 10 minutes in parts of 3 s, each with its lowest and highest reading; for the large view and the trend alike. Not in a saved game */
@@ -194,8 +252,8 @@
   };
 
   /* the line of a trend: one path through the middle of each part, by its lowest and highest where they stand apart, so that a short spike is seen */
-  function path(parts, t, sec, f, x0, x1, Y, v) {
-    var out = [], per = (x1 - x0) / sec, group = Math.max(1, Math.round(sec / STEP / NB)), i = 0, last = null;
+  function path(parts, t, sec, f, x0, x1, Y, v, clip) {
+    if (clip) return cut(parts, t, sec, f, x0, x1, Y, v, clip); var out = [], per = (x1 - x0) / sec, group = Math.max(1, Math.round(sec / STEP / NB)), i = 0, last = null;
     while (i < parts.length) {
       var g = Math.floor(parts[i].k / group), lo = Infinity, hi = -Infinity, s = 0, n = 0; for (; i < parts.length && Math.floor(parts[i].k / group) === g; i++) { lo = Math.min(lo, parts[i].lo); hi = Math.max(hi, parts[i].hi); s += parts[i].v; n += parts[i].n; }
       var x = Math.max(x0, x1 + ((g + 0.5) * group * STEP - t) * per), m = Y(f(s / n)), a = Y(f(lo)), b = Y(f(hi)); if (x > x1 - 0.5) x = x1 - 0.5;
@@ -203,11 +261,18 @@
     }
     if (v != null) out.push([x1, Y(v)]); if (out.length === 2) out.splice(1, 0, [(out[0][0] + out[1][0]) / 2, (out[0][1] + out[1][1]) / 2]);   /* Safari loses the color of a line of two points: StdPipe.pointsAttr */ return out.map(function (q) { return n1(q[0]) + ',' + n1(q[1]); }).join(' ');
   }
+  /* the same line for a range that may leave some of it out: it comes in from the edge, with its true slope. Points: x,y */
+  function cut(parts, t, sec, f, x0, x1, Y, v, w) {
+    var P = parts.map(function (q) { return [Math.max(x0, x1 + ((q.k + 0.5) * STEP - t) / sec * (x1 - x0)), f(q.v / q.n)]; }).filter(function (q) { return q[0] < x1 - 0.8; }), out = []; P.push([x1, v]); if (P.length === 2) P.splice(1, 0, [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2]);
+    for (var i = P.length - 1; i >= 0; i--) { var q = P[i], o = q[1] < w.lo ? w.lo : q[1] > w.hi ? w.hi : null; if (o == null) { out.unshift([q[0], q[1]]); continue; } var n = P[i + 1]; if (n) { var k = (o - q[1]) / (n[1] - q[1]); out.unshift([q[0] + k * (n[0] - q[0]), o]); } break; }
+    return out.map(function (q) { return n1(q[0]) + ',' + n1(Y(q[1])); }).join(' ');
+  }
   /* zones and their edges behind a trend; the edge has the color of the worse of its two zones */
-  function bands(g, lines, L, X0, X1, a, b, Y, end) {
+  var LIT = { best: 0.7, ok: 0.72, alarm: 0.58, trip: 0.7 };
+  function bands(g, lines, L, X0, X1, a, b, Y, end, lit) {
     var n = 0, m = 0; L.forEach(function (s, i) { var from = function (j) { return Math.min(j === L.length - 1 && j ? X1 - 3 : X1, X0 + L[j].from * (X1 - X0)); }, Z = s.Z, x0 = from(i), x1 = i < L.length - 1 ? from(i + 1) : end || X1;   /* the dot always stands on the zones of now */ if (x1 - x0 < 0.05) return; Z.forEach(function (z, j) {
       var t = isFinite(z.b) ? Math.max(a, Math.min(b, Y(z.b))) : a, u = isFinite(z.a) ? Math.max(a, Math.min(b, Y(z.a))) : b, e; if (u - t < 0.3) return;
-      e = pool(g, n++, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(t)); put(e, 'height', n1(u - t)); put(e, 'fill', BAR[z.c]); put(e, 'fill-opacity', BACK[z.c]); put(e, 'data-zone', z.c);
+      e = pool(g, n++, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', lit ? n1(+n1(x1) - +n1(x0)) : n1(x1 - x0)); put(e, 'y', n1(t)); put(e, 'height', n1(u - t)); put(e, 'fill', BAR[z.c]); put(e, 'fill-opacity', (lit || BACK)[z.c]); put(e, 'data-zone', z.c);
       if (j < Z.length - 1 && t > a + 0.5) { var w = RANK[Z[j + 1].c] > RANK[z.c] ? Z[j + 1].c : z.c; e = pool(lines, m++, 'path'); put(e, 'd', 'M' + n1(x0) + ' ' + n1(t) + 'H' + n1(x1)); put(e, 'stroke', EDGE[w]); }
     }); }); trim(g, n); trim(lines, m);
   }
@@ -217,27 +282,28 @@
   function live() { var D = RD.PwrBoardDriver; return D && D.__dev ? D.__dev().ctx : null; }
 
   function build(cfg, env, opt) {
-    opt = opt || {}; var id = cfg.id, g = G[id], ph = opt.size === 'phone', root = document.createElement('div'), S = null, W = 0, H = 0, least = 0, small = 0, lims = 0;   // least: 11 px on the screen, in the gauge's own px
+    opt = opt || {}; var id = cfg.id, g = G[id], ph = opt.size === 'phone', root = document.createElement('div'), S = null, W = 0, H = 0, mu = 8, ask = null, askLo = new Memory(), askHi = new Memory(), least = 0, small = 0, lims = 0;   // least: 11 px on the screen, in the gauge's own px
     root.className = 'bg-gauge'; root.tabIndex = 0; root.setAttribute('role', 'button');
     var svg = sv('svg', { 'aria-hidden': 'true' }, root), box = sv('rect', { fill: '#0e1620' }, svg), name = sv('text', { fill: '#96abbb', 'font-weight': 500 }, svg); name.textContent = ph ? g.phone : g.name;
     var tag = sv('g', { 'class': 'bg-tag' }, svg), tagBox = sv('rect', { rx: 2 }, tag), tagText = sv('text', { 'text-anchor': 'middle', 'font-weight': 700 }, tag);
     var num = sv('text', { 'class': 'bd-ip-val', 'font-weight': 700, 'letter-spacing': -0.2 }, svg), unit = sv('text', { 'class': 'bd-ip-unit', fill: '#9ab0c0', 'font-weight': 500 }, svg), rate = sv('text', { 'class': 'bg-rate', fill: '#d5e0e8' }, svg), word = sv('text', { 'class': 'bg-word' }, svg);
     var ground = sv('rect', { fill: '#0a1118' }, svg), back = sv('g', { 'class': 'bg-back' }, svg), edges = sv('g', { 'stroke-width': 1 }, svg), line = sv('polyline', { 'class': 'bg-line', fill: 'none', stroke: '#f2f7fa', 'stroke-linejoin': 'round' }, svg), dot = sv('circle', { r: 2.4, stroke: '#05080b', 'stroke-width': 0.8 }, svg);
-    var bar = sv('g', { 'class': 'bg-bar' }, svg), limLo = sv('text', { fill: '#8499a9' }, svg), limHi = sv('text', { fill: '#8499a9', 'text-anchor': 'end' }, svg), mark = sv('path', { 'class': 'bg-mark', fill: '#fff', stroke: '#05080b', 'stroke-width': 1 }, svg);
+    var bar = sv('g', { 'class': 'bg-bar' }, svg), limLo = sv('text', { fill: '#8499a9' }, svg), limHi = sv('text', { fill: '#8499a9', 'text-anchor': 'end' }, svg), mark = sv('path', { 'class': 'bg-mark', fill: '#fff', stroke: '#05080b', 'stroke-width': 1 }, svg), S2 = ph ? '' : STRIP;
+    if (S2) { put(line, 'stroke-linecap', 'round'); var cast = sv('polyline', { fill: 'none', stroke: '#05080b', 'stroke-opacity': 0.75, 'stroke-linejoin': 'round' }), goal = sv('g', { 'class': 'bg-goal', 'stroke-linejoin': 'round', fill: 'none', stroke: CYAN }), figs = sv('g', { 'class': 'bg-figs' }); svg.insertBefore(goal, line); svg.insertBefore(cast, line); svg.insertBefore(figs, mark); put(back, 'shape-rendering', 'crispEdges'); }
     var mem = new Memory(), memLog = new Memory(), lim = new Limits(), limLog = new Limits(), lastT = null, epoch = null, startup = false, held = null, win = null, view = null, ease = null, keys = {}, shownRate = 0, rateAt = null, rateWall = -9, lineT = null, slot = '', slotAt = 0, st = {}, X = null, big = null, keep = {}, aim = 0, aimAt = -9;
     /* the board is made again when the phone is turned or the window changes: the ten minutes behind go with it, in the plant's units. Another plant or start has another epoch, and update() drops them */
-    if (opt.from) { mem = opt.from.mem; memLog = opt.from.memLog; lim = opt.from.lim; limLog = opt.from.limLog; lastT = opt.from.lastT; epoch = opt.from.epoch; }
+    if (opt.from) { mem = opt.from.mem; memLog = opt.from.memLog; lim = opt.from.lim; limLog = opt.from.limLog; lastT = opt.from.lastT; if (opt.from.askLo) { askLo = opt.from.askLo; askHi = opt.from.askHi; ask = opt.from.ask; } epoch = opt.from.epoch; }
 
     /* sizes: the tile's own, asked for only when the board has given it others */
     function size() {
       var t = opt.w ? null : root.parentNode && root.parentNode.parentNode, sc = t && t.parentNode ? parseFloat(t.parentNode.style.getPropertyValue('--bd-s')) || 1 : 1, k = opt.w ? opt.w + 'x' + opt.h : t ? t.style.width + t.style.height + sc : ''; if (k === keys.size && W) return false; keys.size = k;
       var w = opt.w || root.offsetWidth, h = opt.h || root.offsetHeight; if (!w || !h) { keys.size = null; if (W) return false; w = 145; h = 112; }
-      S = ph ? SIZE.phone : (opt.size ? opt.size === 'wide' : w / h > 1.6 || !!(RD.BoardCards && RD.BoardCards.state && RD.BoardCards.state().small)) ? SIZE.wide : SIZE.tall;
-      var u = Math.min(h / S.h, w / (S === SIZE.tall && id === 'imrzl4b7g9m' ? 155 : S.w)); W = w / u; H = h / u; least = ph ? 0 : 11.05 / (u * sc); small = Math.max(S.sub, least); lims = S.lim && Math.max(S.lim, least); keys.bar = keys.win = null; lineT = null;
+      S = ph ? SIZE.phone : (opt.size ? opt.size === 'wide' : w / h > 1.6 || !!(RD.BoardCards && RD.BoardCards.state && RD.BoardCards.state().small)) ? SIZE.wide : SIZE.tall; if (S2 === 'c' || S2 === 'd') S = S2 === 'd' && w / h > 1.3 ? SMALL : SIZE.tall;
+      var u = Math.min(h / S.h, w / (S !== SIZE.wide && !ph && id === 'imrzl4b7g9m' ? 155 : S.w)); W = w / u; H = h / u; least = ph ? 0 : (STRIP ? 12.05 : 11.05) / (u * sc); mu = ZMIN / (u * sc); small = Math.max(S.sub, least); lims = S.lim && Math.max(S.lim, least); keys.bar = keys.win = null; lineT = null;
       put(svg, 'viewBox', '0 0 ' + W.toFixed(2) + ' ' + H.toFixed(2)); var P = S.p, R = W - P, at = function (e, q, z) { put(e, 'x', n1(q[0] ? R : P)); put(e, 'y', q[1]); put(e, 'font-size', z); put(e, 'text-anchor', q[0] ? 'end' : 'start'); };
       put(name, 'x', P); put(name, 'y', S.name[1]); put(name, 'font-size', Math.max(S.name[0], least).toFixed(2)); put(num, 'x', P); put(num, 'y', S.num[1]); put(unit, 'y', S.num[1]); put(unit, 'font-size', Math.max(S.unit, least).toFixed(2)); at(rate, S.rate, small.toFixed(2)); at(word, S.word, small.toFixed(2));
-      put(box, 'rx', S.r); put(line, 'stroke-width', S.line); put(tag, 'transform', 'translate(' + n1(R - 10) + ' ' + (S === SIZE.tall ? S.num[1] - 11 : S.name[1] - 10) + ')'); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', 11);
-      put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', n1(H - S.low - S.top)); return true;
+      put(box, 'rx', S.r); put(line, 'stroke-width', S.line); put(tag, 'transform', 'translate(' + n1(R - 10) + ' ' + (S !== SIZE.wide && !ph ? S.num[1] - 11 : S.name[1] - 10) + ')'); put(tagBox, 'x', -10); put(tagBox, 'y', -1); put(tagBox, 'width', 20); put(tagBox, 'height', 13); put(tagText, 'y', 9.5); put(tagText, 'font-size', S2 ? least.toFixed(2) : 11);
+      put(ground, 'x', P); put(ground, 'y', S.top); put(ground, 'width', n1(W - 2 * P)); put(ground, 'height', S2 === 'c' ? 0 : n1(H - S.low - S.top)); return true;
     }
     /* limits taken from a program that moves drift by a step to and fro: a new value counts when it is a full step away */
     function still(o, f) { ['nl', 'nh', 'al', 'ah'].forEach(function (k) { var v = o[k], h = keep[k]; if (v != null && h != null && Math.abs(v - h) <= f.q * 1.01 && keep.u === f.u && !o.log) o[k] = h; else keep[k] = v; }); keep.u = f.u; return o; }
@@ -246,8 +312,8 @@
     function texts(fig, u, rt, say, color, hot) {
       var amp = /e/.test(fig), z = ph ? (fig.length > 6 ? 11 : amp || u === 'MPa' ? 12.5 : S.num[0]) : S !== SIZE.wide ? (u === 'MPa' ? 23 : S.num[0]) : amp ? 21 : u === 'MPa' ? 19 : S.num[0], w, wall = now(); put(num, 'text', fig); put(num, 'font-size', z); put(unit, 'text', u); w = wide(num, z);
       if (!slot || w >= slot) { slot = w; slotAt = wall; } else if (wall - slotAt > 10) slot = w; put(unit, 'x', n1(S.p + slot + (ph ? 2 : 4)));
-      put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); put(rate, 'text', rt);
-      if (rt && say && S === SIZE.tall && wide(rate, small) + wide(word, small + (hot ? 100 : 0)) + 5 > W - 2 * S.p) put(rate, 'text', '');
+      put(word, 'text', say); put(word, 'fill', color); put(word, 'font-weight', hot ? 700 : 500); if (S2) put(word, 'font-style', / in \d+ min$/.test(say) ? 'italic' : 'normal');   /* a forecast is drawn unlike a reading (1.2.5-11) */ put(rate, 'text', rt);
+      if (rt && say && S !== SIZE.wide && !ph && wide(rate, small) + wide(word, small + (hot ? 100 : 0)) + 5 > W - 2 * S.p) put(rate, 'text', '');
     }
 
     function drawBar(o, Z) {
@@ -259,6 +325,95 @@
       function e_() { var e = pool(bar, 0, 'rect'); put(e, 'x', n1(x0)); put(e, 'width', n1(x1 - x0)); put(e, 'y', n1(y - h / 2)); put(e, 'height', h); put(e, 'fill', '#263644'); put(e, 'data-zone', 'none'); }
     }
     function f_() { return famOf(id, st.si); }
+
+    /* ---- the prototype's drawing ---- */
+    /* figures beside their limits: the step's own first, then trip, alarm, best; one that would touch another is left out. at(v): the place of its line */
+    function figures(o, Z, at, a, b, upright, one) {
+      var L = [], c = { tl: ['#ffab98', 3], th: ['#ffab98', 3], al: ['#ffdc8c', 2], ah: ['#ffdc8c', 2], nl: ['#b9ecce', 1], nh: ['#b9ecce', 1] }, n = S2 === 'd' ? figN : 0, f = f_(), put1 = []; if (ask) ['lo', 'hi'].forEach(function (k) { if (ask[k] != null) L.push([ask[k], CYAN, 9]); });
+      Object.keys(c).forEach(function (k) { if (o[k] != null && Z.some(function (z) { return z.b === o[k]; })) L.push([o[k], c[k][0], c[k][1]]); }); L.sort(function (p, q) { return q[2] - p[2]; });
+      if (one != null) { var d = Math.sign(shownRate), lim = L.filter(function (l) { return (l[2] === 2 || l[2] === 3) && at(l[0]) != null; }).sort(function (p, q) { var c = function (l) { return Math.abs(l[0] - one) * (d && (l[0] - one) * d < 0 ? 1e3 : 1); }; return c(p) - c(q); })[0]; L = L.filter(function (l) { return l[2] === 9 || l === lim; });
+        if (lim) { var e0 = pool(edges, 0, 'path'), y9 = n1(at(lim[0])); put(e0, 'd', 'M' + S.p + ' ' + y9 + 'H' + n1(W - S.p - 8 - (o.log ? 5 : show(lim[0], f.d).length) * 0.62 * least)); put(e0, 'stroke', lim[2] === 3 ? '#e0644a' : '#d0a238'); put(e0, 'stroke-width', 1.4); put(e0, 'stroke-dasharray', '4 3'); } else trim(edges, 0); }
+      L.forEach(function (l) {
+        var y = at(l[0]), t = o.log ? amps(Math.pow(10, l[0]), 0) : show(l[0], f.d), w = t.length * least * 0.6; if (y == null || y < a - 0.1 || y > b + 0.1) return; var p = upright ? Math.max(a + w / 2, Math.min(b - w / 2, y)) : Math.max(a + least * 0.4, Math.min(b - least * 0.4, y)), r = upright ? w / 2 + 3 : least * 0.46;
+        if (put1.some(function (q) { return Math.abs(q[0] - p) < q[1] + r - (upright ? 0 : 0); })) return; put1.push([p, r]); var e = pool(figs, n++, 'text'); put(e, 'text', t); put(e, 'fill', l[1]); put(e, 'font-size', least.toFixed(2)); put(e, 'font-weight', l[2] === 9 ? 700 : 500);
+        put(e, 'x', n1(upright ? p : W - S.p - 5)); put(e, 'text-anchor', upright ? 'middle' : 'end'); put(e, 'y', n1(upright ? H - 5 : p + least * 0.36)); if (!upright) { put(e, 'stroke', '#081018'); put(e, 'stroke-width', 3); put(e, 'stroke-opacity', 0.8); put(e, 'paint-order', 'stroke'); }
+      });
+      /* a trip (or, without one, an alarm) out of the picture: its figure with an arrow, where nothing else stands */
+      if (!upright && one == null) [[o.th != null ? o.th : o.ah, '▲', a, 1, o.th != null], [o.tl != null ? o.tl : o.al, '▼', b, -1, o.tl != null]].forEach(function (q) {
+        if (q[0] == null || !q[4] && held && RANK[held.c] > 1 || (q[3] > 0 ? q[0] <= view.hi : q[0] >= view.lo)) return; var p = q[2] + q[3] * least * 0.6; if (put1.some(function (w) { return Math.abs(w[0] - p) < w[1] + least * 0.46; })) return; var e = pool(figs, n++, 'text');
+        put(e, 'text', q[1] + (o.log ? amps(Math.pow(10, q[0]), 0) : show(q[0], f.d))); put(e, 'fill', q[4] ? '#ffab98' : '#ffdc8c'); put(e, 'font-size', least.toFixed(2)); put(e, 'font-weight', 500); put(e, 'x', n1(W - S.p - 5)); put(e, 'text-anchor', 'end'); put(e, 'y', n1(p + least * 0.36)); put(e, 'stroke', '#081018'); put(e, 'stroke-width', 3); put(e, 'stroke-opacity', 0.8); put(e, 'paint-order', 'stroke');
+      }); trim(figs, n);
+    }
+    /* places from P to R for the zones: in proportion, but none under its least length; on1: the place of a value, exact at every limit */
+    function spread(o, Z, P, R) {
+      var V = Z.map(function (z) { return { z: z, a: Math.max(o.lo, z.a), b: Math.min(o.hi, z.b) }; }).filter(function (q) { return q.b > q.a; }), min = mu * 1.25, free = V.slice(), full = R - P, k, go = true, at = P;
+      while (go) { go = false; k = full / free.reduce(function (q, e) { return q + e.b - e.a; }, 0); free = free.filter(function (e) { if ((e.b - e.a) * k < min) { e.w = min; full -= min; go = true; return false; } return true; }); }
+      free.forEach(function (e) { e.w = (e.b - e.a) * k; }); V.forEach(function (e) { e.x = at; at += e.w; }); return V;
+    }
+    function on1(V, o) { return function (v) { v = Math.max(o.lo, Math.min(o.hi, v)); var e = V.filter(function (q) { return v <= q.b; })[0] || V[V.length - 1]; return e.x + (v - e.a) / (e.b - e.a) * e.w; }; }
+    /* d: WHAT STANDS AT 12 O'CLOCK: the normal value, so that six pointers straight up mean all is well (NUREG-0700 Rev. 2, 1.2.11-2: a round meter that is only checked has its normal position at 12 or 9 o'clock).
+     * The middle of best: the program of temperature and level, 2235 psi. Reactor power has no normal value of its own, it follows the load: full power stands at the top, and a tick shows the load. Subcooling has no
+     * upper side: best begins at the top, so up or to the right is well. A startup scale and a plant without a best range on both sides have no top */
+    function topOf(o) { return o.log ? null : id === 'imrzl4b7g9m' ? Math.min(100, o.nh) : id === 'ims2immxl2s' ? o.nl : o.nl != null && o.nh != null ? (o.nl + o.nh) / 2 : null; }
+    function halves(o, Z, len) {
+      var c = topOf(o); if (c == null || c <= o.lo || c >= o.hi) return null; var side = function (lo, hi, P, R) { return spread({ lo: lo, hi: hi }, Z, P, R); }; return side(o.lo, c, 0, len / 2).concat(side(c, o.hi, len / 2, len));
+    }
+    /* c: the round gauge. 220 degrees; the feet carry the two trips, or the alarms where there is no trip */
+    function round(o, Z, x) {
+      var D = S2 === 'd', cx = W / 2, sm = S.flat || 0, cy = D ? 88 + sm : 77, r0 = D ? 57 : 46, A = (D ? 140 : 220) * Math.PI / 180, a0 = (Math.PI + A) / 2, len = r0 * A, V = D && halves(o, Z, len) || spread(o, Z, 0, len), own = function (j) { return V[j] && V[j + 1] && V[j].z === V[j + 1].z; }, xs = on1(V, o), n = 0, i = 0, pt = function (s, r) { var g = a0 - s / r0; return n1(cx + r * Math.cos(g)) + ' ' + n1(cy - r * Math.sin(g)); }, arc = function (a, b, r) { return 'M' + pt(a, r) + 'A' + r + ' ' + r + ' 0 ' + (b - a > r0 * Math.PI ? 1 : 0) + ' 1 ' + pt(b, r); };
+      V.forEach(function (e, j) { var q = pool(bar, n++, 'path'); put(q, 'd', arc(e.x + (j && !own(j - 1) ? 0.6 : 0), e.x + e.w - (j < V.length - 1 ? own(j) ? -0.3 : 0.6 : 0), r0)); put(q, 'fill', 'none'); put(q, 'stroke-width', 12); put(q, 'stroke', x == null ? '#263644' : BAR[e.z.c]); put(q, 'data-zone', e.z.c); put(q, 'data-len', n1(e.w)); }); trim(bar, n);
+      if (ask) { var a = ask.lo == null ? 0 : xs(ask.lo), b = ask.hi == null ? len : xs(ask.hi), g = pool(goal, i++, 'path'); put(g, 'd', 'M' + pt(a, r0 - 7) + 'L' + pt(a, r0 + 7.8) + arc(a, b, r0 + 7.8).replace('M', 'L') + 'L' + pt(b, r0 - 7)); put(g, 'stroke-width', 2.4); } if (D && id === 'imrzl4b7g9m' && x != null && !o.log && load > 1) { var g2 = pool(goal, i++, 'path'), sl = xs(load); put(g2, 'd', 'M' + pt(sl, r0 - 6) + 'L' + pt(sl, r0 + 6)); put(g2, 'stroke-width', 2.2); put(g2, 'stroke', '#dfe7ec'); }
+      goalN = i; if (!D) trim(goal, i); svg.insertBefore(goal, mark);
+      if (x == null) put(mark, 'd', ''); else { var s = xs(x), t = a0 - s / r0, dx = Math.sin(t) * 5, dy = Math.cos(t) * 5, q0 = [cx + (r0 - 9) * Math.cos(t), cy - (r0 - 9) * Math.sin(t)]; put(mark, 'd', 'M' + pt(s, r0 + 4) + 'L' + n1(q0[0] + dx) + ' ' + n1(q0[1] + dy) + 'L' + n1(q0[0] - dx) + ' ' + n1(q0[1] - dy) + 'z'); put(mark, 'data-out', x < o.lo ? -1 : x > o.hi ? 1 : 0); }
+      /* the figures: number and unit in the middle, the trips at the feet, the arrow between them */
+      var f = f_(), wd = num.textContent.length; put(num, 'x', n1(cx)); put(num, 'text-anchor', 'middle'); put(num, 'y', D ? 69 + sm : cy + 4); put(num, 'font-size', wd > 6 ? 17 : wd > 5 ? 20 : 26); put(unit, 'x', n1(cx)); put(unit, 'text-anchor', 'middle'); put(unit, 'y', D ? sm ? 92 : 82 : cy + 18);
+      if (!D) { put(rate, 'y', H - 5); put(word, 'y', H - 5); } put(tag, 'transform', 'translate(' + n1(W - S.p - 10) + ' ' + (sm ? 26 : 22) + ') scale(' + (least / 12).toFixed(2) + ')'); put(tagText, 'font-size', 12);
+      n = 0; [[o.tl != null ? o.tl : o.al, 0, o.tl != null], [o.th != null ? o.th : o.ah, len, o.th != null]].forEach(function (q) { if (q[0] == null) return; var e = pool(figs, n++, 'text'), z = q[1] ? 1 : -1; put(e, 'text', o.log ? amps(Math.pow(10, q[0]), 0) : show(q[0], f.d)); put(e, 'fill', q[2] ? '#ffab98' : '#ffdc8c'); put(e, 'font-size', least.toFixed(2)); put(e, 'font-weight', 500); put(e, 'text-anchor', 'middle'); put(e, 'x', n1(cx + z * (D ? sm ? Math.min(88, W / 2 - 4 - e.textContent.length * least * 0.31) : 51 : r0 - 1))); put(e, 'y', D ? sm ? 84 : 85 : cy + 32); }); figN = n; if (!D) trim(figs, n); if (D) return;
+      var tilt = x == null ? null : [0, 32, 66][Math.abs(pace)] * (pace < 0 ? 1 : -1); put(arrow, 'd', tilt == null ? '' : pace === 0 ? 'M-9 0H8M3 -5L8.5 0L3 5' : 'M-10 0H9M2.5 -6.5L9.5 0L2.5 6.5'); put(arrow, 'transform', 'translate(' + n1(cx) + ' ' + (cy + 26.5) + ') scale(0.72) rotate(' + (tilt || 0) + ')'); put(arrow, 'stroke', pace === 0 ? '#8499a9' : '#fff'); put(arrow, 'stroke-width', Math.abs(pace) === 2 ? 5 : 3.4);
+    }
+    /* TIME TO THE NEXT LIMIT ON THE PRESENT COURSE, a and c: the distance over the smoothed rate. It comes under 30 minutes and goes over 40; the figure changes at most every 3 s, and not for one minute up or down
+     * unless it is short. A forecast stands 2.5 s before it is shown (a trip 1 s): a reading that wavers about a limit does not blink it. pace: the arrow, 0 steady, 1 slow, 2 a limit within 10 minutes (until it is over 14) */
+    var pace = 0, soft = 0, softAt = null, eta = null, etaAt = -9, since = 0, etaK = '', arrow = S2 === 'c' ? sv('path', { 'class': 'bg-arrow', fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg) : null;
+    function course(o, z, x, f, wall) {
+      if (rateAt !== softAt) { softAt = rateAt; soft = !shownRate ? 0 : soft * shownRate > 0 ? soft + 0.3 * (shownRate - soft) : shownRate; }
+      var v = soft * (f.f(1) - f.f(0)), d = Math.sign(v), lim = null, w = ''; if (!z || o.log || !d) { pace = 0; eta = null; etaK = ''; return ''; }
+      var E = d < 0 ? [[o.al, 'low'], [o.tl, o.loTrip ? 'trip' : G[id].to ? 'boiling' : 'too low']] : [[o.ah, 'high'], [o.th, 'trip']]; E.forEach(function (q) { if (lim == null && q[0] != null && (q[0] - x) * d > 0 && !(q[1] === 'trip' && o.off)) { lim = q[0]; w = q[1]; } });
+      var min = lim == null ? null : (lim - x) / v, fast = min != null ? min <= (Math.abs(pace) === 2 ? 14 : 10) : Math.abs(v) * 10 >= (Math.abs(pace) === 2 ? 0.25 : 0.35) * (o.hi - o.lo); pace = d * (fast ? 2 : 1);
+      if (min == null || min > (eta != null && etaK === w ? 40 : 30)) { eta = null; etaK = ''; return ''; }
+      var n = Math.max(1, Math.round(min)); if (etaK !== w) { since = wall; eta = n; etaK = w; etaAt = wall; } else if (wall - etaAt >= 3 && (Math.abs(n - eta) > 1 || n < 10 && n !== eta && Math.abs(min - eta) > 0.7 || Math.abs(min - eta) > 1.2)) { eta = n; etaAt = wall; }
+      return wall - since >= (w === 'low' || w === 'high' ? 2.5 : 1) ? w + ' in ' + eta + ' min' : '';
+    }
+    /* b: the bar over the whole width, each zone at least ZMIN px wide: stretched, but exact at every limit. No time is drawn on it */
+    function thickBar(o, Z, x) {
+      var P = S.p, R = W - P, h = 14, y0 = H - 19 - h, V = spread(o, Z, P, R), n = 0;
+      V.forEach(function (e, i) { var r = pool(bar, n++, 'rect'); put(r, 'x', n1(e.x)); put(r, 'width', n1(e.w - (i < V.length - 1 ? 1 : 0))); put(r, 'y', y0); put(r, 'height', h); put(r, 'fill', x == null ? '#263644' : BAR[e.z.c]); put(r, 'data-zone', e.z.c); }); trim(bar, n);
+      var xs = on1(V, o); put(limLo, 'text', ''); put(limHi, 'text', ''); figures(o, Z, xs, P, R, true);
+      var i = 0; if (ask) { var a = ask.lo == null ? P : xs(ask.lo), b = ask.hi == null ? R : xs(ask.hi), e = pool(goal, i++, 'path'); put(e, 'd', 'M' + n1(a) + ' ' + (y0 + h + 1.5) + 'V' + (y0 - 2.5) + 'H' + n1(b) + 'V' + (y0 + h + 1.5)); put(e, 'stroke-width', 2.2); } goalN = i; svg.insertBefore(goal, mark);
+      if (x == null) put(mark, 'd', ''); else { var px = Math.max(P + 3, Math.min(R - 3, xs(x))); put(mark, 'd', 'M' + n1(px) + ' ' + (y0 + 4) + 'l-6.5 -11h13z'); put(mark, 'data-out', x < o.lo ? -1 : x > o.hi ? 1 : 0); }
+    }
+    var goalN = 0, figN = 0, load = 0, figAt = -9, figWas = '', figZone = '', keyT = '';
+    function draw2(o, Z, z, x, t, parts, F, log, past, c, wall, I) {
+      var a = S.top, b = H - S.low, P = S.p, R = W - P, AD = S2 !== 'b', x0 = P, x1 = R - (S2 === 'd' ? 6 + (id === 'ims2immsvn6' ? 4 : 3) * 0.62 * least : AD ? 12 + 5.2 * 0.6 * least : 4), m = mu / (b - a); goalN = 0;
+      if (S2 === 'd') round(o, Z, x); else if (S2 === 'b') thickBar(o, Z, x); else { trim(bar, 0); put(limLo, 'text', ''); put(limHi, 'text', ''); }
+      if (x == null || !parts.length) { [line, cast].forEach(function (e) { put(e, 'points', ''); }); trim(back, 0); trim(edges, 0); if (S2 === 'a') { trim(figs, 0); put(mark, 'd', ''); } if (S2 === 'd') trim(figs, figN); put(dot, 'r', 0); trim(goal, goalN); keyT = ''; return; }
+      var mn = x, mx = x; parts.forEach(function (q) { var g = F(q.v / q.n); mn = Math.min(mn, g); mx = Math.max(mx, g); }); var n0 = win && win.count; win = fitted(win, Z, z, mn, mx, x, Math.sign(log ? (I.startup_rate || 0) : shownRate), o.hi - o.lo, m, log, ask, !log && f_() === FAM.pct, wall);
+      if (win.count !== n0) { ease = view && !calm && !opt.still ? { from: view, at: wall } : null; if (!ease) view = win.n; }
+      if (ease) { var e = Math.min(1, (wall - ease.at) / 0.5), k = e * e * (3 - 2 * e); view = { lo: ease.from.lo + (win.n.lo - ease.from.lo) * k, hi: ease.from.hi + (win.n.hi - ease.from.hi) * k }; if (e >= 1) { ease = null; view = win.n; } }
+      var Y = function (q) { return Math.max(a, Math.min(b, b - (q - view.lo) / (view.hi - view.lo) * (b - a))); }, hide = function (Zs) { return Zs.filter(function (q) { return Y(q.a) - Y(q.b) >= mu * 0.92; }).map(function (q, i, L) { return { a: i ? L[i - 1].b : -Infinity, b: i < L.length - 1 ? q.b : Infinity, c: q.c, q: q.q }; }); };
+      var key = [view.lo, view.hi, past.length, Math.round(past[past.length - 1].from * 200), JSON.stringify(ask), W, H].join('|'), y = Y(x);
+      if (S2 === 'd') { if (key !== keyT) { trim(back, 0); trim(edges, 0); } figures(o, Z, function (v) { return v < view.lo || v > view.hi ? null : Y(v); }, a, b, false, x); } else if (key !== keyT) { bands(back, edges, past.map(function (q, i) { return i < past.length - 1 ? { from: q.from, Z: hide(q.Z) } : q; }), P, x1, a, b, Y, R, LIT); if (S2 === 'a') figures(o, Z, function (v) { return v < view.lo || v > view.hi ? null : Y(v); }, a, b, false); }
+      if (S2 === 'd' || key !== keyT || lineT == null || t < lineT || t - lineT >= 0.7 || Math.abs(y - keys.y) > 0.4) {
+        lineT = t; keys.y = y; var pts = path(parts, t, WIN, F, x0, x1, Y, x, view); put(line, 'points', pts); put(cast, 'points', pts); put(line, 'stroke-width', AD ? 2.1 : 1.8); put(cast, 'stroke-width', AD ? 4.4 : 3.4);
+        /* the range to keep: where its two edges stood while the step ran, and a bracket at the reading's side */
+        if (ask) [['lo', askLo, 1], ['hi', askHi, -1]].forEach(function (q) {
+          if (ask[q[0]] == null) return; var L = q[1].last(t, WIN), lim = function (v) { return v > view.lo - 1e-9 && v < view.hi + 1e-9; }, d = '', on = false; L.forEach(function (w) { var v = F(w.v / w.n), xx = Math.max(x0, x1 + ((w.k + 0.5) * STEP - t) / WIN * (x1 - x0)); if (!lim(v)) { on = false; return; } d += (on ? 'L' : 'M') + n1(Math.min(x1, xx)) + ' ' + n1(Y(v)); on = true; });
+          if (lim(ask[q[0]])) d += (on ? 'L' : 'M' + n1(x1 - 8) + ' ' + n1(Y(ask[q[0]])) + 'L') + n1(R - 8 - show(ask[q[0]], f_().d).length * 0.62 * least) + ' ' + n1(Y(ask[q[0]])); if (!d) return; var p = pool(goal, goalN++, 'path'); put(p, 'd', d); put(p, 'stroke-width', 1.8); });
+        if (ask && AD) { var ya = ask.hi == null ? a : Y(ask.hi), yb = ask.lo == null ? b : Y(ask.lo); if (yb - ya > 0.5) { var p2 = pool(goal, goalN++, 'path'); put(p2, 'd', 'M' + n1(R - 3) + ' ' + n1(ya) + 'H' + n1(R) + 'V' + n1(yb) + 'H' + n1(R - 3)); put(p2, 'stroke-width', 2.4); } }
+        trim(goal, goalN);
+      }
+      keyT = key;
+      if (S2 === 'a') { put(dot, 'r', 0); put(mark, 'd', 'M' + n1(x1 - 1) + ' ' + n1(y) + 'l11 -6.5v13z'); put(mark, 'data-out', 0); } else { put(dot, 'r', 2.6); put(dot, 'cx', n1(x1)); put(dot, 'cy', n1(y)); put(dot, 'fill', NUM[z.c]); }
+    }
 
     function update(p) {
       if (!p) return; var s = p.snap; if (!s) return;
@@ -275,6 +430,7 @@
       var o = still(frame(id, s, opt.rows || rows(live()), p, si, startup), f), Z = zonesOf(o), log = !!o.log, x = v == null ? null : log ? lg(I.intermediate_range) : f.f(raw), id0 = function (q) { return q; }, F = log ? id0 : f.f, Mm = log ? memLog : mem, d = p.decimals != null ? p.decimals : id === 'imrzl4b7g9m' ? 1 : f.d;
       var inv0 = function (q) { return isFinite(q) ? (q - f.f(0)) / (f.f(1) - f.f(0)) : q; }, Lm = log ? limLog : lim, past = [{ from: 0, Z: Z }];
       if (t != null) { Lm.note(t, Z, log ? id0 : inv0); if (id === 'imrzl4b7g9m') (log ? lim : limLog).note(t, zonesOf(frame(id, s, opt.rows || rows(live()), p, si, !log)), id0); past = Lm.last(t, WIN, F, Z); }   // power has two scales: each keeps its own limits
+      if (S2) { var was0 = ask && ask.id; ask = log ? null : asked(id, s, f); if ((ask && ask.id) !== was0) { askLo = new Memory(); askHi = new Memory(); } if (ask && t != null) { if (ask.lo != null) askLo.add(t, inv0(ask.lo)); if (ask.hi != null) askHi.add(t, inv0(ask.hi)); } }
       st = { v: x, si: si, o: o, Z: Z, log: log, f: f, past: past, lim: Lm };
       var z = held = x == null ? null : zoneAt(Z, x, held, 0.01 * (o.hi - o.lo)), c = z ? NUM[z.c] : '#8499a9';
 
@@ -287,8 +443,13 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
       if (z && z.c === 'ok' && !log) { var a1 = aimOf(o, x, Math.sign(shownRate), aim); if (a1 !== aim && (!aim || o.al == null || o.ah == null || wall - aimAt >= AIM)) { aim = a1; aimAt = wall; } } else aim = 0;
       var stands = alarms(s, z), say = z && !(z.c === 'ok' && stands[(aim || z.q) < 0 ? 'low' : 'high']) ? wordOf(id, o, z, x, f.d && S !== SIZE.tall ? { d: 1 } : f, ph, S === SIZE.wide, aim) : '', rt = x == null ? '' : log ? (fin(I.startup_rate) ? (I.startup_rate < -0.05 ? '−' : '+') + Math.abs(I.startup_rate).toFixed(1) + ' DPM' : '') : shownRate ? rateText(shownRate * (f.f(1) - f.f(0)), f) : '';
       if (ph && say) rt = ''; if (log && !say && !ph) say = v.toFixed(1) + (S === SIZE.wide ? ' %' : ' % power');   // the steps of a startup name this figure
-      var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); texts(fig, log ? 'A' : f.u, rt, say, hot ? c : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
+      var hot = !!z && (z.c === 'alarm' || z.c === 'trip'); var way = ''; if (S2) { if (figWas && figZone === (z && z.c) + f.u && wall - figAt < 1 && wall >= figAt && x != null) fig = figWas; else { figWas = fig; figZone = (z && z.c) + f.u; figAt = wall; } }   /* a figure to be read changes at most once a second (NUREG-0700 Rev. 2, 1.4-3) */
+      if (S2 && S2 !== 'b') { load = fin(I.mwe_output) ? I.mwe_output : 0; way = course(o, z, x, f, wall); if (/ to /.test(say) || say === 'LOW' || say === 'HIGH') say = ''; if (way && z.c !== 'trip') say = way; }
+      if (ask && !hot && say.indexOf('BLOCKED') < 0 && !(way && (S2 !== 'c' || !/^(low|high)/.test(way)))) say = ask.word; texts(fig, log ? 'A' : f.u, rt, say, hot ? c : ask && say === ask.word ? CYAN : say === 'TRIP BLOCKED' || say === 'BLOCKED' || log ? '#8499a9' : '#dfe7ec', hot);
       put(box, 'stroke', hot ? c : '#22323e'); var bw = hot ? 1.5 : 1; put(box, 'stroke-width', bw); put(box, 'x', bw / 2); put(box, 'y', bw / 2); put(box, 'width', (W - bw).toFixed(2)); put(box, 'height', (H - bw).toFixed(2)); if (root.classList.contains('bd-alarm-hue') !== hot) root.classList.toggle('bd-alarm-hue', hot);
+
+      if (S2 === 'c') { round(o, Z, x); if (big) big.draw(st, Mm, t, F, z, say || rt, num.textContent, unit.textContent); return; }
+      if (S2) { draw2(o, Z, z, x, t, t == null ? [] : Mm.last(t, WIN), F, log, past, c, wall, I); if (big) big.draw(st, Mm, t, F, z, say || rt, num.textContent, unit.textContent); return; }
 
       /* bar */
       var bk = JSON.stringify([o.tl, o.al, o.nl, o.nh, o.ah, o.th, o.lo, o.hi, o.end, x == null, si]); if (bk !== keys.bar || fresh) { keys.bar = bk; drawBar(o, Z); keys.win = null; }
@@ -329,7 +490,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     var last = null; root.addEventListener('click', function (e) { e.stopPropagation(); open(); }); root.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); } });
     return {
       el: root, update: function (p) { if (p && p.snap) last = p; update(p); }, reset: function () { epoch = undefined; }, destroy: function () { if (big) big.close(); },
-      memory: function () { return { mem: mem, memLog: memLog, lim: lim, limLog: limLog, lastT: lastT, epoch: epoch }; },
+      memory: function () { return { askLo: askLo, askHi: askHi, ask: ask, mem: mem, memLog: memLog, lim: lim, limLog: limLog, lastT: lastT, epoch: epoch }; },
       texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: view, count: win && win.count, why: win && win.why, startup: startup, parts: mem.b.length, limits: Math.max(lim.h.length, limLog.h.length) }; }
     };
   }
@@ -378,5 +539,5 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, { size: RD.BoardPhone && RD.BoardPhone.active() ? 'phone' : null, from: made[cfg.id] && made[cfg.id].memory() }) : old.build(cfg, env); } };
     var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) p.snap = s; return p; };
   }
-  RD.BoardGauges = { G: G, RED: RED, K_IR: K_IR, limits: limits, frame: frame, zones: zonesOf, zoneAt: zoneAt, aim: aimOf, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
+  RD.BoardGauges = { G: G, taller: TALLER, strip: STRIP, clear: clear, fit: fit, asked: asked, RED: RED, K_IR: K_IR, limits: limits, frame: frame, zones: zonesOf, zoneAt: zoneAt, aim: aimOf, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
 })();
