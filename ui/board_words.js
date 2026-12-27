@@ -11,13 +11,13 @@
   var TAB = '(?:Reactor|Primary|Secondary|Turbine|Inventory|Containment|Emergency) tab';
   var SAID = [
     /* the accident lists, the report after a trip and the lesson: valves and pump stand on the diagram, not under a tab */
-    [/\b[Pp]ress (CLOSE|OPEN) beside Main steam valve \(MSIV\), then CONFIRM\? within 3 s/g, 'click the MSIV (main steam isolation valve) on the steam line, then CONFIRM? beside it within 3 s'],
+    [/\b[Pp]ress (CLOSE|OPEN) beside Main steam valve \(MSIV\), then CONFIRM\? within 3 s/g, 'press CLOSE at the main steam isolation valve, then press CONFIRM? there within 3 s'],
     [/\b[Cc]lick the yellow tag, then press OPEN\b/g, 'click the yellow tag above AFW FLOW, then the valve'],
     [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Click the AFW block valve on the diagram to open it'],
     [/\b([Pp])ress (CLOSE|OPEN) beside Block valve\b/g, function (m, p, b) { return (b === 'OPEN' ? 'open' : 'close') + ' the PORV block valve (left of the PORV)'; }],
     [/\bPress CLOSE, Block valve\b/g, 'Close the PORV block valve'],
     [/\bbeside Coolant pump\b/g, 'beside the reactor coolant pump'], [/\bCoolant pump on:/g, 'coolant pump on:'],
-    [/\bContainment (rises|stays)\b/g, 'CTMT (containment pressure) $1'],
+    [/\bContainment pressure\b/g, 'CONTAINMENT PRESSURE'], [/\bSteam flow drops under\b/g, 'STEAM FLOW drops under'], [/\bPrimary pressure is back\b/g, 'PRIMARY PRESSURE is back'],
     [/\bOutput stands above the generator\b/g, 'OUTPUT is on the TURBINE-GENERATOR card at the right'],
     [/\bat the top of the control panel\b/g, 'at the top left, on the ROD CONTROL card'],
     [/\bunder its name on the Secondary tab\b/g, 'on its card'],

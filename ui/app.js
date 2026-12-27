@@ -3618,7 +3618,9 @@
      *      which keeps a hold that is still standing). */
     if (warpNote) {
       var noteRate = (warpNote.reason === 'transient' || warpNote.reason === 'warp_locked') ? 60 : slowedByStep(warpNote.reason) ? 10 : 1;
-      if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate) warpNote = null;
+      /* 3. a new plant (a start, a Reset, a loaded save): the drop belongs to the one before it. Both plants can be in free play, where the step
+       *    is '' on each, and "new alarm: Subcooling Lost" stood in red over a fresh plant (played 2026-12-27; verify_start_slb) */
+      if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate || warpNote.epoch !== s.metadata.timeline_epoch) warpNote = null;
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
     }
     if (warpNote) {
@@ -3805,7 +3807,7 @@
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
-      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, at: Date.now() };
+      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, epoch: pend.epoch, at: Date.now() };
       if (cklWent && warpNote && cklWent.step === pend.step) {   // the same cause within 10 s: not offered again, until another cause takes the clock down
         if (cklWent.why !== cklCause(warpNote)) cklWent.again = false; else if (Date.now() - cklWent.at < 10000) cklWent.again = true;
       }
@@ -4194,7 +4196,8 @@
   function startHidden(s) { return startUi.hiddenEpoch === s.metadata.timeline_epoch; }
   function startGoHtml(s, list) {
     var m = s.metadata, ss = m.start_script;
-    if (ss.armed_at == null) return '<button type="button" class="btn sl-start" data-sl-start="1">' + mesc(list.button) + '</button>';
+    /* `open`: what to know before the press (played 2026-12-27: the first six lines passed faster than they can be read). It goes with the button */
+    if (ss.armed_at == null) return '<button type="button" class="btn sl-start" data-sl-start="1">' + mesc(list.button) + '</button>' + (list.open ? '<p class="sl-legend sl-open">' + mesc(list.open) + '</p>' : '');
     if (!ss.fired) {
       return '<button type="button" class="btn sl-start" disabled>Starting in ' +
         Math.max(1, Math.ceil(ss.starts_at - m.sim_time - 1e-6)) + ' s' +
