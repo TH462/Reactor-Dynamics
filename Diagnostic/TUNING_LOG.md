@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-b (lane/dumpsize: the flow meter beside the cooldown system, for 1.13)
+
+- **Cooldown running, pump off: the meter reads 0.0 to 0.3 % (cold shutdown), it read 3.37 %.** The engine holds the ring at 63.1 kg/s (1,000 gpm) there and the meter read the hold. The taps stand between steam generator and pump (WTSM 3.2, ML11223A213), which that water passes by. "No flow there" is an inference from ML17262A378 1.3.2.3, not a quote.
+- The flow past the taps is a second momentum state, `sys.mdot_tap`: the loop's own equation without the hold. Nothing but the meter reads it. Bit-identical to `mdot_loop` in a plant whose cooldown system has not run.
+- TRAP: without the hold alone it settled at 0.5 to 0.7 %. `pwr2_rhr` spreads its cooling over all nodes by volume, so the generator looks colder than the core and drives a flow. `h_tap_credit` carries that share along with the water and gives it back. It is applied only while the hold binds: with it always on, a boiling loop that carried 14 % read 5 %.
+- MEASURED, full stack, seed 42 (before / after). Pump started with cooldown running, 3 s: 17.7 / 15.5 %, from 10 s equal. Pump stopped, 80 s: equal, 9.1 %; 160 s 3.4 / 1.2; 600 s 3.4 / 0.0. Natural circulation, 0.52 % decay heat: 2.5 alone, both; with cooldown running and its cooler at 0, 3.5 / 2.15.
+- KNOWN ERROR, the smaller one: natural circulation beside the cooldown system reads up to 0.5 point low (the hold mixes the loop and flattens the buoyancy). After the cooldown system stops the meter takes 5 to 15 min to rise to the 1.1 % the loop carries.
+- The board's gauge opened on 4 % for some seconds in cold shutdown: `PWRInstruments.reset` seeded it from the ring's flow. It now takes the taps', as `step` does.
+
 ## Session log — 2026-12-27-develop-a (lane/dumpsize: the atmospheric dump valve at 9 %, #876, for 1.13)
 
 - **The valve passes 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** `RELIEF.adv_capacity_frac`, a fraction of rated steam as the safeties and the dump are; `adv_kgs` left the constants. Nothing about it is saved, so old saves need no migration.

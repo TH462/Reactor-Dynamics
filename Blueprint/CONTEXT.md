@@ -733,7 +733,7 @@ physical-quantity vocabulary.
     "pzr_surge_kgs": number,          // surge-line flow (kg/s)
     "pzr_heater_kw": number,          // ENERGIZED heater power, electrical (kW): an uncovered bank still draws it
     "spray_demand_pct": number,       // pressurizer spray valve demand; `spray_flow_pct` is what was delivered
-    "rcs_flow_dp_pct": number,        // what the elbow-tap flow channel measures, % (√ΔP, density-sensitive); `pump_flow_pct` is mass flow
+    "rcs_flow_dp_pct": number,        // what the elbow-tap flow channel measures, % (√ΔP, density-sensitive), of the flow past the taps: not the cooldown system's; `pump_flow_pct` is the ring's mass flow
     "cold_leg_void_fraction": number, "core_superheat_c": number,   // steam in the cold leg; core node above saturation (°C)
     "lower_plenum_void_fraction": number, "downcomer_void_fraction": number,   // steam share of the vessel below the core and of the
                                       //   annulus around it, 0..1. Display only: the vessel drawing's water level (2026-12-22)
