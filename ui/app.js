@@ -3257,6 +3257,11 @@
   // Re-annunciation re-stamps (the entry clears when the alarm does), and a rewind
   // that lands before a stamp discards it (a stamp from the abandoned future).
   var alarmSeen = {}, alarmPrio = {};
+  /* THE TIMES OF ALARMS THAT WENT OUT, so that a rewind to before they did shows them again (newcomer, 2026-12-27: SCRAM was reset at the end of Cooldown, and after a rewind Reactor Trip read 05:30:44, the moment of the rewind, for 00:42:28).
+   * [{ a: lit, b: seen gone, p: priority }] an alarm. Emptied at the start of a run and when a save is loaded */
+  var alarmPast = {}, alarmNow = 0;
+  function alarmKeep(id, now) { var h = alarmPast[id] = alarmPast[id] || []; h.push({ a: alarmSeen[id], b: Math.max(alarmNow, now), p: alarmPrio[id] }); if (h.length > 40) h.shift(); }
+  function alarmWas(id, p, now) { var h = alarmPast[id] || []; for (var i = h.length - 1; i >= 0; i--) if (h[i].p === p && h[i].a <= now + 1e-9 && h[i].b >= now - 1e-9) return h[i].a; return now; }
   // Last rendered tile set, as a key. The stack is a wholesale `innerHTML` rebuild, and
   // rebuilding it on an UNCHANGED alarm list is what produced the transient flicker the
   // owner reported (2026-08-06): `.alarm-tile.unack.crit` carries a 0.9 s
@@ -3372,6 +3377,7 @@
     var now = s.metadata ? s.metadata.sim_time : 0;
     var active = s.alarms.filter(function (a) { return a.state !== 'clear'; });
     var liveIds = {};
+    if (now < 1) alarmPast = {};
     active.forEach(function (a) {
       liveIds[a.id] = true;
       /* A RECLASSIFICATION RE-ANNUNCIATES (layman pass 7, 2026-09-26, S-6). An alarm reclassified
@@ -3379,10 +3385,10 @@
        * Low back as a critical tile stamped T+00:00:00 -- the moment the cold plant booted -- and
        * the second heatup's as the cooldown hour it went quiet. A change of priority is the moment
        * the operator is told of it, so it re-stamps. */
-      if (alarmSeen[a.id] == null || alarmSeen[a.id] > now + 1e-9 || alarmPrio[a.id] !== a.priority) alarmSeen[a.id] = now;
+      if (alarmSeen[a.id] == null || alarmSeen[a.id] > now + 1e-9 || alarmPrio[a.id] !== a.priority) { if (alarmSeen[a.id] != null && alarmSeen[a.id] <= alarmNow) alarmKeep(a.id, now); alarmSeen[a.id] = alarmWas(a.id, a.priority, now); }
       alarmPrio[a.id] = a.priority;
     });
-    Object.keys(alarmSeen).forEach(function (id) { if (!liveIds[id]) { delete alarmSeen[id]; delete alarmPrio[id]; } });
+    Object.keys(alarmSeen).forEach(function (id) { if (!liveIds[id]) { alarmKeep(id, now); delete alarmSeen[id]; delete alarmPrio[id]; } }); alarmNow = now;
     // Severity keeps the triage order; WITHIN a severity, newest first — the
     // stamps carry the exact sequence either way.
     var prio = { critical: 0, warning: 1, caution: 2, status: 3 };
@@ -5606,7 +5612,8 @@
    * held, and the runtime cannot tell the two apart. */
   function cklActionPending(a) {
     if (!(a && a.st && a.st.cmd && a.ck)) return false;
-    if (RD.CklShort.typing(a.st, a.ck)) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
+    var m = cklMarked(a.st, a.ck);   // "When REACTOR POWER reads 1.5 % or more, type 100": until its cue comes the line is a wait, and the clock ran at 1× through it (Startup 13, newcomer 2026-12-27)
+    if (RD.CklShort.typing(a.st, a.ck) && !(m && m.i >= 0 && m.when && !cklHlWhenMet(a.st, a.ck, cklActiveAccsHead(a.st, a.ck)))) return true;   // a wrong number is not the action (92 for 920 ppm ran the clock at 600×, 2026-12-24)
     var head = cklActiveAccsHead(a.st, a.ck);
     if (head >= 0 && a.st.accs[head].act_first) return a.ck.cmd_head !== head;
     return !a.st.wait_first && a.ck.cmd_seen === false;
@@ -15016,7 +15023,7 @@
     catch (err) { res = { type: 'error', message: String(err && err.message || err) }; }
     if (res && res.type === 'error') return res.message || 'not a valid save';
     if (RD.PwrBoardDriver && RD.PwrBoardDriver.loopFillReset) RD.PwrBoardDriver.loopFillReset();   // another history: the pipes show it at once, not eased
-    cklCueClock(null);   // ...and its cues have not come yet, whatever its clock says
+    alarmPast = {}; cklCueClock(null);   // ...and its cues have not come yet, whatever its clock says
     bootUntouched = false;
     /* WHAT IS RUNNING NOW IS WHAT THE SAVE SAYS (#816 review): an opener/scenario/follow from
      * BEFORE the load used to survive it in ui.*, leaving autosave off for the session and the

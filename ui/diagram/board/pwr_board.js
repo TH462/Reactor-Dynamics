@@ -725,19 +725,24 @@
       rec.pendingAge = 0;
       if (d && d.onNumber) d.onNumber(it, v);
     }
-    input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });
+    input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });   // the whole number is selected: numberBoxes(), end of this file
     /* ENTER-ONLY BOXES (OWNER, 2026-12-14, row 3, on "type the amount, and it starts": "This might
      * be an issue if some miss types or stops two digits into a three digit number"). A box the
      * driver names in `commitOnEnterOnly` commits on Enter alone; leaving it any other way (a click
      * elsewhere, Tab) reverts the half-typed entry, so "92" on the way to "920" never doses. */
-    var enterCommit = false;
+    var enterCommit = false, putBack = false;
     input.addEventListener('blur', function () {
       var d = driver();
-      var viaEnter = enterCommit; enterCommit = false;
+      var viaEnter = enterCommit, esc = putBack; enterCommit = putBack = false;
+      if (esc) { commit(NaN); return; }
       if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
       commit(parseFloat(input.value));
     });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { enterCommit = true; input.blur(); } });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { enterCommit = true; input.blur(); }
+      /* ESCAPE PUTS THE OLD NUMBER BACK and leaves the box. It stops here: the page's own Escape closes windows. Before, the half-typed number stayed and was sent on leaving (2026-12-27) */
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); putBack = true; input.blur(); }
+    });
 
     /* ▲/▼ ARE PRESS-AND-HOLD *(OWNER, 2026-09-02 playtest: "I should be able to hold the arrow
      * on a number box to quickly scroll through values.")*. A tap is still exactly one step —
@@ -2431,4 +2436,25 @@
     // The tile element for an item id — the thing the inspection glow goes on.
     tileFor: function (id) { return (id && tiles[id]) || null; }
   };
+})();
+
+/* THE PRESS THAT ENTERS A NUMBER BOX SELECTS THE WHOLE NUMBER (newcomers, 1.12.0-rc4, 2026-12-27). MEASURED in Chromium and WebKit: one click on SET PZR PRESSURE put the
+ * cursor inside 2235, "7" made it 27235, and Enter sent the maximum, 2500. Now typing replaces the number. Every number box of the page: the board's on every layout and the
+ * `.num-input` boxes. The selection is made on the focus (also by Tab) and again when that press ends, because Safari's engine puts the cursor back then. A second press
+ * places the cursor as usual, and a press that was dragged keeps what it selected. */
+(function numberBoxes() {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  var fresh = null, at = null, old = null;
+  function box(t) { return t && t.tagName === 'INPUT' && !t.readOnly && !t.disabled && t.closest && (t.closest('.bd-num-frame') || (t.type === 'number' && t.classList.contains('num-input'))) ? t : null; }
+  document.addEventListener('pointerdown', function (e) { at = { x: e.clientX, y: e.clientY }; if (document.activeElement === e.target) fresh = null; }, true);
+  document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (i) { old = i.value; i.select(); } });
+  document.addEventListener('click', function (e) {
+    var i = box(e.target), first = i && i === fresh; fresh = null;
+    if (!first || (at && Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 4)) return;
+    i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);
+  });
+  document.addEventListener('keydown', function (e) {   // the board's boxes have their own Escape
+    var i = e.key === 'Escape' && box(e.target); if (!i || i.closest('.bd-num-frame')) return;
+    e.preventDefault(); e.stopPropagation(); if (old != null) { i.value = old; i.dispatchEvent(new Event('input', { bubbles: true })); } i.blur();
+  }, true);
 })();

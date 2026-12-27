@@ -2512,12 +2512,13 @@ function runJob(legId, routeId, mutId, ctx) {
     if (S.memo.sq === undefined) {
       var tx = [st2.text, st2.note || ''].concat((st2.accs || []).map(function (e) { return (e.ask || '') + ' ' + (e.note || ''); })).join(' '), m = q.set || q.re.exec(tx);
       S.memo.sq = m ? (q.set ? m : q.order.map(function (g) { return +m[g + 1]; })) : null;
+      var mb = q.set ? null : /If Cooldown rate reads above −(\d+) °F\/hr \(for example 0\), raise Cooler flow by (\d+)/.exec(tx); S.memo.sbig = mb ? [+mb[1], +mb[2]] : null;   // the one larger raise after a recent run (2026-12-27)
     }
     var n = S.memo.sq; if (!n || !(rows2[q.after_row - 1] && rows2[q.after_row - 1].met)) return;
     if (S.memo.st0 == null) { S.memo.st0 = t(); }
     if (t() - S.memo.st0 < n[4] * 60) return;
     var r = Math.round((s.instruments || {}).tavg_rate * 9 / 5), hx = Math.round(pv('rhr_hx_fraction') * 100);
-    var to = r >= -n[0] ? hx + n[1] : r < -n[2] ? hx - n[3] : hx;
+    var to = S.memo.sbig && r > -S.memo.sbig[0] ? hx + S.memo.sbig[1] : r >= -n[0] ? hx + n[1] : r < -n[2] ? hx - n[3] : hx;
     if (to === hx) return;
     to = Math.max(0, Math.min(100, to)); S.memo.st0 = t(); S.acts++; press({ action: 'set_rhr_hx', pct: to });
     (out[cur].fired = out[cur].fired || []).push('hx ' + to + '@' + f((t() - S.t0) / 60, 0) + 'min(' + r + ')');

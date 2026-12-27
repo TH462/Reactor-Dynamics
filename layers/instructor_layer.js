@@ -2552,7 +2552,8 @@
    * about +0.45 once the rods stop (MEASURED), and read bare the closed phone line asked for the hold again. It counts only while the action's own row is the one
    * the player is on. Kept in `checklist.didOn` { idx, on } as `moreOn` is: a new step starts it empty, a save carries it, a Rewind restores it. */
   InstructorLayer.prototype._didTick = function () {
-    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx]; if (!st || !st.do || !st.do.some(function (d) { return d.until; })) return;
+    var c = this.checklist; if (c && c.didOn && c.didOn.idx !== c.idx) c.didOn = null;   // the last step's: read as this one's it took the count from Startup 14, whose actions have no `until` (MEASURED, newcomer 1.12.0-rc4)
+    var st = c && !c.complete && c.proc.steps[c.idx]; if (!st || !st.do || !st.do.some(function (d) { return d.until; })) return;
     var now = this._shortReads('do', 'until'); if (!now) return;
     var old = c.didOn && c.didOn.idx === c.idx ? c.didOn : {}, was = old.on || [], from = old.from || [], a = c.accsState || [], row = 0; while (row < (st.accs || []).length && a[row] && a[row].met) row++;
     /* `down`: so many steps below where the rods stood when the row opened, or the 1/M prediction once the plot has one (`pred_1m`) */
