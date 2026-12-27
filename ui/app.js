@@ -4962,11 +4962,11 @@
     }
     var dl = dir('l', lvl), di = dir('i', inv);
     var showInv = truthShown() && inv != null;
-    return 'Pressurizer level ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
-      (showInv ? 'RCS inventory ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
+    return CKL_PAIR_NAMES.pzr_level + ' ' + Math.round(lvl) + ' %' + (dl ? ' ' + dl : '') + '  |  ' +
+      (showInv ? CKL_PAIR_NAMES.inventory + ' ' + Math.round(inv) + ' %' + (di ? ' ' + di : '')
         // the strip chart traces a no-instrument series as truth in BOTH modes (sideOf), and this
         // walkthrough plots RCS INVENTORY there, so point at it rather than call it unavailable
-        : ui.series.inventory ? 'RCS inventory: on the strip chart' : 'RCS inventory: Learning mode only');
+        : ui.series.inventory ? CKL_PAIR_NAMES.inventory + ': on the strip chart' : CKL_PAIR_NAMES.inventory + ': Learning mode only');
   }
   /* THE GENERAL PAIR (2026-10-14, OWNER RULING: a walkthrough leg grades ONE plant relationship, chart-led).
    * `pair: [idA, idB]` names two strip-chart series; the row reads `LABEL A nn unit direction  |  LABEL B ...`
