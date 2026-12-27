@@ -5,16 +5,12 @@ module.exports = function (h) { return {
   /* sentences behind More with an order or a limit the player does not need: [the sentence, why it may stay there, the words the face must say (one, or a list)] */
   known: {
   2: [
-    ['The inserts keep Coolant temp under about 593 °F.', 'what the inserts do, not a limit to act on', '577 °F or more, tap INSERT 3 times'],
     ],
   3: [
-    ['The inserts keep Coolant temp under about 582 °F.', 'what the inserts do, not a limit to act on', '569 °F or more, tap INSERT 5 times'],
     ],
   4: [
-    ['The inserts keep Coolant temp under about 570 °F.', 'what the inserts do, not a limit to act on', '562 °F or more, tap INSERT 5 times'],
     ],
   5: [
-    ['The inserts keep Coolant temp under about 562 °F.', 'what the inserts do, not a limit to act on', '557 °F or more, tap INSERT 4 times'],
     ]
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */

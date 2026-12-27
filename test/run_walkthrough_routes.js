@@ -625,7 +625,7 @@ var ROUTES = {
      * row-level `overtaken` (that relief is for the player who drives rods ahead of the load: rods_lead_2) */
     own_row: { step: 2, row: 1 },   /* the relation row is 2a's HEAD since #825 (was the third row, a cont of 2b) */
     after_s: 600, after_floor_F: 547,   // 2026-12-11: ten plant-minutes untouched after the last tick (verdict `after`)
-    peak_check: true,   // 2026-09-26: "under about N °F" in a step's note is graded (verdict `peak`)
+    peak_max: { '#2': 593, '#3': 582, '#4': 570, '#5': 562 },   /* what the inserts hold Coolant temp under, °F (verdict `peak`); in the steps' notes until 2026-12-26 */
     latch_check: ['tavg_c'],   // #825: a latching one-sided row on these params must not be crossed back after it ticks (verdict `latch`)
     /* #825 critic rounds 1-2: ...nor tick inside the heat-arrival window of a LOAD cut. MEASURED by the critic, Tavg peak delay
      * after each 5 MWe cut, cuts 300 plant-s apart, no inserts: step 2 63/38/51/53/35 s; step 3 46/38/37/35/98 s (the 98 is
@@ -2066,10 +2066,7 @@ function runJob(legId, routeId, mutId, ctx) {
         if (sHold) out[k].settle_hold = +sHold[1];
         out[k].settle_row = (st.accs || []).findIndex(function (e) { return e && e.p === 'tavg_c' && e.latch; });
       }
-      /* 2026-09-26 (lower-power 4-6 walked, owner ruling "Walk them too"): a note that says the tile
-       * stays "under about N °F" is a peak claim, graded on the player route (`peak_check`) */
-      var ntx = [st.more_note || st.note || ''].concat((st.accs || []).map(function (e) { return e.more_note || e.note || ''; })).join(' '), pk = /under about (\d{3}) °F/.exec(ntx);
-      if (table.peak_check && pk) out[k].peak_max = +pk[1];
+      Object.keys(table.peak_max || {}).forEach(function (pk) { if (resolveKey(proc, pk) === k) out[k].peak_max = table.peak_max[pk]; });
       Object.keys(table.forbid_raise || {}).forEach(function (fk) { if (resolveKey(proc, fk) === k) out[k].forbid = table.forbid_raise[fk]; });
       out[k].tap_again = (st.accs || []).some(function (e) { return /Keep holding: they move again when the power falls below it\./.test(e.more_note || e.note || ''); });   /* `pulls` */
       if (keepIds(st).length) out[k].expect = keepIds(st);   /* #825: the rate verdict counts an alarm unless its step declares it */
@@ -3816,7 +3813,7 @@ function verdicts(r) {
    * route the "under about N" note describes; its peak is still in the step table. */
   var misP = ((ROUTES[r.leg] || {}).mistakes || []).filter(function (m) { return m.id === r.route; })[0];
   if ((r.steps || []).some(function (st) { return st.peak_max != null; }) && !(misP && misP.no_peak))
-    v.peak = { ok: pkx.length === 0, name: 'a step whose note says Coolant temp stays "under about N °F" stays under N on the player route',
+    v.peak = { ok: pkx.length === 0, name: 'Coolant temp stays under the peak in the route table on the player route',
       note: pkx.length ? pkx.map(function (st) { return 'step ' + st.n + ' peaked ' + f(st.thi) + ' degF against ' + st.peak_max; }).join('; ') : 'all under' };
   /* #944 S-7 (HR10): a boron-wait row whose card says to tap INSERT holds the plant inside its stage's band while the boron falls */
   /* The bar is the card's own band top for the stage (585 degF), not a tighter fitted number: MEASURED peaks 569-574 on every completing
@@ -4072,7 +4069,10 @@ function takesOk(takes, dur) { var a = [].concat(takes); return dur >= a[0] * 0.
 /* The parent process loads no page scripts (the rides are children), so it loads the table here. A missing table throws: an empty one would pass every ride. */
 function cklTakes() { if (!globalThis.RD || !globalThis.RD.CKL_TAKES) require(path.join(ROOT, 'ui', 'manual_procedures.js')); if (!globalThis.RD.CKL_TAKES) throw new Error('RD.CKL_TAKES is not there'); return globalThis.RD.CKL_TAKES; }
 /* `wrong`: every number put at twice its longest and three more; each measured step must then be named, or the check could not fail */
-function takesBad(r, wrong) { var T0 = cklTakes()[r.leg] || {}, T = {}; Object.keys(T0).forEach(function (n) { T[n] = wrong ? 2 * Math.max.apply(null, [].concat(T0[n])) + 3 : T0[n]; }); return (r.steps || []).filter(function (st) { return T[st.n] && st.dur_min != null && !takesOk(T[st.n], st.dur_min); }).map(function (st) { return 'step ' + st.n + ' says ' + [].concat(T[st.n]).join(' to ') + ', the ride took ' + f(st.dur_min); }); }
+function takesBad(r, wrong) { var T0 = cklTakes()[r.leg.replace(/#\d+$/, '')] || {}, T = {}; Object.keys(T0).forEach(function (n) { T[n] = wrong ? 2 * Math.max.apply(null, [].concat(T0[n])) + 3 : T0[n]; }); return (r.steps || []).filter(function (st) { return T[st.n] && st.dur_min != null && !takesOk(T[st.n], st.dur_min); }).map(function (st) { return 'step ' + st.n + ' says ' + [].concat(T[st.n]).join(' to ') + ', the ride took ' + f(st.dur_min); }); }
+/* the typical ride of each part, and since 2026-12-26 every part of every chained ride: Cooldown 1 said 60 plant-minutes and took 3 after Shutdown Part 2 */
+function takesCk(r, tag) { var T = cklTakes()[r.leg.replace(/#\d+$/, '')] || {}, tb = takesBad(r), tm = (r.steps || []).filter(function (st) { return T[st.n] && st.dur_min != null; }).length, tw = takesBad(r, true).length; if (!tm) return;
+  ck(tag + ': the time each step says it takes is the time it took, and a wrong time would be noticed', !tb.length && tw === tm, tb.join('; ') || (tw !== tm && 'of ' + tm + ' wrong times ' + tw + ' noticed') || tm + ' steps', tag + ':takes'); }
 function stepTable(r, head) {
   console.log(D + '    ' + head + X);
   (r.steps || []).forEach(function (st) {
@@ -4102,8 +4102,7 @@ function report() {
     if (r.leg !== lastLeg) { lastLeg = r.leg; console.log(B + '\n  — ' + r.leg + (ROUTES[r.leg].final ? '' : '  (PROVISIONAL: port in flight)') + ' —' + X); }
     var tag = r.leg + ':' + r.route, v = verdicts(r);
     var anyRed = Object.keys(v).some(function (k) { return !v[k].ok; });
-    if (r.typical) { var tb = takesBad(r), tm = (r.steps || []).filter(function (st) { return (cklTakes()[r.leg] || {})[st.n] && st.dur_min != null; }).length, tw = takesBad(r, true).length;
-      ck(tag + ': the time each step says it takes is the time it took, and a wrong time would be noticed', !tb.length && tw === tm, tb.join('; ') || (tw !== tm && 'of ' + tm + ' wrong times ' + tw + ' noticed') || Object.keys(cklTakes()[r.leg] || {}).length + ' steps', tag + ':takes'); }
+    if (r.typical) takesCk(r, tag);
     if (r.typical || process.env.WR_PEAKS) stepTable(r, r.route + ' route, per step (plant-minutes in the step, then the readings when Continue was pressed):');
     else if (anyRed) stepTable(r, r.route + ' (red), per step:');
     Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
@@ -4112,7 +4111,7 @@ function report() {
     console.log(B + (cr.route === 'down' ? '\n  — chain down: the rampdown from full power, the shutdown and the cooldown on ONE plant, decay heat and all —' : cr.route === 'climb' ? '\n  — chain climb: the rampdown straight from the climb, then five plant-minutes untouched —' : /^hold/.test(cr.route) ? '\n  — chain ' + cr.route + ': the climb, the hold and the rampdown on ONE plant (#932) —' : '\n  — chain: the six legs on ONE plant then the heatup again, each offered by the last one\'s Next —') + X);
     cr.chain.forEach(function (r) {
       var tag = (/^(hold|climb|down)/.test(cr.route) ? cr.route + '_chain:' : 'chain:') + r.leg, v = verdicts(r);
-      stepTable(r, r.leg + ' on the chained plant, per step:');
+      stepTable(r, r.leg + ' on the chained plant, per step:'); takesCk(r, tag);
       Object.keys(v).forEach(function (k) { ck(tag + ': ' + v[k].name, v[k].ok, v[k].note, tag + ':' + k); });
     });
     if (cr.chain.length < cr.want) ck((/^(hold|climb|down)/.test(cr.route) ? cr.route + '_chain' : 'chain') + ': every leg reached', false, (cr.chain.length ? 'stopped after ' + cr.chain[cr.chain.length - 1].leg : 'no leg completed (the first leg stranded)'), 'chain:reach');

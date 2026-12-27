@@ -76,7 +76,7 @@
    "So its steam valves shut (it trips), and Load falls to 0 with them."
   ],
   "pwr_shutdown-2": [
-   "After a long run at full power it is about 2 % of that power at first, after a short run less, and it fades over hours and days."
+   "Right after a stop from full power it is about 6 % of that power."
   ],
   "pwr_cooldown-2": [
    "The plant lets you block them only below 1972 psi."

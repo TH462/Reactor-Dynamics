@@ -7,17 +7,15 @@ module.exports = function (h) {
   1: [
       ],
   3: [],
-  4: [['Hold INSERT until ΔREF is back in its range, then type the Load again.', 'the face says both when they are needed: the rule above +7.0, and the Load action, which stays marked until the board reads the number', ['above +7.0, hold INSERT', 'in Load and press Enter']],
-      ],
-  5: [['The rods stop withdrawing at 103 % Reactor power.', 'the plant stops the rods by itself', 'hold WITHDRAW'],
-      ['Keep holding WITHDRAW: they move again when Reactor power falls below 103 %.', 'it explains the hold on the face', 'hold WITHDRAW until it reads above −3.0']]
+  4: [],
+  5: []
   },
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
   exempt: ['Raise the load to 90 MW and lower the boron again.', 'Raise the last 10 MW at half speed.', 'Let the plant settle at 100 MW.'],
   breaks: [
     { name: 'ΔREF band on the tick is not the graded one', check: 'numbers', step: 5, run: function (x) { x.s.accs[2].tol += 1; } },
-    { name: 'the Letdown rule left behind More', check: 'taps', step: 3, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/Letdown/.test(d.t); }); x.s.accs[3].note += ' If Letdown reads ISOLATED, press OPEN as soon as Pressurizer level is above 20 %.'; } },
-    { name: 'the rule that says when to let go left behind More', check: 'hidden', step: 4, run: function (x) { ['hold WITHDRAW', 'hold INSERT'].forEach(function (w) { var d = act(x, w), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.accs[3].note += ' ' + t; }); } },
-    { name: 'the boron dose left behind More', check: 'taps', step: 5, run: function (x) { var d = act(x, 'The rods are at 619'), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.accs[2].note += ' ' + t; } },
+    { name: 'the Letdown rule left behind More', check: 'taps', step: 3, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !/Letdown/.test(d.t); }); x.s.learn += ' If Letdown reads ISOLATED, press OPEN as soon as Pressurizer level is above 20 %.'; } },
+    { name: 'the rule that says when to let go left behind More', check: 'hidden', step: 4, run: function (x) { ['hold WITHDRAW', 'hold INSERT'].forEach(function (w) { var d = act(x, w), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.learn += ' ' + t; }); } },
+    { name: 'the boron dose left behind More', check: 'taps', step: 5, run: function (x) { var d = act(x, 'The rods are at 619'), t = d.t; x.s.do.splice(x.s.do.indexOf(d), 1); x.s.learn += ' ' + t; } },
     { name: 'the Load rate limit has no action', check: 'kept', step: 3, run: function (x) { x.s.do.splice(x.s.do.indexOf(act(x, 'Load rate on the Turbine tab does not read 2')), 1); } }]
 }; };

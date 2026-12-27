@@ -31,7 +31,7 @@ If a check or the form itself must change, say so in your report. Do not change 
   line shows only the first of the marked actions, so put the one that does the job first, not "Check ...", "Close ..." or "Press SLOW" alone (`run_ckl_short` fails on it).
 - A number and its unit stay on one line, and "plant-minute" and "1.0e-8" keep whole. The card does that; write a plain space.
 - **More information stands under the buttons** (owner, 2026-12-26: "You could put more info below the continue bar"). It is open at first; closed, it stays closed on every later step and visit until it is opened (`rd_more_open`). A press on it scrolls nothing, so Continue stays where it is. "scroll for more" shows whenever the button row covers something, or the line "More information" is under the panel's edge.
-- **Its text has one home: `RD.CKL_LEARN` in `ui/manual_procedures.js`**, one list per walkthrough in step order, and is written as one story from step to step. `aim`, `why` and the notes are gone from the short steps, except notes that explain an alarm. **Plant times have one home too: `RD.CKL_TAKES`**, drawn as "Takes about N plant-minutes" beside "Checks"; measure a new number on the typical ride, the routes gate holds it.
+- **Its text has one home: `RD.CKL_LEARN` in `ui/manual_procedures.js`**, one list per walkthrough in step order, and is written as one story from step to step. `aim`, `why` and the notes are gone from the short steps; `run_ckl_short.js` refuses a note. **Plant times have one home too: `RD.CKL_TAKES`**, drawn as "Takes about N plant-minutes" beside "Checks"; measure a new number on the typical ride, the routes gate holds it.
 
 ## The fields
 
@@ -48,6 +48,7 @@ A step is short when it has `do`.
 | `do[].after_s`, `do[].still_s` | a rule says nothing before that many plant-seconds of the step, or before the rods have been still that long. `rules` must say so in words | the rule stays unlit |
 | `do[].line` | the words on the closed phone line, for a rule, or for an action that points at something only the open card shows ("the rule below") | phone only |
 | `do[].wait_s` | plant-seconds to wait after a set, on the entry whose words the count replaces (the pace, or a `fix`) | "Wait a plant-minute: 40 of 60 plant-seconds." while the layer counts (`do_wait`) |
+| `do[].after_done` | a parameter: the entry applies only once the action whose `until` reads it has been done in this step (Raise Power: the plant lowered the Load that was typed) | with `when` |
 | `do[].n`, `do[].deg` | on a rule or `fix` that moves the rods or HX SPLIT (`hx: true`): the number it asks for, minus for INSERT or lower; or the ΔREF it counts from. The count starts when that many are done, or three real seconds after the last one. `run_ckl_short` compares them with the words | not drawn |
 | `trip_ok` (on the walkthrough) | true: a reactor trip ends nothing here (Cooldown). A number: up to that step (Heatup 2). Play it to the end after a SCRAM before you set it | no red box, Continue as usual |
 | `do[].t_num`, `do[].num` | said instead of `t` when the layer has the number: `{ p, from, plus, else }`, the reading when the step opened plus `plus`, or `else` below `from` (Lower Power 1) | in the action |

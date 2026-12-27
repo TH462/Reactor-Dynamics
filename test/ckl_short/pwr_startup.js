@@ -25,7 +25,6 @@ module.exports = function () { return {
   11: [
     ],
   12: [
-    ['Do not tap WITHDRAW because of the 0.0 %.', 'the face says to leave the rods alone, and that the 0.0 % is normal', 'the reading stays at 0.0 %. This is normal.'],
     ],
   13: [
     ],

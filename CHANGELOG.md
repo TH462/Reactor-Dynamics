@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — "More information" holds the story of the step and nothing else (2026-12-26)
+
+- The thirteen old notes that still stood under the story are gone. What the player needs of them is a line that shows when it applies.
+- **Raise Power says what to do when the plant lowers Load by itself:** hold INSERT until ΔREF is below +5.0, then type the Load again. Before, the marked action asked for the Load while the water was still too hot.
+- **"Takes about" is right on a plant that comes from the part before.** The first cooldown step takes 3 plant-minutes if the boron is already there, not 60. The route tests now hold these times on every chained ride too.
+- The heat left right after a stop from full power is about 6 % of that power, not 2 %.
+
 ### Added — an "Expected alarms" section in the walkthrough steps (2026-12-26)
 
 - **A shut steam dump is no longer yellow during a heatup.** Below normal temperature with the reactor shut down, closed is right, so the button is white and leaves "Needs attention".
