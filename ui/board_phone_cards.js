@@ -177,13 +177,18 @@
    * (pointercancel) while the finger is still on the glass, so the touches count too; and a tab still gliding is the player's. */
   function busy() { return touches > 0 || Object.keys(down).length > 0 || Date.now() - quiet < REST; }
   /* ...and the open walkthrough step: a finger on it, or its own scroll under way (the fold of the finished worksteps waits for this, cklFoldNow in ui/app.js) */
-  var card = 0, still = 0; function onCard(t) { return !!(t && t.closest && t.closest('#instrCurrent, #cklRun, .instr-body')); }
+  var card = 0, still = 0, mine = {}; function onCard(t) { return !!(t && t.closest && t.closest('#instrCurrent, #cklRun, .instr-body')); }
   function cardBusy() { return on && (card > 0 || Date.now() - still < REST); }
+  function allUp() { touches = card = 0; down = {}; mine = {}; }   // the page is left: no finger is on it
   function fingers() {
     var f = function (n, h) { document.addEventListener(n, function (e) { if (on) h(e); }, { capture: true, passive: true }); }, up = function (e) { delete down[e.pointerId]; quiet = Date.now(); };
-    f('pointerdown', function (e) { down[e.pointerId] = 1; }); f('pointerup', function (e) { up(e); if (e.pointerType === 'touch') touches = Math.max(0, touches - 1); }); f('pointercancel', up);
-    f('touchstart', function (e) { touches = e.touches.length; }); ['touchend', 'touchcancel'].forEach(function (n) { f(n, function (e) { touches = e.touches.length; if (!touches) down = {}; quiet = Date.now(); }); });
-    f('touchstart', function (e) { card = [].filter.call(e.touches, function (q) { return onCard(q.target); }).length; }); ['touchend', 'touchcancel'].forEach(function (n) { f(n, function (e) { if (card) still = Date.now(); card = [].filter.call(e.touches, function (q) { return onCard(q.target); }).length; }); });
+    f('pointerdown', function (e) { down[e.pointerId] = 1; }); f('pointerup', function (e) { up(e); if (e.pointerType === 'touch') { touches = Math.max(0, touches - 1); if (!touches && card) { still = Date.now(); card = 0; mine = {}; } } }); f('pointercancel', up);
+    /* THE END OF A TOUCH GOES TO THE NODE THE FINGER CAME DOWN ON, also when a redraw has taken that node off the page, and then it never comes to the document (critic 2026-12-26: the card is drawn again under the finger, and the fold
+     * stood still for good). So that node is listened to as well; which fingers began on the card is kept by their numbers, and every touch event says which are still on the glass */
+    var count = function (e) { touches = e.touches.length; card = [].filter.call(e.touches, function (q) { return mine[q.identifier]; }).length; };
+    var gone = function (e) { if (card) still = Date.now(); count(e); if (!touches) { down = {}; mine = {}; } quiet = Date.now(); };
+    f('touchstart', function (e) { [].forEach.call(e.changedTouches, function (q) { mine[q.identifier] = onCard(q.target); ['touchend', 'touchcancel'].forEach(function (n) { q.target.addEventListener(n, gone, { passive: true }); }); }); count(e); });
+    ['touchend', 'touchcancel'].forEach(function (n) { f(n, gone); });
     f('scroll', function (e) { if (e.target.querySelector && (onCard(e.target) || e.target.querySelector('#cklRun')) && still && Date.now() - still < REST) still = Date.now(); });   // a glide after the finger has gone
     f('scroll', function (e) { if (e.target.classList && e.target.classList.contains('cc-slot')) quiet = Date.now(); });
   }
@@ -225,7 +230,7 @@
   if (asked) {
     var t = null; window.addEventListener('resize', function () { clearTimeout(t); t = setTimeout(function () { check(); lift(); }, 150); }); if (window.visualViewport) ['resize', 'scroll'].forEach(function (n) { window.visualViewport.addEventListener(n, lift); }); fingers();
     document.addEventListener('focusin', function () { if (on) setTimeout(lift, 250); }); document.addEventListener('focusout', function () { if (on) setTimeout(function () { if (!typing()) window.scrollTo(0, 0); lift(); check(); }, 60); });
-    ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); } });
+    ['pagehide', 'blur'].forEach(function (v) { window.addEventListener(v, function () { if (on) { drop(); release(); allUp(); } }); }); document.addEventListener('visibilitychange', function () { if (on && document.hidden) { drop(); release(); allUp(); } });
   }
   RD.BoardPhone = { asked: asked, active: function () { return on; }, cardBusy: cardBusy, wanted: wanted, prepare: prepare, size: size, mounted: mounted, fit: fit, tick: tick, open: open, close: close, opened: opened, sheet: function () { return sheet; }, geo: function () { return geo; }, arr: ARR, at: AT };
 })();
