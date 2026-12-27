@@ -323,9 +323,9 @@ function boot() {
     var last = 0; wrap(function (s) { if (s.true_state.steam_break_kgs > 1) last = s.true_state.steam_break_kgs; else if ((s.active_failures || []).length) s.true_state.steam_break_kgs = last; }); o.msiv = f[2]();
     RD.FailArt.render = real;
     // the hole hung on the wrong pipe: swap the two pipes' ids, as a wrong anchor would read them
-    T.fresh(); var P = function (id) { return document.querySelector('[data-pipe="' + id + '"]'); }, a = P('pms3x37ze9p'), b = P('pmsgu7y5cn4');
-    a.setAttribute('data-pipe', 'pmsgu7y5cn4'); b.setAttribute('data-pipe', 'pms3x37ze9p'); T.inj('large_loca', 1); T.adv(1); o.place = T.hole('cold-leg');
-    a.setAttribute('data-pipe', 'pms3x37ze9p'); b.setAttribute('data-pipe', 'pmsgu7y5cn4'); T.fresh(); return o;
+    T.fresh(); var P = function (id) { return document.querySelector('[data-pipe="' + id + '"]'); }, a = P('pms3yu3x86i'), b = P('pmsgu7y5cn4');
+    a.setAttribute('data-pipe', 'pmsgu7y5cn4'); b.setAttribute('data-pipe', 'pms3yu3x86i'); T.inj('large_loca', 1); T.adv(1); o.place = T.hole('cold-leg');
+    a.setAttribute('data-pipe', 'pms3yu3x86i'); b.setAttribute('data-pipe', 'pmsgu7y5cn4'); T.fresh(); return o;
   }, [scale, follows, msiv].map(String));
   var inj = await p.evaluate(function (src) {
     var o = {}, real = RD.FailArt.render, f = src.map(function (x) { return new Function('return (' + x + ')()'); });
@@ -347,6 +347,8 @@ function boot() {
   ck('INJECTED only the stuck failure drawn -> healthy valve goes red', !okHealthy(inj.healthy), inj.healthy.healthy);
   ck('INJECTED a jet that stops growing, always steam -> both go red', !okGrow(inj.capped) && !okWet(inj.capped), [inj.capped.stuck, inj.capped.healthy, inj.capped.relief]);
   ck('INJECTED the wrong pipe -> PLACE goes red', Math.abs(r.place.y - 627) > 100, r.place);
+  var past = await p.evaluate(function () { var F = RD.FailArt.places['steam-out'], was = F.at; F.at = [{ pipe: 'pmsgu156z57', frac: 0.5 }]; T.fresh(); T.inj('steam_line_break', 1); T.adv(2); var o = { hole: T.hole('steam-out'), tee: T.tile('imsgu024ehh') }; F.at = was; T.fresh(); return o; });
+  ck('INJECTED the outside steam break past the dump line\'s tee -> PLACE goes red', !!past.hole && !(past.hole.x < past.tee.l), [past.hole, past.tee.l]);
   ck('INJECTED one flow for every size -> SCALE goes red', !okScale(r.scale), r.scale);
   ck('INJECTED the first flow kept -> FLOW NOW goes red', !okFollow(r.follows), r.follows);
   ck('INJECTED steam that ignores the valve -> STOPS goes red', !okMsiv(r.msiv), r.msiv);
