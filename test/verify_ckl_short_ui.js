@@ -21,7 +21,7 @@ var BREAKS = {
   fix_stays: 'RD.MANUAL_PROCEDURES.pwr2.filter(function (q) { return q.id === "pwr_cooldown"; })[0].steps[10].do.filter(function (d) { return /OFF is lit under Spray/.test(d.t); })[0].rows = [1, 2];',
   rules_dead: 'RD.InstructorLayer.prototype._shortWhen = function () { return null; };',
   rule_heavy: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-rules .ckl-rule-now{font-weight:700;font-size:15px;letter-spacing:.4px}</style>");',
-  fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix::before{content:\\"1.\\"}</style>");',
+  fix_counted: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do .ckl-do-fix::before{content:\\"1.\\"!important}</style>");',
   line_wide: 'document.head.insertAdjacentHTML("beforeend", "<style>.ckl-do li{min-width:420px}</style>");' };
 /* one broken thing per item of the look */
 var css = function (x) { return 'document.head.insertAdjacentHTML("beforeend", "<style>' + x + '</style>");'; };
@@ -163,8 +163,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
   }
   /* THE LAYOUT IS NOT READ ON EVERY PAINT while a reader has More open and a row ticks: the wait to bring the live row up is taken up again when they scroll
    * or press More. Lower Power 4 on a frozen plant, its first row met; 20 broadcasts, a paint each. The injection serves the page the old line of ui/app.js. */
-  async function paints(old) {   // 1300 high: with "Expected alarms" above it, the open text began under the edge of the panel at 1000, and neither check read anything (2026-12-26)
-    var p = await b.newPage({ viewport: { width: 1600, height: 1300 } }), hit = 0; p.setDefaultTimeout(15000);
+  async function paints(old) {   // 1400 high (1300 left 6 px to scroll, and the wait was dropped): with "Expected alarms" above it, the open text began under the edge of the panel at 1000, and neither check read anything (2026-12-26)
+    var p = await b.newPage({ viewport: { width: 1600, height: 1400 } }), hit = 0; p.setDefaultTimeout(15000);
     if (old) await p.route(/\/ui\/app\.js/, function (q) { var s = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'), n = s.replace('cklState.livePend = false; cklState.moreHeld = true; return;', 'return;'); hit = n !== s; q.fulfill({ contentType: 'text/javascript', body: n }); });
     await start(p); await go(p, 4); await p.mouse.move(5, 5); await p.waitForTimeout(5300);   // open on arrival
     var o = await p.evaluate(async function () {
