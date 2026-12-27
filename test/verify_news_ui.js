@@ -42,7 +42,7 @@ var ALL = 'free,accidents,walkthroughs';
 
   /* FOLDED: one line with the newest title */
   var line = function () { var h = document.querySelector('.news-h'), t = document.querySelector('.news-tog').getBoundingClientRect(), g = h.parentNode.getBoundingClientRect(); return { text: h.innerText.trim(), cut: h.scrollWidth > h.clientWidth, one: g.height < 48 && t.right <= innerWidth && t.width > 20 && h.getBoundingClientRect().right <= t.left, dots: getComputedStyle(h).textOverflow }; };
-  for (var w of [1366, 390, 360]) { p = await open({ w: w, h: 844 }); r = await p.evaluate(line); ck(w + ' wide, open: the line is the heading alone', r.text === 'Announcements', r); await p.click('.news-head'); r = await p.evaluate(line); ck(w + ' wide, folded: one line, the newest title whole', r.text === 'Announcements: New board and phone layout' && !r.cut && r.one, r);
+  for (var w of [1366, 390, 360]) { p = await open({ w: w, h: 844 }); var top1 = await p.evaluate(function () { return RD.News.ITEMS[0].title; }); r = await p.evaluate(line); ck(w + ' wide, open: the line is the heading alone', r.text === 'Announcements', r); await p.click('.news-head'); r = await p.evaluate(line); ck(w + ' wide, folded: one line, the newest title whole', r.text === 'Announcements: ' + top1 && !r.cut && r.one, r);
     if (w === 360) { await p.evaluate(function () { document.querySelector('.news-new').textContent = ': A much longer title than any so far, in forty'; }); r = await p.evaluate(line); ck('a longer title is cut with dots, Show stays', r.cut && r.one && r.dots === 'ellipsis', r);
       await p.addStyleTag({ content: '.news-h { white-space: normal !important; overflow: visible !important; }' }); r = await p.evaluate(line); ck('INJECTED a title that wraps: goes red', !(r.cut && r.one), r); }
     await p.context().close(); }
@@ -63,7 +63,7 @@ var ALL = 'free,accidents,walkthroughs';
     return Math.min.apply(null, [].map.call(document.querySelectorAll('.news-h, .news-tog, .news-t, .news-v, .news-item p, .news-a, .news-n'), function (e) { return (L(getComputedStyle(e).color) + 0.05) / (bg + 0.05); }));
   };
   r = await p.evaluate(con); ck('text at 4.5:1 or better on the menu', r >= 4.5, r);
-  await p.addStyleTag({ content: '.news-n { color: #56606a !important; }' }); r = await p.evaluate(con); ck('INJECTED grey text: the contrast check goes red', r < 4.5, r);
+  await p.addStyleTag({ content: '.news-item p { color: #56606a !important; }' }); r = await p.evaluate(con); ck('INJECTED grey text: the contrast check goes red', r < 4.5, r);
   /* counted */
   await p.evaluate(function () { window.SENT = []; var o = RD.Telemetry.event; RD.Telemetry.event = function (n, q) { if (n === 'command') SENT.push(q.action); return o.apply(this, arguments); }; });
   await p.focus('.news-head'); await p.keyboard.press('Enter'); s = await p.evaluate(state); ck('Enter folds it', !s.open && s.exp === 'false' && s.word === 'Show' && await p.evaluate(function () { return document.activeElement.className === 'news-head'; }), s);
@@ -119,7 +119,7 @@ var ALL = 'free,accidents,walkthroughs';
   }
   await wk.close();
   /* INJECTED: the public page with an unreleased entry on top */
-  p = await open({ old: true }); r = await p.evaluate(function () { document.getElementById('missionClose').click(); RD.News.ITEMS.unshift({ id: 'z', version: '1.12', stage: 'preview', title: 'SECRET', text: 'A.' }); document.getElementById('mainMenuBtn').click(); return document.getElementById('mpNews').textContent; }); ck('an unreleased entry is not on the public page', !/SECRET/.test(r) && /New board/.test(r));
+  p = await open({ old: true }); r = await p.evaluate(function () { document.getElementById('missionClose').click(); RD.News.ITEMS.unshift({ id: 'z', version: '1.12', stage: 'preview', title: 'SECRET', text: 'A.' }); document.getElementById('mainMenuBtn').click(); return document.getElementById('mpNews').textContent; }); ck('an unreleased entry is not on the public page', !/SECRET/.test(r) && /Shorter walkthroughs/.test(r));
   ck('no word about another board', !/classic|carry over/.test(r));
   r = await p.evaluate(function () { document.getElementById('missionClose').click(); RD.News.ITEMS[0].stage = 'public'; document.getElementById('mainMenuBtn').click(); return document.getElementById('mpNews').textContent; }); ck('INJECTED, the same entry called public: it shows, so the check can see it', /SECRET/.test(r));
   ck('no page errors', !errs.length, errs); await b.close(); console.log('\n' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
