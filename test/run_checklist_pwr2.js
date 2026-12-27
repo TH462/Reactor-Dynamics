@@ -248,9 +248,10 @@ if (!only && RUN_A) (function () {
  * 1090 psig, open from 47 s after LOAD 0). The guard must fail it, and the PORV guard must not. */
 if (!only && RUN_A) (function () {
   var sd = JSON.parse(JSON.stringify(POOL.filter(function (p) { return p.id === 'pwr_shutdown'; })[0]));
-  sd.steps.unshift({ text: 'Load to 0', control: 'Turbine Load', target: 'Load reads 0', cmd: { action: 'set_load_target', mwe: 0 }, hold: 120, accs: [{ p: 'load_target_mwe', op: '<', v: 0.5, label: 'Load reads 0' }] });   /* the LOAD step left the card 2026-12-26: the trip does it */
+  /* #876 (2026-12-27): the 9 % atmospheric dump valve carries a 9.6 % reactor by itself, so the injection shuts it as well */
+  sd.steps.unshift({ text: 'Load to 0', control: 'Turbine Load', target: 'Load reads 0', cmd: { action: 'set_load_target', mwe: 0 }, hold: 120, accs: [{ cmd: { action: 'set_adv', mode: 'closed' }, label: 'CLOSE under ATMOS DUMP pressed' }, { p: 'load_target_mwe', op: '<', v: 0.5, label: 'Load reads 0' }] });   /* the LOAD step left the card 2026-12-26: the trip does it */
   var bad = RD.ProceduresHarness.runProcedure('pwr2', sd, { seed: 42 }).checks.filter(function (c) { return !c.pass; });
-  ck('RED BY INJECTION: pwr_shutdown in its pre-#880 order (LOAD 0, a 120 s hold, then the scram) fails its no-SG-safety-lift guard (#880)',
+  ck('RED BY INJECTION: pwr_shutdown in its pre-#880 order (LOAD 0, a 120 s hold, then the scram) with the atmospheric dump valve shut fails its no-SG-safety-lift guard (#880)',
      bad.length === 1 && /never sg_safety_open/.test(bad[0].d), bad.map(function (c) { return c.d + ' got ' + c.obs; }).join('; '));
 })();
 

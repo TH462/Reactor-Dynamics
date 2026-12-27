@@ -36,6 +36,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - Worse with the bigger valve: with the main steam valve shut at half power it carries more steam away, so the hotwell is empty at 13 min instead of 15 and the reactor trips at 16 min instead of 18. After a trip from full power without the condenser, low Tavg isolates main feed at 3½ to 4½ min instead of 9.
 - The size check is a heat balance at 350 °F, 3.5 h after a trip: 5.10 MW out against 3.32 decay + 1.51 pump. 8 % gives 4.53 and is red, 4.98 % gives 2.82. It agrees with the rides (8 % arrives at 4 h 9 min).
 - `12_SIM_PHYSICS` heat-up table, "never selected" row: the 4.5 % is the old 8.1 % scaled by a ride at Hot Standby (mean opening 3.4 against 6.2 %, steam lost 8,346 against 8,338 lb); the heat-up itself was not ridden again.
+- Red checks, one at a time. THE CHANGE WORKING: `run_pwr2_loadfollow`, a 100 to 60 MWe cut without the condenser dump, by hand or by lost vacuum, no longer lifts the safeties: the atmospheric dump valve carries it. Both checks now ask for exactly that and are red at 4.98 %.
+  FIXTURES GONE STALE: two injections (`shutdown_old_order`, `run_checklist_pwr2`) lifted a safety by Load 0 before the scram at 9.6 % power; the bigger valve carries that, so they now shut it first. Two lesson runners waited for a stopped aux feed pump with the main steam valve shut; low Tavg starts it sooner now, so they read the text sooner. NEW DEFECT: none.
 - TRAP: "10 % open cools to 515 °F in 60 min" in the manual had gone stale before this change (97 min on the old valve). A figure quoted at a valve opening dates with the decay heat and with the valve.
 
 ## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
