@@ -54,10 +54,14 @@
   /* ---- the drawing: the bands only when a limit or a state changes, the pointers with every snapshot ---- */
   function once(k, key, f) { if (was[k] === key) return; was[k] = key; G[k].textContent = ''; f(G[k]); }
   function goal(g, s, q, lo, hi, o) { if (!q) return; var U = function (v) { return Math.max(0, Math.min(1, (v - lo) / (hi - lo))); }, a = q.lo == null ? 0 : U(q.lo), b = q.hi == null ? 1 : U(q.hi); if (b - a < 0.01) b = a + 0.01; band(g, s, a, b, o, 2.2, '#5fe0ff', 'step'); tick(g, s, a, o - 3, o + 1, '#5fe0ff', 1.8); tick(g, s, b, o - 3, o + 1, '#5fe0ff', 1.8); }
+  /* A STEP THAT GIVES A RANGE for ΔREF: the green band is exactly that range and all outside it is yellow, here, in the bar over the rods' keys and in the colour of the figure (ui/board_ctl.js), so that the player keeps to one band. A step that asks for one side
+   * only, or none, leaves the plant's own bands */
+  function ranged(q) { return !!q && fin(q.lo) && fin(q.hi) && q.hi > q.lo; }
   function draw(s, rows, si, hue) {
     if (!el || !el.isConnected) return; var B = RD.BoardGauges, C = B.colors.bar, P = G.P, dv = RD.PwrBoardDriver, I = dv && dv.dampedInstruments && dv.dampedInstruments(s) || s.instruments || {}, F = s.instruments || {}, T = (s.rps_state || {}).trip_block_status || {}, k = si ? 1 : 1.8, pw = F.power_range;
     /* ΔREF: around zero. Best and acceptable as in the panel, yellow from the plant's two alarms; they count only while the turbine runs, and without it the target means little: grey */
     var x = 25 / 1.8 * k, f = B.frame('pp_dref', s, rows, { min: -x, max: x, normLo: -x / 5, normHi: x / 5 }, si), Z = B.zones(f), v = fin(I.tavg_tref_dev) ? I.tavg_tref_dev * k : null, idle = f.al == null && f.ah == null, q = B.asked('pp_dref', s, B.fam('pp_dref', si)), d = P.dref, U = function (y) { return (y + x) / (2 * x); };
+    if (ranged(q)) Z = [{ a: -x, b: q.lo, c: 'alarm' }, { a: q.lo, b: q.hi, c: 'best' }, { a: q.hi, b: x, c: 'alarm' }];   // while a step gives a range it is the green band (ranged())
     once('dref', [si, idle, f.al, f.ah, q && [q.lo, q.hi]].join(), function (g) { Z.forEach(function (z) { var a = Math.max(0, U(z.a)), b = Math.min(1, U(z.b)); band(g, d.s, a + (a > 0 ? 0.004 : 0), b, 0, d.w, idle ? GREY : C[z.c], idle ? 'none' : z.c); }); tick(g, d.s, 0.5, d.w / 2 + 1, d.w / 2 + 5, '#dfe7ec', 2); goal(g, d.s, q, -x, x, d.w / 2 + 3); });
     pointer(G.drefP, d.s, v == null || idle && Math.abs(v) > x ? null : U(v), d.in ? d.w * 0.34 : -d.w * 0.3, d.in ? -d.w * 0.85 : d.w * 0.95, d.w * 0.5, idle ? '#93a5b3' : '#fff');
     G.drefE.classList.toggle('pp-idle', idle);
@@ -84,5 +88,5 @@
     [['imro6qutiht', on], ['imro6rctcgm', !on], ['imrpnzfsfcx', short]].forEach(function (q) { if (!!R[q[0]].main !== q[1]) { R[q[0]].main = q[1]; ch = true; } }); return ch;
   }
   function lines(R) { if (el) el.classList.toggle('pp-short', R.imrpnzfsfcx.e.style.visibility !== 'hidden'); if (G.sLine) G.sLine.style.display = R.imrpnzfsfcx.e.style.visibility === 'hidden' ? 'none' : ''; }
-  RD.BoardCluster = { design: D, on: function (small) { return D === 'd' || D !== 'list' && !small; }, build: build, draw: draw, main: main, lines: lines };
+  RD.BoardCluster = { design: D, on: function (small) { return D === 'd' || D !== 'list' && !small; }, build: build, draw: draw, ranged: ranged, main: main, lines: lines };
 })();

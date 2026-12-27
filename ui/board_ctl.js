@@ -121,7 +121,7 @@
     [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [806, 273, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt pp-rt'],
     [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
     [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1461, 671, '', 'reactor', [['', '=w:boron']]], [1296, 628, '', 'secondary', [['', 'ims89lnqmip']]],
-    [922, 721, '', 'inventory', [['Cooldown', '=rhr']]], [990, 757, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']], 'pp-two'], [899, 779.5, '', 'inventory', [['Cooler', '=cool']]]
+    [922, 721, '', 'inventory', [['Cooldown', '=rhr']]], [990, 757, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']], 'pp-two'], [899, 786, '', 'inventory', [['Cooler', '=cool']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 }; if (RD.BoardLayout.NOW !== 'desk') RUNS.imsgunuyvon = RUNS.bdAdvPct = RUNS.imsgt6qmdgx = 1;   // the dump, the valve to air and the spray while they are open; injection and auxiliary feed: any flow is out of the ordinary
   /* A BOX ROUND A READING (owner, 2026-12-26: "a faint grey box when in normal just to keep a box around an indication? The leader line could come off this box."). Room for it beside the pipes, and each line starts at its edge: PX, PY as the rule .cc-tag::before
@@ -159,7 +159,7 @@
   function drawDev(q, s, c) {
     var I = s.instruments || {}, si = c.ctx.units && c.ctx.units() === 'SI', k = si ? 1 : 1.8, o = low ? { v: I.startup_rate, lo: -1, hi: 2, a: -1, b: 1 } : { v: I.tavg_tref_dev * k, lo: -14 * k, hi: 14 * k, a: -5 / 1.8 * k, b: 5 / 1.8 * k }, B = RD.BoardGauges, G = B.asked(low ? 'pp_sur' : 'pp_dref', s, B.fam(low ? 'pp_sur' : 'pp_dref', si)), at = function (x) { return (Math.max(0, Math.min(1, (x - o.lo) / (o.hi - o.lo))) * 100).toFixed(1) + '%'; }, w = function (a, b) { return (parseFloat(at(b)) - parseFloat(at(a))).toFixed(1) + '%'; };
     put(q.n, low ? 'STARTUP RATE' : '\u0394REF'); if (q.d.hidden !== !!low) q.d.hidden = !!low; if (q.u.hidden === !!low) q.u.hidden = !low;
-    sty(q.ok, 'left', at(o.a)); sty(q.ok, 'width', w(o.a, o.b)); sty(q.mid, 'left', at(0)); q.is.hidden = !fin(o.v); if (fin(o.v)) sty(q.is, 'left', at(o.v)); q.goal.hidden = !G; if (G) { var gl = G.lo == null ? o.lo : G.lo, gh = G.hi == null ? o.hi : G.hi; sty(q.goal, 'left', at(gl)); sty(q.goal, 'width', w(gl, gh)); }
+    sty(q.ok, 'left', at(o.a)); sty(q.ok, 'width', w(o.a, o.b)); sty(q.mid, 'left', at(0)); q.is.hidden = !fin(o.v); if (fin(o.v)) sty(q.is, 'left', at(o.v)); var rg = !low && RD.BoardCluster && RD.BoardCluster.ranged(G) ? G : null; if (rg) { sty(q.ok, 'left', at(rg.lo)); sty(q.ok, 'width', w(rg.lo, rg.hi)); } q.e.classList.toggle('pp-ranged', !!rg); q.goal.hidden = !G || !!rg; if (G) { var gl = G.lo == null ? o.lo : G.lo, gh = G.hi == null ? o.hi : G.hi; sty(q.goal, 'left', at(gl)); sty(q.goal, 'width', w(gl, gh)); }
     q.e.classList.toggle('pp-out', !low && !!loud(hue()));
   }
 
@@ -202,7 +202,9 @@
   }
 
   /* one colour for one reading: ΔREF has its colour from its own gauge, and every copy of it, on the diagram and in the panel, from there */
-  function hue() { var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
+  var band = '';   // a step gives a range for ΔREF, and it is in or out of it: '' without one
+  function inBand(s, c) { var si = c.ctx.units && c.ctx.units() === 'SI', B = RD.BoardGauges, G = B.asked('pp_dref', s, B.fam('pp_dref', si)), v = (s.instruments || {}).tavg_tref_dev * (si ? 1 : 1.8); band = RD.BoardCluster && RD.BoardCluster.ranged(G) && fin(v) ? v >= G.lo && v <= G.hi ? 'best' : 'alarm' : ''; }
+  function hue() { if (band) return RD.BoardGauges.colors.num[band]; var gd = gauges.filter(function (q) { return q.id === 'pp_dref'; })[0], n = gd && gd.g.el.querySelector('.bd-ip-val'); return n && n.getAttribute('fill'); }
   /* LOAD ON ITS WAY, beside the output: "to 90" while it moves there, gone when it has arrived. After the ramp has ended the output has a minute of plant time to come within 1 MW, or a plant that cannot reach it would say so for ever */
   var way = null;
   function arriving(s, el) {
@@ -212,7 +214,7 @@
   }
   function tick(s, c) {
     again = function () { tick(s, c); more(c.el); }; ends(c.el); range(s, c.el); mark(c); var P = (s.instruments || {}).power_range, was = low; if (fin(P)) { if (P < 5) low = true; else if (P > 6 || low === null) low = false; }
-    gauges.forEach(function (q) { q.g.update(props(s, c)); });
+    gauges.forEach(function (q) { q.g.update(props(s, c)); }); inBand(s, c);
     if (clus) { var pr = c.ctx.protection && c.ctx.protection(); clus.draw(s, (pr && pr.alarms) || [], !!(c.ctx.units && c.ctx.units() === 'SI')); }
     arriving(s, c.el); var dh = hue(); if (dh) c.el.copies.forEach(function (q) { if (q.id === 'bdTrefDev') sty(q.e, 'color', dh); }); if (dh && col && col.__dh !== dh) { col.__dh = dh; col.style.setProperty('--dref', dh); }   // the tile beside the rod keys too: it went yellow at 5 °F while the gauge was green
     aims.forEach(function (q) {

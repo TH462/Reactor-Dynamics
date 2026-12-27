@@ -303,7 +303,7 @@
     /* states that only a key of the panel said (owner, 2026-12-27: "A player should be able to understand the plant without looking at the control panel.") */
     if (MODE[id]) return lit(id); if (id === '=turb') return { n: F.turbine_tripped === true ? 'TRIPPED' : 'LATCHED', u: '', c: F.turbine_tripped === true ? '#ffd166' : '', odd: F.turbine_tripped === true };
     if (id.slice(0, 3) === '=w:' && RD.BoardSystems) { var ws = RD.BoardSystems.word(id.slice(3), s); return ws ? { n: ws.n, u: '', c: ws.c, odd: ws.odd } : src({ injection: 'ims3w61jjbi', charging: '=m:chg', letdown: 'bdLetdownStatus', boron: 'ims3wy5oym4' }[id.slice(3)], s); }
-    if (id === '=cool') { var hx = (s.control_state || {}).rhr_hx_fraction; return { n: hx == null ? '\u2014' : Math.round(hx * 100) + '', u: '%', c: '' }; }
+    if (id === '=cool') return RD.BoardSystems.word('cooler', s);
     if (id === '=rhr' && LAY.o.where === 'systems') { var wr = RD.BoardSystems.word('cooldown', s); return { n: wr.n, u: '', c: wr.c, odd: wr.odd }; }
     if (id === '=rhr') return { n: F.rhr_valve_open ? F.rhr_running === true ? 'RUNNING' : 'ALIGNED' : 'ISOLATED', u: '', c: '', odd: !!F.rhr_valve_open };
     if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
@@ -404,6 +404,7 @@
     if (PANEL) at(pn, PANEL.x, PANEL.y, PANEL.w, PANEL.h);
     /* closed bodies stay in the page: the board keeps painting their tiles */
     el.store = mk('div', 'cc-store'); Object.keys(el.bodies).forEach(function (k) { el.store.appendChild(el.bodies[k]); }); if (pp()) Object.keys(C1.boxes()).forEach(function (n) { if (C1.TOP.indexOf(n) < 0) el.store.appendChild(C1.boxes()[n]); }); (el.col || stage).appendChild(el.store); (el.col || stage).appendChild(pn);
+    if (sys) { var aw = sv('svg', { 'class': 'cc-marks cc-ways', width: 2400, height: 1600, 'aria-hidden': 'true' }, stage), T0 = LAY.at.pvRhrTee, T1 = LAY.at.ims3yt5oyp8, hx = T0.x + T0.w / 2, cx1 = T1.x + T1.w / 2; sv('path', { 'data-way': 'out', d: 'M' + (hx - 6) + ' ' + (LAY.o.hot + 14) + 'h12l-6 11Z' }, aw); sv('path', { 'data-way': 'in', d: 'M' + (cx1 - 6) + ' ' + (LAY.o.hot + 69) + 'h12l-6 -11Z' }, aw); }
     el.marks = sv('svg', { 'class': 'cc-marks', width: 2400, height: 1600 }, stage);
     el.glow = sv('svg', { 'class': 'cc-glow', width: 2400, height: 1600, 'aria-hidden': 'true' }); stage.insertBefore(el.glow, el.backs.nextSibling); el.bits = sv('svg', { 'class': 'cc-bits', width: 2400, height: 1600, 'aria-hidden': 'true' }, stage);
     ctx.popHost = el.slot;   // the trip-block list opens in the panel
@@ -459,6 +460,17 @@
   }
   function has(m) { return EMERGENCY.some(function (q) { return q[0] === m; }); }
   /* ---- the backings ---- */
+  /* WHERE ONE PIPE PASSES OVER ANOTHER (owner, 2026-12-27: "What's the new cooler line coming off the cold side?" - it comes from the hot leg and only crosses the cold one, which in a cold plant is the same blue). The pipe behind is
+   * drawn broken on both sides of the one in front, its cut ends closed with a line of the pipe's own steel. Every crossing of the loop's strip, whatever runs or stands. The board builds its pipes again after a font has come: called there too */
+  function crossings(u) {
+    [].forEach.call(u.querySelectorAll('.cc-gap'), function (g) { g.remove(); }); if (!LAY || LAY.o.where !== 'systems') return 0;
+    var S = [], n = 0; [].forEach.call(u.querySelectorAll('[data-pipe]'), function (g, k) { var c = g.querySelector('polyline'), p = c.getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }), w = parseFloat(c.getAttribute('stroke-width')); p = p.filter(function (q, i) { var a = p[i - 1], b = p[i + 1]; return !a || !b || Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) > 0.5; }); for (var i = 1; i < p.length; i++) S.push({ g: g, k: k, w: w, a: p[i - 1], b: p[i], v: Math.abs(p[i][0] - p[i - 1][0]) < 0.5 }); });
+    S.forEach(function (f) { S.forEach(function (b) {
+      if (f.k <= b.k || f.v === b.v) return; var i = f.v ? 0 : 1, j = 1 - i, x = f.a[i], y = b.a[j], lo = Math.min(f.a[j], f.b[j]), hi = Math.max(f.a[j], f.b[j]), l = Math.min(b.a[i], b.b[i]), h = Math.max(b.a[i], b.b[i]); if (y < lo + 9 || y > hi - 9 || x < l + 5 || x > h - 5) return;
+      var g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), m = b.w / 2 + 1.5, d = f.w / 2 + 4; g.setAttribute('class', 'cc-gap'); g.setAttribute('data-gap', f.g.getAttribute('data-pipe') + '/' + b.g.getAttribute('data-pipe')); if (!f.v) g.setAttribute('transform', 'matrix(0 1 1 0 0 0)');
+      sv('rect', { x: x - d, y: y - m, width: 2 * d, height: 2 * m }, g); sv('path', { d: 'M' + (x - d) + ' ' + (y - b.w / 2) + 'v' + b.w + 'M' + (x + d) + ' ' + (y - b.w / 2) + 'v' + b.w }, g); f.g.parentNode.insertBefore(g, f.g); n++;
+    }); }); return n;
+  }
   function backs() {
     var WALL = LAY.wall.join(' '), W = LAY.o.wall, RG = LAY.o.ring || [(W[0] + W[1]) / 2, W[2] + 34, 100], mid = RG[0], ry = RG[1], half = RG[2], DROPS = [], i, FANS = LAY.o.fans; for (i = -5; i < 6; i++) DROPS.push(mid + i * half * 0.19);
     var g = sv('svg', { 'class': 'cc-backs', width: 2400, height: 1600, 'aria-hidden': 'true' });
@@ -663,7 +675,7 @@
     el.going.forEach(function (e) { put(e, t); });
   }
   function tick(s) {
-    if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); });
+    if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); }, el.stage);
     if (!on || !el || !s) return; slots(s); going(s);
     building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
@@ -680,10 +692,10 @@
         var m = /bd-fit-([gwyr])/.exec(b.className), c = b.classList.contains('bd-actuated') || b.classList.contains('bd-warn') ? 'y' : m ? m[1] : 'w', x = (b.firstChild.nodeValue || '').trim();
         if (RANK[c] < 2) return; if (pp()) { var ho = C1.home(i, page); box(C1.boxOf(i), c); if (ho === 'top') { if (k === page) todo.push({ k: k, t: g[0] + ': ' + x.toLowerCase(), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); return; } if (ho !== k) return; } todo.push({ k: k, t: g[0] + ': ' + (x === 'AUTO' ? 'running' : x.toLowerCase()), c: c, p: c === 'r' ? 3 : 1, m: g[0] }); if (!tone || RANK[c] > RANK[tone]) tone = c; }); });
       (A[k] || []).forEach(function (a) { todo.push({ k: k, t: a.t, c: a.p === 3 ? 'r' : 'y', p: a.p + 0.5 + 10 * a.g, m: a.m }); var bn = pp() && a.m && C1.machine(null, a.m); if (bn) { box(bn, a.p === 3 ? 'r' : 'y'); if (C1.TOP.indexOf(bn) >= 0) return; } tone = a.p === 3 || tone === 'r' ? 'r' : 'y'; });
-      if (pp()) { if (tone && k !== page && k !== 'emergency') TN.push({ k: k, c: tone, p: Math.max.apply(0, todo.filter(function (q) { return q.k === k; }).map(function (q) { return q.p; }).concat(0)) }); return; }
+      if (pp()) { var ea = k === 'emergency' && A[k]; if (ea) tone = ea.some(function (a) { return a.p === 3; }) ? 'r' : 'y'; /* Emergency lights outside an accident too for an alarm whose control or list stands there alone (pressurizer level, hydrogen): five alarms had no light. Not for a key of its own that is worked */ if (tone && k !== page && (k !== 'emergency' || ea)) TN.push({ k: k, c: tone, p: Math.max.apply(0, todo.filter(function (q) { return q.k === k; }).map(function (q) { return q.p; }).concat(0)) }); return; }
       parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, tone === c); }); });
     });
-    var E = calls(s, dry); if (pp()) { C1.tone(BT); TN.sort(function (a, b) { return RANK[b.c] - RANK[a.c] || b.p - a.p; }); var go = !E && TN[0]; Object.keys(TABS).forEach(function (k) { if (k !== 'emergency') parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, !!go && go.k === k && go.c === c); }); }); }); } parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
+    var E = calls(s, dry); if (pp()) { C1.tone(BT); TN.sort(function (a, b) { return RANK[b.c] - RANK[a.c] || b.p - a.p; }); var go = !E && TN[0]; if (go && go.k === 'emergency') E = go.c; Object.keys(TABS).forEach(function (k) { if (k !== 'emergency') parts(k).forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, !!go && go.k === k && go.c === c); }); }); }); } parts('emergency').forEach(function (x) { ['y', 'r'].forEach(function (c) { x.classList.toggle('cc-is-' + c, E === c); }); });
     if (pp()) PP.tick(s, { el: el, LAY: LAY, page: page, open: open, small: small, ctx: ctx, src: src, bright: BRIGHT }); dim(); attention(todo, s); if (PH()) PH().tick(s, todo);
   }
   /* WHAT NEEDS ATTENTION stands in the Instructor tab (owner, 2026-12-25: "I think anything like that should be in the instructor tab."), under whatever is there: a step or a
@@ -727,5 +739,5 @@
     if (!best) return false;
     n.style.maxWidth = best.m + 'px'; n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; return true;
   }
-  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
+  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, crossings: function (u) { return on ? crossings(u) : 0; }, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

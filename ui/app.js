@@ -13901,10 +13901,12 @@
       // beneath stay reachable (pwr_board buildStage) — over it the event lands on
       // the bare stage, and geometry answers instead.
       var id = (lessonOn() && RD.LessonView.itemOf(t)) || board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
-      var info = id ? board.inspect(id) : null;
+      var desk13 = !!(RD.BoardCtl && RD.BoardCtl.col()), tab13 = function (x) { return desk13 && x && RD.BoardTabWords ? RD.BoardTabWords.text(x) : x; };   // its tabs have other names than the texts were written with
+      if (!id && desk13) { id = board.pipeIdAt(e.clientX, e.clientY, 7); if (id && !RD.PwrBoardInspect.own(id)) id = null; }   // on the desktop board of 1.13 a pipe that has a text of its own says it
+      var info = id ? board.inspect(desk13 && RD.BoardSystems.HOVER[id] || id) : null;
       if (info) {
-        return { key: 'item:' + (info.id || id), title: info.title, brief: info.brief,
-                 detail: info.detail, doc: info.doc, sec: info.sec,
+        return { key: 'item:' + (info.id || id), title: info.title, brief: tab13(info.brief),
+                 detail: tab13(info.detail), doc: info.doc, sec: info.sec,
                  inherited: !!info.inherited,
                  // Carry the board item id so the RENDER can ask for this control's live
                  // automation-channel status every paint (#214). Resolving the status

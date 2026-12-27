@@ -135,5 +135,9 @@
 /* the names of the strip: on two lines where the tank is narrow; the water that comes from below the diagram, in the tone of the other names */
 .cc-tank.cc-two { white-space: normal; line-height: 1.05; }
 .cc-tank.cc-from { color: #8497a6; }
+/* a pipe behind another is drawn broken where the other passes (crossings() in ui/board_cards.js) */
+.cc-gap rect { fill: #0c1117; } .cc-gap path { fill: none; stroke: #6d8291; stroke-width: 1.6; }
+/* the cooldown system's way, while it runs: out of the hot leg, into the cold leg */
+.cc-ways path { display: none; fill: #e6eef4; stroke: #0a1017; stroke-width: 1.5; stroke-linejoin: round; } .cc-cooling .cc-ways path { display: inline; }
 /* a pump that should run and does not: ringed in the warning colour (ui/board_systems.js) */
 .cc .cc-fault [data-role="pump-casing"] { stroke: #ffd166; stroke-width: 3; }

@@ -14,6 +14,7 @@
   var PICKS = {
     acidWithMakeup: true,       // the boric acid runs too while lost water is replaced: that water carries the plant's own boron
     returnByInjection: true,    // the cooldown system returns through the injection pipe, as in a real plant (WTSM 5.1, ML11223A219); false: a pipe of its own
+    arrows: true,               // an arrowhead where the cooldown system leaves the hot leg and one where it enters the cold leg, while it runs; its flow marks alone are 2 px on the screen
     injectionTankOff: true      // the injection tank stands below the diagram and only its pipe comes in; false: a small tank beside the pump
   };
   var GREY = -400, ACID = -500;   // two "temperatures" std_pipe.js draws as a dull grey without marks, and as boric acid
@@ -24,8 +25,13 @@
   var MIN = 1e-6, GPM = 450000, base = null, topping = false;
   function chg(s) { return I(s).charging_flow || 0; }
   function net(s) { return ((T(s).charging_flow_actual || 0) + (T(s).seal_injection_flow_actual || 0) - (T(s).letdown_flow_actual || 0)) * GPM; }   // gpm the plant gains
-  /* Lost water is being replaced: more goes in than comes out. MEASURED at rest over an hour: within 1.3 gpm of nothing; a 14 gpm leak: +14. On above 3, off again below 1.5 */
-  function refill(s) { var n = net(s); topping = n > 3 || topping && n > 1.5; return topping; }
+  /* Lost water is being replaced: more goes in than comes out. The charging pump hunts by 2 gpm each second round its mean, so the mean is asked: half a minute of the plant's time, and never more than a tenth of one picture
+   * (at 3600x one picture is six minutes). MEASURED 2026-12-27, two hours at rest, four starts, 1x to 3600x: the mean stays under 1.0 gpm. On above 1.2, off again below 0.6; a flow above 3 at the start of a plant is believed at once */
+  var mean = 0, at = null;
+  function refill(s) {
+    var n = net(s), t = (s.metadata || {}).sim_time || 0, dt = t - at; if (at === null || dt < 0 || dt > 3600) { mean = n > 3 ? n : 0; topping = false; } else if (dt > 0) mean += (n - mean) * Math.min(0.1, 1 - Math.exp(-dt / 30));
+    at = t; topping = mean > 1.2 || topping && mean > 0.6; return topping;
+  }
   function stateOf(k, s) {
     var i = I(s), t = T(s), c = C(s), a;
     if (k === 'injection') return i.hpi_flow > 1e-4 ? 'run' : t.eccs_pumps_running ? 'noflow' : t.hpi_active ? 'fault' : 'ready';
@@ -93,6 +99,7 @@
     var q, c = C(s);
     if (k === 'injection') return stateOf(k, s) === 'noflow' ? { n: 'NO FLOW', c: WARN, odd: true } : stateOf('cooldown', s) !== 'off' && stateOf(k, s) === 'ready' ? { n: 'OFF', c: '', odd: false } : null;   // the board's word names the cooldown system then, which has a word of its own here
     if (k === 'cooldown') { q = stateOf(k, s); return { n: { run: 'RUNNING', fault: T(s).ac_available === false ? 'NO POWER' : 'STOPPED', off: 'OFF' }[q], c: q === 'fault' ? WARN : '', odd: q !== 'off' }; }
+    if (k === 'cooler') { if (stateOf('cooldown', s) !== 'run') return { n: 'OFF', u: '', c: '', odd: false }; q = c.rhr_hx_fraction; return { n: q == null ? '\u2014' : Math.round(q * 100) + '', u: '%', c: '', odd: false }; }   // "100 %" beside a system that is off read as if it cooled
     if (k === 'charging') return stateOf(k, s) === 'fault' ? { n: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', c: WARN, odd: true } : null;
     if (k === 'boron') return c.boron_adjust && stateOf('charging', s) !== 'run' ? { n: 'NO CHARGING', c: WARN, odd: true } : null;
     if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'FROM COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
@@ -100,7 +107,7 @@
   }
   /* pumps that should run and do not: ringed */
   function faults(s) { var o = {}; o[SI] = stateOf('injection', s) === 'fault'; o.pvRhrPump = stateOf('cooldown', s) === 'fault'; o[CHG] = stateOf('charging', s) === 'fault' || !!C(s).boron_adjust && stateOf('charging', s) !== 'run'; return o; }
-  function paint(s, tile) { var f = faults(s); Object.keys(f).forEach(function (i) { var t = tile(i); if (t && t.classList.contains('cc-fault') !== f[i]) t.classList.toggle('cc-fault', f[i]); }); }
+  function paint(s, tile, stage) { if (stage) stage.classList.toggle('cc-cooling', PICKS.arrows && stateOf('cooldown', s) === 'run'); var f = faults(s); Object.keys(f).forEach(function (i) { var t = tile(i); if (t && t.classList.contains('cc-fault') !== f[i]) t.classList.toggle('cc-fault', f[i]); }); }
 
   /* ---- the parts ---- */
   RD.BoardComps = RD.BoardComps || {};
@@ -125,5 +132,7 @@
 
   /* new id -> the item or pipe of the board it is copied from */
   var LIKE = { pvRhrTee: 'bdSprayTee', pvRhrRet: 'bdSprayTee', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
-  RD.BoardSystems = { PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
+  /* a part whose text is another one on this board */
+  var HOVER = { imrobnzlha1: 'pvSiPump' };
+  RD.BoardSystems = { HOVER: HOVER, PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
 })();
