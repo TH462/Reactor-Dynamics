@@ -424,6 +424,7 @@
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
+    this.playerClock = null;
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
@@ -2024,6 +2025,7 @@
         initial_state: this.activeInitialState || 'hot_full_power',   // #563 item 3
         register: this.activeRegister,
         start_script: this._startScriptSave(),   // #934; absent in an old save
+        player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -2092,6 +2094,7 @@
       this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true || m.plant_id === 'pwr_arcade';
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
+      this.playerClock = m.player_clock || null;
     }
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js

@@ -177,8 +177,13 @@ var oT = {}, O_MSIV = INJ === 'o_late' ? 180 : 60;
 /* The numbers the rows print, on the tiles (2026-12-27, seeds 42 / 7 / 2024 here; 42 / 7 / 123 by hand: the same). */
 Object.keys(oT).forEach(function (seed) { var r = oT[seed], T2 = INJ === 'o_num_text' ? 1500 : 1280;
   ck('outside seed ' + seed + ': the printed numbers: STEAM FLOW jumps to about 1,280 gpm, PRESSURIZER LEVEL bottoms at 22-25 %, STEAM GENERATOR LEVEL LOW sounds within 30 s of the shut and level is back over 30 % by 25 min',
-     Math.abs(r.flowMax * 1000 - T2) < 25 && r.pzrTileMin > 22 && r.pzrTileMin < 25.5 && r.al.sg_level_low >= 60 && r.al.sg_level_low <= 90 && r.at[1500].sg > 30 && /between 22 and 25 %/.test(DO.list.end) && /about 1,280 gpm/.test(RO[0][2]),
+     Math.abs(r.flowMax * 1000 - T2) < 25 && r.pzrTileMin > 22 && r.pzrTileMin < 25.5 && r.al.sg_level_low >= 60 && r.al.sg_level_low <= 90 && r.at[1500].sg > 30 && /about 1,280 gpm/.test(RO[0][2]),
      (r.flowMax * 1000).toFixed(0) + ' gpm, level ' + r.pzrTileMin.toFixed(1) + ' %, alarm ' + mmss(r.al.sg_level_low), 'o_num_text'); });
+
+/* THE NUMBERS HOLD FOR A PLAYER WHO SHUTS IT BETWEEN 55 AND 75 s, not only at 60 (reviewer, 2026-12-27: "by 34 min" and "between 22 and 25 %" were wrong from 65 s on). INJECT=o_num_text: the old words */
+[55, 75].forEach(function (m) { var r = ride(OUT, 42, { end: 2640, msiv: m }), w = INJ === 'o_num_text' ? 'falls to 22–25 %' : DO.list.end, n = /falls to (\d+)–(\d+) %/.exec(w), by = RD.startRowTime(INJ === 'o_num_text' ? '28–34 min' : RO[ix(RO, 'stable')][0]), a = RD.startRowTime(RO[ix(RO, 'adv')][0]), st = r.chk[ix(RO, 'stable')], ad = r.chk[ix(RO, 'adv')];
+  ck('outside, SHUT at ' + m + ' s: PRESSURIZER LEVEL bottoms in the printed range, the atmospheric dump opens in its printed minutes, the pressure is back by the printed time', !!n && r.pzrTileMin >= +n[1] && r.pzrTileMin <= +n[2] && ad >= a.lo && ad <= a.t && st >= by.lo && st <= by.t,
+     r.pzrTileMin.toFixed(1) + ' %, dump ' + mmss(ad) + ', back ' + mmss(st) + ', printed ' + mmss(by.lo) + ' to ' + mmss(by.t), 'o_num_text'); });
 
 /* 3. OUTSIDE, HANDS OFF (the scripted mistake: the MSIV never shut). The isolation does not catch a 6-inch break. */
 var oN = ride(OUT, 42, { end: 1800, msiv: INJ === 'o_shut_anyway' ? 60 : null, marks: [1200] });
