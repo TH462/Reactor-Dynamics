@@ -1271,10 +1271,10 @@ The reactor trips at 1.0e5 cps unless you block that trip. When **Intermediate r
 1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then keep holding **WITHDRAW** until **Startup rate** reads +0.5.
 >>>
 <<<
-3. Wait for **INTER RANGE** to read 9.0e-9 A or more, just under 1.0e-8. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
+3. Wait for **INTER RANGE** to read 9.0e-9 A or more. That is just under 1.0e-8. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
 4. Write down **CONTROL ROD POSITION**. This is the critical position. It was 492.
 ===
-3. Wait for **Intermediate range** to read 9.0e-9 A or more, just under 1.0e-8. Then insert about 16 steps, until **Startup rate** stays within 0.02 of zero.
+3. Wait for **Intermediate range** to read 9.0e-9 A or more. That is just under 1.0e-8. Then insert about 16 steps, until **Startup rate** stays within 0.02 of zero.
 4. Write down **Control rods**. This is the critical position. It was 492.
 >>>
 <<<
