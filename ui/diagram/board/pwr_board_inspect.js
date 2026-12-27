@@ -548,6 +548,18 @@
       'The positive-displacement pump that injects make-up into the primary.',
       'Drawn from the volume control tank, cold. Its art follows the pump\'s run state — the controls ' +
       'are under Charging on the Primary inventory tab.', RX, '2.5.1'),
+    /* parts only the desktop board of 1.13 draws (ui/board_systems.js) */
+    pvAcidTank: e('Boric Acid Tank', 'Strong boric acid, for adding boron to the coolant.',
+      'When boron is added, acid from this tank mixes with makeup water and the charging pump sends the mix into the coolant. Boron absorbs neutrons, so power falls. ' +
+      'When lost water is replaced, both run too, mixed to the boron the coolant already has. The simulator does not calculate a level for this tank.', RX, '2.5'),
+    pvAcidTee: e('Makeup Water', 'Plain water with no boron in it, from a tank outside the picture.',
+      'It runs alone when boron is lowered, and together with boric acid when boron is added or lost water is replaced.', RX, '2.5'),
+    pvRhrPump: e('Cooldown Pump', 'Pumps coolant from the hot leg through the cooler and back, once the reactor is shut down.',
+      'It takes over from the steam generator below 350 °F (177 °C) and 440 psi (3.03 MPa). It runs while the cooldown valve is open and there is power.', RX, '2.7.3'),
+    pvCooler: e('Cooldown Cooler', 'Takes the remaining heat of the fuel out of the coolant during a shutdown.',
+      'Cooler flow sets how much of the water goes through the cooler, and so how fast the plant cools. At 0 % the pump still runs, but nothing is cooled.', RX, '2.7.3'),
+    pvRhrValve: e('Cooldown Valve', 'Opens the cooldown system to the hot leg. ALIGN opens it, ISOLATE shuts it.',
+      'It stays shut above 440 psi (3.03 MPa), because the pipes behind it are not made for more pressure.', RX, '2.7.3'),
     ims3x01kvp4: e('Charging Pump Suction',
       'Where the charging pump takes suction — the volume control tank and the Emergency Core Cooling System (ECCS) cross-tie.',
       'The cross-tie is why the Chemical and Volume Control System (CVCS) and safety-injection trains appear on the same panel: they share ' +

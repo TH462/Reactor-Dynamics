@@ -69,7 +69,7 @@
   var TAGS;
   /* the parts a press on the plant finds for each machine of the panel */
   var HIT = { 'Coolant pump': ['imrobpq4a70'], Pressurizer: ['pressurizer'], 'Relief valves': ['porv', 'imrsi2svtgn', 'bdSafetyValve', 'imrppb3kuav'], 'Main feed': ['imrobph7xrq', 'imrqvzbd9hd', 'imrqrnclhn'], 'Auxiliary feed': ['ims2k81zwi8', 'imrpp2g2m8k'], 'Main steam valve': ['imrpp99kx2y'], 'Steam dump': ['imrprmm4u5q'], 'Steam to air': ['imsgu6qi776'],
-    Turbine: ['turbineGenerator', 'imrr45syy4v'], Condenser: ['condenser', 'coolingTower'], Charging: ['imrqp87ueqb', 'imrmsjta95r'], 'Safety injection': ['imrobnzlha1', 'ims3vqox0fc'], Accumulator: ['imrppx5n1ay', 'imrppxt2aqd'] };
+    Turbine: ['turbineGenerator', 'imrr45syy4v'], Condenser: ['condenser', 'coolingTower'], Charging: ['imrqp87ueqb', 'imrmsjta95r'], 'Safety injection': ['imrobnzlha1', 'ims3vqox0fc'], Accumulator: ['imrppx5n1ay', 'imrppxt2aqd'], 'Cooldown system': ['pvRhrPump', 'pvCooler', 'pvRhrValve'], Boron: ['pvAcidTank'] };
 
   /* THE CONTAINMENT BUILDING, behind everything: one unbroken wall, dome and floor. Inside: reactor, coolant pump, pressurizer with its relief valves
    * and relief tank, steam generator, accumulator with its valve. Outside: charging and injection pumps and their tanks, auxiliary feed, main steam
@@ -205,6 +205,8 @@
     [['imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 'imrpq48hn3t'], ['imrqp87ueqb', 'pms3l178g39']], [['imrmtimyxef', 'imrmtin8wm3'], ['pms3l18h7og']], [['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], ['imrobnzlha1', 'pms3ytv6lm2']],
     [['bdVlvAccum'], ['imrppxt2aqd']], [['ims3wg27iif', 'ims3xfeye1q', 'ims3xu86zm5'], ['imrobnzlha1', 'pms3ytv6lm2', 'pms2ktktnan']]
   ].forEach(function (a) { a[0].forEach(function (i) { ACT[i] = a[1]; }); });
+  /* the same where the cooldown system, the boric acid and the makeup water have parts of their own (ui/board_layout.js systems) */
+  var ACT0 = {}, ACT1 = {}; [[['imrqp6avzkw', 'imrpq29jo7t'], ['pvAcidTank', 'pvAcid', 'pvMake', 'imrqp87ueqb', 'pms3l178g39']], [['imrle1mc0lk', 'imrldymb837', 'imrldz0wqds'], ['imrobnzlha1', 'pvSiOut', 'pms3ytv6lm2', 'pms3x1rbkod']], [['ims3wg27iif', 'ims3xfeye1q'], ['pvRhrValve', 'pvRhrPump', 'pvCooler', 'pvRhr', 'pvRhrBack']], [['ims3xu86zm5'], ['pvCooler']]].forEach(function (a) { a[0].forEach(function (i) { ACT0[i] = ACT[i]; ACT1[i] = a[1]; }); });
   var WITH = { Pressurizer: ['Heaters', 'Spray'], Charging: ['Letdown'] };   // one drawing, more than one set of controls
   /* a control's name for a screen reader, with its machine: "Heaters, AUTO", "Relief valves, Block valve, CLOSE". Its own tooltip stays its description */
   var WHO = {}; Object.keys(PARTS).forEach(function (k) { PARTS[k].parts.forEach(function (m) { m[2].forEach(function (r) { var l = r[0].split('|')[0] || (r[2] === 'side' ? (NAME[(r[1][0] || '').replace(/~/g, '')] || '').split('|')[0] : ''); r[1].forEach(function (i) { WHO[i] = { m: m[0], l: r[2] === 'side' || r[2] === 'box' || i === 'imrpq29jo7t' ? l : '' }; }); }); }); });
@@ -278,7 +280,7 @@
   /* today's board with its parts and pipes at this arrangement's places; every control tile stays in it, to be moved into the cards */
   function arranged() {
     var D = window.RD_PWR_BOARD_DOC, d = drv(), have = {}, put = {}, cp = function (o) { return JSON.parse(JSON.stringify(o)); }; if (d.docPatches) d.docPatches(D);
-    D.items.forEach(function (i) { have[i.id] = 1; }); var like = (RD.BoardSystems || {}).LIKE || {}, SYS = LAY.o.where === 'systems', by0 = {}; if (SYS) RD.BoardSystems.hook(d, function () { return on && !!el && LAY && LAY.o.where === 'systems'; }); (d.extraItems() || []).forEach(function (i) { if (!have[i.id]) D.items.push(i); });
+    D.items.forEach(function (i) { have[i.id] = 1; }); var like = (RD.BoardSystems || {}).LIKE || {}, SYS = LAY.o.where === 'systems', by0 = {}; Object.assign(ACT, SYS ? ACT1 : ACT0); if (SYS) RD.BoardSystems.hook(d, function () { return on && !!el && LAY && LAY.o.where === 'systems'; }); (d.extraItems() || []).forEach(function (i) { if (!have[i.id]) D.items.push(i); });
     LAY.items.forEach(function (q) { put[q[0]] = q[1]; });
     var gone = {}, items = D.items.filter(function (i) { if (i.kind === 'component' && !put[i.id] && !/Indicator/.test(i.comp)) gone[i.id] = 1; return !gone[i.id]; }).map(function (i) { return Object.assign(cp(i), put[i.id]); }); if (SYS) { D.items.forEach(function (i) { by0[i.id] = i; }); LAY.items.forEach(function (q) { if (!by0[q[0]]) items.push(Object.assign(like[q[0]] ? cp(by0[like[q[0]]]) : {}, { id: q[0], clickable: false }, q[1])); }); }
     return { grid: D.grid, items: items, pipes: LAY.pipes.map(function (q) { var o = cp(D.pipes.filter(function (z) { return z.id === (SYS && like[q[0]] || q[0]); })[0]); o.id = q[0]; o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; o.flowDir = q[6]; return o; }) };
@@ -352,7 +354,7 @@
     el = { stage: stage, col: pp() ? PP.col() : null, tabs: {}, bodies: {}, lend: [], copies: [], said: [], tags: {}, tiles: {}, hue: {}, near: null };
     Object.keys(LAY.flip).forEach(function (i) { tile(i).classList.add('cc-flip'); });
     var sys = LAY.o.where === 'systems';
-    if (sys) { [['pvAcidTank', 'Boric acid', 0, small ? 7 : 11, 54], ['imrmsjta95r', small ? 'Volume' : 'Volume tank', 16, 18, 84], ['pvEdgeSi', small ? 'Injection' : 'Injection water', small ? -92 : -104, small ? -24 : -26, small ? 88 : 100], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? -71 : -58, small ? -81 : -80, small ? 66 : 50], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (a[1] === 'Boric acid' || a[1] === 'Makeup water') t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
+    if (sys) { [['pvAcidTank', 'Boric acid', 0, small ? 7 : 11, 52], ['imrmsjta95r', small ? 'Volume' : 'Volume tank', 16, 18, 84], ['pvEdgeSi', small ? 'Injection' : 'Injection water', small ? -92 : -104, small ? -24 : -26, small ? 88 : 100], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? -71 : -58, small ? -81 : -80, small ? 66 : 50], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (a[1] === 'Boric acid' || a[1] === 'Makeup water') t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
     else [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     wide = false; GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
@@ -533,7 +535,7 @@
     return near1 && near1.indexOf(true) >= 0 && near1.indexOf(false) >= 0 ? { k: 'containment', m: 'Containment' } : null;   // the wall itself
   }
   function part(x, y, g, pg) {
-    var o = null, F = LAY.o.fans; Object.keys(HIT).forEach(function (n) { HIT[n].forEach(function (i) {
+    var o = null, F = LAY.o.fans; Object.keys(HIT).forEach(function (n) { HIT[n].forEach(function (i) { if (!LAY.parts[i]) return;
       var a = LAY.parts[i]; if (o || !a || (pg && a[0] !== pg)) return;
       if (x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) o = { k: a[0], m: n, i: i }; }); });
     if (!o && F && x > F[0][0] - 12 && x < F[1][0] + 12 && y > F[0][1] - 12 && y < F[2][1] + 12) o = { k: 'containment', m: 'Cooling' };

@@ -89,7 +89,7 @@
     if (k === 'injection') return stateOf(k, s) === 'noflow' ? { n: 'NO FLOW', c: WARN, odd: true } : stateOf('cooldown', s) !== 'off' && stateOf(k, s) === 'ready' ? { n: 'OFF', c: '', odd: false } : null;   // the board's word names the cooldown system then, which has a word of its own here
     if (k === 'cooldown') { q = stateOf(k, s); return { n: { run: 'RUNNING', fault: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', off: 'OFF' }[q], c: q === 'fault' ? WARN : '', odd: q !== 'off' }; }
     if (k === 'charging') return stateOf(k, s) === 'fault' ? { n: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', c: WARN, odd: true } : null;
-    if (k === 'boron') return c.boron_adjust && stateOf('charging', s) !== 'run' ? { n: 'WAITING FOR CHARGING', c: WARN, odd: true } : null;
+    if (k === 'boron') return c.boron_adjust && stateOf('charging', s) !== 'run' ? { n: 'NO CHARGING', c: WARN, odd: true } : null;
     if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'FROM COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
     return null;
   }

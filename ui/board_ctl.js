@@ -120,7 +120,7 @@
   var NEAR = [
     [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [806, 273, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt pp-rt'],
     [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
-    [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1448, 671, '', 'reactor', [['', '=w:boron']]], [1296, 628, '', 'secondary', [['', 'ims89lnqmip']]],
+    [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1461, 671, '', 'reactor', [['', '=w:boron']]], [1296, 628, '', 'secondary', [['', 'ims89lnqmip']]],
     [1090, 756, '', 'inventory', [['Cooldown system', '=rhr']]], [1090, 775, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']]], [962, 780.5, '', 'inventory', [['Cooler flow', '=cool']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 }; if (RD.BoardLayout.NOW !== 'desk') RUNS.imsgunuyvon = RUNS.bdAdvPct = RUNS.imsgt6qmdgx = 1;   // the dump, the valve to air and the spray while they are open; injection and auxiliary feed: any flow is out of the ordinary
