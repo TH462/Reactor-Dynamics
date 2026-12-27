@@ -14,7 +14,7 @@ Do the same things whatever happened.
 4. Check that the reactor is shut down: power falls below 2 % within half a minute.
 5. Check that heat is leaving. The steam generator needs water, and steam must have somewhere to go.
 6. Check that the coolant is staying in. If **SUBCOOLING MARGIN** is falling toward zero, find the leak.
-7. Leave emergency injection running if it started by itself. Section 6.3 says when it matters most.
+7. Leave safety injection running if it started by itself. Section 6.3 says when it matters most.
 
 After any trip from full power, pressure falls to about 2050 psi (14.134 MPa), pressurizer level falls to about 40 % and then drifts to 25 % over 20 minutes, and the average temperature settles near 550 °F (287.8 °C). That is normal. The alarms Pressurizer Pressure Low and Cooldown Rate High come on for a few minutes. They need no action if the numbers settle.
 
@@ -36,7 +36,7 @@ The pressurizer level has a normal value for each temperature, called the progra
 | Heatup Rate High (>100 °F/hr) | **100 °F/hr (55.6 °C/hr)** | warning | The coolant is warming too fast | Reduce heat, or let more steam out |
 | Pressurizer Pressure High | **2300 psi (15.86 MPa)** | warning | The steam space is being squeezed, often because the turbine stopped | Check that spray is flowing. The reactor trips at 2350 psi (16.20 MPa) |
 | Pressurizer Pressure Low | **2149 psi (14.82 MPa)** | warning | Coolant is leaking, spray is open, or the plant has just tripped | Check spray, relief valve and level |
-| Pressurizer Pressure Very Low | **1800 psi (12.41 MPa)** | critical | The trip at 1775 psi (12.24 MPa) and emergency injection at 1715 psi (11.824 MPa) are next | **SCRAM**. Find where the coolant is going |
+| Pressurizer Pressure Very Low | **1800 psi (12.41 MPa)** | critical | The trip at 1775 psi (12.24 MPa) and safety injection at 1715 psi (11.824 MPa) are next | **SCRAM**. Find where the coolant is going |
 | Pressure Relief Valve Open | the relief valve is told to open | warning | Steam is leaving the pressurizer | Check that it closes below 2320 psi (15.996 MPa). If not, shut the block valve |
 | Cold Overpressure Relief Lifted (LTOP) | **PORV** opens at 425 psi (2.93 MPa) below 322 °F (161.1 °C) | warning | The cold plant was protected from too much pressure | Lower the pressure. Stop the heaters or the charging |
 | Startup Rate High | **1.0** decade per minute | caution | Power is growing tenfold each minute. Nothing stops the rods | Stop withdrawing |
@@ -47,18 +47,18 @@ The pressurizer level has a normal value for each temperature, called the progra
 | Pressurizer Level High | **75 %** | caution | More water than normal, or boiling elsewhere pushes water in | Check **SUBCOOLING MARGIN** before you remove water. The reactor trips at 87 % |
 | Pressurizer Level Far Below Program — make-up has lost it | **20 %** below program | warning | Water leaves faster than charging returns it | **SCRAM** and treat it as a leak |
 | Pressurizer Level Low — Letdown Isolated, Heaters Cut | **17 %** | warning | The plant shut letdown and switched off the heaters | Raise the level. Above 20 % the heaters can run again |
-| Pressurizer Level Very Low | **12 %** | critical | The pressurizer is almost empty | Check that emergency injection is running |
+| Pressurizer Level Very Low | **12 %** | critical | The pressurizer is almost empty | Check that safety injection is running |
 | Control Rods — Approaching Insertion Limit | **10** steps above the limit | warning | The control rods are nearly too deep for this power | Add boron, then withdraw rods |
 | Control Rods — Insertion Limit | the rods reach the limit | warning | A trip may no longer shut the reactor down far enough | Add boron and withdraw rods |
 | Control Rods — Fully Withdrawn, No Rod Authority Left | the control bank is fully out | warning | Rods cannot add any more power | Insert a little, or remove boron |
-| Pressurizer Level Below Program — make-up is not holding | **10 %** below program | caution | Charging is losing against a leak or a fast cooldown | Compare charging and letdown |
+| Pressurizer Level Below Program — make-up is not holding | **10 %** below program | caution | Charging adds less than a leak or a fast cooldown takes | Compare charging and letdown |
 | Pressurizer Level Above Program | **10 %** above program | caution | Water is arriving faster than letdown removes it, or the plant has just tripped | Check that letdown is **OPEN** and charging is in **AUTO** |
 | Coolant Temperature Below Program | **20 °F (11.1 °C)** below program | caution | Reactor power is low for the load | Raise power or lower the load |
 | Coolant Temperature Above Program | **20 °F (11.1 °C)** above program | caution | Reactor power is high for the load | Lower power or raise the load |
 | Charging Flow High — make-up is working hard | 36 gpm **(0.00008** of the coolant each second) | caution | Meant to show a small leak. The charging pumps stop at 26 gpm, so it does not come on here | Watch the charging flow itself |
-| Overtemperature Limit Approaching | only **3 %** is left before the limit | warning | The core is too hot for the present pressure. Rods refuse to go out | Reduce power or raise pressure |
-| Overpower Limit Approaching | only **3 %** is left before the limit | warning | The core makes too much heat. Rods refuse to go out | Reduce power |
-| Steam Generator Level High-High (P-14) | **88 %** | critical | The plant trips the turbine and shuts main feedwater, so that water does not reach the turbine | Check that feed has stopped |
+| Overtemperature Limit Approaching | only **3 %** is left before the limit | warning | The core is too hot for the present pressure. The rods cannot be withdrawn | Reduce power or raise pressure |
+| Overpower Limit Approaching | only **3 %** is left before the limit | warning | The core makes too much heat. The rods cannot be withdrawn | Reduce power |
+| Steam Generator Level High-High (P-14) | **88 %** | critical | At 90 % the plant trips the turbine and shuts main feedwater, so that water does not reach the turbine | Check that feed has stopped |
 | Steam Generator Level High | **75 %** | caution | Too much feed, a tube leak, or the rise after a trip | Compare feed flow with steam flow |
 | Steam Generator Level Low | **30 %** | warning | Too little feed | Restore feed. Check auxiliary feedwater |
 | Steam Generator Level Critical Low | **17 %** | critical | The reactor is losing its way to get rid of heat | Check for a trip and for auxiliary feedwater flow |
@@ -93,7 +93,7 @@ When the plant is cold, the alarms for low temperature, low pressure and turbine
 
 You start a failure yourself, on the **Inject Failure** tab of the side panel. Nine of them have a slider for size, and one has three settings. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
 
-A few failures wait. The menu says **Armed** until the thing they spoil is needed.
+A few failures wait. The menu says **Armed** until the part they affect is needed.
 
 ### 6.3.1 Continuous Rod Withdrawal
 <!-- check:failure continuous_rod_withdrawal -->
@@ -109,7 +109,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 ### 6.3.2 Failure to Scram (ATWS)
 <!-- check:failure failure_to_scram -->
 
-**What happened.** The trip signal comes but the rods stay up. It waits for the next trip.
+**What happened.** The trip signal comes but the rods stay up. The failure waits for the next trip.
 
 **What you see.** With a turbine trip as the start, the Reactor Trip alarm came at 8 seconds and power stayed at 65 %. Pressure stays near the relief valve setting. The coolant passes 594 °F (312.2 °C) at 17 seconds.
 
@@ -131,7 +131,7 @@ A few failures wait. The menu says **Armed** until the thing they spoil is neede
 
 **What to do.**
 
-1. Check **SCRAM** and that **ECCS** is running. Nothing on the board can close this hole.
+1. Check that the reactor has tripped and that **ECCS** is running. Nothing on the board can close this hole.
 2. Do not press **ECCS STOP**. With injection stopped at 2 minutes, the core began to uncover at 15 minutes, and the coolant was still boiling after 4 hours.
 3. Leave the coolant pump running. While it runs, the core stays covered at every size on the slider. Stopped at 1 minute, it uncovered the core at 7 minutes, and with a hole above about 70 % it damaged the fuel.
 4. Let the accumulators empty into the plant. They start at about 23 minutes and are empty by 30.
@@ -160,18 +160,18 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** A little coolant leaks along the pump shaft into the containment. The menu offers 40 % of what charging can replace.
 
-**What you see.** No alarm. Pressurizer level dips 3 % and returns. Charging climbs from 6 to about 18 gpm (0.36 to 1.16 kg/s) and stays there. Containment pressure reaches 1.1 psig (0.008 MPa) in 2 hours. At 100 %, the level falls 10 % below program at 3½ minutes, and letdown shuts at 25 minutes. Charging then wins and the level returns.
+**What you see.** No alarm. Pressurizer level dips 3 % and returns. Charging climbs from 6 to about 18 gpm (0.36 to 1.16 kg/s) and stays there. Containment pressure reaches 1.1 psig (0.008 MPa) in 2 hours. At 100 %, the level falls 10 % below program at 3½ minutes, and letdown shuts at 25 minutes. Charging then adds more than the leak takes, and the level returns.
 
-**What to do.** Compare charging with letdown. If charging stays much higher, water is going somewhere. If it stays below its maximum, the plant can hold this for hours. Reduce the load and shut down in your own time.
+**What to do.** Compare charging with letdown. If charging stays much higher, water is going somewhere. If it stays below its maximum, the plant can hold this for hours. Reduce the load and shut down without hurry.
 
 **How you know it worked.** Level holds on its program, and charging is steady rather than climbing.
 
 ### 6.3.6 PORV Stuck Open
 <!-- check:failure stuck_porv_open -->
 
-**What happened.** The relief valve on top of the pressurizer opens as it should and does not close. It waits until the valve opens, and a turbine trip will do that. The slider sets how far it sticks open.
+**What happened.** The relief valve on top of the pressurizer opens as it should and does not close. The failure waits until the valve opens, and a turbine trip will do that. The slider sets how far it sticks open.
 
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the misleading part starts. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
 
 **What to do.** Shut the block valve on the same line. Leave injection running, whatever the level says, until subcooling is back.
 
@@ -206,7 +206,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What you see.** **PZR SPRAY** at 100 % whatever you press. Pressurizer Pressure Low at 37 seconds, and a trip at 3 min 15 s. Injection follows a minute later.
 
-**What to do.** Press **SCRAM** when you are sure. The heaters cannot keep up. Then press **OFF** beside the coolant pump: the spray stops within about 2 minutes. Leave injection running, and check that the steam dump is carrying the heat.
+**What to do.** Press **SCRAM** once you are sure the spray is stuck open. The heaters cannot keep up. Then press **OFF** beside the coolant pump: the spray stops within about 2 minutes. Leave injection running, and check that the steam dump is carrying the heat.
 
 **How you know it worked.** The coolant does not boil. Ten minutes after the start, subcooling was 46 °F (25.6 °C) and steady with the pump off. With the pump on it was 35 °F (19.4 °C) and falling. Clear the failure to get normal pressure control back.
 
@@ -215,9 +215,9 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The heaters stop, and nothing replaces the heat the pressurizer loses.
 
-**What you see.** Very little at first. **HTR PWR** reads 0 %. Pressure falls about 110 psi (0.76 MPa) an hour, and the low alarm comes at 46 minutes. After nearly 3 hours at full power the rods refuse to go out and subcooling falls below 20 °F (11.1 °C).
+**What you see.** Very little at first. **HTR PWR** reads 0 %. Pressure falls about 110 psi (0.76 MPa) an hour, and the low alarm comes at 46 minutes. After nearly 3 hours at full power the rods cannot be withdrawn and subcooling falls below 20 °F (11.1 °C).
 
-**What to do.** Set **SPRAY** to **OFF**, because you cannot win back any pressure it removes. Then reduce load and shut down. You have more than an hour.
+**What to do.** Set **SPRAY** to **OFF**, because nothing can restore the pressure it removes. Then reduce load and shut down. You have more than an hour.
 
 **How you know it worked.** Pressure falls no faster than before, and subcooling grows as power comes down.
 
@@ -235,9 +235,9 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.12 SG Overfeed / Overcooling
 <!-- check:failure sg_overfeed -->
 
-**What happened.** Main feed runs at 120 % and does not answer you.
+**What happened.** Main feed runs at 120 %, and the **SG FEED** card changes nothing.
 
-**What you see.** Steam generator level passes 75 % at 48 seconds and 88 % at 1 min 35 s. The plant then shuts off the feed and trips the turbine, and the reactor trips on high pressure at 1 min 51 s. Power rises to 102 % before that, because the extra water cools the coolant.
+**What you see.** Steam generator level passes 75 % at 48 seconds and 88 %, the alarm, at 1 min 35 s. At 90 % the plant shuts off the feed and trips the turbine, and the reactor trips on high pressure at 1 min 51 s. Power rises to 102 % before that, because the extra water cools the coolant.
 
 **What to do.** Changing the feed flow does nothing. Either let the high level protection stop it, or press **SCRAM**. After a **SCRAM** at 50 seconds the level still rose to 99 % and took 15 minutes to return to 72 %.
 
@@ -327,7 +327,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.20 Degraded HPI
 <!-- check:failure degraded_hpi -->
 
-**What happened.** The injection pumps deliver only part of their flow. The menu offers 50 %. It waits until injection starts.
+**What happened.** The injection pumps deliver only part of their flow. The menu offers 50 %. The failure waits until injection starts.
 
 **What you see.** Nothing without a leak. With the leak in 6.3.3, the first minutes look the same, and the recovery is slower.
 
@@ -338,7 +338,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.21 Auxiliary Feedwater Failure
 <!-- check:failure afw_failure -->
 
-**What happened.** The auxiliary feed pumps run, but no water arrives. It waits until they are needed.
+**What happened.** The auxiliary feed pumps run, but no water arrives. The failure waits until the pumps are needed.
 
 **What you see.** Combined with a loss of main feed: a trip at 8 seconds, then steam generator level falling through 30 % at 39 seconds and 17 % at 11 minutes. By 20 minutes it is empty. The coolant starts to heat up after about 35 minutes, and boils at 69 minutes.
 
@@ -352,7 +352,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.22 PORV Indicator Stuck Closed
 <!-- check:failure porv_indicator_stuck_closed -->
 
-**What happened.** The word beside the relief valve says **CLOSED** whatever the valve does.
+**What happened.** The reading beside the relief valve shows **CLOSED** whatever the valve does.
 
 **What you see.** Alone, nothing. Add PORV Stuck Open and a turbine trip, and you have the Three Mile Island accident: every alarm in 6.3.6 except Pressure Relief Valve Open.
 
@@ -376,7 +376,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The level reading freezes. Charging in **AUTO** keeps using it.
 
-**What you see.** A level that does not move at all, when a healthy one trembles. The real level falls slowly: from 62 % to 48 % in 20 minutes and to 3 % in an hour. Pressure Low comes at 58 minutes, then the heaters switch off, and the reactor trips at 1 h 31 min.
+**What you see.** A level that does not move at all, although a working gauge always moves a little. The real level falls slowly: from 62 % to 48 % in 20 minutes and to 3 % in an hour. Pressurizer Pressure Low comes at 58 minutes, then the heaters switch off, and the reactor trips at 1 h 31 min.
 
 **What to do.** Set **CHARGING** to **MANUAL**. The coolant level holds when charging plus **SEAL INJ** equals **LETDOWN**. In this plant that is about 6.7 gpm (0.42 kg/s) of charging.
 

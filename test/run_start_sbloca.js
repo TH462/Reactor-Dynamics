@@ -181,8 +181,8 @@ SEEDS.forEach(function (seed) {
   /* The RCP row quotes Ginna E-0 step 14, "SI pumps - AT LEAST TWO RUNNING": when the rule is met, two high-head pumps run (#140). */
   ck('seed ' + seed + ': when the rule is met, at least two SI pumps are delivering (flow over one pump\'s at that pressure)', r.pumps >= 1.9, r.pumps.toFixed(2), 'one_pump');
   /* The accumulator row prints the pressure they start at. */
-  var accN = +(/about (\d+) psi/.exec(INJ === 'acc_text' ? 'about 630 psi' : ROWS[R_ACC][2]) || [])[1];
-  ck('seed ' + seed + ': the accumulators start within 15 psi of the "about ' + accN + ' psi" their row prints', r.accP != null && Math.abs(r.accP - accN) < 15, (r.accP || 0).toFixed(0) + ' psig', 'acc_text');
+  var accN = +(/about (\d+) psi/.exec(INJ === 'acc_text' ? 'about 645 psi' : ROWS[R_ACC][2]) || [])[1];
+  ck('seed ' + seed + ': the accumulators start within 15 psi of the "about ' + accN + ' psi" their row prints', r.accP != null && Math.abs(r.accP + 14.7 - accN) < 15, ((r.accP || 0) + 14.7).toFixed(0) + ' psi absolute, as the board prints it', 'acc_text');
   ck('seed ' + seed + ': the core never uncovers, the fuel is undamaged, cladding never above 660 degF', r.unc === 0 && !r.dmg && r.clad < 660, r.unc.toFixed(4) + ', ' + r.clad.toFixed(0) + ' degF', 'no_cd');
   /* The AFW row: main feed carries level past STEAM GENERATOR LEVEL HIGH (75 %) before it isolates, and AFW delivers nothing all run. */
   ck('seed ' + seed + ': STEAM GENERATOR LEVEL HIGH sounds between 2:00 and 3:30, and AFW delivers nothing all run', r.sgMax > 75 && r.sgHi !== null && r.sgHi >= 120 && r.sgHi <= 210 && r.afwMax === 0,

@@ -1100,11 +1100,6 @@ If pressure falls far enough, **Subcooling** reaches 0 and the coolant boils. St
 | Time | **Subcooling** | **Pressurizer level** | Water really in the loop |
 >>>
 <<<
-The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave emergency injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
-===
-The rule: **when the margin is 0, the pressurizer level does not tell you how much water is in the loop.** Leave safety injection running until the margin is back. Chapter 7 tells the story of a crew that had no such rule.
->>>
-<<<
 The board shows what the gauges say. A gauge differs from the plant in four ways.
 ===
 The plant diagram always shows the real plant: the water, the steam and where each valve stands. The numbers, the alarms and the automatic controls go by gauges. A gauge differs from the plant in four ways.
@@ -1148,7 +1143,7 @@ The plant diagram always shows the real plant: the water, the steam and where ea
 4. Press **AUTO** on the **AUX FEED WATER** card. The steam generator is already full enough, so the card reads **HOLDING**.
 5. Press **OPEN** on the **LETDOWN** card. Letdown is the path that lets coolant out.
 6. Press **AUTO** under **SPRAY**. Press **OFF** under **HEATER**.
-7. Type 0 in **HX SPLIT** on the **RHR** card. RHR is residual heat removal, the shutdown cooling system. It reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
+7. Type 0 in **HX SPLIT** on the **RHR** card. RHR is residual heat removal, the shutdown cooling system. **HX SPLIT** reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
 ===
 1. On the Primary tab, press **ON** under **Reactor coolant pump**. Check that **Coolant flow** passes 90 %.
 2. Press **FAST**. On the Reactor tab, click **WITHDRAW** under **Shutdown rods** once. The shutdown bank goes all the way out in about 9 minutes. It is out so that a trip has rods to drop.
@@ -1156,7 +1151,7 @@ The plant diagram always shows the real plant: the water, the steam and where ea
 4. Press **AUTO** under **Auxiliary feed** on the Secondary tab. The steam generator is already full enough, so **State** reads **HOLDING**.
 5. Press **OPEN** under **Letdown** on the Inventory tab. Letdown is the path that lets coolant out.
 6. On the Primary tab, press **AUTO** under **Spray** and **OFF** under **Heaters**.
-7. On the Inventory tab, type 0 in **Cooler flow** under **Cooldown system (RHR)**. RHR is residual heat removal, the shutdown cooling system. It reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
+7. On the Inventory tab, type 0 in **Cooler flow** under **Cooldown system (RHR)**. RHR is residual heat removal, the shutdown cooling system. **Cooler flow** reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
 >>>
 <<<
 Wait for 330 °F (165.6 °C). Then press **AUTO** under **HEATER**.
@@ -1194,13 +1189,13 @@ Check that **LETDOWN** reads above 0 gpm. If it reads **ISOLATED**, press **OPEN
 Check that **Letdown** reads above 0 gpm. If it reads **ISOLATED**, press **OPEN** under **Letdown** on the Inventory tab.
 >>>
 <<<
-The wait at 1700 psi protects you from a false start of emergency injection. Above 1973 psi (13.6 MPa) the plant removes the blocks you see in **TRIP BLOCKS**. Injection then starts if steam pressure is below about 328 psi (2.26 MPa). Do not pass 1973 psi until **SG PRESS** is well above that. At the end of the heatup it is near 1020 psi (7.03 MPa).
+The wait at 1700 psi protects you from a false start of safety injection. Above 1972 psi (13.6 MPa) the plant removes the blocks you see in **TRIP BLOCKS**. Injection then starts if steam pressure is below about 328 psi (2.26 MPa). Do not pass 1972 psi until **SG PRESS** is well above that. At the end of the heatup it is near 1020 psi (7.03 MPa).
 ===
-The wait at 1700 psi protects you from a false start of safety injection. Above 1973 psi (13.6 MPa) the plant removes the blocks you see in **TRIP BLOCKS**. Injection then starts if steam pressure is below about 328 psi (2.26 MPa). Do not pass 1973 psi until steam pressure is well above 328 psi. Read it at **Pressure** under **Steam dump** on the Secondary tab. At the end of the heatup it is near 1020 psi (7.03 MPa).
+The wait at 1700 psi protects you from a false start of safety injection. Above 1972 psi (13.6 MPa) the plant removes the blocks you see in **TRIP BLOCKS**. Injection then starts if steam pressure is below about 328 psi (2.26 MPa). Do not pass 1972 psi until steam pressure is well above 328 psi. Read it at **Pressure** under **Steam dump** on the Secondary tab. At the end of the heatup it is near 1020 psi (7.03 MPa).
 >>>
 <<<
 1. Check that **DUMP SETPOINT** reads 1020 psi, then press **AUTO** on the **STEAM DUMP** card. The dump now takes away the extra heat and holds the coolant at 547 °F.
-2. Check that **AUTO** is lit on the **ECCS** card, the emergency injection pumps. If not, press it.
+2. Check that **AUTO** is lit on the **ECCS** card, the safety injection pumps. If not, press it.
 3. Type 2235 in **SET PZR PRESSURE**. The rise takes about 40 minutes.
 ===
 1. On the Secondary tab, check that **Dump setting** reads 1020 psi, then press **AUTO** under **Steam dump**. The dump now takes away the extra heat and holds the coolant at 547 °F.
@@ -1226,9 +1221,9 @@ If you have just shut down, the trip is still latched. Press **SCRAM** once to r
 If you have just shut down, the trip is still latched. Press **SCRAM** once to reset it. Press **FAST**. On the Reactor tab, click **WITHDRAW** under **Shutdown rods** once, and wait for 627. If **Main feed** on the Secondary tab reads **ISOLATED**, press **RESTORE**.
 >>>
 <<<
-Power grows more than a hundred million times in this section, and almost none of it shows on **REACTOR POWER**. You steer by two other instruments. **SOURCE RANGE** counts neutrons each second (cps). **STARTUP RATE** shows how fast the count is growing, in decades per minute (DPM). At 1 DPM it grows ten times each minute.
+Power grows more than a hundred million times in this section, and almost none of it shows on **REACTOR POWER**. You go by two other instruments. **SOURCE RANGE** counts neutrons each second (cps). **STARTUP RATE** shows how fast the count is growing, in decades per minute (DPM). At 1 DPM it grows ten times each minute.
 ===
-Power grows more than a hundred million times in this section, and almost none of it shows on **Reactor power**. You steer by two other instruments. **Source range** counts neutrons each second (cps). **Startup rate** shows how fast the count is growing, in decades per minute (DPM). At 1 DPM it grows ten times each minute.
+Power grows more than a hundred million times in this section, and almost none of it shows on **Reactor power**. You go by two other instruments. **Source range** counts neutrons each second (cps). **Startup rate** shows how fast the count is growing, in decades per minute (DPM). At 1 DPM it grows ten times each minute.
 >>>
 <<<
 Type 920 on the **BORON** card and wait for **BORON STATUS** to read **HOLD**. From the menu start the boron rises from 719 ppm, which takes 70 minutes. After a heatup it falls from 938 ppm, in about half that time.
@@ -1271,9 +1266,9 @@ The reactor trips at 1.0e5 cps unless you block that trip. When **INTER RANGE** 
 The reactor trips at 1.0e5 cps unless you block that trip. When **Intermediate range** reads 1.0e-10 A, press **TRIP BLOCKS** on the Reactor tab, then **BLOCK** on the **SR HIGH FLUX** row. **Source range** then shows a dash. From here you read **Intermediate range**.
 >>>
 <<<
-1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then hold on until **STARTUP RATE** reads +0.5.
+1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then keep holding **WITHDRAW** until **STARTUP RATE** reads +0.5.
 ===
-1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then hold on until **Startup rate** reads +0.5.
+1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then keep holding **WITHDRAW** until **Startup rate** reads +0.5.
 >>>
 <<<
 3. Wait for **INTER RANGE** to reach 1.0e-8 A. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
@@ -1297,9 +1292,9 @@ Press **SLOW** and tap **WITHDRAW** one step at a time, a minute apart, until **
 3. Press **STOP** under **Auxiliary feed**, then **AUTO**. **State** reads **STANDBY**. The pumps are off, ready to start by themselves.
 >>>
 <<<
-If you press **AUTO** on **SG FEED** at 35 %, the control pumps in cold water to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
+If you press **AUTO** on **SG FEED** at 35 %, **AUTO** feeds cold water quickly to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
 ===
-If you press **AUTO** under **Main feed** at 35 %, the control pumps in cold water to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
+If you press **AUTO** under **Main feed** at 35 %, **AUTO** feeds cold water quickly to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
 >>>
 <<<
 1. Tap **WITHDRAW** twice, wait a minute, and repeat until **REACTOR POWER** reads above 5 %. This is Mode 1.
@@ -1380,10 +1375,10 @@ A **RATE** above 5 arms the steam dump, which then holds reactor power up (secti
 A **Load rate** above 5 arms the steam dump, which then holds reactor power up (section 3.4.3).
 >>>
 <<<
-| **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | The pressurizer fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
+| **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | **PRESSURIZER LEVEL** fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
 | The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 ===
-| **Load** typed straight from 10 to 100 at **Load rate** 5, **Boron target** at 855, rods tapped once a minute | The pressurizer fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
+| **Load** typed straight from 10 to 100 at **Load rate** 5, **Boron target** at 855, rods tapped once a minute | **Pressurizer level** fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
 | The same, but **OPEN** pressed on **Letdown** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 >>>
 <<<
@@ -1411,12 +1406,12 @@ Type 938 on the **BORON** card. Do not start to cool until **BORON CHEM** reads 
 On the Reactor tab, type 938 in **Boron target**. Do not start to cool until **Boron** reads 880 ppm. It rises about 3 ppm a minute. From 719 ppm the wait was 58 minutes.
 >>>
 <<<
-1. Type 1900 in **SET PZR PRESSURE**. The relief valve opens for a few seconds, because the new setting is far below the present pressure.
-2. When pressure is below 1960 psi (13.514 MPa), open **TRIP BLOCKS**. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, emergency injection starts later in the cooldown.
+1. Type 1900 in **SET PZR PRESSURE**. The relief valve opens for about 25 seconds, because the new setting is far below the present pressure.
+2. When pressure is below 1972 psi (13.6 MPa), open **TRIP BLOCKS**. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, safety injection starts later in the cooldown.
 3. Press **STOP** on the **ECCS** card.
 ===
-1. On the Primary tab, type 1900 in **Pressure setting**. The relief valve opens for a few seconds, because the new setting is far below the present pressure.
-2. When pressure is below 1960 psi (13.514 MPa), open **TRIP BLOCKS** on the Reactor tab. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, safety injection starts later in the cooldown.
+1. On the Primary tab, type 1900 in **Pressure setting**. The relief valve opens for about 25 seconds, because the new setting is far below the present pressure.
+2. When pressure is below 1972 psi (13.6 MPa), open **TRIP BLOCKS** on the Reactor tab. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, safety injection starts later in the cooldown.
 3. Press **STOP** under **Safety injection** on the Inventory tab.
 >>>
 <<<
@@ -1433,12 +1428,12 @@ On the Secondary tab, type 120 in **Dump setting**. The dump lowers the steam pr
 1. Type 1700 in **SET PZR PRESSURE**, its lowest value. The relief valve opens briefly again.
 2. Press **OFF** under **HEATER**.
 3. Type 50 in the box under **SPRAY** and press **MANUAL**. More would leave you less time for the valve.
-4. When pressure is below 1600 psi (11.032 MPa), press **CLOSE** beside the accumulator. Check that it reads **ISOLATED**. Above 1615 psi (11.135 MPa) the plant refuses.
+4. When pressure is below 1615 psi (11.135 MPa), press **CLOSE** beside the accumulator. Check that it reads **ISOLATED**. Above that the plant refuses.
 ===
 1. On the Primary tab, type 1700 in **Pressure setting**, its lowest value. The relief valve opens briefly again.
 2. Press **OFF** under **Heaters**.
 3. Type 50 in **Spray by hand**, press Enter, then press **MANUAL** under **Spray**. More would leave you less time for the valve.
-4. When pressure is below 1600 psi (11.032 MPa), press **CLOSE** under **Accumulator** on the Inventory tab. Check that it reads **ISOLATED**. Above 1615 psi (11.135 MPa) the plant refuses.
+4. When pressure is below 1615 psi (11.135 MPa), press **CLOSE** under **Accumulator** on the Inventory tab. Check that it reads **ISOLATED**. Above that the plant refuses.
 >>>
 <<<
 If **PRESSURIZER LEVEL** passes 80 %, lower the spray.
@@ -1456,6 +1451,8 @@ Shutdown cooling, **Cooldown system (RHR)** on the Inventory tab, now takes the 
 1. On the Inventory tab, set **Cooler flow** to 7 % first. It may read 100 %, which cools the plant several times faster than the limit (section 2.7.3).
 >>>
 <<<
+
+Once **ALIGN** is lit:
 
 3. Press **OFF** beside the reactor coolant pump.
 4. Press **STOP** on the **AUX FEED WATER** card. RHR removes the heat now.
@@ -1508,20 +1505,13 @@ The **Cooler flow** you need depends on how much heat the fuel still makes. A pl
 >>>
 <<<
 6. Check that the coolant is staying in. If **SUBCOOLING MARGIN** is falling toward zero, find the leak.
-7. Leave emergency injection running if it started by itself. Section 6.3 says when it matters most.
 ===
 6. Check that the coolant is staying in. If **Subcooling** is falling toward zero, find the leak.
-7. Leave safety injection running if it started by itself. Section 6.3 says when it matters most.
 >>>
 <<<
 | Reactor Trip | the rods are released | critical | The reactor shut down. The tile adds the cause | Check that power is falling, then read the cause |
 ===
 | Reactor Trip | the rods are released | critical | The reactor shut down. The alarm adds the cause | Check that power is falling, then read the cause |
->>>
-<<<
-| Pressurizer Pressure Very Low | **1800 psi (12.41 MPa)** | critical | The trip at 1775 psi (12.24 MPa) and emergency injection at 1715 psi (11.824 MPa) are next | **SCRAM**. Find where the coolant is going |
-===
-| Pressurizer Pressure Very Low | **1800 psi (12.41 MPa)** | critical | The trip at 1775 psi (12.24 MPa) and safety injection at 1715 psi (11.824 MPa) are next | **SCRAM**. Find where the coolant is going |
 >>>
 <<<
 | Cold Overpressure Relief Lifted (LTOP) | **PORV** opens at 425 psi (2.93 MPa) below 322 °F (161.1 °C) | warning | The cold plant was protected from too much pressure | Lower the pressure. Stop the heaters or the charging |
@@ -1532,11 +1522,6 @@ The **Cooler flow** you need depends on how much heat the fuel still makes. A pl
 | Pressurizer Level High | **75 %** | caution | More water than normal, or boiling elsewhere pushes water in | Check **SUBCOOLING MARGIN** before you remove water. The reactor trips at 87 % |
 ===
 | Pressurizer Level High | **75 %** | caution | More water than normal, or boiling elsewhere pushes water in | Check **Subcooling** before you remove water. The reactor trips at 87 % |
->>>
-<<<
-| Pressurizer Level Very Low | **12 %** | critical | The pressurizer is almost empty | Check that emergency injection is running |
-===
-| Pressurizer Level Very Low | **12 %** | critical | The pressurizer is almost empty | Check that safety injection is running |
 >>>
 <<<
 | Pressurizer Heaters Shed (Safety Injection) | injection starts, or outside power is lost | caution | The heaters were switched off to save power | When the leak is stopped, press **HEATER AUTO** |
@@ -1575,10 +1560,10 @@ You start a failure yourself, on the **Inject Failure** tab of the side panel. O
 
 >>>
 <<<
-1. Check **SCRAM** and that **ECCS** is running. Nothing on the board can close this hole.
+1. Check that the reactor has tripped and that **ECCS** is running. Nothing on the board can close this hole.
 2. Do not press **ECCS STOP**. With injection stopped at 2 minutes, the core began to uncover at 15 minutes, and the coolant was still boiling after 4 hours.
 ===
-1. Check **SCRAM** and that **Safety injection** is running. Nothing on the board can close this hole.
+1. Check that the reactor has tripped and that **Safety injection** is running. Nothing on the board can close this hole.
 2. Do not press **STOP** under **Safety injection**. With injection stopped at 2 minutes, the core began to uncover at 15 minutes, and the coolant was still boiling after 4 hours.
 >>>
 <<<
@@ -1587,9 +1572,9 @@ You start a failure yourself, on the **Inject Failure** tab of the side panel. O
 3. Cool the plant with the **Steam dump**: set it to **MAN** at 10 %, and less when the cooldown alarm comes. Colder steam means lower steam pressure, and the coolant pressure follows it down, so the leak shrinks.
 >>>
 <<<
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the misleading part starts. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
 ===
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. **Relief pipe** climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the misleading part starts. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. **Relief pipe** climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
 >>>
 <<<
 **What to do.** Shut the block valve on the same line. Leave injection running, whatever the level says, until subcooling is back.
@@ -1629,9 +1614,9 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 **What you see.** **Spray** at 100 % whatever you press. Pressurizer Pressure Low at 37 seconds, and a trip at 3 min 15 s. Injection follows a minute later.
 >>>
 <<<
-**What to do.** Press **SCRAM** when you are sure. The heaters cannot keep up. Then press **OFF** beside the coolant pump: the spray stops within about 2 minutes. Leave injection running, and check that the steam dump is carrying the heat.
+**What to do.** Press **SCRAM** once you are sure the spray is stuck open. The heaters cannot keep up. Then press **OFF** beside the coolant pump: the spray stops within about 2 minutes. Leave injection running, and check that the steam dump is carrying the heat.
 ===
-**What to do.** Press **SCRAM** when you are sure. The heaters cannot keep up. Then press **OFF** beside **Coolant pump** on the Emergency tab: the spray stops within about 2 minutes. Leave injection running, and check that the steam dump is carrying the heat.
+**What to do.** Press **SCRAM** once you are sure the spray is stuck open. The heaters cannot keep up. Then press **OFF** beside **Coolant pump** on the Emergency tab: the spray stops within about 2 minutes. Leave injection running, and check that the steam dump is carrying the heat.
 >>>
 <<<
 **How you know it worked.** The coolant does not boil. Ten minutes after the start, subcooling was 46 °F (25.6 °C) and steady with the pump off. With the pump on it was 35 °F (19.4 °C) and falling. Clear the failure to get normal pressure control back.
@@ -1639,19 +1624,24 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 **How you know it worked.** The coolant does not boil. Ten minutes after the start, subcooling was 46 °F (25.6 °C) and steady with the pump off. With the pump on it was 35 °F (19.4 °C) and falling. Pressure held near 1650 psi (11.38 MPa) with the pump off, and was down to 1253 psi (8.64 MPa) after 20 minutes with it on. Without the pump the coolant circulates slowly by itself, so keep the steam generator fed. Clear the failure to get normal pressure control back.
 >>>
 <<<
-**What you see.** Very little at first. **HTR PWR** reads 0 %. Pressure falls about 110 psi (0.76 MPa) an hour, and the low alarm comes at 46 minutes. After nearly 3 hours at full power the rods refuse to go out and subcooling falls below 20 °F (11.1 °C).
+**What you see.** Very little at first. **HTR PWR** reads 0 %. Pressure falls about 110 psi (0.76 MPa) an hour, and the low alarm comes at 46 minutes. After nearly 3 hours at full power the rods cannot be withdrawn and subcooling falls below 20 °F (11.1 °C).
 ===
-**What you see.** Very little at first. **Heaters** reads 0 %. Pressure falls about 110 psi (0.76 MPa) an hour, and the low alarm comes at 46 minutes. After nearly 3 hours at full power the rods refuse to go out and subcooling falls below 20 °F (11.1 °C).
+**What you see.** Very little at first. **Heaters** reads 0 %. Pressure falls about 110 psi (0.76 MPa) an hour, and the low alarm comes at 46 minutes. After nearly 3 hours at full power the rods cannot be withdrawn and subcooling falls below 20 °F (11.1 °C).
 >>>
 <<<
-**What to do.** Set **SPRAY** to **OFF**, because you cannot win back any pressure it removes. Then reduce load and shut down. You have more than an hour.
+**What to do.** Set **SPRAY** to **OFF**, because nothing can restore the pressure it removes. Then reduce load and shut down. You have more than an hour.
 ===
-**What to do.** Set **Spray** to **OFF**, because you cannot win back any pressure it removes. Then reduce load and shut down. You have more than an hour.
+**What to do.** Set **Spray** to **OFF**, because nothing can restore the pressure it removes. Then reduce load and shut down. You have more than an hour.
 >>>
 <<<
 **What to do.** Check that **AUX FEED WATER** is in **AUTO** and delivering. Check that the relief valve closed.
 ===
 **What to do.** Check that **Auxiliary feed** is in **AUTO** and delivering. Check that the relief valve closed.
+>>>
+<<<
+**What happened.** Main feed runs at 120 %, and the **SG FEED** card changes nothing.
+===
+**What happened.** Main feed runs at 120 %, and the buttons under **Main feed** change nothing.
 >>>
 <<<
 **What you see.** The same trip as above, at 7 seconds. But the **STEAM DUMP** stays shut, and steam pressure settles near 1075 psi (7.41 MPa) instead of 1040 psi (7.17 MPa).
@@ -1691,7 +1681,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 2. If you cannot, open the **Relief valve** and press **START** under **Safety injection**. Injected water goes in, and carries the heat out through the relief valve. Do it before the steam generator has been dry long.
 >>>
 <<<
-**What happened.** The word beside the relief valve says **CLOSED** whatever the valve does.
+**What happened.** The reading beside the relief valve shows **CLOSED** whatever the valve does.
 ===
 **What happened.** **Relief valve** reads **CLOSED** whatever the valve does. The plant diagram shows the real valve.
 >>>
@@ -1735,7 +1725,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 
 ## ch7_three_mile_island.md
 <<<
-At 2 minutes the pressure was low enough to start emergency injection, the pumps the board calls **ECCS**. This was the right response, and it was automatic.
+At 2 minutes the pressure was low enough to start safety injection, the pumps the board calls **ECCS**. This was the right response, and it was automatic.
 ===
 At 2 minutes the pressure was low enough to start **Safety injection**, the pumps that put water back. This was the right response, and it was automatic.
 >>>
@@ -1750,12 +1740,12 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 **Press STOP under Safety injection, 8 min.** This is the mistake. Before you press it, read three numbers together: **Pressurizer level** is 43 % and rising, **Primary pressure** is 1166 psi (8.04 MPa) and falling, **Subcooling** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 >>>
 <<<
-**Press OFF on the RCP FLOW card, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
+**Press OFF beside the reactor coolant pump, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
 ===
-**Press OFF beside Coolant pump, 1 h 13 min.** This stops the coolant pump. **Subcooling** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
+**Press OFF beside Coolant pump, 1 h 13 min.** This stops the coolant pump. **Subcooling** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
 >>>
 <<<
-**Close the block valve, 2 h 18 min.** The word beside the valve says **CLOSED**. The temperature beside it says 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
+**Close the block valve, 2 h 18 min.** The reading beside the relief valve (PORV) shows **CLOSED**. The temperature beside it reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 ===
 **Close the block valve, 2 h 18 min.** **Relief valve** reads **CLOSED**. **Relief pipe**, on the diagram while the Emergency tab is open, reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
 >>>
@@ -1770,11 +1760,6 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 **Press STOP, then START again, about 3 h 50 min.** The level reads 100 % and the pressure is climbing, so the crew thought the plant was full. Stop the water and **Subcooling** is back at 0 in 3 minutes. The coolant was still boiling.
 >>>
 <<<
-**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called CTMT H2 HI in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
-===
-**Close it, about 10 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
->>>
-<<<
 **Press AUTO under HEATER, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 ===
 **Press AUTO under Heaters, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
@@ -1785,7 +1770,7 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 **Press STOP under Safety injection, about 11 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 >>>
 <<<
-**Press ON on the RCP FLOW card.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
+**Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
 ===
 **Press ON beside Coolant pump.** The water is no longer boiling, so the pump does not shake. If **Letdown** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
 >>>
@@ -1814,9 +1799,9 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 | **P-12** | Average temperature at **543 °F (283.9 °C)** | Below it, the steam dump is held shut. It is released 2 °F (1.1 °C) higher, by **MAN**, or by a lower **Dump setting** for a cooldown |
 >>>
 <<<
-SI is short for safety injection, the signal that starts emergency injection. HPI is the high-pressure pump it starts, AFW is auxiliary feedwater and MFW is main feedwater.
+SI is short for safety injection, the pumps that force water into the plant after a break, and the signal that starts them. HPI is its high-pressure pump, AFW is auxiliary feedwater and MFW is main feedwater.
 ===
-SI is short for safety injection, and for the signal that starts it. HPI is the high-pressure pump it starts, AFW is auxiliary feedwater and MFW is main feedwater.
+SI is short for safety injection, and for the signal that starts it. HPI is its high-pressure pump, AFW is auxiliary feedwater and MFW is main feedwater.
 >>>
 <<<
 | Open PORV | **100 psi (0.69 MPa)** above **SET PZR PRESSURE** | Normally 2335 psi (16.10 MPa). It shuts 15 psi (0.103 MPa) lower |
@@ -1900,7 +1885,7 @@ An SI signal or a loss of outside power switches the heaters off. Press **AUTO**
 | **Seal water** | Water the charging pump sends to the coolant pump's shaft seals |
 >>>
 <<<
-| **SI** | Safety injection. The signal that starts emergency injection |
+| **SI** | Safety injection. The pumps that force water into the plant after a break, and the signal that starts them |
 ===
 | **SI** | Safety injection, the pumps that put water back in an emergency, and the signal that starts them |
 >>>

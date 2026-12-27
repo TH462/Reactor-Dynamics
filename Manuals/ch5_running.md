@@ -42,7 +42,7 @@ The mode also changes the board. Button colors depend on it (section 2.1.4). On 
 
 Start from **Cold Shutdown (Mode 5)**. The coolant is at 122 °F (50 °C) and 363 psi (2.50 MPa). The goal is Hot Standby: 547 °F (286.1 °C) and 2235 psi (15.41 MPa), with the reactor still shut down.
 
-The coolant pump does the heating. Its work ends up in the water as friction heat, about 60 °F (33.3 °C) an hour. The fuel adds a little: it still gives off decay heat from its last run, 90 days ago. The chain reaction plays no part.
+The coolant pump does the heating. Its work ends up in the water as friction heat, about 55 to 70 °F (30.6 to 38.9 °C) an hour. The fuel adds a little: it still gives off decay heat from its last run, 90 days ago. The chain reaction plays no part.
 
 | Time | Coolant | Pressure | What happens |
 |---|---|---|---|
@@ -50,9 +50,9 @@ The coolant pump does the heating. Its work ends up in the water as friction hea
 | 1 h 5 min | 200 °F (93.3 °C) | 315 psi (2.17 MPa) | Mode 4 begins |
 | 3 h 5 min | 330 °F (165.6 °C) | 261 psi (1.80 MPa) | Heaters on |
 | 3 h 20 min | 350 °F (176.7 °C) | 384 psi (2.65 MPa) | Mode 3 begins |
-| 3 h 50 min | 380 °F (193.3 °C) | 600 psi (4.14 MPa) | Shutdown cooling shuts itself |
+| 3 h 50 min | 380 °F (193.3 °C) | 600 psi (4.14 MPa) | Shutdown cooling closes by itself |
 | 4 h | 391 °F (199.4 °C) | 665 psi (4.585 MPa) | Open the accumulator valve |
-| 5 h 50 min | 500 °F (260 °C) | 1700 psi (11.72 MPa) | Pressure waits here |
+| 5 h 50 min | 500 °F (260 °C) | 1700 psi (11.72 MPa) | Pressure stays here |
 | 6 h 35 min | 542 °F (283.3 °C) | 1730 psi (11.93 MPa) | Steam dump to **AUTO** |
 | 7 h 20 min | 547 °F (286.1 °C) | 2200 psi (15.17 MPa) | Hot Standby |
 
@@ -66,7 +66,7 @@ Do all of this in the first ten minutes, before the plant warms.
 4. Press **AUTO** on the **AUX FEED WATER** card. The steam generator is already full enough, so the card reads **HOLDING**.
 5. Press **OPEN** on the **LETDOWN** card. Letdown is the path that lets coolant out.
 6. Press **AUTO** under **SPRAY**. Press **OFF** under **HEATER**.
-7. Type 0 in **HX SPLIT** on the **RHR** card. RHR is residual heat removal, the shutdown cooling system. It reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
+7. Type 0 in **HX SPLIT** on the **RHR** card. RHR is residual heat removal, the shutdown cooling system. **HX SPLIT** reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
 
 Letdown matters because the charging pump always adds water. On the cold plant that water leaves through the shutdown cooling system. That path closes by itself at 600 psi (4.14 MPa). After that, letdown is the only way out.
 
@@ -94,14 +94,14 @@ Pressure stops at your setting while the pump goes on heating. **PRESSURIZER LEV
 
 Check that **LETDOWN** reads above 0 gpm. If it reads **ISOLATED**, press **OPEN**.
 
-The wait at 1700 psi protects you from a false start of emergency injection. Above 1973 psi (13.6 MPa) the plant removes the blocks you see in **TRIP BLOCKS**. Injection then starts if steam pressure is below about 328 psi (2.26 MPa). Do not pass 1973 psi until **SG PRESS** is well above that. At the end of the heatup it is near 1020 psi (7.03 MPa).
+The wait at 1700 psi protects you from a false start of safety injection. Above 1972 psi (13.6 MPa) the plant removes the blocks you see in **TRIP BLOCKS**. Injection then starts if steam pressure is below about 328 psi (2.26 MPa). Do not pass 1972 psi until **SG PRESS** is well above that. At the end of the heatup it is near 1020 psi (7.03 MPa).
 
 ### 5.2.5 Reach Hot Standby
 
 At 542 °F (283.3 °C):
 
 1. Check that **DUMP SETPOINT** reads 1020 psi, then press **AUTO** on the **STEAM DUMP** card. The dump now takes away the extra heat and holds the coolant at 547 °F.
-2. Check that **AUTO** is lit on the **ECCS** card, the emergency injection pumps. If not, press it.
+2. Check that **AUTO** is lit on the **ECCS** card, the safety injection pumps. If not, press it.
 3. Type 2235 in **SET PZR PRESSURE**. The rise takes about 40 minutes.
 
 **You are done when**
@@ -114,7 +114,7 @@ At 542 °F (283.3 °C):
 
 ### 5.2.6 Limits, alarms and mistakes
 
-The limit for heating is 100 °F (55.6 °C) an hour. The pump alone cannot reach it. The fastest hour was 62 °F (34.4 °C).
+The limit for heating is 100 °F (55.6 °C) an hour. The pump alone cannot reach it. The fastest hour was 69 °F (38.3 °C).
 
 **Alarms to expect.** Four are lit from 350 °F on, when the plant counts as hot but is not yet at normal temperature and pressure: **Low Coolant Temperature**, **Pressurizer Pressure Low**, **Pressurizer Pressure Very Low**, and **Turbine Trip / Low Steam Demand**. **Pressurizer Level Above Program** follows near 400 °F (204.4 °C). All but the turbine alarm go out as the plant reaches its normal state.
 
@@ -131,7 +131,7 @@ Start from **Hot Standby (Mode 3)**. The goal is a reactor at about 9 % power an
 
 If you have just shut down, the trip is still latched. Press **SCRAM** once to reset it. Press **FAST**, then click **WITHDRAW** under **SHUTDOWN** once, and wait for 627. If **SG FEED** reads **ISOLATED**, press **RESTORE**.
 
-Power grows more than a hundred million times in this section, and almost none of it shows on **REACTOR POWER**. You steer by two other instruments. **SOURCE RANGE** counts neutrons each second (cps). **STARTUP RATE** shows how fast the count is growing, in decades per minute (DPM). At 1 DPM it grows ten times each minute.
+Power grows more than a hundred million times in this section, and almost none of it shows on **REACTOR POWER**. You go by two other instruments. **SOURCE RANGE** counts neutrons each second (cps). **STARTUP RATE** shows how fast the count is growing, in decades per minute (DPM). At 1 DPM it grows ten times each minute.
 
 ### 5.3.1 Set the boron first
 
@@ -145,7 +145,7 @@ Before you go on, check that **AUTO** is lit on the **AUX FEED WATER**, **STEAM 
 
 ### 5.3.2 Approach critical in stages
 
-A shut-down reactor makes the count settle at a level. The closer it is to critical, the higher that level and the longer it takes to settle. So withdraw, wait, plot, and only then withdraw again.
+In a shut-down reactor the count settles at a steady value. The closer the reactor is to critical, the higher that value and the longer it takes to settle. So withdraw, wait, plot, and only then withdraw again.
 
 **1/M PLOT** draws the prediction (section 2.3.4). Add the first point before any rod moves.
 
@@ -166,8 +166,8 @@ Do this before you move the rods again. When it was skipped, the reactor tripped
 
 ### 5.3.4 Go critical
 
-1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then hold on until **STARTUP RATE** reads +0.5.
-2. Wait one minute. It should read +0.3 to +1.0 with the rods still. That steady rise tells you the reactor is past critical. Tap **WITHDRAW** or **INSERT** once if it is outside.
+1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then keep holding **WITHDRAW** until **STARTUP RATE** reads +0.5.
+2. Wait one minute. It should read +0.3 to +1.0 with the rods still. That steady rise tells you the reactor is past critical. If it is outside that range, tap **WITHDRAW** or **INSERT** once.
 3. Wait for **INTER RANGE** to reach 1.0e-8 A. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
 4. Write down **CONTROL ROD POSITION**. This is the critical position. It was 492.
 
@@ -185,7 +185,7 @@ Stop at 1 % and change over the feedwater. Auxiliary feedwater is too small for 
 2. Press **AUTO** on the **SG FEED** card.
 3. Press **STOP** on the **AUX FEED WATER** card, then **AUTO**. The card reads **STANDBY**. The pumps are off, ready to start by themselves.
 
-If you press **AUTO** on **SG FEED** at 35 %, the control pumps in cold water to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
+If you press **AUTO** on **SG FEED** at 35 %, **AUTO** feeds cold water quickly to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
 
 ### 5.3.6 Onto the grid
 
@@ -241,7 +241,7 @@ Make the last rod withdrawals before 98 MWe. Above 103 % power the rods will not
 
 After a climb, xenon builds up and cools the plant. With nothing done, the coolant fell from 580 to 570 °F (304.4 to 298.9 °C) in the first hour. The turbine valve was fully open after 40 minutes. After 4 hours the plant made only 77 MWe.
 
-Dilute the boron by 10 ppm first, and later by 20 ppm at a time. After 20 ppm at once with the rods left alone, the core came close to its overtemperature trip.
+Dilute the boron by 10 ppm first, and later by 20 ppm at a time. When the first dilution was 20 ppm and the rods were left alone, the core reached its overtemperature limit within 45 minutes, and in one of two runs the reactor tripped.
 
 Press **SLOW** and keep **AVG COOLANT TEMPERATURE** between 575 and 588 °F (301.7 and 308.9 °C). Below 575 °F, hold **WITHDRAW** until it reads 577 °F (302.8 °C). Above 588 °F, hold **INSERT** until it reads 586 °F (307.8 °C). Then let go. Over 3 hours this took 3 or 4 holds. The build-up slows over the next day.
 
@@ -266,7 +266,7 @@ A **RATE** above 5 arms the steam dump, which then holds reactor power up (secti
 
 | Mistake | What happened |
 |---|---|
-| **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | The pressurizer fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
+| **LOAD** typed straight from 10 to 100 at **RATE** 5, **BORON** at 855, rods tapped once a minute | **PRESSURIZER LEVEL** fell below 17 % after 4 minutes and letdown shut. The rods were fully out at 17 minutes. The water then warmed and swelled with no way out, and the reactor tripped at 87 % level after 45 minutes |
 | The same, but **OPEN** pressed on **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 | The first one again, with the boron left at 917 ppm | The rods were fully out at 17 minutes and output stopped at 75 MWe |
 | **LOAD** typed straight from 100 to 15, rods left alone | The coolant reached 597 °F (313.9 °C). The reactor stayed near 57 % and sent the steam to the dumps. It tripped on low steam generator level at 23 minutes |
@@ -297,8 +297,8 @@ This was tried without the boron, at 719 ppm, with the shutdown bank out and the
 
 Falling pressure looks like a leak to the plant. You are about to lower it on purpose.
 
-1. Type 1900 in **SET PZR PRESSURE**. The relief valve opens for a few seconds, because the new setting is far below the present pressure.
-2. When pressure is below 1960 psi (13.514 MPa), open **TRIP BLOCKS**. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, emergency injection starts later in the cooldown.
+1. Type 1900 in **SET PZR PRESSURE**. The relief valve opens for about 25 seconds, because the new setting is far below the present pressure.
+2. When pressure is below 1972 psi (13.6 MPa), open **TRIP BLOCKS**. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, safety injection starts later in the cooldown.
 3. Press **STOP** on the **ECCS** card.
 
 From here on a real leak will not start injection on low pressure. You are the protection. Watch **SUBCOOLING MARGIN** and **PRESSURIZER LEVEL**.
@@ -318,7 +318,7 @@ Shutdown cooling has thin pipes. You cannot connect it above 440 psi (3.03 MPa).
 1. Type 1700 in **SET PZR PRESSURE**, its lowest value. The relief valve opens briefly again.
 2. Press **OFF** under **HEATER**.
 3. Type 50 in the box under **SPRAY** and press **MANUAL**. More would leave you less time for the valve.
-4. When pressure is below 1600 psi (11.032 MPa), press **CLOSE** beside the accumulator. Check that it reads **ISOLATED**. Above 1615 psi (11.135 MPa) the plant refuses.
+4. When pressure is below 1615 psi (11.135 MPa), press **CLOSE** beside the accumulator. Check that it reads **ISOLATED**. Above that the plant refuses.
 5. Keep the spray on until pressure is below 413 psi (2.85 MPa). If you stop early, the hot metal of the pressurizer raises it again.
 
 **You have about 8 minutes for the valve.** Pressure falls from 1615 to 665 psi (11.135 to 4.585 MPa) in that time. Below 665 psi the tank pushes its water into the loop, and nothing stops it.
@@ -333,6 +333,8 @@ Shutdown cooling, the **RHR** card, now takes the heat.
 
 1. Set **HX SPLIT** to 7 % first. It may read 100 %, which cools the plant several times faster than the limit (section 2.7.3).
 2. Press **ALIGN**.
+
+Once **ALIGN** is lit:
 
 3. Press **OFF** beside the reactor coolant pump.
 4. Press **STOP** on the **AUX FEED WATER** card. RHR removes the heat now.
@@ -362,7 +364,7 @@ From 341 °F to 199 °F (171.7 to 92.8 °C) took 2 hours. Below 200 °F (93.3 °
 
 | Mistake | What happened |
 |---|---|
-| Pressure lowered with 50 % spray and no blocks set, plant at 547 °F | The reactor protection tripped after 1½ minutes and injection started a minute later. After 35 minutes the pressurizer was full of water |
+| Pressure lowered with 50 % spray and no blocks set, plant at 547 °F | The reactor tripped after 1½ minutes and injection started a minute later. After 35 minutes the pressurizer was full of water |
 | Cooling started before the boron | The reactor started by itself (section 5.5.2) |
 | Accumulator valve left open | The tank emptied into the loop (section 5.5.5) |
 | **HX SPLIT** set to 100 % | The coolant cooled at several times the limit (section 2.7.3) |

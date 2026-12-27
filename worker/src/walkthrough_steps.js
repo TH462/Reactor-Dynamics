@@ -87,7 +87,7 @@ export const WALKTHROUGH_STEPS = {
   "Keep the spray on until pressure is under the RHR limit.",
   "Connect RHR to the reactor water so it can cool the plant.",
   "Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.",
-  "Cool to Mode 5 with RHR, under 100 °F/hr.",
+  "Cool to Mode 5, Cold Shutdown, with RHR, under 100 °F/hr.",
   "Check the spray is shut now that the plant is cold.",
   "Confirm the plant is in Mode 5, Cold Shutdown.",
   "Get the plant ready for the next heatup."

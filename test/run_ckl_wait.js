@@ -9,7 +9,7 @@ var arg = function (k) { return (A.filter(function (a) { return a.indexOf('--' +
 /* a wait that ends in a trip, known and accepted: the player has just set the plant moving on purpose, the card says to go on, and Rewind is offered. One that holds again must leave the list */
 var ACCEPTED = {
   pwr_startup: { 10: 'the reactor is critical and nobody stops the rise; step 11 does. The card says to go on within 5 plant-minutes', 12: 'power rises until the feedwater of step 13 comes. The card says to go on within 5 plant-minutes' },
-  pwr_sg_level: { 2: 'the feed is 50 gpm short on purpose, and the level falls until step 3 feeds more. The card says to go on at once', 4: 'the load is raised with the feed left alone on purpose, and the level falls until step 5. The card says to go on at once' } };
+  pwr_sg_level: { 2: 'the feed is 50 gpm short on purpose, and the level falls until step 3 feeds more. The card says to press Continue at once', 4: 'the load is raised with the feed left alone on purpose, and the level falls until step 5. The card says to press Continue at once' } };
 var FROM = { pwr_startup: ['hot_zero_power', 200], pwr_raise_power: ['low_power', 120], pwr_hold_power: ['full_power_fresh', 420], pwr_lower_power: ['hot_full_power', 120], pwr_shutdown: ['full_power_fresh', 60],
   pwr_heatup: ['cold_shutdown', 700], pwr_cooldown: ['hot_zero_power', 700], pwr_pressure_control: ['hot_full_power', 60], pwr_sg_level: ['50_percent', 60] };
 function tripped(s) { var x = s.instruments.rps_scrammed; return !!((x && typeof x === 'object' ? x.value : x) || (s.true_state || {}).scrammed || (s.rps_state || {}).scrammed); }

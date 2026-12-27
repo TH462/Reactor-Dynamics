@@ -23,7 +23,7 @@ var C = exports.CONTROLS = [[/WITHDRAW under Shutdown/, 'Shutdown Bank — Withd
   [/AUTO (?:is (?:not )?lit )?under Safety injection/, 'ECCS — Auto'], [/STOP under Safety injection/, 'ECCS — Stop'], [/SCRAM twice|SCRAMMED\. Press|PRESS TO RESET/, 'SCRAM']];
 function named(t) { return C.filter(function (c) { return c[0].test(t); }).map(function (c) { return c[1]; }); }
 /* a line that waits, and one whose condition is that its own check is still open ("Check AUTO is lit. If not, press it"): that ring may stand at once */
-var WAITS = /^(If|When|Wait|Check|Leave|Keep|Raise ΔREF|Watch|Follow|Then|A plant|Compare|Read|Do not)/, OPEN = /^Check .*If (not|AUTO or MAN)|^If .*(do(?:es)? not read|is not lit|is not 0|PRESS TO RESET)|315 to 330 psi/;
+var WAITS = /^(If|When|Wait|Check|Leave|Keep|Raise ΔREF|Watch|Follow|Then|After|A plant|Compare|Read|Do not)/, OPEN = /^Check .*If (not|AUTO or MAN)|^If .*(do(?:es)? not read|is not lit|is not 0|PRESS TO RESET)/;
 /* L: [{ p, i, k, s }], the pool of run_ckl_short. Returns [walkthrough-step row, line, ring, what is wrong] for each state; all: the right ones too */
 exports.sweep = function (RD, L, src, all) {
   var S = RD.CklShort, on = true, ring = exports.rings(RD, function () { return on; }, src), out = [];
