@@ -16,14 +16,14 @@ var OLDRE = new RegExp('(?<![A-Za-z-])(' + OLD.join('|') + ')(?![A-Za-z])'), CAR
 var KEEP = /NO AUTOMATIC ROD CONTROL ON THIS PLANT|PR HIGH \(LOW SETPT\)|NO CHARGING|LOSS OF [A-Z ]+|TRIP BLOCKS|REACTOR TRIP|PRESSURIZER PRESSURE LOW|CONTAINMENT PRESSURE HIGH/g;
 /* the string literals of a script, comments, control-label lists and mechanism fields left out */
 function lits(src) { return (src.replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$|hl: \[[^\]]*\]|\b(?:r|id|p|ch|action|sel|channel_id|group_id): '[^']*'/gm, ' ').match(/'(?:[^'\\\n]|\\.)*'/g) || []).map(function (q) { return q.slice(1, -1); }).filter(function (q) { return / |^[A-Z]{4,}$/.test(q) && !/^[A-Z_0-9]+$/.test(q); }); }
-function read() { var T = {}; var M = require('../tools/manual_new_board.js'), man = M.all(M.DIR, fs.readFileSync(M.FILE, 'utf8')); if (man.lost.length) throw new Error('run_manual_new_board.js first: ' + man.lost[0]);
-  Object.keys(man.files).forEach(function (f) { if (/^ch\d/.test(f)) T[f] = man.files[f].split('\n'); });   // the new board's manual (1.13); Manuals/ names the board that ships
+/* what stands in a source for the board of 1.12 alone: `old: {...}` of the tour, a line of class ob-only, the scanner's table OLD. run_board_names_old.js holds those */
+function neu(src) { return src.replace(/\bold: \{(?:'(?:[^'\\]|\\.)*'|[^'}])*\}/g, '').replace(/^.*\bob-only\b.*$/gm, '').replace(/^  var OLD = \{[\s\S]*?^  \};/m, ''); }
+function read() { var T = {}, M = require('../tools/manual_new_board.js'), MA = M.all(M.DIR, fs.readFileSync(M.FILE, 'utf8')), MF = MA.files; if (MA.lost.length) throw new Error('run_manual_new_board.js first: ' + MA.lost[0]); Object.keys(MF).forEach(function (f) { if (/^ch\d/.test(f)) T[f] = MF[f].split('\n'); });   // the new board's manual (1.13): Manuals/ is the shipped board's
   fs.readdirSync(path.join(R, 'scenarios')).forEach(function (f) { if (/^start_.*\.js$|^lesson_shut_down\.js$|^pwr_instructor_rules/.test(f)) T[f] = lits(rd('scenarios/' + f)); });
   var app = rd('ui/app.js'), cut = function (a, b) { var i = app.indexOf(a); if (i < 0) throw new Error('app.js has no ' + a); return app.slice(i, app.indexOf(b, i)); };
-  T.tour = lits(cut('var TOUR_STEPS = [', 'function tourSteps').replace(/^\s+old: \{[\s\S]*?\n(?=\s+title:)/gm, ''));   // `old`: the stop as the board of 1.12 has it
-  T.idle = lits(cut('var IDLE_INSTR_HTML', 'var IDLE_INSTR_SIMPLE_HTML')).filter(function (l) { return !/ob-only/.test(l); });
+  T.tour = lits(neu(cut('var TOUR_STEPS = [', 'function tourSteps'))); T.idle = lits(neu(cut('var IDLE_INSTR_HTML', 'var IDLE_INSTR_SIMPLE_HTML')));
   var sh = rd('ui/shell.html'), i = sh.indexOf('id="helpOverlay"'); T.help = sh.slice(i, sh.indexOf('id="helpTourBtn"', i)).split('\n');
-  T.scanner = lits(rd('ui/diagram/board/pwr_board_inspect.js').replace(/var OLD = \{[\s\S]*?\n  \};/, ''));   // OLD: the sentences of the board of 1.12 (run_board_names_old.js)
+  T.scanner = lits(neu(rd('ui/diagram/board/pwr_board_inspect.js')));
   T.marks = (rd('ui/event_stream.js').split('var ACTS = {')[1].split('\n  };')[0].match(/\['[^']+'|'(?:Shutdown|Control) rods'/g) || []).map(function (m) { return m.replace(/^\[?'|'$/g, ''); });
   return T; }
 var plain = function (t) { return t.replace(/<\/?b>|\*\*/g, ''); };

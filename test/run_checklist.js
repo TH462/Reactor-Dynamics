@@ -460,7 +460,7 @@ svc5.handleCommand({ action: 'stop_checklist' });
   // The banner's words (ui/app.js), evaluated from the shipped source so the string cannot drift from the check.
   var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8');
   var a = src.indexOf('var CKL_TRIP_NOTICE = {'), b = src.indexOf('/* IS ANY OF THE STEP HIDDEN BELOW THE FOLD?');
-  var tripText = new Function(src.slice(a, b) + '; return cklTripNoticeText;')();
+  var tripText = new Function('bw', src.slice(a, b) + '; return cklTripNoticeText;')(function (t) { return t; });   // bw: the page puts in the names of the board drawn
   var L = tripText('learning', 4), I = tripText('industry', 4);
   ck('9b.8 the banner names the step in both registers and falls back unnamed',
      /go back to the start of step 4, before the trip/.test(L) && /Rewind to the start of step 4 \(pre-trip checkpoint\), or exit/.test(I) &&

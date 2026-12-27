@@ -494,7 +494,7 @@ var MACHINE_TEXT = function (W) {
         await page.mouse.move(5, 300); await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 3 }); await page.waitForTimeout(150);
         names.push(await page.textContent('#scanner'));
       }
-      ck(at + 'hovering each names it in full in the Scanner', /^Steam temperature/.test(names[0].trim()) && /^Steam Generator \(SG\) Pressure/.test(names[1].trim()), names.map(function (n) { return n.trim().slice(0, 40); }).join(' | '));
+      ck(at + 'hovering each names it in full in the Scanner', /^Steam Generator \(SG\) Temperature/.test(names[0].trim()) && /^Steam Generator \(SG\) Pressure/.test(names[1].trim()), names.map(function (n) { return n.trim().slice(0, 40); }).join(' | '));
 
       /* ---- #950. the condenser drawing is the hotwell level gauge; the water temperature box has its name */
       gradeHotwell(at, await page.evaluate(function () { return window.__p.hotwell(RD.PwrBoard); }), true);

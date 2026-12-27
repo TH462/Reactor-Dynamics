@@ -36,7 +36,7 @@ function heads(P, D) { var bad = []; P.forEach(function (p) { p.steps.forEach(fu
   var here = function (k) { var T = D.tab[k], keys = [].concat.apply([], Object.keys(T.sec).map(function (h) { return T.sec[h]; })); return named(q).filter(function (n) { return !drawn(D.pin, n) && drawn(T.words, n); }).concat((q.match(/\b(?:SLOW|MED|FAST|TRIP BLOCKS|BLOCK|1\/M PLOT|Plot point|LATCH|UNLOAD|TRIP|ISOLATE|ALIGN)\b/g) || []).filter(function (w) { return /BLOCK$|^Plot/.test(w) ? k === 'reactor' : T.words.indexOf(w) >= 0 && D.pin.indexOf(w) < 0 || keys.indexOf(w) >= 0; })); };
   if (tab && !here(KEY[tab]).length) bad.push(id + ' the line says "' + tab + ' tab" and nothing in it stands there: ' + t);
   if (!tab && s.tab && !/ tab\b/.test(t) && here(KEY[s.tab]).length) bad.push(id + ' the line needs the ' + s.tab + ' tab (' + here(KEY[s.tab]).join(', ') + ') and does not say it: ' + t); }); }); }); }); return bad; }
-function steps(P, D) { var bad = []; P.forEach(function (p) { p.steps.forEach(function (s, i) { if (!S.is(s)) return; var id = p.id + ' ' + (i + 1), tab = s.tab ? KEY[s.tab] : null, last = tab, rt = KEY[(/\b([A-Z][a-z]+) tab\b/.exec(s.rules || '') || [])[1]];
+function steps(P, D) { var bad = []; P.forEach(function (p) { p.steps.forEach(function (s, i) { if (!S.is(s)) return; var id = p.id + ' ' + (i + 1), tab = s.tab ? KEY[s.tab] : null, last = tab, rt = KEY[(/\b([A-Z][a-z]+) tab\b/.exec((s.stand && s.stand.t) || s.rules || '') || [])[1]];
   s.do.forEach(function (d) { var from = tab; [d.t, d.line, d.t_1m, d.t_num].forEach(function (t, j) { if (!t) return; var cur = from;
     if (/^Then /.test(t)) cur = last; if (d.when && !d.fix && j === 0 && rt) cur = rt; t = t.replace(/\b(?:Leave|Do not) [^.]*/g, '');   /* what is to be left alone needs no tab; the words over the rules may name theirs */
     t.split(/(?=\b[A-Z][a-z]+ tab: )/).forEach(function (q) { var m = /^([A-Z][a-z]+) tab: /.exec(q); if (m) { cur = KEY[m[1]]; if (!cur) { bad.push(id + ' no tab ' + m[1]); return; } q = q.slice(m[0].length); }
@@ -53,7 +53,10 @@ function copy() { return JSON.parse(JSON.stringify(RD.MANUAL_PROCEDURES.pwr2)); 
 (async function () {
   var pw; try { pw = require('playwright'); } catch (e) { console.log('SKIP  playwright is not installed'); process.exit(2); }
   var b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), SIZES = { 'desktop 1600x900': { viewport: { width: 1600, height: 900 } }, 'desktop 2560x1440': { viewport: { width: 2560, height: 1440 } }, 'phone 393x852': { viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true } }, D = {}, R = RD.INSTRUCTOR_RULES || (RD.PWR_INSTRUCTOR_RULES);
-  for (var z in SIZES) { var c = await b.newContext(SIZES[z]), p = await c.newPage(); for (var ic of ['cold_shutdown', 'hot_full_power']) { await p.goto(BASE + ic); await p.waitForFunction('window.RD && RD.__dev && RD.BoardCards && document.querySelector(".cc-slot")'); var l = await p.evaluate(look, TABS); D[z] = D[z] ? merge(D[z], l) : l; } await c.close(); }
+  async function read(z, swap) { var D = {}, c = await b.newContext(SIZES[z]), p = await c.newPage(); for (var ic of ['cold_shutdown', 'hot_full_power']) { await p.goto(BASE + ic); await p.waitForFunction('window.RD && RD.__dev && RD.BoardCards && document.querySelector(".cc-slot")'); if (swap) await p.evaluate(function (s) { document.querySelectorAll('.pwr-board-stage *').forEach(function (e) { [].forEach.call(e.childNodes, function (n) { if (n.nodeType === 3 && n.nodeValue.trim() === s[0]) n.nodeValue = s[1]; }); }); }, swap); var l = await p.evaluate(look, TABS); D[z] = D[z] ? merge(D[z], l) : l; } await c.close(); return D[z]; }
+  for (var z in SIZES) D[z] = await read(z);
+  /* two names changed on the drawn page itself, the title of a section and a reading */
+  var T2 = [['Letdown', 'no section "Letdown"'], ['Cooler flow', '"Cooler flow" is not in sight']], BR = []; for (var q2 of T2) BR.push(await read('phone 393x852', [q2[0], 'Other name']));
   await b.close();
   Object.keys(D).forEach(function (z) { var P = copy(), d = D[z], x;
     ck(z + ': the board was read: seven tabs, each with words', TABS.length === 7 && TABS.every(function (k) { return d.tab[k].words.length > 5; }));
@@ -71,5 +74,6 @@ function copy() { return JSON.parse(JSON.stringify(RD.MANUAL_PROCEDURES.pwr2)); 
   red('a line that needs its tab and does not say it', 'and does not say it', function () { }, function (P, D) { var k = S.lineTab; S.lineTab = function () { return ''; }; var o = heads(P, D); S.lineTab = k; return o; });
   var q = B.short['Water left']; B.short['Water left'] = []; red('a label the board no longer draws', '"Water left"', function () { }, more); B.short['Water left'] = q;
   ck('   red when broken: an Instructor sentence with an old name', says(W, [{ id: 'x', say: 'Lower HX SPLIT.' }]).bad.length > 0);
+  T2.forEach(function (t, i) { var f = function (d) { return steps(copy(), d).some(function (x) { return x.indexOf(t[1]) >= 0; }); }; ck('   red when broken: "' + t[0] + '" has another name on the drawn board', f(BR[i]) && !f(W)); });
   console.log('\n' + pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);
 })();
