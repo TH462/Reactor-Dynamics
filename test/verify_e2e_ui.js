@@ -4139,9 +4139,10 @@ async function testWalkthroughWarpTogglePref(page) {
   // prose describing the step, not a command, and has nothing to do with `cklAutoWarpOn`.
   var advice = await page.evaluate(function () {
     var el = document.querySelector('.ckl-step .ckl-step-speed, .ckl-step .ckl-short-warp');   // the second: a step in the short form
-    return el ? el.textContent : '';
+    var go = document.querySelector('.ckl-step .ckl-go-warp');   // or the button of the same speed in its place, while the clock runs slower than the step suggests (2026-12-26): it changes nothing until it is pressed
+    return el ? el.textContent : go ? go.textContent : '';
   });
-  if (!/^Suggested time warp: \d/.test(advice.trim())) {
+  if (!/^Suggested time warp: \d/.test(advice.trim()) && advice.trim() !== 'Go back to ' + j2.speed + '×') {
     throw new Error('#807: the step\'s own "Suggested time warp" text must still print with the box OFF — read "' + advice + '"');
   }
   log.push('OFF: card still reads "' + advice.trim() + '"');
@@ -4419,6 +4420,7 @@ async function testWatchGlowRendered(page) {
       for (var b = 0; b < (procs[a].steps || []).length; b++) {
         var st = procs[a].steps[b];
         if (st.hl_watch && st.hl_watch.length) continue;
+        if (st.overtaken) continue;   /* this plant is at power with Source range off, so the walkthrough skips the 1/M steps by itself and their rings go with them (2026-12-26) */
         if ((st.accs || []).some(function (e) { return e && (e.hl || e.hl_watch); })) continue;   /* #809 */
         /* …and the watch fallback too (#653 S-3b): a step with no `hl_watch`, no `hl` and a
          * press-free `control` now paints a STEADY ring off that `control`, so it is no
