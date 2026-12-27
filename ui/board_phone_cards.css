@@ -59,7 +59,7 @@ html.bp-on :is(input:not([type="checkbox"], [type="radio"], [type="range"]), tex
 .cc-small .bp .cc-box > .cc-cells { flex: 0 0 150px; } .cc.cc-small .bp .bd-num-steps { width: 42px; }
 .cc-small .bp .bd-badge { font-size: 12px !important; }
 /* two rows of four keys, where the thumbs are */
-.cc.cc-small .bp > .cc-tabs { flex: none; order: 9; margin: 0; padding: 2px 3px; height: 88px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; background: #05090d; } .bp .cc-brk { display: none; }
+.cc.cc-small .bp > .cc-tabs { flex: none; order: 9; margin: 0; padding: 2px 3px; height: 88px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 3px; background: #05090d; } .bp .cc-brk { display: none; } .cc.cc-small .bp .cc-tab:is([data-tab="primary"], [data-tab="inventory"]) { white-space: normal; line-height: 15px; }
 .cc.cc-small .bp .cc-tab, .bp-alarms { height: 41px; margin: 0 !important; font: 600 13px/1 var(--cc-font); border-radius: 6px; } .bp-alarms { color: #d5e0e8; background: #101820; border: 1px solid #47607a; }
 .bp-alarms.bp-act { border-color: #ffd166; color: #ffd166; } .bp-alarms.bp-crit { border-color: #ff6a4d; color: #ffb3a1; } .bp-alarms.bp-new { background: #4a3a10; } .bp-alarms.bp-crit.bp-new { background: #531a10; } .bp-alarms.bp-on { box-shadow: inset 0 0 0 2px #e6eef4; }
 .bp-head[hidden] { display: none !important; }

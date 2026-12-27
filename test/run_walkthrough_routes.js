@@ -819,7 +819,7 @@ var ROUTES = {
         base_spec: { policy: 'seq', cmds: [{ action: 'set_spray', open: false }, { action: 'set_rhr_hx', pct: 11 }] },
         on: [{ ins: true, p: 'tavg_rate', op: '<', v: -55.6, cmd: { action: 'set_rhr_hx', pct: 8 } },
              { ins: true, p: 'primary_pressure', op: '<', from_text: /Leave the spray on until Primary pressure reads below (\d+) psi/, psi: true, if_row_met: 2, cmd: { action: 'set_spray', open: false } },
-             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /OFF is lit under Spray on the Primary tab\. Type 50/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
+             { p: 'spray_flow_pct', op: '<', v: 1, after_s: 120, if_text: /OFF is lit under Spray on the Primary pressure tab\. Type 50/, cmd: { action: 'set_spray', open: true, pct: 50 } }] } },
       /* #965 strand sweep, item 1a: step 7's isolation 8 WALL-seconds late, at 60x, riding the player's speed holds. Before the
        * falling-pressure hold the clock stayed at 60x through the window: 480 plant-s late, tanks 95.96 %, 13c never met.
        * Now the hold drops the clock to 1x as pressure falls below 1615 psi with the valve open, so 8 wall-s is 8 plant-s.
@@ -1197,7 +1197,7 @@ var MUTATIONS = [
     mutate: function (P) { P.steps[4].accs[2].tol = 11.111; } },
   { id: 'raise_no_letdown_cue', leg: 'pwr_raise_power', route: 'rate_10', expect: 'must_complete',
     why: 'the card never says to open an isolated letdown: a player who typed Load rate 10 trips on pressurizer level high',
-    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^Inventory tab: Letdown reads ISOLATED/, null); }); } },
+    mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^Primary inventory tab: Letdown reads ISOLATED/, null); }); } },
   /* RETIRED 2026-12-24, the behaviour is gone from the card: raise_fight_dilution (no band is held while the boron moves; step 5 at +/-1 degF takes 77 s, MEASURED on 8 seeds); raise_10_no_dose (one boron line now, raise_no_low_boron_5 is the same fault); raise_no_insert_9g (no line sends the
    * rods back to 619); raise_tap_falling_4 (no line waits for ΔREF to turn); raise_7_no_letdown_cue (one cue case, raise_no_letdown_cue, cuts all three steps' lines); raise_pause_4 / _ / _7 / _8_unlatched (the rows on the climb are OUTPUT, which only rises on a lit Continue:
    * routes pause_3 and pause_4 ride it); raise_no_low_boron_9_offgrid is raise_619_exact_5, raise_no_program_first_4 is raise_2_met_on_entry. */

@@ -3,14 +3,14 @@
 .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr) var(--ctl-w) minmax(320px, var(--simcol-w)); grid-template-areas: "diagram ctl simcol"; }
 .app.pwr-synoptic.pp-on.sim-hidden { grid-template-columns: minmax(0, 1fr) var(--ctl-w); grid-template-areas: "diagram ctl"; }
 @media (max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10) {
-  .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: 78vh 640px; grid-template-areas: "diagram ctl" "simcol simcol"; }
+  .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr) 336px; grid-template-rows: 78vh 640px; grid-template-areas: "diagram ctl" "simcol simcol"; }
 }
 @media (max-width: 760px) {
   .app.pwr-synoptic.pp-on:not(.sim-hidden) { grid-template-columns: minmax(0, 1fr); grid-template-rows: 78vh auto 640px; grid-template-areas: "diagram" "ctl" "simcol"; }
   .app.pwr-synoptic.pp-on.sim-hidden { grid-template-columns: minmax(0, 1fr); grid-template-rows: 78vh auto; grid-template-areas: "diagram" "ctl"; }
 }
 .app:not(.pwr-synoptic) > .pp-col { display: none; }
-.pwr-board-stage.pp-col { grid-area: ctl; position: relative; left: auto; top: auto; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0; padding: 8px; background: #0b1118; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; }
+.pwr-board-stage.pp-col { grid-area: ctl; position: relative; left: auto; top: auto; width: auto; height: auto; min-width: 0; min-height: 0; margin: 0; padding: 8px; background: #0b1118; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; display: flex; container-type: inline-size; }
 .pp-col > .cc-panel { flex: 1; min-width: 0; min-height: 0; }
 
 /* the panel: the walkthrough's sizes, in screen pixels */
@@ -25,7 +25,7 @@
 /* the tabs and what they hold: one second card, a clear step below the first */
 .cc.pp .cc-tabs { flex: none; margin: 16px 0 0; gap: 0 4px; } .cc.pp .cc-tab { height: 27px; font-size: 13px; padding: 0 4px; border-radius: 4px; border-top-width: 2px; }
 .cc.pp .cc-brk { height: 5px; } .cc.pp .cc-tab[data-tab="emergency"] { margin-left: 8px; flex-grow: 1; }
-.cc.pp .cc-slot { margin-top: 7px; padding: 2px 0; border: 1px solid #22313f; border-top: 2px solid var(--tint); border-radius: 0 0 6px 6px; background: #0d141c; overflow: hidden auto; flex: 0 1 auto; }
+.cc.pp .cc-slot { margin-top: 7px; padding: 1px 0 7px; border: 1px solid #22313f; border-top: 2px solid var(--tint); border-radius: 0 0 6px 6px; background: #0d141c; overflow: hidden auto; flex: 0 1 auto; }
 .cc.pp:not(.cc-small) .cc-sec { margin: 0; padding: 9px 11px 11px 8px; gap: 7px; border-top: 1px solid #22313f; }
 .cc.pp .cc-tab.cc-sel { background: var(--tint); border-color: var(--tint); color: #0a1017; } .cc.pp .cc-tab.cc-is-y.cc-sel { background: #ffd166; border-color: #ffd166; } .cc.pp .cc-tab.cc-is-r.cc-sel { background: #ff6a4d; border-color: #ff6a4d; }
 
@@ -67,7 +67,7 @@
 /* a box that only counts by hand is not there on AUTO: it comes when the player presses MANUAL */
 .cc.pp .cc-row:has(> .cc-cells > .cc-tile[style*="visibility: hidden"]) { display: none; }
 /* a window under 1100 high: the same type, less air */
-@media (max-height: 1100px) { .cc.pp .cc-panel { --key: 25px; --k: 25px; } .cc.pp .cc-pin { margin-top: 7px; } .pp-rods, .pp-load { padding: 6px 10px 7px; } .pp-steer { margin-top: 5px; } .cc.pp .pp-three, .pp-sprow { margin-top: 4px; } .cc.pp .cc-tabs { margin-top: 11px; } .cc.pp .cc-tab { height: 25px; } .cc.pp .cc-slot { margin-top: 5px; } .cc.pp:not(.cc-small) .cc-sec { padding: 5px 10px 6px 7px; gap: 4px; } .pp-g-flat { height: 48px; } .pp-bar { margin-top: 3px; } .cc.pp .pp-g-panel { height: 116px; } }
+@media (max-height: 1100px) { .cc.pp .cc-panel { --key: 25px; --k: 25px; } .cc.pp .cc-pin { margin-top: 7px; } .pp-rods, .pp-load { padding: 6px 10px 7px; } .pp-steer { margin-top: 5px; } .cc.pp .pp-three, .pp-sprow { margin-top: 4px; } .cc.pp .cc-tabs { margin-top: 11px; } .cc.pp .cc-tab { height: 25px; } .cc.pp .cc-slot { margin-top: 5px; } .cc.pp:not(.cc-small) .cc-sec { padding: 5px 10px 6px 7px; gap: 3px; } .pp-g-flat { height: 46px; } .pp-bar { margin-top: 3px; } .cc.pp .pp-g-panel { height: 116px; } }
 /* Overview: the added readings stand back behind the essential ones; yellow and red at full strength */
 .pp .cc-tag.pp-more { --tl: 15px; } .pp .cc-tag.pp-more .cc-lab, .pp-li .cc-lab { font-size: 11.5px !important; color: #8497a6 !important; } .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .pp-li .cc-copy { font-size: 12.5px; font-weight: 600; } .pp .cc-tag.pp-more .cc-u, .pp-li .cc-u { font-size: 11px !important; }
 .pp-list { position: absolute; z-index: 4; cursor: pointer; display: grid; gap: 0; } .pp-li { display: flex; gap: 5px; align-items: baseline; height: 15px; line-height: 15px; white-space: nowrap; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; } .cc.pp .pp-li * { line-height: 15px !important; }
@@ -75,4 +75,8 @@
 .cc.pp .pp-watch { display: grid; gap: 8px; grid-template-columns: minmax(0, 1fr); justify-content: stretch; } .pp-w { cursor: pointer; } .pp-w:hover { outline: 1px solid #47607a; outline-offset: 3px; border-radius: 4px; }
 .cc.pp .cc-tab { font-size: 12.5px; padding: 0 2px; letter-spacing: -.1px; }
 .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .pp-li .cc-copy { color: #b3c2ce; } .cc.pp .cc-tag.pp-more .cc-copy .cc-n, .cc.pp .pp-li .cc-copy .cc-n { font-size: 12.5px !important; font-weight: 600; }
-@media (max-width: 1699px) { .cc.pp .cc-tab { font-size: 11.05px; letter-spacing: -.25px; padding: 0 1px; } }
+@container (max-width: 350px) { .cc.pp .cc-tab { font-size: 11.05px; letter-spacing: -.25px; padding: 0 1px; } }
+/* a narrow chart: its row of buttons stands closer, so that Close does not lie on the alarm list */
+@media (max-width: 1450px) { .app.pp-on .chart-ctl { gap: 2px; } .app.pp-on .chart-ctl button { padding-left: 5px; padding-right: 5px; } }
+/* the added readings are 11 px on the screen or more in every window that draws them all */
+.cc.pp:not(.pp-col) { --more: max(11.5px, calc(11.05px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-lab, .cc.pp .cc-tag.pp-more .cc-u, .cc.pp .pp-li .cc-lab, .cc.pp .pp-li .cc-u { font-size: var(--more) !important; }

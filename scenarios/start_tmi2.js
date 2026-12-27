@@ -185,7 +185,7 @@
           ['~10 h', 'Hydrogen alarm or Coolant pump on: press CLOSE beside Block valve.', '',
             { act: true, only: [WHOLE, { p: 'block_valve_open', v: true }], cue: [{ any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] }, { any: [{ p: 'ctmt_h2', ch: 'instr', min: 4.1 }, { p: 'rcs_h2_kg', max: 3 }, { p: 'pump_running', v: true }] }],
               done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
-          ['~10 h', 'Primary tab: press AUTO under Heaters.', 'Pressure stops the boiling.',
+          ['~10 h', 'Primary pressure tab: press AUTO under Heaters.', 'Pressure stops the boiling.',
             { act: true, only: WHOLE, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'restart', and: { p: 'heater_auto', ch: 'ctl', v: true } },
               hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }],
           /* THE TWO-GAUGE RULE, written after 1979. IE Bulletin 79-06A item 7.b(2): injection stays on until the loop temperatures are "at least
@@ -203,7 +203,7 @@
           /* LETDOWN (owner ruling 2026-12-11, "2 yes", a reopen-letdown row). MEASURED seed 42, block valve opened and shut by hand at 4 h: starting the pump took
            * the level from 22 % under 17 %, the interlock shut letdown (it stays shut until pressed), and seal water filled the pressurizer: 100 % by 12 h,
            * 225 safety lifts in ten hours. On the other routes letdown is open and the row checks itself. The interlock lets go at 20 %. */
-          ['~11 h', 'Letdown shut, Pressurizer level over 25 %: Inventory tab, press OPEN under Letdown.', 'Seal water still comes in.',
+          ['~11 h', 'Letdown shut, Pressurizer level over 25 %: Primary inventory tab, press OPEN under Letdown.', 'Seal water still comes in.',
             { act: true, quiet: true, only: [WHOLE, { p: 'letdown_flow_actual', max: 1e-5 }], cue: { p: 'pzr_level', ch: 'instr', min: 25 }, done: { id: 'let', p: 'letdown_flow_actual', min: 1e-5, live: true, after: 'rcp_on' }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] }],
           // AFTER THE ECCS RESTART, NOT AFTER THE PUMPS STOP (#955, owner playtest mxsyilq2): with `after: 'off'` a pump bumped
           // back on mid-accident (his 80.1 min, before any recovery) checked this row and RD.startVerdict printed "the fuel was

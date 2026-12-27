@@ -14127,14 +14127,14 @@
       place: 'left',
       title: 'The control panel',
       body: '<p>Every control is here. <b>SCRAM</b> shuts the reactor down: press it twice. ' +
-        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls gets an outline.</p>'
+        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls gets an outline. Drag the line beside the panel to change its width.</p>'
     },
     {
       cards: true,
       sel: '.cc-tabs',
       place: 'left',
       title: 'The tabs',
-      body: '<p>Each tab opens the controls of one part of the plant, and the diagram then shows more readings of that part. The keys <b>R P I C S T E</b> open them too. ' +
+      body: '<p>Each tab opens the controls of one part of the plant, and the diagram then shows more readings of that part. <b>Overview</b> shows them all. The keys <b>O R P I C S T E</b> open the tabs too. ' +
         '<b>Emergency</b> repeats the controls most accidents need. A tab turns yellow or red when an alarm belongs to it.</p>'
     },
     {

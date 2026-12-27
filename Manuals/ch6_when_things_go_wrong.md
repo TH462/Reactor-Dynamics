@@ -177,7 +177,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 Stuck open at full power with no trip first, the low alarm came at 31 seconds and the reactor tripped at 2 min 38 s. **Relief pipe** passes 400 °F (204.4 °C) in about half a minute and stays high. After a normal lift it falls slowly. If you open the valve yourself it opens wider: the reactor tripped after 38 seconds.
 
-**What to do.** On the Emergency tab, press **CLOSE** beside **Block valve**. It stands in the same line and stops the leak. Leave injection running, whatever the level says, until subcooling is back. Press **AUTO** under **Heaters** on the Primary tab if they were switched off.
+**What to do.** On the Emergency tab, press **CLOSE** beside **Block valve**. It stands in the same line and stops the leak. Leave injection running, whatever the level says, until subcooling is back. Press **AUTO** under **Heaters** on the Primary pressure tab if they were switched off.
 
 **How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed, and from full power the reactor did not trip. Shut at 10 minutes, subcooling was 25 °F (13.9 °C) five minutes later.
 
@@ -199,7 +199,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 
 **What you see.** Pressurizer level climbs past its program at 2 min 54 s and past 75 % at 4 minutes. Temperature rises about 1 °F (0.6 °C) a minute. The reactor trips on high level at 7 min 45 s.
 
-**What to do.** Press **OFF** under **Charging** on the Inventory tab. The extra water stops with it. Watch the level fall, then put charging back in **AUTO** once the failure is cleared. If the plant is shut down, add boron.
+**What to do.** Press **OFF** under **Charging** on the Primary inventory tab. The extra water stops with it. Watch the level fall, then put charging back in **AUTO** once the failure is cleared. If the plant is shut down, add boron.
 
 **How you know it worked.** Level turns down within a minute, and **Boron** stops falling. With charging off at 2 min 54 s, the reactor did not trip.
 
@@ -382,7 +382,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 
 **What you see.** A level that does not move at all, when a healthy one trembles. The real level falls slowly: from 62 % to 48 % in 20 minutes and to 3 % in an hour. Pressure Low comes at 58 minutes, then the heaters switch off, and the reactor trips at 1 h 31 min.
 
-**What to do.** Set **Charging** to **MANUAL**. The coolant level holds when charging plus **Seal water** equals **Letdown**. The diagram shows all three while the Inventory tab is open. In this plant that is about 6.7 gpm (0.42 kg/s) of charging.
+**What to do.** Set **Charging** to **MANUAL**. The coolant level holds when charging plus **Seal water** equals **Letdown**. The diagram shows all three while the Primary inventory tab is open. In this plant that is about 6.7 gpm (0.42 kg/s) of charging.
 
 **How you know it worked.** Pressure stays at your setting without extra heater power. With charging in **MANUAL** from 10 minutes, the real level was still 58 % after 2 hours.
 

@@ -22,7 +22,8 @@
     P.reactor.parts = [
       ['Boron', [], [['Boron', ['ims3wy5oym4'], 'title'], ['', ['imrpq29jo7t', 'imrqp6avzkw'], 'aim', 'boron']]],
       ['Shutdown rods', [], [['Shutdown rods', ['imrpnzfsfcx'], 'title'], ['', ['imrpnyaxsb3', 'imrpnyf37ju', 'bdRodMg'], 'keys3']]],
-      ['Trips', [], [['Core', [], 'title'], ['', [['Startup rate', 'imro6qsncb9'], ['Source range', 'imro6qutiht'], ['Interm. range', 'imro6rctcgm'], ['Margin to trip', 'bdDtMargin']], 'tiles'], ['', ['bdOneOverM', 'imrsk4xz2dm'], 'keys3']]]
+      ['Neutrons', [], [['Neutrons', [], 'title'], ['', [['Startup rate', 'imro6qsncb9'], ['Source range', 'imro6qutiht'], ['Interm. range', 'imro6rctcgm']], 'tiles'], ['', ['bdOneOverM'], 'keys3']]],
+      ['Trips', [], [['Trips', [], 'title'], ['', [['Margin to trip', 'bdDtMargin']], 'tiles'], ['', ['imrsk4xz2dm'], 'keys3']]]
     ];
     var p = P.primary.parts; p[0][2] = [['', [], 'gauge', 'ims2immsvn6'], ['Pressure setting', ['imrsg8b7b9o'], 'box']]; p[4][2][2] = ['', [['Coolant flow', 'imsgteavgid'], ['Seal water', 'bdSealInjection']], 'tiles'];
     var i = P.inventory.parts; i[0][2][2] = ['', [['Injection', 'ims3w1cb6jc'], ['Pressure', '~ims2immsvn6']], 'tiles'];
@@ -118,7 +119,7 @@
     if (k === 'gauge') e.appendChild(gauge(r[3], 'flat', r[1], cell));
     if (k === 'tiles') r[1].forEach(function (t) { var d = e.appendChild(mk('div', 'pp-t cc-one')); d.appendChild(mk('span', 'cc-lab', t[0])); add(d, t[1]); });
     if (k === 'balance') e.appendChild(balance(r[3], r[1], cell));
-    if (k === 'aim' && r[3] === 'boron') { var l = e.appendChild(mk('div', 'pp-aimrow')), n = l.appendChild(mk('div', 'pp-now')); n.appendChild(mk('span', 'cc-lab', 'Now')); add(n, '~ims2jva1ff5'); l.appendChild(mk('span', 'cc-lab pp-tolab', 'Target')); add(l, r[1][0]); add(l, r[1][1]); e.appendChild(bar('boron')); }
+    if (k === 'aim' && r[3] === 'boron') { var l = e.appendChild(mk('div', 'pp-aimrow')), n = l.appendChild(mk('div', 'pp-now')); n.appendChild(mk('span', 'cc-lab', 'Now')); add(n, '~ims2jva1ff5'); l.appendChild(mk('span', 'cc-lab pp-tolab', 'Boron target')); add(l, r[1][0]); add(l, r[1][1]); e.appendChild(bar('boron')); }
     if (k === 'load') { e.setAttribute('data-sec', 'Load'); var l2 = e.appendChild(mk('div', 'pp-aimrow')), n2 = l2.appendChild(mk('div', 'pp-now')); n2.appendChild(mk('b', 'cc-title', 'Load')); add(n2, '~imrppeh5hkb'); var say = l2.appendChild(mk('span', 'cc-lab pp-say')); l2.appendChild(mk('span', 'cc-lab pp-tolab', 'Target')); add(l2, 'imro8rmka2y'); e.appendChild(bar('load')); aims[aims.length - 1].say = say; }
     if (k === 'rods') {
       e.setAttribute('data-sec', 'Control rods'); var K = r[1], h = e.appendChild(mk('div', 'pp-rodhead')); h.appendChild(mk('b', 'cc-title', r[0])); add(h, '~imrpk4pjcpd'); h.appendChild(bar('rods'));

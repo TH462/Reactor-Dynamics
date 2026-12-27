@@ -60,19 +60,19 @@ The coolant pump does the heating. Its work ends up in the water as friction hea
 
 Do all of this in the first ten minutes, before the plant warms.
 
-1. On the Primary tab, press **ON** under **Reactor coolant pump**. Check that **Coolant flow** passes 90 %.
+1. On the Primary pressure tab, press **ON** under **Reactor coolant pump**. Check that **Coolant flow** passes 90 %.
 2. Press **FAST**. On the Reactor tab, click **WITHDRAW** under **Shutdown rods** once. The shutdown bank goes all the way out in about 9 minutes. It is out so that a trip has rods to drop.
 3. Check that **TRIP** is lit on the Turbine tab and **CLOSE** under **Steam dump** on the Secondary tab. Any steam that leaves takes your heat with it.
 4. Press **AUTO** under **Auxiliary feed** on the Secondary tab. The steam generator is already full enough, so **State** reads **HOLDING**.
-5. Press **OPEN** under **Letdown** on the Inventory tab. Letdown is the path that lets coolant out.
-6. On the Primary tab, press **AUTO** under **Spray** and **OFF** under **Heaters**.
-7. On the Inventory tab, type 0 in **Cooler flow** under **Cooldown system (RHR)**. RHR is residual heat removal, the shutdown cooling system. It reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
+5. Press **OPEN** under **Letdown** on the Primary inventory tab. Letdown is the path that lets coolant out.
+6. On the Primary pressure tab, press **AUTO** under **Spray** and **OFF** under **Heaters**.
+7. On the Primary inventory tab, type 0 in **Cooler flow** under **Cooldown system (RHR)**. RHR is residual heat removal, the shutdown cooling system. It reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
 
 Letdown matters because the charging pump always adds water. On the cold plant that water leaves through the shutdown cooling system. That path closes by itself at 600 psi (4.14 MPa). After that, letdown is the only way out.
 
 ### 5.2.2 Warm first, then raise pressure
 
-Wait for 330 °F (165.6 °C). Then press **AUTO** under **Heaters** on the Primary tab.
+Wait for 330 °F (165.6 °C). Then press **AUTO** under **Heaters** on the Primary pressure tab.
 
 Below 322 °F (161.1 °C) the relief valve (PORV) opens at 425 psi (2.93 MPa), because cold steel is brittle. If the heaters run before that, they push pressure up to the valve again and again.
 
@@ -84,7 +84,7 @@ Do not wait much longer either. With the heaters off, pressure falls slowly whil
 
 The accumulator is a tank of borated water under gas pressure (section 2.7.2). On a cold plant its valve is shut.
 
-On the Inventory tab, press **OPEN** under **Accumulator** once **Primary pressure** is above 665 psi (4.585 MPa), the pressure in the tank. Below that, the tank empties into the loop. Open it before 1615 psi (11.135 MPa), because above that pressure it has to be ready for a leak. You have about an hour and a half between the two.
+On the Primary inventory tab, press **OPEN** under **Accumulator** once **Primary pressure** is above 665 psi (4.585 MPa), the pressure in the tank. Below that, the tank empties into the loop. Open it before 1615 psi (11.135 MPa), because above that pressure it has to be ready for a leak. You have about an hour and a half between the two.
 
 The alarm **Accumulators Still Lined Up — RCS Below Their Isolation Pressure** comes on when you open the valve. It goes out at 1615 psi. **Accumulator** should then read **ARMED** and 100 %.
 
@@ -92,7 +92,7 @@ The alarm **Accumulators Still Lined Up — RCS Below Their Isolation Pressure**
 
 Pressure stops at your setting while the pump goes on heating. **Pressurizer level** rises to about 52 % near 480 °F (248.9 °C), because water swells as it warms. Letdown takes the extra water out slowly. The level is back to 25 % when you reach Hot Standby.
 
-Check that **Letdown** reads above 0 gpm. If it reads **ISOLATED**, press **OPEN** under **Letdown** on the Inventory tab.
+Check that **Letdown** reads above 0 gpm. If it reads **ISOLATED**, press **OPEN** under **Letdown** on the Primary inventory tab.
 
 The wait at 1700 psi protects you from a false start of safety injection. Above 1973 psi (13.6 MPa) the plant removes the blocks you see in **TRIP BLOCKS**. Injection then starts if steam pressure is below about 328 psi (2.26 MPa). Do not pass 1973 psi until steam pressure is well above 328 psi. Read it at **Pressure** under **Steam dump** on the Secondary tab. At the end of the heatup it is near 1020 psi (7.03 MPa).
 
@@ -101,8 +101,8 @@ The wait at 1700 psi protects you from a false start of safety injection. Above 
 At 542 °F (283.3 °C):
 
 1. On the Secondary tab, check that **Dump setting** reads 1020 psi, then press **AUTO** under **Steam dump**. The dump now takes away the extra heat and holds the coolant at 547 °F.
-2. Check that **AUTO** is lit under **Safety injection** on the Inventory tab. Its pumps put water back in an emergency. If it is not lit, press it.
-3. On the Primary tab, type 2235 in **Pressure setting**. The rise takes about 40 minutes.
+2. Check that **AUTO** is lit under **Safety injection** on the Primary inventory tab. Its pumps put water back in an emergency. If it is not lit, press it.
+3. On the Primary pressure tab, type 2235 in **Pressure setting**. The rise takes about 40 minutes.
 
 **You are done when**
 
@@ -141,7 +141,7 @@ Boron decides where the rods stand when the reactor goes critical. At 920 ppm th
 
 Leave the rods alone while the boron changes. Two things that add power at once are hard to follow.
 
-Before you go on, check that **AUTO** is lit under **Auxiliary feed** and **Steam dump** on the Secondary tab, and under **Safety injection** on the Inventory tab.
+Before you go on, check that **AUTO** is lit under **Auxiliary feed** and **Steam dump** on the Secondary tab, and under **Safety injection** on the Primary inventory tab.
 
 ### 5.3.2 Approach critical in stages
 
@@ -297,9 +297,9 @@ This was tried without the boron, at 719 ppm, with the shutdown bank out and the
 
 Falling pressure looks like a leak to the plant. You are about to lower it on purpose.
 
-1. On the Primary tab, type 1900 in **Pressure setting**. The relief valve opens for a few seconds, because the new setting is far below the present pressure.
+1. On the Primary pressure tab, type 1900 in **Pressure setting**. The relief valve opens for a few seconds, because the new setting is far below the present pressure.
 2. When pressure is below 1960 psi (13.514 MPa), open **TRIP BLOCKS** on the Reactor tab. Press **BLOCK** on **PZR PRESS LO-LO** and on **SI REACTOR TRIP**. Check that both rows read **BLOCKED**. Without these blocks, safety injection starts later in the cooldown.
-3. Press **STOP** under **Safety injection** on the Inventory tab.
+3. Press **STOP** under **Safety injection** on the Primary inventory tab.
 
 From here on a real leak will not start injection on low pressure. You are the protection. Watch **Subcooling** and **Pressurizer level**.
 
@@ -315,10 +315,10 @@ Leave the pressure setting at 1900 psi (13.10 MPa) meanwhile. The steam generato
 
 Shutdown cooling has thin pipes. You cannot connect it above 440 psi (3.03 MPa).
 
-1. On the Primary tab, type 1700 in **Pressure setting**, its lowest value. The relief valve opens briefly again.
+1. On the Primary pressure tab, type 1700 in **Pressure setting**, its lowest value. The relief valve opens briefly again.
 2. Press **OFF** under **Heaters**.
 3. Type 50 in **Spray by hand**, press Enter, then press **MANUAL** under **Spray**. More would leave you less time for the valve.
-4. When pressure is below 1600 psi (11.032 MPa), press **CLOSE** under **Accumulator** on the Inventory tab. Check that it reads **ISOLATED**. Above 1615 psi (11.135 MPa) the plant refuses.
+4. When pressure is below 1600 psi (11.032 MPa), press **CLOSE** under **Accumulator** on the Primary inventory tab. Check that it reads **ISOLATED**. Above 1615 psi (11.135 MPa) the plant refuses.
 5. Keep the spray on until pressure is below 413 psi (2.85 MPa). If you stop early, the hot metal of the pressurizer raises it again.
 
 **You have about 8 minutes for the valve.** Pressure falls from 1615 to 665 psi (11.135 to 4.585 MPa) in that time. Below 665 psi the tank pushes its water into the loop, and nothing stops it.
@@ -329,14 +329,14 @@ If **Pressurizer level** passes 80 %, lower the spray.
 
 ### 5.5.6 Cool with RHR
 
-Shutdown cooling, **Cooldown system (RHR)** on the Inventory tab, now takes the heat.
+Shutdown cooling, **Cooldown system (RHR)** on the Primary inventory tab, now takes the heat.
 
-1. On the Inventory tab, set **Cooler flow** to 7 % first. It may read 100 %, which cools the plant several times faster than the limit (section 2.7.3).
+1. On the Primary inventory tab, set **Cooler flow** to 7 % first. It may read 100 %, which cools the plant several times faster than the limit (section 2.7.3).
 2. Press **ALIGN**.
-3. Press **OFF** under **Reactor coolant pump** on the Primary tab.
+3. Press **OFF** under **Reactor coolant pump** on the Primary pressure tab.
 4. Press **STOP** under **Auxiliary feed** on the Secondary tab. RHR removes the heat now.
 5. Leave the spray in **MANUAL** at 50 %. Its water now comes from the charging pumps.
-6. When pressure is below 330 psi (2.275 MPa), press **OFF** under **Spray** on the Primary tab. It took 10 to 26 minutes.
+6. When pressure is below 330 psi (2.275 MPa), press **OFF** under **Spray** on the Primary pressure tab. It took 10 to 26 minutes.
 
 **Do not leave the spray on.** It goes on lowering the pressure for hours, and the coolant pump needs about 335 psi (2.31 MPa) to start again. After **OFF**, pressure rises to 370 to 380 psi (2.55 to 2.62 MPa). That is normal and stays under the 440 psi limit.
 

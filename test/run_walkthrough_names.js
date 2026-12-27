@@ -41,15 +41,15 @@ function red(name, want, run) { var P = copy(); run(P); var n = find(P).filter(f
 var act = function (P, id, n, w) { var s = P.filter(function (p) { return p.id === id; })[0].steps[n - 1], d = s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error(id + ' ' + n + ' has no "' + w + '"'); return d; };
 red('boron with no tab', 'does not name the tab of "Boron target"', function (P) { delete P.filter(function (p) { return p.id === 'pwr_cooldown'; })[0].steps[0].tab; });
 red('boron with no tab in an action put right', 'does not name the tab of "Boron target"', function (P) { var d = act(P, 'pwr_raise_power', 5, 'near the top'); d.t = d.t.replace('Reactor tab: lower', 'Lower'); });
-red('a tab the board does not have', 'names a tab "Pressurizer"', function (P) { var d = act(P, 'pwr_heatup', 8, 'Primary tab'); d.t = d.t.replace('Primary tab', 'Pressurizer tab'); });
-red('the wrong tab', 'does not name the tab of "Spray"', function (P) { P[0].steps[6].tab = 'Inventory'; });
+red('a tab the board does not have', 'names a tab "Pressurizer"', function (P) { var d = act(P, 'pwr_heatup', 8, 'Primary pressure tab'); d.t = d.t.replace('Primary pressure tab', 'Pressurizer tab'); });
+red('the wrong tab', 'does not name the tab of "Spray"', function (P) { P[0].steps[6].tab = 'Primary inventory'; });
 red('a wrong name in front of "on the X tab"', 'reads "Load speed"', function (P) { var d = act(P, 'pwr_raise_power', 3, 'on the Turbine tab does'); d.t = d.t.replace('Load rate', 'Load speed'); });
 red('the wrong tab after "on the"', 'does not name the tab of "Spray"', function (P) { var d = act(P, 'pwr_cooldown', 11, 'OFF is lit under Spray'), D = P.filter(function (p) { return p.id === 'pwr_cooldown'; })[0].steps[10].do; d.t = d.t.replace('Primary', 'Turbine'); D.forEach(function (e) { e.t = e.t.replace('Primary tab: ', ''); }); });
 red('ΔREF asked for with the Turbine tab open', 'does not name the tab a phone has it on: ΔREF', function (P) { act(P, 'pwr_raise_power', 4, 'hold WITHDRAW').line = 'ΔREF went below 0.0. Hold WITHDRAW until it reads above +2.0, then let go.'; });
 red('SLOW with no tab', 'does not name the tab a phone has it on: SLOW', function (P) { act(P, 'pwr_raise_power', 5, 'SLOW').line = 'SLOW is not lit. Press SLOW under Control rods.'; });
 red('no tab', 'does not name the tab of "Letdown"', function (P) { delete P[0].steps[5].tab; });
 red('a header the board does not have', 'names a tab "Pressurizer"', function (P) { P[0].steps[6].tab = 'Pressurizer'; });
-red('a second tab under a header', 'names another in an action', function (P) { act(P, 'pwr_heatup', 7, 'Press AUTO').t = 'Inventory tab: press AUTO under Spray.'; });
+red('a second tab under a header', 'names another in an action', function (P) { act(P, 'pwr_heatup', 7, 'Press AUTO').t = 'Primary inventory tab: press AUTO under Spray.'; });
 red('a heading the board does not have', 'has no heading "Emergency cooling', function (P) { var d = act(P, 'pwr_cooldown', 3, 'Safety injection'); d.t = d.t.replace('Safety injection', 'Emergency cooling'); });
 red('a card of the old board', 'names "SG FEED"', function (P) { act(P, 'pwr_sg_level', 5, 'Main feed').t = 'Secondary tab: press AUTO on SG FEED.'; });
 red('a reading under its old name in the fold', 'names "PRIMARY PRESSURE"', function (P) { P[0].steps[7].learn += ' PRIMARY PRESSURE rises.'; });

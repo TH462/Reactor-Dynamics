@@ -530,7 +530,7 @@
   var HP_OUT = { p: 'control_bank_steps', op: '>=', v: 626.5, and: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'tavg_rate_ind_c_per_hr', op: '<=', v: 0 }], live: true, label: 'the rods are all the way out, so the boron has to warm the water' };
   var HP_TOP = { p: 'control_bank_steps', op: '>=', v: 616.5, and: [{ p: 'tavg_c', op: '<', v: 301.389 }], live: true, label: 'the rods are near the top of their travel, so the boron has to warm the water' };
   var HP_WIDE = { p: 'governor_valve_pct', op: '>=', v: 99, label: 'Governor is at 100 % and Output is short of 100 MW: the water is too cool. The lower boron warms it again.' };
-  function RP_LETDOWN(rows) { return { t: 'Inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown.', line: 'Inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, hl: LD, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
+  function RP_LETDOWN(rows) { return { t: 'Primary inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown.', line: 'Primary inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, hl: LD, fix: true, when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
   /* the way on for a player who waits for hours (review of 1.12.0-rc1, 2026-12-24): xenon cools the water, the rods reach the top and the card would go on asking for WITHDRAW. With the rods near the top and GOVERNOR at 100 % the OUTPUT
    * checks of Raise Power 3 stand down, step 4's does the same, and step 5 has the boron for this plant. `kept`: a tick already there stays while OUTPUT only sags with the steam valves wide open */
   var RP_TOP = { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 80 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor is at 100 % and Output is short: the water is too cool. Step 5 warms it' };
@@ -585,9 +585,9 @@
           alarms: [{ id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the condenser still holds extra water from the dumped steam.', if_on: true }],   /* not listed: subcooling_low. MEASURED 2026-12-26: this plant (128 °F) needs 15 psi for it, over an hour of full spray away */
           do: [{ t: 'Check Coolant temp reads below 200 °F.', rows: [0] },
                { t: 'Check Primary pressure reads below 725 psi.', rows: [1] },
-               { t: 'Primary tab: check OFF is lit under Reactor coolant pump.', rows: [2] },
+               { t: 'Primary pressure tab: check OFF is lit under Reactor coolant pump.', rows: [2] },
                { t: 'Reactor tab: check Control rods and Shutdown rods both read 0 of 627.', rows: [3, 4] },
-               { t: 'Primary tab: press ON under Reactor coolant pump. Coolant flow then reads above 90 %.', rows: [5] }],
+               { t: 'Primary pressure tab: press ON under Reactor coolant pump. Coolant flow then reads above 90 %.', rows: [5] }],
           control: 'RCP ON/OFF', target: 'Coolant flow above 90 %',
           wait_speed: 1, speed_text: true,
           cmd: { action: 'set_rcp', running: true }, hold: 30,
@@ -911,7 +911,7 @@
          * THE EFFECT IS ASSERTED, not just the write — see the confirmation step after the
          * ride, which reads the flow AND the RHR lineup together. A `letdown_orifice_a` tick
          * alone would pass on a plant whose cross-connect was still carrying everything. */
-        { tab: 'Inventory', text: 'Open letdown, the way water leaves the plant, before rising pressure closes the other way out.',
+        { tab: 'Primary inventory', text: 'Open letdown, the way water leaves the plant, before rising pressure closes the other way out.',
           alarms: [{ id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the condenser still holds extra water from the dumped steam.', if_on: true }],
           do: [{ t: 'Press OPEN under Letdown.', rows: [0] }],
           /* layman #952 S-6 (2026-12-17): "the orifices" is no board label; the card reads LETDOWN */
@@ -982,7 +982,7 @@
          * WHY SPRAY BEFORE HEAT: the spray is the only brake on the climb the next step starts,
          * so it goes in service while nothing is happening. That is also the lineup order
          * `pwr_cooldown` leaves the plant in (#624). */
-        { tab: 'Primary', text: 'Turn on pressurizer spray before the heaters start raising pressure.',
+        { tab: 'Primary pressure', text: 'Turn on pressurizer spray before the heaters start raising pressure.',
           alarms: [{ id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the condenser still holds extra water from the dumped steam.', if_on: true }],
           do: [{ t: 'Press AUTO under Spray. Nothing else changes yet.', rows: [0] }],
           control: 'Pressurizer Spray (PZR)', target: 'AUTO lit under Spray',
@@ -1092,10 +1092,10 @@
                    { id: 'turbine_trip', keeps_speed: true },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the condenser still holds extra water from the dumped steam.', if_on: true }],
           /* #863: the cold plant arrives with Cooler flow open (RHR carries its decay heat), so this is an action, no longer a check with a fix line */
-          do: [{ t: 'Inventory tab: type 0 in Cooler flow and press Enter, so RHR stops cooling the water.', hl: HX, rows: [0], until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
-               { t: 'Primary tab: press OFF under Heaters.', hl: HO, rows: [1, 2], fix: true, until: { p: 'heater_off_lit', op: '>', v: 0 } },
+          do: [{ t: 'Primary inventory tab: type 0 in Cooler flow and press Enter, so RHR stops cooling the water.', hl: HX, rows: [0], until: { p: 'rhr_hx_fraction', op: '<', v: 0.005 } },
+               { t: 'Primary pressure tab: press OFF under Heaters.', hl: HO, rows: [1, 2], fix: true, until: { p: 'heater_off_lit', op: '>', v: 0 } },
                { t: 'Leave the heaters off until Coolant temp reads 330 °F, or the relief valve opens again and again.', hl: [], rows: [1, 2] },
-               { t: 'Primary tab: press AUTO under Heaters.', hl: HA, rows: [3, 4], until: { p: 'heater_auto', op: '>', v: 0 } },
+               { t: 'Primary pressure tab: press AUTO under Heaters.', hl: HA, rows: [3, 4], until: { p: 'heater_auto', op: '>', v: 0 } },
                COND({ t: 'Wait for Primary pressure to read 665 psi.', hl: [], rows: [4] }, 'Keep Subcooling (how far the water is below boiling) above 20 °F.', [5])],
         /* MEASURED 2026-12-26: 356 psi at most, typical; 339 for a player five plant-minutes late at each Continue */
           control: 'Pressurizer Heaters (PZR)', target: 'Cooler flow 0 %; OFF lit under Heaters; Coolant temp 330 °F, then AUTO lit under Heaters; Primary pressure rising to 665 psi',
@@ -1272,7 +1272,7 @@
         /* NOT "the green ring" (#653 S-8, 2026-09-15 layman playtest): there is no green in the
          * highlight vocabulary — `hl` draws a CYAN pulsing halo, rgba(90,240,255,…), since #743.
          * Named by BEHAVIOUR rather than colour so a palette change cannot make it wrong again. */
-        { tab: 'Inventory', text: 'Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.',
+        { tab: 'Primary inventory', text: 'Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.',
           alarms: [{ id: 'accum_aligned', when: 'when the valve opens', why: 'because Primary pressure is still under 1615 psi. It goes out by itself above that, in step 10.' },
                    { id: 'low_tavg', when: 'on since step 8', why: 'because the plant is not at its normal temperature and pressure yet, and the turbine is off.', held: true },
                    { id: 'pzr_pressure_low', held: true },
@@ -1480,7 +1480,7 @@
          * which at this point can only be the orifices. Two entries, because either one alone
          * passes on the wrong plant: flow > 0 is satisfied by a cross-connect still in service,
          * and RHR out is satisfied by a plant with no letdown path at all. */
-        { tab: 'Inventory', text: 'Confirm water still leaves through letdown now that RHR has closed.',
+        { tab: 'Primary inventory', text: 'Confirm water still leaves through letdown now that RHR has closed.',
           alarms: [{ id: 'pzr_level_dev_high', when: 'on since step 10', why: 'because warm water takes up more room. Level control lets the extra water out, and the alarm goes out by itself, in step 13 at the latest.', held: true, while: { p: 'pzr_level_pct', op: '<', v: 75 } },
                    { id: 'pzr_pressure_low', when: 'on since step 8', why: 'because Primary pressure is not at its normal value until step 13, and the turbine is off.', held: true },
                    { id: 'pzr_pressure_lolo', held: true },
@@ -1585,9 +1585,9 @@
                    { id: 'pzr_pressure_lolo', own: 'It goes out above 1800 psi.', held: true },
                    { id: 'turbine_trip', held: true },
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the condenser still holds extra water from the dumped steam.', if_on: true }],
-          do: [{ t: 'Inventory tab: check AUTO is lit under Safety injection. If not, press AUTO.', rows: [0] },
-               { t: 'Primary tab: type 2235 in Pressure setting and press Enter.', hl: PS, rows: [1, 3], until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
-               { t: 'Primary tab: check AUTO is lit under Heaters. If not, press AUTO.', hl: HA, rows: [2, 3], until: { p: 'heater_auto', op: '>', v: 0 } },
+          do: [{ t: 'Primary inventory tab: check AUTO is lit under Safety injection. If not, press AUTO.', rows: [0] },
+               { t: 'Primary pressure tab: type 2235 in Pressure setting and press Enter.', hl: PS, rows: [1, 3], until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
+               { t: 'Primary pressure tab: check AUTO is lit under Heaters. If not, press AUTO.', hl: HA, rows: [2, 3], until: { p: 'heater_auto', op: '>', v: 0 } },
                { t: 'Wait for Primary pressure to read above 2200 psi.', proves: [3], rows: [3] },
                { t: 'If TRIP BLOCKS on the Reactor tab flashes, leave it alone.', rows: [3] }],
           /* no step-level `speed_text` since #809 item 8 split this into 14a (1x) and 14b (600x): each
@@ -1687,12 +1687,12 @@
                    { id: 'hotwell_lvl_hi', when: 'on since the cooldown', why: 'because the condenser still holds extra water from the dumped steam.', if_on: true }],
           do: [{ t: 'Check Coolant temp reads 544 to 549 °F.', rows: [0] },
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
-               { t: 'Pressure setting on the Primary tab does not read 2235 psi. Type 2235 in it and press Enter.', hl: PS, line: 'Primary tab: type 2235 in Pressure setting and press Enter.', rows: [1], fix: true, until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
+               { t: 'Pressure setting on the Primary pressure tab does not read 2235 psi. Type 2235 in it and press Enter.', hl: PS, line: 'Primary pressure tab: type 2235 in Pressure setting and press Enter.', rows: [1], fix: true, until: { p: 'pressure_setpoint', op: '~', v: 15.40976, tol: 0.00344 } },
                { t: 'Secondary tab: check Steam to air reads 0 % and Pressure under Steam dump near 1020 psi.', line: 'Secondary tab: check Steam to air 0 %, Pressure under Steam dump near 1020 psi.', rows: [2, 3] },
                { t: 'Reactor tab: check Source range is steady and Startup rate reads −0.02 to +0.02.', rows: [4, 5] },
                { t: 'Reactor tab: check Control rods read 0 and Boron target reads HOLD.', rows: [6, 7] },
                { t: 'Check Reactor power reads below 1 %.', rows: [8] },
-               { t: 'Inventory tab: check Accumulator reads ARMED and Water left 100 %.', rows: [9, 10] }],
+               { t: 'Primary inventory tab: check Accumulator reads ARMED and Water left 100 %.', rows: [9, 10] }],
         more_if: [{ p: 'power_pct', op: '>=', v: 0.05, own: true, say: 'If Reactor power reads above 0 %, stop. Check Control rods and Boron target.' }],
           hold: 60, wait_hint: false,   /* the replay must see the 30 s SOURCE RANGE window full: 2x (#809) */
           wait_speed: 10, speed_text: true,
@@ -1844,10 +1844,10 @@
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
           do: [{ t: 'Check Coolant temp reads 544 to 549 °F.', rows: [0] },
                { t: 'Check Primary pressure reads 2200 to 2270 psi.', rows: [1] },
-               { t: 'Primary tab: check Coolant flow reads 90 % or more.', rows: [2] },   /* on the phone it stands on this tab only */
+               { t: 'Primary pressure tab: check Coolant flow reads 90 % or more.', rows: [2] },   /* on the phone it stands on this tab only */
                { t: 'Reactor tab: check Startup rate reads −0.02 to +0.02.', rows: [3] },
                { t: 'Check Shutdown rods read 627 of 627.', rows: [4] },
-               { t: 'Inventory tab: check AUTO is lit under Safety injection.', rows: [5] }],
+               { t: 'Primary inventory tab: check AUTO is lit under Safety injection.', rows: [5] }],
           past: { p: 'power_pct', op: '>', v: 1 },
           wait_speed: 1, speed_text: true,
           accs: [{ p: 'tavg_c', op: '~', v: 285.83, tol: 1.66,
@@ -3855,7 +3855,7 @@
         { p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow 100 %' },
       ],
       steps: [
-        { tab: 'Primary', text: 'Switch both pressure controls off and see that pressure holds.',
+        { tab: 'Primary pressure', text: 'Switch both pressure controls off and see that pressure holds.',
           do: [{ t: 'Press OFF under Heaters.', rows: [0] },
                { t: 'Press OFF under Spray.', rows: [1] },
                { t: 'Watch Primary pressure for a plant-minute: it holds near 2235 psi.', rows: [2] }],
@@ -3876,7 +3876,7 @@
                    tick: 'Primary pressure steady for a plant-minute',
                    label: 'Primary pressure steady for a plant-minute' }],
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Off'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
-        { tab: 'Primary', text: 'Lower the pressure to 2200 psi with spray.',
+        { tab: 'Primary pressure', text: 'Lower the pressure to 2200 psi with spray.',
           /* the spray off and pressure above what the check takes: the first line asks for MANUAL again and rings it. It says what the board shows now, because it also comes after an OFF at the right moment when pressure climbs back (2026-12-26) */
           do: [{ t: 'The spray is off and Primary pressure is above 2205 psi. Press MANUAL under Spray.', line: 'Primary pressure is above 2205 psi. Press MANUAL under Spray.', rows: [1], fix: true, hl: ['Pressurizer Spray — Manual'], until: { p: 'spray_demand_pct', op: '>', v: 0 }, when: { p: 'pressure_mpa', op: '>', v: 15.206 } },
                { t: 'Press MANUAL under Spray. Spray by hand will read 50 %.', hl: ['Pressurizer Spray — Manual'], rows: [0], until: { p: 'spray_demand_pct', op: '>', v: 0 } },
@@ -3903,7 +3903,7 @@
                    tick: 'Subcooling 41 °F or lower',
                    label: 'Subcooling 41 °F or lower' }],
           hl: ['Pressurizer Spray — Manual', 'Pressurizer Spray — Off'], hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
-        { tab: 'Primary', text: 'Raise the pressure again with the heaters. They are much slower than the spray.',
+        { tab: 'Primary pressure', text: 'Raise the pressure again with the heaters. They are much slower than the spray.',
           do: [{ t: 'Pressure is too low. Type 100 in Power by hand, press Enter, then press MANUAL under Heaters.', hl: HM, line: 'Pressure is too low. Type 100 in Power by hand, press Enter, then MANUAL.', rows: [0, 1], fix: true, until: { p: 'heater_power_pct', op: '~', v: 100, tol: 0.5 }, when: { p: 'pressure_mpa', op: '<', v: 14.755 } },
                { t: 'Press MANUAL under Heaters. Power by hand will read 50 %.', hl: HM, rows: [0, 1], until: { p: 'heater_off_lit', op: '<', v: 1 } },
                { t: 'Wait for Primary pressure to read 2235 psi.', hl: [], line: 'Wait for Primary pressure to read 2235 psi.', proves: [1], rows: [1] },
@@ -3923,7 +3923,7 @@
                    label: 'Primary pressure 2235 psi or higher' },
                  { cont: true, p: 'subcooling_c', op: '>', v: 23.056, tick: 'Subcooling 42 °F or higher', label: 'Subcooling back to 42 °F or higher' }],
           hl: ['Pressurizer Heater — Manual'], hl_watch: ['Pressurizer Heaters (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
-        { tab: 'Primary', text: 'Switch both controls to AUTO.',
+        { tab: 'Primary pressure', text: 'Switch both controls to AUTO.',
           do: [{ t: 'Press AUTO under Heaters.', rows: [0] },
                { t: 'Press AUTO under Spray.', rows: [1] }],
           control: 'Pressurizer Heaters (PZR)', target: 'AUTO lit under Heaters and Spray',
@@ -3939,7 +3939,7 @@
                    tick: 'AUTO lit under Spray',
                    label: 'AUTO lit under Spray' }],
           hl: ['Pressurizer Heater — Auto', 'Pressurizer Spray — Auto'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)'] },
-        { tab: 'Primary', text: 'Lower Pressure setting, the pressure AUTO aims for, and watch AUTO open the spray.',
+        { tab: 'Primary pressure', text: 'Lower Pressure setting, the pressure AUTO aims for, and watch AUTO open the spray.',
           do: [{ t: 'Type 2180 in Pressure setting and press Enter.', hl: PS, rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.03, tol: 0.03 } },
                { t: 'Wait for Primary pressure to read 2215 psi or lower. The spray opens by itself.', rows: [1] },
                { t: 'AUTO is not lit under Spray. Press it.', hl: ['Pressurizer Spray — Auto'], rows: [1], fix: true, until: { p: 'spray_auto', op: '>', v: 0 } }],
@@ -3956,7 +3956,7 @@
                    tick: 'Primary pressure 2215 psi or lower',
                    label: 'Primary pressure 2215 psi or lower' }],
           hl: ['Pressure SP'], hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure'] },
-        { tab: 'Primary', text: 'Put Pressure setting back and watch AUTO use the heaters.',
+        { tab: 'Primary pressure', text: 'Put Pressure setting back and watch AUTO use the heaters.',
           do: [{ t: 'Type 2235 in Pressure setting and press Enter.', hl: PS, rows: [0], until: { p: 'pressure_setpoint', op: '~', v: 15.41, tol: 0.03 } },
                { t: 'Wait for Primary pressure to read 2225 psi or higher.', rows: [1] },
                { t: 'AUTO is not lit under Heaters. Press it.', hl: HA, rows: [1], fix: true, until: { p: 'heater_auto', op: '>', v: 0 } }],
@@ -4509,9 +4509,9 @@
           do: [{ t: 'Type 15 in Load and press Enter.', hl: LO, rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 } },
                COND(LP_KEEP('Keep Coolant temp between 547 and 557 °F', ' until Output stays near 15 MW for 30 plant-seconds. Leave Load alone for 2 plant-minutes.', [0, 1, 2], 285.83, 291.39), 'Leave Load rate at 2 MW/min or less.', [7], true),
                { t: 'If Coolant temp reads 557 °F or more, tap INSERT 4 times.', hl: IN, n: -4, rows: [0, 1, 2], when: [{ p: 'tavg_c', op: '>=', v: 291.39 }, { p: 'load_cmd_mwe', op: '~', v: 15, tol: 0.5 }], line: 'Coolant temp is 557 °F or more. Tap INSERT 4 times, then wait a plant-minute.' },
-               { t: 'Inventory tab: if Cooldown rate reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', hl: WD, n: 5, rows: [3, 5], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, line: 'Inventory tab: Cooldown rate below −30 °F/hr. Tap WITHDRAW 5 times, wait a plant-minute.' },
+               { t: 'Primary inventory tab: if Cooldown rate reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.', hl: WD, n: 5, rows: [3, 5], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -16.94 }, line: 'Primary inventory tab: Cooldown rate below −30 °F/hr. Tap WITHDRAW 5 times, wait a plant-minute.' },
                { t: 'If Coolant temp reads below 547 °F, tap WITHDRAW 5 times.', hl: WD, n: 5, rows: [4], when: { p: 'tavg_c', op: '<', v: 285.83 }, line: 'Coolant temp is below 547 °F. Tap WITHDRAW 5 times, then wait a plant-minute.' },
-               { t: 'Wait a plant-minute, then read Coolant temp and, on the Inventory tab, Cooldown rate.', wait_s: 60, rows: [0, 1, 2, 3, 4, 5], pace: true },
+               { t: 'Wait a plant-minute, then read Coolant temp and, on the Primary inventory tab, Cooldown rate.', wait_s: 60, rows: [0, 1, 2, 3, 4, 5], pace: true },
                /* a player who left the clock running after step 4: xenon grows for hours after a load cut, the rods run out at 627 and the water falls to 496 °F (MEASURED 2026-12-24) */
                { t: 'Coolant temp is above 561 °F. Tap INSERT 4 times.', hl: IN, n: -4, wait_s: 60, rows: [3, 4, 5], fix: true, when: { p: 'tavg_c', op: '>', v: 294.167 }, line: 'Coolant temp is above 561 °F. Tap INSERT 4 times, then wait a plant-minute.' },
                { t: 'The rods are at 619, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [3, 4, 5], fix: true, line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.',
@@ -4519,7 +4519,7 @@
                { t: 'Then wait up to 40 plant-minutes for the water to warm.', hl: [], rows: [3, 4, 5], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Load rate on the Turbine tab reads above 2. Type 2 in it and press Enter.', hl: RA, rows: [0, 1, 2, 7], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },   /* the player who came with 5 in it: the check on it stands last */
                { t: 'Steam dump reads ARMED on the Secondary tab. When its AUTO turns yellow, press it.', hl: ['Steam Dump — Auto'], hl_when: { yellow: true }, rows: [6], fix: true, until: { p: 'steam_dump_c7', op: '<', v: 0.5 } },
-               { t: 'Inventory tab: wait for Cooldown rate to read between −30 and +30 °F/hr.', hl: [], proves: [3], rows: [3] },
+               { t: 'Primary inventory tab: wait for Cooldown rate to read between −30 and +30 °F/hr.', hl: [], proves: [3], rows: [3] },
                { t: 'Then check Coolant temp still reads 547 to 561 °F (up to 4 degrees above 557 is fine once it holds steady), and Cooldown rate −30 to +30.', hl: [], rows: [4, 5] }],
           more_if: [{ p: 'steam_dump_c7', op: '>', v: 0.5, say: 'If Steam dump reads ARMED, it opens when the water gets hot. The action for it appears when its AUTO turns yellow.' },
                     { p: 'steam_pressure_mpa', op: '>', v: 7.136, say: 'If Steam pressure reads high, the water is too hot. Tap INSERT as the rule says.' }],
@@ -4964,7 +4964,7 @@
                    tick: 'Boron 880 ppm or more',
                    label: 'Boron 880 ppm or more' }],
           hl: ['Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration'] },
-        { tab: 'Primary', text: 'Lower the pressure so the low-pressure protection can be blocked.',
+        { tab: 'Primary pressure', text: 'Lower the pressure so the low-pressure protection can be blocked.',
           alarms: [{ id: 'porv_open', when: 'as you lower Pressure setting', why: 'because the relief valve opens when pressure is 100 psi above it. It goes out about 25 plant-seconds later, once the pressure has fallen.' },
                    { id: 'pzr_pressure_low', when: 'below 2150 psi', why: 'because you are lowering the pressure on purpose. It stays on.', while: { p: 'pressure_mpa', op: '>', v: -0.345, of: 'pressure_setpoint' } },
                    { id: 'turbine_trip', why: 'because the turbine is off on purpose.', held: true },
@@ -4996,7 +4996,7 @@
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
           do: [{ t: 'Reactor tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row (pressurizer pressure very low).', rows: [0] },
                { t: 'Press BLOCK on the SI REACTOR TRIP row (SI is safety injection).', rows: [1] },
-               { t: 'Inventory tab: press STOP under Safety injection. Its AUTO light goes out.', rows: [2] }],
+               { t: 'Primary inventory tab: press STOP under Safety injection. Its AUTO light goes out.', rows: [2] }],
           control: 'Trip Blocks', target: 'PZR PRESS LO-LO and SI REACTOR TRIP read BLOCKED on the TRIP BLOCKS list; AUTO dark under Safety injection',
           cmd: { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, hold: 30,
           /* GRADED ON THE LINEUP, NOT ON THE PRESS (#731, 2026-09-13). These two were `cmd`-kind
@@ -5195,7 +5195,7 @@
                     * lane over 4 h, so the label claims only what a player can see. The grading keeps its numbers above. */
                    label: 'Coolant temp fell as Steam pressure fell (gauges and chart)' }],
           hl: ['Steam Dump — Auto', 'Dump Setpoint'], hl_watch: ['Steam Dump Status', 'Tavg', 'SG Pressure'] },
-        { tab: 'Primary', text: 'Lower Pressure setting as far as it goes.',
+        { tab: 'Primary pressure', text: 'Lower Pressure setting as far as it goes.',
           alarms: [{ id: 'porv_open', when: 'as you lower Pressure setting', why: 'because the valve opens when pressure is 100 psi above it, and you just lowered it by 200 psi. It goes out after about ten plant-seconds.' },
                    { id: 'rhr_not_aligned', when: 'on since step 4', why: 'because shutdown cooling (RHR) is not connected until step 9.', held: true },
                    { id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
@@ -5255,7 +5255,7 @@
          * MANUAL. The step does NOT complete — the heater row stays unmet, so it is recoverable
          * and not a soft lock — but nothing on the card explained why, which is what the first
          * sentence of the `note` is now for. */
-        { tab: 'Primary', text: 'Turn off the heaters and lower the pressure with the spray.',
+        { tab: 'Primary pressure', text: 'Turn off the heaters and lower the pressure with the spray.',
           alarms: [{ id: 'accum_aligned', when: 'just below 1615 psi', why: 'because the accumulator valve is still open. It goes out when you close the valve in step 7.' },
                    { id: 'rhr_not_aligned', when: 'on since step 4', why: 'because shutdown cooling (RHR) is not connected until step 9.', held: true },
                    { id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
@@ -5342,7 +5342,7 @@
                            industry: 'PZR spray secured early; RCS pressure no longer falling. RHR suction (step 9) cannot be opened above 440 psi.' } }],
           hl: ['Pressurizer Heater — Off', 'Pressurizer Spray — Manual'], hl_watch: ['Pressurizer Heaters (PZR)', 'Pressurizer Spray (PZR)', 'Primary Pressure'] },
         /* "green ring" -> "pulsing ring" — the sibling of the heatup step, same #653 S-8 fix. */
-        { tab: 'Inventory', text: 'Close the accumulator valve. Below 665 psi the tanks would empty into the plant.',
+        { tab: 'Primary inventory', text: 'Close the accumulator valve. Below 665 psi the tanks would empty into the plant.',
           alarms: [{ id: 'accum_aligned', when: 'on since step 6', why: 'because the accumulator valve is still open. It goes out when you close the valve.', held: true },
                    { id: 'rhr_not_aligned', when: 'on since step 4', why: 'because shutdown cooling (RHR) is not connected until step 9.', held: true },
                    { id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
@@ -5368,7 +5368,7 @@
                     say: { learning: 'Primary pressure fell under 665 psi before the accumulator valve was closed, so the tanks emptied part of their water into the plant. Nothing on this board refills them.',
                            industry: 'Accumulators partly discharged: RCS pressure fell below cover-gas pressure (665 psi) before the isolation valves were shut. No fill path modeled; the tanks stay below full.' } }],
           hl: ['Accumulator valve'], hl_watch: ['Accumulators', 'Primary Pressure'] },
-        { tab: 'Primary', text: 'Keep the spray on until pressure is under the RHR limit.',
+        { tab: 'Primary pressure', text: 'Keep the spray on until pressure is under the RHR limit.',
           alarms: [{ id: 'rhr_not_aligned', when: 'on since step 4', why: 'because shutdown cooling (RHR) is not connected until step 9.', held: true },
                    { id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
@@ -5387,7 +5387,7 @@
            * The spray moves to `hl_watch` (steady) so it is still marked; `control` is
            * '(observe)', so `stepHlLabels`' fallback produces no press target at all. */
           hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure', 'Pressurizer Level'] },
-        { tab: 'Inventory', text: 'Connect RHR to the reactor water so it can cool the plant.',
+        { tab: 'Primary inventory', text: 'Connect RHR to the reactor water so it can cool the plant.',
           alarms: [{ id: 'rhr_not_aligned', when: 'on since step 4', why: 'because shutdown cooling (RHR) is not connected yet. It goes out when you connect it.', held: true },
                    { id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
@@ -5429,7 +5429,7 @@
         { text: 'Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.',
           alarms: [{ id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
-          do: [{ t: 'Primary tab: press OFF under Reactor coolant pump. Coolant flow then falls below 50 %.', proves: [0], rows: [0] },
+          do: [{ t: 'Primary pressure tab: press OFF under Reactor coolant pump. Coolant flow then falls below 50 %.', proves: [0], rows: [0] },
                { t: 'Secondary tab: press STOP under Auxiliary feed.', proves: [1], rows: [1] },
                { t: 'Leave the spray on.', rows: [0, 1] }],
           control: 'RCP ON/OFF', target: 'Coolant flow falling; STOP lit under Auxiliary feed',
@@ -5488,16 +5488,16 @@
         { text: 'Cool to Mode 5 with RHR, under 100 °F/hr.',
           alarms: [{ id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
-          do: [{ t: 'Inventory tab: type 11 in Cooler flow and press Enter.', hl: HX, rows: [0, 1], until: { p: 'rhr_hx_fraction', op: '~', v: 0.11, tol: 0.005, latch: true } },
+          do: [{ t: 'Primary inventory tab: type 11 in Cooler flow and press Enter.', hl: HX, rows: [0, 1], until: { p: 'rhr_hx_fraction', op: '~', v: 0.11, tol: 0.005, latch: true } },
                { t: 'Cooler flow reads above 30 %. Type 11 in it and press Enter.', hl: HX, rows: [0, 1, 2, 3], fix: true, when: [{ p: 'rhr_hx_fraction', op: '>', v: 0.305 }, { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }] },
-               { t: 'OFF is lit under Spray on the Primary tab. Type 50 in Spray by hand, press Enter, then press MANUAL.', line: 'Primary tab: type 50 in Spray by hand, press Enter, then press MANUAL.', hl: ['Pressurizer Spray — Manual'], rows: [1], fix: true, until: { p: 'spray_demand_pct', op: '>', v: 1 } },
+               { t: 'OFF is lit under Spray on the Primary pressure tab. Type 50 in Spray by hand, press Enter, then press MANUAL.', line: 'Primary pressure tab: type 50 in Spray by hand, press Enter, then press MANUAL.', hl: ['Pressurizer Spray — Manual'], rows: [1], fix: true, until: { p: 'spray_demand_pct', op: '>', v: 1 } },
                { t: 'Leave the spray on until Primary pressure reads below 330 psi (Spray may read NO CHARGING at first).', hl: [], rows: [1] },
-               { t: 'Primary tab: when Primary pressure reads 315 to 330 psi, press OFF under Spray.', rows: [2] },
+               { t: 'Primary pressure tab: when Primary pressure reads 315 to 330 psi, press OFF under Spray.', rows: [2] },
                { t: 'Wait for Coolant temp to read below 199 °F.', hl: [], rows: [3] },
-               { t: 'If Cooldown rate reads above −50 °F/hr (for example −20), raise Cooler flow by 3.', hl: HX, n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'Inventory tab: Cooldown rate above −50 °F/hr. Raise Cooler flow by 3, wait 10 plant-minutes.' },
-               { t: 'If Cooldown rate reads below −90 °F/hr, lower Cooler flow by 3.', hl: HX, n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'Inventory tab: Cooldown rate below −90 °F/hr. Lower Cooler flow by 3, wait 10 plant-minutes.' },
+               { t: 'If Cooldown rate reads above −50 °F/hr (for example −20), raise Cooler flow by 3.', hl: HX, n: 3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '>', v: -27.5 }, after_s: 600, line: 'Primary inventory tab: Cooldown rate above −50 °F/hr. Raise Cooler flow by 3, wait 10 plant-minutes.' },
+               { t: 'If Cooldown rate reads below −90 °F/hr, lower Cooler flow by 3.', hl: HX, n: -3, hx: true, rows: [1, 3], when: { p: 'tavg_rate_ind_c_per_hr', op: '<', v: -50.28 }, after_s: 600, line: 'Primary inventory tab: Cooldown rate below −90 °F/hr. Lower Cooler flow by 3, wait 10 plant-minutes.' },
                { t: 'Then wait 10 plant-minutes.', wait_s: 600, rows: [1, 3], pace: true }],
-          rules: 'Inventory tab, after the first 10 plant-minutes:',
+          rules: 'Primary inventory tab, after the first 10 plant-minutes:',
           control: 'Residual Heat Removal (RHR)', target: 'Coolant temp below 199 °F',
           wait_hint: false,
           /* HOLD 9000 -> 7200 s (#729), and 5400 was tried first — see the end of this note. 9000 s was authored for the 25 % split, which reaches
@@ -5595,7 +5595,7 @@
                    wait_speed: 60, label: 'Coolant temp below 199 °F' }],
           hl: ['RHR — HX Split', 'Pressurizer Spray — Off'], hl_watch: ['Residual Heat Removal (RHR)', 'Pressurizer Spray (PZR)', 'Primary Pressure', 'Tavg'] },
         /* Step 11 shut the spray at 330 psi (#973); this is the check that it is. */
-        { tab: 'Primary', text: 'Check the spray is shut now that the plant is cold.',
+        { tab: 'Primary pressure', text: 'Check the spray is shut now that the plant is cold.',
           alarms: [{ id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
           do: [{ t: 'If OFF is not lit under Spray, press it.', rows: [0] }],
@@ -5641,9 +5641,9 @@
           alarms: [{ id: 'hotwell_lvl_hi', why: 'because the steam you dumped is now water in the condenser. The extra flows back to the storage tank.' },
                    { id: 'reactor_trip', when: 'on since the shutdown', why: 'because you shut the reactor down with SCRAM. It goes out in step 14, where you reset SCRAM.', if_on: true, by_scram: true }],
           do: [{ t: 'Check Coolant temp reads below 199 °F.', rows: [0] },
-               { t: 'Primary tab: check OFF is lit under Reactor coolant pump.', rows: [1] },
-               { t: 'Inventory tab: check Accumulator reads ISOLATED and Water left 100 %.', rows: [2] },
-               { t: 'Inventory tab: check ALIGN is lit and Cooler flow reads above 0 %.', rows: [3, 4] }],
+               { t: 'Primary pressure tab: check OFF is lit under Reactor coolant pump.', rows: [1] },
+               { t: 'Primary inventory tab: check Accumulator reads ISOLATED and Water left 100 %.', rows: [2] },
+               { t: 'Primary inventory tab: check ALIGN is lit and Cooler flow reads above 0 %.', rows: [3, 4] }],
           wait_speed: 1, speed_text: true,
           /* LAYMAN 2026-12-20 S-2: SHUTDOWN ROD POSITION read 627 of 627 at Mode 5 and the reviewer thought a step was missed.
            * Mode 5 is temperature (Ginna TS Bases, ML20339A221 l.14058: "MODE 5 (≤ 200ºF)") with the shutdown margin held by
@@ -6269,10 +6269,10 @@
      * instructor.checklist; `open`: the full step is showing. When only a kept limit holds Continue, the line says that limit. A button: its press opens the
      * full step (put the class `ckl-phone` on the element round #cklRun). An action must fit three lines at 360 px: run_ckl_short reckons it,
      * verify_ckl_short_ui measures it. The words in brackets, which say where a control is, are left to the open step. */
-    /* the tab over the line belongs to the line, not to the step (2026-12-26, played on the phone: "Inventory tab, Type 15 in Load"): the step's tab, only when the line names something that stands on that tab and nowhere
+    /* the tab over the line belongs to the line, not to the step (2026-12-26, played on the phone: "Primary inventory tab, Type 15 in Load"): the step's tab, only when the line names something that stands on that tab and nowhere
      * in sight. test/verify_walkthrough_board_ui.js holds this table against the running board, both ways */
     ON_TAB: { Reactor: /\b(?:SLOW|MED|FAST|TRIP BLOCKS|BLOCK|BLOCKED|1\/M PLOT|Plot point|Boron target|Shutdown rods|Startup rate|Source range|Intermediate range)\b|ΔREF|"In the coolant"/,
-      Primary: /\b(?:Heaters|Spray|Spray by hand|Power by hand|Pressure setting|Relief valves?|Reactor coolant pump|Coolant flow)\b/, Inventory: /\b(?:Safety injection|Charging|Letdown|Accumulator|Water left|Cooldown system|Cooler flow|Cooldown rate|ISOLATE|ALIGN)\b/,
+      'Primary pressure': /\b(?:Heaters|Spray|Spray by hand|Power by hand|Pressure setting|Relief valves?|Reactor coolant pump|Coolant flow)\b/, 'Primary inventory': /\b(?:Safety injection|Charging|Letdown|Accumulator|Water left|Cooldown system|Cooler flow|Cooldown rate|ISOLATE|ALIGN)\b/,
       Secondary: /\b(?:Auxiliary feed|Main feed|Feed by hand|Feed flow|Steam flow|Steam dump|Dump setting|Holds|Steam to air|Main steam valve)\b/, Turbine: /\b(?:TRIP|LATCH|UNLOAD|Load rate|Governor|Vacuum)\b/ },
     lineTab: function (st, t) { var r = st.tab && S.ON_TAB[st.tab]; return r && !/ tab\b/.test(t) && r.test(t) ? st.tab : ''; },
     lineText: function (t) { return t.replace(/ \([^)]*\)/g, ''); },

@@ -570,8 +570,8 @@
     Object.keys(TABS).forEach(function (i) { var sel = i === page; parts(i).forEach(function (x) { x.classList.toggle('cc-open', i === open); x.classList.toggle('cc-sel', sel); }); el.tabs[i].setAttribute('aria-selected', sel ? 'true' : 'false'); el.tabs[i].tabIndex = sel ? 0 : -1; if (sel) el.slot.setAttribute('aria-labelledby', el.tabs[i].id); });
     if (mark) [].concat([].slice.call(el.bodies[page].querySelectorAll('.cc-mark')), el.pin ? [].slice.call(el.pin.querySelectorAll('.cc-mark')) : []).forEach(function (x) { x.classList.remove('cc-flash'); void x.offsetWidth; x.classList.add('cc-flash'); });   // the eye finds it
     el.slot.appendChild(el.bodies[page]); lend(shown('emergency'));
-    /* A TAB OPENS AT ITS TOP (play-test 2026-12-26: Primary opened at Relief, where Reactor had been left, its heaters and spray out of sight). What a walkthrough asks for is then brought into sight by the phone's bring() */
-    el.slot.scrollTop = 0; if (PH()) PH().opened();
+    /* A TAB OPENS AT ITS TOP (play-test 2026-12-26: Primary opened at Relief, where Reactor had been left, its heaters and spray out of sight). What a walkthrough asks for is then brought into sight: seek(), on the phone its bring() */
+    el.slot.scrollTop = 0; el.sought = ''; if (PH()) PH().opened(); else if (mark) into(el.bodies[page].querySelector('.cc-mark'));
     var s = RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); if (s) tick(s); guide(); dim();
   }
   /* A walkthrough lights a control that may be on a page that is shut: then its tab is lit, and once it is
@@ -584,7 +584,12 @@
       var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
     }); });
     Object.keys(TABS).forEach(function (k) { parts(k).forEach(function (x) { x.classList.toggle('cc-want', want[k] === 'press'); x.classList.toggle('cc-want2', want[k] === 'see'); }); });
-    Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags(); dim();
+    Object.keys(el.tags).forEach(function (i) { el.tags[i].e.classList.toggle('cc-guide', !!lit[i]); }); el.guide = lit; tags(); dim(); if (el.col) seek();
+  }
+  /* A LOW WINDOW: a long tab scrolls, so a machine clicked on the diagram and the control a walkthrough step asks for are scrolled into sight. Once for each control, never against the player's own scrolling */
+  function into(e) { if (!e || !el.col) return; var b = el.slot.getBoundingClientRect(), r = e.getBoundingClientRect(); if (r.bottom > b.bottom - 4) el.slot.scrollTop += Math.min(r.top - b.top - 4, r.bottom - b.bottom + 10); else if (r.top < b.top) el.slot.scrollTop += r.top - b.top - 4; }
+  function seek() {
+    var g = el.slot.querySelector('.ckl-step-glow:not(.ckl-step-done), .bd-key-press'), t = g && g.closest('[data-item]'), k = t ? page + t.getAttribute('data-item') : ''; if (k === el.sought) return; el.sought = k; if (t) into(t.closest('.cc-row') || t);
   }
   function tags() {
     var G = el.guide || {};

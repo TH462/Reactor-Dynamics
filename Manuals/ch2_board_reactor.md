@@ -7,7 +7,7 @@ This chapter covers how the board works, then the reactor side. Chapter 3 covers
 ## 2.1 How the board works
 <!-- was 03 §14.1 -->
 
-The board has three parts: a row of six readings across the top, the plant diagram under it, and one control panel to the right of the diagram. Every control is in the panel. There are none on the diagram. A phone has the same three parts, one above the other (section 2.1.7).
+The board has three parts: a row of six readings across the top, the plant diagram under it, and one control panel to the right of the diagram. Drag the line between the two to make the panel wider or narrower. Every control is in the panel. There are none on the diagram. A phone has the same three parts, one above the other (section 2.1.7).
 
 **The diagram always shows the real plant:** the water, the steam, the leaks and where each valve stands. Orange pipes carry hot water away from the reactor. Green pipes carry it back. The numbers are gauges, and a failed gauge shows a wrong number. The automatic controls believe it. Section 4.3 explains how to notice.
 
@@ -45,25 +45,27 @@ Click a gauge to see it large, with the last ten minutes and every limit written
 
 ### 2.1.2 The control panel
 
-**SCRAM** is at the top, with the state of the reactor beside it. **Control rods** and **Load** are always in sight. Beside the rod keys stand **Reactor power** and **ΔREF**. Below 5 % power, **Source range** or **Intermediate range** and **Startup rate** stand there instead. The other controls are under seven tabs. Press the letter on your keyboard, or click the tab.
+**SCRAM** is at the top, with the state of the reactor beside it. **Control rods** and **Load** are always in sight. Beside the rod keys stands a gauge of **ΔREF**, with **Coolant temp**, its target and **ΔT hot − cold** under it. Below 5 % power the gauge shows **Startup rate** instead. The other controls are under seven tabs, and an eighth, **Overview**, has none. Press the letter on your keyboard, or click the tab.
 
 | Tab | Key | What is under it |
 |---|---|---|
-| Reactor | R | **Boron target**, **Shutdown rods**, **Neutrons**, **Core**, **Trips** |
-| Primary | P | **Reactor coolant pump**, **Pressurizer**, **Heaters**, **Spray**, **Relief valves** |
-| Inventory | I | **Charging**, **Letdown**, **Safety injection**, **Accumulator**, **Cooldown system (RHR)** |
+| Overview | O | No controls. The diagram shows the readings of all tabs at once. A small window shows them with their own tab only |
+| Reactor | R | **Boron target**, **Shutdown rods**, **Neutrons**, **Trips** |
+| Primary pressure | P | **Reactor coolant pump**, **Pressurizer**, **Heaters**, **Spray**, **Relief valves** |
+| Primary inventory | I | **Charging**, **Letdown**, **Safety injection**, **Accumulator**, **Cooldown system (RHR)** |
 | Containment | C | Pressure, temperature, fans and water spray. Readings only |
 | Secondary | S | **Main feed**, **Auxiliary feed**, **Main steam valve**, **Steam dump**, **Steam to air** |
 | Turbine | T | **Turbine**, **Condenser** |
 | Emergency | E | The controls most accidents need, repeated from the other tabs |
 
-- **From the diagram.** Click a part of the plant to open its tab. The rest of the plant goes dim. Click a free place to close the tab. Press the letter of the open tab to go back to the tab before it.
-- **More readings.** While a tab is open, the diagram shows more readings of that part. **Relief pipe** and **Relief tank**, for example, show with the Primary or the Emergency tab.
+- **From the diagram.** Click a part of the plant to open its tab. The parts that belong to the tab get a quiet frame. Click a free place to go back to **Overview**. Press the letter of the open tab to go back to the tab before it.
+- **More readings.** While a tab is open, the diagram shows more readings of that part. **Relief pipe** and **Relief tank**, for example, show with the Primary pressure or the Emergency tab.
 - **From a control.** Point at a control and the part it controls gets an outline.
-- **Two tabs at once.** In a large window a small button with a pin stands beside the tabs. It keeps the open tab in sight beside the next one you open. The plant is drawn smaller meanwhile. **Unpin** puts it back.
+- **The range to keep.** When a walkthrough step names a range, the gauge marks it in light blue. The number is green inside the range and yellow outside it.
+- **Two flows.** Under Main feed one bar compares feed with steam, and under Charging one compares charging with letdown. The mark stands in the middle when the two are equal.
 - **Colored tabs.** A tab turns yellow or red when an alarm belongs to it.
 - **Scanner.** Point at anything. The line under the diagram says what it is. Click the line to see more.
-- **Number boxes.** Type a number and press Enter, or use the small arrows. **Power by hand** and **Spray by hand** are gray while **AUTO** is lit, because the plant then sets the number. **Flow by hand** appears only when **MANUAL** is lit under **Charging**.
+- **Number boxes.** Click into the box, type a number and press Enter, or use the small arrows. **Power by hand** and **Spray by hand** are gray while **AUTO** is lit, because the plant then sets the number. **Flow by hand** appears only when **MANUAL** is lit under **Charging**.
 - **OPEN and CLOSE.** A single button beside a valve names what a press will do. The word before it is the state.
 
 ### 2.1.3 AUTO and MANUAL
@@ -319,7 +321,7 @@ It is a tall tank, part water and part steam, joined to the hot leg, the pipe th
 ### 2.4.1 What you can do
 <!-- was 03 §5.2, 03 §5.3, 03 §6.1, 03 §6.2 -->
 
-Everything is on the Primary tab. Type the pressure you want in **Pressure setting** and press Enter. With **Spray** and **Heaters** in **AUTO** the plant holds it.
+Everything is on the Primary pressure tab. Type the pressure you want in **Pressure setting** and press Enter. With **Spray** and **Heaters** in **AUTO** the plant holds it.
 
 To raise pressure by hand, press **OFF** under **Spray** first. Otherwise the spray works against the heaters.
 
@@ -341,7 +343,7 @@ Both valves are also on the Emergency tab.
 | **Relief pipe** | 122 °F (50 °C) | It rises when steam is passing the valve |
 | **Relief tank** | 3 psig (0.02 MPa), which is pressure above the outside air | It rises while a relief valve is passing |
 
-**Safety valves** and **Relief pipe** are on the diagram while the Primary tab is open.
+**Safety valves** and **Relief pipe** are on the diagram while the Primary pressure tab is open.
 
 ### 2.4.3 What happens at each pressure
 
@@ -435,11 +437,11 @@ Two small flows keep the right amount of water in the reactor loop. The charging
 ### 2.5.1 What you can do
 <!-- was 03 §7.1, 03 §7.2, 03 §7.4 -->
 
-On the Inventory tab, **AUTO** under **Charging** and **OPEN** under **Letdown** let the plant hold the level. To set the charging flow yourself, press **MANUAL** and type gallons per minute in **Flow by hand**. Section 2.5.5 covers the boron.
+On the Primary inventory tab, **AUTO** under **Charging** and **OPEN** under **Letdown** let the plant hold the level. To set the charging flow yourself, press **MANUAL** and type gallons per minute in **Flow by hand**. Section 2.5.5 covers the boron.
 
 ### 2.5.2 What to watch
 
-At full power the flows read about 7 gpm (26 L/min) **Charging**, 12 gpm (45 L/min) **Letdown** and 5 gpm (19 L/min) **Seal water**. **Seal water** is water the charging pump sends to the coolant pump's shaft seals. It reads under **Reactor coolant pump** on the Primary tab. It ends up in the loop too, so in and out balance.
+At full power the flows read about 7 gpm (26 L/min) **Charging**, 12 gpm (45 L/min) **Letdown** and 5 gpm (19 L/min) **Seal water**. **Seal water** is water the charging pump sends to the coolant pump's shaft seals. It reads under **Reactor coolant pump** on the Primary pressure tab. It ends up in the loop too, so in and out balance.
 
 **Pressurizer level** shows the result. The right level is not one number. Water swells as it warms, so the target rises from 25 % at no load to about 62 % at full power. The bracket marked **NORM** on the pressurizer shows the band that is right now.
 
@@ -497,7 +499,7 @@ After safety injection, read **Boron** before you type a target. The injected wa
 ## 2.6 Coolant pump and flow
 <!-- was 03 §8.1, 03 §8.2 -->
 
-The reactor coolant pump (RCP) drives water through the core and the steam generator. This plant has one. **ON** and **OFF** are under **Reactor coolant pump** on the Primary tab, and beside **Coolant pump** on the Emergency tab.
+The reactor coolant pump (RCP) drives water through the core and the steam generator. This plant has one. **ON** and **OFF** are under **Reactor coolant pump** on the Primary pressure tab, and beside **Coolant pump** on the Emergency tab.
 
 Do not stop it at power. **Coolant flow** falls at once, and the reactor trips when flow is below 87 % and power is above 8 %.
 
@@ -523,7 +525,7 @@ At full power these three systems stand ready and do nothing.
 ### 2.7.1 Safety injection
 <!-- was 03 §11.0 -->
 
-**Safety injection** puts water back into the reactor in an emergency. It is the emergency core cooling system (ECCS). Its pumps push borated water from the **ECCS tank** into the loop. Its controls are on the Inventory tab and the Emergency tab. Leave it in **AUTO**.
+**Safety injection** puts water back into the reactor in an emergency. It is the emergency core cooling system (ECCS). Its pumps push borated water from the **ECCS tank** into the loop. Its controls are on the Primary inventory tab and the Emergency tab. Leave it in **AUTO**.
 
 In **AUTO**, any one of these starts the pumps:
 
@@ -531,7 +533,7 @@ In **AUTO**, any one of these starts the pumps:
 - Steam pressure below about 328 psi (2.26 MPa), unless **SI REACTOR TRIP** is blocked.
 - Containment pressure above 3.5 psig (0.024 MPa).
 
-The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and the word beside **Safety injection** on the Inventory tab then reads **NOT AUTO**.
+The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and the word beside **Safety injection** on the Primary inventory tab then reads **NOT AUTO**.
 
 **How much water goes in depends on pressure.** The pumps cannot push against a high one.
 
@@ -558,7 +560,7 @@ If **Injection** is small, the pumps are not broken. The pressure is high.
 
 The accumulator is a tank of borated water under nitrogen at 665 psi (4.585 MPa). It needs no pump and no power. If primary pressure falls below the tank's pressure, the water flows in by itself. That happens only in a large leak, or in a cooldown when you forget the valve.
 
-**Accumulator** on the Inventory tab shows the pressure, **Water left** and **ARMED**, with the valve button under them.
+**Accumulator** on the Primary inventory tab shows the pressure, **Water left** and **ARMED**, with the valve button under them.
 
 In a normal cooldown, press **CLOSE** once pressure is below 1615 psi (11.135 MPa). An alarm reminds you: **Accumulators Still Lined Up — RCS Below Their Isolation Pressure**. When you heat up, press **OPEN** again.
 
@@ -567,7 +569,7 @@ In a normal cooldown, press **CLOSE** once pressure is below 1615 psi (11.135 MP
 
 Below about 350 °F (176.7 °C) the steam generator is a poor way to remove heat. The residual heat removal system (RHR) takes over. It pumps coolant through a heat exchanger and back.
 
-| To do this | Do this under **Cooldown system (RHR)** on the Inventory tab |
+| To do this | Do this under **Cooldown system (RHR)** on the Primary inventory tab |
 |---|---|
 | Put it in service | Set **Cooler flow** to 7 %, then press **ALIGN** |
 | Cool faster or slower | Raise or lower **Cooler flow** |

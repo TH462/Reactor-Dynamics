@@ -93,7 +93,7 @@ const NO_RULE = [
   "It is the outlined button at the top of the control panel.",
   "Take your time.",
   "If you would like it pressed for you, press Show me.",
-  "Primary tab: press ON under Reactor coolant pump.",
+  "Primary pressure tab: press ON under Reactor coolant pump.",
   "Reactor shut down.",
   "The alarms are expected.",
   "Rewind brings back the loops you skipped.",

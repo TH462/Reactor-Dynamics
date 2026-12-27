@@ -547,7 +547,7 @@
     imrqp87ueqb: e('Charging Pump',
       'The positive-displacement pump that injects make-up into the primary.',
       'Drawn from the volume control tank, cold. Its art follows the pump\'s run state — the controls ' +
-      'are under Charging on the Inventory tab.', RX, '2.5.1'),
+      'are under Charging on the Primary inventory tab.', RX, '2.5.1'),
     ims3x01kvp4: e('Charging Pump Suction',
       'Where the charging pump takes suction — the volume control tank and the Emergency Core Cooling System (ECCS) cross-tie.',
       'The cross-tie is why the Chemical and Volume Control System (CVCS) and safety-injection trains appear on the same panel: they share ' +
@@ -676,7 +676,7 @@
     imrobnzlha1: e('Safety injection pump — Emergency Core Cooling System (ECCS)',
       'The emergency injection pump — drawn from the refuelling water storage tank, cold.',
       'A dedicated train, not the charging pump doing double duty, which is why ECCS and charging read ' +
-      'on different flow scales. Its controls are under Safety injection on the Inventory tab; the art follows delivery.', RX, '2.7.1'),
+      'on different flow scales. Its controls are under Safety injection on the Primary inventory tab; the art follows delivery.', RX, '2.7.1'),
 
     imrppx5n1ay: e('Accumulator',
       'Passive safety injection tanks — nitrogen-pressurized borated water. No pump, no command.',

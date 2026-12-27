@@ -128,7 +128,7 @@
           (r.skipped ? ' Rewind is the button above the graph. If you press it, the lesson goes back to the step you were on.' : ''); },
         any: 'That is not SCRAM. It is the outlined button at the top of the control panel.',
         hint: 'Take your time. If you would like it pressed for you, press Show me.',
-        yes: function (r) { return !r.rcp ? 'Reactor shut down. The coolant pump is off. Primary tab: press ON under Reactor coolant pump.'
+        yes: function (r) { return !r.rcp ? 'Reactor shut down. The coolant pump is off. Primary pressure tab: press ON under Reactor coolant pump.'
           : r.skipped ? 'The reactor is shut down. The alarms are expected. Rewind brings back the loops you skipped.'
           : 'The rods are in and the reactor is shut down. The alarms are expected and need no action.'; },
         found: 'You shut the reactor down with SCRAM. The rods went from {rods0} steps to {rods}.',
@@ -316,7 +316,7 @@
       imrmssto6d: ['Aux feed water', 'The buttons of the second feed pump.']
     },
     /* stands on the Instructor tab for as long as the pump is off */
-    pumpOff: 'The coolant pump is off. Primary tab: press ON under Reactor coolant pump.',
+    pumpOff: 'The coolant pump is off. Primary pressure tab: press ON under Reactor coolant pump.',
     /* lit while the lesson speaks of it */
     lit: { rcp: ['imrobpq4a70', 'imrsjy1m9g', 'imrsjy59pnu'], dump: ['imrop5ouw7h'], load: TURBINE_CARD, rods: ['ims14ylw4az'], refused: ['ims14ylw4az', 'imro8k5pzem', 'imrqxsodu5j'], reset: ['ims14ylw4az'], out: ['ims14ylw4az'], msiv: ['imrpp99kx2y', 'bdVlvMsiv'], afwv: ['imrpp2g2m8k'], boron: ['imrmtlyf64y'] },
 
@@ -331,7 +331,7 @@
       mg: 'ROD MG TRIP cut the power to the rods, and they dropped. The lesson goes on with SCRAM.',
       boron: 'You changed the boron. It acts slowly, so the lesson can go on as it is.',
       dump: 'You changed the steam dump. To put it back, press AUTO under Steam dump on the Secondary tab.',
-      rcp: 'You stopped the coolant pump. Primary tab: press ON under Reactor coolant pump.',
+      rcp: 'You stopped the coolant pump. Primary pressure tab: press ON under Reactor coolant pump.',
       msiv: { early: 'You shut the main steam valve, so the plant shuts down soon. To reopen it, click the valve.',
               late: 'You shut the main steam valve. To open it again, click the same valve.' },
       afwv: 'You shut the valve after the aux feed pump. To open it again, click the same valve.',

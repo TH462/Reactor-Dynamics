@@ -124,9 +124,9 @@
     try { localStorage.setItem(SPLIT_KEY, JSON.stringify(manual)); } catch (e) {}
   }
   var splitV = null, splitH = null, splitC = null;   // C: between the diagram and the control panel (ui/board_ctl.js)
-  var CTL_MIN = 320, CTL_MAX = 620;
+  var CTL_MIN = 336, CTL_MAX = 620;
   function ctlCol() { var c = document.getElementById('ctlCol'); return c && c.offsetWidth ? c : null; }
-  function ctlBase() { return innerWidth >= 2200 ? 424 : innerWidth >= 1700 ? 380 : innerWidth >= 1300 ? 336 : CTL_MIN; }   // until the player drags it
+  function ctlBase() { return innerWidth >= 2200 ? 424 : innerWidth >= 1700 ? 380 : CTL_MIN; }   // until the player drags it
 
   function cssPx(app, name, fallback) {
     var v = parseFloat(app.style.getPropertyValue(name));

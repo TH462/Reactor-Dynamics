@@ -42,8 +42,8 @@ ck('every control and card they name is one the new board prints', !bad.length, 
 function red(name, f, from, to, want) { var T = JSON.parse(JSON.stringify(T0)), hit = 0; T[f] = T[f].map(function (l) { if (!hit && l.indexOf(from) >= 0) { hit = 1; return l.replace(from, to); } return l; }); ck('   red when broken: ' + name, hit && find(T).some(function (x) { return x.indexOf(want) >= 0; }), hit ? '' : f + ' has no "' + from + '"'); }
 red('a manual reading under its old name', 'ch3_board_steam.md', '**Feed flow**', '**FEED FLOW**', 'names "FEED FLOW"');
 red('a manual card', 'ch5_running.md', 'under **Main feed**', 'on the **Main feed** card', 'names a card');
-red('a manual tab the board does not have', 'ch2_board_reactor.md', 'on the Primary tab', 'on the Pressurizer tab', 'names a tab "Pressurizer"');
-red('a manual heading on the wrong tab', 'ch5_running.md', 'under **Letdown** on the Inventory tab', 'under **Letdown** on the Primary tab', 'is no heading of the Primary tab');
+red('a manual tab the board does not have', 'ch2_board_reactor.md', 'on the Primary pressure tab', 'on the Pressurizer tab', 'names a tab "Pressurizer"');
+red('a manual heading on the wrong tab', 'ch5_running.md', 'under **Letdown** on the Primary inventory tab', 'under **Letdown** on the Primary pressure tab', 'is no heading of the Primary pressure tab');
 red('a manual heading the board does not have', 'ch4_how_it_works.md', 'under **Safety injection**', 'under **Emergency cooling**', 'has no heading "Emergency cooling"');
 red('a tour reading under its old name', 'tour', '<b>Subcooling</b>', '<b>SUBCOOLING MARGIN</b>', 'names "SUBCOOLING MARGIN"');
 red('the phone panel with the old key of a box', 'idle', 'press <b>Enter</b>', 'press <b>Set</b>', 'names the key Set');
