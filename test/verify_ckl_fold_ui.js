@@ -1,13 +1,13 @@
 /* verify_ckl_fold_ui.js -- a phone folds the finished worksteps into one line (owner, 2026-12-26: "On the phone we could hide the completed worksteps to save room"). Heatup 8 on the shipped page, the checks set by hand:
  * the line and its words, the numbers, the workstep in work right under it, a tap and another, one that falls back out, no change under a finger or in a glide, shut at a new step, "All 4 done", a finished step read again, nothing of it on the desktop.
- * Each injection serves the page one changed line of a file. --clean: no injections; --shots=<folder>: pictures; RD_ENGINE=webkit. */
-var path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..'), URL = 'file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&init=cold_shutdown&dev=1', SHOTS = (process.argv.find(function (a) { return /^--shots=/.test(a); }) || '').slice(8);
+ * On the phone layout of 1.12, and with --new on the new board's. A press of Enter on the line does what a tap does, and the focus stays on it. Each injection serves the page one changed line of a file. --clean: no injections; --shots=<folder>: pictures; RD_ENGINE=webkit. */
+var path = require('path'), fs = require('fs'), ROOT = path.join(__dirname, '..'), URL = 'file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&init=cold_shutdown&dev=1' + (process.argv.indexOf('--new') >= 0 ? '&board=new' : ''), SHOTS = (process.argv.find(function (a) { return /^--shots=/.test(a); }) || '').slice(8);
 var BREAKS = {
   'the line counts every finished one, also those behind the one in work': ['manual_procedures.js', 'num.indexOf(f), of', 'num.filter(function (i) { return S.finished(st, i, ck, row); }).length, of'],
   'the fold follows the plant under a finger': ['app.js', 'if (!B.cardBusy()) cklDone.n = n;', 'if (true) cklDone.n = n;'],
   'nothing takes it up again when the hand is gone': ['app.js', 'cklDone.timer = 0; if (latest) render(latest); }, 150);', 'cklDone.timer = 0; }, 150);'],
   'opened once, it stays open on the next step': ['app.js', 'cklDone.epoch = epoch; cklDone.open = false;', 'cklDone.epoch = epoch;'],
-  'the desktop card folds too': ['app.js', '!B || !B.active()) { cklDone.at', '!B) { cklDone.at'],
+  'the desktop card folds too': ['app.js', '!B || !B.folds()) { cklDone.at', '!B) { cklDone.at'],
   'a line too low for a thumb': ['shell.css', 'width: 100%; min-height: 44px; padding: 0 10px 0 29px;', 'width: 100%; min-height: 24px; padding: 0 10px 0 29px;'],
   'the end of a touch is waited for at the document alone': ['board_phone_cards.js', 'q.target.addEventListener(n, gone, { passive: true });', ''],
   'one finger of two is the whole hand': ['board_phone_cards.js', 'card = [].filter.call(e.touches, function (q) { return mine[q.identifier]; }).length;', "card = e.type === 'touchstart' ? 1 : 0;"],
@@ -26,7 +26,7 @@ var ALL = [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]], S0 = [[0, 0, 0, 0, 0, 0], [0
       document.querySelectorAll('.mission-overlay, .manual-overlay, #manualOverlay').forEach(function (o) { o.hidden = true; }); var v = RD.__dev.service(), g = v._assembleWithInstructor; v.stop(); v.running = false;
       v._assembleWithInstructor = function () { var s = g.apply(this, arguments), c = s.instructor && s.instructor.checklist, q = window.__Q; if (c && q) { c.step_index = q.n; var st = c.procedure_id && RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === c.procedure_id; })[0].steps[q.n];
         c.accs = q.met.map(function (m) { return { met: !!m }; }); c.row_now = q.now.map(Boolean); c.do_met = st.do.map(function (d) { return !!d.until; }); c.do_ever = c.do_met.slice(); c.when_on = st.do.map(function () { return false; }); c.do_wait = c.do_tap = null; c.awaiting_ack = q.met.every(Boolean); } return s; };
-      window.__cast = function (q) { if (q) window.__Q = q; v._broadcast(v._assembleWithInstructor()); }; if (RD.BoardPhone && RD.BoardPhone.active()) RD.BoardPhone.open('instructor'); }); await p.waitForTimeout(300); return p; }
+      window.__cast = function (q) { if (q) window.__Q = q; v._broadcast(v._assembleWithInstructor()); }; if (RD.BoardPhone && RD.BoardPhone.active()) RD.BoardPhone.open('instructor'); else document.querySelector('#cklRun').scrollIntoView(); }); await p.waitForTimeout(300); return p; }
   var set = async function (p, s, n) { await p.evaluate(function (q) { window.__cast(q); }, { n: n == null ? 7 : n, met: s[0], now: s[1] }); await p.waitForTimeout(250); };
   /* the numbered actions: number, mark, seen or not; the line; where the one in work and the alarms stand */
   var see = function (p) { return p.evaluate(function () { var f = document.querySelector('#cklRun .ckl-fold button'), T = document.querySelector('#cklRun .ckl-do').getBoundingClientRect().top, L = [].filter.call(document.querySelectorAll('#cklRun .ckl-do > li[data-n]'), function (e) { return e.getClientRects().length; }), al = document.querySelector('#cklRun .ckl-alarm'), nw = document.querySelector('#cklRun .ckl-do-now');
@@ -47,6 +47,8 @@ var ALL = [[1, 1, 1, 1, 1, 1], [1, 1, 1, 1, 1, 1]], S0 = [[0, 0, 0, 0, 0, 0], [0
     await set(p, ONE); r = await see(p); ck('one finished: "1 done"', r.line === '1 done' && r.rows === '2o 3 4', r);
     await set(p, THREE); r = await see(p); await pic('three'); ck('three finished: one line with the circle X, "1 to 3 done", 44 px or more; 4 keeps its number, right under it', r.line === '1 to 3 done' && r.x && r.h >= 44 && r.rows === '4o' && r.open === 'false' && r.under >= 0 && r.under <= 10, r);
     await p.tap('[data-ckl-donefold]'); await p.waitForTimeout(250); r = await see(p); await pic('shown'); await p.tap('[data-ckl-donefold]'); await p.waitForTimeout(250); r2 = await see(p); ck('a tap shows them, another hides them', r.rows === '1X 2X 3X 4o' && r.open === 'true' && r2.rows === '4o' && r2.open === 'false', [r, r2]);
+    await p.focus('[data-ckl-donefold]'); await p.keyboard.press('Enter'); await p.waitForTimeout(250); r = await see(p); var kf = await p.evaluate(function () { return document.activeElement.hasAttribute('data-ckl-donefold'); }); await p.keyboard.press('Enter'); await p.waitForTimeout(250); r2 = await see(p);
+    ck('Enter shows them and hides them, and the focus stays on the line', kf && r.open === 'true' && r.rows === '1X 2X 3X 4o' && r2.open === 'false' && r2.rows === '4o', [kf, r, r2]);
     await p.waitForTimeout(900); await set(p, BACK); r = await see(p); ck('the first falls back out: it is out of the fold and in work, the finished ones after it stay in their places', !r.line && r.rows === '1o 2X 3X 4', r);
     /* a finger comes down on the card, the plant goes on and the card is drawn again under it, and the finger goes. [name, the touches after the first, does the hand go in two parts] */
     var F1 = [40, 20], F2 = [150, 20];

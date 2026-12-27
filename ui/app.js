@@ -6546,7 +6546,7 @@
    * on the card or while the card glides: the count waits, and the card is drawn again when the hand is gone. A finished step looked at again shows them all */
   var cklDone = { at: '', n: 0, open: false, timer: 0 };
   function cklFoldNow(pr, ck) {
-    var st = pr && pr.steps[ck.step_index], B = RD.BoardPhone; if (!st || !RD.CklShort.is(st) || ck.complete || !B || !B.active()) { cklDone.at = ''; cklDone.n = 0; return ''; }
+    var st = pr && pr.steps[ck.step_index], B = RD.BoardPhone; if (!st || !RD.CklShort.is(st) || ck.complete || !B || !B.folds()) { cklDone.at = ''; cklDone.n = 0; return ''; }
     var at = pr.id + '#' + ck.step_index, n = RD.CklShort.folded(st, ck).n, epoch = cklSnap && cklSnap.metadata && cklSnap.metadata.timeline_epoch;
     if (cklDone.at !== at || cklDone.epoch !== epoch) { cklDone.at = at; cklDone.epoch = epoch; cklDone.open = false; cklDone.n = n; }
     else if (n !== cklDone.n) {
