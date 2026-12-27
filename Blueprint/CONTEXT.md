@@ -675,7 +675,7 @@ physical-quantity vocabulary.
                                       //   accumulator_trip_mpa setpoint, not on this. Falls as the tank empties
                                       //   (isothermal gas expansion), which is why real injection tails off.
     "accumulator_valve_open": bool,   // discharge isolation valve position (shut = the tank cannot inject at all)
-    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"man"|"hhsi"|"lhsi"|"both"|"rhr" — "man" is an SI signal latched with the pumps held off by their MAN switch (2026-12-14); "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
+    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"man"|"no power"|"hhsi"|"lhsi"|"both"|"rhr" — "no power" is the pumps asked to run (the SI signal with the switch in AUTO, or START) with their bus dead (2026-12-27); "man" is an SI signal latched with the pumps held off by their MAN switch (2026-12-14); "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
     "containment_pressure_mpa": float, // containment building pressure, ABSOLUTE (#386 stage 1 — the board's psig
                                       //   is a display conversion). Air partial at ambient + steam partial from
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as
@@ -851,7 +851,7 @@ physical-quantity vocabulary.
     "feed_demand_pct": float, "feed_asked_pct": float,   // PWR2: feed the running pumps are called on for (0 on a dead train) / feed asked for before the pumps limit it (#358)
     "feedwater_flow_pct": float, "steam_demand_mwe": float,   // feedwater_flow_pct: deprecated PWR mirror of pump delivery
     "hpi_active": bool, "rhr_active": bool,   // operator-actuated ECCS / cooldown (set_hpi — the merged HPI/LPI — / set_rhr)
-    "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
+    "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"man"|"no power"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
     "afw_throttle_pct": float,                // AFW throttle position (set_afw_flow)
     "afw_auto": bool,                         // PWR2: the aux feed selector, saved. true = automatic starts armed (standing by or running), false = STOP; absent in an old save = true
     "sr_energized": bool, "msiv_open": bool,  // SR detector high voltage (PWR2: OFF exactly while the P-6 SR HIGH FLUX block is taken — OWNER RULING 2026-09-26 "B"); main steam isolation valve

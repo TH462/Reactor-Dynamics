@@ -710,9 +710,9 @@ The **ECCS** card (emergency core cooling system) runs the pumps that push borat
 **Safety injection** puts water back into the reactor in an emergency. It is the emergency core cooling system (ECCS). Its pumps push borated water from the **ECCS tank** into the loop. Its controls are on the Inventory tab and the Emergency tab. Leave it in **AUTO**.
 >>>
 <<<
-The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**.
+The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**. If the pumps are called for while all AC power is lost, **MODE** reads **NO POWER** in red.
 ===
-The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and the word beside **Safety injection** on the Inventory tab then reads **NOT AUTO**.
+The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and the word beside **Safety injection** on the Inventory tab then reads **NOT AUTO**. If the pumps are called for while all AC power is lost, it reads **NO POWER** in red.
 >>>
 <<<
 | Above 1390 psi (9.58 MPa) | None. **MODE** reads **ARMED** |
@@ -1671,9 +1671,9 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 2. Press **AUTO** under **Heaters**. The heaters do not come back by themselves.
 >>>
 <<<
-**What to do.** Protect the steam generator, which is your only cooling. Check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs.
+**What to do.** Protect the steam generator, which is your only cooling. Check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and **MODE** on the **ECCS TANK** reads **NO POWER**.
 ===
-**What to do.** Protect the steam generator, which is your only cooling. Check **Auxiliary feed** in **AUTO** and **Steam to air** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs.
+**What to do.** Protect the steam generator, which is your only cooling. Check **Auxiliary feed** in **AUTO** and **Steam to air** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and the word beside **Safety injection** reads **NO POWER**.
 >>>
 <<<
 2. If you cannot, open the **PORV** and press **ECCS START**. Injected water goes in, and carries the heat out through the relief valve. Do it before the steam generator has been dry long.
