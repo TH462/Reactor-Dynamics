@@ -6608,14 +6608,14 @@
     return 'fd' + cklDone.n + (cklDone.open ? '+' : '-');
   }
   function cklShortDo(st, ck, over) {
-    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), now = row < 0 || ck.awaiting_ack || ck.trip_notice ? [] : RD.CklShort.marked(st, ck, row), head = RD.CklShort.ruleHead(st);
+    var row = over ? -1 : RD.CklShort.nextRow(st, ck.accs), late = over ? -1 : RD.CklShort.late(st, ck), now = late >= 0 ? [late] : row < 0 || ck.awaiting_ack || ck.trip_notice ? [] : RD.CklShort.marked(st, ck, row), head = RD.CklShort.ruleHead(st);
     /* `wait_s`: the count takes the place of the entry's own words, in the room of the longer of the two, so no line comes or goes (as the suggested time warps do) */
     var K = RD.CklShort, w = !over && !ck.awaiting_ack && K.waits(st, row, ck.do_wait) ? ck.do_wait : null, cnt = function (d, k, t) {
       if (!d.wait_s) return mesc(t); var c = K.waitText(d.wait_s, d.wait_s), on = w && w.k === k, tp = !on && now.indexOf(k) >= 0 && K.tapNow(st, now, ck.do_tap), spare = on || (tp && t.length > c.length) ? t : c;
       return '<span class="ckl-count"><span>' + mesc(on ? K.waitText(w.need, w.el, w.more) : tp || t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(spare)) + '"></i></span>'; };
     /* the rules: drawn apart, no numbers; the one that applies is lit by its colours alone, so no line changes its length and nothing moves */
     var sq = K.band(st) ? over ? 'done' : K.standState(st, ck) : '', next = sq === 'soon' ? K.standNext(st, ck) : [], lines = over && !sq ? '' : st.do.map(function (d, k) {
-      if (!K.isRule(d)) return ''; var on = now.indexOf(k) >= 0;
+      if (!K.isRule(d) || !K.shown(st, k, now)) return ''; var on = now.indexOf(k) >= 0;
       return '<li class="ckl-rule' + (on ? ' ckl-rule-now' : next.indexOf(k) >= 0 ? ' ckl-rule-soon' : !sq && (row < 0 || d.rows[d.rows.length - 1] < row) ? ' ckl-rule-past' : '') + '"' + (on ? ' aria-current="step"' : '') + '>' + (on && !d.pace ? '<b class="ckl-now">Now</b>' : '') + cnt(d, k, d.t) + '</li>';
     }).join(''), rules = over || !head ? '' : '<div class="ckl-rules"><div class="ckl-rules-h">' + mesc(head) + '</div><ul>' + lines + '</ul></div>';
     /* THE STANDING ORDER (`stand`; owner, 2026-12-26: "keep the open circle on it and bring attention to it when it become relevant"): its own block over the worksteps, no number, its own circle for the whole step. This amends "only the in work
@@ -6685,7 +6685,6 @@
   function renderChecklist(s, ck) {
     cklCueClock(s);
     cklSnap = s;
-    if (!ck.complete) delete rateDone['walkthrough|' + ck.procedure_id];   // a leg under way: its next finish is a new rating
     var cur = $('cklRun');
     if (!cur) return;
     var pr = ((RD.MANUAL_PROCEDURES || {})[ui.engineKey] || []).filter(function (x) { return x.id === ck.procedure_id; })[0];
@@ -7534,7 +7533,7 @@
        * withheld here and the warning is the head line's (critic L-4). */
       if (outcomeOk && !recapTop) h += cklRecapHtml(outTxt);   /* a multi-line recap reads as a left-aligned list (quality pass 2026-10-14) */
       /* the scroll cue for the recap itself: the one on the kept step's pinned row scrolls away with the step (layman pass 2026-12-10, S-7) */
-      h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);   // "Was this clear?" (2026-12-15)
+      h += rateHtml(ck.procedure_id, 'walkthrough', legName(ui.engineKey, pr) || pr.title || ck.procedure_id);
       h += '<div class="ckl-end-cue" aria-hidden="true">▾ scroll for more</div>';
     }
     h += '</div>';
@@ -7858,16 +7857,17 @@
     if (bEn && (bEn.hl || bEn.hl_watch)) return { head: 'b' + bRow, hl: [], hl_watch: (bEn.hl_watch || []).concat(bEn.hl || []) };
     var head = cklActiveAccsHead(st, ck);
     var e = head >= 0 ? st.accs[head] : null;
-    if (!e) return { head: -2, hl: [], hl_watch: st.hl_watch || [] };
+    var lt = !e && RD.CklShort.is(st) ? RD.CklShort.late(st, ck) : -1; if (lt >= 0) return { head: '-2/d' + lt, hl: st.do[lt].hl, hl_watch: st.stand.watch };   // Continue is lit, and the standing order is due
+    if (!e) return { head: -2, hl: [], hl_watch: RD.CklShort.is(st) ? [] : st.hl_watch || [] };   // a short step that is done has nothing left to watch
     /* A SHORT STEP RINGS WHAT ITS MARKED LINE ASKS FOR (2026-12-26): that line's own `hl` (ui/manual_procedures.js), dark until its `hl_when`; a line without one leaves the row's lists. Dark while the card counts a wait, while
      * nothing is marked, and after a trip. MEASURED before: Startup 11 said "tap WITHDRAW" with INSERT ringed, and 126 marked lines of the nine walkthroughs had a ring on another control, none, or one before its cue */
     var m = cklMarked(st, ck);
     /* THE STANDING ORDER: due, its button and its gauge, and nothing of the workstep; on its way out, its gauge too; in range, nothing */
     var od = RD.CklShort.band(st) ? RD.CklShort.standState(st, ck) : '';
     if (od === 'out' && m && m.i >= 0) return { head: head + '/d' + m.i, hl: m.hl || [], hl_watch: st.stand.watch };
-    if (od === 'soon') { var g = st.stand.watch.filter(function (l) { return (e.hl_watch || []).indexOf(l) < 0; }); if (g.length) e = Object.assign({}, e, { hl_watch: (e.hl_watch || []).concat(g) }); }
-    if (m && (m.hl || m.i < 0)) return { head: head + '/' + (m.i < 0 ? 'w' : 'd' + m.i), hl: m.i < 0 || (m.when && !cklHlWhenMet(st, ck, head)) ? [] : m.hl, hl_watch: e.hl_watch || (e.hl ? [] : st.hl_watch) || [] };
-    if (!(e.hl || e.hl_watch)) return null;
+    if (od === 'soon') { var g = st.stand.watch.filter(function (l) { return (e.hl_watch || e.watch || []).indexOf(l) < 0; }); if (g.length) e = Object.assign({}, e, { hl_watch: (e.hl_watch || e.watch || []).concat(g) }); }
+    if (m && (m.hl || m.i < 0)) return { head: head + '/' + (m.i < 0 ? 'w' : 'd' + m.i), hl: m.i < 0 || (m.when && !cklHlWhenMet(st, ck, head)) ? [] : m.hl, hl_watch: e.hl_watch || (e.hl ? [] : e.watch || st.hl_watch) || [] };
+    if (!(e.hl || e.hl_watch)) return e.watch ? { head: head, hl: st.hl || [], hl_watch: e.watch } : null;
     /* `hl_when` (#809 layman pass 14 S-3): the substep's PRESS list stays dark until its own
      * condition reads true on the board — startup 5b-8b's "Wait for STARTUP RATE to read +0.03 or
      * less, then press 1/M PLOT" lit the opener the moment the pull row ticked, at +0.05 to +0.11
@@ -8577,7 +8577,6 @@
     var id = (f && f.procedure_id) || sid;
     if (!id) return '';
     var kind = (f && f.procedure_id) ? 'walkthrough' : (RD.OPENERS && RD.OPENERS[sid]) ? 'lesson' : 'mission';
-    delete rateDone['lc|' + id];
     return rateHtml(id, kind, lc.title || id, 'lc|' + id);
   }
   var RATE_KIND_WORD = { walkthrough: 'walkthrough', guided: 'scenario', lesson: 'lesson', mission: 'mission' };
@@ -12383,15 +12382,6 @@
     }, 1000);
   }
 
-  /* "WAS THIS CLEAR?" *(OWNER, 2026-12-15: "Implement your three suggestions")*. One tap, at the end
-   * of a walkthrough leg (the level-complete card, kind 'walkthrough') and of a guided scenario's list
-   * (kind 'guided'). One rating per completion: the thumbs are replaced by the thanks, so a second tap
-   * has nothing to land on. "Tell us more" opens the form from:'rating' with the one context line. */
-  /* `rateDone` holds the tap per completion (key kind|id, or the caller's run key), because the walkthrough's
-   * finished card is rebuilt on later paints: the rebuild draws the thanks, never fresh thumbs. A key is
-   * cleared when its leg is under way again (renderChecklist) or a new finished card is drawn. */
-  var rateDone = {};
-  var RATE_THANKS = '<span>Thanks.</span> <button type="button" class="btn" data-rate-more="1">Tell us more</button>';
   /* PER STEP *(OWNER, 2026-12-21: "I want to change the thumbs up/down after every step. Let's change it to a
    * statement that says if they had any issues with the step to leave feedback. This makes it less ambiguous I
    * think")*, replacing the per-step thumbs of 2026-12-16 ("We should add the "what this clear" thumbs up/down to
@@ -12399,7 +12389,7 @@
    * (a guided list's current row), class `.fb-step` (not `.fb-rate`, so no leg-end selector can land on it): one
    * statement whose link opens the form (from:'step_rating', the step as the context line). Nothing is rated, so
    * nothing changes on a tap: the line stays BELOW the Continue row and never moves the button the player is about
-   * to press. The leg-end and guided-list-end "Was this clear?" thumbs (kinds walkthrough/guided) are unchanged. */
+   * to press. */
   function rateIsStep(kind) { return kind === 'step' || kind === 'scenario_step'; }
   function stepFbHtml(id, kind, title) {
     return '<div class="fb-step" data-rate-id="' + mesc(id) + '" data-rate-kind="' + kind + '" data-rate-title="' + mesc(title) + '">' +
@@ -12411,27 +12401,12 @@
       '<span>If you had issues with this ' + (RATE_KIND_WORD[kind] || 'step') + ', <button type="button" class="fb-step-link" data-rate-more="1">leave feedback</button>.</span></div>';
   }
   function rateClick(e) {
-    var t = e.target.closest && e.target.closest('[data-rate], [data-rate-more]');
+    var t = e.target.closest && e.target.closest('[data-rate-more]');
     var box = t && t.closest('.fb-rate, .fb-step');
     if (!box) return;
     var kind = box.getAttribute('data-rate-kind'), title = box.getAttribute('data-rate-title');
-    if (t.hasAttribute('data-rate-more')) {
       if (rateIsStep(kind)) openFeedback('step_rating', title);
       else openFeedback('rating', title + ' (' + (RATE_KIND_WORD[kind] || kind) + ')');
-      return;
-    }
-    var key = box.getAttribute('data-rate-key'), v = t.getAttribute('data-rate');
-    if (box.getAttribute('data-rated') || rateDone[key]) return;
-    rateDone[key] = v;
-    box.setAttribute('data-rated', v);
-    TEL.rating(box.getAttribute('data-rate-id'), kind, v);
-    box.innerHTML = RATE_THANKS;
-    /* FOCUS FOLLOWS THE TAP (critic L1, 2026-12-16): the swap removed the button that held it, which dropped a
-     * keyboard player to <body>. It goes to the thanks' "Tell us more" link, else to the thanks itself, announced as a status. preventScroll: moving focus must not
-     * scroll #cklLog under the pinned Continue. */
-    var nextF = box.querySelector('[data-rate-more]');
-    if (!nextF) { box.setAttribute('role', 'status'); box.setAttribute('tabindex', '-1'); nextF = box; }
-    try { nextF.focus({ preventScroll: true }); } catch (err) { nextF.focus(); }
   }
   document.addEventListener('click', rateClick);
 

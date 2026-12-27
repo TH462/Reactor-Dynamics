@@ -1337,7 +1337,6 @@ html.board-old .nb-only, html.board-new .ob-only { display: none !important; }
 .lc-fb { margin-top: 10px; }
 /* "Was this clear?" (2026-12-15): one line, two thumbs, then the thanks. */
 .fb-rate { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 13px; color: var(--text-2); }
-.fb-thumb { min-width: 34px; padding: 2px 8px; font-size: 15px; line-height: 1.3; }
 /* ...and per walkthrough step: the step card's last line, under Continue (owner, 2026-12-16: "discreetly below
    everything"). Since 2026-12-21 one statement, "If you had issues with this step, leave feedback.", not thumbs
    (owner: "change it to a statement that says if they had any issues with the step to leave feedback"). Small and
@@ -3873,7 +3872,9 @@ select.num-input { width: auto; }
 .ckl-stand :is(.ckl-rule-now, .ckl-rule-soon) { border-left-color: #ffd166; } .ckl-stand .ckl-rule-now { background: rgba(255, 209, 102, .2); }
 .ckl-stand:is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) { border-left-color: #ffd166; } :is(.ckl-stand-soon, .ckl-stand-out, .ckl-stand-first, .ckl-stand-far) .ckl-stand-h > span { color: #ffd166; } .ckl-stand-in .ckl-stand-h > span { color: #7fd6a0; }
 .ckl-stand-done { color: var(--text-2); }
-.ckl-do-back { opacity: .62; } .ckl-do-back .ckl-do-now { border-left-color: transparent; background: none; }
+/* a phone draws only the line that is due or next: in range the two lines filled the card and the workstep in work stood under its edge (seen at 390x844, 2026-12-26) */
+@media (max-width: 700px) { .ckl-stand .ckl-rule:not(.ckl-rule-now, .ckl-rule-soon) { display: none; } }
+.ckl-do-back { opacity: .8; } .ckl-do-back .ckl-do-now { border-left-color: transparent; background: none; }
 .ckl-intro { margin: 6px 0 8px; padding: 8px 10px; border-left: 3px solid var(--rule); font-size: 14px; line-height: 1.45; color: var(--text); }
 .ckl-intro p { margin: 4px 0 0; } .ckl-intro .ckl-intro-skip { color: var(--text-2); }
 .ckl-rules .ckl-rule-past { color: var(--text-2); }

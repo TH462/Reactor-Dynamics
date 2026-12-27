@@ -97,6 +97,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await q.waitForFunction(function () { var e = document.querySelector('#cklRun .ckl-step.ckl-active'); return e && +e.getAttribute('data-ckl-step') === 8; }, null, { timeout: 8000 }).catch(function () {});
   await q.waitForTimeout(700);
   };
+  await q.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[8].accs.forEach(function (e) { e.watch.push('Primary Pressure'); }); });   // the step names no gauge of its own any more
   await step9();
   var h9 = await outlines(), vo = h9.ols[VALVE];
   ck('O1 heat-up step 9: the accumulator valve you are asked to PRESS pulses on its own outline' + on, !!vo && vo.kind === 'press' && vo.anim === 'bdStepSil' && vo.w > 5, JSON.stringify(vo || null));
@@ -122,7 +123,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
      JSON.stringify(got) + ', was open ' + at.open + ', under the pointer ' + at.under);
   await q.evaluate(function () {
     RD.__dev.cmd({ action: 'stop_checklist' });
-    RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[8].hl_watch.push('Reactor Vessel');
+    RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[8].accs.forEach(function (e) { e.watch.push('Reactor Vessel'); });
     var x = document.createElement('button'); x.setAttribute('data-ckl-start', 'pwr_heatup'); document.body.appendChild(x); x.click(); x.remove();
   });
   await q.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return !!(c && c.proc && c.idx === 0); }, null, { timeout: 15000 });

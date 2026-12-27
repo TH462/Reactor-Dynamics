@@ -1167,7 +1167,7 @@ var MUTATIONS = [
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /until it reads above [−+]\d+\.\d/, 'until it reads above −90.0'); }); } },
   { id: 'raise_set_uncapped', leg: 'pwr_raise_power', route: 'reader', expect: 'set_cap',
     why: 'raise-power 3 letting go at +25 instead of −3: one hold of over 50 steps',
-    mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.when && /WITHDRAW/.test(d.t || '') && d.when.off != null) { var o = d.when.off; d.when.off = 25 / 1.8; if (o === d.when.off) throw new Error('raise_set_uncapped: the rule already lets go there'); } if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
+    mutate: function (P) { reword(P.steps[2], /until it reads above −3\.0/, 'until it reads above +25.0'); P.steps[2].do.forEach(function (d) { if (d.when && /WITHDRAW/.test(d.t || '') && [].concat(d.when)[0].off != null) { var w0 = [].concat(d.when)[0], o = w0.off; w0.off = 25 / 1.8; if (o === w0.off) throw new Error('raise_set_uncapped: the rule already lets go there'); } if (d.line) d.line = d.line.replace('until it reads above −3.0', 'until it reads above +25.0'); }); } },
   { id: 'raise_no_insert', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'dref_peak',
     why: 'raise-power 3 to 5 without their INSERT lines: 60 steps too many warm the water 5 degF further',
     mutate: function (P) { [2, 3, 4].forEach(function (k) { reword(P.steps[k], /^If ΔREF is above/, null); }); } },

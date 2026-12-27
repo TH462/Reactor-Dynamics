@@ -2726,12 +2726,12 @@
    * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
   InstructorLayer.prototype._lookNow = function (on) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
-    if (!st || !sn || !K || !(K.slowAsked(st) || st.stand) || c.awaitingAck) { this._lookSt = null; return; }
+    if (!st || !sn || !K || !K.is(st) || !(K.slowAsked(st) || st.stand) || (c.awaitingAck && !(st.stand && st.stand.lead))) { this._lookSt = null; return; }
     var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
     if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
     if (g && (g.moving || g.held)) return;
-    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: false });
-    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, order: !!st.stand && K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0, to: K.SLOW_MOST, detail: ask };
+    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: !!c.awaitingAck });
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, order: !!st.stand && (!!c.awaitingAck || K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0), to: K.SLOW_MOST, detail: ask };
     q.on = !!ask;
   };
   /* `was`: a rule has been due in this step (the "back in range" line) */
@@ -2744,6 +2744,8 @@
   InstructorLayer.prototype._standSay = function () { return (this._whenSt && this._whenSt.stand) || null; };
   InstructorLayer.prototype._bandOut = function () { return !!(this._whenSt && this._whenSt.out); };
   InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
+  /* the number of parameter p was set as the step asks, once in this step */
+  InstructorLayer.prototype._typedOnce = function (st, p) { var o = this.checklist.didOn, i = this.checklist.idx; return !!(o && o.idx === i && o.ever) && st.do.some(function (x, k) { return x.until && x.until.p === p && o.ever[k]; }); };
   InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
     if (!st || !st.do || !snapshot || !(st.stand || st.do.some(function (d) { return d.when; }))) { this._whenSt = null; return null; }
@@ -2756,7 +2758,7 @@
     this._standNow(st, snapshot, w, t);
     return st.do.map(function (d, i) {
       if (!d.when) return false;
-      if (d.after_done && !st.do.some(function (x, k) { return x.until && x.until.p === d.after_done && c.didOn && c.didOn.idx === c.idx && c.didOn.ever && c.didOn.ever[k]; })) { w.on[i] = false; w.since[i] = null; return false; }   // `after_done`: the number was there once in this step, so something took it away
+      if (d.after_done && !self._typedOnce(st, d.after_done)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_done`: the number was there once in this step, so something took it away
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
       if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
       /* A HELD ROD RULE GOES OUT WITH THE TILE (2026-12-26). At 1x the mean is 10 to 15 real seconds behind it: MEASURED in the browser, "hold WITHDRAW until it reads above +3.0" stood lit over a tile that read +3.1, and a player who does the lit line pressed 16 times for nothing */
@@ -2780,13 +2782,14 @@
   };
   /* THE STANDING ORDER'S OWN READING (`stand`, RD.CklShort; owner, 2026-12-26), judged by itself, apart from its lines (critic, 2026-12-25: a `fix` that comes first puts the lines out, and the card said "in range" at -9 °F). `out`: past a limit, with the
    * mean, margin and time of the rules. `soon`: inside, and at the pace of the last plant-minute past it in two, or past `near` where the order has one (Startup rate jumps with every step of the rods). Nothing is `soon` until the rods have been still
-   * a plant-minute: a held button moves the reading as the player wants it. `from`, `after_s`: not begun. `hi_from`, `hi_to`: from which reading, up to which check the upper limit counts */
+   * a plant-minute: a held button moves the reading as the player wants it. `from`, `after_s`: not begun. `hi_from`, `hi_done`, `hi_to`: from which reading, once which number was typed, up to which check the upper limit counts */
   var SOON_AHEAD = 120, SOON_OVER = 60;
   InstructorLayer.prototype._standNow = function (st, sn, w, t) {
     w.out = null; w.stand = null; var o = st.stand, c = this.checklist; if (!o) return; var self = this, q = o.out, met = function (p) { return !p || self._grade(sn, p).met; };
     if (!met(o.from) || (o.after_s && (c.enterT == null || t - c.enterT < o.after_s))) { w.outOn = null; w.trend = null; w.stand = { s: 'idle' }; return; }
-    var v = q.p in w.mean ? w.mean[q.p] : readParam(sn, q.p).value, m = WHEN_BAND[q.p] || 0, row = RD.CklShort.nextRow(st, c.accsState), top = met(o.hi_from) && !(o.hi_to != null && row > o.hi_to); if (typeof v !== 'number') return;
+    var v = q.p in w.mean ? w.mean[q.p] : readParam(sn, q.p).value, m = WHEN_BAND[q.p] || 0, row = RD.CklShort.nextRow(st, c.accsState), top = met(o.hi_from) && (!o.hi_done || this._typedOnce(st, o.hi_done)) && !(o.hi_to != null && row > o.hi_to); if (typeof v !== 'number') return;
     var past = function (x, k) { return q.lo != null && x < q.lo + k ? 'lo' : top && q.hi != null && x > q.hi - k ? 'hi' : ''; }, now = past(v, w.outOn ? m : 0);
+    if (top !== w.top) { w.top = top; w.outOn = null; now = past(v, 0); }   // the upper limit counts from now on, or no more: judged afresh
     if (w.outOn == null || !!now === w.outOn) { w.outOn = !!now; w.outT = null; } else if (w.outT == null) w.outT = t; else if (t - w.outT >= WHEN_HOLD_S) { w.outOn = !!now; w.outT = null; }
     w.out = w.outOn; var T = w.trend && w.trend.bankT === w.bankT ? w.trend : (w.trend = { bankT: w.bankT, h: [], side: '', since: null });
     T.h.push([t, v]); while (T.h.length > 2 && t - T.h[1][0] >= SOON_OVER) T.h.shift();

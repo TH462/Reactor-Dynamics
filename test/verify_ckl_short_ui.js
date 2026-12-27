@@ -90,7 +90,7 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     for (var i = 0; i < 4; i++) { await run(25); await p.waitForTimeout(500); k0 = await kb(); kOn = kOn && k0.on; if (k0.fresh) kNew++; }
     v = await look(); ck('More stays open through 100 plant-seconds of a running plant', v.more);
     ck('...and the keyboard stays on it: opened with Enter, the card redrawn ' + (kNew > 1 ? 'more than once' : 'TOO SELDOM TO TELL'), kOn && kNew > 1);
-    ck('with 75 typed, the mark leaves "Type 75" and is on the INSERT rule and its wait', v.now.length === 1 && /^Bring Coolant temp below 577/.test(v.now[0]) && v.lit.length === 2 && /tap INSERT 3 times/.test(v.lit[0]), v);
+    ck('with 75 typed, the mark leaves "Type 75" and is on the INSERT rule and its wait', v.now.length === 1 && /^Wait for Output to be steady near 75 MW/.test(v.now[0]) && v.lit.length === 2 && /tap INSERT 3 times/.test(v.lit[0]), v);
     ck('no pointer while the dump card is not ARMED', v.say === '');
     for (var w of [393, 360]) {
       await p.evaluate(function (w) { var d = document.getElementById('ph') || document.createElement('div'); d.id = 'ph'; d.className = 'ckl-phone'; d.style.cssText = 'position:fixed;z-index:99999;left:0;top:0;padding:8px;box-sizing:border-box;width:' + w + 'px'; document.body.appendChild(d); d.appendChild(document.getElementById('cklRun')); }, w);
@@ -130,8 +130,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     if (!(await p.evaluate(function () { var e = document.querySelector('#ph .ckl-do'); return e && e.getBoundingClientRect().height > 0; }))) await p.click('#ph [data-ckl-line]');
     /* from 10 MW: at 100 MW every OUTPUT row of step 3 is met and the step is done */
     var rl = await rule(-8, 3), rk = await rule(1, 3), rh = await rule(8, 3);
-    ck('ΔREF low: only the WITHDRAW rule is lit, under the range it belongs to, and the closed line says the button and the number to let go at', rl.lit.length === 1 && /hold WITHDRAW until it reads above −3\.0, then let go/.test(rl.lit[0]) && rl.now.length === 1 && /keep ΔREF/.test(rl.now[0]) && /^Reactor tab: ΔREF is low\. Hold WITHDRAW until it reads above −3\.0, then let go\./.test(rl.line), rl);
-    ck('ΔREF in range: no rule is lit, and the closed line says what to keep', !rk.lit.length && /^Reactor tab: keep ΔREF between −7\.0 and \+7\.0/.test(rk.line), rk);
+    ck('ΔREF low: only the WITHDRAW rule is lit, under the range it belongs to, and the closed line says the button and the number to let go at', rl.lit.length === 1 && /hold WITHDRAW until it reads above −3\.0, then let go/.test(rl.lit[0]) && rl.now.length === 1 && /ΔREF to stay in range/.test(rl.now[0]) && /^Reactor tab: ΔREF is low\. Hold WITHDRAW until it reads above −3\.0, then let go\./.test(rl.line), rl);
+    ck('ΔREF in range: no rule is lit, and the closed line says what to keep', !rk.lit.length && /^Wait for Output to read 90 MW\. Keep ΔREF between −7\.0 and \+7\.0/.test(rk.line), rk);
     ck('ΔREF high: INSERT instead', rh.lit.length === 1 && /hold INSERT until it reads below \+5\.0/.test(rh.lit[0]) && /^Reactor tab: ΔREF is high\. Hold INSERT/.test(rh.line), rh);
     ck('...and no line of the actions, the rules, the alarms or the time line moves or changes its height between the three', rl.at.length > 20 && rl.at === rk.at && rk.at === rh.at);
     /* THE COUNT after a set, in the room of the pace (Lower Power 2; Raise Power has no pace since 2026-12-25); then Cooldown 11, SPRAY switched off once its row was met: the action that switches it on stays away (newcomer, 2026-12-24) */
