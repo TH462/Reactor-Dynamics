@@ -6304,7 +6304,7 @@
       if (S.waits(st, row, ck.do_wait) && i === ck.do_wait.k) return S.waitText(ck.do_wait.need, ck.do_wait.el, ck.do_wait.more);
       var tp = S.tapNow(st, S.now(st, row, ck.do_met, ck.when_on, ck.do_wait), ck.do_tap); if (tp) return tp;
       if (S.out(st, i, ck)) return st.do[i].cond.t;
-      if (S.soonLine(st, ck, i)) return st.stand.read + ' is ' + S.standWord(st, ck, 'soon').toLowerCase() + ', the ' + (ck.stand.side === 'lo' ? 'low' : 'high') + ' limit.';
+      if (S.soonLine(st, ck, i)) return st.stand.read + ' is ' + S.standWord(st, ck, 'soon').replace(/^./, function (c) { return c.toLowerCase(); }) + ', the ' + (ck.stand.side === 'lo' ? 'low' : 'high') + ' limit.';
       if (i >= 0 && !keep && st.do[i].until && ck.do_met && ck.do_met[i] && !S.now(st, row, ck.do_met, ck.when_on, ck.do_wait).length) return 'Wait for this check: ' + st.accs[row].tick + '.';   // nothing left to do for this row
       if (i >= 0 && st.do[i].line && !(keep && !st.do[i].fix && !S.isRule(st.do[i]))) return st.do[i].line;
       if (!(i >= 0) && row >= 0 && !keep) return 'Wait for this check: ' + st.accs[row].tick + '.';   // only rules are left for this row, and none applies now
