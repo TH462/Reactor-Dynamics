@@ -3796,8 +3796,10 @@
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
-      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.detail || '', step: pend.step, at: Date.now() };
-      if (cklWent && warpNote && cklWent.step === pend.step && cklWent.why === cklCause(warpNote) && Date.now() - cklWent.at < 10000) cklWent.again = true;
+      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, at: Date.now() };
+      if (cklWent && warpNote && cklWent.step === pend.step) {   // the same cause within 10 s: not offered again, until another cause takes the clock down
+        if (cklWent.why !== cklCause(warpNote)) cklWent.again = false; else if (Date.now() - cklWent.at < 10000) cklWent.again = true;
+      }
       warpWhy = snap.rule ? null : speedSnapText(snap);   // the tab's "Back to 1×" names the same reason (syncWarpFrame)
       if (isRateSnap(snap)) {   // counted for #warpInfo's recurrence wording (syncWarpInfo)
         /* a new step, or the clock went BACK on the same one (a Rewind, a restarted leg): count afresh */
@@ -5615,6 +5617,8 @@
   var cklHand = null;   // { v, step }: the speed the player pressed last, while the clock still stands there
   var cklWent = null;   // { step, why, at, again }: the last press of the button, and the cause it went up against
   function cklCause(n) { return n ? n.reason + ' ' + String(n.detail || '').replace(/[\d.,]+/g, '#') : ''; }
+  /* a failure's drop says "equipment failure" whatever broke: the failures that are in stand for it, so a second one is another cause */
+  function cklFailIds(s) { return (s.active_failures || []).map(function (f) { return String(f.id).replace(/\d/g, function (d) { return 'abcdefghij'[+d]; }); }).sort().join(' '); }
   function cklGoBack(v) {   // the walkthrough goes on pacing the step from here: this press is not an override
     var a = latest && cklActiveStep(latest), own = !!a && v < cklStepSpeed(latest, a);
     cklWent = { step: cklNoteStepKey(latest), why: cklCause(warpNote), at: Date.now() };
