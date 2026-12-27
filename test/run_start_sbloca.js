@@ -201,7 +201,7 @@ SEEDS.forEach(function (seed) {
   ck('seed ' + seed + ': 1 h 15 min to 2 h 45 min primary holds 60-160 psig while steam falls below 40 psig', r.holdP[0] > 60 && r.holdP[1] < 160 && r.holdPs < 40,
      r.holdP[0].toFixed(0) + '-' + r.holdP[1].toFixed(0) + ' psig, steam down to ' + r.holdPs.toFixed(0) + ' psig', 'no_lhsi');
   /* Played 2026-12-27: "settles near 120 psi" stood on the 1 h 8 min row with 152 on the tile, and "level comes back" beside a level of 0. */
-  var stl = +(/settles near (\d+) psi after 1½ hours/.exec(INJ === 'settle_text' ? 'settles near 150 psi after 1½ hours' : ROWS[R_HOLD][1]) || [])[1];
+  var stl = +(/settles near (\d+) psi by 1½ hours/.exec(INJ === 'settle_text' ? 'settles near 150 psi by 1½ hours' : ROWS[R_HOLD][1]) || [])[1];
   ck('seed ' + seed + ': the 1 h 8 min row: the tile reads 140-160 psi when it ticks ("about 150"), and averages within 10 psi of the printed ' + stl + ' from 1 h 35 min to 2 h 30 min, never 25 off',
      r.pAtHold > 140 && r.pAtHold < 160 && Math.abs(r.pSum / r.pN - stl) < 10 && r.pLate[0] > stl - 25 && r.pLate[1] < stl + 25,
      r.pAtHold.toFixed(0) + ' psi at the tick, then ' + r.pLate[0].toFixed(0) + '-' + r.pLate[1].toFixed(0) + ', mean ' + (r.pSum / r.pN).toFixed(0), 'settle_text');

@@ -21,7 +21,7 @@ function j(x) { return JSON.stringify(x); }
  ['from 40 s', { kind: 'from', t: 40 }], ['from 3 h 39 min', { kind: 'from', t: 13140 }], ['by 30 s', { kind: 'by', t: 30 }], ['by 27 min', { kind: 'by', t: 1620 }],
  ['1–5 min', { kind: 'range', t: 300, lo: 60 }], ['25–30 min', { kind: 'range', t: 1800, lo: 1500 }], ['40 s–2 min', { kind: 'range', t: 120, lo: 40 }],
  ['8–9 min', { kind: 'range', t: 540, lo: 480 }], ['~1 h 50 min', { kind: 'cue', t: 6600 }], ['~3 h 39 min', { kind: 'cue', t: 13140 }],
- ['if', { kind: 'if', t: null }], ['', null], ['soon', null], ['5', null], ['5–1 min', null]
+ ['if', { kind: 'if', t: null }], ['any time', { kind: 'if', t: null }], ['', null], ['soon', null], ['5', null], ['5–1 min', null]
 ].forEach(function (c) { var got = RD.startRowTime(c[0]); ck('"' + c[0] + '" reads ' + j(c[1]), j(got) === j(c[1]), j(got)); });
 
 function due(t, o) { return RD.startRowDue([t, 'x', '', Object.assign({ done: {} }, o)]); }
@@ -46,7 +46,7 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
  * map, then record the new fingerprint here. INJECTION, by hand 2026-12-15: Davis-Besse rows 6 and 7 swapped -> red. */ /* 2026-12-15 round 3: DB and outside fingerprints re-recorded for a channel change (true state -> the tile's instrument), order unchanged. Three Mile Island re-recorded (layman pass 2026-12-15): the RCP ON row took the id 'rcp_on' for its verdict, order unchanged. 2026-12-21 (#851 critic M1): outside re-recorded, the tell row's channel true STEAM -> the tile's instrumented steam_flow, order unchanged. */
 /* 2026-12-23: Davis-Besse re-recorded. Its restart cue became the subcooling margin, so row 9 reads that channel and not the level, and the last STOP
  * carries an `and`; the 12 rows stand in the same order (MEASURED: a saved tick keeps its row), so rev stays 1. */
-var ORDER = { three_mile_island: [5, 'e0l8h2.21'], davis_besse: [1, '1sjambm.12'], steam_break_outside: [1, '1ab3syp.9'], steam_break_inside: [1, 'ovsr48.10'], small_break_loca: [2, '1nh2pld.11'] };
+var ORDER = { three_mile_island: [5, 'e0l8h2.21'], davis_besse: [1, '1sjambm.12'], steam_break_outside: [2, '1wsahyv.10'], steam_break_inside: [1, 'ovsr48.10'], small_break_loca: [2, '1nh2pld.11'] };
 function orderFp(L) { var a = [], h = 5381, i, t; L.parts.forEach(function (p) { p.rows.forEach(function (r) { var d = r[3].done; a.push(d.p + ':' + (d.id || '')); }); });
   t = a.join('|'); for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + '.' + a.length; }
 if (process.env.INJECT === 'swap') { var R0 = RD.FREE_PLAY_STARTS.davis_besse.list.parts[0].rows, x = R0[6]; R0[6] = R0[7]; R0[7] = x; }

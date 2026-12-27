@@ -15,9 +15,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^With the valve shut at 1 min[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 55, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 10, act: '3,5,8', end: /^With the valve shut at 1 min[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 55, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*until containment pressure falls/,
-    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^If you block auxiliary feed at 10 min[\s\S]*within 2½ hours\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
+    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Only auxiliary feed gives water to the steam generator\. If you block it at 10 min[\s\S]*within 2½ hours\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
@@ -171,17 +171,18 @@ var STARTS = [
       return { on: document.activeElement.getAttribute('data-sl-row') === String(a[1]), lit: flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }) }; }, [S.id, other]);
     await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
     ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
-    /* THE HEATER CUE (critic 2026-12-23): the outside list's last row says "If heater AUTO lights ... press it", and the press had nothing
+    /* THE HEATER CUE (critic 2026-12-23): the outside list says "if AUTO under Heaters lights, press it" (a row of its own since 2026-12-27, drawn only while it is the current step), and the press had nothing
      * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red.
      * It does happen on the plant: MSIV shut at 2 / 2.5 / 3 / 4 min, seed 42, the last row stands with the heaters shed at 16.6 / 18.4 / 21.2 / 30.5 min (seed 7 agrees). */
     if (S.id === 'steam_break_outside') {
       if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
       var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
-        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
+        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 2; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
           for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
-          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit'); }
+          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit');
+          if (shed) { var l = document.getElementById('instrLog'), r = document.querySelector('[data-sl-row="' + (n - 2) + '"]'); out.push(!r.hidden && l.scrollHeight <= l.clientHeight + 1 ? 'row drawn, list whole' : 'row hidden ' + r.hidden + ', over by ' + (l.scrollHeight - l.clientHeight)); } }
         if (was) s.start(); return out.join(', '); }, S.n);
-      ck(T + 'the last row lights the HEATER card only while the heaters are shed', ht === 'none, heater card, none', ht); await p.waitForTimeout(400);
+      ck(T + 'the heater row lights the HEATER card only while the heaters are shed, and the list still shows whole with it', ht === 'none, heater card, row drawn, list whole, none', ht); await p.waitForTimeout(400);
     }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
