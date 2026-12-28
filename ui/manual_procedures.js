@@ -3630,7 +3630,9 @@
         { text: 'Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.',
           do: [
             { t: 'Secondary tab: check AUTO is lit under Main feed.', rows: [0] },
-            { t: 'Reactor tab: press TRIP BLOCKS. Check the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED.', hl: ['Trip Blocks'], look: { win: 'trip_blocks', open: true }, proves: [1, 2], rows: [1, 2] },
+            { t: 'Reactor tab: press TRIP BLOCKS to open the list. Check that the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED. Do not press them: a press takes the block off.', line: 'Reactor tab: press TRIP BLOCKS. Check that IR HIGH FLUX and PR HIGH (LOW SETPT) read BLOCKED. Do not press them.', hl: ['Trip Blocks'], look: { win: 'trip_blocks', open: true }, proves: [1, 2], rows: [1, 2] },
+            { t: 'IR HIGH FLUX does not read BLOCKED. Press BLOCK on that row once.', hl: ['Trip Blocks'], rows: [1], fix: true, when: [{ p: 'ir_high_blocked', op: '<', v: 1 }, { p: 'power_pct', op: '>', v: 8 }] },
+            { t: 'PR HIGH (LOW SETPT) does not read BLOCKED. Press BLOCK on that row once.', hl: ['Trip Blocks'], rows: [2], fix: true, when: [{ p: 'pr_low_setpoint_blocked', op: '<', v: 1 }, { p: 'power_pct', op: '>', v: 8 }] },
             { t: 'Press TRIP BLOCKS again to close the list.', hl: ['Trip Blocks'], look: { win: 'trip_blocks' }, rows: [2] },
             { t: 'TRIP is lit on the Turbine tab. Press LATCH.', hl: LA, rows: [3], fix: true, when: [{ p: 'turbine_tripped', op: '>', v: 0 }, { p: 'scrammed', op: '<', v: 1 }] },
             { t: 'Check Output reads 8 MW or more.', hl: [], rows: [3] },
@@ -3670,7 +3672,7 @@
           alarms: [{ id: 'pzr_pressure_low', why: 'because the higher load cools the water. Cooler water shrinks, so the pressure falls until the lower boron and the rods warm it.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.479 }, keeps_speed: true }],   /* not listed: heatup_rate_high, a limit; tavg_dev_low, only on rides with a mistake */
           do: [
             RP_LATCH([1, 2, 3, 4, 5]), RP_RATE([0, 1, 2, 3, 4, 5]),
-            { t: 'Type 90 in Load and press Enter.', hl: LO, rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },
+            { t: 'Type 90 in Load and press Enter at once: the falling boron warms the water, and the higher load takes that heat away.', line: 'Type 90 in Load and press Enter.', hl: LO, rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },
             { t: 'Reactor tab: type 860 in Boron target and press Enter.', hl: BO, rows: [2, 3, 4, 5], until: { p: 'boron_target_ppm', op: '~', v: 860, tol: 0.5 } },
             ROD_SLOW_FIX([0, 1, 2, 3, 4, 5], 'Reactor tab: press'),
             COND(BAND_WAIT([3, 4, 5], 'Wait for Output to read 90 MW and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 90 MW. Keep ΔREF between −7.0 and +7.0.'), 'Leave Load rate at 2 MW/min.', [0], true),
@@ -3694,20 +3696,21 @@
           do: [
             RP_LATCH([3, 4]),
             RP_BORON([1, 2, 3, 4]), { t: 'Turbine tab: type 1 in Load rate and press Enter.', hl: RA, rows: [0, 1, 2, 3, 4], until: { p: 'load_rate_mwe_min', op: '~', v: 1, tol: 0.05 } },
-            { t: 'Type 100 in Load and press Enter.', hl: LO, rows: [2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
+            /* MEASURED 2026-12-27, 860 typed 20 plant-minutes late in step 3, rods held out to +2.0 here: Load left at 90, ΔREF passes +7.0 after 3 plant-minutes and reaches +17; Load typed at once, +4.6 at most */
+            { t: 'Type 100 in Load and press Enter at once: the falling boron still warms the water, and the higher load takes that heat away.', line: 'Type 100 in Load and press Enter.', hl: LO, rows: [2, 3, 4], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
             ROD_SLOW_FIX([0, 1, 2, 3, 4], 'Reactor tab: press'),
-            COND(BAND_WAIT([3, 4], 'Wait for Output to read 98 MW and, on the Reactor tab, for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 98 MW. Reactor tab: keep ΔREF between 0.0 and +7.0.'), 'Leave Boron target at 860 ppm.', [1], true),   /* from +2.0, let go at +3.0, until 2026-12-26: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0 (MEASURED, seeds 42 7 1 2, 8 rides: INSERT asked for in the first 4 plant-minutes of step 5 in 5 of 8, now 0 of 8; hottest 584.2 °F before, 582.4 now. Let go at +1.0, the typical route ended 4.7 °F cold) */
-            RP_OUT([0, 1, 2, 3, 4], '0.0', -0.028, '+2.0', 1.139), RP_CUT([0, 1, 2, 3, 4], 100, 3.917, '+5.0', 2.75, true), RP_IN([0, 1, 2, 3, 4], '+7.0', 3.917, '+5.0', 2.75), RP_LETDOWN([3, 4])],
-          stand: RP_STAND('0.0', '+7.0', -0.028, 3.917),
-          control: 'Load Rate', target: 'Output 98 MWe; Load rate 1; Load 100; ΔREF between 0.0 and +7.0 °F',
+            COND(BAND_WAIT([3, 4], 'Wait for Output to read 100 MW and, on the Reactor tab, for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 100 MW. Reactor tab: keep ΔREF between 0.0 and +7.0.'), 'Leave Boron target at 860 ppm.', [1], true),   /* from +2.0, let go at +3.0, until 2026-12-26: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0 (MEASURED, seeds 42 7 1 2, 8 rides: INSERT asked for in the first 4 plant-minutes of step 5 in 5 of 8, now 0 of 8; hottest 584.2 °F before, 582.4 now. Let go at +1.0, the typical route ended 4.7 °F cold) */
+            RP_OUT([0, 1, 2, 3, 4], '0.0', -0.028, '+2.0', 1.139), RP_CUT([0, 1, 2, 3, 4], 100, 3.917, '+5.0', 2.75, true), RP_IN([0, 1, 2, 3, 4], '+7.0', 3.917, '+5.0', 2.75, 100), RP_LETDOWN([3, 4])],
+          stand: RP_STAND('0.0', '+7.0', -0.028, 3.917, { hi_done: 'load_cmd_mwe' }),   /* as in step 3: with Load not typed yet the load is what cools the water, not INSERT */
+          control: 'Load Rate', target: 'Output 100 MWe; Load rate 1; Load 100; ΔREF between 0.0 and +7.0 °F',
           cmd: { action: 'set_load_target', mwe: 100 }, hold: 600, wait_hint: false, accs_ordered: true,
           accs: RP_KEPT(1, { keep: true }).concat([
             { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5, hl: ['Load Setpoint'], tick: 'Load set to 100 MW', wait_speed: 1, label: 'Load set to 100 MW' },
             /* the relief (2026-12-24): Continue left lit for hours, xenon cools the water, OUTPUT sinks under 96.5 and the tick goes off with every rod already
              * out. MEASURED dawdle_5, seed 42: 96.4 MW, bank 627, no way on. Step 5 has the boron line for this plant, so this step lets the player go there */
-            { p: 'mwe_output', op: '>=', v: 97.5,
-              overtaken: { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 95 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor reads 100 % and Output is short of 98 MW: the water is too cool. Step 5 warms it' }, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 98 MW', wait_speed: 60,
-              label: 'Output 98 MW' },
+            { p: 'mwe_output', op: '>=', v: 99.5,   /* 97.5 until 2026-12-27: step 5 opened with the last 2 MW of this wait (owner) */
+              overtaken: { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 95 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor reads 100 % and Output is short of 100 MW: the water is too cool. Step 5 warms it' }, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 100 MW', wait_speed: 60,
+              label: 'Output 100 MW' },
             { p: 'tavg_tref_dev_c', op: '~', v: 1.9445, tol: 1.9725, hold_s: 15, latch: true, /* a pause on a lit Continue put it out (route pause_4, 2026-12-26) */ overtaken: RP_TOP_COLD(-0.028), press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF 0.0 to +7.0 °F', /* MEASURED 2026-12-26: 86 s of it on the reading player's chain, 31 to 61 s with the rods 7 to 20 plant-minutes late; none on the typical route (98.6 % at most) */
               wait_speed: 60, label: 'ΔREF between 0.0 and +7.0 °F' }
           ]),
@@ -3719,7 +3722,7 @@
               line: 'Rods at 619. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.' },
             { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', hl: [], rows: [0, 1, 2], fix: true, first: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }] },
             ROD_SLOW_FIX([0, 1, 2], 'Reactor tab: press'),
-            BAND_WAIT([0, 1, 2], 'Wait for Output to read 100 MW with Reactor power near 100 %, and for ΔREF, on the Reactor tab, to stay in range for 5 plant-minutes without a break.', 'Wait 5 plant-minutes. Reactor tab: keep ΔREF between −5.0 and +3.0.'),   /* +5.0 until 2026-12-25: a climb that ends 4 °F warm gives 594 °F and the high temperature alarm in Shutdown Part 1 step 2 (MEASURED) */
+            BAND_WAIT([0, 1, 2], 'Wait for ΔREF, on the Reactor tab, to stay in range for 5 plant-minutes without a break, with Output at 100 MW and Reactor power near 100 %.', 'Wait 5 plant-minutes. Reactor tab: keep ΔREF between −5.0 and +3.0.'),   /* +5.0 until 2026-12-25: a climb that ends 4 °F warm gives 594 °F and the high temperature alarm in Shutdown Part 1 step 2 (MEASURED) */
             RP_OUT([0, 1, 2], '−5.0', -2.805, '−3.0', -1.639), RP_CUT([0, 1, 2], 100, 1.694, '+2.0', 1.083), RP_IN([0, 1, 2], '+3.0', 1.694, '+2.0', 1.083), RP_LETDOWN([0, 1, 2])
           ],
           stand: RP_STAND('−5.0', '+3.0', -2.805, 1.694),
@@ -3792,7 +3795,7 @@
         { tab: 'Reactor', text: 'Let xenon cool the water, then warm it with the rods.',
           do: [ROD_SLOW_FIX([0, 1]),
                { t: 'Wait for Coolant temp to read below 575 °F.', rows: [0] },
-               { t: 'Hold WITHDRAW until Coolant temp reads 577 °F, then let go.', line: 'Coolant temp is below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: [1], hl: ['Withdraw'] },
+               { t: 'Hold WITHDRAW until Coolant temp reads 577 °F, then let go. Control rods can end near 627, the top. That is fine: the boron you lower in steps 4 and 5 warms the water, and the rods go back in.', /* owner at 623, 2026-12-27. MEASURED after Startup Part 3: 627, then 613 and 602; from the menu 610, 599, 590 */ line: 'Coolant temp is below 575 °F. Hold WITHDRAW until it reads 577 °F, then let go.', hold: true, rows: [1], hl: ['Withdraw'] },
                HP_IN([0, 1]), HP_GAP([0, 1], 10)],
           stand: { t: 'Keep Coolant temp at 588 °F or less.', read: 'Coolant temp', out: { p: 'tavg_c', lo: null, hi: 309.167 }, lim: { hi: '588 °F' }, watch: ['Tavg'] },
         more_if: [{ p: 'control_bank_steps', op: '>=', v: 626.5, own: true, say: 'If the rods are all the way out and the water stays cool, press Continue when it lights. Step 4 lowers the boron.' }],
@@ -6285,6 +6288,8 @@
     standNext: function (st, ck) { var lo = ck.stand && ck.stand.side === 'lo'; return st.do.map(function (d, i) { var w = S.isRule(d) && !d.pace && [].concat(d.when)[0]; return w && w.p === st.stand.out.p && /</.test(w.op) === lo && !d.over ? i : -1; }).filter(function (i) { return i >= 0; }); },
     /* SLOW beside the rods: `slowAsked` the step asks for it, `capped` it is not lit now, so the clock stays at SLOW_MOST or less */
     SLOW_MOST: 10,
+    /* a rule of the card asks for a rod button now (its `when` is true) */
+    rodsAsked: function (st, ck) { return !!ck && !!ck.when_on && (st.do || []).some(function (d, i) { return d.hold && d.when && ck.when_on[i]; }); },
     slowAsked: function (st) { return S.is(st) && st.do.some(function (d) { return d.slow; }); },
     capped: function (st, ck) { return S.slowAsked(st) && !!ck && st.do.some(function (d, i) { return d.slow && (d.when ? !!(ck.when_on && ck.when_on[i]) : !!(ck.do_met && !ck.do_met[i])); }); },
     /* a press that puts something right and is asked for now, in a step with a continuous action: it holds the clock at SLOW_MOST as the rods do, also when it comes before them. MEASURED 2026-12-27 (play-test): letdown went ISOLATED at ΔREF −40 °F, its line took the

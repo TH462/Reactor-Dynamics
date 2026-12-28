@@ -59,6 +59,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.0-rc6] — 2026-12-27
 
+### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Power
+
+- **One press on TRIP BLOCKS, one change, shown at once.** The word on the button waited for the next broadcast, and a second quick press undid the first. The word now changes with the press, and further presses in the 0.7 seconds after it do not count.
+- **Startup Part 3 step 1 says that the TRIP BLOCKS rows are only a check.** They read BLOCKED already, and a press takes the block off. The rows have no outline while they are right. If one is not, the step says to press BLOCK on it once.
+- **WITHDRAW or INSERT held because the step asks for it runs at 10x in every row.** On "Type 100 in Load" of step 4 the clock stayed at 1x for as long as the button was held.
+- **Steps 3 and 4 say why Load must follow at once.** The falling boron warms the water, and the higher load takes that heat away. In step 4 the Instructor says it too when Load still reads 90 and ΔREF has passed +5.5 °F (3.1 °C). Before Load is typed, step 4 asks for the Load and not for INSERT.
+- **Step 4 waits for the full 100 MW.** Step 5 starts with something new: 5 plant-minutes of steady temperature.
+- **Hold Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the rods go back in.
+
 ### Fixed — from the first Linux run of 1.12.0-rc5 (2026-12-27, GitHub run 52184001699)
 
 - **A drag inside a number box selects the digits it was dragged over.** In Chrome a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. One press still selects the whole number.

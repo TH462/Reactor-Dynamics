@@ -5627,7 +5627,8 @@
     /* MEASURED 2026-12-26 (owner: "stuck trying to do it in real time"): Startup Part 3 step 4 opens with ΔREF 6 °F low, WITHDRAW held at once kept the clock at 1×, and 2 minutes later it was still held */
     if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) {
       var at = (s.metadata && s.metadata.time_acceleration) || 1;   // 1× pressed by the player or set by an alarm stays, under the held button and after it (`cklMost`, asked where the clock is raised)
-      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
+      /* a rule that asks for the rods counts on every row: on "Type 100 in Load" (a 1× row) a held WITHDRAW stayed at 1× for as long as it was held (owner, 2026-12-27) */
+      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(RD.CklShort.rodsAsked(a.st, a.ck) ? Infinity : rung.speed, RD.CklShort.SLOW_MOST) : at;
     }
     if (met) return 1;                                    // the wait is over — hand it back
     if (press) return 1;                                  // the action first, then the wait (S-1)
@@ -11780,7 +11781,7 @@
       inspectFlash('⚠ Command error', r.message);
       latest = service.assembleSnapshot(); render(latest);
     }
-    if (!service.running) { latest = service.assembleSnapshot(); render(latest); }
+    if (!service.running || (c && c.action === 'set_trip_block' && r && r.type !== 'blocked' && r.type !== 'error')) { latest = service.assembleSnapshot(); render(latest); }   // a trip block is drawn with the press, not with the next broadcast: a second press before it undid the first (owner, 2026-12-27)
     return r;
   }
   // The classic control strip and the plant-display controls reuse the same input

@@ -52,7 +52,7 @@ Less boron also warms the water, and the boron can fall for days. So the boron d
 
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 3.1 Wait for AVG COOLANT TEMPERATURE to read below 575 °F.
-- 3.2 Hold WITHDRAW until it reads 577 °F, then let go.
+- 3.2 Hold WITHDRAW until it reads 577 °F, then let go. CONTROL ROD POSITION can end near 627, the top. That is fine: the boron you lower in steps 4 and 5 warms the water, and the rods go back in.
   - If the water is above 588 °F, hold INSERT until it reads 586 °F, then let go.
 - Only if: The BORON target is over 50 ppm from BORON CHEM. Type BORON CHEM minus 10 and press Enter.
 
