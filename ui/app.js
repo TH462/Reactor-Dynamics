@@ -9909,6 +9909,7 @@
     ui.rewindPick = on != null ? !!on : !ui.rewindPick;
     var chart = document.querySelector('.strip-chart');
     if (chart) chart.classList.toggle('rewind-pick', ui.rewindPick);
+    document.querySelector('.app').classList.toggle('rw-pick', !!ui.rewindPick);   // for the charts at the left of the diagram: a class, not .app:has() (verify_style_cost_ui.js)
     var hint = $('rewindHint'); if (hint) hint.hidden = !ui.rewindPick;
     if (ui.rewindPick && RD.BoardPanels) RD.BoardPanels.open('chart');   // the moment is picked on it
     rewindSay();   // after it: the chart takes room, and the hint stands under its button where that is now

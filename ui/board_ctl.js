@@ -187,7 +187,7 @@
 
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
-    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); if (!on) return null; RD.BoardCol.words();
+    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); atFoot(false); if (!on) return null; RD.BoardCol.words();
     col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (plain) col.classList.add('pp-plain'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
@@ -249,9 +249,15 @@
     /* a box that nothing reads now is faint, at its place: the automatic has it. Its row says so by its look, and the keyboard passes by one that cannot be worked. The frame inside the tile, not the tile: the pointer on it still shows what it belongs to */
     [].forEach.call(col.querySelectorAll('.bd-num-frame input'), function (i) { var t = i.closest('.cc-tile'), r = i.closest('.pp-q'); if (!t) return; var off = t.style.visibility === 'hidden' || i.disabled, f = off || !i.classList.contains('bd-alarm-hue') && !/79, 227, 255|4fe3ff/.test(i.style.color); if (r && r.__f !== f) { r.__f = f; r.classList.toggle('pp-faint', f); } var h = i.parentNode; if (h.inert !== off) h.inert = off; });
   }
+  /* The same word on the page itself, for the diagram's corner. A class and not `.app:has(> .pp-full)`: with that rule the browser worked out the
+   * style of every element of the page again at each change of a figure (run_css_has.js, verify_style_cost_ui.js) */
+  function atFoot(on) { var app = document.querySelector('.app'); if (app) app.classList.toggle('pp-foot', !!on); }
   /* A tab longer than the window scrolls, and says so at its foot. Looked at when the tab, the panel's size or the box above it changes, and as it is scrolled: never per frame */
   function more(el) {
-    if (el.low && el.low.offsetHeight) { col.classList.remove('pp-full'); col.classList.toggle('pp-full', el.panel.getBoundingClientRect().bottom - el.low.getBoundingClientRect().bottom < 12); }   // the lower card ends on the diagram's foot, not a hair above it
+    if (el.low && el.low.offsetHeight) {   // the lower card ends on the diagram's foot, not a hair above it
+      col.classList.remove('pp-full'); var full = el.panel.getBoundingClientRect().bottom - el.low.getBoundingClientRect().bottom < 12;
+      col.classList.toggle('pp-full', full); atFoot(full);
+    }
     var e = el.more; if (!e) { e = el.more = (el.low || el.panel).appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
     var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.bd-box-title, .pp-text'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
   }
