@@ -60,11 +60,12 @@ const T = {
   async trip(p, ok) { await start(p); await p.click('[data-xp-choice="stay"]'); await p.evaluate(() => RD.__dev.service().handleCommand({ action: 'scram' })); await p.waitForTimeout(3500); ok('SCRAM: the lesson says what to do, its text stays, the alarms are listed', /reactor is shut down.*start the lesson again/.test(await note(p)) && /Set Load to 80 MW/.test(await text(p)) && (await p.$$('.alarm-tile')).length > 0, await note(p)); }
 };
 const js = f => p => p.evaluate(f), css = t => p => p.addStyleTag({ content: t });
+// agree: 5 psi, not 1: the text is a mean and the board a reading, 1 psi apart on a slow machine, and a shift of 1 the other way was hidden by it (GitHub, 1.12.0)
 const RED = {
   clicks: js(() => document.addEventListener('click', e => { if (e.target.closest('#viewArea')) RD.ExperimentView.runner().choose('stay'); }, true)), still: css('body:has([data-xp-step="why"]) #scannerPanel { height: 40px !important }'),
   scanner: css('#scanner { display: none !important }'), clock: js(() => { const f = RD.ExperimentRunner.prototype.feed; RD.ExperimentRunner.prototype.feed = function () { f.apply(this, arguments); return false; }; }),
   marks: css('.xp-mark { outline: none !important }'), keys: css('.xp-go { min-width: 190px !important }'), reload: js(() => { RD.ExperimentView.save = () => null; }),
-  fast10: css('.xp-mark[data-speed] { outline-offset: 2px !important }'), agree: js(() => { const f = RD.PwrBoardDriver.dampedInstruments; RD.PwrBoardDriver.dampedInstruments = s => Object.assign({}, f(s), { steam_pressure: s.instruments.steam_pressure + 0.007 }); }),
+  fast10: css('.xp-mark[data-speed] { outline-offset: 2px !important }'), agree: js(() => { const f = RD.PwrBoardDriver.dampedInstruments; RD.PwrBoardDriver.dampedInstruments = s => Object.assign({}, f(s), { steam_pressure: s.instruments.steam_pressure + 0.035 }); }),
   parts: js(() => { RD.EXPERIMENTS.experiment_load.steps[2].parts[1].mark = 'steam'; }), names: css('.xp-name { pointer-events: none }'), hint: css('#mainMenuTip { display: block !important }'), choice: css('.xp-choices .btn { background: #0f141b !important }'), trip: js(() => { RD.EXPERIMENTS.experiment_load.steps[1].notes.shift(); })
 };
 (async function () {

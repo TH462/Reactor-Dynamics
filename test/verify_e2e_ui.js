@@ -3602,19 +3602,22 @@ async function testHeldAndOpenerGlow(page) {
   /* no set_speed here: a speed press is the PLAYER taking the clock (cklAuto.over), which would blind the injection */
   await page.waitForTimeout(1500);
   var still = await page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
+  /* every speed the clock takes is written down as it is set: read a moment later, a slow machine had the rods stopped and 10x back already (GitHub, 1.12.0) */
   await page.evaluate(function () {
-    globalThis.RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
+    var svc = globalThis.RD.__dev.service(), v = svc.timeAcceleration; window.__speeds = [];
+    Object.defineProperty(svc, 'timeAcceleration', { configurable: true, enumerable: true, get: function () { return v; }, set: function (x) { if (x !== v) window.__speeds.push(x); v = x; } });
+    svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
   });
-  await page.waitForFunction(function (st) { return globalThis.RD.__dev.service().timeAcceleration !== st; }, still, { timeout: 4000, polling: 100 }).catch(function () {});
+  await page.waitForFunction(function () { return window.__speeds.length > 0; }, null, { timeout: 4000, polling: 100 }).catch(function () {});
   var mv = await page.evaluate(function () {
     var svc = globalThis.RD.__dev.service(), e = svc.engine && svc.engine.eng;
-    return { acc: svc.timeAcceleration, rod: e ? e.rodSteps + '->' + e.rodTarget : '?', run: svc.running, t: svc.simTime };
+    return { acc: window.__speeds.length ? window.__speeds[0] : svc.timeAcceleration, rod: e ? e.rodSteps + '->' + e.rodTarget : '?', run: svc.running, t: svc.simTime };
   });
   await page.waitForFunction(function () {
     var s = globalThis.RD.__dev.service();
     return s.timeAcceleration === 10;
   }, { timeout: 30000, polling: 200 }).catch(function () {});
-  var after = await page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
+  var after = await page.evaluate(function () { var s = globalThis.RD.__dev.service(), x = s.timeAcceleration; Object.defineProperty(s, 'timeAcceleration', { configurable: true, enumerable: true, writable: true, value: x }); return x; });
   /* before the pull auto holds 1x by design (the action first, then the wait: cklActionPending, #653 S-1) */
   if (mv.acc !== 5) throw new Error('OWNER RULING 2026-09-28 (D): with the bank moving the walkthrough must play 5x — read ' + mv.acc + 'x (rods ' + mv.rod + ', still ' + still + 'x, running ' + mv.run + ', t ' + mv.t + ')');
   if (after !== 10) throw new Error('OWNER RULING 2026-09-28 (D): once the bank stops the step rung (10x) must return — read ' + after + 'x');
