@@ -6445,7 +6445,7 @@
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
     refuseOverPct: function (item, el) {
       flashRefused(el, 'bd-num-refused');
-      var why = 'Nothing was changed. This box takes 0 to 100 %.' + (item.id === 'imro96mj15p' || item.id === 'imro929i738' ? ' A pressure goes in the pressure box.' : '');
+      var why = 'Nothing was changed. This box takes 0 to 100 ' + (this.numberUnit(item) || '%') + '.' + (item.id === 'imro96mj15p' || item.id === 'imro929i738' ? ' A pressure goes in the pressure box.' : '');
       if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-locked', { detail: why }));
     },
     /* a press on a box that takes no number now: the same red flash, and the reason where a refused button puts it (ui/app.js listens) */

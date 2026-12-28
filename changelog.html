@@ -166,6 +166,7 @@
       <li><span class="log-tag changed">Changed</span><strong>The pressurizer pressure setting turns gray when neither the heaters nor the spray is on AUTO.</strong> They follow it only on AUTO. On a phone, lines join AUTO to the pressure setting and MANUAL to its percent box. A pressure typed while the heaters are on MANUAL brings a line that says so.</li>
       <li><span class="log-tag changed">Changed</span><strong>Startup Part 3 says what happens when Letdown stays shut:</strong> the level rises to a reactor trip at 87 %.</li>
       <li><span class="log-tag changed">Changed</span><strong>The old lesson is removed.</strong> A game saved in it opens in Free Play.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Main feed stays open after RESTORE while the steam generator level is falling.</strong> When RESTORE was pressed with the level above 90 %, main feed could shut again on the way down. If the level climbs again, main feed now always shuts.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The seconds count beside a wait stops while Coolant temp is out of range</strong> (Shutdown Part 1, steps 2 to 5).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A negative number in a number box is refused.</strong> It used to set the lowest value the box allows.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The pressurizer heaters stay on AUTO when you tap their number box and leave it without typing.</strong></li>
