@@ -37,7 +37,7 @@
 #coCols[hidden] { display: none; }
 /* beside the clock, always */
 .sim-rewind { display: none; } .app.pp-on .sim-rewind { display: inline-block; grid-column: 2; grid-row: 1; align-self: center; justify-self: end; padding: 4px 8px; font-size: 13px; }
-.app.pp-on.cp-side .sim-rewind { order: 2; } @media (max-width: 1500px) { .app.pp-on.cp-side .sim-rewind span { display: none; } }   /* the bar has room for the word in a window over 1500 px */
+.app.pp-on.cp-side .sim-rewind { order: 2; } @media (max-width: 1700px) { .app.pp-on.cp-side .sim-rewind span { display: none; } }   /* the bar has room for the word in a window over 1700 px: at 1600 it lay on the clock's seconds */
 /* the side panel under the diagram: the clock's row is the fourth there, and the logo, in the first, lay over the button */
 @media (max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10) { .app.pp-on:not(.cp-side) .sim-rewind { grid-row: 4; margin-top: 6px; } }
 .app.pp-on :is(.sim-rewind, #chartRewindBtn)[aria-pressed="true"] { background: #2c4257; border-color: #7f9bb3; color: #fff; }

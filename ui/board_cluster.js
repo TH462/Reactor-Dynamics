@@ -47,7 +47,7 @@
     G.drefE = add('bdTrefDev', '\u0394REF', P.dref.t, 1); add('imro6qsncb9', h.small ? 'Startup' : 'Startup rate', P.sur.t, 1); add('imro6qpci2d', '\u0394T', P.dt.t, 1); G.srE = add('imro6qutiht', D === 'a' ? 'Source range' : 'Source', P.sr.t); G.irE = add('imro6rctcgm', D === 'a' ? 'Interm. range' : 'Interm.', P.ir.t);
     P.words.forEach(function (w) { var d = e.appendChild(h.mk('span', 'pp-w', w[0])); d.style.left = w[1] + 'px'; d.style.top = w[2] + 'px'; });
     add('imrpk4pjcpd', 'Control', [39, h.small ? 153 : 160, 70, 'c', 'pp-rod pp-rod-c'], 1); add('imrpnzfsfcx', 'Shutdown', [h.small ? 130 : 122, h.small ? 153 : 160, 84, 'c', 'pp-rod pp-rod-s']);
-    var tr = e.appendChild(h.mk('div', 'pp-ri pp-trip')); tr.appendChild(h.copy('=trip')); R['=trip'] = { e: tr, tab: 'reactor' };
+    var tr = e.appendChild(h.mk('div', 'pp-ri pp-trip')); tr.appendChild(h.mk('span', 'cc-lab', 'Safety trips')); tr.appendChild(h.copy('=trip')); tr.setAttribute('data-li', '=trip'); R['=trip'] = { e: tr, tab: 'reactor' };
     var o = sv('svg', { 'class': 'cc-leads', width: 2400, height: 1600 }, h.stage); [[589.2, 463, 'control'], [651.8, 463, 'shutdown']].forEach(function (q) { var g = sv('g', { 'data-line': 'rx', 'data-rod': q[2], 'class': 'pp-rodline' }, o); sv('polyline', { points: q[0] + ',' + (AT[1] + H) + ' ' + q[0] + ',' + q[1], style: 'stroke:' + TONE[q[2]] }, g); if (q[2] === 'shutdown') G.sLine = g; });
   }
 
@@ -65,9 +65,9 @@
     once('dref', [si, idle, f.al, f.ah, q && [q.lo, q.hi]].join(), function (g) { Z.forEach(function (z) { var a = Math.max(0, U(z.a)), b = Math.min(1, U(z.b)); band(g, d.s, a + (a > 0 ? 0.004 : 0), b, 0, d.w, idle ? GREY : C[z.c], idle ? 'none' : z.c); }); tick(g, d.s, 0.5, d.w / 2 + 1, d.w / 2 + 5, '#dfe7ec', 2); goal(g, d.s, q, -x, x, d.w / 2 + 3); });
     pointer(G.drefP, d.s, v == null || idle && Math.abs(v) > x ? null : U(v), d.in ? d.w * 0.34 : -d.w * 0.3, d.in ? -d.w * 0.85 : d.w * 0.95, d.w * 0.5, idle ? '#93a5b3' : '#fff');
     G.drefE.classList.toggle('pp-idle', idle);
-    /* STARTUP RATE: -1 to +2 decades a minute. The alarm's line is the plant's; at power it is quiet */
-    var hi = B.limits('pp_sur', s, rows).ah, low = !(fin(pw) && pw > 5), c = P.sur, S = function (y) { return (y + 1) / 3; }, a2 = B.asked('pp_sur', s, B.fam('pp_sur', si)), sr = I.startup_rate;
-    once('sur', [low, hi, a2 && [a2.lo, a2.hi]].join(), function (g) { var e = hi == null ? 1 : S(hi); band(g, c.s, 0, e - 0.006, 0, c.w, low ? C.best : GREY, 'best'); if (e < 1) band(g, c.s, e + 0.006, 1, 0, c.w, low ? C.alarm : GREY, 'alarm'); tick(g, c.s, S(0), c.w / 2 + 1, c.w / 2 + 4.5, '#dfe7ec', 1.6); goal(g, c.s, a2, -1, 2, c.w / 2 + 3); });
+    /* STARTUP RATE: -1 to +2 decades a minute. Green to 0.7, yellow to 1, red above; at power it is quiet. The figure has the same colours (src() in ui/board_cards.js) */
+    var low = !(fin(pw) && pw > 5), c = P.sur, S = function (y) { return (y + 1) / 3; }, a2 = B.asked('pp_sur', s, B.fam('pp_sur', si)), sr = I.startup_rate;
+    once('sur', [low, a2 && [a2.lo, a2.hi]].join(), function (g) { var y1 = S(0.7), e = S(1); band(g, c.s, 0, y1 - 0.006, 0, c.w, low ? C.best : GREY, 'best'); band(g, c.s, y1 + 0.006, e - 0.006, 0, c.w, low ? C.alarm : GREY, 'alarm'); band(g, c.s, e + 0.006, 1, 0, c.w, low ? C.trip : GREY, 'trip'); tick(g, c.s, S(0), c.w / 2 + 1, c.w / 2 + 4.5, '#dfe7ec', 1.6); goal(g, c.s, a2, -1, 2, c.w / 2 + 3); });
     pointer(G.surP, c.s, fin(sr) ? S(sr) : null, -c.w * 0.2, -c.w * 0.2 - 8, 4, low ? '#fff' : '#93a5b3');
     /* ΔT follows the power: filled from zero, no limits; the mark is full power, 60 °F (33.3 °C) */
     var t = P.dt, dt = fin(I.thot - I.tcold) ? Math.max(0, Math.min(1, (I.thot - I.tcold) / 40)) : 0; dt = Math.round(dt * 200) / 200; once('dt', dt + '', function (g) { band(g, t.s, 0, 1, 0, t.w, GREY, 'none'); band(g, t.s, 0, dt, 0, t.w, '#8fa9ba', 'fill'); tick(g, t.s, 33.3 / 40, t.w / 2 + 1, t.w / 2 + 4.5, '#dfe7ec', 1.6); });
@@ -85,7 +85,7 @@
   /* which rows are main ones now: the range in use, and the shutdown rods while the reactor runs without having them all out, which is not normal */
   function main(s, R) {
     var F = s.instruments || {}, g = ((s.control_state || {}).rod_groups || []).filter(function (q) { return q.id === 'shutdown_rods'; })[0], on = !!F.sr_energized, full = g && (g.max_steps || g.steps_max || 627), short = !!g && F.power_range > 1 && F.rps_scrammed !== true && g.steps < full - 1, ch = false;
-    [['imro6qutiht', on], ['imro6rctcgm', !on], ['imrpnzfsfcx', short]].forEach(function (q) { if (!!R[q[0]].main !== q[1]) { R[q[0]].main = q[1]; ch = true; } }); return ch;
+    [['imro6qutiht', on], ['imro6rctcgm', !on], ['imrpnzfsfcx', short]].forEach(function (q) { if (!!R[q[0]].main !== q[1]) { R[q[0]].main = q[1]; ch = true; } if (q[0] !== 'imrpnzfsfcx') R[q[0]].off = !q[1]; });   // the range that is not in use reads nothing: it stands there only when a step names it return ch;
   }
   function lines(R) { if (el) el.classList.toggle('pp-short', R.imrpnzfsfcx.e.style.visibility !== 'hidden'); if (G.sLine) G.sLine.style.display = R.imrpnzfsfcx.e.style.visibility === 'hidden' ? 'none' : ''; }
   RD.BoardCluster = { design: D, on: function (small) { return D === 'd' || D !== 'list' && !small; }, build: build, draw: draw, ranged: ranged, main: main, lines: lines };

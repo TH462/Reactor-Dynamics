@@ -190,11 +190,11 @@
       while (scaleG.firstChild) scaleG.removeChild(scaleG.firstChild);
       [h('line', { x1: SX, y1: y100, x2: SX, y2: y0, stroke: '#5b93b8', strokeWidth: 2 }),
         h('line', { x1: SX, y1: yh, x2: SX, y2: yl, stroke: '#8fb8d4', strokeWidth: 5 }),
-        mark(y100, 2.4, 100), mark(yh, 2.4, hi), mark(yl, 2.4, lo), mark(y0 - 1, 2.4, 0),
-        word(SX + (SLIM ? 8 : 5), y100 + (SLIM ? 13 : 19), '100'), word(SX + 5, yh - 4, String(Math.round(hi))),   // no word NORM: it ran into the two numbers (owner, 2026-12-22: "Drop norm")
-        word(SX + 5, yl + 17, String(Math.round(lo))), word(SX + 5, y0 - 5, '0')].forEach(function (el, i, all) { if (!i) RD.BoardH.skins(all, INNER).forEach(function (q) { scaleG.appendChild(q); }); scaleG.appendChild(el); });
+        mark(y100, SLIM ? 0 : 2.4, 100), mark(yh, 2.4, hi), mark(yl, 2.4, lo), mark(y0 - 1, SLIM ? 0 : 2.4, 0),   // the new desktop board: the marks and figures of the normal range alone (owner, 2026-12-28)
+        SLIM ? h('g', null) : word(SX + 5, y100 + 19, '100'), word(SX + 5, yh - 4, String(Math.round(hi))),   // no word NORM: it ran into the two numbers (owner, 2026-12-22: "Drop norm")
+        word(SX + 5, yl + 17, String(Math.round(lo))), SLIM ? h('g', null) : word(SX + 5, y0 - 5, '0')].forEach(function (el, i, all) { if (!i) RD.BoardH.skins(all, INNER).forEach(function (q) { scaleG.appendChild(q); }); scaleG.appendChild(el); });
       /* a small window hides the lettering inside the machines (board_cards.css), and at that size these four would be 6 px: there the figures stand outside the shell, at a size that reads, each beside its mark */
-      if (SLIM) scaleG.appendChild(h('g', { class: 'cd-far' }, [[(y100 + 3), '100'], [(yl + yh) / 2, Math.round(lo) + '\u2013' + Math.round(hi)], [y0 - 3, '0']].map(function (q) {
+      if (SLIM) scaleG.appendChild(h('g', { class: 'cd-far' }, [[(yl + yh) / 2, Math.round(lo) + '\u2013' + Math.round(hi)]].map(function (q) {
         return h('text', { x: shellL - 9, y: q[0] + 11, textAnchor: 'end', fill: '#cfe6f5', fontSize: 32, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace" }, q[1]); })));
       scaleG.style.display = '';
     }
