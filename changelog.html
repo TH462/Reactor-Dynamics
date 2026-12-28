@@ -159,19 +159,19 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
-      <h2>Calmer alarms, faster on slow computers</h2>
+      <h2>Slower feedwater AUTO, calmer alarms, faster on slow computers</h2>
       <span class="log-ver mono">1.12.1-rc1</span>
       <time class="log-date mono" datetime="2026-12-28">28 December 2026</time>
     </summary>
     <ul>
-      <li><span class="log-tag fixed">Fixed</span><strong>AUTO on SG FEED no longer cools the plant with a rush of cold water.</strong> It raises the level slowly, and the card reads TO 65 % until it is there.</li>
-      <li><span class="log-tag changed">Changed</span><strong>The plant reaches higher speeds on slow computers.</strong> The page shows sooner on slow phones.</li>
-      <li><span class="log-tag changed">Changed</span><strong>Alarms go out once instead of flickering.</strong> Twelve more alarms wait until their reading is clearly back in range.</li>
-      <li><span class="log-tag changed">Changed</span><strong>A critical alarm that comes back within 5 plant-minutes no longer slows the clock.</strong> The first one still does.</li>
+      <li><span class="log-tag changed">Changed</span><strong>AUTO on SG FEED raises the level slowly.</strong> The card reads TO 65 % until the level is there. A lot of cold feedwater at once used to cool the reactor coolant.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Time Warp reaches higher speeds on slow computers.</strong> The page shows sooner on slow phones.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Alarms go out once instead of flickering.</strong> Twelve more alarms go out only when the reading is a little way back inside its limit.</li>
+      <li><span class="log-tag changed">Changed</span><strong>A critical alarm that comes back within 5 plant-minutes no longer slows the clock right away.</strong> It does so when the alarm then stays on for 60 plant-seconds. The first one still slows the clock at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>After an alarm slows the clock, the walkthrough step says which button brings the speed back.</strong></li>
       <li><span class="log-tag changed">Changed</span><strong>Startup Part 3 says what happens when Letdown stays shut:</strong> the level rises to a reactor trip at 87 %.</li>
-      <li><span class="log-tag changed">Changed</span><strong>A game saved in the old lesson opens in Free Play.</strong> That lesson is no longer in the simulator.</li>
-      <li><span class="log-tag fixed">Fixed</span><strong>The count of a check no longer runs while Coolant temp is out of range</strong> (Shutdown Part 1, steps 2 to 5).</li>
+      <li><span class="log-tag changed">Changed</span><strong>The old lesson is removed.</strong> A game saved in it opens in Free Play.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The seconds count beside a wait stops while Coolant temp is out of range</strong> (Shutdown Part 1, steps 2 to 5).</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A negative number in a number box is refused.</strong> It used to send the lowest value of the box.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>The line under the clock goes away when the alarm it names is over.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>The quick tour lets the clock run on when you close it.</strong></li>

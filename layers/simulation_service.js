@@ -136,6 +136,10 @@
    * fast-forward and WARP alike. MEASURED, small break at 10x, seed 42: Pressurizer Level Very Low and Subcooling Lost came back 12 times between 100 and 111 min, each time a stop. The alarm itself, its sound and its
    * flashing do not change. A first arrival, another critical alarm, a warning and a scram stop the clock as before. An arrival the step expects (`_stepExpectsAlarm`) stopped nothing and is not remembered. */
   var CRITICAL_AGAIN_S = 300;
+  /* ...BUT ONE THAT COMES BACK AND STAYS IS NOT A WAVER (2026-12-28, review of 1.12.1-rc1). MEASURED, main and auxiliary feed lost at full power, 60x: Steam Generator Level Critical Low came back
+   * within the 5 minutes, rode, and the generator boiled dry with the clock still at 60x. So a return that has stayed lit for CRITICAL_STAYS_S plant-seconds stops the clock once, as a first arrival
+   * does. The surges the 5-minute rule is for last 25 to 30 s. Out for one evaluation starts the time again; acknowledged by the player, or declared by the step, it needs no stop. */
+  var CRITICAL_STAYS_S = 60;
   /* ANY_BOARD_ALARMS above is subsumed while hpi_active is critical (pwr_control.js); kept so a reclassification of that
    * tile cannot silently take safety injection's drop away. */
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
@@ -431,6 +435,7 @@
     this.playerClock = null;
     this.alarmTimes = {};
     this._critAt = {};   // when each critical alarm last arrived (CRITICAL_AGAIN_S)
+    this._critBack = {};   // the returns that rode and are still judged: since when each is lit, null while it is out (CRITICAL_STAYS_S)
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
@@ -776,6 +781,7 @@
          * the rest of this broadcast would have been stepped at a dt the plant has just
          * shown it cannot take. `stepped` already holds the count credited below. */
         this._watchAt = this.simTime + stepped * dt;
+        this._critLook(null, this._watchAt);
         if (this._tier === 'warp') {
           var why = this._warpWatch(covered);
           if (why) { this._dropWarp(why); break; }
@@ -809,6 +815,7 @@
       this.layer.evaluate(this.engine.getInstruments(), sinceEval);   // trips/actuations/alarms on the new readings (HR1)
       var coveredLast = sinceEval;
       sinceEval = 0;
+      this._critLook(null, this.simTime + stepped * dt);
       if (this._tier === 'warp' && !this._warpDrop) {
         this._watchAt = this.simTime + stepped * dt;
         var whyLast = this._warpWatch(coveredLast);
@@ -1644,21 +1651,37 @@
   SimulationService.prototype._critAgain = function (a) {
     if (a.priority !== 'critical') return false;
     var noted = this._critNoted || (this._critNoted = {}), loop = this._watchAt != null;
-    if (!loop && noted[a.id]) return true;           // the watch in the loop let this very return ride; the end of a 3600x broadcast is up to six plant-minutes later
+    if (!loop && noted[a.id] != null) return noted[a.id];   // the watch in the loop has judged this very arrival; the end of a 3600x broadcast is up to six plant-minutes later
     var at = loop ? this._watchAt : this.simTime, back = at - (this._critAt || {})[a.id] <= CRITICAL_AGAIN_S;
-    if (loop) { noted[a.id] = back; if (back) this._critAt[a.id] = at; }   // its true time, not the broadcast's
+    if (loop) { noted[a.id] = back; (this._critAt || (this._critAt = {}))[a.id] = at; }   // its true time, and also when it drops the clock: lit at the last broadcast, out and in again, `_noteCriticals` does not see it arrive
+    if (back) (this._critBack || (this._critBack = {}))[a.id] = at;
     return back;
+  };
+  /* Every evaluation, at any speed: a broadcast is 6 plant-seconds at 60x and up to 360 at 3600x, and an alarm out and in again inside one would read as lit throughout. Costs nothing while no return is judged. */
+  SimulationService.prototype._critLook = function (now, at) {
+    var B = this._critBack, id, on = null; for (id in B) { on = {}; break; } if (!on) return;
+    (now || (this.layer.getAlarms ? this.layer.getAlarms() : [])).forEach(function (a) { if (a.priority === 'critical' && a.state !== 'clear') on[a.id] = true; });
+    for (id in B) if (!on[id]) B[id] = null; else if (B[id] == null) B[id] = at;
+  };
+  // The return that has stayed (CRITICAL_STAYS_S), or null. It is forgotten in `_noteCriticals`, not here: at 3600x the watch in the loop and then the broadcast both read it, as they do a first arrival.
+  SimulationService.prototype._critStayed = function (now) {
+    var B = this._critBack || {}, at = this._watchAt != null ? this._watchAt : this.simTime;
+    this._critLook(now, at);
+    for (var i = 0; i < now.length; i++) { var a = now[i], t = B[a.id]; if (t != null && at - t >= CRITICAL_STAYS_S - 1e-9 && a.state === 'active_unacknowledged' && !this._stepExpectsAlarm(a)) return a; }
+    return null;
   };
   /* Written once a broadcast, after both readers (`_attentionStop`, and `_warpBlocked` inside the step loop) have judged the arrival. */
   SimulationService.prototype._noteCriticals = function (now, prev) {
     var noted = this._critNoted || {}, was = {}, self = this; this._critNoted = null;
     if (!prev || !now) return;
+    var B = this._critBack || {}, st = {}; now.forEach(function (a) { st[a.id] = a.state; });
+    Object.keys(B).forEach(function (id) { if (B[id] == null || st[id] !== 'active_unacknowledged' || self.simTime - B[id] >= CRITICAL_STAYS_S - 1e-9) delete B[id]; });   // out, seen by the player, or its one stop was given
     prev.forEach(function (a) { was[a.id] = a.state; });
     now.forEach(function (a) { if (a.priority === 'critical' && a.state === 'active_unacknowledged' && (!was[a.id] || was[a.id] === 'clear') && !noted[a.id] && !self._stepExpectsAlarm(a)) (self._critAt || (self._critAt = {}))[a.id] = self.simTime; });
   };
-  // The arrival that drops the clock: any on a quiet board, the ANY_BOARD_ALARMS on a lit one.
+  // The arrival that drops the clock: any on a quiet board, the ANY_BOARD_ALARMS on a lit one; else a critical return that stayed.
   SimulationService.prototype._droppingAlarm = function (now, prev) {
-    return this._newAlarmOfPriority(now, prev, !this._boardQuiet(prev));
+    return this._newAlarmOfPriority(now, prev, !this._boardQuiet(prev)) || (now && prev ? this._critStayed(now) : null);
   };
 
   /* AN ALARM THE ACTIVE WALKTHROUGH STEP DECLARED IS NOT AN INTERRUPTION *(OWNER RULING,
@@ -2041,6 +2064,7 @@
         player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
         alarm_times: Object.keys(this.alarmTimes || {}).length ? JSON.parse(JSON.stringify(this.alarmTimes)) : undefined,   // when each alarm that is on lit, written by the page; absent in an old save: its alarms show the moment of the load
         crit_at: Object.keys(this._critAt || {}).length ? JSON.parse(JSON.stringify(this._critAt)) : undefined,   // when each critical alarm last arrived (CRITICAL_AGAIN_S); absent in an old save
+        crit_back: Object.keys(this._critBack || {}).length ? JSON.parse(JSON.stringify(this._critBack)) : undefined,   // the returns still judged (CRITICAL_STAYS_S); absent in an old save
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -2128,6 +2152,7 @@
     this.simTime = m.sim_time;
     this.alarmTimes = m.alarm_times ? JSON.parse(JSON.stringify(m.alarm_times)) : {};   // a load and a rewind alike
     this._critAt = m.crit_at ? JSON.parse(JSON.stringify(m.crit_at)) : {};   // the saved moment's own memory; an old save has none, so its first return stops the clock
+    this._critBack = m.crit_back ? JSON.parse(JSON.stringify(m.crit_back)) : {};   // a return that stays through a save, a load or a rewind keeps its time
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     // A save with no usable speed loads at real time (#914): undefined made the step count NaN

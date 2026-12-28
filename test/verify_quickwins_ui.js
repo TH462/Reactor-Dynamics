@@ -479,21 +479,23 @@ function ck(name, ok, detail) {
   ck('QW6 no other board button lost its centre to a zone' + nw6, zr.stolen === 0, JSON.stringify(zr));
   await z.ctx.close(); }
 
-  // ---- QW7: A GAME SAVED INSIDE ONE OF THE OLD LESSONS (gone in 1.12.1) opens as Free Play on its own plant, at 1x, without an error, and says so in one line
+  // ---- QW7: A GAME SAVED INSIDE ONE OF THE OLD LESSONS (gone in 1.12.1) opens as Free Play on its own plant, at 1x, without an error, and says so in one line.
+  // Read off the toast that STANDS one second after the load: "State loaded" put into the same element in the same tick had passed a check that looked at every text ever added (0 of 89 drawn frames had the line)
   async function oldLesson(cut) {
     var o = await session({ width: 1366, height: 768 }, cut ? '&cut=1' : ''), er = []; o.page.on('pageerror', function (e) { er.push(e.message); });
     if (cut) { await o.page.route('**/ui/app.js*', async function (r) { var t = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8'); if (t.split(cut[0]).length !== 2) throw new Error('QW7: not once: ' + cut[0]); await r.fulfill({ contentType: 'text/javascript', body: t.replace(cut[0], cut[1]) }); });
       await o.page.reload(); await o.page.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await o.page.isVisible('#missionOverlay')) await o.page.click('#missionClose'); }
     var sv = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'save_in_old_lesson_1_12_0.json'), 'utf8')); sv.metadata.time_acceleration = 5;
-    await o.page.evaluate(function () { window.__said = []; new MutationObserver(function (m) { m.forEach(function (x) { x.addedNodes.forEach(function (n) { if (n.textContent) __said.push(n.textContent.trim()); }); }); }).observe(document.body, { childList: true, subtree: true }); RD.__dev.service().stop(); });
-    await o.page.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sv)) }); await o.page.waitForTimeout(1500);
-    var r = await o.page.evaluate(function () { var v = RD.__dev.service(), s = v.assembleSnapshot(), t0 = v.simTime, i = s.instructor || {}; v.running = true; v.tick(); var a = v.simTime; v.running = false;
-      return { free: i.free_play !== false && !i.scenario_id && !i.chat, t: Math.round(t0), runs: a > t0, x: v.timeAcceleration, mw: Math.round(s.instruments.mwe_output), said: __said.filter(function (x) { return /lesson in this saved game/.test(x); }), bad: document.querySelectorAll('#appToast.error, .app-toast.error').length }; });
+    await o.page.evaluate(function () { RD.__dev.service().stop(); });
+    await o.page.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sv)) }); await o.page.waitForTimeout(1000);
+    var r = await o.page.evaluate(function () { var e = document.getElementById('appToast'), b = e && e.getBoundingClientRect(), seen = e && e.classList.contains('show') && +getComputedStyle(e).opacity > 0.9 && b.width > 50 && b.height > 10 ? e.textContent.trim() : ''; var v = RD.__dev.service(), s = v.assembleSnapshot(), t0 = v.simTime, i = s.instructor || {}; v.running = true; v.tick(); var a = v.simTime; v.running = false;
+      return { free: i.free_play !== false && !i.scenario_id && !i.chat, t: Math.round(t0), runs: a > t0, x: v.timeAcceleration, mw: Math.round(s.instruments.mwe_output), said: seen, bad: document.querySelectorAll('#appToast.error, .app-toast.error').length }; });
     r.er = er; await o.ctx.close(); return r;
   }
-  var olOk = function (r) { return r.free && r.t >= 60 && r.runs && r.x === 1 && r.mw > 90 && r.said.length > 0 && /The lesson in this saved game is no longer in the simulator\. Its plant is open in Free Play\./.test(r.said[0]) && !r.bad && !r.er.length; };
+  var olOk = function (r) { return r.free && r.t >= 60 && r.runs && r.x === 1 && r.mw > 90 && r.said === 'The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play.' && !r.bad && !r.er.length; };
   var ol = await oldLesson(); ck('QW7 a game saved inside an old lesson opens in Free Play with its plant, at 1x, and says so', olOk(ol), JSON.stringify(ol));
-  ol = await oldLesson(["    if (gone) { cmd(", "    if (0) { cmd("]); ck('QW7 INJECTED it says nothing -> red', !olOk(ol) && ol.free && ol.said.length === 0, JSON.stringify(ol));
+  ol = await oldLesson(["if (out) out.note = ", "if (0) out.note = "]); ck('QW7 INJECTED it says nothing -> red', !olOk(ol) && ol.free && /^State loaded/.test(ol.said), JSON.stringify(ol));
+  ol = await oldLesson(["        showToast(told.note || 'State loaded — ' + f.name);", "        if (told.note) showToast(told.note); showToast('State loaded — ' + f.name);"]); ck('QW7 INJECTED the second message put over it -> red', !olOk(ol) && ol.free && /^State loaded/.test(ol.said), JSON.stringify(ol));
 
   // ---- QW8 (#825 rc9 playtest): PORV colour, RCP coast, finished walkthrough ------------------
   var q = await session({ width: 1600, height: 1000 });

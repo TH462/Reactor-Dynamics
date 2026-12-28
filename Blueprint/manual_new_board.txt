@@ -1292,9 +1292,9 @@ Press **SLOW** and tap **WITHDRAW** one step at a time, a minute apart, until **
 3. Press **STOP** under **Auxiliary feed**, then **AUTO**. **State** reads **STANDBY**. The pumps are off, ready to start by themselves.
 >>>
 <<<
-If you press **AUTO** on **SG FEED** at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise with the rods still.
+If you press **AUTO** on **SG FEED** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
 ===
-If you press **AUTO** under **Main feed** at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise with the rods still.
+If you press **AUTO** under **Main feed** with the level at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise although nobody moved the rods.
 >>>
 <<<
 1. Tap **WITHDRAW** twice, wait a minute, and repeat until **REACTOR POWER** reads above 5 %. This is Mode 1.

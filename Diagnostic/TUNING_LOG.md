@@ -29,6 +29,24 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-j (lane/rel1121: the review of 1.12.1-rc1)
+
+- **A critical alarm that comes back and STAYS stops the clock** (`CRITICAL_STAYS_S` 60, `_critLook`, `_critStayed`, `simulation_service.js`; coordinator's decision). The 5-minute rule let it ride for ever. MEASURED, full power, main and auxiliary feed lost, auxiliary feed back at Critical Low and stopped again when it goes out, the player presses the speed after every stop:
+
+| Seed, speed | Critical Low back at | Stop, plant-seconds after it, before -> now | Level at the stop |
+|---|---|---|---|
+| 42, 60x | 14.4 min | none -> 63 | 13.4 % |
+| 7, 60x | 14.4 min | none -> 63 | 13.7 % |
+| 42, 600x | 15.0 min | none -> about 60 | 14.2 % |
+| 7, 600x | 15.0 min | none -> about 60 | 13.9 % |
+| 42 and 7, 3600x | 15.7, 15.8 min | at once, both (over 5 min since the last arrival) | 17 % |
+
+- **The surges still ride.** Small break as its list says, alarm stops between 100 and 111 min (0 to 130 min in brackets), at 10x / 60x / 600x / 3600x: seed 42 2 (7) / 2 (7) / 1 (6) / 9 (14) -> 3 (8) / 3 (9) / 2 (7) / 3 (9); seed 7 1 (6) / 2 (7) / 8 (13) / 5 (10) -> 1 (6) / 3 (10) / 3 (11) / 3 (9). Very Low is lit 18 to 37 s in a surge. The added stop is the one where it no longer goes out (seed 42, 10x: lit for good from 106.2 min, stop at 107.2).
+- **FOUND with it, the many stops at 600x and 3600x:** an alarm lit at the last broadcast that goes out and comes back inside the next one dropped WARP, and the drop was not remembered, because `_noteCriticals` compares two broadcasts. So every surge after it dropped WARP again. The watch in the loop now writes the time itself.
+- TRAP: the time an alarm has stood cannot be read once a broadcast. At 60x that is 6 plant-seconds, and the few seconds between two surges vanish in it; `_critLook` runs on every evaluation, and only while a return is being judged.
+- A return the player has acknowledged, or that the step lists with `keeps_speed`, does not stop the clock at 60 s.
+- **TRAP: a check that collects every text ever put on the page passes on text no frame ever drew.** The old lesson's message and "State loaded" went into the one toast in the same tick (0 of 89 frames had the first). `applySave` hands the message back and the file handler shows one or the other; QW7 reads the toast that stands 1 s after the load.
+
 ## Session log — 2026-12-28-develop-i (lane/rel1121: 1.12.1-rc1, first half)
 
 - **Letdown shut and never opened, Startup Part 3 (the line taken out, default seed).** Shut in step 2: Pressurizer level 28 to 81 % in 50 plant-minutes, tripped (87 %). Shut in step 3: 33 to 76 %, tripped at 53 min. Shut in step 4 or 5 the part finishes first, at 62 to 71 %. So steps 2 to 5 now name the trip.

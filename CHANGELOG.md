@@ -32,16 +32,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.1-rc1] — 2026-12-28
 
-### Fixed — main feed AUTO (2026-12-28)
+### Changed — main feed AUTO (2026-12-28)
 
-- **Main feed AUTO takes over smoothly (#810).** It starts from the feed flow and the level it finds, then brings the level to 65 % slowly: about 2 points a minute with no steam flow, 3 at 10 % power, 30 at half power. The card reads TO 65 % until it is there, then HOLDING. Pressed at Hot Standby with the level at 37 %, it cooled the coolant 12.8 °F (7.1 °C) in 2 minutes and overshot to 71 %; now it takes 15 minutes, 0.2 °F (0.1 °C), and ends at 66 %. Feed restored after a trip or a feed loss starts the same way. Below 33 % it still feeds hard at once. Migration: a save without the new `lvlSp` field loads; saved in AUTO it behaves as it did, saved with main feed in MAN, OFF or shut it takes the smooth start when **AUTO** is pressed. A loss of all feed soon after **AUTO** at 30 to 70 % power trips the reactor on low level more often than before (18 of 48 rides, was 11).
+- **Main feed AUTO takes over smoothly (#810).** It starts from the feed flow and the level it finds, then brings the level to 65 % slowly: about 2 points a minute with no steam flow, 3 at 10 % power, 30 at half power. The card reads TO 65 % until it is there, then HOLDING. Pressed at Hot Standby with the level at 37 %, it cooled the coolant 12.8 °F (7.1 °C) in 2 minutes and overshot to 71 %; now it takes 15 minutes, 0.2 °F (0.1 °C), and ends at 66 %. Feed restored after a trip or a feed loss starts the same way. Below 33 % it still feeds quickly at once. Migration: a save without the new `lvlSp` field loads; saved in AUTO it behaves as it did, saved with main feed in MAN, OFF or shut it takes the smooth start when **AUTO** is pressed. A loss of all feed soon after **AUTO** at 30 to 70 % power trips the reactor on low level more often than before (18 of 48 rides, was 11).
 
 ### Fixed — alarms that wavered with their gauges (2026-12-28)
 
 - **Twelve more alarms go out once instead of wavering with their gauge.** High Coolant Temperature goes out 1 °F (0.56 °C) past its limit, Low Subcooling Margin 2 °F (1.11 °C), and the pressurizer and steam generator level alarms 1.5 points. They come in where they did; no trip and no automatic action changes. Small-break LOCA, nobody at the controls: Pressurizer Level Far Below Program came in 8 times, now once. Steam break outside: Steam Generator Level Critical Low came in 5 times and stopped the fast-forward each time, now once. Heatup to cooldown: Pressurizer Level Above Program 44 times, now twice.
 - An alarm still returns when the plant itself crosses back: the small break's pressurizer level surges at about 1 h 40 min, with the gauge's noise switched off as well.
-- **Lower Power, steps 2 to 5: no count runs while Coolant temp is out of range.** "100 of 120 s" stood beside "with Coolant temp in range" at 588 °F (308.9 °C) over a limit of 577 °F (302.8 °C). A check met once no longer takes a count away, and a reading at its limit does so only past the row's own release: the count does not blink.
-- **A critical alarm that comes back within 5 plant-minutes of its last arrival no longer stops the fast-forward or drops WARP.** The alarm, its sound and its flashing are unchanged. A first arrival, another critical alarm, a warning and a scram still stop the clock. Small break played as its list says, 100 to 111 min: 12 stops, now 2. Saves carry the memory (`metadata.crit_at`, optional; an old save has none, so the first return stops the clock).
+- **Shutdown Part 1 (Lower Power), steps 2 to 5: no count runs while Coolant temp is out of range.** "100 of 120 s" stood beside "with Coolant temp in range" at 588 °F (308.9 °C) over a limit of 577 °F (302.8 °C). A check met once no longer takes a count away, and a reading at its limit does so only past the row's own release: the count does not blink.
+- **A critical alarm that comes back within 5 plant-minutes of its last arrival no longer stops the fast-forward or drops WARP.** The alarm, its sound and its flashing are unchanged. A first arrival, another critical alarm, a warning and a scram still stop the clock. **One that comes back and stays on for 60 plant-seconds stops the clock once, as a first arrival does.** Main and auxiliary feed lost at full power, auxiliary feed taken away again: the return of Steam Generator Level Critical Low rode at 60× until the generator was empty; now the clock stops 1 plant-minute after the return, with the level at 13 %. Small break played as its list says, 100 to 111 min: 12 stops, now 1 to 3 (seeds 42 and 7, 10× to 3600×); the third is the pressurizer level going low for good. Saves carry the memory (`metadata.crit_at`, `crit_back`, both optional; an old save has none, so the first return stops the clock).
 - **The quick tour gives the clock back** when it is opened over a game whose clock ran. On a plant nobody has touched it still waits for Play. Paused by the player over the tour, the board says PAUSED once the tour is closed.
 
 ### Fixed — from the last play test of 1.12.0 (2026-12-28)
@@ -49,17 +49,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **After an alarm slows the clock, the waiting step says which button brings the speed back**: "Press "Go back to 60×"." It stands only while the button under the clock is offered, and its room is kept, so nothing on the card moves when it comes or goes.
 - **The line under the clock goes when the alarm it names has cleared.** "Dropped to real time — new alarm: ..." stayed until the next speed press. The clock itself stays where it is.
 - **A negative number in a number box is refused**, with the flash, and the old number comes back. It used to send the box's low limit. A box whose range goes below zero still takes one.
-- **Startup Part 3, steps 2 to 5, say what a shut Letdown leads to**: "Left shut, the level rises to a reactor trip at 87 %." Measured: shut in step 2 and never opened, Pressurizer level went from 28 to 81 % in 50 plant-minutes and the reactor tripped.
+- **Startup Part 3, steps 2 to 5, say what a shut Letdown leads to**: "If it stays shut, Pressurizer level rises and the reactor trips at 87 %." Measured: shut in step 2 and never opened, Pressurizer level went from 28 to 81 % in 50 plant-minutes and the reactor tripped.
 
-### Removed — the old lessons (2026-12-28)
+### Removed — the old lesson (2026-12-28)
 
 - **The two lessons that no menu offered are out of the code** (owner, 2026-12-23: "scrap the old lessons completely"): the guided chat at full power and the shutdown lesson, their page code and their five test runners. The board page asks for 5 files fewer, 93 KB less script and style, 23 KB as sent. The new test lesson stays, hidden.
-- **A game saved inside the old chat lesson opens in Free Play, on its own plant, at 1×,** and says: "The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play." Migration: none needed, the save itself is not changed.
+- **A game saved inside the old chat lesson opens in Free Play, on its own plant, at 1×,** and says: "The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play." The line stands in place of "State loaded", so it is seen. Migration: none needed, the save itself is not changed.
 - The simulator no longer sends the usage event of that lesson's parts, and privacy.html no longer lists it. The usage pages still read the old rows.
 
 ### Changed — faster (2026-12-28)
 
-- **The plant reaches higher speeds on slow computers.** One plant step takes 22 % less processor time. Every number is the same to the last digit.
+- **Time Warp reaches higher speeds on slow computers.** One plant step takes 22 % less processor time. Every number is the same to the last digit.
 - **The page shows sooner on slow phones.** The stylesheets are sent without their comments, less than half the size. The offline file is smaller too.
 
 ## [1.12.0] — 2026-12-28

@@ -791,7 +791,7 @@
       'What the feedwater controller is doing: HOLDING, TO 65 %, NO FLOW, SAT HI/LO, ISOLATED, MANUAL or OFF.',
       'The AUTO and MAN lamps tell you WHICH mode the controller is in; this tells you whether it is ' +
       'actually regulating. HOLDING (green) means it keeps the level at 65 %. TO 65 % (green) means it is ' +
-      'bringing the level there slowly, so that cold feed does not shock the plant. In every other state nobody ' +
+      'bringing the level there slowly, so that the cold feedwater does not cool the reactor coolant. In every other state nobody ' +
       'looks after the level for you. NO FLOW means the controller is commanding real pump speed and the plant is delivering ' +
       'none of it — a dead feed train, not a control problem; the demand number above goes amber on ' +
       'the same fact. ISOLATED means the controller stood itself down because main feedwater shut — ' +

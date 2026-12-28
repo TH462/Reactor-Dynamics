@@ -12964,15 +12964,15 @@
        * the retired engine, whose constructor a published build no longer contains). Same
        * normalise-a-throw-into-the-service's-own-error-shape idiom as cmd(). */
       r.onload = function () {
-        var parsed, err, why;
+        var parsed, err, why, told = {};
         try { parsed = JSON.parse(r.result); } catch (e2) { err = String(e2 && e2.message || e2); why = 'unreadable'; }
-        if (!err) { err = applySave(parsed); if (err) why = saveWhy(err); }   // shared with Continue (#816)
+        if (!err) { err = applySave(parsed, told); if (err) why = saveWhy(err); }   // shared with Continue (#816)
         TEL.saveUse(err ? 'file_' + why : 'loaded');
         if (err) {
           showToast('Save not loaded — ' + (err || f.name), 'error');
           return;                            /* no afterPlantChange, no diagReset: nothing moved */
         }
-        showToast('State loaded — ' + f.name);
+        showToast(told.note || 'State loaded — ' + f.name);
       };
       r.readAsText(f);
     });
@@ -14058,7 +14058,7 @@
       title: 'Press Play when ready',
       body: '<p>Starts the clock. The tour closes. ' +
         'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>',
-      ran: { title: 'The clock goes on', body: '<p>The clock starts again when you close this tour. ' +
+      ran: { title: 'Close the tour when ready', body: '<p>The clock starts again when you close this tour. ' +
         'Use <b>Help</b> anytime.</p>' }
     }
   ];
@@ -14790,7 +14790,8 @@
    * format change cannot reach one and miss the other. */
   function serializeSave(pretty) { return JSON.stringify(service.saveState(), null, pretty ? 2 : 0); }
   // Returns null on success, or the refusal message. Nothing moves on a refusal (#553/#554).
-  function applySave(state) {
+  // `out.note`: what the player has to be told about this save. The caller shows it in place of its own line: there is one toast, and the last text put in it is the only one ever drawn.
+  function applySave(state, out) {
     var res;
     try { res = service.loadState(state); }
     catch (err) { res = { type: 'error', message: String(err && err.message || err) }; }
@@ -14813,7 +14814,7 @@
     afterPlantChange();
     /* a game saved inside one of the lessons that are gone (1.12.0 and before): its plant opens as Free Play, at 1x, because the lesson set the clock */
     var gone = state && state.instructor && state.instructor.mode === 'scenario' && /^opener_/.test(state.instructor.scenario_id || '');
-    if (gone) { cmd({ action: 'set_speed', value: 1 }); showToast('The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play.', 'info'); }
+    if (gone) { cmd({ action: 'set_speed', value: 1 }); if (out) out.note = 'The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play.'; }
     diagReset('restore', { engine_key: ui.engineKey });
     return null;
   }
@@ -14928,7 +14929,7 @@
   function savedXp(a) { return a.experiment && experimentsFor(a.engine).filter(function (x) { return x.id === a.experiment.id; })[0] || null; }
   function continueAutosave() {
     var a = readAutosave(); if (!a) { renderMissionSelect(); return; }
-    var err = applySave(a.snapshot);
+    var told = {}, err = applySave(a.snapshot, told);
     if (err) {
       TEL.saveUse('continue_' + saveWhy(err));
       try { localStorage.removeItem(AUTOSAVE_KEY); } catch (e) {}
@@ -14939,7 +14940,7 @@
     if (savedXp(a)) startExperiment(a.experiment.id, a.experiment);
     var h = (Date.now() - a.savedAt) / 3600000;
     TEL.saveUse('continue_' + (a.walkthrough ? 'walkthrough_' : 'free_') + (h < 1 ? 'hour' : h < 24 ? 'day' : h < 168 ? 'week' : 'older'));
-    showToast('Restored — ' + autosaveLabel(a));
+    showToast(told.note || 'Restored — ' + autosaveLabel(a));
   }
 
   function downloadSave() {
