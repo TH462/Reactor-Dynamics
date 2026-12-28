@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-f (lane/m13: loop13, man13, docs1228, 1.12.0 and alarmbands on one tree, for 1.13)
+
+- **A line added to every step can choose the step's tab.** 1.12.0 adds the shutdown rod and trip block lines (`sd`, `block`) to the steps; `step()` in `board_tab_words.js` counted them, so Startup Part 3 went from At power to Startup and Pressure Control lost its tab. They are left out of the choice now, and name their own tab.
+- **A tab is dropped when the first sentence behind it names no control:** "Reactor tab: IR HIGH FLUX does not read BLOCKED. Press TRIP BLOCKS" and "TRIP is lit on the Turbine tab. Press LATCH". `run_tab_names13` read the finished texts only and could not see it; it compares with the source now.
+- The light test of `verify_walkthrough_board_ui` starts heatup steps from the cold plant, whose shutdown rods are in, so the new line came first and no tab lit. The fixture leaves those lines out.
+- Ten minutes at a point each 3 s is 200 points in a small gauge: `cut()` keeps the highest and lowest of each three (68 points measured).
+- `verify_gauges_ui` was red on lane/crit13b before the merge (98/101): two injection strings and a limit from before the name and figure of Coolant flow moved.
+- The `linux` pins of the new board's runners in 1.12.0 are not carried over where loop13 had a new score: they counted other checks. GitHub's first run has to give them.
+
 ## Session log — 2026-12-28-develop-e (lane/man13: the manual, help and tour for the new board as it stands, for 1.13)
 
 - **`Blueprint/manual_new_board.txt` rewritten against the page** (1863x998, 1366x768, 2560x1080, 390x844): 303 passages before, 280 now. `Manuals/` is untouched, so no revision row. Controls carry the panel's names in capitals, readings the diagram's; section 2.1.7 alone is the phone's, with a table from one to the other.

@@ -44,6 +44,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A critical alarm that comes back within 5 plant-minutes of its last arrival no longer stops the fast-forward or drops WARP.** The alarm, its sound and its flashing are unchanged. A first arrival, another critical alarm, a warning and a scram still stop the clock. Small break played as its list says, 100 to 111 min: 12 stops, now 2. Saves carry the memory (`metadata.crit_at`, optional; an old save has none, so the first return stops the clock).
 - **The quick tour gives the clock back** when it is opened over a game whose clock ran. On a plant nobody has touched it still waits for Play. Paused by the player over the tour, the board says PAUSED once the tour is closed.
 
+### For 1.13, not 1.12 — 1.12.0 joined to the new board (2026-12-28)
+
+- **New board: the line in the six gauges at the top shows the last 10 minutes**, as on the board of 1.12; it showed three.
+- **New board: the steps of 1.12.0 about the shutdown rods and lost trip blocks name the tab their button is on**, and the step's own tab stays as it was.
+- The steam generator's temperature and pressure stand on a darker plate: 4.2 to 1 against the light steam, it was 3.6.
+
 ### For 1.13, not 1.12 — repairs after a review (2026-12-28)
 
 - **The old board has its own condenser again**, on the desktop and the phone; it had been given parts of the new one's drawing.
