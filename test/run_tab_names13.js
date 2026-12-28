@@ -34,4 +34,9 @@ red('a tab given to a control over the tabs', /needs no tab/, hard('Startup tab:
 red('a tab chosen without the table', /is not on|needs no tab|no such tab/, on('ui/board_tab_words.js', 'if (w) return before + on + w', "if (w) return before + on + 'At power'"));
 red('the tab over a list left at the first one', /tab over the list/, on('ui/board_tab_words.js', 'st.tab = C.TABS[best]', "st.tab = 'Startup'"));
 red('the names left as the texts have them', /does not print "Heaters"/, on('ui/board_tab_words.js', "Heaters: 'HEATER'", "Heaters: 'Heaters'"));
+/* the scanner's sentences that name a place of the board before: the real ones, out of its source */
+var OLDP = /beside Safety injection|line beside SCRAM|ON THIS CARD|The panel below shows|on Panel A/, SCAN = (rd('ui/diagram/board/pwr_board_inspect.js').split('var OLD = {')[0].match(/'(?:[^'\\\n]|\\.)*'/g) || []).map(function (q) { return q.slice(1, -1); }).filter(function (q) { return OLDP.test(q) || /^line beside SCRAM/.test(q); });
+var turned = function (D) { return SCAN.map(function (q) { return D.BoardTabWords.text(q.replace(/^line beside/, 'The line beside'), 'emergency'); }).filter(function (q) { return OLDP.test(q); }); };
+ck('the scanner names no card, panel or line the desktop board does not have (' + SCAN.length + ' sentences)', SCAN.length >= 6 && !turned(A.D).length, turned(A.D));
+ck('   red when broken: one of them not turned', turned(load(on('ui/board_tab_words.js', "'beside ECCS'", "'beside Safety injection'")).D).length > 0);
 console.log('\n' + pass + ' passed  ' + fail + ' failed'); process.exit(fail ? 1 : 0);

@@ -14545,8 +14545,8 @@
       title: 'The six readings to watch',
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
         '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last three minutes. ' +
-        'Green is good, yellow is past an alarm limit and red is past a trip limit. ' +
-        'The bar at the bottom shows the whole range. A number at an end is the limit where red begins. Outside bright green, words such as <b>58 to high</b> say how far it is to the next alarm, low or high.</p>'
+        'The arc shows the whole range, and the white arrow marks the reading: green is good, yellow is past an alarm limit and red is past a trip limit. ' +
+        'In steady operation at power all six arrows point about straight up. Click a gauge to see it large, with every limit.</p>'
     },
     {
       cards: true,   /* the tab board's own stops: tourSteps() leaves them out where that board is not drawn */
@@ -14554,15 +14554,15 @@
       place: 'left',
       title: 'The control panel',
       body: '<p>Every control is here. <b>SCRAM</b> shuts the reactor down: press it twice. ' +
-        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls glows. Drag the line beside the panel to change its width.</p>'
+        'SCRAM, the control rods, the turbine load and boron are always at the top. Point at a control and the part it works glows on the diagram.</p>'
     },
     {
       cards: true,
       sel: '.cc-tabs',
       place: 'left',
       title: 'The tabs',
-      body: '<p>Each tab opens the controls for one phase of operation. The keys <b>S P H E</b> open the tabs too. The button <b>Readings</b> at the top left of the diagram changes between the main readings and all of them. ' +
-        '<b>Emergency</b> repeats the controls most accidents need. A tab turns yellow or red when an alarm belongs to it.</p>'
+      body: '<p>Each tab opens the controls for one kind of work: <b>Startup</b>, <b>At power</b>, <b>Heatup, cooldown</b> and <b>Emergency</b>. The keys <b>S P H E</b> open the tabs too. The button <b>Readings</b> at the top left of the diagram changes between the main readings and all of them. ' +
+        'When a control needs you, the tab to open first turns yellow or red.</p>'
     },
     {
       sel: '.alarm-panel',
@@ -14575,7 +14575,7 @@
       sel: '.strip-chart',
       place: 'top',
       title: 'Trends & rewind',
-      body: '<p>The chart draws the readings over time. <b>Rewind</b> takes the plant back to an ' +
+      body: '<p>The chart draws the readings over time. <b>Rewind</b>, here and beside the clock, takes the plant back to an ' +
         'earlier moment, so you can try again.</p>'
     },
     {

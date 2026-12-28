@@ -45,6 +45,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - Seal water is shown in m³/h with SI units, on every board.
 - The hidden test lesson frames ΔREF over the reactor, and its gauge is yellow outside the lesson's own goal, 3 °F (1.7 °C).
 
+### For 1.13, not 1.12 — the manual, the help and the tour of the new board (2026-12-28)
+
+- **The manual's text for the new board names every control as the control panel prints it, and the tab it is on:** Startup, At power, Heatup and cooldown, Emergency. New passages: the panel and its tabs, the Readings button, the arc gauges, what glows, the charts and their settings, Rewind in two places, and a table of the names on a phone. The manual that ships with 1.12 is unchanged.
+- **Help, the quick tour and the System Scanner say the same:** arc gauges in place of the bar, the right tab keys, and no cards or lines the board no longer has.
+
 ### New board only (`?board=new`, hidden, 1.13): the strip chart in two columns (2026-12-28)
 
 - **When the readings of the strip chart get too low to read, they go into two columns,** left column first, then the right. Both have the same time axis, event lines and hover line, and Rewind can be picked in either.
