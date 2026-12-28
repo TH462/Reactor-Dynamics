@@ -19,6 +19,7 @@
  *   7. ...and the pumps still come back on low-low level, hands off (#906 review, HIGH-1), with the selector in AUTO;
  *   8. THE SELECTOR (owner, 2026-12-23), by hand first, then the automatic starts: STOP keeps every start signal from
  *      starting a pump, AUTO lets each do it, AUTO starts the motor-driven pump only with main feed out of service;
+ *   9. HIGH LEVEL: main feed isolated at 90 %, then RESTORE and AUTO just under it does not fill the generator to a second isolation (#810);
  *   5. the control: an untripped full-power plant never isolates.
  *
  * MEASURED 2026-10-02 (hot full power, manual trip at 10 s, 10x): indicated Tavg 577.9 degF at
@@ -70,6 +71,8 @@ var MUTATIONS = [
   ['AUTO never starts the pump', 'engines/pwr2/pwr2_shell.js', 'var standby = EN.mainFeedInService(e);', 'var standby = true;'],
   ['AUTO does not honour a signal that still stands', 'engines/pwr2/pwr2_engine.js', 'if (value) eng.pt.afas_rearm_block = false; break;', 'break;'],
   ['the cold plant boots armed', 'engines/pwr2/pwr2_engine.js', '      eng.aw.auto = false;\n', ''],
+  ['AUTO taken over above 65 % works to the level it finds and keeps feeding (#810)', 'engines/pwr2/pwr2_feedwater.js',
+   'Math.min(fw.lvlSp, FW.program_pct)) - fw.lvlLag', 'fw.lvlSp) - fw.lvlLag'],
   ['an old save loads disarmed', 'engines/pwr2/pwr2_shell.js', 'if (e.aw && e.aw.auto === undefined) e.aw.auto = true;', 'if (e.aw && e.aw.auto === undefined) e.aw.auto = false;'],
 ];
 
@@ -235,6 +238,21 @@ function tryCmd(svc, c) { try { var r = svc.handleCommand(c); return r && r.type
   eng.loadState(st); var kept = eng.eng.aw.auto; delete st.state.aw.auto; eng.loadState(st);
   ck('a save keeps STOP; a save from before the selector loads armed', kept === false && eng.eng.aw.auto === true, kept + ', ' + eng.eng.aw.auto);
 })();
+
+// ---------------------------------------------------------------- 9. AUTO just under the high-level isolation (#810)
+/* Startup at 10 MWe, main feed by hand at 20 % until the level isolates it and trips the turbine; RESTORE and AUTO as soon as the gauge is under 89.9 %, LATCH, Load 10.
+ * MEASURED, 24 seeds: with a set point that walked down from the level AUTO found, 4 isolated a second time (seed 20 one of them) and 67 % took 6 to 10 min; now none, and 4 min. */
+[20, 42].forEach(function (seed) {
+  var s = new RD.SimulationService({ seed: seed }); s.selectPlant('pwr2', 'low_power', null); s.attentionStops = false; s.timeAcceleration = 10; s.running = true;
+  var x = s.tick(), e = s.engine.eng, iso = 0, was = false, tA = null, lA = null, spA = null, pk = 0, t67 = null, next = 0; tryCmd(s, { action: 'set_feedwater_flow', pct: 20 });
+  while (s.simTime < 1000) { x = s.tick(); var I = x.instruments.mfw_isolated === true, L = x.instruments.sg_level; if (I && !was) iso++; was = I;
+    if (tA === null && I && L < 89.9 && !tryCmd(s, { action: 'isolate_feedwater', active: false }).err) { tryCmd(s, { action: 'set_feed_coupled', active: true }); tA = s.simTime; lA = L; }
+    else if (tA !== null) { if (spA === null) spA = e.fw.lvlSp; pk = Math.max(pk, x.true_state.sg_level_pct); if (t67 === null && L < 67) t67 = s.simTime - tA;
+      if (s.simTime >= next) { next = s.simTime + 5; tryCmd(s, x.alarms.some(function (a) { return a.id === 'turbine_trip' && a.state !== 'clear'; }) ? { action: 'latch_turbine' } : { action: 'set_load_target', mwe: 10 }); } } }
+  ck('seed ' + seed + ': AUTO taken over just under 90 % brings the level down without a second isolation, under 67 % within 5 plant-minutes, and ends at 65 %',
+     iso === 1 && lA > 88 && t67 !== null && t67 < 300 && Math.abs(x.true_state.sg_level_pct - 65) < 2 && spA > 80 && e.fw.lvlSp === 65,
+     'isolations ' + iso + ', AUTO at ' + (lA === null ? '-' : lA.toFixed(1)) + ' %, highest after it ' + pk.toFixed(1) + ' %, 67 % after ' + (t67 === null ? '-' : (t67 / 60).toFixed(1)) + ' min, end ' + x.true_state.sg_level_pct.toFixed(1) + ' %');
+});
 
 if (quiet) process.exit(nFail > 0 ? 1 : 0);
 
