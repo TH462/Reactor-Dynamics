@@ -4406,12 +4406,21 @@
     popAway = { fn: fn, keyFn: keyFn, btn: btn };
   }
 
+  /* ONE PRESS, ONE CHANGE (owner, 2026-12-27: "Then had to click a bunch to get it to block again"). The button turns the block over, so a second press that comes before the player can have seen the first one's word
+   * undoes it. On a computer that draws 4 to 5 pictures a second that is any press in the next half second. A press counts again 700 ms after the new word has been drawn (two animation frames): the time to read it and to take the finger off. MEASURED, a player who sees the button 450 ms late and presses every 350 ms until it reads right undid their own press on every second change; with 300 ms still, with 700 never. A script's click (ui/test_panel/board_check.html) is nobody's hurry: isTrusted is false, and it counts. */
+  var tbPress = {}, TB_READ_MS = 700;
+  function tbPressed(id) {
+    var p = tbPress[id] = { drawn: null };
+    requestAnimationFrame(function () { requestAnimationFrame(function () { p.drawn = performance.now(); }); });
+  }
+  function tbTooSoon(id, e) { var p = tbPress[id]; return !!p && e.isTrusted && (p.drawn == null || e.timeStamp < p.drawn + TB_READ_MS); }
+
   /* The per-row "press again to confirm" arm (#598 item 15). Reset whenever the popover opens,
    * so it cannot survive the operator looking away and coming back. */
   var tripArm = {};
   function toggleTripBlocks(btn) {
     if (pop) { closePop(true); return; }   // the player closed it — acknowledge (#738)
-    tripArm = {};
+    tripArm = {}; tbPress = {};
     var stage = (ctxRef && ctxRef.popHost) || (refs && refs.stage);   // popHost: the phone's sheet
     if (!stage) return;
     pop = document.createElement('div');
@@ -4460,7 +4469,8 @@
       txt.appendChild(mk('div', 'sub', (rowsAtOpen[t.id] || {}).sub || ''));
       var b = mk('button', null, '');
       b.setAttribute('data-trip', t.id);
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (e) {
+        if (tbTooSoon(t.id, e)) return;
         var snapNow = RD.PwrBoard.lastSnapshot();
         var blocked = isBlocked(snapNow, t.id);
         /* THE CONFIRMING SECOND PRESS (#598 item 15). Only ever on a release that trips NOW —
@@ -4482,6 +4492,7 @@
          * plausible gap between a press and an unrelated revoke. */
         tbMarkSelf(t.id, !blocked);
         cmd({ action: 'set_trip_block', trip_id: t.id, blocked: !blocked });
+        tbPressed(t.id);
       });
       row.appendChild(txt);
       row.appendChild(b);
@@ -4951,8 +4962,11 @@
     for (var k = 0; k < accs.length; k++) {
       var ac = tripAsk(accs[k]);
       if (!ac) continue;
+      var met = !!(verdicts[k] && verdicts[k].met);
+      /* a row that is only checked (Startup Part 3 step 1: no press of this step sets it) has no ring while it reads BLOCKED: the ring says "press here", and the press took the block off (owner, 2026-12-27) */
+      if (met && !accs[k].cmd && !(st.cmd && st.cmd.action === 'set_trip_block')) continue;
       want[ac.trip_id] = ac.blocked !== false;
-      if (!(verdicts[k] && verdicts[k].met)) return want;
+      if (!met) return want;
     }
     var c = st && st.cmd;
     if (c && c.action === 'set_trip_block' && c.trip_id && !accs.some(tripAsk)) want[c.trip_id] = c.blocked !== false;

@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-h (lane/pt6walk: the owner's play test of rc6, Startup Part 3 and Hold Power)
+
+- **A button that turns a state over must not take a press the player made before seeing the last one.** TRIP BLOCKS: every press reached the plant, at 1x, 10x, 60x and paused; none was refused at 9.6 % power (the permissive is 8 %). The word followed 25 to 205 ms later, and a player who sees the button 450 ms late and presses every 250 to 350 ms undid their own press on every second change. A guard of 300 ms was not enough, 700 ms was (8 of 8 rides, running and paused).
+- **A held rod button at 1x: the 10x rule of rc6 looked at the row.** The rows "Load rate" and "Type 100 in Load" are 1x rows, so there `min(rung, 10)` was 1. A rule that asks for the rods counts on every row now (`RD.CklShort.rodsAsked`). The withdrawal at step 4's start takes 77 plant-seconds on the typical route, and 30 plant-minutes when the boron was typed 20 late.
+- **Load left at 90 in step 4.** MEASURED, seed 42, 860 ppm typed 20 plant-minutes late in step 3 and the rods held out to +2.0: ΔREF passes +7.0 °F (3.9 °C) after 3 plant-minutes, +14 after 12, +17.4 (9.7) after 35. With 100 typed at once: +4.6 (2.6) at most. On the typical route it stays under +5.3 °F (seeds 42 and 7). Before Load 90 in step 3: +7 within a minute, +14 after 7 to 8. `raise.load_late` hears steps 2 and 3 below 10.5 MW only, so it was silent; `raise.load_late_100` is new.
+- **Rods at 627 in Hold Power step 3 is the usual route after Startup Part 3, not a mistake.** Bank at the end of Startup Part 3 / highest in step 3 / after step 4 / after step 5: seed 42 612/627/613/602, seed 7 613/627/613/601, seed 3 615/627/615/604; from the menu 599/610/599/590. The water reaches 577 °F (302.8 °C) in all of them. The step says so now. A larger first dilution, or 850 ppm in Startup Part 3, would keep a margin; both change numbers in many places and wait for 1.13.
+- **The board's `cmd` answers nothing on success.** `handleCommand` returns no object when the plant takes a command, so "redraw unless blocked" written as `r && r.type !== 'blocked'` never redrew. Only a check that looks before the next broadcast saw it.
+- **Waiting for 100 MW in step 4 can cost one more hold.** The player who taps whenever the line says so, seed 42: rods 602 -> 612 at the end, ΔREF -3.2 -> +2.1 °F; seeds 7 and 3 unchanged (606, 605), and so is the player who reacts in 20 s (612, 613, 615). The check's bound went from 610 to 616 steps.
+- In `run_instructor_rules_a.js` a slip laid while the player holds a rod button leaves the button down: put `rod_stop` first.
+- `test/verify_warp_back_ui.js` can break a file other than `app.js` now (third entry of the change).
+
 ## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
 
 - **Step data that joins a table after the turn to the old board's names must be known to it.** `S.trimWatch` (lane/v112inline) leaves each check a list `watch` of control labels; `ui/board_words.js` (lane/oldboard) turns every string it does not know as an id, so "Letdown Flow" became "LETDOWN Flow" and the outline would never have come. Neither lane was red alone. The lists are left alone now; `run_board_names_old` compares every marking list before and after the turn.

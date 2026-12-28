@@ -61,7 +61,7 @@
     [/\b(Set|set) (Spray|Power|Feed) by hand\b/g, function (m, a, b) { return a + ' ' + { Spray: 'SPRAY', Power: 'HEATER', Feed: 'SG FEED' }[b]; }],
     [/\b(Spray|Power|Feed) by hand (will read|then reads|reads)\b/g, function (m, b, r) { return 'The ' + { Spray: 'SPRAY', Power: 'HEATER', Feed: 'SG FEED' }[b] + ' box ' + r; }],
     [/\b[Uu]nder Cooldown system \(RHR\)/g, 'on the RHR card'], [/\b[Uu]nder (<b>|\*\*)?(Steam dump|Main feed|Auxiliary feed|Safety injection|Letdown|Charging|Steam to air)(<\/b>|\*\*)?(?![a-z])/g, function (m, a, n, c) { return (m[0] === 'U' ? 'On' : 'on') + ' the ' + (a || '') + CARD[n] + (c || '') + ' card'; }],
-    [/\bon the TRIP BLOCKS list\b/g, 'on the TRIP BLOCKS panel'], [/\bclose the list\b/g, 'close the panel']
+    [/\bon the TRIP BLOCKS list\b/g, 'on the TRIP BLOCKS panel'], [/\b(close|open) the list\b/g, '$1 the panel']
   ];
   var BOX = { 'Boron target': 'BORON box', 'Feed by hand': 'SG FEED box', 'Spray by hand': 'SPRAY box', 'Power by hand': 'HEATER box' };
   var CARD = { 'Steam dump': 'STEAM DUMP', 'Main feed': 'SG FEED', 'Auxiliary feed': 'AUX FEED WATER', 'Safety injection': 'ECCS', Letdown: 'LETDOWN', Charging: 'CHARGING', 'Steam to air': 'ATMOS DUMP' };

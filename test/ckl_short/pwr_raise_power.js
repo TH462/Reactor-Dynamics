@@ -3,7 +3,7 @@ module.exports = function (h) {
   var act = function (x, w) { var d = x.s.do.filter(function (q) { return q.t.indexOf(w) >= 0; })[0]; if (!d) throw new Error('no action "' + w + '"'); return d; };
   return {
   /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
-  over: { 3: 105, 4: 102, 5: 86 }, /* 4 and 5: + "on the Reactor tab", 2026-12-26, where the new board has ΔREF */   /* the load once, then both rod buttons and when to let go */
+  over: { 1: 77, 3: 121, 4: 123, 5: 88 },   /* 1, 3 and 4 raised 2026-12-27 (owner's play test): the TRIP BLOCKS rows are not to be pressed, and why Load must follow at once; a reason is not cut for length */ /* 4 and 5: + "on the Reactor tab", 2026-12-26, where the new board has ΔREF */   /* the load once, then both rod buttons and when to let go */
   known: {
   1: [
       ],
