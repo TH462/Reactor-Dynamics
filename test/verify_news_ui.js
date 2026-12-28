@@ -32,6 +32,8 @@ var ALL = 'free,accidents,walkthroughs';
     p.go = async function () { await p.goto(U); await p.waitForSelector('#mpModes .mp-cat'); await p.waitForTimeout(300); };
     await p.go(); return p;
   }
+  /* a second page of the same browser, one that runs none of our code, has to read what was stored before the page is loaded again: a slow machine loaded it before the browser had the value (GitHub, 1.12.0) */
+  var kept = async function (p, k, v) { var q = await p.context().newPage(); await q.goto('file://' + path.join(__dirname, '..', 'site', 'site.css')); await q.waitForFunction(function (a) { return a[1] && localStorage.getItem(a[0]) === a[1]; }, [k, v], { timeout: 20000 }).catch(function () {}); };
   var newer = async function (p, id) { await p.evaluate(function (id) { document.getElementById('missionClose').click(); if (id) RD.News.ITEMS.unshift({ id: id, version: '1.12', stage: 'public', title: 'Newer', text: 'A fact.' }); document.getElementById('mainMenuBtn').click(); }, id); return p.evaluate(state); };
   var p, s, r;
 
@@ -79,7 +81,7 @@ var ALL = 'free,accidents,walkthroughs';
   /* the choice is kept */
   /* what the page must do is store the press; the browser writes it out in its own time. Loaded again in the same millisecond, GitHub's slow machine came back without it (run 52184001699), and never the Mac: 0 of 32 presses
    * lost, the processor slowed up to 20 times. So: stored at once, then the second a player needs to load a page again. INJECTION: the setItem in newsKeep left out -> red. */
-  await p.click('#mainMenuBtn'); await p.click('.news-head'); r = await p.evaluate(function () { sessionStorage.clear(); return localStorage.getItem('rd_news'); }); await p.waitForTimeout(1000); await p.go(); s = await p.evaluate(state); ck('folded by the player: stored at once, and folded at the next visit', /"fold":true/.test(r) && s.on && !s.open, [r, await p.evaluate(function () { return localStorage.getItem('rd_news'); }), s]);
+  await p.click('#mainMenuBtn'); await p.click('.news-head'); r = await p.evaluate(function () { sessionStorage.clear(); return localStorage.getItem('rd_news'); }); await kept(p, 'rd_news', r); await p.go(); s = await p.evaluate(state); ck('folded by the player: stored at once, and folded at the next visit', /"fold":true/.test(r) && s.on && !s.open, [r, await p.evaluate(function () { return localStorage.getItem('rd_news'); }), s]);
   s = await newer(p, null); ck('and each time the menu opens', !s.open, s); s = await newer(p, 'newer-2'); ck('until a newer entry exists', s.open, s);
   r = await p.evaluate(function () { return document.querySelectorAll('.news-item').length; }); ck('with three entries the menu still shows two', r === 2, r);
   await p.evaluate(function () { document.getElementById('missionClose').click(); RD.News.ITEMS.splice(0); document.getElementById('mainMenuBtn').click(); }); s = await p.evaluate(state); ck('nothing to announce: no section', !s.on, s);

@@ -957,6 +957,7 @@ function ck(name, ok, detail) {
   /* SIZES DRAGGED ON THE BOARD BEFORE 1.12 (RD_BOARD_SPLIT) are not the new board's: it starts at its own, leaves the old ones stored for the default board, and keeps what is dragged on it.
    * INJECTION (2026-12-26): one key for both boards in pwr_board.js -> red, the plant 642 px wide for 964. */
   var qr = async function (q, old) { var c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await c.newPage(); if (old) await p.addInitScript(function (v) { if (!localStorage.getItem('RD_BOARD_SPLIT')) localStorage.setItem('RD_BOARD_SPLIT', v); }, old);
+    if (+process.env.RD_SLOW) { p.setDefaultTimeout(180000); await (await c.newCDPSession(p)).send('Emulation.setCPUThrottlingRate', { rate: +process.env.RD_SLOW }); }   // RD_SLOW=12: as on GitHub's machines
     await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
     qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
   var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2);
@@ -964,8 +965,11 @@ function ck(name, ok, detail) {
   /* the page gets the time it needs, up to 10 s, to store the drag and, after the reload, to take the stored width. GitHub's red (run 52106090196) was a real loss, mended in beginDrag: a slow machine let go of a bar that had been
    * drawn again. INJECTION, by hand 2026-12-27: saveManual() left out of the drag's end in pwr_board.js -> red. */
   await qr1.waitForFunction(function () { return /simW/.test(localStorage.getItem('RD_CARD_SPLIT') || ''); }, null, { timeout: 10000 }).catch(function () {});
-  /* the stored width is asked for, and the page is loaded again a second later, not in the same millisecond: the browser writes in its own time (GitHub run 52184001699: 864 dragged, 964 after the reload; on the Mac 0 of 4 at a twelfth of the speed) */
-  var qrS = await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); }); await qr1.waitForTimeout(1000);
+  /* A SECOND PAGE OF THE SAME BROWSER HAS TO READ THE STORED WIDTH BEFORE THE RELOAD. localStorage answers the page that wrote it at once and hands the value to the browser in its own time: on a slow machine the page was loaded
+   * again before that, and 864 dragged came back as 964 (GitHub run 52184001699, and once more with a wait of one second). The second page, a plain one that runs none of our code, stays open over the reload. A real loss is still
+   * red: the drag that is not stored (no value here), and a page that drops or overwrites it when it leaves or starts (the width and the value after the reload are what is checked) */
+  var qrS = await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); }), qrW = await qr1.context().newPage(); await qrW.goto('file://' + path.join(ROOT, 'site', 'site.css'));
+  await qrW.waitForFunction(function (v) { return v && localStorage.getItem('RD_CARD_SPLIT') === v; }, qrS, { timeout: 20000 }).catch(function () {});
   var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200);
   await qr1.waitForFunction(function (w) { return Math.abs(document.getElementById('viewArea').getBoundingClientRect().width - w) < 2; }, qrD[0], { timeout: 10000 }).catch(function () {}); var qrE = await qrw(qr1);
   ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrA[0] - 200 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }) && /simW/.test(qrS || ''), JSON.stringify([qrA, qrB, qrC, qrD, qrE, qrS, await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); })]));
