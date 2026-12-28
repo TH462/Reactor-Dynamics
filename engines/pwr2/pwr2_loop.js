@@ -32,10 +32,13 @@
  *   downcomer -> lower_plenum -> core -> upper_plenum -> hot_leg
  *             -> sg_primary -> crossover -> rcp -> cold_leg -> (downcomer)
  *
- * OFF THE RING, one branch (#858, #859):
+ * OFF THE RING, one branch (#858, #859, #976):
  *   vessel_heads  swept by a small downcomer -> head -> upper plenum BYPASS, HEAD_BYPASS_FRAC
- *                 of the loop flow, and it BREATHES through the upper plenum: its own mass
- *                 change crosses that junction and carries its enthalpy with it.
+ *                 of the loop flow; STIRRED by the guide tubes, up from the upper plenum and down
+ *                 to it in equal kilograms, HEAD_STIR_FRAC of the flow leaving the plenum
+ *                 (HEAD_STILL_KGS with the pump off); and it
+ *                 BREATHES through the upper plenum: its own mass change crosses that junction and
+ *                 carries its enthalpy with it.
  *
  * ⚠ THE PRESSURIZER IS NOT A NODE (#583, 2026-08-28). It hangs off the hot leg through the
  * surge line, but its volume lives ENTIRELY in Layer 5 (`pwr2_pressurizer`, three regions,
@@ -75,8 +78,10 @@
   /* THE HEAD BYPASS (#858, #859), fraction of loop flow, downcomer -> head -> upper plenum.
    *   THE PATH IS SOURCED: WCAP-16009-NP-A (ML050910161) — the downcomer channels "are connected
    *     vertically to the upper head through the spray nozzle holes".
-   *   THE SIZE IS FITTED. No document held gives it; section-level text only asks that the
-   *     "spray nozzle flow" match the plant. Ginna's 5.6 / 6.5 % is the TOTAL core bypass, and it
+   *   THE SIZE IS THE DESIGN'S. McFetridge and Garner, "Study of Reactor Vessel Upper Head Region
+   *     Fluid Temperature" (Westinghouse, 1978, ML19241B685) p. 1-1: "a decision was made to divert 0.9
+   *     percent of the total coolant flow into the vessel head plenum". Ginna's own figure is
+   *     blanked there. (It was fitted, at the same 1 %, before this was found.) Ginna's 5.6 / 6.5 % is the TOTAL core bypass, and it
    *     is an upper bound here, not this path.
    *     The walkthroughs are insensitive to it, 0.1 to 3 %; a small break's head steam is not
    *     (0.82 / 0.54 / 0.44). Table: Blueprint/PWR2_VALIDATION.md section 136.
@@ -85,6 +90,35 @@
    * over rated) takes it to zero on the coastdown and `1 - downcomer void` when there is no
    * water at the holes to push. What remains with the pumps off is the head's breathing. */
   var HEAD_BYPASS_FRAC = 0.01;
+
+  /* THE GUIDE TUBES STIR THE HEAD (#976), fraction of the flow leaving the upper plenum that goes UP
+   * into the head; the same kilograms come DOWN by other tubes, so it moves heat and no mass.
+   *   THE DIRECTION IS SOURCED, both ways at once. ML19241B685 p. 1-2: "a flow of water that exits from
+   *     the core up through RCC guide tubes in the central portion of the array with a return path
+   *     down through the peripheral RCC guide tubes". p. 2-4: tube pressure "increases as the distance
+   *     from the outlet nozzle increases", what enters is "approximately equal to the hot leg
+   *     value", what leaves is at the "mixed mean temperature". Ginna is one of its measured plants.
+   *   THE SIZE IS FITTED to Ginna's measured head: "the temperature of 580 F as used in the
+   *     susceptibility model is conservatively high by up to 5 F" (ML020100453). 0.008 against the 1 %
+   *     bypass puts ours at 578 F (303 C) at full power, 44 % of the way from cold leg to hot leg. A
+   *     1/5-scale head of a 4-loop plant took 17 % at 0.99 % bypass and 57 % at 0.32 % (Table 3-5);
+   *     2-loop plants have guide tubes "with significantly lower hydraulic resistance" (p. 4-16).
+   * WHAT DRIVES IT is water crossing the plenum to the hot leg, so it follows that flow and the share of hot
+   * and cold holds at any power. Like the bypass it needs the pump (`forced`): with the pump off the water in
+   * the head is hotter and lighter than the water below, and at a few percent of flow nothing lifts the cold.
+   *   WITH THE PUMPS OFF the head still cools, slowly, and Ginna measured it (tube rupture, 25 January 1982,
+   *     ML20090F934 Tables IV and V): 559.0 F at 9:53:56 and 540.8 at 10:47:31, over a core exit at 501.3
+   *     and 452.8. That is a time constant of about 4 h; HEAD_STILL_KGS is our head's 1,300 kg over 4 h.
+   *     It is what is left of leaks, metal and slow turning over, in one number. Steam formed and went in
+   *     that hour, so it is no faster than this. NRC Generic Letter 81-21 calls the water "relatively stagnant".
+   * Steam in the plenum carries none, and the flow is held to rated: a blowdown's junction flows do not
+   * measure the pressure across the plenum. */
+  var HEAD_STIR_FRAC = 0.008;
+  var HEAD_STILL_KGS = 0.09;
+
+  function forcedShare(forced) {
+    return forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);
+  }
 
   /* flowFrac(sys) -> loop flow over rated, the film-scaling fraction. FACTORED OUT (#588 SG
    * term) for the same reason `wallG0` was factored out of `stepWall`: there are now TWO
@@ -99,10 +133,22 @@
   /* headBypass(sys, forced) -> kg/s. `forced` 0..1, the share of the loop flow a pump is driving;
    * omitted = 1, because a Layer 3 caller that hands over a loop flow is driving it. */
   function headBypass(sys, forced) {
-    var f = forced === undefined ? 1 : (forced > 0 ? (forced < 1 ? forced : 1) : 0);
+    var f = forcedShare(forced);
     if (!(f > 0) || !(sys.mdot_loop > 0)) return 0;
     var dc = sys.nodes[0];                               /* RING[0], the downcomer */
     return HEAD_BYPASS_FRAC * f * sys.mdot_loop * (1 - RD.water.voidFraction(dc.h, sys.P));
+  }
+
+  /* headStir(sys, forced) -> kg/s up the guide tubes, and the same down */
+  function headStir(sys, forced) {
+    var q = Math.min(Math.abs(sys.junctionFlow[RING[3]]) || 0, MDOT_RATED);     /* RING[3], the upper plenum */
+    return Math.max(HEAD_STIR_FRAC * forcedShare(forced) * q, HEAD_STILL_KGS) *
+           (1 - RD.water.voidFraction(sys.nodes[3].h, sys.P));
+  }
+
+  /* headMix(hCold, hHot) -> kJ/kg the head settles at with the pump running: where an initial condition opens it */
+  function headMix(hCold, hHot) {
+    return (HEAD_BYPASS_FRAC * hCold + HEAD_STIR_FRAC * hHot) / (HEAD_BYPASS_FRAC + HEAD_STIR_FRAC);
   }
 
   /* HALF EMPTY: on below 0.50 of `sys.M_rated`, off above 0.55; no M_rated (a Layer 3 fixture), never. Read by
@@ -323,12 +369,15 @@
       /* The bypass leaves the three vessel junctions and rejoins at the upper plenum; the head's
        * own breathing (last step's derived dm/dt, like every ring junction) rides the same
        * return. `headFlow` is absent on a pre-#859 save: one step of no breathing. */
-      var by = 0;
+      var by = 0, stir = 0;
       if (hasHead) {
         by = headBypass(sys, drivers.forced);
+        stir = headStir(sys, drivers.forced);
         for (i = 0; i < 3; i++) flows[i].mdot -= by;       /* downcomer, lower plenum, core */
         flows.push({ from: 'downcomer', to: 'vessel_heads', mdot: by });
         flows.push({ from: 'upper_plenum', to: 'vessel_heads', mdot: (sys.headFlow || 0) - by });
+        flows.push({ from: 'upper_plenum', to: 'vessel_heads', mdot: stir });
+        flows.push({ from: 'vessel_heads', to: 'upper_plenum', mdot: stir });
       }
       if (s === 0) headFlowFirst = sys.junctionFlow[RING[0]];
 
@@ -340,7 +389,7 @@
         flowFrac: flowFrac(sys),
         /* #929 — the ring itself, for the steps where these flows are too old to use (Layer 2, ringWalk). The links
          * are flows[0..8]; the same head share and surge point as the walk below, or the two would disagree. */
-        ring: { ids: RING, mdot: sys.mdot_loop, bypass: by, bypassed: 3, head: 'vessel_heads', headAt: 'upper_plenum',
+        ring: { ids: RING, mdot: sys.mdot_loop, bypass: by, bypassed: 3, stir: stir, head: 'vessel_heads', headAt: 'upper_plenum',
                 surgeAt: 'hot_leg' },
         /* #588 — the caller's DECLARED heat exchanges, forwarded unchanged. They describe kW
          * already inside `heats`; this layer neither reads nor re-scales them. Forwarded on
@@ -452,6 +501,7 @@
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.loop = {
     RING: RING, OFF_LOOP: OFF_LOOP, HEAD_BYPASS_FRAC: HEAD_BYPASS_FRAC, headBypass: headBypass,
+    HEAD_STIR_FRAC: HEAD_STIR_FRAC, HEAD_STILL_KGS: HEAD_STILL_KGS, headStir: headStir, headMix: headMix,
     createLoop: createLoop, stepLoop: stepLoop, transitTime: transitTime,
     courantLimit: courantLimit,
     /* #588 — the ONE expression for the film-scaling flow fraction; Layer 5's steam

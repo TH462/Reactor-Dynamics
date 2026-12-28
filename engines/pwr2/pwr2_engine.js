@@ -278,7 +278,7 @@
      * NODE; the vessel is Layer 5's and seeds itself in createPressurizer. */
     return { downcomer: hC, lower_plenum: hC, core: hH, upper_plenum: hH, hot_leg: hH,
              sg_primary: hC, crossover: hC, rcp: hC, cold_leg: hC,
-             vessel_heads: hC };   /* downcomer-fed (#858): seeded where the bypass holds it */
+             vessel_heads: RD.loop.headMix(hC, hH) };   /* seeded where the bypass and the guide tubes hold it (#858, #976) */
   }
 
   /* THE INITIAL CONDITIONS (#507 §F, wave 7). Each is a SETTLED construction — the #502
