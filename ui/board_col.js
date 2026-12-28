@@ -58,10 +58,10 @@
     });
     Object.keys(boxes).forEach(function (n) { h.host.appendChild(boxes[n]); }); return boxes;
   }
-  function tabOf(b, page) { if (TOP.indexOf(b) >= 0) return 'top'; var L = Object.keys(IN).filter(function (t) { return IN[t].indexOf(b) >= 0; }); return L.indexOf(page) >= 0 ? page : trip && L.indexOf('emergency') >= 0 ? 'emergency' : L[0]; }
+  function tabOf(b, page) { if (TOP.indexOf(b) >= 0) return 'top'; var L = Object.keys(IN).filter(function (t) { return IN[t].indexOf(b) >= 0; }); return L.indexOf(page) >= 0 ? page : L.indexOf(RD.BoardCol.at) >= 0 ? RD.BoardCol.at : trip && L.indexOf('emergency') >= 0 ? 'emergency' : L[0]; }
   var said = false;   // the texts of the walkthroughs and of the Instructor name this column's tabs: ui/board_tab_words.js
   RD.BoardCol = {
-words: function () { var W = RD.BoardTabWords; if (said || !W || !RD.MANUAL_PROCEDURES) return; said = true; W.all(RD.MANUAL_PROCEDURES.pwr2 || {}); if (RD.INSTRUCTOR_RULES) W.all(RD.INSTRUCTOR_RULES); },
+words: function () { var W = RD.BoardTabWords; if (said || !W || !RD.MANUAL_PROCEDURES) return; said = true; W.all(RD.MANUAL_PROCEDURES.pwr2 || {}); var R = RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES; if (R) W.all(R); if (RD.FREE_PLAY_STARTS) W.all(RD.FREE_PLAY_STARTS, 'emergency'); },
     OLD: OLD, TABS: TABS, TOP: TOP, IN: IN, LETTER: { s: 'startup', p: 'power', h: 'cooldown', e: 'emergency' }, build: build, boxes: function () { return boxes; }, W: W,
     parts: function () { var P = {}; Object.keys(IN).forEach(function (t) { P[t] = { parts: IN[t].filter(function (b) { return STATE[b]; }).map(function (b) { return [STATE[b][0], STATE[b][1].split(' '), []]; }) }; }); return P; },
     home: function (id, page) { return of[id] ? tabOf(of[id], page) : null; }, boxOf: function (id) { return of[id]; }, machine: function (k, m) { return MACH[m] || SYS[k]; },

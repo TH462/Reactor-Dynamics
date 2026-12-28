@@ -712,7 +712,7 @@
     var log = document.getElementById('instrLog'), old = document.getElementById('ccNeed'); if (old) old.remove(); el.need = mk('section', 'cc-need'); el.need.id = 'ccNeed'; el.need.hidden = true; el.need.setAttribute('aria-label', 'Needs attention'); if (log) log.parentNode.insertBefore(el.need, document.getElementById('cklBtns'));
   }
   function needRoom(s, fresh) {   // under a walkthrough step the list keeps the height it grew to, to the end of the step (shell.css, "NEEDS ATTENTION")
-    var c = (s.instructor || {}).checklist, k = c ? c.procedure_id + c.step_index : '', h = el.need.style.minHeight; if (el.step !== k) { el.step = k; el.need.style.minHeight = h = ''; fresh = true; }
+    var c = (s.instructor || {}).checklist, k = c ? c.procedure_id + c.step_index : '', h = el.need.style.minHeight; if (el.step !== k) { el.step = k; if (RD.BoardCol) RD.BoardCol.at = c ? ((((RD.MANUAL_PROCEDURES || {}).pwr2 || []).filter(function (p) { return p.id === c.procedure_id; })[0] || { steps: [] }).steps[c.step_index] || {}).at || '' : ''; el.need.style.minHeight = h = ''; fresh = true; }
     if (k && fresh && !el.need.hidden && !(PH() && PH().active())) { var n = el.need.offsetHeight; if (n > 62 && n > (parseFloat(h) || 0)) el.need.style.minHeight = n + 'px'; }
   }
   function attention(todo, s) {

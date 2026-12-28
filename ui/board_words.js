@@ -111,6 +111,8 @@
   var ACT = { 'Boron target': 'BORON', 'Load rate': 'RATE', 'Coolant pump': 'RCP', 'Auxiliary feed valve': 'AFW BLOCK VALVE', 'Cooldown system (RHR)': 'RHR', 'Cooler flow': 'RHR HX SPLIT', 'Pressure setting': 'PZR PRESSURE', 'Steam to air opens at': 'ADV SP', 'Main steam valve': 'MSIV',
     'Block valve': 'PORV BLOCK VALVE', 'Accumulator valve': 'ACCUMULATOR VALVE', 'Cooling water': 'WATER TEMP', 'Control rods': 'CONTROL RODS', 'Shutdown rods': 'SHUTDOWN RODS', 'Turbine': 'TURBINE' };
   function plain() { return off() || !!(RD.BoardWords.skip && RD.BoardWords.skip()); }   // skip(): the plant in play is not this PWR (the simplified one has a board of its own)
+  /* the new board's panel on the desktop: four tabs and the names printed there (ui/board_tab_words.js) */
+  function panel() { return !(RD.BoardWords.skip && RD.BoardWords.skip()) && RD.BoardTabWords && RD.BoardCtl && RD.BoardCtl.col && RD.BoardCtl.col(); }
   function act(s) { return plain() ? s : ACT[s] || NAMES[s] || s; }
-  RD.BoardWords = { act: act, names: names, text: text, all: all, walk: walk, turn: turn, say: function (s) { return plain() ? s : text(s); }, NAMES: NAMES };
+  RD.BoardWords = { act: act, names: names, text: text, all: all, walk: walk, turn: turn, say: function (s) { return !plain() ? text(s) : panel() ? RD.BoardTabWords.text(s, 'emergency') : s; }, NAMES: NAMES };
 })(globalThis.RD || (globalThis.RD = {}));

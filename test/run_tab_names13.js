@@ -1,0 +1,37 @@
+/* run_tab_names13.js: on the new board's desktop panel every text names the tab its control is on, by the name printed there.
+ * Static. The walkthroughs, the Instructor's rules, the accident starts, and the sentences of the scanner and the live coach go through ui/board_tab_words.js, as on the page; the board's own list (RD.BoardCol.IN) says which box is on which tab.
+ * 1 no tab the panel does not have;  2 the control named with a tab is on it, and a control over the tabs is given none;  3 the tab over a step's list holds every control of its actions;  4 no "under X" the panel does not print;  5 a second pass changes nothing;  6 the sources still name tabs (else 1 to 4 say nothing).
+ * What the panel DRAWS on each tab is read in the browser by verify_walkthrough_board_ui.js. Each check is run again on a broken copy and must red. */
+'use strict';
+var fs = require('fs'), path = require('path'), vm = require('vm'), R = path.join(__dirname, '..'), pass = 0, fail = 0;
+var rd = function (f) { return fs.readFileSync(path.join(R, f), 'utf8'); };
+function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (!ok && d ? '\n        ' + [].concat(d).slice(0, 12).join('\n        ') : '')); }
+var SRC = ['ui/manual_procedures.js', 'layers/instructor_rules.js', 'scenarios/pwr_instructor_rules.js'].concat(fs.readdirSync(path.join(R, 'scenarios')).filter(function (f) { return /^start_.*\.js$/.test(f); }).map(function (f) { return 'scenarios/' + f; }), ['ui/board_col.js', 'ui/board_tab_words.js']).map(function (f) { return [f, rd(f)]; });
+/* sentences in the code: joined pieces of one text are read piece by piece */
+var CODE = {}; ['ui/diagram/board/pwr_board_inspect.js', 'layers/instructor_layer.js', 'ui/app.js'].forEach(function (f) { (rd(f).replace(/^\s*(?:\/\/|\/?\*).*$/gm, '').match(/'(?:[^'\\\n]|\\.)*'/g) || []).forEach(function (q, i) { if (/\b(Primary pressure|Primary inventory|Reactor|Secondary|Turbine|Containment|Emergency) tab\b/.test(q)) CODE[f + ' ' + i] = q.slice(1, -1); }); });
+function load(edit) {
+  var w = { location: { search: '' }, console: console, RD: { BoardCtl: {} } }; w.window = w; w.globalThis = w; vm.createContext(w);
+  SRC.forEach(function (s) { vm.runInContext(edit ? edit(s[0], s[1]) : s[1], w, { filename: s[0] }); }); var D = w.RD; 
+  var T = { walk: D.MANUAL_PROCEDURES.pwr2, rules: D.INSTRUCTOR_RULES || D.PWR_INSTRUCTOR_RULES, starts: D.FREE_PLAY_STARTS, code: {} }, raw = JSON.stringify(T); D.BoardCol.words(); if (edit && edit.late) edit.late(D);
+  Object.keys(CODE).forEach(function (k) { T.code[k] = D.BoardTabWords.text(CODE[k], 'emergency'); }); return { D: D, T: T, raw: raw, L: D.BoardTabWords.list(T) };
+}
+var A = load(), n = (A.raw.match(/ tab\b/g) || []).length, has = function (L, re) { return L.filter(function (x) { return re.test(x); }); };
+ck('the sources name a tab ' + n + ' times, and the code ' + Object.keys(CODE).length, n > 60 && Object.keys(CODE).length >= 4);
+ck('every table was read: walkthroughs, rules, starts', A.T.walk.length >= 9 && A.T.rules && Object.keys(A.T.starts || {}).length >= 5);
+ck('no text names a tab the panel does not have', !has(A.L, /no such tab/).length, has(A.L, /no such tab/));
+ck('every control named with a tab is on that tab', !has(A.L, / is not on (?!the tab over)/).length, has(A.L, / is not on (?!the tab over)/));
+ck('a control over the tabs is given no tab', !has(A.L, /needs no tab/).length, has(A.L, /needs no tab/));
+ck('the tab over a list holds every control of its actions', !has(A.L, /tab over the list/).length, has(A.L, /tab over the list/));
+ck('no name under or beside which the panel prints another', !has(A.L, /does not print/).length, has(A.L, /does not print/));
+var two = []; (function go(o, at) { Object.keys(o).forEach(function (k) { var v = o[k]; if (/^(cmd|hl|hl_watch|until|id|category|manual_ref|control|tab|at)$/.test(k)) return; if (typeof v === 'string') { var t = A.D.BoardTabWords.text(v, 'emergency'); if (t !== v) two.push(at + '.' + k + ': ' + v + ' -> ' + t); } else if (v && typeof v === 'object') go(v, at + '.' + (v.id || k)); }); })(A.T, '');
+ck('a text already turned stays as it is', !two.length, two);
+function red(what, re, edit) { var L; try { L = load(edit).L; } catch (e) { L = ['threw ' + e.message]; } ck('   red when broken: ' + what, has(L, re).length > 0, L.slice(0, 3)); }
+var on = function (f, a, b) { return function (n, s) { if (n !== f) return s; if (s.indexOf(a) < 0) throw new Error('nothing to break: ' + a); return s.replace(a, b); }; };
+var hard = function (t) { var f = function (n, s) { return s; }; f.late = function (D) { D.MANUAL_PROCEDURES.pwr2[0].purpose = t; }; return f; };
+red('a tab that does not exist', /no such tab: Feedwater|no such tab: Primary/, hard('Primary systems. Primary tab: press OPEN.'));
+red('a line written by hand with the wrong tab', /ltd is not on Emergency/, hard('At the end: Startup tab, then on the Emergency tab, press OPEN under LETDOWN.'));
+red('a tab given to a control over the tabs', /needs no tab/, hard('Startup tab: type 15 in the BORON box.'));
+red('a tab chosen without the table', /is not on|needs no tab|no such tab/, on('ui/board_tab_words.js', 'if (w) return before + on + w', "if (w) return before + on + 'At power'"));
+red('the tab over a list left at the first one', /tab over the list/, on('ui/board_tab_words.js', 'st.tab = C.TABS[best]', "st.tab = 'Startup'"));
+red('the names left as the texts have them', /does not print "Heaters"/, on('ui/board_tab_words.js', "Heaters: 'HEATER'", "Heaters: 'Heaters'"));
+console.log('\n' + pass + ' passed  ' + fail + ' failed'); process.exit(fail ? 1 : 0);

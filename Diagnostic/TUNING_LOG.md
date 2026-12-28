@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-b (lane/loop13: rc5 and the failure sizes joined to the new board; tabs in the texts)
+
+- 119 authored texts named a tab of the seven-tab board. One mapping (`ui/board_tab_words.js`: sentence -> box; `RD.BoardCol.IN`: box -> tab) turns them on the desktop, `run_tab_names13.js` fails on a text whose control is elsewhere, and `verify_walkthrough_board_ui` reads the drawn panel: 206 "KEY under NAME" phrases, 42 steps with a tab, 23 with a light.
+- Trap: the turned names have to be in the table too, else a second pass (live messages go through `BoardWords.say`) moves "Emergency tab: press OFF under RCP" to another tab.
+- "Weak safety injection" cuts only the high-pressure pumps: the text says so.
+- The old reds of the new board: two product faults (series id `rcs_flow` twice; the Scanner's key moved 16 px at 1280x720), the rest were tests of the seven-tab layout.
+
 ## Session log — 2026-12-27-develop-a (lane/failsize13: the size of a failure is typed; LOCA size study)
 
 - Owner, 2026-12-26: "injected failure slider should be a fill in field and tells the range that can be entered". `HOLES` in pwr2_shell is the one table of break areas; `size_meta`, the injection and `getFailureFlow` read it. The flow line calls the step's own laws (`EN.breakFlowNow`): equal to the next step's flow to 1e-5 (tube, seal, cold leg, steam line, relief valve), injection x1.05 red.
