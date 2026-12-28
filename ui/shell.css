@@ -3908,6 +3908,7 @@ select.num-input { width: auto; }
 .ckl-warps { display: grid; } .ckl-warps > * { grid-area: 1 / 1; font-style: normal; text-align: right; } .ckl-warps > i { visibility: hidden; } .ckl-warps > i::before { content: attr(data-w); }
 .ckl-go-warp { justify-self: end; margin: 0; padding: 0 8px; border: 0; border-radius: 3px; background: #ffd166; color: #14202b; font: inherit; font-weight: 700; line-height: inherit; cursor: pointer; }   /* the way back to the time warp, in the room of the words it stands for */
 .ckl-go-warp { position: relative; display: inline-grid; } .ckl-go-warp > * { grid-area: 1 / 1; text-align: center; pointer-events: none; } .ckl-go-warp > i { visibility: hidden; font-style: normal; } .ckl-go-warp > i::before { content: attr(data-w); } .ckl-go-warp::after { content: ''; position: absolute; inset: -10px -8px; }   /* easy to hit with a thumb; the row keeps its height */
+i.ckl-go-say { font-style: normal; visibility: hidden; } i.ckl-go-say::before { content: attr(data-w); }   /* the sentence that names this button, on a line that waits: its room, kept */
 .ckl-go-warp:hover { background: #ffe09a; } .ckl-go-warp:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .ckl-more-say { font-size: 13px; line-height: 1.35; color: var(--text); margin: 2px 0; }
 .ckl-more-box .ckl-why-body p { margin: 0 0 7px; }

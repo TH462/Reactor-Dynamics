@@ -38,6 +38,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A critical alarm that comes back within 5 plant-minutes of its last arrival no longer stops the fast-forward or drops WARP.** The alarm, its sound and its flashing are unchanged. A first arrival, another critical alarm, a warning and a scram still stop the clock. Small break played as its list says, 100 to 111 min: 12 stops, now 2. Saves carry the memory (`metadata.crit_at`, optional; an old save has none, so the first return stops the clock).
 - **The quick tour gives the clock back** when it is opened over a game whose clock ran. On a plant nobody has touched it still waits for Play. Paused by the player over the tour, the board says PAUSED once the tour is closed.
 
+### Fixed — from the last play test of 1.12.0 (2026-12-28)
+
+- **After an alarm slows the clock, the waiting step says which button brings the speed back**: "Press "Go back to 60×"." It stands only while the button under the clock is offered, and its room is kept, so nothing on the card moves when it comes or goes.
+- **The line under the clock goes when the alarm it names has cleared.** "Dropped to real time — new alarm: ..." stayed until the next speed press. The clock itself stays where it is.
+- **A negative number in a number box is refused**, with the flash, and the old number comes back. It used to send the box's low limit. A box whose range goes below zero still takes one.
+- **Startup Part 3, steps 2 to 5, say what a shut Letdown leads to**: "Left shut, the level rises to a reactor trip at 87 %." Measured: shut in step 2 and never opened, Pressurizer level went from 28 to 81 % in 50 plant-minutes and the reactor tripped.
+
 ## [1.12.0] — 2026-12-28
 
 ### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)

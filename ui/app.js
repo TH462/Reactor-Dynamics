@@ -3616,6 +3616,8 @@
        *    is '' on each, and "new alarm: Subcooling Lost" stood in red over a fresh plant (played 2026-12-27; verify_start_slb) */
       if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate || warpNote.epoch !== s.metadata.timeline_epoch) warpNote = null;
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
+      /* 4. the alarm it names has gone out: "new alarm: ..." stood in red under the clock with nothing left on the alarm list (gauntlet, 1.12.0-rc7). The clock stays where it is */
+      else if (warpNote.alarm && !(s.alarms || []).some(function (a) { return a.id === warpNote.alarm && a.state !== 'clear'; })) warpNote = null;
     }
     if (warpNote) {
       cls = slowedByStep(warpNote.reason) ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
@@ -3801,7 +3803,7 @@
        * speed buttons until the player next acts — the other reasons rely on the toast +
        * flash above since #686; carrying `reason` is what lets `syncWarpInfo` single out this
        * one case without re-deriving it from the text. */
-      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, epoch: pend.epoch, at: Date.now() };
+      warpNote = snap.rule ? null : { text: speedSnapText(snap), reason: snap.reason, detail: snap.reason === 'failure' ? cklFailIds(s) : snap.detail || '', step: pend.step, epoch: pend.epoch, at: Date.now(), alarm: snap.alarm || '' };
       if (cklWent && warpNote && cklWent.step === pend.step) {   // the same cause within 10 s: not offered again, until another cause takes the clock down
         if (cklWent.why !== cklCause(warpNote)) cklWent.again = false; else if (Date.now() - cklWent.at < 10000) cklWent.again = true;
       }
@@ -6686,6 +6688,9 @@
     var why = function (k) { return over ? '' : K.own(st, k).map(function (r) { var av = (ck.accs || [])[r] || {}; return (av.voided ? ' Not verified: you injected ' + mesc(av.voided) + ', and this reading comes off that gauge.' : '') + cklMarkLine(st.accs[r], av).replace(/<div[^>]*>/g, ' ').replace(/<\/div>/g, ''); }).join(''); };
     /* a check the plant moved past (`overtaken`): why its action has the X though the player never did it */
     var skip = function (k) { return over ? '' : K.own(st, k).map(function (r) { return ((ck.accs || [])[r] || {}).overtaken ? '<span class="ckl-skip">' + mesc(cklOvertakenSay(st.accs[r]).replace(/ \u2014.*/, '.')) + '</span>' : ''; }).join(''); };
+    /* a line that only waits, while the button back to the time warp is there, says so: the button stands at the top of the card, and the eye is on this line (gauntlet, 1.12.0-rc7). The sentence keeps its room when it is not shown, so nothing moves */
+    var up = !over && cklSnap ? cklOffer(cklSnap) : 0, goSay = function (d, on) { var v = over || d.fix ? 0 : K.waitWarp(st, d); if (!v) return ''; var t = function (g) { return mesc(K.nb('Press "' + g + '".')); };
+      return on && up ? ' <span class="ckl-go-say">' + t(cklGoSay(up)) + '</span>' : ' <i class="ckl-go-say" aria-hidden="true" data-w="' + t('Go back to ' + v + '×').replace(/"/g, '&quot;') + '"></i>'; };
     var fn = over ? 0 : cklDone.n, all = st.do.filter(function (d) { return !d.fix && !K.isRule(d); }).length, no = 0, hid = fn > 0 && !cklDone.open;
     var fold = !fn ? '' : '<li class="ckl-fold"><button type="button" data-ckl-donefold aria-expanded="' + cklDone.open + '">' + K.markSvg('done') + '<span>' + mesc(K.foldSay(fn, all)) + '</span><i aria-hidden="true"></i></button></li>';
     if (hid && fn === all) rules = '';   // all done: the rules have nothing left to say either
@@ -6697,7 +6702,7 @@
       var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); }, ck.row_in);
       var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
       var li = '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq || d.sd || d.block ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && (sq || d.sd || d.block) ? '<b class="ckl-now">Now</b>' : '') +
-        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
+        (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + goSay(d, on) + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
       if (d.sd || d.block) { top.push(li); return ''; } return li;
     }).join('');
     return (top.length ? '<ol class="ckl-do ckl-do-top">' + top.join('') + '</ol>' : '') + (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + stand + '<ol class="ckl-do' + (back ? ' ckl-do-back' : '') + '">' + fold + list + '</ol>' + rules;

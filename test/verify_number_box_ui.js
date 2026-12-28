@@ -78,11 +78,15 @@ async function clock(p) {
 /* WHAT CAN BE TYPED (gauntlet, 1.12.0-rc6: "2,200" and "22 35" sent 1700, the box's lowest setting). Entry -> what the box reads after Enter, and whether it flashed */
 async function typed(p) {
   var s = '[data-item="imrsg8b7b9o"] input', l = p.locator(s), out = {};
-  for (var t of ['2,200', '2210 psi', '22 35', '1e3', 'abc', '2.2.0', '220O', '15.4 MPa', '']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.evaluate(function () { SENT.length = 0; }); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+  for (var t of ['2,200', '2210 psi', '22 35', '1e3', 'abc', '2.2.0', '220O', '15.4 MPa', '-2200', '\u22125', '']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.evaluate(function () { SENT.length = 0; }); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
     out[t || 'empty'] = [await l.inputValue(), await p.evaluate(function (q) { return [/set_pressure_setpoint/.test(SENT.join()) ? 'sent' : 'kept', document.querySelector(q).closest('.bd-num-refused') ? 'flash' : ''].join(' ').trim(); }, s)].join(' '); await p.waitForTimeout(1300); }
   /* the arrow steps from the typed number, or from the old one where that is none */ var up = p.locator('[data-item="imrsg8b7b9o"] .bd-num-steps button').first(); out.cue = false; out.up = [];
   for (t of ['2,200', 'abc']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await up.click(); await p.waitForTimeout(80); out.up.push(+(await l.inputValue())); if (t === 'abc') out.cue = await l.evaluate(function (e) { return !!e.closest('.bd-num-refused'); }); await p.keyboard.press('Escape'); await p.waitForTimeout(80); }
   out.up = out.up[0] > 2200 && out.up[0] < 2230 && out.up[1] - out.up[0] === out.up[0] - 2200 ? 'steps' : out.up;
+  /* LOAD, whose lowest setting is 0, refuses a minus too; a box whose limits go below zero (none on the board today, so its limits are lent) takes one */
+  var one = async function (v) { var q = p.locator('[data-item="' + LOADBOX + '"] input'); await q.click(); await p.waitForTimeout(80); await q.fill(v); await p.evaluate(function () { SENT.length = 0; }); await p.keyboard.press('Enter'); await p.waitForTimeout(80); return [await q.inputValue(), await p.evaluate(function () { return SENT.join(); })]; };
+  var lo = await one('-5'); out.load = /-5/.test(lo[0]) || /set_load_target/.test(lo[1]) ? lo.join(' ') : 'kept'; await p.waitForTimeout(1300);
+  await p.evaluate(function (id) { var D = RD.PwrBoardDriver, f = D.boundsFor; D.boundsFor = function (it) { return it.id === id ? [-50, 50] : f.apply(this, arguments); }; }, LOADBOX); lo = await one('-5'); out.below = /set_load_target/.test(lo[1]) && !await p.evaluate(function (id) { return !!document.querySelector('[data-item="' + id + '"]').querySelector('.bd-num-refused') || document.querySelector('[data-item="' + id + '"] input').closest('.bd-num-refused'); }, LOADBOX) ? 'sent' : lo.join(' ');
   await p.evaluate(function () { var e = document.querySelector('[data-units="SI"]'); if (e) e.click(); }); await p.waitForTimeout(400); out.si = [];
   for (t of ['15,310', '15.2 MPa', '2200 psi']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.keyboard.press('Enter'); await p.waitForTimeout(80); out.si.push(parseFloat(await l.inputValue())); }
   out.si = out.si.slice(1).join() === '15.2,15.2' && out.si[0] > 15.35 && out.si[0] < 15.6 ? 'SI' : out.si; return out;
@@ -109,7 +113,7 @@ async function arrows(p) {
   }
   return out;
 }
-var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', '220O': '2210 kept flash', '15.4 MPa': '2210 kept flash', empty: '2210 kept', cue: true, up: 'steps', si: 'SI' };
+var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', '220O': '2210 kept flash', '15.4 MPa': '2210 kept flash', '-2200': '2210 kept flash', '\u22125': '2210 kept flash', empty: '2210 kept', cue: true, up: 'steps', load: 'kept', below: 'sent', si: 'SI' };
 var LOADBOX = 'imro8rmka2y';
 var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
 (async function () {
@@ -117,7 +121,7 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 21 checks are counted as passed'); pass += 21; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 22 checks are counted as passed'); pass += 22; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
@@ -125,6 +129,7 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
     p = await open(b, { cut: ["document.addEventListener('input', function () { clearTimeout(again); }, true);", ''] }); k = await fast(p); await p.context().close(); ck('INJECTED ' + eng + ': the box selects again over the first digit', k === '180', k);
     p = await open(b, {}); k = await typed(p); await p.context().close(); ck(eng + ': a comma between thousands and a unit are read; what is no plain number is refused with a flash and sends nothing', JSON.stringify(k) === JSON.stringify(TYPED), k);
     p = await open(b, { cut: ['var n = typed(input.value);', 'var n = parseFloat(input.value);'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': the first digits are taken for the number', /^1700/.test(k['2,200']) && /^1700/.test(k['22 35']), k);
+    p = await open(b, { cut: ['return b && b[0] >= 0 ? NaN : n;', 'return n;'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': a minus sign sends the lowest setting', /^1700 sent/.test(k['-2200']) && k.load !== 'kept', k);
     var good = function (k) { return k['2200'] === '2200 2200' && k['95'] === '95 95' && k.whole === 4 && k.next === 0 && k.typing === 0 && k.far.every(function (x) { return x > 0 && x < 25; }); };
     p = await open(b, {}); k = await arrows(p); await p.context().close(); ck(eng + ': a click after an arrow selects the whole number, the next one places the cursor; an arrow on a number outside the limits steps from the old one', good(k), k);
     p = await open(b, { cut: ['|| (i.nbArrow != null && i.value === i.nbArrow)', ''] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the click after an arrow places the cursor', k['2200'] !== '2200 2200' && k['95'] !== '95 95', k);

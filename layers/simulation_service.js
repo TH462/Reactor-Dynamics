@@ -1060,7 +1060,7 @@
     // casualty's warnings stays lit, so the consequences that follow do not drop the tier one
     // by one. Safety injection drops it on either board (ANY_BOARD_ALARMS).
     var na = this._droppingAlarm(alarms, prev.alarms);
-    if (na) return 'new alarm: ' + alarmBoardName(na);
+    if (na) { this._warpAlarmId = na.id; return 'new alarm: ' + alarmBoardName(na); }
     /* SAY WHICH WINDOW THE RATE IS OVER (#670 operator pass 2, S-6). `spanS` is PLANT seconds,
      * not warped ones — but on WARP one evaluation is one WARP_DT step, so this is an
      * instantaneous half-second rate, and the threshold is 0.28 MPa/s, which is why every
@@ -1126,6 +1126,7 @@
     // so a genuine trip/failure wins over a beat that asked for FF — and stamped
     // BEFORE time_acceleration below so THIS snapshot (the one carrying the SCRAM)
     // already reads 1×, with no one-broadcast lag.
+    this._attnAlarmId = null;
     var stop = this._attentionStop(snap);
     // A newly-firing alarm normally snaps FF back so the operator can react — but a
     // scenario that AUTHORED this fast-forward (beat.speed) is deliberately running
@@ -1146,9 +1147,11 @@
       // the reason travels with the snap (#655): the UI prints it under the speed buttons
       // and keeps it there, where a toast alone was missed three times in one playthrough
       snap.metadata.speed_snap = stopDetail ? { reason: stop, detail: stopDetail } : { reason: stop };
+      if (stop === 'alarm' && this._attnAlarmId) snap.metadata.speed_snap.alarm = this._attnAlarmId;   // the page takes its line away once this alarm is out
     } else if (this._warpDrop) {
       // The in-loop watch dropped WARP this tick (#625): 60x, with the plant's reason.
       snap.metadata.speed_snap = { reason: 'transient', detail: this._warpDrop };
+      if (this._warpAlarmId && /^new alarm: /.test(this._warpDrop)) snap.metadata.speed_snap.alarm = this._warpAlarmId;
     } else if (this._speedNote) {
       snap.metadata.speed_snap = this._speedNote;   // a WARP request that was refused
     }
@@ -1559,7 +1562,7 @@
      * filter lives inside `_newAlarmOfPriority` so the WARP drop inherits it unchanged — see
      * `_stepExpectsAlarm` below for the ruling, the measurement and why it is a declaration. */
     var newAlarm = this._droppingAlarm(snap.alarms, this._prevAlarms);
-    if (newAlarm) { this._attnAlarmLabel = alarmBoardName(newAlarm); return 'alarm'; }
+    if (newAlarm) { this._attnAlarmLabel = alarmBoardName(newAlarm); this._attnAlarmId = newAlarm.id; return 'alarm'; }
     /* The checklist step index is deliberately NOT consulted here — see the ruling at the top
      * of this function. The reasons above are the plant interrupting you; a step advancing is
      * not, and the walkthrough's own pacing cue (the `.ckl-wait` line and the speed rung it
