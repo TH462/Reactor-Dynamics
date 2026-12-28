@@ -55,6 +55,16 @@ var CASES = {
     [['pzr_pressure_lolo', 12.41], ['pzr_pressure_low', 14.82]].forEach(function (a) { var st = function (off, s) { var x = Object.assign({}, i, { primary_pressure: a[1] + psi(off) }); for (var t = 0; t < s; t += 0.1) c._evalAlarms(x, 0.1); return c.alarmStates[a[0]] !== 'clear'; };
       if (st(20, 5)) bad.push(a[0] + ' on at 20 psi over'); if (st(1, 5)) bad.push(a[0] + ' comes in over its limit'); if (!st(-1, 0.1)) bad.push(a[0] + ' does not come in at its limit');
       if (!st(3, 3)) bad.push(a[0] + ' goes out 3 psi over, one waver of the gauge'); if (st(12, 3)) bad.push(a[0] + ' stays in 12 psi over'); });
+    return !bad.length || bad.join('; '); },
+  /* [the row, its limit, one waver of its gauge back over the limit (measured, pwr_control.js "RESET BANDS"), past its band]. INJECTION: that row's `clears_above` / `clears_below` left out -> red */
+  'The coolant, subcooling and level alarms go out once when the reading wavers past their limit, and come in at the limit': function () { var bad = [];
+    [['high_tavg', 'tavg', 312.2, -0.4, -0.7], ['subcooling_low', 'subcooling_margin', 11.1, 0.8, 1.3], ['pzr_level_high', 'pzr_level', 75, -1.2, -1.7], ['pzr_level_cutoff', 'pzr_level', 17, 1.2, 1.7], ['pzr_level_lolo', 'pzr_level', 12, 1.2, 1.7],
+     ['pzr_level_low', 'pzr_level_dev', -20, 1.2, 1.7], ['pzr_level_dev_low', 'pzr_level_dev', -10, 1.2, 1.7], ['pzr_level_dev_high', 'pzr_level_dev', 10, -1.2, -1.7],
+     ['sg_level_hihi', 'sg_level', 88, -1.2, -1.7], ['sg_level_high', 'sg_level', 75, -1.2, -1.7], ['sg_level_low', 'sg_level', 30, 1.2, 1.7], ['sg_level_lolo', 'sg_level', 17, 1.2, 1.7]].forEach(function (a) {
+      var v = Q.boot('hot_full_power'); v.attentionStops = false; go(v, 1); var c = v.layer, i = v._assembleWithInstructor().instruments, d = a[3] > 0 ? 1 : -1, n = 0, was = false;
+      var st = function (off, s) { var x = Object.assign({}, i); x[a[1]] = a[2] + off; for (var t = 0; t < s; t += 0.1) { c._evalAlarms(x, 0.1); var on = c.alarmStates[a[0]] !== 'clear'; if (on && !was) n++; was = on; } return was; };
+      if (st(3 * d, 5)) bad.push(a[0] + ' on far from its limit'); n = 0; if (st(0.05 * d, 5)) bad.push(a[0] + ' comes in before its limit'); if (!st(-0.05 * d, 0.1)) bad.push(a[0] + ' does not come in at its limit');
+      for (var k = 0; k < 5; k++) { st(a[3], 3); st(-0.05 * d, 1); } if (n !== 1) bad.push(a[0] + ' comes in ' + n + ' times while its gauge wavers'); if (st(a[4], 3)) bad.push(a[0] + ' stays in past its band'); });
     return !bad.length || bad.join('; '); }
 };
 function run() { var o = {}; Object.keys(CASES).forEach(function (k) { o[k] = CASES[k](); }); return o; }
@@ -77,4 +87,30 @@ broken('the readings (`while`) are not looked at', function (s) { var L = (this.
 broken('a trip or an injection the step does not list ends nothing (as it was)', function (s) { if (this.checklist.alarmSt) this.checklist.alarmSt.was = null; track.call(this, s); }, [7, 8, 9]);
 broken('injection alone is not looked at', function (s) { track.call(this, Object.assign({}, s, { control_state: Object.assign({}, s.control_state, { si_actuated: false }) })); }, [8]);
 broken('the end is forgotten in a save', function (s) { var M = this.checklist.alarmSt; if (M) M.off = false; track.call(this, s); }, [7]);
+/* A CRITICAL ALARM THAT COMES BACK (2026-12-27): within 5 plant-minutes of its last arrival it leaves the clock alone. The real service at 10x, the alarm list put in by hand; S = the clock fell to 1x. MEASURED on the plant
+ * (small break, the list's route, 100 to 111 min): 12 stops before, 2 after. */
+var SP = RD.SimulationService.prototype;
+function again() {
+  var al = function (id, pr) { return { id: id, state: 'active_unacknowledged', priority: pr || 'critical', tile_label: id }; }, L = [], hook = function (v) { v.attentionStops = true; v.running = true; v.layer.getAlarms = function () { return L; }; return v; };
+  var put = function (v, l, wait) { L = l; v.simTime += wait || 0; v.timeAcceleration = 10; v.tick(); return v.timeAcceleration === 1 ? 'S' : '-'; }, back = function (v, a, wait) { put(v, []); return put(v, [a], wait); }, load = function (st) { var q = Q.boot('hot_full_power'); q.loadState(JSON.parse(JSON.stringify(st))); return hook(q); };
+  var A = al('one'), B = al('two'), W = al('three', 'warning'), v = hook(Q.boot('hot_full_power')), o = {}; put(v, []); put(v, []); var before = JSON.parse(JSON.stringify(v.saveState()));
+  o.first = back(v, A, 5); o.again = back(v, A, 60); o.other = back(v, B, 5); o.rolling = back(v, A, 280); var st = JSON.parse(JSON.stringify(v.saveState())); o.late = back(v, A, 320); o.warning = back(v, W, 5) + back(v, W, 60);
+  put(v, []); v._watchAt = v.simTime + 10; o.warp = v._droppingAlarm([B, A], [{ id: 'two', state: 'active_unacknowledged' }]) ? 'S' : '-'; v._watchAt = v.simTime + 400; o.warp_late = v._droppingAlarm([A], []) ? 'S' : '-'; v._watchAt = null;
+  var q = load(st); put(q, [A]); o.loaded = back(q, A, 60); q = load(before); put(q, []); o.rewound = back(q, A, 5); delete st.metadata.crit_at; q = load(st); put(q, [A]); o.old_save = back(q, A, 60);
+  v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); hook(v); put(v, []); o.reset = back(v, A, 5); back(v, A, 5); put(v, []); v.handleCommand({ action: 'scram' }); o.scram = put(v, [A], 5);
+  return Object.keys(o).map(function (k) { return k + ' ' + o[k]; }).join(', '); }
+var WANT = 'first S, again -, other S, rolling -, late S, warning SS, warp -, warp_late S, loaded -, rewound S, old_save S, reset S, scram S', got = again();
+ck('a critical alarm back within 5 plant-minutes leaves the clock alone; a first one, another one, a warning and a scram stop it; reset, load and rewind keep the right memory', got === WANT, got);
+[['no memory', '_critAgain', function () { return false; }], ['the memory not cleared by a reset or a load', 'loadState', function (s) { var m = this._critAt, r = SP0.apply(this, arguments); this._critAt = Object.assign({}, m, { one: s.metadata.sim_time }); return r; }],
+ ['any priority is let through', '_critAgain', function (a) { return this.simTime - (this._w = this._w || {})[a.id] < 300 || (this._w[a.id] = this.simTime, false); }], ['the time inside a WARP broadcast not looked at', '_critAgain', function (a) { var w = this._watchAt; this._watchAt = null; var r = CA0.call(this, a); this._watchAt = w; return r; }]].forEach(function (q) {
+  var keep = SP[q[1]]; if (q[1] === 'loadState') SP0 = keep; else CA0 = keep; SP[q[1]] = q[2]; var g = again(); SP[q[1]] = keep; ck('   red when broken: ' + q[0], g !== WANT, g); });
+var SP0, CA0;
+/* ...the same through one whole broadcast at 3600x, 360 plant-seconds long: the watch in the loop judges the return, and the end of the broadcast, more than 5 minutes after the last arrival, must not judge it again. L = the speed the clock is left at */
+function warp() { return [[1, 10], [1, 55], [1, 200], [0, 10]].map(function (q) {
+  var A = { id: 'one', state: 'active_unacknowledged', priority: 'critical', tile_label: 'one' }, on = Infinity, v = Q.boot('hot_full_power'); v.attentionStops = true; v.running = true; v.configurePacing({ warp: true });
+  v.layer.getAlarms = function () { return (v._watchAt != null ? v._watchAt : v.simTime) >= on ? [A] : []; }; for (var i = 0; i < 5; i++) v.tick();
+  if (q[0]) { on = 0; v.tick(); on = Infinity; for (i = 0; i < 5; i++) v.tick(); }
+  v.timeAcceleration = 3600; v._applyTier(); var t = v.simTime; on = t + q[1]; v.tick(); return q.join('+') + ' ' + v.timeAcceleration + (q[0] && v.simTime - t < 301 ? ' (short: ' + (v.simTime - t).toFixed(0) + ' s)' : ''); }).join(', '); }
+var WW = '1+10 3600, 1+55 3600, 1+200 3600, 0+10 1', wg = warp(); ck('at 3600x a return 10, 55 or 200 s into a broadcast rides on, a first arrival stops', wg === WW, wg);
+CA0 = SP._critAgain; SP._critAgain = function (a) { if (this._watchAt == null) this._critNoted = null; return CA0.call(this, a); }; wg = warp(); SP._critAgain = CA0; ck('   red when broken: the end of the broadcast judges the return again', wg !== WW, wg);
 console.log('\n  run_expected_alarms: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
