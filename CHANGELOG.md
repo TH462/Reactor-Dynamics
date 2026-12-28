@@ -59,6 +59,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.0-rc5] — 2026-12-27
 
+### Fixed — from the first Linux run of 1.12.0-rc5 (2026-12-27, GitHub run 52184001699)
+
+- **A drag inside a number box selects the digits it was dragged over.** In Chrome a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. One press still selects the whole number.
+- **Pressurizer Pressure Low and Very Low go out once.** They go out 10 psi (0.07 MPa) above their limits, 2149 and 1800 psi (14.82 and 12.41 MPa), and come in where they did. On a slow heatup the wavering gauge could bring the alarm back for a second or two, and the walkthrough no longer called it Expected (1 of 60 measured climbs).
+- **The step's current action comes back into view** also when the mouse left the step and returned between two redraws of a slow page. Before, the page still took the player for somebody reading further down.
+- A gauge trace whose color lasts one sample is drawn with three points; Safari can lose the color of a line of two.
+- Checks: the small-break list's "settles near 120 psi" is held to its mean and to 95 % of the time, not to its extremes (90 to 138 psi, or 0.62 to 0.95 MPa, over ten seeds; 42 s of 55 minutes beyond 25 psi). Announcements and board sizes are loaded again a second after the press, not in the same millisecond. `verify_first_play_ui` has no `linux` score any more.
+
 ### Fixed — from the play test of 1.12.0-rc5 (2026-12-27)
 
 - **The injection pumps show no discharge pressure without power.** Station blackout, then a 40 % small-break LOCA: DISCG on the ECCS TANK read 1,383 psi (9.54 MPa) beside INJ FLOW 0. The auxiliary feed pump already read 0; the cooldown pump has no pressure reading.

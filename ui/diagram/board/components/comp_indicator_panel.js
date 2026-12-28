@@ -467,6 +467,8 @@
           bot.push(x.toFixed(1) + ',' + yl.toFixed(1));
           if (yl - yh > 1.2) wide = true;
         }
+        /* a color that lasts one sample is a line of two points: it gets its middle, as StdPipe.pointsAttr gives a straight pipe (Safari can lose the color of a line of two points; GitHub run 52184001699 caught one) */
+        if (seg.length === 2) seg.splice(1, 0, ((xs(runStart) + xs(end)) / 2).toFixed(1) + ',' + ((ys(pts[runStart].v) + ys(pts[end].v)) / 2).toFixed(1));
         setAttrs(poolAt(segsG, segUsed++, 'polyline'), {
           points: seg.join(' '), fill: 'none', stroke: REGION_COLORS[runKey],
           'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',

@@ -49,7 +49,13 @@ var CASES = {
   'Safety injection by a leak, the reactor shut down before it: Expected until it comes, nothing after': function () { var v = at('low_power', 'pwr_shutdown', 1); v.handleCommand({ action: 'scram' }); go(v, 120); start(v, 'pwr_cooldown', 1); var a = now(v), si = function () { return !!v._assembleWithInstructor().control_state.si_actuated; }; if (si()) return 'injection before the leak';
     v.handleCommand(fault('large_loca', 0.05)); for (var i = 0; i < 600 && !si(); i++) go(v, 2); var on = si(); go(v, 5); var n = now(v); return on && has(a.ok, 'reactor_trip') && has(n.on, 'reactor_trip') && !n.ok.length || JSON.stringify([on, a, n]); },
   'Heatup 13 with a leak that brings safety injection: nothing is Expected after it': function () { var v = at('hot_zero_power', 'pwr_heatup', 13), a = now(v), si = false; v.handleCommand(fault('large_loca', 0.05)); for (var i = 0; i < 600 && !si; i++) { go(v, 2); si = !!v._assembleWithInstructor().control_state.si_actuated; } go(v, 60); var n = now(v);
-    return si && a.ok.length > 0 && !n.ok.length && n.on.length > 0 || JSON.stringify([si, a, n]); }
+    return si && a.ok.length > 0 && !n.ok.length && n.on.length > 0 || JSON.stringify([si, a, n]); },
+  /* INJECTION: `clears_above` left out in pwr_control.js -> red */
+  'The low pressure alarms go out once when the reading wavers past their limit, and come in at the limit': function () { var v = at('hot_zero_power', 'pwr_heatup', 13), c = v.layer, i = v._assembleWithInstructor().instruments, bad = [];
+    [['pzr_pressure_lolo', 12.41], ['pzr_pressure_low', 14.82]].forEach(function (a) { var st = function (off, s) { var x = Object.assign({}, i, { primary_pressure: a[1] + psi(off) }); for (var t = 0; t < s; t += 0.1) c._evalAlarms(x, 0.1); return c.alarmStates[a[0]] !== 'clear'; };
+      if (st(20, 5)) bad.push(a[0] + ' on at 20 psi over'); if (st(1, 5)) bad.push(a[0] + ' comes in over its limit'); if (!st(-1, 0.1)) bad.push(a[0] + ' does not come in at its limit');
+      if (!st(3, 3)) bad.push(a[0] + ' goes out 3 psi over, one waver of the gauge'); if (st(12, 3)) bad.push(a[0] + ' stays in 12 psi over'); });
+    return !bad.length || bad.join('; '); }
 };
 function run() { var o = {}; Object.keys(CASES).forEach(function (k) { o[k] = CASES[k](); }); return o; }
 var R = run(); Object.keys(R).forEach(function (k) { ck(k, R[k] === true, R[k]); });

@@ -5998,7 +5998,9 @@
     if (!lastPtr) {
       var upAt = 0;
       /* WebKit sends a mouse move of its own after a tap (MEASURED 156 ms after the finger left): no hand made it */
-      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now(), up: e.type === 'pointermove' && e.pointerType === 'mouse' && Date.now() - upAt < 1000 }; };
+      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now(), up: e.type === 'pointermove' && e.pointerType === 'mouse' && Date.now() - upAt < 1000 };
+        /* the reader's hold ends when the pointer LEAVES, seen here and not at the next paint: on a page that paints seldom a pointer that went out and came back was never seen outside, and the live row stayed out of view (GitHub run 52184001699) */
+        if (cklState.reading && !pointerInside(cklScroller())) cklState.reading = false; };
       ['pointermove', 'pointerdown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, seen, { capture: true, passive: true }); });
       /* A FINGER: once the browser pans, it cancels the pointer and only touch events follow the finger; they go to the element it came down on,
        * also when a rebuild has taken that out of the page. `up`: the finger has been lifted, though its last place still counts for the reader

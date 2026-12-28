@@ -2447,14 +2447,16 @@
 
 /* THE PRESS THAT ENTERS A NUMBER BOX SELECTS THE WHOLE NUMBER (newcomers, 1.12.0-rc4, 2026-12-27). MEASURED in Chromium and WebKit: one click on SET PZR PRESSURE put the
  * cursor inside 2235, "7" made it 27235, and Enter sent the maximum, 2500. Now typing replaces the number. Every number box of the page: the board's on every layout and the
- * `.num-input` boxes. The selection is made on the focus (also by Tab) and again when that press ends, because Safari's engine puts the cursor back then. A second press
- * places the cursor as usual, and a press that was dragged keeps what it selected. */
+ * `.num-input` boxes. The selection is made when that press ends, or on the focus where no mouse is down (Tab, a tap: its focus comes after the finger left). A second press
+ * places the cursor as usual, and a press that was dragged keeps what it selected. NOT ON THE FOCUS OF A MOUSE PRESS (GitHub run 52184001699, 2026-12-27): the press then begins
+ * inside a selected text, which Chromium does not treat as a new one. MEASURED: a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. */
 (function numberBoxes() {
   if (typeof document === 'undefined' || !document.addEventListener) return;
-  var fresh = null, at = null, old = null;
+  var fresh = null, at = null, old = null, down = false;
   function box(t) { return t && t.tagName === 'INPUT' && !t.readOnly && !t.disabled && t.closest && (t.closest('.bd-num-frame') || (t.type === 'number' && t.classList.contains('num-input'))) ? t : null; }
-  document.addEventListener('pointerdown', function (e) { at = { x: e.clientX, y: e.clientY }; if (document.activeElement === e.target) fresh = null; }, true);
-  document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (i) { old = i.value; i.select(); } });
+  document.addEventListener('pointerdown', function (e) { at = { x: e.clientX, y: e.clientY }; down = true; if (document.activeElement === e.target) fresh = null; }, true);
+  ['pointerup', 'pointercancel', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { down = false; }, true); });
+  document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (!i) return; old = i.value; if (!down) i.select(); else if (i.type !== 'number') i.setSelectionRange(0, 0); });   // the selection it had when it was left is no place to press on either
   document.addEventListener('click', function (e) {
     var i = box(e.target), first = i && i === fresh; fresh = null;
     if (!first || (at && Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 4)) return;
