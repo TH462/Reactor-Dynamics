@@ -75,3 +75,4 @@ dist-site/
 
 # wrangler local state/cache (dev sessions, remote-preview bundles) -- never committed
 worker/.wrangler/
+.wrangler/
