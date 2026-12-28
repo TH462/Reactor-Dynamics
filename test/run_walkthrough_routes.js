@@ -1513,10 +1513,12 @@ var MUTATIONS = [
   /* #870 review H-1: stage 1 back to one 10 -> 30 MWe move: the sag takes PZR LEVEL through 17 %, letdown isolates, high-level trip */
   /* #870 review M-4: no bring-to-program row -- the chain reads -13.9 degF before LOAD is touched, so the lag proves nothing */
   /* 2026-12-28 (#976): the water left to xenon in step 5. Moving the WITHDRAW lines by 3 to 5 °F is not enough: the end moves less than one hold does (MEASURED, 4 seeds, step 4 let go at −3.0 or −4.5: −3.5 to −4.6). */
-  { id: 'raise_5_cold', leg: 'pwr_raise_power', route: 'typical', expect: 'end_band', seed: 42,   /* MEASURED −6.0, −4.7 on seed 123, −4.3 on 7 and 11 */
-    why: 'Raise Power step 5 waits 15 plant-minutes instead of 5, without its WITHDRAW line, and passes from −15: xenon cools the water and the climb ends cold',
+  /* 15 -> 60 min at the join with 1.12.0 (2026-12-28): step 4 waits for 100 MW there, not 98, so its last WITHDRAW comes later and leaves the bank at 611, not 600, and the water
+   * about 5 °F warmer: +1.8 at the healthy end, −4.1 before. 15 min of xenon only bring it to 0. With 98 put back into step 4 the 15 min end at −6.01 again (seed 42), as on lane/head13. */
+  { id: 'raise_5_cold', leg: 'pwr_raise_power', route: 'typical', expect: 'end_band', seed: 42,   /* MEASURED at 60 min: −9.2, −8.9 on seed 123, −9.5 on 7, 98.1 to 98.2 MW; at 15 min +0.0, green */
+    why: 'Raise Power step 5 waits 60 plant-minutes instead of 5, without its WITHDRAW line, and passes from −15: xenon cools the water and the climb ends cold',
     mutate: function (P) { var st = P.steps[4], n = st.do.length; st.do = st.do.filter(function (d) { return !/hold WITHDRAW/.test(d.t || ''); }); st.stand.out.lo = -8.333; st.stand.lim.lo = '−15.0';
-      var g = st.accs.filter(function (a) { return a.p === 'tavg_tref_dev_c'; })[0]; if (st.do.length !== n - 1 || !g) throw new Error('raise_5_cold broke nothing'); g.v = -3.333; g.tol = 5; g.hold_s = 900; } },
+      var g = st.accs.filter(function (a) { return a.p === 'tavg_tref_dev_c'; })[0]; if (st.do.length !== n - 1 || !g) throw new Error('raise_5_cold broke nothing'); g.v = -3.333; g.tol = 5; g.hold_s = 3600; } },
   /* `shutdown_from_full` RETIRED 2026-12-18 (#880): its subject -- LOAD 0 at 100 % tripping the reactor before the step
    * that scrams it -- is gone with the order; the scram is step 1 now. Replaced by the old order itself: */
   /* 2026-12-21-develop-g: shutdown step 1 without its scram note -- a no-note step, where `named_alarms` never looked; Reactor Trip and
@@ -4056,7 +4058,8 @@ function verdicts(r) {
     /* pause_5 presses Finish after an hour at 1x: xenon has cooled the water (MEASURED -10.7 degF), as the outcome text says. It grades the lit Finish, not the end state */
     if (r.route !== 'pause_5' && res.end && res.end.tref_dev_F != null) { var edg = r.typical ? 4.5 : 5.3;   /* the card's own −5.0 for step 5, and 0.3 for the gauge's noise.
        * typical 4.0 -> 4.5 (2026-12-28, #976). MEASURED, 16 seeds a plant: −3.3 on average before #976 (−2.5 to −4.02), −3.2 with it (−2.5 to −4.13): the plant did not get cooler, seed 42 drew a colder end.
-       * The end is where the last WITHDRAW of step 4 stopped (bank 600 to 604), less what xenon takes in step 5; 4.0 cut through that spread on both plants. INJECTION raise_5_cold. */
+       * The end is where the last WITHDRAW of step 4 stopped (bank 600 to 604), less what xenon takes in step 5; 4.0 cut through that spread on both plants. INJECTION raise_5_cold.
+       * With step 4 waiting for 100 MW (27baaa7b) the end is warm: +1.8 to +2.6 on seeds 42, 7, 123, 14, 6, bank 611 to 613. */
       v.end_band = { ok: Math.abs(res.end.tref_dev_F) <= edg && res.end.mwe >= 98.5, name: 'the climb ends at 100 MW with the water within ' + edg + ' degF of program' + (r.typical ? '' : ' (the card\'s −5.0 and 0.3 of gauge noise)'), note: f(res.end.mwe) + ' MW, ' + f(res.end.tref_dev_F) + ' degF off program, ' + f(res.end.tavg_F) + ' degF' }; }
   }
   /* a leg that PINS the bank and then trips is still pinned: the verdict above needs a finished leg (#870 review round 2, where

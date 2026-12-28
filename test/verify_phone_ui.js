@@ -121,6 +121,9 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   o_marked: ['oshort', PV, 'if (see && (q.bad || ALWAYS.indexOf(q.key) < 0)', 'if (see && (ALWAYS.indexOf(q.key) < 0)'],
   o_paused: ['oshort', PV, "el.ctl.classList.add('pv-here'); again();", "el.ctl.classList.add('pv-here');", 'o_marked'],
   o_first2: ['oshort', PV, "rank: q.bad ? q.rank : [0, 0, q.at || 0]", "rank: q.bad ? [0, 0, 1] : [0, 0, q.at || 0]", 'o_marked'],
+  o_surge: ['oshort', PL, '308 - nx', '308 - 50 * o.ps'],
+  o_unit: ['oshort', PC, 'position: absolute; right: 47px; bottom: 2px;', 'position: absolute; right: 56px; bottom: 16px;', 'o_surge'],
+  o_signs: ['oshort', PC, 'position: static; clip-path: none;', 'position: static;', 'o_surge'],
   o_short: ['oshort', PL, 'free: over && !big ?', 'free: 0 && !big ?'],
   o_boxes: ['oshort', PV, 'Math.max(c.least || 150, h - 48 - c.ctl)', 'Math.max(200, h - 48 - c.ctl)'],
   o_more: ['oshort', PV, "!!comp && b.scrollHeight", "!comp && b.scrollHeight", 'o_boxes'],
@@ -883,11 +886,18 @@ function over() {   // 49 points of every control's own box: what a finger meets
       ok('o_sbo', !bad.length, 'overview: a blackout is named, in red, by the cooldown system where it was lined up (its word then "No flow") and by the coolant pumps elsewhere ("' + said.join('", "') + '"): ' + (bad.slice(0, 3).join('; ') || 'all three')); await p.context().close();
     },
     oshort: async function () {   // small phones: nothing prints over another reading, a red reading under the tray is named, every key is in reach
-      var SZ = brk ? [[375, 548]] : [[375, 548], [360, 560], [320, 568]], over = [], mark = [], box = [], word = [];
+      var SZ = brk ? [[375, 548]] : [[375, 548], [360, 560], [320, 568]], over = [], mark = [], box = [], word = [], bent = [];
       for (var i = 0; i < SZ.length; i++) {
         var p = await open(SZ[i][0], SZ[i][1], true, 'pwr2&phone=overview'), z = SZ[i].join('x') + ' ';
+        var su = await p.evaluate(function () { return document.querySelector('[data-pipe="pms2kupl3b2"] polyline').getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }); }), en = su[su.length - 1]; if (Math.abs(su[0][0] - en[0]) > 0.3 || en[1] > su[0][1] - 3) bent.push(z + su.join(' '));
         for (var j = 0; j < NAMES.length; j++) {
           await zone(p, OWN[NAMES[j]].tap); await p.W(300);
+          bent = bent.concat((await p.evaluate(function () {   // each box in use: its unit clear of the digits and of the keys, and both signs whole
+            return [].filter.call(document.querySelectorAll('.pv-cc .bd-num-frame'), function (f) { return f.checkVisibility(); }).filter(function (f) {
+              var i = f.querySelector('input'), u = f.querySelector('.bd-num-unit'), c = document.createElement('canvas').getContext('2d'), s = getComputedStyle(i), I = i.getBoundingClientRect(); c.font = s.fontWeight + ' ' + s.fontSize + ' ' + s.fontFamily; var end = I.left + I.width / 2 + c.measureText(i.value).width / 2, mid = I.top + I.height / 2 + parseFloat(s.fontSize) * 0.36, U = u && u.textContent ? u.getBoundingClientRect() : null, k = f.querySelector('.bd-num-steps button').getBoundingClientRect();
+              return (U && ((U.left < end - 0.5 && U.top < mid - 1.5) || U.right > k.left + 0.5)) || [].some.call(f.querySelectorAll('.bd-num-steps button'), function (b) { return getComputedStyle(b, '::before').clipPath !== 'none'; });
+            }).map(function (f) { return f.closest('[data-item]').dataset.item; });
+          })).map(function (x) { return z + NAMES[j] + ' box ' + x; }));
           box = box.concat((await p.evaluate(function () { var bar = document.querySelector('.pv-bar').getBoundingClientRect().top, C = [].filter.call(document.querySelectorAll('.pv-cc'), function (e) { return e.checkVisibility(); }), o = C.filter(function (e) { return e.getBoundingClientRect().bottom > bar + 1; }).map(function (e) { return e.textContent + ' ' + (e.getBoundingClientRect().bottom - bar).toFixed(0) + ' px under the bar'; }); if (!C.length) o.push('no keys'); return o; })).map(function (x) { return z + NAMES[j] + ' ' + x; }));
           if (NAMES[j] === 'sg') { var W = function () { return p.evaluate(function () { var l = document.querySelector('.pv-cc:has([data-item="imrsgjmrjfg"]) .pv-lab'), t = l.querySelector('.bd-value'), k = document.querySelector('[data-item="imrsgjmrjfg"]').getBoundingClientRect(); return !t ? 'none' : t.checkVisibility() && t.getBoundingClientRect().bottom <= k.top + 1 ? l.textContent.trim() : 'hidden'; }); }, w1 = await W(); await p.locator('[data-item="imrsgjuh7l0"] button, button[data-item="imrsgjuh7l0"]').first().tap(); await p.W(900); var w2 = await W(); if (!/^Feed ?HOLDING$/.test(w1) || !/^Feed ?MANUAL$/.test(w2)) word.push(z + w1 + ', by hand ' + w2); }
           await p.locator('.pv-comp:not([hidden]) .pv-back').tap(); await p.W(300);
@@ -908,7 +918,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
       p = await open(360, 500, true, 'pwr2&phone=overview'); await zone(p, 'Pressurizer'); await p.W(400);   // shorter still: the keys scroll, and say so
       var q = await p.evaluate(async function () { var S = document.querySelector('.pv-sheet'), b = S.querySelector('.pv-sbody'), a = getComputedStyle(S, '::after').content; b.scrollTop = 999; await new Promise(function (d) { setTimeout(d, 200); }); var l = [].filter.call(document.querySelectorAll('.pv-cc'), function (e) { return e.checkVisibility(); }).pop().getBoundingClientRect(); return [a, getComputedStyle(S, '::after').content, l.bottom <= document.querySelector('.pv-bar').getBoundingClientRect().top + 1]; });
       if (!/More below/.test(q[0]) || q[1] !== 'none' || !q[2]) box.push('360x500 ' + JSON.stringify(q)); await p.context().close();
-      ok('o_short', !over.length, 'overview, small phones in a blackout: no reading prints over another: ' + (over.slice(0, 4).join('; ') || SZ.length + ' sizes')); ok('o_marked', !mark.length, 'overview, small phones in a blackout: the button over the tray names the red flow under it, ahead of what is only running, and opens the coolant pumps: ' + (mark.join('; ') || 'all'));
+      ok('o_surge', !bent.length, 'overview: the surge pipe runs straight up from the hot leg to the pressurizer, and in every number box the unit stands clear of the digits and the keys show their signs: ' + (bent.join('; ') || SZ.length + ' sizes')); ok('o_short', !over.length, 'overview, small phones in a blackout: no reading prints over another: ' + (over.slice(0, 4).join('; ') || SZ.length + ' sizes')); ok('o_marked', !mark.length, 'overview, small phones in a blackout: the button over the tray names the red flow under it, ahead of what is only running, and opens the coolant pumps: ' + (mark.join('; ') || 'all'));
       ok('o_boxes', !box.length, 'overview, small phones: every key of every screen stands above the bottom bar; where they scroll, "More below" says so: ' + (box.slice(0, 4).join('; ') || 'all')); ok('o_feedword', !word.length, 'overview: the feed controller\'s word stands beside "Feed" (HOLDING, then MANUAL): ' + (word.join('; ') || 'all'));
     },
     ohomes: async function () {   // every alarm of the running plant is named by the attention button, or is declared here with the reason

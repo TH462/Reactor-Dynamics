@@ -158,8 +158,9 @@
   }
 
   /* HALF EMPTY: on below 0.50 of `sys.M_rated`, off above 0.55; no M_rated (a Layer 3 fixture), never. Read by
-   * the shell's WARP step (0.02 s below half inventory) and by nothing in the physics. Until #929 it also switched
-   * a ceiling on the derived flows and a limit on how fast a node fills (#928), which hid the freeze ringWalk cures. */
+   * the shell's WARP step (0.02 s below half inventory), the pressurizer's insurge limit, and Layer 2, which solves the
+   * ring's flows on every step while it is on (#970). The gap between the two numbers keeps the plant from going back and
+   * forth between the two kinds of step. */
   var HALF_ON = 0.50, HALF_OFF = 0.55;
 
   function geoNode(id) {
@@ -396,7 +397,7 @@
         /* #929 — the ring itself, for the steps where these flows are too old to use (Layer 2, ringWalk). The links
          * are flows[0..8]; the same head share and surge point as the walk below, or the two would disagree. */
         ring: { ids: RING, mdot: sys.mdot_loop, bypass: by, bypassed: 3, stir: stir, head: 'vessel_heads', headAt: 'upper_plenum',
-                surgeAt: 'hot_leg' },
+                solve: !!sys.halfEmpty, surgeAt: 'hot_leg' },   /* #970: below half inventory, on every step */
         /* #588 — the caller's DECLARED heat exchanges, forwarded unchanged. They describe kW
          * already inside `heats`; this layer neither reads nor re-scales them. Forwarded on
          * EVERY sub-step, exactly like `heats`: the duty is constant across the sub-interval by
