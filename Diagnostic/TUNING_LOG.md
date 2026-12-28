@@ -47,7 +47,7 @@ ROUND 2 (critic): read bare, that rule made counts blink. Now a met check hides 
 Seed 7's three changes are two counts: Output's 30 s, which ran out, then Load's 120 s. Lower Power 2 and 3 stay blank for all 133-139 s, the water still too hot; 4 shows throughout.
 
 **A returning critical alarm leaves the clock alone** (`CRITICAL_AGAIN_S` 300, `_critAgain`; the coordinator's decision). Counted from its LAST arrival, so a chain of returns stops nothing. Small break as the list says, stops between 100 and 111 min: seed 42 at 10x 12 > 2,
-seed 7 at 60x 8 > 2 (Pressurizer Level Very Low and Subcooling Lost, once each). TRAP: `simTime` stands still inside the step loop, six plant-minutes at 3600x, so the WARP watch judges by `_watchAt`.
+seed 7 at 60x 8 > 2 (Pressurizer Level Very Low and Subcooling Lost, once each). TRAP: `simTime` stands still inside the step loop, six plant-minutes at 3600x, so the WARP watch judges by `_watchAt`, and the end of the broadcast does not judge a return the watch let ride (`_critNoted`).
 
 **The quick tour** took the player's own pause (`user`), which nothing but Play lifts. Over a game whose clock ran it now takes `tour` and releases it.
 

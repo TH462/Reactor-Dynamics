@@ -335,7 +335,7 @@ The speed buttons are under **Time Warp**. On a phone, tap the speed at the top 
 - At any speed above 1×, gray dashes move around the plant diagram. A tab over the board shows the speed and how much plant time has passed.
 - The number beside **Time Warp** is the speed you are really getting. Amber means your computer cannot reach the speed you asked for.
 - The 600× and 3600× buttons go dark while the plant is changing fast. If you are using one, the speed drops to 60×.
-- A reactor trip, a new failure or the first alarm on a quiet board drops the speed to 1×. So does any new critical alarm. A message gives the reason.
+- A reactor trip, a new failure or the first alarm on a quiet board drops the speed to 1×. So does any new critical alarm, unless the same one last came on less than 5 minutes of plant time ago. A message gives the reason.
 - Sometimes the plant holds the clock at 1× until you act. This happens on a heatup, when it is time to open the accumulator valve. The message says what to do.
 
 A walkthrough sets the speed for you. Two seconds before it speeds up, the tab says so. Press **Stay at 1×** to refuse for that step. To set the speed yourself all the time, untick **Auto warp** under the speed buttons.

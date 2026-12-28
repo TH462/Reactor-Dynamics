@@ -1641,10 +1641,12 @@
     return null;
   };
   SimulationService.prototype._critAgain = function (a) {
-    var last = (this._critAt || {})[a.id], at = this._watchAt != null ? this._watchAt : this.simTime;
-    if (a.priority !== 'critical' || !(at - last <= CRITICAL_AGAIN_S)) return false;
-    if (this._watchAt != null) { this._critAt[a.id] = at; (this._critNoted || (this._critNoted = {}))[a.id] = true; }   // WARP rides on through this return: its true time, not the broadcast's
-    return true;
+    if (a.priority !== 'critical') return false;
+    var noted = this._critNoted || (this._critNoted = {}), loop = this._watchAt != null;
+    if (!loop && noted[a.id]) return true;           // the watch in the loop let this very return ride; the end of a 3600x broadcast is up to six plant-minutes later
+    var at = loop ? this._watchAt : this.simTime, back = at - (this._critAt || {})[a.id] <= CRITICAL_AGAIN_S;
+    if (loop) { noted[a.id] = back; if (back) this._critAt[a.id] = at; }   // its true time, not the broadcast's
+    return back;
   };
   /* Written once a broadcast, after both readers (`_attentionStop`, and `_warpBlocked` inside the step loop) have judged the arrival. */
   SimulationService.prototype._noteCriticals = function (now, prev) {

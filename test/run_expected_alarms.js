@@ -105,4 +105,12 @@ ck('a critical alarm back within 5 plant-minutes leaves the clock alone; a first
  ['any priority is let through', '_critAgain', function (a) { return this.simTime - (this._w = this._w || {})[a.id] < 300 || (this._w[a.id] = this.simTime, false); }], ['the time inside a WARP broadcast not looked at', '_critAgain', function (a) { var w = this._watchAt; this._watchAt = null; var r = CA0.call(this, a); this._watchAt = w; return r; }]].forEach(function (q) {
   var keep = SP[q[1]]; if (q[1] === 'loadState') SP0 = keep; else CA0 = keep; SP[q[1]] = q[2]; var g = again(); SP[q[1]] = keep; ck('   red when broken: ' + q[0], g !== WANT, g); });
 var SP0, CA0;
+/* ...the same through one whole broadcast at 3600x, 360 plant-seconds long: the watch in the loop judges the return, and the end of the broadcast, more than 5 minutes after the last arrival, must not judge it again. L = the speed the clock is left at */
+function warp() { return [[1, 10], [1, 55], [1, 200], [0, 10]].map(function (q) {
+  var A = { id: 'one', state: 'active_unacknowledged', priority: 'critical', tile_label: 'one' }, on = Infinity, v = Q.boot('hot_full_power'); v.attentionStops = true; v.running = true; v.configurePacing({ warp: true });
+  v.layer.getAlarms = function () { return (v._watchAt != null ? v._watchAt : v.simTime) >= on ? [A] : []; }; for (var i = 0; i < 5; i++) v.tick();
+  if (q[0]) { on = 0; v.tick(); on = Infinity; for (i = 0; i < 5; i++) v.tick(); }
+  v.timeAcceleration = 3600; v._applyTier(); var t = v.simTime; on = t + q[1]; v.tick(); return q.join('+') + ' ' + v.timeAcceleration + (q[0] && v.simTime - t < 301 ? ' (short: ' + (v.simTime - t).toFixed(0) + ' s)' : ''); }).join(', '); }
+var WW = '1+10 3600, 1+55 3600, 1+200 3600, 0+10 1', wg = warp(); ck('at 3600x a return 10, 55 or 200 s into a broadcast rides on, a first arrival stops', wg === WW, wg);
+CA0 = SP._critAgain; SP._critAgain = function (a) { if (this._watchAt == null) this._critNoted = null; return CA0.call(this, a); }; wg = warp(); SP._critAgain = CA0; ck('   red when broken: the end of the broadcast judges the return again', wg !== WW, wg);
 console.log('\n  run_expected_alarms: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
