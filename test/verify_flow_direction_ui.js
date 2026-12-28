@@ -5,6 +5,7 @@
  *   LOOP     the coolant goes up in the left half of the steam generator and down in the right one, tubes and channel head, along the elbow to the pump and on to the reactor.
  *   JOINTS   where a branch has flow, its marks bend into the main pipe: toward the end its water goes to, from the end it comes from; where it has none, no mark stands in it.
  *   GOVERNOR with the turbine tripped and the steam dump open no steam moves between the dump's branch and the shut governor valve; at power it does (critic, 2026-12-28).
+ *   STEAM BEFORE THE MAIN STEAM VALVE  with the safety valve, the relief to air or nothing open, no steam runs into the shut end of the header (critic, 2026-12-28).
  *   DRAWN    a pipe that crosses another is drawn over it and the one behind is whole; the branches on the cold leg stand evenly; the condenser's neck is short.
  * The plant is stepped into each state through its own commands. Each rule is proved on a board with the defect put in (INJECTED).
  * Run: node test/verify_flow_direction_ui.js [--list]
@@ -17,16 +18,16 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
 var TO = { pvHotSg: -1, pms2ktjq4ma: -1, pms2ktktnan: -1, pms2kovvgnh: 1, pms2kozvu94: 1, pms2kp1148p: 1, pmColdSpray: 1, pms3yu3x86i: 1, pms3x37ze9p: 1, pms3yu50gqp: 1,
   pms3ytzwwqw: -1, pms3x3czo4r: 1, pms3l053p3x: 1, pms3l178g39: 1, pms3x29yoq0: 1, pms3x28fhhm: 1, pms3l18h7og: -1, pvMake: 1, pvAcid: 1, pms3x1rbkod: 1, pvSiOut: 1, pms3ytv6lm2: 1, pvRhr: 1, pvRhrBack: 1,
   pmsgu7y5cn4: 1, pmsgu7yzs7q: 1, pmsgu7mar1c: 1, pmsgu156z57: 1, pmrr499yfkb: 1, pmsgu16h63l: 1, pmrr0u9nib3: 1, pms2ihy5skm: 1, pmrr0uryodr: 1, pmrr0ustj2z: 1, pms31qm4iqh: 1, pms31qjbqhy: 1, pms31ro0qi0: 1, pms3kx59u4x: 1,
-  pms3l83etan: -1, pms3l89l83h: 1, pms3tcop5ni: -1, pms3tda86bw: -1, pms3tdwi5n9: 1, pmSafetyDisch: 1 };
+  pms3l83etan: -1, pms3l89l83h: 1, pms3tcop5ni: -1, pms3tda86bw: -1, pms3tdwi5n9: 1, pmSafetyDisch: 1, pvToSafe: 1 };
 /* branch: [the tee, its main pipe's piece on the side of its run a, on the side of b] */
 var TEE = { pms2kupl3b2: ['ims2kt7fu64', 'pms2ktjq4ma', 'pvHotSg'] };
 
 async function drive(J) {
   var s = RD.__dev.service(), i; s.stop(); s.attentionStops = false;
   function go(t) { var e = s.simTime + t; s.timeAcceleration = 1; while (s.simTime < e) { s.advanceCycles(1); if (++go.n % 10 === 0) RD.BoardSystems.stateOf('makeup', s.assembleSnapshot()); } } go.n = 0;
-  for (i = 0; i < J.length; i++) typeof J[i] === 'number' ? go(J[i]) : J[i].show ? 0 : s.handleCommand(J[i]);
+  for (i = 0; i < J.length; i++) typeof J[i] === 'number' ? go(J[i]) : J[i].until ? (function (k) { for (var t = 0; t < 120 && !s.assembleSnapshot().instruments[k]; t++) go(0.5); })(J[i].until) : J[i].show ? 0 : s.handleCommand(J[i]);
   var l0 = s.assembleSnapshot().instruments.pzr_level; go(1); window.LEVEL = s.assembleSnapshot().instruments.pzr_level - l0;
-  var n = s._assembleWithInstructor(); n.metadata.running = true; J.forEach(function (q) { if (q.show) { Object.assign(n.instruments, q.show); Object.assign(n.true_state, q.show); } }); s._broadcast(n);
+  var n = s._assembleWithInstructor(), q0 = n.instruments; n.metadata.running = true; window.HOW = { safe: q0.sg_safety_open === true, msiv: !!q0.msiv_open, adv: q0.adv_valve || 0, dump: q0.steam_dump_valve || 0, gov: q0.governor_valve || 0 }; J.forEach(function (q) { if (q.show) { Object.assign(n.instruments, q.show); Object.assign(n.true_state, q.show); } }); s._broadcast(n);
   if (J.some(function (q) { return q.show; })) for (i = 0; i < 40; i++) { n = JSON.parse(JSON.stringify(n)); n.metadata.sim_time += 2; s._broadcast(n); }   /* the drawn readings are damped */
   await new Promise(function (d) { setTimeout(d, 600); }); for (i = 0; i < 40; i++) StdPipe._advanceClock(250);   /* a flow that has stopped glides to a halt first */
 }
@@ -74,7 +75,7 @@ function look(TO) {
     [].forEach.call(t.querySelectorAll('path[data-role="flow-marks"]'), function (e) { if (!shown(e)) return; var L = A.get(e) || []; L.forEach(function (m) { m.C.forEach(function (p) { var x = up ? p[0] - c[0] : p[1] - c[1], y = (up ? p[1] - c[1] : p[0] - c[0]) * s; if (y > 5) (o = o || { n: 0, side: 0 }).n++; }); }); });
     var L0 = [].filter.call(t.querySelectorAll('polyline[data-dash-cyc]'), function (e) { var Q = pts(e); return Q.length > 6; })[0]; if (L0) { var Q = pts(L0).map(function (q) { return X(L0.getScreenCTM(), q); }), far = 0; Q.forEach(function (p) { var x = up ? p[0] - c[0] : p[1] - c[1]; if (Math.abs(x) > Math.abs(far)) far = x; }); bends[id] = Math.sign(far); } else if (o) bends[id] = 0;
   });
-  return { bad: bad, ran: ran, half: half, bends: bends, level: window.LEVEL };
+  return { bad: bad, ran: ran, half: half, bends: bends, level: window.LEVEL, how: window.HOW };
 }
 /* the way every pipe ran against the truth, and which pipes had to run in this state */
 function judge(o, must) {
@@ -85,7 +86,7 @@ function judge(o, must) {
 var LOOP = ['pvHotSg', 'pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p'], STEAM = ['pmsgu7y5cn4', 'pmsgu7mar1c'], SECOND = ['pms31qm4iqh', 'pms31qjbqhy', 'pmrr0uryodr', 'pmrr0ustj2z', 'pms3l83etan'], CHG = ['pms3l178g39', 'pms3x29yoq0', 'pms3l18h7og'];
 /* tees: [branch pipe's tee, to which side its marks bend: 1 right or down, -1 left or up] */
 var STATES = [
-  ['full power, boric acid going in', 'hot_full_power', [{ action: 'set_boron_adjust', rate: 0.05 }, 20], LOOP.concat(STEAM, SECOND, CHG, ['pvMake', 'pvAcid']), { ims2k1rhzh3: -1, ims2k3q7ehq: 1, ims3x01kvp4: -1, pvAcidTee: -1 }],
+  ['full power, boric acid going in', 'hot_full_power', [{ action: 'set_boron_adjust', rate: 0.05 }, 20], LOOP.concat(STEAM, SECOND, CHG, ['pvMake', 'pvAcid', 'pmsgu7yzs7q', 'pvToSafe']), { ims2k1rhzh3: -1, ims2k3q7ehq: 1, ims3x01kvp4: -1, pvAcidTee: -1 }],
   ['spray by hand', 'hot_full_power', [{ action: 'set_spray', pct: 100 }, 20], LOOP.concat(['pms3ytzwwqw']), { bdSprayTee: 1 }],
   ['turbine tripped: steam dump and auxiliary feed', 'hot_full_power', [{ action: 'trip_turbine' }, 25], LOOP.concat(['pmsgu16h63l', 'pmrr0u9nib3']), { imsgu024ehh: -1 }],
   ['load cut from 100 to 50 MW: water into the pressurizer', 'hot_full_power', [{ action: 'set_load_rate', mwe_per_min: 200 }, { action: 'set_load_target', mwe: 50 }, 20], LOOP.concat(['pms2kupl3b2']), { ims2kt7fu64: -1 }],
@@ -93,6 +94,16 @@ var STATES = [
   ['large break: accumulator and injection', 'hot_full_power', [{ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }, 40], ['pms2kupl3b2'], { ims2kt7fu64: 1, ims3yt5oyp8: -1 }],
   ['cooldown system alone', 'cold_shutdown', [5], ['pvRhr', 'pvRhrBack', 'pms3ytv6lm2', 'pms2ktktnan'], { pvRhrTee: -1, ims3yt5oyp8: -1, pvRhrRet: -1 }]
 ];
+/* nothing leaves through the main steam valve: which of the two pieces before it runs. [name, start, what is done, the pieces that must run, how the plant must stand] */
+var SHUT = [
+  ['safety valve open, main steam valve shut', 'hot_full_power', [{ action: 'close_msiv' }, { until: 'sg_safety_open' }], ['pvToSafe'], { safe: true, msiv: false }],
+  ['only the relief to air open, main steam valve shut', 'hot_zero_power', [{ action: 'close_msiv' }, { action: 'set_adv', mode: 'manual', pct: 30 }, 10], [], { safe: false, msiv: false, adv: true }],
+  ['blackout, dump and governor shut', 'hot_full_power', [{ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }, 240], null, { shut: true }]
+];
+function stands(o, c) {
+  var h = o.how, w = c[4], out = []; if (w.safe != null && h.safe !== w.safe || w.msiv != null && h.msiv !== w.msiv || w.adv && !(h.adv > 2) || w.shut && (h.dump > 0.5 || h.gov > 0.5)) out.push('the plant is not in this state');
+  var must = c[3] || (h.safe ? ['pvToSafe'] : []); ['pmsgu7yzs7q', 'pvToSafe'].forEach(function (i) { if (!!o.ran[i] !== (must.indexOf(i) >= 0)) out.push(i + (o.ran[i] ? ' runs' : ' stands')); }); return out;
+}
 async function main() {
   var b = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
   async function run(c, fix) {
@@ -106,8 +117,11 @@ async function main() {
   }
   ck('LOOP: up in the left half of the steam generator, down in the right half', loopOk(first), first.half);
   var q2 = seen[STATES[2][0]]; ck('GOVERNOR: steam runs to it at power, and stands there with the turbine tripped while the dump takes it all', !!first.ran.pmsgu156z57 && !q2.pmsgu156z57 && !!q2.pmsgu7mar1c, [first.ran.pmsgu156z57, q2.pmsgu156z57 || 0, q2.pmsgu7mar1c]);
+  for (var h of SHUT) { var y = await run(h), n = stands(y, h); if (LIST) console.log(h[0], JSON.stringify(y.how), Object.keys(y.ran).filter(function (i) { return /msgu|pvToSafe/.test(i); }).join()); ck('STEAM BEFORE THE MAIN STEAM VALVE, ' + h[0] + ': no mark runs into it; up to the safety valve only while that blows', !n.length, n.length ? [n, y.how] : null); }
   ck('STANDING BRANCHES: no mark in the injection, cooldown, spray, dump and auxiliary feed branches while they stand', still(first), first.bends);
   Object.keys(DRAWN).forEach(function (k) { ck(DRAWN[k][0], DRAWN[k][1](first.drawn), first.drawn[k]); });
+  for (h of SHUT) { y = await run(h, OLD); n = stands(y, h); ck('INJECTED the marks of the whole steam header, ' + h[0] + ': seen', y.hit && ['pmsgu7yzs7q'].concat(h[3] && !h[3].length ? ['pvToSafe'] : []).every(function (i) { return n.indexOf(i + ' runs') >= 0; }), y.hit ? n : 'the text to change is not there'); }
+  y = await run(SHUT[0], ['board_systems.js', 'id === TO_SAFE && lifts(s)', 'false']); ck('INJECTED no steam toward the open safety valve: seen', y.hit && stands(y, SHUT[0]).indexOf('pvToSafe stands') >= 0, y.hit ? null : 'the text to change is not there');
   for (var q of INJ) { var x = await run(STATES[q[1]], q[2]); ck('INJECTED ' + q[0] + ': seen', x.hit && q[3](x), x.hit ? null : 'the text to change is not in ' + q[2][0]); }
   await b.close(); console.log(pass + ' passed, ' + fail + ' failed, ' + (pass + fail) + ' checks'); process.exit(fail ? 1 : 0);
 }
@@ -126,6 +140,7 @@ function drawn() {
 }
 var DRAWN = { cross: ['CROSSINGS: the spray line and the cooldown line are drawn over the main pipes, and nothing breaks the pipe behind', function (o) { return o.cross.length >= 2 && ['pms3ytzwwqw', 'pvRhr'].every(function (i) { return o.cross.some(function (q) { return q[0] === i; }); }) && o.cross.every(function (q) { return q[2] && !q[3]; }); }],
   space: ['SPACING on the cold leg: cooldown line, injection, charging and pump stand 24 px apart or more, within 2 px of each other', function (o) { return Math.min.apply(0, o.space) >= 24 && Math.max.apply(0, o.space) - Math.min.apply(0, o.space) <= 2; }], neck: ['NECK: the condenser\u2019s neck is 36 px or less from casing to tubes; it was about 70', function (o) { return o.neck > 15 && o.neck <= 36; }] };
+var OLD = ['board_systems.js', "active: past || id === TO_SAFE && lifts(s)", 'active: m.active || id === TO_SAFE && lifts(s)'];
 var L = 'board_layout.js', T = 'diagram/board/components/comp_tee.js';
 var INJ = [['the hot leg at the steam generator drawn from its other end (as it was)', 0, ['phone_layout.js', ' pvHotSg: 1,', ''], function (o) { return judge(o, []).indexOf('pvHotSg runs backwards') >= 0 && !loopOk(o); }],
   ['tails that point ahead', 0, ['diagram/board/std_pipe.js', 'var s = h - way * st[i][0]', 'var s = h + way * st[i][0]'], function (o) { return o.bad.length > 5; }],

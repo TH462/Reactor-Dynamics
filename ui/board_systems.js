@@ -47,7 +47,7 @@
   var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
     pms3l178g39: '', pms3l18h7og: '', pms3x3czo4r: '', pms3l053p3x: '', pms2ihy5skm: '', pmrr0uryodr: '', pmrr0ustj2z: '', pms31qm4iqh: '', pms31qjbqhy: '', pms3l83etan: '', pms3l89l83h: '' };
   /* THE SAFETY VALVE ON THE STEAM PIPE (owner, 2026-12-28), drawn from the plant's own flag. It stands between the atmospheric dump and the main steam valve, so that short stretch also runs while it alone passes steam */
-  var SG_SAFE = 'pvSgSafe', SAFE_TEE = 'pvSgSafeTee', TO_SAFE = 'pvToSafe', TO_MSIV = 'pmsgu7yzs7q', T_ADV = 'imsgu622dld'; function lifts(s) { return I(s).sg_safety_open === true; }
+  var SG_SAFE = 'pvSgSafe', SAFE_TEE = 'pvSgSafeTee', TO_SAFE = 'pvToSafe', TO_MSIV = 'pmsgu7yzs7q', PAST = 'pmsgu7mar1c', T_ADV = 'imsgu622dld'; function lifts(s) { return I(s).sg_safety_open === true; }
   var RUN = { pvRhr: ['rhr', 1], pvRhrBack: ['rhr', 1], pvMake: ['make', 0.6], pvAcid: ['acid', 0.4] };
   function line(s) { return stateOf('injection', s) === 'run' ? 'injection' : stateOf('cooldown', s) === 'run' && PICKS.returnByInjection ? 'cooldown' : 'injection'; }   // whose water stands in the shared pipe
   function shareSpeed(id, s) { var add = C(s).boron_adjust > 0 ? share(s) : 0.5; return Math.max(0.15, id === 'pvAcid' ? 1.2 * add : 1.2 * (1 - add)); }
@@ -76,7 +76,8 @@
     /* on this board the cooldown system leaves and enters at the outer ends of these two, so the reactor's side reaches as far, and the short piece at the pump carries the charging water: all at the reactor's speed */
     if (alone(s) && (id === 'pms2ktjq4ma' || id === 'pms3yu50gqp' || BEYOND[id] === 2 && chg(s) > MIN)) return base.flow('pms2ktktnan', s);
     if (BEYOND[id]) { var w = base.flow(id === 'pvHotSg' ? 'pms2ktjq4ma' : id, s); return w && alone(s) ? Object.assign({}, w, { active: false, speed: 0, sys: 'beyond' }) : w; }   // a name of its own: at speed 0 it would stop the clock of the rest of the loop
-    if (id === TO_SAFE) { var m = base.flow(TO_MSIV, s); return m && Object.assign({}, m, { active: m.active || lifts(s), speed: m.speed || 0.3, sys: 'tosafe' }); }
+    /* the two pieces before the main steam valve: past the safety valve's branch steam moves only while the pipe behind the valve runs, up to that branch also while the safety valve blows. With one clock for the whole header both ran against a shut valve whenever only the relief to air was open */
+    if (id === TO_SAFE || id === TO_MSIV) { var m = base.flow(TO_MSIV, s), past = !!(base.flow(PAST, s) || {}).active; return m && Object.assign({}, m, { active: past || id === TO_SAFE && lifts(s), speed: m.speed || 0.3, sys: id === TO_SAFE ? 'tosafe' : 'tomsiv' }); }
     var b = base.flow(id, s); if (id === TO_GOV && b) return Object.assign({}, b, { active: b.active && toTurbine(s), sys: 'togov' });   // a clock of its own, always, and its speed kept: the board hands a pipe over to another clock only at a new speed above 0
     if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
     return b;
@@ -115,7 +116,7 @@
     return p;
   }
   /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
-  var STEAM = {}; [SG_SAFE, SAFE_TEE, TO_SAFE, T_ADV].forEach(function (i) { STEAM[i] = 1; });
+  var STEAM = {}; [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV].forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };

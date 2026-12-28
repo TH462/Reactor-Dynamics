@@ -240,7 +240,7 @@ This manual names readings that you see only with **All**. If you miss one, pres
 | **RHR** | Cooldown system, for a cool plant | **Cooldown**, **Cooler** |
 | **SG FEED** | Main feedwater | **Feed flow** |
 | **AUX FEED WATER**, **AFW** | Auxiliary feedwater and its valve | **Auxiliary feed** |
-| **MSIV** | Main steam valve | **Valve**, in the steam pipe |
+| **MSIV** | Main steam valve | **Steam valve** |
 | **STEAM DUMP** | Steam to the condenser | **Dump** |
 | **ATMOS DUMP** | Steam to the air | **To air** |
 
@@ -394,7 +394,8 @@ A phone and a small window have less room, so some readings have shorter names t
 | **Steam flow**, **Feed flow** | Steam, Feed |
 | **Source range**, **Startup rate** | Source, Startup |
 | **Relief valve**, **Relief pipe**, **Relief tank**, **Safety valves** | Relief, Pipe, Tank, Safety |
-| **Water left**, **Pump pressure** | Left, Pump |
+| **Water left**, **Auxiliary feed**, **Auxiliary pump** | Left, Aux. feed, Aux. pump |
+| **Steam valve** | MSIV |
 
 >>>
 <<<
@@ -881,12 +882,12 @@ The card then reads **ISOLATED**, and auxiliary feedwater takes over.
 <<<
 The word tells you about the pumps, not the water. Under the pumps on the drawing, **FLOW** is the water that arrives and **DISCG** is the pressure at the pump outlet.
 ===
-The word beside the buttons tells you about the pumps, not the water. On the diagram, **Auxiliary feed** is the water that arrives and **Pump pressure** is the pressure at the pump outlet. Set **Readings** to **All** to see both, or point at the buttons.
+The word beside the buttons tells you about the pumps, not the water. On the diagram, **Auxiliary feed** is the water that arrives and **Auxiliary pump** is the pressure at the pump outlet. Set **Readings** to **All** to see both, or point at the buttons.
 >>>
 <<<
 If the card reads **RUNNING** and **FLOW** stays at 0, look at **DISCG**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside the valve. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
 ===
-If it reads **RUNNING** and the flow stays at 0, look at **Pump pressure**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside **AFW** on the Emergency tab. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
+If it reads **RUNNING** and the flow stays at 0, look at **Auxiliary pump**. A reading of 1204 psi (8.30 MPa) means the pump is pushing against a shut valve. Press **OPEN** beside **AFW** on the Emergency tab. The crew at Three Mile Island found this valve shut 8 minutes into the accident.
 >>>
 <<<
 - Emergency injection is on. Its signal also calls for feedwater, so stop the injection first.
@@ -896,7 +897,7 @@ If it reads **RUNNING** and the flow stays at 0, look at **Pump pressure**. A re
 <<<
 - The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa).
 ===
-- The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa). The diagram shows one valve with a spring for all four. While one is open the spring is short and blue, and steam leaves the pipe beside it.
+- The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa). The diagram shows one valve with a spring for all four, named **Steam safety**. While one is open the spring is short and blue, and steam leaves the pipe beside it.
 >>>
 <<<
 ### 3.3.1 Steam dump

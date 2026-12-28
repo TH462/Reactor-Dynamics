@@ -38,6 +38,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **A reading's room must be counted with its lit box:** three readings under one another fit over the pipe only at 11 px lines; "Turbine steam" became "To turbine" because the longer name did not fit in two lines.
 - **The phone takes only the safety valve's rules from `board_systems.js`** (`hook`, 'steam'): its injection and cooldown pump are one machine, so the desktop's rules for them would be wrong there.
 - **`.cc-n` found first is not always the figure:** the word AUTO moved into the label made the drawing test read it as the number. It stands behind the name by CSS instead.
+- **A pipe that copies its neighbour's flow must be stepped with the valve between them shut** (critic, 2026-12-28): the piece before the main steam valve ran on the steam generator's total flow, so the relief to air alone (30 %), or a blackout, drew steam into a shut end. It now asks the pipe behind the valve.
 - OPEN: a small window (1366, 1440) draws the safety valve without a reading of its own; there is no room for the word.
 
 ## Session log — 2026-12-28-develop-j (lane/board13b: feed train and lower right area of the new board, for 1.13)
