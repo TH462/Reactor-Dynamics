@@ -29,7 +29,7 @@
     rhr: [74, 'RHR', 'P', [T(42, 8, 'HX SPLIT'), ['ims3xu86zm5', 112, 2, 73, 26], T(10, 30, 'COOLDOWN'), C(30, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 46, 85, 25], ['ims3xfeye1q', 100, 46, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
     chg: [59, 'CHARGING', 'P', [['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 31))],
-    valves: [69, '', 'P', [T(7, 11, 'PORV'), ['bdVlvPorv', 46, 6, 44, 25], T(96, 11, 'BLOCK'), ['bdVlvBlock', 144, 6, 44, 25], T(7, 44, 'MSIV'), ['bdVlvMsiv', 46, 39, 44, 25], T(96, 44, 'AFW'), ['bdVlvAfw', 144, 39, 44, 25]]]
+    valves: [71, '', 'P', [T(7, 11, 'PORV'), ['bdVlvPorv', 46, 6, 44, 25], T(96, 11, 'BLOCK'), ['bdVlvBlock', 144, 6, 44, 25], T(7, 46, 'MSIV'), ['bdVlvMsiv', 46, 41, 44, 25], T(96, 46, 'AFW'), ['bdVlvAfw', 144, 41, 44, 25]]]
   };
   var TABS = { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, TOP = ['rod', 'load', 'boron'],
     /* THE SAME BOX AT THE SAME PLACE (owner, 2026-12-28): two rows of half boxes first, as high in every tab, then the long ones, so that TRIP BLOCKS, RCP, AUX FEED, LETDOWN, CHARGING, SG FEED, TURBINE and the pressurizer lie where they lie in every tab that
