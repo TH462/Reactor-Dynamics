@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-l (lane/site1121: the known issues page and the changelog archive, #353, #411)
+
+- **Each line of the page was measured on the 1.12.0 engines, full stack.** #810, feed secured 3 min at 8 % power, then AUTO at 43 % level: average coolant temperature 555.9 to 550.6 °F (291.1 to 288.1 °C) in 30 s, power 7.6 to 8.6 %. #876, no condenser: with the pump running it stalls at 378 °F (192 °C) after 7 h; pump stopped at 385 °F (196 °C) it reaches 350 °F (177 °C) 91 min later. #922 at 1366x768: 80 of 294 texts under 8 px; dragging both bars leaves 14.
+- **#976 rests on lane/head13's rides:** steam in the head from 292 s in the small break against 46 s with a hot head, none in the tube rupture against 41 s. Own shortcut, only starting the head hot, showed nothing: the cold bypass washes it out.
+- **Not listed: #970.** The page runs one fixed seed. Four severities (0.25 to 0.7), blackout and no auxiliary feed, started at two or three moments each: the time of fuel damage moves by 3 s at most, so a player sees no scatter. That the time itself may be wrong is not settled in the issue. **#775** (no red above 1 decade per minute) is a wish, not a fault: amber at the alarm is as built.
+- **Archive cut at 1.10,** not at "everything before 2.0": 7 entries stay, 31 move. No link to a version anchor existed (entries have no `id`, no `changelog.html#` in the history).
+- **Injections on a copy:** a wrong date in the archive reddens `run_release` and `run_released_frozen`; a changed text and a lost entry redden the second; an entry out of order the first.
+- TRAP: an entry that says "fixed in 1.12.1" is false the day 1.12.1 is out. `run_known_issues` turns red when `RD_RELEASE` loses its `-rc`, so the release commit has to take it out.
+
 ## Session log — 2026-12-28-develop-d (lane/int112: saves of the public 1.11.2 opened in the 1.12.0 candidate)
 
 - 150 saves written by 2c52c71 (every step of seven walkthroughs, finished, entered and in the middle) opened in the candidate and run 10 plant-minutes: no error, no trip that the old version does not have. 16 more went through both real pages.
