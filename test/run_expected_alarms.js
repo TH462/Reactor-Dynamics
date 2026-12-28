@@ -87,4 +87,22 @@ broken('the readings (`while`) are not looked at', function (s) { var L = (this.
 broken('a trip or an injection the step does not list ends nothing (as it was)', function (s) { if (this.checklist.alarmSt) this.checklist.alarmSt.was = null; track.call(this, s); }, [7, 8, 9]);
 broken('injection alone is not looked at', function (s) { track.call(this, Object.assign({}, s, { control_state: Object.assign({}, s.control_state, { si_actuated: false }) })); }, [8]);
 broken('the end is forgotten in a save', function (s) { var M = this.checklist.alarmSt; if (M) M.off = false; track.call(this, s); }, [7]);
+/* A CRITICAL ALARM THAT COMES BACK (2026-12-27): within 5 plant-minutes of its last arrival it leaves the clock alone. The real service at 10x, the alarm list put in by hand; S = the clock fell to 1x. MEASURED on the plant
+ * (small break, the list's route, 100 to 111 min): 12 stops before, 2 after. */
+var SP = RD.SimulationService.prototype;
+function again() {
+  var al = function (id, pr) { return { id: id, state: 'active_unacknowledged', priority: pr || 'critical', tile_label: id }; }, L = [], hook = function (v) { v.attentionStops = true; v.running = true; v.layer.getAlarms = function () { return L; }; return v; };
+  var put = function (v, l, wait) { L = l; v.simTime += wait || 0; v.timeAcceleration = 10; v.tick(); return v.timeAcceleration === 1 ? 'S' : '-'; }, back = function (v, a, wait) { put(v, []); return put(v, [a], wait); }, load = function (st) { var q = Q.boot('hot_full_power'); q.loadState(JSON.parse(JSON.stringify(st))); return hook(q); };
+  var A = al('one'), B = al('two'), W = al('three', 'warning'), v = hook(Q.boot('hot_full_power')), o = {}; put(v, []); put(v, []); var before = JSON.parse(JSON.stringify(v.saveState()));
+  o.first = back(v, A, 5); o.again = back(v, A, 60); o.other = back(v, B, 5); o.rolling = back(v, A, 280); var st = JSON.parse(JSON.stringify(v.saveState())); o.late = back(v, A, 320); o.warning = back(v, W, 5) + back(v, W, 60);
+  put(v, []); v._watchAt = v.simTime + 10; o.warp = v._droppingAlarm([B, A], [{ id: 'two', state: 'active_unacknowledged' }]) ? 'S' : '-'; v._watchAt = v.simTime + 400; o.warp_late = v._droppingAlarm([A], []) ? 'S' : '-'; v._watchAt = null;
+  var q = load(st); put(q, [A]); o.loaded = back(q, A, 60); q = load(before); put(q, []); o.rewound = back(q, A, 5); delete st.metadata.crit_at; q = load(st); put(q, [A]); o.old_save = back(q, A, 60);
+  v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); hook(v); put(v, []); o.reset = back(v, A, 5); back(v, A, 5); put(v, []); v.handleCommand({ action: 'scram' }); o.scram = put(v, [A], 5);
+  return Object.keys(o).map(function (k) { return k + ' ' + o[k]; }).join(', '); }
+var WANT = 'first S, again -, other S, rolling -, late S, warning SS, warp -, warp_late S, loaded -, rewound S, old_save S, reset S, scram S', got = again();
+ck('a critical alarm back within 5 plant-minutes leaves the clock alone; a first one, another one, a warning and a scram stop it; reset, load and rewind keep the right memory', got === WANT, got);
+[['no memory', '_critAgain', function () { return false; }], ['the memory not cleared by a reset or a load', 'loadState', function (s) { var m = this._critAt, r = SP0.apply(this, arguments); this._critAt = Object.assign({}, m, { one: s.metadata.sim_time }); return r; }],
+ ['any priority is let through', '_critAgain', function (a) { return this.simTime - (this._w = this._w || {})[a.id] < 300 || (this._w[a.id] = this.simTime, false); }], ['the time inside a WARP broadcast not looked at', '_critAgain', function (a) { var w = this._watchAt; this._watchAt = null; var r = CA0.call(this, a); this._watchAt = w; return r; }]].forEach(function (q) {
+  var keep = SP[q[1]]; if (q[1] === 'loadState') SP0 = keep; else CA0 = keep; SP[q[1]] = q[2]; var g = again(); SP[q[1]] = keep; ck('   red when broken: ' + q[0], g !== WANT, g); });
+var SP0, CA0;
 console.log('\n  run_expected_alarms: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

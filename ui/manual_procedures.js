@@ -6215,12 +6215,13 @@
     markSvg: function (m) { return '<span class="ckl-mark' + (m ? ' ckl-mark-' + m : '') + '">' + (m ? '<svg viewBox="0 0 16 16" role="img" aria-label="' + S.MARK[m] + '"><circle cx="8" cy="8" r="6.75"/>' + (m === 'done' ? '<path d="M4.9 4.9l6.2 6.2M11.1 4.9l-6.2 6.2"/>' : '') + '</svg>' : '') + '</span>'; },
     /* a count at the right end of the action's line: `t` now, `max` the longest it can be (its room is kept). The first linked check that counts and is not met */
     /* ...and none once a time that has run out waits for the reading beside it: "120 of 120 s" stood there with the workstep not done (Startup 11, newcomer 2026-12-27); the lit rule says what to do */
-    /* ...nor while another reading the same action waits for is out of its range (`rows`: the layer's `row_now`). MEASURED, Lower Power 2, the rods never touched (2026-12-27): "15 of 120 s" to "100 of 120 s" counted the time since the last
-     * press of Load beside "with Coolant temp in range", the tile at 586 to 588 °F over a limit of 577 °F, and the count then went away with the workstep not done */
+    /* ...nor while another reading the same action waits for is out of its range (`rows`: the layer's `row_in`). MEASURED, Lower Power 2, the rods never touched (2026-12-27): "15 of 120 s" to "100 of 120 s" counted the time since the last
+     * press of Load beside "with Coolant temp in range", the tile at 586 to 588 °F over a limit of 577 °F, and the count then went away with the workstep not done.
+     * A check judged once and met holds nothing up, nor does one the plant moved past (`overtaken`): MEASURED, Raise Power 5, Output's needle under 99.5 MW took "N of 300 s" away again and again. A met `keep` or `cont` limit still counts, as in `out` */
     count: function (st, i, avs, fmt, rows) {
       var c = S.own(st, i).filter(function (r) { return S.counts(st.accs[r]); }); if (!c.length) return null;
       var r = c.filter(function (k) { return !((avs && avs[k]) || {}).met; })[0]; if (st.accs_ordered && r > S.nextRow(st, avs)) r = -1;   // its turn has not come
-      if (r >= 0 && rows && S.own(st, i).some(function (k) { return k !== r && rows[k] === false && !S.counts(st.accs[k]); })) r = -1;
+      if (r >= 0 && rows && S.own(st, i).some(function (k) { var a = (avs && avs[k]) || {}; return k !== r && rows[k] === false && !a.overtaken && (!a.met || st.accs[k].keep || st.accs[k].cont) && !S.counts(st.accs[k]); })) r = -1;
       var p = r >= 0 && avs && avs[r] && avs[r].prog, max = c.map(function (k) { var n = S.counts(st.accs[k]); return n === true ? '0.0e0' : n + ' of ' + n + ' s'; }).sort(function (a, b) { return b.length - a.length; })[0], t = '';
       if (p && p.k === 'mean') t = p.mean == null ? '' : fmt(st.accs[r], p.mean);
       else if (p && p.need > 0 && p.k !== 'moves' && p.counting !== false && !(p.k === 'still' && p.el >= p.need)) t = Math.max(0, Math.min(p.need, Math.floor(p.el))) + ' of ' + Math.round(p.need) + ' s';

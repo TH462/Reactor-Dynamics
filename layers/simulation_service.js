@@ -132,6 +132,10 @@
    * A WARNING arriving on a lit board still rides (#655's reason stands for those). A step that causes a critical on
    * purpose lists it in `alarms` with `keeps_speed` and is not interrupted (`_stepExpectsAlarm`). */
   var ANY_BOARD_PRIORITIES = { critical: true };
+  /* ...BUT NOT THE SAME ONE COMING BACK (2026-12-27). A critical alarm that arrives again within CRITICAL_AGAIN_S plant-seconds of its last arrival has had its stop and leaves the clock alone,
+   * fast-forward and WARP alike. MEASURED, small break at 10x, seed 42: Pressurizer Level Very Low and Subcooling Lost came back 12 times between 100 and 111 min, each time a stop. The alarm itself, its sound and its
+   * flashing do not change. A first arrival, another critical alarm, a warning and a scram stop the clock as before. An arrival the step expects (`_stepExpectsAlarm`) stopped nothing and is not remembered. */
+  var CRITICAL_AGAIN_S = 300;
   /* ANY_BOARD_ALARMS above is subsumed while hpi_active is critical (pwr_control.js); kept so a reclassification of that
    * tile cannot silently take safety injection's drop away. */
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
@@ -426,6 +430,7 @@
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
     this.playerClock = null;
     this.alarmTimes = {};
+    this._critAt = {};   // when each critical alarm last arrived (CRITICAL_AGAIN_S)
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
@@ -772,6 +777,7 @@
          * evaluation, so a transient is caught within WARP_DT of sim. The loop STOPS here —
          * the rest of this broadcast would have been stepped at a dt the plant has just
          * shown it cannot take. `stepped` already holds the count credited below. */
+        this._watchAt = this.simTime + stepped * dt;
         if (this._tier === 'warp') {
           var why = this._warpWatch(covered);
           if (why) { this._dropWarp(why); break; }
@@ -806,6 +812,7 @@
       var coveredLast = sinceEval;
       sinceEval = 0;
       if (this._tier === 'warp' && !this._warpDrop) {
+        this._watchAt = this.simTime + stepped * dt;
         var whyLast = this._warpWatch(coveredLast);
         if (whyLast) this._dropWarp(whyLast);
       }
@@ -814,6 +821,7 @@
     /* CREDIT WHAT WAS STEPPED, never the request (#625). `steps * PHYSICS_DT` unconditional
      * is how a clock runs ahead of its physics silently (pwr2_kinetics.js:38). */
     this.simTime += stepped * dt;
+    this._watchAt = null;   // plant time inside the loop, for the alarm memory only: at 3600x a broadcast is six plant-minutes
     this._lastSpanS = stepped * dt;
 
     // Stop the clock BEFORE broadcasting: subscribers run synchronously inside _broadcast,
@@ -1424,6 +1432,7 @@
     var transient = this._isActiveTransient(snap);
     this.broadcastMs = transient ? TRANSIENT_MS : NORMAL_MS;
     this._prevTrueState = snap.true_state;
+    this._noteCriticals(snap.alarms, this._prevAlarms);
     this._prevAlarms = snap.alarms;
     this._prevScrammed = this._snapScrammed(snap);
     this._prevFailureIds = this._failureIdSet(snap.active_failures);
@@ -1626,9 +1635,23 @@
       if (!ALARM_DROP_PRIORITIES[a.priority]) continue;
       if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;
       if (this._stepExpectsAlarm(a)) continue;      // the active walkthrough step declared it
+      if (this._critAgain(a)) continue;             // it stopped the clock a moment ago
       return a;
     }
     return null;
+  };
+  SimulationService.prototype._critAgain = function (a) {
+    var last = (this._critAt || {})[a.id], at = this._watchAt != null ? this._watchAt : this.simTime;
+    if (a.priority !== 'critical' || !(at - last <= CRITICAL_AGAIN_S)) return false;
+    if (this._watchAt != null) { this._critAt[a.id] = at; (this._critNoted || (this._critNoted = {}))[a.id] = true; }   // WARP rides on through this return: its true time, not the broadcast's
+    return true;
+  };
+  /* Written once a broadcast, after both readers (`_attentionStop`, and `_warpBlocked` inside the step loop) have judged the arrival. */
+  SimulationService.prototype._noteCriticals = function (now, prev) {
+    var noted = this._critNoted || {}, was = {}, self = this; this._critNoted = null;
+    if (!prev || !now) return;
+    prev.forEach(function (a) { was[a.id] = a.state; });
+    now.forEach(function (a) { if (a.priority === 'critical' && a.state === 'active_unacknowledged' && (!was[a.id] || was[a.id] === 'clear') && !noted[a.id] && !self._stepExpectsAlarm(a)) (self._critAt || (self._critAt = {}))[a.id] = self.simTime; });
   };
   // The arrival that drops the clock: any on a quiet board, the ANY_BOARD_ALARMS on a lit one.
   SimulationService.prototype._droppingAlarm = function (now, prev) {
@@ -2028,6 +2051,7 @@
         start_script: this._startScriptSave(),   // #934; absent in an old save
         player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
         alarm_times: Object.keys(this.alarmTimes || {}).length ? JSON.parse(JSON.stringify(this.alarmTimes)) : undefined,   // when each alarm that is on lit, written by the page; absent in an old save: its alarms show the moment of the load
+        crit_at: Object.keys(this._critAt || {}).length ? JSON.parse(JSON.stringify(this._critAt)) : undefined,   // when each critical alarm last arrived (CRITICAL_AGAIN_S); absent in an old save
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -2114,6 +2138,7 @@
     this.activeDesignVersion = m.design_version || null;
     this.simTime = m.sim_time;
     this.alarmTimes = m.alarm_times ? JSON.parse(JSON.stringify(m.alarm_times)) : {};   // a load and a rewind alike
+    this._critAt = m.crit_at ? JSON.parse(JSON.stringify(m.crit_at)) : {};   // the saved moment's own memory; an old save has none, so its first return stops the clock
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     // A save with no usable speed loads at real time (#914): undefined made the step count NaN

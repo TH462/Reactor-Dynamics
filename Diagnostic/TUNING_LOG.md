@@ -36,12 +36,18 @@ starts left alone and played, a scram and a turbine trip from full power, seeds 
 - Pressurizer Level Far Below Program 8 > 1 and 6 > 1 (small break, alone); Very Low 2 > 1 (both steam breaks); Low, Letdown Isolated 3 > 1; Below Program 2 > 1; Above Program 9 > 2 (Three Mile Island), 6 > 1 (scram, turbine trip), 44 > 2 (chain).
 - Low Subcooling Margin 6 > 3 and 9 > 3. Steam Generator Level Low 8 > 1, Critical Low 5 > 1, High 4 > 1. High Coolant Temperature 2 > 1.
 - NOISE OR PLANT: the same ride with the instruments' noise at 0. Small break played as the list says, 101-113 min: Very Low still comes in 9 to 10 times, Far Below Program 6, Subcooling 5 to 6. The level surges 2 to 11 points every 25-30 s;
-  those returns are right and stay (with bands, by start and seed: 1 to 10, 5 to 11, 5). Very Low is critical, so each stops the fast-forward.
+  those returns are right and stay (with bands, by start and seed: 1 to 10, 5 to 11, 5). Very Low is critical, so each stopped the fast-forward (next paragraph but one).
 - Left alone: PORV Open 55-62 times in the steam break outside with the valve shut (the valve does cycle); SG PRESS HI 2-4 in 90 min (swings 3-5 psi past a 3 psi band); OPDT approach 4 on one seed of 28 rides; High-High has the band by its instrument, never seen to waver.
 - TRAP: an alarm's arrival shortens the broadcast (`_isActiveTransient`), so fewer arrivals move the plant's last digits: 1.21874 against 1.21880 MPa after 130 min. Two rides are bit-identical only with the same alarms.
 
 **A count beside "with Coolant temp in range".** `S.count` showed the time since the last Load press (`stopped`, 120 s) whatever the water read. Now it is blank while another reading of the same action is out of range. The grading is unchanged:
 Load at rest for 2 minutes AND the water cool; when the water comes back in range early the count comes back with the time Load has rested. The other timed rows count their own reading (`hold_s`), which starts over when it leaves.
+ROUND 2 (critic): read bare, that rule made counts blink. Now a met check hides nothing unless it has to stay (`keep`, `cont`), nor does an `overtaken` one, and the layer's `row_in` holds a reading in range until it is past the row's
+`release` (or WHEN_BAND). Count hidden, plant-seconds (changes), seeds 42 / 7 / 11, before > after: Raise Power 5 6 (2) / 18 (6) / 18 (6) of 162-180 > 0; Raise Power 3 2 (4) of 8 > 0; Lower Power 5 159 (11) / 147 (9) / 156 (9) of 186-190 > 152 (1) / 99 (3) / 134 (1).
+Seed 7's three changes are two counts: Output's 30 s, which ran out, then Load's 120 s. Lower Power 2 and 3 stay blank for all 133-139 s, the water still too hot; 4 shows throughout.
+
+**A returning critical alarm leaves the clock alone** (`CRITICAL_AGAIN_S` 300, `_critAgain`; the coordinator's decision). Counted from its LAST arrival, so a chain of returns stops nothing. Small break as the list says, stops between 100 and 111 min: seed 42 at 10x 12 > 2,
+seed 7 at 60x 8 > 2 (Pressurizer Level Very Low and Subcooling Lost, once each). TRAP: `simTime` stands still inside the step loop, six plant-minutes at 3600x, so the WARP watch judges by `_watchAt`.
 
 **The quick tour** took the player's own pause (`user`), which nothing but Play lifts. Over a game whose clock ran it now takes `tour` and releases it.
 
