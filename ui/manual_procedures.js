@@ -6118,6 +6118,15 @@
       { t: 'Reactor tab: Shutdown rods are not all the way out. ' + press + ' They go out by themselves.', line: 'Reactor tab: Shutdown rods are not all the way out. ' + press, rows: rows, hl: SDW, fix: true, first: true, sd: 'in', when: at(2, true) },
       { t: 'Reactor tab: Shutdown rods are going back out. Wait until they reach 627.', rows: rows, hl: [], fix: true, first: true, sd: 'out', when: at(3, true) }];
   }
+  /* A TRIP BLOCK THE PLANT HAS TAKEN OFF (critic, 2026-12-28). Shutdown rods that went in take the power with them; under its limit the plant takes the block off by itself, and after they are back the next climb ends in that trip: Startup Part 3
+   * step 3 at 25 % (15 to 31 plant-minutes after the tap), Startup Part 2 steps 12 and 13 at the source range limit (25 to 36). So the line stands in the steps after the one that sets the block, as soon as the plant permits it again. Not where the
+   * power goes down on purpose. [first step, last step, the board's row, its reading, the reading that permits it, the limit] */
+  /* Letdown stays shut after the level has fallen under its limit, and the level then rises to its trip at 87 % (tap in step 1, ten plant-minutes: tripped after 28). The later steps of Startup Part 3 have this line already */
+  PWR2.filter(function (p) { return p.id === 'pwr_raise_power'; }).forEach(function (p) { var st = p.steps[1]; st.do = st.do.concat([RP_LETDOWN(st.accs.map(function (e, i) { return i; }))]); });
+  RD.CKL_BLOCK = { pwr_startup: [[10, 15, 'SR HIGH FLUX', 'sr_high_blocked', 'ir_amps', 1.0e-10], [17, 17, 'IR HIGH FLUX', 'ir_high_blocked', 'power_pct', 8], [17, 17, 'PR HIGH (LOW SETPT)', 'pr_low_setpoint_blocked', 'power_pct', 8]],
+    pwr_raise_power: [[2, 5, 'IR HIGH FLUX', 'ir_high_blocked', 'power_pct', 8], [2, 5, 'PR HIGH (LOW SETPT)', 'pr_low_setpoint_blocked', 'power_pct', 8]] };
+  PWR2.forEach(function (p) { (RD.CKL_BLOCK[p.id] || []).forEach(function (k) { p.steps.slice(k[0] - 1, k[1]).forEach(function (st) { st.do = st.do.concat([{ t: 'Reactor tab: ' + k[2] + ' does not read BLOCKED and can trip the reactor. Press TRIP BLOCKS, then BLOCK on that row once.',
+    line: 'Reactor tab: ' + k[2] + ' does not read BLOCKED. Press TRIP BLOCKS, then BLOCK on that row.', hl: ['Trip Blocks'], rows: st.accs.map(function (e, i) { return i; }), fix: true, first: true, block: true, when: [{ p: k[3], op: '<', v: 1 }, { p: k[4], op: '>', v: k[5] }, { p: 'scrammed', op: '<', v: 1 }] }]); }); }); });
   PWR2.forEach(function (p) { var k = RD.CKL_SD[p.id]; if (k) p.steps.slice(k[0] - 1, k[1]).forEach(function (st) { st.do = st.do.concat(SD_LINES(st.accs.map(function (e, i) { return i; }), k[2], k[3])); }); });
 
   /* THE SHORT FORM OF A STEP (OWNER, 2026-12-24). A step is short when it carries `do`:
@@ -6155,7 +6164,7 @@
    *   rules        the words over the rules ("While the power rises"); 'While you wait' when it is left out
    *                `look` { win, open, alone }: a press that changes nothing in the plant, it only opens (`open`) or closes a list or a window ('trip_blocks', 'plot_1m'). Its X comes from the press, never from the reading alone, and Continue does not wait
    *                for it (`looked`). A list that was opened keeps its X; one to be closed has it while the list is closed and was open before if the step asks for that. `alone`: its `rows` say only where it stands, no reading is needed for the X
-   *                `sd`: a `fix` about the shutdown rods (RD.CKL_SD), before every other line
+   *                `sd`: a `fix` about the shutdown rods (RD.CKL_SD), before every other line. `block`: a trip block the plant took off (RD.CKL_BLOCK)
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *                `proves`: the check-off rows this action's words say, where `rows` cannot tell (S.home): its circle gets the X when they hold. No check is drawn apart from its action
    *                `cond` { t, rows, quiet }: a condition of the wait (COND): `t` stands word for word in the action's text and is yellow while one of `rows` is out of range. `quiet`: on the phone's line only then
@@ -6264,7 +6273,10 @@
     },
     /* the shutdown rods' line that is due (`sd`, RD.CKL_SD), -1 for none. On their way back out an INSERT that is due speaks: the water gets hotter as they leave */
     sd: function (st, on) { var i = !on || !S.is(st) ? -1 : st.do.findIndex(function (d, k) { return !!d.sd && !!on[k]; }); return i; },
-    sdNow: function (st, on) { var i = S.sd(st, on); return i >= 0 && st.do[i].sd === 'out' && st.do.some(function (d, k) { return on[k] && S.isRule(d) && !d.pace && />/.test([].concat(d.when)[0].op); }) ? -1 : i; },
+    /* a trip block the plant took off (RD.CKL_BLOCK), -1 for none. It comes before "going back out": at MED the power went from 8 to 25 % in 50 plant-seconds while they came out (Startup Part 3 step 3, 2026-12-28) */
+    blk: function (st, on) { return !on || !S.is(st) ? -1 : st.do.findIndex(function (d, k) { return !!d.block && !!on[k]; }); },
+    blkAsked: function (st, ck) { return !!ck && !ck.awaiting_ack && S.blk(st, ck.when_on) >= 0; },
+    sdNow: function (st, on) { var i = S.sd(st, on), b = S.blk(st, on); if (b >= 0 && (i < 0 || st.do[i].sd === 'out')) return b; return i >= 0 && st.do[i].sd === 'out' && st.do.some(function (d, k) { return on[k] && S.isRule(d) && !d.pace && />/.test([].concat(d.when)[0].op); }) ? -1 : i; },
     waits: function (st, row, w) { return !!(w && row >= 0 && st.do[w.k] && st.do[w.k].rows.indexOf(row) >= 0); },
     waitText: function (need, el, more) { return more ? 'ΔREF is still moving the right way. Leave the rods alone for now.' : 'Wait ' + (need === 60 ? 'a plant-minute' : need / 60 + ' plant-minutes') + ': ' + el + ' of ' + need + ' plant-seconds.'; },
     /* the set of taps the player is on (`tap`, the layer's `do_tap`), '' when the order lit now has none, or gives its reason first and no tap has come yet */
@@ -6319,7 +6331,7 @@
      * mark from WITHDRAW and the clock went from 10× to 60×. Not one that is itself a long wait (`waits`, `hl: []`) or that waits for a lamp (`hl_when`): 40 plant-minutes at 10× would be 4 minutes of looking on */
     owed: function (st, row, ck) { return S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { var d = st.do[k]; return d.fix && !d.waits && !d.hl_when && !(d.hl && !d.hl.length); })[0]; },
     /* the words that ask for a held rod button now: a rule that is due, or a numbered action with `hold`; '' for none */
-    handNow: function (st, ck) { var sd = S.sd(st, ck && ck.when_on); if (sd >= 0) return st.do[sd].line || st.do[sd].t; var lt = S.late(st, ck); if (lt >= 0) return st.do[lt].line; var row = ck && S.nextRow(st, ck.accs); if (!ck || row < 0 || S.waits(st, row, ck.do_wait)) return ''; var i = S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { return st.do[k].hold; })[0]; if (i === undefined && st.stand) i = S.due(st, ck)[0]; if (i === undefined && st.stand) i = S.owed(st, row, ck); return i === undefined ? '' : st.do[i].line || st.do[i].t; },   /* a standing order that is due asks for the hand too, taps and Cooler flow alike */
+    handNow: function (st, ck) { var sd = S.sd(st, ck && ck.when_on), bk = S.blk(st, ck && ck.when_on); if (bk >= 0 && !ck.awaiting_ack && (sd < 0 || st.do[sd].sd === 'out')) sd = bk; if (sd >= 0) return st.do[sd].line || st.do[sd].t; var lt = S.late(st, ck); if (lt >= 0) return st.do[lt].line; var row = ck && S.nextRow(st, ck.accs); if (!ck || row < 0 || S.waits(st, row, ck.do_wait)) return ''; var i = S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { return st.do[k].hold; })[0]; if (i === undefined && st.stand) i = S.due(st, ck)[0]; if (i === undefined && st.stand) i = S.owed(st, row, ck); return i === undefined ? '' : st.do[i].line || st.do[i].t; },   /* a standing order that is due asks for the hand too, taps and Cooler flow alike */
     /* the step runs at SLOW_MOST or less: another speed than SLOW is lit, or the player's hand is waited for (`look`, InstructorLayer._lookNow) */
     most10: function (st, ck) { return S.capped(st, ck) || !!(ck && ck.look); },
     /* the words counted against the limit: goal, actions, rules; `all`: the `fix` actions and the rules' phone lines too */
@@ -6334,6 +6346,7 @@
     warp: function (st, row, ck) {
       var A = st.accs || [], sp = function (x) { return typeof x.speed_text === 'string' ? x.speed_text : +x.wait_speed > 0 ? x.wait_speed + '×.' : ''; }, t;
       if (!(row >= 0)) row = 0;
+      if (S.blkAsked(st, ck)) return '';   // a trip block is off: 1×
       while (row > 0 && A[row] && A[row].cont) row--;
       t = (A[row] && sp(A[row])) || sp(st);
       if (parseInt(t, 10) > S.SLOW_MOST && S.most10(st, ck)) t = S.SLOW_MOST + '×.';

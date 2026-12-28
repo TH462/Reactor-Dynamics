@@ -52,6 +52,7 @@ A step is short when it has `do`.
 | `do[].hl`, `hl_when` | the controls outlined while the action is marked, and their cue. On the action itself, never in a table by place | the outline |
 | `do[].until: { p, op, v }` | the reading that shows a one-time action is done | the mark moves on |
 | `do[].fix: true` | with `until`: puts a broken limit right. Say what is wrong, then the press: "RATE reads above 5. Type 5 in RATE and press Enter." | only while needed, never once Continue is lit |
+| `do[].block` | set by `RD.CKL_BLOCK`: a trip block the plant took off. On top, before every line but "going in"; the clock goes to 1× | on top, marked Now |
 | `do[].sd` | set by `RD.CKL_SD`, never by hand: the shutdown rods are going in, short, or going back out. The first line of the card, before every other; Continue waits for it. A new walkthrough that needs them out gets a row in that table | on top, marked Now |
 | `do[].when: { p, op, v }`, or a list of them (all must be true) | makes the entry a **rule**: "do this if" (below). With `fix`: drawn only while true | under the numbered list, no number, lit while true |
 | `do[].until.latch: true` | once reached while the action's own row is open, the action is done for the rest of the step (Startup 10: the rate falls back when the rods stop). For the rods: `down: 16`, so many steps lower, or `pred_1m: true`, the 1/M prediction when there is one | the mark moves on and stays |

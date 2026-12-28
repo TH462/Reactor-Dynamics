@@ -1,6 +1,6 @@
 /* run_ckl_put_right.js: the public build has no Instructor rules, so the card alone has to lead back from a wrong press (gauntlet of 1.12.0-rc7, 2026-12-28). Full stack, no browser.
  *   1 THE SHUTDOWN RODS (RD.CKL_SD). One tap on INSERT under SHUTDOWN in Startup Part 3 step 4 sent them in on their own; the card asked for WITHDRAW and boron, and the reactor tripped 33 plant-minutes later. The player here
- *     reads only the closed line and does it 1 or 10 plant-minutes after the tap: no trip, no other line before it, Continue dark, 10x or less until they are back out; and the walkthrough is finished.
+ *     reads only the closed line and does it 1 or 10 plant-minutes after the tap: no trip, no other line before it, Continue dark, the clock down to 10x once, until they are back out; and the walkthrough is finished.
  *   2 The word beside the Continuous action is "Out of range" whenever the reading is.
  *   3 Load typed 15 plant-minutes late in step 4: the card alone leads on. "The plant lowered Load" is said only when the plant did.
  * Every check has its defect put back. node test/run_ckl_put_right.js */

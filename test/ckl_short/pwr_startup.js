@@ -44,5 +44,5 @@ module.exports = function () { return {
     { name: 'step 10 with a phone line over its prediction', check: 'twoLines', step: 10, run: function (x) { DO(x, 'no 1/M').line = 'Hold WITHDRAW at SLOW.'; } },
     { name: 'step 11 without its predicted position', check: 'lost', step: 11, run: function (x) { delete DO(x, 'hold INSERT').t_1m; } },
     { name: 'step 13 insert taps', check: 'taps', step: 13, run: function (x) { x.s.more_if[0].say = x.s.more_if[0].say.replace('5 times', '15 times'); } },
-    { name: 'step 17 Load', check: 'numbers', step: 17, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !d.sd; }).slice(0, -1); } }]
+    { name: 'step 17 Load', check: 'numbers', step: 17, run: function (x) { x.s.do = x.s.do.filter(function (d) { return !d.sd && !d.block; }).slice(0, -1); } }]
 }; };

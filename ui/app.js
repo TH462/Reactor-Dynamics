@@ -3476,7 +3476,7 @@
   /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
   function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'press' || reason === 'order'; }
   function speedSnapText(snap) {
-    var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
+    var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time'; if (snap.to === 1) base = base.replace('Slowed to 10×', 'Slowed to 1×');   // a lost trip block
     return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
   }
   /* THE LINE UNDER THE SPEED BUTTONS (#686, OWNER RULING 2026-09-10, "All decisions as
@@ -5636,6 +5636,7 @@
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
     if (+a.st.moving_speed > 0 && rung.speed > +a.st.moving_speed && cklRodsMoving(s)) return +a.st.moving_speed;
+    if (RD.CklShort.blkAsked(a.st, a.ck)) return 1;   // a trip block is off
     if (rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // SLOW is not lit, or a rule waits for the player's hand
     if (!rung.warp) return rung.speed;
     var p = s.metadata && s.metadata.pacing;
@@ -6695,9 +6696,9 @@
       /* the one workstep in work: its circle, its highlight and aria-current go together (K.work). A condition in its words is yellow while it is out of range */
       var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
       var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
-      var li = '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq || d.sd ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && (sq || d.sd) ? '<b class="ckl-now">Now</b>' : '') +
+      var li = '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq || d.sd || d.block ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && (sq || d.sd || d.block) ? '<b class="ckl-now">Now</b>' : '') +
         (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
-      if (d.sd) { top.push(li); return ''; } return li;
+      if (d.sd || d.block) { top.push(li); return ''; } return li;
     }).join('');
     return (top.length ? '<ol class="ckl-do ckl-do-top">' + top.join('') + '</ol>' : '') + (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + stand + '<ol class="ckl-do' + (back ? ' ckl-do-back' : '') + '">' + fold + list + '</ol>' + rules;
   }
@@ -8352,7 +8353,7 @@
     if (ck && (ck.acc_met || ck.awaiting_ack)) return;
     /* the ruled 5× while the bank moves (startup 8, OWNER 2026-09-28) marks the 5× rung, not the
      * 10× one a player would otherwise be invited to press mid-pull */
-    if (rung0.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(st, ck)) rung0 = cklSnapRung(RD.CklShort.SLOW_MOST);
+    if (RD.CklShort.blkAsked(st, ck)) rung0 = cklSnapRung(1); else if (rung0.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(st, ck)) rung0 = cklSnapRung(RD.CklShort.SLOW_MOST);
     if (st && +st.moving_speed > 0 && rung0.speed > +st.moving_speed && cklRodsMoving(s)) rung0 = cklSnapRung(+st.moving_speed);
     if (warpNote && warpNote.reason === 'hold') return;   // the clock is held; the press would refuse
     if (warpAsk) return;   // the walkthrough is about to press it

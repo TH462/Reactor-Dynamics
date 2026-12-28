@@ -1541,6 +1541,14 @@
     var c = this.checklist, st = c && !c.complete && c.proc && c.proc.steps[c.idx], sn = snapshot || this._lastSnapshot, self = this;
     return !!(st && st.do && sn && !this._tripNotice() && st.do.some(function (d) { return d.sd && d.when.every(function (q) { return self._grade(sn, q).met; }); }));
   };
+  /* ...AND NO READING OF THE PLANT TICKS A CHECK WHILE THEY MOVE, NOR IN THE 2 PLANT-MINUTES AFTER. MEASURED (critic, 2026-12-28), Startup Part 2 step 12: rods on their way out push Startup rate to +0.31, which ticked "+0.15 or more"; the true rate was
+   * +0.02 to +0.03, the card said to leave the rods alone, and power had not come after 600 plant-minutes. On arrival +0.31, two minutes later +0.05. What the player sets (Load, boron, AUTO, a block) ticks as ever */
+  var SD_SETTLE_S = 120, SD_READS = /^(startup_rate_dpm|power_pct|ir_amps|sr_counts_cps|tavg_.*|sg_level_pct|pzr_level_.*|pressure_mpa|steam_pressure_mpa|mwe_output|subcooling_c)$/;
+  InstructorLayer.prototype._sdHold = function (snapshot) {
+    var c = this.checklist, t = snapshot && snapshot.metadata ? snapshot.metadata.sim_time : 0;
+    if (this._sdOn(snapshot)) c.sdT = t;
+    return typeof c.sdT === 'number' && t >= c.sdT && t - c.sdT < SD_SETTLE_S;
+  };
   InstructorLayer.prototype._accsShown = function () {
     var a = this.checklist.accsState; if (!a || !a.length || !this._sdOn() || a.some(function (x) { return !x.met; })) return a;
     return a.map(function (x, i) { return i === a.length - 1 ? Object.assign({}, x, { met: false }) : x; });
@@ -2716,6 +2724,10 @@
    * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
   InstructorLayer.prototype._lookNow = function (on) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
+    /* a trip block is off and power comes up: 1×, once each time it is lost */
+    var blk = !!(st && K && K.blkAsked(st, { when_on: on, awaiting_ack: !!c.awaitingAck })), B = this._blkSt;
+    if (blk && !(B && B.c === c && B.idx === c.idx) && sn && sn.metadata && sn.metadata.time_acceleration > 1) this._watchDrop = { id: 'block', slow: true, look: true, press: true, to: 1, detail: st.do[K.blk(st, on)].line };
+    this._blkSt = blk ? { c: c, idx: c.idx } : null; if (blk) return;
     if (!st || !sn || !K || !K.is(st) || !(K.slowAsked(st) || st.stand || K.sd(st, on) >= 0) || (c.awaitingAck && !(st.stand && st.stand.lead))) { this._lookSt = null; return; }
     var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
     if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
@@ -3327,7 +3339,7 @@
   };
   InstructorLayer.prototype._gradeAccs = function (holder, st, snapshot) {
     var state = this._ensureAccsState(holder, st);
-    var all = true;
+    var all = true, sdHold = holder === this.checklist && this._sdHold(snapshot);
     var ordered = !!st.accs_ordered, blocked = false;
     for (var i = 0; i < st.accs.length; i++) {
       var en = st.accs[i], ax = state[i];
@@ -3386,6 +3398,7 @@
           if (!ax.holdBag) ax.holdBag = {};
           InstructorLayer.applyHold(g, ax.holdBag, snapshot, en);
         }
+        if (sdHold && !wasMet && SD_READS.test(en.p)) g.met = false;
         ax.obs = g.value; ax.graded_by = g.graded_by;
         ax.prog = InstructorLayer.holdProgress(ax, en, g, snapshot);   /* #818: the card's "holding… N of M s" */
         /* WITH A PREDICTION, A `reach_1m` ROW IS NOT A STILLNESS WAIT (layman chain pass 2, S-3, 2026-10-15): it ticks on
@@ -4887,6 +4900,7 @@
         accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
         do_num: this._numSt && this._numSt.c === this.checklist && this._doNum() ? { v: this._numSt.v.slice(), at: this._numSt.at.slice() } : null,   // the number a short step's card worked out; absent in an older save: worked out again, or the number in the box when its check is ticked
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
+        sd_t: typeof this.checklist.sdT === 'number' ? this.checklist.sdT : null,   // when the shutdown rods were last not all the way out; absent in an older save: no wait
         load_said: typeof this.checklist.loadSaid === 'number' ? this.checklist.loadSaid : null,   // the Load the player typed last; absent in an older save: not known
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
         alarm_st: this.checklist.alarmSt ? JSON.parse(JSON.stringify(this.checklist.alarmSt)) : null,   // which alarms that are on were expected when they came; absent in an older save: none that an earlier step left on
@@ -4975,6 +4989,7 @@
           // which is exactly what it used to behave as.
           fired: (cs.fired || []).slice(), injected: (cs.injected || []).slice(),
           didOn: cs.did_on ? JSON.parse(JSON.stringify(cs.did_on)) : null,
+          sdT: typeof cs.sd_t === 'number' ? cs.sd_t : null,
           loadSaid: typeof cs.load_said === 'number' ? cs.load_said : null,
           waitOn: cs.wait_on ? JSON.parse(JSON.stringify(cs.wait_on)) : null,
           alarmSt: cs.alarm_st ? JSON.parse(JSON.stringify(cs.alarm_st)) : { t0: -1e9, on: {} },
