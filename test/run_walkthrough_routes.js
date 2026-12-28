@@ -1154,8 +1154,8 @@ var MUTATIONS = [
   { id: 'raise_3_pressure_unnamed', leg: 'pwr_raise_power', route: 'reader', expect: 'named_alarms',
     why: 'raise-power 3 listing another alarm in place of Pressurizer Pressure Low: it lights unlisted on the player who reads',
     mutate: function (P) { offList(P, 3, 'pzr_pressure_low', 'cooldown_rate_high'); } },
-  { id: 'grid_no_message', leg: 'pwr_grid_day', route: 'no_rods_2', expect: 'sees', mutate: function (P) { delete P.steps[1].watch; } },
-  { id: 'grid_release_at_the_limit', leg: 'pwr_grid_day', route: 'typical', expect: 'holds', mutate: function (P) { P.steps.forEach(function (st) { (st.do || []).forEach(function (d) { if (!d.hold) return; [].concat(d.when).forEach(function (w) { if (w.off != null) w.off = w.v * 0.98; });
+  { id: 'grid_no_message', leg: 'pwr_grid_day', route: 'no_rods_2', expect: 'sees', why: 'step 2 without its message: a player who leaves the rods alone hears nothing before the trip', mutate: function (P) { delete P.steps[1].watch; } },
+  { id: 'grid_release_at_the_limit', leg: 'pwr_grid_day', route: 'typical', expect: 'holds', why: 'the rods let go at the limit, not at ±3.0: more than 6 holds in a step', mutate: function (P) { P.steps.forEach(function (st) { (st.do || []).forEach(function (d) { if (!d.hold) return; [].concat(d.when).forEach(function (w) { if (w.off != null) w.off = w.v * 0.98; });
     ['t', 'line'].forEach(function (k) { d[k] = d[k].replace('below +3.0', 'below +5.0').replace('above −3.0', 'above −5.0'); }); }); }); } },
   { id: 'raise_3_limit_listed', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'expected_real',
     why: 'raise-power 3 listing Heatup Rate High: a player who withdraws 60 steps too many heats the water past 100 °F an hour, and the board calls it Expected (forget_boron until 2026-12-26: 56 °F an hour there since the rods stop at 619)',
