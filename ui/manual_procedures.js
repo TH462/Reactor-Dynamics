@@ -4095,7 +4095,7 @@
           do: [{ t: 'Press AUTO under Main feed.', rows: [0] },
                { t: 'Wait for Steam gen. level to read 63 % or higher.', hl: [], rows: [1] },
                { t: 'Wait for Feed flow to stay near 600 gpm for a plant-minute.', hl: [], rows: [2] },
-               { t: 'Wait for Steam gen. level to read near 65 %. It may reach 69 % first.', hl: [], rows: [3] },
+               { t: 'Wait for Steam gen. level to read near 65 %. It may reach 68 % first.', hl: [], rows: [3] },
                { t: 'AUTO is not lit under Main feed. Press AUTO.', hl: FA, rows: [1, 2, 3], fix: true, when: { p: 'feed_coupled', op: '<', v: 0.5 } }],
           control: 'Feed Pumps', target: 'AUTO lit under Main feed, Steam gen. level 63 % or higher',
           trend: ['sg_level:both', 'fw_flow', 'steam_flow'], window: 900,
@@ -4111,16 +4111,15 @@
                    tick: 'Steam gen. level 63 % or higher',
                    label: 'Steam gen. level 63 % or higher' },
                  /* feed stands at 500 until AUTO is pressed, so nothing before the press can count toward this hold */
-                 /* bands: AUTO pressed 150 s late undershoots to 580 gpm and overshoots to 68.8 % (10 seeds) */
+                 /* MEASURED 2026-12-28 (#810, AUTO walks the level up): pressed at 60 % it is at 63 % in 63 to 71 s, pressed 130 s late in 253 s; the top is 66.8 to 68.2 % (seeds 42, 11) */
                  /* feed follows the load, 10 gpm a MW: LOAD moved off 60 here, the row can never tick (critic round 2, 9 of 9 rides). MEASURED: 58 and 62 tick, 57 does not.
                   * `latch`: LOAD lowered while Continue is lit must not put it out; the level row below stays a hold */
                  { cont: true, p: 'fw_flow_normalized', op: '~', v: 0.6, tol: 0.03, hold_s: 60, latch: true,
                    overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], live: true, label: 'Load is not at 60 MW, so the feed settles at another flow' },
                    tick: 'Feed flow near 600 gpm for a plant-minute',
                    label: 'Feed flow holding near 600 gpm' },
-                 /* the same relief here: with the 60 s hold stood down, Continue lights while the level is still on its way to 69 to 71 % (MEASURED) */
+                 /* no relief for a load off 60 here since #810: AUTO no longer overshoots the band (MEASURED 67.5 to 68.1 % after a cut to 50, 40, 30 or 20 MW; it was 71) */
                  { cont: true, p: 'sg_level_pct', op: '~', v: 65, tol: 4.5,
-                   overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], live: true, label: 'Load is not at 60 MW, so the level is still settling' },
                    tick: 'Steam gen. level near 65 %',
                    label: 'Steam gen. level near 65 %' }],
           hl: ['SG Feed AUTO'], hl_watch: ['Feed Pumps', 'SG Level', 'Feed Flow', 'Steam Flow'] },
