@@ -1135,10 +1135,10 @@ function runSuite(RD, rec, quiet) {
     var top0 = c.wall.T[c.wall.nb - 1]; CORE.step(cs, DT, { sources: [] }); cr = PZ.stepPressurizer(c, cs, DT, drv);
     /* and a save from before the slices: one chain of two lumps */
     var o = PZ.createPressurizer({ P: 7 }); o.wall = { n: 2, C: 5 * o.wall.n * o.wall.C / 10, T: [250, 270], M_kg: o.wall.M_kg };
-    var h0 = o.wall.C * 520; PZ.migrateState(o, 7);
+    var n0 = PZ.createPressurizer({ P: 7 }).wall.T; PZ.migrateState(o, 7);
     return { low: w.T[2] - Ts, top: w.T[w.nb - 1] - Ts, err: stored() - m0 + Q, boil: boil, lvl: r.level_pct, P: s.P,
              dTop: c.wall.T[c.wall.nb - 1] - top0, lost: ms - c.m_stm, kW: cr.wall_kW,
-             mig: o.wall.C * o.wall.T.reduce(function (a, b) { return a + b; }, 0) - h0, nb: o.wall.nb };
+             mig: o.wall.nb === PZ.WALL.bands ? Math.max.apply(0, o.wall.T.map(function (x, i) { return Math.abs(x - n0[i]); })) : 1e9, cold: W.T_sat(7) - o.wall.T[0], nb: o.wall.nb };
   })();
   ckT('ten minutes after a relief the steel under water is near saturation, and the steel in steam is still hot',
       Math.abs(slab.low) < 8 && slab.top > 12 && slab.boil > 0.01,
@@ -1147,8 +1147,9 @@ function runSuite(RD, rec, quiet) {
   ckT('...and every kilojoule the steel lost is in the water, the steam or the air outside', Math.abs(slab.err) < 0.01, slab.err.toFixed(4) + ' kJ');
   ckT('steam condenses on steel colder than itself, and the steel warms', slab.dTop > 0 && slab.lost > 0 && slab.kW < -100,
       (-slab.kW).toFixed(0) + ' kW, ' + slab.lost.toFixed(3) + ' kg in a step');
-  ckT('a save with one wall temperature comes back in slices holding the same heat', slab.nb === PZ.WALL.bands && Math.abs(slab.mig) < 1e-6,
-      slab.nb + ' slices, ' + slab.mig.toFixed(6) + ' kJ');
+  /* until 2026-12-28 it came back with the same heat: cold steel in the steam, and pressure fell under the accumulators' */
+  ckT('a save with one wall temperature comes back in slices as warm as a vessel standing at that pressure', slab.nb === PZ.WALL.bands && slab.mig < 1e-6 && slab.cold < 2,
+      slab.nb + ' slices, ' + slab.mig.toFixed(6) + ' degC off, inside ' + slab.cold.toFixed(2) + ' degC under saturation');
 
   /* A POOL THAT IS ALL DRY STEAM (the last steam merged into no pool) leaves at its own enthalpy. Built directly: the
    * steam line break ride that found it no longer passes through it, its hot steel keeps a steam space. */
@@ -1531,7 +1532,8 @@ var MUTATIONS = [
   ['the bypass spray runs without the pumps (#767)', 'pz.waterSolid || sys.pumpTripped === true ? 0 : SPRAY.max_kgs', 'pz.waterSolid ? 0 : SPRAY.max_kgs'],
   ['steam does not condense on cold steel, but the steel warms all the same', 'if (dmC > 0) { pz.m_stm -= dmC; addPool(pz, dmC, hf); }', ''],
   ['the steel gives heat to the water and keeps it', 'w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C;', 'w.T[i] -= (r + up) * dt / w.C;'],
-  ['an old save keeps its one-temperature wall', 'else if (w.nb !== WALL.bands) pz.wall', 'else if (false) pz.wall'],
+  ['an old save keeps its one-temperature wall', 'if (!w || w.nb !== WALL.bands) {', 'if (!w) {'],
+  ['an old save spreads its one temperature over the slices', 'if (!w || w.nb !== WALL.bands) {', 'if (w && w.nb !== WALL.bands) pz.wall = w = buildShell(w.T[0], w.T[w.n - 1]);\n    if (!w) {'],
   ['superheated steam comes up the surge line at saturation',
    'addSteam(pz, xin * dm, Math.max(h_in, hg));', 'addSteam(pz, xin * dm, hg);'],
   ['a pool of dry steam loses its superheat when it flashes',
