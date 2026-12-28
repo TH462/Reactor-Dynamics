@@ -191,10 +191,10 @@
       say: W('Coolant temp is almost 590 °F.'), why: W('The plant trips on high temperature before it trips on high power.'),
       next: [inserts(8, ['TAVG', 'Coolant temp'], 577)],
       doubt: disagree([[{ r: 'ROD_POSITION', op: 'moved', v: -24, did: 1 }, { r: 'TAVG', op: 'stuck', v: 1.5 }]], 'Coolant temp', 'the middle of Hot leg and Cold leg, the two pipe temperatures on the diagram,', 'Stop tapping INSERT.') },
-    /* the player who stops with the boron falling and the load still at 10 MW (2026-12-24). MEASURED: at BORON 900 (step 2) ΔREF levels off at +18 °F and nothing trips in 60 plant-minutes; at 860 (step 3) the
+    /* the player who stops with the boron falling and the load still at 10 MW (2026-12-24). MEASURED: at BORON 900 (step 2) Coolant temp levels off at 565.4 °F, ΔREF +15 (567.4 with the 5 % atmospheric dump valve: the limit was 564 then, 562 since 2026-12-27), and nothing trips in 60 plant-minutes; at 860 (step 3) the
      * reactor trips on low steam generator level at +38 °F after 30. The clock stops, so the player who is away finds the plant as it was. Target at 10 MW: 550 °F */
     { id: 'raise.load_late', leg: 'pwr_raise_power', steps: [2, 3], hold_s: 10, priority: 65, pause: true, quiet_s: 600, notes: [],
-      when: [{ r: 'TAVG', op: '>', v: 564 }, { r: 'LOAD_TYPED', op: '<', v: 10.5 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }],
+      when: [{ r: 'TAVG', op: '>', v: 562 }, { r: 'LOAD_TYPED', op: '<', v: 10.5 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }],
       say: W('The water is getting too warm.'), why: W('There is less boron, so the water warms up. The turbine must take more steam to cool it.'),
       next: [{ say: 'Type 90 in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }], press: [{ action: 'set_load_target', mwe: 90 }], hl: ['Load Setpoint'] }] },   // the number step 3 asks for (100 until 2026-12-26: the card then asked for 90 right after)
     /* the same at 90 MW (owner, 2026-12-27: "nothing tells the user of the urgency of this"). load_late listens in steps 2 and 3 and below 10.5 MW only. MEASURED, 860 typed 20 plant-minutes late in step 3, rods out to +2.0: ΔREF

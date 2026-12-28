@@ -1537,8 +1537,10 @@ var MUTATIONS = [
     mutate: function (P) { noList(P, 6); } },
   /* shutdown 3 has no alarm line: no route lights Cooldown Rate High, MEASURED 2026-12-24 on typical, dump_auto_late and chain down, 8 seeds each. The note behind More still names it. */
   { id: 'shutdown_old_order', leg: 'pwr_shutdown', route: 'typical', expect: 'no_lift',
-    why: 'pwr_shutdown as it was before #880 (Load 0, then the scram a minute\'s read later): an SG safety valve lifts',
-    mutate: function (P) { P.steps.unshift({ text: 'Load to 0', control: 'Turbine Load', target: 'Load reads 0', cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false, accs: [{ p: 'load_target_mwe', op: '<', v: 0.5, label: 'Load reads 0' }] }); } },
+    /* #876 (2026-12-27): at 9 % of rated steam the atmospheric dump valve carries a 9.6 % reactor by itself, so the old order alone lifts nothing any
+     * more, on 8 seeds. The injection therefore shuts that valve first; what it proves is that `no_lift` still sees a safety valve lift. */
+    why: 'pwr_shutdown as it was before #880 (Load 0, then the scram a minute\'s read later), with the atmospheric dump valve shut: an SG safety valve lifts',
+    mutate: function (P) { P.steps.unshift({ text: 'Load to 0', control: 'Turbine Load', target: 'Load reads 0', cmd: { action: 'set_load_target', mwe: 0 }, hold: 30, wait_hint: false, accs: [{ cmd: { action: 'set_adv', mode: 'closed' }, label: 'CLOSE under ATMOS DUMP pressed' }, { p: 'load_target_mwe', op: '<', v: 0.5, label: 'Load reads 0' }] }); } },
   /* raise_old_settle_band RETIRED 2026-12-14-develop-l (premise gone, MEASURED): on the ΔREF card its route completes without the line (see TUNING_LOG develop-l) */
   /* RETIRED 2026-09-28: `cooldown_until_flat` (cooldown 4 as a stair read "until flat"). The card has no
    * stair to read any more -- one typed target (the automatic ramp) -- so there is no old wording to

@@ -10,7 +10,28 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 **How to use it (read before editing).**
 - Newest session entries on top of the **Session log**.
-- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-08-05-develop-a`.
+- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-12-28-develop-o (lane/rel1122, from lane/dumpsize: the flow meter beside the cooldown system)
+
+- **Cooldown running, pump off: the meter reads 0.0 to 0.3 % (cold shutdown), it read 3.37 %.** The engine holds the ring at 63.1 kg/s (1,000 gpm) there and the meter read the hold. The taps stand between steam generator and pump (WTSM 3.2, ML11223A213), which that water passes by. "No flow there" is an inference from ML17262A378 1.3.2.3, not a quote.
+- The flow past the taps is a second momentum state, `sys.mdot_tap`: the loop's own equation without the hold. Nothing but the meter reads it. Bit-identical to `mdot_loop` in a plant whose cooldown system has not run.
+- TRAP: without the hold alone it settled at 0.5 to 0.7 %. `pwr2_rhr` spreads its cooling over all nodes by volume, so the generator looks colder than the core and drives a flow. `h_tap_credit` carries that share along with the water and gives it back. It is applied only while the hold binds: with it always on, a boiling loop that carried 14 % read 5 %.
+- MEASURED, full stack, seed 42 (before / after). Pump started with cooldown running, 3 s: 17.7 / 15.5 %, from 10 s equal. Pump stopped, 80 s: equal, 9.1 %; 160 s 3.4 / 1.2; 600 s 3.4 / 0.0. Natural circulation, 0.52 % decay heat: 2.5 alone, both; with cooldown running and its cooler at 0, 3.5 / 2.15.
+- KNOWN ERROR, the smaller one: natural circulation beside the cooldown system reads up to 0.5 point low (the hold mixes the loop and flattens the buoyancy). After the cooldown system stops the meter takes 5 to 15 min to rise to the 1.1 % the loop carries.
+- The board's gauge opened on 4 % for some seconds in cold shutdown: `PWRInstruments.reset` seeded it from the ring's flow. It now takes the taps', as `step` does.
+
+## Session log — 2026-12-28-develop-n (lane/rel1122, from lane/dumpsize: the atmospheric dump valve at 9 %, #876)
+
+- **The valve passes 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** `RELIEF.adv_capacity_frac`, a fraction of rated steam as the safeties and the dump are; `adv_kgs` left the constants. Nothing about it is saved, so old saves need no migration.
+- MEASURED again on this tree, full stack, seed 42, 9 % against 5 %. By hand, pump running, condenser lost: 350 °F (176.7 °C) in 2 h 51 min against a stall at 378 °F (192 °C). In AUTO, condenser lost at full power: safeties shut at 26 s against 29 s, valve 8 to 16 % open and 1056.6 to 1058.8 psi (7.29 to 7.30 MPa) at two hours. Tube rupture, 40 %: 500 °F (260 °C) in 4.7 min against 8.7.
+- Worse with the bigger valve: with the main steam valve shut at half power it carries more steam away, so the hotwell is empty at 13 min instead of 15 and the reactor trips at 16 min instead of 18. After a trip from full power without the condenser, low Tavg isolates main feed at 3½ to 4½ min instead of 9.
+- The size check is a heat balance at 350 °F, 3.5 h after a trip: 5.10 MW out against 3.32 decay + 1.51 pump. 8 % gives 4.53 and is red, 4.98 % gives 2.82. It agrees with the rides (8 % arrives at 4 h 9 min).
+- `12_SIM_PHYSICS` heat-up table, "never selected" row: the 4.5 % is the old 8.1 % scaled by a ride at Hot Standby (mean opening 3.4 against 6.2 %, steam lost 8,346 against 8,338 lb); the heat-up itself was not ridden again.
+- Red checks, one at a time. THE CHANGE WORKING: `run_pwr2_loadfollow`, a 100 to 60 MWe cut without the condenser dump, by hand or by lost vacuum, no longer lifts the safeties: the atmospheric dump valve carries it. Both checks now ask for exactly that and are red at 4.98 %.
+  FIXTURES GONE STALE: two injections (`shutdown_old_order`, `run_checklist_pwr2`) lifted a safety by Load 0 before the scram at 9.6 % power; the bigger valve carries that, so they now shut it first. Two lesson runners waited for a stopped aux feed pump with the main steam valve shut; low Tavg starts it sooner now, so they read the text sooner. NEW DEFECT: none.
+- The Instructor's rules, `run_instructor_rules_k` and `_l`, red on the new valve and green on the old one. DEFECT FOUND: with Load forgotten at 10 MW and boron at 900, the bigger valve holds the water at 565.4 °F (296.3 °C) instead of 567.4 (297.4), so the noisy gauge crossed the 564 °F limit without staying above it and `raise.load_late` said nothing. The limit is 562 °F (294.4 °C). FIXTURE GONE STALE: `blocks_unsaid` used a LATCH at once; power now dips less and the two blocks stay, so it uses the LATCH after 5 minutes.
+- TRAP: "10 % open cools to 515 °F in 60 min" in the manual had gone stale before this change (97 min on the old valve). A figure quoted at a valve opening dates with the decay heat and with the valve.
+
+## Session log — 2026-08-05-develop-a`.
   The lane is the worktree you are in (`develop` / `workbench` / `backshop`); the letter is the next
   one not already used for that date **in your own lane**, and the first entry takes `-a` rather than
   going bare. The old per-day sequence needed three trees to agree on who got `b`, and they cannot see

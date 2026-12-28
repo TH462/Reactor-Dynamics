@@ -2405,7 +2405,8 @@
      * NOT while SI runs — shutdown cooling and low-head injection are the SAME pumps (the
      * #458 ruling), so with SI actuated they are injecting, not circulating the loop — and
      * NOT unpowered (#510 H-5: rh.running carries the vital-bus gate). */
-    if (eng.rh.running && !eng.pt.si && sys.mdot_loop < RD.rhr.RHR.circulation_kgs) {
+    var loopHeld = eng.rh.running && !eng.pt.si && sys.mdot_loop < RD.rhr.RHR.circulation_kgs;
+    if (loopHeld) {
       sys.mdot_loop = RD.rhr.RHR.circulation_kgs;
     }
 
@@ -2500,7 +2501,9 @@
     h2Room(eng);
     var pr = S.stepPlant(sys, dt, { heats: heats, sgDuty: sr.duty_kW, sources: srcs,
                                     sgTarget_c: sr.T_sec, sgG_kW_per_K: sr.UA_kW_per_K,
-                                    exchanges: exch });
+                                    exchanges: exch,
+                                    /* only while the hold above makes the flow: a loop that carries more circulates by itself */
+                                    cooldownHeats: loopHeld && rhrR.duty_kW > 0 ? rhrR.heats : undefined });
     /* #625 — the loop's Courant report (courantLimit_s / subSteps / held) had no reader above
      * Layer 3; the shell publishes it through getStepReport() so the service's WARP tier can
      * refuse a step the ring would have to lean on its sub-step ceiling to survive. */
@@ -3028,9 +3031,15 @@
      * TRUE STATE, not an instrument value: the dP physically exists in the plant, and this is
      * the flow it corresponds to. The instrument layer then does what it always does on top —
      * lag, noise, failure (pwr_instruments' `rcs_flow`, which reads this field when a plant
-     * publishes one and falls back to raw mass flow for the retired engine, which does not). */
+     * publishes one and falls back to raw mass flow for the retired engine, which does not).
+     *
+     * THE FLOW IS THE ONE THAT PASSES THE TAPS, `mdot_tap`, not the ring's `mdot_loop` (2026-12-27):
+     * the cooldown system's water goes round them. See pwr2_sources stepTapFlow. */
     ts.rcs_flow_dp_pct = (ts.pump_flow_pct == null) ? null
-      : ts.pump_flow_pct / Math.sqrt(S.densityRatio(sys));
+      : 100 * sys.mdot_tap / 1630 / Math.sqrt(S.densityRatio(sys));
+    /* The same flow as a MASS flow, on pump_flow_pct's scale: the truth beside the meter (strip chart, true-state panel)
+     * and the drawing of the coolant pipes on the generator side. */
+    ts.rcs_tap_flow_pct = (ts.pump_flow_pct == null) ? null : 100 * sys.mdot_tap / 1630;
 
     /* facade extras a page needs and the contract does not carry */
     ts.sim_time_s = eng.simTime;

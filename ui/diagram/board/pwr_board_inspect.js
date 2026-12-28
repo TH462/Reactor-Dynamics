@@ -261,7 +261,9 @@
       'Reactor Coolant Pump (RCP) run lamps: those show the breaker, this shows flow. Stop the pumps ' +
       'and flow does not fall to zero — it settles at a few percent on natural circulation, driven by ' +
       'the density difference between the hot and cold legs, which is enough to carry decay heat but ' +
-      'nothing like enough for power operation.', RX, '2.3'),
+      'nothing like enough for power operation. With the cooldown system cooling the plant and the pump ' +
+      'off, it reads about 0: that water goes from the hot leg to the cold leg and does not pass this ' +
+      'meter.', RX, '2.3'),
     imsgt6qmdgx: e('Spray — flow',
       'Spray water actually reaching the pressurizer, as a percentage of maximum spray flow.',
       'Different from the spray demand in the box above it. While the Reactor Coolant Pump (RCP) runs, the ' +

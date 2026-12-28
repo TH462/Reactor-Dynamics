@@ -1853,6 +1853,7 @@ function runSuite(SH, rec, quiet, only) {
        '(an accepted-then-ignored preset is a menu that lies)', thrIC === true, '');
     (function () {
       var e5 = new SH.PWR2Engine({ initial_state: 'cold_shutdown' });
+      ck('...and its flow gauge opens on the flow at the taps, 0, not on the ring\'s 4 % (2026-12-27)', e5.instruments.reading.rcs_flow < 0.5, e5.instruments.reading.rcs_flow);
       var t5 = e5.step(DT);            /* the class step returns the true state directly */
       ck('cold_shutdown boots THROUGH THE CLASS at Mode 5 (#524) — the picker\'s fifth row ' +
          'is a state the plant actually loads',
@@ -3209,6 +3210,16 @@ function runSuite(SH, rec, quiet, only) {
   ck('a pre-#907 save migrates the runback cycle: _rbT 10 resumes it, _rbT 0 lands idle (#907)',
      rbMig[0] === true && rbMig[1] === false, '_rbT 10 -> ' + rbMig[0] + ', _rbT 0 -> ' + rbMig[1]);
 
+  /* 2026-12-27: a save from before the flow past the taps was its own state. Cooldown running, pump off: the ring's 4 % is
+   * the cooldown system's water, so 0. At power: the loop's own flow. The gauge is a number on the first step. */
+  var tapMig = ['cold_shutdown', 'hot_full_power'].map(function (ic) {
+    var e1 = new SH.PWR2Engine({ initial_state: ic }); for (var i = 0; i < 100; i++) e1.step(0.02);
+    var sv = JSON.parse(JSON.stringify(e1.saveState())); delete sv.state.sys.mdot_tap; delete sv.state.sys.h_tap_credit;
+    var e2 = new SH.PWR2Engine({}); e2.loadState(sv); return e2.step(0.02).rcs_flow_dp_pct;
+  });
+  ck('a save without the flow at the taps loads: 0 beside the cooldown system, the loop flow at power (2026-12-27)',
+     tapMig[0] < 0.1 && tapMig[1] > 98 && tapMig[1] < 102, tapMig.join(' / '));
+
   /* #544: a PRE-AIR-LEDGER save carries the containment ledger water-only under its old name.
    * Hand-build that shape (the rename makes it detectable), load, and require the SAME
    * containment temperature on the next step — the migration reconstructs the total at the
@@ -3870,6 +3881,7 @@ var MUTATIONS = [
    '_spray_t: e._spray_t, _fan_t: e._fan_t, ctmtFanDemand', 'ctmtFanDemand', { grp: 'S' }],
   ['the fan realign falls out of the save (#910)',
    ', ctmtFanDemand: e.ctmtFanDemand,', ',', { grp: 'S' }],
+  ['an older save loads without a flow at the taps (the gauge is not a number)', '    if (e.sys.mdot_tap === undefined) {', '    if (false) {', { grp: 'S' }],
   ['a pre-#907 save drops a mid-window runback cycle (no _rbOn migration, #907)',
    '    if (st.scalars._rbOn === undefined) e._rbOn = st.scalars._rbT > 0;\n', '', { grp: 'S' }],
   /* #787 — the AFW (Auxiliary FeedWater) block seat, same shape and same two-anchor split as the
