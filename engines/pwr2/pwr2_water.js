@@ -174,18 +174,33 @@
   var C_TSAT = [1.7989231544e+2, 4.3488524369e+1, 4.5765597716e+0, 4.3613638013e-1,
                 4.7985258863e-2, 7.7779466301e-3, -7.0540150743e-4, -7.1499854545e-4,
                 -1.2159302709e-4, -6.6178509438e-6];
-  function T_sat(P_MPa) { return poly(C_TSAT, Math.log(clip(P_MPa, 1.0e-5, P_CRIT))); }
+  function T_sat_direct(P_MPa) { return poly(C_TSAT, Math.log(clip(P_MPa, 1.0e-5, P_CRIT))); }
+  /* A step asks for the same few pressures (primary, steam generator, containment) dozens of times. A small table keyed
+   * by the EXACT argument answers those: same input, same bits. NaN never equals itself, so it is always worked out. */
+  var _tsP = new Float64Array(64).fill(NaN), _tsT = new Float64Array(64);
+  function T_sat(P_MPa) {
+    var k = (P_MPa * 65536) & 63;
+    if (_tsP[k] === P_MPa) return _tsT[k];
+    var T = T_sat_direct(P_MPa); _tsP[k] = P_MPa; _tsT[k] = T;
+    return T;
+  }
 
   /* P_sat(T) — the inverse by bisection on T_sat, not a second fit. An independent inverse
    * fit is a second source of truth for one physical curve and they drift. Bisection rather
    * than Newton: T_sat is monotone in P, so a bracket always exists and cannot fail to
    * converge, and this is not a hot-path function. */
-  var _psT = NaN, _psV = 0;   /* one-entry memo: the table build asks for the same T several times in a row */
+  /* keyed by the exact argument, as T_sat above: the tank and refueling water temperatures are the same every step */
+  var _psT = new Float64Array(64).fill(NaN), _psV = new Float64Array(64);
   function P_sat(T_c) {
-    if (T_c === _psT) return _psV;
+    var k = (T_c * 1024) & 63;
+    if (_psT[k] === T_c) return _psV[k];
     var T = clip(T_c, 0.0, T_CRIT), lo = 1.0e-5, hi = P_CRIT, mid = lo;
-    for (var i = 0; i < 80; i++) { mid = 0.5 * (lo + hi); if (T_sat(mid) < T) lo = mid; else hi = mid; }
-    _psT = T_c; _psV = mid;
+    for (var i = 0; i < 80; i++) { 
+      mid = 0.5 * (lo + hi);
+      if (T_sat_direct(mid) < T) { if (mid === lo) break; lo = mid; }     /* no number left between lo and hi: every */
+      else { if (mid === hi) break; hi = mid; }                           /* further halving returns this same mid */
+    }
+    _psT[k] = T_c; _psV[k] = mid;
     return mid;
   }
 
@@ -257,7 +272,13 @@
    * the 0.002 MPa cold corner where h_fg extrapolates 2.5 degC below its 20 degC fit corpus;
    * over the pre-#524 0.1-17 MPa band the old 1.16 kJ/kg (0.50 Btu/lb) still holds. */
   function h_f(P_MPa) { return h_l_sat(T_sat(P_MPa)); }
-  function h_g(P_MPa) { var t = T_sat(P_MPa); return h_l_sat(t) + h_fg_T(t); }
+  var _hgP = new Float64Array(64).fill(NaN), _hgV = new Float64Array(64);
+  function h_g(P_MPa) {
+    var k = (P_MPa * 65536) & 63;
+    if (_hgP[k] === P_MPa) return _hgV[k];
+    var t = T_sat(P_MPa), h = h_l_sat(t) + h_fg_T(t); _hgP[k] = P_MPa; _hgV[k] = h;
+    return h;
+  }
 
   /* rho_v_sat(P) — [derived] log-log degree-9 in ln(P), 0.002-18 MPa, 278 points.
    * MEASURED max error, OFF-GRID (133 rows incl. the fine 0.002-0.02 sweep): 0.74 %.
