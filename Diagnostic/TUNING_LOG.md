@@ -35,6 +35,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **The safety valve pops, without travel in between:** the plant publishes `sg_safety_open` as a yes or no, no lift. No engine, control or save change.
 - **A valve is drawn in 1 % steps,** so one at rest is not written again.
 - OPEN: the safety valve's place on the diagram, desktop and phone, waits for lane/board13b (both write `board_layout.js`). A trial placement worked on the desktop; the label "Valve Shut" then covers the safety valve's vent, and the dump's leader ends beside its valve.
+- **RED until then, on purpose:** `verify_card_drawing_ui` 48 passed, 12 failed (LABELS in all eight views, LINES in four): the new shapes are larger than the old ones under three readings and one line, and the readings move with the placement. Its baseline stays 60/0.
 
 ## Session log — 2026-12-28-develop-h (lane/opt13: less work per picture and per plant step, for 1.13)
 
