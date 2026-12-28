@@ -191,7 +191,7 @@
         <div class="clock mono" id="clock">T+00:00:00</div>
         <!-- On the new desktop board Rewind stands beside the clock and at the gear of the strip chart (owner, 2026-12-27: "It could be in both places."). -->
         <button class="btn sim-rewind" id="simRewindBtn" disabled aria-label="Rewind" title="Rewind: pick an earlier moment on the chart"
-          data-scanner-hint="Rewind: go back to an earlier moment. Press it, then click the moment you want on the chart.">⏪<span> Rewind</span></button>
+          data-scanner-hint="Rewind — go back to an earlier moment. Press it, then click the moment you want on the chart.">⏪<span> Rewind</span></button>
         <!-- The achieved-rate readout sits on the label line, right of the words (owner, 2026-12-11:
              "The changing digits of the actual time warp indication keeps causing the time warp
              buttons to shift. move this indication to the right of the TIME WARP label."). -->
@@ -681,8 +681,9 @@
               <h4>Learn on a real plant model</h4>
               <div class="nb-only"><p class="pv-only">The diagram shows the real plant, with its leaks. The six readings at the top are the ones to watch.
               Control rods and Load are always in sight, and the tabs at the bottom hold the other controls. Alarms is beside the tabs. The line over them opens the Instructor, or the walkthrough or scenario you are in, and Chart is beside it, and ☰ holds the rest.</p>
-              <p class="pv-not">The diagram shows the real plant, with its leaks. The control panel holds every control: SCRAM,
-              Control rods and Load are always in sight, and the tabs hold the rest. The side column has the
+              <p class="pv-not">The diagram shows the real plant, with its leaks. The control panel holds every control: SCRAM, the
+              control rods, the turbine load and boron are always at the top of it, and the tabs under them hold the rest, one tab for each kind of work.
+              <b>Readings</b>, at the top left of the diagram, changes between the main readings and all of them. The side column has the
               time and the side panel. The System Scanner says what anything you point at is. Same
               high-fidelity physics whether you are learning the basics or practicing failures.</p></div>
               <div class="ob-only"><p class="pv-only">The diagram is the plant. The six gauges above it are the ones to watch.
@@ -711,10 +712,11 @@
             </div>
             <div class="help-sec nb-only">
               <h4>The six readings at the top</h4>
-              <p>The line under each number shows the last three minutes. The bands behind it are the zones: <b>bright green</b> is best, <b>dull green</b> is
-              acceptable, <b>yellow</b> is past an alarm limit and <b>red</b> is past a trip limit. The bar at the bottom shows the whole range and marks the reading. Its colors
-              show where the zones lie, and they are always there.<span class="pv-not"> A number at an end is the limit where red begins. Outside bright green, words such as
-              <b>58 to high</b> say how far it is to the next alarm, low or high. A small <b>LO</b> or <b>HI</b> means an alarm for that reading is on.</span></p>
+              <p><span class="pv-not">The arc shows the whole range, and the white arrow marks the reading. In steady operation at power all six arrows point about straight up. </span>The line under each number shows the last three minutes.
+              <span class="pv-only">The bands behind it are the zones:</span><span class="pv-not">The dashed line is the nearest alarm limit. The colors:</span> <b>bright green</b> is best, <b>dull green</b> is
+              acceptable, <b>yellow</b> is past an alarm limit and <b>red</b> is past a trip limit. <span class="pv-only">The bar at the bottom shows the whole range and marks the reading. Its colors
+              show where the zones lie, and they are always there.</span><span class="pv-not">The numbers at the ends are the limits where the last zone begins. Words such as
+              <b>low in 4 min</b> say when an alarm will come if nothing changes. A small <b>LO</b> or <b>HI</b> means an alarm for that reading is on. Click a gauge to see it large, with every limit.</span></p>
             </div>
             <div class="help-sec pv-not nb-only">
               <h4>Closing parts of the board</h4>
@@ -738,7 +740,7 @@
             </div>
             <div class="help-sec">
               <h4>Rewind &amp; speed</h4>
-              <p><b>Rewind</b> (<span class="pv-not">by the strip chart</span><span class="pv-only">in Chart</span>) restores an earlier plant state so you can try
+              <p><b>Rewind</b> (<span class="pv-not">by the strip chart<span class="nb-only"> and by the clock</span></span><span class="pv-only">in Chart</span>) restores an earlier plant state so you can try
               again. <b>Speed</b> has two tiers: 1×–60× run the full physics; <b>600× and 3600×
               are WARP</b> — the same physics at a coarser step, for xenon, decay heat and long
               heatups. WARP drops to 60× by itself when the plant moves fast, and the readout
@@ -748,7 +750,7 @@
             </div>
             <div class="help-sec pv-not">
               <h4>Keyboard</h4>
-              <p class="mono help-keys">Space — play / pause · 1–6 — speed · <span class="nb-only">R P I C S T E — the tabs of the control panel · </span>A — ack all alarms ·
+              <p class="mono help-keys">Space — play / pause · 1–6 — speed · A — ack all alarms ·
               M — manual · ? — this guide · Esc — close / cancel</p>
             </div>
             <div class="help-sec">

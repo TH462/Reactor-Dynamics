@@ -26,6 +26,7 @@
   function alt(o) { return Object.keys(o).sort(function (a, b) { return b.length - a.length; }).map(function (n) { return n.replace(/[()]/g, '\\$&'); }).join('|'); }
   function cap(b, w) { return /(^|[.!?:]\s+)$/.test(b) ? up(w) : w; }
   var SAID = [
+    [/\bbeside Safety injection\b/g, 'beside ECCS'], [/\bThe line beside SCRAM names the first cause\b/g, 'The alarm list names the first cause'], [/\bGREEN ON THIS CARD MEANS\b/g, 'GREEN MEANS'], [/\bThe panel below shows the flow\b/g, 'The diagram shows the flow'], [/ ROD STOP on Panel A\b/g, ' ROD STOP in the alarm list'],
     [/ under (?:Neutrons|Trips|Core)\b/g, ''], [/"In the coolant"/g, 'Boron on the diagram'],
     [/\bHolds (?:under Steam dump )?((?:then )?reads?) Steam pressure\b/g, 'STEAM DUMP $1 STM PRESS'], [/\bHolds (?:under Steam dump )?((?:then )?reads?) Coolant temp\b/g, 'STEAM DUMP $1 TAVG'],
     [/\bPressure under Steam dump\b/g, 'Steam pressure'], [/\b[Cc]lick the yellow tag, then press OPEN\b/g, 'press OPEN beside AFW'], [/\bUnder Auxiliary feed, press OPEN beside Valve\b/g, 'Press OPEN beside AFW'],

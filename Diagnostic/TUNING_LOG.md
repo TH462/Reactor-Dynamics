@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-e (lane/man13: the manual, help and tour for the new board as it stands, for 1.13)
+
+- **`Blueprint/manual_new_board.txt` rewritten against the page** (1863x998, 1366x768, 2560x1080, 390x844): 303 passages before, 280 now. `Manuals/` is untouched, so no revision row. Controls carry the panel's names in capitals, readings the diagram's; section 2.1.7 alone is the phone's, with a table from one to the other.
+- **`run_board_words.js` was holding the old state in place:** it read the manual against the phone's tables (seven tabs, "Main feed") and forbade the names the desktop panel prints. The manual part now reads the panel's own table (`RD.BoardCol.TABS`, `IN`, the titles in `ui/board_col.js`): a tab is one of four, a control named with a tab is on it, and the table of the tabs is whole. Old rule on the new text: red; new rule on the old text: red.
+- **Moving a box to another tab now reds the manual** (injected: LETDOWN taken off Startup). Walkthrough texts follow by themselves through `ui/board_tab_words.js`; the manual does not.
+- The tour said the line beside the panel changes the panel's width. MEASURED: the panel stays 205 px, the diagram changes.
+- OPEN: walkthrough steps ask for "Accumulator reads ARMED"; the desktop prints ARMED nowhere (diagram with All: Valve Open or Shut). The heatup and cooldown chapters send the reader to Startup for LETDOWN, AUX FEED WATER and SHUTDOWN, which are not on the Heatup, cooldown tab.
+
+---
+
 ## Session log — 2026-12-28-develop-b (lane/cols13: the strip chart in one or two columns, for 1.13)
 
 - **Two columns under 44 px a lane, one again at 48 px** (`COL_LOW`, `COL_HIGH`, `chartColumns()` in `ui/app.js`). MEASURED: a two-line name with its value 38 px, the high and low marks 24 px, the gaps 5 px. The upper number was 52 at first: the four charts of a new run have 48.25 px at the bar's first position, so a bar pulled down and back left two columns there. With four charts the bar changes to two at 175 px of plot and back at 193. Another number of charts is decided without the band; `rd_chart_axis.two` keeps the state over a reload.

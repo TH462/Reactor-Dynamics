@@ -1,6 +1,8 @@
 /* run_board_words.js — the texts outside the walkthroughs name controls as the new board prints them (test/board_names.js reads the names out of ui/board_cards.js).
  * Static. Manual ch1 to ch8, the quick tour, Help and the free-play panel, the accident starts, the walkthrough messages, the scanner and the chart marks.
  * 1 no name or card of the old board;  2 a manual, tour or help "X tab" is a tab of the board, of the side panel or of the menu;
+ * The manual (ch1 to ch8) names controls as the desktop's panel prints them, in capitals, and its four tabs; section 2.1.7 alone is the phone's, with the seven tabs above (since 2026-12-28; before, the manual named the phone's tabs everywhere).
+ *   Its own checks: a tab is one of the four;  a control named with a tab is on it;  "under X" and "beside X" in capitals are printed by the panel;  the table of the tabs in section 2.1.2 is the panel's, whole.
  * 3 "under X on the Y tab": X is a heading of that tab;  4 "under **X**" is a heading, "beside **X**" a name;  5 a chart mark is a name of the board;  6 a box has the key Enter, no Set (the phone hides it, ui/board_phone_cards.css). Each is run again on a broken copy and must red. */
 'use strict';
 var fs = require('fs'), path = require('path'), R = path.join(__dirname, '..'), B = require('./board_names.js'), pass = 0, fail = 0;
@@ -28,7 +30,24 @@ function read() { var T = {}, M = require('../tools/manual_new_board.js'), MA = 
   return T; }
 var plain = function (t) { return t.replace(/<\/?b>|\*\*/g, ''); };
 var MARK = { SCRAM: 1, 'ROD MG': 1, 'TRIP BLOCKS': 1, 'Coolant pump': 1, 'Auxiliary feed valve': 1, 'Accumulator valve': 1, 'Steam to air opens at': 1 };
-function find(T) { var b = []; Object.keys(T).forEach(function (f) { T[f].forEach(function (raw, n) { var t = plain(raw).replace(KEEP, ''), at = f + ' ' + (n + 1) + ': ', m, re;
+/* THE DESKTOP'S PANEL, out of ui/board_col.js: which box is on which tab, and what is printed on each box */
+var CS = rd('ui/board_col.js'), PANEL = (function () {
+  var w = { location: { search: '' }, console: console, RD: { BoardCtl: {} } }, vm = require('vm'), at = {}; w.window = w; vm.createContext(w); vm.runInContext(CS, w); var C = w.RD.BoardCol, src = CS.slice(CS.indexOf('var TIGHT = {'), CS.indexOf('var TABS = {'));
+  var put = function (n, b) { if (n) (at[n] = at[n] || []).indexOf(b) < 0 && at[n].push(b); };
+  src.split(/(?=\b[a-z]+: \[\d+, ')/).forEach(function (s) { var m = /^([a-z]+): \[\d+, '([^']*)'/.exec(s); if (!m) return; put(m[2], m[1]); s.replace(/T\(\d+, \d+, '([^']+)'\)/g, function (q, x) { put(x, m[1]); }); });
+  put('SET PZR PRESSURE', 'pzr'); put('DUMP SETPOINT', 'dump'); delete at.PRESSURE; delete at.SETPOINT; delete at['SET PZR']; delete at.DUMP;   // two lines of one name
+  put('TRIP BLOCKS', 'blocks'); put('1/M PLOT', 'om'); put('ROD MG', 'mg'); put('LATCH', 'turbine'); put('UNLOAD', 'turbine');   // keys that print their own name
+  return { at: at, TABS: C.TABS, IN: C.IN, TOP: C.TOP }; })();
+var ID = {}; Object.keys(PANEL.TABS).forEach(function (k) { ID[PANEL.TABS[k]] = k; }); var FOUR = Object.keys(ID), MOLD = B.OLD.filter(function (o) { return !PANEL.at[o] && o !== 'STARTUP RATE' && o !== 'TURBINE-GENERATOR'; }).concat(['CONTROL ROD POSITION', 'SHUTDOWN ROD POSITION', 'BORON CHEM', 'BORON STATUS', 'HTR PWR', 'INJ FLOW', 'SEAL INJ', 'NUC INSTR', 'AFW FLOW', 'DISCG', 'CTMT', 'COND VAC']), MOLDRE = new RegExp('(?<![A-Za-z-])(' + MOLD.join('|') + ')(?![A-Za-z])');
+function manual(f, L, b) { var phone = false, rows = 0; L.forEach(function (raw, n) { if (/^#/.test(raw)) phone = /^### 2\.1\.7/.test(raw); var at = f + ' ' + (n + 1) + ': ', t = plain(raw).replace(KEEP, ''), m, re; if (/\b[Pp]ress(?:es)? (?:the )?Set\b/.test(t)) b.push(at + 'names the key Set, which is Enter: ' + t.slice(0, 160));
+    if ((m = MOLDRE.exec(t))) b.push(at + 'names "' + m[1] + '" of the old board: ' + t.slice(0, 160)); if (CARD.test(t)) b.push(at + 'names a card, a tile or the drawing: ' + t.slice(0, 160)); if (phone) return;
+    var on = function (n, tabs) { return PANEL.at[n].some(function (x) { return PANEL.TOP.indexOf(x) >= 0 || tabs.some(function (k) { return PANEL.IN[k].indexOf(x) >= 0; }); }); };
+    if ((m = /^\| \*\*([^*]+)\*\* \| [A-Z] \| (.*) \|$/.exec(raw)) && ID[m[1]]) { rows++; var k = ID[m[1]], named = (m[2].match(/\*\*[^*]+\*\*/g) || []).map(plain), have = {}; named.forEach(function (x) { if (!PANEL.at[x] || !on(x, [k])) b.push(at + '"' + x + '" is not on the ' + m[1] + ' tab'); else PANEL.at[x].forEach(function (y) { have[y] = 1; }); }); PANEL.IN[k].forEach(function (y) { if (!have[y]) b.push(at + 'the ' + m[1] + ' tab has ' + y + ' too'); }); return; }
+    re = /\b([A-Z][a-z]+(?: [a-z]+)?) tab\b/g; while ((m = re.exec(t.replace(/Heatup, cooldown/g, 'Startup')))) if (FOUR.indexOf(m[1]) < 0 && !SIDE.test(m[1].split(' ')[0]) && !/^(Click|Colored|Only|Press) /.test(m[1] + ' ')) b.push(at + 'names a tab "' + m[1] + '": ' + t.slice(0, 160));
+    re = /\b(?:[Uu]nder|[Bb]eside) \*\*([^*]+)\*\*/g; while ((m = re.exec(raw))) if (!PANEL.at[m[1]] && !/^(Time Warp|Inject Failure|Cold Shutdown|Checks|☰|⚙|Columns|Events on the chart)$/.test(m[1])) b.push(at + 'the panel does not print "' + m[1] + '"');
+    raw.split(/[.;|](?: |$)/).forEach(function (s) { var tabs = [], q; re = new RegExp('(' + FOUR.join('|') + ')(?= tab|, Heatup| and Emergency tab)', 'g'); while ((q = re.exec(plain(s)))) tabs.push(ID[q[1]]); if (tabs.length) (s.replace(/\*\*BLOCK\*\* on /g, '').match(/\*\*[^*]+\*\*/g) || []).map(plain).forEach(function (x) { if (PANEL.at[x] && !on(x, tabs)) b.push(at + '"' + x + '" is not on the tab named with it: ' + plain(s).slice(0, 140)); }); });
+  }); if (f === 'ch2_board_reactor.md' && rows !== FOUR.length) b.push(f + ' has ' + rows + ' rows in the table of the tabs'); }
+function find(T) { var b = []; Object.keys(T).forEach(function (f) { if (/^ch\d/.test(f)) return manual(f, T[f], b); T[f].forEach(function (raw, n) { var t = plain(raw).replace(KEEP, ''), at = f + ' ' + (n + 1) + ': ', m, re;
     if (f === 'marks') { if (!MARK[raw] && B.names.indexOf(raw) < 0) b.push(at + 'mark "' + raw + '" is no name of the board'); return; }
     if (/\b[Pp]ress(?:es)? (?:the )?Set\b/.test(t)) b.push(at + 'names the key Set, which is Enter: ' + t.slice(0, 160));
     if ((m = OLDRE.exec(t))) b.push(at + 'names "' + m[1] + '" of the old board: ' + t.slice(0, 160)); if (CARD.test(t)) b.push(at + 'names a card, a tile or the drawing: ' + t.slice(0, 160));
@@ -43,10 +62,13 @@ ck('every place is read', ['ch2_board_reactor.md', 'tour', 'idle', 'help', 'scan
 ck('every control and card they name is one the new board prints', !bad.length, bad.length + '\n        ' + bad.slice(0, 60).join('\n        '));
 function red(name, f, from, to, want) { var T = JSON.parse(JSON.stringify(T0)), hit = 0; T[f] = T[f].map(function (l) { if (!hit && l.indexOf(from) >= 0) { hit = 1; return l.replace(from, to); } return l; }); ck('   red when broken: ' + name, hit && find(T).some(function (x) { return x.indexOf(want) >= 0; }), hit ? '' : f + ' has no "' + from + '"'); }
 red('a manual reading under its old name', 'ch3_board_steam.md', '**Feed flow**', '**FEED FLOW**', 'names "FEED FLOW"');
-red('a manual card', 'ch5_running.md', 'under **Main feed**', 'on the **Main feed** card', 'names a card');
-red('a manual tab the board does not have', 'ch2_board_reactor.md', 'on the Primary pressure tab', 'on the Pressurizer tab', 'names a tab "Pressurizer"');
-red('a manual heading on the wrong tab', 'ch5_running.md', 'under **Letdown** on the Primary inventory tab', 'under **Letdown** on the Primary pressure tab', 'is no heading of the Primary pressure tab');
-red('a manual heading the board does not have', 'ch4_how_it_works.md', 'under **Safety injection**', 'under **Emergency cooling**', 'has no heading "Emergency cooling"');
+red('a manual card', 'ch5_running.md', 'under **SG FEED**', 'on the **SG FEED** card', 'names a card');
+red('a manual tab the board does not have', 'ch5_running.md', 'On the Startup tab', 'On the Pressurizer tab', 'names a tab "Pressurizer"');
+red('a tab of the phone outside its section', 'ch5_running.md', 'On the Startup tab', 'On the Reactor tab', 'names a tab "Reactor"');
+red('a box left out of the table of the tabs', 'ch2_board_reactor.md', '**RHR**, **ACCUMULATORS**', '**RHR**', 'tab has accum too');
+red('a manual heading on the wrong tab', 'ch5_running.md', 'under **LETDOWN** on the Startup tab', 'under **LETDOWN** on the Emergency tab', '"LETDOWN" is not on the tab named with it');
+PANEL.IN.startup.splice(PANEL.IN.startup.indexOf('ltd'), 1); ck('   red when broken: a box moved to another tab of the panel', find(T0).some(function (x) { return x.indexOf('"LETDOWN" is not on the tab') >= 0; })); PANEL.IN.startup.push('ltd');
+red('a manual heading the board does not have', 'ch4_how_it_works.md', 'under **ECCS**', 'under **Safety injection**', 'the panel does not print "Safety injection"');
 red('a tour reading under its old name', 'tour', '<b>Subcooling</b>', '<b>SUBCOOLING MARGIN</b>', 'names "SUBCOOLING MARGIN"');
 red('the phone panel with the old key of a box', 'idle', 'press <b>Enter</b>', 'press <b>Set</b>', 'names the key Set');
 red('a help tile', 'help', 'The six readings', 'The six tiles', 'names a card, a tile');
