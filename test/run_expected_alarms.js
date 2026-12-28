@@ -65,6 +65,7 @@ var CASES = {
       var st = function (off, s) { var x = Object.assign({}, i); x[a[1]] = a[2] + off; for (var t = 0; t < s; t += 0.1) { c._evalAlarms(x, 0.1); var on = c.alarmStates[a[0]] !== 'clear'; if (on && !was) n++; was = on; } return was; };
       if (st(3 * d, 5)) bad.push(a[0] + ' on far from its limit'); n = 0; if (st(0.05 * d, 5)) bad.push(a[0] + ' comes in before its limit'); if (!st(-0.05 * d, 0.1)) bad.push(a[0] + ' does not come in at its limit');
       for (var k = 0; k < 5; k++) { st(a[3], 3); st(-0.05 * d, 1); } if (n !== 1) bad.push(a[0] + ' comes in ' + n + ' times while its gauge wavers'); if (st(a[4], 3)) bad.push(a[0] + ' stays in past its band'); });
+    return !bad.length || bad.join('; '); },
   /* 2026-12-28: out for 0.5 to 2.5 s at 1800 psi, MEASURED on the chained Heatup. The third raise is 20 s after the second: a new one. */
   'Heatup 13, an alarm that the gauge noise puts out for a moment: still Expected; out for 20 s it is a new raise, and one that was not Expected gets no word by it': function () {
     var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0], L = { checklist: { proc: pr, idx: 12 } }, id = 'pzr_pressure_lolo', say = [];
