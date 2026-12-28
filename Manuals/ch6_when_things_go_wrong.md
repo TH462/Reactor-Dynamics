@@ -91,7 +91,7 @@ When the plant is cold, the alarms for low temperature, low pressure and turbine
 
 ## 6.3 Every failure
 
-You start a failure yourself, on the **Inject Failure** tab of the side panel. Nine of the failures have one box for the size, and one failure has three boxes. Click the number, type a new one and press **Enter**. The line under the box says which numbers it takes. For a leak or a break, the tab also shows how much would flow through it now. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
+You start a failure yourself, on the **Inject Failure** tab of the side panel. Ten of the failures have one box for the size, and one failure has three boxes. Click the number, type a new one and press **Enter**. The line under the box says which numbers it takes. For a leak or a break, the tab also shows how much would flow through it now. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
 
 A few failures wait. The menu says **Armed** until the part they affect is needed.
 
@@ -393,6 +393,19 @@ The scenario **Small-break LOCA** uses a hole of 0.62 in² (4 cm²) and the rule
 
 **How you know it worked.** Pressure returns to 2235 psi (15.41 MPa) and stays there. With charging reduced at 1 minute, the real level stayed near 64 %.
 
+### 6.3.26 Pressurizer Heaters Stuck On
+<!-- check:failure stuck_pzr_heaters -->
+
+**What happened.** The switching of the pressurizer heaters has stuck. They stay on and boil water whatever you press.
+
+**What you see.** **HTR PWR** reads 100 % while **OFF** is lit. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **PZR SPRAY** near 11 %. With **SPRAY** on **OFF**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
+
+**What to do.** Set **SPRAY** to **AUTO**. The spray is much stronger than the heaters. Then type 2205 in **SET PZR PRESSURE**: the spray holds about 30 psi (0.21 MPa) above that number. Keep the coolant pump running, because it drives the spray. No control on the board cuts the power of stuck heaters. In a real plant somebody goes and opens their breakers. Here you clear the failure.
+
+**How you know it worked.** The high alarm goes off within 15 seconds and the relief valve stays shut. Pressure settles near 2236 psi (15.42 MPa).
+
+Three things still take the power away: a level below 17 %, safety injection, and a loss of outside power. After the last two the heaters stay off until you press **AUTO** or **MANUAL** under **HEATER**. Then they come back at full power.
+
 ## 6.4 Which failure is it?
 
 Start with the row that matches the first thing that moved.
@@ -404,6 +417,7 @@ Start with the row that matches the first thing that moved.
 | Pressure falls, pressurizer level rises, subcooling falls | 6.3.6 | The relief valve is stuck open |
 | Pressure falls, level steady, **PZR SPRAY** at 100 % | 6.3.9 | The spray is stuck open |
 | Pressure falls slowly, **HTR PWR** at 0 % | 6.3.10 | The heaters failed |
+| Pressure rises or stands high, **HTR PWR** at 100 % | 6.3.26 | The heaters are stuck on |
 | Temperature and steam pressure fall fast, containment steady | 6.3.13 | A steam pipe broke outside |
 | Temperature and steam pressure fall fast, containment pressure rises | 6.3.14 | A steam pipe broke inside |
 | Pressure jumps up, turbine stopped, steam generator level fine | 6.3.15, 6.3.16 | The turbine tripped. If the steam dump stays shut, the condenser is lost |

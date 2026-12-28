@@ -328,7 +328,7 @@ function runSuite(SH, rec, quiet, only) {
      /* 23 menu rows (cold_water_injection joined 2026-12-09, condenser_air_leak #530) + the TMI-2 polisher (2026-10-10), which is
       * scripted-only: in the table so the walkthrough can inject it, not on the menu */
      /* + the steam line break's two locations (owner ruling 2026-12-14) */
-     Object.keys(pc.failures).length === 26 && !!pc.failures.condenser_air_leak &&
+     Object.keys(pc.failures).length === 27 && !!pc.failures.condenser_air_leak && !!pc.failures.stuck_pzr_heaters /* #576 */ &&
      !!pc.failures.steam_line_break && !!pc.failures.steam_line_break_upstream &&
      !!pc.failures.condensate_polisher_trip && pc.failures.condensate_polisher_trip.scripted_only === true &&
      !!pc.failures.stuck_porv_open && !!pc.failures.rcp_trip && !!pc.failures.turbine_trip &&
@@ -1595,6 +1595,43 @@ function runSuite(SH, rec, quiet, only) {
        kw0 > 10 && eH.eng._pzr.heater_kW === 0 && eH.eng.pz.heatersShed === false &&
        eH.getActiveFailures().indexOf('failed_pzr_heaters') !== -1,
        kw0.toFixed(0) + ' kW -> 0');
+
+    /* stuck_pzr_heaters (#576) — the menu door, the controls, the breakers, the saves */
+    var eK = new SH.PWR2Engine({}), kwOf = function (e) { return e.getTrueState().pzr_heater_kw; }, kwT = 157.8;
+    run(eK, 2); eK.applyCommand({ action: 'set_heater', power_pct: 0 });
+    eK.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters', severity: 0.5 }); run(eK, 0.4);
+    var kwH = kwOf(eK); eK.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters', severity: 1 }); run(eK, 0.4);
+    var kc = eK.getControlState();
+    ck('#576: heaters stuck on by the size asked (half, all), with OFF selected; the controls read the 0 % asked, the indication 100 %',
+       Math.abs(kwH - kwT / 2) < 0.1 && Math.abs(kwOf(eK) - kwT) < 0.1 && kc.heater_ask_pct === 0 && kc.heater_demand_pct === 0 && Math.abs(kc.heater_power_pct - 100) < 0.1 &&
+       eK.getActiveFailures().indexOf('stuck_pzr_heaters') >= 0 && eK.getTrueState().pzr_heaters_stuck_frac === 1, kwH.toFixed(1) + ' then ' + kwOf(eK).toFixed(1) + ' kW');
+    var svK = JSON.parse(JSON.stringify(eK.saveState())), eKl = new SH.PWR2Engine({}), svKo = JSON.parse(JSON.stringify(svK)), eKo = new SH.PWR2Engine({});
+    eKl.loadState(svK); run(eKl, 0.4); (function strip(o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (k === 'heaters_stuck_on') delete o[k]; else strip(o[k]); }); })(svKo);
+    eKo.loadState(svKo); run(eKo, 0.4);
+    ck('#576: a save carries it; a save from before has none and reads the demand',
+       Math.abs(kwOf(eKl) - kwT) < 0.1 && eKl.getActiveFailures().indexOf('stuck_pzr_heaters') >= 0 &&
+       kwOf(eKo) === 0 && eKo.getControlState().heater_ask_pct === 0 && eKo.getActiveFailures().length === 0, kwOf(eKl).toFixed(1) + ' / ' + kwOf(eKo).toFixed(1) + ' kW');
+    eK.applyCommand({ action: 'clear_failure', failure_id: 'stuck_pzr_heaters' }); run(eK, 0.4);
+    ck('#576: cleared, the heaters go back to what was asked, 0', kwOf(eK) === 0 && eK.getActiveFailures().length === 0, kwOf(eK).toFixed(1) + ' kW');
+    eK.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters' });
+    eK.applyCommand({ action: 'inject_failure', failure_id: 'loss_of_offsite_power' }); run(eK, 0.4); var kwL = kwOf(eK);
+    eK.applyCommand({ action: 'set_heater', power_pct: 0 }); run(eK, 0.4); var kwO = kwOf(eK);
+    eK.applyCommand({ action: 'set_heater', auto: true }); run(eK, 0.4);
+    ck('#576: a loss of outside power opens their breakers, OFF does not close them again, AUTO does',
+       kwL === 0 && kwO === 0 && Math.abs(kwOf(eK) - kwT) < 0.1, [kwL, kwO, kwOf(eK)].map(function (v) { return v.toFixed(1); }).join(' -> ') + ' kW');
+    /* the plant's answer, by hand first. MEASURED full stack 2026-12-28, three seeds: spray off, the relief valve lifts at 353 to 371 s and
+     * holds 2317-2331 psia; in AUTO 2266 psia with the spray at 11 % on the average */
+    if (!quiet) {
+      var ride = function (byHand, secs) { var e = new SH.PWR2Engine({}), lift = null, ts, t; run(e, 2);
+        if (byHand) { e.applyCommand({ action: 'set_spray', pct: 0 }); e.applyCommand({ action: 'set_heater', power_pct: 0 }); }
+        e.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters' });
+        for (t = 0; t < secs && lift === null; t += DT) { ts = e.step(DT); if (ts.porv_open) lift = t; }
+        return { p: ts.pressure_mpa * 145.0377, lift: lift, spray: e.getControlState().spray_valve_pct }; };
+      var rM = ride(true, 480), rA = ride(false, 480);
+      ck('#576: by hand with the spray off, stuck heaters lift the relief valve in 5 to 7 minutes', rM.lift > 300 && rM.lift < 420, (rM.lift || 0).toFixed(0) + ' s');
+      ck('#576: with spray in AUTO they do not: the spray holds the pressure 25 to 40 psi high, open 5 to 20 %',
+         rA.lift === null && rA.p > 2260 && rA.p < 2276 && rA.spray > 5 && rA.spray < 20, rA.p.toFixed(0) + ' psia, spray ' + rA.spray.toFixed(1) + ' %');
+    }
 
     /* A TURBINE TRIP DOES NOT TRIP THE REACTOR (#933, owner 2026-12-10) — by hand, by the menu
      * row and by losing both feed pumps, at 100 %. What does trip it is PRESSURE, some seconds
@@ -3802,6 +3839,10 @@ var MUTATIONS = [
   ['the mapped stuck_porv_open command drops its fraction (the second call site)',
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', stickFrac(c)); },",
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', true); },", { grp: 'G' }],
+  ['the share of the heaters that sticks never reaches them (#576)',
+   "EN.command(e, 'pzr_heaters_stuck_on', c.severity !== undefined ? c.severity : 1);\n", "EN.command(e, 'pzr_heaters_stuck_on', 1);\n", { grp: 'G' }],
+  ['the heater controls read the stuck power as the demand (#576)', '100 * ts.pzr_heater_ask_kw /', '100 * ts.pzr_heater_kw /', { grp: 'G' }],
+  ['clearing leaves the heaters stuck on (#576)', "EN.command(e, 'pzr_heaters_stuck_on', 0);", ';', { grp: 'G' }],
   ['the menu\'s stuck fraction never reaches the valve (every stick is a whole valve)',
    "    return (typeof s === 'number' && isFinite(s)) ? Math.max(0, Math.min(1, s)) : true;",
    '    return true;', { grp: 'G' }],

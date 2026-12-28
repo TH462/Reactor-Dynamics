@@ -591,6 +591,8 @@ physical-quantity vocabulary.
                                       //   The others are a blackout (ac_available), the 17 % low-level cutoff
                                       //   (_heater_cut), and the failed_pzr_heaters casualty — and only this one
                                       //   has an indication, so do not read a zero as "shed" without checking it.
+    "pzr_heaters_stuck_frac": float,  // share of the heaters stuck ON, 0-1 (PWR2 only, #576). The shed, the 17 % level cut and a dead bus
+                                      //   still take their power: `pzr_heater_kw` is what they draw
     "afw_pump_running": bool,         // AFW PUMP demand (run lights, honest) — distinct from delivered flow afw_active; the TMI-2 pumps-running/valves-shut split
     "afw_motor_pump_turning": bool, "afw_turbine_pump_turning": bool,   // PWR2: each aux feed pump's own SHAFT (a blackout turns the turbine pump alone); the board draws both
     "afw_blocked": bool,              // AFW block/discharge valve SHUT — pumps can run against it (the TMI-2 tag-out)
@@ -732,6 +734,7 @@ physical-quantity vocabulary.
     "adv_flow_kgs": number, "sg_safety_kgs": number,   // steam to atmosphere through the relief (ADV) and the code safeties (kg/s)
     "pzr_surge_kgs": number,          // surge-line flow (kg/s)
     "pzr_heater_kw": number,          // ENERGIZED heater power, electrical (kW): an uncovered bank still draws it
+    "pzr_heater_ask_kw": number,      // what the heater switch or the pressure controller asks for (kW); differs from the line above only with heaters stuck on
     "spray_demand_pct": number,       // pressurizer spray valve demand; `spray_flow_pct` is what was delivered
     "rcs_flow_dp_pct": number,        // what the elbow-tap flow channel measures, % (√ΔP, density-sensitive), of the flow past the taps: not the cooldown system's; `pump_flow_pct` is the ring's mass flow
     "rcs_tap_flow_pct": number,       // mass flow past the flow meter's taps, % of rated: `pump_flow_pct` without the water only the cooldown system moves (the two are equal where it never ran). PWR2; readers fall back to `pump_flow_pct`
@@ -840,6 +843,7 @@ physical-quantity vocabulary.
                                       //   "854 = A."): armed solid or on the 322 °F (161.1 °C) cooldown crossing, disarmed by the
                                       //   bubble draw to 25 % or above 323 °F; both leg channels must read cold (Ginna 1991/1997)
     "heater_power_pct": float, "spray_valve_pct": float,
+    "heater_ask_pct": float,          // PWR2 (#576): what the heater controls ask for, % of the bank, AUTO or MANUAL; the buttons and the % box read it. Absent = heater_power_pct
     "heater_demand_pct": float|null,   // the operator's manual heater demand, % of the bank; null in auto (#950)
     "primary_auto_fill": bool,        // PWR2 Simplified (#950, coordinator proposal 2026-12-16 on the owner's words): ON = automatic
                                       //   pressurizer level control runs charging + PORV/safety discharge made up at once, PRT bypassed;

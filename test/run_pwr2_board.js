@@ -745,6 +745,13 @@ function runSuite(quietRec) {
     'demand 0 %, delivery 100 % -> box ' + svStuck.box + ', readout ' +
     (svStuck.read && svStuck.read.color));
 
+  /* THE SAME FOR THE HEATERS (#576): stuck on, they draw 100 % with OFF pressed. The buttons and the box read what was asked. */
+  function heatView(ask, power) { return { true_state: {}, instruments: {}, rod_groups: [], control_state: { heater_auto: false, heater_ask_pct: ask, heater_power_pct: power } }; }
+  var hvS = heatView(0, 100), hvO = heatView(undefined, 40), hLit = function (id, s) { return !!D.buttonActive({ id: id }, s); };
+  q('heaters stuck on: OFF stays lit, MANUAL dark, the box reads the 0 % asked, and the reading 100',
+    hLit('imro96h8lip', hvS) && !hLit('imro96ei9hd', hvS) && D.numberFor({ id: 'imro96mj15p', unit: '%' }, hvS) === 0 && +D.valueFor({ id: 'ims5gprvl7n' }, hvS).text === 100, '');
+  q('...a plant that publishes no ask reads its power as before', !hLit('imro96h8lip', hvO) && hLit('imro96ei9hd', hvO) && D.numberFor({ id: 'imro96mj15p', unit: '%' }, hvO) === 40, '');
+
   /* WHY NOTHING FLOWS (#973): the reason stands in place of the 0; with water flowing from the charging pumps a small number is right, not amber. */
   [['charging', 'NO CHARGING'], ['auto', 'MANUAL ONLY'], ['solid', 'PZR FULL'], [null, '12']].forEach(function (w) {
     var r = D.valueFor({ id: 'imsgt6qmdgx' }, { true_state: {}, instruments: { pzr_spray_flow: w[0] ? 0 : 12 }, rod_groups: [],
@@ -3242,7 +3249,9 @@ var MUTS = [
   ['the drawn figures are renewed in every broadcast (owner, 2026-12-26)', WIRING_PATH, WSRC, "HOLD_S = 2,", "HOLD_S = 0,"],
   ['a held figure is never let go when the plant moves', WIRING_PATH, WSRC,
    "if (due || Math.abs(_dampZ(k, g, b)) > 1 || Math.abs(prev - _damp.held[k]) > HOLD_SIGMA * sig) _damp", "if (due) _damp"],
-  ['ΔREF reads its own instrument beside a smoothed Coolant temp', WIRING_PATH, WSRC, "raw.tavg_tref_dev + (out.tavg - raw.tavg)", "raw.tavg_tref_dev"]
+  ['ΔREF reads its own instrument beside a smoothed Coolant temp', WIRING_PATH, WSRC, "raw.tavg_tref_dev + (out.tavg - raw.tavg)", "raw.tavg_tref_dev"],
+  ['the heater buttons and box read the power drawn, not what was asked (#576)', WIRING_PATH, WSRC,
+   "    var d = CS(s).heater_ask_pct;\n    return (d != null && isFinite(d)) ? d : CS(s).heater_power_pct;", '    return CS(s).heater_power_pct;']
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an
