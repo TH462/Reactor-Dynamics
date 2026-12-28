@@ -340,6 +340,8 @@ Put both back in **AUTO** when you finish.
 
 If **HTR PWR** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
 
+If **HTR PWR** shows power while **OFF** is lit, the heaters are stuck on. Put the spray in **AUTO**. See section 6.3.26.
+
 ### 2.4.6 The relief valve is stuck open
 
 This happened in the Three Mile Island accident. The **PORV** reading shows **CLOSED** because the valve was told to close. Steam is still leaving.

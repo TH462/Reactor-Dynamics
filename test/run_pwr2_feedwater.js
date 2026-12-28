@@ -293,6 +293,12 @@ function runSuite(F, rec, quiet) {
   F.stepFeedwater(fwT2, DT, { sg_level_pct: 37, steam_flow_frac: 0.30, fw_flow_frac: 0.30, si_active: false });
   ck('MAN at 30 % with matched steam: the first AUTO step keeps the valve where the flow is (no bump)',
      Math.abs(fwT2.valve - 0.25) < 0.005 && fwT2.lvlInt < 0.01, 'valve ' + fwT2.valve.toFixed(4));
+  /* from above there is no walk down: feed is cut at once, and the set point the card reads follows the level down */
+  var fwT8 = standby(88, 0.10), stT8 = { L: 88, wS: 0.10 };
+  fill(fwT8, stT8, 30);
+  var f8 = fwT8.feed_frac, sp8 = fwT8.lvlSp; fill(fwT8, stT8, 1500);
+  ck('taken over at 88 % with 10 % steam: under 1 % feed after 30 s, the set point follows the level down and rests at the program',
+     f8 < 0.01 && sp8 > 80 && sp8 < 88 && fwT8.lvlSp === DOC.program && Math.abs(stT8.L - DOC.program) < 3, 'feed ' + (100 * f8).toFixed(2) + ' %, set point ' + sp8.toFixed(1) + ', then ' + fwT8.lvlSp.toFixed(1) + ' with the level at ' + stT8.L.toFixed(1) + ' %');
   /* a real loss: the walk must not hide it */
   var fwT3 = standby(50, 0.05), dT3 = { sg_level_pct: 50, steam_flow_frac: 0.05, fw_flow_frac: 0.05, si_active: false };
   ride(fwT3, dT3, 30);
@@ -392,6 +398,10 @@ var MUTATIONS = [
    'fw.lvlSp = Math.max(FW.sp_floor_pct, lvl);', 'fw.lvlSp = lvl;'],
   ['the walk follows the level (a real loss is hidden) -- #810',
    'var lvlErr = (fw.lvlSp === null', 'if (fw.lvlSp < FW.program_pct) fw.lvlSp = lvl;\n        var lvlErr = (fw.lvlSp === null'],
+  ['taken over from above, AUTO works to the level it finds (it keeps feeding) -- #810',
+   'Math.min(fw.lvlSp, FW.program_pct)) - fw.lvlLag', 'fw.lvlSp) - fw.lvlLag'],
+  ['taken over from above, the card says HOLDING at once -- #810',
+   'fw.lvlSp = Math.max(FW.program_pct, Math.min(fw.lvlSp, fw.lvlLag));', 'fw.lvlSp = FW.program_pct;'],
   ['the walk ignores steam flow -- #810',
    '    sp_walk_per_steam: 2.0,', '    sp_walk_per_steam: 0,'],
   ['the walk goes with steam flow and not its square (a shock at 10 % power) -- #810',

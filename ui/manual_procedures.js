@@ -3671,7 +3671,7 @@
           ],
           hl: ['Rod Speed — Slow', 'Load Rate', 'Boron Target'], hl_watch: ['Boron Status', 'Boron Concentration', 'ΔREF'] },
         { text: 'Raise the load to 90 MW and lower the boron again.',
-          alarms: [{ id: 'pzr_pressure_low', why: 'because the higher load cools the water. Cooler water shrinks, so the pressure falls until the lower boron and the rods warm it.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.479 }, keeps_speed: true }],   /* not listed: heatup_rate_high, a limit; tavg_dev_low, only on rides with a mistake */
+          alarms: [{ id: 'pzr_pressure_low', why: 'because the higher load cools the water. Cooler water shrinks, so the pressure falls until the lower boron and the rods warm it.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.066 }, keeps_speed: true }],   /* 14.479 -> 14.066 (2100 -> 2040 psia), 2026-12-28 (#976): the good route dips to 2059 to 2067 psia on chain seeds 42, 7 and 11, and to 2065 on seed 11 of the plant before; under the old floor the board called that dip a surprise */   /* not listed: heatup_rate_high, a limit; tavg_dev_low, only on rides with a mistake */
           do: [
             RP_LATCH([1, 2, 3, 4, 5]), RP_RATE([0, 1, 2, 3, 4, 5]),
             { t: 'Type 90 in Load and press Enter. Do not wait: the falling boron warms the water, and the higher load takes that heat away.', line: 'Type 90 in Load and press Enter.', hl: LO, rows: [1, 2, 3, 4, 5], until: { p: 'load_cmd_mwe', op: '~', v: 90, tol: 0.5 } },

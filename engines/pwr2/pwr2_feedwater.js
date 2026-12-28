@@ -182,7 +182,11 @@
    *   [sourced] where a controller does refill a steam generator with little heat coming in, it is
    *     held to "a flow demand signal of sufficient magnitude to fill, but not overcool, the steam
    *     generator" (NRC HRTD, Combustion Engineering plants, 15.9.2.3, ML11251A048).
-   *   DECLARED: one controller at every power, and this walk, are this plant's own. */
+   *   DECLARED: one controller at every power, and this walk, are this plant's own.
+   * FROM ABOVE THERE IS NO WALK. Too much water is the trouble there, and feed less than steam cannot cool the coolant. MEASURED,
+   * Startup at 10 MWe, feed by hand to the 90 % isolation, then RESTORE and AUTO: a set point that walked down from 88 % kept feeding,
+   * the level swelled back over 90 % and the turbine tripped a second time. So AUTO works to the program at once, still from the flow it
+   * finds, and `lvlSp` only follows the level down, so that the card says TO 65 % until it is there. Diagnostic/TUNING_LOG.md. */
   function takeOver(fw, lvl) {
     fw.lvlSp = Math.max(FW.sp_floor_pct, lvl);
     fw.lvlLag = lvl;                            /* the lag stood still while AUTO was out */
@@ -241,12 +245,13 @@
         if (lost) fw.lvlSp = null;              /* it can ask, but nothing answers: not in control */
         else if (fw.lvlSp === null) takeOver(fw, lvl);
         else if (fw.lvlSp === undefined) fw.lvlSp = FW.program_pct;                /* an old save */
+        else if (fw.lvlSp > FW.program_pct) fw.lvlSp = Math.max(FW.program_pct, Math.min(fw.lvlSp, fw.lvlLag));   /* from above: no walk, only how far it has come */
         else {
           var walk = (FW.sp_walk_per_s + FW.sp_walk_per_steam * (isFinite(wS) ? wS * wS : 0)) * dt;
           fw.lvlSp += clip(FW.program_pct - fw.lvlSp, -walk, walk);
         }
         fw.lvlLag += (dt / FW.level_lag_s) * (lvl - fw.lvlLag);
-        var lvlErr = (fw.lvlSp === null ? FW.program_pct : fw.lvlSp) - fw.lvlLag;   /* % NR */
+        var lvlErr = (fw.lvlSp === null ? FW.program_pct : Math.min(fw.lvlSp, FW.program_pct)) - fw.lvlLag;   /* % NR */
         /* ANTI-WINDUP, both halves — measured without them (2026-08-21): a one-pump
          * boil-down banks ~100 s of +40 % error, and the discharge refills the SG to
          * 100 % NR / 17,033 kg after the trip. (1) no integration while the valve is

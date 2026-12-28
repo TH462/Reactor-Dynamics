@@ -1386,6 +1386,7 @@
       steam_line_break_upstream: hole('steam_line_break_upstream', 1, 0),
       stuck_porv_open: Object.assign({ label: 'How far open it sticks', unit: '%', flow: true }, pct),
       condenser_air_leak: Object.assign({ label: 'Leak size', unit: '% of the largest' }, pct),
+      stuck_pzr_heaters: Object.assign({ label: 'Heaters that stick on', unit: '% of all heaters' }, pct),
       degraded_hpi: { label: 'Injection flow that is left', unit: '% of normal', v0: 100, v1: 0, lo: 0, hi: 100, dp: 0 },
       continuous_rod_withdrawal: { label: 'Rod speed', unit: 'steps a minute', v0: rs.slow * 60, v1: rs.fast * 60,
         lo: Math.ceil(rs.slow * 60 - 1e-6), hi: Math.floor(rs.fast * 60 + 1e-6), dp: 0 }
@@ -1456,6 +1457,9 @@
       e.ec.hhsiAvail = Math.max(0, 1 - (c && c.severity !== undefined ? c.severity : 0.5));
     },
     failed_pzr_heaters: function (e, c) { EN.command(e, 'pzr_heaters_failed', c !== false); },
+    stuck_pzr_heaters: function (e, c) {
+      EN.command(e, 'pzr_heaters_stuck_on', c === false ? 0 : c && c.severity !== undefined ? c.severity : 1);
+    },
     failure_to_scram: function (e, c) { EN.command(e, 'scram_block', c !== false); },
     stuck_open_spray: function (e, c) { EN.command(e, 'spray_stick', c !== false); },
     rod_withdrawal_runaway: function (e, c) {
@@ -1589,6 +1593,8 @@
       }
       else if (c.failure_id === 'failure_to_scram') EN.command(e, 'scram_block', true);
       else if (c.failure_id === 'failed_pzr_heaters') EN.command(e, 'pzr_heaters_failed', true);
+      else if (c.failure_id === 'stuck_pzr_heaters')
+        EN.command(e, 'pzr_heaters_stuck_on', c.severity !== undefined ? c.severity : 1);
       else if (c.failure_id === 'stuck_open_spray') EN.command(e, 'spray_stick', true);
       else if (c.failure_id === 'continuous_rod_withdrawal') {
         /* THE RATE IS A SPEED THE DRIVE CAN RUN AT (#662) — severity across ROD_SPEEDS'
@@ -1708,6 +1714,7 @@
       }
       else if (c.failure_id === 'failure_to_scram') EN.command(e, 'scram_block', false);
       else if (c.failure_id === 'failed_pzr_heaters') EN.command(e, 'pzr_heaters_failed', false);
+      else if (c.failure_id === 'stuck_pzr_heaters') EN.command(e, 'pzr_heaters_stuck_on', 0);
       else if (c.failure_id === 'stuck_open_spray') EN.command(e, 'spray_stick', false);
       else if (c.failure_id === 'continuous_rod_withdrawal') EN.command(e, 'rod_runaway', 0);
       /* the grid comes back (#507 wave 4). The buses re-energize; the RCPs stay tripped
@@ -1811,6 +1818,7 @@
     var loadWas = this.eng.tb.load_target_mwe;
     this._ts = EN.step(this.eng, dt);
     syncLoadDial(this.eng, loadWas);
+    this.eng._loadWasMwe = loadWas;
     this.instruments.update(this._ts, dt, this._instrExtras());
     return this._ts;
   };
@@ -2192,6 +2200,7 @@
                       /* wave 6 (#507): the failure levers + the two instrument rows the
                        * drift mode and the mirror-only porv channel unlocked */
                       'afw_failure', 'failure_to_scram', 'failed_pzr_heaters',
+                      'stuck_pzr_heaters',   /* #576 */
                       'stuck_open_spray', 'continuous_rod_withdrawal',
                       'tavg_sensor_failure', 'porv_indicator_stuck_closed',
                       'pzr_level_sensor_stuck', 'pzr_level_sensor_low',
@@ -2512,6 +2521,7 @@
      * INJECTED, which is the only thing the Failures tab is asking. */
     if (eng.tbTripFailed) out.push('turbine_trip');
     if (eng.pzDrivers.heaters_failed) out.push('failed_pzr_heaters');
+    if (eng.pzDrivers.heaters_stuck_on > 0) out.push('stuck_pzr_heaters');
     if (eng.pzDrivers.spray_stick) out.push('stuck_open_spray');
     if (eng.runaway) out.push('continuous_rod_withdrawal');
     if (eng.cwi) out.push('cold_water_injection');   /* the settings object IS the seat */
@@ -2630,6 +2640,12 @@
        * capture is bumpless. */
       heater_power_pct: ts.pzr_heater_kw !== undefined
         ? 100 * ts.pzr_heater_kw / (PZ.HEATERS.prop_kW + PZ.HEATERS.backup_kW) : 0,
+      /* WHAT THE HEATER CONTROLS ARE ASKING FOR, % of the bank (#576). Equal to heater_power_pct
+       * unless heaters are stuck on. The buttons and the % box read THIS: off the delivered power,
+       * OFF would never light and MANUAL would re-send the stuck heat as the player's own demand. */
+      /* a save from before #576, loaded and not yet stepped, has no ask: what they drew IS what was asked */
+      heater_ask_pct: 100 * (ts.pzr_heater_ask_kw !== undefined ? ts.pzr_heater_ask_kw : ts.pzr_heater_kw || 0) /
+                      (PZ.HEATERS.prop_kW + PZ.HEATERS.backup_kW),
       spray_valve_pct: ts.spray_flow_pct !== undefined ? ts.spray_flow_pct : 0,
       /* THE DEMAND, PUBLISHED SEPARATELY (#564 item 1). `spray_valve_pct` above is DELIVERED
        * flow, and the board was reading it twice — as the operator's own demand box and as
@@ -2809,7 +2825,9 @@
       /* THE EFFECTIVE REFERENCE — what the machine is being asked for RIGHT NOW, which since
        * #624 item 24 WALKS toward the dial at the sourced 5 %/min. This is the plant's readback:
        * the generator MW gauge follows it. */
-      load_target_mwe: e.tb.load_target_mwe,
+      /* A trip zeroes the reference at the end of the step, one reading before `turbine_tripped` says so: for that one
+       * reading the plant looked UNLOADED and the button's lamp flashed (a large break, 4 of 9 seeds). Both turn together. */
+      load_target_mwe: e.tb.tripped && ts.turbine_tripped === false && e._loadWasMwe !== undefined ? e._loadWasMwe : e.tb.load_target_mwe,
       /* the DEMANDED load, distinct from the ramping reference — the board's MW box reads
        * this first so a press computes cur+1 from a number that is not itself moving
        * *(OWNER DIRECTIVE, 2026-08-11: "The generator load increase button doesn't let the user

@@ -211,7 +211,7 @@ var COVERED = ('sgtr loss_of_feedwater rcp_trip turbine_trip loss_of_offsite_pow
   'afw_failure failure_to_scram stuck_open_spray failed_pzr_heaters sg_overfeed ' +
   'continuous_rod_withdrawal stuck_rod_on_scram steam_line_break steam_line_break_upstream ' +
   'tavg_sensor_failure pzr_level_sensor_stuck pzr_level_sensor_low rcp_seal_leak ' +
-  'cold_water_injection').split(' ');
+  'cold_water_injection stuck_pzr_heaters').split(' ');
 COVERED.forEach(function (id) { if (shipped[id] && !covered[id]) noteMissing.push(id + ' (no section in the player\'s manual covers it)'); });
 ck('every casualty an event documents EXISTS in the shipped failure menu, or the event says it ' +
    'does not', noteMissing.length === 0,
