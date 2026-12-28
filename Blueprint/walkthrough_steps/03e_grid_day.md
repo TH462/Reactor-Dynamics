@@ -21,7 +21,7 @@
 About 9½ plant-hours. No alarm on three seeds, no watchdog message, lowest Primary pressure 2163 to 2166 psi (14.91 to 14.93 MPa); its low warning comes at 2150 (14.82).
 A player who lets go and presses 5 s late: 4 1 3 1 5 3 3 holds, ΔREF +7.7 at most, Pressurizer Pressure Low for 5 plant-seconds in step 3 (2149 psi, 14.82 MPa). It is on the expected list of steps 2 to 4.
 
-Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-hours, −707 pcm against the start, 100 % again about 2½ to 3 hours into the day, 94 % after 4, lowest 90 % after 7½. 707 pcm is about 110 rod steps here.
+Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-hours, −707 pcm against the start, 100 % again about 2½ to 3 hours into the day, 94 % after 4, lowest 90 % after 7½, 96 to 98 % a day later (constants). 707 pcm is about 110 rod steps here.
 
 ## Why it is so
 
@@ -30,6 +30,10 @@ Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-ho
 - **50 MW.** At 70 MW xenon reaches 115 %, not 128, and the lesson is weak.
 - **80 ppm down, 40 up.** 80 up by day puts the rods at the top for an hour. 140 down leaves them at 350 with rod limit warnings.
 - **Its own start.** Xenon has to be settled, which it is not at the end of Hold Full Power.
+- **Load is checked in every step.** "Load left alone" counts only at the step's own load (`at`), and steps 4 and 7 have a Load row. Without it step 3 ended after 38 plant-minutes and step 5 after 218 at 60 MW.
+- **The boron messages start with the step that gives the order**, 4 and 7 (`from: 'open'`). `from: 'step'` on steps 3 and 6 meant "when that step is done", so they did not come before the order, only possibly before Continue.
+- **With the rods at the top in the morning** (night against xenon with rods only, seeds 42, 7, 3): 100 MW after 105 to 109 plant-minutes, not 25, with xenon down from 128 to about 109 %. Step 6 says so.
+- **Iodine.** Stepped through this day with the plant's constants (half-lives 6.57 and 9.21 h), iodine is at 78 % of its full-power value at the xenon peak and in the morning. So the peak is not "iodine used up": removal has met production. By day less xenon arrives than after days at full power, and removal is larger.
 - **No check reads xenon.** The text says that a real control room has no such gauge.
 - **Not modelled: power moving between the top and the bottom of the core.** Step 5 says so in its More information.
 
@@ -42,7 +46,7 @@ Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-ho
 | 693 typed, not 533, put right after 20 minutes | "Boron target is higher than before, not lower.", 20 plant-seconds later, then "Fixed" | step 4 takes 130 minutes, the day ends as usual |
 | 693 left standing | the same, after 22 minutes also "more than 10 °F too cool" | no trip, 70 °F (39 °C) too cool after 6 hours; the step does not end |
 | Rods left alone in step 4 | "too warm", 27 minutes into the step | trip 102 minutes after the message |
-| Rods left alone in step 5 | "too cool", 69 minutes into the step | no trip; the step waits, 8½ hours |
+| Rods left alone in step 5 | "too cool", 69 minutes into the step | no trip; the step waits, 8½ hours. If step 4 ended with the water warm (+4.9 °F), it stays within 6 °F, needs no message and ends after 4½ hours |
 | Rods left alone in step 6 | "too cool" | 100 MW after 168 minutes, not 25 |
 | Rods left alone in step 7 | "too warm" | trip 72 minutes after the message |
 
@@ -50,5 +54,11 @@ After a trip the trip notice offers Rewind, as everywhere.
 
 ## Real plants
 
-OECD Nuclear Energy Agency, *Technical and Economic Aspects of Load Following with Nuclear Power Plants*, June 2011: "slow ramps of ≤1.5% Pr per minute are most often used in France"; "18 hours at rated power and 6 hours at low power" is a named operating mode; in the older French mode A the boron comes out at night against the xenon peak ("Removal of boron to compensate the xenon peak") and goes back in by day.
+OECD Nuclear Energy Agency, *Technical and Economic Aspects of Load Following with Nuclear Power Plants*, June 2011 (`inbox/sources/OECD_NEA_2011_Load_Following_Nuclear.pdf`; printed pages, the PDF counts two more):
+
+- p. 8, executive summary: some units in France and Germany "follow a variable load programme with one or two large power changes per day"; "fuel costs represent a small fraction of the electricity generating cost".
+- p. 15, section 1: "slow ramps of ≤1.5% Pr per minute are most often used in France"; "18 hours at rated power and 6 hours at low power" is a named operating mode.
+- p. 31 and 32, section 3.2.1.2, the older French mode A: the boron comes out at night ("Removal of boron to compensate the xenon peak") and goes back in by day ("Boron addition to compensate the reduction of the xenon" effect).
+- p. 32 and 33, section 3.2.1.3, mode G: grey rods, made because boron is slow and leaves water to be treated.
+
 DOE-HDBK-1019/2-93 p. 40: the xenon peak comes "roughly 7 to 8 hours" after a cut from 100 to 50 %; ours after 5.7 to 5.9. Not sourced, measured on our plant: ±5 °F, the 80 and 40 ppm.

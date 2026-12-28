@@ -358,13 +358,16 @@
   function rows(ctx) { var p = ctx && typeof ctx.protection === 'function' ? ctx.protection() : null; return (p && p.alarms) || ((RD.PWR_CONTROL || {}).protection || {}).alarms || []; }
   function live() { var D = RD.PwrBoardDriver; return D && D.__dev ? D.__dev().ctx : null; }
 
+  /* THE CLOCK HAS STOPPED (ui/app.js syncPlayBtn): every gauge on the page is drawn once more from the same reading, without the 3 s hold of the range's colour. MEASURED: back in range 1 s before a pause, the figure stayed yellow for the whole pause */
+  var all = [];
+  function settle() { all = all.filter(function (g) { return g.el.isConnected; }); all.forEach(function (g) { g.settle(); }); }
   function build(cfg, env, opt) {
     opt = opt || {}; var id = cfg.id, g = G[id], ph = opt.size === 'phone', root = document.createElement('div'), S = null, W = 0, H = 0, mu = 11, ask = null, askLo = new Memory(), askHi = new Memory(), least = 0, small = 0;   // least: 12 px on the screen, in the gauge's own px
     root.className = 'bg-gauge'; root.tabIndex = 0; root.setAttribute('role', 'button');
     var svg = sv('svg', { 'aria-hidden': 'true' }, root), box = sv('rect', { fill: '#0e1620' }, svg), name = sv('text', { fill: '#96abbb', 'font-weight': 500 }, svg); name.textContent = ph ? g.phone : g.name;
     var tag = sv('g', { 'class': 'bg-tag' }, svg), tagBox = sv('rect', { rx: 2 }, tag), tagText = sv('text', { 'text-anchor': 'middle', 'font-weight': 700 }, tag);
     var num = sv('text', { 'class': 'bd-ip-val', 'font-weight': 700, 'letter-spacing': -0.2 }, svg), unit = sv('text', { 'class': 'bd-ip-unit', fill: '#9ab0c0', 'font-weight': 500 }, svg), rate = sv('text', { 'class': 'bg-rate', fill: '#d5e0e8' }, svg), word = sv('text', { 'class': 'bg-word' }, svg);
-    var arc = null, trend = null, endLo = null, endHi = null, course = new Course(), way = null, off = 0, offAt = -9;
+    var arc = null, trend = null, endLo = null, endHi = null, course = new Course(), way = null, off = 0, offAt = -9, halt = false;
     if (!ph) { arc = arcOf(sv('g', { 'class': 'bg-arc' }, svg)); trend = trendOf(sv('g', { 'class': 'bg-trend' }, svg)); endLo = sv('text', { 'class': 'bg-end', 'text-anchor': 'middle', 'font-weight': 500 }, svg); endHi = sv('text', { 'class': 'bg-end', 'text-anchor': 'middle', 'font-weight': 500 }, svg); [num, unit, tag].forEach(function (e) { svg.appendChild(e); }); put(num, 'text-anchor', 'middle'); put(unit, 'text-anchor', 'middle'); }
     if (ph) { var ground = sv('rect', { fill: '#0a1118' }, svg), back = sv('g', { 'class': 'bg-back' }, svg), edges = sv('g', { 'stroke-width': 1 }, svg), line = sv('polyline', { 'class': 'bg-line', fill: 'none', stroke: '#f2f7fa', 'stroke-linejoin': 'round' }, svg), dot = sv('circle', { r: 2.4, stroke: '#05080b', 'stroke-width': 0.8 }, svg);
       var bar = sv('g', { 'class': 'bg-bar' }, svg), mark = sv('path', { 'class': 'bg-mark', fill: '#fff', stroke: '#05080b', 'stroke-width': 1 }, svg); }
@@ -418,10 +421,10 @@
     /* what the arc says, for the gauge and for its large view */
     function arcOn(o, Z, x, I) { return { lo: o.lo, hi: o.hi, zones: Z, top: topOf(o), value: x, color: tint, range: ask, tick: id === 'imrzl4b7g9m' && !o.log && fin(I.mwe_output) && I.mwe_output > 1 ? I.mwe_output : null }; }
     function endsOf(o, f) { return [[o.tl != null ? o.tl : o.al, o.tl != null], [o.th != null ? o.th : o.ah, o.th != null]].map(function (q) { return q[0] == null || q[0] <= o.lo || q[0] >= o.hi ? null : { t: o.log ? amps(Math.pow(10, q[0]), 0) : show(q[0], S === SIZE.mini ? Math.min(1, f.d) : f.d), c: q[1] ? '#ffab98' : '#ffdc8c' }; }); }
-    /* THE STEP'S RANGE COLORS THE READING (owner, 2026-12-26, "where they should keep plant conditions during the walkthrough"): outside it yellow, inside it green. As the figures are read: 549 is in 549 to 563. It turns at most every 3 s */
+    /* THE STEP'S RANGE COLORS THE READING (owner, 2026-12-26, "where they should keep plant conditions during the walkthrough"): outside it yellow, inside it green. As the figures are read: 549 is in 549 to 563. It turns at most every 3 s, and at once when the clock stops: no picture comes after that one (settle) */
     function outside(x, f, wall) {
       if (!ask || !ask.keep || x == null) { off = 0; offAt = -9; return 0; } var k = Math.pow(10, f.d), n = Math.round(x * k), s = ask.lo != null && n < Math.round(ask.lo * k) ? -1 : ask.hi != null && n > Math.round(ask.hi * k) ? 1 : 0;
-      if (s !== off && (offAt < 0 || wall - offAt >= 3 || wall < offAt)) { off = s; offAt = wall; } else if (offAt < 0) offAt = wall; return off;
+      if (s !== off && (halt || offAt < 0 || wall - offAt >= 3 || wall < offAt)) { off = s; offAt = wall; } else if (offAt < 0) offAt = wall; return off;
     }
     var tint = '#fff';
     function drawDesk(o, Z, z, x, t, F, log, wall, I, f) {
@@ -515,11 +518,13 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
 
     function open() { if (big) { big.close(); return; } big = large(id, root, function () { big = null; }, !ph); if (last) update(last); }
     var last = null; root.addEventListener('click', function (e) { e.stopPropagation(); open(); }); root.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); open(); } });
-    return {
+    var me = {
+      settle: function () { if (!last) return; halt = true; try { update(last); } finally { halt = false; } },
       el: root, update: function (p) { if (p && p.snap) last = p; update(p); }, reset: function () { epoch = undefined; }, destroy: function () { if (big) big.close(); },
       memory: function () { return { askLo: askLo, askHi: askHi, ask: ask, mem: mem, memLog: memLog, lim: lim, limLog: limLog, lastT: lastT, epoch: epoch }; },
       texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { at: arc && arc.on, zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: trend ? trend.state().window : view, count: trend ? trend.state().count : win && win.count, why: trend ? trend.state().why : win && win.why, ask: ask, away: off, way: way, rate: shownRate, startup: startup, parts: mem.b.length, seconds: st.sec, limits: Math.max(lim.h.length, limLog.h.length) }; }
     };
+    all.push(me); return me;
   }
 
   /* ---- THE LARGE VIEW: ten minutes, the zones by name and limit, one sentence. Over the board, nothing under it moves ---- */
@@ -581,5 +586,5 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     RD.BoardComps['Indicator Panel'] = { build: function (cfg, env) { if (openOne) openOne.close(); return on() && G[cfg.id] ? made[cfg.id] = build(cfg, env, { size: RD.BoardPhone && RD.BoardPhone.active() ? 'phone' : null, from: made[cfg.id] && made[cfg.id].memory() }) : old.build(cfg, env); } };
     var props = D.compProps; D.compProps = function (item, s) { var p = props.apply(D, arguments); if (p && item && G[item.id] && on()) { p.snap = s; p.drawn = D.dampedInstruments(s); p.noise = D.readingNoise(G[item.id].ins); }   /* the figure of the whole board, not the instrument's own: this row read the instrument and turned a digit 2 to 8 times a second */ return p; };
   }
-  RD.BoardGauges = { G: G, taller: TALLER, arc: arcOf, trend: trendOf, Memory: Memory, Course: Course, asked: asked, RED: RED, K_IR: K_IR, limits: limits, rows: function () { return rows(live()); }, frame: frame, zones: zonesOf, zoneAt: zoneAt, aim: aimOf, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
+  RD.BoardGauges = { G: G, taller: TALLER, arc: arcOf, trend: trendOf, Memory: Memory, Course: Course, asked: asked, RED: RED, K_IR: K_IR, limits: limits, rows: function () { return rows(live()); }, frame: frame, zones: zonesOf, zoneAt: zoneAt, aim: aimOf, word: wordOf, slope: slope, rate: rateText, window: windowOf, build: build, settle: settle, made: made, tune: function (q) { if (q.now) now = q.now; if (q.still != null) calm = q.still; }, fam: famOf, colors: { bar: BAR, num: NUM, back: BACK, edge: EDGE } };
 })();

@@ -2,7 +2,10 @@
  "about": "Read by test/run_ckl_short.js. reviewed: sentences of the fold \"More information\" that carry a limit or a number, each read 2026-12-26 and found to be background. face: the words the face of the step must go on saying, because the player needs them.",
  "reviewed": {
   "pwr_grid_day-1": [
-   "Load rate 2 is a little faster than that, because full load is 100 MW here."
+   "Full load is 100 MW here, so Load rate 2 is 2 % a minute, a little faster than that."
+  ],
+  "pwr_grid_day-6": [
+   "With the rods already at the top, the water would stay too cool, and the turbine would not reach full load until enough of the xenon was gone, more than an hour and a half after you raise Load."
   ],
   "pwr_grid_day-8": [
    "Then the iodine from full power catches up, and the xenon returns to 100 % over the next day or so."

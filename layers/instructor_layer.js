@@ -3032,6 +3032,8 @@
      * 300 s `stopped` row stayed met, the pull's rate spike met the rate row, and the step sat
      * awaiting Continue 0.6 s after the tap, rod still moving, for 32 ticks. The group's own
      * `moving` flag is the motion; restart the quiet clock on it. */
+    /* `at` (2026-12-28, #529): a control left alone at ANOTHER value is not the step done. "Load left at 50 MW" ticked after 32 plant-minutes at 70. Within 0.5; the time starts again when it comes there */
+    if (typeof pred.at === 'number' && !(Math.abs(r.value - pred.at) <= 0.5)) { bag.last = null; bag.since = null; out.still = 0; return out; }
     if (bag.last == null || r.value !== bag.last || rodMoving(snapshot, pred.p)) { bag.last = r.value; bag.since = t; }
     out.still = t - bag.since;
     out.met = out.still >= need;
@@ -3634,7 +3636,7 @@
    *
    *   ARMS   `from: 'step'` (default): the carrying step has been checked off by the player's own evidence ('auto',
    *          'manual' or 'observed'; NOT 'caught_up' or 'overtaken', which say the plant was already past the step, so
-   *          nothing was set up). `from: <row index>`: that row of the carrying step has ticked. Once armed, stays armed.
+   *          nothing was set up). `from: <row index>`: that row of the carrying step has ticked. `from: 'open'`: the carrying step has begun. Once armed, stays armed.
    *   RETIRES `until: N`: the walkthrough is past step N (idx + 1 > N). Default: the end of the walkthrough.
    *   BREAKS the condition has read FALSE for `grace_s` PLANT-seconds running (default 30). A reading that is not a
    *          number counts as holding: no channel, no break. Time running backwards forgets the count.
@@ -3672,6 +3674,7 @@
           var g0 = this._grade(snapshot, w);
           if (g0.value != null && g0.met) s.armed = true;
         }
+        else if (w.from === 'open' && c.idx === idx) s.armed = true;   // the step itself gives the order: a wrong number in its first action (#529)
         else if (row && c.idx === idx && row.met && !row.overtaken && !row.implied) s.armed = true;
         if (!s.armed) continue;
       }

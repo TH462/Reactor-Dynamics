@@ -3116,11 +3116,20 @@
     drawChart();
   }
 
-  /* The older half keeps at most half its rows, EVENLY SPACED IN TIME. Until 2026-12-28 it kept every second row, and each further pass halved the same old rows again: MEASURED on A Day on the Grid at T+9 h, one row at T+0 and then
-   * none before T+5 h 35 min, so step 8 asked for the peak of xenon on a chart that had lost the night (#529). A row that already stands far enough from its neighbour is never dropped. */
+  /* THE OLDER HALF IS THINNED BY AGE: 0.8 s apart in the last 30 minutes, further back as far apart as a small part of the row's own age, and never more than a small part of the whole run. So minutes at 1x stay fine after a day at speed,
+   * and the whole day stays on the chart. Until 2026-12-28 every second row went, again and again: at T+9 h of A Day on the Grid the chart had lost the first five and a half hours (#529). One even gap for the whole run came next, and it made
+   * 30 minutes at 1x after a day of warp one row every 77 s. What a dropped row reached (`lo`, `hi`) goes to the next kept one, in a new row: a stored row is never written into (run_chart_buckets) */
   function chartThin(rows) {
-    var half = rows.length >> 1, gap = (rows[half].t - rows[0].t) / (half >> 1), keep = [], last = -Infinity;
-    for (var i = 0; i < rows.length; i++) if (i >= half || rows[i].t - last >= gap - 1e-9) { keep.push(rows[i]); last = rows[i].t; }
+    var FINE = 1800, n = rows.length, half = n >> 1, end = rows[n - 1].t, span = end - rows[0].t, young = Math.max(1e-9, end - rows[half].t), room = half * 0.72 - Math.max(0, (FINE - young) / 0.8), from = Math.max(FINE, young);   // rows the older half may keep, and the age from which the gap grows
+    var near = room * 0.7 / Math.log(Math.max(1.001, span / from)), wide = room * 0.3 / span, keep = [], last = -Infinity, out = null;
+    function ext(lo, v) { var o = new Float64Array(v.length); for (var j = 0; j < o.length; j++) { var a = lo ? lo[j] : NaN; o[j] = a === a ? a : v[j]; } return o; }
+    function fold(o, r) {
+      ['lo', 'hi', 'tlo', 'thi'].forEach(function (k, i) { var v = i < 2 ? r.v : r.tv; if (!v) return; var x = ext(r[k], v); if (!o[k]) { o[k] = x; return; } for (var j = 0; j < x.length; j++) if (x[j] === x[j] && !(i & 1 ? o[k][j] >= x[j] : o[k][j] <= x[j])) o[k][j] = x[j]; }); return o;
+    }
+    for (var i = 0; i < n; i++) {
+      var r = rows[i]; if (i < half && r.t - last < (end - r.t <= FINE ? 0.8 : 1 / (near / (end - r.t) + wide)) - 1e-6) { out = fold(out || {}, r); continue; }
+      if (out) { fold(out, r); r = { t: r.t, at: r.at, v: r.v, tv: r.tv, lo: out.lo, hi: out.hi, tlo: out.tlo, thi: out.thi }; out = null; } keep.push(r); last = r.t;
+    }
     return keep;
   }
 
@@ -6982,7 +6991,7 @@
     var stepNo = (ck.complete ? 'Complete' : ('Step ' + (ck.step_index + 1) + ' of ' + pr.steps.length)) + (headClock ? ' · ' + mesc(headClock) + (pr.story_year ? ' (' + mesc(String(pr.story_year)) + ')' : '') : '');   // V-4 (TMI-2 layman pass 3): the story's clock, labelled with its year so it does not read as the sim's
     /* upright on a phone the step's number stands beside this button (shell.css), where nothing scrolls: the panel scrolls its current action up, and "STEP 1 OF 5" was cut in half (gauntlet, 1.12.0-rc7) */
     h += '<button class="btn ckl-back" data-ckl-list="1">← All walkthroughs<span class="ckl-backstep">' + stepNo + '</span></button><div class="ckl-log" id="cklLog">';
-    h += '<div class="ckl-head"><b>' + mesc(legPart(ui.engineKey, pr.id) ? legName(ui.engineKey, pr) + ' — ' + pr.title : pr.title) + '</b>' +
+    h += '<div class="ckl-head"><b>' + mesc(legHead(ui.engineKey, pr)) + '</b>' +
       '<span class="ckl-stepno">' + stepNo + '</span></div>';
     /* THE WALKTHROUGH SAYS SO WHEN THE REACTOR TRIPS UNDER IT (#709, layman playthrough
      * 2026-09-07 finding S-15: "The checklist does not react to a reactor trip.")
@@ -9390,6 +9399,14 @@
     var p = pr && legPart(engKey, pr.id);
     return p ? (p.name || p.group + ' Part ' + p.part) : (pr ? pr.title : '');
   }
+  /* THE CARD'S HEAD: the name and the title, but not one thing said twice. Most titles end in the walkthrough's own words ("Hold Full Power — Mode 1, At Power — hold full power"); that last part goes when the name holds
+   * all its words, "a" and "the" aside (critic, 2026-12-28) */
+  function legHead(engKey, pr) {
+    if (!legPart(engKey, pr.id)) return pr.title;
+    var n = legName(engKey, pr), i = pr.title.lastIndexOf(' — '), k = function (t) { return t.toLowerCase().split(/[^a-z0-9]+/).filter(function (w) { return w && !/^(a|the)$/.test(w); }); }, own = k(n);
+    var twice = i > 0 && own.every(function (w) { return k(pr.title.slice(i + 3)).indexOf(w) >= 0; });
+    return n + ' — ' + (twice ? pr.title.slice(0, i) : pr.title);
+  }
   // The first unfinished offered leg, in chain order — the Walkthroughs pane's "Next" (it was
   // the Start-here card's). legChain() already drops every gated leg, so a gated leg is never Next.
   /* THE WARM-UPS *(OWNER, 2026-12-24: "Offer the two short ones first")*: the two short walkthroughs head the list and are a new player's NEXT. */
@@ -11652,6 +11669,7 @@
     try {
       var B = window.RD && RD.PwrBoard;
       if (B && B.setRunning && B.isMounted && B.isMounted()) B.setRunning(run);
+      if (!run && RD.BoardGauges && RD.BoardGauges.settle) RD.BoardGauges.settle();   // no picture comes after this one: a colour held for the eye would stand until the plant runs again
     } catch (e) {}
     /* #691: A PAUSED PLANT IS ACCELERATING AT NO RATE AT ALL, so the previously-selected
      * speed button must not read as current. This can't wait for syncSpeedUI's own repaint

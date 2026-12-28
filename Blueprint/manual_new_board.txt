@@ -1399,6 +1399,11 @@ Press **SLOW** and keep **Coolant temp** between 575 and 588 °F (301.7 and 308.
 | The same, but **OPEN** pressed at **LETDOWN** at 6 minutes | The plant reached 100 MWe after 30 minutes, with the rods fully out on the way |
 >>>
 <<<
+| Hours after the load went down | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Xenon |
+===
+| Hours after the load went down | **Output** | **Boron** | **CONTROL** | Xenon |
+>>>
+<<<
 1. Press **SCRAM** twice. Both banks drop. The turbine trips with the reactor, so **OUTPUT** and **LOAD** both go to 0.
 2. Press **AUTO** on the **STEAM DUMP** card, even if it is green. The card changes from **TAVG** to **STM PRESS**, and the dump holds steam pressure at 1020 psi (7.03 MPa).
 3. Check that **SG PRESS** stays near 1020 psi and the dump valve on the drawing is a little open. That is the heat the fuel still makes.

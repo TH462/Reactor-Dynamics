@@ -32,12 +32,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### For 1.13, not 1.12 — a new walkthrough, A Day on the Grid (2026-12-28)
 
-- **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and use the boron against xenon, which works against you at night and with you by day. Eight steps, about 10 plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
+- **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and use the boron against xenon, which works against you at night and with you by day. Eight steps, about 9½ plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
 - The strip chart shows Xenon beside Coolant temp during the walkthrough. No check reads xenon, because no real board shows it.
 - The walkthrough says so when the water is more than 10 °F (5.6 °C) from its normal temperature, or when Boron target was typed the wrong way, long before a trip.
 - **A wait of hours is kept in a save.** "Load left alone" goes on from where it was; before, it began again with every load.
-- **The strip chart keeps a whole day.** After nine plant-hours the first five and a half were gone from it.
+- **The strip chart keeps a whole day.** After nine plant-hours the first five and a half were gone from it. The last 30 minutes at 1× stay as fine as before, 0.8 s apart, also after a day at speed, and a short peak stays when its row is thinned out.
 - **A long wait counts in minutes.** "133 of 210 min", not "8000 of 12600 s".
+- **"Load left alone" counts only at the load of the step.** Steps 3 to 5 and 7 of the new walkthrough could end with another number in Load.
+- **The colour of a gauge is current when the clock stops.** A figure that had just come back into the range of a step stayed yellow for the whole pause.
+- **The head of a walkthrough's card says its name once:** Hold Full Power, Pressure Control, Steam Generator Level and A Day on the Grid had it twice.
 
 ### For 1.13, not 1.12 — the plant (2026-12-27)
 

@@ -33,7 +33,7 @@ A step may carry `watch: [ ... ]`. Each entry:
 |---|---|---|
 | `id` | yes | stable id, e.g. `heatup.heater_auto`; used by saves, tests and later by the tree |
 | `p`, `op`, `v` | yes | the condition that must stay TRUE, in the existing predicate grammar (the same `p`/`op`/`v` the rows use, including the `heater_auto`-style lamp channels) |
-| `from` | no | when the watch starts: `'step'` (default) = when this step completes, or a row index = when that row first ticks |
+| `from` | no | when the watch starts: `'step'` (default) = when this step completes, a row index = when that row first ticks, or `'open'` = when this step begins (#529) |
 | `until` | no | step number after which the watch retires; default = end of the walkthrough |
 | `grace_s` | no | plant-seconds the condition may read false before it counts as broken (default 30; a debounce against noise and normal swings) |
 | `kind` | yes | `'fixable'`: a control fixes it now. `'rewind'`: only going back fixes it. |
@@ -101,8 +101,8 @@ This is separate from #965's change to the rule for critical alarms (any new cri
 | `lower.load_target` | lower power 2 | LOAD ≥ 73 | fixable | #965 sweep 5; matches step 2's notice (`< 73`) |
 | `grid_day.hot_5`, `grid_day.cold_5` | a day on the grid 2, row 0, until step 5 | ΔREF under +10 °F, over −10 °F | fixable (INSERT, WITHDRAW) | #529: rods left alone in step 2, message 7 plant-minutes after the load, trip 69 later; in step 4, trip 102 later; in step 5, 25 °F too cool and no trip |
 | `grid_day.hot_8`, `grid_day.cold_8` | a day on the grid 6, row 0, until step 8 | the same | fixable | #529: rods left alone in step 7, message 72 plant-minutes before the trip; in step 6, 100 MW only after 168 plant-minutes |
-| `grid_day.boron_up` | a day on the grid 3, until step 4 | Boron target under 618 ppm | fixable (type 533) | #529: 693 typed in place of 533, never put right: 70 °F too cool after 6 plant-hours, rods near the top |
-| `grid_day.boron_down` | a day on the grid 6, until step 7 | Boron target over 528 ppm | fixable (type 573) | #529: 493 typed in place of 573 |
+| `grid_day.boron_up` | a day on the grid 4 | Boron target under 618 ppm | fixable (type 533) | #529: 693 typed in place of 533, never put right: 70 °F too cool after 6 plant-hours, rods near the top |
+| `grid_day.boron_down` | a day on the grid 7 | Boron target over 528 ppm | fixable (type 573) | #529: 493 typed in place of 573 |
 
 **Corrected 2026-12-20 from the Opus text pass (`inbox/watch_catalogue_draft.md`, measured on seed 42):** a watch condition is ONE `p/op/v` test, so compound conditions were rewritten as one; `any.subcooled_at_power` was dropped (no measured strand, and its 20 °F duplicates the Low Subcooling Margin alarm).
 
