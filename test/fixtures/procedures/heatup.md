@@ -9,7 +9,9 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 1.3 Reactor shut down: Reactor power below 1 %.
 - 1.4 Reactor coolant pumps off: Coolant flow below 50 %.
 - 1.5 Enough boron to keep the reactor shut down: Boron 880 ppm or more.
-- 1.6 No water being lost: Pressurizer level above 20 %.
+- 1.6 Still at pressure: Primary pressure above 200 psi.
+- 1.7 No water being lost: Pressurizer level above 20 %.
+- 1.8 Safety injection off: no water comes from ECCS.
 
 **2 Steps**
 

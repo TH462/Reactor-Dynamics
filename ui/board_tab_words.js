@@ -37,6 +37,7 @@
     [/\b(Control|Shutdown) rods (?=to read\b|\d)/g, function (m, a) { return a.toUpperCase() + ' '; }], [/\b(near|compare|Check|[Tt]he) (Control|Shutdown) rods (?=\d|with\b|and Boron|number)/g, function (m, b, a) { return b + ' ' + a.toUpperCase() + ' '; }],
     [new RegExp('(^|[.!?:]\\s+|, )?\\b(in|above|below|[Ss]et|and|then) (' + alt(BOXES) + ')(?=[,.]| and press| above| below|$)', 'g'), function (m, a, b, n) { return n === 'Boron target' && !/^(in|[Ss]et)$/.test(b) ? m : (a || '') + b + ' ' + BOXES[n]; }],
     [/\b(Spray|Power|Feed) by hand (will read|then reads|reads)\b/g, function (m, b, r) { return 'The ' + { Spray: 'SPRAY', Power: 'HEATER', Feed: 'SG FEED' }[b] + ' box ' + r; }],
+    [/(\u0394REF(?:, | is a reading ))under (?:Control rods|CONTROL)(?![A-Za-z])/g, '$1under SCRAM'],   // its bar stands between SCRAM and CONTROL
     [/(?<!\b[Aa] )\bCooldown rate\b/g, 'COOLDOWN'], [/\bunder CONTROL until they read\b/g, 'under CONTROL until it reads'],
     [/\bBoron target\b/g, 'BORON'], [/\bPressure setting\b/g, 'SET PZR PRESSURE'], [/\bDump setting\b/g, 'DUMP SETPOINT'], [/\bLoad rate\b/g, 'RATE'], [/\bCooler flow\b/g, 'HX SPLIT'], [/\bSpray by hand\b/g, 'the SPRAY box'], [/\bPower by hand\b/g, 'the HEATER box'], [/\bFeed by hand\b/g, 'the SG FEED box'],
     [/\bLoad (?=reads?\b|does not read)/g, 'LOAD '], [/\bAccumulator (?=(?:then )?reads?\b)/g, 'the accumulator '],

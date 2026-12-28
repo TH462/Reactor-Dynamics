@@ -18,7 +18,7 @@
     if (u === 'gpm') { var q = v * 0.2271247; return v === 0 ? '0' : out(q, Math.abs(v) < 100 ? 1 : 0, s); }
     if (u === '\u00b0F/hr' || u === '\u00b0F/min') return out(v * 5 / 9, 0, s);
     if (u === 'dref') return out(v * 5 / 9, 1, s);
-    if (u === '\u00b0F') return out(diff ? v * 5 / 9 : (v - 32) * 5 / 9, 0, s);
+    if (u === '\u00b0F') return out(diff ? v * 5 / 9 : (v - 32) * 5 / 9, diff && /\./.test(s) ? 1 : 0, s);   // "±1.5 °F" is 0.8, not 1
     return out((u === 'psig' ? v + 14.7 : v) / 145.038, 2, s);
   }
   /* a range of rates goes inward: 30 \u00b0F/hr is 16.7, the board shows whole \u00b0C/hr, and at 17 the check of \u00b130 no longer holds */
@@ -28,7 +28,7 @@
   function differs(before, after) {
     var S = before.slice(Math.max(before.lastIndexOf('. '), before.lastIndexOf('\n'), before.lastIndexOf('! ')) + 1), a = Math.max(S.search(/(?:Subcooling|SUBCOOLING|subcooling|margin|\u0394REF)(?![\s\S]*(?:Subcooling|SUBCOOLING|subcooling|margin|\u0394REF))/)), b = S.search(/(?:Coolant temp|Hot leg|Cold leg|water (?:at|boils)|boils at|heat the plant)(?![\s\S]*(?:Coolant temp|Hot leg|Cold leg|water (?:at|boils)|boils at|heat the plant))/);
     if (a >= 0 && a > b) return true;
-    return /\b(?:rises|falls|fell|rose|drops|drop of|by|warmed|cooled|within|\u00b1)\s*(?:about |more than |only |up to |another )*\u00b1?$/.test(S) || /^ (?:an|in an|per|each|every) hour\b|^ for (?:each|every)\b|^ (?:hotter|cooler|warmer|colder|apart|too |more |less )/.test(after);
+    return /(?:\u00b1|\b(?:difference of|rises|falls|fell|rose|drops|drop of|by|warmed|cooled|within)\s*(?:about |more than |only |up to |another )*)$/.test(S) || /^ (?:an|in an|per|each|every) hour\b|^ for (?:each|every)\b|^ (?:hotter|cooler|warmer|colder|apart|too |more |less )/.test(after);
   }
   function si(text) {
     if (!text) return text; var t = String(text), done = [];

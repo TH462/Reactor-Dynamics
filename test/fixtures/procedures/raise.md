@@ -1,6 +1,6 @@
 ### Raise power
 
-Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then set the turbine's Load to 90 MW and later to 100. The falling boron warms the water. The rods correct what is left: you move them when ΔREF goes out of its range. ΔREF is a reading under CONTROL. It shows how far Coolant temp is above (+) or below (−) the temperature that fits the load. About 65 plant-minutes.
+Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then set the turbine's Load to 90 MW and later to 100. The falling boron warms the water. The rods correct what is left: you move them when ΔREF goes out of its range. ΔREF is a reading under SCRAM. It shows how far Coolant temp is above (+) or below (−) the temperature that fits the load. About 65 plant-minutes.
 
 **1 Before you start**
 
@@ -28,7 +28,7 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 - 2.2.1 Press SLOW under CONTROL.
 - 2.2.2 At power tab: type 2 in RATE (how fast LOAD changes, in MW a minute) and press Enter.
 - 2.2.3 Type 900 in the BORON box and press Enter.
-- 2.2.4 Wait for ΔREF, under CONTROL, to read above +5.0.
+- 2.2.4 Wait for ΔREF, under SCRAM, to read above +5.0.
 
 **2.3 Raise the load to 90 MW and lower the boron again.**
 
