@@ -404,6 +404,8 @@ The scenario **Small-break LOCA** uses a hole of 0.62 in² (4 cm²) and the rule
 
 **How you know it worked.** The high alarm goes off within 15 seconds and the relief valve stays shut. Pressure settles near 2236 psi (15.42 MPa).
 
+If only a small share sticks, about 10 % or less, the pressure does not rise: the tank loses more heat than those heaters give.
+
 Three things still take the power away: a level below 17 %, safety injection, and a loss of outside power. After the last two the heaters stay off until you press **AUTO** or **MANUAL** under **HEATER**. Then they come back at full power.
 
 ## 6.4 Which failure is it?

@@ -2642,8 +2642,9 @@
       /* WHAT THE HEATER CONTROLS ARE ASKING FOR, % of the bank (#576). Equal to heater_power_pct
        * unless heaters are stuck on. The buttons and the % box read THIS: off the delivered power,
        * OFF would never light and MANUAL would re-send the stuck heat as the player's own demand. */
-      heater_ask_pct: ts.pzr_heater_ask_kw !== undefined
-        ? 100 * ts.pzr_heater_ask_kw / (PZ.HEATERS.prop_kW + PZ.HEATERS.backup_kW) : 0,
+      /* a save from before #576, loaded and not yet stepped, has no ask: what they drew IS what was asked */
+      heater_ask_pct: 100 * (ts.pzr_heater_ask_kw !== undefined ? ts.pzr_heater_ask_kw : ts.pzr_heater_kw || 0) /
+                      (PZ.HEATERS.prop_kW + PZ.HEATERS.backup_kW),
       spray_valve_pct: ts.spray_flow_pct !== undefined ? ts.spray_flow_pct : 0,
       /* THE DEMAND, PUBLISHED SEPARATELY (#564 item 1). `spray_valve_pct` above is DELIVERED
        * flow, and the board was reading it twice — as the operator's own demand box and as

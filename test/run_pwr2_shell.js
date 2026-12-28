@@ -1605,12 +1605,19 @@ function runSuite(SH, rec, quiet, only) {
     ck('#576: heaters stuck on by the size asked (half, all), with OFF selected; the controls read the 0 % asked, the indication 100 %',
        Math.abs(kwH - kwT / 2) < 0.1 && Math.abs(kwOf(eK) - kwT) < 0.1 && kc.heater_ask_pct === 0 && kc.heater_demand_pct === 0 && Math.abs(kc.heater_power_pct - 100) < 0.1 &&
        eK.getActiveFailures().indexOf('stuck_pzr_heaters') >= 0 && eK.getTrueState().pzr_heaters_stuck_frac === 1, kwH.toFixed(1) + ' then ' + kwOf(eK).toFixed(1) + ' kW');
-    var svK = JSON.parse(JSON.stringify(eK.saveState())), eKl = new SH.PWR2Engine({}), svKo = JSON.parse(JSON.stringify(svK)), eKo = new SH.PWR2Engine({});
-    eKl.loadState(svK); run(eKl, 0.4); (function strip(o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (k === 'heaters_stuck_on') delete o[k]; else strip(o[k]); }); })(svKo);
-    eKo.loadState(svKo); run(eKo, 0.4);
-    ck('#576: a save carries it; a save from before has none and reads the demand',
-       Math.abs(kwOf(eKl) - kwT) < 0.1 && eKl.getActiveFailures().indexOf('stuck_pzr_heaters') >= 0 &&
-       kwOf(eKo) === 0 && eKo.getControlState().heater_ask_pct === 0 && eKo.getActiveFailures().length === 0, kwOf(eKl).toFixed(1) + ' / ' + kwOf(eKo).toFixed(1) + ' kW');
+    var svK = JSON.parse(JSON.stringify(eK.saveState())), eKl = new SH.PWR2Engine({});
+    eKl.loadState(svK); run(eKl, 0.4);
+    ck('#576: a save carries it', Math.abs(kwOf(eKl) - kwT) < 0.1 && eKl.getActiveFailures().indexOf('stuck_pzr_heaters') >= 0, kwOf(eKl).toFixed(1) + ' kW');
+    /* a save from before has none of the three fields. Read BEFORE any step: loaded and paused, the controls had nothing but a 0 to show */
+    var oldK = [40, null].map(function (pct) {
+      var e = new SH.PWR2Engine({}), l = new SH.PWR2Engine({}); run(e, 2); if (pct !== null) e.applyCommand({ action: 'set_heater', power_pct: pct }); run(e, 0.4);
+      var o = JSON.parse(JSON.stringify(e.saveState())), cut = 0, was = e.getControlState().heater_power_pct;
+      (function strip(q) { if (q && typeof q === 'object') Object.keys(q).forEach(function (k) { if (/^(heaters_stuck_on|pzr_heater_ask_kw|pzr_heaters_stuck_frac)$/.test(k)) { delete q[k]; cut++; } else strip(q[k]); }); })(o);
+      l.loadState(o); var a = l.getControlState().heater_ask_pct; run(l, 0.4);
+      return { was: was, cut: cut, paused: a, then: l.getControlState().heater_ask_pct, now: l.getControlState().heater_power_pct, f: l.getActiveFailures().length }; });
+    ck('#576: a save from before, loaded and still paused, shows the heaters at what was asked: 40 % by hand, and in AUTO its own share',
+       oldK[0].was > 39.9 && oldK[1].was > 5 && oldK.every(function (r) { return r.cut >= 2 && Math.abs(r.paused - r.was) < 1e-6 && Math.abs(r.then - r.now) < 1e-6 && r.f === 0; }),
+       oldK.map(function (r) { return r.was.toFixed(1) + ' -> ' + r.paused.toFixed(1); }).join(', ') + ' %');
     eK.applyCommand({ action: 'clear_failure', failure_id: 'stuck_pzr_heaters' }); run(eK, 0.4);
     ck('#576: cleared, the heaters go back to what was asked, 0', kwOf(eK) === 0 && eK.getActiveFailures().length === 0, kwOf(eK).toFixed(1) + ' kW');
     eK.applyCommand({ action: 'inject_failure', failure_id: 'stuck_pzr_heaters' });
@@ -3841,7 +3848,8 @@ var MUTATIONS = [
    "stuck_porv_open:   function (e, c) { EN.command(e, 'porv_stick', true); },", { grp: 'G' }],
   ['the share of the heaters that sticks never reaches them (#576)',
    "EN.command(e, 'pzr_heaters_stuck_on', c.severity !== undefined ? c.severity : 1);\n", "EN.command(e, 'pzr_heaters_stuck_on', 1);\n", { grp: 'G' }],
-  ['the heater controls read the stuck power as the demand (#576)', '100 * ts.pzr_heater_ask_kw /', '100 * ts.pzr_heater_kw /', { grp: 'G' }],
+  ['the heater controls read the stuck power as the demand (#576)', '(ts.pzr_heater_ask_kw !== undefined ? ts.pzr_heater_ask_kw : ts.pzr_heater_kw || 0)', '(ts.pzr_heater_kw || 0)', { grp: 'G' }],
+  ['an older save loads with the heater controls at 0 until the first step (#576)', ': ts.pzr_heater_kw || 0)', ': 0)', { grp: 'G' }],
   ['clearing leaves the heaters stuck on (#576)', "EN.command(e, 'pzr_heaters_stuck_on', 0);", ';', { grp: 'G' }],
   ['the menu\'s stuck fraction never reaches the valve (every stick is a whole valve)',
    "    return (typeof s === 'number' && isFinite(s)) ? Math.max(0, Math.min(1, s)) : true;",

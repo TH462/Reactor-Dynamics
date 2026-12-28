@@ -101,7 +101,7 @@
      ch3_board_steam.md bc7c13a44aaf04ff
      ch4_how_it_works.md c9b9fdb6e2d42db7
      ch5_running.md 2e7a728f50b5a9a8
-     ch6_when_things_go_wrong.md 8ceeaeeb8d7a5aa4
+     ch6_when_things_go_wrong.md acc05ad1a69766e1
      ch7_three_mile_island.md dc26b0ad7197db4b
      ch8_reference.md 313bb6c62d50790a
 -->
