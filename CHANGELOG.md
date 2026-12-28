@@ -59,20 +59,21 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.0-rc7] — 2026-12-27
 
-### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Power
+### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Full Power
 
 - **One press on TRIP BLOCKS, one change, shown at once.** The word on the button waited for the next broadcast, and a second quick press undid the first. The word now changes with the press, and further presses in the 0.7 seconds after it do not count.
 - **Startup Part 3 step 1 says that the TRIP BLOCKS rows are only a check.** They read BLOCKED already, and a press takes the block off. The rows have no outline while they are right. If one is not, the step says to press BLOCK on it once.
-- **WITHDRAW or INSERT held because the step asks for it runs at 10x in every row.** On "Type 100 in Load" of step 4 the clock stayed at 1x for as long as the button was held.
+- **While WITHDRAW or INSERT is held because the step asks for it, the clock runs at 10× in every row.** On "Type 100 in Load" of step 4 the clock stayed at 1x for as long as the button was held.
 - **Steps 3 and 4 say why Load must follow at once.** The falling boron warms the water, and the higher load takes that heat away. In step 4 the Instructor says it too when Load still reads 90 and ΔREF has passed +5.5 °F (3.1 °C). Before Load is typed, step 4 asks for the Load and not for INSERT.
 - **Step 4 waits for the full 100 MW.** Step 5 starts with something new: 5 plant-minutes of steady temperature.
-- **Hold Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the rods go back in.
+- **Hold Full Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the player moves the rods back in.
+- **Hold Full Power step 5 no longer says "hold WITHDRAW" and "do not withdraw" at once.** With the rods at 610 to 616 and the water under 575 °F (302 °C) both lines were due. WITHDRAW now stops at 610, and the boron line takes over.
 
 ### From the play test of 1.12.0-rc6 (2026-12-27)
 
 - **Hold Full Power is public.** It stands in the menu between the startup and the shutdown parts, and Startup Part 3 leads into it. The roadmap, home page, README and manual count it.
-- **The six gauges at the top draw the last 10 minutes of plant time**, before 3 minutes, on both boards and at every speed. A plant younger than that shows as much as there is. Rewind cuts the line back, a new start clears it.
-- **The frame and tab of the fast-forward are darker**, #73828f in place of #8393a0. From one speed to the next the dashes fade over in half a second; the clock itself changes at once. With reduced motion there is no fade, and a slow machine gets four steps.
+- **The six gauges at the top draw the last 10 minutes of plant time** (3 minutes until now), on both boards and at every speed. A plant younger than that shows as much as there is. Rewind cuts the line back, a new start clears it.
+- **The frame and tab of the fast-forward are darker**, #73828f in place of #8393a0. From one speed to the next the old dashes fade out and the new ones fade in over half a second; the clock itself changes at once. With reduced motion there is no fade, and a slow machine gets four steps.
 - **The Instructor's trend words and last line stand still.** With a coolant pump seal leak the text changed 269 times a minute at 1×, now 0.3; at 60× 93, now 3.5. A trip still shows within 10 plant-seconds.
 - **Sound stays in the test builds, and the public build does not mention it.** The steady turbine and pump tones are out of the test builds too. The manual's lines about sound are gone.
 

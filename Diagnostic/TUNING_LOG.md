@@ -47,6 +47,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Waiting for 100 MW in step 4 can cost one more hold.** The player who taps whenever the line says so, seed 42: rods 602 -> 612 at the end, ΔREF -3.2 -> +2.1 °F; seeds 7 and 3 unchanged (606, 605), and so is the player who reacts in 20 s (612, 613, 615). The check's bound went from 610 to 616 steps.
 - In `run_instructor_rules_a.js` a slip laid while the player holds a rod button leaves the button down: put `rod_stop` first.
 - `test/verify_warp_back_ui.js` can break a file other than `app.js` now (third entry of the change).
+- **Two rows of one step can contradict each other where their limits overlap.** Hold Full Power 5: "hold WITHDRAW" ran to step 616, "do not withdraw" began at 610. Found by reading the step as text, by no test. `run_ckl_short` now asks for exactly one of them at every rod position (13 positions had both).
 
 ## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
 

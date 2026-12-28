@@ -14250,11 +14250,11 @@
              '[data-item="ims2immsvn6"]', '[data-item="ims2immon9z"]', '[data-item="ims2imn1nny"]'],
       place: 'bottom',
       old: { title: 'Vital indications', body: '<p>Six tiles across the top of the board: <b>REACTOR POWER</b>, <b>AVG COOLANT TEMPERATURE</b>, <b>SUBCOOLING MARGIN</b>, <b>PRIMARY PRESSURE</b>, ' +
-        '<b>PRESSURIZER LEVEL</b> and <b>STEAM GENERATOR LEVEL</b>, the readings you watch first. Each one draws the last ten minutes under the number. ' +
+        '<b>PRESSURIZER LEVEL</b> and <b>STEAM GENERATOR LEVEL</b>, the readings you watch first. Each one draws the last 10 minutes under the number. ' +
         'The number turns amber when the reading reaches an alarm setpoint and red at a trip setpoint.</p>' },   // the old board's tiles
       title: 'The six readings to watch',
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
-        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last ten minutes. ' +
+        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last 10 minutes. ' +
         'Green is good, yellow is past an alarm limit and red is past a trip limit. ' +
         'The bar at the bottom shows the whole range. A number at an end is the limit where red begins. Outside bright green, words such as <b>58 to high</b> say how far it is to the next alarm, low or high.</p>'
     },
