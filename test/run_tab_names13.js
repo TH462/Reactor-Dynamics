@@ -1,6 +1,7 @@
 /* run_tab_names13.js: on the new board's desktop panel every text names the tab its control is on, by the name printed there.
  * Static. The walkthroughs, the Instructor's rules, the accident starts, and the sentences of the scanner and the live coach go through ui/board_tab_words.js, as on the page; the board's own list (RD.BoardCol.IN) says which box is on which tab.
  * 1 no tab the panel does not have;  2 the control named with a tab is on it, and a control over the tabs is given none;  3 the tab over a step's list holds every control of its actions;  4 no "under X" the panel does not print;  5 a second pass changes nothing;  6 the sources still name tabs (else 1 to 4 say nothing).
+ * 7 an action that names a tab in the source, over a list without a tab, still says where its control is, also when only its second sentence names it ("IR HIGH FLUX does not read BLOCKED. Press TRIP BLOCKS", 1.12.0's lines, 2026-12-28).
  * What the panel DRAWS on each tab is read in the browser by verify_walkthrough_board_ui.js. Each check is run again on a broken copy and must red. */
 'use strict';
 var fs = require('fs'), path = require('path'), vm = require('vm'), R = path.join(__dirname, '..'), pass = 0, fail = 0;
@@ -25,6 +26,12 @@ ck('the tab over a list holds every control of its actions', !has(A.L, /tab over
 ck('no name under or beside which the panel prints another', !has(A.L, /does not print/).length, has(A.L, /does not print/));
 var two = []; (function go(o, at) { Object.keys(o).forEach(function (k) { var v = o[k]; if (/^(cmd|hl|hl_watch|until|id|category|manual_ref|control|tab|at)$/.test(k)) return; if (typeof v === 'string') { var t = A.D.BoardTabWords.text(v, 'emergency'); if (t !== v) two.push(at + '.' + k + ': ' + v + ' -> ' + t); } else if (v && typeof v === 'object') go(v, at + '.' + (v.id || k)); }); })(A.T, '');
 ck('a text already turned stays as it is', !two.length, two);
+var lost = function (X) { var raw = JSON.parse(X.raw).walk, o = [], B = X.D.BoardTabWords, C = X.D.BoardCol; X.T.walk.forEach(function (p, i) { p.steps.forEach(function (st, j) { if (st.tab) return; (st.do || []).forEach(function (d, k) { ['t', 'line'].forEach(function (q) { var a = raw[i].steps[j].do[k][q]; if (!a || !/ tab\b/.test(a) || / tab\b/.test(d[q])) return; if (d[q].split(/[.;] |, then /).some(function (e) { var b = B.boxOf(e); return b && C.TOP.indexOf(b) < 0; })) o.push(p.id + ' ' + (j + 1) + ': ' + d[q]); }); }); }); }); return o; };
+ck('no action loses its tab because its first sentence names no control', !lost(A).length, lost(A));
+/* the lines that lead back from a slip (`sd`, `block`) do not choose the tab of a step: Raise Power went from At power to Startup with them, Pressure Control lost its tab (2026-12-28) */
+var tabs = function (D) { return JSON.stringify(D.MANUAL_PROCEDURES.pwr2.map(function (p) { return p.steps.map(function (s) { return [s.tab || '', s.at]; }); })); };
+var without = load(function (n, s) { return n === 'ui/board_tab_words.js' ? s.replace('RD.BoardTabWords = {', "RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st) { if (st.do) st.do = st.do.filter(function (d) { return !d.sd && !d.block; }); }); }); RD.BoardTabWords = {") : s; });
+ck('the lines that lead back from a slip do not choose the tab of a step', tabs(A.D) === tabs(without.D) && /"sd"/.test(A.raw) && !/"sd"/.test(without.raw));
 function red(what, re, edit) { var L; try { L = load(edit).L; } catch (e) { L = ['threw ' + e.message]; } ck('   red when broken: ' + what, has(L, re).length > 0, L.slice(0, 3)); }
 var on = function (f, a, b) { return function (n, s) { if (n !== f) return s; if (s.indexOf(a) < 0) throw new Error('nothing to break: ' + a); return s.replace(a, b); }; };
 var hard = function (t) { var f = function (n, s) { return s; }; f.late = function (D) { D.MANUAL_PROCEDURES.pwr2[0].purpose = t; }; return f; };
@@ -39,4 +46,6 @@ var OLDP = /beside Safety injection|line beside SCRAM|ON THIS CARD|The panel bel
 var turned = function (D) { return SCAN.map(function (q) { return D.BoardTabWords.text(q.replace(/^line beside/, 'The line beside'), 'emergency'); }).filter(function (q) { return OLDP.test(q); }); };
 ck('the scanner names no card, panel or line the desktop board does not have (' + SCAN.length + ' sentences)', SCAN.length >= 6 && !turned(A.D).length, turned(A.D));
 ck('   red when broken: one of them not turned', turned(load(on('ui/board_tab_words.js', "'beside ECCS'", "'beside Safety injection'")).D).length > 0);
+ck('   red when broken: a trip block\'s line known by its second sentence only', lost(load(on('ui/board_tab_words.js', "['does not read BLOCKED', 'blocks'],", ''))).length > 0);
+ck('   red when broken: they choose it', tabs(load(on('ui/board_tab_words.js', 'if (most && (d.sd || d.block)) return;', '')).D) !== tabs(without.D));
 console.log('\n' + pass + ' passed  ' + fail + ' failed'); process.exit(fail ? 1 : 0);
