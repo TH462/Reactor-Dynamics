@@ -892,7 +892,7 @@ var MUTATIONS = [
   ['a decay-heat lambda mistyped', '0.00130630', '0.00230630'],
   ['Lambda reverts to the old engine\'s stability crutch', 'Lambda:   2.0e-5', 'Lambda:   0.01'],
   ['the matrix exponential loses its squaring phase',
-   'for (var p = 0; p < sPow; p++) { matmulInto(out, out, _M2); for (q = 0; q < N * N; q++) out[q] = _M2[q]; }',
+   'for (var p = 0; p < sPow; p++) { matmulInto(out, out, _M2); out.set(_M2); }',
    ''],
   ['the Taylor core truncated far too early', 'k <= 12; k++', 'k <= 2; k++'],
   ['precursor production loses its 1/Lambda',
