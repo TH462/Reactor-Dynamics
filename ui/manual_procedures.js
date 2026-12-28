@@ -4254,6 +4254,7 @@
          * against a 571.8 degF programme). It reaches no protection setpoint and does not scram.
          * Out of band, not dangerous — the dangerous part was the check-off. */
         { text: 'Lower the load to 75 MW. The reactor follows the turbine.',
+          alarms: [{ id: 'pzr_pressure_low', why: 'because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.479 } }],   // MEASURED 2026-12-27 on the plant of Startup Part 3: in at +511 to 513 s, and still on when step 4 opens
           /* from both sides (2026-12-24): Raise Power ends at RATE 1, and at 1 the first 25 MW took 25 plant-minutes, so this walkthrough took 97, not 53 */
           stand: LP_STAND(75, 577, 302.5),
           do: [{ t: 'Load rate on the Turbine tab does not read 5. Type 5 in it and press Enter.', hl: RA, rows: [0, 1, 6], fix: true, until: { p: 'load_rate_mwe_min', op: '~', v: 5, tol: 0.05 } },
@@ -4469,6 +4470,7 @@
                    label: 'Reactor power below 70 %' }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
         { text: 'Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.',
+          alarms: [{ id: 'pzr_pressure_low', why: 'because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.479 } }],
           stand: LP_STAND(30, 562, 294.17),
           do: [{ t: 'Turbine tab: type 2 in Load rate and press Enter.', hl: RA, rows: [0, 4], until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },
                { t: 'Type 30 in Load and press Enter.', hl: LO, rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },

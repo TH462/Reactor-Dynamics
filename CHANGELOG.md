@@ -67,6 +67,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Steps 3 and 4 say why Load must follow at once.** Less boron warms the water, in step 4 also the rods, and the higher load takes that heat away. In step 4 the Instructor says it too when Load still reads 90 and ΔREF has passed +5.5 °F (3.1 °C). Before Load is typed, step 4 asks for the Load and not for INSERT.
 - **Step 4 waits for the full 100 MW.** Step 5 starts with something new: 5 plant-minutes of steady temperature.
 - **Hold Full Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the player moves the rods back in.
+- **Shutdown Part 1 lists "Pressurizer Pressure Low" in steps 2 and 4 too**, as possible. On the plant that Startup Part 3 leaves, it comes 8.5 plant-minutes into step 2 and is still on in step 4; only step 3 named it.
 - **Hold Full Power step 5 no longer says "hold WITHDRAW" and "do not withdraw" at once.** With the rods at 610 to 616 and the water under 575 °F (302 °C) both lines were due. WITHDRAW now stops at 610, and the boron line takes over.
 
 ### From the play test of 1.12.0-rc6 (2026-12-27)
