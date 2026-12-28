@@ -30,6 +30,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.1-rc1] — 2026-12-28
+
 ### Fixed — alarms that wavered with their gauges (2026-12-28)
 
 - **Twelve more alarms go out once instead of wavering with their gauge.** High Coolant Temperature goes out 1 °F (0.56 °C) past its limit, Low Subcooling Margin 2 °F (1.11 °C), and the pressurizer and steam generator level alarms 1.5 points. They come in where they did; no trip and no automatic action changes. Small-break LOCA, nobody at the controls: Pressurizer Level Far Below Program came in 8 times, now once. Steam break outside: Steam Generator Level Critical Low came in 5 times and stopped the fast-forward each time, now once. Heatup to cooldown: Pressurizer Level Above Program 44 times, now twice.
@@ -44,6 +46,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The line under the clock goes when the alarm it names has cleared.** "Dropped to real time — new alarm: ..." stayed until the next speed press. The clock itself stays where it is.
 - **A negative number in a number box is refused**, with the flash, and the old number comes back. It used to send the box's low limit. A box whose range goes below zero still takes one.
 - **Startup Part 3, steps 2 to 5, say what a shut Letdown leads to**: "Left shut, the level rises to a reactor trip at 87 %." Measured: shut in step 2 and never opened, Pressurizer level went from 28 to 81 % in 50 plant-minutes and the reactor tripped.
+
+### Removed — the old lessons (2026-12-28)
+
+- **The two lessons that no menu offered are out of the code** (owner, 2026-12-23: "scrap the old lessons completely"): the guided chat at full power and the shutdown lesson, their page code and their five test runners. The board page asks for 5 files fewer, 93 KB less script and style, 23 KB as sent. The new test lesson stays, hidden.
+- **A game saved inside the old chat lesson opens in Free Play, on its own plant, at 1×,** and says: "The lesson in this saved game is no longer in the simulator. Its plant is open in Free Play." Migration: none needed, the save itself is not changed.
+- The simulator no longer sends the usage event of that lesson's parts, and privacy.html no longer lists it. The usage pages still read the old rows.
 
 ### Changed — faster (2026-12-28)
 

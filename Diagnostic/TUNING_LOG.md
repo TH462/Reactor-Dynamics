@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-i (lane/rel1121: 1.12.1-rc1, first half)
+
+- **Letdown shut and never opened, Startup Part 3 (the line taken out, default seed).** Shut in step 2: Pressurizer level 28 to 81 % in 50 plant-minutes, tripped (87 %). Shut in step 3: 33 to 76 %, tripped at 53 min. Shut in step 4 or 5 the part finishes first, at 62 to 71 %. So steps 2 to 5 now name the trip.
+- **The waiting line names the speed button** only while the button is offered; its room is always kept (one 19 px line in 21 of 49 waiting lines at 1366x768, 25 on a phone).
+- TRAP: a value put into an attribute by string (`data-w="..."`) with a quote in the text ends the attribute; the room was then too short and the row under it moved 19 px. A page test at 300 px card width sees it.
+- TRAP: a count taken right after a press reads what was drawn before it. At a processor slowed 12x `verify_warp_back_ui` read 0 rings on a sound page, and its injection passed for the wrong reason. `RD_SLOW=12` slows both runners.
+- TRAP: the redraw key of the idle Instructor text held the old lesson's id, and only that id noticed the change from the Simplified PWR to the full plant. Taking the lesson out left the wrong text standing; the key names the plant now.
+- LEFT in the Instructor layer, with no shipped content on it: `watch`, `trend`, `scope`, `ask_buttons`, `pace`.
+
 ## Session log — 2026-12-28-develop-d (lane/int112: saves of the public 1.11.2 opened in the 1.12.0 candidate)
 
 - 150 saves written by 2c52c71 (every step of seven walkthroughs, finished, entered and in the middle) opened in the candidate and run 10 plant-minutes: no error, no trip that the old version does not have. 16 more went through both real pages.
