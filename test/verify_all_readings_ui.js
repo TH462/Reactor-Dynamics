@@ -45,8 +45,10 @@ async function measure(p) {
   names.forEach(function (n) { if (seen[n]) bad.push('two readings are called "' + n + '"'); seen[n] = 1; if (!n || /^(Valve|Pressure|State|Pump|Temperature)$/.test(n) && n !== MSIV) bad.push('a reading is only called "' + n + '"'); });
   return { bad: bad, n: L.length, small: S.small, L: L, names: names };
 }
-async function open(b, w, st) {
-  var p = await b.newPage({ viewport: { width: w[0], height: w[1] } }), s = STATES[st]; await p.goto(URL + s[0]); await p.waitForTimeout(1300);
+async function open(b, w, st, ch) {   // ch: [file, what stands in it, what stands there instead]: a defect put in
+  var p = await b.newPage({ viewport: { width: w[0], height: w[1] } }), s = STATES[st]; p.changed = 0;
+  if (ch) await p.route('**/' + ch[0] + '*', function (g) { var t = fs.readFileSync(path.join(__dirname, '..', 'ui', ch[0]), 'utf8'), n = t.split(ch[1]).join(ch[2]); p.changed = t.split(ch[1]).length - 1; g.fulfill({ body: n, contentType: 'text/javascript' }); });
+  await p.goto(URL + s[0]); await p.waitForTimeout(1300);
   await p.evaluate(async function (s) { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var v = RD.__dev.service(); v.stop(); v.attentionStops = false; s[1].forEach(function (c) { v.handleCommand(c); }); v.advanceCycles(Math.round(s[2] * 10)); v._broadcast(v._assembleWithInstructor()); await new Promise(function (d) { setTimeout(d, 500); }); }, s);
   return p;
 }
@@ -61,6 +63,15 @@ async function all(p, on) { await p.evaluate(async function (on) { var e = docum
       ck(k + ': no text lies on another one or on the drawing, none is cut', M.n > 40 && !M.bad.length, M.bad.join('; ') || M.n + ' texts'); if (SHOTS) await p.screenshot({ path: path.join(SHOTS, k.replace(/ /g, '_') + '.png') });
     }
     await p.close();
+  }
+  /* each kind of defect is seen, and by the words that say it */
+  if (!arg('-w') && !arg('-s')) for (var q of [
+    ['the relief tank\'s reading 40 to the right, on the steam generator', ['board_layout.js', 'bdPrtPress: [949, 271,', 'bdPrtPress: [989, 271,'], /\(bdPrtPress\) on the drawing/],
+    ['Hydrogen on the line of Containment pressure', ['board_ctl.js', "[802, 235, '', 'containment', [['Hydrogen'", "[802, 222, '', 'containment', [['Hydrogen'"], /\(bdCtmtPress\) on "|on "Containment pressure"/],
+    ['Injection pressure at the lower edge', ['board_layout.js', 'ims3w1lj7n6: [1087.5, 765.4,', 'ims3w1lj7n6: [1200, 788,'], /cut by the edge/],
+    ['the accumulator\'s valve called only Valve', ['board_ctl.js', "[['Accumulator valve',", "[['Valve',"], /only called "Valve"|two readings are called "Valve"/],
+    ['two readings with one name', ['board_ctl.js', "[['Hydrogen',", "[['Air',"], /two readings are called "Air"/]]) {
+    p = await open(b, [1863, 998], 'power', q[1]); await all(p, true); M = await measure(p); var hit = M.bad.filter(function (x) { return q[2].test(x); }); ck('INJECTED ' + q[0] + ': red', p.changed === 1 && hit.length > 0, p.changed ? hit[0] : 'nothing changed'); await p.close();
   }
   await b.close(); console.log('\nverify_all_readings_ui: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('FAIL  ' + (e && e.stack || e)); process.exit(1); });

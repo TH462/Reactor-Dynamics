@@ -52,15 +52,17 @@
   var NAME = {
     imrr4fnxhlc: 'Hot leg|Hot', imrr4g29a7c: 'Cold leg|Cold', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
     ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Auxiliary pump|Aux. pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor|Gov.', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
-    imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Injection pressure|Inj. press.', imrppyp0wfo: 'Accumulator', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment pressure|Containment',
+    imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Intermediate range', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
-    imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Valve', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Auxiliary feed valve', '=imrppxt2aqd': 'Accumulator valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
+    imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Valve', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
     imro6qpci2d: 'ΔT hot − cold', bdTrefDev: 'ΔREF, temp minus target|ΔREF', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Holds', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
     ims2jva1ff5: 'Boron', imrpk4pjcpd: 'Control rods|Rods', imrppeh5hkb: 'Output', imrzl4b7g9m: 'Reactor power', ims2immk7ks: 'Average coolant temp|Average coolant', ims2immxl2s: 'Subcooling margin', ims2immsvn6: 'Primary pressure', ims2immon9z: 'Pressurizer level', ims2imn1nny: 'Steam generator level|Steam gen. level'
   };
   var wide = false;   // while the desktop's panel is built: it has room for the long names also where the diagram is small
   function word(x) { var a = x.split('|'); return small && !wide && a[1] ? a[1] : a[0]; }
-  function nm(id) { return word(NAME[id] || ''); }
+  /* the desktop's diagram has no tab heading over a reading: there the name says by itself which part it belongs to (owner, 2026-12-28) */
+  var ALONE = { ims3w1lj7n6: 'Injection pressure|Inj. press.', imrppyp0wfo: 'Accumulator|Accum.', bdCtmtPress: 'Containment pressure|Containment' };
+  function nm(id) { return word(pp() && ALONE[id] || NAME[id] || ''); }
 
   /* A reading's place, worked out by tools/board_card_outlines.js: [x, y, group, always, line, how]. x, y = its top left ('r' in how: top right). line =
    * points, the last one on the part. how: k the short name, 1 one line, r right-aligned, n no name (it stands inside its part), v a valve or dump

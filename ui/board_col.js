@@ -12,7 +12,7 @@
   var K3 = function (a, b, c, y) { return [[a, 10, y, 55, 25], [b, 70, y, 55, 25], [c, 130, y, 55, 25]]; };
   var TIGHT = {
     rod: [175, 'ROD CONTROL', 'P', [C(5, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 150, 55, 22], ['imrpk8grvcz', 70, 150, 55, 22], ['imrpk8kjsjs', 130, 150, 55, 22]]],
-    load: [56, 'TURBINE-GENERATOR', 'S', [C(5, '', '=way'), T(10, 29, 'LOAD'), ['imro8rmka2y', 50, 22, 78, 30], ['imro8lddxi', 136, 24, 49, 25]]],
+    load: [56, 'TURBINE-GENERATOR', 'S', [C(5, '', '=way'), T(10, 29, 'LOAD'), ['imro8rmka2y', 49, 22, 86, 30], ['imro8lddxi', 139, 24, 46, 25]]],
     boron: [56, 'BORON', 'P', [['ims2jva1ff5', 122, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 23, 55, 28], ['imrpq29jo7t', 75, 22, 110, 30]]],
     shut: [59, 'SHUTDOWN', 'P', [['imrpnzfsfcx', 185, 2], ['imrpnyaxsb3', 10, 25, 85, 28], ['imrpnyf37ju', 100, 25, 85, 28]]],
     om: [42, '', 'P', [['bdOneOverM', 6, 5, 83, 32]], 1], blocks: [42, '', 'P', [['imrsk4xz2dm', 6, 5, 83, 32]], 1], mg: [42, '', 'P', [['bdRodMg', 6, 4, 83, 34]], 1],
@@ -33,9 +33,9 @@
   };
   var TABS = { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, TOP = ['rod', 'load', 'boron'],
     /* THE SAME BOX AT THE SAME PLACE (owner, 2026-12-28): two rows of half boxes first, as high in every tab, then the long ones, so that TRIP BLOCKS, RCP, AUX FEED, LETDOWN, CHARGING, SG FEED, TURBINE and the pressurizer lie where they lie in every tab that
-     * has them; STEAM DUMP is always the last. ECCS stands on Emergency alone: with it the third tab does not fit a window 768 high.
+     * has them; STEAM DUMP alone does not. ECCS stands on Emergency alone: with it the third tab does not fit a window 768 high.
      * No key that stops something or lets water out (ECCS STOP, RCP OFF, PORV OPEN) lies where another tab has a harmless one that is pressed often, and a box of two tabs stands high in both */
-    IN = { startup: ['om', 'blocks', 'afw', 'ltd', 'feed', 'turbine', 'shut', 'dump'], power: ['rcp', 'blocks', 'cond', 'ltd', 'feed', 'turbine', 'pzr'], cooldown: ['rcp', 'blocks', 'afw', 'ltd', 'chg', 'rhr', 'accum', 'pzr', 'dump'], emergency: ['rcp', 'mg', 'afw', 'ltd', 'chg', 'eccs', 'adv', 'valves', 'dump'] };   // searched 2026-12-27: ECCS STOP, AUX FEED STOP and the AFW valve have 8 px of the screen round them clear of every key of another tab that an accident asks for (12 were nearer before), and no other stopping key lies under one
+    IN = { startup: ['om', 'blocks', 'afw', 'ltd', 'feed', 'turbine', 'dump', 'shut'], power: ['rcp', 'blocks', 'cond', 'ltd', 'feed', 'turbine', 'pzr'], cooldown: ['rcp', 'blocks', 'afw', 'ltd', 'chg', 'rhr', 'accum', 'pzr', 'dump'], emergency: ['rcp', 'mg', 'afw', 'ltd', 'chg', 'eccs', 'adv', 'valves', 'dump'] };   // searched 2026-12-27: ECCS STOP, AUX FEED STOP and the AFW valve have 8 px of the screen round them clear of every key of another tab that an accident asks for (12 were nearer before), and no other stopping key lies under one
   /* the old boxes: [the rectangle on the old board, what is left out, what is added] */
   var OUT = { feed: 'ims3wlt33dv ims3wv8ph9p ims3wm0d0bu imrsgkz4lq0', load: 'imrppilyy52 imrppim9gdg imrppeh5hkb imrppej8ulo' };
   var WAS = { rod: [330, 190, 195, 235, 'imrpk3wvydp|imrpny66npx'], load: [1455, 190, 195, 170], boron: [330, 430, 195, 115], pzr: [330, 550, 195, 235], feed: [1455, 505, 195, 140], dump: [1455, 365, 195, 135], afw: [1455, 650, 195, 60], cond: [1455, 715, 195, 70], rhr: [1060, 605, 90, 175], ltd: [1345, 605, 90, 117], eccs: [1155, 605, 90, 117], chg: [1250, 605, 90, 117] };

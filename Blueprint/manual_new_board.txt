@@ -187,7 +187,7 @@ Two gauges change with the work you do. Below 1 % power, **Reactor power** shows
 
 Click a gauge to see it large, with the last ten minutes and every limit written beside it. Click the × to close it.
 
-**Above the reactor** on the diagram stand the gauges you need for the rods: **ΔREF** (how far the coolant is from its target temperature), **Startup rate**, the neutron counter in use, **ΔT** (hot pipe minus cold pipe) and the position of the control rods.
+**Above the reactor** on the diagram stand the gauges you need for the rods: **ΔREF** (how far the coolant is from its target temperature), **Startup rate**, the neutron counter in use, **ΔT** (hot pipe minus cold pipe) and the position of the control rods. **Startup rate** is green up to 0.7 decades per minute (DPM), yellow up to 1 and red above. At power it is gray, because it says nothing there. With **Readings** set to **All**, **Rods to limit** says how many steps the control rods may still go in, and **Safety trips** how many trips you have blocked.
 
 ### 2.1.2 The control panel
 
@@ -206,10 +206,10 @@ Click a tab, or press its key on your keyboard. Press the key of the open tab to
 
 | Tab | Key | What is under it |
 |---|---|---|
-| **Startup** | S | **TRIP BLOCKS**, **1/M PLOT**, **AUX FEED WATER**, **SG FEED**, **TURBINE**, **LETDOWN**, **SHUTDOWN** rods, **STEAM DUMP** |
-| **At power** | P | **TURBINE**, **LETDOWN**, **CONDENSER COOLING**, **PRESSURIZER (PZR)** with **SPRAY** and **HEATER**, **SG FEED** |
-| **Heatup, cooldown** | H | **RCP**, **TRIP BLOCKS**, **RHR**, **ACCUMULATORS**, **ECCS**, **PRESSURIZER (PZR)**, **STEAM DUMP** |
-| **Emergency** | E | **RCP**, **ROD MG**, **AUX FEED WATER**, **CHARGING**, **ECCS**, **ATMOS DUMP**, the valves **PORV**, **BLOCK**, **MSIV** and **AFW**, **STEAM DUMP** |
+| **Startup** | S | **1/M PLOT**, **TRIP BLOCKS**, **AUX FEED**, **LETDOWN**, **SG FEED**, **TURBINE**, **STEAM DUMP**, **SHUTDOWN** rods |
+| **At power** | P | **RCP**, **TRIP BLOCKS**, **WATER TEMP** of the condenser, **LETDOWN**, **SG FEED**, **TURBINE**, **PRESSURIZER (PZR)** with **SPRAY** and **HEATER** |
+| **Heatup, cooldown** | H | **RCP**, **TRIP BLOCKS**, **AUX FEED**, **LETDOWN**, **CHARGING**, **RHR**, **ACCUMULATORS**, **PRESSURIZER (PZR)**, **STEAM DUMP** |
+| **Emergency** | E | **RCP**, **ROD MG**, **AUX FEED**, **LETDOWN**, **CHARGING**, **ECCS**, **ATMOS DUMP**, the valves **PORV**, **BLOCK**, **MSIV** and **AFW**, **STEAM DUMP** |
 
 Some controls stand under more than one tab. They are the same control, so it does not matter where you press it.
 
@@ -238,8 +238,9 @@ This manual names readings that you see only with **All**. If you miss one, pres
 | **CHARGING**, **LETDOWN** | Water into and out of the reactor loop | **Charging**, **Letdown** |
 | **ECCS** | Safety injection, the emergency pumps | **Injection** |
 | **RHR** | Cooldown system, for a cool plant | **Cooldown**, **Cooler** |
+| **ACCUMULATORS** | The tank that empties into the loop by itself, and its valve | **Accumulator**, **Accumulator valve** |
 | **SG FEED** | Main feedwater | **Feed flow** |
-| **AUX FEED WATER**, **AFW** | Auxiliary feedwater and its valve | **Auxiliary feed** |
+| **AUX FEED**, **AFW** | Auxiliary feedwater and its valve | **Auxiliary feed**, **Auxiliary feed valve** |
 | **MSIV** | Main steam valve | **Valve**, in the steam pipe |
 | **STEAM DUMP** | Steam to the condenser | **Dump** |
 | **ATMOS DUMP** | Steam to the air | **To air** |
@@ -258,7 +259,7 @@ The rods have no **AUTO** on this plant.
 <<<
 On the **ECCS** and **AUX FEED WATER** cards, **AUTO** means ready. The pumps stand still until a safety signal starts them.
 ===
-Under **ECCS** and **AUX FEED WATER**, **AUTO** means ready. The pumps stand still until a safety signal starts them.
+Under **ECCS** and **AUX FEED**, **AUTO** means ready. The pumps stand still until a safety signal starts them.
 >>>
 <<<
 The color says whether the setting fits the plant at this moment. The same button can change color while you do nothing, because the plant changed.
@@ -281,7 +282,7 @@ The color says whether the setting fits the plant at this moment. It can change 
 <<<
 Several colors depend on how hot the plant is. Hot is above 350 °F (176.7 °C). Cold is below 200 °F (93.3 °C).
 ===
-Some colors depend on how hot the plant is. **OFF** under **RCP** and **STOP** under **AUX FEED WATER** are red above 350 °F (176.7 °C). Below 200 °F (93.3 °C), **ISOLATE** under **RHR** is red. **OFF** under **SPRAY**, **HEATER** and **CHARGING** and **STOP** under **ECCS** are yellow until the plant is that cold. **OFF** under **CHARGING** turns red when the pressurizer level is too low. A yellow rod button means the bank is moving.
+Some colors depend on how hot the plant is. **OFF** under **RCP** and **STOP** under **AUX FEED** are red above 350 °F (176.7 °C). Below 200 °F (93.3 °C), **ISOLATE** under **RHR** is red. **OFF** under **SPRAY**, **HEATER** and **CHARGING** and **STOP** under **ECCS** are yellow until the plant is that cold. **OFF** under **CHARGING** turns red when the pressurizer level is too low. A yellow rod button means the bank is moving.
 >>>
 <<<
 | Lit button | Hot | Between | Cold |
@@ -372,7 +373,7 @@ Hold the phone upright. The screen has these parts, from the top:
 | **ECCS** | **Safety injection**, on the Primary inventory tab |
 | **ACCUMULATORS** | **Accumulator**, on the Primary inventory tab |
 | **RHR**, **HX SPLIT** | **Cooldown (RHR)** and **Cooler flow**, on the Primary inventory tab |
-| **AUX FEED WATER**, **AFW** | **Aux. feed** and its **Valve**, on the Secondary tab |
+| **AUX FEED**, **AFW** | **Aux. feed** and its **Valve**, on the Secondary tab |
 | **SG FEED** | **Main feed**, on the Secondary tab |
 | **MSIV** | **Steam valve**, on the Secondary tab |
 | **STEAM DUMP**, **DUMP SETPOINT** | **Steam dump** and **Dump setting**, on the Secondary tab |
@@ -658,7 +659,7 @@ Two small flows keep the right amount of water in the reactor loop. The charging
 | Change the boron | Type the new value on the **BORON** card and press Enter |
 | Stop a boron change | Press **STOP** on the **BORON** card |
 ===
-**AUTO** under **CHARGING** and **OPEN** beside **LETDOWN** let the plant hold the level. **CHARGING** is on the Emergency tab. **LETDOWN** is on the Startup tab and the At power tab. To set the charging flow yourself, press **MANUAL** and type gallons per minute in the box that appears. Section 2.5.5 covers the boron.
+**AUTO** under **CHARGING** and **OPEN** beside **LETDOWN** let the plant hold the level. **CHARGING** is on the Heatup, cooldown tab and the Emergency tab. **LETDOWN** is on every tab. To set the charging flow yourself, press **MANUAL** and type gallons per minute in the box that appears. Section 2.5.5 covers the boron.
 >>>
 <<<
 At full power the flows on the tank read about 7 gpm (26 L/min) **CHARGING**, 12 gpm (45 L/min) **LETDOWN** and 5 gpm (19 L/min) **SEAL INJ**. Seal injection is water the charging pump sends to the coolant pump's shaft seals. It ends up in the loop too, so in and out balance.
@@ -744,7 +745,7 @@ At full power these three systems stand ready and do nothing.
 <<<
 The **ECCS** card (emergency core cooling system) runs the pumps that push borated water from the tank marked **ECCS TANK** into the loop. Leave it in **AUTO**.
 ===
-Safety injection puts water back into the reactor in an emergency. The board calls it **ECCS**, for emergency core cooling system. Its pumps push borated water into the loop, from the pipe marked **Injection water** on the diagram. Its controls are on the Emergency tab and on the Heatup, cooldown tab. Leave it in **AUTO**.
+Safety injection puts water back into the reactor in an emergency. The board calls it **ECCS**, for emergency core cooling system. Its pumps push borated water into the loop, from the pipe marked **Injection water** on the diagram. Its controls are on the Emergency tab. Leave it in **AUTO**.
 >>>
 <<<
 The same signal trips the reactor, shuts off main feedwater, starts auxiliary feedwater and switches the pressurizer heaters off. The alarm is **Safety Injection Actuated (emergency core cooling)**. **STOP** does not prevent the signal. It only keeps these pumps from starting, and **MODE** then reads **NOT AUTO**. If the pumps are called for while all AC power is lost, **MODE** reads **NO POWER** in red.
@@ -799,7 +800,7 @@ The button **OPEN** or **CLOSE** is beside **ACCUMULATORS** on the Heatup, coold
 <<<
 The containment is the thick building around the reactor. It keeps steam and radioactive material inside if a pipe breaks. The **CONTAINMENT** card has one reading, **PRESSURE**, and no controls. It reads about 0 psig, which means the same pressure as the air outside.
 ===
-The containment is the thick building around the reactor. It has readings and no controls. They are at the top left of the diagram with **Readings** set to **All**: **Containment** is the pressure in the building, and under it stand the air temperature, the fans and the spray. The four fans cool the air. They turn on the diagram while they run. The spray is drawn under them. **Containment** reads about 0 psig, which means the same pressure as the air outside.
+The containment is the thick building around the reactor. It has readings and no controls. They stand in the top of the dome on the diagram with **Readings** set to **All**: **Air** is the temperature, **Containment pressure** the pressure in the building, **Hydrogen** the share of that gas in the air. **Fans** and **Containment spray** say what these two do. The four fans cool the air. They turn on the diagram while they run. The spray is drawn under them. **Containment pressure** reads about 0 psig, which means the same pressure as the air outside.
 >>>
 <<<
 | 3.5 psig (0.024 MPa) | Alarm: **Containment Pressure High (SI signal)**. Emergency injection starts, and the fan coolers start soon after |
@@ -811,7 +812,7 @@ You cannot start or stop the sprays or the fans yourself.
 
 | At full power | What **PRESSURE** did |
 ===
-| At full power | What **Containment** did |
+| At full power | What **Containment pressure** did |
 >>>
 
 ## ch3_board_steam.md
@@ -861,7 +862,7 @@ The card then reads **ISOLATED**, and auxiliary feedwater takes over.
 <<<
 | Let the pumps start by themselves | Press **AUTO** on the **AUX FEED WATER** card. This is the normal position with the plant hot |
 ===
-| Let the pumps start by themselves | Press **AUTO** under **AUX FEED WATER** on the Startup tab or the Emergency tab. This is the normal position with the plant hot |
+| Let the pumps start by themselves | Press **AUTO** under **AUX FEED** on the Startup, Heatup, cooldown or Emergency tab. This is the normal position with the plant hot |
 >>>
 <<<
 | Shut off the water without stopping the pumps | Press **CLOSE** beside the valve above the pumps on the drawing |
@@ -908,18 +909,33 @@ Its controls are under **STEAM DUMP** on the Startup, Heatup, cooldown and Emerg
 | It reads | Meaning |
 >>>
 <<<
+| **TAVG** | The dump follows coolant temperature. It stays shut unless the load falls fast or the turbine trips. After a trip it stays in **TAVG** until you press **AUTO** |
+===
+| **HOLDS TEMP** | The dump follows coolant temperature. It stays shut unless the load falls fast or the turbine trips. After a trip it stays in **HOLDS TEMP** until you press **AUTO** |
+>>>
+<<<
+| **STM PRESS** | Holding steam pressure at the setpoint |
+===
+| **HOLDS PRESSURE** | Holding steam pressure at the setpoint |
+>>>
+<<<
+| **LO TAVG** | Held shut because the coolant is below 543 °F (283.9 °C) |
+===
+| **TOO COLD** | Held shut because the coolant is below 543 °F (283.9 °C) |
+>>>
+<<<
 | **NO VACUUM** or **NO CIRC WTR** | Held shut because the condenser cannot take the steam |
 
 ===
 | **NO VACUUM** or **NO CIRC WTR** | Held shut because the condenser cannot take the steam |
 
-The diagram says the same at **Dump control**, but it writes **TAVG** as **Coolant temp** and **STM PRESS** as **Steam pressure**.
+The diagram says the same at **Dump control**.
 
 >>>
 <<<
 **Cooling down.** After a trip, press **AUTO** first and check that the card reads **STM PRESS**. While it reads **TAVG**, **DUMP SETPOINT** does nothing. Then type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
 ===
-**Cooling down.** After a trip, press **AUTO** first and check that **STEAM DUMP** reads **STM PRESS**. While it reads **TAVG**, **DUMP SETPOINT** does nothing. Then type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
+**Cooling down.** After a trip, press **AUTO** first and check that **STEAM DUMP** reads **HOLDS PRESSURE**. While it reads **HOLDS TEMP**, **DUMP SETPOINT** does nothing. Then type a lower value in **DUMP SETPOINT**. The dump lowers the pressure at a rate that cools the coolant by 60 °F (33.3 °C) an hour. From 1020 to 900 psi (7.03 to 6.21 MPa) took about 15 minutes. A higher value shuts the dump at once, and the pressure rises as the plant warms.
 >>>
 <<<
 The valve is on the drawing beside the steam generator. The **ATMOS DUMP** card works it. It needs no condenser, and it still works with the main steam valve shut.
@@ -993,7 +1009,7 @@ The condenser stands under the turbine and turns its steam back into water. Cold
 <<<
 You control one thing, on the **CONDENSER COOLING** card: **WATER TEMP**, the temperature of the outside water. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
 ===
-You control one thing, under **CONDENSER COOLING** on the At power tab: **WATER TEMP**, the temperature of the outside water. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
+You control one thing, on the At power tab: **WATER TEMP**, the temperature of the outside water. The range is 35 to 85 °F (1.7 to 29.4 °C). Every start uses 50 °F (10 °C).
 >>>
 <<<
 | Vacuum, **COND VAC** | What happens |
@@ -1191,7 +1207,7 @@ The plant diagram always shows the real plant: the water, the steam and where ea
 1. On the Heatup, cooldown tab, press **ON** under **RCP**. RCP is the reactor coolant pump. Check that **Coolant flow** passes 90 %.
 2. Press **FAST**. On the Startup tab, click **WITHDRAW** under **SHUTDOWN** once. The shutdown bank goes all the way out in about 9 minutes. It is out so that a trip has rods to drop.
 3. Check that **TRIP** is lit beside **LOAD**, and **CLOSE** under **STEAM DUMP** on the Heatup, cooldown tab. Any steam that leaves takes your heat with it.
-4. Press **AUTO** under **AUX FEED WATER** on the Startup tab. The steam generator is already full enough, so it reads **HOLDING**.
+4. Press **AUTO** under **AUX FEED** on the Startup tab. The steam generator is already full enough, so it reads **HOLDING**.
 5. Press **OPEN** under **LETDOWN** on the Startup tab. Letdown is the path that lets coolant out.
 6. On the Heatup, cooldown tab, press **AUTO** under **SPRAY** and **OFF** under **HEATER**.
 7. On the same tab, type 0 in **HX SPLIT** under **RHR**. RHR is residual heat removal, the shutdown cooling system. **HX SPLIT** reads 10 % at the start, just enough to carry away the decay heat. Above 0 % it cools the water you are trying to heat.
@@ -1271,7 +1287,7 @@ Type 920 in the **BORON** box above the tabs and press Enter. Wait until the wor
 <<<
 Before you go on, check that **AUTO** is lit on the **AUX FEED WATER**, **STEAM DUMP** and **ECCS** cards.
 ===
-Before you go on, check that **AUTO** is lit under **AUX FEED WATER** and **STEAM DUMP** on the Startup tab, and under **ECCS** on the Heatup, cooldown tab.
+Before you go on, check that **AUTO** is lit under **AUX FEED** and **STEAM DUMP** on the Startup tab, and under **ECCS** on the Emergency tab.
 >>>
 <<<
 **1/M PLOT** draws the prediction (section 2.3.4). Add the first point before any rod moves.
@@ -1322,7 +1338,7 @@ Press **SLOW** and tap **WITHDRAW** one step at a time, a minute apart, until **
 ===
 1. On the Startup tab, type 50 in the box under **SG FEED** and press Enter. Wait for **Steam gen. level** to reach 60 %. This takes several minutes.
 2. Press **AUTO** under **SG FEED**.
-3. Press **STOP** under **AUX FEED WATER**, then **AUTO**. It reads **STANDBY**. The pumps are off, ready to start by themselves.
+3. Press **STOP** under **AUX FEED**, then **AUTO**. It reads **STANDBY**. The pumps are off, ready to start by themselves.
 >>>
 <<<
 If you press **AUTO** on **SG FEED** at 35 %, **AUTO** feeds cold water quickly to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
@@ -1336,7 +1352,7 @@ If you press **AUTO** under **SG FEED** at 35 %, **AUTO** feeds cold water quick
 ===
 1. Tap **WITHDRAW** twice, wait a minute, and repeat until **Reactor power** reads above 5 %. This is Mode 1.
 2. Press **LATCH** under **TURBINE** on the Startup tab. Type 10 in **LOAD**.
-3. **AUTO** under **STEAM DUMP** on the Startup tab turns yellow. Press it. It turns green and **STEAM DUMP** reads **TAVG**.
+3. **AUTO** under **STEAM DUMP** on the Startup tab turns yellow. Press it. It turns green and **STEAM DUMP** reads **HOLDS TEMP**.
 >>>
 <<<
 5. When power is above 9 %, open **TRIP BLOCKS**. Press **BLOCK** on **IR HIGH FLUX** and on **PR HIGH (LOW SETPT)**. Check that both rows read **BLOCKED**. These two trips are for startups only.
@@ -1404,7 +1420,7 @@ Press **SLOW** and keep **Coolant temp** between 575 and 588 °F (301.7 and 308.
 3. Check that **SG PRESS** stays near 1020 psi and the dump valve on the drawing is a little open. That is the heat the fuel still makes.
 ===
 1. Press **SCRAM** twice. Both banks drop. The turbine trips with the reactor, so **Output** and **LOAD** both go to 0.
-2. Press **AUTO** under **STEAM DUMP** on the Heatup, cooldown tab, even if it is green. The word beside **STEAM DUMP** changes from **TAVG** to **STM PRESS**, and the dump holds steam pressure at 1020 psi (7.03 MPa).
+2. Press **AUTO** under **STEAM DUMP** on the Heatup, cooldown tab, even if it is green. The word beside **STEAM DUMP** changes from **HOLDS TEMP** to **HOLDS PRESSURE**, and the dump holds steam pressure at 1020 psi (7.03 MPa).
 3. Check on the diagram that the steam pressure stays near 1020 psi and that **Dump** is a little open. That is the heat the fuel still makes.
 >>>
 <<<
@@ -1471,7 +1487,7 @@ Once **ALIGN** is lit:
 4. Press **STOP** on the **AUX FEED WATER** card. RHR removes the heat now.
 ===
 3. Press **OFF** under **RCP** on the same tab.
-4. Press **STOP** under **AUX FEED WATER** on the Startup tab. RHR removes the heat now.
+4. Press **STOP** under **AUX FEED** on the Heatup, cooldown tab. RHR removes the heat now.
 >>>
 <<<
 6. When pressure is below 330 psi (2.275 MPa), press **OFF** under **SPRAY**. It took 10 to 26 minutes.
@@ -1635,7 +1651,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 <<<
 **What to do.** Check that **AUX FEED WATER** is in **AUTO** and delivering. Check that the relief valve closed.
 ===
-**What to do.** Check that **AUX FEED WATER** on the Emergency tab is in **AUTO** and delivering. Check that the relief valve closed.
+**What to do.** Check that **AUX FEED** on the Emergency tab is in **AUTO** and delivering. Check that the relief valve closed.
 >>>
 <<<
 **What happened.** Main feed runs at 120 %, and the **SG FEED** card changes nothing.
@@ -1661,13 +1677,13 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 1. Check that **AUX FEED WATER** is feeding and **ATMOS DUMP** is in **AUTO**.
 2. Press **HEATER AUTO**. The heaters do not come back by themselves.
 ===
-1. On the Emergency tab, check that **AUX FEED WATER** is feeding and **ATMOS DUMP** is in **AUTO**.
+1. On the Emergency tab, check that **AUX FEED** is feeding and **ATMOS DUMP** is in **AUTO**.
 2. Press **AUTO** under **HEATER** on the At power tab. The heaters do not come back by themselves.
 >>>
 <<<
 **What to do.** Protect the steam generator, which is your only cooling. Check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and **MODE** on the **ECCS TANK** reads **NO POWER**.
 ===
-**What to do.** Protect the steam generator, which is your only cooling. On the Emergency tab, check **AUX FEED WATER** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and the word beside **ECCS** reads **NO POWER**.
+**What to do.** Protect the steam generator, which is your only cooling. On the Emergency tab, check **AUX FEED** in **AUTO** and **ATMOS DUMP** in **AUTO**. Do not open anything that lets coolant out. If the injection alarm comes, it means only that pressure is low: no pump runs, and the word beside **ECCS** reads **NO POWER**.
 >>>
 <<<
 2. If you cannot, open the **PORV** and press **ECCS START**. Injected water goes in, and carries the heat out through the relief valve. Do it before the steam generator has been dry long.
@@ -1798,6 +1814,11 @@ SI is short for safety injection, and for the signal that starts it. HPI is its 
 | **Containment spray** | Containment at **44.7 psi (0.308 MPa)**, 30 psig on the board | Water sprays inside the building |
 >>>
 <<<
+| AFW start | Steam generator level at **17 %** | The pumps start if **AUX FEED WATER** is in **AUTO**. The valve opens fully below 28 % and shuts at 38 % |
+===
+| AFW start | Steam generator level at **17 %** | The pumps start if **AUX FEED** is in **AUTO**. The valve opens fully below 28 % and shuts at 38 % |
+>>>
+<<<
 An SI signal or a loss of outside power switches the heaters off. Press **HEATER** **AUTO** to get them back.
 ===
 An SI signal or a loss of outside power switches the heaters off. Press **AUTO** under **HEATER** to get them back.
@@ -1819,7 +1840,7 @@ An SI signal or a loss of outside power switches the heaters off. Press **AUTO**
 | **AFW** | Auxiliary feedwater. The backup water supply to the steam generator. **AUX FEED WATER** on the board |
 ===
 | **ADV** | Atmospheric dump valve, **ATMOS DUMP** on the control panel, **To air** on the diagram. Lets steam out to the air when the condenser cannot take it |
-| **AFW** | Auxiliary feedwater. The backup water supply to the steam generator. **AUX FEED WATER** on the control panel, **Auxiliary feed** on the diagram |
+| **AFW** | Auxiliary feedwater. The backup water supply to the steam generator. **AUX FEED** on the control panel, **Auxiliary feed** on the diagram |
 >>>
 <<<
 | **ECCS** | Emergency core cooling system: the injection pumps and the accumulator |

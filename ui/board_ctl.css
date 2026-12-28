@@ -193,4 +193,7 @@
 .pp-nl .cc-lab { white-space: pre; line-height: 14px; } .pp-with { display: flex; gap: 5px; }   /* a long name in two lines; two words of one thing side by side */
 .pp-col .cc-slot .bd-pop .bd-pop-row { gap: 6px; } .pp-col .cc-slot .bd-pop .lbl { white-space: normal; min-width: 0; } .pp-col .cc-slot .bd-pop button { flex: none; }   /* the list of the trip blocks is as wide as the panel: a long name breaks, its button is never cut */
 .pp-col:not(.pp-air) .pp-box[data-box="turbine"] + .pp-box[data-box="pzr"] { margin-top: -3px; }   /* one row less above it here than on the third tab: it lies at the same place on both */
-.pp-tight * { letter-spacing: -0.7px; } .cc.pp [data-tag="imrppyp0wfo"] .cc-lab { letter-spacing: -0.5px; }   /* between two pipes in a small window; between the accumulator and the wall */
+.pp-tight * { letter-spacing: -0.7px; } .cc.pp [data-tag="imrppyp0wfo"] .cc-lab, .cc.pp:not(.cc-small) :is([data-tag="ims2jf7fv7m"], [data-tag="imrsgch20pv"]) * { letter-spacing: -0.5px; }   /* between two pipes in a small window; between the accumulator and the wall */
+.cc.pp .cc-tag:is([data-tag="imsgt98wjjc"], [data-tag="bdSgPress"]) .cc-copy { filter: brightness(1.3); text-shadow: 0 0 2px #0a1017, 0 0 2px #0a1017; }   /* the plate behind them is 70 % dark, the level shows through it: brighter figures with a dark edge. Contrast on the lightest spot behind them 3.1 before, 5 with it (measured 2026-12-28) */
+.pp-col.pp-plain .cc-panel [data-item="imrppq5r7kw"] { font-size: 10.5px !important; letter-spacing: -0.4px !important; }   /* HOLDS PRESSURE beside STEAM DUMP */
+.pp-col .pp-box:is([data-box="afw"], [data-box="ltd"]) .cc-tile button { display: block; }   /* at the same height in either face */

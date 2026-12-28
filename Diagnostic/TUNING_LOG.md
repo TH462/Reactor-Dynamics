@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-k (lane/board13b: every reading says what it belongs to; the panel's tabs, for 1.13)
+
+- **Room is found by moving one group at a time.** The relief line's three readings, in one line each, freed the roof for the containment's. The relief valve's row and the roof line are about 1 unit apart at y 238 and clear at y 243.
+- **The new runner `verify_all_readings_ui` measures letters against drawn pixels** (five windows, six states, Main and All) and asks that no two readings have one name. It found what no picture showed at a glance: Letdown's longest word ISOLATED ran into the volume tank's pipe at 1366x768 only, where the type is larger; the tank stands 33 units further right there.
+- **Letdown's pipe is about 115 units longer with the upright tank** (three bends and a rise), of about 305 before. It is the one price of the letdown coming in at the top.
+- **Panel: 157 units more on the Heatup, cooldown tab do not fit 768 px by a smaller scale** (it would be 0.75, letters of 9 px). What fits: AUX FEED, LETDOWN and the condenser's water as half boxes, 5 units less air in the long boxes, ECCS on Emergency alone, and a scale of 0.846 for 0.87. Two walkthrough lines that check ECCS now name the Emergency tab; the lines for AUX FEED and LETDOWN no longer leave the tab.
+- **STEAM DUMP moves between tabs:** last on Startup it put its CLOSE where the auxiliary feed valve lies on Emergency (SAME SPOT went red); it stands before SHUTDOWN there.
+- **The steam generator's plate at 70 %:** the figures' contrast on the lightest spot behind them fell from 3.8 to 3.1, measured; with figures 1.3 times as bright it is 5.1, calculated from the measured ground.
+- OPEN for lane/valves13: the main steam valve is still called Valve. When it has its name, `MSIV` in `verify_all_readings_ui` goes.
+
 ## Session log — 2026-12-28-develop-j (lane/board13b: feed train and lower right area of the new board, for 1.13)
 
 - **Feed train:** 7 bends and 610 drawing units before, 3 bends and 304 now (desktop and phone). A pump outlet laid exactly on the next vessel's inlet makes a pipe of length zero, and `verify_flow_direction_ui` reports its marks as standing: leave some pipe between two parts.
