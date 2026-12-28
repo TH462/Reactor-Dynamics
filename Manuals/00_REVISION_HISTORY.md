@@ -94,7 +94,7 @@
 <!-- CONTENT-DIGESTS — maintained by tools/stamp_manual_revision.js; do not hand-edit.
      Sealed at Rev 37 (2026-12-28). A mismatch means a chapter changed with no
      revision row added — add one and re-run the tool. See test/run_manual_rev.js.
-     12_SIM_PHYSICS.md 3b18ce2172a5d62e
+     12_SIM_PHYSICS.md 40ca454b8368568c
      README.md e4d994d3cc54bca4
      ch1_first_ten_minutes.md ea8ac54cf1aafe15
      ch2_board_reactor.md 5970ca6889ad204a

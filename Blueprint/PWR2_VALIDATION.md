@@ -11804,7 +11804,7 @@ When power comes back (seed 42; fuel damage, s after the break, before / after; 
 ### 144.4 Points 3 and 4 of the issue
 
 - *The generator pushing heat into hotter tubes* no longer decides anything: a solved step works each exchange at the temperature the water ends with and hands the rest back (142.3). Refused and returned, 3 to 8 GJ a ride with signs ignored, 0 kJ astray; the hottest metal of the ring is 611 degF (322 degC), where it stood, against up to 1,276 (691) before on rides with no power.
-- *The level climbing beside a melted core* (15 to 29 %) is not re-measured at severity 0.85 cleared at 700 s with 20 seeds; on the 36 rides above the largest move in one step is 0.5 points. The surge line still has no resistance.
+- *The level climbing beside a melted core* (15 to 29 %) is gone at severity 0.85 cleared at 700 s, 60x (review, 20 seeds): the highest level beside cladding over 2,500 degF (1,371 degC) is 2.7 to 5.1 %, no time over 17 %. On the 36 rides above the largest move in one step is 0.5 points. The surge line still has no resistance.
 
 ### 144.5 What else moves
 
@@ -11822,6 +11822,11 @@ No source held or found gives our case, and the engine is not tuned to either of
 - **Surry** (Westinghouse, three loops, 2,441 MWt; NUREG/CR-6107, OSTI 142546, §3.2, §5.3): *"a 0.05 m (2 in) diameter break in the Loop A hot leg. The AFW system was available indefinitely, but all active ECCS systems ... were unavailable"*, accumulators working. By power, our severity 0.12. *"MELCOR predicted the onset of core melting in the inside radial ring at 130.0 min, as compared to the STCP value of 161.6 min."*
   First uncovery 35.6 and 41.3 min; the accumulators *"successfully recovered the core"* and it uncovers again at 101.9 min. Its operators blow the steam generators down from 30 min and open a relief valve, which ours do not. Ours at 0.15: uncovered at 19 min, damaged at 45 min.
 - NRC documents seen only in a search result (ML12164A882, ML20210N857: 20 and 22 min to uncovery for 3- and 2-inch breaks) could not be opened; nothing rests on them.
+
+**With injection working and the pumps lost at the trip** (Ginna UFSAR ch15, ML20339A101, §15.6.4.1.4.4; found in review): *"a spectrum of breaks ranging from 1.5 to 3 inches in diameter were analyzed"*, *"The worst small break is the 2-inch equivalent diameter high TAVG break"*, *"The peak clad temperature of 1167F occurred at 1650 seconds"*. By power, 2 and 3 inches are about our 17 and 38 %. Ours with the pump stopped at 1 min peaks at 1,065 degF (574 degC) at 40 %, the same order, but ours rises with the size where Ginna's falls from 2 to 3 inches. Our 70 % is about a 4-inch break, outside that spectrum: the source neither supports nor refutes damage there.
+
+**The damage edge with injection working, pump stopped at 60 s** (review, seeds 42 and 7): 65 % 1,820 degF (993 degC), 67 % 1,940 (1,060), 68 % damaged at 2,115 to 2,129 s, 70 % at 1,922, 72 % at 1,828, 80 % at 1,609; before, the edge stood between 72 and 75 %. Half, quarter and eighth steps agree within 1 s at 70 and 72 %. At 70 % the pump stopped at 300 s still damages (2,281 s), at 600 s not (1,782 degF). No start or walkthrough gets there: the small-break start bottoms at 0.542 of rated inventory, and free play's default size, 40 %, stays whole at every stop time tried.
+**One tick of the true startup rate** moves when the solve comes on (-0.37 to +2.24 decades a minute at 40 %, +26 to +28 pcm); the player's gauge moves 0.03 and no alarm comes.
 
 ### 144.7 Cost
 
