@@ -8,12 +8,13 @@
     },
     {
       "issue": 876,
-      "text": "The atmospheric dump valve is too small: when you cool the plant without the condenser and with the coolant pump running, the temperature stops falling near 378 °F (192 °C).",
+      "text": "The atmospheric dump valve, which lets steam out to the open air, is too small: when you cool the plant without the condenser and with the coolant pump running, the temperature stops falling near 378 °F (192 °C).",
       "meanwhile": "Stop the coolant pump there and the plant keeps cooling, slowly."
     },
     {
       "issue": 976,
-      "text": "The water at the top of the reactor vessel is cooler than in a real plant, so in some accidents steam forms there too late or not at all."
+      "text": "The water at the top of the reactor vessel is cooler than in a real plant, so in some accidents steam forms there too late or not at all.",
+      "meanwhile": "There is no way around this yet."
     }
   ],
   "not_listed": {

@@ -39,7 +39,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Fixed — the pressurizer's number boxes (2026-12-28)
 
 - **The heaters stay on AUTO.** A number box that is entered and left without typing no longer sends its number; under Heaters that took them out of AUTO.
-- **A number over 100 in a percent box is refused, with the reason.** 2235 typed there became 100 % by hand.
+- **A number over 100 in a percent box is refused, with the reason.** 2235 typed there became 100 % by hand. An arrow at 100 stops at 100.
 - **The pressure setting goes gray when neither the heaters nor the spray is on AUTO.** On a phone the line beside it says who follows it, and the two percent boxes say "for MANUAL". A pressure typed while the heaters are on MANUAL brings a message.
 
 ### Fixed — alarms that wavered with their gauges (2026-12-28)

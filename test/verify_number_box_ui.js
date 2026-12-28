@@ -93,7 +93,7 @@ async function typed(p) {
 }
 /* two taps on a phone, then a number: Safari's engine put the cursor before the old one, and 22002235 sent the maximum */
 /* THE HEATER BOX ON A PHONE (playtest, 2026-12-28: "heater kept going back to manual from Auto", after 2235 psi): left untouched it sends nothing, 2235 in the percent box is refused with the reason and
- * leaves AUTO on, 40 goes in; the pressure typed on MANUAL says that only AUTO follows it, on AUTO it says nothing */
+ * leaves AUTO on, 40 goes in; the pressure typed on MANUAL says that the heaters do not follow it, on AUTO it says nothing */
 async function heater(b, cut) {
   var p = await open(b, { phone: true, cut: cut }), n = await p.locator('.pv-zone, .pv-card').count(), out = {}, H = 'imro96mj15p', P = 'imrsg8b7b9o';
   var at = function (id) { return p.evaluate(function (k) { var e = document.querySelector('[data-item="' + k + '"] input, button[data-item="' + k + '"], [data-item="' + k + '"] button'); if (!e) return null; e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return r.width > 8 ? [r.left + r.width / 2, r.top + r.height / 2] : null; }, id); };
@@ -103,10 +103,14 @@ async function heater(b, cut) {
   await say(); await tap(H); await tap(P); await p.keyboard.press('Escape'); await p.waitForTimeout(200); out.left = await say(); out.auto_psi = await type(P, '2230'); out.wrong = await type(H, '2235'); out.forty = await type(H, '40'); out.man_psi = await type(P, '2235');
   var use = async function (h, y) { await tap(h); await tap(y); await p.waitForTimeout(400); return p.evaluate(function () { return document.querySelector('.pv-use').textContent + ' ' + getComputedStyle(document.querySelector('[data-item="imrsg8b7b9o"] input')).color; }); };
   var HA = 'imro969lnex', HM = 'imro96ei9hd', YA = 'imro8zestdm', YO = 'imro901sddd'; out.use = [await use(HA, YA), await use(HM, YA), await use(HA, YO), await use(HM, YO)];
+  /* the arrow at the top: 20, then 100, then up, one press and held: it stays 100 */
+  await type(H, '20'); await type(H, '100'); var a = await p.evaluate(function (k) { var e = document.querySelector('[data-item="' + k + '"] .bd-num-steps button'); e.scrollIntoView({ block: 'center' }); var r = e.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, H);
+  var val = function () { return p.evaluate(function (k) { return document.querySelector('[data-item="' + k + '"] input').value; }, H); };
+  await p.touchscreen.tap(a[0], a[1]); await p.waitForTimeout(300); out.top = [await val()]; await p.evaluate(function (q) { var e = document.elementFromPoint(q[0], q[1]); e.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true })); }, a); await p.waitForTimeout(1500); await p.evaluate(function () { document.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })); }); await p.waitForTimeout(300); out.top.push(await val());
   await p.context().close(); return out;
 }
-var HEAT = function (k) { return k.left.join() === 'AUTO,0,' && k.auto_psi.join() === 'AUTO,0,' && k.wrong[0] === 'AUTO' && k.wrong[1] === 0 && /takes 0 to 100 %.*the psi box/.test(k.wrong[2]) && k.forty.join() === 'MANUAL,1,' && k.man_psi[0] === 'MANUAL' && /in MANUAL and do not follow this pressure/.test(k.man_psi[2]) &&
-  /^AUTO holds/.test(k.use[0]) && /^only the spray/.test(k.use[1]) && /^only the heaters/.test(k.use[2]) && /^not in use/.test(k.use[3]) && k.use[1].slice(-14) === k.use[0].slice(-14) && k.use[3].slice(-14) !== k.use[0].slice(-14); };
+var HEAT = function (k) { return k.left.join() === 'AUTO,0,' && k.auto_psi.join() === 'AUTO,0,' && k.wrong[0] === 'AUTO' && k.wrong[1] === 0 && /takes 0 to 100 %.*the pressure box/.test(k.wrong[2]) && k.forty.join() === 'MANUAL,1,' && k.man_psi[0] === 'MANUAL' && /not on AUTO, so they do not follow this pressure/.test(k.man_psi[2]) &&
+  /^AUTO holds/.test(k.use[0]) && /^only the spray/.test(k.use[1]) && /^only the heaters/.test(k.use[2]) && /^heaters and spray do not/.test(k.use[3]) && k.use[1].slice(-14) === k.use[0].slice(-14) && k.use[3].slice(-14) !== k.use[0].slice(-14) && k.top.join() === '100,100'; };
 async function taps(b, cut, arrow) {
   var p = await open(b, { phone: true, cut: cut }), n = await p.locator('.pv-zone, .pv-card').count(), q = null;
   for (var z = 0; z < n && !q; z++) { await p.evaluate(function (n) { document.querySelectorAll('.pv-zone, .pv-card')[n].click(); }, z); await p.waitForTimeout(300); q = (await p.evaluate(find)).filter(function (x) { return x.it === 'imrsg8b7b9o'; })[0]; }
@@ -136,7 +140,7 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 25 checks are counted as passed'); pass += 25; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 26 checks are counted as passed'); pass += 26; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
@@ -149,8 +153,9 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
     p = await open(b, {}); k = await arrows(p); await p.context().close(); ck(eng + ': a click after an arrow selects the whole number, the next one places the cursor; an arrow on a number outside the limits steps from the old one', good(k), k);
     p = await open(b, { cut: ['|| (i.nbArrow != null && i.value === i.nbArrow)', ''] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the click after an arrow places the cursor', k['2200'] !== '2200 2200' && k['95'] !== '95 95', k);
     p = await open(b, { cut: ['(n < lim[0] || n > lim[1])', 'false'] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the arrow steps from whatever was typed', !good(k) && k.far.some(function (x) { return x < 0; }), k);
-    k = await heater(b); ck(eng + ', a phone: the heater box left untouched or given 2235 leaves AUTO on and says why; a pressure typed on MANUAL says that only AUTO follows it', HEAT(k), k);
+    k = await heater(b); ck(eng + ', a phone: the heater box left untouched or given 2235 leaves AUTO on and says why; a pressure typed on MANUAL says that the heaters do not follow it', HEAT(k), k);
     k = await heater(b, ['if (!viaEnter && rec.preEdit != null && input.value === rec.preEdit)', 'if (false)']); ck('INJECTED ' + eng + ': a box left untouched sends its number', k.left[0] === 'MANUAL' && k.left[1] === 1, k);
+    k = await heater(b, ['if (byHand && b', 'if (b']); ck('INJECTED ' + eng + ': the arrow at 100 goes back to an old number', k.top.join() !== '100,100', k);
     k = await heater(b, ['v > 100 && d.refuseOverPct', 'false']); ck('INJECTED ' + eng + ': 2235 becomes 100 % by hand', k.wrong[0] === 'MANUAL', k);
     k = await taps(b); ck(eng + ', a phone: two taps on a box, then 2200, leaves 2200', k === '2200', k);
 k = await taps(b, null, true); ck(eng + ', a phone: a tap on the box, one on its arrow, one on the box, then 2200, leaves 2200', k === '2200', k);

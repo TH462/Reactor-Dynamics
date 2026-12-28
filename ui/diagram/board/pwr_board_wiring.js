@@ -6398,7 +6398,7 @@
       /* the pressure is the AUTO heaters' number: a player on MANUAL typed 2235 here and waited for the heaters (playtest, 2026-12-28). OFF says nothing: a cooldown sets it with the heaters off */
       var cs = item.id === 'imrsg8b7b9o' ? CS(snapNow() || {}) : {};
       if (cs.heater_auto === false && cs.heater_power_pct > 0 && typeof document !== 'undefined' && document.dispatchEvent)
-        document.dispatchEvent(new CustomEvent('rd-box-note', { detail: 'The heaters are in MANUAL and do not follow this pressure. Only AUTO does.' }));
+        document.dispatchEvent(new CustomEvent('rd-box-note', { detail: 'The heaters are not on AUTO, so they do not follow this pressure.' }));
     },
     // Valid [min, max] for an editable box, in the ACTIVE display unit, so the renderer
     // clamps out-of-range entries. Rounded INWARD at the box's display resolution — ceil the
@@ -6445,7 +6445,7 @@
     cueNumberRefusal: function (item, el) { return flashRefused(el, 'bd-num-refused'); },
     refuseOverPct: function (item, el) {
       flashRefused(el, 'bd-num-refused');
-      var why = 'Nothing was changed. This box takes 0 to 100 %.' + (item.id === 'imro96mj15p' || item.id === 'imro929i738' ? ' A pressure goes in the psi box.' : '');
+      var why = 'Nothing was changed. This box takes 0 to 100 %.' + (item.id === 'imro96mj15p' || item.id === 'imro929i738' ? ' A pressure goes in the pressure box.' : '');
       if (typeof document !== 'undefined' && document.dispatchEvent) document.dispatchEvent(new CustomEvent('rd-box-locked', { detail: why }));
     },
     /* a press on a box that takes no number now: the same red flash, and the reason where a refused button puts it (ui/app.js listens) */
@@ -6606,7 +6606,7 @@
         case 'imro8xhy2me': return feedAutoOn(s);                                      // SG feed in AUTO (kernel channel or PWR2's feed_coupled, #809)
         case 'imro929i738': return !!cs.spray_auto;                                    // pressurizer spray AUTO
         case 'imro96mj15p': return !!cs.heater_auto;                                   // pressurizer heater AUTO
-        case 'imrsg8b7b9o': return cs.heater_auto === false && cs.spray_auto === false;   // the pressure setting: the AUTO heaters and the AUTO spray follow it; with neither it is not in use (owner, 2026-12-28)
+        case 'imrsg8b7b9o': return cs.heater_auto === false && cs.spray_auto === false;   // the pressure setting: the AUTO heaters and the AUTO spray follow it; with neither it goes gray (owner, 2026-12-28). It is not dead then: the relief valve still opens 100 psi above it
         case 'imrpq48hn3t': return !!cs.cvcs_auto;                                     // charging AUTO make-up
         default: return false;
       }

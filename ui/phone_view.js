@@ -707,7 +707,7 @@
   /* who follows the pressure setting: the AUTO heaters and the AUTO spray (owner, 2026-12-28; the box itself goes gray with neither, numberAuto in pwr_board_wiring.js) */
   function psiUse(c) {
     if (!el.psiUse || c.heater_auto === undefined) return;
-    var t = c.heater_auto && c.spray_auto ? 'AUTO holds this pressure' : c.spray_auto ? 'only the spray follows it now' : c.heater_auto ? 'only the heaters follow it now' : 'not in use';
+    var t = c.heater_auto && c.spray_auto ? 'AUTO holds this pressure' : c.spray_auto ? 'only the spray follows it now' : c.heater_auto ? 'only the heaters follow it now' : 'heaters and spray do not follow it now';
     if (el.psiUse.textContent !== t) el.psiUse.textContent = t;
   }
   function tick(s) {
