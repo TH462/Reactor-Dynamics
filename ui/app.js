@@ -13537,8 +13537,9 @@
     var boxKeys = null;
     document.addEventListener('pointerdown', function () { boxKeys = null; }, true);
     document.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === 'Escape' || e.key === 'Tab') && e.target && e.target.closest && e.target.closest('.bd-num-frame input, input.num-input')) boxKeys = { t: Date.now() }; }, true);
+    document.addEventListener('rd-box-note', function (e) { showToast(unitText(e.detail)); });   // the number went in, and something about it is worth saying
     document.addEventListener('rd-box-locked', function (e) {
-      boxKeys = { t: null }; var why = unitText(bw(e.detail)); inspectFlash('⛔ Blocked', why); showToast('⛔ ' + why, 'error');
+      boxKeys = { t: null }; var why = unitText(e.detail); inspectFlash('⛔ Blocked', why); showToast('⛔ ' + why, 'error');
     });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') {

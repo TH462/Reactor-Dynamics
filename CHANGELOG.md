@@ -36,6 +36,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **Main feed AUTO takes over smoothly (#810).** It starts from the feed flow and the level it finds, then brings the level to 65 % slowly: about 2 points a minute with no steam flow, 3 at 10 % power, 30 at half power. The card reads TO 65 % until it is there, then HOLDING. Pressed at Hot Standby with the level at 37 %, it cooled the coolant 12.8 °F (7.1 °C) in 2 minutes and overshot to 71 %; now it takes 15 minutes, 0.2 °F (0.1 °C), and ends at 66 %. Feed restored after a trip or a feed loss starts the same way. Below 33 % it still feeds quickly at once. Above 65 % it cuts the feed at once, as 1.12.0 did: in 1.12.1-rc1 it came down as slowly as it goes up, and after an isolation at 90 % the level could swell to a second isolation and turbine trip. Migration: a save without the new `lvlSp` field loads; saved in AUTO it behaves as it did, saved with main feed in MAN, OFF or shut it takes the smooth start when **AUTO** is pressed. A loss of all feed soon after **AUTO** at 30 to 70 % power trips the reactor on low level more often than before (18 of 48 rides, was 11).
 
+### Fixed — the pressurizer's number boxes (2026-12-28)
+
+- **The heaters stay on AUTO.** A number box that is entered and left without typing no longer sends its number; under Heaters that took them out of AUTO.
+- **A number over 100 in a percent box is refused, with the reason.** 2235 typed there became 100 % by hand.
+- **The pressure setting goes gray when neither the heaters nor the spray is on AUTO.** On a phone the line beside it says who follows it, and the two percent boxes say "for MANUAL". A pressure typed while the heaters are on MANUAL brings a message.
+
 ### Fixed — alarms that wavered with their gauges (2026-12-28)
 
 - **Twelve more alarms go out once instead of wavering with their gauge.** High Coolant Temperature goes out 1 °F (0.56 °C) past its limit, Low Subcooling Margin 2 °F (1.11 °C), and the pressurizer and steam generator level alarms 1.5 points. They come in where they did; no trip and no automatic action changes. Small-break LOCA, nobody at the controls: Pressurizer Level Far Below Program came in 8 times, now once. Steam break outside: Steam Generator Level Critical Low came in 5 times and stopped the fast-forward each time, now once. Heatup to cooldown: Pressurizer Level Above Program 44 times, now twice.

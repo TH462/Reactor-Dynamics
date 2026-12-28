@@ -689,6 +689,8 @@
       // nearest acceptable value (both min and max). Bounds come from the plant driver.
       var b = d && d.boundsFor && d.boundsFor(it);
       var refused = false;
+      /* A NUMBER PAST 100 IN A PERCENT BOX IS MEANT FOR ANOTHER BOX: a player typed 2235 (psi) under Heaters, the box made 100 % of it and took the heaters out of AUTO (playtest, 2026-12-28). Keep the old number and say why */
+      if (b && b[0] === 0 && b[1] === 100 && v > 100 && d.refuseOverPct) { rec.editing = false; input.value = rec.preEdit != null ? rec.preEdit : input.value; d.refuseOverPct(it, rec.frameEl || input); return; }
       if (b) { if (v < b[0]) { v = b[0]; refused = true; } else if (v > b[1]) { v = b[1]; refused = true; } }
       rec.editing = false;
       input.value = v.toFixed(rec.digits);
@@ -752,6 +754,8 @@
       var viaEnter = enterCommit, esc = putBack; enterCommit = putBack = false;
       if (esc) { commit(NaN); return; }
       if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
+      /* a box entered and left untouched is no order: under Heaters it sent the number shown and took them out of AUTO (playtest, 2026-12-28). Enter and Set still send it */
+      if (!viaEnter && rec.preEdit != null && input.value === rec.preEdit) { rec.editing = false; return; }
       var n = typed(input.value); if (isNaN(n) && input.value.trim() && d && d.cueNumberRefusal) d.cueNumberRefusal(it, rec.frameEl || input, d.boundsFor && d.boundsFor(it));
       commit(n);
     });
