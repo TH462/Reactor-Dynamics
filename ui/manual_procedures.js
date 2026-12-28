@@ -4536,6 +4536,7 @@
                /* a player who left the clock running after step 4: xenon grows for hours after a load cut, the rods run out at 627 and the water falls to 496 °F (MEASURED 2026-12-24) */
                { t: 'Coolant temp is above 561 °F. Tap INSERT 4 times.', hl: IN, n: -4, wait_s: 60, rows: [3, 4, 5], fix: true, when: { p: 'tavg_c', op: '>', v: 294.167 }, line: 'Coolant temp is above 561 °F. Tap INSERT 4 times, then wait a plant-minute.' },
                { t: 'The rods are at 619 or higher, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [3, 4, 5], fix: true, waits: true, line: 'Rods at 619 or higher. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.',
+                 written: 'If Control rods read 619 or higher and Coolant temp is still below 547 °F, lower Boron target by 50 ppm, once.',
                  when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Then wait up to 40 plant-minutes for the water to warm.', hl: [], rows: [3, 4, 5], fix: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_c', op: '<', v: 285.83 }] },
                { t: 'Load rate on the Turbine tab reads above 2. Type 2 in it and press Enter.', hl: RA, rows: [0, 1, 2, 7], fix: true, until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },   /* the player who came with 5 in it: the check on it stands last */
@@ -6165,6 +6166,7 @@
    *                `look` { win, open, alone }: a press that changes nothing in the plant, it only opens (`open`) or closes a list or a window ('trip_blocks', 'plot_1m'). Its X comes from the press, never from the reading alone, and Continue does not wait
    *                for it (`looked`). A list that was opened keeps its X; one to be closed has it while the list is closed and was open before if the step asks for that. `alone`: its `rows` say only where it stands, no reading is needed for the X
    *                `sd`: a `fix` about the shutdown rods (RD.CKL_SD), before every other line. `block`: a trip block the plant took off (RD.CKL_BLOCK)
+   *   do[].written  a `fix` as the Procedures tab and the manual say it, where the live line leaves out a reading it is shown for (`when`). The card never draws it (ui/procedures.js)
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *                `proves`: the check-off rows this action's words say, where `rows` cannot tell (S.home): its circle gets the X when they hold. No check is drawn apart from its action
    *                `cond` { t, rows, quiet }: a condition of the wait (COND): `t` stands word for word in the action's text and is yellow while one of `rows` is out of range. `quiet`: on the phone's line only then

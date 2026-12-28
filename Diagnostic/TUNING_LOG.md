@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-u (lane/proc13: the Procedures tab, first round with Lower power, for 1.13)
+
+- **One source.** `ui/procedures.js` builds a numbered procedure out of the walkthrough's step data; its header is the rule (which entries become a line, an "If" line or nothing). `test/fixtures/procedure_lower_power.md` is the generated text, kept: a step changed on one side goes red (`run_procedures_tab`).
+- **MEASURED, `pwr_lower_power` on plants that are not its own start** (full stack, seed 42). Finished: xenon not settled at 915 ppm (54.3 min, 131 taps, hottest 592 °F (311 °C); seed 7 the same), right after Raise power (63.6 min), rods 60 steps in (40.5 min, 8 taps), from 80 MW (40.1 min). **Tripped:** from 50 MW and from 10 MW, because its first stage raises the load to 75; and six hours after Raise power left alone, with the water at 500 °F (260 °C). So two conditions stand in the procedure that the walkthrough does not have: Load above 75 MW, Coolant temp above 560 °F (293 °C). The Main Menu's own start is not touched by them.
+- Beginning in the middle works: from 50 MW at the 30 MW stage, boron plus 30: 20.1 min, 26 taps, no alarm (seeds 42, 7).
+- **Manual 5.4.3 against the walkthrough, seeds 42, 7, 1234.** Walkthrough: 42.8 to 42.9 min, 68 taps, 553 to 585 °F (289 to 307 °C), lowest 2159 psi (14.89 MPa). Manual with 4 taps: 35.2 to 35.3 min, 72 to 76 taps, same temperatures, 2182 to 2185 psi (15.04 to 15.07 MPa). No alarm on either. The 7.6 min are the walkthrough's last step, which waits for a steady temperature. **Neither end stays put:** untouched for 20 min, all of them fall to 540 to 543 °F (282 to 284 °C), below the 547 °F (286 °C) floor.
+- **"Is the reactor off" is not "Reactor power under 1 %".** Seconds after a trip it still reads 3 to 4 %, and the tab said "already low, next: Shut the reactor down". The trip itself is asked first now.
+- **A walkthrough's own start is a new plant, so it clears what the service holds.** The marks are taken over by hand in `RD.ProcView`; the check with that line taken out goes red.
+- **No way back after "Replace my plant".** The autosave is one slot, and the new plant writes over it once it has run. The question says so.
+
 ## Session log — 2026-12-28-develop-i (lane/vessel13: the new board's reactor vessel, for 1.13)
 
 - **One file, two drawings** (`comp_reactor_vessel.js`): `NEW` is read once per build from `RD.BoardChoice`, `SHAPE` holds what the two place differently. The classic one is held by a sum over five states (`run_pwr2_board_art`), taken from the file of 34c09957 in the same harness.

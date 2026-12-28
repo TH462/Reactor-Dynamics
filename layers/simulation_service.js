@@ -429,6 +429,7 @@
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
     this.playerClock = null;
+    this.procMarks = null;   // the player's own marks in the Procedures tab, written by the page; they grade and command nothing, and no Rewind changes them
     this.alarmTimes = {};
     this._critAt = {};   // when each critical alarm last arrived (CRITICAL_AGAIN_S)
     this._prevTrueState = null;
@@ -2052,6 +2053,7 @@
         register: this.activeRegister,
         start_script: this._startScriptSave(),   // #934; absent in an old save
         player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
+        proc_marks: Object.keys(this.procMarks || {}).length ? JSON.parse(JSON.stringify(this.procMarks)) : undefined,   // the marks of the Procedures tab; absent in an old save
         alarm_times: Object.keys(this.alarmTimes || {}).length ? JSON.parse(JSON.stringify(this.alarmTimes)) : undefined,   // when each alarm that is on lit, written by the page; absent in an old save: its alarms show the moment of the load
         crit_at: Object.keys(this._critAt || {}).length ? JSON.parse(JSON.stringify(this._critAt)) : undefined,   // when each critical alarm last arrived (CRITICAL_AGAIN_S); absent in an old save
       },
@@ -2123,6 +2125,7 @@
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
       this.playerClock = m.player_clock || null;
+      this.procMarks = m.proc_marks ? JSON.parse(JSON.stringify(m.proc_marks)) : null;
     }
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js

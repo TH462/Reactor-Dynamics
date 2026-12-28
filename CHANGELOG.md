@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the Procedures tab, first round (2026-12-28)
+
+- **A Procedures tab in the side panel** (new desktop board). An index in four groups, the procedures that fit the plant first. **Lower power** is written out: conditions with live readings, steps numbered 1.1.1, and what to do if something goes wrong. The others are listed and follow.
+- **Marks of your own**: click left of a line for a circle, again for an X, again to clear. They are saved with the game (`metadata.proc_marks`; absent in an old save, which loads without marks). A Rewind does not change them.
+- **Walk me through it** starts the walkthrough on your plant as it is, or asks once and loads its own start.
+- The steps are the walkthrough's own; nothing is written twice (`ui/procedures.js`, `run_procedures_tab`, `verify_procedures_ui`).
+
 ### For 1.13, not 1.12 — the plant (2026-12-27)
 
 - **Main feed AUTO takes over smoothly (#810).** It starts from the feed flow and the level it finds, then brings the level to 65 % slowly: about 2 points a minute with no steam flow, 3 at 10 % power, 30 at half power. The card reads TO 65 % until it is there, then HOLDING. Pressed at Hot Standby with the level at 37 %, it cooled the coolant 12.8 °F (7.1 °C) in 2 minutes and overshot to 71 %; now it takes 15 minutes, 0.2 °F (0.1 °C), and ends at 66 %. Feed restored after a trip or a feed loss starts the same way. Below 33 % it still feeds hard at once. Migration: a save without the new `lvlSp` field loads; saved in AUTO it behaves as it did, saved with main feed in MAN, OFF or shut it takes the smooth start when **AUTO** is pressed. A loss of all feed soon after **AUTO** at 30 to 70 % power trips the reactor on low level more often than before (18 of 48 rides, was 11).

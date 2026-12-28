@@ -1,0 +1,27 @@
+/* RD.ProcView (procedures_view.js): the Procedures tab of the new desktop board */
+.tabbar.pr-four > button { flex: 1 1 auto; padding-left: 3px; padding-right: 3px; white-space: nowrap; }
+.app.pv #tabbar [data-tab="procedures"], .app.pv .pr-pane { display: none; }
+.pr-pane { font-size: 14px; line-height: 1.4; color: var(--text); }
+.pr-pane button { font-family: inherit; }
+.pr-find { box-sizing: border-box; width: 100%; height: 30px; padding: 0 8px; margin-bottom: 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-elevated); color: var(--text); font: inherit; font-size: 13px; }
+.pr-group { margin: 12px 0 4px; font-size: 12.5px; font-weight: 700; color: var(--text-2); }
+.pr-item { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; padding: 6px 8px; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.pr-item b { font-size: 14px; font-weight: 600; } .pr-item span { grid-column: 1 / 3; font-size: 12.5px; color: var(--text-2); } .pr-item i { font-size: 12px; font-style: normal; line-height: 20px; color: var(--text-2); }
+.pr-item:hover { background: rgba(106, 169, 224, .13); } .pr-quiet b { font-weight: 400; color: var(--text-2); }
+.pr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.pr-back { font-size: 12.5px; padding: 4px 8px; } .pr-title { margin: 8px 0 2px; font-size: 18px; font-weight: 700; outline: none; }
+.pr-purpose { margin: 4px 0 8px; font-size: 13.5px; } .pr-note, .pr-why { font-size: 13px; color: var(--text-2); } .pr-why { margin: 0 0 2px 62px; }
+.pr-walk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .pr-walk p { flex: 1 0 100%; margin: 0; font-size: 13.5px; } .pr-walk .btn { padding: 6px 12px; }
+.pr-link { padding: 3px 0; border: 0; background: none; color: #9cc8ee; font-size: 13px; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pr-bar { display: flex; align-items: center; justify-content: space-between; min-height: 28px; margin-top: 6px; font-size: 13px; color: var(--text-2); } .pr-clear { font-size: 12.5px; padding: 3px 8px; }
+.pr-h { margin: 10px 0 4px; padding-top: 8px; border-top: 1px solid var(--border); font-size: 15px; font-weight: 700; }
+.pr-goal { display: flex; gap: 6px; margin: 12px 0 2px; padding-left: 28px; font-weight: 700; } .pr-goal .pr-no { color: var(--text); } .pr-goal small { display: block; font-weight: 400; } .pr-all .pr-t > span { color: var(--text-2); }
+.pr-alld { margin-left: 8px; font-size: 12px; font-style: normal; font-weight: 400; color: #7fd6a0; } .pr-t small { font-size: 12px; color: var(--text-2); } .pr-line small { display: block; }
+.pr-line { display: flex; gap: 0 6px; } .pr-t { flex: 1 1 0; min-width: 0; padding: 3px 0; } .pr-no { flex: 0 0 auto; min-width: 28px; padding: 3px 0; font-variant-numeric: tabular-nums; color: var(--text-2); }
+.pr-line:not(.pr-cond) .pr-no { flex-basis: 46px; } .pr-if > .pr-t { padding-left: 10px; border-left: 2px solid var(--rule); } .pr-did .pr-t > span { color: var(--text-2); }
+/* the place of the mark: the whole column left of the number, as high as the line */
+.pr-mark { position: relative; flex: 0 0 28px; min-height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; } .pr-mark:hover { background: rgba(106, 169, 224, .13); } .pr-mark .ckl-mark { left: 5px; top: 5px; }
+.pr-spot { position: absolute; left: 6px; top: 6px; width: 13px; height: 13px; border: 1px dashed #9cc8ee; border-radius: 50%; opacity: 0; } .pr-line:hover .pr-spot, .pr-mark:focus-visible .pr-spot { opacity: .6; }
+@media (hover: none) { .pr-mark { flex-basis: 44px; min-height: 44px; } .pr-spot { opacity: .45; } .pr-goal { padding-left: 44px; } }
+.pr-live { float: right; margin-left: 8px; font-style: normal; font-variant-numeric: tabular-nums; } .pr-ok { color: #7fd6a0; } .pr-un { color: #ffd166; font-weight: 700; } .pr-help { font-size: 13px; } .pr-help span { margin-right: 8px; }
+.pr-more { margin: 2px 0 0 80px; font-size: 13px; color: var(--text-2); } .pr-more summary { cursor: pointer; } .pr-more p { margin: 2px 0 6px; }

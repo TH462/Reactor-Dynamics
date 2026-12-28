@@ -2918,6 +2918,7 @@
         renderNow(snap);
         if (RD.PhoneView) RD.PhoneView.tick(snap);   // after the paint: it copies what the paint wrote
         if (RD.BoardCards) RD.BoardCards.tick(snap);
+        if (RD.ProcView) RD.ProcView.tick(snap);
         if (RD.BoardPanels) RD.BoardPanels.tick(snap, instrNews(snap));   // after the paint: the step line reads the step drawn in the Instructor
         if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
@@ -10070,6 +10071,7 @@
     // A pane that skips its work while hidden shows whatever it last painted, and on a
     // PAUSED plant no broadcast is coming to correct it. Repaint on reveal.
     if (latest) { renderPhysics(latest); renderIndications(latest); renderAutomate(latest); if (name === 'failures') renderFailures(latest); }
+    if (name === 'procedures' && RD.ProcView) RD.ProcView.shown(latest);
     scrollInstrLog();
     if (typeof savePanelState === 'function') savePanelState();
   }
@@ -13242,6 +13244,15 @@
 
   // ============================================================ lifecycle/UI
   function bindUI() {
+    /* the Procedures tab (ui/procedures_view.js) reads the plant through these and starts a walkthrough as the Main Menu does: `from` null runs it on the plant that is there */
+    if (RD.ProcView) RD.ProcView.attach({
+      service: function () { return service; }, text: unitText, tab: selectTab, offered: function (id) { return flagOn('procedure:' + id); },
+      grade: function (s, q) { return service.instructor._grade(s, q); },
+      here: function () { return !engSimp() && !!(RD.BoardCards && RD.BoardCards.state().on) && !document.querySelector('.app.pv'); },
+      busy: function (s) { var i = s && s.instructor || {}, c = i.checklist; return c && c.procedure_id || (i.free_play === false || ui.opener || ui.scenario || lessonOn() || xpOn() ? 'other' : null); },
+      startName: function (id) { var r = (prof().initStates || []).filter(function (x) { return x[0] === id; })[0]; return r ? r[1].replace(/ \(Mode \d\)$/, '') : id; },
+      walk: function (id, from) { if (from) switchEngine(ui.engineKey, from); startChecklist(id); }
+    });
     $('tabbar').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-tab]'); if (!b) return;
       var name = b.getAttribute('data-tab');
