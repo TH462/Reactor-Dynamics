@@ -2969,6 +2969,11 @@ function runSuite(SH, rec, quiet, only) {
   }
   ck('...and a save taken while the ring solve is at work rides on to the same plant, bit for bit (#929)',
      n929 === 3 && plain929 > 10 && worst929 === 0, n929 + ' saves, ' + plain929 + ' plain steps after them, worst difference ' + worst929);
+  /* 2026-12-28: a 1.12.0 save has no vessel head in its snapshot. Loaded and left paused, it reads what the same plant reads in a new save. f929 is far into a large break. */
+  var oHd = JSON.parse(JSON.stringify(f929.saveState())), wHd = f929.getTrueState(); delete oHd.state.ts.vessel_head_temp_c; delete oHd.state.ts.vessel_head_void_fraction;
+  var mHd = new SH.PWR2Engine({}); mHd.loadState(oHd); var gHd = mHd.getTrueState();
+  ck('...and a 1.12.0 save of a large break shows the vessel head\'s own water before the first step', wHd.vessel_head_void_fraction > 0.05 && Math.abs(gHd.vessel_head_temp_c - wHd.vessel_head_temp_c) < 1e-6 && Math.abs(gHd.vessel_head_void_fraction - wHd.vessel_head_void_fraction) < 1e-9,
+     JSON.stringify([gHd.vessel_head_temp_c, gHd.vessel_head_void_fraction, wHd.vessel_head_temp_c, wHd.vessel_head_void_fraction]));
   /* #864: nor its own RHR exchanger — a pre-#864 save carries 204.08 kW/K, 1.36x today's hardware */
   var old864 = JSON.parse(JSON.stringify(s4)); old864.state.rh.UA = 204.08;
   var m864 = new SH.PWR2Engine({}), ua864 = new SH.PWR2Engine({}).eng.rh.UA; m864.loadState(old864);
@@ -3932,6 +3937,8 @@ var MUTATIONS = [
    '    delete st.scalars.M_nominal;', '', { grp: 'S' }],
   ['a 1.12.0 save with main feed off goes straight to the program when AUTO is pressed (#810)',
    "? RD.feedwater.FW.program_pct : null;\n", "? RD.feedwater.FW.program_pct : undefined;\n", { grp: 'S' }],
+  ['a 1.12.0 save shows no vessel head until the first step',
+   "if (this._ts && this._ts.vessel_head_temp_c === undefined)", "if (false)", { grp: 'S' }],
   ['an old save brings its own RHR exchanger back (#864 through the load path)',
    '    if (e.rh) e.rh.UA = root.RD.pwr2.rhr.designUA();', '', { grp: 'S' }],
   /* the two casualty seats leave the save (added on the #671 quality pass) — the shipped

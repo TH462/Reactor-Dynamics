@@ -315,7 +315,7 @@
     svgKids.push(h('g', { clipPath: 'url(#' + gid + 'BodyClip)' }, streaksG));
     // lower internals: support columns and the flow-distribution plate; or the support forging under short columns
     if (NEW) svgKids.push(h('g', null, [206, 238, 280, 322, 354].map(function (x) { return box(x - 4, 474, 8, 26, '#54697a'); }), box(BL, FY, BR - BL, FH, PLATE, 1.2, 1.5)),
-      R.forgeHoles = h('g', null, ctrlXs.map(function (x) { return h('rect', { x: x - 12, y: FY + 1.2, width: 24, height: FH - 2.4 }); })));
+      R.forgeHoles = h('g', { 'data-role': 'rv-forging-holes' }, ctrlXs.map(function (x) { return h('rect', { x: x - 12, y: FY + 1.2, width: 24, height: FH - 2.4 }); })));
     else svgKids.push(h('g', { clipPath: 'url(#' + ids.inner + ')' },
       [206, 243, 280, 317, 354].map(function (x) { return box(x - 4, 476, 8, 34, '#3f525f'); }),
       h('path', { d: 'M186,508 Q280,532 374,508 L374,516 Q280,541 186,516 Z', fill: '#54697a', stroke: EDGE, strokeWidth: 1.2 })));
@@ -347,12 +347,12 @@
         // support columns, the upper core plate, then the guide tubes: open tubes, so the water shows between their two walls
         h('g', { 'data-role': 'rv-columns' }, [196, 280, 364].map(function (x) { return [box(x - 3, plateBot, 6, 268 - plateBot, STEEL2, 1), box(x - 6, 260, 12, 7, STEEL2, 1, 1)]; })),
         h('g', { 'data-role': 'rv-upper-plate' }, box(BL, UCP, BR - BL, 7, PLATE, 1.1, 1)),
-        R.upperHoles = h('g', null, ctrlXs.map(function (x) { return h('rect', { x: x - 11, y: UCP + 0.8, width: 22, height: 5.4 }); })),
+        R.upperHoles = h('g', { 'data-role': 'rv-upper-plate-holes' }, ctrlXs.map(function (x) { return h('rect', { x: x - 11, y: UCP + 0.8, width: 22, height: 5.4 }); })),
         h('g', { 'data-role': 'rv-guide-tubes' }, ctrlXs.map(function (x) { return [-1, 1].map(function (k) { return h('rect', { x: x + k * GT - 1.4, y: gtTop, width: 2.8, height: UCP - gtTop, fill: '#8aa0ae' }); }); })));
     } else svgKids.push(h('g', null,
       box(176, 152, 7, 322, PLATE, 1.2, 1.5), box(377, 152, 7, 48, PLATE, 1.2, 1.5), box(377, 229, 7, 245, PLATE, 1.2, 1.5),
       box(172, 146, 216, 9, PLATE, 1.2, 2), box(177, plateY, 206, plateH, PLATE, 1.2, 1.5)));
-    svgKids.push(R.plateHoles = h('g', null, fuelXs.concat(ctrlXs).map(function (x, i) { var w = i < 5 ? 8 : 20; return h('rect', { x: x - w / 2, y: plateY + (NEW ? 1.2 : 1.5), width: w, height: plateH - (NEW ? 2.4 : 3) }); })));
+    svgKids.push(R.plateHoles = h('g', NEW ? { 'data-role': 'rv-core-plate-holes' } : null, fuelXs.concat(ctrlXs).map(function (x, i) { var w = i < 5 ? 8 : 20; return h('rect', { x: x - w / 2, y: plateY + (NEW ? 1.2 : 1.5), width: w, height: plateH - (NEW ? 2.4 : 3) }); })));
     // hot-leg throat: carries the hot-side coolant color out to the flange face; then the nozzles' cut walls
     R.hotThroat = h('rect', { 'data-role': 'hot-outlet', x: OUT, y: 201.9, width: NZX + 2 - OUT, height: 24.2 });
     R.coldThroat = h('rect', { 'data-role': 'cold-inlet', x: 422.5, y: 282.9, width: NZX + 2 - 422.5, height: 24.2 });

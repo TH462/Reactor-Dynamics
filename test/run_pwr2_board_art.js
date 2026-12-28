@@ -657,6 +657,15 @@ function vesselArt(ck) {
   /* the annulus beside the barrel: full to the barrel's flange, and it empties from there as its own water goes, down to the bottom of the head */
   var ann = [[0, 0, 0, 0], [0, 0.4, 0, 0], [0, 0.4, 0.4, 0.4], [0.5, 1, 1, 1], [1, 1, 1, 1]].map(function (v) { V.update({ coreInv: v[2] === 1 ? 0 : 100, lpVoid: v[0], dcVoid: v[1], coreVoid: v[2], headVoid: v[3] }); return +one('rv-downcomer-clip').attrs.y; });
   ck('the new vessel: the annulus is full to the flange at power, and drains from there to the bottom', ann[0] === 168 && ann[1] > 200 && ann[1] < 280 && ann[2] >= ann[1] && ann[3] > 472 && ann[3] < 590 && ann[4] === 590, ann.join());
+  /* the head's water is cut at its own line, and what stands over it is the pipes' steam */
+  var dw = one('rv-dome-water').parentNode, dc = one('rv-dome-clip').parentNode, seesW = function (o) { V.update(Object.assign({}, AT, o)); return ['rv-upper-plate-holes', 'rv-core-plate-holes', 'rv-forging-holes'].map(function (r) { return on(one(r)) ? 1 : 0; }).join(''); };
+  ck('the new vessel: the head\'s water is cut at the head\'s water line, and the steam over it has the pipes\' colour', !!dc.attrs.id && dw.attrs.clipPath === 'url(#' + dc.attrs.id + ')' && one('rv-dome-steam').attrs.fill === S.STEAM, dw.attrs.clipPath + ' ' + dc.attrs.id + ' ' + one('rv-dome-steam').attrs.fill);
+  /* the holes in the three plates hold water only where water stands: full; drained below the forging; froth over the core plate, the water itself under it */
+  var hol = [{}, { coreInv: 0, hotVoid: 1, lpVoid: 0.5, dcVoid: 1, coreVoid: 1, headVoid: 1 }, { coreInv: 50, hotVoid: 1, lpVoid: 0.1, dcVoid: 1, coreVoid: 1, headVoid: 1 }].map(function (o) { var q = seesW(o); return q + (on(one('rv-froth-clip').parentNode) && V.find(function (e) { return e.attrs['data-rv-froth']; }).some(on) ? ' froth' : '') + ' ' + one('rv-downcomer-clip').attrs.y; });
+  ck('the new vessel: the holes of the upper core plate, the core plate and the forging show water only where water stands', /^111 168$/.test(hol[0]) && /^000 5\d\d/.test(hol[1]) && /^001 froth 4\d\d/.test(hol[2]), hol.join(' | '));
+  V.update(Object.assign({}, AT, { coreInv: 85, hotVoid: 0.3 })); var pl = one('rv-surface');
+  ck('the new vessel: a partly drained plenum shows its water line', on(pl) && +pl.attrs.y1 > 185 && +pl.attrs.y1 < 215, pl.attrs.display + ' ' + pl.attrs.y1);
+  V.update(AT);
   /* every rod, fully out: the absorber hangs between the two walls of its own guide tube, from the top of the tube down, and the shaft runs on from it into the drive */
   V.update({ regFrac: 1, shutFrac: 1 });
   var tubes = one('rv-guide-tubes').children.map(box).sort(function (p, q) { return p[0] - q[0]; }), abs = V.role('rv-absorber'), outY = V.role('rv-rod').map(ty);
@@ -972,6 +981,12 @@ var MUTS = [
   ['the steam in the head is not the plant\'s', 'pwr_board_wiring', "headSteam: fin(t.vessel_head_void_fraction, null)", "headSteam: null"],
   ['the head\'s water line goes by height, not volume', 'reactor_vessel', "(u + i) * (u + i) * (3 - u - i) / 2 <= v", "u + i <= v"],
   ['steam in the head has no water line', 'reactor_vessel', "show(R.domeSurf, part);", ""],
+  ['the head\'s water is not cut at its line', 'reactor_vessel', "h('g', { clipPath: 'url(#' + gid + 'DomeClip)' }, R.domeWater", "h('g', null, R.domeWater"],
+  ['the steam in the head is not drawn', 'reactor_vessel', "d: domeD, fill: env.StdPipe.STEAM }", "d: domeD, fill: 'none' }"],
+  ['the upper core plate\'s holes stay wet', 'reactor_vessel', "show(R.upperHoles, yIn < UCP + 3);", ""],
+  ['the forging\'s holes stay wet', 'reactor_vessel', "show(R.forgeHoles, yDc < FY + FH / 2);", ""],
+  ['the core plate\'s holes go by the froth, not the water', 'reactor_vessel', "(NEW ? yIn : topY) < plateY + plateH", "topY < plateY + plateH"],
+  ['a partly drained plenum has no water line', 'reactor_vessel', "dc: 168, out: 382, plate: 11, line: 170", "dc: 168, out: 382, plate: 11, line: 250"],
   ['the guide tubes stand off their rods', 'reactor_vessel', "x: x + k * GT - 1.4, y: gtTop", "x: x + 9 + k * GT - 1.4, y: gtTop"],
   ['the guide tubes end under the support plate', 'reactor_vessel', "GT = 9, gtTop = 100", "GT = 9, gtTop = 168"],
   ['the lit tops of the shafts stand still', 'reactor_vessel', "moved(tops[i], (1 - w) * TOPS);", ""],
