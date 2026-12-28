@@ -298,6 +298,12 @@ function runSuite(L, rec, quiet) {
   ckT('...and what it is told of the head\'s share is what the links are short by', rq.bypass > 1 && L.RING.every(function (id, i) {
         return rt.flows[i].from === rq.ids[i]; }) && Math.abs(rt.flows[0].mdot + rq.bypass - rq.mdot) < 1e-9 && rq.bypassed === rt.flows.slice(9).reduce(function (n, f) {
         return f.from === 'upper_plenum' ? rq.ids.indexOf('upper_plenum') : n; }, 0), rq.bypass.toFixed(2) + ' kg/s past ' + rq.bypassed + ' links');
+  /* #970: which steps solve. A quiet ring (no node near a 10 % change) at 0.40 of rated: every one. At 0.80: none. */
+  var quiet = [0.40, 0.80].map(function (f) {
+    var q = L.createLoop({ h: 1200, P: 7, mdot: 100, dryWalls: true }), n = 0; q.M_rated = q.M_total / f;
+    for (var i = 0; i < 50; i++) n += L.stepLoop(q, 0.02, {}).ringSolves;
+    return n + ' of 50'; }).join(', ');
+  ckT('below half inventory every step solves the ring, above it a quiet one does not (#970)', quiet === '50 of 50, 0 of 50', quiet);
   /* it comes on below 0.50 and stays on to 0.55, so a plant sitting at the threshold cannot chatter */
   var capS = mk(), capM = capS.M_total, capSeq = [0.60, 0.51, 0.49, 0.51, 0.54, 0.56, 0.51].map(function (f) {
     capS.M_rated = capM / f; L.stepLoop(capS, 0.02, {}); return capS.halfEmpty ? 'on' : 'off'; }).join(' ');
@@ -761,6 +767,8 @@ var MUTATIONS = [
   ['the ring solve is not told of the bypass', 'bypass: by, bypassed: 3', 'bypass: 0, bypassed: 3'],
   ['the bypass is taken off five links', 'bypassed: 3,', 'bypassed: 5,'],
   ['the step does not say it solved the ring', 'if (r.ringSolved) ringSolves++;', ''],
+  ['#970 re-armed: half empty, the ring is still solved only where a mass jumps', 'solve: !!sys.halfEmpty,', 'solve: false,'],
+  ['the ring is solved on every step of a full plant too', 'solve: !!sys.halfEmpty,', 'solve: true,'],
   ['the half-empty flag never comes on', 'if (inv < HALF_ON) sys.halfEmpty = true; else', ''],
   ['the half-empty flag chatters at one threshold', 'HALF_OFF = 0.55', 'HALF_OFF = 0.50'],
   ['ring closure silently zeroed', 'r.ringClosure = carry + (bnd[RING[0]] || 0) - (dmdt[RING[0]] || 0) - sys.mdot_loop;', 'r.ringClosure = 0;'],

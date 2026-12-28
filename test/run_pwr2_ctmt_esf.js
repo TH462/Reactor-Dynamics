@@ -78,7 +78,14 @@ var SOLVE_RIDES = [
   , { seed: 42, secs: 2100, ev: [[20, 'large_loca', 0.92], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [900, 'station_blackout', null]] }
   /* the vessel has to REFILL once injection runs: hydrogen that leaves the cold leg only with steam holds its room, and the
      injected water goes out of the break (PWR2_VALIDATION 142.9): 0.7 % of rated at the least against 9.9 */
+  /* #970: power back at 10 min, before the fuel is damaged. With the ring solved only where a node's mass jumps, the hot leg's flow
+   * went back and forth every step from 527 s to the end (729 s of 1,300) and the core was lost on it */
+  , { seed: 303, secs: 1700, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
+  /* #970: one break, two noise seeds: the fuel must fail at one time */
+  , { seed: 101, secs: 1750, pair: 0, ev: [[20, 'large_loca', 0.45], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }
+  , { seed: 977, secs: 1750, pair: 1, ev: [[20, 'large_loca', 0.45], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }
 ];
+var SWING_RIDE = 9;
 var PSI_PER_MPA = 145.0377;
 function psig(mpa) { return mpa * PSI_PER_MPA - 14.696; }
 function degF(c) { return c * 9 / 5 + 32; }
@@ -183,7 +190,7 @@ function probe(engDir) {
    * the claim, and the other three do not depend on the branch. `ev` is [seconds, failure, severity, or null to clear]. */
   function solveRide(o) {
     var C = P2.core, was = C.step, G = P2.sg, unbook = G.unbook, PSI = 145.0377;
-    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0, jump: 0, end: 1 };
+    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0, jump: 0, end: 1, gross: 0, swing: 0, fuel: null };
     var PZ = P2.pressurizer || RD.pressurizer, pzWas = PZ.stepPressurizer, level = null;
     var svc = new RD.SimulationService({ seed: o.seed });
     svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
@@ -191,7 +198,14 @@ function probe(engDir) {
     for (var k = 0; k < 20; k++) svc.tick();
     var t0 = svc.simTime, at = 0, broke = false, hot;
     svc.engine.eng.sys.nodes.forEach(function (n, i) { if (n.id === 'hot_leg') hot = i; });
+    var lastFlow = null, lastTurn = 0;
     C.step = function (y, dt, d) {
+      /* seconds below half inventory in which the hot leg's flow turned back by over 50 kg/s (110 lb/s) from one step to the next */
+      if (broke && y.halfEmpty) {
+        var fl = y.junctionFlow.hot_leg, turn = lastFlow === null ? 0 : fl - lastFlow;
+        if (turn * lastTurn < 0 && Math.min(Math.abs(turn), Math.abs(lastTurn)) > 50) r.swing += dt;
+        lastTurn = turn; lastFlow = fl;
+      }
       var U = C.internalEnergy(y), h = y.nodes[hot].h, x = y.M_total - C.totalMass(y) + (y.extraMass ? y.extraMass(y.P) : 0), put = 0, q = was(y, dt, d), id;
       if (q.held || !broke) return q;
       (d.sources || []).forEach(function (s) { put += s.mdot * s.h * dt; });
@@ -204,7 +218,7 @@ function probe(engDir) {
        * and the engine books the difference. Pricing both at the start read 137 MJ on a step that made under 32 (142.4). */
       var dx = y.M_total - C.totalMass(y) + (y.extraMass ? y.extraMass(y.P) : 0) - x;
       var off = C.internalEnergy(y) - U - put + dx * (dx > 0 ? h : y.nodes[hot].h);
-      r.net += off / 1e6; r.step = Math.max(r.step, Math.abs(off) / 1000);
+      r.net += off / 1e6; r.gross += Math.abs(off) / 1e6; r.step = Math.max(r.step, Math.abs(off) / 1000);
       r.miss = Math.max(r.miss, Math.abs(C.totalMass(y) - y.M_total));
       r.kmol = Math.max(r.kmol, y.gas ? y.gas.n_kmol : 0);
       return q;
@@ -225,6 +239,7 @@ function probe(engDir) {
         }
         svc.running = true; svc.timeAcceleration = o.accel || 1; svc.tick();
         var ts = svc.engine.getTrueState(), y = svc.engine.eng.sys;
+        if (ts.fuel_damaged && r.fuel === null) r.fuel = svc.simTime - t0;
         if (broke) r.below = Math.max(r.below, (ts.containment_pressure_mpa - ts.pressure_mpa) * PSI);
         r.end = y.M_total / y.M_rated; r.inv = Math.min(r.inv, r.end);
       }
@@ -555,8 +570,9 @@ function solveRides(engDir, only) {                       /* `only`: the rides a
 /* Each names what the ring solve protects. Bounds MEASURED 2026-12-22 on the final tree; see the numbers each prints.
  * `ran`: under 10 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
 var ENERGY_GJ = 0.25 /* was 1.0; the nine are under 0.06 on this break (#946) */, STEP_MJ = 120, LEVEL_PTS = 5, REFILL = 0.25, EMPTY = 0.05;
+var STEADY_S = 20, GROSS_GJ = 1.5;
 var SOLVE = {
-  'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i !== 0 && i < 6 || x.kmol > 0.01); },
+  'solve-no-freeze': function (x, i) { return x.held === null && (x.inv < 0.10 || i >= SWING_RIDE) && (i !== 0 && i < 6 || i >= SWING_RIDE || x.kmol > 0.01); },
   'solve-mass': function (x) { return x.miss < 1; },
   'solve-below': function (x, i) { return x.below < (i === 0 || i >= 6 ? 58 : 40); },
   'solve-energy': function (x) { return Math.abs(x.net) < ENERGY_GJ; },
@@ -565,13 +581,18 @@ var SOLVE = {
   /* + the floor, 2026-12-23: with the break choked the fault no longer keeps the vessel from refilling by the end (28.7 % against
    * 27.2), it empties it first (0.7 % against 9.9) */
   'solve-refill': function (x, i) { return i !== 8 || x.end > REFILL && x.inv > EMPTY; },
+  /* #970. Every ride: the flow turns back and forth for seconds, not minutes, and the energy misplaced step by step, signs ignored, is small */
+  'solve-steady': function (x) { return x.swing < STEADY_S; },
+  'solve-gross': function (x) { return x.gross < GROSS_GJ; },
+  'solve-saved': function (x, i) { return i !== SWING_RIDE || x.fuel === null && x.end > REFILL; },
+  'solve-agree': function (x, i, all) { var p = SOLVE_RIDES[i].pair; return !p || !all[i - 1] || x.fuel !== null && all[i - 1].fuel !== null && Math.abs(x.fuel - all[i - 1].fuel) < 10; },
   /* the ride between the generator and its tubes must actually refuse heat, or handing it back proves nothing */
   'solve-one-duty': function (x, i) { return Math.abs(x.astray) < 1e-3 * x.untaken + 100 && (i !== 4 || x.untaken > 1e5); }
 };
-function solveOk(r, id) { return !!r.rides && r.rides.every(function (x, i) { return x === null || SOLVE[id](x, i); }); }
+function solveOk(r, id) { return !!r.rides && r.rides.every(function (x, i) { return x === null || SOLVE[id](x, i, r.rides); }); }
 function solveSays(r, f) { return r.rides ? r.rides.filter(Boolean).map(f).join('; ') : r.error; }
 var SOL = solveRides(path.join(ROOT, 'engines', 'pwr2'));
-ck('solve-no-freeze', 'none of the nine worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
+ck('solve-no-freeze', 'none of the twelve break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
    solveSays(SOL, function (x) { return (x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' %' : 'HELD at ' + x.held.toFixed(0) + ' s') + (x.kmol ? ', ' + x.kmol.toFixed(2) + ' kmol' : ''); }));
 ck('solve-mass', '...and every step of them places every kilogram, to 1 kg (2.2 lb)', solveOk(SOL, 'solve-mass'),
    'worst ' + solveSays(SOL, function (x) { return x.miss.toFixed(2); }) + ' kg');
@@ -586,6 +607,15 @@ ck('solve-refill', '...and with injection back at 900 s the vessel never falls u
    SOL.rides ? 'down to ' + (100 * SOL.rides[8].inv).toFixed(1) + ' %, then ' + (100 * SOL.rides[8].end).toFixed(1) + ' %' : SOL.error);
 ck('solve-one-duty', '...and what the loop does not give the steam generator, the steam generator does not have', solveOk(SOL, 'solve-one-duty'),
    solveSays(SOL, function (x) { return (x.untaken / 1e6).toFixed(3) + ' GJ refused, ' + x.astray.toFixed(0) + ' kJ astray'; }));
+
+ck('solve-steady', '...and below half inventory the hot leg\'s flow does not turn back and forth step by step for more than ' + STEADY_S + ' s of a ride (#970)', solveOk(SOL, 'solve-steady'),
+   solveSays(SOL, function (x) { return x.swing.toFixed(1); }) + ' s');
+ck('solve-gross', '...and what the steps make and lose, added without signs, stays under ' + GROSS_GJ + ' GJ (#970)', solveOk(SOL, 'solve-gross'),
+   solveSays(SOL, function (x) { return x.gross.toFixed(2); }) + ' GJ');
+ck('solve-saved', '...and with power back at 10 min, before the fuel is damaged, the vessel refills and the core is saved (#970)', solveOk(SOL, 'solve-saved'),
+   SOL.rides ? (SOL.rides[SWING_RIDE].fuel === null ? 'no fuel damage, ' : 'fuel damaged at ' + SOL.rides[SWING_RIDE].fuel.toFixed(0) + ' s, ') + (100 * SOL.rides[SWING_RIDE].end).toFixed(1) + ' % of rated' : SOL.error);
+ck('solve-agree', '...and two noise seeds of one break damage the fuel within 10 s of each other (#970)', solveOk(SOL, 'solve-agree'),
+   SOL.rides ? SOL.rides.slice(-2).map(function (x) { return x.fuel === null ? 'never' : x.fuel.toFixed(1); }).join(' and ') + ' s' : SOL.error);
 
 function turn(pb) { return pb && pb.loca && pb.loca.late != null ? psig(pb.loca.late) - psig(pb.loca.early) : NaN; }
 function turnsOver(both, none, fans) { return both < -3 && none > 3 && none - fans > 3; }
@@ -718,6 +748,10 @@ var MUTATIONS = [
   ['the building jumps far over the primary (40 GJ put into it at 900 s; 15 at 300 s before #946: the choked break keeps the primary higher)', 'pwr2_containment.js',
    'var mdot = drivers.mdot_kgs || 0;', 'var mdot = drivers.mdot_kgs || 0; ct.ran = (ct.ran || 0) + dt; if (ct.ran > 900 && !ct.jolt) { ct.jolt = true; ct.U_total_kJ += 4e7; }',
    ['solve-below'], [1]],
+  ['#970 re-armed: below half inventory the ring is solved only where a node\'s mass jumps', 'pwr2_loop.js', 'solve: !!sys.halfEmpty,', 'solve: false,',
+   ['solve-steady', 'solve-gross', 'solve-saved'], [9]],
+  ['whether a ride solves the ring is a coin toss (here: every other ride)', 'pwr2_loop.js', 'solve: !!sys.halfEmpty,', 'solve: !!sys.halfEmpty && (sys.coin === undefined ? sys.coin = globalThis.coin970 = !globalThis.coin970 : sys.coin),',
+   ['solve-agree'], [10, 11]],
   ['the ring is not solved once there is hydrogen in it', 'pwr2_core.js', 'function ringStart() {', 'function ringStart() { if (gasOn) return;',
    /* `solve-no-freeze` dropped here 2026-12-23: on the choked break none of 34 rides with this fault freezes (severity 0.85 to 0.95), it
     * misplaces up to 7.8 kg */

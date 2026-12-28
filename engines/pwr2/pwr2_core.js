@@ -412,8 +412,10 @@
    * give up the rest, the one shared pressure falls until steam elsewhere makes room (25.7 -> 3.5 psia). The
    * flow that would have filled it comes a step late, sweeps the node clean, and the next root is 660 psi up.
    *
-   * So on a step where some node would change its mass by more than RING_TRIGGER, or where the plain solve's last
-   * bracket still holds more than RING_GAP_KG, each trial pressure walks the ring once and gives every node its
+   * Below half of rated inventory it is every step that needs it (#970): cold injection water condensing the loop's steam
+   * makes the plain step's flows alternate, +600 then -400 kg/s for minutes at any step length, where the solve holds a
+   * steady 57. So on a step where Layer 3 asks for it (`ring.solve`), where some node would change its mass by more than
+   * RING_TRIGGER, or where the plain solve's last bracket still holds more than RING_GAP_KG, each trial pressure walks the ring once and gives every node its
    * enthalpy AND the flow that enthalpy needs, together:
    *     h = (m0 h0 + heat + exchange + SUM q_in h_in - SUM gave h_gave + V dP) / (m0 + SUM q_in - SUM gave)
    *     m = V rho(h, P),    out = in + boundary - (m - m0)
@@ -441,13 +443,14 @@
    *
    * drivers.ring (Layer 3; absent, none of this exists):
    *   ids       the ring in flow order; drivers.flows lists its links first, in the same order
+   *   solve     true: solve the flows on this step whatever the trigger says (#970, below half inventory)
    *   mdot      kg/s leaving ids[0], the one flow imposed
    *   bypass    kg/s of it that skips the first `bypassed` links, carried by the side flows after the links
    *   head/headAt   a dead-end node and the ring node it breathes through
    *   surgeAt   the ring node `extraMass` is attached to
    * PWR2_VALIDATION.md section 142. */
-  var RING_TRIGGER = 0.10;     /* [derived] on freezes alone: 3, 10 and 30 % each froze 0 of 240 large breaks. NOT alike
-    * on fuel damage time (PWR2_VALIDATION 142.7): it is a change PER STEP, so step length decides how often it fires */
+  var RING_TRIGGER = 0.10;     /* [derived] on freezes alone: 3, 10 and 30 % each froze 0 of 240 large breaks. It is a
+    * change PER STEP, so step length decides how often it fires; below half inventory nothing rests on it any more (#970) */
   var RING_GAP_KG = 1;         /* [derived] a healthy step's last bracket holds under 0.05 kg */
   var RHO_OVER = 1100;         /* kg/m3, above any density the table holds: bounds the draw */
 
@@ -1130,10 +1133,11 @@
       if (sys.extraMass) s += sys.extraMass(P);
       return s - M_target;
     }
-    /* THE RING SOLVE, only on a step where a node would change its mass by more than RING_TRIGGER. On every
-     * other step the test is all that runs, and the step is the same arithmetic to the last bit. */
+    /* THE RING SOLVE, on every step below half inventory (#970) and on a step where a node would change its mass by more
+     * than RING_TRIGGER. On every other step the test is all that runs, and the step is the same arithmetic to the last bit. */
     var R = null, ring = drivers.ring;
-    if (ring) {
+    if (ring && ring.solve) ringStart();
+    else if (ring) {
       var Vn = gasOn ? gasAlloc(sys, sys.P, T_K) : null;
       for (var n10 = 0; n10 < N && !R; n10++) {
         var want = (Vn ? Vn[n10] : sys.nodes[n10].V) * RHO(hClamp(a[n10]), sys.P);
