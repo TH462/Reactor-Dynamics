@@ -287,10 +287,10 @@ Xenon makes the night harder. For about 6 hours after the load goes down it buil
 | Hours after the load went down | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Xenon |
 |---|---|---|---|---|
 | 0 | 100 MWe | 613 ppm | 606 | 100 % |
-| 1 | 50 MWe | 613 ppm | 500 | 110 % |
-| 2¼ | 50 MWe | 533 ppm | 400 | 120 % |
-| 5¾ | 50 MWe | 533 ppm | 444 | 128 % |
-| 6¼ | 100 MWe | 533 ppm | 556 | 123 % |
+| 1 | 50 MWe | 613 ppm | 502 | 110 % |
+| 2¼ | 50 MWe | 533 ppm | 402 | 120 % |
+| 5¾ | 50 MWe | 533 ppm | 445 | 128 % |
+| 6¼ | 100 MWe | 533 ppm | 553 | 123 % |
 | 9½ | 100 MWe | 573 ppm | 497 | 95 % |
 
 | Mistake | What happened |

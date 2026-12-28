@@ -1781,7 +1781,7 @@ function pinChannel(ch) {
     var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-offer b'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
     /* the third door: the Manual's "Procedures (live)" list, where a gated leg's prose is readable by design (#241) and this one is not */
     await hs.page.click('#manualBtn'); await hs.page.click('#manualNav [data-msec="procedures"]');
-    var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power/i.test(hMan);
+    var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power(?! and look back)/i.test(hMan);
     var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Hold full power, then follow the grid/.test(hm);
     ck('#932 ' + hch + ': Hold Full Power is ' + (hc ? 'on the menu and on the finished climb' : 'nowhere: no menu row or group, and the finished climb offers the rampdown alone'),
       /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power | Or: Shutdown Part 1' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1'),

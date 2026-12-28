@@ -11,14 +11,14 @@
 | Step | Plant-minutes | Holds | Rods at its end | Coolant temp, °F (°C) | ΔREF at most, °F |
 |---|---|---|---|---|---|
 | 2 Load 50 | 25 | 4 | 478 | 564 to 584 (296 to 307) | +6.6 |
-| 3 Watch xenon | 31 | 1 | 500 | 558 to 566 (292 to 297) | +3.3 |
+| 3 Watch xenon | 31 | 1 | 500 to 502 | 558 to 566 (292 to 297) | +3.3 |
 | 4 Boron 533 | 77 | 3 to 4 | 400 to 422 | 560 to 569 (293 to 298) | +6.3 |
 | 5 The night | 210 | 1 to 2 | 444 | 558 to 568 (292 to 298) | +4.1 |
 | 6 Load 100 | 25 | 4 | 552 to 558 | 561 to 579 (294 to 304) | +3.0 |
 | 7 Boron 573 | 55 | 2 to 3 | 556 to 574 | 574 to 585 (301 to 307) | +5.6 |
 | 8 The day | 150 | 3 to 4 | 497 to 500 | 575 to 586 (302 to 308) | +6.2 |
 
-About 9½ plant-hours. No alarm on three seeds, no watchdog message, lowest Primary pressure 2163 psi (14.91 MPa); its low warning comes at 2150 (14.82).
+About 9½ plant-hours. No alarm on three seeds, no watchdog message, lowest Primary pressure 2163 to 2166 psi (14.91 to 14.93 MPa); its low warning comes at 2150 (14.82).
 A player who lets go and presses 5 s late: 4 1 3 1 5 3 3 holds, ΔREF +7.7 at most, Pressurizer Pressure Low for 5 plant-seconds in step 3 (2149 psi, 14.82 MPa). It is on the expected list of steps 2 to 4.
 
 Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-hours, −707 pcm against the start, 100 % again about 2½ to 3 hours into the day, 94 % after 4, lowest 90 % after 7½. 707 pcm is about 110 rod steps here.

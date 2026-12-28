@@ -100,7 +100,7 @@
      ch2_board_reactor.md 1aa570d3e3adeaa5
      ch3_board_steam.md bc7c13a44aaf04ff
      ch4_how_it_works.md c9b9fdb6e2d42db7
-     ch5_running.md bc0ea8da27e04ce2
+     ch5_running.md df9e557ca23209e1
      ch6_when_things_go_wrong.md 6758c6f76fe0e3d1
      ch7_three_mile_island.md dc26b0ad7197db4b
      ch8_reference.md 37641045647a531e
