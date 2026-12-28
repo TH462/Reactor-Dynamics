@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-j (lane/draw7: pipes, junctions, turbine and condenser of the new board, for 1.13)
+
+- **The backwards flow was one missing row.** `RD.PhoneLayout`'s `AGAINST` table says which pipes are drawn against their from-to order; `pvHotSg` (the hot leg's piece at the steam generator) was not in it. The steam generator takes its direction from that pipe, so its bottom, tubes and outlet ran backwards while every other pipe was right. The phone uses the same table and is right now too.
+- `test/verify_flow_direction_ui.js` is new: it steps the flow clock by hand (`_advanceClock`, `_writeDashes`), reads which way the marks of every pipe and vessel move and which end is the head, in seven plant states, and has eight injections. **Two traps:** one moment misses the marks of a short pipe (it reads six, 12 ms apart), and auxiliary feed and the accumulators do not run in any state it can reach quickly, so that one state is drawn from doctored readings, not from the plant.
+- Junctions (`comp_tee.js`, new board only): marks follow a curved path into the main pipe; a branch without flow has neither curve nor colour in the main pipe. Branches on the cold leg stand 29, 30 and 29 px apart (17, 17 and 18 before).
+- `crossings()` and its `.cc-gap` pieces are gone: the small pipe is drawn over the main one, nothing else. The CROSSINGS case of `verify_card_systems_ui` asserted the gaps; it moved to the new test, turned round (62 -> 60).
+- Condenser: `slim` in `RD.BoardLayout` (new desktop board only) makes the shell 200 units wide, not 300, and 161 high, not 177. Casing and neck are one outline and one steam colour, checked at power, tripped and with the vacuum lost. At 1863x998 the neck, casing to shell, is 17 px (57 before). **Everything that hangs from a machine moved with it:** ports, the air leak (now in the left wall), its reserved room, Vacuum, Governor, Polisher, and Turbine steam, which stood in the tower's plume and is now over the governor valve.
+- A small window hides the lettering inside machines (it would be 6 px), so the level scale draws a second, large set of figures outside the shell there.
+- Paint cost, software drawing, 2391x1293, processor slowed four times, four runs each: 28.0 ms of drawing a second before, 28.9 after, with runs from 27.1 to 30.8. No difference that this can show. The public board: its 271 parts have the same markup as before, apart from where the moving marks stand (two runs of the old tree differ in the same way).
+
 ## Session log — 2026-12-27-develop-f (lane/cond13: the condenser's neck)
 
 - `neck: 24` in `RD.BoardLayout.SETS.wide` is the one switch: it moves the turbine 24 px left (its low-pressure casing over the tubes) and gives the condenser and the turbine `cfg.neck`. The exhaust pipe `pmrr14xbt2h` is still built and still carries the state; the board hides it because the condenser says `hidesPipe('steam-in')`. The cooling water nozzles did not move.

@@ -97,7 +97,9 @@ function boot() {
   ck('PLACE outside steam break: past the steam line valve', r['steam-out'].x > (r.msiv.l + r.msiv.r) / 2 + 15 && r['steam-out'].x < r.tee.l, r['steam-out']);
   /* 2026-12-26: against the shell's own upper wall as comp_condenser.js draws it (outer face y 185, inner 198; inner left 243, tube sheet 481), not against the tile: the tile reaches 17 units above the shell, for the exhaust neck. */
   var okAir = function (a, w) { return !!a && a.x > w.l && a.x < w.r && a.y > w.t - 1 && a.y < w.b + 1; };
-  ck('PLACE air leak: in the condenser shell\'s upper wall, over the steam space', okAir(r.air, r.wall), [r.air, r.wall]);
+  /* the new board's narrow shell (comp_condenser.js slim) lies under the turbine's casing: its hole is in the left wall (330 to 343), over the water */
+  var u = (r.wall.r - r.wall.l) / 238, okSide = function (a) { return !!a && a.x > r.wall.l + 86 * u && a.x < r.wall.l + 101 * u && a.y > r.wall.t + 60 * u && a.y < r.wall.t + 105 * u; };
+  ck('PLACE air leak: in the condenser shell\'s wall, over the water', okAir(r.air, r.wall) || okSide(r.air), [r.air, r.wall]);
 
   // ---- size ----
   r = await p.evaluate(scale); ck('SCALE 5, 40 and 100 % cold leg breaks look plainly different, the smallest shows', okScale(r), r);

@@ -255,7 +255,7 @@
     var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
     var cold = on && !PH() && RD.BoardLayout.SETS[RD.BoardLayout.NOW].cold; if (cold) of('cold-leg').at = [Object.assign({}, N['cold-leg'][0], { pipe: cold })];
-    if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334 })];   // the phone's steam flow stands over the pipe: there the leak goes down
+    if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334, y: 190, angle: null })];   // the phone's steam flow stands over the pipe: there the leak goes down
   }
   function prepare(c, main) {
     on = which && main; open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (!keep0) before = last = null; if (which) tables();
@@ -468,17 +468,6 @@
   }
   function has(m) { return EMERGENCY.some(function (q) { return q[0] === m; }); }
   /* ---- the backings ---- */
-  /* WHERE ONE PIPE PASSES OVER ANOTHER (owner, 2026-12-27: "What's the new cooler line coming off the cold side?" - it comes from the hot leg and only crosses the cold one, which in a cold plant is the same blue). The pipe behind is
-   * drawn broken on both sides of the one in front, its cut ends closed with a line of the pipe's own steel. Every crossing of the loop's strip, whatever runs or stands. The board builds its pipes again after a font has come: called there too */
-  function crossings(u) {
-    [].forEach.call(u.querySelectorAll('.cc-gap'), function (g) { g.remove(); }); if (!LAY || LAY.o.where !== 'systems') return 0;
-    var S = [], n = 0; [].forEach.call(u.querySelectorAll('[data-pipe]'), function (g, k) { var c = g.querySelector('polyline'), p = c.getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }), w = parseFloat(c.getAttribute('stroke-width')); p = p.filter(function (q, i) { var a = p[i - 1], b = p[i + 1]; return !a || !b || Math.abs((q[0] - a[0]) * (b[1] - a[1]) - (q[1] - a[1]) * (b[0] - a[0])) > 0.5; }); for (var i = 1; i < p.length; i++) S.push({ g: g, k: k, w: w, a: p[i - 1], b: p[i], v: Math.abs(p[i][0] - p[i - 1][0]) < 0.5 }); });
-    S.forEach(function (f) { S.forEach(function (b) {
-      if (f.k <= b.k || f.v === b.v) return; var i = f.v ? 0 : 1, j = 1 - i, x = f.a[i], y = b.a[j], lo = Math.min(f.a[j], f.b[j]), hi = Math.max(f.a[j], f.b[j]), l = Math.min(b.a[i], b.b[i]), h = Math.max(b.a[i], b.b[i]); if (y < lo + 9 || y > hi - 9 || x < l + 5 || x > h - 5) return;
-      var g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), m = b.w / 2 + 1.5, d = f.w / 2 + 4; g.setAttribute('class', 'cc-gap'); g.setAttribute('data-gap', f.g.getAttribute('data-pipe') + '/' + b.g.getAttribute('data-pipe')); if (!f.v) g.setAttribute('transform', 'matrix(0 1 1 0 0 0)');
-      sv('rect', { x: x - d, y: y - m, width: 2 * d, height: 2 * m }, g); sv('path', { d: 'M' + (x - d) + ' ' + (y - b.w / 2) + 'v' + b.w + 'M' + (x + d) + ' ' + (y - b.w / 2) + 'v' + b.w }, g); f.g.parentNode.insertBefore(g, f.g); n++;
-    }); }); return n;
-  }
   function backs() {
     var WALL = LAY.wall.join(' '), W = LAY.o.wall, RG = LAY.o.ring || [(W[0] + W[1]) / 2, W[2] + 34, 100], mid = RG[0], ry = RG[1], half = RG[2], DROPS = [], i, FANS = LAY.o.fans; for (i = -5; i < 6; i++) DROPS.push(mid + i * half * 0.19);
     var g = sv('svg', { 'class': 'cc-backs', width: 2400, height: 1600, 'aria-hidden': 'true' });
@@ -751,5 +740,5 @@
     if (!best) return false;
     n.style.maxWidth = best.m + 'px'; n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; return true;
   }
-  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, crossings: function (u) { return on ? crossings(u) : 0; }, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
+  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

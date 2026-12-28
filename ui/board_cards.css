@@ -73,12 +73,12 @@
 .cc .cc-say { white-space: normal; } .cc .cc-tile.bd-value > :not(.bd-unit):not(.ro-tag):not(.bd-halo) { display: none; } .cc .cc-tile.bd-value > .bd-halo { inset: -2px -4px !important; border-radius: 3px; }   /* a walkthrough's ring on a reading that stands only here */
 .cc .bd-scram * { font-size: 13px !important; } .cc .bd-scram > :first-child, .cc .bd-scram b { font-size: 17px !important; }
 /* a small window: the scale figures engraved in the vessels would be under 11 px, so they go; the top row carries the levels */
-.cc-small .bd-tile svg text { display: none; }
+.cc-small .bd-tile svg text { display: none; } .cc-small .bd-tile svg .cd-far text { display: inline; } .bd-tile svg .cd-far { display: none; } .cc-small .bd-tile svg .cd-far { display: inline; }   /* the condenser's level scale: its figures large, outside the shell */
 .cc.cc-small .bd-scram * { font-size: 19.9px !important; }
 .cc .bd-badge { font-size: 13px !important; } .cc-small .bd-badge { font-size: 20px !important; }
 .cc-small .cc-u { margin-left: 5px !important; }
 .cc .cc-copy .cc-p { display: inline-block; min-width: 2.9em; margin-left: 6px; text-align: right; font-variant-numeric: tabular-nums; }   /* the percent beside a flow in gpm */
-.cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-copy { margin-top: -4px; } .cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-lab { position: relative; top: -4px; }
+.cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-copy { margin-top: -7.5px; } .cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-lab { position: relative; top: -4px; }
 .cc .cc-flow { display: inline-block; } .cc .cc-flow > .cc-tile { display: none !important; }   /* the board's own tile is not drawn: the copy beside it is read, and has the ring of a step for it */
 .cc .cc-flow:has(> :is(.ckl-step-glow, .ckl-watch-glow, .ckl-glow, .instr-glow)) { outline: 2px solid #4fe3ff; outline-offset: 3px; border-radius: 3px; }
 /* A small window has no room for both between the pump and the containment's wall: gpm there, and the percent in the pump's box of the panel. While a step asks for this reading, which it does in percent, the percent */
@@ -141,8 +141,6 @@
 /* the names of the strip: on two lines where the tank is narrow; the water that comes from below the diagram, in the tone of the other names */
 .cc-tank.cc-two { white-space: normal; line-height: 1.05; }
 .cc-tank.cc-from { color: #8497a6; }
-/* a pipe behind another is drawn broken where the other passes (crossings() in ui/board_cards.js) */
-.cc-gap rect { fill: #0c1117; } .cc-gap path { fill: none; stroke: #6d8291; stroke-width: 1.6; }
 /* the cooldown system's way, while it runs: out of the hot leg, into the cold leg */
 
 /* a pump that should run and does not: ringed in the warning colour (ui/board_systems.js) */

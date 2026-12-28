@@ -256,7 +256,7 @@
     if (!host) return null;
     x = a.x; y = a.y;
     if (x == null) { var port = host.querySelector('[data-port="in"]'); x = port ? +port.getAttribute('cx') : 0; }
-    return { host: host, ref: host, x: x, y: y, angle: spec.angle, L: a.L || spec.L, bore: null };
+    return { host: host, ref: host, x: x, y: y, angle: a.angle != null ? a.angle : spec.angle, L: a.L || spec.L, bore: null };
   }
 
   /* ---- each paint ---- */

@@ -44,7 +44,7 @@ function all() {
   c = o['pump seal leak'] = T.leak('rcp_seal_leak', 'seal', 1); if (c) c.on = Math.hypot(c.hole[0] - (L.at.imrobpq4a70.x + 40), c.hole[1] - (L.at.imrobpq4a70.y + 26)) < 3 && c.out === 0;
   c = o['steam break inside'] = T.leak('steam_line_break_upstream', 'steam-in', 1); if (c) c.on = off(c.hole, 'pmsgu7y5cn4') <= 9 && c.out === 0;
   c = o['steam break outside'] = T.leak('steam_line_break', 'steam-out', 1); if (c) c.on = off(c.hole, 'pmsgu7mar1c') <= 9 && c.hole[0] > L.parts.imrpp99kx2y[1] + L.parts.imrpp99kx2y[3] - 1 && c.out === c.n;
-  c = o['air into the condenser'] = T.leak('condenser_air_leak', 'air', 1); if (c) c.on = inn(c.hole, 'condenser', 6) && c.hole[1] < L.parts.condenser[2] + 12 && c.out === c.n;
+  c = o['air into the condenser'] = T.leak('condenser_air_leak', 'air', 1); if (c) c.on = inn(c.hole, 'condenser', 6) && (c.hole[1] < L.parts.condenser[2] + 12 || c.hole[0] < L.parts.condenser[1] + 12 && c.tip[0] < c.hole[0] - 20) && c.out === c.n;
   c = o['cold water injection'] = T.leak('cold_water_injection', 'cold-water', 1); if (c) { var ch = way('pms3l178g39'); c.on = Math.abs(c.hole[0] - ch[ch.length - 1][0]) < 2 && Math.abs(c.hole[1] - way('pms3yu3x86i')[0][1]) < 2 && c.tip[0] < c.hole[0] && c.out === 0; }   // on towards the vessel
   c = o['stuck relief valve'] = T.leak('stuck_porv_open', 'relief', 1, function () { T.cmd({ action: 'open_porv_manual' }); T.adv(2); T.cmd({ action: 'close_porv' }); T.adv(3); }); if (c) c.on = inn(c.hole, 'imrsi2svtgn', 2) && Math.abs(c.hole[0] - L.at.imrsi2svtgn.p['in'][0]) < 2 && c.out === 0;
   c = o['burst disc'] = T.leak('stuck_porv_open', 'disc', 1, function () { T.cmd({ action: 'open_porv_manual' }); for (var i = 0; i < 60 && !T.s().assembleSnapshot().true_state.prt_disc_ruptured; i++) T.adv(15); T.adv(2); }); var tk = L.at.imrsi2svtgn; if (c) c.on = inn(c.hole, 'imrsi2svtgn', 5) && (L.flip.imrsi2svtgn ? c.hole[0] < tk.x + tk.w / 2 && c.tip[0] < c.hole[0] + 1 : c.hole[0] > tk.x + tk.w / 2 && c.tip[0] > c.hole[0] - 1) && c.tip[1] < c.hole[1] && c.out === 0;   // its far end from the line: the left one where the tank is mirrored
@@ -128,7 +128,7 @@ function all() {
     await N.close();
   }
   /* ---- no control on the diagram: a press on any part sends the plant nothing, and opens its tab with its controls marked ---- */
-  var HOME = { imrpp2g2m8k: 'imrmssoa137', imrmsjta95r: 'imrpq48hn3t' };   // the auxiliary feed valve opens Auxiliary feed (its block valve stands with the other valves), the volume control tank opens Charging (its boron control is always in sight)
+  var HOME = { imrmsjta95r: 'imrpq48hn3t' };   // the volume control tank opens Charging (its boron control is always in sight)
   var K = await open('', 1600, 1000), presses = async function (table) {
     var pts = await K.evaluate(function () { var s = RD.__dev.service(), L = RD.BoardLayout.build(RD.BoardLayout.NOW, false), R = document.querySelector('.pwr-board-stage').getBoundingClientRect(), z = R.width / 2400; if (!window.SENT) { var o = s.handleCommand; s.handleCommand = function (c) { SENT.push(c.action); return o.apply(this, arguments); }; } window.SENT = [];
       return Object.keys(L.parts).map(function (q) { var a = L.parts[q]; return [q, R.left + (a[1] + a[3] / 2) * z, R.top + (a[2] + a[4] / 2) * z]; }); }), shut = [];

@@ -1122,7 +1122,7 @@
     }
     D.marks = [];
     function draw(rw, pts, at, side) {
-      if (rw.head != null) { D.marks.push({ line: measure(pts), o: rw.o * (side || sideOf(pts)), r: HEAD * rw.w * Math.sqrt(rw.a), head: rw.head - at }); D.markCol = toHex(rw.col); return; }
+      if (rw.head != null) { D.marks.push({ line: measure(pts, el.__share ? pts.map(el.__share) : null), o: rw.o * (side || sideOf(pts)), r: HEAD * rw.w * Math.sqrt(rw.a), head: rw.head - at }); D.markCol = toHex(rw.col); return; }
       var L = D.rows[n]; if (!L) L = D.rows[n] = { el: svgEl('polyline', D.g) }; n++;
       var c = rw.c.slice().sort(function (p, q) { return p[0] - p[1] / 2 - q[0] + q[1] / 2; }), da = [], i;
       for (i = 0; i < c.length; i++) { var end = c[i][0] + c[i][1] / 2, nx = i < c.length - 1 ? c[i + 1][0] - c[i + 1][1] / 2 : c[0][0] - c[0][1] / 2 + rw.p; da.push(Math.max(0.01, c[i][1]).toFixed(2), Math.max(0.01, nx - end).toFixed(2)); }

@@ -45,7 +45,10 @@
     var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', INNER = '#0b141b', STEEL = '#7d92a0';
     var CYAN = '#4fe3ff';
 
-    var shellL = 230, shellR = 530, shellTop = 185, shellBot = 362;
+    /* cfg.slim (the new board; owner, 2026-12-27: "Is the condenser too big for the value it gives the player?"): a third narrower and 16 lower, with two tubes a pass, fewer drops and one support plate.
+     * The level scale keeps its type and stands left of the bundle; the neck comes straight down, because the shell is now hardly wider than the casing over it. */
+    var SLIM = !!cfg.slim, DX = SLIM ? 100 : 0, DT = SLIM ? 8 : 0;
+    var shellL = 230 + DX, shellR = 530, shellTop = 185 + DT, shellBot = 362 - DT;
     var innerL = shellL + 13, innerR = 481, innerTop = shellTop + 13, innerBot = shellBot - 13;
     /* THE HOTWELL IS THE LEVEL GAUGE (#950, owner 2026-12-16): 0 % is the floor, 100 % is waterTop, linear, and the
      * scale on the left reads the same map (levelYOf). The bundle stands right of the scale and above the whole normal
@@ -53,9 +56,9 @@
      * the NOZZLE centre and does not move: the pipes land on it. */
     var waterTop = 245, waterBot = innerBot;
     function levelYOf(pct) { return waterBot - clamp(pct, 0, 100) / 100 * (waterBot - waterTop); }
-    var cy = 262, bundleY = 239.5;       // bundleY: midway between the two passes; high in the shell, so the condensate has room to fall (owner, 2026-12-27)
-    var radii = [12, 19.5, 27];      // the inner two leave an open lane for the steam between the passes; each pass has a tube this far above / below bundleY
-    var sheetL = 321, sheetR = innerR, SHEET = 7;
+    var cy = 262, bundleY = SLIM ? 241 : 239.5;       // bundleY: midway between the two passes; high in the shell, so the condensate has room to fall (owner, 2026-12-27)
+    var radii = SLIM ? [13, 24] : [12, 19.5, 27];      // the inner two leave an open lane for the steam between the passes; each pass has a tube this far above / below bundleY
+    var sheetL = SLIM ? 406 : 321, sheetR = innerR, SHEET = 7;
 
     // dynamic element refs
     var waterStops = [], steamStops = [], steamGradEl, neckEl, drainEl, drainStops = [];
@@ -68,10 +71,11 @@
      * is connected to its associated low pressure turbine's outer casing by an expansion bellows"; the upper part of the shell, "just below the entry of turbine exhaust", "is called the neck"; "The tubes
      * are supported by divider plates spaced along their length. The tubes are welded to tube sheets attached to the inlet and outlet water boxes."
      * The feedwater heaters in a real neck and the air pipe in the bundle are left out. The return box stands inside the shell: left of it are the level scale and the steam dump's way in. */
-    var neckX = +cfg.neck || 0, NECK_TOP = 77.5;   // where the neck opens into the turbine: over the bottom line of its casing
+    var neckX = +cfg.neck || 0, NECK_TOP = 77.5 + (+cfg.neckCut || 0), NT = NECK_TOP;   /* neckCut: so much shorter (owner, 2026-12-27: "the funnel from the turbine to the condenser is too tall and takes up unnecissary space.") */   // where the neck opens into the turbine: over the bottom line of its casing
+    var SIDE = SLIM ? ' V' + (innerTop - 7) + ' Q389,' + (innerTop + 1) + ' 381,' + (innerTop + 1) : ' V' + (NT + 24) + ' C389,' + (NT + 37) + ' 352,180 347,198';   // out over the tubes in one sweep, from the bellows' foot
     // the steam space and hotwell. With a pipe it reaches over the water box to the pipe; under a neck it ends at the tube sheet
-    var CAVITY = 'M248,198 H' + (neckX ? innerR : '512 Q517,198 517,203 V204 Q517,206 514,206 H' + innerR) + ' V344 Q' + innerR + ',349 ' + (innerR - 5) + ',349 H248 Q243,349 243,344 V203 Q243,198 248,198 Z';
-    var SHELL = 'M240,185 H' + (neckX ? '484 Q494,185 494,195' : '514 Q524,185 524,195 V212 H494') + ' V352 Q494,362 484,362 H240 Q230,362 230,352 V195 Q230,185 240,185 Z';
+    var CAVITY = SLIM ? 'M348,206 H481 V336 Q481,341 476,341 H348 Q343,341 343,336 V211 Q343,206 348,206 Z' : 'M248,198 H' + (neckX ? innerR : '512 Q517,198 517,203 V204 Q517,206 514,206 H' + innerR) + ' V344 Q' + innerR + ',349 ' + (innerR - 5) + ',349 H248 Q243,349 243,344 V203 Q243,198 248,198 Z';
+    var SHELL = SLIM ? 'M489,193 V344 Q489,354 479,354 H340 Q330,354 330,344 V203 Q330,193 340,193 H374' : 'M240,185 H' + (neckX ? '484 Q494,185 494,195' : '514 Q524,185 524,195 V212 H494') + ' V352 Q494,362 484,362 H240 Q230,362 230,352 V195 Q230,185 240,185 Z';
     function R(x, y, w, ht, fill, sw) { return h('rect', { x: x, y: y, width: w, height: ht, fill: fill, stroke: sw ? EDGE : 'none', strokeWidth: sw || 0 }); }
     function P(d, fill, sw, stroke) { return h('path', { d: d, fill: fill, stroke: stroke || EDGE, strokeWidth: sw, strokeLinejoin: 'round' }); }
 
@@ -89,24 +93,28 @@
     ]));
 
     // shell wall in section, with the turbine's exhaust and the condensate outlet cut through it
-    C.push(R(258, 360, 26, 9, CUT, 1.2), R(404, 360, 26, 9, CUT, 1.2));   // two feet
-    if (neckX) C.push(P('M381,82 V113 L325,190 H489 V82 Z', CUT, 1.8, CUTHI));   // the neck's wall, straight down on the right, out over the tubes on the left
+    C.push(R(258 + DX, 360 - DT, 26, 9, CUT, 1.2), R(404, 360 - DT, 26, 9, CUT, 1.2));   // two feet
+    if (neckX) C.push(P(SLIM ? 'M381,' + (NT + 1) + ' V186 Q381,193 374,193 V199 H489 V' + (NT + 1) + ' Z' : ['M381', NT + 4.5, 'V' + (NT + 23.5), 'C381', NT + 34, '344', 176, '338', '190 H489 V' + (NT + 4.5), 'Z'].join(' '), CUT, SLIM ? 0 : 1.8, CUTHI));   // the neck's wall, straight down on the right, out over the tubes on the left
     C.push(P(SHELL, CUT, 1.8, CUTHI), P(CAVITY, INNER, 2));
+    /* ONE MACHINE WITH THE TURBINE (owner, 2026-12-27: "It should be integrated properly into the turbine right?"). The casing's two walls stand at 381 to 389 and 481 to 489 here, as drawn there: they
+     * run on down into the shell in one line, the same steel and the same light on it, and the steam in casing, neck and shell is one colour whatever runs. The bellows is a slim ring round the joint. */
+    if (SLIM) C.push(P('M374,193.9 Q381.9,193.5 381.9,186 V' + (NT + 1) + ' H389 V200 H374 Z M481,' + (NT + 1) + ' H488.1 V206 H481 Z', CUT, 0), h('path', { d: 'M374,193 Q381,193 381,186 V' + (NT + 3) + ' M489,' + (NT + 3) + ' V204', fill: 'none', stroke: CUTHI, strokeWidth: 1.4 }));
     if (neckX) {
-      neckEl = h('path', { 'data-role': 'condenser-neck', d: 'M389,' + NECK_TOP + ' V113 L334,190 V201 H481 V' + NECK_TOP + ' Z', fill: INNER });
-      C.push(neckEl, h('path', { d: 'M389,' + NECK_TOP + ' V113 L334,190 V198 M481,198 V' + NECK_TOP, fill: 'none', stroke: EDGE, strokeWidth: 2 }));
+      neckEl = h('path', { 'data-role': 'condenser-neck', d: 'M389,' + NT + SIDE + ' V' + (innerTop + 3) + ' H481 V' + NT + ' Z', fill: SLIM ? 'url(#' + gid + 'SteamGrad)' : INNER });
+      C.push(neckEl, h('path', { d: 'M389,' + NT + SIDE + (SLIM ? ' M481,206 V' : ' V198 M481,198 V') + NT, fill: 'none', stroke: EDGE, strokeWidth: SLIM ? 1.4 : 2 }));
       // the turbine's own steam is drawn thinner than the shell's: the one goes over into the other
-      C.push(h('defs', { key: 'mouthDefs' }, h('linearGradient', { id: gid + 'Mouth', x1: '0', y1: '0', x2: '0', y2: '1' }, [h('stop', { key: 0, offset: '0', stopColor: INNER, stopOpacity: 0.7 }), h('stop', { key: 1, offset: '1', stopColor: INNER, stopOpacity: 0 })])),
-        R(390, NECK_TOP, 90, 34, 'url(#' + gid + 'Mouth)'));
+      if (!SLIM) C.push(h('defs', { key: 'mouthDefs' }, h('linearGradient', { id: gid + 'Mouth', x1: '0', y1: '0', x2: '0', y2: '1' }, [h('stop', { key: 0, offset: '0', stopColor: INNER, stopOpacity: 0.7 }), h('stop', { key: 1, offset: '1', stopColor: INNER, stopOpacity: 0 })])),
+        R(390, NT, 90, 24, 'url(#' + gid + 'Mouth)'));
       // the expansion joint: the pleats of a bellows in both walls
-      [95, 101.5, 108].forEach(function (y) { C.push(R(376, y - 2.6, 14, 5.2, STEEL, 1.1, 0), R(480, y - 2.6, 14, 5.2, STEEL, 1.1, 0)); });
+      if (SLIM) [15, 19.5].forEach(function (y) { C.push(R(379, NT + y - 1.6, 10, 3.2, STEEL, 0.8, 0), R(481, NT + y - 1.6, 10, 3.2, STEEL, 0.8, 0)); });
+      else [10, 15.5, 21].forEach(function (y) { C.push(R(376, NT + y - 2.2, 14, 4.4, STEEL, 1.1, 0), R(480, NT + y - 2.2, 14, 4.4, STEEL, 1.1, 0)); });
     } else {
       neckEl = R(497, 184, 18, 16, INNER); C.push(R(490, 183, 32, 14, '#6c8292', 1.4), neckEl);
     }
     // the steam dump's own way in, at the left: filled like the space behind it
-    dumpNeck = R(229, 220, 16, 18, INNER); C.push(R(228, 213, 14, 32, '#6c8292', 1.4), dumpNeck);
-    C.push(R(443, 349, 24, 13, '#6c8292', 1.4), R(447, 347, 16, 15, INNER));
-    drainEl = R(447, 347, 16, 15, 'url(#' + gid + 'Drain)'); C.push(drainEl);
+    dumpNeck = R(229 + DX, 220, 16, 18, INNER); C.push(R(228 + DX, 213, 14, 32, '#6c8292', 1.4), dumpNeck);
+    C.push(R(443, 349 - DT, 24, 13, '#6c8292', 1.4), R(447, 347 - DT, 16, 15, INNER));
+    drainEl = R(447, 347 - DT, 16, 15, 'url(#' + gid + 'Drain)'); C.push(drainEl);
     steamRect = h('rect', { key: 'steam', x: innerL, y: innerTop, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'SteamGrad)', clipPath: 'url(#' + gid + 'InnerClip)' });
     C.push(steamRect);
     // the way in from the pipe, over the water box: always above the highest water line, so it is always steam
@@ -116,14 +124,14 @@
      * The steam's wisps run over the bundle and turn down into it, and are gone where they reach the cold tubes (the mask); from the
      * tubes drops fall into the hotwell and ring its surface. More steam, more columns of drops. No steam or no cooling water: none. */
     C.push(h('defs', { key: 'fadeDefs' }, [
-      h('linearGradient', { key: 0, id: gid + 'Fade', gradientUnits: 'userSpaceOnUse', x1: '0', y1: 84, x2: '0', y2: 262 }, [[0, '#000'], [0.12, '#fff'], [0.72, '#fff'], [1, '#000']].map(function (q) { return h('stop', { key: q[0], offset: String(q[0]), stopColor: q[1] }); })),
-      neckX ? h('clipPath', { key: 3, id: gid + 'NeckIn' }, [h('path', { key: 0, d: CAVITY }), h('path', { key: 1, d: 'M390,86 V113 L335,190 V201 H480 V86 Z' })]) : null,
+      h('linearGradient', { key: 0, id: gid + 'Fade', gradientUnits: 'userSpaceOnUse', x1: '0', y1: SLIM ? NT - 22 : NT + 6.5, x2: '0', y2: 262 }, [[0, '#000'], [0.12, '#fff'], [0.72, '#fff'], [1, '#000']].map(function (q) { return h('stop', { key: q[0], offset: String(q[0]), stopColor: q[1] }); })),
+      neckX ? h('clipPath', { key: 3, id: gid + 'NeckIn' }, [h('path', { key: 0, d: CAVITY }), h('path', { key: 1, d: 'M390,' + (SLIM ? NT - 26 : NT + 8.5) + SIDE + ' V' + (innerTop + 3) + ' H480 V' + (SLIM ? NT - 26 : NT + 8.5) + ' Z' })]) : null,
       h('mask', { key: 1, id: gid + 'FadeMask', maskUnits: 'userSpaceOnUse', x: 240, y: 80, width: 290, height: 200 }, h('rect', { x: 240, y: 80, width: 290, height: 200, fill: 'url(#' + gid + 'Fade)' })),
-      h('clipPath', { key: 2, id: gid + 'RainClip' }, h('rect', { x: 326, y: 222, width: 155, height: 60, ref: function (el) { rainCut = el; } }))]));
-    function inward(x, top) { return neckX ? [[top, 84], [top, 114], [x + 3, 198], [x, 224], [x, 262]] : [[512, 203], [x + 30, 203], [x + 8, 209], [x, 224], [x, 262]]; }
-    var steamRun = env.StdPipe.steamFlow(h, [inward(343, 402), inward(384, 424), inward(424, 446), inward(463, 468)], 1 / 0.6);          // from the turbine
+      h('clipPath', { key: 2, id: gid + 'RainClip' }, h('rect', { x: sheetL + 5, y: 222, width: 476 - sheetL, height: 60, ref: function (el) { rainCut = el; } }))]));
+    function inward(x, top) { return SLIM ? [[top, NT - 22], [top, NT + 28], [(x + top) / 2, 206], [x, 226], [x, 262]] : neckX ? [[top, NT + 6.5], [top, NT + 28], [(x + 2 * top) / 3, 192], [(3 * x + top) / 4, 212], [x, 234], [x, 262]] : [[512, 203], [x + 30, 203], [x + 8, 209], [x, 224], [x, 262]]; }
+    var steamRun = env.StdPipe.steamFlow(h, SLIM ? [inward(424, 407), inward(440, 434), inward(464, 461)] : [inward(343, 402), inward(384, 424), inward(424, 446), inward(463, 468)], 1 / 0.6);          // from the turbine
     steamRun.setAttribute('data-from', 'turbine');
-    var dumpRun = env.StdPipe.steamFlow(h, [[[246, 229], [284, 214], [340, 204], [376, 209], [384, 224], [384, 262]], [[246, 229], [280, 222], [330, 212], [343, 224], [343, 262]]], 1 / 0.6);   // from the steam dump, at the left
+    var dumpRun = env.StdPipe.steamFlow(h, SLIM ? [[[346, 229], [368, 215], [396, 209], [424, 211], [436, 224], [436, 262]], [[346, 229], [366, 221], [390, 211], [412, 213], [420, 224], [420, 262]]] : [[[246, 229], [284, 214], [340, 204], [376, 209], [384, 224], [384, 262]], [[246, 229], [280, 222], [330, 212], [343, 224], [343, 262]]], 1 / 0.6);   // from the steam dump, at the left
     C.push(h('g', { clipPath: 'url(#' + gid + (neckX ? 'NeckIn' : 'InnerClip') + ')' }, h('g', { mask: 'url(#' + gid + 'FadeMask)' }, [steamRun, dumpRun])));
 
     if (!document.getElementById('bd-condenser-rain')) {
@@ -132,8 +140,8 @@
       document.head.appendChild(rcss);
     }
     // three sets of columns, spread over the bundle, each column at its own point of the fall
-    var RAIN = [[338, 9, 378, 26, 418, 3, 458, 19], [351, 30, 392, 13, 431, 22, 470, 6], [344, 17, 371, 2, 398, 29, 412, 11, 438, 32, 452, 7, 476, 24]];
-    var rains = RAIN.map(function (R_) { var d = ''; for (var i = 0; i < R_.length; i += 2) d += 'M' + R_[i] + ',' + (222 - R_[i + 1]) + ' V349 '; return h('path', { 'data-role': 'condensate-drops', d: d, fill: 'none', strokeWidth: 3.4, strokeLinecap: 'round', strokeDasharray: '5 29', style: { display: 'none' } }); });
+    var RAIN = SLIM ? [[424, 9, 456, 26], [440, 3, 471, 19], [417, 14, 448, 30, 463, 7]] : [[338, 9, 378, 26, 418, 3, 458, 19], [351, 30, 392, 13, 431, 22, 470, 6], [344, 17, 371, 2, 398, 29, 412, 11, 438, 32, 452, 7, 476, 24]];
+    var rains = RAIN.map(function (R_) { var d = ''; for (var i = 0; i < R_.length; i += 2) d += 'M' + R_[i] + ',' + (222 - R_[i + 1]) + ' V' + innerBot + ' '; return h('path', { 'data-role': 'condensate-drops', d: d, fill: 'none', strokeWidth: 3.4, strokeLinecap: 'round', strokeDasharray: '5 29', style: { display: 'none' } }); });
     C.push(h('g', { clipPath: 'url(#' + gid + 'RainClip)' }, rains));
 
     /* THE COOLING WATER. In at the lower half of the water box, left through the lower pass, round the return box, back
@@ -150,9 +158,9 @@
       return { tubes: tubes, dash: dash };
     }
     var supply = pass(-1, 'condenser-tube'), warm = pass(1);   // the lower pass is the one the hotwell can reach
-    [364, 404.5, 445].forEach(function (x) { C.push(R(x - 3, 207, 6, 65, STEEL, 1)); });   // support plates
-    returnBox = P('M322,208.5 H318 A22.5,31 0 0 0 318,270.5 H322 Z', INNER, 2.4, STEEL);
-    C.push(returnBox, R(sheetL, 206, SHEET, 67, CUTHI, 1.2));
+    (SLIM ? [446.5] : [364, 404.5, 445]).forEach(function (x) { C.push(SLIM ? R(x - 3, 211, 6, 60, STEEL, 1) : R(x - 3, 207, 6, 65, STEEL, 1)); });   // support plates
+    returnBox = P(SLIM ? 'M407,213 H404 A13,28 0 0 0 404,269 H407 Z' : 'M322,208.5 H318 A22.5,31 0 0 0 318,270.5 H322 Z', INNER, 2.4, STEEL);
+    C.push(returnBox, R(sheetL, SLIM ? 210 : 206, SHEET, SLIM ? 62 : 67, CUTHI, 1.2));
     // the divided water box: warm water out at the top, cold water in below, each half open to its own nozzle; its outer end half round, its flange bolted to the tube sheet
     warm.box = P('M488,213 H496 A28,41 0 0 1 520.8,235 H530 V243 H523 V245 H488 Z', INNER, 1.2);
     supply.box = P('M488,248.5 H523.8 A28,41 0 0 1 517,281 H530 V289 H510.6 A28,41 0 0 1 496,295 H488 Z', INNER, 1.2);
@@ -162,13 +170,13 @@
     waterRect = h('rect', { key: 'water', 'data-role': 'hotwell-water', x: innerL, y: waterBot, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'WaterGrad)', opacity: 0.72 });
     surfLine = h('line', { key: 'surf', x1: innerL, y1: waterBot, x2: innerR, y2: waterBot, stroke: '#cfeaff', strokeWidth: 3.6, opacity: 0.8 });
     // the rings the drops leave: short bright arcs just under the water line, each at its own moment
-    var ringG = h('g', { 'data-role': 'condensate-rings', fill: 'none', stroke: '#eaf6ff', strokeWidth: 1.8, style: { display: 'none' } }, [[338, 0], [392, 0.5], [418, 1.1], [458, 0.3], [371, 1.3], [438, 0.8]].map(function (q) { return h('path', { 'class': 'cd-ring', d: 'M' + (q[0] - 8) + ',3 Q' + q[0] + ',7.5 ' + (q[0] + 8) + ',3', style: { animationDelay: '-' + q[1] + 's' } }); }));
+    var ringG = h('g', { 'data-role': 'condensate-rings', fill: 'none', stroke: '#eaf6ff', strokeWidth: 1.8, style: { display: 'none' } }, (SLIM ? [[424, 0], [456, 0.5], [440, 1.1], [469, 0.3]] : [[338, 0], [392, 0.5], [418, 1.1], [458, 0.3], [371, 1.3], [438, 0.8]]).map(function (q) { return h('path', { 'class': 'cd-ring', d: 'M' + (q[0] - 8) + ',3 Q' + q[0] + ',7.5 ' + (q[0] + 8) + ',3', style: { animationDelay: '-' + q[1] + 's' } }); }));
     C.push(h('g', { key: 'contents', clipPath: 'url(#' + gid + 'InnerClip)' }, [waterRect, surfLine, ringG]));
 
     /* THE LEVEL SCALE (#950, owner 2026-12-16: "a level indication on the left side, similar to the pressurizer and steam
      * generator. This indication could show the normal operating range on it as well."). The steam generator's 0-to-100
      * bracket with the pressurizer's NORM bracket on it, inside the left wall, drawn after the water. Uncaptioned, as they are. */
-    var SX = 252;
+    var SX = 252 + DX;
     var scaleTxt = { fill: '#cfe6f5', fontSize: 18, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace", stroke: '#0b141d', strokeWidth: 3,
       style: { paintOrder: 'stroke' } };
     function mark(y, w, pct) { return h('line', { x1: SX - 2, y1: y, x2: SX + 9, y2: y, stroke: '#8fb8d4', strokeWidth: w, 'data-pct': pct }); }
@@ -181,8 +189,11 @@
       [h('line', { x1: SX, y1: y100, x2: SX, y2: y0, stroke: '#5b93b8', strokeWidth: 2 }),
         h('line', { x1: SX, y1: yh, x2: SX, y2: yl, stroke: '#8fb8d4', strokeWidth: 5 }),
         mark(y100, 2.4, 100), mark(yh, 2.4, hi), mark(yl, 2.4, lo), mark(y0 - 1, 2.4, 0),
-        word(SX + 5, y100 + 19, '100'), word(SX + 5, yh - 4, String(Math.round(hi))),   // no word NORM: it ran into the two numbers (owner, 2026-12-22: "Drop norm")
+        word(SX + (SLIM ? 8 : 5), y100 + (SLIM ? 13 : 19), '100'), word(SX + 5, yh - 4, String(Math.round(hi))),   // no word NORM: it ran into the two numbers (owner, 2026-12-22: "Drop norm")
         word(SX + 5, yl + 17, String(Math.round(lo))), word(SX + 5, y0 - 5, '0')].forEach(function (el, i, all) { if (!i) RD.BoardH.skins(all, INNER).forEach(function (q) { scaleG.appendChild(q); }); scaleG.appendChild(el); });
+      /* a small window hides the lettering inside the machines (board_cards.css), and at that size these four would be 6 px: there the figures stand outside the shell, at a size that reads, each beside its mark */
+      if (SLIM) scaleG.appendChild(h('g', { class: 'cd-far' }, [[(y100 + 3), '100'], [(yl + yh) / 2, Math.round(lo) + '\u2013' + Math.round(hi)], [y0 - 3, '0']].map(function (q) {
+        return h('text', { x: shellL - 9, y: q[0] + 11, textAnchor: 'end', fill: '#cfe6f5', fontSize: 32, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace" }, q[1]); })));
       scaleG.style.display = '';
     }
 
@@ -218,7 +229,7 @@
     function paintInlet() {
       if (!inState || !inRun) return;
       inRun.style.display = '';
-      neckEl.setAttribute('fill', inState.bore); spread.style.display = neckX || inState.phase === 'empty' ? 'none' : ''; spread.setAttribute('color', inState.bore);
+      if (!SLIM) neckEl.setAttribute('fill', inState.bore); spread.style.display = neckX || inState.phase === 'empty' ? 'none' : ''; spread.setAttribute('color', inState.bore);
       env.StdPipe.follow(inRun, inState);
     }
     // port markers (picked up by the board's standard outward stubs)
@@ -314,7 +325,7 @@
         rains.forEach(function (r) { r.setAttribute('stroke', waterC.bore); });
         steamStops[0].setAttribute('stop-color', steamC.bore);
         steamStops[1].setAttribute('stop-color', steamC.bore); dumpNeck.setAttribute('fill', steamC.bore);
-        if (!inState) neckEl.setAttribute('fill', steamC.bore);
+        if (!inState && !SLIM) neckEl.setAttribute('fill', steamC.bore);
         drainStops[0].setAttribute('stop-color', waterC.flow); if (!drainPipe) drainStops[1].setAttribute('stop-color', waterC.flow);
       }
       if (level !== last.level) {
