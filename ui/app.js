@@ -7734,7 +7734,7 @@
         return '<div class="ckl-offer"><p><b>' + word + mesc(nm) + '</b>' + (pt ? ' <span>' + mesc(pt.desc) + '</span>' : '') + '</p><button class="btn ckl-next' + (main ? ' ckl-next-main' : '') +
           '" data-ckl-start="' + mesc(x.id) + '"' + (fresh ? ' data-ckl-fresh="1"' : '') + ' aria-label="Start ' + mesc(nm) + '">▶ Start</button></div>';
       };
-      var bh = (nextPr ? offer(nextPr, 'Next: ', true, pr.next_fresh) : '') + (altPr ? offer(altPr, nextPr ? 'Or: ' : 'Next: ', false, false) : '') +
+      var bh = (nextPr ? offer(nextPr, 'Next: ', true, pr.next_fresh) : '') + (altPr ? offer(altPr, nextPr ? 'Or: ' : 'Next: ', false, pr.next_alt_fresh) : '') +
         '<button class="btn" data-ckl-stop="1">' + (ck.complete ? 'Close' : 'End walkthrough') + '</button>';
       if (btnsEl.innerHTML !== bh) btnsEl.innerHTML = bh;   /* `hidden` is set once, above */
     }
@@ -9368,6 +9368,8 @@
                        desc: 'Take the plant from 10% to 100% power.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
                        desc: 'Keep the plant at 100% power while xenon, a gas that slows the reaction, builds up.' },
+    pwr_grid_day:    { group: 'Full Power', name: 'A Day on the Grid', modes: 'Starts and ends in Mode 1, At Power',   /* #529 */
+                       desc: 'Run at half load for a night, then go back to full power, while xenon works first against you and then with you.' },
     pwr_pressure_control: { group: 'Practice', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Control the pressure by hand, then let AUTO do it.' },
     pwr_sg_level:    { group: 'Practice', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
@@ -9383,7 +9385,7 @@
    * you about how long it will take the user to get through it?")*. MEASURED 2026-12-11: the clock time the
    * plant needs at the speeds the walkthrough sets, plus reading its text at 200 words a minute and 5 s an
    * action (an estimate), rounded up to 5. A first run can take longer. */
-  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
+  var WT_MINS = { pwr_heatup: 15, pwr_startup: 25, pwr_raise_power: 10, pwr_hold_power: 10, pwr_grid_day: 15, pwr_pressure_control: 10, pwr_sg_level: 10, pwr_lower_power: 10,
                   pwr_shutdown: 5, pwr_cooldown: 15 };
   function legMins(engKey, id) { return engKey === 'pwr2' ? WT_MINS[id] : 0; }
   function legPart(engKey, id) { return engKey === 'pwr2' ? (WT_PARTS[id] || null) : null; }
@@ -9570,8 +9572,8 @@
       { title: 'Practice', note: 'Two short walkthroughs, one control each.', ids: WT_WARM },
       { title: 'Startup', note: 'Cold Shutdown to full power.',
         ids: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power'] },
-      { title: 'At Power', note: 'Hold the plant steady at full power.',
-        ids: ['pwr_hold_power'] },
+      { title: 'At Power', note: 'Hold full power, then follow the grid through a night and a day.',
+        ids: ['pwr_hold_power', 'pwr_grid_day'] },
       { title: 'Shutdown', note: 'Full power back to Cold Shutdown.',
         ids: ['pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }
     ] : [];

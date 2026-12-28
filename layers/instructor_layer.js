@@ -299,6 +299,13 @@
     return o;
   }
   InstructorLayer.rowsSaved = rowsSaved;
+  /* A CONTROL LEFT ALONE FOR PLANT-HOURS (`stopped`, A Day on the Grid 5 and 8, #529): the count is saved. It was not, and a save made in the middle of the night began the 3½ plant-hours again when it was loaded. One entry a check, [value, since when, last look]; absent in an older save, and the count then begins afresh, as before */
+  function accsStill(c) {
+    var st = c.proc && c.proc.steps[c.idx], a = c.accsState; if (!a || !st || !st.accs) return null;
+    var o = a.map(function (x, i) { var b = x.bag, e = st.accs[i]; return e && e.op === 'stopped' && b && b.last != null && b.since != null ? [b.last, b.since, b.t] : null; });
+    return o.some(Boolean) ? o : null;
+  }
+  function stillBag(list, st, i) { var b = list && st && st.accs && list.length === st.accs.length && st.accs[i].op === 'stopped' ? list[i] : null; return b ? { s: [], last: b[0], since: b[1], t: b[2] } : null; }
   InstructorLayer.accsRelief = accsRelief; InstructorLayer.reliefState = reliefState;
   InstructorLayer.gradeBagged = function (bag, snapshot, pred) {
     if (pred && pred.op === 'stopped') return InstructorLayer.gradeStopped(bag, snapshot, pred);
@@ -3835,6 +3842,7 @@
       L.expect = (many ? 'Alarms this sets off: ' : 'Alarm this sets off: ') + nm('learning') + '.';
       I.expect = (many ? 'Expected alarms: ' : 'Expected alarm: ') + nm('industry') + '.';
     }
+    if (w.lead && st.state !== 'fixed') { L.lead = I.lead = w.lead; }   /* the reading itself went out, nothing "came undone" (#529) */
     var more = st.more > 0 ? '+' + st.more + ' more' : '';
     function plain(p) { return [p.lead, p.body, p.action, p.hint, p.button, p.tail, p.restart, p.expect, more].filter(Boolean).join(' '); }
     L.more = more; I.more = more; L.text = plain(L); I.text = plain(I);
@@ -4910,6 +4918,7 @@
         accs_met: this.checklist.accsState
           ? this.checklist.accsState.map(function (a) { return !!a.met; }) : null,
         accs_relief: accsRelief(this.checklist.accsState),
+        accs_still: accsStill(this.checklist),   // how long a `stopped` check has run (#529)
         accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
         do_num: this._numSt && this._numSt.c === this.checklist && this._doNum() ? { v: this._numSt.v.slice(), at: this._numSt.at.slice() } : null,   // the number a short step's card worked out; absent in an older save: worked out again, or the number in the box when its check is ticked
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
@@ -4985,7 +4994,7 @@
            * overtaken:false). A save without the field (older) restores both as false — the old
            * behaviour, a missing note, never a wrong latch. */
           accsState: cs.accs_met ? cs.accs_met.map(function (m, i) {
-            var a = reliefState(m, cs.accs_relief, i); if (cs.accs_open && cs.accs_open[i] != null) a.open = cs.accs_open[i]; return a;
+            var a = reliefState(m, cs.accs_relief, i); if (cs.accs_open && cs.accs_open[i] != null) a.open = cs.accs_open[i]; a.bag = stillBag(cs.accs_still, cproc.steps[cs.idx], i); return a;
           }) : null,
           // Precondition VERDICTS are DERIVED state — never saved; the first step() tick
           // after a restore regrades them against the live plant.

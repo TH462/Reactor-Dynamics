@@ -162,7 +162,12 @@ console.log(B + '\nPWR2 LIVE CHECKLISTS — the chain, replayed on the plant it 
  * 2026-12-24 (OWNER: "Offer the two short ones first"): they are the warm-ups now. They hand on to each other and then INTO the cycle, each at
  * the next one's own starting condition (`next_fresh`); still no leg of the cycle names them. */
 var STANDALONE = { pwr_pressure_control: 1, pwr_sg_level: 1 };
-var CYCLE = POOL.filter(function (p) { return p.category !== 'incident' && !STANDALONE[p.id]; });
+/* A DAY ON THE GRID (#529, 2026-12-28) stands beside the cycle: Hold Full Power offers it second, and it hands on to Shutdown Part 1. Both ways load the next one's own starting condition: the day needs settled xenon */
+var CYCLE = POOL.filter(function (p) { return p.category !== 'incident' && !STANDALONE[p.id] && p.id !== 'pwr_grid_day'; });
+function gridWays(P) { var g = P.filter(function (p) { return p.id === 'pwr_grid_day'; })[0], h = P.filter(function (p) { return p.id === 'pwr_hold_power'; })[0];
+  return !!g && g.next === 'pwr_lower_power' && g.next_fresh === true && !g.next_alt && h.next === 'pwr_lower_power' && h.next_alt === 'pwr_grid_day' && h.next_alt_fresh === true && P.every(function (p) { return p.next !== 'pwr_grid_day' && (p === h || p.next_alt !== 'pwr_grid_day'); }); }
+ck('A Day on the Grid is offered second by Hold Full Power, at its own start, and hands on to Shutdown Part 1 (#529)', gridWays(POOL) && !gridWays(POOL.map(function (p) { return p.id === 'pwr_hold_power' ? Object.assign({}, p, { next_alt_fresh: false }) : p; })),
+   'red when broken: the offer without its own start');
 ck('the two warm-ups are in the pool, lead into the cycle at a fresh start, and no leg of the cycle names them (#878)',
    Object.keys(STANDALONE).every(function (id) { return POOL.some(function (p) { return p.id === id && p.next === { pwr_pressure_control: 'pwr_sg_level', pwr_sg_level: 'pwr_heatup' }[id] && p.next_fresh === true && !p.next_alt; }); }) &&
    !CYCLE.some(function (p) { return STANDALONE[p.next] || STANDALONE[p.next_alt]; }), Object.keys(STANDALONE).join(', '));
@@ -4488,6 +4493,10 @@ if (!only && RUN_LIVE) {
       'pwr_hold_power:2:tavg_c': 'tavg', 'pwr_hold_power:3:tavg_c': 'tavg', 'pwr_hold_power:4:tavg_c': 'tavg',   // two-sided ranges since 2026-12-25
       'pwr_hold_power:5:tavg_c': 'tavg',
       'pwr_hold_power:5:mwe_output': 'mwe_output',
+      /* pwr_grid_day [hot_full_power] (#529) */
+      'pwr_grid_day:1:mwe_output': 'mwe_output', 'pwr_grid_day:2:mwe_output': 'mwe_output', 'pwr_grid_day:6:mwe_output': 'mwe_output', 'pwr_grid_day:8:mwe_output': 'mwe_output',
+      'pwr_grid_day:2:tavg_tref_dev_c': 'tavg_tref_dev', 'pwr_grid_day:3:tavg_tref_dev_c': 'tavg_tref_dev', 'pwr_grid_day:4:tavg_tref_dev_c': 'tavg_tref_dev', 'pwr_grid_day:5:tavg_tref_dev_c': 'tavg_tref_dev',
+      'pwr_grid_day:6:tavg_tref_dev_c': 'tavg_tref_dev', 'pwr_grid_day:7:tavg_tref_dev_c': 'tavg_tref_dev', 'pwr_grid_day:8:tavg_tref_dev_c': 'tavg_tref_dev',
       /* pwr_pressure_control [hot_full_power] (#878, MEASURED by this gate 2026-12-22) */
       'pwr_pressure_control:1:pressure_mpa': 'primary_pressure',    // steady 0.5 % / 60 s
       'pwr_pressure_control:2:spray_flow_pct': 'pzr_spray_flow',    // > 5

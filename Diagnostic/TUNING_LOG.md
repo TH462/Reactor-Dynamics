@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-t (lane/gridday13: the walkthrough A Day on the Grid, #529, for 1.13)
+
+- **`pwr_grid_day`, 8 steps:** 100 to 50 MW, boron 613 to 533 against xenon, 3½ plant-hours of night, 100 MW, boron 573, 2½ hours of day. Numbers and mistakes: `Blueprint/walkthrough_steps/03e_grid_day.md`.
+- **The rods at MED.** Every other part asks for SLOW, for a reason that does not hold here: `_lookNow` takes the clock to 10× when a `stand` rule is due, and at 10× MED overshoots 7 °F, not 16. SLOW would be more than 5 minutes of a held button. A step without a `slow` action is not capped, so nothing else had to change.
+- **`op: 'stopped'` over hours lost its count in a save** (the row's `bag` was never saved, the rule was "owe it afresh"). Harmless at 2 minutes, up to 3½ plant-hours again at night. Saved now as `accs_still`; an older save begins afresh. A Rewind goes to the start of a step, where the count is 0, or to the moment of a load, which has it.
+- **Watch field `lead`:** "Something from step 2 has come undone" is wrong for a reading that drifted out.
+- **The routes harness never gave the speed back** after the service had dropped it to 10×, so a night at 600× was ridden at 10×: 1163 s in place of 44. Repaired for this leg only; the other legs' rides are not re-measured.
+
 ## Session log — 2026-12-28-develop-h (lane/opt13: less work per picture and per plant step, for 1.13)
 
 - **One style rule had the browser work out the whole page at every paint:** `.app.pwr-synoptic.pp-on:has(> .pp-full) > .plant-area` in `board_ctl.css`, for one square corner. `.app` holds everything, and a figure that changes anywhere under it asks the question again. A class now (`pp-foot`). Elements restyled per paint at 2391x1293: 5,264 -> 113 of 7,359. `.app:has(.strip-chart.rewind-pick)` had the same shape and no measurable cost; a class too (`rw-pick`), so the guard has no exception. The other 52 `:has(` rules stand on elements that hold at most 750 others: with all of them out it is 109.

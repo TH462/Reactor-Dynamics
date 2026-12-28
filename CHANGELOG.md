@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — a new walkthrough, A Day on the Grid (2026-12-28)
+
+- **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and use the boron against xenon, which works against you at night and with you by day. Eight steps, about 10 plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
+- The strip chart shows Xenon beside Coolant temp during the walkthrough. No check reads xenon, because no real board shows it.
+- The walkthrough says so when the water is more than 10 °F (5.6 °C) from its normal temperature, or when Boron target was typed the wrong way, long before a trip.
+- **A wait of hours is kept in a save.** "Load left alone" goes on from where it was; before, it began again with every load.
+
 ### For 1.13, not 1.12 — the plant (2026-12-27)
 
 - **Main feed AUTO takes over smoothly (#810).** It starts from the feed flow and the level it finds, then brings the level to 65 % slowly: about 2 points a minute with no steam flow, 3 at 10 % power, 30 at half power. The card reads TO 65 % until it is there, then HOLDING. Pressed at Hot Standby with the level at 37 %, it cooled the coolant 12.8 °F (7.1 °C) in 2 minutes and overshot to 71 %; now it takes 15 minutes, 0.2 °F (0.1 °C), and ends at 66 %. Feed restored after a trip or a feed loss starts the same way. Below 33 % it still feeds hard at once. Migration: a save without the new `lvlSp` field loads; saved in AUTO it behaves as it did, saved with main feed in MAN, OFF or shut it takes the smooth start when **AUTO** is pressed. A loss of all feed soon after **AUTO** at 30 to 70 % power trips the reactor on low level more often than before (18 of 48 rides, was 11).

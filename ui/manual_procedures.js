@@ -537,6 +537,26 @@
   /* the next number is the player's own box less the dose (newcomer, 2026-12-26: "If it reads 845" beside a box that read 850) */
   function HP_DOSE(rows, by) { return { t: 'Lower Boron target by ' + by + ' ppm. Type the number and press Enter.', t_num: 'Type {num} in Boron target and press Enter. That is ' + by + ' ppm lower.', num: { p: 'boron_target_ppm', from: 0, plus: -by, else: 0, box: 'boron_target_ppm', tol: 0, again: 1e9, step: 1 }, rows: rows, hl: BO }; }
   function HP_GAP(rows, by) { return { t: 'Boron target is over 50 ppm from "In the coolant". Take that reading minus ' + by + ', type it in Boron target and press Enter.', rows: rows, fix: true, hl: BO, when: { p: 'boron_gap_ppm', op: '>', v: 50.5 }, line: 'Boron target is over 50 ppm from "In the coolant". Type that reading minus ' + by + ' and press Enter.' }; }
+  /* A DAY ON THE GRID (#529): one range in every step from 2 on, ΔREF −5.0 to +5.0, let go 2 °F inside. MEASURED (typical route, seed 42): let go at 2.0 the water swings on to 558 °F and Primary pressure to 2161 psi, 11 above its low warning; at 3.0 to 2173 with 21 holds in the whole day, not 18. More numbers: Blueprint/walkthrough_steps/03e_grid_day.md */
+  function GD_STAND(from) { return RP_STAND('−5.0', '+5.0', -2.805, 2.805, from ? { from: { p: 'load_cmd_mwe', op: '~', v: from, tol: 0.5 } } : null); }
+  /* not on the typical route (2163 psi at the lowest, seeds 42 7 3); 1 psi under its limit for 5 plant-seconds with a player who presses 5 s late */
+  var GD_PRESS = [{ id: 'pzr_pressure_low', why: 'because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.479 }, keeps_speed: true }];
+  function GD_RODS(rows, cut) { return [RP_OUT(rows, '−5.0', -2.805, '−3.0', -1.639)].concat(cut ? [cut] : [], RP_IN(rows, '+5.0', 2.805, '+3.0', 1.639)); }
+  function GD_LOAD(rows, mw) { return { t: 'Turbine tab: Load does not read ' + mw + '. Type ' + mw + ' in Load and press Enter.', rows: rows, hl: LO, fix: true, first: true, until: { p: 'load_cmd_mwe', op: '~', v: mw, tol: 0.5 } }; }
+  function GD_BORON(rows, n) { return { t: 'Boron target does not read ' + n + '. Type ' + n + ' in it and press Enter.', rows: rows, hl: BO, fix: true, until: { p: 'boron_target_ppm', op: '~', v: n, tol: 0.5 } }; }
+  function GD_REF(tick) { return Object.assign({ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 2.805, hold_s: 15, latch: true, press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF within ±5.0 °F', label: 'ΔREF between −5.0 and +5.0 °F' }, tick); }
+  function GD_ALONE(mw, s, words) { return { p: 'load_target_mwe', op: 'stopped', v: s, latch: true, press_expected: true, hl_watch: ['Turbine Load', 'ΔREF'], tick: 'Load left alone for ' + words, label: 'Load left at ' + mw + ' MW for ' + words }; }
+  /* THE MESSAGE AT THE MOMENT: the rods were left alone (either way), or the boron went the wrong way. `lead`: said in place of "Something from step N has come undone" */
+  function GD_WATCH(from, until, mw) { return [
+    { id: 'grid_day.hot_' + until, from: from, until: until, p: 'tavg_tref_dev_c', op: '<', v: 5.556, grace_s: 20, kind: 'fixable', fix: 'Reactor tab: hold INSERT until ΔREF reads below +3.0', hl: IN,
+      lead: 'The water is more than 10 °F too warm for this load.',
+      say: { learning: 'The reactor makes more heat than the turbine takes. ' + (mw === 50 ? 'The plant blows the extra steam outside. That water is lost, and when it runs out, the reactor trips.' : 'If the water gets much warmer, the plant lowers Load by itself, and after that the reactor trips.'),
+             industry: 'Tavg more than 10 °F above Tref; reactor power exceeds turbine load.' + (mw === 50 ? ' Atmospheric steam relief is using up condensate.' : ' Runback, then reactor trip, if it goes on.') } },
+    { id: 'grid_day.cold_' + until, from: from, until: until, p: 'tavg_tref_dev_c', op: '>', v: -5.556, grace_s: 20, kind: 'fixable', fix: 'Reactor tab: hold WITHDRAW until ΔREF reads above −3.0', hl: WD,
+      lead: 'The water is more than 10 °F too cool for this load.',
+      say: { learning: mw === 50 ? 'Xenon is absorbing the neutrons the reactor needs. If this goes on, the plant can\'t get back to 100 MW in the morning.' : 'Cool water makes steam at a lower pressure. If this goes on, the turbine can\'t reach 100 MW.',
+             industry: 'Tavg more than 10 °F below Tref; turbine inlet pressure is falling.' } }]; }
+
   /* SHUTDOWN PART 1: the order starts when Load is typed (`from`): the range belongs to the new load. Before that the water may be above it, and the lower load, not INSERT, is what the step is for */
   function LP_STAND(load, top, hi, low, lo) { return { t: 'After Load reads ' + load + (low ? ': keep Coolant temp between ' + low + ' and ' + top + ' °F.' : ': bring Coolant temp below ' + top + ' °F and keep it there.'), read: 'Coolant temp', from: { p: 'load_cmd_mwe', op: '~', v: load, tol: 0.5 }, out: { p: 'tavg_c', lo: low ? lo : null, hi: hi }, lim: { lo: low && low + ' °F', hi: top + ' °F' }, watch: ['Tavg'] }; }
   /* the water is cold with the rods near the top: no rod can warm it, so the temperature check stands down and the next dilution does it */
@@ -3744,7 +3764,7 @@
     {
       /* HOLD FULL POWER (#932) *(OWNER, 2026-12-10: "Do the hold full power walkthrough.")*. Starts where pwr_raise_power ends.
        * Step file, measurements and the dose rule's derivation: Blueprint/walkthrough_steps/03b_hold_power.md. */
-      id: 'pwr_hold_power', category: 'power', manual_ref: 'PWR-N09', next: 'pwr_lower_power',
+      id: 'pwr_hold_power', category: 'power', manual_ref: 'PWR-N09', next: 'pwr_lower_power', next_alt: 'pwr_grid_day', next_alt_fresh: true,   /* xenon has to be settled for the day on the grid, so it loads its own plant */
       title: 'Mode 1, At Power — hold full power',
       purpose: 'Hold 100 MW while xenon, a gas that absorbs neutrons, builds up and cools the water. You lower the boron three times and keep Coolant temp between 575 and 588 °F with the rods. About 3 plant-hours.',
       intro: 'The plant is running at 100% power. In this walkthrough you keep it there while xenon, a gas that absorbs neutrons, builds up and cools the water. To do this you will lower the boron and maintain reactor temperature by manipulating the control rods.',
@@ -3855,6 +3875,102 @@
       ],
       guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
       outcome: 'You held full power for about 3 plant-hours: Output reads 100 MW, with 50 ppm less boron and more xenon. Xenon keeps building up for about a plant-day, and you would go on the same way. Next: Shutdown Part 1 brings the load down, on this same plant.',
+    },
+    {
+      /* A DAY ON THE GRID (#529). *(OWNER, 2026-12-28: "529: this would probably be a partnofnanscenerio or walkthrough." and "Let's build that a day on the grid scenario")*. The turbine leads and the player follows by hand; the dark FOLLOW mode stays dark.
+       * Its own start: xenon has to be settled, and at the end of Hold Full Power it is not. Step file, sources and every measured number: Blueprint/walkthrough_steps/03e_grid_day.md.
+       * No check reads xenon: no real board shows it. The rods move at MED: at SLOW the night, the morning and the day are about 6 minutes of a held button at 10×, at MED about 1 (MEASURED) */
+      id: 'pwr_grid_day', category: 'power', manual_ref: 'PWR-N16', next: 'pwr_lower_power', next_fresh: true,
+      title: 'Mode 1, At Power — a day on the grid',
+      purpose: 'Run at 50 MW for a night and go back to 100 MW in the morning. You follow the load with the rods and use the boron against xenon, a gas that absorbs neutrons. About 10 plant-hours.',
+      intro: 'The plant has run at 100% power for days. At night people use less electricity, so the grid needs only half of it, and in the morning it needs all of it again. In this walkthrough you lower the load, keep the reactor in step with it using the control rods, and raise the load again. Xenon, a gas that absorbs neutrons, answers each change hours later, and you make up for it with the boron.',
+      from: 'hot_full_power',
+      prereq: ['Full load: Output 100 MW (auto-checked).', 'Settled at full power for days: "In the coolant" reads below 700 ppm (auto-checked).'],
+      precond: [
+        { p: 'mwe_output', op: '>=', v: 98.5, text: 'Full load: Output 100 MW' },
+        { p: 'boron_ppm', op: '<', v: 700, text: 'Boron below 700 ppm: the plant has run at full power for days, so xenon is settled' },
+      ],
+      steps: [
+        { tab: 'Turbine', text: 'Set how fast the load will change.',
+          do: [COND({ t: 'Type 2 in Load rate and press Enter.', hl: RA, rows: [0], until: { p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05 } }, 'Check Output reads 100 MW.', [1], 'plain')],
+          control: 'Load Rate', target: 'Load rate 2; Output 100 MWe',
+          cmd: { action: 'set_load_rate', mwe_per_min: 2 }, hold: 60, wait_hint: false, wait_speed: 1, speed_text: true,
+          accs: [{ cmd: { action: 'set_load_rate', mwe_per_min: 2 }, p: 'load_rate_mwe_min', op: '~', v: 2, tol: 0.05, latch: false, hl: ['Load Rate'], tick: 'Load rate 2 MW/min', label: 'Load rate 2 MW/min' },
+                 { p: 'mwe_output', op: '>=', v: 99.5, hl_watch: ['Generator Output'], tick: 'Output 100 MW', label: 'Output 100 MW' }],
+          hl: ['Load Rate'], hl_watch: ['Generator Output'] },
+        { tab: 'Turbine', text: 'Lower the load to 50 MW for the night.',
+          do: [{ t: 'Type 50 in Load and press Enter.', hl: LO, rows: [0, 1, 2], proves: [0], until: { p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5 } },
+               BAND_WAIT([1, 2], 'Wait for Output to read 50 MW and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 50 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.')].concat(GD_RODS([0, 1, 2])),
+          alarms: GD_PRESS, stand: GD_STAND(50), watch: GD_WATCH(0, 5, 50),
+          control: 'Turbine Load', target: 'Load 50; Output 50 MWe; ΔREF between −5.0 and +5.0 °F',
+          cmd: { action: 'set_load_target', mwe: 50 }, hold: 2400, wait_hint: false, accs_ordered: true, wait_speed: 60, speed_text: true,
+          trend: ['xenon', 'tavg', 'tref', 'mwe'], pair: ['xenon', 'tavg'], window: 10800,
+          accs: [{ cmd: { action: 'set_load_target', mwe: 50 }, p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5, hl: ['Load Setpoint'], tick: 'Load set to 50 MW', wait_speed: 1, label: 'Load set to 50 MW' },
+                 { p: 'mwe_output', op: '~', v: 50, tol: 1.5, latch: true, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output near 50 MW', label: 'Output 50 MW' },
+                 GD_REF()],
+          press_expected: true, hl: ['Load Setpoint', 'Insert', 'Withdraw'], hl_watch: ['ΔREF', 'Generator Output', 'Tavg'] },
+        { tab: 'Reactor', text: 'Watch xenon cool the water.',
+          do: [BAND_WAIT([0, 1], 'Leave Load alone for 30 plant-minutes. On the chart, Xenon rises and Coolant temp falls, although you changed nothing. Bring ΔREF back in range each time it leaves.', 'Leave Load alone for 30 plant-minutes. Reactor tab: keep ΔREF in range.'), GD_LOAD([0, 1], 50)].concat(GD_RODS([0, 1])),
+          alarms: GD_PRESS, stand: GD_STAND(), watch: [
+            { id: 'grid_day.boron_up', from: 'step', until: 4, p: 'boron_target_ppm', op: '<', v: 618, grace_s: 20, kind: 'fixable', fix: 'Reactor tab: type 533 in Boron target and press Enter', hl: BO,
+              lead: 'Boron target is higher than before, not lower.', say: { learning: 'More boron absorbs more neutrons and cools the water, and xenon already does the same. Together they use up all the rods, and the plant can\'t get back to 100 MW in the morning.', industry: 'Boration in the wrong direction: it adds to the xenon transient and uses up rod withdrawal.' } }],
+          control: 'Control Bank', target: 'Load left at 50 MWe for 30 plant-minutes; ΔREF between −5.0 and +5.0 °F',
+          hold: 1900, wait_hint: false, accs_ordered: true, press_expected: true, wait_speed: 60, speed_text: true, pair: ['xenon', 'tavg'],
+          accs: [GD_ALONE(50, 1800, '30 plant-minutes'), GD_REF()],
+          hl: ['Withdraw', 'Insert', 'Load Setpoint', 'Boron Target'], hl_watch: ['ΔREF', 'Tavg', 'Turbine Load'] },
+        { tab: 'Reactor', text: 'Lower the boron, so that the rods stay in reserve.',
+          do: [{ t: 'Type 533 in Boron target and press Enter. That is 80 ppm lower.', line: 'Reactor tab: type 533 in Boron target and press Enter.', hl: BO, rows: [0, 1, 2], proves: [0], until: { p: 'boron_target_ppm', op: '~', v: 533, tol: 0.5 } },
+               BAND_WAIT([1, 2], 'Wait for Boron target to read HOLD and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Boron target to read HOLD. Reactor tab: keep ΔREF between −5.0 and +5.0.'), GD_LOAD([0, 1, 2], 50)].concat(GD_RODS([0, 1, 2])),
+          alarms: GD_PRESS, stand: GD_STAND(),
+          control: 'Boron control', target: 'Boron target 533, reads HOLD; ΔREF between −5.0 and +5.0 °F',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 533 }, hold: 6000, wait_hint: false, accs_ordered: true, press_expected: true, wait_speed: 60, speed_text: true, pair: ['xenon', 'tavg'], window: 21600,
+          accs: [{ cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 533 }, p: 'boron_target_ppm', op: '~', v: 533, tol: 0.5, latch: false, hl: ['Boron Target'], tick: 'Boron target reads 533 ppm', wait_speed: 1, label: 'Boron target reads 533 ppm' },
+                 { p: 'boron_status_hold', op: '>', v: 0, press_expected: true, hl_watch: ['Boron Status', 'ΔREF'], tick: 'Boron target reads HOLD', label: 'Boron target reads HOLD' },
+                 GD_REF()],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Load Setpoint'], hl_watch: ['ΔREF', 'Boron Status', 'Boron Concentration'] },
+        { tab: 'Reactor', text: 'Hold the plant steady through the night.',
+          do: [BAND_WAIT([0, 1], 'Leave Load alone for 3½ plant-hours. Bring ΔREF back in range each time it leaves.', 'Leave Load alone for 3½ plant-hours. Reactor tab: keep ΔREF in range.'), GD_LOAD([0, 1], 50), GD_BORON([0, 1], 533)].concat(GD_RODS([0, 1])),
+          stand: GD_STAND(),
+          control: 'Control Bank', target: 'Load left at 50 MWe for 3½ plant-hours; ΔREF between −5.0 and +5.0 °F',
+          hold: 12700, wait_hint: false, accs_ordered: true, press_expected: true, wait_speed: 600, speed_text: true, pair: ['xenon', 'tavg'],
+          accs: [GD_ALONE(50, 12600, '3½ plant-hours'), GD_REF()],
+          hl: ['Withdraw', 'Insert', 'Load Setpoint', 'Boron Target'], hl_watch: ['ΔREF', 'Tavg', 'Turbine Load'] },
+        { tab: 'Turbine', text: 'Raise the load to 100 MW for the morning.',
+          do: [{ t: 'Type 100 in Load and press Enter.', hl: LO, rows: [0, 1, 2], proves: [0], until: { p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5 } },
+               BAND_WAIT([1, 2], 'Wait for Output to read 100 MW and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Output to read 100 MW. Reactor tab: keep ΔREF between −5.0 and +5.0.')].concat(GD_RODS([0, 1, 2], RP_CUT([1, 2], 100, 2.805, '+3.0', 1.639, true))),
+          stand: GD_STAND(100), watch: GD_WATCH(0, 8, 100).concat([
+            { id: 'grid_day.boron_down', from: 'step', until: 7, p: 'boron_target_ppm', op: '>', v: 528, grace_s: 20, kind: 'fixable', fix: 'Reactor tab: type 573 in Boron target and press Enter', hl: BO,
+              lead: 'Boron target is lower than before, not higher.', say: { learning: 'Less boron absorbs fewer neutrons and warms the water, and the vanishing xenon already does the same. Together they can make the water so hot that the reactor trips.', industry: 'Dilution in the wrong direction: it adds to the xenon burnout.' } }]),
+          control: 'Turbine Load', target: 'Load 100; Output 100 MWe; ΔREF between −5.0 and +5.0 °F',
+          cmd: { action: 'set_load_target', mwe: 100 }, hold: 2400, wait_hint: false, accs_ordered: true, press_expected: true, wait_speed: 60, speed_text: true, pair: ['xenon', 'tavg'], window: 43200,
+          accs: [{ cmd: { action: 'set_load_target', mwe: 100 }, p: 'load_cmd_mwe', op: '~', v: 100, tol: 0.5, hl: ['Load Setpoint'], tick: 'Load set to 100 MW', wait_speed: 1, label: 'Load set to 100 MW' },
+                 { p: 'mwe_output', op: '>=', v: 99.5, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output 100 MW', label: 'Output 100 MW' },
+                 GD_REF()],
+          hl: ['Load Setpoint', 'Withdraw', 'Insert'], hl_watch: ['ΔREF', 'Generator Output', 'Tavg'] },
+        { tab: 'Reactor', text: 'Raise the boron while xenon burns away.',
+          do: [BAND_WAIT([0], 'Leave Load alone for 40 plant-minutes. On the chart, Xenon falls and Coolant temp rises.', 'Leave Load alone for 40 plant-minutes. Reactor tab: keep ΔREF in range.'),
+               { t: 'Type 573 in Boron target and press Enter. That is 40 ppm higher.', line: 'Reactor tab: type 573 in Boron target and press Enter.', hl: BO, rows: [1, 2, 3], proves: [1], until: { p: 'boron_target_ppm', op: '~', v: 573, tol: 0.5 } },
+               BAND_WAIT([2, 3], 'Wait for Boron target to read HOLD and for ΔREF to stay in range for 15 plant-seconds.', 'Wait for Boron target to read HOLD. Reactor tab: keep ΔREF between −5.0 and +5.0.'), GD_LOAD([0, 1, 2, 3], 100)].concat(GD_RODS([0, 1, 2, 3], RP_CUT([0, 1, 2, 3], 100, 2.805, '+3.0', 1.639))),
+          stand: GD_STAND(),
+          control: 'Boron control', target: 'Load left at 100 MWe for 40 plant-minutes; then Boron target 573, reads HOLD; ΔREF between −5.0 and +5.0 °F',
+          cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 573 }, hold: 5400, wait_hint: false, accs_ordered: true, press_expected: true, wait_speed: 60, speed_text: true, pair: ['xenon', 'tavg'],
+          accs: [Object.assign(GD_ALONE(100, 2400, '40 plant-minutes'), { wait_speed: 60 }),
+                 { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 573 }, p: 'boron_target_ppm', op: '~', v: 573, tol: 0.5, latch: false, hl: ['Boron Target'], tick: 'Boron target reads 573 ppm', wait_speed: 1, label: 'Boron target reads 573 ppm' },
+                 { p: 'boron_status_hold', op: '>', v: 0, press_expected: true, hl_watch: ['Boron Status', 'ΔREF'], tick: 'Boron target reads HOLD', label: 'Boron target reads HOLD' },
+                 GD_REF()],
+          hl: ['Boron Target', 'Insert', 'Withdraw', 'Load Setpoint'], hl_watch: ['ΔREF', 'Boron Status', 'Turbine Load'] },
+        { tab: 'Reactor', text: 'Hold full power and look back at the day.',
+          do: [COND(BAND_WAIT([0, 2], 'Leave Load alone for 2½ plant-hours. On the chart, find the peak of Xenon in the night and its fall by day.', 'Leave Load alone for 2½ plant-hours. Reactor tab: keep ΔREF in range.'), 'Check Output reads 100 MW.', [1], 'plain'), GD_LOAD([0, 1, 2], 100), GD_BORON([0, 1, 2], 573)].concat(GD_RODS([0, 1, 2], RP_CUT([0, 1, 2], 100, 2.805, '+3.0', 1.639))),
+          stand: GD_STAND(),
+          control: 'Control Bank', target: 'Load left at 100 MWe for 2½ plant-hours; Output 100 MWe; ΔREF between −5.0 and +5.0 °F',
+          hold: 9100, wait_hint: false, accs_ordered: true, press_expected: true, wait_speed: 600, speed_text: true, pair: ['xenon', 'tavg'],
+          accs: [GD_ALONE(100, 9000, '2½ plant-hours'),
+                 { p: 'mwe_output', op: '>=', v: 99.5, press_expected: true, hl_watch: ['Generator Output'], tick: 'Output 100 MW', label: 'Output 100 MW' },
+                 GD_REF()],
+          hl: ['Insert', 'Withdraw', 'Load Setpoint', 'Boron Target'], hl_watch: ['ΔREF', 'Generator Output', 'Tavg', 'Turbine Load'] }
+      ],
+      guard: { never_melted: true, never: [{ p: 'fuel_temp_c', op: '>=', v: 1200 }] },
+      outcome: 'You gave the grid 50 MW for a night and 100 MW again in the morning, and you kept the water in range through both xenon changes. Xenon goes on falling for a few more plant-hours and then slowly returns to its old value, so tomorrow you would lower the boron again.',
     },
     {
       /* PRESSURE CONTROL BY HAND, THEN IN AUTO (#878, PWR-N10). Standalone: no `next`. Preview. Step file and every measured number:
@@ -5980,6 +6096,7 @@
       5: { mwe_output: 98.5, power_pct: 94 } },
     pwr_hold_power: { 1: { rod_speed_slow: true, power_pct: 95, mwe_output: 98.5, boron_target_ppm: true }, 2: { boron_status_hold: true }, 3: { 'tavg_c<': PEAK, 'tavg_c>=': EVENT }, 4: { boron_target_ppm: true, boron_status_hold: true },
       5: { boron_target_ppm: true, boron_status_hold: true, mwe_output: 98.5 } },
+    pwr_grid_day: { 1: { mwe_output: 98.5 }, 4: { boron_status_hold: true }, 6: { mwe_output: 98.5 }, 7: { boron_status_hold: true }, 8: { mwe_output: 98.5 } },
     pwr_lower_power: { 1: { boron_target_descent_err_ppm: true }, 2: { tavg_c: 303.4, power_pct: 82, load_rate_mwe_min: true }, 3: { tavg_c: 299, power_pct: 72 }, 4: { tavg_c: 295.1, power_pct: 47, load_rate_mwe_min: true }, 5: { tavg_c: 292.3, steam_dump_c7: true, load_rate_mwe_min: true } },
     pwr_shutdown: { 1: { scrammed: true, control_bank_steps: true, shutdown_bank_steps: true, power_pct: 6, mwe_output: 5.5 }, 2: { steam_dump_press_mode: true, power_pct: 2, steam_dump_valve_pct: 'the valve moves by itself; the pressure check holds' } },
     pwr_cooldown: { 1: { boron_ppm: 877.5 }, 2: { pressure_mpa: 13.64 }, 3: { lo_press_blocked: true, si_trip_blocked: true, eccs_auto_off: true }, 4: { steam_dump_press_mode: true, tavg_c: 175.8 }, 5: { pressure_mpa: 12.25 }, 6: { heater_auto: true, pressure_mpa: 11.18 },
@@ -6044,6 +6161,16 @@
       /* 4 */ 'The xenon keeps growing although power has long stopped changing, because most of it doesn\'t come straight from splitting atoms. Splitting leaves iodine, and the iodine turns into xenon over the following hours. At first the xenon grows faster and faster, because more and more iodine is there, so more boron has to come out this time than the first time. The boron warms the water faster than the xenon cools it, so for a while the water can get warmer than it needs to be. Then the xenon catches up.',
       /* 5 */ 'The xenon stops growing in the end. It breaks down by itself within hours, and it changes into something else when it absorbs a neutron. The more there is, the more goes, so in the end as much disappears as is made. About a day after full power is reached it grows only slowly, and from then on the boron has little left to make up for. At full load, Reactor power falls from near 101 % to 100 % over the same day, because the remains of split atoms give off more and more heat of their own, called decay heat. Output stays the same as long as the turbine gets enough steam: the temperature takes up every difference, and the boron corrects it.'
     ],
+    pwr_grid_day: [
+      /* 1 */ 'A grid has to make exactly as much electricity as people use, minute by minute. Most nuclear plants run at full power day and night, because their fuel is cheap compared with the plant. Where nuclear plants make a large part of the electricity, as in France, some of them follow the use: half power through the night, full power by day. They usually change their load slowly, by up to 1.5 % a minute. Load rate 2 is a little faster than that, because full load is 100 MW here.',
+      /* 2 */ 'Nobody tells the reactor about the new load. The turbine takes less steam, so less heat leaves the water, and the water warms. Warmer water slows the chain reaction, and the reactor makes less heat, until it matches the turbine again. That happens by itself, but the water stays too warm. The rods bring the temperature back. ΔREF is how far the water is from the temperature that belongs to this load, and that temperature is lower at 50 MW than at 100 MW.',
+      /* 3 */ 'Splitting atoms leaves iodine in the fuel, and over the next hours the iodine turns into xenon, a gas that absorbs neutrons. Neutrons also destroy xenon. At half power there are only half as many neutrons to destroy it, but the iodine from the hours at full power is still there and goes on making it. So the xenon grows although the power went down. The Xenon line on the chart is a calculation, with 100 % for a plant that has run at full power for days. A real control room has no such gauge. Operators see xenon as you do here, in a water temperature that drifts.',
+      /* 4 */ 'By the middle of the night the extra xenon absorbs as many neutrons as about 110 rod steps would. You could pull the rods out that far, but then they would be near the top in the morning, just when you need them to raise the power. The boron can do this work, because taking some out leaves more neutrons for the reaction. It works slowly, over an hour or more, and xenon is slow too, so the two fit together. For a while the boron falls faster than the xenon grows. The water then gets warmer, and the rods go in. That is the reserve for the morning.',
+      /* 5 */ 'The xenon stops growing about six hours after the load went down. By then the iodine from full power is mostly used up, and as much xenon disappears as is made. That is why the water drifts quickly at first and hardly at all toward the morning. In a real plant the operators watch one more thing during a night like this. Xenon can build up more in one half of a tall core than in the other, and the power then moves between the top and the bottom. This simulator treats the core as one piece, without a top and a bottom, so you do not see that here.',
+      /* 6 */ 'This is what the reserve was for. More steam leaves for the turbine, the water cools, and the reactor follows, as in the evening but the other way round. The water also has to end warmer than at night. The rods can do that within minutes. The same change with boron would take about an hour. With the rods already at the top, the water would stay too cool, and the turbine would not reach full load until the xenon had gone, more than an hour and a half later.',
+      /* 7 */ 'At full power there are twice as many neutrons as at night, and they destroy the xenon quickly. Little new xenon arrives, because the iodine made during the night was only half as much. So the gas that held the reactor back now disappears, more neutrons are left for the reaction, and the water warms. Boron absorbs neutrons too, so putting some back takes the place of the xenon. Without it you would have to push the rods in deep, and at full power the plant warns you when they get too low.',
+      /* 8 */ 'The xenon falls below the value it had yesterday. For now it is destroyed faster than the iodine can make it. The low point comes about seven hours after the load went up. Then the iodine from full power catches up, and the xenon returns to 100 % over the next day or so. One change of load is therefore felt for more than a day. Plants that follow the grid every day work with this all the time, and some have weaker control rods, called grey rods, so that they need less boron for it.'
+    ],
     pwr_pressure_control: [
       /* 1 */ 'The pressurizer is a tank with water below and steam on top. The steam presses on the water, and that sets the pressure of the whole coolant loop. More steam in the tank means more pressure, and less steam means less. The heaters make steam and the spray takes it away. With both off, the amount of steam stays almost the same, and so does the pressure. It falls only very slowly, because the tank loses a little heat to the room and some steam turns back into water.',
       /* 2 */ 'The spray sends cooler water from the loop through the steam. The steam it touches turns into water, which takes up much less room, and the pressure falls within seconds. Water boils at a lower temperature when the pressure is lower, so Subcooling, the gap between the reactor water and boiling, shrinks as well. That gap is the reason for controlling the pressure. If it closed, the water around the fuel would turn to steam, and steam cools the fuel much worse than water does.',
@@ -6096,6 +6223,7 @@
     pwr_startup: { 2: [35, 70], 5: 6, 6: 2, 7: 3, 8: 6, 10: 4, 11: 5, 12: 30, 13: 10, 14: 4, 15: 2, 16: 2 },
     pwr_raise_power: { 2: [7, 12], 3: 40, 4: [10, 15], 5: 5 },
     pwr_hold_power: { 2: 30, 3: [30, 60], 4: 60, 5: 60 },
+    pwr_grid_day: { 2: 25, 4: 75, 6: 25, 7: 55 },
     pwr_pressure_control: { 3: 5, 6: [4, 7] },
     pwr_sg_level: { 2: 2, 3: 2, 5: 3, 6: 4 },
     pwr_lower_power: { 2: 9, 3: 7, 4: 12, 5: 10 },
@@ -6109,7 +6237,7 @@
    * Startup Part 3 step 4 asked for WITHDRAW, then for less boron, and ended in a trip after 33. Nothing named them. `sd`: a `fix` that goes before every other line and every rule and stands over them; while one is due no check counts as the
    * last one and Continue is dark (InstructorLayer._sdOn). `shutdown_rods_state`: 1 going in, 2 short of the top and still, 3 going out (layers/instructor_layer.js). Put at the END of `do`, so that no other line's number moves (saves, usage counts).
    * [first step, last step, 'plain' where the reactor is not at power]. Not where the rods go in on purpose: Shutdown and Cooldown, and Startup Part 1 before its step 3, which has the Instructor's own limit there, 614 (scenarios/pwr_instructor_rules.js) */
-  RD.CKL_SD = { pwr_heatup: [3, 14, 'plain', 614.5], pwr_startup: [1, 17, 'plain'], pwr_raise_power: [1, 5], pwr_hold_power: [1, 5], pwr_pressure_control: [1, 6], pwr_sg_level: [1, 6], pwr_lower_power: [1, 5] };
+  RD.CKL_SD = { pwr_heatup: [3, 14, 'plain', 614.5], pwr_startup: [1, 17, 'plain'], pwr_raise_power: [1, 5], pwr_hold_power: [1, 5], pwr_grid_day: [1, 8], pwr_pressure_control: [1, 6], pwr_sg_level: [1, 6], pwr_lower_power: [1, 5] };
   var SDW = ['Shutdown Bank — Withdraw'];
   function SD_LINES(rows, plain, top) {
     var press = 'Press WITHDRAW under Shutdown rods once.', at = function (v, more) { return [{ p: 'shutdown_rods_state', op: '~', v: v, tol: 0.1 }, { p: 'scrammed', op: '<', v: 1 }].concat(more && top ? [{ p: 'shutdown_bank_steps', op: '<', v: top }] : []); };

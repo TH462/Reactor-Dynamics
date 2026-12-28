@@ -1,0 +1,54 @@
+# A day on the grid
+
+**Walkthrough id: `pwr_grid_day`  ·  8 steps** (#529, 2026-12-28, for 1.13)
+
+> The step text is in the pool (`ui/manual_procedures.js`), not copied here. This file holds the measured numbers and why the steps are as they are.
+> Owner, 2026-12-28: "529: this would probably be a partnofnanscenerio or walkthrough." and "Let's build that a day on the grid scenario".
+> The dark turbine FOLLOW mode is not part of it and stays dark. No new control and no automatic load following.
+
+## The day (typical route, `run_walkthrough_routes --leg=pwr_grid_day`, seeds 42 / 7 / 3, rods at MED)
+
+| Step | Plant-minutes | Holds | Rods at its end | Coolant temp, °F (°C) | ΔREF at most, °F |
+|---|---|---|---|---|---|
+| 2 Load 50 | 25 | 4 | 478 | 564 to 584 (296 to 307) | +6.6 |
+| 3 Watch xenon | 31 | 1 | 500 | 558 to 566 (292 to 297) | +3.3 |
+| 4 Boron 533 | 77 | 3 to 4 | 400 to 422 | 560 to 569 (293 to 298) | +6.3 |
+| 5 The night | 210 | 1 to 2 | 444 | 558 to 568 (292 to 298) | +4.1 |
+| 6 Load 100 | 25 | 4 | 552 to 558 | 561 to 579 (294 to 304) | +3.0 |
+| 7 Boron 573 | 55 | 2 to 3 | 556 to 574 | 574 to 585 (301 to 307) | +5.6 |
+| 8 The day | 150 | 3 to 4 | 497 to 500 | 575 to 586 (302 to 308) | +6.2 |
+
+About 9½ plant-hours. No alarm on three seeds, no watchdog message, lowest Primary pressure 2163 psi (14.91 MPa); its low warning comes at 2150 (14.82).
+A player who lets go and presses 5 s late: 4 1 3 1 5 3 3 holds, ΔREF +7.7 at most, Pressurizer Pressure Low for 5 plant-seconds in step 3 (2149 psi, 14.82 MPa). It is on the expected list of steps 2 to 4.
+
+Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-hours, −707 pcm against the start, 100 % again about 2½ to 3 hours into the day, 94 % after 4, lowest 90 % after 7½. 707 pcm is about 110 rod steps here.
+
+## Why it is so
+
+- **MED, not SLOW.** At SLOW the rods move about 55 plant-minutes in the day, at 10× more than 5 minutes of a held button. At MED it is about 10 plant-minutes, one minute. The clock comes down to 10× by itself when a rule asks for the rods.
+- **±5.0, let go at ±3.0.** Let go at ±2.0 the water swings on to 558 °F (292 °C) and pressure to 2161 psi (14.90 MPa), once under 2150; 18 holds, not 21. At ±4.0, 22 holds.
+- **50 MW.** At 70 MW xenon reaches 115 %, not 128, and the lesson is weak.
+- **80 ppm down, 40 up.** 80 up by day puts the rods at the top for an hour. 140 down leaves them at 350 with rod limit warnings.
+- **Its own start.** Xenon has to be settled, which it is not at the end of Hold Full Power.
+- **No check reads xenon.** The text says that a real control room has no such gauge.
+- **Not modelled: power moving between the top and the bottom of the core.** Step 5 says so in its More information.
+
+## Mistakes (seed 42)
+
+| Mistake | What the player is told, and when | How it ends |
+|---|---|---|
+| Rods left alone in step 2 | "The water is more than 10 °F too warm for this load.", 7 plant-minutes after the load | trip after 76 plant-minutes (steam generator level low) |
+| The same, rods after 45 minutes | the same, then "Fixed" | goes on; ΔREF had been +32 °F |
+| 693 typed, not 533, put right after 20 minutes | "Boron target is higher than before, not lower.", 20 plant-seconds later, then "Fixed" | step 4 takes 130 minutes, the day ends as usual |
+| 693 left standing | the same, after 22 minutes also "more than 10 °F too cool" | no trip, 70 °F (39 °C) too cool after 6 hours; the step does not end |
+| Rods left alone in step 4 | "too warm", 27 minutes into the step | trip 102 minutes after the message |
+| Rods left alone in step 5 | "too cool", 69 minutes into the step | no trip; the step waits, 8½ hours |
+| Rods left alone in step 6 | "too cool" | 100 MW after 168 minutes, not 25 |
+| Rods left alone in step 7 | "too warm" | trip 72 minutes after the message |
+
+After a trip the trip notice offers Rewind, as everywhere.
+
+## Real plants
+
+OECD Nuclear Energy Agency, *Technical and Economic Aspects of Load Following with Nuclear Power Plants*, June 2011: "slow ramps of ≤1.5% Pr per minute are most often used in France"; "18 hours at rated power and 6 hours at low power" is a named operating mode; in the older French mode A the boron comes out at night against the xenon peak ("Removal of boron to compensate the xenon peak") and goes back in by day.
+DOE-HDBK-1019/2-93 p. 40: the xenon peak comes "roughly 7 to 8 hours" after a cut from 100 to 50 %; ours after 5.7 to 5.9. Not sourced, measured on our plant: ±5 °F, the 80 and 40 ppm.

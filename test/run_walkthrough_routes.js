@@ -105,7 +105,7 @@ var READS = [/\b[Pp]ress (SLOW|MED|FAST)\b/, /until Control rods read (\d+)/, /[
   /Reactor power above \d+(?:\.\d+)? %, tap WITHDRAW once only/, /(?:one tap per|once for each) degree/,
   /If Letdown reads ISOLATED, press OPEN (?:once|as soon as)/, /Letdown reads ISOLATED with Pressurizer level above \d+ %\. Press OPEN/, /passes \d\.\de\d[^.]*?press (?:SLOW|MED|FAST)/, /Below \d{3} °F: set Load to \d+ MW/, /(?:lower the boron target another \d+ ppm|the rods are near the top\. Lower Boron target by \d+ ppm)/, /If Reactor power reads above \d+(?:\.\d)? %, type 100/, /If ΔREF stays below [−-]\d+(?:\.\d+)? °F/, /The rods are at \d+ and ΔREF is below/, /The rods are at \d+, near the top\. (?:Lower|Reactor tab: lower) Boron target by \d+ ppm/];
 /* (above the child's entry: it rides before the lower half of this file is run) */
-var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1 };
+var CAUT_LEGS = { pwr_heatup: 1, pwr_startup: 1, pwr_raise_power: 1, pwr_hold_power: 1, pwr_pressure_control: 1, pwr_sg_level: 1, pwr_lower_power: 1, pwr_shutdown: 1, pwr_cooldown: 1, pwr_grid_day: 1 };
 var ACK_S = +(process.env.WR_ACK_S || 3);   // the player notices a lit Continue after this many plant-seconds (WR_ACK_S: a measurement knob, never the gate)   WR_PAUSE_S: the same knob for a pausing mistake's `ack_s`.
 var BOUND_FLOOR_S = +(process.env.WR_BOUND_S || 1800);   // WR_BOUND_S: a measurement knob (run_instructor_rules' waiting player), never the gate
 var CMDWAIT_S = 120;    // a rod row waited on with every graded row met (pass 7 S-1: 3 plant-min dark)
@@ -478,6 +478,27 @@ var ROUTES = {
       { id: 'slow_player', kind: 'reads', at: '#4', must_complete: true, set: { react: 3, late: 1.5 } },
       { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
       { id: 'typical_seed123', kind: 'seed', at: '#3', seed: 123, must_complete: true, set: {} }
+    ],
+  },
+  /* A DAY ON THE GRID (#529). The typical player does the card's own marked line, a button at MED. `value_until`: how long the wrong boron number is typed again and again */
+  pwr_grid_day: {
+    steps: { '#1': { policy: 'card' }, '#2': { policy: 'card', bound_s: 14400 }, '#3': { policy: 'card', bound_s: 14400 }, '#4': { policy: 'card', bound_s: 21600 }, '#5': { policy: 'card', bound_s: 36000 },
+      '#6': { policy: 'card', bound_s: 21600 }, '#7': { policy: 'card', bound_s: 21600 }, '#8': { policy: 'card', bound_s: 36000 } },
+    mistakes: [
+      { id: 'react5', kind: 'reads', at: '#2', must_complete: true, override: { '#2': { policy: 'card', bound_s: 14400, react: 5 }, '#3': { policy: 'card', bound_s: 14400, react: 5 }, '#4': { policy: 'card', bound_s: 21600, react: 5 }, '#5': { policy: 'card', bound_s: 36000, react: 5 },
+        '#6': { policy: 'card', bound_s: 21600, react: 5 }, '#7': { policy: 'card', bound_s: 21600, react: 5 }, '#8': { policy: 'card', bound_s: 36000, react: 5 } }, set: {} },
+      { id: 'no_rods_2', kind: 'walks away', at: '#2', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_5' },
+      { id: 'late_rods_2', kind: 'late', at: '#2', until_step: 4, must_complete: true, set: { rod_late_s: 2700 }, sees: 'grid_day.hot_5' },
+      { id: 'boron_up_4_put_right', kind: 'wrong value', at: '#4', must_complete: true, set: { value: 693, value_until: 1200 }, sees: 'grid_day.boron_up' },
+      { id: 'no_rods_4', kind: 'walks away', at: '#4', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_5' },
+      { id: 'no_rods_5', kind: 'walks away', at: '#5', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_5' },
+      { id: 'no_rods_6', kind: 'walks away', at: '#6', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_8' },
+      { id: 'no_rods_7', kind: 'walks away', at: '#7', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_8' },
+      { id: 'boron_down_7', kind: 'wrong value', at: '#7', must_complete: true, set: { value: 493, value_until: 3600 }, sees: 'grid_day.boron_down' },
+      { id: 'boron_big_7', kind: 'wrong value', at: '#7', must_complete: true, set: { value: 613, value_until: 3600 } },
+      { id: 'rewind_mid_5', kind: 'rewind mid-step', at: '#5', must_complete: true, set: { rewind_after: 6000 } },
+      { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
+      { id: 'typical_seed3', kind: 'seed', at: '#3', seed: 3, must_complete: true, set: {} }
     ],
   },
   /* PRESSURE CONTROL (#878). The typical player presses each lettered row when it goes live. PZR PRESS LOW lights 71 plant-s into 50 %
@@ -1977,7 +1998,7 @@ function runJob(legId, routeId, mutId, ctx) {
   var critSeen = null, critPrev = null, critBelow = null;   // #824 plot_band: first bank at true reactivity >= 0 (#768: + the last sample under it)
   /* `speed_resync` (#965 sweep): a route riding the speed holds asks again whenever the clock is not at its rung (a hold
    * refused or dropped it), as a player presses the speed button again once the hold lets go */
-  function setSpeed(v) { v = Math.max(1, Math.min(600, v || 10)); if (v !== speedNow || (MIS0 && MIS0.speed_resync && svc.timeAcceleration !== v)) { send({ action: 'set_speed', value: v }); speedNow = v; } }
+  function setSpeed(v) { v = Math.max(1, Math.min(600, v || 10)); if (v !== speedNow || ((MIS0 && MIS0.speed_resync || legId === 'pwr_grid_day') && svc.timeAcceleration !== v)) { send({ action: 'set_speed', value: v }); speedNow = v; } }
 
   for (var w = 0; w < 3; w++) tick();
   /* `setup` / `setup_until` (#823 review): commands the player gave BEFORE starting the walkthrough, and the
@@ -2364,10 +2385,10 @@ function runJob(legId, routeId, mutId, ctx) {
      * OWNER RULING 2026-09-28 option D "In step 8 5x while the rods move") -- the player's clock during the hold */
     if (!S.spec.at_speed && +st.moving_speed > 0 && spd > +st.moving_speed && grp().moving) spd = +st.moving_speed;
     /* SLOW asked for and not lit: 10x or less, as the app has it (RD.CklShort.capped) */
-    if (!S.spec.at_speed && spd > 10 && globalThis.RD.CklShort.capped(st, c)) spd = 10;
+    if (!S.spec.at_speed && spd > 10 && (globalThis.RD.CklShort.capped(st, c) || (legId === 'pwr_grid_day' && globalThis.RD.CklShort.most10(st, c)))) spd = 10;   /* the day on the grid, as the app: 10x while the hand is waited for, then the step's speed again */
     /* a lit Continue hands the clock back to 1x (ui/app.js cklStepSpeed). Without this the hold-based fallback above ran the lit card at 600x: MEASURED 2 plant-minutes and
      * 2 MW gone in one broadcast on Raise Power 3. `ack_speed`: the player who is away with the clock turned up. Raise Power only: the other legs' rides are not re-measured. */
-    if (c.awaiting_ack && (legId === 'pwr_raise_power' || legId === 'pwr_hold_power')) spd = (MIS0 && MIS0.ack_speed && cur === resolveKey(proc, MIS0.at)) ? MIS0.ack_speed : 1;
+    if (c.awaiting_ack && (legId === 'pwr_raise_power' || legId === 'pwr_hold_power' || legId === 'pwr_grid_day')) spd = (MIS0 && MIS0.ack_speed && cur === resolveKey(proc, MIS0.at)) ? MIS0.ack_speed : 1;
     setSpeed(spd);
     /* `grant` (#952): the speed the SERVICE granted while the named row is the first unmet one and the card asks for its rung */
     if (MIS0 && MIS0.grant && k === MIS0.grant.step - 1 && out[k]) {
@@ -2542,7 +2563,7 @@ function runJob(legId, routeId, mutId, ctx) {
       mk.forEach(function (i) {
         var x = st2.do[i].num ? CKS.say(st2, i, c2.accs, c2.do_num) : st2.do[i].t, m = null, due = function (w) { if (S.memo['c' + i] != null && t() - S.memo['c' + i] < w) return false; S.memo['c' + i] = t(); S.acts++; return true; };
         if (spec.skip && (spec.skip === 'Load' ? /Load(?! rate)/.test(x) : x.indexOf(spec.skip) >= 0) && el2 < spec.skip_s) return;
-        if ((m = /^(?=(Load rate|Boron target)\b.* does not read).*?Type (\d+) in it\b/.exec(x)) && (m = [m[0], m[2], m[1]]) || (m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value && st2.do[i].num ? spec.value : +m[1] }); return; }
+        if ((m = /^(?=(Load rate|Boron target)\b.* does not read).*?Type (\d+) in it\b/.exec(x)) && (m = [m[0], m[2], m[1]]) || (m = /(?:Type|tab: type) (\d+) in (Load rate|Load|Boron)\b/.exec(x))) { if (due(30)) press(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: spec.value && (st2.do[i].num || el2 < (spec.value_until || 0)) ? spec.value : +m[1] }); return; }
         if (spec.recipe && /ΔREF is (?:below|above|high|low)/.test(x)) return;   /* `recipe`: fixed pulls, ΔREF never read */
         if (/[Pp]ress SLOW under Control rods\./.test(x)) { if (due(30)) { rodSel = 'slow'; send({ action: 'rod_speed', speed: 'slow' }); } return; }
         if ((m = /[Hh]old (WITHDRAW|INSERT) until (?:it|Coolant temp) reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(x))) { if (spec.norods || el2 < (spec.rod_late_s || 0) || moving() || RH) return;
@@ -3340,15 +3361,17 @@ var PART_I = ['pwr_pressure_control', 'pwr_sg_level'];
 /* PART J (2026-12-23, critic round 2): the raise-power rides on the startup's plant and their injections, split off part G: G was 306 s wall
  * locally before `pause_7` joined it. Whole jobs only. */
 var PART_J = ['raise_chains'];
+/* PART K (#529): a day on the grid, ten plant-hours a ride. */
+var PART_K = ['pwr_grid_day'];
 PART_B = PART_B.filter(function (g) { return PART_E.indexOf(g) < 0 && PART_F.indexOf(g) < 0 && PART_H.indexOf(g) < 0; });
-PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H, PART_I, PART_J).forEach(function (g) {
+PART_B.concat(PART_C, PART_D, PART_E, PART_F, PART_G, PART_H, PART_I, PART_J, PART_K).forEach(function (g) {
   if (GROUPS.indexOf(g) < 0)
     throw new Error('run_walkthrough_routes: PART_B/PART_C/PART_D names group ' + g +
       ', which is not in GROUPS (' + GROUPS.join(' ') + ')');
-  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) + (PART_I.indexOf(g) >= 0) + (PART_J.indexOf(g) >= 0) > 1)
-    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H, I, J');
+  if ((PART_B.indexOf(g) >= 0) + (PART_C.indexOf(g) >= 0) + (PART_D.indexOf(g) >= 0) + (PART_E.indexOf(g) >= 0) + (PART_F.indexOf(g) >= 0) + (PART_G.indexOf(g) >= 0) + (PART_H.indexOf(g) >= 0) + (PART_I.indexOf(g) >= 0) + (PART_J.indexOf(g) >= 0) + (PART_K.indexOf(g) >= 0) > 1)
+    throw new Error('run_walkthrough_routes: group ' + g + ' is claimed by more than one of parts B, C, D, E, F, G, H, I, J, K');
 });
-function partOf(g) { return PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : PART_I.indexOf(g) >= 0 ? 8 : PART_J.indexOf(g) >= 0 ? 9 : 0; }
+function partOf(g) { return PART_K.indexOf(g) >= 0 ? 10 : PART_B.indexOf(g) >= 0 ? 1 : PART_C.indexOf(g) >= 0 ? 2 : PART_D.indexOf(g) >= 0 ? 3 : PART_E.indexOf(g) >= 0 ? 4 : PART_F.indexOf(g) >= 0 ? 5 : PART_G.indexOf(g) >= 0 ? 6 : PART_H.indexOf(g) >= 0 ? 7 : PART_I.indexOf(g) >= 0 ? 8 : PART_J.indexOf(g) >= 0 ? 9 : 0; }
 /* a job KEY is 'leg:route' or 'leg:route:mutId' ('chain:chain[:mutId]' for the chained plant).
  * Only pwr_cooldown splits routes from mutations; every other leg's mutations stay with its
  * routes (its own group), which is why the length check below is scoped to that one leg. */
@@ -3465,7 +3488,7 @@ function specRes(o, d) { if (o instanceof RegExp) return [o]; if (!o || typeof o
  * null on a ride where nothing read Expected. INJECTION raise_3_limit_listed. Mistakes and faults with the rule itself broken: run_expected_alarms.js. */
 var NEVER = ['heatup_rate_high', 'cooldown_rate_high', 'subcooling_low', 'subcooling_lost', 'pzr_level_high', 'pzr_level_low', 'sg_level_low', 'sg_level_high', 'sg_press_high', 'sur_high', 'sr_high_flux', 'hpi_active'];
 function expectedReal(r) {
-  var bad = [], n = 0, hot = /^pwr_(raise|lower)_power/.test(r.leg), cool = /^pwr_cooldown/.test(r.leg);
+  var bad = [], n = 0, hot = /^pwr_(raise_power|lower_power|grid_day)/.test(r.leg), cool = /^pwr_cooldown/.test(r.leg);
   (r.steps || []).forEach(function (st) { Object.keys(st.exp || {}).forEach(function (id) { var x = st.exp[id], w = 'step ' + st.n + ' ' + id; n++;
     if (NEVER.indexOf(id) >= 0) bad.push(w + ', a limit');
     if (id === 'reactor_trip' && !/^manual/.test(x.trip || '')) bad.push(w + ', tripped by ' + x.trip);
@@ -3722,6 +3745,12 @@ function verdicts(r) {
     if (MD && MD.no_watch) v.no_watch = { ok: !((r.watch || {}).ids || []).length && !((r.watch || {}).drops || []).length && !Object.keys((r.watch || {}).broke || {}).length,
       name: '[' + r.kind + ']: the watchdog raises no watch and drops no clock on the typical player (false-positive guard, another seed)',
       note: ((r.watch || {}).ids || []).length ? 'RAISED ' + r.watch.ids.join(',') : 'none raised; closest approach while armed: ' + (Object.keys((r.watch || {}).close || {}).map(function (id) { var c0 = r.watch.close[id]; return id + ' read ' + f(c0.v, 2) + ' vs ' + c0.thr; }).join('; ') || 'nothing armed') };
+    /* `sees` (#529): the message of this watch comes, the player's own rods or number have caused it, and it comes well before a trip. Where the player puts it right it reads Fixed */
+    if (MD && MD.sees) { var sW = r.watch || { raised: {}, fixed: {} }, sR = sW.raised[MD.sees], sLead = sR && r.result.kind === 'trip_named' ? r.result.t_min - sR.t / 60 : null, sFix = !!(sW.fixed || {})[MD.sees];
+      v.sees = { ok: !!sR && Object.keys(sW.raised).length === 1 && (sLead != null ? sLead >= 30 : sFix), name: '[' + r.kind + ']: the message ' + MD.sees + ' comes, alone, ' + (sLead != null ? '30 plant-minutes or more before the trip' : 'and reads Fixed once it is put right'),
+        note: sR ? 'at ' + f(sR.t / 60) + ' plant-min' + (sLead != null ? ', trip at ' + f(r.result.t_min) : '') + (sFix ? ', fixed' : '') + '; all raised: ' + Object.keys(sW.raised).join(', ') : 'never raised' }; }
+    /* the hand (#529): at most 6 separate holds in a step, 5 s of reaction or 1 */
+    if (r.leg === 'pwr_grid_day' && /^(typical|react5)/.test(r.route)) { var hn = (r.steps || []).map(function (st) { return st.holds_n || 0; }); v.holds = { ok: hn.length === 8 && Math.max.apply(null, hn) <= 6 && Math.max.apply(null, hn) > 0, name: 'no step asks for more than 6 separate holds', note: hn.join(' ') }; }
     /* `watch` (WATCHDOG_SPEC §9): the slip raises the named watch within grace_s plus one broadcast, the message names the step that set it up
      * (computed), the fix control is the one pulsed, the clock drops to 1x exactly once for this break, and pressing the fix turns it to "Fixed". */
     if (MD && MD.watch) {
