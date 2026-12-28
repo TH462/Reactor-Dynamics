@@ -10,7 +10,7 @@
 var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1&init=', pass = 0, fail = 0;
 require('../ui/manual_procedures.js'); require('../layers/instructor_rules.js'); require('../scenarios/pwr_instructor_rules.js');
 var B = require('./board_names.js'), RD = globalThis.RD, S = RD.CklShort, TABS = Object.keys(B.tabKey), KEY = {}; TABS.forEach(function (k) { KEY[B.tabKey[k]] = k; });
-function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (!ok && d && d.length ? '\n      ' + d.slice(0, 60).join('\n      ') : '')); }
+function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (!ok && d && d.length ? '\n      ' + [].concat(d).slice(0, 60).join('\n      ') : '')); }
 /* what is drawn: words in sight with no tab open, and per tab the words, the section titles and the keys of each section */
 function look(tabs) {
   document.querySelectorAll('.mission-overlay').forEach(function (o) { o.hidden = true; }); var s = RD.__dev.service(); s.stop();
@@ -66,6 +66,8 @@ function names13(Q) { var bad = []; Object.keys(Q.UNDER).map(function (k) { retu
 function keys13(Q, also) { var bad = [], n = 0, ns = Object.keys(Q.UNDER).map(function (k) { return Q.UNDER[k]; }).concat('BLOCK', 'MSIV', 'AFW').sort(function (a, b) { return b.length - a.length; }).join('|'), re = new RegExp('\\b(OPEN|SHUT|CLOSE|START|STOP|AUTO|MANUAL|MAN|OFF|ON|RESTORE|ALIGN|ISOLATE|WITHDRAW|INSERT|SLOW|MED|FAST)\\b(?: is| lit| not| dark)* (under|beside) (' + ns + ')(?![A-Z])', 'g');
   (function go(o, at) { Object.keys(o).forEach(function (k) { var v = o[k]; if (typeof v === 'string') { var m; re.lastIndex = 0; while ((m = re.exec(v))) { n++; var b = m[3] === 'CONTROL' ? 'rod' : boxFor(Q, m[2] + ' ' + m[3]), d = drawnOn(Q, b), e = drawnOn(also, b); if (!d || d.k.concat(e.k).indexOf(m[1]) < 0) bad.push(at + ' no key ' + m[1] + ' on ' + m[3] + ': ' + v); } } else if (v && typeof v === 'object') go(v, at + ' ' + (v.id || k)); }); })([Q.P, Q.R], ''); return { bad: bad, n: n }; }
 function light13(a) {   // one step: the walkthrough put at it, another tab open
+  /* the starting condition stands for the step's own plant, whose shutdown rods are out: without this the line about them comes first and lights Startup (1.12.0's lines, 2026-12-28) */
+  RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st) { if (st.do) st.do = st.do.filter(function (d) { return !d.sd; }); }); });
   var v = RD.__dev.service(); v.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: a.ic }); v.handleCommand({ action: 'start_checklist', procedure_id: a.id }); v.stop(); v.running = false; v.instructor.checklist.idx = a.i; v._broadcast(v._assembleWithInstructor());
   var T = RD.BoardCol.TABS, k = Object.keys(T).filter(function (t) { return T[t] === a.tab; })[0], other = k === 'emergency' ? 'power' : a.other || (k === 'startup' ? 'emergency' : k === 'cooldown' ? 'startup' : 'emergency');
   var tick = function () { var n = v._assembleWithInstructor(); RD.PwrBoard.render(n); RD.BoardCards.tick(n); }, wait = function () { return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); }); };

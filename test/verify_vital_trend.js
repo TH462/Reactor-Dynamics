@@ -14,7 +14,7 @@ function boot() {
   T.ride = function (a, b, step, spike) { for (var t = a; t <= b + 1e-9; t += step) T.at(t, spike); };
   T.line = function () {   // the drawn points of the gauge, x as a share of its width: 0 left, 1 now
     var e = document.querySelector('[data-item="' + ID + '"]'), nw = e.querySelector('.bg-line'), x0 = 5, x1 = 235, P = [];
-    if (nw) { var g = e.querySelector('.bg-gauge > svg > rect + rect') || e.querySelector('svg rect[fill="#0a1118"]'); g = e.querySelector('svg rect[fill="#0a1118"]'); x0 = +g.getAttribute('x'); x1 = x0 + +g.getAttribute('width') - 4; }
+    if (nw) { var g = e.querySelector('.bg-gauge > svg > rect + rect') || e.querySelector('svg rect[fill="#0a1118"]'); g = e.querySelector('svg rect[fill="#0a1118"]'); x0 = +g.getAttribute('x'); var d = e.querySelector('.bg-dot'); x1 = d && d.getAttribute('cx') ? +d.getAttribute('cx') : x0 + +g.getAttribute('width') - 4; }   // now: the dot at the line's end; the figure of the nearest limit stands right of it
     [].forEach.call(nw ? [nw] : e.querySelectorAll('polyline'), function (l) { (l.getAttribute('points') || '').split(' ').forEach(function (q) { q = q.split(','); if (q.length === 2) P.push({ f: (q[0] - x0) / (x1 - x0), y: +q[1] }); }); });
     return P;
   };

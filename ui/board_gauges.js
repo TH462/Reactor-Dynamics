@@ -338,6 +338,8 @@
   }
   /* the same line for a range that may leave some of it out: it comes in from the edge, with its true slope. Points: x,y */
   function cut(parts, t, sec, f, x0, x1, Y, v, w) {
+    /* over ten minutes a point each 3 s is three to a pixel: of each group of them the highest and the lowest stay, so a short spike does. Groups stand on the plant's clock, so the line does not shimmer as it moves */
+    var G = Math.max(1, Math.round(sec / STEP / NB)); if (G > 1) { var by = [], g = null; parts.forEach(function (q) { var k = Math.floor(q.k / G), e = q.v / q.n; if (!g || g.k !== k) by.push(g = { k: k, a: q, b: q }); if (e < g.a.v / g.a.n) g.a = q; if (e > g.b.v / g.b.n) g.b = q; }); parts = []; by.forEach(function (g) { if (g.a === g.b) parts.push(g.a); else parts.push(g.a.k < g.b.k ? g.a : g.b, g.a.k < g.b.k ? g.b : g.a); }); }
     var P = parts.map(function (q) { return [Math.max(x0, x1 + ((q.k + 0.5) * STEP - t) / sec * (x1 - x0)), f(q.v / q.n)]; }).filter(function (q) { return q[0] < x1 - 0.8; }), out = []; P.push([x1, v]); if (P.length === 2) P.splice(1, 0, [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2]);
     for (var i = P.length - 1; i >= 0; i--) { var q = P[i], o = q[1] < w.lo ? w.lo : q[1] > w.hi ? w.hi : null; if (o == null) { out.unshift([q[0], q[1]]); continue; } var n = P[i + 1]; if (n) { var k = (o - q[1]) / (n[1] - q[1]); out.unshift([q[0] + k * (n[0] - q[0]), o]); } break; }
     return out.map(function (q) { return n1(q[0]) + ',' + n1(Y(q[1])); }).join(' ');

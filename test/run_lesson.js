@@ -165,7 +165,7 @@ ck('refused: a short line, the plant\'s reason apart, kept on letting go of the 
     if (a.L.tripT != null) { const v = a.L.view(); warn.push([id + ph, /pump is off/.test(v.warn), v.outline.some(o => o.indexOf('imrobpq4a70') !== -1) || v.over, !v.scope || v.scope.indexOf('imrsjy1m9g') !== -1]); }
     right(id, ph, a);
   }, q);
-  ck('the coolant pump off: the line after the shutdown says so, and never that nothing needs doing', off9.lines.some(x => x.step === 'scram' && /coolant pump is off/.test(x.line)) && !has(off9, /need no action/), off9.lines.filter(x => x.step === 'scram').map(x => x.line).join(' | '));
+  ck('the coolant pump off: the line after the shutdown says so, and never that nothing needs doing', off9.lines.some(x => x.step === 'scram' && /shut down\. The (coolant )?pump is off\. .*press ON under Reactor coolant pump/.test(x.line)) && !has(off9, /need no action/), off9.lines.filter(x => x.step === 'scram').map(x => x.line).join(' | '));
   ck('...and the warning, the lit pump and its outline stand on every step to the end', warn.length > 10 && warn.every(x => x[1] && x[2] && x[3]), JSON.stringify(warn));
   const on9 = play('coolant pump stopped, then started again', (id, ph, a) => { if (id === 'scram' && ph === 'ask') { a.cmd({ action: 'set_rcp', running: false }); return; } if (id === 'scram' && ph === 'yes') a.cmd({ action: 'set_rcp', running: true }); if (id === 'minute' && ph === 'yes') T.on = a.L.view().warn; right(id, ph, a); }, q);
   ck('...and are gone once it runs again', T.on === '' && on9.end, JSON.stringify(T.on));

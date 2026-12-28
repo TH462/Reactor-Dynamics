@@ -60,7 +60,7 @@ var INJECTS = {
   hwarcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'hotwellLevel: 50,', to: 'hotwellLevel: 50, normLo: 43.75, normHi: 58.33,' },
   pjoin:   { file: '/ui/diagram/board/pwr_board.js', from: 'rec.joins.push({ inst: inst', to: 'if (!/suction|discharge/.test(key)) rec.joins.push({ inst: inst' },
   pseat:   { file: '/ui/diagram/board/components/comp_pump.js', from: 'j.atEnd ? j.len - N.over : N.over - N.len', to: '0' },
-  pstill:  { file: '/ui/diagram/board/components/comp_pump.js', from: "s.moving ? 'running' : 'paused'", to: "'running'" },
+  pstill:  { file: '/ui/diagram/board/std_pipe.js', from: "s.moving ? 'running' : 'paused'", to: "'running'" },
   psimple: { file: '/ui/diagram/board/pwr_simple_board.js', from: 'if (!inst || !inst.joinPipe) return;', to: 'return;' },
   pmove:   { file: W, from: 'left: 1215, top: 445', to: 'left: 1215, top: 447' },
   parcade: { file: '/ui/diagram/board/pwr_arcade_board.js', from: 'it.left = 1287', to: 'it.left = 1284' },
@@ -107,7 +107,7 @@ var TOOLKIT = function () {
         s.instruments.hotwell_level = v; s.true_state.hotwell_level_pct = 80; board.render(s);
       }
       function mid(e) { var q = e.getBoundingClientRect(); return (q.top + q.bottom) / 2; }
-      function ticks() { return [].map.call(g.querySelectorAll('[data-pct]'), function (e) { return { pct: +e.getAttribute('data-pct'), y: mid(e) }; }).sort(function (a, b) { return a.pct - b.pct; }); }
+      function ticks() { var seen = {}; return [].map.call(g.querySelectorAll('[data-pct]'), function (e) { return { pct: +e.getAttribute('data-pct'), y: mid(e) }; }).filter(function (t) { return !seen[t.pct] && (seen[t.pct] = true); })   /* each mark has a dark skin under it, a copy at the same place */ .sort(function (a, b) { return a.pct - b.pct; }); }
       [0, 25, 50, 100].forEach(function (v) {
         put(v); var t = ticks(), q = wr.getBoundingClientRect(), y0 = t[0].y, y1 = t[t.length - 1].y;
         out.at[v] = +(100 * (y0 - q.top) / (y0 - y1)).toFixed(2);
@@ -608,8 +608,10 @@ var MACHINE_TEXT = function (W) {
       });
       await pj.waitForTimeout(400);
       var off = await pj.evaluate(function (src) {
-        window.__B.render(window.__stop); var f = (0, eval)('(' + src + ')'), o = [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return { still: n.style.animationPlayState === 'paused', faint: !!n.__dress && [].every.call(n.__dress.rows.slice(0, n.__dress.n), function (L) { return +L.el.getAttribute('stroke-width') <= 0.31 * n.getAttribute('data-d'); }), at: n.__dress ? n.__dress.rows[0].el.getAttribute('stroke-dashoffset') : '' }; });
-        return new Promise(function (r) { setTimeout(function () { r({ n: o, j: f(), later: [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return n.__dress ? n.__dress.rows[0].el.getAttribute('stroke-dashoffset') : ''; }), fill: [].map.call(document.querySelectorAll('[data-role="pump-fluid"]'), function (e) { return getComputedStyle(e).fill !== 'none'; }) }); }, 300); });
+        /* where a neck's marks stand: its rows, and since the marks of water are one filled path (2026-12-27) that path; both, so a neck that has neither cannot pass for one that stands still while its marks move */
+        var AT = function (n) { var D = n.__dress; return D ? D.rows.slice(0, D.n).map(function (L) { return L.el.getAttribute('stroke-dashoffset'); }).join() + '|' + (D.mk && D.mk.getAttribute('display') !== 'none' ? D.mk.getAttribute('d') : '') : ''; };
+        window.__B.render(window.__stop); var f = (0, eval)('(' + src + ')'), o = [].map.call(document.querySelectorAll('[data-neck]'), function (n) { return { still: n.style.animationPlayState === 'paused', faint: !!n.__dress && [].every.call(n.__dress.rows.slice(0, n.__dress.n), function (L) { return +L.el.getAttribute('stroke-width') <= 0.31 * n.getAttribute('data-d'); }), at: AT(n) }; });
+        return new Promise(function (r) { setTimeout(function () { r({ n: o, j: f(), later: [].map.call(document.querySelectorAll('[data-neck]'), AT), fill: [].map.call(document.querySelectorAll('[data-role="pump-fluid"]'), function (e) { return getComputedStyle(e).fill !== 'none'; }) }); }, 300); });
       }, JOINTS.toString());
       ck(bd[0] + ': with every pump stopped the necks still hold their fluid and the dashes stand still', off.n.length === bd[2] && off.n.every(function (n, k) { return n.still && n.faint && n.at === off.later[k]; }) && off.fill.every(Boolean) && (bd[0][0] === 'S' || off.j.every(function (j) { return j.bore && j.step < 0.6; })),
         JSON.stringify(off.n.filter(function (n) { return !n.still || !n.faint; }).concat(off.j.filter(function (j) { return j.none || !(j.step < 0.6); }))));

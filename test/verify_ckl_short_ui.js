@@ -181,12 +181,12 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     o.hit = hit; await p.close(); return o;
   }
   /* THE LOOK, after a first-time reader's report (2026-12-24): one block for the desktop card and the phone form, one for the page a phone shows today */
-  async function start(p, br, q) {
+  async function start(p, br, q, id) {
     await p.goto(URL + (q || '')); await p.waitForSelector('#mainMenuBtn', { state: 'attached' });
     await p.evaluate(function () { var o = document.getElementById('missionOverlay'); if (o) o.hidden = true; RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); document.getElementById('manualBtn').click(); });
     await p.waitForSelector('#manualNav [data-msec="procedures"]', { state: 'attached' }); await p.evaluate(function () { document.querySelector('#manualNav [data-msec="procedures"]').click(); });
-    await p.waitForSelector('#manualContent [data-checklist="pwr_lower_power"]', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, LOOK[br] || PLACE[br]);
-    await p.evaluate(function () { document.querySelector('#manualContent [data-checklist="pwr_lower_power"]').click(); }); await p.waitForSelector('.ckl-short', { state: 'attached' });
+    await p.waitForSelector('#manualContent [data-checklist="' + (id || 'pwr_lower_power') + '"]', { state: 'attached' }); if (br) await p.evaluate(function (x) { (0, eval)(x); }, LOOK[br] || PLACE[br]);
+    await p.evaluate(function (id) { document.querySelector('#manualContent [data-checklist="' + (id || 'pwr_lower_power') + '"]').click(); }, id); await p.waitForSelector('.ckl-short', { state: 'attached' });
   }
   var run2 = function (p, s) { return p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = true; var t = v.simTime; while (v.simTime - t < s) v.tick(); v.running = false; }, s); };
   /* THE CARD HAS THE PANEL (2026-12-26, the new board: "Needs attention" is its list): it scrolled in the upper half over an empty lower half, because "Needs attention" grew as fast. Its room is kept: no line that goes moves Continue. */
@@ -255,8 +255,8 @@ var FAR = { hint_stale: 2, hint_never: 2, continue_outline: 2, line_cut: 2, numb
     ck('...a lit one is solid, the same green as on the desktop card', !c.cont.off && c.cont.bg === lit.cont.bg && !/, 0\)/.test(c.cont.bg), [c.cont, lit.cont]);
     ck('...and "Press Continue" is said once on the open step', says(c.text, /press continue/gi) === 1, c.text); await p.click('#ph [data-ckl-line]'); await p.waitForTimeout(200); c = await card(p); ck('...and once on the closed line', says(c.text, /press continue/gi) === 1, c.text);
     await p.close(); if (br && br !== 'tab_twice' && FAR[br] < 3) return { n: n, bad: bad };
-    /* the new board has tabs: the open step names its tab once */
-    p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); p.setDefaultTimeout(15000); await start(p, br, '&board=new'); await p.evaluate(function () { var d = document.createElement('div'); d.id = 'ph'; d.className = 'ckl-phone ckl-phone-open'; d.style.cssText = 'position:fixed;z-index:99999;left:0;top:0;padding:8px;box-sizing:border-box;width:360px'; document.body.appendChild(d); d.appendChild(document.getElementById('cklRun')); });
+    /* the new board has tabs: the open step names its tab once. In Lower Power no step has one tab over its list since the panel has four (2026-12-27: LOAD, BORON and the rods stand over the tabs), so Pressure Control is read */
+    p = await b.newPage({ viewport: { width: 1600, height: 1000 } }); p.setDefaultTimeout(15000); await start(p, br, '&board=new', 'pwr_pressure_control'); await p.evaluate(function () { var d = document.createElement('div'); d.id = 'ph'; d.className = 'ckl-phone ckl-phone-open'; d.style.cssText = 'position:fixed;z-index:99999;left:0;top:0;padding:8px;box-sizing:border-box;width:360px'; document.body.appendChild(d); d.appendChild(document.getElementById('cklRun')); });
     await go(p, 1); tab = await tabs(p); ck('new board, 360 px: the open step names the tab once, as the heading of its actions', tab[0] === 1 && tab[1] === 0, tab); await p.close(); if (br === 'tab_twice') return { n: n, bad: bad };
     /* THE DEFAULT BOARD, 2026-12-26: its phone page scrolls and holds the card; the phone board opens it in a sheet (verify_phone_cards_ui.js) */
     for (var z of [[393, 760], [360, 640]]) { var o = { viewport: { width: z[0], height: z[1] }, hasTouch: true, isMobile: true }, nm = z.join('x') + ' page, '; p = await b.newPage(o); p.setDefaultTimeout(15000); await start(p, br, ''); await p.evaluate(function () { document.querySelectorAll('.manual-overlay, #manualOverlay').forEach(function (e) { e.hidden = true; }); });
