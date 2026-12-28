@@ -10,15 +10,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 **How to use it (read before editing).**
 - Newest session entries on top of the **Session log**.
-- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-12-28-develop-d (lane/int112: saves of the public 1.11.2 opened in the 1.12.0 candidate)
-
-- 150 saves written by 2c52c71 (every step of seven walkthroughs, finished, entered and in the middle) opened in the candidate and run 10 plant-minutes: no error, no trip that the old version does not have. 16 more went through both real pages.
-- ONE DEFECT, the shell of the pressurizer. An old save has one wall temperature; `restoreShell` spread it over ten slices ("the same heat"), 442 °F (228 °C) beside steam at 500 °F (260 °C). Startup Part 1 step 9: 687 to 486 psi (4.74 to 3.35 MPa) in 10 minutes, accumulators to 77 %, boron 938 to 1118 ppm, no way on. Now it starts at its steady lean: 687 to 800 psi (5.52 MPa) in 15 minutes, 1624 (11.20) in 90, accumulators full, seven saves from 0 to 45 minutes after OPEN.
-- The unit check asserted "the same heat": true of the ledger, wrong for the plant. It now asks for the wall of a vessel standing at that pressure; both old behaviours are injections.
-- LEFT: old small-break saves keep their 5 % hole, so row 10 of that list never ticks; loaded alarms carry the time of loading.
-- For the numbers of players: Raise Power has 5 steps (9), Shutdown 2 (3): per-step numbers do not compare across 1.12.0, starts and finishes do.
-
-## Session log — 2026-08-05-develop-a`.
+- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-08-05-develop-a`.
   The lane is the worktree you are in (`develop` / `workbench` / `backshop`); the letter is the next
   one not already used for that date **in your own lane**, and the first entry takes `-a` rather than
   going bare. The old per-day sequence needed three trees to agree on who got `b`, and they cannot see
@@ -36,6 +28,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   session can verify, not just trust.
 
 ---
+
+## Session log — 2026-12-28-develop-d (lane/int112: saves of the public 1.11.2 opened in the 1.12.0 candidate)
+
+- 150 saves written by 2c52c71 (every step of seven walkthroughs, finished, entered and in the middle) opened in the candidate and run 10 plant-minutes: no error, no trip that the old version does not have. 16 more went through both real pages.
+- ONE DEFECT, the shell of the pressurizer. An old save has one wall temperature; `restoreShell` spread it over ten slices ("the same heat"), 442 °F (228 °C) beside steam at 500 °F (260 °C). Startup Part 1 step 9: 687 to 486 psi (4.74 to 3.35 MPa) in 10 minutes, accumulators to 77 %, boron 938 to 1118 ppm, no way on. Now it starts at its steady lean: 687 to 800 psi (5.52 MPa) in 15 minutes, 1624 (11.20) in 90, accumulators full, seven saves from 0 to 45 minutes after OPEN.
+- The unit check asserted "the same heat": true of the ledger, wrong for the plant. It now asks for the wall of a vessel standing at that pressure; both old behaviours are injections.
+- LEFT: old small-break saves keep their 5 % hole, so row 10 of that list never ticks; loaded alarms carry the time of loading.
+- For the numbers of players: Raise Power has 5 steps (9), Shutdown 2 (3): per-step numbers do not compare across 1.12.0, starts and finishes do.
 
 ## Session log — 2026-12-28-develop-a (lane/rc7fix: the play test of 1.12.0-rc7, one HIGH that held the release)
 
