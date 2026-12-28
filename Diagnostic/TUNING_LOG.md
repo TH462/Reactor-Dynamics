@@ -31,6 +31,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-28-develop-u (lane/proc13: the Procedures tab, first round with Lower power, for 1.13)
 
+**Its review, same day.** Conditions, measured with the tab's own plants: tube leak 0.3 for 90 s (1289 psi (8.89 MPa), level 0 %, safety injection on), a large break 0.02 for 90 s (13.6 %), stuck spray 120 s (1895 psi (13.07 MPa)), seal leak 900 s (18.2 %, settles at 17.5 %)
+all fitted Cool the plant down before and do not now; good plants read 25 to 26 %. Boron: with the shutdown rods out, 880 ppm leaves -636 pcm. Shut the reactor down asks nothing about leaks on purpose. `proc` is a text of the Procedures tab alone; `written` is
+the card's own. The walkthrough cards never go through the unit converter: in SI they still print US numbers (open).
+Red on this lane before the review and left: `run_walkthrough_routes_g` injection raise_5_cold, `run_ckl_put_right` "Out of range" over +8.0 (both ridden on bf06d70a too).
+
 - **One source.** `ui/procedures.js` builds a numbered procedure out of the walkthrough's step data; its header is the rule (which entries become a line, an "If" line or nothing). `test/fixtures/procedure_lower_power.md` is the generated text, kept: a step changed on one side goes red (`run_procedures_tab`).
 - **MEASURED, `pwr_lower_power` on plants that are not its own start** (full stack, seed 42). Finished: xenon not settled at 915 ppm (54.3 min, 131 taps, hottest 592 °F (311 °C); seed 7 the same), right after Raise power (63.6 min), rods 60 steps in (40.5 min, 8 taps), from 80 MW (40.1 min). **Tripped:** from 50 MW and from 10 MW, because its first stage raises the load to 75; and six hours after Raise power left alone, with the water at 500 °F (260 °C). So two conditions stand in the procedure that the walkthrough does not have: Load above 75 MW, Coolant temp above 560 °F (293 °C). The Main Menu's own start is not touched by them.
 - Beginning in the middle works: from 50 MW at the 30 MW stage, boron plus 30: 20.1 min, 26 taps, no alarm (seeds 42, 7).
