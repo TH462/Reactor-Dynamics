@@ -11,29 +11,31 @@
   /* name: [height, title, loop (P primary, S steam, C cooling water), [[tile, x, y, width, height] | text], half as wide] . x of a figure is its right end */
   var K3 = function (a, b, c, y) { return [[a, 10, y, 55, 25], [b, 70, y, 55, 25], [c, 130, y, 55, 25]]; };
   var TIGHT = {
-    rod: [180, 'ROD CONTROL', 'P', [C(5, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 152, 55, 22], ['imrpk8grvcz', 70, 152, 55, 22], ['imrpk8kjsjs', 130, 152, 55, 22]]],
-    load: [61, 'TURBINE-GENERATOR', 'S', [C(5, '', '=way'), T(10, 32, 'LOAD'), ['imro8rmka2y', 50, 25, 78, 30], ['imro8lddxi', 136, 27, 49, 25]]],
-    boron: [61, 'BORON', 'P', [['ims2jva1ff5', 122, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 26, 55, 28], ['imrpq29jo7t', 75, 25, 110, 30]]],
+    rod: [175, 'ROD CONTROL', 'P', [C(5, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 150, 55, 22], ['imrpk8grvcz', 70, 150, 55, 22], ['imrpk8kjsjs', 130, 150, 55, 22]]],
+    load: [56, 'TURBINE-GENERATOR', 'S', [C(5, '', '=way'), T(10, 29, 'LOAD'), ['imro8rmka2y', 49.5, 22, 85.5, 30], ['imro8lddxi', 139, 24, 46, 25]]],
+    boron: [56, 'BORON', 'P', [['ims2jva1ff5', 122, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 23, 55, 28], ['imrpq29jo7t', 75, 22, 110, 30]]],
     shut: [59, 'SHUTDOWN', 'P', [['imrpnzfsfcx', 185, 2], ['imrpnyaxsb3', 10, 25, 85, 28], ['imrpnyf37ju', 100, 25, 85, 28]]],
     om: [42, '', 'P', [['bdOneOverM', 6, 5, 83, 32]], 1], blocks: [42, '', 'P', [['imrsk4xz2dm', 6, 5, 83, 32]], 1], mg: [42, '', 'P', [['bdRodMg', 6, 4, 83, 34]], 1],
     rcp: [42, '', 'P', [T(8, 2, 'RCP'), C(2, '', '=flowpct'), ['imrsjy59pnu', 6, 17, 39, 22], ['imrsjy1m9g', 50, 17, 39, 22]], 1],
-    turbine: [89, 'TURBINE', 'S', [T(10, 32, 'RATE'), ['bdLoadRate', 62, 25, 123, 30], ['imro8ktzs3u', 10, 59, 85, 25], ['imro8len0oi', 100, 59, 85, 25]]],
-    pzr: [171, 'PRESSURIZER (PZR)', 'P', [T(10, 30, 'SPRAY'), ['imro929i738', 105, 23, 80, 26]].concat(K3('imro8zestdm', 'imro900yzeq', 'imro901sddd', 52), [T(10, 86, 'HEATER'), ['imro96mj15p', 105, 79, 80, 26]], K3('imro969lnex', 'imro96ei9hd', 'imro96h8lip', 108), [T(10, 138, 'SET PZR'), T(10, 153, 'PRESSURE'), ['imrsg8b7b9o', 85, 137, 100, 30]])],
-    feed: [89, 'SG FEED', 'S', [['ims89lnqmip', 185, 4]].concat(K3('imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 25), [['bdMfwRestore', 10, 55, 66, 28], ['imro8xhy2me', 82, 54, 103, 30]])],
-    dump: [89, 'STEAM DUMP', 'S', [['imrppq5r7kw', 185, 4]].concat(K3('imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj', 25), [T(10, 54, 'DUMP'), T(10, 69, 'SETPOINT'), ['ims31tq7mgc', 82, 54, 103, 30]])],
-    afw: [56, 'AUX FEED WATER', 'S', [['imrmssoa137', 10, 25, 55, 25], ['imrmssr9ihq', 70, 25, 55, 25], ['ims3xw3vue6', 185, 29]]],
+    turbine: [84, 'TURBINE', 'S', [T(10, 29, 'RATE'), ['bdLoadRate', 62, 22, 123, 30], ['imro8ktzs3u', 10, 55, 85, 25], ['imro8len0oi', 100, 55, 85, 25]]],
+    pzr: [166, 'PRESSURIZER (PZR)', 'P', [T(10, 29, 'SPRAY'), ['imro929i738', 105, 22, 80, 26]].concat(K3('imro8zestdm', 'imro900yzeq', 'imro901sddd', 51), [T(10, 85, 'HEATER'), ['imro96mj15p', 105, 78, 80, 26]], K3('imro969lnex', 'imro96ei9hd', 'imro96h8lip', 106), [T(10, 134, 'SET PZR'), T(10, 149, 'PRESSURE'), ['imrsg8b7b9o', 85, 134, 100, 30]])],
+    feed: [84, 'SG FEED', 'S', [['ims89lnqmip', 185, 4]].concat(K3('imrsgjmrjfg', 'imrsgjuh7l0', 'imrsgjwq1q0', 22), [['bdMfwRestore', 10, 51, 66, 28], ['imro8xhy2me', 82, 50, 103, 30]])],
+    dump: [84, 'STEAM DUMP', 'S', [['imrppq5r7kw', 185, 4]].concat(K3('imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj', 22), [T(10, 50, 'DUMP'), T(10, 65, 'SETPOINT'), ['ims31tq7mgc', 82, 50, 103, 30]])],
+    afw: [55, '', 'S', [T(8, 2, 'AUX FEED'), ['ims3xw3vue6', 88, 13.6], ['imrmssoa137', 6, 32, 40, 21], ['imrmssr9ihq', 49, 32, 40, 21]], 1],
     adv: [65, 'ATMOS DUMP', 'S', [['bdAdvSp', 101, 3, 84, 28]].concat(K3('bdAdvAuto', 'bdAdvMan', 'bdAdvClose', 35))],
-    cond: [61, 'CONDENSER COOLING', 'C', [T(10, 32, 'WATER TEMP'), ['ims3v42jghn', 105, 25, 80, 30]]],
-    ltd: [37, '', 'P', [T(10, 4, 'LETDOWN'), ['bdLetdownStatus', 78, 18], ['imrmtimyxef', 82, 6, 49, 25], ['imrmtin8wm3', 136, 6, 49, 25]]],
-    accum: [33, '', 'P', [T(10, 9, 'ACCUMULATORS'), ['bdVlvAccum', 130, 4, 55, 25]]],
-    rhr: [79, 'RHR', 'P', [T(42, 10, 'HX SPLIT'), ['ims3xu86zm5', 112, 4, 73, 26], T(10, 33, 'COOLDOWN'), C(33, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 50, 85, 25], ['ims3xfeye1q', 100, 50, 85, 25]]],
+    cond: [55, '', 'C', [T(8, 3, 'WATER TEMP'), ['ims3v42jghn', 8, 21, 80, 30]], 1],
+    ltd: [55, '', 'P', [T(8, 2, 'LETDOWN'), ['bdLetdownStatus', 88, 13.6], ['imrmtimyxef', 6, 32, 40, 21], ['imrmtin8wm3', 49, 32, 40, 21]], 1],
+    accum: [29, '', 'P', [T(10, 7, 'ACCUMULATORS'), ['bdVlvAccum', 130, 2, 55, 25]]],
+    rhr: [74, 'RHR', 'P', [T(42, 8, 'HX SPLIT'), ['ims3xu86zm5', 112, 2, 73, 26], T(10, 30, 'COOLDOWN'), C(30, '', 'bdRhrCooldownRate'), ['ims3wg27iif', 10, 46, 85, 25], ['ims3xfeye1q', 100, 46, 85, 25]]],
     eccs: [56, 'ECCS', 'P', [['ims3w61jjbi', 185, 4]].concat(K3('imrle1mc0lk', 'imrldymb837', 'imrldz0wqds', 25))],
-    chg: [63, 'CHARGING', 'P', [['imrpq48hn3t', 105, 4, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 33))],
-    valves: [66, '', 'P', [T(7, 11, 'PORV'), ['bdVlvPorv', 46, 6, 44, 25], T(96, 11, 'BLOCK'), ['bdVlvBlock', 144, 6, 44, 25], T(7, 41, 'MSIV'), ['bdVlvMsiv', 46, 36, 44, 25], T(96, 41, 'AFW'), ['bdVlvAfw', 144, 36, 44, 25]]]
+    chg: [59, 'CHARGING', 'P', [['imrpq48hn3t', 105, 3, 80, 26]].concat(K3('imrmtg3r8ez', 'imrprbi6ui1', 'imrqn630s3b', 31))],
+    valves: [72, '', 'P', [T(7, 11, 'PORV'), ['bdVlvPorv', 46, 6, 44, 25], T(96, 11, 'BLOCK'), ['bdVlvBlock', 144, 6, 44, 25], T(7, 47, 'MSIV'), ['bdVlvMsiv', 46, 42, 44, 25], T(96, 47, 'AFW'), ['bdVlvAfw', 144, 42, 44, 25]]]
   };
   var TABS = { startup: 'Startup', power: 'At power', cooldown: 'Heatup, cooldown', emergency: 'Emergency' }, TOP = ['rod', 'load', 'boron'],
-    /* The order of the boxes: no key that stops something or lets water out (ECCS STOP, RCP OFF, PORV OPEN) lies where another tab has a harmless one that is pressed often, and a box of two tabs stands high in both */
-    IN = { startup: ['blocks', 'om', 'afw', 'feed', 'turbine', 'ltd', 'shut', 'dump'], power: ['turbine', 'ltd', 'cond', 'pzr', 'feed'], cooldown: ['rcp', 'blocks', 'rhr', 'accum', 'eccs', 'pzr', 'dump'], emergency: ['rcp', 'mg', 'afw', 'chg', 'eccs', 'adv', 'valves', 'dump'] };   // searched 2026-12-27: ECCS STOP, AUX FEED STOP and the AFW valve have 8 px of the screen round them clear of every key of another tab that an accident asks for (12 were nearer before), and no other stopping key lies under one
+    /* THE SAME BOX AT THE SAME PLACE (owner, 2026-12-28): two rows of half boxes first, as high in every tab, then the long ones, so that TRIP BLOCKS, RCP, AUX FEED, LETDOWN, CHARGING, SG FEED, TURBINE and the pressurizer lie where they lie in every tab that
+     * has them; STEAM DUMP alone does not. ECCS stands on Emergency alone: with it the third tab does not fit a window 768 high.
+     * No key that stops something or lets water out (ECCS STOP, RCP OFF, PORV OPEN) lies where another tab has a harmless one that is pressed often, and a box of two tabs stands high in both */
+    IN = { startup: ['om', 'blocks', 'afw', 'ltd', 'feed', 'turbine', 'dump', 'shut'], power: ['rcp', 'blocks', 'cond', 'ltd', 'feed', 'turbine', 'pzr'], cooldown: ['rcp', 'blocks', 'afw', 'ltd', 'chg', 'rhr', 'accum', 'pzr', 'dump'], emergency: ['rcp', 'mg', 'afw', 'ltd', 'chg', 'eccs', 'adv', 'valves', 'dump'] };   // searched 2026-12-27: ECCS STOP, AUX FEED STOP and the AFW valve have 8 px of the screen round them clear of every key of another tab that an accident asks for (12 were nearer before), and no other stopping key lies under one
   /* the old boxes: [the rectangle on the old board, what is left out, what is added] */
   var OUT = { feed: 'ims3wlt33dv ims3wv8ph9p ims3wm0d0bu imrsgkz4lq0', load: 'imrppilyy52 imrppim9gdg imrppeh5hkb imrppej8ulo' };
   var WAS = { rod: [330, 190, 195, 235, 'imrpk3wvydp|imrpny66npx'], load: [1455, 190, 195, 170], boron: [330, 430, 195, 115], pzr: [330, 550, 195, 235], feed: [1455, 505, 195, 140], dump: [1455, 365, 195, 135], afw: [1455, 650, 195, 60], cond: [1455, 715, 195, 70], rhr: [1060, 605, 90, 175], ltd: [1345, 605, 90, 117], eccs: [1155, 605, 90, 117], chg: [1250, 605, 90, 117] };
@@ -58,7 +60,7 @@
     });
     Object.keys(boxes).forEach(function (n) { h.host.appendChild(boxes[n]); }); return boxes;
   }
-  function tabOf(b, page) { if (TOP.indexOf(b) >= 0) return 'top'; var L = Object.keys(IN).filter(function (t) { return IN[t].indexOf(b) >= 0; }); return L.indexOf(page) >= 0 ? page : L.indexOf(RD.BoardCol.at) >= 0 ? RD.BoardCol.at : trip && L.indexOf('emergency') >= 0 ? 'emergency' : L[0]; }
+  function tabOf(b, page) { if (TOP.indexOf(b) >= 0) return 'top'; var L = Object.keys(IN).filter(function (t) { return IN[t].indexOf(b) >= 0; }); return L.indexOf(page) >= 0 ? page : L.indexOf(RD.BoardCol.at) >= 0 ? RD.BoardCol.at : (trip || b === 'chg') && L.indexOf('emergency') >= 0 ? 'emergency' : L[0]; }   /* Charging: by the injection pumps, where the texts and the level alarms send a player */
   var said = false;   // the texts of the walkthroughs and of the Instructor name this column's tabs: ui/board_tab_words.js
   RD.BoardCol = {
 words: function () { var W = RD.BoardTabWords; if (said || !W || !RD.MANUAL_PROCEDURES) return; said = true; W.all(RD.MANUAL_PROCEDURES.pwr2 || {}); var R = RD.INSTRUCTOR_RULES || RD.PWR_INSTRUCTOR_RULES; if (R) W.all(R); if (RD.FREE_PLAY_STARTS) W.all(RD.FREE_PLAY_STARTS, 'emergency'); },
@@ -77,7 +79,7 @@ words: function () { var W = RD.BoardTabWords; if (said || !W || !RD.MANUAL_PROC
     },
     first: function () { try { var t = localStorage.getItem(KEY); if (TABS[t]) return t; } catch (e) {} return page0; },
     /* the size: the old board's own at the same window or larger, and at 1366x768 the largest at which every tab stands whole */
-    base: function () { var s = OLD ? innerHeight * 0.000937 : Math.max(0.87, innerHeight * 0.00101); return Math.round(W * Math.min(1.6, Math.max(0.87, s)) + 8); },
+    base: function () { var s = OLD ? innerHeight * 0.000937 : Math.max(0.846, innerHeight * 0.00101); return Math.round(W * Math.min(1.6, Math.max(0.846, s)) + 8); },
     scale: function (col, panel) { var s = (col.clientWidth - 8) / W; panel.style.zoom = s; panel.style.setProperty('--zs', s.toFixed(4)); panel.style.width = W + 'px'; var H = Math.floor(col.clientHeight / s * 100) / 100; panel.style.height = H + 'px'; col.classList.toggle('pp-air', H > 950 && !OLD); }
   };
 })();

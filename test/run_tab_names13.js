@@ -36,7 +36,7 @@ function red(what, re, edit) { var L; try { L = load(edit).L; } catch (e) { L = 
 var on = function (f, a, b) { return function (n, s) { if (n !== f) return s; if (s.indexOf(a) < 0) throw new Error('nothing to break: ' + a); return s.replace(a, b); }; };
 var hard = function (t) { var f = function (n, s) { return s; }; f.late = function (D) { D.MANUAL_PROCEDURES.pwr2[0].purpose = t; }; return f; };
 red('a tab that does not exist', /no such tab: Feedwater|no such tab: Primary/, hard('Primary systems. Primary tab: press OPEN.'));
-red('a line written by hand with the wrong tab', /ltd is not on Emergency/, hard('At the end: Startup tab, then on the Emergency tab, press OPEN under LETDOWN.'));
+red('a line written by hand with the wrong tab', /rhr is not on Emergency/, hard('At the end: Startup tab, then on the Emergency tab, press ALIGN under RHR.'));
 red('a tab given to a control over the tabs', /needs no tab/, hard('Startup tab: type 15 in the BORON box.'));
 red('a tab chosen without the table', /is not on|needs no tab|no such tab/, on('ui/board_tab_words.js', 'if (w) return before + on + w', "if (w) return before + on + 'At power'"));
 red('the tab over a list left at the first one', /tab over the list/, on('ui/board_tab_words.js', 'st.tab = C.TABS[best]', "st.tab = 'Startup'"));

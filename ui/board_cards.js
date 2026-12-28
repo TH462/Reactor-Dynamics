@@ -60,7 +60,9 @@
   };
   var wide = false;   // while the desktop's panel is built: it has room for the long names also where the diagram is small
   function word(x) { var a = x.split('|'); return small && !wide && a[1] ? a[1] : a[0]; }
-  function nm(id) { return word(NAME[id] || ''); }
+  /* the desktop's diagram has no tab heading over a reading: there the name says by itself which part it belongs to (owner, 2026-12-28) */
+  var ALONE = { ims3w1lj7n6: 'Injection pressure|Inj. press.', imrppyp0wfo: 'Accumulator|Accum.', bdCtmtPress: 'Containment pressure|Containment' };
+  function nm(id) { return word(pp() && ALONE[id] || NAME[id] || ''); }
 
   /* A reading's place, worked out by tools/board_card_outlines.js: [x, y, group, always, line, how]. x, y = its top left ('r' in how: top right). line =
    * points, the last one on the part. how: k the short name, 1 one line, r right-aligned, n no name (it stands inside its part), v a valve or dump
@@ -230,6 +232,7 @@
     imro8k5pzem: 'imrppeh5hkb', ims3xf18pk8: 'bdRhrCooldownRate', imsgt1ebv1d: 'bdAdvPct' };   // and the turbine, cooldown system and steam-to-air cards, which this board does not draw at all
 
   /* two tiles whose words this board says its own way; the driver of today's board keeps its own (owner's writing review, 2026-12-25). The dump's line: what it holds, or, with no name before it, what state it is in */
+  var HOLDS = { TAVG: 'HOLDS TEMP', 'STM PRESS': 'HOLDS PRESSURE', 'LO TAVG': 'TOO COLD' };   // the 1.13 desktop, on its panel and on the diagram: what the dump does, not the name of a mode
   var HELD = { TAVG: 'Coolant temp', 'STM PRESS': 'Steam pressure' }, STATE = { 'LO TAVG': 'COOLANT TOO COLD' };
   function say(id, f) { var t = el.tiles[id] || (el.tiles[id] = tile(id)); [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3 && x.nodeValue.trim()) { var w = f(x.nodeValue.trim()); if (w !== x.nodeValue) x.nodeValue = w; } }); return t; }
   function words() {
@@ -311,12 +314,15 @@
     if (id === '=cool') return RD.BoardSystems.word('cooler', s);
     if (id === '=rhr' && LAY.o.where === 'systems') { var wr = RD.BoardSystems.word('cooldown', s); return { n: wr.n, u: '', c: wr.c, odd: wr.odd }; }
     if (id === '=rhr') return { n: F.rhr_valve_open ? F.rhr_running === true ? 'RUNNING' : 'ALIGNED' : 'ISOLATED', u: '', c: '', odd: !!F.rhr_valve_open };
-    if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
+    if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + ' blocked' : 'Ready', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
     if (id === '=flowpct') { var fp = small ? flow(plain(FLOW), s) : {}; return { n: (fp.p || '').replace(' %', ''), u: fp.p ? '%' : '', c: fp.c || '' }; }   // a small window: the diagram has gpm alone
+    if (id === '=h2') { var h2 = F.ctmt_h2, hh = h2 >= 4.1; return { n: h2 == null ? '\u2014' : h2.toFixed(1), u: '%', c: hh ? '#ffd166' : '', odd: hh }; }   // hydrogen in the building's air; yellow from the plant's own alarm
+    if (id === '=rodroom') { var rm = F.rod_limit_margin, pw = F.power_range > 5 && F.rps_scrammed !== true && rm != null, tight = pw && rm < 10; return { n: pw ? String(Math.round(rm)) : '\u2014', u: pw ? 'steps' : '', c: tight ? '#ffd166' : '', odd: tight, near: pw && rm <= 20 }; }   // steps the control rods may still go in; it counts only while the reactor makes power
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
     if (id === '=pvSgSafe') { var sv = valve('pvSgSafe', s), up = sv === 'Open'; return { n: sv, u: '', c: up ? '#ffd166' : '', odd: up }; }   // shut is its ordinary state; open it shows with Main too
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
     if (id === FLOW) return flow(plain(id), s);
+    if (id === 'imro6qsncb9' && pp()) { var sv0 = F.startup_rate, sq = plain(id), low = !(F.power_range > 5), k0 = !low || sv0 == null ? '' : RD.BoardGauges.colors.num[sv0 > 1 ? 'trip' : sv0 > 0.7 ? 'alarm' : 'best']; return { n: sq.n, u: sq.u, c: k0, odd: sq.odd || low && sv0 > 0.7 }; }   // green to 0.7, yellow to 1, red above 1 DPM; at power it says nothing
     return plain(id);
   }
   /* Coolant flow: the board's own tile has the meter's percent, and its colour is the low-flow trip's; here gpm, and the percent made from it (RD.BoardSystems.LOOP) */
@@ -371,7 +377,7 @@
     el = { stage: stage, col: pp() ? PP.col() : null, tabs: {}, bodies: {}, lend: [], copies: [], said: [], tags: {}, tiles: {}, hue: {}, near: null };
     Object.keys(LAY.flip).forEach(function (i) { tile(i).classList.add('cc-flip'); });
     var sys = LAY.o.where === 'systems';
-    if (sys) { [['pvAcidTank', small ? 'Acid' : 'Boric acid', 0, small ? 16 : 10, 52], ['imrmsjta95r', small ? 'Volume' : 'Volume tank', 8, 16, 102], ['pvEdgeSi', small ? 'Injection' : 'Injection water', 12, small ? -24 : -19.8, small ? 100 : 124], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? 10 : 10, small ? -44 : -44, small ? 78 : 66], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (a[1] === 'Boric acid' || a[1] === 'Makeup water') t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
+    if (sys) { [['pvAcidTank', small ? 'Acid' : 'Boric acid', 0, small ? 16 : 10, 52], ['imrmsjta95r', 'Volume tank', 1, small ? 17 : 28, 54], ['pvEdgeSi', small ? 'Injection' : 'Injection water', 12, small ? -24 : -19.8, small ? 100 : 124], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? 10 : 10, small ? -44 : -44, small ? 78 : 66], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (/^(Boric acid|Makeup water|Volume tank)$/.test(a[1])) t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
     else [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     wide = false; GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
@@ -695,7 +701,7 @@
   function tick(s) {
     if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); }, el.stage);
     if (!on || !el || !s) return; slots(s); going(s);
-    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
+    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); say('imrppq5r7kw', function (w) { return HOLDS[w] || w; }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.p) put(c.p, v.p || ''); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     if (pp()) Object.keys(OFF).forEach(function (i) { var t = tile(i), v = src(i, s), c = v.n === OFF[i][0] ? tone(OFF[i][1]) : ''; if (t && t.__tone !== c) { t.__tone = c; t.classList.toggle('pp-tone', !!c); t.style.setProperty('--tone', c); } });

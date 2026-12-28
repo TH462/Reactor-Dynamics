@@ -44,6 +44,18 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The steam generator's safety valve is on the diagram,** desktop and phone, between the atmospheric dump and the main steam valve. It opens and blows steam when the plant's first safety valve lifts, at 1099 psi (7.58 MPa). On the desktop it has a reading, Steam safety, Open or Shut. No steam is drawn running into the main steam valve while that valve is shut.
 - **The readings of the steam line have clear names and places of their own:** Steam safety, Steam valve (was Valve), To turbine (was Turbine steam), Governor, Dump. None covers a valve.
 
+### For 1.13, not 1.12 — readings you need not guess at (2026-12-28)
+
+- **With Readings on All every reading says by its name which part it belongs to.** The readings of the containment stand together in the top of the dome, by the fans: Air, Containment pressure, Hydrogen, Fans, Containment spray. The valves are named: Block valve, Accumulator valve, Auxiliary feed valve. Accumulator and Injection pressure were both called Pressure. Seal water stands at the charging pump that sends it; it stood alone at the far right.
+- **A state word stands in the box of its reading:** HOLD beside Boron, HOLDING beside Feed flow. ARMED, ISOLATED or INJECTING stands at the accumulator's valve. Of Source and Interm. only the one in use is drawn. "3 trips blocked" is now Safety trips, 3 blocked.
+- **The steam dump says what it does:** HOLDS TEMP, HOLDS PRESSURE, TOO COLD, on the panel and on the diagram. It read TAVG, STM PRESS and LO TAVG on the panel.
+- **The volume tank stands upright.** Letdown comes in at its top, the charging pump draws from its bottom, and boric acid and makeup water join between the two.
+- **Two new readings with All:** Hydrogen in the containment's air, yellow from 4.1 %, and Rods to limit, the steps the control rods may still go in; with Main it comes by itself at 20 steps or less, and is yellow under 10.
+- **Startup rate is green to 0.7 DPM, yellow to 1, red above,** the gauge, its figure and the bar in the panel, while the reactor is below 5 % power.
+- **Control panel: AUX FEED and LETDOWN stand on the Heatup, cooldown tab too, with CHARGING right under LETDOWN.** A box that several tabs have lies at the same place on each; only STEAM DUMP does not. ECCS stands on the Emergency tab alone. No tab scrolls at 1366x768 or larger. The name AUX FEED WATER is AUX FEED there.
+- **The condenser's scale has the two marks of its normal range.** The plate behind the steam generator's figures is lighter and the figures are brighter.
+- The button of PR HIGH in the list of trip blocks is no longer cut. Rewind no longer lies on the clock's seconds at 1600x1000.
+
 ### For 1.13, not 1.12 — shorter pipes on the new board (2026-12-28)
 
 - **The feedwater goes one short way from right to left.** The condensate pump stands under the condenser and sends its water left, over the two polishers and down through them, straight into the feed pump and up the riser to the steam generator. Three bends where there were seven, and half the pipe (304 units of the drawing, 610 before). The phone's new board has the same.

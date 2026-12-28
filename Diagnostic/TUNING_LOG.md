@@ -29,14 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-28-develop-l (lane/turbine13: turbine with its reheater drum, for 1.13)
+## Session log — 2026-12-28-develop-m (lane/turbine13: turbine with its reheater drum, for 1.13)
 
 - **The new drawing follows two numbers, not one:** the high-pressure part takes `steam_flow_normalized`, the drum and the low-pressure part the new `turbine_lp_power_pct` (the engine's own lag state behind the reheater, a report; nothing reads it back, nothing new in a save). The governor's opening was the wrong partner: 95 % at full load, so the two halves differed in brightness at rest.
 - **The classic drawing is held by a sum** taken from the file before this change, in the same harness (`run_pwr2_board_art`).
 - **A frame's distance is now data** (`--bt`, `--bb` in `board_ctl.css`), read by the drawing of the line as well. The old rule put a secondary reading's frame at the edge of an 11 px line box, less than the letters are high. FRAME in `verify_reading_boxes_ui` measures from the glyphs' ink: before the fix it was red on Steam safety and also on Relief valve, Speed and Coolant flow.
 - **`MOVE` in `board_ctl.js` does nothing for a reading that `LOOP` or `STEAM` in `board_layout.js` places by hand:** two edits there moved nothing.
 
-## Session log — 2026-12-28-develop-k (lane/valves13: the steam line's valves cut open, for 1.13)
+## Session log — 2026-12-28-develop-l (lane/valves13: the steam line's valves cut open, for 1.13)
 
 - **One new file, `comp_steam_valves.js`,** draws all five; it takes over by item id and only off the classic board, so the three old component files are untouched. It must load after the parts it replaces: loaded before `comp_valve_horizontal.js`, the isolation valve silently kept its old shape.
 - **The safety valve pops, without travel in between:** the plant publishes `sg_safety_open` as a yes or no, no lift. No engine, control or save change.
@@ -47,6 +47,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **`.cc-n` found first is not always the figure:** the word AUTO moved into the label made the drawing test read it as the number. It stands behind the name by CSS instead.
 - **A pipe that copies its neighbour's flow must be stepped with the valve between them shut** (critic, 2026-12-28): the piece before the main steam valve ran on the steam generator's total flow, so the relief to air alone (30 %), or a blackout, drew steam into a shut end. It now asks the pipe behind the valve.
 - OPEN: a small window (1366, 1440) draws the safety valve without a reading of its own; there is no room for the word.
+
+## Session log — 2026-12-28-develop-k (lane/board13b: every reading says what it belongs to; the panel's tabs, for 1.13)
+
+- **Room is found by moving one group at a time.** The relief line's three readings, in one line each, freed the roof for the containment's. Rows of readings need 17.5 to 19 units from line to line: a reading a walkthrough lights, or one out of its range, has a box, and at 14 units that box lay on the next line. `verify_all_readings_ui` measures letters only and passed it; `verify_reading_boxes_ui` and `verify_card_drawing_ui` did not. The boxes of the nine readings that stand line under line keep to their own line now.
+- **The new runner `verify_all_readings_ui` measures letters against drawn pixels** (five windows, six states, Main and All) and asks that no two readings have one name. It found what no picture showed at a glance: Letdown's longest word ISOLATED ran into the volume tank's pipe at 1366x768 only, where the type is larger; the tank stands 33 units further right there.
+- **Letdown's pipe is about 115 units longer with the upright tank** (three bends and a rise), of about 305 before. It is the one price of the letdown coming in at the top.
+- **Panel: 157 units more on the Heatup, cooldown tab do not fit 768 px by a smaller scale** (it would be 0.75, letters of 9 px). What fits: AUX FEED, LETDOWN and the condenser's water as half boxes, 5 units less air in the long boxes, ECCS on Emergency alone, and a scale of 0.846 for 0.87. Two walkthrough lines that check ECCS now name the Emergency tab; the lines for AUX FEED and LETDOWN no longer leave the tab.
+- **Rewind: `.app.cp-side` means the side panel is CLOSED.** The rule that takes the word away in a narrow window stood under that class alone, so with the panel open, the reported case, the button still lay on the seconds after the first fix; only the picture showed it. `verify_left_charts_ui` now asks at 1600x1000 that no Rewind lies on the clock's figures.
+- **A box added to a second tab changes where alarms lead.** With CHARGING on Heatup, cooldown too, the level alarms opened that tab (ALARMS in `verify_card_board_ui`); Charging opens on Emergency unless a tab that holds it is already open.
+- **STEAM DUMP moves between tabs:** last on Startup it put its CLOSE where the auxiliary feed valve lies on Emergency (SAME SPOT went red); it stands before SHUTDOWN there.
+- **The steam generator's plate at 70 %:** the figures' contrast on the lightest spot behind them fell from 3.8 to 3.1, measured; with figures 1.3 times as bright it is 5.3 at full power and 6.5 cold, the units 4.2 and 5.1, all measured from the pixels.
+- OPEN for lane/valves13: the main steam valve is still called Valve. When it has its name, `MSIV` in `verify_all_readings_ui` goes.
 
 ## Session log — 2026-12-28-develop-j (lane/board13b: feed train and lower right area of the new board, for 1.13)
 
