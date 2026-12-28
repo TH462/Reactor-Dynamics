@@ -4,6 +4,7 @@
  * to those, to every other reading, name and box, in three windows, with Main and with All; no line of a reading runs through a box that is not its own; the box has room for the longest value.
  * THE CONTAINMENT: its outline runs round everything that is in the building and past everything that is not (owner, 2026-12-27: "I think we should move the four containment fans to above the containment sprayer in a row."). The fans,
  * the spray header and the gauges of the reactor lie inside, the switch outside, each with IN px to the line; the fans are one row over the header. The three small gauges stand on one line, each number under its arc.
+ * BY ITS READING: the word of the feed valve stands under the box of Feed flow and far from every pipe; name and figure of Coolant flow do not touch; in a low window the switch stays off the ΔREF gauge; Seal water has m³/h with SI (critic, 2026-12-28).
  * The plate inside the steam generator is no such box. INJECTED: a box pushed onto a pipe -> red.
  * Run: node test/verify_reading_boxes_ui.js [-v: every box and what is nearest to it]
  */
@@ -116,5 +117,23 @@ var J = function (x) { return Math.round(x * 10) / 10; };
   var pn = await b.newPage({ viewport: { width: 1863, height: 998 } }); await pn.goto(URL); await pn.waitForTimeout(1500);
   var N0 = await pn.evaluate(sides); ck('the outline with its corner cut out: the loop inside, charging, injection and the cooldown pump outside, pipes across it once and at a right angle', !N0.bad.length && N0.cut === 3 && N0.n > 10, JSON.stringify(N0));
   var N1 = await pn.evaluate(sides, [850, 640]); ck('INJECTED: the corner cut up into the coolant pump is found', N1.bad.some(function (t) { return /imrobpq4a70 is not inside/.test(t); }), N1.bad.join('; ')); await pn.close();
+  /* in the page: px between ink and ink, from the glyphs, not the line boxes */
+  function near() {
+    var st = document.querySelector('.pwr-board-stage:not(.pp-col)'), q = function (s) { return st.querySelector(s); }, R = function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, z = st.getBoundingClientRect().width / st.offsetWidth, o = {}, g = document.createElement('canvas').getContext('2d');
+    function ink(e) { var d = document.createRange(); d.selectNodeContents(e); var r = d.getBoundingClientRect(), c = getComputedStyle(e); g.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily; var m = g.measureText(e.textContent), base = (r.height / z - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent; return [r.top + (base - m.actualBoundingBoxAscent) * z, r.top + (base + m.actualBoundingBoxDescent) * z]; }
+    var f = q('[data-tag="imrsgkz4lq0"]'), w = q('[data-li="ims89lnqmip"]'), c = q('[data-tag="imsgteavgid"]'); if (w && w.offsetWidth) { var a = R(f), b = R(w); o.word = [w.textContent, (b[1] - a[3]) / z, (b[0] - a[0]) / z];
+      o.pipe = Math.min.apply(0, [].map.call(st.querySelectorAll('[data-pipe] polyline'), function (e) { var p = R(e); return p[2] - p[0] < 1 && p[3] - p[1] < 1 ? 99 : Math.max(p[0] - b[2], b[0] - p[2], p[1] - b[3], b[1] - p[3]) / z; }).filter(function (x) { return x > -5; })); }
+    var l = c.querySelector('.cc-lab'), n = c.querySelector('.cc-n'); o.lines = ink(n)[0] - ink(l)[1]; o.sw = R(q('.pp-cl [data-gauge="dref"]'))[1] - R(q('.pp-read button'))[3]; o.seal = q('[data-tag="bdSealInjection"] .cc-copy').textContent; return o;
+  }
+  for (var u of [[1600, 1000], [1863, 998], [2391, 1293], [2560, 1300], [1700, 640]]) {
+    var pw2 = await b.newPage({ viewport: { width: u[0], height: u[1] } }); await pw2.goto(URL); await pw2.waitForTimeout(1300); await pw2.evaluate(async function () { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var s = RD.__dev.service(); s.stop(); var e = document.querySelector('.pp-read'); if (e.getAttribute('data-on') !== 'all') e.querySelector('button').click(); s._broadcast(s._assembleWithInstructor()); await new Promise(function (d) { setTimeout(d, 300); }); });
+    var o = await pw2.evaluate(near), low2 = u[1] === 640, wordOk = function (o) { return !!o.word && o.word[1] >= 2 && o.word[1] <= 12 && Math.abs(o.word[2]) <= 12 && o.pipe >= 15; };
+    if (low2) { ck(u.join('x') + ': the switch stays off the \u0394REF gauge', o.sw >= 1, J(o.sw) + ' px'); await pw2.evaluate(function () { document.querySelector('.pp-read').style.setProperty('--rh', '28px'); }); o = await pw2.evaluate(near); ck('INJECTED: the switch as high as in a larger window touches it and is found', o.sw < 1, J(o.sw)); }
+    else { ck(u.join('x') + ': the word of the feed valve stands right under Feed flow, 15 or more from every pipe', wordOk(o), o.word && [o.word[0], J(o.word[1]), J(o.word[2]), J(o.pipe)].join(' ')); ck(u.join('x') + ': name and figure of Coolant flow do not touch', o.lines >= 1, J(o.lines) + ' px'); }
+    if (u[0] === 1863) {
+      await pw2.evaluate(function () { var e = document.querySelector('[data-li="ims89lnqmip"]').parentNode; e.style.left = '1258px'; e.style.top = '628px'; document.querySelector('[data-tag="imsgteavgid"] .cc-copy').style.marginTop = '-11px'; }); var o2 = await pw2.evaluate(near); ck('INJECTED: the word where it was, by the letdown pipe, is found', !wordOk(o2), o2.word && [J(o2.word[1]), J(o2.word[2]), J(o2.pipe)].join(' ')); ck('INJECTED: the figure up under its name is found', o2.lines < 1, J(o2.lines));
+      await pw2.evaluate(async function () { document.querySelector('[data-units="SI"]').click(); var s = RD.__dev.service(); s._broadcast(s._assembleWithInstructor()); await new Promise(function (d) { setTimeout(d, 300); }); }); var si = await pw2.evaluate(near); ck('Seal water has gpm, and m\u00b3/h with SI', /^5 ?gpm$/.test(o.seal.trim()) && /^1 ?m\u00b3\/h$/.test(si.seal.trim()), o.seal + ' / ' + si.seal); }
+    await pw2.close();
+  }
   await b.close(); console.log('least gap ' + J(low[0]) + ' px, ' + low[1]); console.log('RESULT: ' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('FAIL  ' + e.stack); process.exit(1); });

@@ -9910,9 +9910,9 @@
     var chart = document.querySelector('.strip-chart');
     if (chart) chart.classList.toggle('rewind-pick', ui.rewindPick);
     var hint = $('rewindHint'); if (hint) hint.hidden = !ui.rewindPick;
-    rewindSay();
+    if (ui.rewindPick && RD.BoardPanels) RD.BoardPanels.open('chart');   // the moment is picked on it
+    rewindSay();   // after it: the chart takes room, and the hint stands under its button where that is now
     if (ui.rewindPick) {
-      if (RD.BoardPanels) RD.BoardPanels.open('chart');   // the moment is picked on it
       // Freeze the target: picking a moment on a moving graph is a carnival game.
       // The REASON is load-bearing beyond the freeze — #441 forbids the lanes
       // rescaling during rewind review, and `pausedFor('rewind')` is how it asks.

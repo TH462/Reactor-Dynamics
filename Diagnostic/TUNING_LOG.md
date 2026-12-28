@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-c (lane/crit13b: the review of the new board's drawing, for 1.13)
+
+- **`comp_condenser.js` had one drawing for all boards.** Values outside `cfg.neck` / `cfg.slim` had changed, so the classic board got the new tubes, water boxes and drops. `OLD` (the switch of `comp_tee.js`, read at build time) gives the drawing of 967c60b4: in the fake DOM of `run_pwr2_board_art` both files give the same sum over 168 elements, `2810d79f431a`; the runner holds it, with three injections. In the page the pixels that still differ at 1863x998 are marks in the pipes (their phase), none in the condenser.
+- **A word with a fixed place does not follow the reading it belongs to.** `NEAR` in `board_ctl.js` may name a tag now (`[tag, dx, dy]`); the feed valve's word is 7 units under the Feed flow box and 27 from the nearest pipe at 1600x1000, 1863x998, 2391x1293 and 2560x1300 (it was 27 and 7). The other rows measured against 967c60b4 after a trip: only Turbine steam had moved, on purpose. 1366x768 does not draw these words.
+- **TRAP: a circuit at rate 0 still crept.** `glide()` in `std_pipe.js` stops writing `flowCyc` at 0 and `advanceClock` went on with the last one, the slowest rate. Water hides it, its marks go; steam wisps showed it in every standing steam pipe, on every board. `advanceClock` skips a circuit that has run down. Two checks of `run_pwr2_board_art` leaned on the creep: the slow streams need 48 pictures for one repeat, and the bowl's bubbles need the loop set going first.
+- **TRAP: a pipe moves to another clock only at a speed above 0** (`pwr_board.js updatePipes`), so `{ active: false, speed: 0, sys: 'own' }` stays on the old one. The stretch up to the governor valve has its own clock always (`togov`) and keeps its speed.
+- **`MOVE` in `board_ctl.js` does nothing for a reading placed by hand** (Coolant flow): its place is in `board_layout.js`. The box has 4 px to the pump and to the containment, so name and figure got 3.6 px between the letters by moving the name up a unit.
+- **Rewind's hint was wrong only with both panels closed:** the clock stands at the foot then and opening the chart moves it up; the hint stayed 150 px below its button at 1863x998, now 5.
+- **The test lesson said "yellow" and the new gauge was green at +16 °F:** its yellow starts at the plant's alarms, the old one's at 1.4 °F. While an experiment runs `asked()` gives ΔREF the lesson's goal as its range.
+
 ## Session log — 2026-12-28-develop-b (lane/cols13: the strip chart in one or two columns, for 1.13)
 
 - **Two columns under 44 px a lane, one again at 48 px** (`COL_LOW`, `COL_HIGH`, `chartColumns()` in `ui/app.js`). MEASURED: a two-line name with its value 38 px, the high and low marks 24 px, the gaps 5 px. The upper number was 52 at first: the four charts of a new run have 48.25 px at the bar's first position, so a bar pulled down and back left two columns there. With four charts the bar changes to two at 175 px of plot and back at 193. Another number of charts is decided without the band; `rd_chart_axis.two` keeps the state over a reload.

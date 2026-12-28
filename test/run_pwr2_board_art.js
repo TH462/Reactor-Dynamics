@@ -109,7 +109,14 @@ function suite(ck) {
   ck('tower: water falls while circulating water runs, gone when it stops', idle.rain === 'flow-streak' && idle.op > 0.4 && off.rain === '' && off.op === 0, JSON.stringify(off));
 
   /* ---- condenser (its level map, scale and NORM band are graded in the page by verify_board_playtest) ---- */
-  var k = build('Condenser'), role = function (r) { return k.find(function (n) { return n.attrs['data-role'] === r; }); }, wtr = role('hotwell-water')[0];
+  /* THE CLASSIC BOARD KEEPS 1.12'S CONDENSER, line for line (it had been given the new board's; 2026-12-28): every element with its attributes, at power and with the cooling lost, against the sum the file of 967c60b4 gives in this same harness.
+   * The other looks have their own: a pipe and drops (the new phone layout), a neck and drops (the new desktop) */
+  var sig = function (classic, cfg) { RD.BoardChoice = { classic: classic }; var c = build('Condenser', cfg), out = '', n = 0; delete RD.BoardChoice;
+    [{ steamLoad: 100, hotwellLevel: 50, coolingFlow: 80, temp: 45, normLo: 42, normHi: 58 }, { steamLoad: 0, hotwellLevel: 0, coolingFlow: 0, temp: 60 }].forEach(function (p) { c.update(p); (function walk(e) { n++; out += e.tag + JSON.stringify(e.attrs) + JSON.stringify(Object.assign({}, e.style)) + '('; e.children.forEach(walk); out += ')'; })(c.el); });
+    return { n: n, sum: require('crypto').createHash('sha256').update(out).digest('hex').slice(0, 12), rain: /condensate-drops/.test(out), neck: /condenser-neck/.test(out) }; };
+  var sOld = sig(true), sPhone = sig(false), sDesk = sig(false, { neck: 435, slim: true });
+  ck('condenser: the classic board has the one of 1.12, the new board its own', sOld.sum === '2810d79f431a' && !sOld.rain && sPhone.rain && !sPhone.neck && sDesk.rain && sDesk.neck, JSON.stringify([sOld, sPhone, sDesk]));
+  RD.BoardChoice = { classic: false }; var k = build('Condenser'); delete RD.BoardChoice; var role = function (r) { return k.find(function (n) { return n.attrs['data-role'] === r; }); }, wtr = role('hotwell-water')[0];
   var dashes = role('streaks'), line = k.find(function (n) { return n.tag === 'line'; })[0], drain = k.find(function (n) { return n.attrs.x === 447; })[1];
   var con = function (o) { k.update(Object.assign({ steamLoad: 100, hotwellLevel: 50, coolingFlow: 80, temp: 45 }, o)); return { run: dashes.filter(function (d) { return shown(d) && d.attrs['class'] === 'flow-streak'; }).length, seen: dashes.filter(shown).length,
     cold: k.find(function (n) { return n.attrs.stroke === 'water@25'; }).length, warm: k.find(function (n) { return n.attrs.stroke === 'water@39'; }).length, h: +wtr.attrs.height, line: shown(line), drain: shown(drain) }; };
@@ -532,6 +539,7 @@ function steamIn(ck) {
   var up = tubePx(sg(0.4, 0.4, 1), 0), at1 = Math.floor(436 - tubeB + 17 * Math.PI / 2) - 2; ck('tubes, settled: water stands in the legs and steam in the bends', up[0][0] < 120 && diff([up[at1]], [rgb(S.STEAM)]) < 3, up[0] + ' / ' + up[at1] + ' steam ' + S.STEAM);
   ck('pump, bowl and tubes: with the flow up there is no layer, only the mixture', !pump(0.5, 0).H.on && pump(0.5, 0).runs.length === 1 && sg(0.5, 0.5, 0).bowls.every(function (H) { return !H.on && H.runs.length === 1; }) && sg(0.5, 0.5, 0).tubes.style.display === 'none', '');
   // more steam, more bubble, in the bowl; and no dotted lines: no row of its marks has two within three widths of each other
+  S.flowRate('primary', 1); S._advanceClock(4000);   // the checks before left the loop standing, and a standing circuit no longer creeps
   var bub = rgb(S.BUBBLE), lit = [0.05, 0.2, 0.4, 0.6].map(function (v) { var H = sg(v, v, 0).bowls[0]; return H.shot(S.fluidAt('water', 285, v).bore, H.runs).filter(function (c) { return diff([c], [bub]) < 20; }).length; });
   var tight = marks(sg(0.4, 0.4, 0).bowls[0].runs[0] || node("g")).filter(function (e) { var d = e.attrs['stroke-dasharray'].split(' ').map(Number); return d.some(function (q, i) { return i % 2 && q < 3 * +e.attrs['stroke-width']; }); }).length;
   ck('steam generator bowl, with flow: loose bubbles, more with more steam, and none in a line', lit[0] > 0 && lit[0] < lit[1] && lit[1] < lit[2] && lit[2] < lit[3] && tight === 0, lit.join(' ') + ' tight ' + tight);
@@ -671,9 +679,9 @@ function streams(ck) {
   var m1 = meet(); ck('generator: the marks meet the pipes\' own at both flanges, all through a repeat (within 1 px)', m1.w < 1 && m1.n[0] > 6 && m1.n[1] > 6, m1.w.toFixed(2) + ' ' + m1.n);
   var hi = Math.max.apply(null, lens), lo = Math.min.apply(null, lens), P9 = Math.max.apply(null, pl);
   // over a repeat: every one of the eight tube legs, its farthest from the pipe's own step
-  function steps() { var o = { pipe: 0, sg: {} }, n = 14; for (var i = 0; i < n; i++) { var r = step(200); o.pipe += r.pipe / n; Object.keys(r.sg).forEach(function (c) { if (o.sg[c] == null || Math.abs(r.sg[c] - r.pipe) > Math.abs(o.sg[c] - r.pipe)) o.sg[c] = r.sg[c]; }); } return o; }
+  function steps(k) { var o = { pipe: 0, sg: {} }, n = k || 14; for (var i = 0; i < n; i++) { var r = step(200); o.pipe += r.pipe / n; Object.keys(r.sg).forEach(function (c) { if (o.sg[c] == null || Math.abs(r.sg[c] - r.pipe) > Math.abs(o.sg[c] - r.pipe)) o.sg[c] = r.sg[c]; }); } return o; }
   var like = function (r) { var k = Object.keys(r.sg); return k.length === 8 && k.every(function (c) { return r.sg[c] * r.pipe > 0 && Math.abs(r.sg[c] / r.pipe - 1) < 0.15; }); }, say = function (r) { return r.pipe.toFixed(2) + ': ' + Object.keys(r.sg).map(function (c) { return r.sg[c].toFixed(2); }); };
-  var f1 = steps(); settle({ speed: 0.3 }); var slow = steps(), l3 = comets(sgD()).filter(inTube).map(function (m) { return m.len * s; }), p3 = comets(pipeD(hp)).filter(function (m) { return m.whole; }).map(function (m) { return m.len; });
+  var f1 = steps(); settle({ speed: 0.3 }); var slow = steps(48) /* a repeat takes 3.3 times as long: 14 pictures left two tubes without a whole mark, by the moment the clock stood at */, l3 = comets(sgD()).filter(inTube).map(function (m) { return m.len * s; }), p3 = comets(pipeD(hp)).filter(function (m) { return m.whole; }).map(function (m) { return m.len; });
   ck('generator: the marks run with the pipes\': same way, same speed (within 15 %), and slower when the loop is', like(f1) && like(slow) && f1.pipe > 4 && Math.abs(slow.pipe / f1.pipe - 0.3) < 0.03, say(f1) + ' slow ' + say(slow));
   ck('generator: a mark\'s tail is as long as in the pipe (within 15 %), and shorter when the loop is slower', lens.length > 50 && hi < 1.15 * P9 && lo > 0.85 * P9 && l3.length > 4 && p3.length > 0 && l3.every(function (v) { return Math.abs(v / p3[0] - 1) < 0.15; }) && p3[0] < 0.6 * P9, [lo, hi, P9, p3[0]].map(function (v) { return (+v).toFixed(1); }).join(' '));
   settle({ rev: true }); var back = steps(), mr = meet();
@@ -746,6 +754,9 @@ var MUTS = [
   ['condenser: both passes one temperature', 'condenser', "phaseTempColor('water', CW_IN + rise))", "phaseTempColor('water', CW_IN))"],
   ['an empty condenser keeps its water line and outlet', 'condenser', "level > 0 ? '' : 'none'", "''"],
   ['the tubes hang into the normal band', 'condenser', "[12, 19.5, 27]", "[18, 28, 39]"],
+  ['the classic board gets the new condenser', 'condenser', "var OLD = !(RD.BoardChoice && !RD.BoardChoice.classic) &&", "var OLD = false &&"],
+  ['the classic board gets the new water line alone', 'condenser', "waterTop = OLD ? 227 : 245", "waterTop = 245"],
+  ['the new phone layout gets the old condenser', 'condenser', "!(RD.BoardChoice && !RD.BoardChoice.classic) &&", "true &&"],
   ['the support plates hang into the normal band', 'condenser', "207, 6, 65, STEEL", "207, 6, 80, STEEL"],
   ['high water hides behind the tubes', 'condenser', "C.push(h('g', { key: 'contents'", "C.splice(2, 0, h('g', { key: 'contents'"],
   ['one end of the water line is stuck', 'condenser', "surfLine.setAttribute('y1', levelY);", ""],

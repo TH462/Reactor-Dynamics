@@ -127,7 +127,7 @@
   var NEAR = [
     [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [806, 273, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt pp-rt'],
     [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1258, 230.5, '', 'turbine', [['Turbine steam', 'imsgupfprkp']]] /* over the governor valve: right of the neck the tower's plume now stands */,
-    [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1461, 671, '', 'reactor', [['', '=w:boron']]], [1258, 628, '', 'secondary', [['', 'ims89lnqmip']]],
+    [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1461, 671, '', 'reactor', [['', '=w:boron']]], [['imrsgkz4lq0', 0, 41], '', '', 'secondary', [['', 'ims89lnqmip']]] /* what the feed valve does: under the box of Feed flow, wherever that stands (it stayed behind by the letdown pipe when the feed line went up, and read as "letdown isolated"; 2026-12-28) */,
     [922, 721, '', 'inventory', [['Cooldown', '=rhr']]], [990, 757, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']], 'pp-two'], [899, 785, '', 'inventory', [['Cooler', '=cool']]]
   ];
   var RUNS = { ims3w1cb6jc: 1, imrmstovyli: 1 }; if (RD.BoardLayout.NOW !== 'desk') RUNS.imsgunuyvon = RUNS.bdAdvPct = RUNS.imsgt6qmdgx = 1;   // the dump, the valve to air and the spray while they are open; injection and auxiliary feed: any flow is out of the ordinary
@@ -150,7 +150,7 @@
     /* TWO RANKS, fixed (owner, 2026-12-26: "On the diagram we could have primary and secondary indications. The secondary ones are hidden with the switch. These could be physically smaller and less prominent than primary.") */
     SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; }); Object.keys(M).forEach(function (i) { var t = h.tags[i], k = t && t.e.style.right ? 'right' : 'left'; if (t && !h.TAGS[i][6]) { t.e.style[k] = parseFloat(t.e.style[k]) + (k === 'right' ? -1 : 1) * M[i][0] + 'px'; t.e.style.top = parseFloat(t.e.style.top) + M[i][1] + 'px'; } }); var was = RD.BoardLayout.NOW === 'desk'; if (!was) { core(h, R); does(h); } if (h.small && was) return R;
     if (!h.small) Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });
-    (was ? LISTS : h.small ? [[988, 756, '', 'inventory', [['Cooldown', '=rhr']], 'pp-two']] : NEAR).forEach(function (L) { var e = h.stage.appendChild(mk('div', 'pp-list')); e.style.left = L[0] + 'px'; e.style.top = (L[1] === 'gauge' ? h.top + 3 : L[1]) + 'px'; if (L[5]) e.className += ' ' + L[5];
+    (was ? LISTS : h.small ? [[988, 756, '', 'inventory', [['Cooldown', '=rhr']], 'pp-two']] : NEAR).forEach(function (L) { var by = L[0].map && h.tags[L[0][0]], e = h.stage.appendChild(mk('div', 'pp-list')); if (by) L = [parseFloat(by.e.style.left) + L[0][1], parseFloat(by.e.style.top) + L[0][2]].concat(L.slice(2)); e.style.left = L[0] + 'px'; e.style.top = (L[1] === 'gauge' ? h.top + 3 : L[1]) + 'px'; if (L[5]) e.className += ' ' + L[5];
       L[4].forEach(function (r) { var d = e.appendChild(mk('div', 'pp-li')); d.appendChild(mk('span', 'cc-lab', r[0])); d.appendChild(h.copy(r[1])); d.setAttribute('data-tab', L[3]); d.setAttribute('data-li', r[1]); R[r[1]] = { e: d, tab: L[3] }; }); e.addEventListener('click', function () { h.show(L[3]); }); }); return R;
   }
 

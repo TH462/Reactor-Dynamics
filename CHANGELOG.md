@@ -35,6 +35,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.
 - **Coolant flow reads about 0 when the pump is off and the cooldown system cools the plant; it read 3.4 %.** The cooldown system's water goes from the hot leg to the cold leg and does not pass the meter. A loop that circulates by itself still reads, 2.5 % at 48 hours after shutdown and 2.1 % with the cooldown system running beside it. A save from before loads.
 - **The diagram, the true values and the chart agree with the meter.** With only the cooldown system running, the coolant pipes at the steam generator and pump stand still; the reactor and the pipes at it keep moving. The true value of coolant flow reads PUMP OFF and says the cooldown system moves water through the reactor only, not 4 % NATURAL CIRC.
+### For 1.13, not 1.12 — repairs after a review (2026-12-28)
+
+- **The old board has its own condenser again**, on the desktop and the phone; it had been given parts of the new one's drawing.
+- **The word of the feed valve (ISOLATED, HOLDING, OFF) stands under Feed flow and moves with it.** It had stayed behind beside the letdown pipe, where it read as "letdown isolated".
+- **With the turbine tripped no steam moves up to the closed governor valve**, and steam in a pipe without flow stands still; it crept on (the creep is gone on every board).
+- Rewind beside the clock, pressed with the chart and the side panel closed: its hint stands under the button.
+- Name and figure of Coolant flow no longer touch; in a low window the Readings button stays off the ΔREF gauge.
+- Seal water is shown in m³/h with SI units, on every board.
+- The hidden test lesson frames ΔREF over the reactor, and its gauge is yellow outside the lesson's own goal, 3 °F (1.7 °C).
+
 ### New board only (`?board=new`, hidden, 1.13): the strip chart in two columns (2026-12-28)
 
 - **When the readings of the strip chart get too low to read, they go into two columns,** left column first, then the right. Both have the same time axis, event lines and hover line, and Rewind can be picked in either.
@@ -53,7 +63,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The water in the steam generator's bottom and tubes moves the right way:** in from the hot leg, up and over, out to the pump. It ran backwards.
 - **Branches join their pipe in a curve.** Flow marks bend into the main flow, or out of it, with smooth walls and a soft change of colour. A branch without flow has no marks and leaves the main pipe's colour alone.
 - **A small pipe that crosses a main pipe is drawn over it;** the black gaps are gone. The branches on the cold leg stand evenly, and steam reaches the high-pressure turbine through one welded inlet as wide as its pipe.
-- **The condenser hangs from the turbine.** A wide neck with a bellows leads the exhaust steam from the underside of the low-pressure turbine down over the condenser's tubes; the steam pipe between the two is gone. The cooling water boxes have half-round ends, and there is an open lane for the steam between the two groups of tubes. Drops fall from the tubes while steam meets cooling water, more of them at high power. The old board and the phone keep their pipe.
+- **The condenser hangs from the turbine.** A wide neck with a bellows leads the exhaust steam from the underside of the low-pressure turbine down over the condenser's tubes; the steam pipe between the two is gone. The cooling water boxes have half-round ends, and there is an open lane for the steam between the two groups of tubes. Drops fall from the tubes while steam meets cooling water, more of them at high power. The new phone layout keeps its pipe and has the tubes and the drops; the old board, on the desktop and the phone, has the condenser of 1.12 unchanged.
 - **On the desktop every walkthrough step, Instructor line and accident start names the tab its control is really on**, by the name printed on the panel (HEATER, SG FEED, ECCS). A control that is always in view is given no tab.
 - **In a 1366x768 window the arrows of the number boxes are as easy to hit as they should be, 24 px wide**, and in no tab does an arrow take the foot of the key over it: with STEAM DUMP on MAN a press low on CLOSE raised the setpoint.
 - The box of Coolant flow stands clear of the containment's line; the letdown line runs a little higher.

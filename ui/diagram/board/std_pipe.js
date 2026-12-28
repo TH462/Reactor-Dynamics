@@ -670,6 +670,7 @@
     flowClockMs += ms;
     glide(ms);
     for (var k in flowCyc) {
+      if (rateNow[k] === 0) continue;   // it has run down: standing steam crept on at the slowest rate for ever (2026-12-28)
       var d = ms / 1000 / flowCyc[k];
       if (flowMode === 'paint' && d > PAINT_STEP_FRAC) d = PAINT_STEP_FRAC;   /* paint mode only: no dash steps more than a quarter period per paint (see PAINT_STEP_FRAC); clock mode and a tab resume keep real time */
       flowPhase[k] = (flowPhase[k] + d) % 8;   // eight dash periods = 200 px: the longest repeat of a row of marks (100 px) at half speed

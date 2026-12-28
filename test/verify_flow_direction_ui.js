@@ -4,6 +4,7 @@
  *   WAY      two pictures of the page 12 ms of the flow's own clock apart, at six moments: each mark of each pipe, and each wisp of each steam pipe, has moved toward the end the real plant sends it to (TO below); at a mark the head leads and the tail follows.
  *   LOOP     the coolant goes up in the left half of the steam generator and down in the right one, tubes and channel head, along the elbow to the pump and on to the reactor.
  *   JOINTS   where a branch has flow, its marks bend into the main pipe: toward the end its water goes to, from the end it comes from; where it has none, no mark stands in it.
+ *   GOVERNOR with the turbine tripped and the steam dump open no steam moves between the dump's branch and the shut governor valve; at power it does (critic, 2026-12-28).
  *   DRAWN    a pipe that crosses another is drawn over it and the one behind is whole; the branches on the cold leg stand evenly; the condenser's neck is short.
  * The plant is stepped into each state through its own commands. Each rule is proved on a board with the defect put in (INJECTED).
  * Run: node test/verify_flow_direction_ui.js [--list]
@@ -27,7 +28,7 @@ async function drive(J) {
   var l0 = s.assembleSnapshot().instruments.pzr_level; go(1); window.LEVEL = s.assembleSnapshot().instruments.pzr_level - l0;
   var n = s._assembleWithInstructor(); n.metadata.running = true; J.forEach(function (q) { if (q.show) { Object.assign(n.instruments, q.show); Object.assign(n.true_state, q.show); } }); s._broadcast(n);
   if (J.some(function (q) { return q.show; })) for (i = 0; i < 40; i++) { n = JSON.parse(JSON.stringify(n)); n.metadata.sim_time += 2; s._broadcast(n); }   /* the drawn readings are damped */
-  await new Promise(function (d) { setTimeout(d, 600); });
+  await new Promise(function (d) { setTimeout(d, 600); }); for (i = 0; i < 40; i++) StdPipe._advanceClock(250);   /* a flow that has stopped glides to a halt first */
 }
 /* in the page: every mark, where it moves; the branches of the tees */
 function look(TO) {
@@ -98,12 +99,13 @@ async function main() {
     var p = await b.newPage({ viewport: { width: 1863, height: 998 } }), hit = !fix; if (fix) await p.route('**/' + fix[0].split('/').pop() + '*', function (r) { var u = fs.readFileSync(path.join(__dirname, '..', 'ui', fix[0]), 'utf8'), w = u.replace(fix[1], function () { hit = true; return fix[2]; }); r.fulfill({ body: w, contentType: 'text/javascript' }); });
     await p.goto(URL + c[1]); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); await p.evaluate(drive, c[2]); var o = await p.evaluate(look, TO); o.hit = hit; o.broken = /large_loca/.test(JSON.stringify(c[2]));   /* with the loop broken open the gauge swings from second to second */ o.drawn = await p.evaluate(drawn); await p.close(); return o;
   }
-  var first = null;
+  var first = null, seen = {};
   for (var c of STATES) {
-    var o = await run(c); if (!first) first = o; if (LIST) console.log(c[0], JSON.stringify(o.ran), JSON.stringify(o.bends), JSON.stringify(o.half)); var w = judge(o, c[3]); ck('WAY, ' + c[0] + ': every mark in ' + Object.keys(o.ran).length + ' pipes moves the way the water goes, its tail behind it', !w.length, w.length ? w : null);
+    var o = await run(c); if (!first) first = o; seen[c[0]] = o.ran; if (LIST) console.log(c[0], JSON.stringify(o.ran), JSON.stringify(o.bends), JSON.stringify(o.half)); var w = judge(o, c[3]); ck('WAY, ' + c[0] + ': every mark in ' + Object.keys(o.ran).length + ' pipes moves the way the water goes, its tail behind it', !w.length, w.length ? w : null);
     var j = Object.keys(c[4]).filter(function (t) { return o.bends[t] !== c[4][t]; }); if (Object.keys(c[4]).length) ck('JOINTS, ' + c[0] + ': the marks of ' + Object.keys(c[4]).length + ' branches bend the way the main pipe runs', !j.length, j.length ? [j, o.bends] : null);
   }
   ck('LOOP: up in the left half of the steam generator, down in the right half', loopOk(first), first.half);
+  var q2 = seen[STATES[2][0]]; ck('GOVERNOR: steam runs to it at power, and stands there with the turbine tripped while the dump takes it all', !!first.ran.pmsgu156z57 && !q2.pmsgu156z57 && !!q2.pmsgu7mar1c, [first.ran.pmsgu156z57, q2.pmsgu156z57 || 0, q2.pmsgu7mar1c]);
   ck('STANDING BRANCHES: no mark in the injection, cooldown, spray, dump and auxiliary feed branches while they stand', still(first), first.bends);
   Object.keys(DRAWN).forEach(function (k) { ck(DRAWN[k][0], DRAWN[k][1](first.drawn), first.drawn[k]); });
   for (var q of INJ) { var x = await run(STATES[q[1]], q[2]); ck('INJECTED ' + q[0] + ': seen', x.hit && q[3](x), x.hit ? null : 'the text to change is not in ' + q[2][0]); }
@@ -129,6 +131,7 @@ var INJ = [['the hot leg at the steam generator drawn from its other end (as it 
   ['tails that point ahead', 0, ['diagram/board/std_pipe.js', 'var s = h - way * st[i][0]', 'var s = h + way * st[i][0]'], function (o) { return o.bad.length > 5; }],
   ['branches that bend against the flow', 0, [T, 'heading(q) === -w) to = q', 'heading(q) === w) to = q'], function (o) { return o.bends.ims2k1rhzh3 === 1; }],
   ['branches that run straight in', 6, [T, 'if (!CURVE) return;', 'return;'], function (o) { return o.bends.pvRhrTee !== -1; }],
+  ['steam up to the shut governor valve', 2, ['board_systems.js', 'b.active && toTurbine(s)', 'b.active'], function (o) { return !!o.ran.pmsgu156z57; }],
   ['the feed line backwards', 0, ['phone_layout.js', 'pms3l83etan: 1 }', 'pms3l83etan: 1, pms31qjbqhy: 1 }'], function (o) { return judge(o, []).indexOf('pms31qjbqhy runs backwards') >= 0; }],
   ['the branches crowded', 0, [L, 'chg: 925', 'chg: 908'], function (o) { return !DRAWN.space[1](o.drawn); }], ['the tall neck', 0, [L, 'UP = 48', 'UP = 0'], function (o) { return !DRAWN.neck[1](o.drawn); }],
   ['the small pipes behind the main ones', 0, ['diagram/board/pwr_board.js', "underSvg.appendChild(el);\n      var part", "size === 'small' ? underSvg.insertBefore(el, underSvg.firstChild) : underSvg.appendChild(el);\n      var part"], function (o) { return !DRAWN.cross[1](o.drawn); }]];

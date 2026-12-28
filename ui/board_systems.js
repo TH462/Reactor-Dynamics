@@ -65,6 +65,8 @@
   /* the loop from the suction round through the steam generator and the pump to the return; the last one lies between charging and the return and carries the charging water */
   var BEYOND = { pvHotSg: 1, pms2kovvgnh: 1, pms2kozvu94: 1, pms2kp1148p: 1, pmColdSpray: 2 };
   var last = 0; function held(v) { if (Math.abs(v - last) > 0.15) last = v; return last; }   // charging at rest swings between two steps of speed every second (measured)
+  /* between the steam dump's branch and the governor valve steam moves only while the turbine takes it: with the turbine tripped and the dump open that stretch was drawn running into a shut valve */
+  var TO_GOV = 'pmsgu156z57', T_DUMP = 'imsgu024ehh'; function toTurbine(s) { return !!(base.flow('pmrr499yfkb', s) || {}).active; }
   function flow(id, s) {
     if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
     if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
@@ -72,7 +74,8 @@
     /* on this board the cooldown system leaves and enters at the outer ends of these two, so the reactor's side reaches as far, and the short piece at the pump carries the charging water: all at the reactor's speed */
     if (alone(s) && (id === 'pms2ktjq4ma' || id === 'pms3yu50gqp' || BEYOND[id] === 2 && chg(s) > MIN)) return base.flow('pms2ktktnan', s);
     if (BEYOND[id]) { var w = base.flow(id === 'pvHotSg' ? 'pms2ktjq4ma' : id, s); return w && alone(s) ? Object.assign({}, w, { active: false, speed: 0, sys: 'beyond' }) : w; }   // a name of its own: at speed 0 it would stop the clock of the rest of the loop
-    var b = base.flow(id, s); if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
+    var b = base.flow(id, s); if (id === TO_GOV && b) return Object.assign({}, b, { active: b.active && toTurbine(s), sys: 'togov' });   // a clock of its own, always, and its speed kept: the board hands a pipe over to another clock only at a new speed above 0
+    if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
     return b;
   }
   function temp(id, s) {
@@ -90,6 +93,7 @@
     if (id === 'pvRhrPump') { q = stateOf('cooldown', s) === 'run'; return { running: q, speed: q ? 0.6 : 0, temp: temp('pvRhr', s) }; }
     if (id === 'pvCooler') { q = stateOf('cooldown', s) === 'run'; return { on: q && C(s).rhr_hx_fraction > 0, wet: q, temp: temp('pvRhrBack', s) }; }
     if (id === 'pvAcidTank') return { on: stateOf('acid', s) === 'run' };
+    if (id === T_DUMP) { p = base.comp(item, s); return p && Object.assign({}, p, { legB: p.legB === 'out' && toTurbine(s) ? 'out' : 'off' }); }
     if (id === 'pvRhrTee') { p = base.comp({ id: 'ims2kt7fu64' }, s) || {}; return Object.assign({}, p, { legC: stateOf('cooldown', s) === 'run' ? 'out' : 'off' }); }
     if (id === 'pvRhrRet') { if (!PICKS.returnByInjection) return Object.assign({}, base.comp({ id: 'ims3yt5oyp8' }, s), { legC: stateOf('cooldown', s) === 'run' ? 'in' : 'off' }); q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s, 'pms3ytv6lm2'); }
     if (id === 'pvAcidTee') { q = flow('pvMake', s).active; o = stateOf('acid', s) === 'run'; return legs(q ? temp('pvMake', s) : o ? ACID : GREY, q || o, q, o, s, 'pvMake'); }

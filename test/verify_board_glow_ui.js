@@ -26,7 +26,7 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
   var r; for (var z of [[1600, 1000], [1863, 998], [2391, 1293]]) { r = await sw(z[0], z[1]); ck(z.join('x') + ' SWITCH: one button of 60 x 28 px or more; a press at either end or on the keyboard changes over; both words stand, the one shown marked; remembered', big(r), r); await ctx.close(); }
   for (z of [[1280, 720], [1366, 768]]) { r = await sw(z[0], z[1]); ck(z.join('x') + ' SWITCH: as large in a small window, where a press says that All needs a larger one', little(r), r); await ctx.close(); }
   r = await sw(1863, 998, ['board_ctl.js', 'every = !every;', 'every = x.clientX > b.getBoundingClientRect().left + b.offsetWidth / 2;']); ck('INJECTED each half is a button of its own -> SWITCH goes red', hit === 1 && !big(r), [hit, r.b.on, r.c.on]); await ctx.close();
-  r = await sw(1366, 768, ['board_ctl.css', '.cc-small .pp-read button { width: 66px; height: 28px;', '.cc-small .pp-read button { width: 51px; height: 18px;']); ck('INJECTED the old size in a small window -> SWITCH goes red', hit === 1 && !little(r), r.size); await ctx.close();
+  r = await sw(1366, 768, ['board_ctl.css', '.cc-small .pp-read button { width: 66px; height: var(--rh);', '.cc-small .pp-read button { width: 51px; height: 18px;']); ck('INJECTED the old size in a small window -> SWITCH goes red', hit === 1 && !little(r), r.size); await ctx.close();
 
   /* ---- GLOW ---- */
   /* the picture at places given in the drawing's own units */

@@ -26,7 +26,7 @@ async function poke(p) { const a = await p.evaluate(() => { const v = document.q
 /* Continue, and at the same moment the words that appear and the board beside them */
 const goSee = p => p.evaluate(() => {
   const q = s => document.querySelector(s), n = s => { const m = /-?\d+(\.\d+)?/.exec(q(s).textContent.replace(/[−]/g, '-').replace(/^[^\d-]+/, '')); return m ? +m[0] : null; }; q('.xp-go').click(); const S = q('.xp-text section:last-child');
-  return { id: S.getAttribute('data-xp-step'), t: S.textContent.replace(/\u00a0/g, ' '), mark: [...document.querySelectorAll('.xp-mark')].map(e => e.getAttribute('data-item') || e.getAttribute('data-tag') || e.getAttribute('data-rd')).join(), power: n('.bd-tile[data-item="imrzl4b7g9m"]'), cold: n('[data-tag="imrr4g29a7c"]'), steam: n('[data-tag="bdSgPress"]'), dref: n('.cc-pin [data-rd="bdTrefDev"]') };
+  return { id: S.getAttribute('data-xp-step'), t: S.textContent.replace(/\u00a0/g, ' '), mark: [...document.querySelectorAll('.xp-mark')].map(e => e.getAttribute('data-item') || e.getAttribute('data-tag') || e.getAttribute('data-rd')).join(), power: n('.bd-tile[data-item="imrzl4b7g9m"] .bd-ip-val'), cold: n('[data-tag="imrr4g29a7c"]'), steam: n('[data-tag="bdSgPress"]'), dref: n('.pp-cl [data-rd="bdTrefDev"]') };
 });
 /* how many px a page is longer than its room. The page is written to the Mac's font; CI's is wider, so three lines more are let through there, and the text scrolls */
 const OVER = process.platform === 'darwin' ? 2 : 62, fits = p => p.evaluate(() => { const t = document.querySelector('.xp-text'), s = t.lastElementChild; return Math.round([...s.children].pop().getBoundingClientRect().bottom - s.getBoundingClientRect().top - t.clientHeight); });
@@ -63,7 +63,7 @@ const js = f => p => p.evaluate(f), css = t => p => p.addStyleTag({ content: t }
 const RED = {
   clicks: js(() => document.addEventListener('click', e => { if (e.target.closest('#viewArea')) RD.ExperimentView.runner().choose('stay'); }, true)), still: css('body:has([data-xp-step="why"]) #scannerPanel { height: 40px !important }'),
   scanner: css('#scanner { display: none !important }'), clock: js(() => { const f = RD.ExperimentRunner.prototype.feed; RD.ExperimentRunner.prototype.feed = function () { f.apply(this, arguments); return false; }; }),
-  marks: css('.xp-mark { outline: none !important }'), keys: css('.xp-go { min-width: 190px !important }'), reload: js(() => { RD.ExperimentView.save = () => null; }),
+  marks: css('.xp-mark { outline: none !important }'), keys: css('.xp-go { min-width: 420px !important }'), reload: js(() => { RD.ExperimentView.save = () => null; }),
   fast10: css('.xp-mark[data-speed] { outline-offset: 2px !important }'), agree: js(() => { const f = RD.PwrBoardDriver.dampedInstruments; RD.PwrBoardDriver.dampedInstruments = s => Object.assign({}, f(s), { steam_pressure: s.instruments.steam_pressure + 0.007 }); }),
   parts: js(() => { RD.EXPERIMENTS.experiment_load.steps[2].parts[1].mark = 'steam'; }), names: css('.xp-name { pointer-events: none }'), hint: css('#mainMenuTip { display: block !important }'), choice: css('.xp-choices .btn { background: #0f141b !important }'), trip: js(() => { RD.EXPERIMENTS.experiment_load.steps[1].notes.shift(); })
 };

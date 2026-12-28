@@ -7,7 +7,7 @@
   var RD = g.RD = g.RD || {}, X = null, H = null, def = null, snap = null, drawn = null, tick = 0, was = {}, over = null, sure = 0;
   var NAME = { power: 'Reactor power', temp: 'Coolant temperature', steam: 'Steam pressure', dref: 'ΔREF' };
   var DIM = { temp: 'temp', target: 'temp', cold: 'temp', dref: 'tempdiff', steam: 'pressure' }, UNIT = { power: '%', mwe: 'MW', load: 'MW' };
-  var PART = { power: '.bd-tile[data-item="imrzl4b7g9m"]', temp: '.bd-tile[data-item="ims2immk7ks"]', steam: '[data-tag="bdSgPress"]', cold: '[data-tag="imrr4g29a7c"]', speed: '#speed [data-speed="10"]', dref: '.cc-pin [data-rd="bdTrefDev"]', load: '.cc-pin .bd-tile[data-item="imro8rmka2y"]' };
+  var PART = { power: '.bd-tile[data-item="imrzl4b7g9m"]', temp: '.bd-tile[data-item="ims2immk7ks"]', steam: '[data-tag="bdSgPress"]', cold: '[data-tag="imrr4g29a7c"]', speed: '#speed [data-speed="10"]', dref: '.pp-cl [data-rd="bdTrefDev"]', load: '.cc-pin .bd-tile[data-item="imro8rmka2y"]' };
   var NB = '\u00a0';
   function $(id) { return document.getElementById(id); }
   function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -97,7 +97,7 @@
     var t = e.target.closest && e.target.closest('[data-xp-part]'), k = t && (e.type === 'mouseover' || e.type === 'focusin') ? t.getAttribute('data-xp-part') : null;
     if (k !== over) { over = k; marks(); }
   }
-  RD.ExperimentView = {
+  RD.ExperimentView = { NEAR: 1.7,   // °C: ΔREF is green so near to zero while an experiment runs, and yellow outside (ui/board_gauges.js asked): the goal of its rods page
     active: function () { return !!X; }, id: function () { return def && def.id; }, title: function () { return def ? def.title : ''; }, stepIndex: function () { return X ? X.n : 0; },
     runner: function () { return X; }, save: function () { return X ? X.save() : null; }, fmt: fmt,
     start: function (d, hooks, saved) {

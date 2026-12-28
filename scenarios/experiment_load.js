@@ -22,7 +22,7 @@
  *   Rods at 90 MW, INSERT held at MED until the yellow goes out (about 47 s, 36 to 40 steps), seeds as above: power 89.5 -> 83.3 to 83.8 % -> back within 0.9 % of where
  *   it was two minutes after the rods stop; coolant 584 -> 574 to 575 degF; temperature minus target +7 -> -1.3 to -2.8 degF. No alarm, no trip; 60 steps, and FAST until -2 degF, neither.
  *   FAST held at 10x until -2 degF, seed 42: the low pressurizer pressure caution, no trip.
- *   So the goal is +/-3 degF (1.7 degC): the yellow itself starts at 1.4 degF (0.8 degC), and whoever stops when it goes out ends past it.
+ *   So the goal is +/-3 degF (1.7 degC). Those runs stopped at the old board's yellow, 1.4 degF (0.8 degC); on the board of 1.13 the yellow of this lesson starts at the goal itself (ui/experiment_view.js NEAR).
  *   Two hours at 80 MW: coolant 589 -> 580 degF while xenon rises 100 -> 107 % of its full-power amount.
  *
  * SOURCES for what is said of real plants:
@@ -97,8 +97,8 @@
 
       { id: 'cost', kind: 'read', head: 'What the yellow number means', mark: ['dref'], enter: 'look',
         text: [
-          'Now look at [dref:ΔREF], beside the rod keys. It is the coolant temperature minus its target, and it says the coolant is about {look.dref} too hot. The target depends on the load: {start.target} at 100 MW, but only {look.target} at 80 MW. So the target went down while the coolant got hotter.',
-          'Yellow means more than about one degree from the target. Nothing is damaged here. But the hotter the coolant is, the closer it is to forming a layer of steam on the fuel, and steam carries heat away poorly. A power plant\'s safety studies count on the coolant being near its target if a fault happens.',
+          'Now look at [dref:ΔREF], above the reactor. It is the coolant temperature minus its target, and it says the coolant is about {look.dref} too hot. The target depends on the load: {start.target} at 100 MW, but only {look.target} at 80 MW. So the target went down while the coolant got hotter.',
+          'Here yellow means more than {diff:1.7} from the target. Nothing is damaged here. But the hotter the coolant is, the closer it is to forming a layer of steam on the fuel, and steam carries heat away poorly. A power plant\'s safety studies count on the coolant being near its target if a fault happens.',
           'So after a change of load, operators or an automatic control move the rods until the temperature is back at its target. You will do that too, after one more change of load.'],
         more: ['Boron, a neutron absorber dissolved in the coolant, can do the same job more slowly. And if you left the plant at 80 MW for two hours, the temperature would fall about {diff:5} by itself. The cause is xenon, a gas that forms from split atoms and absorbs neutrons. It builds up for hours after power goes down.'] },
 
