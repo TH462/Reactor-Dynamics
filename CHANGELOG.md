@@ -75,7 +75,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Hold Full Power is public.** It stands in the menu between the startup and the shutdown parts, and Startup Part 3 leads into it. The roadmap, home page, README and manual count it.
 - **The six gauges at the top draw the last 10 minutes of plant time** (3 minutes until now), on both boards and at every speed. A plant younger than that shows as much as there is. Rewind cuts the line back, a new start clears it.
 - **The frame and tab of the fast-forward are darker**, #73828f in place of #8393a0. From one speed to the next the old dashes fade out and the new ones fade in over half a second; the clock itself changes at once. With reduced motion there is no fade, and a slow machine gets four steps.
-- **The Instructor's trend words and last line stand still.** With a coolant pump seal leak the text changed 269 times a minute at 1×, now 0.3; at 60× 93, now 3.5. A trip still shows within 10 plant-seconds.
+- **The Instructor's trend words and last line stand still.** With a coolant pump seal leak the text changed 269 times a minute at 1×, now 0.6; at 60× 93, now 2.3 over four plant-hours. A trip still shows within 10 plant-seconds. A word turns when its reading has gone back by a set amount, and "steady" no longer comes and goes after a change of speed.
 - **Sound stays in the test builds, and the public build does not mention it.** The steady turbine and pump tones are out of the test builds too. The manual's lines about sound are gone.
 
 ### Fixed — from the first Linux run of 1.12.0-rc5 (2026-12-27, GitHub run 52184001699)

@@ -4107,6 +4107,9 @@
     leave: 0.5,       // it goes in at `still` and out at this share of it
     fast_s: 30,       // a reading that has moved 1.5 x `band` in this time is said at once, with no hold
     hold_s: 8,        // seconds of the PLAYER'S time a word stays, unless the reading moves fast
+    turn_s: 2,        // the same before a reading that turns back by a band turns its word
+    hold_max_s: 900,  // plant seconds that end the hold too: 8 s are 80 plant-minutes at 600x
+    turn_max_s: 60,   // the same for a turn
     settle_s: 300,    // readings that have not moved for this long count as steady
     /* the most a reading may wander inside settle_s and still count as not moving */
     /* MEASURED 2026-10-01, full stack from hot full power: after a manual trip the pressure
@@ -4204,26 +4207,34 @@
     if (!isFinite(v0) || !isFinite(v1)) return 0;
     return (v1 - v0) / ((t - back.t) / 60);
   }
-  /* the slope of k, per plant-minute, of a line fitted through the samples from `from` on; at least three of them, however far apart the broadcasts are (3600x: 360 s); null where there are not */
-  function coachFit(c, k, from, t) {
+  /* the slope of k, per plant-minute, of a line fitted through the samples from `from` on; at least three of them, however far apart the broadcasts are (3600x: 360 s), or with `only` none before `from`; null where there are not */
+  function coachFit(c, k, from, t, only) {
     var H = c.hist, i = H.length, n = 0, a = 0, b = 0, d = 0, e = 0, x, v;
-    while (i-- && (H[i].t >= from || n < 3)) { v = H[i].v[k]; if (!isFinite(v)) continue; x = (H[i].t - t) / 60; n++; a += x; b += v; d += x * x; e += x * v; }
+    while (i-- && (H[i].t >= from || !only && n < 3)) { v = H[i].v[k]; if (!isFinite(v)) continue; x = (H[i].t - t) / 60; n++; a += x; b += v; d += x * x; e += x * v; }
     x = n * d - a * a; return n < 3 || !(x > 1e-9) ? null : (n * e - a * b) / x;
   }
-  /* ONE WORD FOR EACH READING, held in c.words: { w: -1 | 0 | 1, at: the player's second it was set, from: the plant second the fit may start at }. The list and the last line both read it.
+  /* ONE WORD FOR EACH READING, held in c.words: { w: -1 | 0 | 1, at: the player's second it was set, atT: the plant second, from: the plant second the fit may start at, x and xt: the
+   * furthest the reading has gone the way the word says, and when, turn: when it last turned back }. The list and the last line both read it.
    * The player's time is plant time over the speed asked for: the layer has no clock of its own, and a replay gives the same words. */
   function coachWords(c, now, t, speed) {
     c.wall = (c.wall || 0) + Math.max(0, t - (c.wordT == null ? t : c.wordT)) / Math.max(1, speed || 1); c.wordT = t;
-    var W = c.words || (c.words = {}), ref = c.hist[0];
-    for (var i = c.hist.length - 1; i >= 0; i--) if (c.hist[i].t <= t - COACH.fast_s) { ref = c.hist[i]; break; }
+    var W = c.words || (c.words = {}), H = c.hist;
     Object.keys(COACH.still).forEach(function (k) {
-      var q = W[k] || (W[k] = { w: 0, at: -Infinity, from: c.t0 }), still = COACH.still[k], d = ref ? now[k] - ref.v[k] : 0, to = q.w;
-      if (Math.abs(d) >= 1.5 * COACH.band[k] && t - ref.t < 2 * COACH.fast_s) { q.from = t; to = d > 0 ? 1 : -1; if (to !== q.w) { q.w = to; q.at = c.wall; } return; }   // a trip, a fast fall: at once
+      var q = W[k] || (W[k] = { w: 0, at: -Infinity, atT: -Infinity, from: c.t0, x: now[k], xt: t, turn: -Infinity }), still = COACH.still[k], v = now[k], to = q.w, ref = null, i;
+      if (!isFinite(v)) return;
+      function set(w) { q.w = w; q.at = c.wall; q.atT = t; q.x = v; q.xt = t; }
+      function held(s, max) { return c.wall - q.at >= s || t - q.atT >= max; }
+      /* A TURN: back by a full band from the furthest it went. The word turns with it, and everything before the turn is forgotten: both ways in below would still see the old course. */
+      if (q.w && (v - q.x) * q.w > 0) { q.x = v; q.xt = t; }
+      if (q.w && (q.x - v) * q.w >= COACH.band[k]) { if (held(COACH.turn_s, COACH.turn_max_s)) { q.turn = q.from = q.xt; set(-q.w); } return; }
+      for (i = H.length - 1; i >= 0 && H[i].t >= q.turn; i--) { ref = H[i]; if (ref.t <= t - COACH.fast_s) break; }
+      var d = ref ? v - ref.v[k] : 0;
+      if (Math.abs(d) >= 1.5 * COACH.band[k] && Math.abs(d) / Math.max(1, (t - ref.t) / 60) >= still) { q.from = ref.t < t - 2 * COACH.fast_s ? ref.t : t; if (d * q.w <= 0) set(d > 0 ? 1 : -1); return; }   // a trip, a fast fall: at once
       if (t - q.from < COACH.least_s) return;
-      var r = coachFit(c, k, Math.max(q.from, t - COACH.look_s), t); if (r === null) return;
+      var r = coachFit(c, k, Math.max(q.from, t - COACH.look_s), t, true); if (r === null) return;
       /* a line through one minute of readings is less sure than one through two: MEASURED, steam generator level called falling at 60 s by its own noise */
       if (Math.abs(r) >= still * Math.max(1, 2 - (t - q.from - COACH.least_s) / 60)) to = r > 0 ? 1 : -1; else if (r * q.w < still * COACH.leave) to = 0;
-      if (to !== q.w && c.wall - q.at >= COACH.hold_s) { q.w = to; q.at = c.wall; }
+      if (to !== q.w && held(COACH.hold_s, COACH.hold_max_s)) set(to);
     });
     if (Object.keys(W).some(function (k) { return W[k].w; })) c.moved = true;
   }
@@ -4240,7 +4251,7 @@
     var win = [], i;
     for (i = c.hist.length - 1; i >= 0; i--) {
       win.unshift(c.hist[i]);
-      if (win.length >= 3 && t - c.hist[i].t >= COACH.settle_s - 1e-6) break;
+      if (win.length >= 3 && win[win.length - 1].t - c.hist[i].t >= COACH.settle_s - 1e-6) break;   // the last sample, not t: broadcasts are not 5.00 s apart, and the next line came out false every other sample
     }
     if (win.length < 3 || win[win.length - 1].t - win[0].t < COACH.settle_s - 1e-6) return false;
     return Object.keys(COACH.band).every(function (k) {
@@ -4280,7 +4291,7 @@
          * the interval since, so it is stamped when it is first seen */
         c = this._coach = { seq: ++this._coachSeq, t0: newFails.length ? prev.t : t, before_t: prev.t, pre: prev,
                             trip_t: null, trip_cause: null, fails: [], actions: {}, alarms: [],
-                            seen: {}, hist: [], lastSample: -Infinity, settledAt: null };
+                            seen: {}, hist: [{ t: prev.t, v: coachSample(prev.I) }], lastSample: prev.t, settledAt: null };   // the reading before the event: at 600x the first broadcast after it is a minute on, and shows the whole fall
         Object.keys(prev.alarms).forEach(function (id) { c.seen[id] = true; });
       }
       newFails.forEach(function (id) { c.fails.push({ id: id, t: prev.t }); });   // injected between the two broadcasts
