@@ -4407,13 +4407,13 @@
   }
 
   /* ONE PRESS, ONE CHANGE (owner, 2026-12-27: "Then had to click a bunch to get it to block again"). The button turns the block over, so a second press that comes before the player can have seen the first one's word
-   * undoes it. On a computer that draws 4 to 5 pictures a second that is any press in the next half second. A press counts again 700 ms after the new word has been drawn (two animation frames): the time to read it and to take the finger off. MEASURED, a player who sees the button 450 ms late and presses every 350 ms until it reads right undid their own press on every second change; with 300 ms still, with 700 never. */
+   * undoes it. On a computer that draws 4 to 5 pictures a second that is any press in the next half second. A press counts again 700 ms after the new word has been drawn (two animation frames): the time to read it and to take the finger off. MEASURED, a player who sees the button 450 ms late and presses every 350 ms until it reads right undid their own press on every second change; with 300 ms still, with 700 never. A script's click (ui/test_panel/board_check.html) is nobody's hurry: isTrusted is false, and it counts. */
   var tbPress = {}, TB_READ_MS = 700;
   function tbPressed(id) {
     var p = tbPress[id] = { drawn: null };
     requestAnimationFrame(function () { requestAnimationFrame(function () { p.drawn = performance.now(); }); });
   }
-  function tbTooSoon(id, e) { var p = tbPress[id]; return !!p && (p.drawn == null || e.timeStamp < p.drawn + TB_READ_MS); }
+  function tbTooSoon(id, e) { var p = tbPress[id]; return !!p && e.isTrusted && (p.drawn == null || e.timeStamp < p.drawn + TB_READ_MS); }
 
   /* The per-row "press again to confirm" arm (#598 item 15). Reset whenever the popover opens,
    * so it cannot survive the operator looking away and coming back. */
