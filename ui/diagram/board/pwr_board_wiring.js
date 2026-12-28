@@ -425,7 +425,7 @@
     steam_pressure: 'steam_pressure_mpa', steam_flow: 'steam_flow_normalized', sg_steam_flow: 'steam_out_total',
     steam_demand_low: function (t) { return typeof t.steam_flow_normalized === 'number' ? t.steam_flow_normalized < 0.02 : null; },   // the turbine takes nothing the lines can show (FRAC_STEPS)
     sg_level: 'sg_level_pct', sg_level_wide: 'sg_level_wide_pct', fw_flow: 'fw_flow_normalized', condensate_flow: 'condensate_flow_normalized',
-    governor_valve: 'governor_valve_pct', turbine_rpm: 'turbine_rpm', steam_dump_valve: 'steam_dump_valve_pct', adv_valve: 'adv_valve_pct', msiv_open: 'msiv_open',
+    governor_valve: 'governor_valve_pct', turbine_rpm: 'turbine_rpm', steam_dump_valve: 'steam_dump_valve_pct', adv_valve: 'adv_valve_pct', msiv_open: 'msiv_open', sg_safety_open: 'sg_safety_open',
     hotwell_level: 'hotwell_level_pct', condenser_vacuum: 'condenser_vacuum_kpa', condenser_cooling_available: 'condenser_cooling_available',
     charging_flow: 'charging_flow_actual', letdown_flow: 'letdown_flow_actual', hpi_flow: 'hpi_flow_normalized',
     afw_flow: 'afw_flow_normalized', afw_active: 'afw_active',

@@ -992,6 +992,12 @@
       'main steam line is isolated and when the condenser is gone. It opens part way or all the way: the disc ' +
       'rises off its seat and the plume grows as it opens. Steam leaving here is heat leaving the plant, and ' +
       'water leaving the steam generator, which feed has to make up. Its keys are under Steam to air on the Secondary tab.', ST, '3.3'),
+    pvSgSafe: e('Steam generator safety valve',
+      'A spring-loaded valve on the main steam pipe, the last protection of the steam generator against too much pressure.',
+      'A strong spring holds it shut. At 1099 psi (7.58 MPa) the steam lifts it by itself and blows out to the air. It shuts again at 1063 psi (7.33 MPa). ' +
+      'The plant has four of these valves and the drawing shows one for all of them: the other three open at 1155 psi (7.96 MPa). While one is open the ' +
+      'spring in the drawing is short and blue, and steam leaves the pipe beside it. It has no control. It stands before the main steam valve, so it still works ' +
+      'while that valve is shut. The steam it lets out is water lost from the steam generator, and feed has to replace it.', ST, '3.3'),
     // --- the OPEN / CLOSE button beside each valve the player can work (owner, 2026-12-23)
     bdVlvPorv: e('Relief valve: OPEN / CLOSE',
       'Opens or closes the power-operated relief valve (PORV). The word on it is what a press does.',

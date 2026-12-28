@@ -894,6 +894,11 @@ If it reads **RUNNING** and the flow stays at 0, look at **Pump pressure**. A re
 - Safety injection is on. Its signal also calls for feedwater, so stop the injection first.
 >>>
 <<<
+- The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa).
+===
+- The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa). The diagram shows one valve with a spring for all four. While one is open the spring is short and blue, and steam leaves the pipe beside it.
+>>>
+<<<
 ### 3.3.1 Steam dump
 
 ===

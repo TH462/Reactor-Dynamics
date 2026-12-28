@@ -698,11 +698,49 @@ function streams(ck) {
   var out = [port('hot-in')[0] < 130 - 15, port('cold-out')[1] > 533 + 15, port('steam-out')[1] < 30 - 8, port('fw-in')[0] > 310 + 10].map(Number).join('');
   ck('generator: all four connections have the same neck, and stand clear of the shell', nk === 4 && out === '1111', nk + ' ' + out);
 }
-var suite0 = suite; suite = function (ck) { suite0(ck); machines(ck); streams(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
+/* ---- THE FIVE VALVES OF THE NEW BOARD'S STEAM LINE (owner, 2026-12-28, comp_steam_valves.js); the shapes above are the classic board's ---- */
+function steamValves(ck) {
+  var J = JSON.stringify, role = function (c, r) { return c.find(function (n) { return n.attrs['data-role'] === r; }); }, up = function (n) { return -parseFloat((n.attrs.transform || 'translate(0 0)').split(' ')[1]); }, S = function (f, o) { return Object.assign({ openFrac: f, flow: true, flowing: true, contents: 'steam', temp: 272, speed: 1, sys: 'steam' }, o || {}); };
+  var ends = function (n, cfg) { var c = build(n, cfg); return ['a', 'b'].map(function (i) { var q = c.port(i).attrs; return [q.cx, q.cy, q['data-dir'], q['data-out']].join(); }).join(' '); };
+  var e56 = ends('Steam Governor', { width: 56 }), e48 = ends('Steam Dump', { width: 48, orientation: 'vertical' }), eIso = ends('Steam Isolation', { width: 56 });
+  ck('steam valves: each meets its pipes at the two edges of its tile, level or upright', e56 === '-28,0,left,0 28,0,right,1' && eIso === e56 && e48 === '0,-24,up,0 0,24,down,1', [e56, e48, eIso].join(' | '));
+  // the governor: plug and piston on one stem, over the whole chest
+  var g = build('Steam Governor', { width: 56 }), G = [0, 0.25, 0.5, 0.8, 1].map(function (f) { g.update(S(f)); return [up(role(g, 'sv-plug')[0]), +role(g, 'sv-fill')[0].attrs.height]; });
+  ck('governor: shut the plug is on its seat; it rises in step with the opening, 80 % and 100 % stand 2 px apart or more, and the oil column is as high as the plug has risen',
+    G[0][0] === 0 && Math.abs(G[1][0] - 3.5) < 0.02 && Math.abs(G[2][0] - 7) < 0.02 && G[4][0] - G[3][0] >= 2 && G[4][0] === 14 && G.every(function (q) { return Math.abs(q[0] - q[1]) < 0.02; }), J(G));
+  // the dump: rows of holes from below
+  var d = build('Steam Dump', { width: 48 }), holes = d.find(function (n) { return n.tag === 'circle' && n.parentNode && n.parentNode.tag === 'clipPath'; }), plug = role(d, 'sv-plug')[0], rows = function (f) { d.update(S(f)); var foot = +plug.attrs.y + +plug.attrs.height - up(plug); return holes.filter(function (q) { return +q.attrs.cy > foot; }).length; };
+  var H = [0, 0.3, 0.6, 1].map(rows), rim = [0, 0.3].map(function (f) { d.update(S(f)); return role(d, 'sv-rim')[0].attrs.fill === '#4fe3ff' ? 1 : 0; }).join('');
+  ck('steam dump: shut all nine holes are covered; a third open clears the lowest row, two thirds two rows, fully open all; the drum\'s rim is blue while it is open', holes.length === 9 && H.join() === '0,3,6,9' && rim === '01', J([H, rim]));
+  // the isolation valve: hinge
+  var m = build('Steam Isolation', { width: 56, clickable: true, id: 'x' }), disc = role(m, 'sv-disc')[0], turn = function (f) { m.update(S(f)); return [+disc.style.transform.replace(/[^-\d.]/g, ''), +role(m, 'sv-fill')[0].attrs.height]; }, M = [turn(1), turn(0)];
+  var foot = (function () { var a = M[1][0] * Math.PI / 180, R = disc.children[1].attrs, o = disc.style.transformOrigin.match(/-?[\d.]+/g).map(Number), x = R.x - o[0], y = +R.y + +R.height - o[1]; return [o[0] + x * Math.cos(a) - y * Math.sin(a), o[1] + x * Math.sin(a) + y * Math.cos(a)]; })();
+  ck('isolation valve: open the disc lies level under the roof, clear of the pipe; shut it hangs from its hinge down to the far wall of the bore; the air in its cylinder holds it open',
+    M[0][0] === 0 && +disc.children[1].attrs.y + +disc.children[1].attrs.height < -4.5 && M[1][0] < -40 && foot[1] >= 4 && foot[1] < 9 && M[0][1] > 6 && M[1][1] === 0, J([M, foot]));
+  ck('isolation valve: it keeps the click target the other valves have', m.find(function (n) { return n.tag === 'circle' && (n.attrs.className || n.attrs['class']) === 'vlv-hit'; }).length === 1 && g.find(function (n) { return n.attrs.className === 'vlv-hit'; }).length === 0, '');
+  // no steam through a shut valve, or through one with none behind it; the body holds the line's steam all the time
+  var pass = ['Steam Governor', 'Steam Dump', 'Steam Isolation'].map(function (n) { var c = build(n, { width: 56 }); return [[1, true], [1, false], [0, true]].map(function (q) { c.update(S(q[0], { flow: q[1] })); var r = c.find(function (e) { return e.attrs['data-run']; }); return (r.length && r.every(shown) ? 1 : r.some(shown) ? 'x' : 0) + c.port('b').attrs['data-active'] + (role(c, 'sv-steam')[0].attrs.fill === 'steam@272' ? 's' : '-'); }).join(' '); }).join('|');
+  ck('steam valves: marks and live ports only while steam goes through; steam stands in the body either way', pass === '11s 00s 00s|11s 00s 00s|11s 00s 00s', pass);
+  // the two on the pipe
+  var out = function (n, cfg) { var c = build(n, cfg), P = role(c, 'adv-plume')[0]; return [0, 0.5, 1].map(function (f) { c.update(S(f)); var q = role(c, 'adv-disc')[0].attrs, sp = role(c, 'adv-spring')[0], y = sp ? sp.attrs.d.match(/,-?[\d.]+/g).map(function (v) { return +v.slice(1); }) : [0, 0], cl = role(c, 'adv-cloud').map(function (e) { return +e.attrs.ry; });
+    return { up: up(role(c, 'adv-plug')[0]), seat: +(role(c, 'adv-inlet')[0].attrs.y - q.y - q.height).toFixed(1), plume: shown(P) ? Math.max.apply(null, cl) : 0, out: role(c, 'adv-outlet')[0].attrs.fill === 'steam@272', inn: role(c, 'adv-inlet')[0].attrs.fill === 'steam@272', spring: +(y[y.length - 1] - y[0]).toFixed(1), blue: sp ? sp.attrs.stroke === '#4fe3ff' : role(c, 'sv-rim')[0].attrs.fill === '#4fe3ff' }; }).concat((function () { c.update(S(1, { flowing: false })); return [{ plume: shown(P) ? 1 : 0, out: role(c, 'adv-outlet')[0].attrs.fill === 'steam@272' }]; })()); };
+  [['atmospheric dump', out('Steam To Air', { width: 40, height: 36 })], ['steam safety valve', out('Steam Safety', { width: 24, height: 36 })]].forEach(function (q) { var O = q[1];
+    ck(q[0] + ': shut the disc is on its seat, the outlet dark, no plume; it lifts 6 px or more, the outlet fills and the plume grows; open with no steam behind it, none of that', O[0].up === 0 && Math.abs(O[0].seat) <= 0.6 && !O[0].out && O[0].inn && !O[0].plume && !O[0].blue && O[1].up > 2.9 && O[2].up >= 6 && O[2].out && O[2].blue && O[1].plume > 0 && O[2].plume > 1.3 * O[1].plume && !O[3].plume && !O[3].out, J(O));
+    if (/safety/.test(q[0])) ck('steam safety valve: the spring shortens by what the disc rises', O[0].spring > 14 && Math.abs(O[0].spring - O[2].spring - O[2].up) < 0.1, J(O)); });
+  // a valve at rest is not drawn again: twenty noisy readings, not one write
+  var idle = [['Steam Governor', 0.952], ['Steam Dump', 0.4], ['Steam To Air', 0.5], ['Steam Safety', 0], ['Steam Isolation', 1]].map(function (q) { var c = build(q[0], { width: 56 }), n = 0; c.update(S(q[1])); c.all.forEach(function (e) { var was = e.setAttribute; e.setAttribute = function (k, v) { n++; was(k, v); }; }); for (var i = 0; i < 20; i++) c.update(S(Math.max(0, Math.min(1, q[1] + (i % 2 ? 0.004 : -0.004) * (q[1] % 1 ? 1 : 0))), { temp: 272 + (i % 3) * 0.1 })); return n; });
+  ck('steam valves: at rest, with a reading that wanders by 0.4 %, nothing is written to the page', idle.join() === '0,0,0,0,0', idle.join());
+  // which board
+  var was = RD.BoardChoice, seen = [true, false].map(function (cl) { var C = {}, hit = []; ['Valve', 'Valve Horizontal', 'Atmospheric Dump'].forEach(function (k) { C[k] = { build: function () { hit.push(k); } }; }); RD.SteamValves.stand(C); RD.BoardChoice = { classic: cl };
+    var env = { h: h, uid: function (p) { return p; }, StdPipe: Object.assign({}, window.StdPipe, { createKit: function () { return { SIZES: {}, phaseTempColor: function () { return { bore: 'b', flow: 'f' }; }, flowLine: function () { return h('polyline'); }, pipe: function () { return h('g', null, h('g'), h('g')); } }; }, follow: function () {}, dress: function () {} }) };
+    var made = [['Valve', 'imrr45syy4v'], ['Valve', 'imrprmm4u5q'], ['Valve Horizontal', 'imrpp99kx2y'], ['Atmospheric Dump', 'imsgu6qi776'], ['Valve Horizontal', 'other']].map(function (q) { var c = C[q[0]].build({ id: q[1], width: 56 }, env); return c && c.el ? c.el.attrs['data-valve'] : 'old'; }).join(); return made; }); RD.BoardChoice = was;
+  ck('steam valves: the new board draws its four by these and every other valve as before; the classic board draws all of them as before', seen[0] === 'old,old,old,old,old' && seen[1] === 'governor,dump,isolation,air,old', seen.join(' | '));
+}
+var suite0 = suite; suite = function (ck) { suite0(ck); steamValves(ck); machines(ck); streams(ck); suite.table = suite0.table || suite.table; look(ck); if (!suite.quick) steamIn(ck); };
 var STEAMY = { std_pipe: 1, board_h: 1, pump: 1, steam_generator: 1, reactor_vessel: 1, pressurizer: 1 };   // the files those checks read
 
 require(path.join(DIR, '..', '..', '..', '..', 'engines', 'pwr', 'pwr_config.js'));
-var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'tee', 'cross', 'porv', 'atmospheric_dump', 'condenser', 'steam_generator', 'reactor_vessel', 'pressurizer', 'plant_machines'].forEach(function (f) {
+var FILES = {}; ['turbine_generator', 'cooling_tower', 'pump', 'valve', 'valve_horizontal', 'valve_vertical', 'tee', 'cross', 'porv', 'atmospheric_dump', 'condenser', 'steam_generator', 'reactor_vessel', 'pressurizer', 'plant_machines', 'steam_valves'].forEach(function (f) {
   FILES[f] = fs.readFileSync(path.join(DIR, 'comp_' + f + '.js'), 'utf8').replace(/\r\n/g, '\n'); (0, eval)(FILES[f]); });
 
 /* where the pumps stand: the full board's document as its driver patches it, and the two smaller boards' own */
@@ -832,6 +870,26 @@ var MUTS = [
   ['the spare flange is back on the dome', 'pressurizer', "      // the relief line bolts to", "      h('circle', { cx: cx, cy: 95, 'data-port': 'relief-out' }),\n      // the relief line bolts to"],
   ['the old horn is back under the pipe', 'pwr_board_wiring', "    imsgujvh6iw: 1,", ""],
   ['the steam tee still points down', 'pwr_board_wiring', "imsgu622dld: { props: { teeOrient: 'up' } },", ""],
+  // the steam line's valves on the new board
+  ['a steam valve stops short of its pipe', 'steam_valves', "up ? 0 : E, up ? E : 0, up ? 'down' : 'right'", "up ? 0 : E - 3, up ? E - 3 : 0, up ? 'down' : 'right'"],
+  ['the governor plug does not follow the opening', 'steam_valves', "(-14 * f)", "(f > 0.02 ? -14 : 0)"],
+  ['the governor plug uses half its chest', 'steam_valves', "(-14 * f)", "(-7 * f)"],
+  ['the oil column stands still', 'steam_valves', "var u = stroke * f;", "var u = stroke;"],
+  ['the dump cage opens at once', 'steam_valves', "(-17.2 * f)", "(f > 0.02 ? -17.2 : 0)"],
+  ['the drum is always blue', 'steam_valves', "o ? CYAN : OFF", "CYAN"],
+  ['the isolation disc does not swing', 'steam_valves', "(-55 * (1 - f))", "(0 * (1 - f))"],
+  ['the isolation disc stops short of its seat', 'steam_valves', "(-55 * (1 - f))", "(-42 * (1 - f))"],
+  ['the isolation valve cannot be clicked', 'steam_valves', "className: can ? 'vlv-hit' : undefined", "className: undefined"],
+  ['steam runs through a shut steam valve', 'steam_valves', "wet = open && !fl.empty && st.flow", "wet = !fl.empty && st.flow"],
+  ['steam runs with none behind the valve', 'steam_valves', "wet = open && !fl.empty && st.flow", "wet = open && !fl.empty"],
+  ['the outlet to the air is always full', 'steam_valves', "out.setAttribute('fill', open ? fl.bore : EMPTY)", "out.setAttribute('fill', fl.bore)"],
+  ['the disc to the air does not lift', 'steam_valves', "(safe ? SPRING : LIFT) * f", "0 * f"],
+  ['the plume to the air has one size', 'steam_valves', "half = 2.6 + 5.4 * f", "half = 8"],
+  ['the safety spring keeps its length', 'steam_valves', "(16 - up) * i / 5", "16 * i / 5"],
+  ['the safety spring never shows blue', 'steam_valves', "f > 0.02 ? CYAN : ROD", "ROD"],
+  ['a valve at rest is drawn again', 'steam_valves', "Math.abs(f - was) >= 0.01", "Math.abs(f - was) >= 0.0001"],
+  ['the classic board gets the new valves', 'steam_valves', "!RD.BoardChoice.classic ?", "true ?"],
+  ['the new board keeps an old valve', 'steam_valves', "imrpp99kx2y: 'Steam Isolation', ", ""],
   // the pipe look
   ['a bore flips from water to steam at 55 %', 'std_pipe', "return ss(0.66, 0.9, v); }", "return v > 0.55 ? 1 : 0; }"],
   ['slugs appear at once at 35 %', 'std_pipe', "var g = ss(0.3, 0.55, v)", "var g = v > 0.35 ? 1 : 0"],
