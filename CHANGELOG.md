@@ -37,6 +37,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The diagram, the true values and the chart agree with the meter.** With only the cooldown system running, the coolant pipes at the steam generator and pump stand still; the reactor and the pipes at it keep moving. The true value of coolant flow reads PUMP OFF and says the cooldown system moves water through the reactor only, not 4 % NATURAL CIRC.
 ### New board only (`?board=new`, hidden, 1.13): gauges that stand still (2026-12-26)
 
+- **The condenser hangs from the turbine.** A wide neck with a bellows leads the exhaust steam from the underside of the low-pressure turbine down over the condenser's tubes; the steam pipe between the two is gone. The cooling water boxes have half-round ends, and there is an open lane for the steam between the two groups of tubes. Drops fall from the tubes while steam meets cooling water, more of them at high power. The old board and the phone keep their pipe.
 - **On the desktop every walkthrough step, Instructor line and accident start names the tab its control is really on**, by the name printed on the panel (HEATER, SG FEED, ECCS). A control that is always in view is given no tab.
 - In a 1366x768 window the boric acid tank is whole and the gauge figures stand clear of their arcs.
 - The gauges show the range a step asks you to keep again, after the change of the steps in 1.12.0-rc5; Load says how fast it is moving (−5/min) while it is on its way.

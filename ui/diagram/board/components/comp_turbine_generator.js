@@ -90,7 +90,7 @@
     var HP = 'M344,128 L428,112 L428,188 L344,172 Z';
     var LP = 'M460,222 L460,120 Q460,87 494,87 L546,87 Q580,87 580,120 L580,222 Z';
     var XO = 'M410,112 V66 Q410,54 422,54 H506 Q518,54 518,66 V84';
-    var NOZ = 'M318,106.5 H342 L350,112 V128 L342,123.5 H318 Z', NECK = 'M508,86 L508,122 L532,122 L532,86 Z';
+    var NOZ = 'M315.5,106.5 H342 L350,112 V128 L342,123.5 H315.5 Z', NECK = 'M508,86 L508,122 L532,122 L532,86 Z';
     function pipe(stroke, w) { return h('path', { d: XO, fill: 'none', stroke: stroke, strokeWidth: w }); }
     // steam is drawn over the empty machine, in two layers because the cylinders cover the crossover's ends
     var steamXo = h('g', { style: { display: 'none' } }, pipe(STEAM_LP, 13));
@@ -111,7 +111,7 @@
         h('clipPath', { id: gid + 'BladeClip' }, ROWS.map(function (r) { return h('rect', { x: r[0] - HALF_W, y: cy - r[1], width: 2 * HALF_W, height: 2 * r[1] }); })),
         h('clipPath', { id: gid + 'GenClip' }, h('rect', { x: 628, y: 135, width: 128, height: 30, rx: 3 }))),
       // foundation
-      R(338, 226, 440, 8, '#24323c', 1.4), R(352, 204, 16, 24, LEG, 1.2), R(424, 196, 16, 32, LEG, 1.2), R(630, 206, 20, 22, LEG, 1.2), R(736, 206, 20, 22, LEG, 1.2),
+      R(cfg.neck ? 346 : 338, 226, cfg.neck ? 432 : 440, 8, '#24323c', 1.4), R(352, 204, 16, 24, LEG, 1.2), R(424, 196, 16, 32, LEG, 1.2), R(630, 206, 20, 22, LEG, 1.2), R(736, 206, 20, 22, LEG, 1.2),
       // crossover pipe
       pipe(EDGE, 25), pipe('#566975', 21.5), pipe(INNER, 13), steamXo,
       // high-pressure cylinder, with the steam inlet
@@ -121,14 +121,14 @@
       P('M450,226 L450,118 Q450,76 494,76 L546,76 Q590,76 590,118 L590,226 Z', ref('Lp'), 1.8, CUTHI),
       P(LP, INNER, 1.6), steamIn,
       P('M518,120 L468,100 L468,200 L520,180 L572,200 L572,100 Z', '#1a262f', 1.6, CUTHI),
-      R(318, 103, 22, 24, '#4a5e6c', 0), P('M318,103 H340', 'none', 1.8, CUTHI), P(NOZ, INNER, 1.2),   // the inlet: the steam pipe's own wall and bore, straight on from its flange
+      R(315.5, 103, 24.5, 24, '#4a5e6c', 0), P('M315.5,103 H340', 'none', 1.8, CUTHI), P(NOZ, INNER, 1.2),   // the inlet: the steam pipe's own wall and bore, straight on from its flange
       P(NECK, INNER, 1.2), steamNoz,
       R(338, 99, 9, 32, STEEL, 1.2, 1),
       // shaft, blade rows
       R(328, 143, 296, 14, ref('Shaft'), 1.4), R(440, 138, 9, 24, STEEL, 1.2, 1), R(594, 136, 12, 28, STEEL, 1.2, 1),
       bladeStrips, h('g', { clipPath: ref('BladeClip') }, bladeScroll), bladeEdges,
-      // exhaust, down to the condenser
-      R(541, 214, 38, 12, '#6c8292', 1.4, 1.5), portSteamIn, portExhaust,
+      // exhaust, down to the condenser: a pipe's flange, or nothing where the condenser's neck takes the whole of the casing's underside (comp_condenser.js)
+      cfg.neck ? null : R(541, 214, 38, 12, '#6c8292', 1.4, 1.5), portSteamIn, portExhaust,
       // generator: stator copper above and below the rotor
       R(614, 92, 156, 116, ref('Gen'), 1.8, 12, CUTHI), R(636, 104, 112, 92, INNER, 1.6, 2), statorG,
       R(628, 135, 128, 30, '#33444f', 0, 3), h('g', { clipPath: ref('GenClip') }, genScroll), R(628, 135, 128, 30, ref('Rotor'), 1.6, 3),

@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-f (lane/cond13: the condenser's neck)
+
+- `neck: 24` in `RD.BoardLayout.SETS.wide` is the one switch: it moves the turbine 24 px left (its low-pressure casing over the tubes) and gives the condenser and the turbine `cfg.neck`. The exhaust pipe `pmrr14xbt2h` is still built and still carries the state; the board hides it because the condenser says `hidesPipe('steam-in')`. The cooling water nozzles did not move.
+- A machine moved by 24 px pushed seven readings: Speed, Output, Governor, Vacuum, Turbine steam, and at the larger type Steam and the steam line valve. The air leak had to leave the neck too (shell x 441 -> 297), with its reserved room in `jets()`.
+- `verify_card_drawing_ui` was red before this work on this branch (10 checks: Coolant flow's box on the containment wall, the injection pressure on "Boric acid" at the larger type). Those are not touched here; CONDENSER (4 checks, 5 injections) is new.
+
 ## Session log — 2026-12-27-develop-d (lane/dumpsize: the flow meter beside the cooldown system, for 1.13)
 
 - **Cooldown running, pump off: the meter reads 0.0 to 0.3 % (cold shutdown), it read 3.37 %.** The engine holds the ring at 63.1 kg/s (1,000 gpm) there and the meter read the hold. The taps stand between steam generator and pump (WTSM 3.2, ML11223A213), which that water passes by. "No flow there" is an inference from ML17262A378 1.3.2.3, not a quote.

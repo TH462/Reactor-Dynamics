@@ -1234,6 +1234,7 @@
       if (!inst || !inst.joinPipe) return;
       if (inst.joinPipe(key.split('/')[1], pipeEnd(rec.flowEl, pts, end)) === false) return;   // a port it draws itself
       rec.joins.push({ inst: inst, id: id, leg: key.split('/')[1] });
+      if (inst.hidesPipe && inst.hidesPipe(key.split('/')[1])) rec.boreEl.parentNode.style.visibility = 'hidden';   // a leg like any other, but the machine is drawn where it would stand
     });
   }
 

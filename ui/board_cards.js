@@ -561,6 +561,7 @@
     var o = null, F = LAY.o.fans; Object.keys(HIT).forEach(function (n) { HIT[n].forEach(function (i) { if (!LAY.parts[i]) return;
       var a = LAY.parts[i]; if (o || !a || (pg && a[0] !== pg)) return;
       if (x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) o = { k: a[0], m: pp() && i === 'imrpp2g2m8k' ? 'Auxiliary feed valve' : n, i: i }; }); });   // on the panel its key is with the valves
+    var nk = LAY.neck; if (!o && nk && (!pg || pg === 'turbine') && x > nk[0] && x < nk[2] && y > nk[1] && y < nk[3]) o = { k: 'turbine', m: 'Condenser', i: 'condenser' };   // the condenser's neck, over its box
     if (!o && F && x > F[0][0] - 12 && x < F[1][0] + 12 && y > F[0][1] - 12 && y < F[2][1] + 12) o = { k: 'containment', m: 'Cooling' };
     return o;
   }
