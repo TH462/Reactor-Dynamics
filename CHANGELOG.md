@@ -35,6 +35,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.
 - **Coolant flow reads about 0 when the pump is off and the cooldown system cools the plant; it read 3.4 %.** The cooldown system's water goes from the hot leg to the cold leg and does not pass the meter. A loop that circulates by itself still reads, 2.5 % at 48 hours after shutdown and 2.1 % with the cooldown system running beside it. A save from before loads.
 - **The diagram, the true values and the chart agree with the meter.** With only the cooldown system running, the coolant pipes at the steam generator and pump stand still; the reactor and the pipes at it keep moving. The true value of coolant flow reads PUMP OFF and says the cooldown system moves water through the reactor only, not 4 % NATURAL CIRC.
+### New board only (`?board=new`, hidden, 1.13): the strip chart in two columns (2026-12-28)
+
+- **When the readings of the strip chart get too low to read, they go into two columns,** left column first, then the right. Both have the same time axis, event lines and hover line, and Rewind can be picked in either.
+- **The chart settings (the gear) have a new setting, Columns: Auto, 1 or 2.** Auto is the default, also for settings saved before. In a window too narrow for two columns the chart stays at one column and scrolls, and the settings say so.
+
 ### New board only (`?board=new`, hidden, 1.13): alarm list, Readings button, glow, Rewind (2026-12-27)
 
 - **The alarm list is always there.** It has no Close button, and a board that was saved with the list closed shows it again. At its smallest it shows Ack All and three alarms.

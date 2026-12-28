@@ -991,6 +991,12 @@ The plant's clock is at the top of the side panel. The ▶ button beside it star
 The ▶ button beside the plant's clock starts and stops the plant. When you start it again it always runs at 1×.
 >>>
 <<<
+- **How much time it shows.** At 1× you can pick 1, 5, 10 or 30 minutes. At higher speeds the choices are longer, up to 12 hours.
+===
+- **How much time it shows.** At 1× you can pick 1, 5, 10 or 30 minutes. At higher speeds the choices are longer, up to 12 hours.
+- **Columns.** In the **⚙** menu, **Auto** puts the readings in two columns when they get too low to read in one. Read the left column first, from top to bottom, then the right one. **1** and **2** fix the number. Where the chart is too narrow for two, it stays at one and scrolls.
+>>>
+<<<
 Press **Rewind** on the chart, then click the moment you want. The plant goes back to the nearest mark. In free play there is a mark for every 20 seconds you have played, and the last 32 are kept, about 10 minutes. **Esc** cancels.
 ===
 **Rewind** is in two places: beside the clock, and beside the **⚙** button of the chart under the diagram. Press either one, then click the moment you want on that chart. The plant goes back to the nearest mark. In free play there is a mark for every 20 seconds you have played, and the last 32 are kept, about 10 minutes. **Esc** cancels.

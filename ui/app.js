@@ -3384,7 +3384,7 @@
   // Always one column, two at most *(OWNER, 2026-12-11: "have it start as one alarm column wide and can still
   // expand to 2 wide. after 2 it goes to a scroll")*, and the title counts every alarm standing.
   var ALARM_COL_W = 232, ALARM_COL_GAP = 4, ALARM_TILE_GAP = 2, ALARM_SHARE = 0.608, ALARM_COLS_MAX = 2, ALARM_SHRINK_HOLD_MS = 8000;
-  var alarmCols = 1, alarmNeed = 1, alarmShrink = null;   // alarmShrink: { since, max } while narrower than shown
+  var alarmCols = 1, alarmNeed = 1, alarmCap = 0, alarmShrink = null;   // alarmShrink: { since, max } while narrower than shown
   function alarmColsChanged(panel, n, stacked) {
     var w = (n * ALARM_COL_W + (n - 1) * ALARM_COL_GAP + 10) + 'px';   // + the stack's padding and the border
     if (panel.style.getPropertyValue('--alarm-w') === w && alarmCols === n) return;
@@ -3415,6 +3415,7 @@
     });
     var cap = Math.max(1, Math.min(ALARM_COLS_MAX, Math.floor(((stacked ? stack.clientWidth : (avail - 8) * ALARM_SHARE) - 10 + ALARM_COL_GAP) /
       (ALARM_COL_W + ALARM_COL_GAP))));
+    alarmCap = cap;
     /* A LESSON HOLDS THE PANEL AT ITS FULL WIDTH from its first step to its end: an alarm that opened the second column in the middle
      * of a wait moved the chart and the panel under the player (GitHub's run of rc30: wider fonts wrap more names, so it came sooner). */
     var least = lessonOn() && !stacked ? cap : 1;
@@ -9923,9 +9924,9 @@
     if (!ui.rewindPick) return;
     var cps = (service && service.checkpoints) || [];
     if (!cps.length || chartBuf.length < 2) { toggleRewindPick(false); return; }
-    var atLeft = e.target.closest && e.target.closest('.lc-plot'), rect = (atLeft || document.querySelector('.chart-plot')).getBoundingClientRect();
+    var atLeft = e.target.closest && e.target.closest('.lc-plot'), on = atLeft || e.target.closest && e.target.closest('.chart-plot') || document.querySelector('.chart-plot'), rect = on.getBoundingClientRect();
     // traces occupy only the left CHART_PLOT_FRAC of the plot (right gutter = value chips)
-    var frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / (rect.width * (atLeft ? 1 : CHART_PLOT_FRAC))));
+    var frac = Math.max(0, Math.min(1, (e.clientX - rect.left) / (on.clientWidth * (atLeft ? 1 : CHART_PLOT_FRAC))));
     // The SAME extent drawChart plotted the marks against. This used to read the
     // whole chartBuf (up to CHART_RECORD_SEC) while the plot drew ui.window, so at
     // the default 5-minute window with 30 minutes of history a click resolved to a
@@ -10462,8 +10463,8 @@
   var LANE_GAP = 1.5;                   // viewBox units between lanes — the hairline
   var LANE_FLOOR_PX = 36;               // the spec's HARD floor; below it a trace is not a trace
   function laneBand(i, n, H) {
-    var h = H / Math.max(1, n), px = chartAt ? ch$('chartCanvas').clientHeight : 0, head = px ? LANE_HEAD_PX * 120 / px : 0;   // the charts at the left: the name on a line over the trace
-    return { y0: i * h, top: i * h + LANE_GAP + head, bot: (i + 1) * h - LANE_GAP, h: h };
+    var h = H / Math.max(1, n), px = chartAt ? ch$('chartCanvas').clientHeight : 0, head = px ? LANE_HEAD_PX * 120 / px : 0, gap = LANE_GAP * (chartAt ? 1 : colNow.squash || 1);   // the charts at the left: the name on a line over the trace. squash: a stack that scrolls keeps the gap of the part that is seen
+    return { y0: i * h, top: i * h + gap + head, bot: (i + 1) * h - gap, h: h };
   }
   /* HOW MANY TRACE LANES FIT, and what happens to the rest (#440, §14-7a).
    *
@@ -10539,8 +10540,9 @@
   /* THE PLAYER'S OWN AXIS (owner, 2026-12-27: "Add a player enter able time length for the x axis. Add an all time option as well that shows all the recorded time." and "a setting to turn on/off the auto x axis for time warp").
    * `len`: null = the ladder or Automatic; a number = seconds, typed; 'all' = the whole record. It stands over a walkthrough's window. `warp`: the ladder follows the speed. Remembered. */
   var axisKept = null, AXIS_MIN = 30, AXIS_MAX = 172800;
-  function axis() { if (!axisKept) { try { axisKept = JSON.parse(localStorage.getItem('rd_chart_axis')); } catch (e) { /* private mode */ } if (!axisKept || typeof axisKept !== 'object') axisKept = {}; var n = axisKept.len; axisKept = { len: n === 'all' || n >= AXIS_MIN && n <= AXIS_MAX ? n : null, warp: axisKept.warp !== false }; } return axisKept; }
-  function axisSet(o) { var a = axis(); Object.keys(o).forEach(function (k) { a[k] = o[k]; }); try { localStorage.setItem('rd_chart_axis', JSON.stringify(a)); } catch (e) { /* axisKept has it */ } chartRange = {}; axisShow(); drawChart(); }
+  function axis() { if (!axisKept) { try { axisKept = JSON.parse(localStorage.getItem('rd_chart_axis')); } catch (e) { /* private mode */ } if (!axisKept || typeof axisKept !== 'object') axisKept = {}; var n = axisKept.len; axisKept = { len: n === 'all' || n >= AXIS_MIN && n <= AXIS_MAX ? n : null, warp: axisKept.warp !== false, cols: axisKept.cols === 1 || axisKept.cols === 2 ? axisKept.cols : 'auto', two: axisKept.two > 0 ? axisKept.two : 0 }; } return axisKept; }
+  function axisSave(o) { var a = axis(); Object.keys(o).forEach(function (k) { a[k] = o[k]; }); try { localStorage.setItem('rd_chart_axis', JSON.stringify(a)); } catch (e) { /* axisKept has it */ } }
+  function axisSet(o) { axisSave(o); chartRange = {}; axisShow(); drawChart(); }
   // "20", "20 min", "2 h", "90 s" -> seconds; a bare number is minutes. NaN: not a length.
   function axisParse(s) { var m = /^\s*(\d+(?:[.,]\d+)?|[.,]\d+)\s*(s|sec|m|min|h|hr|hours?)?\s*$/i.exec(s); return m ? Math.min(AXIS_MAX, Math.max(AXIS_MIN, parseFloat(m[1].replace(',', '.')) * (/^s/i.test(m[2]) ? 1 : /^h/i.test(m[2]) ? 3600 : 60))) : NaN; }
   function axisShow() {
@@ -10548,7 +10550,7 @@
     document.querySelectorAll('#chartOverlay [data-axis]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-axis') === (a.len === 'all' ? 'all' : a.len == null && ui.windowAuto ? 'auto' : '')); });
     if (a.len != null || ui.windowAuto) document.querySelectorAll('#chartOptsWin [data-win]').forEach(function (b) { b.classList.remove('on'); });
     if (document.activeElement !== n) n.value = typeof a.len === 'number' ? String(+(a.len / 60).toFixed(2)) : '';
-    n.classList.toggle('on', typeof a.len === 'number'); $('coAxisWarp').checked = a.warp;
+    n.classList.toggle('on', typeof a.len === 'number'); $('coAxisWarp').checked = a.warp; colsShow();
   }
   function chartWindowEff(t1) {
     var own = axis().len; if (typeof own === 'number') return own;
@@ -10605,7 +10607,7 @@
   var LEFT_NAME = { pressure: 'Primary pressure', pzr_level: 'Pressurizer level', sg_level: 'Steam generator level', subcool: 'Subcooling margin', steam_p: 'Steam pressure', rcs_flow: 'Coolant flow', tavg: 'Coolant temperature', power: 'Reactor power' };
   /* pressures in MPa with two decimals, as on the gauges: in whole MPa both ends of a scale read the same */
   function laneFmt(ser, v) { return chartAt && ui.units === 'SI' && (ser.id === 'pressure' || ser.id === 'steam_p') ? conv(v, 'pressure').toFixed(2) + ' ' + unit('pressure') : ser.fmt(v); }
-  function ch$(id) { return chartAt ? chartAt.el[id] || null : $(id); }
+  function ch$(id) { return chartAt ? chartAt.el[id] || null : colAt ? colAt.el[id] || $(id) : $(id); }
   function leftSeries() {
     var own = RD.LeftCharts.choice(), h = RD.LeftCharts.el().plot.clientHeight, o = {};
     if (own) return own;
@@ -10620,7 +10622,7 @@
     var c = leftSeries(), was = [ui.series, ui.seriesSide, chartRange, chartBucketStore, laneDom, chartCursor, cklChart, chartLastMeans, chartLastExt, CHART_PLOT_FRAC, LANE_FLOOR_PX], key = Object.keys(c.series).join() + JSON.stringify(c.side) + ui.window + ui.units;
     if (leftCh.key !== key) { leftCh.key = key; leftCh.range = {}; }
     chartAt = { el: RD.LeftCharts.el(), rows: LEFT_LIST.concat(Object.keys(c.series)) };
-    ui.series = c.series; ui.seriesSide = c.side; chartRange = leftCh.range; chartBucketStore = leftCh.store; laneDom = leftCh.dom; chartCursor = { frac: was[5].frac, left: was[5].left, evs: leftCh.evs, moved: leftCh.at !== was[5].frac }; leftCh.at = was[5].frac; cklChart = {}; CHART_PLOT_FRAC = 1; LANE_FLOOR_PX = 48;
+    ui.series = c.series; ui.seriesSide = c.side; chartRange = leftCh.range; chartBucketStore = leftCh.store; laneDom = leftCh.dom; chartCursor = { frac: was[5].frac, left: was[5].left, col: 0, evs: leftCh.evs, moved: leftCh.at !== was[5].frac }; leftCh.at = was[5].frac; cklChart = {}; CHART_PLOT_FRAC = 1; LANE_FLOOR_PX = 48;
     try { drawOneChart(); }
     finally {
       leftCh.range = chartRange; leftCh.store = chartBucketStore; leftCh.dom = laneDom; leftCh.evs = chartCursor.evs; chartAt = null;
@@ -10638,34 +10640,118 @@
     }).join('');
     (chartAt.lims = chartAt.lims || {})[ser.id] = nums; return out;
   }
+  /* ONE OR TWO COLUMNS (owner, 2026-12-27: "If the strip charts are shrunk vertically too much split the area into two columns and split the charts between them."). The strip chart under the diagram, new desktop board only:
+   * the charts at the left stand as high as the diagram and have their own number per height. The setting is in the chart settings: Auto, 1, 2.
+   * Auto: two when a lane in one column is under COL_LOW px, one again at COL_HIGH. MEASURED: a name of two lines and its value are 38 px, the high and the low mark 24 px, and a lane gives 5 px to its gaps, so at 44 px all of it stands
+   * and the trace has 15 px free between the marks. The four charts of a new run have 48.25 px at the height the bar starts at, so there it is one column again. Another number of charts is decided afresh, without the band. `two` is kept, so a reload draws what was there.
+   * NOTHING THAT HAPPENS IN THE PLANT CHANGES IT: it reads the height, the number of charts, and the width the chart has with the alarm list at its widest, not the width of the moment (colsRoom).
+   * A column under COL_MIN px is not readable (92 px are the names): then it is one column, 44 px a lane, that scrolls. */
+  var COL_LOW = 44, COL_HIGH = 48, COL_MIN = 250, COL_KEEP = 236, COL_GAP = 16, colAt = null, col2 = null, colNow = { n: 0, two: false, wide: true, scroll: false, tight: 0 };
+  function colsBoard() { return ends_() && window.innerWidth > 760 && !(RD.BoardPhone && RD.BoardPhone.active()) && !(RD.PhoneView && RD.PhoneView.active()); }
+  function colsRoom(strip) {      // px for one of two columns while the alarm list is as wide as it ever gets in this window
+    var al = strip.parentNode.querySelector('.alarm-panel'), w = strip.clientWidth - 18;
+    if (al && al.offsetWidth && alarmCap && al.offsetTop === strip.offsetTop && al.offsetLeft > strip.offsetLeft) w -= Math.max(0, alarmCap * ALARM_COL_W + (alarmCap - 1) * ALARM_COL_GAP + 10 - al.offsetWidth);
+    return (w - COL_GAP) / 2;
+  }
+  function colsDecide(n, h, room) {
+    var a = axis(), was = colNow.n ? colNow.two && colNow.n === n : a.two === n, wide = room >= (colNow.wide ? COL_KEEP : COL_MIN), want = n > 1 && (a.cols === 2 || a.cols === 'auto' && h / n < (was ? COL_HIGH : COL_LOW));
+    return { n: n, two: want && wide, wide: wide, scroll: want && !wide && h / n < COL_LOW, tight: room };
+  }
+  function colBuild() {
+    if (col2) return col2;
+    var strip = document.querySelector('.strip-chart'), p = document.createElement('div'); p.className = 'chart-plot cs-c2'; p.innerHTML = '<svg class="chart-canvas" viewBox="0 0 400 120" preserveAspectRatio="none"></svg><div class="chart-floats"></div><div class="ctl-tip mono" hidden></div>';
+    var ax = document.createElement('div'), rb = document.createElement('div'); ax.className = 'chart-xaxis mono cs-c2'; rb.className = 'soe-ribbon cs-c2'; [p, ax, rb].forEach(function (e) { strip.appendChild(e); });
+    col2 = { chartCanvas: p.firstChild, chartFloats: p.childNodes[1], ctlTip: p.lastChild, chartXAxis: ax, soeRibbon: rb, dom: null }; chartPointer(p, rb, 1); return col2;
+  }
+  /* the columns of this draw, each with its charts: left from top to bottom, then right; an odd one more at the left */
+  function chartColumns(active) {
+    if (chartAt) return [{ list: active }];
+    var strip = document.querySelector('.strip-chart'), plot = strip.querySelector('.chart-plot'), h = plot.clientHeight, on = colsBoard();
+    if (on && !h) return [{ list: active }];                 // closed
+    var d = on ? colsDecide(active.length, h, colsRoom(strip)) : { n: 0, two: false, wide: true, scroll: false };
+    if (d.two !== colNow.two) { if (d.two) colBuild(); else if (col2) { col2.dom = null; ['chartCanvas', 'chartFloats', 'soeRibbon'].forEach(function (q) { setHTML(col2[q], ''); }); } strip.classList.toggle('cs-two', d.two); chartCursor.frac = null; }
+    var ids = active.map(function (s) { return s.id; }).join(), tall = d.scroll ? active.length * COL_LOW + 'px' : '';
+    if (d.scroll !== colNow.scroll) strip.classList.toggle('cs-scroll', d.scroll);
+    if (plot.__tall !== tall) { plot.__tall = tall; ['chartCanvas', 'chartFloats'].forEach(function (q) { $(q).style.height = tall; }); var bar = d.scroll ? plot.offsetWidth - plot.clientWidth + 'px' : ''; $('chartXAxis').style.marginRight = $('soeRibbon').style.marginRight = bar; }
+    if (d.scroll && plot.__ids !== ids) plot.scrollTop = 0; plot.__ids = ids;
+    if (on && d.n && axis().two !== (d.two ? d.n : 0)) axisSave({ two: d.two ? d.n : 0 });
+    d.squash = d.scroll ? h / (active.length * COL_LOW) : 1; var said = colNow.wide !== d.wide; colNow = d; if (said) colsShow();
+    if (!d.two) return [{ list: active }];
+    var L = active.slice();
+    if (cklChart.pair) { var rank = function (s) { var i = cklChart.pair.indexOf(s.id); return i < 0 ? 99 : i; }; L = L.map(function (s, i) { return [s, i]; }).sort(function (a, b) { return rank(a[0]) - rank(b[0]) || a[1] - b[1]; }).map(function (x) { return x[0]; }); }
+    var k = Math.ceil(L.length / 2); return [{ list: L.slice(0, k) }, { list: L.slice(k), el: col2 }];
+  }
+  /* draw one column: for the right one its elements and its kept labels stand in for the left one's */
+  function inColumn(c, fn) {
+    if (!c.el) return fn(c.list);
+    var dom = laneDom; colAt = c; laneDom = c.el.dom;
+    try { fn(c.list); } finally { c.el.dom = laneDom; laneDom = dom; colAt = null; }
+  }
+  /* what a column's plot and ribbon do: a click picks the moment in Rewind, a mark of the ribbon jumps there, and the shared cursor (#440). i: 0 the left column or the only one, 1 the right one */
+  var chartSoon = false;
+  function chartSchedule() { if (chartSoon) return; chartSoon = true; requestAnimationFrame(function () { chartSoon = false; if (chartBuf.length > 1) drawChart(); }); }
+  function chartPointer(plot, rb, i) {
+    if (!plot) return;
+    plot.addEventListener('click', rewindPickClick);
+    if (rb) rb.addEventListener('click', function (e) {
+      var m = e.target.closest('[data-soe-t]'); if (!m) return;
+      var t = +m.getAttribute('data-soe-t'), cps = (service && service.checkpoints) || [], best = 0, bd = Infinity;
+      if (!cps.length) { showToast('No checkpoint to rewind to yet.', 'error'); return; }
+      for (var k = 0; k < cps.length; k++) { var d = Math.abs(cps[k].metadata.sim_time - t); if (d < bd) { bd = d; best = k; } }
+      cmd({ action: 'rewind', steps: cps.length - 1 - best, exact: true });
+    });
+    // A finger covers the mark it is aimed at, so it gets a wider reach (see drawOneChart).
+    plot.addEventListener('pointerdown', function (e) { chartCursor.touch = e.pointerType === 'touch'; });
+    plot.addEventListener('mousemove', function (e) {
+      var r = plot.getBoundingClientRect(), f = (e.clientX - r.left) / (plot.clientWidth * CHART_PLOT_FRAC);
+      chartCursor.frac = (f < 0 || f > 1) ? null : f;
+      chartCursor.y = e.clientY - r.top + plot.scrollTop; chartCursor.col = i; chartCursor.moved = true; chartCursor.rib = chartCursor.left = false;
+      chartSchedule();
+    });
+    plot.addEventListener('mouseleave', function () { if (chartCursor.frac == null) return; chartCursor.frac = null; chartCursor.moved = true; chartSchedule(); });
+    plot.addEventListener('scroll', function () { plot.style.setProperty('--sy', plot.scrollTop + 'px'); chartCursor.frac = null; chartCursor.moved = true; chartSchedule(); });
+    if (!rb) return;
+    rb.addEventListener('mousemove', function (e) {
+      var r = rb.getBoundingClientRect(), f = (e.clientX - r.left) / (r.width * CHART_PLOT_FRAC);
+      chartCursor.frac = (f < 0 || f > 1.03) ? null : Math.min(1, f); chartCursor.y = null; chartCursor.col = i; chartCursor.rib = chartCursor.moved = true; chartCursor.left = false; chartSchedule();
+    });
+    rb.addEventListener('mouseleave', function () { chartCursor.rib = false; chartCursor.frac = null; chartCursor.moved = true; chartSchedule(); });
+  }
+  function colsShow() {
+    var g = $('coCols'); if (!g) return; var c = axis().cols, on = colsBoard() && !csLeft;
+    ['coCols', 'coColsHead'].forEach(function (i) { $(i).hidden = !on; }); $('coColsSay').hidden = !on || c === 1 || colNow.wide || colNow.n < 2;
+    [].forEach.call(g.children, function (b) { var me = b.getAttribute('data-cols') === String(c); b.classList.toggle('on', me); b.setAttribute('aria-pressed', String(me)); });
+  }
   function drawChart() { drawOneChart(); drawLeftChart(); }
   function drawOneChart() {
     if (!chartAt) chartDrawnKey = chartDrawKey();
     var gwSeg = $('graphWindow'); if (gwSeg) gwSeg.classList.toggle('win-auto', !!ui.windowAuto);
-    var svg = ch$('chartCanvas'), floats = ch$('chartFloats'), W = 400, H = 120;
+    var W = 400, H = 120;
     var active = prof().series.filter(function (s) { return ui.series[s.id]; });
     if (chartAt) active.sort(function (a, b) { return chartAt.rows.indexOf(a.id) - chartAt.rows.indexOf(b.id); });
+    var columns = chartColumns(active), svg = ch$('chartCanvas');
     if (chartBuf.length < 2) {
       chartRange = {};   // no data → forget held ranges so the next fit starts clean
       chartBucketStore = {};   // …and the kept buckets, which hold the old buffer alive (a plant change, a reset)
+      columns.forEach(function (c) { inColumn(c, function (active) {
       drawActTip([]);
       // Nothing plotted yet: name the pinned channels in their lanes so the stack reads as
       // "waiting" rather than as empty. Their declared range stands in for the fitted one.
       setHTML(ch$('chartLegend'), '');
-      svg.innerHTML = '';
+      ch$('chartCanvas').innerHTML = '';
       drawLanes(active.map(function (s, i) {
         var b = laneBand(i, active.length, H);
         var sr = serRange(s);
         return { ser: s, y0: b.y0 / H * 100, tall: (b.bot - b.top) / H * 100, top: b.top / H * 100, mid: (b.top + b.bot) / 2 / H * 100,
                  lo: sr[0], hi: sr[1], val: null, hot: false };
       }));
+      }); });
       return;
     }
     var ext = chartExtent(), t1 = ext.t1, t0 = ext.t0, span = ext.span;
     /* the new desktop board: the column of names and values is 14 % of the chart, 92 px at the least and 116 px at the most; the traces have the rest */
     if (!chartAt && ends_()) { var cw = svg.clientWidth; if (cw > 0) CHART_PLOT_FRAC = Math.max(0.7, 1 - Math.min(116, Math.max(92, 0.14 * cw)) / cw); var gut = ((1 - CHART_PLOT_FRAC) * 100).toFixed(2) + '%', sc = svg.closest('.strip-chart'); if (sc && sc.style.getPropertyValue('--gut') !== gut) { sc.style.setProperty('--gut', gut); sc.classList.toggle('cs-room', (1 - CHART_PLOT_FRAC) * cw >= 114); } }
     var PW = W * CHART_PLOT_FRAC;   // traces stop short of the right edge; value chips live in the gutter
-    var html = '';
     // Downsample the VISIBLE window [t0, t1] into fixed TIME buckets — one per plot
     // pixel. chartBuf holds up to 30 min but only ui.window shows; bucketing keeps
     // drawChart O(pixels), and averaging the sub-pixel samples per bucket makes a noisy
@@ -10825,6 +10911,11 @@
     // it is one of the structural savings the ~220 px budget is made of; trimming padding
     // alone does not get there. The strip keeps its own header for the window ladder.
     setHTML(ch$('chartLegend'), '');
+    // from here on once per column: the values, the held scales and the time are one set for both
+    columns.forEach(function (c, ci) { inColumn(c, function (active) { drawColumn(active, ci); }); });
+    chartCursor.moved = false;
+    function drawColumn(active, colI) {
+    var svg = ch$('chartCanvas'), html = '', here = (chartCursor.col || 0) === colI;   // here: the pointer is in this column. The other one has the line of the time alone
     // ---- ONE LANE PER INDICATION (#440, spec §8) --------------------------------
     // Each series gets its own vertical band. Traces are no longer overlaid, so per-lane
     // autoscale stops misleading — the false-correlation problem existed only because two
@@ -10844,8 +10935,9 @@
     var split = laneSplit(active.length, plotPx);
     // The lanes get the space the numeric rows do NOT take. In viewBox units, since that is
     // what the trace geometry is in.
-    var laneH = plotPx ? (H * split.px / plotPx) : H;
-    var order = pinOrder();
+    var laneH = plotPx ? (H * split.px / plotPx) : H, view = !chartAt && colNow.scroll ? canvasEl.closest('.chart-plot') : null;
+    var footH = view ? Math.min(laneH, H * (view.scrollTop + view.clientHeight) / plotPx) : laneH;   // the control marks stand at the foot of what is seen
+    var order = pinOrder().filter(function (id) { return active.some(function (s) { return s.id === id; }); });
     var demoted = {};
     if (split.rows > 0) {
       var over = split.rows, keepPair = {};
@@ -11040,15 +11132,16 @@
       if (m.t2 < t0 || m.t > t1 + CHART_SAMPLE_SEC) return;
       var x1 = Math.min(PW, Math.max(0, (m.t - t0) / span * PW)), x2 = Math.min(PW, Math.max(x1, (m.t2 - t0) / span * PW));
       actShown.push({ m: m, x1: x1, x2: x2 });
-      actD += 'M' + snapX(x1) + ' ' + (laneH - 7 * actPt).toFixed(1) + 'V' + laneH.toFixed(1) +
+      actD += 'M' + snapX(x1) + ' ' + (footH - 7 * actPt).toFixed(1) + 'V' + footH.toFixed(1) +
               (x2 - x1 > 1 ? 'H' + x2.toFixed(1) : '');
     });
     if (actD) html += '<path class="ctl-marks" d="' + actD + '" vector-effect="non-scaling-stroke"/>';
-    var actHit = [], foot = laneH / actPt;             // px, bottom of the lanes
+    var actHit = [], foot = footH / actPt;             // px, bottom of the lanes
     // The marks scroll under a still pointer (6 px a second on the 1-minute window), so a mark
     // once pointed at stays named until the pointer moves.
     var actKey = function (a) { return a.m.t + a.m.control; };
-    if (!chartCursor.moved && chartCursor.acts) actHit = actShown.filter(function (a) { return chartCursor.acts[actKey(a)]; });
+    if (!here) { /* named in the other column */ }
+    else if (!chartCursor.moved && chartCursor.acts) actHit = actShown.filter(function (a) { return chartCursor.acts[actKey(a)]; });
     else if (actShown.length && chartCursor.frac != null && chartCursor.y != null) {
       var reach = chartCursor.touch ? 14 : 6;            // px
       var cxPx = chartCursor.frac * PW * actW;
@@ -11063,7 +11156,7 @@
     /* POINTING AT AN EVENT (owner, 2026-12-27: "We should color code the events and when hovering on one or cluster of them a popup comes up showing the event(s)."):
      * near a line, that line and every event drawn within a few pixels of it; in the ribbon, the mark and what it holds. Named until the pointer moves, like the control marks. */
     var evAll = soe.filter(function (e) { return e.tier === 1 || e.tier === 2 && !e.act; }).map(function (e) { return { e: e, x: (e.t - t0) / span * PW }; }), evClus = soeClusters(soe, t0, span, PW * actW), evHit = null;
-    if (!actHit.length && chartCursor.frac != null && (chartAt ? chartCursor.left : chartCursor.y != null || chartCursor.rib)) {
+    if (here && !actHit.length && chartCursor.frac != null && (chartAt ? chartCursor.left : chartCursor.y != null || chartCursor.rib)) {
       var evX = chartCursor.frac * PW * actW, evReach = chartCursor.touch ? 14 : 6, still = !chartCursor.moved && chartCursor.evs ? chartCursor.evs : null, evBest = null;
       if (chartCursor.rib) {
         evClus.forEach(function (c) { var d = still ? (c.evs.indexOf(still) >= 0 ? 0 : 99) : Math.max(c.x - evX, evX - c.x - (c.n > 1 ? 9 : 2), 0); if (d <= evReach && (!evBest || d < evBest.d)) evBest = { d: d, c: c }; });
@@ -11073,8 +11166,7 @@
         if (evBest) evHit = { x: evBest.a.x, on: evBest.a.e, evs: evAll.filter(function (a) { return Math.abs(a.x - evBest.a.x) * actW <= 6; }).map(function (a) { return a.e; }) };
       }
     }
-    chartCursor.evs = evHit ? evHit.on || evHit.evs[0] : null;
-    chartCursor.moved = false; chartCursor.acts = null;
+    if (here) { chartCursor.evs = evHit ? evHit.on || evHit.evs[0] : null; chartCursor.acts = null; }
     actHit.forEach(function (a) { (chartCursor.acts = chartCursor.acts || {})[actKey(a)] = true; });
     drawActTip(actHit, W, foot, plotPx, evHit);
     if (evHit) html += '<line class="soe-hit" x1="' + evHit.x.toFixed(1) + '" y1="0" x2="' + evHit.x.toFixed(1) + '" y2="' + H + '" stroke="' + EV_COLOR[evTop(evHit.evs)] + '" stroke-width="2" vector-effect="non-scaling-stroke"/>';
@@ -11109,9 +11201,10 @@
     // on the 1800 s window, 4790 of 18200 and 1552 flips. The rounded value is what the
     // label SHOWS, so it is what the zero test has to read. Round rather than let hms()
     // floor, too, or the same residue prints a 360 s tick as 00:05:59.
-    var axLong = span > 600, axHtml = '';
-    for (var i = 0; i <= 5; i++) {
-      var rel = Math.max(0, t1 - (t0 + span * i / 5));   // seconds BEFORE now, never negative
+    var axLong = span > 600, axHtml = '', axN = 5;
+    if (!chartAt && colNow.two) { var axPx = colNow.tight - 92; axN = axPx >= 330 ? 5 : axPx >= 220 ? 3 : 2; }   // a column has fewer times when it is narrow, so that they do not run together
+    for (var i = 0; i <= axN; i++) {
+      var rel = Math.max(0, t1 - (t0 + span * i / axN));   // seconds BEFORE now, never negative
       var relR = Math.round(rel);   // ROUND, not hms()'s floor — 359.99999999999994 is a 6:00 tick
       axHtml += '<span>' + (relR === 0 ? '0' : '−' + (axLong ? hms(relR) : relR + 's')) + '</span>';
     }
@@ -11119,6 +11212,7 @@
     // (`chartWindowLbl` went with the scrubber strip on 2026-08-11 — it printed the window
     //  span a second time, one line under the x-axis that already ends in that number.)
     drawSoe(evClus);
+    }
   }
 
   // The pointed-at control mark's label: what was set and when, as plant time. Sits beside
@@ -13349,6 +13443,7 @@
       var b = e.target.closest('[data-axis]'); if (!b) return;
       if (b.getAttribute('data-axis') === 'all') axisSet({ len: 'all' }); else { ui.windowAuto = true; ui.windowPicked = false; axisSet({ len: null }); }
     });
+    $('coCols').addEventListener('click', function (e) { var b = e.target.closest('[data-cols]'), c = b && b.getAttribute('data-cols'); if (!b) return; colNow.n = 0; axisSave({ cols: c === 'auto' ? c : +c, two: 0 }); drawChart(); colsShow(); });
     $('coAxisLen').addEventListener('change', function () { var n = axisParse(this.value); if (n === n) axisSet({ len: n }); this.blur(); axisShow(); });
     $('coAxisLen').addEventListener('keydown', function (e) { e.stopPropagation(); if (e.key === 'Enter') this.blur(); });
     $('coAxisWarp').addEventListener('change', function () { axis().warp = this.checked; lastWinSpeed = null; syncChartWindows((latest && latest.metadata && latest.metadata.time_acceleration) || 1); $('chartOptsWin').innerHTML = $('graphWindow').innerHTML; axisSet({}); });
@@ -14088,7 +14183,6 @@
     $('chartRewindBtn').addEventListener('click', function () { rewindPressed(); });
     $('simRewindBtn').addEventListener('click', function () { rewindPressed($('simRewindBtn')); });
     $('coShut').addEventListener('click', function (e) { if (e.target.closest('button')) closeChartSettings(); }, true);   // first the window, then the chart: the button stops its click itself. The chart is closed by board_panels.js or left_charts.js
-    document.querySelector('.chart-plot').addEventListener('click', rewindPickClick);
     /* CLICKING A MARKER JUMPS REWIND TO THAT INSTANT (#442) — the event record becomes
      * navigation, and a debrief becomes clicking through the sequence. Zero extra cost:
      * rewind already exists.
@@ -14098,49 +14192,9 @@
      * beat in a scenario), so an event between two of them cannot be reached exactly. A
      * marker that silently landed somewhere else would be worse than one that says where
      * it can go. */
-    var ribbon = $('soeRibbon');
-    if (ribbon) ribbon.addEventListener('click', function (e) {
-      var m = e.target.closest('[data-soe-t]'); if (!m) return;
-      var t = +m.getAttribute('data-soe-t');
-      var cps = (service && service.checkpoints) || [];
-      if (!cps.length) { showToast('No checkpoint to rewind to yet.', 'error'); return; }
-      var best = 0, bd = Infinity;
-      for (var i = 0; i < cps.length; i++) {
-        var d = Math.abs(cps[i].metadata.sim_time - t);
-        if (d < bd) { bd = d; best = i; }
-      }
-      cmd({ action: 'rewind', steps: cps.length - 1 - best, exact: true });
-    });
     // The shared cursor (#440). Redraw on a frame rather than per mousemove: a pointer can
     // fire far faster than the chart's own cadence, and drawChart rebuilds the whole SVG.
-    (function () {
-      var plot = document.querySelector('.chart-plot'); if (!plot) return;
-      var pending = false;
-      function schedule() {
-        if (pending) return;
-        pending = true;
-        requestAnimationFrame(function () { pending = false; if (chartBuf.length > 1) drawChart(); });
-      }
-      // A finger covers the mark it is aimed at, so it gets a wider reach (see drawChart).
-      plot.addEventListener('pointerdown', function (e) { chartCursor.touch = e.pointerType === 'touch'; });
-      plot.addEventListener('mousemove', function (e) {
-        var r = plot.getBoundingClientRect();
-        var f = (e.clientX - r.left) / (r.width * CHART_PLOT_FRAC);
-        chartCursor.frac = (f < 0 || f > 1) ? null : f;
-        chartCursor.y = e.clientY - r.top; chartCursor.moved = true; chartCursor.rib = chartCursor.left = false;
-        schedule();
-      });
-      var rb = $('soeRibbon');
-      if (rb) rb.addEventListener('mousemove', function (e) {
-        var r = rb.getBoundingClientRect(), f = (e.clientX - r.left) / (r.width * CHART_PLOT_FRAC);
-        chartCursor.frac = (f < 0 || f > 1.03) ? null : Math.min(1, f); chartCursor.y = null; chartCursor.rib = chartCursor.moved = true; chartCursor.left = false; schedule();
-      });
-      if (rb) rb.addEventListener('mouseleave', function () { chartCursor.rib = false; chartCursor.frac = null; chartCursor.moved = true; schedule(); });
-      plot.addEventListener('mouseleave', function () {
-        if (chartCursor.frac == null) return;
-        chartCursor.frac = null; chartCursor.moved = true; schedule();
-      });
-    }());
+    chartPointer(document.querySelector('.chart-plot'), $('soeRibbon'), 0);
     // The charts at the left: the same cursor, the same highlights, the same pick of a moment.
     if (RD.LeftCharts) (function () {
       var L = RD.LeftCharts, E = L.el(), pend = false;
