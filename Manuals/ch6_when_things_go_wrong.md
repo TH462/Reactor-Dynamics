@@ -16,7 +16,7 @@ Do the same things whatever happened.
 6. Check that the coolant is staying in. If **SUBCOOLING MARGIN** is falling toward zero, find the leak.
 7. Leave safety injection running if it started by itself. Section 6.3 says when it matters most.
 
-After any trip from full power, pressure falls to about 2050 psi (14.134 MPa), pressurizer level falls to about 40 % and then drifts to 25 % over 20 minutes, and the average temperature settles near 550 °F (287.8 °C). That is normal. The alarms Pressurizer Pressure Low and Cooldown Rate High come on for a few minutes. They need no action if the numbers settle.
+After any trip from full power, pressure falls to about 2075 psi (14.31 MPa), pressurizer level falls to about 40 % and then drifts to 25 % in 15 minutes, and the average temperature settles near 550 °F (287.8 °C). That is normal. The alarm Cooldown Rate High comes on for about 3 minutes and Pressurizer Pressure Low for about 9. They need no action if the numbers settle.
 
 ## 6.2 Every alarm
 <!-- was 06 §3.0 -->
@@ -127,7 +127,7 @@ A few failures wait. The menu says **Armed** until the part they affect is neede
 
 **What happened.** A hole opens in the cold leg, and coolant pours into the containment. The menu starts at 40 %. The largest hole, 100 %, is 3.1 in² (20 cm²).
 
-**What you see.** Pressurizer Pressure Low at 3 seconds, a trip at 12, injection at 18, and boiling at 22 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly. The trip comes at 1 min 51 s, and the coolant does not boil: pressure settles near 1220 psi (8.41 MPa), and the pressurizer stays empty for over an hour.
+**What you see.** Pressurizer Pressure Low at 3 seconds, a trip at 12, injection at 18, and boiling at 36 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly. The trip comes at 1 min 51 s, and the coolant does not boil: pressure settles near 1220 psi (8.41 MPa), and the pressurizer stays empty for over an hour.
 
 **What to do.**
 
@@ -145,7 +145,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** A tube breaks, and high-pressure coolant runs into the steam side. The menu offers 40 % of a full rupture.
 
-**What you see.** Pressurizer Pressure Low at 12 seconds, a trip at 50 seconds, injection at 1 min 6 s. The pressurizer empties. The steam generator level rises, passes 88 % at 3 min 39 s and reaches 100 % by 10 minutes. Containment pressure does not move. That tells you the coolant went to the steam side.
+**What you see.** Pressurizer Pressure Low at 12 seconds, a trip at 50 seconds, injection at 1 min 6 s. The pressurizer empties. The steam generator level rises, passes 88 % at about 3 min 45 s and reaches 100 % by 10 minutes. Containment pressure does not move. That tells you the coolant went to the steam side.
 
 **What to do.**
 
@@ -171,11 +171,11 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The relief valve on top of the pressurizer opens as it should and does not close. The failure waits until the valve opens, and a turbine trip will do that. The slider sets how far it sticks open.
 
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 43 s, injection at 2 min 25 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 34 % to 59 %, and to 100 % later. The level rises because the coolant is boiling.
 
 **What to do.** Shut the block valve on the same line. Leave injection running, whatever the level says, until subcooling is back.
 
-**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed. Shut at 10 minutes, subcooling was 25 °F (13.9 °C) five minutes later.
+**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed. Shut at 10 minutes, subcooling was 22 °F (12.2 °C) five minutes later.
 
 ### 6.3.7 RCP Trip
 <!-- check:failure rcp_trip -->
@@ -365,7 +365,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The gauge for average coolant temperature climbs 7 °F (3.9 °C) a minute. The water does not.
 
-**What you see.** High Coolant Temperature at 1 min 54 s, and a trip at 2 min 26 s. Before the trip, power, pressure, and the hot and cold leg temperatures were all steady. After it, the steam dump follows the false reading and overcools the plant: the real average was 541 °F (282.8 °C) at 5 minutes with the gauge at 578 °F (303.3 °C). The subcooling reading goes wrong too, and shows boiling at 14½ minutes when there is none.
+**What you see.** High Coolant Temperature at 1 min 54 s, and a trip at 2 min 25 s. Before the trip, power, pressure, and the hot and cold leg temperatures were all steady. After it, the steam dump follows the false reading and overcools the plant: the real average was 537 °F (280.6 °C) at 5 minutes with the gauge at 574 °F (301.1 °C). The subcooling reading goes wrong too, and shows boiling at about 14 minutes when there is none.
 
 **What to do.** Press **CLOSE** on the **STEAM DUMP** and let **ATMOS DUMP** hold the steam pressure. Use the hot and cold leg temperatures.
 
@@ -376,7 +376,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What happened.** The level reading freezes. Charging in **AUTO** keeps using it.
 
-**What you see.** A level that does not move at all, although a working gauge always moves a little. The real level falls slowly: from 62 % to 48 % in 20 minutes and to 3 % in an hour. Pressurizer Pressure Low comes at 58 minutes, then the heaters switch off, and the reactor trips at 1 h 31 min.
+**What you see.** A level that does not move at all, although a working gauge always moves a little. The real level falls slowly: from 62 % to 50 % in 20 minutes and to 4 % in an hour. Pressurizer Pressure Low comes at 59 minutes, then the heaters switch off, and the reactor trips at 1 h 29 min.
 
 **What to do.** Set **CHARGING** to **MANUAL**. The coolant level holds when charging plus **SEAL INJ** equals **LETDOWN**. In this plant that is about 6.7 gpm (0.42 kg/s) of charging.
 

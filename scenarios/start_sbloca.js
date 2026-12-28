@@ -73,7 +73,7 @@
           ['45 s', 'The water boils.', 'Subcooling reads 0.',
             { done: { id: 'boil', p: 'subcooling_c', max: 0.27, after: 'si' }, hl: ['Subcooling Margin', 'Pressurizer Level'] }],
           // The rule (Ginna E-0 step 14): met at 0:40-0:43; the route presses 30 s later. What the trip does here, MEASURED: level is back
-          // over 10 % at 1 h 31 min with the pumps off and never in 3 h with them on (the tile, 2026-12-27, seeds 42 / 7 / 123: under 2 % from 1 min to 1 h 30 min,
+          // over 10 % at 1 h 32 to 1 h 41 min (1 h 31 before #976; seeds 42 / 7 / 123 / 11 / 5) with the pumps off and never in 3 h with them on (the tile, 2026-12-27, seeds 42 / 7 / 123: under 2 % from 1 min to 1 h 30 min,
           // then 0-24 % to 3 h, over 5 % for 7-15 min in all; pumps on, 6 % for half a minute at 53 min and no more); the core stays covered either way. It is not all
           // gain: with them on the water bottoms at 68 % and not 54 %, and subcooling is back for good at 1 h 8 min (8.55).
           // WHY A CREW STOPS IT: Rogovin report, NUREG/CR-1250 Vol. 2 Pt. 2 (inbox/sources): "an immediate trip of the reactor coolant pumps during some small-break LOCAs are required to
