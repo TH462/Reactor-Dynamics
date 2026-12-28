@@ -24,7 +24,7 @@ should change and 8 were tests about tests.
 ## Commands
 
 `gh` is installed per-user and authed as `TH462`. On `gh: command not found`:
-`export PATH="$PATH:/c/Users/Tim H/AppData/Local/Programs/gh/bin"`. `gh auth login` is
+`export PATH="$PATH:$HOME/AppData/Local/Programs/gh/bin"`. `gh auth login` is
 interactive — ask the owner to run it with the `!` prefix if the token expires.
 
 ```

@@ -235,7 +235,7 @@ reads `undefined` forever, and its mechanism silently never fires.
   harness, put it in `findings/` and `require()` into `tree/` from there.
 
 Repo **`TH462/Reactor-Dynamics`**; `gh` is on PATH (Git Bash form:
-`"/c/Users/Tim H/AppData/Local/Programs/gh/bin/gh.exe"`). Draft long bodies to a file in `findings/`
+`"$HOME/AppData/Local/Programs/gh/bin/gh.exe"`). Draft long bodies to a file in `findings/`
 and use `--body-file`; inline `--body` mangles markdown.
 
 **Always add the `Claude` label to any issue you touch.** Four required axes on every issue:

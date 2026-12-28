@@ -566,7 +566,7 @@
   }
 
   /* Select now and once more after the tap: Safari's engine puts the caret back when the tap ends, and "700" went in as 700613 (2026-12-24). */
-  function all(i) { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }
+  function all(i) { var v = i.value; i.select(); setTimeout(function () { if (document.activeElement === i && i.value === v) i.select(); }, 0); }
   function setButton(box) {
     var b = btn('pv-key pv-set', 'Set', function () { var i = box(); if (i && document.activeElement === i) i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); });
     b.addEventListener('mousedown', function (e) { e.preventDefault(); });   // the box keeps the focus until Set is pressed
