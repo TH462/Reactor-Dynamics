@@ -34,9 +34,10 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - 119 authored texts named a tab of the seven-tab board. One mapping (`ui/board_tab_words.js`: sentence -> box; `RD.BoardCol.IN`: box -> tab) turns them on the desktop, `run_tab_names13.js` fails on a text whose control is elsewhere, and `verify_walkthrough_board_ui` reads the drawn panel: 206 "KEY under NAME" phrases, 42 steps with a tab, 23 with a light.
 - Trap: the turned names have to be in the table too, else a second pass (live messages go through `BoardWords.say`) moves "Emergency tab: press OFF under RCP" to another tab.
 - "Weak safety injection" cuts only the high-pressure pumps: the text says so.
-- The old reds of the new board. Product faults: the series id `rcs_flow` twice; the Scanner's key moved 16 px at 1280x720; Load on its way was no longer shown on the panel; the box of Coolant flow 1 px from the building's wall; a valve in an accident's list lit no tab. The rest were tests of the seven-tab layout.
+- The old reds of the new board. Product faults: the series id `rcs_flow` twice; the Scanner's key moved 16 px at 1280x720; Load on its way was no longer shown on the panel; a valve in an accident's list lit no tab. The rest were tests of the seven-tab layout.
 - Trap: rc5 moved a step's range from the action (`do[].out`) to `stand.out`. The merge had no conflict and the gauges lost the range in every step; `verify_gauges_ui` RANGE saw it.
 - Trap: the classic board is the default since rc5. A test with `board=new` in its base and `&board=classic` behind it got the new board twice; one with neither got the old one.
+- OPEN: `verify_reading_boxes_ui` is 27 of 34 (also at b266cb81): the box of Coolant flow is 1 px from the building's wall since it has gpm in it, and 4 px higher it stands on the pump and the letdown pipe.
 - OPEN: `verify_quickwins_ui` is red on the new board (it was at b266cb81 too, stopped at the old tab names): the arrows of the number boxes give a touch area of 21.5 px at 1366x768, 24 asked, and QW12's sizes.
 
 ## Session log — 2026-12-27-develop-a (lane/failsize13: the size of a failure is typed; LOCA size study)
