@@ -401,7 +401,7 @@ function pinChannel(ch) {
     clk.every(function (r) { return r.shown && r.px === 0; }), JSON.stringify(clk));
   var walk2 = await openMission(b.page, 'walkthroughs');
   ck('dev (pwr2): no Three Mile Island walkthrough is offered (removed 2026-12-22; it is a free-play start)',
-    (await b.page.$$('[data-wtstart]')).length === 9 && (await b.page.$$('[data-wtstart^="pwr_tmi2"]')).length === 0,
+    (await b.page.$$('[data-wtstart]')).length === 10 && (await b.page.$$('[data-wtstart^="pwr_tmi2"]')).length === 0,
     (await b.page.$$eval('#mpContent [data-wtstart]', function (n) { return n.map(function (x) { return x.getAttribute('data-wtstart'); }); })).join(',') ||
     walk2.slice(0, 60));
   await b.ctx.close();
@@ -1320,7 +1320,7 @@ function pinChannel(ch) {
     return ids.every(function (id) { return RD.Flags.on('procedure:' + id) === true; });
   }, mIds);
   ck('public: a 📋 Checklist button appears on the offered procedures and no others (#722)',
-    mIds.length === 9 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
+    mIds.length === 10 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
     (await b.page.$$('#manualContent [data-follow]')).length === 0,
     mIds.length + ' buttons on ' + mCards + ' cards: ' + mIds.join(','));
   ck('public: manual prose is still there',
@@ -1535,7 +1535,7 @@ function pinChannel(ch) {
   await closeSettings(b.page);
   await openMission(b.page, 'walkthroughs');
   var vaIds = await b.page.$$eval('#mpContent [data-wtstart]', function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
-  ck('panel: view-as public offers the public walkthroughs and withholds the preview sound', vaIds.length === 9 && await b.page.evaluate(function () { return RD.Flags.channel() === 'public' && !RD.Flags.on('sound'); }), vaIds.join(','));
+  ck('panel: view-as public offers the public walkthroughs and withholds the preview sound', vaIds.length === 10 && await b.page.evaluate(function () { return RD.Flags.channel() === 'public' && !RD.Flags.on('sound'); }), vaIds.join(','));
   await b.page.reload();
   await b.page.waitForSelector('#mainMenuBtn');
   if (await b.page.isVisible('#missionOverlay')) await b.page.click('#missionClose');
@@ -1774,7 +1774,7 @@ function pinChannel(ch) {
   /* #932: HOLD FULL POWER IS PUBLIC *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*. The menu, the climb's finished card
    * and the Manual's list in the public build; and with its flag switched off by hand, no trace of it. */
   for (var hc = 0; hc < 2; hc++) {
-    var hch = hc ? 'public' : 'public, flag off', hs = await menuPage('public', null, hc ? undefined : '&flags=-procedure:pwr_hold_power'), hv = await sh(hs.page);
+    var hch = hc ? 'public' : 'public, flag off', hs = await menuPage('public', null, hc ? undefined : '&flags=-procedure:pwr_hold_power,-procedure:pwr_grid_day'), hv = await sh(hs.page);
     var hm = await hs.page.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; });
     await hs.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
     await hs.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });

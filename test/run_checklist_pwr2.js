@@ -3722,6 +3722,8 @@ if (!only && RUN_LIVE) {
           if (e.cont && e.p === 'tavg_c' && st.accs.slice(0, i).some(function (f) { return f && f.p === 'tavg_tref_dev_c' && f.op === '~' && +f.hold_s > 0; })) later = true;
           /* WAIT FOR IT, THEN UNDO IT (2026-12-26, hold power 3): "below 575 °F", then "577 °F or more" by the player's own hand. The second reading is the end of the first, so both are events */
           var a0 = st.accs[0], a1 = st.accs[1]; if (p.id === 'pwr_hold_power' && k === 2 && st.accs.length === 2 && a0.p === a1.p && a0.op === '<' && a1.op === '>=' && a1.v > a0.v) hold = later = true;
+          /* A Day on the Grid 7 (2026-12-28, #529): 40 minutes that have passed, before the boron; the next step holds the same Load, longer */
+          var nx = (p.steps[k + 1] || {}).accs || []; if (p.id === 'pwr_grid_day' && k === 6 && i === 0 && e.op === 'stopped' && nx.some(function (f) { return f.p === e.p && f.op === 'stopped' && !f.latch && +f.v >= +e.v; })) later = true;
           if (!st.accs_ordered || !hold || !later) bad.push(p.id + ':' + (k + 1) + ':' + i);
         });
       });

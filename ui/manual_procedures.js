@@ -3954,7 +3954,7 @@
           stand: GD_STAND(),
           control: 'Boron control', target: 'Load left at 100 MWe for 40 plant-minutes; then Boron target 573, reads HOLD; ΔREF between −5.0 and +5.0 °F',
           cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 573 }, hold: 5400, wait_hint: false, accs_ordered: true, press_expected: true, wait_speed: 60, speed_text: true, pair: ['xenon', 'tavg'],
-          accs: [Object.assign(GD_ALONE(100, 2400, '40 plant-minutes'), { wait_speed: 60 }),
+          accs: [Object.assign(GD_ALONE(100, 2400, '40 plant-minutes'), { wait_speed: 60, latch: true }),   /* time that has passed: a runback later in the step must not ask for the 40 minutes again (MEASURED, rods left alone here: un-ticked at 441 min). Step 8 asks for Load 100 again */
                  { cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 573 }, p: 'boron_target_ppm', op: '~', v: 573, tol: 0.5, latch: false, hl: ['Boron Target'], tick: 'Boron target reads 573 ppm', wait_speed: 1, label: 'Boron target reads 573 ppm' },
                  { p: 'boron_status_hold', op: '>', v: 0, press_expected: true, hl_watch: ['Boron Status', 'ΔREF'], tick: 'Boron target reads HOLD', label: 'Boron target reads HOLD' },
                  GD_REF()],

@@ -36,6 +36,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - The strip chart shows Xenon beside Coolant temp during the walkthrough. No check reads xenon, because no real board shows it.
 - The walkthrough says so when the water is more than 10 °F (5.6 °C) from its normal temperature, or when Boron target was typed the wrong way, long before a trip.
 - **A wait of hours is kept in a save.** "Load left alone" goes on from where it was; before, it began again with every load.
+- **The strip chart keeps a whole day.** After nine plant-hours the first five and a half were gone from it.
+- **A long wait counts in minutes.** "133 of 210 min", not "8000 of 12600 s".
 
 ### For 1.13, not 1.12 — the plant (2026-12-27)
 
