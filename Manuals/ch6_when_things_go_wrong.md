@@ -365,7 +365,7 @@ The scenario **Small-break LOCA** uses a hole of 0.62 in² (4 cm²) and the rule
 
 **What happened.** The gauge for average coolant temperature climbs 7 °F (3.9 °C) a minute. The water does not.
 
-**What you see.** High Coolant Temperature at 1 min 54 s, and a trip at 2 min 25 s. Before the trip, power, pressure, and the hot and cold leg temperatures were all steady. After it, the steam dump follows the false reading and overcools the plant: the real average was 537 °F (280.6 °C) at 5 minutes with the gauge at 574 °F (301.1 °C). The subcooling reading goes wrong too, and shows boiling at 14½ minutes when there is none.
+**What you see.** High Coolant Temperature at 1 min 54 s, and a trip at 2 min 25 s. Before the trip, power, pressure, and the hot and cold leg temperatures were all steady. After it, the steam dump follows the false reading and overcools the plant: the real average was 537 °F (280.6 °C) at 5 minutes with the gauge at 574 °F (301.1 °C). The subcooling reading goes wrong too, and shows boiling at about 14 minutes when there is none.
 
 **What to do.** Press **CLOSE** on the **STEAM DUMP** and let **ATMOS DUMP** hold the steam pressure. Use the hot and cold leg temperatures.
 

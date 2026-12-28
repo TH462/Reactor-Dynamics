@@ -42,6 +42,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **After a scram pressure comes back later**: the head's water cools from 601 to 555 °F (316 to 291 °C) in 6 minutes and shrinks. Pressurizer Pressure Low goes out at 515 to 532 s, was 377 to 392. `run_warp_tier`'s fixture waits 720 s.
 - FOUND, older than this change: Raise Power 3 called its own pressure dip a surprise below 2100 psi (14.48 MPa). The good route reaches 2059 to 2067 psi, and 2065 on the plant before (seed 11). Floor 2040 now.
 - `run_pwr2_reactor`'s replay fixture settles for 180 s, was 120: residual 10.3 kW against a bar of 10, 5.1 now. The bar did not move.
+- **`run_pwr2_sources` had gone blind to "the bypass runs with the pump off"**: at 0.13 % a wrongly swept head loses 0.4 kJ/kg in the 60 s it was given, inside the old bound of 1. The pump-off ride is 400 s now: -0.51 right, +0.44 broken.
+- **UNLOAD lit for 0.1 s at a large break**, 4 of 9 seeds here and 4 of 9 on the plant before: a trip zeroes the load reference at the end of a step, one reading before the gauge says tripped. The shell reports both from the same reading (`_loadWasMwe`). A lamp that waited for the output to fall was tried and taken back: 23 MWe are left 4 s after a real UNLOAD.
+- **The manual was measured again, 96 rides on each plant** (seed 42; the key times on three): boiling in the large break at 36 s (was 22), stuck relief valve injection at 2 min 25 s, lowest pressure after a scram 2075 psi (14.31 MPa).
 - TRAP: the ring solve has its own copy of every side flow. A new one in `stepLoop`'s list alone vanishes on exactly the steps where a break runs.
 - TRAP: a test fixture whose plenum boils carries only the liquid share; it read as a solver losing 30 %.
 - TRAP: worktrees share ONE stash list. `git stash` on a clean tree saves nothing, and the `pop` after it lands another lane's work.

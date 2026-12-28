@@ -88,13 +88,13 @@ Now type 100 in **Load** and press Enter. In about 5 minutes the output and powe
 | **Steam gen. level** falls to about 39 %, then rises again | 15 seconds |
 >>>
 <<<
-| **PRIMARY PRESSURE** is lowest, near 2090 psi (14.41 MPa), then recovers | 30 seconds |
+| **PRIMARY PRESSURE** is lowest, near 2080 psi (14.34 MPa), then recovers | 30 seconds |
 | **AVG COOLANT TEMPERATURE** is down to about 550 °F (287.8 °C) | 45 seconds |
-| **PRESSURIZER LEVEL** is down to about 44 % | 45 seconds |
+| **PRESSURIZER LEVEL** is down to about 42 % | 45 seconds |
 ===
-| **Primary pressure** is lowest, near 2090 psi (14.41 MPa), then recovers | 30 seconds |
+| **Primary pressure** is lowest, near 2080 psi (14.34 MPa), then recovers | 30 seconds |
 | **Coolant temp** is down to about 550 °F (287.8 °C) | 45 seconds |
-| **Pressurizer level** is down to about 44 % | 45 seconds |
+| **Pressurizer level** is down to about 42 % | 45 seconds |
 >>>
 
 ## ch2_board_reactor.md
