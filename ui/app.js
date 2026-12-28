@@ -4558,7 +4558,7 @@
       }
     });
   }
-  /* "Press Alarms" holds where a button of that name is in sight (a phone; the new board while its list is closed). Elsewhere the list itself is in sight, headed ALARMS */
+  /* "Press Alarms" holds where a button of that name is in sight (a phone). Elsewhere the list itself is in sight, headed ALARMS */
   function alarmsWord(t) {
     var b = [].some.call(document.querySelectorAll('[data-alarms-key]'), function (e) { return e.getClientRects().length > 0; });
     return b ? t : t.replace(/\bPress Alarms to see (which one|what is on)\./, function (m, w) { return 'The ALARMS list' + (oldBoard() ? ' under the diagram' : '') + ' shows ' + w + '.'; });
@@ -4693,6 +4693,7 @@
     var crw = $('chartRewindBtn');
     if (crw) crw.disabled = noCp || wtRunning;
     var srw = $('simRewindBtn'); if (srw) srw.disabled = noCp || wtRunning;
+    if (srw) [crw, srw].forEach(function (b) { if (!b.__t) b.__t = b.title; var t = wtRunning ? 'During a walkthrough use Rewind step, under the step' : b.__t; if (b.title !== t) b.title = t; });   // why it is gray
     syncSpeedUI(s);
     syncPacingUI(s);
     syncWarpFrame(s);   // after the badge: the tab gives the badge's number
@@ -9895,12 +9896,20 @@
   // graph."). Inside a scenario or walkthrough the marks are the authored
   // checkpoints (one per beat / follow step) rather than free-play's periodic
   // ones, so the same gesture lands you on a decision point.
-  function rewindPressed() { toggleRewindPick(); }
+  function rewindPressed(from) { ui.rewindFrom = from || null; toggleRewindPick(); }
+  /* The two Rewind buttons of the new desktop board are one: both show that it is on. The chart says what to do; pressed beside the clock, which can be far from the chart, the same words stand under that button too */
+  function rewindSay() {
+    [$('chartRewindBtn'), $('simRewindBtn')].forEach(function (b) { if (b && $('simRewindBtn').offsetWidth) b.setAttribute('aria-pressed', ui.rewindPick ? 'true' : 'false'); });
+    var b = ui.rewindPick && ui.rewindFrom, e = $('rewindAt'); if (!b) { if (e) e.hidden = true; return; }
+    if (!e) { e = document.createElement('div'); e.id = 'rewindAt'; e.className = 'rewind-at'; e.setAttribute('role', 'status'); e.textContent = 'Click a moment on the chart under the diagram. Esc cancels.'; document.body.appendChild(e); }
+    e.hidden = false; var r = b.getBoundingClientRect(), w = e.offsetWidth, h = e.offsetHeight; e.style.left = Math.max(6, Math.min(innerWidth - w - 6, r.right - w)) + 'px'; e.style.top = (r.bottom + h + 10 < innerHeight ? r.bottom + 5 : r.top - h - 5) + 'px';
+  }
   function toggleRewindPick(on) {
     ui.rewindPick = on != null ? !!on : !ui.rewindPick;
     var chart = document.querySelector('.strip-chart');
     if (chart) chart.classList.toggle('rewind-pick', ui.rewindPick);
     var hint = $('rewindHint'); if (hint) hint.hidden = !ui.rewindPick;
+    rewindSay();
     if (ui.rewindPick) {
       if (RD.BoardPanels) RD.BoardPanels.open('chart');   // the moment is picked on it
       // Freeze the target: picking a moment on a moving graph is a carnival game.
@@ -10654,7 +10663,7 @@
     }
     var ext = chartExtent(), t1 = ext.t1, t0 = ext.t0, span = ext.span;
     /* the new desktop board: the column of names and values is 14 % of the chart, 92 px at the least and 116 px at the most; the traces have the rest */
-    if (!chartAt && ends_()) { var cw = svg.clientWidth; if (cw > 0) CHART_PLOT_FRAC = Math.max(0.7, 1 - Math.min(116, Math.max(92, 0.14 * cw)) / cw); var gut = ((1 - CHART_PLOT_FRAC) * 100).toFixed(2) + '%', sc = svg.closest('.strip-chart'); if (sc && sc.style.getPropertyValue('--gut') !== gut) sc.style.setProperty('--gut', gut); }
+    if (!chartAt && ends_()) { var cw = svg.clientWidth; if (cw > 0) CHART_PLOT_FRAC = Math.max(0.7, 1 - Math.min(116, Math.max(92, 0.14 * cw)) / cw); var gut = ((1 - CHART_PLOT_FRAC) * 100).toFixed(2) + '%', sc = svg.closest('.strip-chart'); if (sc && sc.style.getPropertyValue('--gut') !== gut) { sc.style.setProperty('--gut', gut); sc.classList.toggle('cs-room', (1 - CHART_PLOT_FRAC) * cw >= 114); } }
     var PW = W * CHART_PLOT_FRAC;   // traces stop short of the right edge; value chips live in the gutter
     var html = '';
     // Downsample the VISIBLE window [t0, t1] into fixed TIME buckets — one per plot
@@ -14077,7 +14086,7 @@
     // a second control for one action, and the only one of the two that looked draggable
     // without being draggable.
     $('chartRewindBtn').addEventListener('click', function () { rewindPressed(); });
-    $('simRewindBtn').addEventListener('click', function () { rewindPressed(); });
+    $('simRewindBtn').addEventListener('click', function () { rewindPressed($('simRewindBtn')); });
     $('coShut').addEventListener('click', function (e) { if (e.target.closest('button')) closeChartSettings(); }, true);   // first the window, then the chart: the button stops its click itself. The chart is closed by board_panels.js or left_charts.js
     document.querySelector('.chart-plot').addEventListener('click', rewindPickClick);
     /* CLICKING A MARKER JUMPS REWIND TO THAT INSTANT (#442) — the event record becomes
@@ -14491,14 +14500,14 @@
       place: 'left',
       title: 'The control panel',
       body: '<p>Every control is here. <b>SCRAM</b> shuts the reactor down: press it twice. ' +
-        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls gets an outline. Drag the line beside the panel to change its width.</p>'
+        '<b>Control rods</b> and <b>Load</b> are always in sight. Point at a control and the part it controls glows. Drag the line beside the panel to change its width.</p>'
     },
     {
       cards: true,
       sel: '.cc-tabs',
       place: 'left',
       title: 'The tabs',
-      body: '<p>Each tab opens the controls for one phase of operation. The keys <b>S P H E</b> open the tabs too. <b>Readings</b> at the edge of the diagram chooses whether it shows the main readings or all of them. ' +
+      body: '<p>Each tab opens the controls for one phase of operation. The keys <b>S P H E</b> open the tabs too. The button <b>Readings</b> at the top left of the diagram changes between the main readings and all of them. ' +
         '<b>Emergency</b> repeats the controls most accidents need. A tab turns yellow or red when an alarm belongs to it.</p>'
     },
     {
@@ -14520,7 +14529,7 @@
       sel: '#cpClose-side',
       place: 'left',
       title: 'Closing parts of the board',
-      body: '<p>The side panel, the chart and the alarm list each have a <b>Close</b> button. Close all three and the diagram is at its largest. ' +
+      body: '<p>The side panel has a <b>Close</b> button, and the chart has one in its settings. Close both and the diagram is at its largest. ' +
         'A button under the diagram opens each one again.</p>'
     },
     {
@@ -14615,7 +14624,7 @@
 
   function openTour(i) {
     if (!$('tourRoot')) return;
-    if (RD.BoardPanels) ['side', 'chart', 'alarms'].forEach(RD.BoardPanels.open);   // a stop whose panel is closed was left out without a word
+    if (RD.BoardPanels) ['side', 'chart'].forEach(RD.BoardPanels.open);   // a stop whose panel is closed was left out without a word
     tourIdx = Math.max(0, Math.min(tourSteps().length - 1, i || 0));
     tourOn = true;
     pauseSim('user');   /* the tour's last card says "Press Play when ready" — hold the clock, and leave it held (#818) */

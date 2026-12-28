@@ -29,6 +29,21 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-k (lane/panel7: the Readings button, the alarm list, the glow, Rewind, for 1.13)
+
+- **The alarm list started closed because an earlier visit had saved it so** (`RD_CARD_PANELS {"alarms":true}`); on a first visit it was open at 1366x768, 1863x998, 2391x1293 and 2560x1200. The part is gone from `board_panels.js` (no Close, no key, the old value is not read). The row under the diagram stops at 180 px, it was 150: at 1366x768 that is three alarms instead of two.
+- **The old pipe highlight had no width.** `StdPipe`'s size is a word ('small'), so `size + 6` was NaN and the stroke fell back to 15. `wide_()` in `board_cards.js` reads `StdPipe.SIZES`.
+- **The glow** ("THE GLOW BEHIND A PART", `pwr_board.js`): the still copy of the art that the outline used, blurred, in a layer under pipes and machines, so the part covers the middle. White for the control in hand, cyan for a walkthrough step, the same at 42 % for what belongs to the tab under the pointer (it was a grey box). A pipe is a stack of strokes, no filter. A rod, a nozzle or the heaters inside a vessel cannot be lit from behind and have a soft edge on top.
+- TRAP: `feComposite` arithmetic on alpha gives a black glow; blur, a linear slope on alpha, then flood "in".
+- TRAP: with `z-index: -1` the layer lay under the containment's painted ground, and every light inside it was hidden while the checks, all on parts outside, stayed green. The relief valve is now measured too.
+- **A filter that stands still is not free.** It is worked out again whenever its layer is drawn (raster +1.5 s in 4 s, ten machines), and with a layer of its own the compositor pays instead (+0.6 to 1 s). `auraBake` turns the filter into a picture once. A canvas in its place is a layer again; an `img` is not.
+- PAINT COST, 2391x1293 without a graphics card, 6 s at each place, raster + paint + main thread + compositing in seconds, before / now, mean of two: at rest 8.04 / 8.13, turbine load 8.86 / 7.74, feed 8.01 / 7.80, rods 7.86 / 7.79, Emergency tab with ten machines 7.81 / 7.92, steam generator 7.86 / 8.05, moving without pause between three controls 7.73 / 8.46. The last is the 150 ms fade.
+- **Rewind was never gone**, but beside the clock it was a bare symbol with the side panel closed, and the logo covered it where the side panel is under the diagram (1000x1100, 880x700): the clock's row is the fourth of the grid there. It is in both places now, one state (`rewindPressed(from)`).
+- The Readings button is 62 to 84 x 38 px, 66 x 28 in a small window, where the free corner beside the containment is only 33 px wide: it stands over the building's outline there, clear of fans, scales and gauges (`verify_reading_boxes_ui`).
+- **Price of the list that is always there:** with the side panel and the chart closed it stands beside the diagram (242 px), and the plant grows by 14 % at 1440x900 and 12 % at 1600x1000 (it was over 15 % with all three closed). At 1366x790 the drawing is then in its small layout.
+- RED BEFORE THIS WORK ON THIS BRANCH, the same now: `verify_reading_boxes_ui` 27/34 (Coolant flow's box), `verify_card_leaks_ui` 78/80, `verify_reduced_motion` 22/25, `verify_quickwins_ui` stops after 142.
+- NOT TIDIED: `focusMakeOutline` still builds the outline for the classic board and the phone.
+
 ## Session log — 2026-12-27-develop-j (lane/draw7: pipes, junctions, turbine and condenser of the new board, for 1.13)
 
 - **The backwards flow was one missing row.** `RD.PhoneLayout`'s `AGAINST` table says which pipes are drawn against their from-to order; `pvHotSg` (the hot leg's piece at the steam generator) was not in it. The steam generator takes its direction from that pipe, so its bottom, tubes and outlet ran backwards while every other pipe was right. The phone uses the same table and is right now too.

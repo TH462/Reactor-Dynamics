@@ -32,7 +32,7 @@ var IDS = ['missionOverlay', 'settingsOverlay', 'helpOverlay', 'manualOverlay', 
   }
   var PH = { hasTouch: true, isMobile: true };
   for (var v of [['1366x768, side panel closed', 1366, 768, null, 'side'], ['1366x768, all closed', 1366, 768, null, 'all'], ['1600x1000, open', 1600, 1000, null], ["the classic board", 1366, 768, '&board=old'], ["the classic board, its panel hidden", 1366, 768, '&board=old', 'old'], ['phone', 390, 844, null, null, PH], ['phone sideways', 844, 390, null, null, PH]]) {
-    await open(v[1], v[2], v[3], null, v[5]); await p.evaluate(function (k) { if (k === 'old') document.getElementById('demoBtn').click(); else if (k) (k === 'all' ? ['side', 'chart', 'alarms'] : ['side']).forEach(function (x) { RD.BoardPanels.set(x, true); }); }, v[4]); await p.waitForTimeout(400);
+    await open(v[1], v[2], v[3], null, v[5]); await p.evaluate(function (k) { if (k === 'old') document.getElementById('demoBtn').click(); else if (k) (k === 'all' ? ['side', 'chart'] : ['side']).forEach(function (x) { RD.BoardPanels.set(x, true); }); }, v[4]); await p.waitForTimeout(400);
     r = await windows(); ck('WINDOWS ' + v[0] + ': all nine open, are seen, take the focus, close and give it back', !r.length && !p.errs.length, [r, p.errs]); await shut();
   }
   async function again(inj) {
@@ -78,7 +78,7 @@ var IDS = ['missionOverlay', 'settingsOverlay', 'helpOverlay', 'manualOverlay', 
   async function rings(inj) {
     await open(1600, 1000, null, inj); return p.evaluate(async function () {
       var W = function (m) { return new Promise(function (d) { setTimeout(d, m); }); }, L = function () { return [].map.call(document.querySelectorAll('.ckl-watch-glow, .ckl-check-glow, .ckl-step-glow'), function (e) { var t = e.closest('[data-item]'); return e.getClientRects().length && t ? (e.classList.contains('ckl-step-glow') ? 'press ' : 'watch ') + t.getAttribute('data-item') : ''; }).filter(Boolean).sort().join(); }, b = document.createElement('button'), o = {};
-      b.setAttribute('data-ckl-start', 'pwr_sg_level'); document.body.appendChild(b); b.click(); b.remove(); var c = RD.__dev.service().instructor.checklist; c.idx = 2; c.done[0] = c.done[1] = true; RD.BoardCards.show('secondary'); await W(1300); o.open = L(); ['side', 'chart', 'alarms'].forEach(function (k) { RD.BoardPanels.set(k, true); }); await W(1300); o.shut = L(); ['side', 'chart', 'alarms'].forEach(function (k) { RD.BoardPanels.set(k, false); }); await W(1300); o.again = L(); return o; });
+      b.setAttribute('data-ckl-start', 'pwr_sg_level'); document.body.appendChild(b); b.click(); b.remove(); var c = RD.__dev.service().instructor.checklist; c.idx = 2; c.done[0] = c.done[1] = true; RD.BoardCards.show('secondary'); await W(1300); o.open = L(); ['side', 'chart'].forEach(function (k) { RD.BoardPanels.set(k, true); }); await W(1300); o.shut = L(); ['side', 'chart'].forEach(function (k) { RD.BoardPanels.set(k, false); }); await W(1300); o.again = L(); return o; });
   }
   var ri = function (r) { return /watch/.test(r.open) && /press/.test(r.open) && r.open === r.shut && r.open === r.again; };
   r = await rings(); ck('OUTLINES: what a step rings and what it asks to watch keep their outlines when the panels close and open', ri(r) && !p.errs.length, [r, p.errs]); await shut();

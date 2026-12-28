@@ -35,6 +35,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.
 - **Coolant flow reads about 0 when the pump is off and the cooldown system cools the plant; it read 3.4 %.** The cooldown system's water goes from the hot leg to the cold leg and does not pass the meter. A loop that circulates by itself still reads, 2.5 % at 48 hours after shutdown and 2.1 % with the cooldown system running beside it. A save from before loads.
 - **The diagram, the true values and the chart agree with the meter.** With only the cooldown system running, the coolant pipes at the steam generator and pump stand still; the reactor and the pipes at it keep moving. The true value of coolant flow reads PUMP OFF and says the cooldown system moves water through the reactor only, not 4 % NATURAL CIRC.
+### New board only (`?board=new`, hidden, 1.13): alarm list, Readings button, glow, Rewind (2026-12-27)
+
+- **The alarm list is always there.** It has no Close button, and a board that was saved with the list closed shows it again. At its smallest it shows Ack All and three alarms.
+- **Readings is one button.** A press anywhere on it changes between Main and All.
+- **A soft light behind a part shows what a control moves**, in place of the outline. Walkthrough steps, lists and the Instructor use it too, in their own colors. The machines of the tab under the pointer have a fainter one, in place of grey boxes.
+- **Rewind is in two places:** beside the clock and beside the gear of the strip chart. In a narrow, tall window the logo no longer covers it.
+
 ### New board only (`?board=new`, hidden, 1.13): gauges that stand still (2026-12-26)
 
 - **Turbine, neck and condenser are one machine, and the condenser is a third narrower.** The casing's walls run down into the shell in one line, and the steam space is one from the last blades to the tubes, also when the turbine is tripped or the vacuum is lost. The neck is short, with a slim bellows; the shell has two tubes a pass, fewer drops and one support plate. At 1366x768 the level scale has its figures outside the shell. Condenser, hotwell, tower and dump line stand higher; the feedwater row has the room.

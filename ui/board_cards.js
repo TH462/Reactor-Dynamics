@@ -560,25 +560,37 @@
     var c = t.closest('.cc-tile[data-item]'), i = c && c.getAttribute('data-item'); if (ACT[i]) return [i];
     return row ? [].map.call(row.querySelectorAll('.cc-tile[data-item]'), function (q) { return q.getAttribute('data-item'); }).filter(function (q) { return ACT[q]; }) : [];
   }
+  /* On the desktop a soft light from behind (owner, 2026-12-27: "a nice glow coming from behind/around it"): machines by RD.PwrBoard.glow, a pipe as strokes in each other, wider and fainter, in a drawing no larger than the pipes */
+  function soft(ways, cls, much, ink) {
+    var G = RD.PwrBoard.glow, S = G.steps(much), r = S[0][0] + 30, X = [], Y = []; ways.forEach(function (w) { w[1].forEach(function (q) { X.push(q[0]); Y.push(q[1]); }); (w[2] || []).forEach(function (q) { X.push(q[0]); Y.push(q[1]); }); });
+    var x = Math.min.apply(0, X) - r, y = Math.min.apply(0, Y) - r, W = Math.max.apply(0, X) + r - x, H = Math.max.apply(0, Y) + r - y, s = sv('svg', { 'class': cls, width: W, height: H, viewBox: [x, y, W, H].join(' '), 'aria-hidden': 'true', style: 'left:' + x + 'px;top:' + y + 'px' });
+    S.forEach(function (q, n) { ways.forEach(function (w) { if (!w[1].length) return; var e = sv('polyline', { points: window.StdPipe.pointsAttr(w[1]), style: 'stroke-width:' + (+w[3] + 2 * q[0]).toFixed(1) + ';stroke-opacity:' + q[1].toFixed(4) + ';stroke-linecap:round' + (ink ? ';stroke:' + ink : '') }, s); if (!n && w[0]) e.setAttribute('data-hit', w[0]); }); });
+    return s;
+  }
+  function wide_(t) { return window.StdPipe.SIZES[LAY.pipes.filter(function (q) { return q[0] === t; })[0][4]] + 6; }   // bore and walls
+  function behind(want) {
+    var G = RD.PwrBoard.glow, hand = {}, ways = []; Object.keys(want).forEach(function (t) { if (BIT[t]) return; var w = LAY.ways.filter(function (q) { return q[0] === t; })[0]; if (w) ways.push([t, w.slice(1), null, wide_(t)]); else hand[t] = '#ffffff'; });
+    G.set('hand', hand); G.drop(el.softP); el.softP = null; if (ways.length) G.show(G.layer().appendChild(el.softP = soft(ways, 'cc-glow cc-soft'))); G.drop(el.softB); el.softB = null;
+  }
   function acts(ids) {
     if (pp()) PP.point(ids); var want = {}; ids.forEach(function (i) { ACT[i].forEach(function (t) { want[t] = 1; }); }); var key = Object.keys(want).join(); if (!el || (el.act || '') === key) return; el.act = key;
     [].forEach.call(el.stage.querySelectorAll('.cc-hit, .cc-full'), function (x) { x.classList.remove('cc-hit', 'cc-full'); }); el.glow.textContent = '';
     Object.keys(want).forEach(function (t) {
       if (BIT[t]) { tile(BIT[t][0]).classList.add('cc-full'); if (BIT[t][0] === 'reactorVessel') el.rvg.reactor.forEach(function (g) { g.classList.add('cc-full'); }); return; } var w = LAY.ways.filter(function (q) { return q[0] === t; })[0];
       if (!w) { tile(t).classList.add('cc-hit'); return; }
-      [].forEach.call(el.stage.querySelectorAll('[data-pipe="' + t + '"]'), function (g) { g.classList.add('cc-full'); }); sv('polyline', { points: window.StdPipe.pointsAttr(w.slice(1)), 'data-hit': t, style: 'stroke-width:' + (LAY.pipes.filter(function (q) { return q[0] === t; })[0][4] + 7) }, el.glow);
-    }); bits();
+      [].forEach.call(el.stage.querySelectorAll('[data-pipe="' + t + '"]'), function (g) { g.classList.add('cc-full'); }); if (!pp()) sv('polyline', { points: window.StdPipe.pointsAttr(w.slice(1)), 'data-hit': t, style: 'stroke-width:15' }, el.glow);
+    }); if (pp()) behind(want); bits();
   }
   function bits() {
-    var on = (el.act || '').split(',').filter(function (t) { return BIT[t]; }), n = 0; if (!on.length && !el.bits.firstChild) return; var a = on.length && el.bits.getScreenCTM();
+    var on = (el.act || '').split(',').filter(function (t) { return BIT[t]; }), n = 0, pl = pp(), host = pl ? el.softB : el.bits; if (!on.length && !(host && host.firstChild)) return; if (pl && !host) { host = el.softB = el.stage.appendChild(mk('div', 'cc-soft-bits')); host.setAttribute('aria-hidden', 'true'); } var a = on.length && el.bits.getScreenCTM();
     on.forEach(function (t) {
       var q = [].slice.call(tile(BIT[t][0]).querySelectorAll(BIT[t][1])); if (t === 'rods' || t === 'shut') q = [].slice.call(q[0].querySelectorAll('[data-role="rv-rod"]'));
       var B = q.map(function (e) { return e.getBoundingClientRect(); }).filter(function (b) { return b.width && b.height; });
       if (t === 'core' && B.length) B = [{ left: Math.min.apply(0, B.map(function (b) { return b.left; })), top: Math.min.apply(0, B.map(function (b) { return b.top; })), right: Math.max.apply(0, B.map(function (b) { return b.right; })), bottom: Math.max.apply(0, B.map(function (b) { return b.bottom; })) }];
-      B.forEach(function (b) { var k = 1 / a.a, e = el.bits.childNodes[n++] || sv('rect', { rx: 4 }, el.bits), v = { x: (b.left - a.e) * k - 3, y: (b.top - a.f) * k - 3, width: (b.right - b.left) * k + 6, height: (b.bottom - b.top) * k + 6 };
-        Object.keys(v).forEach(function (z) { e.setAttribute(z, v[z].toFixed(1)); }); e.setAttribute('data-hit', t); });
+      B.forEach(function (b) { var k = 1 / a.a, e = host.childNodes[n++] || (pl ? host.appendChild(mk('div', 'cc-bit')) : sv('rect', { rx: 4 }, host)), v = { x: (b.left - a.e) * k - 3, y: (b.top - a.f) * k - 3, width: (b.right - b.left) * k + 6, height: (b.bottom - b.top) * k + 6 };
+        if (pl) { e.style.left = (v.x + 2).toFixed(1) + 'px'; e.style.top = (v.y + 2).toFixed(1) + 'px'; e.style.width = (v.width - 4).toFixed(1) + 'px'; e.style.height = (v.height - 4).toFixed(1) + 'px'; } else Object.keys(v).forEach(function (z) { e.setAttribute(z, v[z].toFixed(1)); }); e.setAttribute('data-hit', t); });
     });
-    while (el.bits.childNodes.length > n) el.bits.lastChild.remove();
+    while (host.childNodes.length > n) host.lastChild.remove(); if (pl && !host.classList.contains('lit')) RD.PwrBoard.glow.show(host);
   }
   /* the other way: a machine under the pointer shows its controls when their tab is there (the tab is lit by near()) */
   function hint(h) {
@@ -624,7 +636,7 @@
   /* a valve lit in the diagram: its key is on the panel, and a text names that tab (2026-12-27) */
   var KEYOF = { porv: 'bdVlvPorv', imrppb3kuav: 'bdVlvBlock', imrpp99kx2y: 'bdVlvMsiv', imrpp2g2m8k: 'bdVlvAfw', imrppxt2aqd: 'bdVlvAccum' };
   function guide() {
-    if (!el) return; var want = {}, lit = {};
+    if (!el) return; if (pp()) RD.PwrBoard.glow.halos(); var want = {}, lit = {};
     GLOW.forEach(function (c) { [].forEach.call(all('.' + c), function (h) {
       var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id; if (pp() && KEYOF[id]) id = KEYOF[id];
       if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1; if (lit[id] && pp() && !homeOf[id]) return;   // it stands in the diagram, not under a tab
@@ -740,5 +752,5 @@
     if (!best) return false;
     n.style.maxWidth = best.m + 'px'; n.style.left = best.x + 'px'; n.style.top = best.y + 'px'; return true;
   }
-  RD.BoardCards = { again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
+  RD.BoardCards = { soft: soft, wide: wide_, again: function () { if (!on || !el) return; if (RD.PwrBoard.releaseHeld) RD.PwrBoard.releaseHeld(); keep0 = open; rebuild(); }, home: function (id) { return homeAt(SAME[id] || id); }, init: init, prepare: prepare, mounted: mounted, noTab: NOTAB, tick: tick, note: note, show: function (k) { show(k); }, state: function () { return { on: on, small: small, open: open, page: page, left: el && el.left, mark: mark, near: el && el.near, grow: el && el.grow }; } };
 })();

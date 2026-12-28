@@ -192,9 +192,9 @@ Click a gauge to see it large, with the last ten minutes and every limit written
 | Turbine | T | **Turbine**, **Condenser** |
 | Emergency | E | The controls most accidents need, repeated from the other tabs |
 
-- **Readings on the diagram.** They do not depend on the open tab. The switch **Readings** at the edge of the diagram chooses **Main** or **All**. With **Main**, another reading appears at its machine when it turns yellow or red or when a walkthrough step names it, and goes after it has been normal for 30 seconds. **All** needs a larger window than 1366 by 768.
+- **Readings on the diagram.** They do not depend on the open tab. The **Readings** button at the edge of the diagram changes between **Main** and **All**. The one you see now is lit. With **Main**, another reading appears at its machine when it turns yellow or red or when a walkthrough step names it, and goes after it has been normal for 30 seconds. **All** needs a larger window than 1366 by 768.
 - **From the diagram.** Click a part of the plant to open its tab. The parts that belong to the tab get a quiet frame. Press the letter of the open tab to go back to the tab before it.
-- **From a control.** Point at a control and the part it controls gets an outline.
+- **From a control.** Point at a control and a glow appears behind the part it controls.
 - **The range to keep.** When a walkthrough step names a range, the gauge marks it in light blue. The number is green inside the range and yellow outside it.
 - **Two flows.** Under Main feed one bar compares feed with steam, and under Charging one compares charging with letdown. The mark stands in the middle when the two are equal.
 - **Colored tabs.** A tab turns yellow or red when an alarm belongs to it.
@@ -279,16 +279,15 @@ There is one more warning. If putting a blocked trip back in service would trip 
 <<<
 The plant can also refuse. The control stays where it was and a message says why. A refusal does no harm.
 ===
-The side panel is the column at the far right, with the clock and three tabs. The first tab is **Instructor** in free play. During a walkthrough it is called **Walkthrough**, and during a scenario **Scenario**. The side panel, the chart and the alarm list each have a **Close** button. What you close gets a button in the bar under the diagram: **Chart**, **Alarms** or, for the side panel, the name of its first tab. Press it to open that part again. The board remembers what you closed.
+The side panel is the column at the far right, with the clock and three tabs. The first tab is **Instructor** in free play. During a walkthrough it is called **Walkthrough**, and during a scenario **Scenario**. The side panel has a **Close** button, and the chart has one in its settings. What you close gets a button in the bar under the diagram: **Chart** or, for the side panel, the name of its first tab. Press it to open that part again. The board remembers what you closed. The alarm list is always there.
 >>>
 <<<
 
 ===
 
 - **Side panel closed.** The clock, the speeds and **Main Menu** move into the bar. The alarm list moves beside the diagram, and the chart gets the whole width.
-- **All three closed.** The diagram is at its largest.
+- **Both closed.** The diagram is at its largest, with the alarm list beside it.
 - **A message while the side panel is closed.** The button for the side panel turns yellow and gets a dot. Press it to read the message.
-- **An alarm while the list is closed.** The list does not open by itself. The **Alarms** button shows how many alarms there are and names the newest. It is yellow, or red for the most serious alarms.
 
 If you close the side panel during a walkthrough, a step line takes its place. It says what to do now and which check is still **To be met**, and it has the **Rewind step** and **Continue** buttons. When the Instructor has a message, the line says so. Press **Walkthrough** to read it. Its left edge is yellow while there is something to do, green when the step is done and red when the reactor has tripped.
 
@@ -990,6 +989,11 @@ You control one thing, under **Condenser** on the Turbine tab: **Cooling water**
 The plant's clock is at the top of the side panel. The ▶ button beside it starts and stops the plant. When you start it again it always runs at 1×.
 ===
 The ▶ button beside the plant's clock starts and stops the plant. When you start it again it always runs at 1×.
+>>>
+<<<
+Press **Rewind** on the chart, then click the moment you want. The plant goes back to the nearest mark. In free play there is a mark for every 20 seconds you have played, and the last 32 are kept, about 10 minutes. **Esc** cancels.
+===
+**Rewind** is in two places: beside the clock, and beside the **⚙** button of the chart under the diagram. Press either one, then click the moment you want on that chart. The plant goes back to the nearest mark. In free play there is a mark for every 20 seconds you have played, and the last 32 are kept, about 10 minutes. **Esc** cancels.
 >>>
 
 ## ch4_how_it_works.md

@@ -52,8 +52,7 @@
 /* the machines of the open tab on a quiet plate; the building a faint outline behind everything. Nothing is dimmed */
 .cc.pp .cc-shade { opacity: 0; }
 .pp .cc-bldg { fill: #0c1117; } .pp .cc-wash { opacity: 0; } .pp .cc-wall { stroke: #33414d; stroke-width: 2; } .pp .cc-core { stroke: none; }
-.pp .pp-mine polyline { stroke: var(--tint); opacity: .5; } .pp-mine rect { fill: var(--tint); fill-opacity: .1; stroke: var(--tint); stroke-width: 1.3; stroke-opacity: .55; }
-.pp .cc-half.cc-sel:not(.cc-near), .pp .cc-half.cc-open:not(.cc-near) { opacity: 0; } .pp .cc-half.cc-near { opacity: .75; stroke-width: 2; }
+.pp .cc-half.cc-sel:not(.cc-near), .pp .cc-half.cc-open:not(.cc-near) { opacity: 0; } .pp .cc-half.cc-near { opacity: .22; stroke-width: 7; }
 /* Overview: the added readings stand back behind the essential ones; yellow and red at full strength */
 .pp .cc-tag.pp-more { --tl: 15px; } .pp .cc-tag.pp-more .cc-lab, .pp-li .cc-lab { font-size: 11.5px !important; color: #8497a6 !important; } .cc.pp .cc-tag.pp-more .cc-copy, .cc.pp .pp-li .cc-copy { font-size: 12.5px; font-weight: 600; } .pp .cc-tag.pp-more .cc-u, .pp-li .cc-u { font-size: 11px !important; }
 .pp-list { position: absolute; z-index: 4; cursor: pointer; display: grid; gap: 0; } .pp-li { display: flex; gap: 5px; align-items: baseline; height: 15px; line-height: 15px; white-space: nowrap; text-shadow: 0 0 3px #05090d, 0 0 3px #05090d; } .cc.pp .pp-li * { line-height: 15px !important; }
@@ -64,10 +63,12 @@
 /* the added readings are 11 px on the screen or more in every window that draws them all */
 .cc.pp:not(.pp-col) { --more: max(11.5px, calc(11.05px / var(--bd-s, 1))); } .cc.pp .cc-tag.pp-more .cc-lab, .cc.pp .cc-tag.pp-more .cc-u, .cc.pp .pp-li .cc-lab, .cc.pp .pp-li .cc-u { font-size: var(--more) !important; }
 /* the switch at the edge of the diagram: which readings stand in it. Screen pixels */
-.pp-read { position: absolute; transform: scale(calc(1 / var(--bd-s, 1))); transform-origin: 0 100%; z-index: 6; display: flex; flex-wrap: wrap; width: 92px; font: 600 12px/16px var(--font-ui, system-ui, sans-serif); color: #93a5b3; }
-.pp-read span { width: 100%; margin-bottom: 3px; } .pp-read button { flex: 1; height: 24px; padding: 0; font: inherit; color: #b3c2ce; background: #131c26; border: 1px solid #33475a; cursor: pointer; } .pp-read span + button { border-radius: 4px 0 0 4px; border-right: 0; } .pp-read button:last-child { border-radius: 0 4px 4px 0; }
-.pp-read button:hover:not(:disabled) { background: #1c2a38; } .pp-read button[aria-pressed="true"] { background: #2c4257; color: #f2f6fa; } .pp-read button[aria-disabled] { color: #6d7d8a; cursor: default; }
-.pp-read span { white-space: nowrap; } /* it stands in the corner that the containment's round top leaves free (owner, 2026-12-26) */ .pp-read.pp-top { transform-origin: 0 0; } .pp-read.pp-tight { width: 58px; } .cc-small .pp-read.pp-tight span { position: absolute; left: 0; top: 24px; display: none; } .cc-small .pp-read.pp-tight.pp-says span { display: block; } .cc-small .pp-read.pp-tight { width: 51px; } .cc-small .pp-read.pp-tight button { height: 18px; font-size: 11.5px; } .cc-small .pp-read.pp-tight button:first-of-type { border-radius: 4px 0 0 4px; border-right: 0; } /* the small window has room for the keys only; the word comes with its notice */ .pp-read.pp-tight span { margin-bottom: 1px; } .pp-read.pp-tight button { height: 20px; }
+.pp-read { position: absolute; transform: scale(calc(1 / var(--bd-s, 1))); transform-origin: 0 0; z-index: 6; font: 600 12px/16px var(--font-ui, system-ui, sans-serif); } /* a large window: it stands in the corner that the containment's round top leaves free (owner, 2026-12-26), and grows with it */
+.pp-read button { display: block; width: clamp(62px, calc(62px * var(--bd-s, 1)), 84px); height: 38px; padding: 2px 3px 3px; font: inherit; color: #93a5b3; background: #131c26; border: 1px solid #4a6178; border-radius: 5px; cursor: pointer; } .pp-read button:hover { background: #1f2f3f; border-color: #7f9bb3; } .pp-read button:focus-visible { outline: 2px solid #6fd3e8; outline-offset: 1px; }
+.pp-read button span { display: block; pointer-events: none; } .pp-read .pp-rt { font-size: 11.5px; line-height: 13px; } .pp-read .pp-two2 { display: flex; line-height: 18px; } .pp-two2 span { flex: 1; border-radius: 3px; color: #93a5b3; } .pp-read[data-on="main"] .pp-main, .pp-read[data-on="all"] .pp-all { background: #dfe7ec; color: #0d141b; }
+/* a small window: that corner is 33 px wide at this height, so the button stands over the building's outline, clear of the fans and the gauges; its heading is in its hover text */
+.cc-small .pp-read button { width: 66px; height: 28px; padding: 3px; } .cc-small .pp-read .pp-rt { display: none; } .cc-small .pp-read .pp-two2 { line-height: 20px; }
+.pp-note { position: absolute; left: 0; top: calc(100% + 3px); padding: 3px 6px; white-space: nowrap; color: #f2f6fa; background: #1c2a38; border: 1px solid #4a6178; border-radius: 4px; } .pp-note[hidden] { display: none; }   /* over the fans for four seconds */
 .pp-down { position: absolute; z-index: 9; right: 0; bottom: 0; left: 0; height: 30px; padding: 10px 10px 0; border: 0; border-radius: 0; background: linear-gradient(#0b111800, #0b1118 30%); color: #9fd0ff; font: 600 12px/18px var(--font-ui, system-ui, sans-serif); text-align: center; cursor: pointer; } .pp-down[hidden] { display: none; } .cc.pp .pp-down { width: auto; }
 
 .cc.pp-ctmt .cc-wall { stroke: #b9cbd8; } .cc.pp-ctmt .cc-wash { opacity: .12; }   /* the Containment tab: the building is its machine */
@@ -118,7 +119,6 @@
 .cc.pp .cc-tag:not(.cc-line1):not(.cc-r):not(.pp-in) { align-items: flex-start; }   /* name and figure are as wide as their words, not as each other */
 /* running: light and turning; shut off: dull grey and still (owner, 2026-12-27) */
 .pp .cc-ctmt:not(.cc-fansoff) .cc-fan :is(circle, path) { opacity: .85; } .pp .cc-ctmt.cc-fansoff .cc-fan :is(circle, path) { opacity: .3; }
-.pp-read span { background: #0a1017; }   /* its notice in a small window lies over the fans for four seconds */
 
 /* THE GAUGES OVER THE REACTOR, ui/board_cluster.js: no frame, every text at its fixed place */
 .pp-rx.pp-cl { display: block; padding: 0; border: 0; background: none; } .pp-cls { position: absolute; left: 0; top: 0; overflow: visible; }

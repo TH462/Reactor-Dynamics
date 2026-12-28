@@ -9,7 +9,7 @@ var path = require('path'), fs = require('fs'), URL = 'file://' + path.join(__di
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d) + ')' : '')); }
 /* in the page: drive, then read. pipe: + runs in its colour, 0 its colour and still, - grey */
 async function drive(J) {
-  var s = RD.__dev.service(), i; s.stop(); s.attentionStops = false; [].forEach.call(document.querySelectorAll('.pp-read button'), function (b) { if (b.textContent === 'All') b.click(); });
+  var s = RD.__dev.service(), i; s.stop(); s.attentionStops = false; (function (all) { var e = document.querySelector('.pp-read'), b = e && e.querySelector('button'); if (b && (e.getAttribute('data-on') === 'all') !== all) b.click(); }(true));
   function go(t) { var e = s.simTime + t; s.timeAcceleration = 1; while (s.simTime < e) { s.advanceCycles(1); if (++go.n % 10 === 0) RD.BoardSystems.stateOf('makeup', s.assembleSnapshot()); } } go.n = 0;
   for (i = 0; i < J.length; i++) typeof J[i] === 'number' ? go(J[i]) : s.handleCommand(J[i]);
   var n = s._assembleWithInstructor(); n.metadata.running = true; s._broadcast(n); await new Promise(function (d) { setTimeout(d, 500); });

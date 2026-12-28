@@ -101,11 +101,15 @@
   if (RD.BoardLayout.NOW !== 'desk') { DOES.ims3w1cb6jc = '=w:injection'; DOES.imsgti0gnpf = '=w:letdown'; DOES.imsgti1p0rm = '=w:charging'; delete DOES.imrppyp0wfo; }   /* the word also says what the system does (ui/board_systems.js); the accumulator's valve has its own word over the tank */
   var BUSY = { '=fans': /^(?!Running)./, '=cspray': /^(?!Ready)./, ims3wy5oym4: /^(?!HOLD)./, ims3xw3vue6: /^(?!STANDBY)./, imrppq5r7kw: /^(?!Coolant temp|Steam press|\u2014)./, ims3w61jjbi: /^(?!STANDBY)./, '=w:injection': /^(?!STANDBY|OFF)./, '=w:boron': /^(?!HOLD)./, imrppztrng1: /^(?!ARMED)./ };
   function does(h) { Object.keys(DOES).forEach(function (i) { var t = h.tags[i], c, p; if (!t) return; c = h.copy(DOES[i]); c.classList.add('pp-st'); t.st = DOES[i]; t.sx = c; p = t.e.querySelector('.cc-copy'); (t.e.classList.contains('cc-line1') ? t.e : p).appendChild(c); }); }
+  /* ONE BUTTON (owner, 2026-12-27: "Make the readings main/all one toggle button, it was fiddly trying to click on the small, individual buttons."): a press anywhere on it changes over. Both words stay on it, the one that is shown filled; pressed, it says
+   * so to a screen reader. In a small window the readings have no room: the press says that */
   function choice(h) {
-    var e = h.stage.appendChild(mk('div', 'pp-read pp-top' + ' pp-tight')), lab; e.style.left = h.x + 'px'; e.style.top = h.y + 'px'; e.setAttribute('role', 'group'); e.setAttribute('aria-label', 'Readings on the diagram'); lab = e.appendChild(mk('span', '', 'Readings'));
-    [['Main', false], ['All', true]].forEach(function (a) { var b = e.appendChild(mk('button', '', a[0])), set = function () { b.setAttribute('aria-pressed', every === a[1] && !(h.small && every) || h.small && !a[1] ? 'true' : 'false'); }; b.type = 'button'; set();
-      if (h.small && a[1]) { b.setAttribute('aria-disabled', 'true'); b.title = 'All readings need a larger window'; } else b.title = a[1] ? 'Show every reading on the diagram' : 'Show the main readings; another one appears when it leaves its limits or a step names it';
-      b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small && a[1]) { put(lab, 'All needs a larger window'); e.classList.add('pp-says'); setTimeout(function () { put(lab, 'Readings'); e.classList.remove('pp-says'); }, 4000); return; } if (h.small) return; every = a[1]; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} [].forEach.call(e.querySelectorAll('button'), function (q) { q.setAttribute('aria-pressed', (q === b) + ''); }); h.tick(); }); });
+    var e = h.stage.appendChild(mk('div', 'pp-read pp-top')), b = e.appendChild(mk('button', '')), say = e.appendChild(mk('div', 'pp-note', 'All needs a larger window')), w, all = function () { return every && !h.small; }; e.style.left = h.x + 'px'; e.style.top = h.y + 'px'; b.type = 'button'; say.hidden = true; say.setAttribute('role', 'status');
+    b.appendChild(mk('span', 'pp-rt', 'Readings')); w = b.appendChild(mk('span', 'pp-two2')); w.appendChild(mk('span', 'pp-main', 'Main')); w.appendChild(mk('span', 'pp-all', 'All'));
+    var set = function () { var a = all(); e.setAttribute('data-on', a ? 'all' : 'main'); b.setAttribute('aria-label', 'Readings on the diagram: ' + (a ? 'all of them. Press for the main ones' : 'the main ones. Press for all'));
+      b.title = h.small ? 'The main readings are shown. All readings need a larger window' : a ? 'All readings are shown. Press to show the main ones only' : 'The main readings are shown; another one appears when it leaves its limits or a step names it. Press to show all'; };
+    set(); b.setAttribute('data-scanner-hint', 'Readings: chooses whether the diagram shows the main readings or all of them.');
+    b.addEventListener('click', function (x) { x.stopPropagation(); if (h.small) { say.hidden = false; setTimeout(function () { say.hidden = true; }, 4000); return; } every = !every; try { localStorage.setItem(KEY, every ? 'all' : 'main'); } catch (x) {} set(); h.tick(); });
   }
   var LISTS = [
     [541, 380, '', 'reactor', [['Startup rate', 'imro6qsncb9']], 'pp-group'], [541, 395, '', 'reactor', [['Source', 'imro6qutiht']], 'pp-group'], [625, 395, '', 'reactor', [['Interm.', 'imro6rctcgm']]],
@@ -210,14 +214,16 @@
     var t = e.appendChild(mk('div', 'pp-track')); ['ok', 'mid', 'goal', 'is'].forEach(function (x) { q[x] = t.appendChild(mk('i', 'pp-' + x)); }); aims.push(q); return e; }; }
   var again = null, ro = null;
 
-  /* ---- the machines of a tab: a quiet plate under them and a line under their pipes, while the pointer is on the tab or on one of them. At rest the diagram is the same whatever tab is open ---- */
+  /* ---- the machines of a tab: a faint light behind them and their pipes, in their own shape (owner, 2026-12-27: "a nice glow coming from behind/around it"), while the pointer is on the tab or on one of them. At rest the diagram is the same whatever tab is open ---- */
   var at0 = null;
   function mark(c) {
-    if (!c && !(c = at0)) return; at0 = c; var k = c.el.near || '', L = c.LAY, g = c.el.mine; c.el.stage.classList.toggle('pp-ctmt', k === 'containment'); if (g && g.__k === k) return; if (!g) { g = c.el.mine = document.createElementNS(NS, 'svg'); g.setAttribute('class', 'cc-glow pp-mine'); c.el.stage.insertBefore(g, c.el.glow); g.setAttribute('width', 2400); g.setAttribute('height', 1600); }
-    g.__k = k; g.textContent = ''; g.setAttribute('class', 'cc-glow pp-mine cc-g-' + ({ secondary: 'secondary', turbine: 'turbine', emergency: 'emergency' }[k] || 'primary'));
-    L.ways.forEach(function (w) { if (L.whose[w[0]] !== k) return; var e = document.createElementNS(NS, 'polyline'); e.setAttribute('points', window.StdPipe.pointsAttr(w.slice(1))); e.style.strokeWidth = L.pipes.filter(function (q) { return q[0] === w[0]; })[0][4] + 7; g.appendChild(e); });
+    if (!c && !(c = at0)) return; at0 = c; var k = c.el.near || '', L = c.LAY, g = c.el.mine; c.el.stage.classList.toggle('pp-ctmt', k === 'containment'); if (g ? g.__k === k : !k) return; var ways = [], own = {}, G = RD.PwrBoard.glow; G.drop(g); c.el.mine = null; if (!k) { G.set('tab', {}); return; }
+    var cls = 'cc-glow cc-soft pp-mine cc-g-' + ({ secondary: 'secondary', turbine: 'turbine', emergency: 'emergency' }[k] || 'primary');
+    L.ways.forEach(function (w) { if (L.whose[w[0]] === k) ways.push([null, w.slice(1), null, RD.BoardCards.wide(w[0])]); });
     var P = Object.assign({}, L.parts), big = function (i, tab) { var q = L.at[i]; if (q) P[i] = [tab, q.x, q.y, q.w, q.h]; }; big('reactorVessel', 'reactor'); big('steamGenerator', 'secondary');   // the two big ones stand in no list of parts
-    Object.keys(P).forEach(function (i) { var a = P[i]; if (k === 'emergency' ? !c.bright[i] : a[0] !== k) return; /* Emergency has no machines of its own: what its keys move */ var e = document.createElementNS(NS, 'rect'), d = 5; [['x', a[1] - d], ['y', a[2] - d], ['width', a[3] + 2 * d], ['height', a[4] + 2 * d], ['rx', 9]].forEach(function (q) { e.setAttribute(q[0], q[1]); }); g.appendChild(e); });
+    Object.keys(P).forEach(function (i) { var a = P[i]; if (k === 'emergency' ? !c.bright[i] : a[0] !== k) return; /* Emergency has no machines of its own: what its keys move */ own[i] = 1; });
+    g = c.el.mine = ways.length ? RD.BoardCards.soft(ways, cls, 0.5, 'var(--tint)') : document.createElementNS(NS, 'svg'); g.setAttribute('class', cls); g.__k = k;
+    G.layer().appendChild(g); var ink = '~' + getComputedStyle(g).getPropertyValue('--tint').trim(); Object.keys(own).forEach(function (i) { own[i] = ink; }); G.set('tab', own); G.show(g);
   }
 
   /* one colour for one reading: ΔREF has its colour from its own gauge, and every copy of it, on the diagram and in the panel, from there */

@@ -3,30 +3,24 @@
 .app:not(.cp) :is(.cp-close, .cp-keys, .cp-step) { display: none; }   /* another plant's board */
 .cp-close, .cp .cp-close { flex: 0 0 auto; white-space: nowrap; font-size: 12px; padding: 3px 8px; color: var(--text); border: 1px solid var(--border); background: var(--bg-elevated); }
 .cp .tabbar > .cp-close { flex: 0 0 auto; margin: 3px 4px 3px auto; }
-.cp .chart-ctl > .cp-close, .cp .alarm-head > .cp-close { margin-left: 4px; }
+.cp .chart-ctl > .cp-close { margin-left: 4px; }
 .cp-bar { display: flex; align-items: stretch; gap: 8px; margin-top: 4px; flex: 0 0 auto; min-width: 0; }
 .cp-bar > .scanline { flex: 1 1 0; min-width: 0; margin-top: 0; }
 .cp-keys { display: flex; gap: 8px; flex: 0 0 auto; }
 .cp-key { display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; font-size: 12px; padding: 0 12px; color: var(--text); }
 .cp-key[hidden], .cp-step[hidden] { display: none; }
 .cp-key b { font-weight: 600; }
-#cpKey-alarms { width: 236px; justify-content: flex-start; }   /* one width for every alarm: nothing beside it moves */
-#cpKey-alarms b { flex: 0 0 auto; }
-.cp-name { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; text-align: left; font-weight: 500; color: var(--text-2); }
-#cpKey-alarms[data-tone="y"] { border-color: #d0a238; color: #ffd166; }
-#cpKey-alarms[data-tone="r"] { border-color: #d9583c; color: #ff8a70; }
-#cpKey-alarms[data-tone] .cp-name { color: inherit; }
-#cpKey-alarms[data-tone="y"][data-new] { background: #4a3a10; }
-#cpKey-alarms[data-tone="r"][data-new] { background: #56190f; color: #ffd9cf; }
 .cp-key:focus-visible, .cp-close:focus-visible, .cp-step .btn:focus-visible { outline: 2px solid #6fd3e8; outline-offset: 1px; }
 
 #cpKey-side { position: relative; } #cpKey-side[data-news] { border-color: #d0a238; color: #ffd166; }
 #cpKey-side[data-news]::after { content: ''; position: absolute; top: -4px; right: -4px; width: 10px; height: 10px; border-radius: 50%; background: #ffd166; border: 2px solid var(--bg-plant); }
 
 /* closed parts */
-.app.cp.cp-nochart .bottom-row > .strip-chart, .app.cp.cp-noalarms .bottom-row > .alarm-panel, .app.cp.cp-nochart.cp-noalarms .bottom-row, .app.cp.cp-nochart.cp-noalarms > .bd-split-h { display: none; }
+.app.cp.cp-nochart .bottom-row > .strip-chart { display: none; }
+/* the alarm list is always there, and its row never lower than its heading with Ack All and three alarms need: BOTTOM_MIN in diagram/board/pwr_board.js is the same number */
+.app.pwr-synoptic.cp:not(.pv) .plant-area > .bottom-row { min-height: 180px; }
 .app.pwr-synoptic.cp.cp-nochart .plant-area > .bottom-row > .alarm-panel { flex: 1 1 0; max-width: none; }
-/* the side panel closed, the alarm list open: it stands beside the diagram. The two halves of the row under the diagram are then places of this grid */
+/* the side panel closed: the alarm list stands beside the diagram. The two halves of the row under the diagram are then places of this grid */
 .app.pwr-synoptic.cp.cp-hold .plant-area, .app.pwr-synoptic.cp.cp-tall .plant-area { display: grid; grid-template-columns: minmax(0, 1fr) var(--cp-w); }
 .app.cp.cp-hold .plant-area { --cp-w: var(--simcol-w, 360px); grid-template-rows: minmax(0, 1fr) auto auto; grid-template-areas: "v a" "b b" "c c"; } .app.cp.cp-hold.cp-line .plant-area { grid-template-rows: 190px minmax(0, 1fr) auto auto; grid-template-areas: "v s" "v a" "b b" "c c"; }
 .app.cp.cp-tall .plant-area { --cp-w: 242px; grid-template-rows: minmax(0, 1fr) auto; grid-template-areas: "v a" "b b"; } .app.cp.cp-tall.cp-line .plant-area { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "s s" "v a" "b b"; }
@@ -66,7 +60,7 @@
 .cp-step .btn { white-space: nowrap; font-size: 13px; height: 32px; padding: 0 12px; }
 .cp-step .btn[aria-disabled] { opacity: .45; cursor: default; }
 .cp-go:not([aria-disabled]) { background: #1f6b45; border-color: #43b57c; color: #fff; }
-@media (max-width: 1450px) { #cpKey-alarms { width: 190px; } .cp-key { padding: 0 9px; } .cp-keys, .cp-bar { gap: 6px; } .cp-step { grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto auto; } .cp.cp-side .cp-bar .warp-row { max-width: 130px; } }
+@media (max-width: 1450px) { .cp-key { padding: 0 9px; } .cp-keys, .cp-bar { gap: 6px; } .cp-step { grid-template-columns: auto minmax(0, 1fr) minmax(0, 220px) auto auto; } .cp.cp-side .cp-bar .warp-row { max-width: 130px; } }
 .app.cp:not(.cp-any) .cp-keys { display: none; }
 .cp-hold .cp-step { height: auto; margin: 0; padding: 10px 10px 10px 12px; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; align-items: start; gap: 6px 8px; } .cp-hold .cp-step > :not(.btn) { grid-column: 1 / -1; } .cp-hold .cp-act { -webkit-line-clamp: 3; }   /* a card of one height, whatever it says */
 /* 1280 wide with the reason in the bar: the Scanner's name makes way, else its key moved 16 px and stood out of its box */
