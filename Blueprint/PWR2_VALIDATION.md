@@ -11744,3 +11744,102 @@ The pair moves little (seed 42; 1 / 5, 0.36 / 1.8, 0.13 / 0.65): Three Mile Isla
 
 - The slow figure holds whatever the loop does; a real head turns over faster if the loop is hotter than the head.
 - Loss of heat to the air is not modelled apart.
+
+## 144. #970 — BELOW HALF INVENTORY THE RING'S FLOWS ARE SOLVED ON EVERY STEP — 2026-12-28
+
+MEASURED full stack on this lane joined with the vessel head of #976. The table's rows 0.25, 0.7 and 1.0 and the seed and step lines were run again on the merged tree (lane/m13, ab2ed5ef) and repeat to the tenth of a second; the other rows are from lane/head13's engines, which differ from it in no part these rides use. "Before" is the same tree without the change. Times are after the break.
+
+### 144.1 The issue's numbers no longer stood; the fault behind them did
+
+The issue: fuel damage at severity 0.25 between 1,106 and 1,252 s by noise alone. Since then the break chokes and the settled cold leg feeds it from its level (#946), and the plant loses water about a quarter as fast.
+Before this change four seeds already agreed within 1.2 s and an eighth of the step moved the answer 1 %. **The swing of 142.7 was still there, and larger:** 14 to 317 s of a 3,000 s ride with no power, and **with injection back at 600 s it ran every step to the end of the ride**, 790 to 1,290 s,
+misplacing 13 to 21 GJ step by step (signs ignored; the net stays under 0.1). That is what the change removes.
+
+**The change.** Layer 3 hands Layer 2 `ring.solve` while `sys.halfEmpty` stands (on under 0.50 of rated inventory, off over 0.55), and the ring is solved on those steps without asking the 10 % trigger. No new state and no save change: `halfEmpty` and `ringPaid` were saved already. Over half full the arithmetic is as it was, to the last bit.
+
+### 144.2 Fuel damage, blackout 2 s after the break, no auxiliary feedwater
+
+| severity (area) | before, s, seeds 101 / 202 | after, s | swing, s, before / after | misplaced, GJ, before / after |
+|---|---|---|---|---|
+| 0.10 (0.31 in², 2 cm²) | none by 2,980 | none | 0 / 0 | 0.03 / 0.03 |
+| 0.15 | 2,672 / 2,672 | 2,672 / 2,672 | 0 / 0 | 0.3 / 0.3 |
+| 0.20 | 2,213 / 2,212 | 2,213 / 2,213 | 14 / 0.7 | 2.4 / 0.5 |
+| 0.25 | 1,944 / 1,943 | 2,077 / 2,076 | 14 / 2.4 | 2.4 / 0.5 |
+| 0.30 | 1,803 / 1,803 | 2,017 / 2,020 | 29 / 4.3 | 4.6 / 0.6 |
+| 0.36 | 1,676 / 1,676 | 1,873 / 1,873 | 29 / 4.1 | 4.3 / 0.5 |
+| 0.40 | 1,554 / 1,555 | 1,775 / 1,776 | 21 / 4.2 | 3.4 / 0.5 |
+| 0.50 | 1,377 / 1,377 | 1,584 / 1,583 | 28 / 4.8 | 2.9 / 0.4 |
+| 0.60 | 1,227 / 1,227 | 1,402 / 1,399 | 29 / 6.3 | 4.0 / 0.4 |
+| 0.70 | 1,213 / 1,213 | 1,292 / 1,295 | 44 / 5.4 | 5.1 / 0.4 |
+| 0.80 | 1,161 / 1,161 | 1,227 / 1,227 | 56 / 6.0 | 5.8 / 0.4 |
+| 0.90 | 1,123 / 1,123 | 1,210 / 1,165 | 215 / 7 | 6.8 / 0.4 |
+| 1.00 (3.1 in², 20 cm²) | 1,111 / 1,112 | 1,199 / 1,200 | 314 / 8 | 8.8 / 0.4 |
+
+With the turbine-driven auxiliary feed running the times are within 30 s of these. Four seeds (101, 202, 303, 977): 0.25, 2,075.0 to 2,076.5; 0.32, 1,975.4 to 1,975.8 (before, 1,762 to 1,763); 0.45, 1,667.8 to 1,668.1; 0.7, 1,290 to 1,295; 1.0, 1,186 to 1,200. At 0.9 seeds are up to 45 s apart, against 1 before.
+An eighth of the step: 0.25, 2,040 and 2,041 (1.7 % sooner; before, 0.3 % sooner); 0.45, 1,645 and 1,646 (1.4 % sooner; before, 1.1 % later).
+
+**Why later.** At 840 s of the 0.45 ride both plants hold 2,094 kg (4,616 lb). The accumulators come in; the swing carries their cold water back through the steam generator tubes, which cools the generator from 732 to 436 psi (5.05 to 3.01 MPa) within a minute, where the solved flow leaves it at 520 (3.59). Without that the loop pressure falls further, the accumulators give more
+(4,605 kg against 3,846 at 900 s), and the core stays wet longer.
+
+### 144.3 Power back: the hydrogen rides
+
+Severity 0.7, 0.85, 1.0; blackout cleared at 600 and 900 s; seeds 7, 42, 101, 202, 303, 977; 36 rides. Before / after: frozen 0 / 0; worst step 24.7 / 29.9 MJ (the cliff mixing of 142.5); level moves 0.5 points in one step at most / 0.5; net 0.1 / 0.1 GJ; misplaced 11 to 21 / 0.2 to 0.5 GJ. The two freezes and the 14.6 GJ step of 142.7 do not come back.
+**At severity 0.7 with power back at 600 s the fuel fails at 1,829 s, not 1,424.** These rides end at 1,780 s, so 0 of 6 against 6 of 6 fail inside them; that is later, not saved. Water left at 30 min: 0.29 of rated against 0.18.
+
+When power comes back (seed 42; fuel damage, s after the break, before / after; no ride froze):
+
+| power back at | 0.45 | 0.7 | 1.0 |
+|---|---|---|---|
+| 500 s | none / none | 1,488 / 1,925 | 1,149 / 1,287 |
+| 600 | none / none | 1,424 / 1,829 | 1,093 / 1,231 |
+| 700 | none / none | 1,290 / 1,600 | 1,076 / 1,188 |
+| 800 | none / none | 1,223 / 1,408 | 1,074 / 1,173 |
+| 1,000 | none / none | 1,213 / 1,303 | 1,095 / 1,164 |
+
+**Restored power still does not save the core at 0.7 and above**, though the vessel holds 0.2 to 0.3 of its water: the rods dry above it (DESIGN_COMPANION 8.63, separation in the core). At 0.45 it saves it on every ride, and the cladding peaks up to 267 degF (148 degC) hotter than before, 163 cooler with power back at 1,200 s.
+
+**Injection working, pump stopped at 60 s:** 0.6 peaks at 1,529 degF (1,330 before), 0.65 at 1,821 (994 degC), **0.7 is damaged at 1,923 s where it peaked at 1,864 degF**; 0.8 damaged at 1,610 (1,632), 0.9 at 1,443 (1,342), 1.0 at 1,312 (1,224). An eighth of the step at 0.7: 1,922 s, and 1,862 degF before, so each plant had settled on its own answer; the earlier one was the swing's.
+**Injection and pump both running:** no size heats the rods, on either.
+
+### 144.4 Points 3 and 4 of the issue
+
+- *The generator pushing heat into hotter tubes* no longer decides anything: a solved step works each exchange at the temperature the water ends with and hands the rest back (142.3). Refused and returned, 3 to 8 GJ a ride with signs ignored, 0 kJ astray; the hottest metal of the ring is 611 degF (322 degC), where it stood, against up to 1,276 (691) before on rides with no power.
+- *The level climbing beside a melted core* (15 to 29 %) is gone at severity 0.85 cleared at 700 s, 60x (review, 20 seeds): the highest level beside cladding over 2,500 degF (1,371 degC) is 2.7 to 5.1 %, no time over 17 %. On the 36 rides above the largest move in one step is 0.5 points. The surge line still has no resistance.
+
+### 144.5 What else moves
+
+**Over half full, nothing.** 148 values of the true state every 10 s, seed 7, 10x, each ride 15 min to 2 h, 0 fields different: full power, breaks of 1, 5 and 20 %, tube rupture, steam line break, blackout on natural circulation, blackout with the seal leak, cold shutdown. The starts of Three Mile Island, Davis-Besse and the small break keep their gates at the scores they had.
+**Loss of feed with no auxiliary feed** goes under half at 3,981 s of the ride and parts from there: 0.138 of rated at the least at 2 h, 0.141 before.
+**The 40 % break of the manual** (injection and pump running) reaches 10 degF (5.6 degC) of subcooling at 59 min, 88 before; the accumulators are empty at 33 min, 29 before.
+
+### 144.6 Against plants (the first outside evidence; read 2026-12-28)
+
+No source held or found gives our case, and the engine is not tuned to either of these.
+
+- **V2 Bohunice** (VVER-440, 1,375 MWt, six loops, cold leg, four codes; OSTI 307430, INIS HR9800138, *MELCOR comparative analyses of severe accident of medium LOCA*): *"The accident is initiated at time zero with a 100 mm break in the primary circuit cold leg ... The HPIS and LPIS, AFWS, EFWS fail, and there is no coolant makeup to the primary or the secondary circuits."*
+  By power that is our severity 0.86. *"The start of core melt is predicted within 0.8 to 1.08 hours"* (2,900 to 3,947 s, their criterion 1,273 K); start of gap release 2,350 to 2,631 s (1,173 K); start of core uncovery 1,600 to 2,650 s. Ours at 0.8 to 0.9: about 290 s and 1,165 to 1,227 s (2,200 degF, 1,477 K).
+  A VVER-440 holds far more water for its power, so its times are plant-specific. From uncovery to melting the four codes take 1,125 to 1,735 s, ours from uncovery to 2,200 degF 880 to 930. Ours is still the quicker plant; the change moves it toward them. Four codes on one plant differ by 36 %.
+- **Surry** (Westinghouse, three loops, 2,441 MWt; NUREG/CR-6107, OSTI 142546, §3.2, §5.3): *"a 0.05 m (2 in) diameter break in the Loop A hot leg. The AFW system was available indefinitely, but all active ECCS systems ... were unavailable"*, accumulators working. By power, our severity 0.12. *"MELCOR predicted the onset of core melting in the inside radial ring at 130.0 min, as compared to the STCP value of 161.6 min."*
+  First uncovery 35.6 and 41.3 min; the accumulators *"successfully recovered the core"* and it uncovers again at 101.9 min. Its operators blow the steam generators down from 30 min and open a relief valve, which ours do not. Ours at 0.15: uncovered at 19 min, damaged at 45 min.
+- NRC documents seen only in a search result (ML12164A882, ML20210N857: 20 and 22 min to uncovery for 3- and 2-inch breaks) could not be opened; nothing rests on them.
+
+**With injection working and the pumps lost at the trip** (Ginna UFSAR ch15, ML20339A101, §15.6.4.1.4.4; found in review): *"a spectrum of breaks ranging from 1.5 to 3 inches in diameter were analyzed"*, *"The worst small break is the 2-inch equivalent diameter high TAVG break"*, *"The peak clad temperature of 1167F occurred at 1650 seconds"*. By power, 2 and 3 inches are about our 17 and 38 %. Ours with the pump stopped at 1 min peaks at 1,065 degF (574 degC) at 40 %, the same order, but ours rises with the size where Ginna's falls from 2 to 3 inches. Our 70 % is about a 4-inch break, outside that spectrum: the source neither supports nor refutes damage there.
+
+**The damage edge with injection working, pump stopped at 60 s** (review, seeds 42 and 7): 65 % 1,820 degF (993 degC), 67 % 1,940 (1,060), 68 % damaged at 2,115 to 2,129 s, 70 % at 1,922, 72 % at 1,828, 80 % at 1,609; before, the edge stood between 72 and 75 %. Half, quarter and eighth steps agree within 1 s at 70 and 72 %. At 70 % the pump stopped at 300 s still damages (2,281 s), at 600 s not (1,782 degF). No start or walkthrough gets there: the small-break start bottoms at 0.542 of rated inventory, and free play's default size, 40 %, stays whole at every stop time tried.
+**One tick of the true startup rate** moves when the solve comes on (-0.37 to +2.24 decades a minute at 40 %, +26 to +28 pcm); the player's gauge moves 0.03 and no alarm comes.
+
+### 144.7 Cost
+
+CPU ms per plant second, median of four interleaved runs, seed 7, on a busy machine:
+
+| ride | 1x | 60x | 600x |
+|---|---|---|---|
+| 0.7 alone, 15 min, before / after | 3.60 / 4.44 (+23 %) | 2.96 / 3.69 (+25 %) | 2.83 / 3.59 (+27 %) |
+| ...its part under half inventory | 3.14 / 4.24 | 2.68 / 3.70 | 2.64 / 3.73 |
+| 0.7, blackout, no auxiliary feed, 20 min | 3.92 / 4.68 (+19 %) | 3.29 / 4.15 (+26 %) | 3.17 / 4.04 (+27 %) |
+
+At 60x that is a quarter of one core. At 600x neither plant keeps up under half inventory on this machine (the step is held at 0.02 s there, #928): about 350 times real time before, 280 now. Over half full the cost is unchanged. The solve is about 12 walks of the ring a step; working the saturation line's specific heats only where they are needed saved nothing measurable and was taken back. Fewer bisections would be faster and would change results; not tried.
+
+### 144.8 Gates
+
+`run_pwr2_ctmt_esf` rides three more (0.7 with power back at 600 s; 0.45 on two seeds) and asks of all twelve: the flow turns back for under 20 s (12 at most; 687 with the solve taken out), under 1.5 GJ misplaced (0.47; 11.1), the fuel of the 600 s ride whole at 1,700 s, two seeds within 10 s. `run_pwr2_loop` asks which steps solve. Each has an injection that turns it red.
