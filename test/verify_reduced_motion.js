@@ -412,6 +412,7 @@ function probeAll() {
       document.querySelectorAll('.pwr-board-stage polyline[data-dash-cyc]').forEach(function (el) {
         if (el.style.display === 'none') return; if (el.style.animationPlayState === 'paused') { if (el.__dress && el.__dress.n) o.held.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); return; }
         if (!el.__dress) { o.dash.push(el.getAttribute('stroke-dashoffset')); return; }
+        if (el.__dress.mk && el.__dress.mk.getAttribute('display') !== 'none') o.dash.push(el.__dress.mk.getAttribute('d'));   /* 1.13: the marks of a full pipe are one drawn path */
         if (!el.__dress.n) return; if (/^water 0\.00/.test(el.__drawn)) { o.dash.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); return; } o[/^water/.test(el.__drawn) ? 'mix' : 'steam']++; o.rows.push(el.__dress.rows[0].el.getAttribute('stroke-dashoffset')); });
       document.getAnimations().forEach(function (a) { if (/^flow(move|streak)$/.test(a.animationName) && getComputedStyle(a.effect.target).animationPlayState !== 'paused') o.css.push(Math.round(a.currentTime)); }); return o; };
     var a = await pg.evaluate(read); await pg.waitForTimeout(1500); var b = await pg.evaluate(read), moved = function (k) { return a[k].filter(function (v, i) { return v !== b[k][i]; }).length + '/' + a[k].length; };
