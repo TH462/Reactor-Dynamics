@@ -1187,7 +1187,6 @@
     });
     carryMarks();
     pipeFlow.forEach(function (rec) { joinFittings(rec, rec.pts); });
-    if (RD.BoardCards && RD.BoardCards.crossings) RD.BoardCards.crossings(underSvg);   // the desktop board of 1.13 alone
     updatePipes(lastSnap);
     if (focus && focus.dim) focusApplyPipes();   // a rescan rebuilds the pipes under a standing scope
   }

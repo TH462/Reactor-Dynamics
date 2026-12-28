@@ -36,7 +36,7 @@
   var EXTRA = { part: part, pipes: { pvRhr: rhrT(), pvRhrBack: rhrT(true) }, runs: rhrRuns,
     like: { pvRhrTee: 'ims2k3q7ehq', pvRhrRet: 'bdSprayTee', pvLetdown: 'imrppxt2aqd', pvRhrValve: 'imrppxt2aqd', pvRhrPump: 'imrobnzlha1', pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og' } };
   /* Pipes written here against the water's way; every other one is written with it. */
-  var AGAINST = { pms2ktktnan: 1, pms2ktjq4ma: 1, pms3ytzwwqw: 1, pms3l18h7og: 1, pms3tcop5ni: 1, pms3tda86bw: 1, pms3l83etan: 1 };
+  var AGAINST = { pms2ktktnan: 1, pms2ktjq4ma: 1, pvHotSg: 1, pms3ytzwwqw: 1, pms3l18h7og: 1, pms3tcop5ni: 1, pms3tda86bw: 1, pms3l83etan: 1 };
 
   /* The cooldown cooler: a shell with its tubes. Art only, like the plant machines. */
   RD.BoardComps = RD.BoardComps || {};

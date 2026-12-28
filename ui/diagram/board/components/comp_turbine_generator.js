@@ -91,12 +91,35 @@
     var LP = 'M460,222 L460,120 Q460,87 494,87 L546,87 Q580,87 580,120 L580,222 Z';
     var XO = 'M410,112 V66 Q410,54 422,54 H506 Q518,54 518,66 V84';
     var NOZ = 'M315.5,106.5 H342 L350,112 V128 L342,123.5 H315.5 Z', NECK = 'M508,86 L508,122 L532,122 L532,86 Z';
+    /* THE NEW BOARD'S TURBINE (cfg.neck; owner, 2026-12-27: "The steam connection into the turbine looks messed up."). The high-pressure casing is a barrel, high enough at its
+     * inlet end for the steam pipe to meet its face, through the one nozzle every welded joint here has (board_h.js neck). Behind it a chest leads the steam down to the
+     * first blades: it has the pipe's own colour, and the pipe's own wisps run on into it. The crossover is welded in at both ends and opens into the casings, without a collar. */
+    var XOUT = 'M418,93 V68 Q418,53 433,53 H505 Q520,53 520,68 V78', XIN = 'M418,110 V68 Q418,53 433,53 H505 Q520,53 520,68 V88', NEW = !!cfg.neck, BARREL = 'M343,91 H433 Q438,91 438,96 V204 Q438,209 433,209 H343 Q338,209 338,204 V96 Q338,91 343,91 Z', inlet = null;
+    if (NEW) {
+      HP = 'M346,106.5 H350 C364,106.5 366,121.5 380,121.2 L411.5,114.8 L424.5,112 H428 V188 L350,173 Q346,172 346,168 Z';
+      XO = 'M418,112 V68 Q418,53 433,53 H505 Q520,53 520,68 V98'; NECK = 'M513.5,74 V106 Q513.5,116 508,123 H532 Q526.5,116 526.5,106 V74 Z';
+      inlet = (function () {
+        var u = Math.max(457 / (+cfg.width || 214.5), 256 / (+cfg.height || 117)), K = env.StdPipe.createKit(h), S = env.StdPipe, art = RD.BoardH.neck(h, { x: 314, y: 115, dir: 'left', d: 8 * u, u: u, fill: '#4a5e6c', flare: 5, reach: 34, skin: function () { return 24; }, inner: function () { return 32; } });
+        var bore = R(art.box.x, 106.5, 348 - art.box.x, 17, INNER), cut = h('path', { d: 'M313,106.5 H350 C364,106.5 366,121.5 380,121.2 V178 H346 V123.5 H313 Z' }), g = h('g', { transform: 'scale(' + u.toFixed(4) + ')' }), run = null, join = null, state = null, stops = [0, 1].map(function (o) { return h('stop', { offset: o, stopColor: INNER, stopOpacity: 1 - o }); });
+        var chest = h('path', { d: 'M345,106.5 H350 C364,106.5 366,121.5 380,121.2 V178.6 L350,173 Q346,172 346,168 V123.5 H345 Z', fill: 'url(#' + gid + 'Chest)' });
+        function paint() {
+          if (!state || !run) return; bore.setAttribute('fill', state.bore); stops.forEach(function (q) { q.setAttribute('stop-color', state.bore); }); chest.style.display = state.phase === 'empty' ? 'none' : ''; S.follow(run, state);
+        }
+        function seat() { if (join && run) S.seat(run, [[313, 115], [346, 115], [354, 118], [360, 127], [363, 142], [363, 172]].map(function (q) { return [q[0] / u, q[1] / u]; }), join, -1); }
+        run = K.flowLine({ x1: 313 / u, y1: 115 / u, x2: 346 / u, y2: 115 / u, d: 8, fluid: { bore: '#000000', flow: '#000000' } }); g.appendChild(run); S.dress(run, { phase: 'water', temp: 20, v: 0, moving: false, noDash: true });
+        return { defs: [h('clipPath', { id: gid + 'InClip' }, cut), h('linearGradient', { id: gid + 'Chest', gradientUnits: 'userSpaceOnUse', x1: 348, y1: 0, x2: 384, y2: 0 }, stops)], wall: art.steel,
+          water: [chest, bore, h('g', { 'data-role': 'nozzle-flow', clipPath: 'url(#' + gid + 'InClip)' }, g), art.light],
+          joinPipe: function (id, j) { if (id !== 'steam-in') return false; join = j; state = null; seat(); }, paintLeg: function (id, s) { if (id === 'steam-in') { state = s; paint(); } }, legEls: function () { return { bore: bore, flow: run, fill: true }; } };
+      })();
+    }
+    function weld(x, y, r, w) { return P('M' + (x - w - r) + ',' + (y + 1.5) + ' V' + y + ' Q' + (x - w) + ',' + y + ' ' + (x - w) + ',' + (y - r) + ' H' + (x + w) + ' Q' + (x + w) + ',' + y + ' ' + (x + w + r) + ',' + y + ' V' + (y + 1.5) + ' Z', '#566975', 0); }
+    function xo(stroke, w, d) { return h('path', { d: d || XO, fill: 'none', stroke: stroke, strokeWidth: w }); }
     function pipe(stroke, w) { return h('path', { d: XO, fill: 'none', stroke: stroke, strokeWidth: w }); }
     // steam is drawn over the empty machine, in two layers because the cylinders cover the crossover's ends
     var steamXo = h('g', { style: { display: 'none' } }, pipe(STEAM_LP, 13));
     var steamIn = h('g', { style: { display: 'none' } },
       h('path', { d: HP, fill: STEAM_IN, opacity: 0.6 }), h('path', { d: LP, fill: STEAM_LP, opacity: 0.3 }));
-    var steamNoz = h('g', { style: { display: 'none' } }, P(NOZ, STEAM_IN), P(NECK, STEAM_LP));
+    var steamNoz = h('g', { style: { display: 'none' } }, NEW ? null : P(NOZ, STEAM_IN), P(NECK, STEAM_LP));
 
     // Ports carry data-active driven from flowFrac in update() — a port with NO data-active
     // reads as always-flowing to updatePipeFlowStates, which kept the inlet stub and the
@@ -105,25 +128,32 @@
     var portExhaust = h('circle', { cx: 560, cy: 225, r: 0.75, fill: 'none', 'data-port': 'exhaust-out', 'data-fluid': 'wetSteam', 'data-dir': 'down', 'data-size': 'medium', 'data-out': '1', 'data-active': '1' });
 
     var C = [
-      h('defs', null, cyl('Hp', 98, 202), cyl('Lp', 62, 224), cyl('Gen', 88, 212), cyl('Shaft', 142, 158),
+      h('defs', null, NEW ? cyl('Hp', 91, 209) : cyl('Hp', 98, 202), cyl('Lp', 62, 224), cyl('Gen', 88, 212), cyl('Shaft', 142, 158),
         h('linearGradient', { id: gid + 'Rotor', x1: 0, y1: 0, x2: 0, y2: 1 },   // the rotor's round edges, laid over the moving bars
           h('stop', { offset: '0', stopColor: EDGE, stopOpacity: 0.8 }), h('stop', { offset: '.4', stopColor: EDGE, stopOpacity: 0 }), h('stop', { offset: '1', stopColor: EDGE, stopOpacity: 0.8 })),
         h('clipPath', { id: gid + 'BladeClip' }, ROWS.map(function (r) { return h('rect', { x: r[0] - HALF_W, y: cy - r[1], width: 2 * HALF_W, height: 2 * r[1] }); })),
         h('clipPath', { id: gid + 'GenClip' }, h('rect', { x: 628, y: 135, width: 128, height: 30, rx: 3 }))),
       // foundation
-      R(cfg.neck ? 346 : 338, 226, cfg.neck ? 432 : 440, 8, '#24323c', 1.4), R(352, 204, 16, 24, LEG, 1.2), R(424, 196, 16, 32, LEG, 1.2), R(630, 206, 20, 22, LEG, 1.2), R(736, 206, 20, 22, LEG, 1.2),
+      NEW ? [R(358, 226, 86, 8, '#24323c', 1.4), R(596, 226, 182, 8, '#24323c', 1.4)] : R(338, 226, 440, 8, '#24323c', 1.4),   // the base ends at the casing: the exhaust goes down between its two halves
+      R(NEW ? 362 : 352, 204, 16, 24, LEG, 1.2), R(424, 196, 16, 32, LEG, 1.2), R(630, 206, 20, 22, LEG, 1.2), R(736, 206, 20, 22, LEG, 1.2),
       // crossover pipe
-      pipe(EDGE, 25), pipe('#566975', 21.5), pipe(INNER, 13), steamXo,
+      NEW ? null : [pipe(EDGE, 25), pipe('#566975', 21.5), pipe(INNER, 13), steamXo],
       // high-pressure cylinder, with the steam inlet
-      P('M340,118 L430,100 Q438,100 438,108 L438,192 Q438,200 430,200 L340,182 Q334,180 334,174 L334,126 Q334,120 340,118 Z', ref('Hp'), 1.8, CUTHI),
+      NEW ? P(BARREL, ref('Hp'), 1.8, CUTHI) : P('M340,118 L430,100 Q438,100 438,108 L438,192 Q438,200 430,200 L340,182 Q334,180 334,174 L334,126 Q334,120 340,118 Z', ref('Hp'), 1.8, CUTHI),
       P(HP, INNER, 1.6),
       // low-pressure cylinder and its inner casing
-      P('M450,226 L450,118 Q450,76 494,76 L546,76 Q590,76 590,118 L590,226 Z', ref('Lp'), 1.8, CUTHI),
-      P(LP, INNER, 1.6), steamIn,
+      NEW ? [h('defs', null, h('linearGradient', { id: gid + 'Wall', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 76, x2: 0, y2: 205 }, [['0', '#2c3b46'], ['.12', '#5d7180'], ['.3', '#6c8290'], ['.6', '#556977'], ['1', '#4a5e6c']].map(function (q) { return h('stop', { offset: q[0], stopColor: q[1] }); })),
+          h('linearGradient', { id: gid + 'Out', gradientUnits: 'userSpaceOnUse', x1: 0, y1: 96, x2: 0, y2: 206 }, h('stop', { offset: 0, stopColor: STEAM_LP, stopOpacity: 0 }), h('stop', { offset: 0.55, stopColor: STEAM_LP, stopOpacity: 0.35 }), h('stop', { offset: 1, stopColor: STEAM_LP, stopOpacity: 1 }))),
+        P('M450,226 L450,118 Q450,76 494,76 L546,76 Q590,76 590,118 L590,226 Z', ref('Wall'), 0), h('path', { d: 'M450,226 L450,118 Q450,76 494,76 L546,76 Q590,76 590,118 L590,226', fill: 'none', stroke: CUTHI, strokeWidth: 1.8 }),
+        P('M460,226 L460,120 Q460,87 494,87 L546,87 Q580,87 580,120 L580,226 Z', INNER, 0), steamIn, P('M460,226 L460,120 Q460,87 494,87 L546,87 Q580,87 580,120 L580,226 Z', ref('Out'), 0),   // the condenser's own steam reaches up to the last blades, turning or not
+        h('path', { d: 'M460,226 L460,120 Q460,87 494,87 L546,87 Q580,87 580,120 L580,226', fill: 'none', stroke: EDGE, strokeWidth: 1.8 })]
+        : [P('M450,226 L450,118 Q450,76 494,76 L546,76 Q590,76 590,118 L590,226 Z', ref('Lp'), 1.8, CUTHI), P(LP, INNER, 1.6), steamIn],
       P('M518,120 L468,100 L468,200 L520,180 L572,200 L572,100 Z', '#1a262f', 1.6, CUTHI),
-      R(315.5, 103, 24.5, 24, '#4a5e6c', 0), P('M315.5,103 H340', 'none', 1.8, CUTHI), P(NOZ, INNER, 1.2),   // the inlet: the steam pipe's own wall and bore, straight on from its flange
-      P(NECK, INNER, 1.2), steamNoz,
-      R(338, 99, 9, 32, STEEL, 1.2, 1),
+      NEW ? [h('defs', null, inlet.defs), inlet.wall, inlet.water,
+        xo('#4a5e6c', 25, XOUT), xo(CUTHI, 25.2, XOUT), xo('#566975', 21.8, XOUT), weld(418, 92, 7, 12), weld(520, 77, 7, 12), xo(EDGE, 15, XIN), xo(INNER, 13), steamXo] : null,
+      NEW ? null : [R(315.5, 103, 24.5, 24, '#4a5e6c', 0), P('M315.5,103 H340', 'none', 1.8, CUTHI), P(NOZ, INNER, 1.2)],   // the inlet: the steam pipe's own wall and bore, straight on from its flange
+      P(NECK, INNER, NEW ? 0 : 1.2), steamNoz, NEW ? P('M513.5,88 V106 Q513.5,116 508,123 M526.5,88 V106 Q526.5,116 532,123', 'none', 1.2) : null,
+      NEW ? null : R(338, 99, 9, 32, STEEL, 1.2, 1),
       // shaft, blade rows
       R(328, 143, 296, 14, ref('Shaft'), 1.4), R(440, 138, 9, 24, STEEL, 1.2, 1), R(594, 136, 12, 28, STEEL, 1.2, 1),
       bladeStrips, h('g', { clipPath: ref('BladeClip') }, bladeScroll), bladeEdges,
@@ -133,7 +163,7 @@
       R(614, 92, 156, 116, ref('Gen'), 1.8, 12, CUTHI), R(636, 104, 112, 92, INNER, 1.6, 2), statorG,
       R(628, 135, 128, 30, '#33444f', 0, 3), h('g', { clipPath: ref('GenClip') }, genScroll), R(628, 135, 128, 30, ref('Rotor'), 1.6, 3),
       R(606, 143, 24, 14, ref('Shaft'), 1.2), R(754, 143, 20, 14, ref('Shaft'), 1.2), R(770, 126, 16, 48, '#5d7383', 1.4, 3),
-      R(678, 76, 28, 17, STEEL, 1.4, 2), R(395, 93, 30, 6, STEEL, 1.2, 1.5), R(503, 71, 30, 6, STEEL, 1.2, 1.5)
+      R(678, 76, 28, 17, STEEL, 1.4, 2), NEW ? null : [R(395, 93, 30, 6, STEEL, 1.2, 1.5), R(503, 71, 30, 6, STEEL, 1.2, 1.5)]
     ];
 
     // crop the machine frame tight when controls are hidden (as in the diagram builders)
@@ -198,6 +228,6 @@
       if (op !== lastOp) { lastOp = op; steamXo.setAttribute('opacity', op); steamIn.setAttribute('opacity', op); steamNoz.setAttribute('opacity', op); }
     }
 
-    return { el: root, update: update };
+    return NEW ? { el: root, update: update, joinPipe: inlet.joinPipe, paintLeg: inlet.paintLeg, legEls: inlet.legEls } : { el: root, update: update };
   }
 })();
