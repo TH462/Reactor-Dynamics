@@ -101,6 +101,6 @@
      ch4_how_it_works.md c9b9fdb6e2d42db7
      ch5_running.md 0db4a292717c8d8c
      ch6_when_things_go_wrong.md 4411366b7f2f13d5
-     ch7_three_mile_island.md 426c3a5e8871edea
+     ch7_three_mile_island.md 9daf7f473f47f2e3
      ch8_reference.md 83c7b8a4dd7367da
 -->
