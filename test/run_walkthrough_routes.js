@@ -1288,10 +1288,10 @@ var MUTATIONS = [
   { id: 'startup13_no_power_branch', route: 'overpull_10', expect: 'must_complete',
     why: "13a's note without 'If Reactor power reads above 5 %, type 100, then tap INSERT ...': the overpulled arrival strands at 11 %, or (#870, the 920 ppm startup) trips on SG LO-LO -- either way the leg never completes",
     /* RE-AIMED 2026-12-24: step 12 now holds Continue above 5 % and gives the same orders, so the overpulled arrival no longer reaches 13 above 5 %. The old step 12 comes back with it. */
-    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix || d.sd; }); P.steps[11].accs.pop(); P.steps[11].do.forEach(function (d) { delete d.cond; d.rows = d.rows.filter(function (r) { return r < P.steps[11].accs.length; }); }); } },
+    mutate: function (P) { delete P.steps[12].more_if; P.steps[12].accs[0].note = ''; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix || d.sd || d.block; }); P.steps[11].accs.pop(); P.steps[11].do.forEach(function (d) { delete d.cond; d.rows = d.rows.filter(function (r) { return r < P.steps[11].accs.length; }); }); } },
   { id: 'startup12_no_orders', route: 'overpull_10', expect: 'must_complete',
     why: 'step 12 holds Continue above 5 % and does not say what to do: the steam generator runs dry and the reactor trips on SG LO-LO',
-    mutate: function (P) { var n = P.steps[11].do.length; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix || d.sd; }); if (n - P.steps[11].do.length !== 3) throw new Error('startup12_no_orders: the orders moved'); } },
+    mutate: function (P) { var n = P.steps[11].do.length; P.steps[11].do = P.steps[11].do.filter(function (d) { return !d.fix || d.sd || d.block; }); if (n - P.steps[11].do.length !== 3) throw new Error('startup12_no_orders: the orders moved'); } },
   { id: 'step17_1005', route: 'late_second_block', expect: 'invariant',
     why: 'step 17 (18 before the 2026-12-14 fold, 17 before #808) floor back to 10.05 % (unfinishable at Load 10 MWe, owner ruling 2026-09-23)',
     mutate: function (P) { P.steps[16].accs[0].v = 10.05; } },
