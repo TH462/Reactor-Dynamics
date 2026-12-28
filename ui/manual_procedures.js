@@ -2651,7 +2651,8 @@
          * 1650 and 1506 s; 1800 leaves 9 % over the worst. Move the creep and this hold moves. */
         { tab: 'Reactor', text: 'Make the reactor critical: the chain reaction keeps itself going. Hold Startup rate at +0.3 to +1.0.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
-          do: [{ t: 'Hold WITHDRAW at SLOW until Startup rate reads +0.3 (there is no 1/M prediction), then wait a plant-minute.', t_1m: 'Press SLOW, then hold WITHDRAW to step {stop} (3 steps short of the predicted {pred}). Then wait a plant-minute.', rows: [0] },
+          do: [{ t: 'Hold WITHDRAW at SLOW until Startup rate reads +0.3 (there is no 1/M prediction), then wait a plant-minute.', t_1m: 'Press SLOW, then hold WITHDRAW to step {stop} (3 steps short of the predicted {pred}). Then wait a plant-minute.',
+                 written: 'Press SLOW, then hold WITHDRAW until Control rods read 3 steps less than the 1/M prediction. Without a prediction, stop when Startup rate reads +0.3. Then wait a plant-minute.', rows: [0] },
                { t: 'Hold WITHDRAW at SLOW until Startup rate reads +0.5.', rows: [1], until: { p: 'startup_rate_dpm', op: '>=', v: 0.495, latch: true } },
                { t: 'Leave the rods alone until Startup rate stays at +0.3 to +1.0 for a plant-minute. Then press Continue within 5 plant-minutes, because power keeps rising.', hl: WD, hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.295 }, line: 'A plant-minute later, if Startup rate reads below +0.3, tap WITHDRAW once.', proves: [1], rows: [1] },
                { t: 'If Startup rate reads below +0.3 after the plant-minute, tap WITHDRAW once and wait again.', hl: WD, hl_when: { p: 'startup_rate_dpm', op: '<', v: 0.295 }, rows: [1] },
@@ -3093,7 +3094,7 @@
         { tab: 'Reactor', text: 'Hold power near 1.0e-8 A. Find the critical rod position.',
           alarms: [{ id: 'turbine_trip', why: 'because the turbine is not running yet. It goes out in step 15, when the turbine takes steam.', held: true }],
           do: [{ t: 'Wait for Intermediate range to read 9.0e-9 A or more. That is just under 1.0e-8. If it stops lower, tap WITHDRAW.', line: 'Wait for Intermediate range to read 9.0e-9 A or more. If it stops lower, tap WITHDRAW.', rows: [0] },
-               { t: 'Press MED, then hold INSERT about 16 steps.', hl: ['Rod Speed — Normal', 'Insert'], t_1m: 'Press MED, then hold INSERT to step {pred}, the 1/M prediction.', rows: [1], until: { p: 'control_bank_steps', op: '<=', pred_1m: true, down: 16, latch: true } },
+               { t: 'Press MED, then hold INSERT about 16 steps.', hl: ['Rod Speed — Normal', 'Insert'], t_1m: 'Press MED, then hold INSERT to step {pred}, the 1/M prediction.', written: 'Press MED, then hold INSERT until Control rods read the 1/M prediction. Without a prediction, insert about 16 steps.', rows: [1], until: { p: 'control_bank_steps', op: '<=', pred_1m: true, down: 16, latch: true } },
                { t: 'Wait for Startup rate to stay at −0.02 to +0.02 with the rods still for two plant-minutes.', hl: [], rows: [1] },
                { t: 'Leave the rods alone for the same two plant-minutes, then compare Control rods with the 1/M prediction.', rows: [2] },
                { t: 'If Startup rate reads above +0.02, tap INSERT once.', hl: IN, n: -1, wait_s: 120, rows: [1], when: { p: 'startup_rate_dpm', op: '>', v: 0.025 }, still_s: 120, line: 'Startup rate is above +0.02. Tap INSERT once, then wait 2 plant-minutes.' },
@@ -3719,7 +3720,7 @@
         { text: 'Let the plant settle at 100 MW.',
           do: [
             RP_LATCH([0, 1, 2]), RP_LOAD([0, 1, 2]),
-            { t: 'The rods are at 619 or higher, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [0, 1, 2], fix: true, waits: true, first: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
+            { t: 'The rods are at 619 or higher, near the top. Reactor tab: lower Boron target by 50 ppm, once.', hl: BO, rows: [0, 1, 2], fix: true, written: 'Reactor tab: if Control rods read 619 or higher and ΔREF is below −5.0, lower Boron target by 50 ppm, once.', waits: true, first: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }],
               line: 'Rods at 619 or higher. Reactor tab: lower Boron target by 50 ppm, then wait 40 plant-minutes.' },
             { t: 'Then wait up to 40 plant-minutes for ΔREF to rise.', hl: [], rows: [0, 1, 2], fix: true, first: true, when: [{ p: 'control_bank_steps', op: '>=', v: 618.5 }, { p: 'tavg_tref_dev_c', op: '<', v: -2.805 }] },
             ROD_SLOW_FIX([0, 1, 2], 'Reactor tab: press'),
@@ -3831,7 +3832,7 @@
           hl: ['Boron Target', 'Rod Speed — Slow', 'Insert', 'Withdraw'], hl_watch: ['Tavg', 'Boron Status'] },
         { tab: 'Reactor', text: 'Lower the boron once more.',
           do: [HP_DOSE([0], 20), ROD_SLOW_FIX([0, 1, 2, 3]), COND(HP_KEEP([1, 2, 3], '580 °F or less'), 'Check Output still reads 100 MW.', [2], true)].concat(HP_RULES([0, 1, 2, 3], 610), [
-               { t: 'Control rods read 610 or more, so do not withdraw. Lower Boron target by 20 ppm, once.', hl: BO, line: 'Control rods read 610 or more. Lower Boron target by 20 ppm, once.', rows: [1, 2, 3], fix: true, when: [{ p: 'tavg_c', op: '<', v: 301.389 }, { p: 'control_bank_steps', op: '>=', v: 610 }, { p: 'boron_status_hold', op: '>', v: 0 }] },
+               { t: 'Control rods read 610 or more, so do not withdraw. Lower Boron target by 20 ppm, once.', written: 'If Coolant temp is below 575 °F and Control rods read 610 or more, do not withdraw. Lower Boron target by 20 ppm, once.', hl: BO, line: 'Control rods read 610 or more. Lower Boron target by 20 ppm, once.', rows: [1, 2, 3], fix: true, when: [{ p: 'tavg_c', op: '<', v: 301.389 }, { p: 'control_bank_steps', op: '>=', v: 610 }, { p: 'boron_status_hold', op: '>', v: 0 }] },
                HP_GAP([0, 1, 2, 3], 20)]), stand: HP_STAND(),
           control: 'Boron control', target: 'Boron target reads HOLD; Output 100 MWe; Coolant temp 580 °F or less',
           cmd: { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 805 }, hold: 5200, wait_hint: false, accs_from: { 6: [0, 1, 4, 3] },   /* 1.11.2 and 1.12.0-rc2: boron, HOLD, rods, water, Output, power */
@@ -3921,7 +3922,7 @@
                    label: 'Subcooling 41 °F or lower' }],
           hl: ['Pressurizer Spray — Manual', 'Pressurizer Spray — Off'], hl_watch: ['Pressurizer Spray (PZR)', 'Primary Pressure', 'Subcooling Margin'] },
         { tab: 'Primary pressure', text: 'Raise the pressure again with the heaters. They are much slower than the spray.',
-          do: [{ t: 'Pressure is too low. Type 100 in Power by hand, press Enter, then press MANUAL under Heaters.', hl: HM, line: 'Pressure is too low. Type 100 in Power by hand, press Enter, then MANUAL.', rows: [0, 1], fix: true, until: { p: 'heater_power_pct', op: '~', v: 100, tol: 0.5 }, when: { p: 'pressure_mpa', op: '<', v: 14.755 } },
+          do: [{ t: 'Pressure is too low. Type 100 in Power by hand, press Enter, then press MANUAL under Heaters.', written: 'If Primary pressure reads below 2140 psi, type 100 in Power by hand, press Enter, then press MANUAL under Heaters.', hl: HM, line: 'Pressure is too low. Type 100 in Power by hand, press Enter, then MANUAL.', rows: [0, 1], fix: true, until: { p: 'heater_power_pct', op: '~', v: 100, tol: 0.5 }, when: { p: 'pressure_mpa', op: '<', v: 14.755 } },
                { t: 'Press MANUAL under Heaters. Power by hand will read 50 %.', hl: HM, rows: [0, 1], until: { p: 'heater_off_lit', op: '<', v: 1 } },
                { t: 'Wait for Primary pressure to read 2235 psi.', hl: [], line: 'Wait for Primary pressure to read 2235 psi.', proves: [1], rows: [1] },
                { t: 'Check Subcooling rose with it: 42 °F or higher.', hl: [], rows: [2] },
@@ -6166,7 +6167,7 @@
    *                `look` { win, open, alone }: a press that changes nothing in the plant, it only opens (`open`) or closes a list or a window ('trip_blocks', 'plot_1m'). Its X comes from the press, never from the reading alone, and Continue does not wait
    *                for it (`looked`). A list that was opened keeps its X; one to be closed has it while the list is closed and was open before if the step asks for that. `alone`: its `rows` say only where it stands, no reading is needed for the X
    *                `sd`: a `fix` about the shutdown rods (RD.CKL_SD), before every other line. `block`: a trip block the plant took off (RD.CKL_BLOCK)
-   *   do[].written  a `fix` as the Procedures tab and the manual say it, where the live line leaves out a reading it is shown for (`when`). The card never draws it (ui/procedures.js)
+   *   do[].written  the action as the Procedures tab and the manual say it, where the live line leaves out a reading it is shown for (`when`) or fills in a number (`t_1m`). The card never draws it (ui/procedures.js)
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *                `proves`: the check-off rows this action's words say, where `rows` cannot tell (S.home): its circle gets the X when they hold. No check is drawn apart from its action
    *                `cond` { t, rows, quiet }: a condition of the wait (COND): `t` stands word for word in the action's text and is yellow while one of `rows` is out of range. `quiet`: on the phone's line only then

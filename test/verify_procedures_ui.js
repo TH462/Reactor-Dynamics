@@ -54,7 +54,7 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
   }
   var kept = function (q) { return q.tab.join() === '2.1.1 done,2.2.2 started' && q.load.join() === '2.1.1 not started,2.1.1 done' && q.back && q.old[0] !== 'error' && !q.old[1] && !q.fresh; };
   r = await save(); ck('SAVE: kept when the tab closes, in a save and through a Rewind; an old save and a new plant have none', kept(r) && !p.errs.length, [r, p.errs]); await shut();
-  r = await save(['simulation_service.js', 'this.procMarks = m.proc_marks ?', 'this.procMarks = false ?']); ck('INJECTED a load leaves them out -> SAVE goes red', p.hit === 1 && !kept(r), r.load); await shut();
+  r = await save(['simulation_service.js', 'this.procMarks = m.proc_marks && ', 'this.procMarks = false && ']); ck('INJECTED a load leaves them out -> SAVE goes red', p.hit === 1 && !kept(r), r.load); await shut();
   r = await save(['simulation_service.js', "    this.procMarks = null;   // the player's", "    // the player's"]); ck('INJECTED a new plant keeps them -> SAVE goes red', p.hit === 1 && !kept(r), r.fresh); await shut();
 
   async function live(inj) {
@@ -77,6 +77,35 @@ function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL')
   r = await walk(); ck('WALK: on the plant as it stands; readable beside it; at its end back at the procedure; its own start only after one question; the marks stay', wk(r) && !p.errs.length, [r, p.errs]); await shut();
   r = await walk(['procedures_view.js', 'H.service().procMarks = keep;', '']); ck('INJECTED its own start takes the marks -> WALK goes red', p.hit === 1 && !wk(r), r.fresh); await shut();
   r = await walk(['procedures_view.js', "H.tab('procedures'); } } }", '} } }']); ck('INJECTED nobody leads back -> WALK goes red', p.hit === 1 && !wk(r), r.back); await shut();
+
+  /* the question before the plant is replaced: a held key and a doubled Enter answer nothing (review, 2026-12-28) */
+  async function enter(inj, first) {
+    await open(1863, 998, inj); await lower(); var P0 = function () { return p.evaluate(function () { var s = RD.__dev.service(); return [s.timelineEpoch, !!s.instructor.checklist, /replaces your plant/.test(document.querySelector('.pr-walk').textContent)].join(); }); }, q = { was: await P0() }, down = function (rep) { return p.evaluate(function (rep) { var e = document.activeElement, k = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true, repeat: rep }); if (e.dispatchEvent(k) && e.tagName === 'BUTTON') e.click(); }, rep); };
+    var at = first || '.pr-walk .pr-link'; await p.focus(at); await down(false); for (var i = 0; i < 6; i++) await down(true); q.held = await P0(); q.focus = await p.evaluate(function () { return document.activeElement.tagName; }); await p.keyboard.press('Enter'); q.twice = await P0(); return q;
+  }
+  var ent = function (q) { var e = q.was.split(',')[0]; return q.held === e + ',false,true' && q.twice === q.held && q.focus === 'P'; };
+  r = await enter(); ck('ENTER: held down or pressed twice, it asks and replaces nothing; the question has the focus', ent(r) && !p.errs.length, [r, p.errs]); await shut();
+  r = await enter(['procedures_view.js', 'Q.focus({ preventScroll: true }); return; }', "b.querySelector('.pr-go').focus({ preventScroll: true }); return; }"]); ck('INJECTED the focus goes to "Replace my plant" -> ENTER goes red', p.hit === 1 && !ent(r), r); await shut();
+
+  /* a Rewind on a paused plant, by the real button: the conditions and the advice are those of the moment now shown */
+  async function paused(inj) {
+    await open(1863, 998, inj); await p.evaluate(function () { var s = RD.__dev.service(), n = 0; s.timeAcceleration = 60; s.running = true; while (s.simTime < 700 && n++ < 3000) s.tick(); s.timeAcceleration = 1; s.handleCommand({ action: 'scram' }); s.handleCommand({ action: 'scram' }); n = 0; while (s.simTime < 760 && n++ < 3000) s.tick(); });
+    await lower(); await wait(1500); var S = function () { return p.evaluate(function () { return [document.querySelectorAll('.pr-un').length, /your plant as it is now/.test(document.querySelector('.pr-walk').textContent), RD.__dev.service().running]; }); }, q = { off: await S() };
+    await p.evaluate(function () { RD.__dev.service().running = false; }); await wait(300); q.t0 = await p.evaluate(function () { return RD.__dev.service().simTime; }); await p.locator('button:visible', { hasText: 'Rewind' }).first().click(); await wait(500); r = await p.evaluate(function () { var r = document.querySelector('.strip-chart .chart-plot, .chart-plot').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; }); await p.mouse.click(r[0] + r[2] * 0.03, r[1] + r[3] * 0.5); await wait(700); q.t1 = await p.evaluate(function () { return RD.__dev.service().simTime; }); q.back = await S(); return q;
+  }
+  var pz = function (q) { return q.off[0] > 0 && !q.off[1] && q.t1 < q.t0 && q.back[0] === 0 && q.back[1] && q.back[2] === false; };
+  r = await paused(); ck('PAUSED: a Rewind on a plant that stands still shows the conditions of that moment', pz(r) && !p.errs.length, [r, p.errs]); await shut();
+  r = await paused(['procedures_view.js', '|| last.metadata.sim_time < z.t || last.metadata.running === false', '']); ck('INJECTED only a second of the clock counts -> PAUSED goes red', p.hit === 1 && !pz(r), r); await shut();
+
+  /* another plant while the walkthrough runs is no end of it; a broken list of marks in a save is ignored */
+  async function other(inj) {
+    await open(1863, 998, inj); await lower(); await p.click('.pr-go'); await wait(600); await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: 'hot_full_power' }); }); await wait(700); var q = { tab: await p.getAttribute('#tabbar button.on', 'data-tab') };
+    q.bad = await p.evaluate(function () { var s = RD.__dev.service(), f = JSON.parse(JSON.stringify(s.saveState())); return ['x', 7, [1]].map(function (v) { f.metadata.proc_marks = v; s.loadState(f); return s.procMarks; }); }); return q;
+  }
+  var ot = function (q) { return q.tab === 'instructor' && q.bad.every(function (x) { return x === null; }); };
+  r = await other(); ck('OTHER: a new plant does not lead back to the procedure; a save whose marks are no list is loaded without them', ot(r) && !p.errs.length, [r, p.errs]); await shut();
+  r = await other(['procedures_view.js', 's.metadata.timeline_epoch === walking.epoch && ', '']); ck('INJECTED any end leads back -> OTHER goes red', p.hit === 1 && !ot(r), r); await shut();
+  r = await other(['simulation_service.js', "m.proc_marks && typeof m.proc_marks === 'object' && !Array.isArray(m.proc_marks) ?", 'm.proc_marks ?']); ck('INJECTED any value is taken -> OTHER goes red', p.hit === 1 && !ot(r), r); await shut();
 
   for (var o of [['the classic board', 1366, 768, '&board=old', {}], ['a phone', 393, 852, '&board=new', { hasTouch: true, isMobile: true }]]) { await open(o[1], o[2], null, o[3], o[4]); r = await p.evaluate(function () { var t = document.querySelector('#tabbar [data-tab="procedures"]'); return !!t && !!t.getClientRects().length; }); ck('OLD: ' + o[0] + ' has no Procedures tab', !r && !p.errs.length, [r, p.errs]); await shut(); }
   await B.close(); console.log('\n' + pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);

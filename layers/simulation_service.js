@@ -2125,7 +2125,7 @@
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
       this.playerClock = m.player_clock || null;
-      this.procMarks = m.proc_marks ? JSON.parse(JSON.stringify(m.proc_marks)) : null;
+      this.procMarks = m.proc_marks && typeof m.proc_marks === 'object' && !Array.isArray(m.proc_marks) ? JSON.parse(JSON.stringify(m.proc_marks)) : null;
     }
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js

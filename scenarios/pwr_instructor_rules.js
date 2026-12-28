@@ -5,6 +5,7 @@
  * a player who steers by what the message says trips the reactor (critic round 3, 2026-12-23).
  * Shown behind the preview flag `instructor_rules` (site/flags.js); layers/instructor_layer.js runs them. `watch [id...]` on a rule: the
  * walkthrough watchdog's checks it takes over, silent while the rule listens.
+ * `written` on a `next`: the same order as the Procedures tab says it, where `done` hides a condition the live message need not say.
  * One action per line: \n in a sentence starts the next line on the page.
  * Numbers are board units (US). The words are a first draft and have not had a voice pass. */
 (function () {
@@ -317,7 +318,7 @@
       say: W('The plant is cooling faster than 98 °F/hr.'), why: W('The limit is 100 °F/hr. Faster cooling strains the thick steel of the reactor vessel.'),
       next: [{ steps: [9, 10], say: 'Primary inventory tab: type 7 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 9.5 }], press: [{ action: 'set_rhr_hx', pct: 7 }], hl: ['RHR — HX Split'] },
              /* step 11: the two orders of its card, 11 from above 30 % and 3 less from there on (2026-12-27: "type 11" stood beside the card's "lower Cooler flow by 3") */
-             { steps: [11, 11], say: 'Primary inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 30.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
+             { steps: [11, 11], say: 'Primary inventory tab: type 11 in Cooler flow and press Enter.', written: 'Primary inventory tab: if Cooler flow reads above 30 %, type 11 in it and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 30.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
              { steps: [12, 13], say: 'Primary inventory tab: type 11 in Cooler flow and press Enter.', done: [{ r: 'HX_SPLIT', op: '<', v: 16.5 }], press: [{ action: 'set_rhr_hx', pct: 11 }], hl: ['RHR — HX Split'] },
              { steps: [11, 11], say: 'If Cooldown rate reads below −90 °F/hr (for example −100), lower Cooler flow by 3. Wait 10 plant-minutes after each change, and repeat.', done: [], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -90.5 }], hl: ['RHR — HX Split'] },
              { say: 'Wait 10 plant-minutes. If Cooldown rate still reads below −90 °F/hr (for example −100), lower Cooler flow by 3, and repeat.', done: [{ r: 'RATE_F_HR', op: '>', v: -90.5 }], press: [{ action: 'set_rhr_hx', pct: { from: 'HX_SPLIT', add: -3 } }], every_s: 600, wait_s: 600, again: [{ r: 'RATE_F_HR', op: '<', v: -90.5 }], hl: ['RHR — HX Split'] }],

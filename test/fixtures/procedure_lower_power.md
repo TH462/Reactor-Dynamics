@@ -70,33 +70,37 @@ They can trip the reactor.
 
 - 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. They come back out by themselves.
 
-**3.2 If Steam pressure is above 1035 psi.**
+**3.2 If Shutdown rods are not all the way out.**
+
+- 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. They go out by themselves.
+
+**3.3 If Steam pressure is above 1035 psi.** (In steps 2.4 and 2.5)
 
 The water is too hot for this load. The steam generator pressure alarm lights if it gets hotter.
 
-- 3.2.1 Tap INSERT 5 times, then wait a plant-minute.
-- 3.2.2 Repeat until Steam pressure reads below 1015 psi.
+- 3.3.1 Tap INSERT 5 times, then wait a plant-minute.
+- 3.3.2 Repeat until Steam pressure reads below 1015 psi.
 
-**3.3 If STEAM DUMP reads ARMED.**
+**3.4 If STEAM DUMP reads ARMED.** (In steps 2.2 to 2.5)
 
 If the water gets hot now, the dump opens and holds Reactor power up.
 
-- 3.3.1 Wait for Steam dump to read 0 %.
-- 3.3.2 Startup tab: when AUTO under STEAM DUMP turns yellow, press AUTO.
-- 3.3.3 If STEAM DUMP still reads ARMED a plant-minute later, repeat.
+- 3.4.1 Wait for Steam dump to read 0 %.
+- 3.4.2 Startup tab: when AUTO under STEAM DUMP turns yellow, press AUTO.
+- 3.4.3 If STEAM DUMP still reads ARMED a plant-minute later, repeat.
 
-**3.4 If LETDOWN reads ISOLATED.**
+**3.5 If LETDOWN reads ISOLATED.**
 
 Letdown takes water out. It shuts by itself when Pressurizer level falls under 17 %. If it stays shut, the level rises until the reactor trips.
 
-- 3.4.1 At power tab: press OPEN under LETDOWN.
+- 3.5.1 At power tab: press OPEN under LETDOWN.
 
-**3.5 If the alarm "Pressurizer Pressure Low" comes on.**
+**3.6 If the alarm "Pressurizer Pressure Low" comes on.** (In steps 2.2 to 2.4)
 
-- 3.5.1 Leave it, because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers. This holds only while Primary pressure reads above 2100 psi.
+- 3.6.1 Leave it, because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers. This holds only while Primary pressure reads above 2100 psi.
 
-**3.6 If the reactor trips.**
+**3.7 If the reactor trips.**
 
-- 3.6.1 Stop here. The steps above need a reactor that runs.
+- 3.7.1 Stop here. The steps above need a reactor that runs.
 
 The plant is at 15 MW, Reactor power is about 11 to 16 %, and Coolant temp is in its band. Go straight on to "Shut the reactor down". If you wait here, the plant slowly cools below its band.
