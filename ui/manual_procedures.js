@@ -6105,6 +6105,21 @@
   RD.CKL_TAKES_OR = { pwr_cooldown: { 1: 'if the boron is already there', 14: 'if the shutdown rods are already in' } };
   PWR2.forEach(function (p) { var T = RD.CKL_TAKES[p.id] || {}; Object.keys(T).forEach(function (n) { p.steps[n - 1].takes = T[n]; }); T = RD.CKL_TAKES_OR[p.id] || {}; Object.keys(T).forEach(function (n) { p.steps[n - 1].takes_or = T[n]; }); });
 
+  /* THE SHUTDOWN RODS HAVE TO BE ALL THE WAY OUT (play test of 1.12.0-rc7, 2026-12-28). One tap on INSERT under SHUTDOWN, beside the control rods' INSERT, sends them in on their own: 627, 591 after 4.5 plant-minutes, 540 after 11, and
+   * Startup Part 3 step 4 asked for WITHDRAW, then for less boron, and ended in a trip after 33. Nothing named them. `sd`: a `fix` that goes before every other line and every rule and stands over them; while one is due no check counts as the
+   * last one and Continue is dark (InstructorLayer._sdOn). `shutdown_rods_state`: 1 going in, 2 short of the top and still, 3 going out (layers/instructor_layer.js). Put at the END of `do`, so that no other line's number moves (saves, usage counts).
+   * [first step, last step, 'plain' where the reactor is not at power]. Not where the rods go in on purpose: Shutdown and Cooldown, and Startup Part 1 before its step 3, which has the Instructor's own limit there, 614 (scenarios/pwr_instructor_rules.js) */
+  RD.CKL_SD = { pwr_heatup: [3, 14, 'plain', 614.5], pwr_startup: [1, 17, 'plain'], pwr_raise_power: [1, 5], pwr_hold_power: [1, 5], pwr_pressure_control: [1, 6], pwr_sg_level: [1, 6], pwr_lower_power: [1, 5] };
+  var SDW = ['Shutdown Bank — Withdraw'];
+  function SD_LINES(rows, plain, top) {
+    var press = 'Reactor tab: press WITHDRAW under Shutdown rods once.', at = function (v, more) { return [{ p: 'shutdown_rods_state', op: '~', v: v, tol: 0.1 }, { p: 'scrammed', op: '<', v: 1 }].concat(more && top ? [{ p: 'shutdown_bank_steps', op: '<', v: top }] : []); };
+    return [
+      { t: 'Shutdown rods are going in' + (plain ? '. They have to stay out. ' : ' and can trip the reactor. ') + press + ' They come back out by themselves.', line: 'Shutdown rods are going in. ' + press, rows: rows, hl: SDW, fix: true, first: true, sd: 'in', when: at(1) },
+      { t: 'Shutdown rods are not all the way out. ' + press + ' They go out by themselves.', line: 'Shutdown rods are not all the way out. ' + press, rows: rows, hl: SDW, fix: true, first: true, sd: 'in', when: at(2, true) },
+      { t: 'Shutdown rods are going back out. Wait until they read 627.', rows: rows, hl: [], fix: true, first: true, sd: 'out', when: at(3, true) }];
+  }
+  PWR2.forEach(function (p) { var k = RD.CKL_SD[p.id]; if (k) p.steps.slice(k[0] - 1, k[1]).forEach(function (st) { st.do = st.do.concat(SD_LINES(st.accs.map(function (e, i) { return i; }), k[2], k[3])); }); });
+
   /* THE SHORT FORM OF A STEP (OWNER, 2026-12-24). A step is short when it carries `do`:
    *   text         the goal, one line
    *   tab          the control tab every action of the step is on ('Reactor'): drawn once over the list and on the phone's line, not in each action. A `fix` on another tab names that one
@@ -6140,6 +6155,7 @@
    *   rules        the words over the rules ("While the power rises"); 'While you wait' when it is left out
    *                `look` { win, open, alone }: a press that changes nothing in the plant, it only opens (`open`) or closes a list or a window ('trip_blocks', 'plot_1m'). Its X comes from the press, never from the reading alone, and Continue does not wait
    *                for it (`looked`). A list that was opened keeps its X; one to be closed has it while the list is closed and was open before if the step asks for that. `alone`: its `rows` say only where it stands, no reading is needed for the X
+   *                `sd`: a `fix` about the shutdown rods (RD.CKL_SD), before every other line
    *   accs[].keep  a limit that is true from the start and only has to stay true: its tick shows only while the board does not meet it
    *                `proves`: the check-off rows this action's words say, where `rows` cannot tell (S.home): its circle gets the X when they hold. No check is drawn apart from its action
    *                `cond` { t, rows, quiet }: a condition of the wait (COND): `t` stands word for word in the action's text and is yellow while one of `rows` is out of range. `quiet`: on the phone's line only then
@@ -6168,7 +6184,7 @@
       return r >= 0 && st.do.some(function (d, i) { return d.rows.indexOf(r) >= 0 && /\btype (\d|"In the coolant"|\{)/i.test(d.t) && (d.when ? !!(d.fix && ck.when_on && ck.when_on[i] && !(d.until && ck.do_met && ck.do_met[i])) : !!(d.until && ck.do_met && !ck.do_met[i])); }); },
     /* THE CHECKS LINKED TO AN ACTION (owner, 2026-12-26: "We could just make the check a part of the workstep."): every shown row belongs to one action, whose words say it. `proves` on the
      * action where its `rows` cannot say which; else the last action listing the row that is not a rule or a `fix`; else its `fix`, which is drawn when the row is broken. test/run_ckl_short.js holds every row against the words of its action */
-    home: function (st, r) { var h = -1, f = -1; st.do.forEach(function (d, i) { if (d.rows.indexOf(r) < 0 || S.isRule(d) || d.proves) return; if (d.fix) f = i; else h = i; }); st.do.forEach(function (d, i) { if (d.proves && d.proves.indexOf(r) >= 0) h = i; }); return h >= 0 ? h : f; },
+    home: function (st, r) { var h = -1, f = -1; st.do.forEach(function (d, i) { if (d.rows.indexOf(r) < 0 || S.isRule(d) || d.proves || d.sd) return; if (d.fix) f = i; else h = i; }); st.do.forEach(function (d, i) { if (d.proves && d.proves.indexOf(r) >= 0) h = i; }); return h >= 0 ? h : f; },
     own: function (st, i) { return st.accs.map(function (e, r) { return e.hidden || S.home(st, r) !== i ? -1 : r; }).filter(function (r) { return r >= 0; }); },
     /* does row r hold? A limit that only has to stay true (`keep`, or the row of a `cond`) says so by its own reading, before its turn and after it */
     holds: function (st, r, ck, row) { var met = !!((ck.accs || [])[r] || {}).met, now = ck.row_now && ck.row_now[r];
@@ -6237,6 +6253,7 @@
      * are true (`when_on`) comes before the numbered actions, with the pace that goes with it; a rule that does not apply now is never named. */
     /* `wait` (the layer's `do_wait`): the player has done what the order asked, so nothing is ordered until the count is over; the entry that counts is the one marked, after a needed `fix`. */
     now: function (st, row, doMet, on, wait) {
+      var sd = row >= 0 ? S.sdNow(st, on) : -1; if (sd >= 0) return [sd];
       if (S.waits(st, row, wait)) { var f = S.live(st, row).filter(function (i) { return i !== wait.i && st.do[i].fix && S.off(st, i, doMet, on); }); return [f.length ? f[0] : wait.k]; }
       var l = S.live(st, row), num = l.filter(function (i) { return !S.isRule(st.do[i]); }), left = num.filter(function (i) { return st.do[i].fix ? S.off(st, i, doMet, on) : !(doMet && doMet[i]); }), first = left.filter(function (i) { return st.do[i].until || st.do[i].fix; });
       /* ...nor a rule before a once-only action of the row is done (startup 11: the rate dips while the rods go in, and "tap INSERT once" would end the insertion early) */
@@ -6245,6 +6262,9 @@
       var band = num.filter(function (i) { return st.do[i].band; });
       return first.length ? [first[0]] : band.length ? band : left.length ? left : S.ruleHead(st) || S.band(st) ? [] : num.filter(function (i) { return !st.do[i].fix && !st.do[i].slow; });   // an entry the board can show done comes before what is repeated after it. All done and the check not ticked yet: the last orders stay, not "Press SLOW"
     },
+    /* the shutdown rods' line that is due (`sd`, RD.CKL_SD), -1 for none. On their way back out an INSERT that is due speaks: the water gets hotter as they leave */
+    sd: function (st, on) { var i = !on || !S.is(st) ? -1 : st.do.findIndex(function (d, k) { return !!d.sd && !!on[k]; }); return i; },
+    sdNow: function (st, on) { var i = S.sd(st, on); return i >= 0 && st.do[i].sd === 'out' && st.do.some(function (d, k) { return on[k] && S.isRule(d) && !d.pace && />/.test([].concat(d.when)[0].op); }) ? -1 : i; },
     waits: function (st, row, w) { return !!(w && row >= 0 && st.do[w.k] && st.do[w.k].rows.indexOf(row) >= 0); },
     waitText: function (need, el, more) { return more ? 'ΔREF is still moving the right way. Leave the rods alone for now.' : 'Wait ' + (need === 60 ? 'a plant-minute' : need / 60 + ' plant-minutes') + ': ' + el + ' of ' + need + ' plant-seconds.'; },
     /* the set of taps the player is on (`tap`, the layer's `do_tap`), '' when the order lit now has none, or gives its reason first and no tap has come yet */
@@ -6299,7 +6319,7 @@
      * mark from WITHDRAW and the clock went from 10× to 60×. Not one that is itself a long wait (`waits`, `hl: []`) or that waits for a lamp (`hl_when`): 40 plant-minutes at 10× would be 4 minutes of looking on */
     owed: function (st, row, ck) { return S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { var d = st.do[k]; return d.fix && !d.waits && !d.hl_when && !(d.hl && !d.hl.length); })[0]; },
     /* the words that ask for a held rod button now: a rule that is due, or a numbered action with `hold`; '' for none */
-    handNow: function (st, ck) { var lt = S.late(st, ck); if (lt >= 0) return st.do[lt].line; var row = ck && S.nextRow(st, ck.accs); if (!ck || row < 0 || S.waits(st, row, ck.do_wait)) return ''; var i = S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { return st.do[k].hold; })[0]; if (i === undefined && st.stand) i = S.due(st, ck)[0]; if (i === undefined && st.stand) i = S.owed(st, row, ck); return i === undefined ? '' : st.do[i].line || st.do[i].t; },   /* a standing order that is due asks for the hand too, taps and Cooler flow alike */
+    handNow: function (st, ck) { var sd = S.sd(st, ck && ck.when_on); if (sd >= 0) return st.do[sd].line || st.do[sd].t; var lt = S.late(st, ck); if (lt >= 0) return st.do[lt].line; var row = ck && S.nextRow(st, ck.accs); if (!ck || row < 0 || S.waits(st, row, ck.do_wait)) return ''; var i = S.now(st, row, ck.do_met, ck.when_on, null).filter(function (k) { return st.do[k].hold; })[0]; if (i === undefined && st.stand) i = S.due(st, ck)[0]; if (i === undefined && st.stand) i = S.owed(st, row, ck); return i === undefined ? '' : st.do[i].line || st.do[i].t; },   /* a standing order that is due asks for the hand too, taps and Cooler flow alike */
     /* the step runs at SLOW_MOST or less: another speed than SLOW is lit, or the player's hand is waited for (`look`, InstructorLayer._lookNow) */
     most10: function (st, ck) { return S.capped(st, ck) || !!(ck && ck.look); },
     /* the words counted against the limit: goal, actions, rules; `all`: the `fix` actions and the rules' phone lines too */

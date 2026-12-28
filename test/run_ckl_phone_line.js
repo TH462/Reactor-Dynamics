@@ -101,7 +101,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/Letdown reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Keep |Output stays|Bring Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|\S.* is (?:falling|rising) toward |Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Shutdown rods are going back out|Keep |Output stays|Bring Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|\S.* is (?:falling|rising) toward |Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
@@ -127,7 +127,7 @@ function play(svc, id, opt) {
     if (/^Steam dump reads ARMED on the Secondary tab\. When its AUTO turns yellow, press it\.$/.test(line)) { if (stood) { done[key] = t; send({ action: 'set_steam_dump', mode: 'auto' }); } return true; }
     for (var i = 0; i < BOX.length; i++) if ((m = BOX[i][0].exec(line))) { if (stood) { done[key] = t; BOX[i][1](+(m[1] || m[2])).forEach(send); } return true; }
     if (/^Check .*If not, press/.test(line) && t - since < 20) return true;   // lit on most plants: the check ticks first
-    if (/^(?:Press|If|At PRIMARY|Check|Wait|When|The Steam dump|AUTO is not|OPEN is not|SCRAM reads)/.test(line)) for (i = 0; i < BUTTON.length; i++) if ((m = BUTTON[i][0].exec(line))) { if (/^Check|^Wait/.test(line) && !/If not, press/.test(line)) return false; if (stood) { done[key] = t; send(typeof BUTTON[i][1] === 'function' ? BUTTON[i][1](m) : BUTTON[i][1]); } return true; }
+    if (/^(?:Shutdown rods are|Press|If|At PRIMARY|Check|Wait|When|The Steam dump|AUTO is not|OPEN is not|SCRAM reads)/.test(line)) for (i = 0; i < BUTTON.length; i++) if ((m = BUTTON[i][0].exec(line))) { if (/^Check|^Wait/.test(line) && !/If not, press/.test(line)) return false; if (stood) { done[key] = t; send(typeof BUTTON[i][1] === 'function' ? BUTTON[i][1](m) : BUTTON[i][1]); } return true; }
     return false;
   }
 }

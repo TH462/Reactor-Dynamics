@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-a (lane/rc7fix: the play test of 1.12.0-rc7, one HIGH that held the release)
+
+- **Shutdown rods sent in by one press, on the public build.** The Instructor rule for it is a test-build rule, so the card has to say it: `RD.CKL_SD` (ui/manual_procedures.js) adds three `fix` lines (`sd`) at the END of `do` in 56 steps, drawn on top, read from the layer's `shutdown_rods_state`. MEASURED, Startup Part 3 step 4, a player who reads only the closed line: tap at the start, 4 plant-minutes in, and with Continue lit, WITHDRAW 1 minute later: lowest 619, 614, 615 of 627, back 2.1, 3.2, 3.0 min after the tap, finished, no trip. WITHDRAW 10 minutes later: lowest 542 to 546, back after 20 to 21 min, no trip. Never obeyed: trip near 370 to 390 steps. At MED (Pressure Control 3, Startup Part 2 step 15) one minute costs 58 to 73 steps.
+- **A late Load in step 4, card alone, no Instructor rules.** Boron 860 typed 20 minutes late, Load 100 a further 15 minutes late: ΔREF peaks at +15.4 °F (+8.6 °C), the line asks for the Load all the while, one INSERT afterwards, finished at 79.8 min, no trip.
+- TRAP: a line that belongs to every row (`rows` all) becomes a row's `home` and takes its mark. `S.home` skips `sd`; so does any test that takes "the last entry of `do`".
+- TRAP: with `_sdOn` cut, `awaiting_ack` never shows with the rods moving, because the player presses Continue within 3 s. The damage shows one step later; assert that the step did not move on.
+- TRAP: a latch kept by the button and not by the plant is false after every reset and load. `latchT` in `pwr_board_wiring.js` gives the press one plant-second, then the plant decides.
+- Gates: new `run_ckl_put_right`, `verify_put_right_ui`; `verify_number_box_ui` 31 to 37, `run_coach` 97 to 99.
+
 ## Session log — 2026-12-27-develop-i (lane/pt6ui: the Free Play points of the rc6 play test)
 
 - **Instructor tab, seal leak.** Root: slopes over a short window crossed the steady band on instrument noise, and the last line carried figures. MEASURED, changes of the whole text per real minute, before and after: 1x 269 and 0.3, 10x 81 and 1.3, 60x 93 and 3.5. At 10x: tube leak 172 and 5.7, small break 310 and 7.3, load 100 to 70 MW 329 and 4, quiet plant 40 and 1. Now a least-squares slope over 240 plant-s, half the band to leave a word, 8 real seconds held, and a fast way in at 1.5 bands within 30 s (`layers/instructor_layer.js`, `run_coach` 13).

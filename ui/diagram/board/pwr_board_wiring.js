@@ -6167,7 +6167,10 @@
      * The engine clamps to the target exactly, so the end is reached. */
     return direction > 0 ? pct >= 100 - 1e-6 : pct <= 1e-6;
   }
+  function simT(s) { return (s && s.metadata && s.metadata.sim_time) || 0; }
+  var latchT = null;   // when the latch last changed by a press: the snapshot of that moment still shows the rods as they were
   function toggleLatchRod(group, direction) {
+    latchT = simT(snapNow());
     var wasSame = !!(latchedRod && latchedRod.group === group && latchedRod.direction === direction);
     if (latchedRod && latchedRod.group === group) {
       cmd({ action: 'rod_stop', group_id: group });
@@ -6181,6 +6184,13 @@
     return !!(latchedRod && latchedRod.group === group && latchedRod.direction === direction);
   }
   function clearLatchIfDone(s) {
+    /* A LIT KEY IS TRUE (gauntlet, 1.12.0-rc7: INSERT pressed, then a new plant from the menu: 627 and still, INSERT lit). The light follows the plant: it goes when the rods do not move that way any more (a new plant, a Rewind, a loaded game),
+     * and comes when they move without a press on this page */
+    var t = simT(s), g = rodGroup(s, latchedRod ? latchedRod.group : 'shutdown_rods'), dir = g && g.moving ? g.direction || 0 : 0;
+    if (g && (latchT == null || t < latchT - 1e-6 || t > latchT + 1)) {
+      if (latchedRod && dir !== latchedRod.direction && !rodAtLimit(s, latchedRod.group, latchedRod.direction)) latchedRod = null;
+      if (!latchedRod && dir && g.id === 'shutdown_rods') latchedRod = { group: g.id, direction: dir };
+    }
     if (!latchedRod) return;
     var done = rodAtLimit(s, latchedRod.group, latchedRod.direction) || !!IN(s).rps_scrammed;
     if (!done) return;

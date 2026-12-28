@@ -3004,6 +3004,7 @@ select.num-input { width: auto; }
    and `verify_ckl_relevance` asserts both. `.ckl-back` is live (the "All walkthroughs" button). */
 .ckl-back { font-size: 12px; padding: 0; margin-bottom: 4px; display: block; width: auto; text-align: left; background: none; border: none; box-shadow: none; font-weight: 500; color: var(--text-2); }
 .ckl-back:hover { background: none; color: var(--text); }
+@media (max-width: 700px) { .ckl-back { display: flex; justify-content: space-between; width: 100%; } .ckl-back::after { content: attr(data-step); font-size: 11px; color: var(--muted); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; } .ckl-head .ckl-stepno { display: none; } .ckl-phone .ckl-back::after { content: none; } }
 /* THE SPEED SUGGESTION IS NOT A CAUTION (#653 product defect 4). It wore var(--caution), the
    board's amber for "abnormal", so on a step whose `note` carries the plant's own limit — the
    heatup's 100 degF/hr, the ascension's 590 degF ceiling — the loudest line on the card was the

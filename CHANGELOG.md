@@ -59,12 +59,23 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [1.12.0-rc7] — 2026-12-27
 
+### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)
+
+- **A walkthrough says at once when the shutdown rods go in, and what to press.** One press on INSERT under SHUTDOWN in Startup Part 3 step 4 sent them all the way in; the card asked for the control rods and boron, and the reactor tripped 33 plant-minutes later. The first line now reads: "Shutdown rods are going in and can trip the reactor. Press WITHDRAW under SHUTDOWN once. They come back out by themselves." Continue stays dark and the clock at 10× or less until they are out. Put right after 1 plant-minute they are back 2 to 3 minutes after the press, after 10 minutes 20, with no trip. It stands in every step that needs them out: Startup Part 1 from step 3, Parts 2 and 3, Hold Full Power, Pressure Control, Steam Generator Level, Shutdown Part 1.
+- **Number boxes with a mouse: a click after an arrow selects the whole number again.** Up arrow, click, 2200 went in as 22220036 and set 2500 psi (17.24 MPa); in LOAD 95 became 9591. The next click places the cursor, as before. An arrow on a typed number outside the limits steps from the old number: "22" and the up arrow gave 1700 psi (11.72 MPa).
+- **The word beside the Continuous action is "Out of range" whenever the reading is.** With Load still at 90, ΔREF +12.0 °F (+6.7 °C) read "In range". What to press stays the Load.
+- **"The plant lowered Load" is shown only when the plant did it.** After a player's own 100 to 90 the step asks for the number again. Migration: a save without the new `load_said` field loads as before.
+- **INSERT and WITHDRAW under SHUTDOWN are lit only while the shutdown rods move that way.** INSERT stayed lit after a new plant and dark after a reload.
+- The Instructor tab no longer says "held steady" for up to 5 s after a sudden change.
+- Main menu: xenon is explained in the Hold Full Power line, and Reset after Startup Part 3 names "10 % power (Mode 1)".
+- On a phone held upright the step's number stands beside "All walkthroughs"; it scrolled half out of sight.
+
 ### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Full Power
 
 - **One press on TRIP BLOCKS, one change, shown at once.** The word on the button waited for the next broadcast, and a second quick press undid the first. The word now changes with the press, and further presses in the 0.7 seconds after it do not count.
 - **Startup Part 3 step 1 says that the TRIP BLOCKS rows are only a check.** They read BLOCKED already, and a press takes the block off. The rows have no outline while they are right. If one is not, the step says to press BLOCK on it once.
 - **While WITHDRAW or INSERT is held because the step asks for it, the clock runs at 10× in every row.** On "Type 100 in Load" of step 4 the clock stayed at 1x for as long as the button was held.
-- **Steps 3 and 4 say why Load must follow at once.** Less boron warms the water, in step 4 also the rods, and the higher load takes that heat away. In step 4 the Instructor says it too when Load still reads 90 and ΔREF has passed +5.5 °F (3.1 °C). Before Load is typed, step 4 asks for the Load and not for INSERT.
+- **Steps 3 and 4 say why Load must follow at once.** Less boron warms the water, in step 4 also the rods, and the higher load takes that heat away. In step 4 the Instructor (test builds only) says it too when Load still reads 90 and ΔREF has passed +5.5 °F (3.1 °C). Before Load is typed, step 4 asks for the Load and not for INSERT.
 - **Step 4 waits for the full 100 MW.** Step 5 starts with something new: 5 plant-minutes of steady temperature.
 - **Hold Full Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the player moves the rods back in.
 - **Shutdown Part 1 lists "Pressurizer Pressure Low" in steps 2 and 4 too**, as possible. On the plant that Startup Part 3 leaves, it comes 8.5 plant-minutes into step 2 and is still on in step 4; only step 3 named it.
@@ -95,7 +106,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A number box that takes no number now is gray and says why when pressed** (DUMP SETPOINT while the card reads TAVG, ADV SP unless MAN is lit). The reason stands where a refused button puts it.
 - **Digits that belong to a number box are no clock keys.** 135 typed on the locked DUMP SETPOINT, or typed again right after Enter, took the clock to 600×. From Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 seconds pass without a digit (after a locked press, from the first digit on).
 - **Davis-Besse: the STOP row lights when STOP works**, 60 s after injection starts, not at once. New field `eccs_stop_ready` in the control state; saves are unchanged.
-- **Cooldown step 11: the card and the Instructor name the same Cooldown rate**, below −90 °F/hr (−50 °C/hr); the message said −92. The two orders for a slow cooldown no longer overlap in words.
+- **Cooldown step 11: the card and the Instructor (test builds only) name the same Cooldown rate**, below −90 °F/hr (−50 °C/hr); the message said −92. The two orders for a slow cooldown no longer overlap in words.
 - Startup Part 2 step 11 asks for and ticks at one number, 9.0e-9 A. It is the number that was graded.
 - Main Menu's Continue names a scenario. It said "Free Play, Mode 3, Hot Standby".
 - Scenario lists: a range of times stays on one line. Chart names: no word breaks in the middle ("Containmen / t Press" at 1366x768).
