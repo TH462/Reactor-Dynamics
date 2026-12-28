@@ -1320,7 +1320,7 @@ function pinChannel(ch) {
     return ids.every(function (id) { return RD.Flags.on('procedure:' + id) === true; });
   }, mIds);
   ck('public: a 📋 Checklist button appears on the offered procedures and no others (#722)',
-    mIds.length === 8 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
+    mIds.length === 9 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
     (await b.page.$$('#manualContent [data-follow]')).length === 0,
     mIds.length + ' buttons on ' + mCards + ' cards: ' + mIds.join(','));
   ck('public: manual prose is still there',
@@ -1418,9 +1418,9 @@ function pinChannel(ch) {
    * walkthroughs (except the TMI2 one) and the hot full power preview.")*: the six cycle legs are
    * public, the incident leg is not. Still an EXACT list and still names the incident leg's flag, so
    * it goes red on the 2026-09-15 heatup-only build (list 'pwr_heatup') and on a TMI-2 leak alike. */
-  ck('public: exactly the two warm-ups and the six cycle legs are offered and no preview one (owner 2026-09-29, 2026-12-24)',
-    pubWalkIds.join(',') === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
-    (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_hold_power') === false; })) === true,
+  /* Hold Full Power joined 2026-12-27 *(OWNER: "I think hot full power is ready for release.")*; no PWR walkthrough is behind a flag now. */
+  ck('public: exactly the two warm-ups, the six cycle legs and Hold Full Power are offered (owner 2026-09-29, 2026-12-24, 2026-12-27)',
+    pubWalkIds.join(',') === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown',
     pubWalkIds.join(','));
   await b.ctx.close();
 
@@ -1535,7 +1535,7 @@ function pinChannel(ch) {
   await closeSettings(b.page);
   await openMission(b.page, 'walkthroughs');
   var vaIds = await b.page.$$eval('#mpContent [data-wtstart]', function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
-  ck('panel: view-as public withholds the preview walkthrough', vaIds.length > 0 && vaIds.indexOf('pwr_hold_power') === -1, vaIds.join(','));
+  ck('panel: view-as public offers the public walkthroughs and withholds the preview sound', vaIds.length === 9 && await b.page.evaluate(function () { return RD.Flags.channel() === 'public' && !RD.Flags.on('sound'); }), vaIds.join(','));
   await b.page.reload();
   await b.page.waitForSelector('#mainMenuBtn');
   if (await b.page.isVisible('#missionOverlay')) await b.page.click('#missionClose');
@@ -1714,10 +1714,10 @@ function pinChannel(ch) {
   var sL = await menuPage('preview', null, ON), vL = await sh(sL.page);
   ck('#816 lessons switched on by hand: Lessons is the fourth category and offers Lesson 1',
     vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
-  ck('#816 public: the two warm-ups, then the six parts named Startup/Shutdown Part 1-3, in cycle order',
-    v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
+  ck('#816 public: the two warm-ups, then the six parts named Startup/Shutdown Part 1-3 with Hold Full Power between, in cycle order',
+    v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
-      'Pressure Control|Steam Generator Level|Startup Part 1|Startup Part 2|Startup Part 3|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
+      'Pressure Control|Steam Generator Level|Startup Part 1|Startup Part 2|Startup Part 3|Hold Full Power|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
   ck('#816 public: no Continue on a device with no autosave', v1.cont === '', v1.cont);
   // A CATEGORY CLICK FILES cta_click (to = menu_<category>), through the real menu handler.
   var tel = await sL.page.evaluate(function () {
@@ -1771,10 +1771,10 @@ function pinChannel(ch) {
     v3.names.slice(0, 9).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
   await s3.ctx.close();
 
-  /* #932: HOLD FULL POWER IS PREVIEW *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*. The menu and
-   * the climb's finished card, on both channels: no trace in public, both doors in preview. */
+  /* #932: HOLD FULL POWER IS PUBLIC *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*. The menu, the climb's finished card
+   * and the Manual's list in the public build; and with its flag switched off by hand, no trace of it. */
   for (var hc = 0; hc < 2; hc++) {
-    var hch = hc ? 'preview' : 'public', hs = await menuPage(hch), hv = await sh(hs.page);
+    var hch = hc ? 'public' : 'public, flag off', hs = await menuPage('public', null, hc ? undefined : '&flags=-procedure:pwr_hold_power'), hv = await sh(hs.page);
     var hm = await hs.page.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; });
     await hs.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
     await hs.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });

@@ -68,6 +68,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Step 4 waits for the full 100 MW.** Step 5 starts with something new: 5 plant-minutes of steady temperature.
 - **Hold Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the rods go back in.
 
+### From the play test of 1.12.0-rc6 (2026-12-27)
+
+- **Hold Full Power is public.** It stands in the menu between the startup and the shutdown parts, and Startup Part 3 leads into it. The roadmap, home page, README and manual count it.
+- **The six gauges at the top draw the last 10 minutes of plant time**, before 3 minutes, on both boards and at every speed. A plant younger than that shows as much as there is. Rewind cuts the line back, a new start clears it.
+- **The frame and tab of the fast-forward are darker**, #73828f in place of #8393a0. From one speed to the next the dashes fade over in half a second; the clock itself changes at once. With reduced motion there is no fade, and a slow machine gets four steps.
+- **The Instructor's trend words and last line stand still.** With a coolant pump seal leak the text changed 269 times a minute at 1×, now 0.3; at 60× 93, now 3.5. A trip still shows within 10 plant-seconds.
+- **Sound stays in the test builds, and the public build does not mention it.** The steady turbine and pump tones are out of the test builds too. The manual's lines about sound are gone.
+
 ### Fixed — from the first Linux run of 1.12.0-rc5 (2026-12-27, GitHub run 52184001699)
 
 - **A drag inside a number box selects the digits it was dragged over.** In Chrome a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. One press still selects the whole number.

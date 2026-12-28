@@ -57,9 +57,10 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   function mod(f) { var c = JSON.parse(JSON.stringify(base)); f(c.instruments, c.metadata, c.alarms, c.true_state); return c; }
   function alarm(p) { return function (i, m, al) { var a = al.filter(function (x) { return x.priority === p; })[0]; a.state = 'active_unacknowledged'; }; }
   function off(i) { i.turbine_rpm = 0; i.rcs_flow = 0; i.rcp_running = false; }
-  var missing = ['turbine_rpm', 'rcs_flow', 'rcp_running', 'rcp_cavitating', 'porv_indicator', 'safety_relief_active', 'steam_dump_valve', 'adv_valve', 'steam_pressure', 'rps_scrammed']
+  var missing = ['rcs_flow', 'rcp_running', 'rcp_cavitating', 'porv_indicator', 'safety_relief_active', 'steam_dump_valve', 'adv_valve', 'steam_pressure', 'rps_scrammed']
     .filter(function (k) { return !(k in base.instruments); });
-  ck('every instrument the sounds read exists on the plant', !missing.length, missing.join(' ') || '10 of 10');
+  var DUMP = function (i) { i.steam_dump_valve = 50; };   // the steady sound the checks of warp and pause need
+  ck('every instrument the sounds read exists on the plant', !missing.length, missing.join(' ') || '9 of 9');
 
   var browser = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
   var page = await (await browser.newContext()).newPage();
@@ -78,8 +79,6 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
     'steam dump at 50 %': function (i) { i.steam_dump_valve = 50; },
     'atmospheric dump at 50 %': function (i) { i.adv_valve = 50; },
     'pump cavitation': function (i) { i.rcp_cavitating = true; },
-    'turbine stops': function (i) { i.turbine_rpm = 0; },
-    'coolant pumps stop': function (i) { i.rcp_running = false; i.rcs_flow = 0; },
   };
   for (var name in EV) {
     await render(name, [{ t: 0, s: base }, { t: 2, s: mod(EV[name]) }], 5);
@@ -111,11 +110,8 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   await render('truth', [{ t: 0, s: base }, { t: 2, s: mod(function (i, m, a, tr) { tr.porv_open = true; tr.porv_position = 1; tr.scrammed = true; tr.rps_scrammed = true; tr.rcp_cavitating = true; tr.turbine_rpm = 0; }) }], 5);
   ck('a hidden change the instruments do not show changes nothing', (await measure({ name: 'truth', minus: 'base', from: 0, to: 5 })).peak === 0);
 
-  // ---------------------------------------------------------------- pitch follows speed
-  await render('half', [{ t: 0, s: mod(function (i) { i.rcp_running = false; i.rcs_flow = 0; i.turbine_rpm = 900; }) }], 5);
-  await render('full', [{ t: 0, s: mod(function (i) { i.rcp_running = false; i.rcs_flow = 0; i.turbine_rpm = 1800; }) }], 5);
-  var h60 = await measure({ name: 'half', from: 3, to: 5, hz: 60 }), f60 = await measure({ name: 'full', from: 3, to: 5, hz: 60 }), f120 = await measure({ name: 'full', from: 3, to: 5, hz: 120 });
-  ck('the turbine is an octave lower at 900 rpm than at 1800', h60.amp > 0.002 && f120.amp > 0.005 && f60.amp < 0.001, [h60.amp, f60.amp, f120.amp].map(function (x) { return x.toFixed(4); }).join(' / '));
+  // ---------------------------------------------------------------- no steady base sound (owner, 2026-12-27)
+  ck('a plant that runs normally is silent: no turbine or pump tone', (await measure({ name: 'base', from: 0, to: 5 })).peak < 1e-6);
 
   // ---------------------------------------------------------------- alarms: hold back, stop, repeat
   var quiet = mod(off), crit = mod(function (i, m, a) { off(i); alarm('critical')(i, m, a); }), both = mod(function (i, m, a) { off(i); alarm('critical')(i, m, a); alarm('caution')(i, m, a); });
@@ -147,10 +143,10 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   ck('steady running queues almost nothing', calm.length > 350 && ev < calm.length / 4, ev + ' events in ' + calm.length + ' broadcasts');
 
   // ---------------------------------------------------------------- fast forward, pause, reset
-  await render('ten', [{ t: 0, s: speed(10) }], 8); await render('sixty', [{ t: 0, s: base }, { t: 2, s: speed(60) }], 8);
-  await render('pause', [{ t: 0, s: base }, { t: 2, s: mod(function (i, m) { m.running = false; }) }], 8);
+  await render('ten', [{ t: 0, s: speed(10, DUMP) }], 8); await render('sixty', [{ t: 0, s: mod(DUMP) }, { t: 2, s: speed(60, DUMP) }], 8);
+  await render('pause', [{ t: 0, s: mod(DUMP) }, { t: 2, s: mod(function (i, m) { DUMP(i); m.running = false; }) }], 8);
   var ten = await measure({ name: 'ten', from: 6, to: 8 }), sixty = await measure({ name: 'sixty', from: 6, to: 8 }), paused = await measure({ name: 'pause', from: 6, to: 8 });
-  ck('steady sounds play at 10x and are gone at 60x', ten.rms > 0.005 && sixty.peak < 1e-4, db(ten.rms) + ' / ' + db(sixty.peak));
+  ck('an open steam valve is heard at 10x and not at 60x', ten.rms > 0.005 && sixty.peak < 1e-4, db(ten.rms) + ' / ' + db(sixty.peak));
   ck('a paused plant is quiet', paused.peak < 1e-4, db(paused.peak));
   lg = (await render('warpalarm', [{ t: 0, s: speed(60) }, { t: 1, s: speed(60, alarm('critical')) }], 60)).log;
   ck('at 60x an alarm sounds once', lg.length === 1, lg.length + ' burst in 59 s');
@@ -163,8 +159,6 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   await render('worst', [{ t: 0, s: speed(1, alarm('warning')) }, { t: 0.5, s: worst }], 6, { clicks: [0.5, 1, 1.6, 2, 2.6] });
   var w = await measure({ name: 'worst', from: 0, to: 6 }), sum = Object.keys(codes.L).reduce(function (a, k) { return a + codes.L[k]; }, 0);
   ck('everything at once at full volume does not clip', w.peak < 0.95 && sum < 1, 'peak ' + db(w.peak) + ', levels sum to ' + sum.toFixed(2));
-  var steady = await measure({ name: 'base', from: 3, to: 5 }), burst = await measure({ name: 'critical alarm', minus: 'base', from: 2, to: 2.1 });
-  ck('steady running is at least 15 dB under a critical alarm', steady.rms > 0 && burst.rms / steady.rms > 5.6, db(steady.rms) + ' against ' + db(burst.rms));
   var r = await render('ride', ride, 24.5, { simTime: true }), rp = await measure({ name: 'ride', from: 0, to: 24.5 });
   var trips = r.log.filter(function (e) { return e.what === 'trip'; });
   ck('a real loss of feedwater: one trip sound, alarms until acknowledge, none after', trips.length === 1 && r.log.some(function (e) { return e.what === 'alarm'; }) &&
@@ -201,7 +195,7 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   ck('a scripted click does not start audio', a.made === 0);
   if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); else await p.mouse.click(5, 5);
   await p.waitForTimeout(2500); a = await p.n();
-  ck('the first real click does, at a moderate volume', a.made === 1 && a.st.context === 'running' && a.st.vol === 0.5 && a.level > 0.002, 'level ' + db(a.level));
+  ck('the first real click does, at a moderate volume', a.made === 1 && a.st.context === 'running' && a.st.vol === 0.5 && await heard(), 'a press is heard');
   var calls = await p.evaluate(function () { var n = 0, f = RD.Sound.update; RD.Sound.update = function (s) { n++; return f(s); }; return new Promise(function (ok) { setTimeout(function () { ok(n); }, 2000); }); });
   ck('the board feeds it every broadcast', calls >= 5, calls + ' in 2 s');
   await p.evaluate(function () { return window._ac.suspend(); });
@@ -220,13 +214,15 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   var saved = fs.readFileSync(await dl.path());
   await p.click('#settingsClose'); await p.waitForTimeout(500);
 
-  /* Quiet again: the plant runs, nothing but its steady sounds comes out, no alarm or trip starts, for 4.5 s (a critical
-   * alarm repeats every 4). The level must also be ABOVE zero: a dead sound is stuck too. */
+  /* Quiet again: the plant runs, nothing comes out, no alarm or trip starts, for 4.5 s (a critical
+   * alarm repeats every 4). A dead sound is quiet too, so a press on
+   * the board must be heard afterwards. */
+  async function heard() { await p.evaluate(function () { var b = document.createElement('button'); document.querySelector('.pwr-board-stage').appendChild(b); b.click(); b.remove(); }); await p.waitForTimeout(250); return (await p.n()).level > 0.002; }
   async function calmed(name) {
     await p.waitForTimeout(2500);
     var a0 = await p.n(); await p.waitForTimeout(4500); var a1 = await p.n(), run = await p.evaluate(function () { return !document.getElementById('playBtn').classList.contains('paused'); });
     var nw = since(a0, a1);
-    ck(name + ' leaves nothing stuck', run && !nw.length && a0.st.context === 'running' && a0.level > 0.002 && a0.level < 0.05 && a1.level > 0.002 && a1.level < 0.05, 'new ' + words(nw) + ', level ' + db(a0.level) + ' then ' + db(a1.level) + (run ? '' : ', PLANT HELD'));
+    ck(name + ' leaves nothing stuck, and the sound is not dead', run && !nw.length && a0.st.context === 'running' && a0.level < 1e-3 && a1.level < 1e-3 && await heard(), 'new ' + words(nw) + ', level ' + db(a0.level) + ' then ' + db(a1.level) + (run ? '' : ', PLANT HELD'));
   }
   async function play() { await p.evaluate(function () { var b = document.getElementById('playBtn'); if (b.classList.contains('paused')) b.click(); }); }
   async function tripIt() {   // and prove it is sounding, or a calm afterwards proves nothing
@@ -257,7 +253,7 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   ck('the trip before the rewind was heard', t3); await calmed('Rewind');
 
   await p.click('#speed [data-speed="60"]'); await p.waitForTimeout(2500); a = await p.n();
-  ck('60x: the steady sounds are gone', a.level < 1e-3, db(a.level));
+  ck('60x: quiet', a.level < 1e-3, db(a.level));
   await p.click('#speed [data-speed="1"]'); await calmed('60x and back');
 
   await p.click('#settingsBtn'); await p.click('[data-sound="off"]'); a = await p.n();
@@ -280,6 +276,15 @@ function measureIn(o) {   // peak and rms of a window; `minus` subtracts another
   if (await p.isVisible('#missionOverlay')) await p.click('#missionClose');
   await p.click('#settingsBtn'); a = await p.n();
   ck('flag off: no row, no icon and no sound, whatever was stored', a.made === 0 && !(await p.isVisible('#soundRow')) && !(await p.isVisible('#soundBtn')));
+  await p.x.close();
+  /* THE PUBLIC BUILD HAS NO SOUND (owner, 2026-12-27): the flag's own stage, no override in the address. The key is out of the row, so no gap is left. */
+  p = await shell('&channel=public', '{"on":true,"vol":0.5}');
+  if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.mouse.click(5, 5); await p.waitForTimeout(400); a = await p.n();
+  var pubRow = await p.evaluate(function () { var b = document.getElementById('soundBtn'), k = [].filter.call(b.parentNode.children, function (e) { return e.offsetWidth; }).map(function (e) { return e.getBoundingClientRect(); }), g = k.slice(1).map(function (r, i) { return Math.round(r.left - k[i].right); }); return { ch: RD.Flags.channel(), w: b.offsetWidth, gaps: g }; });
+  await p.click('#settingsBtn');
+  ck('public: no key and no gap in its row, no setting, no audio', pubRow.ch === 'public' && a.made === 0 && pubRow.w === 0 && pubRow.gaps.every(function (g) { return g <= 12; }) && !(await p.isVisible('#soundRow')) && !/\bsound\b/i.test(await p.evaluate(function () { return document.body.innerText; })), JSON.stringify(pubRow));
+  var MD = fs.readFileSync(path.join(ROOT, 'Manuals', 'ch3_board_steam.md'), 'utf8') + fs.readFileSync(path.join(ROOT, 'changelog.html'), 'utf8').split('<details class="log-entry"')[1];
+  ck('public: the manual and the newest changelog entry say nothing about sound', !/\bsounds?\b|loudspeaker|you hear/i.test(MD));
   await browser.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

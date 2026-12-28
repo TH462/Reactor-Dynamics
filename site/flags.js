@@ -124,11 +124,12 @@
       soon: 'The Instructor for walkthroughs is being tried out and is not yet part of the public simulator.',
     },
     /* Control room sound, a prototype (2026-12-23): ui/sound.js. On by default where the flag is on, with
-     * an Off switch in Settings (owner, 2026-12-23: "an option in the settings to turn off sound"). PREVIEW until a release. */
+     * an Off switch in Settings (owner, 2026-12-23: "an option in the settings to turn off sound"). PREVIEW until it is reworked
+     * (owner, 2026-12-27: "The sounds in general need much more refinement."). */
     sound: {
       label: 'Sound',
       stage: 'preview',
-      desc: 'The Sound switch and volume in Settings: alarm tones, the trip, the turbine, the pumps and steam valves.',
+      desc: 'The Sound switch and volume in Settings: alarm tones, the trip, pump cavitation and steam valves.',
       soon: 'Control room sound is being tried out and is not yet part of the public simulator.',
     },
     /* THE ARCADE PLANT (P4 of Blueprint/pwr_arcade_engine_spec.md, 2026-12-17): its own engine, service plant_id
@@ -187,7 +188,7 @@
     'procedure:pwr_heatup': 'public',
     'procedure:pwr_startup': 'public',
     'procedure:pwr_raise_power': 'public',
-    'procedure:pwr_hold_power': 'preview',         // #932 *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*
+    'procedure:pwr_hold_power': 'public',          // #932 *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*; preview from 2026-12-10
     'procedure:pwr_pressure_control': 'public',    // the two warm-ups open with the short steps (owner, 2026-12-24: "Offer the two short ones first"), after three newcomer rounds
     'procedure:pwr_sg_level': 'public',            // the same
     'procedure:pwr_lower_power': 'public',
