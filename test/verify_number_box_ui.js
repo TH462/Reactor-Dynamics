@@ -66,16 +66,35 @@ async function clock(p) {
   await p.mouse.click(d[0], d[1]); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.elsewhere = await sent();
   return out;
 }
+/* WHAT CAN BE TYPED (gauntlet, 1.12.0-rc6: "2,200" and "22 35" sent 1700, the box's lowest setting). Entry -> what the box reads after Enter, and whether it flashed */
+async function typed(p) {
+  var s = '[data-item="imrsg8b7b9o"] input', l = p.locator(s), out = {};
+  for (var t of ['2,200', '2210 psi', '22 35', '1e3', 'abc', '2.2.0', '']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.evaluate(function () { SENT.length = 0; }); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+    out[t || 'empty'] = [await l.inputValue(), await p.evaluate(function (q) { return [/set_pressure_setpoint/.test(SENT.join()) ? 'sent' : 'kept', document.querySelector(q).closest('.bd-num-refused') ? 'flash' : ''].join(' ').trim(); }, s)].join(' '); await p.waitForTimeout(1300); }
+  return out;
+}
+/* two taps on a phone, then a number: Safari's engine put the cursor before the old one, and 22002235 sent the maximum */
+async function taps(b, cut) {
+  var p = await open(b, { phone: true, cut: cut }), n = await p.locator('.pv-zone, .pv-card').count(), q = null;
+  for (var z = 0; z < n && !q; z++) { await p.evaluate(function (n) { document.querySelectorAll('.pv-zone, .pv-card')[n].click(); }, z); await p.waitForTimeout(300); q = (await p.evaluate(find)).filter(function (x) { return x.it === 'imrsg8b7b9o'; })[0]; }
+  for (var i = 0; i < 2; i++) { await p.touchscreen.tap(q.x + q.w / 2, q.y + q.h / 2); await p.waitForTimeout(300); } await p.keyboard.type('2200');
+  var v = await p.evaluate(function (k) { return document.querySelector('[data-nb="' + k + '"]').value; }, q.k); await p.context().close(); return v;
+}
+var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', empty: '2210 kept' };
 var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
 (async function () {
   var pw = require('playwright'), only = process.argv[2];
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 10 checks are counted as passed'); pass += 10; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 14 checks are counted as passed'); pass += 14; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
+    p = await open(b, {}); k = await typed(p); await p.context().close(); ck(eng + ': a comma between thousands and a unit are read; what is no plain number is refused with a flash and sends nothing', JSON.stringify(k) === JSON.stringify(TYPED), k);
+    p = await open(b, { cut: ['var n = typed(input.value);', 'var n = parseFloat(input.value);'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': the first digits are taken for the number', /^1700/.test(k['2,200']) && /^1700/.test(k['22 35']), k);
+    k = await taps(b); ck(eng + ', a phone: two taps on a box, then 2200, leaves 2200', k === '2200', k);
+    k = await taps(b, ['(touch && i.value === old)', 'false']); ck('INJECTED ' + eng + ': the second tap places the cursor' + (eng === 'chromium' ? ' (this engine keeps the number selected)' : ''), eng === 'chromium' || k !== '2200', k);
     p = await open(b, {}); k = await clock(p); await p.context().close();
     ck(eng + ': a locked box is gray, says why when pressed, and digits typed on it or right after Enter leave the clock alone; 2 s later, or after a press elsewhere, they are clock keys again',
       k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1, k);

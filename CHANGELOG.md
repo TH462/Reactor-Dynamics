@@ -62,6 +62,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### Fixed — from the first Linux run of 1.12.0-rc5 (2026-12-27, GitHub run 52184001699)
 
 - **A drag inside a number box selects the digits it was dragged over.** In Chrome a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. One press still selects the whole number.
+- **A number box takes only a plain number.** 2,200 and "22 35" sent the box's lowest setting, 1700 psi (11.72 MPa). A comma between thousands and a unit behind the number are read; anything else is refused, the box flashes and the old number comes back. A number outside the range still becomes the nearest limit, with the flash.
+- **Two taps on a number box of the phone select the number.** In Safari's engine 2200 typed after the second tap went in as 22002235 and sent the maximum.
+- Startup Part 1: Pressurizer Pressure Low goes out above about 2160 psi (14.89 MPa); the card said 2175.
 - **Pressurizer Pressure Low and Very Low go out once.** They go out 10 psi (0.07 MPa) above their limits, 2149 and 1800 psi (14.82 and 12.41 MPa), and come in where they did. On a slow heatup the wavering gauge could bring the alarm back for a second or two, and the walkthrough no longer called it Expected (1 of 60 measured climbs). The two walkthrough lines that named 1800 psi say about 1810.
 - **The step's current action comes back into view** also when the mouse left the step and returned between two redraws of a slow page. Before, the page still took the player for somebody reading further down.
 - A gauge trace whose color lasts one sample is drawn with three points; Safari can lose the color of a line of two.
