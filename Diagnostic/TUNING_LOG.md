@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-j (lane/board13b: feed train and lower right area of the new board, for 1.13)
+
+- **Feed train:** 7 bends and 610 drawing units before, 3 bends and 304 now (desktop and phone). A pump outlet laid exactly on the next vessel's inlet makes a pipe of length zero, and `verify_flow_direction_ui` reports its marks as standing: leave some pipe between two parts.
+- **Lower right:** the letdown and charging circle takes about 48 % of the pipe it took. The accumulator's small U stays: it did not fall out of the rest.
+- **Readings must be placed at their longest text.** "Auxiliary feed 1000 gpm STANDBY" and "Injection 400 gpm STANDBY" collide where today's figures do not; `verify_card_drawing_ui` tries them, a picture does not.
+- **The longest status word counts too.** On a cold plant Letdown read FROM COOLDOWN and ran into the volume tank; every runner was green, a picture showed it. The word is COOLDOWN now, and the label check tries it (injected: the tank 32 units left, red).
+- **A pipe under about 14 units shows no flow mark** and reads as standing water. The auxiliary feed valve is 32 units there instead of 40, so that both pieces of its pipe show the flow.
+- OPEN, from Westinghouse drawings the owner sent: the real volume control tank stands upright, letdown in at the top. Outlet at the bottom, and boric acid and makeup joining between the tank and the charging pump, are drawn so already.
+- **Three checks held old coordinates** and were re-expressed, each injection still red: the volume tank 3 px low on its letdown pipe (was: the cooling tower), the boric acid tank at its old height, and the word of the feed valve beside Feed flow instead of under it (there the auxiliary feed and letdown readings now stand).
+- OPEN: the readings on All (names that repeat, Source against Shutdown), condenser scale, panel boxes, Rewind over the clock at 1600x1000, startup rate colours, hydrogen, rod limit margin, the steam generator's plate.
+
 ## Session log — 2026-12-28-develop-f (lane/m13: loop13, man13, docs1228, 1.12.0 and alarmbands on one tree, for 1.13)
 
 - **A line added to every step can choose the step's tab.** 1.12.0 adds the shutdown rod and trip block lines (`sd`, `block`) to the steps; `step()` in `board_tab_words.js` counted them, so Startup Part 3 went from At power to Startup and Pressure Control lost its tab. They are left out of the choice now, and name their own tab.

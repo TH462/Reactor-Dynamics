@@ -152,6 +152,11 @@
 
   RD.BoardComps['Volume Control Tank'] = { build: function (cfg, env) {
     var T = shop(cfg, env), out = cfg.ports[0].id === 'ptmrqtdq8ikl' ? cfg.ports[0] : cfg.ports[1], inn = out === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0];
+    if (cfg.through) {   // in level at its left end, out under it (the new desktop board): the loop reads as letdown, tank, charging
+      var x1 = 8, w1 = T.W - 16, b1 = T.H - 8, c1 = x1 + w1 / 2; T.face = x1 + w1;
+      return T.done([T.run('~' + inn.id, [[0, inn.off], [x1 + 3, inn.off]], 4), T.run('~' + out.id, [[out.off, T.H], [out.off, b1 - 3]], 4),
+        T.path(T.vessel(x1, 2, w1, b1 - 2, 11), T.round(x1, x1 + w1, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x1 - 1, 12, w1 + 2, 2.6, STEEL, 0.5), T.box(x1 - 1, b1 - 12.5, w1 + 2, 2.6, STEEL, 0.5)], [T.title(x1 + 6, 15.5, 10, '0.06em')]);
+    }
     var x = out.off + 9, w = inn.off - 10 - x, m = x + w / 2, H = cfg.bare ? T.H : 105; T.face = x + w;
     var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, H - 7], [m, H - 7], [m, H - 17]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
       T.box(x + 8, H - 21, 6, 20, DARK), T.box(x + w - 14, H - 21, 6, 20, DARK), T.box(x + 5, H - 3, 12, 3, PLATE), T.box(x + w - 17, H - 3, 12, 3, PLATE),
