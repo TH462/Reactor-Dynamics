@@ -5,10 +5,10 @@
 .pr-pane button { font-family: inherit; }
 .pr-find { box-sizing: border-box; width: 100%; height: 30px; padding: 0 8px; margin-bottom: 4px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg-elevated); color: var(--text); font: inherit; font-size: 13px; }
 .pr-group { margin: 12px 0 4px; font-size: 12.5px; font-weight: 700; color: var(--text-2); }
-.pr-item { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; width: 100%; padding: 6px 8px; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--text); text-align: left; cursor: pointer; }
-.pr-item b { font-size: 14px; font-weight: 600; } .pr-item span { grid-column: 1 / 3; font-size: 12.5px; color: var(--text-2); } .pr-item i { font-size: 12px; font-style: normal; line-height: 20px; color: var(--text-2); }
+.pr-item { display: grid; grid-template-columns: 1fr 60px; gap: 0 8px; width: 100%; padding: 6px 8px; border: 0; border-top: 1px solid var(--rule); background: none; color: var(--text); text-align: left; cursor: pointer; }
+.pr-item b { font-size: 14px; font-weight: 600; line-height: 20px; } .pr-item span { grid-column: 1 / 3; font-size: 12.5px; color: var(--text-2); } .pr-item i { font-style: normal; } .pr-item span:not(:empty) > i:not(:first-child) { float: right; }
+.pr-fit { font-size: 12px; font-style: normal; font-weight: 600; line-height: 20px; text-align: right; color: #7fd6a0; }
 .pr-item:hover { background: rgba(106, 169, 224, .13); } .pr-quiet b { font-weight: 400; color: var(--text-2); }
-.pr-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pr-back { font-size: 12.5px; padding: 4px 8px; } .pr-title { margin: 8px 0 2px; font-size: 18px; font-weight: 700; outline: none; }
 .pr-purpose { margin: 4px 0 8px; font-size: 13.5px; } .pr-note, .pr-why { font-size: 13px; color: var(--text-2); } .pr-why { margin: 0 0 2px 62px; }
 .pr-walk { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } .pr-walk p { flex: 1 0 100%; margin: 0; font-size: 13.5px; } .pr-walk .btn { padding: 6px 12px; }

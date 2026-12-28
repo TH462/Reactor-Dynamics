@@ -1,11 +1,12 @@
 ### Control the steam generator level by hand
 
-Hold the steam generator's water level by hand with the feed pumps. Then change the load, see the level rise first and then fall, and let AUTO do the job.
+Hold the steam generator's water level by hand with the feed pumps. Then change the load, see the level rise first and then fall, and let AUTO do the job. About 15 plant-minutes.
 
 **1 Before you start**
 
 - 1.1 Near half load: Output 45 to 55 MW.
 - 1.2 Steam gen. level near 65 %.
+- 1.3 At pressure: Primary pressure above 2150 psi.
 
 **2 Steps**
 
@@ -29,7 +30,7 @@ Hold the steam generator's water level by hand with the feed pumps. Then change 
 
 **2.4 Raise the load and watch the level rise first, then fall.** (At power tab)
 
-- 2.4.1 Type 30 in RATE and press Enter.
+- 2.4.1 Type 30 in RATE (how fast LOAD changes, in MW a minute) and press Enter.
 - 2.4.2 Type 60 in LOAD and press Enter.
 - 2.4.3 Leave Main feed alone while Output rises to near 60 MW. Steam gen. level first rises by 2 or 3 %. On the chart, the dashed line (the amount of water) falls.
 - 2.4.4 Wait for Steam gen. level to read 60 % or lower, then go on at once, because the level keeps falling.
@@ -40,30 +41,28 @@ Hold the steam generator's water level by hand with the feed pumps. Then change 
 - 2.5.2 Wait for Steam gen. level to read 63 % or higher.
 - 2.5.3 Wait for Feed flow to stay near 600 gpm for a plant-minute.
 - 2.5.4 Wait for Steam gen. level to read near 65 %. It may reach 69 % first.
-- 2.5.5 If AUTO is not lit under SG FEED, press AUTO.
 
 **2.6 Lower the load and let AUTO control the feed.** (At power tab)
 
 - 2.6.1 Type 50 in LOAD and press Enter. Wait for Output to stay near 50 MW for 10 plant-seconds.
 - 2.6.2 Wait for Feed flow to stay near 500 gpm for 90 plant-seconds.
 - 2.6.3 Check Steam gen. level reads near 65 %.
-- 2.6.4 If AUTO is not lit under SG FEED on the At power tab, press AUTO.
-- 2.6.5 Type 5 in RATE and press Enter. That is the value it had at the start.
+- 2.6.4 Type 5 in RATE and press Enter. That is the value it had at the start.
 
 **3 If something goes wrong**
 
-**3.1 If Shutdown rods are going in.**
+**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
 
-They can trip the reactor.
+The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
-- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. They come back out by themselves.
+- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.2 If Shutdown rods are not all the way out.**
+**3.2 If AUTO is not lit under SG FEED on the At power tab.** (In steps 2.5 and 2.6)
 
-- 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. They go out by themselves.
+- 3.2.1 Press AUTO.
 
 **3.3 If the reactor trips.**
 
-- 3.3.1 Stop here. The steps above need a reactor that runs.
+- 3.3.1 Stop here. The steps need a reactor that runs. Go back to All procedures: the ones that fit the plant now are marked.
 
 The plant is at half load again, with Main feed in AUTO and Steam gen. level near 65 %. The level holds when feed equals steam. After a load change the level moves the other way first.

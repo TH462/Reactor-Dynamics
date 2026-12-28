@@ -1,6 +1,6 @@
 ### Control the pressure by hand
 
-Change primary pressure by hand: lower it with spray and raise it with the heaters. Then switch both to AUTO and watch AUTO do the same job.
+Change primary pressure by hand: lower it with spray and raise it with the heaters. Then switch both to AUTO and watch AUTO do the same job. About 15 plant-minutes.
 
 **1 Before you start**
 
@@ -21,7 +21,7 @@ Change primary pressure by hand: lower it with spray and raise it with the heate
 - 2.2.1 Press MANUAL under SPRAY. The SPRAY box will read 50 %.
 - 2.2.2 If the spray is off and Primary pressure is above 2205 psi, press MANUAL under SPRAY.
 - 2.2.3 When Primary pressure reads 2200 psi or lower, press OFF under SPRAY at once. Below 2150 psi an alarm lights.
-- 2.2.4 Check Subcooling fell with it: from 43 °F to 41 °F or lower.
+- 2.2.4 Check Subcooling (how far the water is below boiling) fell with it: from 43 °F to 41 °F or lower.
 
 **2.3 Raise the pressure again with the heaters. They are much slower than the spray.** (At power tab)
 
@@ -50,18 +50,14 @@ Change primary pressure by hand: lower it with spray and raise it with the heate
 
 **3 If something goes wrong**
 
-**3.1 If Shutdown rods are going in.**
+**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
 
-They can trip the reactor.
+The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
-- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. They come back out by themselves.
+- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.2 If Shutdown rods are not all the way out.**
+**3.2 If the reactor trips.**
 
-- 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. They go out by themselves.
+- 3.2.1 Stop here. The steps need a reactor that runs. Go back to All procedures: the ones that fit the plant now are marked.
 
-**3.3 If the reactor trips.**
-
-- 3.3.1 Stop here. The steps above need a reactor that runs.
-
-Pressure back near 2235 psi with Heaters and Spray in AUTO. Spray lowers pressure fast, the heaters raise it slowly, and Subcooling follows pressure both ways.
+Primary pressure is back near 2235 psi, with HEATER and SPRAY in AUTO. Spray lowers pressure fast, the heaters raise it slowly, and Subcooling follows pressure both ways.

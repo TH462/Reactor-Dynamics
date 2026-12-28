@@ -1,14 +1,19 @@
 ### Cool the plant down
 
-Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. At the end, residual heat removal (RHR) carries the heat away. About 7 plant-hours.
+Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. At the end, the cooldown system (RHR) carries the heat away. About 7 plant-hours.
 
 **1 Before you start**
 
 - 1.1 Hot: Coolant temp 532 to 561 °F.
-- 1.2 Reactor shut down: Reactor power 0 %.
+- 1.2 Reactor shut down: Reactor power below 1 %.
 - 1.3 Coolant pumps running: Coolant flow above 90 %.
 - 1.4 Water in the steam generator: Steam gen. level above 30 %.
-- 1.5 STEAM DUMP in AUTO, holding Steam pressure.
+- 1.5 Steam dump holding Steam pressure: STEAM DUMP reads STM PRESS.
+- 1.6 Main steam valve open: OPEN is lit beside MSIV on the Emergency tab.
+- 1.7 Condenser ready to take steam.
+- 1.8 At pressure: Primary pressure 2165 to 2305 psi.
+- 1.9 No water being lost: Pressurizer level above 20 %.
+- 1.10 Safety injection off: no water comes from ECCS.
 
 **2 Steps**
 
@@ -17,7 +22,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 - 2.1.1 Type 938 in the BORON box and press Enter.
 - 2.1.2 Wait for Boron on the diagram to read 880 ppm or more. The cooling starts after that.
 - 2.1.3 If Steam gen. level reads about 36 %, that is normal. Auxiliary feed holds it there.
-- 2.1.4 If RESTORE under SG FEED is still amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.
+- 2.1.4 If RESTORE under SG FEED is amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.
 
 **2.2 Lower the pressure so the low-pressure protection can be blocked.** (Heatup, cooldown tab)
 
@@ -28,9 +33,9 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 - 2.3.1 Heatup, cooldown tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row (pressurizer pressure very low).
 - 2.3.2 Press BLOCK on the SI REACTOR TRIP row (SI is safety injection).
-- 2.3.3 Heatup, cooldown tab: press STOP under ECCS. Its AUTO light goes out.
+- 2.3.3 Heatup, cooldown tab: press STOP under ECCS (the emergency cooling pumps). Its AUTO light goes out.
 
-**2.4 Cool the plant with the steam dump until residual heat removal (RHR) can start.** (Heatup, cooldown tab)
+**2.4 Cool the plant with the steam dump until the cooldown system (RHR) can start.** (Heatup, cooldown tab)
 
 - 2.4.1 Check STEAM DUMP reads STM PRESS. If not, press AUTO there.
 - 2.4.2 Type 120 in DUMP SETPOINT and press Enter. STEAM DUMP then reads RAMPING.
@@ -48,7 +53,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 - 2.6.3 Do not set the SPRAY box above 50 %. More spray leaves less time to close the accumulator valve in step 2.7.
 - 2.6.4 Wait for Primary pressure to read below 1615 psi.
 
-**2.7 Close the accumulator valve. Below 665 psi the tanks would empty into the plant.** (Heatup, cooldown tab)
+**2.7 Close the valve of the accumulators, the emergency water tanks. Below 665 psi they would empty into the plant.** (Heatup, cooldown tab)
 
 - 2.7.1 Press CLOSE beside ACCUMULATORS before Primary pressure reads 665 psi. The accumulator then reads ISOLATED.
 
@@ -58,7 +63,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 **2.9 Connect RHR to the reactor water so it can cool the plant.** (Heatup, cooldown tab)
 
-- 2.9.1 Type 7 in HX SPLIT and press Enter.
+- 2.9.1 Type 7 in HX SPLIT (the share of the RHR water that goes through the cooler) and press Enter.
 - 2.9.2 Press ALIGN under RHR.
 
 **2.10 Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.**
@@ -70,16 +75,15 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 **2.11 Cool to Mode 5, Cold Shutdown, with RHR, under 100 °F/hr.**
 
 - 2.11.1 Heatup, cooldown tab: type 11 in HX SPLIT and press Enter.
-- 2.11.2 If HX SPLIT reads above 30 %, type 11 in it and press Enter.
+- 2.11.2 *Continuous action.* Heatup, cooldown tab: after the first 10 plant-minutes, keep COOLDOWN between −50 and −90 °F/hr.
 - 2.11.3 If OFF is lit under SPRAY on the Heatup, cooldown tab, type 50 in the SPRAY box, press Enter, then press MANUAL.
 - 2.11.4 Leave the spray on until Primary pressure reads below 330 psi. Spray may read NO CHARGING at first, until charging water flows.
 - 2.11.5 Heatup, cooldown tab: press OFF under SPRAY.
 - 2.11.6 Wait for Coolant temp to read below 199 °F.
-- 2.11.7 If COOLDOWN reads between −10 and 0 °F/hr, or above 0, raise HX SPLIT by 12. When the reactor ran earlier the same day, the fuel still gives off enough heat to cancel the cooling.
+- 2.11.7 If COOLDOWN reads −10 °F/hr or higher (the plant hardly cools, or warms), raise HX SPLIT by 12. When the reactor ran earlier the same day, the fuel still gives off enough heat to cancel the cooling.
 - 2.11.8 If COOLDOWN reads between −50 and −10 °F/hr (for example −20), raise HX SPLIT by 3.
 - 2.11.9 If COOLDOWN reads below −90 °F/hr (for example −100), lower HX SPLIT by 3.
 - 2.11.10 After each change wait 10 plant-minutes.
-- 2.11.11 *Continuous action.* Heatup, cooldown tab: after the first 10 plant-minutes, keep COOLDOWN between −50 and −90 °F/hr.
 
 **2.12 Check the spray is shut now that the plant is cold.** (Heatup, cooldown tab)
 
@@ -102,14 +106,14 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 **3 If something goes wrong**
 
-**3.1 If a trip that this cooldown needs blocked is not blocked.** (In steps 2.4 to 2.6)
+**3.1 If PZR PRESS LO-LO or SI REACTOR TRIP does not read BLOCKED in the TRIP BLOCKS list.** (In steps 2.4 to 2.6)
 
-The pressure is on its way down on purpose. Without both blocks the reactor trips below 1775 psi.
+The pressure is on its way down on purpose, but without both blocks the plant takes it for a leak. Below 1775 psi it scrams the rods, and near 1715 psi safety injection can start and pump cold water in.
 
 - 3.1.1 Heatup, cooldown tab: type 1900 in SET PZR PRESSURE and press Enter.
 - 3.1.2 Wait for Primary pressure to read below 1972 psi. BLOCK is refused above that.
 - 3.1.3 Heatup, cooldown tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.
-- 3.1.4 Heatup, cooldown tab: press TRIP BLOCKS, then BLOCK on the SI REACTOR TRIP row.
+- 3.1.4 Press BLOCK on the SI REACTOR TRIP row.
 
 **3.2 If Primary pressure is below 315 psi and the spray is still on.** (In steps 2.11 to 2.13)
 
@@ -125,7 +129,7 @@ Water starts to boil at the top of the reactor vessel, and Pressurizer level jum
 
 **3.4 If the spray is off.** (In steps 2.7 to 2.9)
 
-Without spray, Primary pressure does not come down to 413 psi, and residual heat removal (RHR) cannot be connected.
+Without spray, Primary pressure does not come down to 413 psi, and the cooldown system (RHR) cannot be connected.
 
 - 3.4.1 Heatup, cooldown tab: type 50 in the SPRAY box, press Enter, then press MANUAL.
 
@@ -135,15 +139,13 @@ The heaters keep making steam, so Primary pressure cannot come down.
 
 - 3.5.1 Heatup, cooldown tab: press OFF under HEATER.
 
-**3.6 If the plant is cooling faster than 98 °F/hr.** (In steps 2.9 to 2.13)
+**3.6 If COOLDOWN reads below −98 °F/hr.** (In steps 2.9 to 2.13)
 
 The limit is 100 °F/hr. Faster cooling strains the thick steel of the reactor vessel.
 
-- 3.6.1 Heatup, cooldown tab: in steps 2.9 and 2.10, type 7 in HX SPLIT and press Enter.
-- 3.6.2 Heatup, cooldown tab: in step 2.11, if HX SPLIT reads above 30 %, type 11 in it and press Enter.
-- 3.6.3 Heatup, cooldown tab: in steps 2.12 and 2.13, type 11 in HX SPLIT and press Enter.
-- 3.6.4 In step 2.11, if COOLDOWN reads below −90 °F/hr (for example −100), lower HX SPLIT by 3. Wait 10 plant-minutes after each change, and repeat.
-- 3.6.5 Wait 10 plant-minutes. If COOLDOWN still reads below −90 °F/hr (for example −100), lower HX SPLIT by 3, and repeat.
+- 3.6.1 In steps 2.9 and 2.10: type 7 in HX SPLIT on the Heatup, cooldown tab and press Enter.
+- 3.6.2 In steps 2.11 to 2.13: lower HX SPLIT by 3. If it reads above 30 %, type 11 in it instead and press Enter.
+- 3.6.3 Wait 10 plant-minutes. If COOLDOWN still reads below −90 °F/hr (for example −100), lower HX SPLIT by 3 again.
 
 **3.7 If the alarm "Turbine Trip / Low Steam Demand" comes on.** (In steps 2.1 to 2.4)
 
@@ -159,7 +161,7 @@ The limit is 100 °F/hr. Faster cooling strains the thick steel of the reactor v
 
 **3.10 If the alarm "Pressure Relief Valve Open" comes on as you lower SET PZR PRESSURE.** (In steps 2.2 to 2.5)
 
-- 3.10.1 Leave it, because the relief valve opens when pressure is 100 psi above it. It goes out about 25 plant-seconds later, once the pressure has fallen.
+- 3.10.1 Leave it, because the relief valve opens when Primary pressure is 100 psi above SET PZR PRESSURE. It goes out about 25 plant-seconds later, once the pressure has fallen.
 
 **3.11 If the alarm "Pressurizer Pressure Low" comes on below 2150 psi.** (In steps 2.2 to 2.4)
 
@@ -171,7 +173,7 @@ The limit is 100 °F/hr. Faster cooling strains the thick steel of the reactor v
 
 **3.13 If the alarm "Shutdown Cooling Not In Service — RHR Not Aligned in Mode 4 or 5" comes on near 350 °F.** (In steps 2.4 to 2.9)
 
-- 3.13.1 Leave it, because shutdown cooling (RHR) is not connected until step 2.9.
+- 3.13.1 Leave it, because the cooldown system (RHR) is not connected until step 2.9.
 
 **3.14 If the alarm "Accumulators Still Lined Up — RCS Below Their Isolation Pressure" comes on just below 1615 psi.** (In steps 2.6 and 2.7)
 

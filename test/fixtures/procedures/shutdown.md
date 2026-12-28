@@ -4,8 +4,7 @@ Shut the reactor down from low power. You scram the reactor, which drops all the
 
 **1 Before you start**
 
-- 1.1 Reactor at power: Reactor power above 9 %.
-- 1.2 Reactor at low power: Reactor power at or below 30 %.
+- 1.1 Reactor at low power: Reactor power 9 to 30 %.
 
 **2 Steps**
 
@@ -29,4 +28,4 @@ Shut the reactor down from low power. You scram the reactor, which drops all the
 
 - 3.1.1 Leave them, because you shut the reactor down on purpose.
 
-The reactor is shut down in Mode 3, Hot Standby, and the decay heat is going to the steam dump. "Cool the plant down" takes the plant to Mode 5.
+The reactor is shut down in Mode 3, Hot Standby, and the heat the fuel still makes (decay heat) is going to the steam dump. "Cool the plant down" takes the plant to Mode 5.

@@ -211,20 +211,14 @@
     return (ui.units === 'SI' ? si : us)[dim] || '';
   }
   /* A refusal's sentence is the plant's, written in US units like the board's own text; in SI its figures follow the toggle
-   * (#840 F8). `psi` is absolute, as on the board; every `°F` in a refusal is a temperature, not a difference. */
+   * (#840 F8). `psi` is absolute, as on the board. The rules, ranges, differences and typed numbers included: ui/unit_text.js. The walkthrough cards do not go through here: they stay in US units (2026-12-28). */
   function oldBoard() { return !!(RD.BoardChoice && RD.BoardChoice.classic); }
   /* a text in the names of the board drawn */
   function bw(text) { return text && RD.BoardWords ? RD.BoardWords.say(text) : text; }
   function unitText(text) {
     text = bw(text);   // a refusal names the board drawn
     if (ui.units !== 'SI' || !text) return text;
-    return String(text).replace(/(-?\d[\d,]*(?:\.\d+)?) (psig|psia?|°F\/hr|°F|gpm)(?![A-Za-z/])/g, function (m, n, u) {
-      var v = +n.replace(/,/g, '');
-      if (u === 'gpm') return conv(v, 'flow').toFixed(v < 100 ? 1 : 0) + ' m³/h';
-      if (u === '°F/hr') return (v * 5 / 9).toFixed(0) + ' °C/hr';
-      if (u === '°F') return ((v - 32) * 5 / 9).toFixed(0) + ' °C';
-      return ((u === 'psig' ? v + 14.7 : v) / 145.038).toFixed(2) + ' MPa';
-    });
+    return RD.UnitText.si(text);
   }
   function dispP(mpa) { return mpa == null ? '—' : conv(mpa, 'pressure').toFixed(0) + ' ' + unit('pressure'); }
   function dispT(c) { return c == null ? '—' : conv(c, 'temp').toFixed(0) + ' ' + unit('temp'); }
@@ -14829,6 +14823,7 @@
     ui.units = units;
     syncSeg('[data-units]', units, 'units');
     if (latest) render(latest);
+    if (RD.ProcView && RD.ProcView.units) RD.ProcView.units();   // its texts carry figures
     if ($('manualOverlay') && !$('manualOverlay').hidden) renderManual();
   }
   // The units toggle is GLOBAL again as of #238. It was scoped from #237 (owner call

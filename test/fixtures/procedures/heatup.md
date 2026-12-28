@@ -6,8 +6,10 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 - 1.1 Plant cold: Coolant temp below 200 °F.
 - 1.2 Depressurized: Primary pressure below 725 psi.
-- 1.3 Reactor shut down: Reactor power 0 %.
+- 1.3 Reactor shut down: Reactor power below 1 %.
 - 1.4 Reactor coolant pumps off: Coolant flow below 50 %.
+- 1.5 Enough boron to keep the reactor shut down: Boron 880 ppm or more.
+- 1.6 No water being lost: Pressurizer level above 20 %.
 
 **2 Steps**
 
@@ -19,7 +21,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.1.4 Startup tab: check CONTROL and SHUTDOWN both read 0 of 627.
 - 2.1.5 Heatup, cooldown tab: press ON under RCP. Coolant flow then reads above 90 %.
 
-**2.2 Withdraw the shutdown bank all the way out. The boron in the water keeps the reactor shut down.** (Startup tab)
+**2.2 Withdraw the shutdown rods all the way. The boron in the water keeps the reactor shut down.** (Startup tab)
 
 - 2.2.1 If SCRAM reads SCRAMMED, press it once to reset it.
 - 2.2.2 Press FAST under CONTROL, then WITHDRAW under SHUTDOWN once. The SHUTDOWN number then counts up. A second press stops the rods.
@@ -50,7 +52,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 **2.8 Let the pumps heat the plant to 330 °F, then raise pressure to 665 psi.**
 
-- 2.8.1 Heatup, cooldown tab: type 0 in HX SPLIT and press Enter, so RHR stops cooling the water.
+- 2.8.1 Heatup, cooldown tab: type 0 in HX SPLIT (the share of the water that goes through the cooler) and press Enter, so the cooldown system (RHR) stops cooling the plant.
 - 2.8.2 Heatup, cooldown tab: press OFF under HEATER, unless it is already lit.
 - 2.8.3 Leave the heaters off until Coolant temp reads 330 °F. With the heaters on sooner, the relief valve opens again and again.
 - 2.8.4 Heatup, cooldown tab: press AUTO under HEATER.
@@ -101,63 +103,51 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 **3 If something goes wrong**
 
-**3.1 If Shutdown rods are going in.** (In steps 2.3 to 2.14)
+**3.1 If SHUTDOWN is counting down, or has stopped below 627.** (In steps 2.3 to 2.14)
 
-They have to stay out.
+The shutdown rods must be all the way out, so they can drop in and stop the reactor at once.
 
-- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. They come back out by themselves.
+- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
-**3.2 If Shutdown rods are not all the way out.** (In steps 2.3 to 2.14)
-
-- 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. They go out by themselves.
-
-**3.3 If Subcooling is under 5 °F.** (In steps 2.8 to 2.14)
+**3.2 If Subcooling is under 5 °F.** (In steps 2.8 to 2.14)
 
 The water is about to boil, or already boiling. Primary pressure is too low for water this hot. The heaters raise it.
 
-- 3.3.1 Heatup, cooldown tab: press AUTO under HEATER.
-- 3.3.2 Leave Heaters in AUTO and wait for Subcooling to pass 20 °F.
+- 3.2.1 Heatup, cooldown tab: press AUTO under HEATER.
+- 3.2.2 Leave Heaters in AUTO and wait for Subcooling to pass 20 °F.
 
-**3.4 If Primary pressure is above 1615 psi and Accumulator still reads ISOLATED.** (In steps 2.9 and 2.10)
+**3.3 If Primary pressure is above 1615 psi and Accumulator still reads ISOLATED.** (In steps 2.9 and 2.10)
 
 The tanks add water by themselves if the plant loses pressure. They cannot do it while their valve is shut.
 
-- 3.4.1 Heatup, cooldown tab: press OPEN beside ACCUMULATORS now.
+- 3.3.1 Heatup, cooldown tab: press OPEN beside ACCUMULATORS now.
 
-**3.5 If the heaters are on too early.** (In steps 2.1 to 2.8)
+**3.4 If the heaters are on too early.** (In steps 2.1 to 2.8)
 
 Coolant temp is still under 330 °F. If the heaters raise Primary pressure to 425 psi now, the relief valve opens again and again.
 
-- 3.5.1 Heatup, cooldown tab: press OFF under HEATER.
+- 3.4.1 Heatup, cooldown tab: press OFF under HEATER.
 
-**3.6 If the heaters are not in AUTO.** (In steps 2.8 to 2.10)
+**3.5 If the heaters are not in AUTO.** (In steps 2.8 to 2.10)
 
 The water keeps warming but Primary pressure does not rise with it, so the water gets closer to boiling.
 
-- 3.6.1 Heatup, cooldown tab: press AUTO under HEATER.
+- 3.5.1 Heatup, cooldown tab: press AUTO under HEATER.
 
-**3.7 If the alarm "Condenser Hotwell Level High" is on from the start.**
+**3.6 If the alarm "Condenser Hotwell Level High" is on from the start.**
 
-- 3.7.1 Leave it, because the condenser still holds extra water from the steam dumped in the last cooldown.
+- 3.6.1 Leave it, because the condenser still holds extra water from the steam dumped in the last cooldown.
 
-**3.8 If the alarms "Low Coolant Temperature", "Pressurizer Pressure Low", "Pressurizer Pressure Very Low" or "Turbine Trip / Low Steam Demand" come on at 350 °F.** (In steps 2.8 to 2.10)
+**3.7 If the alarms "Low Coolant Temperature", "Pressurizer Pressure Low", "Pressurizer Pressure Very Low" or "Turbine Trip / Low Steam Demand" come on at 350 °F.** (In steps 2.8 to 2.14)
 
-- 3.8.1 Leave them, because the plant enters Mode 3, Hot Standby. It is not at its normal temperature and pressure yet, and the turbine is off.
+- 3.7.1 Leave them, because the plant enters Mode 3, Hot Standby, below its normal temperature and pressure, and the turbine is off. The pressure alarms go out in step 2.13. The turbine alarm stays on.
 
-**3.9 If the alarm "Accumulators Still Lined Up — RCS Below Their Isolation Pressure" comes on when the valve opens.** (In steps 2.9 and 2.10)
+**3.8 If the alarm "Accumulators Still Lined Up — RCS Below Their Isolation Pressure" comes on when the valve opens.** (In steps 2.9 and 2.10)
 
-- 3.9.1 Leave it, because Primary pressure is still under 1615 psi. It goes out by itself above that, in step 2.10.
+- 3.8.1 Leave it, because Primary pressure is still under 1615 psi. It goes out by itself above that, in step 2.10.
 
-**3.10 If the alarm "Pressurizer Level Above Program" comes on near 400 °F.** (In steps 2.10 to 2.13)
+**3.9 If the alarm "Pressurizer Level Above Program" comes on near 400 °F.** (In steps 2.10 to 2.13)
 
-- 3.10.1 Leave it, because water takes up more room as it warms, so the level rises. Leave it alone while Subcooling stays high: level control lets the extra water out, and the alarm goes out by itself, in step 2.13 at the latest. This holds only while Pressurizer level reads below 75 %.
+- 3.9.1 Leave it while Pressurizer level reads below 75 %. Water takes up more room as it warms, so the level rises. Level control lets the extra water out, and the alarm goes out by itself, in step 2.13 at the latest.
 
-**3.11 If the alarms "Pressurizer Pressure Low", "Pressurizer Pressure Very Low" or "Turbine Trip / Low Steam Demand" are on since step 2.8.** (In steps 2.11 to 2.13)
-
-- 3.11.1 Leave them, because Primary pressure is not at its normal value until step 2.13, and the turbine is off.
-
-**3.12 If the alarm "Turbine Trip / Low Steam Demand" is on since step 2.8.** (In step 2.14)
-
-- 3.12.1 Leave it, because the turbine is off on purpose.
-
-The plant is in Mode 3, Hot Standby: hot, at pressure, with the reactor shut down. The control bank never moved. Boron is still near 938 ppm, the amount a cold plant needs. "Start the reactor" begins by lowering it.
+The plant is in Mode 3, Hot Standby: hot, at pressure, with the reactor shut down. The control rods never moved. Boron is still near 938 ppm, the amount a cold plant needs. "Start the reactor" begins by lowering it.

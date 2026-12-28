@@ -19,7 +19,7 @@
   var tab = mk('button', '', 'Procedures'), pane = mk('div', 'tabpane pr-pane'), body = document.querySelector('.tab-body'); tab.setAttribute('data-tab', 'procedures'); pane.setAttribute('data-pane', 'procedures');
   tab.setAttribute('data-scanner-hint', 'Procedures. Numbered steps for running the plant, to read or to work through at your own pace.');
   bar.insertBefore(tab, bar.children[1] || null); bar.classList.add('pr-four'); body.insertBefore(pane, document.getElementById('instructorCard').nextSibling);
-  pane.addEventListener('keydown', function (e) { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest('.pr-walk')) e.preventDefault(); });   // a key held down answers no question
+  pane.addEventListener('keydown', function (e) { if (e.repeat && (e.key === 'Enter' || e.key === ' ') && e.target.closest('.pr-walk, .pr-mark')) e.preventDefault(); });   // a key held down answers no question and marks once
   body.addEventListener('scroll', function () { if (on()) top[open || 'index'] = body.scrollTop; }, { passive: true });
   function on() { return tab.classList.contains('on'); }
   function all() { return H.service().procMarks || (H.service().procMarks = {}); }
@@ -34,22 +34,24 @@
   function rowsOf(e) {
     var o = e.ready && P.build(e.id), g = o && P.progress(all(), o); return g && g.any ? g.done + ' of ' + g.of + ' done' : e.ready ? '' : 'Not written yet';
   }
+  /* THE ORDER IS FIXED: the plant's cycle, heat up to cool down (owner, 2026-12-26: a control that moves is a control lost). What fits the plant now is marked in its own column, so nothing moves when it changes */
   function drawIndex() {
-    var fit = order.split(' '), q = find.trim().toLowerCase(), any = 0, L = pane.querySelector('.pr-list'); if (!L) {
+    var q = find.trim().toLowerCase(), any = 0, L = pane.querySelector('.pr-list'); if (!L) {
       pane.textContent = ''; var s = pane.appendChild(mk('input', 'pr-find')); s.type = 'search'; s.placeholder = 'Find a procedure'; s.setAttribute('aria-label', 'Find a procedure'); s.value = find; s.addEventListener('input', function () { find = s.value; drawIndex(); });
       L = pane.appendChild(mk('div', 'pr-list'));
     }
     L.textContent = '';
     P.GROUPS.forEach(function (g) {
-      var E = P.INDEX.filter(function (e) { return e.group === g[0] && (!q || (e.title + ' ' + e.desc + ' ' + g[1]).toLowerCase().indexOf(q) >= 0); }), rank = function (e) { return fit.indexOf(e.id) >= 0 ? 0 : e.walk ? 1 : 2; }; if (!E.length) return; any = 1;
+      var E = P.INDEX.filter(function (e) { return e.group === g[0] && (!q || (e.title + ' ' + e.desc + ' ' + g[1]).toLowerCase().indexOf(q) >= 0); }); if (!E.length) return; any = 1;
       L.appendChild(mk('div', 'pr-group', g[1])).setAttribute('role', 'heading');
-      E.map(function (e, i) { return [rank(e), i, e]; }).sort(function (a, b) { return a[0] - b[0] || a[1] - b[1]; }).forEach(function (x) {
-        var e = x[2], b = L.appendChild(btn('pr-item' + (x[0] ? ' pr-quiet' : ''), null, function () { show(e.id); })), n = rowsOf(e); b.setAttribute('data-proc', e.id); b.appendChild(mk('b', '', e.title)); if (n) b.appendChild(mk('i', '', n)); if (e.desc) b.appendChild(mk('span', '', words(e.desc)));
-        if (e.walk) b.appendChild(mk('em', 'pr-sr', x[0] ? 'Does not fit the plant now' : 'Fits the plant now'));
+      E.forEach(function (e) {
+        var b = L.appendChild(btn('pr-item', null, function () { show(e.id); })), n = rowsOf(e), d; b.setAttribute('data-proc', e.id); b.appendChild(mk('b', '', e.title)); b.appendChild(mk('em', 'pr-fit'));
+        if (n || e.desc) { d = b.appendChild(mk('span', '', words(e.desc))); if (n) d.appendChild(mk('i', '', n)); }
       });
     });
-    if (!any) L.appendChild(mk('div', 'pr-note', 'No procedure has these words in its name.'));
+    if (!any) L.appendChild(mk('div', 'pr-note', 'No procedure matches these words.')); paintFit();
   }
+  function paintFit() { var fit = order.split(' '); pane.querySelectorAll('.pr-item').forEach(function (b) { var y = fit.indexOf(b.getAttribute('data-proc')) >= 0; b.classList.toggle('pr-quiet', !y); put(b.querySelector('.pr-fit'), y ? 'Fits now' : ''); }); }
 
   /* ---- one procedure */
   function markBtn(l) {
@@ -66,7 +68,7 @@
     r.addEventListener('mousedown', function (e) { x0 = [e.clientX, e.clientY]; if (e.detail > 1) e.preventDefault(); });   // two quick clicks are two marks, not a word selected
     r.addEventListener('click', function (e) {
       if (e.target.closest('a, summary, button:not(.pr-mark)') || !r.querySelector('.pr-mark')) return;
-      var S = window.getSelection(), drag = e.detail && x0 && Math.abs(e.clientX - x0[0]) + Math.abs(e.clientY - x0[1]) > 6; if (drag || e.detail && S && !S.isCollapsed && S.containsNode(r, true)) return;
+      var S = window.getSelection(), ring = e.target.closest('.pr-mark'), drag = e.detail && x0 && Math.abs(e.clientX - x0[0]) + Math.abs(e.clientY - x0[1]) > 6; if (!ring && (drag || e.detail && S && !S.isCollapsed && S.containsNode(r, true))) return;   // the ring is only a ring: it always marks
       P.step(all(), proc, l.no); had = JSON.stringify(all()); paintMarks();
     });
     if (l.kind === 'keep') t.appendChild(mk('small', '', 'Continuous action')); t.appendChild(mk('span', '', words(l.t || l.text)));
@@ -89,15 +91,15 @@
     else pane.appendChild(mk('div', 'pr-purpose', words(proc.purpose)));
     pane.appendChild(mk('div', 'pr-walk'));
     var c = pane.appendChild(mk('div', 'pr-bar')); c.appendChild(mk('span', 'pr-count')); c.appendChild(btn('btn ghost pr-clear', 'Clear all marks', function () { delete all()[open]; had = JSON.stringify(all()); paintMarks(); h.focus({ preventScroll: true }); }));
-    pane.appendChild(mk('div', 'pr-how', 'Click a step to circle it. Click again to cross it off.'));
+    pane.appendChild(mk('div', 'pr-how', 'Press a line to circle it: started. Press again to cross it off: done. A third press clears it. A line marked Continuous action holds for the whole step. Times are plant time, which runs faster when you speed the plant up.'));
     var head = function (n, t) { pane.appendChild(mk('div', 'pr-h', n + ' ' + t)).setAttribute('role', 'heading'); };
     head('1', proc.start.title); proc.start.rows.forEach(function (r) { var x = pane.appendChild(line(r)); x.querySelector('.pr-t').appendChild(mk('em', 'pr-live')); x.querySelector('.pr-t').appendChild(mk('div', 'pr-help')); });
     if (e.ready) { head('2', 'Steps'); proc.steps.forEach(function (s) { pane.appendChild(section(s)); }); if (proc.outcome) pane.appendChild(mk('div', 'pr-purpose', words(proc.outcome))); head('3', 'If something goes wrong'); proc.wrong.forEach(function (s) { pane.appendChild(section(s)); }); }
     else pane.appendChild(mk('div', 'pr-note', 'The steps are not written yet. The walkthrough shows them.'));
     paintMarks(); live(); if (!e.ready) pane.querySelectorAll('.pr-mark').forEach(function (b) { b.remove(); });
   }
-  /* "Next: Cool the plant down": the other procedure that fits */
-  function link(host, say, go) { var k = say + '|' + (go || ''); if (host.getAttribute('data-k') === k) return; host.setAttribute('data-k', k); host.textContent = ''; if (say) host.appendChild(mk('span', '', words(say))); if (go) host.appendChild(btn('pr-link', 'Next: ' + P.entry(go).title + ' \u203a', function () { show(go); })); }
+  /* "Go to: Cool the plant down": the other procedure that fits */
+  function link(host, say, go) { var k = say + '|' + (go || ''); if (host.getAttribute('data-k') === k) return; host.setAttribute('data-k', k); host.textContent = ''; if (say) host.appendChild(mk('span', '', words(say))); if (go) host.appendChild(btn('pr-link', 'Go to: ' + P.entry(go).title + ' \u203a', function () { show(go); })); }
   function live() {
     if (!proc || !last) return; var S = P.state(open, grade), R = pane.querySelectorAll('.pr-cond');
     S.rows.forEach(function (r, i) { var e = R[i]; if (!e) return; var v = e.querySelector('.pr-live'), c = 'pr-live ' + (r.met ? 'pr-ok' : 'pr-un'), t = (r.met ? '\u2713 ' : '! ') + words(P.fmt(r.p, r.value)); if (v.className !== c) { v.className = c; v.setAttribute('aria-label', r.met ? 'met' : 'not met'); } if (v.textContent !== t && (!v.at || Date.now() - v.at > 500)) { v.at = Date.now(); put(v, t); } link(e.querySelector('.pr-help'), r.say, r.go); });
@@ -107,16 +109,15 @@
    * was measured), and the walkthrough's own start is the quieter choice. Not met: it loads its own start and asks once, because the plant that is there cannot be brought back */
   function walkBox(ok) {
     var e = P.entry(open), b = pane.querySelector('.pr-walk'), busy = H.busy(last), mine = busy === e.walk, use = ok && e.own, name = H.startName(proc.from), k = [open, mine, !!busy, use, ask, H.offered(e.walk)].join(); if (b.getAttribute('data-k') === k) return; b.setAttribute('data-k', k); b.textContent = ''; if (!H.offered(e.walk)) return;
-    if (busy) { b.appendChild(mk('span', 'pr-note', mine ? 'This walkthrough is running.' : 'A walkthrough can start when what is running has ended.')); if (mine) b.appendChild(btn('pr-link', 'Go to it \u203a', function () { H.tab('instructor'); })); return; }
-    if (ask) { var Q = b.appendChild(mk('p', '', 'This replaces your plant with ' + name + '. Your plant cannot be brought back unless you save it first (Settings).')); Q.tabIndex = -1; b.appendChild(btn('btn pr-go', 'Replace my plant', function () { go(false); })); b.appendChild(btn('btn ghost', 'Cancel', function () { ask = false; live(); pane.querySelector('.pr-go').focus({ preventScroll: true }); })); Q.focus({ preventScroll: true }); return; }
+    if (busy) { b.appendChild(mk('span', 'pr-note', mine ? 'This walkthrough is running.' : busy === 'other' ? 'Something else is running. A walkthrough can start when it has ended.' : 'Another walkthrough is running. End it first.')); if (mine) b.appendChild(btn('pr-link', 'Go to it \u203a', function () { H.tab('instructor'); })); return; }
+    if (ask) { var Q = b.appendChild(mk('p', '', 'This loads a new plant: ' + name + '. The plant you have now is lost unless you save it first (Settings, Save).')); Q.tabIndex = -1; b.appendChild(btn('btn pr-go', 'Replace my plant', function () { go(false); })); b.appendChild(btn('btn ghost', 'Cancel', function () { ask = false; live(); pane.querySelector('.pr-go').focus({ preventScroll: true }); })); Q.focus({ preventScroll: true }); return; }
     var other = function () { ask = true; live(); };
-    b.appendChild(btn('btn pr-go', 'Walk me through it', use ? function () { go(true); } : other)); b.appendChild(mk('span', 'pr-note', use ? 'Uses your plant as it is now.' : (ok ? '' : 'Your plant does not fit now. ') + 'Loads its own start: ' + name + '.'));
+    b.appendChild(btn('btn pr-go', 'Walk me through it', use ? function () { go(true); } : other)); b.appendChild(mk('span', 'pr-note', use ? 'Uses your plant as it is now.' : ok ? 'It loads its own plant: ' + name + '.' : 'Your plant does not meet the conditions under 1. The walkthrough loads its own plant: ' + name + '.'));
     if (use) b.appendChild(btn('pr-link', 'Start from ' + name + ' instead', other));
   }
   function go(own) { var e = P.entry(open), keep = all(), id = open; ask = false; walking = null; H.walk(e.walk, own ? null : proc.from); H.service().procMarks = keep; walking = { id: id, walk: e.walk, on: false, epoch: null }; }
 
   function show(id) { ask = false; if (RD.Highlight) RD.Highlight.clearHover(); open = id; proc = null; if (id) drawProc(); else { pane.textContent = ''; order = fitNow(); drawIndex(); } body.scrollTop = id ? 0 : top.index || 0; if (id) pane.querySelector('.pr-title').focus({ preventScroll: true }); }
-  var late = null;
   RD.ProcView = {
     attach: function (h) { H = h; },
     /* the tab comes into sight */
@@ -126,8 +127,10 @@
       /* the walkthrough started here has ended: back to its procedure. Another one started from its card, or another plant: that one has the panel now */
       if (walking) { var w = H.busy(s); if (w === walking.walk) { walking.on = true; walking.epoch = s.metadata.timeline_epoch; } else if (walking.on) { var back = !w && s.metadata.timeline_epoch === walking.epoch && walking.id; walking = null; if (back) { if (open !== back) show(back); H.tab('procedures'); } } }
       if (!on()) return; var now = JSON.stringify(all()); if (now !== had) { had = now; if (proc) paintMarks(); else drawIndex(); }   // a loaded game
-      if (proc) live(); else if (!open) { var f = fitNow(); if (f === order) late = null; else if (!late || late.f !== f) late = { f: f, t: Date.now() }; else if (Date.now() - late.t > 2000 && !pane.matches(':hover') && !pane.contains(document.activeElement)) { order = f; late = null; drawIndex(); } }   // the list does not move under the hand
+      if (proc) live(); else if (!open) { var f = fitNow(); if (f !== order) { order = f; paintFit(); } }
     },
+    /* the units were changed: the same page again, at the same place, with what was open still open */
+    units: function () { if (!H || !last) return; if (!open) { drawIndex(); return; } if (!proc) return; var y = body.scrollTop, w = [].map.call(pane.querySelectorAll('.pr-more'), function (d) { return d.open; }); drawProc(); pane.querySelectorAll('.pr-more').forEach(function (d, i) { d.open = w[i]; }); if (on()) body.scrollTop = y; },
     show: function (id) { show(id); H.tab('procedures'); }, state: function () { return { open: open, order: order, ask: ask, walking: walking }; }
   };
 })();
