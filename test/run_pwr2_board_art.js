@@ -872,8 +872,8 @@ var MUTS = [
   ['the steam tee still points down', 'pwr_board_wiring', "imsgu622dld: { props: { teeOrient: 'up' } },", ""],
   // the steam line's valves on the new board
   ['a steam valve stops short of its pipe', 'steam_valves', "up ? 0 : E, up ? E : 0, up ? 'down' : 'right'", "up ? 0 : E - 3, up ? E - 3 : 0, up ? 'down' : 'right'"],
-  ['the governor plug does not follow the opening', 'steam_valves', "(-10.5 * f)", "(f > 0.02 ? -10.5 : 0)"],
-  ['the governor plug uses half its chest', 'steam_valves', "(-10.5 * f)", "(-5.2 * f)"],
+  ['the governor plug does not follow the opening', 'steam_valves', "(-10 * f)", "(f > 0.02 ? -10 : 0)"],
+  ['the governor plug uses half its chest', 'steam_valves', "(-10 * f)", "(-5 * f)"],
   ['the oil column stands still', 'steam_valves', "var u = stroke * f;", "var u = stroke;"],
   ['the dump cage opens at once', 'steam_valves', "(-17.2 * f)", "(f > 0.02 ? -17.2 : 0)"],
   ['the drum is always blue', 'steam_valves', "o ? CYAN : OFF", "CYAN"],
