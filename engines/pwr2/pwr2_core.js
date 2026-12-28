@@ -446,6 +446,7 @@
    *   solve     true: solve the flows on this step whatever the trigger says (#970, below half inventory)
    *   mdot      kg/s leaving ids[0], the one flow imposed
    *   bypass    kg/s of it that skips the first `bypassed` links, carried by the side flows after the links
+   *   stir      kg/s exchanged both ways between `head` and `headAt` (#976); absent, none
    *   head/headAt   a dead-end node and the ring node it breathes through
    *   surgeAt   the ring node `extraMass` is attached to
    * PWR2_VALIDATION.md section 142. */
@@ -1188,6 +1189,9 @@
         R.num[byTo] += by * R.h0[R.head]; R.den[byTo] += by;
         a[R.head] += by * (R.h0[byFrom] - R.h0[R.head]) / m_n[R.head];
       }
+      /* the stirring: equal kilograms each way, both at the enthalpy held, so only heat moves */
+      var stir = dt * (ring.stir || 0), hot = stir * (R.h0[R.headAt] - R.h0[R.head]);
+      if (stir > 0) { a[R.head] += hot / m_n[R.head]; R.num[R.headAt] -= hot; }
     }
     /* What the last plain step's flows still owe. That step moved their mass and left the enthalpy to this one, so
      * it is settled first, into the water held. A node takes no more than would bring it to what reached it; the

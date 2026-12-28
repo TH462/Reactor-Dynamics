@@ -1028,8 +1028,8 @@
     imro901sddd: { press: function () { cmd({ action: 'set_spray', pct: 0 }); }, active: function (s) { return !CS(s).spray_auto && (sprayDemandPct(s) || 0) === 0; } },
     // --- Pressurizer heater: AUTO / MANUAL / OFF ---
     imro969lnex: { press: function () { cmd({ action: 'set_heater', auto: true }); }, active: function (s) { return CS(s).heater_auto; } },
-    imro96ei9hd: { press: function (s) { cmd({ action: 'set_heater', power_pct: CS(s).heater_power_pct || 50 }); }, active: function (s) { return !CS(s).heater_auto && (CS(s).heater_power_pct || 0) > 0; } },
-    imro96h8lip: { press: function () { cmd({ action: 'set_heater', power_pct: 0 }); }, active: function (s) { return !CS(s).heater_auto && (CS(s).heater_power_pct || 0) === 0; } },
+    imro96ei9hd: { press: function (s) { cmd({ action: 'set_heater', power_pct: heaterAskPct(s) || 50 }); }, active: function (s) { return !CS(s).heater_auto && (heaterAskPct(s) || 0) > 0; } },
+    imro96h8lip: { press: function () { cmd({ action: 'set_heater', power_pct: 0 }); }, active: function (s) { return !CS(s).heater_auto && (heaterAskPct(s) || 0) === 0; } },
     // --- Control rods: WITHDRAW / INSERT — momentary (tap-or-hold). A quick TAP
     // moves ONE step; HOLDING drives the bank at the selected speed until release
     // (rod_start / rod_stop). See the hold state machine in the driver API below. ---
@@ -1682,7 +1682,7 @@
      * publish a demand — the retired engine's `spray_valve_pct` IS its demand, so that path is
      * unchanged. */
     imro929i738: { set: function (v) { cmd({ action: 'set_spray', pct: v }); }, get: function (s) { return sprayDemandPct(s); } },  // spray % (DEMAND)
-    imro96mj15p: { set: function (v) { cmd({ action: 'set_heater', power_pct: v }); }, get: function (s) { return CS(s).heater_power_pct; } },             // heater %
+    imro96mj15p: { set: function (v) { cmd({ action: 'set_heater', power_pct: v }); }, get: function (s) { return heaterAskPct(s); } },             // heater %
     imrpq29jo7t: { set: function (v) { cmd({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: v, engage: true }); }, get: function (s) { var c = chan(s, 'boron_conc'); return c && c.setpoint != null ? c.setpoint : null; } }, // boron target ppm (control-layer channel setpoint)
     imrpq48hn3t: { set: function (v) { cmd({ action: 'set_charging_flow', normalized: v / GPM_CHARGING }); }, get: function (s) { return (CS(s).charging_flow_normalized || 0) * GPM_CHARGING; } }, // charging, gpm base (clamped to NUM_BOUNDS_BASE)
     imrsg8b7b9o: { set: function (v) { cmd({ action: 'set_pressure_setpoint', mpa: v }); }, get: function (s) { return CS(s).pressure_setpoint || 0; } }, // plant pressure setpoint
@@ -3255,6 +3255,12 @@
   function sprayDemandPct(s) {
     var d = CS(s).spray_demand_pct;
     return (d != null && isFinite(d)) ? d : CS(s).spray_valve_pct;
+  }
+  /* What the heater controls ask for, not what the heaters draw: the two part when heaters are stuck on (#576). A plant that
+   * publishes no ask (the retired engine, an old recording) reads as before. */
+  function heaterAskPct(s) {
+    var d = CS(s).heater_ask_pct;
+    return (d != null && isFinite(d)) ? d : CS(s).heater_power_pct;
   }
   function pressBandMpa(s) {
     var pb = CS(s).pressure_band_psi;

@@ -65,6 +65,28 @@ var CASES = {
       var st = function (off, s) { var x = Object.assign({}, i); x[a[1]] = a[2] + off; for (var t = 0; t < s; t += 0.1) { c._evalAlarms(x, 0.1); var on = c.alarmStates[a[0]] !== 'clear'; if (on && !was) n++; was = on; } return was; };
       if (st(3 * d, 5)) bad.push(a[0] + ' on far from its limit'); n = 0; if (st(0.05 * d, 5)) bad.push(a[0] + ' comes in before its limit'); if (!st(-0.05 * d, 0.1)) bad.push(a[0] + ' does not come in at its limit');
       for (var k = 0; k < 5; k++) { st(a[3], 3); st(-0.05 * d, 1); } if (n !== 1) bad.push(a[0] + ' comes in ' + n + ' times while its gauge wavers'); if (st(a[4], 3)) bad.push(a[0] + ' stays in past its band'); });
+    return !bad.length || bad.join('; '); },
+  /* 2026-12-28: out for 0.5 to 2.5 s at 1800 psi, MEASURED on the chained Heatup. The third raise is 20 s after the second: a new one. */
+  'Heatup 13, an alarm that the gauge noise puts out for a moment: still Expected; out for 20 s it is a new raise, and one that was not Expected gets no word by it': function () {
+    var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0], L = { checklist: { proc: pr, idx: 12 } }, id = 'pzr_pressure_lolo', say = [];
+    [[0, 1], [100, 1], [100.5, 0], [103, 1], [110, 0], [130, 1], [140, 0], [142, 1]].forEach(function (x) { IL._trackAlarms.call(L, { metadata: { sim_time: x[0] }, instruments: {}, rps_state: {}, alarms: [{ id: id, state: x[1] ? 'active_unacknowledged' : 'clear', priority: 'critical' }] }); var A = L.checklist.alarmSt.on[id]; say.push(A ? (A.ok ? 'yes' : 'no') : '-'); });
+    return say.join(' ') === 'yes yes - yes - no - no' || say.join(' '); },
+  /* the word is kept for noise only (critic, 2026-12-28): the reactor coolant falls to 1030 psi and neither trip nor injection comes, both are blocked */
+  'Heatup 13, a tube rupture just as the low pressure alarm goes out: Expected for the 8 s that noise lasts, then a new raise': function () {
+    var v = Q.boot('hot_zero_power'), id = 'pzr_pressure_lolo', i, P = function () { return v._assembleWithInstructor().instruments.primary_pressure * 145.0377; }; v.attentionStops = false;
+    v.handleCommand({ action: 'set_heater', power_pct: 0 }); v.handleCommand({ action: 'set_spray', pct: 40 }); for (i = 0; i < 900 && P() > 1840; i++) go(v, 2);
+    ['lo_press', 'si_trip'].forEach(function (b) { v.handleCommand({ action: 'set_trip_block', trip_id: b, blocked: true }); }); for (i = 0; i < 900 && P() > 1785; i++) go(v, 1);
+    v.handleCommand({ action: 'set_spray', pct: 0 }); go(v, 5); start(v, 'pwr_heatup', 13); if (!has(now(v).ok, id)) return 'not Expected at the start'; v.handleCommand({ action: 'set_heater', power_pct: 100 });
+    for (i = 0; i < 3000 && has(now(v).on, id); i++) go(v, 0.2); if (has(now(v).on, id)) return 'the alarm never went out'; v.handleCommand(fault('sgtr')); for (i = 0; i < 40 && !has(now(v).on, id); i++) go(v, 0.2);
+    var a = now(v); go(v, 10); var b = now(v), w = watch(v, 200); return has(a.ok, id) && has(b.on, id) && has(b.not, id) && !w.ok[id] && !w.end.trip && w.end.p < 1100 || JSON.stringify([a, b, w]); },
+  'Heatup 13, back and then staying on: the 8 s run on through a save and a load, and through a rewind; a save from before the rule still loads': function () {
+    var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0], id = 'pzr_pressure_lolo', L = { checklist: { proc: pr, idx: 12 } }, bad = [], copy = function (x) { return JSON.parse(JSON.stringify(x)); };
+    function at1(M, T, on) { M.checklist.alarmSt || T === 0 || bad.push('no state'); IL._trackAlarms.call(M, { metadata: { sim_time: T }, instruments: {}, rps_state: {}, alarms: [{ id: id, state: on ? 'active_unacknowledged' : 'clear', priority: 'critical' }] }); var A = M.checklist.alarmSt.on[id]; return A ? (A.ok ? 'yes' : 'no') : '-'; }
+    function is(n, x, want) { if (x !== want) bad.push(n + ' ' + x); }
+    at1(L, 0, 1); at1(L, 100, 1); at1(L, 100.5, 0); at1(L, 103, 1); is('at 107', at1(L, 107, 1), 'yes'); var st = copy(L.checklist.alarmSt); is('at 111.5', at1(L, 111.5, 1), 'no'); is('at 300', at1(L, 300, 1), 'no'); is('out and back at 302', (at1(L, 301, 0), at1(L, 302, 1)), 'no');
+    var q = { checklist: { proc: pr, idx: 12, alarmSt: copy(st) } }; is('loaded, at 110', at1(q, 110, 1), 'yes'); is('loaded, at 112', at1(q, 112, 1), 'no');
+    q.checklist.alarmSt = copy(st); is('rewound to 107', at1(q, 107.1, 1), 'yes'); is('rewound, at 112', at1(q, 112, 1), 'no');
+    var o = copy(st); delete o.on[id].back; delete o.gone; q.checklist.alarmSt = o; is('older save, at 112', at1(q, 112, 1), 'yes'); is('older save, out 20 s', (at1(q, 113, 0), at1(q, 133, 1)), 'no');
     return !bad.length || bad.join('; '); }
 };
 function run() { var o = {}; Object.keys(CASES).forEach(function (k) { o[k] = CASES[k](); }); return o; }
@@ -113,4 +135,6 @@ function warp() { return [[1, 10], [1, 55], [1, 200], [0, 10]].map(function (q) 
   v.timeAcceleration = 3600; v._applyTier(); var t = v.simTime; on = t + q[1]; v.tick(); return q.join('+') + ' ' + v.timeAcceleration + (q[0] && v.simTime - t < 301 ? ' (short: ' + (v.simTime - t).toFixed(0) + ' s)' : ''); }).join(', '); }
 var WW = '1+10 3600, 1+55 3600, 1+200 3600, 0+10 1', wg = warp(); ck('at 3600x a return 10, 55 or 200 s into a broadcast rides on, a first arrival stops', wg === WW, wg);
 CA0 = SP._critAgain; SP._critAgain = function (a) { if (this._watchAt == null) this._critNoted = null; return CA0.call(this, a); }; wg = warp(); SP._critAgain = CA0; ck('   red when broken: the end of the broadcast judges the return again', wg !== WW, wg);
+broken('a moment out is a new raise (as it was)', function (s) { var M = this.checklist.alarmSt; if (M) M.gone = {}; track.call(this, s); }, [12]);
+broken('the word is kept for as long as the alarm then stays on (as it was)', function (s) { var A = (this.checklist.alarmSt || {}).on || {}; Object.keys(A).forEach(function (k) { delete A[k].back; }); track.call(this, s); }, [13, 14]);
 console.log('\n  run_expected_alarms: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
