@@ -1511,12 +1511,14 @@
          st = c.proc.steps[c.idx], L = {};
     ((st && st.alarms) || []).forEach(function (e) { L[e.id] = e; });
     (s.alarms || []).forEach(function (a) { if (a.state && a.state !== 'clear' && a.priority !== 'status') on[a.id] = 1; });
-    Object.keys(A).forEach(function (id) { if (!on[id]) delete A[id]; });
+    /* an alarm that comes back within 30 plant-seconds is the same one, on its set point: a reading that climbs past 1800 psi in 60x clears and raises it once more on noise.
+     * MEASURED 2026-12-28, heatup 13 after the round trip: that lost "Expected" for 6 plant-seconds (seeds 1 and 7 before #810 too) */
+    var G = M.gone || (M.gone = {}); Object.keys(A).forEach(function (id) { if (!on[id]) { G[id] = { ok: A[id].ok, t: T }; delete A[id]; } });
     var rp = s.rps_state || {}, scram = !!rp.scrammed && /^manual/.test(rp.last_trip_reason || '');
     var was = M.was, si = !!(s.control_state && s.control_state.si_actuated), own = scram && !!L.reactor_trip && !L.reactor_trip.held && !L.reactor_trip.if_on; M.was = { trip: !!rp.scrammed, si: si };
     if (was && !first && ((rp.scrammed && !was.trip && !own) || (si && !was.si))) M.off = true;
     Object.keys(on).forEach(function (id) {
-      var e = L[id], a = A[id] || (A[id] = { ok: first || !!(e && !e.held && !e.if_on) }); if (M.off) a.ok = false; if (!a.ok) return;
+      var e = L[id], a = A[id] || (A[id] = { ok: first || !!(e && !e.held && !e.if_on) || !!(e && G[id] && G[id].ok && T - G[id].t <= 30) }); if (M.off) a.ok = false; if (!a.ok) return;
       if (id === 'reactor_trip' && !scram) a.ok = false;   // whatever the step: a trip the player did not press is never expected
       if (!e) return;
       if (e.by_scram && !scram) a.ok = false;

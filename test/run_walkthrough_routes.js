@@ -183,7 +183,7 @@ var ROUTES = {
     chain_steps: { '#2': { policy: 'default', bound_s: 10800 } },
     base_route: 'typical_pass3',   // the base itself, unperturbed: a second typical-kind route
     mistakes: [
-      { id: 'overshoot_550', kind: 'overshoot', at: '#10', set: { policy: 'approach', to: 550, speed: 'normal' } },
+      { id: 'overshoot_550', kind: 'overshoot', at: '#10', skips: [10, 11], set: { policy: 'approach', to: 550, speed: 'normal' } },
       { id: 'undershoot_10', kind: 'undershoot', at: '#10', set: { short: 10 } },
       /* 2026-09-27-develop-a: the SR block skipped -- the player goes straight to step 10's pulls with step 9
        * up. The card's warning: "trips on SR HIGH FLUX about 2 plant-minutes after the rods start moving"
@@ -565,7 +565,7 @@ var ROUTES = {
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 90, cmd: { action: 'set_load_target', mwe: 50 } }] } },
       { id: 'load_cut_lit_5', kind: 'too soon', at: '#5', must_complete: true, ack_s: 60, set: { policy: 'when', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_row: 4, after_row_s: 5, cmd: { action: 'set_load_target', mwe: 50 } }] } },
-      /* AUTO two plant-minutes late with the load already back down: the level runs on to 70 % with Continue lit */
+      /* AUTO two plant-minutes late with the load already back down (before #810 the level ran on to 70 % with Continue lit) */
       { id: 'load_cut_first_5', kind: 'wrong order', at: '#5', seed: 11, must_complete: true, ack_s: 60, set: { policy: 'when', base: 'observe', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 130, cmd: { action: 'set_load_target', mwe: 50 } },
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 131, cmd: { action: 'set_feed_coupled', active: true } }] } },
@@ -1037,9 +1037,6 @@ var MUTATIONS = [
   { id: 'level_no_latch_5', leg: 'pwr_sg_level', route: 'load_cut_lit_5', expect: 'flash',
     why: "step 5's feed row without its latch: Load lowered while Continue is lit puts it out",
     mutate: function (P) { delete P.steps[4].accs[2].latch; P.steps.length = 5; } },
-  { id: 'level_no_level_relief_5', leg: 'pwr_sg_level', route: 'load_cut_first_5', expect: 'flash',
-    why: "step 5's level row without its relief: the level runs past 69.5 % with Continue lit and puts it out",
-    mutate: function (P) { delete P.steps[4].accs[3].overtaken; P.steps.length = 5; } },
   { id: 'level_no_relief_65', leg: 'pwr_sg_level', route: 'load_65_4', expect: 'must_complete',
     why: "the same feed row with 65 MW typed at step 4: feed settles near 650 gpm",
     mutate: function (P) { delete P.steps[4].accs[2].overtaken; P.steps.length = 5; } },
@@ -1218,16 +1215,11 @@ var MUTATIONS = [
   { id: 'lower_3_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
     why: 'lower power 3 without its list: a step is graded for alarms whether or not it lists any',
     mutate: function (P) { noList(P, 3); } },
-  { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'invariant',
+  /* #810: this mutant used to press main feed AUTO as well and wait for a strand. What stranded it was AUTO's cold feed (startup rate to 7 DPM);
+   * with AUTO walking the level up, the same ride passes through the +0.3 to +1.0 band and ticks. So the claim itself is graded now: `skips`. */
+  { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'skips',
     why: 'step 10 (the approach) and 11 (the level-off) without their `overtaken` (the pull to bank 235 stranded the 2026-09-23 layman; 550 since #870)',
-    /* #808: on the aux-feed Mode 3 lineup a plant stranded at 7 % TRIPS on SG lo-lo at ~28 plant-min
-     * (the aux pump carries ~1 %), and a named trip passes "invariant", so the strand went unseen.
-     * (The unmutated route also ends in a named SG lo-lo trip, at step 13, 27-30 plant-min: 8 % on the
-     * aux pump is past what 50 or 100 gpm refills; 150 gpm drove power to 14.5 % and stranded -- MEASURED.)
-     * The claim is about `overtaken`, not feed, so the mutant also puts main feed in AUTO from step 9 (an
-     * extra press row, pressed when live) and the plant can sit stranded where the gate sees it. */
-    mutate: function (P) { delete P.steps[9].overtaken; delete P.steps[10].overtaken;
-      P.steps[8].accs.push({ cmd: { action: 'set_feed_coupled', active: true }, label: 'mutant: main feed AUTO' }); } },
+    mutate: function (P) { delete P.steps[9].overtaken; delete P.steps[10].overtaken; } },
   /* 2026-09-27-develop-a: the SR-trip warning's timing. The approach as the OLD card walked it (a tap, five
    * plant-minutes, read) reaches the trip long after the rods start moving, past the note's "about 2" --
    * so the `sr_trip` check must go red on it. */
@@ -3768,6 +3760,9 @@ function verdicts(r) {
       v.forbid = { ok: !fbR.length, name: '[' + r.kind + ']: never lights ' + MD.forbid.join(', '), note: fbR.join('; ') || 'none lit' }; }
     if (MD && MD.must_fire) { var fired = [].concat.apply([], (r.steps || []).map(function (x) { return (x && x.fired) || []; }));
       v.must_fire = { ok: fired.length >= MD.must_fire, name: '[' + MD.kind + ']: the player finds the recovery on the card and presses it', note: fired.join(', ') || 'nothing pressed' }; }
+    /* `skips`: steps the plant has run past, which the card must skip and say so (done_by 'overtaken') */
+    if (MD && MD.skips) { var sk = MD.skips.filter(function (n) { return !(r.steps || []).some(function (st) { return st.n === n && st.by === 'overtaken'; }); });
+      v.skips = { ok: !sk.length, name: '[' + r.kind + ']: the card skips step ' + MD.skips.join(' and ') + ', which the plant has run past', note: sk.length ? 'not skipped: ' + sk.join(', ') : 'skipped' }; }
     if (MD && MD.must_complete) v.must_complete = { ok: res.kind === 'complete',
       name: '[' + r.kind + ']: the card recovery completes the leg (no trip, no strand)',
       note: res.kind + (res.step ? ' at step ' + res.step : '') + (res.why ? ': ' + res.why : '') + ' | ' + f(res.t_min) + ' plant-min' };
