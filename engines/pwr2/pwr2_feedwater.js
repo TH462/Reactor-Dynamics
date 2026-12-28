@@ -115,12 +115,16 @@
     flow_filter_tau_s: 1.0,
     /* THE TAKE-OVER (#810). See takeOver below. */
     /* [TUNE] how fast the level set point walks to the program after AUTO takes over, % NR per s:
-     * at no steam flow, plus this much per unit of steam flow. MEASURED, full stack, Hot Standby,
+     * at no steam flow, plus this much times the SQUARE of the steam flow fraction. MEASURED, full stack, Hot Standby,
      * 37 -> 65 %: 0.10 cools the coolant 9.0 degF, 0.05 3.9, 0.03 0.2 — the pumps' and the decay heat
      * warm that much feed and no more. It grows with steam flow because the heat does: NRC HRTD
-     * 15.9.5 (ML11251A048) "an adequate response at 5% power would be much too slow at 15% power". */
+     * 15.9.5 (ML11251A048) "an adequate response at 5% power would be much too slow at 15% power".
+     * SQUARED, because the shock is a low-power one and a low level is a high-power risk. MEASURED at
+     * 50 % power, AUTO at 40 %, all feed lost 40 s later for 60 s: +0.10 x steam trips the reactor on
+     * low level (lowest 14 %), +0.40 x steam trips too, +2.0 x steam squared does not (25 %; 36 %
+     * with no walk). 5 and 10 % power cool the same with either form. */
     sp_walk_per_s: 0.03,
-    sp_walk_per_steam: 0.10,
+    sp_walk_per_steam: 2.0,
     /* [sourced] WTSM 19.0 step 15 (ML11223A342): "33 +/- 5% narrow-range level" at low power. The
      * walk never starts lower: below it the level is lost, and AUTO feeds hard at once. */
     sp_floor_pct: 33.0,
@@ -237,7 +241,7 @@
         else if (fw.lvlSp === null) takeOver(fw, lvl);
         else if (fw.lvlSp === undefined) fw.lvlSp = FW.program_pct;                /* an old save */
         else {
-          var walk = (FW.sp_walk_per_s + FW.sp_walk_per_steam * (isFinite(wS) ? Math.max(0, wS) : 0)) * dt;
+          var walk = (FW.sp_walk_per_s + FW.sp_walk_per_steam * (isFinite(wS) ? wS * wS : 0)) * dt;
           fw.lvlSp += clip(FW.program_pct - fw.lvlSp, -walk, walk);
         }
         fw.lvlLag += (dt / FW.level_lag_s) * (lvl - fw.lvlLag);

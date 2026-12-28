@@ -510,8 +510,11 @@
       var cs = CS(s);
       if (cs.mfw_isolated === true || IN(s).mfw_isolated === true) return { text: 'ISOLATED', color: BD_WARN };
       if (cs.feed_coupled === true) {
-        return feedNoFlow(s) ? { text: 'NO FLOW', color: BD_WARN }
-                             : { text: 'HOLDING', color: BD_OK };
+        if (feedNoFlow(s)) return { text: 'NO FLOW', color: BD_WARN };
+        /* AUTO is still bringing the level to its program (#810); from Hot Standby that takes 15 minutes */
+        var sp = cs.feed_level_sp_pct, to = cs.feed_level_program_pct;   /* published: the page has no RD.feedwater */
+        return typeof sp === 'number' && Math.abs(sp - to) > 0.5 ? { text: 'TO ' + to + ' %', color: BD_OK }
+                                                                : { text: 'HOLDING', color: BD_OK };
       }
       if (cs.feed_coupled === false) {
         return feedAsked(s) <= 0

@@ -1766,6 +1766,17 @@ function runSuite(quietRec) {
     q('AFW reads HOLDING only while the afw_level hold is engaged; disengaged at throttle 0 it reads RUNNING',
       hEng === 'HOLDING' && thrEng <= 0 && hDis === 'RUNNING' && thrDis <= 0 && IN0(wF.snap()).afw_pump_running,
       'engaged "' + hEng + '" (throttle ' + thrEng + ') -> disengaged "' + hDis + '" (throttle ' + thrDis + ')');
+    /* MAIN FEED'S WORD WHILE AUTO BRINGS THE LEVEL TO 65 % (#810), from below and from above, and after */
+    var wG = mkWorld('hot_zero_power'), FWD = { id: 'ims89lnqmip' }, fwd = function () { var r; try { r = D.valueFor(FWD, wG.snap()); } catch (e) { r = e.message; } return r && r.text !== undefined ? String(r.text) : String(r); };
+    wG.cmd({ action: 'set_feed_coupled', active: false }); wG.tick(3); var fMan = fwd();
+    wG.cmd({ action: 'set_feed_coupled', active: true }); wG.tick(3); var spG = CS0(wG.snap()).feed_level_sp_pct, fUp = fwd(), fwE = wG.svc.engine.eng.fw;
+    /* read as the page reads it: no RD.feedwater there (MEASURED: the word threw at every paint in the browser, and every node check was green) */
+    function at(sp) { var sn = JSON.parse(JSON.stringify(wG.snap())), keep = RD.feedwater, r; sn.control_state.feed_level_sp_pct = sp; RD.feedwater = undefined;
+      try { r = D.valueFor(FWD, sn); } catch (e) { r = e.message; } finally { RD.feedwater = keep; } return r && r.text !== undefined ? String(r.text) : String(r); }
+    var fDown = at(72), fHold = at(65);
+    q('main feed reads TO 65 % while AUTO brings the level there, from below and above, then HOLDING; by hand it reads neither (#810)',
+      spG > 30 && spG < 60 && spG === fwE.lvlSp && fUp === 'TO 65 %' && fDown === 'TO 65 %' && fHold === 'HOLDING' && fMan !== 'HOLDING' && fMan !== 'TO 65 %',
+      'set point ' + spG + ': ' + [fMan, fUp, fDown, fHold].join(' / '));
     /* THE TURBINE TRIP: Tavg mode follows the trip by itself (the C-8 trip controller) and AUTO stays green
      * (amber until 2026-12-22, row 2); the press selects STM PRESS, still green. Then the
      * startup-14c state: steam-pressure mode with the turbine on line is amber, and the press gives TAVG and
@@ -3142,6 +3153,12 @@ var MUTS = [
   ['the ADV CLOSE lamp reads "not auto and under 50 %" again (lit by a manual 30 %)', WIRING_PATH, WSRC,
    "return m !== undefined ? m === 'closed' : (!CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50); } },",
    "return !CS(s).adv_auto && (CS(s).adv_pct || 0) <= 50; } },"],
+  ['main feed reads HOLDING while AUTO is still bringing the level up (#810)', WIRING_PATH, WSRC,
+   "Math.abs(sp - to) > 0.5", "false"],
+  ['main feed\'s word reads the engine module, which the page has not got (#810)', WIRING_PATH, WSRC,
+   "to = cs.feed_level_program_pct;", "to = RD.feedwater.FW.program_pct;"],
+  ['main feed reads TO 65 % only on the way up (#810)', WIRING_PATH, WSRC,
+   "Math.abs(sp - to) > 0.5", "to - sp > 0.5"],
   ['AFW HOLDING stops asking whether the level hold is engaged (critic round 1)', WIRING_PATH, WSRC,
    "      if (IN(s).afw_pump_running && lvl && lvl.engaged && CS(s).afw_throttle_pct !== undefined &&",
    "      if (IN(s).afw_pump_running && CS(s).afw_throttle_pct !== undefined &&"],

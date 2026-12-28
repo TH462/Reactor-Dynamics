@@ -108,7 +108,7 @@ The turbine draws more steam, which lowers the pressure in the steam generator. 
 
 Suggested time warp: 1×.
 
-()5b. Watch FEED FLOW rise above 600 gpm, then fall back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes. It may reach 68 % first and then fall back.
+()5b. Watch FEED FLOW rise above 600 gpm, then fall back as the level recovers. Wait until STEAM GENERATOR LEVEL settles near 65 %: about 3 plant-minutes. It may reach 69 % first and then fall back.
 
 Suggested time warp: 5×.
 
