@@ -1584,9 +1584,9 @@ You start a failure yourself, on the **Inject Failure** tab of the side panel. O
 3. Cool the plant with the **Steam dump**: set it to **MAN** at 10 %, and less when the cooldown alarm comes. Colder steam means lower steam pressure, and the coolant pressure follows it down, so the leak shrinks.
 >>>
 <<<
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 43 s, injection at 2 min 25 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 34 % to 59 %, and to 100 % later. The level rises because the coolant is boiling.
 ===
-**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. **Relief pipe** climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
+**What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 43 s, injection at 2 min 25 s. **Relief pipe** climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 34 % to 59 %, and to 100 % later. The level rises because the coolant is boiling.
 >>>
 <<<
 **What to do.** Shut the block valve on the same line. Leave injection running, whatever the level says, until subcooling is back.
@@ -1594,7 +1594,7 @@ You start a failure yourself, on the **Inject Failure** tab of the side panel. O
 Stuck open at full power with no trip first, the low alarm came at 31 seconds and the reactor tripped at 2 min 38 s. **Relief pipe** passes 400 °F (204.4 °C) in about half a minute and stays high. After a normal lift it falls slowly. If you open the valve yourself it opens wider: the reactor tripped after 38 seconds.
 >>>
 <<<
-**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed. Shut at 10 minutes, subcooling was 25 °F (13.9 °C) five minutes later.
+**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed. Shut at 10 minutes, subcooling was 22 °F (12.2 °C) five minutes later.
 ===
 **What to do.** On the Emergency tab, press **CLOSE** beside **Block valve**. It stands in the same line and stops the leak. Leave injection running, whatever the level says, until subcooling is back. Press **AUTO** under **Heaters** on the Primary pressure tab if they were switched off.
 >>>
@@ -1602,7 +1602,7 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 
 ===
 
-**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed, and from full power the reactor did not trip. Shut at 10 minutes, subcooling was 25 °F (13.9 °C) five minutes later.
+**How you know it worked.** Pressure turns upward. With the block valve shut at 1 minute, injection was never needed, and from full power the reactor did not trip. Shut at 10 minutes, subcooling was 22 °F (12.2 °C) five minutes later.
 
 >>>
 <<<
