@@ -1204,7 +1204,10 @@
       'Steam turbine driving the generator — where thermal power becomes electrical power.',
       'Steam admitted through the governor valve turns the rotor; the generator converts that to ' +
       'megawatts on the grid. Blade motion tracks shaft speed (~1800 rpm when synchronized), so after ' +
-      'a trip or planned offline you can watch it coast down rather than freeze.', ST, '3.4'),
+      'a trip or planned offline you can watch it coast down rather than freeze.' +
+      (CARDS ? ' Steam enters the high-pressure part in the middle and leaves it at both ends, up into the drum above. The drum (moisture separator reheater) ' +
+      'dries the steam and heats it again before the low-pressure turbine, because water drops would damage the blades. The steam needs about 5 seconds ' +
+      'to fill or empty the drum, so the low-pressure part follows a load change that much later. A real plant has several of these drums; here one stands for all.' : ''), ST, '3.4'),
     bdTurbRpm: e('Turbine Speed',
       'How fast the turbine and generator shaft is turning, in revolutions per minute.',
       'The generator turns in step with the grid, so this holds 1800 rpm whenever the plant is making power. After a turbine trip ' +

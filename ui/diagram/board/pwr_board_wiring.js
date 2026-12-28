@@ -2413,7 +2413,10 @@
       var rpm = DR(s).turbine_rpm || 0;
       return {
         flowFrac: DR(s).steam_demand_low ? 0 : gov,
-        rpmFrac: rated > 0 ? rpm / rated : 0
+        rpmFrac: rated > 0 ? rpm / rated : 0,
+        // the new board: the high-pressure part at the steam it takes, the drum and the low-pressure part as the plant has them, about 5 s later
+        hpFrac: DR(s).steam_demand_low ? 0 : turbSteam(s),
+        lpFrac: s && s.true_state && s.true_state.turbine_lp_power_pct != null ? s.true_state.turbine_lp_power_pct / 100 : null
       };
     },
     // pumps — the fluid-color temperature is LIVE where the pump moves plant fluid whose

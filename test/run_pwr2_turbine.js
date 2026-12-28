@@ -247,7 +247,7 @@ function runSuite(T, rec, quiet) {
     while (t < tEnd - 1e-9) {
       o = T.stepTurbine(tb, dt, { steam_kgs: trip ? 0 : m90, P_mpa: P_NOM, h_feed: HF });
       t += dt; inKJ += o.admitted_mwe * 1000 * dt; outKJ += o.mwe_output * 1000 * dt;
-      out.push({ t: t, mwe: o.mwe_output, adm: o.admitted_mwe, st: o.steam_path_stored_kJ });
+      out.push({ t: t, mwe: o.mwe_output, adm: o.admitted_mwe, st: o.steam_path_stored_kJ, lp: o.lp_power_pct });
     }
     return { out: out, inKJ: inKJ, outKJ: outKJ, st0: st0 };
   }
@@ -265,6 +265,8 @@ function runSuite(T, rec, quiet) {
   var s1s = at(rL, 1.0);
   ck('at 1 s the HP half is in and the LP half is ~10 % in (closed form)',
      s1s.mwe, 90 + 10 * (LAG.f * Math.exp(-1 / LAG.tc) + (1 - LAG.f) * lpRemain(1.0)), 0.02, 'MWe');
+  ck('the published low-pressure share (lp_power_pct, the board draws it) is 63 % of the way from 100 to 90 at 5.25 s', at(rL, 5.24).lp, 90 + 10 * lpRemain(5.24), 0.02, '%');
+  ckT('...and is 0 once the turbine is tripped', at(lagRide(0.02, 1, true), 0.5).lp === 0, String(at(lagRide(0.02, 1, true), 0.5).lp));
   var sEnd = rL.out[rL.out.length - 1];
   ckT('the lag changes no steady state: 120 s on, output equals what the admitted steam makes',
       Math.abs(sEnd.mwe - sEnd.adm) < 1e-6, (sEnd.mwe - sEnd.adm).toExponential(2) + ' MWe');
@@ -340,6 +342,7 @@ var MUTATIONS = [
    'tb.lag_lp_kW += (tb.lag_hp_kW - tb.lag_lp_kW)', 'tb.lag_lp_kW += (kW - tb.lag_lp_kW)'],
   ['the chest lag is forward Euler (unstable at the campaign cadence)',
    '(1 - Math.exp(-dt / TURB.tau_chest_s))', '(dt / TURB.tau_chest_s)'],
+  ['the published low-pressure share is the high-pressure part\'s', 'lp_power_pct:    tb.lag_lp_kW', 'lp_power_pct:    tb.lag_hp_kW'],
   ['the stored-energy report drops the reheater term',
    'var stored_kJ = TURB.tau_chest_s * tb.lag_hp_kW + (1 - TURB.f_hp) * TURB.tau_reheat_s * tb.lag_lp_kW;',
    'var stored_kJ = TURB.tau_chest_s * tb.lag_hp_kW;'],

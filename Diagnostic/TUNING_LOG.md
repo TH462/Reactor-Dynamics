@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-l (lane/turbine13: turbine with its reheater drum, for 1.13)
+
+- **The new drawing follows two numbers, not one:** the high-pressure part takes `steam_flow_normalized`, the drum and the low-pressure part the new `turbine_lp_power_pct` (the engine's own lag state behind the reheater, a report; nothing reads it back, nothing new in a save). The governor's opening was the wrong partner: 95 % at full load, so the two halves differed in brightness at rest.
+- **The classic drawing is held by a sum** taken from the file before this change, in the same harness (`run_pwr2_board_art`).
+- **A frame's distance is now data** (`--bt`, `--bb` in `board_ctl.css`), read by the drawing of the line as well. The old rule put a secondary reading's frame at the edge of an 11 px line box, less than the letters are high. FRAME in `verify_reading_boxes_ui` measures from the glyphs' ink: before the fix it was red on Steam safety and also on Relief valve, Speed and Coolant flow.
+- **`MOVE` in `board_ctl.js` does nothing for a reading that `LOOP` or `STEAM` in `board_layout.js` places by hand:** two edits there moved nothing.
+
 ## Session log — 2026-12-28-develop-k (lane/valves13: the steam line's valves cut open, for 1.13)
 
 - **One new file, `comp_steam_valves.js`,** draws all five; it takes over by item id and only off the classic board, so the three old component files are untouched. It must load after the parts it replaces: loaded before `comp_valve_horizontal.js`, the isolation valve silently kept its old shape.

@@ -100,6 +100,23 @@ function suite(ck) {
     return q[1] - 2.5 < r.y || q[1] + 6 + 2.5 > r.y + r.height; });
   ck('turbine: stopped, every blade gap lies inside its own row; turning, there is one in hand above', !out.length && gapEl.attrs.d.length > 60 && dOn.length > gapEl.attrs.d.length, out.join(' | '));
 
+  /* THE CLASSIC BOARD KEEPS 1.12'S TURBINE, line for line: every element with its attributes in four states, against the sum the file of 9e3c2920 (before the drum) gives in this same harness */
+  var tgSum = function (cfg) { var c = build('Turbine and Generator', cfg), out = ''; [[1, 1], [0.4, 1], [0, 0.4], [0, 0]].forEach(function (q) { c.update({ flowFrac: q[0], rpmFrac: q[1], hpFrac: q[0], lpFrac: 1 }); (function walk(e) { out += e.tag + JSON.stringify(e.attrs) + JSON.stringify(Object.assign({}, e.style)) + '('; e.children.forEach(walk); out += ')'; })(c.el); });
+    return require('crypto').createHash('sha256').update(out).digest('hex').slice(0, 12); };
+  RD.BoardChoice = { classic: true }; var tgOld = tgSum(); delete RD.BoardChoice;
+  ck('turbine: the classic board has the one of 1.12', tgOld === '583d402db448', tgOld);
+  /* THE NEW BOARD'S (owner, 2026-12-28): steam in at the middle of the high-pressure part and out at both ends, up into the drum over it, on to the middle of the low-pressure part. Desktop (over the condenser's neck) and phone (its own floor) */
+  RD.BoardChoice = { classic: false }; var tgN = [build('Turbine and Generator', { neck: 500, width: 214.5, height: 117 }), build('Turbine and Generator')]; delete RD.BoardChoice;
+  var rowsOf = function (c) { return c.find(function (n) { return n.tag === 'g' && n.children.length === 12 && n.attrs.fill && n.attrs.fill !== 'none'; })[0].children.map(function (b) { return [+b.attrs.x + b.attrs.width / 2, +b.attrs.height]; }); }, byRole = function (c, r) { return c.find(function (n) { return n.attrs['data-role'] === r; })[0]; };
+  var shape = tgN.map(function (c) { var r = rowsOf(c), hp = r.slice(0, 6), mid = (hp[0][0] + hp[5][0]) / 2, x = byRole(c, 'reheater-steam'), lead = x && x.children[0].attrs.d.match(/[\d.]+/g).map(Number), y = x && Math.max.apply(0, x.children[2].attrs.d.match(/[A-Z][^A-Z]*/g).map(function (q) { return q[0] === 'V' ? +q.slice(1) : 0; }));
+    return !!x && hp.every(function (q, i) { return Math.abs(q[0] + hp[5 - i][0] - 2 * mid) < 0.01 && q[1] === hp[5 - i][1]; }) && hp[0][1] > hp[1][1] && hp[1][1] > hp[2][1] && y > 40 && y < 93 && lead[lead.length - 3] === 520 && !!byRole(c, 'reheater-water') ? 1 : 0; }).join('');
+  ck('turbine, new board: the high-pressure rows grow both ways from the middle, the drum lies over the casing and leads to the middle of the low-pressure part, water at its bottom', shape === '11', shape);
+  var tgS = tgN[0], tgR = function (hp, lp) { tgS.update({ flowFrac: hp ? 1 : 0, rpmFrac: 1, hpFrac: hp, lpFrac: lp }); var x = byRole(tgS, 'reheater-steam'), i = byRole(tgS, 'hp-steam'); return [shown(i) ? +i.attrs.opacity : 0, shown(x) ? +x.attrs.opacity : 0]; };
+  var tgA = tgR(1, 1), tgB = tgR(0.5, 1), tgC = tgR(0.5, 0.5), tgD = tgR(0, 0.4), tgE = tgR(0, 0);
+  ck('turbine, new board: the drum and the low-pressure part follow their own steam, not the high-pressure part\'s', tgA[0] === 1 && tgA[1] === 1 && tgB[0] < 0.7 && tgB[1] === 1 && tgC[1] === tgC[0] && tgD[0] === 0 && tgD[1] > 0.5 && tgE[1] === 0, JSON.stringify([tgA, tgB, tgC, tgD, tgE]));
+  tgS.paintLeg('steam-in', { bore: '#123456', flow: '#ffffff', phase: 'steam', temp: 272 }); var tgX = byRole(tgS, 'reheater-steam');
+  ck('turbine, new board: the drum\'s steam has the colour of the steam in the pipe', tgX.children[0].attrs.stroke === '#123456' && tgX.children[2].attrs.fill === '#123456', tgX.children[0].attrs.stroke + ' ' + tgX.children[2].attrs.fill);
+
   /* ---- tower ---- */
   var c = build('Cooling Tower');
   var plume = c.find(function (n) { return n.children[0] && n.children[0].attrs['class'] === 'ct-puff'; })[0], rain = c.find(function (n) { return n.attrs['data-role'] === 'streaks'; });
@@ -783,6 +800,12 @@ suite(function (name, ok, note) { ok ? pass++ : fail++; console.log((ok ? '  PAS
 var MUTS = [
   ['turbine steam ignores flow', 'turbine_generator', "(0.35 + frac * 0.65)", "(1)"],
   ['turbine steam never cleared', 'turbine_generator', "g.style.display = open ? '' : 'none'", "g.style.display = ''"],
+  ['the classic board\'s turbine is touched', 'turbine_generator', "R(338, 99, 9, 32, STEEL", "R(338, 99, 9, 33, STEEL"],
+  ['the drum follows the high-pressure part at once', 'turbine_generator', "lp = share(props.lpFrac, hp)", "lp = hp"],
+  ['steam stays in the drum of an empty turbine', 'turbine_generator', "g.style.display = low ? '' : 'none'", "g.style.display = ''"],
+  ['the drum keeps a colour of its own', 'turbine_generator', "e[0].setAttribute(e[1], state.bore);", ""],
+  ['the high-pressure part flows one way', 'turbine_generator', "return [HX - q[0], q[1], q[2]]", "return [HX - q[0], 18, q[2]]"],
+  ['the drum hangs in the casing', 'turbine_generator', "y0: 37, y1: 78", "y0: 97, y1: 138"],
   ['blades run at one speed', 'turbine_generator', "1.8 - spinCap * 1.5", "0.3"],
   ['a stopped turbine stays bright', 'turbine_generator', "spinning ? BLADE_ON : BLADE_OFF", "BLADE_ON"],
   ['the exhaust port moved', 'turbine_generator', "cx: 560, cy: 225", "cx: 560, cy: 235"],

@@ -30,6 +30,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the turbine's two parts and the drum between them (2026-12-28)
+
+- **The turbine is drawn as it is built:** steam enters the high-pressure part in the middle and leaves it at both ends, goes up into a drum that dries it and heats it again, then into the low-pressure part and down into the condenser. Desktop and phone. The board of 1.12 keeps its drawing.
+- **The drum and the low-pressure part brighten and fade about 5 seconds after the high-pressure part** when the load changes, as the plant computes it.
+- To turbine stands over the turbine, Speed and Output a little further right.
+- The frames round readings no longer run through their letters (Steam safety, Steam valve, Relief valve, Speed, Coolant flow).
+- In a low window (1366 x 768) "Speed ... TRIPPED" is no longer cut at the right edge.
+
 ### For 1.13, not 1.12 — the steam line's valves (2026-12-28)
 
 - The turbine governor, the steam dump, the main steam valve and the atmospheric dump show their own insides, each at the position the plant gives it. The board of 1.12 keeps its shapes.

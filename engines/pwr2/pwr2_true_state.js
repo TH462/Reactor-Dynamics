@@ -322,6 +322,7 @@
      * because no initial condition boots tripped so a Mode 5 plant reported rated speed. It is
      * now a first-order lag off steam admission with declared constants (pwr2_turbine TURB). */
     put('turbine_rpm',       tb.rpm);
+    put('turbine_lp_power_pct', tb.lp_power_pct);   /* the drum and the low-pressure part, 5 s behind the steam (the board draws it) */
     /* THE TRIP LATCH, FROM THE LATCH. This used to be `tb.rpm === 0`, an identity that held only
      * while speed was two-state; with a real coastdown a tripped machine spends twenty minutes
      * above zero, and deriving the flag from speed would have un-latched the trip as the rotor

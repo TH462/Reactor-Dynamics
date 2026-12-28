@@ -6,10 +6,11 @@
  * the spray header and the gauges of the reactor lie inside, the switch outside, each with IN px to the line; the fans are one row over the header. The three small gauges stand on one line, each number under its arc.
  * BY ITS READING: the word of the feed valve stands under the box of Feed flow and far from every pipe; name and figure of Coolant flow do not touch; in a low window the switch stays off the ΔREF gauge; Seal water has m³/h with SI (critic, 2026-12-28).
  * The plate inside the steam generator is no such box. INJECTED: a box pushed onto a pipe -> red.
- * Run: node test/verify_reading_boxes_ui.js [-v: every box and what is nearest to it]
+ * FRAME (coordinator's look at the picture, 2026-12-28): no frame round a reading runs through its own letters or a neighbour's, with the steam valve shut and the steam safety valve open, Main and All, in four windows. From the glyphs' ink.
+ * Run: node test/verify_reading_boxes_ui.js [-v: every box and what is nearest to it] [-f: FRAME alone]
  */
 'use strict';
-var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&init=hot_full_power&dev=1', V = process.argv.indexOf('-v') > 0, pass = 0, fail = 0, MIN = 4, LESS = 2.5;
+var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&init=hot_full_power&dev=1', V = process.argv.indexOf('-v') > 0, FR = process.argv.indexOf('-f') > 0, pass = 0, fail = 0, MIN = 4, LESS = 2.5;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + d + ')' : '')); }
 /* in the page: the boxes, the other texts, the lines; screen pixels */
 function shapes() {
@@ -70,7 +71,7 @@ var J = function (x) { return Math.round(x * 10) / 10; };
     return T.map(function (q, i) { var d = px[i][0], at = px[i].slice(1).join(); T.forEach(function (t, j) { if (j === i) return; var g = gap(q.r, t.r); if (g < d) { d = g; at = t.n; } }); return { n: q.n, id: q.id, d: d, at: at }; }).sort(function (a, b) { return a.d - b.d; });
   }
   function ground(png) { return new Promise(function (ok) { var im = new Image(); im.onload = function () { var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var g = c.getContext('2d'); g.drawImage(im, 0, 0); var D = g.getImageData(0, 0, im.width, Math.round(im.height * 0.7)).data, H = {}, best = 0, col; for (var i = 0; i < D.length; i += 44) { if ((i / 4) % im.width > im.width * 0.55) continue; var k = D[i] + ',' + D[i + 1] + ',' + D[i + 2]; H[k] = (H[k] || 0) + 1; if (H[k] > best) { best = H[k]; col = k; } } ok(col.split(',').map(Number)); }; im.src = 'data:image/png;base64,' + png; }); }
-  for (var w of [[1863, 998], [1366, 768], [2560, 1300]]) {
+  for (var w of FR ? [] : [[1863, 998], [1366, 768], [2560, 1300]]) {
     if (process.argv.indexOf('-w') > 0 && +ONLY !== w[0]) continue;
     var c = await b.newContext({ viewport: { width: w[0], height: w[1] }, deviceScaleFactor: 2 }), p = await c.newPage(), nm = w.join('x'); await p.goto(URL); await p.waitForTimeout(1500);
     await p.evaluate(async function () { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s._broadcast(s._assembleWithInstructor()); }); await p.waitForTimeout(500);
@@ -114,9 +115,9 @@ var J = function (x) { return Math.round(x * 10) / 10; };
     L.ways.forEach(function (w) { var was = null, cross = 0, i, k; for (i = 2; i < w.length; i++) { var a = w[i - 1], b = w[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, u = [(b[0] - a[0]) / d, (b[1] - a[1]) / d]; for (k = 0; k <= d; k += 0.5) { var x = a[0] + u[0] * k, y = a[1] + u[1] * k, now = on(x, y); if (was !== null && now !== was) { cross++; if (y > 600 && [-4, 4].some(function (t) { return on(x - u[1] * t + u[0], y + u[0] * t + u[1]) !== now || on(x - u[1] * t - u[0], y + u[0] * t - u[1]) === now; })) bad.push(w[0] + ' does not cross at a right angle'); } was = now; } } if (cross) n++; if (cross > 1) bad.push(w[0] + ' crosses ' + cross + ' times'); });
     e.remove(); return { bad: bad, n: n, cut: L.wall.filter(function (v) { return v === 'V'; }).length };
   }
-  var pn = await b.newPage({ viewport: { width: 1863, height: 998 } }); await pn.goto(URL); await pn.waitForTimeout(1500);
+  if (!FR) { var pn = await b.newPage({ viewport: { width: 1863, height: 998 } }); await pn.goto(URL); await pn.waitForTimeout(1500);
   var N0 = await pn.evaluate(sides); ck('the outline with its corner cut out: the loop inside, charging, injection and the cooldown pump outside, pipes across it once and at a right angle', !N0.bad.length && N0.cut === 3 && N0.n > 10, JSON.stringify(N0));
-  var N1 = await pn.evaluate(sides, [850, 640]); ck('INJECTED: the corner cut up into the coolant pump is found', N1.bad.some(function (t) { return /imrobpq4a70 is not inside/.test(t); }), N1.bad.join('; ')); await pn.close();
+  var N1 = await pn.evaluate(sides, [850, 640]); ck('INJECTED: the corner cut up into the coolant pump is found', N1.bad.some(function (t) { return /imrobpq4a70 is not inside/.test(t); }), N1.bad.join('; ')); await pn.close(); }
   /* in the page: px between ink and ink, from the glyphs, not the line boxes */
   function near() {
     var st = document.querySelector('.pwr-board-stage:not(.pp-col)'), q = function (s) { return st.querySelector(s); }, R = function (e) { var r = e.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }, z = st.getBoundingClientRect().width / st.offsetWidth, o = {}, g = document.createElement('canvas').getContext('2d');
@@ -125,7 +126,7 @@ var J = function (x) { return Math.round(x * 10) / 10; };
       o.pipe = Math.min.apply(0, [].map.call(st.querySelectorAll('[data-pipe] polyline'), function (e) { var p = R(e); return p[2] - p[0] < 1 && p[3] - p[1] < 1 ? 99 : Math.max(p[0] - b[2], b[0] - p[2], p[1] - b[3], b[1] - p[3]) / z; }).filter(function (x) { return x > -5; })); }
     var l = c.querySelector('.cc-lab'), n = c.querySelector('.cc-n'); o.lines = ink(n)[0] - ink(l)[1]; o.sw = R(q('.pp-cl [data-gauge="dref"]'))[1] - R(q('.pp-read button'))[3]; o.seal = q('[data-tag="bdSealInjection"] .cc-copy').textContent; return o;
   }
-  for (var u of [[1600, 1000], [1863, 998], [2391, 1293], [2560, 1300], [1700, 640]]) {
+  for (var u of FR ? [] : [[1600, 1000], [1863, 998], [2391, 1293], [2560, 1300], [1700, 640]]) {
     var pw2 = await b.newPage({ viewport: { width: u[0], height: u[1] } }); await pw2.goto(URL); await pw2.waitForTimeout(1300); await pw2.evaluate(async function () { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var s = RD.__dev.service(); s.stop(); var e = document.querySelector('.pp-read'); if (e.getAttribute('data-on') !== 'all') e.querySelector('button').click(); s._broadcast(s._assembleWithInstructor()); await new Promise(function (d) { setTimeout(d, 300); }); });
     var o = await pw2.evaluate(near), low2 = u[1] === 640, wordOk = function (o) { return !!o.word && o.word[1] >= 4 && o.word[1] <= 20 && Math.abs(o.word[2]) <= 6 && o.pipe >= 15; };
     if (low2) { ck(u.join('x') + ': the switch stays off the \u0394REF gauge', o.sw >= 1, J(o.sw) + ' px'); await pw2.evaluate(function () { document.querySelector('.pp-read').style.setProperty('--rh', '28px'); }); o = await pw2.evaluate(near); ck('INJECTED: the switch as high as in a larger window touches it and is found', o.sw < 1, J(o.sw)); }
@@ -134,6 +135,23 @@ var J = function (x) { return Math.round(x * 10) / 10; };
       await pw2.evaluate(function () { var e = document.querySelector('[data-li="ims89lnqmip"]').parentNode; e.style.left = '1258px'; e.style.top = '628px'; document.querySelector('[data-tag="imsgteavgid"] .cc-copy').style.marginTop = '-11px'; }); var o2 = await pw2.evaluate(near); ck('INJECTED: the word where it was, by the letdown pipe, is found', !wordOk(o2), o2.word && [J(o2.word[1]), J(o2.word[2]), J(o2.pipe)].join(' ')); ck('INJECTED: the figure up under its name is found', o2.lines < 1, J(o2.lines));
       await pw2.evaluate(async function () { document.querySelector('[data-units="SI"]').click(); var s = RD.__dev.service(); s._broadcast(s._assembleWithInstructor()); await new Promise(function (d) { setTimeout(d, 300); }); }); var si = await pw2.evaluate(near); ck('Seal water has gpm, and m\u00b3/h with SI', /^5 ?gpm$/.test(o.seal.trim()) && /^1 ?m\u00b3\/h$/.test(si.seal.trim()), o.seal + ' / ' + si.seal); }
     await pw2.close();
+  }
+  /* in the page: how far the frame's own line stays from the ink inside it, and which other ink it touches; px */
+  function frames() {
+    var st = document.querySelector('.pwr-board-stage:not(.pp-col)'), z = st.getBoundingClientRect().width / st.offsetWidth, g = document.createElement('canvas').getContext('2d'), all = [], out = [], seen = function (e) { var r = e.getBoundingClientRect(); return r.width > 1 && getComputedStyle(e).visibility !== 'hidden'; };
+    [].forEach.call(st.querySelectorAll('.cc-tag, .pp-li'), function (t) { if (!seen(t)) return; var w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT), n; while ((n = w.nextNode())) { var x = n.textContent.trim(); if (!x || !seen(n.parentNode)) continue; var d = document.createRange(); d.selectNodeContents(n); var r = d.getBoundingClientRect(), c = getComputedStyle(n.parentNode); if (r.width < 1) continue; g.font = c.fontWeight + ' ' + c.fontSize + ' ' + c.fontFamily; var m = g.measureText(x), b = (r.height / z - m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / 2 + m.fontBoundingBoxAscent; all.push({ t: t, x: x, r: [r.left, r.top + (b - m.actualBoundingBoxAscent) * z, r.right, r.top + (b + m.actualBoundingBoxDescent) * z] }); } });
+    [].forEach.call(st.querySelectorAll('.cc-tag'), function (t) { var c = getComputedStyle(t, '::before'); if (!seen(t) || c.content === 'none') return; var r = t.getBoundingClientRect(), k = parseFloat(c.borderTopWidth) * z, F = [r.left + parseFloat(c.left) * z, r.top + parseFloat(c.top) * z, r.right - parseFloat(c.right) * z, r.bottom - parseFloat(c.bottom) * z], own = 99, by = '', at = '';
+      all.forEach(function (a) { var q = a.r; if (a.t === t) [['over', q[1] - F[1] - k], ['under', F[3] - k - q[3]], ['left', q[0] - F[0] - k], ['right', F[2] - k - q[2]]].forEach(function (h) { if (h[1] < own) { own = h[1]; at = h[0] + ' ' + a.x; } }); else if (q[0] < F[2] && q[2] > F[0] && q[1] < F[3] && q[3] > F[1]) by = a.x; }); out.push({ id: t.getAttribute('data-tag'), n: t.textContent, own: own, by: by, at: at }); }); return out;
+  }
+  for (var v of [[1366, 768], [1600, 1000], [1863, 998], [2391, 1293]]) {
+    var pf = await b.newPage({ viewport: { width: v[0], height: v[1] } }); await pf.goto(URL); await pf.waitForTimeout(1500);
+    var lifted = await pf.evaluate(function () { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var s = RD.__dev.service(), i; s.stop(); s.attentionStops = false; s.handleCommand({ action: 'close_msiv' }); for (i = 0; i < 80; i++) { s.advanceCycles(10); if (s.assembleSnapshot().instruments.sg_safety_open) break; } s._broadcast(s._assembleWithInstructor()); return !!s.assembleSnapshot().instruments.sg_safety_open; });
+    for (var al of [false, true]) {
+      if (!await pf.evaluate(function (all) { var e = document.querySelector('.pp-read'), b = e && e.querySelector('button'); if (b && b.getClientRects().length && (e.getAttribute('data-on') === 'all') !== all) b.click(); return !all || !!e && e.getAttribute('data-on') === 'all'; }, al)) continue; await pf.waitForTimeout(500);
+      var Q = await pf.evaluate(frames), nf = v.join('x') + (al ? ' All' : ' Main'), cutsOwn = function (q) { return q.own < 0 || q.by; }, two = Q.filter(function (q) { return /^=(pvSgSafe|imrpp99kx2y)$/.test(q.id); }), small = v[0] === 1366;
+      ck('FRAME ' + nf + ': steam valve shut, safety valve open, no frame runs through letters', lifted && two.length === (small ? 1 : 2) && !Q.some(cutsOwn), Q.filter(cutsOwn).map(function (q) { return q.n + ' ' + J(q.own) + ' ' + q.at + ' ' + q.by; }).join('; ') || Q.length + ' frames, least ' + J(Q.sort(function (a, c) { return a.own - c.own; })[0].own) + ' ' + Q[0].n);
+      if (v[0] === 1863 && al) { await pf.addStyleTag({ content: '.cc.pp:not(.cc-small) .cc-tag.pp-more[data-tag="=pvSgSafe"]:not(.pp-in) { --tl: 11px !important; --bt: 0px !important; --bb: 0px !important; }' }); Q = await pf.evaluate(frames); ck('INJECTED: the frame as low as it was is found in the letters of Steam safety', Q.some(function (q) { return q.id === '=pvSgSafe' && cutsOwn(q); }), J(Q.filter(function (q) { return q.id === '=pvSgSafe'; })[0].own)); }
+    } await pf.close();
   }
   await b.close(); console.log('least gap ' + J(low[0]) + ' px, ' + low[1]); console.log('RESULT: ' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.log('FAIL  ' + e.stack); process.exit(1); });
