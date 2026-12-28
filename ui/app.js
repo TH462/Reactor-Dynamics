@@ -1132,7 +1132,7 @@
           // them apart is what makes a blackout confusing: 3 % is either a dying pump or a
           // healthy natural-circulation loop, and only the mode says which.
           { k: 'RCS loop flow', ser: 'rcs_flow',
-            hint: 'coolant flow through the loop' + (FLOW_GPM ? ', with the percentage' : ' as a percentage') + ' of rated, and whether it is pumped or buoyancy-driven.',
+            hint: 'coolant flow through the loop' + (FLOW_GPM ? ', with the percent of full flow' : ', as a percent of full flow') + ', and whether the pump drives it or only hot water rising and cooled water sinking (natural circulation).',
             detail: '100 % with the Reactor Coolant Pumps (RCPs) running. Stop them and it does not fall to zero: buoyancy between the hot and cold legs keeps a few per cent circulating — natural circulation — which is enough to carry decay heat to the steam generator but nothing like enough for power operation. It only works while the loop is full of liquid, so it is the first thing voiding takes away, and the mode word here is the difference between a loop that is coasting down and one that has established a standing circuit.',
             v: function (t) {
               var mode = t.pump_running ? 'FORCED' : t.natural_circulation && t.pump_flow_pct > 0.5 ? 'NATURAL CIRC' : t.pump_flow_pct > 0.5 ? 'COASTING DOWN' : 'STAGNANT';
@@ -2509,28 +2509,115 @@
       html += '<div class="fail-arm" data-armfor="' + f.id + '" hidden></div>';
       row.setAttribute('data-arm', JSON.stringify({ armed: f.armed_text, fired: f.fired_text || '' }));
     }
-    if (f.severity_meta) {
-      var m = f.severity_meta;
-      html += '<div class="fail-slider"><input type="range" min="0" max="100" value="' +
-        Math.round((m.default - m.min) / (m.max - m.min) * 100) + '" data-sevfor="' + f.id + '">' +
-        '<span class="sv mono" data-svlabel="' + f.id + '">' + m.label + ': ' + m.default + ' ' + m.unit + '</span></div>';
-      row.setAttribute('data-meta', JSON.stringify(m));
+    /* A NUMBER FIELD, NOT A SLIDER (owner, 2026-12-26: "injected failure slider should be a fill in field and tells the range that
+     * can be entered"): one for the size, or one per setting (cold_water_injection). */
+    failSizes[f.id] = [];
+    var m = f.severity_meta;
+    if (m) {
+      var z = f.size_meta || { label: m.label, unit: m.unit, v0: m.min, v1: m.max, lo: Math.min(m.min, m.max), hi: Math.max(m.min, m.max),
+                               dp: Math.abs(m.max - m.min) > 10 ? 0 : 1 };   // a plant without its own size row
+      html += sizeHtml(f.id, { meta: z, sev: Math.max(0, Math.min(1, (m.default - m.min) / (m.max - m.min))) });
     }
-    /* SEVERAL SETTINGS (cold_water_injection, owner request 2026-12-09): one slider per
-     * params_meta row, in the row's own unit and step — no 0-100 indirection, so the number
-     * beside the slider IS the value sent. */
-    if (f.params_meta) {
-      f.params_meta.forEach(function (pm) {
-        html += '<div class="fail-slider"><input type="range" min="' + pm.min + '" max="' + pm.max +
-          '" step="' + (pm.step || 'any') + '" value="' + pm.default + '" data-parfor="' + f.id +
-          '" data-par="' + pm.key + '" aria-label="' + mesc(pm.label) + '">' +
-          '<span class="sv mono" data-parlabel="' + f.id + ':' + pm.key + '">' + mesc(pm.label) + ': ' +
-          pm.default + ' ' + pm.unit + '</span></div>';
-      });
-      row.setAttribute('data-pmeta', JSON.stringify(f.params_meta));
-    }
+    (f.params_meta || []).forEach(function (pm) {
+      html += sizeHtml(f.id, { key: pm.key, v: pm.default, meta: { label: pm.label, unit: pm.unit, lo: pm.min, hi: pm.max,
+        dp: pm.step && pm.step < 1 ? 1 : 0, si: pm.unit === '°F' ? { unit: '°C', k: 5 / 9, off: -32, dp: 1 }
+          : pm.unit === 'gpm' ? { unit: 'm³/h', k: 0.2271247, dp: 2 } : null } });
+    });
+    if (f.size_meta && f.size_meta.flow) html += '<div class="fail-flow" data-flowfor="' + f.id + '" title="Water is given in gallons of cold water, like the charging flow on the board: hot coolant takes more room, so the same amount would show a larger number. Steam is given by weight. The number comes from the plant\'s own calculation."></div>';
     row.innerHTML = html;
+    failSizes[f.id].forEach(function (b, i) { bindSize(row, f.id, b, i); });
     return row;
+  }
+
+  /* ---- the size field of a failure. A box holds `sev`, 0..1, exactly as the plant gets it (or `v`, a setting in its own US unit);
+   * the text is only a view of it, so a size nobody retypes goes down unchanged. `bad` = the text is no number inside the range. */
+  var failSizes = {};
+  function sizeSI(b) { return !!(b.meta.si && ui.units === 'SI'); }
+  function sizeText(b, us, si) {
+    var s = b.meta.si;
+    return si ? ((us + (s.off || 0)) * s.k).toFixed(s.dp) + ' ' + s.unit : us.toFixed(b.meta.dp) + ' ' + b.meta.unit;
+  }
+  function sizeUS(b) { return b.key ? b.v : b.meta.v0 + b.sev * (b.meta.v1 - b.meta.v0); }
+  function sizeNum(b, us) { return sizeText(b, us, sizeSI(b)).split(' ')[0]; }
+  function sizeRange(b) { return sizeNum(b, b.meta.lo) + ' to ' + sizeText(b, b.meta.hi, sizeSI(b)); }
+  /* the text in the box -> { sev } or { v }, or null when it is no number inside the range */
+  function sizeRead(b) {
+    var t = b.input.value.trim().replace(/,/g, '.'), m = b.meta;
+    if (t === sizeNum(b, sizeUS(b))) return b.key ? { v: b.v } : { sev: b.sev };
+    if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(t)) return null;
+    var n = +t, lo = +sizeNum(b, m.lo), hi = +sizeNum(b, m.hi);
+    if (n < lo || n > hi) return null;
+    /* an end of the range as it is printed is that end, not its rounding: 0.671 of 0.6712 in² is the whole tube, severity 1 */
+    var us = n === lo ? m.lo : n === hi ? m.hi : sizeSI(b) ? n / m.si.k - (m.si.off || 0) : n;
+    if (b.key) return { v: us };
+    var sev = Math.max(0, Math.min(1, (us - m.v0) / (m.v1 - m.v0)));
+    return { sev: us === m.hi ? Math.round(sev * 100) / 100 : sev };
+  }
+  function sizeHtml(id, b) {
+    failSizes[id].push(b);
+    var n = 'fs-' + id + (b.key ? '-' + b.key : '');
+    return '<div class="fail-size" data-sizefor="' + id + '"' + (b.key ? ' data-par="' + b.key + '"' : '') + '><label for="' + n + '">' + mesc(b.meta.label) + '</label>' +
+      '<div class="fs-line"><span class="bd-num-frame"><input type="text" inputmode="decimal" autocomplete="off" id="' + n + '" aria-describedby="' + n + '-r"><span class="bd-num-unit"></span></span>' +
+      '<span class="fs-other"></span></div><div class="fs-range" id="' + n + '-r"></div><div class="fs-msg" role="status" hidden></div></div>';
+  }
+  function bindSize(row, id, b, i) {
+    b.el = row.querySelectorAll('.fail-size')[i]; b.input = b.el.querySelector('input'); b.bad = b.editing = false;
+    var inp = b.input, frame = b.el.querySelector('.bd-num-frame'), fresh = false;
+    /* the board's number box (pwr_board.js buildNumber): a click into it takes the whole number, a second click places the caret */
+    inp.addEventListener('pointerdown', function () { fresh = document.activeElement !== inp; });
+    inp.addEventListener('click', function () { if (fresh && document.activeElement === inp) inp.select(); fresh = false; });
+    frame.addEventListener('pointerdown', function (e) { if (e.target === inp) return; e.preventDefault(); inp.focus(); inp.select(); });
+    inp.addEventListener('focus', function () { b.editing = true; });
+    inp.addEventListener('input', function () { b.bad = !sizeRead(b); drawSize(id, b); drawFlow(id); });
+    inp.addEventListener('blur', function () { sizeCommit(id, b); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { if (sizeRead(b)) inp.blur(); else { b.bad = true; drawSize(id, b); inp.select(); } }
+      if (e.key === 'Escape' || e.key === 'Esc') { e.stopPropagation(); b.bad = false; inp.value = sizeNum(b, sizeUS(b)); inp.blur(); }
+    });
+    inp.value = sizeNum(b, sizeUS(b));
+    drawSize(id, b);
+  }
+  /* leaving the box: a number inside the range is taken, and goes to the plant at once when the failure is in; an empty box goes back; any
+   * other text stays with its message, and the size stays what it was */
+  function sizeCommit(id, b) {
+    if (!b.editing) return;
+    b.editing = false;
+    var r = b.input.value.trim() === '' ? (b.key ? { v: b.v } : { sev: b.sev }) : sizeRead(b);
+    b.bad = !r;
+    if (r) {
+      var moved = b.key ? r.v !== b.v : r.sev !== b.sev;
+      if (b.key) b.v = r.v; else b.sev = r.sev;
+      b.input.value = sizeNum(b, sizeUS(b));
+      if (moved && $('fail-' + id).classList.contains('active')) cmd(failCmd(id));
+    }
+    drawSize(id, b); drawFlow(id);
+  }
+  function drawSize(id, b) {
+    var m = b.meta, si = sizeSI(b), r = b.editing ? sizeRead(b) : null;
+    var us = !r ? sizeUS(b) : b.key ? r.v : m.v0 + r.sev * (m.v1 - m.v0);
+    if (!b.editing && !b.bad) { var t = sizeNum(b, sizeUS(b)); if (b.input.value !== t) b.input.value = t; }
+    txt(b.el.querySelector('.bd-num-unit'), si ? m.si.unit : m.unit);
+    var other = m.si ? '(' + sizeText(b, us, !si) + ')' : '';
+    if (m.round_hole) { var d = Math.sqrt(us * 4 / Math.PI);
+      other += ', a round hole ' + (si ? (d * 2.54).toFixed(1) + ' cm (' + d.toFixed(1) + ' in)' : d.toFixed(1) + ' in (' + (d * 2.54).toFixed(1) + ' cm)') + ' across'; }
+    txt(b.el.querySelector('.fs-other'), b.bad ? '' : other);
+    txt(b.el.querySelector('.fs-range'), 'You can enter ' + sizeRange(b) + '.' + (m.note ? ' ' + m.note : ''));
+    var msg = b.el.querySelector('.fs-msg'), on = $('fail-' + id) && $('fail-' + id).classList.contains('active');
+    msg.hidden = !b.bad; b.el.classList.toggle('bad', b.bad); b.input.setAttribute('aria-invalid', String(b.bad));
+    if (b.bad) txt(msg, 'Enter a number from ' + sizeRange(b) + '.' + (on ? ' It is still ' + sizeText(b, sizeUS(b), si) + ' in the plant.' : ''));
+  }
+  /* THE FLOW LINE: what the plant's own break calculation gives for the size in the box at the conditions now (getFailureFlow) */
+  function drawFlow(id) {
+    var el = document.querySelector('[data-flowfor="' + id + '"]'), b = failSizes[id] && failSizes[id][0]; if (!el || !b) return;
+    var r = b.editing ? sizeRead(b) : null, on = $('fail-' + id).classList.contains('active');
+    if (b.bad) { txt(el, ''); return; }
+    var f = service.layer.getFailureFlow(id, r ? r.sev : b.sev); if (!f) { txt(el, ''); return; }
+    var fresh = !on || (r && r.sev !== b.sev), lead = f.waits ? 'Flow if the valve opened now: ' : fresh ? 'Flow at this size now: ' : 'Flowing now: ';
+    function sf(v) { return v >= 100 ? String(+v.toPrecision(3)).replace(/\B(?=(\d{3})+$)/g, ',') : v.toFixed(1); }
+    var us = f.fluid === 'steam' ? sf(f.kgs * 2.204623) + ' lb/s' : sf(f.kgs * 15.85032) + ' gpm';
+    var si = f.fluid === 'steam' ? sf(f.kgs) + ' kg/s' : sf(f.kgs * 3.6) + ' m³/h';
+    txt(el, lead + (ui.units === 'SI' ? si + ' (' + us + ')' : us + ' (' + si + ')') + (f.fluid === 'steam' ? ' of steam' : ' of water') + '.' +
+      (f.shut === 'block_valve' ? ' The block valve is shut.' : f.shut === 'msiv' ? ' The main steam valve is shut.' : ''));
   }
 
   // ---- Advanced instrument failure (Failures tab) — fail any single instrument
@@ -9951,7 +10038,7 @@
     }
     // A pane that skips its work while hidden shows whatever it last painted, and on a
     // PAUSED plant no broadcast is coming to correct it. Repaint on reveal.
-    if (latest) { renderPhysics(latest); renderIndications(latest); renderAutomate(latest); }
+    if (latest) { renderPhysics(latest); renderIndications(latest); renderAutomate(latest); if (name === 'failures') renderFailures(latest); }
     scrollInstrLog();
     if (typeof savePanelState === 'function') savePanelState();
   }
@@ -10185,23 +10272,14 @@
         if (arm.hidden !== !words) arm.hidden = !words;
         if (words) { txt(arm, words); arm.className = 'fail-arm ' + st; }
       }
-      var sl = row.querySelector('[data-sevfor]');
-      if (sl && on && act[id].severity != null && document.activeElement !== sl) {
-        var m = JSON.parse(row.getAttribute('data-meta'));
-        sl.value = Math.round(act[id].severity * 100);
-        txt(row.querySelector('[data-svlabel="' + id + '"]'), m.label + ': ' + Math.round(m.min + act[id].severity * (m.max - m.min)) + ' ' + m.unit);
-      }
-      /* the settings sliders read the INJECTED values (a load, a rewind, an instructor beat) so a
-       * nudge of one slider cannot silently re-send stale values for the other two */
-      if (on && act[id].params) {
-        var pmeta = JSON.parse(row.getAttribute('data-pmeta') || '[]');
-        pmeta.forEach(function (pm) {
-          var ps = row.querySelector('[data-par="' + pm.key + '"]'), v = act[id].params[pm.key];
-          if (!ps || v == null || document.activeElement === ps) return;
-          if (+ps.value !== v) ps.value = String(v);
-          txt(row.querySelector('[data-parlabel="' + id + ':' + pm.key + '"]'), pm.label + ': ' + v + ' ' + pm.unit);
-        });
-      }
+      /* the boxes read the INJECTED values (a load, a rewind, an instructor beat), so a change of one setting cannot silently
+       * re-send stale values for the others */
+      (failSizes[id] || []).forEach(function (b) {
+        var v = !on ? null : b.key ? act[id].params && act[id].params[b.key] : act[id].severity;
+        if (v != null && !b.editing) { if (b.key) b.v = v; else b.sev = v; }
+        drawSize(id, b);
+      });
+      if (paneVisible('failures')) drawFlow(id);
     });
   }
 
@@ -12887,23 +12965,12 @@
       var id = b.getAttribute('data-fail'), row = $('fail-' + id);
       if (row.classList.contains('active')) cmd({ action: 'clear_failure', failure_id: id });
       else {
+        /* a size the plant cannot take injects nothing: the box takes the focus back, with its message */
+        var bad = (failSizes[id] || []).filter(function (z) { sizeCommit(id, z); return z.bad; })[0];
+        if (bad) { bad.input.focus(); bad.input.select(); return; }
         var fr = cmd(failCmd(id));
         if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);   // the player's injection, counted once
       }
-    });
-    $('failList').addEventListener('input', function (e) {
-      var ps = e.target.closest('[data-parfor]');
-      if (ps) {
-        var pid = ps.getAttribute('data-parfor'), prow = $('fail-' + pid), key = ps.getAttribute('data-par');
-        var pm = JSON.parse(prow.getAttribute('data-pmeta')).filter(function (m) { return m.key === key; })[0];
-        prow.querySelector('[data-parlabel="' + pid + ':' + key + '"]').textContent = pm.label + ': ' + (+ps.value) + ' ' + pm.unit;
-        if (prow.classList.contains('active')) cmd(failCmd(pid));
-        return;
-      }
-      var sl = e.target.closest('[data-sevfor]'); if (!sl) return;
-      var id = sl.getAttribute('data-sevfor'), row = $('fail-' + id), m = JSON.parse(row.getAttribute('data-meta'));
-      row.querySelector('[data-svlabel="' + id + '"]').textContent = m.label + ': ' + Math.round(m.min + (+sl.value / 100) * (m.max - m.min)) + ' ' + m.unit;
-      if (row.classList.contains('active')) cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) });
     });
     // Advanced instrument failure — the expander + its panel actions.
     $('advExpToggle').addEventListener('click', function () {
@@ -12918,16 +12985,13 @@
       else if (e.target.id === 'advClearOne') advFailAction(false);
     });
   }
-  function sevOf(id) { var sl = document.querySelector('[data-sevfor="' + id + '"]'); return sl ? +sl.value / 100 : 1; }
   /* the inject command for a row: severity always (the kernel ignores it on a row without
-   * severity_scales), plus `params` read off the row's own setting sliders when it has them */
+   * severity_scales), plus `params` read off the row's own setting boxes when it has them */
   function failCmd(id) {
-    var c = { action: 'inject_failure', failure_id: id, severity: sevOf(id) };
-    var ps = document.querySelectorAll('[data-parfor="' + id + '"]');
-    if (ps.length) {
-      c.params = {};
-      Array.prototype.forEach.call(ps, function (el) { c.params[el.getAttribute('data-par')] = +el.value; });
-    }
+    var c = { action: 'inject_failure', failure_id: id, severity: 1 };
+    (failSizes[id] || []).forEach(function (b) {
+      if (b.key) { c.params = c.params || {}; c.params[b.key] = b.v; } else c.severity = b.sev;
+    });
     return c;
   }
 
@@ -14946,7 +15010,8 @@
     Object.keys(groups).forEach(function (g) {
       h += '<h3>' + mesc(g) + '</h3><table class="m-table"><tr><th>Failure</th><th>id</th><th>Severity range</th></tr>';
       groups[g].forEach(function (f) {
-        var sev = f.severity_meta ? (f.severity_meta.label + ': ' + f.severity_meta.min + '–' + f.severity_meta.max + ' ' + (f.severity_meta.unit || '')) : '—';
+        var z = (service.layer.getFailureCatalog().filter(function (c) { return c.id === f.id; })[0] || {}).size_meta;   // the running plant's own size row
+        var sev = z ? z.label + ': ' + z.lo.toFixed(z.dp) + ' to ' + z.hi.toFixed(z.dp) + ' ' + z.unit : f.severity_meta ? (f.severity_meta.label + ': ' + f.severity_meta.min + '–' + f.severity_meta.max + ' ' + (f.severity_meta.unit || '')) : '—';
         h += '<tr><td>' + mesc(f.display) + '</td><td class="mono">' + mesc(f.id) + '</td><td class="muted">' + mesc(sev) + '</td></tr>';
       });
       h += '</table>';

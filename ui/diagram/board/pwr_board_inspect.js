@@ -559,8 +559,8 @@
     pvFlow: e('Coolant flow',
       'The water the reactor coolant pump moves round the loop, in gallons per minute, with the percent of full flow beside it.',
       'A running pump moves about 34,500 gpm (7,840 m³/h), cold or hot: that is 100 %. The board works this out from two instruments, ' +
-      'the flow meter and the cold leg temperature, so if one of them fails, this reading is wrong too. The low-flow reactor trip uses the flow meter alone; at power the ' +
-      'two agree. With the pump stopped, a few percent still flow: hot water rises to the steam generator and cooled water sinks back. ' +
+      'the flow meter and the temperature of the water going back into the reactor (cold leg), so if one of them fails, this reading is wrong too. The low-flow reactor trip uses the flow meter alone. At power ' +
+      'the meter\'s percent and the percent shown here are the same. With the pump stopped, a few percent still flow: hot water rises to the steam generator and cooled water sinks back. ' +
       'That carries away the heat left in the fuel after a shutdown, and is far too little for power operation.', RX, '2.3'),
     pvCooler: e('Cooldown Cooler', 'Takes the remaining heat of the fuel out of the coolant during a shutdown.',
       'Cooler flow sets how much of the water goes through the cooler, and so how fast the plant cools. At 0 % the pump still runs, but nothing is cooled.', RX, '2.7.3'),

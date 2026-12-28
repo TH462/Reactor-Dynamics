@@ -26,8 +26,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var PATCH = {
   no_tel: ["        if (!(fr && (fr.type === 'error' || fr.type === 'blocked'))) TEL.failureInject(id);", ''],
-  slider_counts: ["      if (row.classList.contains('active')) cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) });",
-    "      if (row.classList.contains('active')) { cmd({ action: 'inject_failure', failure_id: id, severity: sevOf(id) }); TEL.failureInject(id); }"],
+  slider_counts: ["if (moved && $('fail-' + id).classList.contains('active')) cmd(failCmd(id));",
+    "if (moved && $('fail-' + id).classList.contains('active')) { cmd(failCmd(id)); TEL.failureInject(id); }"],
   no_guided: ['        this.guided(s);\n', ''],
   side_counts: ['o.push(r[3] && r[3].quiet ? null : k++);', 'o.push(k++);'],   // the hidden heater row sent and counted
   no_instr: ["    TEL.failureInject(('instr.' + mode + '.' + id).slice(0, 48));", ''],
@@ -102,10 +102,11 @@ function shadowRoot() {
   ck('the Inject Failure toggle files exactly ONE failure_inject, with the running start and the mode',
     fi.length === 1 && fi[0].id === 'stuck_porv_open' && fi[0].start === 'steam_break_outside' && typeof fi[0].mode === 'number', JSON.stringify(fi));
   var hasSlider = await p.evaluate(function () {
-    var sl = document.querySelector('[data-sevfor="stuck_porv_open"]'); if (!sl) return false;
-    sl.value = 40; sl.dispatchEvent(new Event('input', { bubbles: true })); return true; });
+    var sl = document.getElementById('fs-stuck_porv_open'); if (!sl) return false;
+    sl.focus(); sl.value = '40'; sl.blur();
+    return RD.__dev.service().assembleSnapshot().active_failures.some(function (f) { return f.id === 'stuck_porv_open' && f.severity === 0.4; }); });
   await p.waitForTimeout(300);
-  ck('moving the severity slider on the active failure files no second failure_inject', hasSlider && (await evs('failure_inject')).length === 1, String(hasSlider));
+  ck('typing a new size on the active failure files no second failure_inject', hasSlider && (await evs('failure_inject')).length === 1, String(hasSlider));
   await p.click('#fail-stuck_porv_open .fail-toggle'); await p.waitForTimeout(300);
   var cleared = await p.evaluate(function () { return !RD.__dev.service().assembleSnapshot().active_failures.some(function (f) { return f.id === 'stuck_porv_open'; }); });
   ck('clearing it files none either', cleared && (await evs('failure_inject')).length === 1);

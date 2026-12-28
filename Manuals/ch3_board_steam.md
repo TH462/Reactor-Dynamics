@@ -381,7 +381,7 @@ You hear the alarms, the reactor trip, the turbine, the coolant pump and the ste
 The **Inject Failure** tab is in the side panel in free play only.
 
 1. Find the failure in the list and read its line of description.
-2. If it has a slider, set the size first.
+2. If it has a number box, type the size first.
 3. Press **Inject**. The button changes to **Clear**.
 4. Handle it. Chapter 6 has a page for each one.
 5. Press **Clear** to end the failure. The plant keeps the damage and the lost water. Use **Rewind** or **Reset the plant** for a fresh start.

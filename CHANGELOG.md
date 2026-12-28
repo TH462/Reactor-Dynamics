@@ -107,6 +107,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The side panel's first tab is named for what runs**: Walkthrough, Scenario, or Instructor in free play.
 - **A walkthrough always opens at step 1.** Worksteps the plant has already done carry their X and Continue is lit; before, the steps were skipped. A save comes back on its own step. What a step grades is unchanged.
 
+### Changed — the size of a failure is typed, in its own unit (2026-12-27, for 1.13)
+
+- **Each slider on the Inject Failure tab is a number box**, with the numbers it takes under it: holes in in² (cm²), the pump seal leak in gpm, the rest in % or steps a minute. Enter takes the number, Escape puts the old one back, a number outside the range says so and injects nothing.
+- **Leaks, breaks and the stuck relief valve show the flow they have, or would have, now.** It comes from the plant's own break calculation. The plant and old saves still hold the same severity, 0 to 1.
+
 ### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
 
 - **The list "Checks" under the steps is gone.** Each action says what must be true for it to be finished ("Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F.").

@@ -407,7 +407,8 @@
   ControlLayer.prototype.injectFailure = function (command) {
     var id = command.failure_id, def = this.config.failures[id];
     if (!def) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown failure', received: command };
-    var sev = def.severity_scales ? (command.severity != null ? command.severity : severityFromMeta(def.severity_meta)) : null;
+    var sev = def.severity_scales || def.size_meta ? (   /* a row with a size box reports its size back, so a load shows it */
+      command.severity != null ? command.severity : severityFromMeta(def.severity_meta)) : null;
     /* SEVERAL SETTINGS, NOT ONE SLIDER (cold_water_injection, owner request 2026-12-09). A def
      * with `params_meta` takes `command.params` {key: value}: each key is clamped to its row's
      * [min, max], a missing key keeps the value already injected (a re-inject that moves ONE
@@ -1389,6 +1390,11 @@
     return out;
   };
 
+  /* the flow a failure of this severity has or would have now, for the Inject Failure tab; null where the engine reports none */
+  ControlLayer.prototype.getFailureFlow = function (id, severity) {
+    return this.engine && this.engine.getFailureFlow ? this.engine.getFailureFlow(id, severity) : null;
+  };
+
   ControlLayer.prototype.getActiveFailures = function () {
     /* `armed` (#818) only where the engine reports one: true = injected and still waiting for
      * its trigger, false = fired. Absent for a failure that acts at once. */
@@ -1524,6 +1530,7 @@
       if (def.scripted_only) continue;
       var entry = { id: id, display: def.display, category: def.category || 'safety_system' };
       if (def.severity_meta) entry.severity_meta = def.severity_meta;
+      if (def.size_meta) entry.size_meta = def.size_meta;
       if (def.params_meta) entry.params_meta = def.params_meta;
       /* player-facing copy for the Inject Failure tab (#818): one line on what it does, and
        * the armed/fired wording for a failure that waits for a trigger */

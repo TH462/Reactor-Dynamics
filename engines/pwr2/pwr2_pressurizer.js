@@ -675,6 +675,20 @@
     return _areas;    /* porv_m2: Ginna's pair. auto_m2: the pair fitted here; stuck is half of it */
   }
 
+  /* what the vessel offers its relief valves: steam while there is a steam space, else water from the pool */
+  function reliefFromSteam(pz) { return pz.m_stm > 0 && !pz.waterSolid; }
+  function reliefH(pz, hg) {
+    if (reliefFromSteam(pz)) return pz.h_stm;
+    if (pz.m_sat > 0) return pz.h_sat;
+    return pz.m_sub > 0 ? pz.h_sub : hg;
+  }
+  function stuckArea(A, frac) { return frac * A.auto_m2 / 2; }
+  /* the flow of a relief valve stuck `frac` open at pressure P, open now or not (pwr2_engine breakFlowNow) */
+  function stuckPorvFlow(pz, P, frac) {
+    return { kgs: pz.blockOpen ? stuckArea(reliefAreas(), frac) * criticalFlux(reliefH(pz, W.h_g(P)), P) : 0,
+             fluid: reliefFromSteam(pz) ? 'steam' : 'water' };
+  }
+
   /* ---- construction ------------------------------------------------------------------------ */
   /* A saturated, unstratified vessel at (P, level): steam at h_g above a pool at h_f, no bottom
    * layer. Densities come from the SAME table the seat reads, so the seat reproduces the
@@ -1425,18 +1439,14 @@
      * (superheated when it is); a SOLID vessel offers liquid from the pool — TMI's regime for
      * 95 % of the ride (measured 2026-08-26), where the same valve passes flashing water at
      * 2-4x the steam mass flux (criticalFlux). */
-    var relief_h, fromSteam = pz.m_stm > 0 && !pz.waterSolid;
-    if (fromSteam) relief_h = pz.h_stm;
-    else if (pz.m_sat > 0) relief_h = pz.h_sat;
-    else if (pz.m_sub > 0) relief_h = pz.h_sub;
-    else relief_h = hg;
+    var relief_h = reliefH(pz, hg), fromSteam = reliefFromSteam(pz);
     /* THE FLOW IS AREA x CHOKED FLUX (#515 Build 2): each valve's effective area comes from its
      * rating through the same law (reliefAreas), so it passes less below the rating pressure —
      * and 2-4x more when the vessel is solid and it passes water. The automatic pair and the
      * operator's valve are separate and add (#933); the block valve isolates both. */
     var A = reliefAreas();
     var A_porv = !pz.blockOpen ? 0 :
-      (pz.porvOpen ? A.auto_m2 : (pz.porvStuck ? stuckFrac * A.auto_m2 / 2 : 0)) +
+      (pz.porvOpen ? A.auto_m2 : (pz.porvStuck ? stuckArea(A, stuckFrac) : 0)) +
       (pz.porvManual ? A.manual_m2 : 0);
     var G_relief = (A_porv > 0 || pz.safetyOpen) ? criticalFlux(relief_h, P) : 0;
     var porv_kgs = A_porv * G_relief;
@@ -1710,7 +1720,7 @@
     extraMassFn: extraMassFn,
     seatMass: seatMass,
     criticalFlux: criticalFlux,
-    reliefAreas: reliefAreas,
+    reliefAreas: reliefAreas, stuckPorvFlow: stuckPorvFlow,
     stepPressurizer: stepPressurizer, loopSprayShare: loopSprayShare, nodeH: nodeH,
     levelProgram: levelProgram,
     _satSplit: satSplit

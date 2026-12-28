@@ -91,14 +91,14 @@ When the plant is cold, the alarms for low temperature, low pressure and turbine
 
 ## 6.3 Every failure
 
-You start a failure yourself, on the **Inject Failure** tab of the side panel. Nine of them have a slider for size, and one has three settings. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
+You start a failure yourself, on the **Inject Failure** tab of the side panel. Nine of the failures have one box for the size, and one failure has three boxes. Click the number, type a new one and press **Enter**. The line under the box says which numbers it takes. For a leak or a break, the tab also shows how much would flow through it now. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
 
 A few failures wait. The menu says **Armed** until the part they affect is needed.
 
 ### 6.3.1 Continuous Rod Withdrawal
 <!-- check:failure continuous_rod_withdrawal -->
 
-**What happened.** The control rods move out by themselves at 40 steps a minute. The slider sets 8 to 72.
+**What happened.** The control rods move out by themselves at 40 steps a minute. You can enter 8 to 72.
 
 **What you see.** At full power the rods are nearly out already. Power reaches 103 % in 30 seconds, and the fully withdrawn alarm comes at 32 seconds. Temperature settles about 5 °F (2.8 °C) higher and nothing trips. From 10 % power it is worse: power passed 30 % in two minutes and kept rising to 47 %. From hot standby the reactor tripped at 6 minutes, on the source range.
 
@@ -125,25 +125,25 @@ A few failures wait. The menu says **Armed** until the part they affect is neede
 ### 6.3.3 Small-break LOCA (cold leg)
 <!-- check:failure large_loca -->
 
-**What happened.** A hole opens in the cold leg, and coolant pours into the containment. The menu starts at 40 %. The largest hole, 100 %, is 3.1 in² (20 cm²).
+**What happened.** A hole opens in the cold leg, and coolant pours into the containment. The menu offers a hole of 1.24 in² (8 cm²). The largest it takes is 3.1 in² (20 cm²).
 
-**What you see.** Pressurizer Pressure Low at 3 seconds, a trip at 12, injection at 18, and boiling at 22 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A 5 % hole does the same more slowly. The trip comes at 1 min 51 s, and the coolant does not boil: pressure settles near 1220 psi (8.41 MPa), and the pressurizer stays empty for over an hour.
+**What you see.** Pressurizer Pressure Low at 3 seconds, a trip at 12, injection at 18, and boiling at 22 seconds. The pressurizer reads 0 % in half a minute. Containment pressure rises. A hole of 0.16 in² (1 cm²) does the same more slowly. The trip comes at 1 min 51 s, and the coolant does not boil: pressure settles near 1220 psi (8.41 MPa), and the pressurizer stays empty for over an hour.
 
 **What to do.**
 
 1. Check that the reactor has tripped and that **ECCS** is running. Nothing on the board can close this hole.
 2. Do not press **ECCS STOP**. With injection stopped at 2 minutes, the core began to uncover at 15 minutes, and the coolant was still boiling after 4 hours.
-3. Leave the coolant pump running. While it runs, the core stays covered at every size on the slider. Stopped at 1 minute, it uncovered the core at 7 minutes, and with a hole above about 70 % it damaged the fuel.
+3. Leave the coolant pump running. While it runs, the core stays covered at every size the menu takes. When the pump was stopped at 1 minute, the core was uncovered at 7 minutes, and with a hole above about 2.2 in² (14 cm²) the fuel was damaged.
 4. Let the accumulators empty into the plant. They start at about 23 minutes and are empty by 30.
 
 **How you know it worked.** Subcooling returns. It passed 10 °F (5.6 °C) after an hour and a half and was 46 °F (25.6 °C) after two hours, with the fuel undamaged.
 
-The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follow, which stops the coolant pump. At that size the core stays covered either way.
+The scenario **Small-break LOCA** uses a hole of 0.62 in² (4 cm²) and the rule real crews follow, which stops the coolant pump. At that size the core stays covered either way.
 
 ### 6.3.4 Steam Generator Tube Rupture
 <!-- check:failure sgtr -->
 
-**What happened.** A tube breaks, and high-pressure coolant runs into the steam side. The menu offers 40 % of a full rupture.
+**What happened.** A tube breaks, and high-pressure coolant runs into the steam side. The menu offers a hole of 0.268 in² (1.73 cm²). One tube broken right through is 0.671 in² (4.33 cm²).
 
 **What you see.** Pressurizer Pressure Low at 12 seconds, a trip at 50 seconds, injection at 1 min 6 s. The pressurizer empties. The steam generator level rises, passes 88 % at 3 min 39 s and reaches 100 % by 10 minutes. Containment pressure does not move. That tells you the coolant went to the steam side.
 
@@ -158,7 +158,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.5 Reactor Coolant Pump Seal Leak
 <!-- check:failure rcp_seal_leak -->
 
-**What happened.** A little coolant leaks along the pump shaft into the containment. The menu offers 40 % of what charging can replace.
+**What happened.** A little coolant leaks along the pump shaft into the containment. The menu offers 11.5 gpm (2.61 m³/h) at normal pressure, less than half of what charging can replace.
 
 **What you see.** No alarm. Pressurizer level dips 3 % and returns. Charging climbs from 6 to about 18 gpm (0.36 to 1.16 kg/s) and stays there. Containment pressure reaches 1.1 psig (0.008 MPa) in 2 hours. At 100 %, the level falls 10 % below program at 3½ minutes, and letdown shuts at 25 minutes. Charging then adds more than the leak takes, and the level returns.
 
@@ -169,7 +169,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.6 PORV Stuck Open
 <!-- check:failure stuck_porv_open -->
 
-**What happened.** The relief valve on top of the pressurizer opens as it should and does not close. The failure waits until the valve opens, and a turbine trip will do that. The slider sets how far it sticks open.
+**What happened.** The relief valve on top of the pressurizer opens as it should and does not close. The failure waits until the valve opens, and a turbine trip will do that. The box sets how far it sticks open.
 
 **What you see.** Pressure keeps falling after the trip: the low alarm at 21 seconds, very low at 1 min 49 s, injection at 2 min 29 s. The temperature beside the valve climbs to 482 °F (250 °C), the top of its scale, and stays there. Then the coolant comes close to boiling. Subcooling falls to 3 °F (1.7 °C) at 10 minutes while pressurizer level **rises**, from 37 % to 60 %, and to 100 % later. The level rises because the coolant is boiling.
 
@@ -246,7 +246,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.13 Main Steam Line Break (Downstream — MSIV Isolable)
 <!-- check:failure steam_line_break -->
 
-**What happened.** A steam pipe breaks after the main steam valve (MSIV), outside the containment. The menu offers 30 %.
+**What happened.** A steam pipe breaks after the main steam valve (MSIV), outside the containment. The menu offers a hole of 20.4 in² (132 cm²).
 
 **What you see.** The rush of steam cools the reactor, and cold water adds power. High Neutron Flux at 6 seconds, a trip at 9 seconds. The coolant is at 530 °F (276.7 °C) after 30 seconds. Injection comes at 46 seconds. Containment pressure does not move.
 
@@ -257,7 +257,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 ### 6.3.14 Main Steam Line Break (Upstream of MSIV — Not Isolable)
 <!-- check:failure steam_line_break_upstream -->
 
-**What happened.** The pipe breaks before the valve, inside the containment. The menu offers 30 %.
+**What happened.** The pipe breaks before the valve, inside the containment. The menu offers a hole of 20.4 in² (132 cm²).
 
 **What you see.** The same cooling, but containment pressure rises too: its alarm comes at 5 seconds. The reactor trips and injection starts at 6.5 seconds. The main steam valve shuts at 50 seconds and changes nothing. Containment reaches about 60 psig (0.41 MPa) at 5 minutes.
 
@@ -333,7 +333,7 @@ The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follo
 
 **What to do.** Stop the leak if it can be stopped, for example with the block valve. Otherwise leave injection on. The pumps deliver more at low pressure.
 
-**How you know it worked.** With the 40 % hole, the fuel was undamaged after an hour, but the coolant was still boiling. With full injection, subcooling had already returned.
+**How you know it worked.** With the 1.24 in² (8 cm²) hole, the fuel was undamaged after an hour, but the coolant was still boiling. With full injection, subcooling had already returned.
 
 ### 6.3.21 Auxiliary Feedwater Failure
 <!-- check:failure afw_failure -->
