@@ -186,7 +186,7 @@ Stop at 1 % and change over the feedwater. Auxiliary feedwater is too small for 
 2. Press **AUTO** on the **SG FEED** card.
 3. Press **STOP** on the **AUX FEED WATER** card, then **AUTO**. The card reads **STANDBY**. The pumps are off, ready to start by themselves.
 
-If you press **AUTO** on **SG FEED** at 35 %, **AUTO** feeds cold water quickly to reach 65 %. The coolant fell 9 °F (5 °C) in a minute, and power rose with the rods still.
+If you press **AUTO** on **SG FEED** at 35 %, **AUTO** fills the steam generator by itself, slowly. At 1 % power it took 15 minutes to reach 63 %. A lot of cold water at once would cool the coolant, and power would rise with the rods still.
 
 ### 5.3.6 Onto the grid
 

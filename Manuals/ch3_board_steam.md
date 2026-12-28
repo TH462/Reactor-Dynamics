@@ -22,6 +22,8 @@ Feedwater replaces the water that boils away. The main feed pumps take it from t
 
 In **AUTO** the box shows the flow that is really reaching the steam generator. In **MAN** it shows the flow you asked for. If it turns amber, no feedwater is arriving.
 
+When you press **AUTO**, it starts with the feed flow and the level it finds. Then it moves the level to 65 % slowly: about 2 points a minute when almost no steam flows, 3 at 10 % power, about 30 at half power. Feedwater is colder than the water in the steam generator, and more of it at once would cool the reactor coolant. Below 33 % the level is too low to wait: **AUTO** feeds hard until it is back at 33 %.
+
 ### 3.1.2 What to watch
 
 | Reading | Normal at full power | What it tells you |
@@ -36,7 +38,7 @@ Compare the two flows first. If feed is less than steam, the level is going to f
 
 After a sudden load change the level can move the wrong way for a short time. A rise in steam flow lowers the pressure, more bubbles form, and the water swells. Watch the two flows and do not correct for the level.
 
-The word at the top of the card can also read **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
+The word at the top of the card can also read **TO 65 %**, **MANUAL**, **OFF**, **NO FLOW** or **ISOLATED**. **TO 65 %** means **AUTO** is still bringing the level to 65 %. **NO FLOW** means the control is asking for water and none is coming. **ISOLATED** means the plant has shut the main feed valves.
 
 ### 3.1.3 What happens at each level
 

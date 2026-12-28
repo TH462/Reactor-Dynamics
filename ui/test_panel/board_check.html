@@ -1810,7 +1810,7 @@
          ['loss of feedwater, MANUAL: the number stands', 'hot_full_power', [man80, fail('loss_of_feedwater')], 60, 'MANUAL', true, 800],
          ['full power', 'hot_full_power', [], 5, 'HOLDING', false],
          ['Hot Standby', 'hot_zero_power', [], 5, 'OFF', false],
-         ['Hot Standby, the second after AUTO is pressed', 'hot_zero_power', [{ action: 'set_feed_coupled', active: true }], 1, 'HOLDING', false],
+         ['Hot Standby, the second after AUTO is pressed', 'hot_zero_power', [{ action: 'set_feed_coupled', active: true }], 1, 'TO 65 %', false],
          ['Hot Shutdown on AFW', 'hot_shutdown', [{ action: 'set_afw', active: true }], 30, 'OFF', false],
          ['Cold Shutdown', 'cold_shutdown', [], 5, 'OFF', false],
          ['a normal trip', 'hot_full_power', [{ action: 'scram' }], 60, 'ISOLATED', false],
