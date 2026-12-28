@@ -3037,6 +3037,9 @@
      * the cooldown system's water goes round them. See pwr2_sources stepTapFlow. */
     ts.rcs_flow_dp_pct = (ts.pump_flow_pct == null) ? null
       : 100 * sys.mdot_tap / 1630 / Math.sqrt(S.densityRatio(sys));
+    /* The same flow as a MASS flow, on pump_flow_pct's scale: the truth beside the meter (strip chart, true-state panel)
+     * and the drawing of the coolant pipes on the generator side. */
+    ts.rcs_tap_flow_pct = (ts.pump_flow_pct == null) ? null : 100 * sys.mdot_tap / 1630;
 
     /* facade extras a page needs and the contract does not carry */
     ts.sim_time_s = eng.simTime;

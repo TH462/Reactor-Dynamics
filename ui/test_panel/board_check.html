@@ -1783,7 +1783,7 @@
            RD.PwrBoard.pipeFlowState('pms31qjbqhy') === 'paused', RD.PwrBoard.pipeFlowState('pms31qjbqhy'));
         // The control for the two crawl checks above: the same pipe with no measured flow is still.
         // (Mode 5 cannot serve: this plant circulates ~3.4 % there on decay heat.)
-        var dead = JSON.parse(JSON.stringify(sn)); dead.true_state.pump_flow_pct = 0;
+        var dead = JSON.parse(JSON.stringify(sn)); dead.true_state.pump_flow_pct = 0; dead.true_state.rcs_tap_flow_pct = 0;
         RD.PwrBoard.render(dead);
         ck('pipe: blackout with no measured loop flow -> primary loop PAUSED (the crawl is flow, not a floor)',
            RD.PwrBoard.pipeFlowState('pms2ktjq4ma') === 'paused', RD.PwrBoard.pipeFlowState('pms2ktjq4ma'));
@@ -2386,7 +2386,7 @@
         function tile(id) { return document.querySelector('.pwr-board-stage [data-item="' + id + '"]'); }
         function voided(s) {
           var t = s.true_state; t.primary_void_fraction = t.core_void_fraction = t.cold_leg_void_fraction = 0.95;
-          s.true_state.pump_flow_pct = 0; t.rcs_flow_normalized = 0;
+          s.true_state.pump_flow_pct = s.true_state.rcs_tap_flow_pct = 0; t.rcs_flow_normalized = 0;
         }
         function quiet(s) { var t = s.true_state; s.true_state.steam_flow_normalized = s.true_state.steam_out_total = 0; s.true_state.letdown_flow_actual = 0; s.true_state.charging_flow_actual = 0; s.instruments.feed_flow = 0; t.steam_flow_normalized = 0; }
 
@@ -2405,7 +2405,7 @@
         [true, false].forEach(function (pumps) {
           var badV = [], jump = 0, was = {}, kinds = {}, spray = 0;
           for (var pc = 0; pc <= 100; pc += 2) {
-            shot(function (s) { s.metadata.running = false; s.true_state.primary_void_fraction = pc / 100; s.true_state.cold_leg_void_fraction = pc / 100; s.control_state.spray_valve_pct = 50; s.true_state.pump_flow_pct = pumps ? 100 : 3; }, 1);
+            shot(function (s) { s.metadata.running = false; s.true_state.primary_void_fraction = pc / 100; s.true_state.cold_leg_void_fraction = pc / 100; s.control_state.spray_valve_pct = 50; s.true_state.pump_flow_pct = s.true_state.rcs_tap_flow_pct = pumps ? 100 : 3; }, 1);
             RD.PwrBoard.pipeJoints().forEach(function (j, i) {
               if (j.pipeDraws !== j.legDraws) badV.push(pc + ' % ' + j.item + '/' + j.leg + ' ' + j.pipeDraws + ' vs ' + j.legDraws);
               kinds[j.item + '/' + j.leg] = 1; if (/spray-in/.test(j.leg)) spray++;
@@ -2573,7 +2573,7 @@
         ck('outline: nothing in the walkthrough copy of the SG or the pressurizer lies outside its shell, nozzles aside', oS.n > 30 && oP.n > 10 && !oS.bad.length && !oP.bad.length, JSON.stringify([oS, oP]));
         /* the water's path keeps moving with the pumps off (it was tied to the pump's switch, so natural circulation stood still), and
          * stops only when the loop does. INJECTION: showFlow back on rcp_running -> red. */
-        function flowS(q) { shot(function (s) { s.true_state.pump_flow_pct = q; s.true_state.pump_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
+        function flowS(q) { shot(function (s) { s.true_state.pump_flow_pct = q; s.true_state.rcs_tap_flow_pct = q; s.true_state.pump_running = false; }, 2); var e = rv.querySelector('[data-role="rv-stream"]'); return e.style.animationPlayState + ' ' + (+e.getAttribute('data-dash-cyc') > 5); }
         var fNat = flowS(4), fNone = flowS(0);
         ck('vessel: the water streams creep in natural circulation and stand still with no flow', /^running true/.test(fNat) && /^paused/.test(fNone), fNat + ' / ' + fNone);
         function flowW(pos) {

@@ -4407,6 +4407,7 @@ var MUTATIONS = [
    '    if (pzr.letdown_isolated) eng.cv.letdownIsolated = true;',
    '', { grp: 'Q' }],
   ['the flow meter reads the water the cooldown system moves again', '100 * sys.mdot_tap / 1630 / Math.sqrt', '100 * sys.mdot_loop / 1630 / Math.sqrt', { grp: 'T' }],
+  ['the flow meter is stuck at 0 (natural circulation no longer reads)', '100 * sys.mdot_tap / 1630 / Math.sqrt', '0 * sys.mdot_tap / 1630 / Math.sqrt', { grp: 'T' }],
   ['the cooldown system\'s cooling is not told to the meter\'s flow', 'cooldownHeats: loopHeld && rhrR.duty_kW > 0 ? rhrR.heats : undefined });', 'cooldownHeats: undefined });', { grp: 'T' }],
   ['...or it is told while the pump makes the flow', 'cooldownHeats: loopHeld && rhrR.duty_kW > 0', 'cooldownHeats: rhrR.duty_kW > 0', { grp: 'T' }],
   ['the operator\'s re-line no longer clears the isolate (letdown can never come back)',

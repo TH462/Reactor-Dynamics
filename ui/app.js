@@ -171,6 +171,11 @@
   var CHART_SHRINK_FRAMES = 40;  // frames a trace must sit well inside its band before the axis zooms in (~4 s)
   var smoothed = {};        // id -> display-damped instrument value
 
+  // Coolant flow past the flow meter, true state. An engine or a recording without the field has the loop's one flow.
+  function tapFlowPct(t) { return t.rcs_tap_flow_pct != null ? t.rcs_tap_flow_pct : t.pump_flow_pct; }
+  // Pump off and only the cooldown system moving water: in the reactor, not past the meter.
+  function cooldownOnly(t) { return !t.pump_running && tapFlowPct(t) <= 0.5 && t.pump_flow_pct - tapFlowPct(t) > 0.5; }
+
   // ----------------------------------------------------------- unit conversion
   // ONE RCS flow scale for the whole shell: gpm = frac/s × 7,500 gal × 60 s/min (#408
   // wave 1). Same number as `GPM_RCS_PER_FRAC`/`GPM_CHARGING` in pwr_board_wiring.js —
@@ -733,7 +738,7 @@
         // RCS loop flow (#247). The PWR was the only plant with no flow trend at all —
         // RBMK has Channel Flow and BWR has Recirc Flow — which is what an unbuilt
         // instrument looks like from the UI side. dLo marks the low-flow trip setpoint.
-        { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: function (i) { return i.rcs_flow; }, tru: function (t) { return t.pump_flow_pct; }, range: [0, 120], dLo: 90, fmt: function (v) { return v.toFixed(0) + '%'; } },
+        { id: 'rcs_flow', instr: 'rcs_flow', grp: 'Primary coolant', label: 'RCS Flow', c: '#5a8a9a', get: function (i) { return i.rcs_flow; }, tru: tapFlowPct, range: [0, 120], dLo: 90, fmt: function (v) { return v.toFixed(0) + '%'; } },
         { id: 'inventory',grp: 'Primary coolant', label: 'RCS Inventory', c: '#4a9a70', tru: function (t) { return t.core_inventory_pct; }, range: [0, 150], dLo: 90, fmt: function (v) { return v.toFixed(1) + '%'; } },
         { id: 'loop_void',grp: 'Primary coolant', label: 'Loop Void', c: '#7090b8', tru: function (t) { return t.primary_void_fraction * 100; }, range: [0, 100], dHi: 1, fmt: function (v) { return v.toFixed(1) + '%'; } },
         // Leak flow traces GPM, not the fraction-per-second the engine carries. The physics
@@ -1129,12 +1134,14 @@
           // healthy natural-circulation loop, and only the mode says which.
           { k: 'RCS loop flow', ser: 'rcs_flow',
             hint: 'coolant flow through the loop as a percentage of rated, and whether it is pumped or buoyancy-driven.',
-            detail: '100 % with the Reactor Coolant Pumps (RCPs) running. Stop them and it does not fall to zero: buoyancy between the hot and cold legs keeps a few per cent circulating — natural circulation — which is enough to carry decay heat to the steam generator but nothing like enough for power operation. It only works while the loop is full of liquid, so it is the first thing voiding takes away, and the mode word here is the difference between a loop that is coasting down and one that has established a standing circuit.',
+            detail: '100 % with the Reactor Coolant Pumps (RCPs) running. Stop them and it does not fall to zero: buoyancy between the hot and cold legs keeps a few per cent circulating — natural circulation — which is enough to carry decay heat to the steam generator but nothing like enough for power operation. It only works while the loop is full of liquid, so it is the first thing voiding takes away, and the mode word here is the difference between a loop that is coasting down and one that has established a standing circuit. The number is the flow past the flow meter, between steam generator and pump: the cooldown system takes water from the hot leg and returns it to the cold leg, so its flow is not counted.',
             v: function (t) {
-              var mode = t.pump_running ? 'FORCED' : t.natural_circulation && t.pump_flow_pct > 0.5 ? 'NATURAL CIRC' : t.pump_flow_pct > 0.5 ? 'COASTING DOWN' : 'STAGNANT';
-              return t.pump_flow_pct.toFixed(0) + ' % · ' + mode;
+              var f = tapFlowPct(t);
+              var mode = t.pump_running ? 'FORCED' : f > 0.5 ? (t.natural_circulation ? 'NATURAL CIRC' : 'COASTING DOWN')
+                : cooldownOnly(t) ? 'PUMP OFF · cooldown system: reactor only' : 'STAGNANT';
+              return f.toFixed(0) + ' % · ' + mode;
             },
-            cls: function (t) { return t.pump_running ? 'q-ok' : (t.pump_flow_pct > 0.5 ? 'q-caution' : 'q-alarm'); } },
+            cls: function (t) { return t.pump_running ? 'q-ok' : (tapFlowPct(t) > 0.5 ? 'q-caution' : cooldownOnly(t) ? '' : 'q-alarm'); } },
           // The pressurizer's OWN water mass (#385). Level is what the board shows and it is
           // a geometry function of three separate terms (mass, void credit, Tavg); this is
           // the mass term alone, which is the one an inventory loss actually moves.
