@@ -80,16 +80,22 @@
     if (/ted2hiw/.test(cfg.ports[0].id)) { var q = IN; IN = OUT; OUT = q; }
     var pin = '~ptmrqteexd9e', pout = '~ptmrqted2hiw';
     // the header in along the top, the header out along the bottom and up to the feed pump
+    if (cfg.through) {   // in level on the right, over both beds and down through them, out level on the left: one way, no pipe back over it
+      var y0 = IN, y1 = OUT; IN = T.W; top = y0 + 6; bot = y1 - 4.5;
+      kids.push(T.run(pin, [[IN, y0], [xs[0], y0], [xs[0], top + 3]], 8), T.run(pin, [[xs[1], y0 + 2.4], [xs[1], top + 3]], 5, IN - xs[1]));
+      kids.push(T.run(pout, [[0, y1], [xs[1], y1], [xs[1], bot - 3]], 8), T.run(pout, [[xs[0], y1 - 2.4], [xs[0], bot - 3]], 5, xs[0]));
+    } else {
     if (Math.abs(xs[1] - IN) > 1) {   // a header over both beds, the pipe joined to it from above, bore to bore
       var riser = T.run(pin, [[IN, 0], [IN, 5]], 8); xs.forEach(function (x) { kids.push(T.run(pin, [[IN, 6], [x, 6], [x, top + 3]], 5, 6)); }); kids.push(riser);
     } else kids.push(T.run(pin, [[IN, 0], [IN, top + 3]], 8), T.run(pin, [[IN - 2.4, 6], [xs[0], 6], [xs[0], top + 3]], 5, 8.4));
     kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 8), T.run(pout, [[xs[0], 49.1], [xs[0], bot - 3]], 5, 51.5 + Math.abs(xs[0] - OUT)));
+    }
     xs.forEach(function (x) {
       var o = T.vessel(x - w / 2, top, w, bot - top, 8), inner = T.vessel(x - w / 2 + 3, top + 3, w - 6, bot - top - 6, 6), beads = [], i;
       // one stroke of round dots a colour, not 26 circles: the lines beside them move, so the bed is drawn again in every paint
-      ['#c39a56', '#8c6a36'].forEach(function (c, k) { var p = ''; for (i = 0; i < 26; i++) if (!(i % 3) === !!k) p += 'M' + (x - 10 + (i * 7 % 21)) + ',' + (28 + (i * 5 % 15)) + ' h0.01 '; beads.push(h('path', { d: p, fill: 'none', stroke: c, strokeWidth: 2.6, strokeLinecap: 'round' })); });
+      ['#c39a56', '#8c6a36'].forEach(function (c, k) { var p = ''; for (i = 0; i < 26; i++) if (!(i % 3) === !!k) p += 'M' + (x - 10 + (i * 7 % 21)) + ',' + (top + 16 + (i * 5 % 15)) + ' h0.01 '; beads.push(h('path', { d: p, fill: 'none', stroke: c, strokeWidth: 2.6, strokeLinecap: 'round' })); });
       kids.push(T.path(o, T.round(x - w / 2, x + w / 2), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
-        h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 15, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: 27, width: w, height: 20, fill: '#a57f43' }), beads),
+        h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 15, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: top + 15, width: w, height: 20, fill: '#a57f43' }), beads),
         T.box(x - w / 2 - 1.5, top + 9, w + 3, 3, PLATE, 0.5));
     });
     var W8 = null, water = [];

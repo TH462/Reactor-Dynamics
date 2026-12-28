@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — shorter pipes on the new board (2026-12-28)
+
+- **The feedwater goes one short way from right to left.** The condensate pump stands under the condenser and sends its water left, over the two polishers and down through them, straight into the feed pump and up the riser to the steam generator. Three bends where there were seven, and half the pipe (304 units of the drawing, 610 before). The phone's new board has the same.
+
 ### For 1.13, not 1.12 — the plant (2026-12-27)
 
 - **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.
