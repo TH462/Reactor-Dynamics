@@ -28,7 +28,7 @@
     var b = mk('button', 'btn cp-key'); b.type = 'button'; b.id = 'cpKey-' + k; b.appendChild(mk('b', '', words)); b.setAttribute('data-scanner-hint', hint); return b;
   }
   function closer(k, host) {
-    var b = mk('button', 'btn ghost cp-close', 'Close \u2715'), n = k === 'side' ? 'the side panel' : k === 'chart' ? 'the chart' : 'the alarm list'; b.type = 'button'; b.id = 'cpClose-' + k; b.setAttribute('aria-label', 'Close ' + n); b.title = 'Close ' + n;
+    var b = mk('button', 'btn ghost cp-close', k === 'chart' ? 'Close the chart \u2715' : 'Close \u2715'), n = k === 'side' ? 'the side panel' : k === 'chart' ? 'the chart' : 'the alarm list'; b.type = 'button'; b.id = 'cpClose-' + k; b.setAttribute('aria-label', 'Close ' + n); b.title = 'Close ' + n;
     b.setAttribute('data-scanner-hint', 'Close ' + n + '. A button under the diagram brings it back. With the side panel, the chart and the alarms closed the diagram is at its largest.');
     b.addEventListener('click', function (e) { e.stopPropagation(); set(k, true, true); }); host.appendChild(b); return b;
   }
@@ -39,7 +39,7 @@
     el.keys.chart = key('chart', 'Chart', 'Chart. Opens the strip chart.'); el.keys.side = key('side', 'Instructor', '');
     el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button bears the first tab's name: that tab, whichever was open last
     keys.appendChild(el.menu); el.menu.addEventListener('click', function () { $('mainMenuBtn').click(); });
-    el.close.side = closer('side', $('tabbar')); el.close.chart = closer('chart', document.querySelector('.chart-ctl')); el.close.alarms = closer('alarms', document.querySelector('.alarm-head'));
+    el.close.side = closer('side', $('tabbar')); el.close.chart = closer('chart', $('coShut')); el.close.alarms = closer('alarms', document.querySelector('.alarm-head'));
     var l = el.step = mk('div', 'cp-step'); l.hidden = true; l.setAttribute('role', 'region'); l.setAttribute('aria-label', 'Walkthrough step'); el.no = l.appendChild(mk('b', 'cp-no')); el.act = l.appendChild(mk('span', 'cp-act')); el.act.setAttribute('role', 'status'); el.need = l.appendChild(mk('span', 'cp-need'));
     el.back = l.appendChild(mk('button', 'btn cp-back', 'Rewind step')); el.go = l.appendChild(mk('button', 'btn cp-go', 'Continue \u25b6')); el.back.type = el.go.type = 'button';
     el.back.addEventListener('click', function () { press('[data-wt-rewind]'); }); el.go.addEventListener('click', function () { press('[data-ckl-check]'); }); plant.insertBefore(l, plant.firstChild);
@@ -59,7 +59,7 @@
   }
   function set(k, shut, focus) {
     if (!el || !!closed[k] === !!shut) return; if (shut && live() && !closed.side && !closed.chart && !closed.alarms) { closed.w = Math.round(el.right.getBoundingClientRect().width); closed.at = innerWidth + 'x' + innerHeight; } closed[k] = !!shut; save(); if (last) step(last); apply(); if (last) alarms(last);
-    if (focus && live()) (shut ? el.keys[k] : el.close[k]).focus({ preventScroll: true });
+    if (focus && live()) (shut ? el.keys[k] : k === 'chart' ? $('chartOptsBtn') : el.close[k]).focus({ preventScroll: true });
   }
 
   /* ---- the Alarms button: how many, how bad, and the newest by name ---- */

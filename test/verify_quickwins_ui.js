@@ -285,7 +285,7 @@ function ck(name, ok, detail) {
         var r = el.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return t && (t === el || el.contains(t)) ? null : sel + ': covered by ' + (t ? (t.id || t.className || t.tagName) : 'nothing');
       }
-      return ['#chartRewindBtn', '#chartOptsBtn', '[data-act=ack-all]', '#alarmStack .alarm-tile'].map(hit).filter(Boolean);
+      return [document.getElementById('simRewindBtn').offsetWidth ? '#simRewindBtn' : '#chartRewindBtn', '#chartOptsBtn', '[data-act=ack-all]', '#alarmStack .alarm-tile'].map(hit).filter(Boolean);
     });
     ck('QW1b ' + stag + ' the Scanner sits between the diagram and the bottom row (top >= board bottom, bottom <= row top)',
        s0.scTop >= s0.boardBottom - 0.5 && s0.scBottom <= s0.rowTop + 0.5 && s1.scTop >= s1.boardBottom - 0.5 && s1.scBottom <= s1.rowTop + 0.5,
