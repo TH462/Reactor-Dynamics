@@ -1411,7 +1411,7 @@
                     * and `pzr_pressure_low` raise in this step at 1726 psia as the plant enters Mode 3
                     * with the pressure setpoint at its 1700 psi floor; the step ends at 1715 psia.
                     * STALE SINCE #952, RE-MEASURED 2026-12-17 (every pwr_heatup route): Mode 3 now comes in step 8 at
-                    * 582 psia, so all three are lit for the whole of this step (Very Low clears at 1803 psia in step 13,
+                    * 582 psia, so all three are lit for the whole of this step (Very Low clears at about 1811 psi in step 13,
                     * Low at about 2160 psi). "near the end" became "since step 8"; `named_alarms` grades the names. */
                    // layman chain pass 2 S-8 (2026-10-15): read critical at 1711 psi rising; pzr_pressure_lolo setpoint 1800 psi (layers/control/pwr_control.js)
                    label: 'Coolant temp 542 °F or higher' }],

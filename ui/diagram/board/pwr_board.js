@@ -670,9 +670,9 @@
      * A comma between thousands is taken where the box shows no decimals (in MPa 15,410 may mean 15.41), and the box's own unit behind the number; anything else is refused, the old
      * number comes back and the box flashes */
     function typed(t) {
-      var d = driver(), own = String((d && d.numberUnit && d.numberUnit(it)) || it.unit || '').toLowerCase().replace('\u00b3', '3'); t = String(t == null ? '' : t).trim().replace(/\u2212/g, '-');
+      var d = driver(), own = String((d && d.numberUnit && d.numberUnit(it)) || it.unit || '%').toLowerCase().replace('\u00b3', '3'); t = String(t == null ? '' : t).trim().replace(/\u2212/g, '-');
       var m = /^(.*?\d[.,]?)\s*([^\d\s.,+-].*)$/.exec(t), u = m && m[2].toLowerCase().replace('\u00b3', '3');
-      if (m) { if (!own || (u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) return NaN; t = m[1]; }
+      if (m) { if ((u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) return NaN; t = m[1]; }
       if (!rec.digits && /^[-+]?\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
       return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
     }
@@ -783,7 +783,7 @@
          * ▲/▼ while editing steps from the pre-edit value, so "92" then ▲ never doses 93. */
         var dN = driver(), base = input.value;
         if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
-        var n = typed(base); if (isNaN(n)) n = typed(rec.preEdit); if (isNaN(n)) n = parseFloat(base) || 0;   // the arrow steps from the old number where what stands in the box is none
+        var n = typed(base); if (isNaN(n) && String(base).trim() && dN && dN.cueNumberRefusal) dN.cueNumberRefusal(it, rec.frameEl || input, dN.boundsFor && dN.boundsFor(it)); if (isNaN(n)) n = typed(rec.preEdit); if (isNaN(n)) n = parseFloat(base) || 0;   // the arrow steps from the old number where what stands in the box is none
         commit(n + dir * stepSize() * (mult || 1));
         /* the box is still being typed in: the stepped number is the old one now, whole and selected. Before, the next tap put the cursor before it (22002236), and a redraw wiped what was typed */
         if (document.activeElement === input) { rec.editing = true; rec.preEdit = input.nbOld = input.value; input.select(); }
