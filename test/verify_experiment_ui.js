@@ -76,7 +76,6 @@ const RED = {
     p = await open('&board=old'); ck('the classic board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
     p = await open('', 0, 0, PUB); ck('public, card board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
     p = await open('&board=old&mmode=lessons'); ck('a link to Lessons opens the list where there are none', !/lesson/i.test(await p.textContent('#mpContent'))); await p.context().close();
-    p = await open('&board=old&lesson1=1'); await p.click('[data-mmode="lessons"]'); ck('the old lesson opens by its own door alone', !!await p.$('[data-mlesson="lesson_shut_down"]') && !await p.$('[data-mlesson="experiment_load"]')); await p.context().close();
   }
   if (!ONLY || ONLY === 'play') for (const [w, h] of [[1600, 1000], [1366, 768]].filter(q => !process.argv.includes("--small") || q[0] === 1366)) {
     const z = w + 'x' + h + ': '; p = await open('', w, h); await start(p); const l0 = await lay(p);

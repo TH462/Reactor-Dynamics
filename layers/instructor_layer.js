@@ -5032,8 +5032,7 @@
     if (!state.mode) return;
 
     if (state.mode === 'scenario') {
-      var sc = (RD.SCENARIOS && RD.SCENARIOS[state.scenario_id]) ||
-               (RD.OPENERS && RD.OPENERS[state.scenario_id]) || null;   // openers load as scenarios (#811)
+      var sc = (RD.SCENARIOS && RD.SCENARIOS[state.scenario_id]) || null;
       if (!sc) {
         if (typeof console !== 'undefined') console.warn('InstructorLayer.loadState: scenario "' + state.scenario_id + '" not in RD.SCENARIOS — degrading to free-play.');
         return;

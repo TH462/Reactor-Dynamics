@@ -402,9 +402,9 @@
     var ctorOpts = { initial_state: initialState, design_version: designVersion || null, seed: this.seed };
     // The Simplified PWR profile (#950): an engine create option, passed through only when true,
     // so every other plant's constructor sees exactly the options it always did. THE PROFILE IS
-    // THE SERVICE'S, NOT THE CALL'S: every rebuild (reset, start_scenario, start_opener,
+    // THE SERVICE'S, NOT THE CALL'S: every rebuild (reset, start_scenario,
     // start_follow) keeps the current profile unless the caller sets `simplified` explicitly
-    // (coordinator decision, 2026-12-16: scenarios, openers and follows keep it).
+    // (coordinator decision, 2026-12-16: scenarios and follows keep it).
     // ...but only for the SAME plant: a switch to another plant_id never carries the profile over
     // (critic L5, #950 Phase 1b) — the profile is a PWR2 option and means nothing to another engine.
     var simp = (opts && typeof opts.simplified === 'boolean') ? opts.simplified
@@ -459,10 +459,8 @@
       var lineup = this.engine.getStartupLineup() || [];
       for (var li = 0; li < lineup.length; li++) this.handleCommand(lineup[li]);
     }
-    /* A FRESH PLANT (#811 follow-up): a free-play load nobody has touched yet. The opener offer
-     * resets the plant in one click, so it is only offered while that costs the player nothing —
-     * cleared by the first plant command (the default branch of handleCommand), by starting an
-     * opener, and by a restore or rewind; set only here, AFTER the lineup above, whose own
+    /* A FRESH PLANT (#811 follow-up): a free-play load nobody has touched yet (the quick tour asks). Cleared by the first plant
+     * command (the default branch of handleCommand) and by a restore or rewind; set only here, AFTER the lineup above, whose own
      * commands would otherwise clear it. Instructed content (noDefaults) is never fresh. */
     this.plantFresh = !(opts && opts.noDefaults);
     if (!(opts && opts.noDefaults)) this._beginStartScript();
@@ -1816,20 +1814,6 @@
         var snap = this._assembleWithInstructor();
         this._broadcast(snap);
         return snap;
-      }
-      /* ---- OPENERS (#811): a short instructor chat offered on the idle Instructor tab. Runs on
-       * the Instructor's scenario machinery, but resets to the opener's IC WITH the free-play
-       * lineup (no `noDefaults`) — it teaches the plant the player gets, not a clean board. */
-      case 'start_opener': {
-        var op = RD.OPENERS ? RD.OPENERS[command.opener_id] : null;
-        if (!op) return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown opener_id', received: command };
-        var reset3 = this.selectPlant(op.plant_id, op.initial_state, op.design_version || null);
-        if (reset3 && reset3.type === 'error') return reset3;
-        if (this.instructor.load) this.instructor.load(op);
-        this.plantFresh = false;          // an opener ran on this load: never offer it again here
-        var osnap = this._assembleWithInstructor();
-        this._broadcast(osnap);
-        return osnap;
       }
       // ---- Path 2 walkthroughs: the Instructor runs a manual procedure from
       // RD.MANUAL_PROCEDURES (the single validated artifact — CONTEXT §12).

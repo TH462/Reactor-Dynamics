@@ -24,7 +24,7 @@
 var path = require('path');
 var fs = require('fs');
 var ROOT = path.join(__dirname, '..');
-var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers';   // flags: the area is off in every build (2026-12-25). opener=1: QW7 needs the old lesson, which is offered nowhere else
+var BASE = 'file:///' + path.join(ROOT, 'ui', 'shell.html').split('\\').join('/') + '?engine=pwr2&init=hot_full_power&dev=1';
 var SHOTDIR = process.env.SHOTDIR || null;
 
 var pass = 0, fail = 0;
@@ -479,30 +479,21 @@ function ck(name, ok, detail) {
   ck('QW6 no other board button lost its centre to a zone' + nw6, zr.stolen === 0, JSON.stringify(zr));
   await z.ctx.close(); }
 
-  // ---- QW7 ---------------------------------------------------------------------------------
-  var o = await session({ width: 1366, height: 768 });
-  await o.page.click('#tabbar [data-tab="instructor"]').catch(function () {});
-  await o.page.waitForSelector('#instrCurrent [data-opener-start]', { timeout: 10000 });
-  await o.page.click('#instrCurrent [data-opener-start]');
-  var gotShowMe = false;
-  for (var k = 0; k < 120 && !gotShowMe; k++) {
-    gotShowMe = await o.page.evaluate(function () {
-      if (document.querySelector('#chatBtns [data-chatbtn="show_me"]')) return true;
-      var ack = document.querySelector('#chatBtns [data-chatbtn="ack"]'); if (ack) ack.click();
-      return false;
-    });
-    if (!gotShowMe) await o.page.waitForTimeout(500);
+  // ---- QW7: A GAME SAVED INSIDE ONE OF THE OLD LESSONS (gone in 1.12.1) opens as Free Play on its own plant, at 1x, without an error, and says so in one line
+  async function oldLesson(cut) {
+    var o = await session({ width: 1366, height: 768 }, cut ? '&cut=1' : ''), er = []; o.page.on('pageerror', function (e) { er.push(e.message); });
+    if (cut) { await o.page.route('**/ui/app.js*', async function (r) { var t = fs.readFileSync(path.join(ROOT, 'ui', 'app.js'), 'utf8'); if (t.split(cut[0]).length !== 2) throw new Error('QW7: not once: ' + cut[0]); await r.fulfill({ contentType: 'text/javascript', body: t.replace(cut[0], cut[1]) }); });
+      await o.page.reload(); await o.page.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await o.page.isVisible('#missionOverlay')) await o.page.click('#missionClose'); }
+    var sv = JSON.parse(fs.readFileSync(path.join(__dirname, 'fixtures', 'save_in_old_lesson_1_12_0.json'), 'utf8')); sv.metadata.time_acceleration = 5;
+    await o.page.evaluate(function () { window.__said = []; new MutationObserver(function (m) { m.forEach(function (x) { x.addedNodes.forEach(function (n) { if (n.textContent) __said.push(n.textContent.trim()); }); }); }).observe(document.body, { childList: true, subtree: true }); RD.__dev.service().stop(); });
+    await o.page.setInputFiles('#loadFile', { name: 's.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(sv)) }); await o.page.waitForTimeout(1500);
+    var r = await o.page.evaluate(function () { var v = RD.__dev.service(), s = v.assembleSnapshot(), t0 = v.simTime, i = s.instructor || {}; v.running = true; v.tick(); var a = v.simTime; v.running = false;
+      return { free: i.free_play !== false && !i.scenario_id && !i.chat, t: Math.round(t0), runs: a > t0, x: v.timeAcceleration, mw: Math.round(s.instruments.mwe_output), said: __said.filter(function (x) { return /lesson in this saved game/.test(x); }), bad: document.querySelectorAll('#appToast.error, .app-toast.error').length }; });
+    r.er = er; await o.ctx.close(); return r;
   }
-  ck('QW7 the opener reaches a Show me ask', gotShowMe);
-  var sm = await o.page.evaluate(function () {
-    var b = document.querySelector('#chatBtns [data-chatbtn="show_me"]'); if (!b) return null;
-    var before = b.textContent; b.click();
-    return { before: before, now: b.textContent, disabled: b.disabled };   // read in the SAME task as the press
-  });
-  ck('QW7 pressing Show me answers in the same instant ("Doing it...", inert)', !!sm && /Doing it/.test(sm.now) && sm.disabled === true, JSON.stringify(sm));
-  var fired1 = await o.page.waitForFunction(function () { return RD.__dev.service().instructor.firedBeats.has('o1_help'); }, null, { timeout: 20000 }).then(function () { return true; }).catch(function () { return false; });
-  ck('QW7 ...and the step still runs (o1_help fires)', fired1);
-  await o.ctx.close();
+  var olOk = function (r) { return r.free && r.t >= 60 && r.runs && r.x === 1 && r.mw > 90 && r.said.length > 0 && /The lesson in this saved game is no longer in the simulator\. Its plant is open in Free Play\./.test(r.said[0]) && !r.bad && !r.er.length; };
+  var ol = await oldLesson(); ck('QW7 a game saved inside an old lesson opens in Free Play with its plant, at 1x, and says so', olOk(ol), JSON.stringify(ol));
+  ol = await oldLesson(["    if (gone) { cmd(", "    if (0) { cmd("]); ck('QW7 INJECTED it says nothing -> red', !olOk(ol) && ol.free && ol.said.length === 0, JSON.stringify(ol));
 
   // ---- QW8 (#825 rc9 playtest): PORV colour, RCP coast, finished walkthrough ------------------
   var q = await session({ width: 1600, height: 1000 });

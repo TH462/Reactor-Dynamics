@@ -37,7 +37,6 @@ var PATCH = {
   no_speed_drop:       [S, "    if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';", "    if (false) return 'trip_limit';"],
   drop_after_trip:     [S, "if (wtRose && this._simplified === true && !this._snapScrammed(snap))", "if (wtRose && this._simplified === true)"],
   load_full_board:     [A, ": (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;", ": pid;"],
-  opener_offered:      [A, "if (!openerDoor() || !flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
   walkthroughs_bar:    [A, "if (!flagOn('checklists') || engSimp()) return '';", "if (!flagOn('checklists')) return '';"],
   idle_full_text:      [A, "(engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML)", "IDLE_INSTR_HTML"],
   no_shed_word:        [B, "warn: function (s) { return CS(s).heaters_shed === true ? 'SHED' : null; },", ""],
@@ -52,7 +51,7 @@ var PATCH = {
   feed_auto_wrong:     [B, "ba.addEventListener('click', function () { cmd({ action: 'set_feed_coupled', active: true }); });", "ba.addEventListener('click', function () { cmd({ action: 'set_feedwater_flow', pct: 50 }); });"],
   held_key_repeats:    [B, "t.addEventListener('keydown', function (e) { if (e.repeat", "t.addEventListener('keydown', function (e) { if (0"],
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
-  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario || lessonOn() ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario || lessonOn();"],
+  failures_tab_shown:  [A, "!!ui.scenario || xpOn() ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.scenario || xpOn();"],
   tools_tab_kept:      [A, "    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';\n", ''],
   /* #950 arcade, Try again (coordinator proposal 2026-12-16) */
   retry_ignored:       [B, "mark = null; cmd({ action: 'try_again' });", "mark = null;"],
@@ -115,7 +114,7 @@ function shadowRoot() {
   p.on('pageerror', function (e) { errs.push(e.message); });
   await p.goto('file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple');
   await p.waitForSelector('#mainMenuBtn');
-  await p.goto(p.url() + '&dev=1&opener=1&flags=+openers'); await p.waitForSelector('#mainMenuBtn');   // neither is on the card's link: the test hook, and the old lesson's door (6a2)
+  await p.goto(p.url() + '&dev=1'); await p.waitForSelector('#mainMenuBtn');   // not on the card's link: the test hook
   await p.waitForTimeout(800);
   if (await p.isVisible('#missionOverlay')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
   await p.evaluate(function () {
@@ -129,9 +128,8 @@ function shadowRoot() {
   ck('1c. the card boots a SIMPLIFIED plant (eng.simplified) on the simplified board, the full board unmounted', st.simp === true && st.sb && !st.fb, JSON.stringify(st));
   ck('1d. ...with feedwater and the pressurizer in MANUAL at the start', st.fc === false && st.ha === false && st.sa === false, JSON.stringify(st));
   var ins = await p.evaluate(function () { var t = (document.getElementById('instrCurrent') || document.body).innerText;
-    return { opener: !!document.querySelector('[data-opener-start]'), bar: !!document.querySelector('[data-open-ckl]'), walk: /Walkthroughs/.test(t), simpleText: /Simplified PWR/.test(t) }; });
-  ck('1e. no full-PWR opener is offered on this plant (critic H2)', ins.opener === false, JSON.stringify(ins));
-  ck('1f. ...nor the walkthroughs bar, and the idle help is the Simplified PWR\'s own', ins.bar === false && ins.walk === false && ins.simpleText === true, JSON.stringify(ins));
+    return { bar: !!document.querySelector('[data-open-ckl]'), walk: /Walkthroughs/.test(t), simpleText: /Simplified PWR/.test(t) }; });
+  ck('1f. no walkthroughs bar, and the idle help is the Simplified PWR\'s own', ins.bar === false && ins.walk === false && ins.simpleText === true, JSON.stringify(ins));
   /* #950 (owner 2026-12-16, "we won't have any failures"): no Inject Failure tab on this plant */
   var ft = await p.evaluate(function () { var b = document.querySelector('#tabbar [data-tab="failures"]'); return b ? (b.hidden || b.offsetParent === null) : null; });
   ck('1g. ...and no Inject Failure tab (the failure catalog is hidden on the simplified plant)', ft === true, String(ft));
@@ -388,8 +386,8 @@ function shadowRoot() {
   await p.waitForTimeout(250);
   var fu = await p.evaluate(function () { var svc = RD.__dev.service(); return { simp: !!(svc.engine.eng && svc.engine.eng.simplified), sb: RD.PwrSimpleBoard.isMounted(), fb: RD.PwrBoard.isMounted(), dom: !!document.getElementById('simpleBoard') }; });
   ck('6a. switching to the full PWR gives a non-simplified plant on the full board', fu.simp === false && !fu.sb && fu.fb && !fu.dom, JSON.stringify(fu));
-  var fo = await p.evaluate(function () { return !!document.querySelector('[data-opener-start]') && !!document.querySelector('[data-open-ckl]'); });
-  ck('6a2. ...where the opener and the walkthroughs bar are offered again', fo === true, String(fo));
+  var fo = await p.evaluate(function () { return !!document.querySelector('[data-open-ckl]'); });
+  ck('6a2. ...where the walkthroughs bar is offered again', fo === true, String(fo));
   var ft6 = await p.evaluate(function () { var b = document.querySelector('#tabbar [data-tab="failures"]'); return b ? (!b.hidden && b.offsetParent !== null) : null; });
   ck('6a3. ...and the Inject Failure tab is back', ft6 === true, String(ft6));
   /* 6a4 (critic round 2 LOW A): Inject Failure open on the full PWR, switch to the simplified plant, then
