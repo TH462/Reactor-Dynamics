@@ -667,9 +667,13 @@
     }
 
     /* WHAT WAS TYPED, as a number or not at all (gauntlet, 1.12.0-rc6): parseFloat read "2,200" as 2 and "22 35" as 22, and the clamp below sent the box's lowest setting, 1700 psi.
-     * A comma between thousands and a unit behind the number are taken; anything else is refused, the old number comes back and the box flashes */
+     * A comma between thousands is taken where the box shows no decimals (in MPa 15,410 may mean 15.41), and the box's own unit behind the number; anything else is refused, the old
+     * number comes back and the box flashes */
     function typed(t) {
-      t = t.trim().replace(/\u2212/g, '-').replace(/\s*[a-z%\u00b0][a-z%\u00b0\/]*$/i, ''); if (/^[-+]?\d{1,3}(,\d{3})+(\.\d*)?$/.test(t)) t = t.replace(/,/g, '');
+      var d = driver(), own = String((d && d.numberUnit && d.numberUnit(it)) || it.unit || '').toLowerCase().replace('\u00b3', '3'); t = String(t == null ? '' : t).trim().replace(/\u2212/g, '-');
+      var m = /^(.*?\d[.,]?)\s*([^\d\s.,+-].*)$/.exec(t), u = m && m[2].toLowerCase().replace('\u00b3', '3');
+      if (m) { if (!own || (u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) return NaN; t = m[1]; }
+      if (!rec.digits && /^[-+]?\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
       return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
     }
     function commit(v) {
@@ -779,7 +783,10 @@
          * ▲/▼ while editing steps from the pre-edit value, so "92" then ▲ never doses 93. */
         var dN = driver(), base = input.value;
         if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
-        commit((parseFloat(base) || 0) + dir * stepSize() * (mult || 1));
+        var n = typed(base); if (isNaN(n)) n = typed(rec.preEdit); if (isNaN(n)) n = parseFloat(base) || 0;   // the arrow steps from the old number where what stands in the box is none
+        commit(n + dir * stepSize() * (mult || 1));
+        /* the box is still being typed in: the stepped number is the old one now, whole and selected. Before, the next tap put the cursor before it (22002236), and a redraw wiped what was typed */
+        if (document.activeElement === input) { rec.editing = true; rec.preEdit = input.nbOld = input.value; input.select(); }
       }
       function down(e) {
         if (input.disabled || !editable) return;
@@ -2463,9 +2470,9 @@
   function box(t) { return t && t.tagName === 'INPUT' && !t.readOnly && !t.disabled && t.closest && (t.closest('.bd-num-frame') || (t.type === 'number' && t.classList.contains('num-input'))) ? t : null; }
   document.addEventListener('pointerdown', function (e) { at = { x: e.clientX, y: e.clientY }; down = true; touch = e.pointerType === 'touch'; if (document.activeElement === e.target) fresh = null; }, true);
   ['pointerup', 'pointercancel', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { down = false; }, true); });
-  document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (!i) return; old = i.value; if (!down) i.select(); else if (i.type !== 'number') i.setSelectionRange(0, 0); });   // the selection it had when it was left is no place to press on either
+  document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (!i) return; old = i.nbOld = i.value; if (!down) i.select(); else if (i.type !== 'number') i.setSelectionRange(0, 0); });   // the selection it had when it was left is no place to press on either
   document.addEventListener('click', function (e) {
-    var i = box(e.target), first = i && (i === fresh || (touch && i.value === old)); fresh = null;
+    var i = box(e.target), first = i && (i === fresh || (touch && i.value === i.nbOld)); fresh = null;
     if (!first || (at && Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 4)) return;
     i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);
   });

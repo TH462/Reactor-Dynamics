@@ -1171,7 +1171,7 @@
                * 598 psia, so Shutdown Cooling Not In Service (gated to Modes 4/5) never lights on the player's
                * route; the four Mode 3 alarms below come in together at 582 psia / 350.4 °F instead, and
                * Pressurizer Level Above Program arrives in step 10 (833 psia), not here. They stay lit into
-               * steps 10-13 (Low Coolant Temperature clears at 533 °F, Very Low at 1803 psia, Low at 2175).
+               * steps 10-13 (Low Coolant Temperature clears at 533 °F, Very Low at about 1811 psi, Low at about 2160).
                * Gated: `named_alarms` in run_walkthrough_routes (injection heatup_8e_stale_alarms). */
               /* LAYMAN 2026-12-21 S-3: "Expected alarms when ... passes 350 °F" read as four new faults; they are the cold-plant
                * status lines (COLD_MODES reclassify, pwr_control.js) changing name and priority at Mode 3. The cold names quoted are the
@@ -1412,7 +1412,7 @@
                     * with the pressure setpoint at its 1700 psi floor; the step ends at 1715 psia.
                     * STALE SINCE #952, RE-MEASURED 2026-12-17 (every pwr_heatup route): Mode 3 now comes in step 8 at
                     * 582 psia, so all three are lit for the whole of this step (Very Low clears at 1803 psia in step 13,
-                    * Low at 2175). "near the end" became "since step 8"; `named_alarms` grades the names. */
+                    * Low at about 2160 psi). "near the end" became "since step 8"; `named_alarms` grades the names. */
                    // layman chain pass 2 S-8 (2026-10-15): read critical at 1711 psi rising; pzr_pressure_lolo setpoint 1800 psi (layers/control/pwr_control.js)
                    label: 'Coolant temp 542 °F or higher' }],
           /* ⚠ AND THE LONG RIDE DECLARES THE ONE THE RIDE ITSELF CAUSES (same 2026-09-14 ruling).
