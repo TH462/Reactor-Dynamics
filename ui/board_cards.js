@@ -243,9 +243,13 @@
   function drv() { return RD.PwrBoardDriver; }
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function sv(t, a, host) { var e = document.createElementNS(NS, t); Object.keys(a).forEach(function (k) { e.setAttribute(k, a[k]); }); if (host) host.appendChild(e); return e; }
-  function tile(id) { return document.querySelector('.pwr-board-stage [data-item="' + id + '"]'); }
+  function tile(id) {   /* asked for every copy at every paint: kept while it stands on the stage. '=..' is a word of this file, never a tile */
+    if (id.charAt(0) === '=') return null;
+    var m = el && (el.tileOf || (el.tileOf = {})), t = m && m[id]; if (t && t.closest('.pwr-board-stage') && t.isConnected) return t;
+    t = document.querySelector('.pwr-board-stage [data-item="' + id + '"]'); if (m) m[id] = t; return t;
+  }
   function at(e, x, y, w, h) { e.style.left = x + 'px'; e.style.top = y + 'px'; if (w) e.style.width = w + 'px'; if (h) e.style.height = h + 'px'; return e; }
-  function put(e, t) { if (e.textContent !== t) e.textContent = t; }
+  function put(e, t) { var n = e.firstChild; if (n && n === e.lastChild && n.nodeType === 3) { if (n.nodeValue !== t) n.nodeValue = t; } else if (e.textContent !== t) e.textContent = t; }   // the text of the node, not a new node
   /* on the board: in the diagram and, on the desktop, in the control panel beside it */
   function all(q) { var a = [].slice.call(el.stage.querySelectorAll(q)); return el.col ? a.concat([].slice.call(el.col.querySelectorAll(q))) : a; }
 

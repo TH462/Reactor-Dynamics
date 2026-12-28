@@ -2365,7 +2365,7 @@
         if (want !== rec.state || noteKey !== rec.noteKey) {
           rec.state = want; rec.note = note; rec.noteKey = noteKey;
           paintScram(rec, rec.item);
-        } else if (rec.fitDue) fitScram(rec, rec.item);
+        } else if (rec.fitDue && typeof ResizeObserver === 'undefined') fitScram(rec, rec.item);   // the observer sees the caption appear; asking here lays the page out at every paint
       });
       if (d.afterRender) d.afterRender(s);
     }

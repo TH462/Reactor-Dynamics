@@ -13,7 +13,7 @@
   var plain = (/[?&]font=(sans|mono)\b/.exec(location.search || '') || [0, FACE === 'plain' ? 'sans' : 'mono'])[1] === 'sans';
   var gauges = [], aims = [], col = null, stage = null, low = null, own = [];
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  function put(e, t) { if (e.textContent !== t) e.textContent = t; }
+  function put(e, t) { var n = e.firstChild; if (n && n === e.lastChild && n.nodeType === 3) { if (n.nodeValue !== t) n.nodeValue = t; } else if (e.textContent !== t) e.textContent = t; }   // the text of the node, not a new node
   function sty(e, k, x) { if (e.style[k] !== x) e.style[k] = x; }
   function fin(x) { return typeof x === 'number' && isFinite(x); }
 
@@ -139,7 +139,11 @@
     if (k) { n.style.display = 'inline-block'; n.style.minWidth = k + 'px'; n.style.textAlign = 'right'; } }   // name and figure in one line: the figure stands at its unit, so that the room for a longer one is between the two and no empty end
   function ends(el) {
     Object.keys(el.tags).forEach(function (i) {
-      var t = el.tags[i], e = t.e; if (WIDE[i] && !t.wide) widest(t, i); var w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var more = e.classList.contains('pp-more'), px = more ? 3 : PX, py = more ? 0 : PY, x0 = e.offsetLeft - px, y0 = e.offsetTop - py, x1 = x0 + w + 2 * px, y1 = y0 + e.offsetHeight + 2 * py, L = t.l.querySelector('polyline');
+      var t = el.tags[i], e = t.e; if (WIDE[i] && !t.wide) widest(t, i);
+      /* Asked only when the figure has a new shape (every digit is as wide as the next one) or the tag may have come into view, and once in 2 s for a font that came late: the question
+       * has the browser lay out the page in the middle of a paint */
+      var now = performance.now(), key = e.hidden + e.className + el.stage.className + e.textContent.replace(/\d/g, '0'); if (t.key === key && now - t.at < 2000) return; t.key = key; t.at = now;
+      var w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var more = e.classList.contains('pp-more'), px = more ? 3 : PX, py = more ? 0 : PY, x0 = e.offsetLeft - px, y0 = e.offsetTop - py, x1 = x0 + w + 2 * px, y1 = y0 + e.offsetHeight + 2 * py, L = t.l.querySelector('polyline');
       var P = t.pts || (t.pts = L.getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); })), n = P.length - 1, z = P[n], a = P[n - 1], q = [Math.max(x0, Math.min(x1, z[0])), Math.max(y0, Math.min(y1, z[1]))];
       if (P.length > 2 && !(z[0] >= x0 && z[0] <= x1 || z[1] >= y0 && z[1] <= y1)) { var b = [Math.max(x0, Math.min(x1, a[0])), Math.max(y0, Math.min(y1, a[1]))]; L.setAttribute('points', [b, a, z].map(function (k) { return k.join(','); }).join(' ')); } else L.setAttribute('points', q.join(',') + ' ' + z.join(','));
     });

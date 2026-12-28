@@ -34,7 +34,10 @@
   //
   // Cheap to compare, so the guard is always worth it: a string compare against the
   // property is far less work than the node churn it avoids.
-  function txt(el, s) { if (el && el.textContent !== s) el.textContent = s; }
+  function txt(el, s) {
+    var n = el && el.firstChild;
+    if (n && n === el.lastChild && n.nodeType === 3) { if (n.nodeValue !== s) n.nodeValue = s; } else if (el && el.textContent !== s) el.textContent = s;
+  }
   function setHTML(el, s) { if (el && el.__h !== s) { el.__h = s; el.innerHTML = s; } }
 
   // ----------------------------------------------------------- UI state
