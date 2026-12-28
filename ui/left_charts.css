@@ -1,7 +1,6 @@
 /* RD.LeftCharts (left_charts.js): the strip charts at the left of the diagram, new desktop board only */
 .lc-panel { position: absolute; left: 0; top: 0; bottom: 0; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; padding: 6px 8px 5px 10px; background: var(--bg-strip); border-right: 1px solid var(--border); }
 .lc-panel[hidden] { display: none; }
-.lc-head { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-bottom: 4px; } .lc-title { flex: 1 1 auto; font-size: 12.5px; font-weight: 600; color: var(--text-2); } .lc-head .btn { font-size: 12px; padding: 3px 8px; }
 .lc-plot { position: relative; flex: 1 1 auto; min-height: 0; } .app:has(.strip-chart.rewind-pick) .lc-plot { cursor: crosshair; }
 .lc-panel .chart-xaxis { flex: 0 0 auto; padding: 1px 0 0; font-size: 11px; height: 14px; }
 .lc-panel { container-type: inline-size; } @container (max-width: 420px) { .lc-panel .chart-xaxis span:is(:nth-child(2), :nth-child(5)) { visibility: hidden; } }
@@ -18,7 +17,12 @@
 .lc-limit { stroke-width: 1.2; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; } .lc-limit.lc-alarm { stroke: #d0a238; } .lc-limit.lc-trip { stroke: #d9583c; }
 /* the way back, in the bar under the diagram, also when nothing else is closed */
 .app.cp.lc-shut .cp-keys { display: flex; }
-/* the strip chart's buttons stand in a column at its right edge, and the lanes have the height (owner, 2026-12-27); the axis buttons are in the chart's settings */
-.app.pp-on .strip-chart { position: relative; padding-right: 74px; } .app.pp-on .strip-chart > .chart-head { position: absolute; top: 7px; right: 7px; width: 60px; }
-.app.pp-on .chart-head .chart-legend, .app.pp-on .chart-head #graphWindow { display: none; } .app.pp-on .chart-head .chart-ctl { flex: 1 1 auto; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; } .app.pp-on .chart-head .chart-ctl .btn { width: 100%; margin: 0; padding: 3px 0; text-align: center; justify-content: center; }
-.app.pp-on .chart-head .chart-ctl > :last-child { order: -1; }
+/* one button on the charts, the gear, in the corner under the names where the times and the ribbon end: the lanes have the whole width and height (owner, 2026-12-27).
+   Rewind is beside the clock, the time axis, CSV and Close are in the chart's settings */
+.app.pp-on .strip-chart { position: relative; } .app.pp-on .strip-chart > .chart-head { position: absolute; z-index: 3; right: 6px; bottom: 4px; min-height: 0; }
+.app.pp-on .chart-head :is(.chart-legend, #graphWindow, #chartRewindBtn, [data-act="export-csv"]) { display: none; }
+.app.pp-on .chart-head #chartOptsBtn, .lc-panel .ch-gear { width: 30px; height: 24px; padding: 0; margin: 0; font-size: 16px; line-height: 20px; text-align: center; background: var(--bg-elevated); }
+.lc-panel .ch-gear { position: absolute; z-index: 3; right: 6px; bottom: 3px; height: 20px; font-size: 14px; line-height: 16px; } .lc-panel .chart-xaxis span:last-child { visibility: hidden; }
+.cs-shut { margin: 10px 0 12px; } .cs-shut:not(.cs-left) .lc-close, .cs-shut.cs-left .cp-close:not(.lc-close) { display: none; }
+.sim-rewind { display: none; } .app.pp-on .sim-rewind { display: inline-block; grid-column: 2; grid-row: 1; align-self: center; justify-self: end; padding: 4px 8px; font-size: 13px; }
+.app.pp-on.cp-side .sim-rewind { order: 2; } .app.pp-on.cp-side .sim-rewind span { display: none; }

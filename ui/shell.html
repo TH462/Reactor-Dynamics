@@ -189,6 +189,9 @@
         <!-- THE CLOCK FIRST, THE LOGO UNDER THE SPEED KEYS (owner, 2026-12-23: "Swap the location of the sim time and the REACTOR DYNAMICS
              logo. I think this would put the clock in a more visible location."). Play stays beside the clock. -->
         <div class="clock mono" id="clock">T+00:00:00</div>
+        <!-- On the new desktop board Rewind stands beside the clock: the strip chart keeps its gear alone (owner, 2026-12-27: "Let's remove the buttons except the setting gear from the strip charts"). -->
+        <button class="btn sim-rewind" id="simRewindBtn" disabled aria-label="Rewind" title="Rewind: pick an earlier moment on the chart"
+          data-scanner-hint="Rewind: go back to an earlier moment. Press it, then click the moment you want on the chart.">⏪<span> Rewind</span></button>
         <!-- The achieved-rate readout sits on the label line, right of the words (owner, 2026-12-11:
              "The changing digits of the actual time warp indication keeps causing the time warp
              buttons to shift. move this indication to the right of the TIME WARP label."). -->
@@ -528,6 +531,7 @@
               <div class="ev-tgs" id="coEvents"></div>
               <div class="g-section-title">Export</div>
               <button class="btn ghost" data-act="export-csv">CSV — trace and events</button>
+              <div class="cs-shut" id="coShut"></div>
               <div class="g-section-title">Plotted</div>
               <div class="cs-count" id="coCount"></div>
               <p class="cs-note">Pick a side for each channel: <b>Indication</b> is what the

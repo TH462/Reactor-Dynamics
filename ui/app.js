@@ -4692,6 +4692,7 @@
     document.querySelectorAll('[data-fnav="rewind"]').forEach(function (rw) { rw.disabled = noCp || wtRunning; });
     var crw = $('chartRewindBtn');
     if (crw) crw.disabled = noCp || wtRunning;
+    var srw = $('simRewindBtn'); if (srw) srw.disabled = noCp || wtRunning;
     syncSpeedUI(s);
     syncPacingUI(s);
     syncWarpFrame(s);   // after the badge: the tab gives the badge's number
@@ -11493,7 +11494,7 @@
       grps[g].style.display = vis ? '' : 'none';
     }
   }
-  function openChartSettings(left) { csLeft = left === true; txt($('chartOverlay').querySelector('.mission-title'), csLeft ? 'Chart settings: the charts at the left of the diagram' : 'Chart settings'); buildChartSettings(); openModal('chartOverlay'); }
+  function openChartSettings(left) { csLeft = left === true; $('coShut').classList.toggle('cs-left', csLeft); txt($('chartOverlay').querySelector('.mission-title'), csLeft ? 'Chart settings: the charts at the left of the diagram' : 'Chart settings'); buildChartSettings(); openModal('chartOverlay'); }
   function closeChartSettings() { closeModal('chartOverlay'); }
 
   // ============================================================ pause / resume
@@ -14076,6 +14077,8 @@
     // a second control for one action, and the only one of the two that looked draggable
     // without being draggable.
     $('chartRewindBtn').addEventListener('click', function () { rewindPressed(); });
+    $('simRewindBtn').addEventListener('click', function () { rewindPressed(); });
+    $('coShut').addEventListener('click', function (e) { if (e.target.closest('button')) closeChartSettings(); }, true);   // first the window, then the chart: the button stops its click itself. The chart is closed by board_panels.js or left_charts.js
     document.querySelector('.chart-plot').addEventListener('click', rewindPickClick);
     /* CLICKING A MARKER JUMPS REWIND TO THAT INSTANT (#442) — the event record becomes
      * navigation, and a debrief becomes clicking through the sequence. Zero extra cost:

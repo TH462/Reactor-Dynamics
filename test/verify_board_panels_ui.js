@@ -66,7 +66,7 @@ function boot() {
 
   /* MEMORY and ALARM, keyboard */
   async function memory(inj) {
-    await open(1600, 1000, inj, { reducedMotion: 'reduce' }); await p.focus('#cpClose-side'); await p.keyboard.press('Enter'); await p.focus('#cpClose-chart'); await p.keyboard.press('Space'); await p.click('#cpClose-alarms'); await p.waitForTimeout(500); var w = await p.evaluate(function () { return T.where(); }), hit = p.hit; await p.close(); await page(ctx, inj); await p.waitForTimeout(500);
+    await open(1600, 1000, inj, { reducedMotion: 'reduce' }); await p.focus('#cpClose-side'); await p.keyboard.press('Enter'); await p.focus('#chartOptsBtn'); await p.keyboard.press('Enter'); await p.waitForTimeout(200); await p.focus('#cpClose-chart'); await p.keyboard.press('Space'); await p.waitForTimeout(200); await p.click('#cpClose-alarms'); await p.waitForTimeout(500); var w = await p.evaluate(function () { return T.where(); }), hit = p.hit; await p.close(); await page(ctx, inj); await p.waitForTimeout(500);
     return Object.assign(await p.evaluate(function () { return { shut: RD.BoardPanels.closed(), at: T.where(), col: T.box('.right-col')[2] }; }), { was: w, hit: hit });
   }
   r = await memory(); ck('MEMORY: closed by keyboard and pointer, a reload brings the same window back', r.shut.side && r.shut.chart && r.shut.alarms && !r.col && r.at === r.was, r);
