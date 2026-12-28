@@ -41,7 +41,7 @@
 /* the bar with the clock and the speeds in it */
 .cp.cp-side .cp-bar { height: 36px; }
 .cp.cp-side .cp-bar > .scanline:not(.expanded) { height: auto; }
-.cp.cp-side .cp-bar:has(> .scanline.expanded), .cp.cp-side .cp-bar:has(> .scanline.lsn-tall) { height: auto; }
+.cp.cp-side .cp-bar:has(> .scanline.expanded) { height: auto; }
 .cp.cp-side .cp-bar > .sim-controls { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 0; margin: 0; border: 0; background: none; box-shadow: none; }
 .cp.cp-side .cp-bar > .sim-controls > * { margin: 0; }
 .cp.cp-side .cp-bar .warp-label, .cp.cp-side .cp-bar .sim-top, .cp.cp-side .cp-bar .mm-tip, .cp.cp-side .cp-bar .ckl-warp-pref, .cp.cp-side .cp-bar .sim-tools > :not(#soundBtn) { display: none; }

@@ -1221,6 +1221,7 @@ html[data-channel="dev"] .logo-test {
 .doc-body details[open] > summary.log-head::before { transform: rotate(90deg); }
 .doc-body summary.log-head:hover h2 { color: var(--normal); }
 .doc-body .log-note { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+.doc-body .log-older { border-top: 1px solid var(--border); margin: 18px 0 0; padding-top: 16px; }
 .doc-body .log-ver {
   font-size: 11px; font-weight: 700; letter-spacing: 0.4px; color: var(--normal);
   border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px;
@@ -1389,6 +1390,7 @@ html.board-old .nb-only, html.board-new .ob-only { display: none !important; }
 .fb-msg { font-size: 12px; color: var(--running); }
 .fb-msg.err { color: var(--caution); }
 .fb-lead { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--text); }
+.fb-lead a { color: var(--normal); white-space: nowrap; }
 /* The second way to reach us, under the form; it wraps rather than overflowing. */
 .fb-addr { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--border); }
 .fb-mail { font-size: 13.5px; color: var(--running); text-decoration: none; border-bottom: 1px dotted var(--running); word-break: break-all; }
@@ -3132,13 +3134,6 @@ select.num-input { width: auto; }
   font-size: 13px; font-weight: 600; padding: 10px 28px 10px 12px; position: relative;
 }
 .instr-launch-bar::after { content: "\203A"; position: absolute; right: 12px; top: 50%; transform: translateY(-54%); font-size: 18px; font-weight: 400; color: var(--text-2); }
-.instr-opener .instr-launch-bar { background: var(--key-on); border-color: var(--key-on-bd); color: var(--key-on-tx); }
-.instr-opener .instr-launch-bar::after { color: inherit; }
-/* The opener offer (#811): the bar plus one line saying what it is and a one-click "Not now". */
-.instr-opener-sub { font-size: 12px; color: var(--text-2); line-height: 1.45; margin: 6px 2px 12px; }
-.instr-opener-sub .btn.linkish { display: inline; width: auto; margin: 0 0 0 4px; font-size: 11.5px; }
-.chat-end { display: flex; justify-content: flex-end; margin-top: 4px; }
-.chat-end .btn { font-size: 11.5px; padding: 3px 12px; }
 
 .start-overlay { z-index: 215; }
 .start-modal { height: auto; max-height: min(84vh, 620px); width: min(720px, 96vw); }
@@ -3908,6 +3903,7 @@ select.num-input { width: auto; }
 .ckl-warps { display: grid; } .ckl-warps > * { grid-area: 1 / 1; font-style: normal; text-align: right; } .ckl-warps > i { visibility: hidden; } .ckl-warps > i::before { content: attr(data-w); }
 .ckl-go-warp { justify-self: end; margin: 0; padding: 0 8px; border: 0; border-radius: 3px; background: #ffd166; color: #14202b; font: inherit; font-weight: 700; line-height: inherit; cursor: pointer; }   /* the way back to the time warp, in the room of the words it stands for */
 .ckl-go-warp { position: relative; display: inline-grid; } .ckl-go-warp > * { grid-area: 1 / 1; text-align: center; pointer-events: none; } .ckl-go-warp > i { visibility: hidden; font-style: normal; } .ckl-go-warp > i::before { content: attr(data-w); } .ckl-go-warp::after { content: ''; position: absolute; inset: -10px -8px; }   /* easy to hit with a thumb; the row keeps its height */
+i.ckl-go-say { font-style: normal; visibility: hidden; } i.ckl-go-say::before { content: attr(data-w); }   /* the sentence that names this button, on a line that waits: its room, kept */
 .ckl-go-warp:hover { background: #ffe09a; } .ckl-go-warp:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .ckl-more-say { font-size: 13px; line-height: 1.35; color: var(--text); margin: 2px 0; }
 .ckl-more-box .ckl-why-body p { margin: 0 0 7px; }

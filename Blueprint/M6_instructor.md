@@ -177,7 +177,7 @@ Beat field `scope: [names]` and dialogue-line field `point` (#811, OWNER RULING 
 
 Scenario field `watch: [{ id, trigger, goto, until }]` (#811): background triggers armed for the whole scenario until the beat named `until` has fired — and never once the flow has ended (a finish card, or `advance: 'end'` with no beat left). The first to trigger jumps to `goto` exactly as a branch does (the current beat's branch watch is abandoned), once per id; which ids fired is saved. The opener's `w_early_trip` (a `scram` before `o10_scram` → `ox_trip_early`, which lifts the focus) is the worked example.
 
-Beat field `trend: ["power", "decay", "tavg"]` (#811, owner 2026-09-28): when the beat fires, the strip chart shows exactly these series (ids from the UI profile's `series`), its frame glows, and the snapshot carries `instructor.trend = { rev, series }`. The UI keeps the player's own selection and restores it when the content stops running (End, the finish card, Retry, any stop). The beat's own line must name what it put there (gated by `run_opener`).
+Beat field `trend: ["power", "decay", "tavg"]` (#811, owner 2026-09-28): when the beat fires, the strip chart shows exactly these series (ids from the UI profile's `series`), its frame glows, and the snapshot carries `instructor.trend = { rev, series }`. The UI keeps the player's own selection and restores it when the content stops running (End, the finish card, Retry, any stop). The beat's own line must name what it put there (`run_opener` gated it until the opener was retired, 2026-12-28).
 
 
 **Direction vocabulary.** Numeric triggers use `"below"` / `"above"` — the same meaning as the

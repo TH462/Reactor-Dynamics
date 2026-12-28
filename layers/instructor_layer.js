@@ -2695,6 +2695,19 @@
     return st.do.map(function (d, i) { return !d.look || (d.look.open ? !!on[i] : W.indexOf(d.look.win) < 0 && st.do.every(function (q, k) { return k >= i || !q.look || !q.look.open || q.look.win !== d.look.win || !!on[k]; })); });
   };
   InstructorLayer.prototype._moreShown = function () { var c = this.checklist; return c && !c.complete && c.moreOn && c.moreOn.idx === c.idx ? c.moreOn.on.slice() : null; };
+  /* THE SAME READINGS, STEADIED, for the count of a wait (S.count): one that was in range is out only past its row's `release`, or past WHEN_BAND where the row has none, as a ticked row lets go. MEASURED, Lower Power 5 (2026-12-27):
+   * Coolant temp waits at its 557 °F, and read bare the count came and went 11 times. Display only, never saved: a new step, a Rewind or a loaded game starts from the plain reading. */
+  InstructorLayer.prototype._rowsIn = function () {
+    var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, now = this._shortReads('accs', null), self = this;
+    if (!now) { this._inSt = null; return null; }
+    var t = snapshot.metadata ? snapshot.metadata.sim_time : 0, w = this._inSt, key = c.procedure_id + '#' + c.idx;
+    if (!w || w.key !== key || w.c !== c || t < w.t) w = this._inSt = { key: key, c: c, on: [] };
+    w.t = t;
+    return st.accs.map(function (e, r) {
+      var b = WHEN_BAND[e.p] || 0, far = !now[r] && w.on[r] && (/^[<>]=?$/.test(e.op) ? { v: typeof e.release === 'number' ? e.release : e.v + (/</.test(e.op) ? b : -b) } : e.op === '~' ? { tol: Math.max(e.release_tol || 0, (e.tol != null ? e.tol : 1) + b) } : null);
+      return (w.on[r] = now[r] || !!(far && self._grade(snapshot, Object.assign({}, e, far)).met));
+    });
+  };
   InstructorLayer.prototype._shortReads = function (list, key) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], self = this, snapshot = this._lastSnapshot;
     if (!st || !st.do || !st[list] || !snapshot) return null;
@@ -4721,7 +4734,7 @@
         damaged: !!this.checklist.damaged,
         outcome_verified: this.checklist.complete ? (this.checklist.outcomeVerified !== false) : null,
         /* a SHORT step (`do`, RD.CklShort): which numbered actions the board shows done, and which `more_if` lines apply. Display only. */
-        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), stand: this._standSay(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), do_look: this._doLook(), windows: (this._wins || []).slice(), more_on: this._moreShown(), row_now: this._shortReads('accs', null),
+        do_met: this._doMet(), do_ever: this._doEver(), when_on: this._shortWhen(), when_was: this._whenWas(), band_out: this._bandOut(), stand: this._standSay(), look: !!(this._lookSt && this._lookSt.on), do_wait: this._doWait(), do_tap: this._doTap(), do_num: this._doNum(), do_look: this._doLook(), windows: (this._wins || []).slice(), more_on: this._moreShown(), row_now: this._shortReads('accs', null), row_in: this._rowsIn(),
         // #619 item 4 — the step is satisfied and is holding for the player to acknowledge.
         awaiting_ack: !!this.checklist.awaitingAck,
         // #694 — this step's own `pause` fired and the service has been asked to stop the
@@ -5019,8 +5032,7 @@
     if (!state.mode) return;
 
     if (state.mode === 'scenario') {
-      var sc = (RD.SCENARIOS && RD.SCENARIOS[state.scenario_id]) ||
-               (RD.OPENERS && RD.OPENERS[state.scenario_id]) || null;   // openers load as scenarios (#811)
+      var sc = (RD.SCENARIOS && RD.SCENARIOS[state.scenario_id]) || null;
       if (!sc) {
         if (typeof console !== 'undefined') console.warn('InstructorLayer.loadState: scenario "' + state.scenario_id + '" not in RD.SCENARIOS — degrading to free-play.');
         return;

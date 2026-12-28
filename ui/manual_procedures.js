@@ -544,7 +544,7 @@
   var HP_OUT = { p: 'control_bank_steps', op: '>=', v: 626.5, and: [{ p: 'tavg_c', op: '<', v: 302.5 }, { p: 'tavg_rate_ind_c_per_hr', op: '<=', v: 0 }], live: true, label: 'the rods are all the way out, so the boron has to warm the water' };
   var HP_TOP = { p: 'control_bank_steps', op: '>=', v: 616.5, and: [{ p: 'tavg_c', op: '<', v: 301.389 }], live: true, label: 'the rods are near the top of their travel, so the boron has to warm the water' };
   var HP_WIDE = { p: 'governor_valve_pct', op: '>=', v: 99, label: 'Governor reads 100 % and Output is short of 100 MW: the water is too cool. The lower boron warms it again.' };
-  function RP_LETDOWN(rows) { return { t: 'Inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown.', line: 'Inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, hl: LD, fix: true, first: 'cold', when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
+  function RP_LETDOWN(rows) { return { t: 'Inventory tab: Letdown reads ISOLATED with Pressurizer level above 20 %. Press OPEN under Letdown. If it stays shut, Pressurizer level rises and the reactor trips at 87 %.', line: 'Inventory tab: Letdown reads ISOLATED, level above 20 %. Press OPEN.', rows: rows, hl: LD, fix: true, first: 'cold', when: [{ p: 'letdown_open_lit', op: '<', v: 0.5 }, { p: 'pzr_level_pct', op: '>', v: 20.5 }] }; }
   /* the way on for a player who waits for hours (review of 1.12.0-rc1, 2026-12-24): xenon cools the water, the rods reach the top and the card would go on asking for WITHDRAW. With the rods near the top and GOVERNOR at 100 % the OUTPUT
    * checks of Raise Power 3 stand down, step 4's does the same, and step 5 has the boron for this plant. `kept`: a tick already there stays while OUTPUT only sags with the steam valves wide open */
   var RP_TOP = { p: 'control_bank_steps', op: '>=', v: 618.5, kept: [{ p: 'mwe_output', op: '>=', v: 80 }], and: [{ p: 'governor_valve_pct', op: '>=', v: 99 }], live: true, label: 'Governor reads 100 % and Output is short: the water is too cool. Step 5 warms it' };
@@ -3351,7 +3351,7 @@
           do: [{ t: 'Type 50 in Feed by hand and press Enter.', hl: FE, rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 5, latch: true } },
                { t: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter. If the level stops rising before that, do it then.', line: 'When Reactor power reads 1.5 % or more, type 100 in Feed by hand and press Enter.', hl: FE, hl_when: { p: 'power_pct', op: '>=', v: 1.45 }, rows: [0], until: { p: 'feed_asked_pct', op: '>=', v: 9.95, latch: true } },
                { t: 'Wait for Steam gen. level to read 60 %.', hl: [], proves: [0], rows: [0] },
-               { t: 'Press AUTO under Main feed, which then reads HOLDING.', rows: [1] },
+               { t: 'Press AUTO under Main feed. It reads TO 65 % while it brings the level up, then HOLDING.', line: 'Press AUTO under Main feed. It reads TO 65 %, then HOLDING.', rows: [1] },
                { t: 'Press STOP under Auxiliary feed.', rows: [2] },
                { t: 'Press AUTO under Auxiliary feed, for standby.', rows: [3] }],
           more_if: [{ p: 'power_pct', op: '>=', v: 5.05, say: 'If Reactor power reads above 5 %, type 100 in Feed by hand. Then tap INSERT 5 times in one go, wait a plant-minute, and repeat until it reads under 5 %.' }],
@@ -4099,7 +4099,7 @@
           do: [{ t: 'Press AUTO under Main feed.', rows: [0] },
                { t: 'Wait for Steam gen. level to read 63 % or higher.', hl: [], rows: [1] },
                { t: 'Wait for Feed flow to stay near 600 gpm for a plant-minute.', hl: [], rows: [2] },
-               { t: 'Wait for Steam gen. level to read near 65 %. It may reach 69 % first.', hl: [], rows: [3] },
+               { t: 'Wait for Steam gen. level to read near 65 %. It may pass 65 % by a point or two first.', hl: [], rows: [3] },
                { t: 'AUTO is not lit under Main feed. Press AUTO.', hl: FA, rows: [1, 2, 3], fix: true, when: { p: 'feed_coupled', op: '<', v: 0.5 } }],
           control: 'Feed Pumps', target: 'AUTO lit under Main feed, Steam gen. level 63 % or higher',
           trend: ['sg_level:both', 'fw_flow', 'steam_flow'], window: 900,
@@ -4115,14 +4115,14 @@
                    tick: 'Steam gen. level 63 % or higher',
                    label: 'Steam gen. level 63 % or higher' },
                  /* feed stands at 500 until AUTO is pressed, so nothing before the press can count toward this hold */
-                 /* bands: AUTO pressed 150 s late undershoots to 580 gpm and overshoots to 68.8 % (10 seeds) */
+                 /* MEASURED 2026-12-28 (#810, AUTO brings the level up): pressed at 60 % it is at 63 % in 35 to 41 s; the top is 67.2 %, pressed 60 s late 68.9, 130 s late 70.3 (seeds 42, 11) */
                  /* feed follows the load, 10 gpm a MW: LOAD moved off 60 here, the row can never tick (critic round 2, 9 of 9 rides). MEASURED: 58 and 62 tick, 57 does not.
                   * `latch`: LOAD lowered while Continue is lit must not put it out; the level row below stays a hold */
                  { cont: true, p: 'fw_flow_normalized', op: '~', v: 0.6, tol: 0.03, hold_s: 60, latch: true,
                    overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], live: true, label: 'Load is not at 60 MW, so the feed settles at another flow' },
                    tick: 'Feed flow near 600 gpm for a plant-minute',
                    label: 'Feed flow holding near 600 gpm' },
-                 /* the same relief here: with the 60 s hold stood down, Continue lights while the level is still on its way to 69 to 71 % (MEASURED) */
+                 /* LOAD cut while AUTO is still bringing the level up: less steam leaves, the level runs past the band with Continue lit and puts it out (route load_cut_40_5) */
                  { cont: true, p: 'sg_level_pct', op: '~', v: 65, tol: 4.5,
                    overtaken: { p: 'load_target_mwe', op: '<', v: 58, or: [{ p: 'load_target_mwe', op: '>', v: 62 }], live: true, label: 'Load is not at 60 MW, so the level is still settling' },
                    tick: 'Steam gen. level near 65 %',
@@ -6024,7 +6024,7 @@
       /* 10 */ 'The line on the plot has shown where the reactor goes critical. Past that point each split leads to slightly more than one new split, so power grows while the rods stand still. Startup rate says how fast: at +1.0 power becomes ten times higher every plant-minute, and at +0.5 about three times. Power is still far too low to warm anything, so nothing but the rod position limits this growth, and a few steps more raise the rate a lot. The prediction is good to about three steps, so you stop that far short of it.',
       /* 11 */ 'With the rods back at the critical position, each split leads to exactly one more. Power stays level and Startup rate reads 0. A reactor just short of critical also settles at 0, but at a much lower power, because it only multiplies the few neutrons the core always gives off. That is why power had to grow first: a level far above that can only come from a reactor that was past critical. The water is still at a steady temperature and the boron stands still, so the position you read depends on nothing else, and you can compare it with the prediction.',
       /* 12 */ 'Up to now the reactor made too little heat to matter. Near 1 % it makes enough to warm the fuel and the water, and both weaken the chain reaction. Hotter fuel absorbs more neutrons without splitting, and warmer water slows fewer of them. So Startup rate falls by itself while the rods stand still, and operators call this the point of adding heat. The growth that only the rods could stop before is now stopped by the heat. Reactor power shows it late, because it reads in percent, while Intermediate range can read power ten thousand times lower.',
-      /* 13 */ 'The heat the reactor makes now leaves as steam, and every bit of steam is water the steam generator loses. At about 1 % power it loses as much as auxiliary feed can supply, so the large main feed pumps have to take over. In AUTO they aim for a level of 65 %. From far below that they would pump in a lot of cold water at once, and the reactor water would cool. Cooler water strengthens the reaction, so power would jump although nobody touched the rods. Filling by hand first leaves AUTO little to add.',
+      /* 13 */ 'The heat the reactor makes now leaves as steam, and every bit of steam is water the steam generator loses. At about 1 % power it loses as much as auxiliary feed can supply, so the large main feed pumps have to take over. The new water is colder than the water in the steam generator. A lot of it at once would cool the reactor water, and cooler water strengthens the reaction, so power would rise although nobody touched the rods. That is why the level goes up slowly here. AUTO also raises it slowly, up to 65 %. You do the first part by hand to see how the feed flow moves the level.',
       /* 14 */ 'Heat now sets the limit for every rod step. A step out strengthens the reaction and power rises, but more power warms the fuel and the water, and that weakens it again. Power settles where the two are equal, a little higher than before. The extra heat makes more steam, and the steam dump opens further to let it out. That steam is what the turbine will use. If there were less of it when the turbine starts, the missing heat would come out of the reactor water and cool it.',
       /* 15 */ 'The turbine takes over the steam that went through the dump, and then takes more. The steam carries off more heat than the reactor makes, so the reactor water cools. Cooler water strengthens the reaction, and power rises to match the turbine without the rods. Up to now the dump watched Steam pressure. With the turbine running, Steam pressure changes with the load and no longer shows whether there is heat to spare. So pressing AUTO makes the dump watch Coolant temp instead. From then on it opens only if Load drops fast and the water gets too hot, because then the turbine suddenly leaves steam that the reactor is still making.',
       /* 16 */ 'While the rods are starting the reactor, power as high as 25 % or 35 % would mean it is rising out of control, so two trips shut the reactor down there. The turbine can now draw power up through those levels on purpose, and the trips would end that. The plant lets you block them only above 8 % power. From there the trip at 115 % protects against too much power. The two trips use different gauges, Intermediate range and Reactor power, so each has its own block. If power falls back, the plant turns both on again.',
@@ -6246,9 +6246,13 @@
     markSvg: function (m) { return '<span class="ckl-mark' + (m ? ' ckl-mark-' + m : '') + '">' + (m ? '<svg viewBox="0 0 16 16" role="img" aria-label="' + S.MARK[m] + '"><circle cx="8" cy="8" r="6.75"/>' + (m === 'done' ? '<path d="M4.9 4.9l6.2 6.2M11.1 4.9l-6.2 6.2"/>' : '') + '</svg>' : '') + '</span>'; },
     /* a count at the right end of the action's line: `t` now, `max` the longest it can be (its room is kept). The first linked check that counts and is not met */
     /* ...and none once a time that has run out waits for the reading beside it: "120 of 120 s" stood there with the workstep not done (Startup 11, newcomer 2026-12-27); the lit rule says what to do */
-    count: function (st, i, avs, fmt) {
+    /* ...nor while another reading the same action waits for is out of its range (`rows`: the layer's `row_in`). MEASURED, Lower Power 2, the rods never touched (2026-12-27): "15 of 120 s" to "100 of 120 s" counted the time since the last
+     * press of Load beside "with Coolant temp in range", the tile at 586 to 588 °F over a limit of 577 °F, and the count then went away with the workstep not done.
+     * A check judged once and met holds nothing up, nor does one the plant moved past (`overtaken`): MEASURED, Raise Power 5, Output's needle under 99.5 MW took "N of 300 s" away again and again. A met `keep` or `cont` limit still counts, as in `out` */
+    count: function (st, i, avs, fmt, rows) {
       var c = S.own(st, i).filter(function (r) { return S.counts(st.accs[r]); }); if (!c.length) return null;
       var r = c.filter(function (k) { return !((avs && avs[k]) || {}).met; })[0]; if (st.accs_ordered && r > S.nextRow(st, avs)) r = -1;   // its turn has not come
+      if (r >= 0 && rows && S.own(st, i).some(function (k) { var a = (avs && avs[k]) || {}; return k !== r && rows[k] === false && !a.overtaken && (!a.met || st.accs[k].keep || st.accs[k].cont) && !S.counts(st.accs[k]); })) r = -1;
       var p = r >= 0 && avs && avs[r] && avs[r].prog, max = c.map(function (k) { var n = S.counts(st.accs[k]); return n === true ? '0.0e0' : n + ' of ' + n + ' s'; }).sort(function (a, b) { return b.length - a.length; })[0], t = '';
       if (p && p.k === 'mean') t = p.mean == null ? '' : fmt(st.accs[r], p.mean);
       else if (p && p.need > 0 && p.k !== 'moves' && p.counting !== false && !(p.k === 'still' && p.el >= p.need)) t = Math.max(0, Math.min(p.need, Math.floor(p.el))) + ' of ' + Math.round(p.need) + ' s';
@@ -6277,6 +6281,8 @@
     blk: function (st, on) { return !on || !S.is(st) ? -1 : st.do.findIndex(function (d, k) { return !!d.block && !!on[k]; }); },
     blkAsked: function (st, ck) { return !!ck && !ck.awaiting_ack && S.blk(st, ck.when_on) >= 0; },
     sdNow: function (st, on) { var i = S.sd(st, on), b = S.blk(st, on); if (b >= 0 && (i < 0 || st.do[i].sd === 'out')) return b; return i >= 0 && st.do[i].sd === 'out' && st.do.some(function (d, k) { return on[k] && S.isRule(d) && !d.pace && />/.test([].concat(d.when)[0].op); }) ? -1 : i; },
+    /* an action that only waits, on a check that runs above 1×: the speed its sentence about the time warp's button names, 0 for any other (cklShortDo, ui/app.js) */
+    waitWarp: function (st, d) { return S.isRule(d) || !/\bwait (?:for|one)\b/i.test(d.t) ? 0 : d.rows.reduce(function (m, r) { return Math.max(m, parseInt((/(\d+)×/.exec(S.warp(st, r)) || [])[1], 10) || 0); }, 0); },
     waits: function (st, row, w) { return !!(w && row >= 0 && st.do[w.k] && st.do[w.k].rows.indexOf(row) >= 0); },
     waitText: function (need, el, more) { return more ? 'ΔREF is still moving the right way. Leave the rods alone for now.' : 'Wait ' + (need === 60 ? 'a plant-minute' : need / 60 + ' plant-minutes') + ': ' + el + ' of ' + need + ' plant-seconds.'; },
     /* the set of taps the player is on (`tap`, the layer's `do_tap`), '' when the order lit now has none, or gives its reason first and no tap has come yet */
