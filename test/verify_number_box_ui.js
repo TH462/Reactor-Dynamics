@@ -8,7 +8,7 @@
 'use strict';
 var path = require('path'), URL0 = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=hot_full_power', pass = 0, fail = 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 500) + ')' : '')); }
-var TABS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'];
+var TABS = ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency'], TABS_NEW = ['startup', 'power', 'cooldown', 'emergency'];   // the control panel has its own four (2026-12-27: the old names opened none of them, and the box of the Cooldown tab was never pressed)
 async function open(b, o) {
   var x = await b.newContext(Object.assign({ viewport: { width: 1863, height: 998 } }, o.phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : {})), p = await x.newPage();
   if (o.cut) await p.route('**/' + (o.cut[2] || 'pwr_board.js') + '*', async function (r) { var fs = require('fs'), t = fs.readFileSync(o.cut[2] ? path.join(__dirname, '..', 'ui', o.cut[2]) : path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board.js'), 'utf8'), u = t.split(o.cut[0]).join(o.cut[1]); if (u === t) throw new Error('nothing to break'); await r.fulfill({ body: u, contentType: 'text/javascript' }); });
@@ -40,7 +40,7 @@ async function each(p, o, seen, bad) {
 async function layout(b, o) {
   var p = await open(b, o), seen = {}, bad = []; await each(p, o, seen, bad);
   var ways = await p.evaluate(function () { return [!!(RD.BoardCards && RD.BoardCards.state().on), !!(RD.PhoneView && document.querySelector('.pv-sheet, .pv-group'))]; });
-  if (ways[0]) for (var t of TABS) { await p.evaluate(function (k) { if (RD.BoardPhone) RD.BoardPhone.close(); RD.BoardCards.show(k); }, t); await p.waitForTimeout(250); await each(p, o, seen, bad); }
+  if (ways[0]) for (var t of await p.evaluate(function () { return !!document.querySelector('.cc-tab[data-tab="cooldown"]'); }) ? TABS_NEW : TABS) { await p.evaluate(function (k) { if (RD.BoardPhone) RD.BoardPhone.close(); RD.BoardCards.show(k); }, t); await p.waitForTimeout(250); await each(p, o, seen, bad); }
   else if (o.phone) for (var z = 0; z < await p.locator('.pv-zone, .pv-card').count(); z++) { await p.evaluate(function (n) { document.querySelectorAll('.pv-zone, .pv-card')[n].click(); }, z); await p.waitForTimeout(300); await each(p, o, seen, bad); }
   await p.context().close(); return { n: Object.keys(seen).length, bad: bad };
 }

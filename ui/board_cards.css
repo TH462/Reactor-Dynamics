@@ -78,7 +78,7 @@
 .cc .bd-badge { font-size: 13px !important; } .cc-small .bd-badge { font-size: 20px !important; }
 .cc-small .cc-u { margin-left: 5px !important; }
 .cc .cc-copy .cc-p { display: inline-block; min-width: 2.9em; margin-left: 6px; text-align: right; font-variant-numeric: tabular-nums; }   /* the percent beside a flow in gpm */
-.cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-copy { margin-top: -4px; } .cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-lab { position: relative; top: -4px; }
+.cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-copy { margin-top: -7.5px; } .cc:not(.cc-small) .cc-tag[data-tag="imsgteavgid"] > .cc-lab { position: relative; top: -4px; }
 .cc .cc-flow { display: inline-block; } .cc .cc-flow > .cc-tile { display: none !important; }   /* the board's own tile is not drawn: the copy beside it is read, and has the ring of a step for it */
 .cc .cc-flow:has(> :is(.ckl-step-glow, .ckl-watch-glow, .ckl-glow, .instr-glow)) { outline: 2px solid #4fe3ff; outline-offset: 3px; border-radius: 3px; }
 /* A small window has no room for both between the pump and the containment's wall: gpm there, and the percent in the pump's box of the panel. While a step asks for this reading, which it does in percent, the percent */

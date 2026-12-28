@@ -156,6 +156,9 @@
  * the way to the cards' right edge: the bar has its own gap there. The diagram's border has the cards' colour, so that it is one line that runs into them */
 .app.pwr-synoptic.pp-on { --card: #0e1216; --card-line: #3d5266; }
 .app.pwr-synoptic.pp-on > .plant-area { border-color: var(--card-line); border-top-right-radius: 0; } .app.pwr-synoptic.pp-on .view-area { border-right-color: transparent; border-bottom-right-radius: 0; }
+.pp-col .bd-num-steps { --bd-s: var(--zs, 1); }   /* the arrows' touch area is 24 px of the SCREEN (pwr_board.css), and this panel has a scale of its own: with the 1 of the column it was 21.5 px at 1366x768 */
+.pp-col .bd-tile:has(.bd-num-steps) { z-index: 3 !important; }   /* and it lies over the word of the box under it, which nobody presses; where a key stands it is cut out (clipZones) */
+.pp-col .cc-slot > .pp-box:last-child .bd-num-steps button:last-child::before { bottom: max(-8px, 14px - 24px / var(--bd-s, 1)); }   /* the last box of a page: no further than the page goes, or the page would scroll by it */
 .pp-col > .cc-panel { --px: calc(1px / var(--zs, 1)); --ol: calc(13 * var(--px)); --or: calc(2 * var(--px)); --row: 3px; }
 .pp-col .cc-pin { position: relative; padding: 4px 0 2px; } .pp-col .cc-pin::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--or)) 0 calc(-1 * var(--ol)); }
 .pp-col .cc-pin::before, .pp-col .pp-low { background: var(--card); border: var(--px) solid var(--card-line); border-left-color: color-mix(in srgb, var(--card-line) 60%, var(--card)); border-radius: 0 10px 10px 0; }   /* the fainter line at the left closes the box toward the diagram (owner, 2026-12-27: "They just look unfinished without being closed off.") */

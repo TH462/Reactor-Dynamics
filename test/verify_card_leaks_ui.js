@@ -128,7 +128,7 @@ function all() {
     await N.close();
   }
   /* ---- no control on the diagram: a press on any part sends the plant nothing, and opens its tab with its controls marked ---- */
-  var HOME = { imrpp2g2m8k: 'imrmssoa137', imrmsjta95r: 'imrpq48hn3t' };   // the auxiliary feed valve opens Auxiliary feed (its block valve stands with the other valves), the volume control tank opens Charging (its boron control is always in sight)
+  var HOME = { imrmsjta95r: 'imrpq48hn3t' };   // the volume control tank opens Charging (its boron control is always in sight)
   var K = await open('', 1600, 1000), presses = async function (table) {
     var pts = await K.evaluate(function () { var s = RD.__dev.service(), L = RD.BoardLayout.build(RD.BoardLayout.NOW, false), R = document.querySelector('.pwr-board-stage').getBoundingClientRect(), z = R.width / 2400; if (!window.SENT) { var o = s.handleCommand; s.handleCommand = function (c) { SENT.push(c.action); return o.apply(this, arguments); }; } window.SENT = [];
       return Object.keys(L.parts).map(function (q) { var a = L.parts[q]; return [q, R.left + (a[1] + a[3] / 2) * z, R.top + (a[2] + a[4] / 2) * z]; }); }), shut = [];

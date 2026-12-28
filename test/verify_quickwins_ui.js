@@ -197,6 +197,18 @@ function ck(name, ok, detail) {
     }
     await ar.ctx.close();
   }
+  /* THE NEW BOARD'S ROW stands beside the control cards: 653 px at 1366x768. Two columns (478 px) would leave the chart 167 px there, so one column is right (looked at 2026-12-27: five alarms whole, the rest by the wheel, the worst on
+   * top, the count in the title), and the chart keeps its width. A second column comes where the chart keeps its 39 %. INJECTION: ALARM_SHARE 0.8 in app.js -> red at 1366x768; ALARM_COLS_MAX 1 -> red at 1863x998; the column's
+   * overflow-y hidden in shell.css -> unreachable, red at both. */
+  for (var bw of [[1366, 768], [1863, 998]]) {
+    var bn = await alarmRig({ width: bw[0], height: bw[1] }, '&board=new'), bt = bw.join('x') + ', new board'; await bn.set(1); var n1 = await bn.get(); await bn.set(14);
+    var top14 = await bn.page.evaluate(function () { var s = document.getElementById('alarmStack').getBoundingClientRect(), T = [].slice.call(document.querySelectorAll('#alarmStack .alarm-tile'));
+      return { whole: T.filter(function (t) { var r = t.getBoundingClientRect(); return r.top >= s.top - 0.5 && r.bottom <= s.bottom + 0.5; }).length, cut: T.filter(function (t) { return [t].concat([].slice.call(t.querySelectorAll('*'))).some(function (e) { return e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline'; }); }).length, px: Math.min.apply(null, T.map(function (t) { return parseFloat(getComputedStyle(t.querySelector('.label')).fontSize); })), title: document.getElementById('alarmTitle').textContent }; });
+    var n14 = await bn.get(), two = n14.rowW - 8 - 478 >= n14.rowW * 0.39; await shot(bn.page, 'qw1c_new_' + bw[0]); await bn.ctx.close();
+    ck('QW1c ' + bt + ': 14 alarms take a second column only where the chart keeps 39 % of the row; at least five stand whole, none is cut off, worst first, all within reach, the count in the title', n14.tiles === 14 && two === (bw[0] !== 1366) && n14.cols === (two ? 2 : 1) && n14.chartW >= n14.rowW * 0.39 - 8 &&
+       (two || n14.chartW === n1.chartW) && top14.whole >= 5 && !top14.cut && top14.px >= 11 && n14.ordered && !n14.hidden.length && !n14.side && top14.title === 'Alarms (14)', wd(n1) + ' -> ' + wd(n14) + ' of ' + n14.rowW + ', ' + JSON.stringify(top14) + ', unreachable ' + n14.hidden.length);
+    ck('QW1c ' + bt + ': the board does not move for them (0.0 px)', drift(n1, n14) === 0, drift(n1, n14).toFixed(1) + ' px');
+  }
   var ph = await alarmRig({ width: 390, height: 844 });
   /* Free play held upright is the phone layout (ui/phone_view.js): the same 14 alarms in its Alarms panel. */
   await ph.set(14);
@@ -429,13 +441,19 @@ function ck(name, ok, detail) {
   /* every tab of the new board: its number boxes too. A reading next to an arrow takes nothing of its zone, another KEY does; a tab key has no tile and may not.
    * WIDTH counts whatever stands beside it (2026-12-26: the excuse for a neighbouring key hid the Boron arrows, 17 px beside STOP): the whole touch area is walked, left and right,
    * here and in a 1280x720 window. INJECTION: the two rules for the boron box and STOP out of board_cards.css -> red at both sizes, `imrpq29jo7t 17` and `15`.
-   * INJECTION (2026-12-26): board_cards.css `.cc-tile:has(.bd-num-steps)` z-index out -> red; the 11 px over the tabs back to 4 -> red. */
-  var zall = [], znar = [], zlow = []; for (var zvp of nb ? [1366, 1280] : [1366]) { if (zvp === 1280) { await z.ctx.close(); z = await session({ width: 1280, height: 720 }, '&board=new'); }
+   * INJECTION (2026-12-26): board_cards.css `.cc-tile:has(.bd-num-steps)` z-index out -> red; the 11 px over the tabs back to 4 -> red.
+   * 2026-12-27, the controls in a column of their own: it has its own scale (.cc-panel's zoom), so 24 px is asked of that and the arrows are held to 14 of ITS units (12 in the lowest boxes). The boxes that are locked or hidden in AUTO
+   * (steam dump, steam to air, charging) are put in MANUAL first, and each arrow is scrolled to, as a player does. INJECTION: `--bd-s: var(--zs, 1)` out of board_ctl.css -> width and Load's height red, 21.5; TRIP back to 132 in
+   * board_col.js -> `imro8rmka2y 21.5`; `(!a.s || c.s === a.s)` out of clipZones -> red at 1280x720, the arrows under the key that scrolls. */
+  var manual6 = async function (p) { for (var i6 of ['imrppquqg16', 'bdAdvMan', 'imrprbi6ui1']) await require('./card_tabs').press(p, i6); await p.waitForTimeout(400);
+    await p.evaluate(function () { window.__see = async function (b) { var s = b.closest('.cc-slot'); if (!s || !b.getClientRects().length) return; var a = b.getBoundingClientRect(), q = s.getBoundingClientRect(), was = s.scrollTop; s.scrollTop += a.top + a.height / 2 - q.top - q.height / 2;
+      if (s.scrollTop !== was) for (var i = 0; i < 3; i++) await new Promise(function (ok) { requestAnimationFrame(ok); }); }; }); };
+  var zall = [], znar = [], zlow = []; for (var zvp of nb ? [1366, 1280] : [1366]) { if (zvp === 1280) { await z.ctx.close(); z = await session({ width: 1280, height: 720 }, '&board=new'); } if (nb) await manual6(z.page); else await z.page.evaluate(function () { window.__see = async function () {}; });
   if (nb) zlow.push(await z.page.evaluate(function () { var b = document.querySelector('.cc-pin [data-item="imro8rmka2y"] .bd-num-steps button:last-child'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = function (v) { var e = document.elementFromPoint(x, v); return !!e && e.closest('button') === b; }, u = 0, d = 0; while (u < 40 && on(y - u - 0.5)) u += 0.5; while (d < 40 && on(y + d + 0.5)) d += 0.5; return u + d; }));
   for (var ztab of nb ? ['', 'startup', 'power', 'cooldown', 'emergency'] : ['']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
-  zall.push(await z.page.evaluate(function (nb) {
+  zall.push(await z.page.evaluate(async function (nb) {
     var btns = [].slice.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'));
-    var bad = [], small = 0, shrunk = 0, stolen = 0, minZoneW = 1e9, minZoneH = 1e9, sc = parseFloat(getComputedStyle(document.querySelector('.pwr-board-stage')).transform.match(/matrix\(([^,]+)/)[1]);
+    var bad = [], small = 0, shrunk = 0, stolen = 0, minZoneW = 1e9, minZoneH = 1e9, sc = nb ? parseFloat(document.querySelector('.pp-col .cc-panel').style.zoom) : parseFloat(getComputedStyle(document.querySelector('.pwr-board-stage')).transform.match(/matrix\(([^,]+)/)[1]);
     // A point another TILE's control is painted over is that control's (a neighbour wins where zones meet, and
     // two number boxes already overlap on the board); it counts as the arrow's only if it lands on nothing else.
     var curTile = null;
@@ -444,37 +462,45 @@ function ck(name, ok, detail) {
       if (e && b && t && t !== curTile && (!nb || e.closest('button, .bd-num-frame'))) return b;   // the older board: as rc3 had it
       return e && e.closest('button');
     }
-    btns.forEach(function (b) { curTile = b.closest('[data-item]');
-      var r = b.getBoundingClientRect(); if (r.width < 2 || getComputedStyle(b).visibility === 'hidden') return;   // the charging box is hidden in AUTO: no zone to hit
-      if (Math.abs(r.height - 14 * sc) > 1.5) shrunk++;                       // visuals unchanged
+    for (var b of btns) { await __see(b); curTile = b.closest('[data-item]');
+      var r = b.getBoundingClientRect(); if (r.width < 2 || getComputedStyle(b).visibility === 'hidden') continue;   // the charging box is hidden in AUTO: no zone to hit
+      if (nb ? r.height < 11.5 * sc || r.height > 14.5 * sc : Math.abs(r.height - 14 * sc) > 1.5) shrunk++;                       // visuals unchanged; the column's lowest boxes are 26 high, 12 an arrow
       var up = b.parentNode.firstChild === b, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       // 24 screen px zone: probe the far end of it, 11 px beyond the visual edge, and 11 px to the right
-      var yFar = up ? r.top - 10.5 : r.bottom + 10.5;
-      if (hit(cx, yFar, b) !== b) bad.push('v'); if (hit(r.right + 5, cy, b) !== b) bad.push('h');
-      if (hit(cx, cy, b) !== b) bad.push('c');
-    });
+      var yFar = up ? r.top - 10.5 : r.bottom + 10.5, sl6 = b.closest('.cc-slot'); if (sl6 && !up && b.closest('.pp-box') === sl6.lastElementChild) yFar = Math.min(yFar, sl6.getBoundingClientRect().bottom - 1.5);   // the last box of a page: to the page's end, below it nothing can be pressed (2026-12-27; 19 px at 1366x768)
+      if (hit(cx, yFar, b) !== b) bad.push('v ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down')); if (hit(r.right + 5, cy, b) !== b) bad.push('h ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down'));
+      if (hit(cx, cy, b) !== b) bad.push('c ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down'));
+    }
     // negative control: no other board button's centre may be swallowed by a zone
-    [].forEach.call(document.querySelectorAll('.pwr-board-stage button'), function (b) {
+    [].forEach.call(document.querySelectorAll('.pwr-board-stage button' + (nb ? ', .pwr-board-stage .bd-num-frame input' : '')), function (b) {
       if (b.closest('.bd-num-steps')) return;
       var r = b.getBoundingClientRect(); if (r.width < 2) return;
       var h = hit(r.left + r.width / 2, r.top + r.height / 2, null);
       if (h && h !== b && h.closest('.bd-num-steps')) stolen++;
     });
-    return { n: btns.length, seen: btns.filter(function (b) { return b.getBoundingClientRect().width >= 2; }).length, bad: bad.length, shrunk: shrunk, stolen: stolen, sc: sc };
+    return { n: btns.length, seen: btns.filter(function (b) { return b.getBoundingClientRect().width >= 2; }).length, bad: bad.length, which: bad, scrolls: nb && innerWidth === 1366 ? +(document.querySelector('.pp-col .cc-slot').scrollHeight - document.querySelector('.pp-col .cc-slot').clientHeight > 1) : 0, shrunk: shrunk, stolen: stolen, sc: sc };
   }, nb));
-  znar = znar.concat((await z.page.evaluate(function () {
-    return [].map.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'), function (b) {
+  znar = znar.concat((await z.page.evaluate(async function () { var out = [];
+    for (var b of document.querySelectorAll('.pwr-board-stage .bd-num-steps button')) { await __see(b); out.push(one(b)); } return out.filter(Boolean);
+    function one(b) {
       var r = b.getBoundingClientRect(); if (r.width < 2 || getComputedStyle(b).visibility === 'hidden') return null;
       var cx = r.left + r.width / 2, cy = r.top + r.height / 2, on = function (x) { var e = document.elementFromPoint(x, cy); return !!e && e.closest('button') === b; }, L = 0, R = 0;
       while (L < 60 && on(cx - L - 0.5)) L += 0.5; while (R < 60 && on(cx + R + 0.5)) R += 0.5;
       return L + R < 23.5 ? b.closest('[data-item]').getAttribute('data-item') + ' ' + (L + R) : null;
-    }).filter(Boolean);
+    }
   })).map(function (q) { return zvp + ' ' + q; })); } }
+  /* A fresh page, each tab as it opens: until 2026-12-27 the touch areas were cut only when the window or a box changed, so in a tab opened later the arrows of DUMP SETPOINT took the foot of the keys over them. INJECTION: the cutZones() call out of board_col.js -> red */
+  if (nb) { await z.ctx.close(); z = await session({ width: 1366, height: 768 }, '&board=new'); var zkeys = 0, zcov = []; await require('./card_tabs').press(z.page, 'imrppquqg16'); await z.page.waitForTimeout(400);   /* DUMP on MAN: its box takes a number. Charging stays: a box that comes or goes cuts them all anew */
+    for (ztab of ['startup', 'power', 'cooldown', 'emergency']) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await require('./card_tabs').settled(z.page);
+    var zq = await z.page.evaluate(function () { var n = 0, out = []; [].forEach.call(document.querySelectorAll('.pp-col button, .pp-col .bd-num-frame input'), function (b) { var r = b.getBoundingClientRect(); if (b.closest('.bd-num-steps') || r.width < 2 || getComputedStyle(b).visibility === 'hidden') return; n++;
+      var hit = [[0.5, 0], [0.5, 1], [0, 0.5], [1, 0.5], [0, 0], [1, 0], [0, 1], [1, 1]].some(function (c) { var e = document.elementFromPoint(r.left + 1.5 + c[0] * (r.width - 3), r.top + 1.5 + c[1] * (r.height - 3)); return !!e && !!e.closest('.bd-num-steps'); }); if (hit) out.push((b.closest('[data-item]') || b).textContent.trim().slice(0, 12)); }); return { n: n, out: out }; });
+    zkeys += zq.n; zcov = zcov.concat(zq.out.map(function (t) { return ztab + ' ' + t; })); }
+    ck('QW6 no edge or corner of a key or a number lies under an arrow\'s touch area, in each tab as it opens, new board', zkeys > 80 && !zcov.length, zkeys + ' keys and boxes; ' + zcov.join(', ')); }
   if (nb) ck('QW6 the touch area of every step arrow is 24 px wide on the screen, beside another key too (1366x768, 1280x720)', !znar.length && zall.length === 10, znar.join(', ') || zall.length + ' tabs');
   if (nb) ck('QW6 the lower arrow of Load is 24 px high too, clear of the tabs under it (the margin back to 11 -> red, 20 and 18)', zlow.length === 2 && Math.min.apply(0, zlow) >= 23.5, zlow.join(' '));
-  var zr = zall.slice(0, nb ? 5 : 1).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
+  var zr = zall.slice(0, nb ? 5 : 1).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, which: a.which.concat(q.which), scrolls: a.scrolls + q.scrolls, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
   ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact' + nw6,
-     zr.seen >= (nb ? 30 : 4) && zr.bad === 0, JSON.stringify(zr));
+     zr.seen >= (nb ? 30 : 4) && zr.bad === 0 && zr.scrolls === 0 /* no page scrolls by an arrow's area; INJECTION: the :last-child rule out of board_ctl.css -> red */, JSON.stringify(zr));
   ck('QW6 the arrows themselves are drawn at their old size' + nw6, zr.shrunk === 0, JSON.stringify(zr));
   ck('QW6 no other board button lost its centre to a zone' + nw6, zr.stolen === 0, JSON.stringify(zr));
   await z.ctx.close(); }
@@ -524,7 +550,7 @@ function ck(name, ok, detail) {
   function spin(page) {
     return page.evaluate(function () {
       var v = document.querySelector('[data-item="imrobpq4a70"] [style*="rcpSpin"]');
-      return { dur: v ? v.style.animationDuration : 'none', flow: document.querySelector('[data-item="imsgteavgid"]').textContent.trim() };
+      return { dur: v ? v.style.animationDuration : 'none', flow: document.querySelector('[data-item="imsgteavgid"]').textContent.trim(), ring: +RD.__dev.service().assembleSnapshot().true_state.pump_flow_pct.toFixed(2) };
     });
   }
   await q.page.evaluate(function () { RD.__dev.cmd({ action: 'set_rcp', running: false }); });
@@ -547,7 +573,9 @@ function ck(name, ok, detail) {
   await cpg.evaluate(function () { RD.__dev.service().advanceCycles(600); });
   await cpg.waitForTimeout(400);
   var cold = await spin(cpg);
-  ck('QW8 a stopped RCP in cold shutdown does not spin on natural-circulation flow', cold.dur === 'none' && parseInt(cold.flow, 10) >= 1, JSON.stringify(cold));
+  /* 2026-12-27: the meter's taps stand between steam generator and pump, which the cooldown system's water passes by, so it reads about 0 here (TUNING_LOG 2026-12-27-develop-d; it read 3 %, and this check asked for 1 % or more).
+   * What must not turn the rotor is the water that does move, so that is asked of the plant (`ring`), and the meter is asked for its 0. */
+  ck('QW8 a stopped RCP in cold shutdown does not spin on the cooldown system\'s flow, and the flow meter reads about 0 beside it', cold.dur === 'none' && cold.ring >= 2 && parseInt(cold.flow, 10) < 1, JSON.stringify(cold));
   await cp.close();
 
 
@@ -955,19 +983,20 @@ function ck(name, ok, detail) {
   ck('QW12 a panel width saved in a large window leaves the board its room in a small one, and stays saved', qsw[0] > 350 && /900/.test(qsw[1]), qsw.join(' '));
   await qs.close();
   /* SIZES DRAGGED ON THE BOARD BEFORE 1.12 (RD_BOARD_SPLIT) are not the new board's: it starts at its own, leaves the old ones stored for the default board, and keeps what is dragged on it.
-   * INJECTION (2026-12-26): one key for both boards in pwr_board.js -> red, the plant 642 px wide for 964. */
+   * INJECTION (2026-12-26): one key for both boards in pwr_board.js -> red, the plant 642 px wide for 964.
+   * 2026-12-27: that the default board HAS them is measured against that board without them; the new board's own width was a stand-in until the controls took a column beside its diagram (964 -> 653 px). INJECTION: the stored sizes not read in pwr_board.js -> red. */
   var qr = async function (q, old) { var c = await browser.newContext({ viewport: { width: 1366, height: 768 } }), p = await c.newPage(); if (old) await p.addInitScript(function (v) { if (!localStorage.getItem('RD_BOARD_SPLIT')) localStorage.setItem('RD_BOARD_SPLIT', v); }, old);
     await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2' + q); await p.waitForSelector('.pwr-board-stage [data-item]', { state: 'attached' }); await p.waitForTimeout(1200); if (await p.isVisible('#missionOverlay')) await p.keyboard.press('Escape'); await p.waitForTimeout(300); return p; },
     qrw = function (p) { return p.evaluate(function () { return [Math.round(document.getElementById('viewArea').getBoundingClientRect().width), localStorage.getItem('RD_BOARD_SPLIT')]; }); }, OLDS = '{"simW":682,"bottomH":340}';
-  var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2);
+  var qr0 = await qr('&board=new', null), qrA = await qrw(qr0), qr1 = await qr('&board=new', OLDS), qrB = await qrw(qr1), qr2 = await qr('', OLDS), qrC = await qrw(qr2), qr3 = await qr('', null), qrF = await qrw(qr3);
   var qb = await qr1.locator('.bd-split-v').boundingBox(); await qr1.mouse.move(qb.x + qb.width / 2, qb.y + qb.height / 2); await qr1.mouse.down(); await qr1.mouse.move(qb.x + qb.width / 2 - 100, qb.y + qb.height / 2, { steps: 5 }); await qr1.mouse.up(); await qr1.waitForTimeout(300);
   /* the page gets the time it needs, up to 10 s, to store the drag and, after the reload, to take the stored width. GitHub's red (run 52106090196) was a real loss, mended in beginDrag: a slow machine let go of a bar that had been
    * drawn again. INJECTION, by hand 2026-12-27: saveManual() left out of the drag's end in pwr_board.js -> red. */
   await qr1.waitForFunction(function () { return /simW/.test(localStorage.getItem('RD_CARD_SPLIT') || ''); }, null, { timeout: 10000 }).catch(function () {});
   var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200);
   await qr1.waitForFunction(function (w) { return Math.abs(document.getElementById('viewArea').getBoundingClientRect().width - w) < 2; }, qrD[0], { timeout: 10000 }).catch(function () {}); var qrE = await qrw(qr1);
-  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrA[0] - 200 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }), JSON.stringify([qrA, qrB, qrC, qrD, qrE]));
-  await qr0.context().close(); await qr1.context().close(); await qr2.context().close();
+  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrF[0] - 100 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }), JSON.stringify([qrA, qrB, qrC, qrD, qrE, qrF]));
+  await qr0.context().close(); await qr1.context().close(); await qr2.context().close(); await qr3.context().close();
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
   var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
   await qm.goto('file:///' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/').replace(/^\//, '') + '?engine=pwr2&channel=public');
@@ -1164,7 +1193,7 @@ function ck(name, ok, detail) {
   for (const nb7 of [false, true]) for (const qv of [[1600, 1000], [1366, 768]]) {
     var qp = await browser.newPage({ viewport: { width: qv[0], height: qv[1] } }); await qp.goto(BASE + (nb7 ? '&board=new' : '')); await qp.waitForFunction(function () { return window.RD && RD.PwrBoard && RD.PwrBoard.lastSnapshot && RD.PwrBoard.lastSnapshot(); });
     if (await qp.isVisible('#missionOverlay')) await qp.click('#missionClose');
-    /* the new board (2026-12-26): the word stands beside the title "Boron target" in the Reactor tab, without the ppm still to come (both numbers stand under it). INJECTION: the word at 2.2 times its size -> red */
+    /* the new board (2026-12-27): the word stands at the right of the title BORON in the box over the tabs, without the ppm still to come (both numbers stand under it). INJECTION: the word at 2.2 times its size -> red */
     if (nb7) await require('./card_tabs').reach(qp, 'ims3wy5oym4');
     var qb = await qp.evaluate(async function (nb) {
       var v = RD.__dev.service(), out = []; v.stop();
@@ -1173,12 +1202,12 @@ function ck(name, ok, detail) {
         var sn = JSON.parse(JSON.stringify(v.assembleSnapshot())); sn.control_state.boron_adjust = d[0]; sn.automation.channels.find(function (x) { return x.id === 'boron_conc'; }).dose_remaining = d[1]; v._broadcast(sn);
         for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
         await new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(r); }); });
-        var card = nb ? I('ims3wy5oym4').closest('.cc-sec') : I('imrmtlyf64y'), a = T(nb ? card.querySelector('.cc-title') : I('ims3wxqn8e2')), z = T(I('ims3wy5oym4')), c = card.getBoundingClientRect();
-        out.push({ t: I('ims3wy5oym4').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top), out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
+        var card = nb ? I('ims3wy5oym4').closest('.pp-box') : I('imrmtlyf64y'), a = T(nb ? card.querySelector('.bd-box-title') : I('ims3wxqn8e2')), z = T(I('ims3wy5oym4')), c = card.getBoundingClientRect();
+        out.push({ title: nb ? card.querySelector('.bd-box-title').textContent : '', t: I('ims3wy5oym4').textContent.trim(), over: Math.min(a.right - z.left, a.bottom - z.top), out: Math.max(z.bottom - c.bottom, z.right - c.right, c.left - z.left) });
       }
       return out; }, nb7);
-    if (nb7) ck('QW17 the boron word, DILUTING and BORATING, clears the title "Boron target" and stays on its card at ' + qv.join('x') + ', new board',
-       qb.length === 2 && qb.every(function (x) { return /^(DILUTING|BORATING)$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
+    if (nb7) ck('QW17 the boron word, DILUTING and BORATING, clears the title BORON and stays in its box at ' + qv.join('x') + ', new board',
+       qb.length === 2 && qb.every(function (x) { return x.title === 'BORON' && /^(DILUTING|BORATING)$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
     else ck('QW17 BORON STATUS: "DILUTING 749→" and "BORATING 1249→" clear the caption and stay on the card at ' + qv.join('x'),
        qb.length === 2 && qb.every(function (x) { return /49→$/.test(x.t) && x.over <= 1 && x.out <= 0; }), JSON.stringify(qb));
     await qp.close();

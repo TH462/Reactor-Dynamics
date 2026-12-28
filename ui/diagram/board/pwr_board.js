@@ -353,18 +353,19 @@
   /* A CONTROL'S OWN BOX WINS OVER ANOTHER BOX'S ARROW ZONE. The arrows' invisible tap areas (pwr_board.css, 24 screen px) reach over the
    * neighbours once the board is small. MEASURED 2026-12-26 at 390x844: a tap on LOAD's arrows moved RATE, on HEATERS' arrows the pressure
    * setpoint, and the charging box could not be typed in. Each zone is cut out where another control is drawn, and keeps the rest.
-   * Runs when the board changes size and when a box is shown or hidden, never per frame. */
+   * A page of the control panel that scrolls (.cc-slot) shows nothing outside itself, and what stands over it stands elsewhere after a scroll: only what is on the page cuts there.
+   * Runs when the board changes size, when a box is shown or hidden and when a page of the control panel opens, never per frame. */
   var BOTH = '.pwr-board-stage *';   // the diagram, and the control panel beside it (ui/board_ctl.js): both carry the class
   var zonesOld = false;
   function clipZones() {
     if (!stage) return;
-    var C = [].map.call(document.querySelectorAll(BOTH.replace('*', '.bd-num-frame') + ', ' + BOTH.replace('*', 'button')), function (e) { return { e: e, r: e.getBoundingClientRect(), t: e.closest('[data-item]') }; })
+    var C = [].map.call(document.querySelectorAll(BOTH.replace('*', '.bd-num-frame') + ', ' + BOTH.replace('*', 'button')), function (e) { return { e: e, r: e.getBoundingClientRect(), t: e.closest('[data-item]'), s: e.closest('.cc-slot') }; })
       .filter(function (c) { return c.r.width && c.e.parentNode.className !== 'bd-num-steps' && getComputedStyle(c.e).visibility !== 'hidden'; });
-    var W = [].map.call(document.querySelectorAll(BOTH.replace('*', '.bd-num-steps button')), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]') }; });
+    var W = [].map.call(document.querySelectorAll(BOTH.replace('*', '.bd-num-steps button')), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]'), s: b.closest('.cc-slot') }; });
     W.map(function (a) {   // all reading first, then all writing
       var w = parseFloat(a.z.width), h = parseFloat(a.z.height), k = a.r.width / a.b.offsetWidth; if (!(w && h && k)) return null;
       var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k + (parseFloat(a.z.left) || 0), X = [0, w], Y = [0, h];
-      var H = C.filter(function (c) { return c.t !== a.t; }).map(function (c) { return [c.r.left / k - x0, c.r.right / k - x0, c.r.top / k - y0, c.r.bottom / k - y0]; })
+      var H = C.filter(function (c) { return c.t !== a.t && (!a.s || c.s === a.s); }).map(function (c) { return [c.r.left / k - x0, c.r.right / k - x0, c.r.top / k - y0, c.r.bottom / k - y0]; })
         .filter(function (q) { return q[0] < w && q[1] > 0 && q[2] < h && q[3] > 0; });
       if (!H.length) return '';
       H.forEach(function (q) { X.push(q[0], q[1]); Y.push(q[2], q[3]); });
@@ -2317,6 +2318,7 @@
     // tap-or-hold machine so speed (S/M/F), tap-vs-hold and the pressed cue all match a click.
     driveRod: function (group, direction, down) { var d = driver(); return !!(d && d.driveRod && d.driveRod(group, direction, down)); },
     columns: function () { var a = document.querySelector('.app.pwr-synoptic'); if (a) applyManual(a); },   // the panel's width, before the diagram's room is measured (ui/board_cards.js)
+    cutZones: clipZones,   // another page of the control panel stands open (ui/board_col.js)
     layout: layout,   // the phone gives the plant another size inside the same board (ui/board_phone_cards.js)
     refreshLayout: function () { layout(); if (scanPorts()) buildPipes(); },
     rescanPorts: function () { if (scanPorts()) buildPipes(); },
