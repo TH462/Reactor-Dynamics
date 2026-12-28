@@ -11722,6 +11722,8 @@ Full stack, seeds 42 / 7 / 11, 10x, hands off. Before = 4b4f8754.
 | Outside steam break: injection starts | 122.5 / 120 / 121 s | **115.5 / 115 / 112 s** |
 | Pumps off, 60 °F/h for 2½ h: head boils when pressure falls to | 1000 psi | **917 psi** |
 
+The times are on the ride's clock, and the fault goes in at 5 s, with severity 1: the tube rupture's 41 s is 36 s after the break, the large break's 16 s is 11.
+
 **Three Mile Island against the record.** The accident chronology (NUREG/CR-1250 Vol. II Pt 2) has the system reach saturation at 5 min 50 s: *"steam is being formed rapidly enough to reverse pressure decline"*, and level off scale at 5 min 51 s. Our head first boils at 11 min 30 s; before, at 1 h 58 min. No document found says when steam first stood in the head itself.
 
 ### 143.4 Why 0.13 % and 0.65 %

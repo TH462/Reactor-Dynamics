@@ -85,8 +85,8 @@
    *     temperature (McFetridge and Garner, Westinghouse 1978, ML19241B685, p. 1-1). Ginna's head was hot. The
    *     same study gives "the current standard plant design" 0.36 percent, four loops too (section 3-21): with it
    *     the guide tubes below would have to carry 1.8 %. Ginna's 5.6 / 6.5 % is the TOTAL core bypass.
-   *     The walkthroughs are insensitive to it, 0.1 to 3 %; a small break's head steam is not
-   *     (0.82 / 0.54 / 0.44). Table: Blueprint/PWR2_VALIDATION.md section 136.
+   *     What the size does to the plant, with the stirring below: Blueprint/PWR2_VALIDATION.md section 143.4
+   *     (section 136 is from before the stirring).
    * IT NEEDS FORCED FLOW. What drives it is the pressure the pump puts across the core; in natural
    * circulation the column's own weight uses that up, so `drivers.forced` (Layer 4: rotor speed
    * over rated) takes it to zero on the coastdown and `1 - downcomer void` when there is no
