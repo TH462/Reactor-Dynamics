@@ -170,5 +170,30 @@
   var LIKE = { pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
   var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
-  RD.BoardSystems = { LOOP: LOOP, HOVER: HOVER, PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
+  /* WHAT THE POINTER IS ON, for a reading, a gauge or a word that is a copy and no item of the board (newcomer, 2026-12-28: the round ΔREF gauge explained the Source range, TREF nothing). The place of the pointer says nothing about them: the board's own
+   * tiles are hidden there, where the old board had them. A copy names its reading (`data-rd`); one that no reading of the board stands behind has its item here, or its own text. Gate: test/verify_gauges_ui.js */
+  var SAY = { '=trip': 'imrsk4xz2dm', '=way': 'bdLoadRate', '=flowpct': 'pvFlow', '=rhr': 'pvRhrPump', '=cool': 'pvCooler', '=w:boron': 'ims3wy5oym4', pvEdgeSi: 'ims3vqox0fc', pvEdgeMake: 'pvAcidTee' },
+    TEXT = {
+      '=tref': { title: 'TREF', brief: 'The coolant temperature that belongs to the load: 547 °F with no load, 580 °F at full load.', detail: 'It moves by itself when the load changes. Coolant temp minus TREF is ΔREF, so ΔREF reads 0 when Coolant temp is at TREF. You bring it there with the rods or the boron.' },
+      '=temp': { title: 'Containment air', brief: 'The temperature of the air inside the containment, the building around the reactor.' },
+      '=fans': { title: 'Containment fans', brief: 'They cool the air inside the containment, the building around the reactor.' },
+      '=cspray': { title: 'Containment spray', brief: 'It sprays water into the containment when the pressure there gets high, which cools the steam and lowers the pressure. It starts by itself at 30 psig (207 kPa).' }
+    }, ARC = { dref: 'bdTrefDev', sur: 'imro6qsncb9', dt: 'imro6qpci2d' };
+  function real(i) { i = String(i || '').replace(/^~+/, ''); return TEXT[i] || SAY[i] || /^=[mw]:|^=turb$/.test(i) ? i : i.replace(/^=/, ''); }
+  function sayAt(t, x, y) {
+    var c = t.closest('[data-rd]'), g = t.closest('.cc-tag, .pp-ri, .pp-li'), i = c ? real(c.getAttribute('data-rd')) : '', own = function (e) { return real(e.getAttribute('data-tag') || e.getAttribute('data-li') || (e.querySelector('[data-rd]') || { getAttribute: function () { return ''; } }).getAttribute('data-rd')); };
+    if (t.closest('.pp-dev')) return 'bdTrefDev';   // the bar over the rod keys, its word and its ends
+    if (g && (!i || /^=[mw]:|^=turb$/.test(i) && !SAY[i])) i = own(g);   // the caption; or a word on what the system does, behind its reading
+    if (!i && (c = t.closest('.cc-tank[data-of]'))) i = c.getAttribute('data-of');
+    if (!i && (c = t.closest('.pp-cl'))) {   // a round gauge: its arc and the space inside it
+      if (t.closest('.pp-w')) i = ARC.dref; else [].some.call(c.querySelectorAll('[data-gauge]'), function (q) { var r = q.getBoundingClientRect(), k = q.getAttribute('data-gauge'); if (!(x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4)) return false; i = ARC[k] || (c.querySelector('.pp-use[data-li]') || c.querySelector('[data-li="imro6rctcgm"]')).getAttribute('data-li'); return true; });
+    }
+    if (!i && t.closest('.pp-col .bd-box-title') && t.textContent === 'BORON') i = 'ims2jva1ff5';   // the one box whose name stands before a figure as its caption
+    /* the control panel: a caption belongs to what follows it in its box */
+    if (!i && (c = t.closest('.pp-text, .bd-cap')) && t.closest('.pp-col')) { if (c.querySelector('[data-rd]')) i = own(c); for (var n = c.nextElementSibling; n && !i; n = n.nextElementSibling) i = n.getAttribute('data-item') || (n.querySelector('[data-rd]') ? own(n) : ''); }
+    /* a drawing lies over the words (the arcs over Containment), or the words let the pointer through (the tanks) */
+    if (!i && !t.closest('.pp-col, [data-item], [data-scanner-hint]')) [].some.call(t.closest('.pwr-board-stage').querySelectorAll('.cc-tag, .pp-li, .cc-tank[data-of]'), function (e) { var r = e.getBoundingClientRect(); if (!r.width || getComputedStyle(e).visibility === 'hidden' || x < r.left || x > r.right || y < r.top || y > r.bottom) return false; i = e.getAttribute('data-of') || own(e); return true; });
+    return i ? SAY[i] || TEXT[i] || i : null;
+  }
+  RD.BoardSystems = { LOOP: LOOP, HOVER: HOVER, SAY: SAY, TEXT: TEXT, sayAt: sayAt, PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
 })();

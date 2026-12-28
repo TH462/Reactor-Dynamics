@@ -40,6 +40,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **A pause sends no snapshot,** so anything held for the eye by wall time stays held. `BoardGauges.settle` draws the last reading once more without the hold.
 - **Watch field `lead`:** "Something from step 2 has come undone" is wrong for a reading that drifted out.
 - **The routes harness never gave the speed back** after the service had dropped it to 10×, so a night at 600× was ridden at 10×: 1163 s in place of 44. Repaired for this leg only; the other legs' rides are not re-measured.
+- **After the newcomer's play-through.** Step 7 stood at 1x for 40 plant-minutes: its first row is a wait and its `cmd` belongs to row 2, so it needs `wait_first` (the only such step of ten walkthroughs without it; `run_grid_day` 8). The scanner matched the pointer with the HIDDEN tiles of the old board: nearly every reading of the new board showed another item's text; `RD.BoardSystems.sayAt` names the item from the element (`verify_grid_day_ui`, 165 captions and figures). Numbers: `Blueprint/walkthrough_steps/03e_grid_day.md`.
 
 ## Session log — 2026-12-28-develop-h (lane/opt13: less work per picture and per plant step, for 1.13)
 

@@ -3583,6 +3583,8 @@
   };
   /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
   function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'press' || reason === 'order'; }
+  /* the step still asks for the slower clock: SLOW is not lit, a line waits for the player's hand, a rod button is down, or a trip block is off */
+  function cklSlowStands(s) { var a = cklActiveStep(s), K = RD.CklShort; return !!a && (K.most10(a.st, a.ck) || K.blkAsked(a.st, a.ck) || cklRodsMoving(s)); }
   function speedSnapText(snap) {
     var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time'; if (snap.to === 1) base = base.replace('Slowed to 10×', 'Slowed to 1×');   // a lost trip block
     return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
@@ -3724,6 +3726,8 @@
        *    is '' on each, and "new alarm: Subcooling Lost" stood in red over a fresh plant (played 2026-12-27; verify_start_slb) */
       if (((s.metadata && s.metadata.time_acceleration) || 1) > noteRate || warpNote.epoch !== s.metadata.timeline_epoch) warpNote = null;
       else if (warpNote.step !== cklNoteStepKey(s)) retireWarpNote();
+      /* "Do the line marked Now." goes when no line is marked: the rods are let go and the reading is back (newcomer, 2026-12-28, A Day on the Grid 7: it stood for a minute over a card that said "In range") */
+      else if (slowedByStep(warpNote.reason) && !cklSlowStands(s)) warpNote = null;
     }
     if (warpNote) {
       cls = slowedByStep(warpNote.reason) ? 'dropped caution' : 'dropped';   // red is for a trip or an alarm
@@ -8097,7 +8101,7 @@
   /* the rods are due, or their wait runs: which rules, and the speed the head line names */
   function cklDueKey(pr, ck) {
     var st = pr && !ck.complete ? pr.steps[ck.step_index] : null, K = RD.CklShort;
-    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.standState(st, ck) + ((ck.stand || {}).side || '') : '') + (K.most10(st, ck) ? '/slow' : '');
+    return !st || !K.is(st) ? '' : 'd' + K.due(st, ck).join() + (K.band(st) ? '/' + K.standState(st, ck) + ((ck.stand || {}).side || '') + ((ck.stand || {}).close ? 'c' : '') : '') + (K.most10(st, ck) ? '/slow' : '');
   }
   /* plant time goes back (Rewind step, an earlier save), or it is another timeline (a later save): a cue seen before that has not come here. No snapshot: a save was loaded */
   function cklCueClock(s) {
@@ -8609,6 +8613,7 @@
       var last = ck.complete ? pr.steps.length - 1 : Math.min(ck.step_index, pr.steps.length - 1);
       for (var k = 0; k <= last; k++) { if (pr.steps[k].trend) tr = pr.steps[k].trend; if (pr.steps[k].window) win = pr.steps[k].window; }
     }
+    var whole = win === 'all'; if (whole) win = 43200;   // the whole run (chartWindowEff); the old board shows 12 hours
     /* THE ACTIVE STEP'S `pair: [a, b]` OWNS THE TOP TWO LANES (lower power 2 review, 2026-10-15): drawChart never
      * demotes a pair series to a numeric row while another can go, and stacks the pair first, in pair order. MEASURED,
      * Edge 1600x1000: two lanes fit, so lower power 2's Tavg and raise power 4's TAVG / TREF drew no trace. */
@@ -8616,7 +8621,7 @@
     var pairNow = stNow && Array.isArray(stNow.pair) ? stNow.pair.slice(0, 2) : null;
     if (String(pairNow) !== String(cklChart.pair || null)) { cklChart.pair = pairNow; if (tr || win) instrTrendRedraw(); }
     if (!tr && !win) { if (cklChart.saved) restoreCklChart(); return; }
-    var key = pr.id + '|' + (tr || []).join(',') + '|' + win;
+    var key = pr.id + '|' + (tr || []).join(',') + '|' + win + (whole ? 'all' : '');
     if (key === cklChart.key) return;
     if (!cklChart.saved) cklChart.saved = { series: Object.assign({}, ui.series), side: Object.assign({}, ui.seriesSide), window: ui.window, windowAuto: ui.windowAuto, rung: null };
     cklChart.key = key;
@@ -8627,7 +8632,7 @@
       ui.series = next; ui.seriesSide = sides;
     }
     if (win) {
-      cklChart.pin = win; ui.window = win; ui.windowAuto = false; ui.windowPicked = false;
+      cklChart.pin = win; cklChart.whole = whole; ui.window = win; ui.windowAuto = false; ui.windowPicked = false;
       var was = cklLightRung(win);
       if (cklChart.saved.rung == null) cklChart.saved.rung = was;
       CHART_RECORD_SEC = Math.max(CHART_RECORD_SEC, win);
@@ -10581,7 +10586,7 @@
   }
   function chartWindowEff(t1) {
     var own = axis().len; if (typeof own === 'number') return own;
-    if (own === 'all') { if (!chartBuf.length) return 60; var all = Math.max(10, t1 - chartBuf[0].t); return Math.pow(1.01, Math.ceil(Math.log(all) / Math.log(1.01) - 1e-6)); }   // grows by 1 % at a time, so the columns do not crawl at every sample
+    if (own === 'all' || own == null && cklChart.whole && !ui.windowAuto && !ui.windowPicked && !oldBoard()) { if (!chartBuf.length) return 60; var all = Math.max(10, t1 - chartBuf[0].t); return Math.pow(1.01, Math.ceil(Math.log(all) / Math.log(1.01) - 1e-6)); }   // grows by 1 % at a time, so the columns do not crawl at every sample
     var w = chartWindowWanted(t1); if (!w || !ui.windowAuto && ui.windowPicked || !ends_() || !chartBuf.length) return w;
     var run = t1 - chartBuf[0].t, full = CHART_AUTO_STEPS[0];
     CHART_AUTO_STEPS.forEach(function (s) { if (s <= run + 0.5) full = s; });
@@ -11398,7 +11403,9 @@
     'Control Bank Fully Inserted': 'Ctrl Bank Inserted', 'Pump Suction Press': 'Pump Suct Press', 'PORV Tailpipe Temp': 'Tailpipe Temp',
     'HPI Discharge Press': 'HPI Disch Press', 'AFW Discharge Press': 'AFW Disch Press', 'Accumulators Discharging': 'Accum Discharge',
     'Condenser Cooling Water Temp': 'CW Temp' };
-  function laneName(s) { return chartAt && LEFT_NAME[s.id] || LANE_NAME[s.label] || s.label; }
+  /* the new board: a lane has the name the reading has on that board (newcomer, 2026-12-28: "Coolant temp" in the step and on the gauge, "Tavg" on the chart). The picker and the Indications tab keep the long name */
+  var BOARD_NAME = { tavg: 'Coolant temp', tref: 'TREF', power: 'Reactor power', mwe: 'Output', pressure: 'Primary pressure', pzr_level: 'Pressurizer level', sg_level: 'Steam gen. level', subcool: 'Subcooling', steam_p: 'Steam pressure', rcs_flow: 'Coolant flow' };
+  function laneName(s) { return chartAt && LEFT_NAME[s.id] || !oldBoard() && !engSimp() && BOARD_NAME[s.id] || LANE_NAME[s.label] || s.label; }
   var laneDom = null;   // { key, host, lanes: [{ chrome, rng, val, phys }], nums: [{ val, phys }], tag }
   function setTxt(el, s) { if (el && el.__t !== s) { el.__t = s; el.textContent = s; } }
   function setPos(el, prop, s) { if (el && el['__' + prop] !== s) { el['__' + prop] = s; el.style[prop] = s; } }
@@ -11460,7 +11467,7 @@
       if (numRows.length) {
         h += '<div class="lane-nums">' + numRows.map(function (R) {
           return '<div class="lane-num' + (R.hot ? ' hot' : '') + '" data-ser="' + esc(R.ser.id) + '" style="--cf:' + R.ser.c + '">' +
-                   '<span class="lane-name" style="color:' + R.ser.c + '">' + mesc(chartAt ? laneName(R.ser) : R.ser.label) + '</span>' +
+                   '<span class="lane-name" style="color:' + R.ser.c + '">' + mesc(chartAt || !oldBoard() && BOARD_NAME[R.ser.id] ? laneName(R.ser) : R.ser.label) + '</span>' +
                    '<span class="lane-numv"><span class="lv-n"></span>' +
                      (R.dval == null ? '' : ' <span class="lane-value-phys"></span>') +
                    '</span>' +
@@ -14296,8 +14303,10 @@
       // the control. The reactor vessel is pointer-events:none so the rod buttons
       // beneath stay reachable (pwr_board buildStage) — over it the event lands on
       // the bare stage, and geometry answers instead.
-      var id = (lessonOn() && RD.LessonView.itemOf(t)) || board.itemIdFor(t) || board.itemIdAt(e.clientX, e.clientY);
-      var desk13 = !!(RD.BoardCtl && RD.BoardCtl.col()), tab13 = function (x) { return desk13 && x && RD.BoardTabWords ? RD.BoardTabWords.text(x) : x; };   // its tabs have other names than the texts were written with
+      var desk13 = !!(RD.BoardCtl && RD.BoardCtl.col()), id = (lessonOn() && RD.LessonView.itemOf(t)) || board.itemIdFor(t);
+      if (!id && desk13) { id = RD.BoardSystems.sayAt(t, e.clientX, e.clientY); if (id && id.title) return { key: 'say:' + id.title, title: id.title, brief: id.brief, detail: id.detail || '', inherited: false }; }
+      if (!id && !(desk13 && t.closest('.pp-col, [data-scanner-hint]'))) id = board.itemIdAt(e.clientX, e.clientY);
+      var tab13 = function (x) { return desk13 && x && RD.BoardTabWords ? RD.BoardTabWords.text(x) : x; };   // its tabs have other names than the texts were written with
       if (!id && desk13) { id = board.pipeIdAt(e.clientX, e.clientY, 7); if (id && !RD.PwrBoardInspect.own(id)) id = null; }   // on the desktop board of 1.13 a pipe that has a text of its own says it
       var info = id ? board.inspect(desk13 && RD.BoardSystems.HOVER[id] || id) : null;
       if (info) {
@@ -16108,7 +16117,7 @@
         chartBands: function () { var o = {}; Object.keys(chartRange).forEach(function (k) { var h = chartRange[k], e = chartLastExt[k];
           o[k] = { lo: h.lo, hi: h.hi, small: h.small, vmin: e ? e[0] : null, vmax: e ? e[1] : null }; }); return o; },
         chartMeans: function () { return chartLastMeans; }, seriesNoise: function () { return prof().series.filter(function (s) { return s.get; }).map(function (s) { return { id: s.id, get: s.get, sd: seriesNoise(s), wander: s.wander || 0 }; }); }, setWindow: function (w) { ui.window = w; ui.windowAuto = false; chartRange = {}; },
-        drawChart: function () { drawChart(); },
+        drawChart: function () { drawChart(); }, chartSpan: function () { return chartWindowEff(chartBuf[chartBuf.length - 1].t); },
         seriesText: function (id, v) { return prof().series.filter(function (s) { return s.id === id; })[0].fmt(v); },   /* verify_coach_ui: the unit a row prints (#840 F8) */
       };
     }

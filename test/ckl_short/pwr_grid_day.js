@@ -1,6 +1,6 @@
 /* What A Day on the Grid adds to run_ckl_short.js and run_style.js; keys are step numbers. Fields: Blueprint/SHORT_STEP_GUIDE.md. One range and the same two rules in every step from 2 on (#529). */
 module.exports = function (h) { return {
-  /* the range, both rules and the numbers */ over: { 2: 85, 3: 85, 4: 97, 5: 74, 6: 85, 7: 104, 8: 88 },
+  /* the range, both rules and the numbers */ over: { 2: 85, 3: 85, 4: 97, 5: 74, 6: 85, 7: 104, 8: 92 },   /* 8: 88 -> 92, 2026-12-28: the line says that the chart now shows the whole day */
   known: {},
   /* goal lines that print "MW" as the turbine card does (run_style, the bare-MW rule) */
   exempt: ['Lower the load to 50 MW for the night.', 'Raise the load to 100 MW for the morning.'],

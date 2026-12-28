@@ -2834,6 +2834,8 @@
     /* THE WORD SAYS WHERE THE READING IS, also while the upper limit has no line of its own yet (`hi_from`, `hi_done`, `hi_to`: the Load comes first). Gauntlet, 1.12.0-rc7: "In range" in green at ΔREF +12.0 beside "between 0.0 and +7.0" */
     var high = !top && q.hi != null && v > q.hi - (w.hiOn ? m : 0); if (high === !!w.hiOn) w.hiT = null; else if (w.hiT == null) w.hiT = t; else if (t - w.hiT >= WHEN_HOLD_S) { w.hiOn = high; w.hiT = null; } if (top) w.hiOn = false;
     w.stand = !w.out && w.hiOn ? { s: 'out', side: 'hi' } : w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
+    /* A STEP THAT OPENS AT THE LIMIT (newcomer, 2026-12-28, A Day on the Grid 7: "In range" in green over ΔREF -5.1). One noisy reading is all the step has, and no trend yet: for the first half minute, within three margins of a limit, the word says where the reading stands */
+    if (w.stand.s === 'in' && c.enterT != null && t - c.enterT < SOON_OVER / 2) { var by = past(v, 3 * m); if (by) w.stand = { s: 'soon', side: by, close: true }; }
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
    * falls. MEASURED, Raise Power 4 with no taps: -7 °F at 90 s, -14.8 at 199 s, back in the band by 420 s; obeying the rule on the way down cost 16 to 21 taps. ΔREF has turned when its mean stands

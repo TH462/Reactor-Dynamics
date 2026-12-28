@@ -40,6 +40,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A long wait counts in minutes.** "133 of 210 min", not "8000 of 12600 s".
 - **"Load left alone" counts only at the load of the step.** Steps 3 to 5 and 7 of the new walkthrough could end with another number in Load.
 - **The colour of a gauge is current when the clock stops.** A figure that had just come back into the range of a step stayed yellow for the whole pause.
+- **A Day on the Grid, after a newcomer played it:** step 7 runs at the speed of the other steps and goes back to it after a correction; step 8 shows the whole day on the chart; the texts say what the rods do, that the water cools at first when the boron goes up, why the low pressure alarm can come in step 5, and why rods and boron do not end where they began.
+- **New board:** pointing at a reading, a round gauge or a caption shows the text of that item (nearly every one showed another item's text, or none). The lines on the chart have the names of the gauges (Coolant temp, TREF, Output). "Cooldown rate" reads "Heatup rate" while the water warms. The line "Slowed to 10×" goes when nothing is left to do. A step that opens beside a limit says "Close to −5.0", not "In range". Rewind no longer covers the seconds of the clock.
 - **The head of a walkthrough's card says its name once:** Hold Full Power, Pressure Control, Steam Generator Level and A Day on the Grid had it twice.
 
 ### For 1.13, not 1.12 — the plant (2026-12-27)
