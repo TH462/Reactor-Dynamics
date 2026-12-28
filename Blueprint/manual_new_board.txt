@@ -982,13 +982,13 @@ The main steam isolation valve (MSIV) is in the steam line between the steam gen
 | Speed, above the generator on the drawing | 1800 rpm | Falls after a trip |
 ===
 | **Output** | 100 MWe | What the generator is really making |
-| **Governor** | 95 % | How far the turbine's steam valve is open. At 100 % the turbine can take no more |
+| **Control valve** | 95 % | How far the turbine control valve is open, also called the governor valve. At 100 % the turbine can take no more |
 | **Speed** | 1800 rpm | Falls after a trip |
 >>>
 <<<
 **LOAD** shows what you asked for as soon as you type it. **OUTPUT** shows where the turbine has got to.
 ===
-All three are on the diagram. **Governor** and **Speed** are there when **Readings** is set to **All**, and while you point at **LATCH**.
+All three are on the diagram. **Control valve** and **Speed** are there when **Readings** is set to **All**, and while you point at **LATCH**.
 >>>
 <<<
 
@@ -1852,6 +1852,11 @@ An SI signal or a loss of outside power switches the heaters off. Press **AUTO**
 | **ECCS** | Emergency core cooling system: the injection pumps and the accumulator |
 ===
 | **ECCS** | Emergency core cooling system: the injection pumps and the accumulator. **ECCS** on the control panel, **Injection** on the diagram |
+>>>
+<<<
+| **Governor** | The valve that lets steam into the turbine |
+===
+| **Governor valve** | Another name for the turbine control valve, which lets steam into the turbine |
 >>>
 <<<
 | **Load** | The electricity you ask the generator to make |

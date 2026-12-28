@@ -51,7 +51,7 @@
   /* One name per reading, wherever it stands: 'long|short', the short one in a small window. */
   var NAME = {
     imrr4fnxhlc: 'Hot leg|Hot', imrr4g29a7c: 'Cold leg|Cold', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
-    ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Auxiliary pump|Aux. pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor|Gov.', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
+    ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Auxiliary pump|Aux. pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Control valve', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
     imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Intermediate range', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
     imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Steam valve|MSIV', '=pvSgSafe': 'Steam safety|Safety', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
@@ -61,7 +61,7 @@
   var wide = false;   // while the desktop's panel is built: it has room for the long names also where the diagram is small
   function word(x) { var a = x.split('|'); return small && !wide && a[1] ? a[1] : a[0]; }
   /* the desktop's diagram has no tab heading over a reading: there the name says by itself which part it belongs to (owner, 2026-12-28) */
-  var ALONE = { ims3w1lj7n6: 'Injection pressure|Inj. press.', imrppyp0wfo: 'Accumulator|Accum.', bdCtmtPress: 'Containment pressure|Containment' };
+  var ALONE = { imrppej8ulo: 'Control valve|TCV' /* a low window has 76 units beside the valve; TCV as MSIV stands there */, ims3w1lj7n6: 'Injection pressure|Inj. press.', imrppyp0wfo: 'Accumulator|Accum.', bdCtmtPress: 'Containment pressure|Containment' };
   function nm(id) { return word(pp() && ALONE[id] || NAME[id] || ''); }
 
   /* A reading's place, worked out by tools/board_card_outlines.js: [x, y, group, always, line, how]. x, y = its top left ('r' in how: top right). line =
@@ -705,6 +705,7 @@
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.p) put(c.p, v.p || ''); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     if (pp()) Object.keys(OFF).forEach(function (i) { var t = tile(i), v = src(i, s), c = v.n === OFF[i][0] ? tone(OFF[i][1]) : ''; if (t && t.__tone !== c) { t.__tone = c; t.classList.toggle('pp-tone', !!c); t.style.setProperty('--tone', c); } });
+    if (RD.BoardWires) RD.BoardWires.tick(s, el, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); });
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
     put(el.trip, off ? 'Reactor tripped' : 'Not tripped'); put(el.why, off ? why : 'Reactor'); el.trip.parentNode.classList.toggle('cc-tripped', off);

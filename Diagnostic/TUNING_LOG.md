@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-q (lane/turbine13: lines from mode key to number box, Control valve, for 1.13)
+
+- **The steam dump's AUTO makes its setting count only while it holds steam pressure.** Holding the coolant's temperature it does not read the box: no line, gray. State from `steam_dump_mode`, not from the lit key alone.
+- **The lines are drawn from the measured places of key and box,** never from numbers of the layout: a key over or under its box gets a stub, else a lane left of the AUTO keys, else the panel's margin (a 320 px phone, where the percent box stands in the near lane).
+- The text's name for a reading may be its full one ("Turbine control valve" for Control valve): `test/board_names.js` knows it, `ui/board_words.js` turns it to GOVERNOR for the board of 1.12; 2711 texts, 0 changed there.
+
+---
+
 ## Session log — 2026-12-28-develop-p (lane/turbine13: the feed train as one bend, for 1.13)
 
 - **A smaller pump on the same pipe is a casing of its own, not a scaled tile:** GEOM `compact` in comp_pump.js keeps the bore at 8, so flow marks and flanges stay the size they are everywhere; a scaled tile would shrink them.

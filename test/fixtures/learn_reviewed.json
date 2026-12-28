@@ -48,7 +48,7 @@
    "ΔREF shows how far the water is above (+) or below (−) the temperature this load calls for."
   ],
   "pwr_hold_power-1": [
-   "The turbine opens its valves further to get the same power from that steam, and below about 574 °F they are fully open (Governor reads 100 %).",
+   "The turbine opens its valves further to get the same power from that steam, and below about 574 °F they are fully open (Turbine control valve reads 100 %).",
    "Below that, Output falls."
   ],
   "pwr_hold_power-5": [

@@ -803,8 +803,8 @@
     ims31ngjkf8: e('Steam flow',
       'Total main-steam-line flow, on the same scale as feed flow — everything leaving the generator.',
       'Turbine plus steam dump plus any lifted safety, not turbine flow alone. Through a turbine trip ' +
-      'the governor shuts and the dump opens, and this number barely moves — which is exactly why feed ' +
-      'must follow it rather than the governor.', ST, '3.1'),
+      'the turbine control valve shuts and the dump opens, and this number barely moves — which is exactly why feed ' +
+      'must follow it rather than the control valve.', ST, '3.1'),
 
     imrqxsodu5j: e('Main feed',
       'Main feedwater control — AUTO is the three-element controller, MAN is a fixed pump speed.',
@@ -1144,8 +1144,8 @@
       'The bypass valve itself — steam from the main line to the condenser.',
       'Position follows the dump command. Its schematic fills and animates only when it is actually ' +
       'passing steam.', ST, '3.3'),
-    imrr45syy4v: e('Governor (turbine control valve)',
-      'The governor valve — how much steam the turbine is allowed to take.',
+    imrr45syy4v: e('Turbine control valve',
+      'The turbine control valve, also called the governor valve: how much steam the turbine is allowed to take.',
       'Position follows the turbine\'s load command until the valve is wide open; past that the turbine ' +
       'can take no more steam at this pressure and its output falls short of the load target. ' +
       'A tripped or unloaded turbine shuts it to a crack, so ' +
@@ -1202,7 +1202,7 @@
       'UNLOAD and TRIP do not walk: they take the load off at once.', ST, '3.4.1'),
     turbineGenerator: e('Turbine and Generator',
       'Steam turbine driving the generator — where thermal power becomes electrical power.',
-      'Steam admitted through the governor valve turns the rotor; the generator converts that to ' +
+      'Steam admitted through the turbine control valve turns the rotor; the generator converts that to ' +
       'megawatts on the grid. Blade motion tracks shaft speed (~1800 rpm when synchronized), so after ' +
       'a trip or planned offline you can watch it coast down rather than freeze.' +
       (CARDS ? ' Steam enters the high-pressure part in the middle and leaves it at both ends, up into the drum above. The drum (moisture separator reheater) ' +
@@ -1216,8 +1216,8 @@
       'Gross electrical output in MWe.',
       'The plant\'s product, and the honest measure of how much heat the secondary side is removing. ' +
       'It is also the number the grid sees, so a load rejection is this number going away suddenly.', ST, '3.4.2'),
-    imrppej8ulo: e('Governor',
-      'Steam admission valve position, 0–100 %.',
+    imrppej8ulo: e('Control valve',
+      'How far the turbine control valve, also called the governor valve, is open, 0–100 %.',
       'The turbine\'s throttle. It shuts on a trip and opens to take load; watching it against steam ' +
       'flow tells you whether the turbine or the dump is carrying the generator. About 95 % at full ' +
       'power; pinned at 100 % with MWe below the target means low steam pressure is limiting the turbine.', ST, '3.4.2'),
@@ -1241,7 +1241,7 @@
       'about 6 MWe, with the reactor unchanged.', ST, '3.5'),
     ims3v42jghn: e('Cooling water — inlet temperature',
       'Sets how cold the water entering the condenser is.',
-      'Raise it and vacuum falls: MWe drops within a minute and the low-vacuum turbine trip gets closer. The governor holds steam flow, so reactor power stays put. ' +
+      'Raise it and vacuum falls: MWe drops within a minute and the low-vacuum turbine trip gets closer. The turbine control valve holds steam flow, so reactor power stays put. ' +
       'Residual Heat Removal (RHR) cooling does not read this water. It is the one number here that represents the weather.', ST, '3.5'),
     ims3xp168iy: e('Condenser Vacuum',
       'Condenser vacuum, and the water temperature that drives it.',
@@ -1363,6 +1363,7 @@
    * through ui/board_words.js in entry(). A pair whose first sentence is no longer in the text above is a text that was edited here and not there: test/run_board_names_old.js reports it (oldMissing). */
   var OLD = {
     bdVlvPorv: { title: 'PORV: OPEN / CLOSE' },
+    turbineGenerator: { say: [['through the turbine control valve turns', 'through the governor valve turns']] },
     steamGenerator: { say: [['Steam gen. level reads up', 'STEAM GENERATOR LEVEL reads up']] },
     ims14ylw4az: { say: [
       ['Everything that moves neutrons by hand is here.',
@@ -1470,7 +1471,8 @@
     bdSgPress: { say: [
       ['Pressure of the steam in the generator, the same reading as Pressure under Steam dump.',
         'Pressure of the steam in the generator, the same reading as SG PRESS on the STEAM DUMP card.']] },
-    ims31ngjkf8: { title: 'Steam Flow' },
+    ims31ngjkf8: { title: 'Steam Flow', say: [['the turbine control valve shuts and the dump opens', 'the governor shuts and the dump opens'],
+      ['rather than the control valve.', 'rather than the governor.']] },
     imrqxsodu5j: { title: 'Steam Generator Feed' },
     ims89lnqmip: { title: 'Steam Generator (SG) FEED status' },
     bdSealInjection: { title: 'Seal injection' },
@@ -1533,7 +1535,8 @@
     ims31tq7mgc: { title: 'Dump Setpoint' },
     imrppq5r7kw: { title: 'Dump Status' },
     imrprmm4u5q: { title: 'Steam Dump Valve' },
-    imrr45syy4v: { title: 'Turbine Control Valve' },
+    imrr45syy4v: { title: 'Turbine Control Valve', say: [
+      ['The turbine control valve, also called the governor valve: how much steam the turbine is allowed to take.', 'The governor valve — how much steam the turbine is allowed to take.']] },
     imro8rmka2y: { title: 'Generator Load', say: [
       ['AND THE PLANT CAN MOVE THIS NUMBER WITHOUT YOU: if the core ΔT margin falls to the rod stop, a turbine runback starts walking load down and keeps walking it down until the margin recovers — so if you see the target falling on its own, check Margin to trip under Trips on the Reactor tab and the Overtemperature / Overpower ΔT (OTΔT / OPΔT) ROD STOP annunciators.',
         'AND THE PLANT CAN MOVE THIS NUMBER WITHOUT YOU: if the core ΔT margin falls to the rod stop, a turbine runback starts walking load down and keeps walking it down until the margin recovers — so if you see the target falling on its own, check the ΔT margin on the Nuclear Instrumentation System (NIS) card and the Overtemperature / Overpower ΔT (OTΔT / OPΔT) ROD STOP annunciators.']] },
@@ -1541,9 +1544,10 @@
       ['Load says where; Load rate says how fast.',
         'LOAD says where; RATE says how fast.']] },
     imrppeh5hkb: { title: 'Generator Output' },
-    imrppej8ulo: { title: 'Governor Valve' },
+    imrppej8ulo: { title: 'Governor Valve', say: [
+      ['How far the turbine control valve, also called the governor valve, is open, 0–100 %.', 'Steam admission valve position, 0–100 %.']] },
     imrqzuhzre3: { title: 'Condenser Vacuum' },
-    ims3v42jghn: { title: 'WATER TEMP — circulating-water inlet temperature' },
+    ims3v42jghn: { title: 'WATER TEMP — circulating-water inlet temperature', say: [['The turbine control valve holds steam flow', 'The governor holds steam flow']] },
     ims3xp168iy: { title: 'Condenser Vacuum', say: [
       ['Condenser vacuum, and the water temperature that drives it.',
         'Condenser vacuum, beside the water temperature that drives it.'],

@@ -110,6 +110,7 @@
     if (id === SI) { q = stateOf('injection', s); o = wet(q); return Object.assign({}, p, { running: o, speed: q === 'run' ? p.speed || 0.3 : o ? 0.3 : 0, temp: temp('pvSiOut', s) }); }   // it turns when its motor does, not when water moves; the cooldown system has its own pump here
     if (id === CHG) { q = stateOf('charging', s) === 'run'; return Object.assign({}, p, { running: q, speed: q ? 0.8 : 0, temp: q ? p.temp : GREY }); }   // seal water counts: at charging 0 the pump still gives 5 gpm (measured)
     if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', q, s, 'pms3x29yoq0'); }
+    if (id === FEED && !(flow('pmrr0ustj2z', s) || {}).active) return Object.assign({}, p, { running: false, speed: 0, temp: GREY });   // the feed flow it goes by counts auxiliary feed too: with main feed isolated it stood blue between two gray pipes
     if (id === FEED || id === COND) return p.running ? p : Object.assign({}, p, { temp: GREY });
     if (id === AFWV) return Object.assign({}, p, { temp: temp('pms31ro0qi0', s) });
     if (id === ACCV) return Object.assign({}, p, { temp: temp('pms3x3czo4r', s) });

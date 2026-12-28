@@ -83,7 +83,7 @@ function judge(o, must) {
   var u = o.ran.pms2kupl3b2; if (u && !o.broken && Math.sign(u.p - u.m) !== Math.sign(o.level)) out.push('the surge line runs ' + (u.p > u.m ? 'up' : 'down') + ' while the level goes by ' + o.level);
   must.forEach(function (id) { if (!o.ran[id]) out.push(id + ' stands'); }); return out;
 }
-var LOOP = ['pvHotSg', 'pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p'], STEAM = ['pmsgu7y5cn4', 'pmsgu7mar1c'], SECOND = ['pms31qm4iqh', 'pms31qjbqhy', 'pmrr0uryodr', 'pmrr0ustj2z', 'pms3l83etan'], CHG = ['pms3l178g39', 'pms3x29yoq0', 'pms3l18h7og'];
+var LOOP = ['pvHotSg', 'pms2ktktnan', 'pms3yu3x86i', 'pms3x37ze9p'], STEAM = ['pmsgu7y5cn4', 'pmsgu7mar1c'], SECOND = ['pms31qm4iqh', 'pms31qjbqhy', 'pmrr0ustj2z', 'pms3l83etan'] /* pmrr0uryodr, condensate pump to polisher, is 1 unit long since 2026-12-28: a joint, no mark fits in it */, CHG = ['pms3l178g39', 'pms3x29yoq0', 'pms3l18h7og'];
 /* tees: [branch pipe's tee, to which side its marks bend: 1 right or down, -1 left or up] */
 var STATES = [
   ['full power, boric acid going in', 'hot_full_power', [{ action: 'set_boron_adjust', rate: 0.05 }, 20], LOOP.concat(STEAM, SECOND, CHG, ['pvMake', 'pvAcid', 'pmsgu7yzs7q', 'pvToSafe']), { ims2k1rhzh3: -1, ims2k3q7ehq: 1, ims3x01kvp4: -1, pvAcidTee: -1 }],

@@ -30,10 +30,17 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — lines from a mode key to its number box, and the control valve's name (2026-12-28)
+
+- **A lit line joins the mode key in use to the number box it makes count:** green from AUTO, yellow from MANUAL, the box framed in the same colour. Pressurizer heaters and spray (AUTO to the pressure setting, MANUAL to its percent box), SG FEED, STEAM DUMP, ATMOS DUMP; desktop panel and phone. A mode without a number has no line. A box nothing reads now is gray.
+- **The turbine's steam valve is called Control valve,** as at Ginna and by the NRC; it was "Governor". The text under the pointer gives both names, the walkthroughs and the new board's manual say "turbine control valve". In a low window (1366 x 768) the diagram says TCV, as it says MSIV there. The board of 1.12 keeps its label.
+- **On the phone the unit of a number box stands in its bottom right corner;** "psi" stood against the last digit.
+
 ### For 1.13, not 1.12 — a tidier feedwater line (2026-12-28)
 
 - **Condenser, condensate pump and polisher stand under each other, and the feed pump is the bend at the height of the steam generator's inlet:** the water goes in from below and out level into the steam generator. Desktop and phone. The board of 1.12 keeps its drawing.
 - The condensate pump and the feed pump are 15 % smaller.
+- With auxiliary feed alone the feed pump is gray like its pipe; it stood blue between two gray pipes.
 - Vacuum stands under the condenser, Polisher right of its vessels, Feed flow under its pipe; the volume tank stands a little further right. On the phone Dump stands over its valve.
 
 ### For 1.13, not 1.12 — a tidier turbine area (2026-12-28)
