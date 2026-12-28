@@ -177,7 +177,7 @@
 
   function build(o, small) {
     if (!o || typeof o === 'string') o = SETS[o] || SETS[PICK];
-    if (small && o === SETS.wide) o = set(o, { wall: [526, 1131, 202, 190, 0.74] });   // room for the larger type right of the charging pump
+    if (small && o === SETS.wide) o = set(o, { wall: [526, 1131, 202, 190, 0.74], strip: Object.assign({}, o.strip, { acid: 750 }) /* its feet clear of the edge */ });   // room for the larger type right of the charging pump
     if (small && o === SETS.desk) o = set(o, { iy: A.iy + 16, t: { spray: 738, acc: 730, si: 828, chg: 842 } });   // its type is larger against the pipes: more room between pump and charging line
     var L = RD.PhoneLayout.sheet(); L.flip = {}; L.small = !!small;
     L.put = function (id, x, y, w, h, p, more) { L.at[id] = { x: x, y: y, w: w, h: h, p: p }; L.items.push([id, Object.assign({ left: x, top: y, width: w, height: h, nudge: false, showControls: false }, more)]); };

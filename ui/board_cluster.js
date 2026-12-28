@@ -35,7 +35,7 @@
     d: { dref: { s: arc(CX, 65, 60, 180), w: 11, t: [CX, 13, 100, 'c', 'pp-c1'], in: 1 }, words: [['cold', 25, 67], ['hot', 134, 67]],
       sur: { s: arc(36, 130, 25, 180), w: 6, t: [36, 83, 78, 'c', 'pp-lo'] }, nis: { s: arc(120, 130, 23.2, 180), w: 4, inn: 1 }, sr: { t: [120, 83, 84, 'c', 'pp-lo'] }, ir: { t: [120, 83, 84, 'c', 'pp-lo'] }, dt: { s: arc(203, 130, 25, 180), w: 6, t: [203, 83, 68, 'c', 'pp-lo'] } },
     ds: { dref: { s: arc(CX, 68, 60, 180), w: 12, t: [CX, 18, 110, 'c', 'pp-c1'], in: 1 }, words: [],
-      sur: { s: arc(36, 134, 28, 180), w: 7, t: [36, 76, 84, 'c', 'pp-lo'] }, nis: { s: arc(120, 134, 26, 180), w: 4.6, inn: 1 }, sr: { t: [120, 76, 84, 'c', 'pp-lo'] }, ir: { t: [120, 76, 84, 'c', 'pp-lo'] }, dt: { s: arc(203, 134, 28, 180), w: 7, t: [203, 76, 84, 'c', 'pp-lo'] } }
+      sur: { s: arc(36, 134, 32, 180), w: 7, t: [36, 76, 84, 'c', 'pp-lo'] }, nis: { s: arc(120, 134, 30, 180), w: 4.6, inn: 1 }, sr: { t: [120, 76, 84, 'c', 'pp-lo'] }, ir: { t: [120, 76, 84, 'c', 'pp-lo'] }, dt: { s: arc(203, 134, 32, 180), w: 7, t: [203, 76, 84, 'c', 'pp-lo'] } }
   };
   function build(h, R) {
     var P = PLAN[h.small ? D + 's' : D], e = el = h.stage.appendChild(h.mk('div', 'pp-rx pp-cl pp-cl-' + D)), svg = sv('svg', { width: W, height: H, 'class': 'pp-cls', 'aria-hidden': 'true' }, e); was = {}; G = { P: P, svg: svg };

@@ -296,7 +296,7 @@
   /* Places in the gauge's own px; it is scaled to its tile. stack: the arc over the trend, in a large window. mini: the same at 98 px a tile (1366x768), its trend as high as the flat gauge's was. phone: figure, bands and bar */
   var SIZE = {
     stack: { w: 138, h: 130, p: 8, name: [13, 16], num: [24, 60.5], unit: [12, 74.5], ends: 74.5, row: 89, arc: [88, 62, 12], deg: 124, foot: 54, trend: [93, 125], tag: 6, r: 8 },
-    mini: { w: 98, h: 86, p: 5, name: [11, 10.5], num: [17, 40.3], unit: [11, 52], ends: 52, row: 63, arc: [52.5, 34, 7], deg: 124, foot: 34, trend: [66, 83], tag: 53, r: 6 },
+    mini: { w: 98, h: 86, p: 5, name: [11, 10.5], num: [16.4, 43.4], unit: [11, 54], ends: 54, row: 63.5, arc: [54.5, 36, 7], deg: 124, foot: 34, trend: [66, 83], tag: 53, r: 6 },
     phone: { w: 62, h: 80, p: 4, name: [10, 13], num: [15, 29], unit: 10, sub: 10, rate: [0, 41], word: [0, 41], top: 45, low: 19, bar: [5, 9], mark: [8, 6], lim: 0, line: 1.4, r: 5 }
   };
   var STEP = 3;   // s of plant time in one part of the trend, on a fixed grid: a part once drawn keeps its shape
