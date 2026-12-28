@@ -1,20 +1,22 @@
 /* RD.BoardPanels: closing the panels round the diagram of the new desktop board (ui/board_cards.js), and the step line.
  *
- * Owner, 2026-12-25: "We could also make it obvious you can close the right panel if you want a bigger diagram on a small screen." The side panel, the chart and the alarms each have a Close
+ * Owner, 2026-12-25: "We could also make it obvious you can close the right panel if you want a bigger diagram on a small screen." The side panel and the chart each have a Close
  * button; what is closed has a button in the bar under the diagram. This is the only way on the new board: the older board's focus button is hidden there.
  *
- * THE LAYOUT MOVES ONLY WHEN THE PLAYER MOVES IT. An alarm changes the color and the words of its button, whose size is fixed; it opens nothing. Starting a walkthrough or a lesson, or
+ * THE ALARM LIST IS ALWAYS THERE (owner, 2026-12-27: "The alarm panel should always be visible and shouldnt start minimized."): no Close, no button that brings it back, and what an older version stored about it is
+ * not read. It could be closed for good before: the choice was kept from visit to visit, also between two offline files, and in a window that opened that way nothing but a button in the bar told of it.
+ *
+ * THE LAYOUT MOVES ONLY WHEN THE PLAYER MOVES IT. Starting a walkthrough or a lesson, or
  * asking to pick a moment on the chart, opens the part it needs. What the side panel leaves free goes to use (2026-12-25):
- * chart and alarms open: height is the diagram's limit, so it could not grow; it keeps its place to the pixel, the controls stay under the hand, the alarm list takes the free place beside it, with the step over it, and
- * the chart the whole width under it. Chart closed too: the alarm list stands beside the diagram in one column, and the diagram grows. Alarms closed too: the diagram stands against
- * the controls over the chart, more charts at its left (left_charts.js). All closed: it takes the whole window.
+ * chart open: height is the diagram's limit, so it could not grow; it keeps its place to the pixel, the controls stay under the hand, the alarm list takes the free place beside it, with the step over it, and
+ * the chart the whole width under it. Chart closed too: the alarm list stands beside the diagram in one column, and the diagram grows. More charts stand at its left (left_charts.js).
  *
  * THE STEP LINE has nothing of its own: step number and action come from RD.CklShort.line, checks, Rewind and Continue from the step drawn in the Instructor panel, and a press on its keys is
  * a press on that panel's keys. */
 (function () {
   'use strict';
-  var RD = window.RD = window.RD || {}, KEY = 'RD_CARD_PANELS', ON = !(RD.BoardChoice && RD.BoardChoice.classic), PARTS = { side: 'Instructor', alarms: 'Alarms', chart: 'Chart' };
-  var closed = {}, el = null, seen = {}, applied = '', phone = false, last = null, stacked = window.matchMedia ? matchMedia('(max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10)') : { matches: false };
+  var RD = window.RD = window.RD || {}, KEY = 'RD_CARD_PANELS', ON = !(RD.BoardChoice && RD.BoardChoice.classic), PARTS = { side: 'Instructor', chart: 'Chart' };
+  var closed = {}, el = null, applied = '', phone = false, last = null, stacked = window.matchMedia ? matchMedia('(max-width: 899px), (max-width: 1200px) and (max-aspect-ratio: 13/10)') : { matches: false };
   function $(i) { return document.getElementById(i); }
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
   function put(e, t) { if (e.textContent !== t) e.textContent = t; }
@@ -28,46 +30,37 @@
     var b = mk('button', 'btn cp-key'); b.type = 'button'; b.id = 'cpKey-' + k; b.appendChild(mk('b', '', words)); b.setAttribute('data-scanner-hint', hint); return b;
   }
   function closer(k, host) {
-    var b = mk('button', 'btn ghost cp-close', k === 'chart' ? 'Close the chart \u2715' : 'Close \u2715'), n = k === 'side' ? 'the side panel' : k === 'chart' ? 'the chart' : 'the alarm list'; b.type = 'button'; b.id = 'cpClose-' + k; b.setAttribute('aria-label', 'Close ' + n); b.title = 'Close ' + n;
-    b.setAttribute('data-scanner-hint', 'Close ' + n + '. A button under the diagram brings it back. With the side panel, the chart and the alarms closed the diagram is at its largest.');
+    var b = mk('button', 'btn ghost cp-close', k === 'chart' ? 'Close the chart \u2715' : 'Close \u2715'), n = k === 'side' ? 'the side panel' : 'the chart'; b.type = 'button'; b.id = 'cpClose-' + k; b.setAttribute('aria-label', 'Close ' + n); b.title = 'Close ' + n;
+    b.setAttribute('data-scanner-hint', 'Close ' + n + '. A button under the diagram brings it back. With the side panel and the chart closed the diagram is at its largest.');
     b.addEventListener('click', function (e) { e.stopPropagation(); set(k, true, true); }); host.appendChild(b); return b;
   }
   function build() {
     var app = document.querySelector('.app'), plant = document.querySelector('.plant-area'), scan = $('scannerPanel'), bar = mk('div', 'cp-bar'), keys = mk('div', 'cp-keys'); el = { app: app, bar: bar, sim: document.querySelector('.sim-controls'), right: document.querySelector('.right-col'), keys: {}, close: {} };
     app.classList.add('cp'); scan.parentNode.insertBefore(bar, scan); bar.appendChild(scan); bar.appendChild(keys);
-    el.keys.alarms = key('alarms', 'Alarms', 'Alarms. Opens the alarm list. The button names the newest alarm; it is yellow, or red for the most serious alarms.'); el.keys.alarms.setAttribute('data-alarms-key', ''); el.name = el.keys.alarms.appendChild(mk('span', 'cp-name'));
     el.keys.chart = key('chart', 'Chart', 'Chart. Opens the strip chart.'); el.keys.side = key('side', 'Instructor', '');
-    el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['alarms', 'chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button bears the first tab's name: that tab, whichever was open last
+    el.menu = key('menu', 'Main Menu', 'Main Menu. Walkthroughs, scenarios, free play and reset.'); ['chart', 'side'].forEach(function (k) { keys.appendChild(el.keys[k]); el.keys[k].addEventListener('click', function () { if (k === 'side') { var t = document.querySelector('#tabbar [data-tab="instructor"]'); if (t) t.click(); } set(k, false, true); }); });   // the button bears the first tab's name: that tab, whichever was open last
     keys.appendChild(el.menu); el.menu.addEventListener('click', function () { $('mainMenuBtn').click(); });
-    el.close.side = closer('side', $('tabbar')); el.close.chart = closer('chart', $('coShut')); el.close.alarms = closer('alarms', document.querySelector('.alarm-head'));
+    el.close.side = closer('side', $('tabbar')); el.close.chart = closer('chart', $('coShut'));
     var l = el.step = mk('div', 'cp-step'); l.hidden = true; l.setAttribute('role', 'region'); l.setAttribute('aria-label', 'Walkthrough step'); el.no = l.appendChild(mk('b', 'cp-no')); el.act = l.appendChild(mk('span', 'cp-act')); el.act.setAttribute('role', 'status'); el.need = l.appendChild(mk('span', 'cp-need'));
     el.back = l.appendChild(mk('button', 'btn cp-back', 'Rewind step')); el.go = l.appendChild(mk('button', 'btn cp-go', 'Continue \u25b6')); el.back.type = el.go.type = 'button';
     el.back.addEventListener('click', function () { press('[data-wt-rewind]'); }); el.go.addEventListener('click', function () { press('[data-ckl-check]'); }); plant.insertBefore(l, plant.firstChild);
     window.addEventListener('resize', function () { if (el && applied !== wanted()) apply(); });
   }
   /* the side panel's width with everything open, for this size of window: the same again when all is open, and the room beside the diagram while only the side panel is closed */
-  function width() { return live() && closed.w && closed.at === innerWidth + 'x' + innerHeight && !(closed.chart && closed.alarms) ? closed.w : 0; }
+  function width() { return live() && closed.w && closed.at === innerWidth + 'x' + innerHeight ? closed.w : 0; }
   function press(q) { var b = $('cklRun').querySelector(q); if (b && !b.disabled) b.click(); }
-  function wanted() { var on = live(), c = function (k) { return on && closed[k] ? 1 : 0; }; return [on ? 1 : 0, c('side'), c('chart'), c('alarms'), c('side') && el.stepOn ? 1 : 0].join(''); }
+  function wanted() { var on = live(), c = function (k) { return on && closed[k] ? 1 : 0; }; return [on ? 1 : 0, c('side'), c('chart'), c('side') && el.stepOn ? 1 : 0].join(''); }
   function apply() {
-    var w = wanted(), a = el.app.classList, side = w[1] === '1', chart = w[2] === '1', alarms = w[3] === '1'; if (w === applied) return; applied = w;
-    a.toggle('cp-side', side); a.toggle('sim-hidden', side); a.toggle('cp-nochart', chart); a.toggle('cp-noalarms', alarms); a.toggle('cp-hold', side && !chart && !alarms); a.toggle('cp-tall', side && chart && !alarms); a.toggle('cp-line', w[4] === '1'); a.toggle('cp-any', side || chart || alarms);
+    var w = wanted(), a = el.app.classList, side = w[1] === '1', chart = w[2] === '1'; if (w === applied) return; applied = w;
+    a.toggle('cp-side', side); a.toggle('sim-hidden', side); a.toggle('cp-nochart', chart); a.toggle('cp-hold', side && !chart); a.toggle('cp-tall', side && chart); a.toggle('cp-line', w[3] === '1'); a.toggle('cp-any', side || chart);
     if (width()) el.app.style.setProperty('--simcol-w', closed.w + 'px');
     if (side) { if (el.sim.parentNode !== el.bar) el.bar.insertBefore(el.sim, el.bar.firstChild); } else if (el.sim.parentNode === el.bar) el.right.insertBefore(el.sim, el.right.firstChild);
-    el.keys.side.hidden = el.menu.hidden = !side; el.keys.chart.hidden = !chart; el.keys.alarms.hidden = !alarms; el.step.hidden = w[4] !== '1';
+    el.keys.side.hidden = el.menu.hidden = !side; el.keys.chart.hidden = !chart; el.step.hidden = w[3] !== '1';
     window.dispatchEvent(new Event('resize'));   // the board, the chart and the 1/M window fit themselves again
   }
   function set(k, shut, focus) {
-    if (!el || !!closed[k] === !!shut) return; if (shut && live() && !closed.side && !closed.chart && !closed.alarms) { closed.w = Math.round(el.right.getBoundingClientRect().width); closed.at = innerWidth + 'x' + innerHeight; } closed[k] = !!shut; save(); if (last) step(last); apply(); if (last) alarms(last);
+    if (!el || !PARTS[k] || !!closed[k] === !!shut) return; if (shut && live() && !closed.side && !closed.chart) { closed.w = Math.round(el.right.getBoundingClientRect().width); closed.at = innerWidth + 'x' + innerHeight; } closed[k] = !!shut; save(); if (last) step(last); apply();
     if (focus && live()) (shut ? el.keys[k] : k === 'chart' ? $('chartOptsBtn') : el.close[k]).focus({ preventScroll: true });
-  }
-
-  /* ---- the Alarms button: how many, how bad, and the newest by name ---- */
-  function alarms(s) {
-    var t = (s.metadata || {}).sim_time || 0, L = (s.alarms || []).filter(function (a) { return a && a.state !== 'clear' && a.priority !== 'status'; }), was = seen, best = null, tone = '', fresh = false; seen = {};
-    L.forEach(function (a) { var q = was[a.id]; seen[a.id] = q && q.p === a.priority && q.t <= t ? q : { t: t, p: a.priority }; if (a.priority === 'critical') tone = 'r'; else if (!tone) tone = 'y'; if (/unack/.test(a.state)) fresh = true;
-      if (!best || seen[a.id].t > seen[best.id].t || seen[a.id].t === seen[best.id].t && a.priority === 'critical' && best.priority !== 'critical') best = a; });
-    var b = el.keys.alarms, n = best ? best.tile_label || best.id : 'None'; put(b.firstChild, L.length ? 'Alarms ' + L.length : 'Alarms'); put(el.name, n); attr(b, 'data-tone', tone || null); attr(b, 'data-new', fresh ? 'yes' : null); attr(b, 'title', L.length ? 'Open the alarm list. Newest: ' + n : 'Open the alarm list'); attr(b, 'aria-label', L.length ? 'Alarms, ' + L.length + (tone === 'r' ? ', at least one very serious' : '') + '. Newest: ' + n + '. Open the alarm list' : 'Alarms, none. Open the alarm list');
   }
 
   /* ---- the side panel's button, named like its first tab: something new since the panel was last open. A dot in the corner, so the button keeps its size ---- */
@@ -100,7 +93,7 @@
   function words(t) { if (ON && main() && t) WORDS.forEach(function (w) { t = t.replace(w[0], w[1]); }); return t; }
   function tick(s, k) {
     if (!ON || !s) return; last = s; if (!el) { if (!main() || !document.querySelector('.app.pwr-synoptic')) return; load(); build(); } el.app.classList.toggle('cp', main()); phone = !!(RD.PhoneView && RD.PhoneView.active());
-    step(s); if (applied !== wanted()) apply(); if (live() && closed.alarms) alarms(s); if (k != null) news(k);
+    step(s); if (applied !== wanted()) apply(); if (k != null) news(k);
   }
-  RD.BoardPanels = { on: ON, words: words, tick: tick, set: set, open: function (k) { if (ON) set(k, false); }, width: width, free: function () { return live() && closed.side && closed.chart; }, forget: function () { if (ON) { closed.w = 0; save(); } }, closed: function () { return { side: !!closed.side, chart: !!closed.chart, alarms: !!closed.alarms }; }, live: live };
+  RD.BoardPanels = { on: ON, words: words, tick: tick, set: set, open: function (k) { if (ON) set(k, false); }, width: width, free: function () { return live() && closed.side && closed.chart; }, forget: function () { if (ON) { closed.w = 0; save(); } }, closed: function () { return { side: !!closed.side, chart: !!closed.chart }; }, live: live };
 })();

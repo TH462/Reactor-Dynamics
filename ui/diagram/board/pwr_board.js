@@ -109,7 +109,10 @@
   // the diagram (see the feedback loop described on .bottom-row in shell.css). The operator
   // can still drag past this: the cap governs the AUTOMATIC fit, not the manual one.
   var SIMCOL_BASE = 360, SIMCOL_MAX = 560;   // simulator / tools / instructor / scanner
-  var SIMCOL_DRAG_MAX = 900, BOTTOM_MIN = 150, BOTTOM_MAX = 520;
+  var SIMCOL_DRAG_MAX = 900, BOTTOM_MAX = 520;
+  /* The new board's alarm list is always there (owner, 2026-12-27: "The alarm panel should always be visible and shouldnt start minimized."): its row cannot be dragged lower than the heading and three alarms with names of two
+     and three lines need. At 150 px a 1366x768 window had two */
+  var BOTTOM_MIN = RD.BoardChoice && RD.BoardChoice.classic ? 150 : 180;
 
   // ---- manual panel sizing (splitters) ---------------------------------------------
   // Once the operator drags an edge, that axis is THEIRS: fitColumns must stop moving it,
@@ -1548,6 +1551,7 @@
   var ALARM_HUES = { '#d8a657': 1, '#ffd166': 1, '#ff6a4d': 1, '#ff5a4d': 1, '#ff7a6a': 1 };
   var focus = null;
   function focusReset() {
+    auraNow = {}; auraWant = { tab: {}, hand: {}, halo: {} };
     focus = { key: null, layer: null, defs: null, ptrs: {}, names: [], lit: [], dim: false, scale: 0,
               undimTimer: null, stepKey: '|', stepOl: {} };
   }
@@ -1602,6 +1606,7 @@
     var k = 1 / ss.scale;
     focus.scale = ss.scale;
     [].forEach.call(focus.defs.querySelectorAll('filter'), function (f) {
+      if (f.classList.contains('bd-aura-f')) { auraTune(f); return; }
       var m = f.querySelectorAll('feMorphology');
       m[0].setAttribute('radius', (FOCUS_PX.gap * k).toFixed(2));
       m[1].setAttribute('radius', ((FOCUS_PX.gap + FOCUS_PX.band) * k).toFixed(2));
@@ -1616,6 +1621,69 @@
     var o = haloBox[id] || { l: 0, t: 0, r: 0, b: 0 };
     return { l: t.offsetLeft - o.l, t: t.offsetTop - o.t,
              r: t.offsetLeft + t.offsetWidth + o.r, b: t.offsetTop + t.offsetHeight + o.b };
+  }
+
+  /* ---- THE GLOW BEHIND A PART, the new desktop board's highlight (owner, 2026-12-27: "The equipment highlght should be a nice glow coming from behind/around it.") ----
+   * The same still copy of the art as the outline above, but blurred, and in a layer UNDER every pipe and machine: the part covers the middle, so no line lies on it and the light stands round it.
+   * Drawn once; after that only the opacity of its own layer moves, so an animated part in front never has it drawn again. A pipe needs no filter: strokes in each other, wider and fainter, with the
+   * same fall. The older boards and the phone (no .pp on the stage) keep the outline. */
+  var AURA = { wide: 9, near: 3.2, a: 0.62, b: 0.7 };   // SCREEN px: how far the light reaches, and the brighter part at the edge; a, b: how strong each is
+  var auraNow = {}, auraWant = { tab: {}, hand: {}, halo: {} };
+  function auraOn() { return !!stage && stage.classList.contains('pp'); }
+  function auraLayer() {
+    var L = stage.querySelector('.bd-aura-layer'); if (L) return L;
+    L = h('div', { className: 'bd-aura-layer' }); L.setAttribute('aria-hidden', 'true');
+    stage.insertBefore(L, stage.querySelector('.cc-glow:not(.pp-mine)') || stage.firstChild); return L;
+  }
+  function auraFilter(id, ink) {
+    var fid = 'rdAura_' + ink.replace(/\W/g, '') + '_' + id, f = focus.defs.querySelector('#' + fid); if (f) return fid;
+    f = document.createElementNS(RD.BoardH.svgNS, 'filter'); f.setAttribute('id', fid); f.setAttribute('class', 'bd-aura-f'); f.setAttribute('data-of', id); f.setAttribute('filterUnits', 'userSpaceOnUse'); f.setAttribute('color-interpolation-filters', 'sRGB');
+    f.innerHTML = '<feComponentTransfer in="SourceAlpha" result="s"><feFuncA type="discrete" tableValues="0 1 1 1 1 1 1 1 1 1"/></feComponentTransfer>' +
+      ['w', 'n'].map(function (q) { return '<feGaussianBlur in="s" result="' + q + '0"/><feComponentTransfer in="' + q + '0" result="' + q + '"><feFuncA type="linear" class="k"/></feComponentTransfer>'; }).join('') +
+      '<feMerge result="m"><feMergeNode in="w"/><feMergeNode in="n"/></feMerge><feFlood flood-color="' + ink + '" result="i"/><feComposite in="i" in2="m" operator="in"/>';
+    focus.defs.appendChild(f); auraTune(f); return fid;
+  }
+  function auraTune(f) {
+    var k = 1 / (focus.scale || 1), id = f.getAttribute('data-of'), t = tiles[id], o = haloBox[id] || { l: 0, t: 0, r: 0, b: 0 }, pad = Math.ceil(AURA.wide * k * 3), b = f.querySelectorAll('feGaussianBlur'), c = f.querySelectorAll('.k'); if (!t) return;
+    b[0].setAttribute('stdDeviation', (AURA.wide * k).toFixed(2)); b[1].setAttribute('stdDeviation', (AURA.near * k).toFixed(2)); c[0].setAttribute('slope', 2 * AURA.a); c[1].setAttribute('slope', 2 * AURA.b);   // half is left at the edge of a wide part
+    [['x', -o.l - pad], ['y', -o.t - pad], ['width', t.offsetWidth + o.l + o.r + 2 * pad], ['height', t.offsetHeight + o.t + o.b + 2 * pad]].forEach(function (q) { f.setAttribute(q[0], Math.round(q[1])); });
+  }
+  /* the same fall in steps, for a pipe or a plate: [distance from the edge in canvas px, opacity of this stroke], widest first */
+  function auraSteps(much) {
+    var ss = stageScale(), k = 1 / (ss ? ss.scale : 1), was = 0, out = [];
+    for (var d = 2.1 * AURA.wide; d >= 0; d -= AURA.wide * 0.21) { var x = d / AURA.wide, y = d / AURA.near, T = (1 - (1 - AURA.a * Math.exp(-x * x * 0.9)) * (1 - AURA.b * Math.exp(-y * y * 0.9))) * (much || 1); out.push([d * k, 1 - (1 - T) / (1 - was)]); was = T; }
+    return out;
+  }
+  /* The light as a still picture. A filter is worked out again whenever anything in its layer is drawn, and a layer of its own costs as much in putting the layers together (measured without a graphics card: 0.8 and 0.6 s in 4 s at the
+   * steam generator, the picture close to 0). Until the picture is there, and if a browser refuses it, the filter itself shows. */
+  var BAKE = 'position left top right bottom width height margin padding box-sizing display overflow transform transform-origin transform-box fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray opacity fill-opacity stroke-opacity background-color border-radius'.split(' ');
+  function auraBake(el) {
+    var sil = el.querySelector('.bd-focus-sil'), m = sil && /#([^")]+)/.exec(sil.style.filter), f = m && document.getElementById(m[1]); if (!f) return;
+    var q = ['x', 'y', 'width', 'height'].map(function (a) { return +f.getAttribute(a); }), z = (focus.scale || 1) * (window.devicePixelRatio || 1), c = sil.cloneNode(true), A = [sil].concat([].slice.call(sil.querySelectorAll('*'))), Z = [c].concat([].slice.call(c.querySelectorAll('*')));
+    A.forEach(function (e, i) { var s = getComputedStyle(e), svg = e.namespaceURI === RD.BoardH.svgNS; BAKE.forEach(function (p, n) { if (svg && (n < 9 || p === 'overflow') && e.localName !== 'svg') return; Z[i].style.setProperty(p, s.getPropertyValue(p)); }); });
+    c.style.filter = 'none'; c.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml'); c.style.left = -q[0] + 'px'; c.style.top = -q[1] + 'px'; var X = new XMLSerializer(), im = document.createElement('img'), W = Math.ceil(q[2] * z), H = Math.ceil(q[3] * z);
+    im.onload = function () {
+      if (!el.parentNode || !el.classList.contains('lit') && !el.classList.contains('bd-step-ol')) return; var cv = document.createElement('canvas'); cv.width = W; cv.height = H; try { cv.getContext('2d').drawImage(im, 0, 0, W, H); } catch (e) { return; }
+      cv.className = 'bd-aura-pic'; cv.style.cssText = 'left:' + q[0] + 'px;top:' + q[1] + 'px;width:' + q[2] + 'px;height:' + q[3] + 'px'; var u; try { u = cv.toDataURL(); } catch (e) { el.replaceChild(cv, sil); return; }   /* a canvas is a layer of its own, a picture is not; Safari may not give the picture */
+      var pic = document.createElement('img'); pic.alt = ''; pic.className = cv.className; pic.style.cssText = cv.style.cssText; pic.onload = function () { if (sil.parentNode === el) el.replaceChild(pic, sil); }; pic.src = u; };
+    im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="' + W + '" height="' + H + '" viewBox="' + q.join(' ') + '">' + X.serializeToString(f) + '<g filter="url(#' + f.id + ')"><foreignObject x="' + q[0] + '" y="' + q[1] + '" width="' + q[2] + '" height="' + q[3] + '"><div xmlns="http://www.w3.org/1999/xhtml" style="position:relative;width:' + q[2] + 'px;height:' + q[3] + 'px">' + X.serializeToString(c) + '</div></foreignObject></g></svg>');
+  }
+  function auraShow(el) { el.classList.add('bd-aura'); void el.getBoundingClientRect(); el.classList.add('lit'); return el; }
+  function auraDrop(el) { if (!el) return; el.classList.remove('lit', 'bd-step-ol', 'bd-step-press'); setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 180); }
+  /* who asks: 'tab', what belongs to the tab under the pointer, faint ("~" before the colour); 'hand', what the control in hand moves; 'halo', what a list, a text or the Instructor points at. { item id: colour } */
+  function setAuras(who, map) {
+    if (!auraOn()) return; auraWant[who] = map; var want = Object.assign({}, auraWant.tab, auraWant.hand, auraWant.halo);
+    Object.keys(auraNow).forEach(function (id) { if (want[id] === auraNow[id].ink) return; auraDrop(auraNow[id].el); delete auraNow[id]; });
+    var add = Object.keys(want).filter(function (id) { return !auraNow[id] && tiles[id]; }); if (!add.length) return;
+    if (!halosMeasured) measureHalos(); focusLayer(); if (!focus.scale) focusTune();
+    add.forEach(function (id) { var faint = want[id].charAt(0) === '~', el = focusMakeOutline(id, want[id].replace('~', '')); if (!el) return; el.classList.toggle('bd-aura-tab', faint); auraLayer().appendChild(el); auraNow[id] = { el: el, ink: want[id] }; auraShow(el); auraBake(el); });
+  }
+  /* the ring a list or the Instructor puts round a machine's box, as the glow of the machine itself. Readings and keys keep their ring */
+  var HALO_INK = { 'instr-glow': '#7ab0ff', 'ckl-glow': '#5af0ff', 'ckl-panel-glow': '#5af0ff', 'hl-pin': '#5bb3c4', 'hl-glow': '#5bb3c4' };
+  function haloAuras() {
+    if (!auraOn()) return; var map = {};
+    Object.keys(haloEls).forEach(function (id) { if (!isArt(id)) return; var e = haloEls[id], c = Object.keys(HALO_INK).filter(function (q) { return e.classList.contains(q); })[0]; e.classList.toggle('bd-halo-soft', !!c); if (c && !focus.stepOl[id]) map[id] = HALO_INK[c]; });
+    setAuras('halo', map);
   }
 
   function focusClone(id) {
@@ -1672,7 +1740,8 @@
     ol.style.width = tile.offsetWidth + 'px'; ol.style.height = tile.offsetHeight + 'px';
     if (tile.style.transform) { ol.style.transform = tile.style.transform; ol.style.transformOrigin = tile.style.transformOrigin; }
     var sil = h('div', { className: 'bd-focus-sil' });
-    sil.style.filter = 'url(#' + focusFilter(id, ink) + ')';
+    if (auraOn()) { ol.classList.add('bd-aura'); ol.setAttribute('data-ink', ink || '#8cc4ff'); if (tile.classList.contains('cc-flip')) sil.classList.add('cc-flip'); }
+    sil.style.filter = 'url(#' + (auraOn() ? auraFilter(id, ink || '#8cc4ff') : focusFilter(id, ink)) + ')';
     sil.appendChild(clone);
     ol.appendChild(sil);
     return ol;
@@ -1787,7 +1856,7 @@
       if (old) { clearTimeout(old.timer); if (old.el.parentNode) old.el.parentNode.removeChild(old.el); }
       var ol = focusMakeOutline(id);
       if (!ol) { delete focus.ptrs[id]; return; }
-      focus.layer.appendChild(ol);
+      (auraOn() ? auraLayer() : focus.layer).appendChild(ol);
       void ol.offsetWidth;                  // commit opacity 0 so the animation starts from it
       ol.classList.add('on');
       var rec = { el: ol, timer: null };
@@ -1850,7 +1919,7 @@
     Object.keys(focus.stepOl).forEach(function (id) {
       if (want[id]) return;
       var el = focus.stepOl[id];
-      if (el.parentNode) el.parentNode.removeChild(el);
+      if (el.classList.contains('bd-aura')) auraDrop(el); else if (el.parentNode) el.parentNode.removeChild(el);
       delete focus.stepOl[id];
       stepKeyRing(id, null);
       if (haloEls[id]) haloEls[id].classList.remove('bd-halo-sil');
@@ -1864,9 +1933,9 @@
       if (!el) {
         el = focusMakeOutline(id, STEP_INK);
         if (!el) return;
+        if (auraOn()) { auraLayer().appendChild(el); void el.offsetWidth; } else focus.layer.appendChild(el);
         el.classList.add('bd-step-ol');
-        focus.layer.appendChild(el);
-        focus.stepOl[id] = el;
+        focus.stepOl[id] = el; if (auraOn()) auraBake(el);
         var halo = haloFor(id);
         if (halo) halo.classList.add('bd-halo-sil');
       }
@@ -2382,6 +2451,8 @@
       return o;
     },
     isArt: function (id) { return isArt(id); },
+    // the soft glow of the new desktop board: machines by id, the same fall for pipes, and how a layer of it comes and goes
+    glow: { layer: auraLayer, set: setAuras, halos: haloAuras, steps: auraSteps, show: auraShow, drop: auraDrop, look: AURA },
     // Read accessor for harnesses: what is scoped, lit, dimmed and pointed at right now.
     scopeState: function () {
       return { key: focus.key, names: focus.names.slice(), lit: focus.lit.slice(),
