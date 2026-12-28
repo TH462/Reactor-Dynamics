@@ -35,6 +35,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - The turbine governor, the steam dump, the main steam valve and the atmospheric dump show their own insides, each at the position the plant gives it. The board of 1.12 keeps its shapes.
 - A safety valve for the steam generator is drawn, with its scanner text. It is not on the diagram yet.
 
+### For 1.13, not 1.12 — shorter pipes on the new board (2026-12-28)
+
+- **The feedwater goes one short way from right to left.** The condensate pump stands under the condenser and sends its water left, over the two polishers and down through them, straight into the feed pump and up the riser to the steam generator. Three bends where there were seven, and half the pipe (304 units of the drawing, 610 before). The phone's new board has the same.
+- **The water that leaves the reactor loop and comes back is one short circle.** The volume tank hangs in the end of the letdown pipe, just outside the building; under it the charging pump takes the water back. About half the pipe there was. The boric acid tank and the makeup water feed in right beside it, and the Boron reading stands on the letdown pipe.
+- **The cooldown system and the injection line stand higher and apart,** each at its own height; they still share the last pipe into the loop. The lower edge of the window cuts none of their words any more.
+- **Auxiliary feed is one straight pipe up into the feed line,** with its valve, pump and tank under it. Its pump's reading is named Auxiliary pump. The cooling tower stands a little lower, so its cloud is clear of the generator.
+- **The word beside Feed flow (HOLDING, ISOLATED) stands right of the reading,** not under it. Letdown that leaves through the cooldown system reads COOLDOWN; it read FROM COOLDOWN, which ran into the volume tank.
+
 ### For 1.13, not 1.12 — the plant (2026-12-27)
 
 - **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.

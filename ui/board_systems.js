@@ -108,7 +108,7 @@
     p = base.comp(item, s); if (!p) return p;
     if (id === SI) { q = stateOf('injection', s); o = wet(q); return Object.assign({}, p, { running: o, speed: q === 'run' ? p.speed || 0.3 : o ? 0.3 : 0, temp: temp('pvSiOut', s) }); }   // it turns when its motor does, not when water moves; the cooldown system has its own pump here
     if (id === CHG) { q = stateOf('charging', s) === 'run'; return Object.assign({}, p, { running: q, speed: q ? 0.8 : 0, temp: q ? p.temp : GREY }); }   // seal water counts: at charging 0 the pump still gives 5 gpm (measured)
-    if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', s, 'pms3x29yoq0'); }
+    if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', q, s, 'pms3x29yoq0'); }
     if (id === FEED || id === COND) return p.running ? p : Object.assign({}, p, { temp: GREY });
     if (id === AFWV) return Object.assign({}, p, { temp: temp('pms31ro0qi0', s) });
     if (id === ACCV) return Object.assign({}, p, { temp: temp('pms3x3czo4r', s) });
@@ -145,7 +145,7 @@
     if (k === 'cooler') { if (stateOf('cooldown', s) !== 'run') return { n: 'OFF', u: '', c: '', odd: false }; q = c.rhr_hx_fraction; return { n: q == null ? '\u2014' : Math.round(q * 100) + '', u: '%', c: '', odd: false }; }   // "100 %" beside a system that is off read as if it cooled
     if (k === 'charging') return stateOf(k, s) === 'fault' ? { n: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', c: WARN, odd: true } : null;
     if (k === 'boron') return c.boron_adjust && stateOf('charging', s) !== 'run' ? { n: 'NO CHARGING', c: WARN, odd: true } : null;
-    if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'FROM COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
+    if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
     return null;
   }
   /* pumps that should run and do not: ringed */
