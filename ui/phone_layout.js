@@ -110,7 +110,8 @@
     var hot = o.hot, rs = o.rs, cold = Math.round(hot + 40 * rs), st = (o.H - cold) / 248;
     function Y(n) { return Math.round(cold + n * st); }
     L.art('reactorVessel', -17, hot - 161 * rs, rs); L.art('steamGenerator', o.sgx, hot - 290 * o.ss, o.ss);
-    L.art('pressurizer', 308 - 50 * o.ps, hot - 24 - 309 * o.ps, o.ps, { reliefDx: 30.5 }); var q = L.at.pressurizer; q.p['spray-in'][1] = q.y + 85 + 17 * o.ps; q.p['pressure-tap'][0] = q.x + o.ps * (36.9 - 11 * (o.ps - 0.84)); relief(L);
+    /* the drawing's own margin does not grow with it: the surge nozzle stands at 5.9 + 44.3 ps, 83.8 + 233.1 ps (MEASURED at 0.82 and 1.345), over its joint in the hot leg; 50 and 309 times ps left the pipe crooked (owner, 2026-12-28) */
+    var nx = 5.9 + 44.3 * o.ps, ny = 83.8 + 233.1 * o.ps; L.art('pressurizer', 308 - nx, hot - 24 - ny, o.ps, { reliefDx: 30.5 }); var q = L.at.pressurizer; q.p.surge = [308, hot - 24]; q.p['spray-in'][1] = q.y + 85 + 17 * o.ps; q.p['pressure-tap'][0] = q.x + o.ps * (36.9 - 11 * (o.ps - 0.84)); relief(L);
     var pz = L.at.pressurizer;
     L.tee('pvRhrTee', 234, hot, 'down'); L.tee(T_SURGE, 308, hot, 'up');
     L.tee(T_ACC, 202, cold, 'down'); L.thin(T_SPRAY, 257, cold, 'up'); L.thin('pvRhrRet', 281, cold, 'down'); L.thin(T_SI, 317, cold, 'down'); L.tee(T_CHG, 443, cold, 'down');
@@ -163,7 +164,7 @@
     var Hm = 880, L = sheet(), e = Math.max(0, H - Hm), W = 680, D = Math.max(H, Hm), z = e / 230, y0 = 42 + Math.round(e * 0.03), ts = 1.12 + 0.2 * z, c = y0 + 76 + 34 * z, cs = 1 + 0.2 * z, fy = Math.round(c + 126 + 30 * z), big = z > 0.55;
     var rs = 1.08 + 0.08 * z, ss = big ? 0.94 + 0.2 * z : 0.94, hot = Math.round(Hm - 288 + e * 0.72) - (over ? 18 : 0), at = L.at;
     L.bounds = { x: 0, y: 0, w: W, h: D };
-    var p = primary(L, { hot: hot, H: D, rs: rs, ss: ss, ps: big ? 0.82 + 0.38 * z : 0.82, stack: big, over: over, k: k = (k || 0.53) * Math.min(1, H / Hm), free: over && !big ? fy + 5 + (k < 0.5 ? 25 : 26) / k : 0, sgx: W - 32 - 154 * ss }), Y = p.Y, up = at.steamGenerator.p['steam-out'][0];
+    var p = primary(L, { hot: hot, H: D, rs: rs, ss: ss, ps: big ? 0.82 + 0.38 * z : (k || 0.53) * Math.min(1, H / Hm) < 0.5 ? 0.72 : 0.82, stack: big, over: over, k: k = (k || 0.53) * Math.min(1, H / Hm), free: over && !big ? fy + 5 + (k < 0.5 ? 25 : 26) / k : 0, sgx: W - 32 - 154 * ss }), Y = p.Y, up = at.steamGenerator.p['steam-out'][0];
     // the hall, right to left
     var v = Math.round(up - 587);
     L.tee(T_ADV, v + 562, y0, 'up', 22); L.art(ADV, v + 562 - 24 * 0.85, y0 - 11 - 36 * 0.85, 0.85); L.valve(MSIV, v + 518, y0, 56, 'h', { flip: true }); L.tee(T_DUMP, v + 474, y0, 'down', 22); L.valve(GOV, v + 384, y0, 56, 'h', { flip: true });
