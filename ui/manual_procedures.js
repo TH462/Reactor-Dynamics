@@ -545,7 +545,7 @@
   function GD_LOAD(rows, mw) { return { t: 'Turbine tab: Load does not read ' + mw + '. Type ' + mw + ' in Load and press Enter.', rows: rows, hl: LO, fix: true, first: true, until: { p: 'load_cmd_mwe', op: '~', v: mw, tol: 0.5 } }; }
   function GD_BORON(rows, n) { return { t: 'Boron target does not read ' + n + '. Type ' + n + ' in it and press Enter.', rows: rows, hl: BO, fix: true, until: { p: 'boron_target_ppm', op: '~', v: n, tol: 0.5 } }; }
   function GD_REF(tick) { return Object.assign({ p: 'tavg_tref_dev_c', op: '~', v: 0, tol: 2.805, hold_s: 15, latch: true, press_expected: true, hl_watch: ['ΔREF'], tick: 'ΔREF within ±5.0 °F', label: 'ΔREF between −5.0 and +5.0 °F' }, tick); }
-  function GD_ALONE(mw, s, words) { return { p: 'load_target_mwe', op: 'stopped', v: s, latch: true, press_expected: true, hl_watch: ['Turbine Load', 'ΔREF'], tick: 'Load left alone for ' + words, label: 'Load left at ' + mw + ' MW for ' + words }; }
+  function GD_ALONE(mw, s, words) { return { p: 'load_target_mwe', op: 'stopped', v: s, press_expected: true, hl_watch: ['Turbine Load', 'ΔREF'], tick: 'Load left alone for ' + words, label: 'Load left at ' + mw + ' MW for ' + words }; }
   /* THE MESSAGE AT THE MOMENT: the rods were left alone (either way), or the boron went the wrong way. `lead`: said in place of "Something from step N has come undone" */
   function GD_WATCH(from, until, mw) { return [
     { id: 'grid_day.hot_' + until, from: from, until: until, p: 'tavg_tref_dev_c', op: '<', v: 5.556, grace_s: 20, kind: 'fixable', fix: 'Reactor tab: hold INSERT until ΔREF reads below +3.0', hl: IN,
@@ -3906,7 +3906,7 @@
           cmd: { action: 'set_load_target', mwe: 50 }, hold: 2400, wait_hint: false, accs_ordered: true, wait_speed: 60, speed_text: true,
           trend: ['xenon', 'tavg', 'tref', 'mwe'], pair: ['xenon', 'tavg'], window: 10800,
           accs: [{ cmd: { action: 'set_load_target', mwe: 50 }, p: 'load_cmd_mwe', op: '~', v: 50, tol: 0.5, hl: ['Load Setpoint'], tick: 'Load set to 50 MW', wait_speed: 1, label: 'Load set to 50 MW' },
-                 { p: 'mwe_output', op: '~', v: 50, tol: 1.5, latch: true, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output near 50 MW', label: 'Output 50 MW' },
+                 { p: 'mwe_output', op: '~', v: 50, tol: 1.5, hold_s: 15, latch: true, press_expected: true, hl_watch: ['Generator Output', 'ΔREF'], tick: 'Output near 50 MW', label: 'Output 50 MW' },
                  GD_REF()],
           press_expected: true, hl: ['Load Setpoint', 'Insert', 'Withdraw'], hl_watch: ['ΔREF', 'Generator Output', 'Tavg'] },
         { tab: 'Reactor', text: 'Watch xenon cool the water.',

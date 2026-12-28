@@ -4707,6 +4707,7 @@ if (!only && RUN_LIVE) {
       'pwr_startup:17': 'power_pct,mwe_output',               // his two rows, replacing plant_mode (step 18 before the 2026-12-14 fold, 17 before #808)
       'pwr_raise_power:5': 'mwe_output,power_pct,tavg_tref_dev_c',   /* step 10 of the ten-step card before 2026-12-24. #931: the boron wait moved to step 8; develop-l: the temperature row is the ΔREF hold */
       'pwr_hold_power:2': 'tavg_c', 'pwr_hold_power:3': 'tavg_c',   /* 2026-12-25: keep the water in range and wait, no press of their own */
+      'pwr_grid_day:3': 'tavg_tref_dev_c', 'pwr_grid_day:5': 'tavg_tref_dev_c', 'pwr_grid_day:8': 'mwe_output,tavg_tref_dev_c',   /* 2026-12-28 (#529): leave Load alone and keep ΔREF in range, no press of their own */
       'pwr_cooldown:8': 'pressure_mpa',
       'pwr_cooldown:13': 'tavg_c',              // 13a/13b replace plant_mode (2026-09-25); 13b is the OFF lamp since workbench-f
     };
@@ -5909,7 +5910,7 @@ if (RUN_B) {   /* gated 2026-09-22 (the split above) — this section carried NO
    * A new one is a decision about the clock: measure it, then add it here. */
   (function () {
     var WAS = { 'pwr_heatup:8': 'low_tavg pzr_pressure_lolo pzr_pressure_low turbine_trip', 'pwr_heatup:10': 'low_tavg pzr_pressure_lolo pzr_pressure_low turbine_trip',
-      'pwr_raise_power:3': 'pzr_pressure_low' };   /* until 2026-12-26 also: heatup_rate_high in Raise Power 3 to 5 (a limit), pzr_pressure_low in 4 and 5, rhr_not_aligned in Heatup 8 (both only after a mistake) */   /* Shutdown 3 and Cooldown 1 had marks for Cooldown Rate High and Pressurizer Pressure Low until 2026-12-26: only a trip from high power lights them, and that is no part of those walkthroughs */
+      'pwr_raise_power:3': 'pzr_pressure_low', 'pwr_grid_day:2': 'pzr_pressure_low', 'pwr_grid_day:3': 'pzr_pressure_low', 'pwr_grid_day:4': 'pzr_pressure_low' };   /* A Day on the Grid (#529), MEASURED 2026-12-28: lowest 2170, 2211 and 2163 psi in steps 2 to 4 on the typical route, and 2149, under the limit for 5 plant-seconds, in step 3 with a player who presses 5 s late; the clock is at 10x there already */   /* until 2026-12-26 also: heatup_rate_high in Raise Power 3 to 5 (a limit), pzr_pressure_low in 4 and 5, rhr_not_aligned in Heatup 8 (both only after a mistake) */   /* Shutdown 3 and Cooldown 1 had marks for Cooldown Rate High and Pressurizer Pressure Low until 2026-12-26: only a trip from high power lights them, and that is no part of those walkthroughs */
     function marks(pool) { var o = {}; pool.forEach(function (pr) { (pr.steps || []).forEach(function (q, i) { var k = (q.alarms || []).filter(function (e) { return e.keeps_speed; }).map(function (e) { return e.id; }).sort().join(' '); if (k) o[pr.id + ':' + (i + 1)] = k; }); }); return o; }
     function off(m) { return Object.keys(Object.assign({}, WAS, m)).filter(function (k) { return WAS[k] !== m[k]; }); }
     var bad = off(marks(POOL));
