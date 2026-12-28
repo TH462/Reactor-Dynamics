@@ -45,6 +45,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A negative number in a number box is refused**, with the flash, and the old number comes back. It used to send the box's low limit. A box whose range goes below zero still takes one.
 - **Startup Part 3, steps 2 to 5, say what a shut Letdown leads to**: "Left shut, the level rises to a reactor trip at 87 %." Measured: shut in step 2 and never opened, Pressurizer level went from 28 to 81 % in 50 plant-minutes and the reactor tripped.
 
+### Changed — faster (2026-12-28)
+
+- **The plant reaches higher speeds on slow computers.** One plant step takes 22 % less processor time. Every number is the same to the last digit.
+- **The page shows sooner on slow phones.** The stylesheets are sent without their comments, less than half the size. The offline file is smaller too.
+
 ## [1.12.0] — 2026-12-28
 
 ### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)
