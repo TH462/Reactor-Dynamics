@@ -371,7 +371,8 @@
       'are winning. FOUR things can put this at zero while the selector stays where you left it — ' +
       'you chose OFF, the heaters were SHED by a safety injection or a loss of offsite power ' +
       '(PZR HTRS SHED), level fell below the 17 % cutoff, or a blackout took the bus. Only the ' +
-      'shed is undone with one button, and securing injection does not undo it.', RX, '2.4.1'),
+      'shed is undone with one button, and securing injection does not undo it. One failure does the ' +
+      'reverse: heaters stuck on keep this above zero with OFF lit, and the spray has to hold the pressure.', RX, '2.4.1'),
 
     // ------------------------------------------------------------ relief valves
     porv: e('Relief valve (PORV)',

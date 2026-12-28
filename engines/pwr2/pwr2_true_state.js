@@ -249,6 +249,7 @@
       put('pzr_mass_frac', pz.m_pzr / sys.M_total);
     }
     put('pzr_heaters_shed',  pz.heaters_shed);
+    put('pzr_heaters_stuck_frac', pz.heaters_stuck_frac || 0);   /* share stuck on (#576) */
     put('spray_stuck',       pz.spray_stuck === true);   /* LIVE since #507 wave 6 */
     put('porv_open',         pz.porv_open);
     put('porv_stuck',        pz.porv_stuck);

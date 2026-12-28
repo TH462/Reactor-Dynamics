@@ -10,7 +10,36 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 **How to use it (read before editing).**
 - Newest session entries on top of the **Session log**.
-- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-12-28-develop-o (lane/rel1122, from lane/dumpsize: the flow meter beside the cooldown system)
+- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-08-05-develop-a`.
+  The lane is the worktree you are in (`develop` / `workbench` / `backshop`); the letter is the next
+  one not already used for that date **in your own lane**, and the first entry takes `-a` rather than
+  going bare. The old per-day sequence needed three trees to agree on who got `b`, and they cannot see
+  each other: measured at the 2026-08-04 three-lane merge, **17 labels named more than one entry** (7
+  here, 10 in `BUILD_DECISIONS.md`), so a "see TUNING_LOG 2026-08-04b" citation resolves to two
+  different sessions. Entries dated before 2026-08-05 keep their old labels and are **not** renamed
+  *(OWNER RULING, 2026-08-04: "Work issue 339 in develop. Go with option 2.")* — #339 is the
+  explanation for the ambiguous ones. Gated by `test/run_session_labels.js`.
+- When you resolve a backlog item, move it to the session log with the fix, and mark the
+  backlog row **RESOLVED (date)** — don't delete it (continuity beats tidiness).
+- When you *discover* something (a hard fail, an oddity, a suspicion), add a backlog row
+  even if you're not fixing it now. A named suspicion is worth more than a lost one.
+- Keep the gate snapshot below current — it is the at-a-glance "are we green?".
+- Every claim gets a pointer (`file:symbol`, a probe name, or a doc section) so the next
+  session can verify, not just trust.
+
+---
+
+## Session log — 2026-12-28-develop-p (lane/rel1122, from lane/heaters13: pressurizer heaters stuck on, #576)
+
+- **The event is sourced, the contact is not.** Ginna TS Bases B 3.4.12 (ML20339A221), first heat input transient: "Inadvertent actuation of pressurizer heaters". No document in the corpus describes the heater contactor. TMI-2 procedure 2202-1.5 (B&W, ML12167A079) has the answer to "energized heaters and rising pressure": spray opens, heaters off by hand, then "Open heater breakers in question at the pressurizer heater control centers".
+- **What beats a stuck control: the breakers.** WTSM 10.3 (ML11223A290, 10.3.4.1): the 17 % interlock "turns off all pressurizer heaters", device not named. At Ginna it is a breaker trip: exam ML102320408, ER-INST.1 4.5.1 and 4.5.4, "IF PRZR low level heater cut out has occurred" ... "Reset PRZR heaters breakers as necessary". The shed on safety injection or loss of outside power is off the 480 V buses (TS Bases B 3.4.9). So the cut, the shed and a dead bus win; the switch and the pressure controller do not.
+- **MANUAL FIRST, full stack, all heaters stuck, spray and heaters OFF by hand, seeds 42 / 7 / 1234:** full power, relief valve at 371 / 356 / 357 s, then 50 to 54 lifts in 30 min, 2317-2331 psi (15.98-16.07 MPa); Hot Standby 279 / 279 / 276 s. Healthy and OFF: -56 psi (-0.39 MPa) and -77 psi (-0.53 MPa) in 30 min. Three hours without an answer: 394 lifts, relief tank to 96 psi (0.66 MPa) at 2 h 36 min, its disc gone by 2 h 48. Half the heaters: 844 s; 23 %: 2790 s; 10 % does not cover the heat loss.
+- **AUTO:** 2266 psi (15.62 MPa) at both, spray 10.6-11.2 % on the average, 15.5 % at most, no lift, no alarm. WTSM 10.2.2 describes the same balance ("spray valves open just enough to counteract the effect of the energized backup heaters"); its controller has an integral and comes back to the setpoint, ours has none and stands 30 psi (0.21 MPa) high. SET PZR PRESSURE at 2205 gives 2236.
+- **Level under 17 %:** from Hot Standby (level 25.2 %, letdown 11.7 gpm, spray in AUTO), CHARGING pressed OFF with the injection: heat off at 217-219 s; with 0 gpm typed instead, 337 s. The same from full power (level 61.8 %): 1243 and 2094 s. Back by itself above 20 % (2068-2077 s in the first case), as for healthy heaters; at Ginna somebody resets the breakers. Cold plant at 365 psi (2.52 MPa): the low temperature relief valve lifts at 397 s and 148 times in an hour.
+- **TRAP: the heater controls read the power drawn.** OFF would never light, and MANUAL would send the stuck 100 % back as the player's own demand (#538 by a new road). `heater_ask_pct` is what is asked; equal to `heater_power_pct` in every other state.
+- **TRAP: any press on the heater control closed the breakers after a shed.** With OFF that gave the stuck heaters their power back. OFF leaves them open now while heaters are stuck; Robinson AOP-019 step 21 (ML120480088) reloads with OFF "AND return to the AUTO position".
+
+## Session log — 2026-12-28-develop-o (lane/rel1122, from lane/dumpsize: the flow meter beside the cooldown system)
 
 - **Cooldown running, pump off: the meter reads 0.0 to 0.3 % (cold shutdown), it read 3.37 %.** The engine holds the ring at 63.1 kg/s (1,000 gpm) there and the meter read the hold. The taps stand between steam generator and pump (WTSM 3.2, ML11223A213), which that water passes by. "No flow there" is an inference from ML17262A378 1.3.2.3, not a quote.
 - The flow past the taps is a second momentum state, `sys.mdot_tap`: the loop's own equation without the hold. Nothing but the meter reads it. Bit-identical to `mdot_loop` in a plant whose cooldown system has not run.
@@ -30,25 +59,6 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
   FIXTURES GONE STALE: two injections (`shutdown_old_order`, `run_checklist_pwr2`) lifted a safety by Load 0 before the scram at 9.6 % power; the bigger valve carries that, so they now shut it first. Two lesson runners waited for a stopped aux feed pump with the main steam valve shut; low Tavg starts it sooner now, so they read the text sooner. NEW DEFECT: none.
 - The Instructor's rules, `run_instructor_rules_k` and `_l`, red on the new valve and green on the old one. DEFECT FOUND: with Load forgotten at 10 MW and boron at 900, the bigger valve holds the water at 565.4 °F (296.3 °C) instead of 567.4 (297.4), so the noisy gauge crossed the 564 °F limit without staying above it and `raise.load_late` said nothing. The limit is 562 °F (294.4 °C). FIXTURE GONE STALE: `blocks_unsaid` used a LATCH at once; power now dips less and the two blocks stay, so it uses the LATCH after 5 minutes.
 - TRAP: "10 % open cools to 515 °F in 60 min" in the manual had gone stale before this change (97 min on the old valve). A figure quoted at a valve opening dates with the decay heat and with the valve.
-
-## Session log — 2026-08-05-develop-a`.
-  The lane is the worktree you are in (`develop` / `workbench` / `backshop`); the letter is the next
-  one not already used for that date **in your own lane**, and the first entry takes `-a` rather than
-  going bare. The old per-day sequence needed three trees to agree on who got `b`, and they cannot see
-  each other: measured at the 2026-08-04 three-lane merge, **17 labels named more than one entry** (7
-  here, 10 in `BUILD_DECISIONS.md`), so a "see TUNING_LOG 2026-08-04b" citation resolves to two
-  different sessions. Entries dated before 2026-08-05 keep their old labels and are **not** renamed
-  *(OWNER RULING, 2026-08-04: "Work issue 339 in develop. Go with option 2.")* — #339 is the
-  explanation for the ambiguous ones. Gated by `test/run_session_labels.js`.
-- When you resolve a backlog item, move it to the session log with the fix, and mark the
-  backlog row **RESOLVED (date)** — don't delete it (continuity beats tidiness).
-- When you *discover* something (a hard fail, an oddity, a suspicion), add a backlog row
-  even if you're not fixing it now. A named suspicion is worth more than a lost one.
-- Keep the gate snapshot below current — it is the at-a-glance "are we green?".
-- Every claim gets a pointer (`file:symbol`, a probe name, or a doc section) so the next
-  session can verify, not just trust.
-
----
 
 ## Session log — 2026-12-28-develop-m (lane/rel1121: main feed AUTO taken over above 65 %, #810)
 

@@ -1413,7 +1413,7 @@
       failGroups: [
         { title: 'Reactivity & rods',        ids: ['continuous_rod_withdrawal', 'stuck_rod_on_scram', 'failure_to_scram'] },
         { title: 'Reactor coolant system',   ids: ['large_loca', 'sgtr', 'rcp_seal_leak', 'stuck_porv_open', 'rcp_trip', 'cold_water_injection'] },
-        { title: 'Pressurizer & pressure',   ids: ['stuck_open_spray', 'failed_pzr_heaters'] },
+        { title: 'Pressurizer & pressure',   ids: ['stuck_open_spray', 'failed_pzr_heaters', 'stuck_pzr_heaters'] },
         { title: 'Steam & feedwater',        ids: ['loss_of_feedwater', 'sg_overfeed', 'steam_line_break', 'steam_line_break_upstream'] },
         { title: 'Turbine & condenser',      ids: ['turbine_trip', 'loss_of_condenser_vacuum', 'condenser_air_leak'] },
         { title: 'Electrical & safeguards',  ids: ['loss_of_offsite_power', 'station_blackout', 'degraded_hpi', 'afw_failure'] },
