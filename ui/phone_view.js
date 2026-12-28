@@ -27,8 +27,8 @@
       r('Last sample', ['ims2jva1ff5'], 1), r('Now', ['ims3wy5oym4'], 1), r('Target', ['imrpq29jo7t', 'imrqp6avzkw'], 1)] },
     pressurizer: { title: 'Pressurizer', rows: [
       r('Water temperature', ['ims5gq44zgr'], 1), r('Pressure setting', ['imrsg8b7b9o']),
-      r('Heaters', ['ims5gprvl7n'], 1), r('', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']), r('Heater power by hand (for MANUAL)', ['imro96mj15p']),
-      r('Spray', ['imsgt6qmdgx'], 1), r('', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']), r('Spray by hand (for MANUAL)', ['imro929i738'])] },
+      r('Heaters', ['ims5gprvl7n'], 1), r('', ['imro969lnex', 'imro96ei9hd', 'imro96h8lip']), r('Heaters by hand', ['imro96mj15p']),
+      r('Spray', ['imsgt6qmdgx'], 1), r('', ['imro8zestdm', 'imro900yzeq', 'imro901sddd']), r('Spray by hand', ['imro929i738'])] },
     relief: { title: 'Relief valves', rows: [
       r('Relief valve (PORV)', ['ims2jf7fv7m'], 1), r('', ['bdVlvPorv'], 1), r('Block valve', ['bdVlvBlock'], 1), r('Safety valves', ['bdSafetyStatus'], 1),
       r('Pipe after the valves', ['imrsgch20pv'], 1), r('Relief tank', ['bdPrtPress'], 1)] },
@@ -555,13 +555,13 @@
       var g = mk('div', 'pv-group'); g.hidden = true;
       all[k].rows.forEach(function (w) {
         var row = mk('div', 'pv-row'); if (w.label) row.appendChild(mk('div', 'pv-lab', w.label));
-        if (w.ids[0] === 'imrsg8b7b9o') { el.psiUse = mk('span', 'pv-use'); row.firstChild.appendChild(el.psiUse); }
         var cells = mk('div', 'pv-cells'); cells.style.gridTemplateColumns = 'repeat(' + w.cols + ', minmax(0, 1fr))';
         w.ids.forEach(function (i) { var t = tile(i); if (t) { t.classList.add('pv-tile'); if (k.indexOf('g_') === 0) t.classList.add('pv-trend'); cells.appendChild(t); numberBox(t); } });
         var onlyReads = w.ids.every(function (i) { var t = cells.querySelector('[data-item="' + i + '"]'); return !t || t.classList.contains('bd-value'); });
         if (w.label && onlyReads) row.classList.add('pv-inline');
         row.appendChild(cells); g.appendChild(row);
       });
+      if (g.querySelector('[data-item="imrsg8b7b9o"]')) wires(g);
       body.appendChild(g); sheets[k] = { el: g, title: all[k].title };
     });
   }
@@ -704,11 +704,33 @@
     var f = reading('ims3w1cb6jc', s), m = reading('ims3w61jjbi', s);
     return f && parseFloat(f.text) > 0 ? { text: f.text, unit: f.unit, color: m && m.color } : plain(m);
   }
-  /* who follows the pressure setting: the AUTO heaters and the AUTO spray (owner, 2026-12-28; the box itself goes gray with neither, numberAuto in pwr_board_wiring.js) */
-  function psiUse(c) {
-    if (!el.psiUse || c.heater_auto === undefined) return;
-    var t = c.heater_auto && c.spray_auto ? 'AUTO holds this pressure' : c.spray_auto ? 'only the spray follows it now' : c.heater_auto ? 'only the heaters follow it now' : 'heaters and spray do not follow it now';
-    if (el.psiUse.textContent !== t) el.psiUse.textContent = t;
+  /* Lines on the pressurizer sheet: AUTO of the heaters and of the spray to the pressure setting they hold, MANUAL to its own percent box
+   * (owner, 2026-12-28: "Connect the manual with the % box and auto with psi"). The mode in use lights its line and its box. */
+  var PZ = [['imro969lnex', 'imro96ei9hd', 'imro96mj15p'], ['imro8zestdm', 'imro900yzeq', 'imro929i738']], PSI = 'imrsg8b7b9o';   // AUTO, MANUAL, percent box
+  function wires(g) {
+    var v = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); v.setAttribute('class', 'pv-wires'); v.setAttribute('aria-hidden', 'true');
+    g.classList.add('pv-wired'); g.appendChild(v); var W = el.wires = { g: g, svg: v, key: '' };
+    if (window.ResizeObserver) new ResizeObserver(function () { requestAnimationFrame(function () { if (el.wires === W && W.on) drawWires(W.on); }); }).observe(g);
+  }
+  function drawWires(on) {   // on: [heaters AUTO, heaters MANUAL, spray AUTO, spray MANUAL]
+    var W = el.wires, g = W.g.getBoundingClientRect(); W.on = on; if (!g.width) return;
+    var part = function (i, q) { var t = W.g.querySelector('[data-item="' + i + '"]'), e = t && (t.querySelector(q) || t); if (!e) return null; var b = e.getBoundingClientRect(); return { x: b.left - g.left, y: b.top - g.top, w: b.width, h: b.height, t: t }; };
+    var psi = part(PSI, '.bd-num-frame'), X = comp ? 2 : 5, off = [], lit = [], from = psi && psi.y + psi.h / 2;
+    function line(d, c, use) { (use ? lit : off).push('<path class="' + (use ? c : '') + '" d="' + d + '"/>'); }
+    PZ.forEach(function (z, n) {
+      var a = part(z[0], '.bd-btn'), m = part(z[1], '.bd-btn'), b = part(z[2], '.bd-num-frame'); if (!psi || !a || !m || !b) return;
+      var beside = a.x > psi.x + psi.w;   // the overview's two columns: the spray's keys stand right of the setting, so its line leaves there and not behind the heaters' keys
+      line('M' + (beside ? psi.x + psi.w : psi.x) + ' ' + from + 'H' + (beside ? (psi.x + psi.w + a.x) / 2 : X) + 'V' + (a.y + a.h / 2) + 'H' + a.x, 'pv-auto', on[2 * n]);
+      line('M' + (m.x + m.w / 2) + ' ' + (m.y + m.h) + 'V' + b.y, 'pv-man', on[2 * n + 1]);
+      b.t.classList.toggle('pv-man', on[2 * n + 1]);
+    });
+    if (psi) psi.t.classList.toggle('pv-auto', on[0] || on[2]);
+    W.svg.innerHTML = off.concat(lit).join('');
+  }
+  function wireState(s) {
+    if (!el.wires || !(s.control_state) || s.control_state.heater_auto === undefined) return;
+    var d = drv(), on = []; PZ.forEach(function (z) { on.push(!!d.buttonActive({ id: z[0] }, s), !!d.buttonActive({ id: z[1] }, s)); });
+    var k = on.join(); if (k !== el.wires.key) { el.wires.key = k; drawWires(on); }
   }
   function tick(s) {
     upright();
@@ -719,7 +741,7 @@
     if (left0) { left0 = false; if (hook.guided()) hook.showGuide(); }
     if (moved) return;
     if (!on || !el.over) return;
-    psiUse(s.control_state || {});
+    wireState(s);
     nameKey();
     READS.concat(comp ? comps[comp].reads : []).forEach(function (q) { if (q.key === 'imsgsup' || q.g != null) return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
