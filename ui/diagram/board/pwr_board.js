@@ -2567,11 +2567,13 @@
       var x = (clientX - ss.rect.left) / ss.scale, y = (clientY - ss.rect.top) / ss.scale;
       if (x < 0 || y < 0 || x > CANVAS_W || y > CANVAS_H) return null;
       var best = null, bestKey = -Infinity, list = (doc && doc.items) || [];
+      var cards = !!(RD.BoardCards && RD.BoardCards.state().on);
       for (var i = 0; i < list.length; i++) {
         var it = list[i], w = it.width || 0, hgt = it.height || 0;
         if (!w || !hgt) continue;                        // text/value tiles are auto-sized
         if (x < it.left || x > it.left + w || y < it.top || y > it.top + hgt) continue;
         var el = tiles[it.id];
+        if (el && cards && !el.getClientRects().length) continue;   // the new board hides many tiles where the old one had them: nothing stands there
         var z = el && el.style.zIndex ? parseFloat(el.style.zIndex) : 0;
         var key = z * 1e4 + i;                           // paint order: z first, then authoring order
         if (key > bestKey) { bestKey = key; best = it.id; }

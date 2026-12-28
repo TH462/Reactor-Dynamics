@@ -189,6 +189,7 @@
     'procedure:pwr_startup': 'public',
     'procedure:pwr_raise_power': 'public',
     'procedure:pwr_hold_power': 'public',          // #932 *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*; preview from 2026-12-10
+    'procedure:pwr_grid_day': 'public',            // #529 *(OWNER, 2026-12-28: "Let's build that a day on the grid scenario")*; ships with 1.13, not 1.12
     'procedure:pwr_pressure_control': 'public',    // the two warm-ups open with the short steps (owner, 2026-12-24: "Offer the two short ones first"), after three newcomer rounds
     'procedure:pwr_sg_level': 'public',            // the same
     'procedure:pwr_lower_power': 'public',

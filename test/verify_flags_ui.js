@@ -401,7 +401,7 @@ function pinChannel(ch) {
     clk.every(function (r) { return r.shown && r.px === 0; }), JSON.stringify(clk));
   var walk2 = await openMission(b.page, 'walkthroughs');
   ck('dev (pwr2): no Three Mile Island walkthrough is offered (removed 2026-12-22; it is a free-play start)',
-    (await b.page.$$('[data-wtstart]')).length === 9 && (await b.page.$$('[data-wtstart^="pwr_tmi2"]')).length === 0,
+    (await b.page.$$('[data-wtstart]')).length === 10 && (await b.page.$$('[data-wtstart^="pwr_tmi2"]')).length === 0,
     (await b.page.$$eval('#mpContent [data-wtstart]', function (n) { return n.map(function (x) { return x.getAttribute('data-wtstart'); }); })).join(',') ||
     walk2.slice(0, 60));
   await b.ctx.close();
@@ -1320,7 +1320,7 @@ function pinChannel(ch) {
     return ids.every(function (id) { return RD.Flags.on('procedure:' + id) === true; });
   }, mIds);
   ck('public: a 📋 Checklist button appears on the offered procedures and no others (#722)',
-    mIds.length === 9 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
+    mIds.length === 10 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
     (await b.page.$$('#manualContent [data-follow]')).length === 0,
     mIds.length + ' buttons on ' + mCards + ' cards: ' + mIds.join(','));
   ck('public: manual prose is still there',
@@ -1419,8 +1419,8 @@ function pinChannel(ch) {
    * public, the incident leg is not. Still an EXACT list and still names the incident leg's flag, so
    * it goes red on the 2026-09-15 heatup-only build (list 'pwr_heatup') and on a TMI-2 leak alike. */
   /* Hold Full Power joined 2026-12-27 *(OWNER: "I think hot full power is ready for release.")*; no PWR walkthrough is behind a flag now. */
-  ck('public: exactly the two warm-ups, the six cycle legs and Hold Full Power are offered (owner 2026-09-29, 2026-12-24, 2026-12-27)',
-    pubWalkIds.join(',') === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown',
+  ck('public: exactly the two warm-ups, the six cycle legs, Hold Full Power and A Day on the Grid are offered (owner 2026-09-29, 2026-12-24, 2026-12-27, 2026-12-28)',
+    pubWalkIds.join(',') === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_grid_day,pwr_lower_power,pwr_shutdown,pwr_cooldown',
     pubWalkIds.join(','));
   await b.ctx.close();
 
@@ -1535,7 +1535,7 @@ function pinChannel(ch) {
   await closeSettings(b.page);
   await openMission(b.page, 'walkthroughs');
   var vaIds = await b.page.$$eval('#mpContent [data-wtstart]', function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
-  ck('panel: view-as public offers the public walkthroughs and withholds the preview sound', vaIds.length === 9 && await b.page.evaluate(function () { return RD.Flags.channel() === 'public' && !RD.Flags.on('sound'); }), vaIds.join(','));
+  ck('panel: view-as public offers the public walkthroughs and withholds the preview sound', vaIds.length === 10 && await b.page.evaluate(function () { return RD.Flags.channel() === 'public' && !RD.Flags.on('sound'); }), vaIds.join(','));
   await b.page.reload();
   await b.page.waitForSelector('#mainMenuBtn');
   if (await b.page.isVisible('#missionOverlay')) await b.page.click('#missionClose');
@@ -1715,9 +1715,9 @@ function pinChannel(ch) {
   ck('#816 lessons switched on by hand: Lessons is the fourth category and offers Lesson 1',
     vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
   ck('#816 public: the two warm-ups, then the six parts named Startup/Shutdown Part 1-3 with Hold Full Power between, in cycle order',
-    v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
+    v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_grid_day,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
-      'Pressure Control|Steam Generator Level|Startup Part 1|Startup Part 2|Startup Part 3|Hold Full Power|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
+      'Pressure Control|Steam Generator Level|Startup Part 1|Startup Part 2|Startup Part 3|Hold Full Power|A Day on the Grid|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
   ck('#816 public: no Continue on a device with no autosave', v1.cont === '', v1.cont);
   // A CATEGORY CLICK FILES cta_click (to = menu_<category>), through the real menu handler.
   var tel = await sL.page.evaluate(function () {
@@ -1764,7 +1764,7 @@ function pinChannel(ch) {
   await s2.ctx.close();
 
   var s3 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'],
-    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
+    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_grid_day', 'pwr_pressure_control', 'pwr_sg_level', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
   var v3 = await sh(s3.page);
   ck('#816 dev: everything done -> no part is marked NEXT, every cycle part carries its ✓',
     v3.next === null && v3.legs.length >= 9 &&
@@ -1774,15 +1774,15 @@ function pinChannel(ch) {
   /* #932: HOLD FULL POWER IS PUBLIC *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*. The menu, the climb's finished card
    * and the Manual's list in the public build; and with its flag switched off by hand, no trace of it. */
   for (var hc = 0; hc < 2; hc++) {
-    var hch = hc ? 'public' : 'public, flag off', hs = await menuPage('public', null, hc ? undefined : '&flags=-procedure:pwr_hold_power'), hv = await sh(hs.page);
+    var hch = hc ? 'public' : 'public, flag off', hs = await menuPage('public', null, hc ? undefined : '&flags=-procedure:pwr_hold_power,-procedure:pwr_grid_day'), hv = await sh(hs.page);
     var hm = await hs.page.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; });
     await hs.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
     await hs.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
     var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-offer b'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
     /* the third door: the Manual's "Procedures (live)" list, where a gated leg's prose is readable by design (#241) and this one is not */
     await hs.page.click('#manualBtn'); await hs.page.click('#manualNav [data-msec="procedures"]');
-    var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power/i.test(hMan);
-    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Hold the plant steady/.test(hm);
+    var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power(?! and look back)/i.test(hMan);
+    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Hold full power, then follow the grid/.test(hm);
     ck('#932 ' + hch + ': Hold Full Power is ' + (hc ? 'on the menu and on the finished climb' : 'nowhere: no menu row or group, and the finished climb offers the rampdown alone'),
       /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power | Or: Shutdown Part 1' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1'),
       JSON.stringify({ listed: hListed, group: hGroup, text: hText, manual: hInMan, btns: he.btns }));

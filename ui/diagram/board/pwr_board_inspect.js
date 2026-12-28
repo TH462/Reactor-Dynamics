@@ -773,7 +773,7 @@
      * constants (the alarm setpoint) and a measured noise floor, NOT copied from the retired
      * engine — `run_inspect` does not gate the figures in this copy, so they are measured here
      * and the measurement is in the commit. */
-    bdRhrCooldownRate: e('Cooldown rate',
+    bdRhrCooldownRate: e('Heatup or cooldown rate',
       'How fast average coolant temperature is actually moving, in degrees per hour. Negative is cooling.',
       'This is the consequence of the Cooler flow box, and it is the same signal the cooldown and ' +
       'heatup alarms watch — they annunciate at 100 °F/hr in either direction, and the working limit you ' +
@@ -1189,7 +1189,7 @@
       'coefficient. That is why it works, and also why it is not instant. Type a higher number and ' +
       'it will be walked back down while the condition stands — fix the condition, not the number.', ST, '3.4.1'),
     bdLoadRate: e('Load rate',
-      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedure rate is 5 MWe/min.',
+      'How fast the turbine walks to the Load you set, in MWe per minute, up and down. The procedures use 5 MWe/min or less.',
       'Load says where; Load rate says how fast. Type a number and press Enter; the arrows move it 1 MWe/min. ' +
       'At 5 MWe/min a load cut stays under the steam dump\'s loss-of-load arm (C-7 arms on a decrease faster than 5 % of rated a minute), ' +
       'and the reactor follows part of the way on its own, to about 75 MWe. Insert rods from the start as the load falls. Faster, the dump arms and opens. ' +

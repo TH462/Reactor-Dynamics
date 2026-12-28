@@ -189,3 +189,5 @@
 @media (max-width: 760px) { .pp-col > .cc-panel { --ol: calc(2 * var(--px)); } .pp-col .cc-pin::before, .pp-col .pp-low { border-left: var(--px) solid var(--card-line); border-radius: 10px; } }   /* the cards stand under the diagram: nothing to be attached to */
 /* Load on its way, at the right end of its title: "−30/min" beside TURBINE-GENERATOR */
 .pp-col .pp-side:has(> [data-rd="=way"]) { right: 3px; } .pp-col .pp-side > [data-rd="=way"] .cc-u { margin: 0 !important; }
+/* BORATING beside "533 ppm": the ring a walkthrough draws round the word (2.6 px) stands clear of the unit (newcomer, 2026-12-28) */
+.pp-col [data-item="ims3wy5oym4"], .pp-col [data-item="ims3wy5oym4"] * { letter-spacing: -0.45px !important; }

@@ -30,6 +30,21 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — a new walkthrough, A Day on the Grid (2026-12-28)
+
+- **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and use the boron against xenon, which works against you at night and with you by day. Eight steps, about 9½ plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.
+- The strip chart shows Xenon beside Coolant temp during the walkthrough. No check reads xenon, because no real board shows it.
+- The walkthrough says so when the water is more than 10 °F (5.6 °C) from its normal temperature, or when Boron target was typed the wrong way, long before a trip.
+- **A wait of hours is kept in a save.** "Load left alone" goes on from where it was; before, it began again with every load.
+- **The strip chart keeps a whole day.** After nine plant-hours the first five and a half were gone from it. The last 30 minutes at 1× stay as fine as before, 0.8 s apart, also after a day at speed, and a short peak stays when its row is thinned out.
+- **A long wait counts in minutes.** "133 of 210 min", not "8000 of 12600 s".
+- **"Load left alone" counts only at the load of the step.** Steps 3 to 5 and 7 of the new walkthrough could end with another number in Load.
+- **The colour of a gauge is current when the clock stops.** A figure that had just come back into the range of a step stayed yellow for the whole pause.
+- **A Day on the Grid, after a newcomer played it:** step 7 runs at the speed of the other steps and goes back to it after a correction; step 8 shows the whole day on the chart; the texts say what the rods do, that the water cools at first when the boron goes up, why the low pressure alarm can come in step 5, and why rods and boron do not end where they began.
+- **New board:** pointing at a reading, a round gauge or a caption shows the text of that item (nearly every one showed another item's text, or none). The lines on the chart have the names of the gauges (Coolant temp, TREF, Output). "Cooldown rate" reads "Heatup rate" while the water warms. The line "Slowed to 10×" goes when nothing is left to do. A step that opens beside a limit says "Close to −5.0", not "In range". Rewind no longer covers the seconds of the clock.
+- **A Day on the Grid, last texts:** step 7 explains the xenon and the boron in two paragraphs, steps 2 and 5 say why the low pressure alarm can come, step 8 says where the peak of xenon is, the closing text says why the rods and the boron do not end where they began. "Close to −5.0" no longer flickers with "In range" on the noise of a gauge. In step 8 the charts left of the diagram begin at the same time as the strip chart. Pointing at the cooldown rate says "Heatup or cooldown rate"; TREF has its temperatures in °C too.
+- **The head of a walkthrough's card says its name once:** Hold Full Power, Pressure Control, Steam Generator Level and A Day on the Grid had it twice.
+
 ### For 1.13, not 1.12 — the plant (2026-12-27)
 
 - **A large break no longer swings the coolant back and forth (#970).** Below half of its water, the plant worked each step's flows from the step before, and in the hot leg they turned around every step, for seconds to many minutes. The flows are now solved together on every such step. In a blackout with no auxiliary feedwater the fuel fails up to 3½ minutes later (hole of 1.4 in² (9 cm²): 27 min 48 s, was 24 min 18 s). With power restored 10 minutes into a break of 2.2 in² (14 cm²) it fails at 30½ minutes, was 24. With injection working and the coolant pump stopped at 1 minute, the same hole now damages the fuel; before, it came within about 340 °F (190 °C) of it. While the plant is more than half full nothing changes. Saves load as they are.
