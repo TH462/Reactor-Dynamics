@@ -122,7 +122,7 @@
   /* the same on the board with the old loop */
   var NEAR = [
     [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [806, 273, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt pp-rt'],
-    [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1363, 335, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
+    [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 470, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1462, 337, '', 'turbine', [['Turbine steam', 'imsgupfprkp']], 'pp-two'],
     [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1461, 671, '', 'reactor', [['', '=w:boron']]], [1258, 628, '', 'secondary', [['', 'ims89lnqmip']]],
     [922, 721, '', 'inventory', [['Cooldown', '=rhr']]], [990, 757, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']], 'pp-two'], [899, 785, '', 'inventory', [['Cooler', '=cool']]]
   ];

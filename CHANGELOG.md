@@ -32,6 +32,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### New board only (`?board=new`, hidden, 1.13): gauges that stand still (2026-12-26)
 
+- **The condenser hangs from the turbine.** A wide neck with a bellows leads the exhaust steam from the underside of the low-pressure turbine down over the condenser's tubes; the steam pipe between the two is gone. The cooling water boxes have half-round ends, and there is an open lane for the steam between the two groups of tubes. Drops fall from the tubes while steam meets cooling water, more of them at high power. The old board and the phone keep their pipe.
 - **On the desktop every walkthrough step, Instructor line and accident start names the tab its control is really on**, by the name printed on the panel (HEATER, SG FEED, ECCS). A control that is always in view is given no tab.
 - In a 1366x768 window the boric acid tank is whole and the gauge figures stand clear of their arcs.
 - **The figures of the gauges at the top, ΔREF and Margin to trip no longer flicker at a steady plant**, at any speed: at most one change in 2 seconds, where Reactor power had 8. When the plant moves, the figure moves with it: a gauge always shows the reading the rest of the board shows, also after a pause, a Rewind and a loaded save.

@@ -12,6 +12,9 @@
  *   vacuum instrument). Readouts live on the control panel, which is only drawn when
  *   cfg.showControls is true (the board uses showControls:false); sliders emit
  *   env.onControl('steamLoad'|'hotwellLevel'|'coolingFlow', value).
+ *
+ * cfg.neck (the new board, ui/board_layout.js): the shell hangs from the low-pressure turbine's casing by a wide neck and has
+ * no steam pipe. The number is the x of the steam port, which stands inside the neck. Without it: a pipe into the top right corner.
  */
 (function () {
   'use strict';
@@ -51,7 +54,7 @@
     var waterTop = 245, waterBot = innerBot;
     function levelYOf(pct) { return waterBot - clamp(pct, 0, 100) / 100 * (waterBot - waterTop); }
     var cy = 262, bundleY = 239.5;       // bundleY: midway between the two passes; high in the shell, so the condensate has room to fall (owner, 2026-12-27)
-    var radii = [8, 16.5, 25];       // each pass has a tube this far above / below bundleY
+    var radii = [12, 19.5, 27];      // the inner two leave an open lane for the steam between the passes; each pass has a tube this far above / below bundleY
     var sheetL = 321, sheetR = innerR, SHEET = 7;
 
     // dynamic element refs
@@ -59,9 +62,16 @@
     var dumpNeck, rainCut, steamRect, waterRect, surfLine, scaleG, returnBox;
     var panelG = null, slInputs = {}, slVals = {}, roVals = {};
 
-    // the steam space and hotwell: open to the turbine's exhaust over the top of the water box, shut off by the tube sheet below it
-    var CAVITY = 'M248,198 H512 Q517,198 517,203 V206 Q517,209 514,209 H' + innerR + ' V344 Q' + innerR + ',349 ' + (innerR - 5) + ',349 H248 Q243,349 243,344 V203 Q243,198 248,198 Z';
-    var SHELL = 'M240,185 H520 Q530,185 530,195 V299 Q530,305 524,305 H494 V352 Q494,362 484,362 H240 Q230,362 230,352 V195 Q230,185 240,185 Z';
+    /* THE SHAPE (owner, 2026-12-27: "Is there nothing else we could improve about the condenser?  Shape, design, etc?"; "I like the idea of attaching the condenser to the bottom of the turbine as you describe.").
+     * Ginna UFSAR 10.4.3 (ML20339A040): "The main condensers are the radial flow type with semicylindrical water boxes bolted at both ends"; "Each shell is located below its low-pressure turbine and is
+     * connected to the low-pressure turbine outer casing by a skirt. This skirt contains a water-filled expansion joint". Westinghouse Technology Systems Manual 7.2.3.1 (ML11223A246): "Each condenser shell
+     * is connected to its associated low pressure turbine's outer casing by an expansion bellows"; the upper part of the shell, "just below the entry of turbine exhaust", "is called the neck"; "The tubes
+     * are supported by divider plates spaced along their length. The tubes are welded to tube sheets attached to the inlet and outlet water boxes."
+     * The feedwater heaters in a real neck and the air pipe in the bundle are left out. The return box stands inside the shell: left of it are the level scale and the steam dump's way in. */
+    var neckX = +cfg.neck || 0, NECK_TOP = 77.5;   // where the neck opens into the turbine: over the bottom line of its casing
+    // the steam space and hotwell. With a pipe it reaches over the water box to the pipe; under a neck it ends at the tube sheet
+    var CAVITY = 'M248,198 H' + (neckX ? innerR : '512 Q517,198 517,203 V204 Q517,206 514,206 H' + innerR) + ' V344 Q' + innerR + ',349 ' + (innerR - 5) + ',349 H248 Q243,349 243,344 V203 Q243,198 248,198 Z';
+    var SHELL = 'M240,185 H' + (neckX ? '484 Q494,185 494,195' : '514 Q524,185 524,195 V212 H494') + ' V352 Q494,362 484,362 H240 Q230,362 230,352 V195 Q230,185 240,185 Z';
     function R(x, y, w, ht, fill, sw) { return h('rect', { x: x, y: y, width: w, height: ht, fill: fill, stroke: sw ? EDGE : 'none', strokeWidth: sw || 0 }); }
     function P(d, fill, sw, stroke) { return h('path', { d: d, fill: fill, stroke: stroke || EDGE, strokeWidth: sw, strokeLinejoin: 'round' }); }
 
@@ -79,29 +89,42 @@
     ]));
 
     // shell wall in section, with the turbine's exhaust and the condensate outlet cut through it
+    C.push(R(258, 360, 26, 9, CUT, 1.2), R(404, 360, 26, 9, CUT, 1.2));   // two feet
+    if (neckX) C.push(P('M381,82 V113 L325,190 H489 V82 Z', CUT, 1.8, CUTHI));   // the neck's wall, straight down on the right, out over the tubes on the left
     C.push(P(SHELL, CUT, 1.8, CUTHI), P(CAVITY, INNER, 2));
-    C.push(R(490, 183, 32, 14, '#6c8292', 1.4));
-    neckEl = R(497, 184, 18, 16, INNER); C.push(neckEl);
+    if (neckX) {
+      neckEl = h('path', { 'data-role': 'condenser-neck', d: 'M389,' + NECK_TOP + ' V113 L334,190 V201 H481 V' + NECK_TOP + ' Z', fill: INNER });
+      C.push(neckEl, h('path', { d: 'M389,' + NECK_TOP + ' V113 L334,190 V198 M481,198 V' + NECK_TOP, fill: 'none', stroke: EDGE, strokeWidth: 2 }));
+      // the turbine's own steam is drawn thinner than the shell's: the one goes over into the other
+      C.push(h('defs', { key: 'mouthDefs' }, h('linearGradient', { id: gid + 'Mouth', x1: '0', y1: '0', x2: '0', y2: '1' }, [h('stop', { key: 0, offset: '0', stopColor: INNER, stopOpacity: 0.7 }), h('stop', { key: 1, offset: '1', stopColor: INNER, stopOpacity: 0 })])),
+        R(390, NECK_TOP, 90, 34, 'url(#' + gid + 'Mouth)'));
+      // the expansion joint: the pleats of a bellows in both walls
+      [95, 101.5, 108].forEach(function (y) { C.push(R(376, y - 2.6, 14, 5.2, STEEL, 1.1, 0), R(480, y - 2.6, 14, 5.2, STEEL, 1.1, 0)); });
+    } else {
+      neckEl = R(497, 184, 18, 16, INNER); C.push(R(490, 183, 32, 14, '#6c8292', 1.4), neckEl);
+    }
     // the steam dump's own way in, at the left: filled like the space behind it
     dumpNeck = R(229, 220, 16, 18, INNER); C.push(R(228, 213, 14, 32, '#6c8292', 1.4), dumpNeck);
     C.push(R(443, 349, 24, 13, '#6c8292', 1.4), R(447, 347, 16, 15, INNER));
     drainEl = R(447, 347, 16, 15, 'url(#' + gid + 'Drain)'); C.push(drainEl);
     steamRect = h('rect', { key: 'steam', x: innerL, y: innerTop, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'SteamGrad)', clipPath: 'url(#' + gid + 'InnerClip)' });
     C.push(steamRect);
-    // the way in from the turbine, over the water box: always above the highest water line, so it is always steam
-    C.push(h('rect', { 'data-role': 'exhaust-inlet', x: innerR, y: innerTop, width: 36, height: 11, fill: 'url(#' + gid + 'SteamGrad)', clipPath: 'url(#' + gid + 'InnerClip)' }));
+    // the way in from the pipe, over the water box: always above the highest water line, so it is always steam
+    if (!neckX) C.push(h('rect', { 'data-role': 'exhaust-inlet', x: innerR, y: innerTop, width: 36, height: 11, fill: 'url(#' + gid + 'SteamGrad)', clipPath: 'url(#' + gid + 'InnerClip)' }));
 
     /* STEAM BECOMES WATER HERE (owner, 2026-12-27: "Can we improve the condenser so it looks like it's condensing steam into water?").
      * The steam's wisps run over the bundle and turn down into it, and are gone where they reach the cold tubes (the mask); from the
      * tubes drops fall into the hotwell and ring its surface. More steam, more columns of drops. No steam or no cooling water: none. */
     C.push(h('defs', { key: 'fadeDefs' }, [
-      h('linearGradient', { key: 0, id: gid + 'Fade', gradientUnits: 'userSpaceOnUse', x1: '0', y1: 212, x2: '0', y2: 262 }, [h('stop', { key: 0, offset: '0', stopColor: '#fff' }), h('stop', { key: 1, offset: '1', stopColor: '#000' })]),
-      h('mask', { key: 1, id: gid + 'FadeMask', maskUnits: 'userSpaceOnUse', x: 240, y: 190, width: 290, height: 90 }, h('rect', { x: 240, y: 190, width: 290, height: 90, fill: 'url(#' + gid + 'Fade)' })),
+      h('linearGradient', { key: 0, id: gid + 'Fade', gradientUnits: 'userSpaceOnUse', x1: '0', y1: 84, x2: '0', y2: 262 }, [[0, '#000'], [0.12, '#fff'], [0.72, '#fff'], [1, '#000']].map(function (q) { return h('stop', { key: q[0], offset: String(q[0]), stopColor: q[1] }); })),
+      neckX ? h('clipPath', { key: 3, id: gid + 'NeckIn' }, [h('path', { key: 0, d: CAVITY }), h('path', { key: 1, d: 'M390,86 V113 L335,190 V201 H480 V86 Z' })]) : null,
+      h('mask', { key: 1, id: gid + 'FadeMask', maskUnits: 'userSpaceOnUse', x: 240, y: 80, width: 290, height: 200 }, h('rect', { x: 240, y: 80, width: 290, height: 200, fill: 'url(#' + gid + 'Fade)' })),
       h('clipPath', { key: 2, id: gid + 'RainClip' }, h('rect', { x: 326, y: 222, width: 155, height: 60, ref: function (el) { rainCut = el; } }))]));
-    function inward(x) { return [[512, 203], [x + 30, 203], [x + 8, 209], [x, 224], [x, 262]]; }
-    var steamRun = env.StdPipe.steamFlow(h, [inward(343), inward(384), inward(424), inward(463)], 1 / 0.6);          // from the turbine
+    function inward(x, top) { return neckX ? [[top, 84], [top, 114], [x + 3, 198], [x, 224], [x, 262]] : [[512, 203], [x + 30, 203], [x + 8, 209], [x, 224], [x, 262]]; }
+    var steamRun = env.StdPipe.steamFlow(h, [inward(343, 402), inward(384, 424), inward(424, 446), inward(463, 468)], 1 / 0.6);          // from the turbine
+    steamRun.setAttribute('data-from', 'turbine');
     var dumpRun = env.StdPipe.steamFlow(h, [[[246, 229], [284, 214], [340, 204], [376, 209], [384, 224], [384, 262]], [[246, 229], [280, 222], [330, 212], [343, 224], [343, 262]]], 1 / 0.6);   // from the steam dump, at the left
-    C.push(h('g', { clipPath: 'url(#' + gid + 'InnerClip)' }, h('g', { mask: 'url(#' + gid + 'FadeMask)' }, [steamRun, dumpRun])));
+    C.push(h('g', { clipPath: 'url(#' + gid + (neckX ? 'NeckIn' : 'InnerClip') + ')' }, h('g', { mask: 'url(#' + gid + 'FadeMask)' }, [steamRun, dumpRun])));
 
     if (!document.getElementById('bd-condenser-rain')) {
       var rcss = document.createElement('style'); rcss.id = 'bd-condenser-rain';
@@ -117,7 +140,7 @@
      * through the upper pass and out. One line of streaks per pass, drawn the way it runs. */
     function pass(dir, role) {
       var d = '', from = dir < 0 ? sheetR + 3 : sheetL + 4, to = dir < 0 ? sheetL + 4 : sheetR + 3;
-      var tubes = h('g', { fill: 'none', strokeWidth: 5.4 }, radii.map(function (g) {
+      var tubes = h('g', { fill: 'none', strokeWidth: 5 }, radii.map(function (g) {
         var y = bundleY - dir * g, one = 'M' + from + ',' + y + ' H' + to;
         d += one + ' ';
         return h('path', { 'data-role': role, d: one });
@@ -128,12 +151,12 @@
     }
     var supply = pass(-1, 'condenser-tube'), warm = pass(1);   // the lower pass is the one the hotwell can reach
     [364, 404.5, 445].forEach(function (x) { C.push(R(x - 3, 207, 6, 65, STEEL, 1)); });   // support plates
-    returnBox = P('M322,209 H314 Q305,209 305,218 V262 Q305,271 314,271 H322 Z', INNER, 2.4, STEEL);
-    C.push(returnBox, R(sheetL, 207, SHEET, 65, CUTHI, 1.2));
-    // the divided water box: warm water out at the top, cold water in below, each half open to its own nozzle
-    warm.box = P('M488,213 H517 V235 H530 V243 H488 Z', INNER, 1.2);
-    supply.box = P('M488,248 H517 V281 H530 V289 H517 V294 H488 Z', INNER, 1.2);
-    C.push(warm.box, supply.box, R(sheetR, 208, SHEET, 92, CUTHI, 1.2));
+    returnBox = P('M322,208.5 H318 A22.5,31 0 0 0 318,270.5 H322 Z', INNER, 2.4, STEEL);
+    C.push(returnBox, R(sheetL, 206, SHEET, 67, CUTHI, 1.2));
+    // the divided water box: warm water out at the top, cold water in below, each half open to its own nozzle; its outer end half round, its flange bolted to the tube sheet
+    warm.box = P('M488,213 H496 A28,41 0 0 1 520.8,235 H530 V243 H523 V245 H488 Z', INNER, 1.2);
+    supply.box = P('M488,248.5 H523.8 A28,41 0 0 1 517,281 H530 V289 H510.6 A28,41 0 0 1 496,295 H488 Z', INNER, 1.2);
+    C.push(R(519, 231, 11, 16, '#6c8292', 1.2), R(510, 277, 20, 16, '#6c8292', 1.2), P('M488,207 H496 A34,47 0 0 1 496,301 H488 Z', CUT, 1.8, CUTHI), warm.box, supply.box, R(sheetR, 203, SHEET, 102, CUTHI, 1.2));
 
     // the hotwell, over the hardware: a high level floods the tubes and the water line stays in sight
     waterRect = h('rect', { key: 'water', 'data-role': 'hotwell-water', x: innerL, y: waterBot, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'WaterGrad)', opacity: 0.72 });
@@ -176,12 +199,12 @@
         K.flange({ key: 'supFl', x: shellR * s, y: (cy + 23) * s, angle: 0, d: 4 })
       ]));
     }
-    /* the turbine's exhaust, through the neck and into the shell: the colour and the wisps of the pipe above it */
+    /* with a pipe: the turbine's exhaust, through its nozzle and into the shell: the colour and the wisps of the pipe above it */
     C.push(h('defs', { key: 'spreadDefs' }, [h('clipPath', { key: 0, id: gid + 'NeckClip' }, h('rect', { x: 497, y: shellTop, width: 18, height: 199.4 - shellTop })),
       h('linearGradient', { key: 1, id: gid + 'Spread', x1: '0', y1: '0', x2: '0', y2: '1' }, [h('stop', { key: 0, offset: '0', stopColor: 'currentColor', stopOpacity: 0.95 }), h('stop', { key: 1, offset: '1', stopColor: 'currentColor', stopOpacity: 0 })])]));
     var spread = h('path', { 'data-role': 'exhaust-spread', 'data-no-outline': '1', d: 'M497.8,199.4 H514.2 L520,214 H487 Z', fill: 'url(#' + gid + 'Spread)', style: { display: 'none' } }); C.push(spread);
     var inG = h('g', { key: 'inlet' }), inRun = null, inJoin = null, inState = null, drainPipe = null;
-    C.push(h('g', { key: 'inletCut', clipPath: 'url(#' + gid + 'NeckClip)' }, inG));
+    C.push(h('g', { key: 'inletCut', style: { display: neckX ? 'none' : '' }, clipPath: 'url(#' + gid + 'NeckClip)' }, inG));
     function placeInlet(s) {
       var P = [[506 * s, shellTop * s], [506 * s, 208 * s]];   // drawn past the neck and cut there (NeckClip): a wisp ends where the shell begins, not on a round tip inside it
       RD.BoardH.clear(inG);
@@ -195,12 +218,12 @@
     function paintInlet() {
       if (!inState || !inRun) return;
       inRun.style.display = '';
-      neckEl.setAttribute('fill', inState.bore); spread.style.display = inState.phase === 'empty' ? 'none' : ''; spread.setAttribute('color', inState.bore);
+      neckEl.setAttribute('fill', inState.bore); spread.style.display = neckX || inState.phase === 'empty' ? 'none' : ''; spread.setAttribute('color', inState.bore);
       env.StdPipe.follow(inRun, inState);
     }
     // port markers (picked up by the board's standard outward stubs)
-    C.push(h('circle', { key: 'pmSteam', cx: 506, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
-    if (!cfg.oneInlet) C.push(h('circle', { key: 'pmSteam2', cx: 254, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in-2', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
+    C.push(h('circle', { key: 'pmSteam', cx: neckX || 506, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
+    if (!cfg.oneInlet && !neckX) C.push(h('circle', { key: 'pmSteam2', cx: 254, cy: shellTop, r: 0.75, fill: 'none', 'data-port': 'steam-in-2', 'data-fluid': 'wetSteam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '0' }));
     C.push(h('circle', { key: 'pmBypass', cx: shellL, cy: 229, r: 0.75, fill: 'none', 'data-port': 'bypass-in', 'data-fluid': 'wetSteam', 'data-dir': 'left', 'data-size': 'medium', 'data-out': '0' }));
     C.push(h('circle', { key: 'pmRet', cx: shellR, cy: cy - 23, r: 0.75, fill: 'none', 'data-port': 'cw-return', 'data-fluid': 'warmWater', 'data-dir': 'right', 'data-size': 'small', 'data-out': '1' }));
     C.push(h('circle', { key: 'pmSup', cx: shellR, cy: cy + 23, r: 0.75, fill: 'none', 'data-port': 'cw-supply', 'data-fluid': 'coldWater', 'data-dir': 'right', 'data-size': 'small', 'data-out': '0' }));
@@ -352,6 +375,7 @@
     return { el: root, update: update, destroy: destroy,
       joinPipe: function (id, j) { if (id === 'condensate-out' || id === 'bypass-in') return true; if (id !== 'steam-in') return false; inJoin = j; inState = null; placeInlet(curS); },
       paintLeg: function (id, s) { if (id === 'bypass-in') { dumpRun.run(s.moving && s.phase !== 'empty'); return; } if (id === 'condensate-out') { drainPipe = s.bore; drainStops[1].setAttribute('stop-color', s.bore); return; } if (id === 'steam-in') { inState = s; paintInlet(); steamRun.run(s.moving); } },
+      hidesPipe: function (id) { return !!neckX && id === 'steam-in'; },   // the neck stands where the pipe would
       legEls: function (id) { return id === 'condensate-out' || id === 'bypass-in' ? null : { bore: neckEl, flow: inRun, fill: true }; } };
   }
 })();

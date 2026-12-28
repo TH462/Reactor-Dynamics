@@ -29,6 +29,12 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-c (lane/cond13: the condenser's neck)
+
+- `neck: 24` in `RD.BoardLayout.SETS.wide` is the one switch: it moves the turbine 24 px left (its low-pressure casing over the tubes) and gives the condenser and the turbine `cfg.neck`. The exhaust pipe `pmrr14xbt2h` is still built and still carries the state; the board hides it because the condenser says `hidesPipe('steam-in')`. The cooling water nozzles did not move.
+- A machine moved by 24 px pushed seven readings: Speed, Output, Governor, Vacuum, Turbine steam, and at the larger type Steam and the steam line valve. The air leak had to leave the neck too (shell x 441 -> 297), with its reserved room in `jets()`.
+- `verify_card_drawing_ui` was red before this work on this branch (10 checks: Coolant flow's box on the containment wall, the injection pressure on "Boric acid" at the larger type). Those are not touched here; CONDENSER (4 checks, 5 injections) is new.
+
 ## Session log — 2026-12-27-develop-b (lane/loop13: rc5 and the failure sizes joined to the new board; tabs in the texts)
 
 - 119 authored texts named a tab of the seven-tab board. One mapping (`ui/board_tab_words.js`: sentence -> box; `RD.BoardCol.IN`: box -> tab) turns them on the desktop, `run_tab_names13.js` fails on a text whose control is elsewhere, and `verify_walkthrough_board_ui` reads the drawn panel: 206 "KEY under NAME" phrases, 42 steps with a tab, 23 with a light.

@@ -120,7 +120,7 @@ function suite(ck) {
   // the outline copies the drawing without its clip paths: nothing may reach past the shell, whose lower right corner steps in at x 494
   con({ hotwellLevel: 0 }); var wide = k.find(function (n) { return n.tag === 'rect' && n.attrs.clipPath && +n.attrs.x + +n.attrs.width > 494 && +n.attrs.y + +n.attrs.height > 305; }).length + (+wtr.attrs.x + wtr.attrs.width > 494 ? 1 : 0);
   // hardware over the hotwell's water line at the top of the normal band (58 %, y 278.2), or over the scale (x under 293)
-  var low = k.find(function (n) { return n.tag === 'rect' && n.attrs.x > 243 && n.attrs.x + n.attrs.width < 482 && n.attrs.y < 278 && n.attrs.y + n.attrs.height > 278; }).length, tubeL = role('condenser-tube').map(function (n) { return n.attrs.d.match(/[\d.]+/g).map(Number); });
+  var low = k.find(function (n) { return n.tag === 'rect' && n.parentNode.tag !== 'clipPath' && n.attrs.x > 243 && n.attrs.x + n.attrs.width < 482 && n.attrs.y < 278 && n.attrs.y + n.attrs.height > 278; }).length, tubeL = role('condenser-tube').map(function (n) { return n.attrs.d.match(/[\d.]+/g).map(Number); });
   ck('condenser: hardware stands clear of the scale and the normal band, contents inside the shell', !wide && !low && tubeL.length === 3 && tubeL.every(function (q) { return Math.min(q[0], q[2]) > 293 && q[1] + 3 < 278; }), wide + ' ' + low + ' ' + JSON.stringify(tubeL));
 
   con({ hotwellLevel: 85 }); var at = function (n) { return k.all.indexOf(n); }, tubesAll = k.find(function (n) { return n.tag === 'path' && n.attrs.d && /^M[\d.]+,[\d.]+ H[\d.]+$/.test(n.attrs.d); });
@@ -745,8 +745,8 @@ var MUTS = [
   ['condenser dashes run with no cooling water', 'condenser', "var coolOn = coolingFlow > 2", "var coolOn = true"],
   ['condenser: both passes one temperature', 'condenser', "phaseTempColor('water', CW_IN + rise))", "phaseTempColor('water', CW_IN))"],
   ['an empty condenser keeps its water line and outlet', 'condenser', "level > 0 ? '' : 'none'", "''"],
-  ['the tubes hang into the normal band', 'condenser', "[7.5, 17, 26.5]", "[15, 26, 37]"],
-  ['the support plates hang into the normal band', 'condenser', "208, 6, 68, STEEL", "208, 6, 80, STEEL"],
+  ['the tubes hang into the normal band', 'condenser', "[12, 19.5, 27]", "[18, 28, 39]"],
+  ['the support plates hang into the normal band', 'condenser', "207, 6, 65, STEEL", "207, 6, 80, STEEL"],
   ['high water hides behind the tubes', 'condenser', "C.push(h('g', { key: 'contents'", "C.splice(2, 0, h('g', { key: 'contents'"],
   ['one end of the water line is stuck', 'condenser', "surfLine.setAttribute('y1', levelY);", ""],
   ['both passes run the same way', 'condenser', "warm = pass(1)", "warm = pass(-1)"],
