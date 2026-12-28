@@ -61,6 +61,6 @@ let pass = 0, fail = 0; const ck = (n, c, d) => { c ? pass++ : fail++; console.l
   const p = await open(1863, 998, null, OLD); await p.click('[data-wtopen="pwr_raise_power"]'); await p.click('[data-wtstart="pwr_raise_power"]'); await p.waitForTimeout(600);
   await p.evaluate(async () => { const s = RD.__dev.service(), c = s.instructor.checklist; for (let i = 0; i < 40 && !c.complete; i++) { s.handleCommand({ action: 'checklist_check', index: c.idx }); await new Promise(f => setTimeout(f, 120)); } }); await p.waitForTimeout(700);
   const off = await p.$$eval('#cklBtns .ckl-offer', n => n.map(x => x.innerText.replace(/\s+/g, ' ')));
-  ck('END: two are offered, each with its name, one line and Start', off.length === 2 && off[0] === 'Next: Hold Full Power Keep the plant at 100% power while xenon builds up. ▶ Start' && off[1] === 'Or: Shutdown Part 1 Take the turbine load down to 15 MW. ▶ Start', off);
+  ck('END: two are offered, each with its name, one line and Start', off.length === 2 && off[0] === 'Next: Hold Full Power Keep the plant at 100% power while xenon, a gas that slows the reaction, builds up. ▶ Start' && off[1] === 'Or: Shutdown Part 1 Take the turbine load down to 15 MW. ▶ Start', off);
   await b.close(); console.log('\n' + pass + '/' + (pass + fail)); process.exit(fail ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });
