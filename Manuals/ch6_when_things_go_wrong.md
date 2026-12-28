@@ -133,10 +133,10 @@ A few failures wait. The menu says **Armed** until the part they affect is neede
 
 1. Check that the reactor has tripped and that **ECCS** is running. Nothing on the board can close this hole.
 2. Do not press **ECCS STOP**. With injection stopped at 2 minutes, the core began to uncover at 15 minutes, and the coolant was still boiling after 4 hours.
-3. Leave the coolant pump running. While it runs, the core stays covered at every size on the slider. Stopped at 1 minute, it uncovered the core at 7 minutes, and with a hole above about 70 % it damaged the fuel.
-4. Let the accumulators empty into the plant. They start at about 23 minutes and are empty by 30.
+3. Leave the coolant pump running. While it runs, the fuel stays cool at every size on the slider. When the pump was stopped at 1 minute, the core was uncovered at 7 minutes, and with a hole of about 70 % or more the fuel was damaged.
+4. Let the accumulators empty into the plant. They start at about 23 minutes and are empty by 33.
 
-**How you know it worked.** Subcooling returns. It passed 10 °F (5.6 °C) after an hour and a half and was 46 °F (25.6 °C) after two hours, with the fuel undamaged.
+**How you know it worked.** Subcooling returns. It passed 10 °F (5.6 °C) after an hour and was 52 °F (28.9 °C) after two hours, with the fuel undamaged.
 
 The scenario **Small-break LOCA** uses a 20 % hole and the rule real crews follow, which stops the coolant pump. At that size the core stays covered either way.
 

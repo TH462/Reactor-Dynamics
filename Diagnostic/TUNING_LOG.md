@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-r (lane/rel1122, from lane/loca13: the large break's flows solved on every step below half inventory, #970)
+
+- **The issue's symptom was gone before the work began, its cause was not.** Fuel damage at severity 0.25 spread 146 s by noise when it was filed; #946 (choked break) had it at 1 s. The flows still turned back and forth every step, 14 to 317 s of a ride and up to 1,290 s with injection back, and 13 to 21 GJ was misplaced. TRAP: seeds that agree and steps that agree do not prove a number. The old plant settled on the swing at 0.02 s and at an eighth of it.
+- **Now `ring.solve` = `halfEmpty`** (`pwr2_loop.js`, `pwr2_core.js`): fuel damage 66 to 215 s later from severity 0.25 up, swing under 12 s, misplaced under 0.9 GJ. Over half full bit-identical. No save change. The two freezes of the first trial do not come back (36 of 36 run).
+- **A ride that ends before the failure reads as a core saved.** The 36 hydrogen rides end at 1,780 s after the break and 6 of them showed no damage at 0.7 with power back at 10 min; the fuel fails at 1,829. Found by a longer ride, after the claim had been written down.
+- **Worse for the player on one side:** injection working and the pump stopped at 1 min, a 2.2 in² (14 cm²) hole damages the fuel now (it peaked at 1,864 °F, 1,018 °C). The cause is 8.63, no separation in the core.
+- **Four reds, each adjudicated:** `coredamage_stack` leg C 70 -> 65 % (both injections red again); `refill` injection moved from the junction walk to the ring solve, which now carries that term; `shell` save check makes its plain steps by hand and waits for head steam; `ctmt_esf` regime bound 10 -> 12 %.
+- **Cost, CPU per plant second:** see PWR2_VALIDATION 144.7. First outside times for such a break: 144.6 (Bohunice, Surry).
+- **Seen, not done:** 12 §12.4d still quotes 49.0 and "about 41" psig for the walls' share of the full break's peak, from before the choked break (34 psig now, with or without this change).
+
 ## Session log — 2026-12-28-develop-q (lane/rel1122, from lane/head13: hot water in the top of the reactor vessel, #976)
 
 - **The head stands at 600.6 °F (315.9 °C) at full power, was 551 (288).** Cold bypass 0.13 % of loop flow (was 1 %), hot stirring 0.65 %, time constant 97 s. Fitted to Ginna's own thermocouples, 84.5 % of the way from cold leg to core exit. `headStir` in `pwr2_loop.js`; sources, table, limits: `PWR2_VALIDATION.md` section 143.

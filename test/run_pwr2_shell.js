@@ -3004,7 +3004,11 @@ function runSuite(SH, rec, quiet, only) {
     if (!f929.eng.sys.ringPaid || !f929.eng.sys.halfEmpty || i < 3000 * (n929 + 1)) continue;
     n929++;
     var b929 = new SH.PWR2Engine({}); b929.loadState(JSON.parse(JSON.stringify(f929.saveState())));
+    /* #970 solves every step below half inventory, so no plain step follows a save by itself any more. Both plants are called over
+     * half full for the first 50 steps (their rated inventory halved), which is what a refill does: those steps are plain ones. */
+    var M929 = f929.eng.sys.M_rated;
     for (var j929 = 0; j929 < 100; j929++, i++) {
+      if (j929 === 0 || j929 === 50) f929.eng.sys.M_rated = b929.eng.sys.M_rated = j929 ? M929 : 0.5 * M929;
       f929.step(DT); b929.step(DT);
       if (!f929.eng.sys.ringPaid) plain929++;
       f929.eng.sys.nodes.forEach(function (n, q) { worst929 = Math.max(worst929, Math.abs(n.h - b929.eng.sys.nodes[q].h)); });
