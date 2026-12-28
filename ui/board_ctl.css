@@ -189,3 +189,8 @@
 @media (max-width: 760px) { .pp-col > .cc-panel { --ol: calc(2 * var(--px)); } .pp-col .cc-pin::before, .pp-col .pp-low { border-left: var(--px) solid var(--card-line); border-radius: 10px; } }   /* the cards stand under the diagram: nothing to be attached to */
 /* Load on its way, at the right end of its title: "−30/min" beside TURBINE-GENERATOR */
 .pp-col .pp-side:has(> [data-rd="=way"]) { right: 3px; } .pp-col .pp-side > [data-rd="=way"] .cc-u { margin: 0 !important; }
+/* the word of the valve to air stands behind its name */
+.cc.pp .cc-tag[data-tag="bdAdvPct"]:not([hidden]) { display: grid; grid-template-columns: auto 1fr; column-gap: 5px; } .cc-tag[data-tag="bdAdvPct"] > .cc-copy:not(.pp-st) { grid-area: 2 / 1 / 3 / 3; } .cc-tag[data-tag="bdAdvPct"] > .pp-st { grid-area: 1 / 2; }
+/* over the steam line three readings stand under one another, under it the governor's has little room: closer lines */
+.cc.pp:not(.cc-small) .cc-tag.pp-more:is([data-tag="=pvSgSafe"], [data-tag="=imrpp99kx2y"], [data-tag="bdAdvPct"], [data-tag="imrppej8ulo"]) { --tl: 12px; } .cc.pp:not(.cc-small) .cc-tag.pp-more:is([data-tag="=pvSgSafe"], [data-tag="=imrpp99kx2y"]) { --tl: 11px; } .cc.pp:not(.cc-small) .cc-tag.pp-more:is([data-tag="=pvSgSafe"], [data-tag="=imrpp99kx2y"]) > * { transform: translateY(-1.5px); } .cc.pp.cc-small .cc-tag:is([data-tag="bdAdvPct"], [data-tag="imrppej8ulo"]) { --tl: 12px; } .cc.pp .cc-tag.cc-guide:is([data-tag="=pvSgSafe"], [data-tag="=imrpp99kx2y"], [data-tag="bdAdvPct"], [data-tag="imrppej8ulo"]):not(.pp-in) { outline: 2px none transparent; }   /* the room the box really takes over and under */
+.pp-list.pp-tight .pp-li { height: 24px; gap: 0; } .cc.pp .pp-tight .pp-li * { line-height: 12px !important; }

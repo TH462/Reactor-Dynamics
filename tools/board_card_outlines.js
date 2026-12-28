@@ -29,7 +29,7 @@ function place(L, small) {
   L.ways.forEach((w, i) => { for (let j = 2; j < w.length; j++) segs.push([w[0], w[j - 1][0], w[j - 1][1], w[j][0], w[j][1], HALF[L.pipes[i][4]]]); });
   if (L.o.fans) { const x = L.o.fans.map(f => f[0]); { const c = (L.o.wall[0] + L.o.wall[1]) / 2, y = L.o.wall[2] + 34; solid.push(['ring', c - 102, y - 2, c + 102, y + 7]); } solid.push(['fans', Math.min(...x) - 10, L.o.fans[0][1] - 10, Math.max(...x) + 10, L.o.fans[0][1] + 10]); }
   const fixed = [];
-  const rds = Object.entries(R).map(([id, r]) => {
+  const rds = Object.entries(R).filter(([id]) => id !== '=pvSgSafe')   /* on the desktop alone, by hand: STEAM in board_layout.js */.map(([id, r]) => {
     const nm = (NAMES[id] || '').split('|'), name = small || /k/.test(r[2]) ? nm[1] || nm[0] : nm[0], a = name.length * cw, b = r[6].length * vw, one = /1/.test(r[2]), o = { id, r, w: one ? a + b + 6 : Math.max(a, b), h: one ? lh : 2 * lh, w1: a + b + 6, target: r[3] };
     const hd = ((L.o.hand || {})[small ? 'small' : 'big'] || {})[id]; if (hd) { if (/1/.test(hd[2])) { o.w = o.w1; o.h = lh; } o.hand = hd; return o; }
     if (/i/.test(r[2])) { o.fix = [sg.x + (small ? 130.5 : 128), sg.y + r[5] + (small && r[5] > 50 ? 1 : 0)]; return o; }

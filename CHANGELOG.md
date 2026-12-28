@@ -33,7 +33,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### For 1.13, not 1.12 — the steam line's valves (2026-12-28)
 
 - The turbine governor, the steam dump, the main steam valve and the atmospheric dump show their own insides, each at the position the plant gives it. The board of 1.12 keeps its shapes.
-- A safety valve for the steam generator is drawn, with its scanner text. It is not on the diagram yet.
+- **The steam generator's safety valve is on the diagram,** desktop and phone, between the atmospheric dump and the main steam valve. It opens and blows steam when the plant's first safety valve lifts, at 1099 psi (7.58 MPa). On the desktop it has a reading, Safety valve, Open or Shut.
+- **The readings of the steam line have clear names and places of their own:** Safety valve, Steam valve (was Valve), To turbine (was Turbine steam), Governor, Dump. None covers a valve.
 
 ### For 1.13, not 1.12 — shorter pipes on the new board (2026-12-28)
 

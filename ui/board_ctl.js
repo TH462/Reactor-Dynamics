@@ -100,7 +100,7 @@
   var DOES = { imsgt6qmdgx: '=m:spray', ims5gprvl7n: '=m:heat', imsgti1p0rm: '=m:chg', bdAdvPct: '=m:adv', imsgti0gnpf: 'bdLetdownStatus', imrmstovyli: 'ims3xw3vue6', ims3w1cb6jc: 'ims3w61jjbi', imrppyp0wfo: 'imrppztrng1', bdTurbRpm: '=turb' };
   if (RD.BoardLayout.NOW !== 'desk') { DOES.ims3w1cb6jc = '=w:injection'; DOES.imsgti0gnpf = '=w:letdown'; DOES.imsgti1p0rm = '=w:charging'; delete DOES.imrppyp0wfo; }   /* the word also says what the system does (ui/board_systems.js); the accumulator's valve has its own word over the tank */
   var BUSY = { '=fans': /^(?!Running)./, '=cspray': /^(?!Ready)./, ims3wy5oym4: /^(?!HOLD)./, ims3xw3vue6: /^(?!STANDBY)./, imrppq5r7kw: /^(?!Coolant temp|Steam press|\u2014)./, ims3w61jjbi: /^(?!STANDBY)./, '=w:injection': /^(?!STANDBY|OFF)./, '=w:boron': /^(?!HOLD)./, imrppztrng1: /^(?!ARMED)./ };
-  function does(h) { Object.keys(DOES).forEach(function (i) { var t = h.tags[i], c, p; if (!t) return; c = h.copy(DOES[i]); c.classList.add('pp-st'); t.st = DOES[i]; t.sx = c; p = t.e.querySelector('.cc-copy'); (t.e.classList.contains('cc-line1') ? t.e : p).appendChild(c); }); }
+  function does(h) { Object.keys(DOES).forEach(function (i) { var t = h.tags[i], c, p; if (!t) return; c = h.copy(DOES[i]); c.classList.add('pp-st'); t.st = DOES[i]; t.sx = c; p = t.e.querySelector('.cc-copy'); (i === 'bdAdvPct' || t.e.classList.contains('cc-line1') ? t.e : p).appendChild(c); }); }   // To air: its word stands behind the name, the room left of the valves is narrow (board_ctl.css)
   /* ONE BUTTON (owner, 2026-12-27: "Make the readings main/all one toggle button, it was fiddly trying to click on the small, individual buttons."): a press anywhere on it changes over. Both words stay on it, the one that is shown filled; pressed, it says
    * so to a screen reader. In a small window the readings have no room: the press says that */
   function choice(h) {
@@ -126,7 +126,7 @@
   /* the same on the board with the old loop */
   var NEAR = [
     [706, 'gauge', '', 'reactor', [['To trip', 'bdDtMargin']], 'pp-two pp-head'], [806, 273, '', 'containment', [['Air', '=temp'], ['Fans', '=fans'], ['Spray', '=cspray']], 'pp-ctmt pp-rt'],
-    [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 456, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1258, 230.5, '', 'turbine', [['Turbine steam', 'imsgupfprkp']]] /* over the governor valve: right of the neck the tower's plume now stands */,
+    [806, 317.5, '', 'primary', [['Block valve', '=imrppb3kuav']], 'pp-rt'], [1203, 456, '', 'secondary', [['Valve', '=imrpp2g2m8k']], 'pp-two'], [1142, 394, '', 'secondary', [['Dump control', 'imrppq5r7kw']], 'pp-two'], [1222, 231, '', 'turbine', [['To turbine', 'imsgupfprkp']], 'pp-two pp-tight'] /* as To air: over the pipe that leads there, left of the room over the high-pressure turbine */,
     [739, 685, '', 'inventory', [['Valve', '=imrppxt2aqd']], 'pp-two'], [1268, 672, '', 'reactor', [['', '=w:boron']]], [['imrsgkz4lq0', 92, 18], '', '', 'secondary', [['', 'ims89lnqmip']]] /* what the feed valve does: right of the box of Feed flow, wherever that stands (it stayed behind by the letdown pipe when the feed line went up, and read as "letdown isolated"; 2026-12-28) */,
     [889, 782, '', 'inventory', [['Cooldown', '=rhr']]], [905, 718, '', 'inventory', [['Cooldown rate', 'bdRhrCooldownRate']]], [979, 749, '', 'inventory', [['Cooler', '=cool']], 'pp-two']
   ];

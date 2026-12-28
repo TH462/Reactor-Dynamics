@@ -91,14 +91,14 @@
   /* ---- the three valves in a pipe. E: half the tile, where the pipes meet it ---- */
   var LINE = {
     governor: function (h, E) {
-      var cyl = cylinder(h, -3.4, -51, 6.8, 14), plug = h('g', { 'data-role': 'sv-plug' }, box(h, -1.5, -34, 3, 25, ROD, 0, 0.7), part(h, 'M-7.6,-8 C-7.6,-11 -5,-12 -2.6,-12.6 H2.6 C5,-12 7.6,-11 7.6,-8 V-4.6 C7.6,-0.4 4.2,3 0,3 C-4.2,3 -7.6,-0.4 -7.6,-4.6 Z', DARK, 1.1));
+      var cyl = cylinder(h, -3.4, -48, 6.8, 11.5), plug = h('g', { 'data-role': 'sv-plug' }, box(h, -1.5, -34, 3, 25, ROD, 0, 0.7), part(h, 'M-7.6,-8 C-7.6,-11 -5,-12 -2.6,-12.6 H2.6 C5,-12 7.6,-11 7.6,-8 V-4.6 C7.6,-0.4 4.2,3 0,3 C-4.2,3 -7.6,-0.4 -7.6,-4.6 Z', DARK, 1.1));
       return { lines: ['M-18,-4 H-12 V-22 Q-12,-27.5 -6.5,-27.5 H6.5 Q12,-27.5 12,-22 V-9 Q12.2,-4 17,-4 H21', 'M-18,4 H-12 C-10.5,11 -6,14.5 1,14.5 C9,14.5 11.5,4 19,4 H21'],
         ways: [{ pts: smooth([[-E, 0], [-15, 0], [-9.6, -4], [-8, -9], [-3, -7]]) }, { to: 1, pts: smooth([[0, 1], [0, 7], [5, 10], [12, 3], [18, 0], [E, 0]]) }],
         under: [part(h, 'M-13.4,4.4 L-12,-1.6 H-7.4 C-5.2,0.2 -4.6,2 -4.8,4 L-7,10 Q-11,9 -13.4,4.4 Z', CUT), part(h, 'M13.6,-7 L12,-1.6 H7.4 C5.2,0.2 4.6,2 4.8,4 L7,8.6 Q9.6,5.6 11.4,1.6 L14.4,-3.4 Z', CUT)],
         over: [plug, box(h, -5.5, -33.4, 11, 4.4, STEEL, 1), cyl.el], at: function (f) { plug.setAttribute('transform', 'translate(0 ' + (-14 * f).toFixed(2) + ')'); cyl.at(f); }, ends: [18, 21] };
     },
     dump: function (h, E) {
-      var holes = [], x, y, plug = box(h, -7.6, -8.6, 15.2, 17.2, DARK, 0.6, 0), stem = box(h, -1.5, -30, 3, 24, ROD, 0, 0.7), dr = drum(h, -31, 12.5), id = RD.BoardH.uid('svCage');
+      var holes = [], x, y, plug = box(h, -7.6, -8.6, 15.2, 17.2, DARK, 0.6, 0), stem = box(h, -1.5, -30, 3, 24, ROD, 0, 0.7), dr = drum(h, -29, 11), id = RD.BoardH.uid('svCage');
       for (y = -1; y < 2; y++) for (x = -1; x < 2; x++) holes.push(h('circle', { cx: 5.3 * x, cy: 5.6 * y, r: 2.15 }));
       var light = h('rect', { x: -7.6, y: -8.6, width: 15.2, height: 17.2, fill: '#f4f7f9' });
       plug.setAttribute('data-role', 'sv-plug');
@@ -109,11 +109,11 @@
         at: function (f) { plug.setAttribute('transform', 'translate(0 ' + (-17.2 * f).toFixed(2) + ')'); dr.on(f > 0.02); }, ends: [20, 20] };
     },
     isolation: function (h, E) {
-      var cyl = cylinder(h, -2.4, 11.5, 6.8, 9), HX = 11, HY = -14, disc = h('g', { className: 'sv-swing', 'data-role': 'sv-disc', style: { transform: 'rotate(0deg)', transformBox: 'view-box', transformOrigin: HX + 'px ' + HY + 'px' } },
+      var cyl = cylinder(h, -2.4, 10.5, 6.8, 8), HX = 11, HY = -14, disc = h('g', { className: 'sv-swing', 'data-role': 'sv-disc', style: { transform: 'rotate(0deg)', transformBox: 'view-box', transformOrigin: HX + 'px ' + HY + 'px' } },
         part(h, 'M' + HX + ',' + (HY - 1.8) + ' H' + (HX - 13) + ' V' + (HY + 1.4) + ' H' + HX + ' Z', STEEL, 0.9), box(h, HX - 24, HY + 1, 21, 4.4, DARK, 1, 1), box(h, HX - 17, HY - 3.6, 6, 4.8, STEEL, 0.8, 0.8));
       return { lines: ['M-24,-4 C-18,-5 -17,-9 -17,-14 V-22.5 H5 C6.5,-21 8.5,-20 11,-20 C15,-20 17.2,-17 17.2,-14 C17.2,-11 15.6,-9 13.6,-8 C15.5,-5 18.5,-4 23,-4', 'M-24,4 C-20,4.4 -18,10 -11,10 C-5,10 -3.6,6.4 1.6,6.2 C5,6 8,4 14,4 H23'],
         ways: [{ pts: [[-E, 0], [E, 0]] }], under: [], behind: [cyl.el],
-        over: [disc, h('circle', { cx: HX, cy: HY, r: 3.8, fill: STEEL, stroke: EDGE, strokeWidth: 1 }), h('circle', { cx: HX, cy: HY, r: 1.5, fill: ROD }), box(h, -21, -28.4, 30, 4.4, STEEL, 1), box(h, -17, -30.6, 3, 2.4, STEEL, 0.4, 0.7), box(h, 2, -30.6, 3, 2.4, STEEL, 0.4, 0.7)],
+        over: [disc, h('circle', { cx: HX, cy: HY, r: 3.8, fill: STEEL, stroke: EDGE, strokeWidth: 1 }), h('circle', { cx: HX, cy: HY, r: 1.5, fill: ROD }), box(h, -21, -27.4, 27.5, 4, STEEL, 1), box(h, -17, -29.6, 3, 2.4, STEEL, 0.4, 0.7), box(h, 0, -29.6, 3, 2.4, STEEL, 0.4, 0.7)],
         at: function (f) { disc.style.transform = 'rotate(' + (-55 * (1 - f)).toFixed(1) + 'deg)'; cyl.at(f); }, binary: true, ends: [24, 23] };
     }
   };
@@ -157,12 +157,12 @@
       var lines = safe ? ['M2,-9 H-6.5 V-20 Q-6.5,-22 -4.5,-22 H4.5 Q6.5,-22 6.5,-20 V-17.5 H10.5 Q13.5,-17.5 13.5,-20.5 V-28', 'M2,-9 H16 Q19.5,-9 19.5,-12.5 V-28'] : ['M-18,-18.5 H-7 Q-6,-22 -2,-22 H2.5 Q7,-22 7,-17 V-9 H0', 'M-18,-12 H-9 L-7,-9 H0'];
       var room = safe ? 'M-6.5,-9 V-20 Q-6.5,-22 -4.5,-22 H4.5 Q6.5,-22 6.5,-20 V-17.5 H10.5 Q13.5,-17.5 13.5,-20.5 V-28 H19.5 V-12.5 Q19.5,-9 16,-9 Z' : 'M-18,-18.5 H-7 Q-6,-22 -2,-22 H2.5 Q7,-22 7,-17 V-9 H-7 L-9,-12 H-18 Z';
       var out = space(h, room, 'adv-outlet'), inlet = h('rect', { 'data-role': 'adv-inlet', x: -2.4, y: -9.4, width: 4.8, height: 9.6, fill: EMPTY }), neck = wall(h, ['M-2.4,0 V-9', 'M2.4,0 V-9'], 1.7);
-      var disc = h('g', { 'data-role': 'adv-plug' }, h('rect', { x: -1.3, y: safe ? -53 : -34, width: 2.6, height: safe ? 41 : 22, fill: ROD, stroke: EDGE, strokeWidth: 0.7 }), h('rect', { 'data-role': 'adv-disc', x: -4.8, y: -12.6, width: 9.6, height: 3.6, rx: 0.8, fill: ROD, stroke: EDGE, strokeWidth: 0.9 }));
-      var pl = safe ? plume(h, 16.5, -30, 125, 20) : plume(h, -19, -15.2, 8, 24), dr = null, spring = null, plate = null, top = [];
+      var disc = h('g', { 'data-role': 'adv-plug' }, h('rect', { x: -1.3, y: safe ? -53 : -32, width: 2.6, height: safe ? 41 : 20, fill: ROD, stroke: EDGE, strokeWidth: 0.7 }), h('rect', { 'data-role': 'adv-disc', x: -4.8, y: -12.6, width: 9.6, height: 3.6, rx: 0.8, fill: ROD, stroke: EDGE, strokeWidth: 0.9 }));
+      var pl = safe ? plume(h, 16.5, -30, 90, 17) : plume(h, -19, -15.2, 8, 24), dr = null, spring = null, plate = null, top = [];
       if (safe) {
         spring = h('path', { 'data-role': 'adv-spring', d: '', fill: 'none', stroke: ROD, strokeWidth: 2.2, strokeLinejoin: 'round', strokeLinecap: 'round' }); plate = box(h, -7, -27.5, 14, 2.4, STEEL, 0.6, 0.7);
         top = [h('path', { d: 'M-8.6,-24 V-43 Q-8.6,-48 0,-48 Q8.6,-48 8.6,-43 V-24 Z', fill: EMPTY, stroke: CUTHI, strokeWidth: 1.4 }), disc, plate, spring, box(h, -10.4, -26, 20.8, 3, STEEL, 0.8), box(h, -4, -50.4, 8, 3.4, STEEL, 0.8)];
-      } else { dr = drum(h, -33, 10); top = [disc, box(h, -4.4, -28, 8.8, 4, STEEL, 0.8), dr.el]; }
+      } else { dr = drum(h, -31, 9); top = [disc, box(h, -4.4, -28, 8.8, 4, STEEL, 0.8), dr.el]; }
       var p = port(h, { fluid: cfg.fluid, psize: cfg.psize || 'small' }, 'in', 0, 0, 'down', false);
       var g = h('g', { transform: 'translate(' + (safe ? W / 2 : 0.6 * W).toFixed(2) + ' ' + H + ') scale(' + (safe ? W / 24 : W / 40).toFixed(4) + ')' }, pl.el, neck, wall(h, lines, 2), out, inlet, top, p);
       var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, 'data-valve': kind, style: { width: '100%', height: '100%', display: 'block', overflow: 'visible' } }, g);

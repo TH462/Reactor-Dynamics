@@ -982,7 +982,8 @@
       'Open is the normal lineup. Closing isolates main steam: the turbine trips, the generator ' +
       'bottles up toward its safeties, and with feed lost the level can drain to a trip. As a casualty ' +
       'response it terminates a steam line break DOWNSTREAM of the valve — a break between generator ' +
-      'and valve has no isolation on this single-generator plant. Two-press confirm.', ST, '3.1'),
+      'and valve has no isolation on this single-generator plant. Two-press confirm.' + (CARDS ? ' In the drawing a flap hangs from a hinge at the top. The cylinder underneath turns it by a lever ' +
+      'that is not drawn: air, in blue, holds the flap up, and without the air it drops shut.' : ''), ST, '3.1'),
     // --- ADV (#371) — the condenser-independent steam path -------------------
     // ---- indications authored in the 2026-08-05 diagram (#371) --------------
     // the ADV branch hardware, and the two header tees the 2026-08-05 diagram added

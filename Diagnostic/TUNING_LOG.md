@@ -34,8 +34,11 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **One new file, `comp_steam_valves.js`,** draws all five; it takes over by item id and only off the classic board, so the three old component files are untouched. It must load after the parts it replaces: loaded before `comp_valve_horizontal.js`, the isolation valve silently kept its old shape.
 - **The safety valve pops, without travel in between:** the plant publishes `sg_safety_open` as a yes or no, no lift. No engine, control or save change.
 - **A valve is drawn in 1 % steps,** so one at rest is not written again.
-- OPEN: the safety valve's place on the diagram, desktop and phone, waits for lane/board13b (both write `board_layout.js`). A trial placement worked on the desktop; the label "Valve Shut" then covers the safety valve's vent, and the dump's leader ends beside its valve.
-- **RED until then, on purpose:** `verify_card_drawing_ui` 48 passed, 12 failed (LABELS in all eight views, LINES in four): the new shapes are larger than the old ones under three readings and one line, and the readings move with the placement. Its baseline stays 60/0.
+- **Placed after the merge of lane/board13b** (desktop, small window, phone). `STEAM` in `board_layout.js` holds the readings of the steam line by hand; x 1334 to 1400 over the high-pressure turbine is free for the reheater drum (over y 240).
+- **A reading's room must be counted with its lit box:** three readings under one another fit over the pipe only at 11 px lines; "Turbine steam" became "To turbine" because the longer name did not fit in two lines.
+- **The phone takes only the safety valve's rules from `board_systems.js`** (`hook`, 'steam'): its injection and cooldown pump are one machine, so the desktop's rules for them would be wrong there.
+- **`.cc-n` found first is not always the figure:** the word AUTO moved into the label made the drawing test read it as the number. It stands behind the name by CSS instead.
+- OPEN: a small window (1366, 1440) draws the safety valve without a reading of its own; there is no room for the word.
 
 ## Session log — 2026-12-28-develop-j (lane/board13b: feed train and lower right area of the new board, for 1.13)
 

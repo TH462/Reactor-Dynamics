@@ -114,10 +114,13 @@
     if (id === ACCV) return Object.assign({}, p, { temp: temp('pms3x3czo4r', s) });
     return p;
   }
+  /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
+  var STEAM = {}; [SG_SAFE, SAFE_TEE, TO_SAFE, T_ADV].forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
-    d.pipeFlow = function (i, s) { return s && on() ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return s && on() ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return s && on() ? comp(i, s) : c0.call(d, i, s); };
+    var mine = function (i, s) { var w = s && on(); return w === 'steam' ? !!STEAM[i] : !!w; };
+    d.pipeFlow = function (i, s) { return mine(i, s) ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return mine(i, s) ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return mine(i.id, s) ? comp(i, s) : c0.call(d, i, s); };
   }
   /* COOLANT FLOW IN GPM (owner, 2026-12-26: "should we add rcp flow in GPM along with the %?"; 2026-12-27, for the percent beside it: "Calculate it from gpm"). Made from the two instruments the player has, so a failed one fails it:
    * the flow meter, which reads mass flow by the root of the density (pwr2_engine.js rcs_flow_dp_pct), and Tcold, for the density of the water at the pump. 100 % is what the pump moves, 34,500 gpm, cold and hot. MEASURED 2026-12-27:
@@ -174,7 +177,7 @@
   RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
 
   /* new id -> the item or pipe of the board it is copied from */
-  var LIKE = { pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
+  var LIKE = { pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
   var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
   RD.BoardSystems = { LOOP: LOOP, HOVER: HOVER, PICKS: PICKS, GREY: GREY, stateOf: stateOf, share: share, hook: hook, word: word, paint: paint, LIKE: LIKE };
