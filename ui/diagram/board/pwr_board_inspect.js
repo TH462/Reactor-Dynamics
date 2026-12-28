@@ -772,7 +772,7 @@
      * constants (the alarm setpoint) and a measured noise floor, NOT copied from the retired
      * engine — `run_inspect` does not gate the figures in this copy, so they are measured here
      * and the measurement is in the commit. */
-    bdRhrCooldownRate: e('Cooldown rate',
+    bdRhrCooldownRate: e('Heatup or cooldown rate',
       'How fast average coolant temperature is actually moving, in degrees per hour. Negative is cooling.',
       'This is the consequence of the Cooler flow box, and it is the same signal the cooldown and ' +
       'heatup alarms watch — they annunciate at 100 °F/hr in either direction, and the working limit you ' +

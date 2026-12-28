@@ -16,12 +16,12 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   'Hot leg': 'Hot leg', 'Cold leg': 'Cold leg', 'Coolant flow': 'Coolant flow', 'Water': 'Pressurizer Temperature', 'Heaters': 'Heaters', 'Relief tank': 'Relief tank', 'Safety valves': 'Safety valves', 'Relief valve': 'Relief valve', 'Relief pipe': 'Relief pipe', 'Steam flow': 'Steam flow', 'To air': 'Steam to air',
   'Dump': 'Steam dump', 'Feed flow': 'Feed flow', 'Polisher': 'Polisher', 'Auxiliary feed': 'Auxiliary feed', 'Pump pressure': 'Auxiliary feed', 'Governor': 'Governor', 'Speed': 'Turbine Speed', 'Vacuum': 'Condenser Vacuum', 'Charging': 'Charging Flow', 'Seal water': 'Seal water', 'Letdown': 'Letdown Flow',
   'Injection': 'Injection', 'Water left': 'Accumulator', 'Containment': 'Containment Pressure', 'Boron': 'Boron in the coolant', 'Output': 'Output', '\u0394REF': '\u0394REF', 'Startup rate': 'Startup rate', '\u0394T': 'Core temperature rise', 'Source': 'Source range', 'Interm.': 'Intermediate range', 'Control': 'Control rods',
-  'Shutdown': 'Shutdown rods', 'To trip': 'Margin to trip', 'Air': 'Containment air', 'Fans': 'Containment fans', 'Block valve': 'Block valve', 'Turbine steam': 'Steam to the turbine', 'Cooldown': 'Cooldown Pump', 'Cooldown rate': 'Cooldown rate', 'Cooler': 'Cooldown Cooler',
+  'Shutdown': 'Shutdown rods', 'To trip': 'Margin to trip', 'Air': 'Containment air', 'Fans': 'Containment fans', 'Block valve': 'Block valve', 'Turbine steam': 'Steam to the turbine', 'Cooldown': 'Cooldown Pump', 'Cooldown rate': 'Heatup or cooldown rate', 'Cooler': 'Cooldown Cooler',
   'CONTROL': 'Control rods', 'LOAD': 'Load', 'BORON': 'Boron', 'RATE': 'Load rate', 'WATER TEMP': 'Cooling water', 'SPRAY': 'Spray by hand', 'HEATER': 'Power by hand (heaters)', 'LETDOWN': 'Letdown status' };
 (async function () {
   var pw = require('playwright'), b = await pw.chromium.launch({ headless: true, args: ['--mute-audio'] }), p, S7 = saveAt(6), only = process.argv[2] || '';
-  async function open(breaks, off) {
-    if (p) await p.context().close(); var c = await b.newContext({ viewport: { width: 1600, height: 1000 } }); p = await c.newPage(); p.errs = []; if (off) await p.addInitScript(function () { localStorage.setItem('rd_ckl_auto_warp', '0'); }); p.on('pageerror', function (e) { p.errs.push(e.message); });
+  async function open(breaks, off, size) {
+    if (p) await p.context().close(); var c = await b.newContext({ viewport: size || { width: 1600, height: 1000 } }); p = await c.newPage(); p.errs = []; if (off) await p.addInitScript(function () { localStorage.setItem('rd_ckl_auto_warp', '0'); }); p.on('pageerror', function (e) { p.errs.push(e.message); });
     var by = {}; (breaks || []).forEach(function (q) { (by[q[0]] = by[q[0]] || []).push(q); });
     for (var f of Object.keys(by)) { var src = fs.readFileSync(path.join(ROOT, f), 'utf8'); by[f].forEach(function (q) { if (src.split(q[1]).length !== 2) throw new Error('the injection does not fit ' + f + ': ' + q[1]); src = src.replace(q[1], function () { return q[2]; }); });
       (function (body, name) { p.route(function (u) { return u.pathname.slice(-name.length) === name; }, function (r) { r.fulfill({ contentType: 'text/javascript', body: body }); }); })(src, '/' + f); }
@@ -66,7 +66,7 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
   if (!only || only === 'scanner') {
   await open(); await start(); r = await scanner(); ck('SCANNER: every caption and figure shows the text of its own item', r.n > 90 && !r.bad.length && !r.miss.length, r);
   await open([[A, 'id = RD.BoardSystems.sayAt(t, e.clientX, e.clientY);', 'id = null;']]); await start(); r = await scanner(); ck('INJECTED places on the hidden board tell which item it is -> SCANNER goes red', r.bad.length > 10, r);
-  await open([['ui/board_systems.js', "ARC = { dref: 'bdTrefDev'", "ARC = { dref: 'imro6qsncb9'"], ['ui/board_systems.js', "'=tref': { title: 'TREF'", "'=trefx': { title: 'TREF'"]]); await start(); r = await scanner(); ck('INJECTED TREF has no text -> SCANNER goes red', r.bad.length > 0, r);
+  await open([['ui/board_systems.js', "ARC = { dref: 'bdTrefDev'", "ARC = { dref: 'imro6qsncb9'"], ['ui/board_systems.js', "'=tref': { title: 'TREF'", "'=trefx': { title: 'TREF'"], ['ui/diagram/board/pwr_board_inspect.js', "bdRhrCooldownRate: e('Heatup or cooldown rate'", "bdRhrCooldownRate: e('Cooldown rate'"]]); await start(); r = await scanner(); ck('INJECTED TREF has no text, and the rate its old title -> SCANNER goes red for both', r.bad.some(function (x) { return /^580/.test(x); }) && r.bad.some(function (x) { return /^Cooldown rate: Cooldown rate/.test(x); }), r);
 
   }
   /* HEATUP: a load cut warms the water, a load rise cools it */
@@ -83,16 +83,26 @@ var SAYS = { 'Reactor power': 'Reactor power', 'Coolant temp': 'Coolant temp|Ste
 
   }
   /* CHART: eight plant-hours, then step 8 */
-  async function chart(breaks) {
-    await open(breaks); await start(); var o = {}; await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.running = true; s.attentionStops = false; s.timeAcceleration = 600; while (s.simTime < 28800) { s.timeAcceleration = 600; s.advanceCycles(1); } s.instructor.checklist.idx = 7; s.instructor.checklist.accsState = null; s.timeAcceleration = 1; s.advanceCycles(5); }); await p.waitForTimeout(1200);
+  async function chart(breaks, size) {
+    await open(breaks, false, size); await start(); var o = {}; await p.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.running = true; s.attentionStops = false; s.timeAcceleration = 600; while (s.simTime < 28800) { s.timeAcceleration = 600; s.advanceCycles(1); } s.instructor.checklist.idx = 7; s.instructor.checklist.accsState = null; s.timeAcceleration = 1; s.advanceCycles(5); }); await p.waitForTimeout(1200);
     var span = function () { return p.evaluate(function () { return Math.round(RD.__dev.chartSpan() / 360) / 10; }); };
-    o.step8 = await span(); o.names = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.lane-name'), function (e) { return e.textContent.replace(/\u2011/g, '-'); }); });
-    await p.evaluate(function () { document.querySelector('#graphWindow [data-win="1800"]').click(); }); await p.waitForTimeout(400); o.picked = await span(); await p.evaluate(function () { RD.__dev.cmd({ action: 'stop_checklist' }); RD.__dev.service().advanceCycles(2); }); await p.waitForTimeout(600); o.after = await span(); return o;
+    o.step8 = await span(); var ends = function () { return p.evaluate(function () { return ['.lc-panel .chart-xaxis', '#chartXAxis'].map(function (q) { return [].map.call(document.querySelectorAll(q + ' span'), function (e) { return e.textContent; }).join(); }); }); }; o.axes = await ends(); o.names = await p.evaluate(function () { return [].map.call(document.querySelectorAll('.lane-name'), function (e) { return e.textContent.replace(/\u2011/g, '-'); }); });
+    await p.evaluate(function () { document.querySelector('#graphWindow [data-win="1800"]').click(); }); await p.waitForTimeout(400); o.picked = await span(); o.axes2 = await ends(); await p.evaluate(function () { RD.__dev.cmd({ action: 'stop_checklist' }); RD.__dev.service().advanceCycles(2); }); await p.waitForTimeout(600); o.after = await span(); return o;
   }
   var whole = function (o) { return o.step8 >= 7.9 && o.step8 <= 8.3 && o.picked === 0.5 && o.after < 0.5; };
   if (!only || only === 'chart') {
   r = await chart(); ck('CHART: step 8 shows the whole run, and a span picked after that wins', whole(r), r); ck('CHART: the names are those of the gauges', r.names.indexOf('Coolant temp') >= 0 && !/Tavg|Tref/.test(r.names.join()), r.names);
   r = await chart([[M, "pair: ['xenon', 'tavg'], window: 'all',", "pair: ['xenon', 'tavg'],"], [A, "!oldBoard() && !engSimp() && BOARD_NAME[s.id] ||", '']]); ck('INJECTED no span in step 8 -> 6 hours', !whole(r), r); ck('INJECTED the names of the old board -> Tavg', /Tavg/.test(r.names.join()), r.names);
+  }
+  if (!only || only === 'chart') {
+  var WIDE = { width: 2560, height: 1200 }, one = function (o) { return o.axes[0].length > 8 && o.axes[0] === o.axes[1] && o.axes2[0] === o.axes2[1] && o.axes2[0] !== o.axes[0] && whole(o); };
+  r = await chart(null, WIDE); ck('CHART: at 2560x1200 the charts left of the diagram and the strip chart begin at the same time in step 8, and after a span the player picks', one(r), [r.axes, r.axes2]);
+  r = await chart([[A, 'cklChart = { whole: was[6].whole };', 'cklChart = {};']], WIDE); ck('INJECTED the left charts do not know the whole day -> two beginnings', !one(r) && r.axes[0] !== r.axes[1], r.axes);
+  /* More information of step 7: two paragraphs */
+  var paras = async function (breaks) { await open(breaks); await start(); await p.evaluate(function (s) { var v = RD.__dev.service(); v.stop(); v.running = false; v.loadState(JSON.parse(s)); v.start(); }, S7); await p.waitForTimeout(900); await p.evaluate(function () { var t = document.querySelector('#cklLog .ckl-why-tog, .ckl-why-tog'); if (t && t.getAttribute('aria-expanded') !== 'true') t.click(); }); await p.waitForTimeout(500);
+    return p.evaluate(function () { return [].map.call(document.querySelectorAll('.ckl-more-box .ckl-why-body p'), function (e) { var q = e.getBoundingClientRect(); return [Math.round(q.top), Math.round(q.bottom), e.textContent.slice(0, 24)]; }); }); }, two = function (q) { return q.length === 2 && q[1][0] - q[0][1] >= 5; };
+  r = await paras(); ck('MORE: the text of step 7 stands in two paragraphs', two(r), r);
+  r = await paras([[A, "split('\\n\\n')", "split('#')"]]); ck('INJECTED one paragraph -> MORE goes red', !two(r), r);
   }
   await b.close(); console.log('\n' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });

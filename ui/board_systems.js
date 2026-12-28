@@ -174,10 +174,10 @@
    * tiles are hidden there, where the old board had them. A copy names its reading (`data-rd`); one that no reading of the board stands behind has its item here, or its own text. Gate: test/verify_gauges_ui.js */
   var SAY = { '=trip': 'imrsk4xz2dm', '=way': 'bdLoadRate', '=flowpct': 'pvFlow', '=rhr': 'pvRhrPump', '=cool': 'pvCooler', '=w:boron': 'ims3wy5oym4', pvEdgeSi: 'ims3vqox0fc', pvEdgeMake: 'pvAcidTee' },
     TEXT = {
-      '=tref': { title: 'TREF', brief: 'The coolant temperature that belongs to the load: 547 °F with no load, 580 °F at full load.', detail: 'It moves by itself when the load changes. Coolant temp minus TREF is ΔREF, so ΔREF reads 0 when Coolant temp is at TREF. You bring it there with the rods or the boron.' },
+      '=tref': { title: 'TREF', brief: 'The coolant temperature that belongs to the load: 547 °F (286 °C) with no load, 580 °F (304 °C) at full load.', detail: 'TREF moves by itself when the load changes. Coolant temp minus TREF is ΔREF, so ΔREF reads 0 when Coolant temp equals TREF. You move Coolant temp toward TREF with the rods or the boron.' },
       '=temp': { title: 'Containment air', brief: 'The temperature of the air inside the containment, the building around the reactor.' },
       '=fans': { title: 'Containment fans', brief: 'They cool the air inside the containment, the building around the reactor.' },
-      '=cspray': { title: 'Containment spray', brief: 'It sprays water into the containment when the pressure there gets high, which cools the steam and lowers the pressure. It starts by itself at 30 psig (207 kPa).' }
+      '=cspray': { title: 'Containment spray', brief: 'If a pipe breaks, steam fills the containment and raises the pressure there. The spray cools the steam back into water, which lowers the pressure. It starts by itself at 30 psig (207 kPa).' }
     }, ARC = { dref: 'bdTrefDev', sur: 'imro6qsncb9', dt: 'imro6qpci2d' };
   function real(i) { i = String(i || '').replace(/^~+/, ''); return TEXT[i] || SAY[i] || /^=[mw]:|^=turb$/.test(i) ? i : i.replace(/^=/, ''); }
   function sayAt(t, x, y) {

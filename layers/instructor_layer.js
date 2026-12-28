@@ -2835,7 +2835,14 @@
     var high = !top && q.hi != null && v > q.hi - (w.hiOn ? m : 0); if (high === !!w.hiOn) w.hiT = null; else if (w.hiT == null) w.hiT = t; else if (t - w.hiT >= WHEN_HOLD_S) { w.hiOn = high; w.hiT = null; } if (top) w.hiOn = false;
     w.stand = !w.out && w.hiOn ? { s: 'out', side: 'hi' } : w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
     /* A STEP THAT OPENS AT THE LIMIT (newcomer, 2026-12-28, A Day on the Grid 7: "In range" in green over ΔREF -5.1). One noisy reading is all the step has, and no trend yet: for the first half minute, within three margins of a limit, the word says where the reading stands */
-    if (w.stand.s === 'in' && c.enterT != null && t - c.enterT < SOON_OVER / 2) { var by = past(v, 3 * m); if (by) w.stand = { s: 'soon', side: by, close: true }; }
+    if (w.stand.s === 'in' && c.enterT != null && t - c.enterT < SOON_OVER / 2) {
+      /* `close`: at the first look at once, later after WHEN_HOLD_S. It stays until the half minute is over or the reading is six margins away: raw Coolant temp has no mean, and the word changed 44 times in 30 s at the edge (critic, 2026-12-28, Lower Power 5) */
+      var by = past(v, 3 * m);
+      if (w.close === undefined) w.close = by;
+      else if (w.close) { if (w.close === 'lo' ? v >= q.lo + 6 * m : v <= q.hi - 6 * m) w.close = ''; }
+      else if (!by) w.closeT = null; else if (w.closeT == null) w.closeT = t; else if (t - w.closeT >= WHEN_HOLD_S) { w.close = by; w.closeT = null; }
+      if (w.close) w.stand = { s: 'soon', side: w.close, close: true };
+    }
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
    * falls. MEASURED, Raise Power 4 with no taps: -7 °F at 90 s, -14.8 at 199 s, back in the band by 420 s; obeying the rule on the way down cost 16 to 21 taps. ΔREF has turned when its mean stands

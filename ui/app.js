@@ -6858,7 +6858,7 @@
       '" aria-expanded="' + (open ? 'true' : 'false') + '"><i aria-hidden="true"></i>More information</button>';
     if (open) {
       /* `learn` is the whole text of a short step (owner, 2026-12-26). A short step carries no notes; alarms stand in the step's own list */
-      h += '<div class="ckl-why-body"><p>' + mesc(st.learn) + '</p></div>';
+      h += '<div class="ckl-why-body">' + String(st.learn).split('\n\n').map(function (t) { return '<p>' + mesc(t) + '</p>'; }).join('') + '</div>';
     }
     return h + '</div>';
   }
@@ -10654,7 +10654,7 @@
     var c = leftSeries(), was = [ui.series, ui.seriesSide, chartRange, chartBucketStore, laneDom, chartCursor, cklChart, chartLastMeans, chartLastExt, CHART_PLOT_FRAC, LANE_FLOOR_PX], key = Object.keys(c.series).join() + JSON.stringify(c.side) + ui.window + ui.units;
     if (leftCh.key !== key) { leftCh.key = key; leftCh.range = {}; }
     chartAt = { el: RD.LeftCharts.el(), rows: LEFT_LIST.concat(Object.keys(c.series)) };
-    ui.series = c.series; ui.seriesSide = c.side; chartRange = leftCh.range; chartBucketStore = leftCh.store; laneDom = leftCh.dom; chartCursor = { frac: was[5].frac, left: was[5].left, col: 0, evs: leftCh.evs, moved: leftCh.at !== was[5].frac }; leftCh.at = was[5].frac; cklChart = {}; CHART_PLOT_FRAC = 1; LANE_FLOOR_PX = 48;
+    ui.series = c.series; ui.seriesSide = c.side; chartRange = leftCh.range; chartBucketStore = leftCh.store; laneDom = leftCh.dom; chartCursor = { frac: was[5].frac, left: was[5].left, col: 0, evs: leftCh.evs, moved: leftCh.at !== was[5].frac }; leftCh.at = was[5].frac; cklChart = { whole: was[6].whole }; CHART_PLOT_FRAC = 1; LANE_FLOOR_PX = 48;
     try { drawOneChart(); }
     finally {
       leftCh.range = chartRange; leftCh.store = chartBucketStore; leftCh.dom = laneDom; leftCh.evs = chartCursor.evs; chartAt = null;

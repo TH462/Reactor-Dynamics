@@ -52,6 +52,8 @@ Xenon (calculated, chart only): 100 % at the start, 128 % at 5.7 to 5.9 plant-ho
 
 The boron reads HOLD after about 15 plant-minutes; xenon falls from about 116 to 112 % in that time. So the water cools first, the rods come out, and about an hour later they go back in. Step 7 says so.
 
+**Without the boron of step 7** (one ride): the rods reach the insertion limit about 3½ plant-hours after the load went up (margin 13 steps at 9 h, 0 at 10 h) and the plant warns. With 573 ppm the margin is 56 at 10 h, no alarm.
+
 **Pressurizer Pressure Low in step 5.** On the usual route never. With WITHDRAW held on too long and an INSERT to put it right: up to +8.3 °F and back, lowest 2156 psi (14.87 MPa), no alarm; up to +14.2 and back, 2120 psi (14.62 MPa), the alarm stands 3 plant-minutes. Step 5 says why it comes.
 
 **The first row of step 7 is a wait** and its command belongs to the second row: without `wait_first` the clock stood at 1x for the whole 40 plant-minutes.
