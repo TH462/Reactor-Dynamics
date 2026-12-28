@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-b (lane/cols13: the strip chart in one or two columns, for 1.13)
+
+- **Two columns under 44 px a lane, one again at 48 px** (`COL_LOW`, `COL_HIGH`, `chartColumns()` in `ui/app.js`). MEASURED: a two-line name with its value 38 px, the high and low marks 24 px, the gaps 5 px. The upper number was 52 at first: the four charts of a new run have 48.25 px at the bar's first position, so a bar pulled down and back left two columns there. With four charts the bar changes to two at 175 px of plot and back at 193. Another number of charts is decided without the band; `rd_chart_axis.two` keeps the state over a reload.
+- **The strip chart under the diagram only.** The charts at its left use the same drawing code, but stand as high as the diagram and choose their number by height.
+- **Drawn once for the values, twice for the lanes:** `drawOneChart` works out columns of data, ranges and window for all charts, `drawColumn` draws a column with its own elements. A series drawn on another's scale keeps it across the columns.
+- **What decides is height, number and the width that is left with the alarm list at its widest** (`colsRoom`), never the width of the moment: a second alarm column in a trip would otherwise fold the chart. PRICE, measured with 6 charts at the bar's first position: 1440x900 and 1600x900 stay at one column that scrolls, though the chart is 592 px wide there with a short alarm list; 1280x720 and 1366x768 too (335 and 403 px). 1536x864, 1680x1050, 1792x1000, 1863x998 and 1920x1080 get two.
+- A column needs 250 px to come and 236 to stay (92 px are the names). One column that scrolls has 44 px a lane and shows every trace; the numbers instead of traces (owner's choice of 2026-08-10) remain where the player picks 1, and in two columns that are still too low.
+- `verify_left_charts_ui` AXIS counted every lit button in the settings' button rows; it counts those of the time axis now, the Columns row has one of its own.
+- TRAP: the gap between lanes is in units of the 120-high drawing, so it grew with a stack that scrolls: nine charts lost 10 px each (`squash`).
+- PAINT COST, 2391x1293, no graphics card, 60x, 6 charts, the plot 329 px high, 12 s, three runs each, ms per paint event: raster 0.18 in one column, 0.17 in two; script 0.25 and 0.25; style, layout, paint and layers equal.
+
 ## Session log — 2026-12-27-develop-k (lane/panel7: the Readings button, the alarm list, the glow, Rewind, for 1.13)
 
 - **The alarm list started closed because an earlier visit had saved it so** (`RD_CARD_PANELS {"alarms":true}`); on a first visit it was open at 1366x768, 1863x998, 2391x1293 and 2560x1200. The part is gone from `board_panels.js` (no Close, no key, the old value is not read). The row under the diagram stops at 180 px, it was 150: at 1366x768 that is three alarms instead of two.

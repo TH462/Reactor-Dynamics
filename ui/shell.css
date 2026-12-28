@@ -705,7 +705,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 
 /* The player's control marks (#938): drawn in the SVG by drawChart, quiet until pointed at. */
 .chart-canvas .ctl-marks { fill: none; stroke: #5BB3C4; stroke-width: 1; stroke-opacity: .8; pointer-events: none; }
-#chartCanvas .ctl-mark-hit { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .6; pointer-events: none; }
+:is(#chartCanvas, .cs-c2) .ctl-mark-hit { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .6; pointer-events: none; }
 .ctl-tip {
   position: absolute; z-index: 3; pointer-events: none;
   padding: 2px 5px; border: 1px solid var(--border); background: var(--bg-strip);

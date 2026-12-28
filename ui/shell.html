@@ -521,6 +521,9 @@
               <div class="seg cs-axis" id="chartOptsWin"></div>
               <label class="cs-opt cs-len">Your length <input type="text" id="coAxisLen" inputmode="decimal" autocomplete="off" placeholder="20" aria-label="Length of the time axis in minutes"> min</label>
               <label class="cs-opt"><input type="checkbox" id="coAxisWarp"> Longer axis in time warp</label>
+              <div class="g-section-title" id="coColsHead" hidden>Columns</div>
+              <div class="seg cs-axis" id="coCols" hidden><button type="button" data-cols="auto">Auto</button><button type="button" data-cols="1">1</button><button type="button" data-cols="2">2</button></div>
+              <p class="cs-note" id="coColsSay" hidden>Not enough width for two columns (the alarm list may need some of it). The charts stay in one column, which scrolls if they do not fit.</p>
               <!-- OPTIONS THE CHART ACTUALLY HAS. The window consolidates existing controls;
                    it is not a place to invent new ones. A "numeric rows when lanes overflow"
                    toggle was drafted here and dropped: lane count and row count are solved
