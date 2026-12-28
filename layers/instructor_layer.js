@@ -4098,7 +4098,15 @@
   var COACH = {
     sample_s: 5,      // plant seconds between history samples
     keep_s: 1200,     // history kept (three samples at 3600x span 720 s — see coachSteadyFor)
-    trend_s: 120,     // a trend word is the change over the last two plant-minutes
+    trend_s: 120,     // the change over the last two plant-minutes (coachRate)
+    /* THE TREND WORDS (owner, 2026-12-27: "the line at the bottom kept jumping between different text as the pressurizer and SG levels jumped back and
+     * fourth between steady and falling making it unreadable"). MEASURED before, seal leak at full power: a word was one noisy reading against another two
+     * minutes old, with one limit for going in and out, and the last line changed its wording 103 times a minute at 1x, 31 at 10x, 22 at 60x. See coachWords. */
+    look_s: 240,      // plant seconds a word looks back: a line fitted through every sample of them
+    least_s: 60,      // plant seconds it needs before it says that a slow reading moves
+    leave: 0.5,       // it goes in at `still` and out at this share of it
+    fast_s: 30,       // a reading that has moved 1.5 x `band` in this time is said at once, with no hold
+    hold_s: 8,        // seconds of the PLAYER'S time a word stays, unless the reading moves fast
     settle_s: 300,    // readings that have not moved for this long count as steady
     /* the most a reading may wander inside settle_s and still count as not moving */
     /* MEASURED 2026-10-01, full stack from hot full power: after a manual trip the pressure
@@ -4123,19 +4131,13 @@
     var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
     return 'T+' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
-  /* The five readings the debrief names. `delta` words a change over the measured window; a
-   * temperature DIFFERENCE converts x9/5 with no offset. */
+  /* The five readings the debrief names. */
   var COACH_WATCH = [
-    { k: 'cet', id: 'core_exit_temp', L: 'Core exit temperature', I: 'Core exit temp', val: cTemp,
-      delta: function (d) { return cDelta(Math.abs(d)); } },
-    { k: 'scm', id: 'subcooling_margin', L: 'Subcooling margin', I: 'Subcooling margin', val: cDelta,
-      delta: function (d) { return cDelta(Math.abs(d)); } },
-    { k: 'p', id: 'primary_pressure', L: 'Reactor coolant pressure', I: 'Pressurizer pressure', val: cPress,
-      delta: function (d) { return cRound(Math.abs(d) * COACH_PSI) + ' psi (' + cRound(Math.abs(d), 2) + ' MPa)'; } },
-    { k: 'pz', id: 'pzr_level', L: 'Pressurizer level', I: 'Pressurizer level', val: cPct,
-      delta: function (d, v) { var n = Math.abs(d) < 2 ? 1 : 0; return 'from ' + cRound(v - d, n) + ' % to ' + cRound(v, n) + ' %'; } },
-    { k: 'sg', id: 'sg_level', L: 'Steam generator level', I: 'SG narrow-range level', val: cPct,
-      delta: function (d, v) { var n = Math.abs(d) < 2 ? 1 : 0; return 'from ' + cRound(v - d, n) + ' % to ' + cRound(v, n) + ' %'; } },
+    { k: 'cet', id: 'core_exit_temp', L: 'Core exit temperature', I: 'Core exit temp', val: cTemp },
+    { k: 'scm', id: 'subcooling_margin', L: 'Subcooling margin', I: 'Subcooling margin', val: cDelta },
+    { k: 'p', id: 'primary_pressure', L: 'Reactor coolant pressure', I: 'Pressurizer pressure', val: cPress },
+    { k: 'pz', id: 'pzr_level', L: 'Pressurizer level', I: 'Pressurizer level', val: cPct },
+    { k: 'sg', id: 'sg_level', L: 'Steam generator level', I: 'SG narrow-range level', val: cPct },
   ];
   /* What the automatic systems did — each an indication that was OFF just before the event. */
   var COACH_ACTIONS = [
@@ -4201,6 +4203,29 @@
     var v0 = back.v[k], v1 = now[k];
     if (!isFinite(v0) || !isFinite(v1)) return 0;
     return (v1 - v0) / ((t - back.t) / 60);
+  }
+  /* the slope of k, per plant-minute, of a line fitted through the samples from `from` on; at least three of them, however far apart the broadcasts are (3600x: 360 s); null where there are not */
+  function coachFit(c, k, from, t) {
+    var H = c.hist, i = H.length, n = 0, a = 0, b = 0, d = 0, e = 0, x, v;
+    while (i-- && (H[i].t >= from || n < 3)) { v = H[i].v[k]; if (!isFinite(v)) continue; x = (H[i].t - t) / 60; n++; a += x; b += v; d += x * x; e += x * v; }
+    x = n * d - a * a; return n < 3 || !(x > 1e-9) ? null : (n * e - a * b) / x;
+  }
+  /* ONE WORD FOR EACH READING, held in c.words: { w: -1 | 0 | 1, at: the player's second it was set, from: the plant second the fit may start at }. The list and the last line both read it.
+   * The player's time is plant time over the speed asked for: the layer has no clock of its own, and a replay gives the same words. */
+  function coachWords(c, now, t, speed) {
+    c.wall = (c.wall || 0) + Math.max(0, t - (c.wordT == null ? t : c.wordT)) / Math.max(1, speed || 1); c.wordT = t;
+    var W = c.words || (c.words = {}), ref = c.hist[0];
+    for (var i = c.hist.length - 1; i >= 0; i--) if (c.hist[i].t <= t - COACH.fast_s) { ref = c.hist[i]; break; }
+    Object.keys(COACH.still).forEach(function (k) {
+      var q = W[k] || (W[k] = { w: 0, at: -Infinity, from: c.t0 }), still = COACH.still[k], d = ref ? now[k] - ref.v[k] : 0, to = q.w;
+      if (Math.abs(d) >= 1.5 * COACH.band[k] && t - ref.t < 2 * COACH.fast_s) { q.from = t; to = d > 0 ? 1 : -1; if (to !== q.w) { q.w = to; q.at = c.wall; } return; }   // a trip, a fast fall: at once
+      if (t - q.from < COACH.least_s) return;
+      var r = coachFit(c, k, Math.max(q.from, t - COACH.look_s), t); if (r === null) return;
+      /* a line through one minute of readings is less sure than one through two: MEASURED, steam generator level called falling at 60 s by its own noise */
+      if (Math.abs(r) >= still * Math.max(1, 2 - (t - q.from - COACH.least_s) / 60)) to = r > 0 ? 1 : -1; else if (r * q.w < still * COACH.leave) to = 0;
+      if (to !== q.w && c.wall - q.at >= COACH.hold_s) { q.w = to; q.at = c.wall; }
+    });
+    if (Object.keys(W).some(function (k) { return W[k].w; })) c.moved = true;
   }
   function coachSteadyFor(c, t, loose) {
     if (t - c.t0 < COACH.settle_s) return false;
@@ -4282,11 +4307,13 @@
       /* hysteresis: once steady, it takes twice the movement to call it changing again, so a
        * controller cycling at the edge of a band does not flip the line back and forth */
       var loose = c.settledAt != null ? 2 : 1;
+      coachWords(c, nowS, t, snap.metadata && snap.metadata.time_acceleration);
       var steady = coachSteadyFor(c, t, loose) && Object.keys(COACH.still).every(function (k) {
-        return !(Math.abs(coachRate(c, k, nowS, t)) >= COACH.still[k] * loose);
+        var r = coachFit(c, k, t - COACH.trend_s, t); return !(Math.abs(r) >= COACH.still[k] * loose);
       });
       if (steady && c.settledAt == null) c.settledAt = t;
       else if (!steady) c.settledAt = null;
+      if (steady) Object.keys(c.words).forEach(function (k) { var q = c.words[k]; if (q.w) { q.w = 0; q.at = c.wall; } });   // the last line then says that all of them hold
       coachPick(c, cur, t);
     }
     this._coachPrev = cur;
@@ -4441,12 +4468,13 @@
     /* a slow rise on BOTH the last one and two minutes, and not in the first 90 s after a trip,
      * where the level shrinks and swells back on its own (measured on a manual trip) */
     var nowI = coachSample(I);
-    if (t - c.t0 > 60 && (sinceTrip == null || sinceTrip > 90) && I.fw_flow < 0.01 && I.afw_flow < 0.01 &&
-        coachRate(c, 'sg', nowI, t, 60) > 0.3 && coachRate(c, 'sg', nowI, t, 120) > 0.3) {
+    /* these two and "steady is not normal" below go out later than they come in: MEASURED on a tube leak, 39 changes of this line in 3 minutes at 10x */
+    var dry = t - c.t0 > 60 && (sinceTrip == null || sinceTrip > 90) && I.fw_flow < 0.01 && I.afw_flow < 0.01;
+    if (coachFlag(c, 'sgUp', dry && coachRate(c, 'sg', nowI, t, 60) > 0.3 && coachRate(c, 'sg', nowI, t, 120) > 0.3, !dry || coachFit(c, 'sg', t - COACH.trend_s, t) < 0.1)) {
       notes.push('Steam generator level is rising with no feedwater going in.');
     }
     if (I.porv_indicator === 'open') notes.push('The pressurizer relief valve indicates open.');
-    if (I.pzr_level < 1 && pre.pzr_level >= 5) notes.push('Pressurizer level reads 0 %, the bottom of its scale.');
+    if (coachFlag(c, 'pz0', I.pzr_level < 1, I.pzr_level > 3) && pre.pzr_level >= 5) notes.push('Pressurizer level is at the bottom of its scale.');
     if (pre.fw_flow >= 0.5 && I.fw_flow < 0.1) notes.push('Main feedwater flow has fallen from ' + cPct(pre.fw_flow * 100) + ' to ' + cPct(I.fw_flow * 100) + '.');
     s1 = s1.concat(notes.slice(0, 2));
 
@@ -4464,9 +4492,8 @@
     COACH_WATCH.forEach(function (w) {
       var v = I[w.id];
       if (typeof v !== 'number' || !isFinite(v)) return;
-      var r = coachRate(c, w.k, now, t);
-      var trend = Math.abs(r) < COACH.still[w.k] ? 'steady' : (r > 0 ? 'rising' : 'falling');
-      items.push({ k: w.k, label: R ? w.I : w.L, value: w.val(v), trend: trend, rate: r });
+      var q = c.words && c.words[w.k], trend = !q || !q.w ? 'steady' : (q.w > 0 ? 'rising' : 'falling');
+      items.push({ k: w.k, label: R ? w.I : w.L, value: w.val(v), trend: trend });
     });
     /* mid-sentence: lower-case the first letter only, so a label's abbreviation ("SG") survives */
     function mid(l) { return /^[A-Z]{2}/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1); }
@@ -4475,27 +4502,20 @@
     /* 4. SETTLED, OR STILL CHANGING */
     var s4, settled = c.settledAt != null;
     if (settled) {
-      var mins = Math.floor((t - c.settledAt + COACH.settle_s) / 60);
-      s4 = 'The readings have held steady for ' + mins + ' plant-minutes.';
+      var mins = (t - c.settledAt + COACH.settle_s) / 60, stood = [5, 10, 15, 30, 60, 120, 240, 480].filter(function (m) { return m <= mins + 1e-6; }).pop() || 5;
+      s4 = 'The readings have held steady for ' + stood + ' plant-minutes' + (stood > 5 ? ' or more' : '') + '.';
       var still = [];
-      if (I.subcooling_margin < 5 / 1.8) still.push('subcooling margin is ' + cDelta(I.subcooling_margin));
-      if (I.pzr_level < 5) still.push('pressurizer level reads ' + cPct(I.pzr_level));
-      if (I.sg_level < 10) still.push('steam generator level reads ' + cPct(I.sg_level));
+      if (coachFlag(c, 'nScm', I.subcooling_margin < 5 / 1.8, I.subcooling_margin > 8 / 1.8)) still.push('subcooling margin is under 5 °F (3 °C)');
+      if (coachFlag(c, 'nPz', I.pzr_level < 5, I.pzr_level > 7)) still.push('pressurizer level is under 5 %');
+      if (coachFlag(c, 'nSg', I.sg_level < 10, I.sg_level > 12)) still.push('steam generator level is under 10 %');
       if (still.length) s4 += ' Steady is not the same as normal: ' + still.join(', and ') + '.';
     } else {
-      var moving = items.filter(function (it) { return it.trend !== 'steady'; })
-        .sort(function (a, b) { return Math.abs(b.rate) / COACH.still[b.k] - Math.abs(a.rate) / COACH.still[a.k]; }).slice(0, 2);
-      var byK = {}; COACH_WATCH.forEach(function (w) { byK[w.k] = w; });
-      /* said as the change over the window actually measured ("down 706 psi in the last
-       * 2 minutes"), never extrapolated: in the first minute a per-minute figure read as
-       * "pressurizer level falling 118.5 % per minute" */
-      var back = coachBack(c, t, COACH.trend_s), span = back ? t - back.t : 0;
-      var spanWords = span >= 100 ? 'in the last ' + Math.round(span / 60) + ' minutes' : 'in the last ' + Math.round(span) + ' seconds';
-      s4 = moving.length
-        ? 'Still changing: ' + moving.map(function (it) {
-            return mid(it.label) + ' ' + (it.rate > 0 ? 'up ' : 'down ') + byK[it.k].delta(it.rate * span / 60, I[byK[it.k].id]);
-          }).join(', ') + ' ' + spanWords + '.'
-        : 'The readings have slowed. They count as steady once nothing has moved for ' + Math.round(COACH.settle_s / 60) + ' plant-minutes.';
+      /* the words of the list above, in its order, and no figures: they stand in the list, and a figure here made the sentence another one ten times a second */
+      var going = function (w) { return items.filter(function (it) { return it.trend === w; }).map(function (it) { return mid(it.label); }).join(', ').replace(/, ([^,]*)$/, ' and $1'); };
+      var fall = going('falling'), rise = going('rising');
+      s4 = fall || rise
+        ? 'Still changing. ' + (fall ? 'Falling: ' + fall + '.' : '') + (fall && rise ? ' ' : '') + (rise ? 'Rising: ' + rise + '.' : '')
+        : (c.moved ? 'The readings have slowed. They' : 'No reading has moved much yet. The readings') + ' count as steady once nothing has moved for ' + Math.round(COACH.settle_s / 60) + ' plant-minutes.';
     }
 
     return {
