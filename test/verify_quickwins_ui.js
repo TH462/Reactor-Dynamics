@@ -467,7 +467,7 @@ function ck(name, ok, detail) {
       if (nb ? r.height < 11.5 * sc || r.height > 14.5 * sc : Math.abs(r.height - 14 * sc) > 1.5) shrunk++;                       // visuals unchanged; the column's lowest boxes are 26 high, 12 an arrow
       var up = b.parentNode.firstChild === b, cx = r.left + r.width / 2, cy = r.top + r.height / 2;
       // 24 screen px zone: probe the far end of it, 11 px beyond the visual edge, and 11 px to the right
-      var yFar = up ? r.top - 10.5 : r.bottom + 10.5;
+      var yFar = up ? r.top - 10.5 : r.bottom + 10.5, sl6 = b.closest('.cc-slot'); if (sl6 && !up && b.closest('.pp-box') === sl6.lastElementChild) yFar = Math.min(yFar, sl6.getBoundingClientRect().bottom - 1.5);   // the last box of a page: to the page's end, below it nothing can be pressed (2026-12-27; 19 px at 1366x768)
       if (hit(cx, yFar, b) !== b) bad.push('v ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down')); if (hit(r.right + 5, cy, b) !== b) bad.push('h ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down'));
       if (hit(cx, cy, b) !== b) bad.push('c ' + (curTile && curTile.getAttribute('data-item')) + (up ? ' up' : ' down'));
     }
@@ -478,7 +478,7 @@ function ck(name, ok, detail) {
       var h = hit(r.left + r.width / 2, r.top + r.height / 2, null);
       if (h && h !== b && h.closest('.bd-num-steps')) stolen++;
     });
-    return { n: btns.length, seen: btns.filter(function (b) { return b.getBoundingClientRect().width >= 2; }).length, bad: bad.length, which: bad, shrunk: shrunk, stolen: stolen, sc: sc };
+    return { n: btns.length, seen: btns.filter(function (b) { return b.getBoundingClientRect().width >= 2; }).length, bad: bad.length, which: bad, scrolls: nb && innerWidth === 1366 ? +(document.querySelector('.pp-col .cc-slot').scrollHeight - document.querySelector('.pp-col .cc-slot').clientHeight > 1) : 0, shrunk: shrunk, stolen: stolen, sc: sc };
   }, nb));
   znar = znar.concat((await z.page.evaluate(async function () { var out = [];
     for (var b of document.querySelectorAll('.pwr-board-stage .bd-num-steps button')) { await __see(b); out.push(one(b)); } return out.filter(Boolean);
@@ -498,9 +498,9 @@ function ck(name, ok, detail) {
     ck('QW6 no edge or corner of a key or a number lies under an arrow\'s touch area, in each tab as it opens, new board', zkeys > 80 && !zcov.length, zkeys + ' keys and boxes; ' + zcov.join(', ')); }
   if (nb) ck('QW6 the touch area of every step arrow is 24 px wide on the screen, beside another key too (1366x768, 1280x720)', !znar.length && zall.length === 10, znar.join(', ') || zall.length + ' tabs');
   if (nb) ck('QW6 the lower arrow of Load is 24 px high too, clear of the tabs under it (the margin back to 11 -> red, 20 and 18)', zlow.length === 2 && Math.min.apply(0, zlow) >= 23.5, zlow.join(' '));
-  var zr = zall.slice(0, nb ? 5 : 1).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, which: a.which.concat(q.which), shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
+  var zr = zall.slice(0, nb ? 5 : 1).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, which: a.which.concat(q.which), scrolls: a.scrolls + q.scrolls, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
   ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact' + nw6,
-     zr.seen >= (nb ? 30 : 4) && zr.bad === 0, JSON.stringify(zr));
+     zr.seen >= (nb ? 30 : 4) && zr.bad === 0 && zr.scrolls === 0 /* no page scrolls by an arrow's area; INJECTION: the :last-child rule out of board_ctl.css -> red */, JSON.stringify(zr));
   ck('QW6 the arrows themselves are drawn at their old size' + nw6, zr.shrunk === 0, JSON.stringify(zr));
   ck('QW6 no other board button lost its centre to a zone' + nw6, zr.stolen === 0, JSON.stringify(zr));
   await z.ctx.close(); }
