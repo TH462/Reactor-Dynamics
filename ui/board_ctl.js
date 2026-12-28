@@ -153,8 +153,16 @@
     });
   }
   var SECOND = ['ims3w1cb6jc', 'imrmstovyli', 'bdCtmtPress', 'bdTurbRpm', 'ims3xp168iy', 'imsgti0gnpf', 'imsgti1p0rm', 'imsgt6qmdgx', 'ims5gprvl7n'];   // injection, auxiliary feed, containment, turbine speed, vacuum, letdown, charging, spray, heaters
+  /* WIDE LETTERS. Some machines have no font of the list and draw with a much wider one (DejaVu Sans, most Linux: one line of text 473 px, Segoe UI and the Mac's own about 407). There every letter of the readings stands closer, so that none reaches
+   * its neighbour. Asked at the mount and when a font has arrived (test/wide_font.js, 2026-12-28) */
+  var LINE = 'The steam turns the turbine. OUTPUT reads 100 MW. It is cooled', wideFor = null;
+  function letters() {
+    if (!wideFor || !wideFor.stage.isConnected) return; var c = document.createElement('canvas').getContext('2d'), h = wideFor, on; c.font = '600 13px ' + getComputedStyle(h.stage).getPropertyValue('--cc-font'); on = c.measureText(LINE).width > 440;
+    if (h.stage.classList.contains('pp-broad') === on) return; h.stage.classList.toggle('pp-broad', on); Object.keys(h.tags).forEach(function (i) { var t = h.tags[i]; if (t.w || t.wide) { t.w = 0; t.wide = false; t.key = t.min = null; t.e.style.minWidth = ''; } });
+  }
+  if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', letters);
   function extra(h) {
-    var R = {}, M = MOVE[h.small ? 'small' : 'big']; retag = h.tick; choice(h);
+    var R = {}, M = MOVE[h.small ? 'small' : 'big']; retag = h.tick; wideFor = h; letters(); choice(h);
     /* TWO RANKS, fixed (owner, 2026-12-26: "On the diagram we could have primary and secondary indications. The secondary ones are hidden with the switch. These could be physically smaller and less prominent than primary.") */
     SECOND.forEach(function (i) { if (h.tags[i]) h.tags[i].always = 0; }); Object.keys(M).forEach(function (i) { var t = h.tags[i], k = t && t.e.style.right ? 'right' : 'left'; if (t && !h.TAGS[i][6]) { t.e.style[k] = parseFloat(t.e.style[k]) + (k === 'right' ? -1 : 1) * M[i][0] + 'px'; t.e.style.top = parseFloat(t.e.style.top) + M[i][1] + 'px'; } }); var was = RD.BoardLayout.NOW === 'desk'; if (!was) { core(h, R); does(h); } if (h.small && was) return R;
     if (!h.small) Object.keys(h.tags).forEach(function (i) { if (!h.tags[i].always) h.tags[i].e.classList.add('pp-more'); });

@@ -568,7 +568,7 @@ Both buttons are on the Emergency tab.
 | **Relief valve** | CLOSED | What the relief valve was told to do. The drawing shows what it did |
 | **Safety valves** | SHUT | Whether the safety valves are lifting. They have no control |
 | **Relief pipe** | 122 °F (50 °C) | It rises when steam is passing the valve |
-| **Relief tank** | 3 psig (0.02 MPa), which is pressure above the outside air | It rises while a relief valve is passing |
+| **Relief tank** | 3 psig (0.02 MPa), measured from the pressure in the containment | It rises while a relief valve is passing. It goes below zero when a break raises the pressure in the containment and the tank is still shut |
 >>>
 <<<
 

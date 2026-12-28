@@ -29,6 +29,15 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-n (lane/turbine13: lane/board13b merged in, the new board in one piece, for 1.13)
+
+- **Two merged halves that were each right were wrong together:** board_ctl.js `ends()` of turbine13 skips a reading whose text has not changed, `readings()` of board13b hides a word without changing the text, so the box kept its old width; the word's change now clears the key. And a dead rule `.pp-tight` of turbine13 took hold of the list board13b had given the same class.
+- **Wide letters (DejaVu, GitHub's Linux): 13 collisions, answered with one switch.** `letters()` in board_ctl.js measures one line of text (over 440 px at 13 px; Segoe UI and the Mac about 407, Verdana 473) and `.pp-broad` sets the letters closer, 0.7 units, 1.3 to 2.2 in a small window. With ordinary fonts nothing changes. `verify_all_readings_ui` in wide letters 27 of 59 -> 62 of 62.
+- **What stays red in wide letters is the check's own:** PLAIN FACE in `verify_card_board_ui` compares the x-height of the plain face with the typewriter face at 1.25 to 1, and Menlo's is much taller than IBM Plex Mono's.
+- **A frame's distance is asked twice, and the two pulled apart:** 2.5 px to the next reading (measured to its LINE) and none through its own letters (measured to their INK). Readings stand 17.4 units apart with lines of 15 and ink of 12.5, so no frame could meet both; both now go by the ink. Containment pressure and Injection had their frame through the letters in every large break.
+- **The relief tank reads -15 psig in a large break, and that is the plant:** its disc has not burst (it needs +100 psi inside), the tank keeps 17.7 psia, and its gauge measures against the building. MEASURED, full stack, severity 1: building 48.4 psia (0.334 MPa) at 8 min, tank -30.7 psi (-0.21 MPa), the gauge at its end of scale, -15 psig, from 4 to 26 min; -3.0 at 1 h, above zero again at 4 h. OPEN: no source gives the disc's strength against pressure from outside (pwr2_containment.js says so).
+- OPEN: a secondary reading a step lights (2 px, cyan) still has its frame up to 2.2 px in its letters at 14 places (Governor, Steam valve, To air and more); in the panel four figures of boron touch the word BORON.
+
 ## Session log — 2026-12-28-develop-m (lane/turbine13: turbine with its reheater drum, for 1.13)
 
 - **The new drawing follows two numbers, not one:** the high-pressure part takes `steam_flow_normalized`, the drum and the low-pressure part the new `turbine_lp_power_pct` (the engine's own lag state behind the reheater, a report; nothing reads it back, nothing new in a save). The governor's opening was the wrong partner: 95 % at full load, so the two halves differed in brightness at rest.

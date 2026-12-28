@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the new board in one piece (2026-12-28)
+
+- **On a computer whose letters are much wider (most Linux machines) no reading runs into another** or over a pipe: they stand closer together there.
+- The coloured frames round Containment pressure, Injection and Relief valve no longer run through their letters.
+- "to 100" beside Output during a load change stays inside the diagram at 1600 x 1000.
+- The phone of the present board (1.12) says Injection pressure and Auxiliary pump, as the new board does, where it said Pump pressure twice.
+
 ### For 1.13, not 1.12 — the turbine's two parts and the drum between them (2026-12-28)
 
 - **The turbine is drawn as it is built:** steam enters the high-pressure part in the middle and leaves it at both ends, goes up into a drum that dries it and heats it again, then into the low-pressure part and down into the condenser. Desktop and phone. The board of 1.12 keeps its drawing.

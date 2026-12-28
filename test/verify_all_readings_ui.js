@@ -45,8 +45,8 @@ async function measure(p) {
   names.forEach(function (n) { if (seen[n]) bad.push('two readings are called "' + n + '"'); seen[n] = 1; if (!n || /^(Valve|Pressure|State|Pump|Temperature)$/.test(n)) bad.push('a reading is only called "' + n + '"'); });
   return { bad: bad, n: L.length, small: S.small, L: L, names: names };
 }
-async function open(b, w, st, ch) {   // ch: [file, what stands in it, what stands there instead]: a defect put in
-  var p = await b.newPage({ viewport: { width: w[0], height: w[1] } }), s = STATES[st]; p.changed = 0;
+async function open(b, w, st, ch, wide) {   // ch: [file, what stands in it, what stands there instead]: a defect put in
+  var p = await b.newPage({ viewport: { width: w[0], height: w[1] } }), s = STATES[st]; p.changed = 0; if (wide) await require('./wide_font.js').add(p);
   if (ch) await p.route('**/' + ch[0] + '*', function (g) { var t = fs.readFileSync(path.join(__dirname, '..', 'ui', ch[0]), 'utf8'), n = t.split(ch[1]).join(ch[2]); p.changed = t.split(ch[1]).length - 1; g.fulfill({ body: n, contentType: 'text/javascript' }); });
   await p.goto(URL + s[0]); await p.waitForTimeout(1300);
   await p.evaluate(async function (s) { [].forEach.call(document.querySelectorAll('.mission-overlay'), function (o) { o.hidden = true; }); var v = RD.__dev.service(); v.stop(); v.attentionStops = false; s[1].forEach(function (c) { v.handleCommand(c); }); v.advanceCycles(Math.round(s[2] * 10)); v._broadcast(v._assembleWithInstructor()); await new Promise(function (d) { setTimeout(d, 500); }); }, s);
@@ -64,9 +64,14 @@ async function all(p, on) { await p.evaluate(async function (on) { var e = docum
     }
     await p.close();
   }
+  /* on a machine with much wider letters (DejaVu, GitHub's Linux) the readings close up: board_ctl.js letters() */
+  if (!arg('-w') && !arg('-s')) for (var x of [[[1863, 998], 'late'], [[1366, 768], 'trip'], [[1863, 998], 'late', ['board_ctl.js', ".width > 440;", ".width > 4400;"]]]) {
+    p = await open(b, x[0], x[1], x[2], true); await all(p, !(await p.evaluate(function () { return document.querySelector('.cc').classList.contains('cc-small'); }))); M = await measure(p);
+    if (x[2]) ck('INJECTED wide letters that do not close up: red', p.changed === 1 && M.bad.length > 0, M.bad[0]); else ck(x[0].join('x') + ' ' + x[1] + ', wide letters: no text lies on another one or on the drawing, none is cut', M.n > 40 && !M.bad.length, M.bad.join('; ') || M.n + ' texts'); await p.close();
+  }
   /* each kind of defect is seen, and by the words that say it */
   if (!arg('-w') && !arg('-s')) for (var q of [
-    ['the relief tank\'s reading 40 to the right, on the steam generator', ['board_layout.js', 'bdPrtPress: [952.6, 273.2,', 'bdPrtPress: [992.6, 273.2,'], /\(bdPrtPress\) on the drawing/],
+    ['the relief tank\'s reading 40 to the right, on the steam generator', ['board_layout.js', 'bdPrtPress: [951.4, 273.2,', 'bdPrtPress: [992.6, 273.2,'], /\(bdPrtPress\) on the drawing/],
     ['Hydrogen on the line of Containment pressure', ['board_ctl.js', "[802, 237, '', 'containment', [['Hydrogen'", "[802, 222, '', 'containment', [['Hydrogen'"], /\(bdCtmtPress\) on "|on "Containment pressure"/],
     ['Injection pressure at the lower edge', ['board_layout.js', 'ims3w1lj7n6: [1087.5, 765.8,', 'ims3w1lj7n6: [1200, 788,'], /cut by the edge/],
     ['the accumulator\'s valve called only Valve', ['board_ctl.js', "[['Accumulator valve',", "[['Valve',"], /only called "Valve"|two readings are called "Valve"/],
