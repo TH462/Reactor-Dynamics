@@ -78,11 +78,12 @@
   /* THE HEAD BYPASS (#858, #859), fraction of loop flow, downcomer -> head -> upper plenum.
    *   THE PATH IS SOURCED: WCAP-16009-NP-A (ML050910161) — the downcomer channels "are connected
    *     vertically to the upper head through the spray nozzle holes".
-   *   THE SIZE IS THE DESIGN'S. McFetridge and Garner, "Study of Reactor Vessel Upper Head Region
-   *     Fluid Temperature" (Westinghouse, 1978, ML19241B685) p. 1-1: "a decision was made to divert 0.9
-   *     percent of the total coolant flow into the vessel head plenum". Ginna's own figure is
-   *     blanked there. (It was fitted, at the same 1 %, before this was found.) Ginna's 5.6 / 6.5 % is the TOTAL core bypass, and it
-   *     is an upper bound here, not this path.
+   *   THE SIZE, 1 %, IS OURS (#858). McFetridge and Garner, "Study of Reactor Vessel Upper Head Region
+   *     Fluid Temperature" (Westinghouse, 1978, ML19241B685): plants with upper head injection were given
+   *     "0.9 percent of the total coolant flow" to keep the head cold (p. 1-1); "the current standard plant
+   *     design" is 0.36 percent (section 3-21). Ginna's own figure is blanked. Ginna's 5.6 / 6.5 % is the
+   *     TOTAL core bypass, an upper bound here, not this path. Read with HEAD_STIR_FRAC: the head's
+   *     temperature is their ratio.
    *     The walkthroughs are insensitive to it, 0.1 to 3 %; a small break's head steam is not
    *     (0.82 / 0.54 / 0.44). Table: Blueprint/PWR2_VALIDATION.md section 136.
    * IT NEEDS FORCED FLOW. What drives it is the pressure the pump puts across the core; in natural
@@ -98,11 +99,15 @@
    *     down through the peripheral RCC guide tubes". p. 2-4: tube pressure "increases as the distance
    *     from the outlet nozzle increases", what enters is "approximately equal to the hot leg
    *     value", what leaves is at the "mixed mean temperature". Ginna is one of its measured plants.
-   *   THE SIZE IS FITTED to Ginna's measured head: "the temperature of 580 F as used in the
-   *     susceptibility model is conservatively high by up to 5 F" (ML020100453). 0.008 against the 1 %
-   *     bypass puts ours at 578 F (303 C) at full power, 44 % of the way from cold leg to hot leg. A
-   *     1/5-scale head of a 4-loop plant took 17 % at 0.99 % bypass and 57 % at 0.32 % (Table 3-5);
-   *     2-loop plants have guide tubes "with significantly lower hydraulic resistance" (p. 4-16).
+   *   THE SIZE IS FITTED to Ginna's own readings (ML20090F934, Tables IV to VI): head thermocouples 590.5 F
+   *     ("Normal"), core exit 598.2 ("Representative Ave."), cold legs 551.1 and 546.1 two minutes before
+   *     the trip of 25 January 1982. That is 84.5 % of the way from cold to hot, and the study above puts
+   *     every standard plant with 14x14 fuel, Ginna's, at "80 to 98 percent" (section 5-2). 0.05 gives
+   *     84.6 % at full power: 600.6 F (315.9 C) between 550.7 and 609.6.
+   *   ONLY THE RATIO TO THE BYPASS IS MEASURED, 5 to 1. 5 % of loop flow is more than the guide tubes can
+   *     be shown to carry: a 1/5-scale 4-loop head took in about 0.2 to 0.4 % (Table 3-5: 57 % of the way at
+   *     0.32 % bypass, 17 % at 0.99 %), though 2-loop tubes have "significantly lower hydraulic resistance"
+   *     (p. 4-16). With 0.36 % of bypass 1.8 % would do. Section 143.4 has both, ridden.
    * WHAT DRIVES IT is water crossing the plenum to the hot leg, so it follows that flow and the share of hot
    * and cold holds at any power. Like the bypass it needs the pump (`forced`): with the pump off the water in
    * the head is hotter and lighter than the water below, and at a few percent of flow nothing lifts the cold.
@@ -113,7 +118,7 @@
    *     that hour, so it is no faster than this. NRC Generic Letter 81-21 calls the water "relatively stagnant".
    * Steam in the plenum carries none, and the flow is held to rated: a blowdown's junction flows do not
    * measure the pressure across the plenum. */
-  var HEAD_STIR_FRAC = 0.008;
+  var HEAD_STIR_FRAC = 0.05;
   var HEAD_STILL_KGS = 0.09;
 
   function forcedShare(forced) {

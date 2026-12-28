@@ -111,7 +111,9 @@ function runSuite(L, rec, quiet) {
       Math.abs(swept.hd0 - swept.dc) > 10 && Math.abs(swept.hd - swept.dc) < 2,
       'head ' + swept.hd0.toFixed(0) + ' -> ' + swept.hd.toFixed(1) + ', downcomer ' + swept.dc.toFixed(1) + ' kJ/kg');
   /* THE GUIDE TUBES (#976). Full power, the plant's own flow and heat, the head opened at the COLD leg's temperature: hot water has
-   * to come up for it to settle where Ginna's thermocouples read, 575 to 580 F (ML020100453). Two step lengths, one answer. */
+   * to come up for it to settle where Ginna's thermocouples read: 590.5 F over cold legs at 548.6 and a core exit at 598.2,
+   * 84.5 % of the way (ML20090F934 Tables IV to VI; 83.8 to 85.2 by one cold leg or the other). Two step lengths, one answer. */
+  function nodeF(s5, id) { return VT.T_from_h(node(s5, id).h, s5.P) * 1.8 + 32; }
   function headF(s5) { return VT.T_from_h(node(s5, 'vessel_heads').h, s5.P) * 1.8 + 32; }
   function atPower(dt) {
     var hc = 1275, hh = 1457, m5 = {};   /* the ring 8 kJ/kg over, which is what it gives the cold head */
@@ -119,12 +121,12 @@ function runSuite(L, rec, quiet) {
     var s5 = L.createLoop({ h: m5, P: 15.41, mdot: 1636, dryWalls: true, extraMass: function (P) { return 4000 + 60 * (P - 15.41); } });
     var out = { f0: headF(s5) };
     for (var i5 = 0; i5 < 400 / dt; i5++) { L.stepLoop(s5, dt, { heats: { core: 298000, sg_primary: -298000 }, forced: 1 }); if (i5 === Math.round(60 / dt)) out.f60 = headF(s5); }
-    out.f = headF(s5); out.mix = L.headMix(node(s5, 'downcomer').h, node(s5, 'upper_plenum').h); out.h = node(s5, 'vessel_heads').h;
+    out.f = headF(s5); out.share = (out.f - nodeF(s5, 'downcomer')) / (nodeF(s5, 'upper_plenum') - nodeF(s5, 'downcomer')); out.mix = L.headMix(node(s5, 'downcomer').h, node(s5, 'upper_plenum').h); out.h = node(s5, 'vessel_heads').h;
     return out;
   }
   var ap = atPower(0.02), apW = atPower(0.5);
-  ckT('at full power the head settles at 575 to 580 F, from the cold leg\'s 551 (#976, ML020100453)', ap.f0 < 552 && ap.f > 575 && ap.f < 580,
-      ap.f0.toFixed(1) + ' -> ' + ap.f.toFixed(1) + ' F');
+  ckT('at full power the head settles where Ginna\'s stood, 83.8 to 85.2 % of the way from cold leg to core exit (#976, ML20090F934)',
+      ap.f0 < 552 && ap.share > 0.838 && ap.share < 0.852, ap.f0.toFixed(1) + ' -> ' + ap.f.toFixed(1) + ' F, ' + (100 * ap.share).toFixed(1) + ' %');
   ckT('...which is where `headMix` seeds it', Math.abs(ap.h - ap.mix) < 2, ap.h.toFixed(1) + ' against ' + ap.mix.toFixed(1) + ' kJ/kg');
   ckT('...and the 0.5 s warp step gives the same water, on the way and at the end', Math.abs(ap.f60 - apW.f60) < 0.5 && Math.abs(ap.f - apW.f) < 0.2,
       'at 60 s ' + ap.f60.toFixed(2) + ' and ' + apW.f60.toFixed(2) + ' F, at 400 s ' + ap.f.toFixed(2) + ' and ' + apW.f.toFixed(2));
@@ -141,15 +143,15 @@ function runSuite(L, rec, quiet) {
   ckT('the bypass is HEAD_BYPASS_FRAC of the loop flow times the forced share, and nothing with no pump',
       Math.abs(bAt(1) - 16.3) < 0.01 && Math.abs(bAt(0.5) - 8.15) < 0.01 && bAt(0) === 0,
       [1, 0.5, 0].map(function (f) { return bAt(f).toFixed(2); }).join(' / ') + ' kg/s at 1, 0.5 and 0');
-  /* 0.8 % of 1630 is 13.04 kg/s up, and the same down: both ways are in the flows Layer 2 is given, and no ring link is short by them */
+  /* 5 % of 1630 is 81.5 kg/s up, and the same down: both ways are in the flows Layer 2 is given, and no ring link is short by them */
   var stAt = function (f) { return L.headStir(b4, f); }, seen = null, wasS = C.step;
   C.step = function (y, dt, d) { seen = d; return wasS(y, dt, d); };
   try { L.stepLoop(mk(), 0.02, { forced: 1 }); } finally { C.step = wasS; }
   var upF = seen.flows.filter(function (f) { return f.from === 'upper_plenum' && f.to === 'vessel_heads'; }),
       dnF = seen.flows.filter(function (f) { return f.from === 'vessel_heads' && f.to === 'upper_plenum'; });
-  ckT('the guide tubes carry 0.8 % of the flow UP into the head and the same DOWN; with the pump off, the slow turnover only (#976)',
-      Math.abs(stAt(1) - 13.04) < 0.01 && Math.abs(stAt(0.5) - 6.52) < 0.01 && Math.abs(stAt(0) - 0.09) < 1e-6 &&
-      upF.length === 2 && dnF.length === 1 && Math.abs(upF[1].mdot - 13.04) < 0.01 && dnF[0].mdot === upF[1].mdot && seen.ring.stir === dnF[0].mdot,
+  ckT('the guide tubes carry 5 % of the flow UP into the head and the same DOWN; with the pump off, the slow turnover only (#976)',
+      Math.abs(stAt(1) - 81.5) < 0.01 && Math.abs(stAt(0.5) - 40.75) < 0.01 && Math.abs(stAt(0) - 0.09) < 1e-6 &&
+      upF.length === 2 && dnF.length === 1 && Math.abs(upF[1].mdot - 81.5) < 0.01 && dnF[0].mdot === upF[1].mdot && seen.ring.stir === dnF[0].mdot,
       [1, 0.5, 0].map(function (f) { return stAt(f).toFixed(2); }).join(' / ') + ' kg/s at 1, 0.5 and 0');
   var upV = mk({ P: 5 }); node(upV, 'upper_plenum').h = RD.water.h_g(5);
   ckT('...and a plenum full of steam stirs nothing', L.headStir(upV, 1) < 0.01, L.headStir(upV, 1).toFixed(3) + ' kg/s at void 1');
@@ -163,11 +165,11 @@ function runSuite(L, rec, quiet) {
     return { solved: rS.ringSolves, h: kJ('vessel_heads'), up: kJ('upper_plenum'), dU: C.internalEnergy(y) - U };
   }
   var stOn = stirred(true), stOff = stirred(false);
-  /* twice 13.04 kg/s x 0.02 s x 650 kJ/kg: the first solved step also settles what the last plain one owes (#929) */
+  /* twice 81.5 kg/s x 0.02 s x 650 kJ/kg: the first solved step also settles what the last plain one owes (#929) */
   var gotH = stOn.h - stOff.h, gotU = stOn.up - stOff.up;
   ckT('...and the step that solves the ring gives the head the same heat, out of the plenum', stOn.solved > 0 && stOff.solved > 0 &&
-      Math.abs(gotH / 339.0 - 1) < 0.05 && Math.abs(gotU / -339.0 - 1) < 0.15,
-      'head ' + gotH.toFixed(1) + ' kJ, plenum ' + gotU.toFixed(1) + ', of 339.0; whole plant ' + stOn.dU.toFixed(0) + ' against ' + stOff.dU.toFixed(0));
+      Math.abs(gotH / 2119.0 - 1) < 0.05 && Math.abs(gotU / -2119.0 - 1) < 0.15,
+      'head ' + gotH.toFixed(1) + ' kJ, plenum ' + gotU.toFixed(1) + ', of 2119.0; whole plant ' + stOn.dU.toFixed(0) + ' against ' + stOff.dU.toFixed(0));
   if (RIDES) {
   var still = headRide(100, 0, 400, 0);
   ckT('...so on natural circulation the head is NOT swept', Math.abs(still.hd - still.hd0) < 2 &&
@@ -801,7 +803,8 @@ var MUTATIONS = [
   ['#976 re-armed: no hot water up the guide tubes', 'stir = headStir(sys, drivers.forced);', 'stir = 0;', 'head'],
   ['the guide tubes only run up (what goes in never comes down)', "{ from: 'vessel_heads', to: 'upper_plenum', mdot: stir }", "{ from: 'vessel_heads', to: 'upper_plenum', mdot: 0 }"],
   ['the guide tubes only run down (no hot water enters)', "{ from: 'upper_plenum', to: 'vessel_heads', mdot: stir }", "{ from: 'upper_plenum', to: 'vessel_heads', mdot: 0 }"],
-  ['the hot share is the 580 F a susceptibility model rounded up to, and more', 'HEAD_STIR_FRAC = 0.008', 'HEAD_STIR_FRAC = 0.012', 'head'],
+  ['the hot share is the one that fitted 575 to 580 F, 44 % of the way', 'HEAD_STIR_FRAC = 0.05', 'HEAD_STIR_FRAC = 0.008', 'head'],
+  ['the hot share is a fifth too big', 'HEAD_STIR_FRAC = 0.05', 'HEAD_STIR_FRAC = 0.06', 'head'],
   ['the pumps-off head mixes as if a pump ran it', 'HEAD_STILL_KGS = 0.09', 'HEAD_STILL_KGS = 0.9', 'head'],
   ['the pumps-off head does not cool at all', 'HEAD_STILL_KGS = 0.09', 'HEAD_STILL_KGS = 0'],
   ['a plenum of steam stirs the head', ' *\n           (1 - RD.water.voidFraction(sys.nodes[3].h, sys.P))', ''],
