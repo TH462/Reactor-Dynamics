@@ -29,6 +29,31 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-m (lane/rel1121: main feed AUTO taken over above 65 %, #810)
+
+- **REGRESSION of #810, found by `run_instructor_rules_m` (startup.blocks_released, seed 42).** Startup step 17, feed by hand 20 %, isolated at 90 %, then RESTORE, AUTO, LATCH, Load: AUTO walked its set point DOWN from the 88 % it found, so it kept feeding; the level swelled back to 91 % and feed isolated and the turbine tripped a second time. 24 seeds of that ride with AUTO just under 90 %: 4 isolated again; with the fix none.
+- **Rule: the walk is for the way up only.** Above the program AUTO works to 65 % at once, still from the flow it finds. `lvlSp` follows the level down (never up), only so that the card reads TO 65 % until it is there. From below nothing changed: bit-identical at 10 and 50 % power from 20, 40 and 55 % (seed 42).
+- Tried and left out: a start at most 3 or 8 points over the program, and a walk down 0.2 %/s faster. The same as no walk within the scatter, or slower.
+- MEASURED, full stack, feed by hand 12 points over steam until the level stands, matched by AUTO; seeds 42, 7, 123 as ranges. No reactor or turbine trip in any. The coolant never cools more than 0.5 °F (0.3 °C); it warms, because less cold water comes in.
+
+| Power, level at AUTO | Down to 67 %: 1.12.0 / rc1 / now | Lowest level: 1.12.0 / rc1 / now | Most warming: 1.12.0 / rc1 / now |
+|---|---|---|---|
+| 3 %, 68 % | 81-84 / 107-115 / 81-84 s | 64.8 / 64.8 / 64.8 % | 5.1 / 5.3 / 5.1 °F |
+| 3 %, 72 % | 179-181 / 185-191 / 179-181 s | 64.8 / 64.8 / 64.8 % | 6.4 / 6.4 / 6.4 °F |
+| 3 %, 78 % | 324-327 / 361-370 / 324-327 s | 64.8 / 64.8 / 64.8 % | 7.8 / 7.8 / 7.8 °F |
+| 3 %, 85 % | 487-490 / 595-610 / 487-490 s | 64.8 / 64.7 / 64.8 % | 9.2 / 9.1 / 9.2 °F |
+| 3 %, 89 % | 584-587 / 708-738 / 584-587 s | 64.7 / 64.6 / 64.7 % | 9.8 / 9.8 / 9.8 °F |
+| 10 %, 68 % | 23-24 / 52-59 / 17 s | 64.3 / 64.3 / 64.5 % | 1.7 / 1.9 / 1.6 °F |
+| 10 %, 72 % | 58 / 107-108 / 58 s | 64.3 / 63.8 / 64.3 % | 3.3 / 3.6 / 3.3 °F |
+| 10 %, 78 % | 101-102 / 203-220 / 101-102 s | 64.3 / 63.5 / 64.3 % | 6.2 / 5.7 / 6.2 °F |
+| 10 %, 85 % | 153 / 342-358 / 153 s | 64.3 / 63.5 / 64.3 % | 8.9 / 6.9 / 8.9 °F |
+| 10 %, 89 % | 182 / 428-435 / 182 s | 64.2 / 63.5 / 64.2 % | 10.0 / 7.4 / 10.0 °F |
+| 50 %, 89 % | 58-59 / 70-71 / 58-59 s | 61.7 / 60.4 / 61.9 % | 4.8 / 5.0 / 4.8 °F |
+| 100 %, 89 % | 51-52 / 52 / 48-49 s | 60.3 / 60.3 / 60.9 % | 2.9 / 3.0 / 2.8 °F |
+
+- 50 and 100 % power from 68 to 85 %: within 11 s of each other, lowest 61.0 to 64.3 %. Hot Standby: all three the same to 0.1 point, because no steam leaves: from 78 % it is at 76 % after 25 min. From 89 % there it isolates 22 to 38 s after AUTO in all three, with no feed flowing: the water already in still warms and swells.
+- TRAP: a rule made for one direction was written with a clip that worked both ways, and every ride of its table started below the program.
+
 ## Session log — 2026-12-28-develop-l (lane/site1121: the known issues page and the changelog archive, #353, #411)
 
 - **Each line of the page was measured on the 1.12.0 engines, full stack.** #810, feed secured 3 min at 8 % power, then AUTO at 43 % level: average coolant temperature 555.9 to 550.6 °F (291.1 to 288.1 °C) in 30 s, power 7.6 to 8.6 %. #876, no condenser: with the pump running it stalls at 378 °F (192 °C) after 7 h; pump stopped at 385 °F (196 °C) it reaches 350 °F (177 °C) 91 min later. #922 at 1366x768: 80 of 294 texts under 8 px; dragging both bars leaves 14.
