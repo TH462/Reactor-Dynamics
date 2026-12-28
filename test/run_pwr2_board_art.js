@@ -626,6 +626,7 @@ function vesselWays(ck, classic) {
   vset({}); document.querySelectorAll = qs;
   V.update({ tcold: 280, thot: 320, coreInv: 60, showFlow: true }); var clip = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-wet-clip'; })[0], sf = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-surface'; })[0];
   ck(who + 'with the vessel drained the streams run only below the water line', +clip.attrs.y > 200 && Math.abs(+clip.attrs.y - +sf.attrs.y1) < 0.5, clip.attrs.y + ' ' + sf.attrs.y1);
+  legP.concat([V.el]).forEach(function (g) { below(g, function (n) { n.isConnected = false; }); }); V.destroy();   // off the shared clock, or every injection's run is slower than the last
 }
 function vesselArt(ck) {
   var S = window.StdPipe, D = RD.PwrBoardDriver, AT = { regFrac: 0.97, shutFrac: 1, power: 1, coreInv: 100, boil: 0, glow: true, showFlow: true, tcold: 288, thot: 321, hotVoid: 0, lpVoid: 0, dcVoid: 0, coreVoid: 0, headVoid: 0, headT: 305, headSteam: 0 };
@@ -635,7 +636,7 @@ function vesselArt(ck) {
     var V = vessel(classic, { real: true, scaled: true }), out = '', n = 0;
     [AT, { regFrac: 0, shutFrac: 0, power: 0.02, boil: 40 }, { coreInv: 40, hotVoid: 1, lpVoid: 0.1, dcVoid: 0.5, coreVoid: 0.8, headVoid: 1 }, { cladC: 1300, oxFrac: 0.1, damaged: true }, { coreInv: 0, lpVoid: 1, dcVoid: 1, coreVoid: 1, melted: true }].forEach(function (p) {
       V.update(p); (function walk(e) { n++; out += e.tag + JSON.stringify(e.attrs) + JSON.stringify(Object.assign({}, e.style)) + '('; e.children.forEach(walk); out += ')'; })(V.el); });
-    return n + ' ' + require('crypto').createHash('sha256').update(out.replace(/\b(nk|noz)\w+/g, '$1')).digest('hex').slice(0, 12);
+    V.destroy(); return n + ' ' + require('crypto').createHash('sha256').update(out.replace(/\b(nk|noz)\w+/g, '$1')).digest('hex').slice(0, 12);
   }
   var a = sum(true), b = sum(false);
   ck('vessel: the classic board has the one of 1.12, the new board its own', a === '1992 3f4472f8f6df' && a !== b, a + ' / ' + b);
@@ -665,6 +666,7 @@ function vesselArt(ck) {
   /* the lit top in the drive housing falls as the rod goes in, never leaves the housing's dark window, and the shaft's foot stays behind the absorber */
   var win = V.role('rv-rod-window').map(box), sh = V.role('rv-shaft'), dr = V.role('rv-drive-rod').map(box), rides = [1, 0.75, 0.5, 0.25, 0].map(function (w) { V.update({ regFrac: 1, shutFrac: w }); var i = 2, y = ty(sh[i]), r = ty(V.role('rv-rod')[i]); return [dr[i][1] + y, dr[i][3] + y >= 276 + r - 0.01 && dr[i][3] + y <= 454 + r, dr[i][1] + y > win[i][1] && dr[i][1] + y < 40]; });
   ck('the new vessel: the shaft\'s lit top falls in the drive housing as the rods go in, and the shaft never parts from its rod', sh.length === 4 && rides.every(function (q, i) { return q[1] && q[2] && (!i || q[0] > rides[i - 1][0] + 8); }), JSON.stringify(rides));
+  V.destroy();
 }
 /* ---- THE STEAM GENERATOR'S CONNECTIONS AND THE WATER THROUGH ITS BOTTOM (owner, 2026-12-23: "The pipe connections to the SG and the bottom
  * water area of the SG (with flow) need work.") ---- driven on real pipes at the board's scale: each stream is one path from flange to flange,
