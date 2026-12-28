@@ -48,15 +48,15 @@
      * scale on the left reads the same map (levelYOf). The bundle stands right of the scale and above the whole normal
      * band, and the hotwell ends at the tube sheet, so no hardware lies over the scale or a normal water line. `cy` is
      * the NOZZLE centre and does not move: the pipes land on it. */
-    var waterTop = 227, waterBot = innerBot;
+    var waterTop = 245, waterBot = innerBot;
     function levelYOf(pct) { return waterBot - clamp(pct, 0, 100) / 100 * (waterBot - waterTop); }
-    var cy = 262, bundleY = 243.5;       // bundleY: midway between the two passes
-    var radii = [7.5, 17, 26.5];       // each pass has a tube this far above / below bundleY
+    var cy = 262, bundleY = 239.5;       // bundleY: midway between the two passes; high in the shell, so the condensate has room to fall (owner, 2026-12-27)
+    var radii = [8, 16.5, 25];       // each pass has a tube this far above / below bundleY
     var sheetL = 321, sheetR = innerR, SHEET = 7;
 
     // dynamic element refs
     var waterStops = [], steamStops = [], steamGradEl, neckEl, drainEl, drainStops = [];
-    var steamRect, waterRect, surfLine, scaleG, returnBox;
+    var dumpNeck, rainCut, steamRect, waterRect, surfLine, scaleG, returnBox;
     var panelG = null, slInputs = {}, slVals = {}, roVals = {};
 
     // the steam space and hotwell: open to the turbine's exhaust over the top of the water box, shut off by the tube sheet below it
@@ -82,6 +82,8 @@
     C.push(P(SHELL, CUT, 1.8, CUTHI), P(CAVITY, INNER, 2));
     C.push(R(490, 183, 32, 14, '#6c8292', 1.4));
     neckEl = R(497, 184, 18, 16, INNER); C.push(neckEl);
+    // the steam dump's own way in, at the left: filled like the space behind it
+    dumpNeck = R(229, 220, 16, 18, INNER); C.push(R(228, 213, 14, 32, '#6c8292', 1.4), dumpNeck);
     C.push(R(443, 349, 24, 13, '#6c8292', 1.4), R(447, 347, 16, 15, INNER));
     drainEl = R(447, 347, 16, 15, 'url(#' + gid + 'Drain)'); C.push(drainEl);
     steamRect = h('rect', { key: 'steam', x: innerL, y: innerTop, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'SteamGrad)', clipPath: 'url(#' + gid + 'InnerClip)' });
@@ -89,14 +91,33 @@
     // the way in from the turbine, over the water box: always above the highest water line, so it is always steam
     C.push(h('rect', { 'data-role': 'exhaust-inlet', x: innerR, y: innerTop, width: 36, height: 11, fill: 'url(#' + gid + 'SteamGrad)', clipPath: 'url(#' + gid + 'InnerClip)' }));
 
-    var steamRun = env.StdPipe.steamFlow(h, [[[512, 203], [330, 204]], [[512, 205], [440, 210], [420, 235], [418, 262]]], 1 / 0.6);   // from the turbine over and through the tubes
-    C.push(h('g', { clipPath: 'url(#' + gid + 'InnerClip)' }, steamRun));
+    /* STEAM BECOMES WATER HERE (owner, 2026-12-27: "Can we improve the condenser so it looks like it's condensing steam into water?").
+     * The steam's wisps run over the bundle and turn down into it, and are gone where they reach the cold tubes (the mask); from the
+     * tubes drops fall into the hotwell and ring its surface. More steam, more columns of drops. No steam or no cooling water: none. */
+    C.push(h('defs', { key: 'fadeDefs' }, [
+      h('linearGradient', { key: 0, id: gid + 'Fade', gradientUnits: 'userSpaceOnUse', x1: '0', y1: 212, x2: '0', y2: 262 }, [h('stop', { key: 0, offset: '0', stopColor: '#fff' }), h('stop', { key: 1, offset: '1', stopColor: '#000' })]),
+      h('mask', { key: 1, id: gid + 'FadeMask', maskUnits: 'userSpaceOnUse', x: 240, y: 190, width: 290, height: 90 }, h('rect', { x: 240, y: 190, width: 290, height: 90, fill: 'url(#' + gid + 'Fade)' })),
+      h('clipPath', { key: 2, id: gid + 'RainClip' }, h('rect', { x: 326, y: 222, width: 155, height: 60, ref: function (el) { rainCut = el; } }))]));
+    function inward(x) { return [[512, 203], [x + 30, 203], [x + 8, 209], [x, 224], [x, 262]]; }
+    var steamRun = env.StdPipe.steamFlow(h, [inward(343), inward(384), inward(424), inward(463)], 1 / 0.6);          // from the turbine
+    var dumpRun = env.StdPipe.steamFlow(h, [[[246, 229], [284, 214], [340, 204], [376, 209], [384, 224], [384, 262]], [[246, 229], [280, 222], [330, 212], [343, 224], [343, 262]]], 1 / 0.6);   // from the steam dump, at the left
+    C.push(h('g', { clipPath: 'url(#' + gid + 'InnerClip)' }, h('g', { mask: 'url(#' + gid + 'FadeMask)' }, [steamRun, dumpRun])));
+
+    if (!document.getElementById('bd-condenser-rain')) {
+      var rcss = document.createElement('style'); rcss.id = 'bd-condenser-rain';
+      rcss.textContent = '@keyframes cdrain{to{stroke-dashoffset:-34}}.cd-rain{animation:cdrain .8s linear infinite}@keyframes cdring{0%{opacity:0}12%{opacity:.9}70%,100%{opacity:0}}.cd-ring{opacity:0;animation:cdring 1.6s linear infinite}';
+      document.head.appendChild(rcss);
+    }
+    // three sets of columns, spread over the bundle, each column at its own point of the fall
+    var RAIN = [[338, 9, 378, 26, 418, 3, 458, 19], [351, 30, 392, 13, 431, 22, 470, 6], [344, 17, 371, 2, 398, 29, 412, 11, 438, 32, 452, 7, 476, 24]];
+    var rains = RAIN.map(function (R_) { var d = ''; for (var i = 0; i < R_.length; i += 2) d += 'M' + R_[i] + ',' + (222 - R_[i + 1]) + ' V349 '; return h('path', { 'data-role': 'condensate-drops', d: d, fill: 'none', strokeWidth: 3.4, strokeLinecap: 'round', strokeDasharray: '5 29', style: { display: 'none' } }); });
+    C.push(h('g', { clipPath: 'url(#' + gid + 'RainClip)' }, rains));
 
     /* THE COOLING WATER. In at the lower half of the water box, left through the lower pass, round the return box, back
      * through the upper pass and out. One line of streaks per pass, drawn the way it runs. */
     function pass(dir, role) {
       var d = '', from = dir < 0 ? sheetR + 3 : sheetL + 4, to = dir < 0 ? sheetL + 4 : sheetR + 3;
-      var tubes = h('g', { fill: 'none', strokeWidth: 6 }, radii.map(function (g) {
+      var tubes = h('g', { fill: 'none', strokeWidth: 5.4 }, radii.map(function (g) {
         var y = bundleY - dir * g, one = 'M' + from + ',' + y + ' H' + to;
         d += one + ' ';
         return h('path', { 'data-role': role, d: one });
@@ -106,9 +127,9 @@
       return { tubes: tubes, dash: dash };
     }
     var supply = pass(-1, 'condenser-tube'), warm = pass(1);   // the lower pass is the one the hotwell can reach
-    [364, 404.5, 445].forEach(function (x) { C.push(R(x - 3, 208, 6, 68, STEEL, 1)); });   // support plates
-    returnBox = P('M322,210 H314 Q305,210 305,219 V266 Q305,275 314,275 H322 Z', INNER, 2.4, STEEL);
-    C.push(returnBox, R(sheetL, 208, SHEET, 68, CUTHI, 1.2));
+    [364, 404.5, 445].forEach(function (x) { C.push(R(x - 3, 207, 6, 65, STEEL, 1)); });   // support plates
+    returnBox = P('M322,209 H314 Q305,209 305,218 V262 Q305,271 314,271 H322 Z', INNER, 2.4, STEEL);
+    C.push(returnBox, R(sheetL, 207, SHEET, 65, CUTHI, 1.2));
     // the divided water box: warm water out at the top, cold water in below, each half open to its own nozzle
     warm.box = P('M488,213 H517 V235 H530 V243 H488 Z', INNER, 1.2);
     supply.box = P('M488,248 H517 V281 H530 V289 H517 V294 H488 Z', INNER, 1.2);
@@ -117,7 +138,9 @@
     // the hotwell, over the hardware: a high level floods the tubes and the water line stays in sight
     waterRect = h('rect', { key: 'water', 'data-role': 'hotwell-water', x: innerL, y: waterBot, width: innerR - innerL, height: 0, fill: 'url(#' + gid + 'WaterGrad)', opacity: 0.72 });
     surfLine = h('line', { key: 'surf', x1: innerL, y1: waterBot, x2: innerR, y2: waterBot, stroke: '#cfeaff', strokeWidth: 3.6, opacity: 0.8 });
-    C.push(h('g', { key: 'contents', clipPath: 'url(#' + gid + 'InnerClip)' }, [waterRect, surfLine]));
+    // the rings the drops leave: short bright arcs just under the water line, each at its own moment
+    var ringG = h('g', { 'data-role': 'condensate-rings', fill: 'none', stroke: '#eaf6ff', strokeWidth: 1.8, style: { display: 'none' } }, [[338, 0], [392, 0.5], [418, 1.1], [458, 0.3], [371, 1.3], [438, 0.8]].map(function (q) { return h('path', { 'class': 'cd-ring', d: 'M' + (q[0] - 8) + ',3 Q' + q[0] + ',7.5 ' + (q[0] + 8) + ',3', style: { animationDelay: '-' + q[1] + 's' } }); }));
+    C.push(h('g', { key: 'contents', clipPath: 'url(#' + gid + 'InnerClip)' }, [waterRect, surfLine, ringG]));
 
     /* THE LEVEL SCALE (#950, owner 2026-12-16: "a level indication on the left side, similar to the pressurizer and steam
      * generator. This indication could show the normal operating range on it as well."). The steam generator's 0-to-100
@@ -265,8 +288,9 @@
         // shading this component has always had, rather than turning it upside down.
         waterStops[0].setAttribute('stop-color', waterC.bore);
         waterStops[1].setAttribute('stop-color', waterC.flow);
+        rains.forEach(function (r) { r.setAttribute('stroke', waterC.bore); });
         steamStops[0].setAttribute('stop-color', steamC.bore);
-        steamStops[1].setAttribute('stop-color', steamC.bore);
+        steamStops[1].setAttribute('stop-color', steamC.bore); dumpNeck.setAttribute('fill', steamC.bore);
         if (!inState) neckEl.setAttribute('fill', steamC.bore);
         drainStops[0].setAttribute('stop-color', waterC.flow); if (!drainPipe) drainStops[1].setAttribute('stop-color', waterC.flow);
       }
@@ -277,6 +301,7 @@
         steamRect.setAttribute('height', Math.max(0, levelY - innerTop));
         waterRect.setAttribute('y', levelY);
         waterRect.setAttribute('height', Math.max(0, innerBot - levelY));
+        rainCut.setAttribute('height', Math.max(0, levelY - 222)); ringG.setAttribute('transform', 'translate(0,' + levelY + ')');
         surfLine.setAttribute('y1', levelY);
         surfLine.setAttribute('y2', levelY);
         surfLine.style.display = drainEl.style.display = level > 0 ? '' : 'none';   // empty: no water line lying on the floor
@@ -286,6 +311,13 @@
       if (band !== last.band) {
         last.band = band;
         if (band) placeScale(props.normLo, props.normHi); else scaleG.style.display = 'none';
+      }
+      // drops: none, or one to three sets of columns; a set goes on a little above the load where it goes off
+      var wet = coolOn && level > 0 ? (last.wet || 0) : 0, want = !coolOn || level <= 0 || steamLoad < 1 ? 0 : 1 + (steamLoad > (wet > 1 ? 27 : 33) ? 1 : 0) + (steamLoad > (wet > 2 ? 60 : 66) ? 1 : 0);
+      if (want !== last.wet) {
+        last.wet = want;
+        rains.forEach(function (r, i) { r.setAttribute('class', i < want ? 'cd-rain' : ''); r.style.display = i < want ? '' : 'none'; });
+        ringG.style.display = want ? '' : 'none';
       }
       if (coolOn !== last.coolOn) {
         last.coolOn = coolOn;
@@ -318,8 +350,8 @@
     function destroy() { if (unwatch) { unwatch(); unwatch = null; } }
 
     return { el: root, update: update, destroy: destroy,
-      joinPipe: function (id, j) { if (id === 'condensate-out') return true; if (id !== 'steam-in') return false; inJoin = j; inState = null; placeInlet(curS); },
-      paintLeg: function (id, s) { if (id === 'condensate-out') { drainPipe = s.bore; drainStops[1].setAttribute('stop-color', s.bore); return; } if (id === 'steam-in') { inState = s; paintInlet(); steamRun.run(s.moving); } },
-      legEls: function (id) { return id === 'condensate-out' ? null : { bore: neckEl, flow: inRun, fill: true }; } };
+      joinPipe: function (id, j) { if (id === 'condensate-out' || id === 'bypass-in') return true; if (id !== 'steam-in') return false; inJoin = j; inState = null; placeInlet(curS); },
+      paintLeg: function (id, s) { if (id === 'bypass-in') { dumpRun.run(s.moving && s.phase !== 'empty'); return; } if (id === 'condensate-out') { drainPipe = s.bore; drainStops[1].setAttribute('stop-color', s.bore); return; } if (id === 'steam-in') { inState = s; paintInlet(); steamRun.run(s.moving); } },
+      legEls: function (id) { return id === 'condensate-out' || id === 'bypass-in' ? null : { bore: neckEl, flow: inRun, fill: true }; } };
   }
 })();
