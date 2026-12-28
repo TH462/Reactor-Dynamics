@@ -5327,6 +5327,15 @@ if (!only && RUN_LIVE) {
      * a headless driver has to put the clock back itself or the walk ends at step 3. */
     function tkv(svc) { var s = null, n = 0; while (s == null && n++ < 200) { if (!svc.running) svc.running = true; s = svc.tick(); } return s; }
 
+    /* The legs below are walked in seconds, and the shutdown rods need about ten plant-minutes to come out. Since 2026-12-28 Continue
+     * stays dark until they are out, and for 2 plant-minutes after (InstructorLayer._sdOn, _sdHold): so wait for them, as a player does. */
+    function rodsOut(svc, s) {
+      var t0 = null, n = 0, g, was = svc.timeAcceleration;
+      while (n++ < 4000) { svc.timeAcceleration = 60; s = tkv(svc); g = s.control_state.rod_groups.filter(function (x) { return x.id === 'shutdown_rods'; })[0];
+        if (g.position_pct < 100 - 1e-6) { t0 = null; if (!g.moving) svc.handleCommand({ action: 'rod_start', group_id: g.id, direction: 1, speed: 'fast' }); }
+        else if (t0 === null) t0 = s.metadata.sim_time; else if (s.metadata.sim_time - t0 > 130) break; }
+      svc.timeAcceleration = was; return tkv(svc);
+    }
     /* --- 2ah.1 THE DERIVED-CHANNEL RELATION, RE-DISCOVERED. One real (true_state, dt, extras)
      * triple is captured off a live pwr2 broadcast and then FROZEN; a fresh instrument set is
      * driven to settlement on it, once healthy and once with each channel stuck high and stuck
@@ -5508,6 +5517,7 @@ if (!only && RUN_LIVE) {
             if (cur && cur.cmd) send(svc, cur.cmd);
             svc.handleCommand({ action: 'checklist_check' }); s = tkv(svc);
           }
+          if (L[0] === 'pwr_heatup' && !isSaw) s = rodsOut(svc, s);
           if (st.cmd) send(svc, st.cmd);
           var v = null, ack = false, self = false;
           for (i = 0; i < (p === 'pzr_level_pct' ? 2000 : 400); i++) {   // the sibling row, cavitation, comes at 7.5 plant-min since #933 (was 2.6)
@@ -5561,6 +5571,7 @@ if (!only && RUN_LIVE) {
         if (cur && cur.cmd) send(svc, cur.cmd);
         svc.handleCommand({ action: 'checklist_check' }); s = tkv(svc);
       }
+      s = rodsOut(svc, s);
       var beforeAck = false;
       for (i = 0; i < 20; i++) { if (s.instructor.checklist.awaiting_ack) beforeAck = true; s = tkv(svc); }
       svc.handleCommand({ action: 'inject_failure', failure_id: 'tavg_sensor_failure' });

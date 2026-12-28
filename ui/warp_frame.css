@@ -4,15 +4,16 @@
    period past both of its ends and slides by exactly one period, so the loop has no seam. transform only: the compositor
    moves it and the page is not repainted. It lies in the gap the layout leaves round the diagram (12 px or more), under the drag
    bars there (z 40), so it covers nothing; it takes no clicks.
-   Gray (owner: "could you make them gray"), and every other hue here already means something. */
+   Gray (owner: "could you make them gray"), and every other hue here already means something. #73828f, #8393a0 until 2026-12-27 (owner: "make the fast
+   forward boarder a smidge darker"): 4.8 to 1 on the page behind it (6.0 before); the tab's words on it 4.8 to 1. */
 .warp-frame { position: absolute; inset: -5px; z-index: 39; pointer-events: none; overflow: hidden; contain: strict; animation: wfIn .4s ease-out; }
 .warp-frame[hidden] { display: none; }
 .warp-frame.wf-out { opacity: 0; transition: opacity .25s linear; }
 .warp-frame i { position: absolute; display: block; will-change: transform; }
 .wf-t, .wf-b { left: calc(-1 * var(--wf-p)); right: calc(-1 * var(--wf-p)); height: var(--wf-w);
-  background: repeating-linear-gradient(90deg, #8393a0 0 var(--wf-d), transparent var(--wf-d) var(--wf-p)); }
+  background: repeating-linear-gradient(90deg, #73828f 0 var(--wf-d), transparent var(--wf-d) var(--wf-p)); }
 .wf-l, .wf-r { top: calc(-1 * var(--wf-p)); bottom: calc(-1 * var(--wf-p)); width: var(--wf-w);
-  background: repeating-linear-gradient(180deg, #8393a0 0 var(--wf-d), transparent var(--wf-d) var(--wf-p)); }
+  background: repeating-linear-gradient(180deg, #73828f 0 var(--wf-d), transparent var(--wf-d) var(--wf-p)); }
 .wf-t { top: 0; animation: wfX var(--wf-s) linear infinite; }
 .wf-b { bottom: 0; animation: wfX var(--wf-s) linear infinite reverse; }
 .wf-r { right: 0; animation: wfY var(--wf-s) linear infinite; }

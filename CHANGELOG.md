@@ -35,6 +35,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.
 - **Coolant flow reads about 0 when the pump is off and the cooldown system cools the plant; it read 3.4 %.** The cooldown system's water goes from the hot leg to the cold leg and does not pass the meter. A loop that circulates by itself still reads, 2.5 % at 48 hours after shutdown and 2.1 % with the cooldown system running beside it. A save from before loads.
 - **The diagram, the true values and the chart agree with the meter.** With only the cooldown system running, the coolant pipes at the steam generator and pump stand still; the reactor and the pipes at it keep moving. The true value of coolant flow reads PUMP OFF and says the cooldown system moves water through the reactor only, not 4 % NATURAL CIRC.
+
 ### For 1.13, not 1.12 — repairs after a review (2026-12-28)
 
 - **The old board has its own condenser again**, on the desktop and the phone; it had been given parts of the new one's drawing.
@@ -78,6 +79,28 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The figures of the gauges at the top, ΔREF and Margin to trip no longer flicker at a steady plant**, at any speed: at most one change in 2 seconds, where Reactor power had 8. When the plant moves, the figure moves with it: a gauge always shows the reading the rest of the board shows, also after a pause, a Rewind and a loaded save.
 - On its phone layout the button "Go back to 60×" stands over the clock while the step's card is closed.
 
+### Changed — the size of a failure is typed, in its own unit (2026-12-27, for 1.13)
+
+- **Each slider on the Inject Failure tab is a number box**, with the numbers it takes under it: holes in in² (cm²), the pump seal leak in gpm, the rest in % or steps a minute. Enter takes the number, Escape puts the old one back, a number outside the range says so and injects nothing.
+- **Leaks, breaks and the stuck relief valve show the flow they have, or would have, now.** It comes from the plant's own break calculation. The plant and old saves still hold the same severity, 0 to 1.
+
+## [1.12.0] — 2026-12-28
+
+### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)
+
+- **Saves of 1.11.2 in Startup Part 1 load with a warm pressurizer.** A save from before 1.12 holds one temperature for the whole pressurizer shell. Spread over the new slices it was cold steel in the steam: pressure fell from 687 to 486 psi (4.74 to 3.35 MPa) in ten minutes, the accumulators emptied, and step 9 could not be finished. Such a shell now starts at its steady temperature (`restoreShell`, `pwr2_pressurizer.js`).
+- **A walkthrough says at once when the shutdown rods go in, and what to press.** One press on INSERT under SHUTDOWN in Startup Part 3 step 4 sent them all the way in; the card asked for the control rods and boron, and the reactor tripped 33 plant-minutes later. The first line now reads: "Shutdown rods are going in and can trip the reactor. Press WITHDRAW under SHUTDOWN once. They come back out by themselves." The clock goes down to 10× when the line comes, and Continue stays dark until they are out. Put right after 1 plant-minute they are back 2 to 4 minutes after the press, and this step and the next can be finished, in every step. It stands in every step that needs them out: Startup Part 1 from step 3, Parts 2 and 3, Hold Full Power, Pressure Control, Steam Generator Level, Shutdown Part 1.
+- **A trip block that the plant took off is asked for again.** Under 8 % power the plant takes the BLOCK off IR HIGH FLUX and PR HIGH (LOW SETPT) by itself. After the shutdown rods had been in, Startup Part 3 then tripped at 25 %. Steps 2 to 5, and Startup Part 2 for SR HIGH FLUX, now say "IR HIGH FLUX does not read BLOCKED and can trip the reactor. Press TRIP BLOCKS, then BLOCK on that row once." The clock goes to 1× until it is done, then back.
+- **No reading ticks a check while the shutdown rods move, nor in the 2 plant-minutes after.** On their way out they made Startup rate read +0.31, which ticked "+0.15 or more" in Startup Part 2 step 12, and the step could not be finished. Migration: a save without the new `sd_t` field has no such wait.
+- Startup Part 3 step 2 says to open Letdown when it reads ISOLATED with Pressurizer level above 20 %, as steps 3 to 5 do.
+- **Number boxes with a mouse: a click after an arrow selects the whole number again.** Up arrow, click, 2200 went in as 22220036 and set 2500 psi (17.24 MPa); in LOAD 95 became 9591. The next click places the cursor, as before. An arrow on a typed number outside the limits steps from the old number: "22" and the up arrow gave 1700 psi (11.72 MPa).
+- **The word beside the Continuous action is "Out of range" whenever the reading is.** With Load still at 90, ΔREF +12.0 °F (+6.7 °C) read "In range". What to press stays the Load.
+- **"The plant lowered Load" is shown only when the plant did it.** After a player's own 100 to 90 the step asks for the number again. Migration: a save without the new `load_said` field loads as before.
+- **INSERT and WITHDRAW under SHUTDOWN are lit only while the shutdown rods move that way.** INSERT stayed lit after a new plant and dark after a reload.
+- The Instructor tab no longer says "held steady" for up to 5 s after a sudden change.
+- Main menu: xenon is explained in the Hold Full Power line, and Reset after Startup Part 3 names "10 % power (Mode 1)".
+- On a phone held upright the step's number stands beside "All walkthroughs"; it scrolled half out of sight.
+
 ### Fixed — from the play test of 1.12.0-rc4 (2026-12-27)
 
 - **INJ FLOW reads what the pumps deliver.** The board used the retired plant's full scale, 324 gpm (1,226 L/min), and read 9 % low; it now takes the plant's own 355 gpm (1,344 L/min), as the charts did.
@@ -105,7 +128,35 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - New board (`?board=new`, hidden): the divider keeps a drag when the board draws it again under the hand; a slow machine lost the size.
 - The gate takes a `linux` score for ten runners whose failing lines there are all the hidden 1.13 board's, in GitHub's wide fonts.
 
-## [1.12.0-rc5] — 2026-12-27
+### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Full Power
+
+- **One press on TRIP BLOCKS, one change, shown at once.** The word on the button waited for the next broadcast, and a second quick press undid the first. The word now changes with the press, and further presses in the 0.7 seconds after it do not count.
+- **Startup Part 3 step 1 says that the TRIP BLOCKS rows are only a check.** They read BLOCKED already, and a press takes the block off. The rows have no outline while they are right. If one is not, the step says to press BLOCK on it once.
+- **While WITHDRAW or INSERT is held because the step asks for it, the clock runs at 10× in every row.** On "Type 100 in Load" of step 4 the clock stayed at 1x for as long as the button was held.
+- **Steps 3 and 4 say why Load must follow at once.** Less boron warms the water, in step 4 also the rods, and the higher load takes that heat away. In step 4 the Instructor (test builds only) says it too when Load still reads 90 and ΔREF has passed +5.5 °F (3.1 °C). Before Load is typed, step 4 asks for the Load and not for INSERT.
+- **Step 4 waits for the full 100 MW.** Step 5 starts with something new: 5 plant-minutes of steady temperature.
+- **Hold Full Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the player moves the rods back in.
+- **Shutdown Part 1 lists "Pressurizer Pressure Low" in steps 2 and 4 too**, as possible. On the plant that Startup Part 3 leaves, it comes 8.5 plant-minutes into step 2 and is still on in step 4; only step 3 named it.
+- **Hold Full Power step 5 no longer says "hold WITHDRAW" and "do not withdraw" at once.** With the rods at 610 to 616 and the water under 575 °F (302 °C) both lines were due. WITHDRAW now stops at 610, and the boron line takes over.
+
+### From the play test of 1.12.0-rc6 (2026-12-27)
+
+- **Hold Full Power is public.** It stands in the menu between the startup and the shutdown parts, and Startup Part 3 leads into it. The roadmap, home page, README and manual count it.
+- **The six gauges at the top draw the last 10 minutes of plant time** (3 minutes until now), on both boards and at every speed. A plant younger than that shows as much as there is. Rewind cuts the line back, a new start clears it.
+- **The frame and tab of the fast-forward are darker**, #73828f in place of #8393a0. From one speed to the next the old dashes fade out and the new ones fade in over half a second; the clock itself changes at once. With reduced motion there is no fade, and a slow machine gets four steps.
+- **The Instructor's trend words and last line stand still.** With a coolant pump seal leak the text changed 269 times a minute at 1×, now 0.6; at 60× 93, now 2.3 over four plant-hours. A trip still shows within 10 plant-seconds. A word turns when its reading has gone back by a set amount, and "steady" no longer comes and goes after a change of speed.
+- **Sound stays in the test builds, and the public build does not mention it.** The steady turbine and pump tones are out of the test builds too. The manual's lines about sound are gone.
+
+### Fixed — from the first Linux run of 1.12.0-rc5 (2026-12-27, GitHub run 52184001699)
+
+- **A drag inside a number box selects the digits it was dragged over.** In Chrome a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. One press still selects the whole number.
+- **A number box takes only a plain number.** 2,200 and "22 35" sent the box's lowest setting, 1700 psi (11.72 MPa). A comma between thousands and the box's own unit are read; anything else is refused, also before a press on an arrow, the box flashes and the old number comes back. A number outside the range still becomes the nearest limit, with the flash.
+- **Two taps on a number box of the phone select the number.** In Safari's engine 2200 typed after the second tap went in as 22002235 and sent the maximum. The same after an arrow was tapped.
+- Startup Part 1: Pressurizer Pressure Low goes out above about 2160 psi (14.89 MPa); the card said 2175.
+- **Pressurizer Pressure Low and Very Low go out once.** They go out 10 psi (0.07 MPa) above their limits, 2149 and 1800 psi (14.82 and 12.41 MPa), and come in where they did. On a slow heatup the wavering gauge could bring the alarm back for a second or two, and the walkthrough no longer called it Expected (1 of 60 measured climbs). The two walkthrough lines that named 1800 psi say about 1810.
+- **The step's current action comes back into view** also when the mouse left the step and returned between two redraws of a slow page. Before, the page still took the player for somebody reading further down.
+- A gauge trace whose color lasts one sample is drawn with three points; Safari can lose the color of a line of two.
+- Checks: the small-break list's "settles near 120 psi" is held to its mean and to 95 % of the time, not to its extremes (90 to 138 psi, or 0.62 to 0.95 MPa, over ten seeds; 42 s of 55 minutes beyond 25 psi). Announcements and board sizes are loaded again a second after the press, not in the same millisecond. `verify_first_play_ui` has no `linux` score any more.
 
 ### Fixed — from the play test of 1.12.0-rc5 (2026-12-27)
 
@@ -113,7 +164,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **A number box that takes no number now is gray and says why when pressed** (DUMP SETPOINT while the card reads TAVG, ADV SP unless MAN is lit). The reason stands where a refused button puts it.
 - **Digits that belong to a number box are no clock keys.** 135 typed on the locked DUMP SETPOINT, or typed again right after Enter, took the clock to 600×. From Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 seconds pass without a digit (after a locked press, from the first digit on).
 - **Davis-Besse: the STOP row lights when STOP works**, 60 s after injection starts, not at once. New field `eccs_stop_ready` in the control state; saves are unchanged.
-- **Cooldown step 11: the card and the Instructor name the same Cooldown rate**, below −90 °F/hr (−50 °C/hr); the message said −92. The two orders for a slow cooldown no longer overlap in words.
+- **Cooldown step 11: the card and the Instructor (test builds only) name the same Cooldown rate**, below −90 °F/hr (−50 °C/hr); the message said −92. The two orders for a slow cooldown no longer overlap in words.
 - Startup Part 2 step 11 asks for and ticks at one number, 9.0e-9 A. It is the number that was graded.
 - Main Menu's Continue names a scenario. It said "Free Play, Mode 3, Hot Standby".
 - Scenario lists: a range of times stays on one line. Chart names: no word breaks in the middle ("Containmen / t Press" at 1366x768).
@@ -149,11 +200,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **All nine introductions are new**: what the plant is doing, where you take it and by what means.
 - **The side panel's first tab is named for what runs**: Walkthrough, Scenario, or Instructor in free play.
 - **A walkthrough always opens at step 1.** Worksteps the plant has already done carry their X and Continue is lit; before, the steps were skipped. A save comes back on its own step. What a step grades is unchanged.
-
-### Changed — the size of a failure is typed, in its own unit (2026-12-27, for 1.13)
-
-- **Each slider on the Inject Failure tab is a number box**, with the numbers it takes under it: holes in in² (cm²), the pump seal leak in gpm, the rest in % or steps a minute. Enter takes the number, Escape puts the old one back, a number outside the range says so and injects nothing.
-- **Leaks, breaks and the stuck relief valve show the flow they have, or would have, now.** It comes from the plant's own break calculation. The plant and old saves still hold the same severity, 0 to 1.
 
 ### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
 

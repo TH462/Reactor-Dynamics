@@ -305,6 +305,60 @@ function watch(c, label) {
   r = ride({ pre: [{ action: 'set_feedwater_flow', pct: 100 }], settle: 5, t: 200 }); ck('the full plant with feed by hand: the trip stops the feed itself, so the line is not there', !/Too much/.test(r.all), r.all);
 })();
 
+// ---------------------------------------------------------------- 13. the words stand still (owner, 2026-12-27)
+(function () {
+  /* "I injected reactor coolant pump seal leak and in the instructor tab the line at the bottom kept jumping between different text as the pressurizer and SG levels jumped back and fourth between
+   * steady and falling making it unreadable." MEASURED before, whole texts of the last line in a minute of the player's time: 269 at 1x, 81 at 10x, 93 at 60x; after, 0.3, 1 and 4.
+   * Claims: that line and the trend words change a few times in that minute at most; a trip shows within 10 plant-seconds; the course of the plant is not lost. */
+  var LF = path.join(ROOT, 'layers/instructor_layer.js'), LSRC = fs.readFileSync(LF, 'utf8'), load = function (x) { (0, eval)(x); };
+  function bent(pairs, f) { var x = LSRC; pairs.forEach(function (p) { if (x.split(p[0]).length !== 2) { ck('INJECTION TARGET GONE: ' + p[0], false); return; } x = x.replace(p[0], p[1]); }); load(x); try { f(); } finally { load(LSRC); } }
+  /* `sp`: speed changes [[plant second, speed], ...]. `bad`: the longest a word stood, in the player's seconds, after its reading had gone back by more than the band from the furthest point it reached
+   * the way the word says. The bands are written out here, so a wider one in the layer does not widen the claim. */
+  var BAND = { 'Core exit temperature': ['core_exit_temp', 2 / 1.8], 'Subcooling margin': ['subcooling_margin', 2 / 1.8], 'Reactor coolant pressure': ['primary_pressure', 30 / 145.038], 'Pressurizer level': ['pzr_level', 2], 'Steam generator level': ['sg_level', 1.5] };
+  function watch(cmds, accel, sec, seed, sp) {
+    var v = boot(seed), s, q = [], said, words, nS = 0, nW = 0, first = {}, st = {}, bad = [0, ''], wall = 0, last = null, late = 0; v.runTo(20); sp = (sp || []).slice(); cmds.forEach(function (c) { v.handleCommand(c); }); v.timeAcceleration = accel; var t0 = v.simTime;
+    while (v.simTime < t0 + sec) { while (sp.length && v.simTime - t0 >= sp[0][0]) v.timeAcceleration = sp.shift()[1]; s = v.tick(); wall += last == null ? 0 : (s.metadata.sim_time - last) / s.metadata.time_acceleration; last = s.metadata.sim_time; var c = coach(s); if (!c) continue; var l = line(c, 'status'), w = c.lines[2].items.map(function (i) { return i.trend; }).join(), t = s.metadata.sim_time - t0;
+      if (said != null && l !== said) { nS++; if (t > 301) late++; } if (words != null && w !== words) nW++; if (l !== said) q.push(Math.round(t) + ' ' + l); said = l; words = w; c.lines[2].items.forEach(function (i) { var k = i.label + ' ' + i.trend; if (first[k] == null) first[k] = t;
+        var b = BAND[i.label], x = s.instruments[b[0]], d = { rising: 1, falling: -1 }[i.trend] || 0, z = st[i.label]; if (!z || z.d !== d) z = st[i.label] = { d: d, x: x, at: null }; if ((x - z.x) * d > 0) { z.x = x; z.at = null; }
+        if ((z.x - x) * d > b[1]) { if (z.at == null) z.at = wall; if (wall - z.at > bad[0]) bad = [+(wall - z.at).toFixed(1), i.label + ' ' + i.trend + ' at ' + Math.round(t)]; } }); }
+    var min = wall / 60; return { bad: bad, late: late, s: +(nS / min).toFixed(1), w: +(nW / min).toFixed(1), q: q, first: first };
+  }
+  var F = function (id, sev) { var c = { action: 'inject_failure', failure_id: id }; if (sev) c.severity = sev; return c; }, seal = [F('rcp_seal_leak')], few = function (r, n) { return r.s <= n && r.w <= n; }, r;
+  [[1, 600, 1], [10, 1800, 3], [60, 7200, 6]].forEach(function (a) { r = watch(seal, a[0], a[1]); ck('seal leak at ' + a[0] + 'x: the last line changes at most ' + a[2] + ' times in a minute of the player\'s time, and says that Pressurizer level falls', few(r, a[2]) && /Falling: [^.]*pressurizer level/.test(r.q.join('|')), JSON.stringify([r.s, r.w, r.q.slice(0, 4)])); });
+  r = watch(seal, 10, 1800, 7); ck('...another seed, 10x', few(r, 3), JSON.stringify([r.s, r.w]));
+  [['a tube leak', [F('sgtr')], 9], ['a small break', [F('large_loca', 0.02)], 9], ['load from 100 to 70 MW', [F('stuck_porv_open'), { action: 'set_load_target', mwe: 70 }], 6], ['a quiet plant', [F('stuck_porv_open')], 2]].forEach(function (a) {
+    r = watch(a[1], 10, 1800); ck(a[0] + ' at 10x: at most ' + a[2] + ' changes in a minute of the player\'s time', few(r, a[2]), JSON.stringify([r.s, r.w])); });
+  ck('...and that quiet plant is called steady', /held steady for \d+ plant-minutes/.test(r.q[r.q.length - 1]), r.q[r.q.length - 1]);
+  var trip = function (r) { return r.first['Steam generator level falling'] <= 10 && r.first['Core exit temperature falling'] <= 10 && r.first['Reactor coolant pressure falling'] <= 15; };
+  r = watch([{ action: 'scram' }], 1, 60); ck('a trip is said at once: level and temperature fall within 10 plant-seconds, pressure within 15', trip(r), JSON.stringify(r.first));
+  /* M1 (critic, 2026-12-28): the last line went back and forth between "held steady" and "no reading has moved" as soon as the samples were not 5.00 s apart: after a change of speed, or by themselves. */
+  var SP = [[37, 5], [73.3, 60], [151, 10], [263, 1], [281, 10]], oldWin = [['win[win.length - 1].t - c.hist[i].t >= COACH.settle_s - 1e-6', 't - c.hist[i].t >= COACH.settle_s - 1e-6']];
+  r = watch([F('stuck_porv_open')], 1, 500, 0, SP); ck('a quiet plant after changes of speed: once steady, the line stays', r.late <= 2 && /held steady/.test(r.q[r.q.length - 1]), JSON.stringify([r.late, r.q]));
+  r = watch([F('condenser_air_leak')], 1, 900); ck('a condenser air leak at 1x: at most 2 changes in a minute', few(r, 2), JSON.stringify([r.s, r.w])); var air = r.q.length;
+  r = watch([F('condenser_air_leak')], 10, 3600); ck('...at 10x at most 5', few(r, 5), JSON.stringify([r.s, r.w]));
+  bent(oldWin, function () { var x = watch([F('stuck_porv_open')], 1, 500, 0, SP); ck('INJECTED the window as it was: the line goes back and forth after changes of speed', x.late > 10, x.late);
+    x = watch([F('condenser_air_leak')], 1, 900); ck('INJECTED the same: and by itself in the air leak', x.q.length > 2 * air, JSON.stringify([x.q.length, air])); });
+  /* M2: after a peak the word pointed the other way for 17 to 50 s at 1x. */
+  var TURNS = [['a turbine trip', [F('turbine_trip')], 200], ['a loss of feedwater', [F('loss_of_feedwater')], 240], ['steam generator overfeed', [F('sg_overfeed')], 200], ['a tube leak', [F('sgtr')], 200], ['a manual trip', [{ action: 'scram' }], 200], ['a small break', [F('large_loca', 0.02)], 450], ['a steam line break', [F('steam_line_break')], 200], ['a seal leak', seal, 400]];
+  TURNS.forEach(function (a) { r = watch(a[1], 1, a[2]); ck(a[0] + ' at 1x: no word stands over 5 s once its reading has gone back by its band', r.bad[0] <= 5, JSON.stringify([r.bad, r.w])); });
+  bent([['if (q.w && (q.x - v) * q.w >= COACH.band[k])', 'if (false)']], function () { var x = watch([F('turbine_trip')], 1, 200), y = watch([F('sgtr')], 1, 200); ck('INJECTED without the turn: the words point the wrong way', x.bad[0] > 10 && y.bad[0] > 10, JSON.stringify([x.bad, y.bad])); });
+  /* Gauntlet of 1.12.0-rc7: "held steady for 5 plant-minutes" stood for up to 5 s beside a word that had just been set by a sudden change. */
+  /* TRIP under the turbine pressed on a steady plant; the seconds until the line lets go. MEASURED 1.5 to 1.7 at four places between two samples; without the line 2.0 to 6.0. */
+  var jumps = function () { return [0, 1.2, 2.4, 3.6].map(function (at) { var v = boot(0), s, t0; v.runTo(20); v.handleCommand(F('stuck_porv_open')); v.runTo(700 + at); v.timeAcceleration = 1; s = v.tick(); if (!/held steady/.test(line(coach(s), 'status'))) return 99; v.handleCommand({ action: 'turbine_trip' });
+    for (t0 = v.simTime; v.simTime < t0 + 12 && /held steady/.test(line(coach(s), 'status'));) s = v.tick(); return +(v.simTime - t0).toFixed(1); }); };
+  r = jumps(); ck('TRIP pressed on a steady plant: "held steady" is gone within 2 plant-seconds, wherever between two samples', Math.max.apply(null, r) <= 2, JSON.stringify(r));
+  bent([['c.jumpT !== t && ', '']], function () { var x = jumps(); ck('INJECTED without that: it stands until the next sample', Math.max.apply(null, x) > 4, JSON.stringify(x)); });
+  /* L1: at 600x a broadcast is a plant-minute, 8 s of the player are 80 of them */
+  var warp = function (r) { return r.first['Pressurizer level falling'] <= 61 && r.first['Core exit temperature falling'] <= 61 && r.bad[0] <= 0.3; };
+  r = watch([{ action: 'scram' }], 600, 7200); ck('a trip at 600x: said on the first broadcast after it, and the words turn with the readings', warp(r), JSON.stringify([r.bad, r.first]));
+  r = watch([{ action: 'scram' }], 3600, 14400); ck('...at 3600x the first broadcast says it too', r.first['Pressurizer level falling'] <= 361 && r.first['Core exit temperature falling'] <= 361, JSON.stringify([r.bad, r.first]));
+  bent([['hold_max_s: 900,', 'hold_max_s: 1e9,'], ['turn_max_s: 60, ', 'turn_max_s: 1e9,']], function () { var x = watch([{ action: 'scram' }], 600, 7200); ck('INJECTED holds in the player\'s time alone: at 600x a wrong word stands', !warp(x) && x.bad[0] > 0.5, JSON.stringify(x.bad)); });
+  bent([['hist: [{ t: prev.t, v: coachSample(prev.I) }], lastSample: prev.t,', 'hist: [], lastSample: -Infinity,']], function () { var x = watch([{ action: 'scram' }], 600, 600); ck('INJECTED no reading from before the event: the first broadcast at 600x says nothing', !warp(x), JSON.stringify(x.first)); });
+  bent([['r = coachFit(c, k, Math.max(q.from, t - COACH.look_s), t, true); if (r === null) return;', 'r = coachRate(c, k, now, t);'], ['leave: 0.5,', 'leave: 1,'], ['hold_s: 8,', 'hold_s: 0,']], function () { var x = watch(seal, 10, 1800); ck('INJECTED one reading against another, one limit, no hold: it jumps', !few(x, 3) && x.w > 10, JSON.stringify([x.s, x.w])); });
+  bent([['>= 1.5 * COACH.band[k]', '>= 1e9 * COACH.band[k]']], function () { var x = watch([{ action: 'scram' }], 1, 60); ck('INJECTED without the quick way in: the trip is not said at once', !trip(x), JSON.stringify(x.first)); });
+  bent([["(fall ? 'Falling: ' + fall + '.' : '')", "(fall ? 'Falling: ' + fall + ' ' + items[3].value + ' ' + cPress(I.primary_pressure) + '.' : '')"]], function () { var x = watch(seal, 10, 600); ck('INJECTED a figure in the line: it runs with the reading', x.s > 20, JSON.stringify(x.s)); });
+})();
+
 console.log('\n' + '='.repeat(74));
 console.log('  run_coach: ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
 console.log('='.repeat(74) + '\n');

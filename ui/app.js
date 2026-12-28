@@ -3576,7 +3576,7 @@
   /* a slowing to 10x a walkthrough step asks for: not a fault of the plant. `order` is `look` under a standing order */
   function slowedByStep(reason) { return reason === 'slow_rods' || reason === 'look' || reason === 'press' || reason === 'order'; }
   function speedSnapText(snap) {
-    var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time';
+    var base = SPEED_SNAP_MSG[snap.reason] || 'Dropped to real time'; if (snap.to === 1) base = base.replace('Slowed to 10×', 'Slowed to 1×');   // a lost trip block
     return /— $/.test(base) ? base + (snap.detail || (snap.reason === 'alarm' ? 'new alarm' : snap.reason === 'watchdog' ? 'a walkthrough condition has come undone' : 'plant in transient')) : base;
   }
   /* THE LINE UNDER THE SPEED BUTTONS (#686, OWNER RULING 2026-09-10, "All decisions as
@@ -5731,7 +5731,8 @@
     /* MEASURED 2026-12-26 (owner: "stuck trying to do it in real time"): Startup Part 3 step 4 opens with ΔREF 6 °F low, WITHDRAW held at once kept the clock at 1×, and 2 minutes later it was still held */
     if (RD.CklShort.slowAsked(a.st) && cklRodsMoving(s)) {
       var at = (s.metadata && s.metadata.time_acceleration) || 1;   // 1× pressed by the player or set by an alarm stays, under the held button and after it (`cklMost`, asked where the clock is raised)
-      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(rung.speed, RD.CklShort.SLOW_MOST) : at;
+      /* a rule that asks for the rods counts on every row: on "Type 100 in Load" (a 1× row) a held WITHDRAW stayed at 1× for as long as it was held (owner, 2026-12-27) */
+      return at <= 1 && !met && !press && !RD.CklShort.capped(a.st, a.ck) ? Math.min(RD.CklShort.rodsAsked(a.st, a.ck) ? Infinity : rung.speed, RD.CklShort.SLOW_MOST) : at;
     }
     if (met) return 1;                                    // the wait is over — hand it back
     if (press) return 1;                                  // the action first, then the wait (S-1)
@@ -5739,6 +5740,7 @@
      * once it has moved *(OWNER RULING, 2026-09-28, option D: "In step 8 5x while the rods move.")*.
      * `moving` is the rod group's own live flag; the instant it drops, the step's rung returns. */
     if (+a.st.moving_speed > 0 && rung.speed > +a.st.moving_speed && cklRodsMoving(s)) return +a.st.moving_speed;
+    if (RD.CklShort.blkAsked(a.st, a.ck)) return 1;   // a trip block is off
     if (rung.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(a.st, a.ck)) return RD.CklShort.SLOW_MOST;   // SLOW is not lit, or a rule waits for the player's hand
     if (!rung.warp) return rung.speed;
     var p = s.metadata && s.metadata.pacing;
@@ -6102,7 +6104,9 @@
     if (!lastPtr) {
       var upAt = 0;
       /* WebKit sends a mouse move of its own after a tap (MEASURED 156 ms after the finger left): no hand made it */
-      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now(), up: e.type === 'pointermove' && e.pointerType === 'mouse' && Date.now() - upAt < 1000 }; };
+      var seen = function (e) { lastPtr = { x: e.clientX, y: e.clientY, t: Date.now(), up: e.type === 'pointermove' && e.pointerType === 'mouse' && Date.now() - upAt < 1000 };
+        /* the reader's hold ends when the pointer LEAVES, seen here and not at the next paint: on a page that paints seldom a pointer that went out and came back was never seen outside, and the live row stayed out of view (GitHub run 52184001699) */
+        if (cklState.reading && !pointerInside(cklScroller())) cklState.reading = false; };
       ['pointermove', 'pointerdown', 'wheel'].forEach(function (ev) { document.addEventListener(ev, seen, { capture: true, passive: true }); });
       /* A FINGER: once the browser pans, it cancels the pointer and only touch events follow the finger; they go to the element it came down on,
        * also when a rebuild has taken that out of the page. `up`: the finger has been lifted, though its last place still counts for the reader
@@ -6789,15 +6793,18 @@
     var fn = over ? 0 : cklDone.n, all = st.do.filter(function (d) { return !d.fix && !K.isRule(d); }).length, no = 0, hid = fn > 0 && !cklDone.open;
     var fold = !fn ? '' : '<li class="ckl-fold"><button type="button" data-ckl-donefold aria-expanded="' + cklDone.open + '">' + K.markSvg('done') + '<span>' + mesc(K.foldSay(fn, all)) + '</span><i aria-hidden="true"></i></button></li>';
     if (hid && fn === all) rules = '';   // all done: the rules have nothing left to say either
-    return (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + stand + '<ol class="ckl-do' + (back ? ' ckl-do-back' : '') + '">' + fold + st.do.map(function (d, k) {
+    /* the shutdown rods' line (`sd`) stands over everything, the continuous action too */
+    var top = [], list = st.do.map(function (d, k) {
       if (RD.CklShort.isRule(d)) return ''; if (!d.fix) no++;
       if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       /* the one workstep in work: its circle, its highlight and aria-current go together (K.work). A condition in its words is yellow while it is out of range */
       var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
       var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
-      return '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && sq ? '<b class="ckl-now">Now</b>' : '') +
+      var li = '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq || d.sd || d.block ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && (sq || d.sd || d.block) ? '<b class="ckl-now">Now</b>' : '') +
         (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
-    }).join('') + '</ol>' + rules;
+      if (d.sd || d.block) { top.push(li); return ''; } return li;
+    }).join('');
+    return (top.length ? '<ol class="ckl-do ckl-do-top">' + top.join('') + '</ol>' : '') + (st.tab ? '<div class="ckl-rules-h ckl-tab">' + mesc(st.tab) + ' tab</div>' : '') + stand + '<ol class="ckl-do' + (back ? ' ckl-do-back' : '') + '">' + fold + list + '</ol>' + rules;
   }
   /* THE SECTION "EXPECTED ALARMS" (owner, 2026-12-26: "a standardized clear, dedicated, expected alarm section for steps"): the same in every step that
    * has any, between the actions and the Rewind step / Continue row, never folded. The name is the alarm list's own. An alarm that is on gets light gray and the word "On",
@@ -6966,17 +6973,18 @@
     cklState.key = key;
     /* ONE STEP AT A TIME *(OWNER, 2026-09-08, #660 items 15-16)*: the card is the current step
      * only, its why always open, headed "Step X of N". The Walkthroughs tab keeps the list. */
-    var h = '<button class="btn ckl-back" data-ckl-list="1">← All walkthroughs</button>';
-    h += '<div class="ckl-log" id="cklLog">';
+    var h = '';
     /* THE HISTORICAL CLOCK RIDES ON THE STEP COUNTER (#670): "Step 6 of 15 · 04:05". An
      * incident walkthrough's steps are a timeline, and the elapsed time is the one fact that
      * turns a list of actions into an account of a morning. Read off the pool, like the step
      * text — `story` is content, not state. Ordinary legs author no `story` and are untouched. */
     var headSt = (!ck.complete && pr.steps[ck.step_index]) || null;
     var headClock = (headSt && headSt.story && headSt.story.clock) ? headSt.story.clock : null;
+    var stepNo = (ck.complete ? 'Complete' : ('Step ' + (ck.step_index + 1) + ' of ' + pr.steps.length)) + (headClock ? ' · ' + mesc(headClock) + (pr.story_year ? ' (' + mesc(String(pr.story_year)) + ')' : '') : '');   // V-4 (TMI-2 layman pass 3): the story's clock, labelled with its year so it does not read as the sim's
+    /* upright on a phone the step's number stands beside this button (shell.css), where nothing scrolls: the panel scrolls its current action up, and "STEP 1 OF 5" was cut in half (gauntlet, 1.12.0-rc7) */
+    h += '<button class="btn ckl-back" data-ckl-list="1">← All walkthroughs<span class="ckl-backstep">' + stepNo + '</span></button><div class="ckl-log" id="cklLog">';
     h += '<div class="ckl-head"><b>' + mesc(legPart(ui.engineKey, pr.id) ? legName(ui.engineKey, pr) + ' — ' + pr.title : pr.title) + '</b>' +
-      '<span class="ckl-stepno">' + (ck.complete ? 'Complete' : ('Step ' + (ck.step_index + 1) + ' of ' + pr.steps.length)) +
-      (headClock ? ' · ' + mesc(headClock) + (pr.story_year ? ' (' + mesc(String(pr.story_year)) + ')' : '') : '') + '</span></div>';   // V-4 (TMI-2 layman pass 3): the story's clock, labelled with its year so it does not read as the sim's
+      '<span class="ckl-stepno">' + stepNo + '</span></div>';
     /* THE WALKTHROUGH SAYS SO WHEN THE REACTOR TRIPS UNDER IT (#709, layman playthrough
      * 2026-09-07 finding S-15: "The checklist does not react to a reactor trip.")
      *
@@ -8449,7 +8457,7 @@
     if (ck && (ck.acc_met || ck.awaiting_ack)) return;
     /* the ruled 5× while the bank moves (startup 8, OWNER 2026-09-28) marks the 5× rung, not the
      * 10× one a player would otherwise be invited to press mid-pull */
-    if (rung0.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(st, ck)) rung0 = cklSnapRung(RD.CklShort.SLOW_MOST);
+    if (RD.CklShort.blkAsked(st, ck)) rung0 = cklSnapRung(1); else if (rung0.speed > RD.CklShort.SLOW_MOST && RD.CklShort.most10(st, ck)) rung0 = cklSnapRung(RD.CklShort.SLOW_MOST);
     if (st && +st.moving_speed > 0 && rung0.speed > +st.moving_speed && cklRodsMoving(s)) rung0 = cklSnapRung(+st.moving_speed);
     if (warpNote && warpNote.reason === 'hold') return;   // the clock is held; the press would refuse
     if (warpAsk) return;   // the walkthrough is about to press it
@@ -9182,15 +9190,15 @@
      * list's `ics`; the id is only the fallback for a preset with no label. */
     var rsEng = ENGINES[ui.engineKey] || {}, rsName = ui.initState;
     /* ...a walkthrough can start from a condition no menu lists (50_percent, full_power_fresh): START_NAMES has a player's name for each */
-    if (START_NAMES[rsName]) rsName = START_NAMES[rsName];
     allStarts(rsEng).forEach(function (r) { if (r[0] === ui.initState) rsName = r[1]; });
+    if (START_NAMES[ui.initState] && (ui.initState === 'low_power' || rsName === ui.initState)) rsName = START_NAMES[ui.initState];   // "At Power — power ascension" is an operator's name for it
     setHTML($('mpSession'),
       '<div class="m-note">Reset returns the plant to ' + mesc(rsName) +
       ' and ends any walkthrough or scenario.</div>' +
       '<button class="btn mp-reset" data-mreset="arm">↺ Reset the plant</button>');
   }
   // Every starting condition the engine can be loaded at from the menu: Free Play's, then Scenarios'.
-  var START_NAMES = { '50_percent': '50 % Power (Mode 1)', full_power_fresh: 'Full Power, reached today (Mode 1)', hot_shutdown: 'Hot Shutdown (Mode 4)' };
+  var START_NAMES = { '50_percent': '50 % Power (Mode 1)', full_power_fresh: 'Full Power, reached today (Mode 1)', low_power: '10 % power (Mode 1)', hot_shutdown: 'Hot Shutdown (Mode 4)' };
   function allStarts(e) {
     return (e.initStates || (PROFILES[e.plant] || {}).initStates || []).concat(e.scenarioStarts || []);
   }
@@ -9356,7 +9364,7 @@
     pwr_raise_power: { group: 'Startup', part: 3, modes: 'Starts and ends in Mode 1, At Power',
                        desc: 'Take the plant from 10% to 100% power.' },
     pwr_hold_power:  { group: 'Full Power', name: 'Hold Full Power', modes: 'Starts and ends in Mode 1, At Power',   /* #932 */
-                       desc: 'Keep the plant at 100% power while xenon builds up.' },
+                       desc: 'Keep the plant at 100% power while xenon, a gas that slows the reaction, builds up.' },
     pwr_pressure_control: { group: 'Practice', name: 'Pressure Control', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
                        desc: 'Control the pressure by hand, then let AUTO do it.' },
     pwr_sg_level:    { group: 'Practice', name: 'Steam Generator Level', modes: 'Starts and ends in Mode 1, At Power',   /* #878 */
@@ -12095,7 +12103,7 @@
       inspectFlash('⚠ Command error', r.message);
       latest = service.assembleSnapshot(); render(latest);
     }
-    if (!service.running) { latest = service.assembleSnapshot(); render(latest); }
+    if (!service.running || (c && c.action === 'set_trip_block' && !(r && (r.type === 'blocked' || r.type === 'error')))) { latest = service.assembleSnapshot(); render(latest); }   // a trip block is drawn with the press, not with the next broadcast: a second press before it undid the first (owner, 2026-12-27)
     return r;
   }
   // The classic control strip and the plant-display controls reuse the same input
@@ -14540,11 +14548,11 @@
              '[data-item="ims2immsvn6"]', '[data-item="ims2immon9z"]', '[data-item="ims2imn1nny"]'],
       place: 'bottom',
       old: { title: 'Vital indications', body: '<p>Six tiles across the top of the board: <b>REACTOR POWER</b>, <b>AVG COOLANT TEMPERATURE</b>, <b>SUBCOOLING MARGIN</b>, <b>PRIMARY PRESSURE</b>, ' +
-        '<b>PRESSURIZER LEVEL</b> and <b>STEAM GENERATOR LEVEL</b>, the readings you watch first. Each one draws the last three minutes beside the number. ' +
+        '<b>PRESSURIZER LEVEL</b> and <b>STEAM GENERATOR LEVEL</b>, the readings you watch first. Each one draws the last 10 minutes under the number. ' +
         'The number turns amber when the reading reaches an alarm setpoint and red at a trip setpoint.</p>' },   // the old board's tiles
       title: 'The six readings to watch',
       body: '<p><b>Reactor power</b>, <b>Coolant temp</b>, <b>Subcooling</b>, <b>Primary pressure</b>, ' +
-        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last three minutes. ' +
+        '<b>Pressurizer level</b> and <b>Steam gen. level</b>. The line under each number shows the last 10 minutes. ' +
         'The arc shows the whole range, and the white arrow marks the reading: green is good, yellow is past an alarm limit and red is past a trip limit. ' +
         'In steady operation at power all six arrows point about straight up. Click a gauge to see it large, with every limit.</p>'
     },

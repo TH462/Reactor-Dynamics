@@ -743,16 +743,18 @@
              Ui_W: 1000 / (w.R_half_KW * w.A_m2),                       /* half an inner lump, W/m2K */
              Gz: w.k * Math.PI * (D + w.t_m) * (w.t_m / 2) / (H / nb) / 1000 };   /* up the shell, kW/K */
   }
-  /* a save from before the bands holds one temperature a lump: the same heat, spread evenly */
+  /* A save from before the bands holds one temperature for the whole shell. Spread over the slices it is cold steel beside the
+   * steam: MEASURED on saves of 1.11.2 (2026-12-28), Startup Part 1 step 9 at 687 psi (4.74 MPa): the steam condenses on it, pressure
+   * falls to 486 psi (3.35 MPa) in 10 minutes and the accumulators empty into the loop. So it starts as a missing one does, at its
+   * steady lean: 763 psi (5.26 MPa), accumulators full, as in the version that wrote the save. */
   function restoreShell(pz, P) {
     var w = pz.wall, Ts = W.T_sat(P);
-    if (!w) {                              /* at its steady lean: the loss flows out through it */
+    if (!w || w.nb !== WALL.bands) {       /* at its steady lean: the loss flows out through it */
       pz.wall = w = buildShell(Ts, Ts);
       if (!w) return;
       var q = AMBIENT.UA_kW_per_K * (Ts - AMBIENT.air_default_c), Ti = Ts - q / (w.Ui_W * w.A_m2 / 1000);
       for (var i = 0; i < w.nb; i++) { w.T[i] = Ti; w.T[w.nb + i] = Ti - q / (w.Gc * w.nb); }
     }
-    else if (w.nb !== WALL.bands) pz.wall = buildShell(w.T[0], w.T[w.n - 1]);
   }
   function natFilm(C, dT) { return C * Math.cbrt(dT > 0 ? dT : -dT); }
   function inSeries(h, U) { return h > 0 ? h * U / (h + U) : 0; }

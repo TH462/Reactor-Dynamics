@@ -449,7 +449,7 @@
       'along the top of the level pipes. Decay heat ' +
       'continues after a trip — a shut-down reactor still needs a heat sink.', RX, '2.3'),
     imrzl4b7g9m: e('Reactor power',
-      'Neutron power as a percentage of rated — the power-range instrument.',
+      'Neutron power as a percentage of rated — the power-range instrument. The line shows the last 10 minutes.',
       'The scale and the coloured bands follow WHICH POWER TRIP IS ARMED. Through a startup the ' +
       'power-range LOW SETPOINT trip sits at 25 %, so the meter reads to 27 % and shows green to ' +
       'P-10 (10 %), amber from there up to the trip, and red above — the amber band is the stretch ' +
@@ -1258,12 +1258,12 @@
 
     // ------------------------------------------------- vital parameter tile strip
     ims2immk7ks: e('Coolant temp — average',
-      'Tavg — the average of hot and cold leg. The plant\'s thermal state in one number.',
+      'Tavg — the average of hot and cold leg. The plant\'s thermal state in one number. The line shows the last 10 minutes.',
       'Tavg is programmed against load: it is what the rod controller holds and what tells you ' +
       'whether reactor power and turbine load are matched. The coloured bands behind the trace are ' +
       'the live alarm and trip setpoints, so the gauge agrees with the annunciator.', RX, '2.3'),
     ims2immsvn6: e('Primary pressure',
-      'Reactor Coolant System (RCS) pressure — normally about 2235 psi (15.41 MPa) at power.',
+      'Reactor Coolant System (RCS) pressure — normally about 2235 psi (15.41 MPa) at power. The line shows the last 10 minutes.',
       'Pressure keeps the coolant liquid. Read it with temperature rather than alone: the same ' +
       'pressure is comfortable at 550 °F (287.8 °C) and boiling at 620 °F (326.7 °C), which is what the subcooling margin ' +
       'gauge computes for you. The bands follow the protection that is actually in force: at power ' +
@@ -1274,20 +1274,20 @@
       'is why a cold plant at 363 psi (2.50 MPa) reads green and a loss-of-coolant accident (LOCA) at 363 psi (2.50 MPa) reads hard red — same ' +
       'number, opposite meanings, and the difference is which trips are armed.', RX, '2.4'),
     ims2immxl2s: e('Subcooling',
-      'How far the coolant is from boiling. The primary accident diagnostic.',
+      'How far the coolant is from boiling. The primary accident diagnostic. The line shows the last 10 minutes.',
       'It combines pressure and temperature into the one question that matters during a loss-of-coolant accident (LOCA): is the ' +
       'coolant still liquid? Green is healthy, amber is approaching saturation, and below zero the ' +
       'core is boiling. Do not throttle injection while this is eroding, whatever pressurizer level ' +
       'says.', TMI, '7.1.3'),
     ims2immon9z: e('Pressurizer level',
-      CARDS ? 'Water level in the pressurizer. Normally it shows how much water the reactor coolant system holds.' :
-      'Water level in the pressurizer — the usual inventory proxy, and the one that can lie.',
+      CARDS ? 'Water level in the pressurizer. Normally it shows how much water the reactor coolant system holds. The line shows the last 10 minutes.' :
+      'Water level in the pressurizer — the usual inventory proxy, and the one that can lie. The line shows the last 10 minutes.',
       CARDS ? 'About 61.5 % at full power (25 % at no load), controlled by charging and letdown. ' + STEAM.trim() :
       'About 61.5 % at full power (25 % at no load), controlled by charging and letdown. During a loss-of-coolant accident (LOCA) it can RISE while ' +
       'the plant empties, because voiding in the hot leg pushes water into the pressurizer. Confirm ' +
       'inventory against subcooling before you believe it.', TMI, '7.1.3'),
     ims2imn1nny: e('Steam gen. level — Steam Generator (SG)',
-      'Narrow-range SG level — the heat sink, and the fastest way to lose one.',
+      'Narrow-range SG level — the heat sink, and the fastest way to lose one. The line shows the last 10 minutes.',
       'About 65 % nominal. The ladder above and below matters: at 17 % low-low the reactor trips ' +
       'AND Auxiliary Feedwater (AFW) auto-starts — one signal for both, as in the real plant — and at 90 % you get a ' +
       'turbine trip and feed isolation. On a fast load change indicated level briefly moves the ' +

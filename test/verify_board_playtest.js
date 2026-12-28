@@ -35,7 +35,7 @@ var INJECTS = {
   crowd:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'x: brx + 5, y: brY100 + 23.5', to: 'x: brx + 12, y: brY100 + 6' },
   button: { file: A, from: 'run = !!service.running, rate = service.timeAcceleration || 1,', to: 'run = !!service.running, rate = window.__pressed || 1,' },
   sticky: { file: '/ui/warp_frame.js', from: 'if (rate <= 1) { if (now && !easing) ease(); return; }', to: 'if (rate <= 1) return;' },
-  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 60px; line-height: 60px;\n  background: #8393a0' },
+  cover:  { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #73828f', to: 'padding: 0 16px; height: 60px; line-height: 60px;\n  background: #73828f' },
   relay:  { file: '/ui/diagram/board/components/comp_steam_generator.js', from: 'rebuildConns(); relayText(brEls);', to: 'rebuildConns();' },
   advtext: { file: W, from: "stood in the MSIV's outline */, left: 1172", to: "stood in the MSIV's outline */, left: 1158" },
   sfmark:  { file: W, from: 'SAFETY_MARK_T = 226', to: 'SAFETY_MARK_T = 238' },
@@ -72,7 +72,7 @@ var INJECTS = {
   mtitle:   { file: '/ui/diagram/board/components/comp_plant_machines.js', from: 'T.title(x + 6, 15.5, 10,', to: 'T.title(x + 6, 24, 10,' },
   msurface: { file: '/ui/diagram/board/components/comp_plant_machines.js', from: "T.title(6, 28, 11, '0.04em')", to: 'T.title(6, 28)' },
   mprt:     { file: W, from: 'left: PRT_LEFT + 54, top: PRT_TOP + 39', to: 'left: PRT_LEFT + 30, top: PRT_TOP - 20' },
-  simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 20px; line-height: 20px;\n  background: #8393a0' }
+  simple: { file: '/ui/shell.css', from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #73828f', to: 'padding: 0 16px; height: 20px; line-height: 20px;\n  background: #73828f' }
 };
 var J = INJ ? INJECTS[INJ] : null;
 if (INJ && (!J || fs.readFileSync(path.join(ROOT, J.file), 'utf8').indexOf(J.from) < 0)) { console.error('--inject=' + INJ + ': unknown, or its anchor is gone. Re-point it.'); process.exit(2); }

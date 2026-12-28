@@ -2,7 +2,7 @@
 module.exports = function (h) { return {
   /* over the word limit: the range, both rules and the dose */
   /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
-  over: { 2: 81, 4: 94, 5: 100 },
+  over: { 2: 81, 3: 95, 4: 94, 5: 101 },
   known: {
   1: [
       ],

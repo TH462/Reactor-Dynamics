@@ -17,8 +17,8 @@ var ROOT = path.join(__dirname, '..');
 var INJ = (process.argv.filter(function (a) { return a.indexOf('--inject=') === 0; })[0] || '').slice(9);
 var A = '/ui/app.js', F = '/ui/warp_frame.js', C = '/ui/warp_frame.css', H = '/ui/shell.css', AR = '/ui/diagram/board/pwr_arcade_board.js';
 var INJECTS = {
-  levels:   { file: F, from: '600: [6, 72, 112, 0.86]', to: '600: [4, 36, 64, 1.0]' },
-  colour:   { file: C, from: '90deg, #8393a0 0', to: '90deg, #dfe9f0 0' },
+  levels:   { file: F, from: '600: [4, 72, 112, 0.86]', to: '600: [4, 36, 64, 1.0]' },
+  colour:   { file: C, from: '90deg, #73828f 0', to: '90deg, #dfe9f0 0' },
   reverse:  { file: C, from: '.wf-b { bottom: 0; animation: wfX var(--wf-s) linear infinite reverse; }', to: '.wf-b { bottom: 0; animation: wfX var(--wf-s) linear infinite; }' },
   layout:   { file: C, from: '@keyframes wfX { to { transform: translateX(var(--wf-p)); } }', to: '@keyframes wfX { to { margin-left: var(--wf-p); } }' },
   twonums:  { file: A, from: "? 'Running at ' + _badgeRate.toLocaleString()", to: "? 'Running at ' + budgetShownRate(_badgeRate)" },
@@ -30,7 +30,7 @@ var INJECTS = {
   still:    { file: C, from: '.warp-frame, .warp-frame i { animation: none; }', to: '' },
   clicks:   { file: C, from: 'pointer-events: none; overflow', to: 'overflow' },
   paused:   { file: A, from: 'RD.WarpFrame.set(0); warpTab(null); return;', to: '' },
-  tall:     { file: H, from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #8393a0', to: 'padding: 0 16px; height: 24px; line-height: 24px;\n  background: #8393a0' },
+  tall:     { file: H, from: 'padding: 0 16px; height: 16px; line-height: 16px;\n  background: #73828f', to: 'padding: 0 16px; height: 24px; line-height: 24px;\n  background: #73828f' },
   nowarn:   { file: A, from: 'WARP_ASK_MS = 2000', to: 'WARP_ASK_MS = 0' },
   stay:     { file: A, from: 'if (warpStay && want > cur) return;', to: '' },
   stayall:  { file: A, from: 'if (warpStay && !warpSame(warpStay, s)) warpStay = null;', to: '' },
@@ -54,6 +54,9 @@ var INJECTS = {
   askpress: { file: A, from: 'cklAuto.over = cklAutoKey(latest);', to: 'cklAuto.over = cklAutoKey(latest); var keyWas = cklAuto.key; setTimeout(function () { cklAuto.key = keyWas; }, 0);' },
   overrate: { file: A, from: 'if (shown > req) shown = req;', to: '' },
   staleover: { file: A, from: 'cklAuto.key = null; cklAuto.over = null; cklAuto.back = 0; cklAuto.drop = null; }', to: '}' },
+  nomix:    { file: F, from: 'MIX_MS = 500', to: 'MIX_MS = 0' },
+  mixstay:  { file: F, from: 'mix.push(setTimeout(clear, ms));', to: '' },
+  mixcalm:  { file: F, from: "|| (g.matchMedia && g.matchMedia('(prefers-reduced-motion: reduce)').matches)", to: '' },
   arcade:   { file: AR, from: 'if (RD.WarpFrame) RD.WarpFrame.set(run ? acc : 0);', to: '' }
 };
 var J = INJ ? INJECTS[INJ] : null;
@@ -114,7 +117,7 @@ async function sides(page) {
   return page.evaluate(async function (b64) {
     var f = document.getElementById('warpFrame'), q = f.getBoundingClientRect(), im = new Image(); im.src = 'data:image/png;base64,' + b64; await im.decode();
     var c = document.createElement('canvas'); c.width = im.width; c.height = im.height; var x = c.getContext('2d'); x.drawImage(im, 0, 0);
-    function gray(l, t, w, h) { var d = x.getImageData(Math.round(l), Math.round(t), Math.round(w), Math.round(h)).data, n = 0; for (var i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x83) < 9 && Math.abs(d[i + 1] - 0x93) < 9 && Math.abs(d[i + 2] - 0xa0) < 9) n++; return Math.round(400 * n / d.length); }
+    function gray(l, t, w, h) { var d = x.getImageData(Math.round(l), Math.round(t), Math.round(w), Math.round(h)).data, n = 0; for (var i = 0; i < d.length; i += 4) if (Math.abs(d[i] - 0x73) < 9 && Math.abs(d[i + 1] - 0x82) < 9 && Math.abs(d[i + 2] - 0x8f) < 9) n++; return Math.round(400 * n / d.length); }
     var t = f.querySelector('.wf-t');
     return { d: t.style.getPropertyValue('--wf-d'), live: f.getAnimations({ subtree: true }).length, layer: getComputedStyle(t).willChange, gray: [gray(q.left, q.top, q.width, 1), gray(q.right - 1, q.top, 1, q.height), gray(q.left, q.bottom - 1, q.width, 1), gray(q.left, q.top, 1, q.height)] };
   }, shot);
@@ -156,7 +159,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
       ck(at + 'each speed draws the approved thickness, dash, period and pace', [5, 10, 60, 600, 3600].every(function (v) { return got[v][0] === v && got[v][1] === WANT[v] && got[v][2] === parseFloat(WANT[v]); }), got);
       ck(at + 'the tab gives the speed and the plant time passed at every speed', [5, 10, 60, 600, 3600].every(function (v) { return new RegExp('^(' + v + '×|Running at [\\d,]+× \\(' + v + '× asked\\)) · [\\dh min]+s? of plant time passed$').test(got[v][3]); }), [got[5][3], got[3600][3]]);
       ck(at + 'frame and tab cover no reading, control or alarm and take no clicks', hits.length === 0, hits.slice(0, 5));
-      var sd = await sides(page), r3 = await read();
+      await wait(500); var sd = await sides(page), r3 = await read();
       ck(at + 'the frame lies 5 px outside the diagram, and all four sides are drawn (owner, 2026-12-23: "only visible on the top")', gapOk(r3.gap) && sd.gray.every(function (g) { return near(g, 72, 14); }), [r3.gap, sd.gray]);
       if (vp[0] === 1366) {   /* the bottom strip dragged larger, by its own bar */
         var bar = await page.evaluate(function () { var q = document.querySelector('.bd-split-h').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }), v0 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; });
@@ -172,7 +175,7 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
             o.props = [].concat.apply([], [].map.call(f.querySelectorAll('i'), function (i) { return i.getAnimations().map(function (n) { return Object.keys(n.effect.getKeyframes()[1]).filter(function (k) { return !/offset|easing|composite/i.test(k); }).join(); }); })).join('|');
             o.bg = getComputedStyle(f.querySelector('.wf-t')).backgroundImage; st.forEach(function (i) { i.style.setProperty('--wf-s', '.69s'); }); res(o); }, 600); }, 60); });
         });
-        ck('the dashes run clockwise, by transform alone, in gray', mv.t > 0 && mv.r > 0 && mv.b < 0 && mv.l < 0 && mv.props === 'transform|transform|transform|transform' && /rgb\(131, 147, 160\)/.test(mv.bg), [mv.t, mv.r, mv.b, mv.l, mv.props]);
+        ck('the dashes run clockwise, by transform alone, in gray', mv.t > 0 && mv.r > 0 && mv.b < 0 && mv.l < 0 && mv.props === 'transform|transform|transform|transform' && /rgb\(115, 130, 143\)/.test(mv.bg), [mv.t, mv.r, mv.b, mv.l, mv.props]);
       }
       /* the end: the clock at once, the drawing over a second, the words for three more */
       var b0 = await read(); await press(1);
@@ -195,6 +198,18 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
       ck(at + 'a reactor trip names itself on the tab, the same reason as the line under the speed buttons', /^Back to 1×\. Reactor trip\. [\dhmins ]+ of plant time passed\.$/.test(sc.tab) && /reactor trip/.test(sc.info), [sc.tab, sc.info]);
       await ctx.close();
     }
+    /* ================ from one speed to the next (owner, 2026-12-27: "Can we add smooth transitions between the warp speeds when changing?") */
+    function change(a, z) { return page.evaluate(function (q) { return new Promise(function (res) {
+      function hit(v) { document.querySelector('#speed [data-speed="' + v + '"]').click(); } hit(q[0]);
+      setTimeout(function () { var f = document.getElementById('warpFrame'), box = function () { var r = document.getElementById('viewArea').getBoundingClientRect(), w = f.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, w.left, w.top, w.width, w.height].map(Math.round).join(); }, b0 = box(), o = { first: f.children.length, both: 0, mid: 0, dash: {}, box: 1, end: null, clock: null }, pos = [{}, {}], t0 = performance.now(); hit(q[1]); o.clock = RD.__dev.service().timeAcceleration;
+        (function tick() { var t = performance.now() - t0, L = [].slice.call(f.querySelectorAll('.wf-t')), A = L.map(function (e) { return +getComputedStyle(e).opacity; }); o.dash[Math.round(parseFloat(L[0].style.getPropertyValue('--wf-d')))] = 1; if (box() !== b0) o.box = 0;
+          if (L.length > 1) { o.both++; pos[0][getComputedStyle(L[0]).transform] = pos[1][getComputedStyle(L[1]).transform] = 1; } if (L.length === 2 && A.every(function (n) { return n > 0.15 && n < 0.85; }) && Math.abs(A[0] + A[1] - 1) < 0.08) o.mid++;
+          if (L.length === 1 && o.both && o.end == null) o.end = Math.round(t); if (t < 1100) requestAnimationFrame(tick); else { o.left = f.children.length; o.moved = pos.map(function (p) { return Object.keys(p).length; }); o.fades = f.getAnimations({ subtree: true }).filter(function (n) { return n.animationName !== 'wfX' && n.animationName !== 'wfY'; }).length; o.dash = Object.keys(o.dash).map(Number); res(o); } })(); }, 900); }); }, [a, z]); }
+    ctx = await open(); var c10 = await change(10, 600), c60 = await change(600, 60);
+    ck('from 10× to 600× and back to 60×: the clock at once, the old dashes fade into the new ones for half a second, both moving, nothing else moves, nothing stays behind', [c10, c60].every(function (c, i) { return c.clock === [600, 60][i] && c.first === 4 && c.mid >= 2 && c.moved.every(function (n) { return n > 3; }) && c.end > 350 && c.end < 800 && c.box && c.left === 4 && c.fades === 0; }), [c10, c60]);
+    await page.evaluate(function () { StdPipe._forcePaintLock(); }); var cs = await change(60, 600); ck('...on a slow machine the dashes lengthen in steps instead, with no second set and no fade', cs.left === 4 && !cs.both && cs.dash.length >= 3 && cs.dash.every(function (d) { return d >= 36 && d <= 72; }) && cs.dash.indexOf(72) >= 0, cs); await ctx.close();
+    ctx = await open({ reducedMotion: 'reduce' }); var cr = await change(10, 600); ck('...with reduced motion it changes at once', cr.dash.join() === '18,72' && cr.left === 4 && !cr.both && !cr.mid, cr); await ctx.close();
+
     /* ================ the walkthrough's warning */
     ctx = await open();
     await play([step([P2400]), step([Object.assign({}, T500, { wait_speed: 60 })])]);

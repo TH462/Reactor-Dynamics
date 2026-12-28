@@ -1114,16 +1114,17 @@ head('pair series are on the walkthrough chart they draw');
  * what the player presses). Raise 4a's fix reads "Below the band, leave the rods while BORON CHEM falls"; its old hl
  * ['Withdraw', 'Insert'] kept WITHDRAW pulsing beside it (ui/app.js cklSubstepHl), inviting the pull on a dilution that was
  * already warming the chain (4d relieved 6/10, HEATUP RATE HI 6/10). Scope: rows whose ask says "leave the rods" and never
- * asks for WITHDRAW. INJECT=ckl_leave_rods_withdraw puts Withdraw back on raise 4a (-> red). */
+ * asks for WITHDRAW. INJECT=ckl_leave_rods_withdraw puts Withdraw on every row (-> red). */
 (function () {
   if (process.env.INJECT === 'ckl_leave_rods_withdraw') RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) {
-    if (p.id === 'pwr_raise_power') p.steps[3].accs[1].hl = ['Withdraw'].concat(p.steps[3].accs[1].hl || []); });
+    p.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { e.hl = ['Withdraw'].concat(e.hl || []); }); }); });
   var seen = 0, bad = [];
   Object.keys(RD.MANUAL_PROCEDURES).forEach(function (k) {
     (RD.MANUAL_PROCEDURES[k] || []).forEach(function (p) {
       (p.steps || []).forEach(function (st, i) {
         (st.accs || []).forEach(function (e, q) {
-          var eAsk = require('./ckl_short_view.js').ask(st, e); if (!e || !/leave the rods/i.test(eAsk) || /WITHDRAW/.test(eAsk)) return;
+          var eAsk = require('./ckl_short_view.js').ask({ accs: st.accs, do: (st.do || []).filter(function (d) { return !d.sd; }) }, e);   /* the shutdown rods' own lines stand on every row */
+          if (!e || !/leave the rods/i.test(eAsk) || /WITHDRAW/.test(eAsk)) return;
           seen++;
           if ((e.hl || []).indexOf('Withdraw') >= 0) bad.push(p.id + ' ' + (i + 1) + String.fromCharCode(97 + q));
         });

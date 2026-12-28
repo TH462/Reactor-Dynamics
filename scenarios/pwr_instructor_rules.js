@@ -197,6 +197,12 @@
       when: [{ r: 'TAVG', op: '>', v: 562 }, { r: 'LOAD_TYPED', op: '<', v: 10.5 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }],
       say: W('The water is getting too warm.'), why: W('There is less boron, so the water warms up. The turbine must take more steam to cool it.'),
       next: [{ say: 'Type 90 in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 10.5 }], press: [{ action: 'set_load_target', mwe: 90 }], hl: ['Load Setpoint'] }] },   // the number step 3 asks for (100 until 2026-12-26: the card then asked for 90 right after)
+    /* the same at 90 MW (owner, 2026-12-27: "nothing tells the user of the urgency of this"). load_late listens in steps 2 and 3 and below 10.5 MW only. MEASURED, 860 typed 20 plant-minutes late in step 3, rods out to +2.0: ΔREF
+     * +7 after 3 plant-minutes, +14 after 12, +17 after 35; with 100 typed at once +4.6 at most. On time, ΔREF stays under +5.5 and falls again. Not below 89.5: there the plant itself lowered Load, and the rods come first */
+    { id: 'raise.load_late_100', leg: 'pwr_raise_power', steps: [4, 4], hold_s: 30, priority: 74 /* under water_too_hot: at 76 it hid "Coolant temp is almost 590 °F" for 10 plant-minutes (critic, MEASURED, 25 steps too many) */, pause: true, quiet_s: 600, notes: [],
+      when: [{ r: 'DREF', op: '>', v: 5.5 }, { r: 'LOAD_TYPED', op: '>', v: 89.5 }, { r: 'LOAD_TYPED', op: '<', v: 90.5 }], clear: [{ r: 'LOAD_TYPED', op: '>', v: 90.5 }],
+      say: W('Load still reads 90, and the water is getting warmer.'), why: W('Less boron and withdrawn rods warm the water. The turbine must take more steam to cool it.'),
+      next: [{ say: 'Type 100 in Load and press Enter.', done: [{ r: 'LOAD_TYPED', op: '>', v: 90.5 }], press: [{ action: 'set_load_target', mwe: 100 }], hl: ['Load Setpoint'] }] },
     /* a wrong number in the BORON box while the load climbs (930 for 860, left for 15 plant-minutes): MEASURED, ΔREF −108 °F, 146 plant-minutes and 305 taps to recover. 120 s: step 3 opens at 900.
      * ΔREF below +7, the order's own limit (2026-12-26): with the water still too hot from step 2 the card asks for INSERT before the boron, and 900 is what step 2 asked for. MEASURED, a slow player: this message stopped the clock over "Hold INSERT" at ΔREF +7.8 */
     { id: 'raise.boron_too_high', leg: 'pwr_raise_power', steps: [3, 5], hold_s: 120, priority: 66, pause: true, quiet_s: 600, notes: [],

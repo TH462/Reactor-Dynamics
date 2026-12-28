@@ -160,8 +160,8 @@
   <details class="log-entry" open>
     <summary class="log-head">
       <h2>Shorter walkthroughs, a new manual</h2>
-      <span class="log-ver mono">1.12.0-rc5</span>
-      <time class="log-date mono" datetime="2026-12-27">27 December 2026</time>
+      <span class="log-ver mono">1.12.0</span>
+      <time class="log-date mono" datetime="2026-12-28">28 December 2026</time>
     </summary>
     <ul>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough steps are short.</strong> Each step has one goal line and a few numbered actions. A circle marks the action you are on, and it gets an X when it is done. On a phone the finished ones fold into one line.</li>
@@ -169,6 +169,7 @@
       <li><span class="log-tag added">Added</span><strong>Continuous actions in the walkthroughs.</strong> What has to stay in range through a step stands above the actions, with a word for its state: in range, moving toward a limit, or out of range. When it is due, its line is marked first.</li>
       <li><span class="log-tag changed">Changed</span><strong>A walkthrough opens as a card in the Main Menu</strong>, with a new introduction, how long it takes and Start. It always begins at step 1, also when the plant has already done it.</li>
       <li><span class="log-tag added">Added</span><strong>Two short walkthroughs to start with.</strong> Pressure Control and Steam Generator Level come first in the list and take a few minutes each.</li>
+      <li><span class="log-tag added">Added</span><strong>A walkthrough for full power: Hold Full Power.</strong> Use the boron and the rods to keep the plant at 100 % while xenon, a gas that absorbs neutrons, builds up. It follows Startup Part 3.</li>
       <li><span class="log-tag added">Added</span><strong>Announcements at the top of the Main Menu.</strong></li>
       <li><span class="log-tag added">Added</span><strong>A plant diagram made for phones.</strong> Hold the phone upright in free play and the diagram is rearranged to fit, with six gauges on top. Tap a machine to see its readings and controls.</li>
       <li><span class="log-tag changed">Changed</span><strong>The operator’s manual is rewritten.</strong> Eight chapters in plain language: the board, how the plant works, running it, and what to do when something fails.</li>
@@ -182,7 +183,9 @@
       <li><span class="log-tag changed">Changed</span><strong>The first tab of the side panel is named for what runs</strong>: Walkthrough, Scenario, or Instructor in free play.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough outlines stand on the control the step names</strong>, and wait until it is time to use it.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A turbine trip sets Load to 0.</strong> The turbine no longer takes its old load back when you press LATCH, which tripped it again within seconds.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A number typed after an arrow press replaces the old one.</strong> The new digits were added to the old number, and the box then sent its highest value.</li>
       <li><span class="log-tag added">Added</span><strong>Walkthroughs watch what earlier steps set up.</strong> If one of those settings comes undone, the clock drops to 1× once, and the Instructor panel says which step, what is wrong and how to fix it. Where only going back helps, it offers ⏪ Back to step N.</li>
+      <li><span class="log-tag added">Added</span><strong>A walkthrough tells you when the shutdown rods go in by mistake.</strong> INSERT under SHUTDOWN is right beside the INSERT you need. The step says so at once and how to bring the rods back, and asks for BLOCK again on any trip block that was lost.</li>
       <li><span class="log-tag added">Added</span><strong>A trip says what caused it.</strong> When the reactor trips during a walkthrough, the notice names the cause, then how to go back.</li>
       <li><span class="log-tag added">Added</span><strong>Add the control room to your phone’s home screen.</strong> It opens full screen, like an app.</li>
       <li><span class="log-tag changed">Changed</span><strong>Readings stand beside their parts on the diagram.</strong> A thin line leads from the number to the pipe or machine it measures.</li>
@@ -195,6 +198,7 @@
       <li><span class="log-tag added">Added</span><strong>OPEN and CLOSE buttons beside the valves on the diagram.</strong> The relief valve, its block valve, the accumulator valve, the auxiliary feedwater block valve and the main steam valve each have one.</li>
       <li><span class="log-tag added">Added</span><strong>Alarming numbers are boxed.</strong> While a limit alarm is in, the readings it watches turn amber (dashed box) or red (solid box) with a HI or LO tag.</li>
       <li><span class="log-tag added">Added</span><strong>Time warp frame.</strong> Gray dashes move around the page above 1×, longer and faster with the speed. A tab gives the speed, the plant time passed and what a walkthrough step is waiting for. A walkthrough warns for two seconds before it speeds up, with a Stay at 1× button.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The lines in the six gauges at the top show the last 10 minutes.</strong> It was 3.</li>
       <li><span class="log-tag changed">Changed</span><strong>The pressurizer loses heat to the room.</strong> With the heaters off, pressure falls about 110 psi (0.76 MPa) an hour at full power; it was 2.</li>
       <li><span class="log-tag changed">Changed</span><strong>Pressurizer spray with the coolant pump stopped comes from the charging pumps.</strong> It is about a tenth as strong, and more charging makes it stronger. AUTO does not use it.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Leaks in the coolant loop let out what a real hole would.</strong> They let out up to four times too much. With emergency cooling on and the coolant pump running, the fuel now stays safe at every size.</li>

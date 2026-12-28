@@ -993,9 +993,11 @@ function ck(name, ok, detail) {
   /* the page gets the time it needs, up to 10 s, to store the drag and, after the reload, to take the stored width. GitHub's red (run 52106090196) was a real loss, mended in beginDrag: a slow machine let go of a bar that had been
    * drawn again. INJECTION, by hand 2026-12-27: saveManual() left out of the drag's end in pwr_board.js -> red. */
   await qr1.waitForFunction(function () { return /simW/.test(localStorage.getItem('RD_CARD_SPLIT') || ''); }, null, { timeout: 10000 }).catch(function () {});
+  /* the stored width is asked for, and the page is loaded again a second later, not in the same millisecond: the browser writes in its own time (GitHub run 52184001699: 864 dragged, 964 after the reload; on the Mac 0 of 4 at a twelfth of the speed) */
+  var qrS = await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); }); await qr1.waitForTimeout(1000);
   var qrD = await qrw(qr1); await qr1.reload(); await qr1.waitForSelector('.cc-panel'); await qr1.waitForTimeout(1200);
   await qr1.waitForFunction(function (w) { return Math.abs(document.getElementById('viewArea').getBoundingClientRect().width - w) < 2; }, qrD[0], { timeout: 10000 }).catch(function () {}); var qrE = await qrw(qr1);
-  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrF[0] - 100 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }), JSON.stringify([qrA, qrB, qrC, qrD, qrE, qrF]));
+  ck('QW12 sizes of the board before 1.12 are not applied and not deleted, the default board has them, a drag on the new board is kept', qrB[0] === qrA[0] && qrC[0] < qrF[0] - 100 && qrD[0] < qrB[0] - 80 && Math.abs(qrE[0] - qrD[0]) < 2 && [qrB, qrC, qrE].every(function (v) { return v[1] === OLDS; }) && /simW/.test(qrS || ''), JSON.stringify([qrA, qrB, qrC, qrD, qrE, qrF, qrS, await qr1.evaluate(function () { return localStorage.getItem('RD_CARD_SPLIT'); })]));
   await qr0.context().close(); await qr1.context().close(); await qr2.context().close(); await qr3.context().close();
   // ---- QW14: THE MANUAL OPENS IN A NEW TAB (owner, 2026-12-11): every chapter, at the one being read; links between chapters work.
   var qm = await (await browser.newContext({ viewport: { width: 1440, height: 900 } })).newPage();

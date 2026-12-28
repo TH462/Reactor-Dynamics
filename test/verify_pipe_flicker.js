@@ -100,7 +100,9 @@ async function flicker() {
   var w = await p.evaluate(function () { return !StdPipe.pointsAttr ? ['not there'] : [StdPipe.pointsAttr([[0, 0], [10, 4]]), StdPipe.pointsAttr([[0, 0], [9, 4], [9, 8]], 1)]; });
   ck('the added point is the middle; a line with a bend is left as it is', w[0] === '0,0 5,2 10,4' && w[1] === '0.0,0.0 9.0,4.0 9.0,8.0', w.join(' | '));
   await p.setViewportSize({ width: 1280, height: 760 }); await p.waitForTimeout(1200); two('after a resize, when the machines are drawn again', await p.evaluate(census), 300);
-  await p.evaluate(function () { var r = RD.PwrBoard.render; RD.PwrBoard.render = function (s) { if (s && s.true_state) { s.true_state.primary_void_fraction = 0.3; s.true_state.cold_leg_void_fraction = 0.3; } return r.apply(this, arguments); }; });
+  await p.evaluate(function () { RD.ChartFine = null; RD.__dev.cmd({ action: 'set_speed', value: 10 }); var r = RD.PwrBoard.render; RD.PwrBoard.render = function (s) { if (s && s.true_state) { s.true_state.primary_void_fraction = 0.3; s.true_state.cold_leg_void_fraction = 0.3; }
+    if (s && s.instruments) s.instruments.primary_pressure = Math.floor(s.metadata.sim_time / 3) % 2 ? 15.4 : 12;   /* and a gauge that changes color every 3 plant-seconds, about one point of its trace (read from the broadcasts alone, at 10x): the trace had a line of two points for each (GitHub run 52184001699 met one by chance) */
+    return r.apply(this, arguments); }; });
   await p.waitForTimeout(3000); o = await p.evaluate(census); var mix = await p.evaluate(function () { return [].filter.call(document.querySelectorAll('.pwr-board-stage polyline'), function (e) { return / 0\.[1-9]/.test(e.__drawn || ''); }).length; });
   two('a boiling loop', o, 300); ck('the loop is drawn boiling', mix > 3, mix + ' lines with steam in the water');
   await p.close(); p = await b.newPage({ viewport: { width: 1400, height: 900 } }); await start(p, ROOT + '/ui/arcade.html?channel=preview&dev=1&nohowto=1'); two('the arcade board', await p.evaluate(census), 20);

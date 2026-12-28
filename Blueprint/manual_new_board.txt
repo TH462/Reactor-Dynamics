@@ -167,7 +167,7 @@ The board reads gauges. A failed gauge shows a wrong number, and the automatic c
 - **The arc** shows the whole range, with a color for each zone. The white arrow marks the reading. In steady operation at power, all six arrows point about straight up, so one look tells you that all is well.
 - **The number** in the middle is the reading now, in the color of its zone.
 - **The numbers at the ends** are the limits where the last zone on that side begins, such as 1775 and 2350 psi (12.24 and 16.20 MPa) for **Primary pressure**. Some limits change with the state of the plant. After a trip, for example, the limit on **Reactor power** drops from 115 % to 25 %.
-- **The line** under the arc shows the last three minutes. The dashed line is the nearest alarm limit, with its number. A line that moves toward it shows that an alarm is coming.
+- **The line** under the arc shows the last 10 minutes. The dashed line is the nearest alarm limit, with its number. A line that moves toward it shows that an alarm is coming.
 - **The words** appear when something needs your eye. **low in 4 min** means that the low alarm comes in about 4 minutes if nothing changes. In the yellow zone the words say how far it is **to trip**, or on **Subcooling** **to boiling**. Past a trip limit they say **PAST TRIP**.
 - **A small LO or HI** means an alarm for that reading is on, and on which side. It can stay for a while after the reading is back in the green.
 >>>
@@ -1353,11 +1353,13 @@ If you press **AUTO** under **SG FEED** at 35 %, **AUTO** feeds cold water quick
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
 4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
+5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. Do not wait with **LOAD**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 ===
 1. Check that both startup trips read **BLOCKED** in **TRIP BLOCKS** on the Startup tab, and that **AUTO** is lit under **SG FEED**. Set **RATE** to 2. All three are on the Startup tab, and the last two on the At power tab too.
 2. Type 900 in the **BORON** box above the tabs and press Enter. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 in the **BORON** box.
 4. Press **SLOW** under **CONTROL**. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
+5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. Do not wait with **LOAD**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 >>>
 <<<
 | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Target temperature |

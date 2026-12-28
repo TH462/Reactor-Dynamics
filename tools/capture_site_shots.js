@@ -143,7 +143,7 @@ function said(what, html, re) {
         const g = document.createRange(); g.selectNode(w.currentNode); const r = g.getBoundingClientRect(); if (r.height) y = r.top; }
       return y; }, alt[2]);
     const P = size(panel); await q.context().close();
-    await encode(panel, { file: 'site/shots/step.webp', w: 800, h: 904, crop: { x: 0, y: Math.max(0, (top - box.y - 30) * 2), w: P.w, h: P.w * 1.13 } });
+    await encode(panel, { file: 'site/shots/step.webp', w: 800, h: 904, crop: { x: 0, y: Math.max(0, (top - box.y - 14) * 2), w: P.w, h: P.w * 1.13 } });
   }
 
   if (want('turbine')) {

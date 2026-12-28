@@ -48,6 +48,7 @@ async function keys(p) {   // SET PZR PRESSURE, the desktop board
   var s = '[data-item="imrsg8b7b9o"] input', l = p.locator(s), r = await l.boundingBox(), y = r.y + r.height / 2, out = {}, sel = function () { return p.evaluate(function (q) { var e = document.querySelector(q); return e.selectionEnd - e.selectionStart; }, s); }, was = await l.inputValue();
   await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(600); out.first = await sel(); await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(80); out.second = await sel(); await p.keyboard.press('Escape');
   await p.mouse.move(r.x + 2, y); await p.mouse.down(); await p.mouse.move(r.x + r.width * 0.45, y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(80); out.drag = await sel(); await p.keyboard.press('Escape');
+  out.part = []; for (var f of [[0.5, 0.95], [0.3, 0.7], [0.1, 0.45]]) { await p.waitForTimeout(80); await p.mouse.move(r.x + r.width * f[0], y); await p.mouse.down(); await p.mouse.move(r.x + r.width * f[1], y, { steps: 6 }); await p.mouse.up(); await p.waitForTimeout(80); out.part.push(await p.evaluate(function (q) { var e = document.querySelector(q); return e.selectionStart + '-' + e.selectionEnd; }, s)); await p.keyboard.press('Escape'); }   // the last starts on digits the second left selected
   await p.evaluate(function (q) { var a = [].slice.call(document.querySelectorAll('button, input, select')), i = document.querySelector(q); i.focus(); i.blur(); i.focus(); }, s); await p.keyboard.type('9'); out.focus = await l.inputValue(); await p.keyboard.press('Escape'); out.back = (await l.inputValue()) === was;
   await p.evaluate(function () { SENT.length = 0; }); await p.locator('[data-item="imrsg8b7b9o"] .bd-num-steps button').first().click(); await p.waitForTimeout(80); out.up = +(await l.inputValue()) - +was;
   await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await p.waitForTimeout(80); out.enter = await l.inputValue(); out.sent = await p.evaluate(function () { return SENT.join(); });
@@ -65,16 +66,63 @@ async function clock(p) {
   await p.mouse.click(d[0], d[1]); await p.mouse.click(5, 990); await sent(); await p.keyboard.type('3'); out.elsewhere = await sent();
   return out;
 }
+/* WHAT CAN BE TYPED (gauntlet, 1.12.0-rc6: "2,200" and "22 35" sent 1700, the box's lowest setting). Entry -> what the box reads after Enter, and whether it flashed */
+async function typed(p) {
+  var s = '[data-item="imrsg8b7b9o"] input', l = p.locator(s), out = {};
+  for (var t of ['2,200', '2210 psi', '22 35', '1e3', 'abc', '2.2.0', '220O', '15.4 MPa', '']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.evaluate(function () { SENT.length = 0; }); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+    out[t || 'empty'] = [await l.inputValue(), await p.evaluate(function (q) { return [/set_pressure_setpoint/.test(SENT.join()) ? 'sent' : 'kept', document.querySelector(q).closest('.bd-num-refused') ? 'flash' : ''].join(' ').trim(); }, s)].join(' '); await p.waitForTimeout(1300); }
+  /* the arrow steps from the typed number, or from the old one where that is none */ var up = p.locator('[data-item="imrsg8b7b9o"] .bd-num-steps button').first(); out.cue = false; out.up = [];
+  for (t of ['2,200', 'abc']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await up.click(); await p.waitForTimeout(80); out.up.push(+(await l.inputValue())); if (t === 'abc') out.cue = await l.evaluate(function (e) { return !!e.closest('.bd-num-refused'); }); await p.keyboard.press('Escape'); await p.waitForTimeout(80); }
+  out.up = out.up[0] > 2200 && out.up[0] < 2230 && out.up[1] - out.up[0] === out.up[0] - 2200 ? 'steps' : out.up;
+  await p.evaluate(function () { var e = document.querySelector('[data-units="SI"]'); if (e) e.click(); }); await p.waitForTimeout(400); out.si = [];
+  for (t of ['15,310', '15.2 MPa', '2200 psi']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.keyboard.press('Enter'); await p.waitForTimeout(80); out.si.push(parseFloat(await l.inputValue())); }
+  out.si = out.si.slice(1).join() === '15.2,15.2' && out.si[0] > 15.35 && out.si[0] < 15.6 ? 'SI' : out.si; return out;
+}
+/* two taps on a phone, then a number: Safari's engine put the cursor before the old one, and 22002235 sent the maximum */
+async function taps(b, cut, arrow) {
+  var p = await open(b, { phone: true, cut: cut }), n = await p.locator('.pv-zone, .pv-card').count(), q = null;
+  for (var z = 0; z < n && !q; z++) { await p.evaluate(function (n) { document.querySelectorAll('.pv-zone, .pv-card')[n].click(); }, z); await p.waitForTimeout(300); q = (await p.evaluate(find)).filter(function (x) { return x.it === 'imrsg8b7b9o'; })[0]; }
+  for (var i = 0; i < 2; i++) { await p.touchscreen.tap(q.x + q.w / 2, q.y + q.h / 2); await p.waitForTimeout(300); if (arrow && !i) { var a = await p.evaluate(function (k) { var x = document.querySelector('[data-nb="' + k + '"]').closest('.bd-num-frame').querySelector('.bd-num-steps button').getBoundingClientRect(); return [x.left + x.width / 2, x.top + x.height / 2]; }, q.k); await p.touchscreen.tap(a[0], a[1]); await p.waitForTimeout(300); } } await p.keyboard.type('2200');
+  var v = await p.evaluate(function (k) { return document.querySelector('[data-nb="' + k + '"]').value; }, q.k); await p.context().close(); return v;
+}
+/* THE MOUSE AFTER AN ARROW (gauntlet, 1.12.0-rc7): a click on the box, its up arrow, the box again, then a number: 2200 went in as 22220036 and sent 2500, 95 as 9591. The next click, and one in a number being typed, place the cursor.
+ * An arrow on a typed number outside the limits steps from the old one: "22" and "-2200" sent 1700 */
+async function arrows(p) {
+  var out = {};
+  for (var q of [['imrsg8b7b9o', '2200'], [LOADBOX, '95']]) {
+    var l = p.locator('[data-item="' + q[0] + '"] input'), up = p.locator('[data-item="' + q[0] + '"] .bd-num-steps button'), sel = function () { return l.evaluate(function (e) { return e.selectionEnd - e.selectionStart; }); };
+    if (q[1] === '95') { await l.click(); await l.fill('90'); await p.keyboard.press('Enter'); await p.waitForTimeout(700); }
+    await l.click(); await p.waitForTimeout(80); await up.first().click(); await p.waitForTimeout(300); await l.click(); await p.waitForTimeout(80); await p.keyboard.type(q[1]); var v = await l.inputValue(); await p.keyboard.press('Enter'); await p.waitForTimeout(700); out[q[1]] = v + ' ' + await l.inputValue();
+    if (q[1] === '95') continue;
+    await up.first().click(); await p.waitForTimeout(700); await l.click(); await p.waitForTimeout(700); out.whole = await sel(); await l.click(); await p.waitForTimeout(80); out.next = await sel(); await p.keyboard.press('Escape'); await p.waitForTimeout(80);
+    await l.click(); await p.waitForTimeout(80); await p.keyboard.type('2210'); await p.waitForTimeout(600); await l.click(); await p.waitForTimeout(80); out.typing = await sel(); await p.keyboard.press('Escape'); await p.waitForTimeout(80);
+    var old = +(await l.inputValue()); out.far = []; for (var t of ['22', '-2200', '9999']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await up.first().click(); await p.waitForTimeout(80); out.far.push(+(await l.inputValue()) - old); await up.last().click(); await p.waitForTimeout(80); await p.keyboard.press('Escape'); await p.waitForTimeout(700); }
+  }
+  return out;
+}
+var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', '220O': '2210 kept flash', '15.4 MPa': '2210 kept flash', empty: '2210 kept', cue: true, up: 'steps', si: 'SI' };
+var LOADBOX = 'imro8rmka2y';
 var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
 (async function () {
   var pw = require('playwright'), only = process.argv[2];
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 10 checks are counted as passed'); pass += 10; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 19 checks are counted as passed'); pass += 19; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
-    ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
+    ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
+    p = await open(b, {}); k = await typed(p); await p.context().close(); ck(eng + ': a comma between thousands and a unit are read; what is no plain number is refused with a flash and sends nothing', JSON.stringify(k) === JSON.stringify(TYPED), k);
+    p = await open(b, { cut: ['var n = typed(input.value);', 'var n = parseFloat(input.value);'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': the first digits are taken for the number', /^1700/.test(k['2,200']) && /^1700/.test(k['22 35']), k);
+    var good = function (k) { return k['2200'] === '2200 2200' && k['95'] === '95 95' && k.whole === 4 && k.next === 0 && k.typing === 0 && k.far.every(function (x) { return x > 0 && x < 25; }); };
+    p = await open(b, {}); k = await arrows(p); await p.context().close(); ck(eng + ': a click after an arrow selects the whole number, the next one places the cursor; an arrow on a number outside the limits steps from the old one', good(k), k);
+    p = await open(b, { cut: ['|| (i.nbArrow != null && i.value === i.nbArrow)', ''] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the click after an arrow places the cursor', k['2200'] !== '2200 2200' && k['95'] !== '95 95', k);
+    p = await open(b, { cut: ['(n < lim[0] || n > lim[1])', 'false'] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the arrow steps from whatever was typed', !good(k) && k.far.some(function (x) { return x < 0; }), k);
+    k = await taps(b); ck(eng + ', a phone: two taps on a box, then 2200, leaves 2200', k === '2200', k);
+k = await taps(b, null, true); ck(eng + ', a phone: a tap on the box, one on its arrow, one on the box, then 2200, leaves 2200', k === '2200', k);
+    k = await taps(b, ['if (document.activeElement === input) { rec.editing = true;', 'if (false) { rec.editing = true;'], true); ck('INJECTED ' + eng + ': the arrow leaves the box half in use', k !== '2200', k);
+    /* the touch rule itself is only provable in Safari's engine, so not on GitHub: Chromium keeps the number selected by itself */
+    if (eng === 'webkit') { k = await taps(b, ['(touch && i.value === i.nbOld)', 'false']); ck('INJECTED webkit: the second tap places the cursor', k !== '2200', k); }
     p = await open(b, {}); k = await clock(p); await p.context().close();
     ck(eng + ': a locked box is gray, says why when pressed, and digits typed on it or right after Enter leave the clock alone; 2 s later, or after a press elsewhere, they are clock keys again',
       k.look[0] === 'locked rgb(138, 153, 166)' && k.look[1] === k.look[0] && /^live/.test(k.look[2]) && /Blocked.*After a turbine trip, press AUTO on the STEAM DUMP card/.test(k.why) && !k.locked && !k.enter && k.later === 1 && k.elsewhere === 1, k);
