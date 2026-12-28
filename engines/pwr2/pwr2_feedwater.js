@@ -113,6 +113,17 @@
      * (pwr2_pressurizer prop_filter_tau_s). The measured before/after and the transient check are
      * in Diagnostic/TUNING_LOG.md under #908. */
     flow_filter_tau_s: 1.0,
+    /* THE TAKE-OVER (#810). See takeOver below. */
+    /* [TUNE] how fast the level set point walks to the program after AUTO takes over, % NR per s:
+     * at no steam flow, plus this much per unit of steam flow. MEASURED, full stack, Hot Standby,
+     * 37 -> 65 %: 0.10 cools the coolant 9.0 degF, 0.05 3.9, 0.03 0.2 — the pumps' and the decay heat
+     * warm that much feed and no more. It grows with steam flow because the heat does: NRC HRTD
+     * 15.9.5 (ML11251A048) "an adequate response at 5% power would be much too slow at 15% power". */
+    sp_walk_per_s: 0.03,
+    sp_walk_per_steam: 0.10,
+    /* [sourced] WTSM 19.0 step 15 (ML11223A342): "33 +/- 5% narrow-range level" at low power. The
+     * walk never starts lower: below it the level is lost, and AUTO feeds hard at once. */
+    sp_floor_pct: 33.0,
     /* [sourced] Table 15.0-6 "Feedwater Isolation Delay from SI ... 32.0" */
     si_fwi_delay_s: 32.0,
     src: 'Ginna UFSAR ch10 (ML20339A040); WTSM 11.1 (ML11223A293); WAT 05 (ML11216A094) ' +
@@ -147,8 +158,32 @@
       feed_frac: atPower ? 1.0 : 0,             /* DELIVERED, behind the pump lag */
       lvlLag: FW.program_pct,                   /* primed on-program: no boot kick */
       lvlInt: 0,                                /* % NR · s */
+      /* the level AUTO is holding NOW: the program, except while it walks there after a take-over.
+       * null = AUTO is not in control (the next step in control takes over). An old save has no
+       * field and lands on the program, the plant it was saved on. */
+      lvlSp: FW.program_pct,
       _siHeld_s: 0
     };
+  }
+
+  /* AUTO TAKES OVER (#810): from MAN, a feed isolation, or dead feed pumps. MEASURED before, full
+   * stack, Hot Standby: the 65 % program against 37 % standing asked for 55 % feed flow in one go,
+   * and the level overshot to 71 % while the coolant fell 12.8 degF (7.1 degC) in 2 min.
+   * Now the controller starts from the flow that is flowing and the level that stands, and walks the
+   * level set point to the program (FW.sp_walk_per_s).
+   *   [sourced] real plants of this kind do not use this controller there at all: WTSM 11.1
+   *     (ML11223A293) "Below 20% power, feedwater flow is controlled through manual operation of the
+   *     6-inch feed regulating bypass valves", and its level program starts at 33 % at no load.
+   *   [sourced] where a controller does refill a steam generator with little heat coming in, it is
+   *     held to "a flow demand signal of sufficient magnitude to fill, but not overcool, the steam
+   *     generator" (NRC HRTD, Combustion Engineering plants, 15.9.2.3, ML11251A048).
+   *   DECLARED: one controller at every power, and this walk, are this plant's own. */
+  function takeOver(fw, lvl) {
+    fw.lvlSp = Math.max(FW.sp_floor_pct, lvl);
+    fw.lvlLag = lvl;                            /* the lag stood still while AUTO was out */
+    fw.lvlInt = 0;
+    fw.errFilt = null;                          /* the proportional lag re-seeds from the live error (#908) */
+    fw.valveI = clip(fw.feed_frac / (2 * FW.pump_frac_each), 0, 1);
   }
 
   /* stepFeedwater(fw, dt, drivers) — drivers, all INDICATED where a channel exists (HR1):
@@ -198,8 +233,15 @@
       var lvl = drivers.sg_level_pct;
       var wS = drivers.steam_flow_frac, wF = drivers.fw_flow_frac;
       if (lvl !== undefined && isFinite(lvl) && dt > 0) {
+        if (lost) fw.lvlSp = null;              /* it can ask, but nothing answers: not in control */
+        else if (fw.lvlSp === null) takeOver(fw, lvl);
+        else if (fw.lvlSp === undefined) fw.lvlSp = FW.program_pct;                /* an old save */
+        else {
+          var walk = (FW.sp_walk_per_s + FW.sp_walk_per_steam * (isFinite(wS) ? Math.max(0, wS) : 0)) * dt;
+          fw.lvlSp += clip(FW.program_pct - fw.lvlSp, -walk, walk);
+        }
         fw.lvlLag += (dt / FW.level_lag_s) * (lvl - fw.lvlLag);
-        var lvlErr = FW.program_pct - fw.lvlLag;                      /* % NR */
+        var lvlErr = (fw.lvlSp === null ? FW.program_pct : fw.lvlSp) - fw.lvlLag;   /* % NR */
         /* ANTI-WINDUP, both halves — measured without them (2026-08-21): a one-pump
          * boil-down banks ~100 s of +40 % error, and the discharge refills the SG to
          * 100 % NR / 17,033 kg after the trip. (1) no integration while the valve is
@@ -239,10 +281,7 @@
        * position that carries today's flow, and with the split that position lives in valveI. */
       fw.valveI = fw.valve;
     }
-    /* out of AUTO the proportional lag is dropped, so the next AUTO step re-seeds it from the live
-     * error — the pre-filter plant's own re-engage — and never from an error left over from when
-     * AUTO was last in service */
-    if (fw.isolated || fw.overfeed || !fw.auto) fw.errFilt = null;
+    if (fw.isolated || fw.overfeed || !fw.auto) fw.lvlSp = null;   /* the next step in AUTO takes over */
 
     var demand = fw.isolated ? 0
                : clip((fw.overfeed ? 1

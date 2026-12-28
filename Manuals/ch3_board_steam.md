@@ -22,6 +22,8 @@ Feedwater replaces the water that boils away. The main feed pumps take it from t
 
 In **AUTO** the box shows the flow that is really reaching the steam generator. In **MAN** it shows the flow you asked for. If it turns amber, no feedwater is arriving.
 
+When you press **AUTO**, it starts with the feed flow and the level it finds. Then it moves the level to 65 % slowly: about 2 points a minute when almost no steam flows, about 8 at full power. Feedwater is colder than the water in the steam generator, and more of it at once would cool the reactor coolant. Below 33 % the level is too low to wait: **AUTO** feeds hard until it is back at 33 %.
+
 ### 3.1.2 What to watch
 
 | Reading | Normal at full power | What it tells you |
