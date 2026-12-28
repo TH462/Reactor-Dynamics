@@ -2605,7 +2605,7 @@
  * inside a selected text, which Chromium does not treat as a new one. MEASURED: a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. */
 (function numberBoxes() {
   if (typeof document === 'undefined' || !document.addEventListener) return;
-  var fresh = null, at = null, old = null, down = false, touch = false;
+  var fresh = null, at = null, old = null, down = false, touch = false, again = 0;
   function box(t) { return t && t.tagName === 'INPUT' && !t.readOnly && !t.disabled && t.closest && (t.closest('.bd-num-frame') || (t.type === 'number' && t.classList.contains('num-input'))) ? t : null; }
   document.addEventListener('pointerdown', function (e) { at = { x: e.clientX, y: e.clientY }; down = true; touch = e.pointerType === 'touch'; if (document.activeElement === e.target) fresh = null; }, true);
   ['pointerup', 'pointercancel', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { down = false; }, true); });
@@ -2613,8 +2613,9 @@
   document.addEventListener('click', function (e) {
     var i = box(e.target), first = i && (i === fresh || (touch && i.value === i.nbOld) || (i.nbArrow != null && i.value === i.nbArrow)); fresh = null; if (i) i.nbArrow = null;
     if (!first || (at && Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 4)) return;
-    i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);
+    i.select(); clearTimeout(again); again = setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);
   });
+  document.addEventListener('input', function () { clearTimeout(again); }, true);   // a digit typed before that second selection stays: on a slow computer 75 went in as 5 (GitHub run 52272911007)
   document.addEventListener('keydown', function (e) {   // the board's boxes have their own Escape
     var i = e.key === 'Escape' && box(e.target); if (!i || i.closest('.bd-num-frame')) return;
     e.preventDefault(); e.stopPropagation(); if (old != null) { i.value = old; i.dispatchEvent(new Event('input', { bubbles: true })); } i.blur();

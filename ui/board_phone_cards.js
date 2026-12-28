@@ -138,7 +138,7 @@
    * the old number and typing replaces it (once more after the tap: Safari puts the caret back when it ends). */
   function boxes(pn) {
     [].forEach.call(A.el.stage.querySelectorAll('.cc-panel .bd-num-frame, .cc-store .bd-num-frame'), function (f) {
-      var i = f.querySelector('input'), go = function () { i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }, b = key('bp-enter', 'Enter', go, null), all = function () { i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0); }, fresh = false;
+      var i = f.querySelector('input'), go = function () { i.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })); }, b = key('bp-enter', 'Enter', go, null), all = function () { var v = i.value; i.select(); setTimeout(function () { if (document.activeElement === i && i.value === v) i.select(); }, 0); }, fresh = false;
       b.tabIndex = -1; b.addEventListener('mousedown', function (e) { e.preventDefault(); }); // a plain click: a finger that slides off sends nothing
       i.setAttribute('enterkeyhint', 'done');
       i.addEventListener('focus', function () { fresh = true; all(); }); i.addEventListener('click', function () { if (fresh) all(); fresh = false; }); f.appendChild(b);

@@ -54,6 +54,15 @@ async function keys(p) {   // SET PZR PRESSURE, the desktop board
   await p.mouse.click(r.x + r.width / 2, y); await p.waitForTimeout(80); await p.keyboard.type('2180'); await p.keyboard.press('Enter'); await p.waitForTimeout(80); out.enter = await l.inputValue(); out.sent = await p.evaluate(function () { return SENT.join(); });
   return out;
 }
+/* A SLOW COMPUTER (GitHub run 52272911007, 2026-12-28): a digit typed before the page has got to its second selection. The click and the first digit in one task, the rest later. */
+async function fast(p) {
+  var v = await p.evaluate(async function () {
+    var i = document.querySelector('[data-item="imrsg8b7b9o"] input'), r = i.getBoundingClientRect(), o = { bubbles: true, clientX: r.left + 9, clientY: r.top + 5 };
+    i.dispatchEvent(new PointerEvent('pointerdown', o)); i.focus(); i.dispatchEvent(new PointerEvent('pointerup', o)); i.dispatchEvent(new MouseEvent('click', o));
+    document.execCommand('insertText', false, '2'); await new Promise(function (d) { setTimeout(d, 60); }); document.execCommand('insertText', false, '180'); return i.value;
+  });
+  await p.keyboard.press('Escape'); return v;
+}
 /* THE CLOCK KEYS (gauntlet, 1.12.0-rc5: 135 typed on the locked DUMP SETPOINT, or typed again after Enter, took the clock to 600x). What the page sent to the clock after each. */
 async function clock(p) {
   var out = {}, mid = async function (q) { var r = await p.locator('[data-item="' + q + '"] .bd-num-frame').boundingBox(); return [r.x + r.width * 0.4, r.y + r.height / 2]; };
@@ -108,10 +117,12 @@ var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 19 checks are counted as passed'); pass += 19; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 21 checks are counted as passed'); pass += 21; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
+    p = await open(b, {}); k = await fast(p); await p.context().close(); ck(eng + ': a digit typed at once after the click stays when the rest follows', k === '2180', k);
+    p = await open(b, { cut: ["document.addEventListener('input', function () { clearTimeout(again); }, true);", ''] }); k = await fast(p); await p.context().close(); ck('INJECTED ' + eng + ': the box selects again over the first digit', k === '180', k);
     p = await open(b, {}); k = await typed(p); await p.context().close(); ck(eng + ': a comma between thousands and a unit are read; what is no plain number is refused with a flash and sends nothing', JSON.stringify(k) === JSON.stringify(TYPED), k);
     p = await open(b, { cut: ['var n = typed(input.value);', 'var n = parseFloat(input.value);'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': the first digits are taken for the number', /^1700/.test(k['2,200']) && /^1700/.test(k['22 35']), k);
     var good = function (k) { return k['2200'] === '2200 2200' && k['95'] === '95 95' && k.whole === 4 && k.next === 0 && k.typing === 0 && k.far.every(function (x) { return x > 0 && x < 25; }); };
