@@ -221,6 +221,11 @@
      * against cold 0.516 at 600 s) while reading the same temperature to the decimal. The
      * information moved out of temperature and into void, and only the hot leg published it. */
     put('cold_leg_void_fraction', nodeAlpha(nd, sys.P, 'cold_leg'));
+    /* THE BOTTOM OF THE VESSEL (owner, 2026-12-22: "We should add bottom of the vessel able to drain."). Display only: nothing
+     * in the plant reads these two. The downcomer has its own because it parts from the core on a refill: MEASURED, large
+     * break at 300 s, downcomer 0.06 and lower plenum 0.00 under a core at 0.88. */
+    put('lower_plenum_void_fraction', nodeAlpha(nd, sys.P, 'lower_plenum'));
+    put('downcomer_void_fraction',    nodeAlpha(nd, sys.P, 'downcomer'));
     /* #517 — HOW DRY. `core_void_fraction` clips at 1, so from the moment the core goes fully
      * void it is a constant and the board can no longer distinguish a core that has just dried
      * out from one 131 degC into superheat. Measured, 5 cm2 unmitigated break: void hits 1.0 at
@@ -247,6 +252,7 @@
     put('spray_stuck',       pz.spray_stuck === true);   /* LIVE since #507 wave 6 */
     put('porv_open',         pz.porv_open);
     put('porv_stuck',        pz.porv_stuck);
+    put('porv_manual_open',  pz.porv_manual === true);   /* held open by hand; porv_open is false behind a shut block valve, the disc is not */
     put('block_valve_open',  pz.block_valve_open);
     put('ltop_armed',        pz.ltop_armed === true);   /* #854: the PORVs' low setpoint is live */
     put('ltop_lift',         pz.ltop_lift === true);    /* #854: the LTOP controller itself is commanding a PORV open */
@@ -377,6 +383,12 @@
      * at 0.0600 (27,000 gpm) for a 2.4 gpm seal leak and a 2,117 gpm guillotine alike, and
      * sizing the leak is the seal-leak row's whole teaching point. */
     put('leak_flow', (br.mdot_kgs || 0) * FRAC_PER_KGS);   /* no break = zero leak, stated */
+    /* WHAT EACH OTHER HOLE PASSES NOW (failure drawings, ui/diagram/board/pwr_failart.js): the total steam flow
+     * above mixes the break with the turbine, and nothing carried the relief line or the condenser's air leak. */
+    put('steam_break_kgs', ctx.steam_break_kgs || 0);
+    put('relief_flow_kgs', pz.relief_kgs || 0);
+    put('relief_enthalpy_kjkg', pz.relief_kgs > 0 ? pz.relief_h : 0);   /* steam, or water once the pressurizer is full */
+    put('condenser_air_leak_frac', cd.air_leak_frac || 0);
 
     /* --- containment --- */
     put('containment_pressure_mpa', ct.containment_pressure_mpa);
@@ -439,7 +451,7 @@
       put('hpi_active', pt.si === true);
       put('eccs_pumps_running', ec.running === true);   // the pumps themselves: started by hand or by SI, flowing or not (#934)
       if (RD.eccs) {
-        var hpiRated = RD.eccs.hhsiFlow(0) + RD.eccs.lhsiFlow(0);     /* nameplate, both trains */
+        var hpiRated = RD.eccs.ratedKgs();     /* nameplate, both trains */
         if (hpiRated > 0) put('hpi_flow_normalized', pumpKgs / hpiRated);
       }
       /* 'armed' — SAFETY INJECTION HAS ACTUATED AND THE PUMPS ARE MAKING NO FLOW (#603). Without
@@ -456,7 +468,12 @@
       // ...or the player pressed START above the shutoff head: the pumps run, so never 'standby' (#934)
       /* 'armed' is the pumps RUNNING (critic round 2): with the switch in MAN (owner, 2026-12-14) an SI signal
        * latches and the pumps stay off, so the word is 'man', a caution, never 'armed' over idle pumps */
+      /* 'no power': the pumps are asked to run (by the signal in AUTO, or by START) and the bus is dead. It read 'man' until
+       * 2026-12-27: MEASURED, station blackout from full power, switch in AUTO, the signal at 1712 psi (11.80 MPa) after 87 min. */
+      var due = ec.demanded === true || (pt.si === true && ec.auto === true);
       if (ec.running === true) mode = 'armed';
+      else if (due && ec.powered === false) mode = 'no power';
+      else if (due) mode = 'armed';
       else if (pt.si === true) mode = 'man';
       if (ec.hhsi_kgs > 0 && ec.lhsi_kgs > 0) mode = 'both';
       else if (ec.hhsi_kgs > 0) mode = 'hhsi';
@@ -486,6 +503,8 @@
        * demand, the flow reads what arrives. Before 2026-08-20 both keyed on total_kgs > 0,
        * which made a demanded pump with avail 0 read SECURED — the self-healing shape. */
       put('afw_pump_running', !!(aw.mdafw_running || aw.tdafw_running));
+      put('afw_motor_pump_turning', aw.mdafw_turning === true);     // the shafts, not the demand: the board draws both pumps
+      put('afw_turbine_pump_turning', aw.tdafw_turning === true);
       put('afw_active',       aw.total_kgs > 0);
       put('afw_blocked',      aw.blocked === true);      /* LIVE since #507 wave 6 */
       put('afw_flow_normalized', aw.afw_flow_normalized);
@@ -797,9 +816,12 @@
      * a running pump with no discharge head, which is exactly the shut-check-valve branch the
      * paragraph at the top of this block exists to model. `hpi_active` (the SI signal) is the
      * only "the pumps have been started and latch in" reading this shim can see — the step
-     * result's `running` (#934) adds pumps started by hand above the shutoff head. */
+     * result's `running` (#934) adds pumps started by hand above the shutoff head.
+     *
+     * ⚠ AND NOTHING WITHOUT POWER (2026-12-27): the signal stands through a blackout, the shaft does not turn. MEASURED: station blackout,
+     * then a 40 % small-break LOCA from full power: INJ FLOW 0, MODE NO POWER and 1,383 psi (9.54 MPa) here. */
     put('hpi_discharge_pressure_mpa',
-        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);
+        ec.powered !== false && (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);
     /* ⚠ AFW: GATED ON A TURNING SHAFT, AND IT READS SHUTOFF WHEN THE PATH IS SHUT (#786).
      * This line was `ts.afw_active === true ? Math.min(8.3, SG pressure) : 0`, and `afw_active`
      * is `total_kgs > 0` — DELIVERED flow. That is the same delivery gate on a discharge gauge

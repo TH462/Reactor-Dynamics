@@ -246,7 +246,7 @@ var INJECTIONS = {
     "        recordThrottle(env, (isBundle ? 'bundle' : 'events') + ':' + ip);"],
   // The dashboard line shown even at zero — the "0 requests rate-limited" drift the
   // function's own header warns against: a routine-looking line where `.warn` belongs.
-  'wk-throttle-line-shown-at-zero': ['worker/src/analytics.js',
+  'wk-throttle-line-shown-at-zero': ['worker/src/health.js',
     '  if (!throttled) return \'\';', ''],
   // `.warn` dropped: a non-zero count would render, but as neutral text indistinguishable
   // from every other line on the page — the one thing the task called out by name.
@@ -260,17 +260,14 @@ var INJECTIONS = {
   // A hand-copied closed list in the schema: a failure missing from it is dropped silently.
   'wk-feedback-close-no-key': ['worker/src/index.js', "  feedback_close: 'sent',", ''],
   'tel-feedback-open-free': ['site/telemetry.js', "feedback_open:   { props: { from: ['header', 'settings', 'level_complete', 'nudge', 'rating', 'step_rating'] } },", "feedback_open:   { props: { from: 'enum' } },"],
-  // The nudge and the rating (2026-12-15): the rating's kind dropped from the key folds the
-  // walkthrough and guided tables together; a nudge caller that stops naming its button.
-  'wk-rating-key-no-kind': ['worker/src/index.js', "  rating: ['id', 'kind', 'v'],", "  rating: ['id', 'v'],"],
+  // The nudge (2026-12-15): a caller that stops naming its button.
   'tel-nudge-caller-unnamed': ['ui/app.js', "function nudgeOpen() { nudgeHide('clicked'); openFeedback('nudge'); }", "function nudgeOpen() { nudgeHide('clicked'); openFeedback('header'); }"],
-  // The per-step rating (2026-12-16): an id guard shorter than `pwr_tmi2_meltdown.12` drops that leg's step ratings unseen.
-  'tel-step-id-cut': ['site/telemetry.js', "  var MAX_STR = 48;                           // an enum that long is a mistake, not a value", "  var MAX_STR = 16;"],
-  'tel-rating-v-free': ['site/telemetry.js', "v: ['up', 'down'] } },", "v: 'enum' } },"],
+  // The thumbs are gone (2026-12-26): the event back in the schema, without a word on privacy.html
+  'tel-rating-back': ['site/telemetry.js', "    feedback_nudge:  { props:", "    rating:          { props: { id: 'enum', v: ['up', 'down'] } },\n    feedback_nudge:  { props:"],
   'tel-feedback-send-ok-forced': ['ui/app.js', "ev('feedback_send', { attached: !!attached, ok: !!ok });", "ev('feedback_send', { attached: !!attached, ok: true });"],
   'tel-feedback-caller-unnamed': ['ui/app.js', "openFeedback('settings');", 'openFeedback();'],
   'tel-failure-closed-list': ['site/telemetry.js', "failure_inject:  { props: { id: 'enum',", "failure_inject:  { props: { id: ['stuck_porv_open', 'sgtr'],"],
-  'wk-throttle-line-not-warn': ['worker/src/analytics.js',
+  'wk-throttle-line-not-warn': ['worker/src/health.js',
     "  return '<p class=\"warn\"><b>' + throttled + '</b> request'",
     "  return '<p><b>' + throttled + '</b> request'"],
 };
@@ -634,6 +631,16 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     !('blocked' in a.T._clean('command', { blocked: 1 })));
 }());
 
+// ===================================================== saving, loading, Continue
+(function () {
+  var a = load(); a.T.setConsent('granted');
+  ck('save_use takes its closed words only', a.T._clean('save_use', { what: 'loaded' }).what === 'loaded' &&
+    !('what' in a.T._clean('save_use', { what: 'my_reactor.json' })) && !('file' in a.T._clean('save_use', { what: 'saved', file: 'x' })));
+  var t = loadTEL(); t.TEL.saveUse('saved');
+  ck('TEL.saveUse files save_use and no command (a save is not operating the plant)',
+    names(t.events).join() === 'save_use' && t.events[0].props.what === 'saved', names(t.events).join());
+}());
+
 // ===================================================== (f) command-run coalescing
 // These controls are number boxes with up/down arrows, not sliders (a hold auto-repeats,
 // a "dial it in exactly" click-sequence does not) — set_pressure_setpoint alone was 1,761
@@ -824,6 +831,9 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
 
   var declared = Object.keys(globalThis.RD.Telemetry.EVENTS);
   var mapped = Object.keys(map);
+  /* STILL SENT BY AN OLDER PUBLIC RELEASE: `rating` left the simulator in 1.12, and 1.11.2 players go on sending it until 1.12 is public. The pass ends by itself with the 1.12 line */
+  var REL_VERSION = /RD_RELEASE = "([^"]+)"/.exec(fs.readFileSync(path.join(ROOT, 'site/release.js'), 'utf8'))[1];
+  if (/^1\.12\./.test(REL_VERSION) && String(map.rating) === 'id,kind,v') mapped = mapped.filter(function (n) { return n !== 'rating'; });
   ck('the Worker map parsed', mapped.length > 0, JSON.stringify(mapped));
 
   declared.forEach(function (name) {
@@ -908,10 +918,9 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
         && keyOf('feedback_send', { attached: true, ok: false }) === 'true:false'
         && keyOf('feedback_close', { sent: false }) === 'false',
         [keyOf('feedback_open', { from: 'header' }), keyOf('feedback_send', { attached: true, ok: false }), keyOf('feedback_close', { sent: false })].join(' '));
-      ck('the nudge keys its act (outside); a rating keys id:kind:v (pwr_startup_1:walkthrough:up)',
-        keyOf('feedback_nudge', { act: 'outside' }) === 'outside'
-        && keyOf('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'up' }) === 'pwr_startup_1:walkthrough:up',
-        keyOf('feedback_nudge', { act: 'outside' }) + ' ' + keyOf('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'up' }));
+      ck('the nudge keys its act (outside)',
+        keyOf('feedback_nudge', { act: 'outside' }) === 'outside',
+        keyOf('feedback_nudge', { act: 'outside' }));
     }
   }
 }());
@@ -1308,6 +1317,16 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     var ab2 = b.events.filter(function (e) { return e.name === 'mission_abandon'; });
     ck('tab close on a non-opener mission still files beat 0',
       ab2.length === 1 && ab2[0].props.beat === 0, JSON.stringify(ab2));
+    /* A LESSON LEFT, GONE ON WITH AND FINISHED filed only its abandon (2026-12-23): leaving cleared the run, so the end had none to complete. */
+    var c = loadTEL(), run = function (t) { return t.events.map(function (e) { return e.name; }).filter(function (n) { return /^mission_/.test(n); }).join(' '); };
+    c.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
+    c.TEL.missionAbandon('lesson_x', 3); c.TEL.lessonResume('lesson_x'); c.TEL.lessonComplete('lesson_x'); c.TEL.lessonComplete('lesson_x');
+    ck('a lesson left, gone on with and finished files its completion, once, with one start', run(c) === 'mission_start mission_abandon mission_complete', run(c));
+    var d = loadTEL();
+    d.TEL.sessionStart('scenario', { scenario_id: 'lesson_x', initial_state: 'hot_full_power' });
+    d.TEL.missionAbandon('lesson_x', 3); d.TEL.sessionStart('plant_change', { initial_state: 'hot_full_power' });
+    d.TEL.lessonResume('lesson_x'); d.TEL.lessonComplete('lesson_x');
+    ck('...and not after another plant was started', run(d) === 'mission_start mission_abandon', run(d));
   } finally {
     if (hadUi) global.ui = oldUi; else delete global.ui;
     if (hadLatest) global.latest = oldLatest; else delete global.latest;
@@ -1349,6 +1368,11 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     a.TEL.guided(gs(99, [], 99));                        // pressed again
     ck('a re-press after a rewind past the press is a second run',
       a.events.filter(function (e) { return e.name === 'guided_start'; }).length === 2);
+    var q2 = loadTEL();
+    global.RD.FREE_PLAY_STARTS = { st_x: { list: { parts: [{ rows: [['', 'a'], ['', 'side', '', { quiet: true }], ['', 'b']] }] } } };
+    q2.TEL.guided(gs(100, [], 100)); q2.TEL.guided(gs(100, [0, 1], 110)); var qc = names(q2.events).join(' '); q2.TEL.guided(gs(100, [0, 1, 2], 120));
+    var qv = q2.events.map(function (e) { return e.name + (e.props.steps != null ? '/' + e.props.steps : '') + (e.props.step != null ? ':' + e.props.step : ''); }).join(' ');
+    ck('a side step (`quiet`) is not sent, not counted, and moves no row\'s number', qc === 'guided_start guided_row' && qv === 'guided_start/2 guided_row:0 guided_row:1 guided_complete', qv);
     var b2 = loadTEL();
     global.RD.FREE_PLAY_STARTS = { st_x: { list: { parts: [{ rows: [['', 'a'], ['', 'b']] }] } } };
     b2.TEL.guided(gs(100, [0], 300));                    // a restored save, mid-run
@@ -1379,13 +1403,12 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     ck('every openFeedback() caller names its button from the closed list (' + FROMS.join(', ') + '), and each is called',
       calls.length >= 6 && calls.every(function (x) { return /^'(header|settings|level_complete|nudge|rating|step_rating)'$/.test(x); })
       && FROMS.every(function (k) { return calls.indexOf("'" + k + "'") !== -1; }), calls.join(' '));
-    /* The nudge and the rating (owner, 2026-12-15): the real TEL helpers file closed enums, and the
-     * client's schema refuses anything else (a rating's free text, a nudge act off the list). */
+    /* The nudge (owner, 2026-12-15): the real TEL helper files a closed enum. */
     var g = loadTEL();
-    g.TEL.feedbackNudge('shown'); g.TEL.feedbackNudge('outside'); g.TEL.rating('pwr_startup_1', 'walkthrough', 'up');
+    g.TEL.feedbackNudge('shown'); g.TEL.feedbackNudge('outside');
     var ge = g.events.map(function (e) { return e.name + JSON.stringify(e.props); }).join(' ');
-    ck('TEL.feedbackNudge files feedback_nudge{act}; TEL.rating files rating{id, kind, v}',
-      ge === 'feedback_nudge{"act":"shown"} feedback_nudge{"act":"outside"} rating{"id":"pwr_startup_1","kind":"walkthrough","v":"up"}', ge);
+    ck('TEL.feedbackNudge files feedback_nudge{act}',
+      ge === 'feedback_nudge{"act":"shown"} feedback_nudge{"act":"outside"}', ge);
 
   } finally {
     if (hadLatest) global.latest = oldLatest; else delete global.latest;
@@ -1413,27 +1436,10 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     hostile && !('id' in hostile) && !('start' in hostile) && !('mode' in hostile) && !('note' in hostile), JSON.stringify(hostile));
   var fo = T._clean('feedback_open', { from: 'chat_bubble', message: 'the plant is broken' });
   var fs2 = T._clean('feedback_send', { attached: true, ok: true, note: 'hello' });
-  var rt = T._clean('rating', { id: 'pwr_startup_1', kind: 'walkthrough', v: 'sideways', note: 'meh' });
   var nd = T._clean('feedback_nudge', { act: 'hovered' });
-  var kinds = ['walkthrough', 'guided', 'lesson', 'mission', 'step', 'scenario_step'].filter(function (k) { var o = T._clean('rating', { id: 'x', kind: k, v: 'up' }); return o && o.kind === k; });
-  ck('rating.kind takes walkthrough, guided, lesson, mission, step and scenario_step (the six places the thumbs are drawn)', kinds.length === 6, kinds.join());
-  /* the per-step id (2026-12-16) is `<leg>.<step number>`: the longest leg id plus a two-digit step must pass the open-enum
-   * guard (<= 48 chars, [A-Za-z0-9_.:-]) or every step rating of that leg is silently dropped */
-  var stIds = (function () {   // every pwr2 leg's LAST step id, off the real pool
-    var sv = global.RD, out = [];
-    try { global.RD = {}; require('vm').runInThisContext(readSrc('ui/manual_procedures.js'));
-      out = (global.RD.MANUAL_PROCEDURES.pwr2 || []).map(function (pr) { return pr.id + '.' + pr.steps.length; });
-      /* and every guided scenario's last row (kind scenario_step, 2026-12-16) */
-      require('fs').readdirSync(path.join(ROOT, 'scenarios')).filter(function (f) { return /^start_.*\.js$/.test(f); }).forEach(function (f) { require('vm').runInThisContext(readSrc('scenarios/' + f)); });
-      Object.keys(global.RD.FREE_PLAY_STARTS || {}).forEach(function (k) { var l = global.RD.FREE_PLAY_STARTS[k].list; if (!l) return;
-        var n = 0; l.parts.forEach(function (p) { n += p.rows.length; }); out.push(k + '.' + n); });
-    } catch (e) { out = []; } finally { global.RD = sv; }
-    return out;
-  })(), stOk = stIds.filter(function (id) { var o = T._clean('rating', { id: id, kind: 'step', v: 'down' }); return o && o.id === id; });
-  ck('a step rating id <leg>.<n> survives the client schema (' + stIds.join(', ') + ')', stIds.length >= 13 && stOk.length === stIds.length, stOk.join());
-  ck('rating refuses a v off up/down and any note; feedback_nudge refuses an act off its list',
-    rt && rt.id === 'pwr_startup_1' && rt.kind === 'walkthrough' && !('v' in rt) && !('note' in rt) && nd && !('act' in nd),
-    JSON.stringify(rt) + ' ' + JSON.stringify(nd));
+  /* the thumbs are gone since 2026-12-26, and privacy.html no longer lists them: the event must not come back without its line there. The worker and the dashboard keep reading the rows filed before */
+  ck('no thumbs-up or down is filed any more: the client schema refuses `rating`, and ui/app.js files none', !T._clean('rating', { id: 'pwr_startup', kind: 'walkthrough', v: 'up' }) && !/ev\('rating'/.test(readSrc('ui/app.js')) && !/thumbs/i.test(readSrc('privacy.html')));
+  ck('feedback_nudge refuses an act off its list', nd && !('act' in nd), JSON.stringify(nd));
   ck('feedback_open refuses a from outside its list and any message; feedback_send drops a note',
     fo && !('from' in fo) && !('message' in fo) && fs2 && fs2.attached === true && fs2.ok === true && !('note' in fs2),
     JSON.stringify(fo) + ' ' + JSON.stringify(fs2));
@@ -1717,7 +1723,7 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
     var fs = require('fs');
     var cap = load({}).T;
     ck('the default wire budget sits under the Worker\'s cap',
-      cap.WIRE_CAP === 2 * 1024 * 1024 && cap.WIRE_BUDGET === 2 * 1024 * 1024 - 128 * 1024 &&
+      cap.WIRE_CAP === 4 * 1024 * 1024 && cap.WIRE_BUDGET === 4 * 1024 * 1024 - 128 * 1024 &&
       cap.WIRE_BUDGET < cap.WIRE_CAP,
       cap.WIRE_BUDGET + ' of ' + cap.WIRE_CAP);
 
@@ -2348,14 +2354,14 @@ function sentDelta(a, fn) { var n = a.sent.length; fn(); a.T.flush(); return a.s
   })
   .then(function () {
     /* =========================== the dashboard's throttle line (#797) ===================
-     * renderThrottleLine (worker/src/analytics.js) is a PURE function of the query rows,
+     * renderThrottleLine (worker/src/health.js) is a PURE function of the query rows,
      * split out from the query specifically so it can be lifted and run directly — same
      * idiom as hostOf/edgeCountry/botClass above, and for the same reason (HR10: a source
      * scan proves the string exists, not that it renders the right thing under the right
      * condition). */
-    var asrc = readSrc('worker/src/analytics.js');
+    var asrc = readSrc('worker/src/health.js');
     var m = /function renderThrottleLine\(rows\) \{[\s\S]*?\r?\n\}/.exec(asrc);
-    ck('analytics.js\'s renderThrottleLine was found', !!m);
+    ck('health.js\'s renderThrottleLine was found', !!m);
     if (m) {
       var renderThrottleLine = new Function('esc', m[0] + '; return renderThrottleLine;')(function (s) { return String(s); });
       ck('zero rows renders NOTHING — no reassuring "0 requests" line',

@@ -192,7 +192,9 @@ async function testUnitsAndInstructor(page) {
   // are document ids — 'setpoints' became '09_setpoints_limits'. The old structured
   // MANUAL_SECTIONS path (mSetpoints etc.) survives only for plants without an md set.
   await page.click('#manualBtn');
-  await page.click('#manualNav [data-msec="09_setpoints_limits"]');
+  // The chapter with the trip table, wherever that is (tools/manual_tables.js).
+  var tripsDoc = require('../tools/manual_tables.js').table('trips').filter(function (l) { return l.player; })[0].file.replace(/\.md$/, '').toLowerCase();
+  await page.click('#manualNav [data-msec="' + tripsDoc + '"]');
   await page.waitForTimeout(400);
   var usDoc = await page.locator('#manualContent .mdoc').first().textContent();
   log.push('US manual setpoints doc length: ' + usDoc.length);
@@ -274,7 +276,7 @@ async function testUnitsAndInstructor(page) {
     throw new Error('XFAIL #111 unexpectedly passes: the manual now re-renders on the units ' +
       'toggle. Promote this to a real US-vs-SI assertion and close #111.');
   }
-  if (!/1200\s*°C/.test(siDoc)) throw new Error('SI manual safety limit expected 1200 °C in the setpoints doc');
+  if (!/1204\.4\s*°C/.test(siDoc)) throw new Error('SI manual safety limit expected 1204.4 °C in the setpoints doc');
 
   await page.keyboard.press('Escape');
   await page.waitForTimeout(200);
@@ -649,8 +651,8 @@ async function testBlockedRodRefusalWording(page) {
     return { type: res && res.type, scan: p ? p.innerText.replace(/\s+/g, ' ') : '', toast: t ? t.textContent : '' };
   });
   var bad = r.type !== 'blocked' || !/Blocked/.test(r.scan) || /Command error/.test(r.scan) ||
-    !/Rods can't move: the reactor trip is latched/.test(r.scan) || /sourced|ML\d{8}/.test(r.scan + r.toast) ||
-    !/Rods can't move/.test(r.toast);
+    !/Press SCRAM once it reads PRESS TO RESET.*The rods cannot move: after a reactor trip/.test(r.scan) || /sourced|ML\d{8}/.test(r.scan + r.toast) ||
+    !/The rods cannot move/.test(r.toast);
   if (bad) {
     console.error('FAIL: a latched-trip rod refusal must draw as a Blocked line in plain words, on the Scanner AND the toast (#818): ' + JSON.stringify(r).slice(0, 400));
     process.exitCode = 1;
@@ -880,7 +882,8 @@ async function testTripBlockPopoverDismissesOnOutsideClick(page) {
     for (var y = sb.top + 8; y < sb.bottom - 8 && !out; y += 17) {
       for (var x = sb.left + 8; x < sb.right - 8; x += 17) {
         if (x > pb.left - 6 && x < pb.right + 6 && y > pb.top - 6 && y < pb.bottom + 6) continue;
-        if (document.elementFromPoint(x, y) !== stage) continue;   // bare board, no control under it
+        var under = document.elementFromPoint(x, y);   // bare board, no control or machine under it (the new board's plant is drawn on layers of the stage)
+        if (under !== stage && !(under && stage.contains(under) && !under.closest('button, input, [data-item], .cc-slot, .cc-tab, .cc-tag, .cp-close'))) continue;
         out = { x: Math.round(x), y: Math.round(y) };
         break;
       }
@@ -1010,7 +1013,7 @@ async function testTripBlockPopoverWidenedDismissal(page) {
       for (var y = sb.top + 8; y < sb.bottom - 8; y += 17) {
         for (var x = sb.left + 8; x < sb.right - 8; x += 17) {
           if (x > pb.left - 6 && x < pb.right + 6 && y > pb.top - 6 && y < pb.bottom + 6) continue;
-          if (document.elementFromPoint(x, y) !== stage) continue;
+          var under = document.elementFromPoint(x, y); if (under !== stage && !(under && stage.contains(under) && !under.closest('button, input, [data-item], .cc-slot, .cc-tab, .cc-tag, .cp-close'))) continue;
           return { x: Math.round(x), y: Math.round(y) };
         }
       }
@@ -1465,6 +1468,24 @@ async function testChartSettings(page) {
   log.push('values match the Indications tab: ' + match.map(function (m) {
     return m.label + ' ' + m.csInd + '/' + m.csPhys;
   }).join(', '));
+  /* The tab shows the number the BOARD draws, its display smoothing included (owner, 2026-12-22), not the raw instrument: hand the
+   * driver's drawn reading a value no instrument has, and the row must print it. */
+  var drawn = await page.evaluate(async function (label) {
+    var D = RD.PwrBoardDriver, was = D.dampedInstruments;
+    function val() { var v = null; document.querySelectorAll('#indicationsList .num-line').forEach(function (l) {
+      if (v == null && l.querySelector('.nk').textContent === label) v = l.querySelector('.nv').textContent; }); return v; }
+    var before = val();
+    document.getElementById('playBtn').click();   // the clock is stopped here, and a stopped plant repaints nothing
+    D.dampedInstruments = function (s) { var o = Object.assign({}, was(s)); o.tavg = 100; return o; };
+    await new Promise(function (r) { setTimeout(r, 900); });
+    var during = val(); D.dampedInstruments = was;
+    await new Promise(function (r) { setTimeout(r, 900); });
+    document.getElementById('playBtn').click();
+    return { before: before, during: during, after: val() };
+  }, match[0].label);
+  if (!/^212(\.0)?\b/.test(drawn.during || '') || /^212/.test(drawn.before || '') || /^212/.test(drawn.after || ''))
+    throw new Error('the Indications tab does not show the number the board draws: ' + JSON.stringify(drawn));
+  log.push('the Indications tab follows the drawn number: ' + JSON.stringify(drawn));
 
   // ---- 5. sideOf's truth table -------------------------------------------------------
   // A physics-only quantity has no instrument selector to tick; a demand has no physics one.
@@ -2106,7 +2127,7 @@ async function testMissionMenuShape(page) {
       if (!s) continue;
       var r = s.getBoundingClientRect(), c = getComputedStyle(s);
       out.badges.push({ tab: b.getAttribute('data-mmode'), text: (s.textContent || '').trim(),
-                        color: c.color, w: Math.round(r.width), h: Math.round(r.height) });
+                        color: c.backgroundColor, w: Math.round(r.width), h: Math.round(r.height) });
     }
     return out;
   });
@@ -3581,19 +3602,22 @@ async function testHeldAndOpenerGlow(page) {
   /* no set_speed here: a speed press is the PLAYER taking the clock (cklAuto.over), which would blind the injection */
   await page.waitForTimeout(1500);
   var still = await page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
+  /* every speed the clock takes is written down as it is set: read a moment later, a slow machine had the rods stopped and 10x back already (GitHub, 1.12.0) */
   await page.evaluate(function () {
-    globalThis.RD.__dev.service().handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
+    var svc = globalThis.RD.__dev.service(), v = svc.timeAcceleration; window.__speeds = [];
+    Object.defineProperty(svc, 'timeAcceleration', { configurable: true, enumerable: true, get: function () { return v; }, set: function (x) { if (x !== v) window.__speeds.push(x); v = x; } });
+    svc.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: -40, speed: 'normal' });
   });
-  await page.waitForFunction(function (st) { return globalThis.RD.__dev.service().timeAcceleration !== st; }, still, { timeout: 4000, polling: 100 }).catch(function () {});
+  await page.waitForFunction(function () { return window.__speeds.length > 0; }, null, { timeout: 4000, polling: 100 }).catch(function () {});
   var mv = await page.evaluate(function () {
     var svc = globalThis.RD.__dev.service(), e = svc.engine && svc.engine.eng;
-    return { acc: svc.timeAcceleration, rod: e ? e.rodSteps + '->' + e.rodTarget : '?', run: svc.running, t: svc.simTime };
+    return { acc: window.__speeds.length ? window.__speeds[0] : svc.timeAcceleration, rod: e ? e.rodSteps + '->' + e.rodTarget : '?', run: svc.running, t: svc.simTime };
   });
   await page.waitForFunction(function () {
     var s = globalThis.RD.__dev.service();
     return s.timeAcceleration === 10;
   }, { timeout: 30000, polling: 200 }).catch(function () {});
-  var after = await page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
+  var after = await page.evaluate(function () { var s = globalThis.RD.__dev.service(), x = s.timeAcceleration; Object.defineProperty(s, 'timeAcceleration', { configurable: true, enumerable: true, writable: true, value: x }); return x; });
   /* before the pull auto holds 1x by design (the action first, then the wait: cklActionPending, #653 S-1) */
   if (mv.acc !== 5) throw new Error('OWNER RULING 2026-09-28 (D): with the bank moving the walkthrough must play 5x — read ' + mv.acc + 'x (rods ' + mv.rod + ', still ' + still + 'x, running ' + mv.run + ', t ' + mv.t + ')');
   if (after !== 10) throw new Error('OWNER RULING 2026-09-28 (D): once the bank stops the step rung (10x) must return — read ' + after + 'x');
@@ -3809,7 +3833,7 @@ async function testSpeedRungGlowRendered(page) {
   });
   if (paused.running) throw new Error('#796 fixture: #playBtn did not pause — ' + JSON.stringify(paused));
   await page.click('#playBtn');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);   // the walkthrough warns for two seconds before it raises the clock (verify_warp_frame.js)
   var resumed = await page.evaluate(function (sp) {
     var b = document.querySelector('#speed [data-speed="' + sp + '"]');
     return { running: globalThis.RD.__dev.service().running,
@@ -3842,7 +3866,7 @@ async function testSpeedRungGlowRendered(page) {
     return { ok: true };
   });
   if (pressed.err) throw new Error('#796 fixture: ' + pressed.err);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);
   var after = await page.evaluate(function (sp) {
     var b = document.querySelector('#speed [data-speed="' + sp + '"]');
     return { accel: globalThis.RD.__dev.service().timeAcceleration,
@@ -3869,7 +3893,7 @@ async function testSpeedRungGlowRendered(page) {
   await page.click('#playBtn');
   await page.waitForTimeout(400);
   await page.click('#playBtn');
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(3800);
   var overHeld = await page.evaluate(function () {
     return { running: globalThis.RD.__dev.service().running,
              accel: globalThis.RD.__dev.service().timeAcceleration };
@@ -3942,7 +3966,7 @@ async function testSpeedRungGlowRendered(page) {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     c.idx = idx; c.stepAt = null; c.awaitingAck = false; c.cmdSeen = true;   // action taken (S-1, above)
   }, jumped.idx);
-  await page.waitForTimeout(2000);
+  await page.waitForTimeout(3800);
   var beforeStop = await page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   if (beforeStop <= 1) {
     throw new Error('#796 fixture: the step did not go back to fast-forwarding (' + beforeStop +
@@ -4105,7 +4129,7 @@ async function testWalkthroughWarpTogglePref(page) {
 
   var j2 = await jumpToRungStep();
   await setSpeed1();
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var offAccel = await accel();
   if (offAccel !== 1) {
     throw new Error('#807: with the box OFF the walkthrough must make NO automatic change — clock read ' +
@@ -4117,10 +4141,11 @@ async function testWalkthroughWarpTogglePref(page) {
   // `wait_speed`/`speed_text` by the checklist renderer) is untouched by this toggle — it is
   // prose describing the step, not a command, and has nothing to do with `cklAutoWarpOn`.
   var advice = await page.evaluate(function () {
-    var el = document.querySelector('.ckl-step .ckl-step-speed');
-    return el ? el.textContent : '';
+    var el = document.querySelector('.ckl-step .ckl-step-speed, .ckl-step .ckl-short-warp');   // the second: a step in the short form
+    var go = document.querySelector('.ckl-step .ckl-go-warp');   // or the button of the same speed in its place, while the clock runs slower than the step suggests (2026-12-26): it changes nothing until it is pressed
+    return el ? el.textContent : go ? go.textContent : '';
   });
-  if (!/Suggested time warp/.test(advice)) {
+  if (!/^Suggested time warp: \d/.test(advice.trim()) && advice.trim() !== 'Go to ' + j2.speed + '×') {   // "Go to", not "Go back to": this run of the walkthrough never had that speed
     throw new Error('#807: the step\'s own "Suggested time warp" text must still print with the box OFF — read "' + advice + '"');
   }
   log.push('OFF: card still reads "' + advice.trim() + '"');
@@ -4130,7 +4155,7 @@ async function testWalkthroughWarpTogglePref(page) {
   await page.click('#cklWarpPrefBox');
   var onBox2 = await readRow();
   if (onBox2.checked !== true) throw new Error('#807: the second click did not re-check the box — ' + JSON.stringify(onBox2));
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var backAccel = await accel();
   if (backAccel !== j2.speed) {
     throw new Error('#807: re-checking the box must resume the walkthrough\'s own pacing — read ' +
@@ -4150,7 +4175,7 @@ async function testWalkthroughWarpTogglePref(page) {
   await setSpeed1();
   await page.waitForTimeout(1000);
   await page.click('#cklWarpPrefBox');
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var relatch = await accel();
   if (relatch !== j2.speed) {
     throw new Error('#807 review: OFF, 1x, ON again on the same step must re-apply the step rung, ' + j2.speed +
@@ -4165,7 +4190,7 @@ async function testWalkthroughWarpTogglePref(page) {
   var offAgain = await readRow();
   if (offAgain.checked !== false) throw new Error('#807 review: the click did not uncheck the box — ' + JSON.stringify(offAgain));
   await page.evaluate(function () { globalThis.RD.__dev.service().handleCommand({ action: 'stop_checklist' }); });
-  await page.waitForTimeout(3000);
+  await page.waitForTimeout(4500);
   var noDrop = await accel();
   if (noDrop !== j2.speed) {
     throw new Error('#807 review: with the box OFF the end of the walkthrough must not touch the clock — read ' +
@@ -4320,12 +4345,16 @@ async function testWatchGlowRendered(page) {
        * grading flags of the render it painted — re-deriving it here from a later tick would race),
        * so it is read off `data-ckl-hl-head`; WHAT that substep lights is recomputed from the step. */
       var el0 = document.querySelector('.ckl-step[data-ckl-step]');
-      var head = el0 ? +el0.getAttribute('data-ckl-hl-head') : -1;
+      /* '3', or since 2026-12-26 '3/d1' (line 2 of the short step is marked and rings its own `hl`) and '3/w' (nothing to press now) */
+      var hd = el0 ? el0.getAttribute('data-ckl-hl-head') : '-1', head = parseInt(hd, 10), mk = /\/(w|d(\d+))$/.exec(hd);
       var sub = head >= 0 && st.accs && st.accs[head];
       if (sub && (sub.hl || sub.hl_watch)) { press = (sub.hl || []).slice(); watch = (sub.hl_watch || []).slice(); }
+      else if (sub && sub.watch) watch = sub.watch.slice();   // a check without lists of its own: what its actions name out of the step's (RD.CklShort.trimWatch, 2026-12-26)
+      if (mk) press = mk[1] === 'w' ? [] : (st.do[+mk[2]].hl || []).slice();
       /* -2: every row met on a step that authors substep lists — nothing pulses, the step's watch
        * list stays (#809 quality pass; `cklSubstepHl`). */
-      if (head === -2) { press = []; watch = (st.hl_watch || []).slice(); }
+      if (head === -2) { if (!mk) press = [];   /* '-2/d2': Continue is lit and line 2 still carries the circle (a list to close, or the standing order) */
+        watch = st.do ? (mk && st.stand && st.do[+mk[2]].when ? st.stand.watch.slice() : []) : (st.hl_watch || []).slice(); }   // a short step that is done marks nothing
       /* The watch count reads `data-ckl-w`, the AUTHORED watch labels: since #809 a watch label wears
        * one of three classes by what its element is (solid indication / dashed checked control / dim
        * card), and the cards derived from a lit control carry the dim class with no attribute. */
@@ -4395,6 +4424,7 @@ async function testWatchGlowRendered(page) {
       for (var b = 0; b < (procs[a].steps || []).length; b++) {
         var st = procs[a].steps[b];
         if (st.hl_watch && st.hl_watch.length) continue;
+        if (st.overtaken) continue;   /* this plant is at power with Source range off, so the walkthrough skips the 1/M steps by itself and their rings go with them (2026-12-26) */
         if ((st.accs || []).some(function (e) { return e && (e.hl || e.hl_watch); })) continue;   /* #809 */
         /* …and the watch fallback too (#653 S-3b): a step with no `hl_watch`, no `hl` and a
          * press-free `control` now paints a STEADY ring off that `control`, so it is no
@@ -4445,7 +4475,8 @@ async function testWatchGlowRendered(page) {
       var b = svc.__origIB.apply(svc, arguments);
       if (b && b.checklist) {
         b.checklist.acc_met = false; b.checklist.awaiting_ack = false;
-        (b.checklist.accs || []).forEach(function (a) { if (a) a.met = false; });
+        /* the last row is the one with the press: the first line of that step only checks two gauges, and a line that asks for no key rings none (critic, 2026-12-26) */
+        (b.checklist.accs || []).forEach(function (a, i, L) { if (a) a.met = i < L.length - 1; });
       }
       return b;
     };
@@ -4786,6 +4817,9 @@ async function testHeldNotePauseResume(page) {
     };
     var out = svc._assembleWithInstructor();   // the rising edge: stamps speed_snap, drops to 1x
     svc._broadcast(out);
+    /* ...and a second broadcast in the SAME task, so one paint covers both. `speed_snap` rides only the first; a UI that
+     * reads it off the painted snapshot loses the reason (CI run 50926719343 hit this by chance and waited 16 s in vain). */
+    svc._broadcast(svc._assembleWithInstructor());
   });
   /* wait on the state, not the wall: 400 ms was too short on a loaded CI machine (run 48671867895) */
   var afterHold = null;
@@ -5781,7 +5815,7 @@ async function testWalkthroughPanelChrome(page) {
       stopInBtns: !!document.querySelector('#cklBtns [data-ckl-stop]'),
       stopInCard: !!document.querySelector('#cklRun [data-ckl-stop]'),
       why: box('.ckl-active .ckl-why'),
-      whyLbl: box('.ckl-active .ckl-why-lbl'),
+      whyLbl: box('.ckl-active .ckl-why-lbl') || box('.ckl-active .ckl-why-tog'),   // the second: More, on a step in the short form
       ackRow: box('.ckl-active .ckl-ack-row'),
       stepTxt: box('.ckl-active .ckl-txt'),
       /* the element that actually SCROLLS the row (not always #cklLog — see cklScroller in ui/app.js):
@@ -5802,6 +5836,7 @@ async function testWalkthroughPanelChrome(page) {
         var w = document.querySelector('.ckl-active .ckl-why'), a = document.querySelector('.ckl-active .ckl-ack-row');
         return !!(w && a && (w.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING));
       })(),
+      short: !!document.querySelector('.ckl-active.ckl-short'),
     };
   });
   /* positive control: the card really is drawn, with a why on the active step — without this
@@ -5861,11 +5896,14 @@ async function testWalkthroughPanelChrome(page) {
    * claim is READING ORDER — the buttons come after the why — so that is asserted on the DOM, and the
    * geometric form still binds unless the row is the pinned one at the log floor. Against the OLD
    * (unpinned) card: order true, and the row sat below the why, so it passes there too. */
-  if (!r.ackAfterWhy) {
-    throw new Error('#687 item 3: Rewind/Continue precedes the why block in reading order');
+  /* A STEP IN THE SHORT FORM IS THE OTHER WAY ROUND (OWNER, 2026-12-26: "You could put more info below the continue bar"): its background
+   * is under the row, in reading order and on the screen. The older form keeps #687. */
+  if (r.short ? r.ackAfterWhy : !r.ackAfterWhy) {
+    throw new Error('#687 item 3: Rewind/Continue ' + (r.short ? 'follows "More information"' : 'precedes the why block') + ' in reading order');
   }
+  if (r.short && r.why.top < r.ackRow.bottom - 1) throw new Error('"More information" (top ' + r.why.top + ') is drawn over the Continue row (bottom ' + r.ackRow.bottom + ')');
   var pinned = r.logBox && Math.abs(r.ackRow.bottom - r.logBox.bottom) <= 2;
-  if (r.ackRow.top < r.why.bottom && !pinned) {
+  if (!r.short && r.ackRow.top < r.why.bottom && !pinned) {
     throw new Error('#687 item 3: Rewind/Continue (top ' + r.ackRow.top + ') is drawn ABOVE the ' +
       'why block (bottom ' + r.why.bottom + ') and is not the row pinned at the log floor (' +
       (r.logBox ? r.logBox.bottom : 'no log') + ')');
@@ -5873,7 +5911,7 @@ async function testWalkthroughPanelChrome(page) {
   /* "Continue is on screen" itself is NOT asserted here: this fixture's step does not outgrow its
    * scroller once the sticky rule is removed (injection run 2026-10-01 stayed green), so a check
    * here could not fail. verify_ckl_relevance's tall-step check carries that claim, injection-proven. */
-  if (r.ackRow.top < r.stepTxt.bottom) {
+  if (r.ackRow.top < r.stepTxt.bottom && !pinned) {   // pinned: the new board's side panel is narrower, a step can outgrow it (2026-12-26)
     throw new Error('#687 item 3: Rewind/Continue is drawn above the numbered step text');
   }
   log.push('buttons: step text ends ' + r.stepTxt.bottom + ' -> why ends ' + r.why.bottom +
@@ -5891,12 +5929,16 @@ async function testWalkthroughPanelChrome(page) {
   await page.waitForTimeout(700);
   var after = await page.evaluate(function () {
     var b = document.getElementById('cklBtns'), p = document.querySelector('#instructorCard .persona');
-    return { personaDisplay: p ? getComputedStyle(p).display : null,
+    /* Restyle, owner 2026-12-22: at rest the heading is hidden under its own tab, and shows when it carries the
+     * unread badge. What this asserts is the walkthrough letting go of it, so the badge is raised for the read. */
+    var bd = document.getElementById('instrBadge'), was = bd.hidden, rest = getComputedStyle(p).display;
+    bd.hidden = false; var lit = getComputedStyle(p).display; bd.hidden = was;
+    return { personaDisplay: lit, atRest: was ? rest : 'none',
              role: (document.getElementById('instrRole') || {}).textContent,
              btnsH: b ? Math.round(b.getBoundingClientRect().height) : null,
              btnsHtml: b ? b.innerHTML.length : null };
   });
-  if (after.personaDisplay === 'none' || !after.role) {
+  if (after.personaDisplay === 'none' || after.atRest !== 'none' || !after.role) {
     throw new Error('#687 item 1: the persona header did not come back when the walkthrough ended — ' +
       JSON.stringify(after));
   }
@@ -5932,7 +5974,13 @@ async function testObservationStepAckButton(page) {
   await page.goto(base, { waitUntil: 'networkidle', timeout: 90000 });
   await dismissMission(page);
   await waitBoardLive(page, 20000);
-  await startWalkthrough(page, 'pwr_tmi2_meltdown');
+  /* No shipped walkthrough has a step with no acceptance predicate since 2026-12-22 (the Three Mile Island walkthrough
+   * held the last), so the first heatup step is stripped to one, before the walkthrough reads the pool. */
+  await page.evaluate(function () {
+    var s0 = globalThis.RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[0];
+    delete s0.acc; delete s0.accs; delete s0.do;   /* and out of the short form: a short step always has checks (run_ckl_short) */
+  });
+  await startWalkthrough(page, 'pwr_heatup');
 
   /* Find the step the report is about — NO predicate, so nothing can grade it and the only way
    * off it is the button. Derived from the running pool, never a hand-written index: the legs
@@ -5947,8 +5995,8 @@ async function testObservationStepAckButton(page) {
     return null;
   });
   if (!target) {
-    throw new Error('#656 control: pwr_tmi2_meltdown carries no predicate-free step any more — ' +
-      'repoint this check at a leg that does, or the class is untested');
+    throw new Error('#656 control: the stripped heatup step did not reach the running walkthrough — ' +
+      'the class is untested');
   }
   log.push('target: step ' + (target.i + 1) + ' (no acceptance predicate) — "' + target.text + '"');
 

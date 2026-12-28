@@ -7,14 +7,7 @@ For the dense engineering rationale behind each change (spec deviations, tuning,
 tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summary.
 
 > **Releasing:** at each `develop` → `main` merge, rename the `## [Unreleased]` heading
-
-### Changed — the stuck relief valve's severity now works, and the TMI-2 meltdown walkthrough uses it (2026-11-13)
-
-- **`stuck_porv_open` severity is the stuck fraction** of one valve's area (#408's ruled meaning). The PWR2 plant ignored it and always stuck the valve fully open. No severity is still fully stuck, so every existing scenario is unchanged.
-- **The meltdown walkthrough sticks the valve 75 % open and keeps the accumulators in service.** Its "close the accumulator valve" step is replaced by AUTO on the steam dump, which holds steam pressure once the turbine is tripped. Measured on the typical route: pumps off at 66 plant-min, 1200 °F (648.9 °C) 15.5 min later, damage latch 34.7 min later, accumulators at 83 % (101 plant-min to that point; about 136 with the recovery steps added later the same day).
-- **Why:** the pressure dip that made the accumulators re-wet the core was the steam dump in average-temperature mode reading a superheated hot leg and blowing the steam generator down (901 → 397 psi (6.21 → 2.74 MPa) in five plant-min), not the leak.
-- **Known understatement:** at 36 % stuck (TMI-2's valve size for this plant's power, by a figure quoted to us and not yet opened), pressure holds near 1025 psi (7.07 MPa) as in 1979 but the cladding stalls at 1450–1620 °F (790–880 °C). 75 % is the smallest measured fraction that reaches damage.
-> below to the version being shipped (`## [Alpha X.Y.Z] — YYYY-MM-DD`) and open a fresh
+> below to the version being shipped (`## [X.Y.Z] — YYYY-MM-DD`; "Alpha" ended with 1.11.2) and open a fresh
 > empty `## [Unreleased]` above it. The version must match the top entry of
 > `changelog.html` and the string in `site/release.js`.
 >
@@ -36,6 +29,780 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 > recover. Nothing below `Alpha 1.0.0` was ever downloadable.
 
 ## [Unreleased]
+
+## [1.12.0] — 2026-12-28
+
+### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)
+
+- **A digit typed at once after the press on a number box stays.** The box selected its number a second time a moment later; on a slow computer 75 went in as 5 (GitHub run 52272911007). Typing now cancels that second selection. Two checks per browser engine in `verify_number_box_ui`.
+- **Saves of 1.11.2 in Startup Part 1 load with a warm pressurizer.** A save from before 1.12 holds one temperature for the whole pressurizer shell. Spread over the new slices it was cold steel in the steam: pressure fell from 687 to 486 psi (4.74 to 3.35 MPa) in ten minutes, the accumulators emptied, and step 9 could not be finished. Such a shell now starts at its steady temperature (`restoreShell`, `pwr2_pressurizer.js`).
+- **A walkthrough says at once when the shutdown rods go in, and what to press.** One press on INSERT under SHUTDOWN in Startup Part 3 step 4 sent them all the way in; the card asked for the control rods and boron, and the reactor tripped 33 plant-minutes later. The first line now reads: "Shutdown rods are going in and can trip the reactor. Press WITHDRAW under SHUTDOWN once. They come back out by themselves." The clock goes down to 10× when the line comes, and Continue stays dark until they are out. Put right after 1 plant-minute they are back 2 to 4 minutes after the press, and this step and the next can be finished, in every step. It stands in every step that needs them out: Startup Part 1 from step 3, Parts 2 and 3, Hold Full Power, Pressure Control, Steam Generator Level, Shutdown Part 1.
+- **A trip block that the plant took off is asked for again.** Under 8 % power the plant takes the BLOCK off IR HIGH FLUX and PR HIGH (LOW SETPT) by itself. After the shutdown rods had been in, Startup Part 3 then tripped at 25 %. Steps 2 to 5, and Startup Part 2 for SR HIGH FLUX, now say "IR HIGH FLUX does not read BLOCKED and can trip the reactor. Press TRIP BLOCKS, then BLOCK on that row once." The clock goes to 1× until it is done, then back.
+- **No reading ticks a check while the shutdown rods move, nor in the 2 plant-minutes after.** On their way out they made Startup rate read +0.31, which ticked "+0.15 or more" in Startup Part 2 step 12, and the step could not be finished. Migration: a save without the new `sd_t` field has no such wait.
+- Startup Part 3 step 2 says to open Letdown when it reads ISOLATED with Pressurizer level above 20 %, as steps 3 to 5 do.
+- **Number boxes with a mouse: a click after an arrow selects the whole number again.** Up arrow, click, 2200 went in as 22220036 and set 2500 psi (17.24 MPa); in LOAD 95 became 9591. The next click places the cursor, as before. An arrow on a typed number outside the limits steps from the old number: "22" and the up arrow gave 1700 psi (11.72 MPa).
+- **The word beside the Continuous action is "Out of range" whenever the reading is.** With Load still at 90, ΔREF +12.0 °F (+6.7 °C) read "In range". What to press stays the Load.
+- **"The plant lowered Load" is shown only when the plant did it.** After a player's own 100 to 90 the step asks for the number again. Migration: a save without the new `load_said` field loads as before.
+- **INSERT and WITHDRAW under SHUTDOWN are lit only while the shutdown rods move that way.** INSERT stayed lit after a new plant and dark after a reload.
+- The Instructor tab no longer says "held steady" for up to 5 s after a sudden change.
+- Main menu: xenon is explained in the Hold Full Power line, and Reset after Startup Part 3 names "10 % power (Mode 1)".
+- On a phone held upright the step's number stands beside "All walkthroughs"; it scrolled half out of sight.
+
+### Fixed — from the play test of 1.12.0-rc4 (2026-12-27)
+
+- **INJ FLOW reads what the pumps deliver.** The board used the retired plant's full scale, 324 gpm (1,226 L/min), and read 9 % low; it now takes the plant's own 355 gpm (1,344 L/min), as the charts did.
+- **MODE on the ECCS TANK reads NO POWER, in red, when the injection pumps are called for in a blackout.** It read NOT AUTO with the switch in AUTO.
+- **The walkthrough no longer goes from 10× to 60× while a press is needed.** Letdown ISOLATED took the mark from WITHDRAW at ΔREF −40 °F (−22 °C) and the clock went up. It stays at 10× or less while the Continuous action or a line that puts something right waits for the player.
+- **A loaded walkthrough has a way back.** Rewind step returns to the moment the saved game was loaded, on that step and from the later ones, and the trip notice names it. Saves are unchanged.
+- **Startup Part 3 step 3 lets go of WITHDRAW at ΔREF −5.0 °F (−2.8 °C), not −3.0.** Measured on three seeds with the line followed: boron typed 20 plant-minutes late, the water goes on to +6.3 to +7.0 °F (+3.5 to +3.9 °C), before +7.1 to +7.9 °F (+3.9 to +4.4 °C); typed 30 minutes late, +8.5 to +9.2 °F (+4.7 to +5.1 °C), no better than before.
+- **A clock the player set to 1× or 5× stays there when a rule asks for 10× or less**, also after the rule is over. It went up to 10× and stayed (letdown ISOLATED or ΔREF at −12 °F (−6.7 °C) in Startup Part 3 step 4).
+- **Nothing automatic makes the clock faster than the speed the player pressed, or than the speed an alarm or a failure set.** Startup Part 3 step 4 went from 1× to 10× and 60× after an alarm when ΔREF or Letdown asked for a press and was put right; from 1× to 10× while WITHDRAW was held; and to 60× after 1× or 5× was pressed with WITHDRAW held. It holds until the player presses a speed or the step's next wait begins.
+- **The time beside an alarm is right after a rewind and in a loaded game.** Trip at 21 s, Rewind step, trip at 45 s showed 00:00:21. The times are now kept in every saved game and Rewind point. Migration: a save without the new `alarm_times` field shows the moment it was loaded.
+- **In Cooldown, and after your own SCRAM in Shutdown Part 2, an alarm that slows the clock brings the "Go back to 60×" button, and the clock no longer rises by itself.** In Cooldown step 11 it had gone from 1× to 10× and 60×. After a trip nobody asked for, nothing changes.
+- **Shutdown Part 2 explains the amber RESTORE button in the step where it lights.** It turns amber 5 to 11 s into step 1, or 18 s into step 2 from 100 % power; the line stood only in step 2. Cooldown step 1 says that it can stay amber.
+- **Cooldown step 11: the Instructor and the card ask for the same change of Cooler flow.** The Instructor said 3 where the card said 12. It also says nothing while the card counts the 10 plant-minutes after a change.
+- **The new heater line in "Steam break outside containment" moves no other line's number in the usage counts.** A line that is hidden unless it is needed is not sent and not counted, so the list has nine lines there, as in 1.11.
+- **A saved game keeps the speed the player chose in that step.** It loaded at the step's own 60×. Migration: a save without the new `player_clock` field loads as before. Rewind still starts the step over.
+- Steam break outside: the times and the level hold for a valve shut between 55 and 75 s (28 to 42 min; 17 to 27 %).
+- **The clock comes back to 60× when a rule asked for something for a moment only.** In Cooldown step 11, Cooler flow raised just before "Out of range" left the clock at 10× through the wait, with no line marked.
+- "In range" and "Rising toward" beside the Continuous action no longer change places on gauge noise.
+- The Instructor's report names the failure that was armed when injected, in place of "It".
+- A phone held sideways in free play says to hold it upright. The line can be dismissed.
+
+### Fixed — what the first Linux run of 1.12.0-rc4 showed (2026-12-27)
+
+- **Three Mile Island: the last five steps read ~10 h 30 min and ~11 h 45 min** (were ~10 h and ~11 h). Followed at their cues they come between 10 h 8 and 10 h 58, and between 11 h 19 and 12 h 15; which one depends on the last bit of the computer's arithmetic. Manual ch7 the same.
+- New board (`?board=new`, hidden): the divider keeps a drag when the board draws it again under the hand; a slow machine lost the size.
+- The gate takes a `linux` score for ten runners whose failing lines there are all the hidden 1.13 board's, in GitHub's wide fonts.
+
+### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Full Power
+
+- **One press on TRIP BLOCKS, one change, shown at once.** The word on the button waited for the next broadcast, and a second quick press undid the first. The word now changes with the press, and further presses in the 0.7 seconds after it do not count.
+- **Startup Part 3 step 1 says that the TRIP BLOCKS rows are only a check.** They read BLOCKED already, and a press takes the block off. The rows have no outline while they are right. If one is not, the step says to press BLOCK on it once.
+- **While WITHDRAW or INSERT is held because the step asks for it, the clock runs at 10× in every row.** On "Type 100 in Load" of step 4 the clock stayed at 1x for as long as the button was held.
+- **Steps 3 and 4 say why Load must follow at once.** Less boron warms the water, in step 4 also the rods, and the higher load takes that heat away. In step 4 the Instructor (test builds only) says it too when Load still reads 90 and ΔREF has passed +5.5 °F (3.1 °C). Before Load is typed, step 4 asks for the Load and not for INSERT.
+- **Step 4 waits for the full 100 MW.** Step 5 starts with something new: 5 plant-minutes of steady temperature.
+- **Hold Full Power step 3 says that the rods can end near 627, the top, and why that is fine:** steps 4 and 5 lower the boron, and the player moves the rods back in.
+- **Shutdown Part 1 lists "Pressurizer Pressure Low" in steps 2 and 4 too**, as possible. On the plant that Startup Part 3 leaves, it comes 8.5 plant-minutes into step 2 and is still on in step 4; only step 3 named it.
+- **Hold Full Power step 5 no longer says "hold WITHDRAW" and "do not withdraw" at once.** With the rods at 610 to 616 and the water under 575 °F (302 °C) both lines were due. WITHDRAW now stops at 610, and the boron line takes over.
+
+### From the play test of 1.12.0-rc6 (2026-12-27)
+
+- **Hold Full Power is public.** It stands in the menu between the startup and the shutdown parts, and Startup Part 3 leads into it. The roadmap, home page, README and manual count it.
+- **The six gauges at the top draw the last 10 minutes of plant time** (3 minutes until now), on both boards and at every speed. A plant younger than that shows as much as there is. Rewind cuts the line back, a new start clears it.
+- **The frame and tab of the fast-forward are darker**, #73828f in place of #8393a0. From one speed to the next the old dashes fade out and the new ones fade in over half a second; the clock itself changes at once. With reduced motion there is no fade, and a slow machine gets four steps.
+- **The Instructor's trend words and last line stand still.** With a coolant pump seal leak the text changed 269 times a minute at 1×, now 0.6; at 60× 93, now 2.3 over four plant-hours. A trip still shows within 10 plant-seconds. A word turns when its reading has gone back by a set amount, and "steady" no longer comes and goes after a change of speed.
+- **Sound stays in the test builds, and the public build does not mention it.** The steady turbine and pump tones are out of the test builds too. The manual's lines about sound are gone.
+
+### Fixed — from the first Linux run of 1.12.0-rc5 (2026-12-27, GitHub run 52184001699)
+
+- **A drag inside a number box selects the digits it was dragged over.** In Chrome a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. One press still selects the whole number.
+- **A number box takes only a plain number.** 2,200 and "22 35" sent the box's lowest setting, 1700 psi (11.72 MPa). A comma between thousands and the box's own unit are read; anything else is refused, also before a press on an arrow, the box flashes and the old number comes back. A number outside the range still becomes the nearest limit, with the flash.
+- **Two taps on a number box of the phone select the number.** In Safari's engine 2200 typed after the second tap went in as 22002235 and sent the maximum. The same after an arrow was tapped.
+- Startup Part 1: Pressurizer Pressure Low goes out above about 2160 psi (14.89 MPa); the card said 2175.
+- **Pressurizer Pressure Low and Very Low go out once.** They go out 10 psi (0.07 MPa) above their limits, 2149 and 1800 psi (14.82 and 12.41 MPa), and come in where they did. On a slow heatup the wavering gauge could bring the alarm back for a second or two, and the walkthrough no longer called it Expected (1 of 60 measured climbs). The two walkthrough lines that named 1800 psi say about 1810.
+- **The step's current action comes back into view** also when the mouse left the step and returned between two redraws of a slow page. Before, the page still took the player for somebody reading further down.
+- A gauge trace whose color lasts one sample is drawn with three points; Safari can lose the color of a line of two.
+- Checks: the small-break list's "settles near 120 psi" is held to its mean and to 95 % of the time, not to its extremes (90 to 138 psi, or 0.62 to 0.95 MPa, over ten seeds; 42 s of 55 minutes beyond 25 psi). Announcements and board sizes are loaded again a second after the press, not in the same millisecond. `verify_first_play_ui` has no `linux` score any more.
+
+### Fixed — from the play test of 1.12.0-rc5 (2026-12-27)
+
+- **The injection pumps show no discharge pressure without power.** Station blackout, then a 40 % small-break LOCA: DISCG on the ECCS TANK read 1,383 psi (9.54 MPa) beside INJ FLOW 0. The auxiliary feed pump already read 0; the cooldown pump has no pressure reading.
+- **A number box that takes no number now is gray and says why when pressed** (DUMP SETPOINT while the card reads TAVG, ADV SP unless MAN is lit). The reason stands where a refused button puts it.
+- **Digits that belong to a number box are no clock keys.** 135 typed on the locked DUMP SETPOINT, or typed again right after Enter, took the clock to 600×. From Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 seconds pass without a digit (after a locked press, from the first digit on).
+- **Davis-Besse: the STOP row lights when STOP works**, 60 s after injection starts, not at once. New field `eccs_stop_ready` in the control state; saves are unchanged.
+- **Cooldown step 11: the card and the Instructor (test builds only) name the same Cooldown rate**, below −90 °F/hr (−50 °C/hr); the message said −92. The two orders for a slow cooldown no longer overlap in words.
+- Startup Part 2 step 11 asks for and ticks at one number, 9.0e-9 A. It is the number that was graded.
+- Main Menu's Continue names a scenario. It said "Free Play, Mode 3, Hot Standby".
+- Scenario lists: a range of times stays on one line. Chart names: no word breaks in the middle ("Containmen / t Press" at 1366x768).
+- Wording in four scenario lists, Cooldown step 11, Raise Power and the trip report.
+
+### Fixed — from the reviews of the merged candidate (2026-12-27)
+
+- **A workstep that only opens or closes a list gets its X from the press**, not before (Startup Part 2 steps 9, 12, 16; Startup Part 3 step 1). Continue does not wait for it.
+- **The accumulator valve opens above 1615 psi (11.13 MPa); only closing is refused.** Startup Part 1 step 14 said the opposite and asked for a Rewind.
+- The trip report names the alarm list as the board in front of the player does, and the causes in the trip notice use the board's names.
+- Presses in the Announcements are no plant commands in the usage numbers.
+- Continue in the Main Menu names the step that opens.
+- The button after a slowed clock reads "Go to 600×" when the clock never ran at that speed.
+- Two text reviews: nine walkthroughs, the Instructor, two scenario lists, manual chapters 1 to 8.
+
+### Fixed — the way back to the time warp (2026-12-26)
+
+- **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".** It is not offered where it would lead into the same drop again.
+- **Holding a rod button at 1× no longer keeps the clock there.** With SLOW lit it goes up to 10×, after the usual two-second notice. A 1× the player pressed on that step stays.
+
+### Added — continuous actions in the walkthroughs (2026-12-26)
+
+- **What has to stay in range through a step stands over the worksteps as a "Continuous action"**, with its own circle and a word for its state: in range, falling or rising toward a limit, out of range. When it is due its line is marked first.
+- **After the plant lowers Load by itself the rods come first, then the Load**, in Raise Power 3, 4 and 5. In step 5 only "Type 100 in Load" was marked, with the water 19 °F (10.6 °C) too hot, and the reactor tripped within 70 plant-seconds.
+- The continuous action also speaks while Continue is lit.
+- The button "Leave it" on the Instructor's messages reads "Dismiss".
+- **A gauge is marked for watching only when a sentence of the step says what for.** With Continue lit none is.
+- The thumbs at the end of a walkthrough are gone; a line offers the feedback form.
+
+### Changed — the walkthrough menu, the introductions, the tab's name, step 1 (2026-12-26)
+
+- **A walkthrough opens as a card in the Main Menu**, one at a time: its introduction, how long it takes and Start. The step card carries no introduction any more. At the end of a walkthrough the next one is offered with one line and Start.
+- **All nine introductions are new**: what the plant is doing, where you take it and by what means.
+- **The side panel's first tab is named for what runs**: Walkthrough, Scenario, or Instructor in free play.
+- **A walkthrough always opens at step 1.** Worksteps the plant has already done carry their X and Continue is lit; before, the steps were skipped. A save comes back on its own step. What a step grades is unchanged.
+
+### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
+
+- **The list "Checks" under the steps is gone.** Each action says what must be true for it to be finished ("Wait for Primary pressure to read 665 psi. Keep Subcooling above 20 °F.").
+- **One open circle, left of the number of the workstep in work**; a circle with an X on each finished one; only a number on the rest. A finished one whose reading falls out again is in work again.
+- A "Keep ..." sentence turns yellow while its reading is out of range.
+- **On a phone the finished worksteps fold into one line**, "1 to 3 done"; a tap shows them. It never changes under a finger.
+- What a step grades, the order of its checks and when Continue lights are unchanged.
+
+### Fixed — "More information" holds the story of the step and nothing else (2026-12-26)
+
+- The thirteen old notes that still stood under the story are gone. What the player needs of them is a line that shows when it applies.
+- **Raise Power says what to do when the plant lowers Load by itself:** hold INSERT until ΔREF is below +5.0, then type the Load again. Before, the marked action asked for the Load while the water was still too hot.
+- **"Takes about" is right on a plant that comes from the part before.** The first cooldown step takes 3 plant-minutes if the boron is already there, not 60. The route tests now hold these times on every chained ride too.
+- The heat left right after a stop from full power is about 6 % of that power, not 2 %.
+
+### Added — an "Expected alarms" section in the walkthrough steps (2026-12-26)
+
+- **A shut steam dump is no longer yellow during a heatup.** Below normal temperature with the reactor shut down, closed is right, so the button is white and leaves "Needs attention".
+- **A step that raises alarms lists them between the actions and Continue**: the name as the alarm list has it, when, and why it is normal; "possible" when it comes in some runs only, "On" while it is on. The alarm list marks the same alarms "Expected".
+- Steps carry one `alarms` list in place of `alarm`, `expect_alarms` and `predicts_alarms`. The clock drops for the same alarms as before, but for those named below.
+- Alarms that come together for one reason share one line, then a row for each name.
+- **The step card fills the Instructor panel.** It scrolled in the upper half over an empty lower half. "Needs attention" keeps the room of one line below it. A second or third line still takes room from the card and can lift Continue, by up to 82 px in a 998 px high window; that room is then kept to the end of the step.
+- **"Expected" means this raise of the alarm, not its name.** A trip the player did not press is never Expected; an alarm that goes out and comes back on a later step is not either. After a reactor trip or safety injection that the step does not list, nothing is Expected until Rewind or a new start. A save made before this shows such an alarm without the word.
+- Raise Power 3 to 5 no longer list Heatup Rate High (a limit), and steps 4 and 5, Lower Power 2 and 4 no longer list Pressurizer Pressure Low (it came only after a mistake). The clock drops to 1× for them.
+- Shutdown 3 and Cooldown 1 no longer hold the clock through Cooldown Rate High or Pressurizer Pressure Low: only a trip from high power raises them.
+- Lower Power 2 no longer announces three alarms that came on none of the measured rides.
+
+### Changed: "More information" in the walkthroughs (2026-12-26)
+
+- **The background of each step is new and is one story through a walkthrough.** It says why the step is done and what happens in the plant. It no longer repeats alarms or holds instructions: those are actions, checks, or lines that appear when the plant needs them.
+- **It stands under Rewind step and Continue**, open at first. Close it and it stays closed until you open it again, also on your next visit. Opening or closing it does not move Continue.
+- **Waits have one place:** "Takes about 4 plant-minutes" beside "Checks".
+
+### Changed — the shutdown starts make decay heat (#863, #887; 2026-12-26)
+
+- **Hot Standby and Cold Shutdown (and the unlisted Mode 4 start) are a plant that ran at full power and shut down 90 days ago.** They made 0.01 W; they make 0.077 % of rated, 230 kW, with no xenon. Shutdown cooling carries it: Cooler flow starts at 10 % in Cold Shutdown. Boron, rods and the startup are unchanged (critical at step 492 before and after).
+- **Startup Part 1 takes about 7½ plant-hours, was 8**, and Pressurizer level peaks near 52 %, was 43 %. Step 8 sets Cooler flow to 0. Migration: an old save keeps the decay heat and the Cooler flow it was saved with (its slow decay group is shared out over three).
+- **Decay heat follows the published curve out to 90 days** (six groups, were four); the first 28 hours move by at most 1.4 %.
+
+- Usage data counts Save, Load, a save that did not open (one of three reasons) and Continue
+  (walkthrough or free play, age band). New event `save_use`, not a `command`. The Worker must be
+  deployed before these are stored.
+- Fixed: picking the same save file a second time did nothing. It now loads again.
+
+### Added — announcements in the Main Menu (2026-12-26)
+- A section at the top of the Main Menu says what is new, with a link to the quick tour, the changelog and, once it has an address, the classic board. It is open by default. Hide folds it to one line with the newest title, until a newer entry exists. Entries are data in `site/news.js`.
+- Closing the changelog or the legal pages over the Main Menu or Settings no longer starts the plant behind that window.
+
+### Fixed — LATCH after a trip, and the messages on a phone (2026-12-26)
+- **A turbine trip sets Load to 0.** Westinghouse's digital turbine control does (US patent 3,934,128: on an unlatch the reference and the demand "are immediately reset to zero"; its example is a fossil unit, and it says the design also suits nuclear ones).
+  The old load came back whole at LATCH: 120 s after a full power scram the turbine tripped again on high steam generator level after 4 to 5 s, each time. A number typed while the turbine is
+  tripped stands in the box, and the turbine climbs to it from 0 at Load rate after LATCH. `tb.refReset` is in the save; an older save made while tripped gets the reset on its first step.
+- Shutdown Part 2 has two steps: "Type 0 in Load" is gone. A save on the old step 2 or 3 opens on step 2.
+- On a phone a message stands over the plant drawing, not over PLAY and the gauges; a tap closes it. Every message stays 2 s plus 45 ms a character, 5 s at least for a refusal.
+- `test/board_names.js` checks that a key named with its heading or its tab belongs there.
+
+### Changed — 1.12 ships the board of 1.12.0-rc3 (2026-12-26)
+- The new board below waits for 1.13: `?board=new` opens it on a test build, never on the live site or in the offline file (`ui/board_choice.js`). Walkthroughs, messages, scanner, tour and manual name the board that ships (`ui/board_words.js`, `Blueprint/manual_new_board.txt`).
+- On its phone page the finished worksteps fold to one line, by touch and by Enter.
+
+### Added — the new desktop board and the phone layout, for 1.13 (2026-12-26)
+- The board has a drawing of the plant and one panel of controls with six tabs. Rods, Load and SCRAM are always in sight.
+- The phone shows the same board upright, with gauges on top and the tabs at the thumbs.
+- Leaks and breaks are drawn at their place.
+- The pumps are one piece: the suction opens through the rim, nothing lies over the blades, and the water runs on from pipe to casing to pipe. The condensate pump hangs straight under the condenser, the polishers stand beside it. On the phone the feed pump no longer covers the auxiliary feed turbine (`test/verify_phone_cards_ui.js`).
+- After a trip the report says what to do now. On the Simplified PWR it asks for less feed when the feed is still high.
+
+### Changed
+- **Three walkthrough texts name their tab on the phone**: Coolant flow in Startup Part 2 step 1, Letdown in Raise Power steps 3 to 5, Cooler flow in Cooldown step 11. Gate: `verify_walkthrough_board_ui`, every name looked up on the running board.
+- The outline comes from one table, `RD.CKL_HL`, with the 1.12 code in `ui/app.js` (`cklMarked`). `RD.CklShort.ring` and `test/run_ckl_rings.js` are gone; `test/ckl_ring.js` reads the new names. Kept from them: a cue is forgotten on another timeline, and a set of taps rings its own direction.
+
+### Fixed — six small fixes (2026-12-26)
+
+- **Very hot steam at high pressure keeps losing density as it heats** (#563 item 7). It used to stop changing above about 4000 kJ/kg. Only a badly damaged core gets there; every cooler state is unchanged to the last digit.
+- **A command the plant refuses says why in plain words, and what to do** (#568 item 4). The engine and the shell attach a sentence per register to each interlock; the service returns it as `blocked` / `INTERLOCK` instead of throwing. `cmd()` in `ui/app.js` no longer rewrites codes.
+- **Refusals name the new board's keys, headings and tabs, and the way out by its cause.** The turbine LATCH refusal names the failure that took the condenser or the feed pumps (grid power, circulating water, air leak); a refused trip reset names the standing cause, which the control kernel used to hide behind a general text. Gate: `run_pwr2_kernel` group R checks every key, tab, heading and valve against the board (`test/board_names.js` `unknown`), 5 new injections.
+- **Refusals and the charging, letdown and seal injection rows follow the Units setting** (#840 F8).
+- **Declared: the low pressurizer pressure trip stays armed below 8 % power** (#842, `DESIGN_COMPANION.md` 8.64). No plant change.
+- **A walkthrough restarted with `start_follow` gets the plant's normal automatic controls** (#905), as `start_checklist` does.
+- **COOLDOWN RATE reads 0 °F/hr on a steady plant** instead of flickering between -1 and +1 (#923). Rates of 4 °F/hr (2.2 °C/hr) and more show as before.
+
+### Changed — rulings of 2026-12-26
+
+- **ECCS STOP is refused after a failed scram while the reactor trip breakers are still closed (#829)**, and the message says what to do: ROD MG twice, or insert both banks. It works once both banks read 0, past the 60 s relay. The trip signal alone used to count as open breakers. Gate: `run_pwr2_shell` (+4 checks, +2 injections).
+
+
+- **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f. On the card board and the phone it stands on the plant, at the free place nearest the button. Gate: `verify_first_play_ui`.
+- **Background text under More is shorter: three sentences in most steps, never more than five** (#815). 42 texts rewritten; no number changed. Gate: `run_style`, five at most.
+- **Walkthrough steps say again what the short form had left out** (owner, 2026-12-26). Startup Part 2 step 12 says on its face that the wait takes about 20 plant-minutes, that REACTOR POWER reads 0.0 % for more than half of it, and that this is normal. SR, IR and PR are spelled out beside their buttons, RATE names its card, and the
+  STEAM DUMP steps say where the status word is. Under More: why the steam dump's AUTO turns yellow, the 17 % level trip, rods that stop at 103 %, LETDOWN that shuts by itself, a LOAD the plant lowered, and what a late withdrawal costs. Measured numbers: `Diagnostic/TUNING_LOG.md`, 2026-12-26-develop-d.
+- **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f.
+
+### Changed — Startup Part 3 and Hold Full Power after the second review (2026-12-26)
+
+- **Hold Full Power no longer waits for a rod position.** Steps 3 to 5 ended on CONTROL ROD POSITION 600, which no line told the player to do. Step 3 now waits for the water to fall below 575 °F (301.7 °C) and asks for WITHDRAW until 577 °F (302.8 °C). Steps 4 and 5 end on BORON STATUS HOLD and
+  580 °F (304.4 °C) or less. MEASURED, 4 seeds, chained and from the menu: 3 or 4 holds, 173 to 213 plant-minutes, 573.9 to 590.5 °F.
+- **Let go of the rods inside the range**, not at the number that started the move: ΔREF −7.0 to −3.0 and +7.0 to +5.0 in Startup Part 3, 575 to 577 and 588 to 586 °F in Hold Full Power. The rule stays lit until then, and goes out as soon as the gauge on the board shows it.
+- **The clock comes down to 10× once when the rods are needed**, with a short note, and never while a rod button is held.
+- **Boron steps print the player's own next number** ("Type 847 in the BORON box and press Enter. That is 10 ppm lower.").
+- **The outline stands on the control the marked line names, and not before its cue**, in all nine walkthroughs (`RD.CKL_HL`, `ui/manual_procedures.js`). Read by script before: 126 marked lines had the outline on another control, on none, or too early; Startup Part 2 step 11 said "tap WITHDRAW" with INSERT outlined.
+  It is dark while the card counts a wait. Pressure Control step 2 outlines OFF at 2200 psi (15.17 MPa), and asks for MANUAL again only while the spray is off and pressure is above 2205 psi (15.20 MPa). A cue is forgotten when plant time goes back (Rewind step, a loaded save).
+- **Startup Part 3 step 4 keeps ΔREF between 0.0 and +7.0** and lets go of WITHDRAW at +2.0 °F (1.1 °C), not +3.0: ΔREF rises on after the rods stop, and step 5 opened above its own +3.0. **Hold Full Power step 3 is done at 577 °F (302.8 °C)**, not at rod step 617 under a held button. With the rods at 627 the note at WITHDRAW says so in place of "Keep holding."
+- SLOW is a check of its own in the first step that needs it. After a trip no rod line is marked. A save made in one of the changed steps keeps its ticks on the right checks (`accs_from`).
+- An injection in `run_walkthrough_routes` that throws or changes nothing now fails loudly.
+
+### Changed — Startup Part 3 after the owner's play (2026-12-25)
+
+- **A held WITHDRAW goes on after a rod stop.** The 103 % stop reads a noisy gauge; one reading over the line ended the whole hold. The rods now wait while the stop stands and move again when it clears, for as long as the button is held. A note at the button names the stop.
+- **Startup Part 3: LOAD 90 first, then RATE 1 and LOAD 100.** Keeping ΔREF in range is a numbered step, with the rod moves under it. The line that is due is marked "Now", and only then are the rod buttons ringed.
+- **Startup Part 3 and Hold Full Power: SLOW rods and one clock speed** (owner, 2026-12-25). The clock no longer changes from 60× to 5× under a held button. A rod rule ends at a reading ("hold WITHDRAW until it reads above −3.0, then let go"), not
+  at a step count. With MED or FAST lit the clock stays at 10× or less, and a yellow line says "Press SLOW". MEASURED, seeds 42, 7, 1 and 2: Startup Part 3 takes 6 holds and 81 s on the clock, Hold Full Power 3 to 6 holds and 201 to 233 s, no trip.
+- **Both parts end cooler.** Startup Part 3 ends with ΔREF at −5.0 to +3.0 °F, Hold Full Power at 584 °F (306.7 °C) or less. From 588 °F the first load cut of Shutdown Part 1 lit the high temperature alarm (594 °F, 312.2 °C). Its step 4 no longer ticks "OUTPUT near 30 MW" for a moment on the way down.
+- **Hold Full Power keeps one range, 575 to 588 °F, in every step.** Goal line, actions and rules say the same thing, and the part opens with a short description.
+- **The line under a range says what is true.** It read "in range" while another line came first. Yellow is out of range, green is in range. Red is for a trip or an alarm.
+- **Letting go of a rod button is never refused**, and a save made while the button is held does not move the rods after the load. New command `rod_speed`; `rod_groups[].speed` follows the press. Gate: `run_rod_hold`.
+- A walkthrough can open with a short description of the part (Startup Part 3 has one).
+- "More" on a finished walkthrough opens. The button to the next walkthrough is filled.
+
+### Changed — screens and Safari (2026-12-26)
+
+- **Lessons are hidden in every build**, the test site and a local copy included (were: test site only), until they are reworked on the new
+  diagram (owner, 2026-12-25). `?flags=+openers` switches them on for one page load.
+
+- **An arrow beside a number box changes its own box** (review, 2026-12-26). The arrows' invisible 24 px tap areas reached over the next box. MEASURED on the older board at 390x844 and 1366x768: LOAD's arrows moved RATE, the heater arrows moved the
+  pressure setpoint, SG FEED's up arrow was partly the STEAM DUMP setpoint's, and on a phone the charging box (in MANUAL) could not be tapped. Each area is now cut out where another control is drawn (`clipZones`, pwr_board.js) and unchanged elsewhere.
+  In 1.11.2 too, but for LOAD, whose RATE box is new. Gate: `verify_phone_ui` `covered`.
+
+- **Phone: Set sends the typed number in Safari** (review, 2026-12-26). In free play the number box took the press on its own Set key as a press on the box and cancelled the touch; Safari then sends no click, so Set did nothing and BORON went
+  back to its old value. MEASURED in WebKit 26.5 by touch at 390x844 and 375x667: 0 commands from Set in all ten boxes, now 1 each. The box leaves a key inside it alone (`buildNumber`, pwr_board.js). Not in 1.11.2, which has no Set key.
+  Gate: `verify_phone_ui` `setkey`, `slide`, `arrows`, `dead`.
+
+- **The pipes no longer flash in Safari** (owner, 2026-12-26: "strobing /flashing on most of the pipes"). WebKit can lose the colour of a straight line of two points when part of the page is redrawn, so a pipe turned gray for a frame or more. MEASURED in
+  WebKit 26.5 at 1x: 76 of 90 frames showed a gray pipe, now 0. Straight lines on the board are written with their middle point (`StdPipe.pointsAttr`); nothing else about the drawing changes. Gate: `verify_pipe_flicker` (new).
+- **The trip notice, after a play test of rc2** (2026-12-25). ROD MG TRIP is named as the start when the low pressure it causes trips the reactor (MEASURED 26 s later at full power, 205 s at Raise Power's start). The low-pressure cause gives its
+  limit, 1775 psi. "Before the trip" is only said of a step that began with the reactor untripped, with the number of presses that reach it (`checklist.trip_rewind`). On a touch screen, a tap that has ended no longer holds the notice out of view.
+  A double-click on Rewind step (under 400 ms) goes back one step, not two.
+
+### Changed — up to rc2 (2026-12-25)
+
+- **When the reactor trips during a walkthrough, the notice says what tripped it** (2026-12-25). "The reactor tripped: PRESSURIZER LEVEL rose to 87 %." It takes the protection system's first cause, so later trips do not replace it, and a
+  Rewind clears it. A safety injection names the reading that started it (new `rps_state.si_cause`). A turbine trip does not trip this reactor by itself; MEASURED at full power, the pressure does 7 to 8 s later, and the notice says both. A cause
+  without words keeps the old text. The words are `InstructorLayer.tripWhy`. Cooldown needed no change: MEASURED with SCRAM pressed in each of its 14 steps, every step finishes and the notice never shows. On a phone the panel now shows the notice when it comes up; it was
+  scrolled past it; not when it is in view already, and not under a pointer that is moving there. The cause is held until the reactor is untripped, because ECCS STOP clears `si_cause`: the notice lost "SG PRESS fell so low". It is saved with the walkthrough
+  (`trip_cause`); an older save without it takes the cause from the protection system. The numbers come from `rps_state.trip_setpoints`. Only the first sentence is bold. Gates: `run_checklist` 9c, `verify_instructor_ui`.
+- **Phone: the Cooldown card reads "No flow" in red when a blackout stops the cooldown pump** (review, 2026-12-25). It said "In use" in green because it read the chosen lineup, not the pump. Gate: `verify_phone_ui` `noflow`, red on its injection.
+- **A walkthrough left waiting does not get stuck** (review of 1.12.0-rc1, 2026-12-24). MEASURED on the full stack. Lower Power 1 was checked against BORON CHEM, which the player's own boron moves: 890 typed as told lost its tick after
+  4.7 to 5.1 plant-minutes, and the card asked for 890 with 890 in the box. It is now checked against the number on the card (`num` on the row, `_doNum`; saved as `do_num`, an older save with the tick on takes the number in the box). Raise Power 3
+  stands its OUTPUT checks down with the rods at 619 or more and GOVERNOR at 100 %, as step 4 does, so the player reaches step 5's boron line (180 and 300 plant-minutes: never finished before). Hold Power 5 goes dark after about 21
+  plant-minutes because xenon cools the water and OUTPUT sinks under 98.5 MW; the card's WITHDRAW and boron orders bring it back in 45 to 99, so it is unchanged. New: `run_ckl_wait` (four parts), every step of the nine walkthroughs after 5, 30 and 60
+  plant-minutes. Four waits end in a trip and are accepted by name: Startup Part 2 steps 10 and 12, SG Level steps 2 and 4; their cards say to go on at once or within 5 plant-minutes.
+- **Walkthrough words** (writing review, 2026-12-24). Alarm lines use the board's alarm names. The number the player types is the BORON target everywhere. Shutdown Part 1 step 5 taps INSERT from 557 °F, the number it waits for (555 before).
+- **A saved walkthrough loaded from a file shows its card** (2026-12-24). Settings, Load on a fresh page restored the plant but left the Instructor panel empty; only Continue in the Main Menu showed the step. Also in 1.11.2. `applySave`, ui/app.js.
+- **Raise Power has five steps, not ten** (2026-12-24). The player lowers the boron first, sets LOAD to 100 once at RATE 2, and holds WITHDRAW for ten steps when ΔREF goes out of its range. MEASURED, seed 42 from the menu: 60 plant-minutes, 10 holds, no taps. A save of the older nine-step or ten-step version opens on the matching step (`remap`). Lower Power asks for RATE 5, because the climb ends at RATE 1. ch5 §5.4, the home page and `SHORT_STEP_GUIDE.md` follow.
+- **Walkthrough checks are true now, not once** (play-test, 2026-12-24). A check on a switch, a block, a valve, a typed number or a level goes off again, and Continue with it (`RD.CKL_NOW`). The automatic time warp waits for the number that was asked for. The Instructor speaks when a trip block is let go in Shutdown Part 3 or LOAD is set far over 10 MW in Startup Part 2. Startup rate above +1.0: 8 taps, not 1. A save keeps what a "lowered by" check started from (`accs_open`; an older save keeps its tick). Startup Part 2 step 12 waits for REACTOR POWER at 5 % or less, and above that asks for feed first, then INSERT. Shutdown Part 3 step 6 checks the SPRAY box, not the flow: after 14 plant-minutes the pressurizer was full, the flow read 0 and Continue went dark. `run_ckl_now`.
+- **"Alpha" is gone from the name** (owner, 2026-12-24). The version is plain `1.12.0`; the badge on every page, the home page's first tile
+  and the in-app banner went with it, and the build label is the commit alone. Entries, seals and tags up to `Alpha 1.11.2` keep their name;
+  `run_release` refuses "Alpha" from 1.12.0 on and a bare number below it.
+- **Phone diagram: thin lines tie readings to their parts** (owner, 2026-12-24). Spray, heaters and the relief pipe (was "Tailpipe") stand beside their own part; the pressurizer temperature is new; Governor and Vacuum moved to where their line is short. "Injection" is "Safety injection", "Pump" is "Flow". `verify_phone_ui` checks both ends of all 15 lines.
+- **Help and design text:** the misleading gauge is no longer offered as a theme (owner, 2026-12-24).
+- **Short walkthrough steps**: the suggested time warp follows the row the player is on, the 1/M plot's predicted rod stop can stand in an action,
+  a phone card says "press Enter or Set", and the closed phone line names the action that puts a broken limit right. All nine
+  walkthroughs use the form; what each step grades has not changed. After a first-time reader's report: More's text scrolls into view when it opens;
+  "scroll for more" shows whenever the button row covers something; one action is marked, and it types and presses Enter; the checks stand under
+  the word "Checks"; "Press Continue" is said once; a number stays with its unit; the time warp is worded as a suggestion and is silent at 1×
+  unless the clock runs faster. On a phone the closed step reads "Step 2 of 5" with the whole action in two lines at 360 px (`run_ckl_short` fails
+  on a longer one), Continue is quiet unlit and solid green lit, and the head above the step takes 49 px (was 84).
+**Website: the reactor is the main picture, About and Physics rewritten (owner, 2026-12-24).**
+- Home: the reactor and its coolant loop at 100 % power (a phone gets the vessel alone, 200 px wide on a 393 px screen); the button stands above the picture on a phone; the whole board moved to "In the simulator"; the phone note says to hold the phone upright.
+- Home, FIG. 3 recorded again with today's plant: load 50 to 75 MWe drops Tavg 20 °F (11 °C), and unloading to 40 MWe peaks at 2268 psi (15.64 MPa).
+- About rewritten. Physics: four experiments to try (load cut, heat after a trip, xenon, flow with the pump off), three measured numbers beside published ones, and what is left out. Its charts count time from the event, and xenon reads "% of normal".
+- `tools/capture_site_shots.js` takes the pictures by name (`--only`) and drives the plant to what each caption says.
+
+- **The two short walkthroughs come first** (owner, 2026-12-24: "Offer the two short ones first"). Pressure Control and Steam Generator Level
+  head the list as "Warm-Up", and the first is a new player's NEXT; a player who has finished any part of the cycle keeps NEXT there. Each
+  finished warm-up offers the next one at its own starting condition (`next_fresh`). Both are public now (`site/flags.js`).
+- **A speaker icon beside Main Menu mutes and unmutes the sound** (owner, 2026-12-24); the volume stays in Settings. It follows the `sound` flag, still preview.
+- **On a phone held upright, the Main Menu, Manual, Help, Feedback and Settings windows fill the screen** (owner, 2026-12-24): keys are at least
+  44 px high, the manual's chapters are a row above the page instead of a column beside it, and Help describes the phone's layout. A text box
+  is 16 px, because Safari zooms the page for a smaller one.
+- **The feedback window leads with the box you write in and Send; the email address comes last** (owner, 2026-12-24: "It doesn't look like
+  they can send feedback from the sim it directs them to the email."). The result of sending now shows beside the Send button.
+- **Readings on the plant diagram are tied to their parts** (owner, 2026-12-24: "it's not clear what they are referring to in the diagram to a
+  new player"). PZR SPRAY stands by the spray nozzle, PZR TEMP by the water and HTR PWR by the heater rods, and their box is gone. The
+  relief pipe's temperature shows its name, TAILPIPE, which the board never drew. Ten readings have a thin line to their part: those four,
+  relief tank pressure, hot leg, cold leg, steam flow, turbine steam flow and condenser vacuum. `verify_board_leaders.js` holds each line
+  to its reading and its part at four window sizes. The phone keeps its own layout.
+- **Tests:** the Instructor rule parts are sixteen, the board driver has a part D, GitHub's work is nineteen groups. No check lost.
+- **What to do only if a gauge is off stands apart from the numbered actions**, in Raise Power, Hold Power, Lower Power 2 to 5, Startup 10 and 11 and Cooldown 11. "If ΔREF is below −1.5, tap WITHDRAW" is
+  no longer number 2 of a list. Such rules stand under the list, and the one that applies lights up. On a phone the closed line then says the button,
+  the number of taps and the wait; before, it never showed the INSERT rule. A noisy gauge does not make it flicker (at most 5 changes in a
+  plant-minute, 69 if the gauge is read bare), and no line moves. The text of both walkthroughs is new: ΔREF and xenon are explained in a goal line, and the order to tap
+  INSERT at 619 (Raise Power 9) shows only at 100 MW, so a player who obeys it at 95 MW no longer gets stuck. Grading is unchanged.
+  "Once per degree" is now "once for each degree away from 0". Lower Power says how many times to tap INSERT at each temperature, and to wait a plant-minute.
+  Startup 10's closed line no longer asks for WITHDRAW again after the player lets go, and Startup 11 keeps saying INSERT until the rods are down. Cooldown 11 asks for
+  COOLDOWN RATE only after 10 plant-minutes, when it has settled, and covers a rate above 0.
+  (`when`, `line`, `pace`, `rules`, `until.latch`, `after_s`, `still_s` in `RD.CklShort`; `run_ckl_phone_line` and `_b` play six walkthroughs by the closed phone line alone)
+- **A number typed wrong once no longer ends a walkthrough.** With 12, 20, 40 or 60 typed in LOAD for 15, 30, 50 or 75, Raise Power waited for an OUTPUT that
+  never came and tripped 37 to 98 plant-minutes later; 98 for 100 never finished, and Lower Power tripped with BORON 920 for 680. The card now asks for the
+  right number again in all nine walkthroughs, and shows no done mark for a number the board never read. Three checks wait for their own number
+  (BORON 855, BORON 680 or BORON CHEM plus 30, HX SPLIT 0); before, any number ticked them. A player who left Raise Power 10, Hold Power 5 or Lower Power 4
+  running for 80 plant-minutes gets the way back and finishes. (`do_ever`, `exact`, `boron_gap_ppm`, `load_walk_mwe`; `run_ckl_phone_line_c`)
+- **After the taps, the card counts the wait.** A newcomer who tapped whenever the rule was lit needed 123 taps in Raise Power, ran the rods to 614 and took the water to
+  592 °F (311 °C) in step 9. The lit rule now becomes "Wait a plant-minute: 40 of 60 plant-seconds." after a set, on the card and on the closed phone line, and is judged
+  afresh when the count ends (10 plant-minutes for HX SPLIT, 5 in Hold Power). The same player now needs 91 to 97 taps and stays at 586 °F (308 °C) or below
+  (`do_wait`, `wait_s`, `n`, `deg`). A set of taps is never cut short, and a new step, a Rewind or a load is safe.
+- **Raise Power says in advance how far ΔREF falls and that it comes back**, has a line for water that is too hot (above 588 °F, 309 °C), asks for LATCH if the turbine trips, and can end
+  the boron wait of step 9 early when ΔREF already reads +7.0 °F. Lower Power 1 does its sum itself, Lower Power 5 has a line for water left too warm, and Pressure Control 3 has one for pressure
+  that went too low. Cooldown 11 no longer asks for SPRAY again after the player switched it off. The walkthroughs are called by the names on their buttons ("Startup Part 3").
+- **After a reactor trip that ends a walkthrough, Continue goes dark** and the message stands once, in the red box. Cooldown, and Heatup before the shutdown rods are out, need no reactor that
+  can run: they go on after a SCRAM, with no box (`trip_ok`). The planned stop at the accumulator valve no longer reads as an emergency, a hold that
+  starts over says "counting again", a finished walkthrough opens at its first line, and the Main Menu names every starting condition in words. Heatup 10's subcooling peak is about 140 °F (78 °C), not 149
+  (MEASURED 139.6 to 140.0 on three seeds).
+- **Walkthrough wording, second pass**: every rule is a full sentence ("If the water is above 584 °F, tap INSERT 3 times."), the words over the rules say what to do
+  when none applies, each goal line in Raise Power gives one reason, and the boron is always "lower the BORON number by".
+- **The PWR on a phone held upright** (free play): the plant diagram is rearranged for the screen, with six gauges on top, status cards
+  and readings beside the machines, and every desktop control in a sheet that opens when you tap its machine, with the machine still in
+  view. A tap on a number box selects the old number, and a Set key beside it sends the new one. The line under the clock says PAUSED, how
+  much plant time a fast clock has passed, and why the clock slowed. Two labels show only while the accumulators inject or the atmospheric
+  dump is open. Alarms, Chart, Instructor, Speed and Menu open as panels. Walkthroughs, scenarios, scripted starts and lessons keep the
+  older phone layout; all but the lessons open at the Instructor's text, and a scenario's list opens at its first line. In that older layout
+  a Set key stands beside the number box you are typing in. A tap on a top gauge opens its trend. With no panel open, a message such as "State saved" stands over
+  the steam pipe at the top left; one longer than three lines covers the steam dump reading while it shows. (`ui/phone_view.js`, `verify_phone_ui.js`)
+  Its labels name their fonts: with a device's own default (DejaVu on Linux) they ran together, and `wide_font.js` could not see it because
+  `system-ui` came first. `verify_quickwins_ui` checks 14 alarms in the phone's Alarms panel.
+- **The small-break list's last row checks off in every game** (2026-12-24): it waited for subcooling and pressurizer level to come back
+  together, and on 3 of 16 seeds and on CI (run 51518140595) they never did. It now goes by subcooling above 20 °F (11 °C) alone, which
+  comes at 98:49 to 99:43 on all 16 seeds. ECCS STOP there still uncovers the core, 1 h 23 min later.
+- **The Raise Power boron-wait check shows on every ride**, so the count no longer moves with the seed (138 to 141 over 8 seeds).
+- **Instructor rules, review of the page version** (preview only). New rule in Raise Power: the two startup trips are no longer blocked. Without it a player
+  who latched a tripped turbine as told could trip the reactor on IR HIGH FLUX. After a SCRAM the messages written for a trip now show. A save with half-empty
+  accumulator tanks, made with the Instructor off, is reported again. One action per line; messages that name T-HOT and T-COLD say where they are on the diagram;
+  a turbine that trips a second time brings LATCH back; the page says once that a step is paused; the reason given for shutting the spray no longer claims that the coolant pump needs 335 psi here.
+- **Instructor rules follow the ten-step Raise Power and the charging-pump spray** (preview only). Cooldown: "spray shut early" now goes by what the
+  player set and by 330 psi (2.28 MPa); new `cooldown.spray_left_on` speaks below 315 psi (2.17 MPa) in steps 11 to 13. Heatup: an accumulator valve
+  forgotten above 1615 psi (11.13 MPa) is simply opened, with no detour and no Rewind. Raise Power: INSERT until 580 °F (304 °C), not 585 °F (307 °C). When a message slows the clock, the player is told once: no
+  second toast, no line under the speed buttons, and the paused card no longer repeats the message.
+- **The Instructor's rules speak in the walkthroughs, preview only** (flag `instructor_rules`, off for the public). A message in the Instructor tab says
+  what is off, why, and the one next thing to do, and lights that control. It can pause the step; "Leave it" lets it go on. The state rides saves and
+  Rewind. While on, the rules take over from the walkthrough watchdog and hide the note sentences they replace.
+  `heatup.heaters_early` speaks in AUTO or above 12.5 % by hand: 13 % held from step 1 opened the relief valve before 330 °F (166 °C), 12 % peaked at
+  408 psi (2.81 MPa). `RD.INSTRUCTOR_NOTES` names a sentence by how it begins, so a reworded sentence shows again and `run_instructor_rules_a` reddens.
+- **Instructor rules, third review round** (not wired to the simulator; no page loads them). Two rules spoke to a player who was only slow: power 9.6 to 10 % in step 15 of Startup Part 2 once OUTPUT reads 8 MW, and IR HIGH FLUX in step 16 before BLOCK was pressed. New rules in Startup Part 2: main feed isolated (RESTORE, then AUTO), main feed left out of AUTO, turbine tripped, trip blocks released, letdown shut. The gpm advice is silent while main feed is isolated or in AUTO. In Shutdown Part 1 WITHDRAW is no longer asked for with the rods all the way out: Rewind to step 5. "LATCH was refused" says what to press for each cause. `run_instructor_rules` runs in six parts, with a new check on all six walkthroughs: a player who waits 20 plant-minutes before each press.
+- **Instructor rules, second review round** (not wired to the simulator; no page loads them). "LATCH was refused" shows only after a refused LATCH and goes when the turbine latches; no doubt comes from elapsed time any more. When AVG COOLANT TEMPERATURE does not agree with T-HOT and T-COLD, SG PRESS decides which side is wrong. New rules: letdown shut in Shutdown Part 1, power above 9 % too early in Startup Part 2. SPRAY 50 is not asked for from PRESSURIZER LEVEL 80 % up. `run_instructor_rules` 107 to 148.
+- **A break in the cold leg passes what a real one can (#946).** The hole now chokes: hot water and steam
+  leave no faster than critical flow allows (homogeneous equilibrium model, checked against the NRC's Moody
+  readings), where before it passed up to about four times that. With the loop stopped, the hole takes water
+  while the pipe's level stands above it and steam once it is below, and water in the cold leg drains into
+  the vessel. Measured, pump stopped at 60 s with every injection train working: the 40 % break peaks at 1053 °F (567 °C)
+  where it melted fuel at 3362 °F (1850 °C) before; every size to 70 % stays under the 2200 °F
+  (1204 °C) limit. Breaks of 85 % and 100 % still damage fuel. The 70 % is with the charging pump running and
+  power on: with charging off the 65 % break damages fuel at 40 min, and a blackout over the first 10 min
+  damages it at 70 % at 23 min. The tube rupture is unchanged: it passes up to 1.20 times the critical flow for
+  under a minute, then about 1.02 times.
+- **The reactor coolant pump seal leak chokes too (#946).** Its area grew from 0.12 to 0.163 cm² so the leak at full
+  power is the same 1.82 kg/s at 100 %, and at power nothing moves: containment, pressurizer level and the safety injection
+  at 7 h 5 min all repeat. It leaks less once the water nears
+  boiling, and up to a third more when the plant is cold (400 psi (2.76 MPa), 200 °F (93 °C): 1.17 kg/s, was 0.86). With a station blackout, 100 % leak, 3 h: 64 % of
+  the coolant is left where 31 % was, and the core stays covered where it uncovered at 2 h 11 min. A saved leak
+  loads as the same leak at full power.
+- **The guided small-break accident runs a 20 % break (0.62 in², 4.0 cm²), not 5 % (#946).** Same steps in the same order, now in
+  1 h 40 min and not 2 h 34 min: stop the reactor coolant pumps at 1 min, start the cooldown at 5 min, accumulators at 33 min, then
+  the low-pressure pumps hold the plant near 100 psi (0.69 MPa). The pump step says what it does. Old saves of the list load and run
+  on with their 5 % hole; the 600 psi row's tick is dropped.
+- **Lesson 1's outline round the cooling tower follows the tower** (2026-12-23): it took in the drifting vapour, whose top wanders over 17 px, so its height was the moment it was drawn (CI run 51489043629).
+- **Raise Power's cap of 8 taps in one go is graded as the cap** (`set_cap`): the old proof waited for a step to run long, which no seed of 8 did on GitHub's processor. Without the cap the player taps up to 17.
+- **BORON STATUS has a line of its own** (2026-12-23): beside its label, "DILUTING 749→" ran up to 28 px into it at every window size. `verify_quickwins_ui` QW17.
+- **The operator's manual is rewritten in eight chapters** (owner, 2026-12-23). The in-app and web manual is now
+  `Manuals/ch1`-`ch8` and a contents page. The former chapters are in `Blueprint/manual_record/`; the checked
+  development tables are in `Blueprint/PLANT_DATA.md`; 12 stays in `Manuals/` and left the pack. Board **Manual §**
+  links, old web addresses (redirects) and the runners follow.
+- **Pressurizer spray with the coolant pump stopped comes from the charging pumps** (#973, owner 2026-12-23). Same control.
+  Hot Standby, pump off, 100 % for 600 s: 1892 psi (13.04 MPa), was 1270 (8.76); no spray 2203 (15.19). No charging flow or no
+  power, no spray. AUTO does not use it (WTSM 4.1, 10.2). PZR SPRAY shows the reason when nothing can flow. Its water leaves
+  the cold-leg stream, so mass and energy are counted once. The separate `set_aux_spray` command is gone. Saves: `_pzAuxKgs` is
+  new and reads 0 when absent; a save in mid-spray with the pump off carries on from the charging pumps.
+- **Shutdown Part 3 step 11 shuts the spray on pressure** (#973): below 330 psi (2.275 MPa), about 10 plant-minutes after the pump stops, 26 after a run at full power;
+  it waited for 47 °F of subcooling margin, which the weaker spray no longer reaches while the plant is hot. HX SPLIT is steered from the start of the step. Mode 5 at
+  376 psi (2.59 MPa), was 208. Board: the three spray messages start under the PZR SPRAY label, and NO CHG FLOW reads NO CHARGING.
+- **Raise Power's long step 4 is two steps** (owner feedback, 2026-12-23): step 4 now ends steady at 15 MWe and step 5 at 30 MWe. Step 4 had 11 lines; the
+  two have 6 and 5. The actions, their order and the grading did not change, and later steps moved up by one, so the walkthrough has ten steps. A game saved in
+  the old numbering loads on the same line of the same work (`proc.split` and `splitSaved` in the instructor layer; 36 of 36 saves written by the
+  old version landed right). Step 4 now names the Pressurizer Pressure Low alarm it can light.
+- **Raise Power 7 says what to do about a shut letdown** (2026-12-23): a player who came back about 30 plant-minutes after setting LOAD 50 tripped on pressurizer level high in step 7 without a word
+  about it. Step 6 now says to pause before stepping away, and step 7 to reopen letdown. Lower Power 2 and 4 name three more alarms they can light. Steps 4 and 5 of Raise Power are shorter.
+- **Heatup, Cooldown: four card statements put right** (2026-12-23): the pressurizer level peaks near 43 %, not 34; the accumulator valve still opens above 1615 psi but cannot be shut; HX SPLIT is set before ALIGN, since it may stand at 100 % (61 °F in 5 minutes, MEASURED).
+- **Lesson 1: the strip chart's gear button stands inside the chart** (#972). Its time buttons were wider than elsewhere, so the gear stood 18 px over the alarm panel at 1366x768.
+- **Lesson 1: the part names on the drawing take the same room in every font** (#972). In a wide font (GitHub's, 18 % wider) "Steam generator" ran onto a valve reading.
+- **Walkthrough routes: a break is proven on the first seed that shows it** (rc32 CI run 51458348844, part J 135 of 138). GitHub's processor takes another path
+  from the same seed, and three breaks aimed at one seed stayed blind there. The runner now tries up to eight, and a red on another seed counts only if the
+  unbroken ride is green on it. MEASURED: a break emptied on purpose fails after all eight; without that control it had passed on seed 99.
+- **Three Mile Island re-timed on the plant whose pressurizer loses heat and drains** (#972, 2026-12-23). MEASURED seeds 42, 7 and 4660: the core uncovers at
+  1 h 27 min (was 1 h 29), the fuel is damaged at 2 h 9 min (2 h 11), the block valve shuts at about 10 h (11) and the last STOP and RCP ON come at about 11 h (12).
+  Then ten hours with nothing pressed: 2,225-2,233 psi, over 100 °F of margin. The HEATER AUTO step no longer un-checks for about 50 seconds when PRESSURIZER LEVEL dips under 17 % and the
+  heaters cut out and come back by themselves. Manual chapter 08 carries the new numbers.
+- **Three Mile Island follows the 1979 order to the end** (owner, 2026-12-23). After ECCS START at 3 h 20 min: STOP when the pressurizer
+  reads full, START again when the loop is still boiling, open the block valve at 7 h 30 min, close it when the containment hydrogen alarm lights
+  (with cold water over trapped gas: RCP ON first), HEATER AUTO, STOP on SUBCOOLING MARGIN and PRESSURIZER LEVEL together, RCP ON, and LETDOWN open again if the pump start shut it. The plant then stays stable for ten hours
+  with nothing pressed (it lost its margin after three, and asked for START again without end). A block valve shut too soon un-checks and asks to be
+  opened again; a melted core ends the list with a result line. The STOP at 75 % inventory and the letdown row are gone. A core saved by 1 h 40 min
+  goes straight to the last three steps. A step cued on a reading lights its card only once the reading is there. Older saves renumber (list rev 5).
+- **The accumulator valve starts open in Three Mile Island** (owner, 2026-12-23): the operators' interviews say it was shut during the
+  accident, not before. The tanks never discharge on the list's route.
+- **The time warp frame goes round the plant diagram, on all four sides** (owner, 2026-12-23: "only visible on the top"). On a computer
+  that draws without a graphics card the still frame was drawn along the top edge only, to save drawing. All four sides cost nothing
+  measurable there: 9.8 redraws a second with and without the frame at 2391x1293 (software drawing, 60x). `verify_warp_frame` 55 to 69 checks.
+- **The clock stands at the top of the side panel** (owner, 2026-12-23), with Play beside it and the speed buttons under it; the logo (with room for its version in a wide font) and
+  the tool row are below. The phone layout is unchanged. `verify_panel_ui` 34 to 36 checks.
+- **The pressurizer spray pipe runs straight down to its own place on the cold leg** (#972, owner, 2026-12-23): it jogged left and met the leg opposite the
+  ECCS pipe, so the two read as one pipe passing under it. The ECCS keeps its joint, now a plain tee, 20 px away. The arcade board's spray pipe is straight too.
+- **The strip chart draws the plant's indications** (#972, owner, 2026-12-23): in Learning mode it drew the physics. Physics now stands only where the plant has
+  no instrument (reactivity, decay heat, coolant inventory), or where you pick it. An indicated line is averaged over 6 plant-seconds (3 before) and at
+  least 60 samples, and keeps the edge of a trip or a valve. At steady full power the power, Tavg
+  and hot leg lines wander over 2 to 8 % of their lanes in the 1, 5 and 30 minute windows (physics 0 to 6 %). The number beside it is the one the board shows.
+  On the arcade board the hot leg reading moved left of the spray pipe, which ran through its digits.
+- **No shaded area round a steady strip chart line** (#972, owner, 2026-12-23): it was sensor noise. Shading now marks only a swing the line hides, such as a
+  pressure spike or a relief lift between two points at 600×. The chart knows each instrument's noise from its own data, so a swing
+  that repeats (a relief valve cycling) is drawn: 8.4 to 15.6 psi (0.06 to 0.11 MPa) of the gauge's 11.0 to 19.6 psi (0.08 to 0.14 MPa).
+- **The steam generator walkthrough's three level steps draw both SG Level lines** (#972): the gauge solid, the true level dashed, as their notes say.
+- **Raise power step 4 takes about 1.5 to 2.5 minutes of real time again** (it was 5 to 7.5). In steps 4 to 7 the card now asks for ΔREF between −1.5 and +5.0 °F (−0.8 and +2.8 °C) for half a plant-minute before the next load increase; it asked for ±1.5 °F (±0.8 °C) held for 2 plant-minutes, which meant inserting rods against the falling boron. Step 9 still holds ±1.5 °F at full power. The whole walkthrough is about 50 plant-minutes, was about 70. The alarm notes of steps 4 to 7 are re-measured. Step 6 no longer makes the player wait on boron once the water is warm, step 7's Heatup Rate High no longer slows the clock, and Continue stays lit for a player who stops to read on steps 4 to 7, and lines 4i, 5c and 6d say to press ⏸ (Pause) or tap INSERT. New checks ride a player who reads for 8 s a row: no step may take more than 180 s of real time, or 300 s for one who taps every 90 s.
+- **Raise power steps 8 and 9 name Pressurizer Pressure Low.** On the pressurizer that loses heat it can light as the last load increases cool the water. Step 9 did not declare it, so the clock dropped to 1× and the step took 274 s of real time; it takes about 65 s. Three figures in the step text and the measured figures in the manual's Ch 04 §PWR-N07 are taken again.
+- **Startup Part 2 moves the rods faster** (#972, owner, 2026-12-23): step 5 asks for FAST rods, so the button is held about 33 seconds instead of 49.
+  Step 6 asks for MED. Step 7 asks for MED instead of SLOW and stops at rod position 465, held about 6 seconds instead of 18; the clock plays 5× there
+  while the rods move. Steps 5 to 8 take about 137 seconds instead of 160.
+- **Pipes match the machines** (#972, owner, 2026-12-23): steel walls lit from the upper left, shaded water, real bends in place of sharp corners, weld lines at
+  bends and tees, and tees whose mouths flare into the main pipe.
+- **Moving water has the reactor's look everywhere** (#972): thin streaks in the water's own color replace the dark dashes in the pipes, tees, valves, pump
+  necks, steam generator tubes, condenser tubes and cooling tower. Speed still follows the flow, and with no flow the streaks fade and stand still.
+  In the steam generator they run in one piece from the hot leg, through the bottom and the tubes, to the cold leg, at the loop's measured flow (the tubes'
+  streaks and bubbles ran at one fixed speed, and the bottom showed no movement). Its four pipe connections are drawn alike, with a neck and a flange clear of
+  the shell; the bottom has a thick wall, a tube sheet and a divider plate. It draws 18 boiling bubbles at full power instead of 38, a little larger.
+- **Water, steam and a mixture differ in shape, not only color** (#972): steam is soft wisps that curl; bubbles and steam pockets have a dark edge and, in thin
+  pipes, fill the width.
+- **Each valve you can work on the diagram has an OPEN or CLOSE button beside it** (#972, owner, 2026-12-23): the PORV, its block valve, the accumulator
+  isolation valve, the AFW block valve and the MSIV. The word is the action, read from the indication. Closing the MSIV still takes two presses; the button
+  itself now reads `CONFIRM?` in yellow, and the separate tag over the turbine valve is gone.
+  When a walkthrough outlines one of these valves, its button is outlined too. The ADV caption moved beside its number, out of the MSIV's outline.
+- **Tees are one piece of pipe** (#972): no flanged tee piece, on any of the nine junctions; walls, colour, steam and moving marks run through the join.
+- **An open relief valve lights up** (#972): the PORV, the pressurizer safeties and the atmospheric dump, in one style, while they pass steam. The atmospheric
+  dump's plume points left and grows with the opening; the STEAM tile is 24 px narrower to give it room.
+- **Holding Enter on a board button is one press** (#972): it repeated about 30 times a second, so 0.9 s on the MSIV button sent 17 commands past its
+  two-press guard, and a held Enter on SCRAM tripped the reactor and then reset the trip. The same on the simplified and arcade trip buttons. The number
+  arrows still repeat.
+- **An open atmospheric dump with no steam behind it shows none** (#972): in cold shutdown, 1.8 psia (0.012 MPa), it was lit with a full plume.
+  The steam sound follows the same rule for both steam dumps: it hissed at -32 dB there.
+- **A selected OFF, STOP or ISOLATE that is right has a darker white border** (#972): 7.8:1 on its key, was 11.8:1.
+- **The nuclear instruments card is 7 px shorter**, clear of the rod drives (#972): 4.7 px apart at 1366x768, 6.8 px at 1600x1000.
+- **Equipment that stood on the diagram as cards is drawn as machines** (owner, 2026-12-23, #972): two resin vessels for the condensate polisher, a motor-driven and a turbine-driven
+  aux feed pump, the refueling water tank under the ECCS pump, the volume control tank between letdown and charging, one accumulator whose level follows its fill, and a relief tank on
+  saddles. Readings sit on the machine or on a small panel fixed to it, with room for their widest values. New `true_state` fields `afw_motor_pump_turning` and `afw_turbine_pump_turning`. `comp_plant_machines.js`.
+- **The water's path through the reactor can be followed** (owner, 2026-12-23, #972): a faint band with bright streaks from the cold leg, down, round the bottom, up the core and out at the
+  hot leg, warming in color. It moves with the measured loop flow, so natural circulation creeps (it stood still when the pump was off). Raster cost of the vessel alone 1.02 ms a paint against 1.03 before; the machines were not in that measurement.
+- **A computer that draws without a graphics card has less to redraw** (owner, 2026-12-23: "Still getting strobing of some elements like
+  the strip chart, instructor block and vital gauge strip."). Measured with software drawing at 2391x1293: while an alarm flashed the
+  browser redrew the whole window 60 times a second, now about 11, and the page is 2 layers instead of up to 36. **The strobing is not
+  confirmed cured**: no test here has shown what causes it. With 64 MB of drawing memory on a loaded machine the strip chart blanked in 3 of
+  35 frames before and 2 of 31 after, which is no difference. On such a computer alarm flashes still blink, all in step, and valves
+  change position without a slide. A computer with a graphics card that was slow for a few seconds stayed that way until a reload; it now
+  goes back after 30 s of fast frames, then 2 min, 8 min and so on if it is slow again. `verify_paint_strobe`.
+- **Scenarios light the board only when you must act** (owner, 2026-12-23): an event lights nothing by itself, a step that is yours
+  lights the smallest card that holds its control (ECCS, not INVENTORY), and pointing at any step still shows its parts.
+  A step reached with the Tab key now lights its parts too.
+- **The repair tag on the AFW valve in Three Mile Island is blank** (owner, 2026-12-23): the word TAGGED is gone.
+- **AUX FEED WATER is a real switch, and it is in AUTO when the plant is running** (owner, 2026-12-23: "Shouldnt AUX FEED WATER be in
+  AUTO when the plant is running?"). STOP was lit at full power while the pump still started 0.1 s after a loss of feedwater, whatever had been
+  pressed. Now AUTO lit means the automatic starts are on (the card reads STANDBY, RUNNING or HOLDING). STOP stops both pumps and
+  turns those starts off (SECURED); it is red in Modes 1 to 3 and white in Modes 4 and 5. AUTO with main feed in service starts nothing
+  and returns a running pump to standby; with main feed off it starts the motor-driven pump. Hot and cold shutdown start in STOP. A
+  save made before this loads in AUTO. Raise power 13c stops the pump with STOP and 13d presses AUTO, and the cooldown presses STOP once residual heat removal
+  cools the plant (10b). MEASURED, seed 42, selector in AUTO: loss of feed, loss of offsite power, station blackout, large break, valves
+  failed shut, failure to scram and Three Mile Island start and feed exactly as before; in STOP no pump starts in any of the seven. `run_pwr2_fwi_stack` check 8.
+- **Pressurizer (lane/phys, 2026-12-23):** after a steam line break, primary pressure no longer drops 84-134 psi (0.58-0.92 MPa) in one step as the pressurizer fills (now at most 17). Spray heat goes to the coolant loop (#857), the vessel's metal gives up only what the water receives, and cold water leaving the pressurizer cools the loop. The energy check in `run_pwr2_engine` is strict. The vessel's steel now stands in ten slices, each on the water or steam beside it: under water it boils the water and follows saturation in minutes, in steam it lags, and steam condenses on it when it is the colder.
+- **The pressurizer loses heat to the room (#855)** (owner, 2026-12-23: "Build the heat loss from the pressurizer."), 16.7 kW hot, out of its outer steel, plus a
+  bypass spray of 1/840 of full spray (#767). AUTO holds full power within 1 psi (0.007 MPa) for an hour (it crept up 15) with HTR PWR at 11 to 13 %; heaters OFF loses 110 psi
+  (0.76 MPa) an hour (was 2). Both cold starts boot with the heaters in MANUAL at 8.9 % (#865). A save from before loads with its vessel already losing heat.
+- **Retimed on that plant:** cooldown step 11 needs one spell of spray, not two (rows 11e and 11f gone; pressure peaks at 299 psi (2.06 MPa), 116 psi (0.80 MPa) under the cold relief);
+  small break's cut-back cue 2 h 30 to 2 h 34 min; steam break outside, pressure back at 2,200 psi by 34 min (was 28);
+  pressure control step 6 waits for 2,225 psi, was 2,230 (AUTO settles at 2,234). HEATER MANUAL is green below 350 °F (177 °C) up to 12 %, the cold lineup, and yellow above that.
+- **Lesson 1, second beginner trial and wide fonts.** The SCRAM outline stood 16 board px low at every window size, because its four numbers were
+  written by hand: every outline is now taken from the board's own drawing. A pipe can be clicked along its whole length, a near miss says that it was
+  close, and Show me keeps the part outlined. Go on stands under the text and right after the line; Leave lesson stands apart. Steps 4, 6 to 8, 10 and 11
+  dim the board and outline the reading to watch. The long wait is 2 plant-minutes (24 s at 5×). Step 10 gives decay heat in megawatts and kettles, step 11
+  asks what the player expects and says that it is not happening. A stopped coolant pump keeps its warning until it runs. INSERT, WITHDRAW and LATCH after
+  the shutdown are explained in the line. The hover box gives names, and descriptions only for the parts a step names. With a wide font the bar has two rows
+  for the whole lesson, taken from the chart row, and the alarm panel keeps its two-column width, so nothing moves.
+- **Lesson 1: sentences the plant contradicted.** With the main steam valve shut, DUMP reads 100 % and passes no steam: the lesson now takes the valve that
+  passes steam and says why the other does not. Step 11 no longer says "not happening now" with the aux feed valve shut; it outlines the valve and says how
+  to open it. A valve set by hand, a turbine stopped in step 2, RESTORE and a reset SCRAM each have their own words. The hover texts of the parts it names
+  are plain. "Aux" and MW are explained. Leaving the lesson gives the alarm panel its width back, and a new plant started from a 5× wait runs at 1×.
+  With the main steam valve shut no feed pump runs at step 11: the text now says that the steam generator still holds plenty of water, and speaks of the
+  aux feed valve when that is shut too. New runner `run_lesson_controls` plays 183 rides, each control once before a step. 21 rules compare what a
+  sentence claims with the plant's state, and each rule must be used. The sentences no rule matches are listed in the runner: they were read, not
+  measured. Each ride starts from a saved point, so both lesson runners finish in under 100 s.
+- **Lesson 1, second review.** After a SCRAM the line said "The button went back. Press SCRAM twice" with the reactor shut down, and doing so reset the
+  trip: the lapse check now runs only while SCRAM is asked for. "Go on from step N" is gone once a walkthrough starts, so it cannot cover one. The
+  outlines of the three steam valves stand on the valves again (the atmospheric dump had moved with the relief valves). On a phone the three choices
+  stand under the line. The hover box is as high as its longest text. A lesson left, gone on with and finished files its completion. After a page reload
+  the Main Menu says that the lesson ended and where to find it. New checks: every answer still stands 5 s later, four SCRAM timings, every outline
+  contains its items.
+- **TRIP BLOCKS ring (owner playtest 2026-12-23):** in Startup step 16 the ring moves to the PR HIGH row when the IR HIGH row is blocked. The rows are graded on `<trip>_blocked` and carry no command, so the panel kept the step's one command. Raise Power step 1 had the same gap. `verify_board_cues` checks every line of the pool that asks for a block.
+- **Wide fonts (Linux, and players who set their own).** rc30 passed on the Mac and failed four layout checks on GitHub. A strip chart name that needs
+  a third line is drawn smaller, 8.5 px at the least: at 1366x768 6 of 136 names were cut. The version beside the logo drops the word "Alpha"
+  where TEST BUILD leaves no room (the hover has all of it). A lesson's bar takes two rows for the whole lesson when its widest line does not fit in
+  one, and the alarm panel keeps two columns for the whole lesson, so an alarm no longer moves the chart. Three gates now draw the page a second time
+  in Verdana and Menlo (`test/wide_font.js`; `RD_WIDE_FONT=1` does it to any browser gate). `verify_paint_strobe` prints NOT REPRODUCED on a
+  machine too slow for its time warp check, and the score then misses the baseline.
+- **Analytics site, wrong counts on Playing and Visits one by one corrected (owner only)** (2026-12-23). A plant that was loaded, reset or
+  rewound is no longer counted as a mode reached, a grid connection or a trip; a visit's time line says "Loaded". Parts that exist only since 1.11.0 are a
+  share of the visits since then, and older scenario and failure visits are found by their commands. A visit's length starts at its first
+  event in the simulator. The rods are one control. Every percentage says of what.
+- **Analytics site, Visits one by one rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Each visit is a
+  card: when, how long, where from, what they did in words, how it ended; a chart of visits per day above. Sorting and filters now cover the
+  whole range, not the newest 100 visits. The page of one visit is a time line, with every row in a fold. Two notes on Playing were wrong
+  and are corrected: presses are only what people pressed, and the number of visits that pressed SCRAM is counted. Wrong control
+  names now match the board.
+- **Analytics site, Playing rebuilt (owner only)** (owner, 2026-12-23: "Need better charts and organization"). Playing shows visits
+  that played and the middle visit length per day, then bars by question. Its walkthrough, scenario and lesson tables moved to folds on the
+  Walkthroughs page, counted from 1. It opens on all versions, not on the newest. A range older than 90 days says that simulator data is
+  kept for 90 days.
+- **Analytics site, second pass (owner only)** (owner, 2026-12-23: "Need better charts and organization"). The Overview shows visits,
+  and new and returning visits, over time, and says when the newest version made a walkthrough, scenario or lesson clearly worse.
+  The Walkthroughs page compares every version, for scenarios and lessons too, and folds the steps of a part with fewer than 5 starts.
+  One range (7, 30, 90 days, all, or two dates) is picked once and follows the menu to every page; `worker/src/range.js`.
+  Visitors opens on 30 days with visits, page views, and new against returning over time, five bars per list and the rest folded,
+  in under 3 s (it took 9 to 21 s). A new Health page says whether data is arriving, which days are missing and how fast the pages are.
+  Ratings, form use and reports per day are on Feedback, which still opens when the report store does not answer.
+  "What got worse" compares with all earlier versions together, by exact tests, so that a page with nothing wrong rarely warns.
+  Pages, browsers and systems have plain names; a rounded day is marked on the chart; a refused comparison says why. The old bar and line charts and `windowBar` are deleted.
+
+- **Lessons start again from nothing** (owner, 2026-12-23). *Lesson 1: Shut it down* is one line of 96 characters or fewer in
+  the Scanner's place, answered by clicking parts of the diagram: the three loops, a scram, and the heat that remains. The
+  full-power opener is offered nowhere; its file still loads, so a save made inside it opens (`?opener=1` is the gates' door).
+  After the first beginner trial (2026-12-23): the parts carry their names, the bar and the Instructor tab show the same line,
+  the lesson says what the rods do and asks what you expect before the 3-minute wait, SCRAM pressed early can be rewound to the
+  step you were on, Continue in the Main Menu goes back to the lesson, and a lesson left can be gone on with on the same plant.
+  The `openers` flag is back to preview until one beginner has tried Lesson 1: the public Main Menu has no Lessons row.
+- **Control room sound, a prototype, preview only** (`ui/sound.js`, the `sound` flag). Alarm tones by priority that stop on acknowledge, the reactor trip, turbine and coolant pump hum, pump cavitation, relief valve and steam dump rush, a board button click; all synthesised, no files. On from the player's first click, with an Off switch and volume in Settings (owner, 2026-12-23); a hidden tab is silent. It reads instruments and alarms, never true state. Alarm codes follow NUREG-0700 Rev 3 (ML20162A214) 4.2.6.3; letting the player turn alarms off departs from its -11. New gate `verify_sound`.
+- **The Three Mile Island walkthrough and the Incidents group are removed** (owner, 2026-12-22). Three Mile Island stays under Main Menu → Scenarios, unchanged. A save made in the walkthrough loads without it; the failures it had already injected stay in the plant.
+- **Side panel, bottom strip and Main Menu restyled** (owner, 2026-12-22). A notice has one fixed 28 px row beside "Auto warp", so it moves nothing: the walkthrough
+  used to jump 38 px at 1366x768. Long notices keep their full text in the hover. New gate `verify_panel_ui`.
+- **Strip chart names stand on their values at the right** (owner, 2026-12-23), ranges at the left. In a window under about 1100 px a long number grows to the
+  left, up to 16 px, and never off the chart.
+- **Manual: three controls need a second press**, SCRAM, ROD MG and closing the MSIV; chapters 02 and 03 disagreed. The PORV block valve takes one.
+- **`run_release` compares the in-app changelog and legal text with the pages** they are built from: a page redesign broke the packer and no gate noticed.
+- **The manual and the About pages load when first opened, not with the board (#935).** The public page starts at 2,478 KB instead of 3,397 (compressed 773 KB instead of 1,091). "Loading the manual…" shows
+  meanwhile, and a Retry button if it fails or takes over 20 s. The offline copy still holds everything. Gate `verify_late_load`.
+- **Primary pressure no longer drops in one jump after a steam line break.** The pressurizer's last steam vanished in one 0.02 s step as injection filled it: 84 psi (0.58 MPa) on a 14 % break, 134 psi
+  (0.92 MPa) on a 50 % one. It condenses at a finite rate now: 6 to 17 psi (0.04 to 0.12 MPa).
+- **Two beginner playthroughs, re-measured (lane/findings).** Raise power 4: the clock now speeds up for the dilution wait (`wait_first`; it sat at 1×),
+  4f says 9 to 20 plant-minutes and up to 30 (MEASURED 8.3–29.2) and why ΔREF stays high, 4i 9 to 19. 9c says to tap again when a tap does nothing. Steps 6 and 7 name the alarms they raise. Startup
+  12a waits one plant-minute a tap (was "about 70 plant-seconds" over a 60 s counter), 16a runs at 5×. Shutdown Part 1 step 3's
+  SG PRESS row holds for 10 plant-seconds before it ticks (it ticked, then un-ticked 3.4 s later).
+- **A speed pressed during "Speeding up to…" ends with the step.** The 1× latch survived the press and matched the met step's key, so 600× ran on.
+- **A finished walkthrough shows its closing message above the last step**; the 1/M window opens clear of the side panel; a reading's ring stands clear
+  of its caption; the time warp tab never shows more than the speed set.
+- **The pressurizer's relief line and safety valve each stand on their own nozzle** (owner, 2026-12-22); the spare flange on the dome is gone. The
+  block valve, the safety valve and the relief tank moved 5 to 9 px to make room.
+- **The atmospheric dump valve is one spring relief valve on top of the steam pipe** (owner, 2026-12-22), in place of a valve and a horn under it.
+  Its disc and its plume show the opening from 0 to 100 %; the ADV reading is beside it. Drawing only: the plant is unchanged.
+- **Cards and buttons** (owner, 2026-12-22): one card style for the three loops; a selected button's color says whether its setting fits the plant, read
+  from the instruments. AUX FEED STOP turns red when the plant is hot, has no feedwater and SG level is under 28 % for 3 s; STEAM DUMP AUTO turns yellow
+  20 s after the condenser is lost. This reverses the amber rows of 2026-12-14. Containment pressure has its own card; ΔREF is beside the rod drives.
+- **Board readings use adaptive smoothing** (owner, 2026-12-22): heavy when steady, close behind when the reading moves, at every clock speed.
+- **SHUTDOWN WITHDRAW drives the bank to 627** (first-time-player pass, S-1): the board's latch sent `rod_stop` at 99.9 % of travel, step 626, and
+  startup step 1 asks for 627. It lets go at the end of travel now.
+- **Shutdown Part 3 step 11 is steered by COOLDOWN RATE** (first-time-player pass, 2026-12-22): a plant arriving from Part 1 makes 2.9 MW of decay
+  heat, a fixed HX SPLIT 11 % removes 2.3 MW, and the step never finished. New rows: steer the split between -50 and -90 °F/hr, and one more spell
+  of spray at 300 °F. Physics unchanged. New gate route `chain:down`. A Rewind also drops a speed the player pressed before it.
+- **The board's major components are redrawn** (owner, 2026-12-22): vessel, steam generator, pressurizer, turbine set, condenser, pumps, valves,
+  cooling tower. Four staggered rod drives (control, shutdown, control, shutdown): a drawing only, the plant has ONE control bank. New
+  `true_state` fields let the vessel drain below the core and carry a froth layer; nothing in the plant reads them back.
+- **Pumps are volutes with tangential outlets**, flow drawn through both flanges (owner, 2026-12-22).
+- **Pipes, the coolant pump, the steam generator's bowl and its U-tubes show steam and water** (owner, 2026-12-22): wisps in steam, bubbles then
+  pockets in a mixture, steam above a flat water surface at low flow, all three boards. The steam share comes from the same two leg fields as before.
+  Main thread about +12 % while boiling, about even at full power (measured on a loaded machine). Reduced motion holds pipe, tube and valve lines still.
+- **Time warp is easier to see** (owner, 2026-12-22): gray dashes move round the page above 1x; a tab gives the speed reached (the badge's number), the
+  plant time passed and what a walkthrough step waits for; two seconds of warning with Stay at 1x before a walkthrough raises the clock from 1x; back at
+  1x, the time passed and the reason. On a slow computer the dashes stand still along the top edge. `ui/warp_frame.js`, `ui/warp_frame.css`.
+- **Cavitation bubbles** (owner, 2026-12-22). Coolant pump: from 4.9 °F (2.7 °C) of suction margin, 0.05 min before the alarm in a stuck-relief ride;
+  three rings from 20 % cold leg void, none from 90 % cold leg void. Condensate pump: from 5 % hotwell; its flow falls later.
+- **A looping animation with a negative delay stood unanimated for part of its cycle in the slow-computer drawing mode** (`std_pipe.js` `inlSample`).
+- **Board tidying from a layout review**: turbine speed above the generator, the water level visible behind the steam generator readings, dump and
+  vacuum readings clear of their valves, level hot leg, feed line and turbine inlet. The word NORM is off the condenser scale; the simplified
+  board's turbine fits beside its card (owner, 2026-12-22).
+- **SG temperature and pressure 4 px further apart** (CI run 51177428016): on Linux fonts the lit PRESS box met the temperature line by 1.8 screen px. The pressurizer bubble check photographs its digits at 3x (6 solid pixels at 1366x768 on CI were too few to grade).
+- **The condenser drawing is the hotwell level gauge** (#950; owner, 2026-12-16). A 0 to 100 scale on its left wall with the NORM bracket at the HOTWELL LVL LO / HI setpoints (43.75 / 58.33 %, read from the running plant's alarm rows); the tube bundle is shorter and raised, so the normal band sits below it; 0 % draws no water (the old map put 0 to 3 % under the floor). Hover gives the number. The Simplified board gets the scale, not the hover; the arcade board's fixed level has no scale. MEASURED full stack, main steam isolation valve shut at 50 % power, seeds 42 / 7: 50 % to the low alarm at 1.52 min (43.74 %), 5 % at 13.6 min, empty at 15.3 min, reactor trip at 17.9 min. The Simplified plant moves 50 to 48.9 % and back.
+- **The water temperature box on the CONDENSER COOLING card is labelled WATER TEMP** (owner, 2026-12-22). Hover, chart list ("Condenser Cooling Water Temp"), command log and manual follow; the manual called it CW INLET TEMP.
+- **All ten walkthroughs reworded in plain language** (#969; owner, 2026-12-22). 419 lines: no figures of speech, full sentences, plant terms explained at first use, readings named as the board labels them, and every expected alarm says which alarm, why, and that it is normal. Wording only: no number, threshold, command or step order changed. The routes test reads its pace and recovery cues off the card, so its patterns moved with the text. The alarm tile's hint says "named in step N of the walkthrough, which says why it lights"; three `predicts_alarms` ids their step never named are gone, and `run_checklist_pwr2` gates that.
+- **A walkthrough step always opens at its start** (#969, first-time-player pass). A player who scrolled a step and clicked Continue got the next step with its instruction above the panel's top edge (253 px, measured): the two reader guards dated from the list view. Gate: `verify_ckl_relevance` 66 -> 67, injection-proven. Three Mile Island 4 said the START light comes on; safety injection turns AUTO orange. About 15 more lines reworded from the same pass.
+- **Five walkthrough defects from the first-time-player pass** (#969). Startup 11b: once ticked, the STARTUP RATE row lets go only outside ±0.045 DPM (`release_tol`, a per-row field; it still ticks inside ±0.025, and a rod move still un-ticks it), so Continue no longer flickers with the rods still. The panel follows the live row when the reader had scrolled to the very top, when the mouse rests in the panel (5 s without moving; a player who scrolled away to read keeps their place until the mouse leaves the panel, they press Continue or they scroll back), and shows its note above the pinned Continue row (57 px were under it). Raise power 4 checks RATE before the two load moves, not after. Wording: raise power 4, 6, 7, 9 and startup 6. The warm-water line no longer blames the lake for what a cleared air leak left. A save keeps a ticked row's wider release edge (`accs_relief` code 5; older saves load as before).
+- **Three board items from the owner's 2026-12-22 playtest.** The pressurizer's NORM band is drawn over the heater bubbles. SG temperature moved inside the steam generator drawing without its caption, with SG pressure under it (`bdSgPress`, the same instrument as SG PRESS, which stays on the STEAM DUMP card; both light on SG PRESS HI). The STEAM tile's temperature, the same number, is gone (`DOC_REMOVE`; owner, 2026-12-14: one gauge per item); the tile keeps STEAM FLOW. While the clock runs at 600× or 3600× a white frame and a TIME WARP tab surround the page (`syncWarpFrame`, read off the service, not the button; no rate on the tab, because the clock can run slower than asked). Ch 03 §9.1 and the inspector give steam pressure at power as 825 psi (5.69 MPa), MEASURED full stack at settled full power, seeds 42 / 7 (were 808 and 819). New gate `verify_board_playtest`, 26 checks, 9 injections caught.
+- **Warm cooling water now costs electrical output** (#968, lane/vac). The governor holds steam flow; output loses 0.314 % per 1 °C (0.174 % per 1 °F) of condensing temperature above a clean condenser on the 50 °F (10 °C) design inlet at the same load (Webb, POWER magazine, Table 1: calculated, 946 MWe nuclear). MEASURED full stack, LOAD 100: 102.6 / 100.0 / 98.3 / 95.3 / 93.9 MWe at 35 / 50 / 60 / 77 / 85 °F (1.7 / 10 / 15.6 / 25 / 29.4 °C), reactor 99.6 % throughout; bit-identical at 50 °F on all six initial conditions. The lost work is rejected as heat, so the largest air leak blocks the dumps at 260 s (was 276) and trips the turbine at 384 s (was 412). Declared: a straight line, so the cold end is overstated (+2.6 % against about +0.2 %). **Starting a walkthrough sets the inlet back to 50 °F and says so**: at 77 and 85 °F, raise power, hold power, lower power and steam generator level could not be finished. The OUTPUT prerequisite is graded on what OUTPUT would read on 50 °F water (it reported 94.7 MWe as unmet for the whole run), and the card names the water when the player changes it during a walkthrough, only if 50 °F water would meet the OUTPUT row: not when LOAD or an air leak is the reason. `control_state.work_frac` is new. The starting-conditions message is in plain sentences (was "Before you lean on this walkthrough"). New gate `run_pwr2_vacuum_output`. Old saves load without a bump.
+- **The plant no longer freezes when power comes back after fuel damage in a large break** (#929; owner, 2026-12-22: "Merge the new solver and push it to GH"). Break at severity 0.4 or more, blackout and no auxiliary feedwater, blackout cleared after the fuel had made hydrogen: 25 of 64 listed rides froze, now none. The coolant loop's flows are solved inside the step that needs them; #928's flow ceiling and fill rate, which covered for that, are removed. MEASURED on 308 breaks: steps losing over 1 kg 994 -> 0. Normal operation is identical step for step. Old saves load.
+  - **Fuel damage comes later than before** in a large break of severity 0.15 to 0.45 with blackout and no auxiliary feedwater: by 22 to 181 s, median by severity (single rides from 23 s sooner to 187 s later). At severity 0.25, 1,073-1,086 s became 1,106-1,252 s over 8 rides. How late the true time is, is not settled: the plain step's flows alternate +600 / -400 kg/s, and smaller steps settle on the same fault. No outside source was found.
+  - **After power returns, injection refills the vessel.** Hydrogen from the damaged fuel now leaves a break with the water as well as with steam; held in the cold leg, it kept the water out. Water left at 30 min, share of rated: severity 0.5 cleared at 600 s 0.31 (0.29-0.31 in the last release), 1.0 at 600 s 0.26 (0.12-0.24). Fuel melts on 0 of 84 rides.
+  - **The damaged core is cooled again, by about 1 h.** Ridden to 2 h, cladding is back under 700 °F (371 °C) on 27 of 27 rides, in the last release too: 1 to 12 min later now on 18 of the 19 at severity 0.6 and below, 2 to 29 min sooner on 7 of the 8 at 0.75 and above. (By 50 min, when most are still cooling: 14 of 84 rides, against 35 of 75.)
+  - **Known cost: more of the core is damaged.** Cladding reaches its melting point on all 84 rides, against 61 of 75, and no ride escapes fuel damage, against 5 of 75. Severity 0.4 refills less by 30 min: 0.19-0.26 of rated cleared at 500 s (0.32-0.35), 0.17 at 600 s (0.26-0.48).
+  - **Known cost: pressurizer level can climb beside a melted core.** Severity 0.85, blackout cleared at 700 s: it reaches 15 to 29 % beside cladding over 2,500 °F (1,371 °C), above 17 % for up to 36 s (in the last release usually under 5 %, 19 % on one seed). At severity 0.3 it went the other way: 20 to 33 % for up to 136 s in the last release, under 8 % now.
+- **Manual Ch 12, second half: figures corrected to the plant that ships** (#967). MEASURED full stack, seeds 42 / 7: load walked from full power to zero at 5 MWe/min with the rods left alone trips on low-low steam generator level at 21 min 36 s, and 10 to 15 steps in a minute prevents it; the large break peaks at 39.3 / 38.9 psig (0.37 MPa absolute; 40.6 / 40.6 at about 4 min after #929), not 48.4 to 78.5; a 10 % cold-leg break with the pump tripped uncovers the core at ~8 min, not 19; aux feed flow after a manual trip begins at 936 / 956 s, not ~9 min. The simulation does not end at fuel damage. Same claims fixed in Ch 03 to 09 and the Load Rate inspector card. Text only.
+- **Manual Ch 12 describes the plant that ships** (#967). Twenty passages were the retired engine's. MEASURED full stack, seeds 42 / 7: main steam isolation valve shut at 50 % power, main feed runs on until the hotwell empties at ~15 min and the reactor trips on low-low level at ~18 min; at full power the reactor trips at ~7 s and the code safeties lift at ~8 s, before the atmospheric dump valve (~12 s), peak 1163 psi (8.02 MPa); the steam dump arms above a 10 MWe cut, not 40; a 100 to 40 MWe walk at 5 MWe a minute with the rods untouched never arms it: the atmospheric dump valve opens at ~6 min, a safety at ~8 min, and the reactor trips at ~34 min with the hotwell empty; 100 MWe at 35.6 and 85 °F (2 and 29.4 °C) circulating water. The same claims fixed in Ch 01, 02, 03, 04, 06, 09, 10, the Physics tab hints and the board inspector. Text only.
+- **Manual and Peak clad temp hint: no departure from nucleate boiling on this plant** (#867). Ch 12 §5.3 / §6.5 and Ch 09 §5.0 described the retired engine's collapse. Declared in `DESIGN_COMPANION` §8.62. MEASURED: failed scram with the pump tripped at full power peaks at 708 °F (376 °C) cladding, no damage; published tables put the hottest rod at a DNB ratio of 1.65 to 1.93 there, so no damage is the right answer.
+- **New walkthrough, preview only: Steam Generator Level** (`pwr_sg_level`, PWR-N12, #878). Six steps at half load: feed by hand to 60 % and back to 65 %, LOAD 50 to 60 MW with the feed left alone (the level rises first, then falls), then AUTO, and LOAD back to 50 and RATE back to 5. 13 plant-minutes, no alarm, six seeds. Its menu group is now **At Power**.
+- **New walkthrough, preview only: Pressure Control** (`pwr_pressure_control`, PWR-N10, #878). Six steps at full power: spray down to 2200 psi (15.17 MPa) by hand, heaters back to 2235 psi (15.41 MPa), then AUTO on a lowered and a restored setpoint. 12 plant-minutes, no alarm, seeds 42 / 7 / 123. It stands off the operating cycle: no leg hands over to it.
+- **Manual Ch 12: the zirconium reaction's timing re-measured on the shipped plant.** The old 22.7 -> 8.1 min was the retired engine's. Full large break with station blackout, seeds 42 / 7: cladding failure to cladding melt 0.9 min, or about 3.5 min on 6 of 12 rides over six seeds (8.4 to 8.5 with the oxidation heat off), to fuel melt 22.6 min (29.2 to 29.4). With #929 in: 0.9 min on 5 of the 12 rides and 3.5 on 7, fuel melt 22.7.
+- **The Davis-Besse list's last three steps re-measured after the water-solid change** (#856, lane/db). The relieving vessel now keeps 0.1-0.2 % vapour, not up to 0.32 %, so level comes off scale higher and falls below 95 % about 10 min later. Restart prints ~2 h 15 min (was ~2 h), the last STOP ~2 h 30 min (was ~2 h 15 min), both timed from the board's own level tile, the fall "about 2 points an hour" (was 3). *Drops to 99 %* now needs the tile there for half of 2 min, not 80 % of 1 min: MEASURED over 39 rides the widest gap between clock speeds is 52 s, was 157 s. No engine change.
+
+- **LO TAVG comes in once, not 6 to 16 times** (#883). The alarm had no reset differential, so 0.27 °F (0.15 °C) of instrument noise re-lit it as Tavg walked through 532.4 °F (278 °C). It now clears 1 °F (0.56 °C) above, as Tavg deviation does. MEASURED low power, seeds 99 / 42 / 7: 6 / 8 / 16 activations before, 1 / 1 / 1 after; gated by `low_power.low-tavg-once`.
+- **New gate: the shipped PWR held hands-off for a plant-day, and followed on load** (#883). `run_pwr2_endurance_stack{,_b.._f}` ride six initial conditions for 24 plant-hours at the full stack. Full power, 50 % and hot standby hold (Tavg rate under 0.1 °F/hr (0.06 °C/hr)). Three do not, and the gate pins what they do rather than passing them: low power cools 104 °F (58 °C) in a day as xenon builds, hot shutdown cools 16 °F (9 °C), cold shutdown loses 53 psi (0.37 MPa). With the rods untouched, a LOAD cut from 100 to 50 MWe at 5 MWe/min lifts the steam generator safety valves at 13 min and trips on low-low level at 64 min. Tests only; no plant change.
+
+- **The Three Mile Island start's slow first 12 minutes are explained, not changed** (#957). Off scale at 11.5 min against 5:51 in 1979, pressure low of 1012 psig (7.08 MPa) against about 1350 (9.41): steam generators holding 94 lb of water per MWt against 40, and no injection above 1375 psig (9.58 MPa). Manual Ch 08 §3.2, DESIGN_COMPANION §8.61. §8.43 corrected: the stuck valve is 82 % of TMI-2's size per MWt, not equal to it.
+- **The pressurizer reads full, and goes water-solid, only when it is full** (#856, first half). "Solid" was a steam MASS under 0.5 kg; at 28 psia (0.19 MPa) that is 11 % of the vessel. It is now under 0.1 % of the vessel's VOLUME, released at 0.2 %, and vapour carried in the pool no longer counts as level. MEASURED engine-direct, `cold_shutdown`, charging max, letdown shut: first solid at 95.15 % level -> 99.92 %; flag changes 349 -> 1; level reading 100 % with over 1 % vapour left 330 s and 900 lbm (408 kg) -> none. PORV lift 2497 -> 2503 s. The hot fill is unchanged. While steam space remains, an open relief valve passes steam. The pressure FALL on a cold fill is unchanged: see TUNING_LOG 2026-12-21-develop-m.
+
+- **The reason the clock dropped is no longer lost** when two plant updates land before one screen paint. `speed_snap` rides a single broadcast and `syncSpeedUI` read it off the painted snapshot, so a slow machine could fall to 1× with no toast, flash or line under the speed bar (CI run 50926719343, shard 10, `verify_e2e_ui` #710 fixture). `render()` now latches it with the broadcast and the paint spends it once; a reason from before a Rewind, Reset or load is dropped. The fixture sends two broadcasts in one task: red before, green after.
+- **CI: the Playwright install retry frees the package lock first** (same run, shard 8: attempt 1 timed out and its `apt-get` survived, so attempt 2 could never get the lock).
+- **The residual heat removal (RHR) heat exchanger is sized to its sourced design point** (#864, lane/rhr). UA 204.1 -> 150.4 kW/K, both trains: WTSM 5.1 §5.1.4.1 (ML11223A219), two exchangers and two pumps take the coolant "from 350°F to 140°F within 16 hours". Three errors oversized it: an unsourced ×2 per train, a recalled 0.4 % decay fraction (this plant's own ladder gives 0.698 % at 20 h) and a pump-heat term measured before #860 (1,351 -> 1,659 kW). MEASURED full open from 250 °F (121.1 °C), first 2 min: -838 -> -641 °F/hr (-466 -> -356 °C/hr); faster than 100 °F/hr at full open is prototypical, the operator throttles. Cooldown walkthrough step 11 sets HX SPLIT 11 % (was 8), the same heat removal: worst hour 85.8 °F (47.7 °C), no alarm. **Migration:** a loaded save takes the design exchanger, never its own (an old one would cool 1.36× faster than the step text says). The HX SPLIT help and Ch 05 said the limit is 90 °F/hr; it is 100 (55.6 °C/hr). `run_pwr2_endurance` Mode 5 ride: split 0.15 -> 0.20, the same duty.
+- **Manual Ch 04 PWR-N01: the accumulator window figures re-measured** (critic finding). The WARNING and steps 6–7 still gave the 2026-09-18 timing (0.91 → 2.23 plant-h, 79 plant-minutes, box floor ~2.30 h). MEASURED 2026-12-21, heat-up walkthrough typical route, seeds 42 and 7: cover gas 665 psi (4.585 MPa) at 4.00 h, valve open ~4.05 h, 1600 psig lock at 4.95 h, window ~57 plant-minutes, box floor 1700 psi (11.72 MPa) at 5.20–5.21 h. Rev 36 (u).
+
+- **Tests — the small-break LOCA runner no longer rides a broadcast-grid edge** (lane/sbfix; red after lane/accum's 1600 psig, 1615 psia (11.133 MPa), SI ACCUM ALIGNED). The alarm now lights at ~1:30 in the break, and a newly firing alarm halves the next broadcast (50 ms), which shifts a 60x runner's 6 s command and sample grid by 3 s. The plant is unchanged: with the cadence pinned, old and new setpoints give byte-identical output. Two fixtures sat on that edge: the 10 min dump row's late bound, now the board's own amber line (`RD.startRowDue`, 11:00; measured 10:34-10:55 over seeds 42/7/4242 at 60x and 10x), and the 13-25 min dump peak (1.67-2.18 %, one sample of a valve hunting 0-2 %), now its mean, under 1 % (measured 0.711-0.742 %). New injection `cd_late`.
+- **Walkthrough gate: the cooldown step 11 old-card injection plays the old card verbatim** (rc21 CI run 50884544767, shard 3: `cooldown11_spray_30` went blind on Linux). Its first form kept today's 11c and only swapped the numbers, so it kept the 10x cut-off speed added 2026-12-20 and a "30 down to 25 °F" window the old card never had; the margin bottomed 0.15-0.68 °C (0.27-1.2 °F) under the Low Subcooling Margin alarm at 20 °F (11.1 °C), seeds 42 / 7 / 4242, and #851's noise phase took seed 42 over on Linux. Now 11b/11c are the text of git 363e5d82~1 (32 / 30 °F, cut-off at 60x): margin bottoms 14.2-15.9 °F (7.88-8.83 °C), 4.1-5.8 °F under the alarm, seeds 1 / 2 / 7 / 42 / 123 / 4242 (MEASURED). The typical route stays 43.7-44.1 °F (24.29-24.48 °C) at its lowest, seeds 42 / 7 / 4242. No plant or card change.
+
+- **Accumulators Still Lined Up lights at 1600 psig (≈1615 psia / 11.133 MPa), was 1000 psi (6.895 MPa)** (lane/accum, #845 follow-up). 1000 was NUREG-1431 Rev 4's bracketed `[1000] psig` placeholder (ML12100A222, LCO 3.5.1); Ginna TS Bases B 3.5.1 (ML20339A221): "In MODE 3, with RCS pressure ≤ 1600 psig, and in MODES 4, 5, and 6, the accumulator motor operated isolation valves are closed" — the same number as the valve-power lock. MEASURED (routes, typical seed 42): cooldown lights it in step 6c at 1613 psia / 342.9 °F, out ~9 plant-s later at step 7's close; 1615 → 665 psia takes 8.0 plant-min; heat-up lights it at the step 9 open, out in step 10 at ~1622 psia / 405.3 °F (was ~1002 psia). Cooldown 6c and heat-up 9 notes name it; manual Ch 04/05/06/09/12 swept (Rev 36 (t)); run_m4 +1 check (sourced setpoint, injection 6.895 → red).
+- **Starting the reactor coolant pumps no longer flashes a critical Reactor Coolant Pump Trip** (lane/grade `named_wc`). The secured-pumps tile is held lit for the 2-s alarm dropout after a start, and `getAlarms` re-read its reclassify rule against the instruments that cleared it: `rcp_secured` drops on the same tick as `rcp_running is_false`, so the held tile drew critical RCP TRIP from +5.2 s to +7.1 s of heat-up step 1 (363 psia (2.50 MPa), 122 °F (50 °C)) on the typical and both chained heat-up routes. `control_kernel.js` now keeps the classification a tile had on its last true evaluation for the whole hold (`alarmHeldClass`, saved; old saves restore `{}` and re-resolve live, as before). INJECTION: dropping the held branch re-reddens `run_m4` (2 checks) and heat-up typical `named_wc`. BASELINES: parts C and F tracked reds cleared.
+- **Shutdown step 1 says Reactor Trip and Turbine Trip light at the scram: expected** (Ginna UFSAR ch10, ML20339A040: a reactor trip trips the turbine). New walkthrough gate `named_wc`: on the operating legs, a step with no "expected" note may raise no warning or critical (51 of 67 steps were ungraded). Tracked red: heat-up step 1 lights Reactor Coolant Pump Trip (critical) for 2 s on a normal pump start, a board defect.
+- **Raise power steps 4 and 5 name their near-miss alarms** (seed-4242 critic find: `pwr_raise_power` step 4 lit SG PRESS HI unnamed on typical, hold_chain and climb_chain; seed 7: chain step 5 lit Pressurizer Pressure Low unnamed). 4b's note: "Steam Generator Pressure High can light if ΔREF overshoots to about +10 °F: expected"; 5c's note adds "Pressurizer Pressure Low can light as LOAD cools the water". No grading moved. MEASURED, step 4: the rods lead LOAD 15 MWe (core 19-20 %), Tavg climbs 542 → 561.6 °F against its 552 °F program, SG PRESS follows to the ATMOS DUMP's 1040 psig (7.27 MPa) band (ADV 23-30 % open) and parks 0.7-2 psi (5-14 kPa) under the 1048.4 psig (7.33 MPa) alarm; closest unlit 1.3 psi (0.9 σ) at seeds 42 / 7, lit at 4242; chain margins 2.8 / 14.3 / 4.0 psi at seeds 42 / 7 / 4242 (ADV peak 17 / 0 / 13 %). The load rise itself lowers steam pressure (989 → 910 psia as LOAD 10 → 15); the rise is the reheat (WAT_05 ML11216A094 §5: "reactor coolant pump heat increase the reactor coolant temperature and, in turn, steam pressure"). + INJECTION `raise_4_sgph_unnamed` (seed 4242, red). + measurement knob `WR_NEAR=<file>` (per step, every numeric alarm's closest unlit approach).
+
+- **Lower power step 2 names its two alarms as expected** (CI run 50869194539, shard 3: `chain:pwr_lower_power` step 2 lit Pressurizer Level Above Program unnamed on Linux, not on the Mac). 2a's note: "Pressurizer Level Above Program can light as the walk ends ... expected"; 2c's: "Pressurizer Pressure Low can light as the water cools: expected." No grading moved. MEASURED, peak level deviation in step 2 (caution at +10.0 points): chain 9.28 / 8.91 / 9.99 (lit) at seeds 42 / 7 / 4242; typical 2.81 / 2.81 / 3.13. The chain runs hotter (Tavg peak 589.6 °F against 583.5 °F typical, seed 4242), and above full-load Tavg the level program sits at its 61.5 % ceiling (WAT_05 Transients, ML11216A094: "remains at the maximum value (61.5%) with auctioneered high Tavg > 584.7°F") while the water swells, so the deviation is the plant's. Pressurizer Pressure Low (a warning, 2150 psia (14.82 MPa)) already lit late in step 2 on the chain at seed 42; it went ungraded only because the step had no "expected" note.
+
+- **The service seed now reaches the PWR2 per-channel instrument noise** (#851). The internal channels the protection reads were seeded from the channel id alone, so a seed sweep was one ride (seeds 1 and 2 drew identical power-range noise). Each channel now seeds from `fnv1a('<seed>:<id>')`; save/load and rewind stay bit-exact. Fixtures that pinned one noise draw were re-aimed: run_m5 grades only non-critical arrivals on a lit board (critical drops the clock on any board); run_start_slb 40 s band 200-410 gpm and early-shut tell 30-55 s (measured 367-401 gpm, 49-52 s). The outside steam break's "turbine takes 0 % steam" row now grades the turbine STEAM tile's instrument channel, not true state: on seed 2024 it ticked at the 0:26 trip with the board reading STEAM 89.0 % and STEAM FLOW 1,155 gpm; now 0:51 at 308 gpm on seeds 42/7/2024 (sweep gains 2024; tick band back to 200-400 gpm). Davis-Besse restart and stop rows print ~2 h and ~2 h 15 min, centred on the measured spreads 1 h 56.6 - 2 h 1.3 and 2 h 12 - 2 h 16.8 (a printed range overflowed the 1440x900 list by 6 px); Manual Ch 02 section 5.5 and Ch 09 section 11.0 (2242 psi). Open: raise_9_set_at_full injection (run_walkthrough_routes_g) cuts on no seed of 12 (peak 102.86 % against the 103 % stop).
+- **Feed regulating valve and aux feed level hold stop chasing instrument noise** (#908, lane/ctl, 2026-12-21). The feed valve's proportional half reads the flow error through a 1 s lag (`FW.flow_filter_tau_s`, derived; the integral keeps the raw error); the AFW level hold's level lag is 5 s (was 1.5; WAT 05 §5.3.2) and it moves only on a 5-point step (was 1). MEASURED full stack, 30 min hands-off: feed valve reversals > 1 point 7,167 -> 998 at hot full power, demand 89.1-110.9 -> 93.6-105.6 %; AFW throttle 303 -> 56 after a trip, 295 -> 45 at hot zero power; true SG level unchanged (35.62-36.24 % NR post-trip). Davis-Besse start: rows 10 and 11 re-printed ~1 h 55 min / ~2 h 10 min (MEASURED 116:32 / 131:56 seed 42, 116:08 / 131:26 seed 7; with the old AFW tuning 109.6 min, coolant inventory identical on both, 87.36 % at 1 h 40 min); Ch 02 §5.5 to match; `run_start_davis_besse` route-low floor 880 -> 860 psig (a fixture at a wall: base 883, now 880; 1977's own low, 875 psig, sat outside it).
+- **SG PRESS HI gets a reset differential** (#565): clears below 1045.5 psig (7.31 MPa), the #811 `clears_below` idiom. MEASURED, loss of offsite power then scram: 52-92 transitions in the first 30 min (four seeds) -> 2-4. The ordinary-scram half of #565 did not reproduce (0 transitions in 8 h, seeds 4242 and 1). `run_m4` 25/159 -> 26/163 on this lane.
+- **`run_start_slb` LTOP-arm floor 840 -> 810 s** (red on develop e461b838 itself: LTOP arms at 13:55-13:56, seeds 42 / 7, was 14:28; 810 s is the row-time check's own 10 % window on the printed "15 min").
+- **Speed handed back on Stop/Reset** (#913, lane/svc, 2026-12-21): `stop_scenario`, `stop_follow` and Reset hand back a scenario-AUTHORED speed (1×, alarm stop re-armed) via `_handBackAuthoredSpeed()`; a player-pressed speed survives. run_m5 125 -> 129.
+- **Control-kernel seam** (#568 items 1-3, 5-7, lane/svc): clear-all reaches the engine's own sweep; `inject_failure` forwards every field; an engine-owned RPS publishes the engine's trip blocks only; the manual-scram latch is a kernel latch the #509 mirror cannot erase (a refused press latches nothing); engine-raised casualties are adopted into `active_failures` (severity null, saved). run_m4 149 -> 159, run_pwr2_kernel 50 -> 51. Item 4 (refusal text) waits on the owner.
+- **Core uncovery with the pumps running** (#947, lane/fuel): rods uncover once the pumped mixture dries out (quality 0.5, UNSOURCED, declared), not never; the dried length is cooled by the steam the pumps carry. MEASURED seeds 42/7/4242: the TMI start with pumps never stopped is no longer damaged by 4 h (was 4:00); loss of all feed still damages at 3:41. run_start_tmi2's late recovery re-presses LETDOWN whenever the low-level cut isolates it (the press-once form was a bifurcation). Manual Ch 08 §6.0, Ch 12 §5.5, Ch 02 §5.5.
+- **Steam-line-break start spray window 90-140 s** (run_start_slb): the #848 2.0 s high-high confirmation moved spray 2:10 -> 2:13-2:14.
+- **Reactor coolant pump heat follows the water's density** (#860, lane/pump, 2026-12-21). Pump power was mass flow over a fixed 700 kg/m3, so it went as density squared; now volume flow at the pump's own node (WTSM Table 3.2-9: cold/hot motor power 1.321). MEASURED: pump heat 2,351 -> 1,666 kW cold, 1,357 -> 1,268 kW hot; the cold heat-up on pump heat 84.7 -> 61.0 °F/hr (47.1 -> 33.9 °C/hr). The heat-up walkthrough re-timed to the new plant: about 8 plant-hours (was 6½; typical route 491.5 plant-min), step 10's Pressurizer Level Above Program note now conditional (from cold, level peaks 34 % near 380 °F and the caution does not light; on the chained second heat-up it lights 374-421 °F), boil recovery with a solid pressurizer "about 90" plant-minutes (was 80); Ch 04 §PWR-N01 heat-up table re-ridden (541.4 °F at 7.84 plant-h, average 53.5 °F/hr (29.7 °C/hr), worst minute 69.6 °F/hr, no longer over the 100 °F/hr limit). Tests: run_pwr2_sources design-point torque identity (+1); heat-up route and injection re-aims (see `Diagnostic/TUNING_LOG.md` 2026-12-21-develop-e).
+- Protection, audit #832 round (lane/prot, 2026-12-21; #848 #850 #852 #844 #849). MEASURED full stack, seed 4242:
+  - #848: the P-11 SI-block revoke and the low-pressure block's P-11/P-7 revoke need 2.0 s continuous (the #752 law); one noise sample no longer takes a standing block away — the cooldown's `pressure_sp_ramped` route stops tripping on SI at 1965 psia (13.55 MPa) and completes. Containment high-high (spray + steam-line isolation) holds 2.0 s `[derived]` (the #800 precedent): channel failed high latches at 2.06 s, was 0.10 s. The low-flux and IR trip blocks are refused below P-10 (were accepted, stood 2.0 s).
+  - #850: after an SI reset the two SI rows report `rearm_blocked`, not armed, not tripping; report field `si_rearm_blocked`.
+  - #852: the P-6 reset (and the delta-T pair's Mode 1-2 test) no longer reads the failure registry; the power range, confirmed under P-10, is the second vote.
+  - #844: the IR trip and IR rod stop read the intermediate-range channel (Ginna TS Bases B 3.3.1 Fn 3, ML20339A221, detectors N-35/N-36). IR channel over-range top 2e-3 -> 2.5e-3 A (the 2.083e-3 A trip was off scale). The P-10 revoke now needs the IR to agree (a power range failed low at power tripped the plant on the IR at 2.50 s without it). Healthy-plant effect: with a noiseless IR the revoke needs true power under 8 %, so power-range noise alone can no longer take a block away above it; full stack, 3 seeds, no measured difference (a press held 1800 s at 8.19/8.72/9.10/9.36 % on base and lane; a load ride-down revokes at 7.38 % on both). Manual 09 P-10 row and 05 PWR-T14 survival figures (1 s / 4 s / 105 s, stale since #752) replaced; IR scale 2.5e-3 in 03 §16.0 and the board inspector. Mode 3 rod runaway with the power range stuck: trip ir_high_flux 230 s, 32.6 % peak (was sg_lolo_level 315 s, 69.5 %, PORV + SG safeties lifted, fuel 1052 F / 567 C).
+  - #849: the RPS flow channel reads the elbow tap the board shows (WTSM 3.2, ML11223A213: "This flow signal is used for indication and protection"); failing the board's `rcs_flow` reaches lo_flow (trip 1.10 s at Hot Full Power; was no actuation).
+
+- Per-step feedback line (owner 2026-12-21: "Let's change it to a statement that says if they had any issues with the step to leave feedback. This makes it less ambiguous I think"): every walkthrough step card and a guided scenario's current-row line now end with "If you had issues with this step, leave feedback." (the link opens the form from `step_rating` with the step as context) instead of "Was this clear? 👍 👎". No rating is filed for a step any more (`TEL.rating` kinds `step`/`scenario_step` no longer emitted; the schema still accepts them for history). Leg-end and guided-list-end "Was this clear?" unchanged. Dashboard step tables keep the historic rows, labelled as retired. `ui/app.js` stepFbHtml; `cklRateRun` and the step thanks removed. `verify_feedback_ui` 54 → 44 (parts 4–5 rewritten: the thumb, thanks and repaint checks out; no-rating, per-step-context and link-style checks in). The link is a cyan colour link, underlined only on hover (solid underline reserved for "on the board").
+- Cooldown layman pass 2026-12-21 text fixes (`ui/manual_procedures.js` pwr_cooldown): 6c names the accumulator speed hold (MEASURED, typical seed 42 and acc_close_late_wall8: 5× granted at 1739 psi (11.99 MPa), clock to 1× at 1605 psi (11.07 MPa), 6c ticks 32 plant-s after the spray); step 8 background now says leave the spray running (spray shut in step 8 with no fix: pressure sits at 1368–1483 psia (9.43–10.22 MPa) for 650 plant-min, strand at step 8); 11b says the walkthrough drops the clock to 10× at 47 °F (MEASURED at 155 psia on typical and acc_close_late_wall8); steps 2, 5, 9b and 11a say "press Enter"; 13b names OFF beside the reactor coolant pump, not an "RCP FLOW card"; 14a says SCRAM / PRESS TO ARM means nothing is latched. 6c keeps its 5× rung: dropping it moved the step-11 COOLDOWN RATE tile peak -93.37 → -95.01 °F/hr on seed 42, past the ruled 95 margin (seed 1 reads -95.29 on develop already).
+- `named_alarms` grades newly-lit cautions (2026-12-21): on the operating legs' typical routes a caution a step newly lights must be named in that step's "expected" note, and a step with no such note does not pass by silence (pwr_tmi2_meltdown excluded; lit-since cautions and mistake routes not graded — `WR_CAUT_DIAG=1` counts mistake routes: 23 of 62 red). Heat-up 10 names Pressurizer Level Above Program (MEASURED seed 42: on at 379 °F (192.9 °C), clears by itself at 466 °F (240.9 °C)); raise power 5 names Pressurizer Level Below Program, hedged (on 2 s at 53.5 % power; not lit on the main chain). INJECTION heatup_10_caution_unnamed. Part F 114 → 115.
+- Heat-up layman pass 2026-12-21 text fixes: step 9 names Accumulators Still Lined Up (MEASURED typical seed 42: on at 686.0 psia (4.73 MPa), clears in step 10 at 1002.3 psia (6.91 MPa)); step 10 level peak 41 % near 420 °F (216 °C), 25 % near 520 °F (271 °C) (was 44 % near 280 °F, 25 % by 435 °F); step 8 says 665 psi is the valve stop and pressure holds near 1700 psi until step 13; steps 8/10 alarm notes say the four cold-plant lines change name at Mode 3; step 10 names step 12 for the dump; 13 TRIP BLOCKS "you do not have to act"; 14f DPM; 2b "615 or more of 627". `run_walkthrough_routes` refuses unknown arguments and reads `--leg x` / `--route x` (was: silently ran part A); parseArgv self-test in part A.
+- Walkthrough watchdog (`Blueprint/WATCHDOG_SPEC.md`, owner-approved 2026-12-20): a step's `watch` entries re-check conditions an earlier step set up; a break drops the clock to 1× once (speed_snap reason `watchdog`, never at 1×, never refuses a re-press), draws a message in the instructor panel (computed step number, fix pulses only the `hl` control, Expected alarms measured at or after the break), and `{action:'rewind_to_step'}` restores the newest checkpoint of step N. Grades nothing. Six entries: heatup.heater_auto, heatup.subcooled, heatup.accum_floor, cooldown.accum_inventory, cooldown.spray_until_rhr, lower.load_target; each with a mistake route and the no-watch guard on typical routes (seeds 42/7/123). Save field `checklist.watch`; old saves re-arm from completed steps. Step-entry auto-speed does not raise the clock while a watch is broken. Opus critic 3 rounds, PASS; Fable voice pass applied.
+- Watchdog recovery (render check, heat-up 8): when a broken watch is fixed the walkthrough puts the clock back to the step's speed (600× measured stuck at 1× for 40+ s before) unless the player set a speed by hand since the drop, and the stale "Dropped to real time" line under the speed buttons is cleared; `verify_flags_ui` 105 → 108.
+- Cooldown layman pass 2 fixes (`Diagnostic/CHECKLIST_PLAYTEST_2026-12-20_LAYMAN_PASS2.md`): 6c/11d subcooling scale-top notes, step 13 range 330-415 psi, step 2 and 14 backgrounds, Mode 4/5 Learning label "expected below Hot Standby", `#warpInfo` finished-step line (verify_flags_ui 103).
+
+- `run_start_sbloca` cut-back cue window 2 h 28-31 → 28-33 min: after #966 the cue sits on a 60 s ladder, 150:52 on the Mac and 151:52 on CI (rc13 run 50639784147, shard 6); `INJECT=man100` still reds it (cue 24:13).
+
+- Heat-up 8d names Shutdown Cooling Not In Service as a hedged expected alarm (Mode 3 at 582 psia vs RHR autoclose at 598 psia race; CI rc12 shard 1); `named_alarms` hedges per note.
+
+- OTΔT / OPΔT rod stop and turbine runback need the margin inside the 3 % band continuously for 2 s (#966): one noise sample no longer stops the rods or cuts the load 5 % (MEASURED, 20 ppm/min dilution at full power: 7 stops and a trip at 2720 s before, 3 stops and no trip by 2800 s after). The OTΔT / OPΔT ROD STOP tiles light on the engine's own rod stop instead of a second calculation; they still clear above 6 %. Kernel: alarms may name `arrive_on`, a boolean indication they arrive on.
+
+- Walkthrough strand sweep (#965): the accumulator speed hold also holds the clock while pressure falls through the 1615–665 psi window with the valve open and SI blocked (cooldown step 7 isolated 8 wall-seconds late at 60×: complete with tanks 100 %, was 95.96 % and a silent strand at 13c). Strand notices name the way out when the accumulators are below 100 % (cooldown 7a and 13c, heat-up 9b and 14) and when LOAD is typed under 75 MW (lower power 2b); cooldown 11b stands down on a cold plant on RHR under 370 psi and its notice asks for 10 % spray to get there (leg ends at 365 psia, was 465 plant-min stuck at 411 psia); heat-up 13 checks HEATER AUTO before the pressure wait (was 270 plant-min stuck at 1021 psia). Heat-up 8e says leave the accumulator valve shut until 665 psi; raise power 4a no longer mentions automatic rod control, which this plant does not have. Round 2: the falling hold stands down for as long as SI stays blocked after the tanks were armed inside the window (a heat-up that climbed past 1615 psi and dipped back was told to isolate them), its message says the tanks discharge below 665 psi and to isolate them on a planned cooldown, and heat-up step 14 asks for the valve open (isolated tanks reached Hot Standby).
+
+- Walkthrough presses count only for the setting chosen (#965): OFF no longer ticks heat-up 8d (AUTO), and the same for spray, ECCS, AFW pump, letdown, AFW block, steam dump mode and the automation channel. Heat-up 8e also needs SUBCOOLING MARGIN above 20 °F; 10a and 8e show a strand notice on a boiling loop: 8e's tells the player to press AUTO under HEATER (measured to recover the leg at 0, 14 and 60 plant-min late) and names Rewind as the slower way; a two-press Rewind notice now says "once more" on the step between. 10a stands down for a plant already past 542 °F on a subcooled loop (an hour-late AUTO stranded it), and 11b tells the player to press OPEN if LETDOWN reads ISOLATED. Any new critical alarm now drops WARP on a lit board (Coolant Boiling rode 600× for 1.7 plant-hours). TUNING_LOG 2026-12-19-develop-h.
+
+- Raise power step 4: `heatup_rate_high` in `expect_alarms` and `predicts_alarms`; the 30 MW hold note says it can light (MEASURED 1 of 30 chain seeds, 100.4 °F/hr). OTDT margins to the 590 °F caution ridden (TUNING_LOG 2026-12-19-develop-e).
+
+- WARP cladding guard: a window still filling (after a load, rewind, reset or tier entry) is graded as its rise over the full 60 s, so a fast heat-up drops WARP in seconds instead of riding the first plant-minute (#958 open LOW; WT-3v, run_warp_tier 37).
+
+- Walkthrough trip banner and instructor comment now name the step Rewind returns to ("go back to the start of step 4, before the trip"); it was "before the trip", and Rewind lands one step back (layman S-4). Wording only; Rewind unchanged.
+- Test partition only: walkthrough routes part E (1915 s on CI, alone over the shard line) lost the pwr_hold_power leg to part F; E 219 -> 155 checks, F 49 -> 113.
+
+### Raise power — rod taps go in sets, capped at 8 (2026-12-19, #963)
+
+- `ui/manual_procedures.js` raise power 4a, 4e, 4g, 4h, 5b, 5c, 6a, 6c, 6d, 7b, 7c, 8c, 9c: "one tap per degree off, a plant-minute apart" -> "one tap per degree off, up to 8 in one go, then wait a plant-minute" (read as one tap a plant-minute it tripped step 4 on SG LO-LO, 58.9 / 59.8 plant-min). 4e/4h/5c letdown "once" -> "as soon as", first in 5c's note; 8c's note opens with 4g's 590 °F caution; 4a and 8c asks trimmed to the 40-word cap. Cap MEASURED on seeds 42/7/123/1/2: a cold, late step 5 trips on PZR level high uncapped 5/5, completes at 8 (peak 85.2–85.8 % vs 87 %). `run_walkthrough_routes`: routes `literal_pace`, `cold_late_5`; injections `raise_pace_old`, `raise_set_uncapped`; `paceTaps` reads the set off the card; WR_PEAKS knob. `procedures_harness` cardTrim honours the cap. Manual 04 §PWR-N07 mirrored (Rev 36 row (g)).
+- Round 2 (critic M-1, the #931 rod stop): raise power 9c adds "Above 101 % REACTOR POWER, tap WITHDRAW once." -- a 2-tap set at full load (101.5 % fission power) met the 103 % power-range rod stop on 2/15 typical seeds and 4/15 chained; with the clause 0/15 on both, peak 102.34 %. Injection `raise_9_set_at_full`; routes B/C tracked step-9 reds cleared. Startup 13a and shutdown's COOLDOWN RATE row: "5 times in one go, then wait a plant-minute". Manual 04 §PWR-N07 mirrored.
+
+### Board — the ΔREF readout no longer sits under ROD MG (#964, 2026-12-19)
+
+- ROD CONTROL card: ΔREF drew 83 % under the ROD MG button and, off band, its HI/LO box ran onto SCRAM. SCRAM / ROD MG and the bank panels now start lower (SCRAM row 38 px, bank buttons 28 px) so the readout has its own band; `verify_readout_alarm` also tests readings against buttons (18 -> 21 checks).
+
+### Tests — checklist part B split, part F added (2026-12-19)
+
+- `test/run_checklist_pwr2_f.js` (new): section-2 groups 2o, 2am, 2i, 2p moved out of part B (CI wall 2076 s > the 1890 s shard bound). B 215 -> 186 checks, F 29; the tracked red 2ar.7 (#950) stays in B. `ci_times.json` entry for B dropped.
+
+### Tests — a drifted wall-clock timing gate re-runs once alone (2026-12-19)
+
+- `test/run_all.js`: BASELINES flag `rerun_alone`; a drifted flagged runner re-runs once after the pool drains and that run is the verdict, both printed, rescues counted in the summary. `verify_paint_strobe` flagged (CI 50497151648: 9.49x beside routes_c's forks). Push guard (`tools/hook_guard_push_merge.js`) passes a plain develop push. `verify_paint_strobe` samples until each side has 15 paints.
+
+### Fixed — WARP no longer rides through core uncovery (2026-12-19, #958)
+
+- **WARP drops to 60x, and refuses a re-press, while any of the fuel is uncovered or the cladding heats faster than 0.15 °C/s (16.2 °F/min) averaged over a minute** (`SimulationService._warpWatch` / `_warpBlocked`). It watched power and pressure only, so the owner's TMI-2 playtest rode 600x through core uncovery and the fuel-damage latch. The toast names the cause ("core uncovered", "cladding heating N °F/min"). Measured over a minute: an ordinary rod pull heats the cladding at up to 0.068 °C/s, the TMI-2 uncovery at 0.27. Replay peak cladding on WARP 3094 -> 3271 °F (1701 -> 1799 °C) against 3264 °F (1795 °C) at 60x.
+
+### Fixed — a walkthrough "hold" no longer restarts on one noisy reading (2026-12-19)
+
+- **A held row (`hold_s`) now forgives a spell of 2 plant-seconds or less outside its band** (`InstructorLayer.HOLD_GRACE_S`); it restarts only when the reading stays out past that. Before, ONE reading restarted it: ΔREF's readout noise (sigma 0.17 °C / 0.31 °F on Tavg) made a plant at +1.0 °F, where the raise-power card says to start tapping, against the 1.55 °F edge restart a 120 s hold on every try. The count still starts, and first ticks, only on an in-band reading; a WARP gap and a Rewind still restart it. MEASURED, raise power typical route on 7 seeds: 69.5–73.3 plant-min (was 77.0–88.7); the purpose line now says "About 70 plant-minutes" (was 75).
+- **Raise power 4a no longer holds ΔREF 2 plant-minutes before LOAD** (added 2026-12-18, #960; now "Check ΔREF … reads within ±1.5 °F before LOAD moves" again). On the heatup -> startup -> raise chain the hold's INSERT taps took power to 6.3–7.8 %, under P-10 (8 %); the intermediate-range high-flux block dropped and raising LOAD tripped the reactor at 25 % on 6 of 10 seeds (CI run 50477520108). MEASURED without it, 10 seeds: all complete, power low 9.4–9.5 %; ΔREF peaks +10.5 to +13.4 °F after LOAD and HEATUP RATE HI comes in on 6 (an alarm, not a trip). Leg 67.8–72.6 plant-min on the menu start; "About 70" stands. Routes part C is a tracked red, 168/170: on seed 42 the chain's 4d is relieved at +4.56 °F instead of earned, and a step-9 pull is cut by the rod stop at 101.7 % (pre-existing, seed-dependent).
+- **Raise power 4a: below the band, leave the rods while BORON CHEM falls; the dilution warms the water** (#962). WITHDRAW no longer pulses on that line; INSERT pulses only above +1.0 °F. It used to say tap WITHDRAW one per degree off; from the startup walkthrough (about −8 °F) that stacked 14 steps on top of the dilution, the water was still climbing when LOAD went in, 4d's lag never showed (relieved on 6 of 10 seeds) and HEATUP RATE HI lit on 6 of 10. MEASURED, heatup -> startup -> raise, 10 seeds: 4a ticks 4.8–5.4 plant-min in, power never below 9.4 % (P-10 is 8 %), 4d earned on 10 of 10, no HEATUP RATE HI (rate peak 69–96 °F/hr against 100; 98 over the critic's 17 seeds), no trip. INSERT above +1.0 °F stays. `run_walkthrough_routes_c` 168 -> 169/170; the remaining red is step 9's rod-stop pull, not step 4.
+- **The progress line says "Waiting for the band" until the reading is inside it**, instead of "Holding in the band… 0 of N" while it was still outside (lower power 5a's walk down).
+
+### Fixed — the instructor chat kept showing nothing new after 300 lines (2026-12-18)
+
+- The chat log is capped at 300 lines; the panel indexed new lines by the log's length, which stops growing at the cap, so every line after the 300th was dropped from view. It now indexes by `chat.total`, a count that keeps rising (saved as `chat_total`; an old save without it starts from the log's length). Checks: `run_m6`, `verify_opener_ui`.
+
+### Fixed — the steam dump no longer chatters while it modulates (2026-12-18, #960)
+
+- **The steam dump valve positioner now lags its command** (3 s, so a full stroke still finishes inside Ginna's "3 to 20 sec"). Before, the valve copied every flicker of the Tavg gauge's noise. On the owner's 100 → 90 → 80 MWe ride, reversals of 0.5 % or more fell from 435 to 109 and the median move from 1.42 % to 0.22 % per half second; at hot standby in steam-pressure mode reversals fell from 790 to 75. Trip-open is unchanged (3 s).
+- Re-measured with the lag: the inside steam line break's containment peak is 48.9 psig (was 49.4), so its row ticks at 48.8; the small-break LOCA's "press AUTO" row now needs steam-pressure mode, because the slower-closing post-trip dumps ticked it with no press; Davis-Besse's second ECCS STOP is printed ~2 h 5 min. Outside steam line break, MSIV shut late: safety injection can now come and shed the heaters, and the last step's note says to press heater AUTO (pressure back at 2200 psi at 51 min). Raise power step 4: hold ΔREF in its band for 2 plant-minutes before raising LOAD. Manuals Ch 09 §3.0 and Ch 12 §8.3: a full positioner stroke now takes about 17 s to come within 1 % (was 10 s).
+### Changed — the relief tank spray is automatic; its SPRAY button is gone (owner, 2026-12-18)
+
+- **The pressurizer relief tank (PRT) spray starts by itself at 200 °F (93.3 °C) on the tank's temperature instrument (the PRT HI TEMP line) and stops at 120 °F (48.9 °C).** Owner: *"Could we make it automatic?"* The board's SPRAY button and its PRT caption are removed; the shell's `set_prt_spray` action is gone. Engine commands `prt_spray_auto` / `prt_spray` (manual, only with auto off) remain for scripts and tests.
+- **Measured:** heaters-on LTOP from cold shutdown, spray held off: disc at 144 min; automatic: spray on at 71 min, peak 23.7 psig (0.163 MPa), disc holds. **Safety injection isolates it** (the makeup line is a containment isolation line, Ginna UFSAR Table 6.2; Davis-Besse 1977, TECo ML19322C362: *"quench tank cooling being isolated by the SFAS actuation"*), and resetting SI does not reopen it (Ginna UFSAR §6.2.4.4.1), so a stuck-open PORV's disc is unchanged: TMI-2 start 12.3 min, Davis-Besse 14.1 min (13:02 on its own route).
+- **Declared departure** (DESIGN_COMPANION §8.58): no source says whether the real spray is manual or automatic; WTSM's trigger is 114 °F, but this tank starts at 120 °F.
+- Migration: a save without `prtSprayAuto` loads AUTO and keeps its spray latch; the controller drops it at 120 °F.
+### Added — the number an alarm is watching turns the alarm's colour (owner ruling, 2026-12-18)
+
+- **Owner:** "We could indicate alarming numbers with a yellow or red box around them or similar." Ruled on the proposal "the number itself turns amber or red, steady, with a small HI or LO tag beside it; no flashing": "Les go with your idea".
+- While a limit alarm is in, every board reading that draws its instrument turns amber (warning, caution) or red (critical) inside a box, DASHED amber or SOLID red so the line tells them apart without colour (owner, 2026-12-18: "My only thought with the colored numbers is color blind players and a box would bring more attention to it."), with HI or LO on its left; steady, and gone when the alarm clears. Readings lit: SG PRESS, CTMT PRESS, condenser vacuum (2), charging flow, OTdT/OPdT margin, startup rate, cooldown/heatup rate, Tavg-Tref. State alarms (the PORV's OPEN/CLOSED word) are left to the word's own colour.
+- The six vital tiles at the top take the same box and a HI/LO tag after the unit whenever their number is in its amber or red band.
+- The reading-to-instrument map is measured, not listed: each reading whose printed text moves when the instrument moves. Three saturation-temperature readings are excluded by name. Gate: `test/verify_readout_alarm.js` (a live SG PRESS HI, every alarm row checked against the drawn text, cleared, layer count 106 with and without the cue).
+- **"STEAM PRESS" is now "SG PRESS"** on the steam dump card, the chart, and the walkthrough and start-list text, so it matches the SG PRESS HI alarm.
+
+### Fixed — flicker and the time-warp ceiling on a software-rendered computer (owner report, 2026-12-18)
+
+- **Owner:** "Still getting flickering on some elements after playing for a few minutes." and "Time warp struggles to get above 30%." (Chrome, SwiftShader software rendering, 4.7 frames/s.)
+- **Flicker:** in the paint mode such a computer uses, every moving pattern was stepped once per paint by the time since the last paint, and paints slow down as the strip chart fills. A step near half its repeat or more reads as flashing. The pumps were still capped at 0.4 of a vane spacing (still blinking), and the pipe flow dashes, the generator scroll, the relief-valve vent and the ADV jet were not capped at all (the scroll moved 1.4 cycles per paint). Now every repeating motion moves at most a quarter of its repeat per paint: measured on a reproduced profile, blinking on the feed pump fell 6868 → 1658 pixels, reactor coolant pump 5237 → 1056, the vessel's flow lines 9682 → 1098. Motion runs slower than plant speed on such a computer. The steam generator's bubbles still twinkle at 3 frames/s. Fast computers, and any computer not in paint mode, are unchanged.
+- On such a computer the looping flashes that are not alarm flashes (the SCRAM banner, status flashes) blink at about a quarter cycle per paint — roughly 0.6 Hz at 4.6 frames/s instead of 2 Hz — and the reactor coolant pump's shake reads as a slow wobble.
+- **Time warp:** at 60× the physics got 40 ms of each 100 ms broadcast, and the rest sat idle because the browser, not the page, limits the frame rate on such a computer. Once the board detects paint mode the physics gets 70 ms, the WARP budget. Same profile, requested 60×: 21–24× before, 37.6× after, at the same 3.8–4.1 frames/s.
+- **Readouts going blank for a moment (owner: "the readout disappears for a fraction of a second and reappears ... worse the longer I go and also the more calculations").** Every moving part of the board was a live CSS animation, and each one, with everything drawn over it, became its own compositor layer: 107 layers on the full PWR. A software-rendered computer is short of graphics memory for them, so the browser drew frames with pieces missing — readouts, labels and the vital-panel numbers blank for a frame or more, several at once. Reproduced with the graphics memory limited to 64 MB: 34–42 of every ~50 frames had missing pieces (up to 69), 534 blank readout-frames in 93 frames. On such a computer the moving parts are now drawn as still pictures between paints, moved once per paint as before: 3 layers; under the same limit 0–5 of ~40 frames miss 1–4 pieces and no readout blanks in the recorded frames. It was already there before this release (the same 38 of 48 frames on 1.11.2). The cost: on such a computer the board paints about a quarter fewer frames (4.1 to 3.1 a second on the test machine); a board with nothing moving at all paints 3.5, so no way of keeping the moving parts avoids it. A computer with a graphics card is unchanged.
+- New gate `verify_paint_strobe` (11 checks, software GL, CPU ×6).
+### Changed — the strip chart no longer slows down as its history fills (2026-12-18)
+
+- **drawChart keeps each finished pixel bucket's sum, count and extremes** instead of re-averaging every visible row on every paint, and finds the window start by binary search. Drawn output is bit-identical (pinned old loop, `test/run_chart_buckets.js`; in-browser A/B 0 mismatches in 3,438 series-paints across window changes, series switched on, a rewind).
+- **Measured** (headless, CPU x6, PWR2 at power, minutes 2-6): at 60x drawChart 40.1 -> 9.9 ms p50, render 53.0 -> 22.2 ms p50, 8.5 -> 9.2 fps, warp 23.3x -> 24.3x (now physics-step-bound); at 10x drawChart 23.7 -> 10.1 ms, render 36.7 -> 22.6 ms.
+- The fine chart sampler writes into a reused pair of arrays instead of allocating two per call (the service only folds them).
+### Changed — load walks both ways at a RATE box under LOAD; the card's TURBINE rpm row goes (#959, owner rulings 2026-12-18)
+
+- Owner: "I think the rate limit setting might be beneficial but how would it fit on the board?", "Put the rate box under load box and shift the other elements down.", "Default starting  ramp speed should be 5.", "Do we need Rpm?  We could drop it" (and earlier "Don't make each click worth more than 1, I can type in the larger steps."). The TURBINE-GENERATOR card is now LOAD, **RATE**, LATCH/TRIP/UNLOAD, OUTPUT, GOVERNOR; the rpm row left (DOC_REMOVE; rpm stays on the strip chart and side panel), so the card keeps its 170 px and nothing below moves. RATE is a typed box like LOAD (`set_load_rate {mwe_per_min}`, `control_state.load_rate_mwe_min`): whole MWe/min, arrows 1, clamped 1–200, default 5 (Ginna UFSAR 10.1.2.1, read live from the envelope). Ceiling 200 = the runback's sourced 200 %/min, a lower bound on valve speed; no stroke time in the corpus (UNVERIFIED).
+- The LOAD box's target walks toward the dial at RATE in BOTH directions (was: raises at 5 %/min, cuts landed whole). UNLOAD, a turbine trip, a cut on a tripped turbine and the automatic runback (`immediate: true`) stay instant. The Simplified PWR keeps its one-step cut (declared; owner review on #959).
+- MEASURED (full power, rods untouched, `run_pwr2_shell` group L): 100 → 75 MWe at 5 MWe/min, C-7 never arms, dump 0 %, power 73.8–74.3 % from +5 to +20 min (was: one-step cut, C-7 armed, dump 54 %, power 91.1 %). 100 → 0 at 5: C-7 signal peaks 4.99977 %/min against its > 5. 100 → 75 at 6 MWe/min and at 10: arms. Typed 7 → 7, 5.4 → 5, 1000 → 200, 0 → 1.
+- Saves: the rate rides the save (`_loadRateMweMin`); an older save loads at 5.
+- `set_load_target` takes an optional `mwe_per_min` (RATE and LOAD in one command, for walkthrough replays; the board still sends them separately). The event log's RATE line reads MW/min.
+- Power-reduction walkthrough retuned for the walked load: each step types LOAD once and lets RATE walk it; steps 4 and 5 type RATE 2 MW/min (the card grades it), step 4 taps INSERT 5 times a plant-minute from 562 °F, step 5 taps 4 from 555 °F. Without C-7 the steam dump no longer carried the heat, and every chain had raised SG PRESS HI in steps 4-5. MEASURED, seed 42: chains' step-5 steam 1005-1014 psia (alarm 1063); typical step-5 cooldown -42 °F/hr against the -100 alarm. Card says MW/min, as the RATE box does.
+- Walkthroughs: raise power step 4 and lower power step 2 grade **RATE 5 MWe/min or less** (last row; met on arrival at the default). The full-power opener's load beat takes the walk: the dump stays shut, power follows the load (power 81.0 → 73.3 % → 79.1 %, Tavg 588.9 → 580.4 °F after the rods beat).
+- Manuals: 02 §3 card row, 03 §12.2 (card layout, RATE, procedures), §12.4 rpm row, §18 `set_load_rate`; 04 PWR-N07/N08; 09 §10.0; 12 §7.3 and §12.21.
+
+- **Lower power step 3 names Pressurizer Pressure Low as can-light** (near-miss sweep, `WR_NEAR`). The step 2 inserts still cool the water as step 3 opens and PRIMARY PRESSURE dips through the 2150 psi (14.82 MPa) setpoint (true 2115 psia on chain seed 7): MEASURED first lit, unnamed, in step 3 on chain seeds 2, 11, 13, 123 and climb seeds 7, 1, 13 — a `named_alarms` red at any seed or platform where step 2's dip stops a few psi short. Standalone it stays 36.6–38.1 psi (0.25–0.26 MPa) clear (seeds 42, 7, 4242). WTSM 3.2 (ML11223A213): cooling outsurges the pressurizer and pressure falls. INJECTION `lower_3_ppl_unnamed` (climb chain, seed 7; a chain injection's `seed` now reaches the chain's first leg). Heat-up 10 (Accumulators Still Lined Up) and 13 (Pressurizer Pressure Low / Very Low) left alone: each near-miss is the alarm's own clearing on a rising crossing of an alarm lit at step entry, which `named_alarms` cannot re-count. Found: `named_alarms` grades a raised warning or critical only on a step that has an "expected" note (cautions on every operating-leg step), so before this line step 3's unnamed warning was ungraded, not red.
+- **The turbine-driven aux feed pump needs steam** (#877). It delivered its full 57.5 gpm off a Mode 5 generator at 1.8 psia (0.0124 MPa). Now: rated down to 134.6 psia (0.928 MPa), Psat at the 350 °F Mode 4 boundary (Ginna TS Bases B 3.7.5), linear to zero at atmospheric (shape UNVERIFIED). MEASURED full stack: Mode 5 start 0 gpm (was 0.6667 of combined rating); hot standby, station blackout from power unchanged; a blackout cooldown on the ADV that undershoots to 100 psia (0.69 MPa) trims TDAFW 0.667 -> 0.477 at the dip. Motor pump untouched. A steam-line break does not starve it: Ginna's turbine taps each steam line (UFSAR ch10, ML20339A040), so while a break is active the one lumped generator's TDAFW takes full steam from the intact line (declared in `pwr2_afw.js`). Without that, an inside break left the SG at 5.5 % level at 30 min against 29.0 %; with it, the inside-break rides from full power and hot zero power are row-for-row identical to pre-#877.
+- **Generator output now trails the turbine valves by a few seconds** (owner rulings 2026-12-18): half the power follows the valve within about 0.25 s, the other half on a 5 s reheater lag; from full power a 100 → 90 MWe step reads 94.4 MWe at 1 s, 91.9 at 5 s. The steam the generator draws, and the whole primary, are unchanged; a turbine trip still reads 0 at once. Generic textbook constants, not Westinghouse figures (`DESIGN_COMPANION` §8.57). Old saves load settled.
+- **The PWR free-play strip chart starts with net reactivity on it**, beside Turbine Load, Reactor Power and Tavg (owner 2026-12-18). `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough presets unchanged. MEASURED: `?engine=pwr2&mmode=free` opens with mwe, power, rho, tavg.
+- **Feedback reports keep the whole session: 8 plant-hours at 1× (was 4), under a 4 MB upload cap (was 2 MB).** `ui/diag_recorder.js` MAX_SAMPLES 14,400 -> 28,800; `worker/src/index.js` MAX_BUNDLE_BYTES and `site/telemetry.js` WIRE_CAP 2 -> 4 MB. MEASURED (`run_diag_bundle` TR-10): a full 28,800-row 14-field PWR2 ring gzips to 3,162 KB, 77 % of the cap; unrounded it is still over (6,789 KB), so the defect check stays live. The Worker was deployed 2026-12-18 (version 6db69263, `verify_worker_deploy` PASS) before this client change ships. Owner: "sends the whole recording instead of cutting it off" / "We might want to increase the public feedback limit as well."
+
+### Changed — the stuck relief valve's severity now works, and the TMI-2 meltdown walkthrough uses it (2026-11-13) — shipped in 1.9.0
+
+_Filed here 2026-12-21: this entry sat inside the instructions at the top of the file. The 1.9.0 section is sealed as published._
+
+- **`stuck_porv_open` severity is the stuck fraction** of one valve's area (#408's ruled meaning). The PWR2 plant ignored it and always stuck the valve fully open. No severity is still fully stuck, so every existing scenario is unchanged.
+- **The meltdown walkthrough sticks the valve 75 % open and keeps the accumulators in service.** Its "close the accumulator valve" step is replaced by AUTO on the steam dump, which holds steam pressure once the turbine is tripped. Measured on the typical route: pumps off at 66 plant-min, 1200 °F (648.9 °C) 15.5 min later, damage latch 34.7 min later, accumulators at 83 % (101 plant-min to that point; about 136 with the recovery steps added later the same day).
+- **Why:** the pressure dip that made the accumulators re-wet the core was the steam dump in average-temperature mode reading a superheated hot leg and blowing the steam generator down (901 → 397 psi (6.21 → 2.74 MPa) in five plant-min), not the leak.
+- **Known understatement:** at 36 % stuck (TMI-2's valve size for this plant's power, by a figure quoted to us and not yet opened), pressure holds near 1025 psi (7.07 MPa) as in 1979 but the cladding stalls at 1450–1620 °F (790–880 °C). 75 % is the smallest measured fraction that reaches damage.
 
 ## [Alpha 1.11.2] — 2026-12-18
 

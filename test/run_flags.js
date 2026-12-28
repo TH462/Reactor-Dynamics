@@ -377,6 +377,15 @@ test('the deploy stamp can only produce a known channel', function (ck) {
   ck('the repo copy of channel.js is the dev placeholder', /RD_CHANNEL\s*=\s*"dev"/.test(read('site/channel.js')));
 });
 
+test('the manual offers Lessons only when the public menu does (2026-12-23)', function (ck) {
+  var said = [];
+  require('../tools/manual_tables.js').docs().filter(function (d) { return d.player; }).forEach(function (d) {
+    d.lines.forEach(function (l, i) { if (/\bLessons\b/.test(l)) said.push(d.file + ':' + (i + 1)); });
+  });
+  var pub = F.entry('openers').stage === 'public';
+  ck(pub ? 'Lessons is public and the manual names it' : 'Lessons is not public and no manual page names it', pub === said.length > 0, said.join(', ') || 'no page');
+});
+
 // ================================================================= report
 var C = { red: '[31m', green: '[32m', dim: '[2m', bold: '[1m', off: '[0m' };
 var passS = 0, failS = 0, passC = 0, failC = 0;

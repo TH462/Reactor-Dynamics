@@ -223,13 +223,20 @@ T.push(test('Attention stop — a plant event snaps fast-forward back to real ti
     // cycles later, STILL AT 60×, which is exactly the case :205 is about.
     if (li === 40) lit.handleCommand({ action: 'set_feed_pump_speed', pct: 0 });
     var ls = lit.advanceCycles(1);
+    /* The invariant is about NON-critical arrivals: a CRITICAL alarm (or HPI) drops the clock on any
+     * board by design (ANY_BOARD_PRIORITIES, #911), so a cycle that carries one is not graded. The
+     * old form leaned on sg_level_lolo and reactor_trip landing on the SAME cycle (the trip took the
+     * snap); with per-seed instrument noise (#851) lolo leads the trip by 2-66 cycles and snaps. */
+    var critNow = false;
     ls.alarms.forEach(function (a) {
-      if ((prevState[a.id] || 'clear') === 'clear' && a.state !== 'clear') sawNewAlarm = true;
+      var fresh = (prevState[a.id] || 'clear') === 'clear' && a.state !== 'clear';
+      if (fresh && a.priority === 'critical') critNow = true;
+      if (fresh && a.priority !== 'critical') sawNewAlarm = true;
       prevState[a.id] = a.state;
     });
-    if (ls.metadata.speed_snap && ls.metadata.speed_snap.reason === 'alarm') alarmSnapped = true;
+    if (!critNow && ls.metadata.speed_snap && ls.metadata.speed_snap.reason === 'alarm') alarmSnapped = true;
   }
-  ck('further alarms did fire during the run', sawNewAlarm, sawNewAlarm, 'true');
+  ck('further (non-critical) alarms did fire during the run', sawNewAlarm, sawNewAlarm, 'true');
   ck('a new alarm on an ALREADY-LIT board does NOT snap fast-forward', alarmSnapped, !alarmSnapped, 'false');
 
   /* …AND BY PRIORITY (#655, 2026-09-08): on a quiet board a new CAUTION or STATUS arrival never
@@ -753,6 +760,23 @@ T.push(test('Restore — the save records WHICH initial condition the plant was 
   var gpmOld = snapOld.instruments.seal_injection_flow * 450000;
   ck('a save written before an instrument existed loads with that instrument seeded from truth, not NaN',
     gpmOld, isFinite(gpmOld) && Math.abs(gpmOld - 5) < 0.2, '5 gpm seal injection, finite');
+}));
+
+T.push(test('A beat-authored speed ends with its scenario: Reset and Stop hand back 1x with the alarm stop armed (#913)', function (ck) {
+  ['reset', 'stop_scenario', 'stop_follow'].forEach(function (act) {
+    var s = svc();
+    s.advanceCycles(1);
+    s._setSpeed(60, true);                     // what a beat's `speed: 60` does
+    var cmd = { action: act };
+    if (act === 'reset') { cmd.plant_id = 'pwr2'; cmd.initial_state = 'hot_full_power'; }
+    s.handleCommand(cmd);
+    ck(act + ': the clock is back at 1x and the authored flag is clear', s.timeAcceleration + '/' + s._authoredSpeed,
+      s.timeAcceleration === 1 && s._authoredSpeed === false, '1/false');
+  });
+  // a speed the PLAYER pressed is his: Stop leaves it
+  var p = svc(); p.advanceCycles(1); p.handleCommand({ action: 'set_speed', value: 60 });
+  p.handleCommand({ action: 'stop_scenario' });
+  ck('a player-pressed 60x survives Stop', p.timeAcceleration, p.timeAcceleration === 60, '60');
 }));
 
 // -------- report --------

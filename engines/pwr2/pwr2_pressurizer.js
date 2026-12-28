@@ -84,7 +84,8 @@
  *     slightly more); neutral on pressure.
  *   - The interface condensation / de-superheat rate is ONE time constant (tau_int, [open]),
  *     calibrated to Ginna Table 15.2-1's trip time and declared as this vessel's one fitted
- *     constant. Wall metal is not modelled (no heat capacity, no wall condensation).
+ *     constant. The shell's metal (#587) stands in WALL.bands slices, each on the water or steam
+ *     beside it; steam condenses on it (the WALL block). Spray falling on it is not modelled.
  *   - Relief discharge is REPORTED (`relief_kgs` at the steam region's own h — superheated when
  *     it is; liquid from the pool when solid) and must be wired by the caller as a negative
  *     source, the same one-step-lag convention as the break.
@@ -133,20 +134,20 @@
      * assumes for this vessel (Westinghouse pressurizers are tall), through Layer 1's own
      * `ASME` inputs and `WALL_MAT.cs` table so there is one rule and one material list.
      *
-     *   V 4.176 m3, L/D 5  ->  D 1.021 m, L 5.104 m, t 68.4 mm
-     *   M 10,262 kg (22,624 lbm)   C 5,131 kJ/K   A 18.00 m2
+     *   V 4.176 m3, L/D 5  ->  D 1.021 m, L 5.104 m, t 50.3 mm (1.98 in)
+     *   M 7,430 kg (16,381 lbm)   C 3,715 kJ/K   A 18.00 m2
      *
-     * ⚠ WHY IT IS WORTH HAVING. 5,131 kJ/K is **39 % of the vessel's own liquid heat capacity**
-     * (13,119 kJ/K at the design point) and **13x the steam space's** (~400 kJ/K) — and the
+     * ⚠ WHY IT IS WORTH HAVING. 3,715 kJ/K is **28 % of the vessel's own liquid heat capacity**
+     * (13,119 kJ/K at the design point) and **9x the steam space's** (~400 kJ/K) — and the
      * steam space is where the insurge superheat and the heater-driven pressure rate both live.
      * The module header declared "no wall metal" from #515 until now; #574 gave the ring's
      * PHANTOM pressurizer node a wall on the same rule, and #583 deleted it with the node.
      *
-     * `lumps: 2` by the same conduction-time rule Layer 1 states: this shell is 68.4 mm and its
-     * diffusion time `t²/α` is **459 s** against the reactor vessel's 1,275 s at 3 lumps. A
+     * `lumps: 2` by the same conduction-time rule Layer 1 states: this shell is 50.3 mm and its
+     * diffusion time `t²/α` is **248 s** against the reactor vessel's 684 s at 3 lumps. A
      * scram reaches its inner lump; a cooldown reaches all of it. */
     wall_LD: 5,
-    wall_lumps: 2,
+    wall_lumps: 2,                     /* through the thickness; WALL.bands gives the height */
     level_program_full: 0.615,           /* WTSM 10.3 (ML11223A290): "high level setpoint of 61.5%" */
     level_program_noload: 0.25,          /* WTSM 10.3: "low level setpoint of 25%" */
     /* ⚠ #647 EVIDENCE PASS, 2026-09-11: THESE TWO ENDPOINTS ARE A DIFFERENT PLANT'S FROM THE
@@ -243,61 +244,58 @@
      * (ML20339A101) Model 1: "actuated when ... exceeded the initial value by 25 psi ...
      * full-open ... by 75 psi. A linear increase ... between these points."
      * Spray needs a running RCP: the driving head is the loop dP the pump makes (WTSM 3.2,
-     * and #472's measured lesson). Auxiliary spray from CVCS is stage 2. */
+     * and #472's measured lesson). */
     max_kgs: 3.45,
-    /* PHYSICALLY TRUE, AND DELIBERATELY NOT ENFORCED — a DECLARED DEPARTURE (#537).
-     *
-     * The physics is not in doubt, and the source is explicit. Ginna TS Bases Rev 101
-     * (ML20339A221), PORV Applicable Safety Analyses: "A loss of offsite power is assumed to
-     * accompany the event, and thus, NORMAL PRESSURIZER SPRAY IS UNAVAILABLE to reduce RCS
-     * pressure. The PORVs are assumed to be used for RCS depressurization." A real unit
-     * answers that with AUXILIARY spray — WTSM 3.2: "auxiliary spray to the vapor space of
-     * the pressurizer during cool down if the reactor coolant pumps are not operating."
-     *
-     * THIS PLANT HAS THE AUX PATH IN THE ENGINE BUT NO CONTROL FOR IT ON THE BOARD, and the
-     * owner has ruled against adding one *(OWNER RULING, 2026-08-28: "Leave the spray working
-     * during a blackout to cover the lack of an aux spray. Declare the deviation."; and
-     * earlier the same day: "Only have one set of spray controls... I don't want to add any
-     * more controls to the UI.")*. So the ONE spray lever keeps working with the pumps
-     * stopped, standing in for the auxiliary spray the player cannot reach.
-     *
-     * The stand-in is CONSERVATIVE, which is why it is tolerable: main spray delivers
-     * 73.9 gpm (3.45 kg/s) of ~550 degF (288 degC) cold-leg water for about 4.34e6 BTU/hr
-     * (1,273 kW) of condensing duty, while real auxiliary spray is 26.3 gpm (1.65 kg/s) of
-     * ~131 degF (55 degC) charging water for about 8.74e6 BTU/hr (2,562 kW) — roughly HALF
-     * the authority the modelled aux path would give, because cold charging water condenses
-     * far harder per pound. Routing the lever to the aux path instead was costed and
-     * rejected: it would have made a blacked-out plant depressurize FASTER than a healthy
-     * one, and its 2,562 kW is energy the CVCS charging stream is already booked for at the
-     * cold leg (pwr2_cvcs), i.e. a double count.
-     *
-     * WHAT WAS ACTUALLY WRONG, and is fixed: the gate read `!(sys.mdot_loop > 100)` — an
-     * untagged flow threshold nobody derived, which is not the pump and not this departure
-     * either. It let spray die at an arbitrary 6.1 % of rated flow while the whole
-     * natural-circulation band (up to 244.5 kg/s here) sprayed at full ladder authority. The
-     * departure is now DECLARED and total rather than accidental and partial.
-     *
-     * `needs_rcp` states the PHYSICS and stays true; `rcp_gate_enforced` states what the sim
-     * does about it. Give the board an auxiliary-spray control and this flips to true. */
-    needs_rcp: true,
-    rcp_gate_enforced: false,
-    /* AUXILIARY SPRAY (stage 2c, 2026-08-19) — WTSM 3.2: "A flow path from the CVCS to the
-     * pressurizer spray line is also provided. This connection provides auxiliary spray to the
-     * vapor space of the pressurizer during cool down if the reactor coolant pumps are not
-     * operating." An OPERATOR command (drivers.aux_spray), never automatic — it is a cooldown
-     * procedure action — and it deliberately does NOT need the RCPs: charging pumps drive it,
-     * which is its whole reason to exist (#472 measured the old engine lacking exactly this:
-     * RCPs secured, spray demanded 12 %, delivered 0).
-     * aux_max_kgs is the CVCS charging maximum (26.3 gpm volume-scaled, at charging-water
-     * density) — THE SAME PHYSICAL NUMBER pwr2_cvcs derives, written down twice, which is the
-     * protection-cadence failure mode; the GATE ties the two together so they cannot drift
-     * apart silently (#679, 2026-09-10: the CVCS volume-scale fix moved this constant, and the
-     * gate is what caught it — was 1.83). aux_water_c is VCT-temperature charging water
-     * [derived ~55 degC]: the per-kg condensing duty is h_f(P) − h_l(55, P), several times the
-     * loop-water spray's, on a quarter of the flow. */
-    aux_max_kgs: 1.65,
-    aux_water_c: 55
+    /* WITH THE COOLANT PUMP STOPPED THE WATER COMES FROM THE CHARGING PUMPS (#973) *(OWNER RULING,
+     * 2026-12-23: "Go with your suggestion.")*. ONE control, two water sources. It replaces the
+     * 2026-08-28 stand-in, which gave full loop spray through a blackout.
+     *   [sourced] WTSM 4.1 (ML11223A214), Pressurizer Auxiliary Spray: "The charging header can
+     *   supply spray to the pressurizer when the reactor coolant pumps are not running. [...] The
+     *   auxiliary spray line is routed from the outlet of the regenerative heat exchanger to the
+     *   pressurizer spray line downstream of the normal pressurizer spray valves. Auxiliary spray
+     *   flow is remotely controlled with an air-operated valve (CV-8145)."
+     * HOW MUCH: the control's percentage OF WHAT THE CHARGING PUMP IS DELIVERING (drivers.charging_kgs,
+     *   no seal injection). Diverted, never added: the engine takes the same water off the cold leg.
+     * HOW COLD: the charging stream's own enthalpy past the regenerative heat exchanger
+     *   (drivers.charging_h). Warm with letdown in service, about 140 degF with it isolated. The vessel's
+     *   design allows few cold shots: WTSM 3.2 (ML11223A213) lists "Auxiliary spray >320 degF
+     *   differential", 400 cycles. No alarm or limit is modelled.
+     * AUTO DOES NOT USE IT. The controller moves the loop spray valves only: WTSM 10.2 (ML11223A287),
+     *   "place them in the automatic mode of control and allow the master pressure controller to
+     *   modulate their positions"; CV-8145 is a separate, remotely operated valve. A spray valve
+     *   stuck open (spray_stick) is a loop valve too: stopping the pump ends its flow.
+     * WHO HAS THE HEAD: loopSprayShare. DECLARED: the change-over a crew makes by hand happens by
+     *   itself as the pump slows, share for share, so there is no step. */
+    /* CONTINUOUS BYPASS SPRAY (#767). WTSM 3.2 (ML11223A213, p. 3.2-9): "In parallel with each
+     * spray valve is a manual throttle valve which permits a small continuous flow to bypass the
+     * spray valves. This small flow (one gpm) is provided to reduce the thermal stresses and/or
+     * thermal shock". [derived] 1 gpm against the same source's 840 gpm maximum, kept as that
+     * ratio of max_kgs: 0.0041 kg/s here (0.088 gpm; never quote it as a real-plant figure). It
+     * needs the reactor coolant pumps' head and is not the operator's lever. About 1.5 kW. */
+    bypass_frac: 1 / 840
   };
+
+  /* HEAT LOST THROUGH THE INSULATION (#855) *(OWNER RULING, 2026-12-23: "Build the heat loss from
+   * the pressurizer.")*. It leaves the OUTER STEEL, slice by slice, toward the containment air:
+   * stepShell. Steam above the water condenses on the cooler steel and the water cools beside it.
+   *   [sourced mechanism] WTSM 3.2 (ML11223A213, p. 3.2-7): "During steady-state operations a
+   *   small number of heaters are energized to make up for ambient heat losses."
+   *   [measured at a plant] TMI-1 hot functional test TP 664/2, 1981 (ML20067D243, GPU to NRC
+   *   1982-12-07): all heaters off for two hours at 2163.75 psig, 533 degF, four pumps running.
+   *   "The average rate of depressurization was found to be approximately 110 PSI / hour", and
+   *   126 kW then held pressure: "pressurizer heat losses do not exceed 126KW".
+   * [derived] UA. THE SIZE FOR THIS VESSEL IS UNVERIFIED: 0.0571 kW/K makes loss plus bypass equal
+   *   the proportional bank's output at zero error (50 %, 18.2 kW, WTSM Fig 10.2-3), so AUTO holds
+   *   the plant on its setpoint: 16.7 kW at 2235 psia. Checked against TMI-1's 126 kW ceiling, on
+   *   its 1,500 ft3 vessel (Kemeny report, ML12167A050, for TMI-2: "800 cubic feet of water and
+   *   700 cubic feet of steam"): 27 kW here by shell area (V^(2/3)), 12 kW by volume. Ginna's
+   *   100 kW (ML20339A221, B 3.4.9) is a heater capacity, 34 kW here by area.
+   *   A small vessel has more shell for each pound of water, so it falls FASTER than TMI-1's.
+   * The air is the containment model's, or its normal 125 degF (Ginna UFSAR 6.2.2.1.2.2,
+   *   ML20339A065). The heat is not booked into that air: its fan coolers are "sized to remove the
+   *   normal heat loss from equipment and piping" (6.2.2.1.1.1), and the model's 125 degF is that
+   *   balance already struck. DECLARED. */
+  var AMBIENT = { kind: '[derived; mechanism sourced, size UNVERIFIED]', UA_kW_per_K: 0.0571, air_default_c: 51.67 };
 
   var CONTROL = {
     kind: '[sourced]',                   /* the delta ladder, WTSM Fig 10.2-3, page image */
@@ -500,7 +498,7 @@
     porv_kgs:   2 * 179000 * LB_HR * (300 / 1520),    /* 8.90 kg/s, both valves — the RATING */
     safety_kgs: 2 * 288000 * LB_HR * (300 / 1520),    /* 14.33 kg/s, both valves — the RATING */
     /* ⚠ DECLARED DEPARTURE (#933, owner 2026-12-10; DESIGN_COMPANION §8.43): the automatic pair
-     * above is fitted at 1/3.6 of Ginna's area, TMI-2's size per MWt, so a stuck valve and a
+     * above is fitted at 1/3.6 of Ginna's area, near TMI-2's size (82 % per MWt, #957), so a stuck valve and a
      * turbine trip play out as they did there. `porv_kgs` stays the sourced rating, and is what
      * the operator's MANUAL valve is cut from: a separate, larger valve (one Ginna PORV, 4.45
      * kg/s), because last-resort feed and bleed needs that much. */
@@ -576,8 +574,28 @@
    *   30 s is adopted: inside the corrected band (5.4 s from 2190 psia ≈ 5.6 s from 2215 with
    *   this plant's feedback and channel lag) without sitting on the isentropic limit. It is
    *   deliberately NOT a `[tune]` constant: the scenario suite does not arbitrate it.
-   * m_stm_floor_kg — below this much steam the vessel is WATER-SOLID (the remnant joins the
-   *   pool); 0.5 kg is ~0.1 % of the vessel at the design steam density. [declared]
+   * v_stm_solid_frac — WATER-SOLID means less than this fraction of the vessel's VOLUME is
+   *   vapour. [declared]: 0.1 %, the figure the 0.5 kg floor below was always described by. At the
+   *   design point (101 kg/m3) the two agree, 0.12 %.
+   * solid_release — once solid, the flag clears at this multiple of the same fraction. The last
+   *   vapour flashes and collapses step by step; one threshold flipped the flag 21 times on the
+   *   way through at dt 0.02 s, 265 at 0.005 s, with the level inside 99.76-100 %. [declared]
+   *   It does NOT stop cycling while the full vessel BOILS under an open relief valve: a stuck-valve
+   *   ride (3600 s, injection off) flips the flag 1103 times at dt 0.02 s, every 2-4 s, level 99.80-
+   *   99.92 %, with relief mass, energy and final pressure unchanged. An alarm or lamp wired to
+   *   `water_solid` needs its own time filter.
+   * m_stm_floor_kg — a NUMERICAL floor, not a regime: below this much steam the remnant is
+   *   carried in the pool as a saturated mixture, which the pressure solve handles implicitly.
+   *   It was also the solid test until #856, and a mass is the wrong measure of that: at 28 psia
+   *   (0.19 MPa) steam is ~1 kg/m3, so 0.5 kg is 11 % of the vessel, and a cold fill read level
+   *   100 % for 330 s while the vessel took another 900 lbm (408 kg). Making the floor itself a
+   *   volume was built and REJECTED on measurement: a few grams of steam over 3,000 kg of
+   *   saturated pool is too stiff for the explicit interface step (30 psi (0.20 MPa) steps at
+   *   dt 0.02 s, and the solve lost its root at 0.1 s). [declared]
+   * v_merge_lost_frac — that merge may not destroy more room than this fraction of the vessel (42 cm3).
+   *   [declared], numerical. Worst single step on a 14 % steam line break: 1e-3 42.7 psi, 1e-4 11.3,
+   *   1e-5 and 0 both 6.3 (0.29, 0.078, 0.043 MPa); with no such test 84.1 (0.58). Zero is not
+   *   used: rounding on a pool at saturation would then hold grams of steam apart from it.
    * m_liq_floor_kg — below this much liquid the vessel is EMPTIED (heaters shed). [declared] */
   var STRATIFY = {
     kind: '[open — one calibrated constant, declared as such]',
@@ -600,7 +618,10 @@
      * and 2031-2045. 600 s sits in the flat band. Seconds-scale insurge stiffness (Ginna Case 2,
      * 5.4 s, the tau_int calibration above) is untouched: 5 s is 0.8 % of tau_mix. */
     tau_mix_s: 600,
+    v_stm_solid_frac: 0.001,
+    solid_release: 2,
     m_stm_floor_kg: 0.5,
+    v_merge_lost_frac: 1e-5,
     m_liq_floor_kg: 1.0
   };
 
@@ -675,6 +696,121 @@
              A_m2: Math.PI * D * L + 2 * Math.PI * r * r, lumps: GEOM.wall_lumps };
   }
 
+  /* THE WALL'S FILMS. Four textbook relations by name; no source found gives a pressurizer's own
+   * wall coefficients (UNVERIFIED for this vessel). The steel's own conduction, k/(t/4) = 3,200
+   * W/m2K, is the larger resistance everywhere but on dry steel at low pressure, so the wetted
+   * coefficients barely matter and the steam one does.
+   *   natural convection  McAdams, turbulent vertical surface: Nu = 0.13 Ra^(1/3), which drops the
+   *                       length: h = C dT^(1/3), C = 0.13 k (g beta rho^2 cp / (mu k))^(1/3).
+   *                       Steam: C from Layer 0's vapour properties. Water: C = 253 + 2.15 T(degC),
+   *                       a line through the saturated-water values at 100, 200 and 300 degC
+   *                       (468, 685, 898).
+   *   boiling             Jens-Lottes: T_surface - T_sat = 25 q^(1/4) exp(-P/6.2), MW/m2 and MPa.
+   *   film condensation   Nusselt, vertical plate, McAdams' 1.13:
+   *                       h = 1.13 [g rho_l (rho_l - rho_g) h_fg k^3 / (mu L dT)]^(1/4),
+   *                       k^3/mu = 2,000 (1,110 to 2,175 from 100 to 300 degC, to the 1/4 power).
+   * Radiation from dry steel (~10 % of its convection) and spray wetting the wall are left out. */
+  var WALL = { bands: 10, nat_c: 0.13, water_c0: 253, water_c1: 2.15, jl_K: 25, jl_mpa: 6.2,
+               cond_c: 1.13, k3_mu: 2000 };
+
+  /* buildShell(P, T_in, T_out) — the shell as WALL.bands equal slices of its height, bottom first,
+   * each GEOM.wall_lumps lumps deep. ONE chain for the whole shell (the form before 2026-12-23) had
+   * one temperature: it could not be hot above the water and cool below it. T is flat, the inner
+   * lumps first, every lump the same capacity, so the stored heat is C x sum(T). */
+  function buildShell(T_in, T_out) {
+    var ws = wallSpec(), CORE = RD && RD.core;
+    if (!ws || !CORE || !CORE.buildWall) return undefined;
+    var w = CORE.buildWall(ws, T_in), nb = WALL.bands, T = [], i;
+    var D = Math.cbrt(4 * GEOM.V_pzr_m3 / (GEOM.wall_LD * Math.PI)), H = GEOM.wall_LD * D;
+    for (i = 0; i < nb; i++) T.push(T_in);
+    for (i = 0; i < nb; i++) T.push(T_out);
+    return { n: 2 * nb, nb: nb, T: T, M_kg: w.M_kg, cp: w.cp, k: w.k, t_m: w.t_m, A_m2: w.A_m2,
+             C: w.C / nb, Gc: w.Gc / nb, H_m: H,
+             Ui_W: 1000 / (w.R_half_KW * w.A_m2),                       /* half an inner lump, W/m2K */
+             Gz: w.k * Math.PI * (D + w.t_m) * (w.t_m / 2) / (H / nb) / 1000 };   /* up the shell, kW/K */
+  }
+  /* A save from before the bands holds one temperature for the whole shell. Spread over the slices it is cold steel beside the
+   * steam: MEASURED on saves of 1.11.2 (2026-12-28), Startup Part 1 step 9 at 687 psi (4.74 MPa): the steam condenses on it, pressure
+   * falls to 486 psi (3.35 MPa) in 10 minutes and the accumulators empty into the loop. So it starts as a missing one does, at its
+   * steady lean: 763 psi (5.26 MPa), accumulators full, as in the version that wrote the save. */
+  function restoreShell(pz, P) {
+    var w = pz.wall, Ts = W.T_sat(P);
+    if (!w || w.nb !== WALL.bands) {       /* at its steady lean: the loss flows out through it */
+      pz.wall = w = buildShell(Ts, Ts);
+      if (!w) return;
+      var q = AMBIENT.UA_kW_per_K * (Ts - AMBIENT.air_default_c), Ti = Ts - q / (w.Ui_W * w.A_m2 / 1000);
+      for (var i = 0; i < w.nb; i++) { w.T[i] = Ti; w.T[w.nb + i] = Ti - q / (w.Gc * w.nb); }
+    }
+  }
+  function natFilm(C, dT) { return C * Math.cbrt(dT > 0 ? dT : -dT); }
+  function inSeries(h, U) { return h > 0 ? h * U / (h + U) : 0; }
+
+  /* stepShell — every slice against the water or steam beside it, by height: the bottom layer, the
+   * saturated pool, the steam. A slice the surface crosses is split. Heat moves once: what a slice
+   * loses a region gains.
+   *   layer   natural convection, or boiling where the steel is above saturation.
+   *   pool    steel above saturation boils it. Steel below cools
+   *           it, and the interface re-saturates it from the steam (1c), as after an insurge.
+   *   steam   steel above saturation: natural convection. Below: steam condenses on it, and the
+   *           condensate joins the pool.
+   * The outer lumps lose heat through the insulation to air at T_air (AMBIENT).
+   * Returns kW into the fluid; `made.boil` is the steam raised in the pool, kg/s, and `made.loss`
+   * the kW that left the plant. */
+  function stepShell(pz, P, hf, hg, dt, made, T_air) {
+    var w = pz.wall, nb = w.nb, V = pz.V, Ts = W.T_sat(P), Ui = w.Ui_W, a = w.A_m2 / 1000, i;
+    var T_stm = pz.m_stm > 0 ? Math.max(Ts, TFH(pz.h_stm, P)) : Ts, T_sub = pz.m_sub > 0 ? TFH(pz.h_sub, P) : Ts;
+    var zSub = pz.m_sub > STRATIFY.m_liq_floor_kg ? clip(pz.m_sub / RHO(pz.h_sub, P) / V, 0, 1) : 0;
+    var zStm = pz.m_stm > STRATIFY.m_stm_floor_kg ? 1 - clip(pz.m_stm / RHO(pz.h_stm, P) / V, 0, 1) : 1;
+    if (zStm < zSub) zStm = zSub;
+    var pool = pz.m_sat > STRATIFY.m_liq_floor_kg, T_pool = pool ? Math.min(Ts, TFH(pz.h_sat, P)) : Ts;
+    var rg = RHO(hg, P), rs = pz.m_stm > 0 ? RHO(pz.h_stm, P) : rg, kv = W.k_v(T_stm, rs);
+    var beta = Math.max(0, (1 - W.rho_v(T_stm + 2, P) / W.rho_v(T_stm, P)) / 2);
+    var Cs = WALL.nat_c * kv * Math.cbrt(9.81 * beta * rs * rs * 1000 * W.cp_v(T_stm, P) / (W.mu_v(T_stm, rs) * kv));
+    var rl = RHO(hf, P), Cn = WALL.cond_c * Math.pow(9.81 * rl * (rl - rg) * 1000 * (hg - hf) * WALL.k3_mu / w.H_m, 0.25);
+    var water = function (Tw, T) {                                  /* W/m2 from the steel to water at T */
+      var U = inSeries(natFilm(WALL.water_c0 + WALL.water_c1 * T, Tw - T), Ui), q = U * (Tw - T);
+      if (Tw > Ts) {
+        var dJ = WALL.jl_K * Math.pow(Ui * (Tw - Ts) / 1e6, 0.25) * Math.exp(-P / WALL.jl_mpa);
+        q = Math.max(q, Ui * (Tw - Ts - dJ));
+      }
+      return q;
+    };
+    var qSub = 0, qSat = 0, qStm = 0, qCond = 0, qn = [], qc = [];
+    for (i = 0; i < nb; i++) {
+      var lo = i / nb, hi = (i + 1) / nb, Tw = w.T[i], q, c = 0, net = 0;
+      var fB = Math.max(0, Math.min(hi, zSub) - lo), fT = Math.max(0, hi - Math.max(lo, zStm)), fP = pool ? Math.max(0, hi - lo - fB - fT) : 0;
+      if (fB > 0) { q = a * fB * water(Tw, T_sub); qSub += q; net += q; }
+      if (fP > 0) { q = a * fP * water(Tw, T_pool); qSat += q; net += q; }
+      if (fT > 0) {
+        if (Tw >= Ts) { q = a * fT * inSeries(natFilm(Cs, Tw - T_stm), Ui) * (Tw - T_stm); qStm += q; net += q; }
+        else { c = a * fT * inSeries(Cn / Math.pow(Math.max(Ts - Tw, 0.01), 0.25), Ui) * (Tw - Ts); qCond += c; }
+      }
+      qn.push(net); qc.push(c);
+    }
+    /* the film cannot condense steam that is not there */
+    var dmC = -qCond * dt / Math.max(pz.h_stm - hf, 1), cut = dmC > 0.5 * pz.m_stm ? 0.5 * pz.m_stm / dmC : 1;
+    dmC *= cut; qCond *= cut;
+    if (qSub !== 0) pz.h_sub += qSub * dt / pz.m_sub;
+    if (qSat !== 0) {
+      pz.h_sat += qSat * dt / pz.m_sat;
+      if (pz.h_sat > hf) {                        /* what boils on the steel is steam now, as 1a would make it */
+        var dmB = Math.min(1, (pz.h_sat - hf) / (hg - hf)) * pz.m_sat;
+        pz.m_sat -= dmB; pz.h_sat = hf; addSteam(pz, dmB, hg); made.boil = dmB / dt;
+      }
+    }
+    if (dmC > 0) { pz.m_stm -= dmC; addPool(pz, dmC, hf); }
+    if (qStm !== 0) pz.h_stm += qStm * dt / pz.m_stm;
+    var T0 = w.T.slice();
+    for (i = 0; i < nb; i++) {
+      var r = w.Gc * (T0[i] - T0[nb + i]), up = i < nb - 1 ? w.Gz * (T0[i] - T0[i + 1]) : 0,
+          upO = i < nb - 1 ? w.Gz * (T0[nb + i] - T0[nb + i + 1]) : 0;
+      var qA = AMBIENT.UA_kW_per_K / nb * (T0[nb + i] - T_air); made.loss += qA;
+      w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C; w.T[nb + i] += (r - upO - qA) * dt / w.C;
+      if (i < nb - 1) { w.T[i + 1] += up * dt / w.C; w.T[nb + i + 1] += upO * dt / w.C; }
+    }
+    return qSub + qSat + qStm + qCond;
+  }
+
   function createPressurizer(opts) {
     opts = opts || {};
     var P = opts.P === undefined ? CONTROL.setpoint_default_mpa : opts.P;
@@ -720,10 +856,7 @@
      * seeded anywhere else makes every initial condition ring for minutes, which is the defect
      * wearing a transient's face (Layer 2's own note, and it applies identically here).
      * `opts.dryWall` builds the pre-#587 vessel so the effect can be A/B'd against its absence. */
-    if (!opts.dryWall) {
-      var ws = wallSpec(), CORE = RD && RD.core;
-      if (ws && CORE && CORE.buildWall) pz.wall = CORE.buildWall(ws, W.T_sat(P));
-    }
+    if (!opts.dryWall) restoreShell(pz, P);
     freeze(pz, P);
     return pz;
   }
@@ -741,10 +874,7 @@
      * path that looks like it needs no migration. Seeded at the restored plant's saturation
      * rather than at a stored temperature: the wall's own history is not in an old save, and
      * saturation is the state it would have been sitting at. */
-    if (!pz.wall) {
-      var ws0 = wallSpec(), CORE0 = RD && RD.core;
-      if (ws0 && CORE0 && CORE0.buildWall) pz.wall = CORE0.buildWall(ws0, W.T_sat(P));
-    }
+    restoreShell(pz, P);
     if (pz.m_stm !== undefined) return pz;
     var V = pz.V === undefined ? GEOM.V_pzr_m3 : pz.V;
     var hf = W.h_f(P), hg = W.h_g(P), m = pz.m_pzr, hb = pz.h_bar;
@@ -789,6 +919,7 @@
    *   liquid only →  the liquid layers' bulk-modulus response (WATER-SOLID).
    * ONE function serves the solve AND the reconciliation, so the surge cannot pick up a phantom
    * interpolation-error flow (the #514 rule). */
+  var OUTSURGE_AGREE = 1e-4;             /* a numerical tolerance, not a plant number: 0.2 kg of a normal vessel */
   function seatMass(pz, P) {
     var dP = P - pz.P_ref;
     var V_stm = pz.m_stm > 0 ? pz.m_stm / RHO(pz.h_stm + pz.v_stm * dP, P) : 0;
@@ -805,10 +936,21 @@
      * the vessel held half a kilogram of liquid (the emptied regime on the same ride) made the
      * seat and the placement disagree 60x per step and pumped the hot leg at +/-2,000 kg/s until
      * the loop's root jumped. Continuous in slack, monotone in P, placed in the same order. */
-    if (slack >= 0) return sum + slack * pz.rho_in;
+    /* AN INSURGE STOPS AT WHAT THE HOT LEG HOLDS OR IS BEING GIVEN (#929): `rho_in` is a step old, and a hot leg
+     * that has just flashed has no water left to fill the room at it. What does not arrive stays unfilled this step. */
+    if (slack >= 0) return sum + (pz.hot_kg === undefined ? slack * pz.rho_in : Math.min(slack * pz.rho_in, pz.hot_kg));
     var Vout = -slack, Vliq = pz.rho_out_liq > 0 ? pz.m_liq / pz.rho_out_liq : 0;
-    if (Vout <= Vliq) return sum - Vout * pz.rho_out_liq;
-    return sum - pz.m_liq - (Vout - Vliq) * pz.rho_out_stm;
+    var m = Vout <= Vliq ? sum - Vout * pz.rho_out_liq : sum - pz.m_liq - (Vout - Vliq) * pz.rho_out_stm;
+    /* AND WHAT STAYS BEHIND FILLS THE VESSEL AT THE NEW PRESSURE (#929). The frozen price is the density BEFORE the step:
+     * MEASURED, 44.0 -> 24.4 psia (0.30 -> 0.17 MPa) in one step took 2.9 of 4.7 kg of steam where 2.0 fills it,
+     * and the next step filled that false room with 807 kg of water. `keep` is what the regions weigh in the
+     * vessel's volume at P; it rises with P (each volume falls), so the solve stays monotone. The frozen price stands
+     * while the two agree within OUTSURGE_AGREE of the water aboard, which is every step of normal operation. */
+    var room = pz.V - V_stm, keep = room <= 0 ? pz.m_stm * pz.V / V_stm
+      : V_sat >= room ? pz.m_stm + pz.m_sat * room / V_sat
+      : pz.m_stm + pz.m_sat + (V_sub > 0 ? pz.m_sub * (room - V_sat) / V_sub : 0);
+    var tol = OUTSURGE_AGREE * pz.m_liq;
+    return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);
   }
   function extraMassFn(pz) {
     return function (P) { return seatMass(pz, P); };
@@ -839,9 +981,9 @@
   }
 
   /* invertedSolid(pz) — a WATER-SOLID vessel whose bottom layer is as hot as the water above it
-   * or hotter: buoyantly unstable, so it overturns (#888). False whenever there is steam. */
+   * or hotter: buoyantly unstable, so it overturns (#888). False when vapour is above the solid threshold. */
   function invertedSolid(pz) {
-    return pz.m_stm <= STRATIFY.m_stm_floor_kg && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;
+    return pz.waterSolid && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;
   }
 
   /* stepPressurizer(pz, sys, dt, drivers) — call AFTER stepPlant, the same slot as the other
@@ -914,7 +1056,8 @@
        * chattered the solve at +/-600 kg/s on the accumulator blowdown (measured 2026-08-25). */
       if (h_in > hf) {
         var xin = h_in >= hg ? 1 : (h_in - hf) / hfg;
-        addSteam(pz, xin * dm, hg);
+        /* superheated steam arrives WITH its superheat: at h_g, 4.2 MJ went missing in a 25 min pumps-off spray ride */
+        addSteam(pz, xin * dm, Math.max(h_in, hg));
         dm *= (1 - xin); h_in = hf;
       }
       if (dm > 0) {
@@ -955,11 +1098,15 @@
      * to help maintain system pressure"; steam below h_g (an expansion made it wet) rains
      * out to the pool at h_f. Every region is single-phase when the level is computed, which
      * is formulation 1's killer applied by construction. ---- */
+    /* A pool with NO liquid left in it (the last steam merged into no pool, step 5) leaves whole, at its own enthalpy: flashed at h_g it lost its
+     * superheat, and the room with it (MEASURED: 0.49 kg at 1.2 of the way to dry steam, 82 psi
+     * (0.57 MPa) in one step on a steam line break from hot zero power). */
     var boil_kgs = 0, rain_kgs = 0, mv;
     if (pz.m_sub > 0 && pz.h_sub > hf) {
       mv = Math.min(1, (pz.h_sub - hf) / hfg) * pz.m_sub;
       pz.m_sub -= mv; pz.h_sub = hf; addSteam(pz, mv, hg); boil_kgs += mv / dt;
     }
+    if (pz.m_sat > 0 && pz.h_sat >= hg) { addSteam(pz, pz.m_sat, pz.h_sat); boil_kgs += pz.m_sat / dt; pz.m_sat = 0; pz.h_sat = hf; }
     if (pz.m_sat > 0 && pz.h_sat > hf) {
       mv = Math.min(1, (pz.h_sat - hf) / hfg) * pz.m_sat;
       pz.m_sat -= mv; pz.h_sat = hf; addSteam(pz, mv, hg); boil_kgs += mv / dt;
@@ -968,6 +1115,14 @@
       var ml = (1 - Math.max(0, (pz.h_stm - hf) / hfg)) * pz.m_stm;
       pz.m_stm -= ml; pz.h_stm = hg; addPool(pz, ml, hf); rain_kgs = ml / dt;
     }
+
+    /* ---- WATER-SOLID, BY VOLUME (#856). Read HERE, where the regions fill the vessel exactly at
+     * the solved P and every kilogram of vapour (a merged pool's included, just flashed out) is in
+     * the steam region — not at the end of the step, after the merge and the relief debit. The one
+     * regime test: the flag, the relief's fluid, the mixing and the overturn all read it. ---- */
+    pz.waterSolid = !(pz.m_stm > 0 &&
+                      pz.m_stm / RHO(pz.h_stm, P) > STRATIFY.v_stm_solid_frac * V *
+                      (pz.waterSolid ? STRATIFY.solid_release : 1));
 
     /* ---- 1c. THE INTERFACE — the one calibrated constant (STRATIFY.tau_int_s). Superheated
      * steam de-superheats toward saturation, its energy into the pool (which then boils at the
@@ -1169,22 +1324,18 @@
      * engine's spray_stuck comment names). Still needs RCP head and steam to condense. */
     pz.sprayStuck = !!drivers.spray_stick;
     if (pz.sprayStuck) sprayFrac = 1;
-    /* THE PUMP, NOT THE FLOW — and the gate is DECLARED OFF (#537, see the SPRAY block). The
-     * predicate that matters is the BREAKER (`sys.pumpTripped`), never loop flow: natural
-     * circulation and the RHR floor both carry flow with no pump making head, which is the
-     * same trap pwr2_shell's `rcp_running` comment records. While `rcp_gate_enforced` is
-     * false the lever stands in for the auxiliary spray this board has no control for. */
-    if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && sys.pumpTripped === true) sprayFrac = 0;
-    if (pz.waterSolid) sprayFrac = 0;                               /* no steam to condense */
-    /* Auxiliary spray: operator-commanded, RCP-independent (see the SPRAY block) — but NOT
-     * power-independent (#510 H-4): the CHARGING PUMPS drive it, and they are vital loads
-     * dead in a blackout (pwr2_cvcs kills them on the same wire). Before this gate a plant
-     * with ac_available false delivered 29 gpm of aux spray from a pump reporting zero flow
-     * — 541 psi of depressurization through a blackout, measured. Absent means powered, the
-     * house convention. */
-    var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)
-                  ? 0 : clip(drivers.aux_spray, 0, 1);
-    if (pz.waterSolid) auxFrac = 0;
+    var askFrac = drivers.spray_manual !== undefined ? clip(drivers.spray_manual, 0, 1) : sprayAuto;
+    /* THE PUMP'S HEAD, NOT THE FLOW (#537, #973): natural circulation and the RHR pumps both move
+     * the loop with no head across the spray line. */
+    var loopShare = loopSprayShare(sys);
+    sprayFrac *= loopShare;
+    /* what the charging pump can send instead, on the operator's demand only (see SPRAY) */
+    var chgKgs = drivers.charging_kgs > 0 && isFinite(drivers.charging_h) ? drivers.charging_kgs : 0;
+    var m_aux = drivers.spray_manual === undefined ? 0 : askFrac * (1 - loopShare) * chgKgs;
+    if (pz.waterSolid) { sprayFrac = 0; m_aux = 0; }                /* no steam to condense */
+    /* WHY NOTHING ARRIVES, for the board: '' whenever it is not asked for or something flows */
+    var noFlow = askFrac <= 0.02 || sprayFrac > 0.005 || m_aux > 0 ? ''
+               : pz.waterSolid ? 'solid' : drivers.spray_manual === undefined ? 'auto' : 'charging';
 
     /* ---- 3. RELIEF: controller PORV at +100 psi, mechanical safeties at 2500 psia. Both act
      * on their own (HR5: plant hardware) and are REPORTED for the caller to wire as a sink.
@@ -1276,8 +1427,8 @@
      * (superheated when it is); a SOLID vessel offers liquid from the pool — TMI's regime for
      * 95 % of the ride (measured 2026-08-26), where the same valve passes flashing water at
      * 2-4x the steam mass flux (criticalFlux). */
-    var relief_h;
-    if (pz.m_stm > STRATIFY.m_stm_floor_kg) relief_h = pz.h_stm;
+    var relief_h, fromSteam = pz.m_stm > 0 && !pz.waterSolid;
+    if (fromSteam) relief_h = pz.h_stm;
     else if (pz.m_sat > 0) relief_h = pz.h_sat;
     else if (pz.m_sub > 0) relief_h = pz.h_sub;
     else relief_h = hg;
@@ -1337,64 +1488,13 @@
      * depend on the candidate pressure; evaluating it there would be paid eleven times for
      * nothing, and #514's whole point was that this hot path is measured.
      *
-     * ONE LUMP CHAIN OVER THE WHOLE SHELL, area-weighted by level. The vessel is wetted below
-     * the water line and dry above, at very different films, so both the fluid temperature the
-     * metal talks to and the film coefficient are weighted by the steam VOLUME fraction:
-     *   f_dry = 1 − V_liq/V ;  T_fluid = f_dry·T_steam + (1−f_dry)·T_liquid ;  film v = f_dry
-     * `wallFilm(0, v)` then lands on Layer 2's FREE-convection floor — there is no forced flow
-     * in a pressurizer — so this introduces NO new coefficient. **DECLARED SIMPLIFICATION**: a
-     * real vessel has two walls at two temperatures, not one at their mixture; the mixture
-     * cannot represent a hot dry shell above a cold pool. The level is last step's (the house
-     * one-step-lag convention, as `h_fill` and the relief already use).
-     *
-     * WALL CONDENSATION IS STILL NOT MODELLED — the module header's other half. Steam touching
-     * cold metal condenses on it, which damps an insurge beyond what heat capacity alone does.
-     * This change is the capacity, and only the capacity. */
-    var Q_wall_kW = 0;
-    if (pz.wall && RD.core && RD.core.stepWall) {
-      /* ⚠⚠ THE SHELL DOES NOT TOUCH THE SATURATED POOL, and that is a REGIME rule rather than a
-       * geometry one. The pool region is saturated BY DEFINITION here — `addPool` and the
-       * flash/rain-out step both re-establish it — so heat taken out of it does not lower its
-       * temperature, it CONDENSES STEAM. That is wall condensation, which this change does not
-       * model. MEASURED with the pool coupled anyway: after an insurge the pool came out
-       * **subcooled by 40.7 kJ/kg** beside steam superheated by 43.2, and
-       * `run_pwr2_pressurizer`'s "every region is SINGLE-PHASE at the step boundary" check —
-       * which exists because that is formulation 1's killer — went red. A lumped wall that can
-       * subcool a saturated pool is not a simplification, it is a broken invariant.
-       *
-       * So the metal exchanges with the two regions that legitimately CARRY a temperature: the
-       * steam space, and the stratified bottom layer when there is one. Weights are VOLUME
-       * fractions, and the saturated pool's share of the shell is **inert** — declared, not
-       * hidden. At the design point that is 61.5 % of the area doing nothing, which is most of
-       * why this metal turns out to be nearly inert (§113).
-       *
-       * ⚠ AND THE FIRST VERSION HAD A SECOND DEFECT, same family: the liquid temperature took
-       * the HEATERS' priority (`m_sub` if present, else the pool). That is right for a heater
-       * sitting in the bottom layer and wrong for a shell. The wall read the stratified insurge
-       * layer at ~304 degC as the whole wetted wall, sat 33 K hotter than the fluid, and pushed
-       * 92 kW / 5.54 MJ INTO the vessel — 58 % more than the heaters — making the heater-driven
-       * rate FASTER (0.2093 -> 0.2594 psi/s). **A heat sink that heats is the sign the
-       * temperature it is differenced against is the wrong one.** */
-      var V_stm = pz.m_stm > 0 ? pz.m_stm / RHO(pz.h_stm, P) : 0;
-      var V_sub = pz.m_sub > 0 ? pz.m_sub / RHO(pz.h_sub, P) : 0;
-      var fStm = clip(V_stm / V, 0, 1), fSub = clip(V_sub / V, 0, 1);
-      var fAct = fStm + fSub;                       /* the participating area fraction */
-      if (fAct > 1) { fStm /= fAct; fSub /= fAct; fAct = 1; }
-      if (fAct > 1e-6) {
-        var T_stmW = pz.m_stm > 0 ? TFH(pz.h_stm, P) : W.T_sat(P);
-        var T_subW = pz.m_sub > 0 ? TFH(pz.h_sub, P) : W.T_sat(P);
-        var T_wallFluid = (fStm * T_stmW + fSub * T_subW) / fAct;
-        /* `flowFrac` 0 — there is no forced flow in a pressurizer, so Layer 2's film lands on
-         * its FREE-convection floor and this introduces no new coefficient. The void the film
-         * sees is the steam share OF THE PARTICIPATING AREA. */
-        Q_wall_kW = RD.core.stepWall(pz.wall, T_wallFluid, 0, fStm / fAct, dt) * fAct;
-        var dHw = Q_wall_kW * dt;
-        var dHwS = fAct > 0 ? dHw * (fStm / fAct) : 0, dHwB = dHw - dHwS;
-        if (pz.m_stm > 0) pz.h_stm += dHwS / pz.m_stm; else dHwB += dHwS;
-        if (pz.m_sub > STRATIFY.m_liq_floor_kg) pz.h_sub += dHwB / pz.m_sub;
-        else if (pz.m_stm > 0) pz.h_stm += dHwB / pz.m_stm;
-      }
-    }
+     * SLICES BY HEIGHT since 2026-12-23 (`stepShell`). One chain for the whole shell, weighted by
+     * level and inert beside the saturated pool, cooled far too slowly: MEASURED on the cooldown
+     * walkthrough, all of it still 230 degF (128 degC) above saturation when the spray went shut. */
+    var made = { boil: 0, loss: 0 },
+        T_air = typeof drivers.vessel_air_c === 'number' && isFinite(drivers.vessel_air_c) ? drivers.vessel_air_c : AMBIENT.air_default_c,
+        Q_wall_kW = pz.wall ? stepShell(pz, P, hf, hg, dt, made, T_air) : 0;
+    boil_kgs += made.boil;
     /* ---- 1d. THE LAYER MIXES (STRATIFY.tau_mix_s, declared). Mass moves from the bottom layer
      * into the pool at its own enthalpy — energy conserved exactly; the pool, now subcooled,
      * re-saturates by condensing steam through 1c's interface term (the sourced "pressure
@@ -1403,7 +1503,7 @@
      * water overturns at the same rate (#888). ---- */
     var mix_kgs = 0, tauMix = STRATIFY.tau_mix_s;
     if (isFinite(tauMix) && tauMix > 0 && pz.m_sub > 0 && pz.m_sat > 0 &&
-        (pz.m_stm > STRATIFY.m_stm_floor_kg || invertedSolid(pz))) {
+        (!pz.waterSolid || invertedSolid(pz))) {
       var dmx = pz.m_sub * Math.min(1, dt / tauMix);
       addPool(pz, dmx, pz.h_sub); pz.m_sub -= dmx; mix_kgs = dmx / dt;
     }
@@ -1417,13 +1517,32 @@
         Q_spray_kW = m_spray * (hf - h_cold);              /* condensing duty */
       }
     }
-    var m_aux = auxFrac * SPRAY.aux_max_kgs, Q_aux_kW = 0;
-    if (m_aux > 0) {
-      Q_aux_kW = m_aux * (hf - W.h_l(SPRAY.aux_water_c, P));   /* VCT-cold water */
-      Q_spray_kW += Q_aux_kW;
+    /* the continuous bypass (#767): pump head and a steam space, not the lever */
+    var m_byp = pz.waterSolid || sys.pumpTripped === true ? 0 : SPRAY.max_kgs * SPRAY.bypass_frac, Q_byp_kW = 0;
+    if (m_byp > 0) {
+      var h_cb = nodeH(sys, 'cold_leg');
+      if (h_cb !== undefined && h_cb < hf) Q_byp_kW = m_byp * (hf - h_cb);
+      Q_spray_kW += Q_byp_kW;
     }
-    var spray_cond_kgs = 0;
+    /* CHARGING WATER JOINS THE POOL (#973): mass and all, at the steam's cost of heating it to h_f.
+     * The mirror of the relief debit: the engine books the same mass at the hot leg's own enthalpy
+     * next step and takes it off the charging stream, so it is counted once. */
+    var Q_aux_kW = 0;
+    if (m_aux > 0 && pz.m_stm > 0) {
+      Q_aux_kW = Math.max(0, m_aux * (hf - drivers.charging_h));
+      var dmA = Math.min(Q_aux_kW * dt / Math.max(pz.h_stm - hf, 1), pz.m_stm);
+      addPool(pz, m_aux * dt + dmA, (m_aux * dt * drivers.charging_h + dmA * pz.h_stm) / (m_aux * dt + dmA));
+      pz.m_stm -= dmA;
+    } else m_aux = 0;
+    /* THE DUTY IS A TRANSFER TO THE LOOP, NOT A SINK (#857). The spray is cold-leg water; the steam
+     * heats it to h_f, and it leaves by the surge line, so the loop gains what the steam lost,
+     * m_spray (h_f - h_cold). Its mass never left the loop's ledger here (declared), so only the heat
+     * is handed over: `spray_heat_to_loop_kW`, which the engine lands on the hot leg next step, like
+     * the outsurge heat. Not back into this vessel: the pool is saturated and would boil again what
+     * the spray condensed. Published only when debited (no steam, no debit). */
+    var spray_cond_kgs = 0, spray_to_loop_kW = 0;
     if (Q_spray_kW > 0 && pz.m_stm > 0) {
+      spray_to_loop_kW = Q_spray_kW;
       var dmS = Math.min(Q_spray_kW * dt / Math.max(pz.h_stm - hf, 1), pz.m_stm);
       var Hgain = dmS * pz.h_stm - Q_spray_kW * dt;         /* = dmS·h_f unless steam ran out */
       pz.m_stm -= dmS;
@@ -1434,22 +1553,28 @@
     }
     if (relief_kgs > 0) {                                  /* relief_h was fixed in step 3 */
       var dmR = relief_kgs * dt;
-      if (pz.m_stm > STRATIFY.m_stm_floor_kg) pz.m_stm = Math.max(0, pz.m_stm - dmR);
+      if (fromSteam) pz.m_stm = Math.max(0, pz.m_stm - dmR);
       else if (pz.m_sat > 0) pz.m_sat = Math.max(0, pz.m_sat - dmR);
       else if (pz.m_sub > 0) pz.m_sub = Math.max(0, pz.m_sub - dmR);
     }
 
     /* ---- 5. THE REGIMES, THE LEVEL, THE FREEZE (D2 §25.3: transitions, not clips). ---- */
-    if (pz.m_stm <= STRATIFY.m_stm_floor_kg) {
+    /* THE LAST STEAM MERGES ONLY INTO A POOL THAT CAN CARRY IT. A pool under saturation takes the
+     * remnant's heat and condenses it, so its room vanishes: MEASURED on a 14 % steam line break,
+     * 0.51 kg of steam (1 % of the vessel) over a pool 49 kJ/kg short of boiling took pressure from
+     * 475.8 to 391.6 psia (3.28 to 2.70 MPa) in one 0.02 s step. Such a remnant stays steam, and
+     * 1c condenses it at the interface rate. `V_lost` is the room the merge would destroy. */
+    var V_lost = pz.m_stm > 0 && pz.m_sat > 0 ?
+      Math.min(1, Math.max(0, pz.m_sat * (hf - pz.h_sat)) / (pz.m_stm * hfg)) * pz.m_stm / RHO(pz.h_stm, P) : 0;
+    if (pz.m_stm <= STRATIFY.m_stm_floor_kg && V_lost <= STRATIFY.v_merge_lost_frac * V) {
       if (pz.m_stm > 0) { addPool(pz, pz.m_stm, pz.h_stm); pz.m_stm = 0; }
-      pz.waterSolid = true;
-    } else {
-      pz.waterSolid = false;
     }
     var m_liq = pz.m_sub + pz.m_sat;
     pz.emptied = m_liq <= STRATIFY.m_liq_floor_kg;
+    /* LIQUID volume: the vapour a merged pool carries as a mixture is not level (#856) */
+    var xPool = pz.m_sat > 0 ? clip((pz.h_sat - hf) / hfg, 0, 1) : 0;
     var V_liq = (pz.m_sub > 0 ? pz.m_sub / RHO(pz.h_sub, P) : 0) +
-                (pz.m_sat > 0 ? pz.m_sat / RHO(pz.h_sat, P) : 0);
+                (pz.m_sat > 0 ? pz.m_sat * (1 - xPool) / RHO(Math.min(pz.h_sat, hf), P) : 0);
     pz.V_liq = clip(V_liq, 0, V);
     var hHi = W.h_v(W.LIMITS.TV_MAX, P);                   /* the envelope ceiling, once a step */
     if (pz.m_stm > 0 && pz.h_stm > hHi) pz.h_stm = hHi;
@@ -1457,6 +1582,7 @@
     /* what the NEXT insurge arrives at: the hot leg's enthalpy now (one-step lag, the house
      * convention) — this is what makes the bottom layer stratified rather than saturated */
     pz.h_fill = h_hot !== undefined ? h_hot : hf;
+    pz.hot_kg = hotLegCanGive(sys, P, dt);                 /* and how much of it there is (seatMass) */
     freeze(pz, P);
 
     return {
@@ -1474,7 +1600,8 @@
        * is giving heat back — plus the inner lump's temperature, because a wall that is not
        * tracking its fluid is the failure mode a heat number alone cannot show. */
       wall_kW: Q_wall_kW,
-      wall_T_inner_c: pz.wall ? pz.wall.T[0] : undefined,
+      wall_T_inner_c: pz.wall ? pz.wall.T[0] : undefined,                     /* the bottom slice */
+      wall_T_top_c: pz.wall ? pz.wall.T[pz.wall.nb - 1] : undefined,          /* the top one, in steam */
       wall_T_outer_c: pz.wall ? pz.wall.T[pz.wall.n - 1] : undefined,
       /* THE BUS LOAD, un-derated — what an electrical kW indication reads, and what the shell
        * publishes so #538's readback round trip stays an identity on an uncovered bank. */
@@ -1484,7 +1611,9 @@
       heater_frac: heatFrac,
       backup_on: pz.backupOn,
       heaters_shed: pz.heatersShed,
-      spray_frac: sprayFrac,
+      spray_frac: sprayFrac + m_aux / SPRAY.max_kgs,   /* DELIVERED, both sources, of full loop spray */
+      spray_source: m_aux > sprayFrac * SPRAY.max_kgs ? 'charging' : sprayFrac > 0 ? 'loop' : '',
+      spray_no_flow: noFlow,
       /* THE DEMAND, SEPARATE FROM THE DELIVERY (#564 item 1). What the operator (or, in AUTO,
        * the controller) is ASKING FOR, before the physical gates below it — the stuck-valve
        * override, water-solid, and the RCP head gate when it is enforced. The module has always
@@ -1497,8 +1626,11 @@
                          ? clip(drivers.spray_manual, 0, 1) : sprayAuto,
       spray_stuck: pz.sprayStuck === true,
       spray_kgs: m_spray,
-      spray_duty_kW: Q_spray_kW,
-      aux_spray_frac: auxFrac,
+      spray_duty_kW: Q_spray_kW,          /* loop water's condensing duty, bypass included */
+      bypass_spray_kgs: m_byp,            /* #767: past the valve, not through it */
+      bypass_spray_duty_kW: Q_byp_kW,
+      ambient_loss_kW: made.loss,         /* #855: out through the insulation, leaves the plant */
+      spray_heat_to_loop_kW: spray_to_loop_kW,   /* #857: what was debited, for the hot leg */
       aux_spray_kgs: m_aux,
       aux_spray_duty_kW: Q_aux_kW,
       porv_open: pz.porvOpen || ((pz.porvStuck || pz.porvManual) && pz.blockOpen),
@@ -1535,16 +1667,45 @@
     };
   }
 
+  /* loopSprayShare(sys) -> 0..1, the share of rated spray flow the coolant pump can drive (#973).
+   * Head goes as speed squared and flow as the root of head, so this is the rotor's speed over
+   * rated: exactly 1 at rated, exactly 0 at rest. Absent a rotor (a layer fixture), the breaker. */
+  function loopSprayShare(sys) {
+    if (sys.omega === undefined) return sys.pumpTripped === true ? 0 : 1;
+    return clip(sys.omega / RD.sources.PUMP.w_rated, 0, 1);
+  }
   function nodeH(sys, id) {
     for (var i = 0; i < sys.nodes.length; i++) {
       if (sys.nodes[i].id === id) return sys.nodes[i].h;
     }
     return undefined;
   }
+  /* what the hot leg holds now, plus what the ring's last flows bring it in a step, kg. Undefined (no limit) with no ring and
+   * above half inventory: a full loop feeds the hot leg from behind inside the step, and a limit there has nowhere to put
+   * the water (MEASURED: a vessel drained by hand at full power froze the plant). */
+  function hotLegCanGive(sys, P, dt) {
+    var f = sys.junctionFlow, n = null;
+    for (var i = 0; i < sys.nodes.length; i++) if (sys.nodes[i].id === 'hot_leg') n = sys.nodes[i];
+    if (!n || !f || f.hot_leg === undefined || !sys.halfEmpty) return undefined;
+    return n.V * RHO(n.h, P) + dt * (Math.max(0, f.upper_plenum || 0) + Math.max(0, -f.hot_leg));
+  }
   function clip(x, a, b) { return x < a ? a : (x > b ? b : x); }
 
+  /* idleHeaterFrac(P) -> 0..1 of the INSTALLED bank (the MANUAL currency, #538): the demand that
+   * holds a cold plant's pressure by hand. The cold initial conditions boot on it (#865). It pays
+   * the heat loss plus what the surge line carries off: level control moves water in and out, and what
+   * leaves is the water the heaters warmed (#884). SET BY THE FULL STACK (its charging control trims more
+   * than the engine alone): cold shutdown over 24 h, 362.6 psia -> 242.0 at 2.0 kW, 289.0 at 3.5, 313.3 at
+   * 4.2, which is the 2 psi/h it had before the vessel lost heat (311.0). */
+  var SURGE_IDLE_kW = 4.2;
+  function idleHeaterFrac(P) {
+    return clip((AMBIENT.UA_kW_per_K * (W.T_sat(P) - AMBIENT.air_default_c) + SURGE_IDLE_kW) /
+                (HEATERS.prop_kW + HEATERS.backup_kW), 0, 1);
+  }
+
   root.RD.pwr2.pressurizer = {
-    GEOM: GEOM, HEATERS: HEATERS, SPRAY: SPRAY, CONTROL: CONTROL, RELIEF: RELIEF, LEVEL: LEVEL,
+    idleHeaterFrac: idleHeaterFrac, AMBIENT: AMBIENT,
+    GEOM: GEOM, HEATERS: HEATERS, SPRAY: SPRAY, WALL: WALL, CONTROL: CONTROL, RELIEF: RELIEF, LEVEL: LEVEL,
     STRATIFY: STRATIFY,
     createPressurizer: createPressurizer,
     migrateState: migrateState,
@@ -1552,7 +1713,7 @@
     seatMass: seatMass,
     criticalFlux: criticalFlux,
     reliefAreas: reliefAreas,
-    stepPressurizer: stepPressurizer,
+    stepPressurizer: stepPressurizer, loopSprayShare: loopSprayShare, nodeH: nodeH,
     levelProgram: levelProgram,
     _satSplit: satSplit
   };

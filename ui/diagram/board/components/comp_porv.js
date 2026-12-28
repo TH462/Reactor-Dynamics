@@ -1,14 +1,20 @@
 /* comp_porv.js — PORV (spring-bonnet angle relief valve), ported from
  * inbox/design_import/PORV.dc.html per ui/diagram/board/PORTING_CONTRACT.md.
  *
- * update({ open, flowing, showLabel }) — `open` drives the stem/disc lift and
+ * update({ open, flowing, contents, temp, outContents, outTemp }) — `open` drives the stem/disc lift and
  * body-stroke glow (the VALVE POSITION); `flowing` drives the vent plume, status
  * glow and port data-active (the ACTUAL DISCHARGE). They differ when the PORV is
  * stuck open but the block valve has isolated the line: the disc stays lifted
  * (open) yet nothing vents (flowing=false), so closing the block visibly stops
  * the plume/flow. `flowing` defaults to `open` for callers that pass only `open`.
+ * `contents`/`temp` are what stands at the inlet and `outContents`/`outTemp` what the discharge line carries, the same
+ * phase and temperature the pipe on each side is drawn with, so a relief valve passing water is not drawn passing steam.
+ * Left out, both sides are cfg.fluid (steam).
  * The body click only emits env.onControl('toggle', !openProp); visual state
  * changes only via update(). The draggable indication card is stripped.
+ * Redrawn 2026-12-22 in section, to match the redrawn components: the inlet passage comes up to the seat,
+ * the disc sits on it (shut) or stands clear of it (open), and the outlet takes the fluid's colour only
+ * while it discharges. The board draws it at 0.38 px per unit, the code safeties at 0.23.
  */
 (function () {
   'use strict';
@@ -37,7 +43,7 @@
     var K = env.StdPipe.createKit(h);
 
     var CYAN = '#4fe3ff';
-    var FLANGE = '#4a5f6e', FLANGE_DK = '#243642';
+    var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', EMPTY = '#0b141b', STEEL = '#7d92a0';
     var cx = 85;
     // ---- orientation (item `rot` / `flip`) -------------------------------------------
     // These are PORV-specific props, not a generic tile transform: the builder passes them
@@ -61,13 +67,30 @@
     var portSize = cfg.psize || 'small';
     var glowOn = cfg.glow == null ? true : !!cfg.glow;
     var fl = K.FLUIDS[fluidKey] || K.FLUIDS.steam;
-    var STEEL = env.uid('porvSteel'), GLOW = env.uid('porvGlow');
+    var GLOW = env.uid('porvGlow');
     /* filter-free open-flow halo (#613 wave 4) — see RD.BoardH.softGlow. */
     var gGlow = RD.BoardH.softGlow(env.uid('porvOGlow'), fl.bore);
 
     var openProp = false;   // last `open` received from update() — click emits its inverse
     var appliedOpen = null; // last disc-position value applied to the DOM
     var appliedFlow = null; // last discharge (plume/flow) value applied to the DOM
+    var VENT_STEAM = '#d7dde1', outBore = fl.bore;
+    var inFl = side(function (c) { inletBore.setAttribute('fill', c.bore); });
+    var outFl = side(function (c, water) {
+      outBore = c.bore;
+      if (appliedFlow) chamber.setAttribute('fill', outBore);
+      gGlow.setColor(outBore);
+      ventG.setAttribute('fill', water ? outBore : VENT_STEAM);
+    });
+    // one side's colour, looked up again only when its phase changes or its temperature moves half a degree
+    function side(paint) {
+      var ph = null, t = null;
+      return function (contents, temp) {
+        if (!contents || (contents === ph && Math.abs(temp - t) < 0.5)) return;
+        ph = contents; t = temp;
+        paint(K.phaseTempColor(contents, temp), contents === 'water');
+      };
+    }
 
     var flD = (K.SIZES && K.SIZES[portSize]) || 4;
     var sc = 1;
@@ -77,8 +100,6 @@
     }
 
     var defs = h('defs', { key: 'defs' }, [
-      h('linearGradient', { key: 'steel', id: STEEL, x1: '0', y1: '0', x2: '0', y2: '1' }, [
-        h('stop', { key: 0, offset: '0', stopColor: '#3a4c58' }), h('stop', { key: 1, offset: '1', stopColor: '#0c141c' })]),
       /* #613 wave 4: the open-flow halo is a radial-gradient fill now. The blur STAYS for the
        * hover ring below — a ring's glow is a blurred STROKE and a gradient has no equivalent.
        * Hiding it when not hovered was tried and measured at nothing (4014 vs 3993 ms of
@@ -90,43 +111,41 @@
     // ---- discharge vent when the valve is lifted (steam vents right at the flange
     // face). Built once, shown/hidden by update(); animations only run while shown. ----
     var vent = [
-      h('polygon', { key: 'plume', points: '53,115 53,133 17,141 17,107', fill: '#c7d0d6', opacity: 0.12 })
+      h('polygon', { key: 'plume', points: '53,115 53,133 17,141 17,107', opacity: 0.3 })
     ];
     for (var i = 0; i < 5; i++) {
-      vent.push(h('circle', { key: 'pv' + i, cx: 51, cy: 124, r: 3 + (i % 3), fill: '#d7dde1', opacity: 0.78,
+      vent.push(h('circle', { key: 'pv' + i, cx: 51, cy: 124, r: 3 + (i % 3), opacity: 0.78,
         style: { animation: 'porvVent ' + (0.9 + (i % 3) * 0.25).toFixed(2) + 's linear infinite', animationDelay: (i * 0.16).toFixed(2) + 's', transformBox: 'fill-box' } }));
     }
-    // `control: false` (the code safeties) draws at 18 px on the board, where the cyan stroke alone does not read: its
-    // plume is drawn 1.8x about the outlet, and a cyan wash lights the body and bonnet while open (critic H1, 2026-12-11).
+    // `control: false` (the code safeties) draws at 18 px on the board, so its plume is drawn 1.8x about the outlet.
+    // Both light their body and bonnet while they PASS (board_h.js reliefLit): the PORV isolated by its block valve does not.
     var small = cfg.control === false;
-    var ventG = h('g', { key: 'vent', style: { display: 'none' }, transform: small ? 'translate(53 124) scale(1.8) translate(-53 -124)' : null }, vent);
-    var litG = small ? h('g', { key: 'lit', style: { display: 'none', pointerEvents: 'none' } }, [
-      h('rect', { key: 'lb', x: 58, y: 100, width: 54, height: 48, rx: 16, fill: CYAN, opacity: 0.55 }),
-      h('rect', { key: 'lo', x: 72, y: 40, width: 26, height: 52, rx: 6, fill: CYAN, opacity: 0.4 })]) : null;
+    var ventG = h('g', { key: 'vent', fill: VENT_STEAM, style: { display: 'none' }, transform: small ? 'translate(53 124) scale(1.8) translate(-53 -124)' : null }, vent);
+    var litG = RD.BoardH.reliefLit(h, [[58, 100, 54, 48, small ? 16 : 6], [72, 40, 26, 52, 6]]);
 
     // status glow behind body when open
     var glowC = h('circle', { key: 'oglow', cx: cx, cy: 124, r: 52, fill: gGlow.paint, opacity: 0.2, style: { display: 'none' } });
 
     // ---- angle valve body (bottom inlet, left outlet) ----
-    var bodyRect = h('rect', { key: 'body', x: 58, y: 100, width: 54, height: 48, rx: 16, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2.4, style: { transition: 'stroke 0.4s ease' } });
+    var bodyRect = h('rect', { key: 'body', 'data-relief-body': '1', x: 58, y: 100, width: 54, height: 48, rx: 6, fill: CUT, stroke: CUTHI, strokeWidth: 2.4, style: { transition: 'stroke 0.4s ease' } });
+    var chamberFill = 'M57,115 H103 V131 H57 Z';   // outlet chamber, through the left wall
+    var inletBore = h('rect', { key: 'inBore', x: 76, y: 131, width: 18, height: 21, fill: fl.bore, stroke: EDGE, strokeWidth: 2 });
+    var chamber = h('path', { key: 'chamber', d: chamberFill, fill: EMPTY, stroke: EDGE, strokeWidth: 2 });
 
     // ---- spring bonnet stack ----
     var bonnet = [
-      h('rect', { key: 'bnf', x: 64, y: 90, width: 42, height: 12, rx: 3, fill: FLANGE, stroke: FLANGE_DK, strokeWidth: 1 }),       // bonnet base flange
-      h('rect', { key: 'bonnet', x: 72, y: 40, width: 26, height: 52, rx: 6, fill: 'url(#' + STEEL + ')', stroke: '#46596a', strokeWidth: 2.4 })  // spring housing
+      h('rect', { key: 'bonnet', x: 71, y: 38, width: 28, height: 54, rx: 3, fill: EMPTY, stroke: CUTHI, strokeWidth: 3 }),   // spring housing, cut open
+      h('path', { key: 'spring', d: 'M76,46 L94,54 L76,62 L94,70 L76,78 L94,86', fill: 'none', stroke: '#a7b8c3', strokeWidth: 5, strokeLinejoin: 'round', strokeLinecap: 'round' }),
+      h('rect', { key: 'bnf', x: 62, y: 89, width: 46, height: 12, rx: 2, fill: STEEL, stroke: EDGE, strokeWidth: 1.6 }),   // bonnet base flange
+      h('rect', { key: 'cap', x: 67, y: 28, width: 36, height: 12, rx: 2, fill: STEEL, stroke: EDGE, strokeWidth: 1.6 }),
+      h('rect', { key: 'screw', x: 78, y: 14, width: 14, height: 14, rx: 2, fill: CUT, stroke: EDGE, strokeWidth: 1.6 }),   // adjusting screw
+      h('line', { key: 'lever', x1: cx, y1: 22, x2: 53, y2: 12, stroke: STEEL, strokeWidth: 5, strokeLinecap: 'round' })   // test lever
     ];
-    [48, 56, 64, 72, 80].forEach(function (yy, ri) {                                                                                 // spring coils
-      bonnet.push(h('line', { key: 'rib' + ri, x1: 74, y1: yy, x2: 96, y2: yy, stroke: '#56707f', strokeWidth: 2, opacity: 0.75, strokeLinecap: 'round' }));
-    });
-    bonnet.push(h('rect', { key: 'cap', x: 69, y: 28, width: 32, height: 12, rx: 4, fill: FLANGE, stroke: FLANGE_DK, strokeWidth: 1 }));      // cap
-    bonnet.push(h('rect', { key: 'screw', x: 78, y: 14, width: 14, height: 14, rx: 3, fill: '#39505f', stroke: '#223543', strokeWidth: 1 })); // adjusting screw
-    bonnet.push(h('line', { key: 'lever', x1: cx, y1: 24, x2: 52, y2: 12, stroke: '#39505f', strokeWidth: 3, strokeLinecap: 'round' }));      // test lever
-    bonnet.push(h('circle', { key: 'leverk', cx: 50, cy: 11, r: 4.5, fill: '#39505f', stroke: '#223543', strokeWidth: 1 }));
 
     // ---- stem + seat disc (lifts when open) ----
-    var plugG = h('g', { key: 'plug', style: { transform: 'translateY(16px)', transition: 'transform 0.4s ease' } }, [
-      h('line', { key: 'stem', x1: cx, y1: 94, x2: cx, y2: 122, stroke: '#566672', strokeWidth: 4, strokeLinecap: 'round' }),
-      h('ellipse', { key: 'disc', cx: cx, cy: 123, rx: 14, ry: 5, fill: '#566672', stroke: '#10191f', strokeWidth: 1 })
+    var plugG = h('g', { key: 'plug', style: { transform: 'translateY(12px)', transition: 'transform 0.4s ease' } }, [
+      h('rect', { key: 'stem', x: cx - 3, y: 90, width: 6, height: 24, fill: CUTHI }),
+      h('rect', { key: 'disc', x: cx - 14, y: 112, width: 28, height: 8, rx: 1.5, fill: '#c4d3dc', stroke: EDGE, strokeWidth: 1.6 })
     ]);
 
     // ---- flanges (mating faces) — constant canvas px, sized by port ----
@@ -156,7 +175,7 @@
         // rotated+flipped valve 180° out.
         var xf = [rq ? 'rotate(' + (rq * 90) + ' 79 81)' : '',
                   flip ? 'translate(' + (2 * cx) + ',0) scale(-1,1)' : ''].filter(Boolean).join(' ');
-        var g = h('g', { key: 'porvScene' }, [defs, ventG, glowC, bodyRect, bonnet, plugG, inFlG, outFlG, litG, portIn, portOut, hit, hoverring].filter(Boolean));
+        var g = h('g', { key: 'porvScene' }, [defs, ventG, glowC, bodyRect, inletBore, chamber, plugG, bonnet, inFlG, outFlG, litG, portIn, portOut, hit, hoverring].filter(Boolean));
         if (xf) g.setAttribute('transform', xf);
         return g;
       })());
@@ -176,24 +195,25 @@
       // but the board passes false when the block valve isolates a stuck-open PORV.
       var flowing = props.flowing != null ? !!props.flowing : open;
       openProp = open;
-      // Disc position + body-open glow track `open`, which the board feeds from the commanded-position indication (#943), not the true disc.
+      inFl(props.contents, props.temp);
+      outFl(props.outContents, props.outTemp);
+      // Disc position + body-open glow track `open`, which the board feeds (pwr_board_wiring.js porvDrawnOpen: the true disc; the commanded position, #943, on the board 1.12 ships).
       if (open !== appliedOpen) {
         appliedOpen = open;
-        bodyRect.setAttribute('stroke', open ? CYAN : '#46596a');
-        plugG.style.transform = open ? 'translateY(0px)' : 'translateY(16px)';
-        if (litG) litG.style.display = open ? '' : 'none';
+        bodyRect.setAttribute('stroke', open ? CYAN : CUTHI);
+        plugG.style.transform = open ? 'translateY(0px)' : 'translateY(12px)';
       }
       // Plume + status glow + downstream pipe flow track the DISCHARGE — so an
       // isolated stuck-open PORV shows its disc lifted but vents nothing.
       if (flowing !== appliedFlow) {
         appliedFlow = flowing;
         ventG.style.display = flowing ? '' : 'none';
+        litG.style.display = flowing ? '' : 'none';
+        chamber.setAttribute('fill', flowing ? outBore : EMPTY);
         glowC.style.display = (glowOn && flowing) ? '' : 'none';
         portIn.setAttribute('data-active', flowing ? '1' : '0');
         portOut.setAttribute('data-active', flowing ? '1' : '0');
       }
-      // showLabel is accepted for API parity, but the design source declares the
-      // label/showLabel props without drawing any label geometry — nothing to toggle.
     }
 
     function destroy() {
@@ -206,7 +226,7 @@
   /* RELIEF (QUENCH) TANK -- the box the PORV tailpipe drops into (owner 2026-11-13: "the leak is nearly invisible").
    * It was a bare box. The plant publishes NO relief-tank level, and none is added (its PRESSURE is modelled since 2026-12-12
    * and drawn over this art as the board value bdPrtPress, not by this component): this
-   * art shows only that coolant is ARRIVING (`receiving`, from the indicated PORV position AND an open block valve (#943)) and what it is
+   * art shows only that coolant is ARRIVING (`receiving`, from the PORV as drawn, porvDrawnOpen, AND an open block valve) and what it is
    * (`contents`, steam or water). So it is a RECEIVING treatment -- a wash in the arriving phase's own colour, a falling
    * drip and an amber rim -- never a level, because a rising level would be a number nothing computed. CSS-driven, steady
    * under any sim speed; reduced motion keeps the wash and rim and drops the drip. */
@@ -223,14 +243,19 @@
         '@media (prefers-reduced-motion: reduce){.rt-recv .rt-drip,.rt-recv .rt-rim{animation:none!important}.rt-recv .rt-rim{opacity:1}}';
       (document.head || document.documentElement).appendChild(st);
     }
-    var W = 50, H = 35, px = cfg.portOff != null ? cfg.portOff : 17;
-    var wash = h('rect', { x: 2, y: 14, width: W - 4, height: H - 16, rx: 5, fill: '#8a949a', opacity: 0.7, style: { display: 'none' } });
-    var rim = h('rect', { 'class': 'rt-rim', x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 8, fill: 'none', stroke: '#f0a53b', strokeWidth: 2, style: { display: 'none' } });
+    /* A HORIZONTAL TANK ON TWO SADDLES, cut open (owner, 2026-12-23: the plant's equipment should "look like a machine"). It was a
+     * rounded box. Still no level: the inside is dark until something arrives. */
+    var W = 50, H = 35, px = cfg.portOff != null ? cfg.portOff : 17, EDGE = '#0a1218';
+    var SHELL = 'M6,1 H44 C51,3 51,26 44,28 H6 C-1,26 -1,3 6,1 Z', HOLLOW = 'M7,4 H43 C47.5,6 47.5,23 43,25 H7 C2.5,23 2.5,6 7,4 Z';
+    var wash = h('path', { d: HOLLOW, fill: '#8a949a', opacity: 0.7, style: { display: 'none' } });
+    var rim = h('path', { 'class': 'rt-rim', d: SHELL, fill: 'none', stroke: '#f0a53b', strokeWidth: 2, style: { display: 'none' } });
     var d1 = h('circle', { 'class': 'rt-drip', cx: px, cy: 3, r: 2.2, fill: '#cfd8dd', style: { display: 'none' } });
     var d2 = h('circle', { 'class': 'rt-drip rt-drip2', cx: px, cy: 3, r: 1.6, fill: '#cfd8dd', style: { display: 'none' } });
     var svg = h('svg', { viewBox: '0 0 ' + W + ' ' + H, preserveAspectRatio: 'none', 'data-relief-tank': '1',
       style: { width: '100%', height: '100%', overflow: 'visible', display: 'block' } },
-      h('rect', { x: 0.5, y: 0.5, width: W - 1, height: H - 1, rx: 8, fill: '#16202a', stroke: '#9fb3c4', strokeWidth: 1 }),
+      [10, 34].map(function (x) { return h('path', { d: 'M' + x + ',25 h6 l2,8 h-10 Z', fill: '#5d7383', stroke: EDGE, strokeWidth: 0.9 }); }),
+      h('path', { d: SHELL, fill: '#4a5e6c', stroke: '#8ea4b3', strokeWidth: 1 }), h('path', { d: HOLLOW, fill: '#121c24', stroke: EDGE, strokeWidth: 1 }),
+      h('path', { d: 'M9,6.5 H41', stroke: '#3a4a56', strokeWidth: 2, strokeLinecap: 'round' }),
       wash, rim, d1, d2,
       h('circle', { cx: px, cy: 0, r: 0.75, fill: 'none', 'data-port': 'in', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'small', 'data-out': '0' }),
       // the pressurizer code safeties' discharge, only where the board asks for it: through the left wall at safetyPortY

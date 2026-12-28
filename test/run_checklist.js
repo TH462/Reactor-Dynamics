@@ -311,7 +311,7 @@ head('9. "Rewind step" — lit only when this step\'s own checkpoint is on the r
  *       the check-off returns already carries the new checkpoint: ring 3 → 4 with no tick, and
  *       a rewind issued immediately after landed at step_index 2 / simTime 2.00 — identical to
  *       the same rewind with a tick in between. Nothing to guard, so this section PINS that.
- *   (B) after a save/load the walkthrough survives and the ring does not: step_index 2 restored,
+ *   (B) (until 2026-12-27; since then the load lays one checkpoint of its own, 9b.14) after a save/load the walkthrough survives and the ring does not: step_index 2 restored,
  *       checkpoints.length 0, the rewind refused "no checkpoint to rewind to" with step_index
  *       unmoved — under a button drawn lit on `step_index > 0`.
  *
@@ -383,13 +383,179 @@ var ld5 = svc6.loadState(saved5);
 var c6 = ckl(ld5) || ckl(svc6.tick());
 ck('a loaded save keeps the walkthrough\'s progress', !!c6 && c6.step_index === 1 && c6.procedure_id === 'zz_rewind_probe',
    c6 && ('idx ' + c6.step_index));
-ck('...and clears the rewind ring', ringPre6 >= 1 && svc6.checkpoints.length === 0, 'ring ' + ringPre6 + ' → ' + svc6.checkpoints.length);
-ck('so rewind_ready is FALSE — the button that used to sit lit here', c6.rewind_ready === false, 'ready ' + c6.rewind_ready);
+ck('...and clears the rewind ring but for the moment it was loaded at', ringPre6 >= 1 && svc6.checkpoints.length === 1 && svc6.checkpoints[0].resumed === true && Math.abs(svc6.checkpoints[0].metadata.sim_time - saved5.metadata.sim_time) < 1e-9, 'ring ' + ringPre6 + ' → ' + svc6.checkpoints.length);
+ck('so the button is lit, sends one step and says where it lands', c6.rewind_ready === true && c6.rewind_steps === 1 && c6.rewind_resumed === true && c6.rewind_to_step === 2, JSON.stringify([c6.rewind_ready, c6.rewind_steps, c6.rewind_resumed, c6.rewind_to_step]));
 var rw6 = svc6.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true });
-ck('the rewind command refuses cleanly and moves nothing',
-   rw6 && rw6.type === 'error' && svc6.instructor.checklist.idx === 1 && svc6.checkpoints.length === 0,
+ck('a rewind of two, which the ring does not hold, refuses cleanly and moves nothing',
+   rw6 && rw6.type === 'error' && svc6.instructor.checklist.idx === 1 && svc6.checkpoints.length === 1,
    (rw6 && rw6.message) + '; idx ' + svc6.instructor.checklist.idx);
 svc5.handleCommand({ action: 'stop_checklist' });
+
+/* 9b. THE TRIP BANNER NAMES THE STEP REWIND LANDS ON (layman pass 2026-12-19, S-4: "back to before the trip" landed at
+ * the start of step 4 from step 5, 62.9 plant-min earlier). `rewind_to_step` is M5's own answer, read off the ring slot
+ * the button restores; here it is checked against what the button (the exact command ui/app.js sends) really does. */
+(function () {
+  function trip(svc) { svc.handleCommand({ action: 'scram' }); return run(svc, 5); }
+  var svc = mkService(); run(svc, 3);
+  var s = svc.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  var t1 = trip(svc), c = ckl(t1);
+  ck('9b.1 trip on step 1: notice up, Rewind not ready, no step named (the unnamed wording is the fallback)',
+     c.trip_notice === true && c.rewind_ready === false && c.rewind_to_step === null, 'notice ' + c.trip_notice + ' ready ' + c.rewind_ready + ' to ' + c.rewind_to_step);
+  /* every check ticked before the trip (Steam Generator Level 4, newcomer 2026-12-24): the notice says the walkthrough cannot carry on, so Continue is not offered; it was before the trip */
+  (function () { var P = RD.InstructorLayer.prototype, g = P._gradeChecklist, n = P._tripNotice, v = mkService(), x, y; run(v, 3); v.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+    P._gradeChecklist = function (s) { g.call(this, s); this.checklist.awaitingAck = true; }; x = ckl(trip(v)); P._tripNotice = function () { return false; }; y = ckl(run(v, 1)).awaiting_ack; P._gradeChecklist = g; P._tripNotice = n; x = x.awaiting_ack;
+    ck('9b.0 after a trip that ends the walkthrough Continue is not offered (and is, with the rule taken out)', !x && y === true, x + ' / ' + y); })();
+  var m1 = t1.instructor.message || '';
+  ck('9b.1b the null case offers no Rewind (its button is disabled): the comment names only the way out',
+     /start it again from the beginning/.test(m1) && !/Rewind/.test(m1), m1.slice(-100));
+  var svcB = mkService(); run(svcB, 3);
+  svcB.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  svcB.handleCommand({ action: 'checklist_check', index: 0 });
+  svcB.handleCommand({ action: 'checklist_check', index: 1 });
+  svcB.handleCommand({ action: 'scram' });                 // the instant after a step change, no tick between
+  var t3 = run(svcB, 5); c = ckl(t3);
+  var onStep = c.step_index + 1, named = c.rewind_to_step;
+  var msgLearn = t3.instructor.message || '';
+  ck('9b.2 trip on step 3: the notice names step 2 (one back), not the step on screen',
+     c.trip_notice === true && named === 2 && onStep === 3, 'on step ' + onStep + ', names ' + named);
+  ck('9b.3 the instructor comment says the same step',
+     /start of step 2, before the trip/.test(msgLearn), msgLearn.slice(-110));
+  svcB.register = 'industry'; svcB.instructor.setRegister('industry');
+  var ind = (run(svcB, 2).instructor.message) || '';
+  ck('9b.4 industry register names it too', /Rewind to the start of step 2 \(pre-trip checkpoint\), or exit/.test(ind), ind.slice(-90));
+  svcB.instructor.setRegister('learning');
+  // The button: exactly what ui/app.js [data-wt-rewind] sends.
+  var rw = svcB.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true });
+  var landed = ckl(rw).step_index + 1;
+  ck('9b.5 pressing the button lands on the step the notice named', landed === named && !rw.true_state.scrammed && !ckl(rw).trip_notice, 'named ' + named + ', landed ' + landed);
+  // A Rewind already used once: trip again from the landing; it names the step one further back.
+  var t4 = trip(svcB); c = ckl(t4);
+  var named2 = c.rewind_to_step;
+  var rw2 = svcB.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true });
+  var landed2 = ckl(rw2).step_index + 1;
+  ck('9b.6 after one Rewind, a second trip names the NEW landing step and the button agrees', named2 === 1 && landed2 === named2, 'named ' + named2 + ', landed ' + landed2);
+  // The one-broadcast lag: when a step advances on its own and the scram lands on its entry tick, the comment is raised
+  // BEFORE M5 has laid that step's checkpoint (no shipped path reproduces it headlessly: Continue lays it at once). So
+  // the lag is forced at the seam: the comment stands with no landing step known, then M5 reports one, and the very next
+  // read must name it (getMessage re-words a standing trip comment on every read).
+  var svcL = mkService(); run(svcL, 3);
+  svcL.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  svcL.handleCommand({ action: 'checklist_check', index: 0 });
+  run(svcL, 2); svcL.handleCommand({ action: 'scram' }); run(svcL, 5);
+  var instL = svcL.instructor;
+  instL.setRewindReady(false, -1);
+  var before = instL.getMessage().message || '';
+  instL.setRewindReady(true, 0, [0]);
+  var after = instL.getMessage().message || '';
+  ck('9b.10 a standing trip comment raised before the checkpoint exists is re-worded to name the step once it does',
+     /start it again from the beginning/.test(before) && /start of step 1, before the trip/.test(after), before.slice(-60) + ' -> ' + after.slice(-70));
+  // Stale ring: a stopped run's checkpoints under a restart must not be named.
+  var svcC = mkService(); run(svcC, 3);
+  svcC.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  svcC.handleCommand({ action: 'checklist_check', index: 0 });
+  svcC.handleCommand({ action: 'stop_checklist' });
+  svcC.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' });
+  c = ckl(svcC.handleCommand({ action: 'scram' }) && run(svcC, 5));
+  ck('9b.7 a restart at step 1 over the old run\'s ring names nothing', c.rewind_ready === false && c.rewind_to_step === null, 'ready ' + c.rewind_ready + ' to ' + c.rewind_to_step);
+  // The banner's words (ui/app.js), evaluated from the shipped source so the string cannot drift from the check.
+  var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8');
+  var a = src.indexOf('var CKL_TRIP_NOTICE = {'), b = src.indexOf('/* IS ANY OF THE STEP HIDDEN BELOW THE FOLD?');
+  var tripText = new Function('bw', src.slice(a, b) + '; return cklTripNoticeText;')(function (t) { return t; });   // bw: the page puts in the names of the board drawn
+  var L = tripText('learning', 4), I = tripText('industry', 4);
+  ck('9b.8 the banner names the step in both registers and falls back unnamed',
+     /go back to the start of step 4, before the trip/.test(L) && /Rewind to the start of step 4 \(pre-trip checkpoint\), or exit/.test(I) &&
+     !/Rewind/.test(tripText('learning', null)) && /start it again from the beginning/.test(tripText('learning', null)) && !/Rewind/.test(tripText('industry', null)) && /No pre-trip checkpoint is available/.test(tripText('industry', null)),
+     L.slice(60, 160) + ' | ' + I.slice(-60));
+  /* 9c. THE BANNER SAYS WHAT TRIPPED THE REACTOR. Every cause the protection system can latch: its reactor trips, the causes it
+   * assigns by name (the button, safety injection), and each signal that can start safety injection. Then real trips on the full stack. */
+  var PR = RD.pwr2.protection, IL = RD.InstructorLayer, protSrc = require('fs').readFileSync(require('path').join(__dirname, '..', 'engines', 'pwr2', 'pwr2_protection.js'), 'utf8');
+  var fns = PR.functions(), causes = fns.filter(function (f) { return f.kind === 'rps'; }).map(function (f) { return { last_trip_reason: f.id }; })
+    .concat((protSrc.match(/trip_cause = '[a-z_0-9]+'/g) || []).map(function (x) { return { last_trip_reason: x.split("'")[1] }; }), [{ last_trip_reason: 'manual scram' }],
+            fns.filter(function (f) { return f.kind === 'esfas'; }).map(function (f) { return { last_trip_reason: 'safety_injection', si_cause: f.id }; }));
+  var spRows = run(mkService(), 2).rps_state.trip_setpoints; causes.forEach(function (r) { r.trip_setpoints = spRows; });
+  var generic = IL.tripWhy({ last_trip_reason: 'safety_injection' }).learning;
+  var bare = function (why) { return causes.filter(function (r) { var w = why(r); return !w || !w.learning || !w.industry || /[_{\u2014\u2013]|\. /.test(w.learning + w.industry) || (r.si_cause && w.learning === generic) || tripText('learning', 4, w).indexOf('The reactor tripped: ' + w.learning + '. ') !== 0; })
+    .map(function (r) { return r.si_cause || r.last_trip_reason; }); };
+  var none = bare(IL.tripWhy), red = bare(function (r) { return r.last_trip_reason === 'lo_flow' || r.si_cause === 'si_hi_ctmt_press' ? null : IL.tripWhy(r); });
+  ck('9c.1 every cause the plant can trip on has words in both registers', causes.length >= 17 && none.length === 0, none.length ? 'NO WORDS: ' + none.join(', ') : causes.length + ' causes');
+  ck('9c.2 ...and the check is red with two of them taken out', red.join() === 'lo_flow,si_hi_ctmt_press', red.join());
+  ck('9c.3 a cause without words falls back to the text that names none',
+     IL.tripWhy({ last_trip_reason: 'reactor trip' }) === null && IL.tripWhy({ last_trip_reason: null }) === null && IL.tripWhy({ last_trip_reason: 'constructor' }) === null &&
+     tripText('learning', 4, null) === L && /^The reactor has tripped\. /.test(L), L.slice(0, 60));
+  /* the numbers in the words are the protection table's own `sp`, and follow it */
+  var inPct = function (sp) { return Math.round(sp * 100) + ' %'; }, inPsi = function (sp) { return Math.round(sp * 145.0377) + ' psi'; }, NUMBERED = { hi_pzr_press: inPsi, hi_flux_lo: inPct, hi_pzr_level: inPct, sg_lolo_level: inPct, lo_pzr_press: inPsi };
+  var numbers = function (rows) { return fns.filter(function (f) { return f.kind === 'rps'; }).filter(function (f) { var w = (IL.tripWhy({ last_trip_reason: f.id, trip_setpoints: rows }) || {}).learning || '', want = NUMBERED[f.id]; return want ? w.indexOf(' ' + want(f.sp)) < 0 : /[0-9]/.test(w); }).map(function (f) { return f.id; }); };
+  var moved = spRows.map(function (r) { return Object.assign({}, r, { setpoint: r.setpoint * 0.9 }); });
+  ck('9c.3b the numbers in the words are the protection table\'s setpoints; with the setpoints moved the words move, and without them no cause is named',
+     numbers(spRows).length === 0 && numbers(moved).join() === 'hi_pzr_press,lo_pzr_press,hi_flux_lo,hi_pzr_level,sg_lolo_level' && IL.tripWhy({ last_trip_reason: 'hi_pzr_level' }) === null, numbers(spRows).join() + ' | ' + numbers(moved).join());
+  function onStep2() { var v = mkService(); run(v, 3); v.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' }); v.handleCommand({ action: 'checklist_check', index: 0 }); run(v, 2); return v; }
+  function whyAfter(v, cmds) { cmds.forEach(function (q) { v.handleCommand(q); }); var s = null, i; for (i = 0; i < 400; i++) { s = v.tick() || s; if (s && s.rps_state.scrammed) break; } s = run(v, 3); return { id: s.rps_state.last_trip_reason, why: (ckl(s).trip_why || {}).learning || null, notice: ckl(s).trip_notice }; }
+  var fl = function (id) { return { action: 'inject_failure', failure_id: id, severity: 1 }; };
+  var vT = onStep2(), before = ckl(run(vT, 1)).trip_why, w1 = whyAfter(vT, [fl('turbine_trip')]);
+  ck('9c.4 the turbine trips at full power and the pressure trips the reactor: the notice says both', before === null && w1.id === 'hi_pzr_press' && w1.why === 'Primary pressure rose to 2350 psi after the turbine tripped', JSON.stringify(w1));
+  /* a save keeps the sentence; the same save without the field (an older one) loads and names the pressure alone */
+  var reload = function (sv) { var v = mkService(); v.loadState(JSON.parse(JSON.stringify(sv))); return (ckl(run(v, 3)).trip_why || {}).learning; };
+  var svT = JSON.parse(JSON.stringify(vT.saveState())), kept = reload(svT), cut = 0;
+  (function strip(o) { if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (k === 'trip_cause' && o.procedure_id) { delete o[k]; cut++; } else strip(o[k]); }); })(svT);
+  ck('9c.4b a loaded save keeps the sentence, and a save from before the field loads', kept === w1.why && cut > 0 && reload(svT) === 'Primary pressure rose to 2350 psi', kept + ' | ' + cut);
+  var back = vT.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }), cb = ckl(run(vT, 2)), w2 = whyAfter(vT, [{ action: 'scram' }]);
+  ck('9c.5 after a Rewind the old cause is gone, and the next trip names its own', back.type !== 'error' && cb.trip_why === null && !cb.trip_notice && w2.why === 'you pressed SCRAM', JSON.stringify(w2));
+  var vF = onStep2(), w3 = whyAfter(vF, [fl('station_blackout')]); vF.handleCommand({ action: 'scram' }); var w4 = ckl(run(vF, 40)).trip_why;
+  ck('9c.6 the first cause stands: pumps lost, then SCRAM pressed and more trips come in', w3.id === 'lo_flow' && /Coolant flow/.test(w3.why) && w4 && w4.learning === w3.why, JSON.stringify(w3));
+  var vS = onStep2(), w5 = whyAfter(vS, [fl('steam_line_break')]);
+  ck('9c.7 a safety injection says which reading started it', w5.id === 'safety_injection' && /^Steam pressure was so low/.test(w5.why), JSON.stringify(w5));
+  for (var sT = 0; sT < 900; sT++) vS.tick();
+  vS.handleCommand({ action: 'set_hpi', active: false }); var s6 = run(vS, 20);
+  ck('9c.8 ECCS STOP 90 s later clears the plant\'s own record, and the notice still says it, also from a save', s6.rps_state.scrammed && s6.rps_state.si_cause === null && ckl(s6).trip_why.learning === w5.why && reload(vS.saveState()) === w5.why, JSON.stringify([s6.rps_state.si_cause, ckl(s6).trip_why]));
+  var vR = onStep2(), r1 = whyAfter(vR, [{ action: 'scram' }]); for (sT = 0; sT < 600; sT++) vR.tick(); vR.handleCommand({ action: 'reset_rps' });
+  var r2 = run(vR, 10), r3 = whyAfter(vR, [fl('steam_line_break')]);
+  ck('9c.9 the trip reset by the player: the cause goes with it, and the next trip names its own', r1.why === 'you pressed SCRAM' && !r2.rps_state.scrammed && ckl(r2).trip_why === null && r3.id === 'safety_injection' && /^Steam pressure/.test(r3.why), JSON.stringify(r3));
+  /* ROD MG TRIP drops the rods without a trip signal; the pressure trips the reactor 26 s later. The start is named, also from a save; not with
+   * the rods already in or no power lost, and not when another cause trips it. The gauge has crossed the number the sentence gives. */
+  var psiAt = function (s) { return s.instruments.primary_pressure * 145.0377; }, MG = { action: 'trip_rod_mg' }, LOW = 'Primary pressure was below its low limit of 1775 psi';
+  var vM = onStep2(); vM.handleCommand(MG); var sM = run(vM, 30), quiet = !sM.rps_state.scrammed && !ckl(sM).trip_notice, w7 = whyAfter(vM, []), pM = psiAt(vM.assembleSnapshot());
+  ck('9c.10 ROD MG TRIP, then the low pressure trips the reactor: the notice names the start, also from a save', quiet && w7.id === 'lo_pzr_press' && w7.why === 'Primary pressure fell below 1775 psi after ROD MG TRIP dropped the rods' && pM < 1775 && reload(vM.saveState()) === w7.why, JSON.stringify(w7) + ' gauge ' + pM.toFixed(0));
+  var vM2 = onStep2(); vM2.handleCommand(MG); run(vM2, 30); var w8 = whyAfter(vM2, [{ action: 'scram' }]);
+  /* hot standby, no power to lose: ROD MG TRIP does not bring the pressure down, the relief valve does */
+  var vP = new RD.SimulationService({ seed: 42, plant_id: 'pwr2', initial_state: 'hot_zero_power' }); vP.running = true; run(vP, 3); vP.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' }); run(vP, 5); vP.handleCommand(MG); run(vP, 30);
+  vP.handleCommand({ action: 'open_porv_manual' }); run(vP, 200); var w9 = whyAfter(vP, []);
+  ck('9c.11 ...SCRAM pressed in between names SCRAM, and a low pressure of another kind does not name ROD MG TRIP', w8.why === 'you pressed SCRAM' && w9.id === 'lo_pzr_press' && w9.why === LOW, JSON.stringify([w8, w9]));
+  /* a cold plant: the trip's block released at 362 psi trips the reactor at once, and the pressure never fell */
+  function heatup() { var v = new RD.SimulationService({ seed: 42, plant_id: 'pwr2', initial_state: 'cold_shutdown' }); v.running = true; run(v, 5); v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' }); run(v, 5); return v; }
+  var on = function (v, n) { v.handleCommand({ action: 'set_instructor_rules', on: false }); for (var k = 0; ckl(v.assembleSnapshot()).step_index + 1 < n && k < 20; k++) { v.handleCommand({ action: 'checklist_check', index: ckl(v.assembleSnapshot()).step_index }); run(v, 2); } return v; };
+  var vC = on(heatup(), 3), top = 0, w10; for (sT = 0; sT < 50; sT++) top = Math.max(top, psiAt(vC.tick()));
+  w10 = whyAfter(vC, [{ action: 'set_trip_block', trip_id: 'lo_press', blocked: false }]);
+  ck('9c.12 the low-pressure sentence is true where the pressure never fell', top < 500 && w10.notice && w10.why === LOW, 'highest ' + top.toFixed(0) + ' psi ' + JSON.stringify(w10));
+  var ot = IL.tripWhy({ last_trip_reason: 'ot_delta_t' }).learning;
+  ck('9c.13 overtemperature says what the water was, not that it got hotter', ot === 'the water in the reactor was too hot for its pressure', ot);
+  /* 9b.11 "before the trip" is only said of a step that began untripped. Heatup, a player's own route: SCRAM in step 1 (allowed), on to step 2
+   * (which asks for the reset), SCRAM again in step 3. Step 2 began tripped, so the notice names step 1, two presses away, and both presses work */
+  var vH = heatup(); vH.handleCommand({ action: 'scram' }); run(vH, 100); on(vH, 2); vH.handleCommand({ action: 'reset_rps' }); run(vH, 5); on(vH, 3);
+  var untripped = !vH.assembleSnapshot().rps_state.scrammed; vH.handleCommand({ action: 'scram' }); var sH = run(vH, 5), cH = ckl(sH), tr = cH.trip_rewind || {}, mH = sH.instructor.message || '', press = { action: 'rewind', steps: 2, scope: 'full', exact: true };
+  var bH = tripText('learning', tr.step, cH.trip_why, tr.presses), iH = tripText('industry', tr.step, cH.trip_why, tr.presses), h1 = vH.handleCommand(press), h2 = vH.handleCommand(press);
+  ck('9b.11 a step that began tripped is not offered as "before the trip": two presses to the one before it, and they land there', untripped && cH.trip_notice && cH.rewind_to_step === 2 && tr.step === 1 && tr.presses === 2 &&
+     /Press Rewind step twice to go back to the start of step 1, before the trip/.test(bH) && /Rewind 2 checkpoints to the start of step 1 \(pre-trip/.test(iH) && /press Rewind step twice to go back to the start of step 1, before the trip/.test(mH) &&
+     ckl(h1).step_index === 1 && h1.rps_state.scrammed && ckl(h2).step_index === 0 && !h2.rps_state.scrammed, JSON.stringify(tr) + ' ' + mH.slice(-130));
+  /* 9b.13 a walkthrough ended after a trip and started again on the same plant: the earlier run's checkpoints lie under step 1, where the button is off */
+  var vR = on(heatup(), 3); vR.handleCommand({ action: 'scram' }); run(vR, 5); vR.handleCommand({ action: 'stop_checklist' }); vR.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' }); run(vR, 5);
+  on(vR, 2); vR.handleCommand({ action: 'reset_rps' }); run(vR, 5); on(vR, 3); var upR = !vR.assembleSnapshot().rps_state.scrammed; vR.handleCommand({ action: 'scram' }); var sR = run(vR, 5), under = vR.checkpoints.filter(function (c) { var k = c.instructor.checklist; return k && k.idx === 2; }).length;
+  ck('9b.13 a second run on the same plant: no Rewind presses are asked for past its step 1', upR && under === 2 && ckl(sR).trip_notice && ckl(sR).trip_rewind === null && vR._checklistRewindRing().join() === '1,0', JSON.stringify([ckl(sR).trip_rewind, vR._checklistRewindRing(), under]));
+  var vX = onStep2(); vX.checkpoints.forEach(function (c) { c.control_failure.rps.scrammed = true; }); vX.handleCommand({ action: 'scram' }); var sX = run(vX, 5);
+  ck('9b.12 no untripped step on the ring: no Rewind is offered', ckl(sX).trip_notice && ckl(sX).trip_rewind === null && !/Rewind/.test(sX.instructor.message) && /start it again from the beginning/.test(sX.instructor.message), (sX.instructor.message || '').slice(-90));
+  /* 9b.14 A GAME LOADED IN STEP 2, A TRIP ON THE NEXT STEP (play-test, 2026-12-27): it cost the whole walkthrough. The way back is to the moment it was loaded, from that step and from the ones after it, from step 1 too; the notice names it; the save is not a byte larger */
+  var SP = RD.SimulationService.prototype, resume = function (at, brk) {
+    var v0 = mkService(), v = new RD.SimulationService({ seed: 42 }), o = {}, back = function () { return v.handleCommand({ action: 'rewind', steps: ckl(v.assembleSnapshot()).rewind_steps || 2, scope: 'full', exact: true }); }, see = function () { var c = ckl(run(v, 3)); return c; };
+    run(v0, 3); v0.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' }); run(v0, 3); if (at > 1) on(v0, at); var sv = v0.saveState(), t0 = v0.simTime, n0 = JSON.stringify(sv).length; v.loadState(JSON.parse(JSON.stringify(sv))); if (brk) v.checkpoints = []; v.running = true; o.grew = JSON.stringify(v.saveState()).length - n0;
+    v.handleCommand({ action: 'scram' }); var c = see(), r = back(); o.here = [c.trip_rewind && c.trip_rewind.step, !!r.metadata && Math.abs(v.simTime - t0) < 0.2, !!r.rps_state && !r.rps_state.scrammed].join();
+    on(v, at + 1); v.handleCommand({ action: 'scram' }); c = see(); o.tr = c.trip_rewind; o.say = tripText('learning', (c.trip_rewind || {}).step, c.trip_why, (c.trip_rewind || {}).presses, (c.trip_rewind || {}).resumed); o.msg = v.assembleSnapshot().instructor.message || ''; r = back(); o.next = [!!r.metadata && Math.abs(v.simTime - t0) < 0.2, !!r.rps_state && !r.rps_state.scrammed, ckl(v.assembleSnapshot()).step_index + 1].join();
+    r = back(); o.again = !!r.metadata && Math.abs(v.simTime - t0) < 0.2; o.starts = v._checklistRewindSteps().join(); return o; }, where = /back to where this saved game was loaded, in step (\d), before the trip/, okR = function (o, n) { return o.here === n + ',true,true' && o.next === 'true,true,' + n && o.again && o.starts === '' && o.grew === q0.grew && !!o.tr && o.tr.presses === 1 && (where.exec(o.say) || [])[1] === '' + n && (where.exec(o.msg) || [])[1] === '' + n; };
+  var q0 = resume(2, 1), q2 = resume(2), q1 = resume(1);
+  ck('9b.14 a loaded game: Rewind step goes back to the moment it was loaded, on that step and on the next, the notice names it, and a save is as large as without it', okR(q2, 2), JSON.stringify(q2)); ck('9b.14 ...a game loaded in step 1 too', okR(q1, 1), JSON.stringify(q1));
+  ck('   red when broken: nothing is laid at the load', !okR(q0, 2) && q0.tr === null && /start it again from the beginning/.test(q0.say), JSON.stringify(q0));
+  var uiUses = /cklTripNoticeText\(ui\.register, ck\.trip_rewind \? ck\.trip_rewind\.step : null, ck\.trip_why, ck\.trip_rewind \? ck\.trip_rewind\.presses : 1, !!\(ck\.trip_rewind && ck\.trip_rewind\.resumed\)\)/.test(src);
+  ck('9b.9 the banner is drawn from the snapshot\'s trip_rewind and trip_why', uiUses, 'call site ' + uiUses);
+  svc.handleCommand({ action: 'stop_checklist' });
+})();
 
 // ------------------------- 10. behind-the-scenes failures + narrative (#670 Phase 1)
 head('10. Incident walkthroughs — a step fires its own failures, and carries the history');
@@ -942,6 +1108,420 @@ head('pair series are on the walkthrough chart they draw');
   });
   ck('every `pair: [a, b]` step has a and b in the trend it draws', seen >= 3 && bad.length === 0,
      seen + ' pair step(s); ' + (bad.length ? 'NOT ON THE CHART: ' + bad.join('; ') : 'all on the chart'));
+})();
+
+/* #962 critic round 1: A ROW THAT SAYS "leave the rods" DOES NOT PULSE WITHDRAW (CHECKLIST_WRITING_GUIDE T5: `hl` lists only
+ * what the player presses). Raise 4a's fix reads "Below the band, leave the rods while BORON CHEM falls"; its old hl
+ * ['Withdraw', 'Insert'] kept WITHDRAW pulsing beside it (ui/app.js cklSubstepHl), inviting the pull on a dilution that was
+ * already warming the chain (4d relieved 6/10, HEATUP RATE HI 6/10). Scope: rows whose ask says "leave the rods" and never
+ * asks for WITHDRAW. INJECT=ckl_leave_rods_withdraw puts Withdraw on every row (-> red). */
+(function () {
+  if (process.env.INJECT === 'ckl_leave_rods_withdraw') RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) {
+    p.steps.forEach(function (st) { (st.accs || []).forEach(function (e) { e.hl = ['Withdraw'].concat(e.hl || []); }); }); });
+  var seen = 0, bad = [];
+  Object.keys(RD.MANUAL_PROCEDURES).forEach(function (k) {
+    (RD.MANUAL_PROCEDURES[k] || []).forEach(function (p) {
+      (p.steps || []).forEach(function (st, i) {
+        (st.accs || []).forEach(function (e, q) {
+          var eAsk = require('./ckl_short_view.js').ask({ accs: st.accs, do: (st.do || []).filter(function (d) { return !d.sd; }) }, e);   /* the shutdown rods' own lines stand on every row */
+          if (!e || !/leave the rods/i.test(eAsk) || /WITHDRAW/.test(eAsk)) return;
+          seen++;
+          if ((e.hl || []).indexOf('Withdraw') >= 0) bad.push(p.id + ' ' + (i + 1) + String.fromCharCode(97 + q));
+        });
+      });
+    });
+  });
+  ck('a row that says "leave the rods" (and never asks for WITHDRAW) does not pulse Withdraw', seen >= 1 && bad.length === 0,
+     seen + ' row(s); ' + (bad.length ? 'PULSES WITHDRAW: ' + bad.join(', ') : 'none pulse it'));
+})();
+
+/* ---------------------------------------------------------------- #878 critic round 1
+ * A ROW'S `speed_text` IS PRINTED AS WRITTEN: `true` means "print the rung" on a STEP only; on a row it drew
+ * "Suggested time warp: true". A row that wants the rung leaves the field out. INJECT=row_speed_true plants one. */
+(function () {
+  var bad = [], seen = 0;
+  if (process.env.INJECT === 'row_speed_true') RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_speed', steps: [{ text: 'x', accs: [{ wait_speed: 5, speed_text: true }] }] });
+  RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { (p.steps || []).forEach(function (st, i) { (st.accs || []).forEach(function (e, j) {
+    if (e.wait_speed != null) seen++;
+    if (e.speed_text !== undefined && (typeof e.speed_text !== 'string' || !e.speed_text)) bad.push(p.id + ' ' + (i + 1) + ' row ' + (j + 1) + ': ' + e.speed_text);
+  }); }); });
+  if (process.env.INJECT === 'row_speed_true') RD.MANUAL_PROCEDURES.pwr2.pop();
+  ck('a row speed_text is words, never a flag printed raw', seen > 20 && !bad.length, seen + ' rows with a speed; ' + (bad.length ? bad.join(', ') : 'all words or absent'));
+})();
+
+/* ---------------------------------------------------------------- #965
+ * A PRESS IS EVIDENCE ONLY FOR THE SETTING IT CHOSE, and A ROW THE PLANT CAN NO LONGER MEET SAYS SO (player report
+ * mxtp0xvr, 2026-12-19: heatup 8d "AUTO lit under HEATER" ticked on an OFF press, the heaters stayed off, the loop
+ * boiled, and 10a could never be met with nothing said). Injections: INJECT=ckl_sense_unclassified adds a pool cmd
+ * action nobody classified (-> the classification check reds); the sense, 8d and strand checks were proven by running
+ * this file against develop's instructor_layer.js (see TUNING_LOG 2026-12-19-develop-h). */
+head('#965 — a press is evidence only for the sense it chose; the strand notice');
+(function () {
+  var IL = RD.InstructorLayer, bare = Object.create(IL.prototype);
+  /* (1) every cmd action the PWR pool uses has been DECIDED: sensed, on/off, keyed, or declared sense-free */
+  if (process.env.INJECT === 'ckl_sense_unclassified') RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_unclassified', steps: [{ text: 'x', cmd: { action: 'zz_new_switch', on: true } }] });
+  var acts = {}, unk = [];
+  RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { (p.steps || []).forEach(function (st) {
+    [st.cmd].concat((st.accs || []).map(function (e) { return e && e.cmd; })).forEach(function (c) {
+      if (!c) return; var a = typeof c === 'string' ? c : c.action; acts[a] = 1; });
+  }); });
+  Object.keys(acts).forEach(function (a) { if (!(IL.cmdSenseClass && IL.cmdSenseClass(a))) unk.push(a); });
+  ck('every cmd action in the PWR pool is classified for its sense (sense / on-off / keyed / none)', unk.length === 0 && Object.keys(acts).length > 20,
+     Object.keys(acts).length + ' actions; ' + (unk.length ? 'UNCLASSIFIED: ' + unk.join(', ') : 'all classified'));
+  if (process.env.INJECT === 'ckl_sense_unclassified') RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (2) the sense discriminates and the magnitude does not, on every multi-setting action the pool's cmds use */
+  var PAIRS = [
+    ['heater AUTO step, OFF press', { action: 'set_heater', auto: true }, { action: 'set_heater', power_pct: 0 }, false],
+    ['heater AUTO step, MANUAL press', { action: 'set_heater', auto: true }, { action: 'set_heater', power_pct: 50 }, false],
+    ['heater OFF step, MANUAL 30 % press', { action: 'set_heater', power_pct: 0 }, { action: 'set_heater', power_pct: 30 }, false],
+    ['heater OFF step, typed 0 % press (magnitude 0 is OFF)', { action: 'set_heater', power_pct: 0 }, { action: 'set_heater', pct: 0 }, true],
+    ['spray AUTO step, SHUT press', { action: 'set_spray', auto: true }, { action: 'set_spray', pct: 0 }, false],
+    ['spray SHUT step (open:false), board SHUT press (pct 0)', { action: 'set_spray', open: false }, { action: 'set_spray', pct: 0 }, true],
+    ['spray SHUT step, MANUAL 40 % press', { action: 'set_spray', open: false }, { action: 'set_spray', pct: 40 }, false],
+    ['ECCS AUTO step, START press', { action: 'set_hpi', auto: true }, { action: 'set_hpi', active: true }, false],
+    ['ECCS STOP step, AUTO press', { action: 'set_hpi', active: false }, { action: 'set_hpi', auto: true }, false],
+    ['ECCS START step, START press', { action: 'set_hpi', active: true }, { action: 'set_hpi', active: true }, true],
+    ['AFW motor-pump START step, turbine-pump START press', { action: 'set_afw', active: true, pump: 'mdafw' }, { action: 'set_afw', active: true, pump: 'tdafw' }, false],
+    ['AFW STOP step, AUTO press', { action: 'set_afw', active: false }, { action: 'set_afw', auto: true }, false],
+    ['AFW AUTO step, STOP press', { action: 'set_afw', auto: true }, { action: 'set_afw', active: false }, false],
+    ['AFW STOP step, STOP press', { action: 'set_afw', active: false }, { action: 'set_afw', active: false }, true],
+    ['steam dump AUTO step, CLOSE press', { action: 'set_steam_dump', mode: 'auto' }, { action: 'set_steam_dump', mode: 'closed' }, false],
+    ['steam dump CLOSE step, MANUAL press', { action: 'set_steam_dump', mode: 'closed' }, { action: 'set_steam_dump', mode: 'manual', pct: 0 }, false],
+    ['letdown OPEN step, SHUT press', { action: 'set_letdown', open: true }, { action: 'set_letdown', open: false }, false],
+    ['AFW block OPEN step, SHUT press', { action: 'set_afw_block', open: true }, { action: 'set_afw_block', open: false }, false],
+    ['boron setpoint step, another channel', { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, { action: 'set_auto_setpoint', channel_id: 'afw_level', value: 855 }, false],
+    ['boron setpoint step, another value (a magnitude)', { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 855 }, { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 850 }, true],
+    ['load target step, another value (a magnitude)', { action: 'set_load_target', mwe: 30 }, { action: 'set_load_target', mwe: 50 }, true]];
+  PAIRS.forEach(function (q) {
+    var got = bare._cmdEvidence(q[1], q[2]);
+    ck('sense: ' + q[0] + ' — ' + (q[3] ? 'IS' : 'is NOT') + ' evidence', got === q[3], JSON.stringify(q[1]) + ' vs ' + JSON.stringify(q[2]) + ' -> ' + got);
+  });
+  /* (3) LIVE, the reported row: heatup 8d on a hot plant (8c met on arrival). OFF leaves it unmet; AUTO ticks it. */
+  var sv = new RD.SimulationService({ seed: 42, plant_id: 'pwr2', initial_state: 'hot_zero_power' }); sv.running = true;
+  sv.tick(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_heatup' });
+  for (var k = 0; k < 7; k++) { sv.handleCommand({ action: 'checklist_check', index: k }); sv.tick(); }
+  sv.handleCommand({ action: 'set_rhr_hx', pct: 0 }); sv.handleCommand({ action: 'set_heater', power_pct: 0 });
+  var sn = run(sv, 20), c8 = ckl(sn);
+  var pre = c8 && c8.step_index === 7 && c8.accs[0].met && c8.accs[1].met && c8.accs[2].met && !c8.accs[3].met;
+  sv.handleCommand({ action: 'set_heater', power_pct: 0 }); sn = run(sv, 3); c8 = ckl(sn);
+  var offMet = !!(c8 && c8.accs[3].met), lampOff = !(sn.control_state && sn.control_state.heater_auto);
+  ck('heatup 8d: an OFF press with 8d live leaves "AUTO lit under Heaters" unmet', pre && !offMet && lampOff,
+     'on arrival 8a-8c met: ' + pre + '; after OFF 8d met ' + offMet + ', AUTO lamp ' + (lampOff ? 'dark' : 'lit'));
+  sv.handleCommand({ action: 'set_heater', auto: true }); sn = run(sv, 3); c8 = ckl(sn);
+  ck('heatup 8d: the AUTO press ticks it', !!(c8 && c8.accs[3].met), '8d met ' + !!(c8 && c8.accs[3].met));
+  /* (4) the authored strands: 10a and 8e's margin row name a boiling loop and a Rewind target before them */
+  var hu = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0];
+  var st10 = hu.steps[9].accs[0].strand, st8 = hu.steps[7].accs[5] && hu.steps[7].accs[5].strand, all = [];
+  RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { (p.steps || []).forEach(function (st, i) { (st.accs || []).forEach(function (e) {
+    if (e && e.strand) all.push({ ok: e.strand.rewind_to >= 1 && e.strand.rewind_to <= i + 1 && /\{rewind\}/.test(e.strand.text || '') && /\{rewind\}/.test(e.strand.industry || ''), at: p.id + '#' + (i + 1) }); }); }); });
+  ck('heatup 10a and 8e carry a boiling-loop strand (Subcooling under 1.5 °F) naming steps 8 and 7; every strand names a step at or before its own and a {rewind} slot',
+     !!st10 && st10.p === 'subcooling_c' && st10.op === '<' && st10.v <= 0.84 && st10.rewind_to === 8 && !!st8 && st8.p === 'subcooling_c' && st8.rewind_to === 7 &&
+     all.length >= 2 && all.every(function (x) { return x.ok; }), all.map(function (x) { return x.at + (x.ok ? '' : ' BAD'); }).join(', '));
+  ck('heatup 8e: Primary pressure at 665 psi does not complete the step without Subcooling above 20 °F (a graded cont row)',
+     !!hu.steps[7].accs[5] && hu.steps[7].accs[5].cont && hu.steps[7].accs[5].p === 'subcooling_c' && hu.steps[7].accs[5].op === '>' && Math.abs(hu.steps[7].accs[5].v - 11.11) < 0.01,
+     JSON.stringify(hu.steps[7].accs[5] && { p: hu.steps[7].accs[5].p, op: hu.steps[7].accs[5].op, v: hu.steps[7].accs[5].v }));
+  /* (5) LIVE, the notice: a synthetic row that can never be met, its strand on the heater lamp so the test can light it */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_strand', category: 'control', title: 'strand', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' },
+    { text: 'Wait.', accs: [{ p: 'power_pct', op: '>', v: 1000, label: 'never',
+      strand: { p: 'heater_auto', op: '<', v: 1, rewind_to: 1, text: 'Stuck here. {rewind}', industry: 'STUCK. {rewind}' } }] }] });
+  var sv2 = mkService(); sv2.tick();
+  sv2.handleCommand({ action: 'set_heater', auto: true }); run(sv2, 3);
+  sv2.handleCommand({ action: 'start_checklist', procedure_id: 'zz_strand' }); run(sv2, 3);
+  sv2.handleCommand({ action: 'checklist_check', index: 0 }); var s5 = run(sv2, 10), c5 = ckl(s5);
+  var quiet = c5 && c5.step_index === 1 && c5.strand_notice === null;
+  sv2.handleCommand({ action: 'set_heater', power_pct: 0 }); s5 = run(sv2, 10); c5 = ckl(s5);
+  var nt = c5 && c5.strand_notice, msg = s5.instructor && s5.instructor.message, ml = msg && (msg.learning || msg.text || JSON.stringify(msg));
+  ck('strand: the condition lights the notice — row still unmet, step unmoved, Rewind press count read off the ring, the instructor says it',
+     quiet && !!nt && nt.row === 0 && nt.presses === 1 && nt.to_step === 1 && !c5.accs[0].met && c5.step_index === 1 && /Stuck here\. Press Rewind step once to go back to the start of step 1\./.test(JSON.stringify(msg) || ''),
+     'quiet before ' + quiet + '; notice ' + JSON.stringify(nt) + '; message ' + String(ml).slice(0, 90));
+  sv2.handleCommand({ action: 'set_heater', auto: true });
+  var t0 = s5.metadata.sim_time; s5 = run(sv2, 50); var held = !!ckl(s5).strand_notice, tH = s5.metadata.sim_time - t0;
+  var guard = 0; while (ckl(s5).strand_notice && guard++ < 2000) s5 = svc2tick(sv2);
+  var tC = s5.metadata.sim_time - t0;
+  ck('strand: once lit it holds through a brief recovery and clears 30 plant-s after the condition goes false (no blinking banner)',
+     held && !ckl(s5).strand_notice && tC >= 29.9 && tC < 40, 'still lit ' + tH.toFixed(1) + ' s after recovery: ' + held + '; cleared at ' + tC.toFixed(1) + ' s');
+  sv2.handleCommand({ action: 'set_heater', power_pct: 0 }); s5 = run(sv2, 10);
+  var litAgain = !!ckl(s5).strand_notice;
+  sv2.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s5 = run(sv2, 2); c5 = ckl(s5);
+  ck('strand: the named Rewind lands on the named step and takes the notice down', litAgain && c5.step_index === 0 && !c5.strand_notice,
+     'lit before ' + litAgain + '; after Rewind step ' + (c5.step_index + 1) + ', notice ' + JSON.stringify(c5.strand_notice));
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (6) #965 round 2 (critic LOW 2): a notice naming TWO presses survives the first. The restore lands on a checkpoint that
+   * carries no message; the instructor says how many presses are left until the ring reaches the named step, then goes quiet.
+   * INJECTION ckl_strand_nocarry: the carry is dropped at loadState -> the "once more" check reds. */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_strand2', category: 'control', title: 'strand2', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' }, { text: 'Look again.' },
+    { text: 'Wait.', accs: [{ p: 'power_pct', op: '>', v: 1000, label: 'never',
+      strand: { p: 'heater_auto', op: '<', v: 1, rewind_to: 1, text: 'Stuck here. {rewind}', industry: 'STUCK. {rewind}' } }] }] });
+  var sv3 = mkService(); sv3.tick(); sv3.handleCommand({ action: 'set_heater', auto: true }); run(sv3, 3);
+  sv3.handleCommand({ action: 'start_checklist', procedure_id: 'zz_strand2' }); run(sv3, 3);
+  sv3.handleCommand({ action: 'checklist_check', index: 0 }); run(sv3, 3);
+  sv3.handleCommand({ action: 'checklist_check', index: 1 }); run(sv3, 3);
+  sv3.handleCommand({ action: 'set_heater', power_pct: 0 }); var s6 = run(sv3, 10), c6 = ckl(s6);
+  var twice = c6 && c6.step_index === 2 && c6.strand_notice && c6.strand_notice.presses === 2 && /Rewind step twice to go back to the start of step 1/.test(JSON.stringify(s6.instructor.message || ''));
+  if (process.env.INJECT === 'ckl_strand_nocarry') sv3.instructor._strandLit = null;
+  sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
+  var m1 = JSON.stringify(s6.instructor.message || null);
+  var once = c6 && c6.step_index === 1 && /Press Rewind step once more to go back to the start of step 1\./.test(m1);
+  sv3.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true }); s6 = run(sv3, 3); c6 = ckl(s6);
+  var m2 = JSON.stringify(s6.instructor.message || null), quiet0 = c6 && c6.step_index === 0 && !/Rewind step/.test(m2);
+  ck('strand: a notice naming two presses survives the first ("once more" on the step between) and goes quiet on the named step',
+     !!twice && !!once && !!quiet0, 'twice at step 3 ' + !!twice + '; after press 1 step ' + (c6 ? '' : '?') + ' message ' + m1.slice(0, 90) + '; after press 2 quiet ' + !!quiet0);
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (7) #965 round 2: a row-level `overtaken` with `and` arms only when every clause holds (heatup 10a stands down for a plant
+   * past 542 degF only on a subcooled loop). INJECTION ckl_overtaken_noand: the `and` clauses ignored -> the first row
+   * overtakes on its main condition alone and the check reds. */
+  RD.MANUAL_PROCEDURES.pwr2.push({ id: 'zz_ot_and', category: 'control', title: 'ot', from: 'hot_full_power', prereq: ['test'], steps: [
+    { text: 'Look.' },
+    { text: 'Wait.', ordered: false, accs: [
+      { p: 'power_pct', op: '>', v: 1000, label: 'never A', overtaken: { p: 'heater_auto', op: '>', v: 0, and: [{ p: 'power_pct', op: '>', v: 1000 }], label: 'x' } },
+      { p: 'power_pct', op: '>', v: 1000, label: 'never B', overtaken: { p: 'heater_auto', op: '>', v: 0, and: [{ p: 'power_pct', op: '>', v: -1 }], label: 'y' } }] }] });
+  if (process.env.INJECT === 'ckl_overtaken_noand') RD.MANUAL_PROCEDURES.pwr2[RD.MANUAL_PROCEDURES.pwr2.length - 1].steps[1].accs[0].overtaken.and = [];
+  var sv4 = mkService(); sv4.tick(); sv4.handleCommand({ action: 'set_heater', auto: true }); run(sv4, 3);
+  sv4.handleCommand({ action: 'start_checklist', procedure_id: 'zz_ot_and' }); run(sv4, 3);
+  sv4.handleCommand({ action: 'checklist_check', index: 0 }); var s7 = run(sv4, 10), c7 = ckl(s7);
+  ck('overtaken `and`: a row whose `and` clause fails is NOT stood down; one whose clauses all hold is',
+     c7 && c7.step_index === 1 && !c7.accs[0].met && c7.accs[1].met && !!c7.accs[1].overtaken,
+     c7 ? 'row A met ' + c7.accs[0].met + ', row B met ' + c7.accs[1].met + ' overtaken ' + !!c7.accs[1].overtaken : 'no checklist');
+  RD.MANUAL_PROCEDURES.pwr2.pop();
+  /* (8) the authored 10a relief: tavg past 542 degF AND margin above the 8e 20 degF threshold */
+  var ot10 = hu.steps[9].accs[0].overtaken;
+  ck('heatup 10a stands down for a plant already past 542 °F only with Subcooling above 20 °F (the boiling strand stays authoritative)',
+     !!ot10 && ot10.p === 'tavg_c' && ot10.op === '>' && Math.abs(ot10.v - 283) < 0.01 && (ot10.and || []).length === 1 && ot10.and[0].p === 'subcooling_c' && ot10.and[0].op === '>' && Math.abs(ot10.and[0].v - 11.11) < 0.01,
+     JSON.stringify(ot10 && { p: ot10.p, v: ot10.v, and: ot10.and }));
+  function svc2tick(sv) { return sv.tick() || sv.assembleSnapshot(); }
+})();
+
+// ---------------------------------------------------------------- 9w. the walkthrough watchdog
+head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechanic, each with an injection proof');
+(function () {
+  /* INJECT=<id> breaks ONE mechanic so its check must red (the injection proof the spec asks for, §9). Each id names the check that goes red:
+   *   ckl_watch_nobreak   `_watchTick` never runs            -> 'a break raises the notice ...' and 'the drop' checks
+   *   ckl_watch_dropeach  the break flag is forgotten each tick, so every tick re-breaks -> 'drops the clock ONCE per break'
+   *   ckl_watch_hardstep  `watchParts` always says step 2    -> 'the step number is computed ...'
+   *   ckl_watch_clause    `watchParts` always claims a speed-up   -> 'voice: the "Fixed" line ...' and 'a fixable recovery'
+   *   ckl_watch_stepref   the spray watch names step 12 for 9 -> 'every "step N" written in a watch's say ...'
+   *   ckl_watch_norecover a recovered watch never clears     -> 'a fixable recovery'
+   *   ckl_watch_grading   the watch grades the step (a broken watch un-ticks the step)    -> 'grades nothing'
+   *   ckl_rewind_off1     `checklistRewindTo` lands one step late                         -> 'rewind_to_step lands on step N'
+   *   ckl_watch_aged      the ring-steps list claims every step is on the ring           -> 'an aged-out checkpoint hides the button'
+   *   ckl_watch_nosave    `saveState` drops `watch`                                       -> 'a save carries ...'
+   *   ckl_watch_nomigrate an old save arms nothing even for done steps                    -> 'an old save migrates ...' */
+  var INJ = process.env.INJECT || '';
+  var IL = RD.InstructorLayer, P = IL.prototype, SS = RD.SimulationService.prototype;
+  var orig = { tick: P._watchTick, parts: IL.watchParts, rt: SS.checklistRewindTo, steps: SS._checklistRewindSteps, save: P.saveState };
+  if (INJ === 'ckl_watch_nobreak') P._watchTick = function () {};
+  if (INJ === 'ckl_watch_dropeach') P._watchTick = function (c, sn, t) { Object.keys(c.watch || {}).forEach(function (k) { c.watch[k].broken = false; }); return orig.tick.call(this, c, sn, t); };
+  if (INJ === 'ckl_watch_hardstep') IL.watchParts = function (w, st) { return orig.parts(w, Object.assign({}, st, { step: 2 })); };
+  if (INJ === 'ckl_watch_clause') IL.watchParts = function (w, st) { return orig.parts(w, Object.assign({}, st, { speed_up: true })); };
+  if (INJ === 'ckl_watch_stepref') RD.MANUAL_PROCEDURES.pwr2.forEach(function (pr) { pr.steps.forEach(function (st) { (st.watch || []).forEach(function (w) { if (w.id === 'cooldown.spray_until_rhr') w.say.learning = w.say.learning.replace('step 9', 'step 12'); }); }); });
+  if (INJ === 'ckl_watch_norecover') P._watchTick = function (c, sn, t) { var r = orig.tick.call(this, c, sn, t); Object.keys(c.watch || {}).forEach(function (k) { if (c.watch[k].armed && c.watch[k].seq) { c.watch[k].broken = true; c.watch[k].fixed_at = null; } }); return r; };
+  if (INJ === 'ckl_watch_grading') P._watchTick = function (c, sn, t) { var r = orig.tick.call(this, c, sn, t); if (Object.keys(c.watch || {}).some(function (k) { return c.watch[k].broken; })) { c.done[c.idx - 1] = false; c.idx = Math.max(0, c.idx - 1); } return r; };
+  if (INJ === 'ckl_rewind_off1') SS.checklistRewindTo = function (n) { return orig.rt.call(this, n + 1); };
+  if (INJ === 'ckl_watch_aged') SS._checklistRewindSteps = function () { return [0, 1, 2, 3, 4, 5]; };
+  if (INJ === 'ckl_watch_snap1x') { var cwd = null, oc = P.consumeWatchDrop, ot = SS.tick;   // the old stamp: a watchdog speed_snap even at 1x
+    P.consumeWatchDrop = function () { var r = oc.call(this); if (r) cwd = r; return r; };
+    SS.tick = function () { var sn = ot.call(this); if (sn && cwd) { if (!sn.metadata.speed_snap) sn.metadata.speed_snap = { reason: 'watchdog', detail: cwd.detail, watch: cwd.id }; cwd = null; } return sn; };
+    orig.consume = oc; orig.sstick = ot; }
+  if (INJ === 'ckl_watch_nocaught') { var ot2 = P._watchTick; P._watchTick = function (c, sn, t) { var r = ot2.call(this, c, sn, t);
+    IL.watchList(c.proc).forEach(function (e) { var s = c.watch[e.w.id]; if (s && (c.doneBy[e.idx] === 'caught_up' || c.doneBy[e.idx] === 'overtaken')) { s.armed = false; s.broken = false; s.since = null; } }); return r; }; }
+  if (INJ === 'ckl_watch_noexpect') IL.watchParts = function (w, st) { return orig.parts(Object.assign({}, w, { expect: [] }), st); };
+  if (INJ === 'ckl_watch_nosave') P.saveState = function () { var o = orig.save.call(this); if (o.checklist) delete o.checklist.watch; return o; };
+  var HEAT = 'Pressurizer Heater \u2014 Auto';
+  function W(id, kind, extra) {
+    return Object.assign({ id: id, p: kind === 'rewind' ? 'heater_off_lit' : 'heater_auto', op: kind === 'rewind' ? '<' : '>', v: kind === 'rewind' ? 1 : 0, grace_s: 5, kind: kind,
+      say: { learning: 'The heaters are off. Pressure cannot follow the heatup.', industry: 'PZR heaters not in AUTO.' } },
+      kind === 'fixable' ? { fix: 'Press AUTO under Heaters', hl: [HEAT] } : {}, extra || {});
+  }
+  var up = { text: 'Raise.', acc: { p: 'power_pct', op: '>', v: 50 } };
+  function proc(id, watches) {   // step i of `watches` (a map index -> watch list) carries them; every step is satisfied by the live plant
+    var steps = [{ text: 'Look.' }, Object.assign({}, up), Object.assign({}, up), Object.assign({}, up), { text: 'Wait.', acc: { p: 'power_pct', op: '>', v: 9e9 } }];
+    Object.keys(watches).forEach(function (i) { steps[+i].watch = watches[i]; });
+    RD.MANUAL_PROCEDURES.pwr2.push({ id: id, category: 'control', title: id, from: 'hot_full_power', prereq: ['test'], steps: steps });
+  }
+  function boot(id) {   // a hot-full-power plant with heaters in AUTO, the walkthrough started, steps 0..n-1 checked off
+    var sv = mkService(); sv.tick(); sv.handleCommand({ action: 'set_heater', auto: true }); run(sv, 3);
+    sv.handleCommand({ action: 'start_checklist', procedure_id: id }); run(sv, 3);
+    return sv;
+  }
+  function through(sv, n) { for (var i = 0; i < n; i++) { sv.handleCommand({ action: 'checklist_check', index: i }); run(sv, 3); } }
+  function note(sv) { var c = ckl(sv.assembleSnapshot()); return c && c.watch_notice; }
+  function runUntilNotice(sv, max) { var snaps = []; for (var i = 0; i < max; i++) { var sn = sv.tick(); if (sn && sn.metadata.speed_snap) snaps.push(sn.metadata.speed_snap); if (note(sv)) break; } return snaps; }
+  function nDrops(sv, ticks) { var n = 0; for (var i = 0; i < ticks; i++) { var sn = sv.tick(); if (sn && sn.metadata.speed_snap && sn.metadata.speed_snap.reason === 'watchdog') n++; } return n; }
+
+  /* ---- (1) a break drops the clock once, names the step, pulses the fix; a fixable recovery clears ---- */
+  proc('zz_wd_a', { 1: [W('zz.heat', 'fixable')] });
+  var A = boot('zz_wd_a'); through(A, 2);     // step 2 (index 1) checked off: the watch arms
+  var cA = ckl(A.assembleSnapshot());
+  ck('armed by the carrying step\'s check-off, and silent while the condition holds',
+     A.instructor.checklist.watch['zz.heat'] && A.instructor.checklist.watch['zz.heat'].armed === true && cA.watch_notice === null && cA.step_index === 2,
+     JSON.stringify(A.instructor.checklist.watch));
+  A.handleCommand({ action: 'set_speed', value: 10 }); run(A, 2);
+  var tOff = A.simTime; A.handleCommand({ action: 'set_heater', power_pct: 0 });
+  var snapsA = runUntilNotice(A, 400), nA = note(A), dtA = A.simTime - tOff;
+  var wsn = snapsA.filter(function (x) { return x.reason === 'watchdog'; });
+  ck('a break raises the notice after grace_s PLANT-seconds (5), within one broadcast of it, fixable, naming the control',
+     !!nA && nA.state === 'broken' && nA.kind === 'fixable' && dtA >= 5 - 1e-6 && dtA <= 5 + 1.01 && nA.fix === 'Press AUTO under Heaters',
+     nA ? 'up ' + dtA.toFixed(2) + ' plant-s after OFF; ' + nA.state + '/' + nA.kind : 'no notice after ' + dtA.toFixed(1) + ' plant-s');
+  ck('the break drops the clock to 1x through speed_snap, reason \'watchdog\', detail = the first sentence',
+     wsn.length === 1 && A.timeAcceleration === 1 && wsn[0].detail === 'The heaters are off.',
+     wsn.length + ' snap(s), clock ' + A.timeAcceleration + 'x, detail ' + JSON.stringify(wsn[0] && wsn[0].detail));
+  ck('the message names the step that carries the watch (2), both registers, the fix control pulses (hl)',
+     nA && /^Something from step 2 has come undone\./.test(nA.text.learning.text) && /Fix: Press AUTO under Heaters\./.test(nA.text.learning.text) && /\(The control is pulsing\.\)/.test(nA.text.learning.text) &&
+     /^Step 2 condition lost\./.test(nA.text.industry.text) && nA.hl.length === 1 && nA.hl[0] === HEAT,
+     nA && nA.text.learning.text.slice(0, 120));
+  A.handleCommand({ action: 'set_speed', value: 10 });
+  ck('it never refuses a re-press: the player may run on', A.timeAcceleration === 10, A.timeAcceleration + 'x');
+  var more = nDrops(A, 300);
+  ck('it drops the clock ONCE per break (no second drop while the same watch stays broken)', more === 0, more + ' further drop(s) in 300 broadcasts');
+  A.handleCommand({ action: 'set_heater', auto: true });
+  var tFix = A.simTime, gotFixed = false, fixedAt = null;
+  for (var i = 0; i < 400 && !gotFixed; i++) { A.tick(); var nn = note(A); if (nn && nn.state === 'fixed') { gotFixed = true; fixedAt = A.simTime - tFix; var nFix = nn; } }
+  ck('a fixable recovery: AUTO again for grace_s turns the message into "Fixed. Carry on with step K." (K = the step now showing, 3; no speed clause: the layer cannot raise the clock)',
+     gotFixed && fixedAt >= 5 - 1e-6 && /^Fixed\. Carry on with step 3\.$/.test(nFix.text.learning.text) && /^Restored\. Continue with step 3\.$/.test(nFix.text.industry.text) && nFix.hl.length === 0,
+     gotFixed ? 'fixed ' + fixedAt.toFixed(1) + ' plant-s after AUTO: ' + nFix.text.learning.text : 'never fixed; notice ' + JSON.stringify(note(A) && note(A).state));
+  var tF0 = A.simTime; while (note(A) && A.simTime - tF0 < 60) A.tick();
+  ck('the "Fixed" line clears after 20 plant-s', note(A) === null && A.simTime - tF0 >= 20 - 1e-6 && A.simTime - tF0 <= 21.5, 'cleared after ' + (A.simTime - tF0).toFixed(1) + ' plant-s');
+  A.handleCommand({ action: 'set_speed', value: 10 }); A.handleCommand({ action: 'set_heater', power_pct: 0 });
+  var again = nDrops(A, 300);
+  ck('the same watch breaking AGAIN after it recovered drops the clock again (a second break)', again === 1 && !!note(A), again + ' drop(s), notice ' + !!note(A));
+  var cA2 = ckl(A.assembleSnapshot());
+  ck('it grades nothing: step index, done flags and Continue are the grading\'s alone (a broken watch un-ticks nothing)',
+     cA2.step_index === 2 && cA2.steps_done[0] && cA2.steps_done[1], 'idx ' + cA2.step_index + ' done ' + JSON.stringify(cA2.steps_done));
+
+  /* ---- (2) the step number is COMPUTED from the carrying step ---- */
+  proc('zz_wd_b', { 3: [W('zz.heat_b', 'fixable')] });
+  var Bv = boot('zz_wd_b'); through(Bv, 4); Bv.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Bv, 300);
+  var nB = note(Bv);
+  ck('the step number is computed from the step carrying the watch (index 3 says step 4; the text never carries a number)',
+     nB && nB.step === 4 && /^Something from step 4 /.test(nB.text.learning.text) && !/\d/.test(P.constructor.watchList(RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === 'zz_wd_b'; })[0])[0].w.say.learning),
+     nB && nB.text.learning.text.slice(0, 40));
+
+  /* ---- (3) two watches: rewind outranks fixable, "+1 more", a different watch drops again; rewind_to_step ---- */
+  proc('zz_wd_c', { 1: [W('zz.c_fix', 'fixable')], 2: [W('zz.c_rw', 'rewind', { grace_s: 8 })] });
+  var Cv = boot('zz_wd_c'); through(Cv, 3);
+  function cpIdx(x) { return x.instructor && x.instructor.checklist ? x.instructor.checklist.idx : null; }
+  var ringBefore = Cv.checkpoints.map(cpIdx);
+  var cpStep3 = Cv.checkpoints.filter(function (x) { return cpIdx(x) === 2; }).pop();
+  Cv.handleCommand({ action: 'set_speed', value: 10 }); Cv.handleCommand({ action: 'set_heater', power_pct: 0 });
+  var dropsC = 0, seenFix = false, firstNote = null;
+  for (var j = 0; j < 500; j++) {
+    var sc = Cv.tick(); if (sc && sc.metadata.speed_snap && sc.metadata.speed_snap.reason === 'watchdog') { dropsC++; Cv.handleCommand({ action: 'set_speed', value: 10 }); }
+    var nc = note(Cv); if (nc && !firstNote) firstNote = nc;
+    if (nc && nc.id === 'zz.c_rw') break;
+  }
+  var nC = note(Cv);
+  ck('a DIFFERENT watch breaking drops the clock again (two watches, two drops)', dropsC === 2, dropsC + ' drops');
+  ck('one message at a time: the rewind watch outranks the fixable one, earlier-step order aside; "+1 more" is queued behind it',
+     nC && nC.id === 'zz.c_rw' && nC.kind === 'rewind' && nC.more === 1 && /\(\+1 more\)|\+1 more/.test(nC.text.learning.text) && nC.hl.length === 0,
+     nC && nC.id + ' more ' + nC.more + ' hl ' + nC.hl.length);
+  ck('a rewind notice offers "\u23ea Back to step N" (N = the carrying step, 3) when that start is on the ring, and never pulses a control',
+     nC && nC.rewind_ok === true && nC.text.learning.button === '\u23ea Back to step 3' && /goes to the start of that step/.test(nC.text.learning.tail) && nC.text.learning.restart === '',
+     nC && JSON.stringify([nC.rewind_ok, nC.text.learning.button]));
+  var tBefore = Cv.simTime;
+  var rr = Cv.handleCommand({ action: 'rewind_to_step', step: 3 });
+  var cC = ckl(Cv.assembleSnapshot());
+  ck('rewind_to_step lands on step N\'s start: step 3 up, the plant is the one checkpointed at that step\'s start, the later break forgotten',
+     rr && rr.type !== 'error' && cC.step_index === 2 && Math.abs(Cv.simTime - cpStep3.metadata.sim_time) < 1e-6 && Cv.simTime < tBefore && cC.watch_notice === null &&
+     Cv.instructor.checklist.watch['zz.c_rw'].armed === false && Cv.instructor.checklist.watch['zz.c_rw'].broken === false,
+     'step ' + (cC.step_index + 1) + ', t ' + Cv.simTime.toFixed(1) + ' vs checkpoint ' + cpStep3.metadata.sim_time.toFixed(1) + ' (was ' + tBefore.toFixed(1) + '), ring was ' + JSON.stringify(ringBefore));
+  var bad9 = Cv.handleCommand({ action: 'rewind_to_step', step: 99 });
+  ck('rewind_to_step for a step with no checkpoint is refused and changes nothing', bad9 && bad9.type === 'error' && ckl(Cv.assembleSnapshot()).step_index === 2, bad9 && bad9.type);
+
+  /* ---- (4) an aged-out checkpoint hides the button ---- */
+  proc('zz_wd_d', { 1: [W('zz.d_rw', 'rewind')] });
+  var Dv = boot('zz_wd_d'); through(Dv, 2);
+  for (var q = 0; q < 40; q++) Dv._pushCheckpoint();           // the ring is 32: step 2's start has aged off
+  Dv.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Dv, 400);
+  var nD = note(Dv), sD = Dv._checklistRewindSteps();
+  ck('an aged-out checkpoint hides the button and says "Restart this walkthrough to try again"; the command is refused',
+     nD && nD.kind === 'rewind' && nD.rewind_ok === false && nD.text.learning.button === '' && /^Restart this walkthrough to try again/.test(nD.text.learning.restart) &&
+     Dv.handleCommand({ action: 'rewind_to_step', step: 2 }).type === 'error' && sD.indexOf(1) < 0,
+     nD && 'rewind_ok ' + nD.rewind_ok + ', ring holds steps ' + JSON.stringify(sD) + '; ' + nD.text.learning.restart.slice(0, 60));
+
+  /* ---- (5) saves ---- */
+  var Ev = boot('zz_wd_a'); through(Ev, 2); Ev.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Ev, 400);
+  var saveE = JSON.parse(JSON.stringify(Ev.saveState()));
+  var hasWatch = !!(saveE.instructor.checklist.watch && saveE.instructor.checklist.watch['zz.heat'] && saveE.instructor.checklist.watch['zz.heat'].broken === true && saveE.instructor.checklist.watch['zz.heat'].armed === true);
+  var Fv = mkService(); Fv.loadState(saveE); Fv.handleCommand({ action: 'set_heater', power_pct: 0 }); Fv.tick();
+  ck('a save carries `checklist.watch` (armed, broken) and a load brings the message back at once',
+     hasWatch && !!note(Fv) && note(Fv).state === 'broken' && note(Fv).step === 2, 'saved ' + JSON.stringify(saveE.instructor.checklist.watch));
+  var old = JSON.parse(JSON.stringify(saveE)); delete old.instructor.checklist.watch;
+  if (INJ === 'ckl_watch_nomigrate') P._watchTick = function (c, sn, t) { var r = orig.tick.call(this, c, sn, t); Object.keys(c.watch || {}).forEach(function (k) { c.watch[k].armed = false; c.watch[k].broken = false; c.watch[k].since = null; }); return r; };
+  var Gv = mkService(); Gv.loadState(old);
+  var unarmedAtLoad = old.instructor.checklist.watch === undefined;   // the old save format carries nothing; the restore's own tick may already have re-armed it
+  Gv.handleCommand({ action: 'set_heater', power_pct: 0 }); for (var g = 0; g < 100; g++) Gv.tick();
+  var wG = Gv.instructor.checklist.watch['zz.heat'];
+  ck('an old save (no `watch` field) loads, then re-arms from the steps already done and raises the break on the live plant',
+     unarmedAtLoad && !!wG && wG.armed === true && !!note(Gv) && note(Gv).state === 'broken', 'old save has no watch field ' + unarmedAtLoad + ', then armed ' + (wG && wG.armed) + ', notice ' + !!note(Gv));
+  if (INJ === 'ckl_watch_nomigrate') P._watchTick = orig.tick;
+  var Hv = boot('zz_wd_a'); through(Hv, 1);   // step 2 not yet done: unarmed, so the heaters going off now says nothing
+  Hv.handleCommand({ action: 'set_heater', power_pct: 0 }); for (var h = 0; h < 120; h++) Hv.tick();
+  ck('a watch is silent until the carrying step is checked off (no false positive before it arms)', note(Hv) === null && Hv.instructor.checklist.watch['zz.heat'].armed === false, 'armed ' + Hv.instructor.checklist.watch['zz.heat'].armed);
+  // the trip notice wins: nothing is withheld by the watch while tripped
+  var Tv = boot('zz_wd_a'); through(Tv, 2); Tv.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Tv, 400);
+  Tv.handleCommand({ action: 'scram' }); for (var tq = 0; tq < 20; tq++) Tv.tick();
+  var cT = ckl(Tv.assembleSnapshot());
+  ck('after a reactor trip the trip notice owns the panel and the watchdog is silent', cT.trip_notice === true && cT.watch_notice === null, 'trip ' + cT.trip_notice + ', watch ' + JSON.stringify(cT.watch_notice && cT.watch_notice.id));
+  /* ---- (6) critic LOWs (2026-12-20): the 1x snap, a caught-up step arms, `expect` is drawn ---- */
+  proc('zz_wd_e', { 1: [W('zz.e', 'fixable')] });
+  /* steps 1-3 checked off `caught_up`: only a save from before 2026-12-26 carries that, so the run is put there by hand */
+  function caught(svc) { var c = svc.instructor.checklist; for (var i = 0; i < 3; i++) { c.done[i] = true; c.doneBy[i] = 'caught_up'; } c.idx = 3; c.accsState = null; c.stepAt = null; }
+  var Sv = boot('zz_wd_a'); through(Sv, 2); Sv.handleCommand({ action: 'set_speed', value: 1 }); run(Sv, 2);
+  Sv.handleCommand({ action: 'set_heater', power_pct: 0 }); var snaps1 = runUntilNotice(Sv, 400);
+  ck('LOW-1: a watchdog break at 1x stamps NO speed_snap (nothing dropped, so no "Dropped to real time" toast)',
+     !!note(Sv) && snaps1.filter(function (x) { return x.reason === 'watchdog'; }).length === 0, snaps1.length + ' snap(s) at 1x, notice ' + !!note(Sv));
+  var Ev2 = boot('zz_wd_e'); caught(Ev2); run(Ev2, 10);   // none of them by the player
+  var cE = Ev2.instructor.checklist, byE = cE.doneBy[1], wE = cE.watch['zz.e'];
+  var armedCU = !!wE && wE.armed === true;
+  Ev2.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Ev2, 400);
+  ck('LOW-2: a step checked off caught_up/overtaken arms its watch when the condition reads true then, and the later slip is raised',
+     (byE === 'caught_up' || byE === 'overtaken') && armedCU && !!note(Ev2) && note(Ev2).state === 'broken', 'step 2 done by ' + byE + ', armed ' + armedCU + ', notice ' + !!note(Ev2));
+  var Ov = mkService(); Ov.tick(); Ov.handleCommand({ action: 'set_heater', power_pct: 0 }); run(Ov, 3);   // heaters already OFF when the walkthrough starts
+  Ov.handleCommand({ action: 'start_checklist', procedure_id: 'zz_wd_e' }); caught(Ov); for (var o = 0; o < 150; o++) Ov.tick();
+  ck('LOW-2: but a caught-up step whose condition reads FALSE then does not arm (no false break at the start)',
+     note(Ov) === null && Ov.instructor.checklist.watch['zz.e'].armed === false, 'armed ' + Ov.instructor.checklist.watch['zz.e'].armed + ', notice ' + !!note(Ov));
+  var xp = IL.watchParts({ id: 'zz.x', kind: 'rewind', say: { learning: 'L.', industry: 'I.' }, expect: ['subcooling_low', 'subcooling_lost'] }, { state: 'broken', step: 8, more: 0, rewind_ok: false });
+  ck('LOW-4: `expect` is drawn as one short sentence of board labels, Learning and Industry',
+     /Alarms this sets off: Low Subcooling Margin, Subcooling Lost \u2014 Coolant Boiling\.$/.test(xp.learning.text) && /Expected alarms: LO SUBCOOL, SUBCOOL LOST\.$/.test(xp.industry.text),
+     xp.learning.text.slice(-80) + ' | ' + xp.industry.text.slice(-50));
+  /* VOICE PASS 2026-12-20 (Fable): singular on one entry in both registers; the Rewind lead; the "Fixed" line's speed clause is the caller's (`speed_up`) */
+  var x1 = IL.watchParts({ id: 'zz.x1', kind: 'rewind', say: { learning: 'L.', industry: 'I.' }, expect: ['subcooling_low'] }, { state: 'broken', step: 8, more: 0, rewind_ok: false });
+  var fxs = IL.watchParts({ id: 'zz.f', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 4 });
+  var fxf = IL.watchParts({ id: 'zz.f', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 4, speed_up: true });
+  ck('voice: one alarm reads "Alarm this sets off: X." / "Expected alarm: X."; the Rewind lead says it "has come undone and cannot be fixed from here."',
+     /Alarm this sets off: Low Subcooling Margin\.$/.test(x1.learning.text) && /Expected alarm: LO SUBCOOL\.$/.test(x1.industry.text) &&
+     x1.learning.lead === 'Something from step 8 has come undone and cannot be fixed from here.',
+     x1.learning.lead + ' | ' + x1.learning.expect + ' | ' + x1.industry.expect);
+  ck('voice: the "Fixed" line has no em dash; the speed clause appears only when the caller says the step speed is re-applied',
+     fxs.learning.lead === 'Fixed. Carry on with step 4.' && fxs.industry.lead === 'Restored. Continue with step 4.' &&
+     fxf.learning.lead === "Fixed. Carry on with step 4; the clock is back at this step's speed." && fxf.industry.lead === 'Restored. Continue with step 4; step speed resumed.' &&
+     fxs.learning.lead_fast === fxf.learning.lead,
+     fxs.learning.lead + ' | ' + fxf.learning.lead + ' | ' + fxf.industry.lead);
+  /* STEP NUMBERS WRITTEN IN `say` (voice pass, flagged): a number is right when it is the carrying step, or the step it names holds the same number the
+   * sentence quotes (e.g. "the 47 °F that step 11 waits for": step 11's own accs say 47), or the background of the step before it does (`learn` is one story, 2026-12-26: Cooldown 8 tells the 440 psi that ALIGN in step 9 needs). A renumbering reds this instead of going stale. */
+  (function () {
+    var bad = [], seen = 0;
+    RD.MANUAL_PROCEDURES.pwr2.forEach(function (pr) { (pr.steps || []).forEach(function (st, i) { (st.watch || []).forEach(function (w) {
+      ['learning', 'industry'].forEach(function (reg) {
+        String((w.say || {})[reg] || '').split(/(?<=[.!?:;])\s+/).forEach(function (sent) {
+          var re = /[Ss]tep (\d+)/g, m;
+          while ((m = re.exec(sent))) {
+            seen++; var n = +m[1];
+            if (n === i + 1) continue;
+            var tgt = pr.steps[n - 1], nums = (sent.match(/\b\d{2,}\b/g) || []);
+            if (!tgt || !nums.length || !nums.every(function (q) { return JSON.stringify(tgt).indexOf(q) >= 0 || String((pr.steps[n - 2] || {}).learn || '').indexOf(q) >= 0; })) bad.push(w.id + '/' + reg + ': step ' + n);
+          }
+        });
+      });
+    }); }); });
+    ck('every "step N" written in a watch\'s say is the carrying step, or a step that holds the number the sentence quotes (' + seen + ' references)',
+       seen >= 4 && bad.length === 0, bad.length ? bad.join('; ') : seen + ' references resolved');
+  })();
+  if (orig.consume) { P.consumeWatchDrop = orig.consume; SS.tick = orig.sstick; }
+  ['zz_wd_a', 'zz_wd_b', 'zz_wd_c', 'zz_wd_d', 'zz_wd_e'].forEach(function () { RD.MANUAL_PROCEDURES.pwr2.pop(); });
+  P._watchTick = orig.tick; IL.watchParts = orig.parts; SS.checklistRewindTo = orig.rt; SS._checklistRewindSteps = orig.steps; P.saveState = orig.save;
 })();
 
 // ---------------------------------------------------------------- summary

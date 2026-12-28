@@ -6,8 +6,8 @@
  *
  * WHAT IT ASSERTS (each the claim, through the player's own hands — mouse on the board, the plant stepped
  * through the real service with svc.tick(), never svc.start()):
- *   1. the home-page card exists, is hidden on the public channel (flag simple_pwr, preview) and shown on
- *      preview, and clicking it boots a SIMPLIFIED plant on the simplified board, with feed and the
+ *   1. the home page has no link to it (one simpler plant there, the Arcade PWR; owner, 2026-12-25), and
+ *      its address, ?engine=pwr_simple, boots a SIMPLIFIED plant on the simplified board, with feed and the
  *      pressurizer in MANUAL;
  *   2. a 2000 gpm leak does not trip the plant, and the Reactor Trip button flashes while it stands;
  *   3. each control moves its plant quantity through the service: rods OUT/IN (hold), boron target,
@@ -37,7 +37,7 @@ var PATCH = {
   no_speed_drop:       [S, "    if (wtRose && this._simplified === true && !this._snapScrammed(snap)) return 'trip_limit';", "    if (false) return 'trip_limit';"],
   drop_after_trip:     [S, "if (wtRose && this._simplified === true && !this._snapScrammed(snap))", "if (wtRose && this._simplified === true)"],
   load_full_board:     [A, ": (pid === 'pwr2' && service._simplified === true) ? 'pwr_simple' : pid;", ": pid;"],
-  opener_offered:      [A, "if (!flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
+  opener_offered:      [A, "if (!openerDoor() || !flagOn('openers') || !service || engSimp()) return null;", "if (!flagOn('openers') || !service) return null;"],
   walkthroughs_bar:    [A, "if (!flagOn('checklists') || engSimp()) return '';", "if (!flagOn('checklists')) return '';"],
   idle_full_text:      [A, "(engSimp() ? IDLE_INSTR_SIMPLE_HTML : IDLE_INSTR_HTML)", "IDLE_INSTR_HTML"],
   no_shed_word:        [B, "warn: function (s) { return CS(s).heaters_shed === true ? 'SHED' : null; },", ""],
@@ -50,8 +50,9 @@ var PATCH = {
   rod_no_stop:         [B, "heldRod = 0; cmd({ action: 'rod_stop', group_id: heldGid });", 'heldRod = 0;'],
   switch_keeps_profile:[A, ", simplified: engSimp(key) });\n    simpleLineup();", " });\n    simpleLineup();"],
   feed_auto_wrong:     [B, "ba.addEventListener('click', function () { cmd({ action: 'set_feed_coupled', active: true }); });", "ba.addEventListener('click', function () { cmd({ action: 'set_feedwater_flow', pct: 50 }); });"],
+  held_key_repeats:    [B, "t.addEventListener('keydown', function (e) { if (e.repeat", "t.addEventListener('keydown', function (e) { if (0"],
   no_reset_path:       [B, "cmd({ action: isTripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });"],
-  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario;"],
+  failures_tab_shown:  [A, "!!ui.opener || !!ui.scenario || lessonOn() ||\n      /* the Simplified PWR has no failures (#950, owner 2026-12-16) — see buildFailures */\n      engSimp();", "!!ui.opener || !!ui.scenario || lessonOn();"],
   tools_tab_kept:      [A, "    if (busy && lastToolsTab === 'failures') lastToolsTab = 'indications';\n", ''],
   /* #950 arcade, Try again (coordinator proposal 2026-12-16) */
   retry_ignored:       [B, "mark = null; cmd({ action: 'try_again' });", "mark = null;"],
@@ -101,22 +102,20 @@ function shadowRoot() {
   /* ---- 1. the card ---- */
   var idx = 'file://' + path.join(R, 'index.html').replace(/\\/g, '/');
   var lp = await ctx.newPage();
-  await lp.goto(idx + '?channel=public');
-  var pubVis = await lp.evaluate(function () { var r = document.querySelector('[data-flag="simple_pwr"]'); return r ? !r.hidden && r.offsetParent !== null : null; });
-  ck('1a. the Simplified PWR card is hidden on the public channel (preview flag)', pubVis === false, String(pubVis));
+  /* One simpler plant on the home page, the Arcade PWR (owner, 2026-12-25). This one opens by its address. */
   await lp.goto(idx + '?channel=preview');
-  var link = await lp.evaluate(function () { var r = document.querySelector('[data-flag="simple_pwr"]'); var a = r && r.querySelector('a'); return r && !r.hidden && r.offsetParent !== null && a ? a.getAttribute('href') : null; });
-  ck('1b. ...and shown on preview, linking ui/shell.html?engine=pwr_simple', link === 'ui/shell.html?engine=pwr_simple', String(link));
+  var home = await lp.evaluate(function () {
+    return { rows: Array.prototype.map.call(document.querySelectorAll('#wip .row:not([hidden])'), function (r) { return r.getAttribute('data-flag'); }).join(','),
+      links: document.querySelectorAll('a[href*="pwr_simple"]').length };
+  });
+  ck('1a. the test site lists the Arcade PWR and the Atomic Sandbox, and no page link opens the Simplified PWR', /^pwr_arcade(,lab)?$/.test(home.rows) && home.links === 0, JSON.stringify(home));
   await lp.close();
 
   var p = await ctx.newPage();
   p.on('pageerror', function (e) { errs.push(e.message); });
-  await p.goto(idx + '?channel=preview');
-  await Promise.all([p.waitForNavigation(), p.click('[data-flag="simple_pwr"] a')]);
+  await p.goto('file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple');
   await p.waitForSelector('#mainMenuBtn');
-  await p.evaluate(function () {   // ?dev=1 is not on the card's link: install the hook the shell's own way
-    if (!RD.__dev) throw new Error('no RD.__dev');
-  }).catch(async function () { await p.goto(p.url() + '&dev=1'); await p.waitForSelector('#mainMenuBtn'); });
+  await p.goto(p.url() + '&dev=1&opener=1&flags=+openers'); await p.waitForSelector('#mainMenuBtn');   // neither is on the card's link: the test hook, and the old lesson's door (6a2)
   await p.waitForTimeout(800);
   if (await p.isVisible('#missionOverlay')) { await p.keyboard.press('Escape'); await p.waitForTimeout(300); }
   await p.evaluate(function () {
@@ -306,7 +305,11 @@ function shadowRoot() {
      rf.dropWhy + ' at ' + (rf.dropAt && rf.dropAt.toFixed(1)) + ', now ' + rf.accNow + 'x');
   ck('4d. ...and still no automatic trip', f1.t.scrammed !== true, String(f1.t.scrammed));
   if (SHOTS) await p.screenshot({ path: path.join(SHOTS, 'simple_board_flash.png') });
-  await p.click('#sbTrip'); await ride(2, 1);
+  await p.evaluate(function () { var b = document.getElementById('sbTrip'); window.__held = 0; b.focus(); b.addEventListener('click', function () { window.__held++; }); });
+  for (var hk = 0; hk < 12; hk++) await p.keyboard.down('Enter'); await p.keyboard.up('Enter');
+  var held = await p.evaluate(function () { return window.__held; });
+  ck('4-key. Enter held down on REACTOR TRIP is one press, so it never trips and then resets', held === 1, held + ' presses');
+  await ride(2, 1);
   var ft = await snap(), tcls = await p.evaluate(function () { return document.getElementById('sbTrip').className; });
   ck('4e. a press of the Reactor Trip button trips the reactor', ft.t.scrammed === true && /tripped/.test(tcls), ft.t.scrammed + ' ' + tcls);
   await p.evaluate(function () { window.__cmds = []; });
@@ -434,6 +437,27 @@ function shadowRoot() {
   ck('6c. the trip button is green within limits, red past one, and green again once the plant is back inside (feed cut, then restored)',
      /\bidle\b/.test(g0.cls) && g0.green && /within trip limits/i.test(g0.sub) && /\blit\b/.test(g1.cls) && g1.red && gWt.length === 0 && /\bidle\b/.test(g2.cls) && g2.green && /within trip limits/i.test(g2.sub),
      JSON.stringify({ start: g0, crossed: g1, after: g2, wt: gWt }));
+
+  /* ---- 6d. the loop shows its steam, as the full board does (owner's brief, 2026-12-22) ---- */
+  var g = await ctx.newPage(); g.on('pageerror', function (e) { errs.push(e.message); });
+  await g.goto('file://' + path.join(R, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr_simple&dev=1'); await g.waitForSelector('#mainMenuBtn'); await g.waitForTimeout(600);
+  var lp6 = await g.evaluate(function () {
+    var svc = RD.__dev.service(); svc.stop(); var base = svc.assembleSnapshot(), out = [], first = null;
+    [0, 0.3, 0.56, 0.8, 1].forEach(function (v) {
+      var s = JSON.parse(JSON.stringify(base)); s.metadata.running = false; s.true_state.primary_void_fraction = v; s.true_state.cold_leg_void_fraction = v / 2; RD.PwrSimpleBoard.render(s);
+      var q = function (r) { return document.querySelector('[data-role="' + r + '"]').getAttribute('fill'); }, want = function (x, t) { return StdPipe.fluidAt('water', Math.round(t / 5) * 5, x).bore; };
+      var pl = [].filter.call(document.querySelectorAll('polyline[data-dash-cyc]'), function (e) { return /^water/.test(e.__drawn || ''); }), hot = pl.filter(function (e) { return e.__drawn.indexOf('water ' + v.toFixed(2)) === 0; });
+      if (!first) first = pl[0];
+      out.push({ v: v, outlet: q('hot-outlet') === want(v, s.instruments.thot), inlet: q('cold-inlet') === want(v / 2, s.instruments.tcold), lines: hot.length, kept: first.isConnected });
+    });
+    return out; });
+  var lp6e = await g.evaluate(function () {
+    var base = RD.__dev.service().assembleSnapshot();
+    return [100, 3].map(function (fl) { var s = JSON.parse(JSON.stringify(base)); s.metadata.running = false; s.true_state.primary_void_fraction = 0.6; s.true_state.cold_leg_void_fraction = 0.4; s.instruments.rcs_flow = fl; RD.PwrSimpleBoard.render(s);
+      return [].map.call(document.querySelectorAll('[data-role="settled"], [data-role="sg-tubes-settled"]'), function (e) { return e.style.display === 'none' ? 0 : 1; }).join('') + ' ' + [].filter.call(document.querySelectorAll('[data-role="pump-mixture"] polyline[data-dash-cyc]'), function (e) { return e.__dress; }).length; }); });
+  await g.close();
+  ck('6e. the coolant pump, the generator bowl and its tubes show their steam: mixed with flow, in layers without it', /^0+ 1$/.test(lp6e[0]) && (lp6e[1].match(/1/g) || []).length >= 5, JSON.stringify(lp6e));
+  ck('6d. the hot and cold legs, the vessel nozzles and the pipes show the same steam at 0, 30, 56, 80 and 100 %, and the pipes are not redrawn', lp6.every(function (o) { return o.outlet && o.inlet && o.lines >= 3 && o.kept; }), JSON.stringify(lp6));
 
   /* ---- 7. save, reload, Continue (critic H1) ---- */
   /* close the first page: it shares this context's localStorage, was switched to pwr2 in section 6, and its own 30 s

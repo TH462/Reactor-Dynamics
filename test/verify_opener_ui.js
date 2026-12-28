@@ -1,4 +1,5 @@
 /*
+ * THE DEFAULT BOARD, 2026-12-26: the old opener dims and points at that board; it is offered nowhere and the new board has its own lessons (verify_experiment_ui.js).
  * verify_opener_ui.js — the full-power opener's OFFER, driven in the real control room (#811
  * follow-up). run_opener.js plays the opener through the service; these are the three things
  * only the page can get wrong:
@@ -25,7 +26,7 @@
 var path = require('path');
 var ROOT = path.join(__dirname, '..');
 var SHELL = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') +
-  '?engine=pwr2&init=hot_full_power&dev=1';
+  '?engine=pwr2&init=hot_full_power&dev=1&opener=1&flags=+openers';   // the old lesson's door, and the `openers` area (off since 2026-12-25) switched on for this load
 
 var pass = 0, fail = 0;
 function ck(name, ok, detail) {
@@ -39,6 +40,8 @@ var OFFER = '#instrCurrent [data-opener-start]';
   var browser = await playwright.chromium.launch({ headless: true });
   var ctx = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   var page = await ctx.newPage();
+  // THROTTLE=<n>: CDP CPU throttling, n x slower — how the pointer checks were proved against a starved CI page.
+  if (process.env.THROTTLE) { var cdp = await ctx.newCDPSession(page); await cdp.send('Emulation.setCPUThrottlingRate', { rate: +process.env.THROTTLE }); console.log('CPU throttle ' + process.env.THROTTLE + 'x'); }
   page.on('pageerror', function (e) { console.log('pageerror: ' + e.message); });
 
   async function boot() {
@@ -170,7 +173,19 @@ var OFFER = '#instrCurrent [data-opener-start]';
     return page.waitForFunction(function (a) { return (window.__ptr || []).filter(function (p) { return p.id === a[0]; }).length >= a[1]; },
       [id, n], { timeout: ms || 20000 }).then(function () { return true; }).catch(function () { return false; });
   }
-  // (20 s: a line appears on the transcript's READING cadence, up to 7 s behind each line before it)
+  /* (20 s: one line's reading time, 0.3 s a word + 2.5 s, is ~12 s at most.) A dev jump zeroes the
+   * flow's reading hold but NOT the transcript's: the page still reveals the lines already owed, one
+   * reading time each, before the jumped-to beat's first line (and its pointer) can appear. MEASURED
+   * 2026-12-18: at the o6 jump 4 of 9 lines were unrevealed and the spray pointer came 20.1 s after
+   * the jump against this 20 s timeout (o5's line grew 18 -> 23 words in #959, +1.5 s). So a pointer
+   * check first waits out the owed lines (drained), then times only its own beat. While it waits, o5's
+   * own branch may fire o6 (it did unthrottled; the jump is then a no-op): either route, the check is
+   * that o6's first line brings its pointer. */
+  async function drained(ms) {
+    return page.waitForFunction(function () { var I = RD.__dev.service().instructor;
+      return document.querySelectorAll('#chatLog .chat-line').length >= I.chatLog.length; }, null, { timeout: ms || 60000 })
+      .then(function () { return true; }).catch(function () { return false; });
+  }
   async function waitGone(id, n, ms) {
     return page.waitForFunction(function (a) { var l = (window.__ptr || []).filter(function (p) { return p.id === a[0]; }); return l.length >= a[1] && l[a[1] - 1].removed != null; },
       [id, n], { timeout: ms || 8000 }).then(function () { return true; }).catch(function () { return false; });
@@ -291,6 +306,7 @@ var OFFER = '#instrCurrent [data-opener-start]';
       .then(function () { return true; }).catch(function () { return false; });
   }
   var key1 = await scopeKey(), names4;
+  await drained();
   var j4 = await jump('o4_rods', 41);
   var gotRv = await waitPtr('reactorVessel', 1);
   await page.waitForTimeout(700);
@@ -309,14 +325,17 @@ var OFFER = '#instrCurrent [data-opener-start]';
   // (the key's lit list moves with the beat's highlight, which is always lit; the SCOPE must not)
   var names5 = await scopeNames();
   ck('scope: a beat without `scope` (o5_rods_watch) keeps the one standing', j5 && names5 === names4 && JSON.parse(names5)[1] === true, 'o5 ' + j5 + ', ' + names5);
-  var j6 = await jump('o6_spray', 80);
+  var dr6 = await drained();
+  var nat6 = await page.evaluate(function () { return RD.__dev.service().instructor.firedBeats.has('o6_spray'); });
+  var j6 = await jump('o6_spray', 80), tSp = Date.now();
   var gotSp = await waitPtr('imro8ymb0jw', 1);
+  tSp = (Date.now() - tSp) / 1000;
   await page.waitForTimeout(700);
   await shot('scope2_spray.png');
   var oHeat = await op(HEATC), oRod6 = await op(RODC);
   ck('scope: o6_spray scopes to the pressurizer — heaters lit, the rod card dimmed', j6 && oHeat === 1 && oRod6 < 0.5,
      'o6 ' + j6 + ', Heaters ' + oHeat.toFixed(2) + ', Control Bank ' + oRod6.toFixed(2));
-  ck('pointer: the spray line points at the spray card', gotSp, gotSp ? 'appeared' : 'never');
+  ck('pointer: the spray line points at the spray card', gotSp, (gotSp ? (nat6 ? 'appeared; o6 reached by o5\'s own branch' : 'appeared ' + tSp.toFixed(1) + ' s after the jump') : 'never') + (dr6 ? '' : ', transcript never drained before the jump'));
 
   /* ALARM HUE UNDER DIMMING (OWNER RULING 2026-09-28, option (b): "keep dimming, but let a tile in
    * alarm keep its hue (drop the grayscale for alarm/actuated states only; no brightening)"). The
@@ -552,6 +571,29 @@ var OFFER = '#instrCurrent [data-opener-start]';
   ck('alarm hue: a dimmed gauge in its alarm band (PRIMARY PRESSURE, PORV open) keeps its colour',
      ppAlarm && !ppSt.lit && ppSt.op > 0.3 && ppSt.op < 0.45 && ppSt.filter === 'none' && ppChroma > 35,
      (ppAlarm ? 'in band' : 'NEVER IN BAND') + ', opacity ' + ppSt.op.toFixed(2) + ', filter ' + ppSt.filter + ', max chroma ' + ppChroma + ' (grayscaled: ~12)');
+
+  /* THE TRANSCRIPT KEEPS GOING PAST THE LOG CAP (chatcap). The engine caps chatLog at 300 and the
+   * page used to index it by length alone, so once `shown` reached 300 no new line ever appeared:
+   * the instructor went silent in a long session. Fill the log, reveal everything, push ten more,
+   * and line 305 (zero-based, ever logged) must be in the panel. */
+  await boot();
+  await page.click(OFFER);
+  await page.waitForSelector('#chatLog .chat-line', { timeout: 20000 });
+  async function pushLines(a, b) {
+    await page.evaluate(function (r) { var I = RD.__dev.service().instructor, L = [];
+      for (var n = r[0]; n < r[1]; n++) L.push({ speaker: 'sup', learning: 'CAPLINE-' + n, industry: 'CAPLINE-' + n });
+      I._appendChat(L, 1, null, false); }, [a, b]);
+  }
+  async function revealAll(last) {   // click "reveal all" until the panel carries the newest line
+    await page.waitForFunction(function (m) { var r = document.querySelector('[data-chatrevealall]'); if (r) r.click();
+      return document.getElementById('chatLog').textContent.indexOf(m) >= 0; }, 'CAPLINE-' + last, { timeout: 60000, polling: 200 }).catch(function () {});
+  }
+  await pushLines(0, 300); await revealAll(299);
+  await pushLines(300, 310); await revealAll(309);
+  var capSt = await page.evaluate(function () { var I = RD.__dev.service().instructor;
+    return { len: I.chatLog.length, total: I._chatTotal, has305: /CAPLINE-305/.test(document.getElementById('chatLog').textContent), has309: /CAPLINE-309/.test(document.getElementById('chatLog').textContent) }; });
+  ck('chat cap: the log is full (300) and 310+ lines were ever logged', capSt.len === 300 && capSt.total >= 310, 'len ' + capSt.len + ', total ' + capSt.total);
+  ck('chat cap: line 305 (past the cap) renders in the panel', capSt.has305 && capSt.has309, 'CAPLINE-305 ' + capSt.has305 + ', CAPLINE-309 ' + capSt.has309);
 
   await browser.close();
   console.log('\n' + (fail ? '\x1b[31mOPENER UI: FAIL' : '\x1b[32mOPENER UI: PASS') + '\x1b[0m   ' + pass + '/' + (pass + fail) + ' checks');

@@ -12,76 +12,58 @@
 > step, or under a substep only when the substeps differ. A Note follows the warp it belongs to.
 > Background closes the step. Agent notes go at the END of the file, never between the steps.
 
+> **#969 (2026-12-22):** the step text below was written out from the shipped pool (`ui/manual_procedures.js`)
+> after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
+> and wording in the records at the end are in git history.
+
 ---
 
 1. Shut the reactor down.
 
-*Hot Standby is a shut-down reactor, and a scram gets it there in seconds.*
+*In Hot Standby the reactor is shut down, and a scram does that in seconds.*
 
 ()1a. Press SCRAM on the ROD CONTROL card: once to arm it (PRESS TO ARM), then again to scram.
+
+Note: Expect two alarms at the scram: Reactor Trip and Turbine Trip / Low Steam Demand. You shut both down on purpose. This is normal.
 
 ()1b. Check CONTROL ROD POSITION and SHUTDOWN ROD POSITION both read 0 of 627.
 
 ()1c. Check REACTOR POWER is falling below 5 %.
 
-()1d. Check OUTPUT has fallen below 5 MW: the trip took the turbine off line too.
+()1d. Check OUTPUT has fallen below 5 MW: the trip stopped the turbine too.
 
 Suggested time warp: 1×.
 
-
-
 Background
 
-A planned scram from low power: both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip trips the turbine with it, so OUTPUT falls to 0 MWe without touching LOAD, and the steam dump takes the steam the turbine was using. The trip stops main feed and aux feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights: leave it, aux feed now carries the steam generator. The fuel keeps making about 2 % of full power from decay; step 3 checks where that heat goes.
+This is a planned scram from low power. Both rod banks drop into the core and the chain reaction stops in seconds. The reactor trip also trips the turbine, so OUTPUT and LOAD both go to 0 MWe, and the steam dump takes the steam the turbine was using. The trip stops main feed and auxiliary feed starts by itself, so AUX FEED WATER reads RUNNING (or HOLDING while the level is still high). SG FEED reads ISOLATED and its amber RESTORE button lights. Leave it alone, because auxiliary feed now supplies the steam generator. The fuel keeps making decay heat, about 2 % of full power after a long run and less after a short one, and step 2 checks where that heat goes.
 
 [HIGHLIGHTED: SCRAM (pulsing); Control Rod Position, Shutdown Rod Position, Reactor Power, Generator Output (steady)]
 
 
+2. Send the decay heat to the steam dump: Mode 3, Hot Standby.
 
-2. Take the load demand off the turbine.
+*With the turbine stopped, the decay heat leaves through the steam dump.*
 
-*Clear the load setting the trip left behind.*
-
-()2a. Set LOAD to 0 MW.
-
-Suggested time warp: 1×.
-
-
-
-Background
-
-The trip took the generator off line, but LOAD still holds the 10 to 15 MWe it had. At 0 MWe the turbine has no load waiting when the startup latches it again; that walkthrough raises LOAD itself.
-
-[HIGHLIGHTED: Load Setpoint (pulsing); Turbine Load (steady)]
-
-
-
-3. Put the decay heat on the steam dump: Mode 3, Hot Standby.
-
-*With the turbine off line, the steam dump is where the decay heat leaves.*
-
-()3a. Press AUTO on the STEAM DUMP card (amber or dark): it turns green, and the status word at its top right changes from TAVG to STM PRESS.
+()2a. Press AUTO on the STEAM DUMP card, even if it is already green: the status word at its top right changes from TAVG to STM PRESS.
 
 Suggested time warp: 1×.
 
-()3b. Check REACTOR POWER reads below 1 %.
+()2b. Check REACTOR POWER reads below 1 %.
 
-Note: Cooldown Rate High (>100 °F/hr) may come in about a minute after the trip, or not at all. Either is expected: the coolant is settling to its no-load temperature.
+Note: You may see an alarm about a minute after the trip: Cooldown Rate High (>100 °F/hr). The water cools quickly after a trip. This is normal, and so is no alarm at all.
 
-()3c. Check STEAM PRESS is holding near 1020 psi.
+()2c. Check SG PRESS is holding at 1015 to 1025 psi.
 
-()3d. Check the STEAM DUMP is open a little.
+()2d. Check the percent reading beside the DUMP valve on the diagram is above 0 %.
 
 Suggested time warp: 10×.
 
-
-
 Background
 
-REACTOR POWER does not show the decay heat, about 2 % of full power. With the turbine tripped, AUTO puts the steam dump in pressure-holding mode and it carries that heat to the condenser. Hot, at pressure, shut down: Mode 3, Hot Standby.
+REACTOR POWER does not show the decay heat. With the turbine tripped, AUTO makes the steam dump hold steam pressure, and the dump carries that heat to the condenser. The plant is hot, at pressure and shut down, which is Mode 3, Hot Standby.
 
 [HIGHLIGHTED: Steam Dump — Auto (pulsing); Steam Dump, Steam Dump Status, Reactor Power, SG Pressure, Steam Dump Opening (steady)]
-
 
 
 ## Notes — agent record, NOT step text
@@ -132,7 +114,7 @@ the step asks. Grading the word needs a numeric param for `control_state.steam_d
 deliberately made the press optional because the plant already did the press's *effect*; for the
 PRESS status word that premise does not hold — the plant never selects pressure mode by itself.
 
-**STEAM PRESS "near 1020 psi" — measured, his number stands.** 600 s after step 3: 1019-1022 psi
+**SG PRESS "near 1020 psi" — measured, his number stands.** 600 s after step 3: 1019-1022 psi
 (7.03-7.05 MPa) with PRESS selected (chained and standalone); 1026-1029 psi left in TAVG. At the
 moment step 3 completes on the chained route it reads 1004 psi, still rising.
 
@@ -194,7 +176,7 @@ record above is false until phase 2.
   scram is HOW; it is 2a and the Background's first words). 2a is his line verbatim. His three
   check-off lines became 2b (both rod positions, one substep — they fall together, 0 by 3.0 s) and
   2c (REACTOR POWER).
-- Step 3: 3a verbatim. His old 3b ("Then check REACTOR POWER below 1 %, STEAM PRESS holding near
+- Step 3: 3a verbatim. His old 3b ("Then check REACTOR POWER below 1 %, SG PRESS holding near
   1020 psi, and the STEAM DUMP open a little.") split into 3b / 3c / 3d in his order, "Then"
   dropped. Warps differ (3a 1×, the checks 10×), so each group carries its own.
 - Why lines are new and AGENT-DRAFTED FOR OWNER REVIEW. Each is drawn from that step's own
@@ -205,7 +187,7 @@ record above is false until phase 2.
   trip / scram latch in the service state), so it ticks at the press and 2b ~3 s later.
 - **2b** carries TWO existing rows (CONTROL and SHUTDOWN ROD POSITION, each `< 0.5`); it ticks
   when both are met. Phase 2 must merge them into one substep's acceptance.
-- **3c** (STEAM PRESS near 1020 psi) — never graded; it was only in the old note-turned-action.
+- **3c** (SG PRESS near 1020 psi) — never graded; it was only in the old note-turned-action.
   Measured above: 1019-1022 psi (7.03-7.05 MPa) 600 s in with PRESS selected, but 1004 psi and
   still rising when step 3 completes on the chained route — outside a ±15 psi band, so a band
   that tight would hold the player there. Measure the wait before choosing it.
@@ -232,9 +214,9 @@ start; chain = the route gate's six legs on one plant; replay = the authored cmd
 |---|---|---|---|---|
 | 2a SCRAM | `scrammed > 0` (the trip latch; SCRAM then reads PRESS TO RESET) | ticks on the broadcast after the press (5.3 s into the step, press at 5 s) | same, 5.4 s | met at the step's end |
 | 2b both rod positions | head `control_bank_steps < 0.5` + `cont` `shutdown_bank_steps < 0.5` — one substep, one gauge per row | 2.6 s after the press | 2.7 s after | met |
-| 3c STEAM PRESS | `steam_pressure_mpa ~ 7.0327 ± 0.0378` = 1015 to 1025 psi, the render bands' edges | entry 1113 psi, falling; met 55 s after the AUTO press at 1025 psi, then 1024 | entry 1043 psi, falling; met 34 s into the step at 1024 psi | met at the 120 s hold |
+| 3c SG PRESS | `steam_pressure_mpa ~ 7.0327 ± 0.0378` = 1015 to 1025 psi, the render bands' edges | entry 1113 psi, falling; met 55 s after the AUTO press at 1025 psi, then 1024 | entry 1043 psi, falling; met 34 s into the step at 1024 psi | met at the 120 s hold |
 
-**3c's band, and why not the heatup's.** STEAM PRESS comes DOWN to its setpoint after the scram on
+**3c's band, and why not the heatup's.** SG PRESS comes DOWN to its setpoint after the scram on
 every route measured (standalone from 1113 psi, chained from 1043), so a band's upper edge is what
 decides when it ticks. The heatup's "near 1020" band is ±0.15 MPa (1000 to 1042 psi): here it
 would tick at entry on the chain and while the dump is still catching the pressure standalone. ±5
@@ -263,7 +245,7 @@ the -100 setpoint; the reviewer never saw it in two rounds. Record: `Diagnostic/
 Highlights only; the text already had the template's shape and every number stands. 1 pulses the
 LOAD box (`Load Setpoint`), with the TURBINE-GENERATOR card and OUTPUT steady (was: the whole card
 pulsing); 2 adds the two rod-position readouts and REACTOR POWER steady; 3 pulses STEAM DUMP AUTO,
-with the STEAM DUMP card, its status word, REACTOR POWER, STEAM PRESS and the dump opening steady
+with the STEAM DUMP card, its status word, REACTOR POWER, SG PRESS and the dump opening steady
 (was: the whole card pulsing, AVG COOLANT TEMPERATURE steady though no substep reads it).
 
 ### Concise pass — 2026-10-02 (#819)
@@ -275,6 +257,10 @@ with the STEAM DUMP card, its status word, REACTOR POWER, STEAM PRESS and the du
 
 **#880 (2026-12-18): steps 1 and 2 swapped — scram first, then LOAD 0.** The old step 1 (LOAD 0, "the turbine trips")
 was false from the leg's own `low_power` start (9.6 %, 10 MWe): a 10 % cut does not arm C-7, the turbine stays latched at
-0 MWe and the steam dump stays shut, so STEAM PRESS climbed 986 -> 1090 psig and an SG safety valve lifted 47 s after
+0 MWe and the steam dump stays shut, so SG PRESS climbed 986 -> 1090 psig and an SG safety valve lifted 47 s after
 LOAD 0 (MEASURED, full stack, seed 42). Scram first is PWR-N14's own order and lifts nothing (peak 1010 psig). Agent-drafted
 text, for the owner's review: step 1's 1d row and Background, step 2 whole.
+
+**2026-12-26: the LOAD step is gone, two steps left.** The turbine trip now sets LOAD to 0 itself (`engines/pwr2/pwr2_engine.js`;
+Westinghouse digital turbine control, US patent 3,934,128: "the DEH turbine reference given by REFDMD, the demand given by ODMD ...
+are immediately reset to zero"). Old 3a to 3d are 2a to 2d. A save on the old step 2 or 3 opens on step 2.

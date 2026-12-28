@@ -57,6 +57,7 @@ global.window = global;
 var LAYERS = path.join(__dirname, '..', 'layers');
 var KPATH = path.join(LAYERS, 'control', 'control_kernel.js');
 var CPATH = path.join(LAYERS, 'control', 'pwr_control.js');
+var SVPATH = path.join(LAYERS, 'simulation_service.js');
 var SHPATH = path.join(SRC, 'pwr2_shell.js');
 /* #784: the containment engineered safety features live in the ENGINE, not in any control
  * table, so the only way to injure them for an injection is to mutate this file. See the
@@ -349,6 +350,14 @@ function runSuite(rec, quiet, only) {
        !!(rA && rA.ok === true && rA.action === 'scram'), JSON.stringify(rA));
     ck('atws-first-snapshot', 'rps_state.scrammed is TRUE in the FIRST snapshot after the press',
        !!(s1 && s1.rps_state && s1.rps_state.scrammed === true));
+    /* THE MIRROR'S OWN CLAIM, PINNED BY ITS MECHANISM (#568 item 6). The check above passed with the mirror severed once the
+     * kernel's manual latch stopped being erased, so it no longer proves an ENGINE-raised trip reaches rps_state. A trip with
+     * no kernel press behind it (the engine's own door, as an automatic trip arrives) does. */
+    var wM = mkWorld();
+    wM.svc.engine.applyCommand({ action: 'scram' });
+    var sM = wM.tick(2);
+    ck('mirror-engine-trip', 'an engine-raised trip with no kernel press behind it reaches rps_state.scrammed (#509 mirror)',
+       !!(sM && sM.rps_state && sM.rps_state.scrammed === true), 'scrammed ' + (sM && sM.rps_state && sM.rps_state.scrammed));
     wA.tick(60);
     var tsA = wA.svc.engine.getTrueState(), eA = wA.eng(), sA = wA.snap();
     var annA = (sA && sA.alarms || []).filter(function (a) { return a.state !== 'clear'; }).length;
@@ -394,7 +403,7 @@ function runSuite(rec, quiet, only) {
     var eR = wA.eng(), rR = wA.cmd({ action: 'reset_rps' }); wA.tick(2);
     ck('atws-recovery', 'cleared + SCRAM: both banks on the bottom, and the RPS reset is accepted',
        eR.rodSteps === 0 && eR.sdSteps === 0 && wA.eng().pt.reactor_trip === false &&
-       !(rR && rR.type === 'error'),
+       !(rR && /error|blocked/.test(rR.type)),
        'control ' + eR.rodSteps.toFixed(1) + ', shutdown ' + eR.sdSteps.toFixed(1) + ', reset ' +
        JSON.stringify(rR).slice(0, 60));
 
@@ -427,7 +436,7 @@ function runSuite(rec, quiet, only) {
        'control ' + cM0.toFixed(1) + ', shutdown ' + sM0.toFixed(1) + ' -> 0/0 in ' +
        (tDrop === null ? 'NEVER' : tDrop.toFixed(1) + ' s') + ' (runaway was ' + (runM ? 'running' : 'NOT running') + ')');
     ck('mg-restore-early', 'RESTORE pressed 0.5 s into the fall is REFUSED by name — the banks are still out',
-       !!(rEarly && rEarly.type === 'error' && /ROD MG RESTORE BLOCKED/.test(rEarly.message)) && rodsEarly > 0.5 &&
+       !!(rEarly && rEarly.type === 'blocked' && /^Wait until both rod banks are at the bottom, then press RESTORE beside Rod drive power/.test(rEarly.message)) && rodsEarly > 0.5 &&
        wM.eng().rodMgTripped === true,
        (rEarly && rEarly.message ? rEarly.message.slice(0, 60) : JSON.stringify(rEarly)) + '; control ' + rodsEarly.toFixed(1));
     var rW = wM.cmd({ action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'fast' });
@@ -440,14 +449,14 @@ function runSuite(rec, quiet, only) {
     ck('mg-arming', 'with the MG sets tripped the Failures tab reads the runaway as WAITING, not pulling out (critic M1)',
        armM.continuous_rod_withdrawal === true, JSON.stringify(armM));
     ck('mg-refuses', 'with the MG sets tripped WITHDRAW is refused by name and nothing moves — the runaway included',
-       !!(rW && rW.type === 'error' && /MG sets are tripped/.test(rW.message)) &&
+       !!(rW && rW.type === 'blocked' && /while that power is off/.test(rW.message)) &&
        wM.eng().rodSteps === 0 && wM.eng().sdSteps === 0 && snM.instruments.rod_mg_tripped === true,
        (rW && rW.message ? rW.message.slice(0, 70) : JSON.stringify(rW)) + '; rods ' +
        wM.eng().rodSteps.toFixed(1) + '/' + wM.eng().sdSteps.toFixed(1));
     wM.cmd({ action: 'clear_failure', failure_id: 'continuous_rod_withdrawal' });
     var rRs = wM.cmd({ action: 'reset_rod_mg' }); wM.tick(2);
     ck('mg-restore', 'RESTORE with both banks in is accepted and leaves the demands at position',
-       !(rRs && rRs.type === 'error') && wM.eng().rodMgTripped === false && wM.eng().rodSteps === 0 &&
+       !(rRs && /error|blocked/.test(rRs.type)) && wM.eng().rodMgTripped === false && wM.eng().rodSteps === 0 &&
        wM.eng().rodTarget === 0 && wM.snap().instruments.rod_mg_tripped === false,
        JSON.stringify(rRs).slice(0, 60) + '; MG ' + wM.eng().rodMgTripped);
   }
@@ -528,7 +537,8 @@ function runSuite(rec, quiet, only) {
     wT.tick(60);
     var eT = wT.eng(), tsT = wT.svc.engine.getTrueState();
     ck('turbine-demand-stands', 'the operator\'s 100 MWe load target survives (was zeroed)',
-       Math.abs(eT.tb.load_target_mwe - 100) < 0.5, eT.tb.load_target_mwe.toFixed(1) + ' MWe');
+       /* the number typed stands; the reference waits at 0 for LATCH (2026-12-26) */
+       Math.abs(wT.svc.engine.getControlState().load_cmd_mwe - 100) < 0.5 && eT.tb.load_target_mwe < 0.5, wT.svc.engine.getControlState().load_cmd_mwe.toFixed(1) + ' MWe typed, reference ' + eT.tb.load_target_mwe.toFixed(1));
     ck('turbine-still-tripped', 'and the turbine stays tripped at 0 MWe — the engine owns it',
        tsT.turbine_tripped === true && tsT.mwe_output < 0.5, tsT.mwe_output.toFixed(2) + ' MWe');
 
@@ -606,6 +616,96 @@ function runSuite(rec, quiet, only) {
        unknown.length === 0, unknown.length ? unknown.join(',') : names.length + ' actions');
   }
 
+  /* ------------------------------------------------------- band 7: THE REFUSALS (R), #568 item 4
+   * Each plant interlock the board can reach is pressed through the service in both registers. The
+   * reply must be the kernel's own blocked shape with a sentence for a player: what blocks, what to
+   * do, no code, no source, no internal name. No tick between presses, so a set field stays set. */
+  if (grp('R')) {
+    head('7 -- A PLANT INTERLOCK ANSWERS THE PLAYER IN PLAIN WORDS (#568 item 4)');
+    var rx = /pwr2_|WTSM|UFSAR|TS Bases|\[sourced|psig|permissive|relay|interlock|undefined|NaN|#\d|[a-z]_[a-z]|\bP-\d|\b(SI|RPS|MFW|AFW|RHR|MG sets)\b/;
+    var shut = { action: 'set_hpi', active: false }, afOff = { action: 'set_afw', active: false };
+    var mfw = { action: 'isolate_feedwater', active: false }, latch = { action: 'latch_turbine' }, reset = { action: 'reset_rps' };
+    /* the kernel answers a reset from the gauges, one tick old: say on them what the forged state is */
+    var TRIPPED = function (e, w, what) { var r = w.svc.engine.instruments.reading; e.pt.reactor_trip = true; e.rodSteps = e.sdSteps = 0; w.svc.layer.rps.scrammed = true;
+      r.no_trip_signal_standing = what === 'rods'; r.rods_fully_in = what !== 'rods'; }, B = require('./board_names.js'), badB = [];
+    var FAILS = Object.keys(RD.PWR_CONFIG.protection.failures).map(function (k) { return RD.PWR_CONFIG.protection.failures[k].display; });
+    var CASES = [
+      ['accumulator valve at pressure', function (e) {}, { action: 'close_accumulator_valve' }, /Set Heaters to OFF and Spray to MANUAL until primary pressure is below 1615 psi, then press CLOSE\./, /a fault cannot close it/],
+      ['cooldown system at pressure', function (e) {}, { action: 'set_rhr', active: true }, /Lower primary pressure below 440 psi, then press ALIGN again\./, /cannot be connected above that/],
+      ['cooldown system with injection running', function (e) { e.ec.lhsiRunning = true; }, { action: 'set_rhr', active: true }, /Press STOP under Safety injection first, then press ALIGN again\./, /uses the same pumps/],
+      ['low-pressure trip block, pressure high', function (e) {}, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /Lower primary pressure below 1973 psi first\./, /for a shutdown/],
+      ['low-pressure trip block, power high', function (e) { e.ins.reading.primary_pressure = 12; }, { action: 'set_trip_block', trip_id: 'lo_press', blocked: true }, /Lower reactor power below 8 % first\./, /cannot be blocked above that/],
+      ['safety injection block', function (e) {}, { action: 'set_trip_block', trip_id: 'si_trip', blocked: true }, /Lower primary pressure below 1973 psi first\./, /for a shutdown/],
+      ['power trip block at low power', function (e) { e.ins.reading.power_range = 3; }, { action: 'set_trip_block', trip_id: 'pr_low_setpoint', blocked: true }, /Raise reactor power above 8 % first\./, /has to stay active/],
+      ['source range block', function (e) { e.ins.reading.intermediate_range = 1e-12; }, { action: 'set_trip_block', trip_id: 'sr_high', blocked: true }, /Raise power until the intermediate range reads 1\.0e-10 A or more\./, /only instrument/],
+      ['letdown under the level cut', function (e) { e.pz.lowLevelCut = true; }, { action: 'set_letdown', open: true }, /Raise the pressurizer level above 20 % with charging, then open letdown again\./, /was shut off because the level fell/],
+      ['safety injection stop, first minute', function (e) { e.pt.si = true; e.pt.si_t = 18; }, shut, /Press STOP again in 42 s\./, /first minute/],
+      ['safety injection stop, trip breakers closed (#829)', function (e) { e.pt.si = true; e.pt.si_t = 100; e.pt.reactor_trip = true; e.scramBlocked = true; e.rodSteps = 500; }, shut, /Press ROD MG twice \(TRIP, then CONFIRM\), or insert both banks\. Press STOP again when both read 0\./, /cannot be stopped while they are out/],
+      ['safety injection stop, no trip', function (e) { e.pt.si = true; e.pt.si_t = 100; }, shut, /Press SCRAM first, then STOP\./, /until the reactor has tripped/],
+      ['aux feed stop under safety injection', function (e) { e.pt.si = true; e.pt.afas_mdafw = true; }, afOff, /Press STOP under Safety injection first, then stop auxiliary feed\./, /keeps it on/],
+      ['aux feed stop, first minute', function (e) { e.pt.afas_mdafw = true; e.pt.afas_t = 18; }, afOff, /Press STOP again in 42 s\./, /first minute/],
+      ['main feed restore under safety injection', function (e) { e.pt.si = true; e.fw.isolated = true; }, mfw, /Press STOP under Safety injection first, then press RESTORE again\./, /shuts off main feed/],
+      ['main feed restore, low Tavg', function (e) { e.pt.fwi_lo_tavg = true; }, mfw, /Reset the reactor trip \(SCRAM, once it reads PRESS TO RESET\), then press RESTORE again\./, /below 554 °F/],
+      ['main feed restore, first minute', function (e) { e.pt.fwi = true; e.pt.fwi_t = 18; }, mfw, /Press RESTORE again in 42 s\./, /first minute/],
+      ['rods under a latched trip', function (e) { e.pt.reactor_trip = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /Press SCRAM once it reads PRESS TO RESET\./, /no power until the trip is reset/],
+      ['rods with the drive power off', function (e) { e.rodMgTripped = true; }, { action: 'rod_start', group_id: 'control_rods', direction: -1, speed: 'fast' }, /Wait until both rod banks are at the bottom, then press RESTORE beside Rod drive power\./, /while that power is off/],
+      ['rod drive power restore, rods out', function (e) { e.rodMgTripped = true; }, { action: 'reset_rod_mg' }, /Wait until both rod banks are at the bottom, then press RESTORE beside Rod drive power\./, /cannot be restored until then/],
+      ['rods, runaway withdrawal', function (e) { e.runaway = { rate: 1 }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: -5 }, /Press SCRAM, or clear the failure\./, /a failure is withdrawing the rods/],
+      ['reactor trip reset under safety injection', function (e, w) { TRIPPED(e, w); e.pt.si = true; }, reset, /Press STOP under Safety injection first, then press SCRAM again to reset the trip\./, /Safety injection trips the reactor/],
+      ['reactor trip reset, rods not at the bottom', function (e, w) { TRIPPED(e, w, 'rods'); e.rodSteps = 5; }, reset, /Wait until both rod banks are at the bottom, or insert them, then press SCRAM again\./, /cannot be reset until then/],
+      ['rods above 103 %', function (e) { e.rodSteps = 500; e.rpsReport = { rod_stop_causes: { pr_high_flux: true } }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: 5 }, /Lower reactor power below 103 % first\./, /cannot be withdrawn above that.*still insert/],
+      ['rods, intermediate range stop', function (e) { e.rodSteps = 500; e.rpsReport = { rod_stop_causes: { ir_high_flux: true } }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: 5 }, /Open TRIP BLOCKS \(Reactor tab\) and block IR HIGH FLUX\./, /also removes this rod stop.*still insert/],
+      ['rods, temperature or power margin stop', function (e) { e.rodSteps = 500; e.rpsReport = { rod_stop_causes: { delta_t: true } }; }, { action: 'rod_nudge', group_id: 'control_rods', steps: 5 }, /Wait: the turbine is lowering its load by itself\./, /close to a trip.*still insert/],
+      ['turbine latch, valve shut', function (e) { e.tb.tripped = true; e.msiv.pos = 0; }, latch, /Open the main steam valve\. Then press LATCH\./, /gets no steam/],
+      ['turbine latch, steam generator level', function (e) { e.tb.tripped = true; (e.rpsReport = e.rpsReport || {}).fwi = true; }, latch, /Press RESTORE under Main feed once the level falls\. Then press LATCH\./, /steam generator level went too high/],
+      ['turbine latch, main feed pumps off', function (e) { e.tb.tripped = true; e._mainFeedLost = true; }, latch, /Set Main feed to AUTO\. Then press LATCH\./, /pumps are off/],
+      ['turbine latch, main feed failed', function (e) { e.tb.tripped = true; e._mainFeedLost = true; e.fw.pumpAAvail = e.fw.pumpBAvail = 0; }, latch, /Clear the Loss of Main Feedwater failure\. Then press LATCH\./, /pumps are off/],
+      ['turbine latch, no circulating water', function (e) { e.tb.tripped = true; e._cdAvail = false; e.cwPumps = false; }, latch, /Clear the Loss of Circulating Water failure\. Then press LATCH\./, /no cooling water/],
+      ['turbine latch, condenser air leak', function (e) { e.tb.tripped = true; e._cdAvail = false; e.airLeak = 1; }, latch, /Clear the Condenser Air Leak failure\. Then press LATCH\./, /lost its vacuum/],
+      ['turbine latch, vacuum still coming back', function (e) { e.tb.tripped = true; e._cdAvail = false; }, latch, /Wait for the condenser vacuum to recover\. Then press LATCH\./, /lost its vacuum/],
+      ['turbine latch, no grid power', function (e) { e.tb.tripped = true; e._cdAvail = false; e._mainFeedLost = true; e.elec.offsite = false; (e.rpsReport = e.rpsReport || {}).reactor_trip = true; }, latch, /Clear the Loss of Offsite Power failure\. Press SCRAM to reset the trip\. Then press LATCH\./, /no cooling water/],
+      ['turbine latch, failure injected', function (e) { e.tb.tripped = true; e.tbTripFailed = true; }, latch, /Clear the turbine trip failure\. Then press LATCH\./, /still active/],
+      ['turbine latch, three causes', function (e) { e.tb.tripped = true; (e.rpsReport = e.rpsReport || {}).reactor_trip = true; e._mainFeedLost = true; e.msiv.pos = 0; }, latch, /Open the main steam valve\. Set Main feed to AUTO\. Press SCRAM to reset the trip\. Then press LATCH\./, /no steam.*pumps are off.*also trips the turbine/],
+      ['turbine latch, reactor trip alone', function (e) { e.tb.tripped = true; (e.rpsReport = e.rpsReport || {}).reactor_trip = true; }, latch, /Press SCRAM to reset the trip\. Then press LATCH\./, /A reactor trip also trips the turbine\. Bring the reactor back to power before loading the turbine: its steam cools the plant\.$/],
+      ['turbine latch, trip and level', function (e) { e.tb.tripped = true; (e.rpsReport = e.rpsReport || {}).reactor_trip = true; e.rpsReport.fwi = true; }, latch, /Press SCRAM to reset the trip\. Press RESTORE under Main feed once the level falls\. Then press LATCH\./, /level went too high/],
+      ['coolant pump, no offsite power', function (e) { e.elec.offsite = false; }, { action: 'set_rcp', running: true }, /Clear the Loss of Offsite Power failure first\./, /diesel generators do not/],
+      ['coolant pump, blackout', function (e) { e.elec.blackout = true; }, { action: 'set_rcp', running: true }, /Clear the Station Blackout failure first\./, /diesel generators do not/],
+      ['a second break', function (e) { e.brk = { open: true, injected_id: 'large_loca', area_m2: 0.001 }; }, { action: 'inject_failure', failure_id: 'sgtr', severity: 0.4 }, /Clear the open leak or break first: Small-break LOCA[^.]*\./, /Only one/],
+      ['a second steam line break', function (e) { e.slb = { area_m2: 0.01, inside: true }; }, { action: 'inject_failure', failure_id: 'steam_line_break', severity: 0.4 }, /Clear the open steam line break first\./, /inside containment/],
+    ];
+    /* a standing cause, by its name: every trip function of the plant's own table has a plain one */
+    var fnsR = mkWorld(1).eng().rpsReport.functions.filter(function (f) { return f.kind === 'rps'; });
+    fnsR.forEach(function (f) { CASES.push(['reactor trip reset, standing ' + f.id, function (e, w) { TRIPPED(e, w); e.rpsReport.functions.forEach(function (x) { x.asserted = x.id === f.id; }); }, reset,
+      /Correct the cause of the trip first: [a-z ]+\. Then press SCRAM again\./, /while its cause is present/]); });
+    /* WHAT TO DO COMES FIRST (critic, 2026-12-26): the Scanner line under the board shows about 105 characters at 1366 x 768, and
+     * the toast is gone in 5 s. The whole instruction ends inside that; the reason follows. */
+    var ACT_CHARS = 100, badA = [], badL = [], badI = [], longest = 0, longAct = 0;
+    CASES.forEach(function (c) {
+      ['learning', 'industry'].forEach(function (reg) {
+        var wR = mkWorld(1);
+        wR.cmd({ action: 'set_register', value: reg }); c[1](wR.eng(), wR);
+        var a = wR.cmd(c[2]), m = String(a && a.message || '');
+        var shape = !!a && a.type === 'blocked' && a.code === 'INTERLOCK' && m.length > 20;
+        if (reg === 'industry') { if (!shape || /pwr2_|WTSM|TS Bases|\[sourced|undefined|NaN|psig/.test(m) || m.length > 230) badI.push(c[0] + ': ' + (m || JSON.stringify(a))); return; }
+        B.unknown(m, FAILS).forEach(function (x) { badB.push(c[0] + ': ' + x); });
+        var act = m.match(c[3]);
+        if (!act || act.index !== 0 || act[0].length > ACT_CHARS) badA.push(c[0] + ': ' + m); else longAct = Math.max(longAct, act[0].length);
+        longest = Math.max(longest, m.length);
+        if (!shape || rx.test(m) || !c[4].test(m) || m.length > 320) badL.push(c[0] + ': ' + (m || JSON.stringify(a)));
+      });
+    });
+    ck('refuse-learning', CASES.length + ' interlock refusals come back blocked, in plain words that say what to do',
+       badL.length === 0, badL.length ? badL.slice(0, 4).join(' | ') : 'longest ' + longest + ' characters');
+    ck('refuse-action-first', 'each starts with what to do, and that part ends within ' + ACT_CHARS + ' characters',
+       badA.length === 0, badA.length ? badA.slice(0, 4).join(' | ') : 'longest ' + longAct);
+    ck('refuse-names', 'every key, tab, heading and valve a refusal names is on the new board, the key under its heading and on its tab (test/board_names.js)', badB.length === 0, badB.slice(0, 6).join(' | '));
+    ck('refuse-industry', '...and the Industry register reads one short line of plant shorthand', badI.length === 0, badI.slice(0, 4).join(' | '));
+    /* the scan that keeps the list above honest: a NEW interlock thrown without the player's words */
+    var bare = ['pwr2_shell.js', 'pwr2_engine.js'].reduce(function (n, f) {
+      return n + (fs.readFileSync(path.join(path.dirname(SHPATH), f), 'utf8').match(/new Error\('[^']*\bBLOCKED\b/g) || []).length; }, 0);
+    ck('refuse-scan', 'no interlock in the engine or the shell throws "BLOCKED" without the player\'s words', bare === 0, bare + ' bare');
+  }
+
   /* ------------------------------------------------------- band 5: THE ACTUATION ARRAY (A)
    * #778. `pwr_control.js` is shared, and its `PWR_ACTUATIONS` rows are pushed onto ONE
    * module-level array that `PWR_PROTECTION.actuations` exports — but pwr2_shell's
@@ -640,7 +740,7 @@ function runSuite(rec, quiet, only) {
       svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
       for (var k = 0; k < 20; k++) svc.tick();
       svc.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1.0 });
-      var o = { peak: 0, hihi: null, msiv: null, spray: null, fan: null, layerActs: null };
+      var o = { peak: 0, hihi: null, msiv: null, msiv_p: null, spray: null, fan: null, layerActs: null };
       var lay = svc.layer || null;                    /* simulation_service.js:346 */
       if (lay && lay.config) o.layerActs = (lay.config.actuations || []).length;
       for (var i = 0; i < Math.round(secs / 0.1); i++) {
@@ -648,13 +748,13 @@ function runSuite(rec, quiet, only) {
         var ts = svc.engine.getTrueState();
         if (ts.containment_pressure_mpa > o.peak) o.peak = ts.containment_pressure_mpa;
         if (o.hihi === null && ts.containment_pressure_mpa >= 0.3081) o.hihi = svc.simTime;
-        if (o.msiv === null && ts.msiv_open === false) o.msiv = svc.simTime;
+        if (o.msiv === null && ts.msiv_open === false) { o.msiv = svc.simTime; o.msiv_p = ts.containment_pressure_mpa; }
         if (o.spray === null && ts.ctmt_spray_active === true) o.spray = svc.simTime;
         if (o.fan === null && ts.ctmt_fan_active === true) o.fan = svc.simTime;
       }
       return o;
     }
-    var r2 = loca('pwr2', 180);
+    var r2 = loca('pwr2', 360);   /* 180 s before #946: the choked break crosses 30 psig at 307 s, not 79 */
     var PSIA = function (m) { return (m * 145.038).toFixed(1); };
 
     /* ⚠ LEG 2 TURNED AROUND (#784, OWNER RULING 2026-09-21: "Authorise it — auto-only"). It
@@ -685,15 +785,24 @@ function runSuite(rec, quiet, only) {
      *               signal, which no boolean can tell you. */
     ck('act-pwr2-fires', 'PWR2 fires all three from INSIDE the engine, on the sourced signals and at the sourced response times',
        r2.hihi !== null && r2.msiv !== null && r2.spray !== null && r2.fan !== null &&
-       r2.msiv >= r2.hihi && (r2.msiv - r2.hihi) < 5.0 &&
-       (r2.spray - r2.hihi) >= 28.5 && (r2.spray - r2.hihi) < 34.0 &&
+       /* #960: 0.2 s of slack at the low end of both delays, which are timed against the TRUE-state
+        * crossing while the bistable reads the containment pressure INSTRUMENT (sigma 0.001 MPa) on the
+        * 0.1 s protection cadence: on a slow rise the noise can reach 30 psig first. MEASURED on the #960
+        * tree MSIV -0.16 s and spray +28.42 s; develop +0.10 / +28.58 s, and develop's spray is 28.48 s
+        * after its own MSIV. A plant that lost the sourced 28.5 s response still reads about 0 here. */
+       /* #946, 2026-12-23: AND ON THE CHOKED BREAK the crossing is so slow (0.05 psi/s) that the noise holds off the row's 2.0 s
+        * confirmation: the valve shut 5.9 s after the true crossing, which seconds graded as a fault. So the valve is graded on
+        * the pressure it shuts at, within 1 psi of 30 psig as run_pwr2_ctmt_esf does, and the spray on its delay after the same
+        * latch: 28.56 s here, 28.46 s on the plant before, where the valve shut 3.7 s after the crossing. */
+       Math.abs(r2.msiv_p * 145.038 - 0.3081 * 145.038) < 1 &&
+       (r2.spray - r2.msiv) >= 28.3 && (r2.spray - r2.msiv) < 30 &&
        r2.fan < r2.hihi,
        'hi-hi ' + (r2.hihi === null ? 'never' : r2.hihi.toFixed(2) + ' s') + ', peak ' +
        PSIA(r2.peak) + ' psia' +
        '; MSIV ' + (r2.msiv === null ? 'never' : r2.msiv.toFixed(2) + ' s (+' +
-         (r2.msiv - r2.hihi).toFixed(2) + ')') +
+         (r2.msiv - r2.hihi).toFixed(2) + ', at ' + PSIA(r2.msiv_p) + ' psia)') +
        ', spray ' + (r2.spray === null ? 'never' : r2.spray.toFixed(2) + ' s (+' +
-         (r2.spray - r2.hihi).toFixed(2) + ', sourced 28.5)') +
+         (r2.spray - r2.msiv).toFixed(2) + ' after the valve, sourced 28.5)') +
        ', fans ' + (r2.fan === null ? 'never' : r2.fan.toFixed(2) + ' s (on SI, ' +
          (r2.hihi - r2.fan).toFixed(2) + ' s BEFORE hi-hi)'));
 
@@ -730,7 +839,7 @@ function runSuite(rec, quiet, only) {
     var MITIG = [
       /* ⚠ THE SAFETY-INJECTION PATTERN IS NARROWER THAN `\bSI\b`, ON PURPOSE (quality pass,
        * 2026-09-18). A bare \bSI\b also matches the INDUSTRY strings 'CTMT FANS SI' and
-       * 'SI ACCUM ALIGNED < 1000 PSI', neither of which promises an injection — the first
+       * 'SI ACCUM ALIGNED < 1600 PSIG', neither of which promises an injection — the first
        * names the signal the fans realign ON. Today neither row lights on this ride, so the
        * over-match is latent; the day #784 makes the fan realign fire, `ctmt_fans_si` would
        * light with its own mitigation correctly observed and still red on THIS row's pattern.
@@ -858,7 +967,7 @@ if (nFail > 0 || nXpass > 0) {
  * build first, because in the replay loop a crash counts as caught, so a group that cannot
  * stand alone would silently stand in for coverage. */
 var SRCS = {};
-[['K', KPATH], ['C', CPATH], ['SH', SHPATH], ['E', EPATH]].forEach(function (p) {
+[['K', KPATH], ['C', CPATH], ['SH', SHPATH], ['E', EPATH], ['SV', SVPATH]].forEach(function (p) {
   SRCS[p[0]] = { path: p[1], text: fs.readFileSync(p[1], 'utf8').replace(/\r\n/g, '\n') };
 });
 
@@ -920,8 +1029,28 @@ var MUTS = [
    'out.continuous_rod_withdrawal = e.rodMgTripped === true || e.rodSteps',
    'out.continuous_rod_withdrawal = e.rodSteps', { grp: 'B1' }],
   ['the MG restore takes with the banks still falling (#903, critic M2)', 'SH',
-   "      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {\n        throw new Error('ROD MG RESTORE",
-   "      if (false) {\n        throw new Error('ROD MG RESTORE", { grp: 'B1' }],
+   "      if (!(e.rodSteps <= 0.5 && e.sdSteps <= 0.5)) {\n        throw EN.blocked('ROD MG RESTORE",
+   "      if (false) {\n        throw EN.blocked('ROD MG RESTORE", { grp: 'B1' }],
+  ['the reason comes before what to do (critic, 2026-12-26)', 'SH',
+   "'Press STOP under Safety injection first, then press ALIGN again. The cooldown system uses the same pumps as safety injection.'",
+   "'The cooldown system uses the same pumps as safety injection. Press STOP under Safety injection first, then press ALIGN again.'", { grp: 'R' }],
+  ['a refusal names a heading the board does not have', 'SH', "Press STOP under Safety injection first, then stop auxiliary feed.", "Press STOP under Emergency cooling first, then stop auxiliary feed.", { grp: 'R' }],
+  ['a refusal names a tab the board does not have', 'E', 'TRIP BLOCKS (Reactor tab)', 'TRIP BLOCKS (Protection tab)', { grp: 'R' }],
+  ['a real key under a wrong heading (critic, 2026-12-26)', 'E', "Press RESTORE under Main feed once the level falls.", "Press RESTORE under Steam dump once the level falls.", { grp: 'R' }],
+  ['a real key a machine does not have (critic, 2026-12-26)', 'SH', "Set Heaters to OFF and Spray to MANUAL", "Set Heaters to CLOSE and Spray to MANUAL", { grp: 'R' }],
+  ['a real tab, not the key\'s own', 'E', 'TRIP BLOCKS (Reactor tab)', 'TRIP BLOCKS (Secondary tab)', { grp: 'R' }],
+  ['a wrong tab in the reason sentence (critic, 2026-12-26)', 'E', "reads above its limit, and that block also removes", "reads above its limit, and that block (Turbine tab) also removes", { grp: 'R' }],
+  ['a refusal names a key the board does not have', 'E', "The rods cannot be moved while that power is off.", "The rods cannot be moved while that power is off. Press MG START.", { grp: 'R' }],
+  ['a refusal names a valve by its old name', 'E', "The turbine gets no steam while that valve is shut.", "The turbine gets no steam while the steam isolation valve is shut.", { grp: 'R' }],
+  ['the kernel answers a trip reset without the cause (2026-12-26)', 'K', "this.engine && this.engine.rpsResetRefusal ? this.engine.rpsResetRefusal() : null", "null", { grp: 'R' }],
+  ['the service throws the engine text again (#568 item 4)', 'SV',
+   'if (!eR || !eR.refusal) throw eR;', 'throw eR;', { grp: 'R' }],
+  ['the trip block door hands back the engine text (#568 item 4)', 'SV',
+   '          if (ret && ret.refusal) ret = say(ret.refusal);\n', '', { grp: 'R' }],
+  ['the Industry register gets the Learning words (#568 item 4)', 'SV',
+   "message: q[reg]", "message: q.learning.repeat(2)", { grp: 'R' }],
+  ['one refusal quotes the engine text (#568 item 4)', 'E',
+   'e.refusal = { learning: learning,', 'e.refusal = { learning: message,', { grp: 'R' }],
   ['clearing the failure under the standing trip leaves the rods out, and SCRAM has no edge (#903)', 'E',
    '        if (eng.scramBlocked && !value && eng.pt.reactor_trip) {',
    '        if (false) {', { grp: 'B1' }],

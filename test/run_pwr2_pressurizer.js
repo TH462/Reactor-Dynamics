@@ -150,7 +150,8 @@ function runSuite(RD, rec, quiet) {
     var t = GEOx.ASME.P_design_mpa * r / (GEOx.ASME.S_allow_mpa - 0.6 * GEOx.ASME.P_design_mpa);
     var M = (Math.PI * L * t * (D + t) + 2 * Math.PI * r * r * t) * GEOx.WALL_MAT.cs.rho;
     ckT('the shell is ASME on the vessel-s OWN volume, retyped independently',
-        !!pzW.wall && Math.abs(pzW.wall.M_kg / M - 1) < 1e-9 && pzW.wall.n === 2,
+        !!pzW.wall && Math.abs(pzW.wall.M_kg / M - 1) < 1e-9 && pzW.wall.n === 2 * PZ.WALL.bands &&
+        Math.abs(pzW.wall.C * pzW.wall.n / (M * GEOx.WALL_MAT.cs.cp) - 1) < 1e-9,
         (pzW.wall ? pzW.wall.M_kg.toFixed(0) : '-') + ' kg (' +
         (pzW.wall ? (pzW.wall.M_kg * 2.20462).toFixed(0) : '-') + ' lbm), ' +
         (pzW.wall ? (pzW.wall.C * pzW.wall.n).toFixed(0) : '-') + ' kJ/K, ' +
@@ -354,73 +355,60 @@ function runSuite(RD, rec, quiet) {
       shkIn.shipped <= 1 && shkIn.sMax > 0.2 && shkIn.sMax < 0.45,
       'peak demand ' + (shkIn.sMax * 100).toFixed(1) + ' % at +40 psi (ladder says 30 %), ' +
       shkIn.shipped.toFixed(1) + ' cycles/min -- a lag that CLOSED the valve reds here');
-  /* ⚠ THIS CHECK WAS TURNED AROUND (#537, 2026-08-28) — it used to assert "stopped loop, no
-   * spray", which was NEVER what the plant did: the gate read loop flow against an untagged
-   * 100 kg/s literal, and this fixture handed it exactly 0, so it passed under any gate at
-   * all and could not tell the shipped flow proxy from the pump predicate it claimed to be
-   * testing. Measured on the shipped build: a station blackout with spray demanded delivered
-   * full flow and 639.7 psi (4.41 MPa) of free depressurization, because coastdown and
-   * natural circulation sit ABOVE the literal.
-   * The behaviour is now a DECLARED DEPARTURE, ruled and documented in the SPRAY block: with
-   * no auxiliary-spray control on the board, the one spray lever keeps working with the pumps
-   * stopped, standing in for it at roughly half the authority real aux spray would give. So
-   * the claim here is the DEPARTURE, stated out loud — and the flag that would restore the
-   * physics is pinned beside it, so flipping it cannot go unnoticed. */
-  ckT('spray still delivers with the loop STOPPED -- the declared aux-spray stand-in (#537)',
-      PZ.stepPressurizer(PZ.createPressurizer({}), stub(at(60), 0, true), DT, {}).spray_frac > 0 &&
-      PZ.SPRAY.needs_rcp === true && PZ.SPRAY.rcp_gate_enforced === false,
-      'physics says needs_rcp (Ginna TS Bases: "normal pressurizer spray is unavailable" on a ' +
-      'loss of offsite power); the sim declares the gate unenforced because the board has no ' +
-      'aux-spray control -- flip rcp_gate_enforced when it gets one');
-  ckT('...and the gate, when enforced, reads the BREAKER and not the flow -- natural ' +
-      'circulation is not a pump',
+  /* SPRAY WITH THE COOLANT PUMP STOPPED (#973; it replaces the #537 stand-in, which this block used
+   * to pin). `sp` is one step on a fresh vessel: err psi, loop kg/s, pump speed share, drivers. */
+  var CHG = { charging_kgs: 0.42, charging_h: W.h_l(260, 15.41) };
+  function sp(err, speed, d, mdot) {
+    var st = stub(at(err), mdot === undefined ? 200 : mdot, speed < 1);
+    st.omega = speed * RD.sources.PUMP.w_rated;
+    var p = PZ.createPressurizer({}), r = PZ.stepPressurizer(p, st, DT, d || {});
+    r._H = p.m_stm * p.h_stm + p.m_sat * p.h_sat + p.m_sub * p.h_sub;
+    r._M = p.m_stm + p.m_sat + p.m_sub;
+    return r;
+  }
+  function chg(o) { return Object.assign({}, CHG, o); }
+  var sStop = sp(0, 0, chg({ spray_manual: 1 })), sHalf = sp(0, 0, chg({ spray_manual: 0.5 }));
+  ckT('pump stopped, spray in hand: the water is the charging stream, the control\'s share of it (#973)',
+      sStop.spray_source === 'charging' && sStop.spray_kgs === 0 && Math.abs(sStop.aux_spray_kgs - 0.42) < 1e-12 &&
+      Math.abs(sHalf.aux_spray_kgs - 0.21) < 1e-12 && sStop.spray_no_flow === '',
+      'full ' + sStop.aux_spray_kgs + ', half ' + sHalf.aux_spray_kgs + ' kg/s; loop water ' + sStop.spray_kgs);
+  var sNone = sp(0, 0, { spray_manual: 1 }), sDry = sp(0, 0, chg({ spray_manual: 1, charging_kgs: 0 }));
+  ckT('no charging flow: no spray, the demand stands, and the reason is published',
+      sNone.spray_frac === 0 && sDry.spray_frac === 0 && sDry.spray_demand_frac === 1 && sDry.spray_no_flow === 'charging',
+      'delivered ' + sDry.spray_frac + ', demand ' + sDry.spray_demand_frac + ', reason ' + sDry.spray_no_flow);
+  ckT('natural circulation is not a pump: 200 and 1630 kg/s with the rotor at rest carry no loop spray (#537)',
+      sp(0, 0, { spray_manual: 1 }, 1630).spray_kgs === 0 && sNone.spray_kgs === 0 &&
+      sp(0, 1, { spray_manual: 1 }, 200).spray_kgs === PZ.SPRAY.max_kgs, 'rotor at speed at the same flow: full');
+  var sAuto = sp(60, 0, CHG), sAutoOn = sp(60, 1, CHG);
+  ckT('AUTO moves the loop spray valves only: pump stopped it delivers nothing and says so (WTSM 10.2)',
+      sAuto.spray_frac === 0 && sAuto.spray_demand_frac > 0.02 && sAuto.spray_no_flow === 'auto' &&
+      sAutoOn.spray_frac > 0 && sAutoOn.spray_source === 'loop',
+      'stopped ' + sAuto.spray_frac + ' of ' + sAuto.spray_demand_frac.toFixed(3) + ' asked; running ' + sAutoOn.spray_frac.toFixed(3));
+  ckT('the change-over has no step: 100 slices of pump speed move the delivery evenly, end to end',
       (function () {
-        var saved = PZ.SPRAY.rcp_gate_enforced;
-        PZ.SPRAY.rcp_gate_enforced = true;
-        /* 200 kg/s is inside this plant's own natural-circulation band (up to 244.5 kg/s):
-         * the retired flow proxy sprayed here at full authority, the breaker does not */
-        var stopped = PZ.stepPressurizer(PZ.createPressurizer({}), stub(at(60), 200, true), DT, {});
-        var running = PZ.stepPressurizer(PZ.createPressurizer({}), stub(at(60), 200, false), DT, {});
-        PZ.SPRAY.rcp_gate_enforced = saved;
-        return stopped.spray_frac === 0 && running.spray_frac > 0;
-      })(),
-      'breaker open at 441 lb/s (200 kg/s) of natural circulation -> no spray; breaker closed ' +
-      'at the same flow -> spray. The retired 100 kg/s literal could not tell these apart');
-  /* AUXILIARY SPRAY (stage 2c): the CVCS path that works EXACTLY when main spray cannot --
-   * "auxiliary spray to the vapor space ... during cool down if the reactor coolant pumps are
-   * not operating" (WTSM 3.2). Operator-commanded, never automatic. */
-  var rAux = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0, true), DT,
-                                { aux_spray: 1.0, spray_manual: 0 });
-  ckT('AUX spray condenses with the RCPs STOPPED -- the capability #472 measured missing',
-      rAux.aux_spray_frac === 1 && rAux.aux_spray_duty_kW > 1000,
-      rAux.aux_spray_duty_kW.toFixed(0) + ' kW of VCT-cold condensing duty on ' +
-      rAux.aux_spray_kgs.toFixed(2) + ' kg/s -- roughly TWICE main spray\'s duty on 53 % of ' +
-      'its flow, which is why the #537 stand-in uses the main path and not this one');
-  /* THE DUPLICATED CONSTANT, PINNED (the protection-cadence / MDOT_RATED pattern): aux capacity
-   * is the CVCS charging maximum written down twice; the gate owns the consistency claim. */
-  var auxTie = CV.CVCS.charging_max_gpm() * 6.30902e-5 *
-               W.rho_l(PZ.SPRAY.aux_water_c, 15.41);
-  ck('aux capacity IS the CVCS charging maximum at charging-water density',
-     PZ.SPRAY.aux_max_kgs, auxTie, 0.06, 'kg/s');
-  ckT('...and a SOLID vessel zeroes aux spray too -- no steam space, nothing to condense',
+        var last = sp(0, 1, chg({ spray_manual: 1 })), big = 0, k, r;
+        if (last.aux_spray_kgs !== 0 || last.spray_kgs !== PZ.SPRAY.max_kgs) return false;
+        for (k = 99; k >= 0; k--) {
+          r = sp(0, k / 100, chg({ spray_manual: 1 }));
+          big = Math.max(big, Math.abs(r.spray_frac - last.spray_frac)); last = r;
+        }
+        return big < 0.0101 && last.spray_kgs === 0 && Math.abs(last.aux_spray_kgs - 0.42) < 1e-12;
+      })(), 'largest change per 1 % of speed under 1.01 % of full spray');
+  /* the vessel gets the water ITSELF, mass and heat (the loop's half is run_pwr2_engine's ledger) */
+  var sShut = sp(0, 0, chg({ spray_manual: 0 }));
+  ck('charging water lands in the vessel: its mass', (sStop._M - sShut._M) / DT, 0.42, 1e-6, 'kg/s');
+  ck('...and its heat, no more and no less', (sStop._H - sShut._H) / DT, 0.42 * CHG.charging_h, 0.5, 'kW');
+  ckT('a SOLID vessel takes no spray from either source, and says so',
       (function () {
-        var pzS2 = PZ.createPressurizer({ level_frac: 0.999999 });
-        driveSolid(pzS2, 340);
-        PZ.stepPressurizer(pzS2, stub(15.41, 0), DT, {});   /* flags update on first step */
-        return PZ.stepPressurizer(pzS2, stub(15.41, 0), DT, { aux_spray: 1.0 }).aux_spray_frac === 0;
+        var p = PZ.createPressurizer({ level_frac: 0.999999 }); driveSolid(p, 340);
+        PZ.stepPressurizer(p, stub(15.41, 0, true), DT, {});
+        var r = PZ.stepPressurizer(p, stub(15.41, 0, true), DT, chg({ spray_manual: 1 }));
+        return r.spray_frac === 0 && r.aux_spray_kgs === 0 && r.spray_no_flow === 'solid';
       })(), '');
   ckT('SI SHEDS THE HEATERS (NUREG-0737 II.E.3.1 (7), the #447 requirement)',
       once(-40, { si_active: true }).heater_kW === 0 &&
       once(-40, { si_active: true }).heaters_shed === true,
       'a -40 psi error would otherwise demand every bank');
-  /* THE VITAL BUS KILLS AUX SPRAY (#510 H-4): the charging pumps drive it, and they die on
-   * the same wire pwr2_cvcs pulls — before the gate a blackout plant delivered 29 gpm from
-   * a pump reporting zero flow, 541 psi of depressurization. */
-  var rAuxB = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0), DT,
-                                 { aux_spray: 1.0, ac_available: false });
-  ckT('a BLACKOUT kills aux spray — the pump that drives it is a vital load (#510 H-4)',
-      rAuxB.aux_spray_frac === 0 && rAuxB.aux_spray_kgs === 0,
-      'commanded 1.0 on a dead bus: delivered ' + rAuxB.aux_spray_kgs.toFixed(2) + ' kg/s');
   /* EACH ACTUATING SIGNAL HAS ITS OWN EDGE (#510 H-6): a LOOP arriving AFTER an SI (the
    * operator re-loaded the heaters between) must shed AGAIN — the old OR'd single edge found
    * the OR already high and never fired, and 157.8 kW rode the diesels through the
@@ -450,16 +438,9 @@ function runSuite(RD, rec, quiet) {
       rSS.spray_frac === 1 && rSS.spray_stuck === true && rSS.spray_kgs > 0,
       rSS.spray_kgs.toFixed(2) + ' kg/s with the operator demanding 0 — the demand moves, ' +
       'the valve does not');
-  ckT('...and the stick obeys the ENFORCED gate: breaker open, no spray (#537)',
-      (function () {
-        var saved = PZ.SPRAY.rcp_gate_enforced;
-        PZ.SPRAY.rcp_gate_enforced = true;
-        var r = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0, true), DT,
-                                   { spray_stick: true });
-        PZ.SPRAY.rcp_gate_enforced = saved;
-        return r.spray_frac === 0;
-      })(), 'a latched-open valve with no head passes nothing -- the failure is the VALVE, ' +
-            'not the demand (#200), so it must still bow to the physics gate when that is on');
+  ckT('...a spray valve stuck open is a LOOP valve: stop the pump and its flow stops, charging untouched',
+      (function () { var r = sp(0, 0, chg({ spray_stick: true, spray_manual: 0 })); return r.spray_frac === 0 && r.aux_spray_kgs === 0; })(),
+      'WTSM 4.1: the auxiliary line joins downstream of the normal spray valves');
   ckT('safeties open at 2500 psia and reseat 5 % lower, not at the lift point',
       (function () {
         var p = PZ.createPressurizer({});
@@ -482,7 +463,8 @@ function runSuite(RD, rec, quiet) {
     }
     return pr;
   }
-  ride(quiet ? 120 : 300, 1.0);
+  /* 1,200 s, not 300: the stub's opening outsurge bottoms at ~360 s, and with the heat loss in, 300 s samples the dip */
+  ride(quiet ? 120 : 1200, 1.0);
   ckT('a balanced plant SETTLES inside the proportional band -- #486\'s defect, gone',
       Math.abs(pr.err_psi) <= (quiet ? 60 : 15.5) && sys.P > (quiet ? 14.9 : 15.2) && sys.P < 15.6,
       (sys.P * PSI).toFixed(1) + ' psia, err ' + pr.err_psi.toFixed(1) + ' psi -- the plant ' +
@@ -508,6 +490,46 @@ function runSuite(RD, rec, quiet) {
   function coreH(s) {
     for (var k = 0; k < s.nodes.length; k++) if (s.nodes[k].id === 'core') return s.nodes[k].h;
   }
+
+  /* ---- 5a. WHAT THE HEATERS IDLE FOR (#855, #767). WTSM 3.2: "a small number of heaters are energized
+   * to make up for ambient heat losses"; WTSM 10.2 (ML11223A287): and for "the continuous bypass spray
+   * flow (approximately one gpm)". Before, the vessel lost nothing: 18.2 kW drove it to +15 psi and a dead
+   * bank changed nothing (-2 psi in an hour, MEASURED). */
+  head('THE HEAT LOSS  [out of the outer steel, to the containment air; the heaters idle to pay for it]');
+  var pzA = PZ.createPressurizer({}), rA = PZ.stepPressurizer(pzA, stub(15.41), DT, {}), idle = 0.5 * PZ.HEATERS.prop_kW;
+  ckT('the heat lost and the bypass spray together are what the proportional heaters put out on setpoint (50 %)',
+      rA.ambient_loss_kW > 5 && rA.bypass_spray_duty_kW > 0.3 &&
+      Math.abs(rA.ambient_loss_kW + rA.bypass_spray_duty_kW - idle) < 0.2 * idle,
+      rA.ambient_loss_kW.toFixed(2) + ' + ' + rA.bypass_spray_duty_kW.toFixed(2) + ' kW against ' + idle.toFixed(1));
+  ck('the bypass is 1 gpm of the source\'s 840 gpm maximum, as a fraction of max_kgs', rA.bypass_spray_kgs, 3.45 / 840, 1e-6, 'kg/s');
+  var rAt = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41, 0, true), DT, {});
+  ckT('...and it needs the pumps: tripped, no bypass', rAt.bypass_spray_kgs === 0 && rAt.bypass_spray_duty_kW === 0, rAt.bypass_spray_kgs + ' kg/s');
+  var rAc = PZ.stepPressurizer(PZ.createPressurizer({}), stub(15.41), DT, { vessel_air_c: 20 });
+  ckT('the loss is toward the air the caller passes, not a constant', rAc.ambient_loss_kW > rA.ambient_loss_kW * 1.05,
+      rAc.ambient_loss_kW.toFixed(2) + ' kW at 68 degF, ' + rA.ambient_loss_kW.toFixed(2) + ' at 125');
+  /* one step, bank dead, two vessels: the steel ends colder by exactly the heat reported, and only the OUTER lumps feel it */
+  var pH = PZ.createPressurizer({}), T0h = pH.wall.T.slice(), pI = PZ.createPressurizer({});
+  var rH = PZ.stepPressurizer(pH, stub(15.41), DT, { heaters_failed: true });
+  PZ.stepPressurizer(pI, stub(15.41), DT, { heaters_failed: true, vessel_air_c: pI.wall.T[pI.wall.n - 1] });
+  var dIn = 0, dOut = 0, wn = pH.wall.nb;
+  for (var iw = 0; iw < wn; iw++) { dIn += pI.wall.T[iw] - pH.wall.T[iw]; dOut += pI.wall.T[wn + iw] - pH.wall.T[wn + iw]; }
+  ckT('...and it comes out of the OUTER steel, all of it, once',
+      Math.abs(dOut * pH.wall.C - rH.ambient_loss_kW * DT) < 0.02 * rH.ambient_loss_kW * DT && Math.abs(dIn) < 1e-9,
+      (dOut * pH.wall.C / DT).toFixed(2) + ' kW from the outer lumps, ' + rH.ambient_loss_kW.toFixed(2) + ' reported, inner ' + dIn.toFixed(6));
+  /* seeded at its steady lean: the plant does not open by warming or cooling its own steel */
+  var maxW = 0; for (iw = 0; iw < 2 * wn; iw++) maxW = Math.max(maxW, Math.abs(pH.wall.T[iw] - T0h[iw]) / DT);
+  ckT('a new vessel opens with the steel already leaning toward the air', T0h[wn] < T0h[0] - 0.1 && maxW < 0.02,
+      'inner ' + T0h[0].toFixed(2) + ', outer ' + T0h[wn].toFixed(2) + ' degC, moving ' + maxW.toFixed(4) + ' degC/s at most');
+  var pzF = PZ.createPressurizer({}), sysF = S.createPlant({ h: W.h_l(304.5, 15.41), P: 15.41, extraMass: PZ.extraMassFn(pzF) });
+  var pwF = 0, P1F = 0, nF = quiet ? 900 : 1800;
+  for (var iF = 0; iF < 2 * nF / DT; iF++) {
+    pwF = S.stepPlant(sysF, DT, { corePower: 300000, sgDuty: 300000 + pwF }).pumpWork_kW;
+    PZ.stepPressurizer(pzF, sysF, DT, { heaters_failed: true });
+    if (iF === Math.round(nF / DT)) P1F = sysF.P;
+  }
+  var fF = (sysF.P - P1F) * PSI * 3600 / nF;
+  ckT('a dead heater bank lets pressure FALL, 60 to 250 psi an hour (TMI-1, 1981, all heaters off: "approximately 110 PSI / hour", ML20067D243)',
+      fF < -60 && fF > -250, fF.toFixed(1) + ' psi an hour');
 
   /* ---- 5b. THE LEVEL CONTROL SYSTEM (stage 2a — WTSM 10.3) --------------------------------- */
   head('LEVEL CONTROL  [PI on charging; the program follows Tavg; two sourced protections]');
@@ -768,7 +790,7 @@ function runSuite(RD, rec, quiet) {
       prT.relief_kgs.toFixed(3) + ' kg/s against ' + (4 * lawQ).toFixed(3) + ' fully stuck');
   rideT(1, { porv_stick: true });
   var invMid = 100 * sysT.M_total / M0T;
-  rideT(1200, { porv_stick: true });   /* 160 -> 200 (2026-12-10): the short replay only. The level is still swelling at 160 s (87.8 %, was 92.2) and full at 480 (99.98 both ways) */
+  rideT(2400, { porv_stick: true });   /* 1200 -> 2400 (2026-12-23): the hot steel boils the pool while pressure falls, so the vessel fills at 2,400 s, not 1,500 (85 % and 99.9 there). 160 -> 200 (2026-12-10): the short replay only. The level is still swelling at 160 s (87.8 %, was 92.2) and full at 480 (99.98 both ways) */
   var invLate = 100 * sysT.M_total / M0T;
   /* ⚠ THE MEASUREMENT THIS STAGE EXISTS FOR. Measured on the first probe: from 3 to 11 minutes
    * stuck, the LEVEL reads 100 % — high-level alarm in — while INVENTORY falls 96 -> 84 %
@@ -851,6 +873,50 @@ function runSuite(RD, rec, quiet) {
   ckT('...while the same 3 kg/s into a BUBBLED 61.5 % vessel pressurizes more slowly (softer, not solid)',
       rateBub > 0 && rateBub < rateSolid && !prB.water_solid,
       rateBub.toFixed(2) + ' psi/s bubbled vs ' + rateSolid.toFixed(1) + ' solid');
+  /* ---- 6b. SOLID IS A VOLUME, NOT A MASS (#856) ---------------------------------------------
+   * The hot fill above cannot see this: at 15 MPa 0.5 kg of steam IS ~0.1 % of the vessel. At
+   * 28 psia (0.19 MPa) it is 11 %, and the old mass test read level 100 % and "solid" with that
+   * much steam left. Cold P-only harness: 40 m3 of 122 degF (50 degC) loop, the vessel at 90 %
+   * and 30 psia, 1.3 kg/s of charging, heaters and spray off. */
+  var pzC = PZ.createPressurizer({ P: 30 / PSI, level_frac: 0.90 });
+  var hC = W.h_l(50, 30 / PSI);
+  var sysC = RD.core.createSystem({ nodes: [{ id: 'hot_leg', V: 20, h: hC }, { id: 'cold_leg', V: 20, h: hC }],
+                                    P: 30 / PSI, extraMass: PZ.extraMassFn(pzC) });
+  var drvC = { spray_manual: 0, heaters_manual: 0, block_valve: false };
+  var tC = 0, solidAtC = null, lvlSolidC = null, mFullC = null, tookC = 0, flipsC = 0, wasC = false, relC = null, Vv0 = null;
+  for (var iC = 0; iC < 1500 / DT && sysC.P * PSI < 100; iC++) {
+    RD.core.step(sysC, DT, { sources: [{ node: 'cold_leg', mdot: 1.3, h: hC }] });
+    var rC = PZ.stepPressurizer(pzC, sysC, DT, drvC);
+    tC += DT;
+    if (rC.water_solid !== wasC) { flipsC++; wasC = rC.water_solid; }
+    if (rC.water_solid && solidAtC === null) { solidAtC = tC; lvlSolidC = rC.level_pct; }
+    /* what a FULL reading still accepts, from the first time the level says 99.9 % */
+    if (mFullC === null && rC.level_pct >= 99.9) mFullC = rC.m_pzr;
+    if (mFullC !== null) tookC = rC.m_pzr - mFullC;
+    /* at 94 % with under half a kilogram of steam: a copy of the vessel, its PORV held open */
+    if (relC === null && rC.level_pct > 94 && pzC.m_stm < 0.5) {
+      var pzCr = JSON.parse(JSON.stringify(pzC));
+      Vv0 = 100 - rC.level_pct;
+      relC = PZ.stepPressurizer(pzCr, sysC, DT, { spray_manual: 0, heaters_manual: 0, porv_manual: true });
+    }
+  }
+  ckT('A COLD VESSEL IS SOLID WHEN IT IS FULL: flagged once, at a level of at least 99.9 % (#856)',
+      solidAtC !== null && lvlSolidC >= 99.9 && flipsC === 1,
+      'solid at ' + (solidAtC || 0).toFixed(0) + ' s, level ' + (lvlSolidC || 0).toFixed(2) + ' %, ' + flipsC + ' flag changes');
+  ckT('...and a level that reads full IS full: under 10 kg (22 lbm) more goes in before 100 psia (0.69 MPa)',
+      mFullC !== null && tookC < 10 && sysC.P * PSI >= 100,
+      'took ' + tookC.toFixed(1) + ' kg after 99.9 %, ' + (sysC.P * PSI).toFixed(0) + ' psia');
+  ckT('...and with 5 % of the vessel still steam an open PORV passes STEAM, not pool water',
+      relC !== null && !relC.water_solid && relC.relief_h > W.h_g(sysC.P) - 60,
+      relC === null ? 'never sampled' : 'steam space ' + Vv0.toFixed(1) + ' %, relief at ' + relC.relief_h.toFixed(0) + ' kJ/kg');
+  /* the same steam over a pool AT saturation still merges into it (2026-12-23: over a colder one it
+   * stays steam, which is why the fill above no longer reaches this), and must not read as level */
+  var sysAt = function (P) { return RD.core.createSystem({ nodes: [{ id: 'hot_leg', V: 20, h: hC }, { id: 'cold_leg', V: 20, h: hC }], P: P }); };
+  var pzM = PZ.createPressurizer({ P: 30 / PSI, level_frac: 0.92 });
+  var lvM = PZ.stepPressurizer(pzM, sysAt(30 / PSI), DT, drvC);
+  ckT('...and steam carried inside a saturated pool is not read as level',
+      pzM.m_stm === 0 && pzM.h_sat > W.h_f(30 / PSI) && Math.abs(lvM.level_pct - 92) < 0.5,
+      'merged ' + (pzM.m_stm === 0) + ', level ' + lvM.level_pct.toFixed(2) + ' % of a vessel built at 92');
   /* ---- 7. THE INSURGE COMPRESSES THE STEAM (2026-08-25, #515 — D5 §84/§85) ----------------
    * Ginna UFSAR ch15 Table 15.2-1: a loss of load with no anticipatory trip reaches the 2425
    * psia high-pressure trip in 5.4 s from 2190 (+235 psi). The equilibrium vessel answered the
@@ -1018,15 +1084,16 @@ function runSuite(RD, rec, quiet) {
                                   P: 15.41, extraMass: PZ.extraMassFn(pz) });
       s.mdot_loop = 1630;
       var drv = { spray_manual: 0, heaters_manual: 0, block_valve: false },
-          hh = W.h_l(316, 15.41), Q = 0, peak = 0, r;
+          hh = W.h_l(316, 15.41), Q = 0, air = 0, peak = 0, r;
       PZ.stepPressurizer(pz, s, DT, drv);
+      var metal = function () { return pz.wall ? pz.wall.C * pz.wall.T.reduce(function (a, b) { return a + b; }, 0) : 0; }, m0 = metal();
       for (var t = 0; t < 3.0; t += DT) {
         CORE.step(s, DT, { sources: [{ node: 'hot_leg', mdot: 37, h: hh }] });
         r = PZ.stepPressurizer(pz, s, DT, drv);
-        Q += (r.wall_kW || 0) * DT;
+        Q += (r.wall_kW || 0) * DT; air += r.ambient_loss_kW * DT;
         if (Math.abs(r.wall_kW || 0) > peak) peak = Math.abs(r.wall_kW || 0);
       }
-      return { Q: Q, peak: peak };
+      return { Q: Q, air: air, peak: peak, dMetal: metal() - m0 };
     }
     var restored = PZ.migrateState(PZ.createPressurizer({ P: 15.41, dryWall: true }), 15.41);
     var fresh = PZ.createPressurizer({ P: 15.41 });
@@ -1041,6 +1108,72 @@ function runSuite(RD, rec, quiet) {
       wallAB.M.toFixed(0) + ' kg of metal taking ' + (-wallAB.r.Q).toFixed(2) + ' kJ out of the ' +
       'insurge (peak ' + wallAB.r.peak.toFixed(2) + ' kW) against ' + (-wallAB.f.Q).toFixed(2) +
       ' kJ for a freshly built vessel and ' + wallAB.d.Q.toFixed(2) + ' for one with no metal');
+
+  ckT('...and the metal gains exactly what the fluid gives it, less the heat lost outside',
+      wallAB.f.dMetal > 1 && Math.abs(wallAB.f.dMetal + wallAB.f.Q + wallAB.f.air) < 0.001,
+      'metal +' + wallAB.f.dMetal.toFixed(3) + ' kJ, fluid ' + wallAB.f.Q.toFixed(3) + ' kJ, outside ' + wallAB.f.air.toFixed(3) + ' kJ');
+
+  /* THE SHELL STANDS IN SLICES (2026-12-23). A vessel 30 % full whose pressure is let down through the PORV: the
+   * steel below the water boils it and follows saturation; the steel in the steam lags. One temperature for
+   * the whole shell cannot do both, and inert steel beside the pool did neither. */
+  var slab = (function () {
+    var pz = PZ.createPressurizer({ P: 15.41, level_frac: 0.3 }), P = 15.41, r, boil = 0, stored = function () {
+      return pz.wall.C * pz.wall.T.reduce(function (a, b) { return a + b; }, 0); };
+    var s = CORE.createSystem({ nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_l(250, 15.41) }, { id: 'cold_leg', V: 1.0, h: W.h_l(240, 15.41) }],
+                                P: P, extraMass: PZ.extraMassFn(pz) });
+    var drv = { spray_manual: 0, heaters_manual: 0 }, m0 = stored(), Q = 0;   /* Q: out of the steel, to the fluid and to the air */
+    for (var i = 0; i < 600 / DT; i++) {
+      CORE.step(s, DT, { sources: [] });
+      r = PZ.stepPressurizer(pz, s, DT, i < 60 / DT ? Object.assign({ porv_manual: true }, drv) : drv);
+      Q += (r.wall_kW + r.ambient_loss_kW) * DT; if (i > 60 / DT) boil = Math.max(boil, r.boil_kgs);
+    }
+    var Ts = W.T_sat(s.P), w = pz.wall;
+    /* then cold steel under steam: the film condenses, and the metal gains it */
+    var c = PZ.createPressurizer({ P: 7, level_frac: 0.3 }), cs = CORE.createSystem({ nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_f(7) }],
+      P: 7, extraMass: PZ.extraMassFn(c) }), k, ms = c.m_stm, cr;
+    for (k = 0; k < c.wall.n; k++) c.wall.T[k] -= 40;
+    var top0 = c.wall.T[c.wall.nb - 1]; CORE.step(cs, DT, { sources: [] }); cr = PZ.stepPressurizer(c, cs, DT, drv);
+    /* and a save from before the slices: one chain of two lumps */
+    var o = PZ.createPressurizer({ P: 7 }); o.wall = { n: 2, C: 5 * o.wall.n * o.wall.C / 10, T: [250, 270], M_kg: o.wall.M_kg };
+    var n0 = PZ.createPressurizer({ P: 7 }).wall.T; PZ.migrateState(o, 7);
+    return { low: w.T[2] - Ts, top: w.T[w.nb - 1] - Ts, err: stored() - m0 + Q, boil: boil, lvl: r.level_pct, P: s.P,
+             dTop: c.wall.T[c.wall.nb - 1] - top0, lost: ms - c.m_stm, kW: cr.wall_kW,
+             mig: o.wall.nb === PZ.WALL.bands ? Math.max.apply(0, o.wall.T.map(function (x, i) { return Math.abs(x - n0[i]); })) : 1e9, cold: W.T_sat(7) - o.wall.T[0], nb: o.wall.nb };
+  })();
+  ckT('ten minutes after a relief the steel under water is near saturation, and the steel in steam is still hot',
+      Math.abs(slab.low) < 8 && slab.top > 12 && slab.boil > 0.01,
+      '20 to 30 % up: ' + (slab.low * 1.8).toFixed(0) + ' degF, top slice +' + (slab.top * 1.8).toFixed(0) + ' degF over saturation, boiling up to ' +
+      slab.boil.toFixed(3) + ' kg/s, level ' + slab.lvl.toFixed(0) + ' %, ' + (slab.P * PSI).toFixed(0) + ' psia');
+  ckT('...and every kilojoule the steel lost is in the water, the steam or the air outside', Math.abs(slab.err) < 0.01, slab.err.toFixed(4) + ' kJ');
+  ckT('steam condenses on steel colder than itself, and the steel warms', slab.dTop > 0 && slab.lost > 0 && slab.kW < -100,
+      (-slab.kW).toFixed(0) + ' kW, ' + slab.lost.toFixed(3) + ' kg in a step');
+  /* until 2026-12-28 it came back with the same heat: cold steel in the steam, and pressure fell under the accumulators' */
+  ckT('a save with one wall temperature comes back in slices as warm as a vessel standing at that pressure', slab.nb === PZ.WALL.bands && slab.mig < 1e-6 && slab.cold < 2,
+      slab.nb + ' slices, ' + slab.mig.toFixed(6) + ' degC off, inside ' + slab.cold.toFixed(2) + ' degC under saturation');
+
+  /* A POOL THAT IS ALL DRY STEAM (the last steam merged into no pool) leaves at its own enthalpy. Built directly: the
+   * steam line break ride that found it no longer passes through it, its hot steel keeps a steam space. */
+  var dry = (function () {
+    var pz = PZ.createPressurizer({ P: 3, level_frac: 0.98, dryWall: true }), s = CORE.createSystem({
+      nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_f(3) }], P: 3, extraMass: PZ.extraMassFn(pz) });
+    var h = W.h_g(3) + 300; pz.m_sub = pz.m_sat; pz.h_sub = W.h_f(3) - 50; pz.m_sat = 0.49; pz.h_sat = h; pz.m_stm = 0;
+    pz.m_pzr = pz.m_sub + pz.m_sat;
+    PZ.stepPressurizer(pz, s, DT, { spray_manual: 0, heaters_manual: 0 });
+    return { want: h, got: pz.m_stm > 0 ? pz.h_stm : pz.h_sat };
+  })();
+  ckT('a pool of dry steam leaves with its superheat', Math.abs(dry.got - dry.want) < 5, dry.got.toFixed(0) + ' of ' + dry.want.toFixed(0) + ' kJ/kg');
+
+  /* steam hotter than saturation comes up the surge line with its superheat: the vessel's heat rises by V dP and dm x h */
+  var hotIn = [0, 300].map(function (sh) {
+    var pz = PZ.createPressurizer({ P: 3, level_frac: 0.3, dryWall: true }), P1 = 3.01, s = CORE.createSystem({
+      nodes: [{ id: 'hot_leg', V: 1.0, h: W.h_g(3) + sh }], P: 3, extraMass: PZ.extraMassFn(pz) });
+    var H = function () { return pz.m_stm * pz.h_stm + pz.m_sub * pz.h_sub + pz.m_sat * pz.h_sat; }, drv = { spray_manual: 0, heaters_manual: 0 };
+    PZ.stepPressurizer(pz, s, DT, drv); var h0 = H(), hin = pz.h_fill; s.P = P1;
+    var r = PZ.stepPressurizer(pz, s, DT, drv), dm = r.surge_kgs * DT;
+    return { dm: dm, err: H() - h0 - dm * hin - 1000 * pz.V * 0.01 };
+  });
+  ckT('superheated steam coming up the surge line keeps its superheat', hotIn[1].dm > 0.01 && hotIn.every(function (x) { return Math.abs(x.err) < 0.1 * hotIn[1].dm * 300; }),
+      hotIn[1].dm.toFixed(3) + ' kg carrying ' + (hotIn[1].dm * 300).toFixed(2) + ' kJ of superheat; out of balance ' + hotIn.map(function (x) { return x.err.toFixed(3); }).join(' / ') + ' kJ');
 
   /* ---- 8. THE CHOKED RELIEF LAW (#515 Build 2, 2026-08-26) --------------------------------- */
   head('THE CHOKED RELIEF  [area from the rating, flux from Layer 0; steam, then flashing water]');
@@ -1334,6 +1467,43 @@ function runSuite(RD, rec, quiet) {
   var ltO = newLt(); delete ltO.ltopArmed; delete ltO.ltopSolidSeen; delete ltO.ltopCold;
   var ltOr = lt(ltO, 414, 122, 122, 100);
   ckT('an old save (no LTOP fields) arms on its first cold step', ltOr.ltop_armed === true && ltOr.porv_open === true, '');
+  /* #929 -- THE SEAT ON A VESSEL WITH ALMOST NOTHING IN IT. MEASURED on a cold refill (severity 1.0, blackout cleared at
+   * 900 s, 60x, seed 9027, 1,734 s): 44.0 -> 24.4 psia (0.30 -> 0.17 MPa) in one step, the steam priced at the density before
+   * the fall, and 807 kg of water in the next step into the room that left: level 0 -> 20 % beside a melted core. */
+  function seatSys(P, h, up, out) {
+    return { P: P, halfEmpty: true, nodes: [{ id: 'hot_leg', V: 2.0, h: h }, { id: 'cold_leg', V: 2.0, h: 500 }], junctionFlow: { upper_plenum: up, hot_leg: out } };
+  }
+  function seatFill(p, P) {                          /* the share of the vessel its regions fill at P */
+    return ((p.m_stm ? p.m_stm / globalThis.RD.pwr2.vtable.rho_from_h(p.h_stm, P) : 0) + (p.m_sat ? p.m_sat / globalThis.RD.pwr2.vtable.rho_from_h(p.h_sat, P) : 0) +
+            (p.m_sub ? p.m_sub / globalThis.RD.pwr2.vtable.rho_from_h(p.h_sub, P) : 0)) / p.V;
+  }
+  var s0 = 44.0 / 145.0377, s1 = 24.4 / 145.0377, seatOut = [0, 0.02].map(function (lv) {
+    var q = PZ.createPressurizer({ P: s0, level_frac: lv, setpoint_mpa: 15.41 }); q.wall = undefined;
+    var r = PZ.stepPressurizer(q, seatSys(s1, 438, 0, 0), 0.02, {});
+    return { fill: seatFill(q, s1), left: q.m_pzr, r: r };
+  });
+  ckT('a 20 psi (0.14 MPa) fall in one step leaves the vessel FULL, dry or with 2 % of water in it (#929)',
+      seatOut.every(function (x) { return Math.abs(x.fill - 1) < 0.02; }),
+      seatOut.map(function (x) { return (100 * x.fill).toFixed(1) + ' % full, ' + x.left.toFixed(2) + ' kg'; }).join('; '));
+  /* the other half: the pressure comes back up, and the hot leg held 1.9 t of water a step ago or 0.1 kg */
+  var seatIn = [[0.9, 0, 0], [0.9, 30, -20], [1900, 0, 0]].map(function (c) {
+    var q = PZ.createPressurizer({ P: s1, level_frac: 0, setpoint_mpa: 15.41 }); q.wall = undefined;
+    q.h_fill = 438; var y = seatSys(s1, 438, c[1], c[2]);
+    if (c[0] < 1) y.nodes[0].V = 0.001;              /* a hot leg with 0.96 kg in it, at the density of water */
+    PZ.stepPressurizer(q, y, 0.02, {});
+    var m0 = q.m_pzr, m = PZ.seatMass(q, 34 / 145.0377); return m - m0;
+  });
+  ckT('an insurge takes no more than the hot leg holds and is being given, and all it needs when that is there (#929)',
+      seatIn[0] > 0.5 && seatIn[0] < 1.0 && Math.abs(seatIn[1] - seatIn[0] - 1.0) < 0.05 && seatIn[2] > 500,
+      seatIn.map(function (x) { return x.toFixed(2); }).join(' / ') + ' kg: a kilogram there; 50 kg/s more arriving for 0.02 s; a full hot leg');
+  /* and the solve may still bisect on it: m(P) never falls as P rises, across both joints of the frozen and the kept price */
+  var seatMono = [0, 0.001, 0.02, 0.3, 1].every(function (lv) {
+    var q = PZ.createPressurizer({ P: s0, level_frac: lv, setpoint_mpa: 15.41 }), was = -1;
+    q.hot_kg = 40;
+    for (var pk = 5; pk < 90; pk += 0.25) { var mk = PZ.seatMass(q, pk / 145.0377); if (mk < was - 1e-9) return false; was = mk; }
+    return true;
+  });
+  ckT('the seat rises with pressure from 5 to 90 psia (0.03 to 0.62 MPa) at any level, which the bisection needs (#929)', seatMono, '');
 }
 
 /* ---- run + injection self-test -------------------------------------------------------------- */
@@ -1352,6 +1522,22 @@ MUT.requireCleanRun(rec, '  run_pwr2_pressurizer: ' + pass + ' passed, ' + fail 
 
 var PZSRC = fs.readFileSync(path.join(SRC, 'pwr2_pressurizer.js'), 'utf8').replace(/\r\n/g, '\n');
 var MUTATIONS = [
+  ['the steel beside the pool is inert again', 'fP = pool ? Math.max(0, hi - lo - fB - fT) : 0;', 'fP = 0;'],
+  ['the whole shell sits in water (no slice sees steam)', 'fT = Math.max(0, hi - Math.max(lo, zStm))', 'fT = 0'],
+  ['the heat loss is reported and never taken (#855)', '(r - upO - qA) * dt / w.C', '(r - upO) * dt / w.C'],
+  ['the heat loss comes out of the inner steel', 'w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C; w.T[nb + i] += (r - upO - qA) * dt / w.C;',
+   'w.T[i] -= (qn[i] + qc[i] * cut + r + up + qA) * dt / w.C; w.T[nb + i] += (r - upO) * dt / w.C;'],
+  ['the heat loss ignores the air it is given', 'made, T_air) : 0;', 'made, AMBIENT.air_default_c) : 0;'],
+  ['the vessel loses nothing (#855 undone)', 'UA_kW_per_K: 0.0571', 'UA_kW_per_K: 0'],
+  ['the bypass spray runs without the pumps (#767)', 'pz.waterSolid || sys.pumpTripped === true ? 0 : SPRAY.max_kgs', 'pz.waterSolid ? 0 : SPRAY.max_kgs'],
+  ['steam does not condense on cold steel, but the steel warms all the same', 'if (dmC > 0) { pz.m_stm -= dmC; addPool(pz, dmC, hf); }', ''],
+  ['the steel gives heat to the water and keeps it', 'w.T[i] -= (qn[i] + qc[i] * cut + r + up) * dt / w.C;', 'w.T[i] -= (r + up) * dt / w.C;'],
+  ['an old save keeps its one-temperature wall', 'if (!w || w.nb !== WALL.bands) {', 'if (!w) {'],
+  ['an old save spreads its one temperature over the slices', 'if (!w || w.nb !== WALL.bands) {', 'if (w && w.nb !== WALL.bands) pz.wall = w = buildShell(w.T[0], w.T[w.n - 1]);\n    if (!w) {'],
+  ['superheated steam comes up the surge line at saturation',
+   'addSteam(pz, xin * dm, Math.max(h_in, hg));', 'addSteam(pz, xin * dm, hg);'],
+  ['a pool of dry steam loses its superheat when it flashes',
+   'if (pz.m_sat > 0 && pz.h_sat >= hg) {', 'if (false) {'],
   ['LTOP never arms (#854 -- the cold plant relieves at setpoint + 100 psi again)',
    '    var cold = T <= RELIEF.ltop_enable_c ? true',
    '    var cold = false ? true'],
@@ -1383,7 +1569,7 @@ var MUTATIONS = [
 
   /* re-anchored 2026-08-25 (#515): the seat is the two-region m(P) now */
   ['the projection loses its P-dependence (a rigid vessel wearing a bubble\'s name)',
-   'if (slack >= 0) return sum + slack * pz.rho_in;',
+   'if (slack >= 0) return sum + (pz.hot_kg === undefined ? slack * pz.rho_in : Math.min(slack * pz.rho_in, pz.hot_kg));',
    'if (slack >= 0) return sum;'],
   ['the migration\'s split uses the spaces\' own densities (formulation 1 — an old save lands off-level)',
    'var rf = W.rho_l_sat(W.T_sat(P)), rg = W.rho_v_sat(P);\n    var Vl = (rf - rg) > 1e-9 ? (m - rg * V) / (rf - rg) : V;',
@@ -1417,12 +1603,23 @@ var MUTATIONS = [
   /* #587 — and the wall must be built for a save that needs no OTHER migration, which is the
    * path that looks like it needs nothing done to it. */
   ['a restored save comes back with no shell metal (the path that needs no other migration)',
-   'if (!pz.wall) {', 'if (false) {'],
-  ['the spray gate reads FLOW again instead of the breaker (#537 -- natural circulation sprays)',
-   'if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && sys.pumpTripped === true) sprayFrac = 0;',
-   'if (SPRAY.needs_rcp && SPRAY.rcp_gate_enforced && !(sys.mdot_loop > 100)) sprayFrac = 0;'],
-  ['the DECLARED departure is silently reversed (#537 -- the stand-in disappears)',
-   '    rcp_gate_enforced: false,', '    rcp_gate_enforced: true,'],
+   'restoreShell(pz, P);\n    if (pz.m_stm !== undefined) return pz;', 'if (pz.m_stm !== undefined) return pz;'],
+  ['the spray reads loop FLOW again instead of the pump (#537: natural circulation sprays)',
+   'var loopShare = loopSprayShare(sys);', 'var loopShare = sys.mdot_loop > 100 ? 1 : 0;'],
+  ['loop spray keeps full flow with the pump stopped (the retired stand-in, #973)',
+   'sprayFrac *= loopShare;', ''],
+  ['the change-over steps at the breaker instead of following the rotor (#973)',
+   'if (sys.omega === undefined) return', 'if (true) return'],
+  ['AUTO opens the charging-pump spray (#973)',
+   'var m_aux = drivers.spray_manual === undefined ? 0 : askFrac', 'var m_aux = askFrac'],
+  ['the charging spray ignores how much the pump delivers (#973: spray from a stopped pump)',
+   'drivers.charging_kgs > 0 && isFinite(drivers.charging_h) ? drivers.charging_kgs : 0', '0.42'],
+  ['a stuck loop spray valve draws charging water (#973)',
+   'askFrac * (1 - loopShare) * chgKgs', '(pz.sprayStuck ? 1 : askFrac) * (1 - loopShare) * chgKgs'],
+  ['the charging water condenses steam and never enters the vessel (#973: its mass vanishes)',
+   'addPool(pz, m_aux * dt + dmA, (m_aux * dt * drivers.charging_h + dmA * pz.h_stm) / (m_aux * dt + dmA));',
+   'addPool(pz, dmA, pz.h_stm);'],
+  ['the reason for no spray is blank (#973)', "      spray_no_flow: noFlow,", "      spray_no_flow: '',"],
   ['the heater FAILURE seat is severed (a failed bank keeps heating) -- #507 wave 6',
    /* RE-ANCHORED at #573: the variable split into energized/delivered, so this anchor moved
     * with it. The mutation is the same one — the failure seat severed. */
@@ -1479,8 +1676,20 @@ var MUTATIONS = [
    'var sprayAuto = clip((pz.errFiltPsi - CONTROL.spray_start_psi) /',
    'var sprayAuto = clip((err_psi - CONTROL.spray_start_psi) /'],
   ['water-solid never flags (the regime transition clipped away)',
-   'if (pz.m_stm <= STRATIFY.m_stm_floor_kg) {',
-   'if (false) {'],
+   'pz.waterSolid = !(pz.m_stm > 0 &&',
+   'pz.waterSolid = false && !(pz.m_stm > 0 &&'],
+  ['solid is a steam MASS again (#856 re-armed: 11 % of a cold vessel is "solid")',
+   'pz.m_stm / RHO(pz.h_stm, P) > STRATIFY.v_stm_solid_frac * V *',
+   'pz.m_stm > STRATIFY.m_stm_floor_kg *'],
+  ['the vapour a merged pool carries reads as level (#856, the level half)',
+   'pz.m_sat * (1 - xPool) / RHO(Math.min(pz.h_sat, hf), P)',
+   'pz.m_sat / RHO(pz.h_sat, P)'],
+  ['the solid flag has no release band (#856: it flips on the way through)',
+   '(pz.waterSolid ? STRATIFY.solid_release : 1));',
+   '1);'],
+  ['the relief takes pool water while the steam is under half a kilogram (#856)',
+   'fromSteam = pz.m_stm > 0 && !pz.waterSolid;',
+   'fromSteam = pz.m_stm > STRATIFY.m_stm_floor_kg;'],
   ['the level program is a constant (Tavg never reaches it)',
    'var f = (Tavg_c - LEVEL.tavg_noload_c) / (LEVEL.tavg_full_c - LEVEL.tavg_noload_c);',
    'var f = 1;'],
@@ -1499,8 +1708,13 @@ var MUTATIONS = [
   ['the outsurge is priced at the LAST region drawn (#890 re-armed)',
    'surge_heat_kW = (H_out - gone * h_hot) / dt;',
    'surge_heat_kW = gone * ((pz.m_stm > 0 && take > 0 ? pz.h_stm : pz.h_sub) - h_hot) / dt;'],
+  ['the outsurge is taken at the density BEFORE the pressure fall (#929 re-armed)',
+   'return m < keep - tol ? keep - tol : (m > keep + tol ? keep + tol : m);', 'return m;'],
+  ['an insurge fills the room at last step\'s hot-leg density, whatever the hot leg holds (#929 re-armed)',
+   'Math.min(slack * pz.rho_in, pz.hot_kg)', 'slack * pz.rho_in'],
+  ['...and forgets what the ring is bringing the hot leg', 'dt * (Math.max(0, f.upper_plenum || 0)', '0 * (Math.max(0, f.upper_plenum || 0)'],
   ['an inverted solid vessel never overturns (#888 re-armed: the layer merges in one step)',
-   'return pz.m_stm <= STRATIFY.m_stm_floor_kg && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;',
+   'return pz.waterSolid && pz.m_sat > 0 && pz.h_sub >= pz.h_sat;',
    'return false;'],
   ['the stick lever is dead (a lift never latches)',
    'else if (pz.porvOpen || pz.porvManual) pz.porvStuck = true;',
@@ -1549,16 +1763,7 @@ var MUTATIONS = [
    * 1.8 % of setpoint motion again and the charging controller chases it. */
   ['the level program reads Tavg RAW again (channel noise becomes setpoint motion)',
    'var program_pct = 100 * (drivers.tavg_c !== undefined ? levelProgram(pz.tavgProg_c)',
-   'var program_pct = 100 * (drivers.tavg_c !== undefined ? levelProgram(drivers.tavg_c)'],
-  ['the aux-spray command is dead',
-   'var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)\n                  ? 0 : clip(drivers.aux_spray, 0, 1);',
-   'var auxFrac = 0;'],
-  ['aux spray gated on the RCPs (its reason to exist, inverted)',
-   'var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)\n                  ? 0 : clip(drivers.aux_spray, 0, 1);',
-   'var auxFrac = !(sys.mdot_loop > 100) ? 0 : ((drivers.aux_spray === undefined || drivers.ac_available === false) ? 0 : clip(drivers.aux_spray, 0, 1));'],
-  ['the aux-spray vital-bus gate is severed (#510 H-4 re-armed: 29 gpm through a blackout)',
-   'var auxFrac = (drivers.aux_spray === undefined || drivers.ac_available === false)\n                  ? 0 : clip(drivers.aux_spray, 0, 1);',
-   'var auxFrac = drivers.aux_spray === undefined ? 0 : clip(drivers.aux_spray, 0, 1);']
+   'var program_pct = 100 * (drivers.tavg_c !== undefined ? levelProgram(drivers.tavg_c)']
 ];
 
 /* ---- THE NULL MUTATION (#657) -------------------------------------------------------------

@@ -65,12 +65,14 @@
  *     covered case.
  *
  * Run: node test/run_manual_notmodelled.js
- * Test override: RD_NOTMODELLED_MANUALS_DIR=<path> points the whole run at a different manuals
- * directory (used for the injection self-test below; never set in normal use).
+ *
+ * WHERE IT READS (2026-12-23): the marked rows are found by their own **NOT MODELLED** text, in any
+ * chapter or `manual-record` development document (tools/manual_tables.js), because the rows may leave
+ * chapter 09. A line inside such a table row is the declaration; every other line is scanned. "Chapter
+ * 09" below means wherever those rows sit. RD_MANUAL_DIR points a run at another folder.
  */
 'use strict';
-var fs = require('fs');
-var path = require('path');
+var MT = require('../tools/manual_tables.js');
 
 var RED = '[31m', GREEN = '[32m', BOLD = '[1m', DIM = '[2m', RST = '[0m';
 var nPass = 0, nFail = 0;
@@ -81,10 +83,6 @@ function ck(name, cond, note) {
               (note ? '  -- ' + note : ''));
   return ok;
 }
-
-var MANUALS_DIR = process.env.RD_NOTMODELLED_MANUALS_DIR ||
-                   path.join(__dirname, '..', 'Manuals');
-var CH09 = '09_SETPOINTS_LIMITS.md';
 
 /* Strip markdown emphasis and normalize the two-character subscript this chapter uses (H₂) so a
  * hand-written BRIDGE key can be plain ASCII. Lower-cased for a case-insensitive exact match. */
@@ -97,16 +95,17 @@ function normLabel(s) {
  * position and table identity do not matter here: all this file needs from a row is its own
  * label (first cell) — the row's SETPOINT VALUE and its NUMERIC truth are `run_manual_setpoints`'
  * job, not this one's. */
-var ch09Path = path.join(MANUALS_DIR, CH09);
-var ch09 = fs.readFileSync(ch09Path, 'utf8').replace(/\r\n/g, '\n');
-var notModelledRows = [];
-ch09.split('\n').forEach(function (line, i) {
+/* Capitals: that is the marking. `**not modelled**` in the Three Mile Island event tables is prose. */
+var NM = /\*\*\s*NOT MODELLED/;
+var notModelledRows = [], markerHits = 0;
+MT.docs().forEach(function (d) { d.lines.forEach(function (line, i) {
+  if (NM.test(line)) markerHits++;
   if (line.charAt(0) !== '|') return;
-  if (!/\*\*\s*NOT MODELLED/i.test(line)) return;
+  if (!NM.test(line)) return;
   var cells = line.split('|').slice(1, -1).map(function (c) { return c.trim(); });
   if (!cells.length || !cells[0]) return;
-  notModelledRows.push({ label: cells[0], norm: normLabel(cells[0]), lineNo: i + 1, raw: line });
-});
+  notModelledRows.push({ label: cells[0], norm: normLabel(cells[0]), lineNo: i + 1, raw: line, file: d.file });
+}); });
 
 console.log('\n' + BOLD + 'CHAPTER 09\'S NOT-MODELLED ROWS vs EVERY OTHER MANUAL CHAPTER  (#626)' + RST);
 /* THE FLOOR WAS A MAGIC NUMBER AND IT EXPIRED (#784, 2026-09-21). This asserted
@@ -121,7 +120,6 @@ console.log('\n' + BOLD + 'CHAPTER 09\'S NOT-MODELLED ROWS vs EVERY OTHER MANUAL
  * assert the parse against an INDEPENDENT count of the marker in the chapter, and that every
  * parsed row carries a label. A row that stops being a table row now reddens; a row that is
  * legitimately built and removed does not. */
-var markerHits = ch09.split('\n').filter(function (l) { return /\*\*\s*NOT MODELLED/i.test(l); }).length;
 var unlabelled = notModelledRows.filter(function (r) { return !r.label || !r.norm; });
 ck('chapter 09\'s NOT MODELLED rows parse -- every marker in the chapter is a parsed, labelled row',
    notModelledRows.length > 0 && notModelledRows.length === markerHits && unlabelled.length === 0,
@@ -244,7 +242,7 @@ var BRIDGE = {
 var unclaimed = notModelledRows.filter(function (r) { return !BRIDGE[r.norm]; });
 ck('every chapter-09 NOT MODELLED row has a BRIDGE entry -- an unclaimed row would go unchecked',
    unclaimed.length === 0,
-   unclaimed.length ? unclaimed.map(function (r) { return r.label + ' (line ' + r.lineNo + ')'; }).join(' | ')
+   unclaimed.length ? unclaimed.map(function (r) { return r.label + ' (' + r.file + ':' + r.lineNo + ')'; }).join(' | ')
                      : notModelledRows.length + ' rows, all claimed');
 
 /* Coverage, direction 2: every BRIDGE entry must still point at a real row. A stale entry (the 09
@@ -265,9 +263,10 @@ ck('every BRIDGE entry still points at a row chapter 09 actually marks NOT MODEL
  * two-digit prefix too but is a changelog, not player-facing teaching, so it is named out
  * explicitly rather than trusted to the digit pattern alone -- a bug caught while writing this
  * (the first pass scanned it and reported changelog LINES as if they taught a dead protection). */
-var chapterFiles = fs.readdirSync(MANUALS_DIR)
-  .filter(function (f) { return /^\d{2}_.*\.md$/.test(f) && f !== CH09 && f !== '00_REVISION_HISTORY.md'; })
-  .sort();
+var isDeclaration = {};
+notModelledRows.forEach(function (r) { isDeclaration[r.file + ':' + r.lineNo] = true; });
+var chapters = MT.docs().filter(function (d) { return d.file !== 'README.md'; });
+var chapterFiles = chapters.map(function (d) { return d.file; });
 
 console.log(DIM + '  scanning: ' + chapterFiles.join(', ') + RST);
 
@@ -322,12 +321,12 @@ function blockHedges(lines) {
   return out;
 }
 
-chapterFiles.forEach(function (fname) {
-  var text = fs.readFileSync(path.join(MANUALS_DIR, fname), 'utf8').replace(/\r\n/g, '\n');
-  var lines = text.split('\n');
+chapters.forEach(function (d) {
+  var fname = d.file, lines = d.lines;
   var secHedged = blockHedges(lines);
   lines.forEach(function (line, i) {
     if (!line.trim()) return;
+    if (isDeclaration[fname + ':' + (i + 1)]) return;
     if (/^#{1,6}\s/.test(line)) return;          /* a heading is a NAME, not a claim */
     if (secHedged[i]) return;                     /* the block hedged; that governs the block */
     /* Markdown emphasis is stripped before every pattern runs, on BOTH live signals and hedges.

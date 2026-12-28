@@ -27,7 +27,7 @@
 'use strict';
 var path = require('path'), fs = require('fs'), vm = require('vm'), cp = require('child_process');
 var ROOT = path.join(__dirname, '..');
-var MUTANT = process.env.FB_MUTANT === 'one_pump', HELD_MUTANT = process.env.FB_MUTANT === 'held';
+var MUTANT = process.env.FB_MUTANT === 'one_pump', HELD_MUTANT = process.env.FB_MUTANT === 'held', AFW_MUTANT = process.env.FB_MUTANT === 'afw_ok';
 global.window = global;
 function load(rel, patch) {
   var p = path.join(ROOT, rel), src = fs.readFileSync(p, 'utf8');
@@ -63,7 +63,7 @@ function ride(bf, minutes, seed) {
   while (s.simTime < 60) sn = s.advanceCycles(1);
   var t0 = s.simTime;
   s.handleCommand({ action: 'inject_failure', failure_id: 'loss_of_feedwater', severity: 1 });
-  s.handleCommand({ action: 'inject_failure', failure_id: 'afw_failure', severity: 1 });
+  if (!AFW_MUTANT) s.handleCommand({ action: 'inject_failure', failure_id: 'afw_failure', severity: 1 });
   var r = { go: null, unc: null, minInv: 1e9, maxClad: 0, maxCladAfter: 0, nAfter: 0, end: 0, held: false, hpiAt1000: null, dry: null };
   while (s.simTime - t0 < minutes * 60) {
     sn = s.advanceCycles(1);
@@ -89,6 +89,7 @@ function ride(bf, minutes, seed) {
   return r;
 }
 
+if (AFW_MUTANT) { console.log('RESULT ' + JSON.stringify(ride(null, 100))); process.exit(0); }
 if (MUTANT || HELD_MUTANT) { console.log('RESULT ' + JSON.stringify(ride(10, 100))); process.exit(0); }
 
 var pass = 0, fail = 0;
@@ -113,9 +114,16 @@ ck('...and the ride reached 100 min unheld, with cladding samples after the firs
      'start ' + mmss(R.go) + ', uncovered ' + mmss(R.unc) + ', inventory floor ' + R.minInv.toFixed(1) + ' %, peak clad after 10 min ' + R.maxCladAfter.toFixed(0) + ' degF, ended ' + mmss(R.end));
 });
 var H = ride(null, 150);
-ck('hands off, the same loss of feed heats the core: cladding past 1000 degF (538 degC) inside 150 min — the procedure is the difference',
-   H.maxClad > 1000 && H.minInv < 40,
-   'peak clad ' + H.maxClad.toFixed(0) + ' degF, inventory floor ' + H.minInv.toFixed(1) + ' %, SG dry ' + mmss(H.dry));
+/* WHAT THIS CHECK IS FOR: the same accident WITHOUT the procedure must fail the very thing the procedure is graded on, or "bleed and feed keeps
+ * the core covered" proves nothing. So it asserts the opposite of check 2, term by term: the core uncovers, the inventory falls under
+ * its 75 % floor, and the cladding passes its 700 degF limit, with 100 degF (56 degC) to spare. It used to ask for 1,000 degF, a number the
+ * ride happened to reach. MEASURED 2026-12-23, seeds 42 / 7: uncovered at 69:36 / 69:51, inventory floor 10.4 / 10.7 %, cladding 971 / 951 degF
+ * (522 / 511 degC), 69:48 / 69:54, 10.6 % and 955 / 954 degF once the pressurizer lost heat (#855). It levels off there because the pressurizer
+ * drains sooner and automatic charging comes on at about 110 min. INJECTION (below): aux feed left working, so the accident has no harm in it -> the check goes red. */
+function harmed(R) { return R.unc !== null && R.minInv < 40 && R.maxCladAfter > 800; }
+ck('hands off, the same loss of feed uncovers the core inside 150 min and heats the cladding past 800 degF (427 degC) — the procedure is the difference',
+   harmed(H) && !harmed(A),
+   'uncovered ' + mmss(H.unc) + ', peak clad ' + H.maxClad.toFixed(0) + ' degF, inventory floor ' + H.minInv.toFixed(1) + ' %, SG dry ' + mmss(H.dry));
 
 /* INJECTION — the high-head train back to one pump, same ride, separate process */
 var out = cp.execFileSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { FB_MUTANT: 'one_pump' }), encoding: 'utf8', maxBuffer: 1 << 24 });
@@ -129,6 +137,11 @@ var mH = /RESULT (\{.*\})/.exec(outH), MH = mH ? JSON.parse(mH[1]) : null;
 ck('INJECTION: the model hold forced at 5 min -- the reach check goes red (the covered check alone would pass hollow)',
    MH !== null && !reached(MH, 100) && MH.unc === null,
    MH ? 'ended ' + mmss(MH.end) + ', held ' + MH.held + ', samples after 10 min ' + MH.nAfter : 'mutant produced no result');
+
+var outF = cp.execFileSync(process.execPath, [__filename], { env: Object.assign({}, process.env, { FB_MUTANT: 'afw_ok' }), encoding: 'utf8', maxBuffer: 1 << 24 });
+var mF = /RESULT (\{.*\})/.exec(outF), MF = mF ? JSON.parse(mF[1]) : null;
+ck('INJECTION: hands off with auxiliary feed working -- no harm, so the hands-off check goes red',
+   MF !== null && !harmed(MF), MF ? 'uncovered ' + mmss(MF.unc) + ', peak clad after 10 min ' + MF.maxCladAfter.toFixed(0) + ' degF' : 'mutant produced no result');
 
 console.log('run_pwr2_feed_bleed: ' + pass + ' passed, ' + fail + ' failed  (' + (pass + fail) + ' checks)');
 process.exit(fail ? 1 : 0);

@@ -13,8 +13,8 @@
  * where they were authored:
  *   - components expose [data-port] markers; their world position is the
  *     marker's client-rect center divided by the stage scale
- *   - Pump/Valve tiles get a sub-grid translate ("nudge") so flange faces sit
- *     on the grid lines the pipes follow
+ *   - Valve and fitting tiles get a sub-grid translate ("nudge") so flange faces sit
+ *     on the grid lines the pipes follow (a pump's ports are whole px from its centre and need none; `nudge: false` opts an item out)
  *   - user-attached flanges on boxes come from item.ports (edge + offset)
  *   - each pipe = StdPipe stacked-stroke polyline through
  *     [from, ...waypoints, to]; flow direction from the out-flagged port,
@@ -29,12 +29,12 @@
   // Components whose ports must land ON grid lines, so the pipe runs drawn between
   // them stay straight. The Tee joins the list for the V2 diagram: all three of its
   // flange faces sit at R=10 from centre, i.e. exactly on its tile edges.
-  var NUDGE_KINDS = { 'Pump': 1, 'Valve': 1, 'Valve Horizontal': 1, 'Valve Vertical': 1, 'Tee': 1, 'Cross': 1 };
+  var NUDGE_KINDS = { 'Valve': 1, 'Valve Horizontal': 1, 'Valve Vertical': 1, 'Tee': 1, 'Cross': 1 };
   var MONO = '"IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace';
   var SANS = 'ui-sans-serif, "Segoe UI", system-ui, sans-serif';
   var BD_NUM_AUTO_COLOR = '#6b7d8a';   // greyed number = auto-driven (not operator-editable); cyan = editable
 
-  var host = null, wrap = null, stage = null, underSvg = null, pausedEl = null;
+  var host = null, wrap = null, stage = null, underSvg = null, leadSvg = null, pausedEl = null;
   var pipeParts = [];   // [{ a, b, els }] — each drawn pipe/flange and the item ids it joins (#811 scope dimming)
   var doc = null, ctx = null;
   var comps = {};        // itemId -> { item, inst, bodyEl }
@@ -47,7 +47,7 @@
   var nudge = {};        // itemId -> {dx,dy}
   var pipeFlow = [];     // [{fromKey,toKey,flowEl,dir,dur}]
   var ro = null, scanTimer = null, lastSnap = null;
-  var releaseHandler = null;   // board-wide pointerup/cancel/blur → ends any held momentary button
+  var hiddenRelease = null, releaseHandler = null;   // board-wide pointerup/cancel/blur → ends any held momentary button
   var scrollGuard = null;      // #717 backstop — force the board wrap's scrollport back to origin
 
   function driver() { return RD.PwrBoardDriver || null; }
@@ -115,7 +115,8 @@
   // Once the operator drags an edge, that axis is THEIRS: fitColumns must stop moving it,
   // or the next relayout would silently undo the drag. Persisted so the board opens the way
   // they left it.
-  var SPLIT_KEY = 'RD_BOARD_SPLIT';
+  // The new board keeps its own sizes: those dragged for the board before 1.12 were chosen for another drawing and left its text at 8 px in a 1366x768 window. They stay stored, and that board, the one 1.12 ships, still reads them.
+  var SPLIT_KEY = RD.BoardChoice && RD.BoardChoice.classic ? 'RD_BOARD_SPLIT' : 'RD_CARD_SPLIT';
   var manual = (function () {
     try { return JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}') || {}; } catch (e) { return {}; }
   })();
@@ -136,6 +137,8 @@
   function fitColumns(app, r, b) {
     if (app.classList.contains('sim-hidden')) return;   // ⛶ — no column to give it to
     if (manual.simW != null) return;                    // operator dragged it; hands off
+    var kept = RD.BoardPanels && RD.BoardPanels.width();   // the card board's panels open again as they were, not at another balance of board and column
+    if (kept) { app.style.setProperty('--simcol-w', kept + 'px'); return; }
     var sim = Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, cssPx(app, '--simcol-w', SIMCOL_BASE)));
     var slack = r.width - r.height * (b.w / b.h);
     var want = Math.round(Math.min(SIMCOL_MAX, Math.max(SIMCOL_BASE, sim + slack)));
@@ -195,6 +198,7 @@
   }
 
   function beginDrag(e, app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     e.preventDefault();
     var el = axis === 'v' ? splitV : splitH;
     el.classList.add('bd-dragging');
@@ -204,6 +208,7 @@
     var startBot = cssPx(app, '--bottomrow-h', 230);
     var x0 = e.clientX, y0 = e.clientY;
     function move(ev) {
+      if (ev.pointerId !== e.pointerId) return;
       if (axis === 'v') {
         // Dragging LEFT widens the sim column (its inner edge moves left), so the delta
         // is inverted relative to pointer motion.
@@ -223,17 +228,20 @@
       window.dispatchEvent(new Event('resize'));
     }
     function up(ev) {
+      if (ev.pointerId !== e.pointerId) return;
       el.classList.remove('bd-dragging');
       try { el.releasePointerCapture(ev.pointerId); } catch (err) {}
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
       saveManual();
       layout();
     }
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    /* ON THE WINDOW, not on the bar (2026-12-27): the new board draws its bars again while it is dragged, and on a slow machine the bar taken hold of was gone before the hand let go. MEASURED, CPU slowed 20
+     * times: the plant stopped at 924 px of 864 and the size was never stored (GitHub run 52106090196 lost it too). The board 1.12 ships keeps its bar, and was right at that speed. */
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
   }
 
   /* CLAMP ON LOAD, not just on drag (#445). A persisted split is a number written by an
@@ -261,6 +269,7 @@
    * obvious. Clearing the manual value also hands the axis back to fitColumns, which is the
    * state the board shipped in, not merely a remembered size. */
   function resetSplit(app, axis) {
+    if (RD.BoardPanels) RD.BoardPanels.forget();
     if (axis === 'v') { delete manual.simW; app.style.removeProperty('--simcol-w'); }
     else { delete manual.bottomH; app.style.removeProperty('--bottomrow-h'); }
     saveManual();
@@ -278,7 +287,7 @@
     var plant = wrap.closest('.plant-area');
     var stacked = typeof window.matchMedia === 'function' &&
       window.matchMedia('(max-width: 860px)').matches;
-    var b = contentBounds();
+    var b = (ctx && ctx.bounds) || contentBounds();
     var r = wrap.getBoundingClientRect();
     if (r.width < 4 || r.height < 4) return;
     if (plant && stacked) {
@@ -313,6 +322,61 @@
     stage.style.transform = 'translate(' + ox.toFixed(2) + 'px,' + oy.toFixed(2) + 'px) scale(' + s.toFixed(5) + ')';
     stage.style.setProperty('--bd-s', s.toFixed(4));   // the stage scale, for hit zones sized in SCREEN px (.bd-num-steps)
     focusRescale();
+    tuneLeaders(s);
+    clipZones();
+  }
+
+  /* A CONTROL'S OWN BOX WINS OVER ANOTHER BOX'S ARROW ZONE. The arrows' invisible tap areas (pwr_board.css, 24 screen px) reach over the
+   * neighbours once the board is small. MEASURED 2026-12-26 at 390x844: a tap on LOAD's arrows moved RATE, on HEATERS' arrows the pressure
+   * setpoint, and the charging box could not be typed in. Each zone is cut out where another control is drawn, and keeps the rest.
+   * Runs when the board changes size and when a box is shown or hidden, never per frame. */
+  var zonesOld = false;
+  function clipZones() {
+    if (!stage) return;
+    var C = [].map.call(stage.querySelectorAll('.bd-num-frame, button'), function (e) { return { e: e, r: e.getBoundingClientRect(), t: e.closest('[data-item]') }; })
+      .filter(function (c) { return c.r.width && c.e.parentNode.className !== 'bd-num-steps' && getComputedStyle(c.e).visibility !== 'hidden'; });
+    var W = [].map.call(stage.querySelectorAll('.bd-num-steps button'), function (b) { return { b: b, r: b.getBoundingClientRect(), z: getComputedStyle(b, '::before'), up: b.parentNode.firstChild === b, t: b.closest('[data-item]') }; });
+    W.map(function (a) {   // all reading first, then all writing
+      var w = parseFloat(a.z.width), h = parseFloat(a.z.height), k = a.r.width / a.b.offsetWidth; if (!(w && h && k)) return null;
+      var y0 = a.up ? a.r.bottom / k - h : a.r.top / k, x0 = a.r.left / k + (parseFloat(a.z.left) || 0), X = [0, w], Y = [0, h];
+      var H = C.filter(function (c) { return c.t !== a.t; }).map(function (c) { return [c.r.left / k - x0, c.r.right / k - x0, c.r.top / k - y0, c.r.bottom / k - y0]; })
+        .filter(function (q) { return q[0] < w && q[1] > 0 && q[2] < h && q[3] > 0; });
+      if (!H.length) return '';
+      H.forEach(function (q) { X.push(q[0], q[1]); Y.push(q[2], q[3]); });
+      var sort = function (v, m) { return v.filter(function (n) { return n >= 0 && n <= m; }).sort(function (p, q) { return p - q; }); }, d = '';
+      X = sort(X, w); Y = sort(Y, h);
+      for (var i = 1; i < X.length; i++) for (var j = 1; j < Y.length; j++) {
+        var x = (X[i] + X[i - 1]) / 2, y = (Y[j] + Y[j - 1]) / 2;
+        if (X[i] > X[i - 1] && Y[j] > Y[j - 1] && !H.some(function (q) { return x > q[0] && x < q[1] && y > q[2] && y < q[3]; })) d += 'M' + X[i - 1].toFixed(1) + ' ' + Y[j - 1].toFixed(1) + 'H' + X[i].toFixed(1) + 'V' + Y[j].toFixed(1) + 'H' + X[i - 1].toFixed(1) + 'Z';
+      }
+      return "path('" + (d || 'M0 0Z') + "')";
+    }).forEach(function (v, i) { if (v) W[i].b.style.setProperty('--bd-zone', v); else W[i].b.style.removeProperty('--bd-zone'); });
+  }
+
+  /* THE LINES FROM A READING TO ITS PART (driver `leaders`): static, over the drawings and under the buttons, built once at mount.
+   * Nothing in render() touches them. 1 px and a 2 px dot ON SCREEN, so a change of scale rewrites their sizes (tuneLeaders, from
+   * layout()) and nothing else does. */
+  function buildLeaders(rows) {
+    var NS = RD.BoardH.svgNS;
+    leadSvg = document.createElementNS(NS, 'svg');
+    leadSvg.setAttribute('class', 'bd-leads'); leadSvg.setAttribute('aria-hidden', 'true');
+    leadSvg.setAttribute('width', CANVAS_W); leadSvg.setAttribute('height', CANVAS_H);
+    rows.forEach(function (r) {
+      if (!tiles[r[0]]) return;
+      var g = document.createElementNS(NS, 'g'), l = document.createElementNS(NS, 'polyline'), c = document.createElementNS(NS, 'circle'), e = r[3][r[3].length - 1];
+      g.setAttribute('data-of', r[0]); g.setAttribute('data-on', r[1]); if (r[2]) g.setAttribute('data-on-role', r[2]);
+      l.setAttribute('points', window.StdPipe.pointsAttr(r[3]));
+      c.setAttribute('cx', e[0]); c.setAttribute('cy', e[1]);
+      g.appendChild(l); g.appendChild(c); leadSvg.appendChild(g);
+    });
+    stage.appendChild(leadSvg);
+  }
+  function tuneLeaders(s) {
+    if (!leadSvg || !(s > 0)) return;
+    var w = (1 / s).toFixed(3), r = (2 / s).toFixed(3);
+    if (leadSvg.getAttribute('stroke-width') === w) return;
+    leadSvg.setAttribute('stroke-width', w);
+    [].forEach.call(leadSvg.querySelectorAll('circle'), function (c) { c.setAttribute('r', r); });
   }
 
   function stageScale() {
@@ -330,11 +394,29 @@
     return el;
   }
 
+  /* An L-shaped card: the lower right corner (w x h) belongs to another card, so the surface is a path, not the tile's box. */
+  function notchCard(it) {
+    var NS = RD.BoardH.svgNS, svg = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');
+    var W = it.width - 1, H = it.height - 1, x = W - it.notch[0], y = H - it.notch[1], R = 8;
+    svg.setAttribute('class', 'bd-notch'); svg.setAttribute('width', it.width); svg.setAttribute('height', it.height);
+    svg.style.cssText = 'position:absolute;left:-1px;top:-1px;pointer-events:none';
+    function q(cx, cy, ex, ey) { return ' Q' + cx + ' ' + cy + ' ' + ex + ' ' + ey; }
+    p.setAttribute('d', 'M' + R + ' 0H' + (W - R) + q(W, 0, W, R) + 'V' + (y - R) + q(W, y, W - R, y) + 'H' + (x + R) + q(x, y, x, y + R) +
+      'V' + (H - R) + q(x, H, x - R, H) + 'H' + R + q(0, H, 0, H - R) + 'V' + R + q(0, 0, R, 0) + 'Z');
+    p.setAttribute('transform', 'translate(0.5 0.5)');
+    svg.appendChild(p); return svg;
+  }
+
   function buildBox(it) {
     var el = tileBase(it);
-    el.style.background = it.bg || '#0e1620';
-    el.style.border = '1px solid ' + (it.border || '#25333e');
-    el.style.borderRadius = (it.radius == null ? 8 : it.radius) + 'px';
+    var skin = it.surface && driver() && driver().cardSkin;
+    if (skin) el.className += ' bd-' + it.surface + ' bd-loop-' + it.loop + (it.title ? '' : ' bd-untitled');   // painted by pwr_board.css .bd-cards
+    else {
+      el.style.background = it.bg || '#0e1620';
+      el.style.border = '1px solid ' + (it.border || '#25333e');
+      el.style.borderRadius = (it.radius == null ? 8 : it.radius) + 'px';
+    }
+    if (skin && it.notch) { el.className += ' bd-notched'; el.appendChild(notchCard(it)); }
     if (it.pipeTop) el.style.zIndex = '-1';
     if (it.title) {
       var t = h('div', { className: 'bd-box-title' }, it.title);
@@ -346,7 +428,7 @@
 
   function buildText(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-text';
+    el.className += ' bd-text' + (it.cardCap ? ' bd-cap' : '') + (it.anchor === 'c' ? ' bd-mid' : '');
     var inner = h('div', null, it.text || '');
     inner.style.color = it.color || '#9fb3c4';
     inner.style.fontFamily = it.mono === false ? SANS : MONO;
@@ -438,7 +520,7 @@
     var labelEl = h('span', { style: { fontSize: (it.fontSize || 20) + 'px', fontWeight: 700, letterSpacing: it.labelSpacing || '0.14em', lineHeight: 1 } }, it.label || 'SCRAM');
     // marginTop clears the SCRAM word above it — the flex `gap` alone left the small caps
     // crowding the descender line of the big label, which read as one cramped block.
-    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: it.subSpacing || '0.16em', opacity: 0.85, marginTop: '3px' } }, it.subIdle || 'PRESS TO ARM');
+    var subEl = h('span', { style: { fontSize: '9px', letterSpacing: it.subSpacing || '0.16em', opacity: 0.85, marginTop: '0', lineHeight: 1 } }, it.subIdle || 'PRESS TO ARM');
     var btn = h('button', { className: 'bd-scram' }, labelEl, subEl);
     var rec = { btn: btn, labelEl: labelEl, subEl: subEl, item: it, state: 'idle', timer: null };
     paintScram(rec, it);
@@ -491,7 +573,7 @@
        * would read as two authorities over one trip (DESIGN_CRITERIA Q4). */
       rec.btn.style.background = armed ? '#5a1408' : '#10161d';
       rec.btn.style.border = (armed ? '2px' : '1.5px') + ' solid ' + (fired || armed ? '#ffb400' : '#2f3f4b');
-      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#7c93a4');
+      rec.btn.style.color = armed ? '#ffd166' : (fired ? '#ffb400' : '#cbd7e0');
       rec.btn.style.borderRadius = '4px';
       rec.btn.style.boxShadow = 'none';
     } else {
@@ -550,6 +632,17 @@
       /* #825: a box may author its caption brighter/larger (the BORON range, which the owner could not see at 7 px in #6b8598) */
       if (it.labelColor) lab.style.color = it.labelColor;
       if (it.labelWeight) lab.style.fontWeight = it.labelWeight;
+      if (it.labelAt) {   // the range line stands clear of the box, so the tile's corner IS the box's corner
+        var la = it.labelAt;
+        lab.className = la[2] === 'cap' ? 'bd-num-cap' : 'bd-num-hint';
+        /* one property at a time: an authored size, colour or weight stays (the owner could not read "0-2500 ppm" smaller,
+         * 2026-11-03); what the item does not author comes from the class. A cap takes the captions' own size. */
+        lab.style.position = 'absolute'; lab.style.top = la[1] + 'px';
+        if (la[2] === 'r') lab.style.right = '0'; else lab.style.left = la[0] + 'px';
+        lab.style.lineHeight = '1.15'; lab.style.marginBottom = '0';
+        if (!it.labelColor) lab.style.color = '';
+        if (la[2] === 'cap') { lab.style.fontSize = ''; lab.style.lineHeight = ''; }
+      }
       el.appendChild(lab);
       labEl = lab;
     }
@@ -573,6 +666,16 @@
       return so != null ? so : (it.step == null ? 1 : it.step);
     }
 
+    /* WHAT WAS TYPED, as a number or not at all (gauntlet, 1.12.0-rc6): parseFloat read "2,200" as 2 and "22 35" as 22, and the clamp below sent the box's lowest setting, 1700 psi.
+     * A comma between thousands is taken where the box shows no decimals (in MPa 15,410 may mean 15.41), and the box's own unit behind the number; anything else is refused, the old
+     * number comes back and the box flashes */
+    function typed(t) {
+      var d = driver(), own = String((d && d.numberUnit && d.numberUnit(it)) || it.unit || '%').toLowerCase().replace('\u00b3', '3'); t = String(t == null ? '' : t).trim().replace(/\u2212/g, '-');
+      var m = /^(.*?\d[.,]?)\s*([^\d\s.,+-].*)$/.exec(t), u = m && m[2].toLowerCase().replace('\u00b3', '3');
+      if (m) { if ((u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) return NaN; t = m[1]; }
+      if (!rec.digits && /^[-+]?\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
+      return /^[-+]?(\d+\.?\d*|\.\d+)$/.test(t) ? parseFloat(t) : NaN;
+    }
     function commit(v) {
       var d = driver();
       if (isNaN(v)) {                                    // empty / non-numeric: revert, don't command
@@ -636,19 +739,25 @@
       rec.pendingAge = 0;
       if (d && d.onNumber) d.onNumber(it, v);
     }
-    input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });
+    input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });   // the whole number is selected: numberBoxes(), end of this file
     /* ENTER-ONLY BOXES (OWNER, 2026-12-14, row 3, on "type the amount, and it starts": "This might
      * be an issue if some miss types or stops two digits into a three digit number"). A box the
      * driver names in `commitOnEnterOnly` commits on Enter alone; leaving it any other way (a click
      * elsewhere, Tab) reverts the half-typed entry, so "92" on the way to "920" never doses. */
-    var enterCommit = false;
+    var enterCommit = false, putBack = false;
     input.addEventListener('blur', function () {
       var d = driver();
-      var viaEnter = enterCommit; enterCommit = false;
+      var viaEnter = enterCommit, esc = putBack; enterCommit = putBack = false;
+      if (esc) { commit(NaN); return; }
       if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
-      commit(parseFloat(input.value));
+      var n = typed(input.value); if (isNaN(n) && input.value.trim() && d && d.cueNumberRefusal) d.cueNumberRefusal(it, rec.frameEl || input, d.boundsFor && d.boundsFor(it));
+      commit(n);
     });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { enterCommit = true; input.blur(); } });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { enterCommit = true; input.blur(); }
+      /* ESCAPE PUTS THE OLD NUMBER BACK and leaves the box. It stops here: the page's own Escape closes windows. Before, the half-typed number stayed and was sent on leaving (2026-12-27) */
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); putBack = true; input.blur(); }
+    });
 
     /* ▲/▼ ARE PRESS-AND-HOLD *(OWNER, 2026-09-02 playtest: "I should be able to hold the arrow
      * on a number box to quickly scroll through values.")*. A tap is still exactly one step —
@@ -674,7 +783,12 @@
          * ▲/▼ while editing steps from the pre-edit value, so "92" then ▲ never doses 93. */
         var dN = driver(), base = input.value;
         if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
-        commit((parseFloat(base) || 0) + dir * stepSize() * (mult || 1));
+        var n = typed(base); if (isNaN(n) && String(base).trim() && dN && dN.cueNumberRefusal) dN.cueNumberRefusal(it, rec.frameEl || input, dN.boundsFor && dN.boundsFor(it)); if (isNaN(n)) n = typed(rec.preEdit); if (isNaN(n)) n = parseFloat(base) || 0;   // the arrow steps from the old number where what stands in the box is none
+        /* ...and from the old number where the typed one is outside the box's limits: "22" and an arrow sent 1700, the lowest setting (gauntlet, 1.12.0-rc7) */
+        var lim = rec.editing && rec.preEdit != null && dN && dN.boundsFor && dN.boundsFor(it); if (lim && (n < lim[0] || n > lim[1]) && !isNaN(typed(rec.preEdit))) { n = typed(rec.preEdit); if (dN.cueNumberRefusal) dN.cueNumberRefusal(it, rec.frameEl || input, lim); }
+        commit(n + dir * stepSize() * (mult || 1));
+        /* the box is still being typed in: the stepped number is the old one now, whole and selected. Before, the next tap put the cursor before it (22002236), and a redraw wiped what was typed */
+        if (document.activeElement === input) { rec.editing = true; rec.preEdit = input.nbOld = input.nbArrow = input.value; input.select(); }
       }
       function down(e) {
         if (input.disabled || !editable) return;
@@ -726,6 +840,9 @@
       onPointerdown: function (e) {
         if (!editable || input.disabled) return;
         if (e.target === input || (stepBox && stepBox.contains(e.target))) return;
+        /* A key put into the box (the phone's Set, ui/phone_view.js) keeps its own press: Safari sends no click after a touch
+         * whose pointerdown was cancelled, so Set sent nothing (MEASURED in WebKit 26.5, 2026-12-26). */
+        if (e.target.closest('button:enabled')) return;
         e.preventDefault();
         input.focus();
         input.select();
@@ -736,11 +853,12 @@
     // the setpoint boxes and not only the readouts.
     if (it.unit) {
       var u = h('span', { className: 'bd-num-unit' }, it.unit);
-      u.style.fontSize = Math.max(8, Math.round((it.fontSize || 10) * 0.9)) + 'px';
+      u.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 10) * 0.9))) + 'px';
       frame.appendChild(u);
       rec.unitEl = u;
     }
     frame.appendChild(stepBox);
+    if (it.boxH) frame.style.height = it.boxH + 'px';
     rec.frameEl = frame;        // the refusal flash goes on the frame — see commit() above
     el.appendChild(frame);
     /* THE WHOLE TILE IS THE TARGET, NOT JUST THE FRAME (#615, owner playtest 2026-09-03: "I'm
@@ -755,6 +873,9 @@
      *
      * Same guard as the frame's: a click ON the input keeps its caret, and the step buttons keep
      * their own press-and-hold. Everything else in the tile now means "type in this box". */
+    /* A LOCKED BOX SAYS WHY (gauntlet, 1.12.0-rc5: DUMP SETPOINT without AUTO looked live, and 135 typed there took the clock to 600x). On the click, not the press, so a
+     * finger that scrolls the phone past it raises nothing. The input is `pointer-events: none` while disabled (pwr_board.css): browsers send no click for a disabled input */
+    el.addEventListener('click', function () { var d = driver(); if (editable && input.disabled && d && d.pressLocked) d.pressLocked(it, frame, lastSnap); });
     el.addEventListener('pointerdown', function (e) {
       if (!editable || input.disabled) return;
       if (e.target === input || (stepBox && stepBox.contains(e.target))) return;
@@ -768,13 +889,15 @@
 
   function buildValue(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-value';
+    el.className += ' bd-value' + (it.cardRead ? ' bd-read' : '') + (it.anchor === 'c' ? ' bd-mid' : it.anchor === 'l' ? ' bd-lft' : '');
     el.style.width = '';
     el.style.color = it.color || '#4fe3ff';
     el.style.fontSize = (it.fontSize || 22) + 'px';
+    if (it.lineHeight) el.style.lineHeight = String(it.lineHeight);   // a tight row, where the space above and below is short
     var valEl = document.createTextNode(it.value == null ? '' : String(it.value));
     var unitEl = h('span', { className: 'bd-unit' }, it.unit || '');
-    unitEl.style.fontSize = Math.max(8, Math.round((it.fontSize || 22) * 0.68)) + 'px';
+    unitEl.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 22) * 0.68))) + 'px';
+    if (it.unitSlot) { unitEl.style.display = 'inline-block'; unitEl.style.minWidth = it.unitSlot + 'px'; }
     el.appendChild(valEl);
     el.appendChild(document.createTextNode(' '));
     el.appendChild(unitEl);
@@ -785,11 +908,11 @@
      * with the number, so the tag's position and footprint on the schematic barely move. Set by
      * DOC_PATCHES `props`, so a builder re-export cannot drop it. Explicit colour: the driver
      * colours `el`, and the caption must not take the reading's alarm colour. */
-    if (it.caption) {
+    if (it.caption && !(it.captionSide === 't' && ctx && ctx.doc)) {   // the phone names this reading in its own row (ui/phone_view.js)
       var capEl = h('div', { className: 'bd-val-caption' }, it.caption);
-      capEl.style.cssText = 'color:#6b8598;font-size:' + (it.captionSize || 10) + 'px;font-weight:600;' +
-        'letter-spacing:0.1em;line-height:1;text-align:right;margin-top:1px';
-      el.appendChild(capEl);
+      capEl.style.cssText = 'color:' + (it.captionColor || '#6b8598') + ';font-size:' + (it.captionSize || 10) + 'px;font-weight:600;' +
+        'letter-spacing:0.1em;line-height:1;' + (it.captionSide === 't' ? 'margin-bottom:1px' : it.captionSide ? 'display:inline-block;margin-left:3px' : 'text-align:right;margin-top:1px');   // beside it, where the art below needs the room; 't' = above it
+      if (it.captionSide === 't') el.insertBefore(capEl, el.firstChild); else el.appendChild(capEl);
     }
     valueEls[it.id] = { el: el, valEl: valEl, unitEl: unitEl, item: it };
     return el;
@@ -805,7 +928,7 @@
   // lands on the number and leaves the caption muted.
   function buildReadout(it) {
     var el = tileBase(it, 'nohgt');
-    el.className += ' bd-readout';
+    el.className += ' bd-readout' + (it.cardRead ? ' bd-read-r' : '');
     var labelEl = h('div', { className: 'bd-ro-label' }, it.label || '');
     // The caption is derived from the reading size, EXCEPT where an item overrides it.
     // `labelSize` exists for #350 item 27: the CVCS flow captions had to reach the 14 px of
@@ -818,7 +941,7 @@
     readEl.style.fontSize = (it.fontSize || 16) + 'px';
     var valEl = document.createTextNode(it.value == null ? '' : String(it.value));
     var unitEl = h('span', { className: 'bd-unit' }, it.unit || '');
-    unitEl.style.fontSize = Math.max(8, Math.round((it.fontSize || 16) * 0.68)) + 'px';
+    unitEl.style.fontSize = (it.unitSize || Math.max(8, Math.round((it.fontSize || 16) * 0.68))) + 'px';
     readEl.appendChild(valEl);
     readEl.appendChild(document.createTextNode(' '));
     readEl.appendChild(unitEl);
@@ -882,6 +1005,7 @@
 
   // ----------------------------------------------------------------- ports --
   function portXY(it, p) {
+    if (it.turned) p = Object.assign({}, p, p.edge === 'top' ? { off: it.width - p.off } : { edge: p.edge === 'left' ? 'right' : 'left' });   // a mirrored tank (ui/board_layout.js)
     if (p.edge === 'left') return { x: it.left, y: it.top + p.off, dir: 'left' };
     if (p.edge === 'right') return { x: it.left + it.width, y: it.top + p.off, dir: 'right' };
     if (p.edge === 'top') return { x: it.left + p.off, y: it.top, dir: 'up' };
@@ -933,7 +1057,11 @@
     Object.keys(byItem).forEach(function (itemId) {
       var entries = byItem[itemId];
       var it = itemById(itemId);
-      var nud = (it && NUDGE_KINDS[it.comp]) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
+      var nud = (it && NUDGE_KINDS[it.comp] && it.nudge !== false) ? gridNudge(entries, g) : { dx: 0, dy: 0 };
+      if (it && (it.comp === 'Tee' || it.comp === 'Cross') && it.nudge !== false) {   // on the pipes' own whole px: with no flange over the joint, a third of a px is a step in the pipe
+        nud.dx += Math.round(entries[0].rawx + nud.dx) - (entries[0].rawx + nud.dx);
+        nud.dy += Math.round(entries[0].rawy + nud.dy) - (entries[0].rawy + nud.dy);
+      }
       nextNudge[itemId] = nud;
       var rec = comps[itemId];
       if (rec && rec.bodyEl) {
@@ -973,7 +1101,7 @@
   // ----------------------------------------------------------------- pipes --
   function endPt(e) {
     if (typeof e === 'string') { var p = ports[e]; return p ? { x: p.x, y: p.y, port: p, key: e } : null; }
-    return (e && typeof e === 'object') ? { x: e.x, y: e.y, junction: true } : null;
+    return (e && typeof e === 'object') ? { x: e.x, y: e.y, junction: !e.cut } : null;   // cut: a square end, where the phone's feed line passes behind another pipe
   }
 
   function portActive(key) {
@@ -991,7 +1119,8 @@
     function endItem(e) { return typeof e === 'string' ? e.split('/')[0] : null; }
     var K = window.StdPipe.createKit(RD.BoardH.h);
     Object.keys(ports).forEach(function (key) {
-      var p = ports[key];
+      var p = ports[key], pit = itemById(endItem(key));
+      if (pit && (pit.comp === 'Tee' || pit.comp === 'Cross')) return;   // a tee is one piece with its pipes (comp_tee.js)
       var fAng = (p.dir === 'up' || p.dir === 'down') ? 90 : 0;
       var fl = K.flange({ x: p.x, y: p.y, angle: fAng, d: STD_SIZES[p.size] || 8 });
       underSvg.appendChild(fl);
@@ -1014,20 +1143,22 @@
       // The authored `speed` was dropped here entirely before #231, which is half of why
       // fittings and pipes disagreed. Canvas pipes are already in world coordinates, so
       // they need no phaseX/phaseY — StdPipe anchors their dash grid directly.
+      pts = K.bend(pts, d);
       var el = K.pipe({ points: pts, d: d, fluid: fluidArg, dir: flowDir, speed: p.speed });
+      if (p.id) el.setAttribute('data-pipe', p.id);
       underSvg.appendChild(el);
       var part = { a: endItem(p.from), b: endItem(p.to), els: [el] };
       if (a.junction) { var ja = K.junction({ x: a.x, y: a.y, d: d, fluid: fluidArg }); underSvg.appendChild(ja); part.els.push(ja); }
       if (b.junction) { var jb = K.junction({ x: b.x, y: b.y, d: d, fluid: fluidArg }); underSvg.appendChild(jb); part.els.push(jb); }
       pipeParts.push(part);
-      var flowEl = el.lastChild && el.lastChild.getAttribute && el.lastChild.getAttribute('stroke-dasharray') ? el.lastChild : null;
+      var flowEl = el.childNodes[2] && el.childNodes[2].getAttribute('stroke-dasharray') ? el.childNodes[2] : null;
       var rec = {
-        id: p.id || null,
+        id: p.id || null, pts: pts, d: d,
         fromKey: typeof p.from === 'string' ? p.from : null,
         toKey: typeof p.to === 'string' ? p.to : null,
         boreEl: el.childNodes[1] || null,   // stacked strokes: case, bore, flow (StdPipe.pipe)
         flowEl: flowEl,
-        phase: p.phase || null,             // authored; only a pipe that has one is repainted live
+        phase: p.phase || null, temp: p.temp,   // authored; only a pipe that has a phase is repainted live
         joins: []
       };
       if (rec.boreEl) rec.bore = rec.boreEl.getAttribute('stroke');
@@ -1040,20 +1171,24 @@
   }
 
   // A fitting draws each leg from the pipe at that leg (comp_tee.js): tell it which end of the pipe it has.
-  function joinFittings(rec, pts) {
-    if (!rec.flowEl) return;
-    var t = parseFloat(rec.flowEl.getAttribute('data-dash-t')) || 0;
-    var drawn = parseFloat(rec.flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
+  // pipeEnd(flowEl, pts, end): how the pipe is drawn, for whatever it joins at that end (the simplified board uses it too).
+  function pipeEnd(flowEl, pts, end) {
+    var t = parseFloat(flowEl.getAttribute('data-dash-t')) || 0;
+    var drawn = parseFloat(flowEl.getAttribute('data-dash-dir')) < 0 ? -1 : 1;
     var len = 0, i;
     for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
     // StdPipe draws a run that starts out leftward or upward from its other end
     var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1];
     var back = Math.abs(dy) <= Math.abs(dx) ? dx < 0 : dy < 0;
+    return { t: t, side: parseFloat(flowEl.getAttribute('data-dash-side')) || 0, w: parseFloat(flowEl.getAttribute('data-dash-w')) || 0, drawn: drawn, len: len, atEnd: (end === 1) !== back, offset: parseFloat(flowEl.getAttribute('stroke-dashoffset')) };
+  }
+  function joinFittings(rec, pts) {
+    if (!rec.flowEl) return;
     [rec.fromKey, rec.toKey].forEach(function (key, end) {
       var id = key && key.split('/')[0], inst = id && comps[id] && comps[id].inst;
       if (!inst || !inst.joinPipe) return;
-      inst.joinPipe(key.split('/')[1], { t: t, drawn: drawn, len: len, atEnd: (end === 1) !== back });
-      rec.joins.push({ inst: inst, leg: key.split('/')[1] });
+      if (inst.joinPipe(key.split('/')[1], pipeEnd(rec.flowEl, pts, end)) === false) return;   // a port it draws itself
+      rec.joins.push({ inst: inst, id: id, leg: key.split('/')[1] });
     });
   }
 
@@ -1071,14 +1206,18 @@
   var PIPE_TEMP_STEP_C = 0.5;
   function updatePipes(s) {
     var d = driver();
-    var paint = window.StdPipe && window.StdPipe.phaseTempColor;
+    var S = window.StdPipe;
     pipeFlow.forEach(function (rec) {
       var lf = (d && d.pipeFlow && s && rec.id) ? d.pipeFlow(rec.id, s) : null;
-      if (s && paint && rec.id && rec.phase && d && d.pipeTemp) {
-        var tc = d.pipeTemp(rec.id, s), ph = (lf && lf.phase) || rec.phase;
-        if (tc != null && !isNaN(tc) && (ph !== rec.drawnPhase || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C))) {
-          rec.drawnPhase = ph; rec.drawnTemp = tc;
-          var c = paint(ph, tc);
+      if (rec.id && rec.phase) {
+        var tc = s && d && d.pipeTemp ? d.pipeTemp(rec.id, s) : null, ph = (lf && lf.phase) || rec.phase;
+        if (tc == null || isNaN(tc)) tc = rec.temp == null ? 60 : rec.temp;   // no live temperature: as authored
+        // steam by volume, to the whole per cent, and how far it has settled (std_pipe dress)
+        rec.v = ph === 'water' && lf && lf.v > 0 ? Math.round(lf.v * 100) / 100 : 0;
+        rec.strat = rec.v > 0 ? Math.round((lf.strat || 0) * 20) / 20 : 0;
+        if (ph !== rec.drawnPhase || rec.v !== rec.drawnV || !(Math.abs(tc - rec.drawnTemp) < PIPE_TEMP_STEP_C)) {
+          rec.drawnPhase = ph; rec.drawnTemp = tc; rec.drawnV = rec.v;
+          var c = S.fluidAt(ph, tc, rec.v);
           if (c.bore !== rec.bore && rec.boreEl) rec.boreEl.setAttribute('stroke', c.bore);
           if (c.flow !== rec.flow && rec.flowEl) rec.flowEl.setAttribute('stroke', c.flow);
           rec.bore = c.bore; rec.flow = c.flow;
@@ -1093,14 +1232,14 @@
       if (active !== rec.active) {
         rec.active = active;
         rec.flowEl.style.animationPlayState = active ? 'running' : 'paused';
-        rec.flowEl.style.opacity = active ? 0.92 : 0.25;
       }
-      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir].join('|');
+      var key = [rec.bore, rec.flow, active, rec.speed, rec.dir, rec.drawnPhase, rec.v, rec.strat].join('|');
       if (key !== rec.joinKey) {
         rec.joinKey = key;
+        if (rec.drawnPhase) S.dress(rec.flowEl, { phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat, moving: active });
         rec.joins.forEach(function (j) {
           j.inst.paintLeg(j.leg, { bore: rec.bore, flow: rec.flow, moving: active, speed: rec.speed || 0,
-            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25 });
+            rev: rec.dir < 0, sys: lf ? lf.sys : '', still: 0.25, phase: rec.drawnPhase, temp: rec.drawnTemp, v: rec.v, strat: rec.strat });
         });
       }
     });
@@ -1296,7 +1435,8 @@
       b.b = parseFloat(cs.borderBottomWidth) || 0;
     }
     el.style.left = (-(o.l + b.l)).toFixed(2) + 'px';
-    el.style.top = (-(o.t + b.t)).toFixed(2) + 'px';
+    var drvT = driver(), trim = (drvT && drvT.haloTrim && drvT.haloTrim()[id]) || 0;   // a caption right above the reading
+    el.style.top = (trim - (o.t + b.t)).toFixed(2) + 'px';
     el.style.right = (-(o.r + b.r)).toFixed(2) + 'px';
     el.style.bottom = (-(o.b + b.b)).toFixed(2) + 'px';
   }
@@ -1440,7 +1580,7 @@
       var el = a[i], tag = el.localName, cs = getComputedStyle(el);
       if (tag === 'text' || tag === 'foreignObject' || tag === 'animate' || tag === 'animateTransform' ||
           tag === 'animateMotion' || tag === 'set' || cs.display === 'none' || cs.visibility === 'hidden' ||
-          +cs.opacity === 0 || (cs.animationName && cs.animationName !== 'none')) { drop.push(b[i]); continue; }
+          +cs.opacity === 0 || el.hasAttribute('data-no-outline') || (cs.animationName && cs.animationName !== 'none')) { drop.push(b[i]); continue; }
       if (b[i].hasAttribute('id')) b[i].removeAttribute('id');
       /* NO data-* HOOKS. The board finds its live parts by attribute across the DOM — StdPipe's flow
        * tick writes stroke-dashoffset to every `polyline[data-dash-cyc]` each frame, the port scan
@@ -1458,6 +1598,8 @@
         if (v && v.indexOf('url(') === 0) b[i].setAttribute(pp, '#fff');
         if (b[i].style && b[i].style[pp] && b[i].style[pp].indexOf('url(') === 0) b[i].style[pp] = '#fff';
       });
+      // `data-no-outline` (above) marks a group whose shapes are only inside the object because a clip path cuts them:
+      // unclipped, full-width water made the outline a box round the steam generator and the pressurizer.
       // Same for clip paths, masks and <use>: each is a live reference into the component's own
       // defs, which the component rewrites (a level clip, a moving rect) — and a reference is enough
       // to invalidate the clone's filter every time the original changes.
@@ -1491,10 +1633,11 @@
   // Everything a lit item's art box CONTAINS is lit with it (a card's buttons and readouts, the
   // label engraved beside a vessel), so a lit panel never shows dim buttons on a bright card.
   function focusExpand(ids) {
-    var lit = {}, boxes = [];
+    var lit = {}, boxes = [], d = driver(), hw = (d && d.haloWith && d.haloWith()) || {}, lw = (d && d.litWith && d.litWith()) || {};
     ids.forEach(function (id) {
       if (!tiles[id]) return;
       lit[id] = true;
+      (hw[id] || []).concat(lw[id] || []).forEach(function (m) { if (tiles[m]) lit[m] = true; });   // a valve's button and words stay lit with it
       var b = focusArtBox(id);
       if (b) boxes.push(b);
     });
@@ -1502,7 +1645,7 @@
       if (lit[id]) return;
       var t = tiles[id], it = itemById(id);
       var m = it && it.kind === 'text' ? 14 : 4;
-      var x0 = t.offsetLeft, y0 = t.offsetTop, x1 = x0 + t.offsetWidth, y1 = y0 + t.offsetHeight;
+      var x0 = t.offsetLeft - (t.classList.contains('bd-mid') ? t.offsetWidth / 2 : 0) /* a centred caption's left is its middle */, y0 = t.offsetTop, x1 = x0 + t.offsetWidth, y1 = y0 + t.offsetHeight;
       for (var i = 0; i < boxes.length; i++) {
         var b = boxes[i];
         if (x0 >= b.l - m && y0 >= b.t - m && x1 <= b.r + m && y1 <= b.b + m) { lit[id] = true; break; }
@@ -1542,13 +1685,14 @@
       var lit = !on || (p.a != null && p.b != null ? (litSet[p.a] && litSet[p.b]) : litSet[p.a || p.b]);
       p.els.forEach(function (el) { el.classList.toggle('bd-dim', !lit); });
     });
+    if (leadSvg) [].forEach.call(leadSvg.childNodes, function (g) { g.classList.toggle('bd-dim', on && !litSet[g.getAttribute('data-of')]); });   // a line dims with its reading
   }
 
   /* SCOPE. spec: null (the whole board) | { names: [regions or focus names], lit: [extra names] }.
    * Deduped by content, so the UI calls it every broadcast for free. */
   function setScope(spec) {
     if (!stage) return;
-    var key = spec ? JSON.stringify([spec.names || [], spec.lit || [], spec.ids || [], !!spec.tag, !!spec.spot]) : null;
+    var key = spec ? JSON.stringify([spec.names || [], spec.lit || [], spec.ids || [], !!spec.tag, !!spec.spot, spec.omit || []]) : null;
     if (key === focus.key) return;
     focus.key = key;
     if (!halosMeasured) measureHalos();     // BEFORE any dimming: the art-box measure reads ink
@@ -1564,6 +1708,8 @@
       var tagD = spec.tag ? driver() : null, tagIt = tagD && tagD.tagItem ? tagD.tagItem() : null;
       if (tagIt && tiles[tagIt] && seed.indexOf(tagIt) === -1) seed.push(tagIt);
       focus.lit = focusExpand(seed);
+      // `omit`: items the expansion caught that the caller wants dim (a lesson: the rod position over the vessel's drives).
+      if (spec.omit) focus.lit = focus.lit.filter(function (id) { return spec.omit.indexOf(id) === -1; });
       focus.lit.forEach(function (id) { tiles[id].classList.add('bd-lit'); });
     }
     if (dim !== focus.dim) {
@@ -1632,6 +1778,17 @@
     var rec = comps[id];
     return !!(rec && rec.inst && rec.item && !NOT_ART[rec.item.comp]);
   }
+  /* A valve's outline follows its art, so the OPEN / CLOSE button beside it is ringed on its own: the step says "click the MSIV", and
+   * the button is where to click (2026-12-23). On the button's own tile, so the ring keeps the size of CONFIRM? too. */
+  function stepKeys(id) {
+    var d = driver(), mates = (d && d.haloWith && d.haloWith()[id]) || [];
+    return mates.filter(function (m) { return tiles[m] && buttonEls[m]; }).map(function (m) { return tiles[m]; });
+  }
+  function stepKeyRing(id, kind) {
+    stepKeys(id).forEach(function (t) {
+      t.classList.toggle('bd-key-press', kind === 'press'); t.classList.toggle('bd-key-watch', kind === 'watch');
+    });
+  }
   function setStepOutlines(spec) {
     if (!stage) return [];
     var want = {}, order = [];
@@ -1647,6 +1804,7 @@
       var el = focus.stepOl[id];
       if (el.parentNode) el.parentNode.removeChild(el);
       delete focus.stepOl[id];
+      stepKeyRing(id, null);
       if (haloEls[id]) haloEls[id].classList.remove('bd-halo-sil');
     });
     if (!order.length) return order;
@@ -1666,6 +1824,7 @@
       }
       el.classList.toggle('bd-step-press', want[id] === 'press');
       el.classList.toggle('bd-step-watch', want[id] === 'watch');
+      stepKeyRing(id, want[id]);
     });
     return order;
   }
@@ -1683,7 +1842,7 @@
     unmount();
     host = hostEl;
     ctx = context || {};
-    doc = window.RD_PWR_BOARD_DOC;
+    doc = ctx.doc || window.RD_PWR_BOARD_DOC;   // ctx.doc: the phone's own arrangement of the same parts (ui/phone_view.js), already patched
     if (!doc) return;
     // Driver-injected control tiles (kept in driver code so they survive board_data.js
     // regeneration). Appended once, deduped by id — mutating the shared doc is safe because
@@ -1691,8 +1850,8 @@
     var drv0 = driver();
     // Absolute geometry corrections to the generated doc, applied before anything is built.
     // See the driver's DOC_PATCHES for why these live in code rather than in board_data.
-    if (drv0 && drv0.docPatches) drv0.docPatches(doc);
-    if (drv0 && drv0.extraItems) {
+    if (!ctx.doc && drv0 && drv0.docPatches) drv0.docPatches(doc);
+    if (!ctx.doc && drv0 && drv0.extraItems) {
       var extra = drv0.extraItems() || [];
       for (var ei = 0; ei < extra.length; ei++) {
         if (!itemById(extra[ei].id)) doc.items.push(extra[ei]);
@@ -1700,7 +1859,15 @@
     }
     host.innerHTML = '';
     wrap = h('div', { className: 'pwr-board-wrap' });
-    stage = h('div', { className: 'pwr-board-stage' });
+    stage = h('div', { className: 'pwr-board-stage' + (drv0 && drv0.cardSkin ? ' bd-cards' : '') });
+    /* A HELD KEY IS ONE PRESS. The browser clicks a focused button again at every repeat of a held Enter, and a button whose next
+     * press undoes or confirms the last ran away: MEASURED 2026-12-23, 0.5 s on the MSIV button closed and opened it 11 times past
+     * its two-press guard, and on SCRAM sent scram, then reset_rps. Every button on the board and its trip-block panel; only the
+     * number arrows repeat (the rod keys time their own hold). verify_start_slb.js gates it. */
+    (ctx.keyHosts || []).concat(stage).forEach(function (k) { k.addEventListener('keydown', function (e) {
+      if (!e.repeat || (e.key !== 'Enter' && e.key !== ' ') || !e.target.closest) return;
+      if (e.target.closest('button') && !e.target.closest('.bd-num-steps')) e.preventDefault();
+    }); });
     underSvg = document.createElementNS(RD.BoardH.svgNS, 'svg');
     underSvg.setAttribute('width', CANVAS_W);
     underSvg.setAttribute('height', CANVAS_H);
@@ -1744,6 +1911,8 @@
       stage.appendChild(el);
     });
 
+    if (!ctx.doc && drv0 && drv0.leaders) buildLeaders(drv0.leaders());   // the phone draws its own (ui/phone_view.js)
+
     /* THE "SIMULATION PAUSED" VEIL WAS REMOVED 2026-08-11 *(OWNER DIRECTIVE: "Remove the
      * sim paused popup at the start. Sim should start running not paused. The plant
      * selection menu has replaced its function.")*.
@@ -1768,8 +1937,10 @@
     // Board-wide release for hold buttons — see endMomentary/buildButton.
     releaseHandler = function () { endMomentary(); };
     document.addEventListener('pointerup', releaseHandler);
+    hiddenRelease = function (e) { if (document.hidden) releaseHandler(e); };
     document.addEventListener('pointercancel', releaseHandler);
     window.addEventListener('blur', releaseHandler);
+    document.addEventListener('visibilitychange', hiddenRelease);   // a phone that goes to another app may send no blur
 
     /* #717 BACKSTOP. The real fix is `overflow: clip` on .pwr-board-wrap (pwr_board.css),
      * which stops the wrap being a scrollport at all. This catches the cases that CSS
@@ -1819,6 +1990,7 @@
       document.removeEventListener('pointerup', releaseHandler);
       document.removeEventListener('pointercancel', releaseHandler);
       window.removeEventListener('blur', releaseHandler);
+      document.removeEventListener('visibilitychange', hiddenRelease);
       releaseHandler = null;
     }
     if (scrollGuard) {
@@ -1837,7 +2009,7 @@
       if (inst && inst.destroy) { try { inst.destroy(); } catch (e) {} }
     });
     if (host) host.innerHTML = '';
-    host = null; wrap = null; stage = null; underSvg = null; pausedEl = null;
+    host = null; wrap = null; stage = null; underSvg = null; leadSvg = null; pausedEl = null;
     comps = {}; tiles = {}; valueEls = {}; buttonEls = {}; numberEls = {}; scramEls = {};
     ports = {}; nudge = {}; pipeFlow = []; lastSnap = null;
     haloBox = {}; haloEls = {}; halosMeasured = false;
@@ -1889,6 +2061,26 @@
             rec._cue = cue;
           }
         }
+        /* THE ALARM CUE (2026-12-18, readoutAlarms in the driver): one class and one tag attribute,
+         * written only when they change — no per-paint work beyond the comparison. */
+        if (d.valueAlarm) {
+          var al = d.valueAlarm(rec.item, s), acls = al ? al.cls : '', atag = al ? al.tag : '';
+          if (rec._acls !== acls) {
+            if (rec._acls) rec.el.classList.remove(rec._acls);
+            if (acls) rec.el.classList.add(acls);
+            rec._acls = acls;
+          }
+          /* The HI/LO tag is a real (empty) span, drawn by its own ::before from data-tag: a measurable rect
+           * for the gate (a pseudo-element on the reading has none), and no text added to the reading. */
+          if (rec._atag !== atag) {
+            if (atag && !rec.tagEl) {
+              rec.tagEl = document.createElement('span'); rec.tagEl.className = 'ro-tag';
+              rec.el.insertBefore(rec.tagEl, rec.el.firstChild);
+            }
+            if (rec.tagEl) { if (atag) rec.tagEl.setAttribute('data-tag', atag); else rec.tagEl.removeAttribute('data-tag'); }
+            rec._atag = atag;
+          }
+        }
         var out = d.valueFor ? d.valueFor(rec.item, s) : null;
         if (out == null) return;
         var text = typeof out === 'object' ? out.text : out;
@@ -1896,9 +2088,17 @@
         if (typeof out === 'object') {
           if (out.unit != null && rec.unitEl.textContent !== out.unit) rec.unitEl.textContent = out.unit;
           if (out.color && rec.el.style.color !== out.color) rec.el.style.color = out.color;
+          /* WORDS in place of the number (#973): they start at `wordsAt` and run right, in a smaller size. A right-anchored
+           * readout grows left, and eleven letters ran across the pressurizer. */
+          if (rec._words !== out.wordsAt) {
+            rec.el.style.left = (out.wordsAt != null ? out.wordsAt : rec.item.left) + 'px';
+            rec.el.style.transform = out.wordsAt != null ? 'none' : '';
+            rec.el.style.fontSize = (out.wordsAt != null ? 13 : rec.item.fontSize) + 'px';
+            rec._words = out.wordsAt;
+          }
         }
         // A reading drawn in an ALARM colour keeps its hue under scope dimming (#811).
-        var hueOn = !!(out && typeof out === 'object' && out.color && ALARM_HUES[String(out.color).toLowerCase()]);
+        var hueOn = !!rec._acls || !!(out && typeof out === 'object' && out.color && ALARM_HUES[String(out.color).toLowerCase()]);
         if (rec._hue !== hueOn) { rec.el.classList.toggle('bd-alarm-hue', hueOn); rec._hue = hueOn; }
       });
       // numbers reflect sim state unless being edited
@@ -1918,8 +2118,8 @@
         /* Hidden (#69, 2026-12-14): driver.numberHidden — a box whose demand nothing reads right now. Visibility,
          * not display, so the board's geometry never moves. */
         var nhid = d.numberHidden ? !!d.numberHidden(rec.item, s) : false;
-        if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; }
-        if (rec.input.disabled !== ndis) rec.input.disabled = ndis;
+        if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; zonesOld = true; }
+        if (rec.input.disabled !== ndis) { rec.input.disabled = ndis; rec.tileEl.classList.toggle('bd-num-locked', ndis); }
         // Display unit, resolution and range hint (#238). Driven every frame like the value
         // itself, because a units change is not an event the board is told about — it just
         // renders again. All three are no-ops in US, where the driver hands back exactly what
@@ -1969,12 +2169,21 @@
         var str = v.toFixed(rec.digits);
         if (rec.input.value !== str) rec.input.value = str;
       });
+      if (zonesOld) { zonesOld = false; clipZones(); }
       // button select/disable states
       Object.keys(buttonEls).forEach(function (id) {
         var btn = buttonEls[id];
         var it = itemById(id);
         var on = d.buttonActive ? !!d.buttonActive(it, s) : false;
         btn.classList.toggle('bd-active', on);
+        if (d.buttonFit) {
+          var fit = d.buttonFit(it, s) || '';
+          if (btn._fit !== fit) {
+            ['g', 'w', 'y', 'r'].forEach(function (k) { btn.classList.toggle('bd-fit-' + k, k === fit); });
+            btn._fit = fit;
+          }
+          if (d.buttonSelects && d.buttonSelects(it) && btn._sel !== on) { btn.setAttribute('aria-pressed', on ? 'true' : 'false'); btn._sel = on; }
+        }
         // Warning (yellow) state — independent of the authored active color, for genuine
         // "needs attention" conditions on the green/yellow/red scale.
         var warn = d.buttonWarn ? !!d.buttonWarn(it, s) : false;
@@ -2002,6 +2211,8 @@
         setBadge(btn, badge);
         var dis = d.buttonDisabled ? !!d.buttonDisabled(it, s) : false;
         if (btn.disabled !== dis) btn.disabled = dis;
+        var bt = d.buttonTitle ? d.buttonTitle(it, s) : null;
+        if (bt && btn.title !== bt) { btn.title = bt; btn.setAttribute('aria-label', bt); }
         /* A caption that carries state (#35, driver.buttonLabel); null restores the authored label. A label longer
          * than the authored one steps the font down so it stays on one line (RESET SCRAM in an 80 px button). */
         if (d.buttonLabel && btn.firstChild && btn.firstChild.nodeType === 3) {
@@ -2042,18 +2253,22 @@
       if (d.afterRender) d.afterRender(s);
     }
     updatePipes(s);
+    if (RD.FailArt) RD.FailArt.render(stage, s);   // leaks drawn at the hole (pwr_failart.js); after the pipes it stands on
   }
 
   RD.PwrBoard = {
+    pipeEnd: pipeEnd,
     mount: mount,
     unmount: unmount,
     render: render,
     isMounted: function () { return !!stage; },
+    releaseHeld: endMomentary,   // the phone rebuilds the board under a finger (ui/phone_view.js)
     // The shell pushes play/pause here — see setRunning's header for why render() cannot.
     setRunning: setRunning,
     // Programmatic momentary rod drive (keyboard ↑/↓) — delegates to the plant driver's
     // tap-or-hold machine so speed (S/M/F), tap-vs-hold and the pressed cue all match a click.
     driveRod: function (group, direction, down) { var d = driver(); return !!(d && d.driveRod && d.driveRod(group, direction, down)); },
+    layout: layout,   // the phone gives the plant another size inside the same board (ui/board_phone_cards.js)
     refreshLayout: function () { layout(); if (scanPorts()) buildPipes(); },
     rescanPorts: function () { if (scanPorts()) buildPipes(); },
     ports: function () { return ports; },
@@ -2071,15 +2286,17 @@
     // Every place a pipe meets a fitting, with what each side DRAWS (read off the page). For board_check.
     pipeJoints: function () {
       var out = [];
-      function look(bore, f) {
+      function look(bore, f) {   // colour, what is in it, moving or not, how fast
         var state = f.style.animationPlayState;   // the speed and direction of a line that is stopped show nowhere
-        return [bore.getAttribute('stroke'), f.getAttribute('stroke'), state].concat(state === 'paused' ? [] :
+        return [bore, f.getAttribute('stroke'), f.__drawn || '', state].concat(state === 'paused' ? [] :
           [f.getAttribute('data-dash-cyc'), f.getAttribute('data-dash-sign')]).join(' ');
       }
       pipeFlow.forEach(function (rec) {
         rec.joins.forEach(function (j) {
-          var L = j.inst.legEls(j.leg);
-          out.push({ pipe: rec.id, leg: j.leg, pipeDraws: look(rec.boreEl, rec.flowEl), legDraws: look(L.bore, L.flow) });
+          var L = j.inst.legEls(j.leg), b = L && L.bore;
+          if (!b) return;   // shut: it draws nothing of the pipe's
+          out.push({ pipe: rec.id, leg: j.leg, item: j.id, pipeDraws: look(rec.boreEl.getAttribute('stroke'), rec.flowEl),
+            legDraws: look(L.fill ? b.getAttribute('fill') : b.getAttribute('stroke') || b.getAttribute('stop-color'), L.flow) });
         });
       });
       return out;
@@ -2108,6 +2325,7 @@
     pointAt: function (names) { return pointAt(names); },
     clearPointers: function () { clearPointers(); },
     // A walkthrough step's standing silhouettes (see setStepOutlines): null clears them.
+    stepKeys: function (id) { return stepKeys(id); },   // the keys that work a drawn valve
     setStepOutlines: function (spec) { return setStepOutlines(spec); },
     stepOutlineState: function () {
       var o = {};
@@ -2132,7 +2350,23 @@
       // itemIdFor() and every hit test still resolve to the same item.
       return (id && tiles[id]) ? haloFor(id) : null;
     },
-    // The maintenance-tag prop (TMI-2): show/hide a TAGGED badge over the AFW valve tile.
+    /* The smallest card that holds a control, as a halo to light (#972). Found by where things are, not from a list: a card is a tile
+     * of class bd-card, or bd-cell for a small card standing on a bigger one (ECCS on INVENTORY). A control on no card gives its own halo. */
+    controlCard: function (label) {
+      var isCard = function (e) { return e.classList.contains('bd-card') || e.classList.contains('bd-cell'); };
+      var d = driver(), id = d && d.controlLabelItem ? d.controlLabelItem(label) : null, t = id && tiles[id];
+      if (!t) return null;
+      if (RD.BoardCards && RD.BoardCards.state().on) { var key = ((d.haloWith && d.haloWith()[id]) || [])[0]; return haloFor(key && buttonEls[key] ? key : id); }   // the new board has no cards: the control itself, a valve's OPEN / CLOSE key, on its tab
+      if (isCard(t)) return haloFor(id);
+      var r = t.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, best = null, area = Infinity;
+      Object.keys(tiles).forEach(function (k) {
+        if (k === id || !isCard(tiles[k])) return;
+        var c = tiles[k].getBoundingClientRect();
+        if (c.left <= x && c.right >= x && c.top <= y && c.bottom >= y && c.width * c.height < area) { best = k; area = c.width * c.height; }
+      });
+      return haloFor(best || id);
+    },
+    // The maintenance-tag prop (TMI-2): show/hide a repair tag over the AFW valve tile.
     /* `opts.compact` — THE WALKTHROUGH'S TAG (owner playtest of pwr_tmi2_meltdown, 2026-11-13, item
      * 3: "Needs a small caution tag hanging over the AFW valve. this is why the crew didnt see the
      * valve was closed."). The scenario prop above covers the valve on purpose; this one is a third
@@ -2144,9 +2378,11 @@
       var host = id && tiles[id];
       if (!host) return;
       var tag = host.querySelector('.bd-maint-tag');
+      var key = d.tagHides && tiles[d.tagHides()];   // a tag over the valve is over its button: the button's word would say which way the valve is
+      if (key) key.style.visibility = tagId && visible && !(opts && opts.compact) ? 'hidden' : '';
       if (!!(tagId && visible)) {
         if (!tag) {
-          tag = h('div', { className: 'bd-maint-tag bd-mono' }, 'TAGGED');
+          tag = h('div', { className: 'bd-maint-tag bd-mono' });
           host.appendChild(tag);
         }
         /* `opts.tip` — the TMI start's tag (owner, 2026-12-11): full size over the valve, and a click
@@ -2156,7 +2392,7 @@
           tag.setAttribute('data-mode', mode);
           tag.classList.toggle('bd-tag-compact', mode === 'compact');
           tag.classList.toggle('bd-tag-lift', mode === 'lift');
-          tag.textContent = mode === 'compact' ? 'CAUTION' : 'TAGGED';
+          tag.textContent = mode === 'compact' ? 'CAUTION' : '';   /* no word on the full-size tag (owner, 2026-12-23: "remove the word \"TAGGED\" from the tag on the AFW valve"): a blank paper tag, its story in the hover */
           tag.title = mode === 'lift' ? opts.tip : '';
         }
         tag.style.display = '';
@@ -2205,7 +2441,46 @@
       }
       return best;
     },
+    // The id of the drawn pipe within `slack` board px of a point (client coordinates), the nearest one, or null.
+    pipeIdAt: function (clientX, clientY, slack) {
+      var ss = stage && stageScale(), best = null, near = Infinity;
+      if (!ss) return null;
+      var x = (clientX - ss.rect.left) / ss.scale, y = (clientY - ss.rect.top) / ss.scale;
+      pipeFlow.forEach(function (p) {
+        for (var i = 1; i < p.pts.length; i++) {
+          var a = p.pts[i - 1], dx = p.pts[i][0] - a[0], dy = p.pts[i][1] - a[1], l2 = dx * dx + dy * dy;
+          var u = l2 ? Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / l2)) : 0;
+          var far = Math.hypot(x - a[0] - u * dx, y - a[1] - u * dy) - p.d / 2;
+          if (far <= (slack || 0) && far < near) { near = far; best = p.id; }
+        }
+      });
+      return best;
+    },
     // The tile element for an item id — the thing the inspection glow goes on.
     tileFor: function (id) { return (id && tiles[id]) || null; }
   };
+})();
+
+/* THE PRESS THAT ENTERS A NUMBER BOX SELECTS THE WHOLE NUMBER (newcomers, 1.12.0-rc4, 2026-12-27). MEASURED in Chromium and WebKit: one click on SET PZR PRESSURE put the
+ * cursor inside 2235, "7" made it 27235, and Enter sent the maximum, 2500. Now typing replaces the number. Every number box of the page: the board's on every layout and the
+ * `.num-input` boxes (the arrow rule below is the board's only: "Freeze at" in the instrument list has the browser's own arrows, which this code does not see). The selection is made when that press ends, or on the focus where no mouse is down (Tab, a tap: its focus comes after the finger left). A second press
+ * places the cursor as usual (not a second TAP on a number that is still the old one: Safari's engine put the cursor before it, and 2200 went in as 22002235, the maximum), and a press that was dragged keeps what it selected. The first click after an arrow selects the whole number too (gauntlet, 1.12.0-rc7: 2200 typed there went in as 22220036 and sent 2500 psi, which opened the relief valve); the next one, or one in a number being typed, places the cursor. NOT ON THE FOCUS OF A MOUSE PRESS (GitHub run 52184001699, 2026-12-27): the press then begins
+ * inside a selected text, which Chromium does not treat as a new one. MEASURED: a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. */
+(function numberBoxes() {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  var fresh = null, at = null, old = null, down = false, touch = false, again = 0;
+  function box(t) { return t && t.tagName === 'INPUT' && !t.readOnly && !t.disabled && t.closest && (t.closest('.bd-num-frame') || (t.type === 'number' && t.classList.contains('num-input'))) ? t : null; }
+  document.addEventListener('pointerdown', function (e) { at = { x: e.clientX, y: e.clientY }; down = true; touch = e.pointerType === 'touch'; if (document.activeElement === e.target) fresh = null; }, true);
+  ['pointerup', 'pointercancel', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { down = false; }, true); });
+  document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (!i) return; old = i.nbOld = i.value; if (!down) i.select(); else if (i.type !== 'number') i.setSelectionRange(0, 0); });   // the selection it had when it was left is no place to press on either
+  document.addEventListener('click', function (e) {
+    var i = box(e.target), first = i && (i === fresh || (touch && i.value === i.nbOld) || (i.nbArrow != null && i.value === i.nbArrow)); fresh = null; if (i) i.nbArrow = null;
+    if (!first || (at && Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 4)) return;
+    i.select(); clearTimeout(again); again = setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);
+  });
+  document.addEventListener('input', function () { clearTimeout(again); }, true);   // a digit typed before that second selection stays: on a slow computer 75 went in as 5 (GitHub run 52272911007)
+  document.addEventListener('keydown', function (e) {   // the board's boxes have their own Escape
+    var i = e.key === 'Escape' && box(e.target); if (!i || i.closest('.bd-num-frame')) return;
+    e.preventDefault(); e.stopPropagation(); if (old != null) { i.value = old; i.dispatchEvent(new Event('input', { bubbles: true })); } i.blur();
+  }, true);
 })();

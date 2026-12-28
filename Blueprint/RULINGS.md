@@ -92,6 +92,11 @@ and a quote.
 
 ## Design criteria, curriculum and the premise
 
+- **The operator manual leaves out most deviations from the reference plant, and keeps one short page on how this
+  plant differs from a real one.** *(OWNER, 2026-12-23: "We should discuss the content of the manual. I don't think it
+  needs to include every deviation from the reference plant for example.")* *(OWNER RULING, 2026-12-23: "Keep it.")*, given
+  to the question whether to keep that page, about ten lines. The rewrite's outline and rules: `Blueprint/MANUAL_REWRITE.md`.
+- **The pressurizer sample sets the tone and length of the new manual.** *(OWNER RULING, 2026-12-23: "Looks ok.")*
 - **Authentic but accessible: the plant is its own simple teaching design; Ginna is a starting
   point.** *(OWNER DIRECTIVE, 2026-12-14: "My goal is "Authentic but accessible"")* *(OWNER
   DIRECTIVE, 2026-12-14: "Ginna is really just a starting point. My plant is its own design meant to
@@ -107,6 +112,9 @@ and a quote.
   or behaviors of our plant?" — clarified: "I meant the complexity to the user. Are the extra
   controls going to increase educational value or will they confuse the player? We should codify
   this decision making process.")*
+- **The NS Savannah is the next plant, after the current one is finished.** *(OWNER RULING, 2026-12-24: "Add it as an issue
+  and save info on the Savannah. This will be the next plant after we finish the current plant. This might be a good candidate
+  to copy completely with two loops and fewer simplifications than our current plant.")* Issue #975.
 - **Automating the RBMK/BWR builds is the goal behind `DESIGN_CRITERIA.md` §5.** *(OWNER,
   2026-08-02: "My goal is to eventually automate the building of the BWR and RBMK plants.")*
 - **Curriculum Tiers A and B ruled.** *(OWNER RULING, 2026-08-03: "Tier A looks good, make it so.
@@ -121,6 +129,10 @@ and a quote.
 - **Purge the instruments-vs-truth premise.** *(OWNER DIRECTIVE, 2026-08-03: "THR STATED PREMIS IS
   NOT INSTRUMENT VS TRUTH THE PREMIS IS TO TEACH PLANT DYNAMICS!!! We must purge the idea of the
   instruments vs truth premise from all documents.")*
+- **The misleading gauge is not the point, and is not showcased.** *(OWNER, 2026-12-24, on a website
+  section about a full level gauge while water is lost: "The gauge that misleads is an old artifact
+  from Claude at the beginning of this project that won't go away. It was made out to be the point of
+  the sim but obviously it's not suppoed to be.")* The facts stay inside the scenarios that have them.
 
 - **A live input box must do something.** *(OWNER DIRECTIVE, 2026-12-09: "Can we make the steam
   dump Manual button work? Also, if the user has an input box available they expect it to work.")*
@@ -128,6 +140,35 @@ and a quote.
   Tavg mode and the atmospheric dump setpoint unchangeable. A box the running plant does not read
   is darkened with a hover note saying when it is used, or made to work; it is not left live.
   Design question 4 (`DESIGN_CRITERIA.md`, orphan control) as a standing rule.
+- **A reading an alarm is watching turns the alarm's colour, steady, with a HI/LO tag.** *(OWNER
+  RULING, 2026-12-18: "Les go with your idea")* — answering the proposal "the number itself turns
+  amber or red, steady, with a small HI or LO tag beside it; no flashing; clicking an alarm tile to
+  locate its readout is separate, later work", itself a reply to his *(OWNER, 2026-12-18: "We could
+  indicate alarming numbers with a yellow or red box around them or similar. Thoughts?")*. Built as
+  `readoutAlarms` (`ui/diagram/board/pwr_board_wiring.js`) and `.ro-alarm-*` (`pwr_board.css`).
+  Refined the same day *(OWNER, 2026-12-18: "My only thought with the colored numbers is color
+  blind players and a box would bring more attention to it. We could still do the hi/low. We could
+  do a dashed amber box and a solid red box and color the numbers too. Thoughts on this? We could
+  do it with the vital strip too")*: triple encoding — coloured digits, HI/LO tag, and a box,
+  DASHED amber for caution and SOLID red for alarm, so line style alone separates them; the six
+  vital tiles get the same box and tag on their amber/red bands. All steady: the alarm tile keeps
+  the only flash (2026-12-17).
+- **The Three Mile Island walkthrough is removed; the Three Mile Island scenario is kept.**
+  *(OWNER RULING, 2026-12-22: "there are two old versions of three mile island in the walkthroughs that should be removed. I think we should just keep the scenario version unless you disagree.")*
+- **A selected board button's color is an indication, read from the instruments: green as it should be, white off or isolated and right to be, yellow abnormal but not dangerous, red off when it should not be.** *(OWNER RULING, 2026-12-22: "I think off and other buttons should be an indication with the color. If the system shouldn't be off at that time, the off button should be red.  I was thinking that yellow could be abnormal but not dangerous conditions of equipment like having it in manual.")*
+  White for a selected STOP or ISOLATE that is right was the answer earlier the same evening *(OWNER RULING, 2026-12-22: "1. Yes, white.")*.
+- **Coolant pump OFF stays red while the coolant boils, though stopping it is right.** *(OWNER RULING, 2026-12-22: "Coolant pump should be red in that instance since the operators will know the coolant is boiling but the plant might now")* Read as "might not".
+- **ECCS (emergency core cooling) STOP is red in the Three Mile Island scenario too.** *(OWNER RULING, 2026-12-22: "In the TMI incident it should make ECCS OFF red like it does in our plant in that situation normally")*
+- **The board's layout moves only when the player moves it.** *(OWNER RULING, 2026-12-22: "Don't automatically resize the bottom strip. It would be annoying to the player to have the diagram resize on them uncommanded.")*
+- **The old lessons are scrapped for a new design; the first one tours the three loops, then scrams.** *(OWNER RULING, 2026-12-22: "I want you to scrap the old lessons completely and come up with a novel lesson design. The old lessons were quickly thrown together and never fully refined.")* *(OWNER RULING, 2026-12-22: "start with a quick tour of the three loops and then a scram. This way they know a tiny bit about the plant before scramming.")*
+- **The pressurizer loses heat to the room (#855).** *(OWNER RULING, 2026-12-23: "Build the heat loss from the pressurizer.")*
+- **Startup Part 2: step 5's rods run at FAST, step 7's at MED (#972).** *(OWNER RULING, 2026-12-23: "Startup part 2, step 5, the rod should be in fast for this step. It takes too long in medium and players get bored.  Step 7 should be at medium.")*
+  Supersedes MED on step 5 and the agent's SLOW on step 7 (#870 layman S-10). Agent's build, not his words: step 6 names MED; step 7 plays 5× while the rods move (step 8's rung, his 2026-09-28 option D), so "steps 5, 6 7 should be at 10x" (#807 item 9) holds on 7 only once the rods stop; and step 7 is held to rod position 465, the count staying the graded target ("Guide, count is the target", 2026-09-26).
+  Real practice: WTSM 8.1 (ML11223A252), MANUAL: *"The rod speed is adjustable between 8 and 72 steps/min. ... The speed normally selected for manual operation is 48 steps/min."* So MED is the normal manual speed and FAST the top of the range; whether a crew withdraws at 72 on an approach to critical is UNSOURCED (`tools/find_source.js`, 45 documents). It does not change the ruling.
+- **Lessons stay last in the Main Menu until refined.** *(OWNER RULING, 2026-12-22: "last until we have them properly refined.")*
+- **The Instructor may pause a step to help the player recover, with a "Leave it" button.** *(OWNER RULING, 2026-12-22: "Yes, with a "Leave it" button")*
+- **The "if this goes wrong" notes come off the step cards once the Instructor covers them.** *(OWNER RULING, 2026-12-22: "Yes, remove the if this goes wrong text once the instructor can handle that.")* Agent's reading: note by note, only where the Instructor handles that exact case on screen.
+- **The website does not describe the BWR and RBMK.** *(OWNER RULING, 2026-12-22: "Remove info about the BWR and RBMK.")*
 
 ## The plant is the ground truth; evidence; testing order
 
@@ -164,9 +205,21 @@ and a quote.
   **2** a boron dose keeps running after a trip (#904); **3** the power-reduction walkthrough targets
   680 ppm, was 719 (#879, over #870's number); **4** the steam dump shuts itself when the plant gets
   too cold, the number to be sourced (#893); **5** close #891, #858, #588, #758, #925 and #896.
+- **Raise power is graded on ΔREF, not on rod counts.** *(OWNER RULING, 2026-12-14: "5. Yes")*, answering row 5 of
+  the realism list (`TUNING_LOG.md` 2026-12-14-develop-l). The ruling names the reading; the width of the band is
+  tuning (±1.5 °F held for 2 plant-minutes until 2026-12-23, then −1.5 to +5.0 °F in steps 4 to 7).
 - **CLOSE holds the atmospheric dump valve shut (#875).** *(OWNER RULING, 2026-12-11: "Yes", to "With
   your yes, CLOSE would hold it shut until you press AUTO or MAN.")*
-- **The schematic PORV follows the commanded position, like the lamp (#943).** *(OWNER RULING,
+- **The diagram is a true cutaway of the plant; indications may be wrong.** *(OWNER RULING, 2026-12-25: "The drawing
+  shows the real flow and in TMI but the indication in TMI is what is wrong. I think the diagram should be treated as a true
+  cutaway of the plant.")* Amends #943 below. The relief valve's disc, the flow in its line, the relief tank and its jet and the
+  burst disc are drawn as they are, Three Mile Island included; the word, every figure and every alarm stay instrumented. Hard
+  Rule 1 is unchanged: it binds the indications, and the drawing is the cutaway. One exception *(OWNER RULING, 2026-12-25:
+  "Yes", to "may a drill hide a leak until the player finds it?")*: `RD.FailArt.hide`, shown by default, set by no scenario; it
+  hides the leak effect only and never makes a valve or level drawing false. The rest of the drawing follows the same rule: levels,
+  boiling, colors, valve and rotor positions, dashes (`pwr_board_wiring.js` DR, one map, one switch). Behind `?failart=1` until
+  1.13 or later.
+- **The schematic PORV follows the commanded position, like the lamp (#943). AMENDED 2026-12-25 by the row above.** *(OWNER RULING,
   2026-12-12, on option 1 of the issue: "943 yes")* Disc, drawn relief-line flow and relief tank
   read `porv_indicator`; the tailpipe temperature stays the honest tell.
 - **The steam safety valve's part-open park stays (#871).** *(OWNER RULING, 2026-12-09: "Leave it")* Declined:
@@ -193,14 +246,19 @@ and a quote.
 - **The steam dump card shows the condenser interlock (C-9) in AUTO as in MAN.** *(OWNER, 2026-12-14: "Make the dump-interlock change")*
 - **The pressurizer pressure trips vote two out of three channels; one failed gauge alarms and trips nothing (realism review row 1).** *(OWNER RULING, 2026-12-14: "1. Yes", to "Before: one broken pressure gauge trips the reactor. After: one broken gauge sets off an alarm; the reactor keeps running. Real plants work this way.")* Built on lane/vote: `pwr2_protection` PZR_PRESS_CHANNELS, DESIGN_COMPANION §8.11, Manuals 12 §10.8.
 - **No further protection voting; the board keeps one gauge per item, and a gauge failure is simulated as a failure, not answered with redundant channels.** *(OWNER RULING, 2026-12-14: "More reading means more load on the computer and more complication. I don't see a need to add voting. If we want to simulate a gauge failure we could do that, just simulate it.", on the develop-m table proposing voting for SG level, steam pressure, containment pressure, pressurizer level and power range; and earlier the same day: "Where are you finding the other gauges?  We usually have one per item. Why complicate it with more gauges?")* *(OWNER RULING, 2026-12-14: "B.", to "Option A: keep it… Option B: remove it. One failed pressure gauge trips the reactor again, as before, and the plant is simpler.")* — the rc23 pressurizer pressure vote (row above) is REMOVED; that row is superseded.
+- **A reading may stand twice: on the board and beside the control that changes it.** *(OWNER RULING, 2026-12-25: "We can have more than one gauge per item for example we could have one on the board and one near the control that references it.")* Amends the row above: a second copy of the same reading, from the same
+  source, is allowed; redundant channels and voting are still out.
 - **One RCP button trips and starts all the reactor coolant pumps; no per-loop split.** *(OWNER RULING, 2026-12-18: "1: keep one button for the RCP.", to "(1) keep one button, or (2) split it into two loop buttons" — the 1979 loop B 73 min / loop A 101 min split is not playable; measured, moving the single trip anywhere in 30–101 min moves fuel damage only 139.9–141.3 min.)*
-- **Load reductions ramp, as raises do; UNLOAD and a turbine trip stay instant.** *(OWNER RULING, 2026-12-18: "We are ramping load up so it would make sense to ramp load down. It does feel very abrupt to cut load and it instantly drops.", after "The dump hides one of the major plant dynamics. How can we adjust?" — on his report mxt2uxpf: a one-step 100 → 75 MWe cut armed the C-7 loss-of-load dump, which carried 17 % and held power at 92 %; measured ramped at 2 or 4 %/min the dump never arms and power follows load to 74 % on Tavg alone.)* Same rate as the raise unless that rate arms C-7 on the way down. Source for the gradual path and the fast one: ML11216A094 (WAT 05): "A load change can be input gradually by the operator with the selection of a new demanded load and loading rate or rapidly via operation of the control valve position limiter."
+- **Load reductions ramp, as raises do; UNLOAD and a turbine trip stay instant.** — SUPERSEDED 2026-12-18 by the RATE box row below. *(OWNER RULING, 2026-12-18: "We are ramping load up so it would make sense to ramp load down. It does feel very abrupt to cut load and it instantly drops.", after "The dump hides one of the major plant dynamics. How can we adjust?" — on his report mxt2uxpf: a one-step 100 → 75 MWe cut armed the C-7 loss-of-load dump, which carried 17 % and held power at 92 %; measured ramped at 2 or 4 %/min the dump never arms and power follows load to 74 % on Tavg alone.)* Same rate as the raise unless that rate arms C-7 on the way down. Source for the gradual path and the fast one: ML11216A094 (WAT 05): "A load change can be input gradually by the operator with the selection of a new demanded load and loading rate or rapidly via operation of the control valve position limiter."
+- **A RATE box under LOAD on the turbine card sets how fast the load walks, both ways: typed like LOAD, MWe/min, arrows 1 MWe/min, default 5 MWe/min, ceiling 200 MWe/min; the card's TURBINE rpm row goes to make room.** *(OWNER RULING, 2026-12-18: "I think the rate limit setting might be beneficial but how would it fit on the board?", to the proposal "a Rate box, same kind of typed box as Load (type, Enter), MWe/min, arrows 1 MWe/min, default 5 MWe/min ... ceiling = the turbine valves' physical speed ... the actual load walks between Load and Rate both ways, UNLOAD and TRIP stay instant"; then "Put the rate box under load box and shift the other elements down."; "Default starting  ramp speed should be 5."; and, told the RATE row would take the TURBINE rpm row, "Do we need Rpm?  We could drop it". Earlier the same day: "No rate limit. What if we did a few 5 or 10mwe cuts instead of 25 clicks?" and "Don't make each click worth more than 1, I can type in the larger steps."; and "1. Let's add the load rate setting.")* Default source: Ginna UFSAR 10.1.2.1 (ML20339A040), "ramp increases of 5% of full power per min ... Similar step and ramp load reductions are possible" (5 %/min of 100 MWe = 5 MWe/min). The 200 MWe/min ceiling is the runback's sourced 200 %/min (WTSM 11.3), a lower bound on valve speed; no valve stroke time is in the corpus (UNVERIFIED). MEASURED (full power, rods untouched): a 100 → 75 MWe cut at 5 MWe/min never arms C-7 (peak signal 4.99977 %/min on 100 → 0), at 6 MWe/min it arms. UNLOAD, a turbine trip and the automatic runback stay instant. The rpm stays on the strip chart and the side-panel readouts. Supersedes the row above and the "Load reductions ramp" row's "Same rate as the raise unless that rate arms C-7" clause.
+- **Generator output trails the turbine valves through the steam path: a fast HP part (~0.25 s on half the power) and a reheater part on a 5 s lag (the other half); the steam the SG delivers still follows the valve, and a trip drops output at once. Declared, not sourced from Westinghouse (`pwr2_turbine` TURB.tau_reheat_s; DESIGN_COMPANION §8.57).** *(OWNER RULING, 2026-12-18: "1" — answering "Should I add the 7-second output lag? Options: 1. Add a lag of about 7 seconds between valve movement and generator output, marked as not sourced from Westinghouse ... 2. Keep the 0.1 s response."; refined the same day: "Let's make it a 5 second lag", with the reason "This is a small plant so I thought the short end is better. Plus I don't want people to wait too long".)* 5 s is the low end of the generic 5–10 s reheater range.
 - **Low-temperature overpressure protection (LTOP) arms automatically on temperature; no operator switch (#854, option A; a declared departure — a real plant arms it by an operator act).** *(OWNER RULING, 2026-12-11: "854 = A.")* Ledger row added 2026-12-14; the quote was recorded in BUILD_DECISIONS 2026-12-11-develop-h.
 - **Add a steam line break failure to the PWR.** *(OWNER RULING, 2026-12-14: "We should add a steam line break failure.", on the develop-n finding that PWR2 has no steam line break model, so the corrected high-high steam flow isolation could not be measured on a real break.)*
 - **Build a guided scenario for each steam line break location (inside containment, outside containment), after the break itself is done.** *(OWNER RULING, 2026-12-14: "When done with the steam leaks, create scenerios for both leak locations")*
 - **Containment starts at 0 psig (14.7 psia), the plant as operated (Ginna UFSAR ch6 §6.2.2.1.2.2), not the 1.0 psig analysis value (TS Bases B 3.6.4), so a small break does not trip on containment pressure first (#799).** *(OWNER RULING, 2026-12-15: "Yes", to "Start containment at 0 psig (normal operation), so the small break trips on low pressure first?")* MEASURED after: the 5 % small break trips at 1:10 on overtemperature delta-T and injects at 1:25 on low pressurizer pressure; containment does not reach 3.5 psig first.
-- **No repressurize step before the TMI-2 reactor coolant pump restart; the pump restarts at 0 subcooling margin and cavitates, as written.** *(OWNER RULING, 2026-12-16: "1. B", to "Option A: add a step at about 15 h... Option B: leave it as is.")*
-- **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
+- **SUPERSEDED 2026-12-23 (next entry): the list now raises the pressure first, as 1979 did, with HEATER AUTO before the last STOP.** **No repressurize step before the TMI-2 reactor coolant pump restart; the pump restarts at 0 subcooling margin and cavitates, as written.** *(OWNER RULING, 2026-12-16: "1. B", to "Option A: add a step at about 15 h... Option B: leave it as is.")*
+- **The Three Mile Island list after 3 h 20 min keeps 1979's order and the crew's reasons; the times follow our plant** (supersedes the next entry). *(OWNER RULING, 2026-12-23: "We don't have to follow their times exactly but we should try to have the same order and reasoning as much as possible.")*
+- **SUPERSEDED 2026-12-23 (above).** **The TMI-2 ECCS STOP cue keeps its graph, labelled simulator-only.** *(OWNER RULING, 2026-12-16: "3. Keep it")*
 - **Git tags: the July pre-launch tags are renamed prelaunch-v1.10.0 / prelaunch-v1.11.0, and v1.10.0 / v1.11.0 now mark the December releases (c98e8d03, 8b1e4d41).** *(OWNER RULING, 2026-12-16: "4. Yes change them", reversing the same day's "4. Leave as is for now.")*
 - **Cooldown Rate High and the overtemperature-approach alarm get a turn-off margin (deadband), a declared simulator margin, as SUBCOOL LOST has.** *(OWNER RULING, 2026-12-16: "2. Yes, add a turn off margin")*
 - **The website changelog has no bullet cap; one clear, concise bullet per change, larger new features first and small bug fixes last** (supersedes the 8-bullet cap). *(OWNER RULINGS, 2026-12-16: "You can have more than 8 bullets in the changelog but keep each bullet clear and concise." / "For the changes in the changelog order them so that the larger new features are first and small bugfixes last.")*
@@ -272,6 +330,15 @@ and a quote.
 - **Alpha, and the update-tracking page.** *(OWNER DIRECTIVE, 2026-08-04: "The next release will
   take the program out of pre-Alpha and into Alpha and bring back the update tracking page. Update
   tracking summaries/lists should be concise.")*
+- **Out of alpha with 1.12.0: the name is plain `X.Y.Z`.** *(OWNER DIRECTIVE, 2026-12-24: "Also, I
+  think v1.12 should take it out of alpha and into release. We don't need to say release just remove
+  the alpha stuff")* — supersedes "only after audit #831 closes" of 2026-12-09, and keeps that day's
+  numbering *(OWNER, 2026-12-09: "Keep the version numbering as we have it now and just drop the
+  alpha stuff")*. What shipped up to `Alpha 1.11.2` keeps its name: entries, seals, tags.
+- **1.12 ships the board of 1.12.0-rc3; the new board waits for 1.13.** *(OWNER, 2026-12-26: "I'm
+  having second thoughts about the new diagram being ready for v1.12. I'm thinking we push it until
+  it's perfect instead of trying to rush it into 1.12. We can get the other fixes out in 1.12 much
+  faster.")* `?board=new` opens it on test builds only, never on the live site or in the offline file.
 - **A release is not done until a Production deployment exists.** *(OWNER, 2026-08-04: "Let's fix
   the gap and release.")*
 - **Version and changelog ticked at the first push to `develop` after a release.** *(OWNER
@@ -315,7 +382,14 @@ and a quote.
   rc10, after the full test run", asked with the caveat that the R⚛D repo and tester URL are
   public while the lab's source repo is private, so the AGPL source offer is not settled.)* The
   bundle is Project_Gadget d059763 under `lab/`. Renamed the Atomic Sandbox (owner, 2026-11-06, relayed: "Let's lock it in. I like the suggestion of using atomic sandbox by itself whenever reactor dynamics context is clear. Also, yes on the colon."), and its link is a home-page row, not a Main Menu door (owner, 2026-11-06: "The Atomic Sandbox link should be on the home page not in the simulator selection page."). The row sits behind the preview-stage `lab` flag, so offering it on the public site is still his call.
-- **"Was this clear?" 👍/👎 under every walkthrough step; a 👎 offers the feedback form.** *(OWNER,
+- **Walkthrough text is plain language (#969).** *(OWNER, 2026-12-22: "I found a lot of issues with
+  jargon the average person will not know." … "theres a lot of poorly worded parts of the
+  walkthroughs. we should do a pass to clean them up."; on five before/after pairs: "Your writing
+  examples look good.")* The five pairs and the rules drawn from them are W8 in
+  `Blueprint/CHECKLIST_WRITING_GUIDE.md` §5. The pairs are what he approved; the rule list is the
+  agent's reading of them.
+- **Every walkthrough and scenario step ends with a feedback statement, not thumbs (supersedes the 2026-12-16 entry below).** *(OWNER, 2026-12-21: "I want to change the thumbs up/down after every step. Let's change it to a statement that says if they had any issues with the step to leave feedback. This makes it less ambiguous I think")* Built as "If you had issues with this step, leave feedback." ("leave feedback" opens the form from `step_rating` with the step as context; no rating filed). Departure, reported to him: "any" dropped so the line fits one row of the 268 px card column (272 vs 250 px, MEASURED). Leg-end and list-end "Was this clear?" thumbs unchanged.
+- **SUPERSEDED 2026-12-21 (above).** **"Was this clear?" 👍/👎 under every walkthrough step; a 👎 offers the feedback form.** *(OWNER,
   2026-12-16: "We should add the "what this clear" thumbs up/down to each walkthrough step
   discreetly below everything")* *(OWNER, 2026-12-16: "If they click things down, below it, it
   should ask them if they want to leave feedback and provide a link to the form.")* Built as the
@@ -467,3 +541,80 @@ and a quote.
   to 80 and 50 MWe and nearly shut on a full rejection (97 kg vented in 5 min against 13,543 kg at
   28 %), but over-cools on a half-load cut (power 109.3 % after 5 min). No Manuals/ chapter is
   written for the Simplified PWR.
+- **On a software-rendered computer the board gives up about a quarter of its frame rate so no readout blanks.** *(OWNER
+  RULING, 2026-12-18: "Let's do it" — given to "Do you accept 25 % fewer frames per second on your PC in exchange for no
+  blank readouts?")*. MEASURED: 4.1 to 3.1 frames/s at CPU x6; a board with nothing moving makes 3.5, so no layer cut
+  keeps 4.1 (`Diagnostic/TUNING_LOG.md`, session 2026-12-18-develop-f). Paint mode only; clock mode is unchanged.
+- **The standard PWR's free-play strip chart starts with net reactivity on it, beside Turbine Load, Reactor Power and Tavg.**
+  *(OWNER RULING, 2026-12-18: "I want the plant to start in free play showing reactivity on the strip chart as well")*.
+  `PROFILES.pwr.defaultSeries` in `ui/app.js`; walkthrough trend presets are unchanged.
+- **The strip chart draws the plant's own indication where there is one, in both display modes; physics only where nothing measures it, or where the
+  player picks it.** *(OWNER RULING, 2026-12-23: "If the plant has indications for it we should default the stirp chart to show them. eg. the indicated
+  power not the physics power.")*. Replaces the Learning-mode default of physics (`ui/app.js` `sideOf`).
+- **Lab efficiency rules adopted: notices answered only when a decision or the owner's wait changes; fresh builder past ~150k tokens; Haiku for mechanical work, Sonnet critics on low-risk lanes; re-checks read only the new diff; `tools/precritic.js` before every critic; a waiting full aggregate holds back new lab steps; sessions start in `~/dev/Reactor_Dynamics`.**
+  *(OWNER RULING, 2026-12-18: "Let's impliment the improvements" — given to a ranked list drawn from the Atomic Sandbox's
+  2026-11-08 to 2026-12-03 token and time decisions (`~/dev/Project_Gadget/lab/wiki/02 Decisions/`).)* Item 5 (the shared lock)
+  offered slots or windows without a pick; the agent chose a priority wait instead, as `tools/heavy_lock.js` records.
+- **Pressurizer spray with the coolant pump stopped comes from the charging pumps: same one control, weaker, none without a
+  charging pump or power, and the board says why (#973).**
+  *(OWNER RULING, 2026-12-23: "Go with your suggestion.")* Replaces the 2026-08-28 ruling "Leave the spray working during a
+  blackout to cover the lack of an aux spray. Declare the deviation." and #594's "Keep it, close the issue" (2026-09-21).
+  "Only have one set of spray controls" (2026-08-28) stands.
+- **Every release candidate runs the gauntlet.** *(OWNER RULING, 2026-12-24: "We should probably have fable put each RC through a gauntlet")*.
+  What the gauntlet is (`.claude/agents/gauntlet.md`) and that a HIGH blocks the push are ours, not the owner's words. A push that changes
+  only tests or tooling has nothing to play and skips it.
+- **Opus 5.6 writes, Fable reviews the writing.** *(OWNER RULING, 2026-12-24: "I think opus 5.6 is probably our strongest writer.", then "We could
+  have fable review.")*
+- **Walkthrough steps take the short form, on the desktop and on the phone: a goal line, numbered actions, the alarm line, a tick
+  list, and the rest behind More.**
+  *(OWNER RULING, 2026-12-24: "I like the shorter version of the walkthrough steps you showed me. We should do as you suggest for
+  both desktop and phone versions if you haven't already.")* Replaces the 2026-10-02 ruling on #819, "B" (keep the Background block
+  always open), for a step in the short form. That ruling stands for a step not yet converted. How to: `Blueprint/SHORT_STEP_GUIDE.md`.
+- **One simpler plant on the home page, not two; the Atomic Sandbox sits under Works in progress.** *(OWNER, 2026-12-25:
+  "On the home page atomic sandbox should be under work in progress. You also have two simplified/arcade plants. This is
+  supposed to be one plant not two.")* The one kept is the Arcade PWR (its own engine and board, the replacement ruled
+  2026-12-17); the Simplified PWR card and its flag are gone. Its code stays for old saves (`?engine=pwr_simple`) and
+  can be removed after v1.12.
+- **The shutdown starting conditions carry decay heat (#863).** *(OWNER, 2026-12-26: "863: yes, cold starts should probably
+  have some decay heat.")*
+- **After a failed scram with the reactor trip breakers still closed, the safety injection reset is refused (#829).** *(OWNER,
+  2026-12-26: "829: yes", to "should the safety injection reset be refused while the reactor trip breakers are still closed?")*
+- **A step's Background text: target three sentences, five the absolute most (#815).** *(OWNER, 2026-12-26: "815: three. Would it
+  make sense to make a target of three but 5 absolute max if necessary?")* Replaces the cap of 10 (2026-09-25, "C").
+  Importance decides, length second. *(OWNER, 2026-12-26: "I agree with that second writer that we don't want to cut
+  important info just to meet an arbitrary length."; the same day, on the scope: "I was also talking about worksteps.")*
+  So it covers all step text (goal line, numbered actions, checks, More), not only the Background.
+- **The Industry wording no player can reach is deleted; one plain wording is kept (#792).** *(OWNER, 2026-12-26: "792: delete.")*
+  Replaces the "two registers for every label" convention.
+- **1.12 ships the new desktop board and the new phone layout; the old board stays reachable as a link to a frozen copy, not as a
+  switch.** *(OWNER, 2026-12-26: "We have made so much progress should we move the new board to v1.12? That would save me from testing
+  twice if 12 will be short lived"; "We could hedge and put an option to use the old board."; then, to a Settings link to the frozen
+  1.12.0-rc3 instead of a switch: "The link makes sense".)* Replaces 1.13 for the board (2026-12-25, "Sounds good") and "Skip it" for
+  the old board. The Instructor becomes 1.13.
+- **The Main Menu has an Announcements section at its top.** *(OWNER, 2026-12-26: "On the top of the main menu I want to add an
+  announcements section. We can put announcements of new features and put the link for the v1.12 board.")* The entries are data in
+  `site/news.js`. Open by default for everyone, a first visit too *(OWNER, 2026-12-26: "Why start the announcements folded?  Most people
+  won't bother to open them I think")*; folded only by the player's own Hide, until a newer entry, or on a phone held sideways.
+- **The atmospheric dump valve is sized for this plant by measurement, not by scaling a real one (#876).** *(OWNER, 2026-12-26:
+  "For the atmo dump valve I think we should measure and decide the correct size for our plant not just go with a scaled down one
+  from real plant specs. I consider the real plant specs to be a starting point and reference.")* Replaces "scale by thermal
+  power" (2026-09-08, #659) for this valve. 4.98 % stands until a size is chosen.
+- **A walkthrough step has no separate checks: the numbered action is the check.** *(OWNER, 2026-12-26: "It shows checks below the
+  worksteps. Shouldn't checks be part of the worksteps?  The location under the steps is confusing as to when they should be
+  completed. Is it part of the current workstep or a later one?"; then "We could just make the check a part of the workstep. Why
+  does it have to be a separate line?")* What a check asks for stands in its action's own sentence. Replaces the section "Checks".
+- **Circle and X.** *(OWNER, 2026-12-26: "Is it possible to keep the numbers and put a circle to the left of the number of the step
+  the player is on.  When the step is completed put an X in the circle. The circle x is actually an industry standard for working and
+  completing worksteps.")* The number always stays. An action that falls back out loses its X.
+- **Only the workstep in work has an open circle.** *(OWNER, 2026-12-26, on the pictures: "It's showing circles for worksteps that are not in work. Only the in work workstep should have a circle.")* One open circle, on the highlighted
+  workstep; finished ones have the X, all others only their number. One that falls back out is the one in work again. "Keep ..." conditions are part of the wait they accompany, not worksteps.
+- **On a phone the finished worksteps fold.** *(OWNER, 2026-12-26: "On the phone we could hide the completed worksteps to save room")* One line over the workstep in work, "1 to 3 done"; a tap shows them. Desktop unchanged.
+- **A range to keep is a standing order with its own open circle.** *(OWNER, 2026-12-26: "We could have a standing orders kind of step that says to move the rods if X happens for example.  keep the open circle on it and bring attention to it when it become relevant.")* This amends "Only the workstep in work has an open circle": one on the
+  workstep in work, one on the standing order, never a third. When it is due it comes first, whatever else the step still asks for.
+- **The card heads it "Continuous action", not "Standing order".** *(OWNER, 2026-12-26: "Is there a more proper term than standing order?")* The NRC uses "standing orders" for general instructions to the staff (Inspection Procedure 42401);
+  operating procedures say "continuous steps" (H. B. Robinson writer's guide, ML14174A956, p. 5). Code names (`stand`) stay.
+- **The Instructor's button "Leave it" reads "Dismiss".** *(OWNER, 2026-12-26, their wording, passed on by the coordinator.)*
+- **A gauge is marked for watching only when the step says what for.** *(OWNER, 2026-12-26: "Reactor power and coolant temp were often highlighted during the walkthrough but nothing told me what to watch them for.")*
+- **A walkthrough's introduction stands on the menu's card, not on the step.** *(OWNER, 2026-12-26: "I think if we have an introductory/summary paragraph for a walkthrough it should be on the menu when you select the walkthrough. We could make the design language of the walkthrough selection similar so you click on it and it expands the scenario card showing the introduction. This keeps the walkthrough tab cleaner.")* Never "In this part" *("it sounds odd")*. Its pattern is his text for Startup Part 3: "The plant is running at 10% power. In this walkthrough you take the plant to 100%. To do this you will lower the boron, raise the turbine load and maintain reactor temperature by manipulating the control rods."
+- **The side panel's first tab is named for what runs.** *(OWNER, 2026-12-26: "Rename the instructor table to \"Walkthrough\" when a walkthrough is running. Same for Scenarios change it to say scenario. This tab should be dynamic.")*
+- **A walkthrough opens at step 1, also when the plant has already done it.** *(OWNER, 2026-12-26: "It jumps straight to step 2 and so I don't know what step 1 is.")* Replaces the catch-up of #607 item 7.

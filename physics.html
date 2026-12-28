@@ -3,21 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Physics — Reactor Dynamics</title>
-    <meta name="description" content="SLS-100 plant overview and how the model works: layout, energy path, core power, primary and secondary heat, and deliberate limits.">
+    <title>Physics: Reactor Dynamics</title>
+    <meta name="description" content="What the simulator models, from six-group delayed neutrons to condenser vacuum, and the plant dynamics you can learn from it.">
     <link rel="canonical" href="https://reactordynamics.com/physics.html">
     <meta property="og:site_name" content="Reactor Dynamics">
     <meta property="og:url" content="https://reactordynamics.com/physics.html">
-    <meta property="og:title" content="Physics — Reactor Dynamics">
-    <meta property="og:description" content="The SLS-100 plant and the model behind it: point kinetics, lumped heat and mass balances, protection on instrument channels, and what is deliberately left out.">
+    <meta property="og:title" content="Physics: Reactor Dynamics">
+    <meta property="og:description" content="What the simulator models, from six-group delayed neutrons to condenser vacuum, and the plant dynamics you can learn from it.">
     <meta property="og:image" content="https://reactordynamics.com/site/hero.png">
     <meta property="og:image:width" content="1915">
     <meta property="og:image:height" content="1045">
-    <meta property="og:image:alt" content="The Reactor Dynamics PWR control-room board">
+    <meta property="og:image:alt" content="The Reactor Dynamics plant: the reactor, its coolant loop and their readings">
     <meta property="og:type" content="website">
     <meta name="twitter:card" content="summary_large_image">
-    <meta name="twitter:title" content="Physics — Reactor Dynamics">
-    <meta name="twitter:description" content="The SLS-100 plant and the model behind it: point kinetics, lumped heat and mass balances, protection on instrument channels, and what is deliberately left out.">
+    <meta name="twitter:title" content="Physics: Reactor Dynamics">
+    <meta name="twitter:description" content="What the simulator models, from six-group delayed neutrons to condenser vacuum, and the plant dynamics you can learn from it.">
     <meta name="twitter:image" content="https://reactordynamics.com/site/hero.png">
     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>⚛️</text></svg>">
     <link rel="stylesheet" href="site/site.css">
@@ -34,142 +34,70 @@
 <body>
 
 <div class="dev-bar" role="status">
-  <strong>TEST BUILD</strong> &mdash; an unstable work in progress, not the released
-  simulator. Things here are half-finished on purpose. The stable version is at
-  <a href="https://reactordynamics.com/">reactordynamics.com</a>.
+  <strong>TEST BUILD.</strong> This is an unfinished test version. The released
+  simulator is at <a href="https://reactordynamics.com/">reactordynamics.com</a>.
 </div>
 
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="index.html">Reactor⚛️Dynamics</a>
-    <span class="brand-alpha" title="This is an early alpha build — a work in progress.">ALPHA</span>
+    <span class="brand-ver" id="brandVer" title="The version. See the changelog."></span>
     <span class="brand-test" title="This is the unstable test build, not the released site.">TEST</span>
-    <span class="brand-ver" id="brandVer" title="The release this build ships as — see the Changelog."></span>
-    <div class="nav-wrap">
-      <button type="button" class="nav-burger" id="navBurger"
-              aria-label="Open menu" aria-expanded="false" aria-controls="siteNav">
-        <span></span><span></span><span></span>
-      </button>
-      <nav class="site-nav" id="siteNav">
-      <a href="ui/shell.html?engine=pwr2">Simulator</a>
-      <a href="about.html">About</a>
-      <a class="active" href="physics.html">Physics</a>
-      <a href="roadmap.html">Roadmap</a>
+    <nav class="site-nav" aria-label="Site">
       <a href="manuals/index.html">Manual</a>
-      <a href="download.html">Download</a>
-      <a href="changelog.html">Changelog</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      </nav>
-    </div>
+      <a href="physics.html" aria-current="page">Physics</a>
+      <a href="roadmap.html">Roadmap</a>
+      <a href="about.html">About</a>
+    </nav>
+    <a class="btn play" href="ui/shell.html?engine=pwr2"><i></i>Play</a>
   </div>
 </header>
 
-<main class="page">
-  <h1>Physics behind the simulator</h1>
-
-  <h2>The plant — SLS-100</h2>
-  <p>The <strong>SLS-100</strong> (Single Loop Simulated) is a compact
-  pressurized water reactor (PWR) of about 100&nbsp;MWe: one reactor coolant
-  loop (core, reactor coolant pump, U-tube steam generator, pressurizer), the
-  steam and feed plant, charging and letdown, emergency core cooling with an
-  accumulator, residual heat removal, containment, and reactor protection and
-  safeguards. Cold shutdown (Mode 5, 122&nbsp;°F) through full power is one
-  continuous plant.</p>
-
-  <p><strong>Model in short:</strong> six-group point kinetics · nine-node coolant loop,
-  mass and energy conserved · breaks at a chosen loop location · water properties fitted to IAPWS-95 steam tables, with their error measured · load coupled through the
-  secondary · protection on instrument channels · degraded regimes open · no
-  spatial core.</p>
-
-  <h2>Core power and reactivity</h2>
-  <ul>
-    <li><strong>Point kinetics</strong>, six delayed-neutron groups — one
-    average power, no flux shape. Period and startup rate drive the nuclear
-    instruments.</li>
-    <li><strong>Reactivity terms:</strong> rods (S-curve bank worth), Doppler
-    (fuel temperature), moderator from coolant <em>density</em> (not a fixed
-    MTC), void, boron, xenon, and core excess.</li>
-    <li><strong>I–Xe</strong> chain with burnout — whole-core only, no spatial
-    oscillation.</li>
-    <li><strong>Decay heat</strong> with power-history dependence — four decay
-    groups, each relaxing toward its own equilibrium fraction of power.</li>
-  </ul>
-
-  <h2>Heat, pressure, and inventory</h2>
-  <ul>
-    <li><strong>Coolant loop:</strong> nine nodes from downcomer to cold leg,
-    mass and energy conserved at every junction; loop flow from integrated
-    momentum. Lumped fuel, cladding and steam-generator nodes &mdash; not a
-    licensing thermal-hydraulics code.</li>
-    <li><strong>Pressurizer:</strong> two regions &mdash; a steam space
-    compressed by an insurge over a stratified liquid &mdash; with heaters,
-    spray, relief valve and safeties; water-solid and empty are reachable.</li>
-    <li><strong>Inventory</strong> from CVCS, ECCS, accumulators, leaks, and
-    relief. Subcooling tracked; primary can void; RCP cavitation from suction
-    margin.</li>
-    <li><strong>Degraded regimes stay open</strong> — uncovered SG tubes cut
-    heat transfer; voided primary and solid pressurizer are allowed states,
-    not clamped out.</li>
-  </ul>
-
-  <h2>Secondary and electrical</h2>
-  <ul>
-    <li>Steam-generator mass and energy balance: level moves with feed,
-    auxiliary feed and steam flow; steam dumps, relief valves and isolation
-    couple to primary heat removal; a drying generator stops removing heat.</li>
-    <li>Turbine / condenser / generator: load is a steam demand on the
-    primary; condenser vacuum is computed, so losing it takes away the steam
-    dump.</li>
-  </ul>
-
-  <h2>Instruments and protection</h2>
-  <p>Board quantities are lagged, noisy instrument channels that can be failed.
-  Trips, interlocks, safeguards, and automatic controllers take those channel
-  values — not true state. A failed transmitter misleads both the operator and
-  the automation.</p>
-
-  <h2>What is left out on purpose</h2>
-  <ul>
-    <li>No spatial neutronics or xenon tilt.</li>
-    <li>One loop, lumped nodes — no multi-loop or subchannel TH.</li>
-    <li>Containment is one lumped volume with spray and fan coolers &mdash; no
-    structural heat sink, no hydrogen burn. Not a licensing accident
-    analysis.</li>
-    <li>Core damage (cladding oxidation, hydrogen generation) is modelled for
-    training, not for licensing.</li>
-    <li>Not a digital twin of a named unit.</li>
-  </ul>
-  <p>Coefficients, step order, and declared departures: simulation-physics
-  chapter in the in-sim manual, or the engine sources on
-  <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-  (AGPL).</p>
-
-  <p><a href="about.html">← Back to About</a></p>
+<main class="doc parts">
+  <div class="doc-head">
+    <h1>Physics behind the simulator</h1>
+    <p>Run a pressurized water reactor from cold shutdown to full power. Inject failures, or play through the 1979 <a href="ui/shell.html?engine=pwr2&amp;mmode=accidents">Three Mile Island accident</a>. The plant&rsquo;s response is calculated as you go.</p>
+  </div>
+  <!-- Features: each one is in engines/pwr2/ and described in Manuals/12_SIM_PHYSICS.md. -->
+  <div class="body phys">
+  <section>
+    <h2 id="dynamics">Plant dynamics you can learn</h2>
+    <dl class="dyn">
+      <div><dt>Power follows the turbine</dt><dd>When the turbine takes more steam, the coolant cools. Cooler water slows neutrons better, so reactor power rises to match.</dd></div>
+      <div><dt>Doppler feedback</dt><dd>When power rises, the fuel heats up and absorbs more neutrons. This limits the rise within seconds.</dd></div>
+      <div><dt>Delayed neutrons</dt><dd>A small share of the neutrons appear seconds after fission. They make power change slowly enough to control.</dd></div>
+      <div><dt>Xenon</dt><dd>It absorbs neutrons, and it builds up for hours after a trip or a drop in power. The operator makes up for it with boron and rods.</dd></div>
+      <div><dt>Decay heat</dt><dd>The fuel keeps making heat after the reactor shuts down, so the core always needs cooling.</dd></div>
+      <div><dt>Pressure and boiling</dt><dd>The pressurizer keeps the coolant from boiling. If pressure falls far enough, the coolant boils and the core can lose its water.</dd></div>
+      <div><dt>Natural circulation</dt><dd>With the coolant pump off, hot water rises to the steam generator, cools and sinks back to the reactor.</dd></div>
+      <div><dt>Shrink and swell</dt><dd>When steam flow rises, bubbles expand and the steam generator level goes up first. Then it falls as the water boils away.</dd></div>
+    </dl>
+  </section>
+  <section>
+    <h2 id="modeled">What is modeled</h2>
+    <div class="feats">
+      <div><h3>Reactor</h3><ul><li>Six-group delayed neutrons</li><li>Doppler and moderator feedback</li><li>Control rod and boron worth</li><li>Xenon-135 and iodine-135</li><li>Decay heat</li><li>Zirconium-steam reaction</li></ul></div>
+      <div><h3>Coolant system</h3><ul><li>Boiling anywhere in the loop</li><li>Natural circulation</li><li>Non-equilibrium pressurizer</li><li>Charging and letdown</li><li>Choked break flow</li></ul></div>
+      <div><h3>Steam side</h3><ul><li>Shrink and swell</li><li>Three-element feed control</li><li>Steam dumps</li><li>Turbine and generator</li><li>Condenser vacuum</li></ul></div>
+      <div><h3>Safety systems</h3><ul><li>Safety injection and accumulator</li><li>Auxiliary feedwater</li><li>Residual heat removal</li><li>Containment cooling</li><li>OT&Delta;T and OP&Delta;T trips</li><li>Instrument lag and noise</li></ul></div>
+    </div>
+  </section>
+  </div>
 </main>
 
 <footer class="site-footer">
-  <div class="inner">
-    <div>Reactor Dynamics is an educational simulation — not engineering
-    software, and no substitute for real operator training.</div>
-    <div style="margin-top: 8px;">Found a bug, or something that does not match
-    plant behavior? <a href="https://github.com/TH462/Reactor-Dynamics/issues"
-    rel="noopener">Open a GitHub issue</a> &mdash; public and tracked, and you can
-    read what is already known before you write. Anything else: <a
-    href="mailto:reactordynamics@gmail.com">reactordynamics@gmail.com</a>.</div>
-    <div class="links">
-      <a href="about.html">About</a>
-      <a href="physics.html">Physics</a>
-      <a href="roadmap.html">Roadmap</a>
-      <a href="manuals/index.html">Manual</a>
-      <a href="changelog.html">Changelog</a>
-      <a href="privacy.html">Privacy</a>
-      <a href="legal.html">Legal</a>
-      <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
-      <span id="ver" class="mono"></span>
-    </div>
+  <div class="links">
+    <a href="download.html">Download</a>
+    <a href="changelog.html">Changelog</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics" rel="noopener">GitHub</a>
+    <a href="https://github.com/TH462/Reactor-Dynamics/issues" rel="noopener">Report a bug</a>
+    <a href="mailto:reactordynamics@gmail.com">Contact</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="legal.html">Legal</a>
+    <span id="ver" class="mono"></span>
   </div>
+  <p class="note">An educational simulation. Not engineering software, and no substitute for operator training.</p>
 </footer>
-
 
 <script src="site/version.js"></script>
 <script src="site/release.js"></script>

@@ -358,10 +358,10 @@ var ROWS = [
     checks: function (r) { var p = firstMove(r, 'Prz'); return [['pressure first move +', p.sign > 0, sgn(p.sign)], ['pressure up at 300 s', d(r, 'Prz', at(r, 300)) > 0, '+' + (d(r, 'Prz', at(r, 300)) * PSI).toFixed(1) + ' psi']]; },
     info: function (r) { return '+' + (d(r, 'Prz', at(r, 300)) * PSI).toFixed(1) + ' psi at 300 s'; },
     measured: function (r) { return [['pressure at 300 s ≈ +30 psi', d(r, 'Prz', at(r, 300)) * PSI, 30, 0.35]]; } },
-  { n: 15, title: 'Spray 100 %: pressure ↓; low pressurizer pressure listed', ride: { act: [{ at: 0, a: 'spray', v: 100 }], w: 300 },
-    checks: function (r) { var p = firstMove(r, 'Prz'), tl = firstListed(r, 'lo_pzr_press'); return [['pressure first move −', p.sign < 0, sgn(p.sign)], ['low pressurizer pressure listed by 300 s', tl <= 300, isFinite(tl) ? tl.toFixed(1) + ' s' : 'never']]; },
+  { n: 15, title: 'Spray 100 %: pressure ↓; low pressurizer pressure listed', ride: { act: [{ at: 0, a: 'spray', v: 100 }], w: 360 },
+    checks: function (r) { var p = firstMove(r, 'Prz'), tl = firstListed(r, 'lo_pzr_press'); return [['pressure first move −', p.sign < 0, sgn(p.sign)], ['low pressurizer pressure listed by 360 s', tl <= 360, isFinite(tl) ? tl.toFixed(1) + ' s' : 'never']]; },
     info: function (r) { return (d(r, 'Prz', at(r, 10)) * PSI).toFixed(1) + ' psi at 10 s, ' + (d(r, 'Prz', at(r, 300)) * PSI).toFixed(0) + ' psi at 300 s; listed ' + firstListed(r, 'lo_pzr_press').toFixed(1) + ' s'; },
-    measured: function (r) { return [['pressure at 10 s ≈ −26 psi', d(r, 'Prz', at(r, 10)) * PSI, -26, 0.35], ['pressure at 300 s ≈ −494 psi', d(r, 'Prz', at(r, 300)) * PSI, -494, 0.15]]; } },
+    measured: function (r) { return [['pressure at 10 s ≈ −26 psi', d(r, 'Prz', at(r, 10)) * PSI, -26, 0.35], ['pressure at 300 s ≈ −451 psi', d(r, 'Prz', at(r, 300)) * PSI, -451, 0.15]]; } },
   { n: 16, title: 'Row 15, then spray 0 + heaters 100 %: would_trip empties once back inside', ride: {
       act: [{ at: 0, a: 'spray', v: 100 },
         { at: function (s) { return s.wt.length > 0; }, a: 'spray', v: 0 },

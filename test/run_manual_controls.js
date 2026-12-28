@@ -212,6 +212,11 @@ Object.keys(RD.MANUAL_PROCEDURES).forEach(function (prof) {
   /* The pwr board's vocabulary answers for the pwr pools only. A plant with its own board
    * (rbmk/bwr use the process-diagram labels) is checked by run_campaign's own pool. */
   var retiredPoolPulseOnReadout = 0;
+  /* `do[].hl`, the ring of a short step's marked line (2026-12-26): a label the board has, on a control the player can work. INJECTION: 'Load Setpoint' -> 'Load Setpint' in CKL_HL -> red */
+  var doBad = [], doN = 0;
+  (RD.MANUAL_PROCEDURES.pwr2 || []).forEach(function (p) { p.steps.forEach(function (st, i) { (st.do || []).forEach(function (d, j) { (d.hl || []).forEach(function (l) { doN++; var id = resolveLabel(l);
+    if (known[l] !== true || !id || (!/^shell:/.test(id) && !workable(id))) doBad.push(p.id + ' ' + (i + 1) + ' line ' + (j + 1) + ' "' + l + '"'); }); }); }); });
+  ck('pwr2 · every ring of a marked line is on a control of the board', doN > 40 && !doBad.length, doBad.join('; ') || doN + ' labels');
   ['pwr', 'pwr2'].forEach(function (prof) {
     (RD.MANUAL_PROCEDURES[prof] || []).forEach(function (proc) {
       (proc.steps || []).forEach(function (st, idx) {
@@ -231,6 +236,15 @@ Object.keys(RD.MANUAL_PROCEDURES).forEach(function (prof) {
           ck(where + ' hl_watch',
              known[lab] === true,
              '"' + lab + '" is not in the board highlight vocabulary — this step watches nothing');
+        });
+        /* A WATCHDOG `fixable` WATCH NAMES A REAL BOARD CONTROL (WATCHDOG_SPEC §9): its `hl` is the control the message pulses, resolved through the
+         * same vocabulary as a step's own `hl`; a label the board does not carry pulses nothing and the message says "(The control is pulsing.)"
+         * over a dark board. INJECTION (2026-12-20): heatup.heater_auto's hl 'Pressurizer Heater — Auto' -> 'Heater Auto' -> red. */
+        (st.watch || []).forEach(function (w) {
+          if (w.kind !== 'fixable') return;
+          ck(where + ' watch ' + w.id + ' hl',
+             !!w.fix && (w.hl || []).length > 0 && (w.hl || []).every(function (lab) { return known[lab] === true; }),
+             'a fixable watch needs `fix` and an `hl` of board vocabulary labels; got ' + JSON.stringify(w.hl));
         });
         /* ONE LABEL, ONE TREATMENT. A label in both lists resolves to ONE board element, which
          * can only wear one ring — so the author has asked for a pulse and a steady dash on the
@@ -540,8 +554,11 @@ var INOPERABLE_PHRASES = [
       /* + each row's `ask_1m` (2026-11-06-develop-a): the line the card draws INSTEAD of `ask` once a 1/M prediction is printed */
       [{ t: st.text, hl: st.hl, w: 'step' }].concat((st.accs || []).map(function (a, j) { return { t: a.ask, hl: a.hl || st.hl, w: String.fromCharCode(97 + j) }; }))
         .concat((st.accs || []).filter(function (a) { return a.ask_1m; }).map(function (a) { return { t: a.ask_1m, hl: a.hl || st.hl, w: String.fromCharCode(97 + st.accs.indexOf(a)) + ' (ask_1m)' }; }))
+        /* a short step (`do`): each action's own lines, lit by any row it is for */
+        .concat([].concat.apply([], (st.do || []).map(function (d, k) { return [d.t, d.t_1m].filter(Boolean).map(function (t) {
+          return { t: t, hl: d.hl || [].concat.apply([], d.rows.map(function (r) { return (st.accs[r] || {}).hl || st.hl || []; })), w: ' action ' + (k + 1) }; }); })))
         .forEach(function (it) {
-          var re = /\bPress (SLOW|MED|FAST)\b/g, m;
+          var re = /\b[Pp]ress (SLOW|MED|FAST)\b/g, m;   // [Pp]: 2026-12-26 "If SLOW is not lit, press SLOW" had left the count (1140 -> 1136)
           while ((m = re.exec(it.t || ''))) {
             n++;
             ck('speed press glows its button: ' + proc.id + ' ' + (i + 1) + it.w + ' "' + m[0] + '"', (it.hl || []).indexOf(BTN[m[1]]) >= 0,

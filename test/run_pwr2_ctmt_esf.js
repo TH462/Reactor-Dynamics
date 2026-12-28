@@ -60,6 +60,25 @@ var PROBE = (function () {
 })();
 var NO_MUT = ARGV.indexOf('--no-mutations') >= 0;
 
+/* #929's rides (`solveRide`). RE-CHOSEN 2026-12-23 (#946): the choked break lets the water out about a quarter as fast, and the old
+ * nine (severity 0.2 to 1.0, 8 to 30 min) no longer emptied the plant (13 to 30 %, 0.0 GJ refused), so with the defect put back
+ * nothing froze. These nine come from 95 rides at severity 0.85 to 1.0, 16 to 30 min, each run on this plant and with the ring
+ * solve taken out. Without it rides 0 and 6 FREEZE (450 and 781 s) and the others misplace up to 16 kg and 290 MJ in a step.
+ * The energy is counted as the kilograms the nodes gave up (PWR2_VALIDATION 142.5). */
+var SOLVE_RIDES = [
+  { seed: 9021, secs: 1400, ev: [[20, 'large_loca', 0.9], [22, 'station_blackout', 1]] },          /* freezes without the solve, 450 s */
+  { seed: 2185, secs: 1500, ev: [[30.5, 'large_loca', 1], [120.5, 'station_blackout', 1]] },       /* emptiest: 0.3 % */
+  { seed: 9063, secs: 1400, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1]] },
+  { seed: 42, secs: 1800, ev: [[20, 'large_loca', 1]] },      /* the break alone: a heat exchange worked at the wrong temperature makes 5 GJ */
+  { seed: 9021, secs: 1400, ev: [[20, 'large_loca', 0.9], [110, 'station_blackout', 1]] }          /* the tubes refuse most heat: 0.22 GJ */
+  , { seed: 9063, secs: 1500, accel: 60, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }
+  /* power back after the fuel has made hydrogen */
+  , { seed: 303, secs: 1300, ev: [[20, 'large_loca', 0.92], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [900, 'station_blackout', null]] }
+  , { seed: 9021, secs: 1400, ev: [[20, 'large_loca', 1], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [900, 'station_blackout', null]] }
+  , { seed: 42, secs: 2100, ev: [[20, 'large_loca', 0.92], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [900, 'station_blackout', null]] }
+  /* the vessel has to REFILL once injection runs: hydrogen that leaves the cold leg only with steam holds its room, and the
+     injected water goes out of the break (PWR2_VALIDATION 142.9): 0.7 % of rated at the least against 9.9 */
+];
 var PSI_PER_MPA = 145.0377;
 function psig(mpa) { return mpa * PSI_PER_MPA - 14.696; }
 function degF(c) { return c * 9 / 5 + 32; }
@@ -99,7 +118,7 @@ function probe(engDir) {
       svc.handleCommand({ action: 'inject_failure', failure_id: inj.id, severity: inj.sev });
     });
     var o = { peak: 0, peak_t: 0, peak_T: 0, at_end: 0, at_end_T: 0, end_t: 0,
-              cross_si: null, cross_hihi: null, si: null, msiv: null, cse: null,
+              cross_si: null, cross_hihi: null, si: null, msiv: null, cse: null, cse_p: null,
               spray_demand: null, spray: null, fan_demand: null, fan: null,
               spray_kgs_max: 0, fan_kW_max: 0, spray_mass: 0, fan_energy: 0, fan_units_max: 0, fan_units_last: null,
               demand_no_delivery_s: 0, floored: false, clamped: false,
@@ -116,7 +135,7 @@ function probe(engDir) {
       if (o.cross_hihi === null && p >= P2.protection.CTMT_ESF.hihi_mpa) o.cross_hihi = t;
       if (o.si === null && (eng.pt && eng.pt.si === true)) o.si = t;
       if (o.msiv === null && ts.msiv_open === false) o.msiv = t;
-      if (o.cse === null && eng.pt && eng.pt.cse === true) o.cse = t;
+      if (o.cse === null && eng.pt && eng.pt.cse === true) { o.cse = t; o.cse_p = p; }
       if (o.spray_demand === null && ts.ctmt_spray_demand === true) o.spray_demand = t;
       if (o.spray === null && ts.ctmt_spray_active === true) o.spray = t;
       if (o.fan_demand === null && ts.ctmt_fan_safety === true) o.fan_demand = t;
@@ -157,46 +176,65 @@ function probe(engDir) {
     return o;
   }
 
-  /* THE INVARIANT under those rides: below half inventory no node takes on more mass in a step than two pipes of saturated
-   * water bring, 2 A sqrt(2 rho P). Read off the state before and after every step and rebuilt here from Layer 1, not off the
-   * engine's own count. Read at the OLD pressure, with the step's V dP work taken back out: the fill happens there, and what
-   * the new pressure then does to a node's density is not filling. `o.fill` is the worst ride's multiple of that rate. */
-  function watchFill(o) {
-    var C = P2.core, was = C.step, V = 0;
-    P2.geometry.NODES.forEach(function (n) { if (n.id === 'cold_leg') V = n.V; });
-    var area = V / P2.geometry.LOOP.cold_leg.L, rho = P2.vtable.rho_from_h;
-    C.step = function (y, dt, g) {
-      if (!y.flowCeiling) return was(y, dt, g);
-      var P = y.P, m = y.nodes.map(function (n) { return n.V * rho(n.h, P); }), r = was(y, dt, g);
-      var can = dt * 2 * area * Math.sqrt(2 * rho(P2.water.h_f(P), P) * P * 1e6);
-      y.nodes.forEach(function (n, i) {
-        o.fill = Math.max(o.fill, (n.V * rho(n.h - 1000 * n.V * (y.P - P) / m[i], P) - m[i]) / can);
-      });
-      return r;
-    };
-    return function () { C.step = was; };
-  }
-  /* #928 — THE DELAYED BLACKOUT. Three rides at 1x that froze without Layer 2's fill rate (severity, break at,
-   * seconds to the blackout, seed). WHICH rides freeze is a branch (#543, #588); that NONE does is the claim. */
-  function delayed(sev, at, gap, seed) {
-    var svc = new RD.SimulationService({ seed: seed });
+  /* #929 — THE RIDES THAT BROKE THE PRESSURE SOLVE, and what a solve that works leaves behind, asked of the state before and
+   * after every core step and not of the engine's own report: no freeze; every kilogram placed (`miss`, stored mass less the
+   * inventory it should hold); the primary not far below the containment it is open to (`below`, psi); and the energy the
+   * step made or lost, net over the ride (`net`, GJ). WHICH ride freezes is a branch (#543, #588); that none does is
+   * the claim, and the other three do not depend on the branch. `ev` is [seconds, failure, severity, or null to clear]. */
+  function solveRide(o) {
+    var C = P2.core, was = C.step, G = P2.sg, unbook = G.unbook, PSI = 145.0377;
+    var r = { miss: 0, below: 0, net: 0, step: 0, inv: 1, kmol: 0, held: null, untaken: 0, unbooked: 0, astray: 0, jump: 0, end: 1 };
+    var PZ = P2.pressurizer || RD.pressurizer, pzWas = PZ.stepPressurizer, level = null;
+    var svc = new RD.SimulationService({ seed: o.seed });
     svc.selectPlant('pwr2', 'hot_full_power', null, undefined);
-    svc.running = true; svc.timeAcceleration = 1; svc.attentionStops = false;
+    svc.running = true; svc.timeAcceleration = o.accel || 1; svc.attentionStops = false;
     for (var k = 0; k < 20; k++) svc.tick();
-    var t0 = svc.simTime, broke = false, dark = false, inv = 1, o = { fill: 0 }, unwatch = watchFill(o);
-    while (svc.simTime - t0 < 480 && !svc.engine.eng.sys.beyond_model) {
-      var t = svc.simTime - t0;
-      if (!broke && t >= at) { broke = true; svc.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: sev }); }
-      if (!dark && t >= at + gap) { dark = true; svc.handleCommand({ action: 'inject_failure', failure_id: 'station_blackout', severity: 1 }); }
-      svc.running = true; svc.tick();
-      inv = Math.min(inv, svc.engine.eng.sys.M_total / svc.engine.eng.sys.M_rated);
-    }
-    unwatch();
-    return { held: svc.engine.eng.sys.beyond_model ? svc.simTime - t0 : null, inv: inv, fill: o.fill };
+    var t0 = svc.simTime, at = 0, broke = false, hot;
+    svc.engine.eng.sys.nodes.forEach(function (n, i) { if (n.id === 'hot_leg') hot = i; });
+    C.step = function (y, dt, d) {
+      var U = C.internalEnergy(y), h = y.nodes[hot].h, x = y.M_total - C.totalMass(y) + (y.extraMass ? y.extraMass(y.P) : 0), put = 0, q = was(y, dt, d), id;
+      if (q.held || !broke) return q;
+      (d.sources || []).forEach(function (s) { put += s.mdot * s.h * dt; });
+      for (id in (d.heats || {})) put += d.heats[id] * dt;
+      for (id in (q.refused_kJ || {})) {                    /* heat a body outside the loop booked and the water did not take */
+        put -= q.refused_kJ[id];
+        if (d.exchanges[id].node === 'sg_primary') { r.untaken += Math.abs(q.refused_kJ[id]); r.astray -= q.refused_kJ[id]; }
+      }
+      /* the surge: water in was the hot leg's at the start of the step (`h_fill`), water out arrives at what the hot leg ends at
+       * and the engine books the difference. Pricing both at the start read 137 MJ on a step that made under 32 (142.4). */
+      var dx = y.M_total - C.totalMass(y) + (y.extraMass ? y.extraMass(y.P) : 0) - x;
+      var off = C.internalEnergy(y) - U - put + dx * (dx > 0 ? h : y.nodes[hot].h);
+      r.net += off / 1e6; r.step = Math.max(r.step, Math.abs(off) / 1000);
+      r.miss = Math.max(r.miss, Math.abs(C.totalMass(y) - y.M_total));
+      r.kmol = Math.max(r.kmol, y.gas ? y.gas.n_kmol : 0);
+      return q;
+    };
+    /* what the steam generator's own water gains or loses when the engine hands that heat back */
+    G.unbook = function (sg, kJ) { var E = sg.mass * sg.h; unbook(sg, kJ); E -= sg.mass * sg.h; r.unbooked += Math.abs(E); r.astray -= E; };
+    /* the largest move of the pressurizer's level in ONE step, points (never the display: the vessel's own water) */
+    PZ.stepPressurizer = function (p, y, dt, d) {
+      var q = pzWas(p, y, dt, d);
+      if (broke && !y.beyond_model) { if (level !== null) r.jump = Math.max(r.jump, Math.abs(q.level_pct - level)); level = q.level_pct; }
+      return q;
+    };
+    try {
+      while (svc.simTime - t0 < o.secs && !svc.engine.eng.sys.beyond_model) {
+        while (at < o.ev.length && svc.simTime - t0 >= o.ev[at][0]) {
+          var e = o.ev[at++]; broke = true;
+          svc.handleCommand(e[2] === null ? { action: 'clear_failure', failure_id: e[1] } : { action: 'inject_failure', failure_id: e[1], severity: e[2] });
+        }
+        svc.running = true; svc.timeAcceleration = o.accel || 1; svc.tick();
+        var ts = svc.engine.getTrueState(), y = svc.engine.eng.sys;
+        if (broke) r.below = Math.max(r.below, (ts.containment_pressure_mpa - ts.pressure_mpa) * PSI);
+        r.end = y.M_total / y.M_rated; r.inv = Math.min(r.inv, r.end);
+      }
+    } finally { C.step = was; G.unbook = unbook; PZ.stepPressurizer = pzWas; }
+    if (svc.engine.eng.sys.beyond_model) r.held = svc.simTime - t0;
+    return r;
   }
-  if (process.env.CTMT_DELAYED) {
-    process.stdout.write('@@JSON@@' + JSON.stringify({ rides: [delayed(0.75, 41.3, 45, 306), delayed(0.8, 30, 45, 124),
-      delayed(0.85, 30.5, 25, 313)] }) + '\n');
+  if (process.env.CTMT_SOLVE) {
+    process.stdout.write('@@JSON@@' + JSON.stringify({ rides: SOLVE_RIDES.map(function (o, i) {
+      return process.env.CTMT_SOLVE === 'all' || process.env.CTMT_SOLVE.split(',').indexOf(String(i)) >= 0 ? solveRide(o) : null; }) }) + '\n');
     return;
   }
 
@@ -249,7 +287,7 @@ function probe(engDir) {
     /* ⚠ 450 s ON THE LOCA IS NOT PADDING, and nor is the tail. At 450 s the mitigated ride is only 0-1 psi under
      * its peak, inside the 1-3 psi (7-20 kPa) the pressure wobbles, so the turnover is read to 1,150 s. */
     loca: ride({ inject: [{ id: 'large_loca', sev: 1.0 }], secs: 450, tail: 1150 }),
-    sbo: ride({ inject: [{ id: 'large_loca', sev: 1.0 }, { id: 'station_blackout', sev: 1.0 }], secs: 150 }),
+    sbo: ride({ inject: [{ id: 'large_loca', sev: 1.0 }, { id: 'station_blackout', sev: 1.0 }], secs: 320 }),   /* 150 s before #946: it crosses 30 psig at 230 s now */
     healthy: ride({ secs: 60 })
   };
   process.stdout.write('@@JSON@@' + JSON.stringify(out) + '\n');
@@ -353,11 +391,14 @@ ck('act-si-backup', 'safety injection latches when containment crosses the sourc
  * high-high latch (and the valve with it) now comes 0.36 s BEFORE the TRUE pressure crosses — 71.54 s
  * against 71.90 s, MEASURED: the bistable reads the instrumented channel (HR1), whose noise reaches
  * the setpoint first on a slow rise. The old `msiv > cross` assumed the instrument lags; the window is
- * now 1 s either side of the true crossing for the latch, and the valve shut within 1 s of the latch. */
-ck('act-hihi-msiv', 'the 30 psig high-high latches at the crossing (instrument noise, 1 s either side) and SHUTS the main steam isolation valve',
-   L.cross_hihi !== null && L.cse !== null && L.cse >= L.cross_hihi - 1 && L.cse < L.cross_hihi + 8 &&
+ * now 1 s either side of the true crossing for the latch, and the valve shut within 1 s of the latch.
+ * #946 (2026-12-23): the choked break crosses 30 psig at 307 s, not 72, at 0.055 psi/s: the channel's noise then holds off the row's
+ * 2.0 s confirmation for 8.2 s. A window in seconds graded that slope, so the claim is now in what the bistable reads: the
+ * building stands within 1 psi (7 kPa) of the setpoint when it latches. 30.45 psig here; the old plant's 0.36 s early was inside it too. */
+ck('act-hihi-msiv', 'the high-high latches with the building within 1 psi of its 30 psig and SHUTS the main steam isolation valve',
+   L.cross_hihi !== null && L.cse !== null && Math.abs(psig(L.cse_p) - DOC.hihi_psig) < 1 &&
    L.msiv !== null && L.msiv >= L.cse - 1e-9 && L.msiv <= L.cse + 1,
-   'crossed 30 psig at ' + fmt(L.cross_hihi) + ', latch at ' + fmt(L.cse) + ', valve shut at ' + fmt(L.msiv));
+   'crossed 30 psig at ' + fmt(L.cross_hihi) + ', latch at ' + fmt(L.cse) + ' (' + (L.cse_p === null ? '-' : psig(L.cse_p).toFixed(2)) + ' psig), valve shut at ' + fmt(L.msiv));
 ck('act-hihi-spray', '...and containment spray is DEMANDED on the same bistable',
    L.spray_demand !== null && Math.abs(L.spray_demand - L.msiv) < 3,
    'spray demanded at ' + fmt(L.spray_demand) + ', valve at ' + fmt(L.msiv));
@@ -505,24 +546,46 @@ var HELD = heldRides(LEGS || { plant: B });
 ck('no-ride-held', 'no ride in this file ends with the engine HELD (model_held)', HELD.length === 0,
    HELD.length ? HELD.join('; ') : Object.keys(LEGS || { plant: B }).length * 3 + ' rides, none held');
 
-function delayedRides(engDir) {
-  process.env.CTMT_DELAYED = '1';
+function solveRides(engDir, only) {                       /* `only`: the rides a mutation is proved on; the clean pass takes all */
+  process.env.CTMT_SOLVE = only ? only.join(',') : 'all';
   var r = runProbe(engDir);
-  delete process.env.CTMT_DELAYED;
+  delete process.env.CTMT_SOLVE;
   return r;
 }
-/* under 5 % of rated inventory: the ride really emptied, so "not held" is not a ride that never got there */
-function delayedOk(r) { return !!r.rides && r.rides.every(function (x) { return x.held === null && x.inv < 0.05; }); }
-var DEL = delayedRides(path.join(ROOT, 'engines', 'pwr2'));
-ck('delayed-blackout', 'a large break whose blackout comes 25-45 s later freezes on none of three rides (#928)', delayedOk(DEL),
-   DEL.rides ? DEL.rides.map(function (x) { return x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' % inventory' : 'HELD at ' + x.held.toFixed(0) + ' s'; }).join('; ') : DEL.error);
-/* NOT held / not held: with the bound off WHICH ride freezes is the platform's last bit (all three here, none on GitHub's
- * Linux, run on 0255b76f). With it the worst step sits ON the rate, 1.00; without it, 10 to 303 times over,
- * frozen or not: these rides on this Mac, four one-ulp-off maths libraries and three pressure nudges (two libraries froze none
- * of the three, as Linux did). Two-sided: below 0.9 the bound was never reached and the ride proves nothing. */
-function fillOk(r) { return !!r.rides && r.rides.every(function (x) { return x.fill > 0.9 && x.fill < 1.1; }); }
-function fillSays(r) { return r.rides ? r.rides.map(function (x) { return x.fill.toFixed(2); }).join(', ') + ' times the rate' : r.error; }
-ck('fill-rate-kept', '...and on all three no node fills faster than two pipes could bring the water (#928)', fillOk(DEL), fillSays(DEL));
+/* Each names what the ring solve protects. Bounds MEASURED 2026-12-22 on the final tree; see the numbers each prints.
+ * `ran`: under 10 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
+var ENERGY_GJ = 0.25 /* was 1.0; the nine are under 0.06 on this break (#946) */, STEP_MJ = 120, LEVEL_PTS = 5, REFILL = 0.25, EMPTY = 0.05;
+var SOLVE = {
+  'solve-no-freeze': function (x, i) { return x.held === null && x.inv < 0.10 && (i !== 0 && i < 6 || x.kmol > 0.01); },
+  'solve-mass': function (x) { return x.miss < 1; },
+  'solve-below': function (x, i) { return x.below < (i === 0 || i >= 6 ? 58 : 40); },
+  'solve-energy': function (x) { return Math.abs(x.net) < ENERGY_GJ; },
+  'solve-step': function (x) { return x.step < STEP_MJ; },
+  'solve-level': function (x) { return x.jump < LEVEL_PTS; },
+  /* + the floor, 2026-12-23: with the break choked the fault no longer keeps the vessel from refilling by the end (28.7 % against
+   * 27.2), it empties it first (0.7 % against 9.9) */
+  'solve-refill': function (x, i) { return i !== 8 || x.end > REFILL && x.inv > EMPTY; },
+  /* the ride between the generator and its tubes must actually refuse heat, or handing it back proves nothing */
+  'solve-one-duty': function (x, i) { return Math.abs(x.astray) < 1e-3 * x.untaken + 100 && (i !== 4 || x.untaken > 1e5); }
+};
+function solveOk(r, id) { return !!r.rides && r.rides.every(function (x, i) { return x === null || SOLVE[id](x, i); }); }
+function solveSays(r, f) { return r.rides ? r.rides.filter(Boolean).map(f).join('; ') : r.error; }
+var SOL = solveRides(path.join(ROOT, 'engines', 'pwr2'));
+ck('solve-no-freeze', 'none of the nine worst break-and-blackout rides freezes, hydrogen and power restored included (#928, #929)', solveOk(SOL, 'solve-no-freeze'),
+   solveSays(SOL, function (x) { return (x.held === null ? 'ran, down to ' + (100 * x.inv).toFixed(1) + ' %' : 'HELD at ' + x.held.toFixed(0) + ' s') + (x.kmol ? ', ' + x.kmol.toFixed(2) + ' kmol' : ''); }));
+ck('solve-mass', '...and every step of them places every kilogram, to 1 kg (2.2 lb)', solveOk(SOL, 'solve-mass'),
+   'worst ' + solveSays(SOL, function (x) { return x.miss.toFixed(2); }) + ' kg');
+ck('solve-below', '...and the primary never falls 40 psi (0.28 MPa) below the containment it is open to, 58 (0.40) with hydrogen', solveOk(SOL, 'solve-below'),
+   solveSays(SOL, function (x) { return x.below.toFixed(1); }) + ' psi');
+ck('solve-energy', '...and the steps make or lose under ' + ENERGY_GJ.toFixed(2) + ' GJ over a ride', solveOk(SOL, 'solve-energy'),
+   solveSays(SOL, function (x) { return x.net.toFixed(2); }) + ' GJ');
+ck('solve-step', '...and no one step makes or loses ' + STEP_MJ + ' MJ', solveOk(SOL, 'solve-step'), solveSays(SOL, function (x) { return x.step.toFixed(0); }) + ' MJ');
+ck('solve-level', '...and the pressurizer level never moves ' + LEVEL_PTS + ' points in one step', solveOk(SOL, 'solve-level'),
+   solveSays(SOL, function (x) { return x.jump.toFixed(1); }) + ' points');
+ck('solve-refill', '...and with injection back at 900 s the vessel never falls under ' + 100 * EMPTY + ' % of rated and is past ' + 100 * REFILL + ' % at 35 min, hydrogen and all', solveOk(SOL, 'solve-refill'),
+   SOL.rides ? 'down to ' + (100 * SOL.rides[8].inv).toFixed(1) + ' %, then ' + (100 * SOL.rides[8].end).toFixed(1) + ' %' : SOL.error);
+ck('solve-one-duty', '...and what the loop does not give the steam generator, the steam generator does not have', solveOk(SOL, 'solve-one-duty'),
+   solveSays(SOL, function (x) { return (x.untaken / 1e6).toFixed(3) + ' GJ refused, ' + x.astray.toFixed(0) + ' kJ astray'; }));
 
 function turn(pb) { return pb && pb.loca && pb.loca.late != null ? psig(pb.loca.late) - psig(pb.loca.early) : NaN; }
 function turnsOver(both, none, fans) { return both < -3 && none > 3 && none - fans > 3; }
@@ -550,7 +613,7 @@ function csPatch(fields) {
     return 'CS.' + k + ' = ' + fields[k] + ';';
   }).join(' ');
 }
-function mutate(pairs, file) {
+function mutate(pairs, file, also) {                      /* `also`: a second [file, from, to] */
   var dir = path.join(TMP, 'm' + (MUT_N++));
   fs.mkdirSync(dir, { recursive: true });
   var srcDir = path.join(ROOT, 'engines', 'pwr2');
@@ -564,9 +627,15 @@ function mutate(pairs, file) {
     s = s.replace(pairs[i][0], pairs[i][1]);
   }
   fs.writeFileSync(p, s);
+  if (also) {
+    p = path.join(dir, also[0]); s = fs.readFileSync(p, 'utf8').replace(/\r\n/g, '\n');
+    if (s.indexOf(also[1]) < 0) return { error: 'BLIND — anchor not found: ' + also[1] };
+    fs.writeFileSync(p, s.replace(also[1], also[2]));
+  }
   return { dir: dir };
 }
 
+var GAS_WITH_WATER = 'if (g && mBr > 0 && g.byNode[br.source.node] > 0) {';
 var MUTATIONS = [
   /* engine wiring — the lines a refactor deletes */
   ['the steam-line isolation line is deleted', 'pwr2_engine.js',
@@ -635,8 +704,39 @@ var MUTATIONS = [
   ['the engine latches held mid-ride and every later frame repeats', 'pwr2_engine.js',
    'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 100 && eng.sys) eng.sys.beyond_model = true;',
    ['no-ride-held']],
-  ['#928 re-armed: a node fills with no water to fill it', 'pwr2_loop.js', 'fill_kgs: sys.flowCeiling ?', 'fill_kgs: false ?',
-   ['fill-rate-kept']]
+  ['#929 re-armed: the ring is never solved', 'pwr2_loop.js', 'ring: { ids: RING', 'ring: false && { ids: RING',
+   /* `solve-step` moved here 2026-12-23 (#855): every ride of this fault makes or loses 159 to 373 MJ in one step against the 120 bound. It rested on
+    * the wrong-temperature fault below, on one ride of nine: 113 MJ once the pressurizer lost heat. */
+   /* `solve-no-freeze` left this row 2026-12-26: which ride freezes is a branch, and with the longer decay heat curve and a Load
+    * that a trip sets to 0 none of the nine does (MEASURED; some did on both trees before the merge). The three here do not depend on it. */
+   ['solve-mass', 'solve-energy', 'solve-step']],          /* not `solve-below`: 30 to 60 psi by luck, under the bound on some machines */
+  /* so the freeze is shown its own: the model stops 300 s into a ride */
+  ['a break ride freezes (the model stops at 300 s)', 'pwr2_engine.js',
+   'function step(eng, dt) {', 'function step(eng, dt) { if (eng.simTime > 300 && eng.sys) eng.sys.beyond_model = true;',
+   ['solve-no-freeze'], [1]],
+  /* so `solve-below` is shown its own fault: the building's pressure thrown up in one step, 82 psi (0.57 MPa) over the primary */
+  ['the building jumps far over the primary (40 GJ put into it at 900 s; 15 at 300 s before #946: the choked break keeps the primary higher)', 'pwr2_containment.js',
+   'var mdot = drivers.mdot_kgs || 0;', 'var mdot = drivers.mdot_kgs || 0; ct.ran = (ct.ran || 0) + dt; if (ct.ran > 900 && !ct.jolt) { ct.jolt = true; ct.U_total_kJ += 4e7; }',
+   ['solve-below'], [1]],
+  ['the ring is not solved once there is hydrogen in it', 'pwr2_core.js', 'function ringStart() {', 'function ringStart() { if (gasOn) return;',
+   /* `solve-no-freeze` dropped here 2026-12-23: on the choked break none of 34 rides with this fault freezes (severity 0.85 to 0.95), it
+    * misplaces up to 7.8 kg */
+   ['solve-mass']],
+  ['the steam generator keeps heat the loop did not give it', 'pwr2_engine.js', 'if (pr.sgRefused_kJ) G.unbook(', 'if (false) G.unbook(',
+   ['solve-one-duty']],
+  ['a heat exchange is worked at the temperature the water started with', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
+   ['solve-energy']],
+  ['...and the hydrogen ride past 1,500 s sees that by itself (0.64 GJ)', 'pwr2_core.js', 'ex.G += g0; ex.GT += g0 * xT[i];', 'g0 *= 1e-9; ex.G += g0; ex.GT += dt * xQ[i];',
+   ['solve-energy'], [5]],
+  /* the level check, shown a jump: half a tonne of water put into the vessel in one step. The fault that once made one (an
+   * outsurge at the density before the pressure fall) is held by run_pwr2_pressurizer: here it took the gas held too, on one ride,
+   * and last-bit noise in the maths library hid it 10 times of 10. A node just at boiling that hydrogen leaves went the same way,
+   * 5 of 10, and is a one-step fixture in run_pwr2_core. */
+  ['the pressurizer level jumps in one step (500 kg, 1,100 lb, of water put in at 300 s)', 'pwr2_pressurizer.js',
+   'var boil_kgs = 0, rain_kgs = 0, mv;', 'var boil_kgs = 0, rain_kgs = 0, mv; if (sys.simTime > 300 && !pz.jumped) { pz.jumped = true; addPool(pz, 500, hf); }',
+   ['solve-level'], [1]],
+  ['a break takes gas only with steam, never with the water of its own leg', 'pwr2_engine.js', GAS_WITH_WATER, 'if (false) {',
+   ['solve-refill'], [8]]
 ];
 
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
@@ -656,12 +756,13 @@ if (fail > 0) {
 head('MUTATION SELF-TEST — break the mechanism, the named checks must go RED');
 var caught = 0, blind = 0;
 MUTATIONS.forEach(function (m) {
-  var d = mutate([[m[2], m[3]]], m[1]);
+  var d = mutate([[m[2], m[3]]], m[1], m[6]);
   if (d.error) { console.log('  BLIND  ' + m[0] + '  -- ' + d.error); blind++; return; }
-  if (m[4][0] === 'fill-rate-kept') {
-    var dr = delayedRides(d.dir);
-    if (!dr.rides || !fillOk(dr)) { console.log('  caught ' + m[0] + '  -- red: fill-rate-kept, ' + fillSays(dr)); caught++; }
-    else { console.log('  BLIND  ' + m[0] + '  -- nothing went red'); blind++; }
+  if (SOLVE[m[4][0]]) {                         /* EVERY check it names has to go red, not one of them */
+    var dr = solveRides(d.dir, m[5]), red = m[4].filter(function (id) { return !solveOk(dr, id); });
+    if (red.length === m[4].length) { console.log('  caught ' + m[0] + '  -- red: ' + red.join(', ')); caught++; }
+    else { console.log('  BLIND  ' + m[0] + '  -- red only: ' + (red.join(', ') || 'nothing')); blind++; }
+    console.log('         ' + solveSays(dr, function (x) { return (x.held === null ? 'ran' : 'HELD ' + x.held.toFixed(0) + ' s') + ', ' + x.miss.toFixed(1) + ' kg, ' + x.below.toFixed(1) + ' psi, ' + x.net.toFixed(2) + ' GJ, ' + x.step.toFixed(0) + ' MJ, ' + x.jump.toFixed(1) + ' points, ' + (100 * x.end).toFixed(1) + ' % at the end'; }));
     return;
   }
   if (m[4].indexOf('eff-turns-over') < 0) process.env.CTMT_SHORT = '1'; else delete process.env.CTMT_SHORT;
@@ -696,8 +797,7 @@ function regrade(r, ids) {
   no('fan-self-limit', r.fan_kW_at_sink === 0 && r.fan_kW_below_sink === 0 && r.fan_kW_at_140 > 1000);
   no('act-si-backup', L2.cross_si !== null && L2.si !== null && L2.si <= L2.cross_si + 2.0 + 1.5);
   /* the SAME window as the clean check (#799 critic M1: the old `msiv > cross` failed the unmutated plant) */
-  no('act-hihi-msiv', L2.cross_hihi !== null && L2.cse !== null && L2.cse >= L2.cross_hihi - 1 &&
-                      L2.cse < L2.cross_hihi + 8 && L2.msiv !== null && L2.msiv >= L2.cse - 1e-9 &&
+  no('act-hihi-msiv', L2.cross_hihi !== null && L2.cse !== null && Math.abs(psig(L2.cse_p) - DOC.hihi_psig) < 1 && L2.msiv !== null && L2.msiv >= L2.cse - 1e-9 &&
                       L2.msiv <= L2.cse + 1);
   no('act-hihi-spray', L2.spray_demand !== null && L2.msiv !== null &&
                        Math.abs(L2.spray_demand - L2.msiv) < 3);

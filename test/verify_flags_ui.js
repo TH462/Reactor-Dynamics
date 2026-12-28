@@ -44,6 +44,9 @@ function ck(name, ok, detail) {
  * walkthrough ON THE PLANT AS IT SAT, so they now press the Manual's Procedures (live)
  * "Walkthrough" button, the player route with exactly those semantics (no reset). Idempotent:
  * an already-open manual just re-selects the page. */
+/* The walkthrough warns for two real seconds at 1x before it raises the clock (verify_warp_frame.js owns the warning; owner, 2026-12-22):
+ * a reading of the raised speed is taken after it. */
+var WARNED = 3800;
 async function openManualProcs(page) {
   var open = await page.evaluate(function () { var o = document.getElementById('manualOverlay'); return !!o && !o.hidden; });
   if (!open) await page.click('#manualBtn', { timeout: 4000 });
@@ -309,7 +312,7 @@ function pinChannel(ch) {
       var out = { n: 0, bad: null };
       var cards = document.querySelectorAll('.ckl-step .ckl-body');
       for (var i = 0; i < cards.length; i++) {
-        var f = cards[i].firstElementChild;
+        var f = cards[i].firstElementChild; if (f && f.classList.contains('ckl-line') && !f.offsetWidth) f = f.nextElementSibling;   // a phone's one line, not drawn here
         out.n++;
         if (!f || !f.classList.contains('ckl-txt')) {
           out.bad = 'step ' + (i + 1) + ' leads with ' + (f ? (f.className || f.tagName) : 'nothing');
@@ -397,8 +400,8 @@ function pinChannel(ch) {
   ck('dev (pwr2): TEST BUILD shows and the header clock is not drawn under it at 1366/1600/1920 px (#819 S-8)',
     clk.every(function (r) { return r.shown && r.px === 0; }), JSON.stringify(clk));
   var walk2 = await openMission(b.page, 'walkthroughs');
-  ck('dev (pwr2): the TMI-2 incident walkthrough is offered (#670)',
-    (await b.page.$$('[data-wtstart="pwr_tmi2_meltdown"]')).length === 1 && (await b.page.$$('[data-wtstart="pwr_tmi2_incident"]')).length === 0,
+  ck('dev (pwr2): no Three Mile Island walkthrough is offered (removed 2026-12-22; it is a free-play start)',
+    (await b.page.$$('[data-wtstart]')).length === 9 && (await b.page.$$('[data-wtstart^="pwr_tmi2"]')).length === 0,
     (await b.page.$$eval('#mpContent [data-wtstart]', function (n) { return n.map(function (x) { return x.getAttribute('data-wtstart'); }); })).join(',') ||
     walk2.slice(0, 60));
   await b.ctx.close();
@@ -415,6 +418,7 @@ function pinChannel(ch) {
     var pool = ((window.RD || {}).MANUAL_PROCEDURES || {}).pwr2 || [];
     for (var i = 0; i < pool.length; i++) {
       if ((+pool[i].steps[0].hold || 0) < 180) continue;
+      if (pool[i].id === 'pwr_raise_power') continue;   // its step 1 passes by itself on a ready plant, so the card opens on step 2 (2026-12-24)
       var btn = document.querySelector('#manualContent [data-checklist="' + pool[i].id + '"]');
       if (!btn) continue;
       /* THE FIXTURE, NOT THE CLAIM (2026-09-24, wt-cooldown). This picked `pwr_cooldown` step 1,
@@ -534,7 +538,7 @@ function pinChannel(ch) {
       };
       return true;
     }, ws.idx);
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     wsGot = await b.page.evaluate(function () {
       return { accel: globalThis.RD.__dev.service().timeAcceleration,
                rung: (document.querySelector('#speed .ckl-speed-rung') || {}).getAttribute
@@ -577,7 +581,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_probe"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var pace = await b.page.evaluate(function () {
     return { accel: globalThis.RD.__dev.service().timeAcceleration,
              rung: (document.querySelector('#speed .ckl-speed-rung') || {}).getAttribute
@@ -609,7 +613,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_fallback"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var fb = await b.page.evaluate(function () {
     return { accel: globalThis.RD.__dev.service().timeAcceleration,
              rung: (document.querySelector('#speed .ckl-speed-rung') || {}).getAttribute
@@ -644,7 +648,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_legacy"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var lg0 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   await b.page.evaluate(function () {
     var btn = document.querySelector('#speed [data-speed="1"]'); if (btn) btn.click();
@@ -655,7 +659,7 @@ function pinChannel(ch) {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var ov1 = await b.page.evaluate(function () {
     var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
     return { accel: svc.timeAcceleration, met0: !!(c.accsState && c.accsState[0] && c.accsState[0].met) };
@@ -689,7 +693,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_rowrung"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var rr0 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   await b.page.evaluate(function () {
     var btn = document.querySelector('#speed [data-speed="5"]'); if (btn) btn.click();
@@ -700,13 +704,13 @@ function pinChannel(ch) {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var rr2 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   await b.page.evaluate(function () {
     var c = globalThis.RD.__dev.service().instructor.checklist;
     if (c.accsState && c.accsState[1]) c.accsState[1].met = true;
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var rr3 = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
   ck('dev (pwr2): on a step with a per-row rung, a row without one ticking keeps the player\'s override; the rung row still acts',
     rr0 === 10 && rr1 === 5 && rr2 === 5 && rr3 === 1,
@@ -811,7 +815,7 @@ function pinChannel(ch) {
   await b.page.click('#manualContent [data-checklist="zz_pace_action"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
   await b.page.evaluate(function () { globalThis.RD.__dev.service().attentionStops = false; });
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var pa1 = await paceRead();
   ck('dev (pwr2): a step whose action is a command opens at 1×, not on the rung of its wait (S-1)',
     pa1.accel === 1 && /real time until you make this change, then 60×/.test(pa1.info) && !/fast-forwarding at 1×/.test(pa1.info),
@@ -832,7 +836,7 @@ function pinChannel(ch) {
   await b.page.evaluate(function () {
     globalThis.RD.__dev.service().handleCommand({ action: 'set_pressure_setpoint', mpa: 15.41 });
   });
-  await b.page.waitForTimeout(2000);
+  await b.page.waitForTimeout(WARNED);
   var pa3b = await paceRead();
   ck('dev (pwr2): once the command of the step lands the clock takes the rung of the wait (S-1)',
     pa3b.accel === 60, 'clock ' + pa3b.accel + '× 2 s after the command');
@@ -875,7 +879,7 @@ function pinChannel(ch) {
   await openManualProcs(b.page).catch(function () {});
   await b.page.click('#manualContent [data-checklist="zz_pace_wfirst"]', { timeout: 4000 }).catch(function () {});
   await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-  await b.page.waitForTimeout(1800);
+  await b.page.waitForTimeout(WARNED);
   var pw1 = await paceRead();
   ck('dev (pwr2): a wait_first step is paced from entry (the opt-out)', pw1.accel === 60, 'clock ' + pw1.accel + '×');
   await b.ctx.close();
@@ -902,7 +906,7 @@ function pinChannel(ch) {
     await openManualProcs(b.page).catch(function () {});
     await b.page.click('#manualContent [data-checklist="zz_pace_watch"]', { timeout: 4000 }).catch(function () {});
     await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
-    await b.page.waitForTimeout(1800);
+    await b.page.waitForTimeout(WARNED);
     var r = await paceRead();
     await b.ctx.close();
     return r;
@@ -915,6 +919,192 @@ function pinChannel(ch) {
     pwP.accel === 60 && /The walkthrough set the speed to 60× — watch the chart\./.test(pwP.info) && !/nothing to do/.test(pwP.info) &&
     pwN.accel === 60 && /The walkthrough set the speed to 60×\./.test(pwN.info) && !/watch the chart|nothing to do/.test(pwN.info),
     'pair: ' + pwP.accel + '× "' + pwP.info + '" | no pair: ' + pwN.accel + '× "' + pwN.info + '"');
+
+  /* ---- A DROP ON A STEP STILL OPEN NAMES ITSELF (layman 2026-12-20, heatup 8c 600× -> 8d 1×): the clock fell with
+   * #warpInfo blank. Two rows, 60× then 1×, neither met by the plant; row 0's latch is set the way the runtime sets it
+   * (`accsState[0].met`, the pwr_startup step 5 probe's idiom), so auto lowers the clock while the step is unmet.
+   * INJECTION (2026-12-20): the `else autoSpeedNote = { ..., down: true }` branch in syncCklAutoSpeed removed -> the
+   * clock still drops to 1× but the line reads '' and this check goes red. */
+  b = await build('dev', WT2 + '&run=1&dev=1');
+  await b.page.evaluate(function () {
+    var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_down'; });
+    window.RD.MANUAL_PROCEDURES.pwr2 = P;
+    P.push({ id: 'zz_pace_down', category: 'control', manual_ref: 'ZZ-12', title: 'Speed-drop probe',
+             purpose: 'Speed-line fixture.', from: 'hot_full_power',
+             steps: [{ text: 'Wait, then act.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false,
+                       cmd: { action: 'set_pressure_setpoint', mpa: 15.41 }, accs_ordered: true,
+                       accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the wait', wait_speed: 60 },
+                              { p: 'power_pct', op: '<', v: -2, label: 'the action', wait_speed: 1 }] }] });
+  });
+  await openManualProcs(b.page).catch(function () {});
+  await b.page.click('#manualContent [data-checklist="zz_pace_down"]', { timeout: 4000 }).catch(function () {});
+  await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+  await b.page.waitForTimeout(WARNED);
+  var pdA = await paceRead();
+  await b.page.evaluate(function () {
+    var c = globalThis.RD.__dev.service().instructor.checklist;
+    if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
+  });
+  var pdB = await paceUntil(/for the next action/, 4000);
+  var pdMet = await b.page.evaluate(function () { var c = globalThis.RD.__dev.service().instructor.checklist; return !!(c && !c.complete && !c.awaitingAck); });
+  await b.ctx.close();
+  ck('dev (pwr2): auto lowering the clock on a step still open says so ("set the speed to 1× for the next action")',
+    pdA.accel === 60 && pdB.accel === 1 && pdMet && pdB.info === 'The walkthrough set the speed to 1\u00d7 for the next action.',
+    'row 0: ' + pdA.accel + '× "' + pdA.info + '" | row 1: ' + pdB.accel + '× "' + pdB.info + '" (step open ' + pdMet + ')');
+
+  /* ---- A STANDING WATCHDOG MESSAGE HOLDS THE STEP-ENTRY RAISE (watchdog round-2 critic): the walkthrough's auto speed-up on a new
+   * step must not carry the player past a broken watch. Fixture: a 60x wait row, `_watchNotice` overridden to a broken notice
+   * (the layer's own shape), read after 1.8 s (still 1x), then the override removed (recovered) and read again (60x).
+   * INJECTION (2026-12-20): the `watch_notice.state === 'broken' && want > cur` return in syncCklAutoSpeed removed -> the clock
+   * reads 60x while the watch is broken and this check goes red. */
+  b = await build('dev', WT2 + '&run=1&dev=1');
+  await b.page.evaluate(function () {
+    var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_wd'; });
+    window.RD.MANUAL_PROCEDURES.pwr2 = P;
+    P.push({ id: 'zz_pace_wd', category: 'control', manual_ref: 'ZZ-14', title: 'Watch-hold speed probe',
+             purpose: 'Speed-line fixture.', from: 'hot_full_power',
+             steps: [{ text: 'Wait.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false,
+                       cmd: { action: 'set_pressure_setpoint', mpa: 15.41 },
+                       accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the wait', wait_speed: 60 }] }] });
+    var ins = globalThis.RD.__dev.service().instructor;
+    ins._watchNotice = function () { return { id: 'zz.w', state: 'broken', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [], text: { learning: 'zz', industry: 'zz' } }; };
+  });
+  await openManualProcs(b.page).catch(function () {});
+  await b.page.click('#manualContent [data-checklist="zz_pace_wd"]', { timeout: 4000 }).catch(function () {});
+  await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+  await b.page.waitForTimeout(WARNED);
+  var wdA = await paceRead();
+  /* recovered: the layer's own "fixed" notice, words from the real `watchParts` (the clause itself is the UI's call) */
+  await b.page.evaluate(function () {
+    var ins = globalThis.RD.__dev.service().instructor, IL = globalThis.RD.InstructorLayer;
+    ins._watchNotice = function () { return { id: 'zz.w', state: 'fixed', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [],
+      text: IL.watchParts({ id: 'zz.w', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 1 }) }; };
+  });
+  await b.page.waitForTimeout(WARNED);
+  var wdB = await paceRead();
+  var wdBTxt = await b.page.evaluate(function () { var e = document.querySelector('[data-wd]'); return e ? e.textContent : ''; });
+  await b.ctx.close();
+  /* the same recovery on a step with NO rung (1x anyway): the clause must not claim a change that did not happen */
+  b = await build('dev', WT2 + '&run=1&dev=1');
+  await b.page.evaluate(function () {
+    var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_wd'; });
+    window.RD.MANUAL_PROCEDURES.pwr2 = P;
+    P.push({ id: 'zz_pace_wd', category: 'control', manual_ref: 'ZZ-14', title: 'Watch-fixed 1x probe',
+             purpose: 'Speed-line fixture.', from: 'hot_full_power',
+             steps: [{ text: 'Wait.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false,
+                       cmd: { action: 'set_pressure_setpoint', mpa: 15.41 },
+                       accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the wait' }] }] });
+    var ins = globalThis.RD.__dev.service().instructor, IL = globalThis.RD.InstructorLayer;
+    ins._watchNotice = function () { return { id: 'zz.w', state: 'fixed', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [],
+      text: IL.watchParts({ id: 'zz.w', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 1 }) }; };
+  });
+  await openManualProcs(b.page).catch(function () {});
+  await b.page.click('#manualContent [data-checklist="zz_pace_wd"]', { timeout: 4000 }).catch(function () {});
+  await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+  await b.page.waitForTimeout(WARNED);
+  var wdC = await paceRead();
+  var wdCTxt = await b.page.evaluate(function () { var e = document.querySelector('[data-wd]'); return e ? e.textContent : ''; });
+  await b.ctx.close();
+  ck('dev (pwr2): the "Fixed" line names the clock only when the step speed is re-applied (60x step: clause + 60x; 1x step: plain line, 1x)',
+    wdB.accel === 60 && wdBTxt === "Fixed. Carry on with step 1; the clock is back at this step's speed." &&
+    wdC.accel === 1 && wdCTxt === 'Fixed. Carry on with step 1.',
+    '60x step: ' + wdB.accel + '× "' + wdBTxt + '" | 1x step: ' + wdC.accel + '× "' + wdCTxt + '"');
+  ck('dev (pwr2): a standing (broken) watchdog message holds the step-entry speed-up at 1x; it applies once the watch recovers',
+    wdA.accel === 1 && wdB.accel === 60,
+    'broken: ' + wdA.accel + '× | recovered: ' + wdB.accel + '×');
+
+  /* ---- A REAL DROP, THEN RECOVERY, ON A STEP WHOSE RAISE ALREADY LATCHED (render check 2026-12-20, MEASURED in headless Edge on
+   * pwr_heatup 8: 600x -> 1x on the break, "Fixed. ... the clock is back at this step's speed" printed, clock 1x for 40+ s, #warpInfo
+   * still "Dropped to real time"). The drop goes through the service's own `consumeWatchDrop` path (the instructor override returns
+   * one watch drop; the service zeroes the clock and stamps the 'watchdog' speed_snap itself), the notice is the layer's shape.
+   * Modes: 'auto' = player does nothing; 'hand' = player presses 5x after the drop; 'off' = the walkthrough box is switched off
+   * after the step raise (no raise can follow, the stale line must still go).
+   * INJECTIONS (2026-12-20): (a) `if (wdFast.fast) cklAuto.key = null;` removed -> 'auto' stays 1x; (b) the `reason === 'watchdog'`
+   * warpNote clear removed -> 'off' keeps "Dropped to real time"; (c) `cklAuto.over` guard dropped from wdFast.fast -> 'hand' goes
+   * back to 60x over the player's 5x. */
+  async function wdRecover(mode) {
+    var bb = await build('dev', WT2 + '&run=1&dev=1');
+    await bb.page.evaluate(function () {
+      var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_wr'; });
+      window.RD.MANUAL_PROCEDURES.pwr2 = P;
+      P.push({ id: 'zz_pace_wr', category: 'control', manual_ref: 'ZZ-15', title: 'Watch-recover speed probe',
+               purpose: 'Speed-line fixture.', from: 'hot_full_power',
+               steps: [{ text: 'Wait.', control: '(observe)', hold: 600, wait_first: true, wait_hint: false,
+                         cmd: { action: 'set_pressure_setpoint', mpa: 15.41 },
+                         accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the wait', wait_speed: 60 }] }] });
+    });
+    b = bb;   // paceRead reads the outer `b`
+    await openManualProcs(bb.page).catch(function () {});
+    await bb.page.click('#manualContent [data-checklist="zz_pace_wr"]', { timeout: 4000 }).catch(function () {});
+    await bb.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+    await bb.page.waitForTimeout(WARNED);
+    var r0 = await paceRead();                       // the step-entry raise has latched at 60x
+    if (mode === 'off') await bb.page.evaluate(function () { var x = document.getElementById('cklWarpPrefBox'); x.checked = false; x.dispatchEvent(new Event('change', { bubbles: true })); });
+    await bb.page.evaluate(function () {
+      var ins = globalThis.RD.__dev.service().instructor, once = true;
+      ins.consumeWatchDrop = function () { if (!once) return null; once = false; return { id: 'zz.w', detail: 'The zz watch has come undone.' }; };
+      ins._watchNotice = function () { return { id: 'zz.w', state: 'broken', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [], text: { learning: 'zz', industry: 'zz' } }; };
+    });
+    await bb.page.waitForTimeout(2500);
+    var r1 = await paceRead();                       // dropped
+    if (mode === 'hand') { await bb.page.click('#speed [data-speed="5"]'); await bb.page.waitForTimeout(300); }
+    var r2 = await paceRead();
+    await bb.page.evaluate(function () {
+      var ins = globalThis.RD.__dev.service().instructor, IL = globalThis.RD.InstructorLayer;
+      ins._watchNotice = function () { return { id: 'zz.w', state: 'fixed', kind: 'fixable', step: 1, more: 0, fix: null, hl: [], rewind_ok: false, resume_step: 1, expect: [],
+        text: IL.watchParts({ id: 'zz.w', kind: 'fixable', say: {} }, { state: 'fixed', resume_step: 1 }) }; };
+    });
+    await bb.page.waitForTimeout(WARNED);
+    var r3 = await paceRead();
+    var txt = await bb.page.evaluate(function () { var e = document.querySelector('[data-wd]'); return e ? e.textContent : ''; });
+    await bb.ctx.close();
+    return { r0: r0, r1: r1, r2: r2, r3: r3, txt: txt };
+  }
+  var wrA = await wdRecover('auto'), wrH = await wdRecover('hand'), wrO = await wdRecover('off');
+  ck('dev (pwr2): a watch that broke after the step raise latched: the drop reads "Dropped to real time" at 1x, and on recovery the clock goes back to the step speed (60x) with the clause true and the stale drop line gone',
+    wrA.r0.accel === 60 && wrA.r1.accel === 1 && /^Dropped to real time/.test(wrA.r1.info) &&
+    wrA.r3.accel === 60 && !/Dropped to real time/.test(wrA.r3.info) && wrA.txt === "Fixed. Carry on with step 1; the clock is back at this step's speed.",
+    'before ' + wrA.r0.accel + '× | dropped ' + wrA.r1.accel + '× "' + wrA.r1.info + '" | recovered ' + wrA.r3.accel + '× "' + wrA.r3.info + '" | "' + wrA.txt + '"');
+  ck('dev (pwr2): a speed the player set by hand after the watchdog drop is theirs on recovery (5x stays 5x, plain Fixed line, no stale drop line)',
+    wrH.r1.accel === 1 && wrH.r2.accel === 5 && wrH.r3.accel === 5 && !/Dropped to real time/.test(wrH.r3.info) && wrH.txt === 'Fixed. Carry on with step 1.',
+    'dropped ' + wrH.r1.accel + '× | hand ' + wrH.r2.accel + '× | recovered ' + wrH.r3.accel + '× "' + wrH.r3.info + '" | "' + wrH.txt + '"');
+  ck('dev (pwr2): with the walkthrough-sets-speed box off, recovery leaves the clock at 1x and still clears the stale "Dropped to real time" line',
+    wrO.r1.accel === 1 && wrO.r3.accel === 1 && !/Dropped to real time/.test(wrO.r3.info) && wrO.txt === 'Fixed. Carry on with step 1.',
+    'dropped ' + wrO.r1.accel + '× "' + wrO.r1.info + '" | recovered ' + wrO.r3.accel + '× "' + wrO.r3.info + '" | "' + wrO.txt + '"');
+
+  /* ---- A FINISHED STEP THE PLAYER SPED UP SAYS SO (layman 2026-12-20 b, S-3): the walkthrough handed the clock back to 1×
+   * as cooldown step 11 ticked, the player's 600× press landed 1.5 s later, and #warpInfo stayed blank for 78 plant-minutes
+   * beside a lit Continue. Fixture: one row, latched met the runtime's way (`accsState[0].met`), so the step awaits
+   * Continue; then the player's own 60× button. INJECTION (2026-12-20): the `Step done. The clock is still running` branch
+   * in syncWarpInfo removed -> the clock still reads 60× and the line reads '' and this check goes red. */
+  b = await build('dev', WT2 + '&run=1&dev=1');
+  await b.page.evaluate(function () {
+    var P = window.RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id !== 'zz_pace_doneplay'; });
+    window.RD.MANUAL_PROCEDURES.pwr2 = P;
+    P.push({ id: 'zz_pace_doneplay', category: 'control', manual_ref: 'ZZ-13', title: 'Finished-step speed probe',
+             purpose: 'Speed-line fixture.', from: 'hot_full_power',
+             steps: [{ text: 'Wait.', control: '(observe)', hold: 600, wait_hint: false,
+                       cmd: { action: 'set_pressure_setpoint', mpa: 15.41 },
+                       accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the row' }] },
+                     { text: 'Next.', control: '(observe)', accs: [{ p: 'power_pct', op: '<', v: -1, label: 'the next row' }] }] });
+  });
+  await openManualProcs(b.page).catch(function () {});
+  await b.page.click('#manualContent [data-checklist="zz_pace_doneplay"]', { timeout: 4000 }).catch(function () {});
+  await b.page.waitForSelector('.ckl-step.ckl-active', { timeout: 15000 }).catch(function () {});
+  await b.page.waitForTimeout(1500);
+  await b.page.evaluate(function () {
+    var c = globalThis.RD.__dev.service().instructor.checklist;
+    if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
+  });
+  await b.page.waitForTimeout(2000);
+  var dpA = await paceRead();
+  await b.page.evaluate(function () { var btn = document.querySelector('#speed [data-speed="60"]'); if (btn) btn.click(); });
+  var dpB = await paceUntil(/still running/, 4000);
+  var dpAck = await b.page.evaluate(function () { var c = globalThis.RD.__dev.service().instructor.checklist; return !!(c && !c.complete && c.idx === 0 && c.awaitingAck); });
+  await b.ctx.close();
+  ck('dev (pwr2): a met step the player runs above 1× says so ("Step done. The clock is still running at 60×. Press Continue.")',
+    dpA.accel === 1 && dpAck && dpB.accel === 60 && dpB.info === 'Step done. The clock is still running at 60\u00d7. Press Continue.',
+    'met: ' + dpA.accel + '× "' + dpA.info + '" | after the 60× press: ' + dpB.accel + '× "' + dpB.info + '" (awaiting Continue ' + dpAck + ')');
 
   /* ---- AND ON REAL CONTENT, MID-RUN: THE CLOCK RE-ACTS WHEN THE ACTIVE SUBSTEP CHANGES (2026-09-23,
    * the pwr_startup reconcile). The two synthetic probes above each read ONE substep from the first
@@ -947,7 +1137,7 @@ function pinChannel(ch) {
       var c = svc.instructor.checklist;
       c.idx = 4; c.stepAt = null; c.awaitingAck = false; c.accsState = null; c.predBags = null; c.cmdSeen = false;
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     /* PHASE 0 (layman pass 4, S-1): 5a is "hold WITHDRAW" — the ACTION is the press, the 5× is
      * for the wait it starts. Until the step's `cmd` family (rod_nudge) has been seen the clock
      * stays 1×; the runtime's own latch (`cmdSeen`) is then set the way the instructor sets it
@@ -955,7 +1145,7 @@ function pinChannel(ch) {
      * read 5× on entry, which pinned the S-1 defect; phases 1-2 still pass on the pre-fix build. */
     sub.z = await b.page.evaluate(function () { return globalThis.RD.__dev.service().timeAcceleration; });
     await b.page.evaluate(function () { globalThis.RD.__dev.service().instructor.checklist.cmdSeen = true; });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     sub.a = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       return { accel: svc.timeAcceleration, idx: c.idx,
@@ -965,7 +1155,7 @@ function pinChannel(ch) {
       var c = globalThis.RD.__dev.service().instructor.checklist;
       if (c.accsState && c.accsState[0]) c.accsState[0].met = true;
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     sub.b = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       return { accel: svc.timeAcceleration, idx: c.idx,
@@ -1004,13 +1194,13 @@ function pinChannel(ch) {
       c.cmdSeen = false; c.cmdSeenHead = -1;
       svc.handleCommand({ action: 'rod_stop', group_id: 'control' });   // 9a's press
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     s9.a = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       if (c.accsState && c.accsState[0]) c.accsState[0].met = true;      // 9a done: 9b is active
       return { accel: svc.timeAcceleration, idx: c.idx, head: c.cmdSeenHead };
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     s9.b = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       return { accel: svc.timeAcceleration, idx: c.idx, head: c.cmdSeenHead,
@@ -1019,7 +1209,7 @@ function pinChannel(ch) {
     await b.page.evaluate(function () {
       globalThis.RD.__dev.service().handleCommand({ action: 'rod_stop', group_id: 'control' });   // 9b's first tap
     });
-    await b.page.waitForTimeout(2000);
+    await b.page.waitForTimeout(WARNED);
     s9.c = await b.page.evaluate(function () {
       var svc = globalThis.RD.__dev.service(), c = svc.instructor.checklist;
       /* 9b's HEAD INDEX, read off the pool: it was 3 until #807 item 10 took the settle row out of 9
@@ -1040,7 +1230,7 @@ function pinChannel(ch) {
           : 'pwr_startup start button not found');
   await b.ctx.close();
 
-  // The player's window (no `mmode` in the URL) offers Lessons, Walkthroughs and Free Play
+  // The player's window (no `mmode` in the URL) offers Free Play, Scenarios and Walkthroughs
   // (#816); the campaign and scenario areas are reachable only through the door.
   b = await build('dev', SHELL.replace('&mmode=free', ''));
   await b.page.click('#mainMenuBtn');
@@ -1052,8 +1242,8 @@ function pinChannel(ch) {
     return { picked: document.getElementById('mpSplit').classList.contains('picked'),
              paneShown: !!c && c.offsetHeight > 0, starts: c ? c.querySelectorAll('.btn').length : -1 };
   });
-  ck('player window: the first view lists Free Play, Scenarios, Walkthroughs, Lessons and draws no pane (#816)',
-    tabsPlain.join(',') === 'free,accidents,walkthroughs,lessons' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
+  ck('player window: the first view lists Free Play, Scenarios, Walkthroughs, no Lessons, and draws no pane (#816)',
+    tabsPlain.join(',') === 'free,accidents,walkthroughs' && !firstView.picked && !firstView.paneShown && firstView.starts === 0,
     tabsPlain.join(',') + ' ' + JSON.stringify(firstView));
   // Clicking a category moves the list into the left column and draws THAT category's pane.
   await b.page.click('[data-mmode="walkthroughs"]');
@@ -1130,7 +1320,7 @@ function pinChannel(ch) {
     return ids.every(function (id) { return RD.Flags.on('procedure:' + id) === true; });
   }, mIds);
   ck('public: a 📋 Checklist button appears on the offered procedures and no others (#722)',
-    mIds.length > 0 && mAllOffered && mCards > mIds.length &&
+    mIds.length === 9 && mAllOffered && mCards >= mIds.length &&   // no unoffered card left: the Three Mile Island walkthrough's was the one
     (await b.page.$$('#manualContent [data-follow]')).length === 0,
     mIds.length + ' buttons on ' + mCards + ' cards: ' + mIds.join(','));
   ck('public: manual prose is still there',
@@ -1228,9 +1418,9 @@ function pinChannel(ch) {
    * walkthroughs (except the TMI2 one) and the hot full power preview.")*: the six cycle legs are
    * public, the incident leg is not. Still an EXACT list and still names the incident leg's flag, so
    * it goes red on the 2026-09-15 heatup-only build (list 'pwr_heatup') and on a TMI-2 leak alike. */
-  ck('public: exactly the six cycle legs are offered and the incident walkthrough is NOT (owner 2026-09-29)',
-    pubWalkIds.join(',') === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
-    (await b.page.evaluate(function () { return RD.Flags.on('procedure:pwr_tmi2_meltdown') === false; })) === true,
+  /* Hold Full Power joined 2026-12-27 *(OWNER: "I think hot full power is ready for release.")*; no PWR walkthrough is behind a flag now. */
+  ck('public: exactly the two warm-ups, the six cycle legs and Hold Full Power are offered (owner 2026-09-29, 2026-12-24, 2026-12-27)',
+    pubWalkIds.join(',') === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown',
     pubWalkIds.join(','));
   await b.ctx.close();
 
@@ -1345,7 +1535,7 @@ function pinChannel(ch) {
   await closeSettings(b.page);
   await openMission(b.page, 'walkthroughs');
   var vaIds = await b.page.$$eval('#mpContent [data-wtstart]', function (els) { return els.map(function (e) { return e.getAttribute('data-wtstart'); }); });
-  ck('panel: view-as public withholds the preview walkthrough', vaIds.length > 0 && vaIds.indexOf('pwr_tmi2_meltdown') === -1, vaIds.join(','));
+  ck('panel: view-as public offers the public walkthroughs and withholds the preview sound', vaIds.length === 9 && await b.page.evaluate(function () { return RD.Flags.channel() === 'public' && !RD.Flags.on('sound'); }), vaIds.join(','));
   await b.page.reload();
   await b.page.waitForSelector('#mainMenuBtn');
   if (await b.page.isVisible('#missionOverlay')) await b.page.click('#missionClose');
@@ -1461,7 +1651,7 @@ function pinChannel(ch) {
    * The shipped plant, both channels. The card sits in #mpStart, OUTSIDE #mpContent, so the
    * "nothing ungated to start" counts above are untouched by it; these checks are its own.
    * `seed` writes localStorage BEFORE the page boots, the way a returning player arrives. */
-  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1';
+  var SHELL2 = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&lesson1=1';   // the old lesson's own door (2026-12-25): the menu lists it nowhere else
   async function menuPage(channel, seed, q) {
     var c = await browser.newContext({ viewport: { width: 1440, height: 900 } });
     if (channel) await c.addInitScript(pinChannel(channel));
@@ -1493,7 +1683,7 @@ function pinChannel(ch) {
         });
       }
       if (click('[data-mmode="lessons"]')) {
-        out.opener = !!document.querySelector('#mpContent [data-mopener]');
+        out.opener = !!document.querySelector('#mpContent [data-mlesson="lesson_shut_down"]') && !document.querySelector('#mpContent [data-mopener]');
         out.lesson = document.getElementById('mpContent').textContent;
       }
       return out;
@@ -1503,16 +1693,34 @@ function pinChannel(ch) {
 
   var s1 = await menuPage('public');
   var v1 = await sh(s1.page);
-  ck('#816 public, first visit: four categories; the Walkthroughs pane marks Startup Part 1 NEXT; Lessons offers the opener',
-    v1.cats.join() === 'free,accidents,walkthroughs,lessons' && v1.next === 'pwr_heatup' && v1.opener &&
-    /About 5 minutes/.test(v1.lesson), JSON.stringify(v1));
-  ck('#816 public: the six parts are named Startup/Shutdown Part 1-3, in cycle order',
-    v1.legs.join() === 'pwr_heatup,pwr_startup,pwr_raise_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
+  ck('#816 public, first visit: three categories, no Lessons (off since 2026-12-25); the Walkthroughs pane marks the first warm-up NEXT (owner, 2026-12-24)',
+    v1.cats.join() === 'free,accidents,walkthroughs' && v1.next === 'pwr_pressure_control' && !v1.opener && !v1.lesson, JSON.stringify(v1));
+  /* HIDDEN IN EVERY BUILD (owner, 2026-12-25: "Hide the lessons in 1.12 until we perfect them in the new diagram."): the test site and a
+   * local checkout list no row, no pane and no opener, also by the ?mmode= and ?opener=1 doors. Red if the stage goes back to 'preview'. */
+  for (const ch of ['preview', 'dev']) {
+    var h = await menuPage(ch, null, '&mmode=lessons&opener=1'), vh = await sh(h.page);
+    var said = await h.page.evaluate(function () {
+      document.querySelector('[data-mmode="free"]').click();
+      return { offer: !!document.querySelector('[data-opener-start], [data-mlesson]'),
+        text: /\blessons?\b/i.test(document.getElementById('missionOverlay').textContent + document.getElementById('instructorCard').textContent + document.getElementById('mainMenuBtn').title) };
+    });
+    ck('lessons hidden on ' + ch + ': no menu row, no lesson or opener offered, no text naming one',
+      vh.cats.indexOf('lessons') === -1 && !vh.opener && !vh.lesson && !said.offer && !said.text, JSON.stringify([vh.cats, said]));
+    await h.ctx.close();
+  }
+  /* the area switched on by hand (the ?flags= override lifts 'off') keeps what a player would get covered */
+  /* Lesson 1 and the opener are the classic board's (app.js oldLessonDoor); the new board's lessons are experiments (verify_experiment_ui.js) */
+  var ON = '&flags=+openers';
+  var sL = await menuPage('preview', null, ON), vL = await sh(sL.page);
+  ck('#816 lessons switched on by hand: Lessons is the fourth category and offers Lesson 1',
+    vL.cats.join() === 'free,accidents,walkthroughs,lessons' && vL.opener && /About 5 minutes/.test(vL.lesson), JSON.stringify(vL));
+  ck('#816 public: the two warm-ups, then the six parts named Startup/Shutdown Part 1-3 with Hold Full Power between, in cycle order',
+    v1.legs.join() === 'pwr_pressure_control,pwr_sg_level,pwr_heatup,pwr_startup,pwr_raise_power,pwr_hold_power,pwr_lower_power,pwr_shutdown,pwr_cooldown' &&
     v1.names.map(function (n) { return n.replace(/NEXT$/, '').trim(); }).join('|') ===
-      'Startup Part 1|Startup Part 2|Startup Part 3|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
+      'Pressure Control|Steam Generator Level|Startup Part 1|Startup Part 2|Startup Part 3|Hold Full Power|Shutdown Part 1|Shutdown Part 2|Shutdown Part 3', JSON.stringify(v1.names));
   ck('#816 public: no Continue on a device with no autosave', v1.cont === '', v1.cont);
   // A CATEGORY CLICK FILES cta_click (to = menu_<category>), through the real menu handler.
-  var tel = await s1.page.evaluate(function () {
+  var tel = await sL.page.evaluate(function () {
     if (!RD.Telemetry) return { none: true };
     var got = [], orig = RD.Telemetry.event;
     RD.Telemetry.event = function (n, p) { got.push(n + ':' + (p && p.to)); return orig.apply(this, arguments); };
@@ -1522,7 +1730,28 @@ function pinChannel(ch) {
   });
   ck('#816: each category click emits cta_click to=menu_free / menu_walkthroughs / menu_lessons',
     !!tel.got && tel.got.join() === 'cta_click:menu_free,cta_click:menu_walkthroughs,cta_click:menu_lessons', JSON.stringify(tel));
-  await s1.ctx.close();
+  await s1.ctx.close(); await sL.ctx.close();
+
+  /* THE TWO SHORT WALKTHROUGHS FIRST (OWNER, 2026-12-24: "Offer the two short ones first"). New player: they head the list and the first is
+   * NEXT. Once any part of the cycle is done, NEXT stays with the cycle. Each hands on to a plant at the next one's own starting condition. */
+  var warm = ['pwr_pressure_control', 'pwr_sg_level'], wNote = function (pg) { return pg.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; }); };
+  var w1 = await menuPage('preview'), x1 = await sh(w1.page), n1 = await wNote(w1.page);
+  ck('warm-ups: a new player finds the two short walkthroughs first, the first one NEXT, under their own heading',
+    x1.legs.slice(0, 3).join() === warm.concat('pwr_heatup').join() && x1.next === warm[0] && /Start with the two under Practice/.test(n1) && /Practice · /.test(n1), JSON.stringify([x1.legs, x1.next]));
+  await w1.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_pressure_control' }); sv.instructor.checklist.complete = true; });
+  await w1.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
+  var t2 = await w1.page.evaluate(function () { var b = document.querySelector('.ckl-next'), t = document.querySelector('.ckl-offer b').textContent; b.click(); return t; });
+  await w1.page.waitForFunction(function () { return !!RD.PwrBoard.lastSnapshot(); }, null, { timeout: 30000 });   // the new plant has drawn
+  var x2 = await w1.page.evaluate(function (t) { var o = { t: t }, c = RD.__dev.service().instructor.checklist;
+    o.id = c && c.procedure_id; o.mw = Math.round(RD.PwrBoard.lastSnapshot().instruments.mwe_output); return o; }, t2);
+  ck('warm-ups: Pressure Control hands on to Steam Generator Level at half load, not on the plant it left', x2.t === 'Next: Steam Generator Level' && x2.id === 'pwr_sg_level' && x2.mw > 40 && x2.mw < 60, JSON.stringify(x2));
+  await w1.ctx.close();
+  var w2 = await menuPage('preview', prog({ completed_procedures: ['pwr_heatup'] })), x3 = await sh(w2.page);
+  ck('warm-ups: a returning player with a part of the cycle done keeps NEXT on the cycle', x3.next === 'pwr_startup' && x3.legs[0] === warm[0], JSON.stringify([x3.legs, x3.next]));
+  await w2.ctx.close();
+  var w3 = await menuPage('preview', prog({ completed_procedures: warm })), x4 = await sh(w3.page), w4 = await menuPage('public', null, '&flags=-procedure:pwr_pressure_control,-procedure:pwr_sg_level'), n4 = await wNote(w4.page);
+  ck('warm-ups: both done, NEXT is Startup Part 1; where they are not offered nothing names them', x4.next === 'pwr_heatup' && !/warm-up/i.test(n4), JSON.stringify([x4.next, n4.slice(0, 80)]));
+  await w3.ctx.close(); await w4.ctx.close();
 
   // A GATED LEG IS NEVER OFFERED, AND THE OTHERS KEEP THEIR NUMBERS: heatup done, startup (Part 2)
   // forced off for this load -> the list is Part 1 and Part 3, and NEXT is Part 3.
@@ -1530,32 +1759,32 @@ function pinChannel(ch) {
   var v2 = await sh(s2.page);
   ck('#816 public: a gated middle part is not listed, Part 3 keeps its number and is NEXT',
     v2.legs.indexOf('pwr_startup') === -1 && v2.legsOn && v2.next === 'pwr_raise_power' &&
-    v2.names[0] === '✓ Startup Part 1' && /^Startup Part 3/.test(v2.names[1]) &&
+    v2.names[2] === '✓ Startup Part 1' && /^Startup Part 3/.test(v2.names[3]) &&
     !v2.names.some(function (n) { return /Startup Part 2/.test(n); }), JSON.stringify(v2));
   await s2.ctx.close();
 
   var s3 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'],
-    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
+    completed_procedures: ['pwr_heatup', 'pwr_startup', 'pwr_raise_power', 'pwr_hold_power', 'pwr_pressure_control', 'pwr_sg_level', 'pwr_lower_power', 'pwr_shutdown', 'pwr_cooldown'] }));
   var v3 = await sh(s3.page);
   ck('#816 dev: everything done -> no part is marked NEXT, every cycle part carries its ✓',
-    v3.next === null && v3.legs.length >= 7 &&
-    v3.names.slice(0, 7).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
+    v3.next === null && v3.legs.length >= 9 &&
+    v3.names.slice(0, 9).every(function (n) { return /^✓ /.test(n); }), JSON.stringify(v3));
   await s3.ctx.close();
 
-  /* #932: HOLD FULL POWER IS PREVIEW *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*. The menu and
-   * the climb's finished card, on both channels: no trace in public, both doors in preview. */
+  /* #932: HOLD FULL POWER IS PUBLIC *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*. The menu, the climb's finished card
+   * and the Manual's list in the public build; and with its flag switched off by hand, no trace of it. */
   for (var hc = 0; hc < 2; hc++) {
-    var hch = hc ? 'preview' : 'public', hs = await menuPage(hch), hv = await sh(hs.page);
+    var hch = hc ? 'public' : 'public, flag off', hs = await menuPage('public', null, hc ? undefined : '&flags=-procedure:pwr_hold_power'), hv = await sh(hs.page);
     var hm = await hs.page.evaluate(function () { document.querySelector('[data-mmode="walkthroughs"]').click(); return document.getElementById('mpContent').textContent; });
     await hs.page.evaluate(function () { document.getElementById('missionClose').click(); var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
     await hs.page.waitForSelector('.ckl-next', { timeout: 10000, state: 'attached' });
-    var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-next'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
+    var he = await hs.page.evaluate(function () { return { btns: Array.prototype.map.call(document.querySelectorAll('.ckl-offer b'), function (b) { return b.textContent; }).join(' | '), card: document.getElementById('cklRun').textContent }; });
     /* the third door: the Manual's "Procedures (live)" list, where a gated leg's prose is readable by design (#241) and this one is not */
     await hs.page.click('#manualBtn'); await hs.page.click('#manualNav [data-msec="procedures"]');
     var hMan = await hs.page.evaluate(function () { return document.getElementById('manualContent').textContent; }), hInMan = /hold full power/i.test(hMan);
-    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Run the plant at full power/.test(hm);
+    var hListed = hv.legs.indexOf('pwr_hold_power') !== -1, hText = /Hold Full Power/i.test(hm + he.btns + he.card), hGroup = /Hold the plant steady/.test(hm);
     ck('#932 ' + hch + ': Hold Full Power is ' + (hc ? 'on the menu and on the finished climb' : 'nowhere: no menu row or group, and the finished climb offers the rampdown alone'),
-      /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1 ▸'),
+      /raise power/i.test(hMan) && (hc ? hListed && hGroup && hInMan && he.btns === 'Next: Hold Full Power | Or: Shutdown Part 1' : !hListed && !hGroup && !hText && !hInMan && he.btns === 'Next: Shutdown Part 1'),
       JSON.stringify({ listed: hListed, group: hGroup, text: hText, manual: hInMan, btns: he.btns }));
     await hs.ctx.close();
   }
@@ -1567,7 +1796,7 @@ function pinChannel(ch) {
     var t = await pg.evaluate(function () { return RD.__dev.service().simTime; });
     await pg.waitForFunction(function (t) { return RD.__dev.service().simTime > t; }, t + secs, { timeout: 30000 });
   }
-  var s5 = await menuPage(null);
+  var s5 = await menuPage(null, null, ON);
   var p5 = s5.page;
   await p5.click('#missionClose');
   await runFor(p5, 1);
@@ -1612,8 +1841,8 @@ function pinChannel(ch) {
   await p5.click('[data-mmode="walkthroughs"]');
   var foc = await p5.evaluate(function () { var e = document.activeElement; return e && e.getAttribute('data-mmode'); });
   ck('#816: after a category click the picked category button holds keyboard focus', foc === 'walkthroughs', String(foc));
-  await p5.click('#mpContent [data-wtstart="pwr_heatup"]');
-  await p5.click('#mpContent [data-wtstart="pwr_startup"]');
+  await p5.click('#mpContent [data-wtopen="pwr_heatup"]'); await p5.click('#mpContent [data-wtstart="pwr_heatup"]');
+  await p5.click('#mpContent [data-wtopen="pwr_startup"]'); await p5.click('#mpContent [data-wtstart="pwr_startup"]');
   var one = await p5.evaluate(function () {
     var a = document.querySelectorAll('#mpContent [data-armed="1"]'), f = document.querySelector('#mpContent [data-wtstart="pwr_heatup"]');
     return { n: a.length, who: a[0] && a[0].getAttribute('data-wtstart'), first: f.textContent };
@@ -1621,26 +1850,28 @@ function pinChannel(ch) {
   ck('#816: arming a second Start disarms the first (one armed at a time, first label restored)',
     one.n === 1 && one.who === 'pwr_startup' && /^▶ Start/.test(one.first), JSON.stringify(one));
   await p5.click('[data-mmode="lessons"]');
-  await p5.click('#mpContent [data-mopener]');
+  await p5.click('#mpContent [data-mlesson]');
   var armed = await p5.evaluate(function () {
-    var b = document.querySelector('#mpContent [data-mopener]');
-    return { armed: !!b && b.getAttribute('data-armed') === '1', mode: RD.__dev.service().instructor.mode };
+    var b = document.querySelector('#mpContent [data-mlesson]');
+    return { armed: !!b && b.getAttribute('data-armed') === '1', on: RD.LessonView.active() };
   });
   ck('#816: on a plant that has run, the lesson Start button asks before replacing it',
-    armed.armed && armed.mode !== 'scenario', JSON.stringify(armed));
-  await p5.click('#mpContent [data-mopener]');
-  await p5.waitForFunction(function () { return RD.__dev.service().instructor.mode === 'scenario'; });
+    armed.armed && !armed.on, JSON.stringify(armed));
+  await p5.click('#mpContent [data-mlesson]');
+  await p5.waitForFunction(function () { return RD.LessonView.active(); });
+  /* Continue DURING a lesson is the lesson itself since 2026-12-23 (verify_lesson_ui.js): this row used to load the autosave over it */
+  await p5.click('[data-lsn="leave"]');
   await p5.click('#mainMenuBtn');
   await p5.click('#mpStart [data-mcontinue]');
   await runFor(p5, 1);
-  ck('#816: Continue out of a running opener -> autosave works afterwards',
+  ck('#816: a lesson left, then Continue -> autosave works afterwards',
     (await p5.evaluate(function () { return RD.__dev.autosave(); })) === true);
   await s5.ctx.close();
 
-  var s6 = await menuPage(null, prog({ completed_openers: ['opener_pwr2_hfp'] }));
+  var s6 = await menuPage(null, prog({ completed_openers: ['lesson_shut_down'] }), ON);
   var v6 = await sh(s6.page);
-  ck('#816: only the opener done -> NEXT is Startup Part 1, and the lesson carries its ✓',
-    v6.next === 'pwr_heatup' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));
+  ck('#816: only the lesson done -> NEXT is the first warm-up (2026-12-24), and the lesson carries its ✓',
+    v6.next === 'pwr_pressure_control' && /^✓ /.test(v6.lesson.trim()), JSON.stringify(v6));
   await s6.ctx.close();
 
   // ANOTHER ENGINE'S SAVE survives a visit to a different engine (not offered, not deleted).
@@ -1658,7 +1889,7 @@ function pinChannel(ch) {
   var s4 = await menuPage(null);
   var p4 = s4.page;
   await p4.click('[data-mmode="walkthroughs"]');
-  await p4.click('#mpContent [data-wtstart="pwr_heatup"]');
+  await p4.click('#mpContent [data-wtopen="pwr_heatup"]'); await p4.click('#mpContent [data-wtstart="pwr_heatup"]');
   await p4.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === 'pwr_heatup'; });
   var t0 = await p4.evaluate(function () { return RD.__dev.service().simTime; });
   await p4.waitForFunction(function (t) { return RD.__dev.service().simTime > t + 1; }, t0, { timeout: 20000 });
@@ -1698,17 +1929,55 @@ function pinChannel(ch) {
   ck('#818: untouched boot plant leaves a stored save alone; after the player acts, the autosave writes again',
     held8 === false && (await p8.evaluate(function () { return RD.__dev.autosave(); })) === true, String(held8));
   await s8.ctx.close();
+  /* OPENING THE MENU SAVES FIRST (layman 2026-12-20): the slot is written every 30 s of wall, so a leg finished seconds
+   * earlier read "Continue — Startup Part 1, step 13, saved just now" after it completed at step 14. Save at step 1,
+   * move the walkthrough to step 3 with no save, open Main Menu: Continue must name step 3.
+   * INJECTION (2026-12-20): the autosave() call at the top of openMissionSelect removed -> "step 1", red. */
+  var s9 = await menuPage(null);
+  var p9 = s9.page;
+  await p9.click('[data-mmode="walkthroughs"]');
+  await p9.click('#mpContent [data-wtopen="pwr_heatup"]'); await p9.click('#mpContent [data-wtstart="pwr_heatup"]');
+  await p9.waitForFunction(function () { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === 'pwr_heatup'; });
+  await runFor(p9, 1);
+  var s9a = await p9.evaluate(function () { return RD.__dev.autosave(); });
+  await p9.evaluate(function () { RD.__dev.service().instructor.checklist.idx = 2; });
+  await p9.click('#mainMenuBtn');
+  var s9c = await p9.evaluate(function () { var e = document.getElementById('mpStart'); return e && !e.hidden ? e.textContent : ''; });
+  ck('layman 2026-12-20: opening Main Menu saves first, so Continue names the step the walkthrough is on now',
+    s9a === true && /Continue — Startup Part 1, step 3, saved/.test(s9c), JSON.stringify({ saved_at_step1: s9a, cont: s9c }));
+  await s9.ctx.close();
+  /* A WALKTHROUGH WHOSE STEPS HAVE CHANGED SINCE THE SAVE (critic, 2026-12-27): a 1.11.2 save read "Startup Part 3, step 9" and opened step 5. Saves with the old step counts, made of a live one; Continue must name
+   * the step it opens. INJECTED: the label from the number as saved again -> red. */
+  for (var old of [['pwr_raise_power', 10, 8], ['pwr_shutdown', 3, 2], ['pwr_raise_power', 0, 2]]) {
+    var sA = await menuPage(null), pA = sA.page;
+    await pA.evaluate(function (o) { document.getElementById('missionClose').click(); RD.__dev.cmd({ action: 'start_checklist', procedure_id: o[0] }); }, old);
+    await runFor(pA, 1);
+    await pA.evaluate(function (o) {
+      RD.__dev.service().instructor.checklist.idx = o[2]; RD.__dev.autosave(); var a = JSON.parse(localStorage.getItem('rd_autosave')), c = a.snapshot.instructor.checklist;
+      if (o[1]) { c.steps = o[1]; c.done = Array(o[1]).fill(false).map(function (_, i) { return i < o[2]; }); c.done_by = c.done.map(function (d) { return d ? 'auto' : null; }); c.accs_met = c.accs_relief = c.accs_open = null; }
+      Storage.prototype.setItem = (function (f) { return function (k, v) { if (k !== 'rd_autosave') return f.apply(this, arguments); }; })(Storage.prototype.setItem);
+      localStorage.rd_autosave = JSON.stringify(a);   // the page saves again as it closes: that write is stopped above
+    }, old);
+    await pA.reload(); await pA.waitForSelector('#mainMenuBtn');
+    var said = (/, step (\d+), saved/.exec((await sh(pA)).cont) || [])[1];
+    await pA.click('#mpStart [data-mcontinue]');
+    await pA.waitForFunction(function (id) { var c = RD.__dev.service().instructor.checklist; return c && c.procedure_id === id; }, old[0]);
+    var opens = await pA.evaluate(function () { return RD.__dev.service().instructor.checklist.idx + 1; });
+    ck('Continue names the step it opens: ' + old[0] + (old[1] ? ', a save of its ' + old[1] + '-step form at step ' + (old[2] + 1) : ', a save of today'),
+      said === String(opens) && (old[1] ? opens !== old[2] + 1 : opens === old[2] + 1), 'says ' + said + ', opens ' + opens);
+    await sA.ctx.close();
+  }
   /* AN OLDER RELEASE'S SAVE IS STILL OFFERED AND LOADS (coordinator 2026-10-01): restamp the
    * stored save with another release, then reload without letting pagehide overwrite it. */
   await p4.evaluate(function () {
-    var a = JSON.parse(localStorage.getItem('rd_autosave')); a.release = 'Alpha 0.0.1-old';
+    var a = JSON.parse(localStorage.getItem('rd_autosave')); a.release = 'Alpha 1.11.2';
     localStorage.setItem('rd_autosave', JSON.stringify(a));
     window.addEventListener('pagehide', function () { localStorage.setItem('rd_autosave', JSON.stringify(a)); });
   });
   await p4.reload();
   await p4.waitForSelector('#mainMenuBtn');
   ck('#816: a save from an OLDER release is still offered',
-    (await p4.evaluate(function () { return (JSON.parse(localStorage.getItem('rd_autosave')) || {}).release; })) === 'Alpha 0.0.1-old' &&
+    (await p4.evaluate(function () { return (JSON.parse(localStorage.getItem('rd_autosave')) || {}).release; })) === 'Alpha 1.11.2' &&
     /Continue/.test((await sh(p4)).cont));
   await p4.click('#mpStart [data-mcontinue]');
   var r4 = await p4.evaluate(function () {
@@ -1717,6 +1986,20 @@ function pinChannel(ch) {
   });
   ck('#816: Continue restores the walkthrough at its step and closes the menu',
     r4.id === 'pwr_heatup' && saved.step === 2 && r4.step === 2 && !r4.menu, JSON.stringify(r4));
+  /* THE SAME WALKTHROUGH FROM A FILE (2026-12-24): Settings, Load on a fresh page restored the plant and the step but left the Instructor panel empty, also in 1.11.2;
+   * only Continue showed the card. Real presses: Save here, Load in a new window, then Load over another walkthrough, then a free-play save over that. */
+  var pressSave = async function (pg) { await pg.click('#settingsBtn'); var d = (await Promise.all([pg.waitForEvent('download'), pg.click('#settingsOverlay [data-act="save"]')]))[0]; await pg.keyboard.press('Escape'); return d.path(); };
+  var pressLoad = async function (pg, file) { await pg.click('#settingsBtn'); var fc = (await Promise.all([pg.waitForEvent('filechooser'), pg.click('#settingsOverlay [data-act="load"]')]))[0];
+    await fc.setFiles({ name: 'save.json', mimeType: 'application/json', buffer: require('fs').readFileSync(file) }); await pg.waitForFunction(function () { return /State loaded/.test(document.getElementById('appToast').textContent); }); await pg.keyboard.press('Escape'); await pg.waitForTimeout(500);
+    return pg.evaluate(function () { var r = document.getElementById('cklRun'), c = RD.__dev.service().instructor.checklist, k = document.querySelector('[data-ckl-check]'); document.getElementById('appToast').textContent = '';
+      return { id: c && c.procedure_id, step: c && c.idx, card: r.offsetWidth ? r.innerText : '', cont: !!(k && k.offsetWidth) }; }); };
+  var s7 = await menuPage(null), p7 = s7.page; await p7.click('#missionClose'); var freeFile = await pressSave(p7), wtFile = await pressSave(p4), l7 = await pressLoad(p7, wtFile);
+  ck('a walkthrough save loaded from a file on a fresh page shows its card, at its step, with Continue and no word about starting conditions',
+    l7.id === 'pwr_heatup' && l7.step === 2 && /STEP 3 OF|Step 3 of/.test(l7.card) && l7.cont && !/Not applicable|Prerequisites not met/.test(l7.card), JSON.stringify(l7).slice(0, 400));
+  await p7.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_shutdown' }); }); await p7.waitForTimeout(400);
+  var l8 = await pressLoad(p7, wtFile), l9 = await pressLoad(p7, freeFile);
+  ck('...also over another walkthrough; and a free-play save takes the card away', l8.id === 'pwr_heatup' && /Startup Part 1/.test(l8.card) && l8.cont && !l9.id && !l9.card && !l9.cont, JSON.stringify([l8, l9]).slice(0, 500));
+  await s7.ctx.close();
   // #816 REVIEW: the running card's heading carries the part name, (the leg names: see below).
   await p4.waitForSelector('.ckl-head b');
   var hd = await p4.evaluate(function () { return document.querySelector('.ckl-head b').textContent; });
@@ -1745,13 +2028,13 @@ function pinChannel(ch) {
     catch (e) { return false; } }, null, { timeout: 10000 }).then(function () { return true; }, function () { return false; });
   ck('#816: a finished walkthrough is written to rd_progress (Next up reads it)', rec);
   await p4.waitForSelector('.ckl-next', { timeout: 10000 });
-  var nxt = await p4.evaluate(function () { return document.querySelector('.ckl-next').textContent; });
-  ck('#816: the finished card offers "Next: Startup Part 2 ▸"', nxt === 'Next: Startup Part 2 ▸', nxt);
+  var nxt = await p4.evaluate(function () { return document.querySelector('.ckl-offer b').textContent; });
+  ck('#816: the finished card offers "Next: Startup Part 2"', nxt === 'Next: Startup Part 2', nxt);
   // #932: the climb's finished card offers two ways on.
   await p4.evaluate(function () { var sv = RD.__dev.service(); sv.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); sv.instructor.checklist.complete = true; });
   var two = await p4.waitForFunction(function () { return document.querySelectorAll('.ckl-next').length === 2; }, null, { timeout: 10000 }).then(function () { return true; }, function () { return false; });
-  var alts = await p4.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.ckl-next'), function (b) { return b.textContent; }).join(' | '); });
-  ck('#932: the finished climb offers Hold Full Power, or straight to the rampdown', two && alts === 'Next: Hold Full Power ▸ | Or: Shutdown Part 1 ▸', alts);
+  var alts = await p4.evaluate(function () { return Array.prototype.map.call(document.querySelectorAll('.ckl-offer b'), function (b) { return b.textContent; }).join(' | '); });
+  ck('#932: the finished climb offers Hold Full Power, or straight to the rampdown', two && alts === 'Next: Hold Full Power | Or: Shutdown Part 1', alts);
   /* A reload here would autosave on pagehide over the corrupt value (that is the pagehide save
    * working), so the corrupt save is seeded into a FRESH device instead. */
   await s4.ctx.close();

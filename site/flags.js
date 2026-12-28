@@ -58,7 +58,7 @@
     manual: {
       label: "Operator's manual",
       stage: 'public',
-      desc: 'The commercial-format manual set, alarm response and reference data.',
+      desc: 'Eight chapters: the board, how the plant works, running it, alarms and failures, and reference tables.',
     },
     campaign: {
       label: 'Training campaign',
@@ -89,12 +89,15 @@
     },
     /* The idle Instructor tab's guided opener for a starting condition (#811, prototype
      * 2026-09-28). PUBLIC since Alpha 1.8.0 (OWNER, 2026-09-29: "Do a full release and unlock the
-     * walkthroughs (except the TMI2 one) and the hot full power preview."). */
+     * walkthroughs (except the TMI2 one) and the hot full power preview."). PREVIEW again 2026-12-23 (coordinator default, reversible): Lesson 1 is new and no beginner has
+     * tried it. Going public also means putting Lessons back into the texts a public reader sees: the manual (ch1 §1.4, ch3 §3.6, ch7 §7.2),
+     *  the Main Menu tooltip and quick tour, about.html, README.md, changelog.html. */
     openers: {
-      label: 'Guided openers',
-      stage: 'public',
-      desc: 'A five-minute instructor chat on the Instructor tab: a few moves and what they do to the plant.',
-      soon: 'A short guided opener for each starting condition is in review.',
+      /* OFF since 2026-12-25 (owner: "Hide the lessons in 1.12 until we perfect them in the new diagram."): also on the test site. */
+      label: 'Lessons',
+      stage: 'off',
+      desc: 'Main Menu, Lessons: short lessons answered by clicking the plant (scenarios/lesson_*.js; new design 2026-12-23).',
+      soon: 'The first lesson is being tried out. The walkthroughs and Free Play are open now.',
     },
     checklists: {
       label: 'Live walkthroughs',
@@ -112,22 +115,31 @@
       desc: 'The home-page link (index.html) to the experimental neutron lab at /lab/.',
       soon: 'The Atomic Sandbox, an experimental neutron lab, is in review and is not yet linked from the home page.',
     },
-    /* The HOME-PAGE card for the Simplified PWR (#950 Phase 1b, 2026-12-16): PREVIEW until the owner has
-     * played it (coordinator's pick). Only the card is gated; ?engine=pwr_simple boots on every channel. */
-    simple_pwr: {
-      label: 'Simplified PWR',
+    /* The Instructor's rules in the walkthroughs (layers/instructor_rules.js, 2026-12-23): it says what went wrong, pauses the step and
+     * gives the one next thing to do. Replaces the walkthrough watchdog's messages while on. PREVIEW until the owner has played it. */
+    instructor_rules: {
+      label: 'Instructor in walkthroughs',
       stage: 'preview',
-      desc: 'The home-page card (index.html) for the all-manual Simplified PWR (ui/shell.html?engine=pwr_simple).',
-      soon: 'The Simplified PWR, an all-manual plant for watching the dynamics, is in review.',
+      desc: 'In a walkthrough the Instructor says what went wrong and what to do next, and can pause the step until it is fixed.',
+      soon: 'The Instructor for walkthroughs is being tried out and is not yet part of the public simulator.',
+    },
+    /* Control room sound, a prototype (2026-12-23): ui/sound.js. On by default where the flag is on, with
+     * an Off switch in Settings (owner, 2026-12-23: "an option in the settings to turn off sound"). PREVIEW until it is reworked
+     * (owner, 2026-12-27: "The sounds in general need much more refinement."). */
+    sound: {
+      label: 'Sound',
+      stage: 'preview',
+      desc: 'The Sound switch and volume in Settings: alarm tones, the trip, pump cavitation and steam valves.',
+      soon: 'Control room sound is being tried out and is not yet part of the public simulator.',
     },
     /* THE ARCADE PLANT (P4 of Blueprint/pwr_arcade_engine_spec.md, 2026-12-17): its own engine, service plant_id
-     * 'pwr_arcade'. A flag of its own, not simple_pwr: that card opens the PWR2 Simplified profile, which the
-     * spec keeps (§9 item 6), so the two ship or stay dark independently. PREVIEW: dark on the public channel;
+     * 'pwr_arcade'. The ONE simpler plant on the home page (owner, 2026-12-25): the PWR2
+     * Simplified profile it replaced has no card; ?engine=pwr_simple still boots, for old saves. PREVIEW: dark on the public channel;
      * test_pwr_arcade.html (NOT_PUBLISHED) builds the plant only when this is on. */
     pwr_arcade: {
       label: 'Arcade PWR',
       stage: 'preview',
-      desc: 'The Simplified PWR on its own faster arcade engine: the home-page card (index.html) and its board, ui/arcade.html (and the P4 smoke page, test_pwr_arcade.html).',
+      desc: 'The simpler, faster plant on its own engine: the home-page card (index.html) and its board, ui/arcade.html (and the P4 smoke page, test_pwr_arcade.html).',
       soon: 'The Arcade PWR, a faster, simpler plant for tinkering, is being built.',
     },
   };
@@ -147,8 +159,7 @@
      *
      * ENUMERATED FROM THE BUILT POOL, not from a list: RD.MANUAL_PROCEDURES.pwr2 holds the
      * non-narrative entries, and `run_checklist_pwr2` names the split — the six below are the
-     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`, and the incident
-     * leg (pwr_tmi2_meltdown) chains to nothing and stays preview. Measured on the pool before flipping: every step of all six
+     * operating cycle, chained Mode 5 → full power → Mode 5 through `next`. Measured on the pool before flipping: every step of all six
      * carries an acceptance (17/17, 18/18, 10/10, 5/5, 3/3, 15/15), each leg carries purpose,
      * outcome, prerequisites and cautions, and `run_checklist_pwr2` drives all six end to end.
      *
@@ -172,18 +183,17 @@
      * by up to 4x, so the predicate's window was tuned against a fixture that may not be what a
      * player experiences. Gating pwr_startup takes that uncertainty out of the public build. */
     /* The five other cycle legs PUBLIC since Alpha 1.8.0 (OWNER, 2026-09-29: "Do a full release and
-     * unlock the walkthroughs (except the TMI2 one) and the hot full power preview."); TMI-2 stays preview. */
+     * unlock the walkthroughs (except the TMI2 one) and the hot full power preview."). The TMI-2
+     * walkthrough was removed 2026-12-22; Three Mile Island is the `three_mile_island` start. */
     'procedure:pwr_heatup': 'public',
     'procedure:pwr_startup': 'public',
     'procedure:pwr_raise_power': 'public',
-    'procedure:pwr_hold_power': 'preview',         // #932 *(OWNER RULING, 2026-12-10: "Don't set the hold full power walkthrough public yet.")*
+    'procedure:pwr_hold_power': 'public',          // #932 *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*; preview from 2026-12-10
+    'procedure:pwr_pressure_control': 'public',    // the two warm-ups open with the short steps (owner, 2026-12-24: "Offer the two short ones first"), after three newcomer rounds
+    'procedure:pwr_sg_level': 'public',            // the same
     'procedure:pwr_lower_power': 'public',
     'procedure:pwr_shutdown': 'public',
     'procedure:pwr_cooldown': 'public',
-    /* THE TMI-2 LEG (OWNER, 2026-11-12): the causal chain to core damage, in the right
-     * column. Preview: no layman or operator playthrough has run on it yet. Its predecessor
-     * `procedure:pwr_tmi2_incident` was retired 2026-12-12 (OWNER: "That walkthrough is defunct."). */
-    'procedure:pwr_tmi2_meltdown': 'preview',
     // ---- RBMK (plant on hold; its control room is not built) ----
     'scenario:rbmk_tour': 'preview',
     'scenario:rbmk_void': 'preview',

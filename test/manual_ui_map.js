@@ -192,17 +192,12 @@ var STEP_UI = {
    * every row below it shifts back UP by one — the first time this map has shrunk rather than
    * grown. Its own row goes with it. Moved one at a time, not re-derived, for the reason the
    * two notes above give. */
-  'pwr2:pwr_raise_power': [
-    { i: 1, view: 'board', control: 'Turbine Load' },    // latch + load after a turbine trip (#664)
-    { i: 2, view: 'board', control: 'Boron control' },
-    { i: 3, view: 'board', control: 'Control Bank' },
+  'pwr2:pwr_raise_power': [   /* five steps since 2026-12-24 */
+    { i: 0, view: 'board', control: 'Turbine Load' },    // latch + load after a turbine trip (#664)
+    { i: 1, view: 'board', control: 'Boron control' },
+    { i: 2, view: 'board', control: 'Turbine Load' },
+    { i: 3, view: 'board', control: 'Load Rate' },
     { i: 4, view: 'board', control: 'Control Bank' },
-    { i: 5, view: 'board', control: 'Control Bank' },
-    { i: 6, view: 'board', control: 'Control Bank' },
-    { i: 7, view: 'board', control: 'Control Bank' },
-    { i: 8, view: 'board', control: 'Control Bank' },    // the verify step: the settled temperature (#931; was boron-bounded, #683)
-    /* i:9 (the rod give-back) and i:10 (the first boron dose) LEFT 2026-09-26 with raise-power
-     * steps 10-12 (owner directive: xenon is a different walkthrough). Nothing above them shifts. */
   ],
   'pwr2:pwr_hold_power': [
     { i: 0, view: 'board', control: 'Boron control' },
@@ -210,6 +205,22 @@ var STEP_UI = {
     { i: 2, view: 'board', control: 'Control Bank' },
     { i: 3, view: 'board', control: 'Boron control' },
     { i: 4, view: 'board', control: 'Boron control' },
+  ],
+  'pwr2:pwr_pressure_control': [   /* #878 */
+    { i: 0, view: 'board', control: 'Pressurizer Heaters (PZR)' },
+    { i: 1, view: 'board', control: 'Pressurizer Spray (PZR)' },
+    { i: 2, view: 'board', control: 'Pressurizer Heaters (PZR)' },
+    { i: 3, view: 'board', control: 'Pressurizer Heaters (PZR)' },
+    { i: 4, view: 'board', control: 'Pressure SP' },
+    { i: 5, view: 'board', control: 'Pressure SP' },
+  ],
+  'pwr2:pwr_sg_level': [   /* #878 */
+    { i: 0, view: 'board', control: 'Feed Pumps' },
+    { i: 1, view: 'board', control: 'Feed Pumps' },
+    { i: 2, view: 'board', control: 'Feed Pumps' },
+    { i: 3, view: 'board', control: 'Turbine Load' },
+    { i: 4, view: 'board', control: 'Feed Pumps' },
+    { i: 5, view: 'board', control: 'Turbine Load' },
   ],
   /* #736 — the 75 MWe stage is TWO steps now (lower load, then trim rods), so every later
    * index shifted by one. This table is `verify_manual_follow`'s COVERAGE LIST and it iterates
@@ -224,9 +235,8 @@ var STEP_UI = {
     { i: 3, view: 'board', control: 'Turbine Load' },
     { i: 4, view: 'board', control: 'Turbine Load' },
   ],
-  'pwr2:pwr_shutdown': [   /* #880: scram first, then LOAD 0 */
+  'pwr2:pwr_shutdown': [   /* scram first (#880); the trip sets LOAD to 0 (2026-12-26) */
     { i: 0, view: 'board', control: 'SCRAM' },
-    { i: 1, view: 'board', control: 'Turbine Load' },
   ],
   'pwr2:pwr_cooldown': [
     { i: 0, view: 'board', control: 'Boron control' },
@@ -266,13 +276,6 @@ var STEP_UI = {
   ],
   /* THE SECOND TMI-2 LEG (OWNER, 2026-11-12), the chain to core damage. Its own block, appended.
    * Five of its twelve steps carry a `control`; the rest are watch beats and own no row. */
-  'pwr2:pwr_tmi2_meltdown': [
-    { i: 4, view: 'board', control: 'ECCS' },         // 04:05:07 — injection stopped
-    { i: 6, view: 'board', control: 'AFW' },          // 04:08:37 — the AFW block valves opened, as in 1979 (owner ruling 2026-12-11; at i: 10 under #933)
-    { i: 8, view: 'board', control: 'RCP ON/OFF' },   // 05:41:37 — the pumps secured
-    { i: 10, view: 'board', control: 'PORV Block Valve' },   // 06:18:37 — the recovery
-    { i: 11, view: 'board', control: 'ECCS' },               // 07:20:37 — injection restored
-  ],
   pwr_startup: [
     { i: 2,  view: 'board', control: 'Feed Pumps' },
     { i: 3,  view: 'board', control: '1/M Plot' },

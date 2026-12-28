@@ -57,6 +57,9 @@ var os = require('os');
 var path = require('path');
 var cp = require('child_process');
 var ROOT = path.join(__dirname, '..');
+/* A CALLER'S RD_FORK_JOBS IS NOT OURS (2026-12-23): run_all hands it on to every child it lists, so with it set EVERY runner looked
+ * multi-process, and the reader check below then ran 100 of them in full, 58 minutes and still going. */
+delete process.env.RD_FORK_JOBS;
 var G = '\x1b[32m', R = '\x1b[31m', B = '\x1b[1m', D = '\x1b[2m', X = '\x1b[0m';
 
 var WF_REL = '.github/workflows/gates.yml';
@@ -231,6 +234,13 @@ var want = 'node test/run_all.js --shard=${{ matrix.shard }}/' + N;
 check('MATRIX', shardId, 'gate step runs: ' + (gateRun || '<none>'),
   gateRun === want ? 'N matches the matrix list — the only two places N is written' : null);
 
+// The step NAME writes N a third time, and tools/refresh_ci_times.js parses N from it ("Aggregate gate (shard i of N)"):
+// it said 9 on an 11-way matrix after the 9 -> 11 change (2026-12-20) and the refresh recorded `shards: 9`.
+var gateName = gateSteps.length === 1 ? String(gateSteps[0].step.name || '') : '';
+var nameN = /^Aggregate gate \(shard \$\{\{ matrix\.shard \}\} of (\d+)\)$/.exec(gateName);
+check('MATRIX', shardId, 'gate step name: ' + (gateName || '<none>'),
+  nameN && +nameN[1] === N ? 'N in the name matches the matrix, and refresh_ci_times.js reads N from it' : null);
+
 // The step must fail on its OWN name before the job's budget does, or a slow step reports as
 // "the job exceeded the maximum execution time" and reads as a slow test suite — which is
 // exactly what sent #496's first diagnosis chasing runner contention for a day.
@@ -350,7 +360,9 @@ if (N >= 2) {
   // CO-LOCATION (2026-10-15, CI run 38685630351): the walkthrough-routes parts each fork 8 children on a
   // 4-core runner; two in one shard timed it out (warp_tier 402 -> 1201 s). run_all's `lanes` weight must keep
   // them apart. Pure function so the check can be proved red on a bad fixture below.
-  var parallelRunners = discovered.filter(function (f) { return /^run_walkthrough_routes/.test(f); });
+  // Part I runs ONE child (its own header says why), so it is an ordinary runner. The check below holds it to that.
+  var ONE_CHILD = 'run_walkthrough_routes_i.js';
+  var parallelRunners = discovered.filter(function (f) { return /^run_walkthrough_routes/.test(f) && f !== ONE_CHILD; });
   global.__colocated = function (lists) {
     return lists.map(function (m, i) {
       var n = m.filter(function (f) { return parallelRunners.indexOf(f) >= 0; });
@@ -374,7 +386,7 @@ if (N >= 2) {
   // log). The worst shard must sit under PRED_FRACTION of the gate step's budget: the model matched that run's
   // finished shards to -1..+4 %, and the rest is the margin for runner-class spread and runners that grew since
   // the table was refreshed. Red here means: refresh the table, split the runner that floors it, or raise N.
-  var PRED_FRACTION = 0.7;
+  var PRED_FRACTION = 0.45;   // 0.70 of 45 min -> 0.45 of 70 min, the same 1,890 s (2026-12-25)
   var budgetS = typeof stepTo === 'number' ? Math.round(stepTo * 60 * PRED_FRACTION) : null;
   var predOk = function (ps) { return budgetS != null && ps.length > 0 && ps.every(function (p) { return p != null && p <= budgetS; }); };
   var maxPred = Math.max.apply(null, preds.map(function (p) { return p == null ? Infinity : p; }));
@@ -409,7 +421,7 @@ if (N >= 2) {
   /* THE FORK-CAP SET (2026-12-17): every runner run_all hands RD_FORK_JOBS (a `lanes` > 1 entry) -- the routes parts
    * and run_pwr2_simplified, whose 72 mutation children all started at once until CI shard 2 died of memory three
    * times (21.4 GB tree on a 16 GB runner). Co-location above stays the routes parts' rule (8-way forkers). */
-  var forkRunners = discovered.filter(function (f) { return /^run_walkthrough_routes/.test(f) || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js'; });
+  var forkRunners = discovered.filter(function (f) { return parallelRunners.indexOf(f) >= 0 || f === 'run_pwr2_simplified.js' || f === 'run_pwr2_simplified_b.js' || f === 'run_pwr2_simplified_c.js' || f === 'run_ckl_paused.js'; });
   var capOk = function (outs) {
     var bad = [], seenF = 0;
     outs.forEach(function (o) { var fk = forksOf(o); Object.keys(fk).forEach(function (f) { seenF++; if (fk[f] !== 2) bad.push(f + '=' + fk[f]); }); });
@@ -443,6 +455,13 @@ if (N >= 2) {
   });
   check('SHARDS', 'fork cap', 'each routes part runs the RD_FORK_JOBS it is given (' + readerRes.join(' ') + ')',
     readerRes.length === forkRunners.length && !readerBad.length ? 'the reader honours the env run_all builds' : null);
+  // (1c) THE ONE-CHILD PART: started as run_all starts it (no forks line, so no RD_FORK_JOBS), it must run 1 at a time.
+  var oneEnv = Object.assign({}, process.env); delete oneEnv.RD_FORK_JOBS;
+  var oneM = /(\d+) at a time/.exec(String(cp.spawnSync(process.execPath, [path.join(__dirname, ONE_CHILD), '--route=__ci_shards_none__'],
+    { cwd: ROOT, encoding: 'utf8', env: oneEnv }).stdout || '').replace(/\x1b\[[0-9;]*m/g, ''));
+  var oneListed = ciOuts.some(function (o) { return forksOf(o)[ONE_CHILD] != null; });
+  check('SHARDS', 'fork cap', ONE_CHILD + ' runs ' + (oneM ? oneM[1] : 'null') + ' child at a time and has no forks line',
+    oneM && oneM[1] === '1' && !oneListed ? 'it may share a shard with a multi-process part' : null);
   // (2) the prediction counts ALL of a multi-process runner's lanes: a routes part plus two singles, 1000 s each, is
   // 2000 s on 3 lanes (the part holds two, the singles queue on the third); the SAME times with a single runner in
   // the part's place is 1000 s -- the difference is the lanes, not the table.
@@ -463,7 +482,7 @@ if (N >= 2) {
 // `--shard=1/e` in the workflow would then read as a slow-but-green CI running everything
 // three times, and nothing would ever say so.
 [['--shard=4/3', 'i > N'], ['--shard=0/3', 'i = 0'], ['--shard=abc', 'not i/N'],
- ['--shard=1/17', 'N > 16']].forEach(function (p) {
+ ['--shard=1/21', 'N > 20']].forEach(function (p) {
   var r = runAll([p[0], '--list']);
   check('SHARDS', p[0], 'malformed (' + p[1] + ') exits ' + r.code,
     r.code === 2 ? 'exit 2 is "you called me wrong", distinct from exit 1, "the gate drifted"' : null);

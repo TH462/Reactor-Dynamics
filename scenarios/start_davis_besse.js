@@ -50,8 +50,8 @@
              { at: 63, commands: [{ action: 'close_msiv', cause: 'auto' }] },   // automatic, as in 1977: the board says so
              { at: 71, commands: [{ action: 'open_porv_manual' }] },
              { at: 72, commands: [{ action: 'close_porv' }] }],
-    /* Plant times MEASURED full stack from the press, seeds 42 and 7 (identical to the second), on the route the rows
-     * describe: STOP at 6 min 16 s, block valve at 20 min, START below 95 % level, STOP at 100 % (99.9). 1977 times: IR pp. 19-21
+    /* Plant times MEASURED full stack from the press, seeds 42, 7, 1 and 3 (2026-12-23), on the route the rows
+     * describe: STOP at 6 min 16 s, block valve at 20 min, START at 25 min, STOP when the PRESSURIZER LEVEL tile reads 100 %. 1977 times: IR pp. 19-21
      * and the Toledo Edison chronology in ML19322D924; BWT-1589 p. 3-4. Row shape as start_tmi2.js. */
     list: {
       title: 'Davis-Besse, 1977',
@@ -60,69 +60,63 @@
       parts: [
         { head: 'Recreate the incident', rows: [
           // MEASURED: feed flow under 1 % at 25 s; SG FEED reads NO FLOW from 0:20 to 3:55, then ISOLATED (seeds 42 / 7, text review 2026-12-15); MSIV shut at 59 s; the valve open at 67 s (the start opens it, see the header).
-          ['0 s', 'The feed is lost: SG FEED (steam generator feed) reads NO FLOW.', 'A false signal shut the feed valve, unseen in 1977.',
+          ['0 s', 'The feed is lost: Main feed reads NO FLOW.', 'A false signal shut the feed valve, unseen in 1977.',
             { done: { p: 'fw_flow_normalized', max: 0.01 }, hl: ['Feed Pump'] }],
-          ['1 min', 'The MSIV (main steam isolation valve) shuts by itself.', 'Steam stops leaving; the coolant heats up.',
+          // MEASURED 2026-12-27, seeds 42 / 7: no steam leaves from 1:04 to 1:15; the atmospheric dump is 40-42 % open at 1:20, full at 1:30; coolant 551.9 degF at 1:00, 558.5 at 1:30.
+          ['1 min', 'The main steam isolation valve shuts by itself.', 'Steam stops leaving, so the coolant heats up. About 20 s later Steam to air (the valve to the open air) opens and lets some steam out.',
             { done: { p: 'msiv_open', v: false }, hl: ['MSIV'] }],
-          ['1 min', 'The relief valve (PORV) opens by itself and sticks.', 'Its lamp reads CLOSED; 1977\'s board had no lamp.',
+          ['1 min', 'The relief valve (PORV) opens by itself and sticks.', 'Relief valve reads CLOSED. The 1977 board had no lamp for this valve.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status'] }],
           // MEASURED 3 min 36 s, on low pressurizer pressure at 1,747 psig (12.15 MPa absolute). IR p. 21: tripped by hand at 1:47.
           ['3½ min', 'The reactor trips on low pressure.', '(1977: tripped by hand at 1¾ min.)',
             { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
           // MEASURED 3 min 50 s. B&W-1589 p. 3: safety features at 1,600 psig, 21:37:17 (2 min 57 s).
-          ['4 min', 'ECCS (emergency cooling) starts by itself.', '(1977: 3 min.)',
+          ['4 min', 'Safety injection (emergency cooling, ECCS) starts by itself.', '(1977: 3 min.)',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
+          // THE MISTAKE, SOURCED (ML12167A079 pp. 47-48): "Relying on that indication alone, the operator terminated HPI"; Dunn: "This action would have been acceptable only after the primary system had been in
+          // a subcooled state ... they were continuously losing important fluid inventory"; as trained: "the operators at Toledo responded in the correct manner considering how they had been trained".
           // TECo chronology 21:40:22: "HPI pumps were shutdown at this time as pressurizer level was normal." (ML19322D924)
-          ['6 min', 'Press STOP on the ECCS card.', 'PRESSURIZER LEVEL looks normal, as in 1977.',
-            { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
-          // MEASURED 8 min 14 s. TECo 21:41:50, "Saturation pressure was reached" (7 min 30 s).
-          ['8 min', 'The water boils.', 'SUBCOOLING MARGIN reads 0. (1977: 7½ min.)',
+          ['6 min', 'Emergency tab: press STOP under Safety injection.', 'This is the 1977 mistake. The crew judged by Pressurizer level, as trained, and it looked normal. But water still left through the stuck relief valve.',
+            // `lit_when`: injection starts at 3 min 50 s and STOP is refused in its first minute, so the row lights when STOP works (it lit at 4.0 min, 58 s too early; 2026-12-27)
+            { act: true, lit_when: { p: 'eccs_stop_ready', ch: 'ctl', v: true }, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
+          // MEASURED 9 min 11 to 14 s (8 min 14 s until 2026-12-23: the pressurizer's steel now boils water as pressure falls, which holds
+          // pressure up longer). TECo 21:41:50, "Saturation pressure was reached" (7 min 30 s).
+          ['9 min', 'The water boils.', 'Subcooling reads 0. (1977: 7½ min.)',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin'] }],
-          // MEASURED 12 min 5 s; the tile (toFixed(0)) reads 100 from 12:05, 98 at 12:00 (seeds 42 / 7, 2026-12-15). BWT-1589 p. 3: off scale high at 320 inches, about 21:42 (8 min).
+          // MEASURED 14 min 59 s to 15 min 2 s (12 min 5 s until 2026-12-23, see the row above). BWT-1589 p. 3: off scale high at 320 inches, about 21:42 (8 min).
           // `hold: 5` (layman replay 2026-12-15: ticked at 12:06 with the tile on 99): the tile is the transmitter damped 2.5 s
           // (pwr_board_wiring DISPLAY_DAMP), so at the first 99.5 it drew 99.04-99.25 (seeds 42 / 7 / 4660 / 13); held 5 s it
           // draws 99.68-99.93, i.e. 100, at 12:14-12:19. Still graded on the transmitter (#670 ruling A), not on the drawn value.
-          ['by 12 min', 'PRESSURIZER LEVEL climbs to 100 %.', 'Steam pushes the water up. (1977: 8 min.)',
+          ['by 15½ min', 'Pressurizer level climbs to 100 %.', 'Steam forms in the loop and pushes water up into the pressurizer. (1977: 8 min.)',
             { done: { id: 'full', ch: 'instr', p: 'pzr_level', min: 99.5, hold: 5 }, hl: ['Pressurizer Level'] }],
           // IR p. 21: "approximately 20 minutes after the start of the incident"; BWT-1589 p. 4: "approximately 21:55".
-          ['20 min', 'Close the PORV block valve:', 'the shut-off left of the PORV. (1977: about 21 min.)',
+          ['20 min', 'Emergency tab: press CLOSE beside Block valve.', 'It stands in the pipe before the relief valve. (1977: about 21 min.)',
             { act: true, done: { id: 'block', p: 'block_valve_open', v: false, live: true }, hl: ['PORV Block Valve'] }],
-          // REWORDED 2026-12-15 (owner's playthrough: "the pzr didnt drop at 25 minutes. the text here is a little confusing"):
-          // "Level comes back on scale" promised a fall the board does not show; the tile (toFixed(0)) only steps 100 -> 99.
-          // MEASURED 2026-12-15, level <= 99 % after the block valve: seeds 42 / 7 (block at 20 min) 25:23 / 25:17, his route
-          // (seed 4660, block at 18:23) 23:23, block at 40 min 47:56; so 5-8 min after the block valve. Then 99 -> 96 % took
-          // 62 / 62 / 69 / 57 min (2.6-3.2 points an hour), 95 % at 1:45-2:01. Pressure 1,057-1,060 psia meanwhile.
-          // GRADED ON THE TILE'S CHANNEL (critic round 1; CLAUDE.md: grade on the channel the tile draws): instruments.pzr_level
-          // <= 99.49, the tile's toFixed(0) reading 99, HELD 60 s (critic round 2). MEASURED with the hold: 25:29 / 25:05 seeds
-          // 42 / 7, 23:29 his route (block valve 18:16). Without it, first reading 99 after the block valve: seeds 42 / 7
-          // 21:47 / 20:17, his route 18:59, block at 40 min 40:56 (36-107 s after the valve; the true level is still 99-99.5 %,
-          // the 0.3 % noise brings the 99 first). Before the valve the tile flickers 99 from 12:08, so `and` keeps the valve term.
-          // Earlier: below 99 % at 25 min 17-23 s; pressure holds 1,043-1,045 psig (7.30 MPa absolute), the saturation
-          // pressure of the hot legs, until the restart below. BWT-1589 p. 4: on scale at 22:05 (31 min). CE p. 2: "reduced from 2255 psig to 875 psig in
-          // approximately twenty-one (21) minutes" (ML19322D924), the low; at 31 min it was recovering.
-          // SHARE, NOT HOLD (critic, 2026-12-15): a 60 s hold restarts on every noise crossing, so the tick depended on the clock
-          // speed: STOP 6:00, seeds 42 / 7, 31:01 / 33:31 at 1x, 27:03 / 27:17 at 10x, 25:29 / 25:05 at 60x. Now the tile's channel
-          // under 99.5 for 80 % of the last 60 s. MEASURED (script, 1 s samples): STOP 5:30 / 6:00 / 6:30 / 7:00 at 60x, seeds 42 / 7:
-          // 23:11 / 23:11 / 23:11 / 25:23 and 22:47 / 22:47 / 23:11 / 24:59; STOP 6:00 at 1x 22:58 / 23:01, at 10x 23:13 / 23:01.
-          // Printed 23–25 min. run_start_davis_besse 2d rides STOP 6:00 at 1x and 60x.
-          // `after: 'full'` + `and` (critic round 1): only a level that went off scale, with the block valve shut, comes back on scale.
-          ['23–25 min', 'PRESSURIZER LEVEL drops to 99 %, then falls about 3 points an hour.', 'PRIMARY PRESSURE stays near 1,060 psi.',
-            { done: { ch: 'instr', p: 'pzr_level', max: 99.49, share: [0.8, 60], after: 'full', and: { p: 'block_valve_open', v: false } }, hl: ['Pressurizer Level', 'Plant Pressure'] }],
-          // MEASURED: the level drains about 3 points an hour (2.6-3.2, 2026-12-15); 95 % at 1 h 45 min (seed 42) and 1 h 48 min (seed 7) on two high-head pumps (#140; was 1 h 53 and 1 h 48). The cold
-          // water condenses the steam: level dips to 45 % about 15 min later, pressure to 912 psig, before it climbs. 1977
-          // (BWT-1589 p. 4): level came on scale at 22:05 and fell to the low-level interlock by 22:17 (a second makeup pump
-          // started at 22:15); one HPI pump ran 22:23 (47:37) to 22:28 (53:24). Their level fell in about 12 min; ours drains slowly.
+          // THE RESTART CUE IS THE SUBCOOLING MARGIN, NOT THE LEVEL (2026-12-23). In 1977 a makeup pump was started because level was falling:
+          // on scale at 31 min, at the low interlock by 43 (BWT-1589 p. 4). Here the level's fall hangs on how much heat the
+          // pressurizer's steel still holds when the block valve shuts, so "below 95 %" was no cue. MEASURED, level under 95 % after a
+          // block valve at 20 min: 24 min, then 70 on the steel's sourced thickness, then never once the vessel lost heat to the room (#855).
+          // What does not move: the coolant is boiling. SUBCOOLING MARGIN reads 0 (now and then 1) from 9 min until cold water arrives, on every one of
+          // those rides, with no heat loss and with twice the plant's, at 1,058-1,060 psia (7.30 MPa), and 92 % of the water is left.
+          ['from 21 min', 'Subcooling stays near 0: the water still boils.', 'The leak is shut, but steam fills part of the loop.',
+            { done: { p: 'subcooling_c', max: 0.28, hold: 60, after: 'stop', and: [{ p: 'block_valve_open', v: false }, { p: 'eccs_pumps_running', v: false }] }, hl: ['Subcooling Margin', 'Plant Pressure'] }],
+          // MEASURED, START 5 min after the block valve, blocks at 17 / 20 / 25 min: the level dips to 55 / 52 / 45 %, STOP
+          // (tile back at 100 %) 10.6 / 11.6 / 13.3 min after START; at 40 min, 24 % and 18.3 with no heat loss, 26 % and 18.0 with twice the plant's. No safety valve lift on any, the core covered throughout.
           // `after: 'stop'` + `and` (critic round 1): `after` is any-of, so the block valve is an `and` term — a player who never
           // pressed STOP, or whose block valve is open, does not tick this row.
-          ['~1 h 50 min', 'When PRESSURIZER LEVEL is below 95 %, press ECCS START.', 'Cold water condenses steam: level dips first. (1977: 47 min.)',
-            { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Pressurizer Level'], due: false }],
-          // MEASURED 2026-12-14 on two high-head pumps (#140): 2 h 0 min (seed 42) and 2 h 3 min (seed 7), printed 2 h 1 min; was 2 h 22 / 2 h 17 on
-          // one. Level dips to 37.3-38.1 %, peak 1,717-1,720 psig (11.94-11.96 MPa absolute), no safety lift, the core covered throughout.
-          ['~2 h 1 min', 'When PRESSURIZER LEVEL is back at 100 %, press ECCS STOP.', 'The loop is full again. The core never uncovered.',
-            { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop'], due: false }]] }],
-      /* Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
+          ['~25 min', 'Subcooling still reads near 0, so press START under Safety injection.', 'The cold water turns steam back into water, so the level dips first. (1977: 47 min, as level fell.)',
+            { act: true, done: { id: 'restart', p: 'eccs_pumps_running', v: true, live: true, after: 'stop', and: { p: 'block_valve_open', v: false } }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
+          // MEASURED 36:35-36:38, seeds 42 / 7 (2026-12-23, #855). The margin term (10 degF, 5.6 degC) keeps a STOP pressed before the dip from ending
+          // the list: level still reads near 100 % for the first seconds after START. At the real STOP the margin is 33 degF (18 degC).
+          ['~37 min', 'After the dip, when Pressurizer level is back at 100 %, press STOP under Safety injection.', 'The loop is full again. The core never uncovered.',
+            { act: true, done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart', and: { p: 'subcooling_c', min: 5.6 } }, hl: ['ECCS — Stop'], due: false }]] }],
+      /* 9.5 %: "reactor thermal power was at 263 MW, or 9.5%" (ML19322D924). The quote is checked word for word against ML12167A079 (2026-12-27); the Kemeny main report
+       * (ML12167A050) prints the same memo as "quite possible ... would have occurred". TATF sets it off as a block quotation, so its wording stands here.
+       * Bert Dunn, B&W, memo of 9 February 1978, quoted in the Kemeny TATF report (ML12167A079 p. 48), which goes on:
        * "Action to inform reactor operators was not taken until April 4, 1979, a week after the TMI-2 accident." */
-      end: 'Low power saved this core. A B&W engineer wrote in 1978 that at full power "it is possible, perhaps probable, that core uncovery and possible fuel damage would have resulted." The warning reached operators a week after Three Mile Island.'
+      end: 'The plant ran at only 9.5 % power, and that kept the core covered. An engineer at the company that built the reactor wrote in 1978 that at full power "it is possible, perhaps probable, that core uncovery and possible fuel damage would have resulted." Uncovery means the water falls below the top of the fuel. The warning reached operators a week after Three Mile Island.',
+      /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end` */
+      verdict: { after: 'stop2', cases: [{ text: 'Done. The open valve let the pressure fall until the water boiled, and steam filled part of the loop. The block valve stopped the leak. Then cold safety injection water turned the steam back into water, and the loop was full again.' }] }
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

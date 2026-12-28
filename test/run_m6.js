@@ -464,6 +464,13 @@ T.push(test('Integration — Path 2: start_follow runs a real procedure end-to-e
   var pre = s.handleCommand({ action: 'start_follow', procedure_id: 'pwr_raise_power' });
   ck('start_follow resets to the procedure\'s from state', pre.true_state.power_pct.toFixed(0) + '%', Math.abs(pre.true_state.power_pct - 10) < 5, '~10 % (low_power), not 100 %');
 
+  /* #905: the two doors into a walkthrough give one automation lineup, on every procedure shipped */
+  var lineup = function (a, p) { var v = svc(); v.selectPlant('pwr2', p.from); v.handleCommand({ action: a, procedure_id: p.id });
+    return v.layer.channels.filter(function (c) { return c.engaged && (p.auto_channels || []).indexOf(c.def.id) < 0; }).map(function (c) { return c.def.id; }).sort().join(); };
+  var pool5 = RD.MANUAL_PROCEDURES.pwr2, off5 = pool5.filter(function (p) { return lineup('start_follow', p) !== lineup('start_checklist', p); }).map(function (p) { return p.id; });
+  ck('start_follow engages the same automatic controls as start_checklist (#905)', off5.join() || 'all ' + pool5.length + ', at power: ' + lineup('start_follow', pool5[2]),
+    pool5.length >= 8 && !off5.length && /afw_level/.test(lineup('start_follow', pool5[2])), 'one lineup, aux feed level hold on');
+
   // The shipped procedures take hours; a two-step stand-in rides the same path end to end.
   RD.MANUAL_PROCEDURES.pwr2.push({ id: 'p_int', title: 'Lower power', from: 'hot_full_power', outcome: 'Power is down.', steps: [
     { text: 'Ask for less load.', control: 'Turbine Load', cmd: { action: 'set_load_target', mwe: 80 } },
@@ -567,6 +574,18 @@ T.push(test('Chat — story clock, time-skip divider and the CHAT_LOG_CAP ring (
   ck('the oldest were evicted (FIFO)', x.it.chatLog[0].learning,
     x.it.chatLog[0].learning === 'line 100', 'line 100');
   ck('rev advanced — the UI change key', x.it._chatRev > revBefore, x.it._chatRev > revBefore, '> ' + revBefore);
+  // The monotonic count the UI indexes by (chatcap): the log stays 300 long, the total keeps climbing.
+  ck('total counts every line ever logged (4 + 400), not the capped length', x.it._chatTotal, x.it._chatTotal === 404, '404');
+  var sv = JSON.parse(JSON.stringify(x.it.saveState()));
+  ck('the total rides in saveState', sv.chat_total, sv.chat_total === 404, '404');
+  RD.SCENARIOS = RD.SCENARIOS || {}; RD.SCENARIOS.__m6chat = x.it.scenario;   // loadState re-resolves the scenario by id
+  var y = instrWith(null);
+  y.it.loadState(sv);
+  ck('a restored save keeps the total', y.it._chatTotal, y.it._chatTotal === 404 && y.it.chatLog.length === 300, '404');
+  delete sv.chat_total;
+  y.it.loadState(sv);
+  ck('an old save (no total) migrates: total = the log it holds', y.it._chatTotal, y.it._chatTotal === 300, '300');
+  delete RD.SCENARIOS.__m6chat;
 }));
 
 // -------- report --------

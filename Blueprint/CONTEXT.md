@@ -45,7 +45,7 @@ at will.
 - **The couplings between components are the lesson** — power follows load, Tavg is what the
   rod controller trades against, level is not inventory, the SG is the only heat sink. The
   player should leave able to say *what moved and why*. See `DESIGN_CRITERIA.md` §6.
-- **Being misled by an instrument must not be softened** — no hint, no subtle warning, no
+- **A failed instrument must not be softened** — no hint, no subtle warning, no
   visual tell that distinguishes a stuck indicator from a normal one. This is a **modelling
   requirement (HR1), not the product's premise**: instrument deception is a Tier C payoff of
   the dynamics curriculum, not a headline objective *(OWNER, 2026-08-02: "I don't want to
@@ -285,7 +285,7 @@ right; HR12 says an unmeasured assertion is not evidence of anything at all.
   classifying the claim as one that needed verifying, because the rule used to say *dynamics*
   and these felt like recall. They are not recall. **Drive the command and read the state**, or
   read the wiring — `ui/diagram/board/pwr_board_wiring.js` is the authority on what a control
-  does, and `Manuals/03` is the authority on how it is documented.
+  does, and chapters 2 and 3 of the manual say how it is documented.
 - **Guarded, partially:** `run_manual_controls.js` fails if any manual says a *named board
   control* is inoperable while the wiring gives it a press handler. That catches the "read-only"
   class only — a wrong claim about what a control **does** is still on you.
@@ -432,7 +432,9 @@ snapshot = {
     "rps_state": {
         "scrammed":          bool,
         "last_trip_reason":  string | null,
+        "si_cause":          string | null | absent,  // PWR2: id of the ESFAS function that latched safety injection; null with no SI latched
         "trip_blocks":       { "<trip_id>": true },   // manually blocked startup trips (PWR: ir_high, pr_low_setpoint; P-10 gated, auto-reinstated below it)
+        "trip_setpoints":    [ { "id", "instrument", "direction": "high" | "low", "setpoint": float, "armed": bool, "tripping": bool } ] | absent,  // PWR2: the trip lines a board tile draws, each in its reading's own unit (MPa for pressure, % for the rest). The walkthrough trip notice reads its numbers here; a missing row means it names no cause.
         "would_trip":        [ string ] | absent,     // PWR2: ids of RPS/ESFAS functions asserted past their delay — what would trip the reactor (#950; the Simplified PWR flashes its trip button on it). Rows of `trip_setpoints` carry the same `tripping` flag.
     },
     "automation": {                        // the Control Layer's channel runtime (per-plant channels as data)
@@ -560,10 +562,10 @@ physical-quantity vocabulary.
                                       //   controller AND any operator demand, the way porv_stuck beats
                                       //   porv_demand. Note spray_auto can read TRUE while this is true:
                                       //   the controller really is in auto, the valve just isn't listening.
-    "spray_flow_pct": float,          // DELIVERED pressurizer spray, % of the spray line's maximum flow —
-                                      //   the valve demand (control_state.spray_valve_pct) AFTER the RCP-flow
-                                      //   and Psat(Thot) authority terms. Reads 0 with the pumps stopped and
-                                      //   the valve wide open. Feeds instruments.pzr_spray_flow (#350 item 1).
+    "spray_flow_pct": float,          // DELIVERED pressurizer spray, % of the spray line's maximum flow, from the
+                                      //   cold leg (coolant pump turning) or the charging pumps (stopped, MANUAL
+                                      //   only, #973). control_state.spray_source says which, and
+                                      //   control_state.spray_no_flow why none flows. Feeds instruments.pzr_spray_flow.
     "ltop_armed": bool,               // PWR2 (#854): low-temperature overpressure protection armed — the PORVs lift at
                                       //   410 psig (2.928 MPa). Automatic (owner 2026-12-11, "854 = A."); the same bit is
                                       //   published as instruments.ltop_armed (the logic's output from instrumented inputs)
@@ -590,6 +592,7 @@ physical-quantity vocabulary.
                                       //   (_heater_cut), and the failed_pzr_heaters casualty — and only this one
                                       //   has an indication, so do not read a zero as "shed" without checking it.
     "afw_pump_running": bool,         // AFW PUMP demand (run lights, honest) — distinct from delivered flow afw_active; the TMI-2 pumps-running/valves-shut split
+    "afw_motor_pump_turning": bool, "afw_turbine_pump_turning": bool,   // PWR2: each aux feed pump's own SHAFT (a blackout turns the turbine pump alone); the board draws both
     "afw_blocked": bool,              // AFW block/discharge valve SHUT — pumps can run against it (the TMI-2 tag-out)
     "afw_discharge_pressure_mpa": float,   // AFW discharge head: SG pressure + margin while delivering, pinned at
                                       //   SHUTOFF when demanded into a blocked discharge, 0 when not demanded.
@@ -655,6 +658,11 @@ physical-quantity vocabulary.
     "letdown_flow_actual": float,     // TRUE CVCS letdown — feeds instruments.letdown_flow
     "seal_injection_flow_actual": float, // TRUE RCP seal injection (gpm/450,000; 0 with charging pump unpowered or CVCS isolated) — feeds instruments.seal_injection_flow (PWR2 only)
     "leak_flow": float,               // primary break flow, normalized (LOCA/SGTR) — feeds instruments.primary_leak_flow
+    "steam_break_kgs": number,        // steam leaving through a steam line break now (kg/s), 0 with none or isolated (PWR2 only; failure drawings)
+    "relief_flow_kgs": number,        // pressurizer relief valves + code safeties discharging to the relief tank (kg/s) (PWR2 only; failure drawings)
+    "porv_manual_open": bool,         // the relief valve is held open by hand, also behind a shut block valve (PWR2 only; the valve's drawing)
+    "relief_enthalpy_kjkg": number,   // enthalpy of that discharge (kJ/kg): steam, or water once the pressurizer is full; 0 with none (PWR2 only; failure drawings)
+    "condenser_air_leak_frac": float, // condenser air in-leakage, 0–1 of the largest leak offered (PWR2 only; failure drawings)
     "steam_dump_valve_pct": number,   // steam-dump/bypass valve position, 0–100 % — feeds instruments.steam_dump_valve
     "adv_valve_pct": number,          // atmospheric dump valve position, 0–100 % — feeds instruments.adv_valve (#371)
     "adv_flow_normalized": float,     // steam vented to ATMOSPHERE, normalized to rated. Independent of the
@@ -667,7 +675,7 @@ physical-quantity vocabulary.
                                       //   accumulator_trip_mpa setpoint, not on this. Falls as the tank empties
                                       //   (isothermal gas expansion), which is why real injection tails off.
     "accumulator_valve_open": bool,   // discharge isolation valve position (shut = the tank cannot inject at all)
-    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"man"|"hhsi"|"lhsi"|"both"|"rhr" — "man" is an SI signal latched with the pumps held off by their MAN switch (2026-12-14); "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
+    "rhr_active": bool, "rhr_valve_open": bool, "eccs_mode": string,   // RHR (formerly DHR) aligned = hot-leg suction valve open; eccs_mode = the ECCS card word. "standby"|"armed"|"man"|"no power"|"hhsi"|"lhsi"|"both"|"rhr" — "no power" is the pumps asked to run (the SI signal with the switch in AUTO, or START) with their bus dead (2026-12-27); "man" is an SI signal latched with the pumps held off by their MAN switch (2026-12-14); "armed" is the pumps RUNNING (safety injection actuated, or started by hand, #934) above their shutoff heads and therefore delivering nothing (#603), which is a different state from the quiet "standby" and was reported as it until then
     "containment_pressure_mpa": float, // containment building pressure, ABSOLUTE (#386 stage 1 — the board's psig
                                       //   is a display conversion). Air partial at ambient + steam partial from
                                       //   break/relief discharge; the break and relief √Δp laws read it LIVE as
@@ -685,7 +693,7 @@ physical-quantity vocabulary.
     "containment_sump_pct": float,    // integrated liquid on the containment floor, % of the sump reference.
                                       //   INDICATION ONLY: no recirculation (no RWST inventory exists to swap
                                       //   from — declared, Manuals/12 §13.0). The leak-diagnosis indication
-                                      //   Manuals/06 §PWR-A12 and 07 already told the operator to check.
+                                      //   manual chapters 06 §PWR-A12 and 07 already told the operator to check.
     "ctmt_spray_demand": bool,        // containment spray DEMANDED (#386 stage 2 — the 30 psig hi-hi actuation
                                       //   or a command; AUTO-ONLY build, no board control yet). Demand persists
                                       //   through a blackout (#200/#329 split).
@@ -727,6 +735,8 @@ physical-quantity vocabulary.
     "spray_demand_pct": number,       // pressurizer spray valve demand; `spray_flow_pct` is what was delivered
     "rcs_flow_dp_pct": number,        // what the elbow-tap flow channel measures, % (√ΔP, density-sensitive); `pump_flow_pct` is mass flow
     "cold_leg_void_fraction": number, "core_superheat_c": number,   // steam in the cold leg; core node above saturation (°C)
+    "lower_plenum_void_fraction": number, "downcomer_void_fraction": number,   // steam share of the vessel below the core and of the
+                                      //   annulus around it, 0..1. Display only: the vessel drawing's water level (2026-12-22)
     "eccs_pumps_running": bool,       // the injection pumps themselves, delivering or not (#934)
     "oxidation_frac": number,         // cladding oxidised, fraction of its thickness (10 CFR 50.46 limit 0.17)
     "nis_sr_inuse_cps": array, "nis_ir_inuse_a": array,   // [low, high] indicating span of the source and intermediate ranges
@@ -814,7 +824,9 @@ physical-quantity vocabulary.
             "steps": int, "max_steps": int,        // per plant config (PWR 912 fine steps; RBMK/BWR 228)
             "position_pct": number,  // 0–100, 100 = fully withdrawn
             "moving": bool, "direction": int,      // +1 withdraw, -1 insert, 0 stopped
-            "speed": string,         // "slow" | "normal" | "fast"
+            "speed": string,         // "slow" | "normal" | "fast": the one selected (PWR2: also before any motion, `rod_speed`)
+            "withdraw_block": string | null,   // control group, PWR2: the rod stop that keeps WITHDRAW from moving the rods now, "pr_high_flux" | "ir_high_flux" | "delta_t"; `moving` is false while it stands
+            "held": bool,            // control group, PWR2: a rod button is held down (rod_start, no rod_stop yet)
             "scrammed": bool,
             "insertion_limit_steps": int | null, "at_insertion_limit": bool,
         }
@@ -839,10 +851,12 @@ physical-quantity vocabulary.
     "feed_demand_pct": float, "feed_asked_pct": float,   // PWR2: feed the running pumps are called on for (0 on a dead train) / feed asked for before the pumps limit it (#358)
     "feedwater_flow_pct": float, "steam_demand_mwe": float,   // feedwater_flow_pct: deprecated PWR mirror of pump delivery
     "hpi_active": bool, "rhr_active": bool,   // operator-actuated ECCS / cooldown (set_hpi — the merged HPI/LPI — / set_rhr)
-    "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
+    "rhr_valve_open": bool, "rhr_hx_fraction": float, "eccs_mode": string, "eccs_pumps_running": bool,   // RHR hot-leg valve state; HX flow split 0–1; ECCS card mode — retired engine "HPI"|"LPI"|"RHR"|"off", PWR2 "standby"|"armed"|"man"|"no power"|"hhsi"|"lhsi"|"both"|"rhr" (see the true_state block above for "armed")
     "afw_throttle_pct": float,                // AFW throttle position (set_afw_flow)
+    "afw_auto": bool,                         // PWR2: the aux feed selector, saved. true = automatic starts armed (standing by or running), false = STOP; absent in an old save = true
     "sr_energized": bool, "msiv_open": bool,  // SR detector high voltage (PWR2: OFF exactly while the P-6 SR HIGH FLUX block is taken — OWNER RULING 2026-09-26 "B"); main steam isolation valve
     "governor_valve_pct": float,     // turbine admission valve % (engine-driven; read-only readout)
+    "work_frac": float,              // PWR2: the condenser's factor on the turbine's work, 1 on clean 50 °F (10 °C) water (#968); leads OUTPUT by the steam-path lag
     "steam_dump_pct": float, "steam_dump_auto": bool,   // steam dump / turbine bypass (B2)
     "steam_dump_mode": string,       // PWR2 only: "tavg" | "pressure" | "off" — WHICH controller is in service (#629). steam_dump_auto is `!== "off"`; the two modes it collapses read the DUMP SETPOINT box differently (pressure holds it, tavg ignores it). Absent on the retired engine.
     "steam_dump_ramping": bool,      // PWR2 only: true while pressure mode is still walking its working setpoint down to a lower typed DUMP SETPOINT (the 2026-09-28 automatic ramp, 60 °F/hr); the card's status word reads RAMPING, then PRESS on arrival. Absent on the retired engine.
@@ -903,6 +917,7 @@ instructor_continue                            // the "Continue" click for `manu
 ```
 rod_nudge           { group_id, steps }        // +withdraw, -insert
 rod_start           { group_id, direction, speed }
+rod_speed           { speed: "slow"|"normal"|"fast" }  // the selector alone, no motion (PWR2); read back as rod_groups[].speed
 rod_stop            { group_id }
 rod_stop_all
 scram
@@ -918,7 +933,7 @@ set_spray           { open }
 open_porv
 close_porv
 set_hpi             { active }                 // the merged HPI/LPI system; manual use disarms its ESF auto
-set_afw             { active }                 // AFW pumps; manual use disarms the AFW ESF auto
+set_afw             { active, pump? } | { auto: true }   // PWR2: active:false stops both pumps and disarms their automatic starts; auto:true arms them, and starts the motor-driven pump only with main feed out of service; pump names one and leaves the selector. PWR: manual use disarms the AFW ESF auto
 set_afw_flow        { pct }                    // AFW throttle, 0–100 % of capacity (also disarms the AFW auto)
 set_esf_auto        { system: "hpi"|"afw"|"rhr", auto }   // re-arm (or disarm) an ESF system's auto-actuation
 set_rhr             { active }                 // RHR hot-leg suction VALVE (doubles as LPI cooldown) — open honored only < 2.76 MPa (400 psi), auto-closes above it (was DHR)

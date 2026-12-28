@@ -22,6 +22,22 @@ require(path.join(ROOT, 'engines', 'pwr', 'pwr_instruments.js'));
 require(path.join(ROOT, 'layers', 'simulation_service.js'));
 require(path.join(ROOT, 'layers', 'instructor_layer.js'));
 ['scenarios/start_tmi2.js', 'scenarios/start_davis_besse.js'].forEach(function (f) { require(path.join(ROOT, f)); });
+/* THE BOARD'S OWN LEVEL TILE (#856 critic round 1, M3). The list says "when PRESSURIZER LEVEL is below 95 %" and the player
+ * has only the tile: the transmitter, damped 2.5 s, drawn whole. So the route is driven through the shipped driver
+ * (RD.PwrBoardDriver.compProps, the call the board makes), not a copy of its filter; the last step is the panel's own
+ * Math.round (comp_indicator_panel.js), good only at 0 decimals, checked at boot. A DOM stub just enough for load, as
+ * run_start_sbloca. The filter is one per page and steps on each broadcast, so every broadcast must be read (`ride`). */
+(function () { function el() { return { style: {}, classList: { add: function () {}, remove: function () {}, toggle: function () {} },
+  setAttribute: function () {}, removeAttribute: function () {}, appendChild: function () {}, removeChild: function () {},
+  addEventListener: function () {}, remove: function () {} }; }
+  if (!global.document) global.document = { createElement: el, createElementNS: el, getElementById: function () { return null; },
+    querySelector: function () { return null; }, querySelectorAll: function () { return []; },
+    addEventListener: function () {}, removeEventListener: function () {}, body: el(), head: el() }; })();
+require(path.join(ROOT, 'ui', 'diagram', 'board', 'pwr_board_data.js'));
+require(path.join(ROOT, 'ui', 'diagram', 'board', 'pwr_board_wiring.js'));
+function tileProps(z) { return globalThis.RD.PwrBoardDriver.compProps({ id: 'ims2immon9z' }, z); }
+function tileLevel(z) { return Math.round(tileProps(z).value); }
+function tileSub(z) { return Math.round(globalThis.RD.PwrBoardDriver.compProps({ id: 'ims2immxl2s' }, z).value); }   // the SUBCOOLING MARGIN tile, degF
 var RD = globalThis.RD;
 var IC = 'davis_besse', DEF = RD.FREE_PLAY_STARTS.davis_besse, pass = 0, fail = 0;
 function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'FAIL  ') + name + (note != null ? '   (' + note + ')' : '')); }
@@ -34,7 +50,11 @@ var ROWS = []; DEF.list.parts.forEach(function (p) { p.rows.forEach(function (r)
 
 /* 1. THE LINEUP, AND A PLANT THAT WAITS. MEASURED seeds 42 and 7, 10-60 min after the boot: 9.52-9.56 % power,
  * Tavg 550.2-550.4 degF (287.9-288.0 degC), 2,215-2,233 psig (15.37-15.50 MPa absolute), only TURBINE TRIP standing. */
+/* INJECT=cold / hot: ECCS water 30 degF (16.7 degC) colder / hotter, for the low check in section 2. */
+if (process.env.INJECT === 'cold') RD.pwr2.eccs.ECCS.rwst_temp_c -= 30 / 1.8;
+if (process.env.INJECT === 'hot') RD.pwr2.eccs.ECCS.rwst_temp_c += 30 / 1.8;
 var s = boot(), sn = to(s, 0.1);
+ck('the level tile draws whole numbers, as tileLevel rounds it', tileProps(sn).decimals === 0, 'decimals ' + tileProps(sn).decimals);
 ck('boots with the stuck relief valve and its stuck lamp selected, and nothing else', ids(s) === 'porv_indicator_stuck_closed,stuck_porv_open', ids(s));
 ck('boots with the turbine off line and the generator at 0 MWe, at 9.6 % power', sn.true_state.turbine_tripped === true && sn.true_state.mwe_output === 0 && Math.abs(sn.true_state.power_pct - 9.6) < 0.2,
    sn.true_state.power_pct.toFixed(2) + ' %');
@@ -52,19 +72,31 @@ ck('from 10 min to an hour the dumps carry the steam and the plant holds: power 
    lo.p.toFixed(2) + '-' + hi.p.toFixed(2) + ' %, ' + ((hi.t - lo.t) * 1.8).toFixed(2) + ' degF, ' + lo.P.toFixed(0) + '-' + hi.P.toFixed(0) + ' psig, dumps >= ' + dump.toFixed(1) + ' %, ' + Object.keys(al));
 ck('and the incident does not start on its own', sn.metadata.start_script.fired === 0 && ids(s) === 'porv_indicator_stuck_closed,stuck_porv_open');
 
-/* 2. THE ROUTE THE LIST DESCRIBES: STOP at 6 min 16 s (1977's), the block valve at 20 min, START once level is below
- * 95 %, STOP when it is back at 100 %. `ride` returns each row's check-off time from the first event, and the plant. */
+/* 2. THE ROUTE THE LIST DESCRIBES: STOP at 6 min 16 s (1977's), the block valve at 20 min, START at 25 min on a SUBCOOLING
+ * MARGIN that still reads near 0, STOP when the board's PRESSURIZER LEVEL tile reads 100 again. Until 2026-12-23 START waited for a
+ * level under 95 %; see the restart row in the scenario. `ride` returns each row's check-off time from the first event, and the
+ * plant. `o.block` / `o.start`: seconds of the block valve and of START (null: never). `o.loss`: times the
+ * pressurizer's heat loss (#855), whose size is unverified. */
+if (process.env.INJECT === 'level_cue') {   // the cue before 2026-12-23: level under 99.5 %, then START
+  ROWS[9][3].done = { ch: 'instr', p: 'pzr_level', max: 95, hold: 60, after: 'full', and: { p: 'block_valve_open', v: false } };
+}
+if (process.env.INJECT === 'no_margin') delete ROWS[11][3].done.and;
+var AMB = RD.pwr2.pressurizer.AMBIENT, UA0 = AMB.UA_kW_per_K;
 function ride(seed, o) {
   var q = boot(seed); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
+  AMB.UA_kW_per_K = UA0 * (o.loss == null ? 1 : o.loss);
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {}, r = { minP: 1e9, maxL: 0, dip: 1e9, unc: 0, dmg: false, lifts: 0, peakAfter: 0, disc: null, tail: null, unc_at: null, deceive: null, heat10: null };
-  q.timeAcceleration = 60;
+  q.timeAcceleration = o.accel || 60;
+  var tile = null, sub = null;
+  function step(t1) { var sn = null; while (q.simTime < t1 - 1e-6) { sn = q.advanceCycles(1); tile = tileLevel(sn); sub = tileSub(sn); } return sn || q.assembleSnapshot(); }
   var stopped = false, blocked = false, restart = null, stop2 = null, msiv = null, porv = null, scram = null;
   for (var t = 0; t <= o.end; t += 1) {
     if (!stopped && t >= 376) { q.handleCommand({ action: 'set_hpi', active: false }); stopped = true; }
-    if (o.block && !blocked && t >= 1200) { q.handleCommand({ action: 'close_block_valve' }); blocked = true; }
-    var z = to(q, t0 + t), ts = z.true_state, L = ts.pzr_level_pct;
-    if (blocked && restart === null && L < 95) { q.handleCommand({ action: 'set_hpi', active: true }); restart = t; }
-    if (restart !== null && stop2 === null && L >= 99.9 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
+    if (o.block && !blocked && t >= o.block) { q.handleCommand({ action: 'close_block_valve' }); blocked = true; }
+    var z = step(t0 + t), ts = z.true_state, L = ts.pzr_level_pct;
+    if (blocked && restart === null && t > o.block + 60) r.subTile = Math.max(r.subTile == null ? -1 : r.subTile, Math.abs(sub));
+    if (o.start && restart === null && t >= o.start) { q.handleCommand({ action: 'set_hpi', active: true }); restart = t; }
+    if (restart !== null && stop2 === null && tile >= 100 && t > restart + 60) { q.handleCommand({ action: 'set_hpi', active: false }); stop2 = t; }
     (z.metadata.start_script.done || []).forEach(function (i) { if (chk[i] == null) chk[i] = t; });
     if (msiv === null && !ts.msiv_open) msiv = t;
     if (porv === null && ts.porv_open) porv = t;
@@ -81,25 +113,31 @@ function ride(seed, o) {
     r.minSub = Math.min(r.minSub == null ? 1e9 : r.minSub, ts.subcooling_c);
     r.lifts = z.instruments.safety_lift_count;
   }
+  AMB.UA_kW_per_K = UA0;
   r.chk = chk; r.restart = restart; r.stop2 = stop2; r.msiv = msiv; r.porv = porv; r.scram = scram; r.q = q;
   return r;
 }
-/* The rows' printed times, read back as plant seconds, and the window each must check off in (MEASURED both seeds:
- * 0:25, 0:59, 1:07, 3:35, 3:50, 6:20, 8:14, 12:05, 20:05, 25:17-25:23, 1:48:11-1:52:47, 2:16:53-2:21:50). */
-/* Read by the service's own parser (RD.startRowTime, text review 2026-12-15): a range checks anywhere in it. */
+/* The rows' printed times, read back as plant seconds, and the window each must check off in. MEASURED 2026-12-23, seeds 42 / 7 / 1 / 3:
+ * boil 9:11-9:14, 100 % 14:59-15:02, STOP 36:35-36:38 (42 / 7, with the heat loss, #855).
+ * Read by the service's own parser (RD.startRowTime, text review 2026-12-15): a range checks anywhere in it. */
 function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == null) return false; var lo = w.kind === 'range' ? w.lo : w.t;
   function tol(p) { return Math.max(45, 0.05 * p); } return c < lo - tol(lo) || c > w.t + tol(w.t); }
 [42, 7].forEach(function (seed) {
-  var r = ride(seed, { end: 9000, block: true, stopAt: 600 });
+  var r = ride(seed, { end: 4500, block: 1200, start: 1500, stopAt: 600 });
   var off = ROWS.map(function (row, i) { var c = r.chk[i]; return c == null ? 'row ' + i + ' never' : offTime(row, c) ? 'row ' + i + ' at ' + mmss(c) + ' prints ' + row[0] : null; }).filter(Boolean);
   ck('seed ' + seed + ': every row checks off within 45 s (or 5 %) of the time it prints', !off.length, off.join('; ') || ROWS.map(function (x, i) { return mmss(r.chk[i]); }).join(' '));
   ck('seed ' + seed + ': the order is 1977\'s: MSIV, then the relief valve, then the trip, then ECCS', r.msiv < r.porv && r.porv < r.scram && r.scram < r.chk[4], [r.msiv, r.porv, r.scram, r.chk[4]].join(' < '));
   ck('seed ' + seed + ': the water boils and pressurizer level reaches 100 %', r.minSub <= 0.28 && r.maxL >= 99.5, (r.minSub * 1.8).toFixed(1) + ' degF, ' + r.maxL.toFixed(1) + ' %');
-  /* MEASURED: before the restart pressure holds at 1,043 psig, the hot legs' saturation pressure (row 9 prints 1,060 psi
-   * absolute); the route's low, 912-913 psig, comes in the restart's level dip at 2 h 8 min. 1977's low: 875 psig (CE p. 2). */
-  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart, and the route\'s low is 880-960 psig', r.minP0 > 1000 && r.minP0 < 1100 && r.minP > 880 && r.minP < 960,
-     r.minP0.toFixed(0) + ' / ' + r.minP.toFixed(0) + ' psig');
-  // MEASURED 12:53 against 1977's ~5-6 min; tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
+  /* PRESSURE BEFORE THE RESTART: MEASURED 1,043 psig (7.29 MPa absolute) on all 14 rides, the hot legs' saturation pressure (row 9 prints
+   * 1,060 psi absolute until 2026-12-23). 1977's 875 psig low (ML19322D924, CE p. 2) is its relief-valve blowdown, a different event from the dip below. */
+  ck('seed ' + seed + ': pressure holds 1,000-1,100 psig until the restart', r.minP0 > 1000 && r.minP0 < 1100, r.minP0.toFixed(0) + ' psig');
+  ck('seed ' + seed + ': the SUBCOOLING MARGIN tile reads 0 or 1 from a minute after the block valve until START', r.subTile <= 1, r.subTile + ' degF');
+  /* THE DIP COLD WATER MAKES. START is on the clock now, so this is the route's own low (from 2026-12-21 it was taken from a copy
+   * started at a fixed 2 h, because the level cue moved START). MEASURED 928-929 psig (6.50 MPa absolute), seeds 42 and 7 (932 before the vessel lost heat, #855); INJECT=cold (ECCS water 30 degF, 16.7 degC, colder) 922.6-923.4, INJECT=hot 933.8-934.4, both red. A regression pin on this plant's condensation,
+   * not a sourced limit. */
+  ck('seed ' + seed + ': the restarted ECCS takes pressure down to 925.5-931.5 psig', r.minP > 925.5 && r.minP < 931.5, r.minP.toFixed(1) + ' psig');
+  // MEASURED 12:59 at 60x, 13:04 at 1x and 10x, 2026-12-21 (13:02 on 12-18, was written 12:53) against 1977's ~5-6 min (unchanged by the automatic PRT spray, 2026-12-18: SFAS/SI at ~3.8 min isolates
+  // it before PRT HI TEMP, as in 1977 -- TECo ML19322C362 "quench tank cooling being isolated by the SFAS actuation"); tailpipe 200 degF at 1:08 against 1977's alarm at 1:35
   ck('seed ' + seed + ': the relief tank disc bursts by 15 min and the tailpipe passes 200 degF within 30 s of the valve opening', r.disc !== null && r.disc < 900 && r.tail - r.porv < 30, mmss(r.disc) + ', ' + mmss(r.tail));
   ck('seed ' + seed + ': the restarted ECCS first collapses the level under 60 %, then refills it, with no safety lift and under 2,000 psig', r.dip < 60 && r.stop2 !== null && r.lifts === 0 && r.peakAfter < 2000,
      'dip ' + r.dip.toFixed(1) + ' %, STOP at ' + mmss(r.stop2) + ', peak ' + r.peakAfter.toFixed(0) + ' psig, lifts ' + r.lifts);
@@ -130,64 +168,53 @@ function offTime(row, c) { var w = RD.startRowTime(row[0]); if (!w || w.t == nul
      d.indexOf(9) < 0 && d.indexOf(10) < 0 && d.indexOf(8) >= 0 && z.true_state.eccs_pumps_running && z.true_state.pzr_level_pct < 99, d.slice().sort(function (a, b) { return a - b; }).join());
 })();
 
-/* 2c. "DROPS TO 99 %" MEANS IT STAYS (critic round 2; `share` since 2026-12-15): the row grades the tile's channel
- * (instruments.pzr_level, 99 when under 99.5) and needs it there for 80 % of the last 60 s (`share: [0.8, 60]`). His route (seed 4660, STOP 378.6 s, block valve 1109.3 s from boot): without
- * the hold it ticked 1 s after the block valve on a noise dip, with the tile reading 100 a third of 20-22 min. Asserted: the
- * tile read 99 for at least 80 % of the 60 s before the tick. INJECTION (INJECT=no_hold): the share removed -> red. */
+/* 2c. THE CUES HOLD FOR A LATE PLAYER AND FOR ANY SIZE OF HEAT LOSS (2026-12-23). The block valve at 17, 25 and 40 min, START 5 min
+ * after it; at 40, with no heat lost to the room and with twice the plant's (#855, its size is UNVERIFIED). Asserted: the margin tile reads 0 or 1 from a minute after the valve until
+ * START, the "still boils" row checks within 90 s of the valve, level dips and comes back, and every row ends checked.
+ * This replaces three checks of the old level row (2c, 2c', 2d: the tile really reads 99 when "drops to 99 %" ticks, at any clock
+ * speed); their purpose, a cue the player can see on the board, is the first assertion here. INJECTION: INJECT=level_cue, the row
+ * graded on a level under 95 % again -> red. */
+[[1020, 1], [1500, 1], [2400, 0], [2400, 2]].forEach(function (c) {
+  var r = ride(42, { end: c[0] + 2400, block: c[0], start: c[0] + 300, stopAt: 30, loss: c[1] });
+  var d = (r.q.assembleSnapshot().metadata.start_script.done || []).length;
+  ck('block valve at ' + c[0] / 60 + ' min, ' + c[1] + ' times the heat loss: the margin reads 0 or 1 until START, and every row checks',
+     r.subTile <= 1 && r.chk[9] != null && r.chk[9] - c[0] <= 90 && r.stop2 !== null && r.dip < 60 && r.lifts === 0 && r.unc === 0 && d === 12,
+     'margin ' + r.subTile + ' degF, row 9 at ' + mmss(r.chk[9]) + ', dip ' + r.dip.toFixed(0) + ' %, STOP at ' + mmss(r.stop2) + ', ' + d + ' rows');
+});
+
+/* 2d. STOP PRESSED BEFORE THE DIP DOES NOT END THE LIST. Level still reads near 100 % for the first seconds after START, so a player can press STOP on
+ * it at once. The last row stays open (its margin term) and the START row opens again. INJECTION: INJECT=no_margin -> red. */
 (function () {
-  if (process.env.INJECT === 'no_hold') delete ROWS[9][3].done.share;
-  var q = boot(4660); to(q, 7.9); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;   /* 10x: one broadcast per plant-second, so the 1 s samples here are the rows' own instants (rows check every plant-second inside a longer broadcast since critic round 3) */
-  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, tick = null, hist = [];
-  to(q, 378.6); q.handleCommand({ action: 'set_hpi', active: false }); to(q, 1109.3); q.handleCommand({ action: 'close_block_valve' });
-  for (var t = Math.ceil(1109.3 - t0); t <= 1800 && tick === null; t++) {
-    var z = to(q, t0 + t); hist.push(z.instruments.pzr_level);
-    if ((z.metadata.start_script.done || []).indexOf(9) >= 0) tick = t;
-  }
-  var last = hist.slice(-61, -1), held = tick !== null && last.length === 60 && last.filter(function (x) { return x < 99.5; }).length >= 48;
-  ck('his route: "PRESSURIZER LEVEL drops to 99 %" ticks only after the tile has read 99 for 80 % of a minute', held, 'tick ' + mmss(tick) + ', block valve ' + mmss(1109.3 - t0));
+  var r = ride(42, { end: 1500, block: 1200, start: 1500 }), q = r.q, t = q.simTime;
+  to(q, t + 5); q.handleCommand({ action: 'set_hpi', active: false });
+  var d = to(q, t + 65).metadata.start_script.done || [];
+  ck('STOP pressed seconds after START: the last row stays open, and the START row opens again', d.indexOf(11) < 0 && d.indexOf(10) < 0 && d.indexOf(9) >= 0, d.join());
 })();
 
-/* 2c'. AND THE TILE READS 99 WHEN IT TICKS (layman pass 2026-12-15: it ticked with the tile on 100, inside the 20 % a share
- * allows). MEASURED without the share's now-term, STOP 6:00, block valve 20:00, seeds 1-24 at 10x: seed 13 ticked 23:19 with the
- * level at 99.55 % (tile 100), 23 seeds under 99.5 (at 60x, before rows were checked every plant-second: seeds 2 and 12).
- * INJECTION, by hand 2026-12-15: `ok && ` dropped from the share line in layers/simulation_service.js -> red. */
+/* THE STOP ROW LIGHTS WHEN STOP WORKS (gauntlet, 1.12.0-rc5: it lit at 4.0 min, and STOP was refused for 58 s more). `lit_when` on the row reads `eccs_stop_ready`; STOP is pressed
+ * every second from the start of injection. INJECTION: INJECT=no_wait drops the condition -> red. */
 (function () {
-  var q = boot(13); to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 10;   /* 10x: the reading at the tick is the tick's own */
-  var t0 = q.assembleSnapshot().metadata.start_script.starts_at, tick = null, lvl = null;
-  to(q, t0 + 360); q.handleCommand({ action: 'set_hpi', active: false }); to(q, t0 + 1200); q.handleCommand({ action: 'close_block_valve' });
-  for (var t = 1201; t <= 1800 && tick === null; t++) {
-    var z = to(q, t0 + t);
-    if ((z.metadata.start_script.done || []).indexOf(9) >= 0) { tick = t; lvl = z.instruments.pzr_level; }
+  var q = boot(42), row = ROWS[5][3], lit = null, si = null, took = null; to(q, 2); q.handleCommand({ action: 'begin_start_script' }); q.timeAcceleration = 1;
+  if (process.env.INJECT === 'no_wait') delete row.lit_when;
+  var t0 = q.assembleSnapshot().metadata.start_script.starts_at; q.timeAcceleration = 10;
+  for (var t = 0; t <= 330 && took === null; t += 1) {
+    while (q.simTime < t0 + t - 1e-6) q.advanceCycles(1); var z = q.assembleSnapshot(); if (!z.true_state.eccs_pumps_running) continue; if (si === null) si = t;
+    var on = !row.lit_when || RD.startCondMet(row.lit_when, z.true_state, z.instruments, z.control_state); if (on && lit === null) lit = t;
+    if (q.handleCommand({ action: 'set_hpi', active: false }).type !== 'blocked') took = t;
   }
-  ck('seed 13: the tile reads 99 at the moment "drops to 99 %" ticks', tick !== null && lvl < 99.5, 'tick ' + mmss(tick) + ', level ' + (lvl == null ? '-' : lvl.toFixed(2)) + ' %');
-})();
-
-/* 2d. THE CLOCK SPEED DOES NOT MOVE THE LEVEL ROW (critic, 2026-12-15): STOP at 6:00 and the block valve at 20:00, the
- * list's printed route, ridden at 1x and at 60x (seed 42). With the old 60 s `hold` the row ticked 31:01 at 1x and 25:29
- * at 60x (the hold restarts on every noise crossing, and 1x checks more often). Asserted: both inside the printed
- * 23–25 min (give or take 45 s) and within a minute of each other. INJECTION (INJECT=hold_back): `share` swapped back for
- * `hold: 60` -> red. */
-(function () {
-  if (process.env.INJECT === 'hold_back') { delete ROWS[9][3].done.share; ROWS[9][3].done.hold = 60; }
-  var w = RD.startRowTime(ROWS[9][0]), at = {};
-  [1, 60].forEach(function (acc) {
-    var q = boot(42); to(q, 2); q.handleCommand({ action: 'begin_start_script' });
-    var t0 = q.assembleSnapshot().metadata.start_script.starts_at; q.timeAcceleration = acc;
-    to(q, t0 + 360); q.handleCommand({ action: 'set_hpi', active: false });
-    to(q, t0 + 1200); q.handleCommand({ action: 'close_block_valve' });
-    for (var t = 1200; t <= 2400 && at[acc] == null; t++) if ((to(q, t0 + t).metadata.start_script.done || []).indexOf(9) >= 0) at[acc] = t;
-  });
-  ck('STOP at 6:00, block valve at 20:00: the level row ticks inside its printed ' + ROWS[9][0] + ' at 1x and at 60x, within a minute of each other',
-     at[1] != null && at[60] != null && [at[1], at[60]].every(function (c) { return c >= w.lo - 45 && c <= w.t + 45; }) && Math.abs(at[1] - at[60]) <= 60,
-     '1x ' + mmss(at[1]) + ', 60x ' + mmss(at[60]));
+  ck('the STOP row lights in the second in which STOP is first accepted, a minute after injection starts', took !== null && lit === took && took - si > 50 && took < 360, 'injection ' + mmss(si) + ', lit ' + mmss(lit) + ', accepted ' + mmss(took));
 })();
 
 /* 3. DUNN'S POINT: the same start with the block valve never closed and ECCS left stopped. MEASURED seed 42: pressurizer
  * level reads 100 % to 2 h 50 min while the water in the system falls to 24 %; the core starts to uncover at
- * 3 h 9 min; a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged. */
-var wi = ride(42, { end: 12000, block: false });
+ * 3 h 9 min (now 2 h 33 min, below); a third of it is dry by 6 h, cladding 890 degF (477 degC), the fuel still undamaged.
+ * RE-MEASURED 2026-12-21 (#947): uncovers at 2 h 35 min; after #856, 2 h 33 min (153:11-153:23, seeds 42 / 7 / 1 / 13). ADJUDICATED (HR10): the pumps still run, and a driven core now
+ * uncovers when its froth dries out (pwr2_fuel `dryout_quality`) rather than only once the loop stalls; the old 3 h 9 min
+ * was the stall. The window's floor moves from 2 h 45 min to the 2 h 30 min deception reading it follows: the claim is
+ * "the pressurizer reads full, THEN the core uncovers", and that order holds. */
+var wi = ride(42, { end: 12000 });
 ck('never closing the block valve: at 2 h 30 min the pressurizer reads full while the system holds under 35 % of its water', wi.deceive.L >= 99 && wi.deceive.inv < 35, wi.deceive.L.toFixed(1) + ' %, ' + wi.deceive.inv.toFixed(1) + ' %');
-ck('and the core uncovers between 2 h 45 min and 3 h 30 min', wi.unc_at !== null && wi.unc_at > 9900 && wi.unc_at < 12600, mmss(wi.unc_at));
+ck('and the core uncovers after that reading, before 3 h 30 min', wi.unc_at !== null && wi.unc_at > 9000 && wi.unc_at < 12600, mmss(wi.unc_at));
 
 console.log('\nDAVIS-BESSE: ' + (pass + fail) + ' checks, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);

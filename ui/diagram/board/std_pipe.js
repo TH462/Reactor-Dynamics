@@ -9,15 +9,15 @@
  *
  * RENDERING MODEL — "stacked stroke":
  *   each run is 3 overlaid polylines on one centerline:
- *     casing  strokeWidth = d + 2*wall   (pipe walls)
+ *     casing  strokeWidth = d + 2*wall   (a <g>: steel, and the dark line round the water)
  *     bore    strokeWidth = d            (static fluid fill, color = fluid.bore)
- *     flow    strokeWidth = ~0.42*d      (dashed + animated, color = fluid.flow)
+ *     flow    the line the marks ride on (dress() draws them beside it: streaks, bubbles or wisps)
+ *     sheen   the light on the pipe, over the water and its marks
  *   -> scales with a single `d`; round joins handle elbows; identical everywhere.
  */
 (function () {
-  var WALL = '#3b4f5e';      // pipe wall / casing
-  var FLANGE = '#4a5f6e';    // flange bar face
-  var FLANGE_DK = '#243642'; // flange / wall outline
+  // the machines' own steel (comp_pump, comp_pressurizer, comp_condenser): cut metal, its lit edge, the dark line round it
+  var EDGE = '#0a1218', WALL = '#4a5e6c', WALL_HI = '#8ea4b3', FLANGE = '#5d7383', BOLT = '#a7b8c3';
 
   // Fluid presets — bore = static fill inside the pipe, flow = moving dashed line.
   // Temperature + phase encoded as color, per the plant's convention.
@@ -245,17 +245,53 @@
     var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
     for (var i = 0; i < list.length; i++) if (ALARM_FLASH[list[i].animationName]) syncFlash(list[i], frozen);
   }
-  var animPrevMs = 0, STEP_MAX_FRAC = 0.4;   /* < 0.5, where direction is lost; 0.4 binds a full-speed RCP only past 23 ms paints (0.3 bound at 17.5 ms: a 60 Hz machine with jitter) */
+  var animPrevMs = 0, STEP_MAX_FRAC = 0.4, PAINT_STEP_FRAC = 0.25;   /* < 0.5, where direction is lost; 0.4 binds a full-speed RCP only past 23 ms paints (0.3 bound at 17.5 ms: a 60 Hz machine with jitter) */
+  /* PAINT MODE: A QUARTER OF A REPEAT PER PAINT, FOR EVERY PERIODIC MOTION (owner 2026-12-18, SwiftShader: "Still getting
+   * flickering on some elements after playing for a few minutes."). 0.4 still blinked, and only the rotors were capped:
+   * MEASURED, software GL + CPU x6 at 2236x1289, A-B-A blinks per region over ~117 screencast frames (300-350 ms paints,
+   * longer as the strip chart fills, hence "after a few minutes"): feed pump 6868 -> 1658, RCP 5237 -> 1056, condensate
+   * pump 3784 -> 625, the vessel's flow lines 9682 -> 1098. Uncapped, the generator scroll stepped 1.38 cycles per paint,
+   * the 0.5 s ADV jet and the 0.9 s PORV vent close to half, the flow dashes (no cap at all) 0.37+ of a dash. So in paint
+   * mode a rotor steps at most PAINT_STEP_FRAC of its visual repeat, any other LOOPING animation at most PAINT_STEP_FRAC of
+   * its cycle (one-shot fades keep real time), and advanceClock caps each flow system's dash phase the same way (paint mode only): such a
+   * machine shows the motion slower than plant speed instead of strobing. Clock mode keeps STEP_MAX_FRAC, and at its
+   * 24 Hz a dash at the top speed steps 0.16, under the cap: no change on a fast machine. Gate: verify_paint_strobe.js. */
+  /* One step's advance for an element: real time x `__animRate`, capped to a fraction of its visual repeat (`__animSym`)
+   * or, in paint mode, of a looping cycle. Shared by the CSS-animation path and the inline pose path below. */
+  function stepAdv(el, dt, dur, loop, paint) {
+    /* `__animRate` (2026-12-11): a rotor or a plume that changes speed sets this instead of rewriting its
+     * animation-duration. Progress is currentTime / duration, so a new duration moves the art to an unrelated point
+     * in its cycle; MEASURED on a full-power trip, 193 such jumps on the feed pump's impeller alone. */
+    /* NO STEP LONGER THAN A FRACTION OF WHAT THE EYE SEES REPEAT (strobe probe 2026-12-17). A step of a whole visual
+     * period or more is a wagon wheel: a 6-vane impeller at 0.35 s/rev stepped every 217 ms (the owner's paint rate)
+     * turns 223 deg = 43 deg mod 60 per paint, a turbine blade row at 0.2 s/period moves 1.08 periods -- random-looking
+     * on/off, the "flashing". `__animSym` = how many times the art repeats per keyframe cycle (impeller: 6). Capped, a
+     * fast rotor turns slower than its plant speed on a slow machine instead of strobing. */
+    var adv = dt * ((el && el.__animRate) || 1);
+    /* OPT-IN: only art that declares its repeat (`__animSym`) is capped; one-shot fades and the refused flash keep real time */
+    var per = el && el.__animSym ? dur / el.__animSym : 0, f = paint ? PAINT_STEP_FRAC : STEP_MAX_FRAC;
+    if (per > 0 && adv > f * per) adv = f * per;
+    else if (!per && paint && loop && adv > PAINT_STEP_FRAC * dur) adv = PAINT_STEP_FRAC * dur;
+    return adv;
+  }
   function tickAnimations(now) {
     if (!document.getAnimations) return;
     var dt = animPrevMs ? now - animPrevMs : 0;
     animPrevMs = now;
     if (!(dt > 0)) return;
     var frozen = document.querySelector('.pwr-board-stage.bd-frozen');
+    var paint = flowMode === 'paint';
+    if (paint) { inlStats.ticks++; inlRelease(frozen); } else if (inlEls.size) inlReleaseAll();
     var list;
     try { list = document.getAnimations(); } catch (e) { return; }
     // Read every animation, THEN write: a read after a write makes the browser recompute styles, once per animation.
-    var todo = [];
+    var todo = [], other = new Set(), loops = new Map();
+    if (paint) for (var j = 0; j < list.length; j++) {   // elements that also run a one-shot, a flash or a transition, or two loops
+      var bj = list[j], itj = 1, tj = bj.effect && bj.effect.target; try { itj = bj.effect.getTiming().iterations; } catch (e) {}
+      if (!tj) continue;
+      if (itj !== Infinity || ALARM_FLASH[bj.animationName] || (bj.constructor && bj.constructor.name === 'CSSTransition')) other.add(tj);
+      else if (loops.has(tj)) other.add(tj); else loops.set(tj, 1);
+    }
     for (var i = 0; i < list.length; i++) {
       var a = list[i];
       var cn = a.constructor && a.constructor.name;
@@ -263,29 +299,270 @@
       if (ALARM_FLASH[a.animationName]) { syncFlash(a, frozen); continue; }
       var st = a.playState;
       if (st === 'finished' || st === 'idle') continue;
-      var dur = 0; try { dur = +a.effect.getTiming().duration || 0; } catch (e) {}
-      todo.push({ a: a, running: st === 'running', t: a.currentTime || 0, dur: dur });
+      var dur = 0, loop = false, delay = 0, dir = 'normal';
+      try { var tm = a.effect.getTiming(); dur = +tm.duration || 0; loop = tm.iterations === Infinity; delay = +tm.delay || 0; dir = tm.direction || 'normal'; } catch (e) {}
+      var tg = a.effect && a.effect.target, t = a.currentTime || 0;
+      // a loop released from the pose path resumes where the pose left it, not at the restarted animation's 0
+      if (tg && tg.__rdInl && tg.__rdInl.name === a.animationName && tg.__rdInl.t[a.animationName] != null) t = tg.__rdInl.t[a.animationName];
+      var inl = paint && !inlOff && loop && dur > 0 && tg && tg.classList && !other.has(tg) && inlEligible(a);
+      todo.push({ a: a, el: tg, running: st === 'running', t: t, dur: dur, loop: loop, delay: delay, dir: dir, inl: inl,
+        key: inl ? inlKey(tg, a, dur) : null });   // key read here, while styles are clean: no extra style pass
     }
+    var fresh = [], still = wantsStill();   // reduced motion: the flow drawn by CSS (SG tubes, core, valves) stands with the pipes
     todo.forEach(function (r) {
-      var a = r.a;
+      var a = r.a, el = r.el;
       if (r.running) { try { a.pause(); } catch (e) { return; } }
-      var el = a.effect && a.effect.target;
-      if (el && el.style && el.style.animationPlayState === 'paused') return;
-      if (frozen && el && frozen.contains(el)) return;
-      /* `__animRate` (2026-12-11): a rotor or a plume that changes speed sets this instead of rewriting its
-       * animation-duration. Progress is currentTime / duration, so a new duration moves the art to an unrelated point
-       * in its cycle; MEASURED on a full-power trip, 193 such jumps on the feed pump's impeller alone. */
-      /* NO STEP LONGER THAN A FRACTION OF WHAT THE EYE SEES REPEAT (strobe probe 2026-12-17). A step of a whole visual
-       * period or more is a wagon wheel: a 6-vane impeller at 0.35 s/rev stepped every 217 ms (the owner's paint rate)
-       * turns 223 deg = 43 deg mod 60 per paint, a turbine blade row at 0.2 s/period moves 1.08 periods -- random-looking
-       * on/off, the "flashing". `__animSym` = how many times the art repeats per keyframe cycle (impeller: 6). Capped, a
-       * fast rotor turns slower than its plant speed on a slow machine instead of strobing. */
-      var adv = dt * ((el && el.__animRate) || 1);
-      /* OPT-IN: only art that declares its repeat (`__animSym`) is capped; one-shot fades and the refused flash keep real time */
-      var per = el && el.__animSym ? r.dur / el.__animSym : 0;
-      if (per > 0 && adv > STEP_MAX_FRAC * per) adv = STEP_MAX_FRAC * per;
-      try { a.currentTime = r.t + adv; } catch (e) {}
+      var held = el && el.style && el.style.animationPlayState === 'paused';
+      var adv = (frozen && el && frozen.contains(el)) || held || (still && a.animationName === 'flowmove') || (still && a.animationName === 'flowstreak') ? 0 : stepAdv(el, dt, r.dur, r.loop, paint);
+      if (r.inl) { r.t1 = r.t + adv; fresh.push(r); return; }
+      if (adv) { try { a.currentTime = r.t + adv; } catch (e) {} }
     });
+    if (paint) inlFreeze(fresh, frozen, dt);
+  }
+
+  /* PAINT MODE DRAWS THE PROMOTING LOOPS FROM INLINE STYLE, NOT FROM A LIVE ANIMATION (owner 2026-12-18, SwiftShader: "the
+   * readout disappears for a fraction of a second and reappears ... a small number of readouts or ... almost all of them ...
+   * worse the longer I go and also the more calculations"). A CSS animation of transform or opacity promotes its element to
+   * its own compositor layer while it is CURRENT -- paused and seeked from here included -- and everything painted above it
+   * is promoted too. MEASURED, software GL, 2236x1289, paint mode, PWR2 at 60x: 107 drawing layers, 6.55 Mpx (61
+   * animation, 40 "overlaps other composited content"); with the board's animations off, 3 layers, 3.28 Mpx. Under a tight
+   * GPU tile budget (--force-gpu-mem-available-mb=64) the compositor drew 34-42 of every ~50 frames with missing tiles (up
+   * to 67): readouts and the six vital panels went blank for a frame or more. Removing any one group is not enough
+   * (MEASURED: bubbles + vents + plumes off, 50 layers, 40/55 frames short; the 10 rotor/blade loops alone hold 35 overlap
+   * layers up), so every promoting loop goes.
+   * HOW, CHEAPLY (critic 2026-12-18: the first form re-created every animation and re-read its style each paint, paintTick
+   * x5): the first time a loop is seen, its pose is sampled at POSE_N points of one cycle (one style pass per point, for
+   * all new loops together), then the element carries INL_CLASS (`animation-name: none !important`) and each paint
+   * writes the interpolated pose as inline style from a stored time -- no animation object, no style read. A component
+   * that touches the element (inline style or class attribute) releases it: the CSS animation comes back that paint, at
+   * the stored time, and is re-frozen (re-sampled only if its key -- name, duration, custom properties -- changed). Every
+   * INL_REFRESH paints each is released and re-checked (a rolling slice), for a change made on an ancestor. Loops on stroke-dashoffset do
+   * not promote and keep their seek; an element that also runs a one-shot, a flash or a second loop is left animated.
+   * Clock mode is untouched. */
+  var INL_CLASS = 'rd-anim-inl', inlEls = new Set(), inlStyled = false, inlCycle = 0, POSE_N = 32, INL_REFRESH = 64, inlIx = 0, inlGlobal = {};
+  var INL_SKIP = { offset: 1, easing: 1, composite: 1, computedOffset: 1 };
+  function kebab(k) { return k.charAt(0) === '-' ? k : k.replace(/[A-Z]/g, function (c) { return '-' + c.toLowerCase(); }); }
+  var INL_PROMOTES = { transform: 1, opacity: 1, filter: 1, translate: 1, rotate: 1, scale: 1 }, inlMeta = {};
+  function inlMetaOf(a) {
+    var nm = a.animationName, m = inlMeta[nm];
+    if (m) return m;
+    m = { ok: false, props: [], vars: [] };
+    try {
+      a.effect.getKeyframes().forEach(function (k) {
+        for (var key in k) {
+          if (INL_SKIP[key]) continue;
+          var p = kebab(key);
+          if (INL_PROMOTES[p]) m.ok = true;
+          if (m.props.indexOf(p) < 0) m.props.push(p);
+          String(k[key]).replace(/var\((--[\w-]+)/g, function (_, v) { if (m.vars.indexOf(v) < 0) m.vars.push(v); return _; });
+          if (/%|\d(em|rem|vw|vh)\b/.test(String(k[key]))) m.relative = true;   // depends on the element's own size: no sharing
+        }
+      });
+    } catch (e) {}
+    return (inlMeta[nm] = m);
+  }
+  function inlEligible(a) { return inlMetaOf(a).ok; }
+  /* The poses are indexed by fraction of a cycle, so a new duration (a pump changing speed by rewriting `animation`) is
+   * the same poses stretched in time: the key is the keyframes' name alone, and only a change of keyframes re-samples. */
+  // + the timing function (critic L-G): the same keyframes eased differently are different poses
+  function inlKey(el, a, dur) { var tf = ''; try { tf = getComputedStyle(el).animationTimingFunction; } catch (e) {} return a.animationName + '|' + tf; }
+  /* The element's own custom properties (`--sg-rise`, `--pzr-rise`: the distance to the water line) shape the pose. The
+   * components rewrite them every render with level noise (MEASURED: 20 of 98 loops a paint, 0.1 px steps), so a change
+   * under INL_VAR_TOL px neither releases nor re-samples; a real level change does both. */
+  var INL_VAR_TOL = 3;
+  function inlVars(el) {
+    var v = {}, s = el.style;
+    for (var i = 0; i < s.length; i++) if (s[i].charAt(0) === '-' && s[i].charAt(1) === '-') v[s[i]] = parseFloat(s.getPropertyValue(s[i]));
+    return v;
+  }
+  // what the component owns: class plus inline style other than custom properties and the props this path writes
+  function inlSig(el, props) {
+    var s = el.style, out = el.getAttribute('class') + '|';
+    for (var i = 0; i < s.length; i++) { var n = s[i]; if ((n.charAt(0) === '-' && n.charAt(1) === '-') || props.indexOf(n) >= 0) continue; out += n + ':' + s.getPropertyValue(n) + ';'; }
+    return out;
+  }
+  /* Touches are found by a MutationObserver, not by re-serialising 98 style attributes a paint (MEASURED: that was the
+   * largest single cost, 63 of 294 ms of paintTick). Our own writes are discarded at the end of each freeze. */
+  /* The callback must keep what it is handed: a delivered record is gone from takeRecords() (the first form used a no-op
+   * callback and saw 0 touches -- the 64-paint re-check was doing all the releasing; caught by the stopped-pump check). */
+  var inlTouched = new Set();
+  var inlMO = typeof MutationObserver === 'function' ? new MutationObserver(function (recs) { recs.forEach(function (m) { inlTouched.add(m.target); }); }) : null;
+  function inlVarsMoved(el, st) {
+    if (st.slopes) return false;   // follows its custom property through the slopes
+    var now = inlVars(el), k;
+    for (k in now) if (!(k in st.vars) || !(Math.abs(now[k] - st.vars[k]) <= INL_VAR_TOL)) return true;
+    for (k in st.vars) if (!(k in now)) return true;
+    return false;
+  }
+  /* ELEMENTS BORN BETWEEN PAINTS (L-C, 2026-12-18). A component that rebuilds (comp_pressurizer's bubble field when the
+   * heater power changes the count) appends live animations after this paint's freeze: MEASURED, 2 pzrBubbleRise held
+   * layers (14 drawing layers) until the next paint. They are adopted in the observer's microtask, before the frame. */
+  var inlAddMO = null;
+  function inlAdopt(recs) {
+    if (flowMode !== 'paint' || inlOff) return;
+    var lists = [];
+    recs.forEach(function (m) {
+      for (var i = 0; i < m.addedNodes.length; i++) {
+        var n = m.addedNodes[i];
+        if (n.nodeType !== 1 || !n.getAnimations) continue;
+        try { lists.push(n.getAnimations({ subtree: true })); } catch (e) { continue; }
+      }
+    });
+    inlAdoptLists(lists);
+  }
+  /* LOOPS BORN IN THE PAINT ITSELF (critic 2026-12-23). The render that follows paintTick starts a motion on a part already there (a pump
+   * spins up, a relief lifts), and it ran live until the next paint. MEASURED, software drawing at 2391x1293 after a loss of the grid: 2
+   * layers became 33 to 36 for one paint at 4.2 s (relief tank spray), 14.4 s (atmospheric dump) and 19.8 s (coolant pump). The app calls
+   * this after its render. Gate: verify_paint_strobe. */
+  function paintSettle() {
+    if (flowMode !== 'paint' || inlOff || !document.getAnimations) return;
+    try { inlSheet(); inlAdoptLists([document.getAnimations()]); } catch (e) { /* motion only */ }
+  }
+  function inlAdoptLists(lists) {
+    var rows = [], frozenStage = document.querySelector('.pwr-board-stage.bd-frozen');
+    lists.forEach(function (list) {
+      var per = new Map();
+      list.forEach(function (a) { var t = a.effect && a.effect.target; if (t) per.set(t, (per.get(t) || []).concat([a])); });
+      per.forEach(function (as, el) {
+        if (as.length !== 1 || !el.classList || el.classList.contains(INL_CLASS)) return;
+        var a = as[0], tm; try { tm = a.effect.getTiming(); } catch (e) { return; }
+        if (tm.iterations !== Infinity || ALARM_FLASH[a.animationName] || a.constructor.name === 'CSSTransition' || !inlEligible(a) || !(+tm.duration > 0)) return;
+        try { a.pause(); } catch (e) { return; }
+        var t = a.currentTime || 0;
+        rows.push({ a: a, el: el, t: t, t1: t, dur: +tm.duration, delay: +tm.delay || 0, dir: tm.direction || 'normal', loop: true, inl: true, key: inlKey(el, a, +tm.duration) });
+      });
+    });
+    if (rows.length) { inlStats.adopted = (inlStats.adopted || 0) + rows.length; inlFreeze(rows, frozenStage, 0); }
+  }
+  function inlSheet() {
+    if (!inlAddMO && typeof MutationObserver === 'function') {
+      var stage = document.querySelector('.pwr-board-stage');
+      if (stage) { inlAddMO = new MutationObserver(inlAdopt); inlAddMO.observe(stage, { childList: true, subtree: true }); }
+    }
+    if (inlStyled) return;
+    inlStyled = true;
+    var css = document.createElement('style');
+    css.textContent = '.' + INL_CLASS + '{animation-name:none!important}';
+    (document.head || document.documentElement).appendChild(css);
+  }
+  var inlNorm = document.createElement('div'), inlOff = false;
+  var inlStats = { sampled: 0, passes: 0, released: 0, ticks: 0, touched: 0, why: [] };
+  function inlLetGo(el) { inlStats.released++; el.classList.remove(INL_CLASS); if (el.__rdInl) el.__rdInl.live = false; }
+  // Release what a component touched (or everything, every INL_REFRESH paints); the rest stay posed with no style work.
+  function inlRelease(frozen) {
+    inlSheet();
+    var slot = ++inlCycle % INL_REFRESH, touched = new Set(), all = false;
+    if (inlMO) { inlMO.takeRecords().forEach(function (m) { inlTouched.add(m.target); }); touched = inlTouched; inlTouched = new Set(); } else all = true;
+    inlEls.forEach(function (el) {
+      var st = el.__rdInl;
+      if (!el.isConnected || !st) { inlEls.delete(el); return; }
+      if (frozen && frozen.contains(el)) return;   // a frozen board keeps the pose it was drawn in
+      /* the safety re-check rolls: each loop once every INL_REFRESH paints, a slice a paint -- a release-all in one paint was
+       * a 13 ms spike at CPU x6, the p95 of a 6 s window */
+      if (all || (el.__rdInlIx == null ? (el.__rdInlIx = inlIx++) : el.__rdInlIx) % INL_REFRESH === slot) inlLetGo(el);
+      else if (touched.has(el)) {
+        var sg = inlSig(el, st.props);
+        if (sg !== st.sig) { inlStats.touched++; if (inlStats.why.length < 12) inlStats.why.push(st.name + ' :: ' + st.sig + ' -> ' + sg); inlLetGo(el); }
+        else if (inlVarsMoved(el, st)) { inlStats.touched++; st.poses = null; inlLetGo(el); }
+      }
+    });
+  }
+  function inlReleaseAll() { inlEls.forEach(function (el) { inlLetGo(el); inlRestoreEl(el); }); inlEls.clear(); if (inlMO) inlMO.disconnect(); }
+  function inlRestoreEl(el) {
+    var st = el.__rdInl;
+    /* only what is still ours: a value the component wrote since is left alone (critic L-B) */
+    if (st && st.saved) Object.keys(st.saved).forEach(function (p) {
+      inlNorm.style.setProperty(p, st.wrote[p]);   // what we wrote, as the browser serialises it
+      if (el.style.getPropertyValue(p) === inlNorm.style.getPropertyValue(p)) el.style.setProperty(p, st.saved[p]);
+    });
+    // the sampled poses outlive the release: a pump that restarts, or a loop re-frozen after a mode switch, is not re-sampled
+    el.__rdInlCache = st && st.poses ? { key: st.key, poses: st.poses, vars: st.vars, slopes: st.slopes, vname: st.vname } : null;
+    el.__rdInl = null;
+  }
+  function inlNums(v) { var n = []; var tpl = String(v).replace(/-?[\d.]+(?:e-?\d+)?/g, function (x) { n.push(+x); return '#'; }); return { tpl: tpl, n: n }; }
+  function inlSample(rows) {
+    // all new loops together: one style pass per sample point
+    function pass(list, out) {
+      for (var k = 0; k <= POSE_N; k++) {
+        /* whole cycles on (an even number, for an alternating loop), so the time is never negative: a negative delay sampled at a
+         * negative time gives no pose at all, and the art stood unanimated for that share of its cycle (pump bubbles, 2026-12-22) */
+        list.forEach(function (r) { try { r.a.currentTime = r.delay + r.dur * (Math.min(k / POSE_N, 1 - 1e-6) + 2 * Math.ceil(Math.max(0, -r.delay) / r.dur)); } catch (e) {} });
+        list.forEach(function (r) {
+          var cs = getComputedStyle(r.el), props = inlMetaOf(r.a).props;
+          r[out].push(props.map(function (p) { return inlNums(cs.getPropertyValue(p)); }));
+        });
+      }
+    }
+    rows.forEach(function (r) { r.poses = []; r.vars = inlVars(r.el); r.vname = null; });
+    pass(rows, 'poses');
+    /* A loop shaped by ONE custom property (the bubbles' rise to the water line) is sampled a second time at another value
+     * of it, and each number gets a slope: the pose follows the level with no re-sample (MEASURED: re-sampling on a 3 px
+     * move was 5 passes in 8 s at 60x, ~10 ms paints at CPU x6). */
+    var lin = rows.filter(function (r) { var ks = Object.keys(r.vars); if (ks.length !== 1) return false; r.vname = ks[0]; return isFinite(r.vars[r.vname]); });
+    lin.forEach(function (r) { r.raw = r.el.style.getPropertyValue(r.vname); r.v2 = r.vars[r.vname] ? r.vars[r.vname] * 1.5 : 100; r.el.style.setProperty(r.vname, String(r.raw).replace(/-?[\d.]+/, String(r.v2))); r.poses2 = []; });
+    if (lin.length) pass(lin, 'poses2');
+    lin.forEach(function (r) {
+      r.el.style.setProperty(r.vname, r.raw);
+      var dv = r.v2 - r.vars[r.vname];
+      r.slopes = r.poses.map(function (row, k) { return row.map(function (a, i) { var b = r.poses2[k][i]; return a.tpl === b.tpl && a.n.length === b.n.length ? a.n.map(function (x, j) { return (b.n[j] - x) / dv; }) : null; }); });
+    });
+  }
+  function inlShift(a, sl, dv) { return { tpl: a.tpl, n: a.n.map(function (x, j) { return x + sl[j] * dv; }) }; }
+  function inlPose(st, el) {
+    var dur = st.dur[st.name], x = (st.t[st.name] - st.delay) / dur, it = Math.floor(x), f = x - it;
+    if (st.dir === 'reverse' || (st.dir === 'alternate' && (it & 1)) || (st.dir === 'alternate-reverse' && !(it & 1))) f = 1 - f;
+    var u = f * POSE_N, k = Math.min(POSE_N - 1, Math.floor(u)), w = u - k, A = st.poses[k], B = st.poses[k + 1];
+    var dv = st.slopes ? parseFloat(el.style.getPropertyValue(st.vname)) - st.vars[st.vname] : 0;
+    if (!isFinite(dv)) dv = 0;
+    return st.props.map(function (p, i) {
+      var a = A[i], b = B[i];
+      if (dv && st.slopes[k][i] && st.slopes[k + 1][i]) { a = inlShift(a, st.slopes[k][i], dv); b = inlShift(b, st.slopes[k + 1][i], dv); }
+      if (a.tpl !== b.tpl || a.n.length !== b.n.length) return inlStr(w < 0.5 ? a : b, null, 0);
+      return inlStr(a, b, w);
+    });
+  }
+  function inlStr(a, b, w) { var i = 0; return a.tpl.replace(/#/g, function () { var v = b ? a.n[i] + (b.n[i] - a.n[i]) * w : a.n[i]; i++; return String(Math.round(v * 1e4) / 1e4); }); }
+  function inlFreeze(fresh, frozen, dt) {
+    var need = fresh.filter(function (r) {
+      var st = r.el.__rdInl || r.el.__rdInlCache;
+      /* A component that rebuilds its elements (comp_pressurizer re-creates its bubbles: MEASURED, the only re-sample left
+       * in the gate's windows, 1-26 new pzrBubbleRise at a time) gets the poses of the same keyframes already sampled:
+       * absolute keyframes plus one custom property followed by slope are the same for every element. */
+      if (!st) { var g = inlGlobal[r.key], vk = Object.keys(inlVars(r.el)); if (g && !inlMetaOf(r.a).relative && (g.vname ? vk.length === 1 && vk[0] === g.vname : !vk.length)) st = g; }
+      if (st && st.key === r.key && st.poses && !inlVarsMoved(r.el, st)) { if (!r.el.__rdInl) { r.poses = st.poses; r.vars = st.vars; r.slopes = st.slopes; r.vname = st.vname; } return false; }
+      if (st && st === inlGlobal[r.key] && st.slopes) { r.poses = st.poses; r.vars = st.vars; r.slopes = st.slopes; r.vname = st.vname; return false; }
+      return true;
+    });
+    if (need.length) { inlSample(need); need.forEach(function (r) { if (!inlMetaOf(r.a).relative && (r.slopes || !Object.keys(r.vars).length)) inlGlobal[r.key] = { key: r.key, poses: r.poses, vars: r.vars, slopes: r.slopes, vname: r.vname }; }); inlStats.sampled += need.length; inlStats.passes++; if (inlStats.why.length < 12) inlStats.why.push('sampled ' + need.length + ': ' + need.slice(0, 4).map(function (r) { return r.a.animationName + (r.el.__rdInlCache ? ' (cached, other key)' : ' (new element)'); }).join(', ')); }
+    var seen = new Set();
+    fresh.forEach(function (r) {
+      var el = r.el, nm = r.a.animationName, st = el.__rdInl;
+      if (!st || st.name !== nm) st = el.__rdInl = { t: {}, dur: {}, saved: {}, wrote: {}, last: {} };
+      if (r.poses) { st.poses = r.poses; st.key = r.key; st.vars = r.vars || inlVars(el); st.slopes = r.slopes || null; st.vname = r.vname || null; }
+      st.name = nm; st.props = inlMetaOf(r.a).props; st.delay = r.delay; st.dir = r.dir;
+      st.t[nm] = r.t1; st.dur[nm] = r.dur; st.live = true; st.last = {};
+      el.classList.add(INL_CLASS);
+      if (inlMO && !inlEls.has(el)) inlMO.observe(el, { attributes: true, attributeFilter: ['style', 'class'] });
+      inlEls.add(el); seen.add(el);
+    });
+    inlEls.forEach(function (el) {
+      var st = el.__rdInl;
+      if (!st) { inlEls.delete(el); return; }
+      if (!st.live) { inlRestoreEl(el); inlEls.delete(el); return; }   // released and no longer a promoting loop
+      if (frozen && frozen.contains(el)) return;
+      if (!seen.has(el)) {
+        var held = el.style.animationPlayState === 'paused';
+        if (!held) st.t[st.name] += stepAdv(el, dt, st.dur[st.name], true, true);
+      }
+      var vals = inlPose(st, el);
+      st.props.forEach(function (p, i) {
+        if (st.last[p] === vals[i]) return;
+        if (!(p in st.saved)) st.saved[p] = el.style.getPropertyValue(p);
+        el.style.setProperty(p, vals[i]); st.last[p] = vals[i]; st.wrote[p] = vals[i];
+      });
+      if (seen.has(el)) st.sig = inlSig(el, st.props);
+    });
+    if (inlMO) inlMO.takeRecords();   // our own writes, taken in the same task so the callback never sees them
   }
 
   /* THE DECORATIVE CLOCK YIELDS WHEN THE FRAME BUDGET IS GONE (#613, owner playtest
@@ -318,13 +595,13 @@
    * clock's own 24 Hz rAF request is a SECOND frame producer competing with the app's paint
    * (measured on a fast box, wave 3: the request alone commits and draws a frame even when it
    * writes nothing). So when our own interval stays under PAINT_LOCK_FPS for PAINT_LOCK_HOLD_MS
-   * while the tab is visible, the clock stops requesting frames for the rest of the session and
+   * while the tab is visible, the clock stops requesting frames and
    * the app's paint drives it instead (`StdPipe.paintTick`, called from ui/app.js's paint rAF):
-   * one dash step per painted broadcast. Latched, not re-tried: re-enabling the clock to test
-   * the machine would bring back the slowness it is testing for. Whether it buys frames on his
+   * one dash step per painted broadcast. It is never re-tried on such a machine: re-enabling the
+   * clock to test it would bring back the slowness it is testing for (a machine with a graphics card gets out: maybeLeavePaint). Whether it buys frames on his
    * machine is UNMEASURED — the bundle carries `flow_mode` so his next report says. */
   var PAINT_LOCK_FPS = 12, PAINT_LOCK_HOLD_MS = 3000;
-  var flowMode = 'clock', slowSinceMs = 0;
+  var flowMode = 'clock', slowSinceMs = 0, heldClock = false;
   var animSkip = 0, animEma = 0;
   function flowTick(fromPaint) {
     flowRafPend = false;
@@ -341,12 +618,12 @@
     var nominal = 1000 / FLOW_FPS;
     /* A hidden tab's timers are throttled by the browser, not by this machine — never count it. */
     /* Focus too (review, 2026-10-04): an occluded or background window can report 'visible'
-     * while the browser throttles its frames, and the latch is permanent. */
+     * while the browser throttles its frames, and the latch lasts half a minute at least. */
     var visible = (!document.visibilityState || document.visibilityState === 'visible') &&
       (!document.hasFocus || document.hasFocus());
-    if (visible && frameMs < 2000 && animEma > 1000 / PAINT_LOCK_FPS) {
+    if (visible && !heldClock && frameMs < 2000 && animEma > 1000 / PAINT_LOCK_FPS) {
       if (!slowSinceMs) slowSinceMs = now;
-      else if (now - slowSinceMs >= PAINT_LOCK_HOLD_MS) { flowMode = 'paint'; return; }
+      else if (now - slowSinceMs >= PAINT_LOCK_HOLD_MS) { enterPaint(); return; }
     } else slowSinceMs = 0;
     /* 0 skips while we are inside ~2x nominal, then progressively more, capped so the motion
      * never stops outright — a frozen-looking board reads as a crashed sim. */
@@ -384,10 +661,18 @@
    * however late it was drawn. Elements with no system key keep the plain clock. */
   var flowPhase = {}, flowCyc = {};
   function advanceClock(ms) {
+    if (wantsStill()) return;
     flowClockMs += ms;
-    for (var k in flowCyc) flowPhase[k] = (flowPhase[k] + ms / 1000 / flowCyc[k]) % 1;
+    for (var k in flowCyc) {
+      var d = ms / 1000 / flowCyc[k];
+      if (flowMode === 'paint' && d > PAINT_STEP_FRAC) d = PAINT_STEP_FRAC;   /* paint mode only: no dash steps more than a quarter period per paint (see PAINT_STEP_FRAC); clock mode and a tab resume keep real time */
+      flowPhase[k] = (flowPhase[k] + d) % 8;   // eight dash periods = 200 px: the longest repeat of a row of marks (100 px) at half speed
+    }
   }
+  var beats = new Set();   // a machine's own marks that run with a pipe's (the steam generator's streams): called on every beat, after the pipes
   function writeDashes() {
+    if (dressed.size) writeRows();
+    beats.forEach(function (f) { f(); });
     var els = document.querySelectorAll('polyline[data-dash-cyc]');
     if (!els.length) return;
     var t = flowClockMs / 1000;
@@ -404,7 +689,7 @@
        * a style read, not a layout query, which is what `getClientRects()` here would have been
        * — 69 forced layout flushes 24 times a second, more expensive than the writes it saves.
        * The A/B knob that DID use getClientRects measured itself: +5.6 % raster. */
-      if (el.style.display === 'none') continue;
+      if (el.style.display === 'none' || el.__dress) continue;
       var cyc = parseFloat(el.getAttribute('data-dash-cyc')) || DASH_CYCLE_S;
       var ph = parseFloat(el.getAttribute('data-dash-t')) || 0;
       var drawn = parseFloat(el.getAttribute('data-dash-dir')) || 1;
@@ -412,7 +697,12 @@
       var sign = isFinite(signAttr) ? signAttr : drawn;
       if (sign !== drawn) ph = (1 - ph) % 1;   // same complement setFlowSpeed's reverse used
       var sys = el.getAttribute('data-dash-sys');
-      var prog = ((sys && flowPhase[sys] != null ? flowPhase[sys] : t / cyc) + ph) % 1;
+      var clock = sys && flowPhase[sys] != null ? flowPhase[sys] : t / cyc, wide = +el.getAttribute('data-dash-wide') || 1;
+      if (wide > 1) {   // a mark repeating every 2 or 4 dash periods (the reactor's streaks): the same px a second as the dashes, drawn forward
+        el.setAttribute('stroke-dashoffset', ((parseFloat(el.getAttribute('data-dash-s0')) || 0) - DASH_PERIOD * (clock % wide)).toFixed(2));
+        continue;
+      }
+      var prog = (clock + ph) % 1;
       el.setAttribute('stroke-dashoffset', ((sign < 0 ? DASH_PERIOD : -DASH_PERIOD) * prog).toFixed(2));
     }
   }
@@ -518,7 +808,8 @@
      * 30 px tee). Forward lines run the offset down (-25 * progress), reverse ones up. */
     var t = (dir < 0 ? ph : (DASH_PERIOD - ph) % DASH_PERIOD) / DASH_PERIOD;
     // `t` is published so setFlowSpeed can re-derive the delay for a new duration.
-    return { pts: p, dir: dir, offset: ph, delay: -(t * cycleDur), t: t };
+    var w = ((c0 % 100) + 100) % 100;   // the same phase over 100 px (dress)
+    return { pts: p, dir: dir, offset: ph, delay: -(t * cycleDur), t: t, w: (dir < 0 ? w : (100 - w) % 100) / 100 };
   }
   function resolveFluid(f) {
     if (f && typeof f === 'object') {
@@ -527,6 +818,375 @@
       return f;
     }
     return (typeof f === 'string' ? FLUIDS[f] : null) || FLUIDS.coldWater;
+  }
+
+  // ---------------------------------------------------------------------------
+  // THE PIPE LOOK *(OWNER, 2026-12-22, on the pipe demo: "Wisp"; on bubbles-then-slugs with settling, and wisps stronger on the
+  // short main steam runs: "1. As recommended 2.as recommended")*.
+  //
+  // dress(flowEl, {phase, temp, v, strat, moving, noDash}) draws what is in the pipe over its bore, in place of the one dark dash:
+  //   v      steam by volume, 0 (all water) to 1 (all steam). A line whose phase is 'steam' is 1.
+  //   strat  0 = carried along mixed, 1 = settled: steam along the top of a level run, water under it.
+  //   noDash leave the water's own dash out: a nozzle or a vessel bowl, which shows only what rides in its water.
+  // Plain water is drawn as the reactor's streaks. EVERY MARK IS A DASHED STROKE on the pipe's own centre line or a line parallel
+  // to it (a dash of no length with a round cap is a bubble), so marks follow bends, need no filter, and move by the one attribute
+  // the dashes already use, on the shared clock. Patterns repeat every 25 or 100 px of WORLD position (data-dash-w: the phase over
+  // 100 px, as data-dash-t is over 25), so a bubble crosses a joint whole. Every size, colour and opacity is a continuous function
+  // of v and strat: no thresholds, so nothing can flip.
+  // ---------------------------------------------------------------------------
+  /* WHAT EACH THING LOOKS LIKE IS PICKED HERE AND NOWHERE ELSE. Each entry pushes its rows of marks; swap one to change the look. */
+  var LOOK = { water: streaks, mixture: bubblesThenSlugs, steam: wisps, settled: settle, pool: scattered };
+  /* the main steam header and the turbine's lines are short, 40 to 90 px of pipe: their wisps are drawn stronger. By system, so a
+   * pipe, its tees and its valves cannot differ. */
+  var STRONG = { steam: 1, msl: 1, turbine: 1 };
+  var dressed = new Set(), STEAM_LEG_C = 300;   // the one steam tone of a voided loop leg, whatever its node's temperature does (owner playtest 14)
+  function ss(a, b, x) { x = clamp01((x - a) / (b - a)); return x * x * (3 - 2 * x); }
+  var WHITE = [255, 255, 255], DARK = [0x06, 0x0a, 0x0e];
+  function steamRGB(t) { return sampleRamp(STEAM_RAMP, rampT(t)); }
+  function waterRGB(t) { return sampleRamp(WATER_RAMP, rampT(t)); }
+  var BUBBLE = mix3(steamRGB(STEAM_LEG_C), WHITE, 0.72);   // every bubble of steam in the coolant: pipes, SG tubes and bowls, the pump's wheel
+  function steamShare(v) { return ss(0.66, 0.9, v); }      // how far a bore's own colour has gone from water to steam
+  // the colour of a pipe's contents at steam fraction v, as phaseTempColor gives it for one phase
+  function fluidAt(phase, tempC, v) {
+    if (phase !== 'water' || !(v > 0)) return phaseTempColor(phase, tempC);
+    var b = mix3(waterRGB(tempC), steamRGB(STEAM_LEG_C), steamShare(clamp01(v)));
+    return { bore: toHex(b), flow: toHex(mix3(b, DARK, DASH_MIX)), phase: 'water', temp: tempC };
+  }
+  // one mark row: o offset across the bore, w stroke width, p repeat, c [[centre, length], ..], col, a opacity, still the share of
+  // its opacity it keeps when the flow stops
+  function row(o, w, p, c, col, a, still) { return { o: o, w: w, p: p, c: c, col: col, a: a, still: still == null ? 1 : still }; }
+  function dots(cs, len) { return cs.map(function (c, i) { return [c, len ? len[i] : 0]; }); }
+
+  /* moving water: the reactor's streaks (comp_reactor_vessel). Long, thin, low in contrast and pointed at both ends (strokes laid one in
+   * the other, the shorter the wider, square caps), in the water's own colour, lit; off the middle line where the pipe has room. NEVER
+   * ROUND, never outlined, never as wide as the pipe: that is what a bubble or a slug is (owner, 2026-12-23: "One thing to watch is
+   * that the new water flow look doesn't get confused with a steam water mix"). STREAK: [length px, width / bore, strength, how far its
+   * middle stands ahead of the streak's]. They fade out as the bubbles take over. `fwd`: which way the line runs against its drawing. */
+  var STREAK = [[36, 0.08, 0.6], [19, 0.17, 0.85]], AHEAD = [0, 3], LIT = 0.5, LANES = [[-0.17, 14], [0.2, 39]];   // LANES: a large pipe's two lines of streaks, [offset / bore, place in the repeat]
+  function litOf(hex) { var n = parseInt(hex.slice(1), 16); return toHex(mix3([n >> 16, (n >> 8) & 255, n & 255], WHITE, LIT)); }
+  /* the same streaks on a machine's own water path (generator tubes, condenser tubes, tower rain): one <g> to colour (`stroke`), show
+   * and run (class 'flow-streak'), one mark every `pitch` drawing units, all heads at the repeat's end. */
+  function streakPath(h, d, w, pitch) {
+    if (!document.getElementById('std-pipe-streaks')) {
+      var css = document.createElement('style'); css.id = 'std-pipe-streaks';
+      css.textContent = '@keyframes flowstreak{to{stroke-dashoffset:calc(var(--pitch) * -1px)}}.flow-streak>path{animation:flowstreak 2.2s linear infinite}';
+      document.head.appendChild(css);
+    }
+    return h('g', { fill: 'none', 'data-role': 'streaks', style: '--pitch:' + pitch }, STREAK.map(function (q, i) {
+      var len = q[0] / 50 * pitch, end = (STREAK[0][0] / 2 - AHEAD[i] - q[0] / 2) / 50 * pitch;   // end: how far this one stops short of the longest
+      return h('path', { d: d, strokeWidth: (w * q[1] / STREAK[1][1]).toFixed(2), strokeOpacity: q[2] * 0.8, strokeLinecap: 'butt', strokeLinejoin: 'bevel', strokeDasharray: '0 ' + (pitch - len - end).toFixed(2) + ' ' + len.toFixed(2) + ' ' + end.toFixed(2) });
+    }));
+  }
+  function streaks(out, d, w, a, fwd, moving) {
+    if (a <= 0.02) return;
+    var c = mix3(w, WHITE, LIT), way = fwd < 0 ? -1 : 1;
+    (d < 6 ? [[0, 20]] : d < 10 ? [[0.13, 20]] : LANES).forEach(function (lane, second) {
+      STREAK.forEach(function (q, i) {
+        if (i && (!moving || second || d < 10)) return;   // the second line of streaks is the fainter; under 2 px on the screen a point cannot be seen: one thin stroke   // standing water: the faint outer line alone, so stopped and moving differ in a still picture too
+        var rw = row(lane[0] * d, d < 6 ? 0.3 * d : d < 10 ? 0.14 * d : d * q[1], 50, [[lane[1] + way * AHEAD[i], q[0]]], mix3(w, c, !moving ? 0.45 : d < 10 ? 0.75 : q[2]), a, 0.8);
+        rw.cap = 'butt'; out.push(rw);
+      });
+    });
+  }
+  /* steam: a gas. A wide pale haze drifting at half the speed of a thin wisp that curls through it (both lie in a slow wave, so
+   * nothing runs down the middle of the pipe as water's streak does). */
+  function wisps(out, d, sg, a, strong) {
+    if (a <= 0.02) return;
+    var c = mix3(sg, WHITE, strong ? 0.95 : 0.8), f = strong ? 1.25 : 1, S = [];
+    S.push(row(-0.02 * d, 0.56 * d, 100, [[30, 32], [80, 14]], mix3(sg, c, 0.24 * f), a, 0.6), row(-0.02 * d, d * (d < 6 ? 0.34 : 0.2), 100, [[26, 46], [76, 30]], mix3(sg, c, (d < 6 ? 0.8 : 0.65) * f), a, 0.6));
+    S[0].k = 0.5; S[0].wave = [0.1 * d, 100, 0]; S[1].wave = [0.2 * d, 50, 0];
+    S.forEach(function (rw) { rw.thread = true; out.push(rw); });   // they stay when the rest settles
+  }
+  /* a few small bubbles, then more and larger; past about 35 % the big ones stretch into slugs and take the small ones in, so from
+   * there the lit share of the pipe is the steam share; at the end the last of the water rides as drops in the steam */
+  function bubblesThenSlugs(out, d, v, w) {
+    var fat = d > 6, room = fat ? 0 : 0.26 * ss(0, 0.05, v), gone = 1 - ss(0.76, 0.9, v), share = SLUGS;
+    var g = ss(0.3, 0.55, v), bw = d * (0.2 + room + 0.54 * ss(0, 0.5, v)), sm = 1 - ss(0.42, 0.6, v);
+    var big = row(fat ? -0.08 * d * (1 - g) : 0, Math.max(1.5, bw), 100, dots([13, 48, 82], share.map(function (q) { return g * Math.max(0, q * 100 * v * 1.02 - bw * 0.8); })), BUBBLE, 0.95 * ss(0, 0.03, v) * gone);
+    big.big = true; rim(out, big, d, w, 1 - ss(0.7, 0.8, v)); out.push(big);
+    if (fat) {
+      [row(0.27 * d, d * (0.12 + 0.17 * ss(0.05, 0.4, v)), 100, dots([4, 30, 60, 71, 96]), BUBBLE, 0.95 * ss(0.03, 0.14, v) * sm),
+        row(-0.3 * d, d * (0.11 + 0.15 * ss(0.1, 0.4, v)), 100, dots([25, 34, 65, 72, 98]), BUBBLE, 0.95 * ss(0.08, 0.2, v) * sm)].forEach(function (q) { q.k = 0.5; rim(out, q, d, w); out.push(q); });   // small bubbles lag the big ones
+    }
+    var da = 0.95 * ss(0.74, 0.86, v) * (1 - ss(0.98, 1, v)), dc = mix3(w, DARK, 0.15), dw = Math.max(1.4, d * (0.3 - 0.17 * ss(0.84, 1, v)));
+    out.push(row(fat ? 0.2 * d : 0, dw, 100, dots([28, 41, 62, 97]), dc, da));
+    if (fat) out.push(row(-0.22 * d, dw * 0.85, 100, dots([9, 50, 78]), dc, da));
+  }
+  // the dark skin round every bubble and slug: a bubble is a thing with an edge, a streak of water and a wisp of steam have none
+  function rim(out, rw, d, w, gone) { var q = row(rw.o, rw.w + Math.max(1.2, Math.min(2, 0.15 * d)), rw.p, rw.c, mix3(w, DARK, 0.72), rw.a * 0.9 * Math.min(1, gone == null ? 1 : gone)); q.k = rw.k; q.rim = true; out.push(q); }
+  var SLUGS = [0.32, 0.38, 0.3];   // the three slugs' shares of a repeat
+
+  /* a WIDE body of coolant, not a pipe (the steam generator's bowl): loose bubbles of mixed sizes, spread so that no line of them
+   * reads as a dotted line; more and larger as the steam share rises, and gone where the bore itself has turned to steam */
+  var POOL = [[-0.42, 12, 1], [-0.3, 71, 0.7], [-0.2, 38, 1.15], [-0.07, 88, 0.8], [0.03, 20, 0.95], [0.14, 59, 1.2], [0.25, 5, 0.75], [0.33, 79, 1.05], [0.44, 43, 0.85]];
+  function scattered(out, d, v) {
+    var gone = 1 - ss(0.76, 0.9, v), g = 0.045 + 0.13 * ss(0, 0.6, v);
+    POOL.forEach(function (q, i) {
+      var late = 0.02 * ((i * 4 + 2) % 9), c = [[q[1], 0]];
+      if (i % 2) c.push([(q[1] + 52) % 100, 0]);
+      out.push(row(q[0] * d, d * g * q[2], 100, c, BUBBLE, 0.95 * ss(late, late + 0.05, v) * gone));
+    });
+  }
+
+  /* SETTLED COOLANT IN A HOLLOW THAT IS NOT A PIPE (a pump's casing, the bowl and the tubes of a steam generator): the two colours
+   * of a settled pipe, and how opaque each lies over the mixture (aw water, as steam) as the flow dies. settle() draws the pipes
+   * with the same steam colour, so the layers meet in one tone. Both come in over the first few per cent of steam: the water layer hides
+   * the mixture's own dashes, and at one per cent it must not wipe them out at a stroke. `body`: a small part drawn in one colour. */
+  function layerRGB(sg, v) { return mix3(sg, WHITE, 0.5 - 0.35 * ss(0.75, 0.97, v)); }
+  function settledAt(tempC, v, strat) {
+    v = clamp01(v || 0);
+    var e = v > 0 ? ss(0.05, 0.75, clamp01(strat || 0)) : 0, aw = e * ss(0, 0.06, v) * (1 - ss(0.96, 1, v)), w = waterRGB(tempC);
+    var b = v > 0 ? mix3(w, steamRGB(STEAM_LEG_C), steamShare(v)) : w;
+    return { water: toHex(w), steam: toHex(layerRGB(steamRGB(STEAM_LEG_C), v)), aw: aw, as: e * ss(0, 0.03, v), body: toHex(mix3(b, w, aw)) };
+  }
+
+  // the rows of a level stretch as it settles: k 0 = mixed as given, 1 = a layer of steam over a layer of water
+  function settle(list, d, v, k, flip, w, sg) {
+    var h = Math.max(0.6, v * d), out = [], lay = layerRGB(sg, v), e = ss(0, 1, k), few = ss(0, 0.06, v);
+    out.push(row(d / 2 - (d - h) / 2, Math.max(0.1, d - h), 100, [[50, 99.98]], w, e * (1 - ss(0.96, 1, v))));   // the water's own colour back under it
+    out[0].cap = 'butt';
+    list.forEach(function (rw) {
+      if (rw.rim) { if (e < 0.98) { var q = row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (1 - ss(0, 0.5, k))); q.k = rw.k; out.push(q); } return; }
+      if (rw.big) {
+        var c = rw.c.map(function (q, i) { return [q[0], q[1] + (SLUGS[i] * 100 - 0.01 - q[1]) * e]; });
+        if (e > 0.98) c = [[50, 99.98]];
+        out.push(row(rw.o * flip * (1 - e) - (d - h) / 2 * e, rw.w + (h - rw.w) * e, 100, c, mix3(rw.col, lay, e), rw.a + (ss(0, 0.03, v) - rw.a) * e));
+        if (e > 0.98) out[out.length - 1].cap = 'butt';
+      } else out.push(row(rw.o * flip, rw.w, rw.p, rw.c, rw.col, rw.a * (rw.thread ? 1 : 1 - ss(0, 0.6, k) * few), rw.still));
+      if (!rw.big) { var last = out[out.length - 1]; last.k = rw.k; last.wave = rw.wave; last.cap = rw.cap; }
+    });
+    // the water still moves under it, slowly
+    out.push(row(d / 2 - (d - h) / 2, Math.max(0.8, Math.min(0.12 * d, 0.3 * (d - h))), 50, [[14, 30]], mix3(w, WHITE, LIT), 0.8 * e * few * (1 - ss(0.8, 0.93, v)), 0.3));
+    out[out.length - 1].cap = 'butt';
+    return out;
+  }
+
+  // the polyline moved sideways by o (mitred at bends); up / left is minus whichever end it is drawn from
+  function sideOf(pts) { var a = pts[0], b = pts[1] || a; return Math.abs(b[1] - a[1]) <= Math.abs(b[0] - a[0]) ? (b[0] < a[0] ? -1 : 1) : (b[1] > a[1] ? -1 : 1); }
+  function sidePts(pts, o, side) {   // side: a fitting's leg keeps its pipe's (data-dash-side), so a row stays on its own side past a bend
+    if (!o) return pts;
+    o *= side || sideOf(pts);
+    function nrm(p, q) { var dx = q[0] - p[0], dy = q[1] - p[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; }
+    return pts.map(function (p, i) {
+      var n1 = i ? nrm(pts[i - 1], p) : nrm(p, pts[i + 1]), n2 = i < pts.length - 1 ? nrm(p, pts[i + 1]) : n1;
+      var m = 1 + n1[0] * n2[0] + n1[1] * n2[1]; if (m < 0.3) m = 0.3;
+      return [p[0] + (n1[0] + n2[0]) / m * o, p[1] + (n1[1] + n2[1]) / m * o];
+    });
+  }
+  /* EVERY `points` ON THE BOARD GOES THROUGH HERE: A STRAIGHT LINE IS WRITTEN WITH ITS MIDDLE POINT TOO (owner, 2026-12-26, Safari 27.2:
+   * "I am getting a lot of strobing /flashing on most of the pipes. seems to go away when time warping. comes back at 1x."). WebKit
+   * strokes a polyline of exactly two points by a short cut that can lose the stroke's own colour when only part of the page is
+   * redrawn: the pipe's water then shows the steel's or the sheen's gray for a frame or more. MEASURED, WebKit 26.5, 1863x998, real
+   * frames at 25 a second: 45 to 60 of 100 frames gray at 1x, 0 with a third point, 0 in Chromium. The page's own colours never
+   * changed. A still board in Chromium differs by at most 15 steps of 255, on 2,484 edge pixels. Gate: verify_pipe_flicker.js. */
+  function pointsAttr(pts, dp) {
+    var q = pts.length === 2 ? [pts[0], [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2], pts[1]] : pts;
+    return q.map(function (p) { return dp == null ? p[0] + ',' + p[1] : p[0].toFixed(dp) + ',' + p[1].toFixed(dp); }).join(' ');
+  }
+  function str(pts) { return pointsAttr(pts, 2); }
+  function put(el, k, val) { val = String(val); if (el['__' + k] !== val) { el['__' + k] = val; el.setAttribute(k, val); } }
+  function svgEl(tag, parent) { var e = document.createElementNS('http://www.w3.org/2000/svg', tag); e.setAttribute('fill', 'none'); parent.appendChild(e); return e; }
+
+  function undress(el) {
+    var D = el.__dress; if (!D) return;
+    if (D.g.parentNode) D.g.parentNode.removeChild(D.g);
+    el.removeAttribute('visibility'); el.__dress = null; dressed.delete(el);
+  }
+  function dress(el, s) {
+    if (!el) return;
+    var hood = el.parentNode && el.parentNode.querySelector ? el.parentNode.querySelector('[data-role="pipe-sheen"]') : null;
+    if (hood) put(hood, 'display', s.phase === 'empty' ? 'none' : 'inline');   // no water, no shine on it
+    var empty = s.phase === 'empty', steamy = s.phase === 'steam', v = steamy ? 1 : empty ? 0 : clamp01(s.v || 0), mixed = v > 0 && !steamy;
+    var strat = mixed ? clamp01(s.strat || 0) : 0, strong = !!STRONG[el.getAttribute('data-dash-sys')], moving = s.moving !== false, fwd = parseFloat(el.getAttribute('data-dash-sign')) < 0 ? -1 : 1;
+    el.__drawn = empty ? 'empty' : [steamy ? 'steam' : 'water', v.toFixed(2), strat.toFixed(2), v > 0 && strong ? 'strong' : ''].join(' ');   // what is in it, for pwr_board pipeJoints
+    if (empty) { undress(el); return; }
+    var D = el.__dress, d = parseFloat(el.getAttribute('data-d')) || 12;
+    if (!D) {
+      D = el.__dress = { g: svgEl('g', el.parentNode), rows: [] };
+      el.parentNode.insertBefore(D.g, el.nextSibling); el.setAttribute('visibility', 'hidden');
+    }
+    dressed.add(el);   // every time: writeRows lets go of a line it finds off the board
+    var gk = el.getAttribute('points');
+    D.side = parseFloat(el.getAttribute('data-dash-side')) || 0;
+    var key = [gk, d, D.side, s.phase, Math.round((s.temp || 0) * 2), v.toFixed(3), strat.toFixed(2), moving, strong, fwd, !!s.noDash].join('|');
+    if (key === D.key) return;
+    D.key = key;
+    if (gk !== D.gk) { D.gk = gk; D.pts = gk.trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); }); }
+    var w = waterRGB(s.temp), sg = steamRGB(steamy ? s.temp : STEAM_LEG_C), list = [];
+    if (s.pool) { if (mixed) LOOK.pool(list, d, v); }
+    else {
+    if (!steamy && !empty && !s.noDash) LOOK.water(list, d, w, 1 - ss(0.02, 0.22, v), fwd, moving);
+    if (mixed) LOOK.mixture(list, d, v, w);
+    LOOK.steam(list, d, sg, steamy ? 1 : ss(0.86, 1, v), strong);
+    }
+    var n = 0, still0 = (parseFloat(el.getAttribute('data-dash-dir')) < 0 ? 100 : -100) * (parseFloat(el.getAttribute('data-dash-w')) || 0);
+    // the line laid in a slow wave, fixed to world position like the marks, so a wisp curls along it and crosses a joint whole
+    function wavePts(pts, rw, at, side) {
+      var out = [], s0 = at, s = at, i, q, sd = side || sideOf(pts);
+      function put1(p, nx, ny) { var o = sd * (rw.o + rw.wave[0] * Math.sin((s + still0) / rw.wave[1] * 2 * Math.PI + rw.wave[2])); out.push([p[0] + nx * o, p[1] + ny * o]); }
+      for (i = 1; i < pts.length; i++) {
+        var a = pts[i - 1], b = pts[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, m = Math.max(1, Math.round(l / 5)), nx = -(b[1] - a[1]) / l, ny = (b[0] - a[0]) / l;
+        for (q = i > 1 ? 1 : 0; q <= m; q++) { s = s0 + l * q / m; put1([a[0] + (b[0] - a[0]) * q / m, a[1] + (b[1] - a[1]) * q / m], nx, ny); }   // s: the point's own place along the line (it ran one step late after every point)
+        s0 += l;
+      }
+      return out;
+    }
+    function draw(rw, pts, at, side) {
+      var L = D.rows[n]; if (!L) L = D.rows[n] = { el: svgEl('polyline', D.g) }; n++;
+      var c = rw.c.slice().sort(function (p, q) { return p[0] - p[1] / 2 - q[0] + q[1] / 2; }), da = [], i;
+      for (i = 0; i < c.length; i++) { var end = c[i][0] + c[i][1] / 2, nx = i < c.length - 1 ? c[i + 1][0] - c[i + 1][1] / 2 : c[0][0] - c[0][1] / 2 + rw.p; da.push(Math.max(0.01, c[i][1]).toFixed(2), Math.max(0.01, nx - end).toFixed(2)); }
+      L.s0 = c[0][0] - c[0][1] / 2 - at; L.k = rw.k == null ? 1 : rw.k; L.a = rw.a * (moving ? 1 : rw.still); L.off = null;
+      put(L.el, 'points', str(rw.wave ? wavePts(pts, rw, at, side) : sidePts(pts, rw.o, side))); put(L.el, 'stroke', toHex(rw.col)); put(L.el, 'stroke-width', rw.w.toFixed(2));
+      put(L.el, 'stroke-linecap', rw.cap || 'round'); put(L.el, 'stroke-linejoin', 'bevel'); put(L.el, 'stroke-dasharray', da.join(' ')); put(L.el, 'stroke-opacity', L.a > 0.985 ? '1' : L.a.toFixed(3)); put(L.el, 'display', 'inline');
+    }
+    if (!(strat > 0)) list.forEach(function (rw) { if (rw.a > 0.02) draw(rw, D.pts, 0, D.side); });
+    else {
+      /* settling: on a near-level stretch the bubbles rise to the top of the bore and join into one layer over the water; a riser
+       * keeps its bubbles. So the line is drawn stretch by stretch, neighbours of one kind together. */
+      var arc = 0, from = 0, was = null, i, a, b;
+      for (i = 1; i <= D.pts.length; i++) {
+        a = D.pts[i - 1]; b = D.pts[i];
+        var lv = b ? Math.abs(b[1] - a[1]) < 0.25 * Math.abs(b[0] - a[0]) : null;
+        if (was !== null && lv !== was) { stretch(D.pts.slice(from, i), was); from = i - 1; }
+        was = lv;
+      }
+    }
+    function stretch(pts, level) {
+      var own = level ? sideOf(pts) : D.side, flip = level && D.side && D.side !== own ? -1 : 1, at = arc, q;
+      for (q = 1; q < pts.length; q++) arc += Math.hypot(pts[q][0] - pts[q - 1][0], pts[q][1] - pts[q - 1][1]);
+      (level ? LOOK.settled(list, d, v, strat, flip, w, sg) : list).forEach(function (rw) { if (rw.a > 0.02) draw(rw, pts, at, own); });
+    }
+    for (var j = n; j < D.rows.length; j++) put(D.rows[j].el, 'display', 'none');
+    D.n = n;
+    placeRows(el, D, false);
+  }
+  function placeRows(el, D, run) {
+    if (run || D.base == null) {
+      var drawn = parseFloat(el.getAttribute('data-dash-dir')) || 1, sg = parseFloat(el.getAttribute('data-dash-sign')), T = parseFloat(el.getAttribute('data-dash-w')) || 0;
+      if (!isFinite(sg)) sg = drawn;
+      if (sg !== drawn) T = 1 - T;
+      var sys = el.getAttribute('data-dash-sys'), cyc = parseFloat(el.getAttribute('data-dash-cyc')) || DASH_CYCLE_S;
+      D.sign = sg; D.base = (sg < 0 ? 100 : -100) * T; D.run = (sg < 0 ? 25 : -25) * ((sys && flowPhase[sys] != null ? flowPhase[sys] : flowClockMs / 1000 / cyc) % 8);
+    }
+    for (var i = 0; i < D.n; i++) { var L = D.rows[i]; var o = ((D.base + D.run * L.k - L.s0) % 100).toFixed(2); if (o !== L.off) { L.off = o; L.el.setAttribute('stroke-dashoffset', o); } }
+  }
+  function writeRows() {
+    dressed.forEach(function (el) {
+      if (!el.isConnected) { if (el.__seen) dressed.delete(el); el.__seen = true; return; }   // off the board: once may be a line not placed yet, twice is one that was replaced
+      el.__seen = true;
+      if (el.style.display === 'none') { put(el.__dress.g, 'display', 'none'); return; }
+      put(el.__dress.g, 'display', 'inline');
+      if (el.style.animationPlayState !== 'paused') placeRows(el, el.__dress, true);
+    });
+  }
+  /* where line i of a large pipe's streaks stands NOW on a dressed line `el`: its two ends, its length, and `at`, the arc length from
+   * the first of them to the middle of a streak (they repeat every 50). For a machine whose own streaks carry on from the pipe's. */
+  function lane(el, i) {
+    var D = el && el.__dress; if (!D || D.base == null) return null;
+    var p = sidePts(D.pts, LANES[i][0] * (parseFloat(el.getAttribute('data-d')) || 12), D.side), len = 0, k;
+    for (k = 1; k < D.pts.length; k++) len += Math.hypot(D.pts[k][0] - D.pts[k - 1][0], D.pts[k][1] - D.pts[k - 1][1]);
+    return { a: p[0], b: p[p.length - 1], first: D.pts[0], len: len, at: LANES[i][1] - D.base - D.run };
+  }
+  var stillPrefs = null;   // a player who asks for reduced motion gets the same picture, standing still
+  function wantsStill() { if (!stillPrefs) stillPrefs = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false }; return stillPrefs.matches; }
+
+  /* A COMPONENT'S OWN LINE THAT CARRIES ON FROM THE PIPE BOLTED TO IT: a tee's leg, a valve's neck and bore, a nozzle, a riser.
+   * seat() draws it the same way along as the pipe (`j`: pwr_board pipeEnd), with its marks offset by the arc length to the joint,
+   * so they cross the flange unbroken. `inward`: its points from the pipe's end into the component; `gap`: how far past that end
+   * the first one stands (minus: up the pipe); `mirrored`: the art is drawn in a flipped group. A mark's place at arc s is
+   * (s + offset); the writer's static offset is -25t on a line drawn forward and +25t on one in reverse (writeDashes), and the
+   * same over 100 px (data-dash-w). follow() gives the line the pipe's state: colour, speed, stopped or moving, and contents. */
+  function seat(el, inward, j, gap, mirrored) {
+    var back = j.drawn < 0, pts = j.atEnd ? inward : inward.slice().reverse(), len = 0, i;
+    for (i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    var shift = j.atEnd ? j.len + (gap || 0) : -len - (gap || 0);
+    function at(P, t) { var off = (back ? 1 : -1) * P * t + shift; return ((((back ? off : -off) / P) % 1 + 1) % 1).toFixed(6); }
+    el.setAttribute('points', pointsAttr(pts));
+    el.setAttribute('data-dash-t', at(DASH_PERIOD, j.t));
+    el.setAttribute('data-dash-w', at(100, j.w || 0));
+    el.setAttribute('data-dash-side', String((j.side || 0) * (mirrored ? -1 : 1)));
+    el.setAttribute('data-dash-dir', String(j.drawn));
+    el.setAttribute('data-dash-sign', String(j.drawn));
+    if (isFinite(j.offset)) el.setAttribute('stroke-dashoffset', (j.offset + shift).toFixed(2));   // where a held line's dashes stand
+    if (el.__dress) el.__dress.key = el.__dress.base = null;   // its marks are placed again
+  }
+  function follow(el, s, noDash) {
+    el.setAttribute('stroke', s.flow);
+    if (s.speed > 0) setFlowSpeed(el, s.speed, s.rev, s.sys);
+    el.style.animationPlayState = s.moving ? 'running' : 'paused';
+    dress(el, noDash ? { phase: s.phase, temp: s.temp, v: s.v, strat: s.strat, moving: s.moving, noDash: true, pool: s.pool } : s);
+  }
+  /* A STEAM FRACTION THAT JUMPS IS DRAWN OVER A FEW PAINTS (at 3600x one update carries six plant minutes). One step per
+   * update: small moves pass straight through; a jump closes 40 % of the gap, at most a fifth of the range. `now` = no easing:
+   * the first picture, a paused clock, a rewind, a load, another plant. */
+  function easer() {
+    var cur = {};
+    return function (key, want, now) {
+      var d = want - cur[key];
+      return (cur[key] = now || !isFinite(d) || Math.abs(d) <= 0.02 ? want : cur[key] + Math.max(-0.2, Math.min(0.2, Math.abs(d) < 0.05 ? (d < 0 ? -0.02 : 0.02) : d * 0.4)));
+    };
+  }
+
+  /* THE PIPE'S STEEL AND THE LIGHT ON IT (owner, 2026-12-23: "bring them up to the level of the rest of the reworked plant"): cut
+   * steel, then the dark line the machines have round their water; no room for the line on a small pipe (width 0 = not drawn). */
+  function wallStrokes(d, w) { return [[WALL, d + 2 * w], [EDGE, d > 6 ? d + 1 : 0]]; }
+  // offset / d, width / d, colour, opacity, offset / wall: the lit edge of the steel, the shade low in the water, the light high in it
+  var SHEEN = [[-0.5, 0, '#c4d3dc', 0.9, -0.62], [0.33, 0.34, '#060a0e', 0.26], [-0.25, 0.17, '#ffffff', 0.34]];
+  /* A pipe's corners as bends with a proper radius (centre line): the same polyline, each corner replaced by the points of an arc,
+   * so everything that follows the line (marks, settled layers, joints) follows the bend. `keep`: how much of a run's first and last
+   * stretch stays straight, for the flange on it. */
+  function bend(pts, d, keep) {
+    if (keep == null) keep = 4;
+    pts = plumb(pts);
+    var R = Math.max(8, d * 1.2), out = [pts[0]], weld = [], hw = d * 0.7 + 0.5;
+    function unit(a, b) { var x = b[0] - a[0], y = b[1] - a[1], l = Math.hypot(x, y) || 1; return [x / l, y / l, l]; }
+    for (var i = 1; i < pts.length - 1; i++) {
+      var p = pts[i], u = unit(pts[i - 1], p), v = unit(p, pts[i + 1]), th = Math.acos(Math.max(-1, Math.min(1, u[0] * v[0] + u[1] * v[1])));
+      if (th < 0.05) { out.push(p); continue; }
+      var room = Math.min(u[2] * (i === 1 ? 1 : 0.5) - (i === 1 ? keep : 0), v[2] * (i === pts.length - 2 ? 1 : 0.5) - (i === pts.length - 2 ? keep : 0));
+      if (room < 0.5) { out.push(p); continue; }   // no room to bend: a square corner, never an arc run backwards
+      var t = Math.min(R * Math.tan(th / 2), room), r = t / Math.tan(th / 2), s = u[0] * v[1] - u[1] * v[0] < 0 ? -1 : 1, n = Math.max(2, Math.ceil(th / 0.26));
+      var a = [p[0] - u[0] * t, p[1] - u[1] * t], c = [a[0] - u[1] * r * s, a[1] + u[0] * r * s];
+      for (var k = 0; k <= n; k++) { var f = s * th * k / n, x = a[0] - c[0], y = a[1] - c[1]; out.push([c[0] + x * Math.cos(f) - y * Math.sin(f), c[1] + x * Math.sin(f) + y * Math.cos(f)]); }
+      var b = out[out.length - 1];
+      weld.push([[a[0] - u[1] * hw, a[1] + u[0] * hw], [a[0] + u[1] * hw, a[1] - u[0] * hw]], [[b[0] - v[1] * hw, b[1] + v[0] * hw], [b[0] + v[1] * hw, b[1] - v[0] * hw]]);
+    }
+    out.push(pts[pts.length - 1]);
+    if (pts.length < 3) return pts;
+    out.weld = weld;
+    return out;
+  }
+  /* A corner lies on its end's own line, and none lies on the end itself: a port stands on a whole px, the corner was worked out to a part of one,
+   * and the run between them sloped by that part, or doubled back over it. */
+  function plumb(pts) {
+    if (pts.length < 3) return pts;
+    var q = pts.map(function (p) { return [p[0], p[1]]; }), n = q.length - 1;
+    [[0, 1], [n, n - 1]].forEach(function (e) { var a = q[e[0]], w = q[e[1]], x = Math.abs(w[0] - a[0]), y = Math.abs(w[1] - a[1]); if (x < 1 && y >= 1) w[0] = a[0]; else if (y < 1 && x >= 1) w[1] = a[1]; });
+    return q.filter(function (p, i) { return !i || i === n || (Math.hypot(p[0] - q[i - 1][0], p[1] - q[i - 1][1]) >= 1.5 && Math.hypot(p[0] - q[n][0], p[1] - q[n][1]) >= 1.5); });
+  }
+  /* the line moved o px off the centre, minus = the side the light is on (above, or left of a riser). Through a bend that swaps the
+   * sides it crosses over, as a reflection on a bent pipe does. */
+  function lit(pts, o, split, mirror) {   // mirror: drawn in a picture that is turned left to right, where the light must still come from the left
+    var n = pts.length, seg = [], i;
+    for (i = 1; i < n; i++) { var x = pts[i][0] - pts[i - 1][0], y = pts[i][1] - pts[i - 1][1], l = Math.hypot(x, y) || 1, nx = -y / l, ny = x / l; seg.push({ n: [nx, ny], l: l, s: nx * (mirror ? -0.45 : 0.45) + ny * 0.9 > 0 ? 1 : -1 }); }
+    // straight runs keep their own side; the short chords of a bend pass from one to the other
+    var long = seg.map(function (q, k) { return q.l > 5 || n === 2 || ((k === 0 || k === n - 2) && Math.min(Math.abs(q.n[0]), Math.abs(q.n[1])) < 0.001); }), sg = seg.map(function (q, k) {
+      if (long[k]) return q.s;
+      var a = k, b = k; while (a >= 0 && !long[a]) a--; while (b < seg.length && !long[b]) b++;
+      if (a < 0 || b >= seg.length) return a < 0 ? (b < seg.length ? seg[b].s : q.s) : seg[a].s;
+      var m = b - a; return seg[a].s + (seg[b].s - seg[a].s) * (k - a) / m;
+    });
+    var out = [[]];
+    pts.forEach(function (p, k) {
+      var A = seg[Math.max(0, k - 1)], B = seg[Math.min(seg.length - 1, k)], sa = sg[Math.max(0, k - 1)], sb = sg[Math.min(sg.length - 1, k)];
+      if (split && Math.abs(sa) < 1 && Math.abs(sb) < 1) { if (out[out.length - 1].length) out.push([]); return; }
+      /* a square corner that takes the light to the other side: one run ends there and the next begins, or it would cross the pipe on the slant all the way along */
+      if (sa !== sb && Math.abs(sa) === 1 && Math.abs(sb) === 1) { out[out.length - 1].push([p[0] + A.n[0] * o * sa, p[1] + A.n[1] * o * sa]); out.push([[p[0] + B.n[0] * o * sb, p[1] + B.n[1] * o * sb]]); return; }
+      if (split && sa !== sb) { sa = sb = Math.abs(sa) === 1 ? sa : sb; if (k && Math.abs(sg[k - 1]) < 1 && out[out.length - 1].length) out.push([]); }
+      var mx = A.n[0] + B.n[0], my = A.n[1] + B.n[1], ml = Math.hypot(mx, my) || 1, e = o * (sa + sb) / 2;
+      out[out.length - 1].push([p[0] + mx / ml * e, p[1] + my / ml * e]);
+    });
+    return out.filter(function (r) { return r.length > 1; });
   }
 
   function createKit(h) {
@@ -542,28 +1202,46 @@
       var d = o.d || 12;
       var fl = resolveFluid(o.fluid);
       var wall = o.wall == null ? Math.max(1.5, d * 0.2) : o.wall;
-      var pts = pointsOf(o);
+      var P = ptArray(o), pts = str(P);
       var kids = [
-        h('polyline', { key: 'case', points: pts, fill: 'none', stroke: WALL, strokeWidth: d + wall * 2, strokeLinecap: 'butt', strokeLinejoin: 'round' }),
-        h('polyline', { key: 'bore', points: pts, fill: 'none', stroke: fl.bore, strokeWidth: d, strokeLinecap: 'butt', strokeLinejoin: 'round' })
+        h('g', { key: 'case', stroke: WALL, 'data-role': 'pipe-wall' }, wallStrokes(d, wall).filter(function (w) { return w[1] > 0; }).map(function (w) { return line(pts, w[1], w[0]); })),
+        h('polyline', { key: 'bore', points: pts, fill: 'none', stroke: fl.bore, strokeWidth: d, strokeLinecap: 'butt', strokeLinejoin: 'bevel' })
       ];
       if (o.flow !== false && !fl.empty) {
+        kids.push(flowLine(o, d, fl));
+      }
+      if (o.sheen !== false && !fl.empty) kids.push(sheen(P, d, wall, o.mirror));
+      return h('g', { key: o.key }, kids);
+    }
+    function line(pts, w, col, op) { return h('polyline', { points: pts, fill: 'none', stroke: col, strokeWidth: +w.toFixed(2), strokeOpacity: op == null ? undefined : op, strokeLinecap: 'butt', strokeLinejoin: 'bevel' }); }
+    /* light on a round pipe, laid over the water and its marks */
+    function sheen(P, d, wall, mirror) {
+      var kids = [];
+      SHEEN.forEach(function (q, i) {
+        if (d < 6 && i === 1) return;   // no room for shade on a small pipe
+        // on the wall (q[4]) the light stops at a bend that takes it to the other side; in the water it crosses over
+        lit(P, q[0] * d + (q[4] || 0) * wall, !!q[4], mirror).forEach(function (run) { kids.push(line(str(run), Math.max(0.7, q[1] * d), q[2], q[3])); });
+      });
+      if (P.weld) kids.push(h('path', { d: P.weld.map(function (w) { return 'M' + str(w).replace(' ', ' L'); }).join(' '), stroke: EDGE, strokeWidth: 0.9, strokeOpacity: 0.75, fill: 'none', 'data-role': 'pipe-weld' }));
+      return h('g', { key: 'sheen', 'data-role': 'pipe-sheen' }, kids);
+    }
+    // the dashes alone: pipe()'s third stroke, and a component's own line that carries on from a pipe (its nozzle, bore or riser)
+    function flowLine(o, d, fl) {
+        d = d || o.d || 12; fl = fl || resolveFluid(o.fluid);
         // 1.04s per dash period == the old 10.4s per ten periods, so speeds are unchanged
         var cyc = DASH_CYCLE_S / (o.speed || 1);
         var ph = dashPhase(ptArray(o), o.dir == null ? 1 : o.dir, cyc, o.phaseX, o.phaseY);
-        kids.push(h('polyline', {
-          key: 'flow', points: ph.pts.map(function (q) { return q[0] + ',' + q[1]; }).join(' '),
+        return h('polyline', {
+          key: 'flow', points: pointsAttr(ph.pts),
           fill: 'none', stroke: fl.flow,
-          strokeWidth: Math.max(2, d * 0.42), strokeLinecap: 'round', strokeLinejoin: 'round',
-          strokeDasharray: '10 15', strokeDashoffset: ph.offset, opacity: 0.92,
-          'data-dash-t': ph.t.toFixed(6), 'data-dash-dir': String(ph.dir),
+          strokeWidth: Math.max(2, d * 0.42), strokeLinecap: 'round', strokeLinejoin: 'bevel',
+          strokeDasharray: '10 15', strokeDashoffset: ph.offset,
+          'data-dash-t': ph.t.toFixed(6), 'data-dash-dir': String(ph.dir), 'data-dash-w': ph.w.toFixed(6), 'data-d': String(d), 'data-dash-side': String(sideOf(ph.pts)),
           // The shared clock (flowTick) animates every element carrying data-dash-cyc; a
           // paused line holds via animationPlayState, same flag pwr_board always wrote.
           'data-dash-cyc': cyc.toFixed(4), 'data-dash-sign': String(ph.dir),
           style: o.paused ? { animationPlayState: 'paused' } : {}
-        }));
-      }
-      return h('g', { key: o.key }, kids);
+        });
     }
 
     // Flange bar centered at (x,y), with a standard bolt pair. angle = pipe direction in degrees.
@@ -577,9 +1255,8 @@
         key: o.key,
         transform: 'translate(' + o.x + ',' + o.y + ') rotate(' + (90 - (o.angle || 0)) + ')'
       }, [
-        h('rect', { key: 'bar', x: -len / 2, y: -t / 2, width: len, height: t, rx: 1.5, fill: FLANGE, stroke: FLANGE_DK, strokeWidth: 1 }),
-        h('circle', { key: 'b1', cx: -bx, cy: 0, r: 1.5, fill: '#93a4b1' }),
-        h('circle', { key: 'b2', cx: bx, cy: 0, r: 1.5, fill: '#93a4b1' })
+        h('rect', { key: 'bar', 'data-role': 'flange', x: -len / 2, y: -t / 2, width: len, height: t, rx: 1, fill: FLANGE, stroke: EDGE, strokeWidth: 1 }),
+        h('path', { key: 'bolts', d: 'M' + -bx + ',0 h0.01 M' + bx + ',0 h0.01', fill: 'none', stroke: BOLT, strokeWidth: 2.8, strokeLinecap: 'round' })   // both in one stroke
       ]);
     }
 
@@ -608,13 +1285,13 @@
       var fl = resolveFluid(o.fluid);
       var wall = Math.max(1.5, d * 0.2);
       return h('g', { key: o.key }, [
-        h('circle', { key: 'o', cx: o.x, cy: o.y, r: d / 2 + wall + 1, fill: WALL, stroke: FLANGE_DK, strokeWidth: 1 }),
+        h('circle', { key: 'o', cx: o.x, cy: o.y, r: d / 2 + wall + 1, fill: WALL, stroke: EDGE, strokeWidth: 1 }),
         h('circle', { key: 'i', cx: o.x, cy: o.y, r: d / 2, fill: fl.bore }),
         h('circle', { key: 'c', cx: o.x, cy: o.y, r: Math.max(1.4, d * 0.18), fill: fl.flow, opacity: 0.9 })
       ]);
     }
 
-    return { pipe: pipe, flange: flange, stub: stub, junction: junction, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+    return { pipe: pipe, flowLine: flowLine, flange: flange, stub: stub, junction: junction, bend: bend, sheen: sheen, wallStrokes: wallStrokes, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
   }
 
   // watchScale(svgEl, onChange): reports the svg's LAYOUT scale (CSS px per viewBox
@@ -639,8 +1316,91 @@
     return function () { ro.disconnect(); };
   }
 
+  /* PAINT MODE: NOTHING MOVES BETWEEN PAINTS, AND NOTHING IS PROMOTED (owner, 2026-12-23: "Still getting strobing of some
+   * elements like the strip chart, instructor block and vital gauge strip."; the computer's policy blocks hardware
+   * acceleration, so this is its permanent state). MEASURED, software drawing at 2391x1293, a loss of the grid at full power:
+   *   - an unacknowledged critical alarm's flash ran on the compositor. It promoted itself and everything over it (3 layers ->
+   *     7, one of them 1792x986) and made the browser draw the whole window 59 times a second, from 10 without it;
+   *   - each valve stroke's 0.4 s transform transition did the same to every tile drawn after it: 33 layers;
+   * WHAT THIS IS AND IS NOT: it brings the redraws down to about 11 a second and the page to 2 layers. That this is what he sees as strobing
+   * is a guess. A frame drawn without a tile (short of tile memory) does lose the vital strip, the middle of the board or the strip chart,
+   * a tile being the window's width by a quarter of its height, but at 64 MB the strip chart went in 3 of 35 frames before and 2 of 31
+   * after: no difference shown, and never seen on his machine from here. Not confirmed cured until he says so.
+   * So in this mode there are no transitions, no promotion hints and no flash animations. ONE CLASS on the root blinks every
+   * alarm flash, all in step, 0.45 s on and off, changed on a paint that was coming anyway (on its own only while none comes,
+   * the plant paused). The rules are here, not in a stylesheet, so all three boards get them. A frozen board holds its own
+   * flashes, and reduced motion keeps its standing cues, both as in clock mode. Gate: verify_paint_strobe.js. */
+  var BLINK_MS = 450, BLINK_WAIT_MS = 250, blinkDue = 0;
+  var BLINK_FULL = ['.alarm-tile.unack.crit::after', '#simpleBoard .sbd-trip.lit::after', '.bd-scram.limit::after'];
+  var BLINK_DIM = ['.bd-btn.bd-actuated', '.bd-btn.bd-msg.bd-unack', '.bd-value.bd-val-hfas', '.gauge.alarm .g-value', '.pd-row.subcool .pv.alarm'];
+  function enterPaint(forced) {
+    if (flowMode === 'paint') return;
+    flowMode = 'paint';
+    canLeave = forced !== true && hasGraphicsCard(); fastSinceMs = 0; probeAtMs = performance.now();
+    needMs = needMs ? Math.min(NEED_MAX_MS, needMs * 4) : NEED_FIRST_MS;
+    var R = 'html.rd-paint ', B = 'html.rd-paint.rd-blink ', all = BLINK_FULL.concat(BLINK_DIM), css = paintCss = document.createElement('style');
+    function each(pre, list) { return list.map(function (x) { return pre + x; }).join(','); }
+    css.textContent =
+      R + '*,' + R + '*::before,' + R + '*::after{transition:none!important;will-change:auto!important}' +
+      each(R, all) + '{animation:none!important}' +
+      R + '.bd-focus-ol.on{animation:none!important;opacity:.9}' + R + '.bd-focus-ol.bd-out{animation:none!important;opacity:0}' +
+      '@media (prefers-reduced-motion: no-preference){' + each(B, BLINK_FULL) + '{opacity:1!important}' +
+      each(B, BLINK_DIM) + '{opacity:.45!important}' + each(B + '.bd-frozen ', BLINK_DIM) + '{opacity:1!important}}';
+    (document.head || document.documentElement).appendChild(css);
+    document.documentElement.classList.add('rd-paint');
+    var some = all.map(function (x) { return x.replace('::after', ''); }).join(',');
+    blinkTimer = setInterval(function () {
+      if (!document.querySelector(some)) return;
+      var due = blinkDue = performance.now();
+      setTimeout(function () { if (blinkDue === due) blink(); }, BLINK_WAIT_MS);
+    }, BLINK_MS);
+  }
+  /* A COMPUTER WITH A GRAPHICS CARD GETS OUT AGAIN (critic 2026-12-23). The latch was for the rest of the session, so 3 slow seconds, a scan
+   * or a call starting, cost valve slides and smooth motion until a reload. MEASURED: 5 s of CPU throttling, then none for 60 s, still paint
+   * mode. Now, every PROBE_EVERY_MS, three frames are timed from a paint; when all are under PROBE_FAST_MS for `needMs` on end the clock comes
+   * back. It cannot flap: each new latch asks four times as long a stretch (30 s, 2 min, 8 min, 32 min, then an hour). A browser that draws in
+   * software (no WebGL, or WebGL with a performance caveat) never leaves: with nothing moving its frames look fast, and the clock is what
+   * makes them slow. Neither does a gate that forced the mode. */
+  var PROBE_EVERY_MS = 5000, PROBE_FAST_MS = 40, NEED_FIRST_MS = 30000, NEED_MAX_MS = 3600000;
+  var needMs = 0, fastSinceMs = 0, probeAtMs = 0, probing = false, canLeave = false, blinkTimer = 0, paintCss = null;
+  function hasGraphicsCard() {
+    try {
+      var c = document.createElement('canvas'), o = { failIfMajorPerformanceCaveat: true }, gl = c.getContext('webgl2', o) || c.getContext('webgl', o);
+      if (!gl) return false;
+      var x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER)), l = gl.getExtension('WEBGL_lose_context');
+      if (l) l.loseContext();
+      return !/swiftshader|llvmpipe|software|basic render/i.test(n);
+    } catch (e) { return false; }
+  }
+  function maybeLeavePaint() {
+    var now = performance.now();
+    if (!canLeave || probing || now - probeAtMs < PROBE_EVERY_MS) return;
+    probing = true; probeAtMs = now;
+    var last = now, worst = 0, n = 0;
+    requestAnimationFrame(function f() {
+      var at = performance.now(); worst = Math.max(worst, at - last); last = at;
+      if (++n < 3) { requestAnimationFrame(f); return; }
+      probing = false;
+      if (document.visibilityState === 'hidden' || (document.hasFocus && !document.hasFocus())) { fastSinceMs = 0; return; }   // the browser's own throttling, not this machine; away time is not fast time
+      probed(worst, at);
+    });
+  }
+  function probed(worst, at) {
+    if (flowMode !== 'paint' || !canLeave) return;
+    if (worst > PROBE_FAST_MS) { fastSinceMs = 0; return; }
+    if (!fastSinceMs) fastSinceMs = at;
+    else if (at - fastSinceMs >= needMs) leavePaint();
+  }
+  function leavePaint() {
+    flowMode = 'clock'; slowSinceMs = 0; animEma = 0; animSkip = 0; blinkDue = 0;
+    clearInterval(blinkTimer);
+    if (paintCss) paintCss.remove();
+    document.documentElement.classList.remove('rd-paint', 'rd-blink');
+  }
+  function blink() { blinkDue = 0; document.documentElement.classList.toggle('rd-blink'); }
+
   /* Called from the app's paint rAF every painted broadcast; a no-op unless paint-locked. */
-  function paintTick() { if (flowMode === 'paint') flowTick(true); }
-  window.StdPipe = { paintTick: paintTick, flowMode: function () { return flowMode; },
-    _forcePaintLock: function () { flowMode = 'paint'; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
+  function paintTick() { if (flowMode !== 'paint') return; if (blinkDue) blink(); flowTick(true); maybeLeavePaint(); }
+  window.StdPipe = { pointsAttr: pointsAttr, dress: dress, streakPath: streakPath, STREAK: STREAK, AHEAD: AHEAD, LANES: LANES, lane: lane, beat: function (f) { beats.add(f); return function () { beats.delete(f); }; }, litOf: litOf, fluidAt: fluidAt, settledAt: settledAt, steamShare: steamShare, BUBBLE: toHex(BUBBLE), seat: seat, follow: follow, easer: easer, wantsStill: wantsStill, paintTick: paintTick, paintSettle: paintSettle, flowMode: function () { return flowMode; },
+    _forcePaintLock: function () { enterPaint(true); }, _latch: function (card) { enterPaint(); if (card != null) canLeave = !!card; return { canLeave: canLeave, needS: needMs / 1000 }; }, _probed: probed, _hasCard: hasGraphicsCard, _holdClock: function () { heldClock = true; } /* gates: grade clock mode on a throttled page */, _dressedCount: function () { return dressed.size; }, _writeDashes: writeDashes, _advanceClock: advanceClock, _inlCount: function () { return inlEls.size; }, _inlStats: function () { return inlStats; }, _inlOff: function (v) { inlOff = !!v; if (inlOff) inlReleaseAll(); }, _inlRefresh: function (n) { var o = INL_REFRESH; if (n) INL_REFRESH = n; return o; }, syncAlarmFlashes: syncAlarmFlashes, createKit: createKit, watchScale: watchScale, dashPhase: dashPhase, setFlowSpeed: setFlowSpeed, DASH_PERIOD: DASH_PERIOD, DASH_CYCLE_S: DASH_CYCLE_S, FLUIDS: FLUIDS, SIZES: SIZES, STUB_LEN: STUB_LEN, phaseTempColor: phaseTempColor, TEMP_MIN_C: TEMP_MIN_C, WATER_MAX_C: WATER_MAX_C };
 })();

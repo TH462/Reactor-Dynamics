@@ -101,7 +101,7 @@ var MUTATIONS = [
   ['the containment spray demand is left standing',
    'engines/pwr2/pwr2_engine.js', '    ptr.ctmt_spray_demand = false;\n', '\n'],
   ['the accumulator speed hold still fires on the simplified plant',
-   'engines/pwr2/pwr2_engine.js', '    if (eng.simplified === true) eng._accHold = false;\n', ''],
+   'engines/pwr2/pwr2_engine.js', '    if (eng.simplified === true) { eng._accHold = false; eng._accHoldDown = false; }\n', ''],
   ['the service forgets the profile on a rebuild',
    'layers/simulation_service.js', ": (this._simplified === true && plantId === this.activePlantId);", ": false;"],
   ['a service load does not take the profile from the plant it installed',
@@ -240,6 +240,15 @@ var MUTATIONS = [
   ['the old-save migration of the profile is dropped',
    'engines/pwr2/pwr2_shell.js', '    if (st.scalars.simplified === undefined) e.simplified = false;\n', ''],
 ];
+var POOL = Math.max(1, +process.env.RD_FORK_JOBS || Math.min(16, require('os').cpus().length - 1));   // children at a time
+/* A --route THAT MATCHES NOTHING ANSWERS AT ONCE (2026-12-23): run_ci_shards asks each part how many children it would run, and
+ * each part ran its 36 s of plant checks first. */
+(function () {
+  var a = process.argv.filter(function (x) { return /^--route=/.test(x); })[0];
+  if (!a || process.env.RD_SIMP_MUT != null || MUTATIONS.some(function (m) { return m[0].indexOf(a.slice(8)) >= 0; })) return;
+  console.log('  0 runs, ' + POOL + ' at a time\n  no mutation matches ' + a);
+  process.exit(1);
+})();
 
 var MUT_IX = process.env.RD_SIMP_MUT != null ? +process.env.RD_SIMP_MUT : -1;
 FILES.forEach(function (f) {
@@ -745,7 +754,10 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   ck('relief, simplified: RCS pressure capped by the code safeties at or below 2,500 psig (17.34 MPa)',
      PS.pk > 2400 && PS.pk <= 2500, 'peak ' + PS.pk.toFixed(1) + ' psig');
   ck('relief, shipped: the PORV still fills the PRT and the RCS loses the same mass',
-     PF.relief > 5 && PF.dPrt > 0.9 * PF.relief && Math.abs(PF.resid + PF.relief) < 0.1 * PF.relief,
+     /* Re-aimed 2026-12-21 (#851): `relief` is tick-sampled (_pzRelief x tick dt), not integrated over substeps, so with a cycling
+      * PORV its error follows the cycle phase -- seeded noise moved the phase and it read 24.4 kg against an exact 19.0 kg PRT gain /
+      * 19.0 kg RCS loss. The conserved quantities are graded against each other; the sample only proves the PORV path flowed. */
+     PF.relief > 5 && PF.dPrt > 5 && Math.abs(PF.resid + PF.dPrt) < 0.02 * PF.dPrt,
      PF.relief.toFixed(1) + ' kg relieved, PRT +' + PF.dPrt.toFixed(1) + ' kg, RCS mass less net CVCS ' + PF.resid.toFixed(1) + ' kg');
 })();
 
@@ -812,17 +824,31 @@ ck('breakdown: total === reactivity_pcm and the seven terms sum to it within 1e-
   function msg(svc, c) { try { var r = svc.handleCommand(c); return r && r.message ? String(r.message) : ''; } catch (e) { return String(e.message || e); } }
   function ride(svc, T, f) { var t0 = svc.simTime; while (svc.simTime - t0 < T - 1e-9) { var s = svc.tick(); if (f && s) f(s, svc.simTime - t0); } }
   function holdOut(simp) {
-    var svc = boot(simp), e = svc.engine.eng, r = { stop: false, refused: '' }; svc.timeAcceleration = 1; svc.tick();
+    var svc = boot(simp), e = svc.engine.eng, r = { stop: false, refused: '', tap: '', named: true, slip: 0, under: 0, went_on: false }; svc.timeAcceleration = 1; svc.tick();
+    /* every engine step: one broadcast holds several, and the stop comes and goes inside one */
+    var EN = globalThis.RD.pwr2.engine, real = EN.step;
+    EN.step = function (x) { var on = x === e && !!e._rodStopSig, at = e.rodSteps, out = real.apply(this, arguments);
+      if (on) { r.under++; r.slip = Math.max(r.slip, e.rodSteps - at); } else if (r.under && e.rodSteps > at) r.went_on = true;
+      return out; };
+    try {
     msg(svc, { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'normal' });
-    ride(svc, 20, function () { if (e.rpsReport && e.rpsReport.rod_stop) { r.stop = true;
+    ride(svc, 20, function (s) { var on = !!e._rodStopSig, g = s.control_state.rod_groups.filter(function (x) { return x['function'] === 'control'; })[0];
+      if (on && g.withdraw_block !== 'pr_high_flux') r.named = false;
+      if (e.rpsReport && e.rpsReport.rod_stop) { r.stop = true;
+      if (simp && !r.tap) r.tap = msg(svc, { action: 'rod_nudge', group_id: 'control_rods', steps: 1 }) || 'accepted';   // a tap, mid-travel: a held press is taken on both plants, only a tap tells them apart. The press below goes on
       if (!r.refused) r.refused = msg(svc, { action: 'rod_start', group_id: 'control_rods', direction: 1, speed: 'normal' }) || 'accepted'; } });
-    r.rod = e.rodSteps; return r;
+    r.rod = e.rodSteps; ride(svc, 60, function () { if (!r.tap && e._rodStopSig) r.tap = msg(svc, { action: 'rod_nudge', group_id: 'control_rods', steps: 1 }) || 'accepted'; });
+    } finally { EN.step = real; }
+    return r;
   }
   var hS = holdOut(true), hF = holdOut(false);
-  ck('rod stops, simplified: the rod stop computes (alarm source) but the control bank drives through it to full out, and a press is accepted',
-     hS.stop && hS.rod === 627 && hS.refused === 'accepted', 'stop seen ' + hS.stop + ', rod ' + hS.rod.toFixed(1) + ', press ' + hS.refused.slice(0, 40));
-  ck('rod stops, full PWR: unchanged — the 103 % stop holds the bank and refuses the press by name',
-     hF.stop && hF.rod < 615 && /ROD WITHDRAWAL BLOCKED/.test(hF.refused), 'rod ' + hF.rod.toFixed(1) + ', press "' + hF.refused.slice(0, 40) + '"');
+  ck('rod stops, simplified: the rod stop computes (alarm source) but the control bank drives through it to full out, and a press and a tap are accepted',
+     hS.stop && hS.rod === 627 && hS.refused === 'accepted' && hS.tap === 'accepted', 'tap ' + hS.tap.slice(0, 40) + ', stop seen ' + hS.stop + ', rod ' + hS.rod.toFixed(1) + ', press ' + hS.refused.slice(0, 40));
+  /* a HELD button waits out the stop since 1.12.0-rc3 (11ed6490): the press is taken, the bank stands still while the stop stands, the board names the stop (`withdraw_block`, the note at the button) and the
+   * bank goes on when it clears. A tap is still refused by name. Until then this read `rod < 615` and a refused press. */
+  ck('rod stops, full PWR: the 103 % stop holds the bank under a held WITHDRAW and is named; it goes on when the stop clears; a tap is refused by name',
+     hF.stop && hF.under > 0 && hF.slip < 1e-9 && hF.named && hF.went_on && hF.refused === 'accepted' && /^Lower reactor power below 103 % first\. The rods cannot be withdrawn/.test(hF.tap),
+     'moved ' + hF.slip.toFixed(3) + ' steps in ' + hF.under + ' engine steps under the stop, named ' + hF.named + ', went on ' + hF.went_on + ', rod ' + hF.rod.toFixed(1) + ', press ' + hF.refused.slice(0, 20) + ', tap "' + hF.tap.slice(0, 40) + '"');
   function tripPlant(simp, ic, dppm) { var s = boot(simp, ic), e = s.engine.eng; s.timeAcceleration = 1; s.tick(); s.handleCommand({ action: 'scram' });
     var n = 0; while ((e.sdSteps > 0 || e.rodSteps > 0) && n++ < 200) s.tick(); e.cv.boron_ppm -= dppm || 0; s.tick(); return s; }
   var R = tripPlant(true, 'hot_full_power'), eR = R.engine.eng, wR = R.assembleSnapshot().control_state.sd_pull_warning, tR = null;
@@ -1002,15 +1028,26 @@ if (!NO_MUT) {
    * children used to start at once: MEASURED shard 2 at RD_CORES=4, process tree 78 processes / 21.4 GB peak, almost
    * all of it these children at ~0.22 GB each, on a 16 GB hosted runner. RD_FORK_JOBS is run_all's share for this
    * runner (`lanes: 4` in BASELINES: 5 on CI, 8 locally); alone, cores - 1, at most 16 (~0.22 GB each). */
-  var POOL = Math.max(1, +process.env.RD_FORK_JOBS || Math.min(16, require('os').cpus().length - 1));
+  /* POOL is set beside MUTATIONS: a --route that names no mutation answers there, before the plant is run. */
   /* --route=<text>: only the mutations whose name contains it (debugging). Prints "N runs, K at a time" first, the line
    * run_ci_shards reads to prove the runner honours the RD_FORK_JOBS run_all gives it; no match exits 1 before a child. */
   routeArg = (process.argv.filter(function (a) { return /^--route=/.test(a); })[0] || '').slice(8);
   /* TWO PARTS (2026-12-17, CI run 50104653913 shard 6 timed out at 45 min): this runner took 2,111 s on CI against a 1,890 s
    * shard budget (run_ci_shards), all but ~30 s of it the mutation children. Part A (this file) and part B
-   * (run_pwr2_simplified_b.js) each run every check and every other mutation; --all runs the unsplit whole. */
-  var PART = globalThis.__SIMP_PART === 1 ? 1 : 0, ALL = process.argv.indexOf('--all') >= 0;
-  var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return (ALL || routeArg || i % 2 === PART) && (!routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0); });
+   * (run_pwr2_simplified_b.js) each run every check and every other mutation; --all runs the unsplit whole. Re-split in
+   * THREE 2026-12-20 (part C: run_pwr2_simplified_c.js, __SIMP_PART 2). */
+  var NPARTS = 3, PART = (globalThis.__SIMP_PART | 0) % NPARTS, ALL = process.argv.indexOf('--all') >= 0;
+  /* THREE PARTS (2026-12-20, CI run 50713739132: part B 1,907 s over the 1,890 s line): index % 3, parts A/B/C. */
+  var MSEL = MUTATIONS.map(function (m, i) { return i; }).filter(function (i) { return (ALL || routeArg || i % NPARTS === PART) && (!routeArg || MUTATIONS[i][0].indexOf(routeArg) >= 0); });
+  /* PARTITION GUARD: the three parts' selections must cover every mutation exactly once, or a mutation silently stops running. */
+  (function () {
+    var seen = MUTATIONS.map(function () { return 0; });
+    for (var pp = 0; pp < NPARTS; pp++) MUTATIONS.forEach(function (m, i) { if (i % NPARTS === pp) seen[i]++; });
+    var bad = seen.map(function (c, i) { return c === 1 ? -1 : i; }).filter(function (i) { return i >= 0; });
+    var nSel = 0; for (var q = 0; q < NPARTS; q++) nSel += MUTATIONS.filter(function (m, i) { return i % NPARTS === q; }).length;
+    if (process.env.RD_SIMP_DROPONE) nSel--;   /* injection: pretend one mutation fell out of the selection */
+    if (bad.length || nSel !== MUTATIONS.length) throw new Error('simplified mutation partition not exact: ' + nSel + ' selected of ' + MUTATIONS.length + ', bad ' + bad.join(','));
+  })();
   console.log('  ' + MSEL.length + ' runs, ' + POOL + ' at a time');
   if (!MSEL.length) { console.log('  no mutation matches --route=' + routeArg); process.exit(1); }
   var codes = {}, next = 0;
@@ -1036,7 +1073,7 @@ if (!NO_MUT) {
 }
 function finish() {
   console.log('\n' + '='.repeat(74));
-  console.log('  run_pwr2_simplified' + (globalThis.__SIMP_PART === 1 ? '_b' : '') + ': ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
+  console.log('  run_pwr2_simplified' + (['', '_b', '_c'][(globalThis.__SIMP_PART | 0) % 3]) + ': ' + nPass + ' passed, ' + nFail + ' failed  (' + (nPass + nFail) + ' checks)');
   console.log('='.repeat(74) + '\n');
   if (routeArg) console.log('--route: a filtered run. Forced non-zero; never a baseline.');
   process.exit(nFail > 0 || NO_MUT || routeArg ? 1 : 0);

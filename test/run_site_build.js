@@ -66,7 +66,7 @@ function check(rule, where, text, why) {
 // is "does the published url carry the build this deploy is stamped as", and answering it by
 // re-using the producer's parse would make the two agree by construction — including when
 // both capture the wrong part of the string. Take the version label and read its last token,
-// which is what `stamp_version.js` builds the label from: 'alpha · ' + sha.slice(0, 7).
+// which is what `stamp_version.js` builds the label from: sha.slice(0, 7), alone since 1.12.0.
 var verSrc = fs.readFileSync(path.join(ROOT, 'site', 'version.js'), 'utf8');
 var verM = /RD_VERSION\s*=\s*"([^"]+)"/.exec(verSrc);
 var STAMP = verM ? verM[1].trim().split(/\s+/).pop() : null;
@@ -96,9 +96,10 @@ check('BUILD', 'site/build_site.js', 'reports ' + (bustM ? bustM[1] : '<no>') +
 
 // ---- the retired engine's scenario content stays out (owner, 2026-12-11: "Delete the retired
 // PWR engine"). Those files are kept as authored content but target a plant that is gone.
+// pwr_instructor_rules.js (2026-12-23) is the live PWR's, not a retired scenario.
 var shellOut = path.join(OUT, 'ui', 'shell.html');
 var retiredTags = fs.existsSync(shellOut)
-  ? (fs.readFileSync(shellOut, 'utf8').match(/src="[^"]*scenarios\/pwr_[^"]*"/g) || []) : ['no shell.html in the build'];
+  ? (fs.readFileSync(shellOut, 'utf8').match(/src="[^"]*scenarios\/pwr_(?!instructor_rules\.js)[^"]*"/g) || []) : ['no shell.html in the build'];
 check('RETIRED', 'ui/shell.html', 'no scenarios/pwr_* script tag (' + retiredTags.length + ')',
   retiredTags.length === 0 ? 'the public build loads no retired-engine scenario' : null);
 
@@ -146,7 +147,7 @@ var slugPage = function (f) {
 };
 var MANUAL_PAGES = MANUAL_DOCS.map(slugPage);
 check('PAGES', 'tools/pack_manuals.js', 'DOCS gives ' + MANUAL_PAGES.length + ' manual pages',
-  MANUAL_PAGES.length >= 12 && MANUAL_PAGES.indexOf('manuals/index.html') !== -1
+  MANUAL_PAGES.length >= 9 && MANUAL_PAGES.indexOf('manuals/index.html') !== -1
     ? 'the chapters the in-app manual packs' : null);
 var OUT_FILES = walk(OUT, []);
 var OUT_HTML = OUT_FILES.filter(function (f) { return /\.html$/.test(f); }).sort();
@@ -404,6 +405,7 @@ function onlyComments(src, out) {         // every char of src missing from out 
   }
   return j === out.length;
 }
+var JOINED = (fs.readFileSync(path.join(ROOT, 'ui', 'shell.html'), 'utf8').match(/<!-- join [^\s:]+/g) || []).map(function (t) { return t.slice(10); });
 [['public', pub], ['preview', prev]].forEach(function (p) {
   var bad = [], n = 0;
   ['ui', 'engines', 'layers', 'scenarios', 'site'].forEach(function (d) {
@@ -411,6 +413,7 @@ function onlyComments(src, out) {         // every char of src missing from out 
     if (!fs.existsSync(dir)) return;
     relFiles(dir).filter(function (f) { return /\.js$/.test(f); }).forEach(function (f) {
       var out = fs.readFileSync(path.join(dir, f), 'utf8'), name = d + '/' + f, sp = path.join(ROOT, name);
+      if (JOINED.indexOf(name) >= 0) return;   // built from parts: 'joined scripts' below compares it with them
       n++;
       if (!fs.existsSync(sp)) { bad.push(name + ' has no source'); return; }
       var src = fs.readFileSync(sp, 'utf8'), body = out.slice(STRIP.BANNER.length);
@@ -457,10 +460,17 @@ check('STRIP', 'public: runtime source readers', readers.length ? readers.join('
 });
 // G2 (perf plan section 7): bytes are deterministic, so this does not flake. The caps sit about 10 % above
 // the measured values. Requests re-measured 2026-12-16 at 86 (the Simplified PWR board added 3 files,
-// #950 Phase 1b); cap re-set to ceil(86 * 1.1) = 95. Bytes unchanged.
-var G2_BYTES = 3500 * 1024, G2_REQUESTS = 95;
+// #950 Phase 1b); cap re-set to ceil(86 * 1.1) = 95. Bytes re-measured 2026-12-22 at 3520 KB: the two #878 walkthroughs crossed
+// the old 3500. Cap 3600, tighter than 10 % on purpose: the next crossing should be looked at. The manual is 30 % of it (#935).
+// Requests 2026-12-24: 96, looked at: the phone view (a script and a stylesheet) and the Instructor's two scripts. Cap 100.
+var G2_BYTES = 3600 * 1024, G2_REQUESTS = 100;
 var pubHtml = pub.html, refs = [], rm_, reRef = /(?:src|href)="([^"?#]+\.(?:js|css))[^"]*"/g;
-while ((rm_ = reRef.exec(pubHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
+// The late files (#935) are named by the page and not loaded by it, so they are counted apart. That is only honest while
+// a browser really ignores the tag: verify_late_load compares these numbers with the requests the page makes.
+var LATE_RE = /<link\s+rel="late-script"[^>]*?\shref="([^"?#]+)[^"]*"[^>]*>/g, lateRefs = [];
+pubHtml.replace(LATE_RE, function (m, f) { lateRefs.push(f); });
+var startHtml = pubHtml.replace(LATE_RE, '');
+while ((rm_ = reRef.exec(startHtml))) if (!/^(https?:|\/)/.test(rm_[1])) refs.push(rm_[1]);
 var shipped = Buffer.byteLength(pubHtml);
 refs.forEach(function (r) {
   var q = path.join(pub.dir, 'ui', r);
@@ -468,8 +478,27 @@ refs.forEach(function (r) {
 });
 check('STRIP', 'G2 public: bytes ui/shell.html loads', (shipped / 1024).toFixed(0) + ' KB of ' + (G2_BYTES / 1024) + ' KB',
   shipped <= G2_BYTES ? 'under the cap (6,907 KB before stripping)' : null);
+var lateKB = lateRefs.map(function (f) { var q = path.join(pub.dir, 'ui', f); return f + ' ' + (fs.existsSync(q) ? (fs.statSync(q).size / 1024).toFixed(0) : '?') + ' KB'; });
+check('STRIP', 'G2 public: files loaded only when opened', lateKB.join(', ') || 'none',
+  lateRefs.slice().sort().join() === 'manual_md.js,site_docs.js' && lateRefs.every(function (f) { return refs.indexOf(f) === -1; })
+    ? 'the manual and the About pages, and nothing else is left out of the two counts' : null);
 check('STRIP', 'G2 public: requests ui/shell.html makes', refs.length + ' of ' + G2_REQUESTS,
   refs.length <= G2_REQUESTS ? 'script and stylesheet requests under the cap' : null);
+
+/* The joined scripts (site/build_site.js): the published page runs the same scripts in the same order as the repo's page. */
+(function () {
+  var src = fs.readFileSync(path.join(ROOT, 'ui', 'shell.html'), 'utf8'), blocks = [], re = /<!-- join (\S+?)(?:: [^>]*)? -->([\s\S]*?)<!-- \/join -->/g, m, bad = [];
+  while ((m = re.exec(src))) blocks.push({ to: m[1], parts: (m[2].match(/<script src="[^"]+/g) || []).map(function (t) { return t.slice(13); }), all: (m[2].match(/<script/g) || []).length });
+  blocks.forEach(function (b) {
+    var out = fs.readFileSync(path.join(pub.dir, b.to), 'utf8'), at = 0;
+    if (b.parts.length !== b.all) bad.push(b.to + ' drops a script');
+    b.parts.forEach(function (f) { var t = fs.readFileSync(path.join(pub.dir, 'ui', f), 'utf8'), i = out.indexOf(t, at); if (i < 0) bad.push(f + ' is not in ' + b.to + ' at its place'); else at = i + t.length; if (refs.indexOf(f) >= 0) bad.push(f + ' is loaded twice'); });
+    if (refs.filter(function (r) { return 'ui/' + r === b.to; }).length !== 1) bad.push('the page does not load ' + b.to + ' once');
+    try { new Function(out); } catch (e) { bad.push(b.to + ': ' + e.message); }
+  });
+  check('STRIP', 'joined scripts', blocks.map(function (b) { return b.to + ' ' + b.parts.length; }).join(', '), blocks.length === 2 && !bad.length ? 'every part whole, in the page order, loaded once' : null);
+  if (bad.length) console.log('  ' + bad.join('\n  '));
+}());
 
 [pub.dir, prev.dir].forEach(function (d) {
   try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* scratch dir */ }

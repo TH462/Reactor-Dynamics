@@ -21,7 +21,7 @@ function j(x) { return JSON.stringify(x); }
  ['from 40 s', { kind: 'from', t: 40 }], ['from 3 h 39 min', { kind: 'from', t: 13140 }], ['by 30 s', { kind: 'by', t: 30 }], ['by 27 min', { kind: 'by', t: 1620 }],
  ['1–5 min', { kind: 'range', t: 300, lo: 60 }], ['25–30 min', { kind: 'range', t: 1800, lo: 1500 }], ['40 s–2 min', { kind: 'range', t: 120, lo: 40 }],
  ['8–9 min', { kind: 'range', t: 540, lo: 480 }], ['~1 h 50 min', { kind: 'cue', t: 6600 }], ['~3 h 39 min', { kind: 'cue', t: 13140 }],
- ['if', { kind: 'if', t: null }], ['', null], ['soon', null], ['5', null], ['5–1 min', null]
+ ['if', { kind: 'if', t: null }], ['any time', { kind: 'if', t: null }], ['', null], ['soon', null], ['5', null], ['5–1 min', null]
 ].forEach(function (c) { var got = RD.startRowTime(c[0]); ck('"' + c[0] + '" reads ' + j(c[1]), j(got) === j(c[1]), j(got)); });
 
 function due(t, o) { return RD.startRowDue([t, 'x', '', Object.assign({ done: {} }, o)]); }
@@ -43,8 +43,10 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
 /* A SAVE KEEPS CHECKED ROWS BY NUMBER (simulation_service.js renumberDone), so a list whose rows change order must bump
  * `list.rev` and give `list.renumber` (critic, 2026-12-15). The fingerprint is the order of the rows' `done` channels
  * (p and id; text and thresholds may change freely). A new order with the same rev is red: bump rev, add the old -> new
- * map, then record the new fingerprint here. INJECTION, by hand 2026-12-15: Davis-Besse rows 6 and 7 swapped -> red. */ /* 2026-12-15 round 3: DB and outside fingerprints re-recorded for a channel change (true state -> the tile's instrument), order unchanged. Three Mile Island re-recorded (layman pass 2026-12-15): the RCP ON row took the id 'rcp_on' for its verdict, order unchanged. */
-var ORDER = { three_mile_island: [3, '1w5zn2n.15'], davis_besse: [1, 'nu3dlw.12'], steam_break_outside: [1, '1o99uhr.9'], steam_break_inside: [1, 'ovsr48.10'], small_break_loca: [1, 'z4xqw0.11'] };
+ * map, then record the new fingerprint here. INJECTION, by hand 2026-12-15: Davis-Besse rows 6 and 7 swapped -> red. */ /* 2026-12-15 round 3: DB and outside fingerprints re-recorded for a channel change (true state -> the tile's instrument), order unchanged. Three Mile Island re-recorded (layman pass 2026-12-15): the RCP ON row took the id 'rcp_on' for its verdict, order unchanged. 2026-12-21 (#851 critic M1): outside re-recorded, the tell row's channel true STEAM -> the tile's instrumented steam_flow, order unchanged. */
+/* 2026-12-23: Davis-Besse re-recorded. Its restart cue became the subcooling margin, so row 9 reads that channel and not the level, and the last STOP
+ * carries an `and`; the 12 rows stand in the same order (MEASURED: a saved tick keeps its row), so rev stays 1. */
+var ORDER = { three_mile_island: [5, 'e0l8h2.21'], davis_besse: [1, '1sjambm.12'], steam_break_outside: [2, '1wsahyv.10'], steam_break_inside: [1, 'ovsr48.10'], small_break_loca: [2, '1nh2pld.11'] };
 function orderFp(L) { var a = [], h = 5381, i, t; L.parts.forEach(function (p) { p.rows.forEach(function (r) { var d = r[3].done; a.push(d.p + ':' + (d.id || '')); }); });
   t = a.join('|'); for (i = 0; i < t.length; i++) h = ((h * 33) ^ t.charCodeAt(i)) >>> 0; return h.toString(36) + '.' + a.length; }
 if (process.env.INJECT === 'swap') { var R0 = RD.FREE_PLAY_STARTS.davis_besse.list.parts[0].rows, x = R0[6]; R0[6] = R0[7]; R0[7] = x; }
@@ -53,7 +55,19 @@ Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
   ck(id + ': row order matches its recorded revision (rev ' + rev + ')', !!rec && rec[0] === rev && rec[1] === f,
      'fingerprint ' + f + (rec ? ', recorded rev ' + rec[0] + ' ' + rec[1] : ', none recorded'));
   if (L.renumber) Object.keys(L.renumber).forEach(function (k) { var m = L.renumber[k], n = 0; L.parts.forEach(function (p) { n += p.rows.length; });
-    ck(id + ': renumber from rev ' + k + ' is a permutation of all ' + n + ' rows', m.length === n && m.slice().sort(function (a, b) { return a - b; }).join() === m.map(function (_, i) { return i; }).join()); });
+    var t = m.filter(function (i) { return i !== null; });   // null: a row the new list dropped (rev 4 of Three Mile Island, 2026-12-23: rows may be dropped or added, not two sent to one)
+    ck(id + ': renumber from rev ' + k + ' sends no two rows to one, and none off the list of ' + n, m.length > 0 && new Set(t).size === t.length && t.every(function (i) { return i >= 0 && i < n; })); });
+});
+
+/* THE SENTENCE BEFORE THE PRESS AND THE CLOSING LINE (played 2026-12-27: the first lines of three lists passed faster than they can be read, and a list ended without a word).
+ * INJECTIONS: INJECT=no_open, INJECT=no_done. */
+Object.keys(RD.FREE_PLAY_STARTS).forEach(function (id) {
+  var L = RD.FREE_PLAY_STARTS[id].list, n = 0, soon = 0, last = null; L.parts.forEach(function (p) { p.rows.forEach(function (r, i) { n++; last = r; var w = RD.startRowTime(r[0]); if (w && w.t != null && w.t <= 60 && n === soon + 1) soon = n; }); });
+  var WORD = { three: 3, five: 5, six: 6 }, m = /first (\w+) lines/.exec(process.env.INJECT === 'no_open' ? '' : L.open || '');
+  if (/^(small_break|steam_break)/.test(id)) ck(id + ': the sentence before the press names as many lines as fall in the first minute, and says to pause', !!m && WORD[m[1]] === soon && /pause/.test(L.open), (L.open || 'none') + ' / ' + soon + ' lines');
+  var all = []; L.parts.forEach(function (p) { p.rows.forEach(function () { all.push(all.length); }); });
+  var done = process.env.INJECT === 'no_done' ? null : RD.startVerdict(L, { letdown_flow_actual: 1 }, {}, all), before = RD.startVerdict(L, {}, {}, all.slice(0, -1).filter(function (i) { return id !== 'three_mile_island' || i < 19; }));
+  ck(id + ': the last line checked, the list closes with a line of its own, and not before', typeof done === 'string' && /^(Done|Result)[.:] /.test(done) && before === null, done);
 });
 
 console.log('\n' + (pass + fail) + ' checks ' + fail + ' failed');

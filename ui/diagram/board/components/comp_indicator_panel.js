@@ -43,46 +43,16 @@
 
   var W = 240, H = 36, PAD = 5;   // sparkline viewBox
   var GW = W - 4;                 // gauge inner width
-  // Trace window: the last WINDOW_S of SIM time. Sampling on SIM time rather than per
-  // render is what keeps the window honest — the board renders at whatever rate the
-  // browser gives it (~10 Hz) while the sim can run at up to 3600x, so a per-render buffer
-  // showed ~36 s of plant and called it three minutes. Position by TIME, not by index:
-  // index positioning made the whole trace slide and compress while the buffer filled.
-  /* FIXED AT THREE MINUTES AT EVERY SPEED *(OWNER, 2026-09-03, #619 item 17: "Dont change the
-   * 6 vital indication strip chart time window when time warping.")*.
+  /* THE TRACE: THE LAST TEN MINUTES OF PLANT TIME (owner, 2026-12-27: "I think the vital gauge strip charts should show 10 minutes"; 180 s before).
+   * The same length at every speed (owner, 2026-09-03, #619 item 17: "Dont change the 6 vital indication strip chart time window when time warping.").
    *
-   * It used to widen with time acceleration — a TILE_WINDOWS ladder running 180 s at 1x out to
-   * 3600 s at 600x — and that ladder existed for a real reason which HAS SINCE BEEN RETIRED. It
-   * was added when a tile got ONE sample per broadcast: at 3600x a broadcast covers 360 s of
-   * plant, so a fixed 180 s window held a single vertex and the six vital gauges were simply
-   * BLANK above ~600x (the note in pwr_board_wiring.js tile() records it).
+   * A PLANT YOUNGER THAN THAT: the first three minutes fill from the right, as they always did, then the line fills the tile and its length grows with the plant until it is ten
+   * minutes. So a new game does not look at an empty tile for ten minutes, and no slope is drawn steeper than the tile drew it before. Nothing is made up for the time before the start.
    *
-   * The tiles were LATER given the service's fine sub-samples (`props.fine`, drained below),
-   * and that is what makes a fixed window honest again. Computed from the service's own
-   * constants — CHART_FINE_SEC 0.2 s, CHART_FINE_MAX 60 per broadcast, PHYSICS_DT 0.02,
-   * broadcast 100 ms — the fine cadence is `max(0.2, simPerBroadcast / 60)`, so a fixed 180 s
-   * window holds:
-   *
-   *      1x-60x   a sample every 0.20 s   900 samples
-   *      600x     every 1.00 s            180
-   *      3600x    every 6.00 s             30      (60 at the 50 ms transient broadcast)
-   *
-   * Thirty samples across a ~100 px trace is about one per three pixels. The ladder is not
-   * needed and was costing the player the thing the tile is for: a window that means the same
-   * three minutes whatever the clock is doing.
-   *
-   * ⚠ THIS IS NOT THE STRIP CHART. The chart under the board sizes its own window from the
-   * speed on purpose *(OWNER, 2026-08-11: "Can you also extend the time window automatically
-   * when choosing faster time warps?")* — see CHART_WINDOWS in ui/app.js. Two independent
-   * mechanisms; only the tiles are pinned here. */
-  var WINDOW_S = 180;
-  // One bucket per plot pixel — the decimation unit. See paint().
-  var NB = W - 2 * PAD;
-  // Retention. Thin the older half rather than truncating the oldest rows: at the 20 Hz
-  // transient cadence a flat count silently SHORTENS the window (a 2400-row cap turned
-  // "3 minutes" into ~2.4 during exactly the events worth watching). Same idiom as
-  // ui/app.js's CHART_ROW_BUDGET.
-  var ROW_BUDGET = 1200;
+   * KEPT AS PARTS OF STEP_S on an absolute grid, each with its mean, lowest and highest reading: at most 201 points (230 were drawn for three minutes, out of up to 1,200 samples
+   * kept), a point once drawn does not move against its neighbours, and a spike shorter than a part still shows in the shading. The service's fine samples (`props.fine`) are folded in,
+   * so a part has a reading in it up to 1800x; at 3600x every other part has one. The strip chart below sizes its own window from the speed (ui/app.js CHART_WINDOWS). */
+  var WINDOW_S = 600, LEAST_S = 180, STEP_S = 3;
   // Smallest vertical window the sparkline will auto-scale to, as a fraction of full scale.
   // Caps how far instrument noise can be magnified — see paint().
   var MIN_WINDOW = 0.15;
@@ -119,14 +89,13 @@
       note: '', noteKind: 'trip',
       normLo: null, normHi: null, alarmLo: null, alarmHi: null, tripLo: null, tripHi: null
     };
-    var hist = [];
-    var lastT = null;   // sim time of the last committed sample (see update())
-    var seeded = false; // has build()'s untimed placeholder sample been dropped? (see update())
+    var parts = [];        // [{ k, n, sum, lo, hi }], oldest first; k = floor(t / STEP_S), null for build()'s untimed placeholder
+    var lastT = null, epoch;   // sim time of the last sample; the run it belongs to (metadata.timeline_epoch)
+    var drawn = null;      // when the trace was last drawn: { t, k, lo, hi, y }
     // Held vertical axis + its zoom-in dwell counter. Null means "re-fit on the next
     // paint" — which is also how a band change, a rewind and reset() invalidate it.
     var held = null, shrinkFor = 0, trend = 0;
-    var winS = WINDOW_S;   // the trace window — fixed at every speed, see WINDOW_S
-    var unitKey = null;    // display unit the buffer was recorded in
+    var unitKey = null, lin = null;    // display unit the parts are in, and how it comes from the plant's own
 
     var padX = num(cfg.padX, 8), padY = num(cfg.padY, 7), gap = num(cfg.gap, 5);
     var labelSize = num(cfg.labelSize, 13), valueSize = num(cfg.valueSize, 28);
@@ -170,10 +139,12 @@
       textAlign: 'right', fontFamily: "'IBM Plex Sans',system-ui,sans-serif", fontSize: valueSize + 'px',
       fontWeight: 700, lineHeight: 0.9, letterSpacing: '-0.01em', fontVariantNumeric: 'tabular-nums'
     } }, '—');
+    if (valEl.setAttribute) valEl.setAttribute('class', 'bd-ip-val');   /* the alarm box's hook (pwr_board.css) */
     var unitEl = h('span', { style: {
       color: '#9ab0c0', fontFamily: "'IBM Plex Sans',system-ui,sans-serif",
       fontSize: unitSize + 'px', fontWeight: 500
     } }, st.unit);
+    if (unitEl.setAttribute) unitEl.setAttribute('class', 'bd-ip-unit');   /* the HI/LO tag's hook */
     var trendEl = h('div', { style: {
       display: 'flex', alignItems: 'center', justifyContent: 'center',
       width: '22px', height: '22px', flex: 'none', fontSize: '15px', lineHeight: 1
@@ -307,62 +278,11 @@
 
     // ------------------------------------------------------------------ paint --
     function paint() {
-      if (!hist.length) return;
-      var REG = regions();
-      var n = hist.length, cur = hist[n - 1].v;
-
-      // x by TIME across a fixed WINDOW_S, so the trace scrolls at a constant rate instead
-      // of stretching to fill the width while the buffer fills.
-      var tNow = hist[n - 1].t, tHave = hist[0].t;
-      var useTime = (tNow != null && tHave != null && tNow > tHave);
-      var t0 = useTime ? Math.min(tHave, tNow - winS) : 0;
-      var tSpan = useTime ? (tNow - t0) : 1;
-
-      // ---- DECIMATION: absolute-grid time buckets carrying min/max, one bucket per pixel.
-      //
-      // This replaced an INDEX STRIDE (`for q += ceil(n/DRAW_MAX)`), which had two faults
-      // that the strip chart underneath had already been fixed for (ui/app.js drawChart,
-      // 2026-08-05) and this tile had not:
-      //
-      //  1. A stride DROPS EXTREMES. A spike between two sampled indices simply vanished —
-      //     from a VITAL gauge. Bucketing keeps each bucket's min and max, so a transient
-      //     can be thinned but not hidden.
-      //  2. The bucket grid was effectively anchored to a moving origin, so points shifted
-      //     WITHIN the trace as it scrolled and old history kept changing shape. The grid
-      //     here is absolute (`floor(t / secPerBucket)`), and each point is plotted at its
-      //     bucket's OWN grid time rather than the mean of whatever members it currently
-      //     holds — so a drawn point never moves once drawn.
-      var secPerBucket = tSpan / NB;
-      var bOrigin = Math.floor(t0 / secPerBucket);
-      var pts;
-      if (!useTime || n <= 2) {
-        pts = hist.map(function (r) { return { t: r.t, v: r.v, lo: r.v, hi: r.v }; });
-      } else {
-        var sum = {}, cnt = {}, blo = {}, bhi = {};
-        for (var q = 0; q < n; q++) {
-          var rv = hist[q].v;
-          if (rv == null || !isFinite(rv)) continue;
-          var bk = Math.floor(hist[q].t / secPerBucket) - bOrigin;
-          if (bk < 0) bk = 0; else if (bk >= NB) bk = NB - 1;
-          if (cnt[bk] === undefined) { sum[bk] = 0; cnt[bk] = 0; blo[bk] = Infinity; bhi[bk] = -Infinity; }
-          sum[bk] += rv; cnt[bk] += 1;
-          // A fine row already carries the EXTREMES the service folded over its own
-          // sub-interval, so fold those rather than just its mean — otherwise the
-          // sub-sampling buys resolution and throws the excursions away again.
-          var rlo = (hist[q].lo != null && isFinite(hist[q].lo)) ? hist[q].lo : rv;
-          var rhi = (hist[q].hi != null && isFinite(hist[q].hi)) ? hist[q].hi : rv;
-          if (rlo < blo[bk]) blo[bk] = rlo;
-          if (rhi > bhi[bk]) bhi[bk] = rhi;
-        }
-        pts = [];
-        for (var bk2 = 0; bk2 < NB; bk2++) {
-          if (cnt[bk2] === undefined) continue;
-          pts.push({ t: (bOrigin + bk2 + 0.5) * secPerBucket, v: sum[bk2] / cnt[bk2],
-                     lo: blo[bk2], hi: bhi[bk2] });
-        }
-      }
-      var m = pts.length;
-      if (!m) return;
+      if (!parts.length) return;
+      var REG = regions(), m = parts.length, last = parts[m - 1], cur = st.value;
+      var tNow = lastT, useTime = tNow != null && last.k != null;
+      var tSpan = useTime ? Math.max(LEAST_S, Math.min(WINDOW_S, tNow - parts[0].k * STEP_S)) : 1, t0 = useTime ? tNow - tSpan : 0;
+      function mean(p) { return p.sum / p.n; }
 
       // ---- RANGE. Two rules, and the order matters.
       //
@@ -374,8 +294,8 @@
       //     showing the operator more, it is showing them alarm where there is none.
       var lo = Infinity, hi = -Infinity;
       for (var w = 0; w < m; w++) {
-        if (pts[w].lo < lo) lo = pts[w].lo;
-        if (pts[w].hi > hi) hi = pts[w].hi;
+        if (parts[w].lo < lo) lo = parts[w].lo;
+        if (parts[w].hi > hi) hi = parts[w].hi;
       }
       // The real data extremes used to be kept here so the clamp below could not exclude
       // the trace. holdRange owns that guarantee now (#393) — it re-expands to contain the
@@ -406,9 +326,9 @@
       }
       if (hi - lo < 1e-9) hi = lo + 1;
       function xs(i) {
-        if (m < 2) return W - PAD;
-        if (!useTime) return PAD + (i / (m - 1)) * (W - 2 * PAD);
-        return PAD + ((pts[i].t - t0) / tSpan) * (W - 2 * PAD);
+        if (m < 2 || !useTime) return W - PAD;
+        var x = Math.min(tNow, (parts[i].k + 0.5) * STEP_S);   // the middle of its part, never ahead of the clock
+        return Math.max(PAD, PAD + ((x - t0) / tSpan) * (W - 2 * PAD));
       }
       // HARD GUARD. The range logic above should always contain the data, but a value
       // plotted outside the viewBox escapes the card entirely (overflow:visible), so a
@@ -443,6 +363,13 @@
       areaEl.setAttribute('fill', curColor);
       dotEl.setAttribute('fill', curColor);
 
+      dotEl.setAttribute('cx', W - PAD);
+      dotEl.setAttribute('cy', ys(cur).toFixed(1));
+
+      /* THE TRACE IS DRAWN ONCE A PLANT SECOND AT MOST (a quarter of a pixel of its way), and at once where the scale moved or its newest end did: at 1x that is one drawing in ten. */
+      var endY = ys(mean(last));
+      if (!drawn || !useTime || last.k !== drawn.k || tNow - drawn.t >= 1 || lo !== drawn.lo || hi !== drawn.hi || Math.abs(endY - drawn.y) > 0.6) {
+      drawn = { t: tNow, k: last.k, lo: lo, hi: hi, y: endY };
       // trace, split into one polyline per run of samples in the same region so the
       // line changes colour where it crosses a band edge; each run is extended one
       // sample so consecutive runs stay visually joined.
@@ -453,18 +380,20 @@
       // Only where the band is actually wider than the stroke (~1.2 px), so a steady
       // trace does not get a permanent grey halo.
       var segUsed = 0, envUsed = 0;
-      var runStart = 0, runKey = regionAt(REG, pts[0].v).key;
+      var runStart = 0, runKey = regionAt(REG, mean(parts[0])).key;
       for (var i = 1; i <= m; i++) {
-        var k = i < m ? regionAt(REG, pts[i].v).key : null;
+        var k = i < m ? regionAt(REG, mean(parts[i])).key : null;
         if (k === runKey) continue;
         var end = Math.min(m - 1, i), seg = [], top = [], bot = [], wide = false;
         for (var j = runStart; j <= end; j++) {
-          var x = xs(j), yl = ys(pts[j].lo), yh = ys(pts[j].hi);
-          seg.push(x.toFixed(1) + ',' + ys(pts[j].v).toFixed(1));
+          var x = xs(j), yl = ys(parts[j].lo), yh = ys(parts[j].hi);
+          seg.push(x.toFixed(1) + ',' + ys(mean(parts[j])).toFixed(1));
           top.push(x.toFixed(1) + ',' + yh.toFixed(1));
           bot.push(x.toFixed(1) + ',' + yl.toFixed(1));
           if (yl - yh > 1.2) wide = true;
         }
+        /* a color that lasts one sample is a line of two points: it gets its middle, as StdPipe.pointsAttr gives a straight pipe (Safari can lose the color of a line of two points; GitHub run 52184001699 caught one) */
+        if (seg.length === 2) seg.splice(1, 0, ((xs(runStart) + xs(end)) / 2).toFixed(1) + ',' + ((ys(mean(parts[runStart])) + ys(mean(parts[end]))) / 2).toFixed(1));
         setAttrs(poolAt(segsG, segUsed++, 'polyline'), {
           points: seg.join(' '), fill: 'none', stroke: REGION_COLORS[runKey],
           'stroke-width': 1.6, 'stroke-linejoin': 'round', 'stroke-linecap': 'round',
@@ -497,23 +426,19 @@
       poolTrim(chartBandsG, bandUsed);
 
       var area = 'M' + xs(0).toFixed(1) + ',' + (H - PAD);
-      for (var a = 0; a < m; a++) area += ' L' + xs(a).toFixed(1) + ',' + ys(pts[a].v).toFixed(1);
+      for (var a = 0; a < m; a++) area += ' L' + xs(a).toFixed(1) + ',' + ys(mean(parts[a])).toFixed(1);
       area += ' L' + xs(m - 1).toFixed(1) + ',' + (H - PAD) + ' Z';
       areaEl.setAttribute('d', area);
-      dotEl.setAttribute('cx', xs(m - 1).toFixed(1));
-      dotEl.setAttribute('cy', ys(cur).toFixed(1));
+      }
 
       // gauge marker
       var pct = Math.max(0, Math.min(1, (cur - st.min) / ((st.max - st.min) || 1)));
       markerEl.setAttribute('x', (pct * GW).toFixed(1));
 
-      // Trend from the slope of the recent window against the one before it. Measured over
-      // a fixed span of SAMPLES, which is now ~10 per second — so compare tens of seconds,
-      // not the handful of samples the old slower buffer held.
-      var kk = Math.min(120, Math.floor(n / 2)) || 1;
-      var recent = hist.slice(-kk), older = hist.slice(-2 * kk, -kk);
-      function avg(arr) { var s = 0; for (var q = 0; q < arr.length; q++) s += arr[q].v; return s / (arr.length || 1); }
-      var ra = avg(recent), oa = older.length ? avg(older) : ra;
+      // Trend from the slope of the recent stretch against the one before it: 24 s against 24 s of plant time.
+      var kk = Math.min(8, Math.floor(m / 2)) || 1;
+      function avg(from, to) { var a = 0, c = 0; for (var q = Math.max(0, from); q < to; q++) { a += parts[q].sum; c += parts[q].n; } return c ? a / c : null; }
+      var ra = avg(m - kk, m), oa = avg(m - 2 * kk, m - kk); if (oa === null) oa = ra;
       var slope = (ra - oa) / ((hi - lo) || 1);
       // Hysteresis: an arrow lights past 3 % of the band and goes out under 1 %, so noise on the
       // threshold no longer flaps it orange/grey (MEASURED: SG level, 7 flaps in 8 s at 60x, TMI).
@@ -526,8 +451,35 @@
     // ----------------------------------------------------------------- update --
     // Called once per board render with the live instrument value. One sample in,
     // one sample onto the trace — no interpolation, no invented intermediate points.
+    /* THE BOX AND THE HI/LO TAG (OWNER, 2026-12-18: "We could do a dashed amber box and a solid red box and
+     * color the numbers too ... We could do it with the vital strip too"). Driven by the ANNUNCIATOR, not by
+     * this tile's value band: the driver hands `cue` = { cls, tag } from the active alarms on the tile's
+     * instrument (pwr_board_wiring.js readoutAlarms — critical -> solid red, warning/caution -> dashed amber),
+     * or null. A band is not an alarm: PZR LEVEL LO-LO at 10 % sat in the amber band, and HIGH FLUX at 108.5 %
+     * in none (critic round 1). The digits keep their band colour. Written only on a change. The tag rides
+     * AFTER THE UNIT: the number is pinned to the tile's left edge at a fixed width. */
+    var cueCls = '', cueDir = '';
+    function applyCue(cue) {
+      var c = (cue && cue.cls) || '', d = (cue && c && cue.tag) || '';
+      if (valEl.classList && c !== cueCls) {
+        if (cueCls) valEl.classList.remove(cueCls);
+        if (c) valEl.classList.add(c);
+      }
+      if (unitEl.setAttribute && (d + c) !== (cueDir + cueCls)) {
+        if (d) { unitEl.setAttribute('data-ro-dir', d); unitEl.setAttribute('data-ro-sev', c); }
+        else { unitEl.removeAttribute('data-ro-dir'); unitEl.removeAttribute('data-ro-sev'); }
+      }
+      cueCls = c; cueDir = d;
+    }
+    function forget() { parts = []; lastT = null; drawn = null; }
+    function add(t, v, lo, hi) {
+      var k = Math.floor(t / STEP_S), p = parts[parts.length - 1];
+      if (!p || p.k !== k) parts.push(p = { k: k, n: 0, sum: 0, lo: Infinity, hi: -Infinity });
+      p.n++; p.sum += v; p.lo = Math.min(p.lo, v, lo != null && isFinite(lo) ? lo : v); p.hi = Math.max(p.hi, v, hi != null && isFinite(hi) ? hi : v);
+    }
     function update(props) {
       if (!props) return;
+      if (props.cue !== undefined) applyCue(props.cue);
       var bandsChanged = false;
       ['min', 'max', 'normLo', 'normHi', 'alarmLo', 'alarmHi', 'tripLo', 'tripHi'].forEach(function (k) {
         if (props[k] != null && props[k] !== st[k]) { st[k] = +props[k]; bandsChanged = true; }
@@ -548,105 +500,54 @@
       if (props.unit != null) st.unit = props.unit;
       if (props.decimals != null) st.decimals = Math.max(0, Math.round(+props.decimals));
       // A band change is a SCALE change, so the held axis no longer describes this tile.
-      if (bandsChanged) { rebuildGaugeBands(); held = null; shrinkFor = 0; }
+      if (bandsChanged) { rebuildGaugeBands(); held = null; shrinkFor = 0; drawn = null; }
 
-      // A DISPLAY-UNIT FLIP invalidates the whole buffer. st.min/st.max arrive already
-      // converted but `hist` holds readings in the previous unit, so keeping it would
-      // splice °F onto °C — a step discontinuity in the middle of the trace, and a held
-      // axis fitted to the wrong numbers. Drop it and restart the trace, the same thing a
-      // rewind does. Only the three convertible tiles ever see this; the rest never change key.
+      // A DISPLAY-UNIT FLIP: st.min / st.max arrive converted, so what is remembered has to follow, or a °F stretch would stand beside a °C one.
       if (props.unitKey != null && props.unitKey !== unitKey) {
-        if (unitKey !== null) { hist.length = 0; lastT = null; seeded = false; held = null; shrinkFor = 0; }
-        unitKey = props.unitKey;
+        /* the readings behind it stay, turned into the new unit: v = lin[0] + lin[1] x base (pwr_board_wiring tile()); without `lin` they go */
+        if (unitKey !== null) {
+          var L0 = lin, L1 = props.lin, turn = L0 && L1 ? function (x) { return L1[0] + (x - L0[0]) / L0[1] * L1[1]; } : null;
+          if (turn) parts.forEach(function (p) { p.sum = p.n * turn(p.sum / p.n); p.lo = turn(p.lo); p.hi = turn(p.hi); }); else forget();
+          held = null; shrinkFor = 0; drawn = null;
+        }
+        unitKey = props.unitKey; lin = props.lin || null;
       }
 
-      // Window follows the speed setting. Changing it does NOT clear the buffer — the rows
-      // are timestamped, so widening simply exposes more of what is already there and
-      // narrowing trims on the next pass. A widen therefore leaves the trace occupying the
-      // right-hand fraction of the card until the plant fills it, which is DELIBERATE:
-      // back-filling flat history for a stretch the tile watched and knows was not flat
-      // would be fabricating instrument data (HR1, and departure 1 in the file header).
-      /* `props.speed` is no longer read — the window is fixed (see WINDOW_S). The prop is
-       * still delivered by pwr_board_wiring.js tile() and is deliberately left unused rather
-       * than removed: board_check and the lane_reference golden artifact both build these
-       * props, and dropping a key from that shape is a wider change than this item. It is
-       * inert, not dark: nothing downstream reads it, so nothing can silently depend on it. */
+      /* `props.speed` is delivered and not read: the length is the same at every speed (WINDOW_S). */
 
       // A missing/failed instrument must not push a fabricated sample onto the trace.
       if (props.value == null || !isFinite(+props.value)) { txt(valEl, '—'); return; }
       st.value = +props.value;
 
-      // Sample on SIM time so the window is a true 3 minutes at any speed. A rewind (or a
-      // reload to an earlier state) moves sim time BACKWARDS — drop the stale tail rather
-      // than splicing a pre-rewind trace onto a post-rewind plant.
+      /* ANOTHER RUN (reset, another start, a loaded save: metadata.timeline_epoch) begins with nothing behind it. A REWIND keeps what came before the moment
+       * it goes back to, which did happen, and drops the rest. */
       var t = (props.t != null && isFinite(+props.t)) ? +props.t : null;
+      if (props.epoch !== undefined && props.epoch !== epoch) { epoch = props.epoch; forget(); held = null; shrinkFor = 0; }
       if (t != null && lastT != null && t < lastT) {
-        hist.length = 0; lastT = null; seeded = false;
+        var kB = Math.floor(t / STEP_S);
+        parts = parts.filter(function (p) { return p.k != null && p.k < kB; }); lastT = null; drawn = null;
         held = null; shrinkFor = 0;   // the held axis described the abandoned future
       }
-      // NO PRELOAD (see departure 1 in the file header — the 2026-07-28 flat preload was
-      // removed 2026-08-21 with the rest of the #501 seeds; the trace fills live from the
-      // right). The `seeded` latch still has one job: build() calls update() once with the
-      // authored config value and NO `t` — that untimed sample is a placeholder, not
-      // history, so the first timed sample drops it rather than letting it anchor the trace.
-      if (!seeded && t != null) {
-        seeded = true;
-        hist.length = 0;
-      }
-      // SUB-BROADCAST SAMPLES FIRST, then the broadcast instant. Without them the trace has
-      // one vertex per broadcast, and sim-seconds per broadcast is accel x 0.1 — so at 600x
-      // a 3600 s window holds 6 points across 230 px. The service already folds these on a
-      // fixed SIM-time interval, so vertex density stops depending on speed.
-      //
-      // `t <= lastT` is dropped, which does double duty: it keeps the buffer monotonic, and
-      // it makes a RE-DELIVERED batch a no-op. PwrBoard.render() can legitimately be called
-      // twice with the same snapshot — a display-unit flip does exactly that, and
-      // board_check does it ~20 times — so without the guard those rows would be appended
-      // twice. No sequence bookkeeping needed.
-      //
-      // Absent `props.fine` is a clean no-op: board_check never loads app.js, so nothing
-      // sets RD.ChartFine there and the tile simply falls back to broadcast-rate sampling.
-      if (props.fine && props.fine.length && t != null) {
+      if (t != null && parts.length && parts[0].k == null) parts = [];   // build()'s untimed placeholder is not history
+      // The fine samples between two broadcasts first, then the broadcast's own instant. A batch delivered twice (a unit flip renders the same snapshot again) adds nothing.
+      if (props.fine && t != null && lastT != null) {   // not on the first picture of a run or after a rewind: those rows can be the old run's
         for (var fi = 0; fi < props.fine.length; fi++) {
           var fr = props.fine[fi];
-          if (fr.t == null || !isFinite(fr.t)) continue;
-          if (lastT != null && fr.t <= lastT) continue;
-          if (fr.t >= t) continue;                  // the broadcast row below owns that instant
-          hist.push({ t: fr.t, v: fr.v, lo: fr.lo, hi: fr.hi });
-          lastT = fr.t;
+          if (fr.t == null || !isFinite(fr.t) || !isFinite(fr.v) || (lastT != null && fr.t <= lastT) || fr.t >= t) continue;
+          add(fr.t, fr.v, fr.lo, fr.hi); lastT = fr.t;
         }
       }
-      // One sample per update. The board renders once per broadcast, and paint() decimates
-      // to one bucket per pixel, so there is no interval gate here and no need for one.
-      // (Three comments used to describe committing "every SAMPLE_S of SIM time". There is
-      // no SAMPLE_S — it was named in prose only, never declared, and no gate existed. They
-      // were leftovers of a superseded design, and self-contradictory: the same blocks went
-      // on to say "Sample EVERY update … position the trace by TIME, not by index".)
+      if (t == null) parts = [{ k: null, n: 1, sum: st.value, lo: st.value, hi: st.value }];
+      else if (lastT == null || t > lastT) add(t, st.value);
       lastT = t;
-      hist.push({ t: t, v: st.value });
-      // Drop by TIME, not by count, so the window is honest at any acceleration.
-      if (t != null) {
-        var cut = t - winS, d = 0;
-        while (d < hist.length && hist[d].t != null && hist[d].t < cut) d++;
-        if (d) hist.splice(0, d);
-      }
-      // Over budget: THIN the older half rather than truncating the oldest rows. Truncating
-      // silently shortens the window exactly when it matters — at the 20 Hz transient
-      // cadence the old flat cap turned a "3 minute" trace into ~2.4 minutes mid-event.
-      // Halving the old half keeps the full span at lower resolution, and the buckets it
-      // feeds carry min/max, so thinning cannot hide a spike either.
-      if (hist.length > ROW_BUDGET) {
-        var halfway = hist.length >> 1, kept = [];
-        for (var z = 0; z < halfway; z += 2) kept.push(hist[z]);
-        hist = kept.concat(hist.slice(halfway));
-      }
+      if (t != null) { var kO = Math.floor((t - WINDOW_S) / STEP_S), d = 0; while (d < parts.length && parts[d].k < kO) d++; if (d) parts.splice(0, d); }
       paint();
     }
 
     // Discard history — used when the sim rewinds or reloads, so the trace does not
     // splice a pre-rewind tail onto a post-rewind plant.
     function reset() {
-      hist.length = 0; lastT = null; seeded = false; heldRegion = null;
+      forget(); heldRegion = null;
       held = null; shrinkFor = 0;
       txt(valEl, '—');
     }
@@ -654,6 +555,7 @@
     rebuildGaugeBands();
     if (cfg.value != null && isFinite(+cfg.value)) update({ value: +cfg.value });
 
-    return { el: root, update: update, reset: reset, destroy: function () {} };
+    return { el: root, update: update, reset: reset, destroy: function () {},
+      trace: function () { return { parts: parts, t: lastT, drawn: drawn, line: segsG, dot: dotEl }; } };   // read by test/verify_vital_trend.js
   }
 })();

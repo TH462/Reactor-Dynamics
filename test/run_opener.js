@@ -63,7 +63,7 @@ function I(s, id) { return s.instruments[id]; }
 var INST = ['mwe_output', 'primary_pressure', 'tavg', 'steam_dump_valve', 'power_range', 'pzr_spray_flow'];
 var ALARMS = ['pzr_pressure_low', 'cooldown_rate_high'];
 function rec(s) {
-  var o = { instruments: {}, true_state: {}, control_state: { spray_auto: s.control_state.spray_auto },
+  var o = { instruments: {}, true_state: {}, control_state: { spray_auto: s.control_state.spray_auto, steam_demand_mwe: s.control_state.steam_demand_mwe },
             rps_state: { scrammed: !!(s.rps_state && s.rps_state.scrammed) },
             metadata: { time_acceleration: s.metadata.time_acceleration },
             instructor: s.instructor,
@@ -73,7 +73,7 @@ function rec(s) {
   var rg = (s.control_state.rod_groups || []).filter(function (g) { return g.id === 'control_rods'; })[0];
   o.control_state.rods_moving = !!(rg && rg.moving);
   o.control_state.bank_steps = rg ? rg.steps : null;   // the board's step counter (o4_wrong reads it)
-  ['rod_steps', 'pzr_heater_kw', 'core_heat_pct', 'decay_heat_pct', 'turbine_tripped', 'tref_c'].forEach(function (k) { o.true_state[k] = s.true_state[k]; });
+  ['rod_steps', 'pzr_heater_kw', 'core_heat_pct', 'decay_heat_pct', 'turbine_tripped', 'tref_c', 'mwe_output'].forEach(function (k) { o.true_state[k] = s.true_state[k]; });
   o.alarm = {};   // the lit state of the alarms a line names (#811 layman pass 2)
   (s.alarms || []).forEach(function (a) { if (ALARMS.indexOf(a.id) !== -1) o.alarm[a.id] = a.state !== 'clear'; });
   return o;
@@ -214,23 +214,25 @@ function fiddle(until) {
   for (var t = 2; t <= until; t += 6) a.push({ at: t, cmd: { action: 'set_spray', auto: true } });
   return a;
 }
+/* #959: a cut walks at the turbine card's RATE (default 5 %/min), the dump stays shut, so every default-RATE route takes
+ * o3_small and none says the dump-open o5_settled line. */
 var ROUTE_PATH = {
-  typical:   ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
+  typical:   ['o0_hello', 'o1_load', 'o2_watch', 'o3_small', 'o4_rods', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
   mistake:   ['o0_hello', 'o1_load', 'o2_watch', 'o3_small', 'o4_rods', 'o4_wrong', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o10_help', 'o11_trip', 'o12_settle', 'o13_end'],
-  hands_off: ['o0_hello', 'o1_load', 'o1_help', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o6_help', 'o7_spray_watch', 'o8_auto', 'o8_help', 'o9_heaters', 'o10_scram', 'o10_help', 'o11_trip', 'o12_settle', 'o13_end'],
-  show_me:   ['o0_hello', 'o1_load', 'o1_help', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o6_help', 'o7_spray_watch', 'o8_auto', 'o8_help', 'o9_heaters', 'o10_scram', 'o10_help', 'o11_trip', 'o12_settle', 'o13_end'],
-  fiddler:   ['o0_hello', 'o1_load', 'o1_help', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o6_help', 'o7_spray_watch', 'o8_auto', 'o8_help', 'o9_heaters', 'o10_scram', 'o10_help', 'o11_trip', 'o12_settle', 'o13_end'],
+  hands_off: ['o0_hello', 'o1_load', 'o1_help', 'o2_watch', 'o3_small', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o6_help', 'o7_spray_watch', 'o8_auto', 'o8_help', 'o9_heaters', 'o10_scram', 'o10_help', 'o11_trip', 'o12_settle', 'o13_end'],
+  show_me:   ['o0_hello', 'o1_load', 'o1_help', 'o2_watch', 'o3_small', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o6_help', 'o7_spray_watch', 'o8_auto', 'o8_help', 'o9_heaters', 'o10_scram', 'o10_help', 'o11_trip', 'o12_settle', 'o13_end'],
+  fiddler:   ['o0_hello', 'o1_load', 'o1_help', 'o2_watch', 'o3_small', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o6_help', 'o7_spray_watch', 'o8_auto', 'o8_help', 'o9_heaters', 'o10_scram', 'o10_help', 'o11_trip', 'o12_settle', 'o13_end'],
   /* #768 (1/T Doppler, 2026-11-18): no o5_settled on partial_rods. 6 + the help's 40 = 46 steps take power to 80.6 % with the
    * dump SHUT (0 %) when the watch decides (~40 s in), so "the steam dump stays a little open" would be false (linear term: 82.6 %, dump 11 %) */
-  partial_rods: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
-  stop20: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_help_more', 'o5_rods_watch', 'o5_settled', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
+  partial_rods: ['o0_hello', 'o1_load', 'o2_watch', 'o3_small', 'o4_rods', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
+  stop20: ['o0_hello', 'o1_load', 'o2_watch', 'o3_small', 'o4_rods', 'o4_help_more', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
   // o5_settled was said here from 1.9.4 to rc2: 31 steps settled at 83.9 % (84.3 % before the vessel-head change), dump open.
   // FLIPPED BACK at rc3 (#872 shrink and swell): when the reading hold lets o5's branches decide (+40 s), power reads 84.0x %, a
   // hair over the line's 80-84 band, so the line is correctly not said (MEASURED, seed 42: rc2 83.9 % at the decision; rc3
   // 84.1-84.5 % over +4..+19 s, 83.8-84.0 % at +24..+41 s, dump 15-18 % open). A route on the band edge: if it flips again,
   // check the line is true, then move this.
-  steps30: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
-  show_me_wrong: ['o0_hello', 'o1_load', 'o2_watch', 'o3_dump', 'o4_rods', 'o4_wrong', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
+  steps30: ['o0_hello', 'o1_load', 'o2_watch', 'o3_small', 'o4_rods', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
+  show_me_wrong: ['o0_hello', 'o1_load', 'o2_watch', 'o3_small', 'o4_rods', 'o4_wrong', 'o4_help', 'o5_rods_watch', 'o6_spray', 'o7_spray_watch', 'o8_auto', 'o9_heaters', 'o10_scram', 'o11_trip', 'o12_settle', 'o13_end'],
 };
 /* WHEN each help arrived, in sim seconds after its ask (#811, 2026-10-09). Show me: within a few
  * seconds of the press (route time + the pass it lands on). The fiddler: at the authored window,
@@ -481,7 +483,17 @@ Object.keys(ROUTES).forEach(function (name) {
     var p0 = psi(I(s0, 'primary_pressure')), t0 = degF(I(s0, 'tavg'));
 
     // 1. load cut — the generator follows the dial and the primary heats up
-    ck('o2: generator below 96 MWe when the watch starts', I(S.o2_watch, 'mwe_output').toFixed(1), I(S.o2_watch, 'mwe_output') < 96, '< 96');
+    /* RE-FORMED 2026-12-18 (steam-path lag, owner rulings "1" / "Let's make it a 5 second lag"): the show_me route enters
+     * o2_watch 1 s after o1_help sets the cut, and 1 s into a 5 MWe/min walk the LOAD reference is at 99.92 while the
+     * generator, now trailing the valves through the steam path, reads 99.97 -- above the old `< 99.95` on the wattmeter.
+     * The claim was "the cut walks at RATE and has begun": asserted now on the walked reference (control_state.steam_demand_mwe, the turbine's own load target), and
+     * the generator merely below 100. Validated against the old form: pre-lag both halves pass on every route (the old
+     * gauge read 99.92 here); a cut never given (target 100) still fails both halves. */
+    ck('o2: the cut has begun when the watch starts -- the walked load reference has left 100 MWe and the generator is following (#959: the cut walks at RATE)',
+       S.o2_watch.control_state.steam_demand_mwe.toFixed(2) + ' / ' + S.o2_watch.true_state.mwe_output.toFixed(3),
+       /* the generator half on TRUE output (critic LOW 1): the step is ~0.03 MWe against the wattmeter's ~0.2 MWe noise,
+        * so the gauge would grade the seed, not the plant */
+       S.o2_watch.control_state.steam_demand_mwe < 99.95 && S.o2_watch.true_state.mwe_output < 100 - 1e-3, 'target < 99.95, generator (true) < 100');
     var o3 = S.o3_dump ? 'o3_dump' : 'o3_small', S3 = S[o3];
     var pk = max(window_(r, 'o1_load', o3, function (s) { return psi(I(s, 'primary_pressure')); }));
     var tk = max(window_(r, 'o1_load', 'o4_rods', function (s) { return degF(I(s, 'tavg')); }));
@@ -543,7 +555,9 @@ Object.keys(ROUTES).forEach(function (name) {
     }
     var dump5 = max(window_(r, 'o5_rods_watch', 'o6_spray', function (s) { return I(s, 'steam_dump_valve'); }));
     if (dump5 < 1) ck('o5_settled not said with the dump shut', 'dump max ' + dump5.toFixed(1) + ' %, line ' + (S.o5_settled ? 'SAID' : 'not said'), !S.o5_settled, 'not said');
-    if (name === 'typical') ck('o5_settled: said on the typical route', String(!!S.o5_settled), !!S.o5_settled, 'true');
+    /* #959: at the default RATE the dump never opens, so the typical route no longer reaches o5_settled (nor o3_dump); both
+     * remain for a player who raised RATE first. UNVERIFIED on a fast-RATE route: no route here drives one yet. */
+    if (name === 'typical') ck('o5_settled: NOT said on the typical route (default RATE, dump shut)', String(!!S.o5_settled), !S.o5_settled, 'false');
 
     // 3. pressure — spray drops it, heaters rebuild it
     ck('o7: spray flowing', I(S.o7_spray_watch, 'pzr_spray_flow').toFixed(0) + ' %', I(S.o7_spray_watch, 'pzr_spray_flow') > 30, '> 30 %');

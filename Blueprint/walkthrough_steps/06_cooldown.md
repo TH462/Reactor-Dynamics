@@ -1,6 +1,6 @@
 # Cooldown to Mode 5, Cold Shutdown
 
-**Walkthrough id: `pwr_cooldown`  ·  16 steps**
+**Walkthrough id: `pwr_cooldown`  ·  14 steps**
 
 > Edit this freely — it is the step text, and it is what the sim is brought down to.
 >
@@ -12,125 +12,122 @@
 > warp it belongs to. Background closes the step. Agent notes go at the END of the file, never
 > between the steps.
 
+> **#969 (2026-12-22):** the step text below was written out from the shipped pool (`ui/manual_procedures.js`)
+> after the plain-language pass (`Blueprint/RULINGS.md`, `CHECKLIST_WRITING_GUIDE.md` §5 W8). Older step numbers
+> and wording in the records at the end are in git history.
+
 ---
 
-1. Add the boron a cold core needs before any cooling starts.
+1. Add the boron a cold reactor needs before any cooling starts.
 
 *Cold water makes the chain reaction easier, so the boron goes in first.*
 
-()1a. Check ON is lit on the BORON card. If ON is not lit, press ON.
+()1a. Set the boron target to 938 ppm: type it in the BORON card's 0-2500 ppm box, press Enter, and check BORON STATUS reads BORATING.
 
-()1b. Set the boron target to 920 ppm: type it in the BORON card's 0-2500 ppm box, press Enter, and check BORON STATUS reads BORATING.
-
-()1c. Wait for BORON CHEM to read 880 ppm or more.
+()1b. Wait for BORON CHEM to read 880 ppm or more.
 
 Suggested time warp: 600×.
 
-Note: About 55 plant-minutes to 880 ppm, 65 coming from full power. Do not start cooling until BORON CHEM reads 880 ppm.
+Note: Do not start cooling until BORON CHEM reads 880 ppm. If the reactor was running earlier today, you may see an alarm: Condenser Hotwell Level High. The steam dump is still carrying heat away, and its steam turns back to water in the condenser. This is normal.
 
 Background
 
-Cold water adds reactivity, so a core that is safely shut down hot needs more boron to stay that way cold: 938 ppm at 122 °F. The boron goes in before the cold arrives.
+Cold water strengthens the chain reaction. A reactor that is safely shut down while hot needs more boron to stay shut down when cold: 938 ppm at 122 °F. The boron goes in before the water cools.
 
-[HIGHLIGHTED: Boron ON, Boron Target (pulsing); Boron Status, Boron Concentration (steady)]
+[HIGHLIGHTED: Boron Target (pulsing); Boron Status, Boron Concentration (steady)]
 
 
-
-2. Bring pressure under the point where the low-pressure protection can be blocked.
+2. Lower the pressure so the low-pressure protection can be blocked.
 
 *The plant only lets you block its low-pressure protection below 1972 psi.*
 
-()2a. Lower SET PZR PRESSURE to 1900 psi and wait for PRIMARY PRESSURE to read below 1972 psi.
+()2a. Type 1900 into SET PZR PRESSURE and press Enter, then wait for PRIMARY PRESSURE to read below 1972 psi.
+
+Note: Expect two alarms. Pressure Relief Valve Open lights as you lower the setpoint, because the valve opens when pressure is 100 psi above the setpoint. It clears about 25 plant-seconds later, once pressure has fallen. Pressurizer Pressure Low lights below 2150 psi and stays on, because you are lowering the pressure on purpose. This is normal.
 
 Suggested time warp: 1×.
 
-Note: Pressure Relief Valve Open and Pressurizer Pressure Low come in: expected. The relief valve closes by itself after about ten plant-seconds.
-
 Background
 
-On a running plant falling pressure means a leak, so two protections trip on it. They can only be blocked below 1972 psi. This step only unlocks the next one; it is not the depressurization.
+On a running plant, falling pressure means a leak, so two protections act on it, at 1775 psi and 1715 psi (the figures on the TRIP BLOCKS rows). You can block them only below 1972 psi. This step only makes the next one possible. The main pressure drop comes later.
 
 [HIGHLIGHTED: Pressure SP (pulsing); Primary Pressure (steady)]
 
 
+3. Block the protection that would mistake the cooldown for a leak.
 
-3. Block the protection that would read the cooldown as a leak.
-
-*Left on, it would trip the reactor and start the emergency injection pumps.*
+*Left on, it would send another reactor trip and start the emergency injection pumps.*
 
 ()3a. Press TRIP BLOCKS on the ROD CONTROL card, then press BLOCK on the PZR PRESS LO-LO row. Check the row reads BLOCKED.
 
 ()3b. Press BLOCK on the SI REACTOR TRIP row. Check the row reads BLOCKED.
 
-()3c. Press STOP on the ECCS card, even if it is already lit.
+()3c. Press STOP on the ECCS card. The AUTO light goes out, so emergency injection will not start by itself during the cooldown.
 
 Suggested time warp: 1×.
 
 Background
 
-To the protection, pressure falling on a hot plant looks exactly like a leak. STOP keeps the injection pump idle; it does not disarm safety injection, which would still start the pump.
+To the protection, pressure falling on a hot plant looks exactly like a leak. Blocking SI REACTOR TRIP keeps the injection signal off, and blocking PZR PRESS LO-LO keeps the reactor from tripping. STOP takes the injection pumps out of AUTO, as a second safeguard.
 
 [HIGHLIGHTED: Trip Blocks, ECCS — Stop (pulsing); HPI/LPI (steady)]
 
 
+4. Cool the plant with the steam dump until residual heat removal (RHR) can take over.
 
-4. Cool the plant on the steam dump to where RHR can take over.
+*The steam dump sets the steam pressure, and the steam pressure sets the temperature of the reactor water.*
 
-*The steam pressure the dump holds sets the temperature the reactor water follows down.*
-
-()4a. Check STEAM DUMP AUTO is lit and the status word at the top right of the card reads STM PRESS. If not, press AUTO until it reads STM PRESS.
-
-Suggested time warp: 1×.
-
-Note: If the status reads TAVG, the dump holds temperature and ignores DUMP SETPOINT.
-
-()4b. Type 120 into DUMP SETPOINT.
+()4a. Check STEAM DUMP AUTO is green and the status word at the top right of the card reads STM PRESS. If not, press AUTO.
 
 Suggested time warp: 1×.
 
-Note: The dump walks STEAM PRESS down to 120 by itself at about 60 °F per hour; its status reads RAMPING meanwhile. The clock moves to 60× by itself.
+()4b. Type 120 into DUMP SETPOINT and press Enter.
 
-()4c. Wait for AVG COOLANT TEMPERATURE to read below 347 °F.
+Suggested time warp: 1×.
 
-Suggested time warp: 60×.
+Note: The STEAM DUMP status reads RAMPING while it lowers SG PRESS to 120 psi by itself. It keeps reading RAMPING until SG PRESS settles near 120 psi, about 2 plant-minutes after the AVG COOLANT TEMPERATURE line is ticked.
 
-Note: COOLDOWN RATE holds near -60, which is 60 °F per hour. Low Coolant Temperature (near 530 °F) and Shutdown Cooling Not In Service are expected. About three and a half hours.
+()4c. Watch SG PRESS and AVG COOLANT TEMPERATURE fall together, on the tiles and the chart, until AVG COOLANT TEMPERATURE reads below 347 °F.
+
+Suggested time warp: 600×. This takes about 20 seconds, and the chart records the whole fall.
+
+Note: Expect three alarms as the plant cools. Low Coolant Temperature lights near 532 °F, because you are cooling the water on purpose. Condenser Hotwell Level High lights because the dumped steam turns back to water in the condenser; the extra flows back to the storage tank. Shutdown Cooling Not In Service lights near 350 °F, because RHR is not connected until step 9. This is normal.
+
+Suggested time warp: 600×.
 
 Background
 
-Lower steam pressure means a lower boiling point, and the reactor water follows it down. At 120 psi steam boils at about 341 °F, where RHR can take over. STEAM PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit; a real operator paces this by hand, here the controller does it.
+Water boils at a lower temperature when its pressure is lower, and the reactor water cools along with the steam. At 120 psi steam boils at about 341 °F, where RHR can take over. SG PRESS falls fast at first and slowly near the end. The controller holds about 60 °F per hour, under the 100 °F per hour limit. A real operator controls this rate by hand.
 
-[HIGHLIGHTED: Steam Dump — Auto, Dump Setpoint (pulsing); Steam Dump Status, Tavg (steady)]
+[HIGHLIGHTED: Steam Dump — Auto, Dump Setpoint (pulsing); Steam Dump Status, Tavg, SG Pressure (steady)]
 
 
+5. Lower the pressure setpoint as far as it goes.
 
-5. Take the pressure setpoint to the bottom of its range.
+*The setpoint box stops at 1700 psi. Below that, you lower the pressure by hand.*
 
-*The setpoint box stops at 1700 psi; below that, pressure comes down by hand.*
+()5a. Type 1700 into SET PZR PRESSURE (its lowest) and press Enter, then wait for PRIMARY PRESSURE to read below 1770 psi.
 
-()5a. Lower SET PZR PRESSURE to 1700 psi, as low as the box goes, and wait for PRIMARY PRESSURE to read below 1770 psi.
+Note: Expect an alarm for about ten plant-seconds: Pressure Relief Valve Open. The valve opens when pressure is 100 psi above the setpoint, and you just lowered the setpoint by 200 psi. This is normal.
 
 Suggested time warp: 1×.
 
-Note: Pressure Relief Valve Open comes in again for about five plant-seconds: expected.
-
 Background
 
-Below 1700 psi the heaters have nothing to hold. A real cooldown leaves the setpoint there and lowers pressure with the spray.
+Below 1700 psi the heaters have no target to hold. A real cooldown leaves the setpoint there and lowers the pressure with the spray.
 
 [HIGHLIGHTED: Pressure SP (pulsing); Primary Pressure (steady)]
 
 
+6. Turn off the heaters and lower the pressure with the spray.
 
-6. Hand pressure control from the heaters to the spray.
-
-*The spray lowers pressure only once the heaters stop boiling the water back.*
+*The spray lowers pressure only once the heaters stop making new steam.*
 
 ()6a. Press OFF under HEATER.
 
 Suggested time warp: 1×.
 
-Note: Heaters first: left in AUTO they boil the water back and pressure climbs instead of falling.
+Note: Turn off the heaters first. In AUTO they keep making steam, and pressure rises instead of falling.
 
 ()6b. Type 50 in the box under SPRAY and press Enter, then press MANUAL under SPRAY. Not more than 50 %.
 
@@ -138,210 +135,185 @@ Note: Heaters first: left in AUTO they boil the water back and pressure climbs i
 
 Suggested time warp: 5×.
 
-Note: At 100 % a high pressurizer fills and the spray shuts itself off. At 50 % pressure falls about 3 psi a second.
+Note: At 50 % spray, pressure falls about 3 psi a second, so this takes under a minute. Just below 1615 psi the clock stays at 1×. Expect an alarm there: Accumulators Still Lined Up. This is normal, and it goes out when you close the accumulator valve in step 7. SUBCOOLING MARGIN stays at 149 °F, the top of its scale, until PRIMARY PRESSURE falls to about 600 psi. From there you can watch it fall.
+
+Suggested time warp: 1×.
 
 Background
 
-Spray condenses steam in the pressurizer and pressure falls. Lowering pressure spends SUBCOOLING MARGIN, how far the reactor water is below boiling, and it has to stay positive.
+Spray condenses steam in the pressurizer, so pressure falls. Lower pressure also shrinks SUBCOOLING MARGIN, how far the reactor water is below boiling. That margin has to stay above zero.
 
 [HIGHLIGHTED: Pressurizer Heater — Off, Pressurizer Spray — Manual (pulsing); Pressurizer Heaters (PZR), Pressurizer Spray (PZR), Primary Pressure (steady)]
 
 
+7. Close the accumulator valve while PRIMARY PRESSURE is between 1615 and 665 psi.
 
-7. Isolate the accumulators while pressure is inside their window.
-
-*Closed inside the window, the tanks stay full for the next heatup.*
+*If you close the valve in that range, the tanks stay full for the next heatup.*
 
 ()7a. Close the accumulator valve while PRIMARY PRESSURE is 1615 to 665 psi, and check the ACCUMULATORS tile reads ISOLATED.
 
 Suggested time warp: 1×.
 
-Note: The valve sits just above the ACCUMULATORS tile, left of ECCS INJ FLOW. At 50 % spray the window is about 8 plant-minutes.
+Note: The valve symbol is just above the ACCUMULATORS tile, left of ECCS INJ FLOW. At 50 % spray you have about 8 plant-minutes. The clock stays at 1× until the valve is shut.
 
 Background
 
-The heatup's window, in reverse. Above 1615 psi the valve has no power; below 665 psi the nitrogen in the tanks pushes their water into the plant.
+The accumulators are tanks of water and boron, pushed by nitrogen gas. Above 1615 psi their valve has no power. Below 665 psi the nitrogen pushes the water into the plant.
 
 [HIGHLIGHTED: Accumulator valve (pulsing); Accumulators, Primary Pressure (steady)]
 
 
+8. Keep the spray on until pressure is under the RHR limit.
 
-8. Bring pressure under the RHR limit on the spray.
-
-*RHR cannot be aligned above 440 psi; the spray takes pressure that low.*
+*You cannot connect RHR above 440 psi. The spray brings the pressure down that low.*
 
 ()8a. Wait for PRIMARY PRESSURE to read below 413 psi.
 
 Suggested time warp: 60×.
 
-Note: About 10 to 13 plant-minutes. If PRESSURIZER LEVEL climbs past 80 %, lower SPRAY.
+Note: If PRESSURIZER LEVEL rises past 80 %, lower SPRAY.
 
 Background
 
-ALIGN on the RHR card refuses above 440 psi. Shut the spray now and pressure bounces back over that. SUBCOOLING MARGIN stays well above 100 °F on this spray.
+ALIGN on the RHR card does not work above 440 psi, so leave the spray running. If you shut it now, pressure stops falling, or rises again, and stays above that limit. SUBCOOLING MARGIN stays above 100 °F in this step.
 
 [HIGHLIGHTED: Pressurizer Spray (PZR), Primary Pressure, Pressurizer Level (steady)]
 
 
+9. Connect RHR to the reactor water so it can cool the plant.
 
-9. Put RHR in service as the cooldown loop.
+*From here until the plant is cold, RHR carries the heat out.*
 
-*From here to cold, RHR carries the heat out of the plant.*
+()9a. Type 7 into HX SPLIT on the RHR card and press Enter.
 
-()9a. Press ALIGN on the RHR card.
-
-()9b. Set HX SPLIT to 7 %.
+()9b. Press ALIGN on the RHR card.
 
 Suggested time warp: 1×.
 
 Background
 
-ALIGN opens RHR's suction valve, allowed only below 440 psi. HX SPLIT, the share of the loop through the heat exchanger, is now the cooldown throttle; 7 % is a gentle start.
+ALIGN opens RHR's inlet valve, which the plant allows only below 440 psi. HX SPLIT is the share of the flow that goes through the heat exchanger, so it now sets how fast the plant cools. It may read 100 %, so you turn it down before you connect RHR. 7 % is a gentle start.
 
 [HIGHLIGHTED: RHR — Align, RHR — HX Split (pulsing); Residual Heat Removal (RHR), Primary Pressure (steady)]
 
 
+10. Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.
 
-10. Take the reactor coolant pumps off now that RHR is circulating.
+*RHR now moves the water, so the reactor coolant pumps only add heat.*
 
-*With RHR circulating, the reactor coolant pumps are only adding heat.*
+()10a. Press OFF beside the reactor coolant pump, above RCP FLOW, and check RCP FLOW falls below 50 %.
 
-()10a. Press OFF beside the reactor coolant pump, above RCP FLOW, and check the pumps coast down.
+()10b. Press STOP on the AUX FEED WATER card and check STOP is lit. RHR now removes the heat, so the steam generator does not need more water.
 
 Suggested time warp: 1×.
 
 Background
 
-The spray stays on: the hot pressurizer shell keeps boiling water off and pushing pressure up. With the heaters off and the setpoint stopped at 1700 psi, the spray is all that removes that heat.
+The spray stays on. The metal of the pressurizer is still hot, so it keeps boiling water and pushing pressure up. With the heaters off and the setpoint at its lowest, 1700 psi, only the spray removes that heat.
 
 [HIGHLIGHTED: RCP — Off (pulsing); RCP ON/OFF (steady)]
 
 
+11. Cool the plant with RHR into Mode 5, staying under 100 °F per hour.
 
-11. Cool on RHR into Mode 5, inside the 100 °F per hour limit.
+*HX SPLIT controls how fast the plant cools, and COOLDOWN RATE shows the result.*
 
-*HX SPLIT is the cooldown throttle; COOLDOWN RATE shows what it is doing.*
-
-()11a. Raise HX SPLIT to 8 %.
+()11a. Type 11 into HX SPLIT and press Enter.
 
 Suggested time warp: 1×.
 
-()11b. Wait for SUBCOOLING MARGIN to fall to 32 °F.
+()11b. Wait for SUBCOOLING MARGIN to fall to 47 °F, with the spray still on. You shut the spray next.
 
-Suggested time warp: 60×: at 600× the margin can fall 10 °F between two glances.
+Suggested time warp: 60×. At 600× the margin can fall 10 °F between two looks at the gauge.
 
-Note: The spray keeps taking SUBCOOLING MARGIN down; Low Subcooling Margin comes in at 20 °F. Shutting the spray early lets pressure climb back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL. The clock moves to 60× by itself once HX SPLIT is raised.
+Note: If you shut the spray before this, pressure rises back over the RHR limit. If OFF is already lit under SPRAY, type 50 in its box, press Enter, then press MANUAL.
 
-()11c. When SUBCOOLING MARGIN reads below 30 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.
+()11c. When SUBCOOLING MARGIN reads below 45 °F, press OFF under SPRAY on the PRESSURIZER (PZR) card.
+
+Suggested time warp: 10× while you wait to shut the spray.
+
+Note: Do not wait long. Below 40 °F, water boils at the top of the reactor vessel: PRESSURIZER LEVEL jumps up, then drops when you press OFF.
+
+()11d. Raise or lower HX SPLIT to hold COOLDOWN RATE between -50 and -90 °F per hour, until AVG COOLANT TEMPERATURE reads below 199 °F.
+
+Suggested time warp: 60×. 10 plant-minutes take 10 seconds.
+
+Note: Read COOLDOWN RATE every 10 plant-minutes. If the plant cools slower than -50 °F per hour, for example -20 or 0, raise HX SPLIT by 3. If it cools faster than -90 °F per hour, lower HX SPLIT by 3. The reading takes about 10 plant-minutes to show the effect of a change.
 
 Suggested time warp: 60×.
 
-()11d. Wait for AVG COOLANT TEMPERATURE to read below 199 °F.
-
-Suggested time warp: 600×.
-
-Note: Keep COOLDOWN RATE under 100 °F per hour; a reading of -83 is 83 °F per hour. If Cooldown Rate High comes in, lower HX SPLIT. Once the spray is shut, SUBCOOLING MARGIN climbs back to about 150 °F or more.
+Note: COOLDOWN RATE reads negative while the plant cools. If the Cooldown Rate High alarm lights, lower HX SPLIT by 3.
 
 Background
 
-At 8 % the COOLDOWN RATE tile peaks at about 85 to 95 °F per hour, then eases off. The limit is 100 °F in any one hour; the tile averages over a shorter time and reads higher, so Cooldown Rate High is an early warning, not a breach. At 9 % the tile reaches about 100 °F per hour and can set off the alarm while the water cools about 93 °F in its worst hour; 12 % reads about 125 °F per hour and cools more than 100 °F in an hour. A higher HX SPLIT cools faster and spends SUBCOOLING MARGIN faster.
+A reactor that has shut down still makes heat, called decay heat. RHR has to remove that heat before it can cool the plant, so the HX SPLIT you need depends on how long ago the reactor was running. If it ran at full power 4 plant-hours ago, you need about 20 to 45 %. If it has been shut down for months, about 11 to 17 % is enough. As the water cools, the same HX SPLIT removes less heat, so you raise it as you go. The limit is 100 °F in any one hour. The tile averages over a shorter time and reads higher, so the Cooldown Rate High alarm is an early warning. It does not mean you passed the limit.
 
-[HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Tavg (steady)]
+[HIGHLIGHTED: RHR — HX Split, Pressurizer Spray — Off, Pressurizer Spray — Manual (pulsing); Residual Heat Removal (RHR), Pressurizer Spray (PZR), Subcooling Margin, Primary Pressure, Tavg (steady)]
 
 
+12. Check the spray is shut now that the plant is cold.
 
-12. Shut the spray now that the plant is cold.
+*The metal of the pressurizer has given up most of its stored heat, so the spray has little left to remove.*
 
-*The pressurizer shell has given up its stored heat, so the spray has nothing left to remove.*
-
-()12a. Press OFF under SPRAY on the PRESSURIZER (PZR) card, if step 11 has not already.
+()12a. Check OFF is lit under SPRAY on the PRESSURIZER (PZR) card. If it is not, press it.
 
 Suggested time warp: 1×.
 
 Background
 
-Shut the spray and pressure sits where it is. This is the Cold Shutdown preset's lineup: heaters off, spray in hand and shut.
+With the spray shut, pressure rises about 1 psi a plant-minute. The heaters are off and the spray is shut, the same as in the Cold Shutdown starting condition.
 
 [HIGHLIGHTED: Pressurizer Spray — Off (pulsing); Pressurizer Spray (PZR) (steady)]
 
 
-
 13. Confirm the plant is in Mode 5, Cold Shutdown.
 
-*Confirming the end state catches a plant still above 199 °F or a pump still running.*
+*RHR is the only thing removing heat now, and the next heatup needs full accumulators.*
 
 ()13a. Check AVG COOLANT TEMPERATURE reads below 199 °F.
 
-()13b. Check OFF is lit on the RCP FLOW card.
+()13b. Check OFF is lit beside the reactor coolant pump, above RCP FLOW.
+
+()13c. Check the ACCUMULATORS tile reads 100 % and ISOLATED.
+
+()13d. Check ALIGN is lit on the RHR card.
+
+()13e. Check HX SPLIT reads above 0 %.
 
 Suggested time warp: 1×.
 
-Note: PRIMARY PRESSURE reads about 170 to 280 psi; it crept up after the spray shut, which is expected. ALIGN on the RHR card is checked in step 15.
+Note: PRIMARY PRESSURE reads about 330 to 415 psi. It rises about 1 psi a plant-minute, goes no higher than about 415 psi, then falls again. RHR stays on, because the 440 psi limit applies only to pressing ALIGN. SHUTDOWN ROD POSITION reads 0 if you came here from the shutdown walkthrough and 627 if you started from this one. Either is fine, because Mode 5 depends on coolant temperature and boron, not rod position.
 
 Background
 
-Cold shutdown: water below 199 °F, pumps off, RHR carrying the heat, pressure low with the spray shut. The heatup walkthrough takes it back up.
+In Cold Shutdown the water is below 199 °F, the pumps are off, RHR carries the heat, and pressure is low with the spray shut. The accumulators you shut off must still be full for the next heatup. If RHR's inlet valve closed, the decay heat would have nowhere to go. The heatup walkthrough warms the plant up again.
 
-[HIGHLIGHTED: Tavg, Primary Pressure (steady)]
-
-
-
-14. Confirm the accumulators are still full and isolated.
-
-*The next heatup opens the tanks again; empty, they are a missing safety system.*
-
-()14a. Check the ACCUMULATORS tile reads 100 % and ISOLATED.
-
-Suggested time warp: 1×.
-
-Background
-
-You isolated the tanks so they would not empty into a depressurized plant. They must still be full when the next heatup opens them inside its window.
-
-[HIGHLIGHTED: Accumulators (steady)]
+[HIGHLIGHTED: Tavg, Primary Pressure, Accumulators, Residual Heat Removal (RHR) (steady)]
 
 
+14. Get the plant ready for the next heatup.
 
-15. Confirm RHR is carrying the heat.
+*If DUMP SETPOINT stays at 120 psi, the dump cools the plant again during the next heatup.*
 
-*RHR is the only thing removing heat now.*
+()14a. If SCRAM reads SCRAMMED / PRESS TO RESET, press it once. If it reads SCRAM / PRESS TO ARM, there is nothing to reset, so go on.
 
-()15a. Check ALIGN is lit on the RHR card.
+Note: No rod moves until the scram is reset.
 
-()15b. Check HX SPLIT reads above 0 %.
+()14b. If SHUTDOWN ROD POSITION already reads 0 of 627, the bank is in. Otherwise press FAST on the ROD CONTROL card, click INSERT under SHUTDOWN once, and wait for 0 of 627.
 
-Suggested time warp: 1×.
+()14c. Press CLOSE on the STEAM DUMP card.
 
-Background
-
-If RHR's suction valve shut, the decay heat would have nowhere to go.
-
-[HIGHLIGHTED: Residual Heat Removal (RHR) (steady)]
-
-
-
-16. Leave the plant lined up for the next heatup.
-
-*A dump left at 120 psi cools the plant again when the next heatup starts.*
-
-()16a. If SCRAM reads SCRAMMED / PRESS TO RESET, press it once: no rod moves while the trip is latched.
-
-()16b. If SHUTDOWN ROD POSITION already reads 0 of 627, the bank is in. Otherwise press FAST on the ROD CONTROL card, click INSERT under SHUTDOWN once, and wait for 0 of 627.
-
-()16c. Press CLOSE on the STEAM DUMP card.
-
-()16d. With CLOSE lit, set DUMP SETPOINT to 1020 psi.
+()14d. With CLOSE lit, set DUMP SETPOINT to 1020 psi.
 
 Suggested time warp: 60×.
 
-Note: One INSERT click runs the bank in by itself, about 9 plant-minutes. The round trip is complete.
+Note: One click on INSERT moves the bank all the way in by itself. It takes about 9 plant-minutes.
 
 Background
 
-Left at 120 psi, the dump would pull STEAM PRESS below 1020 psi and cool the plant just as the heatup needs it held. Resetting the scram moves nothing; it gives the rod drive its power back for the heatup.
+With CLOSE lit the dump stays shut whatever DUMP SETPOINT reads, until the heatup walkthrough presses AUTO at Hot Standby. If the setpoint were still 120 psi, AUTO would then cool the plant at about 60 °F per hour, just when the heatup needs to keep the heat in. Resetting the scram moves no rods. It gives the rod drive its power back for the heatup.
 
 [HIGHLIGHTED: Rod Speed — Fast, Shutdown Bank — Insert, Steam Dump — Close, Dump Setpoint, SCRAM (pulsing); Shutdown Rod Position, Steam Dump, Steam Dump Status (steady)]
-
 
 
 ## Notes — agent record, NOT step text
@@ -808,3 +780,9 @@ MEASURED (route runner, seeds 42 / 7):
 ### Concise pass — 2026-10-02 (#819)
 
 2026-10-02 (#819): concise pass, owner directive 2026-10-01 ("we dont need to hide the background. we just need to clean up the steps and subtext to be more streamlined and concise."). Words/step 171 -> 121 (2737 -> 1942 over 16 steps; step line through Background, HIGHLIGHTED lines excluded). No predicate, target, band, hold, command, highlight or step/substep count changed; the pool is brought down word for word (script compare). develop text carried in (#818 package G): 11a HX SPLIT 8 %; Background "At 8 % ... about two and a half hours", 9 % about 95 °F per hour; 11b note keeps "Low Subcooling Margin comes in at 20 °F" (the step's predicts_alarms names it). 11b note keeps "If OFF is already lit under SPRAY": the route gate fires its spray_off_at_entry recovery only when the card says so (if_text), and the draft's "If OFF is lit" stranded that route at step 11.
+
+### Step 11 steered by COOLDOWN RATE — 2026-12-22 (AGENT-DRAFTED, chained layman pass S-1 to S-5)
+
+A plant that starts at Shutdown Part 1 brings 2.9 MW of decay heat to step 11; the cooldown's own start brings 0.03 MW. HX SPLIT 11 % removes 2.3 MW at 340 °F, so the old card stranded on the first (339.9 °F, 528 psia after 466 plant-minutes) and worked on the second. 11d and 11g now steer HX SPLIT by COOLDOWN RATE; 11e and 11f are a second spell of spray, without which the cold overpressure relief lifts 8 to 15 times. MEASURED, seed 42: from Part 1 the split goes 11 to 46 %, 152 plant-minutes, tile peak −86 °F/hr, worst hour 74 °F, 329 psia at the end, no relief lift; own start 11 then 16 %, 118 plant-minutes, tile −94, worst hour 86 °F, 339 psia. Gate: `run_walkthrough_routes` route `chain:down` (part E).
+
+**2026-12-23 (AGENT-DRAFTED): raise by 3, not 5, and not while the spray runs.** The spray's heat now reaches the coolant loop, so COOLDOWN RATE reads slow during the second spell (−33 °F/hr where it was −80), and a raise on that reading passed −100 when the spray stopped. MEASURED from Part 1, step peak: the old card −101.0 / −100.8 °F/hr (seeds 42 / 1), alarm lit for 219 to 267 s, 146 plant-minutes; the new one −67.0 / −68.2 / −68.5 (seeds 42 / 1 / 3), no alarm, 178 plant-minutes, 257 psia at the end. Own start: −89.9 / −89.7 / −90.2, 121 plant-minutes. Injection: `cooldown11_raise_by_5`. The second spell of spray (11e, 11f) is margin now, not a need: without it pressure ends at 359 psia, and the relief lifts near 415.

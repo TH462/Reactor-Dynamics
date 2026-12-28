@@ -1,6 +1,6 @@
 /* make_portable.js — bundle the control room into ONE self-contained .html file.
  *
- *   node tools/make_portable.js               -> dist/Reactor_Dynamics_Alpha_1.9.0.html
+ *   node tools/make_portable.js               -> dist/Reactor_Dynamics_1.12.0.html
  *   node tools/make_portable.js <out.html>    -> write somewhere else
  *
  * WHY. The sim already ran offline before this tool existed — every runtime file is a
@@ -20,7 +20,8 @@
  * the page's own HTML comments are left as written.
  *
  * THE GUARD IS test/run_portable.js. It calls build() here and asserts the result loads
- * nothing at runtime. Add a fetch(), an ES module, a web font or a CDN tag and that gate
+ * nothing at runtime. The two files the page loads late (link rel="late-script", #935) are put
+ * inline here, so the offline copy has them from the start. Add a fetch(), an ES module, a web font or a CDN tag and that gate
  * goes red — which is the point, because otherwise the emailed file breaks silently on
  * a stranger's machine and you never hear about it.
  */
@@ -61,7 +62,7 @@ const FAVICON =
 function release() {
   const src = fs.readFileSync(path.join(ROOT, 'site', 'release.js'), 'utf8');
   const m = /RD_RELEASE\s*=\s*"([^"]+)"/.exec(src);
-  return m ? m[1] : 'Alpha';
+  return m ? m[1] : 'unversioned';
 }
 
 /* LOCAL scripts the portable build must not contain AT ALL. Distinct from DROP above,
@@ -102,8 +103,14 @@ function isExternal(src) { return /^(?:[a-z]+:)?\/\//i.test(src) || src[0] === '
 /* Build the bundle in memory. Returns { html, css, js, dropped } — the gate uses the
  * lists to check the tally, and never writes to disk. */
 function build() {
-  const css = [], js = [], dropped = [];
+  const css = [], js = [], dropped = [], late = [];
   let html = fs.readFileSync(SHELL, 'utf8');
+
+  // --- the home-screen icon and manifest belong to the site; one offline file has no use for them ---
+  html = html.replace(/[ \t]*<link\s+rel="(?:manifest|apple-touch-icon)"[^>]*>[ \t]*\r?\n?/g, '');
+
+  // --- this copy says so itself: site/news.js then leaves out the links that need the site ---
+  html = html.replace('</head>', '<script>window.RD_OFFLINE = true;</script>\n</head>');
 
   // --- stylesheets -> <style>, in place so cascade order is preserved -----------
   html = html.replace(/[ \t]*<link\s+rel="stylesheet"\s+href="([^"]+)"\s*\/?>[ \t]*\r?\n?/g,
@@ -112,6 +119,21 @@ function build() {
       css.push(href);
       // A stylesheet cannot contain "</style>", so no escaping is needed here.
       return '<style>\n/* ===== ' + href + ' ===== */\n' + readAsset(href) + '\n</style>\n';
+    });
+
+  const inlineJs = (src) =>
+    // `</script` anywhere in a JS body — even in a comment, which is where the one
+    // real case lives (ui/diagram/board/std_pipe.js:6) — would close the tag early
+    // and dump the rest of the file into the DOM as text.
+    '<script>\n/* ===== ' + src + ' ===== */\n' +
+      strip(readAsset(src), src).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
+
+  // --- late files -> inline too: an offline copy has nowhere to load them from (#935) ---
+  html = html.replace(/[ \t]*<link\s+rel="late-script"[^>]*?\shref="([^"]+)"[^>]*>[ \t]*\r?\n?/g,
+    function (m, src) {
+      if (isExternal(src)) throw new Error('external late script cannot be bundled: ' + src);
+      late.push(src);
+      return inlineJs(src);
     });
 
   // --- scripts -> inline, in document order ------------------------------------
@@ -132,11 +154,7 @@ function build() {
       }
       if (OMIT[src]) { dropped.push(src); return ''; }
       js.push(src);
-      // `</script` anywhere in a JS body — even in a comment, which is where the one
-      // real case lives (ui/diagram/board/std_pipe.js:6) — would close the tag early
-      // and dump the rest of the file into the DOM as text.
-      return '<script>\n/* ===== ' + src + ' ===== */\n' +
-        strip(readAsset(src), src).replace(/<\/script/gi, '<\\/script') + '\n</script>\n';
+      return inlineJs(src);
     });
 
   // --- single-file fixups ------------------------------------------------------
@@ -150,7 +168,7 @@ function build() {
     '  Licence: GNU AGPL-3.0 (' + SOURCE_URL + '/blob/main/LICENSE).\n' +
     '  Code AGPL-3.0, manuals & training prose CC BY 4.0, (c) 2026 Timothy Holt.\n-->');
 
-  return { html: html, css: css, js: js, dropped: dropped };
+  return { html: html, css: css, js: js, dropped: dropped, late: late };
 }
 
 // ------------------------------------------------------------------ CLI
@@ -163,7 +181,7 @@ if (require.main === module) {
 
   const kb = n => (n / 1024).toFixed(0) + ' KB';
   console.log('\nPORTABLE BUILD - ' + release());
-  console.log('  inlined      ' + b.js.length + ' scripts, ' + b.css.length + ' stylesheets');
+  console.log('  inlined      ' + (b.js.length + b.late.length) + ' scripts, ' + b.css.length + ' stylesheets');
   // Print the REASON the file was actually left out, not a hardcoded one. This said
   // "(declared: analytics beacon)" for everything, so the first OMIT entry —
   // site/telemetry.js, left out for the opposite reason — was logged as an analytics

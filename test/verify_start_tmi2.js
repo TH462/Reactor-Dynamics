@@ -5,6 +5,7 @@
  * The plant side is run_start_tmi2.js's. SHOTDIR=<dir> saves screenshots.
  * Run: node test/verify_start_tmi2.js */
 'use strict';
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
@@ -22,9 +23,11 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
         return e.children.length === 0 && /^new$/i.test(e.textContent.trim()) && e.getClientRects().length; });
       return { names: [].map.call(m.querySelectorAll('.mp-cat-t'), function (e) { return e.firstChild.textContent; }).join(),
                ch: RD.Flags.channel ? RD.Flags.channel() : '?',
-               badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).color; }).join() }; });
-    ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, Lessons', menu.names === 'Free Play,Scenarios,Walkthroughs,Lessons' && menu.ch === 'public', JSON.stringify(menu));
-    ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(121, 210, 151)', menu.badges);
+               badges: b.map(function (e) { var r = e.closest('[data-mmode]'); return (r ? r.getAttribute('data-mmode') : '?') + ' ' + getComputedStyle(e).backgroundColor; }).join() }; });
+    /* Lessons went to preview on 2026-12-23 and off on 2026-12-25, so the public menu lists it only once `openers` is public again */
+    var lsn = await p.evaluate(function () { return RD.Flags.entry('openers').stage === 'public'; });
+    ck(T + 'the public menu lists Free Play, Scenarios, Walkthroughs, and Lessons only when public', menu.names === 'Free Play,Scenarios,Walkthroughs' + (lsn ? ',Lessons' : '') && menu.ch === 'public', JSON.stringify(menu));
+    ck(T + 'one NEW badge on the page, green, on Scenarios', menu.badges === 'accidents rgb(47, 107, 74)', menu.badges);
     if (SHOT) await p.screenshot({ path: path.join(SHOT, 'menu_' + vp.width + '.png') });
     await p.click('[data-mmode="free"]');
     ck(T + 'Free Play no longer lists it', (await p.$$('[data-minit]')).length === 4 && !/Three Mile/.test(await p.textContent('#mpContent')));
@@ -39,15 +42,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var ln = await lanes();
     ck(T + 'the chart starts on pressure, subcooling, pressurizer level and inventory, all traced', ln === 'pressure,subcool,pzr_level,inventory', ln);
     // Everything on the list inside the pane that could scroll it: nothing clipped, nothing to scroll.
-    var fit = function () { return p.evaluate(function () {
-      var l = document.querySelector('.start-list').getBoundingClientRect(), bad = [];
-      ['#instrLog', '#instructorCard .instr-body', '#instructorCard'].forEach(function (q) {
-        var e = document.querySelector(q), r = e.getBoundingClientRect();
-        if (l.bottom > r.bottom + 0.5 || l.top < r.top - 0.5 || l.right > r.right + 0.5 || e.scrollHeight > e.clientHeight) bad.push(q);
-      });
-      if (l.bottom > innerHeight) bad.push('window');
-      return { ok: !bad.length && l.height > 200, note: Math.round(l.height) + ' px ' + bad.join(' ') };
-    }); };
+    var fit = function () { return TABS.whole(p); };
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     var f = await fit();
     ck(T + 'the list fits with nothing to scroll, button up', f.ok, f.note);
@@ -56,9 +51,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'every row of the list is drawn', await p.evaluate(function () {
       var L = RD.FREE_PLAY_STARTS.three_mile_island.list, n = 0; L.parts.forEach(function (x) { n += x.rows.length; });
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
-    ck(T + 'the eight steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
+    ck(T + 'the fourteen steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,10,11,12,13,14' && /^ECCS off damaged the fuel\.[\s\S]*save the core\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Stopping injection damaged the fuel\. To save it, [\s\S]* Then do the last steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -97,26 +92,27 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
        rows[0].rgb[1] >= 220 && rows[0].rgb[1] > rows[0].rgb[0] + 40 && rows[0].rgb[0] >= 150, JSON.stringify(rows[0]));
     var dead = await p.evaluate(function () { var out = [];
       RD.FREE_PLAY_STARTS.three_mile_island.list.parts.forEach(function (x) { x.rows.forEach(function (r) {
-        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push(r[1]); else r[3].hl.forEach(function (l) { var e = RD.Highlight.resolve(l); if (!e || !e.getClientRects().length) out.push(l); }); }); });
-      return out.join(); });
+        if (!r[3] || !r[3].hl || !r[3].hl.length) out.push('NOTHING ' + r[1]); else out = out.concat(r[3].hl); }); });
+      return out; });
+    dead = (await TABS.dark(p, dead)).join();
     ck(T + 'every row lights equipment that is on the board', dead === '', dead);
     var lit = function () { return p.evaluate(function () { return document.querySelectorAll('#viewArea .ckl-glow').length; }); };
-    /* the current step's own glow stands with no pointer and comes back when the pointer leaves (owner 2026-12-15, note 6) */
+    /* the current step here is an event, so nothing is lit without a pointer (owner 2026-12-23; was the 2026-12-15 standing glow) */
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(200); var base = await lit();
     await p.hover('[data-sl-row="1"]'); var on = await lit();
     await p.hover('[data-sl-row="10"]'); var swap = await lit();   // the block valve row (9 until list rev 3, #956)
     await p.hover('#mainMenuBtn'); var off = await lit();
-    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving brings back the current step\'s', on === 3 && swap === 1 && base > 0 && off === base, [on, swap, off, base].join());
+    ck(T + 'pointing at a row lights its equipment, the next row takes over, leaving clears it: an event row lights nothing by itself (owner 2026-12-23)', on === 3 && swap === 1 && base === 0 && off === 0, [on, swap, off, base].join());
     /* THE VERDICT (layman pass 2026-12-15: "The ending gives no verdict"): with the RCP ON row checked, the end line becomes the
      * result (RD.startVerdict; the fuel is intact this early, so the saved case), and the list still fits. Drawn from one hand-made
      * snapshot on a paused clock (the service re-grades `done` on every snapshot), then a real one. INJECTION: drop the verdict lines in app.js renderStartList -> red. */
-    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([14]); s._broadcast(sn); });
-    await p.waitForTimeout(400);
+    await p.evaluate(function () { var s = RD.__dev.service(); window.__vw = s.running; s.stop(); var sn = s.assembleSnapshot(); sn.metadata.start_script.done = sn.metadata.start_script.done.concat([19]); s._broadcast(window.__sn = sn); });
+    await TABS.drew(p); await p.waitForTimeout(400);
     var vtxt = await text('.sl-end'), vf = await fit();
-    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
+    ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
     await p.waitForTimeout(300);
-    ck(T + 'and un-checked, the end line is the lesson again', /^ECCS off damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
+    ck(T + 'and un-checked, the end line is the lesson again', /^Stopping injection damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
     // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
     // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
@@ -146,13 +142,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // headless at 6x CPU throttle, 60x: 23 red/amber flips in 12 s). The page-strain verdict here flips every call; the
     // badge must hold. INJECTION: drop the 3 s hold in syncPacingUI -> red.
     var flips = await p.evaluate(function () { return new Promise(function (res) {
-      var real = RD.Perf.summary, n = 0, ch = 0, el = document.getElementById('ffRate'), last = null;
+      var real = RD.Perf.summary, n = 0, ch = 0, t0 = performance.now(), el = document.getElementById('ffRate'), last = null;
       RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; return x; };
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 });
       var mo = new MutationObserver(function () { var b = el.classList.contains('bad'); if (last !== null && b !== last) ch++; last = b; });
       mo.observe(el, { attributes: true, attributeFilter: ['class'] });
-      setTimeout(function () { mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res(ch + ' flips over ' + n + ' verdicts'); }, 2500); }); });
-    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', /^0 flips over ([4-9]|\d{2,}) verdicts$/.test(flips), flips);
+      /* ENOUGH VERDICTS, NOT A FIXED 2.5 s (2026-12-27, GitHub run 52106090196: a slow machine gave 3 verdicts in it, for 4 or more). The badge may change once in 3 s, so `may` grows with the
+       * time taken, and the ride goes on until the verdict has turned at least three times more often than that. INJECTION, by hand: `>= 3000` in syncPacingUI made `>= 0` -> red. */
+      var look = setInterval(function () { var ms = performance.now() - t0, may = Math.floor(ms / 3000); if (ms < 2500 || (n < may + 4 && ms < 30000)) return;
+        clearInterval(look); mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ ch: ch, n: n, may: may }); }, 100); }); });
+    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', flips.ch <= flips.may && flips.n >= flips.may + 4, flips.ch + ' flips over ' + flips.n + ' verdicts, ' + flips.may + ' allowed');
     // AND A STRAIN THAT STANDS STILL SHOWS (critic round 1: the window above is shorter than the hold, so a badge that never
     // goes red would pass it). Strain held true: red after 2.5-4.2 s; released: out of red after 2.5-4.2 s (the floor pins
     // the 3 s hold; the ceiling leaves room for a CI runner's ~450 ms between verdicts; MEASURED locally 3.10-3.20 s).
@@ -201,11 +200,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     if (asked) await p.click('[data-mconfirm-go]');
     await p.waitForTimeout(500);
     ck(T + 'the Scenarios start asks before replacing a running plant, then starts over', asked && /^Start the accident$/.test(await text('.sl-start') || ''), asked + ' ' + await text('.sl-top'));
-    // THE RECOVERY, by clicking what the list names, at 1 h 18 min: paused at 1440, running at 1366.
+    // THE RECOVERY, by clicking what the list names, at 1 h 16 min: paused at 1440, running at 1366.
     // MOVED 2026-12-18 (#956) from 1 h 25 min: with the AFW shut until the clicks the core uncovers at 79.3 min, and since the
     // vessel manometer's flow is no longer read as froth the injected water must fill the core before it is covered. MEASURED
     // seeds 42 / 7 (engine, same route): clicks at 76 / 78 / 80 / 82 min save it (peak 874 / 1,151 / 1,428 / 1,689 degF,
     // covered 98.2 / 102.0 / 104.9 / 107.5 min); at 85 min it is damaged at 94.1 min (peak 3,141-3,256 degF). Pre-#956: 85 saved.
+    // MOVED 2026-12-21 to 1 h 16 min: #947 (the core uncovers at dryout with the pumps still running: 14-16 % uncovered at 73 min)
+    // and #860 (density-following pump heat) brought the uncovery forward. MEASURED seeds 42 / 7 (engine, same route, clicks at
+    // the minute + 5 s): 74 / 75 / 76 / 77 min save it (peak 1,452-1,457 / 1,655-1,661 / 1,841-1,844 / 2,092-2,096 degF); 78 min is
+    // damaged at 91 min (peak 3,044-3,104 degF). Merge by merge at 78 min, seed 42: base peak 1,157 degF; +#877 1,661; +#947 1,757
+    // (54 % uncovered at the clicks); +#860 damaged.
     // (Paused, the PAUSED button once lay on the AFW valve and took the click.)
     var paused = vp.width === 1440;
     var ride = function (min) { return p.evaluate(function (min) {
@@ -216,13 +220,14 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return { blk: t.block_valve_open, afwShut: t.afw_blocked, afw: t.afw_flow_normalized, eccs: t.hpi_flow_normalized,
                dry: t.core_uncovered_frac, clad: t.clad_temp_c, hurt: t.fuel_damaged, psi: t.pressure_mpa * 145.038 }; }, min); };
     var board = async function (id) {
+      await TABS.reach(p, id);
       var at = await p.evaluate(function (id) { var r = document.querySelector('[data-item="' + id + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
       await p.mouse.click(at.x, at.y); await p.waitForTimeout(300); };
     var setPaused = async function (want) { if (want === await p.evaluate(function () { return RD.__dev.service().running; })) await p.click('#playBtn'); await p.waitForTimeout(200); };
     await p.click('[data-sl-start]');
-    await ride(8); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP (8 min since #140)
-    await ride(73); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
-    await ride(78); await p.waitForTimeout(400); await setPaused(paused);
+    await ride(8); await TABS.settled(p); await p.waitForTimeout(400); await board('imrldz0wqds');   // ECCS STOP (8 min since #140)
+    await ride(73); await TABS.settled(p); await p.waitForTimeout(400); await board('imrsjy59pnu');   // RCP FLOW OFF
+    await ride(76); await TABS.settled(p); await p.waitForTimeout(400); await setPaused(paused);
     if (paused) {
       var coveredBy = function () { return p.evaluate(function () {
         var v = document.getElementById('pausedVeil'), bad = [];
@@ -238,21 +243,23 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       ck(T + 'nor with the side panel hidden, nor brought back', wide === '' && back === '', wide + ' / ' + back);
       if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_paused.png') });
     }
-    await board('imrppb3kuav'); await board('imrpp2g2m8k');
+    await board('bdVlvBlock'); await board('imrpp2g2m8k');
     var tg2 = await tagAt(), shut = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().true_state.afw_blocked; });
     ck(T + 'the first click on the AFW valve lifts the tag and leaves the valve shut', tg2 === 'none' && shut === true, tg2 + ' ' + shut);
-    await board('imrpp2g2m8k'); await board('imrldymb837');
+    await board('bdVlvAfw'); await board('imrldymb837');
     var still = !await p.evaluate(function () { return RD.__dev.service().running; });
     ck(T + 'the three recovery clicks leave the clock as it was', still === paused);
     await setPaused(false); await p.waitForTimeout(800);
-    var r1 = await ride(79);
-    ck(T + 'each recovery click lands: PORV block valve shut, AFW valve open and flowing', r1.blk === false && r1.afwShut === false && r1.afw > 0.5, JSON.stringify(r1));
+    // AFW: the motor pump alone at first (0.333 of the train). Since #877 the turbine-driven pump needs steam, and 76 min with no feed
+    // leaves the generator dry at atmospheric (14 psia, 0 % mass MEASURED); it picks up as the generator refills (1.0 by 30 min).
+    var r1 = await ride(77);
+    ck(T + 'each recovery click lands: PORV block valve shut, AFW valve open and flowing', r1.blk === false && r1.afwShut === false && r1.afw > 0.3, JSON.stringify(r1));
     await p.waitForTimeout(400);
     var lit = await p.evaluate(function () {
       var b = function (id) { return document.querySelector('[data-item="' + id + '"] .bd-btn'); };
       return { mode: document.querySelector('[data-item="ims3w61jjbi"]').textContent, psi: parseFloat(document.querySelector('[data-item="ims3w1lj7n6"]').textContent.replace(/,/g, '')), start: b('imrldymb837').className, stop: b('imrldz0wqds').className }; });
     ck(T + 'and the ECCS card shows START took, though pressure is too high for flow yet', r1.eccs === 0 && /ARMED/.test(lit.mode) && lit.psi > 1350 && lit.start !== lit.stop && lit.start.length > lit.stop.length, JSON.stringify(lit));
-    var r2 = await ride(108);
+    var r2 = await ride(106);
     ck(T + 'the core is covered and cooling 30 minutes after the clicks, undamaged', r2.dry < 0.05 && r2.eccs > 0 && r2.clad < 400 && !r2.hurt, JSON.stringify(r2));
     await p.waitForTimeout(600);
     var tips = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
@@ -264,6 +271,41 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'no page errors', !errs.length, errs[0]);
     await p.close();
   }
+  /* THE CORE SAVED (#972, 2026-12-23): AFW at 8 min, block valve and ECCS START at 1 h 40 min. "The core uncovers" / "The fuel is damaged" never
+   * check, and stood as the current row, so no later step lit its card; the crew's four steps are for a damaged core (`only`). Each step of
+   * the player's lights its own card in turn, and STOP only once both tiles read what the row says (`cue`).
+   * INJECT=stuck: the old "first unchecked row" -> red. INJECT=early: `cue` ignored -> red. INJECT=crew: `only` ignored -> red. */
+  var INJ = process.env.INJECT, sp = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  if (INJ) await sp.route('**/ui/app.js*', async function (r) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8'), n = t.length;
+    t = INJ === 'stuck' ? t.replace('&& !pastE(k)) { curN', ') { curN') : INJ === 'early' ? t.replace('r[3].cue && ![]', 'false && ![]') : t.replace('if (o && o.only &&', 'if (false && o.only &&');
+    if (t.length === n) throw new Error('injection anchor lost'); r.fulfill({ contentType: 'application/javascript', body: t }); });
+  await sp.goto(URL); await sp.waitForSelector('#mainMenuBtn');
+  await sp.evaluate(function (ic) { var s = RD.__dev.service(); s.handleCommand({ action: 'reset', plant_id: 'pwr2', initial_state: ic }); }, 'three_mile_island');
+  await sp.waitForTimeout(500); if (await sp.isVisible('#missionOverlay')) await sp.click('#missionClose');
+  await sp.click('[data-tab="instructor"]').catch(function () {}); await sp.waitForSelector('[data-sl-start]'); await sp.click('[data-sl-start]');
+  var seen = [];
+  var go = async function (min, cmds) {
+    await sp.evaluate(function (a) { var s = RD.__dev.service(); s.stop(); s.attentionStops = false; s.timeAcceleration = 60;
+      a[1].forEach(function (c) { s.handleCommand(c); }); while (s.simTime < a[0] * 60 + 5) s.advanceCycles(1); s._broadcast(window.__sn = s.assembleSnapshot()); }, [min, cmds]);
+    await TABS.drew(sp); await sp.waitForTimeout(500);
+    var o = await sp.evaluate(function () { var s = RD.__dev.service(), z = s.assembleSnapshot(), c = document.querySelector('.sl-cur');
+      var on = [].slice.call(document.querySelectorAll('.ckl-glow')), want = function (l) { var e = RD.PwrBoard.controlCard(l); return !!e && on.length === 1 && on[0] === e; };
+      return { min: Math.round((s.simTime - 5) / 60), row: c ? +c.getAttribute('data-sl-row') : -1, lit: on.length, afw: want('AFW — Block Valve'), blk: want('PORV Block Valve'), htr: want('Pressurizer Heater — Auto'), eccs: want('ECCS — Start') || want('ECCS — Stop'), rcp: want('RCP — On') || want('RCP — Off'),
+               sub: Math.round(z.instruments.subcooling_margin * 1.8), hurt: z.true_state.fuel_damaged, verdict: (document.querySelector('.sl-verdict') || {}).textContent || '' }; });
+    seen.push(o); return o; };
+  var c1 = await go(8, []), c2 = await go(9, [{ action: 'set_afw_block', open: true }]), c3 = await go(73, [{ action: 'set_hpi', active: false }]),
+      c4 = await go(100, [{ action: 'set_rcp', running: false }]), c5 = await go(100.2, [{ action: 'close_block_valve' }]), c6 = await go(102, [{ action: 'set_hpi', active: true }]);
+  var cH = await go(102.5, [{ action: 'set_heater', auto: true }]);
+  /* MEASURED 2026-12-23, seeds 42 / 7: the margin reads 50 degF at 2 h 53 min on the plant whose pressurizer drains; this loop gave up at 2 h 40 and pressed STOP and ON at 41 degF. */
+  var c7 = cH; for (var m = 160; m <= 220 && !(c7.sub >= 51); m++) c7 = await go(m, []);
+  var c8 = await go(c7.min + 1, [{ action: 'set_hpi', active: false }]), c9 = await go(c7.min + 2, [{ action: 'set_rcp', running: true }]);
+  ck('a saved core: AFW, ECCS STOP, RCP OFF light their cards in turn', c1.row === 4 && c1.afw && c2.row === 5 && c2.eccs && c3.row === 7 && c3.rcp, JSON.stringify([c1, c2, c3]));
+  ck('...after the block valve, START lights ECCS though the core was never damaged', c5.row === 11 && c5.eccs && !c5.hurt, JSON.stringify(c5));
+  /* INJECTION: `quiet` dropped from either row -> red */
+  ck('...the two side steps (RCP ON over trapped gas, LETDOWN) are not drawn while they do not apply', await sp.evaluate(function () { return [15, 20].every(function (n) { return document.querySelector('[data-sl-row="' + n + '"]').hidden; }) && document.querySelectorAll('[data-sl-row][hidden]').length === 2; }));
+  ck('...then the list goes to the last three steps, and HEATER AUTO lights the heater card', c6.row === 17 && c6.htr, JSON.stringify(c6));
+  ck('...STOP stays dark until SUBCOOLING MARGIN and PRESSURIZER LEVEL say so', cH.row === 18 && cH.lit === 0 && c7.row === 18 && c7.eccs && c7.sub >= 50, JSON.stringify([cH, c7]));
+  ck('...then RCP ON lights its card, and the verdict says the fuel was never damaged', c8.row === 19 && c8.rcp && c9.row === -1 && c9.lit === 0 && /never damaged/.test(c9.verdict), JSON.stringify([c8, c9]));
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail));
   process.exit(fail ? 1 : 0);

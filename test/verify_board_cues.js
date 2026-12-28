@@ -124,7 +124,8 @@ var TOOLKIT = [
   '             w: +r.width.toFixed(2), h: +r.height.toFixed(2), vis: cs.visibility,',
   '             text: (el.textContent || "").slice(0, 200) };',
   '  },',
-  '  tile: function (id) { return window.__c.read(window.__c.el(id)); },',
+  /* the new board shows a reading as a copy of its item: read the one that is drawn */
+  '  tile: function (id) { var e = window.__c.el(id), c = [].filter.call(document.querySelectorAll("[data-rd=\\"" + id + "\\"]"), function (q) { return q.getClientRects().length; })[0]; return window.__c.read(e && e.getClientRects().length ? e : c || e); },',
   '  button: function (id) { return window.__c.read(window.__c.btn(id)); },',
   '  snap: function () { return JSON.parse(JSON.stringify(RD.PwrBoard.lastSnapshot())); },',
   /* Doctor ONE rod group on a clone of the live snapshot and render it through the production
@@ -134,7 +135,7 @@ var TOOLKIT = [
   '    (s.control_state.rod_groups || []).forEach(function (g) {',
   '      if (g.id === group) { Object.keys(patch).forEach(function (k) { g[k] = patch[k]; }); }',
   '    });',
-  '    RD.PwrBoard.render(s);',
+  '    RD.PwrBoard.render(s); if (RD.BoardCards && RD.BoardCards.state().on) RD.BoardCards.tick(s);',   // the page calls both on a paint
   '    return s;',
   '  },',
   /* The live status with a set of rows overridden — see the header for why it is not a literal. */
@@ -345,7 +346,7 @@ var TOOLKIT = [
 
   // ---- the shutdown bank, driven for real: its lamp is the BOARD's latch, not the plant's flag
   await page.evaluate(function (id) { window.__c.click(id); }, SD_IN);   // it sits at the top stop
-  await page.waitForTimeout(450);
+  await require('./card_tabs').settled(page); await page.waitForTimeout(450);
   var sdMov = await page.evaluate(function (a) {
     return { read: window.__c.tile(a.SD_READ), lamp: window.__c.button(a.SD_IN),
              other: window.__c.tile(a.CTRL_READ),
@@ -359,7 +360,7 @@ var TOOLKIT = [
     sdMov.read.w + ' x ' + sdMov.read.h + ' px · INSERT=' + sdMov.lamp.cls);
 
   await page.evaluate(function (id) { window.__c.click(id); }, SD_IN);   // second press = stop
-  await page.waitForTimeout(450);
+  await require('./card_tabs').settled(page); await page.waitForTimeout(450);
   var sdStop = await page.evaluate(function (id) { return window.__c.tile(id); }, SD_READ);
   ck('  …and clears when the latch is released',
     !/\bbd-val-moving\b/.test(sdStop.cls), sdStop.cls + ' / ' + sdStop.color);
@@ -379,7 +380,8 @@ var TOOLKIT = [
    * so a colour read in the same turn as the press returns the OLD value — measured here: the class
    * and the strike-through were already correct while `color` still read the base grey
    * rgb(124, 147, 164). The cue stands for REFUSE_MS = 1100 ms, so 300 is inside it with room. */
-  await page.waitForTimeout(300);
+  /* the new board's reading is a copy, marked on the next paint: wait for the mark, then for the button's colour */
+  await page.waitForFunction(function (id) { return /bd-val-refused/.test(window.__c.tile(id).cls); }, CTRL_READ, { timeout: 10000 }).catch(function () {}); await page.waitForTimeout(200);
   var refused = await page.evaluate(function (a) {
     return { btn: window.__c.button(a.CTRL_OUT), read: window.__c.tile(a.CTRL_READ),
              sd: window.__c.tile(a.SD_READ) };
@@ -428,7 +430,7 @@ var TOOLKIT = [
    * what decides it, and nothing else in this repo would notice if that order were swapped. */
   var both = await page.evaluate(function (a) {
     window.__c.rods('control_rods', { position_pct: 100, moving: true, direction: 1, scrammed: false });
-    window.__c.tapDown(a.CTRL_OUT);
+    window.__c.tapDown(a.CTRL_OUT); if (RD.BoardCards && RD.BoardCards.state().on) RD.BoardCards.tick(RD.PwrBoard.lastSnapshot());
     var out = window.__c.tile(a.CTRL_READ);
     window.__c.tapUp();
     return out;
@@ -915,6 +917,27 @@ var TOOLKIT = [
           : 'not read');
 
   await page.evaluate(function () { window.__c.clearCues(); });
+
+  /* THE RING IN THE TRIP BLOCKS PANEL FOLLOWS THE LINE THE PLAYER IS ON, on every step of the pool whose lines ask for a
+   * block (owner playtest 2026-12-23, startup 16). For each such line: the ones before it met, it is the only row pulsing. */
+  var rings = await page.evaluate(function () {
+    var c = window.__c, bad = [], n = 0, seen = [];
+    if (!document.querySelector('.bd-pop button[data-trip]')) c.click('imrsk4xz2dm');
+    RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st, si) {
+      (st.accs || []).forEach(function (a, k) {
+        var m = /^(\w+)_blocked$/.exec(a.p || ''); if (!m) return;
+        n++; seen.push(p.id + ' ' + (si + 1) + ' ' + m[1]);
+        var s = c.snap(), ids = Object.keys(s.rps_state.trip_block_status), done = st.accs.slice(0, k).map(function (x) { return (/^(\w+)_blocked$/.exec(x.p || '') || [])[1]; });
+        ids.forEach(function (id) { var r = s.rps_state.trip_block_status[id]; r.blocked = done.indexOf(id) >= 0; r.permissive = true; r.can_block = !r.blocked; r.can_clear = true; });
+        s.instructor = s.instructor || {}; s.instructor.checklist = { profile_key: 'pwr2', procedure_id: p.id, step_index: si, complete: false, accs: st.accs.map(function (x, i) { return { met: i < k }; }) };
+        RD.PwrBoard.render(s);
+        var lit = [].slice.call(document.querySelectorAll('.bd-pop button[data-trip]')).filter(function (b) { return b.parentNode.matches('.ckl-step-glow:not(.ckl-step-done)'); }).map(function (b) { return b.getAttribute('data-trip'); });
+        if (lit.join() !== m[1]) bad.push(seen[n - 1] + ' lights ' + (lit.join('+') || 'nothing'));
+      });
+    }); });
+    return { n: n, bad: bad, seen: seen };
+  });
+  ck('TRIP BLOCKS: the pulse is on the row of the line the player is on, at every line that asks for a block', rings.n >= 7 && !rings.bad.length, rings.n + ' lines; ' + (rings.bad.join(' | ') || rings.seen.join(', ')));
 
   ck('the page raised no script error while all of that was driven',
     pageErrs.length === 0, pageErrs.length ? pageErrs.slice(0, 3).join(' | ') : 'clean');

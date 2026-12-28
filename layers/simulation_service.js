@@ -100,7 +100,7 @@
   /* WHICH ALARMS DROP THE CLOCK (#655, 2026-09-08). A new, unacknowledged alarm of these
    * priorities, arriving on a QUIET board (none of these priorities already standing), drops
    * WARP to 60x and fast-forward to 1x. A `caution`
-   * (the accumulators lined up below 1000 psi, which the heatup checklist tells the player to
+   * (the accumulators lined up below 1600 psig, which the heatup checklist tells the player to
    * do) or a `status` tile (an "expected, plant is cold" reclassification, which arrives
    * acknowledged) never does: measured on the third layman playthrough, those were the drops
    * that read as the clock "reverting on its own". The priority is the alarm's OWN, after the
@@ -120,12 +120,43 @@
    * actuation, not a consequence the player is already working. MEASURED: scram, relief valve
    * opened 50 s later while PRESSURIZER PRESSURE LOW (22-276 s) and COOLDOWN RATE HIGH (25-204 s)
    * light the board, 3600x: no drop in 4140 plant-s, injection included. Read off the annunciator
-   * (Hard Rule 1); a step's `expect_alarms` and an authored speed silence it as any alarm. */
+   * (Hard Rule 1); a step's `alarms` with `keeps_speed` and an authored speed silence it as any alarm. */
   var ANY_BOARD_ALARMS = { hpi_active: true };
+  /* ...AND SO DOES ANY NEW CRITICAL ALARM (#965, player report mxtp0xvr). The quiet-board rule let a lit board swallow
+   * every later arrival, and a shut-down plant keeps its board lit for whole legs: from 350 degF the heatup's Mode 3
+   * reclassification stands low_tavg, pzr_pressure_low and turbine_trip as warnings, so COOLANT BOILING (critical,
+   * 15,022 plant-s) rode 600x for 1.7 plant-hours, through a solid pressurizer, with nothing dropping the clock
+   * (MEASURED, develop a561d8dc). The coordinator's sweep (seed 42) found the board lit for startup 1-15, cooldown 1-9
+   * and heatup 9-14, and ten critical alarms that could never drop WARP there. A critical is the plant's own "act
+   * now", read as the kernel reports it after the mode reclassification, so a tile Mode 4-5 calls status is not one.
+   * A WARNING arriving on a lit board still rides (#655's reason stands for those). A step that causes a critical on
+   * purpose lists it in `alarms` with `keeps_speed` and is not interrupted (`_stepExpectsAlarm`). */
+  var ANY_BOARD_PRIORITIES = { critical: true };
+  /* ANY_BOARD_ALARMS above is subsumed while hpi_active is critical (pwr_control.js); kept so a reclassification of that
+   * tile cannot silently take safety injection's drop away. */
   // Rate thresholds, per SIM second. These are `_isRapidChange`'s own numbers restated as
   // rates: 1.0 % per 0.5 s and 0.14 MPa (20 psi) per 0.5 s.
   var RAPID_POWER_PCT_PER_S = 2.0;
   var RAPID_P_MPA_PER_S = 0.28;
+  /* THE FUEL GUARD (#958). WARP watched power and pressure only, so it rode through core uncovery and
+   * the fuel-damage latch (owner playtest mxsyilq2). It now drops, and refuses, while any of the fuel
+   * length is uncovered (`core_uncovered_frac`, 0.000 in every quiet leg measured) or the cladding is
+   * heating faster than CLAD_HEAT_C_PER_S (the backstop for #947, where the fraction reads 0 with the
+   * core voided and a pump running). Numbers and margins: Diagnostic/TUNING_LOG.md, 2026-12-19-develop-d. */
+  var CORE_UNCOVERED_FRAC = 0.001;
+  var CLAD_HEAT_C_PER_S = 0.15;
+  /* ...read over CLAD_WINDOW_S plant-seconds, not one step: a rod pull heats the cladding at up to 0.30 degC/s for
+   * 5-10 s (measured on the walkthrough chain, 0.07 degC/s over 60 s), the TMI-2 uncovery at 0.27-0.38 for minutes. */
+  var CLAD_WINDOW_S = 60;
+  // Rate of rise over the last CLAD_WINDOW_S of `hist` ([sim s, degC] pairs, pushed here). A window not yet full (both
+  // restart on a load, rewind, reset or tier entry) is graded as if it were full: its rise over CLAD_WINDOW_S, so it
+  // refuses only a rise already past the whole minute's budget (9 degC) — a fast heat-up is caught in seconds, not after
+  // 60 plant-s (critic LOW, #958: +258 degC rode in that minute on a 4.3 degC/s fixture), and a rod pull (3 degC) is not.
+  function cladWindowRate(hist, t, c) {
+    hist.push([t, c]);
+    while (hist.length > 1 && t - hist[1][0] >= CLAD_WINDOW_S) hist.shift();
+    return (c - hist[0][1]) / Math.max(t - hist[0][0], CLAD_WINDOW_S);
+  }
   // The loop's Courant report decides whether WARP_DT is even integrable: it sub-steps to
   // NSUB_MAX = 16 (pwr2_loop.js), so a limit below WARP_DT / 8 means the tier would be leaning
   // on more than half that ceiling — a blowdown, a stalled loop. Rated flow reads ~0.37 s.
@@ -340,6 +371,7 @@
     this._warpDrop = null;             // reason the loop dropped the tier THIS tick
     this._speedNote = null;            // a refusal to report on the next broadcast
     this._lastRapid = false;
+    this._lastCladRate = 0;            // cladding rise per sim second over the last broadcast (#958)
     this._lastSpanS = 0;               // sim seconds the last tick actually stepped
     this._budgetArmed = false;         // true only on the timer path (never for advanceCycles)
     this._achieved = null;             // EMA of achieved acceleration, timer path only
@@ -392,11 +424,14 @@
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
+    this.playerClock = null;
+    this.alarmTimes = {};
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
     this._prevWouldTrip = false;
     this._prevSpeedHold = null;
+    this._handBackAuthoredSpeed();     // a beat's fast-forward does not outlive its scenario (#913)
     this._prevFailureIds = null;
     this.broadcastMs = NORMAL_MS;
     this.checkpoints = [];             // a fresh plant invalidates the rewind ring
@@ -450,7 +485,7 @@
   function renumberDone(done, def, savedRev) {
     var L = def && def.list, cur = (L && L.rev) || 1, map = L && L.renumber && L.renumber[savedRev || 1];
     if ((savedRev || 1) === cur || !map) return done;
-    return done.map(function (i) { return map[i] == null ? i : map[i]; });
+    return done.map(function (i) { return map[i] === undefined ? i : map[i]; }).filter(function (i) { return i !== null; });   // null: the row is gone
   }
   SimulationService.prototype._startDef = function (id, plantId) {
     var all = RD.FREE_PLAY_STARTS, d = all && Object.prototype.hasOwnProperty.call(all, id) ? all[id] : null;
@@ -460,6 +495,7 @@
     var def = this._startDef(this.activeInitialState, this.activePlantId);
     if (!def) return;
     this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0, done: [] };
+    this._setSpeed(1, false);   // a start opens at real time: the clock kept the last plant's 10x (played 2026-12-27)
     /* the window a start's `lineup` commands need (pwr2_shell applyCommand); closed whatever a setup row throws */
     var eng = this.engine;
     if (eng) eng._startSetupOpen = true;
@@ -484,24 +520,29 @@
    * set rather than what the plant did with it: Three Mile Island's heater row grades `heater_auto` there (2026-12-16), where a
    * pressure proxy for "not AUTO" un-checked the row with the heaters correctly OFF while the restarted ECCS pushed pressure past
    * it. `ctl` is an object or a function returning one (read only when a condition asks for it). RD.startVerdict passes no `ctl`, so a
-   * verdict case cannot use `ch: 'ctl'` (it would never be met). */
-  function startCondMet(c, ts, ins, ctl) {
-    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins, ctl); });
+   * verdict case cannot use `ch: 'ctl'` (it would never be met). `clock: s` (2026-12-23): at or past `s` plant seconds since the
+   * accident began (`since`, the clock the panel shows); for a `cue` whose reading was there hours before the step's time. */
+  function startCondMet(c, ts, ins, ctl, since) {
+    if (c.any) return c.any.some(function (k) { return startCondMet(k, ts, ins, ctl, since); });
+    if (c.clock != null) return since != null && since >= c.clock - 1e-6;
     var src = c.ch === 'instr' ? ins : c.ch === 'ctl' ? (typeof ctl === 'function' ? ctl() : ctl) : ts;
     var x = (src || {})[c.p];
     return c.min != null ? x >= c.min : c.max != null ? x <= c.max : x === c.v;
   }
+  RD.startCondMet = startCondMet;   // ui/app.js: a cued row's card lights only once its reading is there (`cue`)
   /* THE VERDICT *(layman pass 2026-12-15, Three Mile Island: "The ending gives no verdict")*: `list.verdict` is
    * `{ after: <row id>, cases: [{ if: <condition>, text }, ..., { text }] }`. Once the row with that `done.id` is checked, the
-   * first case whose `if` holds (or that has none) replaces the list's `end` line; null before. Read by ui/app.js. */
+   * first case whose `if` holds (or that has none) replaces the list's `end` line; null before, but for a case marked `now`, which
+   * needs no row (Three Mile Island's melted core). Read by ui/app.js. */
   RD.startVerdict = function (list, ts, ins, done) {
     var v = list && list.verdict, rows = [], at = -1;
     if (!v || !v.cases) return null;
     list.parts.forEach(function (p) { rows = rows.concat(p.rows); });
     rows.forEach(function (r, i) { if (r[3] && r[3].done && r[3].done.id === v.after) at = i; });
-    if (at < 0 || (done || []).indexOf(at) < 0) return null;
+    var over = at >= 0 && (done || []).indexOf(at) >= 0;
     for (var i = 0; i < v.cases.length; i++) {
       var c = v.cases[i];
+      if (!over && !c.now) continue;
       if (!c.if || [].concat(c.if).every(function (k) { return startCondMet(k, ts, ins); })) return c.text;
     }
     return null;
@@ -513,8 +554,13 @@
     var ss = this.startScript, def = ss && this._startDef(ss.id, this.activePlantId);
     if (!def || !ss.fired || !def.list) return;
     var done = ss.done || (ss.done = []), ids = {}, rows = [], now = at != null ? at : this.simTime, held = this._startHeld || (this._startHeld = {});
-    var share = this._startShare || (this._startShare = {});
-    if (this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; share = this._startShare = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
+    var peak = this._startPeak || (this._startPeak = {});
+    /* THE TIMED MAPS FOLLOW THE CLOCK (critic 2026-12-18 R2-M1): a rewind or a restore keeps the start's id and armed_at, so
+     * keying on those alone let a pre-rewind peak or hold survive, and a "peaked" row ticked at once while the
+     * plant was still rising. Plant time going backwards starts both again (the restore path also clears them). */
+    var back = this._startLastNow != null && now < this._startLastNow - 1e-6 && RD.__startKeepTimed !== true;   // the hook: test-only, an injection that skips the reset (run_start_slb INJECT=rw_keep)
+    this._startLastNow = now;
+    if (back || this._startHeldKey !== ss.id + '|' + ss.armed_at) { held = this._startHeld = {}; peak = this._startPeak = {}; this._startHeldKey = ss.id + '|' + ss.armed_at; }
     def.list.parts.forEach(function (part) { rows = rows.concat(part.rows); });
     var eng = this.engine, ctlC = null, ctl = function () { return ctlC || (ctlC = (eng && eng.getControlState && eng.getControlState()) || {}); };
     /* A LIVE ROW THE LIST HAS UNDONE STAYS CHECKED *(OWNER, 2026-12-15, Davis-Besse playthrough: "After the last step
@@ -535,7 +581,7 @@
       var d = row[3] && row[3].done, at = done.indexOf(i);
       if (!d) return;
       /* `ch: 'instr'` grades the instrument channel the tile draws (`instruments[c.p]`), not the true state */
-      var met = function (c) { return startCondMet(c, ts, ins, ctl); };
+      var met = function (c) { return startCondMet(c, ts, ins, ctl, now - ss.armed_at - def.events[0].at); };
       /* `and`: more conditions, same shape (one or an array), that must all hold too */
       var ok = (!d.after || [].concat(d.after).some(function (k) { return ids[k]; })) && met(d) && (!d.and || [].concat(d.and).every(met));
       /* `hold`: seconds the whole condition must stay true before the row checks (a noisy channel's first dip is not
@@ -544,19 +590,21 @@
         if (!ok) delete held[i];
         else { if (held[i] == null) held[i] = now; ok = now - held[i] >= d.hold - 1e-6; }
       }
-      /* `share: [f, w]`: the condition held for at least the fraction f of the last w plant-seconds, time-weighted (critic,
-       * 2026-12-15). A `hold` restarts on every noise crossing, so how often this runs (the clock speed) moved Davis-Besse's
-       * level row by minutes; a share reads the trend. Not saved: after a load or rewind the window fills again. */
-      if (d.share && at < 0) {
-        var hs = share[i] || (share[i] = []), w = d.share[1], on = 0;
-        hs.push([now, ok]);
-        while (hs.length > 1 && hs[1][0] <= now - w) hs.shift();
-        for (var k = 0; k + 1 < hs.length; k++) if (hs[k][1]) on += hs[k + 1][0] - Math.max(hs[k][0], now - w);
-        // ...and true NOW (layman pass 2026-12-15: the row ticked with the tile reading 100, in the 20 % the share allows)
-        ok = ok && now - hs[0][0] >= w - 1e-6 && on >= d.share[0] * w - 1e-6;
+      /* `peak: delta` (critic 2026-12-18, #960): the condition held and the row's own value has since fallen `delta` (its units)
+       * below the highest it read while held -- "peaked", not "reached N", so a retune that moves the peak a tenth of a psi
+       * cannot strand it. Not saved: after a load or rewind the running maximum starts again from the loaded value.
+       * DELTA MUST EXCEED THE CHANNEL'S NOISE, or a noise dip on the way up reads as the peak: grade it on the true state
+       * (the default), not `ch: 'instr'` -- a noisy instrument channel is refused with a warning and graded as true state. */
+      if (d.peak && at < 0) {
+        if (d.ch === 'instr' && !d._peakWarned) { d._peakWarned = true; if (typeof console !== 'undefined') console.warn('start row ' + (d.id || i) + ': `peak` on an instrument channel is refused (noise); graded on the true state'); }
+        var pvl = (ts || {})[d.p];
+        if (!ok) delete peak[i];
+        else { peak[i] = peak[i] == null ? pvl : Math.max(peak[i], pvl); ok = pvl <= peak[i] - d.peak; }
       }
       if (ok && at < 0) done.push(i);
-      else if (!ok && at >= 0 && d.live) drop.push(i);
+      /* `keep` (one or an array, all of them): a checked `live` row does not un-check while this holds: the plant, not the player, took the condition away (Three Mile Island's
+       * HEATER AUTO: a PRESSURIZER LEVEL under 17 % cuts the heaters for under a minute and gives them back, still in AUTO). */
+      else if (!ok && at >= 0 && d.live && !(d.keep && [].concat(d.keep).every(met))) drop.push(i);
       if (d.id && (ok || at >= 0)) ids[d.id] = true;
     });
     drop.forEach(function (i) { if (!reversed(i, rows[i][3].done.p)) done.splice(done.indexOf(i), 1); });
@@ -584,7 +632,7 @@
   RD.startRowTime = function (text) {
     var s = String(text == null ? '' : text).trim(), m, k = 'at', hi, lo, u;
     if (!s) return null;
-    if (/^if\b/i.test(s)) return { kind: 'if', t: null };
+    if (/^(if|any time)\b/i.test(s)) return { kind: 'if', t: null };
     if ((m = /^(~|from |by )\s*(.*)$/.exec(s))) { k = m[1] === '~' ? 'cue' : m[1].trim(); s = m[2]; }
     if (k === 'at' && (m = /^(.+?)\s*[–-]\s*(.+)$/.exec(s))) {
       hi = startDur(m[2]); u = /(min|s)\s*$/.exec(m[2]);
@@ -887,7 +935,7 @@
     this._tier = 'play'; this._dt = PHYSICS_DT;
     this._warpLockedUntil = 0; this._warpLockWhy = null;
     this._warpPrev = null; this._warpDrop = null; this._speedNote = null;
-    this._lastRapid = false; this._lastSpanS = 0;
+    this._lastRapid = false; this._lastCladRate = 0; this._cladHist = []; this._cladT = 0; this._lastSpanS = 0;
     this._achieved = null; this._lastTickWallMs = null;
     this._applyTier();
   };
@@ -914,6 +962,16 @@
     this._applyTier();
     return null;
   };
+  /* A SCENARIO'S SPEED ENDS WITH THE SCENARIO (#913). A beat-authored speed above 1x carries `_authoredSpeed`, which
+   * disarms the alarm attention stop. Reset and stop_scenario / stop_follow left both in place, so free play inherited
+   * the 60x and a new alarm no longer dropped the clock (audit #839 F5: 39 s to the trip against 6 s). Hand the clock
+   * back to 1x with the stop armed. A speed the PLAYER pressed is his and stays (#691 keeps the rung across a pause). */
+  SimulationService.prototype._handBackAuthoredSpeed = function () {
+    if (!this._authoredSpeed) return;
+    this.timeAcceleration = 1.0;
+    this._authoredSpeed = false;
+    this._applyTier();
+  };
   // Derive the tier from the state — the ONE place `_dt` is written.
   SimulationService.prototype._applyTier = function () {
     var warp = this.pacing.warp && !this._authoredSpeed && this.timeAcceleration >= WARP_MIN_SPEED;
@@ -921,6 +979,7 @@
     if (tier !== this._tier) {
       this._tier = tier;
       this._warpPrev = null;           // the in-loop watch re-arms from the first WARP evaluation
+      this._warpCladHist = []; this._warpCladT = 0;
     }
     this._dt = warp ? this.pacing.warpDt : PHYSICS_DT;
   };
@@ -937,6 +996,8 @@
     if (this._lastRapid) return 'plant in transient';
     var ts = this.engine.getTrueState ? this.engine.getTrueState() : null;
     if (ts && (ts.beyond_model === true || ts.model_held === true)) return 'model held';
+    if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered';
+    if (this._lastCladRate > CLAD_HEAT_C_PER_S) return 'cladding heating';
     var rep = this.engine.getStepReport ? this.engine.getStepReport() : null;
     if (rep && rep.courant_limit_s > 0 && this.pacing.warpDt / rep.courant_limit_s > WARP_COURANT_MAX_SUB) return 'loop transient';
     return null;
@@ -958,8 +1019,18 @@
     var alarms = this.layer.getAlarms ? this.layer.getAlarms() : [];
     var prev = this._warpPrev;
     var P = primaryPressure(ts), power = ts ? ts.power_pct : NaN;
+    var clad = ts ? ts.clad_temp_c : NaN;
+    this._warpCladT = (this._warpCladT || 0) + (spanS > 0 ? spanS : 0);
+    var cladRate = cladWindowRate(this._warpCladHist || (this._warpCladHist = []), this._warpCladT, clad);
     this._warpPrev = { scrammed: scrammed, fails: fails, alarms: alarms, P: P, power: power };
     if (ts && (ts.beyond_model === true || ts.model_held === true)) return 'model held';
+    if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered (' + (ts.core_uncovered_frac * 100).toFixed(1) + ' % of the fuel)';
+    if (cladRate > CLAD_HEAT_C_PER_S) {
+      // a window still filling grades its rise over the full minute (cladWindowRate), so a rate would understate it: say the rise and the time
+      var h0 = this._warpCladHist[0], age = this._warpCladT - h0[0];
+      if (age < CLAD_WINDOW_S) return 'cladding heating, up ' + ((clad - h0[1]) * 1.8).toFixed(0) + ' \u00b0F in ' + Math.max(age, 0.1).toFixed(age < 10 ? 1 : 0) + ' s';
+      return 'cladding heating ' + (cladRate * 108).toFixed(0) + ' \u00b0F/min over the last minute';
+    }
     var rep = this.engine.getStepReport ? this.engine.getStepReport() : null;
     if (rep && rep.courant_limit_s > 0 && this._dt / rep.courant_limit_s > WARP_COURANT_MAX_SUB) return 'loop transient';
     /* FIRST EVALUATION ON THE TIER: the baseline is the last BROADCAST, not this reading (#911).
@@ -1073,6 +1144,18 @@
     } else if (this._speedNote) {
       snap.metadata.speed_snap = this._speedNote;   // a WARP request that was refused
     }
+    /* THE WATCHDOG (Blueprint/WATCHDOG_SPEC.md §5, owner 2026-12-20). A walkthrough watch that has just broken drops the
+     * clock to 1x ONCE per break, through the same speed_snap path, reason 'watchdog' (detail: the watch's first sentence).
+     * It never refuses a later press: nothing is locked, `_lockWarp` is not called. A reactor trip, failure or alarm stop
+     * above keeps its own reason. The instructor only asked (consume-flag, no upward call; HR5). */
+    var wd = this.instructor.consumeWatchDrop ? this.instructor.consumeWatchDrop() : null;
+    if (wd) {
+      /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
+      if (this.timeAcceleration > (wd.to || 1)) {   // `to`: a walkthrough step that asks for SLOW rods has another speed lit (InstructorLayer._slowRods)
+        this.timeAcceleration = wd.to || 1.0; this._authoredSpeed = false; this._applyTier();
+        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? (wd.press ? 'press' : wd.order ? 'order' : 'look') : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
+      }
+    }
     this._warpDrop = null;
     this._speedNote = null;
     // A beat's speed request takes effect from THIS broadcast — keep it honest.
@@ -1104,11 +1187,88 @@
    *     with the OLD run's checkpoints underneath it. */
   SimulationService.prototype._checklistRewindReady = function () {
     var ck = this.instructor && this.instructor.checklist;
-    if (!ck || !(ck.idx > 0)) return false;
-    if (this.checkpoints.length < 2) return false;
     var top = this.checkpoints[this.checkpoints.length - 1];
+    if (!ck || !top || (!top.resumed && !(ck.idx > 0 && this.checkpoints.length > 1))) return false;
     var cs = top && top.instructor && top.instructor.checklist;
     return !!cs && cs.procedure_id === ck.procedure_id && cs.idx === ck.idx;
+  };
+  /* A LOADED GAME HAS A WAY BACK TO THE MOMENT IT WAS LOADED (play-test, 2026-12-27: a trip on the step after a resume cost the whole walkthrough). `_restore` lays one checkpoint there, marked
+   * `resumed`. While the player is still on that step it is the newest one and the button restores it, not the one below it; from the next step on it is simply the one below. It lies inside a step, so it
+   * is never offered as "the start of step N" (`_checklistRewindSteps`, the strand notice). It is on the ring only, never in a save. */
+  SimulationService.prototype._checklistRewindSlot = function () {
+    var n = this.checkpoints.length; return n && this.checkpoints[n - 1].resumed ? n - 1 : n - 2;
+  };
+  /* THE STEP "REWIND STEP" LANDS ON (0-based), or -1 when it cannot be named (layman pass 2026-12-19, S-4: the trip
+   * banner said "back to before the trip" and the button landed 62.9 plant-min earlier, at the start of step 4).
+   * The button restores `_checklistRewindSlot()` (ui/app.js: `rewind_steps`, exact), so this reads that checkpoint's own
+   * saved step index — the same ring slot, never a second derivation. -1 unless the button itself is ready AND that
+   * checkpoint belongs to this procedure (an earlier run's leftovers underneath do not get named). */
+  SimulationService.prototype._checklistRewindTarget = function () {
+    if (!this._checklistRewindReady()) return -1;
+    var ck = this.instructor.checklist;
+    var land = this.checkpoints[this._checklistRewindSlot()];
+    var cs = land && land.instructor && land.instructor.checklist;
+    return (cs && cs.procedure_id === ck.procedure_id && cs.idx >= 0) ? cs.idx : -1;
+  };
+
+  /* THE STEP EACH SUCCESSIVE "REWIND STEP" PRESS LANDS ON (0-based), first press first (#965: the strand notice says
+   * how many presses reach the step it names). Press k restores the one k - 1 under `_checklistRewindSlot()` — the button restores
+   * that slot and truncates the ring to it, so the next press restores the one under it. Stops at the first
+   * checkpoint that is not this procedure's, and at step 1. [] unless the button is ready. */
+  SimulationService.prototype._checklistRewindRing = function () {
+    if (!this._checklistRewindReady()) return [];
+    var pid = this.instructor.checklist.procedure_id, out = [];
+    for (var j = this._checklistRewindSlot(); j >= 0; j--) {
+      var cs = this.checkpoints[j] && this.checkpoints[j].instructor && this.checkpoints[j].instructor.checklist;
+      if (!cs || cs.procedure_id !== pid || !(cs.idx >= 0)) break;
+      out.push(cs.idx);
+      if (cs.idx === 0) break;   // the button is off on step 1: an earlier run's checkpoints lie under it and no press reaches them
+    }
+    return out;
+  };
+
+  /* Whether the reactor was already tripped at each of those checkpoints, same order: the trip notice offers "before the trip" and
+   * a checkpoint laid on a tripped plant is not that. */
+  SimulationService.prototype._checklistRewindTripped = function () {
+    var n = this._checklistRewindSlot();
+    return this._checklistRewindRing().map(function (_, k) {
+      var cp = this.checkpoints[n - k], cf = cp.control_failure, e = cp.engine && cp.engine.state;
+      return !!((cf && cf.rps && cf.rps.scrammed) || (e && e.pt && e.pt.reactor_trip));
+    }, this);
+  };
+
+  SimulationService.prototype._checklistRewindResumed = function () {
+    var n = this._checklistRewindSlot(); return this._checklistRewindRing().map(function (_, k) { return !!this.checkpoints[n - k].resumed; }, this);
+  };
+
+  /* EVERY STEP (0-based) THE RING HOLDS A START-OF-STEP CHECKPOINT FOR, this procedure only (WATCHDOG_SPEC §6): what decides
+   * whether "Back to step N" can be drawn. Not `_checklistRewindReady`'s business: the button for step N is offered when step N's
+   * own checkpoint is still on the ring, whatever the other button says. A checkpoint from a later moment than now (an old
+   * run's leftover under a restart) is not a place to go back to. */
+  SimulationService.prototype._checklistRewindSteps = function () {
+    var ck = this.instructor && this.instructor.checklist, out = [];
+    if (!ck) return out;
+    for (var j = 0; j < this.checkpoints.length; j++) {
+      var cp = this.checkpoints[j], cs = cp && cp.instructor && cp.instructor.checklist;
+      if (cs && !cp.resumed && cs.procedure_id === ck.procedure_id && cs.idx >= 0 && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9) && out.indexOf(cs.idx) < 0) out.push(cs.idx);
+    }
+    return out;
+  };
+  /* `{action:'rewind_to_step', step:N}` (WATCHDOG_SPEC §6): N is the number the card prints (1-based). Restores the NEWEST
+   * checkpoint of this procedure laid at the start of step N, exactly (`_rewind(..., exact)`, the path Rewind step takes).
+   * Null when it has aged off the ring. */
+  SimulationService.prototype.checklistRewindTo = function (stepNum) {
+    var ck = this.instructor && this.instructor.checklist;
+    if (!ck || !(+stepNum >= 1)) return null;
+    var want = Math.floor(+stepNum) - 1;
+    for (var j = this.checkpoints.length - 1; j >= 0; j--) {
+      var cp = this.checkpoints[j], cs = cp && cp.instructor && cp.instructor.checklist;
+      if (cs && !cp.resumed && cs.procedure_id === ck.procedure_id && cs.idx === want && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9)) {
+        this.plantFresh = false;
+        return this._rewind(this.checkpoints.length - j, 'full', true);
+      }
+    }
+    return null;
   };
 
   SimulationService.prototype._serviceInstructorRequests = function () {
@@ -1215,7 +1375,7 @@
      * 17-18). Answered HERE rather than at the one call site that matters, because
      * assembleSnapshot() builds an instructor block of its own and is called standalone —
      * a value written once per tick would ride out of those calls stale. */
-    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady());
+    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps(), this._checklistRewindTripped(), this._checklistRewindResumed(), this.checkpoints.length - this._checklistRewindSlot());
     return this.instructor.getSnapshotBlock
       ? this.instructor.getSnapshotBlock()
       : this.instructor.getMessage();
@@ -1287,11 +1447,14 @@
   // broadcast, as before) and honest above it.
   SimulationService.prototype._isRapidChange = function (snap) {
     var prev = this._prevTrueState;
-    if (!prev) { this._lastRapid = false; return false; }
+    if (!prev) { this._lastRapid = false; this._lastCladRate = 0; this._cladHist = []; this._cladT = 0; return false; }
     var span = this._lastSpanS > 0 ? this._lastSpanS : this.timeAcceleration * this.broadcastMs / 1000;
     var rapid = Math.abs(snap.true_state.power_pct - prev.power_pct) / span > RAPID_POWER_PCT_PER_S ||
                 Math.abs(primaryPressure(snap.true_state) - primaryPressure(prev)) / span > RAPID_P_MPA_PER_S;
     this._lastRapid = rapid;
+    // the cladding's own rise over the same span, for `_warpBlocked` (#958); not part of `rapid` (cadence)
+    this._cladT = (this._cladT || 0) + span;
+    this._lastCladRate = cladWindowRate(this._cladHist || (this._cladHist = []), this._cladT, snap.true_state.clad_temp_c);
     return rapid;
   };
 
@@ -1461,7 +1624,7 @@
       var wasClear = !prevState[a.id] || prevState[a.id] === 'clear';
       if (!wasClear || a.state !== 'active_unacknowledged') continue;
       if (!ALARM_DROP_PRIORITIES[a.priority]) continue;
-      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id]) continue;
+      if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;
       if (this._stepExpectsAlarm(a)) continue;      // the active walkthrough step declared it
       return a;
     }
@@ -1474,7 +1637,8 @@
 
   /* AN ALARM THE ACTIVE WALKTHROUGH STEP DECLARED IS NOT AN INTERRUPTION *(OWNER RULING,
    * 2026-09-14: "Only alarms the step is not expecting")*. A step declares the alarms its own
-   * evolution causes in `expect_alarms`; those do not break fast-forward, anything else does.
+   * evolution causes in `alarms`; the ones marked `keeps_speed` do not break fast-forward, anything else does,
+   * also an alarm the list names without that mark.
    *
    * WHY IT HAD TO BE A DECLARATION AND NOT A HEURISTIC. The board's own quiet rule is `#655`'s
    * (`_boardQuiet`): the FIRST warning or critical on a quiet board drops the clock, and every
@@ -1489,10 +1653,8 @@
    * 200 s of real time, about four minutes lost, and the player escaped it by guessing at Ack
    * All.
    *
-   * MATCHED ON THE ID, OR ON A SUBSTRING OF THE LABEL, case-insensitively. Ids are exact and are
-   * what an author should write; the label form exists because the alarm registry renames labels
-   * far more often than ids, and a declaration that silently stops matching re-creates the defect
-   * while reading as a fix. It is scoped to the ACTIVE step only: a declaration is a statement
+   * MATCHED ON THE ID, which the pool's gate holds to the alarm registry (run_checklist_pwr2_b section 12).
+   * It is scoped to the ACTIVE step only: a declaration is a statement
    * about one evolution, and letting it outlive the step turns it into a permanent exemption.
    *
    * IT IS DELIBERATELY INSIDE `_newAlarmOfPriority`, so BOTH callers inherit it — the fast-forward
@@ -1509,16 +1671,7 @@
     var ckl = this.instructor && this.instructor.checklist;
     if (!a || !ckl || ckl.complete || !ckl.proc || !ckl.proc.steps) return false;
     var st = ckl.proc.steps[ckl.idx];
-    var list = st && st.expect_alarms;
-    if (!list || !list.length) return false;
-    var id = String(a.id || ''), label = String(a.tile_label || a.label || '').toLowerCase();
-    for (var i = 0; i < list.length; i++) {
-      var w = String(list[i] || '');
-      if (!w) continue;
-      if (w === id) return true;
-      if (label && label.indexOf(w.toLowerCase()) !== -1) return true;
-    }
-    return false;
+    return ((st && st.alarms) || []).some(function (e) { return !!e.keeps_speed && e.id === a.id; });
   };
 
   SimulationService.prototype._anyAlarmNewlyFiring = function (now, prev, requireUnacked) {
@@ -1562,6 +1715,12 @@
         }
         return this._setSpeed(command.value, false);   // #625: tiers + refusal
       case 'set_attention_stops': this.attentionStops = !!command.value; return null;
+      case 'set_instructor_rules':   // the preview flag `instructor_rules`, sent by the page
+        if (this.instructor.setRules) this.instructor.setRules(command.on);
+        return null;
+      case 'set_windows':   // which lists and windows of the page are open, sent by the page (a walkthrough's `look` worksteps): not a plant command
+        if (this.instructor.setWindows && this.instructor.setWindows(command.open)) this._broadcast(this._assembleWithInstructor());
+        return null;
       case 'save_state': return this.saveState();
       /* TRY AGAIN (#950 arcade — coordinator proposal 2026-12-16 on the owner's "make it easier for
        * player to operate and see effects"). The board's ZERO lays the mark; Try again restores it, or
@@ -1667,6 +1826,9 @@
           this.layer.setAutoChannel('all', false);   // clean board even without a plant reset
         }
         this.instructor.loadProcedure(proc, { procedure_id: proc.id, profile_key: key });
+        /* ON PWR2 A WALKTHROUGH STARTS WITH THE PLANT'S OWN AUTOMATION (#905), as `start_checklist` on a fresh plant does. The
+         * clean board left the aux feed valve lamp-lit in AUTO and standing at 100 %, held by nothing. */
+        if (key === 'pwr2' && this.layer.engageDefaults) this.layer.engageDefaults();
         this._applyAutoPreset(proc.auto_channels);
         var fsnap = this._assembleWithInstructor();
         this._broadcast(fsnap);
@@ -1687,7 +1849,10 @@
           return { type: 'error', code: 'COMMAND_ERROR', message: 'unknown procedure_id', received: command };
         }
         this.startScript = null;         // a walkthrough on this plant is not the scripted start (#934)
-        this.instructor.loadChecklist(cproc, { procedure_id: cproc.id, profile_key: ckey });
+        var cwMwe = this.engine.getInstruments().mwe_output;
+        var cwBack = this._cwInletToDesign();
+        this.instructor.loadChecklist(cproc, { procedure_id: cproc.id, profile_key: ckey, cw_reset_c: cwBack,
+                                               cw_reset_mwe: cwMwe });
         var cksnap = this._assembleWithInstructor();
         this._broadcast(cksnap);
         return cksnap;
@@ -1710,6 +1875,7 @@
         this.checkpoints = [];
         this._rewindCursor = null;
         this._lastSandboxCpMs = null;   // free play resumes — lay slot 0 on the next tick
+        this._handBackAuthoredSpeed();  // #913
         var snap2 = this._assembleWithInstructor();
         this._broadcast(snap2);
         return snap2;
@@ -1726,6 +1892,11 @@
         var rsnap = this._rewind(command.steps || 1, command.scope || 'full', !!command.exact);
         if (!rsnap) return { type: 'error', code: 'COMMAND_ERROR', message: 'no checkpoint to rewind to', received: command };
         return rsnap;
+      }
+      case 'rewind_to_step': {
+        var rts = this.checklistRewindTo(command.step);
+        if (!rts) return { type: 'error', code: 'COMMAND_ERROR', message: 'no checkpoint at the start of that step', received: command };
+        return rts;
       }
       default:
         // Plant / operator commands descend the stack from the Instructor slot (HR5).
@@ -1744,7 +1915,20 @@
             this.layer.getActiveFailures().some(function (f) { return f.id === command.failure_id; });
           if (!already) this._pushCheckpoint();
         }
-        return this.instructor.handleCommand(command);
+        /* the Instructor's rules may ask whether a press was refused (`refused`): the answer is this very reply, or the engine's throw */
+        var ret = null, no = true;
+        /* A PLANT INTERLOCK ANSWERS, IT DOES NOT THROW (#568 item 4): an engine refusal that carries the player's words
+         * comes back in the kernel's own blocked shape, in the register in force. Any other throw goes on up. */
+        var reg = this.activeRegister === 'industry' ? 'industry' : 'learning';
+        var say = function (q) { return { type: 'blocked', code: 'INTERLOCK', message: q[reg], received: command }; };
+        try {
+          try { ret = this.instructor.handleCommand(command); }
+          catch (eR) { if (!eR || !eR.refusal) throw eR; ret = say(eR.refusal); }
+          if (ret && ret.refusal) ret = say(ret.refusal);
+          no = !!ret && /^(refused|blocked|error)$/.test(ret.type);
+        }
+        finally { if (no && this.instructor.noteRefusal) this.instructor.noteRefusal(command.action, this.simTime); }
+        return ret;
     }
   };
 
@@ -1780,6 +1964,20 @@
   };
 
   // ----------------------------------------------------------- broadcast (§10)
+  /* A WALKTHROUGH STARTS ON THE DESIGN COOLING WATER (#968). It keeps the player's plant, and OUTPUT
+   * now depends on the circulating-water inlet while many rows accept on OUTPUT alone (>= 99.5 MWe).
+   * MEASURED at 77 and 85 degF before this: raise power, hold power, lower power and SG level could
+   * not be finished, and nothing said why. The ordinary operator command, down the stack (HR5).
+   * Returns the design inlet, degC, when it moved it (the instructor says so), else null. A plant
+   * that publishes no design inlet is left alone. */
+  SimulationService.prototype._cwInletToDesign = function () {
+    var cs = this.engine.getControlState ? this.engine.getControlState() : null;
+    var d = cs ? cs.cw_inlet_design_c : null;
+    if (typeof d !== 'number' || typeof cs.cw_inlet_temp_c !== 'number' || Math.abs(cs.cw_inlet_temp_c - d) < 0.01) return null;
+    var r = this.instructor.handleCommand({ action: 'set_condenser_cw_temp', c: d });
+    return r && (r.type === 'error' || r.type === 'blocked') ? null : d;
+  };
+
   // Register the fine sampler. `fn(instruments, true_state, control_state)` is called on a
   // fixed SIM-time interval inside tick() and should return a small plain object carrying
   // one or more of the SIDES above — the service folds the extremes and hands the buckets
@@ -1828,6 +2026,8 @@
         initial_state: this.activeInitialState || 'hot_full_power',   // #563 item 3
         register: this.activeRegister,
         start_script: this._startScriptSave(),   // #934; absent in an old save
+        player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
+        alarm_times: Object.keys(this.alarmTimes || {}).length ? JSON.parse(JSON.stringify(this.alarmTimes)) : undefined,   // when each alarm that is on lit, written by the page; absent in an old save: its alarms show the moment of the load
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -1896,11 +2096,13 @@
       this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true || m.plant_id === 'pwr_arcade';
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
+      this.playerClock = m.player_clock || null;
     }
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js
      * releaseOrphanScriptedFailures) — after the instructor block, so a restored checklist keeps it */
     var ss = m.start_script;
+    if (RD.__startKeepTimed !== true) { this._startHeld = this._startPeak = null; this._startLastNow = null; this._startHeldKey = null; }   // R2-M1: a restore starts the timed row maps again
     this.startScript = ss && this._startDef(ss.id, m.plant_id) ?
       { id: ss.id, armed_at: ss.armed_at > 0 || ss.armed_at === 0 ? ss.armed_at : null, fired: ss.fired || 0,
         done: renumberDone(Array.isArray(ss.done) ? ss.done.slice() : [], this._startDef(ss.id, m.plant_id), ss.list_rev), tag_off: !!ss.tag_off } : null;
@@ -1911,6 +2113,7 @@
     this.activeInitialState = m.initial_state || 'hot_full_power';   // #563 item 3
     this.activeDesignVersion = m.design_version || null;
     this.simTime = m.sim_time;
+    this.alarmTimes = m.alarm_times ? JSON.parse(JSON.stringify(m.alarm_times)) : {};   // a load and a rewind alike
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     // A save with no usable speed loads at real time (#914): undefined made the step count NaN
@@ -1925,6 +2128,8 @@
     this.broadcastMs = NORMAL_MS;
     this._resetPacing();   // the tier follows the restored speed; the quiet timer restarts (#625)
     if (skipInstructor && this.instructor.rebaseTime) this.instructor.rebaseTime(this.simTime);
+    var rc = newHistory && this.instructor.checklist;
+    if (rc && !rc.complete) { this._pushCheckpoint(); this.checkpoints[this.checkpoints.length - 1].resumed = true; }   // see _checklistRewindSlot
 
     // silent (in-tick instructor rewind): do NOT step the Instructor or broadcast
     // again — the caller (_assembleWithInstructor) reassembles and tick() broadcasts

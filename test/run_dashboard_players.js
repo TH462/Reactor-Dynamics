@@ -34,6 +34,7 @@ var ARG = process.argv.slice(2).join(' ');
 var INJECT = (/--inject=([\w-]+)/.exec(ARG) || [])[1] || null;
 var INJECTIONS = {
   'no-since-guard': ['returning.js', ' AND timestamp >= ${SINCE_SQL}${bots.where}', '${bots.where}'],
+  'double13-unguarded': ['returning.js', '!Number(any[0] && any[0].n) ? []', 'false ? []'],
   'no-dev-filter': ['returning.js', "WHERE blob1 = 'session_start' AND blob2 <> 'dev' AND double13 >= 0", "WHERE blob1 = 'session_start' AND double13 >= 0"],
   'no-bots': ['returning.js', '${SINCE_SQL}${bots.where}', '${SINCE_SQL}'],
   'week-bucket-off-by-one': ['returning.js', 'test: (d) => d >= 1 && d <= 7', 'test: (d) => d >= 1 && d < 7'],
@@ -46,7 +47,9 @@ var INJECTIONS = {
   'tile-says-players': ['returning.js', '<div class="k">Returning sessions</div>', '<div class="k">Returning players</div>'],
   'nav-no-wrap': ['render.js', 'nav { display:flex; flex-wrap:wrap;', 'nav { display:flex; flex-wrap:nowrap;'],
   'fb-close-counts-sent': ['feedback.js', "(k) => k === 'false'", '(k) => true'],
-  'fb-accepted-any': ['feedback.js', '(k) => /:true$/.test(k)', '(k) => true'],
+  'fb-accepted-any': ['feedback.js', "AND blob5 LIKE '%:${ok}' ", ''],
+  'fb-accepted-added-up': ['feedback.js', "sentBy('true'), sentBy('false')]);", "3, sentBy('false')]);"],
+  'fb-rating-by-id': ['feedback.js', "nameOf((o.kind === 'guided' ? 'scenario:' : o.kind === 'walkthrough' ? '' : 'lesson:') + o.id)", 'o.id'],
   'fb-bundle-upper-inclusive': ['feedback.js', 'ms >= lo && ms < hi', 'ms >= lo && ms <= hi'],
   'fb-bundle-no-cursor': ['feedback.js', 'cursor = listed.truncated ? listed.cursor : undefined;', 'cursor = undefined;'],
   'fb-bundle-oldest-1000': ['feedback.js', "prefix: 'bundles/' + day + '/'", "prefix: 'bundles/'"],
@@ -64,7 +67,7 @@ var INJECTIONS = {
   'fb-step-sorted-by-total': ['feedback.js', 'sort((a, b) => b.down - a.down || (b.up + b.down)', 'sort((a, b) => (b.up + b.down)'],
   'fb-step-kind-dropped': ['feedback.js', "/^(.+)\\.(\\d+):step:(up|down)$/", "/^(.+)\\.(\\d+):stp:(up|down)$/"],
   'fb-step-in-leg-table': ['feedback.js', '(walkthrough|guided|lesson|mission):(up|down)', '(walkthrough|guided|lesson|mission|step):(up|down)'],
-  'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" after a 👎 on a walkthrough or scenario step',", ''],
+  'fb-step-from-unlabelled': ['feedback.js', "  step_rating: '\"Leave feedback\" on a walkthrough or scenario step, after a 👎 there until Dec 21',", ''],
   'fb-step-empty-silent': ['feedback.js', "No step ratings in this window", "No ratings for steps"],
   'fb-scen-step-dropped': ['feedback.js', ":scenario_step:(up|down)$/ :", ":scen_step:(up|down)$/ :"],
   'fb-scen-step-as-walkthrough': ['feedback.js', "const re = kind === 'scenario_step' ?", "const re = false ?"],
@@ -120,6 +123,10 @@ function fakeSql(token, q) {
     var fx = rowsForFb(s);
     return Promise.resolve(s.indexOf('blob5 AS k') !== -1 ? fx.byKey : fx.byEv);
   }
+  if (s.indexOf("blob1 = 'feedback_send'") !== -1) {     // visits, each once, by how the send went
+    var how = /blob5 LIKE '%:(true|false)'/.exec(s), sent = rowsForFb(s).sent || {};
+    return Promise.resolve([{ n: how ? sent[how[1]] || 0 : 3 }]);
+  }
   if (s.indexOf("blob1 = 'session_start'") !== -1) {
     // Honour the filters the query actually carries, so dropping one lets the fixture's bad rows in.
     var out = rowsFor(s).filter(function (r) {
@@ -129,12 +136,15 @@ function fakeSql(token, q) {
       if (r.bot && s.indexOf("'" + r.s + "'") !== -1 && s.indexOf('blob4 NOT IN') !== -1) return false;
       return true;
     });
+    if (s.indexOf('double13') === -1) return Promise.resolve([{ n: String(out.length) }]);
+    if (!out.length) return Promise.reject(new Error('unable to find type of column: double13'));   // the live store's 422
     return Promise.resolve(out.map(function (r) { return { s: r.s, r: r.r, d: r.d }; }));
   }
   return Promise.reject(new Error('unexpected sql: ' + s.slice(0, 120)));
 }
 globalThis.__RD_FAKE_SQL = fakeSql;
 var FAKE_CFAPI = 'export const DATASET = "reactor_dynamics_usage";\nexport const sql = globalThis.__RD_FAKE_SQL;\n'
+  + 'export const COLUMNS_SINCE = "0"; export const COLUMNS_SINCE_TS = "0";\n'
   + 'export const gql = () => { throw new Error("no gql"); };\nexport const ACCOUNT = "a"; export const SITE_TAG = "t";\n';
 
 function rets(prefix, days) { return days.map(function (d, i) { return { s: prefix + 'r' + i, r: 1, d: d }; }); }
@@ -171,7 +181,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   ck('bucket shares are of returning players (1 of 6 = 16.7%, 2 of 6 = 33.3%), not of all sessions',
      /came back the same day<\/td><td class="num">1<\/td><td><div class="bar"><i style="width:16.7%"><\/i><b>16.7%<\/b>/.test(h1)
      && /1–7 days<\/td><td class="num">2<\/td><td><div class="bar"><i style="width:33.3%"><\/i><b>33.3%<\/b>/.test(h1));
-  var q1 = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 = 'session_start'") !== -1; })[0] || '';
+  var q1 = SEEN_SQL.filter(function (s) { return s.indexOf('double13') !== -1; })[0] || '';
   ck('the read carries the since-edge, the dev filter, double13 >= 0 and the bot exclusion',
      q1.indexOf("timestamp >= toDateTime('2026-10-01 21:04:53')") !== -1 && q1.indexOf("blob2 <> 'dev'") !== -1
      && q1.indexOf('double13 >= 0') !== -1 && q1.indexOf("blob4 NOT IN ('cbot')") !== -1, q1.slice(0, 160));
@@ -191,7 +201,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   ck('the page says it counts from 2026-10-01 (Alpha 1.8.1)', /Counted from 2026-10-01 \(Alpha 1\.8\.1\)/.test(h2));
   ck('the previous 7 days reach the edge, so no comparison is made (and none is queried)',
      /No earlier period to compare: the 7 day\(s\) before this window \(2026-09-24 to 2026-09-30\)/.test(h2)
-     && SEEN_SQL.filter(function (s) { return s.indexOf("blob1 = 'session_start'") !== -1; }).length === 1);
+     && SEEN_SQL.filter(function (s) { return s.indexOf('double13') !== -1; }).length === 1);
   var h2b = await RT.returningSection('tok', '2026-09-01', '2026-09-07');
   ck('a window wholly before the edge says "not recorded", never 0%',
      /^<p class="muted">Not recorded for this window: the simulator started reporting returning players on 2026-10-01/.test(h2b)
@@ -202,7 +212,7 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
   var h3 = await RT.returningSection('tok', '2026-11-10', '2026-11-12');
   ck('an empty window prints a dash, refuses the comparison, and says no returning players',
      /<div class="v">—<\/div><div class="k">Returning<\/div>/.test(h3)
-     && /No comparison: this window has no simulator sessions\./.test(h3) && /No returning sessions in this window\./.test(h3));
+     && /No comparison: this window has no simulator sessions\./.test(h3) && /No returning visits in this range\./.test(h3));
   BOT_FAIL = true;
   var h4 = await RT.returningSection('tok', '2026-12-01', '2026-12-07');
   BOT_FAIL = false;
@@ -226,8 +236,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       // 3 up 1 down, a guided start 0 up 2 down, and the same id under the other kind kept apart.
       { ev: 'feedback_nudge', k: 'shown', n: 10 }, { ev: 'feedback_nudge', k: 'clicked', n: 2 },
       { ev: 'feedback_nudge', k: 'timeout', n: 5 }, { ev: 'feedback_nudge', k: 'x', n: 1 }, { ev: 'feedback_nudge', k: 'outside', n: 2 },
-      { ev: 'rating', k: 'pwr_startup_1:walkthrough:up', n: 3 }, { ev: 'rating', k: 'pwr_startup_1:walkthrough:down', n: 1 },
-      { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup_1:guided:up', n: 1 },
+      { ev: 'rating', k: 'pwr_startup:walkthrough:up', n: 3 }, { ev: 'rating', k: 'pwr_startup:walkthrough:down', n: 1 },
+      { ev: 'rating', k: 'steam_break_inside:guided:down', n: 2 }, { ev: 'rating', k: 'pwr_startup:guided:up', n: 1 },
       { ev: 'rating', k: 'opener_pwr2_hfp:lesson:up', n: 1 }, { ev: 'rating', k: 'opener_pwr2_hfp:lesson:down', n: 1 },
       // Per step (2026-12-16): heatup 3 1/4, heatup 12 3/2, startup 10 0/2, startup 2 5/0; 2 opened the form from a step's 👎.
       { ev: 'rating', k: 'pwr_startup.2:step:up', n: 5 }, { ev: 'rating', k: 'pwr_startup.10:step:down', n: 2 },
@@ -237,6 +247,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
       // Scenario rows (2026-12-16): TMI row 4 0/3, outside break row 2 2/1 -- and the SAME id as a walkthrough step kept apart.
       { ev: 'rating', k: 'three_mile_island.4:scenario_step:down', n: 3 }, { ev: 'rating', k: 'steam_break_outside.2:scenario_step:up', n: 2 },
       { ev: 'rating', k: 'steam_break_outside.2:scenario_step:down', n: 1 }, { ev: 'rating', k: 'steam_break_outside.2:step:up', n: 7 }],
+    // One visit was accepted twice, with a recording and without: 3 by key, 2 visits.
+    sent: { true: 2, false: 1 },
     byEv: [{ ev: 'feedback_open', n: 7 }, { ev: 'feedback_send', n: 3 }, { ev: 'feedback_close', n: 7 }],
   };
   /* An R2-shaped fake: ASCENDING keys, prefix, limit, cursor. bundles/<utc day>/<base36 ms>-<n>. 1500 old
@@ -266,8 +278,8 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      rowOf(f1, 'from the feedback button in the header') === '5' && rowOf(f1, 'from Settings → Send feedback') === '2'
      && rowOf(f1, 'from the &quot;Send feedback&quot; button on a finished level') === '1',
      [rowOf(f1, 'from the feedback button in the header'), rowOf(f1, 'from Settings → Send feedback'), rowOf(f1, 'from the &quot;Send feedback&quot; button on a finished level')].join(' '));
-  ck('pressed Send 3 (43%): accepted 3, failed 1', rowOf(f1, 'Pressed Send') === '3 43%'
-     && rowOf(f1, 'report accepted') === '3 43%' && rowOf(f1, 'send failed') === '1 14%',
+  ck('pressed Send 3 (43%): accepted 2 (a visit that sent twice counts once), failed 1', rowOf(f1, 'Pressed Send') === '3 43%'
+     && rowOf(f1, 'report accepted') === '2 29%' && rowOf(f1, 'send failed') === '1 14%',
      [rowOf(f1, 'Pressed Send'), rowOf(f1, 'report accepted'), rowOf(f1, 'send failed')].join(' | '));
   ck('closed without sending: 4 (57%) — a sent close is not the drop-off', rowOf(f1, 'Closed it without sending') === '4 57%', rowOf(f1, 'Closed it without sending'));
   ck('the nudge: saw it 10 (100%), pressed it 2 (20%); timed out 5, ✕ 1, clicked elsewhere 2',
@@ -277,29 +289,29 @@ function firsts(prefix, n) { var a = []; for (var i = 0; i < n; i++) a.push({ s:
      [rowOf(f1, '<b>Saw the note</b>'), rowOf(f1, 'Pressed it \\(opened the form\\)'), rowOf(f1, 'went away on its own after 10 s'), rowOf(f1, 'closed with ✕'), rowOf(f1, 'dismissed by a click elsewhere')].join(' | '));
   ck('opened from the note: its own row in the by-button list (0 in this fixture, never folded into header)',
      rowOf(f1, 'from the one-time note pointing at the Feedback button') === '0', rowOf(f1, 'from the one-time note pointing at the Feedback button'));
-  var rateRow = function (h, id, kind) { var m = new RegExp('<span class="mono">' + id + '</span> <span class="muted">' + kind + '</span></td><td class="num">(\\d+)</td><td class="num">(\\d+)</td><td class="num">(\\d+%)</td>').exec(h); return m ? m.slice(1).join(' ') : '?'; };
+  var rateRow = function (h, id, kind) { var m = new RegExp('<td>' + id + ' <span class="muted">' + kind + '</span></td><td class="num">(\\d+)</td><td class="num">(\\d+)</td><td class="num">(\\d+%)</td>').exec(h); return m ? m.slice(1).join(' ') : '?'; };
   ck('"Was this clear?": startup leg 1 3/1 75%, the guided start 0/2 0%, the same id as a scenario kept apart (1/0 100%), the opener lesson 1/1 50%',
-     rateRow(f1, 'pwr_startup_1', 'walkthrough') === '3 1 75%' && rateRow(f1, 'steam_break_inside', 'scenario') === '0 2 0%'
-     && rateRow(f1, 'pwr_startup_1', 'scenario') === '1 0 100%' && rateRow(f1, 'opener_pwr2_hfp', 'lesson') === '1 1 50%' && /<th class="num">% 👍<\/th>/.test(f1),
-     [rateRow(f1, 'pwr_startup_1', 'walkthrough'), rateRow(f1, 'steam_break_inside', 'scenario'), rateRow(f1, 'pwr_startup_1', 'scenario')].join(' | '));
+     rateRow(f1, 'Start up the reactor', 'walkthrough') === '3 1 75%' && rateRow(f1, 'Steam break inside containment', 'scenario') === '0 2 0%'
+     && rateRow(f1, 'pwr_startup', 'scenario') === '1 0 100%' && rateRow(f1, 'First lesson', 'lesson') === '1 1 50%' && /<th class="num">% 👍<\/th>/.test(f1),
+     [rateRow(f1, 'Start up the reactor', 'walkthrough'), rateRow(f1, 'Steam break inside containment', 'scenario'), rateRow(f1, 'pwr_startup', 'scenario')].join(' | '));
   ck('bug reports received in the window: 1203 (one filed 22:00 EST on the last day, UTC 12-08) — past 1000 stored, newest included; Eastern midnight in, the next midnight out',
      /Bug reports received in this window: <b>1203<\/b>/.test(f1), (f1.match(/Bug reports received in this window: <b>\d+/) || ['?'])[0]);
   /* the per-step table (2026-12-16): most 👎 first, ties by total; never folded into the leg table */
   var stepTbl = (/<h3>Was this step clear\?<\/h3><table>([\s\S]*?)<\/table>/.exec(f1) || ['', ''])[1];
-  var stepOrder = []; stepTbl.replace(/<span class="mono">([^<]+)<\/span><\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
+  var stepOrder = []; stepTbl.replace(/<td>([^<]+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
     function (_, leg, st, up, dn, pc) { stepOrder.push(leg + '.' + st + ' ' + up + '/' + dn + ' ' + pc); return _; });
   ck('"Was this step clear?": one row per step, most 👎 first, ties by total (heatup 3 1/4, heatup 12 3/2, startup 10 0/2, a step-kind steam_break_outside.2 7/0, startup 2 5/0)',
-     stepOrder.join(' | ') === 'pwr_heatup.3 1/4 20% | pwr_heatup.12 3/2 60% | pwr_startup.10 0/2 0% | steam_break_outside.2 7/0 100% | pwr_startup.2 5/0 100%'
+     stepOrder.join(' | ') === 'Heat up the plant.3 1/4 20% | Heat up the plant.12 3/2 60% | Start up the reactor.10 0/2 0% | steam_break_outside.2 7/0 100% | Start up the reactor.2 5/0 100%'
      && /<th>Walkthrough<\/th><th class="num">Step<\/th>/.test(stepTbl), stepOrder.join(' | ') || '(no step table)');
   var scenTbl = (/<h3>Was this scenario step clear\?<\/h3><table>([\s\S]*?)<\/table>/.exec(f1) || ['', ''])[1];
-  var scenOrder = []; scenTbl.replace(/<span class="mono">([^<]+)<\/span><\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
+  var scenOrder = []; scenTbl.replace(/<td>([^<]+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+)<\/td><td class="num">(\d+%)<\/td>/g,
     function (_, id, st, up, dn, pc) { scenOrder.push(id + '.' + st + ' ' + up + '/' + dn + ' ' + pc); return _; });
   ck('"Was this scenario step clear?": its own table, most 👎 first (TMI row 4 0/3, outside break row 2 2/1), the walkthrough-kind row not folded in',
-     scenOrder.join(' | ') === 'three_mile_island.4 0/3 0% | steam_break_outside.2 2/1 67%' && /<th>Scenario<\/th><th class="num">Row<\/th>/.test(scenTbl)
-     && stepOrder.indexOf('steam_break_outside.2 7/0 100%') >= 0 && !/three_mile_island/.test(stepTbl), scenOrder.join(' | ') || '(no scenario table)');
-  ck('step ratings stay out of the per-walkthrough table', !/<span class="mono">pwr_(heatup|startup)\.\d+<\/span> <span class="muted">/.test(f1));
-  ck('opened from a step\'s 👎: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough or scenario step') === '2',
-     rowOf(f1, 'from &quot;Leave feedback&quot; after a 👎 on a walkthrough or scenario step'));
+     scenOrder.join(' | ') === 'Three Mile Island.4 0/3 0% | Steam break outside containment.2 2/1 67%' && /<th>Scenario<\/th><th class="num">Row<\/th>/.test(scenTbl)
+     && stepOrder.indexOf('steam_break_outside.2 7/0 100%') >= 0 && !/Three Mile/.test(stepTbl), scenOrder.join(' | ') || '(no scenario table)');
+  ck('step ratings stay out of the per-walkthrough table', !/<td>pwr_(heatup|startup)\.\d+ <span class="muted">/.test(f1));
+  ck('opened from a step\'s "leave feedback" link: its own row in the by-button list (2)', rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until Dec 21') === '2',
+     rowOf(f1, 'from &quot;Leave feedback&quot; on a walkthrough or scenario step, after a 👎 there until Dec 21'));
   var fq = SEEN_SQL.filter(function (s) { return s.indexOf("blob1 IN ('feedback_open'") !== -1; });
   ck('both reads exclude dev rows and bot sessions, over the Eastern window',
      fq.length === 2 && fq.every(function (s) { return s.indexOf("blob2 <> 'dev'") !== -1 && s.indexOf("blob4 NOT IN ('cbot')") !== -1

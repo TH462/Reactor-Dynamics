@@ -77,8 +77,8 @@ isolates nothing; only a separate tree does. Full protocol: `Blueprint/LANES.md`
 - **Push `develop` whenever it is ready** (owner, 2026-12-12; supersedes 2026-09-14's never-push):
   no permission needed. `main` stays a release. A push still triggers the aggregate gate (below).
 - **THE LANES ARE LOCAL — never push `workbench` or `backshop`** (owner, 2026-07-31); GitHub
-  carries only `main` and `develop`. `tools/hook_guard_push_merge.js` asks on a push or a
-  develop-moving merge and denies a lane push; approval in the prompt is his permission.
+  carries only `main` and `develop`. `tools/hook_guard_push_merge.js` passes a plain develop push,
+  asks on main, tags, a force or a develop rewrite, and denies a lane push.
 - Starting on an overflow lane: `git merge --ff-only develop`, else a real `git merge develop`.
   Guaranteed newest-at-top conflicts: `CHANGELOG.md`, `Diagnostic/TUNING_LOG.md`,
   `Blueprint/BUILD_DECISIONS.md`, the `BASELINES` map in `test/run_all.js` — keep both sides, then
@@ -121,7 +121,7 @@ automated (the owner's goal, 2026-08-02); those plants stay on hold.
 
 Q2's yardstick is `Blueprint/CURRICULUM.md` (PWR only; never merge it back into the criteria;
 check its status table before citing). All four tiers are ruled and binding for the PWR (owner,
-2026-08-03): A = 9 couplings; B = 8 evolutions (a subset — the manual documents 15, a second pass
+2026-08-03): A = 9 couplings; B = 8 evolutions (a subset — the old manual documents 15, a second pass
 is owed); C = **Core** (11 casualties: response procedure, board cue, runnable checklist; Core iff
 it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **Covered**
 (documented, injectable, live in free play, no mission); D = adopt existing.
@@ -158,7 +158,8 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
 - **RBMK AND BWR ARE ON HOLD.** Do not implement, tune, refactor or fix-while-you're-here their
   engines, controls, scenarios, UI or tests; leave their known reds alone. PWR only until the
   owner reopens them — no end date, and they may never be built (owner, 2026-10-18). Shared code
-  may change for a PWR need.
+  may change for a PWR need. **The NS Savannah is the next plant, only after this one is finished**
+  (owner, 2026-12-24; #975, `Blueprint/NS_SAVANNAH.md`).
 - **Verify a claim before you act on it.** Issue comments, file headers, specs and this file age
   fast here (#326: correct when written, wrong hours later). Re-measure on the tree you stand in.
 
@@ -178,7 +179,7 @@ it shows a Tier A coupling under stress; promotion needs a Q0 measurement) vs **
 | Run an independent audit slice (#221) | `Blueprint/AUDIT_CHARTER.md`; launch in `~/dev/RD_Audit` itself, not its `tree/`; having this file loaded means you are primed and cannot be the auditor |
 | Build or modify a module | `CONTEXT.md` plus that one module's spec (`Blueprint/M1`–`M8`) — nothing else |
 | Know what changed recently | `CHANGELOG.md` → `Blueprint/BUILD_DECISIONS.md` |
-| Operate the plant; look up a setpoint or procedure | `Manuals/README.md` |
+| Operate the plant; look up a setpoint; the old chapters | `Manuals/README.md`; `Blueprint/PLANT_DATA.md`; `Blueprint/manual_record/` |
 | Continue tuning or bug-fixing; known issues | **`Diagnostic/TUNING_LOG.md` first** (status, toolbox, worklog, backlog), then `Diagnostic/*`, `Manuals/ISSUES_AND_FINDINGS.md` |
 | Tune plant behaviour | the module in `engines/pwr2/`; setpoints in `pwr2_protection.js` there (not `pwr_config`/`pwr_control`); validate with `run_pwr2_engine` and the `run_pwr2_*` suite of the module |
 | Which layer a gate runs at; take a number | skill `gate-layers` |
@@ -198,7 +199,7 @@ revision number advances only at a release** (owner, 2026-08-06): read the top r
 
 **Layers** — engines PWR/RBMK/BWR, control (M4), service (M5, with rewind), instructor (M6), test
 runner (M7) built; the PWR models a Mode 5 initial condition and the full Mode 5 ↔ Mode 1
-transition on integrated physics; UI (M8) is a functional alpha, PWR only.
+transition on integrated physics; UI (M8) is functional, PWR only.
 
 **Recent themes** — max 5 bullets, newest first, ~80 words each; adding one evicts the oldest
 (rescue its trap to the standing list first). Full entries: `Diagnostic/TUNING_LOG.md`.
@@ -254,8 +255,7 @@ any runtime load.
 
 ## Running the tests
 
-Plain Node runners, no framework, no `package.json`; `require()` only executes each
-global-namespace file into `globalThis.RD`.
+Plain Node runners, no framework, no `package.json`.
 
 ```
 node test/run_all.js            # THE AGGREGATE GATE — every run_*/verify_* runner vs BASELINES
@@ -273,9 +273,8 @@ node test/measure_stack.js --for=12h --every=1h --watch=tavg_c,pressure_mpa   # 
 - **The full aggregate takes `~/dev/heavy-run.lock`** (owner, 2026-12-17; the Mac's shared protocol
   with Atomic Sandbox and Hermes, `tools/heavy_lock.js`): it may wait for the lab's gap, the memory
   budget or a quiet window; `--only` waits on memory only; `RD_HEAVY_LOCK=0` skips it.
-- Per-runner times in a parallel run are contention, not cost; locally the wall is the longest
-  runner (~14 min). CI is a 7-way `--shard=i/7` matrix whose fan-in job is named exactly
-  `aggregate-gate`. **Watch every push's run to the end; fix a red before new work** (owner,
+- CI is a 19-way `--shard=i/19` matrix (fan-in `aggregate-gate`); shards plan from
+  `test/ci_times.json` (`node tools/refresh_ci_times.js <run>`). **Watch every push's run to the end; fix a red before new work** (owner,
   2026-09-29): `gh run list --workflow=gates.yml --limit 3`, poll `gh run view <id>`.
 - Which layer a runner stops at (engine-direct / engine+M4 / full stack / browser / static), why
   `run_ops` is not full-stack (#209), CI costs, and how to take a number:
@@ -299,16 +298,20 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   `LANES.md` §9). No agent where no judgement is needed and the facts are in hand. A brief carries
   constraints and numbers, not rationale. Never cut the re-measurement pass, the injection proof
   on every added check, or the agent saying what it did not verify. Worked cases: `SOP.md` §6.
+- **Lab efficiency rules** (owner, 2026-12-18): reply to an agent notice only when a decision or
+  his wait changes; a builder past ~150k tokens writes a handoff note and a fresh one continues;
+  Haiku runs mechanical work (gates, refreshes), a Sonnet critic takes low-risk lanes (tests,
+  docs, tooling); a re-check reads only the diff since its last round; `node tools/precritic.js`
+  runs before every critic. Start sessions in `~/dev/Reactor_Dynamics`, never the Synology copy.
 - **Context and call economy** (owner, 2026-12-17, adopting the Atomic Sandbox process review of
   2026-12-03: there, 983M tokens in 9 days, about half avoidable). Keep the main session under ~150k
   context; compact at each commit or merge (state lives in the issue and `TUNING_LOG.md`). Batch
   independent reads and greps into one message; read a range once, not in slices. Say nothing on a
   no-change notification. Every brief carries the batch and no-polling lines.
-- **Sonnet by default; Opus where judgement is the work** (owner, 2026-09-18). Well-scoped = the
-  brief already names the files, the interface and the checks; Opus buys an open diagnosis or
-  per-probe adjudication. **Opus drafts prose** the player or owner reads (owner, 2026-09-24);
+- **Sonnet by default; Opus where judgement is the work** (owner, 2026-09-18): an open diagnosis
+  or per-probe adjudication. **Opus drafts prose** the player or owner reads (owner, 2026-09-24);
   transcribing ruled wording stays Sonnet. **Fable judges taste** — design critique, headlines,
-  copy voice (owner, 2026-10-13).
+  copy voice (owner, 2026-10-13) — and reviews player-facing text Opus wrote (owner, 2026-12-24).
 - "Gate X forces Y" is a claim — grep for a ruling on Y first (owner, 2026-09-25). Kill processes
   by PID, never by filter. One doc-budget pass per block added here: cut what it costs.
 - Engine change → the `run_pwr2_*` suites it touches. Control layer → `run_autoctl.js` and
@@ -328,6 +331,9 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   is left. Report every finding and what was done; one declined, with the reason.
   **Low-risk work — docs, tests, tooling, non-physics data — gets a Sonnet critic** (owner,
   2026-12-17; spawn `critic.md` with `model: sonnet`); plant, board and player-facing text keep Opus.
+- **Every RC that changes the simulator runs the gauntlet before its push** (owner, 2026-12-24):
+  the `gauntlet` subagent (Fable, read-only, `.claude/agents/gauntlet.md`) plays the committed
+  candidate and tries to break it, beside the aggregate. A HIGH blocks the push; the rest is fixed or filed.
 - Release → skill `release-to-main`: version bump + `changelog.html` entry + `CHANGELOG.md` roll in
   one change, `run_release` green, a PR to protected `main` (`--merge`, never squash), and **a
   `Production` deployment must exist for the released SHA** (owner, 2026-08-04;
@@ -346,15 +352,15 @@ A change is finished when the gates it touches are green at or above `BASELINES`
   skill `issue-workflow`.
 - Commit ongoing work on `develop`, never straight to `main`; `main` is protected and a release is
   a PR (#196). Fast-forward `develop` to `main` after a release.
-- **Website changelog & version numbers**: `Alpha X.Y.Z` = Platform.Feature.Refinement; Y only
-  for something you could list on the Roadmap, Z for everything else however visible (owner,
-  2026-07-31). Bump at the first push to `develop` after a release, not at the merge to `main`;
-  the pending version wears `-rc<N>`, digits required (never relax `run_release` to quiet a red,
-  #611), N bumped on every push to `develop` that changes the sim, later pushes extend the one
-  entry, and a website-only change gets no bump (owner, 2026-09-03; 2026-08-06); the
-  `changelog.html` entry is facts only, one short clear bullet per change, biggest features first
-  and small fixes last, no bullet cap, simulator changes only, no flag-gated features (owner,
-  2026-08-04; 2026-08-06; 2026-09-03; 2026-12-16).
+- **Website changelog & version numbers**: plain `X.Y.Z` = Platform.Feature.Refinement, no "Alpha"
+  from 1.12.0 (owner, 2026-12-24); Y only for something you could list on the Roadmap, Z for
+  everything else however visible (owner, 2026-07-31). Bump at the first push to `develop` after a
+  release, not at the merge to `main`; the pending version wears `-rc<N>`, digits required (never
+  relax `run_release`, #611), N bumped on every push to `develop` that changes the sim, later
+  pushes extend the one entry, and a website-only change gets no bump (owner, 2026-09-03;
+  2026-08-06); the `changelog.html` entry is facts only, one short clear bullet per change,
+  biggest features first and small fixes last, no bullet cap, simulator changes only, no
+  flag-gated features (owner, 2026-08-04; 2026-08-06; 2026-09-03; 2026-12-16).
   `run_release.js` gates the agreement, not the digit. Procedure: skill `version-changelog`.
 
 ## Code conventions
@@ -398,7 +404,7 @@ rationale, deliberate exclusions, roadmap) · `M1`–`M8` module specs plus `M4b
   objective, and the "instruments vs truth" framing is purged from all documents.
 - Two registers for every label and instruction: Learning (plain language) and Industry (real
   plant terminology).
-- Units: SI internally (MPa, °C, %); the PWR board is US (display toggle scoped off). Reporting
+- Units: SI internally (MPa, °C, %); the board shows US or SI (Settings, Units). Reporting
   rule under *How to reply*.
 - Plant modes use commercial numbering, written *Mode N, Name* (*Mode 1, At Power*); not the
   turbine load modes (Follow / Manual / Disconnected).

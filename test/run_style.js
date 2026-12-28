@@ -68,7 +68,8 @@ var MANUAL_DIR = path.join(ROOT, 'Manuals');
 
 // W12. `approximately` is banned only WITHOUT a following number — "approximately
 // 90%" is the guide's own counter-example and the reason the qualifier is here.
-var VAGUE = /\b(slowly|rapidly|adequate|sufficient|as necessary|as required|periodically|soon|several|a few)\b|\bapproximately\b(?!\s*[~<>≈]?\s*[-+]?\d)/i;
+// 'as soon as' is a trigger (the moment X), not a quantifier: excluded 2026-12-19 (#963 letdown cue); bare 'soon' still fails.
+var VAGUE = /\b(slowly|rapidly|adequate|sufficient|as necessary|as required|periodically|(?<!\bas )soon(?! as\b)|several|a few)\b|\bapproximately\b(?!\s*[~<>≈]?\s*[-+]?\d)/i;
 var MODAL = /\b(shall|should|must)\b/i;
 var REVERSAL = /\b(unless|except|however)\b/i;
 // N4. A digit closed up against a percent sign. The board's render-time badges
@@ -80,6 +81,15 @@ var TIGHT_PCT = /\d%/;
 var BARE_MW = /\d\s*MW(?![et])\b/;
 
 // ---------------------------------------------------------------- the corpora
+
+/* the text behind the fold: `learn` on a short step, `why` on an old one */
+function details(st) { return st.learn || st.why; }
+/* every string a SHORT step (`do`, RD.CklShort) draws that an old step does not have; its goal-line exempt phrases live per walkthrough in test/ckl_short/ */
+function shortText(st) {
+  return [].concat.apply([], (st.alarms || []).map(function (e, k) { return [['alarm' + k, e.why], ['alarm' + k + '.when', e.when], ['alarm' + k + '.own', e.own]]; })).concat([].concat.apply([], (st.do || []).map(function (d, k) { return [['do' + k, d.t], ['do' + k + '.t_1m', d.t_1m]]; })),
+    (st.more_if || []).map(function (m, k) { return ['more_if' + k, m.say]; })).filter(function (q) { return typeof q[1] === 'string'; });
+}
+var SHORT_EXEMPT = [].concat.apply([], require('./ckl_short_view.js').files().map(function (id) { return require('./ckl_short_view.js').extras(id).exempt; }));
 
 function loadChecklist() {
   require('../ui/manual_procedures.js');
@@ -154,8 +164,9 @@ function stepFields(s, fields) {
      * not an imperative. */
     if (f === 'accs') {
       (s.step.accs || []).forEach(function (a) {
-        ['ask', 'ask_1m', 'label', 'say', 'note', 'speed_text'].forEach(function (k) { if (typeof a[k] === 'string') out.push(a[k]); });
+        ['ask', 'ask_1m', 'label', 'say', 'note', 'speed_text', 'tick'].forEach(function (k) { if (typeof a[k] === 'string') out.push(a[k]); });
       });
+      shortText(s.step).forEach(function (q) { out.push(q[1]); });
       return;
     }
     if (typeof s.step[f] === 'string') out.push(s.step[f]);
@@ -174,8 +185,9 @@ function scanSteps(data, fields, re) {
   return hits;
 }
 
-/* `checklist_why_length`'s cap — see the TEN, NOT THREE note on that check. */
-var WHY_MAX_SENTENCES = 10;
+/* `checklist_why_length`'s cap and its target — see the FIVE, AIMING FOR THREE note on that check. */
+var WHY_MAX_SENTENCES = 8, WHY_TARGET_SENTENCES = 5;
+function whySentences(w) { return w.replace(/\b(gen|Interm)\. /g, '$1 ').replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/).filter(function (x) { return x.trim().length > 1; }).length; }
 
 var CHECKS = [
   {
@@ -211,7 +223,7 @@ var CHECKS = [
   {
     id: 'checklist_percent',
     rule: 'N4 — a space before the percent sign (house style is 629 spaced to 12)',
-    run: function (d) { return scanSteps(d, ['text', 'aim', 'ahead', 'target', 'note', 'story'], TIGHT_PCT); },
+    run: function (d) { return scanSteps(d, ['text', 'aim', 'ahead', 'target', 'note', 'learn', 'story'], TIGHT_PCT); },
     inject: [function (d) { d.steps[0].step.target = 'level 40%'; },
              function (d) { d.steps[0].step.aim = 'Mode 1 begins at 5%.'; },
              function (d) { d.steps[0].step.ahead = 'Level falls to 5% next.'; }],
@@ -233,13 +245,10 @@ var CHECKS = [
     /* #942 item 5 (2026-12-17, the same ruling): `pwr_lower_power`'s step lines, step 5's aim and
      * its LOAD/OUTPUT targets moved MWe -> MW to match the OUTPUT tile and LOAD box, which print
      * "MW" (a beginner read the two as different units). Turbine card only; nothing thermal. */
-    exempt: ['OUTPUT near 10 MW',
-      'Take the load down to 50 MW, then trim AVG COOLANT TEMPERATURE after it.',
-      'Take the load down to 30 MW, then trim AVG COOLANT TEMPERATURE after it.',
-      'Take the load down to 15 MW, then trim AVG COOLANT TEMPERATURE after it.',
-      '15 MW, about 11 to 16 % power, is where the shutdown walkthrough trips the reactor.',
-      'OUTPUT 75 MW', 'OUTPUT 50 MW; AVG COOLANT TEMPERATURE below 569 °F',
-      'OUTPUT 30 MW; AVG COOLANT TEMPERATURE below 562 °F', 'OUTPUT 15 MW; REACTOR POWER about 11 to 16 %'],
+    exempt: ['Output near 10 MW',
+      '15 MW, about 11 to 16 % power, is where Shutdown Part 2 trips the reactor.',
+      'Output 75 MW', 'Output 50 MW; Coolant temp below 569 °F',
+      'Output 30 MW; Coolant temp below 562 °F', 'Output 15 MW; Reactor power about 11 to 16 %'],
     run: function (d) {
       var self = this;
       var hits = scanSteps(d, ['text', 'aim', 'ahead', 'target', 'note', 'why', 'story'], BARE_MW)
@@ -247,7 +256,7 @@ var CHECKS = [
          * any field whose first 90 chars merely CONTAINED it -- "OUTPUT near 10 MW, 30 MW
          * thermal" -- drop its other bare MW too. A hit ends `in: <field text sliced to 90>`, so
          * an exact tail match on a phrase under 90 chars is an exact match on the field. */
-        .filter(function (h) { return !self.exempt.some(function (e) { var tail = 'in: ' + e; return e.length < 90 && h.slice(-tail.length) === tail; }); });
+        .filter(function (h) { return !self.exempt.concat(SHORT_EXEMPT).some(function (e) { var tail = 'in: ' + e; return e.length < 90 && h.slice(-tail.length) === tail; }); });
       d.manual.forEach(function (f) {
         f.lines.forEach(function (l, i) {
           if (BARE_MW.test(l)) hits.push(f.file + ':' + (i + 1) + ' — ' + l.trim().slice(0, 90));
@@ -289,24 +298,31 @@ var CHECKS = [
    * check's own splitter on `Blueprint/walkthrough_steps/02_mode3_to_mode1.md`: step 3 = 10,
    * step 2 = 8, every other step 1 to 5. Ten is the model's longest, not a round number.
    * The two 2-3 sentence quotes above are superseded for `why`, not deleted: they are the record
-   * of why the cap was once three. WHY_MAX_SENTENCES is declared above CHECKS. */
+   * of why the cap was once three.
+   *
+   * FIVE, AIMING FOR THREE (2026-12-26, #815). *(OWNER, 2026-12-26: "three. Would it make sense to
+   * make a target of three but 5 absolute max if necessary?")* It replaces the ten. Then, the same
+   * day: "I agree with that second writer that we don't want to cut important info just to meet an
+   * arbitrary length." So three is a guide: four and five are fine when the content needs them,
+   * and the block below lists those steps for information, not as work to do. Over five failed until the same evening:
+   *
+   * EIGHT (2026-12-26). The owner approved the text of Startup Part 1 step 8, seven sentences long ("Looks good"), after asking for the missing cause: "Good but it
+   * doesn't explain why warming it first protects it from being brittle." An explanation that needs the room takes it; the block below lists what is over five. WHY_MAX_SENTENCES and WHY_TARGET_SENTENCES are declared above CHECKS. */
   {
     id: 'checklist_why_length',
     rule: 'W-detail — a step\'s details paragraph is supplemental context: at most ' + WHY_MAX_SENTENCES + ' sentences',
     run: function (d) {
-      return d.steps.filter(function (s) { return typeof s.step.why === 'string'; })
+      return d.steps.filter(function (s) { return typeof details(s.step) === 'string'; })
         .map(function (s) {
-          var n = s.step.why.replace(/\n+/g, ' ').split(/(?<=[.!?])\s+/)
-            .filter(function (x) { return x.trim().length > 1; }).length;
-          return { s: s, n: n };
+          return { s: s, n: whySentences(details(s.step)) };
         })
         .filter(function (r) { return r.n > WHY_MAX_SENTENCES; })
         .map(function (r) {
-          return r.s.proc + ' step ' + r.s.n + ' — ' + r.n + ' sentences: ' + r.s.step.why.slice(0, 90);
+          return r.s.proc + ' step ' + r.s.n + ' — ' + r.n + ' sentences: ' + details(r.s.step).slice(0, 90);
         });
     },
     inject: function (d) {
-      d.steps[0].step.why = 'One. Two. Three. Four. Five. Six. Seven. Eight. Nine. Ten. Eleven sentences is a chapter.';
+      d.steps[0].step.learn = 'One. Two. Three. Four. Five. Six. Seven. Eight. Nine sentences is one too many.';
     },
   },
   /* THE STEP LINE'S WORD CAP, SCORED (#692, 2026-09-11). `Blueprint/STYLE_GUIDE.md` W2 caps a
@@ -344,8 +360,8 @@ var CHECKS = [
         });
     },
     inject: function (d) {
-      d.steps[0].step.text = 'Press AUTO on the STEAM DUMP card until its status reads PRESS, ' +
-        'then lower the DUMP SETPOINT box fifty pounds at a time all the way down to 120 psi.';
+      d.steps[0].step.text = 'Press AUTO under Steam dump until its status reads PRESS, ' +
+        'then lower Steam dump Setting box fifty pounds at a time all the way down to 120 psi.';
     },
   },
   /* NO SI IN THE LIVE CHECKLIST *(OWNER RULING, 2026-09-06: "DO not include SI. There will be
@@ -372,7 +388,7 @@ var CHECKS = [
         (p.precond || []).forEach(function (c, i) { chk(p.id + '.precond' + i, c.text); });
       });
       d.steps.forEach(function (s) {
-        ['text', 'aim', 'ahead', 'ahead_label', 'idea_text', 'note', 'why', 'target', 'wait_hint', 'speed_text'].forEach(function (k) { chk(s.proc + ' step ' + s.n + '.' + k, s.step[k]); });
+        ['text', 'aim', 'ahead', 'ahead_label', 'idea_text', 'note', 'why', 'learn', 'target', 'wait_hint', 'speed_text'].forEach(function (k) { chk(s.proc + ' step ' + s.n + '.' + k, s.step[k]); });
         // the incident walkthrough's narrative block (#670) — four strings on the card, bound by
         // the ruling exactly as `why` is. It is prose ABOUT a plant, which is where an "(11 MPa)"
         // is most likely to be written without thinking.
@@ -389,10 +405,19 @@ var CHECKS = [
         (s.step.accs || []).forEach(function (a, j) {
           chk(s.proc + ' step ' + s.n + '.accs' + j, a.label);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.ask', a.ask);
+          chk(s.proc + ' step ' + s.n + '.accs' + j + '.tick', a.tick);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.say', a.say);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.ask_1m', a.ask_1m);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.note', a.note);
           chk(s.proc + ' step ' + s.n + '.accs' + j + '.speed_text', a.speed_text);
+        });
+        shortText(s.step).forEach(function (q) { chk(s.proc + ' step ' + s.n + '.' + q[0], q[1]); });   /* the short form's own fields (2026-12-24) */
+        /* THE WATCHDOG'S WORDS (WATCHDOG_SPEC §9): `say` (both registers) and `fix` are drawn verbatim in the instructor's comment, bound by the same
+         * no-SI ruling. INJECTION (2026-12-20): '2235 psi (15.41 MPa)' in heatup.heater_auto's say.learning -> red. */
+        (s.step.watch || []).forEach(function (w) {
+          chk(s.proc + ' step ' + s.n + '.watch ' + w.id + '.say.learning', w.say && w.say.learning);
+          chk(s.proc + ' step ' + s.n + '.watch ' + w.id + '.say.industry', w.say && w.say.industry);
+          chk(s.proc + ' step ' + s.n + '.watch ' + w.id + '.fix', w.fix);
         });
         if (s.step.overtaken) { chk(s.proc + ' step ' + s.n + '.overtaken', s.step.overtaken.text); chk(s.proc + ' step ' + s.n + '.overtaken', s.step.overtaken.label); }
       });
@@ -406,7 +431,12 @@ var CHECKS = [
      * injection or the newest field is the one nothing proves. */
     inject: [function (d) {
       d.steps[0].step.accs = [{ label: 'Load target set to 50 MWe',
-                                ask: 'Set LOAD to 50 MWe at 11.14 MPa.' }];
+                                ask: 'Set Load to 50 MWe at 11.14 MPa.' }];
+    }, function (d) { d.steps[0].step.do = [{ t: 'Hold Primary pressure at 11.14 MPa.', rows: [0] }]; },
+       function (d) { d.steps[0].step.do = [{ t: 'x', t_1m: 'Hold 11.14 MPa.', rows: [0] }]; },
+       function (d) { d.steps[0].step.alarms = [{ id: 'pzr_pressure_low', why: 'because the pressure is below 11.14 MPa.' }]; },
+       function (d) { d.steps[0].step.more_if = [{ say: 'Steam pressure is over 7.03 MPa.' }]; },
+       function (d) { d.steps[0].step.accs = [{ label: 'x', tick: 'Primary pressure at 11.14 MPa' }];
     }, function (d) { d.steps[0].step.aim = 'Steam pressure holds at 7.03 MPa here.'; },
        function (d) { d.steps[0].step.ahead = 'Steam pressure falls to 7.03 MPa next.'; }],
   },
@@ -554,7 +584,7 @@ console.log(D + '    step texts over the twenty-word cap (W2 — now SCORED abov
  * `checklist_why_length` note). Reported because "3 sentences" and "short" are not the same
  * claim: a step carrying three US/SI pressure pairs runs long inside the cap, and that is the
  * corpus telling you the units rule and the brevity rule are pulling against each other. */
-var whys = data.steps.map(function (s) { return s.step.why; })
+var whys = data.steps.map(function (s) { return details(s.step); })
   .filter(function (w) { return typeof w === 'string'; });
 var whyW = whys.map(function (w) { return words(w); });
 console.log(D + '    step details (why) word count: mean ' +
@@ -562,6 +592,10 @@ console.log(D + '    step details (why) word count: mean ' +
   ' · longest ' + Math.max.apply(null, whyW.concat([0])) +
   ' · over 80 words: ' + whyW.filter(function (w) { return w > 80; }).length +
   ' of ' + whyW.length + X);
+/* #815: three is a guide. Four and five are fine when the content needs them; listed for information, not as a backlog. */
+var whyOver = data.steps.filter(function (s) { return typeof details(s.step) === 'string' && whySentences(details(s.step)) > WHY_TARGET_SENTENCES; });
+console.log(D + '    step details (why) with more than ' + WHY_TARGET_SENTENCES + ' sentences (a guide; fine up to ' + WHY_MAX_SENTENCES + ' when the content needs it): ' + whyOver.length + ' of ' + whyW.length +
+  whyOver.map(function (s) { return '\n      ' + s.proc + ' step ' + s.n + ': ' + whySentences(details(s.step)); }).join('') + X);
 console.log(D + '    Manuals/ lines carrying a modal (W16): ' + manualCount(MODAL) +
   ' · a reversal (W17): ' + manualCount(REVERSAL) +
   ' · a vague quantifier (W12): ' + manualCount(VAGUE) + X);

@@ -86,7 +86,7 @@ var DEFAULT_SETTINGS = DEFAULT.path;
 var CHARTER = path.join(REPO_ROOT, 'Blueprint', 'AUDIT_CHARTER.md');
 var REPO = 'TH462/Reactor-Dynamics';
 // gh is installed per-user; a shell that predates the PATH edit will not have it (CLAUDE.md).
-var GH_FALLBACK = 'C:\\Users\\Tim H\\AppData\\Local\\Programs\\gh\\bin\\gh.exe';
+var GH_FALLBACK = require('path').join(process.env.LOCALAPPDATA || '', 'Programs', 'gh', 'bin', 'gh.exe');
 
 var failures = [];
 

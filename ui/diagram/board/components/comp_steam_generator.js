@@ -1,8 +1,12 @@
 /* comp_steam_generator.js — Steam Generator board component.
  * Ported from inbox/design_import/Steam Generator.dc.html per PORTING_CONTRACT.md.
  * Used with showControls:false — the LEVEL/BOIL slider card is not ported and the
- * TIGHT viewBox crop ('69 20 244 535') is used.
- * update({ power, level, boil, temp, showFlow, glow })
+ * TIGHT viewBox crop ('69 20 244 535') is used. The vessel was redrawn 2026-12-22 (owner: "I want you to
+ * design upgraded versions of the major components"): a recirculating steam generator in section, with its
+ * dryers, separators, shroud, feed ring, support plates and channel head.
+ * update({ power, level, boil, temp, showFlow, glow, thot, tcold, hotVoid, coldVoid, feedC })
+ *   cfg.readingPlate  the board writes the steam temperature and pressure in the dome: draw their backing plate
+ *   feedC  feedwater temperature, degC: the feed ring's colour. Without it the ring is bare steel.
  */
 (function () {
   'use strict';
@@ -15,8 +19,6 @@
     var s = document.createElement('style');
     s.id = 'bd-steamgenerator-styles';
     s.textContent =
-      '@keyframes flowmove{to{stroke-dashoffset:-24}}' +
-      '.flow{stroke-dasharray:9 15;animation:flowmove 1.1s linear infinite}' +
       // The rise DISTANCE is per bubble *(OWNER DIRECTIVE, 2026-08-04: "SG bubbles should
       // travel to the top of the water level. (but not into the steam above it)")*, #350
       // item 24. It used to be a flat -150 px for every bubble whatever the level, so a bubble
@@ -44,27 +46,25 @@
 
     // per-instance unique ids for every gradient / clipPath / filter
     var ids = {
-      steel: env.uid('sgSteel'), water: env.uid('sgWater'), steam: env.uid('sgSteam'),
-      tube: env.uid('sgTube'), tubeDash: env.uid('sgTubeDash'), clip: env.uid('sgClip'), waterclip: env.uid('sgWClip'),
+      water: env.uid('sgWater'), steam: env.uid('sgSteam'),
+      tube: env.uid('sgTube'), tubeDash: env.uid('sgTubeDash'), tubeBub: env.uid('sgTubeBub'), clip: env.uid('sgClip'), waterclip: env.uid('sgWClip'),
       glow: env.uid('sgGlow')
     };
     /* filter-free tube-bundle halo (#613 wave 4) — see RD.BoardH.softGlow. */
-    var gGlow = RD.BoardH.softGlow(ids.glow, 'rgb(176,56,34)');
+    var gGlow = RD.BoardH.softGlow(ids.glow, 'currentColor');   // recoloured by the gradient's own `color`: one write, not four
 
-    // ---- geometry (verbatim from the design source) ----
+    // ---- geometry ----
+    var EDGE = '#0a1218', CUT = '#4a5e6c', CUTHI = '#8ea4b3', INNER = '#0b141b', STEEL = '#7d92a0', STEEL2 = '#5d7383';
     var cx = 210;
-    var shellTop = 110, shellBot = 460, domeRy = 80, botRy = 90;
-    var outer = 'M110,' + shellTop + ' A100 ' + domeRy + ' 0 0 1 310,' + shellTop +
-      ' L310,' + shellBot + ' A100 ' + botRy + ' 0 0 1 110,' + shellBot + ' Z';
-    var inner = 'M123,' + (shellTop + 1) + ' A87 ' + (domeRy - 12) + ' 0 0 1 297,' + (shellTop + 1) +
-      ' L297,' + (shellBot - 1) + ' A87 ' + (botRy - 8) + ' 0 0 1 123,' + (shellBot - 1) + ' Z';
-    var tubeSheetY = 440;
-    // Tube legs end at the BOTTOM of the tube sheet (its 10 px slab), not 30 px below it —
-    // they used to run to y=470, deep into the channel-head reservoirs, which read as extra
-    // water column ("the U-tubes go deep into the bottom reservoirs", #509 item 8).
-    var legBot = tubeSheetY + 10;
+    var outer = 'M110,112 A100 82 0 0 1 310,112 L310,318 L299,352 L299,462 A89 84 0 0 1 121,462 L121,352 L110,318 Z';
+    var inner = 'M122,112 A88 71 0 0 1 298,112 L298,316 L288,349 L288,462 A78 73 0 0 1 132,462 L132,349 L122,316 Z';
+    var tubeSheetY = 436, sheetH = 15;
+    // Tube legs end INSIDE the tube sheet, never below it — they used to run to y=470, deep into
+    // the channel-head reservoirs, which read as extra water column ("the U-tubes go deep into
+    // the bottom reservoirs", #509 item 8). The sheet's flow holes carry the colour on through it.
+    var legBot = tubeSheetY + 8;
     // Whole-vessel WIDE-range water column: wide 0 % = tube sheet, 100 % = up in the dome.
-    var waterBot = tubeSheetY - 5, waterTopFull = 48;
+    var waterBot = tubeSheetY - 1, waterTopFull = 48;
     function fullY(wr) { return waterBot - (clampN(wr, 0, 100) / 100) * (waterBot - waterTopFull); }
     // The narrow (working) range is a zoomed window of the wide scale — MUST match the
     // engine's sg_level_wide mapping (pwr_engine.js SG_WR_LO/HI): narrow 0–100 % ⇒ wide
@@ -86,109 +86,259 @@
     var tubeRadii = [17, 32, 47, 62], tubeMaxR = 62;
     var tubeTopY = fullY(SG_WR_LO);                                   // outer bend apex = 30 % wide (= gBot)
     var bendY = tubeTopY + tubeMaxR;
-    var bundleTopY = tubeTopY - 6, bundleBoxH = tubeSheetY - bundleTopY;   // glow + outline bounds (enclose the bends)
-
-    function mix(a, b, t) {
-      t = Math.max(0, Math.min(1, t));
-      return 'rgb(' + Math.round(a[0] + (b[0] - a[0]) * t) + ',' +
-        Math.round(a[1] + (b[1] - a[1]) * t) + ',' + Math.round(a[2] + (b[2] - a[2]) * t) + ')';
-    }
-    var COOL = [44, 88, 152], HOT = [176, 56, 34];
+    var bundleTopY = tubeTopY - 6, bundleBoxH = tubeSheetY - bundleTopY;   // glow bounds (enclose the bends)
 
     // ---- defs (dynamic stops kept as refs) ----
+    ['sheet', 'plate', 'head', 'deep'].forEach(function (k) { ids[k] = env.uid('sg' + k); });
+    function grad(id, v, st) { return h('linearGradient', { id: id, x1: v[0], y1: v[1], x2: v[2], y2: v[3] }, st.map(function (q) { return h('stop', { offset: String(q[0]), stopColor: q[1] }); })); }
     var waterStops = [h('stop', { offset: '0' }), h('stop', { offset: '1' })];
-    var steamStops = [h('stop', { offset: '0' }), h('stop', { offset: '1' })];
+    var steamGrad = h('linearGradient', { id: ids.steam, x1: '0', y1: '0', x2: '0', y2: '1' },   // one colour, thickening toward the water
+      h('stop', { offset: '0', stopColor: 'currentColor', stopOpacity: 0.34 }), h('stop', { offset: '1', stopColor: 'currentColor', stopOpacity: 0.56 }));
     // TWO tube gradients now, both running hot-leg side → cold-leg side (#357). `tube` is the
     // tube BODY and already carries the full-strength fluid colour since #350 item 20 inverted
-    // the convention; `tubeDash` is new and carries the DARKER dash colour for the moving flow
-    // line, which was a flat near-white '#eaf4fb' — the one primary-coolant path on the board
-    // that did not look like a pipe, and what the owner asked to match.
+    // the convention; `tubeDash` carries the colour of the moving streaks: the same water, lit
+    // (std_pipe litOf), as in every pipe.
     // The mid stop was a hardcoded '#7a5a9a' purple — a blend that made sense when the legs
     // rendered red and blue, and stale since #237 put them at orange-red and green. Computed
     // from the mean leg temperature now, which is also what the fluid does along the tube.
-    // FOUR stops with a doubled 0.5: normally both mid stops carry the same mean colour (the
-    // plain hot -> mid -> cold gradient), but when one side of the bundle is STEAM (owner playtest
-    // 13) they split into a hard edge at the bundle's centre line, hot half left, cold half right.
-    var tubeStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
-    var tubeDashStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
-    var steamGrad = h('linearGradient', { id: ids.steam, gradientUnits: 'userSpaceOnUse', x1: '0', y1: 195, x2: '0', y2: shellTop }, steamStops);
+    var tubeStops = [h('stop', { offset: '0' }), h('stop', { offset: '0.5' }), h('stop', { offset: '1' })];
+    var tubeDashStops = [h('stop', { offset: '0.35' }), h('stop', { offset: '0.5' }), h('stop', { offset: '0.65' })];   // over all four tubes at once: every leg, and the bowl under it, wholly on its own side
+    var BUB = StdPipe.BUBBLE || '#e8eaeb';   // the pipes' own bubble
+    var tubeBubStops = [h('stop', { offset: '0.35', stopColor: BUB }), h('stop', { offset: '0.65', stopColor: BUB })];
     var waterClipRect = h('rect', { x: 124, y: bendY, width: 172, height: waterBot - bendY });
+    ids.exit = env.uid('sgexit'); var exitGrad = h('linearGradient', { id: ids.exit, x1: '0', y1: '0', x2: '0', y2: '1' }, h('stop', { offset: '0', stopColor: 'currentColor', stopOpacity: 0.95 }), h('stop', { offset: '1', stopColor: 'currentColor', stopOpacity: 0 }));
     var defs = h('defs', null,
-      h('linearGradient', { id: ids.steel, x1: '0', y1: '0', x2: '0', y2: '1' },
-        h('stop', { offset: '0', stopColor: '#2a3844' }), h('stop', { offset: '1', stopColor: '#0c141c' })),
       h('linearGradient', { id: ids.water, x1: '0', y1: '0', x2: '0', y2: '1' }, waterStops),
       steamGrad,
       h('linearGradient', { id: ids.tube, x1: '0', y1: '0', x2: '1', y2: '0' }, tubeStops),
-      h('linearGradient', { id: ids.tubeDash, x1: '0', y1: '0', x2: '1', y2: '0' }, tubeDashStops),
+      h('linearGradient', { id: ids.tubeDash, gradientUnits: 'userSpaceOnUse', x1: cx - 62, y1: '0', x2: cx + 62, y2: '0' }, tubeDashStops),
+      h('linearGradient', { id: ids.tubeBub, x1: '0', y1: '0', x2: '1', y2: '0' }, tubeBubStops),
       h('clipPath', { id: ids.clip }, h('path', { d: inner })),
       h('clipPath', { id: ids.waterclip }, waterClipRect),
       /* The tube-bundle halo was a solid rect behind an feGaussianBlur (stdDeviation 8) until
        * #613 wave 4; it is a radial-gradient fill grown by 2*stdDeviation now, recoloured
-       * through setColor() rather than by writing the rect's `fill` (RD.BoardH.softGlow).
+       * through the gradient's `color` rather than by writing the rect's `fill` (RD.BoardH.softGlow).
        * `ids.steamblur`, a second blur def, went with it: it was DEAD — declared here, never
        * referenced by any element, and it had been shipping since the port. */
-      gGlow.def);
+      grad(ids.sheet, [0, 0, 0, 1], [[0, '#a3b6c2'], [0.3, STEEL], [1, '#4d606d']]),
+      grad(ids.plate, [0, 0, 1, 0], [[0, '#c4d3dc'], [0.35, CUTHI], [1, '#546874']]),
+      h('linearGradient', { id: ids.head, gradientUnits: 'userSpaceOnUse', x1: 116, y1: 452, x2: 304, y2: 500 }, h('stop', { offset: '0', stopColor: '#647b8a' }), h('stop', { offset: '0.45', stopColor: CUT }), h('stop', { offset: '1', stopColor: '#2f3f4a' })),
+      h('radialGradient', { id: ids.deep, gradientUnits: 'userSpaceOnUse', cx: 196, cy: 462, r: 92 }, h('stop', { offset: '0', stopColor: '#ffffff', stopOpacity: 0.13 }), h('stop', { offset: '0.42', stopColor: '#ffffff', stopOpacity: 0 }),
+        h('stop', { offset: '0.6', stopColor: '#060a0e', stopOpacity: 0 }), h('stop', { offset: '1', stopColor: '#060a0e', stopOpacity: 0.42 })),
+      exitGrad, gGlow.def);
 
     // ---- shell + secondary side ----
-    /* NO CSS TRANSITION on the three level elements below (#613 wave 3). These are rewritten on
+    /* NO CSS TRANSITION on the level elements below (#613 wave 3). These are rewritten on
      * every broadcast, so a 150 ms transition restarts before the previous one finishes and the
      * compositor never goes idle: measured 6-7 running CSSTransitions at EVERY sampled instant
      * and 870 compositor draws per 15 s (60 Hz) against 298 app paints. Removing exactly this
      * set took frames to 339, -61 %. The rule and the gate are in std_pipe.js's tickAnimations
      * comment. */
     var steamRect = h('rect', {
-      x: 110, y: 20, width: 200, height: 0, fill: 'url(#' + ids.steam + ')', opacity: 0.5
+      x: 110, y: 20, width: 200, height: 0, fill: 'url(#' + ids.steam + ')'
     });
     var waterRect = h('rect', {
       x: 110, y: waterBot, width: 200, height: tubeSheetY - waterBot,   /* ends at the tube sheet (#509 item 8) */
-      fill: 'url(#' + ids.water + ')', opacity: 0.72
+      fill: 'url(#' + ids.water + ')'
     });
     // Wide <= 0.5 % draws NO water at all (owner playtest 11). `fullY(0)` is `waterBot`, a 5 px
     // strip above the tube sheet, which read as "some water left" at an empty generator.
     var DRY_WIDE = 0.5;
-    var surfLine = h('line', {
-      x1: 124, y1: 0, x2: 296, y2: 0, stroke: '#bdf1ff', strokeWidth: 2, opacity: 0.5,
-      strokeDasharray: '22 12'
+    var surfLine = h('line', { 'data-role': 'sg-surface',
+      x1: 122, y1: 0, x2: 298, y2: 0, stroke: '#d6f7ea', strokeWidth: 2.6
     });
-    var flowEls = [surfLine];
-
+    
     var glowRect = h('rect', {
       x: 122, y: bundleTopY - 16, width: 176, height: bundleBoxH + 32, rx: 60,
       fill: gGlow.paint, style: { display: 'none' }
     });
-    var hotcRect = h('rect', { x: 110, y: tubeSheetY + 10, width: 100, height: 90, opacity: 0.85 });
-    var coldcRect = h('rect', { x: cx, y: tubeSheetY + 10, width: 100, height: 90, opacity: 0.85 });
+    // the bowl's two halves, each its own shape under the sheet (no clip), 1 unit over the wall's dark line as the clipped ones were
+    var hotcRect = h('path', { d: 'M208,446 H132 V462 A78 73 0 0 0 208,535 Z' }), coldcRect = h('path', { d: 'M212,446 H288 V462 A78 73 0 0 1 212,535 Z' });
 
-    var tubeGroups = tubeRadii.map(function (g) {
-      var d = 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY +
-        ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot;
-      var flowPath = h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tubeDash + ')', strokeWidth: 3.2, strokeLinecap: 'round', opacity: 0.85, strokeDasharray: '10 16' });
-      flowEls.push(flowPath);
-      return h('g', null,
-        h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tube + ')', strokeWidth: 8, strokeLinecap: 'round' }),
-        flowPath);
-    });
+    /* STEAM IN THE LOWER BOWL, each half to its own leg pipe's fraction (owner, 2026-12-22). With flow: loose bubbles drifting up to
+     * the tubes on the hot side and down from them on the cold side, at a third of the pipe's pace (the bowl is the wider). As the flow dies:
+     * steam under the tube sheet, water below it, the surface level (RD.BoardH.hollow). */
+    var SHEET_BOT = tubeSheetY + sheetH;
+    function bowl(side) {
+      var a0 = side < 0 ? 206 : 214, a1 = side < 0 ? 132.01 : 287.99, pts = [[a0, SHEET_BOT]], i, x;
+      for (i = 0; i <= 24; i++) { x = a0 + (a1 - a0) * Math.sin(i / 24 * Math.PI / 2); pts.push([x, 462 + 73 * Math.sqrt(Math.max(0, 1 - Math.pow((x - 210) / 78, 2)))]); }
+      pts.push([a1, SHEET_BOT]);
+      var B = { hol: RD.BoardH.hollow(h, StdPipe, pts, side < 0 ? { x: 141, dir: -1, run: 16, y: 499, d: 19.8 } : null), pipe: null };
+      B.run = K.flowLine({ points: side < 0 ? [[170, 545], [170, SHEET_BOT - 10]] : [[250, SHEET_BOT - 10], [250, 545]], d: 76, fluid: { bore: '#000000', flow: '#000000' } });
+      B.g = h('g', { 'data-role': 'sg-bowl', 'data-no-outline': '1' }, h('g', { clipPath: B.hol.clip }, B.run), B.hol.g);
+      B.paint = function (temp, v, strat, flowing) {
+        var p = B.pipe || { v: v, strat: strat, moving: flowing, speed: 1 };
+        StdPipe.follow(B.run, { flow: '#000000', still: 1, phase: 'water', temp: temp, v: p.v || 0, strat: 0, pool: true, moving: p.moving, speed: (p.speed || 0) * 0.35, rev: p.rev, sys: 'sgbowl' }, true);
+        B.hol.paint(temp, p.v || 0, p.strat || 0);
+      };
+      return B;
+    }
+    var hotBowl = bowl(-1), coldBowl = bowl(1);
+    var bubEls = [], last = {};   // last: what is drawn, so only a change is written
+    // the four tubes: what they share in one colour is one path (edges, shine, streaks, bubbles), so the moving marks are three strokes, not twelve
+    var tubeD = tubeRadii.map(function (g) {
+      return 'M' + (cx - g) + ',' + legBot + ' L' + (cx - g) + ',' + bendY + ' A' + g + ' ' + g + ' 0 0 1 ' + (cx + g) + ',' + bendY + ' L' + (cx + g) + ',' + legBot;
+    }), allD = tubeD.join(' ');
+    // steam bubbles, one hot-to-cold gradient: each side shows its own steam fraction. They run with the streaks below (its repeat is set there)
+    var bub = h('path', { d: allD, fill: 'none', stroke: 'url(#' + ids.tubeBub + ')', strokeWidth: 0, strokeLinecap: 'round', strokeDasharray: '0.01 13 0.01 10.98', style: { display: 'none' } });
+    bubEls.push(bub);
+    var tubeGroups = [h('path', { d: allD, fill: 'none', stroke: EDGE, strokeWidth: 10.6 }),
+      tubeD.map(function (d) { return h('path', { d: d, fill: 'none', stroke: 'url(#' + ids.tube + ')', strokeWidth: 8.4 }); }),
+      h('path', { d: allD, fill: 'none', stroke: '#ffffff', strokeWidth: 1.4, strokeOpacity: 0.28, transform: 'translate(-2,-1)' }), bub];
+    /* THE TUBES AS THE FLOW DIES (owner, 2026-12-22: "Does it also show steam in the U-tubes?"): steam collects in the top of the bends
+     * and water stands in the legs under it, the hot side to the hot leg's steam fraction and the cold side to the cold leg's, meeting at the
+     * top. A DRAWING CHOICE: the engine gives no level in the tubes, only the legs' steam. tubeLevel puts the surface where the steam's
+     * share of that side's tube length, all four tubes together, is the fraction. */
+    var TUBE_DS = tubeD, TUBE_D = allD;
+    function tubeLevel(v) {
+      var lo = tubeTopY - 5, hi = tubeSheetY, all = 0, n, y;
+      if (v >= 1) return hi + 10;
+      tubeRadii.forEach(function (g) { all += g * Math.PI / 2 + tubeSheetY - bendY; });
+      for (n = 0; n < 24; n++) {
+        y = (lo + hi) / 2; var got = 0;
+        tubeRadii.forEach(function (g) { got += y >= bendY ? g * Math.PI / 2 + y - bendY : g * Math.acos(Math.min(1, (bendY - y) / g)); });
+        if (got < v * all) lo = y; else hi = y;
+      }
+      return y;
+    }
+    var tubeClip = env.uid('sgtc'), tubeSteam = [cx - 80, cx].map(function (x) { return h('rect', { x: x, y: tubeTopY - 10, width: 80, height: 0 }); });
+    var stood = [0, 1, 2].map(function (i) { return i ? [h('stop', { offset: '0.5' }), h('stop', { offset: '0.5' })] : [h('stop', { offset: '0' }), h('stop', { offset: '1' }), h('stop', { offset: '0.5' })]; });   // water, steam and the shine on them, [hot, cold]: each side its own colour and strength; the water runs from one to the other round the bend, as the tube's own colour does (its third stop: the top)
+    var stoodId = [env.uid('sgsw'), env.uid('sgss'), env.uid('sgsh')];
+    var tubeStood = h('g', { 'data-role': 'sg-tubes-settled', 'data-no-outline': '1', style: { display: 'none' } },
+      stood.map(function (st, i) { return h('linearGradient', i ? { id: stoodId[i], gradientUnits: 'userSpaceOnUse', x1: cx - 80, y1: 0, x2: cx + 80, y2: 0 } : { id: stoodId[i], x1: '0', y1: '0', x2: '1', y2: '0' }, i ? st : [st[0], st[2], st[1]]); }),
+      h('clipPath', { id: tubeClip }, tubeSteam),
+      TUBE_DS.map(function (d) { return h('path', { d: d, fill: 'none', stroke: 'url(#' + stoodId[0] + ')', strokeWidth: 8.4 }); }),
+      h('g', { clipPath: 'url(#' + tubeClip + ')' }, h('path', { d: TUBE_D, fill: 'none', stroke: 'url(#' + stoodId[1] + ')', strokeWidth: 8.4 })),
+      h('path', { d: TUBE_D, fill: 'none', stroke: 'url(#' + stoodId[2] + ')', strokeWidth: 1.4, transform: 'translate(-2,-1)' }));
+    // the tube sheet's flow holes, one per tube leg: a hot group and a cold group, recoloured with the legs
+    function holes(side) {
+      return h('g', null, tubeRadii.map(function (g) { return h('rect', { x: cx + side * g - 4, y: tubeSheetY + 0.8, width: 8, height: sheetH - 1.6 }); }));
+    }
+    var hotHoles = holes(-1), coldHoles = holes(1);
+
+    // ---- secondary-side internals (static) ----
+    function bar(x, y, w, hh, f, rx) { return h('rect', { x: x, y: y, width: w, height: hh, fill: f, stroke: EDGE, strokeWidth: 0.8, rx: rx || 0 }); }
+    function wire(d, c, w) { return h('path', { d: d, fill: 'none', stroke: c, strokeWidth: w, strokeLinecap: 'round', strokeLinejoin: 'round' }); }
+    // dryer bank under the outlet. The board writes the steam temperature and pressure in the dome BELOW it, on the plate.
+    var chev = '';
+    for (var ci = 0; ci < 7; ci++) chev += 'M' + (156 + ci * 18) + ',60 l7,9 l-7,9 ';
+    var dryers = h('g', null, wire(chev, STEEL, 3.2), bar(146, 54, 128, 4, STEEL2));
+    // the shroud around the bundle, closing up to the two separator risers the steam leaves by
+    var shroudD = 'M139,428 L139,316 L161,288 L161,250 L259,250 L259,288 L281,316 L281,428', RISERS = [180, 240];
+    var internals = h('g', null,
+      RISERS.map(function (x) {
+        return [wire('M' + (x - 13) + ',250 V186 M' + (x + 13) + ',250 V186', CUTHI, 2), bar(x - 17, 181, 34, 5, STEEL, 1.5),
+          wire('M' + (x - 9) + ',238 q9,-10 18,0', '#c4d3dc', 2.4)];
+      }),
+      wire(shroudD, EDGE, 5), wire(shroudD, STEEL, 2.8));
+    // feed ring in section, and its inlet stub
+    var feedRing = h('g', { 'data-role': 'sg-feed-ring', fill: STEEL2, stroke: EDGE, strokeWidth: 1.4 }, 
+      [131, 289].map(function (x) { return h('circle', { cx: x, cy: 267.7, r: 7 }); }));
 
     var bubbleGroup = h('g', { clipPath: 'url(#' + ids.waterclip + ')' });
 
-    // hot-side inlet nozzle -- extended inward so the hot coolant reservoir reaches the flange face
-    var hotNoz = h('rect', { x: 107, y: 485, width: 58, height: 20, rx: 3, stroke: '#3a2320', strokeWidth: 1 });
-    var coldNoz = h('rect', { x: 249, y: 515, width: 16, height: 28, rx: 3, stroke: '#16324f', strokeWidth: 1 });
+    /* THE FOUR CONNECTIONS, one family (RD.BoardH.neck), each bore painted from the pipe bolted to it. The hot leg comes in at the side of
+     * the bowl and the cold leg leaves by its floor: there is no room beside the shell for a mirror image (the AFW panel, 1092 on the
+     * stage). The flanges stand clear of the shell so that a neck shows; all four on a whole stage px at the board's size. */
+    var HOT = [107, 499], COLD = [251.3, 553.3], ST = [210, 20], FW = [322.3, 267.7], BORE = 19.8, SMALL = 13.2;   // 12 and 8 canvas px at the board's 0.606
+    function ellX(a, b, y) { return a * Math.sqrt(Math.max(0, 1 - Math.pow((y - 462) / b, 2))); }
+    function ellY(a, b, x, r) { return b * Math.sqrt(Math.max(0, 1 - Math.pow((x - cx) / a, 2))) + r; }
+    var NZ = [
+      { id: 'hot-in', at: HOT, to: [160, 499], d: 12, art: { dir: 'left', d: BORE, wall: 6, flare: 7.5, skin: function (n) { return cx - ellX(89, 84, 499 + n) - HOT[0]; }, inner: function (n) { return cx - ellX(78, 73, 499 + n) - HOT[0]; } } },
+      { id: 'cold-out', at: COLD, to: [COLD[0], 505], d: 12, art: { dir: 'down', d: BORE, wall: 6, flare: 9, skin: function (n) { return COLD[1] - ellY(89, 84, COLD[0] + n, 462); }, inner: function (n) { return COLD[1] - ellY(78, 73, COLD[0] + n, 462); } } },
+      { id: 'steam-out', at: ST, to: [210, 60], d: 8, art: { dir: 'up', d: SMALL, wall: 5, flare: 8, skin: function (n) { return ellY(-100, -82, cx + n, 112) - ST[1]; }, reach: 21.4, inner: function (n) { return ellY(-88, -71, cx + n, 112) - ST[1]; } } },
+      { id: 'fw-in', at: FW, to: [276, FW[1]], d: 8, art: { dir: 'right', d: SMALL, wall: 5, flare: 8, reach: FW[0] - 289, skin: function () { return FW[0] - 310; }, inner: function () { return FW[0] - 298; } } }], NOZ = {};
+    NZ.forEach(function (q) {
+      q.art = RD.BoardH.neck(h, Object.assign({ x: q.at[0], y: q.at[1], fill: q.d === 12 ? 'url(#' + ids.head + ')' : CUT }, q.art));
+      q.bore = h('rect', q.art.box); q.flow = RD.BoardH.nozzle(h, StdPipe, K, q.bore, q.d, q.id === 'fw-in'); NOZ[q.id] = q;
+    });
+    var hotNz = NOZ['hot-in'].flow, coldNz = NOZ['cold-out'].flow;
 
-    // ---- standardized connectors: bare mating flanges at each nozzle, scale-compensated ----
+    /* THE COOLANT'S WAY THROUGH (owner, 2026-12-23: "the bottom water area of the SG (with flow) need work"; "The flow in the reactor looks
+     * good ... Can we implement that look for the rest of the plant?"): four streams, one a tube, in at the hot flange, spreading in the
+     * bowl, up through the sheet, over the bend, down, gathering, out at the cold flange. Each is ONE path from flange to flange, so its
+     * streaks cross the sheet and the mouths without a break. They are the pipes' streaks (std_pipe STREAK, two lines of them) on the loop's
+     * own clock: its measured flow, its direction, still when it stops. Every path's repeat is stretched a little (tie) so that its streaks
+     * meet the pipes' at BOTH flanges. Water gives way to bubbles as in the pipes (the gradient's opacity). */
+    var WAY = [   // by tube, innermost first: [line of the hot pipe, line of the cold pipe], the way in after the mouth, the way out before the other
+      { g: 17, l: [1, 1], into: function (y) { return 'L128,' + y + ' C150,' + y + ' 154,523 172,522 C187,521 193,505 193,462'; }, out: function (x) { return 'C227,492 ' + x + ',496 ' + x + ',530'; } },
+      { g: 32, l: [1, 0], into: function (y) { return 'L128,' + y + ' C160,' + y + ' 178,500 178,462'; }, out: function (x) { return 'C242,484 ' + x + ',494 ' + x + ',522'; } },
+      { g: 47, l: [0, 1], into: function (y) { return 'L128,' + y + ' C152,' + y + ' 163,488 163,462'; }, out: function (x) { return 'C257,484 ' + x + ',494 ' + x + ',522'; } },
+      { g: 62, l: [0, 0], into: function (y) { return 'L124,' + y + ' C141,' + y + ' 148,482 148,462'; }, out: function (x) { return 'C273,500 ' + x + ',500 ' + x + ',534'; } }];
+    var streams = h('g', { fill: 'none', stroke: 'url(#' + ids.tubeDash + ')', 'data-role': 'sg-streams', 'data-no-outline': '1' });
+    var RIB = [0, 1].map(function () { return h('path', { fill: 'none', strokeWidth: 6, strokeOpacity: 0.13 }); }), ribbons = h('g', { 'data-role': 'sg-ribbons' }, RIB);   // the faint standing path under them, as in the reactor
+    WAY.forEach(function (w) { w.els = StdPipe.STREAK.map(function (q) { var e = h('path', { strokeWidth: 1, strokeOpacity: q[2] }); streams.appendChild(e); return e; }); });
+    var legs = {}, dryWet = [1, 1], fit = null, lastS = null;
+    // a path's length, from its own commands (no layout read): M, L, C and the bend's half circle
+    function lengthOf(d) {
+      var at = null, sum = 0;
+      d.replace(/([MLCA])([^MLCA]*)/g, function (_, c, t) {
+        var n = t.trim().split(/[\s,]+/).map(Number), e = n.slice(-2), k;
+        if (c === 'L') sum += Math.hypot(e[0] - at[0], e[1] - at[1]);
+        if (c === 'A') sum += Math.PI * n[0];
+        if (c === 'C') for (var p = at, i = 1; i <= 24; i++) { k = i / 24; var u = 1 - k, q = [0, 1].map(function (m) { return u * u * u * at[m] + 3 * u * u * k * n[m] + 3 * u * k * k * n[2 + m] + k * k * k * n[4 + m]; }); sum += Math.hypot(q[0] - p[0], q[1] - p[1]); p = q; }
+        at = e;
+      });
+      return sum;
+    }
+    // where line i of the pipe's streaks crosses that flange (drawing units), and how far in from it a streak stands now (canvas px)
+    function crossing(id, i) {
+      var q = NOZ[id], L = legs[id] && StdPipe.lane(q.flow.els().flow, i), s = lastS || 0.95;
+      if (!L) { var o = StdPipe.LANES[i][0] * BORE; return { p: id === 'hot-in' ? [HOT[0], HOT[1] + o] : [COLD[0] + o, COLD[1]], at: StdPipe.LANES[i][1] }; }
+      var here = Math.hypot(L.first[0] - q.at[0] * s, L.first[1] - q.at[1] * s) < 1;
+      return { p: (here ? L.a : L.b).map(function (v) { return +(v / s).toFixed(2); }), at: here ? L.at : L.len - L.at };
+    }
+    // fit the four paths to the pipes on both flanges: once a layout, and when the loop starts, stops or turns round
+    function tie() {
+      var s = lastS || 0.95, both = legs['hot-in'] && legs['cold-out'], H = [0, 1].map(function (i) { return crossing('hot-in', i); }), C = [0, 1].map(function (i) { return crossing('cold-out', i); }), run = legs['hot-in'];
+      var way = run && run.rev ? -1 : 1, on = run ? !!run.moving : last.showFlow !== false;
+      var key = [s, on, way, !!both].concat(H.concat(C).map(function (q) { return q.p.join(); }), [0, 1].map(function (i) { return Math.round((((H[i].at + C[i].at) % 50) + 50) % 50); })).join('|');
+      if (key === (fit && fit.key)) { fit.now = H; ride(); return; }
+      fit = { key: key, way: way, on: on, now: H };
+      var rib = ['', ''];
+      WAY.forEach(function (w) {
+        var a = H[w.l[0]], b = C[w.l[1]], L = cx - w.g, R = cx + w.g, into = 'M' + a.p + ' ' + w.into(a.p[1]), out = w.out(b.p[0]) + ' L' + b.p;
+        var d = into + ' L' + L + ',' + bendY + ' A' + w.g + ' ' + w.g + ' 0 0 1 ' + R + ',' + bendY + ' L' + R + ',462 ' + out, len = lengthOf(d), n = len * s / 50;
+        rib[0] += into + ' V' + (SHEET_BOT - 2) + ' '; rib[1] += 'M' + R + ',' + (SHEET_BOT - 2) + ' V462 ' + out + ' ';
+        if (both) { var f = (a.at + b.at) / 50; n = Math.max(1 + f - Math.floor(f), Math.round(n - f) + f); }   // whole repeats between the two pipes' own streaks
+        w.k = len / n / 50; w.len = len;
+        w.els.forEach(function (e, i) {
+          var q = StdPipe.STREAK[i];
+          e.setAttribute('d', d); e.setAttribute('stroke-width', (q[1] * 12 / s).toFixed(2));
+          e.setAttribute('stroke-dasharray', (q[0] * w.k).toFixed(3) + ' ' + ((50 - q[0]) * w.k).toFixed(3));
+          e.style.display = i && !on ? 'none' : '';   // standing water: the faint line alone, as in the pipes
+          e.setAttribute('stroke-opacity', i || on ? q[2] : 0.36);
+        });
+      });
+      RIB.forEach(function (e, i) { e.setAttribute('d', rib[i]); });
+      var P = 25 / s; bub.setAttribute('stroke-dasharray', [0.01, 0.36 * P, 0.01, 0.27 * P, 0.01, 0.37 * P - 0.03].map(function (v) { return v.toFixed(3); }).join(' '));
+      ride();
+    }
+    // on the pipes' beat: every streak to where the hot pipe's stand now
+    function ride() {
+      WAY.forEach(function (w) {
+        var c = fit.now[w.l[0]].at;
+        w.els.forEach(function (e, i) { var q = StdPipe.STREAK[i]; e.setAttribute('stroke-dashoffset', (((q[0] / 2 - c - fit.way * StdPipe.AHEAD[i]) % 50) * w.k).toFixed(2)); });
+      });
+      if (bub.style.display !== 'none') bub.setAttribute('stroke-dashoffset', (-(fit.now[0].at % 25) / (lastS || 0.95)).toFixed(2));
+    }
+    function paintStreams() { streams.style.display = dryWet[0] + dryWet[1] > 0 ? '' : 'none'; if (!legs['hot-in']) tie(); }
+    var offBeat = StdPipe.beat(function () {
+      if (!fit || !fit.on || !legs['hot-in'] || !svg.isConnected) return;
+      fit.now = [0, 1].map(function (i) { return crossing('hot-in', i); }); ride();
+    });
+
+    // ---- the flanges, scale-compensated ----
     var connsGroup = h('g', null);
-    var lastS = null;
     function rebuildConns() {
       var s = lastS || 0.95;
-      var kP = 1 / s;
-      connsGroup.setAttribute('transform', 'scale(' + kP.toFixed(4) + ')');
+      connsGroup.setAttribute('transform', 'scale(' + (1 / s).toFixed(4) + ')');
       clearEl(connsGroup);
-      connsGroup.appendChild(K.flange({ key: 'hotFl', x: 107 * s, y: 495 * s, angle: 0, d: 12 }));
-      connsGroup.appendChild(K.flange({ key: 'coldFl', x: 257 * s, y: 543 * s, angle: 90, d: 12 }));
-      // fw-in dropped 245 → 269 (world y ≈ 436) so the feed line runs LEVEL with the
-      // feed tee it comes from instead of climbing ~15 px into the vessel (#237, owner)
-      connsGroup.appendChild(K.flange({ key: 'fwFl', x: 310 * s, y: 269 * s, angle: 0, d: 8 }));
-      connsGroup.appendChild(K.flange({ key: 'stFl', x: 210 * s, y: 55 * s, angle: 90, d: 8 }));
+      NZ.forEach(function (q) {
+        q.flow.place(s, [q.at, q.to]);
+        connsGroup.appendChild(K.flange({ key: q.id, x: q.at[0] * s, y: q.at[1] * s, angle: q.at[0] === q.to[0] ? 90 : 0, d: q.d }));
+      });
+      tie();
     }
     rebuildConns();
 
@@ -228,57 +378,76 @@
     var brEls = [];
     if (cfg.showGauge !== true) {
       var brx = 125, brY0 = pctY(0), brY100 = pctY(100);
-      var brTxt = { fill: '#8fb8d4', fontSize: 15, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.04em', textAnchor: 'start' };
+      var brTxt = { fill: '#d3e6f2', stroke: INNER, strokeWidth: 3.4, style: { paintOrder: 'stroke' }, fontSize: 15, fontWeight: 600, fontFamily: "'IBM Plex Mono',monospace", letterSpacing: '0.04em', textAnchor: 'start' };
       brEls.push(h('line', { x1: brx, y1: brY100, x2: brx, y2: brY0, stroke: '#5b93b8', strokeWidth: 2 }));
       brEls.push(h('line', { x1: brx - 2, y1: brY0, x2: brx + 9, y2: brY0, stroke: '#8fb8d4', strokeWidth: 2.4 }));
       brEls.push(h('line', { x1: brx - 2, y1: brY100, x2: brx + 9, y2: brY100, stroke: '#8fb8d4', strokeWidth: 2.4 }));
       brEls.push(h('text', Object.assign({ x: brx + 12, y: brY0 + 6 }, brTxt), '0'));
-      brEls.push(h('text', Object.assign({ x: brx + 12, y: brY100 + 6 }, brTxt), '100'));
+      /* under its tick, not beside it: the board's SG pressure reading sits just above, and its HI box covered it (2026-12-22) */
+      brEls.push(h('text', Object.assign({ x: brx + 5, y: brY100 + 23.5 }, brTxt), '100'));
       brEls.push(h('text', Object.assign({ x: brx + 12, y: (brY0 + brY100) / 2 + 6 }, brTxt), 'NR'));
     }
 
+    var PLATE = Array.isArray(cfg.readingPlate) ? cfg.readingPlate : [142, 73, 141, 81];   // a board that sets its readings elsewhere hands the place over
     // ---- root svg (tight, controls-hidden viewBox crop) ----
     var svg = h('svg', {
       viewBox: '69 20 244 535', preserveAspectRatio: 'xMidYMid meet',
       style: { width: '100%', height: '100%', overflow: 'visible', display: 'block' }
     },
       defs,
-      h('path', { d: outer, fill: 'url(#' + ids.steel + ')', stroke: '#46596a', strokeWidth: 2.4 }),
-      h('path', { d: inner, fill: '#0b141d', stroke: '#1b2a36', strokeWidth: 1 }),
-      h('g', { clipPath: 'url(#' + ids.clip + ')' }, steamRect, waterRect, surfLine),
-      [bendY + 18, bendY + 40].map(function (y) {
-        return h('rect', { x: 146, y: y - 3, width: 128, height: 6, fill: '#1c2830', opacity: 0.85 });
-      }),
-      h('rect', { x: 138, y: bundleTopY, width: 144, height: bundleBoxH, rx: 48, fill: 'none', stroke: '#2c3d47', strokeWidth: 1.4, opacity: 0.7 }),
+      h('path', { d: outer, fill: CUT, stroke: CUTHI, strokeWidth: 1.8 }),
+      h('path', { d: 'M122,444 V462 A88 83 0 0 0 298,462 V444 Z', fill: 'url(#' + ids.head + ')' }),   // the head's steel, lit from the left
+      NZ.map(function (q) { return q.art.steel; }),
+      h('path', { d: inner, fill: INNER, stroke: EDGE, strokeWidth: 2 }),
+      NZ.slice(0, 3).map(function (q) { return [q.bore, q.flow.g]; }),   // under the bowl's water, so there is one body of water at the mouth
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, steamRect, waterRect),
+      h('g', { 'data-no-outline': '1' }, hotcRect, coldcRect, hotBowl.g, coldBowl.g,
+        h('path', { d: 'M132,446 V462 A78 73 0 0 0 288,462 V446 Z', fill: 'url(#' + ids.deep + ')' }),   // depth: light under the sheet, dark round the bottom
+        ribbons),
+      h('path', { d: 'M203.4,40 H216.6 L226,54 H194 Z', fill: 'url(#' + ids.exit + ')' }), NOZ['steam-out'].art.light,   // steam gathering to the outlet
+      dryers,
       glowRect,
-      // the tube sheet spans wall to wall (inner shell 123..297) — at 131..289 it left an
-      // ~8 px water-painted gap each side and "looked like water can pass by it" (#509 item 8)
-      h('rect', { x: 123, y: tubeSheetY, width: 174, height: 10, rx: 2, fill: '#2b3d4a' }),
-      h('g', { clipPath: 'url(#' + ids.clip + ')' },
-        hotcRect, coldcRect,
-        h('rect', { x: cx - 2, y: tubeSheetY + 10, width: 4, height: 90, fill: '#0e1620' })),
-      tubeGroups,
-      // TWO clips, and both are needed. The inner one (`waterclip`, on bubbleGroup itself)
-      // is the water body and now ends at the surface; this outer one is the vessel's inner
-      // shell — nested clipPaths INTERSECT, so a bubble is drawn only where the water and
-      // the shell agree. Without the shell clip, a high level puts the water surface at
-      // fullY(100) = 48, well above the dome springline at y≈111, and circles would paint
-      // outside the vessel. The water and steam bodies at :217 have always been shell-
-      // clipped; the bubble field was the one thing in the boiler that was not.
-      h('g', { clipPath: 'url(#' + ids.clip + ')' }, bubbleGroup),
-      h('circle', { cx: 310, cy: 269, r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
-      h('rect', { x: 180, y: 55, width: 60, height: 30, rx: 6, fill: '#20303a', stroke: '#425863', strokeWidth: 1 }),
-      h('circle', { cx: 210, cy: 55, r: 0.75, fill: 'none', 'data-port': 'steam-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '1' }),
-      hotNoz,
-      h('circle', { cx: 107, cy: 495, r: 0.75, fill: 'none', 'data-port': 'hot-in', 'data-fluid': 'hotLeg', 'data-dir': 'left', 'data-size': 'large', 'data-out': '0' }),
-      coldNoz,
-      h('circle', { cx: 257, cy: 543, r: 0.75, fill: 'none', 'data-port': 'cold-out', 'data-fluid': 'coldLeg', 'data-dir': 'down', 'data-size': 'large', 'data-out': '1' }),
+      // tube support plates
+      [352, 380, 408].map(function (y) { return bar(141, y, 138, 5, STEEL2); }),
+      tubeGroups, tubeStood,
+      // the tube sheet spans wall to wall — an earlier one left an ~8 px water-painted gap
+      // each side and "looked like water can pass by it" (#509 item 8)
+      // a forging: a ring of it stands in the shell on both sides
+      h('path', { d: 'M121,431 H133 V456 H121 Z M287,431 H299 V456 H287 Z', fill: 'url(#' + ids.sheet + ')', stroke: EDGE, strokeWidth: 1.2 }),
+      h('rect', { x: 131, y: tubeSheetY, width: 158, height: sheetH, fill: 'url(#' + ids.sheet + ')', stroke: EDGE, strokeWidth: 1.6 }),
+      hotHoles, coldHoles,
+      NZ.slice(0, 2).map(function (q) { return q.art.light; }),
+      streams,
+      h('path', { d: 'M206,' + SHEET_BOT + ' H214 V527 L219,535.5 H201 L206,527 Z', fill: 'url(#' + ids.plate + ')', stroke: EDGE, strokeWidth: 1.3, strokeLinejoin: 'round' }),   // the divider plate and its foot
+      // ONE clip, a rectangle: the water, from its surface down. The bubbles climb only under the two risers (x 167 to 253), where
+      // the dome stands above y 50, so the surface held at 50 keeps every one of them inside the shell; the shell's own outline as a second
+      // clip was a curve worked out again for each of them in every paint (2026-12-23).
+      bubbleGroup,
+      internals, NOZ['fw-in'].bore, NOZ['fw-in'].flow.g, NOZ['fw-in'].art.light, feedRing,
+      // the water line is drawn after every internal and every bubble, so nothing hides the level
+      h('g', { clipPath: 'url(#' + ids.clip + ')', 'data-no-outline': '1' }, surfLine),
+      /* ...except this: water rises behind the two readings (87 % wide, 25 min into a tube rupture), and green digits on
+       * green water with the line through them cannot be read. Always drawn, so nothing pops in with the level,
+       * wide enough for the pressure reading's HI flag and tall enough for CI's Linux font (its digits end at 150.4; run 51321022209). Half clear, so the level shows through it (owner, 2026-12-22); the digits
+       * carry a dark edge of their own (pwr_board.css). */
+      cfg.readingPlate ? h('rect', { 'data-role': 'sg-plate', x: PLATE[0], y: PLATE[1], width: PLATE[2], height: PLATE[3], rx: 4, fill: INNER, fillOpacity: 0.7 }) : null,
+      h('circle', { cx: FW[0], cy: FW[1], r: 0.75, fill: 'none', 'data-port': 'fw-in', 'data-fluid': 'coolWater', 'data-dir': 'right', 'data-size': 'medium', 'data-out': '0' }),
+      h('circle', { cx: ST[0], cy: ST[1], r: 0.75, fill: 'none', 'data-port': 'steam-out', 'data-fluid': 'steam', 'data-dir': 'up', 'data-size': 'medium', 'data-out': '1' }),
+      h('circle', { cx: HOT[0], cy: HOT[1], r: 0.75, fill: 'none', 'data-port': 'hot-in', 'data-fluid': 'hotLeg', 'data-dir': 'left', 'data-size': 'large', 'data-out': '0' }),
+      h('circle', { cx: COLD[0], cy: COLD[1], r: 0.75, fill: 'none', 'data-port': 'cold-out', 'data-fluid': 'coldLeg', 'data-dir': 'down', 'data-size': 'large', 'data-out': '1' }),
       connsGroup,
       h('g', null, gEls),
       h('g', { 'data-sg-nr-bracket': '1' }, brEls));
 
+    /* CHROME PAINTS SVG TEXT AT THE SCALE IT WAS LAID OUT AT. The board is fitted to its window after this is built, and
+     * the marks were then painted ~16 px below and ~10 px right of their own boxes (measured 2026-12-22, 1600x1000: "100"
+     * well under its tick, "0" down on the tubes) while getBoundingClientRect said they were in place. Writing a
+     * coordinate again lays the text out afresh. */
+    function relayText(els) {
+      els.forEach(function (e) { if (e.tagName === 'text') { var x = e.getAttribute('x'); e.setAttribute('x', +x + 0.01); e.setAttribute('x', x); } });
+    }
     var unwatch = StdPipe.watchScale(svg, function (s) {
-      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; rebuildConns(); }
+      if (!lastS || Math.abs(s - lastS) / s > 0.015) { lastS = s; rebuildConns(); relayText(brEls); }
     });
 
     // Re-aim the EXISTING bubbles at a moved water surface without rebuilding them.
@@ -306,7 +475,7 @@
       // animation restarting, because a surviving element keeps its running animation —
       // only the delta in COUNT touches the DOM at all. Same idiom as
       // comp_indicator_panel's poolAt/poolTrim.
-      var want = sgBoil <= 0.02 ? 0 : Math.round(4 + sgBoil * 40);
+      var want = sgBoil <= 0.02 ? 0 : Math.round(4 + sgBoil * 16);   // 18 at full power (38 until 2026-12-23), each a little larger: every one is a paint
       // WHERE BUBBLES ARE BORN is not WHERE THEY GO, and conflating the two is the bug this
       // replaced. Steam is generated on the tube bundle, so the birth zone is the bundle —
       // or the water surface instead, once the level has fallen BELOW the bundle top, since
@@ -316,7 +485,9 @@
       var birthTop = Math.max(bendY, levelY);
       var kids = bubbleGroup.childNodes;
       for (var i = 0; i < want; i++) {
-        var x = 132 + ((i * 37 + (i % 5) * 13) % 156);
+        // Steam leaves the shroud by the separators, so every bubble is born under one of the two risers
+        // (x ± 12) and climbs straight up it: none passes through the shroud's cone or its deck.
+        var x = RISERS[i % 2] - 12 + ((i * 37 + (i % 5) * 13) % 25);
         var startY = waterBot - ((i * 43) % Math.max(1, (waterBot - birthTop)));
         // Travel to the WATER SURFACE and fade there (the keyframe ends at opacity 0), which
         // is what the owner asked for: up the column, never on into the steam space.
@@ -330,11 +501,11 @@
         var rise = Math.max(4, startY - levelY);
         var dur = (2.4 - sgBoil * 1.2 + (i % 4) * 0.3).toFixed(2);
         var delay = (i * 0.21).toFixed(2);
-        var r = (1 + (i % 3) * 0.45 + sgBoil * 2.6).toFixed(2);
-        var op = Math.min(0.9, 0.12 + sgBoil * 2);
+        var r = (1.2 + (i % 3) * 0.55 + sgBoil * 3).toFixed(2);
+        var op = Math.min(0.55, 0.12 + sgBoil * 2);
         var el = kids[i];
         if (!el) {
-          el = h('circle', { fill: '#bdf1ff',
+          el = h('circle', { fill: '#eafff6',
             style: { transformBox: 'fill-box', transformOrigin: 'center' } });
           bubbleGroup.appendChild(el);
         }
@@ -357,11 +528,6 @@
     }
 
     // ---- update: cache last-applied values, only touch DOM on change ----
-    var last = {};
-    var hotSteam = false, coldSteam = false, lastSimT = null;
-    // Steam styling's own colour, NOT the temperature ramp: a steam-filled primary side has
-    // no meaningful "temperature" to paint (owner playtest 14). Same fixed point as the pipes.
-    var STEAM_TUBE_C = 300;
     function update(props) {
       props = props || {};
       var power = clampN(num(props.power, 100), 0, 150);
@@ -372,24 +538,16 @@
       var boil = clampN(num(props.boil, 55), 0, 100);
       var temp = num(props.temp, 285);
       // primary-side leg temperatures for the U-tubes + channel-head reservoirs
-      var thot = num(props.thot, 320), tcold = num(props.tcold, 290);
-      // Steam on a side of the bundle: same 0.55 / 0.45 hysteresis as the leg pipes (the wiring
-      // owns the pipe latch; this is the tube halves' copy of the same band).
-      // history reset (critic L-5): sim time going backwards (rewind) or jumping over a day (load) drops the latches
-      var st = props.simTime;
-      if (typeof st === 'number' && isFinite(st)) {
-        if (lastSimT != null && (st < lastSimT || st - lastSimT > 86400)) {
-          hotSteam = typeof props.hotVoid === 'number' && props.hotVoid > 0.5;
-          coldSteam = typeof props.coldVoid === 'number' && props.coldVoid > 0.5;
-        }
-        lastSimT = st;
-      }
-      var hv = props.hotVoid, cv = props.coldVoid;
-      if (typeof hv === 'number' && isFinite(hv)) { if (hv > 0.55) hotSteam = true; else if (hv < 0.45) hotSteam = false; } else hotSteam = false;
-      if (typeof cv === 'number' && isFinite(cv)) { if (cv > 0.55) coldSteam = true; else if (cv < 0.45) coldSteam = false; } else coldSteam = false;
+      var half = function (t) { return Math.round(t * 2) / 2; }, thot = half(num(props.thot, 320)), tcold = half(num(props.tcold, 290));   // half a degree, as the pipes: no repaint for instrument noise
+      // steam on each side of the bundle: the leg pipes' own fractions (wiring loopFill), to the whole per cent
+      var hq = Math.round(clampN(num(props.hotVoid, 0), 0, 1) * 100) / 100, cq = Math.round(clampN(num(props.coldVoid, 0), 0, 1) * 100) / 100;
+      var sq = clampN(num(props.strat, 0), 0, 1);   // how far the loop has settled
       var showFlow = props.showFlow !== false;
       var glowOn = props.glow !== false;
 
+      if (typeof props.feedC === 'number' && isFinite(props.feedC) && !(Math.abs(props.feedC - last.feedC) < 0.5)) {
+        feedRing.setAttribute('fill', StdPipe.phaseTempColor('water', props.feedC).bore); if (!NOZ['fw-in'].flow.joined()) NOZ['fw-in'].bore.setAttribute('fill', StdPipe.phaseTempColor('water', props.feedC).bore); last.feedC = props.feedC;
+      }
       if (temp !== last.temp) {
         // secondary fluid color follows the same global temperature ramp as the pipes
         var waterC = StdPipe.phaseTempColor('water', temp);
@@ -400,8 +558,7 @@
         // shading this component has always had, rather than turning it upside down.
         waterStops[0].setAttribute('stop-color', waterC.bore);
         waterStops[1].setAttribute('stop-color', waterC.flow);
-        steamStops[0].setAttribute('stop-color', steamC.bore);
-        steamStops[1].setAttribute('stop-color', steamC.flow);
+        steamGrad.setAttribute('color', steamC.bore); exitGrad.setAttribute('color', steamC.bore); if (!NOZ['steam-out'].flow.joined()) NOZ['steam-out'].bore.setAttribute('fill', steamC.bore);
         last.temp = temp;
       }
 
@@ -409,32 +566,45 @@
       // U-tubes + the hot/cold channel-head reservoirs carry PRIMARY coolant, so they take
       // the leg temperatures (hot-leg side / cold-leg side) on the same ramp as the pipes —
       // not power. The tube-bundle thermal glow stays power-gated (heat transferred).
-      if (thot !== last.thot || tcold !== last.tcold || hotSteam !== last.hotSteam || coldSteam !== last.coldSteam) {
-        var hotFl = hotSteam ? StdPipe.phaseTempColor('steam', STEAM_TUBE_C) : StdPipe.phaseTempColor('water', thot);
-        var coldFl = coldSteam ? StdPipe.phaseTempColor('steam', STEAM_TUBE_C) : StdPipe.phaseTempColor('water', tcold);
-        var midFl = StdPipe.phaseTempColor('water', (thot + tcold) / 2);
+      if (thot !== last.thot || tcold !== last.tcold || hq !== last.hq || cq !== last.cq || sq !== last.sq || showFlow !== last.showFlow) {
+        var hotFl = StdPipe.fluidAt('water', thot, hq), coldFl = StdPipe.fluidAt('water', tcold, cq), midFl = StdPipe.fluidAt('water', (thot + tcold) / 2, (hq + cq) / 2);
+        // bubbles on each side by its own steam: they come in over the first few per cent and end where the pipe's do
+        var side = function (q) { return String(Math.min(1, q / 0.06) * (1 - Math.max(0, Math.min(1, (q - 0.78) / 0.12))) * 0.95); };
+        var wide = function (q, k) { return (k * (2.2 + 4 * Math.min(1, q / 0.55))).toFixed(1); };
+        bubEls.forEach(function (b) { b.style.display = hq + cq > 0 ? '' : 'none'; b.setAttribute('stroke-width', wide((hq + cq) / 2, 1)); });
+        var wet = function (q) { return String(1 - Math.max(0, Math.min(1, (q - 0.02) / 0.2))); };   // water's streaks give way to the bubbles, as in the pipes
+        tubeDashStops[0].setAttribute('stop-opacity', wet(hq)); tubeDashStops[1].setAttribute('stop-opacity', wet((hq + cq) / 2)); tubeDashStops[2].setAttribute('stop-opacity', wet(cq));
+        tubeBubStops[0].setAttribute('stop-opacity', side(hq)); tubeBubStops[1].setAttribute('stop-opacity', side(cq));
+        hotBowl.paint(thot, hq, sq, showFlow); coldBowl.paint(tcold, cq, sq, showFlow);
+        dryWet = [wet(hq), wet(cq)].map(Number); paintStreams();
+        var set = [StdPipe.settledAt(thot, hq, sq), StdPipe.settledAt(tcold, cq, sq)];
+        tubeStood.style.display = set[0].as + set[1].as > 0 ? '' : 'none';
+        stood[0][2].setAttribute('stop-color', StdPipe.settledAt((thot + tcold) / 2, 0, 0).water); stood[0][2].setAttribute('stop-opacity', ((set[0].aw + set[1].aw) / 2).toFixed(3));
+        set.forEach(function (q, i) {
+          stood[0][i].setAttribute('stop-color', q.water); stood[0][i].setAttribute('stop-opacity', q.aw.toFixed(3));
+          stood[1][i].setAttribute('stop-color', q.steam); stood[1][i].setAttribute('stop-opacity', q.as.toFixed(3));
+          stood[2][i].setAttribute('stop-color', '#ffffff'); stood[2][i].setAttribute('stop-opacity', (0.28 * Math.max(q.aw, q.as)).toFixed(3));   // no more shine than the layer covers
+          if (q.as > 0) tubeSteam[i].setAttribute('height', (tubeLevel(i ? cq : hq) - tubeTopY + 10).toFixed(2));
+        });
+        last.hq = hq; last.cq = cq; last.sq = sq;
         var hotC = hotFl.bore, coldC = coldFl.bore;
-        // Both water: the unchanged hot -> mean -> cold gradient. Either side steam: each half
-        // goes flat in its own colour with a hard edge at the centre line.
-        var split = hotSteam || coldSteam;
-        var midHot = split ? hotFl : midFl, midCold = split ? coldFl : midFl;
         tubeStops[0].setAttribute('stop-color', hotC);          // body, hot-leg side
-        tubeStops[1].setAttribute('stop-color', midHot.bore);   // body, mid-tube (hot half edge)
-        tubeStops[2].setAttribute('stop-color', midCold.bore);  // body, mid-tube (cold half edge)
-        tubeStops[3].setAttribute('stop-color', coldC);         // body, cold-leg side
-        tubeDashStops[0].setAttribute('stop-color', hotFl.flow);      // dash, hot-leg side
-        tubeDashStops[1].setAttribute('stop-color', midHot.flow);     // dash, mid-tube
-        tubeDashStops[2].setAttribute('stop-color', midCold.flow);    // dash, mid-tube
-        tubeDashStops[3].setAttribute('stop-color', coldFl.flow);     // dash, cold-leg side
+        tubeStops[1].setAttribute('stop-color', midFl.bore);    // body, mid-tube
+        tubeStops[2].setAttribute('stop-color', coldC);         // body, cold-leg side
+        tubeDashStops[0].setAttribute('stop-color', StdPipe.litOf(hotFl.bore));      // streak, hot-leg side
+        tubeDashStops[1].setAttribute('stop-color', StdPipe.litOf(midFl.bore));      // streak, mid-tube
+        tubeDashStops[2].setAttribute('stop-color', StdPipe.litOf(coldFl.bore));     // streak, cold-leg side
+        RIB[0].setAttribute('stroke', StdPipe.litOf(hotFl.bore)); RIB[1].setAttribute('stroke', StdPipe.litOf(coldFl.bore));
         hotcRect.setAttribute('fill', hotC);
         coldcRect.setAttribute('fill', coldC);
-        hotNoz.setAttribute('fill', hotC);
-        coldNoz.setAttribute('fill', coldC);
-        gGlow.setColor(hotC);
-        last.thot = thot; last.tcold = tcold; last.hotSteam = hotSteam; last.coldSteam = coldSteam;
+        if (!hotNz.joined()) NOZ['hot-in'].bore.setAttribute('fill', hotC);   // else from the pipe on it
+        if (!coldNz.joined()) NOZ['cold-out'].bore.setAttribute('fill', coldC);
+        hotHoles.setAttribute('fill', set[0].body); coldHoles.setAttribute('fill', set[1].body);
+        gGlow.def.setAttribute('color', hotC);
+        last.thot = thot; last.tcold = tcold;
       }
       if (power !== last.power || glowOn !== last.glowOn) {
-        glowRect.setAttribute('opacity', String(Math.min(0.3, p * 0.22)));
+        glowRect.setAttribute('opacity', String(Math.min(0.18, p * 0.13)));
         glowRect.style.display = (glowOn && p > 0.1) ? '' : 'none';
         last.power = power; last.glowOn = glowOn;
       }
@@ -457,13 +627,12 @@
         // sheet into the channel-head side gaps (#509 item 8)
         waterRect.setAttribute('height', String(Math.max(0, tubeSheetY - levelY)));
         surfLine.style.transform = 'translate(0px,' + levelY.toFixed(2) + 'px)';
-        steamGrad.setAttribute('y1', String(levelY));
         // The bubble clip is the WATER, so it ends at the water surface — same correction as
         // the rise target in rebuildBubbles(). Clipping to max(bendY, levelY) put a second,
         // independent ceiling at the tube bundle, so even a corrected rise would have been
         // cut off at the bends. Above the surface belongs to the steam space.
-        waterClipRect.setAttribute('y', String(levelY));
-        waterClipRect.setAttribute('height', String(Math.max(0, waterBot - levelY)));
+        waterClipRect.setAttribute('y', String(Math.max(50, levelY)));
+        waterClipRect.setAttribute('height', String(Math.max(0, waterBot - Math.max(50, levelY))));
         last.level = level;
       }
       if (narrowLevel !== last.narrowLevel) {
@@ -501,8 +670,7 @@
       }
 
       if (showFlow !== last.showFlow) {
-        for (var i = 0; i < flowEls.length; i++) flowEls[i].setAttribute('class', showFlow ? 'flow' : '');
-        last.showFlow = showFlow;
+        last.showFlow = showFlow; paintStreams();
       }
     }
 
@@ -511,7 +679,17 @@
     return {
       el: svg,
       update: update,
-      destroy: function () { if (unwatch) { unwatch(); unwatch = null; } }
+      // every nozzle is painted from the pipe on it, and each half of the bowl holds what its pipe holds
+      joinPipe: function (id, j) { if (!NOZ[id]) return false; NOZ[id].flow.joinPipe(j); if (id === 'hot-in' || id === 'cold-out') { legs[id] = null; tie(); } },
+      paintLeg: function (id, s) {
+        if (!NOZ[id]) return;
+        NOZ[id].flow.paintLeg(s);
+        if (id !== 'hot-in' && id !== 'cold-out') return;
+        var B = id === 'hot-in' ? hotBowl : coldBowl; B.pipe = s; B.paint(id === 'hot-in' ? last.thot : last.tcold);
+        legs[id] = s; tie();
+      },
+      legEls: function (id) { return NOZ[id] ? NOZ[id].flow.els() : null; },
+      destroy: function () { offBeat(); if (unwatch) { unwatch(); unwatch = null; } }
     };
   }
 })();

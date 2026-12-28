@@ -180,6 +180,7 @@
 'use strict';
 var path = require('path');
 var ROOT = path.join(__dirname, '..');
+var WIDE = require('./wide_font.js');
 var SHELL = 'file:///' + path.join(ROOT, 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2';
 
 var C = { red: '\x1b[31m', green: '\x1b[32m', dim: '\x1b[2m', bold: '\x1b[1m', off: '\x1b[0m' };
@@ -223,7 +224,7 @@ function ck(name, ok, detail) {
  * reaches the browser, so every helper `sweepCaptions` needs must be declared INSIDE it. */
 function sweepCaptions(args) {
   var TOL = args.TOL, PIN_IDS = args.PIN_IDS;
-  var out = { nowrapCount: 0, nowrapTestable: 90, nowrapFails: [], textCount: 0, textFails: [], pins: {} };
+  var out = { nowrapCount: 0, nowrapTestable: 0, nowrapFails: [], textCount: 0, textFails: [], pins: {} };
 
   function findEnclosingPanel(cx, cy, panels) {
     var best = null, bestArea = Infinity;
@@ -245,8 +246,9 @@ function sweepCaptions(args) {
   var tiles = document.querySelectorAll('.bd-tile');
   for (var t = 0; t < tiles.length; t++) {
     var tl = tiles[t];
-    if (!tl.style.background) continue;
-    var pw = parseFloat(tl.style.width), ph = parseFloat(tl.style.height);
+    var face = tl.querySelector('svg[data-face]');   // a machine that carries readings: its surface ends at data-face (2026-12-23)
+    if (!face && !tl.style.background && !/\bbd-(card|cell)\b/.test(tl.className)) continue;   // 2026-12-22: the cards are painted by class now (pwr_board.css .bd-cards)
+    var pw = face ? +face.getAttribute('data-face') : parseFloat(tl.style.width), ph = parseFloat(tl.style.height);
     if (!(pw > 0) || !(ph > 0)) continue;
     panels.push({ left: parseFloat(tl.style.left), top: parseFloat(tl.style.top), width: pw, height: ph });
   }
@@ -254,7 +256,8 @@ function sweepCaptions(args) {
   function checkBdText(el) {
     var cx = parseFloat(el.style.left), cy = parseFloat(el.style.top);
     var panel = findEnclosingPanel(cx, cy, panels);
-    var rightEdge = cx + el.offsetWidth;   // local, unscaled — offsetWidth is the shrink-to-fit tile's real content width
+    var rightEdge = cx + el.offsetWidth / (el.classList.contains('bd-mid') ? 2 : 1);   // a centred caption's left is its middle
+     // local, unscaled — offsetWidth is the shrink-to-fit tile's real content width
     if (!panel) return { hasPanel: false, over: 0 };
     var over = Math.max(0, rightEdge - (panel.left + panel.width));
     return { hasPanel: true, over: Math.round(over * 10) / 10, panelRight: panel.left + panel.width, rightEdge: rightEdge };
@@ -273,7 +276,9 @@ function sweepCaptions(args) {
     var er = el.getBoundingClientRect();
     if (er.width < 1 || er.height < 1) continue;
 
-    if (cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre') {
+    /* a card caption is `pre` since 2026-12-22: it is still a caption, measured against its card below */
+    var isCap = !!(el.parentElement && el.parentElement.classList && el.parentElement.classList.contains('bd-text'));
+    if (!isCap && (cs.whiteSpace === 'nowrap' || cs.whiteSpace === 'pre')) {
       out.nowrapCount++;
       // clientWidth is SPEC-ZERO for an inline non-replaced element regardless of its real
       // rendered size (CSSOM View, "clientWidth ... return zero if ... element has no
@@ -332,7 +337,30 @@ function sweepCaptions(args) {
   return out;
 }
 
-var CAPTION_PIN_IDS = ['ims3xtrobbq', 'bdRhrCooldownRate', 'ims3w19984s'];
+/* BOTH BOARDS (2026-12-26): every window runs on the board players have, with everything 1.12.0-rc3 checked there, and again with ?board=new (tagged `new board`).
+ * THE NEW BOARD'S CAPTIONS, in place of the cards' `.bd-text` ones and of INJ FLOW (ims3w19984s), which it does not draw: its own names
+ * (.cc-title, .cc-lab, .cc-n) in the panel, on every tab, and the names on the plant (.cc-tag). A caption is measured by its TEXT: an inline element has no
+ * width of its own to overflow. INJ FLOW reads "Injection" now ("Inject" where the board is drawn small), in the Inventory tab and on the plant.
+ * verify_card_board_ui.js (fits, over) measures more, but not at these window sizes. */
+function newCaptions(tabs) {
+  var out = { n: 0, plant: 0, bad: [], onPlant: [], inj: { tab: 0, plant: 0 } }, was = RD.BoardCards.state().open;
+  var stage = document.querySelector('.pwr-board-stage'), z = stage.getBoundingClientRect().width / stage.offsetWidth;
+  var box = function (e) { var r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
+  var up = function (e) { return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.trim(); };
+  var over = function (A, into) { A.forEach(function (a, i) { for (var j = i + 1; j < A.length; j++) { var c = A[j]; if (a.e.contains(c.e) || c.e.contains(a.e)) continue;
+    var u = (Math.min(a.q.right, c.q.right) - Math.max(a.q.left, c.q.left)) / z, v = (Math.min(a.q.bottom, c.q.bottom) - Math.max(a.q.top, c.q.top)) / z;
+    if (u > 1 && v > 0.36 * Math.min(a.q.height, c.q.height) / z) into.push(a.t + ' on ' + c.t + ' ' + u.toFixed(0) + ' px'); } }); };
+  tabs.forEach(function (k) { RD.BoardCards.show(k); var pn = document.querySelector('.cc-panel'), P = pn.getBoundingClientRect();
+    var L = [].filter.call(pn.querySelectorAll('.cc-title, .cc-lab, .cc-n, .cc-slot .bd-value'), up).map(function (e) { return { e: e, q: box(e), t: k + ' ' + e.textContent.trim().slice(0, 24), cap: !e.matches('.bd-value') }; });
+    out.n += L.filter(function (x) { return x.cap; }).length;
+    L.forEach(function (x) { if (x.q.left < P.left || x.q.right > P.right + 0.5 || x.q.bottom > P.bottom + 0.5) out.bad.push(x.t + ' past the panel by ' + ((x.q.right - P.right) / z).toFixed(0) + ' px'); if (/^inventory Inject(ion)?$/.test(x.t)) out.inj.tab++; });
+    over(L, out.bad); });
+  RD.BoardCards.show('inventory'); var W = document.querySelector('.pwr-board-wrap').getBoundingClientRect();
+  var T = [].filter.call(document.querySelectorAll('.cc-tag'), up).map(function (e) { return { e: e, q: box(e), t: e.textContent.trim().slice(0, 24) }; });
+  out.plant = T.length; T.forEach(function (x) { if (x.q.left < W.left - 0.5 || x.q.right > W.right + 0.5) out.onPlant.push(x.t + ' outside'); if (/^Inject/.test(x.t)) out.inj.plant++; }); over(T, out.onPlant);
+  RD.BoardCards.show(was); return out;
+}
+var CAPTION_PIN_IDS = ['ims3xtrobbq', 'bdRhrCooldownRate', 'ims3w19984s'], NEW_PINS = CAPTION_PIN_IDS.slice(0, 2);
 
 function ckCaptionSweep(tag, res, floor) {
   ck(tag + ': nowrap caption/readout population is sane (>= ' + floor.nowrap + ')',
@@ -369,12 +397,12 @@ function ckCaptionSweep(tag, res, floor) {
   var playwright = require('playwright');
   var browser = await playwright.chromium.launch({ headless: true });
 
-  for (var i = 0; i < VIEWPORTS.length; i++) {
-    var vp = VIEWPORTS[i];
-    var tag = vp.w + 'x' + vp.h;
+  for (var i = 0; i < 2 * VIEWPORTS.length; i++) {
+    var vp = VIEWPORTS[i % VIEWPORTS.length], isNew = i >= VIEWPORTS.length, PINS = isNew ? NEW_PINS : CAPTION_PIN_IDS, TEXTS = isNew ? null : 35;
+    var tag = vp.w + 'x' + vp.h + (isNew ? ', new board' : '');
     var ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h } });
     var page = await ctx.newPage();
-    await page.goto(SHELL);
+    await page.goto(SHELL + (isNew ? '&board=new' : ''));
     await page.waitForSelector('.pwr-board-wrap', { timeout: 30000 });
     /* The board mounts, then layout() runs off a ResizeObserver and the ports re-scan on a
      * 350 ms settle timer — measure after that, not on first paint. */
@@ -446,8 +474,15 @@ function ckCaptionSweep(tag, res, floor) {
       'vessel ' + JSON.stringify(after.vessel) + ' vs wrap ' + JSON.stringify(after.wrapRect));
 
     /* ────────── PART 3 (#712): caption/readout text overflow, default tab ────────── */
-    var capDefault = await page.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: CAPTION_PIN_IDS });
-    ckCaptionSweep(tag + ' [default tab]', capDefault, { nowrap: 130, nowrapTestable: 90, text: 35 });
+    var capDefault = await page.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: PINS });
+    ckCaptionSweep(tag + ' [default tab]', capDefault, { nowrap: 130, nowrapTestable: 90, text: TEXTS });
+    if (isNew) {
+    var nc = await page.evaluate(newCaptions, ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency']);
+    ck(tag + ' [every tab]: the captions of the new board are there to measure', nc.n >= 60 && nc.plant >= 8, nc.n + ' in the panel, ' + nc.plant + ' on the plant');
+    ck(tag + ' [every tab]: no caption leaves the panel or lies on another word', nc.bad.length === 0, nc.bad.length + ': ' + nc.bad.slice(0, 5).join('; '));
+    ck(tag + ' [Inventory]: no name on the plant leaves the drawing or lies on another', nc.onPlant.length === 0, nc.onPlant.length + ': ' + nc.onPlant.slice(0, 5).join('; '));
+    ck(tag + ' [Inventory]: Injection is named in the tab and on the plant (was INJ FLOW, #705)', nc.inj.tab === 1 && nc.inj.plant === 1, JSON.stringify(nc.inj));
+    }
 
     /* ────────────────────── #723 sibling 1: .scanline-body ────────────────────── */
     var scan = await page.evaluate(function () {
@@ -519,7 +554,7 @@ function ckCaptionSweep(tag, res, floor) {
     }
 
     /* ────────── PART 3 (#712): caption/readout text overflow, Instructor tab ────────── */
-    var capInstr = await page.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: CAPTION_PIN_IDS });
+    var capInstr = await page.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: PINS });
     ckCaptionSweep(tag + ' [instructor tab]', capInstr, { nowrap: 130, nowrapTestable: 90, text: null });
 
     /* #723 sibling 2b (.tab-body.ckl-mode, the Walkthroughs tab) and its PART 3 caption sweep
@@ -527,6 +562,25 @@ function ckCaptionSweep(tag, res, floor) {
      * that clamped it no longer exist, so the five checks lost their subject. */
 
     await ctx.close();
+  }
+
+  /* ────────── PART 3 again, in a font as wide as GitHub's (test/wide_font.js): rc30 run 51362041077, "Alpha 1.11.3-rc30" 14 px over
+   * its box beside TEST BUILD at 1250 and 1400. The name is 6 letters shorter since 1.12.0 and both fit (2026-12-24).
+   * INJECTION: RD_RELEASE = "Alpha 1.12.0-rc1 long name 1.12.0-rc1" -> red. ────────── */
+  for (var j = 0; j < VIEWPORTS.length; j++) {
+    var wtag = VIEWPORTS[j].w + 'x' + VIEWPORTS[j].h + ' [wide font]';
+    var wp = await browser.newPage({ viewport: { width: VIEWPORTS[j].w, height: VIEWPORTS[j].h } });
+    await WIDE.add(wp);
+    await wp.goto(SHELL);
+    await wp.waitForSelector('.pwr-board-wrap', { timeout: 30000 });
+    await wp.waitForTimeout(1500);
+    var ww = await WIDE.width(wp), ws = await wp.evaluate(sweepCaptions, { TOL: 1, PIN_IDS: [] });
+    var ver = await wp.evaluate(function () { var e = document.getElementById('logoVer'); return { t: e.textContent, hover: e.title.indexOf(window.RD_RELEASE) === 0, whole: e.clientWidth > 0 && e.scrollWidth <= e.clientWidth, has: window.RD_RELEASE.slice(-e.textContent.length) === e.textContent && /\d+\.\d+\.\d+/.test(e.textContent) }; });
+    ck(wtag + ': no nowrap caption/readout overflows its box, no caption escapes its card',
+      ww > 460 && ws.nowrapTestable >= 90 && ws.textCount >= 35 && !ws.nowrapFails.length && !ws.textFails.length,
+      'sample text ' + ww.toFixed(0) + ' px, ' + ws.nowrapTestable + '/' + ws.textCount + ' tested; ' + JSON.stringify(ws.nowrapFails.concat(ws.textFails).slice(0, 5)));
+    ck(wtag + ': the whole version number stands beside the logo, and the hover has all of it', ver.whole && ver.has && ver.hover, JSON.stringify(ver));
+    await wp.close();
   }
 
   /* ─────────────── #723 sibling 3: #laneStack (ui/test_panel/lane_reference.html) ─────────────── */

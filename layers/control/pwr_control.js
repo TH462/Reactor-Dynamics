@@ -554,7 +554,7 @@
     // …and once the plant is DELIBERATELY cold (Modes 4/5) it reads as the status
     // it is rather than a warning — the condition still stands in, exactly as the
     // comment above requires, but a cooldown is not a casualty (#240).
-    { id: 'low_tavg',          instrument: 'tavg',             direction: 'low',     setpoint: 278.0, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Coolant Temperature',         label_industry: 'LO TAVG',
+    { id: 'low_tavg',          instrument: 'tavg',             direction: 'low',     setpoint: 278.0, clears_above: 278.0 + 5 / 9, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Low Coolant Temperature',         label_industry: 'LO TAVG',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Coolant Temperature Low — expected, plant is cold', label_industry: 'LO TAVG — EXPECTED' }] },
     // Cooldown / heatup RATE (#375, audit #297 F7): the 100 °F/hr Tech-Spec-class
     // heatup/cooldown limit. Measured before this alarm existed: one Dump SP entry
@@ -596,10 +596,16 @@
     // 0 hits in this lane's 43 documents; the workbench and backshop corpora were not on the machine to scan).
     { id: 'heatup_rate_high',   instrument: 'tavg_rate', direction: 'high', setpoint: 55.6,  clear_hold_s: 25, priority: 'warning', panel: 'A', category: 'coolant', label_learning: 'Heatup Rate High (>100 °F/hr)',   label_industry: 'RCS HEATUP RATE HI' },
     { id: 'pzr_pressure_high', instrument: 'primary_pressure', direction: 'high',    setpoint: 15.86, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure High',       label_industry: 'PZR PRESS HI' },
-    { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
-      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected, plant depressurized', label_industry: 'PZR PRESS LO — EXPECTED' }] },
-    { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
-      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected, plant depressurized', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
+    /* "— expected below Hot Standby", was "— expected, plant depressurized" (layman 2026-12-20 b): the relabel lands at
+     * Mode 4 entry, MEASURED 257.2-257.3 plant-min into the cooldown walkthrough, 1916-1917 psia, Tavg 349.7 degF (routes
+     * harness: typical seeds 42 and 7, spray at 40 degF, spray_off_late) -- "depressurized" read false at 1916 psi. Not
+     * "plant cooling down": COLD_MODES also covers the heatup's Mode 5 and 4, where the plant is heating. */
+    /* `clears_above` on both, 10 psi (0.07 MPa) past the limit (GitHub run 52184001699, 2026-12-27): the heatup brings pressure up at about 0.3 psi/s, and the gauge wavers 2.9 psi (one sigma). MEASURED on
+     * the climb from 1742 psi, 60 seeds: in one the alarm went out at 1801 psi, came back within a second and went out again, and a walkthrough no longer called it Expected. Arrival is untouched. */
+    { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, clears_above: 14.82 + 0.07, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
+      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected below Hot Standby', label_industry: 'PZR PRESS LO — EXPECTED' }] },
+    { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, clears_above: 12.41 + 0.07, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
+      reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected below Hot Standby', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
     // LTOP LIFT (#854, owner 2026-12-12: "What if we put a message in the alarm panel when it
     // lifts?"). The SAME open indication as PORV OPEN, split on `ltop_lift` (an instrument — HR1):
     // the LTOP controller itself is commanding the valve open (armed AND the controller's demand,
@@ -973,7 +979,7 @@
     { id: 'ctmt_h2_hi',      instrument: 'ctmt_h2',              direction: 'high',    setpoint: 4.1,    priority: 'warning',  panel: 'B', category: 'safety_system', label_learning: 'Containment Hydrogen Above Flammability Limit', label_industry: 'CTMT H2 HI' },
     { id: 'ctmt_h2_burn',    instrument: 'ctmt_h2_burned',       direction: 'is_true', setpoint: null,   priority: 'critical', panel: 'B', category: 'safety_system', label_learning: 'Containment Hydrogen Burn Occurred',            label_industry: 'CTMT H2 BURN' },
     { id: 'ctmt_recomb_on',  instrument: 'ctmt_recomb_active',   direction: 'is_true', setpoint: null,   priority: 'status',   panel: 'B', category: 'safety_system', label_learning: 'Hydrogen Recombiners In Service',               label_industry: 'H2 RECOMB ON' },
-    // SI ACCUMULATORS STILL ALIGNED BELOW 1000 psi (6.895 MPa) — the cooldown cue (#273).
+    // SI ACCUMULATORS STILL ALIGNED BELOW 1600 psig (1615 psia, 11.133 MPa) — the cooldown cue (#273).
     //
     // Why it exists. A by-the-book cooldown used to walk straight through the tanks'
     // 600 psi (4.14 MPa) cover gas with the discharge valve open and dump all four into
@@ -998,9 +1004,18 @@
     // pressure-keyed autoclose must fire at or above the cover gas to beat it — the same
     // condition every modelled LOCA satisfies.
     //
-    // Setpoint: 1000 psi (6.895 MPa), where LCO 3.5.1 stops requiring the accumulators
-    // OPERABLE ("MODE 3 with RCS pressure > [1000] psig") and LTOP SR 3.4.12.3 starts
-    // requiring them isolated. 400 psi (2.76 MPa) of margin above the cover gas.
+    // Setpoint: 1600 psig = 1614.7 psia (11.133 MPa absolute; `primary_pressure` reads
+    // absolute, the shell's lock converts with the same -14.7). [sourced — Ginna TS Bases
+    // B 3.5.1, ML20339A221, APPLICABILITY: "In MODE 3, with RCS pressure <= 1600 psig, and in
+    // MODES 4, 5, and 6, the accumulator motor operated isolation valves are closed to isolate
+    // the accumulators from the RCS. This allows RCS cooldown and depressurization without
+    // discharging the accumulators"]. So "lined up below 1600 psig" is exactly the off-normal
+    // lineup this tile names, and it is the same number as the valve-power lock in
+    // pwr2_shell.js (ACC_LOCK_PSIG, #845): the tile lights where the close becomes possible.
+    // It WAS 1000 psi (6.895 MPa), copied from NUREG-1431 Rev 4 LCO 3.5.1 ("MODE 3 with RCS
+    // pressure > [1000] psig", ML12100A222) — a BRACKETED template placeholder (the #380 trap),
+    // not a plant value. Consequence of the move (MEASURED in the CHANGELOG entry): a heatup that
+    // opens the valve at the 665 psia cover gas carries the caution until 1615 psia, not 1000.
     //
     // GATED ON THE LINEUP, not on pressure alone — `accum_valve_open`. Isolate and it
     // clears; a Mode 5 plant that is already isolated never sees it, which is why it
@@ -1008,9 +1023,9 @@
     // and deliberate: there the same fact means "passive injection is about to start".
     // The label is therefore stated as a lineup, not as an order — the operator decides
     // which of the two situations they are in, which is the whole point of the cue.
-    { id: 'accum_aligned',  instrument: 'primary_pressure', direction: 'low',      setpoint: 6.895, priority: 'caution',  panel: 'B', category: 'safety_system',
+    { id: 'accum_aligned',  instrument: 'primary_pressure', direction: 'low',      setpoint: 11.133, priority: 'caution',  panel: 'B', category: 'safety_system',
       condition: 'accum_valve_open',
-      label_learning: 'Accumulators Still Lined Up — RCS Below Their Isolation Pressure', label_industry: 'SI ACCUM ALIGNED < 1000 PSI' },
+      label_learning: 'Accumulators Still Lined Up — RCS Below Their Isolation Pressure', label_industry: 'SI ACCUM ALIGNED < 1600 PSIG' },
     // SHUTDOWN COOLING NOT IN SERVICE (#287) *(OWNER RULING, 2026-07-31: "Keep it and
     // enunciate")*. The RHR auto-entry permissive is deliberately ONE-SHOT — it fires on
     // the first crossing below the 400 psi (2.76 MPa) interlock and never re-arms — while
@@ -1059,7 +1074,13 @@
     // an imbalance is a cue to act, not a limit being approached.
     { id: 'load_imbalance', instrument: 'sg_imbalance_active', direction: 'is_true', setpoint: null, priority: 'caution', panel: 'B', category: 'power', label_learning: 'Reactor/Turbine Load Imbalance — SG filling or draining', label_industry: 'LOAD IMBAL' },
     { id: 'msiv_closed',    instrument: 'msiv_open',        direction: 'is_false', setpoint: null, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Main Steam Isolated (MSIV Shut)', label_industry: 'MSIV SHUT' },
-    { id: 'sg_press_high',  instrument: 'steam_pressure',   direction: 'high',     setpoint: 7.33, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Pressure High',   label_industry: 'SG PRESS HI' }, // = the safety reseat, same rung it has always ridden (9.0 on the old ladder; #419 wave 3)
+    // RESET DIFFERENTIAL (#565, the #811 idiom): lit, the tile clears only under 7.31 MPa (1045.5 psig), 2 x the steam_pressure
+    // channel's 0.01 MPa noise sigma under the setpoint. MEASURED full stack: an ordinary scram no longer reaches it (header
+    // parks at 1005.8 psig on the condenser dump, 0 transitions in 8 h); a scram with no condenser (loss of offsite power)
+    // puts the atmospheric relief valve's 1040-1065 psig band across the setpoint and the tile made 52-92 transitions in the
+    // first 30 min (seeds 1/7/99/4242), half of them unacknowledged re-lights. With the line: 2-4. Arrival is untouched.
+    // DECLARED SIMULATOR MARGIN, unsourced (no annunciator deadband in the corpus, the same finding as the rows above).
+    { id: 'sg_press_high',  instrument: 'steam_pressure',   direction: 'high',     setpoint: 7.33, clears_below: 7.31, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Steam Generator Pressure High',   label_industry: 'SG PRESS HI' }, // = the safety reseat, same rung it has always ridden (9.0 on the old ladder; #419 wave 3)
     { id: 'cond_vac_low',   instrument: 'condenser_vacuum', direction: 'low',      setpoint: 84.7, priority: 'caution',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Low',           label_industry: 'COND VAC LO' },
     { id: 'cond_vac_trip',  instrument: 'condenser_vacuum', direction: 'low',      setpoint: 74.5, priority: 'warning',  panel: 'B', category: 'power', label_learning: 'Condenser Vacuum Trip Level',    label_industry: 'COND VAC TRIP' },
     /* THE HOTWELL (#950) — Ginna UFSAR ch10 §10.4.3: "High and low hotwell levels produce alarms in the main

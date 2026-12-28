@@ -18,6 +18,12 @@
  * INJECTIONS (each run and seen red 2026-12-17, lane/chart): reactivity's `minSpan: 10` removed -> "reactivity fills"
  *   red (9 %); load_sp's ctl reading `load_target_mwe` -> "reads the dial at once" red; drawLanes rebuilding the
  *   layer by innerHTML every paint (the pre-fix form) -> "lane labels survive every paint" red.
+ * 4 THE INDICATION BY DEFAULT (owner, 2026-12-23: "If the plant has indications for it we should default the stirp chart to show them.") AND NO
+ *   SHADING ROUND A STEADY LINE ("whey do they often have shaded areas around the line?"). On the old code (00b6dda9) all four are
+ *   red, the steady and trip checks partly because it lacks the `chartMeans` hook they read. INJECTIONS on the new code: see below.
+ * 5 NOISE IS KNOWN, NOT GUESSED (critic, 2026-12-23): the noise width comes from the instrument (PWRInstruments.noiseOf). Taken from the window, a
+ *   repeating swing was noise. The relief-valve-cycling check is red on 9defc69f. INJECTIONS, run 2026-12-23: SWING 6 -> 1 -> both steady checks
+ *   red; SWING 6 -> 500 -> the trip check red; tavg_tref_dev's DERIVED_NOISE 0.17 -> 0.05 -> the width check red.
  * Run: node test/verify_chart_bands.js */
 'use strict';
 var path = require('path');
@@ -37,7 +43,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   async function sec(n) { for (var i = 0; i < n; i++) await p.evaluate(function () { return new Promise(function (res) { var d = RD.__dev;
     d.service().advanceCycles(10); requestAnimationFrame(function () { for (var j = 1; j < 5; j++) d.drawChart(); res(); }); }); }); }
   await sec(60);
-  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); });
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', mwe_per_min: 200 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 80 }); });   /* #959: the cut walks at RATE; 200 %/min keeps this a cut, not a 4-minute ramp */
   await sec(120);
   // ---- 1 band fit
   var bands = await p.evaluate(function () { return { b: RD.__dev.chartBands(), win: RD.__dev.chart().window }; });
@@ -56,7 +62,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   });
   ck('the Load Setting is a chart option and is drawn (a trace lane, or a numeric row when the stack is full)', ls.lane, JSON.stringify(ls));
   ck('its lane reads control_state.load_cmd_mwe (80 MWe after the cut)', ls.val === Math.round(ls.cmd) + ' MWe' && Math.round(ls.cmd) === 80, ls.val + ' vs ' + ls.cmd);
-  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_target', mwe: 100 }); });
+  await p.evaluate(function () { RD.__dev.cmd({ action: 'set_load_rate', mwe_per_min: 5 }); RD.__dev.cmd({ action: 'set_load_target', mwe: 100 }); });   /* #959: back to the default RATE so the reference lags the dial */
   await sec(10);
   var up = await p.evaluate(function () {
     function lane(id) { var r = document.querySelector('#chartFloats .lane-chrome[data-ser="' + id + '"]'), n = document.querySelector('#chartFloats .lane-num[data-ser="' + id + '"]');
@@ -81,6 +87,97 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
   ck('10 s into a raise to 100 MWe it reads the dial at once while the ramped reference lags', up.sp === '100 MWe' && up.ref < 99, JSON.stringify(up));
   ck('the CSV export carries load_sp, equal to the dial', up.csvSp != null && Math.abs(up.csvSp - up.cmd) < 1e-3, 'load_sp ' + up.csvSp + ', dial ' + up.cmd);
+  /* ---- 2b THE NAME STANDS ON ITS VALUE (owner, 2026-12-23: "the strip chart labels should be to the right of the chart"), the range stays
+   * left, and the four longest names fit their lanes at 1366 x 768. INJECTIONS: the name back in `.lane-chrome` -> red; the wrap off -> red. */
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.evaluate(function () { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); });
+    ['adv_valve', 'ir_amps', 'pzr_dev', 'accum_vol'].forEach(function (k) { RD.__dev.setSeries(k, true); }); });
+  await sec(2); await p.waitForTimeout(400);
+  var nm = await p.evaluate(function () {
+    var cv = document.getElementById('chartCanvas').getBoundingClientRect(), edge = cv.left + 0.86 * cv.width;
+    var L = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (v) {
+      var n = v.querySelector('.lane-name'), a = n && n.getBoundingClientRect(), b = v.querySelector('.lv-n').getBoundingClientRect(), r = v.previousElementSibling.querySelector('.lane-rng').getBoundingClientRect(), vb = v.getBoundingClientRect();
+      return { t: n && n.textContent, right: !!n && a.left >= edge - 1, above: !!n && a.bottom <= b.top + 2 && b.top - a.bottom < 8, whole: !!n && n.scrollWidth <= n.clientWidth + 1 && n.scrollHeight <= n.clientHeight + 1 && a.right <= cv.right + 1,
+               rng: r.left < cv.left + 0.1 * cv.width, top: vb.top, bot: vb.bottom }; });
+    var clear = L.every(function (x, i) { return i === 0 ? x.top >= cv.top - 3 : x.top >= L[i - 1].bot; });
+    return { L: L, clear: clear };
+  });
+  ck('each lane name stands on its own value at the right, the range at the left', nm.L.length >= 3 && nm.L.every(function (x) { return x.right && x.above && x.rng; }), JSON.stringify(nm.L));
+  ck('at 1366 x 768 the longest names are whole and no lane touches the next', nm.L.every(function (x) { return x.whole; }) && nm.clear, JSON.stringify(nm.L.map(function (x) { return x.t + (x.whole ? '' : ' CUT') + ' ' + Math.round(x.top) + '-' + Math.round(x.bot); })));
+  /* ---- 2b2 THE SAME IN A WIDE FONT (GitHub's Linux fonts, rc30 run 51362041077: "Atmospheric Dump (ADV)" cut). A second page, wide from its first
+   * paint, with the six names that were cut in it at 1366 x 768. INJECTION: the fitLaneNames call out of drawLanes -> red. */
+  var wide = require('./wide_font.js'), q = await b.newPage({ viewport: { width: 1366, height: 768 } });
+  q.on('pageerror', function (e) { errs.push(e.message); });
+  await wide.add(q); await q.goto(URL); await q.waitForSelector('#mainMenuBtn'); await q.waitForTimeout(1500); await q.keyboard.press('Escape');
+  var fw = await wide.width(q), cut = [], seen = 0;
+  for (var ids of [['adv_valve', 'ir_amps', 'pzr_dev', 'accum_vol'], ['relief_act', 'ctmt_recomb', 'sg_wide', 'demand']]) {
+    var got = await q.evaluate(function (ids) { var d = RD.__dev; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ids.forEach(function (k) { d.setSeries(k, true); }); d.drawChart();
+      return new Promise(function (r) { requestAnimationFrame(function () { requestAnimationFrame(function () { r([].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (v) { var n = v.querySelector('.lane-name'), a = n.getBoundingClientRect(), b = v.querySelector('.lv-n').getBoundingClientRect();
+        return { t: n.textContent, ok: n.scrollHeight <= n.clientHeight + 1 && n.scrollWidth <= n.clientWidth + 1 && a.bottom <= b.top + 2, px: getComputedStyle(n).fontSize }; })); }); }); }); }, ids);
+    seen += got.length; got.forEach(function (x) { if (!x.ok) cut.push(x.t + ' at ' + x.px); });
+  }
+  await q.close();
+  ck('the longest names are whole at 1366 x 768 in a wide font too', fw > 460 && seen === 8 && !cut.length, seen + ' names, sample text ' + fw.toFixed(0) + ' px (407 in the Mac\'s font); cut: ' + (cut.join(', ') || 'none'));
+  /* ---- 2c narrow windows and two readings (critic, 2026-12-23): the longest numbers end inside the chart at 1024 and 390, and a channel
+   * showing the instrument AND physics fits its lane at 1366. INJECTIONS: `width: 13.6%` back on .lane-value -> 1024 and 390 red;
+   * the .paired rules off -> the lane row red. */
+  async function lanes(ids, w, h, side) {
+    await p.setViewportSize({ width: w, height: h });
+    await p.evaluate(function (a) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); a[0].forEach(function (k) { RD.__dev.setSeries(k, true, a[1]); }); }, [ids, side]);
+    await sec(2); await p.waitForTimeout(400);
+    return p.evaluate(function () { var cv = document.getElementById('chartCanvas').getBoundingClientRect();
+      var L = [].map.call(document.querySelectorAll('#chartFloats .lane-value'), function (v) { var n = v.querySelector('.lv-n').getBoundingClientRect(), b = v.getBoundingClientRect();
+        return { t: v.querySelector('.lv-n').textContent, over: Math.round(n.right - cv.right), top: b.top, bot: b.bottom }; });
+      return { L: L, pitch: cv.height / L.length, tall: Math.max.apply(null, L.map(function (x) { return x.bot - x.top; })), two: document.querySelectorAll('#chartFloats .lane-value .lane-value-phys').length, gap: Math.min.apply(null, L.slice(1).map(function (x, i) { return +(x.top - L[i].bot).toFixed(1); })) }; });
+  }
+  for (var W of [[1024, 768, ['sr_cps', 'pressure', 'mwe', 'tavg']], [390, 844, ['sr_cps', 'pressure']]]) {   /* a phone draws two lanes */
+    var nr = await lanes(W[2], W[0], W[1]);
+    ck('at ' + W[0] + ' x ' + W[1] + ' the longest numbers end inside the chart', nr.L.length === W[2].length && nr.L.some(function (x) { return /cps/.test(x.t); }) && nr.L.every(function (x) { return x.over <= 0; }), JSON.stringify(nr.L.map(function (x) { return x.t + ' ' + x.over; })));
+  }
+  var pr = await lanes(['core_exit', 'tavg', 'pressure', 'power'], 1366, 768, 'both');
+  ck('at 1366 x 768 a label with two readings and a two-line name fits its lane (four lanes)', pr.L.length === 4 && pr.two === 4 && pr.gap >= 0 && pr.tall <= pr.pitch, 'tallest ' + pr.tall.toFixed(1) + ' px in ' + pr.pitch.toFixed(1) + ', smallest gap ' + pr.gap + ' px, ' + pr.two + ' with two readings');
+  await p.evaluate(function () { ['core_exit', 'tavg', 'pressure', 'power'].forEach(function (k) { RD.__dev.setSeries(k, false, 'ind'); }); });
+  await p.setViewportSize({ width: 1366, height: 768 });
+  await p.evaluate(function (ids) { RD.__dev.chart().series.forEach(function (k) { RD.__dev.setSeries(k, false); }); ids.forEach(function (k) { RD.__dev.setSeries(k, true); }); }, IDS);
+  await sec(1);
+  // ---- 4 the indication by default, a calm line, and shading only for a hidden swing (header, 4)
+  await p.evaluate(function () { var d = RD.__dev; d.switchEngine('pwr2', 'hot_full_power'); }); await p.waitForTimeout(600);
+  await p.evaluate(function () { var d = RD.__dev, s = d.service(); s.stop(); s.attentionStops = false; d.chart().series.forEach(function (k) { d.setSeries(k, false); });
+    ['power', 'tavg', 'pressure', 'porv', 'decay', 'load_sp', 'pzr_level', 'steam_p', 'thot'].forEach(function (k) { d.setSeries(k, true); }); });
+  async function run(n, sp) { await p.evaluate(async function (a) { var s = RD.__dev.service(); for (var i = 0; i < a[0]; i++) { s.timeAcceleration = a[1]; s.advanceCycles(1); await new Promise(requestAnimationFrame); } }, [n, sp]); }
+  await run(1100, 10);   /* 1100 plant-s: the first minutes of a start are still settling */
+  var df = await p.evaluate(function () { var s = RD.__dev.service().assembleSnapshot(), csv = RD.__dev.buildCsv().split('\n'), h = csv[0].split(','), l = csv[csv.length - 1].split(',');
+    function c(re) { var i = h.findIndex(function (x) { return re.test(x); }); return i < 0 ? null : +l[i]; }
+    return { pow: c(/^power\b/), ind: s.instruments.power_range, tru: s.true_state.power_pct, prs: c(/^pressure\b/), pind: s.instruments.primary_pressure * 145.0377, dec: c(/^decay\b/), dtru: s.true_state.decay_heat_pct, two: h.filter(function (x) { return /_(ind|phys)/.test(x); }).length }; });
+  ck('with nothing chosen, a channel with an instrument traces the instrument and one without traces the physics', Math.abs(df.pow - df.ind) < 1e-3 && Math.abs(df.pow - df.tru) > 1e-3 && Math.abs(df.prs - df.pind) < 0.02 && Math.abs(df.dec - df.dtru) < 2e-3 && !df.two, JSON.stringify(df));
+  async function shades(w) { return p.evaluate(function (w) { var d = RD.__dev; if (w && d.setWindow) d.setWindow(w); d.drawChart(); var M = d.chartMeans ? d.chartMeans() : {}, B = d.chartBands();
+    function pp(k) { var v = (M[k] || []).map(function (x) { return x.v; }); return v.length ? (Math.max.apply(null, v) - Math.min.apply(null, v)) / (B[k].hi - B[k].lo) : 1; }
+    return { n: document.querySelectorAll('#chartCanvas polygon').length, on: Object.keys(M).filter(function (k) { return M[k].some(function (x) { return x.swing; }); }), noisy: (M.tavg || []).filter(function (x) { return x.hi > x.lo; }).length, power: +pp('power').toFixed(2), tavg: +pp('tavg').toFixed(2), thot: +pp('thot').toFixed(2) }; }, w); }
+  for (var sw of [60, 300]) { var q0 = await shades(sw);
+    ck('steady at full power, ' + sw + ' s window: no shading round any line, and the line stays inside a fifth of its lane', q0.n === 0 && !q0.on.length && q0.noisy > 100 && Math.max(q0.power, q0.tavg, q0.thot) < 0.2, JSON.stringify(q0)); }
+  await run(5, 600); await p.evaluate(function () { RD.__dev.cmd({ action: 'trip_turbine' }); }); await run(6, 600);
+  await p.evaluate(function () { var d = RD.__dev; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ['pressure', 'porv'].forEach(function (k) { d.setSeries(k, true); }); });   /* both as traces */
+  var q1 = await shades(1800);
+  ck('a turbine trip at 600x: the pressure spike and the relief lift inside a column are shaded', q1.n >= 2 && q1.on.indexOf('pressure') >= 0 && q1.on.indexOf('porv') >= 0, JSON.stringify(q1));
+  // a swing that repeats: spray shut, heaters full by hand, the relief valve cycles every 15 to 20 s; 600x, 30 minutes
+  await p.evaluate(function () { var d = RD.__dev; d.switchEngine('pwr2', 'hot_full_power'); }); await p.waitForTimeout(600);
+  await p.evaluate(function () { var d = RD.__dev, s = d.service(); s.stop(); s.attentionStops = false; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ['pressure', 'porv'].forEach(function (k) { d.setSeries(k, true); }); });
+  await run(5, 60); await p.evaluate(function () { RD.__dev.cmd({ action: 'set_spray', pct: 0 }); RD.__dev.cmd({ action: 'set_heater', power_pct: 100 }); }); await run(50, 600);
+  var cy = await p.evaluate(function () { var d = RD.__dev; d.setWindow(1800); d.drawChart(); var M = d.chartMeans().pressure, e = M[M.length - 1].t, o = [];
+    for (var m = 25; m > 0; m -= 5) { var lo = Infinity, hi = -Infinity, gl = Infinity, gh = -Infinity; M.forEach(function (x) { if (x.t < e - m * 60 || x.t >= e - m * 60 + 300) return; lo = Math.min(lo, x.swing ? x.lo : x.v); hi = Math.max(hi, x.swing ? x.hi : x.v); gl = Math.min(gl, x.lo); gh = Math.max(gh, x.hi); });
+      o.push({ gauge: +((gh - gl) * 145.0377).toFixed(1), seen: +((hi - lo) * 145.0377).toFixed(1) }); } return o; });
+  ck('a relief valve cycling at 600x: each 5 minutes shows at least half of the pressure gauge\'s swing, drawn or shaded', cy.length === 5 && cy.every(function (x) { return x.gauge > 8 && x.seen > 0.5 * x.gauge; }), JSON.stringify(cy));
+  // the noise widths the chart uses, against the instruments themselves: every series, every plant step for 70 s at 1x (10x and up may take longer steps)
+  await p.evaluate(function (ids) { RD.__dev.switchEngine('pwr2', 'hot_full_power'); }, IDS); await p.waitForTimeout(600);
+  var nw = await p.evaluate(function () { var d = RD.__dev, s = d.service(), P = s.engine.instruments, u = P.update, L = d.seriesNoise(), R = L.map(function () { return []; }), on = false, bad = [], n = 0; s.stop();
+    P.update = function () { var r = u.apply(this, arguments); if (on) L.forEach(function (q, i) { R[i].push(+q.get(P.reading)); }); return r; };
+    try { s.timeAcceleration = 10; for (var i = 0; i < 400; i++) s.advanceCycles(1); s.timeAcceleration = 1; on = true; for (i = 0; i < 700; i++) s.advanceCycles(1); } finally { P.update = u; }
+    L.forEach(function (q, i) { var a = R[i], W = 25, run = 0, e = 0, c = 0; for (var j = 0; j < a.length; j++) { run += a[j]; if (j > 2 * W) run -= a[j - 2 * W - 1]; if (j >= 2 * W) { var x = a[j - W] - run / (2 * W + 1); e += x * x; c++; } }
+      var m = Math.sqrt(e / c), w = Math.max(q.sd ? q.sd(a[a.length - 1]) : 0, q.wander / 2); if (w) n++; if (m > 1.35 * w + 0.004 * (Math.abs(a[a.length - 1]) + 1)) bad.push(q.id + ' measured ' + m.toPrecision(2) + ', declared ' + w.toPrecision(2)); }); return { bad: bad, with: n, of: L.length, steps: R[0].length }; });
+  ck('every instrument\'s noise is no wider than the chart is told', !nw.bad.length && nw.with > 15 && nw.steps > 500, JSON.stringify(nw));
+  await p.evaluate(function () { RD.__dev.switchEngine('pwr2', 'hot_full_power'); }); await p.waitForTimeout(600);
+  await p.evaluate(function (ids) { var d = RD.__dev; d.service().stop(); d.service().attentionStops = false; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ids.forEach(function (k) { d.setSeries(k, true); }); }, IDS);
+  await sec(20);
   // ---- 3 no label flicker under paint lock
   await p.evaluate(function () { var s = RD.__dev.service(); s.timeAcceleration = 5; s.start(); window.StdPipe._forcePaintLock(); });
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
@@ -91,7 +188,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     function snap() { var bb = RD.__dev.chartBands();
       return { svg: document.getElementById('chartCanvas').innerHTML.length + ':' + RD.__dev.service().simTime,
         L: [].slice.call(host.querySelectorAll('.lane-chrome')).map(function (c) { var k = c.getAttribute('data-ser'), x = bb[k];
-          return { k: k, n: id(c.querySelector('.lane-name')), r: id(c.querySelector('.lane-rng')), rt: c.querySelector('.lane-rng').textContent, band: x ? x.lo + ',' + x.hi : '' }; }) }; }
+          return { k: k, n: id(c.nextElementSibling.querySelector('.lane-name')), r: id(c.querySelector('.lane-rng')), rt: c.querySelector('.lane-rng').textContent, band: x ? x.lo + ',' + x.hi : '' }; }) }; }
     var prev = snap(), t0 = performance.now(), o = { frames: 0, paints: 0, replaced: 0, rngNoBand: 0, empty: 0 };
     (function tick() {
       var s = snap(); o.frames++;

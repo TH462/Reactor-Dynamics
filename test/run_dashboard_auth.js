@@ -297,7 +297,7 @@ function literals(src) {
   var okRes = await get(mod, '?view=analytics', goodCookie);
   var okBody = await okRes.text();
   ck('a well-formed, unexpired cookie reaches the analytics view',
-     /<h1>Analytics/.test(okBody) && !isLogin(okBody),
+     /<h1>Visitors/.test(okBody) && !isLogin(okBody),
      'status ' + okRes.status + ', ' + okBody.length + ' bytes');
 
   var wrongKey = await get(mod, '?view=analytics',
@@ -330,8 +330,8 @@ function literals(src) {
 
   var login = await post(mod, '', { action: 'login', password: PASSWORD });
   var setCookie = login.headers.get('Set-Cookie') || '';
-  ck('a correct password answers 303 to the analytics view',
-     login.status === 303 && login.headers.get('Location') === '/dashboard?view=analytics',
+  ck('a correct password answers 303 to the dashboard',
+     login.status === 303 && login.headers.get('Location') === '/dashboard',
      'status ' + login.status + ' -> ' + login.headers.get('Location'));
   ck('the cookie is HttpOnly, Secure and SameSite=Lax',
      /HttpOnly/.test(setCookie) && /Secure/.test(setCookie) && /SameSite=Lax/.test(setCookie),
@@ -459,8 +459,8 @@ function literals(src) {
      ctlOffenders.length ? ctlOffenders.join(' | ') : 'scanned ' + FILES.length + ' files');
 
   var navCode = stripComments(SRC['render.js']);
-  ck('nav() takes no credential — its signature is nav(current) or nav(current, days)',
-     /function nav\(current(, days)?\)/.test(navCode) && !/function nav\(token/.test(navCode)
+  ck('nav() takes no credential — its signature is nav(current) or nav(current, range)',
+     /function nav\(current(, range)?\)/.test(navCode) && !/function nav\(token/.test(navCode)
        && !/function nav\([^)]*token/.test(navCode), '');
 
   var dashCode = stripComments(SRC['dashboard.js']);

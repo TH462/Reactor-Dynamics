@@ -265,6 +265,37 @@ function runMechanics(RD, quiet) {
       pw.tier === 'play' && pw.speed === 60 && !!pw.snap && pw.snap.reason === 'transient' && /new alarm: Probe warning/.test(pw.snap.detail || ''),
       'tier ' + pw.tier + ', ' + pw.speed + 'x, snap ' + JSON.stringify(pw.snap));
 
+  /* A NEW CRITICAL ON A LIT BOARD (#965, player report mxtp0xvr). The heatup's Mode 3 board stands three warnings from
+   * 350 degF, and COOLANT BOILING (critical) then rode 600x for 1.7 plant-hours. A standing warning lights the board;
+   * the boiling alarm arrives on it. A WARNING arriving there still rides (#655). INJECTION: ANY_BOARD_PRIORITIES
+   * emptied (the mutation below) -> WT-3w stays on WARP. */
+  function litBoardProbe(id, prio, label) {
+    var q = mk(RD, 'hot_full_power');
+    settle(q, 120);
+    q.handleCommand({ action: 'set_attention_stops', value: false });
+    var realGet = q.layer.getAlarms.bind(q.layer), fired = false;
+    q.layer.getAlarms = function () {
+      var list = realGet().slice();
+      list.push({ id: 'probe_standing', state: 'active_acknowledged', priority: 'warning', label: 'Probe standing' });
+      if (fired) list.push({ id: id, state: 'active_unacknowledged', priority: prio, label: label });
+      return list;
+    };
+    q.handleCommand({ action: 'set_speed', value: 3600 });
+    q.advanceCycles(2);                                   // on WARP, the board lit, a baseline taken
+    var t0 = q._tier;
+    fired = true;
+    var sp = q.advanceCycles(1);
+    return { before: t0, tier: q._tier, speed: q.timeAcceleration, snap: sp.metadata.speed_snap || null };
+  }
+  var lc = litBoardProbe('subcooling_lost', 'critical', 'Subcooling Lost — Coolant Boiling');
+  ck2('WT-3w', 'a new CRITICAL alarm (Coolant Boiling) drops WARP on a board already lit by a standing warning, and names it',
+      lc.before === 'warp' && lc.tier === 'play' && lc.speed === 60 && !!lc.snap && /Coolant Boiling/.test(lc.snap.detail || ''),
+      'before ' + lc.before + ', tier ' + lc.tier + ', ' + lc.speed + 'x, snap ' + JSON.stringify(lc.snap));
+  var lw = litBoardProbe('probe_late_warning', 'warning', 'Probe late warning');
+  ck2('WT-3x', 'a new WARNING on that lit board still rides (#655 quiet-board rule unchanged for warnings)',
+      lw.before === 'warp' && lw.tier === 'warp' && lw.speed === 3600 && !lw.snap,
+      'before ' + lw.before + ', tier ' + lw.tier + ', ' + lw.speed + 'x, snap ' + JSON.stringify(lw.snap));
+
   /* THE POST-TRIP BOARD (#911). A trip's own two tiles stand until reset; they must not spend the
    * alarm drop, and an alarm inside the first WARP step must not vanish into the watch's baseline.
    * Before: the relief valve opened 300 s after a scram rode 3600x to 50 % inventory, no drop. */
@@ -275,8 +306,11 @@ function runMechanics(RD, quiet) {
    * RCS cools ~4 degF (2.2 degC) further (Tavg 549.9 vs 553.8 degF at +60 s, MEASURED) and
    * pressurizer pressure sits 17 psi (0.12 MPa) lower at +300 s (2138 vs 2155 psia), so PZR
    * PRESS LOW still stood there and broke this fixture's "only the trip's tiles" precondition.
-   * Measured clear by +360 s. */
-  runTo(pt, 420);
+   * Measured clear by +360 s.
+   * 420 -> 480 s (2026-12-18, #960): with the 3 s steam dump positioner lag the post-trip dumps close
+   * slower and PZR PRESS LOW clears at +440 s (MEASURED, 10 s probe; at positioner_tau_s 0 it is clear
+   * by +360 s and WT-3j passes at 420 s). Fixture precondition only; the asserted drop is unchanged. */
+  runTo(pt, 480);
   var lit = pt.layer.getAlarms().filter(function (x) { return x.state !== 'clear' && (x.priority === 'critical' || x.priority === 'warning'); })
     .map(function (x) { return x.id; }).sort().join(',');
   pt.handleCommand({ action: 'open_porv_manual' });
@@ -346,6 +380,93 @@ function runMechanics(RD, quiet) {
     return lk.engine.warpStepLimit(); };
   var lkLow = [lkAt(0.51), lkAt(0.49), lkAt(0.51), lkAt(0.56)].join(',');
   ck2('WT-3q', 'below half the inventory limits it to 0.02 s with nothing open, and hands it back above 0.55', lkLow === ',0.02,0.02,', lkLow);
+  /* THE FUEL GUARD (#958). The plant is quiet and the core is covered: a fixture lays the fuel channel the guard reads
+   * over the engine's true state, so each check isolates ONE signal (a real break would drop the tier for the failure
+   * first). Quiet -> rides; uncovered or a fast cladding rise -> dropped in the loop AND refused on a re-press, with the
+   * reason; just under either -> rides (the band). The plant itself, uncovering for real, is WT-3t; a normal rod pull is WT-3u. */
+  function fuelFx(f) {
+    var v = mk(RD, 'hot_full_power');
+    settle(v, 10);
+    v.handleCommand({ action: 'set_attention_stops', value: false });
+    v.handleCommand({ action: 'set_speed', value: 3600 });
+    v.advanceCycles(1);
+    var real = v.engine.getTrueState.bind(v.engine), t0 = v.simTime, c0 = real().clad_temp_c;
+    var acc = 0, realStep = v.engine.step.bind(v.engine);      // plant seconds stepped, not the clock (it is credited at the broadcast's end)
+    v.engine.step = function (d) { acc += d; return realStep(d); };
+    v.engine.getTrueState = function () { var t = Object.assign({}, real()); f(t, acc, c0); return t; };
+    var drop = null, g = 0;
+    while (!drop && v.simTime < t0 + 120 && g++ < 40) { var sn = v.advanceCycles(1); if (sn.metadata.speed_snap && sn.metadata.speed_snap.reason === 'transient') drop = sn.metadata.speed_snap.detail; }
+    var rode = v._tier === 'warp';
+    for (var k = 0; k < 40 && v.simTime < t0 + 400; k++) v.advanceCycles(1);   // a full window of broadcasts for the refusal to read
+    v.handleCommand({ action: 'set_speed', value: 3600 });
+    var nsn = v.advanceCycles(1), note = nsn.metadata.speed_snap && nsn.metadata.speed_snap.reason === 'warp_locked' ? nsn.metadata.speed_snap.detail : null;
+    return { drop: drop, rode: rode, note: note, tier: v._tier, spd: v.timeAcceleration };
+  }
+  var fxQuiet = fuelFx(function () {}), fxUnc = fuelFx(function (t) { t.core_uncovered_frac = 0.05; }),
+      fxUncLo = fuelFx(function (t) { t.core_uncovered_frac = 0.0005; }),
+      fxHeat = fuelFx(function (t, dt, c0) { t.clad_temp_c = c0 + 0.3 * dt; }),
+      fxHeatLo = fuelFx(function (t, dt, c0) { t.clad_temp_c = c0 + 0.03 * dt; });
+  /* The first minute on the tier: the heat-up is laid BEFORE the 3600x press, so the window starts empty with it (fuelFx
+   * enters the tier first, and its first broadcast fills the window with flat cladding — that fixture cannot see this). */
+  var fxFast = (function () {
+    var v = mk(RD, 'hot_full_power');
+    settle(v, 10);
+    v.handleCommand({ action: 'set_attention_stops', value: false });
+    var real = v.engine.getTrueState.bind(v.engine), c0 = real().clad_temp_c, acc = 0, realStep = v.engine.step.bind(v.engine);
+    v.engine.step = function (d) { acc += d; return realStep(d); };
+    v.engine.getTrueState = function () { var t = Object.assign({}, real()); t.clad_temp_c = c0 + 4.3 * acc; return t; };
+    v.handleCommand({ action: 'set_speed', value: 3600 });
+    var drop = null, dropAt = null, g = 0;
+    while (!drop && acc < 300 && g++ < 200) { var sn = v.advanceCycles(1); if (sn.metadata.speed_snap && sn.metadata.speed_snap.reason === 'transient') { drop = sn.metadata.speed_snap.detail; dropAt = acc; } }
+    return { drop: drop, dropAt: dropAt };
+  })();
+  ck2('WT-3r', 'a core uncovered past 0.1 % of the fuel drops WARP in the loop, names it, and the re-press is refused for it; 0.05 % rides',
+      /core uncovered/.test(fxUnc.drop || '') && fxUnc.tier === 'play' && fxUnc.note === 'core uncovered' && fxUncLo.drop === null && fxUncLo.rode && fxQuiet.drop === null && fxQuiet.rode,
+      'drop "' + fxUnc.drop + '", refusal "' + fxUnc.note + '"; 0.05 % rode ' + fxUncLo.rode + '; quiet rode ' + fxQuiet.rode);
+  ck2('WT-3s', 'cladding heating at 0.3 degC/s (32 degF/min) drops WARP, names it, and the re-press is refused for it; 0.03 degC/s rides',
+      /cladding heating/.test(fxHeat.drop || '') && fxHeat.tier === 'play' && /cladding heating/.test(fxHeat.note || '') && fxHeatLo.drop === null && fxHeatLo.rode,
+      'drop "' + fxHeat.drop + '", refusal "' + fxHeat.note + '"; 0.03 degC/s rode ' + fxHeatLo.rode);
+  /* ...and the first minute on the tier (#958 critic LOW): the window restarts at tier entry, and it read 0 until full,
+   * so a 4.3 degC/s heat-up (the #947 shape) rode 60 plant-s, +258 degC. Graded as if full, it drops at the 9 degC budget. */
+  ck2('WT-3v', 'a fast cladding rise (4.3 degC/s) drops WARP within 10 plant-s of entering the tier, not after the 60 s window fills, and names the rise and its time (a per-minute rate would understate it)',
+      /cladding heating, up \d+ \u00b0F in [\d.]+ s/.test(fxFast.drop || '') && fxFast.dropAt !== null && fxFast.dropAt <= 10,
+      'dropped after ' + (fxFast.dropAt === null ? 'never' : fxFast.dropAt.toFixed(1) + ' plant-s') + ' ("' + fxFast.drop + '")');
+  /* ...and the plant itself: a full break under repeated 3600x presses is never ON WARP with the core uncovered, and the
+   * guard is what said no (the refusal or the drop names the core or the cladding). */
+  var rl = mk(RD, 'hot_full_power');
+  settle(rl, 10);
+  rl.handleCommand({ action: 'set_attention_stops', value: false });
+  rl.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 });
+  var rlUnc = null, rlBad = 0, rlSaid = 0, rlG = 0, rlPeak = 0;
+  while (rl.simTime < 10 + 2400 && rlG++ < 4000 && !(rlUnc !== null && rl.simTime > rlUnc + 300)) {
+    rl.handleCommand({ action: 'set_speed', value: 3600 });
+    var rs = rl.advanceCycles(1), rts = rl.engine.getTrueState();
+    if (rts.core_uncovered_frac > 0.001) { if (rlUnc === null) rlUnc = rl.simTime; if (rl._tier === 'warp') rlBad++; }
+    rlPeak = Math.max(rlPeak, rts.clad_temp_c);
+    var rsn = rs.metadata.speed_snap;
+    if (rsn && /core uncovered|cladding heating/.test(rsn.detail || '')) rlSaid++;
+  }
+  ck2('WT-3t', 'a full break rides no broadcast on WARP with the core uncovered, and the guard names itself at least once',
+      rlUnc !== null && rlBad === 0 && rlSaid >= 1, 'uncovered at ' + (rlUnc === null ? 'never' : rlUnc.toFixed(0) + ' s') + ', ' + rlBad + ' broadcasts on warp uncovered, ' + rlSaid + ' guard notices, peak clad ' + rlPeak.toFixed(0) + ' degC');
+  /* ...and the opposite error (critic round 1, MEDIUM-1): a NORMAL rod pull heats the cladding faster than 0.15 degC/s for a
+   * few seconds (0.21 here: fast +20 at 50 % power, 5x), so a refusal read over one broadcast span said "cladding heating"
+   * after an ordinary pull. Over the 60 s window it is 0.065. Premise measured in the check, then the refusal. */
+  var rp = mk(RD, '50_percent');
+  settle(rp, 30);
+  rp.handleCommand({ action: 'set_attention_stops', value: false });
+  rp.handleCommand({ action: 'set_speed', value: 5 });
+  rp.advanceCycles(1);
+  rp.handleCommand({ action: 'rod_nudge', group_id: 'control', steps: 20, speed: 'fast' });
+  var rpPrev = rp.engine.getTrueState().clad_temp_c, rpT = rp.simTime, rpMax = 0, rpRefused = 0, rpG = 0, rpT0 = rp.simTime;
+  while (rp.simTime < rpT0 + 150 && rpG++ < 2000) {
+    rp.advanceCycles(1);
+    var rpC = rp.engine.getTrueState().clad_temp_c, rpD = rp.simTime - rpT;
+    if (rpD > 0) rpMax = Math.max(rpMax, (rpC - rpPrev) / rpD);
+    rpPrev = rpC; rpT = rp.simTime;
+    if (/cladding/.test(rp._warpBlocked() || '')) rpRefused++;
+  }
+  ck2('WT-3u', 'a normal rod pull at 5x (cladding up 0.21 degC/s for seconds) does not refuse WARP for cladding heating',
+      rpMax > 0.15 && rpRefused === 0, 'peak ' + rpMax.toFixed(3) + ' degC/s per broadcast (the old test), ' + rpRefused + ' refusals over 150 s');
   /* ...and one already riding 0.5 s changes step inside the broadcast that opens the leak */
   var mo = mk(RD, 'hot_full_power');
   settle(mo, 10);
@@ -557,6 +678,21 @@ MUT.requireCleanRun(rec, '  run_warp_tier: ' +
 
 /* ---- mutations: each must redden a mechanics check ------------------------------------------ */
 var MUTATIONS = [
+  ['the cladding window reads 0 until a full minute exists (#958 critic LOW)',
+   "return (c - hist[0][1]) / Math.max(t - hist[0][0], CLAD_WINDOW_S);",
+   "var age = t - hist[0][0]; return age >= CLAD_WINDOW_S ? (c - hist[0][1]) / age : 0;"],
+  /* #958, the four halves of the fuel guard: the in-loop uncovery drop, the in-loop cladding rate, and the two refusals */
+  ['WARP rides through an uncovered core in the loop',
+   "if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered ('", "if (false) return 'core uncovered ('"],
+  ['WARP rides through a fast cladding rise in the loop',
+   "if (cladRate > CLAD_HEAT_C_PER_S) {", "if (false) {"],
+  ['WARP may be re-entered over an uncovered core',
+   "if (ts && ts.core_uncovered_frac > CORE_UNCOVERED_FRAC) return 'core uncovered';", ""],
+  ['the refusal reads the cladding over one broadcast, not a minute',
+   "this._lastCladRate = cladWindowRate(this._cladHist || (this._cladHist = []), this._cladT, snap.true_state.clad_temp_c);",
+   "this._lastCladRate = (snap.true_state.clad_temp_c - prev.clad_temp_c) / span;"],
+  ['WARP may be re-entered while the cladding heats fast',
+   "if (this._lastCladRate > CLAD_HEAT_C_PER_S) return 'cladding heating';", ""],
   ['the in-loop WARP watch is disabled (only the post-loop one remains)',
    "if (this._tier === 'warp') {\n          var why = this._warpWatch(covered);",
    "if (false) {\n          var why = this._warpWatch(covered);"],
@@ -581,10 +717,15 @@ var MUTATIONS = [
    "if (tripped && TRIP_OWN_TILES[alarms[i].id]) continue;", ''],
   ['the watch takes its baseline from its own first reading again',
    "if (!this._prevAlarms) return null;", 'return null;'],
-  ['safety injection is an ordinary alarm again', "{ hpi_active: true }", "{}"],
+  /* #965: hpi_active is critical, so emptying ANY_BOARD_ALARMS alone is now subsumed by the critical rule (it went BLIND);
+   * the mutation takes the whole lit-board exception away instead */
+  ['nothing drops the clock on a lit board again (safety injection and criticals ride)',
+   "if (anyBoardOnly && !ANY_BOARD_ALARMS[a.id] && !ANY_BOARD_PRIORITIES[a.priority]) continue;", "if (anyBoardOnly) continue;"],
+  /* #965 */
+  ['a new critical alarm on a lit board rides again', "var ANY_BOARD_PRIORITIES = { critical: true };", "var ANY_BOARD_PRIORITIES = {};"],
   ['WARP keeps the 0.5 s step through a leak', "if (this._tier !== 'warp' || !this.engine.warpStepLimit) return this._dt;", 'return this._dt;'],
   ['a leak opening mid-broadcast rides the old step out', "if (this._stepDt() < dt) break;", ''],
-  ['low inventory alone does not limit the step', 'if (e.sys.flowCeiling) return 0.02;', '', 'shell'],
+  ['low inventory alone does not limit the step', 'if (e.sys.halfEmpty) return 0.02;', '', 'shell'],
   ['a closed leak keeps the finer step until reset', '(e.brk && e.brk.open)', '(e.brk)', 'shell'],
   ['every standing alarm is ignored (the quiet-board rule is gone)',
    "if (alarms[i].state !== 'clear' && ALARM_DROP_PRIORITIES[alarms[i].priority]) return false;", ''],
@@ -605,7 +746,13 @@ console.log('\n' + '='.repeat(70));
 console.log('  INJECTION SELF-TEST — every mutation MUST redden a mechanics check');
 console.log('='.repeat(70));
 var blind = 0;
-MUT.select(MUTATIONS).forEach(function (m) {
+/* PARTS (2026-12-20, run_ci_shards: 2069 s CI alone). The fidelity legs and the clean-run guard (59 s local) run in EVERY part; the 24
+ * mutations are cut by index into three slices, 0-7 / 8-15 / 16-23 (~21 s each local): run_warp_tier.js, _b.js, _c.js. So the three parts
+ * each score the same 39 checks (they do NOT sum to the parent's 39); the 24 mutations are partitioned exactly (8 + 8 + 8). */
+var WT_PART = globalThis.__WT_PART || 0;
+var WT_SLICE = MUTATIONS.filter(function (m, i) { return Math.floor(i / 8) === WT_PART; });
+if (WT_SLICE.length !== 8 || MUTATIONS.length !== 24) throw new Error('run_warp_tier: the 3-way mutation split assumes 24 mutations, 8 per part (have ' + MUTATIONS.length + '): re-cut the 8/8/8 slices here and the BASELINES notes of the parts');
+MUT.select(WT_SLICE).forEach(function (m) {
   var shell = m[3] === 'shell';   // a mutation of engines/pwr2/pwr2_shell.js instead of the service
   if ((shell ? SHELL_SRC : SVC_SRC).indexOf(m[1]) === -1) { console.log('  ERROR   anchor not found: ' + m[0]); blind++; return; }
   var r2;
@@ -623,7 +770,7 @@ loadAll(undefined);
 
 var nFail = rec.filter(function (r) { return !r.ok; }).length;
 console.log('\n' + '='.repeat(70));
-console.log('  injection self-test: ' + (MUTATIONS.length - blind) + '/' + MUTATIONS.length + ' mutations caught' + (blind ? '  ** ' + blind + ' BLIND SPOTS — GATE FAILS **' : ', no blind spots'));
+console.log('  injection self-test: ' + (WT_SLICE.length - blind) + '/' + WT_SLICE.length + ' mutations caught' + (blind ? '  ** ' + blind + ' BLIND SPOTS — GATE FAILS **' : ', no blind spots'));
 console.log('  run_warp_tier: ' + (rec.length - nFail) + ' passed, ' + nFail + ' failed  (' + rec.length + ' checks)');
 console.log('='.repeat(70) + '\n');
 process.exit((nFail > 0 || blind > 0) ? 1 : 0);

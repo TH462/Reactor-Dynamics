@@ -103,7 +103,7 @@ export default {
     const out = [];
     let cursor;
     do {
-      const page = await env.BUNDLES.list({ prefix: ${JSON.stringify(PREFIX)}, limit: 1000, cursor });
+      const page = await env.BUNDLES.list({ prefix: url.searchParams.get('prefix') || ${JSON.stringify(PREFIX)}, limit: 1000, cursor });
       for (const o of page.objects) out.push({ key: o.key, size: o.size, uploaded: o.uploaded });
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor);
@@ -503,4 +503,6 @@ async function main() {
   });
 }
 
-main().catch((e) => { console.error(`${C.r}${e.message || e}${C.x}`); process.exit(2); });
+// tools/read_pending_notes.js reads the same bucket through the same temporary reader.
+module.exports = { withReader, get, BUCKET };
+if (require.main === module) main().catch((e) => { console.error(`${C.r}${e.message || e}${C.x}`); process.exit(2); });

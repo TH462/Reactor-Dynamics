@@ -199,8 +199,10 @@ The observation layer is in scope; *distrust* as a headline lesson is not.
 ## Tier B — procedure & operations
 
 **The PWR's target evolutions** — this is the list category 2 asks for, and it is the artifact an
-automated build needs *before* it can ask which systems earn their place. All eight are authored,
-runnable on the board and replayed by `run_procedures_stack`:
+automated build needs *before* it can ask which systems earn their place. On the shipped plant
+(pool `pwr2`) **all eight** are authored, runnable on the board and replayed by
+`run_checklist_pwr2.js`; `run_procedures_stack` skips `pwr2`. Pressurizer pressure control and SG
+level control (#878, 2026-12-22) are preview only:
 
 | Evolution | Ref | Checklist |
 |---|---|---|
@@ -274,7 +276,7 @@ manual borate control". **That was wrong** *(OWNER, 2026-08-03: "The board has b
 it's just the auto borate/dilute to meet the ppm setpoint.")*. The board carries a full
 borate/dilute affordance: **BORON CONTROL ON/OFF + target ppm**, where raising the target borates
 and lowering it dilutes, metered as a **batch dose at ~0.05 ppm/s** and stopped by a flow
-totalizer (`Manuals/03` §7.5). What has no board face is the *rate* path (`set_boron_adjust`), not
+totalizer (`Manuals/ch2_board_reactor.md` §2.5.5). What has no board face is the *rate* path (`set_boron_adjust`), not
 boration itself — and the batch-to-a-target model is how a real makeup panel works, as is knowing
 concentration from **chemistry grab samples** rather than a boronometer. Measured 2026-08-03, full
 stack: borating **617.8 → 700 ppm takes ~28 plant-minutes** and walks the plant **100 → 75.5 %
@@ -309,7 +311,7 @@ depending on what they do.
 selecting the Core/Covered split, the two additions and the feed-and-bleed demotion below)*.
 
 **Why the tier is split rather than a single list.** Measured 2026-08-03: the PWR carries **24
-injectable failures**, and `Manuals/07_ABNORMAL_EMERGENCY.md` carries **24 abnormal/emergency
+injectable failures**, and `Manuals/ch6_when_things_go_wrong.md` §6.3 carries **24 failure
 procedures** — PWR-E01…E23 plus E19u, **a complete one-to-one map**. Every casualty already has a
 written response. But being "in Tier C" was defined to carry three consequences — a response
 procedure, a board cue, and a **mission** — so a single in-or-out list makes an unusable choice:
@@ -346,8 +348,8 @@ is Core if it demonstrates a Tier A coupling under stress.** Everything else is 
 *"flow → DNB margin"* — and **DNB margin is not a Tier A coupling**. The nearest row, A3, is about
 *subcooling* margin, which is not the same quantity. So E02 sits in Core on prototypicality and on
 having a real automatic trip, not on the stated test. Two honest resolutions: add a Tier A row for
-flow → DNB margin (it is modelled — `dnb_margin_c` is a config constant and `hFcEffective`
-collapses on it), or say plainly that Core admits a casualty on **procedure** grounds as Tier B
+flow → DNB margin (not modelled on the shipped plant: `dnb_margin_c` was the retired engine's, #867,
+`DESIGN_COMPANION` §8.62), or say plainly that Core admits a casualty on **procedure** grounds as Tier B
 does. **Not resolved here** — it is a question about the ruling, not a typo in it.
 
 **The Runnable? column above went stale within hours of the ruling** — three checklists were built

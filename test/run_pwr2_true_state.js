@@ -418,6 +418,16 @@ function runSuite(TS, rec, quiet) {
      tsArmed.hpi_flow_normalized === 0,
      'mode=' + tsArmed.eccs_mode + ', flow=' + tsArmed.hpi_flow_normalized +
      ' — the pumps run and deliver nothing at 15.41 MPa');
+  /* NO POWER, NO PRESSURE (gauntlet, 1.12.0-rc5: station blackout and a 40 % small-break LOCA read 1,383 psi beside INJ FLOW 0). The signal stands and the pumps are asked to
+   * run, above their shutoff head and below it. INJECTION: the same steps with `powered` left out, the old gate -> the pressure is back. */
+  (function () {
+    var at = function (P, blind) { var ec = RD.eccs.stepECCS(RD.eccs.createECCS({ hhsiRunning: true, lhsiRunning: true }), { P: P }, 0.02, { ac_available: false });
+      if (blind) ec = Object.assign({}, ec, { powered: undefined }); return TS.buildTrueState({ sys: B.sys, eccs: ec, protection: siOn }); };
+    var hi = at(15.41), lo = at(1.0), old = at(1.0, true);
+    ck('called for but without power, the injection pumps show no discharge pressure; without the power term they would',
+       hi.hpi_active === true && hi.hpi_discharge_pressure_mpa === 0 && lo.hpi_discharge_pressure_mpa === 0 && lo.hpi_flow_normalized === 0 && old.hpi_discharge_pressure_mpa > 0,
+       [hi, lo, old].map(function (x) { return x.hpi_discharge_pressure_mpa.toFixed(2); }).join(' / ') + ' MPa');
+  })();
   /* TURNED AROUND (stage B1): discharge = min(dead-head, system P) while running — with flow
    * the discharge sits at the injection point; against a shut check valve it sits at the
    * sourced 9.58 MPa shutoff head. This fixture's sys is at 15.41, so the pump dead-heads. */
@@ -753,6 +763,19 @@ function runSuite(TS, rec, quiet) {
      'hot leg voided to ' + tsCV.primary_void_fraction.toFixed(3) +
      ' while the cold leg stays at ' + tsCV.cold_leg_void_fraction.toFixed(3));
 
+  /* THE BOTTOM OF THE VESSEL (2026-12-22): each of the two reads its OWN node. One node voided at a time, the other left as
+   * it stands, so a field that echoes a neighbour reddens. */
+  function voidOnly(id) {
+    var sy = JSON.parse(JSON.stringify(B.sys));
+    sy.nodes.forEach(function (n) { if (n.id === id) n.h = 0.5 * (RD.water.h_f(sy.P) + RD.water.h_g(sy.P)); });
+    var t = TS.buildTrueState({ sys: sy }), want = RD.water.voidFraction(0.5 * (RD.water.h_f(sy.P) + RD.water.h_g(sy.P)), sy.P);
+    return { lp: t.lower_plenum_void_fraction, dc: t.downcomer_void_fraction, core: t.core_void_fraction, want: want };
+  }
+  var vLp = voidOnly('lower_plenum'), vDc = voidOnly('downcomer'), vCo = voidOnly('core');
+  ck('the lower plenum and the downcomer publish their own void, each from its own node',
+     vLp.lp === vLp.want && vLp.want > 0.5 && vLp.dc < 0.01 && vDc.dc === vDc.want && vDc.lp < 0.01 && vCo.lp < 0.01 && vCo.dc < 0.01,
+     JSON.stringify([vLp, vDc, vCo]));
+
   /* ---- WHICH SIDE OF THE VALIDATED RANGE (#516 item 9) --------------------------------------
    * Layer 0 carries a SOURCED ideal-gas branch above IAPWS-95's 1000 degC limit so the
    * core-damage chain can run to its own end. That branch is DECLARED, not validated, and the
@@ -953,6 +976,10 @@ runSuite(TS, rec, false);
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
 
 var MUTATIONS = [
+  ['the lower plenum void echoes the core (the vessel would drain with the core)',
+   "nodeAlpha(nd, sys.P, 'lower_plenum'));", "nodeAlpha(nd, sys.P, 'core'));"],
+  ['the downcomer void echoes the lower plenum (a refill would not show)',
+   "nodeAlpha(nd, sys.P, 'downcomer'));", "nodeAlpha(nd, sys.P, 'lower_plenum'));"],
   /* #516 item 7: the cold-leg void becomes a second copy of the hot leg's, so the two legs stop
    * being distinguishable in the one quantity that still separates them once the loop is
    * saturated and temperature no longer can. */
@@ -1111,10 +1138,10 @@ var MUTATIONS = [
    * half-gauge: delivered flow alone blanks the dead-headed actuation, the SI signal alone
    * blanks the operator-restored injection. Both were shipped states of this line. */
   ['the discharge gauge is gated on DELIVERED FLOW alone -- a dead-headed actuation reads 0',
-   "        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
+   "        ec.powered !== false && (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
    "        pumpKgs > 0 ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);"],
   ['the discharge gauge is gated on the SI SIGNAL alone -- an operator-restored injection reads 0',
-   "        (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
+   "        ec.powered !== false && (pumpKgs > 0 || ts.hpi_active === true || ec.running === true) ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);",
    "        ts.hpi_active === true ? Math.min(9.58, Math.max(sys.P, 0.101)) : 0);"],
   /* #786, four: the AFW discharge gauge's three branches and its gate. Each is a form this
    * field has actually worn -- the first IS the shipped defect, restored. */

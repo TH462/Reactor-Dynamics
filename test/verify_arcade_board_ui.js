@@ -31,14 +31,19 @@ function ck(id, name, ok, note) { results[id] = !!ok; ok ? pass++ : fail++; cons
 var B = 'ui/diagram/board/pwr_arcade_board.js', H = 'ui/arcade.html', C = 'ui/diagram/board/pwr_arcade_board.css';
 /* name: [file, anchor, replacement, the check ids it must redden] */
 var PATCH = {
+  hot_leg_never_empties: [B, "v: hot ? loopSteam(s) : 0", "v: 0", ['9a']],
+  bowl_and_tubes_never_settle: [B, "strat: loopStill(i), feedC", "strat: 0, feedC", ['9c']],
+  hot_leg_not_eased: [B, "first || t < steamSeen.t)", "true)", ['9a']],
   gate_open:        [H, "if (!RD.Flags.on('pwr_arcade') || !RD.pwr_arcade || !RD.pwr_arcade.available()) {", "if (false) {", ['1a']],
   row_ungated:      ['index.html', '<div class="row" data-flag="pwr_arcade">', '<div class="row">', ['1a']],
   row_wrong_link:   ['index.html', '<a href="ui/arcade.html">Open the Arcade PWR</a>', '<a href="test_pwr_arcade.html">Open the Arcade PWR</a>', ['1b']],
   gauge_truth:      [B, "read: function (i) { return i.power_pct; } },", "read: function (i) { return last.true_state.power_pct + 7; } },", ['1c']],
+  feed_ring_grey:   [B, 'strat: loopStill(i), feedC: FEED_C };', 'strat: loopStill(i) };', ['1d']],
   slider_no_send:   [B, 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); sp.send(v); }', 'function commit(v) { held = { v: v, t: Date.now() }; draw(v); }', ['2a', '2b', '2e', '2f']],
   feed_man_dead:    [B, "else cmd({ action: 'set_feedwater_flow', pct: Math.round((last && IN(last).feed_flow_pct) || 100) });", 'else {}', ['2c']],
   feed_auto_dead:   [B, "if (b.getAttribute('data-feed') === 'auto') cmd({ action: 'set_feed_coupled', coupled: true });", "if (b.getAttribute('data-feed') === 'auto') {}", ['2c']],
   rcp_dead:         [B, "b.addEventListener('click', function () { cmd({ action: 'set_rcp', running: b.getAttribute('data-rcp') === 'on' }); });", "b.addEventListener('click', function () {});", ['2d']],
+  held_key_repeats: [B, "$('tripBtn').addEventListener('keydown', function (e) { if (e.repeat", "$('tripBtn').addEventListener('keydown', function (e) { if (0", ['2i']],
   no_reset:         [B, "cmd({ action: tripped ? 'reset_rps' : 'scram' });", "cmd({ action: 'scram' });", ['2g']],
   no_flash:         [B, 'var i = IN(s), tripped = i.rps_scrammed === true, lit = wt.length > 0 && !tripped, b = $(\'tripBtn\');', 'var i = IN(s), tripped = i.rps_scrammed === true, lit = false, b = $(\'tripBtn\');', ['3a', '8c']],
   flash_sticks:     [B, "setCls(b, 'bd-scram ' + (tripped ? 'fired' : lit ? 'limit' : 'idle'));", "setCls(b, 'bd-scram ' + (tripped ? 'fired' : (lit || / limit/.test(b.className)) ? 'limit' : 'idle'));", ['3b']],
@@ -60,7 +65,7 @@ var PATCH = {
   phone_small:      [C, '  .top .bd-btn { height: 40px; min-width: 40px; padding: 0 8px; font-size: 11px; }', '  .top .bd-btn { height: 30px; min-width: 30px; padding: 0 8px; font-size: 11px; }', ['6b']],
   console_error:    [B, '    drawChart(false);\n  }', "    drawChart(false);\n    if (!window.__injErr) { window.__injErr = 1; console.error('injected'); }\n  }", ['7a']],
   recreate_text:    [B, '    if (!el) return; var f = el.firstChild;', "    if (el) { el.innerHTML = '<span>' + t + '</span>'; return; } var f = null;", ['8a']],
-  flash_stepped:    ['ui/diagram/board/std_pipe.js', ", arcTripFlash: 1 };", ' };', ['8b']]
+  flash_stepped:    ['ui/diagram/board/std_pipe.js', ", '.bd-scram.limit::after'];", '];', ['8b']]
 };
 if (process.argv.indexOf('--injections') >= 0) { Object.keys(PATCH).forEach(function (k) { console.log(k + ' -> ' + PATCH[k][3].join(',')); }); process.exit(0); }
 
@@ -127,6 +132,12 @@ function helpers() {
     return { tiles: document.querySelectorAll('#gauges .g-tile').length, plant: s && s.metadata.plant_id, t: s && s.metadata.sim_time, comps: document.querySelectorAll('#boardHost [data-comp], #boardHost .pwr-board-stage > *').length }; });
   ck('1b', 'preview: the landing row links ui/arcade.html; the board loads with six gauges on plant pwr_arcade and the clock running',
      link === 'ui/arcade.html' && pre.tiles === 6 && pre.plant === 'pwr_arcade' && pre.t > 0.5 && pre.comps > 5, 'link ' + link + ', ' + JSON.stringify(pre));
+  var fr = await p.evaluate(function () {
+    var ring = document.querySelector('[data-item="steamGenerator"] [data-role="sg-feed-ring"]').getAttribute('fill'), q = document.querySelector('[data-item="steamGenerator"] [data-port="fw-in"]').getBoundingClientRect();
+    var at = [].filter.call(document.querySelectorAll('.pwr-board-stage > svg polyline'), function (e) { var r = e.getBoundingClientRect(); return !e.hasAttribute('data-dash-cyc') && q.x > r.left - 14 && q.x < r.right + 14 && q.y > r.top - 6 && q.y < r.bottom + 6; }).map(function (e) { return e.getAttribute('stroke'); });
+    return { ring: ring, pipe: at, plate: !!document.querySelector('[data-role="sg-plate"]') }; });
+  ck('1d', 'the steam generator\'s feed ring is the colour of the feed pipe that joins it, and no empty reading plate stands in the dome',
+     fr.pipe.indexOf(fr.ring) >= 0 && !fr.plate, JSON.stringify(fr));
   /* HR1: the power gauge shows the INSTRUMENT. Bias the instrument by +5 % in the engine's own instrument path and
    * the tile must follow; truth stays at 100 %. */
   var hr1 = await p.evaluate(function () { __T.fresh(); __T.adv(2); var s = __T.svc(), E = s.engine.E;
@@ -193,7 +204,10 @@ function helpers() {
   ck('2f', 'SPRAY slider to 100 %: pressure falls', sp.pct > 98 && sp.p < sp.p0 - 5 / 145.04,
      'demand ' + sp.pct + ' %, pressure ' + ((sp.p - sp.p0) * 145.04).toFixed(1) + ' psi in 10 s');
   await fresh();
-  await p.click('#tripBtn');
+  await p.evaluate(function () { var b = document.getElementById('tripBtn'); window.__held = 0; b.focus(); b.addEventListener('click', function () { window.__held++; }); });
+  for (var hk = 0; hk < 12; hk++) await p.keyboard.down('Enter'); await p.keyboard.up('Enter');
+  var held = await p.evaluate(function () { return window.__held; });
+  ck('2i', 'REACTOR TRIP: Enter held down is one press, so it never trips and then resets', held === 1, held + ' presses');
   var tr = await p.evaluate(function () { __T.adv(5); var i = __T.I(); RD.PwrArcadeBoard.paintNow(); return { scr: i.rps_scrammed, power: i.power_pct, rods: i.rod_steps, cap: document.getElementById('tripBtn').textContent }; });
   await p.click('#tripBtn');
   var rs = await p.evaluate(function () { __T.adv(1); RD.PwrArcadeBoard.paintNow(); return { scr: __T.I().rps_scrammed, cap: document.getElementById('tripBtn').textContent }; });
@@ -311,7 +325,7 @@ function helpers() {
   var cdp = await p.context().newCDPSession(p); await cdp.send('Emulation.setCPUThrottlingRate', { rate: 8 });
   await p.waitForTimeout(2500);
   var m8 = await p.evaluate(function () { return new Promise(function (res) {
-    var added = 0, where = {}, paints0 = 0, n = 0, notRun = 0, off0 = 0, samples = 0;
+    var added = 0, where = {}, paints0 = 0, n = 0, notRun = 0, samples = 0;
     /* RE-CREATED = an ELEMENT carrying text inserted, or a text node replaced by one with the SAME text (a label rebuilt
      * though nothing changed). A text node replaced by a different value is a reading changing, and not counted. */
     var mo = new MutationObserver(function (list) { list.forEach(function (m) {
@@ -322,16 +336,18 @@ function helpers() {
         added++; var k = (m.target.id || m.target.className && String(m.target.className.baseVal != null ? m.target.className.baseVal : m.target.className) || m.target.nodeName).slice(0, 30) + ':' + (a.nodeName || '') + ':' + txt.slice(0, 12); where[k] = (where[k] || 0) + 1; }); }); });
     mo.observe(document.body, { childList: true, subtree: true });
     var t0 = performance.now(), c0 = (RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time);
+    var lastO = null, turns = 0;
     var iv = setInterval(function () {
-      document.getAnimations().forEach(function (a) { if (a.animationName !== 'arcTripFlash') return; samples++; if (a.playState !== 'running') notRun++; if (a.startTime !== 0) off0++; });
+      samples++; document.getAnimations().forEach(function (a) { if (a.animationName === 'arcTripFlash') notRun++; });   // #972: none may be live in paint mode
+      var o = getComputedStyle(document.getElementById('tripBtn'), '::after').opacity; if (lastO !== null && o !== lastO) turns++; lastO = o;
       if (performance.now() - t0 > 5000) { clearInterval(iv); mo.disconnect();
-        res({ added: added, where: where, simAdvanced: RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time - c0, samples: samples, notRunning: notRun, offOrigin: off0, cls: document.getElementById('tripBtn').className }); }
+        res({ added: added, where: where, simAdvanced: RD.PwrArcadeBoard.lastSnapshot().metadata.sim_time - c0, samples: samples, live: notRun, turns: turns, cls: document.getElementById('tripBtn').className }); }
     }, 50); }); });
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
   ck('8a', 'paint lock + CPU x8, 5 s live with a trip limit standing: no label is re-created per paint (no text-bearing element inserted, no text node replaced by the same text)', m8.added === 0 && m8.simAdvanced > 1,
      m8.added + ' insertions ' + JSON.stringify(m8.where) + ', plant advanced ' + m8.simAdvanced.toFixed(1) + ' s');
-  ck('8b', 'paint lock + CPU x8: the trip flash (arcTripFlash) is running, never stepped, on the one flasher (startTime 0)', m8.samples > 10 && m8.notRunning === 0 && m8.offOrigin === 0,
-     m8.samples + ' samples, ' + m8.notRunning + ' paused, ' + m8.offOrigin + ' off origin; ' + m8.cls);
+  ck('8b', 'paint lock + CPU x8: the trip button blinks by the root class (std_pipe enterPaint), 4 to 12 changes in 5 s, no flash animation live (#972)', m8.samples > 10 && m8.live === 0 && m8.turns >= 4 && m8.turns <= 12,
+     m8.samples + ' samples, ' + m8.live + ' with a live flash, ' + m8.turns + ' changes; ' + m8.cls);
   ck('8c', 'paint lock: the button is lit (the flash being sampled exists)', /\blimit\b/.test(m8.cls), m8.cls);
 
   /* ---- 7b. taste pass copy that states a number or a route (Fable 2026-12-17): the REWIND toast names the real
@@ -345,6 +361,31 @@ function helpers() {
   var drop = Math.round(r7 - r7b.t), said = +((/Rewound (\d+) seconds/.exec(r7b.txt) || [])[1]);
   ck('7b', 'REWIND says how far it went (the plant-time drop), and a tap on RELIEF OPEN says that REWIND or TRY AGAIN restores the coolant',
      drop > 0 && said === drop && /REWIND or TRY AGAIN/.test(r7c), 'dropped ' + drop + ' s, toast "' + r7b.txt + '"; tap "' + r7c.slice(0, 60) + '"');
+
+  /* ---- 9. steam in the hot leg (owner's brief, 2026-12-22): one number for the hot pipes, the surge line, the vessel's outlet and
+   * the steam generator's bowl, from how much of the core is covered; eased; the cold leg stays water ---- */
+  await fresh();
+  var st9 = await p.evaluate(function () {
+    var base = RD.PwrArcadeBoard.lastSnapshot() || __T.svc().assembleSnapshot(), t = (base.metadata.sim_time || 0) + 1, out = [];
+    function show(cov) { var s = JSON.parse(JSON.stringify(base)); s.metadata.sim_time = ++t; s.instruments.core_level_pct = cov; RD.PwrBoard.render(s);
+      var js = RD.PwrBoard.pipeJoints(), of = function (id) { return (js.filter(function (j) { return j.pipe === id; })[0] || {}).pipeDraws; };
+      out.push({ cov: cov, n: js.length, bad: js.filter(function (j) { return j.pipeDraws !== j.legDraws; }).length, hot: of('p_hot1'), hot2: of('p_hot2'), surge: of('p_surge'), cold: of('p_cold1') }); }
+    show(100); for (var i = 0; i < 12; i++) show(60); return out; });
+  var v9 = st9.map(function (q) { return +(/water ([\d.]+)/.exec(q.hot) || [])[1]; });
+  ck('9a', 'an uncovered core empties the hot leg: water at first, steam within 12 paints, no step over 20 points, the cold leg water throughout',
+     v9[0] === 0 && v9[12] === 1 && v9.every(function (v, i) { return !i || v - v9[i - 1] <= 0.21 && v >= v9[i - 1]; }) && st9.every(function (q) { return / water 0\.00 /.test(q.cold); }), v9.join(' '));
+  ck('9b', 'every joint shows what its pipe shows, all the way', st9.every(function (q) { return q.n >= 20 && !q.bad; }), st9[0].n + ' joints, bad ' + st9.map(function (q) { return q.bad; }).join(''));
+
+  // 9c: the pump stopped. The hot side of the generator shows steam over water, the cold side and the pump stay water
+  await fresh();
+  var st9c = await p.evaluate(function () {
+    var base = RD.PwrArcadeBoard.lastSnapshot() || __T.svc().assembleSnapshot(), t = (base.metadata.sim_time || 0) + 1, out = [];
+    [100, 2].forEach(function (fl) { for (var i = 0; i < 4; i++) { var s = JSON.parse(JSON.stringify(base)); s.metadata.sim_time = ++t; s.instruments.core_level_pct = i || fl < 50 ? 60 : 100; s.instruments.flow_pct = fl; RD.PwrBoard.render(s); }
+      var on = function (sel) { return [].map.call(document.querySelectorAll(sel), function (g) { return g.style.display === 'none' ? 0 : 1; }).join(''); };
+      var tb = document.querySelector('[data-role="sg-tubes-settled"]'), st = tb.querySelectorAll('linearGradient')[1].children;
+      out.push([on('[data-role="sg-bowl"] [data-role="settled"]'), on('[data-role="sg-tubes-settled"]'), +st[0].getAttribute('stop-opacity') > 0.5 ? 1 : 0, +st[1].getAttribute('stop-opacity') > 0 ? 1 : 0].join(' ')); });
+    return out; });
+  ck('9c', 'with little flow the hot side of the generator bowl and tubes shows a layer of steam, the cold side none; with flow there is no layer', st9c.join(' / ') === '00 0 0 0 / 10 1 1 0', st9c.join(' / '));
 
   /* ---- 7. no console errors anywhere above ---- */
   ck('7a', 'no console errors and no page errors on any page above', errs.length === 0, errs.slice(0, 3).join(' | ') || 'none');
