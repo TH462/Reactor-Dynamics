@@ -54,7 +54,7 @@
   /* THE COOLDOWN SYSTEM ALONE: its water goes from the hot leg to the cold leg and through the reactor, not through the steam generator. Ginna's own overpressure report (Westinghouse, 1991, ML17262A378, 1.3.2.3):
    * "when the reactor coolant has been cooled down without sufficient circulation, for instance by use of the residual heat removal loop not augmented by the flow from a reactor coolant pump. Under these circumstances the steam
    * generator secondary side water and the primary side water in the steam generator tubes will remain at an average temperature higher than that of the reactor coolant." The plant has one flow for the whole loop and holds it at the
-   * cooldown pump's own 1000 gpm (63 kg/s) then (pwr2_engine.js, circulation_kgs): the published flow stands there, 3.867 to 3.870 % (MEASURED 2026-12-27, cold and hot shutdown; 1.3 % with the system isolated, 5.7 to 6.5 % in a blackout from full power, 132 % with the pump on). More natural circulation than that, and a turning coolant pump, read otherwise:
+   * cooldown pump's own 1000 gpm (63 kg/s) then (pwr2_engine.js, circulation_kgs): the published flow stands there (the meter, rcs_tap_flow_pct, reads about 0: this rule needs the ring), 3.867 to 3.870 % (MEASURED 2026-12-27, cold and hot shutdown; 1.3 % with the system isolated, 5.7 to 6.5 % in a blackout from full power, 132 % with the pump on). More natural circulation than that, and a turning coolant pump, read otherwise:
    * then the whole loop is drawn moving, as before. DECLARED: the drawing's rule, not the engine's */
   function alone(s) {
     var E = RD.pwr2 || {}, R = E.rhr && E.rhr.RHR, P = E.sources && E.sources.PUMP, q = T(s).pump_flow_pct;
@@ -114,7 +114,7 @@
   var LOOP = {
     full: full,
     gauge: function (i) { return !num(i.rcs_flow) ? null : i.rcs_flow / 100 * full() * (num(i.tcold) ? Math.sqrt(thick(i.tcold)) : 1); },
-    plant: function (t) { return !num(t.pump_flow_pct) ? null : t.pump_flow_pct / 100 * full() * (num(t.tcold_c) ? thick(t.tcold_c) : 1); },
+    plant: function (t) { var q = num(t.rcs_tap_flow_pct) ? t.rcs_tap_flow_pct : t.pump_flow_pct; return !num(q) ? null : q / 100 * full() * (num(t.tcold_c) ? thick(t.tcold_c) : 1); },
     /* 34,500 gpm, or to 20 m3/h. In a figure that stands on the board (hold) the last one stays until the value has left it: full power lies at 34,650, between two hundreds */
     text: function (g, si, hold) { var k = si ? 0.2271247 : 1, d = si ? 20 : 100, v = g * k, r = Math.round(v / d) * d; if (hold) { if (hold.si === si && num(hold.r) && Math.abs(v - hold.r) < 0.8 * d) r = hold.r; hold.r = r; hold.si = si; } return String(r).replace(/\B(?=(\d{3})+$)/g, ','); },
     /* full power is 100.4 to 100.6: 100, and it stays */

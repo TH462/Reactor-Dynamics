@@ -688,13 +688,12 @@ ck('every §1.0 figure matches the same booted hot_full_power plant',
  * The Atmospheric dump (ADV) row's SETPOINT is already checked above (the `^\*\*Atmospheric
  * dump \(ADV\)\*\*` entry in ROWS); its CAPACITY percentage was not — the row used to quote
  * Ginna's PER-GENERATOR figure (10 %) directly onto this plant's single generator, and nothing
- * read it. `RD.pwr2.relief.RELIEF.adv_kgs` is 8.18 kg/s (329,000 lbm/hr per valve, scaled
- * 300/1520) — checked here against THIS plant's rated steam flow, which `pwr2_engine` freezes
+ * read it. The valve's capacity is a fraction of rated steam flow, `RELIEF.adv_capacity_frac`, sized
+ * for this plant by measurement (#876; 9 %, replacing the 4.98 % of 2026-09-08) — the printed figure is checked here against THIS plant's rated steam flow, which `pwr2_engine` freezes
  * at construction as `eng.rated_steam` (`TB.steamDemand` at the RATED dispatch and the DESIGN
  * steam pressure — the same expression regardless of which initial condition boots, confirmed
- * by measurement across all six rather than assumed from the comment that says so). 8.18 /
- * 164.25 kg/s = 4.98 %, the figure the row now quotes (OWNER RULING, 2026-09-08: "Keep 4.98 % —
- * scale by thermal power; fix the manual").
+ * by measurement across all six rather than assumed from the comment that says so). The flow is
+ * read off a step with the valve wide open at its reference pressure, not off the constant.
  *
  * A cheap boot suffices: `rated_steam` is frozen on both axes at construction (see the comment
  * beside it in `pwr2_engine.js`), so no ticking is needed — unlike the §1.0/§11.0 checks above,
@@ -703,7 +702,8 @@ console.log('\n' + BOLD + 'THE ADV CAPACITY FIGURE vs THE SHIPPED VALVE  (check:
 
 var advEng = new RD.pwr2.shell.PWR2Engine({ initial_state: 'hot_full_power' });
 var RATED_STEAM_KGS = advEng.eng.rated_steam;
-var ADV_PCT = RD.pwr2.relief.RELIEF.adv_kgs / RATED_STEAM_KGS * 100;
+var RLF = RD.pwr2.relief, ADV_KGS = RLF.stepRelief(RLF.createRelief({}), RLF.RELIEF.adv_ref_mpa, 0.02, { rated_steam_kgs: RATED_STEAM_KGS, adv_demand: 1 }).adv_kgs;
+var ADV_PCT = ADV_KGS / RATED_STEAM_KGS * 100;
 
 ck('the rated steam flow used for the reconciliation was actually computed, not assumed',
    RATED_STEAM_KGS > 100 && RATED_STEAM_KGS < 300,
@@ -717,14 +717,14 @@ ck('the ADV row prints a capacity figure as "N % of rated steam flow"',
    !!advM, advM ? advM[1] + ' %' : 'no such phrase found in the row');
 if (advM) {
   var advClaimed = parseFloat(advM[1]);
-  /* 0.3 points: the row rounds to the nearest whole percent (4.98 -> "5"), so 0.3 comfortably
+  /* 0.3 points: the row rounds to the nearest whole percent (it prints "9"), so 0.3 comfortably
    * covers that rounding with margin to spare — and is nowhere near loose enough to also accept
-   * the old 10 % figure it replaced (a 5-point miss), so a reversion still reds. */
+   * the 5 % or the 10 % it printed before, so a reversion still reds. */
   var ADV_TOL = 0.3;
-  ck('...and it matches RELIEF.adv_kgs over this plant\'s rated steam flow',
+  ck('...and it matches the valve\'s flow over this plant\'s rated steam flow',
      Math.abs(advClaimed - ADV_PCT) <= ADV_TOL,
-     'manual ' + advClaimed + ' %, plant ' + ADV_PCT.toFixed(2) + ' %  (RELIEF.adv_kgs=' +
-     RD.pwr2.relief.RELIEF.adv_kgs.toFixed(3) + ' kg/s / rated_steam=' +
+     'manual ' + advClaimed + ' %, plant ' + ADV_PCT.toFixed(2) + ' %  (' +
+     ADV_KGS.toFixed(3) + ' kg/s / rated_steam=' +
      RATED_STEAM_KGS.toFixed(2) + ' kg/s)');
 }
 

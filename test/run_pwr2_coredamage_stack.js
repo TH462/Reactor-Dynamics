@@ -104,7 +104,7 @@
  *     that reds link 5 is the auxiliary-feedwater one above.
  *   - cut the WHOLE secondary steam path (`stepRelief`'s safety, dump and atmospheric-dump
  *     flows all zeroed, so the generator has nowhere to boil to) -> LINK 1 RED.
- *     ⚠ CUTTING THE ATMOSPHERIC DUMP VALVE ALONE (`RELIEF.adv_kgs = 0`) LEAVES EVERY LINK
+ *     ⚠ CUTTING THE ATMOSPHERIC DUMP VALVE ALONE (`RELIEF.adv_capacity_frac = 0`) LEAVES EVERY LINK
  *     GREEN — dryout slips only 274 s, to 2,893.4 s. #802 read the dump valve as the path the
  *     boil-down runs through, which is true of the unmitigated plant (the safeties never lift),
  *     but it is NOT load-bearing: take it away and secondary pressure rises to the main steam

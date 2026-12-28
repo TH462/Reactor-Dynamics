@@ -418,7 +418,9 @@
   var DRAWN_FROM = {
     power_range: 'power_pct', thot: 'thot_c', tcold: 'tcold_c', tavg: 'tavg_c', subcooling_margin: 'subcooling_c',
     primary_pressure: 'pressure_mpa', pzr_level: 'pzr_level_pct', porv_tailpipe_temp: 'porv_tailpipe_temp_c',
-    rcs_flow: 'pump_flow_pct',                      // the water moving, not the elbow tap: in a voided loop the tap reads 38 %, the flow is 15 %
+    // the water moving past the meter, not the meter's density-affected reading (in a voided loop it reads 38 %, the flow is
+    // 15 %). The reactor's side of the loop adds what only the cooldown system moves (lineFrac `core`).
+    rcs_flow: function (t) { return t.rcs_tap_flow_pct != null ? t.rcs_tap_flow_pct : t.pump_flow_pct; },
     rcp_running: 'pump_running',
     steam_pressure: 'steam_pressure_mpa', steam_flow: 'steam_flow_normalized', sg_steam_flow: 'steam_out_total',
     steam_demand_low: function (t) { return typeof t.steam_flow_normalized === 'number' ? t.steam_flow_normalized < 0.02 : null; },   // the turbine takes nothing the lines can show (FRAC_STEPS)
@@ -2306,7 +2308,7 @@
         boil: Math.min(100, Math.max(voidFrac * 400, (sub != null && sub < 0) ? -sub * 3 : 0)),
         // coolant water color = live leg temperatures (fuel/glow stay power-driven)
         tcold: DR(s).tcold, thot: DR(s).thot,
-        glow: true, showFlow: LF(s).primary > 0,   // the loop's measured flow, not the pump's switch: natural circulation is drawn, slowly
+        glow: true, showFlow: LF(s).core > 0,   // the flow through the reactor, not the pump's switch: natural circulation is drawn, slowly
         /* CORE DAMAGE (OWNER, 2026-11-12): the four things the plant publishes about its fuel, passed
          * straight through. True state, like the level above -- there is no instrument inside the
          * cladding -- and drawn only in the vessel art, never on a gauge (Hard Rule 1). */
@@ -2322,7 +2324,7 @@
         lpVoid: t.lower_plenum_void_fraction != null ? t.lower_plenum_void_fraction : null,
         dcVoid: t.downcomer_void_fraction, coreVoid: voidFrac, headVoid: t.primary_void_fraction,
         hotVoid: loopFill(s).hot,
-        speed: sysSpeed(s, 'primary')   // the downcomer's dashes run with the loop they continue
+        speed: sysSpeed(s, 'core')   // the downcomer's dashes run with the loop they continue
       };
     },
     steamGenerator: function (s) {
@@ -2334,7 +2336,7 @@
         boil: Math.min(100, ((cutaway() ? DR(s).sg_steam_flow : IN(s).steam_flow) || 0) * 85),
         temp: satTempC(DR(s).steam_pressure),
         // U-tubes + channel-head reservoirs carry primary coolant — color by leg temps
-        thot: DR(s).thot, feedC: fwTemp(s), tcold: DR(s).tcold, showFlow: true, glow: true,
+        thot: DR(s).thot, feedC: fwTemp(s), tcold: DR(s).tcold, showFlow: LF(s).primary > 0, glow: true,
         // each side of the bundle and its bowl show the steam fraction of the leg pipe bolted to it
         hotVoid: loopFill(s).hot, coldVoid: loopFill(s).cold, strat: loopFill(s).strat };
     },
@@ -2591,10 +2593,10 @@
       return coldLeg(s, { legC: (DR(s).letdown_flow || 0) > 1e-5 ? 'out' : 'off' });   // #408 real scale
     },
     ims3x2n4o2p: function (s) {                       // cold-leg header; branch C = accumulators
-      return coldLeg(s, { legC: DR(s).accumulators_discharging ? 'in' : 'off' });
+      return coldLeg(s, { legC: DR(s).accumulators_discharging ? 'in' : 'off' }, 'core');
     },
     // The ECCS pump discharge into the cold leg (a cross with the spray line until 2026-12-23): moving only while the pump injects.
-    ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (DR(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }); },
+    ims3yt5oyp8: function (s) { return coldLeg(s, { legC: (DR(s).hpi_flow || 0) > 1e-4 ? 'in' : 'off' }, 'core'); },   // and the cooldown system's return
     // The pressurizer spray line's own tee on the cold leg: moving only while the spray valve is cracked.
     bdSprayTee: function (s) { return coldLeg(s, { legC: (CS(s).spray_valve_pct || 0) > 2 && CS(s).spray_source !== 'charging' ? 'out' : 'off' }); },
     // Hot leg, at the point the pressurizer surge line branches off it. The surge line is
@@ -2602,8 +2604,8 @@
     ims2kt7fu64: function (s) {
       return { temp: DR(s).thot,
                contents: 'water', v: loopFill(s).hot,
-               flowing: LF(s).primary > 0,
-        speed: sysSpeed(s, 'primary') };
+               flowing: LF(s).core > 0,   // the cooldown system takes its water here
+        speed: sysSpeed(s, 'core') };
     },
     // Feedwater: feed-pump discharge + the AFW branch, into the SG. Tracks the FW-heater
     // train temperature (load-dependent), not steam saturation — see fwTemp(). AFW is a
@@ -2693,11 +2695,12 @@
   }
   var rcpBub = 0, cdBub = 0;   // rings of cavitation bubbles in the coolant and condensate pumps, held for their hysteresis
   var rcpShake = 0;   // the RCP's shake level, held across renders for its hysteresis (imrobpq4a70)
-  function coldLeg(s, legs) {
+  function coldLeg(s, legs, sys) {
+    sys = sys || 'primary';
     var p = { temp: DR(s).tcold,
               contents: 'water', v: loopFill(s).cold,
-              flowing: LF(s).primary > 0,
-              speed: sysSpeed(s, 'primary') };
+              flowing: LF(s)[sys] > 0,
+              speed: sysSpeed(s, sys) };
     if (legs) for (var k in legs) if (Object.prototype.hasOwnProperty.call(legs, k)) p[k] = legs[k];
     return p;
   }
@@ -3703,6 +3706,11 @@
     var msivOpen = i.msiv_open !== false;
     var chg = (i.charging_flow || 0) / CHG_RATED;
     var eccs = i.hpi_flow || 0;
+    /* The water only the cooldown system moves: from the hot leg to the cold leg, through the reactor and round the
+     * generator and the pump. It has no drawn pipe and no transmitter, so it is the plant's own two flows (the surge
+     * line's rule: a picture of a pipe, not a gauge). 0 where the cooldown system never ran. */
+    var t = (s && s.true_state) || {};
+    var round = typeof t.rcs_tap_flow_pct === 'number' ? Math.max(0, t.pump_flow_pct - t.rcs_tap_flow_pct) : 0;
     return {
       // The RCS elbow-tap channel, NOT `rcp_running`. This is what makes item 18 fall out:
       // with the pumps stopped `rcs_flow` still reads the buoyancy-driven flow (#325 —
@@ -3710,6 +3718,8 @@
       // instead of freezing solid, and it does it from an INDICATION rather than from
       // `true_state.natural_circulation`, which #325 deliberately declined to put on the board.
       primary:  (i.rcs_flow || 0) / 100,
+      // reactor vessel, hot leg to the cooldown take-off, cold leg from its return
+      core:     ((i.rcs_flow || 0) + round) / 100,
       surge:    surgeFrac(s),
       spray:    (c.spray_valve_pct || 0) / 100,
       relief:   porvFlowing ? 1 : 0,
@@ -3897,9 +3907,9 @@
   // its run is re-drawn in the builder, so selfTest asserts every key is still live.
   var PIPE_SYSTEM = {
     // RCS loop — hot leg, cold leg, and the spray tap off the cold leg
-    pms2ktktnan: 'primary', pms2ktjq4ma: 'primary',
+    pms2ktktnan: 'core', pms2ktjq4ma: 'primary',
     pms2kovvgnh: 'primary', pms2kozvu94: 'primary', pms2kp1148p: 'primary',
-    pms3yu50gqp: 'primary', pmColdSpray: 'primary', pms3yu3x86i: 'primary', pms3x37ze9p: 'primary',
+    pms3yu50gqp: 'primary', pmColdSpray: 'primary', pms3yu3x86i: 'core', pms3x37ze9p: 'core',
     pms3ytzwwqw: 'spray',
     pms2kupl3b2: 'surge',
     // main steam — SG outlet and the header carry the total; the TCV and dump branches
@@ -3968,7 +3978,8 @@
       active: frac > 0,
       phase: ph ? ph(s) : null,
       dir: dr ? dr(s) : 1,
-      sys: sys,
+      // one dash clock for the loop while both halves run at one speed, so the marks meet at the joints
+      sys: sys === 'core' && frac === bandOf('primary', LF(s).primary || 0) ? 'primary' : sys,
       // steam by volume and how far it has settled (std_pipe dress); null: this line's phase is one or the other
       v: leg ? loopFill(s)[leg] : null,
       strat: leg ? loopFill(s).strat : 0

@@ -186,7 +186,7 @@ var BREAKS = [
   { id: 'old_steps', job: 'tavg_stuck_full_power', why: 'the gauge rule stops before the last step of Raise Power', f: function (R) { R('raise.average_gauge_wrong').steps = [1, 4]; } },
   { id: 'no_rewind', job: 'cooldown.tanks_emptying', why: 'the advice only closes the valve', f: function (R) { R('cooldown.tanks_emptying').next[1].press = [{ action: 'close_accumulator_valve' }]; } },
   { id: 'rewind_wrong_step', job: 'tanks_open_at_3', why: 'back to step 8 for a valve opened in step 3', f: function (R) { R('heatup.tanks_emptying').next[0].press[0].step = 8; } },
-  { id: 'load_late_deaf', job: 'raise.load_late', why: 'nobody says that LOAD was forgotten: the water stays 18 degF too warm', f: function (R) { R('raise.load_late').steps = [99, 99]; } },
+  { id: 'load_late_deaf', job: 'raise.load_late', why: 'nobody says that LOAD was forgotten: the water stays 15 degF too warm', f: function (R) { R('raise.load_late').steps = [99, 99]; } },
   { id: 'load_late_860_deaf', job: 'load_late_at_860', why: 'the same with BORON 860 typed: the reactor trips', f: function (R) { R('raise.load_late').steps = [2, 2]; } },
   { id: 'boron_high_deaf', job: 'raise.boron_too_high', why: 'nobody says that the BORON number is wrong', f: function (R) { R('raise.boron_too_high').steps = [99, 99]; } },
   { id: 'dead_gauge', job: 'raise.letdown_isolated', why: 'the rule reads a gauge that does not exist', f: function (R) { R('raise.letdown_isolated').when[0].r = 'NO_SUCH'; } },
@@ -208,7 +208,8 @@ var BREAKS = [
   { id: 'limit_too_low', job: 'spray_off_level_70', why: 'the level limit silences advice that still works', f: function (R) { R('cooldown.spray_off_step_8').when.slice(-1)[0].v = 60; } },
   /* critic round 3 */
   { id: 'slow_player', job: 'pwr_startup', wait: true, why: 'power 9.6 to 10 % in step 15 is called too high once the turbine has its load (H1)', f: function (R) { delete R('startup.power_too_high_early').row_unmet_at; } },
-  { id: 'blocks_unsaid', job: 'raise.turbine_tripped', seed: 123, why: 'nobody says that the two blocks have released: the reactor trips on the way up', f: function (R) { R('raise.blocks_released').steps = [99, 99]; } },
+  /* the job was raise.turbine_tripped until 2026-12-27: with the 9 % atmospheric dump valve power dips less and an at-once LATCH keeps the blocks; after 5 minutes they release (7.1 %, seeds 7, 42, 123) */
+  { id: 'blocks_unsaid', job: 'latch_after_5_min', seed: 123, why: 'nobody says that the two blocks have released: the reactor trips on the way up', f: function (R) { R('raise.blocks_released').steps = [99, 99]; } },
   { id: 'no_restore', job: 'startup.feed_isolated', why: 'AUTO without RESTORE (H2)', f: function (R) { R('startup.feed_isolated').next[0].press.shift(); } },
   { id: 'restore_and_type', job: 'startup.feed_isolated', why: 'RESTORE, then 100 gpm by hand: the level climbs to the isolation again', f: function (R) { R('startup.feed_isolated').next[0].press[1] = { action: 'set_feed_pump_speed', pct: 10 }; R('startup.feed_isolated').clear.pop(); R('startup.feed_left_in_man').when[0].v = 200; } },
   { id: 'withdraw_at_627', job: 'rods_all_out', why: 'WITHDRAW is asked for with the rods all the way out', f: function (R) { var r = R('lower.still_cooling'); r.next.pop(); r.next[0].done = []; } },

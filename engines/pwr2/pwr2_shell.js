@@ -3305,6 +3305,12 @@
      * shrink of about 40 % NR on a hot_zero_power save (sg_lolo_level trip). Emptying it lets
      * stepSwell prime at the saved plant's OWN flow, i.e. a quiet gauge. */
     if (!st.scalars.swell) { e.swell = {}; e._sgShift = 0; }
+    /* FLOW METER MIGRATION (2026-12-27): an older save has no flow past the taps. The loop's own flow, or 0 where the
+     * cooldown system was moving the water (pwr2_engine's hold): at or below the hold with it running. */
+    if (e.sys.mdot_tap === undefined) {
+      e.sys.mdot_tap = e.rh && e.rh.running && e.sys.mdot_loop < 1.01 * root.RD.pwr2.rhr.RHR.circulation_kgs ? 0 : e.sys.mdot_loop;
+      e.sys.h_tap_credit = 0;
+    }
     if (e._advMode === 'closed') e.advBlock = false;   /* a save from before #875: CLOSED did not hold */
     /* #511 MIGRATIONS (the CHANGELOG migration-note pattern): a pre-#511 save carries no
      * MSIV and no accumulator — both land on the constructor's healthy at-power lineup

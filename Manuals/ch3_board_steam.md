@@ -186,7 +186,7 @@ The valve is on the drawing beside the steam generator. The **ATMOS DUMP** card 
 | **MAN** | The box becomes the valve position, 0 to 100 % |
 | **CLOSE** | Shut. Only the safety valves are left |
 
-**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. At hot conditions with no reactor power, 20 % cooled the coolant 20 °F (11.1 °C) in 10 minutes. That is already faster than the limit of 100 °F (55.6 °C) an hour.
+**AUTO** limits the pressure. It does not cool the plant. To cool down without a condenser, press **MAN** and type a small percent. At hot conditions with no reactor power, 10 % cooled the coolant 17 °F (9.4 °C) in 10 minutes. That is already at the limit of 100 °F (55.6 °C) an hour.
 
 In **MAN** the valve still opens further if the pressure passes 1055 psi.
 
@@ -200,7 +200,7 @@ Shut it when a steam line has broken on the turbine side of the valve. That stop
 | Closed from | What happened |
 |---|---|
 | Full power | The turbine tripped at once and the reactor 7 seconds later. The atmospheric dump opened fully |
-| Half power | The turbine tripped at once. The reactor kept running at about 30 %. The condenser ran out of water after 15 minutes, and low steam generator level tripped the reactor at 18 minutes |
+| Half power | The turbine tripped at once. The reactor kept running at about 32 %. The condenser ran out of water after 13 minutes, and low steam generator level tripped the reactor at 16 minutes |
 
 After closing it at half power, trip the reactor yourself. The steam is going to the air and does not come back as feedwater.
 

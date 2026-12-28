@@ -311,15 +311,16 @@ const NO_RULE = [
   };
   const rides = [];
   for (const c of CTRL) for (const at of steps) rides.push({ nm: c.action + ' ' + Object.values(c).slice(1).join(' ') + ' @' + at, on: use(c, at), at });
-  /* sentences the rides above never reach: the pump clicked while it runs, and step 11 left open until the plant feeds again (MEASURED: main feed at
-   * 449 to 473 s with the main steam valve shut, the aux feed pump about 15 minutes after the shutdown) */
-  const waits = (first, s) => (id, ph, a) => {
-    if (id === 'nocool' && ph === 'ask' && !a.did) { a.did = 1; if (first) { a.cmd(first); a.after(2, () => a.L.clearAside()); } a.svc.handleCommand({ action: 'set_speed', value: 60 }); a.after(s, () => { a.left = 1; }); return false; }
+  /* sentences the rides above never reach: the pump clicked while it runs, and step 11 left open until the plant feeds again (MEASURED: the aux
+   * feed pump about 15 minutes after the shutdown). With the main steam valve shut low Tavg starts that pump within 4 to 5 minutes since the atmospheric dump valve
+   * passes 9 % (#876; 9 minutes before), so that ride waits 10 s at 1x: the sentence for a stopped pump behind a shut valve stands only until then. */
+  const waits = (first, s, slow) => (id, ph, a) => {
+    if (id === 'nocool' && ph === 'ask' && !a.did) { a.did = 1; if (first) { a.cmd(first); a.after(2, () => a.L.clearAside()); } if (!slow) a.svc.handleCommand({ action: 'set_speed', value: 60 }); a.after(s, () => { a.left = 1; }); return false; }
     if (id === 'nocool' && ph === 'ask' && !a.left) return false; right(id, ph, a);
   };
-  const shutWait = waits({ action: 'set_afw_block', open: false }, 10);
+  const shutWait = waits({ action: 'set_afw_block', open: false }, 10, true);
   rides.push({ nm: 'the coolant pump clicked @source', at: 'nocool', from: 'hold', on: (id, ph, a) => { if (id === 'source' && ph === 'ask' && !a.did) { a.did = 1; a.point('rcp'); return false; } right(id, ph, a); } });
-  rides.push({ nm: 'twenty minutes @nocool', at: 'nocool', on: waits(null, 20) }, { nm: 'main steam valve shut @steam, aux feed valve shut and ten minutes @nocool', at: 'steam', on: (id, ph, a) => {
+  rides.push({ nm: 'twenty minutes @nocool', at: 'nocool', on: waits(null, 20) }, { nm: 'main steam valve shut @steam, aux feed valve shut @nocool', at: 'steam', on: (id, ph, a) => {
     if (id === 'steam' && ph === 'ask' && !a.shut) { a.shut = 1; a.cmd({ action: 'close_msiv' }); a.after(12, () => a.L.clearAside()); return false; }
     return shutWait(id, ph, a); } });
   const chosen = rides.filter(x => !only || x.nm.indexOf(only) !== -1);
