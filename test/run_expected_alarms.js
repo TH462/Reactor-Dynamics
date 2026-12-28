@@ -55,6 +55,16 @@ var CASES = {
     [['pzr_pressure_lolo', 12.41], ['pzr_pressure_low', 14.82]].forEach(function (a) { var st = function (off, s) { var x = Object.assign({}, i, { primary_pressure: a[1] + psi(off) }); for (var t = 0; t < s; t += 0.1) c._evalAlarms(x, 0.1); return c.alarmStates[a[0]] !== 'clear'; };
       if (st(20, 5)) bad.push(a[0] + ' on at 20 psi over'); if (st(1, 5)) bad.push(a[0] + ' comes in over its limit'); if (!st(-1, 0.1)) bad.push(a[0] + ' does not come in at its limit');
       if (!st(3, 3)) bad.push(a[0] + ' goes out 3 psi over, one waver of the gauge'); if (st(12, 3)) bad.push(a[0] + ' stays in 12 psi over'); });
+    return !bad.length || bad.join('; '); },
+  /* [the row, its limit, one waver of its gauge back over the limit (measured, pwr_control.js "RESET BANDS"), past its band]. INJECTION: that row's `clears_above` / `clears_below` left out -> red */
+  'The coolant, subcooling and level alarms go out once when the reading wavers past their limit, and come in at the limit': function () { var bad = [];
+    [['high_tavg', 'tavg', 312.2, -0.4, -0.7], ['subcooling_low', 'subcooling_margin', 11.1, 0.8, 1.3], ['pzr_level_high', 'pzr_level', 75, -1.2, -1.7], ['pzr_level_cutoff', 'pzr_level', 17, 1.2, 1.7], ['pzr_level_lolo', 'pzr_level', 12, 1.2, 1.7],
+     ['pzr_level_low', 'pzr_level_dev', -20, 1.2, 1.7], ['pzr_level_dev_low', 'pzr_level_dev', -10, 1.2, 1.7], ['pzr_level_dev_high', 'pzr_level_dev', 10, -1.2, -1.7],
+     ['sg_level_hihi', 'sg_level', 88, -1.2, -1.7], ['sg_level_high', 'sg_level', 75, -1.2, -1.7], ['sg_level_low', 'sg_level', 30, 1.2, 1.7], ['sg_level_lolo', 'sg_level', 17, 1.2, 1.7]].forEach(function (a) {
+      var v = Q.boot('hot_full_power'); v.attentionStops = false; go(v, 1); var c = v.layer, i = v._assembleWithInstructor().instruments, d = a[3] > 0 ? 1 : -1, n = 0, was = false;
+      var st = function (off, s) { var x = Object.assign({}, i); x[a[1]] = a[2] + off; for (var t = 0; t < s; t += 0.1) { c._evalAlarms(x, 0.1); var on = c.alarmStates[a[0]] !== 'clear'; if (on && !was) n++; was = on; } return was; };
+      if (st(3 * d, 5)) bad.push(a[0] + ' on far from its limit'); n = 0; if (st(0.05 * d, 5)) bad.push(a[0] + ' comes in before its limit'); if (!st(-0.05 * d, 0.1)) bad.push(a[0] + ' does not come in at its limit');
+      for (var k = 0; k < 5; k++) { st(a[3], 3); st(-0.05 * d, 1); } if (n !== 1) bad.push(a[0] + ' comes in ' + n + ' times while its gauge wavers'); if (st(a[4], 3)) bad.push(a[0] + ' stays in past its band'); });
     return !bad.length || bad.join('; '); }
 };
 function run() { var o = {}; Object.keys(CASES).forEach(function (k) { o[k] = CASES[k](); }); return o; }

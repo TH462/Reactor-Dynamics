@@ -10,7 +10,25 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 **How to use it (read before editing).**
 - Newest session entries on top of the **Session log**.
-- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-08-05-develop-a`.
+- **Your session heading is `YYYY-MM-DD-<lane>-<letter>`** — e.g. `## Session log — 2026-12-27-develop-g (lane/alarmbands: alarms that wavered with their gauges, a count, the tour's clock)
+
+**Reset bands on twelve alarms** (`pwr_control.js` "RESET BANDS"; the mechanism of the two pressure alarms, `clears_above` / `clears_below`). Every reading an alarm uses was recorded at each 0.1 s evaluation: the five accident
+starts left alone and played, a scram and a turbine trip from full power, seeds 42 and 7, and the walkthrough chain from cold to cold. Arrivals, before > after:
+- Pressurizer Level Far Below Program 8 > 1 and 6 > 1 (small break, alone); Very Low 2 > 1 (both steam breaks); Low, Letdown Isolated 3 > 1; Below Program 2 > 1; Above Program 9 > 2 (Three Mile Island), 6 > 1 (scram, turbine trip), 44 > 2 (chain).
+- Low Subcooling Margin 6 > 3 and 9 > 3. Steam Generator Level Low 8 > 1, Critical Low 5 > 1, High 4 > 1. High Coolant Temperature 2 > 1.
+- NOISE OR PLANT: the same ride with the instruments' noise at 0. Small break played as the list says, 101-113 min: Very Low still comes in 9 to 10 times, Far Below Program 6, Subcooling 5 to 6. The level surges 2 to 11 points every 25-30 s;
+  those returns are right and stay (with bands 9 to 10, 5 to 11, 5). Very Low is critical, so each stops the fast-forward.
+- Left alone: PORV Open 55-62 times in the steam break outside with the valve shut (the valve does cycle); SG PRESS HI 2-4 in 90 min (swings 3-5 psi past a 3 psi band); OPDT approach 4 on one seed of 28 rides; High-High has the band by its instrument, never seen to waver.
+- TRAP: an alarm's arrival shortens the broadcast (`_isActiveTransient`), so fewer arrivals move the plant's last digits: 1.21874 against 1.21880 MPa after 130 min. Two rides are bit-identical only with the same alarms.
+
+**A count beside "with Coolant temp in range".** `S.count` showed the time since the last Load press (`stopped`, 120 s) whatever the water read. Now it is blank while another reading of the same action is out of range. The grading is unchanged:
+Load at rest for 2 minutes AND the water cool; when the water comes back in range early the count comes back with the time Load has rested. The other timed rows count their own reading (`hold_s`), which starts over when it leaves.
+
+**The quick tour** took the player's own pause (`user`), which nothing but Play lifts. Over a game whose clock ran it now takes `tour` and releases it.
+
+**Not a fault, left: the card scrolled to its bottom at 1366x768.** The live action does not come back when the pointer leaves, because the text of More information is in view: `cklInMore`, "layout moves only when the player moves it" (owner, 2026-12-22), gated by `verify_ckl_relevance` 7d. With More shut it does come back.
+
+## Session log — 2026-08-05-develop-a`.
   The lane is the worktree you are in (`develop` / `workbench` / `backshop`); the letter is the next
   one not already used for that date **in your own lane**, and the first entry takes `-a` rather than
   going bare. The old per-day sequence needed three trees to agree on who got `b`, and they cannot see

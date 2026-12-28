@@ -100,6 +100,8 @@ function ride(seed, o) {
   var t0 = q.assembleSnapshot().metadata.start_script.starts_at, chk = {};
   var r = { crit: null, off: null, eccs: null, unc: 0, uncAt: null, dwell: 0, L10: null, invMin: 999, dmg: false, clad: 0, inv7200: null, end: null, ramping: null, rate: 0, sub30: null,
             gapEarly: 0, rateEarly: 0, rateCet: 0, cold4055: null, cet4055: null, c40: null, flow: 0, gapEnd: null, holdP: [1e9, 0], holdSub: 0, holdPs: 1e9, cue: null, cueLost: null, sgMax: 0, sgHi: null, afwMax: 0, stopped: null, inv: [] };
+  if (INJ === 'no_band') q.layer.config.alarms.forEach(function (a) { if (a.id === 'pzr_level_low' || a.id === 'subcooling_low') delete a.clears_above; });
+  r.ins = {}; var L_ = q.layer, E_ = L_._evalAlarms, on_ = {}; L_._evalAlarms = function () { E_.apply(this, arguments); ['pzr_level_low', 'subcooling_low'].forEach(function (id) { var on = (L_.alarmStates[id] || 'clear') !== 'clear'; if (on && !on_[id]) r.ins[id] = (r.ins[id] || 0) + 1; on_[id] = on; }); };   // how often each comes in
   q.timeAcceleration = 60;
   var win = [], cw = [], cdDone = false;
   function find(o, k, d) { if (!o || d > 3) return undefined; if (o[k] !== undefined) return o; for (var j in o) if (o[j] && typeof o[j] === 'object' && j !== 'parent') { var c = find(o[j], k, d + 1); if (c) return c; } return undefined; }
@@ -236,6 +238,8 @@ if (sec('3')) {
 var ho = ride(42, { end: 10800, rcp: INJ === 'hands_trip', cd: null });
 ck('hands off: the RCP and steam-dump rows never check; the core stays covered', ho.chk[R_OFF] == null && ho.chk[R_CD] == null && ho.unc === 0,
    mmss(ho.chk[R_OFF]) + ' ' + mmss(ho.chk[R_CD]) + ', uncovered ' + ho.unc.toFixed(3), 'no_and; hands_trip');
+/* THE ALARMS DO NOT WAVER WITH THEIR GAUGES (play test of 1.12.0-rc6). MEASURED to 2 h 10 min, seeds 42 / 7, without the reset bands: level Far Below Program 8 / 6 times, Low Subcooling Margin 6 / 9; with them 1 and 3 (at 35 s, 47 s and 1 h 55 min: the plant crossing back). */
+ck('hands off: Pressurizer Level Far Below Program comes in once, Low Subcooling Margin no more than three times', ho.ins.pzr_level_low === 1 && ho.ins.subcooling_low <= 3, JSON.stringify(ho.ins), 'no_band');
 }
 
 /* 4. RCPs LEFT ON, cooldown as the list (the second mistake route), and WHAT THE RCP ROW SAYS THE TRIP DOES. MEASURED on all three

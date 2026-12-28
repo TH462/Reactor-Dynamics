@@ -30,6 +30,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — from the play test of 1.12.0-rc6 (2026-12-27)
+
+- **Twelve more alarms go out once instead of wavering with their gauge.** High Coolant Temperature goes out 1 °F (0.56 °C) past its limit, Low Subcooling Margin 2 °F (1.11 °C), and the pressurizer and steam generator level alarms 1.5 points. They come in where they did; no trip and no automatic action changes. Small-break LOCA, nobody at the controls: Pressurizer Level Far Below Program came in 8 times, now once. Steam break outside: Steam Generator Level Critical Low came in 5 times and stopped the fast-forward each time, now once. Heatup to cooldown: Pressurizer Level Above Program 44 times, now twice.
+- An alarm still returns when the plant itself crosses back: the small break's pressurizer level surges at about 1 h 40 min, with the gauge's noise switched off as well.
+- **Lower Power, steps 2 to 5: no count runs while Coolant temp is out of range.** "100 of 120 s" stood beside "with Coolant temp in range" at 588 °F (308.9 °C) over a limit of 577 °F (302.8 °C).
+- **The quick tour gives the clock back** when it is opened over a game whose clock ran. On a plant nobody has touched it still waits for Play.
+
 ### Fixed — from the play test of 1.12.0-rc4 (2026-12-27)
 
 - **INJ FLOW reads what the pumps deliver.** The board used the retired plant's full scale, 324 gpm (1,226 L/min), and read 9 % low; it now takes the plant's own 355 gpm (1,344 L/min), as the charts did.

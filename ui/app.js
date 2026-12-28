@@ -6691,7 +6691,7 @@
       if (RD.CklShort.isRule(d)) return ''; if (!d.fix) no++;
       if (d.fix && !(w && w.k === k) && (row < 0 || ck.awaiting_ack || d.rows.indexOf(row) < 0 || !RD.CklShort.off(st, k, ck.do_met, ck.when_on))) return '';   // never beside "Press Continue."
       /* the one workstep in work: its circle, its highlight and aria-current go together (K.work). A condition in its words is yellow while it is out of range */
-      var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); });
+      var m = K.mark(st, k, ck, over), on = m === 'now', bad = !over && K.out(st, k, ck), c = K.count(st, k, over ? null : ck.accs, function (en, v) { return fmtPredValue({ sci: (PRED_DISPLAY[en.p] || {}).sci }, v); }, ck.row_now);
       var words = cnt(d, k, K.say(st, k, over ? null : ck.accs, over ? null : ck.do_num)); if (d.cond) words = words.split(mesc(d.cond.t)).join('<span class="ckl-cond' + (bad ? ' ckl-cond-out' : '') + '">' + mesc(d.cond.t) + '</span>');
       return '<li class="' + (d.fix ? 'ckl-do-fix ' + (sq ? 'ckl-do-badge ' : '') : '') + (on ? 'ckl-do-now' : m === 'done' ? 'ckl-do-done' : 'ckl-do-next') + '"' + (d.fix ? '' : ' data-n="' + no + '"') + (hid && !d.fix && no <= fn ? ' hidden' : '') + (on && !back ? ' aria-current="step"' : '') + '>' + K.markSvg(m) + (on && d.fix && sq ? '<b class="ckl-now">Now</b>' : '') +
         (c ? '<span class="ckl-live"><span>' + mesc(c.t) + '</span><i aria-hidden="true" data-w="' + mesc(K.nb(c.max)) + '"></i></span>' : '') + words + (m === 'done' ? '' : why(k)) + skip(k) + '</li>';
@@ -14329,13 +14329,16 @@
       place: 'bottom',
       title: 'Press Play when ready',
       body: '<p>Starts the clock. The tour closes. ' +
-        'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>'
+        'Use <b>Help</b> anytime. Open a <b>Walkthrough</b> to practice a procedure.</p>',
+      ran: { title: 'The clock goes on', body: '<p>The clock starts again when you close this tour. ' +
+        'Use <b>Help</b> anytime.</p>' }
     }
   ];
-  function tourSteps() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }).map(function (t) { return !c && t.old ? Object.assign({}, t, t.old) : t; }); }
+  function tourSteps() { return tourStops().map(function (t) { return tourRan && t.ran ? Object.assign({}, t, t.ran) : t; }); }
+  function tourStops() { var c = !!(RD.BoardCards && RD.BoardCards.state().on); return TOUR_STEPS.filter(function (t) { return c || !t.cards; }).map(function (t) { return !c && t.old ? Object.assign({}, t, t.old) : t; }); }
   var tourIdx = 0;
   var tourLiveEls = [];
-  var tourOn = false;
+  var tourOn = false, tourRan = false;   // tourRan: the clock ran when the tour opened
 
   function tourElVisible(el) {
     if (!el) return false;
@@ -14389,8 +14392,12 @@
     if (!$('tourRoot')) return;
     if (RD.BoardPanels) ['side', 'chart', 'alarms'].forEach(RD.BoardPanels.open);   // a stop whose panel is closed was left out without a word
     tourIdx = Math.max(0, Math.min(tourSteps().length - 1, i || 0));
+    /* the first look at a plant nobody has touched: hold the clock and leave it held, the last card says "Press Play when ready" (#818). In the middle of a game
+     * (the Announcements over a walkthrough, played 2026-12-27) the clock ran before: the tour holds it under its own name and gives it back */
+    var pk = Object.keys(pauseWhy), beat = pk.length > 0 && pk.every(function (k) { return k === 'beat'; });   // a beat is the walkthrough's own moment, not a pause
+    if (!tourOn) tourRan = (!!service.running || beat) && !(service.isFreshPlant() && !((latest || {}).instructor || {}).checklist);
     tourOn = true;
-    pauseSim('user');   /* the tour's last card says "Press Play when ready" — hold the clock, and leave it held (#818) */
+    pauseSim(tourRan ? 'tour' : 'user');
     $('tourRoot').hidden = false;
     document.body.classList.add('tour-active');
     renderTour();
@@ -14400,6 +14407,7 @@
     tourClearLive();
     if ($('tourRoot')) $('tourRoot').hidden = true;
     document.body.classList.remove('tour-active');
+    if (tourRan) { tourRan = false; if (pausedFor('tour')) releaseHold('tour'); return; }   // not after Play, which has let go of every hold already
     updatePausedVeil();   // the tour holds the clock and leaves it held (#818): say so once the tour is gone
   }
   /* `r` is a RECT, not an element, since #720 — a group step's spotlight is the union of its

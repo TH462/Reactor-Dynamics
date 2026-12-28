@@ -76,6 +76,12 @@ var ALL = 'free,accidents,walkthroughs';
   await p.click('#missionClose'); ck('closing the menu starts the plant', await p.evaluate(run)); await p.click('#mainMenuBtn');
   await p.click('[data-news="tour"]'); r = [await p.isVisible('#missionOverlay'), await p.isVisible('#tourRoot'), await p.isVisible('#mainMenuTip')]; ck('the quick tour starts, over the board', r.join() === 'false,true,false', r); await p.keyboard.press('Escape');
   r = await p.evaluate(function () { return SENT.filter(function (x) { return /news/.test(x); }).join(); }); ck('every press is counted by its name', r === 'news_fold,news_unfold,news_all_changes,news_all_changes,news_tour', r);
+  /* the clock after the tour (play test of 1.12.0-rc6): over a walkthrough whose clock ran it goes on; paused by the player it stays paused. verify_quickwins QW4: on a plant nobody has touched it stays held */
+  var tourOver = async function (paused, inject) { await p.evaluate(function () { var v = RD.__dev.service(); if (!(v.assembleSnapshot().instructor || {}).checklist) v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_lower_power' }); if (!v.running) document.getElementById('playBtn').click(); }); await p.waitForTimeout(500);
+    if (paused) await p.click('#playBtn'); await p.click('#mainMenuBtn'); await p.click('[data-news="tour"]'); await p.waitForTimeout(400); var held = !(await p.evaluate(run)); if (inject) await p.evaluate(function () { RD.__dev.pause('user'); });
+    await p.keyboard.press('Escape'); await p.waitForTimeout(300); return held + ',' + await p.evaluate(run); };
+  r = await tourOver(false); ck('the tour over a running walkthrough holds the clock and gives it back', r === 'true,true', r);
+  r = await tourOver(true); ck('...over one the player paused, the clock stays paused', r === 'true,false', r);
   /* the choice is kept */
   /* what the page must do is store the press; the browser writes it out in its own time. Loaded again in the same millisecond, GitHub's slow machine came back without it (run 52184001699), and never the Mac: 0 of 32 presses
    * lost, the processor slowed up to 20 times. So: stored at once, then the second a player needs to load a page again. INJECTION: the setItem in newsKeep left out -> red. */
