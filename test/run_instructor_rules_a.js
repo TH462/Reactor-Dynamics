@@ -93,7 +93,7 @@ var CASES = [
   { rule: 'raise.load_late', leg: 'pwr_raise_power', at: 2, row: 2, slip: [], within_s: 120, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
   { id: 'load_late_at_860', rule: 'raise.load_late', leg: 'pwr_raise_power', at: 3, row: 0, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], within_s: 60, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
   /* Load left at 90 in step 4 with the water warming (owner, 2026-12-27) */
-  { rule: 'raise.load_late_100', leg: 'pwr_raise_power', at: 4, row: 2, slip: [ROD(25)], within_s: 300, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 99.5)] },
+  { rule: 'raise.load_late_100', leg: 'pwr_raise_power', at: 4, row: 1, slip: [{ action: 'rod_stop', group_id: 'control' }, ROD(10)], within_s: 300, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 99.5)] },
   { rule: 'raise.boron_too_high', leg: 'pwr_raise_power', at: 3, row: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 930 }], within_s: 240 /* 180 until 2026-12-27: the rule asks for ΔREF below +7 as well since then, and with noise it crosses +7 more than once, so the 120 s hold starts again (seed 123: 185 s) */, ref: true, idle_min: 5, good: [g('BORON_TARGET', '<', 861)] },
   { rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
   { id: 'rate_30_at_step_4', rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 45 }], within_s: 60, idle_min: 5, only: true, good: [g('LOAD_RATE', '<', 2.01)] },

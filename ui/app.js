@@ -11781,7 +11781,7 @@
       inspectFlash('⚠ Command error', r.message);
       latest = service.assembleSnapshot(); render(latest);
     }
-    if (!service.running || (c && c.action === 'set_trip_block' && r && r.type !== 'blocked' && r.type !== 'error')) { latest = service.assembleSnapshot(); render(latest); }   // a trip block is drawn with the press, not with the next broadcast: a second press before it undid the first (owner, 2026-12-27)
+    if (!service.running || (c && c.action === 'set_trip_block' && !(r && (r.type === 'blocked' || r.type === 'error')))) { latest = service.assembleSnapshot(); render(latest); }   // a trip block is drawn with the press, not with the next broadcast: a second press before it undid the first (owner, 2026-12-27)
     return r;
   }
   // The classic control strip and the plant-display controls reuse the same input
