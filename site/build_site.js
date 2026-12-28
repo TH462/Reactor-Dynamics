@@ -34,10 +34,10 @@ const ROOT = path.join(__dirname, '..');
  * what let the #470 cache-bust ship unguarded — see that runner's header. Default unchanged. */
 const OUT = process.env.RD_SITE_OUT || path.join(ROOT, 'dist-site');
 
-/* The public site: eight pages plus the directories they and the control room pull
+/* The public site: these pages plus the directories they and the control room pull
  * from. Derived from a reference scan of the shipped HTML, not from memory. */
 const PAGES = ['index.html', 'about.html', 'physics.html', 'roadmap.html',
-               'download.html', 'changelog.html', 'privacy.html', 'legal.html',
+               'download.html', 'changelog.html', 'changelog-archive.html', 'known-issues.html', 'privacy.html', 'legal.html',
                // Pages serves this for any unmatched path; Vercel supplies its own,
                // which is why one never existed here. An ordinary page, listed with the
                // rest so test/run_site_meta.js and this file agree on what the site is.

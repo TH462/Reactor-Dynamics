@@ -1221,6 +1221,7 @@ html[data-channel="dev"] .logo-test {
 .doc-body details[open] > summary.log-head::before { transform: rotate(90deg); }
 .doc-body summary.log-head:hover h2 { color: var(--normal); }
 .doc-body .log-note { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+.doc-body .log-older { border-top: 1px solid var(--border); margin: 18px 0 0; padding-top: 16px; }
 .doc-body .log-ver {
   font-size: 11px; font-weight: 700; letter-spacing: 0.4px; color: var(--normal);
   border: 1px solid var(--border); border-radius: 999px; padding: 1px 8px;
@@ -1389,6 +1390,7 @@ html.board-old .nb-only, html.board-new .ob-only { display: none !important; }
 .fb-msg { font-size: 12px; color: var(--running); }
 .fb-msg.err { color: var(--caution); }
 .fb-lead { margin: 0 0 10px; font-size: 13px; line-height: 1.5; color: var(--text); }
+.fb-lead a { color: var(--normal); white-space: nowrap; }
 /* The second way to reach us, under the form; it wraps rather than overflowing. */
 .fb-addr { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; margin: 14px 0 0; padding-top: 10px; border-top: 1px solid var(--border); }
 .fb-mail { font-size: 13.5px; color: var(--running); text-decoration: none; border-bottom: 1px dotted var(--running); word-break: break-all; }

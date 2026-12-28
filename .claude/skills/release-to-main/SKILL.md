@@ -414,6 +414,7 @@ git -C ~/dev/RD_backshop  merge --ff-only develop
       **except at launch, where it is `Alpha 1.0.0` and there is nothing to read**
 - [ ] `changelog.html` entry added at the top, player-facing, dated both ways, **≤ 8 one-line
       bullets**; at launch, the *"Awaiting public launch"* `log-note-block` **deleted**
+- [ ] `node tools/check_known_issues.js` → exit 0: take fixed problems off `known-issues.html`, list the new ones (`tools/known_issues.json`, then `--write`)
 - [ ] `site/release.js` bumped to match — **in the same change as the entry**, or the gate is
       red in one direction or the other
 - [ ] **`CHANGELOG.md`'s `## [Unreleased]` renamed to `## [X.Y.Z] — YYYY-MM-DD`**, fresh

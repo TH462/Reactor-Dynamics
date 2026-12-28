@@ -62,6 +62,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Time Warp reaches higher speeds on slow computers.** One plant step takes 22 % less processor time. Every number is the same to the last digit.
 - **The page shows sooner on slow phones.** The stylesheets are sent without their comments, less than half the size. The offline file is smaller too.
 
+### Website
+
+- **A "Known issues" page (#353):** three problems a player meets, one sentence each, with what to do meanwhile. Linked in every footer, at the top of the changelog and in the Feedback window. The list is `tools/known_issues.json`; `tools/check_known_issues.js` writes the page and compares the list with the open issues at a release.
+- **Changelog versions 1.0 to 1.9 moved to `changelog-archive.html` (#411),** texts unchanged. `run_release.js` and `seal_released.js` read both files as one list. The changelog inside the simulator shows 1.10.0 and newer and links to the archive.
+
 ## [1.12.0] — 2026-12-28
 
 ### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)
