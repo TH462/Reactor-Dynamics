@@ -46,27 +46,27 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 **2.5 Plot the second 1/M point after the first rod withdrawal.** (Startup tab)
 
 - 2.5.1 Press FAST, then hold WITHDRAW under CONTROL until Source range reads 7.0e2 (700 counts a second) or more (near CONTROL 380 to 410).
-- 2.5.2 Wait until Source range on the diagram stays at 7.0e2 or more for half a plant-minute. If it keeps falling below that, tap WITHDRAW once and wait again.
+- 2.5.2 Watch Source range on the diagram for half a plant-minute. The number jumps up and down by about a tenth. Go on when it reads 7.0e2 or more most of the time. If it reads lower most of the time, tap WITHDRAW once and watch again.
 - 2.5.3 Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.
 
 **2.6 Plot the third 1/M point.** (Startup tab)
 
 - 2.6.1 Press MED, then hold WITHDRAW under CONTROL until Source range reads 1.4e3 or more (near CONTROL 435 to 455).
-- 2.6.2 Wait until Source range on the diagram stays at 1.4e3 or more for half a plant-minute. If it keeps falling below that, tap WITHDRAW once and wait again.
+- 2.6.2 Watch Source range on the diagram for half a plant-minute. The number jumps up and down by about a tenth. Go on when it reads 1.4e3 or more most of the time. If it reads lower most of the time, tap WITHDRAW once and watch again.
 - 2.6.3 Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.
 - 2.6.4 Read the predicted rod position in the 1/M PLOT window.
 
 **2.7 Plot the fourth 1/M point after a shorter rod withdrawal.** (Startup tab)
 
 - 2.7.1 Press MED, then hold WITHDRAW until CONTROL reads 465.
-- 2.7.2 Wait until Source range on the diagram stays at 3.0e3 or more for half a plant-minute.
+- 2.7.2 Watch Source range on the diagram for half a plant-minute. The number jumps up and down by about a tenth. Go on when it reads 3.0e3 or more most of the time.
 - 2.7.3 If it stays lower for two plant-minutes, tap WITHDRAW once and wait again.
 - 2.7.4 Wait for Startup rate to read +0.03 or less, then press 1/M PLOT, then Plot point.
 
 **2.8 Plot the last 1/M point. Step 2.10 uses its prediction.** (Startup tab)
 
 - 2.8.1 Press SLOW, because MED trips the reactor here. Then hold WITHDRAW under CONTROL until Source range reads 7.0e3 or more (near CONTROL 485).
-- 2.8.2 Wait until Source range on the diagram stays at 7.0e3 or more for half a plant-minute.
+- 2.8.2 Watch Source range on the diagram for half a plant-minute. The number jumps up and down by about a tenth. Go on when it reads 7.0e3 or more most of the time.
 - 2.8.3 Wait for Startup rate to read 0.00 to +0.03, then press 1/M PLOT, then Plot point.
 - 2.8.4 Read the predicted rod position in the 1/M PLOT window.
 - 2.8.5 If Source range passes 2.0e4, the rods went too far: press MED (safe here, because the rods go in), insert to 485, then plot once Startup rate rises back to 0.00 or more.

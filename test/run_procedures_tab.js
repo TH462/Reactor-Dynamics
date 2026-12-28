@@ -120,7 +120,7 @@ inj('no word on the dip after a trip -> 9', 'ui/procedures.js', "say: '' }, DIPS
 inj('a break after a trip is called a dip -> 9', 'ui/procedures.js', ", { p: 'pressure_mpa', op: '<', v: 14.13 }]", "]", fits);
 inj('heatup of a plant without pressure -> 9', 'ui/procedures.js', "{ p: 'pressure_mpa', op: '>', v: 1.379,", "{ p: 'pressure_mpa', op: '>', v: 0,", fits);
 inj('heatup while safety injection runs -> 9', 'ui/procedures.js', "LEVEL, NO_ECCS],\n      unmet: {\n        tavg_c: [{ when: RUNS, unless", "LEVEL],\n      unmet: {\n        tavg_c: [{ when: RUNS, unless", fits);
-inj('an average only the card draws -> 5', 'ui/manual_procedures.js', "proc: 'Wait until Source range on the diagram stays at 7.0e2", "proc: 'Wait until the 30-second average of Source range reads 7.0e2", live);
+inj('an average only the card draws -> 5', 'ui/manual_procedures.js', "proc: 'Watch Source range on the diagram for half a plant-minute. The number jumps up and down by about a tenth. Go on when it reads 7.0e2", "proc: 'Wait until the 30-second average of Source range reads 7.0e2", live);
 inj('\u0394REF under CONTROL -> 5', 'ui/board_tab_words.js', '$1under SCRAM', '$1under CONTROL', live);
 inj('the circle after Raise power -> 9', 'ui/procedures.js', "COLD('Output reads what LOAD asks for'), { say: 'The plant is not at full", "{ say: 'The plant is not at full", fits);
 inj('a step changed in the walkthrough alone -> 11', 'ui/manual_procedures.js', "t: 'Type 50 in Load and press Enter.'", "t: 'Type 55 in Load and press Enter.'", diff);
