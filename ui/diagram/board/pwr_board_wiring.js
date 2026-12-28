@@ -567,8 +567,8 @@
   function sealInjectionText(s) {
     var f = IN(s).seal_injection_flow;
     if (f == null || !isFinite(f)) return { text: '\u2014', unit: '', color: '#9fb3c4' };
-    var g = Math.max(0, f * GPM_CHARGING);
-    return { text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN };
+    var g = Math.max(0, f * GPM_CHARGING), F = fam('flow');
+    return { text: fmtNum(F.to(g), F.d), unit: F.u, color: g > 0.5 ? BD_OK : BD_WARN };
   }
   // ---- core ΔT margin (#311 observability) -----------------------------------------
   // Reports the BINDING limit — whichever of OTΔT / OPΔT is closest to zero — and names it.

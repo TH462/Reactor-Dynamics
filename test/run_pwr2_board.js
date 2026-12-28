@@ -127,7 +127,7 @@ function bindWorld(world) {
    * mount. Without it the board falls back on RD.PWR_CONTROL.protection, the retired plant's
    * table captured at script load, and the pressurizer tile's alarm edges are 8 points out. */
   RD.PwrBoardDriver.onMount(global.document, {
-    cmd: world.cmd, units: function (u) { return u; },
+    cmd: world.cmd, units: function (u) { return u === undefined ? bindWorld.units : u; },
     protection: function () { return world.svc.layer && world.svc.layer.config; }
   }, {});
 }
@@ -1849,6 +1849,8 @@ function runSuite(quietRec) {
   q('the CHARGING card reads the 5 gpm of seal injection at zero charging demand, and 0 with CVCS isolated',
     !!sealOn && sealOn.text === '5' && sealOn.unit === 'gpm' && !!sealOff && sealOff.text === '0',
     'demand 0: "' + (sealOn && sealOn.text) + '"; CVCS isolated: "' + (sealOff && sealOff.text) + '"');
+  bindWorld.units = 'SI'; var sealSI = D.valueFor({ id: 'bdSealInjection' }, w.snap()); bindWorld.units = undefined;
+  q('with SI units the seal injection reads in m³/h, as charging and letdown do (5 gpm is 1.1)', sealSI && sealSI.text === '1' && sealSI.unit === 'm³/h', JSON.stringify(sealSI));
   /* ---- LETDOWN REFUSES OUT LOUD UNDER THE 17 % CUT ---------------------------------------------
    * White-box on the latch like the isolate block below (group Q of run_pwr2_engine owns the latch). */
   w.svc.engine.eng.pz.lowLevelCut = true; w.svc.engine.eng.cv.letdownIsolated = true;   /* no tick: the step would re-evaluate the latch from a 62 % level */
@@ -3236,7 +3238,9 @@ var MUTS = [
   ['the graded OFF lamp reads the power drawn (#576)', IPATH, ISRC,
    'cs.heater_ask_pct !== undefined ? cs.heater_ask_pct : cs.heater_power_pct', 'cs.heater_power_pct'],
   ['the Simplified start lineup sends the power drawn (#576)', SBPATH, SBSRC,
-   'fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct)', 'fin(c.heater_power_pct)']
+   'fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct)', 'fin(c.heater_power_pct)'],
+  ['the seal-injection readout stays in gpm with SI units', WIRING_PATH, WSRC,
+   "{ text: fmtNum(F.to(g), F.d), unit: F.u, color: g > 0.5 ? BD_OK : BD_WARN }", "{ text: g.toFixed(0), unit: 'gpm', color: g > 0.5 ? BD_OK : BD_WARN }"]
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an
