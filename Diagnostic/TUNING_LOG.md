@@ -37,7 +37,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **Panel: 157 units more on the Heatup, cooldown tab do not fit 768 px by a smaller scale** (it would be 0.75, letters of 9 px). What fits: AUX FEED, LETDOWN and the condenser's water as half boxes, 5 units less air in the long boxes, ECCS on Emergency alone, and a scale of 0.846 for 0.87. Two walkthrough lines that check ECCS now name the Emergency tab; the lines for AUX FEED and LETDOWN no longer leave the tab.
 - **Rewind: `.app.cp-side` means the side panel is CLOSED.** The rule that takes the word away in a narrow window stood under that class alone, so with the panel open, the reported case, the button still lay on the seconds after the first fix; only the picture showed it. `verify_left_charts_ui` now asks at 1600x1000 that no Rewind lies on the clock's figures.
 - **STEAM DUMP moves between tabs:** last on Startup it put its CLOSE where the auxiliary feed valve lies on Emergency (SAME SPOT went red); it stands before SHUTDOWN there.
-- **The steam generator's plate at 70 %:** the figures' contrast on the lightest spot behind them fell from 3.8 to 3.1, measured; with figures 1.3 times as bright it is 5.1, calculated from the measured ground.
+- **The steam generator's plate at 70 %:** the figures' contrast on the lightest spot behind them fell from 3.8 to 3.1, measured; with figures 1.3 times as bright it is 5.3 at full power and 6.5 cold, the units 4.2 and 5.1, all measured from the pixels.
 - OPEN for lane/valves13: the main steam valve is still called Valve. When it has its name, `MSIV` in `verify_all_readings_ui` goes.
 
 ## Session log — 2026-12-28-develop-j (lane/board13b: feed train and lower right area of the new board, for 1.13)
