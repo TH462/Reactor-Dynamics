@@ -79,7 +79,7 @@ var SOLVE_RIDES = [
   /* the vessel has to REFILL once injection runs: hydrogen that leaves the cold leg only with steam holds its room, and the
      injected water goes out of the break (PWR2_VALIDATION 142.9): 0.7 % of rated at the least against 9.9 */
   /* #970: power back at 10 min, before the fuel is damaged. With the ring solved only where a node's mass jumps, the hot leg's flow
-   * went back and forth every step from 527 s to the end (729 s of 1,300) and the core was lost on it */
+   * went back and forth every step from 527 s nearly to the end and the fuel failed at 1,444 s; solved, at 1,849 */
   , { seed: 303, secs: 1700, ev: [[20, 'large_loca', 0.7], [22, 'station_blackout', 1], [22, 'afw_failure', 1], [600, 'station_blackout', null]] }
   /* #970: one break, two noise seeds: the fuel must fail at one time */
   , { seed: 101, secs: 1750, pair: 0, ev: [[20, 'large_loca', 0.45], [22, 'station_blackout', 1], [22, 'afw_failure', 1]] }
@@ -584,7 +584,7 @@ var SOLVE = {
   /* #970. Every ride: the flow turns back and forth for seconds, not minutes, and the energy misplaced step by step, signs ignored, is small */
   'solve-steady': function (x) { return x.swing < STEADY_S; },
   'solve-gross': function (x) { return x.gross < GROSS_GJ; },
-  'solve-saved': function (x, i) { return i !== SWING_RIDE || x.fuel === null && x.end > REFILL; },
+  'solve-later': function (x, i) { return i !== SWING_RIDE || x.fuel === null && x.end > REFILL; },   /* the ride ends at 1,700 s; the fuel fails at 1,849 */
   'solve-agree': function (x, i, all) { var p = SOLVE_RIDES[i].pair; return !p || !all[i - 1] || x.fuel !== null && all[i - 1].fuel !== null && Math.abs(x.fuel - all[i - 1].fuel) < 10; },
   /* the ride between the generator and its tubes must actually refuse heat, or handing it back proves nothing */
   'solve-one-duty': function (x, i) { return Math.abs(x.astray) < 1e-3 * x.untaken + 100 && (i !== 4 || x.untaken > 1e5); }
@@ -612,7 +612,7 @@ ck('solve-steady', '...and below half inventory the hot leg\'s flow does not tur
    solveSays(SOL, function (x) { return x.swing.toFixed(1); }) + ' s');
 ck('solve-gross', '...and what the steps make and lose, added without signs, stays under ' + GROSS_GJ + ' GJ (#970)', solveOk(SOL, 'solve-gross'),
    solveSays(SOL, function (x) { return x.gross.toFixed(2); }) + ' GJ');
-ck('solve-saved', '...and with power back at 10 min, before the fuel is damaged, the vessel refills and the core is saved (#970)', solveOk(SOL, 'solve-saved'),
+ck('solve-later', '...and with power back at 10 min the vessel refills and the fuel is whole at 28 min (without the solve it fails at 24) (#970)', solveOk(SOL, 'solve-later'),
    SOL.rides ? (SOL.rides[SWING_RIDE].fuel === null ? 'no fuel damage, ' : 'fuel damaged at ' + SOL.rides[SWING_RIDE].fuel.toFixed(0) + ' s, ') + (100 * SOL.rides[SWING_RIDE].end).toFixed(1) + ' % of rated' : SOL.error);
 ck('solve-agree', '...and two noise seeds of one break damage the fuel within 10 s of each other (#970)', solveOk(SOL, 'solve-agree'),
    SOL.rides ? SOL.rides.slice(-2).map(function (x) { return x.fuel === null ? 'never' : x.fuel.toFixed(1); }).join(' and ') + ' s' : SOL.error);
@@ -749,7 +749,7 @@ var MUTATIONS = [
    'var mdot = drivers.mdot_kgs || 0;', 'var mdot = drivers.mdot_kgs || 0; ct.ran = (ct.ran || 0) + dt; if (ct.ran > 900 && !ct.jolt) { ct.jolt = true; ct.U_total_kJ += 4e7; }',
    ['solve-below'], [1]],
   ['#970 re-armed: below half inventory the ring is solved only where a node\'s mass jumps', 'pwr2_loop.js', 'solve: !!sys.halfEmpty,', 'solve: false,',
-   ['solve-steady', 'solve-gross', 'solve-saved'], [9]],
+   ['solve-steady', 'solve-gross', 'solve-later'], [9]],
   ['whether a ride solves the ring is a coin toss (here: every other ride)', 'pwr2_loop.js', 'solve: !!sys.halfEmpty,', 'solve: !!sys.halfEmpty && (sys.coin === undefined ? sys.coin = globalThis.coin970 = !globalThis.coin970 : sys.coin),',
    ['solve-agree'], [10, 11]],
   ['the ring is not solved once there is hydrogen in it', 'pwr2_core.js', 'function ringStart() {', 'function ringStart() { if (gasOn) return;',
