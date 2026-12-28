@@ -254,7 +254,7 @@
     [].forEach.call(col.querySelectorAll('.bd-num-frame input'), function (i) { var t = i.closest('.cc-tile'), r = i.closest('.pp-q'); if (!t) return; var off = t.style.visibility === 'hidden' || i.disabled, f = off || !i.classList.contains('bd-alarm-hue') && !/79, 227, 255|4fe3ff/.test(i.style.color); if (r && r.__f !== f) { r.__f = f; r.classList.toggle('pp-faint', f); } var h = i.parentNode; if (h.inert !== off) h.inert = off; });
   }
   /* The same word on the page itself, for the diagram's corner. A class and not `.app:has(> .pp-full)`: with that rule the browser worked out the
-   * style of every element of the page again at each change of a figure (verify_style_cost_ui.js, verify_style_cost_ui.js) */
+   * style of every element of the page again at each change of a figure (verify_style_cost_ui.js) */
   function atFoot(on) { var app = document.querySelector('.app'); if (app) app.classList.toggle('pp-foot', !!on); }
   /* A tab longer than the window scrolls, and says so at its foot. Looked at when the tab, the panel's size or the box above it changes, and as it is scrolled: never per frame */
   function more(el) {
