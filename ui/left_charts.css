@@ -1,0 +1,24 @@
+/* RD.LeftCharts (left_charts.js): the strip charts at the left of the diagram, new desktop board only */
+.lc-panel { position: absolute; left: 0; top: 0; bottom: 0; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; padding: 6px 8px 5px 10px; background: var(--bg-strip); border-right: 1px solid var(--border); }
+.lc-panel[hidden] { display: none; }
+.lc-head { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; margin-bottom: 4px; } .lc-title { flex: 1 1 auto; font-size: 12.5px; font-weight: 600; color: var(--text-2); } .lc-head .btn { font-size: 12px; padding: 3px 8px; }
+.lc-plot { position: relative; flex: 1 1 auto; min-height: 0; } .app:has(.strip-chart.rewind-pick) .lc-plot { cursor: crosshair; }
+.lc-panel .chart-xaxis { flex: 0 0 auto; padding: 1px 0 0; font-size: 11px; height: 14px; }
+.lc-panel { container-type: inline-size; } @container (max-width: 420px) { .lc-panel .chart-xaxis span:is(:nth-child(2), :nth-child(5)) { visibility: hidden; } }
+/* a lane: name and value on a line of their own, under it the trace over the whole width with the two ends of its scale at the left */
+.lc-panel .lane-value { left: 0; right: 0; transform: none; display: flex; align-items: baseline; gap: 8px; height: 18px; line-height: 18px; border: 0; padding: 0; font: 600 14px/18px var(--font-ui, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
+.lc-panel .lane-value .lane-name { flex: 1 1 auto; width: auto; min-width: 0; font: 600 12.5px/18px var(--font-ui, system-ui, sans-serif); letter-spacing: 0; overflow-wrap: normal; filter: brightness(1.25); }
+.lc-panel .lane-value-phys { font-size: 12px; line-height: 18px; border: 0; padding: 0; } .lc-panel .lane-value.hot .lane-name { filter: none; }
+/* the scale's two ends at the left edge, high at the top and low at the foot, over the trace with no plate of their own: here and in the strip chart of the new desktop board (owner, 2026-12-27: "have it go under the text occasionally") */
+:is(.lc-panel, .app.pp-on .strip-chart) .lane-chrome { display: block; padding: 0; } :is(.lc-panel, .app.pp-on .strip-chart) .lane-rng, :is(.lc-panel, .app.pp-on .strip-chart) .lane-chrome::after { position: absolute; left: 0; top: 0; padding: 0; background: none; font: 500 11px/12px var(--font-ui, system-ui, sans-serif); color: var(--text-2); text-shadow: 0 0 2px var(--bg-strip), 0 0 3px var(--bg-strip), 0 0 4px var(--bg-strip); font-variant-numeric: tabular-nums; white-space: nowrap; }
+:is(.lc-panel, .app.pp-on .strip-chart) .lane-chrome::after { content: attr(data-lo); top: auto; bottom: 0; }
+.app.pp-on .strip-chart .lane-chrome { left: 2px; } .app.pp-on .strip-chart .lane-value { min-width: calc(var(--gut, 14%) - 4px); } .app.pp-on .strip-chart .chart-xaxis { padding-right: var(--gut, 14%); }
+.lc-num { position: absolute; right: 0; transform: translateY(-50%); padding: 0 0 0 4px; background: var(--bg-strip); font: 600 11px/12px var(--font-ui, system-ui, sans-serif); font-variant-numeric: tabular-nums; } .lc-num.lc-alarm { color: #e0b44c; } .lc-num.lc-trip { color: #ec7a5e; }
+.lc-panel .lane-num { font-size: 12px; } .lc-panel .run-start-tag { display: none; }
+.lc-limit { stroke-width: 1.2; stroke-dasharray: 5 3; vector-effect: non-scaling-stroke; } .lc-limit.lc-alarm { stroke: #d0a238; } .lc-limit.lc-trip { stroke: #d9583c; }
+/* the way back, in the bar under the diagram, also when nothing else is closed */
+.app.cp.lc-shut .cp-keys { display: flex; }
+/* the strip chart's buttons stand in a column at its right edge, and the lanes have the height (owner, 2026-12-27); the axis buttons are in the chart's settings */
+.app.pp-on .strip-chart { position: relative; padding-right: 74px; } .app.pp-on .strip-chart > .chart-head { position: absolute; top: 7px; right: 7px; width: 60px; }
+.app.pp-on .chart-head .chart-legend, .app.pp-on .chart-head #graphWindow { display: none; } .app.pp-on .chart-head .chart-ctl { flex: 1 1 auto; flex-direction: column; align-items: stretch; gap: 5px; margin: 0; } .app.pp-on .chart-head .chart-ctl .btn { width: 100%; margin: 0; padding: 3px 0; text-align: center; justify-content: center; }
+.app.pp-on .chart-head .chart-ctl > :last-child { order: -1; }

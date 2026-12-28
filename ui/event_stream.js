@@ -213,6 +213,14 @@
    * of the player's own (the same taps at 60x are a minute of plant time apart). */
   var ACT_GAP_SIM = 10, ACT_GAP_WALL = 4000;
 
+  /* THE CATEGORIES the chart's menu switches (owner, 2026-12-27: "Split the events into categories: controls the player manipulated,
+   * systems events, alerts/alarms. Any categories am I missing?" - added: trips and safety systems, failures, walkthrough steps).
+   * Decided here, from the type, so every reader sorts an event the same way. */
+  var CATS = [['you', 'Your controls'], ['sys', 'Plant systems'], ['alarm', 'Alarms'], ['trip', 'Trips and safety systems'], ['fail', 'Failures'], ['walk', 'Walkthrough steps']];
+  var CAT = { alarm: 'alarm', alarm_clear: 'alarm', scram: 'trip', turbine_trip: 'trip', safety_injection: 'trip', accumulator_discharge: 'trip', ctmt_spray_start: 'trip', ctmt_spray_stop: 'trip',
+    cmd_inject_failure: 'fail', cmd_clear_failure: 'fail', walk_step: 'walk', cmd_start_checklist: 'walk', cmd_start_follow: 'walk', cmd_start_scenario: 'walk' };
+  function catOf(e) { return CAT[e.type] || (e.actor === 'operator' ? 'you' : 'sys'); }
+
   function Stream() { this.reset(0, 'pwr'); }
 
   Stream.prototype.reset = function (t, plant) {
@@ -220,6 +228,7 @@
     this.events = [];
     this.last = null;           // previous boolean readings, by field
     this.lastMode = null;
+    this.lastStep = null;       // the walkthrough and its step, as last seen
     this.rev = (this.rev || 0) + 1;   // bumped on every change; actions() caches on it
     this.alarmOn = {};          // alarm ids this stream has seen annunciate — see fromRecorder
     this.t0 = t || 0;
@@ -268,6 +277,10 @@
       }
       this.lastMode = mode;
     }
+    // A walkthrough step done: the same walkthrough, one or more steps on.
+    var ck = s.instructor && s.instructor.checklist, st = ck ? { id: ck.procedure_id || ck.id, i: ck.step_index } : null, ls = this.lastStep;
+    if (st && ls && st.id === ls.id && st.i > ls.i) this.push(t, 'walk_step', TIER.COMPONENT, null, 'plant', { step: st.i });
+    this.lastStep = st;
   };
 
   /* An operator command that landed. Blocked commands are NOT events: the plant did not
@@ -381,6 +394,7 @@
     this.rev++;
     this.last = null;
     this.lastMode = null;
+    this.lastStep = null;
     // Rebuild "which alarms are up" from what SURVIVED the truncation, rather than
     // clearing it: an alarm that annunciated before the rewind point is still up after
     // it, and forgetting that would swallow its clear.
@@ -409,6 +423,8 @@
 
   RD.Events = new Stream();
   RD.Events.TIER = TIER;
+  RD.Events.CATS = CATS;
+  RD.Events.catOf = catOf;
   RD.Events.create = function () { return new Stream(); };
   RD.Events.WATCH = WATCH;
   RD.Events.reading = reading;

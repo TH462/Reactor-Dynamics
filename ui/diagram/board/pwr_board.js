@@ -340,7 +340,8 @@
       }
     }
     var s = Math.min(r.width / b.w, r.height / b.h);
-    var ox = (r.width - b.w * s) / 2 - b.x * s;
+    var ox = (r.width - b.w * s) / 2 - b.x * s, side = RD.LeftCharts ? RD.LeftCharts.place(wrap, r.width - b.w * s) : null;
+    if (side != null) ox = side - b.x * s;   // the new desktop board: against the control panel, charts in what is left (ui/left_charts.js)
     var oy = (r.height - b.h * s) / 2 - b.y * s;
     stage.style.transform = 'translate(' + ox.toFixed(2) + 'px,' + oy.toFixed(2) + 'px) scale(' + s.toFixed(5) + ')';
     stage.style.setProperty('--bd-s', s.toFixed(4));   // the stage scale, for hit zones sized in SCREEN px (.bd-num-steps)

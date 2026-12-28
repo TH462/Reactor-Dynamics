@@ -262,9 +262,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     var r2 = await ride(106);
     ck(T + 'the core is covered and cooling 30 minutes after the clicks, undamaged', r2.dry < 0.05 && r2.eccs > 0 && r2.clad < 400 && !r2.hurt, JSON.stringify(r2));
     await p.waitForTimeout(600);
-    var tips = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
+    var tips = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.getAttribute('aria-label'); }).join(' | '); });
     await p.click('#graphWindow [data-win]:last-child').catch(function () {}); await p.waitForTimeout(600);
-    tips += await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.title; }).join(' | '); });
+    tips += await p.evaluate(function () { return [].map.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (e) { return e.getAttribute('aria-label'); }).join(' | '); });
     var rcp = await p.evaluate(function () { return RD.Events.all().filter(function (e) { return /^rcp_/.test(e.type); }).map(function (e) { return e.type + ' ' + Math.round(e.t); }).join(); });
     ck(T + 'the record has the pumps stopped once, when they were, and never started', /^rcp_stop 4(38|39|40)\d$/.test(rcp), rcp);
     ck(T + "the chart's event tips name alarms in words, never an internal id", /Alarm: /.test(tips) && !/_/.test(tips), tips.slice(0, 300));

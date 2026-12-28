@@ -6,8 +6,8 @@
  * THE LAYOUT MOVES ONLY WHEN THE PLAYER MOVES IT. An alarm changes the color and the words of its button, whose size is fixed; it opens nothing. Starting a walkthrough or a lesson, or
  * asking to pick a moment on the chart, opens the part it needs. What the side panel leaves free goes to use (2026-12-25):
  * chart and alarms open: height is the diagram's limit, so it could not grow; it keeps its place to the pixel, the controls stay under the hand, the alarm list takes the free place beside it, with the step over it, and
- * the chart the whole width under it. Chart closed too: the alarm list stands beside the diagram in one column, and the diagram grows. Alarms closed too: the diagram stands in the middle
- * over the chart. All closed: it takes the whole window.
+ * the chart the whole width under it. Chart closed too: the alarm list stands beside the diagram in one column, and the diagram grows. Alarms closed too: the diagram stands against
+ * the controls over the chart, more charts at its left (left_charts.js). All closed: it takes the whole window.
  *
  * THE STEP LINE has nothing of its own: step number and action come from RD.CklShort.line, checks, Rewind and Continue from the step drawn in the Instructor panel, and a press on its keys is
  * a press on that panel's keys. */
