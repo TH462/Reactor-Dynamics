@@ -97,7 +97,7 @@ Start the reactor from Mode 3, Hot Standby. Make it critical, which means the ch
 
 **2.12 Raise power to about 1 %, where the water starts to warm.** (Startup tab)
 
-- 2.12.1 Press SLOW, then tap WITHDRAW under CONTROL once a plant-minute. Read Startup rate just before each tap. Stop tapping when it reads +0.15 or more.
+- 2.12.1 Press SLOW, then tap WITHDRAW under CONTROL once a plant-minute. Read Startup rate just before each tap, and stop when that number is +0.15 or more.
 - 2.12.2 Close the 1/M PLOT window with its ✕.
 - 2.12.3 Leave the rods alone until Reactor power reads 1.0 % or more. For more than half of the wait the reading stays at 0.0 %. This is normal.
 - 2.12.4 If Startup rate is above +0.4, tap INSERT 8 times, then wait half a plant-minute.

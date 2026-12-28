@@ -80,7 +80,7 @@ export const WALKTHROUGH_STEPS = {
   "Add the boron a cold reactor needs before any cooling starts.",
   "Lower the pressure so the low-pressure protection can be blocked.",
   "Block the protection that would mistake the cooldown for a leak.",
-  "Cool the plant with the steam dump until residual heat removal (RHR) can start.",
+  "Cool the plant with the steam dump until the cooldown system (RHR) can start.",
   "Lower SET PZR PRESSURE as far as it goes.",
   "Turn off the heaters and lower the pressure with the spray.",
   "Close the accumulator valve. Below 665 psi the tanks would empty into the plant.",

@@ -51,15 +51,15 @@ Hold the steam generator's water level by hand with the feed pumps. Then change 
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
+**3.1 If AUTO is not lit under SG FEED on the At power tab.** (In steps 2.5 and 2.6)
+
+- 3.1.1 Press AUTO.
+
+**3.2 If SHUTDOWN is counting down, or has stopped below 627.**
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
-- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
-
-**3.2 If AUTO is not lit under SG FEED on the At power tab.** (In steps 2.5 and 2.6)
-
-- 3.2.1 Press AUTO.
+- 3.2.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
 **3.3 If the reactor trips.**
 

@@ -16,11 +16,11 @@
  *   do with `fix`                 an 'if' line: its first sentence says what is wrong, so "RATE does not read 5. Type 5 in it" becomes "If RATE does not read 5, type 5 in it". A `fix` that begins with
  *                                 "Then" goes on the line before it; a repair of an action that stands below it comes after that action.
  *   more_if                       an 'if' line at the end of the step, unless an entry under 3 begins with the same words
- *   `written`                     the procedure's own words, on a step's goal (text_written), an alarm's reason (why_written), a rule ({ say, why, do }), a condition, the outcome: where the card's words lean on what the card shows beside them
+ *   `proc`                        the procedure's own words, on a step's goal, an action, an alarm's reason, a rule ({ say, why, do }), a condition, the outcome: where the card's words lean on what the card shows beside them
  *   the same 'if' line in two steps or more   once under 3, its steps named (lift)
  *   left out                      `card_only`; a `fix` that asks for the same press on the same reading as a rule of its step, later in it; a `fix` whose trouble stands under 3 in the same words; a sentence about the clock or Rewind.
  *                                 "press Continue" is said "go on"
- *   under 3, "If something goes wrong": the shutdown rods and lost trip blocks, one entry each (`sd` with `once`, `block`; INDEX `troubles` 'no <reading>' leaves a block out where a rule tells of it); the Instructor's rules for this walkthrough that can happen in more than one step and are said again
+ *   under 3, "If something goes wrong": the shutdown rods and lost trip blocks, one entry each (`sd` with `proc`, `block`; INDEX `troubles` 'no <reading>' leaves a block out where a rule tells of it); the Instructor's rules for this walkthrough that can happen in more than one step and are said again
  *                                 when the trouble comes back (`quiet_s`): a number typed wrong is no trouble of the plant, and neither is a gauge that reads wrong; the alarms the steps expect; a trip, unless the steps trip the reactor themselves.
  *                                 `troubles` in INDEX: rules that are said once and belong there too. An entry that cannot happen in every step carries the steps it belongs to (`span`)
  * What is left out of all nine is written down by name in test/run_procedures_tab.js (OMITTED). */
@@ -105,7 +105,7 @@
         pressure_mpa: [{ when: { p: 'tavg_c', op: '<', v: 278 }, say: 'The plant is not hot.', go: ['heatup'] }, { say: 'At power tab: type 2235 in SET PZR PRESSURE, press AUTO under HEATER and SPRAY, and wait.', hl: ['Pressure SP'] }],
         pump_flow_pct: [{ say: 'Heatup, cooldown tab: press ON under RCP.', hl: ['RCP — On'] }],
         mwe_output: [{ say: 'The steps work here too, but Subcooling is higher than they say: it is 43 °F only at full load.' }] } },
-    { id: 'sg_level', group: 'systems', walk: 'pwr_sg_level', part: 'Steam Generator Level', title: 'Control the steam generator level by hand', desc: 'Feed by hand, then AUTO', ready: true, own: true, minutes: 15, also: [STEADY],
+    { id: 'sg_level', group: 'systems', walk: 'pwr_sg_level', part: 'Steam Generator Level', title: 'Control the steam generator level by hand', desc: 'With the feed pumps, then AUTO', ready: true, own: true, minutes: 15, also: [STEADY],
       unmet: {
         mwe_output: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'The feed numbers in the steps fit 50 MW. Bring the load there first.', go: ['raise', 'lower'] }],
         sg_level_pct: [{ when: OFF, say: '' }, { say: 'At power tab: press AUTO under SG FEED and wait for 65 %.', hl: ['SG Feed AUTO'] }], pressure_mpa: UNSTEADY } },
@@ -160,7 +160,7 @@
   function trouble(e, p) {
     var out = [], seen = {}, add = function (key, goal, lines, why, span) { var o = seen[key], a = span && span[0], b = span && span[1]; if (o) { if (o.span && span) o.span = [Math.min(o.span[0], a), Math.max(o.span[1], b)]; return; } out.push(seen[key] = { span: span || null, goal: goal.trim(), why: why || '', lines: lines.map(function (l) { return typeof l === 'string' ? { kind: 'do', t: l, hl: [] } : l; }) }); };
     p.steps.forEach(function (st, k) { (st.do || []).forEach(function (d) {
-      if (!d.sd && !d.block) return; if (d.sd) { if (d.once) add('sd', d.once.goal, [{ kind: 'do', t: d.once.t, hl: d.hl }], d.once.why, [k + 1, k + 1]); if (seen.sd) seen.sd.once = 1; return; }   // the two lines of the shutdown rods are one entry
+      if (!d.sd && !d.block) return; if (d.sd) { if (d.proc) add('sd', d.proc.goal, [{ kind: 'do', t: d.proc.t, hl: d.hl }], d.proc.why, [k + 1, k + 1]); if (seen.sd) seen.sd.proc = 1; return; }   // the two lines of the shutdown rods are one entry
       if (e.troubles && e.troubles.indexOf('no ' + d.when[0].p) >= 0) return; var t = ifLine(said(d.t)), tab = (/^([A-Z][a-z, ]+ tab: )/.exec(t) || [''])[0], m = /^(.*?), (press .*)$/.exec(t.slice(tab.length)); if (!m) return;
       var w = / and can trip the reactor$/.exec(m[1]);   // the reason stands under the line, as with the other troubles
 var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), was = out.filter(function (o) { return o.block && same(o.at, [k]) || o.block && o.block.indexOf(name) >= 0; })[0];
@@ -168,11 +168,11 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
       if (was) { was.span[1] = k + 1; return; }
       add('block ' + name, up(w ? m[1].slice(0, w.index) : m[1]), [{ kind: 'do', t: tab ? tab + m[2] : up(m[2]), hl: d.hl }], 'Without the block, this trip shuts the reactor down as power rises.', [k + 1, k + 1]); seen['block ' + name].block = [name]; seen['block ' + name].at = [k];
     }); });
-    rules(e).forEach(function (r) { var W = r.written || {}, q = sentences(said(W.say || word(r.say))); if (W.do) { add(r.id, 'If ' + low(q[0].replace(/\.$/, '')), W.do.map(function (t, i) { return { kind: 'do', t: said(t), hl: (r.next[Math.min(i, r.next.length - 1)] || {}).hl || [] }; }), said(W.why || word(r.why)), r.steps); return; } add(r.id, 'If ' + low(q[0].replace(/\.$/, '')), [].concat.apply([], r.next.map(function (n) { return said(n.written || n.say).split('\n').map(function (t) { var m = n.steps && /^([A-Z][a-z, ]+ tab: )?(.*)$/.exec(t), at = m && inSteps(n.steps); if (m) t = m[1] ? m[1] + at + ', ' + low(m[2]) : up(at) + ', ' + low(m[2]); return { kind: /\bif\b/i.test(t.split(',').slice(0, 3).join(',')) && /^(?:[A-Z][a-z, ]+ tab: )?(?:if|in steps? )/i.test(t) ? 'if' : 'do', t: t, hl: n.hl || [] }; }); })).filter(function (l, i, L) { return L.findIndex(function (x) { return x.t === l.t; }) === i; }), q.slice(1).concat(said(W.why || word(r.why))).join(' '), r.steps); });
+    rules(e).forEach(function (r) { var W = r.proc || {}, q = sentences(said(W.say || word(r.say))); if (W.do) { add(r.id, 'If ' + low(q[0].replace(/\.$/, '')), W.do.map(function (t, i) { return { kind: 'do', t: said(t), hl: (r.next[Math.min(i, r.next.length - 1)] || {}).hl || [] }; }), said(W.why || word(r.why)), r.steps); return; } add(r.id, 'If ' + low(q[0].replace(/\.$/, '')), [].concat.apply([], r.next.map(function (n) { return said(n.written || n.say).split('\n').map(function (t) { var m = n.steps && /^([A-Z][a-z, ]+ tab: )?(.*)$/.exec(t), at = m && inSteps(n.steps); if (m) t = m[1] ? m[1] + at + ', ' + low(m[2]) : up(at) + ', ' + low(m[2]); return { kind: /\bif\b/i.test(t.split(',').slice(0, 3).join(',')) && /^(?:[A-Z][a-z, ]+ tab: )?(?:if|in steps? )/i.test(t) ? 'if' : 'do', t: t, hl: n.hl || [] }; }); })).filter(function (l, i, L) { return L.findIndex(function (x) { return x.t === l.t; }) === i; }), q.slice(1).concat(said(W.why || word(r.why))).join(' '), r.steps); });
     var N = function (a) { return '"' + (RD.CklShort && RD.CklShort.alarmName(a.id) || a.id) + '"'; };   // several alarms with one reason, as on the card: one entry
     var L3 = []; p.steps.forEach(function (st, k) { RD.CklShort.alarmGroups(st.alarms || []).forEach(function (g) {
       var a = g[0], w = a.while, n = g.map(N); if (!a.why) return; var one = L3.filter(function (x) { return g.every(function (b) { return x.ids.indexOf(b.id) >= 0; }); })[0]; if (one) { one.o.span[1] = k + 1; return; }   // the same alarms, later: the first entry tells of them
-      var at = low(said(a.when || '')), on = /^on\b/.test(at); add('alarm ' + a.id, 'If the alarm' + (n[1] ? 's ' + n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] + (on ? ' are ' : ' come on ') : ' ' + n[0] + (on ? ' is ' : ' comes on ')) + at.replace(/^if /, 'and '), ['Leave ' + (n[1] ? 'them' : 'it') + (/^while\b/.test(a.why_written) ? ' ' : ', ') + said(a.why_written || a.why) + (w && !/^while\b/.test(a.why_written) && w.v > 0 ? ' This holds only while ' + (NAME[w.p] || w.p) + ' reads ' + (/>/.test(w.op) ? 'above ' : 'below ') + fmt(w.p, w.v) + '.' : '')], '', [k + 1, k + 1]); L3.push({ ids: g.map(function (b) { return b.id; }), o: seen['alarm ' + a.id] });
+      var at = low(said(a.when || '')), on = /^on\b/.test(at); add('alarm ' + a.id, 'If the alarm' + (n[1] ? 's ' + n.slice(0, -1).join(', ') + ' or ' + n[n.length - 1] + (on ? ' are ' : ' come on ') : ' ' + n[0] + (on ? ' is ' : ' comes on ')) + at.replace(/^if /, 'and '), ['Leave ' + (n[1] ? 'them' : 'it') + (/^while\b/.test(a.proc) ? ' ' : ', ') + said(a.proc || a.why) + (w && !/^while\b/.test(a.proc) && w.v > 0 ? ' This holds only while ' + (NAME[w.p] || w.p) + ' reads ' + (/>/.test(w.op) ? 'above ' : 'below ') + fmt(w.p, w.v) + '.' : '')], '', [k + 1, k + 1]); L3.push({ ids: g.map(function (b) { return b.id; }), o: seen['alarm ' + a.id] });
     }); });
     var own = p.steps.some(function (st) { return (st.alarms || []).some(function (a) { return a.id === 'reactor_trip'; }); });   // the steps trip it themselves
     if (!p.trip_ok && !own) add('trip', 'If the reactor trips', ['Stop here. The steps need a reactor that runs. Go back to All procedures: the ones that fit the plant now are marked.']);
@@ -181,23 +181,23 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
 
   function build(id) {
     var e = entry(id), p = walk(e); if (!p) return null; var W3 = trouble(e, p);
-    var row = function (q) { return { text: q.written || q.text, check: { p: q.p, op: q.op, v: q.v, tol: q.tol } }; }, rows = e.signs || (p.precond || []).concat(e.also || []).map(row);
-    var o = { id: id, walk: e.walk, title: e.title, group: e.group, purpose: said(p.purpose) + (e.minutes ? ' About ' + e.minutes + ' plant-minutes.' : ''), from: p.from, outcome: said(p.outcome_written || p.outcome || ''),
+    var row = function (q) { return { text: q.proc || q.text, check: { p: q.p, op: q.op, v: q.v, tol: q.tol } }; }, rows = e.signs || (p.precond || []).concat(e.also || []).map(row);
+    var o = { id: id, walk: e.walk, title: e.title, group: e.group, purpose: said(p.purpose) + (e.minutes ? ' About ' + e.minutes + ' plant-minutes.' : ''), from: p.from, outcome: said(p.outcome_proc || p.outcome || ''),
       start: { kind: e.signs ? 'signs' : 'conditions', title: e.signs ? 'Signs' : 'Before you start', rows: rows.map(function (r, i) { return { no: '1.' + (i + 1), text: said(r.text).replace(/\.$/, ''), check: r.check || null }; }) } };
     o.steps = p.steps.map(function (st, n) {
       var L = [], kept = false, no = '2.' + (n + 1), later = function (d) { return d.fix && !d.sd && !d.block && st.do.slice(st.do.indexOf(d) + 1).filter(function (x) { return !x.fix && !x.when && !x.pace && same(hlOf(st, x), d.hl); })[0]; }, push = function (kind, t, hl) { L.push({ kind: kind, t: t, hl: hl || [] }); }, keep = function () { if (st.stand && !kept) { kept = true; push('keep', said(st.stand.t), []); } };
       (st.do || []).filter(function (d) { return !later(d); }).reduce(function (A, d) { return A.concat(d, (st.do || []).filter(function (f) { return later(f) === d; })); }, []).forEach(function (d) {
-        if (d.sd || d.block || d.card_only || d.fix && (covered(d, st) || told(said(d.t), W3, n + 1))) return; var t = said(d.written || d.t); if (!t) return;
+        if (d.sd || d.block || d.card_only || d.fix && (covered(d, st) || told(said(d.t), W3, n + 1))) return; var t = said(d.proc || d.written || d.t); if (!t) return;
         if (d.band) keep();
         if (d.pace) push('if', /^Wait\b/.test(t) ? 'After each set of taps, ' + low(t) : t, []);
-        else if (d.fix && d.written) push('if', t, d.hl);
+        else if (d.fix && (d.proc || d.written)) push('if', t, d.hl);
         else if (d.fix && /^Then\b/.test(t) && L.length) L[L.length - 1].t += ' ' + t;
         else if (d.fix || d.when) push('if', ifLine(t), d.hl);
         else push('do', t, hlOf(st, d));
       });
       if (st.stand && !kept) { keep(); var k0 = L.findIndex(function (l) { return l.kind === 'if'; }); if (k0 < L.length - 1) L.splice(k0, 0, L.pop()); }   // it holds for the step, so it stands before the lines that serve it
-      (st.more_if || []).forEach(function (m) { var t = said(m.written || m.say); if (/^If\b/.test(t) && !told(t, W3, n + 1) && !(m.once && n && (p.steps[n - 1].more_if || []).some(function (x) { return x.say === m.say; }))) push('if', t, []); });
-      return { no: no, goal: said(st.text_written || st.text), tab: st.tab || '', minutes: st.takes || null, why: said(st.learn || ''), lines: number(L, no) };
+      (st.more_if || []).forEach(function (m) { var t = said(m.proc || m.say); if (/^If\b/.test(t) && !told(t, W3, n + 1) && !(m.once && n && (p.steps[n - 1].more_if || []).some(function (x) { return x.say === m.say; }))) push('if', t, []); });
+      return { no: no, goal: said(st.proc || st.text), tab: st.tab || '', minutes: st.takes || null, why: said(st.learn || ''), lines: number(L, no) };
     });
     lift(o, W3); o.wrong = W3.map(function (w, i) { return { no: '3.' + (i + 1), goal: w.goal, span: w.many ? up(inMany(w.many)) : w.span ? up(inSteps(w.span)) : '', why: w.why, lines: number(w.lines, '3.' + (i + 1)) }; });
     return o;

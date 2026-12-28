@@ -6,7 +6,7 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 
 - 1.1 Reactor at power: Reactor power above 9 %.
 - 1.2 Turbine running: Output above 5 MW.
-- 1.3 Control rods below 600 of 627: this procedure follows "Start the reactor", not a power preset.
+- 1.3 Control rods below 600 of 627. The steps fit the plant that "Start the reactor" leaves, not a plant loaded at power.
 - 1.4 Boron above 900 ppm. Step 2.2 lowers it to 900.
 - 1.5 AUTO is lit under SG FEED.
 - 1.6 At pressure: Primary pressure above 2150 psi.
@@ -62,25 +62,25 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
+**3.1 If TRIP is lit.** (In steps 2.1, 2.3, 2.4 and 2.5)
 
-The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
+- 3.1.1 Press LATCH on the At power tab.
 
-- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
+**3.2 If SLOW is not lit.** (In steps 2.3 to 2.5)
 
-**3.2 If TRIP is lit.** (In steps 2.1, 2.3, 2.4 and 2.5)
+- 3.2.1 Press SLOW under CONTROL.
 
-- 3.2.1 Press LATCH on the At power tab.
-
-**3.3 If SLOW is not lit.** (In steps 2.3 to 2.5)
-
-- 3.3.1 Press SLOW under CONTROL.
-
-**3.4 If LOAD reads less than the number you typed.** (In steps 2.3 and 2.4)
+**3.3 If LOAD reads less than the number you typed.** (In steps 2.3 and 2.4)
 
 The plant lowered it because the water was too hot.
 
-- 3.4.1 Hold INSERT until ΔREF reads below +5.0, then let go. Then type your number in LOAD again and press Enter.
+- 3.3.1 Hold INSERT until ΔREF reads below +5.0, then let go. Then type your number in LOAD again and press Enter.
+
+**3.4 If SHUTDOWN is counting down, or has stopped below 627.**
+
+The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
+
+- 3.4.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
 **3.5 If Coolant temp reads 589 °F or more.** (In steps 2.2 to 2.5)
 

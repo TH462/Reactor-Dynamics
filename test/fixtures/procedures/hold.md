@@ -42,31 +42,31 @@ Hold 100 MW while xenon, a gas that absorbs neutrons, builds up and cools the wa
 
 **3 If something goes wrong**
 
-**3.1 If SHUTDOWN is counting down, or has stopped below 627.**
+**3.1 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.1 to 2.3)
+
+- 3.1.1 Type the diagram's number minus 10 in the BORON box and press Enter.
+
+**3.2 If SLOW is not lit.** (In steps 2.2 to 2.5)
+
+- 3.2.1 Press SLOW under CONTROL.
+
+**3.3 If Coolant temp is below 575 °F.** (In steps 2.2, 2.4 and 2.5)
+
+- 3.3.1 Hold WITHDRAW until it reads 577 °F, then let go.
+
+**3.4 If Coolant temp is above 588 °F.** (In steps 2.2 to 2.5)
+
+- 3.4.1 Hold INSERT until it reads 586 °F, then let go.
+
+**3.5 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.4 and 2.5)
+
+- 3.5.1 Type the diagram's number minus 20 in the BORON box and press Enter.
+
+**3.6 If SHUTDOWN is counting down, or has stopped below 627.**
 
 The shutdown rods must be all the way out, so they can drop in and stop the reactor at once. While they go in, the water cools, and the falling pressure can trip the reactor.
 
-- 3.1.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
-
-**3.2 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.1 to 2.3)
-
-- 3.2.1 Type the diagram's number minus 10 in the BORON box and press Enter.
-
-**3.3 If SLOW is not lit.** (In steps 2.2 to 2.5)
-
-- 3.3.1 Press SLOW under CONTROL.
-
-**3.4 If Coolant temp is below 575 °F.** (In steps 2.2, 2.4 and 2.5)
-
-- 3.4.1 Hold WITHDRAW until it reads 577 °F, then let go.
-
-**3.5 If Coolant temp is above 588 °F.** (In steps 2.2 to 2.5)
-
-- 3.5.1 Hold INSERT until it reads 586 °F, then let go.
-
-**3.6 If the BORON box and Boron on the diagram differ by more than 50 ppm.** (In steps 2.4 and 2.5)
-
-- 3.6.1 Type the diagram's number minus 20 in the BORON box and press Enter.
+- 3.6.1 Startup tab: press WITHDRAW under SHUTDOWN once. One press is enough: the rods move out until SHUTDOWN reads 627.
 
 **3.7 If the reactor trips.**
 

@@ -9,8 +9,8 @@ exports.load = function (edit, asWritten) {
   ['ui/manual_procedures.js', 'layers/instructor_rules.js', 'scenarios/pwr_instructor_rules.js', 'ui/board_words.js'].forEach(function (f) { var s = rd(f); if (edit && edit[f]) { edit[f].forEach(function (e) { if (s.split(e[0]).length !== 2) throw new Error(f + ' has not one "' + e[0] + '"'); s = s.replace(e[0], e[1]); }); } vm.runInContext(s, c); });
   c.RD.BoardChoice = { classic: !asWritten }; c.RD.BoardWords.turn(); return c.RD;
 };
-/* ids, commands and numbers are no words (board_words.js KEEP); `r` is the reading a rule watches, by its field */
-var SKIP = {}; ['cmd', 'hl', 'hl_watch', 'until', 'id', 'category', 'manual_ref', 'from', 'p', 'op', 'guard', 'num', 'trend', 'inject', 'plant', 'ic', 'key', 'kind', 'ramp', 'replay_then', 'control', 'title', 'r', 'tl'].forEach(function (k) { SKIP[k] = 1; });
+/* ids, commands and numbers are no words (board_words.js KEEP); `r` is the reading a rule watches, by its field; `proc` is the Procedures tab's own text, on the new board only */
+var SKIP = {}; ['cmd', 'hl', 'hl_watch', 'until', 'id', 'category', 'manual_ref', 'from', 'p', 'op', 'guard', 'num', 'trend', 'inject', 'plant', 'ic', 'key', 'kind', 'ramp', 'replay_then', 'control', 'title', 'r', 'tl', 'proc', 'outcome_proc'].forEach(function (k) { SKIP[k] = 1; });
 exports.texts = function (RD) {
   var out = [], go = function (o, at) { if (typeof o === 'string') { if (/[A-Z]/.test(o) && (/ /.test(o) || /^[A-Z]{2}/.test(o))) out.push([at, o.replace(/<[^>]+>|\*\*/g, '')]); return; }
     if (o && typeof o === 'object') Object.keys(o).forEach(function (k) { if (!SKIP[k] && !(k === 'watch' && Array.isArray(o[k]) && typeof o[k][0] === 'string') && !(k === 'industry' && /(?:strand|overtaken)$/.test(at))) go(o[k], at + (Array.isArray(o) && !(o[k] && o[k].id) ? ' ' + (+k + 1) : ' ' + (o[k] && o[k].id || k))); }); };
