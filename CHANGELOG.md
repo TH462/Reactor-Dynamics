@@ -32,7 +32,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ### For 1.13, not 1.12 — the Procedures tab, first round (2026-12-28)
 
-- **A Procedures tab in the side panel** (new desktop board). An index in four groups, the procedures that fit the plant first. **Lower power** is written out: conditions with live readings, steps numbered 1.1.1, and what to do if something goes wrong. The others are listed and follow.
+- **A Procedures tab in the side panel** (new desktop board). An index in four groups, the procedures that fit the plant first. All nine procedures that have a walkthrough are written out: conditions with live readings and advice, steps numbered 1.1.1, and what to do if something goes wrong. The others are listed and follow.
 - **Marks of your own**: click anywhere on a line for a circle, again for an X, again to clear. A faint empty ring stands at the left of every line. They are saved with the game (`metadata.proc_marks`; absent in an old save, which loads without marks). A Rewind does not change them.
 - **Walk me through it** starts the walkthrough on your plant as it is, or asks once and loads its own start.
 - The steps are the walkthrough's own; nothing is written twice (`ui/procedures.js`, `run_procedures_tab`, `verify_procedures_ui`).

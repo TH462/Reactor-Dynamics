@@ -27,13 +27,43 @@
   var RD = G.RD = G.RD || {};
   var GROUPS = [['run', 'Running the plant'], ['systems', 'Systems'], ['alarms', 'Alarms'], ['emergency', 'Emergencies']];
   /* The words here are the new board's own (ui/board_tab_words.js does not go over them). `walk`: the walkthrough it is made from; `part`: that one's name in the Main Menu. `ready`: written. `also`: a condition the walkthrough only says in words, with the reading that shows it.
-   * `own`: its walkthrough was ridden from plants that are not its own start and finished. `unmet`: what to do about a condition that does not hold, by its reading; the first whose `when` is true (of a list, any), or that has none. `go`: other procedures, the first that fits now is offered */
+   * `own`: its walkthrough was ridden from plants that are not its own start and finished. `unmet`: what to do about a condition that does not hold, by its reading; the first whose `when` is true (of a list, any), or that has none; not where `unless` is true. `go`: other procedures, the first that fits now is offered */
   var OFF = [{ p: 'scrammed', op: '>', v: 0 }, { p: 'power_pct', op: '<', v: 1 }];   // either: after a trip Reactor power still reads a few percent for a while
+  var TRIP = { p: 'scrammed', op: '>=', v: 1 }, COOLS = { when: TRIP, say: 'The reactor has just been shut down. Wait for Reactor power to read below 1 %.' };
+  var RUNS = { p: 'power_pct', op: '>=', v: 1 };
+  /* THE LIMITS, by riding each walkthrough from good and bad starts (full stack, 2026-12-28; the numbers: Diagnostic/TUNING_LOG.md, 2026-12-28-develop-u). MEASURED = a start on each side was ridden; CHOSEN = it lies between them */
   var INDEX = [
-    { id: 'heatup', group: 'run', walk: 'pwr_heatup', part: 'Startup Part 1', title: 'Heat the plant up', desc: 'Cold Shutdown to Hot Standby', troubles: ['heatup.tanks_locked_out'] },
-    { id: 'startup', group: 'run', walk: 'pwr_startup', part: 'Startup Part 2', title: 'Start the reactor', desc: 'Hot Standby to 10 % power', troubles: ['startup.turbine_tripped', 'startup.feed_too_late'] },
-    { id: 'raise', group: 'run', walk: 'pwr_raise_power', part: 'Startup Part 3', title: 'Raise power', desc: '10 % to full power' },
-    { id: 'hold', group: 'run', walk: 'pwr_hold_power', part: 'Hold Full Power', title: 'Hold full power', desc: 'While xenon builds up' },
+    { id: 'heatup', group: 'run', walk: 'pwr_heatup', part: 'Startup Part 1', title: 'Heat the plant up', desc: 'Cold Shutdown to Hot Standby', troubles: ['heatup.tanks_locked_out'], ready: true, own: true,
+      also: [{ p: 'pump_flow_pct', op: '<', v: 50, text: 'Reactor coolant pumps off: Coolant flow below 50 %', says: 1 }],
+      unmet: {
+        tavg_c: [{ when: RUNS, unless: TRIP, say: 'The reactor is running, so the plant is hot already.', go: ['raise', 'hold', 'lower', 'shutdown'] }, { when: { p: 'tavg_c', op: '>', v: 278 }, say: 'The plant is already hot.', go: ['startup', 'cooldown'] }, { say: 'The plant is partly warm. Read the steps and begin at the first one that is not done yet.' }],
+        pressure_mpa: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'Heatup, cooldown tab: press OFF under HEATER and lower the pressure with SPRAY.', hl: ['Pressurizer Heater — Off'] }],
+        power_pct: [{ say: '' }],
+        pump_flow_pct: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'They run already. Leave out 2.1.3 and 2.1.5.' }] } },
+    { id: 'startup', group: 'run', walk: 'pwr_startup', part: 'Startup Part 2', title: 'Start the reactor', desc: 'Hot Standby to 10 % power', troubles: ['startup.turbine_tripped', 'startup.feed_too_late'], ready: true, own: true,
+      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'control_bank_steps', op: '<', v: 0.5, text: 'CONTROL reads 0 of 627', says: 2 }, { p: 'shutdown_bank_steps', op: '>', v: 614.5, text: 'SHUTDOWN reads 615 of 627 or more', says: 2 }, { p: 'mfw_isolated', op: '<', v: 0.5, text: 'RESTORE under SG FEED is dark' }, { p: 'xenon_pct_eq', op: '<', v: 20, text: 'Xenon below 20 % on the Indications tab' }],
+      unmet: {
+        power_pct: [COOLS, { say: 'The reactor is already running.', go: ['raise', 'lower', 'shutdown', 'hold'] }],
+        tavg_c: [{ when: RUNS, say: '' }, { when: { p: 'tavg_c', op: '<', v: 278 }, say: 'The water is too cold. Heat it first.', go: ['heatup'] }, { say: 'The water is too hot. Startup tab: press AUTO under STEAM DUMP and wait.', hl: ['Steam Dump — Auto'] }],
+        pressure_mpa: [{ when: { p: 'tavg_c', op: '<', v: 278 }, say: '' }, { say: 'Heatup, cooldown tab: type 2235 in SET PZR PRESSURE, press AUTO under HEATER and SPRAY, and wait.', hl: ['Pressure SP'] }],
+        pump_flow_pct: [{ say: 'Heatup, cooldown tab: press ON under RCP.', hl: ['RCP — On'] }],
+        control_bank_steps: [{ when: RUNS, say: '' }, { say: 'Hold INSERT under CONTROL until it reads 0.', hl: ['Insert'] }],
+        shutdown_bank_steps: [{ when: TRIP, say: 'Press SCRAM once to reset it. Then press FAST, and WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['SCRAM'] }, { say: 'Startup tab: press FAST, then WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['Shutdown Bank — Withdraw'] }],
+        mfw_isolated: [{ when: RUNS, say: '' }, { say: 'The plant shut main feed off after the trip. Press SCRAM once to reset it. Then, on the At power tab, press RESTORE under SG FEED.', hl: ['MFW Restore'] }],
+        xenon_pct_eq: [{ when: RUNS, say: '' }, { say: 'The reactor ran not long ago, and xenon still absorbs neutrons. With 920 ppm of boron it does not start, or the rods end too far out to raise power afterwards. Wait until most of the xenon is gone, a little over two plant-days after full power.' }] } },
+    { id: 'raise', group: 'run', walk: 'pwr_raise_power', part: 'Startup Part 3', title: 'Raise power', desc: '10 % to full power', ready: true, own: true,
+      also: [{ p: 'boron_ppm', op: '>', v: 900, text: 'Boron above 900 ppm, the first number you type' }, { p: 'ir_high_blocked', op: '>', v: 0.5, text: 'IR HIGH FLUX reads BLOCKED', says: 2 }, { p: 'pr_low_setpoint_blocked', op: '>', v: 0.5, text: 'PR HIGH (LOW SETPT) reads BLOCKED', says: 2 }],
+      unmet: {
+        power_pct: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'Reactor power is too low.', go: ['startup'] }],
+        mwe_output: [{ when: OFF, say: '' }, { say: 'The turbine makes no power yet. Startup tab: press LATCH, then type 10 in LOAD.', hl: ['Turbine — Latch'] }],
+        control_bank_steps: [{ when: { p: 'mwe_output', op: '>=', v: 98.5 }, say: 'The plant is already at full power.', go: ['hold', 'lower'] }, { say: 'The rods are almost out, so they cannot warm the water any more. This procedure needs the rods deeper and more boron.' }],
+        boron_ppm: [{ when: OFF, say: '' }, { when: { p: 'mwe_output', op: '>=', v: 98.5 }, say: '' }, { say: 'The numbers in the steps do not fit this plant. Typing 900 would add boron and shut the reactor down.' }],
+        ir_high_blocked: [{ when: OFF, say: '' }, { say: 'Startup tab: press TRIP BLOCKS, then BLOCK on that row.', hl: ['Trip Blocks'] }],
+        pr_low_setpoint_blocked: [{ when: OFF, say: '' }, { say: 'Startup tab: press TRIP BLOCKS, then BLOCK on that row.', hl: ['Trip Blocks'] }] } },
+    { id: 'hold', group: 'run', walk: 'pwr_hold_power', part: 'Hold Full Power', title: 'Hold full power', desc: 'While xenon builds up', ready: true, own: true,
+      unmet: {
+        mwe_output: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'The plant is not at full power yet.', go: ['raise'] }],
+        boron_ppm: [{ when: { p: 'mwe_output', op: '<', v: 98.5 }, say: '' }, { say: 'Xenon has settled on this plant, so there is nothing to make up for. Leave the plant as it is.', go: ['lower'] }] } },
     { id: 'lower', group: 'run', walk: 'pwr_lower_power', part: 'Shutdown Part 1', title: 'Lower power', desc: 'Full power to 15 MW', ready: true, own: true,   // MEASURED 2026-12-28, the walkthrough on plants not its own: xenon not settled at 915 ppm, after Raise power, rods 60 steps in, from 80 MW: finished. From 50 MW and 10 MW: tripped, its first stage raises the load to 75. Six hours after Raise power, left alone, the water at 500 °F: tripped. 75 MW and 560 °F are CHOSEN between the starts that finished (80 MW, 566 °F) and those that did not; the edge itself was not looked for
       also: [{ p: 'load_cmd_mwe', op: '>', v: 75.5, text: 'Load above 75 MW, the first stage' }, { p: 'tavg_c', op: '>', v: 293.33, text: 'Coolant temp above 560 °F' }, { p: 'feed_coupled', op: '>', v: 0, text: 'Main feed in AUTO' }],
       unmet: {
@@ -43,11 +73,27 @@
           { say: 'Skip the stages above your Load: type no Load higher than the one you have.' }],
         tavg_c: [{ when: OFF, say: '' }, { when: { p: 'load_cmd_mwe', op: '<', v: 75.5 }, say: 'Normal at this load.' }, { say: 'The water is too cool. Warm it first.', go: ['hold'] }],
         feed_coupled: [{ when: OFF, say: 'Main feed is not used while the reactor is shut down.' }, { say: 'At power tab: press AUTO under SG FEED.', hl: ['SG Feed AUTO'] }] } },
-    { id: 'shutdown', group: 'run', walk: 'pwr_shutdown', part: 'Shutdown Part 2', title: 'Shut the reactor down', desc: '15 MW to Hot Standby' },
-    { id: 'cooldown', group: 'run', walk: 'pwr_cooldown', part: 'Shutdown Part 3', title: 'Cool the plant down', desc: 'Hot Standby to Cold Shutdown', troubles: ['cooldown.blocks_released'] },
+    { id: 'shutdown', group: 'run', walk: 'pwr_shutdown', part: 'Shutdown Part 2', title: 'Shut the reactor down', desc: '15 MW to Hot Standby', ready: true, own: true,
+      unmet: { power_pct: [{ when: OFF, say: 'The reactor is already shut down.', go: ['cooldown', 'startup', 'heatup'] }, { when: { p: 'power_pct', op: '>', v: 30 }, say: 'Lower the power first.', go: ['lower'] }, { say: 'Reactor power is below 9 % already. You can shut the reactor down from here too.' }] } },
+    { id: 'cooldown', group: 'run', walk: 'pwr_cooldown', part: 'Shutdown Part 3', title: 'Cool the plant down', desc: 'Hot Standby to Cold Shutdown', troubles: ['cooldown.blocks_released'], ready: true, own: true,
+      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'sg_level_pct', op: '>', v: 30, text: 'Water in the steam generator: Steam gen. level above 30 %', says: 1 }, { p: 'steam_dump_press_mode', op: '>', v: 0.5, text: 'STEAM DUMP in AUTO, holding Steam pressure', says: 2 }],
+      unmet: {
+        power_pct: [COOLS, { say: 'The reactor is still running.', go: ['shutdown', 'lower'] }],
+        tavg_c: [{ when: RUNS, say: '' }, { when: { p: 'tavg_c', op: '<', v: 95 }, say: 'The plant is already cold.', go: ['heatup'] }, { when: { p: 'tavg_c', op: '<', v: 278 }, say: 'The plant is partly cooled. Read the steps and begin at the first one that is not done yet.' }, { say: 'The water is still too hot. Startup tab: press AUTO under STEAM DUMP and wait.', hl: ['Steam Dump — Auto'] }],
+        pump_flow_pct: [{ when: { p: 'tavg_c', op: '<', v: 278 }, say: '' }, { say: 'Heatup, cooldown tab: press ON under RCP.', hl: ['RCP — On'] }],
+        sg_level_pct: [{ say: 'Startup tab: press AUTO under AUX FEED WATER and wait.', hl: ['AFW — Auto'] }],
+        steam_dump_press_mode: [{ when: RUNS, say: '' }, { when: { p: 'tavg_c', op: '<', v: 278 }, say: '' }, { say: 'Startup tab: press AUTO under STEAM DUMP, even if it is already green. After a trip it still holds Coolant temp until you press it.', hl: ['Steam Dump — Auto'] }] } },
     { id: 'xenon', group: 'run', title: 'Start again after a trip', desc: 'With xenon in the core' },
-    { id: 'pressure', group: 'systems', walk: 'pwr_pressure_control', part: 'Pressure Control', title: 'Control the pressure by hand', desc: 'Heaters and spray, then AUTO' },
-    { id: 'sg_level', group: 'systems', walk: 'pwr_sg_level', part: 'Steam Generator Level', title: 'Control the steam generator level by hand', desc: 'Feed by hand, then AUTO' },
+    { id: 'pressure', group: 'systems', walk: 'pwr_pressure_control', part: 'Pressure Control', title: 'Control the pressure by hand', desc: 'Heaters and spray, then AUTO', ready: true, own: true,
+      also: [{ p: 'mwe_output', op: '>', v: 98.5, text: 'Full load: Output 100 MW' }],
+      unmet: {
+        pressure_mpa: [{ when: { p: 'tavg_c', op: '<', v: 278 }, say: 'The plant is not hot.', go: ['heatup'] }, { say: 'At power tab: type 2235 in SET PZR PRESSURE, press AUTO under HEATER and SPRAY, and wait.', hl: ['Pressure SP'] }],
+        pump_flow_pct: [{ say: 'Heatup, cooldown tab: press ON under RCP.', hl: ['RCP — On'] }],
+        mwe_output: [{ say: 'The steps work here too, but Subcooling is higher than they say: it is 43 °F only at full load.' }] } },
+    { id: 'sg_level', group: 'systems', walk: 'pwr_sg_level', part: 'Steam Generator Level', title: 'Control the steam generator level by hand', desc: 'Feed by hand, then AUTO', ready: true, own: true,
+      unmet: {
+        mwe_output: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'The feed numbers in the steps fit 50 MW. Bring the load there first.', go: ['raise', 'lower'] }],
+        sg_level_pct: [{ when: OFF, say: '' }, { say: 'At power tab: press AUTO under SG FEED and wait for 65 %.', hl: ['SG Feed AUTO'] }] } },
     { id: 'boron', group: 'systems', title: 'Change the boron', desc: 'How much, and how long it takes' },
     { id: 'dump', group: 'systems', title: 'Use the steam dump', desc: 'Remove heat without the turbine' },
     { id: 'rhr', group: 'systems', title: 'Use the cooldown system (RHR)', desc: 'Remove heat from a cool plant' },
@@ -140,8 +186,8 @@
   /* ---- readings, in US units; the page turns them where SI is chosen */
   var NAME = { power_pct: 'Reactor power', mwe_output: 'Output', load_cmd_mwe: 'Load', feed_coupled: 'Main feed', pzr_level_pct: 'Pressurizer level', tavg_c: 'Coolant temp', pressure_mpa: 'Primary pressure', control_bank_steps: 'Control rods', boron_ppm: 'Boron', pump_flow_pct: 'Coolant flow', sg_level_pct: 'Steam gen. level' };
   function fmt(p, v) {
-    if (v == null || !isFinite(v)) return '\u2014'; if (/_coupled$/.test(p)) return v ? 'AUTO' : 'not in AUTO';
-    return /_mpa$/.test(p) ? Math.round(v * 145.038) + ' psi' : /_c$/.test(p) ? Math.round(v * 9 / 5 + 32) + ' \u00b0F' : /mwe/.test(p) ? Math.round(v) + ' MW' : /_pct$/.test(p) ? (Math.abs(v) < 9.95 ? v.toFixed(1) : Math.round(v)) + ' %' : /_ppm$/.test(p) ? Math.round(v) + ' ppm' : String(Math.round(v));
+    if (v == null || !isFinite(v)) return '\u2014'; if (/_coupled$|_auto$/.test(p)) return v ? 'AUTO' : 'not in AUTO'; if (/_blocked$/.test(p)) return v ? 'BLOCKED' : 'not blocked'; if (p === 'steam_dump_press_mode') return v ? 'Steam pressure' : 'not Steam pressure'; if (p === 'mfw_isolated') return v ? 'amber' : 'dark';
+    return /_mpa$/.test(p) ? Math.round(v * 145.038) + ' psi' : /_c$/.test(p) ? Math.round(v * 9 / 5 + 32) + ' \u00b0F' : /mwe/.test(p) ? Math.round(v) + ' MW' : /_pct(?:_eq)?$/.test(p) ? (Math.abs(v) < 9.95 ? v.toFixed(1) : Math.round(v)) + ' %' : /_ppm$/.test(p) ? Math.round(v) + ' ppm' : String(Math.round(v));
   }
 
   /* ---- does it fit the plant now?  grade(pred) -> { met, value }: the Instructor layer's own (instrument first), given by the caller */
@@ -151,7 +197,7 @@
   /* the conditions as they stand: [{ met, value, say, go, hl }] */
   function state(id, grade) {
     var e = entry(id), linked = {};
-    var R = checks(id).map(function (q) { var g = grade(q), u = g.met ? null : ((e.unmet || {})[q.p] || []).filter(function (x) { return !x.when || list(x.when).some(function (w) { return grade(w).met; }); })[0], go = u ? offer(u.go, grade) : null; if (go && linked[go]) go = null; if (go) linked[go] = 1;
+    var R = checks(id).map(function (q) { var g = grade(q), u = g.met ? null : ((e.unmet || {})[q.p] || []).filter(function (x) { var is = function (L) { return list(L).some(function (w) { return grade(w).met; }); }; return (!x.when || is(x.when)) && !is(x.unless); })[0], go = u ? offer(u.go, grade) : null; if (go && linked[go]) go = null; if (go) linked[go] = 1;
       return { met: !!g.met, value: g.value, p: q.p, say: u ? u.say : '', go: go, hl: u && u.hl || [] }; });
     return { rows: R, ok: R.every(function (r) { return r.met; }) };
   }
