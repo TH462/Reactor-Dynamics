@@ -590,7 +590,7 @@ function machines(ck) {
   var sad = rt.find(function (q) { return /^M\d+,25 h6 l2,8 h-10 Z$/.test(D(q)); }), hol = rt.find(function (q) { return /^M7,4 H43 /.test(D(q)); }), shown = function () { return [hol[1]].concat(cl(/^rt-rim/), cl(/^rt-drip/)).map(function (q) { return q.style.display === 'none' ? 0 : 1; }).join(''); };
   var seen = [[false, 'steam'], [true, 'steam'], [true, 'water'], [false, 'water']].map(function (q) { rt.update({ receiving: q[0], contents: q[1] }); return shown() + (q[0] ? hol[1].attrs.fill : ''); }).join(' ');
   ck('the relief tank stands on two saddles, dry at rest; receiving, it shows a wash in the phase\'s color, two drips and a lit rim, and no level', sad.length === 2 && hol.length === 2 && seen === '0000 1111#8a949a 1111#2a6fb8 0000' && !rt.find(function (q) { return /water|surface|level/.test(q.attrs['data-role'] || ''); }).length, [sad.length, hol.length, seen].join(' '));
-  [true, false].forEach(function (classic) { vesselWays(ck, classic); }); vesselArt(ck);
+  vesselWays(ck, true); if (suite.vessel !== false) { vesselWays(ck, false); vesselArt(ck); }   // an injection in a file the new vessel does not read skips it
 }
 /* the reactor vessel is drawn two ways: the classic board keeps 1.12's, the new board has its own (2026-12-28) */
 function vessel(classic, cfg) { RD.BoardChoice = { classic: classic }; var V = build('Reactor Vessel v2', cfg); delete RD.BoardChoice; V.role = function (r) { return below(V.el, function (q) { return q.attrs['data-role'] === r; }); }; return V; }
@@ -980,7 +980,7 @@ var blind = 0;
 if (!fail) MUTS.forEach(function (m) {
   var src = FILES[m[1]] || SRCS[m[1]], s = src.replace(m[2], m[3]), red = 0;
   if (s === src) { blind++; console.log('  ANCHOR MISS  ' + m[0]); return; }
-  (0, eval)(s); glow(); suite.quick = !STEAMY[m[1]]; suite(function (n, ok) { if (!ok) red++; }); (0, eval)(src); glow();
+  (0, eval)(s); glow(); suite.quick = !STEAMY[m[1]]; suite.vessel = /^(std_pipe|board_h|reactor_vessel|pwr_board_wiring)$/.test(m[1]); suite(function (n, ok) { if (!ok) red++; }); (0, eval)(src); glow();
   if (!red) blind++;
   console.log((red ? '  caught     ' : '  BLIND TO   ') + m[0] + (red ? '  (' + red + ' red)' : ''));
 });
