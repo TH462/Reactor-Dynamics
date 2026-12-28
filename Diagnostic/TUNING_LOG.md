@@ -36,6 +36,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - TRAP: a line that belongs to every row (`rows` all) becomes a row's `home` and takes its mark. `S.home` skips `sd`; so does any test that takes "the last entry of `do`".
 - TRAP: with `_sdOn` cut, `awaiting_ack` never shows with the rods moving, because the player presses Continue within 3 s. The damage shows one step later; assert that the step did not move on.
 - TRAP: a latch kept by the button and not by the plant is false after every reset and load. `latchT` in `pwr_board_wiring.js` gives the press one plant-second, then the plant decides.
+- Found on the way: `verify_phone_step_line_ui` was red on rc7 (22 of 122): the closed line of Startup Part 3 step 1 was one word too long for four phone sizes on the new board. It ends "Do not press them." now. `INJECT=ckl_leave_rods_withdraw` in `run_checklist` had gone blind; it is red again.
 - Gates: new `run_ckl_put_right`, `verify_put_right_ui`; `verify_number_box_ui` 31 to 37, `run_coach` 97 to 99.
 
 ## Session log — 2026-12-27-develop-i (lane/pt6ui: the Free Play points of the rc6 play test)

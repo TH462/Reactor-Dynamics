@@ -224,7 +224,8 @@ var SEEN = [];
  ['...a moved threshold is noticed', numbers, function (x) { LP(x, 3).s.accs[2].v += 1; }],
  ['...a moved Load is noticed', numbers, function (x) { LP(x, 4).s.do[1].t = LP(x, 4).s.do[1].t.replace('30', '35'); }],
  ['no order and no limit is only behind More', hidden, function (x) { LP(x, 2).s.learn += ' Tap INSERT 9 times if Control rods read above 600.'; }],
- ['...an action moved off the face is noticed', hidden, function (x) { LP(x, 5).s.learn += ' If the card reads ARMED, press AUTO.'; LP(x, 5).s.do.pop(); }],
+ /* the last three lines are the shutdown rods' (RD.CKL_SD) */
+ ['...an action moved off the face is noticed', hidden, function (x) { LP(x, 5).s.learn += ' If the card reads ARMED, press AUTO.'; LP(x, 5).s.do.splice(-4, 1); }],
  ['...a listed sentence whose number changed is noticed', hidden, function (x) { LP(x, 3).s.learn = LP(x, 3).s.learn.replace('1775', '1875'); }],
  ['every step has its text for "More information", and it repeats no action, check, alarm or waiting time', repeats, function (x) { LP(x, 2).s.learn += ' ' + LP(x, 2).s.do[1].t; }],
  ['...a check', repeats, function (x) { LP(x, 3).s.learn += ' You see ' + LP(x, 3).s.accs[0].tick + ' and ' + LP(x, 3).s.accs[1].tick + '.'; }],
@@ -233,7 +234,7 @@ var SEEN = [];
  ['...an order', repeats, function (x) { LP(x, 3).s.learn += ' Watch the water.'; }],
  ['...a step without the text', repeats, function (x) { delete LP(x, 3).s.learn; }],
  ['no action says the time that stands beside the checks', timed, function (x) { LP(x, 3).s.do[0].t += ' It takes about 7 plant-minutes.'; }],
- ['...a pace taken off the face is noticed', hidden, function (x) { var d = act(LP(x, 2), 'tap INSERT'); d.t = d.t.replace(' 3 times', ''); d.line = ''; LP(x, 2).s.do.pop(); }],
+ ['...a pace taken off the face is noticed', hidden, function (x) { var d = act(LP(x, 2), 'tap INSERT'); d.t = d.t.replace(' 3 times', ''); d.line = ''; LP(x, 2).s.do.splice(-4, 1); }],
  ['every reading an action or a More line watches is one the layer can read', readable, function (x) { LP(x, 4).s.more_if[1].p = 'sg_pressure_mpa'; }],
  ['...and an unreadable `until` is noticed', readable, function (x) { LP(x, 4).s.do[1].until.p = 'load_typed_mwe'; }],
  ['a kept limit that holds Continue is named by the marked action and by the one line', kept, function (x) { LP(x, 2).s.do.shift(); }],

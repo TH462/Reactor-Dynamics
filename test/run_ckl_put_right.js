@@ -20,7 +20,7 @@ function tapped(leg, ic, step, at, react) {
     now = s.metadata.sim_time; var c = s.instructor.checklist, st = P(leg).steps[i], g = sdRods(s);
     if (i === step - 1 && tapT == null) { if (stepT == null) stepT = now; if (at === 'start' && now - stepT > 2 || typeof at === 'number' && now - stepT > at * 60) tap(); return; }
     if (tapT == null) return; o.low = Math.min(o.low, g.steps); if (now <= tapT + 1) return;
-    if (g.moving || g.steps < 626.5) { var l = S.lineAct(st, S.nextRow(st, c.accs), c), k = /^Shutdown rods are (going in|not all|going back)/.exec(l); if (c.awaiting_ack || c.acc_met) o.lit++; if (i !== step - 1) o.left++; if (now > tapT + 70 && s.metadata.time_acceleration > 10) o.fast++;
+    if (g.moving || g.steps < 626.5) { var l = S.lineAct(st, S.nextRow(st, c.accs), c), k = /^Reactor tab: Shutdown rods are (going in|not all|going back)/.exec(l); if (c.awaiting_ack || c.acc_met) o.lit++; if (i !== step - 1) o.left++; if (now > tapT + 70 && s.metadata.time_acceleration > 10) o.fast++;
       if (k) { if (o.lines.indexOf(k[1]) < 0) o.lines.push(k[1]); } else if (o.other.indexOf(l) < 0) o.other.push(l); }
     else if (obey != null && o.back == null) o.back = Math.round((now - tapT) / 6) / 10; } });
   o.end = r.end; o.min = r.min; o.circle = r.circ.bad || null; o.good = r.end === 'complete' && !r.unknown.length && !r.circ.bad && tapT != null && o.back != null && !o.lit && !o.left && !o.fast && !o.other.length && o.lines.join() === 'going in,going back'; return o;
