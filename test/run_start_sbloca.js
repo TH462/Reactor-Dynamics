@@ -237,11 +237,11 @@ ck('hands off: the RCP and steam-dump rows never check; the core stays covered',
 }
 
 /* 4. RCPs LEFT ON, cooldown as the list (the second mistake route), and WHAT THE RCP ROW SAYS THE TRIP DOES. MEASURED on all three
- * seeds: level over 10 % at 1 h 31 min with the pumps off, never in 3 h with them on. The trip has a cost and 02 section 5.6 says it:
+ * seeds: level over 10 % at 1 h 31 min with the pumps off, never in 3 h with them on (#976, 2026-12-28: 1 h 39 to 1 h 43 min on five seeds, the head's extra steam holds the level down longer; bound 6000 -> 6600 s). The trip has a cost and 02 section 5.6 says it:
  * with them on the water bottoms at 68 % against 54 %. */
 if (sec('4')) {
 var rc = ride(42, { end: 10800, rcp: INJ === 'rcpon_off', cd: 'ramp' });
-ck('the RCP row: the core stays covered with the pumps on or off, and pressurizer level comes back only with them off', rc.unc === 0 && !rc.dmg && rc.L10 === null && typ[42].unc === 0 && typ[42].L10 !== null && typ[42].L10 < 6000,
+ck('the RCP row: the core stays covered with the pumps on or off, and pressurizer level comes back only with them off', rc.unc === 0 && !rc.dmg && rc.L10 === null && typ[42].unc === 0 && typ[42].L10 !== null && typ[42].L10 < 6600,
    'level over 10 % at ' + mmss(typ[42].L10) + ' off, ' + mmss(rc.L10) + ' on; uncovered ' + typ[42].unc + ' and ' + rc.unc, 'rcpon_off');
 ck('RCPs left on (02 section 5.6): the water bottoms at least 8 points higher than on the route', rc.invMin - typ[42].invMin > 8, rc.invMin.toFixed(1) + ' % vs ' + typ[42].invMin.toFixed(1) + ' %', 'rcpon_off');
 }

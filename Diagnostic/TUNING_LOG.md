@@ -34,6 +34,9 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - **The head stands at 578 °F (303 °C) at full power, was 551 (288).** Guide tubes stir it: `headStir` in `pwr2_loop.js`, carried in the ring solve too. Sources, table and declared limits: `PWR2_VALIDATION.md` section 143.
 - **OPEN, a decision: Ginna measured 590.5 °F in 1982** at a cold leg like ours (ML20090F934). The 575 to 580 °F of the issue may belong to a cooler plant. By that share ours would be near 600 °F; one constant.
 - **With the pumps off the head used to stay at its temperature for ever.** Now about 4 h, from Ginna's own record of that day.
+- **Texts that no longer held, corrected with the measured value** (all eight reds were green on the base commit): Three Mile Island's last steps ~11 h and ~12 h (were ~10 h 30, ~11 h 45; eight seeds, 610 to 697 min and 677 to 766); outside steam break 27 to 42 min and 17 to 26 % (28 to 42, 17 to 27); Lower Power 4 lists Pressurizer Pressure Low.
+- Outside steam break, main steam valve shut at 75 s: level now passes 17 % on two seeds of three and letdown isolates. The list's letdown row covers it: pressure back at 41 min with it, 49 without and the pressurizer solid at 51.
+- FOUND, older than this change: Raise Power 3 called its own pressure dip a surprise below 2100 psi (14.48 MPa). The good route reaches 2059 to 2067 psi, and 2065 on the plant before (seed 11). Floor 2040 now.
 - `run_pwr2_reactor`'s replay fixture settles for 180 s, was 120: residual 10.3 kW against a bar of 10, 5.1 now. The bar did not move.
 - TRAP: the ring solve has its own copy of every side flow. A new one in `stepLoop`'s list alone vanishes on exactly the steps where a break runs.
 - TRAP: a test fixture whose plenum boils carries only the liquid share; it read as a solver losing 30 %.

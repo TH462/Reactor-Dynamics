@@ -62,7 +62,7 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the auxiliary feedwater (AFW) valve, 8 min.** Click the yellow tag to lift it, then click the valve. The steam generator is where the core's heat goes. If you never open the valve, the fuel is damaged at 1 h 30 min, 40 minutes sooner.
 
-**Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1166 psi (8.04 MPa) and falling, **SUBCOOLING MARGIN** is 14 °F (7.8 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
+**Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1160 psi (8.00 MPa) and falling, **SUBCOOLING MARGIN** is 13 °F (7.2 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 
 **Press OFF beside the reactor coolant pump, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
 
@@ -74,11 +74,11 @@ The list gives the steps in the order of 1979. These are the reasons, with what 
 
 **Open the block valve, about 7 h 30 min.** Hydrogen fills the top of the loop, so water cannot go round. The open valve lets the gas out to containment. It also lowers the pressure, so the injection pumps can push more water in.
 
-**Close it, about 10 h 30 min.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
+**Close it, about 11 h.** The alarm **Containment Hydrogen Above Flammability Limit**, called the hydrogen alarm in the list, tells you that most of the gas has left. If you close the valve sooner, the gas stays in the loop.
 
 **Press AUTO under HEATER, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 
-**Press STOP on ECCS, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP on ECCS, about 12 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 
 **Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).
 

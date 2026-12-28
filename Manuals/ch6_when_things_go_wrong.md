@@ -145,7 +145,7 @@ The scenario **Small-break LOCA** uses a hole of 0.62 in² (4 cm²) and the rule
 
 **What happened.** A tube breaks, and high-pressure coolant runs into the steam side. The menu offers a hole of 0.268 in² (1.73 cm²). One tube broken right through is 0.671 in² (4.33 cm²).
 
-**What you see.** Pressurizer Pressure Low at 12 seconds, a trip at 50 seconds, injection at 1 min 6 s. The pressurizer empties. The steam generator level rises, passes 88 % at 3 min 39 s and reaches 100 % by 10 minutes. Containment pressure does not move. That tells you the coolant went to the steam side.
+**What you see.** Pressurizer Pressure Low at 12 seconds, a trip at 50 seconds, injection at 1 min 6 s. The pressurizer empties. The steam generator level rises, passes 88 % at 3 min 49 s and reaches 100 % by 10 minutes. Containment pressure does not move. That tells you the coolant went to the steam side.
 
 **What to do.**
 

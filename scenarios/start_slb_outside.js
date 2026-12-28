@@ -87,10 +87,12 @@
           // run full and pay 16.7 kW of loss and 1.5 of bypass spray). MSIV shut at 1:40: 47:24 / 47:30.
           // Before: 'by 28 min' (layman replay 2026-12-15: at 1x the tile read 2,198 at 27:14, unticked): 2,215-2,217 psi at 28:00 at 1x / 10x / 60x.
           // The time holds for SHUT at 55-75 s (seeds 42 / 7 / 123, 2026-12-27): 28:30-29:00 at 55 s, 30:48-31:06 at 60, 33:36-34:06 at 65, 37:03-37:39 at 70, 40:30-41:06 at 75. Was 'by 34 min'.
-          ['28–42 min', 'Primary pressure is back at 2,200 psi, and the plant is stable.', 'The pressurizer heaters bring it back. With the valve shut 40 s late, this takes 45 min to an hour.',
+          // #976 (2026-12-28, hot water in the vessel head), same seeds: 27:24-27:54 at 55 s, 29:48-30:24 at 60, 33:06-33:48 at 65, 36:48-37:21 at 70, 39:51-41:24 at 75. At 75 s level now passes 17 % on two seeds of
+          // three and letdown isolates; left shut, pressure is back at 48:00-49:06 and the pressurizer is solid at 51 min. The letdown row above is what a player follows, and with it the times hold. Was '28–42 min'.
+          ['27–42 min', 'Primary pressure is back at 2,200 psi, and the plant is stable.', 'The pressurizer heaters bring it back. With the valve shut 40 s late, this takes 45 min to an hour.',
             { done: { id: 'stable', ch: 'instr', p: 'primary_pressure', min: 15.168, after: 'feed' }, hl: ['Plant Pressure', 'Tavg', 'Pressurizer Heater — Auto'] }]] }],
-      /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". The tile, 2026-12-27, seeds 42 / 7 / 123: 26.5-26.8 % shut at 55 s, 24.2-24.9 at 60, 22.1-22.6 at 65, 19.9-20.4 at 70, 17.7-18.5 at 75. */
-      end: 'With the valve shut near 1 min, Pressurizer level falls to 17–27 % and comes back. With the valve left open, the break empties the pressurizer by 2½ min.',
+      /* MEASURED post-heat-sinks seeds 42 / 7: MSIV at 1 min, PRESSURIZER LEVEL bottoms 24.0 / 24.6 % at 1:12 / 1:07; never shut, true level 0 at 2:19 both, the tile 0 at 2:23 / 2:24 (critic round 3), hence "by 2½ min". The tile, 2026-12-27, seeds 42 / 7 / 123: 26.5-26.8 % shut at 55 s, 24.2-24.9 at 60, 22.1-22.6 at 65, 19.9-20.4 at 70, 17.7-18.5 at 75. #976: 25.7-26.0, 23.4-24.1, 21.2-21.7, 18.9-19.5, 17.2-17.5. Was '17–27 %'. */
+      end: 'With the valve shut near 1 min, Pressurizer level falls to 17–26 % and comes back. With the valve left open, the break empties the pressurizer by 2½ min.',
       /* the closing line, once the last row is checked (RD.startVerdict): it takes the place of `end` */
       verdict: { after: 'stable', cases: [{ text: 'Done. One valve stopped this break. The lost steam cooled the plant, and cooler water takes less room, so Pressurizer level fell. Then the plant warmed up, and level and pressure came back.' }] }
     }
