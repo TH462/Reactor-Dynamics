@@ -54,7 +54,7 @@ The load cools the water at first, so you start with the water a few degrees war
 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: RATE does not read 2. Type 2 in RATE and press Enter.
-- 3.1 Type 90 in LOAD and press Enter at once: the falling boron warms the water, and the higher load takes that heat away.
+- 3.1 Type 90 in LOAD and press Enter. Do not wait: the falling boron warms the water, and the higher load takes that heat away.
 - 3.2 Type 860 in the BORON box and press Enter.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 3.3 Keep ΔREF between −7.0 and +7.0 while OUTPUT climbs to 90 MW.
@@ -80,7 +80,7 @@ Real plants switch rod control to automatic near 15 %. This simulator keeps the 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: The BORON target is not 860. Type 860 in the BORON box and press Enter.
 - 4.1 Type 1 in RATE and press Enter.
-- 4.2 Type 100 in LOAD and press Enter at once: the falling boron still warms the water, and the higher load takes that heat away.
+- 4.2 Type 100 in LOAD and press Enter. Do not wait: less boron and the rods you withdraw warm the water, and the higher load takes that heat away.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 4.3 Keep ΔREF between 0.0 and +7.0 until OUTPUT reads 100 MW.
   - If ΔREF is below 0.0, hold WITHDRAW until it reads above +2.0, then let go.
