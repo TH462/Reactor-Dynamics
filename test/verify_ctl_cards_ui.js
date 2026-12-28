@@ -22,7 +22,7 @@ function lib() {
     ctx = await B.newContext({ viewport: { width: w, height: h } }); if (store) await ctx.addInitScript(function (s) { Object.keys(s).forEach(function (k) { if (!localStorage.getItem(k)) localStorage.setItem(k, s[k]); }); }, store);
     p = await ctx.newPage(); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); p.hit = inj ? 0 : 1;
     if (inj) await p.route('**/' + inj[0] + '*', function (g) { var f = inj[0] === 'pwr_board.js' ? 'diagram/board/pwr_board.js' : inj[0], t = fs.readFileSync(path.join(ROOT, 'ui', f), 'utf8'); p.hit = t.split(inj[1]).length - 1; return g.fulfill({ contentType: /css$/.test(f) ? 'text/css' : 'text/javascript', body: t.replace(inj[1], function () { return inj[2]; }) }); });
-    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1&board=new&init=hot_full_power' + (qs || '')); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(700); await p.evaluate(lib);
+    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1' + (/board=classic/.test(qs || '') ? '' : '&board=new') + '&init=hot_full_power' + (qs || '')); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(700); await p.evaluate(lib);
   }
   var shut = function () { return ctx.close(); }, C = {};
 

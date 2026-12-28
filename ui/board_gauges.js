@@ -278,7 +278,9 @@
   function asked(id, s, f, drawn) {
     var ck = (s.instructor || {}).checklist, st = ck && !ck.complete ? stepNow(ck) : null, I = drawn || s.instruments || {}, o = null; if (!st) return null;
     var here = function (p) { if (p === 'tavg_tref_dev_c' && id === 'pp_dref') return [id]; var a = ASKS[p]; return a && a[0] === id && (!a[1] || fin(I.tref)) ? a : null; }, set = function (p, lo, hi, keep, n) { var q = here(p)[1] ? I.tref : 0; o = { lo: lo == null || lo <= -900 ? null : f.f(lo + q), hi: hi == null || hi >= 900 ? null : f.f(hi + q), keep: keep, id: ck.procedure_id + ck.step_index + (keep ? 'k' : 'a' + n) }; if (o.lo == null && o.hi == null) o = null; };
-    (st.do || []).some(function (d) { if (d.out && here(d.out.p)) { set(d.out.p, d.out.lo, d.out.hi, true); return true; } });
+    /* the continuous action of the step (1.12.0-rc5 keeps the range there: `stand`), from the moment it counts: before that nothing is asked */
+    var sd = st.stand, hf = sd && sd.hi_from, C = s.control_state || {}, on = sd && sd.out && !ck.trip_notice && (ck.stand || {}).s !== 'idle' ? [{ out: { p: sd.out.p, lo: sd.out.lo, hi: hf && fin(C[hf.p]) && !(C[hf.p] > hf.v) ? null : sd.out.hi } }] : [];   // the upper limit from its own load on (hi_from)
+    on.concat(st.do || []).some(function (d) { if (d.out && here(d.out.p)) { set(d.out.p, d.out.lo, d.out.hi, true); return true; } });
     if (!o) (st.accs || (st.acc ? [st.acc] : [])).some(function (a, i) { if ((ck.row_now || [])[i] || !here(a.p) || !fin(a.v)) return false; var t = a.tol || 0; if (a.op === '~') set(a.p, a.v - t, a.v + t, false, i); else if (/^>/.test(a.op)) set(a.p, a.v, null, false, i); else if (/^</.test(a.op)) set(a.p, null, a.v, false, i); return !!o; });
     if (o) { var n = function (v) { return show(v, f.d); }, w = o.keep ? 'keep ' : 'goal '; o.word = w + (o.lo == null ? 'below ' + n(o.hi) : o.hi == null ? 'above ' + n(o.lo) : n(o.lo) === n(o.hi) ? n(o.lo) : n(o.lo) + '–' + n(o.hi)); }
     return o;

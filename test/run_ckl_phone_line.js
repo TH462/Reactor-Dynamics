@@ -11,7 +11,7 @@ require('../engines/load_mode.js'); require('./load_pwr2.js');
 ['layers/control/control_kernel.js', 'layers/instructor_layer.js', 'layers/simulation_service.js', 'ui/manual_procedures.js'].forEach(function (f) { require(path.join(ROOT, f)); });
 var CIRC = require('./ckl_circle.js'), RD = globalThis.RD, S = RD.CklShort, pass = 0, fail = 0;
 function ck(n, ok, note) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (note ? '\n        ' + note : '')); }
-function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act[^"]*">([^<]*)</.exec(h); return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\b(?:Reactor|Primary|Inventory|Containment|Secondary|Turbine) tab: (\w)/g, function (q, c) { return c.toUpperCase(); }) : ''; }   /* the tab is where the player looks; the rest of the line is what they do */
+function lineOf(pr, ck2) { var h = S.line(pr, ck2), m = /class="ckl-line-act[^"]*">([^<]*)</.exec(h); return m ? m[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\b(?:Reactor|Primary pressure|Primary inventory|Containment|Secondary|Turbine) tab: (\w)/g, function (q, c) { return c.toUpperCase(); }) : ''; }   /* the tab is where the player looks; the rest of the line is what they do */
 
 /* opt: { react_s: seconds of the player's own time before a new line is acted on, max_min }
  * idle: [step, plant-minutes]: at the first "Press Continue" of that step the player walks away for that long and the clock runs on

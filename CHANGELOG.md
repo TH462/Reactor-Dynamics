@@ -34,6 +34,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **On the desktop every walkthrough step, Instructor line and accident start names the tab its control is really on**, by the name printed on the panel (HEATER, SG FEED, ECCS). A control that is always in view is given no tab.
 - In a 1366x768 window the boric acid tank is whole and the gauge figures stand clear of their arcs.
+- The gauges show the range a step asks you to keep again, after the change of the steps in 1.12.0-rc5; Load says how fast it is moving (−5/min) while it is on its way.
+- A valve an accident's list points at lights the tab with its button.
 - **The figures of the gauges at the top, ΔREF and Margin to trip no longer flicker at a steady plant**, at any speed: at most one change in 2 seconds, where Reactor power had 8. When the plant moves, the figure moves with it: a gauge always shows the reading the rest of the board shows, also after a pause, a Rewind and a loaded save.
 - On its phone layout the button "Go back to 60×" stands over the clock while the step's card is closed.
 

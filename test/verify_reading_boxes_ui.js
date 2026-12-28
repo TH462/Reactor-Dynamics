@@ -8,7 +8,7 @@
  * Run: node test/verify_reading_boxes_ui.js [-v: every box and what is nearest to it]
  */
 'use strict';
-var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', V = process.argv.indexOf('-v') > 0, pass = 0, fail = 0, MIN = 4, LESS = 2.5;
+var path = require('path'), URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&init=hot_full_power&dev=1', V = process.argv.indexOf('-v') > 0, pass = 0, fail = 0, MIN = 4, LESS = 2.5;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + d + ')' : '')); }
 /* in the page: the boxes, the other texts, the lines; screen pixels */
 function shapes() {

@@ -299,6 +299,7 @@
     var F = s.instruments || {}, T = s.true_state || {};
     if (id === '=temp') return { n: F.containment_temp == null ? '\u2014' : (si() ? F.containment_temp : F.containment_temp * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     if (id === '=fans') return { n: F.ctmt_fan_active ? pp() || small ? 'Emergency' : 'Emergency cooling' : fansOn(s) ? 'Running' : 'Stopped', u: '', c: '' };
+    if (id === '=way') { var lc = s.control_state || {}, ld = lc.load_cmd_mwe - lc.load_target_mwe, lr = lc.load_rate_mwe_min; return isFinite(ld) && Math.abs(ld) > 0.05 && (s.instruments || {}).turbine_tripped !== true && lr > 0 ? { n: (ld > 0 ? '+' : '\u2212') + +(+lr).toFixed(1), u: '/min', c: '' } : { n: '', u: '', c: '' }; }   // Load on its way: 96 typed and the output still 100 looked dead (play-test, 2026-12-26)
     if (id === '=tref') return { n: F.tref == null ? '\u2014' : (si() ? F.tref : F.tref * 9 / 5 + 32).toFixed(0), u: si() ? '\u00b0C' : '\u00b0F', c: '' };
     /* states that only a key of the panel said (owner, 2026-12-27: "A player should be able to understand the plant without looking at the control panel.") */
     if (MODE[id]) return lit(id); if (id === '=turb') return { n: F.turbine_tripped === true ? 'TRIPPED' : 'LATCHED', u: '', c: F.turbine_tripped === true ? '#ffd166' : '', odd: F.turbine_tripped === true };
@@ -365,7 +366,7 @@
     el = { stage: stage, col: pp() ? PP.col() : null, tabs: {}, bodies: {}, lend: [], copies: [], said: [], tags: {}, tiles: {}, hue: {}, near: null };
     Object.keys(LAY.flip).forEach(function (i) { tile(i).classList.add('cc-flip'); });
     var sys = LAY.o.where === 'systems';
-    if (sys) { [['pvAcidTank', small ? 'Boric acid ' : 'Boric acid', small ? -100 : 0, small ? 16 : 10, small ? 96 : 52], ['imrmsjta95r', small ? 'Volume' : 'Volume tank', 16, 13, 84], ['pvEdgeSi', small ? 'Injection' : 'Injection water', 12, small ? -24 : -26, small ? 100 : 124], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? -97 : -74, small ? -72 : -73, small ? 78 : 66], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (a[1] === 'Boric acid' || a[1] === 'Makeup water') t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
+    if (sys) { [['pvAcidTank', small ? 'Acid' : 'Boric acid', 0, small ? 16 : 10, 52], ['imrmsjta95r', small ? 'Volume' : 'Volume tank', 16, 13, 84], ['pvEdgeSi', small ? 'Injection' : 'Injection water', 12, small ? -24 : -26, small ? 100 : 124], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? -97 : -74, small ? -72 : -73, small ? 78 : 66], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (a[1] === 'Boric acid' || a[1] === 'Makeup water') t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
     else [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     wide = false; GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
@@ -559,7 +560,7 @@
   function part(x, y, g, pg) {
     var o = null, F = LAY.o.fans; Object.keys(HIT).forEach(function (n) { HIT[n].forEach(function (i) { if (!LAY.parts[i]) return;
       var a = LAY.parts[i]; if (o || !a || (pg && a[0] !== pg)) return;
-      if (x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) o = { k: a[0], m: n, i: i }; }); });
+      if (x >= a[1] - g && x <= a[1] + a[3] + g && y >= a[2] - g && y <= a[2] + a[4] + g) o = { k: a[0], m: pp() && i === 'imrpp2g2m8k' ? 'Auxiliary feed valve' : n, i: i }; }); });   // on the panel its key is with the valves
     if (!o && F && x > F[0][0] - 12 && x < F[1][0] + 12 && y > F[0][1] - 12 && y < F[2][1] + 12) o = { k: 'containment', m: 'Cooling' };
     return o;
   }
@@ -630,10 +631,12 @@
   }
   /* A walkthrough lights a control that may be on a page that is shut: then its tab is lit, and once it is
    * open the control. A reading is lit at its place on the diagram. */
+  /* a valve lit in the diagram: its key is on the panel, and a text names that tab (2026-12-27) */
+  var KEYOF = { porv: 'bdVlvPorv', imrppb3kuav: 'bdVlvBlock', imrpp99kx2y: 'bdVlvMsiv', imrpp2g2m8k: 'bdVlvAfw', imrppxt2aqd: 'bdVlvAccum' };
   function guide() {
     if (!el) return; var want = {}, lit = {};
     GLOW.forEach(function (c) { [].forEach.call(all('.' + c), function (h) {
-      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id;
+      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id; if (pp() && KEYOF[id]) id = KEYOF[id];
       if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1; if (lit[id] && pp() && !homeOf[id]) return;   // it stands in the diagram, not under a tab
      
       var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
@@ -712,7 +715,7 @@
     var log = document.getElementById('instrLog'), old = document.getElementById('ccNeed'); if (old) old.remove(); el.need = mk('section', 'cc-need'); el.need.id = 'ccNeed'; el.need.hidden = true; el.need.setAttribute('aria-label', 'Needs attention'); if (log) log.parentNode.insertBefore(el.need, document.getElementById('cklBtns'));
   }
   function needRoom(s, fresh) {   // under a walkthrough step the list keeps the height it grew to, to the end of the step (shell.css, "NEEDS ATTENTION")
-    var c = (s.instructor || {}).checklist, k = c ? c.procedure_id + c.step_index : '', h = el.need.style.minHeight; if (el.step !== k) { el.step = k; if (RD.BoardCol) RD.BoardCol.at = c ? ((((RD.MANUAL_PROCEDURES || {}).pwr2 || []).filter(function (p) { return p.id === c.procedure_id; })[0] || { steps: [] }).steps[c.step_index] || {}).at || '' : ''; el.need.style.minHeight = h = ''; fresh = true; }
+    var c = (s.instructor || {}).checklist, k = c ? c.procedure_id + c.step_index : (s.metadata || {}).start_script ? 'start' : '', h = el.need.style.minHeight; if (el.step !== k) { el.step = k; if (RD.BoardCol) RD.BoardCol.at = c ? ((((RD.MANUAL_PROCEDURES || {}).pwr2 || []).filter(function (p) { return p.id === c.procedure_id; })[0] || { steps: [] }).steps[c.step_index] || {}).at || '' : k ? 'emergency' : '';   /* the tab the texts say where a control stands on two: an accident's list says Emergency */ el.need.style.minHeight = h = ''; fresh = true; }
     if (k && fresh && !el.need.hidden && !(PH() && PH().active())) { var n = el.need.offsetHeight; if (n > 62 && n > (parseFloat(h) || 0)) el.need.style.minHeight = n + 'px'; }
   }
   function attention(todo, s) {

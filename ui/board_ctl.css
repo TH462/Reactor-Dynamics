@@ -184,3 +184,5 @@
 .app.pp-on .bd-split::after, .app.pp-on .bd-split:is(:hover, .bd-dragging)::after { width: 7px; height: 58px; border-radius: 4px; opacity: 1; background: repeating-linear-gradient(#1a232b 0 1.5px, #1a232b00 1.5px 5.5px) center / 5px 23.5px no-repeat, #8d9dab; transition: background-color .12s ease; }
 .app.pp-on .bd-split-h::after, .app.pp-on .bd-split-h:is(:hover, .bd-dragging)::after { width: 58px; height: 7px; background: repeating-linear-gradient(90deg, #1a232b 0 1.5px, #1a232b00 1.5px 5.5px) center / 23.5px 5px no-repeat, #8d9dab; } .app.pp-on .bd-split:is(:hover, .bd-dragging)::after { background-color: #c3d0da !important; }
 @media (max-width: 760px) { .pp-col > .cc-panel { --ol: calc(2 * var(--px)); } .pp-col .cc-pin::before, .pp-col .pp-low { border-left: var(--px) solid var(--card-line); border-radius: 10px; } }   /* the cards stand under the diagram: nothing to be attached to */
+/* Load on its way, at the right end of its title: "−30/min" beside TURBINE-GENERATOR */
+.pp-col .pp-side:has(> [data-rd="=way"]) { right: 3px; } .pp-col .pp-side > [data-rd="=way"] .cc-u { margin: 0 !important; }

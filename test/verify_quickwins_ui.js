@@ -432,7 +432,7 @@ function ck(name, ok, detail) {
    * INJECTION (2026-12-26): board_cards.css `.cc-tile:has(.bd-num-steps)` z-index out -> red; the 11 px over the tabs back to 4 -> red. */
   var zall = [], znar = [], zlow = []; for (var zvp of nb ? [1366, 1280] : [1366]) { if (zvp === 1280) { await z.ctx.close(); z = await session({ width: 1280, height: 720 }, '&board=new'); }
   if (nb) zlow.push(await z.page.evaluate(function () { var b = document.querySelector('.cc-pin [data-item="imro8rmka2y"] .bd-num-steps button:last-child'), r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, on = function (v) { var e = document.elementFromPoint(x, v); return !!e && e.closest('button') === b; }, u = 0, d = 0; while (u < 40 && on(y - u - 0.5)) u += 0.5; while (d < 40 && on(y + d + 0.5)) d += 0.5; return u + d; }));
-  for (var ztab of nb ? ['', 'reactor', 'primary', 'inventory', 'secondary', 'turbine', 'emergency'] : ['']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
+  for (var ztab of nb ? ['', 'startup', 'power', 'cooldown', 'emergency'] : ['']) { if (ztab) { await z.page.click('.cc-tab[data-tab="' + ztab + '"]'); await z.page.waitForFunction(function (t) { return RD.BoardCards.state().open === t; }, ztab); await require('./card_tabs').settled(z.page); }
   zall.push(await z.page.evaluate(function (nb) {
     var btns = [].slice.call(document.querySelectorAll('.pwr-board-stage .bd-num-steps button'));
     var bad = [], small = 0, shrunk = 0, stolen = 0, minZoneW = 1e9, minZoneH = 1e9, sc = parseFloat(getComputedStyle(document.querySelector('.pwr-board-stage')).transform.match(/matrix\(([^,]+)/)[1]);
@@ -470,9 +470,9 @@ function ck(name, ok, detail) {
       return L + R < 23.5 ? b.closest('[data-item]').getAttribute('data-item') + ' ' + (L + R) : null;
     }).filter(Boolean);
   })).map(function (q) { return zvp + ' ' + q; })); } }
-  if (nb) ck('QW6 the touch area of every step arrow is 24 px wide on the screen, beside another key too (1366x768, 1280x720)', !znar.length && zall.length === 14, znar.join(', ') || zall.length + ' tabs');
+  if (nb) ck('QW6 the touch area of every step arrow is 24 px wide on the screen, beside another key too (1366x768, 1280x720)', !znar.length && zall.length === 10, znar.join(', ') || zall.length + ' tabs');
   if (nb) ck('QW6 the lower arrow of Load is 24 px high too, clear of the tabs under it (the margin back to 11 -> red, 20 and 18)', zlow.length === 2 && Math.min.apply(0, zlow) >= 23.5, zlow.join(' '));
-  var zr = zall.slice(0, 7).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
+  var zr = zall.slice(0, nb ? 5 : 1).reduce(function (a, q) { return { n: a.n, seen: a.seen + q.seen, bad: a.bad + q.bad, shrunk: a.shrunk + q.shrunk, stolen: a.stolen + q.stolen, sc: q.sc }; });
   ck('QW6 every step arrow has a >= 24 px hit zone (11 px past its edge and to the right hit it), centre intact' + nw6,
      zr.seen >= (nb ? 30 : 4) && zr.bad === 0, JSON.stringify(zr));
   ck('QW6 the arrows themselves are drawn at their old size' + nw6, zr.shrunk === 0, JSON.stringify(zr));

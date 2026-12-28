@@ -290,7 +290,8 @@ function sweepCaptions(args) {
       // guarding: `nowrapCount` (the raw population — still catches "the selector matched
       // nothing") vs `nowrapTestable` (only elements this check can actually fail).
       if (el.clientWidth > 0) out.nowrapTestable++;
-      var dw = el.scrollWidth - el.clientWidth;
+      /* a text of an SVG drawing has no box of its own: its clientWidth is in the drawing's units, its scrollWidth in the page's. The gauges' names are held to their tile in newCaptions */
+      var dw = el instanceof SVGElement ? 0 : el.scrollWidth - el.clientWidth;
       if (dw > TOL) out.nowrapFails.push({ sel: (el.className || el.tagName) + '', text: textNode.nodeValue.trim().slice(0, 30), dw: dw });
     } else if (el.parentElement && el.parentElement.classList && el.parentElement.classList.contains('bd-text')) {
       out.textCount++;
@@ -343,21 +344,25 @@ function sweepCaptions(args) {
  * width of its own to overflow. INJ FLOW reads "Injection" now ("Inject" where the board is drawn small), in the Inventory tab and on the plant.
  * verify_card_board_ui.js (fits, over) measures more, but not at these window sizes. */
 function newCaptions(tabs) {
-  var out = { n: 0, plant: 0, bad: [], onPlant: [], inj: { tab: 0, plant: 0 } }, was = RD.BoardCards.state().open;
+  var pan = !!(RD.BoardCtl && RD.BoardCtl.col && RD.BoardCtl.col()); if (pan) tabs = Object.keys(RD.BoardCol.TABS);   // the desktop's panel (2026-12-27): four tabs, the boxes under the names ECCS and so on
+  var out = { n: 0, plant: 0, bad: [], onPlant: [], inj: { tab: 0, plant: 0 }, pan: pan }, was = RD.BoardCards.state().open;
   var stage = document.querySelector('.pwr-board-stage'), z = stage.getBoundingClientRect().width / stage.offsetWidth;
   var box = function (e) { var r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect(); };
   var up = function (e) { return e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden' && e.textContent.trim(); };
   var over = function (A, into) { A.forEach(function (a, i) { for (var j = i + 1; j < A.length; j++) { var c = A[j]; if (a.e.contains(c.e) || c.e.contains(a.e)) continue;
     var u = (Math.min(a.q.right, c.q.right) - Math.max(a.q.left, c.q.left)) / z, v = (Math.min(a.q.bottom, c.q.bottom) - Math.max(a.q.top, c.q.top)) / z;
     if (u > 1 && v > 0.36 * Math.min(a.q.height, c.q.height) / z) into.push(a.t + ' on ' + c.t + ' ' + u.toFixed(0) + ' px'); } }); };
-  tabs.forEach(function (k) { RD.BoardCards.show(k); var pn = document.querySelector('.cc-panel'), P = pn.getBoundingClientRect();
-    var L = [].filter.call(pn.querySelectorAll('.cc-title, .cc-lab, .cc-n, .cc-slot .bd-value'), up).map(function (e) { return { e: e, q: box(e), t: k + ' ' + e.textContent.trim().slice(0, 24), cap: !e.matches('.bd-value') }; });
+  tabs.forEach(function (k) { RD.BoardCards.show(k); var pn = document.querySelector('.cc-panel'), P = pn.getBoundingClientRect(), sl = pn.querySelector('.cc-slot');
+    var L = [].filter.call(pn.querySelectorAll('.cc-title, .cc-lab, .cc-n, .cc-slot .bd-value' + (pan ? ', .bd-box-title, .pp-text' : '')), up).map(function (e) { return { e: e, q: box(e), t: k + ' ' + e.textContent.trim().slice(0, 24), cap: !e.matches('.bd-value') }; });
     out.n += L.filter(function (x) { return x.cap; }).length;
-    L.forEach(function (x) { if (x.q.left < P.left || x.q.right > P.right + 0.5 || x.q.bottom > P.bottom + 0.5) out.bad.push(x.t + ' past the panel by ' + ((x.q.right - P.right) / z).toFixed(0) + ' px'); if (/^inventory Inject(ion)?$/.test(x.t)) out.inj.tab++; });
+    L.forEach(function (x) { if (x.q.left < P.left || x.q.right > P.right + 0.5 || x.q.bottom > P.bottom + 0.5 && !(sl.contains(x.e) && /auto|scroll/.test(getComputedStyle(sl).overflowY) && sl.scrollHeight > sl.clientHeight) /* a tab that scrolls */) out.bad.push(x.t + ' past the panel by ' + ((x.q.right - P.right) / z).toFixed(0) + ' px'); if ((pan ? /^emergency ECCS$/ : /^inventory Inject(ion)?$/).test(x.t)) out.inj.tab++; });
     over(L, out.bad); });
-  RD.BoardCards.show('inventory'); var W = document.querySelector('.pwr-board-wrap').getBoundingClientRect();
+  [].forEach.call(document.querySelectorAll('[data-item] .bg-gauge'), function (g) { var q = g.getBoundingClientRect(); [].forEach.call(g.querySelectorAll('text'), function (t) { var r = t.getBoundingClientRect(); if (r.width && (r.left < q.left - 0.5 || r.right > q.right + 0.5)) out.bad.push(t.textContent + ' past its gauge'); }); });
+  RD.BoardCards.show(pan ? 'emergency' : 'inventory'); var W = document.querySelector('.pwr-board-wrap').getBoundingClientRect();
   var T = [].filter.call(document.querySelectorAll('.cc-tag'), up).map(function (e) { return { e: e, q: box(e), t: e.textContent.trim().slice(0, 24) }; });
   out.plant = T.length; T.forEach(function (x) { if (x.q.left < W.left - 0.5 || x.q.right > W.right + 0.5) out.onPlant.push(x.t + ' outside'); if (/^Inject/.test(x.t)) out.inj.plant++; }); over(T, out.onPlant);
+  /* in these windows the flow of the pumps is behind "All", which needs a larger one: the pipe's own name says it */
+  if (pan) out.inj.plant = [].filter.call(document.querySelectorAll('.pwr-board-stage *'), function (e) { return !e.children.length && !e.closest('.pp-col') && /^[^A-Za-z]*Injection( water)?$/.test(e.textContent.trim()) && up(e); }).length;
   RD.BoardCards.show(was); return out;
 }
 var CAPTION_PIN_IDS = ['ims3xtrobbq', 'bdRhrCooldownRate', 'ims3w19984s'], NEW_PINS = CAPTION_PIN_IDS.slice(0, 2);
@@ -480,6 +485,7 @@ function ckCaptionSweep(tag, res, floor) {
     var nc = await page.evaluate(newCaptions, ['reactor', 'primary', 'inventory', 'containment', 'secondary', 'turbine', 'emergency']);
     ck(tag + ' [every tab]: the captions of the new board are there to measure', nc.n >= 60 && nc.plant >= 8, nc.n + ' in the panel, ' + nc.plant + ' on the plant');
     ck(tag + ' [every tab]: no caption leaves the panel or lies on another word', nc.bad.length === 0, nc.bad.length + ': ' + nc.bad.slice(0, 5).join('; '));
+    if (nc.pan) { var bk = await page.evaluate("(function () { var y = document.createElement('style'); y.textContent = '.bg-gauge text { letter-spacing: 9px; }'; document.head.appendChild(y); var r = (" + newCaptions + ")([]); y.remove(); return r.bad.length; })()"); ck(tag + ' INJECTED wide letters in the gauges -> a name past its gauge is noticed', bk > 0, bk); }
     ck(tag + ' [Inventory]: no name on the plant leaves the drawing or lies on another', nc.onPlant.length === 0, nc.onPlant.length + ': ' + nc.onPlant.slice(0, 5).join('; '));
     ck(tag + ' [Inventory]: Injection is named in the tab and on the plant (was INJ FLOW, #705)', nc.inj.tab === 1 && nc.inj.plant === 1, JSON.stringify(nc.inj));
     }

@@ -143,9 +143,9 @@ function boot() {
   var okKey = function (r) { var k = r.keyStuck, b = r.keyOpen, c = r.keyShut; return k[0] === 'open_porv_manual' && k[3] && b[0] === 'open_porv_manual' && b[2] > 3 && b[3] && c[0] === 'close_porv' && c[2] === 0 && !c[3]; };
   /* every valve worked from the drawing: drawn open and drawn shut (d), its indication agreeing or the other way round. A real mouse click on it, then on its key.
    * Block and accumulator valve have one field for both. -> [order by the click, tab open, section marked, key inside the mark, key's word, order by the key] */
-  var VALVES = { porv: ['bdVlvPorv', 'primary', 'Relief valves', 'close_porv', 'open_porv_manual'], imrpp99kx2y: ['bdVlvMsiv', 'secondary', 'Main steam valve', 'close_msiv', 'open_msiv'],
-    imrpp2g2m8k: ['bdVlvAfw', 'secondary', 'Auxiliary feed', 'set_afw_block:false', 'set_afw_block:true'], imrppb3kuav: ['bdVlvBlock', 'primary', 'Relief valves', 'close_block_valve', 'open_block_valve'],
-    imrppxt2aqd: ['bdVlvAccum', 'inventory', 'Accumulator', 'close_accumulator_valve', 'open_accumulator_valve'] };
+  var VALVES = { porv: ['bdVlvPorv', 'emergency', 'valves', 'close_porv', 'open_porv_manual'], imrpp99kx2y: ['bdVlvMsiv', 'emergency', 'valves', 'close_msiv', 'open_msiv'],
+    imrpp2g2m8k: ['bdVlvAfw', 'emergency', 'valves', 'set_afw_block:false', 'set_afw_block:true'], imrppb3kuav: ['bdVlvBlock', 'emergency', 'valves', 'close_block_valve', 'open_block_valve'],
+    imrppxt2aqd: ['bdVlvAccum', 'cooldown', 'accum', 'close_accumulator_valve', 'open_accumulator_valve'] };
   var oneField = { imrppb3kuav: 1, imrppxt2aqd: 1 };
   async function realDiscs(p) {
     var o = {};
@@ -162,7 +162,7 @@ function boot() {
       // the classic board takes two clicks to close the steam line valve; on the card board a second click would shut the tab again
       var clicks = id === 'imrpp99kx2y' && (agree ? d : !d) && !await p.evaluate(function () { return RD.BoardCards.state().on; }) ? 2 : 1;
       for (var c = 0; c < clicks; c++) await p.mouse.click(at[0], at[1]);
-      var key = '.cc-panel [data-item="' + VALVES[id][0] + '"] button', r = await p.evaluate(function (q) { var s = RD.BoardCards.state(), k = document.querySelector(q); return [SENT.splice(0).join(), s.open, s.mark, !!(k && k.closest('.cc-mark')), k && k.textContent.trim()]; }, key);
+      var key = '.cc-panel [data-item="' + VALVES[id][0] + '"] button', r = await p.evaluate(function (q) { var s = RD.BoardCards.state(), k = document.querySelector(q); return [SENT.splice(0).join(), s.open, s.mark, !!(k && k.closest('.cc-mark, .pp-mark')), k && k.textContent.trim()]; }, key);
       if (r[4] !== null) { await p.click(key); if (r[4] === 'CLOSE' && id === 'imrpp99kx2y') await p.click(key); r.push(await p.evaluate(function () { return SENT.splice(0).join(); })); }
       await p.mouse.move(5, 5); o[id + (d ? ' drawn open' : ' drawn shut') + (agree ? '' : ', word other')] = r;
     }

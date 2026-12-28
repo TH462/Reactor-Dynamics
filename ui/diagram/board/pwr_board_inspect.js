@@ -555,7 +555,7 @@
     pvAcidTee: e('Makeup Water', 'Plain water with no boron in it, from a tank outside the picture.',
       'It runs alone when boron is lowered, and together with boric acid when boron is added or lost water is replaced.', RX, '2.5'),
     pvRhrPump: e('Cooldown Pump', 'Pumps coolant from the hot leg through the cooler and back, once the reactor is shut down.',
-      'The cooldown procedure changes over to it below 350 °F (177 °C). It runs while the cooldown valve is open and there is power, and that valve cannot be opened above 440 psi (3.03 MPa).', RX, '2.7.3'),
+      'The cooldown procedure changes over to it below 350 °F (176.7 °C). It runs while the cooldown valve is open and there is power, and that valve cannot be opened above 440 psi (3.03 MPa).', RX, '2.7.3'),
     pvFlow: e('Coolant flow',
       'The water the reactor coolant pump moves round the loop, in gallons per minute, with the percent of full flow beside it.',
       'A running pump moves about 34,500 gpm (7,840 m³/h), cold or hot: that is 100 %. The board works this out from two instruments, ' +
