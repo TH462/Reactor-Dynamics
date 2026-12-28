@@ -3111,21 +3111,17 @@
     chartBuf.push({ t: gridT, at: s.metadata.sim_time, v: sv, tv: stv });
     var cutoff = ends_() || axis().len != null ? -Infinity : gridT - CHART_RECORD_SEC;   // the new board keeps the whole run ("All time"); the row budget below bounds it
     while (chartBuf.length > 2 && chartBuf[0].t < cutoff) chartBuf.shift();
-    // THIN THE OLD HALF rather than shortening the memory. Retention has to cover the widest
-    // window the current speed offers — 27 days of sim at 3600× — and at 0.2 s that is
-    // millions of rows. Recent history stays at full resolution and the older half is halved
-    // whenever the budget is exceeded, which is what a strip chart's paper does anyway: the
-    // part you are reading is fine, the part scrolling away is coarse. Cost is bounded at
-    // CHART_ROW_BUDGET rows at ANY acceleration or window.
-    while (chartBuf.length > CHART_ROW_BUDGET) {
-      var keep = [], half = chartBuf.length >> 1;
-      for (var ti = 0; ti < chartBuf.length; ti++) {
-        if (ti >= half || (ti & 1) === 0) keep.push(chartBuf[ti]);
-      }
-      if (keep.length === chartBuf.length) break;   // cannot thin further — bail rather than spin
-      chartBuf = keep;
-    }
+    // THIN THE OLD HALF rather than shortening the memory: the part being read is fine, the part scrolling away is coarse. Cost is bounded at CHART_ROW_BUDGET rows at ANY acceleration or window.
+    if (chartBuf.length > CHART_ROW_BUDGET) chartBuf = chartThin(chartBuf);
     drawChart();
+  }
+
+  /* The older half keeps at most half its rows, EVENLY SPACED IN TIME. Until 2026-12-28 it kept every second row, and each further pass halved the same old rows again: MEASURED on A Day on the Grid at T+9 h, one row at T+0 and then
+   * none before T+5 h 35 min, so step 8 asked for the peak of xenon on a chart that had lost the night (#529). A row that already stands far enough from its neighbour is never dropped. */
+  function chartThin(rows) {
+    var half = rows.length >> 1, gap = (rows[half].t - rows[0].t) / (half >> 1), keep = [], last = -Infinity;
+    for (var i = 0; i < rows.length; i++) if (i >= half || rows[i].t - last >= gap - 1e-9) { keep.push(rows[i]); last = rows[i].t; }
+    return keep;
   }
 
   // ---- ONE chart sample -------------------------------------------------------------

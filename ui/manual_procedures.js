@@ -6381,11 +6381,13 @@
       var c = S.own(st, i).filter(function (r) { return S.counts(st.accs[r]); }); if (!c.length) return null;
       var r = c.filter(function (k) { return !((avs && avs[k]) || {}).met; })[0]; if (st.accs_ordered && r > S.nextRow(st, avs)) r = -1;   // its turn has not come
       if (r >= 0 && rows && S.own(st, i).some(function (k) { var a = (avs && avs[k]) || {}; return k !== r && rows[k] === false && !a.overtaken && (!a.met || st.accs[k].keep || st.accs[k].cont) && !S.counts(st.accs[k]); })) r = -1;
-      var p = r >= 0 && avs && avs[r] && avs[r].prog, max = c.map(function (k) { var n = S.counts(st.accs[k]); return n === true ? '0.0e0' : n + ' of ' + n + ' s'; }).sort(function (a, b) { return b.length - a.length; })[0], t = '';
+      var p = r >= 0 && avs && avs[r] && avs[r].prog, max = c.map(function (k) { var n = S.counts(st.accs[k]); return n === true ? '0.0e0' : S.span(n, n); }).sort(function (a, b) { return b.length - a.length; })[0], t = '';
       if (p && p.k === 'mean') t = p.mean == null ? '' : fmt(st.accs[r], p.mean);
-      else if (p && p.need > 0 && p.k !== 'moves' && p.counting !== false && !(p.k === 'still' && p.el >= p.need)) t = Math.max(0, Math.min(p.need, Math.floor(p.el))) + ' of ' + Math.round(p.need) + ' s';
+      else if (p && p.need > 0 && p.k !== 'moves' && p.counting !== false && !(p.k === 'still' && p.el >= p.need)) t = S.span(Math.max(0, Math.min(p.need, Math.floor(p.el))), Math.round(p.need));
       return { t: t, max: max };
     },
+    /* "8 of 30 s", and from 20 minutes on "12 of 30 min": a night of 12600 s says nothing to a player (#529) */
+    span: function (el, need) { var m = need >= 1200; return (m ? Math.floor(el / 60) : el) + ' of ' + (m ? Math.round(need / 60) : need) + (m ? ' min' : ' s'); },
     /* the plant-seconds a row counts, true for an average, 0 for none */
     counts: function (e) { return e.mean_s > 0 ? true : e.hold_s || e.still_s || (e.op === 'stopped' ? e.v : e.op === 'steady' ? e.window : 0) || 0; },
     live: function (st, row) { return st.do.map(function (d, i) { return d.rows.indexOf(row) >= 0 ? i : -1; }).filter(function (i) { return i >= 0; }); },

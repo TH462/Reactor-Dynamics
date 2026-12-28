@@ -489,14 +489,14 @@ var ROUTES = {
         '#6': { policy: 'card', bound_s: 21600, react: 5 }, '#7': { policy: 'card', bound_s: 21600, react: 5 }, '#8': { policy: 'card', bound_s: 36000, react: 5 } }, set: {} },
       { id: 'no_rods_2', kind: 'walks away', at: '#2', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_5' },
       { id: 'late_rods_2', kind: 'late', at: '#2', until_step: 4, must_complete: true, set: { rod_late_s: 2700 }, sees: 'grid_day.hot_5' },
-      { id: 'boron_up_4_put_right', kind: 'wrong value', at: '#4', must_complete: true, set: { value: 693, value_until: 1200 }, sees: 'grid_day.boron_up' },
+      { id: 'boron_up_4_put_right', until_step: 5, kind: 'wrong value', at: '#4', must_complete: true, set: { value: 693, value_until: 1200 }, sees: 'grid_day.boron_up' },
       { id: 'no_rods_4', kind: 'walks away', at: '#4', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_5' },
-      { id: 'no_rods_5', kind: 'walks away', at: '#5', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_5' },
-      { id: 'no_rods_6', kind: 'walks away', at: '#6', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_8' },
+      { id: 'no_rods_5', until_step: 6, kind: 'walks away', at: '#5', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_5' },
+      { id: 'no_rods_6', until_step: 7, kind: 'walks away', at: '#6', must_complete: true, set: { norods: true }, sees: 'grid_day.cold_8' },
       { id: 'no_rods_7', kind: 'walks away', at: '#7', want: 'trip_named', set: { norods: true }, sees: 'grid_day.hot_8' },
       { id: 'boron_down_7', kind: 'wrong value', at: '#7', must_complete: true, set: { value: 493, value_until: 3600 }, sees: 'grid_day.boron_down' },
       { id: 'boron_big_7', kind: 'wrong value', at: '#7', must_complete: true, set: { value: 613, value_until: 3600 } },
-      { id: 'rewind_mid_5', kind: 'rewind mid-step', at: '#5', must_complete: true, set: { rewind_after: 6000 } },
+      { id: 'rewind_mid_5', until_step: 6, kind: 'rewind mid-step', at: '#5', must_complete: true, set: { rewind_after: 6000 } },
       { id: 'typical_seed7', kind: 'seed', at: '#3', seed: 7, must_complete: true, set: {} },
       { id: 'typical_seed3', kind: 'seed', at: '#3', seed: 3, must_complete: true, set: {} }
     ],
@@ -1154,6 +1154,9 @@ var MUTATIONS = [
   { id: 'raise_3_pressure_unnamed', leg: 'pwr_raise_power', route: 'reader', expect: 'named_alarms',
     why: 'raise-power 3 listing another alarm in place of Pressurizer Pressure Low: it lights unlisted on the player who reads',
     mutate: function (P) { offList(P, 3, 'pzr_pressure_low', 'cooldown_rate_high'); } },
+  { id: 'grid_no_message', leg: 'pwr_grid_day', route: 'no_rods_2', expect: 'sees', mutate: function (P) { delete P.steps[1].watch; } },
+  { id: 'grid_release_at_the_limit', leg: 'pwr_grid_day', route: 'typical', expect: 'holds', mutate: function (P) { P.steps.forEach(function (st) { (st.do || []).forEach(function (d) { if (!d.hold) return; [].concat(d.when).forEach(function (w) { if (w.off != null) w.off = w.v * 0.98; });
+    ['t', 'line'].forEach(function (k) { d[k] = d[k].replace('below +3.0', 'below +5.0').replace('above −3.0', 'above −5.0'); }); }); }); } },
   { id: 'raise_3_limit_listed', leg: 'pwr_raise_power', route: 'overpull_60', expect: 'expected_real',
     why: 'raise-power 3 listing Heatup Rate High: a player who withdraws 60 steps too many heats the water past 100 °F an hour, and the board calls it Expected (forget_boron until 2026-12-26: 56 °F an hour there since the rods stop at 619)',
     mutate: function (P) { P.steps[2].alarms.push({ id: 'heatup_rate_high', why: 'because the rods warm the water.' }); } },
@@ -3749,8 +3752,6 @@ function verdicts(r) {
     if (MD && MD.sees) { var sW = r.watch || { raised: {}, fixed: {} }, sR = sW.raised[MD.sees], sLead = sR && r.result.kind === 'trip_named' ? r.result.t_min - sR.t / 60 : null, sFix = !!(sW.fixed || {})[MD.sees];
       v.sees = { ok: !!sR && Object.keys(sW.raised).length === 1 && (sLead != null ? sLead >= 30 : sFix), name: '[' + r.kind + ']: the message ' + MD.sees + ' comes, alone, ' + (sLead != null ? '30 plant-minutes or more before the trip' : 'and reads Fixed once it is put right'),
         note: sR ? 'at ' + f(sR.t / 60) + ' plant-min' + (sLead != null ? ', trip at ' + f(r.result.t_min) : '') + (sFix ? ', fixed' : '') + '; all raised: ' + Object.keys(sW.raised).join(', ') : 'never raised' }; }
-    /* the hand (#529): at most 6 separate holds in a step, 5 s of reaction or 1 */
-    if (r.leg === 'pwr_grid_day' && /^(typical|react5)/.test(r.route)) { var hn = (r.steps || []).map(function (st) { return st.holds_n || 0; }); v.holds = { ok: hn.length === 8 && Math.max.apply(null, hn) <= 6 && Math.max.apply(null, hn) > 0, name: 'no step asks for more than 6 separate holds', note: hn.join(' ') }; }
     /* `watch` (WATCHDOG_SPEC §9): the slip raises the named watch within grace_s plus one broadcast, the message names the step that set it up
      * (computed), the fix control is the one pulsed, the clock drops to 1x exactly once for this break, and pressing the fix turns it to "Fixed". */
     if (MD && MD.watch) {
@@ -4044,6 +4045,8 @@ function verdicts(r) {
     v.clock_kept = { ok: (r.steps || []).length > 0 && dcB.length === 0, name: 'no step raises a warning or critical its list does not mark `keeps_speed` (it would drop the clock)', note: dcB.join('; ') || 'none' }; }
   /* and NAMED in the step's note, cautions included (2026-12-23, lane/raise4): the instant player never lit Pressurizer Pressure Low in steps 9 and 10 or, on this
    * plant, Steam Generator Pressure High in step 5; the reading player after the startup does. INJECTION raise_4_pressure_unnamed. */
+  /* the hand (#529): at most 6 separate holds in a step, 5 s of reaction or 1 */
+  if (r.leg === 'pwr_grid_day' && /^(typical|react5)/.test(r.route)) { var hn = (r.steps || []).map(function (st) { return st.holds_n || 0; }); v.holds = { ok: hn.length === 8 && Math.max.apply(null, hn) <= 6 && Math.max.apply(null, hn) > 0, name: 'no step asks for more than 6 separate holds', note: hn.join(' ') }; }
   var erV = expectedReal(r); if (erV) v.expected_real = erV;
   if (r.leg === 'pwr_raise_power' && r.route === 'reader') { var nmR = namedAlarms(r); if (nmR) v.named_alarms = nmR; }
   /* step 7 on the reading player: MEASURED peak +6 to +9 degF at 4 to 15 s a row, +12 to +17 with 7a's overtaken gone (6 s a row and up) */

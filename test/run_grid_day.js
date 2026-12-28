@@ -1,6 +1,7 @@
 /* run_grid_day.js -- A Day on the Grid (#529), full stack: what the route rides of run_walkthrough_routes_k.js do not see.
  *   1 "Load left alone for 3½ plant-hours" keeps its count over a save and a load, and after a Rewind to the moment of the load (any other Rewind goes to the start of a step, where the count is 0); an older save (no `accs_still`) begins again; a Load typed in between begins again.
  *   2 at 600x the clock comes down to 10x in the broadcast in which ΔREF leaves its range, (a load cut, too cool, too warm). 3 the message says what is wrong first, not "Something from step 2 has come undone".
+ * 4 the long count is in minutes. 5 the strip chart keeps the whole day.
  * Each check is run again on a broken copy and must go red. */
 var Q = require('./run_ckl_phone_line.js'), RD = globalThis.RD, IL = RD.InstructorLayer, pass = 0, fail = 0;
 function ck(n, bad, note) { if (!bad.length) pass++; else fail++; console.log((bad.length ? '  FAIL  ' : '  PASS  ') + n + (bad.length || note ? '\n        ' + (bad.join(' | ') || note) : '')); }
@@ -33,4 +34,11 @@ red('no clock watches for the hand', function () { var o = IL.prototype._lookNow
 /* 3 */
 function words() { var b = []; IL.watchList(P).forEach(function (x) { var w = x.w, t = IL.watchParts(w, { state: 'broken', step: x.idx + 1, more: 0 }); ['learning', 'industry'].forEach(function (g) { if (t[g].text.indexOf(w.lead) !== 0 || /come undone|condition lost/.test(t[g].text)) b.push(w.id + ' begins: ' + t[g].text.slice(0, 60)); }); if (t.learning.text.indexOf('Fix: ' + w.fix) < 0) b.push(w.id + ' does not say what to do'); }); return IL.watchList(P).length === 6 ? b : ['6 messages, not ' + IL.watchList(P).length]; }
 ck('the six messages begin with what is wrong and say what to do', words()); red('a message without its own first sentence', function () { var w = P.steps[2].watch[0], o = w.lead; w.lead = undefined; return function () { w.lead = o; }; }, words);
+/* 4 */
+function clock() { var S = RD.CklShort, st = P.steps[NIGHT], c = S.count(st, 0, [{ met: false, prog: { k: 'still', el: 8000, need: 12600 } }], String), b = []; if (!c || c.t !== '133 of 210 min') b.push('8000 s of the night read "' + (c && c.t) + '"'); if (S.span(5, 120) !== '5 of 120 s') b.push('a short count changed: ' + S.span(5, 120)); return b; }
+ck('the long wait counts in minutes, a short one in seconds', clock()); red('the count in seconds', function () { var S = RD.CklShort, o = S.span; S.span = function (a, b) { return a + ' of ' + b + ' s'; }; return function () { S.span = o; }; }, clock);
+/* 5: ten plant-hours of one row a plant-second through the chart's own budget, cut out of ui/app.js */
+var APP = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8'), at0 = APP.indexOf('\n  function chartThin('), thin = new Function(APP.slice(at0, APP.indexOf('\n  }\n', at0) + 5) + ' return chartThin;')(), MAX = +/CHART_ROW_BUDGET = (\d+)/.exec(APP)[1], hole = 0;
+function night() { var r = [], b = [], t; for (t = 0; t <= 36000; t++) { r.push({ t: t }); if (r.length > MAX) { r = thin(r); if (r.length > MAX) return ['the rows are not brought under ' + MAX]; } } hole = 0; for (t = 1; t < r.length; t++) hole = Math.max(hole, r[t].t - r[t - 1].t); if (r[0].t !== 0) b.push('the start is gone'); if (hole > 60) b.push('a hole of ' + hole + ' plant-seconds'); if (r[r.length - 1].t - r[r.length - 3].t !== 2) b.push('the newest rows were thinned'); return b; }
+ck('the strip chart still has the night after ten plant-hours', night(), 'widest hole ' + hole + ' plant-seconds'); red('every second old row dropped, again and again', function () { var o = thin; thin = function (r) { var h = r.length >> 1; return r.filter(function (x, i) { return i >= h || !(i & 1); }); }; return function () { thin = o; }; }, night);
 console.log('\n  run_grid_day: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);
