@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-27-develop-i (lane/pt6ui: the Free Play points of the rc6 play test)
+
+- **Instructor tab, seal leak.** Root: slopes over a short window crossed the steady band on instrument noise, and the last line carried figures. MEASURED, changes of the whole text per real minute, before and after: 1x 269 and 0.3, 10x 81 and 1.3, 60x 93 and 3.5. At 10x: tube leak 172 and 5.7, small break 310 and 7.3, load 100 to 70 MW 329 and 4, quiet plant 40 and 1. Now a least-squares slope over 240 plant-s, half the band to leave a word, 8 real seconds held, and a fast way in at 1.5 bands within 30 s (`layers/instructor_layer.js`, `run_coach` 13).
+- **Gauge lines.** Both boards showed 180 s at every speed. Now 600 s; the old board writes its lines once a plant second (six gauges, 10 s at 1x: 600 writes, now 60). `verify_vital_trend`.
+- TRAP: `std_pipe.js` pauses and seeks EVERY animation on the page from the app's paint, Web Animations included. A cross-fade started with `element.animate` never reaches `finish` on its own clock: take the old strips away with a timer, and never test for `playState === 'running'`.
+- TRAP: with the steady tones out, "the page is not silent" proves nothing in `verify_sound`. A press on a board button must be heard after each calm.
+- The flow marks in the pipes do not depend on the speed of the clock; nothing jumps there.
+
 ## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
 
 - **Step data that joins a table after the turn to the old board's names must be known to it.** `S.trimWatch` (lane/v112inline) leaves each check a list `watch` of control labels; `ui/board_words.js` (lane/oldboard) turns every string it does not know as an id, so "Letdown Flow" became "LETDOWN Flow" and the outline would never have come. Neither lane was red alone. The lists are left alone now; `run_board_names_old` compares every marking list before and after the turn.

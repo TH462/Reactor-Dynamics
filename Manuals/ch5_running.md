@@ -11,6 +11,7 @@ The walkthroughs in the **Main Menu** cover the same ground, one press at a time
 | Cold to hot | Startup Part 1 | 7½ hours | 5.2 |
 | Hot to critical, and onto the grid | Startup Part 2 | 2 h 20 min | 5.3 |
 | Low power to full power | Startup Part 3 | 60 minutes | 5.4 |
+| Staying at full power | Hold Full Power | 3 hours | 5.4.2 |
 | Full power to low power | Shutdown Part 1 | 40 minutes | 5.4 |
 | Low power to shut down | Shutdown Part 2 | a few minutes | 5.5 |
 | Hot to cold | Shutdown Part 3 | 7 hours | 5.5 |

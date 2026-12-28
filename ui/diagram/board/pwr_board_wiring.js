@@ -3370,26 +3370,13 @@
         decimals: tileDigits(id, b),
         // sim clock drives the tile's sampling window (see comp_indicator_panel)
         t: (s.metadata && s.metadata.sim_time != null) ? s.metadata.sim_time : null,
-        // THE SPEED NO LONGER SIZES THAT WINDOW *(OWNER, 2026-09-03, #619 item 17: "Dont
-        // change the 6 vital indication strip chart time window when time warping.")* — the
-        // tile is pinned at 180 s at every acceleration; see WINDOW_S in comp_indicator_panel.
-        //
-        // The ladder this fed was not decoration. A tile once got ONE sample per broadcast,
-        // and at 3600x a broadcast covers 360 s of plant, so a 180 s window held a single
-        // vertex and the six vital gauges were BLANK above ~600x. What retired it is `fine`
-        // on the next line: with the service's sub-samples the same fixed window holds ~30
-        // rows at 3600x (900 at 60x and below), which is the measurement the fix rests on.
-        //
-        // The prop is still passed and is now UNREAD by the component. Kept because
-        // board_check and the lane_reference golden artifact both build this props shape,
-        // and it is the natural input if a future tile wants to say what the clock is doing.
+        epoch: (s.metadata && s.metadata.timeline_epoch) || 0,   // another run: the trace begins again
+        // THE SPEED DOES NOT SIZE THE TRACE (owner, 2026-09-03, #619 item 17: "Dont change the 6 vital indication strip chart time window when time warping."): ten plant-minutes at
+        // every speed, see WINDOW_S in comp_indicator_panel. Delivered and unread.
         speed: (s.metadata && s.metadata.time_acceleration) || 1,
         fine: fine,
-        // Display unit, so the tile can drop a history recorded in the OTHER one. st.min /
-        // st.max flip with the unit but `hist` does not, so without this the trace shows a
-        // °F→°C step discontinuity. It was invisible while the axis re-fitted every paint;
-        // with the axis now HELD it would paint a wrong band and keep it.
-        unitKey: U(),
+        // Display unit, and how it comes from the plant's own (a + b x reading), so the tile can turn the trace behind it with it.
+        unitKey: U(), lin: m ? [m.to(0), m.to(1) - m.to(0)] : [0, 1],
         min: sc.min, max: sc.max,
         normLo: b.normLo, normHi: b.normHi,
         alarmLo: b.alarmLo, alarmHi: b.alarmHi,

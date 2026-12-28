@@ -20,7 +20,7 @@
     ims2immon9z: 'pzr_level_lolo'
   };
   var K_IR = 8.333e-3, SR = K_IR / 2.6e11;   // amps at 100 % power, and amps per count of the source range (engines/pwr2/pwr2_true_state.js NIS)
-  var WIN = 180, HIST = 600, NB = 60, SHOW = 0.72, LEAST = 0.15, NOALARM = 5;   // s of the trend and of the large view; parts of the trend; the part of its height data and edges take; its least span of the bar; points of yellow before a trip that has no alarm
+  var WIN = 180, HIST = 600, /* the line under the number shows the last ten minutes too (owner, 2026-12-27: "I think the vital gauge strip charts should show 10 minutes"); while the run is younger it is as long as the run, three minutes at least */ NB = 60, SHOW = 0.72, LEAST = 0.15, NOALARM = 5;   // s: the least the trend shows, and the most, for the large view as well; parts of the trend; the part of its height data and edges take; its least span of the bar; points of yellow before a trip that has no alarm
   var G = {
     imrzl4b7g9m: { name: 'Reactor power', phone: 'Power', ins: 'power_range', dead: 1, say: 'The rate of fission in the core, as a share of full power.' },
     ims2immk7ks: { name: 'Coolant temp', phone: 'Coolant', ins: 'tavg', dev: 'tavg_tref_dev', ref: function (s) { return s.instruments.tref; }, fam: 'temp', dead: 1, say: 'The average temperature of the water entering and leaving the reactor.' },
@@ -273,9 +273,9 @@
       }
       if (id === 'imrzl4b7g9m') { var was = startup; startup = v != null && !I.rps_scrammed && fin(I.intermediate_range) && I.intermediate_range > 0 && v < (startup ? 1.5 : 1); if (was !== startup) { win = view = held = null; lineT = null; slot = ''; keep = {}; } }
       var o = still(frame(id, s, opt.rows || rows(live()), p, si, startup), f), Z = zonesOf(o), log = !!o.log, x = v == null ? null : log ? lg(I.intermediate_range) : f.f(raw), id0 = function (q) { return q; }, F = log ? id0 : f.f, Mm = log ? memLog : mem, d = p.decimals != null ? p.decimals : id === 'imrzl4b7g9m' ? 1 : f.d;
-      var inv0 = function (q) { return isFinite(q) ? (q - f.f(0)) / (f.f(1) - f.f(0)) : q; }, Lm = log ? limLog : lim, past = [{ from: 0, Z: Z }];
-      if (t != null) { Lm.note(t, Z, log ? id0 : inv0); if (id === 'imrzl4b7g9m') (log ? lim : limLog).note(t, zonesOf(frame(id, s, opt.rows || rows(live()), p, si, !log)), id0); past = Lm.last(t, WIN, F, Z); }   // power has two scales: each keeps its own limits
-      st = { v: x, si: si, o: o, Z: Z, log: log, f: f, past: past, lim: Lm };
+      var inv0 = function (q) { return isFinite(q) ? (q - f.f(0)) / (f.f(1) - f.f(0)) : q; }, Lm = log ? limLog : lim, past = [{ from: 0, Z: Z }], SEC = t == null || !mem.b.length ? WIN : Math.max(WIN, Math.min(HIST, t - mem.b[0].k * STEP));
+      if (t != null) { Lm.note(t, Z, log ? id0 : inv0); if (id === 'imrzl4b7g9m') (log ? lim : limLog).note(t, zonesOf(frame(id, s, opt.rows || rows(live()), p, si, !log)), id0); past = Lm.last(t, SEC, F, Z); }   // power has two scales: each keeps its own limits
+      st = { v: x, si: si, o: o, Z: Z, log: log, f: f, past: past, lim: Lm, sec: SEC };
       var z = held = x == null ? null : zoneAt(Z, x, held, 0.01 * (o.hi - o.lo)), c = z ? NUM[z.c] : '#8499a9';
 
       /* the figure and its unit: the unit gives way at once and comes back after ten seconds, so a digit that comes and goes does not throw it about */
@@ -298,7 +298,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
       }
 
       /* trend */
-      var parts = t == null ? [] : Mm.last(t, WIN); if (x == null || !parts.length) { put(dot, 'r', 0); if (parts.length && view) { var y0 = S.top, y1 = H - S.low; put(line, 'points', path(parts, t, WIN, F, S.p, W - S.p - 4, function (q) { return Math.max(y0, Math.min(y1, y1 - (q - view.lo) / (view.hi - view.lo) * (y1 - y0))); }, null)); lineT = null; } else { put(line, 'points', ''); trim(back, 0); trim(edges, 0); } }
+      var parts = t == null ? [] : Mm.last(t, SEC); if (x == null || !parts.length) { put(dot, 'r', 0); if (parts.length && view) { var y0 = S.top, y1 = H - S.low; put(line, 'points', path(parts, t, SEC, F, S.p, W - S.p - 4, function (q) { return Math.max(y0, Math.min(y1, y1 - (q - view.lo) / (view.hi - view.lo) * (y1 - y0))); }, null)); lineT = null; } else { put(line, 'points', ''); trim(back, 0); trim(edges, 0); } }
       else {
         var mn = x, mx = x; parts.forEach(function (b) { mn = Math.min(mn, F(b.lo)); mx = Math.max(mx, F(b.hi)); }); var n0 = win && win.count; win = windowOf(win, Z, z, mn, mx, x, Math.sign(log ? (I.startup_rate || 0) : shownRate), o.hi - o.lo, log, wall);
         if (win.count !== n0) { ease = view && !calm && !opt.still ? { from: view, at: wall } : null; if (!ease) view = win.n; }
@@ -307,7 +307,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
         var a = S.top, b = H - S.low, x0 = S.p, x1 = W - S.p, Y = function (q) { return Math.max(a, Math.min(b, b - (q - view.lo) / (view.hi - view.lo) * (b - a))); }, wk = view.lo + '|' + view.hi, moved = wk !== keys.win;
         
         var turn = keys.past !== past.length || past.length > 1 && Math.abs(past[past.length - 1].from - keys.from) > 0.004; if (moved || turn) { keys.win = wk; keys.past = past.length; keys.from = past[past.length - 1].from; bands(back, edges, past, x0, x1 - 4, a, b, Y, x1); }
-        if (moved || turn || lineT == null || t < lineT || t - lineT >= 0.7 || Math.abs(Y(x) - keys.y) > 0.4) { lineT = t; keys.y = Y(x); put(line, 'points', path(parts, t, WIN, F, x0, x1 - 4, Y, x)); put(dot, 'cx', n1(x1 - 4)); put(dot, 'cy', n1(Y(x))); }
+        if (moved || turn || lineT == null || t < lineT || t - lineT >= 0.7 || Math.abs(Y(x) - keys.y) > 0.4) { lineT = t; keys.y = Y(x); put(line, 'points', path(parts, t, SEC, F, x0, x1 - 4, Y, x)); put(dot, 'cx', n1(x1 - 4)); put(dot, 'cy', n1(Y(x))); }
         put(dot, 'r', 2.4); put(dot, 'fill', c);
       }
       if (big) big.draw(st, Mm, t, F, z, say || rt, num.textContent, unit.textContent);
@@ -330,7 +330,7 @@ if (num.style.color !== c && keys.c !== c) { keys.c = c; num.style.color = c; nu
     return {
       el: root, update: function (p) { if (p && p.snap) last = p; update(p); }, reset: function () { epoch = undefined; }, destroy: function () { if (big) big.close(); },
       memory: function () { return { mem: mem, memLog: memLog, lim: lim, limLog: limLog, lastT: lastT, epoch: epoch }; },
-      texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: view, count: win && win.count, why: win && win.why, startup: startup, parts: mem.b.length, limits: Math.max(lim.h.length, limLog.h.length) }; }
+      texts: function () { slot = ''; texts.apply(null, arguments); }, state: function () { return { zone: held && held.c, side: held && held.q, frame: st.o, zones: st.Z, value: st.v, window: view, count: win && win.count, why: win && win.why, startup: startup, parts: mem.b.length, seconds: st.sec, limits: Math.max(lim.h.length, limLog.h.length) }; }
     };
   }
 

@@ -21,7 +21,7 @@
 
   var WARP_MAX = 10;        // above this rate steady sounds fade out and an alarm sounds once
   // Peak level of each voice. They sum below 1, so nothing can clip and no limiter is needed.
-  var LEVEL = { turbine: 0.025, pump: 0.025, cavitation: 0.10, relief: 0.12, dump: 0.10, alarm: 0.28, trip: 0.26, click: 0.06 };
+  var LEVEL = { cavitation: 0.10, relief: 0.12, dump: 0.10, alarm: 0.28, trip: 0.26, click: 0.06 };
   var RUSH_SETTLED = 0.35;  // a valve that stays open falls to this share of its opening rush
   var ALARM = {
     critical: { rank: 3, hz: 1290, pulses: 5, on: 0.10, every: 0.25, repeat: 4, remind: 20, level: 1 },
@@ -41,9 +41,7 @@
     this.fresh = false; this.nextAt = 0; this.since = 0; this.holdTo = 0; this.burstEnd = -1; this.warp = false; this.idle = true;
     this.log = [];          // what was started and when, the last 100: the runner reads it
     var self = this, noise = this._noise(4, 1), crackle = this._noise(2.7, 0.012);
-    // Rotating machines: one tone each, rich enough to be heard on a phone speaker.
-    this.turbine = this._tone([0.45, 0.25, 0, 0, 0.18, 0, 0, 0, 0.12]);
-    this.pump = this._tone([0.4, 0.3, 0.15, 0.1, 0, 0.05]);
+    // No tone for the turbine or the pumps: the steady base sound is out (owner, 2026-12-27: "a bit annoying and high pitched").
     function rush(buf, hz, q) {
       var s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
       s.buffer = buf; s.loop = true; f.type = 'bandpass'; f.frequency.value = hz; f.Q.value = q; g.gain.value = 0;
@@ -66,25 +64,10 @@
     return b;
   };
   Synth.prototype._note = function (e) { this.log.push(e); if (this.log.length > 100) this.log.shift(); };
-  Synth.prototype._tone = function (partials) {
-    var c = this.ctx, o = c.createOscillator(), g = c.createGain(), im = new Float32Array(partials.length + 1);
-    partials.forEach(function (p, i) { im[i + 1] = p; });      // the partials sum to 1, so the peak is at most 1
-    o.setPeriodicWave(c.createPeriodicWave(new Float32Array(im.length), im, { disableNormalization: true }));
-    o.frequency.value = 1; g.gain.value = 0; o.connect(g); g.connect(this.bed); o.start(0);
-    return { freq: o.frequency, gain: g.gain, hz: 0 };
-  };
 
   /* Glide a level, only when the target changed: a steady hour must not queue ten events a second. */
   function to(g, v, t, tau) { if (g._to === v) return; g._to = v; g.setTargetAtTime(v, t, tau); }
 
-  function machine(v, baseHz, frac, level, t) {
-    var hz = baseHz * frac;
-    // Instrument noise is under 1 %, and a real coastdown glides through 1 % steps (17 cents) unheard.
-    if (v.hz && hz > 0 && Math.abs(hz - v.hz) < 0.01 * baseHz) return;
-    if (hz > 0) { if (v.hz) to(v.freq, hz, t, 0.3); else { v.freq.setValueAtTime(hz, t); v.freq._to = hz; } }   // from silence: on pitch, no sweep
-    to(v.gain, hz > 0 ? level * Math.min(1, frac) : 0, t, 0.4);
-    v.hz = hz;
-  }
   function rushTo(v, open, level, t) {
     if (!(open > 0)) { v.openAt = null; v.level = 0; to(v.gain, 0, t, 0.15); return; }
     if (v.openAt === null) v.openAt = t;
@@ -100,9 +83,7 @@
     this.idle = m.running === false;
     to(this.bed.gain, this.warp || this.idle ? 0 : 1, t, 0.4);
 
-    var rpm = num(i.turbine_rpm) / 1800, flow = num(i.rcs_flow) / 100, turning = i.rcp_running === true || flow > 0.15;
-    machine(this.turbine, 120, rpm > 0.02 ? rpm : 0, LEVEL.turbine, t);
-    machine(this.pump, 88, turning && flow > 0.02 ? Math.min(1.2, flow) : 0, LEVEL.pump, t);
+    var turning = i.rcp_running === true || num(i.rcs_flow) > 15;
     to(this.cavitation.gain, i.rcp_cavitating === true && turning ? LEVEL.cavitation : 0, t, 0.15);
     rushTo(this.relief, i.porv_indicator === 'open' || i.safety_relief_active === true ? 1 : 0, LEVEL.relief, t);
     var steam = Math.max(i.msiv_open === false ? 0 : num(i.steam_dump_valve), num(i.adv_valve)) / 100;   // the steam dump is past the MSIV
