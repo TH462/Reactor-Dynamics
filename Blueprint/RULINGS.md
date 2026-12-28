@@ -325,6 +325,30 @@ and a quote.
   a second critiques it then the first goes back and edits based on the second agents critique.
   Use opus as the critic.")*
 
+## The 1.13 board and the strip charts
+
+- **A player can understand the plant from the board alone.** *(OWNER, 2026-12-27: "A player should be able to understand the plant without looking at the control panel.")*
+- **Every indication is on the board; the panel only carries copies.** *(OWNER, 2026-12-27: "deltaT and deltaREF? ... Thats where I look for them. We can put a small deltaREF next to the rod buttons. I think all indications should be on the board and they can have a copy near the controls in the control panel if useful.")* "Them" is the space above the reactor, where the key readings stand as a gauge cluster.
+- **The control panel holds controls only, and a Main or All switch sets how many readings the board shows.** *(OWNER, 2026-12-26: "The new control panel looks very busy.")* Then the same day: *(OWNER, 2026-12-26: "Your main/all reading switch looks decent let's go with that unless we have a better idea.")* The diagram never changes with the tabs.
+- **Readings is one toggle button.** *(OWNER, 2026-12-27: "Make the readings main/all one toggle button, it was fiddly trying to click on the small, individual buttons.")*
+- **The controls stand in one column at the right.** *(OWNER, 2026-12-26: "You made the control panel two columns wide. I was thinking make it one column wide about the width one of the current columns of controls that is currently on the right side of the diagram.")*
+- **The new panel starts from the old board's controls.** *(OWNER, 2026-12-26: "I'm thinking for the v1.13 board we basically take the control panels we have now and stick them in the new control panel. My biggest issue with the new panel design is the design language. We could start with the old diagram controls as the basis and then improve from there.")*
+- **The vital gauges are arcs with the number inside and the trend below (version D).** *(OWNER, 2026-12-26: "i like version d of the vital gauges.")*
+- **The main readings keep a faint box, which crosses nothing.** *(OWNER, 2026-12-26: "On the main readings sounds good. We just have to make sure the box doesn't intercept other objects.")*
+- **The alarm list is always open.** *(OWNER, 2026-12-27: "The alarm panel should always be visible and shouldnt start minimized.")*
+- **Rewind stands in both places, beside the clock and on the strip chart.** *(OWNER, 2026-12-27: "It makes more sense to put rewind where you had it in the top right. It could be in both places.")*
+- **The part a control works is lit by a glow.** *(OWNER, 2026-12-27: "The equipment highlght should be a nice glow coming from behind/around it.")*
+- **A crossing pipe is drawn over the other, with no black gap.** *(OWNER, 2026-12-27: "The PZR spray line and cooler lines that go over the main collant lines havint he black next to them looks bad. just have the pipe drawn over the other pipe.")*
+- **A running system moves; a system that is off is dull gray.** *(OWNER, 2026-12-27: "I think if any system is running it has its running animation if its shut off then it goes dull grey.")*
+- **Unborated water is called makeup water.** *(OWNER, 2026-12-27: "Plain water should be called makeup water")*
+- **No arrowheads where moving flow marks show the direction.** *(OWNER, 2026-12-27: "I don't think those white arrows are needed when the system is actually animated and I can see the flow movement.")*
+- **On the 1.13 board the coolant flow percent is calculated from the gpm.** *(OWNER, 2026-12-27: "Calculate it from gpm")* Said of the Coolant flow reading. Supersedes, for 1.13, the 2026-09-04 ruling that the board shows the raw meter; the low-flow trip stays on the raw meter.
+- **The strip charts stand at the left of the diagram on wide screens.** *(OWNER, 2026-12-27: "One thing I don't like is that on wider screens the controls are far away from the diagram. What if we anchor the diagram to the right edge and when there is enough space to its left we can have a new panel of strip charts appear.")*
+- **The strip charts keep only the settings gear.** *(OWNER, 2026-12-27: "Let's remove the buttons except the setting gear from the strip charts and find a home for the gear that doesn't remove space from the strip charts.")*
+- **Strip chart events are sorted into categories with toggles.** *(OWNER, 2026-12-27: "In the strip chart menu add an option with toggle buttons for events. Split the events into categories: controls the player manipulated, systems events, alerts/alarms. Any categories am I missing?")*
+- **The time axis is set in the chart settings.** *(OWNER, 2026-12-27: "Put the x axis controls in the settings menu. Add a setting to turn on/off the auto x axis for time warp. Add a player enter able time length for the x axis. Add an all time option as well that shows all the recorded time.")*
+- **The size of an injected failure is typed as a number.** *(OWNER, 2026-12-26: "for 1.13 i think that injected failure slider should be a fill in field and tells the range that can be entered. for LOCA it could be a range from a trickle to a full coolant loop pipe shear and the user enteres the break size and it could give more info like gpm at current conditions. this would give the user more information and more power over the failures.")*
+
 ## Releases, versions and the changelog
 
 - **Alpha, and the update-tracking page.** *(OWNER DIRECTIVE, 2026-08-04: "The next release will
@@ -357,6 +381,10 @@ and a quote.
   page. Minimize prose.")*
 - **Simulator changes only.** *(OWNER DIRECTIVE, 2026-08-06: "Also, don't include website changes
   in the changelog. The changelog is strictly for simulator changes.")*
+- **1.12 is released once the points of the 1.12.0-rc6 play test are fixed.** *(OWNER, 2026-12-27: "I have finished my playtest and
+  below are my observations. they are minor and after you fix them you can release V1.12.")*
+- **Hold Full Power is public in 1.12.** *(OWNER, 2026-12-27: "I think hot full power is ready for release.")*
+- **The vital gauge trends show 10 minutes.** *(OWNER, 2026-12-27: "I think the vital gauge strip charts should show 10 minutes.")*
 
 ## Issues
 
