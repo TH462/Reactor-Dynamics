@@ -35,11 +35,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The atmospheric dump valve is bigger: 9 % of rated steam flow, 32.6 lb/s (14.8 kg/s) at 1020 psi (7.03 MPa); it was 4.98 %.** Sized for this plant by measurement. With the condenser lost and the pump running, it cools the plant to 350 °F (177 °C) in 2 h 51 min; before, the cooldown stalled at 378 °F (192 °C). Saves are unchanged.
 - **Coolant flow reads about 0 when the pump is off and the cooldown system cools the plant; it read 3.4 %.** The cooldown system's water goes from the hot leg to the cold leg and does not pass the meter. A loop that circulates by itself still reads, 2.5 % at 48 hours after shutdown and 2.1 % with the cooldown system running beside it. A save from before loads.
 - **The diagram, the true values and the chart agree with the meter.** With only the cooldown system running, the coolant pipes at the steam generator and pump stand still; the reactor and the pipes at it keep moving. The true value of coolant flow reads PUMP OFF and says the cooldown system moves water through the reactor only, not 4 % NATURAL CIRC.
+
 ### For 1.13, not 1.12 — a faster simulator (2026-12-28)
 
 - The new board draws about twice as many pictures a second on a slow computer. One style rule had the browser work out the whole page again at every picture.
-- The plant itself is computed with 10 to 25 % less work, so high speeds are reached more often. Every number is the same to the last digit.
-- Less work in every picture on both boards: a figure that did not change is no longer written and measured again. Nothing looks different.
+- The plant itself is computed with about a fifth less work, so a slow computer comes closer to the speed you choose. Every number is the same to the last digit.
+- The new board needs less work for every picture, on the desktop and the phone. Nothing looks different.
 - The site opens faster on a slow connection: the stylesheets are sent without their comments, less than half the size. The offline file is 0.2 MB smaller.
 
 ### For 1.13, not 1.12 — repairs after a review (2026-12-28)
