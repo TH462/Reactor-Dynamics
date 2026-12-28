@@ -265,6 +265,63 @@ function runSuite(F, rec, quiet) {
   ck('a non-finite saved lag state re-seeds from the live error (#555 class)',
      isFinite(fwS.valve) && isFinite(fwS.errFilt), 'valve ' + fwS.valve);
 
+  head('AUTO TAKES OVER  [#810: from the flow that flows and the level that stands, at a walk]');
+  /* the closed loop in small: a level that fills at this plant's own rate. MEASURED full stack, Hot
+   * Standby in MAN: 3 % of rated flow more moves the level 12.6 points in 5 plant-minutes = 1.4 %/s per unit */
+  function fill(fw, st, secs) {
+    var mx = 0;
+    for (var i = 0; i < Math.round(secs / DT); i++) {
+      F.stepFeedwater(fw, DT, { sg_level_pct: st.L, steam_flow_frac: st.wS, fw_flow_frac: fw.feed_frac, si_active: false });
+      st.L += 1.4 * (fw.feed_frac - st.wS) * DT; mx = Math.max(mx, fw.feed_frac);
+    }
+    return mx;
+  }
+  function standby(L, man) {
+    var fw = F.createFeedwater({ at_power: false, auto: false, manual_frac: man });
+    ride(fw, { sg_level_pct: L, steam_flow_frac: 0.005, fw_flow_frac: man, si_active: false }, 60);
+    fw.auto = true;
+    return fw;
+  }
+  var fwT = standby(37, 0), stT = { L: 37, wS: 0.005 };
+  var peakT = fill(fwT, stT, 120), l2 = stT.L;
+  ck('Hot Standby, 37 %, no feed: AUTO never asks for more than 6 % flow in the first 2 minutes (it was 55 %)',
+     peakT < 0.06, 'peak ' + (100 * peakT).toFixed(1) + ' %, level ' + l2.toFixed(1) + ' %');
+  fill(fwT, stT, 1680);
+  ck('...and the level is at the program half an hour later, the walk over', Math.abs(stT.L - DOC.program) < 2 && fwT.lvlSp === DOC.program,
+     stT.L.toFixed(1) + ' %');
+  var fwT2 = standby(37, 0.30);
+  F.stepFeedwater(fwT2, DT, { sg_level_pct: 37, steam_flow_frac: 0.30, fw_flow_frac: 0.30, si_active: false });
+  ck('MAN at 30 % with matched steam: the first AUTO step keeps the valve where the flow is (no bump)',
+     Math.abs(fwT2.valve - 0.25) < 0.005 && fwT2.lvlInt < 0.01, 'valve ' + fwT2.valve.toFixed(4));
+  /* a real loss: the walk must not hide it */
+  var fwT3 = standby(50, 0.05), dT3 = { sg_level_pct: 50, steam_flow_frac: 0.05, fw_flow_frac: 0.05, si_active: false };
+  ride(fwT3, dT3, 30);
+  dT3.sg_level_pct = 35;
+  ck('the level falls 15 points during the walk: AUTO opens past 25 % flow within 20 s',
+     ride(fwT3, dT3, 20).feed_frac > 0.25, (100 * fwT3.feed_frac).toFixed(0) + ' %');
+  var fwT4 = standby(18, 0), stT4 = { L: 18, wS: 0.05 }, pk4 = fill(fwT4, stT4, 90);
+  ck('taken over at 18 %, below the 33 % floor: the level is lost, AUTO feeds past 25 % and has 30 % back in 90 s',
+     pk4 > 0.25 && stT4.L > 30, 'peak ' + (100 * pk4).toFixed(0) + ' %, level ' + stT4.L.toFixed(1) + ' %');
+  function walked(wS) { var f = standby(40, wS); ride(f, { sg_level_pct: 40, steam_flow_frac: wS, fw_flow_frac: wS, si_active: false }, 60); return f.lvlSp - 40; }
+  ck('the walk is faster with steam flow: over 3 times as far in a minute at full steam as at none',
+     walked(1) > 3 * walked(0) && walked(0) > 1, walked(0).toFixed(1) + ' and ' + walked(1).toFixed(1) + ' points');
+  var fwT5 = F.createFeedwater({}); fwT5.isolated = true;
+  ride(fwT5, steady(), 60); fwT5.isolated = false;
+  F.stepFeedwater(fwT5, DT, { sg_level_pct: 40, steam_flow_frac: 0.0, fw_flow_frac: 0.0, si_active: false });
+  ck('feed restored after an isolation starts from no flow, not from the valve position of full power',
+     fwT5.valve < 0.05, 'valve ' + fwT5.valve.toFixed(3));
+  var fwT6 = F.createFeedwater({}), dT6 = { sg_level_pct: 40, steam_flow_frac: 0.05, fw_flow_frac: 0.0, si_active: false };
+  fwT6.pumpAAvail = fwT6.pumpBAvail = 0; fwT6.feed_frac = 0;
+  ride(fwT6, dT6, 120);
+  var askT6 = fwT6.valve;
+  fwT6.pumpAAvail = fwT6.pumpBAvail = 1;
+  F.stepFeedwater(fwT6, DT, dT6);
+  ck('dead feed pumps: AUTO still asks for feed (#358), and takes over from no flow when they come back',
+     askT6 > 0.5 && fwT6.valve < 0.15, 'asked ' + askT6.toFixed(2) + ', then ' + fwT6.valve.toFixed(2));
+  var fwT7 = JSON.parse(JSON.stringify(F.createFeedwater({}))); delete fwT7.lvlSp;
+  ride(fwT7, steady(), 1);
+  ck('an old save in AUTO has no walk: it holds the program from the first step', fwT7.lvlSp === DOC.program, '');
+
   head('SANITY');
   var fwZ = F.createFeedwater({});
   var rZ = ride(fwZ, steady(), 120);
@@ -323,10 +380,30 @@ var MUTATIONS = [
   ['the proportional lag is far too slow (a real flow error never reaches the valve) -- #908',
    '    flow_filter_tau_s: 1.0,', '    flow_filter_tau_s: 300.0,'],
   ['the proportional lag outlives AUTO (a re-engage kicks from a stale error) -- #908',
-   '    if (fw.isolated || fw.overfeed || !fw.auto) fw.errFilt = null;', ''],
+   '    fw.errFilt = null;                          /* the proportional lag re-seeds from the live error (#908) */', ''],
   ['a non-finite lag state is kept (NaN rides forever) -- #908',
    '        if (fw.errFilt == null || !isFinite(fw.errFilt)) fw.errFilt = totalErr;',
    '        if (fw.errFilt === undefined) fw.errFilt = totalErr;'],
+  ['AUTO asks for the program at once (no walk) -- #810',
+   'fw.lvlSp = Math.max(FW.sp_floor_pct, lvl);', 'fw.lvlSp = FW.program_pct;'],
+  ['the walk never moves (the level stays where AUTO found it) -- #810',
+   'fw.lvlSp += clip(FW.program_pct - fw.lvlSp, -walk, walk);', ''],
+  ['the floor is gone (a lost level is walked up slowly) -- #810',
+   'fw.lvlSp = Math.max(FW.sp_floor_pct, lvl);', 'fw.lvlSp = lvl;'],
+  ['the walk follows the level (a real loss is hidden) -- #810',
+   'var lvlErr = (fw.lvlSp === null', 'if (fw.lvlSp < FW.program_pct) fw.lvlSp = lvl;\n        var lvlErr = (fw.lvlSp === null'],
+  ['the walk ignores steam flow -- #810',
+   '    sp_walk_per_steam: 0.10,', '    sp_walk_per_steam: 0,'],
+  ['the take-over starts from the old valve position -- #810',
+   '    fw.valveI = clip(fw.feed_frac / (2 * FW.pump_frac_each), 0, 1);\n', ''],
+  ['the take-over starts from a shut valve (a bump at power) -- #810',
+   '    fw.valveI = clip(fw.feed_frac / (2 * FW.pump_frac_each), 0, 1);', '    fw.valveI = 0;'],
+  ['the level lag stays stale through MAN -- #810',
+   '    fw.lvlLag = lvl;                            /* the lag stood still while AUTO was out */', ''],
+  ['dead pumps count as control (full flow when they return) -- #810',
+   "if (lost) fw.lvlSp = null;", 'if (false) fw.lvlSp = null;'],
+  ['an old save walks (or breaks) -- #810',
+   'else if (fw.lvlSp === undefined) fw.lvlSp = FW.program_pct;', 'else if (fw.lvlSp === undefined) fw.lvlSp = 40;'],
   ['the overfeed seat is severed (#510 M-12 re-armed: the row is inert)',
    'var demand = fw.isolated ? 0\n               : clip((fw.overfeed ? 1\n                       : fw.auto ? fw.valve',
    'var demand = fw.isolated ? 0\n               : clip((false ? 1\n                       : fw.auto ? fw.valve']

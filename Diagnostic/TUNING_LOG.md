@@ -29,6 +29,32 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-g (lane/feed13: main feed AUTO takes over without a shock, #810, for 1.13)
+
+- **The cause was the set point, not the gains.** AUTO holds 65 % at every power, auxiliary feed holds 33 to 37 %: 28 points x `kp_lvl` 0.02 asked for 55 % flow in one go, on a plant whose pumps and decay heat can warm about 3 %. Two more bumps in the same place: the level lag stood still in MAN, and a feed isolation left the integral at the valve position of full power.
+- **MANUAL FIRST, full stack, Hot Standby, seed 42, 5 plant-minutes, feed in % of rated:** 2 % +7.3 points of level and 0.0 °F; 3.5 % +13.9 and -1.3 °F (-0.7 °C); 5 % +19.9 and -4.0 °F (-2.2 °C); 10 % +39.9 and -12.3 °F (-6.8 °C); 55 % fills it to 98 % and -20.6 °F (-11.4 °C). 119 kg a point, the shell's own 120. The plant's answer is right; the demand was not.
+- **Built:** `takeOver` in `pwr2_feedwater.js` (the controller lives there, not in `layers/control`): valve from the flow, lag and set point from the level, integral empty, then the set point walks to the program at 0.03 %/s + 0.10 x steam flow. `lvlSp` null = not in control (MAN, isolated, overfeed, no pump); absent = an old save, on the program.
+- **SOURCES, read:** WTSM 11.1 (ML11223A293): "Below 20% power, feedwater flow is controlled through manual operation of the 6-inch feed regulating bypass valves"; the level program is 33 % at no load, 44 % from 20 % power. WTSM 19 (ML11223A342) step 15: "33 +/- 5% narrow-range level", step 26: feed control "to automatic when power exceeds 15%"; one motor-driven auxiliary pump carries "only about two percent of rated feed flow". WTSM 7.2 (ML11223A246): bypass valves throttled open while the auxiliary valves are throttled closed. NRC HRTD on Combustion Engineering plants, 15.9.2.3 (ML11251A048), after a trip: "a flow demand signal of sufficient magnitude to fill, but not overcool, the steam generator"; 15.9.5: "an adequate response at 5% power would be much too slow at 15% power". Westinghouse data sheet NA-0059: "Low-power (single-element with feed forward) and high-power mode (three-element) with auto transition", "Bumpless transfer". NOT FOUND: a number for the walk, and Ginna's own section 7.7.1.5. The rate is tuned.
+- **THE RATE, Hot Standby 37 -> 65 %:** 0.10 %/s cools 9.0 °F (5.0 °C), 0.05 3.9 °F (2.2 °C), 0.03 0.2 °F (0.1 °C).
+
+| AUTO pressed (seed 42; seed 7 within 0.3 points of level and 0.2 °F, 1 point in the two trip rides) | Top level, before -> now | Coolant after 2 min, before -> now | Most feed flow, before -> now | 63 % reached, before -> now |
+|---|---|---|---|---|
+| Hot Standby, 37 % | 71.5 -> 66.0 % | -12.8 -> -0.1 °F | 55 -> 3 % | 52 s -> 14.5 min |
+| 1 % power, 35 % | 71.0 -> 66.1 % | -14.9 -> -1.7 °F | 59 -> 5 % | 54 s -> 15 min |
+| 2 %, 45 % | 69.0 -> 66.0 % | -10.5 -> -3.0 °F | 40 -> 5 % | 52 s -> 9.6 min |
+| 5 %, 45 % | 68.8 -> 66.0 % | -10.0 -> -4.6 °F | 44 -> 9 % | 51 s -> 8.8 min |
+| 10 %, 45 % | 69.2 -> 66.2 % | -10.0 -> -6.2 °F | 51 -> 15 % | 51 s -> 7.9 min |
+| 15 %, 45 % | 69.1 -> 66.4 % | -8.8 -> -6.1 °F | 57 -> 20 % | 51 s -> 7.0 min |
+| 30 %, 45 % | 69.1 -> 66.8 % | -6.0 -> -4.6 °F | 71 -> 36 % | 51 s -> 5.3 min |
+| 100 %, 45 % | 66.4 -> 68.0 % | -0.7 -> -1.1 °F | 120 -> 112 % | 90 s -> 2.6 min |
+| 100 %, MAN 0 until 36 % | 66.4 -> 68.5 % | -4.9 -> -4.5 °F | 120 -> 119 % | 2.6 -> 3.3 min, lowest 29.9 both |
+| 10 %, 19 % (level lost) | 72.0 -> 66.3 % | -14.1 -> -8.9 °F | 97 -> 42 % | 60 s -> 12 min; 33 % back within 2 min |
+| Feed restored 10 min after a trip | 70.0 -> 66.0 % | -0.6 -> -1.1 °F, lowest -4.4 -> -1.6 | 63 -> 7 % | 21 s -> 4.9 min |
+| Feed pumps back 10 min after they failed | 70.4 -> 66.0 % | -4.0 -> 0.1 °F, lowest -8.3 -> -0.4 | 81 -> 6 % | 47 s -> 14.5 min |
+
+- About 5 °F of the 10 % rows is not AUTO's: the preparation starves the generator, the coolant warms, and matched feed in MAN alone brings it back 5.0 °F in 2 minutes. At the set level nothing changes; above it the level comes down over 2 to 6 minutes instead of 1 to 5. AUTO already in service is the same plant: a load rejection 100 -> 50 MW is equal to the last digit. No alarm-list check: the script read none in any run, before or after, so it is no evidence about alarms. No trip in any row that did not start with one.
+- **Content:** Startup Part 2 step 13 keeps its order (owner, 2026-09-28); its Background says why both hand and AUTO go slowly. Manual ch3 §3.1.1, ch5 §5.3.5, 12 §8.4.
+
 ## Session log — 2026-12-28-develop-b (lane/cols13: the strip chart in one or two columns, for 1.13)
 
 - **Two columns under 44 px a lane, one again at 48 px** (`COL_LOW`, `COL_HIGH`, `chartColumns()` in `ui/app.js`). MEASURED: a two-line name with its value 38 px, the high and low marks 24 px, the gaps 5 px. The upper number was 52 at first: the four charts of a new run have 48.25 px at the bar's first position, so a bar pulled down and back left two columns there. With four charts the bar changes to two at 175 px of plot and back at 193. Another number of charts is decided without the band; `rd_chart_axis.two` keeps the state over a reload.

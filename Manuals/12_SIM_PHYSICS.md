@@ -838,6 +838,8 @@ Third, **a fully-open ADV cools far faster than the technical-specification limi
 
 **Main feedwater needs water in the hotwell and offsite power for its pumps.** It also stops on a feedwater isolation signal (**09** §3.0). The condensate pump has no control of its own on this plant.
 
+**AUTO takes over without a bump, and walks the level to the program (declared).** From MAN, a feed isolation or dead feed pumps it starts at the feed flow and the level it finds; the level set point then walks to 65 % at 1.8 points a minute with no steam flow, plus 6 at full steam flow. The walk starts at 33 % or higher, so a lost level is refilled at once. From Hot Standby at 37 %, the coolant loses 0.2 °F (0.1 °C) on the way; without the walk it lost 12.8 °F (7.1 °C) in 2 minutes and the level overshot to 71 %. A real plant of this kind does not use its automatic control there at all: *"Below 20% power, feedwater flow is controlled through manual operation of the 6-inch feed regulating bypass valves"* (NRC Westinghouse Technology Systems Manual 11.1, ML11223A293). This plant has one valve and one control for every power.
+
 **Shutting the main steam isolation valve, or losing the condenser, does not stop main feed directly.** Either one trips the turbine. Steam then leaves through the atmospheric dump valve and the safeties and does not come back to the hotwell, so the feed lasts only as long as the hotwell water does. Measured from 50 % power with nobody touching the plant, the same for both events:
 
 | Time | What happens |
