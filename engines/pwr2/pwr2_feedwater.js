@@ -119,10 +119,11 @@
      * 37 -> 65 %: 0.10 cools the coolant 9.0 degF, 0.05 3.9, 0.03 0.2 — the pumps' and the decay heat
      * warm that much feed and no more. It grows with steam flow because the heat does: NRC HRTD
      * 15.9.5 (ML11251A048) "an adequate response at 5% power would be much too slow at 15% power".
-     * SQUARED, because the shock is a low-power one and a low level is a high-power risk. MEASURED at
-     * 50 % power, AUTO at 40 %, all feed lost 40 s later for 60 s: +0.10 x steam trips the reactor on
-     * low level (lowest 14 %), +0.40 x steam trips too, +2.0 x steam squared does not (25 %; 36 %
-     * with no walk). 5 and 10 % power cool the same with either form. */
+     * SQUARED, because the shock is a low-power one and a low level is a high-power risk. It makes the new
+     * low-level trips fewer, it does not remove them. MEASURED at 50 % power, AUTO at 40 %, all feed lost 40 s later
+     * for 60 s: +0.10 x steam and +0.40 x steam trip, +2.0 x steam squared does not (lowest 25 %; 36 % with no walk).
+     * But over 48 rides (30 to 70 % power, level 30 to 50 %, feed lost 10, 25 or 40 s after AUTO for 60 s): 18 trips
+     * with this walk, 11 with none, seven of them new. 5 and 10 % power cool the same with either form. */
     sp_walk_per_s: 0.03,
     sp_walk_per_steam: 2.0,
     /* [sourced] WTSM 19.0 step 15 (ML11223A342): "33 +/- 5% narrow-range level" at low power. The

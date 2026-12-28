@@ -3162,6 +3162,9 @@
     if (e.ec && e.ec.auto === undefined) e.ec.auto = true;
     /* 2026-12-23 MIGRATION: a save from before the aux feed selector was armed whatever was pressed, in every mode */
     if (e.aw && e.aw.auto === undefined) e.aw.auto = true;
+    /* #810 MIGRATION: a save from before AUTO's take-over has no `fw.lvlSp`. Main feed in control was on the program; anything else
+     * takes over when AUTO is pressed (left absent, AUTO pressed before the first step went straight to the program: the old cold shock) */
+    if (e.fw && e.fw.lvlSp === undefined) e.fw.lvlSp = e.fw.auto && !e.fw.isolated && !e.fw.overfeed ? RD.feedwater.FW.program_pct : null;
     /* #544 MIGRATION: a pre-air-ledger save carries the water-only U_water_kJ — reconstruct
      * the total at the saved temperature (exact residual continuity), same pattern */
     root.RD.pwr2.containment.migrateState(e.ctm);
