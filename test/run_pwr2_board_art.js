@@ -707,7 +707,7 @@ function steamValves(ck) {
   // the governor: plug and piston on one stem, over the whole chest
   var g = build('Steam Governor', { width: 56 }), G = [0, 0.25, 0.5, 0.8, 1].map(function (f) { g.update(S(f)); return [up(role(g, 'sv-plug')[0]), +role(g, 'sv-fill')[0].attrs.height]; });
   ck('governor: shut the plug is on its seat; it rises in step with the opening, 80 % and 100 % stand 2 px apart or more, and the oil column is as high as the plug has risen',
-    G[0][0] === 0 && Math.abs(G[1][0] - 3.5) < 0.02 && Math.abs(G[2][0] - 7) < 0.02 && G[4][0] - G[3][0] >= 2 && G[4][0] === 14 && G.every(function (q) { return Math.abs(q[0] - q[1]) < 0.02; }), J(G));
+    G[0][0] === 0 && Math.abs(G[1][0] - G[4][0] / 4) < 0.02 && Math.abs(G[2][0] - G[4][0] / 2) < 0.02 && G[4][0] - G[3][0] >= 2 && G[4][0] >= 10 /* 14 until 2026-12-28: a shorter cylinder leaves room for the reading over it */ && G.every(function (q) { return Math.abs(q[0] - q[1]) < 0.02; }), J(G));
   // the dump: rows of holes from below
   var d = build('Steam Dump', { width: 48 }), holes = d.find(function (n) { return n.tag === 'circle' && n.parentNode && n.parentNode.tag === 'clipPath'; }), plug = role(d, 'sv-plug')[0], rows = function (f) { d.update(S(f)); var foot = +plug.attrs.y + +plug.attrs.height - up(plug); return holes.filter(function (q) { return +q.attrs.cy > foot; }).length; };
   var H = [0, 0.3, 0.6, 1].map(rows), rim = [0, 0.3].map(function (f) { d.update(S(f)); return role(d, 'sv-rim')[0].attrs.fill === '#4fe3ff' ? 1 : 0; }).join('');
@@ -872,8 +872,8 @@ var MUTS = [
   ['the steam tee still points down', 'pwr_board_wiring', "imsgu622dld: { props: { teeOrient: 'up' } },", ""],
   // the steam line's valves on the new board
   ['a steam valve stops short of its pipe', 'steam_valves', "up ? 0 : E, up ? E : 0, up ? 'down' : 'right'", "up ? 0 : E - 3, up ? E - 3 : 0, up ? 'down' : 'right'"],
-  ['the governor plug does not follow the opening', 'steam_valves', "(-14 * f)", "(f > 0.02 ? -14 : 0)"],
-  ['the governor plug uses half its chest', 'steam_valves', "(-14 * f)", "(-7 * f)"],
+  ['the governor plug does not follow the opening', 'steam_valves', "(-10.5 * f)", "(f > 0.02 ? -10.5 : 0)"],
+  ['the governor plug uses half its chest', 'steam_valves', "(-10.5 * f)", "(-5.2 * f)"],
   ['the oil column stands still', 'steam_valves', "var u = stroke * f;", "var u = stroke;"],
   ['the dump cage opens at once', 'steam_valves', "(-17.2 * f)", "(f > 0.02 ? -17.2 : 0)"],
   ['the drum is always blue', 'steam_valves', "o ? CYAN : OFF", "CYAN"],

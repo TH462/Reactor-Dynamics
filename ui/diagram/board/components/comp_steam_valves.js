@@ -91,11 +91,11 @@
   /* ---- the three valves in a pipe. E: half the tile, where the pipes meet it ---- */
   var LINE = {
     governor: function (h, E) {
-      var cyl = cylinder(h, -3.4, -48, 6.8, 11.5), plug = h('g', { 'data-role': 'sv-plug' }, box(h, -1.5, -34, 3, 25, ROD, 0, 0.7), part(h, 'M-7.6,-8 C-7.6,-11 -5,-12 -2.6,-12.6 H2.6 C5,-12 7.6,-11 7.6,-8 V-4.6 C7.6,-0.4 4.2,3 0,3 C-4.2,3 -7.6,-0.4 -7.6,-4.6 Z', DARK, 1.1));
+      var cyl = cylinder(h, -3.4, -47, 6.8, 10.5), plug = h('g', { 'data-role': 'sv-plug' }, box(h, -1.5, -34, 3, 25, ROD, 0, 0.7), part(h, 'M-7.6,-8 C-7.6,-11 -5,-12 -2.6,-12.6 H2.6 C5,-12 7.6,-11 7.6,-8 V-4.6 C7.6,-0.4 4.2,3 0,3 C-4.2,3 -7.6,-0.4 -7.6,-4.6 Z', DARK, 1.1));
       return { lines: ['M-18,-4 H-12 V-22 Q-12,-27.5 -6.5,-27.5 H6.5 Q12,-27.5 12,-22 V-9 Q12.2,-4 17,-4 H21', 'M-18,4 H-12 C-10.5,11 -6,14.5 1,14.5 C9,14.5 11.5,4 19,4 H21'],
         ways: [{ pts: smooth([[-E, 0], [-15, 0], [-9.6, -4], [-8, -9], [-3, -7]]) }, { to: 1, pts: smooth([[0, 1], [0, 7], [5, 10], [12, 3], [18, 0], [E, 0]]) }],
         under: [part(h, 'M-13.4,4.4 L-12,-1.6 H-7.4 C-5.2,0.2 -4.6,2 -4.8,4 L-7,10 Q-11,9 -13.4,4.4 Z', CUT), part(h, 'M13.6,-7 L12,-1.6 H7.4 C5.2,0.2 4.6,2 4.8,4 L7,8.6 Q9.6,5.6 11.4,1.6 L14.4,-3.4 Z', CUT)],
-        over: [plug, box(h, -5.5, -33.4, 11, 4.4, STEEL, 1), cyl.el], at: function (f) { plug.setAttribute('transform', 'translate(0 ' + (-14 * f).toFixed(2) + ')'); cyl.at(f); }, ends: [18, 21] };
+        over: [plug, box(h, -5.5, -33.4, 11, 4.4, STEEL, 1), cyl.el], at: function (f) { plug.setAttribute('transform', 'translate(0 ' + (-10.5 * f).toFixed(2) + ')'); cyl.at(f); }, ends: [18, 21] };
     },
     dump: function (h, E) {
       var holes = [], x, y, plug = box(h, -7.6, -8.6, 15.2, 17.2, DARK, 0.6, 0), stem = box(h, -1.5, -30, 3, 24, ROD, 0, 0.7), dr = drum(h, -29, 11), id = RD.BoardH.uid('svCage');
