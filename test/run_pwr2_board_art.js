@@ -590,8 +590,13 @@ function machines(ck) {
   var sad = rt.find(function (q) { return /^M\d+,25 h6 l2,8 h-10 Z$/.test(D(q)); }), hol = rt.find(function (q) { return /^M7,4 H43 /.test(D(q)); }), shown = function () { return [hol[1]].concat(cl(/^rt-rim/), cl(/^rt-drip/)).map(function (q) { return q.style.display === 'none' ? 0 : 1; }).join(''); };
   var seen = [[false, 'steam'], [true, 'steam'], [true, 'water'], [false, 'water']].map(function (q) { rt.update({ receiving: q[0], contents: q[1] }); return shown() + (q[0] ? hol[1].attrs.fill : ''); }).join(' ');
   ck('the relief tank stands on two saddles, dry at rest; receiving, it shows a wash in the phase\'s color, two drips and a lit rim, and no level', sad.length === 2 && hol.length === 2 && seen === '0000 1111#8a949a 1111#2a6fb8 0000' && !rt.find(function (q) { return /water|surface|level/.test(q.attrs['data-role'] || ''); }).length, [sad.length, hol.length, seen].join(' '));
+  [true, false].forEach(function (classic) { vesselWays(ck, classic); }); vesselArt(ck);
+}
+/* the reactor vessel is drawn two ways: the classic board keeps 1.12's, the new board has its own (2026-12-28) */
+function vessel(classic, cfg) { RD.BoardChoice = { classic: classic }; var V = build('Reactor Vessel v2', cfg); delete RD.BoardChoice; V.role = function (r) { return below(V.el, function (q) { return q.attrs['data-role'] === r; }); }; return V; }
+function vesselWays(ck, classic) {
   // the vessel's own marks: one path down (cold leg, annulus, lower head), one up (core, hot leg), on real pipes at the board's scale
-  var V = build('Reactor Vessel v2', { real: true, scaled: true }), S = window.StdPipe, K = S.createKit(h), s = 0.6, PH = V.port('hot-out').attrs, PC = V.port('cold-in').attrs, qs = document.querySelectorAll; document.querySelectorAll = function () { return []; };
+  var V = vessel(classic, { real: true, scaled: true }), OUT = classic ? 377 : 382, who = classic ? 'the classic board\'s vessel: ' : 'the new board\'s vessel: ', S = window.StdPipe, K = S.createKit(h), s = 0.6, PH = V.port('hot-out').attrs, PC = V.port('cold-in').attrs, qs = document.querySelectorAll; document.querySelectorAll = function () { return []; };
   var legP = [['hot-out', [+PH.cx * s, +PH.cy * s], 1], ['cold-in', [+PC.cx * s, +PC.cy * s], -1]].map(function (q) { var a = q[1], b = [a[0] + 150, a[1]], pts = q[2] > 0 ? [a, b] : [b, a], g = K.pipe({ points: pts, d: 12, fluid: { phase: 'water', temp: 290 } }), f = g.childNodes[2].attrs; g.fl = g.childNodes[2]; g.id = q[0];
     V.joinPipe(q[0], { t: +f['data-dash-t'], w: +f['data-dash-w'], side: +f['data-dash-side'], drawn: +f['data-dash-dir'], len: 150, atEnd: false, offset: +f.strokeDashoffset }); below(g, function (n) { n.isConnected = true; }); return g; });
   below(V.el, function (n) { n.isConnected = true; });
@@ -610,17 +615,56 @@ function machines(ck) {
   // the pipe's two lines at each nozzle, by where its own marks stand
   function lineY(d) { var o = {}; comets(d).forEach(function (m) { o[m.tip[1].toFixed(1)] = 1; }); return Object.keys(o).map(Number); }
   var Yh = lineY(drawnOf(legP[0].fl)), Yc = lineY(drawnOf(legP[1].fl));
-  Yh.forEach(function (y) { J.push(['core to outlet', 'up', 377 * s - 0.5, y, 'out', 377 * s + 0.5, y], ['outlet to pipe', 'out', PH.cx * s - 0.5, y, 'hot', PH.cx * s + 0.5, y]); });
+  Yh.forEach(function (y) { J.push(['core to outlet', 'up', OUT * s - 0.5, y, 'out', OUT * s + 0.5, y], ['outlet to pipe', 'out', PH.cx * s - 0.5, y, 'hot', PH.cx * s + 0.5, y]); });
   Yc.forEach(function (y) { J.push(['pipe to inlet', 'cold', PC.cx * s + 0.5, y, 'inn', PC.cx * s - 0.5, y], ['inlet to annulus', 'inn', 422.5 * s + 0.5, y, 'down', 422.5 * s - 0.5, y]); });
   J = across(J);
   var worstV = J.reduce(function (m, q) { return Math.max(m, q[1][0]); }, 0), least = J.reduce(function (m, q) { return Math.min(m, q[1][1]); }, 100);
-  ck('the vessel\'s water runs unbroken from the cold leg, down, round the head, up both sides of every rod and out at the hot leg', VS.length === 2 && absX.length === 4 && Yh.length === 2 && Yc.length === 2 && worstV <= 6 && least > 40, worstV + ' ' + least + ' ' + J.filter(function (q) { return q[1][0] > 6 || q[1][1] <= 40; }).map(function (q) { return q[0] + ' ' + q[1]; }).join('; '));
+  ck(who + 'the vessel\'s water runs unbroken from the cold leg, down, round the head, up both sides of every rod and out at the hot leg', VS.length === 2 && absX.length === 4 && Yh.length === 2 && Yc.length === 2 && worstV <= 6 && least > 40, worstV + ' ' + least + ' ' + J.filter(function (q) { return q[1][0] > 6 || q[1][1] <= 40; }).map(function (q) { return q[0] + ' ' + q[1]; }).join('; '));
   var wideV = [], lenV = []; VS.concat([null]).forEach(function (q) { comets(q ? q.attrs.d : drawnOf(legP[0].fl)).filter(function (m) { return m.whole; }).forEach(function (m) { wideV.push(m.wide); }); });
-  ck('the marks in the vessel are the pipe\'s own size', wideV.length > 12 && Math.max.apply(null, wideV) <= 2.75 && Math.max.apply(null, comets(VS[1].attrs.d).map(function (m) { return m.wide; })) > 2.6, wideV.map(function (v) { return v.toFixed(2); }).join(' '));
-  vset({ moving: false, speed: 0 }); ck('the vessel: with no flow its water shows no marks', VS.every(function (q) { return q.parentNode.style.visibility === 'hidden'; }), VS.map(function (q) { return q.parentNode.style.visibility; }).join());
+  ck(who + 'the marks in the vessel are the pipe\'s own size', wideV.length > 12 && Math.max.apply(null, wideV) <= 2.75 && Math.max.apply(null, comets(VS[1].attrs.d).map(function (m) { return m.wide; })) > 2.6, wideV.map(function (v) { return v.toFixed(2); }).join(' '));
+  vset({ moving: false, speed: 0 }); ck(who + 'the vessel: with no flow its water shows no marks', VS.every(function (q) { return q.parentNode.style.visibility === 'hidden'; }), VS.map(function (q) { return q.parentNode.style.visibility; }).join());
   vset({}); document.querySelectorAll = qs;
   V.update({ tcold: 280, thot: 320, coreInv: 60, showFlow: true }); var clip = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-wet-clip'; })[0], sf = V.all.filter(function (q) { return q.attrs['data-role'] === 'rv-surface'; })[0];
-  ck('with the vessel drained the streams run only below the water line', +clip.attrs.y > 200 && Math.abs(+clip.attrs.y - +sf.attrs.y1) < 0.5, clip.attrs.y + ' ' + sf.attrs.y1);
+  ck(who + 'with the vessel drained the streams run only below the water line', +clip.attrs.y > 200 && Math.abs(+clip.attrs.y - +sf.attrs.y1) < 0.5, clip.attrs.y + ' ' + sf.attrs.y1);
+}
+function vesselArt(ck) {
+  var S = window.StdPipe, D = RD.PwrBoardDriver, AT = { regFrac: 0.97, shutFrac: 1, power: 1, coreInv: 100, boil: 0, glow: true, showFlow: true, tcold: 288, thot: 321, hotVoid: 0, lpVoid: 0, dcVoid: 0, coreVoid: 0, headVoid: 0, headT: 305, headSteam: 0 };
+  /* THE CLASSIC BOARD KEEPS 1.12'S VESSEL, line for line: every element with its attributes at power, tripped, drained, dry and melted, against the sum the file of
+   * 34c09957 gives in this same harness. The nozzles' ids count up over the whole run, so they are left out of the sum. */
+  function sum(classic) {
+    var V = vessel(classic, { real: true, scaled: true }), out = '', n = 0;
+    [AT, { regFrac: 0, shutFrac: 0, power: 0.02, boil: 40 }, { coreInv: 40, hotVoid: 1, lpVoid: 0.1, dcVoid: 0.5, coreVoid: 0.8, headVoid: 1 }, { cladC: 1300, oxFrac: 0.1, damaged: true }, { coreInv: 0, lpVoid: 1, dcVoid: 1, coreVoid: 1, melted: true }].forEach(function (p) {
+      V.update(p); (function walk(e) { n++; out += e.tag + JSON.stringify(e.attrs) + JSON.stringify(Object.assign({}, e.style)) + '('; e.children.forEach(walk); out += ')'; })(V.el); });
+    return n + ' ' + require('crypto').createHash('sha256').update(out.replace(/\b(nk|noz)\w+/g, '$1')).digest('hex').slice(0, 12);
+  }
+  var a = sum(true), b = sum(false);
+  ck('vessel: the classic board has the one of 1.12, the new board its own', a === '1992 3f4472f8f6df' && a !== b, a + ' / ' + b);
+  /* the new board's, through the board's own wiring: what the plant publishes about the head is what is drawn there */
+  var V = vessel(false), one = function (r) { return V.role(r)[0]; }, on = function (e) { return e.attrs.display !== 'none'; }, box = function (e) { var q = e.attrs; return [+q.x, +q.y, +q.x + +q.width, +q.y + +q.height]; }, ty = function (e) { return +(/,(-?[\d.]+)px/.exec(e.style.transform) || [0, 0])[1]; };
+  function head(t, more) { V.update(Object.assign({}, D.compProps({ id: 'reactorVessel' }, { true_state: Object.assign({ core_uncovered_frac: 0, primary_void_fraction: 0, core_void_fraction: 0, lower_plenum_void_fraction: 0, downcomer_void_fraction: 0 }, t), instruments: { tcold: 288, thot: 321, tavg: 305, power_range: 100, primary_pressure: 15.4 }, control_state: {}, rod_groups: [] }), more));
+    return { y: +one('rv-dome-clip').attrs.y, water: on(one('rv-dome-water')), line: on(one('rv-dome-surface')), at: +one('rv-dome-surface').attrs.y1, fill: one('rv-dome-water').attrs.fill, plenum: one('rv-plenum').attrs.fill }; }
+  if (!one('rv-dome-clip') || !one('rv-guide-tubes')) { ck('the new vessel: the head and the guide tubes are drawn', false, 'not there'); return; }
+  var TOP = 76, FOOT = 152, full = head({ vessel_head_temp_c: 315, vessel_head_void_fraction: 0 });
+  ck('the new vessel: at power the head is full of water, up to its top, with no water line', full.water && !full.line && full.y <= TOP, JSON.stringify(full));
+  var hues = [230, 288, 315, 321].map(function (t) { return head({ vessel_head_temp_c: t, vessel_head_void_fraction: 0 }).fill; });
+  ck('the new vessel: the head\'s water has the colour of the head\'s own temperature, on the scale of the rest of the water', hues.join() === 'water@230,water@288,water@315,water@321' && head({ vessel_head_temp_c: 321 }, { tcold: 288, thot: 321 }).fill === full.plenum, hues.join() + ' ' + full.plenum);
+  /* the line against the head's own volume, worked here from the half ellipsoid: share of its volume above a height */
+  var st = [0.02, 0.25, 0.5, 0.75].map(function (v) { var q = head({ vessel_head_temp_c: 300, vessel_head_void_fraction: v }), u = (q.at - TOP) / (FOOT - TOP), n = 0, N = 4000; for (var i = 0; i < N; i++) { var z = u * (i + 0.5) / N; n += (1 - (1 - z) * (1 - z)) * u / N; } return [v, q.line && q.water && q.at === q.y && !on(one('rv-surface')), +(n * 1.5).toFixed(3)]; });
+  ck('the new vessel: steam the plant publishes in the head stands over a water line at its share of the volume, while the vessel below is full', st.every(function (q) { return q[1] && Math.abs(q[2] - q[0]) < 0.01; }), JSON.stringify(st));
+  var dry = head({ vessel_head_temp_c: 300, vessel_head_void_fraction: 1 }), old = head({}, { hotVoid: 0 }), oldS = head({}, { hotVoid: 1 });
+  ck('the new vessel: a head all steam has no water and no line; a plant that publishes neither follows the inlet and the plenum', !dry.water && !dry.line && old.water && !old.line && old.fill === 'water@288' && !oldS.water, JSON.stringify([dry, old, oldS]));
+  /* the annulus beside the barrel: full to the barrel's flange, and it empties from there as its own water goes, down to the bottom of the head */
+  var ann = [[0, 0, 0, 0], [0, 0.4, 0, 0], [0, 0.4, 0.4, 0.4], [0.5, 1, 1, 1], [1, 1, 1, 1]].map(function (v) { V.update({ coreInv: v[2] === 1 ? 0 : 100, lpVoid: v[0], dcVoid: v[1], coreVoid: v[2], headVoid: v[3] }); return +one('rv-downcomer-clip').attrs.y; });
+  ck('the new vessel: the annulus is full to the flange at power, and drains from there to the bottom', ann[0] === 168 && ann[1] > 200 && ann[1] < 280 && ann[2] >= ann[1] && ann[3] > 472 && ann[3] < 590 && ann[4] === 590, ann.join());
+  /* every rod, fully out: the absorber hangs between the two walls of its own guide tube, from the top of the tube down, and the shaft runs on from it into the drive */
+  V.update({ regFrac: 1, shutFrac: 1 });
+  var tubes = one('rv-guide-tubes').children.map(box).sort(function (p, q) { return p[0] - q[0]; }), abs = V.role('rv-absorber'), outY = V.role('rv-rod').map(ty);
+  var inTube = abs.map(function (e, i) { var q = box(e), y0 = q[1] + outY[i], y1 = q[3] + outY[i], c = (q[0] + q[2]) / 2, L = tubes.filter(function (w) { return w[2] < c; }).pop(), Rr = tubes.filter(function (w) { return w[0] > c; })[0];
+    return !!L && !!Rr && L[2] <= q[0] && Rr[0] >= q[2] && Rr[2] - L[0] < 24 && y0 > L[1] - 5 && y1 < 280 && L[3] >= 264; });
+  ck('the new vessel: every withdrawn rod hangs inside its own guide tube', tubes.length === 8 && abs.length === 4 && inTube.every(Boolean), JSON.stringify([tubes.length, inTube]));
+  /* the lit top in the drive housing falls as the rod goes in, never leaves the housing's dark window, and the shaft's foot stays behind the absorber */
+  var win = V.role('rv-rod-window').map(box), sh = V.role('rv-shaft'), dr = V.role('rv-drive-rod').map(box), rides = [1, 0.75, 0.5, 0.25, 0].map(function (w) { V.update({ regFrac: 1, shutFrac: w }); var i = 2, y = ty(sh[i]), r = ty(V.role('rv-rod')[i]); return [dr[i][1] + y, dr[i][3] + y >= 276 + r - 0.01 && dr[i][3] + y <= 454 + r, dr[i][1] + y > win[i][1] && dr[i][1] + y < 40]; });
+  ck('the new vessel: the shaft\'s lit top falls in the drive housing as the rods go in, and the shaft never parts from its rod', sh.length === 4 && rides.every(function (q, i) { return q[1] && q[2] && (!i || q[0] > rides[i - 1][0] + 8); }), JSON.stringify(rides));
 }
 /* ---- THE STEAM GENERATOR'S CONNECTIONS AND THE WATER THROUGH ITS BOTTOM (owner, 2026-12-23: "The pipe connections to the SG and the bottom
  * water area of the SG (with flow) need work.") ---- driven on real pipes at the board's scale: each stream is one path from flange to flange,
@@ -880,7 +924,7 @@ var MUTS = [
   ['redrawn lines are kept for ever', 'std_pipe', "if (el.__seen) dressed.delete(el); el.__seen = true; return;", "if (el.__seen) dressed.delete(el); return;"],
   ['a line put back on the board stands still', 'std_pipe', "    dressed.add(el);   // every", "    if (!D.key) dressed.add(el);   // every"],
   ['the marks in a stopped casing run on', 'pump', "Object.assign({}, s, { strat: 0 }), true);", "Object.assign({}, s, { strat: 0, moving: true }), true);"],
-  ["the vessel outlet's marks stop short of the plenum", "reactor_vessel", "[[NZX, 214], [377, 214]]", "[[NZX, 214], [388, 214]]"],
+  ["the vessel outlet's marks stop short of the plenum", "reactor_vessel", "[[NZX, 214], [OUT, 214]]", "[[NZX, 214], [OUT + 11, 214]]"],
   ["the vessel inlet's marks stop short of the annulus", "reactor_vessel", "[[NZX, 295], [422.5, 295]]", "[[NZX, 295], [430, 295]]"],
   ['the generator\'s inlet marks stop short of the bowl', 'steam_generator', "[160, 499]", "[134, 499]"],
   ['the surge nozzle shows no steam', 'pressurizer', "[100, 500]", "[100, 555]"],
@@ -912,7 +956,24 @@ var MUTS = [
   ["the water rises on one side of a rod only", "reactor_vessel", "[-SIDE, SIDE].forEach(", "[SIDE, SIDE].forEach("],
   ["the vessel keeps its marks when the loop stops", "reactor_vessel", "g.style.visibility = on ? '' : 'hidden';", "g.style.visibility = '';"],
   ["the marks in the vessel are larger", "reactor_vessel", "S.comets(o.rise, head, way, len, 0)", "S.comets(o.rise, head, way, len, 0, 2.7)"],
-  ["the streams stop short of the hot leg", "reactor_vessel", "y]), [[377, y]]);", "y]), [[366, y]]);"],
+  ["the streams stop short of the hot leg", "reactor_vessel", "y]), [[OUT, y]]);", "y]), [[OUT - 11, y]]);"],
+  // the new board's vessel and the classic one
+  ['the classic board gets the new vessel', 'reactor_vessel', "var NEW = !!(RD.BoardChoice && !RD.BoardChoice.classic)", "var NEW = true"],
+  ['the new board gets the vessel of 1.12', 'reactor_vessel', "var NEW = !!(RD.BoardChoice && !RD.BoardChoice.classic)", "var NEW = false"],
+  ['the classic vessel\'s annulus is filled to the flange like the new one\'s', 'reactor_vessel', "classic: { plenum: 160, dc: 240,", "classic: { plenum: 160, dc: 168,"],
+  ['the new vessel\'s annulus is dark above 240, as in 1.12', 'reactor_vessel', "cut: { plenum: 168, dc: 168,", "cut: { plenum: 168, dc: 240,"],
+  ['the turn into the annulus starts outside the inlet', 'reactor_vessel', "turn = Math.min(20, 421 - ox)", "turn = 20"],
+  ['the head stays dark, as in 1.12', 'reactor_vessel', "show(R.domeWater, v < 0.995);", "show(R.domeWater, false);"],
+  ['the head\'s water stops short of its top', 'reactor_vessel', "(domeTop + (plateTop - domeTop) * u)", "(domeTop + 8 + (plateTop - domeTop) * u)"],
+  ['the head\'s water has one fixed colour', 'reactor_vessel', "R.domeWater.setAttribute('fill', env.StdPipe.phaseTempColor('water', t).bore);", "R.domeWater.setAttribute('fill', env.StdPipe.phaseTempColor('water', 288).bore);"],
+  ['the head\'s water follows the inlet, not the published temperature', 'pwr_board_wiring', "headT: fin(t.vessel_head_temp_c, null)", "headT: null"],
+  ['the steam in the head is not the plant\'s', 'pwr_board_wiring', "headSteam: fin(t.vessel_head_void_fraction, null)", "headSteam: null"],
+  ['the head\'s water line goes by height, not volume', 'reactor_vessel', "(u + i) * (u + i) * (3 - u - i) / 2 <= v", "u + i <= v"],
+  ['steam in the head has no water line', 'reactor_vessel', "show(R.domeSurf, part);", ""],
+  ['the guide tubes stand off their rods', 'reactor_vessel', "x: x + k * GT - 1.4, y: gtTop", "x: x + 9 + k * GT - 1.4, y: gtTop"],
+  ['the guide tubes end under the support plate', 'reactor_vessel', "GT = 9, gtTop = 100", "GT = 9, gtTop = 168"],
+  ['the lit tops of the shafts stand still', 'reactor_vessel', "moved(tops[i], (1 - w) * TOPS);", ""],
+  ['the shaft leaves its rod', 'reactor_vessel', "moved(tops[i], (1 - w) * TOPS);", "moved(tops[i], -w * TOPS);"],
   ['the streams run through the steam', 'reactor_vessel', "R.wetClipRect.setAttribute('y', String(yIn));", ""]
 ];
 var blind = 0;

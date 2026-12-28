@@ -226,6 +226,10 @@
      * break at 300 s, downcomer 0.06 and lower plenum 0.00 under a core at 0.88. */
     put('lower_plenum_void_fraction', nodeAlpha(nd, sys.P, 'lower_plenum'));
     put('downcomer_void_fraction',    nodeAlpha(nd, sys.P, 'downcomer'));
+    /* THE VESSEL'S HEAD (2026-12-28): the water above the upper support plate, its own node. Display only, like the two above: the vessel drawing's water
+     * colour and steam up there. It can hold steam while the hot leg is full, and it lags the loop, so neither can be read off another field. */
+    put('vessel_head_temp_c',         nodeT(nd, sys.P, 'vessel_heads'));
+    put('vessel_head_void_fraction',  nodeAlpha(nd, sys.P, 'vessel_heads'));
     /* #517 — HOW DRY. `core_void_fraction` clips at 1, so from the moment the core goes fully
      * void it is a constant and the board can no longer distinguish a core that has just dried
      * out from one 131 degC into superheat. Measured, 5 cm2 unmitigated break: void hits 1.0 at

@@ -776,6 +776,18 @@ function runSuite(TS, rec, quiet) {
      vLp.lp === vLp.want && vLp.want > 0.5 && vLp.dc < 0.01 && vDc.dc === vDc.want && vDc.lp < 0.01 && vCo.lp < 0.01 && vCo.dc < 0.01,
      JSON.stringify([vLp, vDc, vCo]));
 
+  /* THE VESSEL'S HEAD (2026-12-28), the same way: its own node's temperature and steam, not the hot leg's or the plenum's. */
+  function headOnly(id, f) {
+    var sy = JSON.parse(JSON.stringify(B.sys));
+    sy.nodes.forEach(function (n) { if (n.id === id) n.h = f(sy.P); });
+    var t = TS.buildTrueState({ sys: sy }); return { T: t.vessel_head_temp_c, v: t.vessel_head_void_fraction };
+  }
+  var half = function (P) { return 0.5 * (RD.water.h_f(P) + RD.water.h_g(P)); }, cool = function (P) { return 0.5 * RD.water.h_f(P); };
+  var hS = headOnly('vessel_heads', half), hC = headOnly('vessel_heads', cool), hN = headOnly('upper_plenum', half), hL = headOnly('hot_leg', half), hW = [RD.water.T_from_h(half(B.sys.P), B.sys.P), RD.water.voidFraction(half(B.sys.P), B.sys.P), RD.water.T_from_h(cool(B.sys.P), B.sys.P)];
+  ck('the vessel head publishes its own temperature and steam, from its own node',
+     Math.abs(hS.T - hW[0]) < 0.5 && hS.v === hW[1] && hW[1] > 0.5 && Math.abs(hC.T - hW[2]) < 0.5 && hC.v === 0 && hN.v < 0.01 && hL.v < 0.01 && Math.abs(hN.T - hL.T) < 1e-9 && hN.T < hS.T - 5,
+     JSON.stringify([hS, hC, hN, hL, hW]));
+
   /* ---- WHICH SIDE OF THE VALIDATED RANGE (#516 item 9) --------------------------------------
    * Layer 0 carries a SOURCED ideal-gas branch above IAPWS-95's 1000 degC limit so the
    * core-damage chain can run to its own end. That branch is DECLARED, not validated, and the
