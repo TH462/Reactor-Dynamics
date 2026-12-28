@@ -2292,6 +2292,7 @@
                      steam_dump_auto: 1,
                      /* the loss-of-load arm (C-7), latched until AUTO resets it (#881) — pwr_lower_power step 5's reset row */
                      steam_dump_c7: 1,
+                     steam_dump_c9: 1,   /* the condenser can take steam (C-9): the Procedures tab's conditions */
                      /* HX SPLIT (#739) — the cooldown throttle. `getControlState()` is the only
                       * place it is published (`pwr2_shell.js` :1843, from `e.rh.hx_fraction`);
                       * `true_state` does not carry it, so without this line `paramValue` returns

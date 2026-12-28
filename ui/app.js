@@ -211,20 +211,14 @@
     return (ui.units === 'SI' ? si : us)[dim] || '';
   }
   /* A refusal's sentence is the plant's, written in US units like the board's own text; in SI its figures follow the toggle
-   * (#840 F8). `psi` is absolute, as on the board; every `°F` in a refusal is a temperature, not a difference. */
+   * (#840 F8). `psi` is absolute, as on the board. The rules, ranges, differences and typed numbers included: ui/unit_text.js. The walkthrough cards do not go through here: they stay in US units (2026-12-28). */
   function oldBoard() { return !!(RD.BoardChoice && RD.BoardChoice.classic); }
   /* a text in the names of the board drawn */
   function bw(text) { return text && RD.BoardWords ? RD.BoardWords.say(text) : text; }
   function unitText(text) {
     text = bw(text);   // a refusal names the board drawn
     if (ui.units !== 'SI' || !text) return text;
-    return String(text).replace(/(-?\d[\d,]*(?:\.\d+)?) (psig|psia?|°F\/hr|°F|gpm)(?![A-Za-z/])/g, function (m, n, u) {
-      var v = +n.replace(/,/g, '');
-      if (u === 'gpm') return conv(v, 'flow').toFixed(v < 100 ? 1 : 0) + ' m³/h';
-      if (u === '°F/hr') return (v * 5 / 9).toFixed(0) + ' °C/hr';
-      if (u === '°F') return ((v - 32) * 5 / 9).toFixed(0) + ' °C';
-      return ((u === 'psig' ? v + 14.7 : v) / 145.038).toFixed(2) + ' MPa';
-    });
+    return RD.UnitText.si(text);
   }
   function dispP(mpa) { return mpa == null ? '—' : conv(mpa, 'pressure').toFixed(0) + ' ' + unit('pressure'); }
   function dispT(c) { return c == null ? '—' : conv(c, 'temp').toFixed(0) + ' ' + unit('temp'); }
@@ -2918,6 +2912,7 @@
         renderNow(snap);
         if (RD.PhoneView) RD.PhoneView.tick(snap);   // after the paint: it copies what the paint wrote
         if (RD.BoardCards) RD.BoardCards.tick(snap);
+        if (RD.ProcView) RD.ProcView.tick(snap);
         if (RD.BoardPanels) RD.BoardPanels.tick(snap, instrNews(snap));   // after the paint: the step line reads the step drawn in the Instructor
         if (window.StdPipe && StdPipe.paintSettle) StdPipe.paintSettle();   // a motion this render started is posed before the frame
         instrLogLayer();
@@ -6995,7 +6990,7 @@
     var stepNo = (ck.complete ? 'Complete' : ('Step ' + (ck.step_index + 1) + ' of ' + pr.steps.length)) + (headClock ? ' · ' + mesc(headClock) + (pr.story_year ? ' (' + mesc(String(pr.story_year)) + ')' : '') : '');   // V-4 (TMI-2 layman pass 3): the story's clock, labelled with its year so it does not read as the sim's
     /* upright on a phone the step's number stands beside this button (shell.css), where nothing scrolls: the panel scrolls its current action up, and "STEP 1 OF 5" was cut in half (gauntlet, 1.12.0-rc7) */
     h += '<button class="btn ckl-back" data-ckl-list="1">← All walkthroughs<span class="ckl-backstep">' + stepNo + '</span></button><div class="ckl-log" id="cklLog">';
-    h += '<div class="ckl-head"><b>' + mesc(legHead(ui.engineKey, pr)) + '</b>' +
+    h += '<div class="ckl-head"><b>' + mesc(RD.ProcView && RD.ProcView.nameOf(pr.id) || legHead(ui.engineKey, pr)) + '</b>' +
       '<span class="ckl-stepno">' + stepNo + '</span></div>';
     /* THE WALKTHROUGH SAYS SO WHEN THE REACTOR TRIPS UNDER IT (#709, layman playthrough
      * 2026-09-07 finding S-15: "The checklist does not react to a reactor trip.")
@@ -10090,6 +10085,7 @@
     // A pane that skips its work while hidden shows whatever it last painted, and on a
     // PAUSED plant no broadcast is coming to correct it. Repaint on reveal.
     if (latest) { renderPhysics(latest); renderIndications(latest); renderAutomate(latest); if (name === 'failures') renderFailures(latest); }
+    if (name === 'procedures' && RD.ProcView) RD.ProcView.shown(latest);
     scrollInstrLog();
     if (typeof savePanelState === 'function') savePanelState();
   }
@@ -13265,6 +13261,15 @@
 
   // ============================================================ lifecycle/UI
   function bindUI() {
+    /* the Procedures tab (ui/procedures_view.js) reads the plant through these and starts a walkthrough as the Main Menu does: `from` null runs it on the plant that is there */
+    if (RD.ProcView) RD.ProcView.attach({
+      service: function () { return service; }, text: unitText, tab: selectTab, offered: function (id) { return flagOn('procedure:' + id); },
+      grade: function (s, q) { return service.instructor._grade(s, q); },
+      here: function () { return !engSimp() && !!(RD.BoardCards && RD.BoardCards.state().on) && !document.querySelector('.app.pv'); },
+      busy: function (s) { var i = s && s.instructor || {}, c = i.checklist; return c && c.procedure_id || (i.free_play === false || ui.opener || ui.scenario || lessonOn() || xpOn() ? 'other' : null); },
+      startName: function (id) { var r = allStarts(ENGINES[ui.engineKey] || {}).filter(function (x) { return x[0] === id; })[0]; return String(START_NAMES[id] || r && r[1] || 'its own start').replace(/ \(Mode \d\)$/, ''); },   // never the id: a start no menu lists has its name in START_NAMES
+      walk: function (id, from) { if (from) switchEngine(ui.engineKey, from); startChecklist(id); }
+    });
     $('tabbar').addEventListener('click', function (e) {
       var b = e.target.closest('button[data-tab]'); if (!b) return;
       var name = b.getAttribute('data-tab');
@@ -14843,6 +14848,7 @@
     ui.units = units;
     syncSeg('[data-units]', units, 'units');
     if (latest) render(latest);
+    if (RD.ProcView && RD.ProcView.units) RD.ProcView.units();   // its texts carry figures
     if ($('manualOverlay') && !$('manualOverlay').hidden) renderManual();
   }
   // The units toggle is GLOBAL again as of #238. It was scoped from #237 (owner call

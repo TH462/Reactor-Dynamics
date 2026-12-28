@@ -1605,7 +1605,7 @@ if (!only && RUN_LIVE) {
   if (SEL('2p')) (function () {
     var proc = POOL.filter(function (p) { return p.id === 'pwr_shutdown'; })[0];
     var lowerPowerProc = POOL.filter(function (p) { return p.id === 'pwr_lower_power'; })[0];
-    var upperIdx = (proc.precond || []).findIndex(function (c) { return c.op === '<='; });
+    var upperIdx = (proc.precond || []).findIndex(function (c) { return c.p === 'power_pct' && (c.op === '<=' || (c.op === '~' && c.v + c.tol < 100)); });   // one row "9 to 30 %" since 2026-12-28, two rows before
 
     function preconVerdict(svc) {
       svc.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_shutdown' });
@@ -1615,7 +1615,7 @@ if (!only && RUN_LIVE) {
     }
 
     ck('pwr_shutdown\'s precondition has an upper bound now (#696)', upperIdx >= 0,
-       upperIdx >= 0 ? JSON.stringify(proc.precond[upperIdx]) : 'no <= row found');
+       upperIdx >= 0 ? JSON.stringify(proc.precond[upperIdx]) : 'no row with an upper bound found');
 
     var vFull = preconVerdict(mkSvc('hot_full_power'));
     ck('...UNMET at a standalone 100 % entry (was silently accepted before #696)',
@@ -1627,11 +1627,12 @@ if (!only && RUN_LIVE) {
        vChained && vChained.met === true, vChained ? JSON.stringify(vChained) : 'no verdict');
 
     if (upperIdx >= 0) {
-      var removed = proc.precond.splice(upperIdx, 1)[0];
+      /* the row with its lower end alone, as before #696 */
+      var kept = proc.precond[upperIdx]; proc.precond[upperIdx] = { p: 'power_pct', op: '>', v: 9, text: kept.text };
       var vRed = preconVerdict(mkSvc('hot_full_power'));
-      proc.precond.splice(upperIdx, 0, removed);
+      proc.precond[upperIdx] = kept;
       ck('...RED BY INJECTION: without the upper bound, the 100 % entry shows no unmet row at all',
-         vRed === null, vRed === null ? '(row absent, as expected pre-#696)' : JSON.stringify(vRed));
+         !!vRed && vRed.met === true, JSON.stringify(vRed));
     }
   })();
 
