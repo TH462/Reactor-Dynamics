@@ -57,7 +57,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - New board (`?board=new`, hidden): the divider keeps a drag when the board draws it again under the hand; a slow machine lost the size.
 - The gate takes a `linux` score for ten runners whose failing lines there are all the hidden 1.13 board's, in GitHub's wide fonts.
 
-## [1.12.0-rc6] — 2026-12-27
+## [1.12.0-rc7] — 2026-12-27
 
 ### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Power
 
