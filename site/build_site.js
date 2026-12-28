@@ -139,19 +139,21 @@ const ALL_PAGES = PAGES.concat(MANUAL_PAGES);
 /* COMMENTS ARE STRIPPED FROM THE DEPLOYED COPY ONLY (perf plan item 2): half the shipped bytes
  * were comments. Names and line numbers stay; the banner keeps the AGPL notice and the source
  * link. strip() throws if a result does not compile or its code tokens change, which fails the
- * build. lab/ (a separate bundle) and download/ are not touched, and tools/make_portable.js
- * reads the repo, not this output, so the offline file keeps its comments. Runs on every
- * channel, after the copy, so test/run_site_build.js sees the same output as the deploy. */
-const { strip } = require('../tools/strip_comments.js');
-let strippedFiles = 0;
+ * build. lab/ (a separate bundle) and download/ are not touched. Runs on every
+ * channel, after the copy, so test/run_site_build.js sees the same output as the deploy.
+ * Stylesheets too since 2026-12-28 (tools/strip_css.js): the page waits for all of them before it draws anything, and
+ * more than half of their bytes were comments. */
+const { strip } = require('../tools/strip_comments.js'), { stripCss } = require('../tools/strip_css.js');
+let strippedFiles = 0, strippedSheets = 0;
 DIRS.filter((d) => d !== 'lab').map((d) => path.join(OUT, d)).forEach(function stripDir(dir) {
   for (const n of fs.readdirSync(dir)) {
     const p = path.join(dir, n);
     if (fs.statSync(p).isDirectory()) stripDir(p);
     else if (n.endsWith('.js')) { fs.writeFileSync(p, strip(fs.readFileSync(p, 'utf8'), path.relative(OUT, p))); strippedFiles++; }
+    else if (n.endsWith('.css')) { fs.writeFileSync(p, stripCss(fs.readFileSync(p, 'utf8'), path.relative(OUT, p))); strippedSheets++; }
   }
 });
-console.log('stripped comments from ' + strippedFiles + ' deployed .js files');
+console.log('stripped comments from ' + strippedFiles + ' deployed .js files and ' + strippedSheets + ' stylesheets');
 
 /* JOINED SCRIPTS (2026-12-26). The new board and its phone layout came as separate scripts and took ui/shell.html from 100 to 113 requests.
  * A block `<!-- join <file> --> ... <!-- /join -->` of script tags in the page becomes ONE file here, the parts in the page's order; the repo's

@@ -40,6 +40,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - The new board draws about twice as many pictures a second on a slow computer. One style rule had the browser work out the whole page again at every picture.
 - The plant itself is computed with 10 to 25 % less work, so high speeds are reached more often. Every number is the same to the last digit.
 - Less work in every picture on both boards: a figure that did not change is no longer written and measured again. Nothing looks different.
+- The site opens faster on a slow connection: the stylesheets are sent without their comments, less than half the size. The offline file is 0.2 MB smaller.
 
 ### For 1.13, not 1.12 — repairs after a review (2026-12-28)
 
