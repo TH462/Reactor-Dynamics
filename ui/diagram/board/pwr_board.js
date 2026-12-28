@@ -784,9 +784,11 @@
         var dN = driver(), base = input.value;
         if (rec.editing && rec.preEdit != null && dN && dN.commitOnEnterOnly && dN.commitOnEnterOnly(it)) base = rec.preEdit;
         var n = typed(base); if (isNaN(n) && String(base).trim() && dN && dN.cueNumberRefusal) dN.cueNumberRefusal(it, rec.frameEl || input, dN.boundsFor && dN.boundsFor(it)); if (isNaN(n)) n = typed(rec.preEdit); if (isNaN(n)) n = parseFloat(base) || 0;   // the arrow steps from the old number where what stands in the box is none
+        /* ...and from the old number where the typed one is outside the box's limits: "22" and an arrow sent 1700, the lowest setting (gauntlet, 1.12.0-rc7) */
+        var lim = rec.editing && rec.preEdit != null && dN && dN.boundsFor && dN.boundsFor(it); if (lim && (n < lim[0] || n > lim[1]) && !isNaN(typed(rec.preEdit))) { n = typed(rec.preEdit); if (dN.cueNumberRefusal) dN.cueNumberRefusal(it, rec.frameEl || input, lim); }
         commit(n + dir * stepSize() * (mult || 1));
         /* the box is still being typed in: the stepped number is the old one now, whole and selected. Before, the next tap put the cursor before it (22002236), and a redraw wiped what was typed */
-        if (document.activeElement === input) { rec.editing = true; rec.preEdit = input.nbOld = input.value; input.select(); }
+        if (document.activeElement === input) { rec.editing = true; rec.preEdit = input.nbOld = input.nbArrow = input.value; input.select(); }
       }
       function down(e) {
         if (input.disabled || !editable) return;
@@ -2461,8 +2463,8 @@
 
 /* THE PRESS THAT ENTERS A NUMBER BOX SELECTS THE WHOLE NUMBER (newcomers, 1.12.0-rc4, 2026-12-27). MEASURED in Chromium and WebKit: one click on SET PZR PRESSURE put the
  * cursor inside 2235, "7" made it 27235, and Enter sent the maximum, 2500. Now typing replaces the number. Every number box of the page: the board's on every layout and the
- * `.num-input` boxes. The selection is made when that press ends, or on the focus where no mouse is down (Tab, a tap: its focus comes after the finger left). A second press
- * places the cursor as usual (not a second TAP on a number that is still the old one: Safari's engine put the cursor before it, and 2200 went in as 22002235, the maximum), and a press that was dragged keeps what it selected. NOT ON THE FOCUS OF A MOUSE PRESS (GitHub run 52184001699, 2026-12-27): the press then begins
+ * `.num-input` boxes (the arrow rule below is the board's only: "Freeze at" in the instrument list has the browser's own arrows, which this code does not see). The selection is made when that press ends, or on the focus where no mouse is down (Tab, a tap: its focus comes after the finger left). A second press
+ * places the cursor as usual (not a second TAP on a number that is still the old one: Safari's engine put the cursor before it, and 2200 went in as 22002235, the maximum), and a press that was dragged keeps what it selected. The first click after an arrow selects the whole number too (gauntlet, 1.12.0-rc7: 2200 typed there went in as 22220036 and sent 2500 psi, which opened the relief valve); the next one, or one in a number being typed, places the cursor. NOT ON THE FOCUS OF A MOUSE PRESS (GitHub run 52184001699, 2026-12-27): the press then begins
  * inside a selected text, which Chromium does not treat as a new one. MEASURED: a drag from the middle of 2235 to its end selected all four digits; on Linux one from its start did too. */
 (function numberBoxes() {
   if (typeof document === 'undefined' || !document.addEventListener) return;
@@ -2472,7 +2474,7 @@
   ['pointerup', 'pointercancel', 'keydown'].forEach(function (n) { document.addEventListener(n, function () { down = false; }, true); });
   document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (!i) return; old = i.nbOld = i.value; if (!down) i.select(); else if (i.type !== 'number') i.setSelectionRange(0, 0); });   // the selection it had when it was left is no place to press on either
   document.addEventListener('click', function (e) {
-    var i = box(e.target), first = i && (i === fresh || (touch && i.value === i.nbOld)); fresh = null;
+    var i = box(e.target), first = i && (i === fresh || (touch && i.value === i.nbOld) || (i.nbArrow != null && i.value === i.nbArrow)); fresh = null; if (i) i.nbArrow = null;
     if (!first || (at && Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 4)) return;
     i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);
   });

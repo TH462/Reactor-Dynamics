@@ -84,7 +84,7 @@ function plant(p) { if (SNAP[p.id]) return SNAP[p.id]; var v = new RD.Simulation
 function readable(L) { var b = []; L.forEach(function (x) { var il = plant(x.p); (x.s.more_if || []).concat(x.s.do.map(function (d) { return d.until; }).filter(function (q) { return q && !q.turn; }), [].concat.apply([], x.s.do.map(function (d) { return d.when || []; }))).forEach(function (q) {
   var v = il._grade(il._lastSnapshot, q).value; if (typeof v !== 'boolean' && (typeof v !== 'number' || !isFinite(v))) b.push(x.k + ' ' + q.p + ' reads ' + v); }); }); return b; }
 /* 6: when a kept limit is all that holds Continue, the marked action names what the check names, and the closed line shows the check */
-function kept(L) { var b = []; L.forEach(function (x) { x.s.accs.forEach(function (e, k) { if (!e.keep) return;
+function kept(L) { var b = []; L.forEach(function (x) { x.s.do = x.s.do.filter(function (d) { return !d.sd && !d.block; });   /* the shutdown rods' lines and the trip blocks' go before every other: run_ckl_put_right.js */ x.s.accs.forEach(function (e, k) { if (!e.keep) return;
   var dm = x.s.do.map(function (d) { return !!d.until && d.rows.indexOf(k) < 0; }), names = e.tick.match(new RegExp(BOARD.source, 'g')) || e.tick.match(/\b[A-Z]{4,}\b/g) || [], on = x.s.do.map(function (d) { return !!d.when && d.rows.indexOf(k) >= 0 && !(S.isRule(d) && x.s.stand && x.s.stand.lead); }), cs = { step_index: 0, do_met: dm, when_on: on, accs: x.s.accs.map(function (o, i) { return { met: i !== k }; }), row_now: x.s.accs.map(function (o, i) { return i !== k; }) }, act = S.marked(x.s, cs, k).map(function (i) { return x.s.do[i].t; }).join(' '), fx = x.s.do.some(function (d) { return d.fix && d.rows.indexOf(k) >= 0; }), cd = x.s.do.filter(function (d) { return d.cond && d.cond.rows.indexOf(k) >= 0; })[0];
   if (!names.some(function (n) { return act.indexOf(n) >= 0; })) b.push(x.k + ' "' + e.tick + '" holds Continue, the marked action says: ' + act);
   var ln = S.line({ steps: [x.s] }, cs); if (cd && !fx) b.push(x.k + ' "' + cd.cond.t + '" can be out of range and no line says what to do'); if (!fx && ln.indexOf('Still needed: ' + e.tick) < 0) b.push(x.k + ' the one line does not say "' + e.tick + '"');
@@ -108,7 +108,7 @@ function lost(L) { var b = []; L.forEach(function (x) {
   x.s.accs.forEach(function (e, j) { Object.keys(e).forEach(function (k) { if (ROW_OK.indexOf(k) < 0) b.push(x.k + ' row ' + j + ' carries `' + k + '`, which a short step does not draw' + (k === 'ask_1m' ? ': put it on the action as `t_1m`' : '')); });
     if ((e.reach_1m != null || e.show_1m) && !x.s.do.some(function (d) { return d.t_1m && d.rows.indexOf(j) >= 0; })) b.push(x.k + ' row ' + j + ' has a 1/M prediction and no action says it (`t_1m`)'); });
   (x.s.more_if || []).forEach(function (m) { if (!/^If /.test(m.say)) b.push(x.k + ' a `more_if` line stays to the end of the step, so it must begin with "If": ' + m.say); });
-  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'over', 'first', 'line', 'pace', 'after_s', 'after_done', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'band', 'hl', 'hl_when', 'hold', 'slow', 'read', 'out', 'proves', 'cond', 'look', 'waits'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
+  x.s.do.forEach(function (d) { Object.keys(d).forEach(function (k) { if (['t', 't_1m', 'rows', 'until', 'fix', 'when', 'over', 'first', 'line', 'pace', 'after_s', 'after_done', 'still_s', 'n', 'deg', 'hx', 'wait_s', 't_num', 'num', 'turn', 'band', 'hl', 'hl_when', 'hold', 'slow', 'read', 'out', 'proves', 'cond', 'look', 'waits', 'sd', 'block'].indexOf(k) < 0) b.push(x.k + ' an action carries `' + k + '`'); });
     if (d.t_1m && !d.rows.some(function (r) { var e = x.s.accs[r] || {}; return e.show_1m || e.reach_1m != null; })) b.push(x.k + ' `t_1m` on an action with no 1/M row');
     if (d.t_1m && /\{stop\}/.test(d.t_1m) && !d.rows.some(function (r) { return (x.s.accs[r] || {}).reach_1m != null; })) b.push(x.k + ' {stop} needs a row with `reach_1m`'); }); }); return b; }
 /* 9: the expected alarms (`alarms`). `named_alarms` in run_walkthrough_routes holds the list to the rides; this holds its form. A name typed in a step's text is a second
@@ -224,7 +224,8 @@ var SEEN = [];
  ['...a moved threshold is noticed', numbers, function (x) { LP(x, 3).s.accs[2].v += 1; }],
  ['...a moved Load is noticed', numbers, function (x) { LP(x, 4).s.do[1].t = LP(x, 4).s.do[1].t.replace('30', '35'); }],
  ['no order and no limit is only behind More', hidden, function (x) { LP(x, 2).s.learn += ' Tap INSERT 9 times if Control rods read above 600.'; }],
- ['...an action moved off the face is noticed', hidden, function (x) { LP(x, 5).s.learn += ' If the card reads ARMED, press AUTO.'; LP(x, 5).s.do.pop(); }],
+ /* the last three lines are the shutdown rods' (RD.CKL_SD) */
+ ['...an action moved off the face is noticed', hidden, function (x) { LP(x, 5).s.learn += ' If the card reads ARMED, press AUTO.'; LP(x, 5).s.do.splice(-4, 1); }],
  ['...a listed sentence whose number changed is noticed', hidden, function (x) { LP(x, 3).s.learn = LP(x, 3).s.learn.replace('1775', '1875'); }],
  ['every step has its text for "More information", and it repeats no action, check, alarm or waiting time', repeats, function (x) { LP(x, 2).s.learn += ' ' + LP(x, 2).s.do[1].t; }],
  ['...a check', repeats, function (x) { LP(x, 3).s.learn += ' You see ' + LP(x, 3).s.accs[0].tick + ' and ' + LP(x, 3).s.accs[1].tick + '.'; }],
@@ -233,7 +234,7 @@ var SEEN = [];
  ['...an order', repeats, function (x) { LP(x, 3).s.learn += ' Watch the water.'; }],
  ['...a step without the text', repeats, function (x) { delete LP(x, 3).s.learn; }],
  ['no action says the time that stands beside the checks', timed, function (x) { LP(x, 3).s.do[0].t += ' It takes about 7 plant-minutes.'; }],
- ['...a pace taken off the face is noticed', hidden, function (x) { var d = act(LP(x, 2), 'tap INSERT'); d.t = d.t.replace(' 3 times', ''); d.line = ''; LP(x, 2).s.do.pop(); }],
+ ['...a pace taken off the face is noticed', hidden, function (x) { var d = act(LP(x, 2), 'tap INSERT'); d.t = d.t.replace(' 3 times', ''); d.line = ''; LP(x, 2).s.do.splice(-4, 1); }],
  ['every reading an action or a More line watches is one the layer can read', readable, function (x) { LP(x, 4).s.more_if[1].p = 'sg_pressure_mpa'; }],
  ['...and an unreadable `until` is noticed', readable, function (x) { LP(x, 4).s.do[1].until.p = 'load_typed_mwe'; }],
  ['a kept limit that holds Continue is named by the marked action and by the one line', kept, function (x) { LP(x, 2).s.do.shift(); }],
@@ -540,7 +541,7 @@ withTen(function () {
   var ltd = function () { return [sees(3, 3, -8, { iso: 25 }), sees(4, 3, -2, { iso: 25 }), sees(3, 3, 8, { iso: 25 }), sees(3, 3, -8, { iso: 15 })].map(function (l) { return (/Press OPEN/.test(l) ? 'open' : '') + (/Hold WITHDRAW/.test(l) ? 'out' : '') + (/Hold INSERT/.test(l) ? 'in' : ''); }).join(); };
   a = ltd(); ck('Letdown ISOLATED: OPEN before WITHDRAW, never before INSERT, and not with the level under 20 %', a === 'open,open,in,out', a);
   var lds = pr.steps.reduce(function (o, q) { return o.concat((q.do || []).filter(function (d) { return d.first === 'cold'; })); }, []); lds.forEach(function (d) { d.first = undefined; }); a = ltd(); lds.forEach(function (d) { d.first = true; }); var a2 = ltd(); lds.forEach(function (d) { d.first = 'cold'; });
-  ck('   red when broken: OPEN waits for the rods; OPEN goes before INSERT too', lds.length === 3 && a === 'out,out,in,out' && a2 === 'open,open,open,out', a + ' | ' + a2);
+  ck('   red when broken: OPEN waits for the rods; OPEN goes before INSERT too', lds.length === 4 && a === 'out,out,in,out' && a2 === 'open,open,open,out', a + ' | ' + a2);
   /* Continue is lit and the water gets too hot after it: the order still speaks, on the card's block and the closed line, and not when it is in range */
   var after = function () { return [[4, 9], [5, 5], [5, 1], [4, -9]].map(function (q) { var il = layer(q[0], 9), o; for (var i = 0; i < 40; i++) o = put(il, q[1], { ack: 1 }); return o; }).join(' | '); }, aw = /^out .*Hold INSERT.* \| out .*Hold INSERT.* \| done Step done\. Press Continue\. \| done Step done\. Press Continue\.$/;
   a = after(); ck('with Continue lit the standing order still says when the rods are needed', aw.test(a), a); var lt = S.late; S.late = function () { return -1; }; a = after(); S.late = lt; ck('   red when broken: silent once Continue is lit', !aw.test(a), a);

@@ -85,19 +85,39 @@ async function taps(b, cut, arrow) {
   for (var i = 0; i < 2; i++) { await p.touchscreen.tap(q.x + q.w / 2, q.y + q.h / 2); await p.waitForTimeout(300); if (arrow && !i) { var a = await p.evaluate(function (k) { var x = document.querySelector('[data-nb="' + k + '"]').closest('.bd-num-frame').querySelector('.bd-num-steps button').getBoundingClientRect(); return [x.left + x.width / 2, x.top + x.height / 2]; }, q.k); await p.touchscreen.tap(a[0], a[1]); await p.waitForTimeout(300); } } await p.keyboard.type('2200');
   var v = await p.evaluate(function (k) { return document.querySelector('[data-nb="' + k + '"]').value; }, q.k); await p.context().close(); return v;
 }
+/* THE MOUSE AFTER AN ARROW (gauntlet, 1.12.0-rc7): a click on the box, its up arrow, the box again, then a number: 2200 went in as 22220036 and sent 2500, 95 as 9591. The next click, and one in a number being typed, place the cursor.
+ * An arrow on a typed number outside the limits steps from the old one: "22" and "-2200" sent 1700 */
+async function arrows(p) {
+  var out = {};
+  for (var q of [['imrsg8b7b9o', '2200'], [LOADBOX, '95']]) {
+    var l = p.locator('[data-item="' + q[0] + '"] input'), up = p.locator('[data-item="' + q[0] + '"] .bd-num-steps button'), sel = function () { return l.evaluate(function (e) { return e.selectionEnd - e.selectionStart; }); };
+    if (q[1] === '95') { await l.click(); await l.fill('90'); await p.keyboard.press('Enter'); await p.waitForTimeout(700); }
+    await l.click(); await p.waitForTimeout(80); await up.first().click(); await p.waitForTimeout(300); await l.click(); await p.waitForTimeout(80); await p.keyboard.type(q[1]); var v = await l.inputValue(); await p.keyboard.press('Enter'); await p.waitForTimeout(700); out[q[1]] = v + ' ' + await l.inputValue();
+    if (q[1] === '95') continue;
+    await up.first().click(); await p.waitForTimeout(700); await l.click(); await p.waitForTimeout(700); out.whole = await sel(); await l.click(); await p.waitForTimeout(80); out.next = await sel(); await p.keyboard.press('Escape'); await p.waitForTimeout(80);
+    await l.click(); await p.waitForTimeout(80); await p.keyboard.type('2210'); await p.waitForTimeout(600); await l.click(); await p.waitForTimeout(80); out.typing = await sel(); await p.keyboard.press('Escape'); await p.waitForTimeout(80);
+    var old = +(await l.inputValue()); out.far = []; for (var t of ['22', '-2200', '9999']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await up.first().click(); await p.waitForTimeout(80); out.far.push(+(await l.inputValue()) - old); await up.last().click(); await p.waitForTimeout(80); await p.keyboard.press('Escape'); await p.waitForTimeout(700); }
+  }
+  return out;
+}
 var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', '220O': '2210 kept flash', '15.4 MPa': '2210 kept flash', empty: '2210 kept', cue: true, up: 'steps', si: 'SI' };
+var LOADBOX = 'imro8rmka2y';
 var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
 (async function () {
   var pw = require('playwright'), only = process.argv[2];
   for (var eng of ['chromium', 'webkit']) {
     if (only && eng !== only) continue; var b = null;
     try { b = await pw[eng].launch({ headless: true, args: eng === 'chromium' ? ['--mute-audio'] : [] }); }
-    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 16 checks are counted as passed'); pass += 16; continue; }
+    catch (e) { if (eng === 'chromium' || !/Executable doesn't exist|missing dependencies/i.test(String(e))) throw e; console.log('SKIPPED  webkit is not installed here; its 19 checks are counted as passed'); pass += 19; continue; }
     for (var i = 0; i < L.length; i++) { var r = await layout(b, L[i][1]); ck(eng + ', ' + L[i][0] + ': one press on a box, then "7", leaves 7; Escape puts the old number back and sends nothing', r.n >= MIN[i] && !r.bad.length, r); }
     var p = await open(b, {}), k = await keys(p); await p.context().close();
     ck(eng + ': the second click places the cursor, a drag selects a part, the focus alone selects, the arrow steps, Enter sends', k.first === 4 && k.second === 0 && k.drag > 0 && k.drag < 4 && k.part.join() === '2-4,1-3,0-2' && k.focus === '9' && k.back && k.up > 0 && k.enter === '2180' && /set_pressure_setpoint/.test(k.sent), k);
     p = await open(b, {}); k = await typed(p); await p.context().close(); ck(eng + ': a comma between thousands and a unit are read; what is no plain number is refused with a flash and sends nothing', JSON.stringify(k) === JSON.stringify(TYPED), k);
     p = await open(b, { cut: ['var n = typed(input.value);', 'var n = parseFloat(input.value);'] }); k = await typed(p); await p.context().close(); ck('INJECTED ' + eng + ': the first digits are taken for the number', /^1700/.test(k['2,200']) && /^1700/.test(k['22 35']), k);
+    var good = function (k) { return k['2200'] === '2200 2200' && k['95'] === '95 95' && k.whole === 4 && k.next === 0 && k.typing === 0 && k.far.every(function (x) { return x > 0 && x < 25; }); };
+    p = await open(b, {}); k = await arrows(p); await p.context().close(); ck(eng + ': a click after an arrow selects the whole number, the next one places the cursor; an arrow on a number outside the limits steps from the old one', good(k), k);
+    p = await open(b, { cut: ['|| (i.nbArrow != null && i.value === i.nbArrow)', ''] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the click after an arrow places the cursor', k['2200'] !== '2200 2200' && k['95'] !== '95 95', k);
+    p = await open(b, { cut: ['(n < lim[0] || n > lim[1])', 'false'] }); k = await arrows(p); await p.context().close(); ck('INJECTED ' + eng + ': the arrow steps from whatever was typed', !good(k) && k.far.some(function (x) { return x < 0; }), k);
     k = await taps(b); ck(eng + ', a phone: two taps on a box, then 2200, leaves 2200', k === '2200', k);
 k = await taps(b, null, true); ck(eng + ', a phone: a tap on the box, one on its arrow, one on the box, then 2200, leaves 2200', k === '2200', k);
     k = await taps(b, ['if (document.activeElement === input) { rec.editing = true;', 'if (false) { rec.editing = true;'], true); ck('INJECTED ' + eng + ': the arrow leaves the box half in use', k !== '2200', k);

@@ -97,7 +97,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   await q.waitForFunction(function () { var e = document.querySelector('#cklRun .ckl-step.ckl-active'); return e && +e.getAttribute('data-ckl-step') === 8; }, null, { timeout: 8000 }).catch(function () {});
   await q.waitForTimeout(700);
   };
-  await q.evaluate(function () { RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[8].accs.forEach(function (e) { e.watch.push('Primary Pressure'); }); });   // the step names no gauge of its own any more
+  /* the jump to step 9 leaves the shutdown rods at the bottom, which the step would put right first */
+  await q.evaluate(function () { var st = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[8]; st.do = st.do.filter(function (d) { return !d.sd; }); st.accs.forEach(function (e) { e.watch.push('Primary Pressure'); }); });   // the step names no gauge of its own any more
   await step9();
   var h9 = await outlines(), vo = h9.ols[VALVE];
   ck('O1 heat-up step 9: the accumulator valve you are asked to PRESS pulses on its own outline' + on, !!vo && vo.kind === 'press' && vo.anim === 'bdStepSil' && vo.w > 5, JSON.stringify(vo || null));

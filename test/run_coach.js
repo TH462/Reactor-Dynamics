@@ -342,6 +342,12 @@ function watch(c, label) {
   var TURNS = [['a turbine trip', [F('turbine_trip')], 200], ['a loss of feedwater', [F('loss_of_feedwater')], 240], ['steam generator overfeed', [F('sg_overfeed')], 200], ['a tube leak', [F('sgtr')], 200], ['a manual trip', [{ action: 'scram' }], 200], ['a small break', [F('large_loca', 0.02)], 450], ['a steam line break', [F('steam_line_break')], 200], ['a seal leak', seal, 400]];
   TURNS.forEach(function (a) { r = watch(a[1], 1, a[2]); ck(a[0] + ' at 1x: no word stands over 5 s once its reading has gone back by its band', r.bad[0] <= 5, JSON.stringify([r.bad, r.w])); });
   bent([['if (q.w && (q.x - v) * q.w >= COACH.band[k])', 'if (false)']], function () { var x = watch([F('turbine_trip')], 1, 200), y = watch([F('sgtr')], 1, 200); ck('INJECTED without the turn: the words point the wrong way', x.bad[0] > 10 && y.bad[0] > 10, JSON.stringify([x.bad, y.bad])); });
+  /* Gauntlet of 1.12.0-rc7: "held steady for 5 plant-minutes" stood for up to 5 s beside a word that had just been set by a sudden change. */
+  /* TRIP under the turbine pressed on a steady plant; the seconds until the line lets go. MEASURED 1.5 to 1.7 at four places between two samples; without the line 2.0 to 6.0. */
+  var jumps = function () { return [0, 1.2, 2.4, 3.6].map(function (at) { var v = boot(0), s, t0; v.runTo(20); v.handleCommand(F('stuck_porv_open')); v.runTo(700 + at); v.timeAcceleration = 1; s = v.tick(); if (!/held steady/.test(line(coach(s), 'status'))) return 99; v.handleCommand({ action: 'turbine_trip' });
+    for (t0 = v.simTime; v.simTime < t0 + 12 && /held steady/.test(line(coach(s), 'status'));) s = v.tick(); return +(v.simTime - t0).toFixed(1); }); };
+  r = jumps(); ck('TRIP pressed on a steady plant: "held steady" is gone within 2 plant-seconds, wherever between two samples', Math.max.apply(null, r) <= 2, JSON.stringify(r));
+  bent([['c.jumpT !== t && ', '']], function () { var x = jumps(); ck('INJECTED without that: it stands until the next sample', Math.max.apply(null, x) > 4, JSON.stringify(x)); });
   /* L1: at 600x a broadcast is a plant-minute, 8 s of the player are 80 of them */
   var warp = function (r) { return r.first['Pressurizer level falling'] <= 61 && r.first['Core exit temperature falling'] <= 61 && r.bad[0] <= 0.3; };
   r = watch([{ action: 'scram' }], 600, 7200); ck('a trip at 600x: said on the first broadcast after it, and the words turn with the readings', warp(r), JSON.stringify([r.bad, r.first]));
