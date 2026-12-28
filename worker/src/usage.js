@@ -284,6 +284,7 @@ export const FAILURE_NAMES = {
   cold_water_injection: "Cold Water Injection",
   stuck_open_spray: "Pressurizer Spray Stuck Open",
   failed_pzr_heaters: "Pressurizer Heaters Failed",
+  stuck_pzr_heaters: "Pressurizer Heaters Stuck On",
   sg_overfeed: "SG Overfeed / Overcooling",
   large_loca: "Small-break LOCA (cold leg)",
   continuous_rod_withdrawal: "Continuous Rod Withdrawal",

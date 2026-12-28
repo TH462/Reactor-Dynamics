@@ -1300,8 +1300,12 @@
       case 'pzr_heaters_manual':
         eng.pzDrivers.heaters_manual = value === null ? undefined : +value;
         /* touching the heater control IS the operator's post-shed re-load (NUREG-0737's
-         * manual re-loading, the old engine's set_heater convention — #507 wave 4) */
-        eng.pz.shedLatch = false;
+         * manual re-loading, the old engine's set_heater convention — #507 wave 4). OFF does not
+         * close the breakers: with heaters stuck on it would put their heat back (#576). [sourced]
+         * the reload is OFF and then back: Robinson AOP-019 step 21 (ML120480088), "Place the control
+         * switch for PZR HTR BACK-UP GROUP A to OFF AND return to the AUTO position." With healthy
+         * heaters the two are the same heat, so the clear on OFF stands there. */
+        if (value === null || +value !== 0 || !(eng.pzDrivers.heaters_stuck_on > 0)) eng.pz.shedLatch = false;
         break;
       case 'pzr_spray_manual':   eng.pzDrivers.spray_manual = value === null ? undefined : +value; break;
       case 'porv_stick':     /* ARMS the latch. A NUMBER is the stuck fraction of the disc's travel
@@ -1551,6 +1555,8 @@
         break;
       case 'pzr_heaters_failed':
         eng.pzDrivers.heaters_failed = value ? true : undefined; break;
+      case 'pzr_heaters_stuck_on':   /* the share stuck on, 0..1; 0 clears (#576) */
+        eng.pzDrivers.heaters_stuck_on = +value > 0 ? Math.min(1, +value) : undefined; break;
       case 'spray_stick':
         eng.pzDrivers.spray_stick = !!value; break;
       case 'rod_runaway':
@@ -3088,6 +3094,7 @@
      * `pzr.heater_kW` (delivered) is what the vessel's energy balance and run_pwr2_engine's
      * closed energy audit use — they read the module result directly, not this field. */
     ts.pzr_heater_kw = pzr.heater_energized_kW;
+    ts.pzr_heater_ask_kw = pzr.heater_ask_kW;   /* equal to it unless heaters are stuck on (#576) */
     ts.oxidation_frac = dr.oxidation_frac;
     /* the instruments read THIS step's truth; every consumer sees them NEXT step.
      * The sg_level SHIFT is the downcomer shrink/swell (#872) — a band-pass on the steam

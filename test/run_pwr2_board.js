@@ -76,6 +76,7 @@ require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'board_h.js'));
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'std_pipe.js'));   /* the real colours and the real easer */
 var WIRING_PATH = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_board_wiring.js');
 require(WIRING_PATH);
+require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_simple_board.js'));   /* its start lineup only (#576) */
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_steam_generator.js'));
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_pump.js'));
 require(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_reactor_vessel.js'));
@@ -744,6 +745,20 @@ function runSuite(quietRec) {
     svStuck.read && svStuck.read.color === '#5aad7c',
     'demand 0 %, delivery 100 % -> box ' + svStuck.box + ', readout ' +
     (svStuck.read && svStuck.read.color));
+
+  /* THE SAME FOR THE HEATERS (#576): stuck on, they draw 100 % with OFF pressed. The buttons and the box read what was asked. */
+  function heatView(ask, power) { return { true_state: {}, instruments: {}, rod_groups: [], control_state: { heater_auto: false, heater_ask_pct: ask, heater_power_pct: power } }; }
+  var hvS = heatView(0, 100), hvO = heatView(undefined, 40), hLit = function (id, s) { return !!D.buttonActive({ id: id }, s); };
+  q('heaters stuck on: OFF stays lit, MANUAL dark, the box reads the 0 % asked, and the reading 100',
+    hLit('imro96h8lip', hvS) && !hLit('imro96ei9hd', hvS) && D.numberFor({ id: 'imro96mj15p', unit: '%' }, hvS) === 0 && +D.valueFor({ id: 'ims5gprvl7n' }, hvS).text === 100, '');
+  q('...a plant that publishes no ask reads its power as before', !hLit('imro96h8lip', hvO) && hLit('imro96ei9hd', hvO) && D.numberFor({ id: 'imro96mj15p', unit: '%' }, hvO) === 40, '');
+
+  /* ...the walkthrough's "OFF is lit" row reads the same lamp, and the Simplified board's start lineup sends the same number */
+  var offRow = function (s) { return RD.InstructorLayer.paramValue(s, 'heater_off_lit'); };
+  q('...a step that grades the OFF lamp says lit too, and dark at 40 %', offRow(hvS) === 1 && offRow(hvO) === 0, offRow(hvS) + ' / ' + offRow(hvO));
+  var lineHeat = function (s) { var o = null, had = window.RD_PWR_SIMPLE_BOARD_DOC; window.RD_PWR_SIMPLE_BOARD_DOC = {};
+    try { RD.PwrSimpleBoard.lineup(function (c) { if (c.action === 'set_heater') o = c.power_pct; }, s); } finally { window.RD_PWR_SIMPLE_BOARD_DOC = had; } return o; };
+  q('...the Simplified board sets its heaters by hand to what was asked, not to the stuck power', lineHeat(hvS) === 0 && lineHeat(hvO) === 40, lineHeat(hvS) + ' / ' + lineHeat(hvO));
 
   /* WHY NOTHING FLOWS (#973): the reason stands in place of the 0; with water flowing from the charging pumps a small number is right, not amber. */
   [['charging', 'NO CHARGING'], ['auto', 'MANUAL ONLY'], ['solid', 'PZR FULL'], [null, '12']].forEach(function (w) {
@@ -2681,6 +2696,8 @@ var KPATH = path.join(__dirname, '..', 'layers', 'control', 'control_kernel.js')
 var KSRC = fs.readFileSync(KPATH, 'utf8').replace(/\r\n/g, '\n');
 var PTPATH = path.join(SRC, 'pwr2_protection.js');
 var PTSRC = fs.readFileSync(PTPATH, 'utf8').replace(/\r\n/g, '\n');
+var SBPATH = path.join(__dirname, '..', 'ui', 'diagram', 'board', 'pwr_simple_board.js');
+var SBSRC = fs.readFileSync(SBPATH, 'utf8').replace(/\r\n/g, '\n');
 var IPATH = path.join(__dirname, '..', 'layers', 'instructor_layer.js');
 var ISRC = fs.readFileSync(IPATH, 'utf8').replace(/\r\n/g, '\n');
 var SVCPATH = path.join(__dirname, '..', 'layers', 'simulation_service.js');
@@ -3242,7 +3259,13 @@ var MUTS = [
   ['the drawn figures are renewed in every broadcast (owner, 2026-12-26)', WIRING_PATH, WSRC, "HOLD_S = 2,", "HOLD_S = 0,"],
   ['a held figure is never let go when the plant moves', WIRING_PATH, WSRC,
    "if (due || Math.abs(_dampZ(k, g, b)) > 1 || Math.abs(prev - _damp.held[k]) > HOLD_SIGMA * sig) _damp", "if (due) _damp"],
-  ['ΔREF reads its own instrument beside a smoothed Coolant temp', WIRING_PATH, WSRC, "raw.tavg_tref_dev + (out.tavg - raw.tavg)", "raw.tavg_tref_dev"]
+  ['ΔREF reads its own instrument beside a smoothed Coolant temp', WIRING_PATH, WSRC, "raw.tavg_tref_dev + (out.tavg - raw.tavg)", "raw.tavg_tref_dev"],
+  ['the heater buttons and box read the power drawn, not what was asked (#576)', WIRING_PATH, WSRC,
+   "    var d = CS(s).heater_ask_pct;\n    return (d != null && isFinite(d)) ? d : CS(s).heater_power_pct;", '    return CS(s).heater_power_pct;'],
+  ['the graded OFF lamp reads the power drawn (#576)', IPATH, ISRC,
+   'cs.heater_ask_pct !== undefined ? cs.heater_ask_pct : cs.heater_power_pct', 'cs.heater_power_pct'],
+  ['the Simplified start lineup sends the power drawn (#576)', SBPATH, SBSRC,
+   'fin(c.heater_ask_pct) ? c.heater_ask_pct : fin(c.heater_power_pct)', 'fin(c.heater_power_pct)']
 ];
 /* ---- THE CLEAN-RUN GUARD (#644) -------------------------------------------------------------
  * REFUSE TO SCORE on a red clean run. The replay below counts ABSOLUTE reds in the mutant, so an

@@ -592,8 +592,12 @@ All of them are on the diagram with **Readings** set to **All**.
 >>>
 <<<
 If **HTR PWR** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
+
+If **HTR PWR** shows power while **OFF** is lit, the heaters are stuck on. Put the spray in **AUTO**. See section 6.3.26.
 ===
 If **Heaters** shows power and pressure still will not rise, the heaters may be out of the water. They sit low in the tank and give less heat once the level is below 15 %. This happens when the level gauge is wrong and shows more water than there is.
+
+If **Heaters** shows power while **OFF** is lit under **HEATER**, the heaters are stuck on. Press **AUTO** under **SPRAY**. See section 6.3.26.
 >>>
 <<<
 This happened in the Three Mile Island accident. The **PORV** reading shows **CLOSED** because the valve was told to close. Steam is still leaving.
@@ -1533,9 +1537,9 @@ The **HX SPLIT** you need depends on how much heat the fuel still makes. A plant
 | Pressurizer Heaters Shed (Safety Injection) | injection starts, or outside power is lost | caution | The heaters were switched off to save power | When the leak is stopped, press **AUTO** under **HEATER** |
 >>>
 <<<
-You start a failure yourself, on the **Inject Failure** tab of the side panel. Nine of the failures have one box for the size, and one failure has three boxes. Click the number, type a new one and press **Enter**. The line under the box says which numbers it takes. For a leak or a break, the tab also shows how much would flow through it now. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
+You start a failure yourself, on the **Inject Failure** tab of the side panel. Ten of the failures have one box for the size, and one failure has three boxes. Click the number, type a new one and press **Enter**. The line under the box says which numbers it takes. For a leak or a break, the tab also shows how much would flow through it now. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
 ===
-You start a failure yourself, on the **Inject Failure** tab of the side panel. On a phone, tap the **Instructor** line to find that tab. Nine of the failures have one box for the size, and one failure has three boxes. Click the number, type a new one and press **Enter**. The line under the box says which numbers it takes. For a leak or a break, the tab also shows how much would flow through it now. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
+You start a failure yourself, on the **Inject Failure** tab of the side panel. On a phone, tap the **Instructor** line to find that tab. Ten of the failures have one box for the size, and one failure has three boxes. Click the number, type a new one and press **Enter**. The line under the box says which numbers it takes. For a leak or a break, the tab also shows how much would flow through it now. The times below are for the size the menu offers first. Leave the failure in while you respond. Clear it in the same place when you have finished.
 >>>
 <<<
 1. Press **ROD MG** twice. It cuts the power that holds the rods, and both banks fall.
@@ -1705,11 +1709,23 @@ Stuck open at full power with no trip first, the low alarm came at 31 seconds an
 **What to do.** Press **MANUAL** under **CHARGING** on the Emergency tab and type about 6.7 gpm (0.42 kg/s), so that it balances letdown. If it ran at maximum for several minutes, use 0 gpm first. That lowers the level about 1 % a minute.
 >>>
 <<<
+**What you see.** **HTR PWR** reads 100 % while **OFF** is lit. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **PZR SPRAY** near 11 %. With **SPRAY** on **OFF**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
+===
+**What you see.** **Heaters** on the diagram reads 100 % while **OFF** is lit under **HEATER**. With **SPRAY** in **AUTO** no alarm comes. Pressure rises to 2266 psi (15.62 MPa) in about 3 minutes and stays there, with **Spray** near 11 %. With **OFF** pressed under **SPRAY**, Pressurizer Pressure High comes at 4 minutes. The relief valve opens at 6 minutes, and then again about every half minute.
+>>>
+<<<
+**What to do.** Set **SPRAY** to **AUTO**. The spray is much stronger than the heaters. Then type 2205 in **SET PZR PRESSURE**: the spray holds about 30 psi (0.21 MPa) above that number. Keep the coolant pump running, because it drives the spray. No control on the board cuts the power of stuck heaters. In a real plant somebody goes and opens their breakers. Here you clear the failure.
+===
+**What to do.** Press **AUTO** under **SPRAY** on the At power tab. The spray is much stronger than the heaters. Then type 2205 in **SET PZR PRESSURE**: the spray holds about 30 psi (0.21 MPa) above that number. Keep the coolant pump running, because it drives the spray. No control on the board cuts the power of stuck heaters. In a real plant somebody goes and opens their breakers. Here you clear the failure.
+>>>
+<<<
 | Pressure falls, level steady, **PZR SPRAY** at 100 % | 6.3.9 | The spray is stuck open |
 | Pressure falls slowly, **HTR PWR** at 0 % | 6.3.10 | The heaters failed |
+| Pressure rises or stands high, **HTR PWR** at 100 % | 6.3.26 | The heaters are stuck on |
 ===
 | Pressure falls, level steady, **Spray** at 100 % | 6.3.9 | The spray is stuck open |
 | Pressure falls slowly, **Heaters** at 0 % | 6.3.10 | The heaters failed |
+| Pressure rises or stands high, **Heaters** at 100 % | 6.3.26 | The heaters are stuck on |
 >>>
 <<<
 | Pressurizer level rises, **BORON CHEM** falls | 6.3.8 | Unwanted water |

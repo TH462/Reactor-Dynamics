@@ -386,7 +386,7 @@ failure Q2 exists to catch. It returns to Core when #140 builds it.
 | | Failure | Procedure |
 |---|---|---|
 | **reactivity** | `stuck_rod_on_scram` | PWR-E18 |
-| **coolant** | `stuck_open_spray` · `failed_pzr_heaters` | PWR-E14 · E15 |
+| **coolant** | `stuck_open_spray` · `failed_pzr_heaters` · `stuck_pzr_heaters` | PWR-E14 · E15 · manual ch6 §6.3.26 |
 | **secondary** | `loss_of_condenser_vacuum` · `sg_overfeed` | PWR-E10 · E16 |
 | **safety system** | `degraded_hpi` · `afw_failure` | PWR-E11 · E12 |
 | **instrument** | `tavg_sensor_failure` · `pzr_level_sensor_stuck` · `pzr_level_sensor_low` · `porv_indicator_stuck_closed` | PWR-E20 · E21 · E22 · E08 |
