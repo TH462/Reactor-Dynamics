@@ -9,7 +9,7 @@
     {
       "issue": 876,
       "text": "The atmospheric dump valve is too small: when you cool the plant without the condenser and with the coolant pump running, the temperature stops falling near 378 °F (192 °C).",
-      "meanwhile": "Stop the coolant pump there, and the plant cools on slowly."
+      "meanwhile": "Stop the coolant pump there and the plant keeps cooling, slowly."
     },
     {
       "issue": 976,

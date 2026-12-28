@@ -675,7 +675,7 @@
       if (m) { if ((u !== own && !(own === 'psi' && (u === 'psig' || u === 'psia')))) return NaN; t = m[1]; }
       if (!rec.digits && /^[-+]?\d{1,3}(,\d{3})+$/.test(t)) t = t.replace(/,/g, '');
       if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t)) return NaN;
-      var n = parseFloat(t), b = n < 0 && d && d.boundsFor && d.boundsFor(it);
+      var n = parseFloat(t), b = (n < 0 || Object.is(n, -0)) && d && d.boundsFor && d.boundsFor(it);
       return b && b[0] >= 0 ? NaN : n;   // a minus sign where the box takes none is a slip, not a wish for its lowest setting: "-2200" sent 1700 psi (gauntlet, 1.12.0-rc7)
     }
     function commit(v) {

@@ -78,7 +78,7 @@ async function clock(p) {
 /* WHAT CAN BE TYPED (gauntlet, 1.12.0-rc6: "2,200" and "22 35" sent 1700, the box's lowest setting). Entry -> what the box reads after Enter, and whether it flashed */
 async function typed(p) {
   var s = '[data-item="imrsg8b7b9o"] input', l = p.locator(s), out = {};
-  for (var t of ['2,200', '2210 psi', '22 35', '1e3', 'abc', '2.2.0', '220O', '15.4 MPa', '-2200', '\u22125', '']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.evaluate(function () { SENT.length = 0; }); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
+  for (var t of ['2,200', '2210 psi', '22 35', '1e3', 'abc', '2.2.0', '220O', '15.4 MPa', '-2200', '-0', '\u22125', '']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await p.evaluate(function () { SENT.length = 0; }); await p.keyboard.press('Enter'); await p.waitForTimeout(60);
     out[t || 'empty'] = [await l.inputValue(), await p.evaluate(function (q) { return [/set_pressure_setpoint/.test(SENT.join()) ? 'sent' : 'kept', document.querySelector(q).closest('.bd-num-refused') ? 'flash' : ''].join(' ').trim(); }, s)].join(' '); await p.waitForTimeout(1300); }
   /* the arrow steps from the typed number, or from the old one where that is none */ var up = p.locator('[data-item="imrsg8b7b9o"] .bd-num-steps button').first(); out.cue = false; out.up = [];
   for (t of ['2,200', 'abc']) { await l.click(); await p.waitForTimeout(80); await l.fill(t); await up.click(); await p.waitForTimeout(80); out.up.push(+(await l.inputValue())); if (t === 'abc') out.cue = await l.evaluate(function (e) { return !!e.closest('.bd-num-refused'); }); await p.keyboard.press('Escape'); await p.waitForTimeout(80); }
@@ -113,7 +113,7 @@ async function arrows(p) {
   }
   return out;
 }
-var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', '220O': '2210 kept flash', '15.4 MPa': '2210 kept flash', '-2200': '2210 kept flash', '\u22125': '2210 kept flash', empty: '2210 kept', cue: true, up: 'steps', load: 'kept', below: 'sent', si: 'SI' };
+var TYPED = { '2,200': '2200 sent', '2210 psi': '2210 sent', '22 35': '2210 kept flash', '1e3': '2210 kept flash', abc: '2210 kept flash', '2.2.0': '2210 kept flash', '220O': '2210 kept flash', '15.4 MPa': '2210 kept flash', '-2200': '2210 kept flash', '-0': '2210 kept flash', '\u22125': '2210 kept flash', empty: '2210 kept', cue: true, up: 'steps', load: 'kept', below: 'sent', si: 'SI' };
 var LOADBOX = 'imro8rmka2y';
 var L = [['the board players have', {}], ['?board=new', { q: '&board=new' }], ['a phone', { phone: true }], ['a phone, ?board=new', { phone: true, q: '&board=new' }]], MIN = [10, 10, 10, 8];
 (async function () {
