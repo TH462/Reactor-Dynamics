@@ -907,8 +907,10 @@ function readMenu(page) {
       for (var i = 0; i < 14; i++) { await page.waitForTimeout(500); await push(5, K); }
       var w3 = await where();
       /* and the player who only watches: the pointer lies where Continue was, and does not move */
-      await push(5, K - 1); await page.mouse.move(5, 5); await page.waitForTimeout(300);
-      await page.evaluate(function () { document.querySelector('#cklRun .ckl-log').scrollTop = 0; }); await page.waitForTimeout(300);
+      /* the row before must be DRAWN before it is ticked, or nothing changes on the screen and nothing has to follow; then the pointer goes out and comes back with no paint promised in between. GitHub's machines paint
+       * seldom, and the 300 ms waits here covered both until run 52184001699. INJECTION: the `pointerInside(cklScroller())` line dropped from `seen` in app.js -> the first check red, 3 of 3 (3 of 3 green with it) */
+      await push(5, K - 1); await page.waitForFunction(function (n) { var a = document.querySelector('.ckl-active .ckl-do-now, .ckl-active .ckl-rule-now'); return a && a.textContent.indexOf('Wait for check ' + n) >= 0; }, K);
+      await page.mouse.move(5, 5); await page.evaluate(function () { document.querySelector('#cklRun .ckl-log').scrollTop = 0; });
       await page.mouse.move(w0.x, w0.y); await push(5, K); await page.waitForTimeout(500); var w4 = await where();
       for (i = 0; i < 13; i++) { await page.waitForTimeout(500); await push(5, K); }
       var w5 = await where();

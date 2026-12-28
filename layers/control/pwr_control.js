@@ -600,9 +600,11 @@
      * Mode 4 entry, MEASURED 257.2-257.3 plant-min into the cooldown walkthrough, 1916-1917 psia, Tavg 349.7 degF (routes
      * harness: typical seeds 42 and 7, spray at 40 degF, spray_off_late) -- "depressurized" read false at 1916 psi. Not
      * "plant cooling down": COLD_MODES also covers the heatup's Mode 5 and 4, where the plant is heating. */
-    { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
+    /* `clears_above` on both, 10 psi (0.07 MPa) past the limit (GitHub run 52184001699, 2026-12-27): the heatup brings pressure up at about 0.3 psi/s, and the gauge wavers 2.9 psi (one sigma). MEASURED on
+     * the climb from 1742 psi, 60 seeds: in one the alarm went out at 1801 psi, came back within a second and went out again, and a walkthrough no longer called it Expected. Arrival is untouched. */
+    { id: 'pzr_pressure_low',  instrument: 'primary_pressure', direction: 'low',     setpoint: 14.82, clears_above: 14.82 + 0.07, priority: 'warning',  panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Low',        label_industry: 'PZR PRESS LO',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Low — expected below Hot Standby', label_industry: 'PZR PRESS LO — EXPECTED' }] },
-    { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
+    { id: 'pzr_pressure_lolo', instrument: 'primary_pressure', direction: 'low',     setpoint: 12.41, clears_above: 12.41 + 0.07, priority: 'critical', panel: 'A', category: 'coolant', label_learning: 'Pressurizer Pressure Very Low',   label_industry: 'PZR PRESS LO LO',
       reclassify: [{ instrument: 'plant_mode', in: COLD_MODES, priority: 'status', label_learning: 'Pressurizer Pressure Very Low — expected below Hot Standby', label_industry: 'PZR PRESS LO LO — EXPECTED' }] },
     // LTOP LIFT (#854, owner 2026-12-12: "What if we put a message in the alarm panel when it
     // lifts?"). The SAME open indication as PORV OPEN, split on `ltop_lift` (an instrument — HR1):

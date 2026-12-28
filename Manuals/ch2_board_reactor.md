@@ -24,6 +24,8 @@ The row at the top shows the six readings that matter most.
 
 The colored strip under each reading shows where it stands. Green is normal, yellow is close to an alarm and red is where the plant trips. A trip is an automatic shutdown.
 
+Each of the six also draws a line of its last 10 minutes, in plant time. Soon after a start the line covers less.
+
 The board reads gauges. A failed gauge shows a wrong number, and the automatic controls believe it. Section 4.3 explains how to notice.
 
 ### 2.1.2 Buttons, boxes and valves

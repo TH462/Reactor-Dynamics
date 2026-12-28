@@ -217,7 +217,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | PWR-N06 | Raise power to 100 % | 5.4 |
 | PWR-N07 | Raise power | 5.4 |
 | PWR-N08 | Lower power | 5.4 |
-| PWR-N09 | Boron and xenon | 2.5 |
+| PWR-N09 | Hold full power: boron and xenon | 5.4.2 |
 | PWR-N10 | Pressurizer pressure | 2.4 |
 | PWR-N11 | Pressurizer level | 2.5 |
 | PWR-N12 | Steam generator level | 3.1 |

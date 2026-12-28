@@ -51,6 +51,8 @@ rows marked NOT MODELLED) are in `Blueprint/PLANT_DATA.md`. Keep the marker with
   board-facing copy (`ui/manual_procedures.js`, `ui/diagram/board/pwr_board_inspect.js`).
   Temperature DIFFERENCES and RATES convert ×9/5 with no offset (41 °C of subcooling is 73.8 °F,
   not 105.8; 21.8 °C/hr is 39.2 °F/hr).
+- **Every change of text, in the manual or on the board, also runs `node test/run_all.js --only run_manual_new_board,run_board_words`**: they hold
+  the new board's second form of each passage, and a reworded line reddens them (both slipped to GitHub in 1.12.0-rc5).
 - `run_inspect` — every **Manual §** link lands. A section that moves or goes needs
   `<!-- was OLD § -->` under its new heading, or the board's cite changed with it.
 

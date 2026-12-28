@@ -15,7 +15,9 @@ Opening, above the first step: The generator makes 10 MW. In this part you take 
 1. Check the plant is ready. The turbine now sets the power. The boron and the rods set the water temperature.
 
 - 1.1 Check AUTO is lit on the SG FEED card.
-- 1.2 Press TRIP BLOCKS. Check the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED.
+- 1.2 Press TRIP BLOCKS to open the panel. Check that the IR HIGH FLUX and PR HIGH (LOW SETPT) rows read BLOCKED. Do not press them: a press takes the block off.
+- Only if: IR HIGH FLUX does not read BLOCKED. Press BLOCK on that row once.
+- Only if: PR HIGH (LOW SETPT) does not read BLOCKED. Press BLOCK on that row once.
 - 1.3 Press TRIP BLOCKS again to close the panel.
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - 1.4 Check OUTPUT reads 8 MW or more.
@@ -52,7 +54,7 @@ The load cools the water at first, so you start with the water a few degrees war
 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: RATE does not read 2. Type 2 in RATE and press Enter.
-- 3.1 Type 90 in LOAD and press Enter.
+- 3.1 Type 90 in LOAD and press Enter. Do not wait: the falling boron warms the water, and the higher load takes that heat away.
 - 3.2 Type 860 in the BORON box and press Enter.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
 - 3.3 Keep ΔREF between −7.0 and +7.0 while OUTPUT climbs to 90 MW.
@@ -78,16 +80,16 @@ Real plants switch rod control to automatic near 15 %. This simulator keeps the 
 - Only if: The TURBINE-GENERATOR card reads TRIP. Press LATCH.
 - Only if: The BORON target is not 860. Type 860 in the BORON box and press Enter.
 - 4.1 Type 1 in RATE and press Enter.
-- 4.2 Type 100 in LOAD and press Enter.
+- 4.2 Type 100 in LOAD and press Enter. Do not wait: less boron and the rods you withdraw warm the water, and the higher load takes that heat away.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
-- 4.3 Keep ΔREF between 0.0 and +7.0 until OUTPUT reads 98 MW.
+- 4.3 Keep ΔREF between 0.0 and +7.0 until OUTPUT reads 100 MW.
   - If ΔREF is below 0.0, hold WITHDRAW until it reads above +2.0, then let go.
   - If ΔREF is above +7.0, hold INSERT until it reads below +5.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.
 
 The Pressurizer Pressure Low alarm is normal here.
 
-Checks: RATE 1 MW/min · BORON target reads 860 ppm · LOAD set to 100 MW · OUTPUT 98 MW · ΔREF +2.0 to +7.0 °F
+Checks: RATE 1 MW/min · BORON target reads 860 ppm · LOAD set to 100 MW · OUTPUT 100 MW · ΔREF +2.0 to +7.0 °F
 
 Suggested time warp: 1×, 1×, 1×, 60×, 60× (one for each check).
 
@@ -103,7 +105,7 @@ The last of the load cools the water, so the water must be a few degrees warm be
 - Only if: The rods are at 619, near the top. Lower the BORON target by 50 ppm, once.
 - Only if: Then wait up to 40 plant-minutes for ΔREF to rise.
 - Only if: SLOW is not lit. Press SLOW beside the rods. Until then the clock stays at 10× or less.
-- 5.1 Keep ΔREF between −5.0 and +3.0 while OUTPUT reaches 100 MW, then for 5 plant-minutes more.
+- 5.1 Wait for ΔREF to stay between −5.0 and +3.0 for 5 plant-minutes without a break, with OUTPUT at 100 MW and REACTOR POWER near 100 %.
   - If ΔREF is below −5.0, hold WITHDRAW until it reads above −3.0, then let go.
   - If ΔREF is above +3.0, hold INSERT until it reads below +2.0, then let go.
 - Only if: LETDOWN reads ISOLATED with PRESSURIZER LEVEL above 20 %. Press OPEN on its card.

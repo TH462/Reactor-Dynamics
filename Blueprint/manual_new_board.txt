@@ -1271,10 +1271,10 @@ The reactor trips at 1.0e5 cps unless you block that trip. When **Intermediate r
 1. Press **SLOW** and hold **WITHDRAW** until the bank is 3 steps short of the prediction. Then keep holding **WITHDRAW** until **Startup rate** reads +0.5.
 >>>
 <<<
-3. Wait for **INTER RANGE** to read 9.0e-9 A or more, just under 1.0e-8. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
+3. Wait for **INTER RANGE** to read 9.0e-9 A or more. That is just under 1.0e-8. Then insert about 16 steps, until **STARTUP RATE** stays within 0.02 of zero.
 4. Write down **CONTROL ROD POSITION**. This is the critical position. It was 492.
 ===
-3. Wait for **Intermediate range** to read 9.0e-9 A or more, just under 1.0e-8. Then insert about 16 steps, until **Startup rate** stays within 0.02 of zero.
+3. Wait for **Intermediate range** to read 9.0e-9 A or more. That is just under 1.0e-8. Then insert about 16 steps, until **Startup rate** stays within 0.02 of zero.
 4. Write down **Control rods**. This is the critical position. It was 492.
 >>>
 <<<
@@ -1332,13 +1332,13 @@ One rule covers every power change: **the turbine sets the power.** Change **Loa
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
 4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
-5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
+5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. Do not wait with **LOAD**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 ===
 1. Check that both startup trips read **BLOCKED** in **TRIP BLOCKS** on the Reactor tab, and that **AUTO** is lit under **Main feed** on the Secondary tab. On the Turbine tab, set **Load rate** to 2.
 2. On the Reactor tab, type 900 in **Boron target**. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **Load**, then 860 in **Boron target**.
 4. Press **SLOW** under **Control rods**. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
-5. At 90 MWe set **Load rate** on the Turbine tab to 1, then **Load** to 100. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
+5. At 90 MWe set **Load rate** on the Turbine tab to 1, then **Load** to 100. Do not wait with **Load**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 >>>
 <<<
 | **OUTPUT** | **BORON CHEM** | **CONTROL ROD POSITION** | Target temperature |

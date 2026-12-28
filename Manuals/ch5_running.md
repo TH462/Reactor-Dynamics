@@ -11,6 +11,7 @@ The walkthroughs in the **Main Menu** cover the same ground, one press at a time
 | Cold to hot | Startup Part 1 | 7½ hours | 5.2 |
 | Hot to critical, and onto the grid | Startup Part 2 | 2 h 20 min | 5.3 |
 | Low power to full power | Startup Part 3 | 60 minutes | 5.4 |
+| Staying at full power | Hold Full Power | 3 hours | 5.4.2 |
 | Full power to low power | Shutdown Part 1 | 40 minutes | 5.4 |
 | Low power to shut down | Shutdown Part 2 | a few minutes | 5.5 |
 | Hot to cold | Shutdown Part 3 | 7 hours | 5.5 |
@@ -217,7 +218,7 @@ One rule covers every power change: **the turbine sets the power.** Change **LOA
 2. Type 900 on the **BORON** card. Wait until **ΔREF** reads above +5.0 °F (+2.8 °C), about 7 to 12 minutes.
 3. Type 90 in **LOAD**, then 860 on the **BORON** card.
 4. Press **SLOW** beside the rods. If **ΔREF** falls below −7.0 °F (−3.9 °C), hold **WITHDRAW** until it reads above −5.0 °F (−2.8 °C), then let go. Above +7.0 °F (+3.9 °C), hold **INSERT** until it reads below +5.0 °F (+2.8 °C), then let go.
-5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
+5. At 90 MWe set **RATE** to 1, then **LOAD** to 100. Do not wait with **LOAD**: less boron and the rods you withdraw warm the water, and the higher load takes that heat away. From here, withdraw when **ΔREF** is below 0.0 °F (0.0 °C), until it reads above +2.0 °F (+1.1 °C).
 6. At 100 MWe keep **ΔREF** between −5.0 and +3.0 °F (−2.8 and +1.7 °C).
 
 This climb took 60 minutes:

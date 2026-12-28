@@ -14,4 +14,4 @@
  * string, so rebuild it AFTER changing this, never before (#258).
  */
 
-window.RD_RELEASE = "1.12.0-rc5";
+window.RD_RELEASE = "1.12.0";

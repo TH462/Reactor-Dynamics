@@ -1,0 +1,27 @@
+/* run_ckl_put_right_b.js: what the shutdown rods leave behind when they have been in and are out again (critic, 2026-12-28; the ride is ckl_rod_tap.js).
+ *   1 A TRIP BLOCK. Under its limit the plant takes it off; the next climb then trips: Startup Part 3 at 25 %, 15 to 31 plant-minutes after the tap. RD.CKL_BLOCK asks for the block again, before any other line but "going in", at 1x.
+ *   2 A CHECK TICKED BY THEM. On their way out Startup rate read +0.31 and ticked "+0.15 or more"; the card then waited 600 plant-minutes for 1.0 %.
+ *   Every check has its defect put back. */
+var T = require('./ckl_rod_tap.js'), RD = globalThis.RD, pass = 0, fail = 0;
+function ck(n, ok, d) { if (ok) pass++; else fail++; console.log((ok ? '  PASS  ' : '  FAIL  ') + n + (d == null ? '' : '\n        ' + (typeof d === 'string' ? d : JSON.stringify(d)).slice(0, 1500))); }
+var S = RD.CklShort, IP = RD.InstructorLayer.prototype, cut = function (f) { var was = []; RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st) { was.push([st, st.do]); if (st.do) st.do = st.do.filter(function (d) { return !f(d, p); }); }); }); return function () { was.forEach(function (w) { w[0].do = w[1]; }); }; };
+var slim = function (r) { return { low: r.low, back: r.back, blocks: r.blocks, end: r.end, min: r.min, trip: r.trip, last: r.ok ? undefined : r.last, one: r.one }; };
+/* where the lines are */
+var WHERE = { pwr_startup: { 10: 'sr_high', 11: 'sr_high', 12: 'sr_high', 13: 'sr_high', 14: 'sr_high', 15: 'sr_high', 17: 'ir_high,pr_low_setpoint' }, pwr_raise_power: { 2: 'ir_high,pr_low_setpoint', 3: 'ir_high,pr_low_setpoint', 4: 'ir_high,pr_low_setpoint', 5: 'ir_high,pr_low_setpoint' } };
+var b = []; RD.MANUAL_PROCEDURES.pwr2.forEach(function (p) { p.steps.forEach(function (st, i) { var w = (WHERE[p.id] || {})[i + 1] || '', h = (st.do || []).filter(function (d) { return d.block; }).map(function (d) { return d.when[0].p.replace('_blocked', ''); }).join(); if (h !== w) b.push(p.id + '-' + (i + 1) + ' ' + h); }); }); ck('the line for a lost block stands in the steps after the one that sets it, and nowhere the power goes down on purpose', !b.length, b);
+
+T.every(ck, ['pwr_raise_power']);
+var up = T.saves('pwr_raise_power', null, 4), st2 = T.saves('pwr_startup', null, 14), r, back;
+var clock = function (o) { o.watch = function (s, i, g, tap) { var c = s.instructor.checklist, on = S.blkAsked(T.P(o.leg).steps[i], c); if (on && !o.was) o.t = s.metadata.sim_time; o.was = on; if (on && s.metadata.sim_time > o.t + 1 && s.metadata.time_acceleration > 10) o.fast = 1; }; return o; };
+var ride = function (sv, leg, n, sel, react, max) { var o = clock({ sel: sel, react: react, at: 1, max: max, leg: leg }), x = T.tapped(sv[n], leg, n, o); x.one = o.fast ? 'the clock ran on' : undefined; return x; };
+[[2, 'slow', 3], [1, 'slow', 10], [3, 'slow', 3]].forEach(function (q) { r = ride(up, 'pwr_raise_power', q[0], q[1], q[2]); ck('Startup Part 3 step ' + q[0] + ', SLOW, WITHDRAW after ' + q[2] + ' plant-minutes: both blocks back where they were lost, no trip', r.ok && !r.one, slim(r)); });
+back = cut(function (d) { return d.block; }); [[2, 'normal', 1], [2, 'slow', 3], [3, 'normal', 1]].forEach(function (q) { r = ride(up, 'pwr_raise_power', q[0], q[1], q[2]); ck('   red when broken: without the lines, step ' + q[0] + ' ' + (q[1] === 'slow' ? 'SLOW' : 'MED') + ' ' + q[2], r.end === 'tripped', slim(r)); }); back();
+back = cut(function (d, p) { return p.id === 'pwr_raise_power' && /Letdown reads ISOLATED/.test(d.t) && d.rows.length === 4; }); r = ride(up, 'pwr_raise_power', 1, 'slow', 10); back(); ck('   red when broken: step 2 without the line that opens Letdown again: Pressurizer level rises to its trip', r.end === 'tripped', slim(r));
+S.sdNow = (function (k) { S._k = k; return function (st, on) { return S.sd(st, on); }; })(S.sdNow); r = ride(up, 'pwr_raise_power', 3, 'normal', 1); S.sdNow = S._k; ck('   red when broken: "going back out" goes before the lost block', r.end === 'tripped', slim(r));
+
+[[12, 'normal', 1], [12, 'normal', 10], [13, 'slow', 3]].forEach(function (q) { r = ride(st2, 'pwr_startup', q[0], q[1], q[2], 200); ck('Startup Part 2 step ' + q[0] + ', ' + (q[1] === 'slow' ? 'SLOW' : 'MED') + ', WITHDRAW after ' + q[2] + ' plant-minute(s): this step and the next are finished, no trip', r.ok && !r.one, slim(r)); });
+var sh = IP._sdHold; IP._sdHold = function () { return false; }; r = ride(st2, 'pwr_startup', 12, 'normal', 1, 200); IP._sdHold = sh; ck('   red when broken: the rate made by the returning rods ticks its check', !r.ok, slim(r));
+back = cut(function (d) { return d.block; }); r = ride(st2, 'pwr_startup', 12, 'normal', 10, 200); back(); ck('   red when broken: SR HIGH FLUX lost and not asked for', r.end === 'tripped', slim(r));
+/* the 2 plant-minutes go with a saved game */
+var v = T.PL.boot('low_power'); v.handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); v.running = true; v.tick(); v.instructor.checklist.sdT = v.simTime; var sv = JSON.parse(JSON.stringify(v.saveState())), w = T.PL.boot('low_power'); w.loadState(sv); ck('the wait goes with a saved game, and a game without it has none', w.instructor.checklist.sdT === v.instructor.checklist.sdT && IP._sdHold.call(w.instructor, v.assembleSnapshot()) === true && (delete sv.instructor.checklist.sd_t, w.loadState(sv), w.instructor.checklist.sdT === null), w.instructor.checklist.sdT);
+console.log('\n  run_ckl_put_right_b: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

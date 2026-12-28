@@ -1532,7 +1532,26 @@
     if (snapshot && !this.checklist.complete) this._trackAlarms(snapshot);
     this._gradeChecklist(snapshot);
     if (this._rulePaused()) this.checklist.awaitingAck = false;   // the Instructor has paused the step: Continue stays dark
+    if (this._sdOn(snapshot)) this.checklist.awaitingAck = false;   // the shutdown rods are not all the way out, and the card says so
     if (this._tripNotice()) this.checklist.awaitingAck = false;   // one truth: the notice says the walkthrough cannot carry on, so Continue does not invite on (Steam Generator Level 4: every check ticked before the trip)
+  };
+  /* THE SHUTDOWN RODS ARE GOING IN OR ARE NOT ALL THE WAY OUT, and a line of this step says so (`sd`, RD.CKL_SD). Until they are back out Continue is dark and the last check does not count: the card needs an open check to stand on.
+   * The check itself keeps its tick (`accsState`), so nothing has to be done twice */
+  InstructorLayer.prototype._sdOn = function (snapshot) {
+    var c = this.checklist, st = c && !c.complete && c.proc && c.proc.steps[c.idx], sn = snapshot || this._lastSnapshot, self = this;
+    return !!(st && st.do && sn && !this._tripNotice() && st.do.some(function (d) { return d.sd && d.when.every(function (q) { return self._grade(sn, q).met; }); }));
+  };
+  /* ...AND NO READING OF THE PLANT TICKS A CHECK WHILE THEY MOVE, NOR IN THE 2 PLANT-MINUTES AFTER. MEASURED (critic, 2026-12-28), Startup Part 2 step 12: rods on their way out push Startup rate to +0.31, which ticked "+0.15 or more"; the true rate was
+   * +0.02 to +0.03, the card said to leave the rods alone, and power had not come after 600 plant-minutes. On arrival +0.31, two minutes later +0.05. What the player sets (Load, boron, AUTO, a block) ticks as ever */
+  var SD_SETTLE_S = 120, SD_READS = /^(startup_rate_dpm|power_pct|ir_amps|sr_counts_cps|tavg_.*|sg_level_pct|pzr_level_.*|pressure_mpa|steam_pressure_mpa|mwe_output|subcooling_c)$/;
+  InstructorLayer.prototype._sdHold = function (snapshot) {
+    var c = this.checklist, t = snapshot && snapshot.metadata ? snapshot.metadata.sim_time : 0;
+    if (this._sdOn(snapshot)) c.sdT = t;
+    return typeof c.sdT === 'number' && t >= c.sdT && t - c.sdT < SD_SETTLE_S;
+  };
+  InstructorLayer.prototype._accsShown = function () {
+    var a = this.checklist.accsState; if (!a || !a.length || !this._sdOn() || a.some(function (x) { return !x.met; })) return a;
+    return a.map(function (x, i) { return i === a.length - 1 ? Object.assign({}, x, { met: false }) : x; });
   };
   /* `trip_ok` on a walkthrough: it does not need a reactor that can run, so a trip ends nothing. true: anywhere (Cooldown, MEASURED 2026-12-24: SCRAM in step 1, all 14 steps finished);
    * a number: up to that step (Heatup 2, before the shutdown rods are out; its step 2 asks for the reset itself) */
@@ -2350,6 +2369,11 @@
      * `letdown_orifice_a` alone would tick on the A 3 % button, which opens A only. */
     /* row 4 (2026-12-14): the A+B lamp became OPEN — same test, one selection */
     /* SLOW LIT BESIDE THE RODS (2026-12-25): the board's selector, as the control rods' own group publishes it */
+    /* THE SHUTDOWN RODS (2026-12-28, RD.CKL_SD): 0 all the way out and still, 1 going in, 2 short of the top and still, 3 going out */
+    shutdown_rods_state: function (cs) {
+      var g = ((cs && cs.rod_groups) || []).filter(function (x) { return x && x.id === 'shutdown_rods'; })[0]; if (!g || typeof g.position_pct !== 'number') return undefined;
+      return g.moving && g.direction ? (g.direction < 0 ? 1 : 3) : g.position_pct < 100 - 1e-6 ? 2 : 0;
+    },
     rod_speed_slow: function (cs) {
       var g = ((cs && cs.rod_groups) || []).filter(function (x) { return x && x.function === 'control'; })[0];
       return g && typeof g.speed === 'string' ? (g.speed === 'slow' ? 1 : 0) : undefined;
@@ -2700,12 +2724,16 @@
    * every 5 s -24, now -11; about 80 s more for the whole part. Making the rule fall due 1.5 °F earlier in place of it doubled the holds and gained nothing; bringing the clock down 1 °F before the limit cost 25 s more and gained nothing */
   InstructorLayer.prototype._lookNow = function (on) {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], sn = this._lastSnapshot, K = RD.CklShort;
-    if (!st || !sn || !K || !K.is(st) || !(K.slowAsked(st) || st.stand) || (c.awaitingAck && !(st.stand && st.stand.lead))) { this._lookSt = null; return; }
+    /* a trip block is off and power comes up: 1×, once each time it is lost */
+    var blk = !!(st && K && K.blkAsked(st, { when_on: on, awaiting_ack: !!c.awaitingAck })), B = this._blkSt;
+    if (blk && !(B && B.c === c && B.idx === c.idx) && sn && sn.metadata && sn.metadata.time_acceleration > 1) this._watchDrop = { id: 'block', slow: true, look: true, press: true, to: 1, detail: st.do[K.blk(st, on)].line };
+    this._blkSt = blk ? { c: c, idx: c.idx } : null; if (blk) return;
+    if (!st || !sn || !K || !K.is(st) || !(K.slowAsked(st) || st.stand || K.sd(st, on) >= 0) || (c.awaitingAck && !(st.stand && st.stand.lead))) { this._lookSt = null; return; }
     var q = this._lookSt, g = ((sn.control_state || {}).rod_groups || []).filter(function (x) { return x && x.function === 'control'; })[0];
     if (!q || q.c !== c || q.idx !== c.idx) q = this._lookSt = { c: c, idx: c.idx, on: false };
     if (g && (g.moving || g.held)) return;
-    var ask = K.handNow(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: !!c.awaitingAck });
-    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, press: !/old (?:INSERT|WITHDRAW)|[Tt]ap (?:INSERT|WITHDRAW)/.test(ask) && K.owed(st, K.nextRow(st, c.accsState), { do_met: this._doMet(), when_on: on }) !== undefined, order: !!st.stand && (!!c.awaitingAck || K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0), to: K.SLOW_MOST, detail: ask };
+    var ask = K.handNow(st, { accs: this._accsShown(), do_met: this._doMet(), when_on: on, do_wait: this._doWait(), awaiting_ack: !!c.awaitingAck });
+    if (ask && !q.on && sn.metadata && sn.metadata.time_acceleration > K.SLOW_MOST && !this._watchDrop) this._watchDrop = { id: 'look', slow: true, look: true, press: !/old (?:INSERT|WITHDRAW)|[Tt]ap (?:INSERT|WITHDRAW)/.test(ask) && K.owed(st, K.nextRow(st, this._accsShown()), { do_met: this._doMet(), when_on: on }) !== undefined, order: !!st.stand && (!!c.awaitingAck || K.due(st, { accs: c.accsState, do_met: this._doMet(), when_on: on, do_wait: this._doWait() }).length > 0), to: K.SLOW_MOST, detail: ask };
     q.on = !!ask;
   };
   /* `was`: a rule has been due in this step (the "back in range" line) */
@@ -2720,6 +2748,11 @@
   InstructorLayer.prototype._whenWas = function () { return !!(this._whenSt && this._whenSt.was); };
   /* the number of parameter p was set as the step asks, once in this step */
   InstructorLayer.prototype._typedOnce = function (st, p) { var o = this.checklist.didOn, i = this.checklist.idx; return !!(o && o.idx === i && o.ever) && st.do.some(function (x, k) { return x.until && x.until.p === p && o.ever[k]; }); };
+  /* Load reads less than the step asks for, and it is the number the player typed last (`loadSaid`, saved as `load_said`; an older save has none, and the plant is taken to have done it, as before) */
+  InstructorLayer.prototype._loadLowered = function (st, sn) {
+    var said = this.checklist.loadSaid, v = readParam(sn, 'load_cmd_mwe').value, a = st.do.filter(function (d) { return d.until && !d.fix && d.until.p === 'load_cmd_mwe'; })[0];
+    return !!(a && typeof said === 'number' && typeof v === 'number' && v < a.until.v - 0.5 && Math.abs(v - said) < 0.5);
+  };
   InstructorLayer.prototype._shortWhenRead = function () {
     var c = this.checklist, st = c && !c.complete && c.proc.steps[c.idx], snapshot = this._lastSnapshot, self = this;
     if (!st || !st.do || !snapshot || !(st.stand || st.do.some(function (d) { return d.when; }))) { this._whenSt = null; return null; }
@@ -2732,6 +2765,8 @@
     this._standNow(st, snapshot, w, t);
     return st.do.map(function (d, i) {
       if (!d.when) return false;
+      /* the player put Load lower, the plant did not (play test of 1.12.0-rc7: Load back from 100 to 90, and the card said "The plant lowered Load"): neither that line nor INSERT, the number is asked for again */
+      if (d.after_done === 'load_cmd_mwe' && self._loadLowered(st, snapshot)) { w.on[i] = false; w.since[i] = null; return false; }
       if (d.after_done && !self._typedOnce(st, d.after_done)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_done`: the number was there once in this step, so something took it away
       if (d.still_s && t - w.bankT < d.still_s) { w.on[i] = false; w.since[i] = null; return false; }   // `still_s`: the rate swings with every tap, so the rule waits until the rods have been still (startup 11)
       if (d.after_s && (c.enterT == null || t - c.enterT < d.after_s)) { w.on[i] = false; w.since[i] = null; return false; }   // `after_s`: a gauge that lags says nothing about this step before then (COOLDOWN RATE, 10 plant-minutes)
@@ -2776,7 +2811,9 @@
     /* a reading a quarter of the range or more away from the limit is no flicker: the word goes at once */
     var lim = T.side === 'lo' ? q.lo : q.hi, far = q.lo != null && q.hi != null && Math.abs(v - lim) > (q.hi - q.lo) / 4;
     if (side === T.side) T.since = null; else if (T.since == null) T.since = t; else if (t - T.since >= (side || far ? WHEN_HOLD_S : InstructorLayer.SOON_KEEP)) { T.side = side; T.since = null; }
-    w.stand = w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
+    /* THE WORD SAYS WHERE THE READING IS, also while the upper limit has no line of its own yet (`hi_from`, `hi_done`, `hi_to`: the Load comes first). Gauntlet, 1.12.0-rc7: "In range" in green at ΔREF +12.0 beside "between 0.0 and +7.0" */
+    var high = !top && q.hi != null && v > q.hi - (w.hiOn ? m : 0); if (high === !!w.hiOn) w.hiT = null; else if (w.hiT == null) w.hiT = t; else if (t - w.hiT >= WHEN_HOLD_S) { w.hiOn = high; w.hiT = null; } if (top) w.hiOn = false;
+    w.stand = !w.out && w.hiOn ? { s: 'out', side: 'hi' } : w.out ? { s: 'out', side: now || (w.stand0 || 'lo') } : T.side ? { s: 'soon', side: T.side } : { s: 'in' }; if (now) w.stand0 = now;
   };
   /* `turn: true` ON A ROD RULE (2026-12-24, play-test of rc36): after a load increase ΔREF falls for minutes and comes back by itself, so "below -1.5, tap WITHDRAW" says nothing while it
    * falls. MEASURED, Raise Power 4 with no taps: -7 °F at 90 s, -14.8 at 199 s, back in the band by 420 s; obeying the rule on the way down cost 16 to 21 taps. ΔREF has turned when its mean stands
@@ -3167,6 +3204,7 @@
         this.checklist.cmdSeenHead = this._accsActiveHead(this.checklist, cst);
       }
       if (command.action === 'rod_nudge') this._tapSeen(command);
+      if (command.action === 'set_load_target') this.checklist.loadSaid = typeof command.mwe === 'number' ? command.mwe : null;
       if (cst) this._accsCmdWatch(this.checklist, cst, command);   // multi-check-off cmd entries
       /* `act_pause_s`: the press that answers the ask RELEASES ITS HOLD HERE, not on the next tick —
        * the hold has stopped the clock, so there is no next tick until something lets go. */
@@ -3301,7 +3339,7 @@
   };
   InstructorLayer.prototype._gradeAccs = function (holder, st, snapshot) {
     var state = this._ensureAccsState(holder, st);
-    var all = true;
+    var all = true, sdHold = holder === this.checklist && this._sdHold(snapshot);
     var ordered = !!st.accs_ordered, blocked = false;
     for (var i = 0; i < st.accs.length; i++) {
       var en = st.accs[i], ax = state[i];
@@ -3360,6 +3398,7 @@
           if (!ax.holdBag) ax.holdBag = {};
           InstructorLayer.applyHold(g, ax.holdBag, snapshot, en);
         }
+        if (sdHold && !wasMet && SD_READS.test(en.p)) g.met = false;
         ax.obs = g.value; ax.graded_by = g.graded_by;
         ax.prog = InstructorLayer.holdProgress(ax, en, g, snapshot);   /* #818: the card's "holding… N of M s" */
         /* WITH A PREDICTION, A `reach_1m` ROW IS NOT A STILLNESS WAIT (layman chain pass 2, S-3, 2026-10-15): it ticks on
@@ -4098,7 +4137,18 @@
   var COACH = {
     sample_s: 5,      // plant seconds between history samples
     keep_s: 1200,     // history kept (three samples at 3600x span 720 s — see coachSteadyFor)
-    trend_s: 120,     // a trend word is the change over the last two plant-minutes
+    trend_s: 120,     // the change over the last two plant-minutes (coachRate)
+    /* THE TREND WORDS (owner, 2026-12-27: "the line at the bottom kept jumping between different text as the pressurizer and SG levels jumped back and
+     * fourth between steady and falling making it unreadable"). MEASURED before, seal leak at full power: a word was one noisy reading against another two
+     * minutes old, with one limit for going in and out, and the last line changed its wording 103 times a minute at 1x, 31 at 10x, 22 at 60x. See coachWords. */
+    look_s: 240,      // plant seconds a word looks back: a line fitted through every sample of them
+    least_s: 60,      // plant seconds it needs before it says that a slow reading moves
+    leave: 0.5,       // it goes in at `still` and out at this share of it
+    fast_s: 30,       // a reading that has moved 1.5 x `band` in this time is said at once, with no hold
+    hold_s: 8,        // seconds of the PLAYER'S time a word stays, unless the reading moves fast
+    turn_s: 2,        // the same before a reading that turns back by a band turns its word
+    hold_max_s: 900,  // plant seconds that end the hold too: 8 s are 80 plant-minutes at 600x
+    turn_max_s: 60,   // the same for a turn
     settle_s: 300,    // readings that have not moved for this long count as steady
     /* the most a reading may wander inside settle_s and still count as not moving */
     /* MEASURED 2026-10-01, full stack from hot full power: after a manual trip the pressure
@@ -4123,19 +4173,13 @@
     var h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
     return 'T+' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
-  /* The five readings the debrief names. `delta` words a change over the measured window; a
-   * temperature DIFFERENCE converts x9/5 with no offset. */
+  /* The five readings the debrief names. */
   var COACH_WATCH = [
-    { k: 'cet', id: 'core_exit_temp', L: 'Core exit temperature', I: 'Core exit temp', val: cTemp,
-      delta: function (d) { return cDelta(Math.abs(d)); } },
-    { k: 'scm', id: 'subcooling_margin', L: 'Subcooling margin', I: 'Subcooling margin', val: cDelta,
-      delta: function (d) { return cDelta(Math.abs(d)); } },
-    { k: 'p', id: 'primary_pressure', L: 'Reactor coolant pressure', I: 'Pressurizer pressure', val: cPress,
-      delta: function (d) { return cRound(Math.abs(d) * COACH_PSI) + ' psi (' + cRound(Math.abs(d), 2) + ' MPa)'; } },
-    { k: 'pz', id: 'pzr_level', L: 'Pressurizer level', I: 'Pressurizer level', val: cPct,
-      delta: function (d, v) { var n = Math.abs(d) < 2 ? 1 : 0; return 'from ' + cRound(v - d, n) + ' % to ' + cRound(v, n) + ' %'; } },
-    { k: 'sg', id: 'sg_level', L: 'Steam generator level', I: 'SG narrow-range level', val: cPct,
-      delta: function (d, v) { var n = Math.abs(d) < 2 ? 1 : 0; return 'from ' + cRound(v - d, n) + ' % to ' + cRound(v, n) + ' %'; } },
+    { k: 'cet', id: 'core_exit_temp', L: 'Core exit temperature', I: 'Core exit temp', val: cTemp },
+    { k: 'scm', id: 'subcooling_margin', L: 'Subcooling margin', I: 'Subcooling margin', val: cDelta },
+    { k: 'p', id: 'primary_pressure', L: 'Reactor coolant pressure', I: 'Pressurizer pressure', val: cPress },
+    { k: 'pz', id: 'pzr_level', L: 'Pressurizer level', I: 'Pressurizer level', val: cPct },
+    { k: 'sg', id: 'sg_level', L: 'Steam generator level', I: 'SG narrow-range level', val: cPct },
   ];
   /* What the automatic systems did — each an indication that was OFF just before the event. */
   var COACH_ACTIONS = [
@@ -4202,6 +4246,37 @@
     if (!isFinite(v0) || !isFinite(v1)) return 0;
     return (v1 - v0) / ((t - back.t) / 60);
   }
+  /* the slope of k, per plant-minute, of a line fitted through the samples from `from` on; at least three of them, however far apart the broadcasts are (3600x: 360 s), or with `only` none before `from`; null where there are not */
+  function coachFit(c, k, from, t, only) {
+    var H = c.hist, i = H.length, n = 0, a = 0, b = 0, d = 0, e = 0, x, v;
+    while (i-- && (H[i].t >= from || !only && n < 3)) { v = H[i].v[k]; if (!isFinite(v)) continue; x = (H[i].t - t) / 60; n++; a += x; b += v; d += x * x; e += x * v; }
+    x = n * d - a * a; return n < 3 || !(x > 1e-9) ? null : (n * e - a * b) / x;
+  }
+  /* ONE WORD FOR EACH READING, held in c.words: { w: -1 | 0 | 1, at: the player's second it was set, atT: the plant second, from: the plant second the fit may start at, x and xt: the
+   * furthest the reading has gone the way the word says, and when, turn: when it last turned back }. The list and the last line both read it.
+   * The player's time is plant time over the speed asked for: the layer has no clock of its own, and a replay gives the same words. */
+  function coachWords(c, now, t, speed) {
+    c.wall = (c.wall || 0) + Math.max(0, t - (c.wordT == null ? t : c.wordT)) / Math.max(1, speed || 1); c.wordT = t;
+    var W = c.words || (c.words = {}), H = c.hist;
+    Object.keys(COACH.still).forEach(function (k) {
+      var q = W[k] || (W[k] = { w: 0, at: -Infinity, atT: -Infinity, from: c.t0, x: now[k], xt: t, turn: -Infinity }), still = COACH.still[k], v = now[k], to = q.w, ref = null, i;
+      if (!isFinite(v)) return;
+      function set(w) { q.w = w; q.at = c.wall; q.atT = t; q.x = v; q.xt = t; }
+      function held(s, max) { return c.wall - q.at >= s || t - q.atT >= max; }
+      /* A TURN: back by a full band from the furthest it went. The word turns with it, and everything before the turn is forgotten: both ways in below would still see the old course. */
+      if (q.w && (v - q.x) * q.w > 0) { q.x = v; q.xt = t; }
+      if (q.w && (q.x - v) * q.w >= COACH.band[k]) { if (held(COACH.turn_s, COACH.turn_max_s)) { q.turn = q.from = q.xt; set(-q.w); } return; }
+      for (i = H.length - 1; i >= 0 && H[i].t >= q.turn; i--) { ref = H[i]; if (ref.t <= t - COACH.fast_s) break; }
+      var d = ref ? v - ref.v[k] : 0;
+      if (Math.abs(d) >= 1.5 * COACH.band[k] && Math.abs(d) / Math.max(1, (t - ref.t) / 60) >= still) { if (Math.abs(d) >= 2 * COACH.band[k]) c.jumpT = t; q.from = ref.t < t - 2 * COACH.fast_s ? ref.t : t; if (d * q.w <= 0) set(d > 0 ? 1 : -1); return; }   // a trip, a fast fall: at once
+      if (t - q.from < COACH.least_s) return;
+      var r = coachFit(c, k, Math.max(q.from, t - COACH.look_s), t, true); if (r === null) return;
+      /* a line through one minute of readings is less sure than one through two: MEASURED, steam generator level called falling at 60 s by its own noise */
+      if (Math.abs(r) >= still * Math.max(1, 2 - (t - q.from - COACH.least_s) / 60)) to = r > 0 ? 1 : -1; else if (r * q.w < still * COACH.leave) to = 0;
+      if (to !== q.w && held(COACH.hold_s, COACH.hold_max_s)) set(to);
+    });
+    if (Object.keys(W).some(function (k) { return W[k].w; })) c.moved = true;
+  }
   function coachSteadyFor(c, t, loose) {
     if (t - c.t0 < COACH.settle_s) return false;
     /* THE WINDOW HOLDS THREE SAMPLES SPANNING settle_s WHATEVER THE BROADCAST SPACING (#818
@@ -4215,7 +4290,7 @@
     var win = [], i;
     for (i = c.hist.length - 1; i >= 0; i--) {
       win.unshift(c.hist[i]);
-      if (win.length >= 3 && t - c.hist[i].t >= COACH.settle_s - 1e-6) break;
+      if (win.length >= 3 && win[win.length - 1].t - c.hist[i].t >= COACH.settle_s - 1e-6) break;   // the last sample, not t: broadcasts are not 5.00 s apart, and the next line came out false every other sample
     }
     if (win.length < 3 || win[win.length - 1].t - win[0].t < COACH.settle_s - 1e-6) return false;
     return Object.keys(COACH.band).every(function (k) {
@@ -4255,7 +4330,7 @@
          * the interval since, so it is stamped when it is first seen */
         c = this._coach = { seq: ++this._coachSeq, t0: newFails.length ? prev.t : t, before_t: prev.t, pre: prev,
                             trip_t: null, trip_cause: null, fails: [], actions: {}, alarms: [],
-                            seen: {}, hist: [], lastSample: -Infinity, settledAt: null };
+                            seen: {}, hist: [{ t: prev.t, v: coachSample(prev.I) }], lastSample: prev.t, settledAt: null };   // the reading before the event: at 600x the first broadcast after it is a minute on, and shows the whole fall
         Object.keys(prev.alarms).forEach(function (id) { c.seen[id] = true; });
       }
       newFails.forEach(function (id) { c.fails.push({ id: id, t: prev.t }); });   // injected between the two broadcasts
@@ -4282,11 +4357,14 @@
       /* hysteresis: once steady, it takes twice the movement to call it changing again, so a
        * controller cycling at the edge of a band does not flip the line back and forth */
       var loose = c.settledAt != null ? 2 : 1;
-      var steady = coachSteadyFor(c, t, loose) && Object.keys(COACH.still).every(function (k) {
-        return !(Math.abs(coachRate(c, k, nowS, t)) >= COACH.still[k] * loose);
+      coachWords(c, nowS, t, snap.metadata && snap.metadata.time_acceleration);
+      /* a jump is not steady, though the next sample, up to 5 s on, has not seen it yet (gauntlet, 1.12.0-rc7: the turbine trip pressed, "The readings have held steady for 5 plant-minutes"). Two bands, what `loose` allows a steady plant */
+      var steady = c.jumpT !== t && coachSteadyFor(c, t, loose) && Object.keys(COACH.still).every(function (k) {
+        var r = coachFit(c, k, t - COACH.trend_s, t); return !(Math.abs(r) >= COACH.still[k] * loose);
       });
       if (steady && c.settledAt == null) c.settledAt = t;
       else if (!steady) c.settledAt = null;
+      if (steady) Object.keys(c.words).forEach(function (k) { var q = c.words[k]; if (q.w) { q.w = 0; q.at = c.wall; } });   // the last line then says that all of them hold
       coachPick(c, cur, t);
     }
     this._coachPrev = cur;
@@ -4441,12 +4519,13 @@
     /* a slow rise on BOTH the last one and two minutes, and not in the first 90 s after a trip,
      * where the level shrinks and swells back on its own (measured on a manual trip) */
     var nowI = coachSample(I);
-    if (t - c.t0 > 60 && (sinceTrip == null || sinceTrip > 90) && I.fw_flow < 0.01 && I.afw_flow < 0.01 &&
-        coachRate(c, 'sg', nowI, t, 60) > 0.3 && coachRate(c, 'sg', nowI, t, 120) > 0.3) {
+    /* these two and "steady is not normal" below go out later than they come in: MEASURED on a tube leak, 39 changes of this line in 3 minutes at 10x */
+    var dry = t - c.t0 > 60 && (sinceTrip == null || sinceTrip > 90) && I.fw_flow < 0.01 && I.afw_flow < 0.01;
+    if (coachFlag(c, 'sgUp', dry && coachRate(c, 'sg', nowI, t, 60) > 0.3 && coachRate(c, 'sg', nowI, t, 120) > 0.3, !dry || coachFit(c, 'sg', t - COACH.trend_s, t) < 0.1)) {
       notes.push('Steam generator level is rising with no feedwater going in.');
     }
     if (I.porv_indicator === 'open') notes.push('The pressurizer relief valve indicates open.');
-    if (I.pzr_level < 1 && pre.pzr_level >= 5) notes.push('Pressurizer level reads 0 %, the bottom of its scale.');
+    if (coachFlag(c, 'pz0', I.pzr_level < 1, I.pzr_level > 3) && pre.pzr_level >= 5) notes.push('Pressurizer level is at the bottom of its scale.');
     if (pre.fw_flow >= 0.5 && I.fw_flow < 0.1) notes.push('Main feedwater flow has fallen from ' + cPct(pre.fw_flow * 100) + ' to ' + cPct(I.fw_flow * 100) + '.');
     s1 = s1.concat(notes.slice(0, 2));
 
@@ -4464,9 +4543,8 @@
     COACH_WATCH.forEach(function (w) {
       var v = I[w.id];
       if (typeof v !== 'number' || !isFinite(v)) return;
-      var r = coachRate(c, w.k, now, t);
-      var trend = Math.abs(r) < COACH.still[w.k] ? 'steady' : (r > 0 ? 'rising' : 'falling');
-      items.push({ k: w.k, label: R ? w.I : w.L, value: w.val(v), trend: trend, rate: r });
+      var q = c.words && c.words[w.k], trend = !q || !q.w ? 'steady' : (q.w > 0 ? 'rising' : 'falling');
+      items.push({ k: w.k, label: R ? w.I : w.L, value: w.val(v), trend: trend });
     });
     /* mid-sentence: lower-case the first letter only, so a label's abbreviation ("SG") survives */
     function mid(l) { return /^[A-Z]{2}/.test(l) ? l : l.charAt(0).toLowerCase() + l.slice(1); }
@@ -4475,27 +4553,20 @@
     /* 4. SETTLED, OR STILL CHANGING */
     var s4, settled = c.settledAt != null;
     if (settled) {
-      var mins = Math.floor((t - c.settledAt + COACH.settle_s) / 60);
-      s4 = 'The readings have held steady for ' + mins + ' plant-minutes.';
+      var mins = (t - c.settledAt + COACH.settle_s) / 60, stood = [5, 10, 15, 30, 60, 120, 240, 480].filter(function (m) { return m <= mins + 1e-6; }).pop() || 5;
+      s4 = 'The readings have held steady for ' + stood + ' plant-minutes' + (stood > 5 ? ' or more' : '') + '.';
       var still = [];
-      if (I.subcooling_margin < 5 / 1.8) still.push('subcooling margin is ' + cDelta(I.subcooling_margin));
-      if (I.pzr_level < 5) still.push('pressurizer level reads ' + cPct(I.pzr_level));
-      if (I.sg_level < 10) still.push('steam generator level reads ' + cPct(I.sg_level));
+      if (coachFlag(c, 'nScm', I.subcooling_margin < 5 / 1.8, I.subcooling_margin > 8 / 1.8)) still.push('subcooling margin is under 5 °F (3 °C)');
+      if (coachFlag(c, 'nPz', I.pzr_level < 5, I.pzr_level > 7)) still.push('pressurizer level is under 5 %');
+      if (coachFlag(c, 'nSg', I.sg_level < 10, I.sg_level > 12)) still.push('steam generator level is under 10 %');
       if (still.length) s4 += ' Steady is not the same as normal: ' + still.join(', and ') + '.';
     } else {
-      var moving = items.filter(function (it) { return it.trend !== 'steady'; })
-        .sort(function (a, b) { return Math.abs(b.rate) / COACH.still[b.k] - Math.abs(a.rate) / COACH.still[a.k]; }).slice(0, 2);
-      var byK = {}; COACH_WATCH.forEach(function (w) { byK[w.k] = w; });
-      /* said as the change over the window actually measured ("down 706 psi in the last
-       * 2 minutes"), never extrapolated: in the first minute a per-minute figure read as
-       * "pressurizer level falling 118.5 % per minute" */
-      var back = coachBack(c, t, COACH.trend_s), span = back ? t - back.t : 0;
-      var spanWords = span >= 100 ? 'in the last ' + Math.round(span / 60) + ' minutes' : 'in the last ' + Math.round(span) + ' seconds';
-      s4 = moving.length
-        ? 'Still changing: ' + moving.map(function (it) {
-            return mid(it.label) + ' ' + (it.rate > 0 ? 'up ' : 'down ') + byK[it.k].delta(it.rate * span / 60, I[byK[it.k].id]);
-          }).join(', ') + ' ' + spanWords + '.'
-        : 'The readings have slowed. They count as steady once nothing has moved for ' + Math.round(COACH.settle_s / 60) + ' plant-minutes.';
+      /* the words of the list above, in its order, and no figures: they stand in the list, and a figure here made the sentence another one ten times a second */
+      var going = function (w) { return items.filter(function (it) { return it.trend === w; }).map(function (it) { return mid(it.label); }).join(', ').replace(/, ([^,]*)$/, ' and $1'); };
+      var fall = going('falling'), rise = going('rising');
+      s4 = fall || rise
+        ? 'Still changing. ' + (fall ? 'Falling: ' + fall + '.' : '') + (fall && rise ? ' ' : '') + (rise ? 'Rising: ' + rise + '.' : '')
+        : (c.moved ? 'The readings have slowed. They' : 'No reading has moved much yet. The readings') + ' count as steady once nothing has moved for ' + Math.round(COACH.settle_s / 60) + ' plant-minutes.';
     }
 
     return {
@@ -4604,7 +4675,7 @@
         step_total: this.checklist.proc.steps.length,
         steps_done: this.checklist.done.slice(),
         done_by: this.checklist.doneBy.slice(),
-        acc_met: this.checklist.accMetNow && !this._rulePaused(),   // the card, the clock and Continue all read a paused step as not done
+        acc_met: this.checklist.accMetNow && !this._rulePaused() && !this._sdOn(),   // the card, the clock and Continue all read a paused step as not done
         /* THE STEP'S OWN `cmd` FAMILY HAS DESCENDED since the step was entered (2026-09-24
          * layman pass 4, S-1). ui/app.js holds the walkthrough's auto speed at 1× until this is
          * true on a step whose `cmd` is the action, so the fast-forward buys the WAIT and never
@@ -4680,7 +4751,7 @@
         // graded_by, implied} order-parallel to the step's `accs`; null on single-acc
         // steps. `implied` — latched on a sibling's threshold (`implied_by`), not its own.
         // `voided` — the player's own named casualty took this row's gauge out (#773/#788).
-        accs: this.checklist.accsState ? this.checklist.accsState.map(function (a) {
+        accs: this.checklist.accsState ? this._accsShown().map(function (a) {
           return { met: a.met, obs: a.obs, graded_by: a.graded_by, implied: !!a.implied, overtaken: !!a.overtaken,
                    voided: a.voided || null, no_1m: !!a.no_1m,
                    pred_1m: (a.pred_1m == null ? null : a.pred_1m), prog: a.prog || null };
@@ -4829,6 +4900,8 @@
         accs_open: this.checklist.accsState ? this.checklist.accsState.map(function (a) { return a.open == null ? null : a.open; }) : null,   // `drop`: what the number read when the step opened; absent in an older save: the reading at the load
         do_num: this._numSt && this._numSt.c === this.checklist && this._doNum() ? { v: this._numSt.v.slice(), at: this._numSt.at.slice() } : null,   // the number a short step's card worked out; absent in an older save: worked out again, or the number in the box when its check is ticked
         did_on: this.checklist.didOn && this.checklist.didOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.didOn)) : null,   // a short step's actions done once (`until.latch`); absent in an older save: none
+        sd_t: typeof this.checklist.sdT === 'number' ? this.checklist.sdT : null,   // when the shutdown rods were last not all the way out; absent in an older save: no wait
+        load_said: typeof this.checklist.loadSaid === 'number' ? this.checklist.loadSaid : null,   // the Load the player typed last; absent in an older save: not known
         wait_on: this.checklist.waitOn && this.checklist.waitOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.waitOn)) : null,   // the wait after the taps; absent in an older save: none
         alarm_st: this.checklist.alarmSt ? JSON.parse(JSON.stringify(this.checklist.alarmSt)) : null,   // which alarms that are on were expected when they came; absent in an older save: none that an earlier step left on
         look_on: this.checklist.lookOn && this.checklist.lookOn.idx === this.checklist.idx ? JSON.parse(JSON.stringify(this.checklist.lookOn)) : null,   // the lists the player opened (`look`); absent in an older save: none
@@ -4916,6 +4989,8 @@
           // which is exactly what it used to behave as.
           fired: (cs.fired || []).slice(), injected: (cs.injected || []).slice(),
           didOn: cs.did_on ? JSON.parse(JSON.stringify(cs.did_on)) : null,
+          sdT: typeof cs.sd_t === 'number' ? cs.sd_t : null,
+          loadSaid: typeof cs.load_said === 'number' ? cs.load_said : null,
           waitOn: cs.wait_on ? JSON.parse(JSON.stringify(cs.wait_on)) : null,
           alarmSt: cs.alarm_st ? JSON.parse(JSON.stringify(cs.alarm_st)) : { t0: -1e9, on: {} },
           lookOn: cs.look_on ? JSON.parse(JSON.stringify(cs.look_on)) : null,

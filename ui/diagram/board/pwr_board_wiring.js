@@ -3370,26 +3370,13 @@
         decimals: tileDigits(id, b),
         // sim clock drives the tile's sampling window (see comp_indicator_panel)
         t: (s.metadata && s.metadata.sim_time != null) ? s.metadata.sim_time : null,
-        // THE SPEED NO LONGER SIZES THAT WINDOW *(OWNER, 2026-09-03, #619 item 17: "Dont
-        // change the 6 vital indication strip chart time window when time warping.")* — the
-        // tile is pinned at 180 s at every acceleration; see WINDOW_S in comp_indicator_panel.
-        //
-        // The ladder this fed was not decoration. A tile once got ONE sample per broadcast,
-        // and at 3600x a broadcast covers 360 s of plant, so a 180 s window held a single
-        // vertex and the six vital gauges were BLANK above ~600x. What retired it is `fine`
-        // on the next line: with the service's sub-samples the same fixed window holds ~30
-        // rows at 3600x (900 at 60x and below), which is the measurement the fix rests on.
-        //
-        // The prop is still passed and is now UNREAD by the component. Kept because
-        // board_check and the lane_reference golden artifact both build this props shape,
-        // and it is the natural input if a future tile wants to say what the clock is doing.
+        epoch: (s.metadata && s.metadata.timeline_epoch) || 0,   // another run: the trace begins again
+        // THE SPEED DOES NOT SIZE THE TRACE (owner, 2026-09-03, #619 item 17: "Dont change the 6 vital indication strip chart time window when time warping."): ten plant-minutes at
+        // every speed, see WINDOW_S in comp_indicator_panel. Delivered and unread.
         speed: (s.metadata && s.metadata.time_acceleration) || 1,
         fine: fine,
-        // Display unit, so the tile can drop a history recorded in the OTHER one. st.min /
-        // st.max flip with the unit but `hist` does not, so without this the trace shows a
-        // °F→°C step discontinuity. It was invisible while the axis re-fitted every paint;
-        // with the axis now HELD it would paint a wrong band and keep it.
-        unitKey: U(),
+        // Display unit, and how it comes from the plant's own (a + b x reading), so the tile can turn the trace behind it with it.
+        unitKey: U(), lin: m ? [m.to(0), m.to(1) - m.to(0)] : [0, 1],
         min: sc.min, max: sc.max,
         normLo: b.normLo, normHi: b.normHi,
         alarmLo: b.alarmLo, alarmHi: b.alarmHi,
@@ -4406,12 +4393,21 @@
     popAway = { fn: fn, keyFn: keyFn, btn: btn };
   }
 
+  /* ONE PRESS, ONE CHANGE (owner, 2026-12-27: "Then had to click a bunch to get it to block again"). The button turns the block over, so a second press that comes before the player can have seen the first one's word
+   * undoes it. On a computer that draws 4 to 5 pictures a second that is any press in the next half second. A press counts again 700 ms after the new word has been drawn (two animation frames): the time to read it and to take the finger off. MEASURED, a player who sees the button 450 ms late and presses every 350 ms until it reads right undid their own press on every second change; with 300 ms still, with 700 never. A script's click (ui/test_panel/board_check.html) is nobody's hurry: isTrusted is false, and it counts. */
+  var tbPress = {}, TB_READ_MS = 700;
+  function tbPressed(id) {
+    var p = tbPress[id] = { drawn: null };
+    requestAnimationFrame(function () { requestAnimationFrame(function () { p.drawn = performance.now(); }); });
+  }
+  function tbTooSoon(id, e) { var p = tbPress[id]; return !!p && e.isTrusted && (p.drawn == null || e.timeStamp < p.drawn + TB_READ_MS); }
+
   /* The per-row "press again to confirm" arm (#598 item 15). Reset whenever the popover opens,
    * so it cannot survive the operator looking away and coming back. */
   var tripArm = {};
   function toggleTripBlocks(btn) {
     if (pop) { closePop(true); return; }   // the player closed it — acknowledge (#738)
-    tripArm = {};
+    tripArm = {}; tbPress = {};
     var stage = (ctxRef && ctxRef.popHost) || (refs && refs.stage);   // popHost: the phone's sheet
     if (!stage) return;
     pop = document.createElement('div');
@@ -4460,7 +4456,8 @@
       txt.appendChild(mk('div', 'sub', (rowsAtOpen[t.id] || {}).sub || ''));
       var b = mk('button', null, '');
       b.setAttribute('data-trip', t.id);
-      b.addEventListener('click', function () {
+      b.addEventListener('click', function (e) {
+        if (tbTooSoon(t.id, e)) return;
         var snapNow = RD.PwrBoard.lastSnapshot();
         var blocked = isBlocked(snapNow, t.id);
         /* THE CONFIRMING SECOND PRESS (#598 item 15). Only ever on a release that trips NOW —
@@ -4482,6 +4479,7 @@
          * plausible gap between a press and an unrelated revoke. */
         tbMarkSelf(t.id, !blocked);
         cmd({ action: 'set_trip_block', trip_id: t.id, blocked: !blocked });
+        tbPressed(t.id);
       });
       row.appendChild(txt);
       row.appendChild(b);
@@ -4951,8 +4949,11 @@
     for (var k = 0; k < accs.length; k++) {
       var ac = tripAsk(accs[k]);
       if (!ac) continue;
+      var met = !!(verdicts[k] && verdicts[k].met);
+      /* a row that is only checked (Startup Part 3 step 1: no press of this step sets it) has no ring while it reads BLOCKED: the ring says "press here", and the press took the block off (owner, 2026-12-27) */
+      if (met && !accs[k].cmd && !(st.cmd && st.cmd.action === 'set_trip_block')) continue;
       want[ac.trip_id] = ac.blocked !== false;
-      if (!(verdicts[k] && verdicts[k].met)) return want;
+      if (!met) return want;
     }
     var c = st && st.cmd;
     if (c && c.action === 'set_trip_block' && c.trip_id && !accs.some(tripAsk)) want[c.trip_id] = c.blocked !== false;
@@ -6166,7 +6167,10 @@
      * The engine clamps to the target exactly, so the end is reached. */
     return direction > 0 ? pct >= 100 - 1e-6 : pct <= 1e-6;
   }
+  function simT(s) { return (s && s.metadata && s.metadata.sim_time) || 0; }
+  var latchT = null;   // when the latch last changed by a press: the snapshot of that moment still shows the rods as they were
   function toggleLatchRod(group, direction) {
+    latchT = simT(snapNow());
     var wasSame = !!(latchedRod && latchedRod.group === group && latchedRod.direction === direction);
     if (latchedRod && latchedRod.group === group) {
       cmd({ action: 'rod_stop', group_id: group });
@@ -6180,6 +6184,13 @@
     return !!(latchedRod && latchedRod.group === group && latchedRod.direction === direction);
   }
   function clearLatchIfDone(s) {
+    /* A LIT KEY IS TRUE (gauntlet, 1.12.0-rc7: INSERT pressed, then a new plant from the menu: 627 and still, INSERT lit). The light follows the plant: it goes when the rods do not move that way any more (a new plant, a Rewind, a loaded game),
+     * and comes when they move without a press on this page */
+    var t = simT(s), g = rodGroup(s, latchedRod ? latchedRod.group : 'shutdown_rods'), dir = g && g.moving ? g.direction || 0 : 0;
+    if (g && (latchT == null || t < latchT - 1e-6 || t > latchT + 1)) {
+      if (latchedRod && dir !== latchedRod.direction && !rodAtLimit(s, latchedRod.group, latchedRod.direction)) latchedRod = null;
+      if (!latchedRod && dir && g.id === 'shutdown_rods') latchedRod = { group: g.id, direction: dir };
+    }
     if (!latchedRod) return;
     var done = rodAtLimit(s, latchedRod.group, latchedRod.direction) || !!IN(s).rps_scrammed;
     if (!done) return;
