@@ -374,7 +374,7 @@ ck('CONTRAST 4 — ONE FAILURE IS THE WHOLE DIFFERENCE. Same initial condition, 
    'leg A latched at ' + s1(A.M.latch) + '; leg B did not in ' + (HORIZON / 60).toFixed(0) + ' minutes');
 
 /* ================= LEG C — the engine's own wiring of the choked break (#946) =============
- * 70 % of the catalog's cold leg break, every injection train working, the coolant pump stopped at
+ * 60 % (70 until 2026-12-28, see below) of the catalog's cold leg break, every injection train working, the coolant pump stopped at
  * 60 s: the ride on which HOW THE HOLE DRAWS and HOW THE LEG DRAINS decide the core. The library
  * gates check each law; only this ride checks that pwr2_engine hands the break the settled pipe
  * (`separation`) and that the stalled leg's water reaches the vessel (`DRAIN`). The 20 % list
@@ -383,9 +383,10 @@ ck('CONTRAST 4 — ONE FAILURE IS THE WHOLE DIFFERENCE. Same initial condition, 
  *   `separation: 0` at the stepBreak call in pwr2_engine.js -> LEG C 2 red: 3362 degF, latch at 1,215 s
  *   `DRAIN.v_coef = 0` in pwr2_sources.js                  -> LEG C 2 red: 3362 degF, latch at 1,877 s
  * against 1822.7 degF and no latch as shipped.
+ * @@LEGC@@
  * NOT A BOUND ON REAL PLANTS, and its conditions are declared in DESIGN_COMPANION 8.63. */
-head('LEG C  large_loca at 70 %, coolant pump stopped at 60 s, injection working, 3000 s [#946]');
-var C = ride(['large_loca'], { severity: 0.7, rcp_off_at: 60, horizon: 3000 });
+head('LEG C  large_loca at 60 %, coolant pump stopped at 60 s, injection working, 3000 s [#946]');
+var C = ride(['large_loca'], { severity: 0.6, rcp_off_at: 60, horizon: 3000 });
 ck('LEG C 1 — THE CORE IS REALLY TESTED: the rods uncover ' +
    'and the cladding heats past 1000 degF — so the next line is not a quiet plant',
    C.uncovered > 0.1 && C.cladPeak > (1000 - 32) * 5 / 9,

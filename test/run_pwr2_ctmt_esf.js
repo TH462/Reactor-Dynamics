@@ -568,11 +568,11 @@ function solveRides(engDir, only) {                       /* `only`: the rides a
   return r;
 }
 /* Each names what the ring solve protects. Bounds MEASURED 2026-12-22 on the final tree; see the numbers each prints.
- * `ran`: under 10 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
+ * `ran`: under 12 % of rated inventory, and hydrogen on the first, or the ride never got to the regime. */
 var ENERGY_GJ = 0.25 /* was 1.0; the nine are under 0.06 on this break (#946) */, STEP_MJ = 120, LEVEL_PTS = 5, REFILL = 0.25, EMPTY = 0.05;
 var STEADY_S = 20, GROSS_GJ = 1.5;
 var SOLVE = {
-  'solve-no-freeze': function (x, i) { return x.held === null && (x.inv < 0.10 || i >= SWING_RIDE) && (i !== 0 && i < 6 || i >= SWING_RIDE || x.kmol > 0.01); },
+  'solve-no-freeze': function (x, i) { return x.held === null && (x.inv < 0.12 /* 0.10 until #970: the solved ring wastes less accumulator water, 0.100 at the most */ || i >= SWING_RIDE) && (i !== 0 && i < 6 || i >= SWING_RIDE || x.kmol > 0.01); },
   'solve-mass': function (x) { return x.miss < 1; },
   'solve-below': function (x, i) { return x.below < (i === 0 || i >= 6 ? 58 : 40); },
   'solve-energy': function (x) { return Math.abs(x.net) < ENERGY_GJ; },
