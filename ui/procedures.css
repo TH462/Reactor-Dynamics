@@ -19,9 +19,10 @@
 .pr-alld { margin-left: 8px; font-size: 12px; font-style: normal; font-weight: 400; color: #7fd6a0; } .pr-t small { font-size: 12px; color: var(--text-2); } .pr-line small { display: block; }
 .pr-line { display: flex; gap: 0 6px; } .pr-t { flex: 1 1 0; min-width: 0; padding: 3px 0; } .pr-no { flex: 0 0 auto; min-width: 28px; padding: 3px 0; font-variant-numeric: tabular-nums; color: var(--text-2); }
 .pr-line:not(.pr-cond) .pr-no { flex-basis: 46px; } .pr-if > .pr-t { padding-left: 10px; border-left: 2px solid var(--rule); } .pr-did .pr-t > span { color: var(--text-2); }
-/* the place of the mark: the whole column left of the number, as high as the line */
-.pr-mark { position: relative; flex: 0 0 28px; min-height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; } .pr-mark:hover { background: rgba(106, 169, 224, .13); } .pr-mark .ckl-mark { left: 5px; top: 5px; }
-.pr-spot { position: absolute; left: 6px; top: 6px; width: 13px; height: 13px; border: 1px dashed #9cc8ee; border-radius: 50%; opacity: 0; } .pr-line:hover .pr-spot, .pr-mark:focus-visible .pr-spot { opacity: .6; }
-@media (hover: none) { .pr-mark { flex-basis: 44px; min-height: 44px; } .pr-spot { opacity: .45; } .pr-goal { padding-left: 44px; } }
+/* the whole line is the place to click; the ring at its left says so. Empty: thin and dim. The player's: the walkthrough's thick bright one */
+.pr-how { margin-top: 2px; font-size: 12.5px; color: var(--text-2); } .pr-line { border-radius: 4px; cursor: pointer; } .pr-line:hover { background: rgba(106, 169, 224, .13); }
+.pr-mark { position: relative; flex: 0 0 28px; min-height: 26px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; } .pr-mark .ckl-mark { left: 5px; top: 5px; }
+.pr-spot { position: absolute; left: 6px; top: 6px; width: 13px; height: 13px; border: 1px solid #9cc8ee; border-radius: 50%; opacity: .42; } .pr-line:hover .pr-spot { opacity: .75; }
+@media (hover: none) { .pr-mark { flex-basis: 44px; min-height: 44px; } .pr-goal { padding-left: 44px; } }
 .pr-live { float: right; margin-left: 8px; font-style: normal; font-variant-numeric: tabular-nums; } .pr-ok { color: #7fd6a0; } .pr-un { color: #ffd166; font-weight: 700; } .pr-help { font-size: 13px; } .pr-help span { margin-right: 8px; }
 .pr-more { margin: 2px 0 0 80px; font-size: 13px; color: var(--text-2); } .pr-more summary { cursor: pointer; } .pr-more p { margin: 2px 0 6px; }

@@ -3,7 +3,8 @@
  *
  * THE MARKS ARE THE PLAYER'S OWN (owner, 2026-12-28: "allow a player to click to the left to add a circle and click that circle to add an x. An additional click can clear them. This lets the player run the
  * procedure at their own pace."): nothing is graded, no order is asked for, several circles may stand. They live in service.procMarks, go into the save, and no Rewind and no walkthrough changes them; a new plant
- * starts without. The place to click is the column left of the number, never the words.
+ * starts without. The whole line is the place to click, and an empty ring always stands at its left (owner, 2026-12-28: "It needs to be obvious you can click to the left of the step, or maybe we let them click
+ * anywhere on the step to circle/x it"). A link in a line keeps its own click, and selecting its text marks nothing.
  * Nothing here commands the plant or the clock. The live readings of section 1 are graded by the Instructor layer (instrument first), given by app.js in attach(). A phone has no tab strip: the tab is not there yet. */
 (function () {
   'use strict';
@@ -52,7 +53,7 @@
 
   /* ---- one procedure */
   function markBtn(l) {
-    var b = btn('pr-mark', null, function () { P.step(all(), proc, l.no); had = JSON.stringify(all()); paintMarks(); }); b.setAttribute('data-mark', l.no); return b;
+    var b = mk('button', 'pr-mark'); b.type = 'button'; b.setAttribute('data-mark', l.no); b.setAttribute('aria-describedby', 'prt' + l.no); return b;   // the one stop of its line for the keyboard; its click is the line's
   }
   function paintMarks() {
     var m = P.marks(all(), proc), g = P.progress(all(), proc);
@@ -61,7 +62,13 @@
     put(pane.querySelector('.pr-count'), g.any ? g.done + ' of ' + g.of + ' done' : ''); pane.querySelector('.pr-clear').hidden = !g.any;
   }
   function line(l) {
-    var r = mk('div', 'pr-line pr-' + (l.kind || 'cond')); r.setAttribute('data-line', l.no); r.appendChild(markBtn(l)); r.appendChild(mk('span', 'pr-no', l.no)); var t = r.appendChild(mk('div', 'pr-t'));
+    var r = mk('div', 'pr-line pr-' + (l.kind || 'cond')); r.setAttribute('data-line', l.no); r.appendChild(markBtn(l)); r.appendChild(mk('span', 'pr-no', l.no)); var t = r.appendChild(mk('div', 'pr-t')), x0 = null; t.id = 'prt' + l.no;
+    r.addEventListener('mousedown', function (e) { x0 = [e.clientX, e.clientY]; if (e.detail > 1) e.preventDefault(); });   // two quick clicks are two marks, not a word selected
+    r.addEventListener('click', function (e) {
+      if (e.target.closest('a, summary, button:not(.pr-mark)') || !r.querySelector('.pr-mark')) return;
+      var S = window.getSelection(), drag = e.detail && x0 && Math.abs(e.clientX - x0[0]) + Math.abs(e.clientY - x0[1]) > 6; if (drag || e.detail && S && !S.isCollapsed && S.containsNode(r, true)) return;
+      P.step(all(), proc, l.no); had = JSON.stringify(all()); paintMarks();
+    });
     if (l.kind === 'keep') t.appendChild(mk('small', '', 'Continuous action')); t.appendChild(mk('span', '', words(l.t || l.text)));
     if (l.hl && l.hl.length) { r.addEventListener('pointerenter', function () { RD.Highlight.enter(l.hl); }); r.addEventListener('pointerleave', function () { RD.Highlight.clearHover(); }); }   // the controls it names, outlined as the board outlines a reading's own; no tab opens, nothing blinks
     return r;
@@ -82,6 +89,7 @@
     else pane.appendChild(mk('div', 'pr-purpose', words(proc.purpose)));
     pane.appendChild(mk('div', 'pr-walk'));
     var c = pane.appendChild(mk('div', 'pr-bar')); c.appendChild(mk('span', 'pr-count')); c.appendChild(btn('btn ghost pr-clear', 'Clear all marks', function () { delete all()[open]; had = JSON.stringify(all()); paintMarks(); h.focus({ preventScroll: true }); }));
+    pane.appendChild(mk('div', 'pr-how', 'Click a step to circle it. Click again to cross it off.'));
     var head = function (n, t) { pane.appendChild(mk('div', 'pr-h', n + ' ' + t)).setAttribute('role', 'heading'); };
     head('1', proc.start.title); proc.start.rows.forEach(function (r) { var x = pane.appendChild(line(r)); x.querySelector('.pr-t').appendChild(mk('em', 'pr-live')); x.querySelector('.pr-t').appendChild(mk('div', 'pr-help')); });
     if (e.ready) { head('2', 'Steps'); proc.steps.forEach(function (s) { pane.appendChild(section(s)); }); if (proc.outcome) pane.appendChild(mk('div', 'pr-purpose', words(proc.outcome))); head('3', 'If something goes wrong'); proc.wrong.forEach(function (s) { pane.appendChild(section(s)); }); }
