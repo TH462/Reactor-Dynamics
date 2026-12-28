@@ -38,6 +38,51 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - TRAP: the redraw key of the idle Instructor text held the old lesson's id, and only that id noticed the change from the Simplified PWR to the full plant. Taking the lesson out left the wrong text standing; the key names the plant now.
 - LEFT in the Instructor layer, with no shipped content on it: `watch`, `trend`, `scope`, `ask_buttons`, `pace`.
 
+## Session log — 2026-12-28-develop-g (lane/feed13: main feed AUTO takes over without a shock, #810)
+
+- **The cause was the set point, not the gains.** AUTO holds 65 % at every power, auxiliary feed holds 33 to 37 %: 28 points x `kp_lvl` 0.02 asked for 55 % flow in one go, on a plant whose pumps and decay heat can warm about 3 %. Two more bumps in the same place: the level lag stood still in MAN, and a feed isolation left the integral at the valve position of full power.
+- **MANUAL FIRST, full stack, Hot Standby, seed 42, 5 plant-minutes, feed in % of rated:** 2 % +7.3 points of level and 0.0 °F; 3.5 % +13.9 and -1.3 °F (-0.7 °C); 5 % +19.9 and -4.0 °F (-2.2 °C); 10 % +39.9 and -12.3 °F (-6.8 °C); 55 % fills it to 98 % and -20.6 °F (-11.4 °C). 119 kg a point, the shell's own 120. The plant's answer is right; the demand was not.
+- **Built:** `takeOver` in `pwr2_feedwater.js` (the controller lives there, not in `layers/control`): valve from the flow, lag and set point from the level, integral empty, then the set point walks to the program at 0.03 %/s + 2.0 x (steam flow fraction) squared. `lvlSp` null = not in control (MAN, isolated, overfeed, no pump); absent = an old save, on the program.
+- **SOURCES, read:** WTSM 11.1 (ML11223A293): "Below 20% power, feedwater flow is controlled through manual operation of the 6-inch feed regulating bypass valves"; the level program is 33 % at no load, 44 % from 20 % power. WTSM 19 (ML11223A342) step 15: "33 +/- 5% narrow-range level", step 26: feed control "to automatic when power exceeds 15%"; one motor-driven auxiliary pump carries "only about two percent of rated feed flow". WTSM 7.2 (ML11223A246): bypass valves throttled open while the auxiliary valves are throttled closed. NRC HRTD on Combustion Engineering plants, 15.9.2.3 (ML11251A048), after a trip: "a flow demand signal of sufficient magnitude to fill, but not overcool, the steam generator"; 15.9.5: "an adequate response at 5% power would be much too slow at 15% power". Westinghouse data sheet NA-0059: "Low-power (single-element with feed forward) and high-power mode (three-element) with auto transition", "Bumpless transfer". NOT FOUND: a number for the walk, and Ginna's own section 7.7.1.5. The rate is tuned.
+- **THE RATE, Hot Standby 37 -> 65 %:** 0.10 %/s cools 9.0 °F (5.0 °C), 0.05 3.9 °F (2.2 °C), 0.03 0.2 °F (0.1 °C).
+
+| AUTO pressed (seed 42; seed 7 within 0.3 points of level and 0.2 °F, 1 point in the two trip rides) | Top level, before -> now | Coolant after 2 min, before -> now | Most feed flow, before -> now | 63 % reached, before -> now |
+|---|---|---|---|---|
+| Hot Standby, 37 % | 71.5 -> 66.0 % | -12.8 -> -0.1 °F | 55 -> 3 % | 52 s -> 14.6 min |
+| 1 % power, 35 % (ridden at the first rate, 0.031 %/s; now 0.030) | 71.0 -> 66.1 % | -14.9 -> -1.7 °F | 59 -> 5 % | 54 s -> 15 min |
+| 2 %, 45 % | 69.0 -> 66.0 % | -10.5 -> -2.9 °F | 40 -> 5 % | 52 s -> 9.9 min |
+| 5 %, 45 % | 68.8 -> 66.0 % | -10.0 -> -4.6 °F | 44 -> 9 % | 51 s -> 8.7 min |
+| 10 %, 45 % | 69.2 -> 66.5 % | -10.0 -> -6.5 °F | 51 -> 16 % | 51 s -> 6.3 min |
+| 15 %, 45 % | 69.1 -> 67.1 % | -8.8 -> -7.0 °F | 57 -> 23 % | 51 s -> 4.1 min |
+| 30 %, 45 % | 69.1 -> 68.7 % | -6.0 -> -7.6 °F, lowest -8.2 -> -7.6 | 71 -> 49 % | 51 s -> 1.8 min |
+| 100 %, 45 % | 66.4 -> 66.4 % | -0.7 -> -0.7 °F | 120 -> 120 % | 90 -> 91 s |
+| 100 %, MAN 0 until 36 % | 66.4 -> 66.4 % | -4.9 -> -4.9 °F | 120 -> 120 % | 2.6 min both, lowest 29.9 both |
+| 10 %, 19 % (level lost) | 72.0 -> 66.3 % | -14.1 -> -9.2 °F | 97 -> 42 % | 60 s -> 9.8 min; 33 % back within 2 min |
+| Feed restored 10 min after a trip | 70.0 -> 65.9 % | -0.6 -> -1.1 °F, lowest -4.4 -> -1.6 | 63 -> 7 % | 21 s -> 5.1 min |
+| Feed pumps back 10 min after they failed | 70.4 -> 65.9 % | -4.0 -> 0.1 °F, lowest -8.3 -> -0.4 | 81 -> 6 % | 47 s -> 14.9 min |
+
+- About 5 °F of the 10 % rows is not AUTO's: the preparation starves the generator, the coolant warms, and matched feed in MAN alone brings it back 5.0 °F in 2 minutes. At the set level nothing changes; above it the level still comes down by itself. AUTO already in service is the same plant: a load rejection 100 -> 50 MW is equal to the last digit. No trip in any row that did not start with one.
+- **Alarms, before -> now:** Hot Standby at 37 %: PZR HTRS OFF at 67 s, the 17 % pressurizer level cutoff at 73 s, PZR LVL DEV HI -> none. 5 %, 45 %: PZR PRESS LO -> none. Feed restored after a trip: PZR PRESS LO -> none. Feed pumps back: RCS COOLDOWN RATE HI -> none. 10 %, 19 %: PZR PRESS LO at 22 s -> 42 s. The other rows are the same, mostly none.
+- **Content:** Startup Part 2 step 13 keeps its order (owner, 2026-09-28); its Background says why both hand and AUTO go slowly. Manual ch3 §3.1.1, ch5 §5.3.5, 12 §8.4.
+- **THE SQUARE (critic round 1).** With 0.10 x steam flow the shock was gone and a new risk was in: 50 % power, AUTO pressed at 40 %, all feed lost 25, 40 or 60 s later for 60 s. Lowest level, seed 42 (low-level trip at 17 %); the last two columns are what the rate costs, AUTO at 45 %, coolant after 2 min:
+
+| Set point walk, %/s | Lost at 25 s | 40 s | 60 s | 5 % power | 10 % power |
+|---|---|---|---|---|---|
+| No walk (before) | 29.5 % | 35.8 % | 38.5 % | -10.0 °F | -10.0 °F |
+| 0.03 + 0.10 x steam | 12.9 %, trip | 14.0 %, trip | 15.2 %, trip | -4.6 °F | -6.2 °F |
+| 0.03 + 0.40 x steam | 14.7 %, trip | 17.3 %, trip | 22.1 % | -5.2 °F | -7.1 °F |
+| 0.03 + 0.60 x steam | 15.9 %, trip | 20.0 % | 26.8 % | -5.5 °F | -7.7 °F |
+| 0.03 + 1.2 x steam squared | 16.0 %, trip | 20.1 % | 26.8 % | -4.6 °F | -6.3 °F |
+| **0.03 + 2.0 x steam squared** | 18.0 % | 25.2 % | 35.3 % | -4.6 °F | -6.5 °F |
+
+  LEFT: the square makes the new trips fewer, it does not remove them. MEASURED by the reviewer, 48 rides (30 to 70 % power, level 30 to 50 %, all feed lost 10, 25 or 40 s after AUTO for 60 s): 18 low-level trips with the walk, 11 without; seven are new. The level stands lower for longer while AUTO brings it up, so a feed loss in that time has less water to use. In the three rides of the table the margin is smaller too (18.0 against 29.5 %, 1 point over the trip; seed 7 18.6 %), and STEAM GENERATOR LEVEL LOW comes in where it did not at 40 s. At 100 % power the same loss trips the reactor with and without a walk, at 47 s. Not tuned further.
+- **Migration (critic round 2):** a 1.12.0 save has no `lvlSp`, and the controller read that as "in AUTO, on the program". Loaded paused in MAN with AUTO pressed before one step, it gave the whole old shock (70.9 %, -12.9 °F (-7.2 °C) in 2 min, reviewer). `loadState` now sets it: the program if AUTO was in control, else null.
+- **The card's word:** TO 65 % while the set point is more than 0.5 points off the program, from below or above, then HOLDING (`feed_level_sp_pct`, `feed_level_program_pct`). TRAP: the first form read `RD.feedwater`, which the page has not got; the word threw at every paint in the browser with 243 node checks green (none read that word in AUTO). The check hides the module now. The word is never wider than HOLDING: old board 31 px both, 36 against 39 in Verdana; new board 44 against 49; phone 55 against 60.
+- **Steam Generator Level step 5** (AUTO at 60 %, 60 MW): 63 % after 35 to 41 s, as before #810; top 67.2 %, pressed 60 s late 68.9 %, 130 s late 70.3 %. The level row's relief for a load off 60 MW STAYS. It was taken out for a round on cuts made at the moment AUTO is pressed; LOAD cut 40 or 75 s after it (critic) put Continue out at that rate. At the shipped rate a cut 5 to 40 s after AUTO still does (lit 13 to 18 s, then out), one at 60 or 75 s does not (8 seeds). Routes `load_cut_40_5` and `load_cut_75_5`; the injection `level_no_level_relief_5` rides the first.
+- **A red that was not the feed's.** Heatup 13 after the round trip listed PZR PRESS LO LO as not Expected: the reading clears 1800 psi and noise puts the alarm back for one 6 s tick (tree before this work, seed 1, at 1799.7 psi). The 10 psi release band that 1.12.0 has on the two pressure alarms (`clears_above`, d02b5586) ends it: same ride, same seed, none. This lane's base does not have that commit; on the new walk seeds 1, 7 and 42 meet none either. A 30 s memory in `_trackAlarms` was tried and taken out: it called a real turbine trip Expected.
+- **`no_overtaken_10` was stranded by the defect itself:** its helper pressed AUTO, and the cold feed took the startup rate to 7 DPM past the band it had to tick in. The claim (steps 10 and 11 are skipped) has its own check now, `skips`.
+- **In 1.12.1:** taken over by cherry-pick; the rides above were made on the 1.13 lane (its dump valve to air is larger, its flow gauge differs).
+
 ## Session log — 2026-12-28-develop-d (lane/int112: saves of the public 1.11.2 opened in the 1.12.0 candidate)
 
 - 150 saves written by 2c52c71 (every step of seven walkthroughs, finished, entered and in the middle) opened in the candidate and run 10 plant-minutes: no error, no trip that the old version does not have. 16 more went through both real pages.
