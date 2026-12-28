@@ -172,6 +172,9 @@
     return n ? W.voidFraction(n.h, P) : undefined;
   }
 
+  /* the vessel head's two fields; the shell calls it too, for a save from before they existed */
+  function putHead(ts, n, P) { if (n) { ts.vessel_head_temp_c = TFH(n.h, P); ts.vessel_head_void_fraction = W.voidFraction(n.h, P); } }
+
   function clip(x, lo, hi) { return x < lo ? lo : (x > hi ? hi : x); }
 
   function buildTrueState(ctx) {
@@ -226,6 +229,9 @@
      * break at 300 s, downcomer 0.06 and lower plenum 0.00 under a core at 0.88. */
     put('lower_plenum_void_fraction', nodeAlpha(nd, sys.P, 'lower_plenum'));
     put('downcomer_void_fraction',    nodeAlpha(nd, sys.P, 'downcomer'));
+    /* THE VESSEL'S HEAD (2026-12-28): the water above the upper support plate, its own node. Display only, like the two above: the vessel drawing's water
+     * colour and steam up there. It can hold steam while the hot leg is full, and it lags the loop, so neither can be read off another field. */
+    putHead(ts, nd.vessel_heads, sys.P);
     /* #517 — HOW DRY. `core_void_fraction` clips at 1, so from the moment the core goes fully
      * void it is a constant and the board can no longer distinguish a core that has just dried
      * out from one 131 degC into superheat. Measured, 5 cm2 unmitigated break: void hits 1.0 at
@@ -915,6 +921,6 @@
   root.RD = root.RD || {};
   root.RD.pwr2 = root.RD.pwr2 || {};
   root.RD.pwr2.trueState = {
-    NIS: NIS, MISSING: MISSING, STATIC: STATIC, buildTrueState: buildTrueState, coverage: coverage
+    NIS: NIS, MISSING: MISSING, STATIC: STATIC, buildTrueState: buildTrueState, putHead: putHead, coverage: coverage
   };
 })(typeof globalThis !== 'undefined' ? globalThis : this);

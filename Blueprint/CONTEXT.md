@@ -738,6 +738,8 @@ physical-quantity vocabulary.
     "cold_leg_void_fraction": number, "core_superheat_c": number,   // steam in the cold leg; core node above saturation (°C)
     "lower_plenum_void_fraction": number, "downcomer_void_fraction": number,   // steam share of the vessel below the core and of the
                                       //   annulus around it, 0..1. Display only: the vessel drawing's water level (2026-12-22)
+    "vessel_head_temp_c": number, "vessel_head_void_fraction": number,   // the water in the vessel's head, above the upper support plate: its
+                                      //   temperature (°C) and the steam's share of its volume, 0..1. Display only: the new board's vessel drawing (2026-12-28)
     "eccs_pumps_running": bool,       // the injection pumps themselves, delivering or not (#934)
     "oxidation_frac": number,         // cladding oxidised, fraction of its thickness (10 CFR 50.46 limit 0.17)
     "nis_sr_inuse_cps": array, "nis_ir_inuse_a": array,   // [low, high] indicating span of the source and intermediate ranges

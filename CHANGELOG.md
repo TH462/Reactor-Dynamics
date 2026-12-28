@@ -51,6 +51,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **New board: the steps of 1.12.0 about the shutdown rods and lost trip blocks name the tab their button is on**, and the step's own tab stays as it was.
 - The steam generator's temperature and pressure stand on a darker plate: 4.2 to 1 against the light steam, it was 3.6.
 
+### For 1.13, not 1.12 — a truer reactor vessel on the new board (2026-12-28)
+
+- **New board: the reactor vessel is drawn as it is built.** The head is full of water, a thick plate hangs between the head and the rest, every rod has a guide tube, the core stands inside its barrel on a heavy support, and three instrument tubes come through the bottom. Desktop and phone. The classic board keeps the vessel of 1.12, line for line.
+- **The head shows its own water.** Its colour is the head's own temperature. When the pressure falls and steam gathers under the head, the steam and its water line are drawn there, also while the rest of the vessel is full.
+- A click on the water in the head opens the coolant's controls; it opened the rods'. The rods, their drives and the core still open the rods'.
+- Two new true values, `vessel_head_temp_c` and `vessel_head_void_fraction`, for the drawing alone. No change to the plant. Old saves load, and a save of 1.12.0 shows the head's water at once, before the clock runs.
+
 ### For 1.13, not 1.12 — a faster simulator (2026-12-28)
 
 - The new board draws about twice as many pictures a second on a slow computer. One style rule had the browser work out the whole page again at every picture.

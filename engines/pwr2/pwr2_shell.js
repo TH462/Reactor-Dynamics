@@ -3327,6 +3327,8 @@
       e.ec.acc = root.RD.pwr2.eccs.createAccumulator({});
     }
     this._ts = st.ts;                          /* the same step's own snapshot — no re-derive */
+    /* a save from before the vessel head was published (1.12.0): worked out from the saved plant, or the head is drawn wrong until the first step */
+    if (this._ts && this._ts.vessel_head_temp_c === undefined) root.RD.pwr2.trueState.putHead(this._ts, e.sys.nodes.filter(function (n) { return n.id === 'vessel_heads'; })[0], e.sys.P);
     this.instruments.load(st.shellIns);
     this.seed = this.instruments.seed;   // #769: keep the stored copy in sync with a restore
     /* VOTE-REMOVAL MIGRATION (owner ruling 2026-12-14, "B."): an rc23-rc25 save's class

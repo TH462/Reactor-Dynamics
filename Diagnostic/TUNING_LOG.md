@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-i (lane/vessel13: the new board's reactor vessel, for 1.13)
+
+- **One file, two drawings** (`comp_reactor_vessel.js`): `NEW` is read once per build from `RD.BoardChoice`, `SHAPE` holds what the two place differently. The classic one is held by a sum over five states (`run_pwr2_board_art`), taken from the file of 34c09957 in the same harness.
+- **The marks at the cold inlet parted from the pipe's (13 %, limit 6) because the path doubled back.** The new annulus stands 1.8 units further out, so the turn into it began at x 422.8, past the inlet's end at 422.5. The turn now starts inside the inlet (`turn`); the classic path is unchanged to the digit.
+- **The head's water line goes by volume.** The head is half an ellipsoid: 25 % steam reaches 44 % of the way down, not 25 %. Checked against an integral, not the formula.
+- **A save restores its last snapshot as it stands, so a new true field is missing until the first step.** A 1.12.0 save of a large break, loaded paused, drew the head by the inlet and the plenum. `loadState` works the two fields out from the saved nodes (`trueState.putHead`).
+- **The lit shaft tops move again, on a quarter of the scale** (44 units for 178): the housing over the head is 90 high. The shaft's foot stays behind the absorber all the way, so nothing shows it. Declared in the file.
+- MEASURED, full stack, trip, pump off, steam relief open 30 min, then the relief valve: the head stays at 487 °F (253 °C) over a loop at 294 °F (146 °C), and 25 % of it is steam while the rest of the vessel is full. No other published value shows that.
+- **Trap in `run_pwr2_board_art`, there before this lane:** an injection that changes nothing is sometimes "caught". Two older checks ("marks run on through a joint", "steam generator bowl, with flow") depend on where the shared clock stands and go red on some reruns; measured on 34c09957 too (one no-change row, 1 red). So "caught (1 red)" on a pump, generator, pipe or vessel row can be that noise. This lane's 22 rows were read by the name of the check that went red. Not repaired.
+- The same runner got slower with every injection: each vessel it built stayed on the shared clock. The vessels are let go now. Side by side on a busy Mac: 34c09957 662 s, this lane 398 s with 12 more checks and 16 more injections (before the review's three and six).
+
 ## Session log — 2026-12-28-develop-h (lane/opt13: less work per picture and per plant step, for 1.13)
 
 - **One style rule had the browser work out the whole page at every paint:** `.app.pwr-synoptic.pp-on:has(> .pp-full) > .plant-area` in `board_ctl.css`, for one square corner. `.app` holds everything, and a figure that changes anywhere under it asks the question again. A class now (`pp-foot`). Elements restyled per paint at 2391x1293: 5,264 -> 113 of 7,359. `.app:has(.strip-chart.rewind-pick)` had the same shape and no measurable cost; a class too (`rw-pick`), so the guard has no exception. The other 52 `:has(` rules stand on elements that hold at most 750 others: with all of them out it is 109.

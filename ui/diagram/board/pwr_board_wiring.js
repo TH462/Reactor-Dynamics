@@ -2327,6 +2327,8 @@
         lpVoid: t.lower_plenum_void_fraction != null ? t.lower_plenum_void_fraction : null,
         dcVoid: t.downcomer_void_fraction, coreVoid: voidFrac, headVoid: t.primary_void_fraction,
         hotVoid: loopFill(s).hot,
+        /* the head's own water and steam; null where the plant does not publish them, and the drawing then follows the inlet and the plenum */
+        headT: fin(t.vessel_head_temp_c, null), headSteam: fin(t.vessel_head_void_fraction, null),
         speed: sysSpeed(s, 'core')   // the downcomer's dashes run with the loop they continue
       };
     },

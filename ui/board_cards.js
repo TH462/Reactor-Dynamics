@@ -452,7 +452,7 @@
   /* the same for a press or the pointer: rods, drives and core, or the water and the shell round them */
   function vessel(x, y) {
     var a = LAY.at.reactorVessel, u = (x - a.x - VES[1]) / VES[0], v = (y - a.y - VES[2]) / VES[0];
-    if (v > -30 && v < 604 && ((u > 200 && u < 360 && v < 128) || (u > 180 && u < 380 && v > 272 && v < 464) || (v >= 128 && v <= 272 && RODX.some(function (r) { return Math.abs(u - r) < 13; })))) return { k: 'reactor', m: 'Control rods', i: 'reactorVessel' };
+    if (v > -30 && v < 604 && ((u > 200 && u < 360 && v < 60) || (u > 180 && u < 380 && v > 272 && v < 464) || (v >= 60 && v <= 272 && RODX.some(function (r) { return Math.abs(u - r) < 13; })))) return { k: 'reactor', m: 'Control rods', i: 'reactorVessel' };
     return u > 122 && u < 438 && v > 60 && v < 604 && (v < 538 || Math.pow((u - 280) / 142, 2) + Math.pow((v - 538) / 64, 2) < 1) && (v > 144 || Math.pow((u - 280) / 140, 2) + Math.pow((v - 150) / 90, 2) < 1) ? { k: 'primary', m: 'Coolant pump', i: 'water' } : null;
   }
   /* THE PANEL'S HEIGHT goes to its rows (owner, 2026-12-25: "There's some blank space on the board. What should we do with it?"): one row height for all six tabs, the largest at which the
