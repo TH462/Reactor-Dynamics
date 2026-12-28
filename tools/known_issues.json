@@ -4,13 +4,7 @@
     {
       "issue": 922,
       "text": "On a small laptop screen, about 1366 by 768, some labels on the plant diagram are too small to read.",
-      "meanwhile": "Press F11 for full screen, then drag the bars beside and below the diagram to make it larger."
-    },
-    {
-      "issue": 810,
-      "text": "At low power, switching the steam generator feed to AUTO while the level is low adds so much cold water at once that the reactor cools and its power rises.",
-      "meanwhile": "Bring the level up slowly by hand first, then press AUTO.",
-      "fixed_in": "1.12.1"
+      "meanwhile": "Use full screen (F11, or the button at the top right), then drag the bars beside and below the diagram to make it larger."
     },
     {
       "issue": 876,
@@ -24,6 +18,6 @@
   ],
   "not_listed": {
     "576": "What is left is a failure that cannot be injected yet (heaters stuck on), not a fault a player sees.",
-    "853": "The smaller coolant loop is this plant's own design."
+    "792": "A second set of wording that no player can reach; the owner ruled to delete it."
   }
 }

@@ -2,7 +2,7 @@
  *
  *   node tools/check_known_issues.js            the page against tools/known_issues.json, then the list against the open issues
  *                                               (gh). Names every listed issue that is closed and every open bug of the
- *                                               plant (type-bug, plant-pwr) that is neither listed nor in `not_listed`.
+ *                                               plant or its shared parts (type-bug with plant-pwr or plant-shared) that is neither listed nor in `not_listed`.
  *   node tools/check_known_issues.js --write    writes the list into the page first
  *
  * Exit 0: nothing to do. 1: something is named above. 2: GitHub could not be asked, which is not "all is well".
@@ -34,7 +34,7 @@ function compare(d, open) {
   d.issues.forEach(function (i) { known[i.issue] = 1; if (!isOpen[i.issue]) out.push('#' + i.issue + ' is listed and closed: take it out, "' + i.text + '"'); });
   Object.keys(d.not_listed).forEach(function (n) { known[n] = 1; if (!isOpen[n]) out.push('#' + n + ' is in not_listed and closed: take it out'); });
   open.forEach(function (o) {
-    if (o.labels.indexOf('type-bug') >= 0 && o.labels.indexOf('plant-pwr') >= 0 && !known[o.number])
+    if (o.labels.indexOf('type-bug') >= 0 && (o.labels.indexOf('plant-pwr') >= 0 || o.labels.indexOf('plant-shared') >= 0) && !known[o.number])
       out.push('#' + o.number + ' is an open bug and not listed: "' + o.title + '". List it if a player sees it, else give the reason in not_listed');
   });
   return out;

@@ -17,7 +17,7 @@ function wrong(d, rel) {   // everything wrong with a list, in words
     if (!/^[A-Z].*[^.]\.$/.test(i.text || '') || /[.!?] /.test(i.text)) no('text: one sentence');
     if (i.meanwhile != null && (!/^[A-Z].*\.$/.test(i.meanwhile) || /[.!?] /.test(i.meanwhile))) no('meanwhile: one sentence');
     if (/\b(RBMK|BWR|PWR2?|Alpha|Tavg|ADV|SG|RCP|pcm|severity|audit|model|engine|seed|commit)\b|[—!#`_]|\.js/.test(all)) no('a word of ours, not the player\'s');
-    if (i.fixed_in != null && shipped(i.fixed_in, rel)) no('fixed in ' + i.fixed_in + ', and this is ' + rel + ': take it out');
+    if (i.fixed_in != null && shipped(i.fixed_in, rel)) no('fixed in ' + i.fixed_in + ', and this is ' + rel + ': take it out, or raise fixed_in if the fix is not in this release');
   });
   Object.keys(d.not_listed).forEach(function (n) { if (!/\w.*\.$/.test(d.not_listed[n])) bad.push('#' + n + ': not_listed without a reason'); });
   return bad;
@@ -40,6 +40,7 @@ var bug = function (n, l) { return { number: n, title: 't' + n, labels: l || ['t
 ck('open and listed, or open with a reason: nothing to say', !K.compare(base, [bug(1), bug(2), bug(3, ['type-feature', 'plant-pwr']), bug(4, ['type-bug', 'plant-bwr'])]).length);
 ck('INJECTED: a listed issue that is closed is named', /^#1 is listed and closed/.test(K.compare(base, [bug(2)]).join()));
 ck('INJECTED: an open bug that nobody listed is named', /^#5 is an open bug/.test(K.compare(base, [bug(1), bug(2), bug(5)]).join()));
+ck('INJECTED: an open bug in a shared part (saving, the phone) is named', /^#6 is an open bug/.test(K.compare(base, [bug(1), bug(2), bug(6, ['type-bug', 'plant-shared'])]).join()));
 ck('INJECTED: a reason for a closed issue is named', /^#2 is in not_listed and closed/.test(K.compare(base, [bug(1)]).join()));
 console.log('\nKNOWN ISSUES: ' + (fail ? 'FAIL' : 'OK') + '  ' + pass + ' passed, ' + fail + ' failed');
 process.exit(fail ? 1 : 0);
