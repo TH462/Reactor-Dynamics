@@ -90,9 +90,12 @@ function runSuite(R, rec, quiet) {
    *           109.33 % (|d| 0.67 of a 2.0 bar, 66 % inside); the -10 % leg is 89.48 % / -5.6 pcm.
    */
   var SETTLE      = quiet ? 1500 : 15000; /* 30 s vs 300 s  -- where the mutations are visible */
-  /* 6 000 -> 9 000 (#976): the head opens hotter and takes longer to settle against this fixture's flat ring.
-   * MEASURED residual 10.3 kW at 6 000, 6.8 at 7 500, 5.1 at 9 000, 2.6 at 15 000. The 10 kW bar did not move. */
-  var SETTLE_LONG = quiet ? 9000 : 15000; /* 180 s vs 300 s -- where the settling claims live */
+  /* 120 and 300 s -> 180 and 450 s (#976). The heat still arriving falls steadily, 6 kW at 140 s and 2.6 at 280, but
+   * when the pressurizer has brought the pressure back to 15.297 MPa and stops raising it, the balance is kicked by
+   * 30 kW for about 20 s. The hotter head moved that moment from 356 s to 297 s, onto the old reading at 300 s; the
+   * plant before reads the same 30 kW at 360. So one ride stops before it (4.4 kW), one well after (0.8). The 10 kW
+   * bar did not move. */
+  var SETTLE_LONG = quiet ? 9000 : 22500; /* 180 s vs 450 s -- where the settling claims live */
   var STEP        = quiet ? 3000 : 6000;  /* 60 s vs 120 s */
 
   /* A reactor critical AT ITS OWN CONDITION. rho_excess puts the plant critical at the HZP anchor
