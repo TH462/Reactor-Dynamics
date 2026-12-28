@@ -8,10 +8,10 @@ Take the plant from 10 MW to full power, 100 MW. You lower the boron first, then
 - 1.2 Turbine running: Output above 5 MW.
 - 1.3 Control rods below 600 of 627. The steps fit the plant that "Start the reactor" leaves, not a plant loaded at power.
 - 1.4 Boron above 900 ppm. Step 2.2 lowers it to 900.
-- 1.5 AUTO is lit under SG FEED.
+- 1.5 AUTO is lit under SG FEED on the At power tab.
 - 1.6 At pressure: Primary pressure above 2150 psi.
-- 1.7 IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list.
-- 1.8 PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list.
+- 1.7 IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list on the Startup tab.
+- 1.8 PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list on the Startup tab.
 
 **2 Steps**
 
@@ -89,7 +89,7 @@ The plant trips on high temperature before it trips on high power.
 - 3.5.1 Tap INSERT 8 times, then wait a plant-minute.
 - 3.5.2 Repeat until Coolant temp reads below 577 °F.
 
-**3.6 If BORON reads above 880 with LOAD above 10.** (In steps 2.3 to 2.5)
+**3.6 If BORON reads above 880 with LOAD above 10, and the number in the BORON box is not 860.** (In steps 2.3 to 2.5)
 
 With this much boron the water cools as the load rises, and the rods cannot make up for it.
 

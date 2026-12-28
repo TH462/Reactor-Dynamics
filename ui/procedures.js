@@ -15,6 +15,7 @@
  *   any do with `written`         that text: the live line fills in a number, or leaves out a reading it was shown for
  *   do with `fix`                 an 'if' line: its first sentence says what is wrong, so "RATE does not read 5. Type 5 in it" becomes "If RATE does not read 5, type 5 in it". A `fix` that begins with
  *                                 "Then" goes on the line before it; a repair of an action that stands below it comes after that action.
+ *   `proc_last`, `proc_add`       an action that stands last in its step here; 'if' lines only this tab has, after the actions
  *   more_if                       an 'if' line at the end of the step, unless an entry under 3 begins with the same words
  *   `proc`                        the procedure's own words, on a step's goal, an action, an alarm's reason, a rule ({ say, why, do }), a condition, the outcome: where the card's words lean on what the card shows beside them
  *   the same 'if' line in two steps or more   once under 3, its steps named (lift)
@@ -38,16 +39,16 @@
    * After a trip from full power the pressure falls to 2088 psi within a minute and is back over 2165 in 12 (level never under 25 %); with a tube leak of 0.05 it is 1983 at 3 min and still falling at 30. A good cold plant stands at 323 to 379 psi, one with a break in it at 7 to 107: 200 is CHOSEN between. Under 2050 psi after a trip is deeper than the healthy dip (2076) */
   var LEVEL = { p: 'pzr_level_pct', op: '>', v: 20, text: 'No water being lost: Pressurizer level above 20 %' }, LEAK = 'The plant holds too little water. If the level is falling, water is leaking out: find the leak and deal with it first.';
   var STEADY = { p: 'pressure_mpa', op: '>', v: 14.82, text: 'At pressure: Primary pressure above 2150 psi' }, UNSTEADY = [{ when: OFF, say: '' }, { say: 'The pressure dips for some minutes while the load changes, and comes back by itself: wait. If it keeps falling and you did not lower it, the plant is losing water or the spray is stuck open: deal with that first.' }];
-  var MSIV = { p: 'msiv_open', op: '>', v: 0.5, text: 'Main steam valve open: OPEN is lit beside MSIV on the Emergency tab' }, OPEN_MSIV = { say: 'Steam cannot reach the steam dump. Emergency tab: press OPEN beside MSIV.', hl: ['MSIV'] };
-  var COND = { p: 'steam_dump_c9', op: '>', v: 0.5, text: 'Condenser ready to take steam' }, NO_COND = { say: 'The condenser has lost its cooling water or its vacuum, so the steam dump stays shut. The condenser has to work again first.' };
+  var MSIV = { p: 'msiv_open', op: '>', v: 0.5, text: 'Main steam valve open: the button beside MSIV on the Emergency tab reads CLOSE, because its word is what the next press does' }, OPEN_MSIV = { say: 'Steam cannot reach the steam dump. Emergency tab: press OPEN beside MSIV.', hl: ['MSIV'] };
+  var COND = { p: 'steam_dump_c9', op: '>', v: 0.5, text: 'Condenser ready to take steam: STEAM DUMP on the Startup tab does not read NO VACUUM or NO CIRC WTR' }, NO_COND = { say: 'The condenser has lost its cooling water or its vacuum, so the steam dump stays shut. The condenser has to work again first.' };
   var DIPS = { when: TRIP, unless: [{ p: 'pzr_level_pct', op: '<=', v: 20 }, { p: 'hpi_active', op: '>', v: 0.5 }, { p: 'pressure_mpa', op: '>', v: 15.41 }, { p: 'pressure_mpa', op: '<', v: 14.13 }], say: 'After a trip the pressure falls, and the heaters bring it back in about 12 plant-minutes. Wait. If it keeps falling, the plant is losing water: find the leak and deal with it first.' };
-  var NO_ECCS = { p: 'hpi_active', op: '<', v: 0.5, text: 'Safety injection off: no water comes from ECCS' }, INJECTS = { say: 'Safety injection is pumping water in because the plant lost water or pressure. Do not stop it, and do not start this procedure. Find the cause and deal with it first.' };
+  var NO_ECCS = { p: 'hpi_active', op: '<', v: 0.5, text: 'Safety injection off: ECCS on the Heatup, cooldown tab reads STANDBY or RHR' }, INJECTS = { say: 'Safety injection is pumping water in because the plant lost water or pressure. Do not stop it, and do not start this procedure. Find the cause and deal with it first.' };
   /* Full power left alone after Raise power (BORON 860, rods 612): xenon cools the water, 97.7 MW after 60 min, 91 after 120, and Hold, Lower and Raise sent the player round in a circle. MEASURED, seeds 42 and 7, 45 to 300 min: 20 ppm less and 20 min of waiting, again until Output is back */
   var COLD = function (end) { return { when: { p: 'tavg_tref_dev_c', op: '<', v: -4 }, unless: [{ p: 'boron_ppm', op: '>=', v: 900 }, { p: 'load_cmd_mwe', op: '<=', v: 60 }].concat(OFF), say: 'Xenon, a gas that absorbs neutrons, has cooled the water, so the plant makes less than LOAD asks for. Lower BORON by 20 ppm, press Enter, and wait 20 plant-minutes for Coolant temp to rise. Repeat until ' + end + '.', hl: ['Boron'] }; };
   var PARTLY = { when: { p: 'tavg_c', op: '<', v: 278 }, say: '' };
   /* THE LIMITS, by riding each walkthrough from good and bad starts (full stack, 2026-12-28; the numbers: Diagnostic/TUNING_LOG.md, 2026-12-28-develop-u). MEASURED = a start on each side was ridden; CHOSEN = it lies between them */
   var INDEX = [
-    { id: 'heatup', group: 'run', walk: 'pwr_heatup', part: 'Startup Part 1', title: 'Heat the plant up', desc: 'Cold Shutdown to Hot Standby', troubles: ['heatup.tanks_locked_out'], ready: true, own: true,
+    { id: 'heatup', group: 'run', walk: 'pwr_heatup', part: 'Startup Part 1', title: 'Heat the plant up', desc: 'Cold Shutdown to Hot Standby', warp: { 8: '60×', 10: '60×' }, troubles: ['heatup.tanks_locked_out'], ready: true, own: true,
       also: [{ p: 'pump_flow_pct', op: '<', v: 50, text: 'Reactor coolant pumps off: Coolant flow below 50 %', says: 1 }, { p: 'boron_ppm', op: '>=', v: 880, text: 'Enough boron to keep the reactor shut down: Boron 880 ppm or more' }, { p: 'pressure_mpa', op: '>', v: 1.379, text: 'Still at pressure: Primary pressure above 200 psi' }, LEVEL, NO_ECCS],
       unmet: {
         tavg_c: [{ when: RUNS, unless: TRIP, say: 'The reactor is running, so the plant is hot already.', go: ['raise', 'hold', 'lower', 'shutdown'] }, { when: { p: 'tavg_c', op: '>', v: 278 }, say: 'The plant is already hot.', go: ['startup', 'cooldown'] }, { say: 'The plant is partly warm. Read the steps and begin at the first one that is not done yet.' }],
@@ -56,8 +57,8 @@
         pzr_level_pct: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: LEAK }],
         power_pct: [{ say: '' }],
         pump_flow_pct: [{ when: { p: 'tavg_c', op: '>', v: 95 }, say: '' }, { say: 'The pumps are already running. Leave out 2.1.3 and 2.1.5.' }] } },
-    { id: 'startup', group: 'run', walk: 'pwr_startup', part: 'Startup Part 2', title: 'Start the reactor', desc: 'Hot Standby to 10 % power', troubles: ['startup.turbine_tripped', 'startup.feed_too_late'], ready: true, own: true,
-      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'control_bank_steps', op: '<', v: 0.5, text: 'Control rods all the way in: CONTROL reads 0 of 627', says: 2 }, { p: 'shutdown_bank_steps', op: '>', v: 626.5, text: 'Shutdown rods all the way out: SHUTDOWN reads 627 of 627', says: 2 }, { p: 'mfw_isolated', op: '<', v: 0.5, text: 'Main feed not shut off: RESTORE under SG FEED is dark' }, { p: 'xenon_pct_eq', op: '<', v: 20, text: 'Little xenon left from the last run: Xenon below 20 % on the Indications tab. Xenon is a gas that absorbs neutrons' }, LEVEL, MSIV, COND],
+    { id: 'startup', group: 'run', walk: 'pwr_startup', part: 'Startup Part 2', title: 'Start the reactor', desc: 'Hot Standby to 10 % power', warp: { 10: '5×', 11: '5×', 12: '60× while Reactor power reads 0.0 %, then 10×' }, troubles: ['startup.turbine_tripped', 'startup.feed_too_late'], ready: true, own: true,
+      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'control_bank_steps', op: '<', v: 0.5, text: 'Control rods all the way in: CONTROL reads 0 of 627', says: 2 }, { p: 'shutdown_bank_steps', op: '>', v: 626.5, text: 'Shutdown rods all the way out: SHUTDOWN on the Startup tab reads 627 of 627', says: 2 }, { p: 'mfw_isolated', op: '<', v: 0.5, text: 'Main feed not shut off: RESTORE under SG FEED on the Startup tab is dark' }, { p: 'xenon_pct_eq', op: '<', v: 20, text: 'Little xenon left from the last run: Xenon below 20 % on the Indications tab. Xenon is a gas that absorbs neutrons' }, LEVEL, MSIV, COND],
       unmet: {
         power_pct: [COOLS, { say: 'The reactor is already running.', go: ['raise', 'lower', 'shutdown', 'hold'] }],
         tavg_c: [{ when: RUNS, say: '' }, { when: { p: 'tavg_c', op: '<', v: 278 }, say: 'The water is too cold. Heat it first.', go: ['heatup'] }, { when: { p: 'tavg_c', op: '<', v: 285.83 }, say: 'The water is a little too cold. The reactor coolant pumps warm it. Wait.' }, { say: 'The water is too hot. Startup tab: press AUTO under STEAM DUMP and wait.', hl: ['Steam Dump — Auto'] }],
@@ -65,11 +66,11 @@
         pressure_mpa: [{ when: { p: 'tavg_c', op: '<', v: 278 }, say: '' }, DIPS, { when: { p: 'pressure_mpa', op: '<', v: 14.82 }, say: 'If you did not lower the pressure yourself, the plant is losing water or the spray is stuck open. Deal with that first. Then, on the Heatup, cooldown tab, type 2235 in SET PZR PRESSURE and press AUTO under HEATER and SPRAY.', hl: ['Pressure SP'] }, { say: 'Heatup, cooldown tab: type 2235 in SET PZR PRESSURE, press AUTO under HEATER and SPRAY, and wait.', hl: ['Pressure SP'] }],
         pump_flow_pct: [{ say: 'Heatup, cooldown tab: press ON under RCP.', hl: ['RCP — On'] }],
         control_bank_steps: [{ when: RUNS, say: '' }, { say: 'Press FAST, then hold INSERT under CONTROL until it reads 0.', hl: ['Insert'] }],
-        shutdown_bank_steps: [{ when: TRIP, say: 'Press SCRAM once to reset it. Then press FAST, and WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['SCRAM'] }, { say: 'Startup tab: press FAST, then WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['Shutdown Bank — Withdraw'] }],
+        shutdown_bank_steps: [{ when: TRIP, say: 'Press SCRAM once to reset it. Then press FAST and, on the Startup tab, WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['SCRAM'] }, { say: 'Startup tab: press FAST, then WITHDRAW under SHUTDOWN once. Wait about 9 plant-minutes.', hl: ['Shutdown Bank — Withdraw'] }],
         mfw_isolated: [{ when: RUNS, say: '' }, { when: TRIP, say: 'The plant shut main feed off after the trip. Press SCRAM once to reset it. Then, on the At power tab, press RESTORE under SG FEED.', hl: ['MFW Restore'] }, { say: 'Main feed is still shut off from the last trip. At power tab: press RESTORE under SG FEED.', hl: ['MFW Restore'] }],
         xenon_pct_eq: [{ when: RUNS, say: '' }, { say: 'The reactor ran not long ago, and xenon still absorbs neutrons. With 920 ppm of boron the reactor does not start, or the rods end too far out to raise power afterwards. Wait until most of the xenon is gone, a little over two plant-days after full power.' }] } },
-    { id: 'raise', group: 'run', walk: 'pwr_raise_power', part: 'Startup Part 3', title: 'Raise power', desc: '10 % to full power', troubles: ['no ir_high_blocked', 'no pr_low_setpoint_blocked'], ready: true, own: true,
-      also: [{ p: 'boron_ppm', op: '>', v: 900, text: 'Boron above 900 ppm. Step 2 lowers it to 900' }, { p: 'feed_coupled', op: '>', v: 0, text: 'AUTO is lit under SG FEED' }, STEADY, { p: 'ir_high_blocked', op: '>', v: 0.5, text: 'IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list', says: 2 }, { p: 'pr_low_setpoint_blocked', op: '>', v: 0.5, text: 'PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list', says: 2 }],
+    { id: 'raise', group: 'run', walk: 'pwr_raise_power', part: 'Startup Part 3', title: 'Raise power', desc: '10 % to full power', warp: { 2: '10×', 3: '10×', 4: '10×', 5: '10×' }, troubles: ['no ir_high_blocked', 'no pr_low_setpoint_blocked'], ready: true, own: true,
+      also: [{ p: 'boron_ppm', op: '>', v: 900, text: 'Boron above 900 ppm. Step 2 lowers it to 900' }, { p: 'feed_coupled', op: '>', v: 0, text: 'AUTO is lit under SG FEED on the At power tab' }, STEADY, { p: 'ir_high_blocked', op: '>', v: 0.5, text: 'IR HIGH FLUX reads BLOCKED in the TRIP BLOCKS list on the Startup tab', says: 2 }, { p: 'pr_low_setpoint_blocked', op: '>', v: 0.5, text: 'PR HIGH (LOW SETPT) reads BLOCKED in the TRIP BLOCKS list on the Startup tab', says: 2 }],
       unmet: {
         power_pct: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, { say: 'Reactor power is too low.', go: ['startup'] }],
         mwe_output: [{ when: OFF, say: '' }, { say: 'The turbine makes no power yet. Startup tab: press LATCH, then type 10 in LOAD.', hl: ['Turbine — Latch'] }],
@@ -83,7 +84,7 @@
         mwe_output: [{ when: OFF, say: 'The reactor is shut down.', go: ['startup', 'heatup'] }, COLD('Output reads what LOAD asks for'), { say: 'The plant is not at full power yet.', go: ['raise'] }],
         boron_ppm: [{ when: { p: 'mwe_output', op: '<', v: 98.5 }, say: '' }, { say: 'Xenon has settled on this plant, so there is nothing to make up for. Leave the plant as it is.', go: ['lower'] }], pressure_mpa: UNSTEADY } },
     { id: 'lower', group: 'run', walk: 'pwr_lower_power', part: 'Shutdown Part 1', title: 'Lower power', desc: 'Full power to 15 MW', ready: true, own: true,   // MEASURED 2026-12-28, the walkthrough on plants not its own: xenon not settled at 915 ppm, after Raise power, rods 60 steps in, from 80 MW: finished. From 50 MW and 10 MW: tripped, its first stage raises the load to 75. Six hours after Raise power, left alone, the water at 500 °F: tripped. 75 MW and 560 °F are CHOSEN between the starts that finished (80 MW, 566 °F) and those that did not; the edge itself was not looked for
-      also: [{ p: 'load_cmd_mwe', op: '>', v: 75.5, text: 'LOAD reads above 75 MW. Step 2 lowers it to 75' }, { p: 'tavg_c', op: '>', v: 293.33, text: 'Coolant temp above 560 °F' }, { p: 'feed_coupled', op: '>', v: 0, text: 'AUTO is lit under SG FEED' }, STEADY],
+      also: [{ p: 'load_cmd_mwe', op: '>', v: 75.5, text: 'LOAD reads above 75 MW. Step 2 lowers it to 75' }, { p: 'tavg_c', op: '>', v: 293.33, text: 'Coolant temp above 560 °F' }, { p: 'feed_coupled', op: '>', v: 0, text: 'AUTO is lit under SG FEED on the At power tab' }, STEADY],
       unmet: {
         power_pct: [{ when: OFF, say: 'The reactor is already shut down.', go: ['cooldown', 'heatup', 'startup'] }, { say: 'Reactor power is already low.', go: ['shutdown', 'startup'] }],
         mwe_output: [{ when: OFF, say: 'The turbine stopped with the reactor.' }, { say: 'The turbine makes no power yet. Load it first.', go: ['startup'] }],
@@ -93,8 +94,8 @@
         feed_coupled: [{ when: OFF, say: 'Main feed is not used while the reactor is shut down.' }, { say: 'At power tab: press AUTO under SG FEED.', hl: ['SG Feed AUTO'] }] } },
     { id: 'shutdown', group: 'run', walk: 'pwr_shutdown', part: 'Shutdown Part 2', title: 'Shut the reactor down', desc: '15 MW to Hot Standby', ready: true, own: true,
       unmet: { power_pct: [{ when: OFF, say: 'The reactor is already shut down.', go: ['cooldown', 'startup', 'heatup'] }, { when: { p: 'power_pct', op: '>', v: 30 }, say: 'Lower the power first.', go: ['lower'] }, { say: 'Reactor power is below 9 % already. You can shut the reactor down from here too.' }] } },
-    { id: 'cooldown', group: 'run', walk: 'pwr_cooldown', part: 'Shutdown Part 3', title: 'Cool the plant down', desc: 'Hot Standby to Cold Shutdown', troubles: ['cooldown.blocks_released'], ready: true, own: true,
-      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'sg_level_pct', op: '>', v: 30, text: 'Water in the steam generator: Steam gen. level above 30 %', says: 1 }, { p: 'steam_dump_press_mode', op: '>', v: 0.5, text: 'Steam dump holding Steam pressure: STEAM DUMP reads STM PRESS', says: 2 }, MSIV, COND, { p: 'pressure_mpa', op: '~', v: 15.41, tol: 0.5, text: 'At pressure: Primary pressure 2165 to 2305 psi' }, LEVEL, NO_ECCS],
+    { id: 'cooldown', group: 'run', walk: 'pwr_cooldown', part: 'Shutdown Part 3', title: 'Cool the plant down', desc: 'Hot Standby to Cold Shutdown', warp: { 4: '60×', 8: '10×', 11: '10× until the spray is off, then 60×' }, troubles: ['cooldown.blocks_released'], ready: true, own: true,
+      also: [{ p: 'pump_flow_pct', op: '>', v: 90, text: 'Coolant pumps running: Coolant flow above 90 %', says: 1 }, { p: 'sg_level_pct', op: '>', v: 30, text: 'Water in the steam generator: Steam gen. level above 30 %', says: 1 }, { p: 'steam_dump_press_mode', op: '>', v: 0.5, text: 'Steam dump holding Steam pressure: STEAM DUMP on the Heatup, cooldown tab reads STM PRESS', says: 2 }, MSIV, COND, { p: 'pressure_mpa', op: '~', v: 15.41, tol: 0.5, text: 'At pressure: Primary pressure 2165 to 2305 psi' }, LEVEL, NO_ECCS],
       unmet: {
         power_pct: [COOLS, { say: 'The reactor is still running.', go: ['shutdown', 'lower'] }],
         tavg_c: [{ when: RUNS, say: '' }, { when: { p: 'tavg_c', op: '<', v: 95 }, say: 'The plant is already cold.', go: ['heatup'] }, { when: { p: 'tavg_c', op: '<', v: 278 }, say: 'The plant is partly cooled. Read the steps and begin at the first one that is not done yet.' }, { say: 'The water is still too hot. Startup tab: press AUTO under STEAM DUMP and wait.', hl: ['Steam Dump — Auto'] }],
@@ -138,8 +139,10 @@
   function sentences(t) { return String(t).split(/(?<=[a-zA-Z)%°\d"][.!?])\s+(?=[A-Z\u0394"(])/); }
   function word(x) { return x && typeof x === 'object' ? x.learning : x || ''; }
   /* a walkthrough's words where they speak of the walkthrough: its step numbers, its name, the live card's own keys */
+  var STEPS = 0;   // how many steps the procedure being built has: "step 10" is one of them, "step 492 of 627" is where the rods stand
   function said(t) {
-    t = String(t).replace(/\bpress Continue\b( when it lights)?/g, 'go on').split('\n').map(function (l) { return sentences(l).filter(function (s) { return !LIVE.test(s); }).join(' '); }).join('\n').replace(/\b([Ss])tep (\d+)\b/g, '$1tep 2.$2').replace(/\b([Ss])teps (\d+) (and|to) (\d+)\b/g, '$1teps 2.$2 $3 2.$4').replace(/\bnext walkthrough\b/g, 'next procedure').replace(/\b([Tt])his walkthrough\b/g, '$1his procedure');
+    var ref = function (n) { return +n > 0 && +n <= STEPS; };
+    t = String(t).replace(/\bpress Continue\b( when it lights)?/g, 'go on').split('\n').map(function (l) { return sentences(l).filter(function (s) { return !LIVE.test(s); }).join(' '); }).join('\n').replace(/\b([Ss]tep )(\d+)\b(?!\.\d| of \d)/g, function (m, a, n) { return ref(n) ? a + '2.' + n : m; }).replace(/\b([Ss]teps )(\d+)( and | to )(\d+)\b(?!\.\d| of \d)/g, function (m, a, n, b, k) { return ref(n) && ref(k) ? a + '2.' + n + b + '2.' + k : m; }).replace(/\bnext walkthrough\b/g, 'next procedure').replace(/\b([Tt])his walkthrough\b/g, '$1his procedure');
     INDEX.forEach(function (e) { if (e.part && /Part \d/.test(e.part)) t = t.split(e.part).join('"' + e.title + '"'); }); return t;
   }
   /* "Startup tab: RATE reads above 2. Type 2 in it and press Enter." -> "Startup tab: if RATE reads above 2, type 2 in it and press Enter." */
@@ -185,13 +188,13 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   }
 
   function build(id) {
-    var e = entry(id), p = walk(e); if (!p) return null; var W3 = trouble(e, p);
+    var e = entry(id), p = walk(e); if (!p) return null; STEPS = p.steps.length; var W3 = trouble(e, p);
     var row = function (q) { return { text: q.proc || q.text, check: { p: q.p, op: q.op, v: q.v, tol: q.tol } }; }, rows = e.signs || (p.precond || []).concat(e.also || []).map(row);
     var o = { id: id, walk: e.walk, title: e.title, group: e.group, purpose: said(p.purpose) + (e.minutes ? ' About ' + e.minutes + ' plant-minutes.' : ''), from: p.from, outcome: said(p.outcome_proc || p.outcome || ''),
       start: { kind: e.signs ? 'signs' : 'conditions', title: e.signs ? 'Signs' : 'Before you start', rows: rows.map(function (r, i) { return { no: '1.' + (i + 1), text: said(r.text).replace(/\.$/, ''), check: r.check || null }; }) } };
     o.steps = p.steps.map(function (st, n) {
       var L = [], kept = false, no = '2.' + (n + 1), later = function (d) { return d.fix && !d.sd && !d.block && st.do.slice(st.do.indexOf(d) + 1).filter(function (x) { return !x.fix && !x.when && !x.pace && same(hlOf(st, x), d.hl); })[0]; }, push = function (kind, t, hl) { L.push({ kind: kind, t: t, hl: hl || [] }); }, keep = function () { if (st.stand && !kept) { kept = true; push('keep', said(st.stand.t), []); } };
-      (st.do || []).filter(function (d) { return !later(d); }).reduce(function (A, d) { return A.concat(d, (st.do || []).filter(function (f) { return later(f) === d; })); }, []).forEach(function (d) {
+      (st.do || []).filter(function (d) { return !later(d); }).reduce(function (A, d) { return A.concat(d, (st.do || []).filter(function (f) { return later(f) === d; })); }, []).sort(function (a, b) { return !!a.proc_last - !!b.proc_last; }).forEach(function (d) {
         if (d.sd || d.block || d.card_only || d.fix && (covered(d, st) || told(said(d.t), W3, n + 1))) return; var t = said(d.proc || d.written || d.t); if (!t) return;
         if (d.band) keep();
         if (d.pace) push('if', /^Wait\b/.test(t) ? 'After each set of taps, ' + low(t) : t, []);
@@ -201,11 +204,18 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
         else push('do', t, hlOf(st, d));
       });
       if (st.stand && !kept) { keep(); var k0 = L.findIndex(function (l) { return l.kind === 'if'; }); if (k0 < L.length - 1) L.splice(k0, 0, L.pop()); }   // it holds for the step, so it stands before the lines that serve it
+      (st.proc_add || []).forEach(function (m) { push('if', said(m.proc), []); });
       (st.more_if || []).forEach(function (m) { var t = said(m.proc || m.say); if (/^If\b/.test(t) && !told(t, W3, n + 1) && !(m.once && n && (p.steps[n - 1].more_if || []).some(function (x) { return x.say === m.say; }))) push('if', t, []); });
-      return { no: no, goal: said(st.proc || st.text), tab: st.tab || '', minutes: st.takes || null, why: said(st.learn || ''), lines: number(L, no) };
+      return { no: no, goal: said(st.proc || st.text), tab: st.tab || '', minutes: st.takes || null, warp: warp(e, st, n + 1), why: said(st.learn || ''), lines: number(L, no) };
     });
     lift(o, W3); o.wrong = W3.map(function (w, i) { return { no: '3.' + (i + 1), goal: w.goal, span: w.many ? up(inMany(w.many)) : w.span ? up(inSteps(w.span)) : '', why: w.why, lines: number(w.lines, '3.' + (i + 1)) }; });
     return o;
+  }
+  /* THE TIME WARP of a step of 5 plant-minutes or more: the walkthrough's own number for it, or a slower one (`warp` of INDEX). The walkthrough brings the clock down when the player's hand is asked for and this tab does not, so a player who looks up five seconds late must lose nothing:
+   * 5 s are 50 plant-seconds at 10, 5 plant-minutes at 60, 50 at 600. So 600 only where the wait ends by itself (boron at HOLD, pressure in AUTO); 60 where the water changes by 1 to 2 °F a plant-minute; 10 where the rods, the load or the pressure ask for a hand */
+  function warp(e, st, n) {
+    if (e.warp && e.warp[n]) return e.warp[n]; if (!(+[].concat(st.takes || 0).pop() >= 5)) return '';
+    var S = RD.CklShort, top = Math.max.apply(null, [0].concat((st.accs || []).map(function (a, i) { return +(/(\d+)\u00d7(?!.*\d\u00d7)/.exec(S.warp(st, i)) || [0, 0])[1]; }))); return top > 1 ? top + '\u00d7' : '';
   }
   /* A conditional line that stands in two steps or more in the same words (the tab aside) stands once under 3, with its steps named (review, 2026-12-28: up to five times in Hold full power) */
   function bareIf(t) { return t.replace(/ on the [A-Z][a-z, ]+ tab\b/g, '').replace(/^[A-Z][a-z, ]+ tab: /, '').toLowerCase(); }
@@ -242,10 +252,10 @@ var name = m[1].replace(/^if /i, '').replace(/ does not read BLOCKED.*$/, ''), w
   var MARK = ['not started', 'started', 'done'];
   function lines(o) { var L = o.start.rows.slice(); o.steps.concat(o.wrong).forEach(function (s) { L = L.concat(s.lines); }); return L; }
   function marks(all, o) { var q = all && all[o.id]; return q && q.of === lines(o).length && q.m || {}; }
-  function step(all, o, no) { var m = Object.assign({}, marks(all, o)), v = ((m[no] || 0) + 1) % 3; if (v) m[no] = v; else delete m[no]; if (Object.keys(m).length) all[o.id] = { of: lines(o).length, m: m }; else delete all[o.id]; return v; }
+  function step(all, o, no) { var m = Object.assign({}, marks(all, o)), v = ((m[no] || 0) + 1) % 3; if (v) m[no] = v; else delete m[no]; if (Object.keys(m).length) { var old = all[o.id] && all[o.id].old; all[o.id] = { of: lines(o).length, m: m }; if (old) all[o.id].old = 1; } else delete all[o.id]; return v; }
   /* what counts toward "4 of 11 done": the conditions and the lines to be done in order. An 'if' or 'keep' line, and what stands under 3, can be marked but may never come up */
   function counted(o) { return o.start.rows.concat([].concat.apply([], o.steps.map(function (s) { return s.lines.filter(function (l) { return l.kind === 'do'; }); }))); }
-  function progress(all, o) { var m = marks(all, o), C = counted(o); return { any: Object.keys(m).length > 0, done: C.filter(function (l) { return m[l.no] === 2; }).length, of: C.length }; }
+  function progress(all, o) { var m = marks(all, o), C = counted(o); return { any: Object.keys(m).length > 0, old: Object.keys(m).length > 0 && !!all[o.id].old, done: C.filter(function (l) { return m[l.no] === 2; }).length, of: C.length }; }
   function stepDone(all, o, s) { var m = marks(all, o), D = s.lines.filter(function (l) { return l.kind === 'do'; }); return D.length > 0 && D.every(function (l) { return m[l.no] === 2; }); }
 
   /* ---- the same procedure for the manual */

@@ -36,6 +36,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Marks of your own**: click anywhere on a line for a circle, again for an X, again to clear. A faint empty ring stands at the left of every line. They are saved with the game (`metadata.proc_marks`; absent in an old save, which loads without marks). A Rewind does not change them.
 - **Walk me through it** starts the walkthrough on your plant as it is, or asks once and loads its own start.
 - The steps are the walkthrough's own; nothing is written twice (`ui/procedures.js`, `run_procedures_tab`, `verify_procedures_ui`).
+- **After a newcomer's run** (2026-12-28, Hot Standby to 100 MW with the tab). Every line names the tab or the diagram where its button or reading stands. The TRIP BLOCKS list stays open while you mark lines, and its longest row fits. Long waits suggest a time warp. After another plant is loaded, the marks stay and the page offers to clear them. A walkthrough started from the tab carries the procedure's name.
 - **Its review** (2026-12-28). The index keeps one order and marks what fits the plant now. Conditions ask for enough water in the pressurizer, steady pressure, an open main steam valve, a working condenser, main feed in AUTO, or 880 ppm of boron where a procedure needs them. In SI units the texts convert whole ranges, differences and typed numbers correctly (`ui/unit_text.js`). An instruction that holds in several steps stands once, with its steps named.
 
 

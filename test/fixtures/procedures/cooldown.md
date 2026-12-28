@@ -8,12 +8,12 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 - 1.2 Reactor shut down: Reactor power below 1 %.
 - 1.3 Coolant pumps running: Coolant flow above 90 %.
 - 1.4 Water in the steam generator: Steam gen. level above 30 %.
-- 1.5 Steam dump holding Steam pressure: STEAM DUMP reads STM PRESS.
-- 1.6 Main steam valve open: OPEN is lit beside MSIV on the Emergency tab.
-- 1.7 Condenser ready to take steam.
+- 1.5 Steam dump holding Steam pressure: STEAM DUMP on the Heatup, cooldown tab reads STM PRESS.
+- 1.6 Main steam valve open: the button beside MSIV on the Emergency tab reads CLOSE, because its word is what the next press does.
+- 1.7 Condenser ready to take steam: STEAM DUMP on the Startup tab does not read NO VACUUM or NO CIRC WTR.
 - 1.8 At pressure: Primary pressure 2165 to 2305 psi.
 - 1.9 No water being lost: Pressurizer level above 20 %.
-- 1.10 Safety injection off: no water comes from ECCS.
+- 1.10 Safety injection off: ECCS on the Heatup, cooldown tab reads STANDBY or RHR.
 
 **2 Steps**
 
@@ -22,7 +22,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 - 2.1.1 Type 938 in the BORON box and press Enter.
 - 2.1.2 Wait for Boron on the diagram to read 880 ppm or more. The cooling starts after that.
 - 2.1.3 If Steam gen. level reads about 36 %, that is normal. Auxiliary feed holds it there.
-- 2.1.4 If RESTORE under SG FEED is amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.
+- 2.1.4 If RESTORE under SG FEED on the Startup tab is amber, leave it alone. It can stay amber for the whole cooldown, because Auxiliary feed supplies the water.
 
 **2.2 Lower the pressure so the low-pressure protection can be blocked.** (Heatup, cooldown tab)
 
@@ -55,7 +55,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 **2.7 Close the valve of the accumulators, the emergency water tanks. Below 665 psi they would empty into the plant.** (Heatup, cooldown tab)
 
-- 2.7.1 Press CLOSE beside ACCUMULATORS before Primary pressure reads 665 psi. The accumulator then reads ISOLATED.
+- 2.7.1 Press CLOSE beside ACCUMULATORS before Primary pressure reads 665 psi. The button then reads OPEN, because its word is what the next press does: the valve is shut.
 
 **2.8 Keep the spray on until pressure is under the RHR limit.** (Heatup, cooldown tab)
 
@@ -93,7 +93,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 
 - 2.13.1 Check Coolant temp reads below 199 °F.
 - 2.13.2 Heatup, cooldown tab: check OFF is lit under RCP.
-- 2.13.3 Heatup, cooldown tab: check the accumulator reads ISOLATED and Water left 100 %.
+- 2.13.3 Heatup, cooldown tab: check the button beside ACCUMULATORS reads OPEN, which means the valve is shut. Check Accumulator Inventory on the Indications tab reads 100 %.
 - 2.13.4 Heatup, cooldown tab: check ALIGN is lit and HX SPLIT reads above 0 %.
 
 **2.14 Get the plant ready for the next heatup.**
@@ -111,7 +111,7 @@ Take a hot, shut-down plant from Mode 3, Hot Standby to Mode 5, Cold Shutdown. A
 The pressure is on its way down on purpose, but without both blocks the plant takes it for a leak. Below 1775 psi it scrams the rods, and near 1715 psi safety injection can start and pump cold water in.
 
 - 3.1.1 Heatup, cooldown tab: type 1900 in SET PZR PRESSURE and press Enter.
-- 3.1.2 Wait for Primary pressure to read below 1972 psi. BLOCK is refused above that.
+- 3.1.2 Wait for Primary pressure to read below 1972 psi. Above that the plant refuses the block.
 - 3.1.3 Heatup, cooldown tab: press TRIP BLOCKS, then BLOCK on the PZR PRESS LO-LO row.
 - 3.1.4 Press BLOCK on the SI REACTOR TRIP row.
 
@@ -161,7 +161,7 @@ The limit is 100 °F/hr. Faster cooling strains the thick steel of the reactor v
 
 **3.10 If the alarm "Pressure Relief Valve Open" comes on as you lower SET PZR PRESSURE.** (In steps 2.2 to 2.5)
 
-- 3.10.1 Leave it, because the relief valve opens when Primary pressure is 100 psi above SET PZR PRESSURE. It goes out about 25 plant-seconds later, once the pressure has fallen.
+- 3.10.1 Leave it, because the relief valve opens when Primary pressure is 100 psi above the number you typed. It goes out about 25 plant-seconds later, once the pressure has fallen.
 
 **3.11 If the alarm "Pressurizer Pressure Low" comes on below 2150 psi.** (In steps 2.2 to 2.4)
 

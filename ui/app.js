@@ -6981,7 +6981,7 @@
     var stepNo = (ck.complete ? 'Complete' : ('Step ' + (ck.step_index + 1) + ' of ' + pr.steps.length)) + (headClock ? ' · ' + mesc(headClock) + (pr.story_year ? ' (' + mesc(String(pr.story_year)) + ')' : '') : '');   // V-4 (TMI-2 layman pass 3): the story's clock, labelled with its year so it does not read as the sim's
     /* upright on a phone the step's number stands beside this button (shell.css), where nothing scrolls: the panel scrolls its current action up, and "STEP 1 OF 5" was cut in half (gauntlet, 1.12.0-rc7) */
     h += '<button class="btn ckl-back" data-ckl-list="1">← All walkthroughs<span class="ckl-backstep">' + stepNo + '</span></button><div class="ckl-log" id="cklLog">';
-    h += '<div class="ckl-head"><b>' + mesc(legPart(ui.engineKey, pr.id) ? legName(ui.engineKey, pr) + ' — ' + pr.title : pr.title) + '</b>' +
+    h += '<div class="ckl-head"><b>' + mesc(RD.ProcView && RD.ProcView.nameOf(pr.id) || (legPart(ui.engineKey, pr.id) ? legName(ui.engineKey, pr) + ' — ' + pr.title : pr.title)) + '</b>' +
       '<span class="ckl-stepno">' + stepNo + '</span></div>';
     /* THE WALKTHROUGH SAYS SO WHEN THE REACTOR TRIPS UNDER IT (#709, layman playthrough
      * 2026-09-07 finding S-15: "The checklist does not react to a reactor trip.")
@@ -13244,7 +13244,7 @@
       grade: function (s, q) { return service.instructor._grade(s, q); },
       here: function () { return !engSimp() && !!(RD.BoardCards && RD.BoardCards.state().on) && !document.querySelector('.app.pv'); },
       busy: function (s) { var i = s && s.instructor || {}, c = i.checklist; return c && c.procedure_id || (i.free_play === false || ui.opener || ui.scenario || lessonOn() || xpOn() ? 'other' : null); },
-      startName: function (id) { var r = (prof().initStates || []).filter(function (x) { return x[0] === id; })[0]; return r ? r[1].replace(/ \(Mode \d\)$/, '') : id; },
+      startName: function (id) { var r = allStarts(ENGINES[ui.engineKey] || {}).filter(function (x) { return x[0] === id; })[0]; return String(START_NAMES[id] || r && r[1] || 'its own start').replace(/ \(Mode \d\)$/, ''); },   // never the id: a start no menu lists has its name in START_NAMES
       walk: function (id, from) { if (from) switchEngine(ui.engineKey, from); startChecklist(id); }
     });
     $('tabbar').addEventListener('click', function (e) {

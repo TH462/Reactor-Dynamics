@@ -2,8 +2,8 @@
  * whatever they want to do"). The procedures themselves are RD.Procedures (ui/procedures.js); this file draws the index and one open procedure and keeps the player's marks.
  *
  * THE MARKS ARE THE PLAYER'S OWN (owner, 2026-12-28: "allow a player to click to the left to add a circle and click that circle to add an x. An additional click can clear them. This lets the player run the
- * procedure at their own pace."): nothing is graded, no order is asked for, several circles may stand. They live in service.procMarks, go into the save, and no Rewind and no walkthrough changes them; a new plant
- * starts without. The whole line is the place to click, and an empty ring always stands at its left (owner, 2026-12-28: "It needs to be obvious you can click to the left of the step, or maybe we let them click
+ * procedure at their own pace."): nothing is graded, no order is asked for, several circles may stand. They live in service.procMarks, go into the save, and no Rewind and no walkthrough changes them; on another plant
+ * they stay, and the page says so and offers to clear them. The whole line is the place to click, and an empty ring always stands at its left (owner, 2026-12-28: "It needs to be obvious you can click to the left of the step, or maybe we let them click
  * anywhere on the step to circle/x it"). A link in a line keeps its own click, and selecting its text marks nothing.
  * Nothing here commands the plant or the clock. The live readings of section 1 are graded by the Instructor layer (instrument first), given by app.js in attach(). A phone has no tab strip: the tab is not there yet. */
 (function () {
@@ -23,16 +23,17 @@
   body.addEventListener('scroll', function () { if (on()) top[open || 'index'] = body.scrollTop; }, { passive: true });
   function on() { return tab.classList.contains('on'); }
   function all() { return H.service().procMarks || (H.service().procMarks = {}); }
-  /* a reading that stands at its limit does not flicker: a change shows once it has lasted a second (10 broadcasts); at once on a plant that stands still, or after the clock went back (a Rewind) */
+  /* a reading that stands at its limit does not flicker: a change shows once it has lasted a second (10 broadcasts); at once on a plant that stands still, after the clock went back (a Rewind), or where nobody has looked for more than a second: until 2026-12-28 the
+   * index opened with what it had last seen, and said "Fits now" at 100 MW of a procedure for 10 MW. Index and page both ask here */
   function grade(q) {
-    var g = H.grade(last, q), k = JSON.stringify([q.p, q.op, q.v]), z = seen[k]; if (!z || z.epoch !== last.metadata.timeline_epoch || last.metadata.sim_time < z.t || last.metadata.running === false) z = seen[k] = { met: g.met, n: 0, at: last, t: last.metadata.sim_time, epoch: last.metadata.timeline_epoch };
-    if (z.at !== last) { z.at = last; z.t = last.metadata.sim_time; z.n = g.met === z.met ? 0 : z.n + 1; if (z.n >= 10) { z.met = g.met; z.n = 0; } } return { met: z.met, value: g.value };
+    var g = H.grade(last, q), k = JSON.stringify([q.p, q.op, q.v]), z = seen[k], w = Date.now(); if (!z || w - z.w > 1500 || z.epoch !== last.metadata.timeline_epoch || last.metadata.sim_time < z.t || last.metadata.running === false) z = seen[k] = { met: g.met, n: 0, at: last, t: last.metadata.sim_time, epoch: last.metadata.timeline_epoch };
+    z.w = w; if (z.at !== last) { z.at = last; z.t = last.metadata.sim_time; z.n = g.met === z.met ? 0 : z.n + 1; if (z.n >= 10) { z.met = g.met; z.n = 0; } } return { met: z.met, value: g.value };
   }
 
   /* ---- the index */
   function fitNow() { return P.INDEX.filter(function (e) { return e.walk && P.fits(e.id, grade); }).map(function (e) { return e.id; }).join(' '); }
   function rowsOf(e) {
-    var o = e.ready && P.build(e.id), g = o && P.progress(all(), o); return g && g.any ? g.done + ' of ' + g.of + ' done' : e.ready ? '' : 'Not written yet';
+    var o = e.ready && P.build(e.id), g = o && P.progress(all(), o); return g && g.any ? g.done + ' of ' + g.of + ' done' + (g.old ? ', on the plant before' : '') : e.ready ? '' : 'Not written yet';
   }
   /* THE ORDER IS FIXED: the plant's cycle, heat up to cool down (owner, 2026-12-26: a control that moves is a control lost). What fits the plant now is marked in its own column, so nothing moves when it changes */
   function drawIndex() {
@@ -61,7 +62,7 @@
     var m = P.marks(all(), proc), g = P.progress(all(), proc);
     pane.querySelectorAll('[data-mark]').forEach(function (b) { var v = m[b.getAttribute('data-mark')] || 0, t = b.getAttribute('data-mark') + ' ' + P.MARK[v]; if (b.getAttribute('aria-label') === t) return; b.setAttribute('aria-label', t); b.innerHTML = v ? RD.CklShort.markSvg(v === 2 ? 'done' : 'now') : '<span class="pr-spot"></span>'; b.parentNode.classList.toggle('pr-did', v === 2); });
     proc.steps.forEach(function (s) { var e = pane.querySelector('[data-goal="' + s.no + '"]'), y = P.stepDone(all(), proc, s); e.classList.toggle('pr-all', y); put(e.querySelector('.pr-alld'), y ? 'Done' : ''); });
-    put(pane.querySelector('.pr-count'), g.any ? g.done + ' of ' + g.of + ' done' : ''); pane.querySelector('.pr-clear').hidden = !g.any;
+    put(pane.querySelector('.pr-count'), g.any ? g.done + ' of ' + g.of + ' done' : ''); pane.querySelector('.pr-clear').hidden = !g.any || g.old; pane.querySelector('.pr-old').hidden = !g.old;
   }
   function line(l) {
     var r = mk('div', 'pr-line pr-' + (l.kind || 'cond')); r.setAttribute('data-line', l.no); r.appendChild(markBtn(l)); r.appendChild(mk('span', 'pr-no', l.no)); var t = r.appendChild(mk('div', 'pr-t')), x0 = null; t.id = 'prt' + l.no;
@@ -77,7 +78,7 @@
   }
   function section(s) {
     var d = mk('section', 'pr-step'), h = d.appendChild(mk('div', 'pr-goal')); h.setAttribute('data-goal', s.no); h.setAttribute('role', 'heading'); h.appendChild(mk('span', 'pr-no', s.no)); var t = h.appendChild(mk('div', 'pr-t')); t.appendChild(mk('span', '', words(s.goal))); t.appendChild(mk('i', 'pr-alld'));
-    var under = [s.tab && s.tab + ' tab', s.span, s.minutes && 'About ' + [].concat(s.minutes).join(' to ') + ' plant-minutes'].filter(Boolean).join('. '); if (under) t.appendChild(mk('small', '', under));
+    var under = [s.tab && s.tab + ' tab', s.span, s.minutes && 'About ' + [].concat(s.minutes).join(' to ') + ' plant-minutes', s.warp && 'Suggested time warp: ' + s.warp].filter(Boolean).join('. '); if (under) t.appendChild(mk('small', '', under));
     if (s.why && /^3/.test(s.no)) d.appendChild(mk('div', 'pr-why', words(s.why)));
     s.lines.forEach(function (l) { d.appendChild(line(l)); });
     if (s.why && !/^3/.test(s.no)) { var w = d.appendChild(mk('details', 'pr-more')); w.appendChild(mk('summary', '', 'Why')); w.appendChild(mk('p', '', words(s.why))); }
@@ -90,8 +91,9 @@
     if (!e.ready) proc.steps = [], proc.wrong = [];
     else pane.appendChild(mk('div', 'pr-purpose', words(proc.purpose)));
     pane.appendChild(mk('div', 'pr-walk'));
-    var c = pane.appendChild(mk('div', 'pr-bar')); c.appendChild(mk('span', 'pr-count')); c.appendChild(btn('btn ghost pr-clear', 'Clear all marks', function () { delete all()[open]; had = JSON.stringify(all()); paintMarks(); h.focus({ preventScroll: true }); }));
-    pane.appendChild(mk('div', 'pr-how', 'Press a line to circle it: started. Press again to cross it off: done. A third press clears it. A line marked Continuous action holds for the whole step. Times are plant time, which runs faster when you speed the plant up.'));
+    var c = pane.appendChild(mk('div', 'pr-bar')); c.appendChild(mk('span', 'pr-count')); var clear = function () { delete all()[open]; had = JSON.stringify(all()); paintMarks(); h.focus({ preventScroll: true }); }; c.appendChild(btn('btn ghost pr-clear', 'Clear all marks', clear));
+    var w = pane.appendChild(mk('div', 'pr-note pr-old')); w.hidden = true; w.appendChild(mk('span', '', 'These marks are from the plant you had before. ')); w.appendChild(btn('pr-link', 'Clear the marks', clear));
+    pane.appendChild(mk('div', 'pr-how', 'Press a line to circle it: started. Press again to cross it off: done. A third press clears it. A line marked Continuous action holds for the whole step. An "If" line that did not apply needs no mark. A line that names no tab means the top of the control panel, the gauges or the diagram. Times are plant time. Time warp makes the waits shorter, but this tab does not slow the plant down for you: go back to 1\u00d7 before the next action.'));
     var head = function (n, t) { pane.appendChild(mk('div', 'pr-h', n + ' ' + t)).setAttribute('role', 'heading'); };
     head('1', proc.start.title); proc.start.rows.forEach(function (r) { var x = pane.appendChild(line(r)); x.querySelector('.pr-t').appendChild(mk('em', 'pr-live')); x.querySelector('.pr-t').appendChild(mk('div', 'pr-help')); });
     if (e.ready) { head('2', 'Steps'); proc.steps.forEach(function (s) { pane.appendChild(section(s)); }); if (proc.outcome) pane.appendChild(mk('div', 'pr-purpose', words(proc.outcome))); head('3', 'If something goes wrong'); proc.wrong.forEach(function (s) { pane.appendChild(section(s)); }); }
@@ -115,11 +117,12 @@
     b.appendChild(btn('btn pr-go', 'Walk me through it', use ? function () { go(true); } : other)); b.appendChild(mk('span', 'pr-note', use ? 'Uses your plant as it is now.' : ok ? 'It loads its own plant: ' + name + '.' : 'Your plant does not meet the conditions under 1. The walkthrough loads its own plant: ' + name + '.'));
     if (use) b.appendChild(btn('pr-link', 'Start from ' + name + ' instead', other));
   }
-  function go(own) { var e = P.entry(open), keep = all(), id = open; ask = false; walking = null; H.walk(e.walk, own ? null : proc.from); H.service().procMarks = keep; walking = { id: id, walk: e.walk, on: false, epoch: null }; }
+  function go(own) { var e = P.entry(open), id = open; ask = false; walking = { id: id, walk: e.walk, on: false, epoch: null }; H.walk(e.walk, own ? null : proc.from); }
 
   function show(id) { ask = false; if (RD.Highlight) RD.Highlight.clearHover(); open = id; proc = null; if (id) drawProc(); else { pane.textContent = ''; order = fitNow(); drawIndex(); } body.scrollTop = id ? 0 : top.index || 0; if (id) pane.querySelector('.pr-title').focus({ preventScroll: true }); }
   RD.ProcView = {
     attach: function (h) { H = h; },
+    nameOf: function (id) { return walking && walking.walk === id ? P.entry(walking.id).title : ''; },   // the head of a walkthrough started here
     /* the tab comes into sight */
     shown: function (s) { last = s || last; if (!last || !H) return; if (open && proc) { paintMarks(); live(); } else if (!open) { order = fitNow(); drawIndex(); } body.scrollTop = top[open || 'index'] || 0; },
     tick: function (s) {

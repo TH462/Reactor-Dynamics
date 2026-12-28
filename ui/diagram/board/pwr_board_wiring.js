@@ -4432,6 +4432,7 @@
       if (pop && pop.contains(t)) return;                                    // inside the panel
       if (btn && btn.contains && btn.contains(t)) return;                    // the button's own toggle
       if (t.closest && t.closest('[data-item="imrsk4xz2dm"]')) return;       // …and its tile
+      if (t.closest && t.closest('.pr-pane')) return;                        // the Procedures tab: a line is marked while the list is worked through (newcomer, 2026-12-28)
       closePop(true);            // the player dismissed it — that is the acknowledge (#738)
     };
     var keyFn = function (e) {

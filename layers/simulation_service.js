@@ -429,7 +429,8 @@
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
     this.playerClock = null;
-    this.procMarks = null;   // the player's own marks in the Procedures tab, written by the page; they grade and command nothing, and no Rewind changes them
+    var pm = this.procMarks = this.procMarks || null;   // the player's own marks in the Procedures tab, written by the page; they grade and command nothing, and no Rewind changes them. Another plant: they stay, marked `old`, and the page offers to clear them
+    if (pm) Object.keys(pm).forEach(function (k) { if (pm[k] && typeof pm[k] === 'object') pm[k].old = 1; });
     this.alarmTimes = {};
     this._critAt = {};   // when each critical alarm last arrived (CRITICAL_AGAIN_S)
     this._prevTrueState = null;

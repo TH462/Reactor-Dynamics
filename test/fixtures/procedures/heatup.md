@@ -11,7 +11,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 1.5 Enough boron to keep the reactor shut down: Boron 880 ppm or more.
 - 1.6 Still at pressure: Primary pressure above 200 psi.
 - 1.7 No water being lost: Pressurizer level above 20 %.
-- 1.8 Safety injection off: no water comes from ECCS.
+- 1.8 Safety injection off: ECCS on the Heatup, cooldown tab reads STANDBY or RHR.
 
 **2 Steps**
 
@@ -42,7 +42,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 **2.5 Confirm the steam dump is closed, so the heat stays in the plant.** (Heatup, cooldown tab)
 
 - 2.5.1 Check CLOSE is lit under STEAM DUMP. If not, press it.
-- 2.5.2 Check Steam dump reads 0 %.
+- 2.5.2 Check STEAM DUMP reads CLOSED.
 
 **2.6 Open letdown, the way water leaves the plant, before rising pressure closes the other way out.** (Startup tab)
 
@@ -62,7 +62,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 
 **2.9 Open the valve to the accumulators, the emergency water tanks, between 665 and 1615 psi.** (Heatup, cooldown tab)
 
-- 2.9.1 Press OPEN beside ACCUMULATORS, so it reads ARMED and Water left 100 %.
+- 2.9.1 Press OPEN beside ACCUMULATORS. The button then reads CLOSE, because its word is what the next press does: the valve is open.
 
 **2.10 Let the pumps heat the plant to 542 °F.**
 
@@ -73,7 +73,7 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 **2.11 Confirm water still leaves through letdown now that RHR has closed.**
 
 - 2.11.1 Heatup, cooldown tab: check ISOLATE is lit under RHR.
-- 2.11.2 Startup tab: check Letdown reads above 0 gpm.
+- 2.11.2 Startup tab: check LETDOWN reads NORMAL, which means that water flows out.
 - 2.11.3 Startup tab: if OPEN is not lit under LETDOWN, press OPEN.
 
 **2.12 Set the steam dump to hold steam pressure at 1020 psi.** (Heatup, cooldown tab)
@@ -95,12 +95,12 @@ Take the plant from Mode 5, Cold Shutdown to Mode 3, Hot Standby using the heat 
 - 2.14.1 Check Coolant temp reads 544 to 549 °F.
 - 2.14.2 Check Primary pressure reads 2200 to 2270 psi.
 - 2.14.3 If SET PZR PRESSURE on the Heatup, cooldown tab does not read 2235 psi, type 2235 in it and press Enter.
-- 2.14.4 Check Steam to air reads 0 % and Steam pressure near 1020 psi.
+- 2.14.4 Check Steam pressure reads near 1020 psi and no steam goes to the air: the reading To air is shown only while that valve is open.
 - 2.14.5 Check Source range is steady and Startup rate reads −0.02 to +0.02.
 - 2.14.6 Check CONTROL reads 0 and BORON reads HOLD.
 - 2.14.7 Check Reactor power reads below 1 %.
-- 2.14.8 Heatup, cooldown tab: check the accumulator reads ARMED and Water left 100 %.
-- 2.14.9 If the accumulator reads ISOLATED, press OPEN beside ACCUMULATORS.
+- 2.14.8 Heatup, cooldown tab: check the button beside ACCUMULATORS reads CLOSE, which means the valve is open. Check Accumulator Inventory on the Indications tab reads 100 %.
+- 2.14.9 Heatup, cooldown tab: if the button beside ACCUMULATORS reads OPEN, the valve is shut: press it.
 - 2.14.10 If Reactor power reads above 0 %, stop. Check CONTROL and BORON.
 
 **3 If something goes wrong**
@@ -118,7 +118,7 @@ The water is about to boil, or already boiling. Primary pressure is too low for 
 - 3.2.1 Heatup, cooldown tab: press AUTO under HEATER.
 - 3.2.2 Leave Heaters in AUTO and wait for Subcooling to pass 20 °F.
 
-**3.3 If Primary pressure is above 1615 psi and Accumulator still reads ISOLATED.** (In steps 2.9 and 2.10)
+**3.3 If Primary pressure is above 1615 psi and the button beside ACCUMULATORS still reads OPEN.** (In steps 2.9 and 2.10)
 
 The tanks add water by themselves if the plant loses pressure. They cannot do it while their valve is shut.
 

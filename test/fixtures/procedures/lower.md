@@ -8,7 +8,7 @@ Bring the plant down from full power to low power in stages. In each stage you l
 - 1.2 Turbine running: Output above 5 MW.
 - 1.3 LOAD reads above 75 MW. Step 2.2 lowers it to 75.
 - 1.4 Coolant temp above 560 °F.
-- 1.5 AUTO is lit under SG FEED.
+- 1.5 AUTO is lit under SG FEED on the At power tab.
 - 1.6 At pressure: Primary pressure above 2150 psi.
 
 **2 Steps**
@@ -53,7 +53,7 @@ Bring the plant down from full power to low power in stages. In each stage you l
 
 - 2.5.1 Type 15 in LOAD and press Enter.
 - 2.5.2 *Continuous action.* After LOAD reads 15: keep Coolant temp between 547 and 557 °F.
-- 2.5.3 Wait for Output to stay near 15 MW for 30 plant-seconds, with Coolant temp in range. Leave Load alone for 2 plant-minutes. Leave RATE at 2 MW/min or less.
+- 2.5.3 Wait for Output to stay near 15 MW for 30 plant-seconds, with Coolant temp in range. Leave Load alone for 2 plant-minutes. Leave RATE on the At power tab at 2 MW/min or less.
 - 2.5.4 If Coolant temp reads 557 °F or more, tap INSERT 4 times under CONTROL.
 - 2.5.5 Heatup, cooldown tab: if COOLDOWN (how fast Coolant temp changes; minus means cooling) reads below −30 °F/hr (for example −50), tap WITHDRAW 5 times.
 - 2.5.6 If Coolant temp reads below 547 °F, tap WITHDRAW 5 times.
@@ -82,7 +82,7 @@ The water is too hot for this load. The steam generator pressure alarm lights if
 
 If the water gets hot now, the dump opens and holds Reactor power up.
 
-- 3.3.1 Wait for Steam dump to read 0 %.
+- 3.3.1 Wait until Dump on the diagram reads 0 %, or is gone: it is shown only while the steam dump is open.
 - 3.3.2 Startup tab: when AUTO under STEAM DUMP turns yellow, press AUTO.
 - 3.3.3 If STEAM DUMP still reads ARMED a plant-minute later, repeat.
 
