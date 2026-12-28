@@ -30,6 +30,14 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### Fixed — alarms that wavered with their gauges (2026-12-28)
+
+- **Twelve more alarms go out once instead of wavering with their gauge.** High Coolant Temperature goes out 1 °F (0.56 °C) past its limit, Low Subcooling Margin 2 °F (1.11 °C), and the pressurizer and steam generator level alarms 1.5 points. They come in where they did; no trip and no automatic action changes. Small-break LOCA, nobody at the controls: Pressurizer Level Far Below Program came in 8 times, now once. Steam break outside: Steam Generator Level Critical Low came in 5 times and stopped the fast-forward each time, now once. Heatup to cooldown: Pressurizer Level Above Program 44 times, now twice.
+- An alarm still returns when the plant itself crosses back: the small break's pressurizer level surges at about 1 h 40 min, with the gauge's noise switched off as well.
+- **Lower Power, steps 2 to 5: no count runs while Coolant temp is out of range.** "100 of 120 s" stood beside "with Coolant temp in range" at 588 °F (308.9 °C) over a limit of 577 °F (302.8 °C). A check met once no longer takes a count away, and a reading at its limit does so only past the row's own release: the count does not blink.
+- **A critical alarm that comes back within 5 plant-minutes of its last arrival no longer stops the fast-forward or drops WARP.** The alarm, its sound and its flashing are unchanged. A first arrival, another critical alarm, a warning and a scram still stop the clock. Small break played as its list says, 100 to 111 min: 12 stops, now 2. Saves carry the memory (`metadata.crit_at`, optional; an old save has none, so the first return stops the clock).
+- **The quick tour gives the clock back** when it is opened over a game whose clock ran. On a plant nobody has touched it still waits for Play. Paused by the player over the tour, the board says PAUSED once the tour is closed.
+
 ## [1.12.0] — 2026-12-28
 
 ### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)

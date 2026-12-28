@@ -1,6 +1,6 @@
 # 2. The board: reactor side
 
-**Revision:** 36  
+**Revision:** 37  
 
 This chapter covers the left half of the board: the rods, the instruments that count neutrons, the pressurizer, the water and boron controls, the coolant pump and the emergency systems. Chapter 3 covers the steam side.
 
