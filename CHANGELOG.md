@@ -38,6 +38,8 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 ### New board only (`?board=new`, hidden, 1.13): gauges that stand still (2026-12-26)
 
 - **On the desktop every walkthrough step, Instructor line and accident start names the tab its control is really on**, by the name printed on the panel (HEATER, SG FEED, ECCS). A control that is always in view is given no tab.
+- **In a 1366x768 window the arrows of the number boxes are as easy to hit as they should be, 24 px wide**, and in no tab does an arrow take the foot of the key over it: with STEAM DUMP on MAN a press low on CLOSE raised the setpoint.
+- The box of Coolant flow stands clear of the containment's line; the letdown line runs a little higher.
 - In a 1366x768 window the boric acid tank is whole and the gauge figures stand clear of their arcs.
 - The gauges show the range a step asks you to keep again, after the change of the steps in 1.12.0-rc5; Load says how fast it is moving (−5/min) while it is on its way.
 - A valve an accident's list points at lights the tab with its button.
