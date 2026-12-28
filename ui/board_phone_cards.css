@@ -111,4 +111,14 @@ html.bp-on .pv-set-old { display: none !important; }   /* the older layout's flo
 .cc.cc-small .bp > .cc-pin [data-sec="Load"] { position: relative; } .bp > .cc-pin .cc-going { position: absolute; right: 0; top: 2px; font: 500 11px/15px var(--cc-font) !important; letter-spacing: -.02em; }
 /* the step's own card: Rewind as high as every other key; a finished walkthrough's way on stays in sight under its result */
 .app.bp #cklRun .wt-rewind, .app.bp #cklRun .wt-continue { min-height: 40px; } .app.bp.pv-p-instructor .instr-body > #cklBtns:has(.ckl-next) { position: sticky; bottom: 0; z-index: 3; margin: 0; padding: 6px 0; background: var(--bg-right, #0e1620); } .app.bp.pv-p-instructor #cklBtns .ckl-next { min-height: 44px; }
-.bp-stage .cc-tank { white-space: nowrap; } .cc-small .bp .cc-b-emergency .cc-sec[data-sec="Coolant pump"] .cc-head { flex-wrap: nowrap !important; } .cc-small .bp .cc-b-emergency .cc-sec[data-sec="Coolant pump"] .cc-head > .cc-cells { flex: 0 0 auto !important; flex-wrap: nowrap !important; } .cc-small .bp .cc-b-emergency .cc-sec[data-sec="Coolant pump"] .cc-tile { flex: 0 0 62px !important; width: 62px !important; }
+.bp-stage .cc-tank { white-space: nowrap; } .bp-stage .cc-tank.bp-two { white-space: normal; text-align: center; line-height: 1.08; } .cc-small .bp .cc-b-emergency .cc-sec[data-sec="Coolant pump"] .cc-head { flex-wrap: nowrap !important; } .cc-small .bp .cc-b-emergency .cc-sec[data-sec="Coolant pump"] .cc-head > .cc-cells { flex: 0 0 auto !important; flex-wrap: nowrap !important; } .cc-small .bp .cc-b-emergency .cc-sec[data-sec="Coolant pump"] .cc-tile { flex: 0 0 62px !important; width: 62px !important; }
+.bp-stage .cc-tag[data-tag="imsgunuyvon"] * { letter-spacing: -1.2px; }   /* between the feed pipe and the condenser, under its valve */
+
+/* the lines from a mode key to its number box (ui/board_wires.js): thicker on a phone, the ways not in use dim, and room for them between keys and box */
+.bp .bw-lines path { stroke: #35506a; } .bp .bw-lines .bw-g { stroke: #6fd59a; stroke-width: 3; } .bp .bw-lines .bw-y { stroke: #ffd166; stroke-width: 3; }
+.bp :is(.bw-g, .bw-y) .bd-num-frame:not(.bd-num-refused) { outline-width: 2px; outline-offset: 0; }
+.bp .cc-row:has(> .cc-cells > :is([data-item="imro96mj15p"], [data-item="imro929i738"], [data-item="bdAdvSp"])) { margin-top: 7px; }
+/* the unit in the corner under the number: "psi" stood against its last digit (owner, 2026-12-28) */
+.bp .bd-num-frame { position: relative; } .cc .bp .bd-num-frame .bd-num-unit { position: absolute; right: 85px; bottom: 1px; font-size: 11px !important; line-height: 12px !important; padding: 0 !important; margin: 0 !important; pointer-events: none; } .cc .bp .bd-num-frame input { padding-right: 4px !important; }
+/* "Control valve" stands on two lines on the phone: beside the valve there is no room for one */
+.cc.cc-small:not(.pp) .cc-tag[data-tag="imrppej8ulo"] .cc-lab { white-space: normal; width: min-content; height: auto; }

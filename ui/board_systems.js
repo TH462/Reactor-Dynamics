@@ -46,6 +46,8 @@
   /* pipe -> the system it goes with; '' = its own flow says it */
   var OF = { pvRhr: 'cooldown', pvRhrBack: 'cooldown', pvSiOut: 'injection', pms3x1rbkod: 'injection', pvMake: 'makeup', pvAcid: 'acid', pms3x29yoq0: 'charging', pms3x28fhhm: 'charging', pms31ro0qi0: 'aux', pms3kx59u4x: 'aux',
     pms3l178g39: '', pms3l18h7og: '', pms3x3czo4r: '', pms3l053p3x: '', pms2ihy5skm: '', pmrr0uryodr: '', pmrr0ustj2z: '', pms31qm4iqh: '', pms31qjbqhy: '', pms3l83etan: '', pms3l89l83h: '' };
+  /* THE SAFETY VALVE ON THE STEAM PIPE (owner, 2026-12-28), drawn from the plant's own flag. It stands between the atmospheric dump and the main steam valve, so that short stretch also runs while it alone passes steam */
+  var SG_SAFE = 'pvSgSafe', SAFE_TEE = 'pvSgSafeTee', TO_SAFE = 'pvToSafe', TO_MSIV = 'pmsgu7yzs7q', PAST = 'pmsgu7mar1c', T_ADV = 'imsgu622dld'; function lifts(s) { return I(s).sg_safety_open === true; }
   var RUN = { pvRhr: ['rhr', 1], pvRhrBack: ['rhr', 1], pvMake: ['make', 0.6], pvAcid: ['acid', 0.4] };
   function line(s) { return stateOf('injection', s) === 'run' ? 'injection' : stateOf('cooldown', s) === 'run' && PICKS.returnByInjection ? 'cooldown' : 'injection'; }   // whose water stands in the shared pipe
   function shareSpeed(id, s) { var add = C(s).boron_adjust > 0 ? share(s) : 0.5; return Math.max(0.15, id === 'pvAcid' ? 1.2 * add : 1.2 * (1 - add)); }
@@ -74,6 +76,8 @@
     /* on this board the cooldown system leaves and enters at the outer ends of these two, so the reactor's side reaches as far, and the short piece at the pump carries the charging water: all at the reactor's speed */
     if (alone(s) && (id === 'pms2ktjq4ma' || id === 'pms3yu50gqp' || BEYOND[id] === 2 && chg(s) > MIN)) return base.flow('pms2ktktnan', s);
     if (BEYOND[id]) { var w = base.flow(id === 'pvHotSg' ? 'pms2ktjq4ma' : id, s); return w && alone(s) ? Object.assign({}, w, { active: false, speed: 0, sys: 'beyond' }) : w; }   // a name of its own: at speed 0 it would stop the clock of the rest of the loop
+    /* the two pieces before the main steam valve: past the safety valve's branch steam moves only while the pipe behind the valve runs, up to that branch also while the safety valve blows. With one clock for the whole header both ran against a shut valve whenever only the relief to air was open */
+    if (id === TO_SAFE || id === TO_MSIV) { var m = base.flow(TO_MSIV, s), past = !!(base.flow(PAST, s) || {}).active; return m && Object.assign({}, m, { active: past || id === TO_SAFE && lifts(s), speed: m.speed || 0.3, sys: id === TO_SAFE ? 'tosafe' : 'tomsiv' }); }
     var b = base.flow(id, s); if (id === TO_GOV && b) return Object.assign({}, b, { active: b.active && toTurbine(s), sys: 'togov' });   // a clock of its own, always, and its speed kept: the board hands a pipe over to another clock only at a new speed above 0
     if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
     return b;
@@ -81,6 +85,7 @@
   function temp(id, s) {
     if (id === 'pms3ytv6lm2') { if (line(s) === 'cooldown') return I(s).tcold; return wet(stateOf('injection', s)) ? base.temp(id, s) : GREY; }
     if (id === 'pvHotSg') return base.temp('pms2ktjq4ma', s);
+    if (id === TO_SAFE) return base.temp(TO_MSIV, s);
     if (!(id in OF)) return base.temp(id, s);
     var k = OF[id]; if (k ? id === 'pvMake' ? !flow(id, s).active : !wet(stateOf(k, s)) : !(flow(id, s) || {}).active) return GREY;
     return id === 'pvRhr' ? I(s).thot : id === 'pvRhrBack' ? I(s).tcold : id === 'pvAcid' ? ACID : base.temp(id === 'pvSiOut' ? 'pms3ytv6lm2' : id === 'pvMake' ? 'pms3x28fhhm' : id, s);
@@ -93,6 +98,9 @@
     if (id === 'pvRhrPump') { q = stateOf('cooldown', s) === 'run'; return { running: q, speed: q ? 0.6 : 0, temp: temp('pvRhr', s) }; }
     if (id === 'pvCooler') { q = stateOf('cooldown', s) === 'run'; return { on: q && C(s).rhr_hx_fraction > 0, wet: q, temp: temp('pvRhrBack', s) }; }
     if (id === 'pvAcidTank') return { on: stateOf('acid', s) === 'run' };
+    if (id === SG_SAFE) { p = base.comp({ id: 'imsgu6qi776' }, s); return p && { openFrac: lifts(s) ? 1 : 0, flowing: lifts(s), contents: p.contents, temp: p.temp }; }
+    if (id === SAFE_TEE) { p = base.comp({ id: T_ADV }, s); q = flow(TO_SAFE, s) || {}; return p && Object.assign({}, p, { flowing: !!q.active, speed: q.speed || 0.3, legA: 'in', legC: lifts(s) ? 'out' : 'off' }); }
+    if (id === T_ADV) { p = base.comp(item, s); return p && lifts(s) ? Object.assign({}, p, { legB: 'out' }) : p; }
     if (id === T_DUMP) { p = base.comp(item, s); return p && Object.assign({}, p, { legB: p.legB === 'out' && toTurbine(s) ? 'out' : 'off' }); }
     if (id === 'pvRhrTee') { p = base.comp({ id: 'ims2kt7fu64' }, s) || {}; return Object.assign({}, p, { legC: stateOf('cooldown', s) === 'run' ? 'out' : 'off' }); }
     if (id === 'pvRhrRet') { if (!PICKS.returnByInjection) return Object.assign({}, base.comp({ id: 'ims3yt5oyp8' }, s), { legC: stateOf('cooldown', s) === 'run' ? 'in' : 'off' }); q = flow('pms3ytv6lm2', s); return legs(temp('pms3ytv6lm2', s), q.active, stateOf('injection', s) === 'run', stateOf('cooldown', s) === 'run', s, 'pms3ytv6lm2'); }
@@ -101,16 +109,20 @@
     p = base.comp(item, s); if (!p) return p;
     if (id === SI) { q = stateOf('injection', s); o = wet(q); return Object.assign({}, p, { running: o, speed: q === 'run' ? p.speed || 0.3 : o ? 0.3 : 0, temp: temp('pvSiOut', s) }); }   // it turns when its motor does, not when water moves; the cooldown system has its own pump here
     if (id === CHG) { q = stateOf('charging', s) === 'run'; return Object.assign({}, p, { running: q, speed: q ? 0.8 : 0, temp: q ? p.temp : GREY }); }   // seal water counts: at charging 0 the pump still gives 5 gpm (measured)
-    if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', s, 'pms3x29yoq0'); }
+    if (id === MIX) { q = stateOf('charging', s) === 'run'; return legs(q ? p.temp : GREY, q, flow('pvMake', s).active || stateOf('acid', s) === 'run', q, s, 'pms3x29yoq0'); }
+    if (id === FEED && !(flow('pmrr0ustj2z', s) || {}).active) return Object.assign({}, p, { running: false, speed: 0, temp: GREY });   // the feed flow it goes by counts auxiliary feed too: with main feed isolated it stood blue between two gray pipes
     if (id === FEED || id === COND) return p.running ? p : Object.assign({}, p, { temp: GREY });
     if (id === AFWV) return Object.assign({}, p, { temp: temp('pms31ro0qi0', s) });
     if (id === ACCV) return Object.assign({}, p, { temp: temp('pms3x3czo4r', s) });
     return p;
   }
+  /* on(): 'systems' = this arrangement, all of the above; 'steam' = the phone's, which has the desktop's safety valve and otherwise the driver's own rules */
+  var STEAM = {}; [SG_SAFE, SAFE_TEE, TO_SAFE, TO_MSIV, T_ADV].forEach(function (i) { STEAM[i] = 1; });
   function hook(d, on) {
     if (d.__sys) return; d.__sys = true; var f0 = d.pipeFlow, t0 = d.pipeTemp, c0 = d.compProps;
     base = { flow: function (i, s) { return f0.call(d, i, s); }, temp: function (i, s) { return t0.call(d, i, s); }, comp: function (i, s) { return c0.call(d, i, s); }, drawn: function (s) { return d.drawn ? d.drawn(s) : s.instruments; } };
-    d.pipeFlow = function (i, s) { return s && on() ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return s && on() ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return s && on() ? comp(i, s) : c0.call(d, i, s); };
+    var mine = function (i, s) { var w = s && on(); return w === 'steam' ? !!STEAM[i] : !!w; };
+    d.pipeFlow = function (i, s) { return mine(i, s) ? flow(i, s) : f0.call(d, i, s); }; d.pipeTemp = function (i, s) { return mine(i, s) ? temp(i, s) : t0.call(d, i, s); }; d.compProps = function (i, s) { return mine(i.id, s) ? comp(i, s) : c0.call(d, i, s); };
   }
   /* COOLANT FLOW IN GPM (owner, 2026-12-26: "should we add rcp flow in GPM along with the %?"; 2026-12-27, for the percent beside it: "Calculate it from gpm"). Made from the two instruments the player has, so a failed one fails it:
    * the flow meter, which reads mass flow by the root of the density (pwr2_engine.js rcs_flow_dp_pct), and Tcold, for the density of the water at the pump. 100 % is what the pump moves, 34,500 gpm, cold and hot. MEASURED 2026-12-27:
@@ -138,7 +150,7 @@
     if (k === 'cooler') { if (stateOf('cooldown', s) !== 'run') return { n: 'OFF', u: '', c: '', odd: false }; q = c.rhr_hx_fraction; return { n: q == null ? '\u2014' : Math.round(q * 100) + '', u: '%', c: '', odd: false }; }   // "100 %" beside a system that is off read as if it cooled
     if (k === 'charging') return stateOf(k, s) === 'fault' ? { n: T(s).ac_available === false ? 'NO POWER' : 'NOT RUNNING', c: WARN, odd: true } : null;
     if (k === 'boron') return c.boron_adjust && stateOf('charging', s) !== 'run' ? { n: 'NO CHARGING', c: WARN, odd: true } : null;
-    if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'FROM COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
+    if (k === 'letdown') return stateOf('cooldown', s) === 'run' && T(s).letdown_flow_actual * GPM > 0.5 ? { n: 'COOLDOWN', c: '', odd: false } : null;   // it comes from there, also with letdown shut (measured, 11.7 gpm)
     return null;
   }
   /* pumps that should run and do not: ringed */
@@ -167,7 +179,7 @@
   RD.BoardComps['Diagram Edge'] = { build: function (cfg, env) { var h = env.h; return { el: svg(h, cfg.width, cfg.height, [port(h, 'a', cfg.width / 2, 0, 'up', true)]), update: function () {} }; } };
 
   /* new id -> the item or pipe of the board it is copied from */
-  var LIKE = { pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
+  var LIKE = { pvSgSafeTee: 'imsgu622dld', pvToSafe: 'pmsgu7yzs7q', pvHotSg: 'pms2ktjq4ma', pvRhrTee: 'bdSprayTee', pvRhrRet: 'ims3x01kvp4', pvAcidTee: 'ims3x01kvp4', pvRhrValve: 'imrppxt2aqd', pvRhrPump: SI, pvRhr: 'pms3l18h7og', pvRhrBack: 'pms3l18h7og', pvSiOut: 'pms3ytv6lm2', pvMake: 'pms3x28fhhm', pvAcid: 'pms3x28fhhm' };
   /* a part whose text is another one on this board */
   var HOVER = { imrobnzlha1: 'pvSiPump', imsgteavgid: 'pvFlow' };
   /* WHAT THE POINTER IS ON, for a reading, a gauge or a word that is a copy and no item of the board (newcomer, 2026-12-28: the round ΔREF gauge explained the Source range, TREF nothing). The place of the pointer says nothing about them: the board's own

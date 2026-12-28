@@ -15,15 +15,15 @@
 
   /* ---- the arrangement: today's desktop one (RD.BoardLayout.base), the same order and places relative to each other, with the pipes between them shorter ---- */
   var LEFT = 534, RIGHT = 1315, TOP = 203, FLOOR = 793;
-  var ARR = { P: 760, sg: 780, pump: 70, let: 16, t: { spray: 720, acc: 704, si: 757, chg: 770 }, inv: 991, vw: 157, hx: 906, gap: 20, gov: 152, exh: 1204, cw: 425, row: 552, feed: 1090, riser: 46, right: 1304, ax: 970, feedX: 1026, low: 10, x1: 1312,
+  var ARR = { P: 760, sg: 780, pump: 70, let: 16, t: { spray: 720, acc: 704, si: 757, chg: 770 }, inv: 991, vw: 157, hx: 906, safe: 1, tight: 1, mx: 16, gap: 20, gov: 156, exh: 1204, slim: 1, dumpX: 1066, vctUp: [1218, 672, 88, 88, 1184], cw: 425, train: [1034, 8, 4], right: 1304, ax: 970, low: 10, x1: 1312,
     wall: [540, 942, 206, 225], fans: [[566, 342], [587, 342], [566, 363], [587, 363]] };
   /* the readings: x, y (r: the right edge), how (1 one line), its line, and whether it stands there at rest. The system, and what brings a hidden one up, come from the desktop's table */
   var AT = {
     bdCtmtPress: [536, 202, '', [[556, 250], [556, 316]], 1], imrpk4pjcpd: [556, 379, '', [[590, 427], [590, 462]], 1], imrr4fnxhlc: [714, 435, '1r', [[706, 459], [706, 573]], 1], imrr4g29a7c: [786, 660, '1', [[884, 661], [884, 643]], 1],
-    ims3wm0d0bu: [880, 204, '1', [[888, 225], [888, 274]], 1], imrppeh5hkb: [1312, 204, '1r', [[1270, 225], [1270, 262]], 1], ims3xp168iy: [1052, 339, '', [[1080, 387], [1080, 440]], 1], imrsgkz4lq0: [1122, 604, '1r', [[1048, 604], [1048, 537]], 1], ims2jva1ff5: [954, 628, '1', [[990, 650], [990, 656]], 1],
+    ims3wm0d0bu: [968, 204, '1', [[1020, 225], [1020, 274]], 1], imrppeh5hkb: [1312, 204, '1r', [[1270, 225], [1270, 262]], 1], ims3xp168iy: [1108, 342, '', [[1136, 390], [1136, 426]], 1], imrsgkz4lq0: [1130, 629, '1', [[1136, 630], [1136, 613]], 1], ims2jva1ff5: [954, 628, '1', [[990, 650], [990, 656]], 1],
     imrmstovyli: [946, 577, '', [[985, 577], [985, 560]]], imsgti0gnpf: [1311, 631, '1r', [[1244, 650], [1244, 656]]], imsgti1p0rm: [786, 688, '1', [[782, 698], [778, 686]]], ims3w1cb6jc: [786, 710, '1', [[782, 720], [774, 734]]], imrppyp0wfo: [764, 746, '1', [[761, 756], [746, 750]]], imrpq0n2ujv: [764, 767, '1', [[761, 777], [746, 768]]],
     ims2jf7fv7m: [652, 254, 'r', [[654, 266], [672, 266]]], imrsgch20pv: [652, 296, 'r', [[654, 288], [692, 288]]], bdPrtPress: [652, 338, 'r', [[654, 346], [686, 346], [686, 328]]], bdSafetyStatus: [684, 213, '1', [[747, 234], [747, 298]]], imsgt6qmdgx: [713, 352, 'r', [[714, 362], [720, 362]]], ims5gq44zgr: [713, 397, 'r', [[714, 416], [760, 416]]],
-    bdAdvPct: [944, 229, '1', [[941, 240], [934, 244]]], '=imrpp99kx2y': [950, 305, 'n1', [[968, 306], [968, 298]]], imsgunuyvon: [1012, 356, 'r', [[1005, 356], [1011, 342]]], imrppej8ulo: [1048, 305, '', [[1057, 306], [1057, 296]]], bdTurbRpm: [1198, 326, '', [[1206, 328], [1206, 312]]], imro6qutiht: [598, 336, '', [[596, 372], [546, 384], [546, 640]]],
+    bdAdvPct: [888, 236, '1r', [[890, 246], [896, 246]]] /* left of its outlet: the safety valve stands on the other side */, '=imrpp99kx2y': [952, 312, 'n1', [[986, 313], [986, 305]]], imsgunuyvon: [1012, 346, 'r', [[1011, 358], [1020, 358]]] /* over its valve: the feed pump stands under it */, imrppej8ulo: [1034, 302, '', [[1057, 306], [1057, 296]]], bdTurbRpm: [1198, 326, '', [[1206, 328], [1206, 312]]], imro6qutiht: [598, 336, '', [[596, 372], [546, 384], [546, 640]]],
     ims3w1lj7n6: null, bdSealInjection: null, imrmsu1bl4r: null, imrqrouhrdr: null, imsgteavgid: null, ims5gprvl7n: null };   // null: only beside its control, there is no room for it at this size
   function wanted() {
     if (!asked || !window.matchMedia) return false; var w = window.innerWidth, h = window.innerHeight;
@@ -109,7 +109,7 @@
     });
     if (!pin.querySelector('.cc-row')) pin.hidden = true;
   }
-  function tanks() { [].forEach.call(A.el.stage.querySelectorAll('.cc-tank'), function (t, i) { if (i) put(t, 'Volume tank'); }); }
+  function tanks() { [].forEach.call(A.el.stage.querySelectorAll('.cc-tank'), function (t, i) { if (!i) return; put(t, 'Volume tank'); var b = LAY.at.imrmsjta95r; t.classList.add('bp-two'); t.style.left = b.x + 'px'; t.style.width = b.w + 'px'; t.style.top = b.y + 20 + 'px'; }); }
 
   /* ---- touch ----
    * A press on the plant opens a tab and nothing else (board_cards.js holds it back from the machines). A control that moves while it is held starts only after the finger has stood still on it for a moment, so a

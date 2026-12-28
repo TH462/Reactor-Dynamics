@@ -321,6 +321,7 @@ function runSuite(TS, rec, quiet) {
   ck('reactor_period_s is a real number (possibly Infinity), never dropped to undefined',
      typeof ts.reactor_period_s === 'number', ts.reactor_period_s + ' s');
   ck('secondary pressure is the SG\'s', Math.abs(ts.steam_pressure_mpa - B.sr.P_sec) < 1e-12, '');
+  ck('the low-pressure share is the turbine\'s (turbine_lp_power_pct)', typeof ts.turbine_lp_power_pct === 'number' && ts.turbine_lp_power_pct === B.tr.lp_power_pct && ts.turbine_lp_power_pct > 0, String(ts.turbine_lp_power_pct));
   ck('electrical output is the turbine\'s', Math.abs(ts.mwe_output - B.tr.mwe_output) < 1e-12,
      ts.mwe_output.toFixed(2) + ' MWe');
   ck('...and they are plant-sized, not placeholders',
@@ -988,6 +989,7 @@ runSuite(TS, rec, false);
 var pass = rec.filter(function (r) { return r.ok; }).length, fail = rec.length - pass;
 
 var MUTATIONS = [
+  ['the low-pressure share is not forwarded', "put('turbine_lp_power_pct', tb.lp_power_pct);", ""],
   ['the lower plenum void echoes the core (the vessel would drain with the core)',
    "nodeAlpha(nd, sys.P, 'lower_plenum'));", "nodeAlpha(nd, sys.P, 'core'));"],
   ['the downcomer void echoes the lower plenum (a refill would not show)',

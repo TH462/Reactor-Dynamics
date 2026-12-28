@@ -80,16 +80,23 @@
     if (/ted2hiw/.test(cfg.ports[0].id)) { var q = IN; IN = OUT; OUT = q; }
     var pin = '~ptmrqteexd9e', pout = '~ptmrqted2hiw';
     // the header in along the top, the header out along the bottom and up to the feed pump
+    if (cfg.through) {   // in level on the right, over both beds and down through them, out level on the left: one way, no pipe back over it
+      var over = cfg.through === 'top', y0 = over ? 6 : IN, y1 = OUT; if (!over) IN = T.W; top = y0 + 6; bot = y1 - 4.5;   // 'top': from above, straight into the second bed and along to the first
+      if (over) kids.push(T.run(pin, [[IN, 0], [IN, y0], [xs[0], y0], [xs[0], top + 3]], 8), T.run(pin, [[IN, y0 + 2.4], [IN, top + 3]], 5, y0));
+      else kids.push(T.run(pin, [[IN, y0], [xs[0], y0], [xs[0], top + 3]], 8), T.run(pin, [[xs[1], y0 + 2.4], [xs[1], top + 3]], 5, IN - xs[1]));
+      kids.push(T.run(pout, [[0, y1], [xs[1], y1], [xs[1], bot - 3]], 8), T.run(pout, [[xs[0], y1 - 2.4], [xs[0], bot - 3]], 5, xs[0]));
+    } else {
     if (Math.abs(xs[1] - IN) > 1) {   // a header over both beds, the pipe joined to it from above, bore to bore
       var riser = T.run(pin, [[IN, 0], [IN, 5]], 8); xs.forEach(function (x) { kids.push(T.run(pin, [[IN, 6], [x, 6], [x, top + 3]], 5, 6)); }); kids.push(riser);
     } else kids.push(T.run(pin, [[IN, 0], [IN, top + 3]], 8), T.run(pin, [[IN - 2.4, 6], [xs[0], 6], [xs[0], top + 3]], 5, 8.4));
     kids.push(T.run(pout, [[OUT, 0], [OUT, 51.5], [xs[1], 51.5], [xs[1], bot - 3]], 8), T.run(pout, [[xs[0], 49.1], [xs[0], bot - 3]], 5, 51.5 + Math.abs(xs[0] - OUT)));
+    }
     xs.forEach(function (x) {
       var o = T.vessel(x - w / 2, top, w, bot - top, 8), inner = T.vessel(x - w / 2 + 3, top + 3, w - 6, bot - top - 6, 6), beads = [], i;
       // one stroke of round dots a colour, not 26 circles: the lines beside them move, so the bed is drawn again in every paint
-      ['#c39a56', '#8c6a36'].forEach(function (c, k) { var p = ''; for (i = 0; i < 26; i++) if (!(i % 3) === !!k) p += 'M' + (x - 10 + (i * 7 % 21)) + ',' + (28 + (i * 5 % 15)) + ' h0.01 '; beads.push(h('path', { d: p, fill: 'none', stroke: c, strokeWidth: 2.6, strokeLinecap: 'round' })); });
+      ['#c39a56', '#8c6a36'].forEach(function (c, k) { var p = ''; for (i = 0; i < 26; i++) if (!(i % 3) === !!k) p += 'M' + (x - 10 + (i * 7 % 21)) + ',' + (top + 16 + (i * 5 % 15)) + ' h0.01 '; beads.push(h('path', { d: p, fill: 'none', stroke: c, strokeWidth: 2.6, strokeLinecap: 'round' })); });
       kids.push(T.path(o, T.round(x - w / 2, x + w / 2), { stroke: HI, strokeWidth: 1 }), T.path(inner, INNER),
-        h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 15, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: 27, width: w, height: 20, fill: '#a57f43' }), beads),
+        h('g', { clipPath: T.clip(inner), 'data-no-outline': '1' }, h('rect', { 'data-role': 'polisher-water', x: x - w / 2, y: top, width: w, height: 15, fill: '#2a6fb8' }), h('rect', { x: x - w / 2, y: top + 15, width: w, height: 20, fill: '#a57f43' }), beads),
         T.box(x - w / 2 - 1.5, top + 9, w + 3, 3, PLATE, 0.5));
     });
     var W8 = null, water = [];
@@ -146,6 +153,16 @@
 
   RD.BoardComps['Volume Control Tank'] = { build: function (cfg, env) {
     var T = shop(cfg, env), out = cfg.ports[0].id === 'ptmrqtdq8ikl' ? cfg.ports[0] : cfg.ports[1], inn = out === cfg.ports[0] ? cfg.ports[1] : cfg.ports[0];
+    if (cfg.through) {   // in level at its left end, out under it (the new desktop board): the loop reads as letdown, tank, charging
+      var x1 = 8, w1 = T.W - 16, b1 = T.H - 8, c1 = x1 + w1 / 2; T.face = x1 + w1;
+      return T.done([T.run('~' + inn.id, [[0, inn.off], [x1 + 3, inn.off]], 4), T.run('~' + out.id, [[out.off, T.H], [out.off, b1 - 3]], 4),
+        T.path(T.vessel(x1, 2, w1, b1 - 2, 11), T.round(x1, x1 + w1, true), { stroke: HI, strokeWidth: 0.9 }), T.box(x1 - 1, 12, w1 + 2, 2.6, STEEL, 0.5), T.box(x1 - 1, b1 - 12.5, w1 + 2, 2.6, STEEL, 0.5)], [T.title(x1 + 6, 15.5, 10, '0.06em')]);
+    }
+    if (cfg.upright) {   // in at the top, out at the bottom, as the drawings of the real system have it
+      var w2 = T.W - 2, b2 = T.H - 8; T.face = 1 + w2;
+      return T.done([T.run('~' + inn.id, [[inn.off, 0], [inn.off, 9]], 4), T.run('~' + out.id, [[out.off, T.H], [out.off, b2 - 3]], 4),
+        T.path(T.vessel(1, 7, w2, b2 - 7, 11), T.round(1, 1 + w2), { stroke: HI, strokeWidth: 0.9 }), T.box(0, 18, w2 + 2, 2.6, STEEL, 0.5), T.box(0, b2 - 13.5, w2 + 2, 2.6, STEEL, 0.5)], [T.title(7, 22, 10, '0.06em')]);
+    }
     var x = out.off + 9, w = inn.off - 10 - x, m = x + w / 2, H = cfg.bare ? T.H : 105; T.face = x + w;
     var kids = [T.run('~' + out.id, [[out.off, 0], [out.off, H - 7], [m, H - 7], [m, H - 17]], 4), T.run('~' + inn.id, [[inn.off, 0], [inn.off, 24], [x + w - 1, 24]], 4),
       T.box(x + 8, H - 21, 6, 20, DARK), T.box(x + w - 14, H - 21, 6, 20, DARK), T.box(x + 5, H - 3, 12, 3, PLATE), T.box(x + w - 17, H - 3, 12, 3, PLATE),

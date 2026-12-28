@@ -65,6 +65,7 @@
   var GEOM = {
     small:  { d: 4,  e: 12, tip: 10.3, r0: 11.3, rm: 14.5, w: 2.6, out: 20, inn: 22, bolt: 0.95 },
     medium: { d: 8,  e: 18, tip: 15.8, r0: 17,   rm: 22.5, w: 3.6, out: 30, inn: 30, bolt: 1.5 },
+    compact: { d: 8, e: 15, tip: 13.4, r0: 14.5, rm: 19,   w: 3.1, out: 26, inn: 26, bolt: 1.3 },   // the medium pump at 85 % on the same pipe: the feed train of the 1.13 board (owner, 2026-12-28)
     large:  { d: 12, e: 15, tip: 17,   r0: 18.2, rm: 22.5, w: 4.2, out: 40, inn: 35, bolt: 1.8 }
   };
   var TIP = 33.84;   // the wheel's radius in its own drawing units
@@ -80,7 +81,7 @@
     var fluid = cfg.fluid || 'coldLeg';
     var portSize = (cfg.psize && cfg.psize !== 'auto') ? cfg.psize
       : ((fluid === 'coldLeg' || fluid === 'hotLeg') ? 'large' : 'medium');
-    var G = GEOM[portSize] || GEOM.medium;
+    var G = GEOM[cfg.casing] || GEOM[portSize] || GEOM.medium;
     var suctionAngle = cfg.suctionAngle == null ? 180 : cfg.suctionAngle;
     var dischargeAngle = cfg.dischargeAngle == null ? 270 : cfg.dischargeAngle;
     var outDir = angleToDir(dischargeAngle), inDir = angleToDir(suctionAngle);

@@ -51,16 +51,18 @@
   /* One name per reading, wherever it stands: 'long|short', the short one in a small window. */
   var NAME = {
     imrr4fnxhlc: 'Hot leg|Hot', imrr4g29a7c: 'Cold leg|Cold', imsgteavgid: 'Coolant flow|Flow', imsgt6qmdgx: 'Spray', ims5gprvl7n: 'Heaters', ims5gq44zgr: 'Water', imsgt98wjjc: 'Steam temperature|Steam temp', bdSgPress: 'Steam pressure',
-    ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Pump pressure|Pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Governor|Gov.', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
+    ims3wm0d0bu: 'Steam flow|Steam', imrsgkz4lq0: 'Feed flow|Feed', imrmstovyli: 'Auxiliary feed|Aux. feed', imrmsu1bl4r: 'Auxiliary pump|Aux. pump', bdTurbRpm: 'Speed', imrppej8ulo: 'Control valve', imsgupfprkp: 'Steam to the turbine|Steam to turbine', ims3xp168iy: 'Vacuum',
     imsgti1p0rm: 'Charging|Charge', imsgti0gnpf: 'Letdown', bdSealInjection: 'Seal water|Seals', ims3w1cb6jc: 'Injection|Inject', ims3w1lj7n6: 'Pressure|Press.', imrppyp0wfo: 'Pressure|Press.', imrpq0n2ujv: 'Water left|Left', bdCtmtPress: 'Containment',
     imro6qutiht: 'Source range|Source', imro6rctcgm: 'Intermediate range', imro6qsncb9: 'Startup rate|Startup', ims2jf7fv7m: 'Relief valve|Relief', bdSafetyStatus: 'Safety valves|Safety', imrsgch20pv: 'Relief pipe|Pipe', bdPrtPress: 'Relief tank|Tank',
-    imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Valve', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
+    imsgunuyvon: 'Steam dump|Dump', bdAdvPct: 'To air', imrqrouhrdr: 'Polisher', '=imrpp99kx2y': 'Steam valve|MSIV', '=pvSgSafe': 'Steam safety|Safety', '=imrppb3kuav': 'Block valve', '=imrpp2g2m8k': 'Valve', '=imrppxt2aqd': 'Valve', '=temp': 'Temperature', '=fans': 'Cooling fans', '=cspray': 'Water spray',
     imro6qpci2d: 'ΔT hot − cold', bdTrefDev: 'ΔREF, temp minus target|ΔREF', bdDtMargin: 'Margin to trip', imrppq5r7kw: 'Holds', ims3xw3vue6: 'State', ims3w61jjbi: 'State', imrppztrng1: 'State', bdLetdownStatus: 'State', bdRhrCooldownRate: 'Cooldown rate',
     ims2jva1ff5: 'Boron', imrpk4pjcpd: 'Control rods|Rods', imrppeh5hkb: 'Output', imrzl4b7g9m: 'Reactor power', ims2immk7ks: 'Average coolant temp|Average coolant', ims2immxl2s: 'Subcooling margin', ims2immsvn6: 'Primary pressure', ims2immon9z: 'Pressurizer level', ims2imn1nny: 'Steam generator level|Steam gen. level'
   };
   var wide = false;   // while the desktop's panel is built: it has room for the long names also where the diagram is small
   function word(x) { var a = x.split('|'); return small && !wide && a[1] ? a[1] : a[0]; }
-  function nm(id) { return word(NAME[id] || ''); }
+  /* the desktop's diagram has no tab heading over a reading: there the name says by itself which part it belongs to (owner, 2026-12-28) */
+  var ALONE = { imrppej8ulo: 'Control valve|TCV' /* a low window has 76 units beside the valve; TCV as MSIV stands there */, ims3w1lj7n6: 'Injection pressure|Inj. press.', imrppyp0wfo: 'Accumulator|Accum.', bdCtmtPress: 'Containment pressure|Containment' };
+  function nm(id) { return word(pp() && ALONE[id] || NAME[id] || ''); }
 
   /* A reading's place, worked out by tools/board_card_outlines.js: [x, y, group, always, line, how]. x, y = its top left ('r' in how: top right). line =
    * points, the last one on the part. how: k the short name, 1 one line, r right-aligned, n no name (it stands inside its part), v a valve or dump
@@ -68,7 +70,7 @@
    * The zone behind each system is RD.BoardLayout zones(): straight sides, no two overlap, so a click is never ambiguous. */
   var TAGS;
   /* the parts a press on the plant finds for each machine of the panel */
-  var HIT = { 'Coolant pump': ['imrobpq4a70'], Pressurizer: ['pressurizer'], 'Relief valves': ['porv', 'imrsi2svtgn', 'bdSafetyValve', 'imrppb3kuav'], 'Main feed': ['imrobph7xrq', 'imrqvzbd9hd', 'imrqrnclhn'], 'Auxiliary feed': ['ims2k81zwi8', 'imrpp2g2m8k'], 'Main steam valve': ['imrpp99kx2y'], 'Steam dump': ['imrprmm4u5q'], 'Steam to air': ['imsgu6qi776'],
+  var HIT = { 'Coolant pump': ['imrobpq4a70'], Pressurizer: ['pressurizer'], 'Relief valves': ['porv', 'imrsi2svtgn', 'bdSafetyValve', 'imrppb3kuav'], 'Main feed': ['imrobph7xrq', 'imrqvzbd9hd', 'imrqrnclhn'], 'Auxiliary feed': ['ims2k81zwi8', 'imrpp2g2m8k'], 'Main steam valve': ['imrpp99kx2y', 'pvSgSafe'], 'Steam dump': ['imrprmm4u5q'], 'Steam to air': ['imsgu6qi776'],
     Turbine: ['turbineGenerator', 'imrr45syy4v'], Condenser: ['condenser', 'coolingTower'], Charging: ['imrqp87ueqb', 'imrmsjta95r'], 'Safety injection': ['imrobnzlha1', 'ims3vqox0fc'], Accumulator: ['imrppx5n1ay', 'imrppxt2aqd'], 'Cooldown system': ['pvRhrPump', 'pvCooler', 'pvRhrValve'], Boron: ['pvAcidTank'] };
 
   /* THE CONTAINMENT BUILDING, behind everything: one unbroken wall, dome and floor. Inside: reactor, coolant pump, pressurizer with its relief valves
@@ -161,8 +163,8 @@
     return L.map(function (m) { return { m: m, c: small && COL2[k] === m[0] }; });
   }
   /* what of the plant stays bright with it: the machines those keys move, their pipes, and the readings beside them */
-  var BRIGHT = {}; ('porv imrppb3kuav imrsi2svtgn imrobpq4a70 imrobnzlha1 ims3vqox0fc ims2k81zwi8 imrpp2g2m8k imrpp99kx2y imrprmm4u5q imsgu6qi776 imsgu622dld imsgu024ehh pms3ytv6lm2 pms3x1rbkod pms31ro0qi0 pms3kx59u4x pmsgu7y5cn4 pmsgu7yzs7q pmsgu7mar1c pmsgu16h63l pms3tcop5ni pms3tda86bw pms3tdwi5n9 '
-    + 'shell building ims3w1cb6jc imrmstovyli ims2jf7fv7m bdPrtPress imrsgch20pv =imrpp99kx2y imsgunuyvon bdAdvPct imsgteavgid bdCtmtPress bdSgPress imsgt98wjjc').split(' ').forEach(function (i) { BRIGHT[i] = 1; });
+  var BRIGHT = {}; ('pvSgSafe pvSgSafeTee pvToSafe porv imrppb3kuav imrsi2svtgn imrobpq4a70 imrobnzlha1 ims3vqox0fc ims2k81zwi8 imrpp2g2m8k imrpp99kx2y imrprmm4u5q imsgu6qi776 imsgu622dld imsgu024ehh pms3ytv6lm2 pms3x1rbkod pms31ro0qi0 pms3kx59u4x pmsgu7y5cn4 pmsgu7yzs7q pmsgu7mar1c pmsgu16h63l pms3tcop5ni pms3tda86bw pms3tdwi5n9 '
+    + 'shell building ims3w1cb6jc imrmstovyli ims2jf7fv7m bdPrtPress imrsgch20pv =imrpp99kx2y =pvSgSafe imsgunuyvon bdAdvPct imsgteavgid bdCtmtPress bdSgPress imsgt98wjjc').split(' ').forEach(function (i) { BRIGHT[i] = 1; });
   /* WHEN ITS TAB LIGHTS. An alarm lights the tab its controls are at home in; Emergency besides, only for these. Red: safety injection runs, containment pressure is at its highest alarm, or the reactor has tripped
    * and any other critical alarm stands. Yellow: containment pressure is high, or the reactor has tripped and coolant or steam generator water is going: subcooling, steam generator level or pressurizer level low.
    * After a plain trip pressure is low, the cooldown fast and the turbine tripped for a few minutes (Manuals/ch6 §6.1, "That is normal"): it stays dark.
@@ -230,6 +232,7 @@
     imro8k5pzem: 'imrppeh5hkb', ims3xf18pk8: 'bdRhrCooldownRate', imsgt1ebv1d: 'bdAdvPct' };   // and the turbine, cooldown system and steam-to-air cards, which this board does not draw at all
 
   /* two tiles whose words this board says its own way; the driver of today's board keeps its own (owner's writing review, 2026-12-25). The dump's line: what it holds, or, with no name before it, what state it is in */
+  var HOLDS = { TAVG: 'HOLDS TEMP', 'STM PRESS': 'HOLDS PRESSURE', 'LO TAVG': 'TOO COLD' };   // the 1.13 desktop, on its panel and on the diagram: what the dump does, not the name of a mode
   var HELD = { TAVG: 'Coolant temp', 'STM PRESS': 'Steam pressure' }, STATE = { 'LO TAVG': 'COOLANT TOO COLD' };
   function say(id, f) { var t = el.tiles[id] || (el.tiles[id] = tile(id)); [].forEach.call(t.childNodes, function (x) { if (x.nodeType === 3 && x.nodeValue.trim()) { var w = f(x.nodeValue.trim()); if (w !== x.nodeValue) x.nodeValue = w; } }); return t; }
   function words() {
@@ -259,14 +262,14 @@
     var F = RD.FailArt, N = RD.BoardLayout.LEAKS; if (!F) return; function of(k) { return k === F.stream.key ? F.stream : F.places[k]; }
     if (!LEAK0) { LEAK0 = {}; Object.keys(N).forEach(function (k) { LEAK0[k] = of(k).at; }); } Object.keys(N).forEach(function (k) { of(k).at = (on ? N : LEAK0)[k]; });
     var cold = on && !PH() && RD.BoardLayout.SETS[RD.BoardLayout.NOW].cold; if (cold) of('cold-leg').at = [Object.assign({}, N['cold-leg'][0], { pipe: cold })];
-    if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334, y: 190, angle: null })];   // the phone's steam flow stands over the pipe: there the leak goes down
+    if (on && PH()) of('steam-out').at = [Object.assign({}, N['steam-out'][0], { angle: 100 })], of('air').at = [Object.assign({}, N.air[0], { x: 334, y: 190, angle: null })]; else if (on && small && RD.BoardLayout.NOW === 'wide') of('steam-out').at = [Object.assign({}, N['steam-out'][0], { L: 34 })];   // a small window: steam flow stands over the pipe there   // the phone's steam flow stands over the pipe: there the leak goes down
   }
   function prepare(c, main) {
     on = which && main; open = null; page = 'reactor'; mark = null; el = null; deps = {}; if (!keep0) before = last = null; if (which) tables();
     document.documentElement.classList.toggle('cc-on', on); if (which) leaks();
     listKeys(); if (!on && which && document.getElementById('ccNeed')) document.getElementById('ccNeed').remove();   // the phone's board, or another plant's: nothing of this one stays
     var col = PP && PP.column(on && !!pp()); if (col) { c.keyHosts = (c.keyHosts || []).concat(col); if (RD.PwrBoard.columns) RD.PwrBoard.columns(); }
-    if (on) { size(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
+    if (on) { size(); leaks(); ctx = c; c.bounds = BOUNDS; c.doc = arranged(); }
   }
 
   /* the player made the window or the board another size: the layout that is right there, with the same tab open */
@@ -284,10 +287,10 @@
   /* today's board with its parts and pipes at this arrangement's places; every control tile stays in it, to be moved into the cards */
   function arranged() {
     var D = window.RD_PWR_BOARD_DOC, d = drv(), have = {}, put = {}, cp = function (o) { return JSON.parse(JSON.stringify(o)); }; if (d.docPatches) d.docPatches(D);
-    D.items.forEach(function (i) { have[i.id] = 1; }); var like = (RD.BoardSystems || {}).LIKE || {}, SYS = LAY.o.where === 'systems', by0 = {}; Object.assign(ACT, SYS ? ACT1 : ACT0); if (SYS) RD.BoardSystems.hook(d, function () { return on && !!el && LAY && LAY.o.where === 'systems'; }); (d.extraItems() || []).forEach(function (i) { if (!have[i.id]) D.items.push(i); });
+    D.items.forEach(function (i) { have[i.id] = 1; }); var like = (RD.BoardSystems || {}).LIKE || {}, SYS = LAY.o.where === 'systems', by0 = {}; Object.assign(ACT, SYS ? ACT1 : ACT0); var NEW = SYS || LAY.o.safe; if (NEW) RD.BoardSystems.hook(d, function () { return on && !!el && LAY ? LAY.o.where === 'systems' ? 'systems' : LAY.o.safe ? 'steam' : '' : ''; }); (d.extraItems() || []).forEach(function (i) { if (!have[i.id]) D.items.push(i); });
     LAY.items.forEach(function (q) { put[q[0]] = q[1]; });
-    var gone = {}, items = D.items.filter(function (i) { if (i.kind === 'component' && !put[i.id] && !/Indicator/.test(i.comp)) gone[i.id] = 1; return !gone[i.id]; }).map(function (i) { return Object.assign(cp(i), put[i.id]); }); if (SYS) { D.items.forEach(function (i) { by0[i.id] = i; }); LAY.items.forEach(function (q) { if (!by0[q[0]]) items.push(Object.assign(like[q[0]] ? cp(by0[like[q[0]]]) : {}, { id: q[0], clickable: false }, q[1])); }); }
-    return { grid: D.grid, items: items, pipes: LAY.pipes.map(function (q) { var o = cp(D.pipes.filter(function (z) { return z.id === (SYS && like[q[0]] || q[0]); })[0]); o.id = q[0]; o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; o.flowDir = q[6]; return o; }) };
+    var gone = {}, items = D.items.filter(function (i) { if (i.kind === 'component' && !put[i.id] && !/Indicator/.test(i.comp)) gone[i.id] = 1; return !gone[i.id]; }).map(function (i) { return Object.assign(cp(i), put[i.id]); }); if (NEW) { D.items.forEach(function (i) { by0[i.id] = i; }); LAY.items.forEach(function (q) { if (!by0[q[0]]) items.push(Object.assign(like[q[0]] ? cp(by0[like[q[0]]]) : {}, { id: q[0], clickable: false }, q[1])); }); }
+    return { grid: D.grid, items: items, pipes: LAY.pipes.map(function (q) { var o = cp(D.pipes.filter(function (z) { return z.id === (NEW && like[q[0]] || q[0]); })[0]); o.id = q[0]; o.from = q[1]; o.to = q[2]; o.phase = q[3]; o.size = q[4]; o.waypoints = q[5]; o.flowDir = q[6]; return o; }) };
   }
 
   /* ---- one source for every copy of a reading: what the board's own tile shows ---- */
@@ -311,11 +314,15 @@
     if (id === '=cool') return RD.BoardSystems.word('cooler', s);
     if (id === '=rhr' && LAY.o.where === 'systems') { var wr = RD.BoardSystems.word('cooldown', s); return { n: wr.n, u: '', c: wr.c, odd: wr.odd }; }
     if (id === '=rhr') return { n: F.rhr_valve_open ? F.rhr_running === true ? 'RUNNING' : 'ALIGNED' : 'ISOLATED', u: '', c: '', odd: !!F.rhr_valve_open };
-    if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + (nb > 1 ? ' trips blocked' : ' trip blocked') : '', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
+    if (id === '=trip') { var B = (s.rps_state || {}).trip_block_status || {}, b = Object.keys(B).filter(function (k) { return B[k] && B[k].blocked; }), nb = b.length, off = F.rps_scrammed === true, bad = b.some(function (k) { return !B[k].permissive && !(k === 'sr_high' && F.intermediate_range > (B[k].permissive_amps || 1e-10)); });   /* a block the plant allows at this power and pressure is the normal state and stands with All alone; the source range's own permission reads false again once its detector is off */ return { n: off ? 'TRIPPED' : nb ? nb + ' blocked' : 'Ready', u: '', c: off ? '#ff8a72' : bad ? '#ffd166' : '', odd: off || bad }; }
     if (id === '=flowpct') { var fp = small ? flow(plain(FLOW), s) : {}; return { n: (fp.p || '').replace(' %', ''), u: fp.p ? '%' : '', c: fp.c || '' }; }   // a small window: the diagram has gpm alone
+    if (id === '=h2') { var h2 = F.ctmt_h2, hh = h2 >= 4.1; return { n: h2 == null ? '\u2014' : h2.toFixed(1), u: '%', c: hh ? '#ffd166' : '', odd: hh }; }   // hydrogen in the building's air; yellow from the plant's own alarm
+    if (id === '=rodroom') { var rm = F.rod_limit_margin, pw = F.power_range > 5 && F.rps_scrammed !== true && rm != null, tight = pw && rm < 10; return { n: pw ? String(Math.round(rm)) : '\u2014', u: pw ? 'steps' : '', c: tight ? '#ffd166' : '', odd: tight, near: pw && rm <= 20 }; }   // steps the control rods may still go in; it counts only while the reactor makes power
     if (id === '=cspray') return { n: F.ctmt_spray_active ? 'Spraying' : 'Ready', u: '', c: '' };
+    if (id === '=pvSgSafe') { var sv = valve('pvSgSafe', s), up = sv === 'Open'; return { n: sv, u: '', c: up ? '#ffd166' : '', odd: up }; }   // shut is its ordinary state; open it shows with Main too
     if (id.charAt(0) === '=') { var w = valve(id.slice(1), s); return { n: w, u: '', c: '', odd: false, shut: !!w && w !== 'Open' }; }
     if (id === FLOW) return flow(plain(id), s);
+    if (id === 'imro6qsncb9' && pp()) { var sv0 = F.startup_rate, sq = plain(id), low = !(F.power_range > 5), k0 = !low || sv0 == null ? '' : RD.BoardGauges.colors.num[sv0 > 1 ? 'trip' : sv0 > 0.7 ? 'alarm' : 'best']; return { n: sq.n, u: sq.u, c: k0, odd: sq.odd || low && sv0 > 0.7 }; }   // green to 0.7, yellow to 1, red above 1 DPM; at power it says nothing
     return plain(id);
   }
   /* Coolant flow: the board's own tile has the meter's percent, and its colour is the low-flow trip's; here gpm, and the percent made from it (RD.BoardSystems.LOOP) */
@@ -370,7 +377,7 @@
     el = { stage: stage, col: pp() ? PP.col() : null, tabs: {}, bodies: {}, lend: [], copies: [], said: [], tags: {}, tiles: {}, hue: {}, near: null };
     Object.keys(LAY.flip).forEach(function (i) { tile(i).classList.add('cc-flip'); });
     var sys = LAY.o.where === 'systems';
-    if (sys) { [['pvAcidTank', small ? 'Acid' : 'Boric acid', 0, small ? 16 : 10, 52], ['imrmsjta95r', small ? 'Volume' : 'Volume tank', 16, 13, 84], ['pvEdgeSi', small ? 'Injection' : 'Injection water', 12, small ? -24 : -26, small ? 100 : 124], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? -97 : -74, small ? -72 : -73, small ? 78 : 66], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (a[1] === 'Boric acid' || a[1] === 'Makeup water') t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
+    if (sys) { [['pvAcidTank', small ? 'Acid' : 'Boric acid', 0, small ? 16 : 10, 52], ['imrmsjta95r', 'Volume tank', 1, small ? 17 : 23.5, 54], ['pvEdgeSi', small ? 'Injection' : 'Injection water', 12, small ? -26 : -19.8, small ? 100 : 124], ['pvEdgeMake', small ? 'Makeup' : 'Makeup water', small ? 10 : 10, small ? -44 : -44, small ? 78 : 66], ['ims3vqox0fc', 'Injection', 0, 20, 54]].forEach(function (a) { var b = LAY.at[a[0]]; if (!b) return; var t = el.stage.appendChild(mk('div', 'cc-tank', a[1])); t.setAttribute('data-of', a[0]); if (/^pvEdge/.test(a[0])) t.classList.add('cc-from'); if (/^(Boric acid|Makeup water|Volume tank)$/.test(a[1])) t.classList.add('cc-two'); at(t, b.x + a[2], b.y + a[3], a[4]); }); }
     else [['ims3vqox0fc', small ? 'ECCS' : 'ECCS tank'], ['imrmsjta95r', 'Volume control']].forEach(function (a) { var b = LAY.at[a[0]], f = LAY.flip[a[0]], w = a[0] === 'ims3vqox0fc' ? 73 : b.w - 34, x = a[0] === 'ims3vqox0fc' ? b.x + (f ? b.w - 73 : 0) : b.x + 17; at(stage.appendChild(mk('div', 'cc-tank', a[1])), x, b.y + (b.h - (small ? 20 : 17)) / 2 + (a[0] === 'ims3vqox0fc' ? 3 : -4), w); });
     wide = false; GAUGES.forEach(function (g, i) {
       var t = tile(g), W = nm(g).replace('Average coolant temp', 'Coolant temp').replace('Average coolant', 'Coolant temp').replace('Steam generator level', 'Steam gen. level').replace('Subcooling margin', small ? 'Subcooling margin' : 'Subcooling');
@@ -395,7 +402,7 @@
     wide = false;
     /* the readings at their places */
     Object.keys(TAGS).forEach(function (id) {
-      if (!TAGS[id]) return; var t = TAGS[id], how = t[5] || '', e = mk('div', 'cc-tag' + (how.indexOf('1') >= 0 ? ' cc-line1' : '') + (how.indexOf('r') >= 0 ? ' cc-r' : ''));
+      if (!TAGS[id]) return; var t = TAGS[id], how = t[5] || '', e = mk('div', 'cc-tag' + (how.indexOf('1') >= 0 ? ' cc-line1' : '') + (how.indexOf('r') >= 0 ? ' cc-r' : '') + (how.indexOf('c') >= 0 ? ' cc-c' : ''));
       if (how.indexOf('r') >= 0) { e.style.right = (2400 - t[0]) + 'px'; e.style.top = t[1] + 'px'; } else at(e, t[0], t[1]);
       if (how.indexOf('n') < 0) e.appendChild(mk('span', 'cc-lab', how.indexOf('k') >= 0 ? NAME[id].split('|')[1] : nm(id))); else e.setAttribute('aria-label', nm(id));
       e.appendChild(copy(id)); e.setAttribute('data-tag', id); if (how.indexOf('n') >= 0) e.classList.add('pp-in'); e.tabIndex = 0; e.title = nm(id);
@@ -492,7 +499,7 @@
    * does not control it ("Don't use dimming for issue highlight that should be done using the boards colors yellow and red"). So a machine in trouble dims like the rest;
    * a figure or a name that is yellow or red, or that a walkthrough points at, keeps its full colour. Hovering a zone brings it up.
    * At rest nothing is dimmed: only the player's own choice of a tab dims the others. */
-  var TEES = { ims2kt7fu64: 'primary', ims2k3q7ehq: 'primary', ims2k1rhzh3: 'primary', bdSprayTee: 'primary', ims3yt5oyp8: 'primary', ims3x2n4o2p: 'primary', imsgu024ehh: 'secondary', imsgu622dld: 'secondary', ims31q71cmu: 'secondary', ims3x01kvp4: 'inventory' };
+  var TEES = { ims2kt7fu64: 'primary', ims2k3q7ehq: 'primary', ims2k1rhzh3: 'primary', bdSprayTee: 'primary', ims3yt5oyp8: 'primary', ims3x2n4o2p: 'primary', imsgu024ehh: 'secondary', imsgu622dld: 'secondary', pvSgSafeTee: 'secondary', ims31q71cmu: 'secondary', ims3x01kvp4: 'inventory' };
   function level(k, id) { var n = el.near; return !open ? (n && n !== k && !(n === 'emergency' && BRIGHT[id]) ? 1 : 0) : k === open || k === n || (BRIGHT[id] && (open === 'emergency' || n === 'emergency')) ? 0 : 2; }   // 0 full, 1 a little back, 2 back
   function set(e, v) { if (e && e.__ccDim !== v) { e.__ccDim = v; e.classList.toggle('cc-dim', v === 2); e.classList.toggle('cc-dim1', v === 1); } }
   function dim() {
@@ -642,7 +649,7 @@
   function guide() {
     if (!el) return; if (pp()) RD.PwrBoard.glow.halos(); var want = {}, lit = {};
     GLOW.forEach(function (c) { [].forEach.call(all('.' + c), function (h) {
-      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id; if (pp() && KEYOF[id]) id = KEYOF[id];
+      var t = h.closest('[data-item]'), id = t && t.getAttribute('data-item'); if (!id) return; id = SAME[id] || id; if (pp() && KEYOF[id]) id = KEYOF[id]; if (pp() && id === 'imrppq5r7kw' && TAGS.imsgunuyvon) lit.imsgunuyvon = 1;   // what the dump holds stands under its opening
       if (TAGS[id] || el.rows && el.rows[id]) lit[id] = 1; if (lit[id] && pp() && !homeOf[id]) return;   // it stands in the diagram, not under a tab
      
       var g = homeAt(id); var hid = PH() && PH().sheet() && c === 'ckl-step-glow'; /* a card stands over the open tab: its key brings the control back */ if (!TABS[g] || !hid && (g === page || t.closest('.cc-slot')) || (TAGS[id] && c !== 'ckl-step-glow')) return; want[g] = (c === 'ckl-step-glow' || c === 'bd-key-press' || h.classList.contains('ckl-act')) && !h.classList.contains('ckl-step-done') ? 'press' : want[g] || 'see';
@@ -694,10 +701,11 @@
   function tick(s) {
     if (s && on && el && LAY && LAY.o.where === 'systems') RD.BoardSystems.paint(s, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); }, el.stage);
     if (!on || !el || !s) return; slots(s); going(s);
-    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
+    building(s); if (pp()) { C1.tripped((s.instruments || {}).rps_scrammed === true); say('bdDtMargin', function (w) { return w.replace(/^.* MGN /, ''); }); say('imrppq5r7kw', function (w) { return HOLDS[w] || w; }); if (!C1.OLD) say('ims3wy5oym4', function (w) { return w.replace(/ \d+\u2192$/, ''); }); } else words(); put(el.advU, (s.control_state || {}).adv_mode === 'manual' ? '%' : si() ? 'MPa' : 'psi'); var seen = {};
     el.copies.forEach(function (c) { var v = seen[c.id] || (seen[c.id] = src(c.id, s)); put(c.n, v.n); put(c.u, v.u); if (c.p) put(c.p, v.p || ''); if (c.c !== v.c) c.e.style.color = c.c = v.c; var t = tile(c.id), k = t ? t.classList : null;   /* yellow while driven, the red flash of a refused press: the copy is the one seen */
       ['bd-val-moving', 'bd-val-refused'].forEach(function (q) { var y = !!k && k.contains(q); if (c[q] !== y) c.e.classList.toggle(q, c[q] = y); }); });
     if (pp()) Object.keys(OFF).forEach(function (i) { var t = tile(i), v = src(i, s), c = v.n === OFF[i][0] ? tone(OFF[i][1]) : ''; if (t && t.__tone !== c) { t.__tone = c; t.classList.toggle('pp-tone', !!c); t.style.setProperty('--tone', c); } });
+    if (RD.BoardWires) RD.BoardWires.tick(s, el, function (i) { return el.tiles[i] || (el.tiles[i] = tile(i)); });
     el.seen = seen; Object.keys(el.tags).forEach(function (i) { el.tags[i].v = seen[i]; }); tags(); if (!el.grow) fit();
     el.said.forEach(naming); marks(); bits(); var C = s.instruments || {}, P = s.rps_state || {}, off = C.rps_scrammed === true, why = off && ctx.tripLabel ? ctx.tripLabel(P.last_trip_reason) || '' : '';
     put(el.trip, off ? 'Reactor tripped' : 'Not tripped'); put(el.why, off ? why : 'Reactor'); el.trip.parentNode.classList.toggle('cc-tripped', off);

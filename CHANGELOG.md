@@ -30,6 +30,70 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — lines from a mode key to its number box, and the control valve's name (2026-12-28)
+
+- **A lit line joins the mode key in use to the number box it makes count:** green from AUTO, yellow from MANUAL, the box framed in the same colour. Pressurizer heaters and spray (AUTO to the pressure setting, MANUAL to its percent box), SG FEED, STEAM DUMP, ATMOS DUMP; desktop panel and phone. A mode without a number has no line. A box nothing reads now is gray.
+- **The turbine's steam valve is called Control valve,** as at Ginna and by the NRC; it was "Governor". The text under the pointer gives both names, the walkthroughs and the new board's manual say "turbine control valve". In a low window (1366 x 768) the diagram says TCV, as it says MSIV there. The board of 1.12 keeps its label.
+- **On the phone the unit of a number box stands in its bottom right corner;** "psi" stood against the last digit.
+
+### For 1.13, not 1.12 — a tidier feedwater line (2026-12-28)
+
+- **Condenser, condensate pump and polisher stand under each other, and the feed pump is the bend at the height of the steam generator's inlet:** the water goes in from below and out level into the steam generator. Desktop and phone. The board of 1.12 keeps its drawing.
+- The condensate pump and the feed pump are 15 % smaller.
+- With auxiliary feed alone the feed pump is gray like its pipe; it stood blue between two gray pipes.
+- Vacuum stands under the condenser, Polisher right of its vessels, Feed flow under its pipe; the volume tank stands a little further right. On the phone Dump stands over its valve.
+
+### For 1.13, not 1.12 — a tidier turbine area (2026-12-28)
+
+- **The steam dump valve lies in the level pipe to the condenser,** its actuator upright; it hung in the pipe's drop. Desktop and phone. The board of 1.12 keeps its drawing.
+- **The readings round the turbine stand in one row over the steam line:** To air, Safety, Governor, Speed, Output, each name over its value, over its own part and without a line. Steam valve, Steam flow and Dump stand under the line at theirs, Vacuum at the condenser's foot. In a low window (1366 x 768) the row is Steam and Output.
+- **A word stands there only when something is not normal:** TRIPPED at Speed, MAN at To air. HOLDS TEMP or HOLDS PRESSURE is the second line of Dump; the separate "Dump control" is gone. "To turbine" left the diagram; it is in the Indications tab and the scanner.
+- **BORON on the control panel no longer runs into a figure of four digits;** it overlapped by up to 3 px in a large break.
+- The blue frame of a step stands clear of the letters at every reading; at 14 it ran through them.
+- The volume tank stands upright on the phone too.
+- In a low window the panel's page At power no longer scrolls by 2 px, and Load's lower arrow is 24 px high.
+
+### For 1.13, not 1.12 — the new board in one piece (2026-12-28)
+
+- **On a computer whose letters are much wider (most Linux machines) no reading runs into another** or over a pipe: they stand closer together there.
+- The coloured frames round Containment pressure, Injection and Relief valve no longer run through their letters.
+- "to 100" beside Output during a load change stays inside the diagram at 1600 x 1000.
+- The phone of the present board (1.12) says Injection pressure and Auxiliary pump, as the new board does, where it said Pump pressure twice.
+
+### For 1.13, not 1.12 — the turbine's two parts and the drum between them (2026-12-28)
+
+- **The turbine is drawn as it is built:** steam enters the high-pressure part in the middle and leaves it at both ends, goes up into a drum that dries it and heats it again, then into the low-pressure part and down into the condenser. Desktop and phone. The board of 1.12 keeps its drawing.
+- **The drum and the low-pressure part brighten and fade about 5 seconds after the high-pressure part** when the load changes, as the plant computes it.
+- To turbine stands over the turbine, Speed and Output a little further right.
+- The frames round readings no longer run through their letters (Steam safety, Steam valve, Relief valve, Speed, Coolant flow).
+- In a low window (1366 x 768) "Speed ... TRIPPED" is no longer cut at the right edge.
+
+### For 1.13, not 1.12 — the steam line's valves (2026-12-28)
+
+- The turbine governor, the steam dump, the main steam valve and the atmospheric dump show their own insides, each at the position the plant gives it. The board of 1.12 keeps its shapes.
+- **The steam generator's safety valve is on the diagram,** desktop and phone, between the atmospheric dump and the main steam valve. It opens and blows steam when the plant's first safety valve lifts, at 1099 psi (7.58 MPa). On the desktop it has a reading, Steam safety, Open or Shut. No steam is drawn running into the main steam valve while that valve is shut.
+- **The readings of the steam line have clear names and places of their own:** Steam safety, Steam valve (was Valve), To turbine (was Turbine steam), Governor, Dump. None covers a valve.
+
+### For 1.13, not 1.12 — readings you need not guess at (2026-12-28)
+
+- **With Readings on All every reading says by its name which part it belongs to.** The readings of the containment stand together in the top of the dome, by the fans: Air, Containment pressure, Hydrogen, Fans, Containment spray. The valves are named: Block valve, Accumulator valve, Auxiliary feed valve. Accumulator and Injection pressure were both called Pressure. Seal water stands at the charging pump that sends it; it stood alone at the far right.
+- **A state word stands in the box of its reading:** HOLD beside Boron, HOLDING beside Feed flow. ARMED, ISOLATED or INJECTING stands at the accumulator's valve. Of Source and Interm. only the one in use is drawn. "3 trips blocked" is now Safety trips, 3 blocked.
+- **The steam dump says what it does:** HOLDS TEMP, HOLDS PRESSURE, TOO COLD, on the panel and on the diagram. It read TAVG, STM PRESS and LO TAVG on the panel.
+- **The volume tank stands upright.** Letdown comes in at its top, the charging pump draws from its bottom, and boric acid and makeup water join between the two.
+- **Two new readings with All:** Hydrogen in the containment's air, yellow from 4.1 %, and Rods to limit, the steps the control rods may still go in; with Main it comes by itself at 20 steps or less, and is yellow under 10.
+- **Startup rate is green to 0.7 DPM, yellow to 1, red above,** the gauge, its figure and the bar in the panel, while the reactor is below 5 % power.
+- **Control panel: AUX FEED and LETDOWN stand on the Heatup, cooldown tab too, with CHARGING right under LETDOWN.** A box that several tabs have lies at the same place on each; only STEAM DUMP does not. ECCS stands on the Emergency tab alone. No tab scrolls at 1366x768 or larger. The name AUX FEED WATER is AUX FEED there.
+- **The condenser's scale has the two marks of its normal range.** The plate behind the steam generator's figures is lighter and the figures are brighter.
+- The button of PR HIGH in the list of trip blocks is no longer cut. Rewind no longer lies on the clock's seconds at 1600x1000.
+
+### For 1.13, not 1.12 — shorter pipes on the new board (2026-12-28)
+
+- **The feedwater goes one short way from right to left.** The condensate pump stands under the condenser and sends its water left, over the two polishers and down through them, straight into the feed pump and up the riser to the steam generator. Three bends where there were seven, and half the pipe (304 units of the drawing, 610 before). The phone's new board has the same.
+- **The water that leaves the reactor loop and comes back is one short circle.** The volume tank hangs in the end of the letdown pipe, just outside the building; under it the charging pump takes the water back. About half the pipe there was. The boric acid tank and the makeup water feed in right beside it, and the Boron reading stands on the letdown pipe.
+- **The cooldown system and the injection line stand higher and apart,** each at its own height; they still share the last pipe into the loop. The lower edge of the window cuts none of their words any more.
+- **Auxiliary feed is one straight pipe up into the feed line,** with its valve, pump and tank under it. Its pump's reading is named Auxiliary pump. The cooling tower stands a little lower, so its cloud is clear of the generator.
+- **The word beside Feed flow (HOLDING, ISOLATED) stands right of the reading,** not under it. Letdown that leaves through the cooldown system reads COOLDOWN; it read FROM COOLDOWN, which ran into the volume tank.
+
 ### For 1.13, not 1.12 — a new walkthrough, A Day on the Grid (2026-12-28)
 
 - **A Day on the Grid (#529), under At Power in the Main Menu.** You take the plant from 100 to 50 MW for a night and back to 100 MW in the morning, follow with the rods, and use the boron against xenon, which works against you at night and with you by day. Eight steps, about 9½ plant-hours, about 15 minutes. It loads its own plant, with xenon settled. Hold Full Power offers it second.

@@ -378,6 +378,9 @@
        * no true_state channel reads them. */
       admitted_mwe:    tb.tripped ? 0 : kW_adm / 1000,
       steam_path_stored_kJ: stored_kJ,
+      /* THE LOW-PRESSURE PART'S SHARE (2026-12-28, for the board's drawing): the state behind the reheater, as a share of the
+       * full rated output it stands for. It trails the high-pressure part by TURB.tau_reheat_s. A report, nothing reads it back. */
+      lp_power_pct:    tb.lag_lp_kW / 1000 / tb.mwe_rated * 100,
       load_target_mwe: tb.tripped ? 0 : tb.load_target_mwe,
       /* THE MISMATCH, reported: the load demanded minus what the METER reads. At steady state a
        * positive value means the turbine is admitted less steam than its demand needs (valves

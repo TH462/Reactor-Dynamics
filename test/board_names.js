@@ -19,6 +19,7 @@ T.PINNED.forEach(function (r) { if (r[2] === 'cap') boxes.push(long(r[0])); }); 
 names.push('Pressure');   // steam pressure in the heading of Steam dump (CAP)
 var GAUGE_IDS = SRC.slice(SRC.indexOf('var GAUGES = ['), SRC.indexOf('];', SRC.indexOf('var GAUGES = [')));
 Object.keys(T.NAME).forEach(function (i) { if (GAUGE_IDS.indexOf(i) < 0) names.push(long(T.NAME[i])); });
+if (names.indexOf('Control valve') >= 0) names.push('Turbine control valve');   // the reading's full name, as the text under the pointer gives it: a walkthrough says it whole (owner, 2026-12-28)
 names.push('\u0394REF');   // the board prints "ΔREF, temp minus target"
 Object.keys(heads).forEach(function (k) { names = names.concat(heads[k]); }); names = uniq(names.concat(boxes)).filter(function (n) { return n !== 'ΔREF, temp minus target'; });
 /* capitals: the keys and lists of the tiles board_cards.js keeps (a number box's old caption is not drawn), and the status words the driver writes */

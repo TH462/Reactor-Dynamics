@@ -66,7 +66,7 @@ red('a manual card', 'ch5_running.md', 'under **SG FEED**', 'on the **SG FEED** 
 red('a manual tab the board does not have', 'ch5_running.md', 'On the Startup tab', 'On the Pressurizer tab', 'names a tab "Pressurizer"');
 red('a tab of the phone outside its section', 'ch5_running.md', 'On the Startup tab', 'On the Reactor tab', 'names a tab "Reactor"');
 red('a box left out of the table of the tabs', 'ch2_board_reactor.md', '**RHR**, **ACCUMULATORS**', '**RHR**', 'tab has accum too');
-red('a manual heading on the wrong tab', 'ch5_running.md', 'under **LETDOWN** on the Startup tab', 'under **LETDOWN** on the Emergency tab', '"LETDOWN" is not on the tab named with it');
+red('a manual heading on the wrong tab', 'ch5_running.md', 'under **ECCS** on the Emergency tab', 'under **ECCS** on the Startup tab', '"ECCS" is not on the tab named with it');
 PANEL.IN.startup.splice(PANEL.IN.startup.indexOf('ltd'), 1); ck('   red when broken: a box moved to another tab of the panel', find(T0).some(function (x) { return x.indexOf('"LETDOWN" is not on the tab') >= 0; })); PANEL.IN.startup.push('ltd');
 red('a manual heading the board does not have', 'ch4_how_it_works.md', 'under **ECCS**', 'under **Safety injection**', 'the panel does not print "Safety injection"');
 red('a tour reading under its old name', 'tour', '<b>Subcooling</b>', '<b>SUBCOOLING MARGIN</b>', 'names "SUBCOOLING MARGIN"');

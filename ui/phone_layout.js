@@ -69,11 +69,11 @@
     };
     /* suction and discharge as the way each nozzle points: 0 right, 90 down, 180 left, 270 up (comp_pump.js GEOM) */
     L.pump = function (id, x, y, size, suct, disc, mirror) {
-      var e = { small: 12, medium: 18, large: 15 }[size], S = { small: 22, medium: 30, large: 35 }[size], D = { small: 20, medium: 30, large: 40 }[size], w = { small: [40, 44], medium: [60, 60], large: [80, 52] }[size];
+      var e = { small: 12, medium: 18, large: 15, compact: 15 }[size], S = { small: 22, medium: 30, large: 35, compact: 26 }[size], D = { small: 20, medium: 30, large: 40, compact: 26 }[size], w = { small: [40, 44], medium: [60, 60], large: [80, 52], compact: [52, 52] }[size];
       if (mirror) e = -e;
       function v(a, r) { return a === 0 ? [r, 0] : a === 90 ? [0, r] : a === 180 ? [-r, 0] : [0, -r]; }
       var s = v(suct, S), d = v(disc, D), o = disc === 0 ? [0, -e] : disc === 180 ? [0, e] : disc === 90 ? [e, 0] : [-e, 0];
-      return put(id, x - w[0] / 2, y - w[1] / 2, w[0], w[1], { suction: [x + s[0], y + s[1]], discharge: [x + d[0] + o[0], y + d[1] + o[1]] }, { suctionAngle: suct, dischargeAngle: disc, mirror: !!mirror });
+      return put(id, x - w[0] / 2, y - w[1] / 2, w[0], w[1], { suction: [x + s[0], y + s[1]], discharge: [x + d[0] + o[0], y + d[1] + o[1]] }, Object.assign({ suctionAngle: suct, dischargeAngle: disc, mirror: !!mirror }, size === 'compact' ? { casing: size } : null));
     };
     L.rwst = function (x, y, w, h) { return put(RWST, x, y, w, h, { '~ptms3x17rrim': [x + 8, y], '~ptms3x1d13ra': [x + w, y + 8] }, { bare: true, title: '', ports: [port('ptms3x17rrim', 'top', 8, true), port('ptms3x1d13ra', 'right', 8, true)] }); };
     L.vct = function (x, y, w, h) { return put(VCT, x, y, w, h, { '~ptmrqtdq8ikl': [x + 8, y], '~ptmrqtds2bn9': [x + w - 8, y] }, { bare: true, title: '', ports: [port('ptmrqtdq8ikl', 'top', 8, true), port('ptmrqtds2bn9', 'top', w - 8, false)] }); };
@@ -236,7 +236,7 @@
       [['Coolant pumps', ['imrsjy1m9g', 'imrsjy59pnu']]]);
     own('injection', 'Emergency injection', ONE, 146, cold - 16, 425, L.bounds.h - 2, [RWST, SI, T_SI, ACC, ACCV, T_ACC, T_SPRAY, 'pvRhrRet', 'pms3x1rbkod', 'pms3ytv6lm2', 'pms3x3czo4r', 'pms3l053p3x', 'pms3yu50gqp', 'pmColdSpray', 'pms3yu3x86i', 'pms3x37ze9p', 'pms3ytzwwqw'], [
       R('imrppztrng1', 'Valve', 'r', [ACCV, 0.6, 0.5], null, 'plain', { pos: [230, at[ACCV].y + 18] }), R('n-acc', 'Accumulator', 'r', [ACC, 0.42, 0.06], null, '', { bare: true, pos: [230, at[ACC].y - 16] }), R('imrppyp0wfo', 'Pressure', 'r', [ACC, 0.42, 0.42], null, '', { pos: [230, at[ACC].y + 15] }), R('imrpq0n2ujv', 'Level', 'r', [ACC, 0.42, 0.75], null, '', { pos: [230, at[ACC].y + 49] }),
-      R('ims3w1cb6jc', 'Flow', 'r', [T_SI, 0.5, 1.6], null, '', { pos: [350, cold + 44] }), R('ims3w1lj7n6', 'Pump pressure', 'r', [SI, 0.6, 0.5], null, '', { pos: [355, at[SI].y + 22] }), R('n-rwst', 'Refuel water', 'c', [RWST, 0.5, 0.5], null, '', { bare: true, pos: [362, at[RWST].y + at[RWST].h / 2] })],
+      R('ims3w1cb6jc', 'Flow', 'r', [T_SI, 0.5, 1.6], null, '', { pos: [350, cold + 44] }), R('ims3w1lj7n6', 'Injection pressure', 'r', [SI, 0.6, 0.5], null, '', { pos: [355, at[SI].y + 22] }), R('n-rwst', 'Refuel water', 'c', [RWST, 0.5, 0.5], null, '', { bare: true, pos: [362, at[RWST].y + at[RWST].h / 2] })],
       [['Injection', ['imrldymb837', 'imrldz0wqds', 'imrle1mc0lk'], 'ims3w61jjbi'], ['Accumulator valve', ['bdVlvAccum']]]);
     own('cooldown', 'Cooldown system', ONE, 212, hot - 22, 299, Y(130) + 28, ['pvRhrTee', 'pvRhrValve', 'pvRhrPump', 'pvCooler', 'pvRhrRet', T_SPRAY, T_ACC, T_SURGE, 'pvRhr', 'pvRhrBack', 'pms2ktktnan', 'pmColdSpray', 'pms3yu3x86i'], [
       R('imrr4fnxhlc', 'Hot leg', 'l', ['pvRhrTee', 0.3, 0.5]), R('imrr4g29a7c', 'Cold leg', 'l', [T_ACC, 0.9, 0.5]), R('rhrWord', 'System', 'l', ['pvRhrValve', 0.4, 0.5]), named('Pump', 'l', ['pvRhrPump', 0.4, 0.5]),
@@ -252,7 +252,7 @@
       R('adv', 'To air', 'r', [ADV, 0.6, 0.6]), R('imrr1gwi93j', 'Steam pressure', 'r', [T_ADV, 0.9, 0.5]), R('msiv', 'Main valve', 'r', [MSIV, 0.6, 0.7])],
       [['Main steam valve', ['bdVlvMsiv']], [], ['Steam dump', ['imrppqg6mcc', 'imrppquqg16', 'imrppqxggbj'], 'imrppq5r7kw'], ['Steam to air', ['bdAdvAuto', 'bdAdvMan', 'bdAdvClose']], ['Dump setting', ['ims31tq7mgc']], ['Opens to air at, psi', ['bdAdvSp'], '', 'Valve open, %']], null, 130);
     own('aux', 'Auxiliary feed', ONE, 576, fw[1] - 44, W + 6, Y(132) + 58, [T_AFW, AFWV, AFW, 'pms31qjbqhy', 'pms31qm4iqh', 'pms31ro0qi0', 'pms3kx59u4x'], [
-      R('imrmsu1bl4r', 'Pump pressure', 'l', [AFW, 0.36, 0.55]), R('imrsgkz4lq0', 'Feed flow', 'r', [T_AFW, -0.3, 0.5]), R('imrmstovyli', 'Aux feed flow', 'r', [AFWV, 0.6, 0.5])],
+      R('imrmsu1bl4r', 'Auxiliary pump', 'l', [AFW, 0.36, 0.55]), R('imrsgkz4lq0', 'Feed flow', 'r', [T_AFW, -0.3, 0.5]), R('imrmstovyli', 'Aux feed flow', 'r', [AFWV, 0.6, 0.5])],
       [['Pumps', ['imrmssr9ihq', 'imrmssoa137'], 'ims3xw3vue6'], ['Auxiliary feed valve', ['bdVlvAfw']]]);
     return L;
   }
