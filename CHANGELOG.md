@@ -30,6 +30,23 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+## [1.12.0] — 2026-12-28
+
+### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)
+
+- **Saves of 1.11.2 in Startup Part 1 load with a warm pressurizer.** A save from before 1.12 holds one temperature for the whole pressurizer shell. Spread over the new slices it was cold steel in the steam: pressure fell from 687 to 486 psi (4.74 to 3.35 MPa) in ten minutes, the accumulators emptied, and step 9 could not be finished. Such a shell now starts at its steady temperature (`restoreShell`, `pwr2_pressurizer.js`).
+- **A walkthrough says at once when the shutdown rods go in, and what to press.** One press on INSERT under SHUTDOWN in Startup Part 3 step 4 sent them all the way in; the card asked for the control rods and boron, and the reactor tripped 33 plant-minutes later. The first line now reads: "Shutdown rods are going in and can trip the reactor. Press WITHDRAW under SHUTDOWN once. They come back out by themselves." The clock goes down to 10× when the line comes, and Continue stays dark until they are out. Put right after 1 plant-minute they are back 2 to 4 minutes after the press, and this step and the next can be finished, in every step. It stands in every step that needs them out: Startup Part 1 from step 3, Parts 2 and 3, Hold Full Power, Pressure Control, Steam Generator Level, Shutdown Part 1.
+- **A trip block that the plant took off is asked for again.** Under 8 % power the plant takes the BLOCK off IR HIGH FLUX and PR HIGH (LOW SETPT) by itself. After the shutdown rods had been in, Startup Part 3 then tripped at 25 %. Steps 2 to 5, and Startup Part 2 for SR HIGH FLUX, now say "IR HIGH FLUX does not read BLOCKED and can trip the reactor. Press TRIP BLOCKS, then BLOCK on that row once." The clock goes to 1× until it is done, then back.
+- **No reading ticks a check while the shutdown rods move, nor in the 2 plant-minutes after.** On their way out they made Startup rate read +0.31, which ticked "+0.15 or more" in Startup Part 2 step 12, and the step could not be finished. Migration: a save without the new `sd_t` field has no such wait.
+- Startup Part 3 step 2 says to open Letdown when it reads ISOLATED with Pressurizer level above 20 %, as steps 3 to 5 do.
+- **Number boxes with a mouse: a click after an arrow selects the whole number again.** Up arrow, click, 2200 went in as 22220036 and set 2500 psi (17.24 MPa); in LOAD 95 became 9591. The next click places the cursor, as before. An arrow on a typed number outside the limits steps from the old number: "22" and the up arrow gave 1700 psi (11.72 MPa).
+- **The word beside the Continuous action is "Out of range" whenever the reading is.** With Load still at 90, ΔREF +12.0 °F (+6.7 °C) read "In range". What to press stays the Load.
+- **"The plant lowered Load" is shown only when the plant did it.** After a player's own 100 to 90 the step asks for the number again. Migration: a save without the new `load_said` field loads as before.
+- **INSERT and WITHDRAW under SHUTDOWN are lit only while the shutdown rods move that way.** INSERT stayed lit after a new plant and dark after a reload.
+- The Instructor tab no longer says "held steady" for up to 5 s after a sudden change.
+- Main menu: xenon is explained in the Hold Full Power line, and Reset after Startup Part 3 names "10 % power (Mode 1)".
+- On a phone held upright the step's number stands beside "All walkthroughs"; it scrolled half out of sight.
+
 ### Fixed — from the play test of 1.12.0-rc4 (2026-12-27)
 
 - **INJ FLOW reads what the pumps deliver.** The board used the retired plant's full scale, 324 gpm (1,226 L/min), and read 9 % low; it now takes the plant's own 355 gpm (1,344 L/min), as the charts did.
@@ -56,23 +73,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **Three Mile Island: the last five steps read ~10 h 30 min and ~11 h 45 min** (were ~10 h and ~11 h). Followed at their cues they come between 10 h 8 and 10 h 58, and between 11 h 19 and 12 h 15; which one depends on the last bit of the computer's arithmetic. Manual ch7 the same.
 - New board (`?board=new`, hidden): the divider keeps a drag when the board draws it again under the hand; a slow machine lost the size.
 - The gate takes a `linux` score for ten runners whose failing lines there are all the hidden 1.13 board's, in GitHub's wide fonts.
-
-## [1.12.0-rc7] — 2026-12-27
-
-### Fixed — from the play test of 1.12.0-rc7 (2026-12-28)
-
-- **Saves of 1.11.2 in Startup Part 1 load with a warm pressurizer.** A save from before 1.12 holds one temperature for the whole pressurizer shell. Spread over the new slices it was cold steel in the steam: pressure fell from 687 to 486 psi (4.74 to 3.35 MPa) in ten minutes, the accumulators emptied, and step 9 could not be finished. Such a shell now starts at its steady temperature (`restoreShell`, `pwr2_pressurizer.js`).
-- **A walkthrough says at once when the shutdown rods go in, and what to press.** One press on INSERT under SHUTDOWN in Startup Part 3 step 4 sent them all the way in; the card asked for the control rods and boron, and the reactor tripped 33 plant-minutes later. The first line now reads: "Shutdown rods are going in and can trip the reactor. Press WITHDRAW under SHUTDOWN once. They come back out by themselves." The clock goes down to 10× when the line comes, and Continue stays dark until they are out. Put right after 1 plant-minute they are back 2 to 4 minutes after the press, and this step and the next can be finished, in every step. It stands in every step that needs them out: Startup Part 1 from step 3, Parts 2 and 3, Hold Full Power, Pressure Control, Steam Generator Level, Shutdown Part 1.
-- **A trip block that the plant took off is asked for again.** Under 8 % power the plant takes the BLOCK off IR HIGH FLUX and PR HIGH (LOW SETPT) by itself. After the shutdown rods had been in, Startup Part 3 then tripped at 25 %. Steps 2 to 5, and Startup Part 2 for SR HIGH FLUX, now say "IR HIGH FLUX does not read BLOCKED and can trip the reactor. Press TRIP BLOCKS, then BLOCK on that row once." The clock goes to 1× until it is done, then back.
-- **No reading ticks a check while the shutdown rods move, nor in the 2 plant-minutes after.** On their way out they made Startup rate read +0.31, which ticked "+0.15 or more" in Startup Part 2 step 12, and the step could not be finished. Migration: a save without the new `sd_t` field has no such wait.
-- Startup Part 3 step 2 says to open Letdown when it reads ISOLATED with Pressurizer level above 20 %, as steps 3 to 5 do.
-- **Number boxes with a mouse: a click after an arrow selects the whole number again.** Up arrow, click, 2200 went in as 22220036 and set 2500 psi (17.24 MPa); in LOAD 95 became 9591. The next click places the cursor, as before. An arrow on a typed number outside the limits steps from the old number: "22" and the up arrow gave 1700 psi (11.72 MPa).
-- **The word beside the Continuous action is "Out of range" whenever the reading is.** With Load still at 90, ΔREF +12.0 °F (+6.7 °C) read "In range". What to press stays the Load.
-- **"The plant lowered Load" is shown only when the plant did it.** After a player's own 100 to 90 the step asks for the number again. Migration: a save without the new `load_said` field loads as before.
-- **INSERT and WITHDRAW under SHUTDOWN are lit only while the shutdown rods move that way.** INSERT stayed lit after a new plant and dark after a reload.
-- The Instructor tab no longer says "held steady" for up to 5 s after a sudden change.
-- Main menu: xenon is explained in the Hold Full Power line, and Reset after Startup Part 3 names "10 % power (Mode 1)".
-- On a phone held upright the step's number stands beside "All walkthroughs"; it scrolled half out of sight.
 
 ### Fixed — from the play test of 1.12.0-rc6 (2026-12-27): Startup Part 3 and Hold Full Power
 
