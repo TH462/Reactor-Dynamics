@@ -516,16 +516,19 @@
           </div>
           <div class="mission-body">
             <div class="cs-opts">
-              <div class="g-section-title">Window</div>
-              <div class="seg" id="chartOptsWin"></div>
+              <div class="g-section-title">Time axis</div>
+              <div class="seg cs-axis"><button type="button" data-axis="auto">Automatic</button><button type="button" data-axis="all">All time</button></div>
+              <div class="seg cs-axis" id="chartOptsWin"></div>
+              <label class="cs-opt cs-len">Your length <input type="text" id="coAxisLen" inputmode="decimal" autocomplete="off" placeholder="20" aria-label="Length of the time axis in minutes"> min</label>
+              <label class="cs-opt"><input type="checkbox" id="coAxisWarp"> Longer axis in time warp</label>
               <!-- OPTIONS THE CHART ACTUALLY HAS. The window consolidates existing controls;
                    it is not a place to invent new ones. A "numeric rows when lanes overflow"
                    toggle was drafted here and dropped: lane count and row count are solved
                    together against a measured 36 px floor (laneSplit), and a switch that
                    overrode half of that solve would let the player produce a layout the
                    geometry says does not fit. -->
-              <div class="g-section-title">Options</div>
-              <label class="cs-opt"><input type="checkbox" id="coSoe" checked> Event ribbon (sequence of events)</label>
+              <div class="g-section-title">Events on the chart</div>
+              <div class="ev-tgs" id="coEvents"></div>
               <div class="g-section-title">Export</div>
               <button class="btn ghost" data-act="export-csv">CSV — trace and events</button>
               <div class="g-section-title">Plotted</div>

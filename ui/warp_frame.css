@@ -26,6 +26,8 @@
    layer of the diagram's size. */
 .warp-frame.wf-still { z-index: auto; contain: none; animation: none; }
 .warp-frame.wf-still i { animation: none; will-change: auto; }
+/* where the frame begins inside the diagram's area (left_charts.js), its left side would lie behind the board: that one thin strip stands in front */
+.warp-frame.wf-still.wf-in .wf-l { z-index: 39; }
 /* Reduced motion: the dashes stand still and still lengthen with the speed. */
 @media (prefers-reduced-motion: reduce) {
   .warp-frame, .warp-frame i { animation: none; }

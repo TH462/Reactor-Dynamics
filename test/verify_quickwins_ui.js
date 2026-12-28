@@ -271,13 +271,13 @@ function ck(name, ok, detail) {
         var r = el.getBoundingClientRect(), t = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return t && (t === el || el.contains(t)) ? null : sel + ': covered by ' + (t ? (t.id || t.className || t.tagName) : 'nothing');
       }
-      return ['#chartRewindBtn', '#graphWindow button', '[data-act=ack-all]', '#alarmStack .alarm-tile'].map(hit).filter(Boolean);
+      return ['#chartRewindBtn', '#chartOptsBtn', '[data-act=ack-all]', '#alarmStack .alarm-tile'].map(hit).filter(Boolean);
     });
     ck('QW1b ' + stag + ' the Scanner sits between the diagram and the bottom row (top >= board bottom, bottom <= row top)',
        s0.scTop >= s0.boardBottom - 0.5 && s0.scBottom <= s0.rowTop + 0.5 && s1.scTop >= s1.boardBottom - 0.5 && s1.scBottom <= s1.rowTop + 0.5,
        'idle: board bottom ' + s0.boardBottom.toFixed(1) + ', scanner ' + s0.scTop.toFixed(1) + '-' + s0.scBottom.toFixed(1) + ', row top ' + s0.rowTop.toFixed(1) +
        '; expanded: scanner ' + s1.scTop.toFixed(1) + '-' + s1.scBottom.toFixed(1) + ', row top ' + s1.rowTop.toFixed(1));
-    ck('QW1b ' + stag + ' a really-clicked expanded Scanner covers nothing: Rewind, a window button, Ack All and the first alarm tile are reachable',
+    ck('QW1b ' + stag + ' a really-clicked expanded Scanner covers nothing: Rewind, the chart settings, Ack All and the first alarm tile are reachable',
        s1.exp && s0.tiles > 0 && reach.length === 0, 'expanded ' + s1.exp + ', tiles ' + s0.tiles + ', ' + (reach.length ? reach.join('; ') : 'all reachable') + ', board scale ' + s0.scale + ' -> ' + s1.scale);
     await sq.ctx.close();
   }
@@ -325,7 +325,7 @@ function ck(name, ok, detail) {
   ck('QW3 at 60x the window follows the data, not the 1 h rung (60 s <= window < 3600 s)', a60.sec >= 60 && a60.sec < 3600, JSON.stringify(a60));
   await shot(w.page, 'qw3_60x');
   var rung = await w.page.evaluate(function () { var b = document.querySelectorAll('#graphWindow [data-win]'); return +b[b.length - 1].getAttribute('data-win'); });
-  await w.page.click('#graphWindow [data-win="' + rung + '"]');
+  await w.page.click('#chartOptsBtn'); await w.page.click('#chartOptsWin [data-win="' + rung + '"]'); await w.page.click('#chartOptsClose');   // the lengths are in the chart's settings (owner, 2026-12-27)
   await w.page.waitForTimeout(700);
   var aM = await axisFirst(w.page);
   ck('QW3 a clicked rung is authoritative (the widest rung shows exactly, auto off)', aM.sec === rung && !aM.auto, JSON.stringify(aM) + ' rung ' + rung);
@@ -699,7 +699,7 @@ function ck(name, ok, detail) {
       var p = document.querySelector('#chartCanvas .ctl-marks'), tip = document.getElementById('ctlTip');
       return { xs: p ? p.getAttribute('d').match(/M[\d.]+/g).map(function (m) { return +m.slice(1); }) : [],
                tip: tip.hidden ? null : tip.innerText, line: !!document.querySelector('#chartCanvas .ctl-mark-hit'),
-               ribbonYou: [].filter.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (m) { return /you/.test(m.title); }).length,
+               ribbonYou: [].filter.call(document.querySelectorAll('#soeRibbon .soe-mark'), function (m) { return /you/.test(m.getAttribute('aria-label')); }).length,
                t: RD.__dev.service().simTime };
     });
   }

@@ -21,7 +21,7 @@
     el.gear = button(h, 'btn ghost', '\u2699', 'Choose the readings', 'Choose which readings these charts show.', function () { if (api.settings) api.settings(); });
     el.close = button(h, 'btn ghost cp-close', 'Close \u2715', 'Close these charts', 'Close these charts. A button under the diagram brings them back. The diagram keeps its size and its place.', function () { shut(true); });
     plot = el.plot = p.appendChild(mk('div', 'lc-plot')); svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); svg.setAttribute('viewBox', '0 0 400 120'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'chart-canvas');
-    el.chartCanvas = plot.appendChild(svg); el.chartFloats = plot.appendChild(mk('div', 'chart-floats')); el.chartXAxis = p.appendChild(mk('div', 'chart-xaxis mono')); el.chartLegend = mk('div');
+    el.chartCanvas = plot.appendChild(svg); el.chartFloats = plot.appendChild(mk('div', 'chart-floats')); el.ctlTip = plot.appendChild(mk('div', 'ctl-tip mono')); el.ctlTip.hidden = true; el.chartXAxis = p.appendChild(mk('div', 'chart-xaxis mono')); el.chartLegend = mk('div');
     ['pointerdown', 'click', 'dblclick'].forEach(function (v) { p.addEventListener(v, function (e) { if (!e.target.closest('.lc-plot')) e.stopPropagation(); }); });
     el.key = button(document.createDocumentFragment(), 'btn cp-key', null, 'Open more charts', 'More charts. Opens the charts at the left of the diagram.', function () { shut(false); }); el.key.id = 'cpKey-left'; el.key.appendChild(mk('b', '', 'More charts')); el.key.hidden = true;
     return el;
@@ -33,14 +33,16 @@
     if (on !== shown) { shown = on; if (on && api.redraw) api.redraw(); }
   }
   function shut(x) { st.closed = x; save(); apply(); var f = x ? el.key : el.close; if (f.getClientRects().length) f.focus({ preventScroll: true }); }
+  /* the time warp frame goes round the diagram and its gauges alone, not round these charts (owner, 2026-12-27): its left side stands in the gap between the two. warp_frame.css has the other three */
+  function frame(v) { var f = document.getElementById('warpFrame'); if (f && f.style.left !== v) { f.style.left = v; f.classList.toggle('wf-in', parseFloat(v) >= 0); } if (api.framed) api.framed(); }
   /* wrap: the diagram's area; spare: its width less the drawing's. Gives the place of the drawing's left edge, or null where this board and window keep the old, centred one */
   function place(wrap, spare) {
     var app = wrap.closest('.app'), yes = !!app && app.classList.contains('pp-on') && window.innerWidth > 760 && !(RD.BoardPhone && RD.BoardPhone.active()) && !(RD.PhoneView && RD.PhoneView.active());
-    if (!yes) { room = false; if (el) apply(); return null; }
+    if (!yes) { room = false; frame(''); if (el) apply(); return null; }
     build(); if (el.panel.parentNode !== wrap) wrap.appendChild(el.panel);
     var x = Math.max(0, spare - Math.min(EDGE, spare / 2)), w = Math.floor(x - GAP); free = spare; room = spare >= (room ? OFF : ON);
     if (room && el.w !== w) { el.w = w; el.panel.style.width = w + 'px'; if (shown && api.redraw) api.redraw(); }
-    apply(); return x;
+    apply(); frame(Math.max(-5, Math.round(x) - 8) + 'px'); return x;
   }
   var api = RD.LeftCharts = { place: place, el: build, shown: function () { return shown; }, state: function () { return { shown: shown, room: room, free: free, closed: st.closed }; }, choice: function () { return st.series ? { series: st.series, side: st.side } : null; },
     choose: function (series, side) { var any = Object.keys(series).some(function (k) { return series[k]; }); st.series = any ? series : null; st.side = any ? side : {}; save(); }, limit: { on: ON, off: OFF } };

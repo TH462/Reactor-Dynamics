@@ -10,6 +10,8 @@
  * Run: node test/verify_warp_frame.js [--inject=<name>]     An injection run exits 0 only when the gate CAUGHT it.
  * (NODE_PATH must reach playwright.) */
 'use strict';
+/* 5 px outside on every side; on the new board the left side begins inside, at the drawing (owner, 2026-12-27; where exactly: verify_left_charts_ui WARP) */
+function gapOk(g) { return /^(5|-\d+),5,5,5$/.test(g); }
 var path = require('path'), http = require('http'), fs = require('fs');
 var ROOT = path.join(__dirname, '..');
 var INJ = (process.argv.filter(function (a) { return a.indexOf('--inject=') === 0; })[0] || '').slice(9);
@@ -155,12 +157,12 @@ function near(a, b, tol) { return Math.abs(a - b) <= tol; }
       ck(at + 'the tab gives the speed and the plant time passed at every speed', [5, 10, 60, 600, 3600].every(function (v) { return new RegExp('^(' + v + '×|Running at [\\d,]+× \\(' + v + '× asked\\)) · [\\dh min]+s? of plant time passed$').test(got[v][3]); }), [got[5][3], got[3600][3]]);
       ck(at + 'frame and tab cover no reading, control or alarm and take no clicks', hits.length === 0, hits.slice(0, 5));
       var sd = await sides(page), r3 = await read();
-      ck(at + 'the frame lies 5 px outside the diagram, and all four sides are drawn (owner, 2026-12-23: "only visible on the top")', r3.gap === '5,5,5,5' && sd.gray.every(function (g) { return near(g, 72, 14); }), [r3.gap, sd.gray]);
+      ck(at + 'the frame lies 5 px outside the diagram, and all four sides are drawn (owner, 2026-12-23: "only visible on the top")', gapOk(r3.gap) && sd.gray.every(function (g) { return near(g, 72, 14); }), [r3.gap, sd.gray]);
       if (vp[0] === 1366) {   /* the bottom strip dragged larger, by its own bar */
         var bar = await page.evaluate(function () { var q = document.querySelector('.bd-split-h').getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }), v0 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; });
         await page.mouse.move(bar[0], bar[1]); await page.mouse.down(); await page.mouse.move(bar[0], bar[1] - 90, { steps: 6 }); await page.mouse.up(); await wait(500);
         var v1 = await page.evaluate(function () { return document.getElementById('viewArea').offsetHeight; }), dr = await sides(page), r4 = await read(), hh = await page.evaluate(function () { return window.__w.hits(); });
-        ck(at + 'the bottom strip dragged larger by its bar: the frame follows the diagram, four sides, covering nothing', v1 < v0 - 50 && r4.gap === '5,5,5,5' && dr.gray.every(function (g) { return near(g, 72, 16); }) && !hh.length, [v0, v1, r4.gap, dr.gray, hh.slice(0, 4)]);
+        ck(at + 'the bottom strip dragged larger by its bar: the frame follows the diagram, four sides, covering nothing', v1 < v0 - 50 && gapOk(r4.gap) && dr.gray.every(function (g) { return near(g, 72, 16); }) && !hh.length, [v0, v1, r4.gap, dr.gray, hh.slice(0, 4)]);
       }
       if (vp[0] === 1600) {
         var mv = await page.evaluate(function () {

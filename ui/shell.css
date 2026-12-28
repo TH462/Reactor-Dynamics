@@ -704,13 +704,14 @@ button:focus-visible, input:focus-visible, select:focus-visible, [tabindex]:focu
 .lane-num.hot .lane-name, .lane-num.hot .lane-numv { color: var(--caution); }
 
 /* The player's control marks (#938): drawn in the SVG by drawChart, quiet until pointed at. */
-#chartCanvas .ctl-marks { fill: none; stroke: var(--text-2); stroke-width: 1; stroke-opacity: .8; pointer-events: none; }
+.chart-canvas .ctl-marks { fill: none; stroke: #5BB3C4; stroke-width: 1; stroke-opacity: .8; pointer-events: none; }
 #chartCanvas .ctl-mark-hit { fill: none; stroke: var(--text); stroke-width: 1; stroke-opacity: .6; pointer-events: none; }
 .ctl-tip {
   position: absolute; z-index: 3; pointer-events: none;
   padding: 2px 5px; border: 1px solid var(--border); background: var(--bg-strip);
   font-size: 10px; line-height: 1.35; color: var(--text-2); width: max-content; box-sizing: border-box;
 }
+.ctl-tip i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; }
 .ctl-tip b { color: var(--text); font-weight: 600; }
 
 /* ---------------- the SOE ribbon (#442, spec §8) ----------------------------
@@ -3611,6 +3612,14 @@ select.num-input { width: auto; }
   padding: 10px 12px; display: flex; flex-direction: column; gap: 4px;
 }
 .cs-opts .seg { flex: 0 0 auto; }
+.cs-axis { display: flex; } .cs-axis button { flex: 1 1 0; }
+.cs-len input { width: 64px; padding: 4px 6px; font: inherit; font-size: 12px; text-align: right; color: var(--text); background: var(--bg-strip, transparent); border: 1px solid var(--key-bd, var(--border)); border-radius: 4px; } .cs-len input.on { border-color: var(--normal); }
+/* the event categories: a button per category, its mark's colour in front; off = hollow and grey */
+.ev-tgs { display: flex; flex-direction: column; gap: 4px; }
+.ev-tg { display: flex; align-items: center; gap: 8px; padding: 5px 8px; font: inherit; font-size: 12px; text-align: left; color: var(--text); background: var(--key-bg, transparent); border: 1px solid var(--key-bd, var(--border)); border-radius: 4px; cursor: pointer; }
+.ev-tg i { flex: 0 0 auto; width: 9px; height: 9px; border-radius: 2px; background: var(--ev); box-shadow: inset 0 0 0 1px var(--ev); }
+.ev-tg[aria-pressed="false"] { color: var(--muted); } .ev-tg[aria-pressed="false"] i { background: none; opacity: .6; }
+.ev-tg:hover { border-color: var(--text-2); }
 .cs-opt { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 2px 0; }
 .cs-count { font-size: 12px; color: var(--text-2); }
 .cs-note { font-size: 11px; color: var(--muted); line-height: 1.45; margin: 8px 0 0; }
