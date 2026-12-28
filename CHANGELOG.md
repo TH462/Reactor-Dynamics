@@ -30,6 +30,12 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — a tidier feedwater line (2026-12-28)
+
+- **Condenser, condensate pump and polisher stand under each other, and the feed pump is the bend at the height of the steam generator's inlet:** the water goes in from below and out level into the steam generator. Desktop and phone. The board of 1.12 keeps its drawing.
+- The condensate pump and the feed pump are 15 % smaller.
+- Vacuum stands under the condenser, Polisher right of its vessels, Feed flow under its pipe; the volume tank stands a little further right. On the phone Dump stands over its valve.
+
 ### For 1.13, not 1.12 — a tidier turbine area (2026-12-28)
 
 - **The steam dump valve lies in the level pipe to the condenser,** its actuator upright; it hung in the pipe's drop. Desktop and phone. The board of 1.12 keeps its drawing.

@@ -29,6 +29,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-p (lane/turbine13: the feed train as one bend, for 1.13)
+
+- **A smaller pump on the same pipe is a casing of its own, not a scaled tile:** GEOM `compact` in comp_pump.js keeps the bore at 8, so flow marks and flanges stay the size they are everywhere; a scaled tile would shrink them.
+- **An injection dies with the layout it was written for.** Four of the phone's and one of the desktop's drawing checks still ran green or red for the wrong reason: "the feed pump without its pipe" now has a joint of 1 px there and shows nothing. They were put on the parts that carry the claim now (the riser is `pmrr0ustj2z`, no longer `pms31qm4iqh`).
+- The riser from the polisher to the feed pump stays: the polisher's foot is 114 units under the steam generator's inlet. It is 73 units of upright pipe now, 81 before.
+
+---
+
 ## Session log — 2026-12-28-develop-o (lane/turbine13: the dump valve in the level pipe, one row of readings at the turbine, for 1.13)
 
 - **A lit frame is the reading's ::before box, not its outline.** Chrome computes `outline-width: 3px` with `outline: none`, so a check of the outline measured a frame nobody sees. `verify_reading_boxes_ui` LIT lights every reading in turn and measures the ink: up to -2.2 px before, clear now. At rest and lit need different insets where a pipe is near (Relief tank): one inset cannot give 2.5 px to the pipe and clear the lit letters.

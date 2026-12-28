@@ -81,8 +81,9 @@
     var pin = '~ptmrqteexd9e', pout = '~ptmrqted2hiw';
     // the header in along the top, the header out along the bottom and up to the feed pump
     if (cfg.through) {   // in level on the right, over both beds and down through them, out level on the left: one way, no pipe back over it
-      var y0 = IN, y1 = OUT; IN = T.W; top = y0 + 6; bot = y1 - 4.5;
-      kids.push(T.run(pin, [[IN, y0], [xs[0], y0], [xs[0], top + 3]], 8), T.run(pin, [[xs[1], y0 + 2.4], [xs[1], top + 3]], 5, IN - xs[1]));
+      var over = cfg.through === 'top', y0 = over ? 6 : IN, y1 = OUT; if (!over) IN = T.W; top = y0 + 6; bot = y1 - 4.5;   // 'top': from above, straight into the second bed and along to the first
+      if (over) kids.push(T.run(pin, [[IN, 0], [IN, y0], [xs[0], y0], [xs[0], top + 3]], 8), T.run(pin, [[IN, y0 + 2.4], [IN, top + 3]], 5, y0));
+      else kids.push(T.run(pin, [[IN, y0], [xs[0], y0], [xs[0], top + 3]], 8), T.run(pin, [[xs[1], y0 + 2.4], [xs[1], top + 3]], 5, IN - xs[1]));
       kids.push(T.run(pout, [[0, y1], [xs[1], y1], [xs[1], bot - 3]], 8), T.run(pout, [[xs[0], y1 - 2.4], [xs[0], bot - 3]], 5, xs[0]));
     } else {
     if (Math.abs(xs[1] - IN) > 1) {   // a header over both beds, the pipe joined to it from above, bore to bore

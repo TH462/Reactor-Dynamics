@@ -69,11 +69,11 @@
     };
     /* suction and discharge as the way each nozzle points: 0 right, 90 down, 180 left, 270 up (comp_pump.js GEOM) */
     L.pump = function (id, x, y, size, suct, disc, mirror) {
-      var e = { small: 12, medium: 18, large: 15 }[size], S = { small: 22, medium: 30, large: 35 }[size], D = { small: 20, medium: 30, large: 40 }[size], w = { small: [40, 44], medium: [60, 60], large: [80, 52] }[size];
+      var e = { small: 12, medium: 18, large: 15, compact: 15 }[size], S = { small: 22, medium: 30, large: 35, compact: 26 }[size], D = { small: 20, medium: 30, large: 40, compact: 26 }[size], w = { small: [40, 44], medium: [60, 60], large: [80, 52], compact: [52, 52] }[size];
       if (mirror) e = -e;
       function v(a, r) { return a === 0 ? [r, 0] : a === 90 ? [0, r] : a === 180 ? [-r, 0] : [0, -r]; }
       var s = v(suct, S), d = v(disc, D), o = disc === 0 ? [0, -e] : disc === 180 ? [0, e] : disc === 90 ? [e, 0] : [-e, 0];
-      return put(id, x - w[0] / 2, y - w[1] / 2, w[0], w[1], { suction: [x + s[0], y + s[1]], discharge: [x + d[0] + o[0], y + d[1] + o[1]] }, { suctionAngle: suct, dischargeAngle: disc, mirror: !!mirror });
+      return put(id, x - w[0] / 2, y - w[1] / 2, w[0], w[1], { suction: [x + s[0], y + s[1]], discharge: [x + d[0] + o[0], y + d[1] + o[1]] }, Object.assign({ suctionAngle: suct, dischargeAngle: disc, mirror: !!mirror }, size === 'compact' ? { casing: size } : null));
     };
     L.rwst = function (x, y, w, h) { return put(RWST, x, y, w, h, { '~ptms3x17rrim': [x + 8, y], '~ptms3x1d13ra': [x + w, y + 8] }, { bare: true, title: '', ports: [port('ptms3x17rrim', 'top', 8, true), port('ptms3x1d13ra', 'right', 8, true)] }); };
     L.vct = function (x, y, w, h) { return put(VCT, x, y, w, h, { '~ptmrqtdq8ikl': [x + 8, y], '~ptmrqtds2bn9': [x + w - 8, y] }, { bare: true, title: '', ports: [port('ptmrqtdq8ikl', 'top', 8, true), port('ptmrqtds2bn9', 'top', w - 8, false)] }); };
