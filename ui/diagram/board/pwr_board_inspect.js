@@ -813,10 +813,11 @@
       'There is no speed that is safe at every power — matching flow is about 1000 gpm (227 m³/h) at full load ' +
       'and 50 gpm (11 m³/h) at 6 %.', ST, '3.1'),
     ims89lnqmip: e('Main feed — status',
-      'What the feedwater controller is doing: HOLDING, NO FLOW, SAT HI/LO, ISOLATED, MANUAL or OFF.',
+      'What the feedwater controller is doing: HOLDING, TO 65 %, NO FLOW, SAT HI/LO, ISOLATED, MANUAL or OFF.',
       'The AUTO and MAN lamps tell you WHICH mode the controller is in; this tells you whether it is ' +
-      'actually regulating. HOLDING (green) is the only state where level is being looked after for ' +
-      'you. NO FLOW means the controller is commanding real pump speed and the plant is delivering ' +
+      'actually regulating. HOLDING (green) means it keeps the level at 65 %. TO 65 % (green) means it is ' +
+      'bringing the level there slowly, so that cold feed does not shock the plant. In every other state nobody ' +
+      'looks after the level for you. NO FLOW means the controller is commanding real pump speed and the plant is delivering ' +
       'none of it — a dead feed train, not a control problem; the demand number above goes amber on ' +
       'the same fact. ISOLATED means the controller stood itself down because main feedwater shut — ' +
       'auxiliary feedwater has the generators and nobody is trimming level. SAT HI / SAT LO is the ' +

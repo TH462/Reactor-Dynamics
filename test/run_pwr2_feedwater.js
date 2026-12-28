@@ -303,8 +303,8 @@ function runSuite(F, rec, quiet) {
   ck('taken over at 18 %, below the 33 % floor: the level is lost, AUTO feeds past 25 % and has 30 % back in 90 s',
      pk4 > 0.25 && stT4.L > 30, 'peak ' + (100 * pk4).toFixed(0) + ' %, level ' + stT4.L.toFixed(1) + ' %');
   function walked(wS) { var f = standby(40, wS); ride(f, { sg_level_pct: 40, steam_flow_frac: wS, fw_flow_frac: wS, si_active: false }, 60); return f.lvlSp - 40; }
-  ck('the walk is faster with steam flow: over 3 times as far in a minute at full steam as at none',
-     walked(1) > 3 * walked(0) && walked(0) > 1, walked(0).toFixed(1) + ' and ' + walked(1).toFixed(1) + ' points');
+  ck('the walk is slow where cold feed shocks the plant (at 10 % steam under twice the rate at none) and quick where a low level trips it (at 50 % over 10 times)',
+     walked(0) > 1 && walked(0.1) < 2 * walked(0) && walked(0.5) > 10 * walked(0), walked(0).toFixed(1) + ', ' + walked(0.1).toFixed(1) + ' and ' + walked(0.5).toFixed(1) + ' points a minute');
   var fwT5 = F.createFeedwater({}); fwT5.isolated = true;
   ride(fwT5, steady(), 60); fwT5.isolated = false;
   F.stepFeedwater(fwT5, DT, { sg_level_pct: 40, steam_flow_frac: 0.0, fw_flow_frac: 0.0, si_active: false });
@@ -393,7 +393,9 @@ var MUTATIONS = [
   ['the walk follows the level (a real loss is hidden) -- #810',
    'var lvlErr = (fw.lvlSp === null', 'if (fw.lvlSp < FW.program_pct) fw.lvlSp = lvl;\n        var lvlErr = (fw.lvlSp === null'],
   ['the walk ignores steam flow -- #810',
-   '    sp_walk_per_steam: 0.10,', '    sp_walk_per_steam: 0,'],
+   '    sp_walk_per_steam: 2.0,', '    sp_walk_per_steam: 0,'],
+  ['the walk goes with steam flow and not its square (a shock at 10 % power) -- #810',
+   'isFinite(wS) ? wS * wS : 0', 'isFinite(wS) ? wS : 0'],
   ['the take-over starts from the old valve position -- #810',
    '    fw.valveI = clip(fw.feed_frac / (2 * FW.pump_frac_each), 0, 1);\n', ''],
   ['the take-over starts from a shut valve (a bump at power) -- #810',

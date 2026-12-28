@@ -2781,6 +2781,10 @@
       feed_asked_pct: Math.min(120, (e.fw.auto ? e.fw.valve * 2 * RD.feedwater.FW.pump_frac_each
                                               : e.fw.manual_frac) * 100),
       feed_coupled: e.fw.auto === true,
+      /* the level AUTO is working to now, % (#810): it walks to 65 after a take-over. The controller's own setting, not a plant
+       * truth. Null while AUTO is not in control; an old save has none and is on the program. */
+      feed_level_sp_pct: e.fw.lvlSp === undefined ? RD.feedwater.FW.program_pct : e.fw.lvlSp,
+      feed_level_program_pct: RD.feedwater.FW.program_pct,
       /* THE PER-SYSTEM LATCH LAMPS (#512, owner design): the panel's button carries an
        * ACTUATED color while its function is latched; the panel's own securing click is
        * the unlatch (refused while the live signal stands). fwi_actuated covers BOTH

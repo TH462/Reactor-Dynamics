@@ -569,6 +569,12 @@ var ROUTES = {
       { id: 'load_cut_first_5', kind: 'wrong order', at: '#5', seed: 11, must_complete: true, ack_s: 60, set: { policy: 'when', base: 'observe', on: [
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 130, cmd: { action: 'set_load_target', mwe: 50 } },
         { p: 'sg_level_pct', op: '>', v: 0, after_s: 131, cmd: { action: 'set_feed_coupled', active: true } }] } },
+      /* AUTO on time, LOAD cut while the level is still being brought up: it runs past the band with Continue lit (critic, #810).
+       * MEASURED without the relief at the shipped walk: a cut 5 to 40 s after AUTO flashes, one at 60 or 75 s no longer does (8 seeds) */
+      { id: 'load_cut_75_5', kind: 'too soon', at: '#5', must_complete: true, ack_s: 60, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 75, cmd: { action: 'set_load_target', mwe: 20 } }] } },
+      { id: 'load_cut_40_5', kind: 'too soon', at: '#5', must_complete: true, ack_s: 60, set: { policy: 'when', on: [
+        { p: 'sg_level_pct', op: '>', v: 0, after_s: 40, cmd: { action: 'set_load_target', mwe: 5 } }] } },
       { id: 'load_65_4', kind: 'wrong value', at: '#4', must_complete: true, set: { policy: 'when', on: [
         { p: 'mwe_output', op: '>', v: 0, after_row: 1, cmd: { action: 'set_load_target', mwe: 65 } }] } },
       /* critic round 3: a mistake put right must take its relief down again. `own`: that row ticks on its own grading */
@@ -1215,6 +1221,9 @@ var MUTATIONS = [
   { id: 'lower_3_no_alarm_line', chain: 'climb', leg: 'pwr_lower_power', route: 'chain', expect: 'named_alarms',
     why: 'lower power 3 without its list: a step is graded for alarms whether or not it lists any',
     mutate: function (P) { noList(P, 3); } },
+  { id: 'level_no_level_relief_5', leg: 'pwr_sg_level', route: 'load_cut_40_5', expect: 'flash',
+    why: "step 5's level row without its relief: the level runs past 69.5 % with Continue lit and puts it out",
+    mutate: function (P) { delete P.steps[4].accs[3].overtaken; P.steps.length = 5; } },
   /* #810: this mutant used to press main feed AUTO as well and wait for a strand. What stranded it was AUTO's cold feed (startup rate to 7 DPM);
    * with AUTO walking the level up, the same ride passes through the +0.3 to +1.0 band and ticks. So the claim itself is graded now: `skips`. */
   { id: 'no_overtaken_10', route: 'overshoot_550', expect: 'skips',
