@@ -11689,41 +11689,54 @@ six loop solves of 0.0033 s, 400 kg moves from the downcomer to the pump node, w
 ### 143.1 The sources
 
 - **Which way it flows: both ways at once.** McFetridge and Garner, *Study of Reactor Vessel Upper Head Region Fluid Temperature*, Westinghouse 1978 (ML19241B685), p. 1-2: *"a flow of water that exits from the core up through RCC guide tubes in the central portion of the array with a return path down through the peripheral RCC guide tubes"*. The driver is pressure in the upper plenum, which *"increases as the distance from the outlet nozzle increases"* (p. 2-4). Ginna is one of its measured plants; its own numbers are blanked.
-- **The cold bypass**, p. 1-1: *"divert 0.9 percent of the total coolant flow into the vessel head plenum"*. Ours was fitted at 1 % before this was found and stays.
-- **The temperature**: Rochester Gas and Electric 2001 (ML020100453): *"the temperature of 580°F as used in the susceptibility model is conservatively high by up to 5°F"*.
+- **The cold bypass is 0.13 %.** NRC Westinghouse Technology Manual 3.1 (ML11223A212), p. 3.1-23: *"Head cooling bypass flow through holes drilled in the core barrel flange and corresponding holes in the upper support plate flange ... accounts for 0.13% of total coolant flow"*. A four-loop plant. The 1978 study gives *"the current standard plant design head cooling flow rate of 0.36 percent"* (section 3-21), four loops too. **Its "0.9 percent" (p. 1-1), which stood here before, is for plants with upper head injection**, chosen *"to achieve the vessel inlet temperature (Tcold) in this zone"*: the wrong figure for a head that is hot. Ginna's own is blanked.
+- **The temperature is Ginna's own** (ML20090F934, the pages read as images): Table IV, *"Upper Head Average Thermocouple Temperature"*, *"Normal 590.5"* °F; Table V, core exit, *"Representative Ave. 598.2"*; Table VI, cold legs 551.1 and 546.1 at 9:26:18, a minute after the tube broke and two before the trip. **84.5 % of the way from cold to hot** (83.8 to 85.2 by one cold leg or the other). The first two have no time and no power beside them. Ginna had three such thermocouples (ML19241B685, Table 4-1), 18 inches (46 cm) ABOVE the upper support plate (ML20095J700, Figure 3-5, whose own calculation starts the head at 590 °F).
+- **It agrees with the class**: *"Standard plants (non UHI) with 14x14 or 15x15 fuel assemblies have upper head region fluid temperatures ranging from 80 to 98 percent of the difference between Tcold and Thot"* (ML19241B685, section 5-2). Ginna's fuel is 14x14. Our former 44 % was outside it.
+- Not reconciled: Rochester Gas and Electric 2001 (ML020100453), 575 to 580 °F, gives no loop temperatures.
 - **Pumps off**: Ginna's tube rupture, 25 January 1982 (ML20090F934, Tables IV and V). Head 559.0 °F at 9:53:56 and 540.8 at 10:47:31, core exit 501.3 and 452.8. NRC Generic Letter 81-21: *"relatively stagnant fluid"*, piping *"on the order of 100 degrees Fahrenheit or more lower"*.
 
 ### 143.2 What is built
 
-`pwr2_loop.js` `headStir`: 0.8 % of the flow leaving the upper plenum goes up and the same kilograms come down, times the pumps' share, times the plenum's liquid fraction. It moves heat and no mass. With the pumps off, 0.09 kg/s, a time constant of about 4 h. The step that solves the ring's flows (section 142) carries it too.
+`pwr2_loop.js`: the bypass is 0.13 % of loop flow (was 1 %). `headStir`: 0.65 % of the flow leaving the upper plenum goes up and the same kilograms come down, times the pumps' share, times the plenum's liquid fraction. It moves heat and no mass. With the pumps off, 0.09 kg/s, a time constant of about 4 h. The step that solves the ring's flows (section 142) carries it too.
 
 ### 143.3 Before and after
 
-Full stack, seed 42, 10x, hands off. "590" is the same plant with the hot share at 4 %, which puts the head at 599 °F (315 °C), 82 % of the way up: see 143.4.
+Full stack, seeds 42 / 7 / 11, 10x, hands off. Before = 4b4f8754.
 
-| | before | **now** | "590" |
+| | before | **now** |
+|---|---|---|
+| Head at full power, °F (°C) | 550.7 (288.2) | **600.6 (315.9)**, 84.7 % of the way from 550.8 to 609.6 |
+| Power / boron / Tavg / pressure / level at 40 min | 99.6 % / 613 ppm / 580.2 °F / 2235 psi / 61.5 % | **the same** |
+| Small-break LOCA: head steam from | 292 / 302 / 303 s | **46 / 46 / 45 s** |
+| ...peak head steam by volume | 0.48 | **0.55** |
+| Tube rupture: head steam from, peak | none | **41 / 40 / 41 s, 0.51** |
+| Large break: head steam from; core uncovers | 42 s; 445 s | **16 s; 430 s** |
+| Break of 5 %: head steam, peak | none | **0.01 to 0.03** |
+| Break of 2 %: trip | 478 / 470 / 532 s | **536 / 470 / 473 s** (a hair decides, as before) |
+| Three Mile Island, hands off: injection starts | 170.5 / 171 / 170 s | **160.5 / 160 / 159 s** |
+| ...head steam from | 7,061 / 7,095 / 6,990 s | **690 / 690 / 688 s** |
+| ...level at 15 min | 99.9 % | **99.8 %** |
+| ...core uncovers | 7,796 / 7,833 / 7,722 s | **7,729 / 7,758 / 7,654 s** |
+| ...peak cladding to 3 h | 885 / 883 / 890 °F | **888 / 886 / 893 °F** |
+| Davis-Besse, both steam breaks, blackout 3 h, loss of offsite power 2 h | no head steam | **none** |
+| Outside steam break: injection starts | 122.5 / 120 / 121 s | **115.5 / 115 / 112 s** |
+| Pumps off, 60 °F/h for 2½ h: head boils when pressure falls to | 1000 psi | **917 psi** |
+
+**Three Mile Island against the record.** The accident chronology (NUREG/CR-1250 Vol. II Pt 2) has the system reach saturation at 5 min 50 s: *"steam is being formed rapidly enough to reverse pressure decline"*, and level off scale at 5 min 51 s. Our head first boils at 11 min 30 s; before, at 1 h 58 min. No document found says when steam first stood in the head itself.
+
+### 143.4 Why 0.13 % and 0.65 %
+
+The temperature fixes only the RATIO of the two flows, 5 to 1. All three pairs put the head at 600.6 °F:
+
+| bypass / stirring | time constant | core flow | the stirring beside the 1/5-scale model |
 |---|---|---|---|
-| Head at full power, °F (°C) | 551 (288) | **578 (303)** | 599 (315) |
-| Tavg / pressure / level at 1 h | 580.1 °F / 2235 psi / 61.5 % | **the same** | the same |
-| Small-break LOCA: head steam from | 292 s | **49 s** | 47 s |
-| ...peak head steam by volume | 0.48 | **0.45** | 0.41 |
-| Tube rupture: head steam from, peak | none | **43 s, 0.29** | 42 s, 0.28 |
-| Large break: head steam from | 42 s | **21 s** | not run |
-| Three Mile Island, hands off: injection starts | 170.5 s | **162.5 s** | 156.5 s |
-| ...head steam from | 7,061 s | **6,762 s** | 811 s |
-| ...core uncovers / peak cladding to 3 h | 7,796 s / 885 °F | **7,765 s / 888 °F** | 7,744 s / 890 °F |
-| Davis-Besse, both steam breaks, blackout 3 h, loss of offsite power 2 h | no head steam | **none** | none |
-| Outside steam break: injection starts | 122.5 s | **118 s** | 111.5 s |
-| Pumps off, 60 °F/h for 2½ h: head at 3 h, loop at 416 °F | 550 °F | **530 °F** | 535 °F |
-| ...relief valve opened: head boils at | 1000 psi | **838 psi** | 879 psi |
+| 1 % / 5 % | 13 s | 1,621 kg/s | 12 times what it took in |
+| 0.36 % / 1.8 % | 35 s | 1,632 kg/s | 4 times |
+| **0.13 % / 0.65 %** | **97 s** | **1,636 kg/s** | **1.5 times** |
 
-**It does not always boil sooner.** In a fast event it does. In a slow cooldown with the pumps off it boils LATER than before, because the old head never cooled at all. The relief valve then takes level from about 32 % to 100 % while pressure falls.
+The model, four loops: 57.3 % of the way at 0.32 % bypass is 0.43 % of hot water. Two-loop 14x14 guide tubes have *"significantly lower hydraulic resistance"* (p. 4-16), so somewhat more is expected. No source gives Ginna's bypass, its stirring, or the time constant. **Core flow rises 0.87 %** with the smaller bypass: core exit 0.4 °F (0.2 °C) lower, cladding 0.5 °F, power and boron unchanged. The other core bypass paths (6.4 %) are not modelled, before or now.
 
-A leak of 2 % (not a scenario) trips at 542 s, was 478: power and temperature sit just under the overtemperature trip there, and a hair decides. At 60x: head steam at 10,944 s against 10,939, and 50 s against 49.
-
-### 143.4 OPEN: Ginna's measured head was hotter than the 575 to 580 °F
-
-In January 1982 Ginna's head thermocouples averaged **590.5 °F** at power, the core exit 598.2, the cold legs 551.1 and 546.1 just before the trip (ML20090F934). That is about 85 % of the way from cold leg to core exit. The 2001 letter does not give the loop temperatures it goes with. Our cold leg, 550.7 °F, is close to 1982's. By the share, ours would stand near 600 °F, not 578. Only `HEAD_STIR_FRAC` would change.
+The pair moves little (seed 42; 1 / 5, 0.36 / 1.8, 0.13 / 0.65): Three Mile Island's head steam 805, 786, 690 s; core uncovers 7,742, 7,739, 7,729 s; small-break peak 0.41, 0.46, 0.55.
 
 ### 143.5 Declared
 

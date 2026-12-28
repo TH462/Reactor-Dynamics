@@ -78,19 +78,20 @@
   /* THE HEAD BYPASS (#858, #859), fraction of loop flow, downcomer -> head -> upper plenum.
    *   THE PATH IS SOURCED: WCAP-16009-NP-A (ML050910161) — the downcomer channels "are connected
    *     vertically to the upper head through the spray nozzle holes".
-   *   THE SIZE, 1 %, IS OURS (#858). McFetridge and Garner, "Study of Reactor Vessel Upper Head Region
-   *     Fluid Temperature" (Westinghouse, 1978, ML19241B685): plants with upper head injection were given
-   *     "0.9 percent of the total coolant flow" to keep the head cold (p. 1-1); "the current standard plant
-   *     design" is 0.36 percent (section 3-21). Ginna's own figure is blanked. Ginna's 5.6 / 6.5 % is the
-   *     TOTAL core bypass, an upper bound here, not this path. Read with HEAD_STIR_FRAC: the head's
-   *     temperature is their ratio.
+   *   THE SIZE IS A FOUR-LOOP PLANT'S: "Head cooling bypass flow through holes drilled in the core barrel
+   *     flange ... accounts for 0.13% of total coolant flow" (NRC Westinghouse Technology Manual 3.1, ML11223A212,
+   *     p. 3.1-23). Ginna's is blanked in the study below. It was 1 % (#858), next to "0.9 percent", and that is
+   *     the flow chosen for plants with UPPER HEAD INJECTION so that their head stands AT the cold leg's
+   *     temperature (McFetridge and Garner, Westinghouse 1978, ML19241B685, p. 1-1). Ginna's head was hot. The
+   *     same study gives "the current standard plant design" 0.36 percent, four loops too (section 3-21): with it
+   *     the guide tubes below would have to carry 1.8 %. Ginna's 5.6 / 6.5 % is the TOTAL core bypass.
    *     The walkthroughs are insensitive to it, 0.1 to 3 %; a small break's head steam is not
    *     (0.82 / 0.54 / 0.44). Table: Blueprint/PWR2_VALIDATION.md section 136.
    * IT NEEDS FORCED FLOW. What drives it is the pressure the pump puts across the core; in natural
    * circulation the column's own weight uses that up, so `drivers.forced` (Layer 4: rotor speed
    * over rated) takes it to zero on the coastdown and `1 - downcomer void` when there is no
    * water at the holes to push. What remains with the pumps off is the head's breathing. */
-  var HEAD_BYPASS_FRAC = 0.01;
+  var HEAD_BYPASS_FRAC = 0.0013;
 
   /* THE GUIDE TUBES STIR THE HEAD (#976), fraction of the flow leaving the upper plenum that goes UP
    * into the head; the same kilograms come DOWN by other tubes, so it moves heat and no mass.
@@ -102,12 +103,12 @@
    *   THE SIZE IS FITTED to Ginna's own readings (ML20090F934, Tables IV to VI): head thermocouples 590.5 F
    *     ("Normal"), core exit 598.2 ("Representative Ave."), cold legs 551.1 and 546.1 two minutes before
    *     the trip of 25 January 1982. That is 84.5 % of the way from cold to hot, and the study above puts
-   *     every standard plant with 14x14 fuel, Ginna's, at "80 to 98 percent" (section 5-2). 0.05 gives
-   *     84.6 % at full power: 600.6 F (315.9 C) between 550.7 and 609.6.
-   *   ONLY THE RATIO TO THE BYPASS IS MEASURED, 5 to 1. 5 % of loop flow is more than the guide tubes can
-   *     be shown to carry: a 1/5-scale 4-loop head took in about 0.2 to 0.4 % (Table 3-5: 57 % of the way at
-   *     0.32 % bypass, 17 % at 0.99 %), though 2-loop tubes have "significantly lower hydraulic resistance"
-   *     (p. 4-16). With 0.36 % of bypass 1.8 % would do. Section 143.4 has both, ridden.
+   *     every standard plant with 14x14 fuel, Ginna's, at "80 to 98 percent" (section 5-2). 0.0065 gives
+   *     84.7 % at full power: 600.6 F (315.9 C) between 550.7 and 609.6.
+   *   ONLY THE RATIO TO THE BYPASS IS MEASURED, 5 to 1; the size comes with the bypass. 0.65 % is near what a 1/5-scale
+   *     four-loop head took in (Table 3-5: 57 % of the way at 0.32 % bypass is 0.43 %, and more as the bypass falls),
+   *     and 2-loop tubes have "significantly lower hydraulic resistance" (p. 4-16). Beside 1 % it would be 5 %, twelve
+   *     times the model. The two flows turn the head over in 97 s; no source measures that.
    * WHAT DRIVES IT is water crossing the plenum to the hot leg, so it follows that flow and the share of hot
    * and cold holds at any power. Like the bypass it needs the pump (`forced`): with the pump off the water in
    * the head is hotter and lighter than the water below, and at a few percent of flow nothing lifts the cold.
@@ -118,7 +119,7 @@
    *     that hour, so it is no faster than this. NRC Generic Letter 81-21 calls the water "relatively stagnant".
    * Steam in the plenum carries none, and the flow is held to rated: a blowdown's junction flows do not
    * measure the pressure across the plenum. */
-  var HEAD_STIR_FRAC = 0.05;
+  var HEAD_STIR_FRAC = 0.0065;
   var HEAD_STILL_KGS = 0.09;
 
   function forcedShare(forced) {

@@ -31,8 +31,8 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ## Session log — 2026-12-28-develop-f (lane/head13: hot water in the top of the reactor vessel, #976, for 1.13)
 
-- **The head stands at 578 °F (303 °C) at full power, was 551 (288).** Guide tubes stir it: `headStir` in `pwr2_loop.js`, carried in the ring solve too. Sources, table and declared limits: `PWR2_VALIDATION.md` section 143.
-- **OPEN, a decision: Ginna measured 590.5 °F in 1982** at a cold leg like ours (ML20090F934). The 575 to 580 °F of the issue may belong to a cooler plant. By that share ours would be near 600 °F; one constant.
+- **The head stands at 600.6 °F (315.9 °C) at full power, was 551 (288).** Cold bypass 0.13 % of loop flow (was 1 %), hot stirring 0.65 %, time constant 97 s. Fitted to Ginna's own thermocouples, 84.5 % of the way from cold leg to core exit. `headStir` in `pwr2_loop.js`; sources, table, limits: `PWR2_VALIDATION.md` section 143.
+- First fitted to 575 to 580 °F (0.8 % beside 1 %), the same day. TRAP: the "0.9 percent" was cited for a page without reading its sentence, which is about plants with upper head injection; the same study's conclusions (section 5-2) had the answer for Ginna's fuel.
 - **With the pumps off the head used to stay at its temperature for ever.** Now about 4 h, from Ginna's own record of that day.
 - **Texts that no longer held, corrected with the measured value** (all eight reds were green on the base commit): Three Mile Island's last steps ~11 h and ~12 h (were ~10 h 30, ~11 h 45; eight seeds, 610 to 697 min and 677 to 766); outside steam break 27 to 42 min and 17 to 26 % (28 to 42, 17 to 27); Lower Power 4 lists Pressurizer Pressure Low.
 - Outside steam break, main steam valve shut at 75 s: level now passes 17 % on two seeds of three and letdown isolates. The list's letdown row covers it: pressure back at 41 min with it, 49 without and the pressurizer solid at 51.
