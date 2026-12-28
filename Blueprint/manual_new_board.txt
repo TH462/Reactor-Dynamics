@@ -898,7 +898,7 @@ If it reads **RUNNING** and the flow stays at 0, look at **Auxiliary pump**. A r
 <<<
 - The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa).
 ===
-- The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa). The diagram shows one valve with a spring for all four, named **Steam safety**. While one is open the spring is short and blue, and steam leaves the pipe beside it.
+- The **safety valves** open by themselves. The first opens at 1099 psi (7.58 MPa), the rest at 1155 psi (7.96 MPa). The diagram shows one valve with a spring for all four, named **Safety**. While one is open the spring is short and blue, and steam leaves the pipe beside it.
 >>>
 <<<
 ### 3.3.1 Steam dump
@@ -935,7 +935,7 @@ Its controls are under **STEAM DUMP** on the Startup, Heatup, cooldown and Emerg
 ===
 | **NO VACUUM** or **NO CIRC WTR** | Held shut because the condenser cannot take the steam |
 
-The diagram says the same at **Dump control**.
+The diagram says the same under the dump valve, when **Readings** is set to **All**.
 
 >>>
 <<<

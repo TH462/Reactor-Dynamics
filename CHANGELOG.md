@@ -30,6 +30,16 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — a tidier turbine area (2026-12-28)
+
+- **The steam dump valve lies in the level pipe to the condenser,** its actuator upright; it hung in the pipe's drop. Desktop and phone. The board of 1.12 keeps its drawing.
+- **The readings round the turbine stand in one row over the steam line:** To air, Safety, Governor, Speed, Output, each name over its value, over its own part and without a line. Steam valve, Steam flow and Dump stand under the line at theirs, Vacuum at the condenser's foot. In a low window (1366 x 768) the row is Steam and Output.
+- **A word stands there only when something is not normal:** TRIPPED at Speed, MAN at To air. HOLDS TEMP or HOLDS PRESSURE is the second line of Dump; the separate "Dump control" is gone. "To turbine" left the diagram; it is in the Indications tab and the scanner.
+- **BORON on the control panel no longer runs into a figure of four digits;** it overlapped by up to 3 px in a large break.
+- The blue frame of a step stands clear of the letters at every reading; at 14 it ran through them.
+- The volume tank stands upright on the phone too.
+- In a low window the panel's page At power no longer scrolls by 2 px, and Load's lower arrow is 24 px high.
+
 ### For 1.13, not 1.12 — the new board in one piece (2026-12-28)
 
 - **On a computer whose letters are much wider (most Linux machines) no reading runs into another** or over a pipe: they stand closer together there.

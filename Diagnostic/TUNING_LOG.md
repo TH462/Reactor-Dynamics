@@ -29,6 +29,18 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-o (lane/turbine13: the dump valve in the level pipe, one row of readings at the turbine, for 1.13)
+
+- **A lit frame is the reading's ::before box, not its outline.** Chrome computes `outline-width: 3px` with `outline: none`, so a check of the outline measured a frame nobody sees. `verify_reading_boxes_ui` LIT lights every reading in turn and measures the ink: up to -2.2 px before, clear now. At rest and lit need different insets where a pipe is near (Relief tank): one inset cannot give 2.5 px to the pipe and clear the lit letters.
+- **A valve's invisible click circle counts as drawn** for a check that reads shapes: leave `rgba(0,0,0,0)` out, or it refuses a reading beside every valve.
+- **`transform` on a figure of the panel throws away its anchor** (`translateX(-100%)`): use `translate`.
+- **PLAIN FACE asked for the height of one installed font.** It now asks for the family and at least 8.4 px; smallest measured 8.46 px at 1366 x 768.
+- **A touch area can scroll a page:** an arrow's `::before` 8 px past the last box made At power 447 high in 445. No element's own box shows it; hide them one at a time and watch `scrollHeight`.
+- Kept from the owner's sketch with one deviation: at 1366 x 768 Steam flow stands in the row, because it is 95 units wide there and 82 are free under the pipe.
+- **Red in wide letters before and after, not touched:** Relief valve on Relief pipe and "Volume tank" at its edge in a small window; relief group free space; on the phone Containment, Feed over Boron, a gauge's unit. Coolant flow, Feed, Boron and Hot leg have 3.5 to 3.9 px free there, 4 wanted: the frames went out to clear the letters.
+
+---
+
 ## Session log — 2026-12-28-develop-n (lane/turbine13: lane/board13b merged in, the new board in one piece, for 1.13)
 
 - **Two merged halves that were each right were wrong together:** board_ctl.js `ends()` of turbine13 skips a reading whose text has not changed, `readings()` of board13b hides a word without changing the text, so the box kept its old width; the word's change now clears the key. And a dead rule `.pp-tight` of turbine13 took hold of the list board13b had given the same class.

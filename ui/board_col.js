@@ -12,8 +12,8 @@
   var K3 = function (a, b, c, y) { return [[a, 10, y, 55, 25], [b, 70, y, 55, 25], [c, 130, y, 55, 25]]; };
   var TIGHT = {
     rod: [175, 'ROD CONTROL', 'P', [C(5, 'TREF', '=tref'), ['imrqr8ecji6', 10, 23, 175, 44], 'dev73', T(10, 104, 'CONTROL'), ['imrpk4pjcpd', 185, 98], ['imrpk6qzjq8', 10, 119, 85, 28], ['imrpk79mwng', 100, 119, 85, 28], ['imrpk8169ds', 10, 150, 55, 22], ['imrpk8grvcz', 70, 150, 55, 22], ['imrpk8kjsjs', 130, 150, 55, 22]]],
-    load: [56, 'TURBINE-GENERATOR', 'S', [C(5, '', '=way'), T(10, 29, 'LOAD'), ['imro8rmka2y', 49.5, 22, 85.5, 30], ['imro8lddxi', 139, 24, 46, 25]]],
-    boron: [56, 'BORON', 'P', [['ims2jva1ff5', 122, 4], ['ims3wy5oym4', 185, 5], ['imrqp6avzkw', 10, 23, 55, 28], ['imrpq29jo7t', 75, 22, 110, 30]]],
+    load: [56, 'TURBINE-GENERATOR', 'S', [C(5, '', '=way'), T(10, 29, 'LOAD'), ['imro8rmka2y', 49.5, 22, 85.5, 30], ['imro8lddxi', 142, 24, 43, 25]]],
+    boron: [56, 'BORON', 'P', [['ims2jva1ff5', 122.5, 5], ['ims3wy5oym4', 185, 6], ['imrqp6avzkw', 10, 23, 55, 28], ['imrpq29jo7t', 75, 22, 110, 30]]],
     shut: [59, 'SHUTDOWN', 'P', [['imrpnzfsfcx', 185, 2], ['imrpnyaxsb3', 10, 25, 85, 28], ['imrpnyf37ju', 100, 25, 85, 28]]],
     om: [42, '', 'P', [['bdOneOverM', 6, 5, 83, 32]], 1], blocks: [42, '', 'P', [['imrsk4xz2dm', 6, 5, 83, 32]], 1], mg: [42, '', 'P', [['bdRodMg', 6, 4, 83, 34]], 1],
     rcp: [42, '', 'P', [T(8, 2, 'RCP'), C(2, '', '=flowpct'), ['imrsjy59pnu', 6, 17, 39, 22], ['imrsjy1m9g', 50, 17, 39, 22]], 1],
