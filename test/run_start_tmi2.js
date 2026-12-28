@@ -216,9 +216,9 @@ var SEQ = [['stop2', { action: 'set_hpi', active: false }], ['restart2', { actio
    * 30 -> 40 on 2026-12-27, with the rows at 10 h 30 and 11 h 45: the last bit of the processor's exp and log moves the end of the ride by up to 50 min (GitHub run 52106090196 was red). MEASURED, seed 42
    * as it is, eight times with one-bit noise in Math.exp / log / pow, and seeds 7 and 4660: shut 607.5 to 658 min, the last three 678.5 to 734.5, so 29.5 off at most, and 40 leaves room for a
    * machine not ridden here. The old rows on the latest of them: 58 to 74 off, red. ~11 h 45 min printed as ~10 h 30 min is 49.5 off or more: red.
-   * 40 -> 55 on 2026-12-28 (#976), with the rows at 11 h and 12 h: seeds 42 / 7 / 4660 / 1 / 2 / 3 / 5 / 13 shut at 610 to 697 min and STOP at 677.5 to 766.5, 50 off at most. INJECTION, by hand: the old rows -> 67 off, red. */
+   * 40 -> 45 on 2026-12-28 (#976): seeds 42 / 7 / 4660 / 1 / 2 / 3 / 5 / 13 shut at 609.5 to 665.5 min and take the last steps at 677 to 743, 38 off at most, so 40 left a machine not ridden here 2 min. ~11 h 45 min printed as ~10 h 30 min is 47 off or more: red. */
   var offT = SEQ.map(function (x) { return (at[x[0]] - RD.startRowTime(rowsT[rowOf(x[0])][0]).t) / 60; });
-  ck('...each within 55 min of the time its row prints', k === SEQ.length && offT.every(function (d) { return Math.abs(d) <= 55; }), SEQ.map(function (x, i) { return x[0] + ' ' + offT[i].toFixed(1); }).join(', '));
+  ck('...each within 45 min of the time its row prints', k === SEQ.length && offT.every(function (d) { return Math.abs(d) <= 45; }), SEQ.map(function (x, i) { return x[0] + ' ' + offT[i].toFixed(1); }).join(', '));
   ck('...and each row checks itself off once its step is taken, the crew\'s STOP not as the last STOP', SEQ.every(function (x) { var c = chk[rowOf(x[0])]; return c != null && c >= at[x[0]] && c <= at[x[0]] + 60; }), JSON.stringify(chk));
   ck('the crew\'s STOP: the pressurizer reads full and the loop boils again, SUBCOOLING MARGIN at 0 within 10 min', !!at.restart2 && on.stop2.lvl > 98 && at.restart2 - at.stop2 <= 600 && on.restart2.sub <= 0.5, txt('restart2'));
   ck('up to the block valve\'s opening the loop stays at boiling, and the open valve lowers pressure and lets more water in', hot !== null && hot * 1.8 < 5 && on.vent && on.shut2 && on.shut2.p < on.vent.p - 50 && flowVent > 0.05,

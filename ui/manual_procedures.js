@@ -4465,8 +4465,6 @@
                    label: 'Reactor power below 70 %' }],
           hl: ['Load Setpoint', 'Insert', 'Load Rate'], hl_watch: ['Turbine Load', 'Tavg', 'Reactor Power'] },
         { text: 'Lower the load to 30 MW at 2 MW/min. At low load the reactor is slower to follow.',
-          /* listed since 2026-12-28 (#976): on climb seed 42 the inserts end nearer step 4 and the alarm, 2 psi either way, lights at +58 s in this step (2151 psia) */
-          alarms: [{ id: 'pzr_pressure_low', why: 'because the water shrinks as it cools, so the pressure falls. It goes out by itself once Primary pressure recovers.', maybe: true, while: { p: 'pressure_mpa', op: '>', v: 14.479 } }],
           stand: LP_STAND(30, 562, 294.17),
           do: [{ t: 'Turbine tab: type 2 in Load rate and press Enter.', hl: RA, rows: [0, 4], until: { p: 'load_rate_mwe_min', op: '<', v: 2.01 } },
                { t: 'Type 30 in Load and press Enter.', hl: LO, rows: [0], until: { p: 'load_cmd_mwe', op: '~', v: 30, tol: 0.5 } },

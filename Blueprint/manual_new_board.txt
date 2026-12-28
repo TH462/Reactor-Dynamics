@@ -1747,14 +1747,14 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a trip or a serious alarm, so press **60×** again. A step that waits for a reading lights up when the reading is there.
 >>>
 <<<
-**Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1160 psi (8.00 MPa) and falling, **SUBCOOLING MARGIN** is 13 °F (7.2 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
+**Press STOP on ECCS, 8 min.** This is the mistake. Before you press it, read three tiles together: **PRESSURIZER LEVEL** is 43 % and rising, **PRIMARY PRESSURE** is 1150 psi (7.93 MPa) and falling, **SUBCOOLING MARGIN** is 12 °F (6.7 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 ===
-**Press STOP under Safety injection, 8 min.** This is the mistake. Before you press it, read three numbers together: **Pressurizer level** is 43 % and rising, **Primary pressure** is 1160 psi (8.00 MPa) and falling, **Subcooling** is 13 °F (7.2 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
+**Press STOP under Safety injection, 8 min.** This is the mistake. Before you press it, read three numbers together: **Pressurizer level** is 43 % and rising, **Primary pressure** is 1150 psi (7.93 MPa) and falling, **Subcooling** is 12 °F (6.7 °C) and falling. By 14½ minutes the level reads 100 %. By 1 hour the loop has lost a quarter of its water, and the level still reads 100 %.
 >>>
 <<<
-**Press OFF beside the reactor coolant pump, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
+**Press OFF beside the reactor coolant pump, 1 h 13 min.** This stops the coolant pump. **SUBCOOLING MARGIN** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
 ===
-**Press OFF beside Coolant pump, 1 h 13 min.** This stops the coolant pump. **Subcooling** has been 0 for an hour and the pump is shaking. The core starts to uncover 14 minutes after you stop it. The fuel is damaged at 2 h 9 min.
+**Press OFF beside Coolant pump, 1 h 13 min.** This stops the coolant pump. **Subcooling** has been 0 for an hour and the pump is shaking. The core starts to uncover 15 minutes after you stop it. The fuel is damaged at 2 h 10 min.
 >>>
 <<<
 **Close the block valve, 2 h 18 min.** The reading beside the relief valve (PORV) shows **CLOSED**. The temperature beside it reads 482 °F (250 °C), the top of its scale, and has since the first minute. Believe the temperature. Closing the valve stops the loss, but it puts nothing back.
@@ -1777,9 +1777,9 @@ At **60×** the whole list takes under 15 minutes. The clock drops to 1× at a t
 **Press AUTO under Heaters, straight after.** The injection signal switched the heaters off. They raise the pressure, and higher pressure stops the boiling.
 >>>
 <<<
-**Press STOP on ECCS, about 12 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP on ECCS, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 ===
-**Press STOP under Safety injection, about 12 h.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
+**Press STOP under Safety injection, about 11 h 45 min.** This time two gauges agree: the margin is over 50 °F (27.8 °C) and the pressurizer has a level. Crews have used both since the accident.
 >>>
 <<<
 **Press ON beside the reactor coolant pump.** The water is no longer boiling, so the pump does not shake. If **LETDOWN** has shut itself, press **OPEN**, or the pressurizer slowly fills. The plant then holds about 2230 psi (15.375 MPa) with a margin of 105 °F (58.3 °C).

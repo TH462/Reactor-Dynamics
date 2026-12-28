@@ -49,7 +49,12 @@ var CASES = {
   'Safety injection by a leak, the reactor shut down before it: Expected until it comes, nothing after': function () { var v = at('low_power', 'pwr_shutdown', 1); v.handleCommand({ action: 'scram' }); go(v, 120); start(v, 'pwr_cooldown', 1); var a = now(v), si = function () { return !!v._assembleWithInstructor().control_state.si_actuated; }; if (si()) return 'injection before the leak';
     v.handleCommand(fault('large_loca', 0.05)); for (var i = 0; i < 600 && !si(); i++) go(v, 2); var on = si(); go(v, 5); var n = now(v); return on && has(a.ok, 'reactor_trip') && has(n.on, 'reactor_trip') && !n.ok.length || JSON.stringify([on, a, n]); },
   'Heatup 13 with a leak that brings safety injection: nothing is Expected after it': function () { var v = at('hot_zero_power', 'pwr_heatup', 13), a = now(v), si = false; v.handleCommand(fault('large_loca', 0.05)); for (var i = 0; i < 600 && !si; i++) { go(v, 2); si = !!v._assembleWithInstructor().control_state.si_actuated; } go(v, 60); var n = now(v);
-    return si && a.ok.length > 0 && !n.ok.length && n.on.length > 0 || JSON.stringify([si, a, n]); }
+    return si && a.ok.length > 0 && !n.ok.length && n.on.length > 0 || JSON.stringify([si, a, n]); },
+  /* 2026-12-28: out for 0.5 to 2.5 s at 1800 psi, MEASURED on the chained Heatup. The third raise is 20 s after the second: a new one. */
+  'Heatup 13, an alarm that the gauge noise puts out for a moment: still Expected; out for 20 s it is a new raise, and one that was not Expected gets no word by it': function () {
+    var pr = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0], L = { checklist: { proc: pr, idx: 12 } }, id = 'pzr_pressure_lolo', say = [];
+    [[0, 1], [100, 1], [100.5, 0], [103, 1], [110, 0], [130, 1], [140, 0], [142, 1]].forEach(function (x) { IL._trackAlarms.call(L, { metadata: { sim_time: x[0] }, instruments: {}, rps_state: {}, alarms: [{ id: id, state: x[1] ? 'active_unacknowledged' : 'clear', priority: 'critical' }] }); var A = L.checklist.alarmSt.on[id]; say.push(A ? (A.ok ? 'yes' : 'no') : '-'); });
+    return say.join(' ') === 'yes yes - yes - no - no' || say.join(' '); }
 };
 function run() { var o = {}; Object.keys(CASES).forEach(function (k) { o[k] = CASES[k](); }); return o; }
 var R = run(); Object.keys(R).forEach(function (k) { ck(k, R[k] === true, R[k]); });
@@ -71,4 +76,5 @@ broken('the readings (`while`) are not looked at', function (s) { var L = (this.
 broken('a trip or an injection the step does not list ends nothing (as it was)', function (s) { if (this.checklist.alarmSt) this.checklist.alarmSt.was = null; track.call(this, s); }, [7, 8, 9]);
 broken('injection alone is not looked at', function (s) { track.call(this, Object.assign({}, s, { control_state: Object.assign({}, s.control_state, { si_actuated: false }) })); }, [8]);
 broken('the end is forgotten in a save', function (s) { var M = this.checklist.alarmSt; if (M) M.off = false; track.call(this, s); }, [7]);
+broken('a moment out is a new raise (as it was)', function (s) { var M = this.checklist.alarmSt; if (M) M.gone = {}; track.call(this, s); }, [10]);
 console.log('\n  run_expected_alarms: ' + pass + ' passed, ' + fail + ' failed'); process.exit(fail ? 1 : 0);

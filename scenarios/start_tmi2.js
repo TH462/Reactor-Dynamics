@@ -94,7 +94,8 @@
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
           // #956 (2026-12-18): 1 h 43 min -> 1 h 29 min. MEASURED seeds 42 / 7 on this list's route: uncovered 89.05 / 88.95 min.
           // The old 102.4 min held only because the vessel manometer's flow after the pumps stopped was read as their froth.
-          ['1 h 27 min', 'The core uncovers.', 'Steam in the loop holds the pressurizer full.',
+          // #976 (2026-12-28), the same eight seeds: uncovered 1 h 28 min, damaged 2 h 10 min on every one (1 h 27 and 2 h 9 before).
+          ['1 h 28 min', 'The core uncovers.', 'Steam in the loop holds the pressurizer full.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
           // MOVED BACK above the block valve (#956 critic round 1, 2026-12-18; rev 3). WAS below it (text review 2026-12-15: it fell 9 min after it). PRE-#956 numbers follow: MEASURED seeds 42 / 7, block valve at
           // 2:18, ECCS still off: damaged 2:26:35 / 2:26:40; block valve never shut, 2:27:10; block valve AND ECCS START at 2:20,
@@ -102,7 +103,7 @@
           // #956 (2026-12-18): 2 h 27 min -> 2 h 11 min, MEASURED seeds 42 / 7: damaged 130.85 / 130.75 min -- now 7 min BEFORE
           // the block valve, as Rogovin puts it ("Between 5:41 when the last two pumps are turned off and 6:18 when the block
           // valve is closed, the principal core damage begins", NUREG/CR-1250 Vol. I).
-          ['2 h 9 min', 'The fuel is damaged.', 'Safety injection is still off.',
+          ['2 h 10 min', 'The fuel is damaged.', 'Safety injection is still off.',
             { done: { p: 'fuel_damaged', v: true }, hl: ['Reactor Vessel'] }]] },
 
         // SUPERSEDED BY #956 (2026-12-18) where it gives 102.5 / 147.0-147.5 min: those rode the manometer-froth defect. On this
@@ -185,11 +186,11 @@
           /* THE LAST TIMES ARE NOT ONE NUMBER (2026-12-27; the rows printed ~10 h and ~11 h, and GitHub's machine was over 30 min off them). MEASURED on this route, each step at its cue: the gas is out
            * between 10 h 8 and 10 h 58, the last steps come between 11 h 19 and 12 h 15. The last bit of the processor's exp, log and pow decides: seed 42 as it is, 10 h 12; with rounding noise of one bit,
            * 10 h 8 / 10 h 9 / 10 h 12 / 10 h 34 / 10 h 47 / 10 h 47 / 10 h 48 / 10 h 50; seeds 7 and 4660, 10 h 54 and 10 h 58. The cues are readings, so each way is right to follow; the times printed are the middle.
-           * #976 (2026-12-28), eight seeds: the gas is out between 10 h 10 and 11 h 37, the last STOP between 11 h 18 and 12 h 47. The rows printed ~10 h 30 and ~11 h 45. */
-          ['~11 h', 'Hydrogen alarm or pump on: close the block valve again.', 'The gas is out.',
+           * #976 (2026-12-28), hot water in the vessel head, seeds 42 / 7 / 4660 / 1 / 2 / 3 / 5 / 13: the gas is out between 10 h 10 and 11 h 6, the last steps come between 11 h 17 and 12 h 23. The rows stay. */
+          ['~10 h 30 min', 'Hydrogen alarm or pump on: close the block valve again.', 'The gas is out.',
             { act: true, only: [WHOLE, { p: 'block_valve_open', v: true }], cue: [{ any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] }, { any: [{ p: 'ctmt_h2', ch: 'instr', min: 4.1 }, { p: 'rcs_h2_kg', max: 3 }, { p: 'pump_running', v: true }] }],
               done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
-          ['~11 h', 'Primary pressure tab: press AUTO under Heaters.', 'Higher pressure stops the boiling.',
+          ['~10 h 30 min', 'Primary pressure tab: press AUTO under Heaters.', 'Higher pressure stops the boiling.',
             { act: true, only: WHOLE, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'restart', and: { p: 'heater_auto', ch: 'ctl', v: true } },
               hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }],
           /* THE TWO-GAUGE RULE, written after 1979. IE Bulletin 79-06A item 7.b(2): injection stays on until the loop temperatures are "at least
@@ -198,16 +199,16 @@
            * reading of 50 counts. LEVEL is the rule's normal 5 %: with the heaters on it settles at 25 %, and a 30 % cue
            * was missed by a point on a saved core (31 % at 50 degF, 23 % ten minutes on). `after: 'heat'`: the crew's STOP, on a cold minute, met this row's
            * two readings and checked it (seed 42). */
-          ['~12 h', 'Subcooling over 50 °F, level over 5 %: press STOP.', 'The water is enough.',
+          ['~11 h 45 min', 'Subcooling over 50 °F, level over 5 %: press STOP.', 'The water is enough.',
             { act: true, only: WHOLE, cue: [{ p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 }, { p: 'pzr_level', ch: 'instr', min: 5 }],
               done: { id: 'stop3', p: 'eccs_pumps_running', v: false, after: 'heat', and: [{ p: 'subcooling_margin', ch: 'instr', min: 25 }, { p: 'pzr_level', ch: 'instr', min: 4 }] },
               hl: ['ECCS — Stop', 'Subcooling Margin', 'Pressurizer Level'], due: false }],
-          ['~12 h', 'Press ON beside Coolant pump.', 'It runs smoothly now.',
+          ['~11 h 45 min', 'Press ON beside Coolant pump.', 'It runs smoothly now.',
             { act: true, only: WHOLE, cue: { p: 'subcooling_margin', ch: 'instr', min: 30 / 1.8 }, done: { id: 'rcp_on', p: 'pump_running', v: true, live: true, after: 'stop3' }, hl: ['RCP — On'] }],
           /* LETDOWN (owner ruling 2026-12-11, "2 yes", a reopen-letdown row). MEASURED seed 42, block valve opened and shut by hand at 4 h: starting the pump took
            * the level from 22 % under 17 %, the interlock shut letdown (it stays shut until pressed), and seal water filled the pressurizer: 100 % by 12 h,
            * 225 safety lifts in ten hours. On the other routes letdown is open and the row checks itself. The interlock lets go at 20 %. */
-          ['~12 h', 'Letdown shut, Pressurizer level over 25 %: Primary inventory tab, press OPEN under Letdown.', 'Water still enters at the pump seals.',
+          ['~11 h 45 min', 'Letdown shut, Pressurizer level over 25 %: Primary inventory tab, press OPEN under Letdown.', 'Water still enters at the pump seals.',
             { act: true, quiet: true, only: [WHOLE, { p: 'letdown_flow_actual', max: 1e-5 }], cue: { p: 'pzr_level', ch: 'instr', min: 25 }, done: { id: 'let', p: 'letdown_flow_actual', min: 1e-5, live: true, after: 'rcp_on' }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] }],
           // AFTER THE ECCS RESTART, NOT AFTER THE PUMPS STOP (#955, owner playtest mxsyilq2): with `after: 'off'` a pump bumped
           // back on mid-accident (his 80.1 min, before any recovery) checked this row and RD.startVerdict printed "the fuel was

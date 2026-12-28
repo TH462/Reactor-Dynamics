@@ -1358,13 +1358,14 @@ if (!only && RUN_LIVE) {
     function bootSnapshot(from) {
       if (icCache[from]) return icCache[from];
       var svc = mkSvc(from);
-      var s = null; for (var i = 0; i < 30; i++) s = svc.tick();
-      return (icCache[from] = s);
+      /* ticks 21 to 60, not tick 30 alone (2026-12-28, #976): Hold Power opens at 580.2 °F, 0.3 under the "580 °F or less" of steps 4 and 5, so one noisy reading of the gauge said yes or no by chance
+       * (MEASURED, the same row on the plant before #976: met on about 80 % of the ticks). Met on any of them is met: the stricter question, for every row. */
+      var a = []; for (var i = 0; i < 60; i++) { var s = svc.tick(); if (i >= 20) a.push(JSON.parse(JSON.stringify(s))); }
+      return (icCache[from] = a);
     }
     var preSatisfied = [];
     CANDIDATES.forEach(function (r) {
-      var snap = bootSnapshot(r.from);
-      if (r.siblings.every(function (e2) { return grader._grade(snap, e2).met; })) {
+      if (bootSnapshot(r.from).some(function (snap) { return r.siblings.every(function (e2) { return grader._grade(snap, e2).met; }); })) {
         preSatisfied.push(r.proc + ' step ' + r.step);
       }
     });
