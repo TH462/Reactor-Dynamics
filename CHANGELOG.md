@@ -30,12 +30,82 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
-### Fixed — gauges that stand still, and the way back to the time warp (2026-12-26)
+### New board only (`?board=new`, hidden, 1.13): gauges that stand still (2026-12-26)
 
 - **The figures of the gauges at the top, ΔREF and Margin to trip no longer flicker at a steady plant**, at any speed: at most one change in 2 seconds, where Reactor power had 8. When the plant moves, the figure moves with it: a gauge always shows the reading the rest of the board shows, also after a pause, a Rewind and a loaded save.
-- **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".** On a phone with the step's card closed it stands over the clock. It is not offered where it would lead into the same drop again.
+- On its phone layout the button "Go back to 60×" stands over the clock while the step's card is closed.
+
+### Fixed — from the play test of 1.12.0-rc4 (2026-12-27)
+
+- **INJ FLOW reads what the pumps deliver.** The board used the retired plant's full scale, 324 gpm (1,226 L/min), and read 9 % low; it now takes the plant's own 355 gpm (1,344 L/min), as the charts did.
+- **MODE on the ECCS TANK reads NO POWER, in red, when the injection pumps are called for in a blackout.** It read NOT AUTO with the switch in AUTO.
+- **The walkthrough no longer goes from 10× to 60× while a press is needed.** Letdown ISOLATED took the mark from WITHDRAW at ΔREF −40 °F (−22 °C) and the clock went up. It stays at 10× or less while the Continuous action or a line that puts something right waits for the player.
+- **A loaded walkthrough has a way back.** Rewind step returns to the moment the saved game was loaded, on that step and from the later ones, and the trip notice names it. Saves are unchanged.
+- **Startup Part 3 step 3 lets go of WITHDRAW at ΔREF −5.0 °F (−2.8 °C), not −3.0.** Measured on three seeds with the line followed: boron typed 20 plant-minutes late, the water goes on to +6.3 to +7.0 °F (+3.5 to +3.9 °C), before +7.1 to +7.9 °F (+3.9 to +4.4 °C); typed 30 minutes late, +8.5 to +9.2 °F (+4.7 to +5.1 °C), no better than before.
+- **A clock the player set to 1× or 5× stays there when a rule asks for 10× or less**, also after the rule is over. It went up to 10× and stayed (letdown ISOLATED or ΔREF at −12 °F (−6.7 °C) in Startup Part 3 step 4).
+- **Nothing automatic makes the clock faster than the speed the player pressed, or than the speed an alarm or a failure set.** Startup Part 3 step 4 went from 1× to 10× and 60× after an alarm when ΔREF or Letdown asked for a press and was put right; from 1× to 10× while WITHDRAW was held; and to 60× after 1× or 5× was pressed with WITHDRAW held. It holds until the player presses a speed or the step's next wait begins.
+- **The time beside an alarm is right after a rewind and in a loaded game.** Trip at 21 s, Rewind step, trip at 45 s showed 00:00:21. The times are now kept in every saved game and Rewind point. Migration: a save without the new `alarm_times` field shows the moment it was loaded.
+- **In Cooldown, and after your own SCRAM in Shutdown Part 2, an alarm that slows the clock brings the "Go back to 60×" button, and the clock no longer rises by itself.** In Cooldown step 11 it had gone from 1× to 10× and 60×. After a trip nobody asked for, nothing changes.
+- **Shutdown Part 2 explains the amber RESTORE button in the step where it lights.** It turns amber 5 to 11 s into step 1, or 18 s into step 2 from 100 % power; the line stood only in step 2. Cooldown step 1 says that it can stay amber.
+- **Cooldown step 11: the Instructor and the card ask for the same change of Cooler flow.** The Instructor said 3 where the card said 12. It also says nothing while the card counts the 10 plant-minutes after a change.
+- **The new heater line in "Steam break outside containment" moves no other line's number in the usage counts.** A line that is hidden unless it is needed is not sent and not counted, so the list has nine lines there, as in 1.11.
+- **A saved game keeps the speed the player chose in that step.** It loaded at the step's own 60×. Migration: a save without the new `player_clock` field loads as before. Rewind still starts the step over.
+- Steam break outside: the times and the level hold for a valve shut between 55 and 75 s (28 to 42 min; 17 to 27 %).
+- **The clock comes back to 60× when a rule asked for something for a moment only.** In Cooldown step 11, Cooler flow raised just before "Out of range" left the clock at 10× through the wait, with no line marked.
+- "In range" and "Rising toward" beside the Continuous action no longer change places on gauge noise.
+- The Instructor's report names the failure that was armed when injected, in place of "It".
+- A phone held sideways in free play says to hold it upright. The line can be dismissed.
+
+### Fixed — what the first Linux run of 1.12.0-rc4 showed (2026-12-27)
+
+- **Three Mile Island: the last five steps read ~10 h 30 min and ~11 h 45 min** (were ~10 h and ~11 h). Followed at their cues they come between 10 h 8 and 10 h 58, and between 11 h 19 and 12 h 15; which one depends on the last bit of the computer's arithmetic. Manual ch7 the same.
+- New board (`?board=new`, hidden): the divider keeps a drag when the board draws it again under the hand; a slow machine lost the size.
+- The gate takes a `linux` score for ten runners whose failing lines there are all the hidden 1.13 board's, in GitHub's wide fonts.
+
+## [1.12.0-rc5] — 2026-12-27
+
+### Fixed — from the play test of 1.12.0-rc5 (2026-12-27)
+
+- **The injection pumps show no discharge pressure without power.** Station blackout, then a 40 % small-break LOCA: DISCG on the ECCS TANK read 1,383 psi (9.54 MPa) beside INJ FLOW 0. The auxiliary feed pump already read 0; the cooldown pump has no pressure reading.
+- **A number box that takes no number now is gray and says why when pressed** (DUMP SETPOINT while the card reads TAVG, ADV SP unless MAN is lit). The reason stands where a refused button puts it.
+- **Digits that belong to a number box are no clock keys.** 135 typed on the locked DUMP SETPOINT, or typed again right after Enter, took the clock to 600×. From Enter, Escape or Tab in a box, or a press on a locked one, digits do nothing until the player presses somewhere else or 2 seconds pass without a digit (after a locked press, from the first digit on).
+- **Davis-Besse: the STOP row lights when STOP works**, 60 s after injection starts, not at once. New field `eccs_stop_ready` in the control state; saves are unchanged.
+- **Cooldown step 11: the card and the Instructor name the same Cooldown rate**, below −90 °F/hr (−50 °C/hr); the message said −92. The two orders for a slow cooldown no longer overlap in words.
+- Startup Part 2 step 11 asks for and ticks at one number, 9.0e-9 A. It is the number that was graded.
+- Main Menu's Continue names a scenario. It said "Free Play, Mode 3, Hot Standby".
+- Scenario lists: a range of times stays on one line. Chart names: no word breaks in the middle ("Containmen / t Press" at 1366x768).
+- Wording in four scenario lists, Cooldown step 11, Raise Power and the trip report.
+
+### Fixed — from the reviews of the merged candidate (2026-12-27)
+
+- **A workstep that only opens or closes a list gets its X from the press**, not before (Startup Part 2 steps 9, 12, 16; Startup Part 3 step 1). Continue does not wait for it.
+- **The accumulator valve opens above 1615 psi (11.13 MPa); only closing is refused.** Startup Part 1 step 14 said the opposite and asked for a Rewind.
+- The trip report names the alarm list as the board in front of the player does, and the causes in the trip notice use the board's names.
+- Presses in the Announcements are no plant commands in the usage numbers.
+- Continue in the Main Menu names the step that opens.
+- The button after a slowed clock reads "Go to 600×" when the clock never ran at that speed.
+- Two text reviews: nine walkthroughs, the Instructor, two scenario lists, manual chapters 1 to 8.
+
+### Fixed — the way back to the time warp (2026-12-26)
+
+- **After an alarm takes the clock down in a walkthrough, the step has one button, "Go back to 60×".** It is not offered where it would lead into the same drop again.
 - **Holding a rod button at 1× no longer keeps the clock there.** With SLOW lit it goes up to 10×, after the usual two-second notice. A 1× the player pressed on that step stays.
 
+### Added — continuous actions in the walkthroughs (2026-12-26)
+
+- **What has to stay in range through a step stands over the worksteps as a "Continuous action"**, with its own circle and a word for its state: in range, falling or rising toward a limit, out of range. When it is due its line is marked first.
+- **After the plant lowers Load by itself the rods come first, then the Load**, in Raise Power 3, 4 and 5. In step 5 only "Type 100 in Load" was marked, with the water 19 °F (10.6 °C) too hot, and the reactor tripped within 70 plant-seconds.
+- The continuous action also speaks while Continue is lit.
+- The button "Leave it" on the Instructor's messages reads "Dismiss".
+- **A gauge is marked for watching only when a sentence of the step says what for.** With Continue lit none is.
+- The thumbs at the end of a walkthrough are gone; a line offers the feedback form.
+
+### Changed — the walkthrough menu, the introductions, the tab's name, step 1 (2026-12-26)
+
+- **A walkthrough opens as a card in the Main Menu**, one at a time: its introduction, how long it takes and Start. The step card carries no introduction any more. At the end of a walkthrough the next one is offered with one line and Start.
+- **All nine introductions are new**: what the plant is doing, where you take it and by what means.
+- **The side panel's first tab is named for what runs**: Walkthrough, Scenario, or Instructor in free play.
+- **A walkthrough always opens at step 1.** Worksteps the plant has already done carry their X and Continue is lit; before, the steps were skipped. A save comes back on its own step. What a step grades is unchanged.
 
 ### Changed — a walkthrough's checks are part of its worksteps (2026-12-26)
 
@@ -44,6 +114,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - A "Keep ..." sentence turns yellow while its reading is out of range.
 - **On a phone the finished worksteps fold into one line**, "1 to 3 done"; a tap shows them. It never changes under a finger.
 - What a step grades, the order of its checks and when Continue lights are unchanged.
+
+### Fixed — "More information" holds the story of the step and nothing else (2026-12-26)
+
+- The thirteen old notes that still stood under the story are gone. What the player needs of them is a line that shows when it applies.
+- **Raise Power says what to do when the plant lowers Load by itself:** hold INSERT until ΔREF is below +5.0, then type the Load again. Before, the marked action asked for the Load while the water was still too hot.
+- **"Takes about" is right on a plant that comes from the part before.** The first cooldown step takes 3 plant-minutes if the boron is already there, not 60. The route tests now hold these times on every chained ride too.
+- The heat left right after a stop from full power is about 6 % of that power, not 2 %.
 
 ### Added — an "Expected alarms" section in the walkthrough steps (2026-12-26)
 
@@ -86,7 +163,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - On a phone a message stands over the plant drawing, not over PLAY and the gauges; a tap closes it. Every message stays 2 s plus 45 ms a character, 5 s at least for a refusal.
 - `test/board_names.js` checks that a key named with its heading or its tab belongs there.
 
-### Added — the new desktop board and the phone layout, for 1.12 (2026-12-26)
+### Changed — 1.12 ships the board of 1.12.0-rc3 (2026-12-26)
+- The new board below waits for 1.13: `?board=new` opens it on a test build, never on the live site or in the offline file (`ui/board_choice.js`). Walkthroughs, messages, scanner, tour and manual name the board that ships (`ui/board_words.js`, `Blueprint/manual_new_board.txt`).
+- On its phone page the finished worksteps fold to one line, by touch and by Enter.
+
+### Added — the new desktop board and the phone layout, for 1.13 (2026-12-26)
 - The board has a drawing of the plant and one panel of controls with six tabs. Rods, Load and SCRAM are always in sight.
 - The phone shows the same board upright, with gauges on top and the tabs at the thumbs.
 - Leaks and breaks are drawn at their place.
@@ -111,7 +192,6 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 - **ECCS STOP is refused after a failed scram while the reactor trip breakers are still closed (#829)**, and the message says what to do: ROD MG twice, or insert both banks. It works once both banks read 0, past the 60 s relay. The trip signal alone used to count as open breakers. Gate: `run_pwr2_shell` (+4 checks, +2 injections).
 
-## [1.12.0-rc3] — 2026-12-26
 
 - **The rod stop note stands beside the rod buttons**, not over the lower half of SCRAM (play test, 2026-12-26). Gate: `verify_quickwins_ui` QW18f. On the card board and the phone it stands on the plant, at the free place nearest the button. Gate: `verify_first_play_ui`.
 - **Background text under More is shorter: three sentences in most steps, never more than five** (#815). 42 texts rewritten; no number changed. Gate: `run_style`, five at most.

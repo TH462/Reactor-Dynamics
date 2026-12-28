@@ -4,7 +4,7 @@ module.exports = function () { return {
   /* seven separate actions: four presses on two cards, two numbers for the feed and the recovery when the level stops */
   /* 16: the goal says why the two trips are blocked */
   /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
-  over: { 5: 80, 6: 85, 7: 77, 8: 86, 10: 102, 11: 106, 12: 105, 13: 89, 16: 97 },   /* 12: the long wait at 0.0 %, that it is normal, and the hotwell alarm a plant brought up from cold lights (#863); 16: IR and PR spelled out (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length") */   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */
+  over: { 5: 84, 6: 85, 7: 77, 8: 86, 10: 113, 11: 113, 12: 111, 13: 89, 16: 97 },   /* 12: the long wait at 0.0 %, that it is normal, and the hotwell alarm a plant brought up from cold lights (#863); 16: IR and PR spelled out (OWNER, 2026-12-26: "we don't want to cut important info just to meet an arbitrary length") */   /* 10: and how soon to go on (review of 1.12.0-rc1); 10, 11: each rule says its gauge; 13: SG FEED named at every number typed there */   /* 10 and 12: why to press Continue within 5 plant-minutes (text review, 2026-12-27) */
   name: { feed_asked_pct: ['Main feed box', function (v) { return Math.round(v * 10); }], power_pct: ['Reactor power', function (v) { return v === 5.05 ? 5 : v; }] },   /* 12: the gauge shows 5.0 up to 5.05 */
   known: {
   5: [
@@ -26,7 +26,6 @@ module.exports = function () { return {
   11: [
     ],
   12: [
-    ['Do not tap WITHDRAW because of the 0.0 %.', 'the face says to leave the rods alone, and that the 0.0 % is normal', 'the reading stays at 0.0 %. This is normal.'],
     ],
   13: [
     ],

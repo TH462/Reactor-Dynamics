@@ -13,7 +13,7 @@ export const WALKTHROUGH_STEPS = {
   "Let the pumps heat the plant to 542 °F.",
   "Confirm water still leaves through letdown now that RHR has closed.",
   "Set the steam dump to hold steam pressure at 1020 psi.",
-  "Raise Primary pressure to normal operating pressure.",
+  "Raise PRIMARY PRESSURE to normal operating pressure.",
   "Confirm the plant is in Mode 3, Hot Standby."
  ],
  "pwr_startup": [
@@ -26,10 +26,10 @@ export const WALKTHROUGH_STEPS = {
   "Plot the fourth 1/M point after a shorter rod withdrawal.",
   "Plot the last 1/M point. Step 10 uses its prediction.",
   "Block the source range trip once the plant gives permission (P-6).",
-  "Make the reactor critical: the chain reaction keeps itself going. Hold Startup rate at +0.3 to +1.0.",
+  "Make the reactor critical: the chain reaction keeps itself going. Hold STARTUP RATE at +0.3 to +1.0.",
   "Hold power near 1.0e-8 A. Find the critical rod position.",
   "Raise power to about 1 %, where the water starts to warm.",
-  "Start main feed, then put auxiliary feed (Aux. feed) on standby.",
+  "Start main feed, then put AUX FEED WATER on standby.",
   "Raise power past 5 %, into Mode 1, At Power.",
   "Start the turbine and let reactor power rise to match it.",
   "Block the two startup trips, which would shut the reactor down at 25 % and 35 %.",
@@ -54,8 +54,8 @@ export const WALKTHROUGH_STEPS = {
   "Lower the pressure to 2200 psi with spray.",
   "Raise the pressure again with the heaters. They are much slower than the spray.",
   "Switch both controls to AUTO.",
-  "Lower Pressure setting, the pressure AUTO aims for, and watch AUTO open the spray.",
-  "Put Pressure setting back and watch AUTO use the heaters."
+  "Lower SET PZR PRESSURE, the pressure AUTO aims for, and watch AUTO open the spray.",
+  "Put SET PZR PRESSURE back and watch AUTO use the heaters."
  ],
  "pwr_sg_level": [
   "Control the feed pumps by hand and match feed to steam.",
@@ -81,13 +81,13 @@ export const WALKTHROUGH_STEPS = {
   "Lower the pressure so the low-pressure protection can be blocked.",
   "Block the protection that would mistake the cooldown for a leak.",
   "Cool the plant with the steam dump until residual heat removal (RHR) can start.",
-  "Lower Pressure setting as far as it goes.",
+  "Lower SET PZR PRESSURE as far as it goes.",
   "Turn off the heaters and lower the pressure with the spray.",
   "Close the accumulator valve. Below 665 psi the tanks would empty into the plant.",
   "Keep the spray on until pressure is under the RHR limit.",
   "Connect RHR to the reactor water so it can cool the plant.",
   "Stop the reactor coolant pumps and auxiliary feed now that RHR is cooling the plant.",
-  "Cool to Mode 5 with RHR, under 100 °F/hr.",
+  "Cool to Mode 5, Cold Shutdown, with RHR, under 100 °F/hr.",
   "Check the spray is shut now that the plant is cold.",
   "Confirm the plant is in Mode 5, Cold Shutdown.",
   "Get the plant ready for the next heatup."

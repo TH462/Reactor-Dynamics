@@ -7,7 +7,7 @@
  * INJECTIONS (each run and seen red 2026-12-14, lane/slbscen): ROOM=200 asks for 200 px of room (red on fit);
  * a dropped `act` reds the underline check; a bogus `hl` label reds the light-up check. Run: node test/verify_start_slb.js */
 'use strict';
-var TABS = require('./card_tabs');   // the new board (2026-12-26): a list longer than the panel scrolls to its step; a control may stand on a shut tab
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, ROOM = +(process.env.ROOM || 30), INJ = process.env.INJECT || '', pass = 0, fail = 0, worst = {};
@@ -15,9 +15,9 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
 
 var STARTS = [
   { id: 'steam_break_outside', title: 'Steam break outside containment', line: /Steam break outside containment[\s\S]*you can stop this one/,
-    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 9, act: '3,5', end: /^The MSIV shut at 1 min and stopped the break[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 55, doneAt: '0,1,2', hover: 3 },
+    lanes: 'sg_draw,steam_flow,steam_p,tavg', n: 10, act: '3,5,8', end: /^With the valve shut near 1 min[\s\S]*by 2½ min\.$/, fid: 'fail-steam_line_break', at: 55, doneAt: '0,1,2', hover: 3 },
   { id: 'steam_break_inside', title: 'Steam break inside containment', line: /Steam break inside containment[\s\S]*until containment pressure falls/,
-    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Before: AFW blocked at 10 min[\s\S]*unavoidable\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
+    lanes: 'ctmt_p,sg_level,steam_p,tavg', n: 10, act: '2', end: /^Only auxiliary feed gives water to the steam generator\. If you block it at 10 min[\s\S]*within 2½ hours\.$/, fid: 'fail-steam_line_break_upstream', at: 140, doneAt: '0,1,2,3,4,5', early: { at: 40, doneAt: '0,1' }, hover: 0 }];
 
 (async function () {
   var b = await require('playwright').chromium.launch({ headless: true });
@@ -36,6 +36,10 @@ var STARTS = [
     await p.waitForTimeout(700);
     var ln = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#chartFloats .lane-chrome'), function (e) { return e.getAttribute('data-ser'); }).sort().join(); });
     ck(T + 'the chart starts on its four channels', ln === S.lanes, ln);
+    /* no word of a chart name breaks ("Containmen / t Press", gauntlet, 1.12.0-rc5). INJECTION: INJECT=word_breaks, the names as they were -> red at 1366x768 */
+    if (INJ === 'word_breaks') await p.evaluate(function () { document.querySelectorAll('.lane-value .lane-name').forEach(function (n) { n.style.fontSize = '10px'; n.style.overflowWrap = 'anywhere'; }); });
+    var brk = await p.evaluate(function () { var bad = []; document.querySelectorAll('.lane-value .lane-name').forEach(function (n) { var x = n.firstChild, r = document.createRange(), re = /\S+/g, m; while (x && x.nodeType === 3 && (m = re.exec(x.data))) { r.setStart(x, m.index); r.setEnd(x, m.index + m[0].length); if (r.getClientRects().length > 1) bad.push(m[0]); } }); return bad.join(); });
+    ck(T + 'no word of a chart name is broken', brk === '', brk);
     /* ROOM: the least distance from the list's bottom to the bottom of each box that holds it, and of the window */
     var fit = function () { return TABS.whole(p, ROOM); };
     var room = function (f, state) { var k = S.id + ' ' + vp.width; worst[k] = Math.min(worst[k] == null ? 1e9 : worst[k], f.room);
@@ -43,13 +47,14 @@ var STARTS = [
     var text = function (q) { return p.evaluate(function (q) { var e = document.querySelector(q); return e && e.offsetParent !== null ? e.textContent.trim() : null; }, q); };
     room(await fit(), 'button up');
     ck(T + 'the button heads the list, under the title', /^Start the break$/.test(await text('.sl-start')) && (await p.textContent('#instructorCard')).indexOf(S.title) >= 0);
+    ck(T + 'the sentence to read ahead stands under the button', /^The first minute is fast\./.test(await text('.sl-open') || ''), await text('.sl-open'));
     ck(T + 'every row of the list is drawn', await p.evaluate(function (a) {
       var n = 0; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { n += x.rows.length; });
       return document.querySelectorAll('.sl-t tr').length === n && n === a[1]; }, [S.id, S.n]));
     var und = await p.evaluate(function () {
       return [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join(); });
     ck(T + 'the player\'s steps (the MSIV; outside, the letdown cue) are underlined, no event is', und === S.act, und);
-    ck(T + 'the list ends on its Before/After line', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
+    ck(T + 'the list ends on what the other choice leads to', S.end.test(await text('.sl-end') || ''), await text('.sl-end'));
     if (SHOT) await p.screenshot({ path: path.join(SHOT, S.id + '_' + vp.width + '_ready.png') });
     if (await p.evaluate(function () { return document.getElementById('playBtn').classList.contains('paused'); })) await p.click('#playBtn');
     await p.waitForTimeout(800);
@@ -57,6 +62,7 @@ var STARTS = [
     ck(T + 'at power before the break: the line past the MSIV runs', fp === 'running', fp);
     await p.click('[data-sl-start]'); await p.waitForTimeout(300);
     var t1 = await text('.sl-start');
+    ck(T + 'the sentence goes with the button\'s press', !(await text('.sl-open')));
     ck(T + 'the button counts down', /^Starting in [1-5] s$/.test(t1 || ''), t1);
     room(await fit(), 'counting down');
     await p.waitForFunction(function () { return !document.querySelector('.sl-start'); }, null, { timeout: 15000 }).catch(function () {});
@@ -147,15 +153,15 @@ var STARTS = [
     ck(T + 'the current step is the first unchecked row, cyan (amber if overdue) with the cyan gutter bar', cur.n === cur.want && cur.want >= 0 && /rgb\(90, 240, 255\)/.test(cur.bar) &&
       (cur.late ? !/124, 241, 255/.test(cur.color) : /124, 241, 255/.test(cur.color)), JSON.stringify(cur));
     ck(T + 'with no pointer, only a step the player must act on lights anything: the card that holds its control (owner 2026-12-23)', cur.ok, JSON.stringify(cur));
-    /* every guided scenario's action rows: the first label is the control, what lights is that control itself, and a tab holds it
-     * (the classic board lit the smallest card). INJECTION: BoardCards.state().on taken out of controlCard in pwr_board.js -> red. */
+    /* every guided scenario's action rows: the first label is the control, and what lights is the smallest card (INVENTORY holds ECCS,
+     * CHARGING and LETDOWN cards, so it is never the answer). INJECTION: `isCard` in pwr_board.js controlCard back to bd-card alone -> red. */
     var acts = await p.evaluate(function () { var bad = [], n = 0, d = RD.PwrBoardDriver, press = d.pressableIds();
       Object.keys(RD.FREE_PLAY_STARTS).forEach(function (k) { var L = RD.FREE_PLAY_STARTS[k].list; if (!L || RD.FREE_PLAY_STARTS[k].plant_id !== 'pwr2') return; L.parts.forEach(function (x) { x.rows.forEach(function (r) { if (!r[3] || !r[3].act) return; n++;
-        var l = r[3].hl[0], id = d.controlLabelItem(l), e = RD.PwrBoard.controlCard(l), t = e && e.closest('[data-item]');
+        var l = r[3].hl[0], id = d.controlLabelItem(l), e = RD.PwrBoard.controlCard(l), t = e && e.closest('[data-item]'), q = t && t.getBoundingClientRect();
         if (!t || (press.indexOf(id) < 0 && !document.querySelector('[data-item="' + id + '"] .vlv-hit, [data-item="' + id + '"] [class*="hit"]')) ||
-          t.getAttribute('data-item') !== ((d.haloWith()[id] || [id])[0]) || !RD.BoardCards.home(t.getAttribute('data-item'))) bad.push(k + ': ' + l); }); }); });
+          [].some.call(document.querySelectorAll('.pwr-board-stage > .bd-cell'), function (c) { var b = c.getBoundingClientRect(); return c !== t && b.left >= q.left && b.right <= q.right && b.top >= q.top && b.bottom <= q.bottom; })) bad.push(k + ': ' + l); }); }); });
       return { n: n, bad: bad.join('; ') }; });
-    ck(T + 'every action row of the five scenarios lights the control itself, one the player can press, and a tab holds it', acts.n >= 16 && acts.bad === '', JSON.stringify(acts));
+    ck(T + 'every action row of the five scenarios lights the smallest card holding a control the player can press', acts.n >= 16 && acts.bad === '', JSON.stringify(acts));
     var other = S.hover === cur.want ? (S.hover + 1) : S.hover;
     await p.hover('[data-sl-row="' + other + '"]'); var one = await lit();
     var oneOk = await p.evaluate(function (a) { var flat = []; RD.FREE_PLAY_STARTS[a[0]].list.parts.forEach(function (x) { flat = flat.concat(x.rows); });
@@ -169,17 +175,18 @@ var STARTS = [
       return { on: document.activeElement.getAttribute('data-sl-row') === String(a[1]), lit: flat[a[1]][3].hl.every(function (l) { var e = RD.Highlight.resolve(l); return e && e.classList.contains('ckl-glow'); }) }; }, [S.id, other]);
     await p.evaluate(function () { document.activeElement.blur(); }); await p.waitForTimeout(150); var kback = await lit();
     ck(T + 'keyboard focus on a row lights its items; leaving brings the current step\'s back', kf.on && kf.lit && kback === cur.lit, JSON.stringify(kf) + ',' + kback);
-    /* THE HEATER CUE (critic 2026-12-23): the outside list's last row says "If heater AUTO lights ... press it", and the press had nothing
+    /* THE HEATER CUE (critic 2026-12-23): the outside list says "if AUTO under Heaters lights, press it" (a row of its own since 2026-12-27, drawn only while it is the current step), and the press had nothing
      * lit. The app draws a snapshot with every other row done, the heaters shed or not. INJECTION: INJECT=no_act_if drops the row's cue -> red.
      * It does happen on the plant: MSIV shut at 2 / 2.5 / 3 / 4 min, seed 42, the last row stands with the heaters shed at 16.6 / 18.4 / 21.2 / 30.5 min (seed 7 agrees). */
     if (S.id === 'steam_break_outside') {
       if (INJ === 'no_act_if') await p.evaluate(function (id) { RD.FREE_PLAY_STARTS[id].list.parts.forEach(function (x) { x.rows.forEach(function (r) { delete r[3].act_if; }); }); }, S.id);
       var ht = await p.evaluate(async function (n) { var s = RD.__dev.service(), was = s.running; s.stop(); var e = RD.PwrBoard.controlCard('Pressurizer Heater — Auto'), out = [];
-        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 1; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
+        for (var shed of [false, true, false]) { var sn = s.assembleSnapshot(); sn.metadata.start_script.done = []; for (var k = 0; k < n - 2; k++) sn.metadata.start_script.done.push(k); sn.true_state.pzr_heaters_shed = shed; s._broadcast(sn);
           for (var w = 0; w < 250 && RD.PwrBoard.lastSnapshot() !== sn; w++) await new Promise(function (r) { setTimeout(r, 40); });
-          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater key' : g.length + ' lit'); }
+          await new Promise(function (r) { setTimeout(r, 400); }); var g = document.querySelectorAll('#viewArea .ckl-glow'); out.push(g.length === 0 ? 'none' : g.length === 1 && g[0] === e ? 'heater card' : g.length + ' lit');
+          if (shed) { var l = document.getElementById('instrLog'), r = document.querySelector('[data-sl-row="' + (n - 2) + '"]'); out.push(!r.hidden && l.scrollHeight <= l.clientHeight + 1 ? 'row drawn, list whole' : 'row hidden ' + r.hidden + ', over by ' + (l.scrollHeight - l.clientHeight)); } }
         if (was) s.start(); return out.join(', '); }, S.n);
-      ck(T + 'the last row lights the heater AUTO key only while the heaters are shed', ht === 'none, heater key, none', ht); await p.waitForTimeout(400);
+      ck(T + 'the heater row lights the HEATER card only while the heaters are shed, and the list still shows whole with it', ht === 'none, heater card, row drawn, list whole, none', ht); await p.waitForTimeout(400);
     }
     /* closing the list takes its glow with it (startListGone); INJECTION: without startListGone the count stays > 0 */
     await p.click('[data-sl-hide]'); await p.waitForTimeout(400); var gone = await lit();
@@ -220,6 +227,39 @@ var STARTS = [
   }
   ck('switching: no page errors', !errs.length, errs[0]);
   await p.close();
+  /* A START TAKES NOTHING OVER FROM THE PLANT BEFORE IT (played 2026-12-27): the small break opened at the last scenario's 10x, and "Dropped to real time — new alarm: Subcooling Lost" stood in
+   * red over a fresh plant until a speed was pressed. The small break is run to that very drop, the clock set to 10x, then the steam break chosen. A second time through a saved plant put back.
+   * INJECTIONS (each seen red 2026-12-27): INJECT=old_note takes the plant number off the note check; INJECT=old_speed drops the start's own 1x. */
+  p = await b.newPage({ viewport: { width: 1440, height: 900 } });
+  if (INJ === 'old_note') await p.route('**/ui/app.js*', function (r) { r.fulfill({ contentType: 'text/javascript', body: require('fs').readFileSync(path.join(__dirname, '..', 'ui', 'app.js'), 'utf8').replace(' || warpNote.epoch !== s.metadata.timeline_epoch) warpNote = null;', ') warpNote = null;') }); });
+  await p.goto(URL); await p.waitForSelector('#mainMenuBtn');
+  if (INJ === 'old_speed') await p.evaluate(function () { var P = RD.SimulationService.prototype, f = P._beginStartScript; P._beginStartScript = function () { var v = this.timeAcceleration; f.call(this); this.timeAcceleration = v; }; });
+  if (!await p.isVisible('#missionOverlay')) await p.click('#mainMenuBtn');
+  await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="small_break_loca"]'); await p.waitForSelector('.start-list'); await p.waitForTimeout(500);
+  await p.click('[data-sl-start]');
+  var dropTo = function () { return p.evaluate(function () { var s = RD.__dev.service(); s.stop(); var t = s.simTime + 120;
+    while (s.simTime < t) { s.handleCommand({ action: 'set_speed', value: 10 }); while (s.simTime < t && s.timeAcceleration > 1) s.advanceCycles(1); var a = s.assembleSnapshot().alarms.some(function (x) { return x.id === 'subcooling_lost' && x.state !== 'clear'; }); if (a) break; } }); };
+  var note = function () { return p.evaluate(function () { var e = document.getElementById('warpInfo'); return e && e.offsetParent !== null ? e.textContent.trim() : ''; }); };
+  await dropTo(); await TABS.settled(p); await p.waitForTimeout(400);
+  var n0 = await note(); ck('the small break drops the clock and says why under the speed buttons', /[Dd]ropped to real time|New alarm/.test(n0), n0);
+  await p.evaluate(function () { var s = RD.__dev.service(); window.__save = s.saveState(); });
+  await p.evaluate(function () { RD.__dev.service().loadState(window.__save); }); await p.waitForTimeout(500);
+  var nl = await note(); ck('a saved plant put back: the message of the plant before it is gone', nl === '', nl);
+  await p.evaluate(function () { RD.__dev.service().timeAcceleration = 10; });
+  await p.click('#mainMenuBtn'); await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="small_break_loca"]'); await p.click('[data-mconfirm-go]').catch(function () {}); await p.waitForTimeout(900);
+  if (await p.isVisible('[data-sl-start]')) await p.click('[data-sl-start]'); await dropTo(); await TABS.settled(p); await p.waitForTimeout(400);
+  var n1 = await note(); await p.evaluate(function () { RD.__dev.service().timeAcceleration = 10; });
+  await p.click('#mainMenuBtn'); await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="steam_break_outside"]'); await p.click('[data-mconfirm-go]').catch(function () {}); await p.waitForTimeout(900);
+  var n2 = await note(), v2 = await p.evaluate(function () { return RD.__dev.service().timeAcceleration; });
+  ck('the next scenario: no message of the last one under the speed buttons', n1 !== '' && n2 === '', 'before "' + n1 + '", after "' + n2 + '"');
+  ck('the next scenario opens at 1x, whatever the last one ran at', v2 === 1, v2 + 'x');
+  /* THE CLOSING LINE takes the end line's place when the last row checks, and the list still fits */
+  await p.addStyleTag({ content: 'body, body * { font-family: Verdana, sans-serif !important; }' });
+  await p.evaluate(function () { var s = RD.__dev.service(), n = document.querySelectorAll('[data-sl-row]').length; s.stop(); s.handleCommand({ action: 'begin_start_script' }); s.startScript.done = Array.from({ length: n }, function (_, i) { return i; }); s._broadcast(s.assembleSnapshot()); });
+  await p.waitForTimeout(700);
+  var last = await p.evaluate(function () { return document.querySelector('.sl-end').textContent; }), lf = await TABS.whole(p, 0);
+  ck('every row checked: the list closes with its own line and still fits', /^Done\. One valve stopped this break\./.test(last) && lf.ok, last + ' / ' + lf.note);
+  await p.close();
   /* THE OTHER THREE LISTS GET THE SAME ROOM UNDER VERDANA (critic round 3, 2026-12-15): Three Mile Island had 3 px at
    * 1440x900 and no room gate (its own runner checks a fit, not room). Freshly opened, button up, both viewports.
    * INJECTION: ROOM=200 -> red on every one; measured before the TMI cuts, TMI 1440 read 3 px -> red. */
@@ -231,7 +271,7 @@ var STARTS = [
     await p.click('[data-mmode="accidents"]'); await p.click('[data-mscenario="' + oid + '"]');
     await p.waitForSelector('.start-list'); await p.waitForTimeout(900);
     var of = await TABS.whole(p, ROOM); worst[oid + ' ' + ovp.width] = of.room;
-    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list fits with ' + ROOM + ' px of room or more, or every step is in sight in its turn', of.ok, of.note);
+    ck(oid + ' ' + ovp.width + 'x' + ovp.height + ': under Verdana the list fits with ' + ROOM + ' px of room or more', of.ok, of.note);
     await p.close();
   }
   /* AN EXPIRED CONFIRM? OPERATES NOTHING (layman pass 2026-12-15: his second MSIV click, at ~8 s, landed on the turbine valve that

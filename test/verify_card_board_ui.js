@@ -7,7 +7,7 @@
  * Run: node test/verify_card_board_ui.js
  */
 'use strict';
-var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', pass = 0, fail = 0;
+var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&init=hot_full_power&dev=1', pass = 0, fail = 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d) + ')' : '')); }
 function boot() {
   var s = RD.__dev.service(); s.stop(); s.attentionStops = false; var start = JSON.stringify(s.saveState()), o = s.handleCommand; window.SENT = []; s.handleCommand = function (c) { SENT.push(c.action); return o.apply(this, arguments); };

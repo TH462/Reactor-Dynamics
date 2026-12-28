@@ -42,6 +42,42 @@ Owner's playtest of Startup Part 3: "A lot of the vital gauges had a lot of nois
 - Step 4 opens with ΔREF as low as -7 °F (allowed in step 3) and asks for 0 to +7. "The clock never changes under a held rod button" kept a player who held WITHDRAW at once at 1x: still holding after 2 real minutes.
   At 1x with SLOW lit the clock now goes to 10x under the held button. A player who waits 2 s first never met it, so a slow test player does not find it.
 
+## Session log — 2026-12-26-develop-o (lane/int112: the parts of 1.12.0-rc4 on one tree)
+
+- **Step data that joins a table after the turn to the old board's names must be known to it.** `S.trimWatch` (lane/v112inline) leaves each check a list `watch` of control labels; `ui/board_words.js` (lane/oldboard) turns every string it does not know as an id, so "Letdown Flow" became "LETDOWN Flow" and the outline would never have come. Neither lane was red alone. The lists are left alone now; `run_board_names_old` compares every marking list before and after the turn.
+- "Standing order" is "Continuous action" for the player, "Leave it" is "Dismiss" (`RULINGS.md`). Code names stay.
+
+## Session log — 2026-12-26-develop-n (lane/v112inline: standing orders, the load cut)
+
+- MEASURED, full stack, 90 plant-minutes, a player who does the marked line 3 s after it comes. Boron target 760 or lower in place of 860 (the dilution runs at its own rate, so 700 to 820 give the same ride).
+  Marked line obeyed from the start: no load cut in Raise Power 3, 4 or 5; ΔREF at most +9.2, +9.3, +6.1 °F (5.1, 5.2, 3.4 °C).
+  Rods left alone until the cut: step 3 cut 90 to 85 MW at +24.8 °F (13.8 °C), saved; step 4 cut 100 to 95 at +15 °F (8.3 °C), saved, load back at 100; step 5 cut 100 to 85 at +16.3 °F (9.1 °C), TRIP 1.4 plant-minutes later.
+  Step 5 with the hand on INSERT from +15 °F (8.3 °C): no cut, no trip. The order asks from +3 °F (1.7 °C), so it does not have to come earlier; it was silent while Continue was lit, and that was the hole.
+- TRAP: a rule that starts at the number it ends at changes places with the next line for ever (30 times in 2 plant-minutes). The line for the cut starts where INSERT starts.
+- MEASURED again on the last build, seeds 42, 7 and 1, 24 rides (boron 760). Marked line obeyed: 9 of 9 without a load cut, ΔREF at most +9.4, step 5 at most +6.3 °F (5.2, 3.5 °C).
+  Rods left alone until the cut: step 3 cuts 90 to 85 at +24.4 to +24.9 °F (13.6 to 13.8 °C), step 4 100 to 95 at +14.7 to +15 °F (8.2 to 8.3 °C), 6 of 6 saved; step 5 at +15.9 to +16.2 °F (8.8 to 9.0 °C), TRIP on seeds 42 and 7, saved at 90 MW on seed 1.
+  The order asks for INSERT 41 plant-minutes before the cut in step 3, 9 in step 4, 15 in step 5. Step 5 with the hand on INSERT from +10 or +15 °F (5.6, 8.3 °C): 6 of 6 without a cut.
+- TRAP: "the rods first" also held back OPEN under Letdown. Route `rate_10`: cold water isolates Letdown, WITHDRAW was due for 15 plant-minutes, so OPEN was asked for at 28.3 plant-minutes and Pressurizer level 79 % in place of 12.8 and 22 %. The lower boron did not arrive (869 against 862 ppm) and the rods ended at 624. `first: 'cold'`: OPEN before WITHDRAW, never before INSERT. Rods 612, level 63 % at most.
+- The Instructor's "Boron target is too high" stopped the clock over "Hold INSERT" at ΔREF +7.8 °F (4.3 °C) for a slow player who had not been asked for 860 yet (new here; silent on 90ca9144). It now waits for ΔREF below +7.0 °F (3.9 °C).
+
+## Session log — 2026-12-26-develop-m (lane/warpback: the way back to the time warp, for the old board)
+
+Owner's playtest of Startup Part 3: "During step 4.3 it dropped me out of time warp". Taken out of lane/gaugenoise without the gauges of the card board; checked on `?board=classic`.
+- Step 4 opens with ΔREF as low as -7 °F and asks for 0 to +7. "The clock never changes under a held rod button" kept a player who held WITHDRAW at once at 1x: still holding after 2 real minutes. At 1x with SLOW lit the clock
+  now goes to 10x under the held button, but not when the player pressed 1x on this step (critic: it went to 10x and stayed there after letting go).
+- "Go back to 60×" is not offered again when the same cause took the clock down within 10 s of the press, nor above 60x after two fast swings of the plant on the step.
+- The old board's readings, MEASURED at steady full power, changes a second at 1x / 5x / 10x / 60x: ΔREF 9.0 / 9.0 / 9.4 / 9.0, Margin to trip 9.7 / 9.6 / 9.3 / 9.5, Reactor power 0.3 / 2.0 / 3.8 / 7.2. Not changed here.
+
+## Session log — 2026-12-26-develop-l (lane/oldboard: 1.12 ships the board of rc3)
+
+**The new board waits for 1.13 (`RULINGS.md`); every text a player reads names what stands on the old one.** `ui/board_choice.js` decides: `?board=new` on a test build only.
+
+- **Texts are written once, in the new board's names, and turned at the start** (`ui/board_words.js`: phrases, then tabs, then names). A bare name table is not enough: 59 kinds of sentence have their own rule (without one: "Low SUBCOOLING MARGIN margin", "Its red RELEASE? Is normal"). `run_board_names_old` checks each capital word against the labels the board prints; grammar was read by eye.
+- **The hot and cold leg numbers have no label on the old board**, so the texts say where they stand, not a name.
+- **The manual is not turned by the table.** `Manuals/` is rc3's text plus the facts changed since; `Blueprint/manual_new_board.txt` keeps the 305 passages the new board needs otherwise. A paired passage changed on one side only turns `run_manual_new_board` red. 1.13: `node tools/manual_new_board.js --apply`, then delete the three files.
+- **The fold of finished worksteps did nothing on the old phone**: it asked `PhoneView.active()`, which is false during a walkthrough there (a stacked page, 700 px and under). It asks the width now.
+- Limits: the one-line phone texts (`line`) are not shown on the old board. With `?board=new` the in-app manual is still the old board's.
+
 ## Session log — 2026-12-26-develop-k (lane/v112alarms: expected alarms, one list per step)
 
 **Every step lists the alarms its evolution raises, and the routes check the list.** All walkthroughs ridden on every route at seed 42, the typical and chained ones also at 7 and 123: 857 healthy step rides, every alarm listed, every promised one on.

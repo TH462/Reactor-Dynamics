@@ -142,8 +142,8 @@ function watch(c, label) {
   var af = s.active_failures.filter(function (f) { return f.id === 'stuck_porv_open'; })[0];
   ck('stuck PORV at full power: reported armed (the valve has not lifted)', af && af.armed === true, JSON.stringify(af));
   var c = coach(s);
-  ck('stuck PORV: the debrief says it was armed when injected and leaves "has it acted" to the board',
-     /armed when injected: it sticks open the next time pressure lifts the valve\. Whether it has acted shows only on the board\./.test(line(c, 'happened')), line(c, 'happened'));
+  ck('stuck PORV: the debrief says it was set to wait and leaves "has it acted" to the board',
+     /(?:^|\. )(?!It\b)[A-Z][^.]* was set to wait: it sticks open the next time pressure lifts the valve\. Whether that has happened shows only on the board\./.test(line(c, 'happened')), line(c, 'happened'));
   ck('stuck PORV: the catalog carries the plain line and the armed/fired wording', (function () {
     var f = svc.layer.getFailureCatalog().filter(function (x) { return x.id === 'stuck_porv_open'; })[0];
     return !!(f && f.blurb && /^Armed — /.test(f.armed_text) && /^Fired — /.test(f.fired_text));
@@ -226,7 +226,7 @@ function watch(c, label) {
      af && af.armed === false && s.instruments.porv_indicator !== 'open', JSON.stringify(af) + ' light=' + s.instruments.porv_indicator);
   ck('the debrief does not reveal the stuck-open valve: no Fired, no "stuck open", no relief valve open, no change in its armed sentence',
      !!all && !/Fired|is stuck open|has lifted|relief valve (indicates )?open|PORV open/i.test(all) &&
-     /armed when injected: it sticks open/.test(line(coach(s), 'happened')) && /armed when injected: it sticks open/.test(before),
+     /set to wait: it sticks open/.test(line(coach(s), 'happened')) && /set to wait: it sticks open/.test(before),
      all.slice(0, 400));
   var src = fs.readFileSync(path.join(ROOT, 'layers', 'instructor_layer.js'), 'utf8');
   var a = src.indexOf('// ================================================================ free-play debrief (#818)'), b = src.indexOf('// ================================================================ output (§7)');

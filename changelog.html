@@ -159,13 +159,17 @@
 
   <details class="log-entry" open>
     <summary class="log-head">
-      <h2>Turbine load rate</h2>
-      <span class="log-ver mono">1.12.0-rc3</span>
-      <time class="log-date mono" datetime="2026-12-26">26 December 2026</time>
+      <h2>Shorter walkthroughs, a new manual</h2>
+      <span class="log-ver mono">1.12.0-rc5</span>
+      <time class="log-date mono" datetime="2026-12-27">27 December 2026</time>
     </summary>
     <ul>
-      <li><span class="log-tag changed">Changed</span><strong>Walkthrough steps are short.</strong> Each step has one goal line, a few numbered actions and its checks. The rest is under More information.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Walkthrough steps are short.</strong> Each step has one goal line and a few numbered actions. A circle marks the action you are on, and it gets an X when it is done. On a phone the finished ones fold into one line.</li>
+      <li><span class="log-tag changed">Changed</span><strong>More information tells why.</strong> It gives the background of each step, and the steps of a part read as one story. It starts open and stays closed once you close it.</li>
+      <li><span class="log-tag added">Added</span><strong>Continuous actions in the walkthroughs.</strong> What has to stay in range through a step stands above the actions, with a word for its state: in range, moving toward a limit, or out of range. When it is due, its line is marked first.</li>
+      <li><span class="log-tag changed">Changed</span><strong>A walkthrough opens as a card in the Main Menu</strong>, with a new introduction, how long it takes and Start. It always begins at step 1, also when the plant has already done it.</li>
       <li><span class="log-tag added">Added</span><strong>Two short walkthroughs to start with.</strong> Pressure Control and Steam Generator Level come first in the list and take a few minutes each.</li>
+      <li><span class="log-tag added">Added</span><strong>Announcements at the top of the Main Menu.</strong></li>
       <li><span class="log-tag added">Added</span><strong>A plant diagram made for phones.</strong> Hold the phone upright in free play and the diagram is rearranged to fit, with six gauges on top. Tap a machine to see its readings and controls.</li>
       <li><span class="log-tag changed">Changed</span><strong>The operator’s manual is rewritten.</strong> Eight chapters in plain language: the board, how the plant works, running it, and what to do when something fails.</li>
       <li><span class="log-tag changed">Changed</span><strong>Startup Part 3 has five steps.</strong> You lower the boron, raise the load to 90 MW and then to 100, and hold a rod button at SLOW when ΔREF leaves its range. The step says at which reading to let go.</li>
@@ -173,9 +177,12 @@
       <li><span class="log-tag added">Added</span><strong>RATE box on the turbine card.</strong> LOAD moves at the RATE you set: 1 to 200 MW/min, normally 5. At 5 a load cut no longer opens the steam dump. UNLOAD and TRIP still take the load off at once.</li>
       <li><span class="log-tag changed">Changed</span><strong>All walkthroughs are reworded in plain language.</strong> Plant terms are explained, waiting times and board locations are corrected, and expected alarms are named and said to be normal.</li>
       <li><span class="log-tag added">Added</span><strong>Walkthrough steps list their expected alarms.</strong> Each line says when the alarm comes and why it is normal, and shows when it is on. The alarm list marks the same alarms Expected.</li>
+      <li><span class="log-tag added">Added</span><strong>Steps say about how long they take</strong> in plant time.</li>
+      <li><span class="log-tag added">Added</span><strong>A button to go back to the time warp.</strong> After an alarm slows the clock during a walkthrough, one press takes it back to the speed of the step.</li>
+      <li><span class="log-tag changed">Changed</span><strong>The first tab of the side panel is named for what runs</strong>: Walkthrough, Scenario, or Instructor in free play.</li>
       <li><span class="log-tag changed">Changed</span><strong>Walkthrough outlines stand on the control the step names</strong>, and wait until it is time to use it.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>A turbine trip sets Load to 0.</strong> The turbine no longer takes its old load back when you press LATCH, which tripped it again within seconds.</li>
-      <li><span class="log-tag added">Added</span><strong>Walkthrough watchdog.</strong> If something an earlier step set up comes undone, the clock drops to 1× once and the instructor panel says which step, what is wrong and the fix; the control pulses. Where only going back helps, ⏪ Back to step N. Six checks across heat-up, cooldown and lower power.</li>
+      <li><span class="log-tag added">Added</span><strong>Walkthroughs watch what earlier steps set up.</strong> If one of those settings comes undone, the clock drops to 1× once, and the Instructor panel says which step, what is wrong and how to fix it. Where only going back helps, it offers ⏪ Back to step N.</li>
       <li><span class="log-tag added">Added</span><strong>A trip says what caused it.</strong> When the reactor trips during a walkthrough, the notice names the cause, then how to go back.</li>
       <li><span class="log-tag added">Added</span><strong>Add the control room to your phone’s home screen.</strong> It opens full screen, like an app.</li>
       <li><span class="log-tag changed">Changed</span><strong>Readings stand beside their parts on the diagram.</strong> A thin line leads from the number to the pipe or machine it measures.</li>
@@ -194,6 +201,7 @@
       <li><span class="log-tag changed">Changed</span><strong>The Small-break LOCA scenario uses a 20 % hole</strong>, 0.62 in² (4.0 cm²), and takes 1 h 40 min of plant time, not 2 h 34 min.</li>
       <li><span class="log-tag changed">Changed</span><strong>AUX FEED WATER has a working AUTO.</strong> AUTO starts the pumps when feedwater is lost. STOP turns those starts off.</li>
       <li><span class="log-tag changed">Changed</span><strong>Three Mile Island follows the 1979 order to the end.</strong> The crew’s emergency cooling stops and starts, the block valve, the hydrogen and the coolant pump start each have a step. The plant then stays stable.</li>
+      <li><span class="log-tag changed">Changed</span><strong>Four accident scenarios say why.</strong> Both steam line breaks, the small pipe break (small-break LOCA) and Davis-Besse give the reason for each event and end with a short summary. Every scenario starts at 1×.</li>
       <li><span class="log-tag changed">Changed</span><strong>Scenarios light the board only when you must act.</strong> Point at any step to see its parts.</li>
       <li><span class="log-tag changed">Changed</span><strong>More equipment is drawn as machines.</strong> The condensate polisher, the auxiliary feedwater pumps and an open relief valve’s steam.</li>
       <li><span class="log-tag changed">Changed</span><strong>You can follow the water through the reactor</strong>, down the side, round the bottom and up through the core.</li>
@@ -230,6 +238,13 @@
       <li><span class="log-tag changed">Changed</span><strong>The intermediate-range trip reads the intermediate-range detector.</strong> Its scale now ends at 2.5e-3 A so the trip is on scale.</li>
       <li><span class="log-tag changed">Changed</span><strong>Failing the board’s RCS FLOW low now trips the reactor on low flow.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>Loading a saved walkthrough shows its card.</strong> The Instructor panel stayed empty before.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A number box selects its whole number when you click or tap it</strong>, so typing replaces it. Escape brings the old number back.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A walkthrough never makes the clock faster than the speed you chose</strong>, not after an alarm and not in a loaded save.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>The emergency cooling flow reads right.</strong> It read about 9 % low.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>In a blackout the emergency cooling reads NO POWER</strong>, in red. It read NOT AUTO.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Emergency cooling pumps without power show no pressure.</strong> They used to read up to 1,390 psi (9.58 MPa) in a blackout.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>A number box you cannot use is gray and says why when pressed.</strong> Digits typed there, or right after you leave a number box, no longer change the clock speed.</li>
+      <li><span class="log-tag fixed">Fixed</span><strong>Alarms keep their own time after Rewind and in saved games.</strong></li>
       <li><span class="log-tag fixed">Fixed</span><strong>WARP no longer runs through core damage.</strong> It drops to 60× and refuses a re-press while the core is uncovered or the fuel cladding heats faster than 16 °F/min (8.9 °C/min) over a minute. This works right after a load or a Rewind too.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Walkthroughs say what went wrong and how to recover.</strong> Heat-up covers the accumulators, the heaters and boiling coolant. Cooldown covers the accumulators and the spray. Lower power covers LOAD.</li>
       <li><span class="log-tag fixed">Fixed</span><strong>Words are no longer cut off on phones with large text.</strong></li>

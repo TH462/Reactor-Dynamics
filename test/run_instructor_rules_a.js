@@ -92,7 +92,7 @@ var CASES = [
    * had been typed. LOAD 90 is the number step 3 asks for */
   { rule: 'raise.load_late', leg: 'pwr_raise_power', at: 2, row: 2, slip: [], within_s: 120, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
   { id: 'load_late_at_860', rule: 'raise.load_late', leg: 'pwr_raise_power', at: 3, row: 0, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 860 }], within_s: 60, ref: true, idle_min: 5, good: [g('LOAD_TYPED', '>', 89.5), g('LOAD_TYPED', '<', 90.5)] },
-  { rule: 'raise.boron_too_high', leg: 'pwr_raise_power', at: 3, row: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 930 }], within_s: 180, ref: true, idle_min: 5, good: [g('BORON_TARGET', '<', 861)] },
+  { rule: 'raise.boron_too_high', leg: 'pwr_raise_power', at: 3, row: 1, slip: [{ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: 930 }], within_s: 240 /* 180 until 2026-12-27: the rule asks for ΔREF below +7 as well since then, and with noise it crosses +7 more than once, so the 120 s hold starts again (seed 123: 185 s) */, ref: true, idle_min: 5, good: [g('BORON_TARGET', '<', 861)] },
   { rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 2, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }], within_s: 60, good: [g('LOAD_RATE', '<', 5.01)] },
   { id: 'rate_30_at_step_4', rule: 'lower.rate_too_fast', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_rate', mwe_per_min: 30 }, { action: 'set_load_target', mwe: 45 }], within_s: 60, idle_min: 5, only: true, good: [g('LOAD_RATE', '<', 2.01)] },
   { rule: 'lower.rate_too_fast_low_load', leg: 'pwr_lower_power', at: 4, slip: [{ action: 'set_load_target', mwe: 30 }], within_s: 60, idle_min: 5, good: [g('LOAD_RATE', '<', 2.01)] },
@@ -179,7 +179,7 @@ var BREAKS = [
   { id: 'flow_graded', job: 'pwr_cooldown', why: 'the spray rule reads what flows: right after the pump stops nothing flows with MANUAL lit (#973)', f: function (R) { R('cooldown.spray_shut_early').when[0].r = 'SPRAY'; } },
   { id: 'heaters_by_flow', job: 'heater_on_step_11', why: 'the heater rule reads what flows, about 4 % on charging water (#973)', f: function (R) { R('cooldown.heaters_against_spray').when[1].r = 'SPRAY'; } },
   { id: 'waits_for_margin', job: 'late_spray_off', why: 'the message waits for a margin that only RHR brings back, and pauses the step that connects RHR', f: function (R) { R('cooldown.spray_too_long').clear.push(g('SUBCOOLING', '>', 42)); } },
-  { id: 'slow_wrong_way', job: 'cooldown.too_slow', why: 'HX SPLIT is set to 2 and not to 11', f: function (R) { var r = R('cooldown.too_slow'); r.next[0].press[0].pct = 2; r.next.length = 1; } },
+  { id: 'slow_wrong_way', job: 'cooldown.too_slow', why: 'HX SPLIT is lowered and not raised', f: function (R) { R('cooldown.too_slow').next.forEach(function (n) { n.press[0].pct = 2; }); } },
   { id: 'valve_not_opened', job: 'heatup.tanks_locked_out', why: 'the valve is not opened', f: function (R) { R('heatup.tanks_locked_out').next[0].press = []; } },
   { id: 'valve_not_opened_again', job: 'heatup.tanks_shut_again', why: 'the same, later', f: function (R) { R('heatup.tanks_shut_again').next[0].press = []; } },
   { id: 'left_on_deaf', job: 'cooldown.spray_left_on', why: 'nobody says that the spray is still on', f: function (R) { R('cooldown.spray_left_on').when[1].v = 100; } },
@@ -212,7 +212,7 @@ var BREAKS = [
   { id: 'no_restore', job: 'startup.feed_isolated', why: 'AUTO without RESTORE (H2)', f: function (R) { R('startup.feed_isolated').next[0].press.shift(); } },
   { id: 'restore_and_type', job: 'startup.feed_isolated', why: 'RESTORE, then 100 gpm by hand: the level climbs to the isolation again', f: function (R) { R('startup.feed_isolated').next[0].press[1] = { action: 'set_feed_pump_speed', pct: 10 }; R('startup.feed_isolated').clear.pop(); R('startup.feed_left_in_man').when[0].v = 200; } },
   { id: 'withdraw_at_627', job: 'rods_all_out', why: 'WITHDRAW is asked for with the rods all the way out', f: function (R) { var r = R('lower.still_cooling'); r.next.pop(); r.next[0].done = []; } },
-  { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { R('cooldown.too_fast').next.shift(); R('cooldown.too_fast').next[0].steps = [9, 13]; } }
+  { id: 'type_11', job: 'hx_100_step_9', why: 'step 9 says 11 where the card says 7 (M2)', f: function (R) { var r = R('cooldown.too_fast'); r.next.shift(); r.next = r.next.filter(function (n) { return !n.steps || n.steps[0] !== 11; }); r.next[0].steps = [9, 13]; } }
 ];
 
 /* E: what a sentence orders, as commands. Each pattern is one order; every order word must be used up by a pattern. */
@@ -356,7 +356,7 @@ if (process.env.WR_TAP === __filename && require.main !== module) {
       /* steer: the player keeps AVG COOLANT TEMPERATURE at the program (547 degF + LOAD / 3) with the gauge the MESSAGE names, one tap a degree, 8 at most, each plant-minute.
        * It goes on by the last gauge named while no message stands, as the step's own lines ask (2026-12-23: with ten steps, row 1 of step 6 finds the water on its way from 552 to
        * 588 degF, and a player who stopped there met raise.water_too_hot, rightly). steer_before: it starts at the slip, by AVG COOLANT TEMPERATURE, as the card says. */
-      if (CASE.steer && (o.m || rep.by || CASE.steer_before) && t - (rep.steered || followFrom || t0) >= 60) { rep.steered = t; var by = o.m && /^Go by (Coolant temp|the middle of Hot leg)/.exec(o.m.next); if (by) rep.by = by[1]; else if (!rep.by && CASE.steer_before) rep.by = 'Coolant temp';
+      if (CASE.steer && (o.m || rep.by || CASE.steer_before) && t - (rep.steered || followFrom || t0) >= 60) { rep.steered = t; var by = o.m && /^(?:Go by|Use) (Coolant temp|the value halfway between Hot leg)/.exec(o.m.next); if (by) rep.by = by[1]; else if (!rep.by && CASE.steer_before) rep.by = 'Coolant temp';
         if (!rep.by) rep.followed.push('no gauge named: ' + o.m.next.slice(0, 60)); else { var off = 547 + E.read(s, 'LOAD') / 3 - E.read(s, rep.by === 'Coolant temp' ? 'TAVG' : 'LOOP_AVG'); if (Math.abs(off) > 1) send(ROD(Math.max(-8, Math.min(8, Math.round(off))))); } }
       if (rule && rep.spoke_s == null) {
         if (o.m && o.m.id === CASE.rule) { rep.spoke_s = +(t - (CASE.ref && refAt != null ? refAt : t0)).toFixed(1); rep.from_slip_min = +((t - (rep.t_slip || t0)) / 60).toFixed(1); rep.before = snap(); followFrom = t; rep.cleared_min = null; }
@@ -429,6 +429,25 @@ function unit() {
   var before = JSON.stringify(E.fresh()), st0 = E.fresh(); E.step(a, st0, S({ power_range: 60 }), { leg: 'L', step: 1, t: 0 });
   check('pure: the state handed in is not changed', JSON.stringify(st0) === before);
   var threw = null; Object.keys(E.READ).forEach(function (k) { try { E.read(S(), k); } catch (e) { threw = k; } });
+  /* ONE INSTRUCTION AT A TIME (reviewer, 2026-12-27: Cooldown 11's card said "raise Cooler flow by 12" and the message "by 3"): in step 11, whatever Cooldown rate and Cooler flow read, the message says the number the card's lit line says */
+  if (!globalThis.RD.MANUAL_PROCEDURES) require(path.join(ROOT, 'ui', 'manual_procedures.js'));
+  var c11 = globalThis.RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_cooldown'; })[0].steps[10], num = function (t) { var m = /(raise|lower) Cooler flow by (\d+)|[Tt]ype (\d+) in/i.exec(t); return m ? m[3] || m[1].toLowerCase() + m[2] : ''; };
+  function twoSay(list) { var bad = [], n = 0; ['cooldown.too_slow', 'cooldown.too_fast'].forEach(function (id) { var r = list.filter(function (x) { return x.id === id; })[0]; [-140, -105, -99, -39, -30, -12, -9, 0, 5].forEach(function (f) { [2, 11, 23, 29, 40].forEach(function (hx) {
+    var s = { instruments: { tavg_rate: f / 1.8, tavg: 150, rhr_valve_open: 1 }, control_state: { rhr_hx_fraction: hx / 100 }, rps_state: {} }, st = null, o; for (var t = 0; t <= 1000; t += 50) { o = E.step([r], st, s, { leg: 'pwr_cooldown', step: 11, rows: [true, true, true], t: t }); st = o.state; }
+    if (!o.message) return; n++; var lit = c11.do.filter(function (d) { return d.when && [].concat(d.when).every(function (q) { var v = q.p === 'rhr_hx_fraction' ? hx / 100 : f / 1.8; return q.op === '<' ? v < q.v : v > q.v; }); })[0]; if (!lit || num(lit.line || lit.t) !== num(o.message.next)) bad.push(f + ' °F/hr at ' + hx + ' %: card ' + (lit && num(lit.line || lit.t)) + ', message ' + num(o.message.next)); }); }); }); return { bad: bad, n: n }; }
+  /* and in the same range: "below −90" on the card stood beside "below −92" (gauntlet, 1.12.0-rc5; the check above compares only the change, and starts afresh at each reading, so between −90 and −92 it asked nothing) */
+  function sameRange(list) { var bad = [], n = 0, cond = function (x) { var m = /If Cooldown rate (?:still )?reads (.*?)(?: \(|, (?:raise|lower))/.exec(x); return m && m[1]; };
+    ['cooldown.too_slow', 'cooldown.too_fast'].forEach(function (id) { list.filter(function (x) { return x.id === id; })[0].next.forEach(function (q) { var a = q.again && q.again[0]; if (!a) return; n++;
+      var c = c11.do.filter(function (d) { return d.when && num(d.t) === num(q.say); })[0], w = c && [].concat(c.when)[0], cc = c && cond(c.t), qq = cond(q.say);
+      if (!c || cc.replace(' °F/hr', '') !== qq.replace(' °F/hr', '') || Math.abs(a.v - w.v * 1.8) > 0.05) bad.push(id + ': card ' + cc + ' (' + (w && (w.v * 1.8).toFixed(1)) + '), message ' + qq + ' (' + a.v + ')'); }); }); return { bad: bad, n: n }; }
+  var ts = twoSay(RULES), sr = sameRange(RULES); check('Cooldown 11: ...and name the same Cooldown rate, in words and in what they check', !sr.bad.length && sr.n === 4, sr.n + ' orders ' + sr.bad.join('; '));
+  var o92 = JSON.parse(JSON.stringify(RULES).replace(/below −90 °F\/hr/g, 'below −92 °F/hr').replace(/"v":-90\.5/g, '"v":-92')); check('   red when broken: the message says −92 again', sameRange(o92).bad.length === 2, sameRange(o92).bad[0]);
+  var old = JSON.parse(JSON.stringify(RULES)); check('Cooldown 11: the message and the card ask for the same change of Cooler flow', !ts.bad.length && ts.n === 45, ts.n + ' cases ' + ts.bad.slice(0, 3).join('; '));
+  var wt = function (rs) { var r = rs.filter(function (x) { return x.id === 'cooldown.too_slow'; }), st = null, o = [], s = { instruments: { tavg_rate: -20 / 1.8, tavg: 150 }, control_state: { rhr_hx_fraction: 0.23 }, rps_state: {} };
+    for (var t = 0; t <= 2600; t += 50) { var m = E.step(r, st, s, { leg: 'pwr_cooldown', step: 11, rows: [true], t: t, wait: t > 1000 && t <= 1600 }); st = m.state; if (t === 950 || t === 1100 || t === 1700 || t === 2600) o.push(m.message ? 1 : 0); } return o.join(''); };
+  check('Cooldown 11: no message while the card counts the wait after a change, and again when it is over and nothing helped', wt(RULES) === '1001', wt(RULES));
+  delete old.filter(function (r) { return r.id === 'cooldown.too_slow'; })[0].not_in_wait; check('   red when broken: it speaks into the wait', wt(old) !== '1001', wt(old));
+  old.filter(function (r) { return r.id === 'cooldown.too_slow'; })[0].next.shift(); check('   red when broken: the message says 3 at once', twoSay(old).bad.length > 0, twoSay(old).bad[0]);
   check('no reading touches the true plant state', threw === null, Object.keys(E.READ).length + ' readings');
   var bad = []; RULES.forEach(function (r) { r.when.filter(function (p) { return p.op !== 'refused'; }).concat(r.clear, r.unless || [], [].concat.apply([], (r.doubt || { any: [] }).any), [].concat.apply([], r.next.map(function (n) { return n.again || []; }))).concat([].concat.apply([], r.next.map(function (n) { return n.done; }))).forEach(function (p) { if (p.op !== 'refused' && !E.READ[p.r]) bad.push(r.id + ':' + p.r); }); });
   check('every rule reads only known readings', bad.length === 0, bad.join(' '));

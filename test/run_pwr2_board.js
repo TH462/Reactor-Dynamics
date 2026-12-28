@@ -2132,6 +2132,30 @@ function runSuite(quietRec) {
   q('ECCS SI latched in MAN with the pumps off: MODE reads NOT AUTO (Learning) in yellow, never ARMED',
     eMan.md === 'man' && eMan.word.text === 'NOT AUTO' && eMan.word.color === '#d8a657' && eAuto.md !== 'man',
     'man world ' + eMan.md + ' -> ' + JSON.stringify(eMan.word) + '; auto world ' + eAuto.md);
+  /* NO POWER (2026-12-27): blackout, switch in AUTO, the signal in (low steam pressure and a leak bring it in minutes); with START by
+   * hand the same; in MAN still NOT AUTO. INJECTION: the true-state 'no power' line out -> the word is ARMED. */
+  var sboWorld = function (btn, si) {
+    var w = mkWorld(); if (btn) { D.onButton({ id: btn }, null); w.tick(2); }
+    w.cmd({ action: 'inject_failure', failure_id: 'station_blackout' });
+    if (si) w.cmd({ action: 'inject_failure', failure_id: 'large_loca', severity: 0.3 });
+    w.tick(si ? 40 : 3); if (!si) { D.onButton({ id: 'imrldymb837' }, null); w.tick(2); }
+    var sn = w.snap(), v = D.valueFor({ id: 'ims3w61jjbi' }, sn) || {};
+    return { si: sn.true_state.hpi_active, ac: sn.true_state.ac_available, run: sn.true_state.eccs_pumps_running, w: v.text, c: v.color };
+  };
+  var bAuto = sboWorld(null, true), bMan = sboWorld('imrldz0wqds', true), bHand = sboWorld(null, false);
+  q('ECCS MODE in a blackout: NO POWER in red with the signal in AUTO and after START by hand; NOT AUTO only with the switch in MAN',
+    bAuto.si && !bAuto.ac && !bAuto.run && bAuto.w === 'NO POWER' && bAuto.c === '#ff6a4d' &&
+    bMan.si && bMan.w === 'NOT AUTO' && !bHand.si && bHand.w === 'NO POWER',
+    JSON.stringify([bAuto, bMan, bHand]));
+  /* INJ FLOW against the water the pumps put in (kg/s to gpm by hand, no scale shared with the board). INJECTION: the retired
+   * plant's 324 back -> 9 % low. */
+  var fw = mkWorld(); fw.cmd({ action: 'inject_failure', failure_id: 'large_loca' }); fw.tick(60);
+  var fSn = JSON.parse(JSON.stringify(fw.snap())), fE = RD.pwr2.eccs, fP = fSn.true_state.pressure_mpa;
+  fSn.instruments.hpi_flow = fSn.true_state.hpi_flow_normalized;                      /* the gauge's lag is not the subject */
+  var fTrue = (fE.hhsiFlow(fP) + fE.lhsiFlow(fP)) / 1000 * 264.172 * 60, fRead = D.valueFor({ id: 'ims3w1cb6jc' }, fSn);
+  fRead = parseFloat(fRead && fRead.text !== undefined ? fRead.text : fRead);
+  q('INJ FLOW reads the gallons a minute the pumps deliver, within 2 %', fTrue > 50 && Math.abs(fRead / fTrue - 1) < 0.02,
+    fRead + ' gpm on the board, ' + fTrue.toFixed(1) + ' delivered at ' + (fP * 145.038).toFixed(0) + ' psia');
   /* critic round 2, LOW 3: cooldown 3c's sense, and heatup's re-arm row before P-11, graded through the instructor's own
    * resolver on the two worlds. INJECTION: invert either predicate -> red. */
   var procOf = function (id) { return RD.MANUAL_PROCEDURES.pwr2.filter(function (x) { return x.id === id; })[0]; };
@@ -2660,8 +2684,8 @@ var MUTS = [
   ['the AUTO button no longer arms the ECCS switch', SHPATH, SHSRC,
    "if (c.auto === true) { EN.command(e, 'eccs_auto', true); return; }", "if (c.auto === true) { return; }"],
   ['the true-state word reads ARMED over idle pumps when SI latches in MAN (critic round 2)', TSPATH, TSSRC,
-   "      if (ec.running === true) mode = 'armed';\n      else if (pt.si === true) mode = 'man';",
-   "      if (pt.si === true || ec.running === true) mode = 'armed';", [ENGSRC, SHSRC]],
+   "      else if (pt.si === true) mode = 'man';",
+   "      else if (pt.si === true) mode = 'armed';", [ENGSRC, SHSRC]],
   ['the board draws MAN in green, no caution (critic round 2)', WIRING_PATH, WSRC,
    "      if (md === 'man') return", "      if (false) return"],
   ['cooldown 3c graded inverted (lit instead of dark)', MPPATH, MPSRC,
@@ -3192,6 +3216,10 @@ var MUTS = [
    "DAMP_GAP_GAIN = 4;", "DAMP_GAP_GAIN = 0;"],
   ['the board smoothing has no heavy damping when steady (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
    "DAMP_STEADY = 2.5", "DAMP_STEADY = 1"],
+  ['INJ FLOW scales by the retired plant\'s 324 gpm again (2026-12-27)', WIRING_PATH, WSRC,
+   "_ECCS2 ? _ECCS2.ratedGpm()", "false ? 0"],
+  ['an injection called for with no power reads ARMED (2026-12-27)', TSPATH, TSSRC,
+   "      else if (due && ec.powered === false) mode = 'no power';\n", "", [ENGSRC, SHSRC]],
   ['the board smoothing reads noise as movement above 1x (critic round 1, 2026-12-22)', WIRING_PATH, WSRC,
    "DAMP_GAP_NOISE = 2.75", "DAMP_GAP_NOISE = 0"],
   ['the drawn figures are renewed in every broadcast (owner, 2026-12-26)', WIRING_PATH, WSRC, "HOLD_S = 2,", "HOLD_S = 0,"],

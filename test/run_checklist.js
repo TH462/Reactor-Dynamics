@@ -311,7 +311,7 @@ head('9. "Rewind step" — lit only when this step\'s own checkpoint is on the r
  *       the check-off returns already carries the new checkpoint: ring 3 → 4 with no tick, and
  *       a rewind issued immediately after landed at step_index 2 / simTime 2.00 — identical to
  *       the same rewind with a tick in between. Nothing to guard, so this section PINS that.
- *   (B) after a save/load the walkthrough survives and the ring does not: step_index 2 restored,
+ *   (B) (until 2026-12-27; since then the load lays one checkpoint of its own, 9b.14) after a save/load the walkthrough survives and the ring does not: step_index 2 restored,
  *       checkpoints.length 0, the rewind refused "no checkpoint to rewind to" with step_index
  *       unmoved — under a button drawn lit on `step_index > 0`.
  *
@@ -383,11 +383,11 @@ var ld5 = svc6.loadState(saved5);
 var c6 = ckl(ld5) || ckl(svc6.tick());
 ck('a loaded save keeps the walkthrough\'s progress', !!c6 && c6.step_index === 1 && c6.procedure_id === 'zz_rewind_probe',
    c6 && ('idx ' + c6.step_index));
-ck('...and clears the rewind ring', ringPre6 >= 1 && svc6.checkpoints.length === 0, 'ring ' + ringPre6 + ' → ' + svc6.checkpoints.length);
-ck('so rewind_ready is FALSE — the button that used to sit lit here', c6.rewind_ready === false, 'ready ' + c6.rewind_ready);
+ck('...and clears the rewind ring but for the moment it was loaded at', ringPre6 >= 1 && svc6.checkpoints.length === 1 && svc6.checkpoints[0].resumed === true && Math.abs(svc6.checkpoints[0].metadata.sim_time - saved5.metadata.sim_time) < 1e-9, 'ring ' + ringPre6 + ' → ' + svc6.checkpoints.length);
+ck('so the button is lit, sends one step and says where it lands', c6.rewind_ready === true && c6.rewind_steps === 1 && c6.rewind_resumed === true && c6.rewind_to_step === 2, JSON.stringify([c6.rewind_ready, c6.rewind_steps, c6.rewind_resumed, c6.rewind_to_step]));
 var rw6 = svc6.handleCommand({ action: 'rewind', steps: 2, scope: 'full', exact: true });
-ck('the rewind command refuses cleanly and moves nothing',
-   rw6 && rw6.type === 'error' && svc6.instructor.checklist.idx === 1 && svc6.checkpoints.length === 0,
+ck('a rewind of two, which the ring does not hold, refuses cleanly and moves nothing',
+   rw6 && rw6.type === 'error' && svc6.instructor.checklist.idx === 1 && svc6.checkpoints.length === 1,
    (rw6 && rw6.message) + '; idx ' + svc6.instructor.checklist.idx);
 svc5.handleCommand({ action: 'stop_checklist' });
 
@@ -460,7 +460,7 @@ svc5.handleCommand({ action: 'stop_checklist' });
   // The banner's words (ui/app.js), evaluated from the shipped source so the string cannot drift from the check.
   var src = require('fs').readFileSync(require('path').join(__dirname, '..', 'ui', 'app.js'), 'utf8');
   var a = src.indexOf('var CKL_TRIP_NOTICE = {'), b = src.indexOf('/* IS ANY OF THE STEP HIDDEN BELOW THE FOLD?');
-  var tripText = new Function(src.slice(a, b) + '; return cklTripNoticeText;')();
+  var tripText = new Function('bw', src.slice(a, b) + '; return cklTripNoticeText;')(function (t) { return t; });   // bw: the page puts in the names of the board drawn
   var L = tripText('learning', 4), I = tripText('industry', 4);
   ck('9b.8 the banner names the step in both registers and falls back unnamed',
      /go back to the start of step 4, before the trip/.test(L) && /Rewind to the start of step 4 \(pre-trip checkpoint\), or exit/.test(I) &&
@@ -542,7 +542,17 @@ svc5.handleCommand({ action: 'stop_checklist' });
   ck('9b.13 a second run on the same plant: no Rewind presses are asked for past its step 1', upR && under === 2 && ckl(sR).trip_notice && ckl(sR).trip_rewind === null && vR._checklistRewindRing().join() === '1,0', JSON.stringify([ckl(sR).trip_rewind, vR._checklistRewindRing(), under]));
   var vX = onStep2(); vX.checkpoints.forEach(function (c) { c.control_failure.rps.scrammed = true; }); vX.handleCommand({ action: 'scram' }); var sX = run(vX, 5);
   ck('9b.12 no untripped step on the ring: no Rewind is offered', ckl(sX).trip_notice && ckl(sX).trip_rewind === null && !/Rewind/.test(sX.instructor.message) && /start it again from the beginning/.test(sX.instructor.message), (sX.instructor.message || '').slice(-90));
-  var uiUses = /cklTripNoticeText\(ui\.register, ck\.trip_rewind \? ck\.trip_rewind\.step : null, ck\.trip_why, ck\.trip_rewind \? ck\.trip_rewind\.presses : 1\)/.test(src);
+  /* 9b.14 A GAME LOADED IN STEP 2, A TRIP ON THE NEXT STEP (play-test, 2026-12-27): it cost the whole walkthrough. The way back is to the moment it was loaded, from that step and from the ones after it, from step 1 too; the notice names it; the save is not a byte larger */
+  var SP = RD.SimulationService.prototype, resume = function (at, brk) {
+    var v0 = mkService(), v = new RD.SimulationService({ seed: 42 }), o = {}, back = function () { return v.handleCommand({ action: 'rewind', steps: ckl(v.assembleSnapshot()).rewind_steps || 2, scope: 'full', exact: true }); }, see = function () { var c = ckl(run(v, 3)); return c; };
+    run(v0, 3); v0.handleCommand({ action: 'start_checklist', procedure_id: 'zz_rewind_probe' }); run(v0, 3); if (at > 1) on(v0, at); var sv = v0.saveState(), t0 = v0.simTime, n0 = JSON.stringify(sv).length; v.loadState(JSON.parse(JSON.stringify(sv))); if (brk) v.checkpoints = []; v.running = true; o.grew = JSON.stringify(v.saveState()).length - n0;
+    v.handleCommand({ action: 'scram' }); var c = see(), r = back(); o.here = [c.trip_rewind && c.trip_rewind.step, !!r.metadata && Math.abs(v.simTime - t0) < 0.2, !!r.rps_state && !r.rps_state.scrammed].join();
+    on(v, at + 1); v.handleCommand({ action: 'scram' }); c = see(); o.tr = c.trip_rewind; o.say = tripText('learning', (c.trip_rewind || {}).step, c.trip_why, (c.trip_rewind || {}).presses, (c.trip_rewind || {}).resumed); o.msg = v.assembleSnapshot().instructor.message || ''; r = back(); o.next = [!!r.metadata && Math.abs(v.simTime - t0) < 0.2, !!r.rps_state && !r.rps_state.scrammed, ckl(v.assembleSnapshot()).step_index + 1].join();
+    r = back(); o.again = !!r.metadata && Math.abs(v.simTime - t0) < 0.2; o.starts = v._checklistRewindSteps().join(); return o; }, where = /back to where this saved game was loaded, in step (\d), before the trip/, okR = function (o, n) { return o.here === n + ',true,true' && o.next === 'true,true,' + n && o.again && o.starts === '' && o.grew === q0.grew && !!o.tr && o.tr.presses === 1 && (where.exec(o.say) || [])[1] === '' + n && (where.exec(o.msg) || [])[1] === '' + n; };
+  var q0 = resume(2, 1), q2 = resume(2), q1 = resume(1);
+  ck('9b.14 a loaded game: Rewind step goes back to the moment it was loaded, on that step and on the next, the notice names it, and a save is as large as without it', okR(q2, 2), JSON.stringify(q2)); ck('9b.14 ...a game loaded in step 1 too', okR(q1, 1), JSON.stringify(q1));
+  ck('   red when broken: nothing is laid at the load', !okR(q0, 2) && q0.tr === null && /start it again from the beginning/.test(q0.say), JSON.stringify(q0));
+  var uiUses = /cklTripNoticeText\(ui\.register, ck\.trip_rewind \? ck\.trip_rewind\.step : null, ck\.trip_why, ck\.trip_rewind \? ck\.trip_rewind\.presses : 1, !!\(ck\.trip_rewind && ck\.trip_rewind\.resumed\)\)/.test(src);
   ck('9b.9 the banner is drawn from the snapshot\'s trip_rewind and trip_why', uiUses, 'call site ' + uiUses);
   svc.handleCommand({ action: 'stop_checklist' });
 })();
@@ -1455,19 +1465,20 @@ head('9w. The walkthrough watchdog (Blueprint/WATCHDOG_SPEC.md) — each mechani
   ck('after a reactor trip the trip notice owns the panel and the watchdog is silent', cT.trip_notice === true && cT.watch_notice === null, 'trip ' + cT.trip_notice + ', watch ' + JSON.stringify(cT.watch_notice && cT.watch_notice.id));
   /* ---- (6) critic LOWs (2026-12-20): the 1x snap, a caught-up step arms, `expect` is drawn ---- */
   proc('zz_wd_e', { 1: [W('zz.e', 'fixable')] });
-  RD.MANUAL_PROCEDURES.pwr2[RD.MANUAL_PROCEDURES.pwr2.length - 1].steps.forEach(function (st, i) { if (i < 3) st.past = { p: 'power_pct', op: '>', v: 50 }; });   // the plant is already past steps 1-3: caught_up
+  /* steps 1-3 checked off `caught_up`: only a save from before 2026-12-26 carries that, so the run is put there by hand */
+  function caught(svc) { var c = svc.instructor.checklist; for (var i = 0; i < 3; i++) { c.done[i] = true; c.doneBy[i] = 'caught_up'; } c.idx = 3; c.accsState = null; c.stepAt = null; }
   var Sv = boot('zz_wd_a'); through(Sv, 2); Sv.handleCommand({ action: 'set_speed', value: 1 }); run(Sv, 2);
   Sv.handleCommand({ action: 'set_heater', power_pct: 0 }); var snaps1 = runUntilNotice(Sv, 400);
   ck('LOW-1: a watchdog break at 1x stamps NO speed_snap (nothing dropped, so no "Dropped to real time" toast)',
      !!note(Sv) && snaps1.filter(function (x) { return x.reason === 'watchdog'; }).length === 0, snaps1.length + ' snap(s) at 1x, notice ' + !!note(Sv));
-  var Ev2 = boot('zz_wd_e'); run(Ev2, 10);   // the steps are all already satisfied by the live plant: checked off caught_up, none by the player
+  var Ev2 = boot('zz_wd_e'); caught(Ev2); run(Ev2, 10);   // none of them by the player
   var cE = Ev2.instructor.checklist, byE = cE.doneBy[1], wE = cE.watch['zz.e'];
   var armedCU = !!wE && wE.armed === true;
   Ev2.handleCommand({ action: 'set_heater', power_pct: 0 }); runUntilNotice(Ev2, 400);
   ck('LOW-2: a step checked off caught_up/overtaken arms its watch when the condition reads true then, and the later slip is raised',
      (byE === 'caught_up' || byE === 'overtaken') && armedCU && !!note(Ev2) && note(Ev2).state === 'broken', 'step 2 done by ' + byE + ', armed ' + armedCU + ', notice ' + !!note(Ev2));
   var Ov = mkService(); Ov.tick(); Ov.handleCommand({ action: 'set_heater', power_pct: 0 }); run(Ov, 3);   // heaters already OFF when the walkthrough starts
-  Ov.handleCommand({ action: 'start_checklist', procedure_id: 'zz_wd_e' }); for (var o = 0; o < 150; o++) Ov.tick();
+  Ov.handleCommand({ action: 'start_checklist', procedure_id: 'zz_wd_e' }); caught(Ov); for (var o = 0; o < 150; o++) Ov.tick();
   ck('LOW-2: but a caught-up step whose condition reads FALSE then does not arm (no false break at the start)',
      note(Ov) === null && Ov.instructor.checklist.watch['zz.e'].armed === false, 'armed ' + Ov.instructor.checklist.watch['zz.e'].armed + ', notice ' + !!note(Ov));
   var xp = IL.watchParts({ id: 'zz.x', kind: 'rewind', say: { learning: 'L.', industry: 'I.' }, expect: ['subcooling_low', 'subcooling_lost'] }, { state: 'broken', step: 8, more: 0, rewind_ok: false });

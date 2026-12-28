@@ -3770,7 +3770,7 @@ var MUTATIONS = [
    "      var v = (c && typeof c === 'object') ? (c.severity !== undefined ? c.severity : 1.0)",
    "      var v = (c && typeof c === 'object') ? 1.0", { grp: 'V' }],
   ['the trip latch alone passes for P-4 again: SI resets with the breakers shut (#829)',
-   '      if (tripBreakersShut(e)) {', '      if (false) {', { grp: 'G' }],
+   "    if (tripBreakersShut(e)) return 'breakers';", "    if (false) return 'breakers';", { grp: 'G' }],
   ['the SI reset stays refused with the rods in: no way out of a failure to scram (#829)',
    'return e.scramBlocked === true && !(e.rodSteps <= 0.5 && e.sdSteps <= 0.5);',
    'return e.scramBlocked === true;', { grp: 'G' }],

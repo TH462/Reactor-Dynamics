@@ -58,7 +58,7 @@ function said(what, html, re) {
     console.log(o.file.padEnd(32) + (o.w + ' x ' + o.h).padEnd(14) + (buf.length / 1024).toFixed(0) + ' KB');
   }
   const size = (png) => ({ w: png.readUInt32BE(16), h: png.readUInt32BE(20) });
-  const wide = (png, file, w, q, h) => { const s = size(png); return encode(png, { file: 'site/shots/' + file, w, h: h || Math.round(w * s.h / s.w), q }); };   // h: the size the page declares, where rounding would miss it by a pixel or two
+  const wide = (png, file, w, q) => { const s = size(png); return encode(png, { file: 'site/shots/' + file, w, h: Math.round(w * s.h / s.w), q }); };
 
   /* The simulator in a window, desktop or phone, with the plant running. */
   async function sim(query, phone, view) {
@@ -71,11 +71,6 @@ function said(what, html, re) {
     if (!/mmode/.test(query)) { await p.waitForTimeout(1500); if (await p.isVisible('#missionClose')) await p.click('#missionClose'); }
     return p;
   }
-  /* The side panel, the chart and the alarm list closed: the diagram at its largest. */
-  async function large(p) { await p.evaluate(() => ['side', 'chart', 'alarms'].forEach((k) => document.getElementById('cpClose-' + k).click())); await p.waitForTimeout(1500); }
-  /* No name or figure is cut: one that crosses the edge of the picture is left out, with its line. */
-  const uncut = (p, x, y, X, Y) => p.evaluate(([x, y, X, Y]) => { document.querySelectorAll('.cc-tag, .bd-tile').forEach((e) => { const r = e.getBoundingClientRect(); if (!r.width || !/\bcc-tag\b/.test(e.className)) return;
-    const some = r.right > x && r.left < X && r.bottom > y && r.top < Y, all = r.left >= x && r.right <= X && r.top >= y && r.bottom <= Y; if (some && !all) e.style.visibility = 'hidden'; }); }, [x, y, X, Y]);
   const speed = (p, t) => p.evaluate((t) => { [...document.querySelectorAll('.sim-controls button')].find((x) => x.textContent.trim() === t).click(); }, t);
   const cmd = (p, c) => p.evaluate((c) => { RD.__dev.cmd(c); }, c);
   const read = (p) => p.evaluate(() => { const s = RD.__dev.service().assembleSnapshot(), i = s.instruments, t = s.true_state;
@@ -106,27 +101,28 @@ function said(what, html, re) {
   /* The edges below are board positions chosen so that no reading or label is cut. Look at the picture after a board change. */
   if (want('hero')) {
     const [pct] = said('FIG. 1', HOME.match(/<figcaption class="figno">[\s\S]*?<\/figcaption>/)[0], /AT (\d+) % POWER/);
-    const p = await sim('&dev=1', false, { width: 1920, height: 1080 }); await large(p); await p.waitForTimeout(12000);
-    const r = await read(p); console.log('hero         ', JSON.stringify(r)); steady(r, pct); await p.mouse.move(960, 1075); await keep(p, 'loop');
-    /* Wide screens: the loop inside the building, from the relief tank to the floor. */
-    const E = [30, 300, 905, 999.8]; await uncut(p, ...E); const loop = await clip(p, ...E, 1.3);
-    /* A phone: the vessel alone, large, with nothing beside it (owner, 2026-12-24: "remove the hot indication from the image"). */
-    await p.evaluate(() => document.querySelectorAll('.cc-tag, .cc-leads, .cc-bits').forEach((e) => { e.style.visibility = 'hidden'; }));
-    const vessel = await clip(p, 26, 606, 337, 981, 2); await p.context().close();
-    for (const w of [2120, 1400, 860]) await wide(loop, 'loop_' + w + '.webp', w, 0.86, Math.round(w * 1119 / 1400));
-    await wide(vessel, 'reactor.webp', 1180, 0.82, 1421);
+    const p = await sim('&dev=1', true); await p.waitForTimeout(12000);
+    const r = await read(p); console.log('hero         ', JSON.stringify(r)); steady(r, pct);
+    /* Wide screens: from just above the relief valve and the cards to just below the vessel, the full width of the phone. */
+    const loop = await clip(p, 0, 410.5, 393, 725, 2.7); await keep(p, 'loop');
+    /* A phone: the vessel at more than twice that size, in the middle, with nothing beside it (owner, 2026-12-24: "remove the hot
+       indication from the image"). */
+    await p.evaluate(() => document.querySelectorAll('.pv-over > *').forEach((e) => { e.style.visibility = 'hidden'; }));
+    const vessel = await clip(p, 4, 538, 156, 721, 3.9); await p.context().close();
+    for (const w of [2120, 1400, 860]) await wide(loop, 'loop_' + w + '.webp', w, 0.86);
+    await wide(vessel, 'reactor.webp', 1180, 0.82);
     await encode(loop, { file: 'site/hero.png', w: 1915, h: 1045, type: 'image/png', ground: '#0A0D13' });
   }
 
   if (want('board')) {   // cut the load as the caption says and wait for the plant to get there (100 MWe is 100 %)
     const [pct, from] = said('FIG. 4', HOME, /BOARD AT (\d+) % POWER, AFTER A LOAD CUT FROM (\d+) MWe/);
-    const p = await sim('&dev=1', false, { width: 1600, height: 954 }); await large(p); let r = await read(p);
+    const p = await sim('&dev=1'); let r = await read(p);
     if (!near(r.mwe, from, 1)) throw new Error('FIG. 4 says a cut from ' + from + ' MWe; the board starts at ' + r.mwe.toFixed(1));
     await p.fill(LOAD_INPUT, String(pct)); await p.press(LOAD_INPUT, 'Enter'); await speed(p, '60×');
     await until(p, 'FIG. 4', (r) => near(r.power, pct, 1) && near(r.mwe, pct, 1), 90);
     await speed(p, '1×'); await p.waitForTimeout(1500);
     r = await read(p); console.log('board        ', JSON.stringify(r)); steady(r, pct);
-    await p.mouse.move(800, 950);
+    await p.mouse.move(800, 895);
     const board = await (await p.$('.main-area')).screenshot(); await keep(p, 'board'); await p.context().close();
     for (const w of [2120, 1400, 860]) await wide(board, 'board_' + w + '.webp', w, 0.86);
   }
@@ -136,7 +132,7 @@ function said(what, html, re) {
     const alt = /alt="[^"]*\bat step (\d+) of (Startup Part \d)/.exec(HOME);
     if (!alt || +alt[1] !== n) throw new Error('FIG. 2: the alt text and the caption name different steps');
     const q = await sim('&mmode=walkthroughs');
-    await q.evaluate((leg) => { const row = [...document.querySelectorAll('#missionOverlay .wt-row')].find((x) => x.textContent.indexOf(leg) >= 0); row.querySelector('button').click(); }, alt[2]);
+    await q.evaluate((leg) => { const row = [...document.querySelectorAll('#missionOverlay .wt-row')].find((x) => x.textContent.indexOf(leg) >= 0); row.querySelector('[data-wtstart]').click(); }, alt[2]);
     await q.waitForTimeout(4000);
     const col = await q.$('.right-col'), text = await col.innerText(), at = /step (\d+) of (\d+)/i.exec(text);
     if (!at || +at[1] !== n || +at[2] !== of || text.indexOf(alt[2]) < 0) throw new Error('FIG. 2 says step ' + n + ' of ' + of + ' of ' + alt[2] + '; the panel says ' + (at ? at[0] : 'no step') + ':\n' + text.slice(0, 300));
@@ -147,15 +143,15 @@ function said(what, html, re) {
         const g = document.createRange(); g.selectNode(w.currentNode); const r = g.getBoundingClientRect(); if (r.height) y = r.top; }
       return y; }, alt[2]);
     const P = size(panel); await q.context().close();
-    await encode(panel, { file: 'site/shots/step.webp', w: 800, h: 904, crop: { x: 0, y: Math.max(0, (top - box.y - 21) * 2), w: P.w, h: P.w * 1.13 } });
+    await encode(panel, { file: 'site/shots/step.webp', w: 800, h: 904, crop: { x: 0, y: Math.max(0, (top - box.y - 30) * 2), w: P.w, h: P.w * 1.13 } });
   }
 
   if (want('turbine')) {
     const [pct] = said('about.html FIG. 1', ABOUT, /TURBINE[^<]* AT (\d+) % POWER/);
-    const p = await sim('&dev=1', false, { width: 1920, height: 1080 }); await large(p); await p.waitForTimeout(12000); await p.mouse.move(960, 1075);
+    const p = await sim('&dev=1'); await p.waitForTimeout(12000);
     const r = await read(p); console.log('turbine      ', JSON.stringify(r)); steady(r, pct);
-    const E = [731, 188, 1317, 606.4]; await uncut(p, ...E); const png = await clip(p, ...E, 1.5); await p.context().close();
-    await wide(png, 'turbine.webp', 1400, 0.86, 1000);
+    const png = await clip(p, 641, 120.3, 907, 311, 3); await p.context().close();
+    await wide(png, 'turbine.webp', 1400, 0.86);
   }
 
   /* Strip charts. Two sizes of the same recording: the chart is laid out again, not scaled, so a phone can read it.

@@ -26,7 +26,7 @@ Tables to look things up in. Every pressure is absolute, as on the board. A real
 
 ### 8.2.1 What trips the reactor
 
-"High" means the plant trips when the reading goes above the value, "low" when it falls below. Most trips wait half a second to 2 seconds, so that a brief wobble does not cause one.
+"High" means the plant trips when the reading goes above the value, "low" when it falls below. Most trips wait half a second to 2 seconds, so that a short swing of the reading does not cause one.
 
 <!-- check:trips -->
 | Reading | Side | Trips at | Notes |
@@ -36,8 +36,8 @@ Tables to look things up in. Every pressure is absolute, as on the board. A real
 | Intermediate range | high | **25 %** power, as a current (2.08e-3 A) | For startup. Block it above 8 % power |
 | Source range | high | **1e5 cps** | For startup. Block it above P-6 |
 | Primary pressure | high | **2350 psi (16.20 MPa)** | Ends most losses of cooling at power |
-| Primary pressure | low | **1775 psi (12.24 MPa)** | Can be blocked below 1973 psi (13.6 MPa) and 8 % power |
-| Primary pressure (SI trip, PI-3) | low | **1715 psi (11.824 MPa)** | Safety injection starts. Any injection signal also trips the reactor |
+| Primary pressure | low | **1775 psi (12.24 MPa)** | Can be blocked below 1972 psi (13.6 MPa) and 8 % power |
+| Primary pressure (SI trip, PI-3) | low | **1715 psi (11.824 MPa)** | Emergency injection starts. Any injection signal also trips the reactor |
 | PZR level (PI-8) | high | **87 %** | Active above 8 % power |
 | SG level | low | **17 %** | Also starts auxiliary feedwater |
 | SG level (P-14) | high | **90 %** | Trips the turbine and shuts main feedwater. It does not trip the reactor directly |
@@ -57,8 +57,8 @@ These levels are called permissives. The number is the name used in the industry
 | **P-6** | Intermediate range at **1e-10 A** | You may block the source range trip. The block ends by itself below 5e-11 A |
 | **P-7** | Power at **8 %** | Above it, the trips on low flow and high pressurizer level are active |
 | **P-10** | Power at **8 %** | Above it, you may block the two startup power trips. The blocks end by themselves below it |
-| **P-11** | Primary pressure at **1973 psi (13.6 MPa)** | Below it, you may block the two low-pressure trips. The blocks end by themselves above it |
-| **P-12** | Average temperature at **543 °F (283.9 °C)** | Below it, the steam dump is held shut. It is released 2 °F (1.1 °C) higher, by **MAN**, or by a lower **Dump setting** for a cooldown |
+| **P-11** | Primary pressure at **1972 psi (13.6 MPa)** | Below it, you may block the two low-pressure trips. The blocks end by themselves above it |
+| **P-12** | Average temperature at **543 °F (283.9 °C)** | Below it, the steam dump is held shut. It is released 2 °F (1.1 °C) higher, by **MAN**, or by a lower **DUMP SETPOINT** for a cooldown |
 
 ### 8.2.3 What stops the rods
 
@@ -75,27 +75,27 @@ These levels are called permissives. The number is the name used in the industry
 
 ### 8.3.1 Pressures, levels and what follows
 
-SI is short for safety injection, and for the signal that starts it. HPI is the high-pressure pump it starts, AFW is auxiliary feedwater and MFW is main feedwater.
+SI is short for safety injection, the pumps that force water into the plant after a break, and the signal that starts them. HPI is its high-pressure pump, AFW is auxiliary feedwater and MFW is main feedwater.
 
 <!-- check:esf -->
 | Function | Set at | What happens |
 |---|---|---|
-| Open PORV | **100 psi (0.69 MPa)** above **Pressure setting** | Normally 2335 psi (16.10 MPa). It shuts 15 psi (0.103 MPa) lower |
+| Open PORV | **100 psi (0.69 MPa)** above **SET PZR PRESSURE** | Normally 2335 psi (16.10 MPa). It shuts 15 psi (0.103 MPa) lower |
 | Open PZR safety | **2500 psi (17.24 MPa)** | It shuts at 2375 psi (16.375 MPa) |
 | LTOP — open PORV (cold plant) | **425 psi (2.93 MPa)** | On a cold plant the relief valve opens here instead. It shuts at 410 psi (2.825 MPa) |
 | LTOP arming | **322 °F (161.1 °C)** or colder | The cold setting above comes into force by itself |
 | Full spray flow | **7.6 lbm/s (3.45 kg/s)** | None when the pressurizer is full of water |
 | Letdown isolation | Pressurizer level at **17 %** | Letdown shuts and the heaters switch off. Heaters can run again above 20 %. Open letdown yourself |
-| HPI start (Safety Injection) | Primary pressure at **1715 psi (11.824 MPa)** | The pumps start if **Safety injection** is in **AUTO** |
+| HPI start (Safety Injection) | Primary pressure at **1715 psi (11.824 MPa)** | The pumps start if **ECCS** is in **AUTO** |
 | HPI start (SI on low steam pressure) | Steam pressure at **328 psi (2.26 MPa)** | The same. **SI REACTOR TRIP** blocks this start too |
-| **SI backup (containment)** | Containment at **18.1 psi (0.125 MPa)**, 3.5 psig on the board | The same. Cannot be blocked |
+| **SI backup (containment)** | Containment at **18.1 psi (0.125 MPa)**, 3.5 psig on the card | The same. Cannot be blocked |
 | Feedwater isolation (on SI) | Primary pressure at **1715 psi (11.824 MPa)** | Any SI signal that stands for 32 seconds shuts main feedwater |
 | **Fan coolers, safety realign** | Any SI signal, such as containment at 18.1 psi (0.125 MPa) | The containment fans change to accident cooling |
-| **Containment spray** | Containment at **44.7 psi (0.308 MPa)**, 30 psig on the board | Water sprays inside the building |
+| **Containment spray** | Containment at **44.7 psi (0.308 MPa)**, 30 psig on the card | Water sprays inside the building |
 | **MSLI (containment leg)** | Containment at **44.7 psi (0.308 MPa)** | The main steam valve shuts and stays shut |
 | MSLI (high-high steam flow, coincident with SI) | Steam flow above **1.55** times normal, with SI | The main steam valve shuts |
 | H₂ flammability alarm | **4.1 %** hydrogen | An alarm only |
-| AFW start | Steam generator level at **17 %** | The pumps start if **Auxiliary feed** is in **AUTO**. The valve opens fully below 28 % and shuts at 38 % |
+| AFW start | Steam generator level at **17 %** | The pumps start if **AUX FEED WATER** is in **AUTO**. The valve opens fully below 28 % and shuts at 38 % |
 | AFW start (loss of MFW) | Both main feed pumps lost above **5 %** power | The same |
 | MFW isolation + AFW start (P-4) | Coolant below **554 °F (290 °C)** after a reactor trip | Main feedwater shuts and auxiliary feedwater starts |
 | Main feedwater isolation (P-14) | Steam generator level at **90 %** | Main feedwater shuts |
@@ -112,7 +112,7 @@ SI is short for safety injection, and for the signal that starts it. HPI is the 
 
 ### 8.3.2 How the pressurizer holds pressure in AUTO
 
-These move with **Pressure setting**. The pressures at the normal setting are in section 2.4.3.
+These move with **SET PZR PRESSURE**. The pressures at the normal setting are in section 2.4.3.
 
 | Distance from the setting | What happens |
 |---|---|
@@ -121,7 +121,7 @@ These move with **Pressure setting**. The pressures at the normal setting are in
 | 15 psi (0.10 MPa) above, to 15 psi below | The small heaters go from off to full |
 | 25 psi (0.17 MPa) below | All heaters on |
 
-An SI signal or a loss of outside power switches the heaters off. Press **AUTO** under **Heaters** to get them back.
+An SI signal or a loss of outside power switches the heaters off. Press **HEATER** **AUTO** to get them back.
 
 ## 8.4 Starting conditions
 
@@ -147,9 +147,9 @@ These four are the choices for free play. The scenarios in chapter 7 have their 
 | Cooling | steam generator | steam generator | steam dump | shutdown cooling (RHR) |
 
 - At **At Power — power ascension**, xenon builds from the start. Expect to correct for it over the next two days.
-- **Hot Standby** and **Cold Shutdown** are a plant at the end of a long outage: it ran at full power and shut down 90 days ago. The xenon is gone. The fuel still makes 0.08 % of full power in decay heat, about 230 kW. At **Cold Shutdown** shutdown cooling carries it away with **Cooler flow** at 10 %.
-- The **Subcooling** reading stops at 149 °F (82.8 °C), so it reads 149 at **Cold Shutdown**.
-- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **Pressure setting** does nothing until you press **AUTO** under **Heaters**. The accumulator valve is shut and both low-pressure blocks are in place.
+- **Hot Standby** and **Cold Shutdown** are a plant at the end of a long outage: it ran at full power and shut down 90 days ago. The xenon is gone. The fuel still makes 0.08 % of full power in decay heat, about 230 kW. At **Cold Shutdown** shutdown cooling carries it away with **HX SPLIT** at 10 %.
+- The **SUBCOOLING MARGIN** tile stops at 149 °F (82.8 °C), so it reads 149 at **Cold Shutdown**.
+- **Cold Shutdown** has the pressurizer heaters in **MANUAL** at 9 % and the spray **OFF**. **SET PZR PRESSURE** does nothing until you press **AUTO** on **HEATER**. The accumulator valve is shut and both low-pressure blocks are in place.
 
 ## 8.5 Boron table
 
@@ -171,7 +171,7 @@ The table gives the boron at which the reactor is just critical, which means the
 
 **To predict where the reactor will start:**
 
-1. Read **Coolant temp** and **Boron**.
+1. Read **AVG COOLANT TEMPERATURE** and **BORON CHEM**.
 2. Find the row nearest your temperature.
 3. Find the two columns your boron lies between. Critical is between those two rod positions.
 
@@ -179,7 +179,7 @@ The table gives the boron at which the reactor is just critical, which means the
 
 If there is xenon in the core, critical comes with the rods further out than the table says. Use the **1/M PLOT** as you withdraw. If critical comes far from where you expected, insert the bank and find out why before you try again.
 
-**Never dilute a cold plant toward a hot number.** With the control bank in, the reactor is critical at 829 ppm at 122 °F (50 °C), but only at 620 ppm when hot. Boron that is safe hot can start a cold reactor. Heat up first, then dilute.
+**Never dilute a cold plant to the boron of a hot one.** With the control bank in, the reactor is critical at 829 ppm at 122 °F (50 °C), but only at 620 ppm when hot. Boron that is safe hot can start a cold reactor. Heat up first, then dilute.
 
 **How far from starting is it?** At **Cold Shutdown** with 938 ppm, **REACTIVITY** reads about −4,990 pcm with every rod in. With the shutdown bank out it reads about −1,310 pcm. Withdrawing that bank uses up most of the distance. It is out so that a trip has rods to drop.
 
@@ -188,12 +188,12 @@ If there is xenon in the core, critical comes with the rods further out than the
 | Limit | Value | If you pass it |
 |---|---|---|
 | Heating or cooling the coolant | 100 °F (55.6 °C) an hour | Alarm. Thick steel is strained when it changes temperature too fast |
-| Startup rate | 1 DPM (ten times a minute) | Alarm only. Nothing stops the rods |
+| Startup rate | 1 DPM (power grows tenfold each minute) | Alarm only. Nothing stops the rods |
 | How far in the control bank may be | Rises with power, section 2.2.5 | Alarm. Too little is left to drop in a trip |
 | Pressure on a cold plant | 425 psi (2.93 MPa) below 322 °F (161.1 °C) | The relief valve opens |
 | Shutdown cooling | Open below 440 psi (3.03 MPa). Shuts itself at 600 psi (4.14 MPa) | The pipes are built for low pressure |
 | Accumulator valve in a cooldown | Shut below 1615 psi (11.135 MPa), before 665 psi (4.585 MPa) | An alarm reminds you. Below 665 psi the tank empties into the loop |
-| **Load rate**, how fast the load moves | 1 to 200 MWe a minute, normally 5 | A cut faster than 5 arms the steam dump |
+| **RATE**, how fast the load moves | 1 to 200 MWe a minute, normally 5 | A cut faster than 5 arms the steam dump |
 | Fuel cladding, the metal tube around the fuel | 2200 °F (1204.4 °C), or 17 % of it oxidized | The fuel is damaged |
 | Fuel | 5120 °F (2826.7 °C) | The fuel melts |
 
@@ -244,7 +244,6 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | PWR-E15 | Pressurizer Heaters Failed | 6.3 |
 | PWR-E16 | SG Overfeed / Overcooling | 6.3 |
 | PWR-E17 | Continuous Rod Withdrawal | 6.3 |
-| PWR-E18 | Control Rod Stuck on Scram | 6.3 |
 | PWR-E19 | Main Steam Line Break, downstream of the main steam valve | 6.3 |
 | PWR-E19u | Main Steam Line Break, upstream of the main steam valve | 6.3 |
 | PWR-E20 | Tavg Sensor Drifting | 6.3 |
@@ -258,8 +257,8 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | Word | Meaning |
 |---|---|
 | **Accumulator** | A tank of borated water under gas pressure. It empties into the loop by itself if pressure falls far enough |
-| **ADV** | Atmospheric dump valve, **Steam to air** on the board. Lets steam out to the air when the condenser cannot take it |
-| **AFW** | Auxiliary feedwater. The backup water supply to the steam generator. **Auxiliary feed** on the board |
+| **ADV** | Atmospheric dump valve. Lets steam out to the air when the condenser cannot take it |
+| **AFW** | Auxiliary feedwater. The backup water supply to the steam generator. **AUX FEED WATER** on the board |
 | **ATWS** | Anticipated transient without scram. The reactor should trip and the rods do not drop |
 | **AUTO, MANUAL** | In **AUTO** the plant works the control. In **MANUAL** or **MAN** you do |
 | **Block** | To switch off one trip on purpose, when the plant allows it |
@@ -279,7 +278,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **CVCS** | Chemical and volume control system: charging, letdown and boron |
 | **Decay heat** | Heat the fuel still makes after the reactor is shut down |
 | **DPM** | Decades per minute, the unit of startup rate. At 1 DPM power grows ten times each minute |
-| **ECCS** | Emergency core cooling system: the injection pumps and the accumulator. **Safety injection** on the board |
+| **ECCS** | Emergency core cooling system: the injection pumps and the accumulator |
 | **Fan coolers** | Fans that cool the air inside the containment |
 | **Feedwater** | Water pumped into the steam generator to be boiled |
 | **Governor** | The valve that lets steam into the turbine |
@@ -305,7 +304,7 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **OPΔT, OTΔT** | Overpower and overtemperature trips. They use the difference between the hot and cold pipes |
 | **pcm** | A unit of reactivity. 1,000 pcm is 1 % |
 | **Permissive** | A level that decides whether a trip can be blocked. P-10 is one |
-| **PORV** | Power-operated relief valve. Lets steam out of the pressurizer when pressure is high. **Relief valve** on the board |
+| **PORV** | Power-operated relief valve. Lets steam out of the pressurizer when pressure is high |
 | **Power range** | The neutron detectors used at power. They read in percent |
 | **ppm** | Parts per million, the unit of boron |
 | **Pressurizer (PZR)** | The tank that sets the pressure of the reactor coolant |
@@ -316,20 +315,20 @@ Walkthroughs, messages and the board use these codes. N is a normal procedure, T
 | **RCP** | Reactor coolant pump |
 | **RCS** | Reactor coolant system: the loop, the reactor, the pressurizer and the pump |
 | **Reactivity** | How far the chain reaction is from balance. Plus means growing, minus means dying away |
-| **RHR** | Residual heat removal. The shutdown cooling system, for a cool plant at low pressure. **Cooldown system (RHR)** on the board |
+| **RHR** | Residual heat removal. The shutdown cooling system, for a cool plant at low pressure |
 | **RPM** | Turns per minute, the turbine's speed. Normal is 1800 |
 | **Runback** | An automatic cut in the turbine's load |
 | **Safety valve** | A spring valve that opens on high pressure without any signal |
 | **SBO** | Station blackout. All AC power is lost |
 | **SCRAM, trip** | A fast shutdown. All rods drop into the core. A turbine can trip too: its steam is shut off |
-| **Seal water** | Water the charging pump sends to the coolant pump's shaft seals |
+| **Seal injection** | Water the charging pump sends to the coolant pump's shaft seals |
 | **Setpoint** | The value a control tries to hold, or at which something acts |
 | **SG** | Steam generator. Reactor heat boils the secondary water there |
 | **SGTR** | Steam generator tube rupture. Reactor water leaks into the steam side |
-| **Shrink, swell** | The steam generator gauge falls or rises for a moment when steam flow changes, though the water did not |
+| **Shrink, swell** | The steam generator gauge falls or rises for a moment when steam flow changes, though the amount of water did not change that way |
 | **Shut down** | The chain reaction is not going. The fuel still makes heat |
 | **Shutdown bank** | Rods kept fully out, ready to drop |
-| **SI** | Safety injection, the pumps that put water back in an emergency, and the signal that starts them |
+| **SI** | Safety injection. The pumps that force water into the plant after a break, and the signal that starts them |
 | **Source range** | The most sensitive neutron counter, for a shut-down reactor |
 | **Startup rate (SUR)** | How fast power is changing, in DPM |
 | **Steam dump** | Sends steam straight to the condenser, past the turbine |

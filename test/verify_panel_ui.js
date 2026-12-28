@@ -12,7 +12,7 @@ const INJ = (process.argv.find(a => a.indexOf('--inject=') === 0) || '').slice(9
 const CSS = {
   contrast: '.right-col, .bottom-row { --muted: #69757F !important; }',
   cut: '.num-line .nv-true { white-space: nowrap !important; overflow: hidden !important; }',
-  step: '#instructorCard .ckl-crit { padding-top: 6px !important; padding-bottom: 6px !important; }',
+  step: '#instructorCard .ckl-do > li { padding-top: 6px !important; padding-bottom: 6px !important; }',   // the checks stand inside the actions since 2026-12-26: the old target (.ckl-crit) is gone from the card, and the injection stayed green
   notice: '.warp-row { height: auto !important; }',
   long: '.warp-info { font-size: 14px !important; }',
   focus: '.speed button:focus-visible, .seg button:focus-visible { outline-offset: 1px !important; }',
@@ -29,12 +29,11 @@ if (INJ && !CSS[INJ]) { console.error('unknown injection ' + INJ); process.exit(
  * paragraph there, so a step now costs about 10 px for each action after the first: heatup 1 has five. Limits are the measured numbers plus 4.
  * pwr_startup 230 -> 245 and 221 -> 235, MEASURED 2026-12-26 (241 and 231): its step 1 has six actions where it had four (1e0f50b0 names the tab in each). The opening is left out, below.
  * 245 -> 252, MEASURED 2026-12-26 (248): the edge and the head of "Expected alarms".
- * MEASURED again 2026-12-26 with the checks inside the actions (217, 217, 256; 211, 211, 228, 245, plus 4): the list of checks and its gap are gone, and each wait that is now an action of its own costs the 10 px of an action. */
-const GAP = { 1600: { pwr_pressure_control: 221, pwr_sg_level: 221, pwr_heatup: 235, pwr_startup: 260 }, 1366: { pwr_pressure_control: 215, pwr_sg_level: 215, pwr_heatup: 232, pwr_startup: 249 } };
+ * MEASURED again 2026-12-26 with the checks inside the actions (217, 217, 256; 211, 211, 228, 245, plus 4): the list of checks and its gap are gone, and each wait that is now an action of its own costs the 10 px of an action. The older board, the default again, MEASURED 2026-12-26: 217, 217, 237, 256; 211, 211, 228, 253: its longer names (REACTOR POWER, AVG COOLANT TEMPERATURE) turn a line in two places. 1.12.0-rc3 on this same measure: 229, 227, 251, under 260; 220, 219, 241, under 249. */
+const GAP = { 1600: { pwr_pressure_control: 221, pwr_sg_level: 221, pwr_heatup: 241, pwr_startup: 260 }, 1366: { pwr_pressure_control: 215, pwr_sg_level: 215, pwr_heatup: 232, pwr_startup: 257 } };
 const above = () => {
   document.querySelector('.ckl-log').scrollTop = 0;
   const w = document.querySelector('.ckl-active .ckl-ack-row'); if (!w) return null; w.style.position = 'static';   // where it stands by itself, not held at the panel's edge
-  const intro = document.querySelector('.ckl-active .ckl-intro'); if (intro) intro.style.display = 'none';   // the opening of a part (2026-12-25) stands on step 1 only: the limits are for the step itself, and stay as they were
   const y = w.getBoundingClientRect().top, iv = [];
   document.querySelectorAll('.sim-controls *, #toolsCard *').forEach(e => {
     if (e.closest('.warp-row, #mainMenuTip, svg') || ![...e.childNodes].some(x => x.nodeType === 3 && x.textContent.trim())) return;
@@ -45,7 +44,7 @@ const above = () => {
   });
   iv.sort((a, b) => a[0] - b[0]); let sum = 0, end = -1e9;
   iv.forEach(v => { sum += Math.max(0, v[1] - Math.max(v[0], end)); end = Math.max(end, v[1]); });
-  w.style.position = ''; if (intro) intro.style.display = ''; return { y: Math.round(y), text: Math.round(sum) };
+  w.style.position = ''; return { y: Math.round(y), text: Math.round(sum) };
 };
 /* One notice through the service's own snapshot, then the panel's top and whether the words fit. */
 const SNAPS = [{ reason: 'failure' }, { reason: 'watchdog', detail: 'LOAD reads below 75 MW, so OUTPUT keeps falling past the 75 MW where step 2 stops, and step 2 cannot finish.' },

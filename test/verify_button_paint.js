@@ -13,11 +13,11 @@ var CSS = { red: '.pwr-board-stage.bd-cards{--fit-r-bg:#e5452b}', flat: '.bd-car
   line: '[data-item="imrqro8k68f"]{margin-top:-5px}', small: '.bd-num-hint{font-size:10px!important;font-weight:400!important}', tight: '[data-item="bdCtmtPress"],[data-item="bdRhrCooldownRate"] .bd-ro-read{padding:2px!important}' };
 (async function () {
   var b = await pw.chromium.launch(), errs = [];
-  /* old: CLASSIC BOARD (?board=classic), 2026-12-26: three checks are about places on its cards (x 774, the card edge, its captions); the rest is about both */
+  /* old: THE DEFAULT BOARD, 2026-12-26: three checks are about places on its cards (x 774, the card edge, its captions); the rest is about both */
   for (var old of [false, true]) for (var vp of [[1600, 1000], [1366, 768]]) {
     var p = await b.newPage({ viewport: { width: vp[0], height: vp[1] } }), at = vp.join('x') + (old ? ' classic: ' : ': ');
     p.on('pageerror', function (e) { errs.push(e.message); });
-    await p.goto('file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1' + (old ? '&board=classic' : '')); await p.waitForTimeout(2000);
+    await p.goto('file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1' + (old ? '' : '&board=new')); await p.waitForTimeout(2000);
     await p.keyboard.press('Escape'); await p.waitForTimeout(400);
     if (INJ) await p.addStyleTag({ content: CSS[INJ] });
     var r = await p.evaluate(function () {

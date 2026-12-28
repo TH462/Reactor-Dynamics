@@ -424,6 +424,8 @@
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history (constructor note)
+    this.playerClock = null;
+    this.alarmTimes = {};
     this._prevTrueState = null;
     this._prevAlarms = null;
     this._prevScrammed = false;
@@ -493,6 +495,7 @@
     var def = this._startDef(this.activeInitialState, this.activePlantId);
     if (!def) return;
     this.startScript = { id: this.activeInitialState, armed_at: null, fired: 0, done: [] };
+    this._setSpeed(1, false);   // a start opens at real time: the clock kept the last plant's 10x (played 2026-12-27)
     /* the window a start's `lineup` commands need (pwr2_shell applyCommand); closed whatever a setup row throws */
     var eng = this.engine;
     if (eng) eng._startSetupOpen = true;
@@ -629,7 +632,7 @@
   RD.startRowTime = function (text) {
     var s = String(text == null ? '' : text).trim(), m, k = 'at', hi, lo, u;
     if (!s) return null;
-    if (/^if\b/i.test(s)) return { kind: 'if', t: null };
+    if (/^(if|any time)\b/i.test(s)) return { kind: 'if', t: null };
     if ((m = /^(~|from |by )\s*(.*)$/.exec(s))) { k = m[1] === '~' ? 'cue' : m[1].trim(); s = m[2]; }
     if (k === 'at' && (m = /^(.+?)\s*[–-]\s*(.+)$/.exec(s))) {
       hi = startDur(m[2]); u = /(min|s)\s*$/.exec(m[2]);
@@ -1150,7 +1153,7 @@
       /* only a drop that happened is told (critic LOW-1): at 1x nothing dropped, and the UI would toast "Dropped to real time" */
       if (this.timeAcceleration > (wd.to || 1)) {   // `to`: a walkthrough step that asks for SLOW rods has another speed lit (InstructorLayer._slowRods)
         this.timeAcceleration = wd.to || 1.0; this._authoredSpeed = false; this._applyTier();
-        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? 'look' : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
+        if (!stop) snap.metadata.speed_snap = wd.slow ? { reason: wd.look ? (wd.press ? 'press' : wd.order ? 'order' : 'look') : 'slow_rods', detail: wd.detail, to: wd.to } : { reason: 'watchdog', detail: wd.detail, watch: wd.id, rule: !!wd.rule };
       }
     }
     this._warpDrop = null;
@@ -1184,33 +1187,38 @@
    *     with the OLD run's checkpoints underneath it. */
   SimulationService.prototype._checklistRewindReady = function () {
     var ck = this.instructor && this.instructor.checklist;
-    if (!ck || !(ck.idx > 0)) return false;
-    if (this.checkpoints.length < 2) return false;
     var top = this.checkpoints[this.checkpoints.length - 1];
+    if (!ck || !top || (!top.resumed && !(ck.idx > 0 && this.checkpoints.length > 1))) return false;
     var cs = top && top.instructor && top.instructor.checklist;
     return !!cs && cs.procedure_id === ck.procedure_id && cs.idx === ck.idx;
   };
+  /* A LOADED GAME HAS A WAY BACK TO THE MOMENT IT WAS LOADED (play-test, 2026-12-27: a trip on the step after a resume cost the whole walkthrough). `_restore` lays one checkpoint there, marked
+   * `resumed`. While the player is still on that step it is the newest one and the button restores it, not the one below it; from the next step on it is simply the one below. It lies inside a step, so it
+   * is never offered as "the start of step N" (`_checklistRewindSteps`, the strand notice). It is on the ring only, never in a save. */
+  SimulationService.prototype._checklistRewindSlot = function () {
+    var n = this.checkpoints.length; return n && this.checkpoints[n - 1].resumed ? n - 1 : n - 2;
+  };
   /* THE STEP "REWIND STEP" LANDS ON (0-based), or -1 when it cannot be named (layman pass 2026-12-19, S-4: the trip
    * banner said "back to before the trip" and the button landed 62.9 plant-min earlier, at the start of step 4).
-   * The button restores `checkpoints[length - 2]` (ui/app.js: steps 2, exact), so this reads that checkpoint's own
+   * The button restores `_checklistRewindSlot()` (ui/app.js: `rewind_steps`, exact), so this reads that checkpoint's own
    * saved step index — the same ring slot, never a second derivation. -1 unless the button itself is ready AND that
    * checkpoint belongs to this procedure (an earlier run's leftovers underneath do not get named). */
   SimulationService.prototype._checklistRewindTarget = function () {
     if (!this._checklistRewindReady()) return -1;
     var ck = this.instructor.checklist;
-    var land = this.checkpoints[this.checkpoints.length - 2];
+    var land = this.checkpoints[this._checklistRewindSlot()];
     var cs = land && land.instructor && land.instructor.checklist;
     return (cs && cs.procedure_id === ck.procedure_id && cs.idx >= 0) ? cs.idx : -1;
   };
 
   /* THE STEP EACH SUCCESSIVE "REWIND STEP" PRESS LANDS ON (0-based), first press first (#965: the strand notice says
-   * how many presses reach the step it names). Press k restores checkpoints[length - 1 - k] — the button restores
-   * [length - 2] and truncates the ring to it, so the next press restores the one under it. Stops at the first
+   * how many presses reach the step it names). Press k restores the one k - 1 under `_checklistRewindSlot()` — the button restores
+   * that slot and truncates the ring to it, so the next press restores the one under it. Stops at the first
    * checkpoint that is not this procedure's, and at step 1. [] unless the button is ready. */
   SimulationService.prototype._checklistRewindRing = function () {
     if (!this._checklistRewindReady()) return [];
     var pid = this.instructor.checklist.procedure_id, out = [];
-    for (var j = this.checkpoints.length - 2; j >= 0; j--) {
+    for (var j = this._checklistRewindSlot(); j >= 0; j--) {
       var cs = this.checkpoints[j] && this.checkpoints[j].instructor && this.checkpoints[j].instructor.checklist;
       if (!cs || cs.procedure_id !== pid || !(cs.idx >= 0)) break;
       out.push(cs.idx);
@@ -1222,11 +1230,15 @@
   /* Whether the reactor was already tripped at each of those checkpoints, same order: the trip notice offers "before the trip" and
    * a checkpoint laid on a tripped plant is not that. */
   SimulationService.prototype._checklistRewindTripped = function () {
-    var n = this.checkpoints.length;
+    var n = this._checklistRewindSlot();
     return this._checklistRewindRing().map(function (_, k) {
-      var cp = this.checkpoints[n - 2 - k], cf = cp.control_failure, e = cp.engine && cp.engine.state;
+      var cp = this.checkpoints[n - k], cf = cp.control_failure, e = cp.engine && cp.engine.state;
       return !!((cf && cf.rps && cf.rps.scrammed) || (e && e.pt && e.pt.reactor_trip));
     }, this);
+  };
+
+  SimulationService.prototype._checklistRewindResumed = function () {
+    var n = this._checklistRewindSlot(); return this._checklistRewindRing().map(function (_, k) { return !!this.checkpoints[n - k].resumed; }, this);
   };
 
   /* EVERY STEP (0-based) THE RING HOLDS A START-OF-STEP CHECKPOINT FOR, this procedure only (WATCHDOG_SPEC §6): what decides
@@ -1238,7 +1250,7 @@
     if (!ck) return out;
     for (var j = 0; j < this.checkpoints.length; j++) {
       var cp = this.checkpoints[j], cs = cp && cp.instructor && cp.instructor.checklist;
-      if (cs && cs.procedure_id === ck.procedure_id && cs.idx >= 0 && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9) && out.indexOf(cs.idx) < 0) out.push(cs.idx);
+      if (cs && !cp.resumed && cs.procedure_id === ck.procedure_id && cs.idx >= 0 && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9) && out.indexOf(cs.idx) < 0) out.push(cs.idx);
     }
     return out;
   };
@@ -1251,7 +1263,7 @@
     var want = Math.floor(+stepNum) - 1;
     for (var j = this.checkpoints.length - 1; j >= 0; j--) {
       var cp = this.checkpoints[j], cs = cp && cp.instructor && cp.instructor.checklist;
-      if (cs && cs.procedure_id === ck.procedure_id && cs.idx === want && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9)) {
+      if (cs && !cp.resumed && cs.procedure_id === ck.procedure_id && cs.idx === want && !(cp.metadata && cp.metadata.sim_time > this.simTime + 1e-9)) {
         this.plantFresh = false;
         return this._rewind(this.checkpoints.length - j, 'full', true);
       }
@@ -1363,7 +1375,7 @@
      * 17-18). Answered HERE rather than at the one call site that matters, because
      * assembleSnapshot() builds an instructor block of its own and is called standalone —
      * a value written once per tick would ride out of those calls stale. */
-    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps(), this._checklistRewindTripped());
+    if (this.instructor.setRewindReady) this.instructor.setRewindReady(this._checklistRewindReady(), this._checklistRewindTarget(), this._checklistRewindRing(), this._checklistRewindSteps(), this._checklistRewindTripped(), this._checklistRewindResumed(), this.checkpoints.length - this._checklistRewindSlot());
     return this.instructor.getSnapshotBlock
       ? this.instructor.getSnapshotBlock()
       : this.instructor.getMessage();
@@ -1706,6 +1718,9 @@
       case 'set_instructor_rules':   // the preview flag `instructor_rules`, sent by the page
         if (this.instructor.setRules) this.instructor.setRules(command.on);
         return null;
+      case 'set_windows':   // which lists and windows of the page are open, sent by the page (a walkthrough's `look` worksteps): not a plant command
+        if (this.instructor.setWindows && this.instructor.setWindows(command.open)) this._broadcast(this._assembleWithInstructor());
+        return null;
       case 'save_state': return this.saveState();
       /* TRY AGAIN (#950 arcade — coordinator proposal 2026-12-16 on the owner's "make it easier for
        * player to operate and see effects"). The board's ZERO lays the mark; Try again restores it, or
@@ -2011,6 +2026,8 @@
         initial_state: this.activeInitialState || 'hot_full_power',   // #563 item 3
         register: this.activeRegister,
         start_script: this._startScriptSave(),   // #934; absent in an old save
+        player_clock: this.playerClock ? JSON.parse(JSON.stringify(this.playerClock)) : undefined,   // the speed the player chose in this walkthrough step, written by the page; absent in an old save
+        alarm_times: Object.keys(this.alarmTimes || {}).length ? JSON.parse(JSON.stringify(this.alarmTimes)) : undefined,   // when each alarm that is on lit, written by the page; absent in an old save: its alarms show the moment of the load
       },
       engine: this.engine.saveState(),                 // physics + instrument lag + PRNG (the bulk)
       control_failure: this.layer.saveState(),         // active failures, alarm states, rps
@@ -2079,6 +2096,7 @@
       this._retryMark = null; this._retryBoot = null; this._retryBootPending = this._simplified === true || m.plant_id === 'pwr_arcade';
       this._lastSandboxCpMs = null;
       this.timelineEpoch = (this.timelineEpoch || 0) + 1;   // a new history, not a rewind
+      this.playerClock = m.player_clock || null;
     }
 
     /* a walkthrough-only failure restores only with its walkthrough (instructor_layer.js
@@ -2095,6 +2113,7 @@
     this.activeInitialState = m.initial_state || 'hot_full_power';   // #563 item 3
     this.activeDesignVersion = m.design_version || null;
     this.simTime = m.sim_time;
+    this.alarmTimes = m.alarm_times ? JSON.parse(JSON.stringify(m.alarm_times)) : {};   // a load and a rewind alike
     this._sinceEval = 0;  // the protection accumulator rides the timeline (#588)
     this._fineBuf = [];   // timeline moved — stale sub-samples must not splice in
     // A save with no usable speed loads at real time (#914): undefined made the step count NaN
@@ -2109,6 +2128,8 @@
     this.broadcastMs = NORMAL_MS;
     this._resetPacing();   // the tier follows the restored speed; the quiet timer restarts (#625)
     if (skipInstructor && this.instructor.rebaseTime) this.instructor.rebaseTime(this.simTime);
+    var rc = newHistory && this.instructor.checklist;
+    if (rc && !rc.complete) { this._pushCheckpoint(); this.checkpoints[this.checkpoints.length - 1].resumed = true; }   // see _checklistRewindSlot
 
     // silent (in-tick instructor rewind): do NOT step the Instructor or broadcast
     // again — the caller (_assembleWithInstructor) reassembles and tick() broadcasts

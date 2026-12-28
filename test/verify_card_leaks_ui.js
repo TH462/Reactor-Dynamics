@@ -10,7 +10,7 @@
  * Run: node test/verify_card_leaks_ui.js
  */
 'use strict';
-var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&init=hot_full_power&dev=1', pass = 0, fail = 0;
+var path = require('path'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&init=hot_full_power&dev=1', pass = 0, fail = 0;
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d) + ')' : '')); }
 
 function boot() {
@@ -53,7 +53,7 @@ function all() {
 
 (async function () {
   var browser = await require('playwright').chromium.launch({ headless: true, args: ['--mute-audio'] });
-  async function open(qs, w, h, swap) { var p = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: w < 900, isMobile: w < 900 }); p.swapped = 0; if (swap) await p.route('**/' + swap[0] + '*', function (g) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', swap[0]), 'utf8'), u = t.replace(swap[1], swap[2]); if (u !== t) p.swapped = 1; g.fulfill({ body: u, contentType: 'text/javascript' }); }); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); await p.goto(BASE + qs); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(900); return p; }
+  async function open(qs, w, h, swap) { var p = await browser.newPage({ viewport: { width: w, height: h }, hasTouch: w < 900, isMobile: w < 900 }); p.swapped = 0; if (swap) await p.route('**/' + swap[0] + '*', function (g) { var t = require('fs').readFileSync(path.join(__dirname, '..', 'ui', swap[0]), 'utf8'), u = t.replace(swap[1], swap[2]); if (u !== t) p.swapped = 1; g.fulfill({ body: u, contentType: 'text/javascript' }); }); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); await p.goto(require('./card_tabs').at(BASE + qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.mouse.move(5, 5); /* the Close key can lie on a board tab, and a pointer resting on a tab brings its system forward */ await p.waitForTimeout(900); return p; }
   var S = [[1600, 1000], [1366, 768], [2391, 1293]], r;
   for (var i = 0; i < 3; i++) {
     var p = await open('', S[i][0], S[i][1]), z = S[i].join('x') + ' '; await p.evaluate(boot); r = await p.evaluate(all);
@@ -188,7 +188,7 @@ function all() {
   /* each new part goes red without its change */
   r = await D.evaluate('(function () { var L = document.querySelector(".cc-marks"), S = document.querySelector(".pwr-board-stage"), q = S.querySelectorAll; S.querySelectorAll = function (x) { return /rcp-body/.test(x) ? [] : q.call(S, x); }; [].forEach.call(L.children, function (g) { while (g.firstChild) g.__home.appendChild(g.firstChild); }); var o = (' + dims + ')(); delete S.querySelectorAll; return o; })()'); ck('INJECTED the marks stay in their machine -> they dim with it, goes red', !okMark(r), r.marks);
   await D.addStyleTag({ content: '.cc .cc-dim { opacity: 1 !important; }' }); r = await D.evaluate(dims); ck('INJECTED nothing dims -> DIM goes red', !okDim(r)); await D.close();
-  var q = await open('&board=classic', 1600, 1000); r = await q.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); s.advanceCycles(20); RD.PwrBoard.render(s.assembleSnapshot()); return [RD.FailArt.on, document.querySelectorAll('[data-failart]').length]; });
+  var q = await open('&board=old', 1600, 1000); r = await q.evaluate(function () { var s = RD.__dev.service(); s.stop(); s.handleCommand({ action: 'inject_failure', failure_id: 'large_loca', severity: 1 }); s.advanceCycles(20); RD.PwrBoard.render(s.assembleSnapshot()); return [RD.FailArt.on, document.querySelectorAll('[data-failart]').length]; });
   ck('today\'s board, no flag: no leak is drawn', r[0] === false && r[1] === 0, r); await browser.close();
   console.log('\n' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });

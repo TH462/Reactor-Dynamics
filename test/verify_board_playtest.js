@@ -1,4 +1,4 @@
-/* CLASSIC BOARD (?board=classic), 2026-12-26: play-test findings on that board's captions, cards and valve buttons (the buttons beside the valves, the PRT box, the SG caption, the tile strip).
+/* THE DEFAULT BOARD, 2026-12-26: play-test findings on that board's captions, cards and valve buttons (the buttons beside the valves, the PRT box, the SG caption, the tile strip).
  * On the new board the texts and machines are measured by verify_card_drawing_ui.js, the panel by verify_card_board_ui.js, the vessel's drawn level by verify_board_check.js. */
 /* verify_board_playtest.js — three board items from the owner's playtest of 2026-12-22, read off the rendered page.
  *
@@ -194,7 +194,7 @@ function gradeHotwell(at, h, full) {
  * charging-side flows (26 gpm is the pumps' most, pwr2_cvcs.js) and on the relief tank (its disc bursts at 100 psig). */
 var WIDEST = {
   'AFW Pumps': { imrmstovyli: ['8888'], imrmsu1bl4r: ['8888'] },
-  'Refueling Water Tank': { ims3w1cb6jc: ['8888'], ims3w1lj7n6: ['8888'], ims3w61jjbi: ['STANDBY', 'BLOCKED', 'NOT AUTO', 'NO AUTO'] },
+  'Refueling Water Tank': { ims3w1cb6jc: ['8888'], ims3w1lj7n6: ['8888'], ims3w61jjbi: ['STANDBY', 'BLOCKED', 'NOT AUTO', 'NO AUTO', 'NO POWER'] },
   'Volume Control Tank': { imsgti1p0rm: ['888'], imsgti0gnpf: ['888'], bdSealInjection: ['888'] },
   'Accumulator': { imrppyp0wfo: ['8888'], imrpq0n2ujv: ['100'], imrppztrng1: ['INJECTING', 'ISOLATED'] },
   'Condensate Polisher': { imrqrouhrdr: ['IN SERVICE', 'STANDBY', 'FAILED'] },
@@ -239,7 +239,7 @@ var MACHINE_TEXT = function (W) {
 };
 
 (async function () {
-  var server = await serve(), base = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1&board=classic';
+  var server = await serve(), base = 'http://127.0.0.1:' + server.address().port + '/ui/shell.html?engine=pwr2&dev=1';
   var browser = await require('playwright').chromium.launch({ headless: true });
   try {
     for (var vp of [[1600, 1000], [1366, 768]]) {
@@ -494,7 +494,7 @@ var MACHINE_TEXT = function (W) {
         await page.mouse.move(5, 300); await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2, { steps: 3 }); await page.waitForTimeout(150);
         names.push(await page.textContent('#scanner'));
       }
-      ck(at + 'hovering each names it in full in the Scanner', /^Steam temperature/.test(names[0].trim()) && /^Steam Generator \(SG\) Pressure/.test(names[1].trim()), names.map(function (n) { return n.trim().slice(0, 40); }).join(' | '));
+      ck(at + 'hovering each names it in full in the Scanner', /^Steam Generator \(SG\) Temperature/.test(names[0].trim()) && /^Steam Generator \(SG\) Pressure/.test(names[1].trim()), names.map(function (n) { return n.trim().slice(0, 40); }).join(' | '));
 
       /* ---- #950. the condenser drawing is the hotwell level gauge; the water temperature box has its name */
       gradeHotwell(at, await page.evaluate(function () { return window.__p.hotwell(RD.PwrBoard); }), true);

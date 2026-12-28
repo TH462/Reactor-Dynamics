@@ -5,7 +5,7 @@
  * Reset puts the button back. Modelled on verify_start_tmi2.js; the plant side is run_start_davis_besse.js's.
  * SHOTDIR=<dir> saves screenshots. Run: node test/verify_start_davis_besse.js */
 'use strict';
-var TABS = require('./card_tabs');   // the new board (2026-12-26): a list longer than the panel scrolls to its step; a control may stand on a shut tab
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, INJ = process.env.INJECT || '', pass = 0, fail = 0;
@@ -86,13 +86,18 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       if (a.cmd) s.handleCommand(a.cmd); var at = s.assembleSnapshot().metadata.start_script.starts_at; while (s.simTime < at + a.sec) s.advanceCycles(1); s.timeAcceleration = 1; s.start(); }, { sec: sec, cmd: cmd || null }); };
     var lateNow = function () { return p.evaluate(function () { return [].filter.call(document.querySelectorAll('[data-sl-row]'), function (r) { return r.classList.contains('sl-late'); }).map(function (r) {
       var td = r.querySelector('td'); return r.getAttribute('data-sl-row') + ':' + getComputedStyle(td).color + ':' + getComputedStyle(r.querySelector('.sl-time'), '::after').content; }).join(); }); };
+    /* the STOP row is dark while STOP is refused, 3:50 to 4:50 (run_start_davis_besse has the times). INJECTION: INJECT=no_wait -> red */
+    if (INJ === 'no_wait') await p.evaluate(function () { delete RD.FREE_PLAY_STARTS.davis_besse.list.parts[0].rows[5][3].lit_when; });
+    var stopRow = function () { return p.evaluate(function () { return (document.querySelector('[data-sl-row="5"]').classList.contains('sl-cur') ? 'row' : '-') + document.querySelectorAll('#viewArea .ckl-glow').length; }); };
+    await ride(270); await p.waitForTimeout(600); var w1 = await stopRow(); await ride(300); await p.waitForTimeout(600); var w2 = await stopRow();
+    ck(T + 'at 4 min 30 s neither the STOP row nor its card is lit, at 5 min both are', w1 === '-0' && w2 === 'row1', w1 + ' ' + w2);
     await ride(450); await TABS.settled(p); await p.waitForTimeout(800);
     var ln5 = await lateNow();
     ck(T + 'at 7 min 30 s with STOP not pressed, only the STOP row is late: amber, with a "!"', ln5 === '5:rgb(217, 164, 65):"!"', ln5);
-    /* the owner's own example: at the STOP row the STOP key is lit, and nothing else */
+    /* the owner's own example: at the STOP row the ECCS card is lit, not INVENTORY under it, and nothing else */
     await p.hover('#mainMenuBtn'); await p.waitForTimeout(300);
     var own = await p.evaluate(function () { return [].map.call(document.querySelectorAll('#viewArea .ckl-glow'), function (e) { return e.closest('[data-item]').getAttribute('data-item'); }).join(); });
-    ck(T + 'with no pointer, the STOP row lights ECCS STOP and only that (owner 2026-12-23)', own === 'imrldz0wqds', own);
+    ck(T + 'with no pointer, the STOP row lights the ECCS card and only that (owner 2026-12-23)', own === 'imrzpfd4qox', own);
     f = await fit(); ck(T + 'the list still fits with a late row', f.ok, f.note);
     if (SHOT) await p.screenshot({ path: require('path').join(SHOT, 'db_' + vp.width + '_late.png') });
     await ride(455, { action: 'set_hpi', active: false }); await TABS.settled(p); await p.waitForTimeout(800);

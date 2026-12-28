@@ -1,4 +1,4 @@
-/* pwr_failart.js — RD.FailArt: a hole in the plant, drawn where the plant has it (on everywhere but on the ?board=classic board).
+/* pwr_failart.js — RD.FailArt: a hole in the plant, drawn where the plant has it (on the new board only, 1.13; the board 1.12 ships has none).
  *
  * Owner, 2026-12-25: "Can we add animations for failures. Eg, leaking primary loop, leaking u tube, etc?  They should be in
  * their proper location and scale with severity."

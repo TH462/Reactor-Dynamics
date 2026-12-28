@@ -298,7 +298,7 @@
     /* bottom bar: the board's own SCRAM button, then the panels */
     el.bar = mk('div', 'pv-bar');
     var sc = tile('imrqr8ecji6'); sc.classList.add('pv-scram'); el.bar.appendChild(sc);
-    el.alarms = btn('pv-key', 'Alarms 0', function () { togglePanel('alarms'); });
+    el.alarms = btn('pv-key', 'Alarms 0', function () { togglePanel('alarms'); }); el.alarms.setAttribute('data-alarms-key', '');
     el.chart = btn('pv-key', 'Chart', function () { togglePanel('chart'); });
     el.instr = btn('pv-key', 'Instructor', function () { togglePanel('instructor'); });
     if (over) { el.ctl = btn('pv-key', 'Controls', function () { if (tray && !open && !panel) hideTray(); else { setPanel(null); closeSheet(); showTray(tray || last); } }); el.bar.appendChild(el.ctl); }
@@ -653,15 +653,17 @@
     var wrap = document.querySelector('.pwr-board-wrap'); if (wrap) wrap.style.transform = ''; again(); settle();
   }
   var PANELS = { alarms: 'Alarms', chart: 'Chart', instructor: 'Instructor', menu: 'Menu', speed: 'Speed' };
+  function sideName() { return RD.SideWord ? RD.SideWord() : 'Instructor'; }   // the first tab's name: Walkthrough, Scenario or Instructor
   function togglePanel(p) { if (panel === p) setPanel(null); else { closeSheet(); setPanel(p); } again(); }
   function setPanel(p) {
     var a = app(); if (!a) return;
     if (panel) a.classList.remove('pv-p', 'pv-p-' + panel);
     panel = p; if (!p || !on) { panel = null; settle(); return; }
-    a.classList.add('pv-p', 'pv-p-' + p); el.ptitle.textContent = PANELS[p];
+    a.classList.add('pv-p', 'pv-p-' + p); el.ptitle.textContent = p === 'instructor' ? sideName() : PANELS[p];
     if (p === 'instructor') hook.selectTab('instructor');
     if (p === 'chart') { window.dispatchEvent(new Event('resize')); hook.drawChart(); }
   }
+  function nameKey() { var n = sideName(); if (el.instr && el.instr.textContent !== n) el.instr.textContent = n; if (panel === 'instructor' && el.ptitle.textContent !== n) el.ptitle.textContent = n; }
   function playState() {
     var run = !$('playBtn').classList.contains('paused'); if (run === lastRunning || !el.play) return;
     lastRunning = run; el.play.textContent = run ? '❚❚' : '▶'; el.play.classList.toggle('pv-paused', !run); el.play.setAttribute('aria-label', run ? 'Pause' : 'Play');
@@ -702,6 +704,7 @@
     return f && parseFloat(f.text) > 0 ? { text: f.text, unit: f.unit, color: m && m.color } : plain(m);
   }
   function tick(s) {
+    upright();
     if (!hook || !s) return;
     var moved = prepared && wanted() !== on; if (moved) hook.rebuild();
     /* The player just started something guided: the older layout opens at its text. Asked here, not where the layout changes, because a
@@ -709,6 +712,7 @@
     if (left0) { left0 = false; if (hook.guided()) hook.showGuide(); }
     if (moved) return;
     if (!on || !el.over) return;
+    nameKey();
     READS.concat(comp ? comps[comp].reads : []).forEach(function (q) { if (q.key === 'imsgsup' || q.g != null) return; show(q.v, q, typeof q[0] === 'function' ? q[0](s) : q[5] === 'plain' ? plain(reading(q[0], s)) : reading(q[0], s, q[5])); });
     CARDS.forEach(function (c) { show(c.v, c, typeof c[2] === 'function' ? c[2](s) : reading(c[2], s)); });
     LINES.forEach(function (l) { var d = drv(), o = reading(l[0], s), run = d.cutaway && d.cutaway() ? !!(d.pipeFlow(l[4], s) || {}).active : !!o && parseFloat(o.text) > 0; if (l.run !== run) { l.el.classList.toggle('on', run); l.run = run; } });
@@ -730,7 +734,16 @@
     if (el.alarms._act !== !!act) { el.alarms.classList.toggle('pv-act', !!act); el.alarms._act = !!act; }
   }
 
-  function check() { if (hook && prepared && wanted() !== on) { hook.rebuild(); left0 = false; } }   // the phone was turned: nothing was started
+  /* A PHONE HELD SIDEWAYS IN FREE PLAY draws the whole board as a small picture (play-test, 2026-12-27: its buttons 7 by 2 px). The page for a phone comes when it is held upright, so one line says that, until it is
+   * dismissed. Not in a walkthrough, a scenario or a lesson: those keep the older layout both ways. The new board has a page of its own for this */
+  var up = null, upNo = false;
+  function upright() {
+    var want = !upNo && !on && !!hook && prepared && !(RD.BoardPhone && RD.BoardPhone.asked) && hook.isPwr() && !hook.guided() && !!window.matchMedia && window.matchMedia('(orientation: landscape) and (max-height: 499px) and (pointer: coarse)').matches;
+    if (!want) { if (up) { up.remove(); up = null; } return; }
+    if (up) return; up = mk('div', 'pv-upright'); up.setAttribute('role', 'status'); up.appendChild(mk('span', '', 'Hold the phone upright for controls you can press.'));
+    var x = mk('button', '', '✕'); x.type = 'button'; x.setAttribute('aria-label', 'Dismiss'); x.addEventListener('click', function () { upNo = true; upright(); }); up.appendChild(x); document.body.insertBefore(up, app());
+  }
+  function check() { upright(); if (hook && prepared && wanted() !== on) { hook.rebuild(); left0 = false; } }   // the phone was turned: nothing was started
   function init(h) {
     hook = h;
     document.addEventListener('focusin', showSet); document.addEventListener('focusout', function (e) { if (e.target === setBox) hideSet(); });

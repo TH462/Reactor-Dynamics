@@ -1,7 +1,7 @@
 /* RD.BoardCards: the PWR's desktop board since 1.12 (owner, 2026-12-24: "a new desktop board with hidden controls for the
  * less used controls"; 2026-12-25: "The fixed panel design is best."; "all controls should be in the right hand control panel ... SCRAM could always stay at the
  * top"; "there's usually an operator for the primary loop, one for the secondary loop and one for tertiary. The three panels would split the board like that.").
- * With ?board=classic (ui/board_choice.js) nothing here runs.
+ * Only with ?board=new on a test build (ui/board_choice.js); on the board 1.12 ships nothing here runs.
  *
  * ONE PANEL holds every control: SCRAM and the trip state at its top whatever is open, then the tabs, the last with the keys an accident needs ("We could have tabs for the six panels at the top of the
  * control panel as well as letting the player click on the diagram."), then the controls of the chosen one. A tab, or a click on a part or pipe, opens it; the

@@ -203,3 +203,6 @@ html.pv-on .manual-content { min-height: 0; padding: 16px; overflow-wrap: break-
 .pv-tmark { position: fixed; left: 25vw; width: 21vw; min-width: 0; padding: 0 2px; font-size: 12px; line-height: 14px; letter-spacing: -.03em; bottom: calc(59px + 92px + 4px + env(safe-area-inset-bottom)); z-index: 49; margin: 0; background: #16202af0; } .pv-mark.pv-run { border-color: #4a94f0; color: #9cc8ff; } .pv-mark.pv-run::before { content: '● '; }
 .pv-incomp .pwr-board-wrap, .pv-incomp .pwr-board-stage { background: none !important; } .pv-incomp .pv-sheet .bd-num-hint, .pv-incomp .pv-sheet .bd-num-cap { display: none; }
 .pv-under { visibility: hidden !important; }
+/* the one line on a phone held sideways in free play (upright(), ui/phone_view.js), in the page, over nothing */
+.pv-upright { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; padding: 0 max(4px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left)); background: #16202a; border-bottom: 1px solid #2b3946; color: #dbe6ee; font-size: 15px; line-height: 20px; }
+.pv-upright button { width: 44px; height: 44px; flex: none; background: none; border: 0; color: inherit; font: inherit; }

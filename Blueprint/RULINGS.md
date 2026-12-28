@@ -335,6 +335,10 @@ and a quote.
   the alpha stuff")* — supersedes "only after audit #831 closes" of 2026-12-09, and keeps that day's
   numbering *(OWNER, 2026-12-09: "Keep the version numbering as we have it now and just drop the
   alpha stuff")*. What shipped up to `Alpha 1.11.2` keeps its name: entries, seals, tags.
+- **1.12 ships the board of 1.12.0-rc3; the new board waits for 1.13.** *(OWNER, 2026-12-26: "I'm
+  having second thoughts about the new diagram being ready for v1.12. I'm thinking we push it until
+  it's perfect instead of trying to rush it into 1.12. We can get the other fixes out in 1.12 much
+  faster.")* `?board=new` opens it on test builds only, never on the live site or in the offline file.
 - **A release is not done until a Production deployment exists.** *(OWNER, 2026-08-04: "Let's fix
   the gap and release.")*
 - **Version and changelog ticked at the first push to `develop` after a release.** *(OWNER
@@ -605,3 +609,12 @@ and a quote.
 - **Only the workstep in work has an open circle.** *(OWNER, 2026-12-26, on the pictures: "It's showing circles for worksteps that are not in work. Only the in work workstep should have a circle.")* One open circle, on the highlighted
   workstep; finished ones have the X, all others only their number. One that falls back out is the one in work again. "Keep ..." conditions are part of the wait they accompany, not worksteps.
 - **On a phone the finished worksteps fold.** *(OWNER, 2026-12-26: "On the phone we could hide the completed worksteps to save room")* One line over the workstep in work, "1 to 3 done"; a tap shows them. Desktop unchanged.
+- **A range to keep is a standing order with its own open circle.** *(OWNER, 2026-12-26: "We could have a standing orders kind of step that says to move the rods if X happens for example.  keep the open circle on it and bring attention to it when it become relevant.")* This amends "Only the workstep in work has an open circle": one on the
+  workstep in work, one on the standing order, never a third. When it is due it comes first, whatever else the step still asks for.
+- **The card heads it "Continuous action", not "Standing order".** *(OWNER, 2026-12-26: "Is there a more proper term than standing order?")* The NRC uses "standing orders" for general instructions to the staff (Inspection Procedure 42401);
+  operating procedures say "continuous steps" (H. B. Robinson writer's guide, ML14174A956, p. 5). Code names (`stand`) stay.
+- **The Instructor's button "Leave it" reads "Dismiss".** *(OWNER, 2026-12-26, their wording, passed on by the coordinator.)*
+- **A gauge is marked for watching only when the step says what for.** *(OWNER, 2026-12-26: "Reactor power and coolant temp were often highlighted during the walkthrough but nothing told me what to watch them for.")*
+- **A walkthrough's introduction stands on the menu's card, not on the step.** *(OWNER, 2026-12-26: "I think if we have an introductory/summary paragraph for a walkthrough it should be on the menu when you select the walkthrough. We could make the design language of the walkthrough selection similar so you click on it and it expands the scenario card showing the introduction. This keeps the walkthrough tab cleaner.")* Never "In this part" *("it sounds odd")*. Its pattern is his text for Startup Part 3: "The plant is running at 10% power. In this walkthrough you take the plant to 100%. To do this you will lower the boron, raise the turbine load and maintain reactor temperature by manipulating the control rods."
+- **The side panel's first tab is named for what runs.** *(OWNER, 2026-12-26: "Rename the instructor table to \"Walkthrough\" when a walkthrough is running. Same for Scenarios change it to say scenario. This tab should be dynamic.")*
+- **A walkthrough opens at step 1, also when the plant has already done it.** *(OWNER, 2026-12-26: "It jumps straight to step 2 and so I don't know what step 1 is.")* Replaces the catch-up of #607 item 7.

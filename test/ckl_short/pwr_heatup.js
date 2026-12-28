@@ -3,7 +3,7 @@ module.exports = function (h) {
   var psi = function (v) { return v * 145.0377; }, act = function (s, w) { return s.do.filter(function (d) { return d.t.indexOf(w) >= 0; })[0]; };
   return {
   /* raised 2026-12-26: the checks left the card and what they ask for stands in the actions (owner: "We could just make the check a part of the workstep"); the words of the ticks, up to 36 a step, are gone */
-  over: { 8: 86, 14: 87 },
+  over: { 8: 94, 13: 81, 14: 87 },
   no_rods: [1, 14],
   name: { mwe_output: ['Output', Math.floor], pressure_mpa: ['Primary pressure', function (v) { return Math.ceil(psi(v)); }], rhr_hx_fraction: ['Cooler flow', function (v) { return Math.floor(v * 100); }], steam_dump_setpoint: ['Dump setting', function (v) { return Math.round(psi(v)); }], pressure_setpoint: ['Pressure setting', function (v) { return Math.round(psi(v)); }] },
   /* rows that must rise to a number: the words the tick must hold for the number graded */
@@ -44,7 +44,7 @@ module.exports = function (h) {
     { name: '725 psi graded elsewhere', check: 'numbers', step: 1, run: function (x) { x.s.accs[1].v = 5.5; } },
     { name: 'another setpoint to type', check: 'numbers', step: 13, run: function (x) { act(x.s, 'Pressure setting').t = act(x.s, 'Pressure setting').t.replace('2235', '2225'); } },
     { name: '544 °F typed wrong in the tick', check: 'numbers', step: 14, run: function (x) { x.s.accs[0].tick = x.s.accs[0].tick.replace('544', '534'); } },
-    { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { act(x.s, 'Leave the heaters off').t = 'Wait for the pumps.'; } },
+    { name: 'the 330 °F wait taken off the face', check: 'hidden', step: 8, run: function (x) { var a = act(x.s, 'Leave the heaters off'); a.t = 'Wait for the pumps.'; delete a.line; } },
     { name: 'the TRIP BLOCKS words taken off the face', check: 'hidden', step: 13, run: function (x) { x.s.do = x.s.do.filter(function (d) { return d !== act(x.s, 'TRIP BLOCKS'); }); } },
     { name: 'an `until` the layer cannot read', check: 'readable', step: 2, run: function (x) { act(x.s, 'SCRAMMED').until.p = 'scram_latched'; } }]
   }; };

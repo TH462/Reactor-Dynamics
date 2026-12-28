@@ -3,12 +3,12 @@
  *   node test/verify_experiment_ui.js [--only=<part>]      parts: offer play odd red; --small: play at 1366x768 only
  * RED: the same checks with a defect put into the page; each must fail, or this runner does. */
 'use strict';
-const path = require('path'), { chromium } = require('playwright-core'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1';
+const path = require('path'), { chromium } = require('playwright-core'), BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1';
 const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7); let pass = 0, fail = 0, B;
 const ck = (n, ok, d) => { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (ok || d == null ? '' : '   (' + (typeof d === 'string' ? d : JSON.stringify(d)) + ')')); };
 async function open(q, w, h, init) {
   const c = await B.newContext({ viewport: { width: w || 1600, height: h || 1000 } }), p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message)); if (init) await p.addInitScript(init);
-  await p.goto(BASE + q + (init ? '' : '&flags=+openers'));   // Lessons are off in every build (site/flags.js, owner 2026-12-25): switched on here, but not for the public page
+  await p.goto(require('./card_tabs').at(BASE + q + (init ? '' : '&flags=+openers')));   // Lessons are off in every build (site/flags.js, owner 2026-12-25): switched on here, but not for the public page
   await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); await p.waitForTimeout(900); return p;
 }
 const cats = p => p.evaluate(() => [...document.querySelectorAll('#mpModes [data-mmode]')].map(e => e.getAttribute('data-mmode')).join());
@@ -73,10 +73,10 @@ const RED = {
   if (!ONLY || ONLY === 'offer') {
     p = await open(''); ck('card board: the menu ends with Lessons', await cats(p) === 'free,accidents,walkthroughs,lessons', await cats(p)); await p.click('[data-mmode="lessons"]');
     const l = await p.$$eval('#mpContent [data-mlesson]', e => e.map(x => x.getAttribute('data-mlesson')).join()); ck('and Lessons offers this one alone', l === 'experiment_load', l); await p.context().close();
-    p = await open('&board=classic'); ck('the classic board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
+    p = await open('&board=old'); ck('the classic board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
     p = await open('', 0, 0, PUB); ck('public, card board: no Lessons', await cats(p) === 'free,accidents,walkthroughs', await cats(p)); await p.context().close();
-    p = await open('&board=classic&mmode=lessons'); ck('a link to Lessons opens the list where there are none', !/lesson/i.test(await p.textContent('#mpContent'))); await p.context().close();
-    p = await open('&board=classic&lesson1=1'); await p.click('[data-mmode="lessons"]'); ck('the old lesson opens by its own door alone', !!await p.$('[data-mlesson="lesson_shut_down"]') && !await p.$('[data-mlesson="experiment_load"]')); await p.context().close();
+    p = await open('&board=old&mmode=lessons'); ck('a link to Lessons opens the list where there are none', !/lesson/i.test(await p.textContent('#mpContent'))); await p.context().close();
+    p = await open('&board=old&lesson1=1'); await p.click('[data-mmode="lessons"]'); ck('the old lesson opens by its own door alone', !!await p.$('[data-mlesson="lesson_shut_down"]') && !await p.$('[data-mlesson="experiment_load"]')); await p.context().close();
   }
   if (!ONLY || ONLY === 'play') for (const [w, h] of [[1600, 1000], [1366, 768]].filter(q => !process.argv.includes("--small") || q[0] === 1366)) {
     const z = w + 'x' + h + ': '; p = await open('', w, h); await start(p); const l0 = await lay(p);
@@ -107,7 +107,7 @@ const RED = {
     await load(p, 8); await p.waitForTimeout(700); ck('load typed 8: said', /set to 8.MW/.test(await note(p)), await note(p));
     await p.click('[data-xp="again"]'); ck('Start again asks once', await p.evaluate(() => RD.ExperimentView.stepIndex()) === 1 && /Restart now/.test(await p.innerText('[data-xp="again"]'))); await p.click('[data-xp="again"]'); await p.waitForTimeout(900); ck('and starts at the question, at full power', await p.evaluate(() => RD.ExperimentView.stepIndex() === 0 && RD.PwrBoard.lastSnapshot().control_state.load_cmd_mwe === 100));
     await p.click('#mainMenuBtn'); ck('the menu offers to go on with it', /Who sets the power/.test(await p.innerText('#mpStart'))); await p.click('[data-mlesson-back]'); await p.waitForTimeout(400); ck('and it stands as it was', await p.isVisible('[data-xp-choice="stay"]'));
-    await p.click('#mainMenuBtn'); await p.click('[data-mmode="walkthroughs"]'); await p.click('#mpContent [data-wtstart="pwr_lower_power"]'); await p.waitForTimeout(200); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForTimeout(1200);
+    await p.click('#mainMenuBtn'); await p.click('[data-mmode="walkthroughs"]'); await p.click('#mpContent [data-wtopen="pwr_lower_power"]'); await p.click('#mpContent [data-wtstart="pwr_lower_power"]'); await p.waitForTimeout(200); if (await p.$('[data-mconfirm-go]')) await p.click('[data-mconfirm-go]'); await p.waitForTimeout(1200);
     ck('a walkthrough takes the tab: the lesson is over', !await p.$('.xp-pane') && await p.evaluate(() => !RD.ExperimentView.active()) && await p.isVisible('#cklRun')); ck('no page error on the odd ways', !p.errs.length, p.errs); await p.context().close();
   }
   if (!ONLY || ONLY === 'red') for (const k of Object.keys(T)) {

@@ -1,5 +1,5 @@
 /* verify_instructor_ui.js — the Instructor's rules on the page (flag `instructor_rules`), real clicks at 1366x768 and 1600x1000.
- * Heatup step 1: heaters pressed to AUTO too early -> message, light, pause, repair; the same again -> Leave it; tab hidden -> one notice;
+ * Heatup step 1: heaters pressed to AUTO too early -> message, light, pause, repair; the same again -> Dismiss; tab hidden -> one notice;
  * save and load keep the message; the flag off -> nothing. Then, at 1366x768 only: BORON 900 (a wrong number, typed), RATE 10 in raise power (a message that
  * does not pause), LOAD 50 in lower power step 2, the accumulator valve opened too early (its own Back to step button), a control rod pulled and the card's
  * Rewind step, a page reload and the Main Menu's Continue, the clock's drop to 1x and a speed raised again, heatup steps 1 to 6 done right. NOT COVERED: a phone, the other rules' words, the walkthroughs past those steps.
@@ -59,7 +59,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     await press(AUTO); var via = await p.evaluate(function () { return RD.__dev.service().assembleSnapshot().control_state.heater_auto; });
     ck(T + 'the heater button took a real click', !!via, via);
     await run(20); await p.waitForTimeout(300); v = await look(); await shot('1_paused');
-    ck(T + 'the message says what, why and the one thing to do', /too early/.test(v.msg || '') && /press OFF under Heaters/.test(v.msg || ''), v);
+    ck(T + 'the message says what, why and the one thing to do', /too early/.test(v.msg || '') && /press OFF under HEATER\b/i.test(v.msg || ''), v);
     ck(T + 'one control is lit, and it is HEATER OFF', v.lit.length === 1 && v.lit[0] === OFF, v.lit);
     ck(T + 'the card says it is paused and Continue is dark', v.card && /paused/i.test(v.hold || '') && !v.cont, v);
     var pz = await p.evaluate(function () { return (document.body.innerText.match(/step[^.]{0,12}(?:is )?paused/gi) || []); });
@@ -68,7 +68,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     ck(T + 'a paused step cannot be checked off', (await look()).idx === 0);
     await p.evaluate(function () { window.__sv = JSON.parse(JSON.stringify(RD.__dev.service().saveState())); });
     await p.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await run(60); await p.waitForTimeout(300); v = await look(); await shot('2_left');
-    ck(T + 'Leave it: message gone, step free, still quiet a minute later', !v.msg && !v.hold, v);
+    ck(T + 'Dismiss: message gone, step free, still quiet a minute later', !v.msg && !v.hold, v);
     await p.evaluate(function () { RD.__dev.service().loadState(window.__sv); }); await run(2); await p.waitForTimeout(300); v = await look();
     ck(T + 'a loaded save brings the message back', /too early/.test(v.msg || ''), v);
     await press(OFF); await run(8); await p.waitForTimeout(300); v = await look(); await shot('3_resolved');
@@ -92,7 +92,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
       lit: Array.from(document.querySelectorAll('.ckl-step-glow')).map(function (e) { var i = e.closest('[data-item]') || e.querySelector('[data-item]'); return i && i.getAttribute('data-item'); }), card: a && a.innerText }; }); };
   var touch = false;   // the next page `begin` opens is a touch screen
   var patch = null;   // a piece of ui/app.js taken out of the page `begin` opens
-  var board = '';   // '&board=classic': the next page has the classic board
+  var board = '';   // '': the next page has the classic board
   var begin = async function (leg, step, off, noFlags) {
     if (ctx) await ctx.close();
     ctx = await b.newContext({ viewport: { width: 1366, height: 768 }, hasTouch: touch }); pg = await ctx.newPage(); pg.on('pageerror', function (e) { errs2.push(String(e)); });
@@ -120,19 +120,19 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
 
   await begin('pwr_heatup');
   await type(BORON, 900); await ride(10); v2 = await see(); await pic('5_boron');
-  ck('BORON 900 typed: the message, the pause, one light on the BORON box', /boron target was lowered/.test(v2.msg || '') && /type 938/.test(v2.msg || '') && v2.hold && v2.lit.join() === BORON, v2);
+  ck('BORON 900 typed: the message, the pause, one light on the BORON box', /boron target was lowered/.test(v2.msg || '') && /type 938 in the BORON box/i.test(v2.msg || '') && v2.hold && v2.lit.join() === BORON, v2);
   await type(BORON, 938); await ride(45); v2 = await see();
   ck('BORON 938 typed: back in order, the pause is over', !/lowered/.test(v2.msg || '') && !v2.hold, v2);
 
   await begin('pwr_raise_power', 3);
   await type(RATE, 10); await ride(10); v2 = await see(); await pic('6_rate');
-  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /Load rate is above 2/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
+  ck('RATE 10 typed: the message and one light on RATE, and the step is not paused', /^RATE is above 2/.test(v2.msg || '') && !v2.hold && !/paused/.test(v2.msg || '') && v2.lit.join() === RATE, v2);
   await type(RATE, 2); await ride(3); v2 = await see();
   ck('RATE 2 typed: back in order', /Back in order/.test(v2.msg || ''), v2);
 
   await begin('pwr_lower_power', 2);
   await type(LOAD, 50); await ride(10); v2 = await see(); await pic('7_load');
-  ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /Load is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
+  ck('LOAD 50 typed in step 2: the message, the pause, one light on LOAD', v2.step === 2 && /^LOAD is set below 75/.test(v2.msg || '') && v2.hold && v2.lit.join() === LOAD, v2);
   await type(LOAD, 75); await ride(3); v2 = await see();
   ck('LOAD 75 typed: back in order, the pause is over', /Back in order/.test(v2.msg || '') && !v2.hold, v2);
 
@@ -149,13 +149,13 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     var firstOnly = function (o, s) { return !!o && o.n === 1 && o.bold === s && o.heavy && o.rest <= 400 && o.all.indexOf(s + ' ') === 0 && o.all.length > s.length + 40; };
     await begin('pwr_lower_power', 2); await turbineTrip(); await ride(14); var b1a = await bold(); await pic('7d_trip');
     await ev(function () { RD.InstructorLayer.tripWhy = function () { return null; }; }); await ride(2); var b1b = await bold();
-    ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: Primary pressure rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
+    ck('the trip notice: only its first sentence, the cause, is bold; the same with no known cause', firstOnly(b1a, 'The reactor tripped: PRIMARY PRESSURE rose to 2350 psi after the turbine tripped.') && firstOnly(b1b, 'The reactor has tripped.'), [b1a, b1b]);
 
     /* At this size the page itself opens with the panel below its fold: `seen` is about the panel, not the screen. `down`: how far the player has scrolled the panel; `hand`: their pointer moves in the panel as the notice comes up; `cut`: a line of the page taken out */
-    /* CLASSIC BOARD (?board=classic), 2026-12-26: there a small window has the panel in the page, long enough to be scrolled past the notice; the phone board opens it in a sheet from the top */
+    /* THE DEFAULT BOARD, 2026-12-26: there a small window has the panel in the page, long enough to be scrolled past the notice; the phone board opens it in a sheet from the top */
     var noticeAt = async function (cut, down, hand, finger) {
       touch = !!finger;
-      patch = cut; board = '&board=classic'; await begin('pwr_lower_power', 1); board = ''; patch = null; touch = false; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
+      patch = cut; board = ''; await begin('pwr_lower_power', 1); board = ''; patch = null; touch = false; await pg.setViewportSize({ width: 393, height: 760 }); await to(2); await ride(3);
       await ev(function (y) { document.getElementById('cklLog').scrollTop = y; }, down); await wait(300);
       var get = function () { return ev(function () { var e = document.querySelector('.ckl-trip'), l = document.getElementById('cklLog'); if (!e || !l) return null; var a = e.getBoundingClientRect(), b = l.getBoundingClientRect(); return { seen: a.top >= b.top - 1 && a.bottom <= b.bottom + 1, top: Math.round(l.scrollTop), text: e.innerText.slice(0, 110) }; }); };
       await turbineTrip(); await ride(6);
@@ -168,7 +168,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
     };
     var GO = 'cklState.tripPend = false;\n    log.scrollTop = 0;', SEEN = 'if (r.top >= top - 1 && r.bottom <= cklLiveFloor(log) + 1) { cklState.tripPend = false; return; }', HAND = 'if (pointerBusyIn(log) && !lastPtr.up) return;';
     var ns = await noticeAt(null, 1e4), nb = await noticeAt(GO, 1e4);
-    ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view in the panel', ns && ns.seen && /^The reactor tripped: Primary pressure rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
+    ck('a turbine trip at 393x760: the notice names what tripped the reactor and is in view in the panel', ns && ns.seen && /^The reactor tripped: PRIMARY PRESSURE rose to 2350\spsi after the turbine tripped\./.test(ns.text), ns);
     ck('   and it is out of view in the panel with the scroll taken out', nb && !nb.seen, nb);
     var nv = await noticeAt(null, 15), nvb = await noticeAt(SEEN, 15);
     ck('a notice that comes up in view does not move the panel (and does with that line taken out)', nv && nv.seen && nv.top === 15 && nvb && nvb.top === 0, [nv, nvb]);
@@ -211,7 +211,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   var two = !/still reads/.test(v2.msg || '') && !(await bn()) && /Press it once to reset it/.test(v2.card || '');   // step 2 asks for the reset itself (`trip_ok`, 2026-12-24)
   await begin('pwr_heatup', 3); await ev(function () { RD.__dev.service().handleCommand({ action: 'scram' }); }); await ride(10);
   await pg.click('[data-ins-leave]', { timeout: 5000 }).catch(function () {}); await ride(3); v2 = await see();
-  ck('Leave it: step 2 asks for the reset and goes on, from step 3 the trip notice is back', two && !/still reads/.test(v2.msg || '') && await bn(), [two, v2]);
+  ck('Dismiss: step 2 asks for the reset and goes on, from step 3 the trip notice is back', two && !/still reads/.test(v2.msg || '') && await bn(), [two, v2]);
 
   await begin('pwr_heatup', 3);
   await TAB.press(pg, 'bdVlvAccum'); await ride(15); v2 = await see(); await pic('8_tanks');
@@ -265,7 +265,7 @@ function ck(n, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' : 'F
   var more = async function () { await ev(function () { var b = document.querySelector('.ckl-do') && document.querySelector('[data-ckl-whyfold]'); if (b && b.getAttribute('aria-expanded') !== 'true') b.click(); }); await new Promise(function (r) { setTimeout(r, 600); }); };
   /* site/flags.js did not load: the rules are off, and the card keeps its text */
   await begin('pwr_lower_power', 1, false, true); await to(2, true); await more(); var nf = await see(), rl = await ev(function () { return [!!RD.Flags, !!RD.__dev.service().instructor.rulesOn]; });
-  ck('site/flags.js missing: the rules are off and the card has its text', !rl[0] && !rl[1] && (nf.card || '').indexOf('A faster Load rate makes the steam dump') >= 0, [rl, (nf.card || '').slice(0, 200)]);
+  ck('site/flags.js missing: the rules are off and the card has its text', !rl[0] && !rl[1] && (nf.card || '').indexOf('The reactor water carries its heat to the steam generator') >= 0, [rl, (nf.card || '').slice(0, 200)]);
   ck('no page error on any of these pages', !errs2.length, errs2);
   await ctx.close();
   await b.close(); console.log('verify_instructor_ui: ' + pass + '/' + (pass + fail)); process.exit(fail || BREAK ? 1 : 0);

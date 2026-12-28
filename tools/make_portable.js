@@ -109,10 +109,6 @@ function build() {
   // --- the home-screen icon and manifest belong to the site; one offline file has no use for them ---
   html = html.replace(/[ \t]*<link\s+rel="(?:manifest|apple-touch-icon)"[^>]*>[ \t]*\r?\n?/g, '');
 
-  // --- the link to the older version is a page of the site (ui/board_choice.js) ---
-  html = html.replace(/[ \t]*<!-- classic board:[\s\S]*?<!-- \/classic board -->[ \t]*\r?\n?/, '');
-  if (html.indexOf('classicRow') >= 0) throw new Error('the classic board row is still in the single file');
-
   // --- this copy says so itself: site/news.js then leaves out the links that need the site ---
   html = html.replace('</head>', '<script>window.RD_OFFLINE = true;</script>\n</head>');
 

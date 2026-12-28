@@ -251,7 +251,7 @@ var MUTATIONS = [
   ['the walkthrough does not reset the water', S, 'var cwBack = this._cwInletToDesign();', 'var cwBack = null;'],
   ['the reset is silent', S, 'cw_reset_c: cwBack,', 'cw_reset_c: null,'],
   ['the reset line is lost in a save', I, 'cw_reset_c: this.checklist.cwResetC,', 'cw_reset_c: null,'],
-  ['the reset line never comes down', I, '      c.cwResetC = null;   // #968', ''],
+  ['the reset line never comes down', I, '    c.cwResetC = null;   // #968', ''],
   ['the line is said on every start', S, 'Math.abs(cs.cw_inlet_temp_c - d) < 0.01) return null;', 'false) return null;'],
   ['the exhaust temperature ignores the air (the leak costs no output of its own)', C, 'var T_exh = cd.air_frac > 0 ? W.T_sat(P_cond) : T_cond;', 'var T_exh = T_cond;'],
   ['OUTPUT is graded as it reads at the start (the first form of #968)', I, " || (pe.p === 'mwe_output' && this._predMet(designOutput(snapshot), pe))", ''],

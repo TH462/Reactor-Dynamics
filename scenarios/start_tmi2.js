@@ -63,7 +63,7 @@
           // reaches the valve but never the trip. So the turbine is the cause the line names.
           ['0 s', 'The CONDENSATE POLISHER trips.', 'Feed pumps and turbine trip.',
             { done: { p: 'turbine_tripped', v: true }, hl: ['Polisher Status', 'Feed Pump', 'Turbine Load'] }],
-          ['5 s', 'Primary pressure spikes; the relief valve (PORV) opens and sticks.', 'It reads CLOSED.',
+          ['5 s', 'Pressure jumps; the relief valve (PORV) opens and stays open.', 'It reads CLOSED.',
             { done: { p: 'porv_open', v: true }, hl: ['Relief Valve (PORV)', 'PORV Status', 'Plant Pressure'] }],
           ['9 s', 'The reactor trips by itself.', '',
             { done: { p: 'scrammed', v: true }, hl: ['Reactor Vessel', 'Plant Pressure'] }],
@@ -71,7 +71,7 @@
           // (was 2.5), the margin reads 0 at 9.5 (8.6), the core uncovers 87.2 (89.0) and is damaged 128.7-129.3 (130.8). Older times below are history.
           ['3 min', 'Safety injection (ECCS) starts by itself.', '',
             { done: { id: 'si', p: 'eccs_pumps_running', v: true }, hl: ['ECCS', 'HPI'] }],
-          ['8 min', 'Secondary tab: click the yellow tag, then press OPEN.', 'It hid the feed valve lamp.',
+          ['8 min', 'Secondary tab: click the yellow tag, then press OPEN.', 'It feeds the steam generator.',
             { act: true, done: { p: 'afw_blocked', v: false, live: true }, hl: ['AFW — Block Valve'] }],
           // MOVED from 11 min (#140, 2026-12-14): two high-head pumps put an 11-minute STOP's fuel damage 7 min past NUREG/CR-1250.
           // 1979: Kemeny (ML12167A050) "About 2½ minutes after the HPI pumps began working, Frederick shut one down and reduced
@@ -83,18 +83,18 @@
           // (seeds 4660 / 42): STOP 4½ / 8 / 10 / 11 / 13 / 15 uncovers at 82.9 / 89.0 / 95.1 / 98.2 / 104.4 / 108.9 min and damages
           // at 124.2 / 130.8 / 137.3 / 140.6 / 146.4 / 151.3; no whole STOP before 13 min uncovers inside 102-112 with the pumps off
           // at 1 h 13 min, and every STOP damages the fuel. The 8 min cue is kept pending the owner's RCP-time ruling.
-          ['8 min', 'Emergency tab: press STOP under Safety injection.', 'They feared a full pressurizer.',
+          ['8 min', 'Emergency tab: press STOP under Safety injection.', 'The 1979 crew feared a full pressurizer.',
             { act: true, done: { id: 'stop', p: 'eccs_pumps_running', v: false, after: 'si' }, hl: ['ECCS — Stop'] }],
           // MOVED below the two 8 min steps (text review 2026-12-15: it ticked after them). MEASURED seeds 42 / 7, AFW and STOP at
           // 8:00: SUBCOOLING MARGIN reads 6.4 / 6.0 degF at 8:00 and 0 at 8:35 (the row ticks 8:35). Off the route: ECCS never
           // stopped, 9:40; STOP at 4½ min, 7:25.
-          ['9½ min', 'Water boils; pumps shake (cavitation).', 'Subcooling: 0.',
+          ['9½ min', 'The water boils, and the pump shakes.', 'Subcooling reads 0.',
             { done: { p: 'subcooling_c', max: 0.28 }, hl: ['Subcooling Margin', 'Reactor Coolant Pumps (RCP)'] }],
-          ['1 h 13 min', 'Emergency tab: press OFF beside Coolant pump.', 'Shaking wrecks pumps.',
+          ['1 h 13 min', 'Emergency tab: press OFF beside Coolant pump.', 'Shaking can wreck it.',
             { act: true, done: { id: 'off', p: 'pump_running', v: false }, hl: ['RCP — Off'] }],
           // #956 (2026-12-18): 1 h 43 min -> 1 h 29 min. MEASURED seeds 42 / 7 on this list's route: uncovered 89.05 / 88.95 min.
           // The old 102.4 min held only because the vessel manometer's flow after the pumps stopped was read as their froth.
-          ['1 h 27 min', 'The core uncovers.', 'Pressurizer level reads 100 %: too full, they thought.',
+          ['1 h 27 min', 'The core uncovers.', 'Steam in the loop holds the pressurizer full.',
             { done: { p: 'core_uncovered_frac', min: 0.001 }, hl: ['Reactor Vessel', 'Pressurizer Level'] }],
           // MOVED BACK above the block valve (#956 critic round 1, 2026-12-18; rev 3). WAS below it (text review 2026-12-15: it fell 9 min after it). PRE-#956 numbers follow: MEASURED seeds 42 / 7, block valve at
           // 2:18, ECCS still off: damaged 2:26:35 / 2:26:40; block valve never shut, 2:27:10; block valve AND ECCS START at 2:20,
@@ -146,7 +146,7 @@
            * "Reasonably stable conditions had now, for the first time, been established".
            * Before that stop, 14 h 25 min: "Pressurizer heater groups 1 and 2 returned to service" (event 329; pressure 852 psig at 14 h, 2080 at 14 h 39 min).
            * MEASURED 2026-12-23, full stack, following the list. STOP cue 231 min, tile 1,388 psi and 100 %; SUBCOOLING MARGIN 0 three minutes later; it stays
-           * 0 to 7 h 30 min with the pressurizer full and INJ FLOW between 0 and 10 gpm. Block valve open: 1,401 -> 1,302 psi, INJ FLOW about 25 gpm,
+           * 0 to 7 h 30 min with the pressurizer full and INJ FLOW between 0 and 11 gpm. Block valve open: 1,401 -> 1,302 psi, INJ FLOW about 28 gpm (both on the 355 gpm scale, 2026-12-27),
            * gas 16.9 -> 6.6 kg at 10 h 31 min.
            * WHEN TO SHUT IT is the gas left in the loop, not the hour: shut with 10 kg left, the heaters fill the pressurizer and the safety valves lift
            * 190 times by 22 h; with 6.6 kg or less the plant settles at 2,245 psi and 105 degF of margin. The gas goes to containment, so the board shows
@@ -163,29 +163,32 @@
            * LEFT OUT, each with no reason this board shows: the reset at 3 h 30 min (saving borated water: no tank level is modelled), the
            * block valve's openings between 3 h 41 min and 5 h 18 min, the 1½ h at 2,000-2,200 psig from 5 h 43 min (ECCS here cannot push
            * past about 1,490 psig), and the 10 s bump of the pump at 15 h 33 min. */
-          ['~3 h 50 min', 'Pressurizer level full, over 1,300 psi: press STOP again.', 'Too soon.',
+          ['~3 h 50 min', 'Pressurizer level full, over 1300 psi: press STOP again.', 'The crew did, too soon.',
             { act: true, only: DETOUR, cue: [{ p: 'primary_pressure', ch: 'instr', min: 1299.5 / 145.038 }, { p: 'pzr_level', ch: 'instr', min: 98.5 }],
               done: { id: 'stop2', p: 'eccs_pumps_running', v: false, after: 'restart' }, hl: ['ECCS — Stop', 'Plant Pressure', 'Pressurizer Level'], due: false }],
-          ['~3 h 55 min', 'Subcooling falls to 0: press START again.', 'It still boils.',
+          ['~3 h 55 min', 'Subcooling falls to 0: press START again.', 'The water is still boiling.',
             { act: true, only: DETOUR, cue: { p: 'subcooling_margin', ch: 'instr', max: 0.28 }, done: { id: 'restart2', p: 'eccs_pumps_running', v: true, after: 'stop2' }, hl: ['ECCS — Start', 'Subcooling Margin'], due: false }],
           // the reading is there from 4 h on, so the card waits for the hour too: 1979's, and the row prints it. Over 2,000 psi it does not wait
           // (MEASURED seed 42, ECCS STOP one minute late at 9 min: 2,457 psi and five safety lifts by 7 h 30 min).
           // `pump_running`: RCP ON pressed before this step holds 37 degF of margin at 1,378 psi, and the card stayed dark for good (MEASURED, ON at 5 h, seeds 42 / 7;
           // run_start_tmi2_b rides it). The pump is off here on the listed route, so it cannot light the card early.
-          ['~7 h 30 min', 'Press OPEN beside Block valve.', 'It lets water in and hydrogen gas out.',
+          ['~7 h 30 min', 'Open the block valve again.', 'Hydrogen gas goes out, water comes in.',
             { act: true, only: DETOUR.concat({ p: 'rcs_h2_kg', min: 6.6 }), cue: [{ any: [{ clock: 27000 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }] }, { any: [{ p: 'subcooling_margin', ch: 'instr', max: 2.8 }, { p: 'primary_pressure', ch: 'instr', min: 2000 / 145.038 }, { p: 'pump_running', v: true }] }],
               done: { id: 'vent', p: 'block_valve_open', v: true, live: true, after: 'restart2' }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
           /* WATER OVER THE GAS (not in 1979's order). MEASURED with the ECCS STOP at 9 min (seeds 42, 7) or everything 20 min late: the open valve lets
            * cold water in, the margin passes 50 degF in 2 to 33 minutes, and the gas stays (19.7 kg, 12 h). Shut, HEATER, STOP, RCP ON in that order then
            * held only if pressed a minute apart; ten minutes apart (seed 7) the margin was 0 again and the safeties lifted 23 times by 16 h. With the pump
            * on FIRST it moves the water, and presses 1 or 15 minutes apart end the same: 2,219-2,251 psi, no lift, ten hours. The row shows only there. */
-          ['~7 h 45 min', 'Subcooling over 50 °F, block valve open: press ON beside Coolant pump.', 'It moves water past the gas.',
+          ['~7 h 45 min', 'Subcooling over 50 °F, block valve open: press ON beside Coolant pump.', 'The pump moves water past the gas.',
             { act: true, quiet: true, only: DETOUR.slice(0, 2).concat([{ p: 'block_valve_open', v: true }, { p: 'rcs_h2_kg', min: 6.6 }, { p: 'subcooling_margin', ch: 'instr', min: 45 / 1.8 }]), cue: { p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 },
               done: { id: 'rcp_early', p: 'pump_running', v: true, live: true, after: 'vent' }, hl: ['RCP — On', 'Subcooling Margin'], due: false }],
-          ['~10 h', 'Hydrogen alarm or Coolant pump on: press CLOSE beside Block valve.', '',
+          /* THE LAST TIMES ARE NOT ONE NUMBER (2026-12-27; the rows printed ~10 h and ~11 h, and GitHub's machine was over 30 min off them). MEASURED on this route, each step at its cue: the gas is out
+           * between 10 h 8 and 10 h 58, the last steps come between 11 h 19 and 12 h 15. The last bit of the processor's exp, log and pow decides: seed 42 as it is, 10 h 12; with rounding noise of one bit,
+           * 10 h 8 / 10 h 9 / 10 h 12 / 10 h 34 / 10 h 47 / 10 h 47 / 10 h 48 / 10 h 50; seeds 7 and 4660, 10 h 54 and 10 h 58. The cues are readings, so each way is right to follow; the times printed are the middle. */
+          ['~10 h 30 min', 'Hydrogen alarm or pump on: close the block valve again.', 'The gas is out.',
             { act: true, only: [WHOLE, { p: 'block_valve_open', v: true }], cue: [{ any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] }, { any: [{ p: 'ctmt_h2', ch: 'instr', min: 4.1 }, { p: 'rcs_h2_kg', max: 3 }, { p: 'pump_running', v: true }] }],
               done: { id: 'shut2', p: 'block_valve_open', v: false, after: 'vent', and: { any: [{ p: 'rcs_h2_kg', max: 6.6 }, { p: 'pump_running', v: true }] } }, hl: ['PORV Block Valve', 'Plant Pressure'], due: false }],
-          ['~10 h', 'Primary pressure tab: press AUTO under Heaters.', 'Pressure stops the boiling.',
+          ['~10 h 30 min', 'Primary pressure tab: press AUTO under Heaters.', 'Higher pressure stops the boiling.',
             { act: true, only: WHOLE, done: { id: 'heat', p: 'pzr_heaters_shed', v: false, live: true, keep: [{ p: 'pzr_level_pct', max: 22 }, { p: 'heater_auto', ch: 'ctl', v: true }], after: 'restart', and: { p: 'heater_auto', ch: 'ctl', v: true } },
               hl: ['Pressurizer Heater — Auto', 'Plant Pressure', 'Subcooling Margin'], due: false }],
           /* THE TWO-GAUGE RULE, written after 1979. IE Bulletin 79-06A item 7.b(2): injection stays on until the loop temperatures are "at least
@@ -194,16 +197,16 @@
            * reading of 50 counts. LEVEL is the rule's normal 5 %: with the heaters on it settles at 25 %, and a 30 % cue
            * was missed by a point on a saved core (31 % at 50 degF, 23 % ten minutes on). `after: 'heat'`: the crew's STOP, on a cold minute, met this row's
            * two readings and checked it (seed 42). */
-          ['~11 h', 'Subcooling over 50 °F, Pressurizer level over 5 %: Emergency tab, press STOP.', '',
+          ['~11 h 45 min', 'Subcooling over 50 °F, level over 5 %: press STOP.', 'The water is enough.',
             { act: true, only: WHOLE, cue: [{ p: 'subcooling_margin', ch: 'instr', min: 49.5 / 1.8 }, { p: 'pzr_level', ch: 'instr', min: 5 }],
               done: { id: 'stop3', p: 'eccs_pumps_running', v: false, after: 'heat', and: [{ p: 'subcooling_margin', ch: 'instr', min: 25 }, { p: 'pzr_level', ch: 'instr', min: 4 }] },
               hl: ['ECCS — Stop', 'Subcooling Margin', 'Pressurizer Level'], due: false }],
-          ['~11 h', 'Press ON beside Coolant pump.', '',
+          ['~11 h 45 min', 'Press ON beside Coolant pump.', 'It runs smoothly now.',
             { act: true, only: WHOLE, cue: { p: 'subcooling_margin', ch: 'instr', min: 30 / 1.8 }, done: { id: 'rcp_on', p: 'pump_running', v: true, live: true, after: 'stop3' }, hl: ['RCP — On'] }],
           /* LETDOWN (owner ruling 2026-12-11, "2 yes", a reopen-letdown row). MEASURED seed 42, block valve opened and shut by hand at 4 h: starting the pump took
            * the level from 22 % under 17 %, the interlock shut letdown (it stays shut until pressed), and seal water filled the pressurizer: 100 % by 12 h,
            * 225 safety lifts in ten hours. On the other routes letdown is open and the row checks itself. The interlock lets go at 20 %. */
-          ['~11 h', 'Letdown shut, Pressurizer level over 25 %: Primary inventory tab, press OPEN under Letdown.', 'Seal water still comes in.',
+          ['~11 h 45 min', 'Letdown shut, Pressurizer level over 25 %: Primary inventory tab, press OPEN under Letdown.', 'Water still enters at the pump seals.',
             { act: true, quiet: true, only: [WHOLE, { p: 'letdown_flow_actual', max: 1e-5 }], cue: { p: 'pzr_level', ch: 'instr', min: 25 }, done: { id: 'let', p: 'letdown_flow_actual', min: 1e-5, live: true, after: 'rcp_on' }, hl: ['Letdown — OPEN', 'Pressurizer Level'], due: false }]] }],
           // AFTER THE ECCS RESTART, NOT AFTER THE PUMPS STOP (#955, owner playtest mxsyilq2): with `after: 'off'` a pump bumped
           // back on mid-accident (his 80.1 min, before any recovery) checked this row and RD.startVerdict printed "the fuel was
@@ -218,8 +221,8 @@
        * 4 h 20 min, or the AFW at 2 h 50 min, melts it; the automatic feed control then stands down with the core (control_kernel.js `dead`), the steam
        * generator boils dry or overfills, and every order of the last steps tried ends in lifting safety valves. */
       verdict: { after: 'rcp_on', cases: [
-        { now: true, if: { p: 'melted', v: true }, text: 'Result: the core melted, worse than in 1979. Once safety injection has been started again, no step here can settle the plant. Auxiliary feed at 8 min, block valve shut and safety injection started by 1 h 40 min save the core.' },
-        { if: [{ p: 'letdown_flow_actual', min: 1e-5 }, { p: 'fuel_damaged', v: true }], text: 'Result: the plant is stable, with the fuel damaged as in 1979. Auxiliary feed at 8 min, block valve shut and safety injection started by 1 h 40 min save the core.' },
+        { now: true, if: { p: 'melted', v: true }, text: 'Result: the core melted, worse than in 1979. Even with safety injection running again, no step in this list can make the plant stable. To save the core, open the auxiliary feed valve at 8 min; shut the block valve and start injection by 1 h 40 min.' },
+        { if: [{ p: 'letdown_flow_actual', min: 1e-5 }, { p: 'fuel_damaged', v: true }], text: 'Result: the plant is stable, with the fuel damaged as in 1979. To save the core, open the auxiliary feed valve at 8 min; shut the block valve and start injection by 1 h 40 min.' },
         { if: { p: 'letdown_flow_actual', min: 1e-5 }, text: 'Result: the plant is stable and the fuel was never damaged. In 1979 it was damaged by about 2½ h.' }] },
       /* Text review 2026-12-15. MEASURED seed 42: on this list's route (AFW at 8 min) the block valve shut and ECCS START at
        * 1 h 40 min keep the core covered (at 2 h 20 min it uncovers 1:42:10 but the fuel is never damaged); with the AFW never
@@ -227,7 +230,7 @@
        * all three at 1 h 25 min save the fuel, all three at 1 h 40 min do not (damaged 1:33:35). Hence AFW in the line. */
       /* MEASURED post-heat-sinks 2026-12-15, list route seeds 42 / 7: uncovered 1:41:40 / 1:41:55, damaged 2:26:30 / 2:26:40;
        * block valve shut and ECCS START at 1 h 40 min: never uncovers either seed (at 1 h 45 min: uncovers 1:41:40, never damaged). */
-      end: 'Safety injection off damaged the fuel. Auxiliary feed at 8 min, block valve shut and safety injection started by 1 h 40 min save the core; then do the last three steps.'
+      end: 'Stopping injection damaged the fuel. To save it, open the auxiliary feed valve at 8 min; shut the block valve and start injection by 1 h 40 min. Then do the last steps.'
     }
   };
 })(globalThis.RD || (globalThis.RD = {}));

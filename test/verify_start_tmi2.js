@@ -5,7 +5,7 @@
  * The plant side is run_start_tmi2.js's. SHOTDIR=<dir> saves screenshots.
  * Run: node test/verify_start_tmi2.js */
 'use strict';
-var TABS = require('./card_tabs');   // the new board (2026-12-26): a list longer than the panel scrolls to its step; a control may stand on a shut tab
+var TABS = require('./card_tabs');   // waits for the drawn picture; what a list and a lit control must be here is what 1.12.0-rc3 asked (the board players have)
 var path = require('path');
 var URL = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html').replace(/\\/g, '/') + '?engine=pwr2&dev=1&channel=public';
 var SHOT = process.env.SHOTDIR, pass = 0, fail = 0;
@@ -53,7 +53,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
       return document.querySelectorAll('.sl-t tr').length === n && n >= 10; }));
     ck(T + 'the fourteen steps the player takes are underlined, no event is; the list ends on the deadline', await p.evaluate(function () {
       var u = [].map.call(document.querySelectorAll('.sl-t tr'), function (r) { return /underline/.test(getComputedStyle(r.querySelector('b')).textDecorationLine) ? r.getAttribute('data-sl-row') : ''; }).filter(Boolean).join();
-      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Safety injection off damaged the fuel\.[\s\S]*save the core; then do the last three steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
+      return u === '4,5,7,10,11,12,13,14,15,16,17,18,19,20' && /^Stopping injection damaged the fuel\. To save it, [\s\S]* Then do the last steps\.$/.test(document.querySelector('.sl-end').textContent) && !document.querySelector('.sl-intro'); }));
     // THE AFW VALVE'S TAG (owner, 2026-12-11): over the valve, so it takes the click, quoting the 1979 record.
     // INJECTION: drop the startTag branch in applyUiPolicy -> this and the lift below go red.
     var tagAt = function () { return p.evaluate(function () {
@@ -112,7 +112,7 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     ck(T + 'with the last step checked the end line gives the verdict, and the list still fits', /^Result: the plant is stable and the fuel was never damaged\./.test(vtxt || '') && vf.ok, vtxt + ' / ' + vf.note);
     await p.evaluate(function () { var s = RD.__dev.service(); s._broadcast(s.assembleSnapshot()); if (window.__vw) s.start(); });
     await p.waitForTimeout(300);
-    ck(T + 'and un-checked, the end line is the lesson again', /^Safety injection off damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
+    ck(T + 'and un-checked, the end line is the lesson again', /^Stopping injection damaged the fuel\./.test(await text('.sl-end') || ''), await text('.sl-end'));
     // A WIDE SYSTEM FONT (CI's, some players'): the type steps down until the list fits. Arial widened by
     // letter-spacing, because Verdana is not on every machine. INJECTION: drop the fitStartList call -> red.
     var wide = await p.addStyleTag({ content: '.start-list, .start-list * { font-family: Arial, "Liberation Sans", sans-serif; letter-spacing: 0.08em; }' });
@@ -142,13 +142,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
     // headless at 6x CPU throttle, 60x: 23 red/amber flips in 12 s). The page-strain verdict here flips every call; the
     // badge must hold. INJECTION: drop the 3 s hold in syncPacingUI -> red.
     var flips = await p.evaluate(function () { return new Promise(function (res) {
-      var real = RD.Perf.summary, n = 0, ch = 0, el = document.getElementById('ffRate'), last = null;
+      var real = RD.Perf.summary, n = 0, ch = 0, t0 = performance.now(), el = document.getElementById('ffRate'), last = null;
       RD.Perf.summary = function () { var x = real.apply(RD.Perf, arguments); n++; x.interval_ms = { p95: n % 2 ? 1000 : 10 }; x.nominal_ms = 100; return x; };
       RD.__dev.service().handleCommand({ action: 'set_speed', value: 10 });
       var mo = new MutationObserver(function () { var b = el.classList.contains('bad'); if (last !== null && b !== last) ch++; last = b; });
       mo.observe(el, { attributes: true, attributeFilter: ['class'] });
-      setTimeout(function () { mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res(ch + ' flips over ' + n + ' verdicts'); }, 2500); }); });
-    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', /^0 flips over ([4-9]|\d{2,}) verdicts$/.test(flips), flips);
+      /* ENOUGH VERDICTS, NOT A FIXED 2.5 s (2026-12-27, GitHub run 52106090196: a slow machine gave 3 verdicts in it, for 4 or more). The badge may change once in 3 s, so `may` grows with the
+       * time taken, and the ride goes on until the verdict has turned at least three times more often than that. INJECTION, by hand: `>= 3000` in syncPacingUI made `>= 0` -> red. */
+      var look = setInterval(function () { var ms = performance.now() - t0, may = Math.floor(ms / 3000); if (ms < 2500 || (n < may + 4 && ms < 30000)) return;
+        clearInterval(look); mo.disconnect(); RD.Perf.summary = real; RD.__dev.service().handleCommand({ action: 'set_speed', value: 1 }); res({ ch: ch, n: n, may: may }); }, 100); }); });
+    ck(T + 'a page-strain verdict that flips every broadcast does not flip the rate badge', flips.ch <= flips.may && flips.n >= flips.may + 4, flips.ch + ' flips over ' + flips.n + ' verdicts, ' + flips.may + ' allowed');
     // AND A STRAIN THAT STANDS STILL SHOWS (critic round 1: the window above is shorter than the hold, so a badge that never
     // goes red would pass it). Strain held true: red after 2.5-4.2 s; released: out of red after 2.5-4.2 s (the floor pins
     // the 3 s hold; the ceiling leaves room for a CI runner's ~450 ms between verdicts; MEASURED locally 3.10-3.20 s).
@@ -235,8 +238,8 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
         return bad.join(); }); };
       var covered = await coveredBy();
       ck(T + 'the PAUSED button covers no control on the board', covered === '', covered);
-      await p.click('#cpClose-side'); await p.waitForTimeout(500); var wide = await coveredBy();
-      await p.evaluate(function () { RD.BoardPanels.open('side'); }); await p.waitForTimeout(500); var back = await coveredBy();
+      await p.click('#demoBtn'); await p.waitForTimeout(500); var wide = await coveredBy();
+      await p.click('#demoBtn'); await p.waitForTimeout(500); var back = await coveredBy();
       ck(T + 'nor with the side panel hidden, nor brought back', wide === '' && back === '', wide + ' / ' + back);
       if (SHOT) await p.screenshot({ path: path.join(SHOT, 'tmi_paused.png') });
     }

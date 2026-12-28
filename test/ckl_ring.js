@@ -8,6 +8,11 @@ exports.rings = function (RD, cue, src) {
   return new Function('RD', 'CUE', ['cklMarked', 'stepAsksForPress', 'stepControlLabel', 'cklActiveAccsHead', 'cklSubstepHl', 'cklDueLabels', 'stepHlLabels'].map(function (n) { return cut(src, n); }).join('') +
     'function cklBeatRow() { return -1; } function cklHlWhenMet(st, ck, head) { return CUE(st, ck, head); } return function (st, ck) { return stepHlLabels(st, ck) || []; };')(RD, cue);
 };
+/* the gauges marked for watching, for a step and a snapshot */
+exports.watch = function (RD, src) {
+  return new Function('RD', ['cklMarked', 'cklActiveAccsHead', 'cklSubstepHl'].map(function (n) { return cut(src, n); }).join('') +
+    'function cklBeatRow() { return -1; } function cklHlWhenMet() { return true; } return function (st, ck) { return (cklSubstepHl(st, ck) || st).hl_watch || []; };')(RD);
+};
 /* the control a line names, by the board's words */
 var C = exports.CONTROLS = [[/WITHDRAW under Shutdown/, 'Shutdown Bank — Withdraw'], [/INSERT under Shutdown/, 'Shutdown Bank — Insert'], [/(tap|hold) (CONTROL )?WITHDRAW(?! under Shutdown)/i, 'Withdraw'], [/(tap|hold) INSERT(?! under Shutdown)/i, 'Insert'], [/press SLOW|at SLOW/i, 'Rod Speed — Slow'], [/press MED/i, 'Rod Speed — Normal'], [/press FAST/i, 'Rod Speed — Fast'],
   [/press TRIP BLOCKS|BLOCK on/i, 'Trip Blocks'], [/Plot point/, 'Plot point'], [/1\/M PLOT(?! window)/, '1/M Plot Tool'], [/in Feed by hand/, 'SG Feed Rate'], [/AUTO (?:is (?:not )?lit )?under Main feed/, 'SG Feed AUTO'], [/MAN(?:UAL)? under Main feed/, 'SG Feed MAN'], [/STOP under Auxiliary feed/, 'AFW — Stop'],
@@ -18,7 +23,7 @@ var C = exports.CONTROLS = [[/WITHDRAW under Shutdown/, 'Shutdown Bank — Withd
   [/AUTO (?:is (?:not )?lit )?under Safety injection/, 'ECCS — Auto'], [/STOP under Safety injection/, 'ECCS — Stop'], [/SCRAM twice|SCRAMMED\. Press|PRESS TO RESET/, 'SCRAM']];
 function named(t) { return C.filter(function (c) { return c[0].test(t); }).map(function (c) { return c[1]; }); }
 /* a line that waits, and one whose condition is that its own check is still open ("Check AUTO is lit. If not, press it"): that ring may stand at once */
-var WAITS = /^(If|When|Wait|Check|Leave|Keep|Raise ΔREF|Watch|Follow|Then|A plant|Compare|Read|Do not)/, OPEN = /^Check .*If (not|AUTO or MAN)|^If .*(do(?:es)? not read|is not lit|is not 0|PRESS TO RESET)|315 to 330 psi/;
+var WAITS = /^(If|When|Wait|Check|Leave|Keep|Raise ΔREF|Watch|Follow|Then|After|A plant|Compare|Read|Do not)/, OPEN = /^Check .*If (not|AUTO or MAN)|^If .*(do(?:es)? not read|is not lit|is not 0|PRESS TO RESET)/;
 /* L: [{ p, i, k, s }], the pool of run_ckl_short. Returns [walkthrough-step row, line, ring, what is wrong] for each state; all: the right ones too */
 exports.sweep = function (RD, L, src, all) {
   var S = RD.CklShort, on = true, ring = exports.rings(RD, function () { return on; }, src), out = [];

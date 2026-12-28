@@ -18,23 +18,20 @@
 
   var ITEMS = [
     {
-      id: 'board-1.12', version: '1.12', stage: 'public',
-      title: 'New board and phone layout',
-      text: 'All the controls are now in one panel with tabs. Phones have a new layout of the same board.',
-      links: [
-        { label: 'Take the quick tour', to: 'tour' },
-        { label: 'Use the classic board', to: 'classic', note: 'It gets no updates, and saved plants do not carry over.' },
-      ],
-    },
-    {
       id: 'short-walkthroughs-1.12', version: '1.12', stage: 'public',
       title: 'Shorter walkthroughs',
       text: 'Each step now gives a goal and a few numbered actions. The explanation is under More information.',
+      links: [{ label: 'Take the quick tour', to: 'tour' }],
+    },
+    {
+      id: 'phone-1.12', version: '1.12', stage: 'public',
+      title: 'Phone layout',
+      text: 'Hold the phone upright in free play and the plant diagram is rearranged to fit, with six gauges on top.',
     },
   ];
 
   /* What a link can do. `web`: it needs the site, so the offline single file (RD_OFFLINE, tools/make_portable.js) leaves it out. */
-  var TARGETS = { tour: { web: false }, classic: { web: true } };
+  var TARGETS = { tour: { web: false } };
   var SHOWN = 2;
 
   function newer(a, b) {   // is version a newer than b? numbers only: 1.12 is not newer than 1.12.0-rc3
@@ -50,7 +47,6 @@
     return !it.flag || (!!F && F.on(it.flag));
   }
   function address(to) {   // the page a link opens; '' = no page
-    if (to === 'classic') return (RD.BoardChoice && RD.BoardChoice.url) || '';   // the same address as the link in Settings
     return TARGETS[to] ? '' : '../' + to;
   }
   function links(it) {

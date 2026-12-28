@@ -115,7 +115,7 @@
   // Once the operator drags an edge, that axis is THEIRS: fitColumns must stop moving it,
   // or the next relayout would silently undo the drag. Persisted so the board opens the way
   // they left it.
-  // The new board keeps its own sizes: those dragged for the board before 1.12 were chosen for another drawing and left its text at 8 px in a 1366x768 window. They stay stored, and ?board=classic still reads them.
+  // The new board keeps its own sizes: those dragged for the board before 1.12 were chosen for another drawing and left its text at 8 px in a 1366x768 window. They stay stored, and that board, the one 1.12 ships, still reads them.
   var SPLIT_KEY = RD.BoardChoice && RD.BoardChoice.classic ? 'RD_BOARD_SPLIT' : 'RD_CARD_SPLIT';
   var manual = (function () {
     try { return JSON.parse(localStorage.getItem(SPLIT_KEY) || '{}') || {}; } catch (e) { return {}; }
@@ -226,6 +226,7 @@
     if (axis === 'c' && startCtl) { var sim0 = app.querySelector('.right-col'); if (sim0 && sim0.offsetWidth) manual.simW = sim0.offsetWidth; }   // only the diagram gives and takes: the walkthrough keeps its width
     var x0 = e.clientX, y0 = e.clientY;
     function move(ev) {
+      if (ev.pointerId !== e.pointerId) return;
       if (axis === 'c') { manual.ctlW = Math.round(Math.max(CTL_MIN, Math.min(CTL_MAX, startCtl - (ev.clientX - x0), startCtl + plantW - 420))); app.style.setProperty('--ctl-w', manual.ctlW + 'px'); }
       else
       if (axis === 'v') {
@@ -247,17 +248,20 @@
       window.dispatchEvent(new Event('resize'));
     }
     function up(ev) {
+      if (ev.pointerId !== e.pointerId) return;
       el.classList.remove('bd-dragging');
       try { el.releasePointerCapture(ev.pointerId); } catch (err) {}
-      el.removeEventListener('pointermove', move);
-      el.removeEventListener('pointerup', up);
-      el.removeEventListener('pointercancel', up);
+      window.removeEventListener('pointermove', move, true);
+      window.removeEventListener('pointerup', up, true);
+      window.removeEventListener('pointercancel', up, true);
       saveManual();
       layout();
     }
-    el.addEventListener('pointermove', move);
-    el.addEventListener('pointerup', up);
-    el.addEventListener('pointercancel', up);
+    /* ON THE WINDOW, not on the bar (2026-12-27): the new board draws its bars again while it is dragged, and on a slow machine the bar taken hold of was gone before the hand let go. MEASURED, CPU slowed 20
+     * times: the plant stopped at 924 px of 864 and the size was never stored (GitHub run 52106090196 lost it too). The board 1.12 ships keeps its bar, and was right at that speed. */
+    window.addEventListener('pointermove', move, true);
+    window.addEventListener('pointerup', up, true);
+    window.addEventListener('pointercancel', up, true);
   }
 
   /* CLAMP ON LOAD, not just on drag (#445). A persisted split is a number written by an
@@ -749,26 +753,24 @@
       rec.pendingAge = 0;
       if (d && d.onNumber) d.onNumber(it, v);
     }
-    /* A CLICK INTO THE BOX TAKES THE WHOLE NUMBER, so what is typed replaces it (owner's board, 2026-12-26: 700 typed on 917 became 2500 ppm). On the click, not on focus: Safari drops a selection made
-     * before the pointer is let go. A second click in the box in hand places the caret, as everywhere. */
-    var fresh = false;
-    if (!(RD.BoardChoice && RD.BoardChoice.classic)) {
-      input.addEventListener('pointerdown', function () { fresh = document.activeElement !== input; });
-      input.addEventListener('click', function () { if (fresh && document.activeElement === input) input.select(); fresh = false; });
-    }
-    input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });
+    input.addEventListener('focus', function () { rec.editing = true; rec.preEdit = input.value; });   // the whole number is selected: numberBoxes(), end of this file
     /* ENTER-ONLY BOXES (OWNER, 2026-12-14, row 3, on "type the amount, and it starts": "This might
      * be an issue if some miss types or stops two digits into a three digit number"). A box the
      * driver names in `commitOnEnterOnly` commits on Enter alone; leaving it any other way (a click
      * elsewhere, Tab) reverts the half-typed entry, so "92" on the way to "920" never doses. */
-    var enterCommit = false;
+    var enterCommit = false, putBack = false;
     input.addEventListener('blur', function () {
       var d = driver();
-      var viaEnter = enterCommit; enterCommit = false;
+      var viaEnter = enterCommit, esc = putBack; enterCommit = putBack = false;
+      if (esc) { commit(NaN); return; }
       if (!viaEnter && d && d.commitOnEnterOnly && d.commitOnEnterOnly(it)) { commit(NaN); return; }
       commit(parseFloat(input.value));
     });
-    input.addEventListener('keydown', function (e) { if (e.key === 'Enter') { enterCommit = true; input.blur(); } });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { enterCommit = true; input.blur(); }
+      /* ESCAPE PUTS THE OLD NUMBER BACK and leaves the box. It stops here: the page's own Escape closes windows. Before, the half-typed number stayed and was sent on leaving (2026-12-27) */
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); putBack = true; input.blur(); }
+    });
 
     /* ▲/▼ ARE PRESS-AND-HOLD *(OWNER, 2026-09-02 playtest: "I should be able to hold the arrow
      * on a number box to quickly scroll through values.")*. A tap is still exactly one step —
@@ -879,6 +881,9 @@
      *
      * Same guard as the frame's: a click ON the input keeps its caret, and the step buttons keep
      * their own press-and-hold. Everything else in the tile now means "type in this box". */
+    /* A LOCKED BOX SAYS WHY (gauntlet, 1.12.0-rc5: DUMP SETPOINT without AUTO looked live, and 135 typed there took the clock to 600x). On the click, not the press, so a
+     * finger that scrolls the phone past it raises nothing. The input is `pointer-events: none` while disabled (pwr_board.css): browsers send no click for a disabled input */
+    el.addEventListener('click', function () { var d = driver(); if (editable && input.disabled && d && d.pressLocked) d.pressLocked(it, frame, lastSnap); });
     el.addEventListener('pointerdown', function (e) {
       if (!editable || input.disabled) return;
       if (e.target === input || (stepBox && stepBox.contains(e.target))) return;
@@ -2160,7 +2165,7 @@
          * not display, so the board's geometry never moves. */
         var nhid = d.numberHidden ? !!d.numberHidden(rec.item, s) : false;
         if (rec._hid !== nhid) { rec.tileEl.style.visibility = nhid ? 'hidden' : ''; rec._hid = nhid; zonesOld = true; }
-        if (rec.input.disabled !== ndis) rec.input.disabled = ndis;
+        if (rec.input.disabled !== ndis) { rec.input.disabled = ndis; rec.tileEl.classList.toggle('bd-num-locked', ndis); }
         // Display unit, resolution and range hint (#238). Driven every frame like the value
         // itself, because a units change is not an event the board is told about — it just
         // renders again. All three are no-ops in US, where the driver hands back exactly what
@@ -2501,4 +2506,25 @@
     // The tile element for an item id — the thing the inspection glow goes on.
     tileFor: function (id) { return (id && tiles[id]) || null; }
   };
+})();
+
+/* THE PRESS THAT ENTERS A NUMBER BOX SELECTS THE WHOLE NUMBER (newcomers, 1.12.0-rc4, 2026-12-27). MEASURED in Chromium and WebKit: one click on SET PZR PRESSURE put the
+ * cursor inside 2235, "7" made it 27235, and Enter sent the maximum, 2500. Now typing replaces the number. Every number box of the page: the board's on every layout and the
+ * `.num-input` boxes. The selection is made on the focus (also by Tab) and again when that press ends, because Safari's engine puts the cursor back then. A second press
+ * places the cursor as usual, and a press that was dragged keeps what it selected. */
+(function numberBoxes() {
+  if (typeof document === 'undefined' || !document.addEventListener) return;
+  var fresh = null, at = null, old = null;
+  function box(t) { return t && t.tagName === 'INPUT' && !t.readOnly && !t.disabled && t.closest && (t.closest('.bd-num-frame') || (t.type === 'number' && t.classList.contains('num-input'))) ? t : null; }
+  document.addEventListener('pointerdown', function (e) { at = { x: e.clientX, y: e.clientY }; if (document.activeElement === e.target) fresh = null; }, true);
+  document.addEventListener('focusin', function (e) { var i = box(e.target); fresh = i; if (i) { old = i.value; i.select(); } });
+  document.addEventListener('click', function (e) {
+    var i = box(e.target), first = i && i === fresh; fresh = null;
+    if (!first || (at && Math.abs(e.clientX - at.x) + Math.abs(e.clientY - at.y) > 4)) return;
+    i.select(); setTimeout(function () { if (document.activeElement === i) i.select(); }, 0);
+  });
+  document.addEventListener('keydown', function (e) {   // the board's boxes have their own Escape
+    var i = e.key === 'Escape' && box(e.target); if (!i || i.closest('.bd-num-frame')) return;
+    e.preventDefault(); e.stopPropagation(); if (old != null) { i.value = old; i.dispatchEvent(new Event('input', { bubbles: true })); } i.blur();
+  }, true);
 })();

@@ -19,7 +19,7 @@ function boot() {
   async function page(c, inj) {
     p = await c.newPage(); p.errs = []; p.on('pageerror', function (e) { p.errs.push(e.message); }); p.hit = inj ? 0 : 1;
     if (inj) await p.route('**/' + inj[0] + '*', function (g) { var t = fs.readFileSync(path.join(ROOT, 'ui', inj[0]), 'utf8'); p.hit = t.split(inj[1]).length - 1; return g.fulfill({ contentType: /css/.test(inj[0]) ? 'text/css' : 'text/javascript', body: t.replace(inj[1], function () { return inj[2]; }) }); });
-    await p.goto('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=hot_full_power' + (c.qs == null ? '' : c.qs)); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(700); await p.evaluate(boot); return p;
+    await p.goto(require('./card_tabs').at('file://' + path.join(ROOT, 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1&init=hot_full_power' + (c.qs == null ? '' : c.qs))); await p.waitForSelector('#mainMenuBtn', { state: 'attached' }); if (await p.isVisible('#missionOverlay')) await p.click('#missionClose'); await p.waitForTimeout(700); await p.evaluate(boot); return p;
   }
   async function open(w, h, inj, o) { ctx = await b.newContext(Object.assign({ viewport: { width: w, height: h } }, o || {})); ctx.qs = o && o.qs; return page(ctx, inj); }
   async function shut() { await ctx.close(); }
@@ -160,6 +160,6 @@ function boot() {
   r = await p.evaluate(ring);
   ck('RING: Lower Power 5 rings Load and the rods at its start, no tab before its key is due', !r[0].length && r[1].indexOf('Load Setpoint') >= 0 && r[1].indexOf('Steam Dump — Auto') < 0, r); await shut();
   await open(1600, 1000, ['app.js', 'if (sub) return sub.hl.length ? sub.hl : null;', 'return st.hl;']); r = await p.evaluate(ring); ck('INJECTED every key of the step is ringed at once -> RING goes red', p.hit === 1 && r[0].length > 0, r[0]); await shut();
-  ctx = await b.newContext({ viewport: { width: 1600, height: 1000 } }); ctx.qs = '&board=classic'; await page(ctx); r = await p.evaluate(function () { return [document.querySelectorAll('.cp-close, .cp-bar, .cp-step').length, T && document.getElementById('demoBtn').getClientRects().length, /can lie/.test(JSON.stringify(document.title))]; }).catch(function (e) { return [String(e)]; }); ck('OLD: the classic board has its focus button and none of this', r[0] === 0 && r[1] === 1, r); await shut();
+  ctx = await b.newContext({ viewport: { width: 1600, height: 1000 } }); ctx.qs = '&board=old'; await page(ctx); r = await p.evaluate(function () { return [document.querySelectorAll('.cp-close, .cp-bar, .cp-step').length, T && document.getElementById('demoBtn').getClientRects().length, /can lie/.test(JSON.stringify(document.title))]; }).catch(function (e) { return [String(e)]; }); ck('OLD: the classic board has its focus button and none of this', r[0] === 0 && r[1] === 1, r); await shut();
   await b.close(); console.log('\n' + pass + '/' + (pass + fail) + ' passed'); process.exit(fail ? 1 : 0);
 })().catch(function (e) { console.error(e); process.exit(1); });

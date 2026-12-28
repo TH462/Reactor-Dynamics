@@ -48,7 +48,7 @@
   var P = LessonRunner.prototype;
   P.step = function () { return this.def.steps[this.n]; };
   P.index = function (id) { for (var k = 0; k < this.def.steps.length; k++) if (this.def.steps[k].id === id) return k; return -1; };
-  P.val = function (v, id) { return typeof v === 'function' ? v(this.facts(), id) : v; };
+  P.val = function (v, id) { var t = typeof v === 'function' ? v(this.facts(), id) : v; return typeof t === 'string' && / /.test(t) && RD.BoardWords ? RD.BoardWords.say(t) : t; };   // the names of the board drawn
   P.facts = function () {
     var f = {}, r = this.r, b = this.base, k;
     for (k in r) f[k] = r[k];

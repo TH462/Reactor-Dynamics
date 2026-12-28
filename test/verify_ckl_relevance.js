@@ -86,6 +86,7 @@ async function closeMenu(page) {
 async function startFromMenu(page, id) {
   await openWalkthroughList(page);
   var sel = '#missionOverlay [data-wtstart="' + id + '"]';
+  await page.click('#missionOverlay [data-wtopen="' + id + '"]', { timeout: 4000 });
   await page.click(sel, { timeout: 4000 });
   /* every Start asks twice once the plant has run (#816) — the second press confirms */
   var armed = await page.evaluate(function (s) {
@@ -263,7 +264,7 @@ function readMenu(page) {
      * statement about the new form and says so. */
     ck('...and the detail line is player-facing: US-only, no raw param, the 8 °C tolerance drawn as a 532-561 °F BAND',
        /* the label is the TILE's word since #653 pass 3 (PRED_DISPLAY: AVG COOLANT TEMPERATURE, not Tavg) */
-       /wants Coolant temp 532(\.\d)? to 561(\.\d)? °F, reads 12\d(\.\d)? °F/.test(detail) &&
+       /wants AVG COOLANT TEMPERATURE 532(\.\d)? to 561(\.\d)? °F, reads 12\d(\.\d)? °F/.test(detail) &&
        !/tavg_c/.test(detail) && !/°C|MPa/.test(detail),
        detail ? detail.replace(/^.*?—/, '').slice(0, 120) : 'no banner text');
     /* ---- 3b. THE ENTRY BANNER NEVER RETURNS MID-CHECKLIST (#614) ----------------------- */
@@ -543,7 +544,7 @@ function readMenu(page) {
     var back = await page.evaluate(function () {
       function vis(el) { if (!el) return false; var r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; }
       var ov = document.getElementById('missionOverlay');
-      var btns = [].filter.call(document.querySelectorAll('#missionOverlay [data-wtstart]'), vis);
+      var btns = [].filter.call(document.querySelectorAll('#missionOverlay [data-wtopen]'), vis);
       var c = RD.__dev.service().instructor.getSnapshotBlock().checklist;
       return { menu: !!ov && !ov.hidden, starts: btns.length, loaded: !!c };
     });
@@ -875,7 +876,7 @@ function readMenu(page) {
       var vp0 = page.viewportSize(); await page.setViewportSize({ width: 1280, height: 620 });
       await page.waitForTimeout(1200);
       await page.click('[data-mmode="walkthroughs"]'); await page.waitForTimeout(400);
-      await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
+      await page.click('[data-wtopen="pwr_raise_power"]'); await page.click('[data-wtstart="pwr_raise_power"]'); await page.waitForTimeout(800);
       await page.evaluate(function () { RD.__dev.service().attentionStops = false; });
       await page.waitForSelector('.ckl-step.ckl-active', { timeout: 20000 });
       var push = function (n, k) { return page.evaluate(function (a) {

@@ -4139,9 +4139,10 @@ async function testWalkthroughWarpTogglePref(page) {
   // prose describing the step, not a command, and has nothing to do with `cklAutoWarpOn`.
   var advice = await page.evaluate(function () {
     var el = document.querySelector('.ckl-step .ckl-step-speed, .ckl-step .ckl-short-warp');   // the second: a step in the short form
-    return el ? el.textContent : '';
+    var go = document.querySelector('.ckl-step .ckl-go-warp');   // or the button of the same speed in its place, while the clock runs slower than the step suggests (2026-12-26): it changes nothing until it is pressed
+    return el ? el.textContent : go ? go.textContent : '';
   });
-  if (!/^Suggested time warp: \d/.test(advice.trim())) {
+  if (!/^Suggested time warp: \d/.test(advice.trim()) && advice.trim() !== 'Go to ' + j2.speed + '×') {   // "Go to", not "Go back to": this run of the walkthrough never had that speed
     throw new Error('#807: the step\'s own "Suggested time warp" text must still print with the box OFF — read "' + advice + '"');
   }
   log.push('OFF: card still reads "' + advice.trim() + '"');
@@ -4345,10 +4346,12 @@ async function testWatchGlowRendered(page) {
       var hd = el0 ? el0.getAttribute('data-ckl-hl-head') : '-1', head = parseInt(hd, 10), mk = /\/(w|d(\d+))$/.exec(hd);
       var sub = head >= 0 && st.accs && st.accs[head];
       if (sub && (sub.hl || sub.hl_watch)) { press = (sub.hl || []).slice(); watch = (sub.hl_watch || []).slice(); }
+      else if (sub && sub.watch) watch = sub.watch.slice();   // a check without lists of its own: what its actions name out of the step's (RD.CklShort.trimWatch, 2026-12-26)
       if (mk) press = mk[1] === 'w' ? [] : (st.do[+mk[2]].hl || []).slice();
       /* -2: every row met on a step that authors substep lists — nothing pulses, the step's watch
        * list stays (#809 quality pass; `cklSubstepHl`). */
-      if (head === -2) { press = []; watch = (st.hl_watch || []).slice(); }
+      if (head === -2) { if (!mk) press = [];   /* '-2/d2': Continue is lit and line 2 still carries the circle (a list to close, or the standing order) */
+        watch = st.do ? (mk && st.stand && st.do[+mk[2]].when ? st.stand.watch.slice() : []) : (st.hl_watch || []).slice(); }   // a short step that is done marks nothing
       /* The watch count reads `data-ckl-w`, the AUTHORED watch labels: since #809 a watch label wears
        * one of three classes by what its element is (solid indication / dashed checked control / dim
        * card), and the cards derived from a lit control carry the dim class with no attribute. */
@@ -4418,6 +4421,7 @@ async function testWatchGlowRendered(page) {
       for (var b = 0; b < (procs[a].steps || []).length; b++) {
         var st = procs[a].steps[b];
         if (st.hl_watch && st.hl_watch.length) continue;
+        if (st.overtaken) continue;   /* this plant is at power with Source range off, so the walkthrough skips the 1/M steps by itself and their rings go with them (2026-12-26) */
         if ((st.accs || []).some(function (e) { return e && (e.hl || e.hl_watch); })) continue;   /* #809 */
         /* …and the watch fallback too (#653 S-3b): a step with no `hl_watch`, no `hl` and a
          * press-free `control` now paints a STEADY ring off that `control`, so it is no
@@ -5971,7 +5975,7 @@ async function testObservationStepAckButton(page) {
    * held the last), so the first heatup step is stripped to one, before the walkthrough reads the pool. */
   await page.evaluate(function () {
     var s0 = globalThis.RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_heatup'; })[0].steps[0];
-    delete s0.acc; delete s0.accs;
+    delete s0.acc; delete s0.accs; delete s0.do;   /* and out of the short form: a short step always has checks (run_ckl_short) */
   });
   await startWalkthrough(page, 'pwr_heatup');
 

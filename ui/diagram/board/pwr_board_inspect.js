@@ -51,7 +51,7 @@
   var RUN = 'ch5_running';
   var TMI = 'ch7_three_mile_island';
 
-  // The drawing is the plant itself except with ?board=classic (pwr_board_wiring cutaway()): these lines go with it.
+  // On the new board (1.13) the drawing is the plant itself; on the one 1.12 ships it is not (pwr_board_wiring cutaway()): these lines go with it.
   /* the card board: every control is in the panel, a click on a valve in the diagram only opens its tab */
   var CARDS = !(RD.BoardChoice && RD.BoardChoice.classic), TABBED = 'A click on the valve in the diagram shows this button. It does not move the valve. ';
   var CUTAWAY = CARDS;
@@ -670,12 +670,11 @@
       'doing: High Pressure Injection (HPI)/Low Pressure Injection (LPI) on the injection alignment, Residual Heat Removal (RHR) when the hot-leg suction valve is open, OFF ' +
       'when it is neither.', RX, '2.7.1'),
     ims3w1cb6jc: e('Injection — flow from the Emergency Core Cooling System (ECCS)',
-      'Emergency injection flow — a trickle at operating pressure, real volume once the plant is down.',
-      'Not zero at operating pressure, which surprises people: the high-head segment still passes ' +
-      'about 1.7 % of rated against 2235 psi (15.41 MPa), because its shutoff head is ' +
-      '2384 psi (16.44 MPa). The curve is steep, so the number that matters arrives as the plant falls — near ' +
-      '60 % of rated by 360 psi (2.48 MPa). That is what makes injection effective exactly when it is ' +
-      'needed, and why a bare trickle here is not evidence the pump is failing. IT READS ZERO ' +
+      'Emergency injection flow — nothing at operating pressure, more and more as the pressure falls.',
+      'The pumps cannot push water in above 1390 psi (9.58 MPa), so at the operating pressure of 2235 psi (15.41 MPa) ' +
+      'they run and deliver nothing. At 1000 psi (6.895 MPa) they deliver about 81 gpm (307 L/min), and below ' +
+      '515 psi (3.55 MPa) 118 gpm (447 L/min). Below 215 psi (1.48 MPa) a second pump adds up to 237 gpm (897 L/min). ' +
+      'A small number here means the pressure is high, not that the pump is failing. IT READS ZERO ' +
       'THROUGHOUT A SHUTDOWN COOLDOWN, BY DESIGN: this is the INJECTION gauge, a cooldown injects ' +
       'nothing, and the same pumps are meanwhile circulating the plant in their Residual Heat Removal ' +
       '(RHR) lineup, which a real board indicates separately and this one does not indicate at all. ' +
@@ -692,7 +691,7 @@
       'pump serves both the injection and the shutdown-cooling suctions. High Pressure Injection (HPI) ' +
       'and Low Pressure Injection (LPI) are the two injection alignments; Residual Heat Removal (RHR) ' +
       'here means the hot-leg suction valve is open and the system is carrying decay heat, not ' +
-      'injecting.', RX, '2.7.3'),
+      'injecting. NO POWER in red means the pumps are called for and have no electric power.', RX, '2.7.3'),
     pms3ytv6lm2: e('Injection and cooldown return pipe', 'Brings water into the cold leg: from the injection pump in an accident, or the cooled water of the cooldown system during a shutdown.', 'At power it is still: neither system runs, and the coolant pump alone moves the water in the cold leg.', RX, '2.7.3'),
     pvSiPump: e('Safety injection pump — Emergency Core Cooling System (ECCS)', 'The emergency injection pump. It takes cold borated water from the injection tank, which stands outside the picture.',
       'The pipe marked Injection water comes from that tank. The pump turns when injection starts, but no water moves while primary pressure is higher than the pump can reach: the word beside Injection then reads NO FLOW. Its controls are under Safety injection on the Emergency tab.', RX, '2.7.1'),
@@ -785,7 +784,7 @@
       'Where primary heat becomes steam — the plant\'s heat sink and the boundary between the loops.',
       /* First, so a 1366x768 screen shows it without a scroll. MEASURED 2026-12-25, trip from full power:
        * 33.7 points at 23 s (36.6 with the cutaway), over 10 points for 105 s. */
-      'For about two minutes after a trip from full power, Steam gen. level reads up to about 35 points below the water drawn here. ' +
+      'For about two minutes after a trip from full power, Steam gen. level reads up to about 35 points below the water drawn here. ' +   // true on both: the old board draws the wide range (33.8 points at the lowest, over 10 for 106 s)
       'Primary water flows through the U-tubes; secondary water boils around them. The tube boundary ' +
       'is what keeps the two sides separate, and a tube rupture is what breaches it. If the primary boils, the tubes and the bowl under ' +
       'them show it: white bubbles while it flows, steam over standing water when it hardly does. Level, pressure ' +
@@ -1347,6 +1346,223 @@
     return parent;
   }
 
+  /* ============================================================ THE OLD BOARD'S WORDS (1.12; the texts above are the new board's, for 1.13)
+   * Its cards carry other names, and some sentences say where a thing stands. `title` is the whole title there; `say` puts a sentence in the place of one above, and every other name goes
+   * through ui/board_words.js in entry(). A pair whose first sentence is no longer in the text above is a text that was edited here and not there: test/run_board_names_old.js reports it (oldMissing). */
+  var OLD = {
+    bdVlvPorv: { title: 'PORV: OPEN / CLOSE' },
+    steamGenerator: { say: [['Steam gen. level reads up', 'STEAM GENERATOR LEVEL reads up']] },
+    ims14ylw4az: { say: [
+      ['Everything that moves neutrons by hand is here.',
+        'Everything that moves neutrons by hand lives on this card.'],
+      ['The control bank is the one you steer with, the shutdown bank is the protection group that is parked fully out at power, and SCRAM drives them all in.',
+        'The control bank is the trim control, the shutdown bank is the protection group that is parked fully out at power, and SCRAM drives them all in.'],
+      ['Reactivity you cannot see directly — you infer it from Startup rate under Neutrons on the Reactor tab, and from Reactor power and Coolant temp.',
+        'Reactivity you cannot see directly — you infer it from startup rate, power and Tavg on the Nuclear Instrumentation System (NIS) card beside it.']] },
+    imrpk4pjcpd: { title: 'Control Rod Position' },
+    ims2hvqbvee: { title: 'Control Rod Position', say: [
+      ['See WITHDRAW and INSERT for what the number means and where it should sit.',
+        'See the Control Bank card for what the number means and where it should sit.']] },
+    imrpnzfsfcx: { title: 'Shutdown Rod Position' },
+    ims2hvv0wgo: { title: 'Shutdown Rod Position', say: [
+      ['See its WITHDRAW and INSERT for what the number should read.',
+        'See the Shutdown Bank card for what the number should read.']] },
+    imrqr8ecji6: { say: [
+      ['The line beside SCRAM names the first cause.',
+        'The REACTOR TRIP tile names the first-out cause.']] },
+    ims175lciah: { say: [
+      ['Startup is a handoff up that chain — source range to intermediate range to power range — and this is where you watch it happen.',
+        'Startup is a handoff up that chain — source range to intermediate range to power range — and this card is where you watch it happen.']] },
+    imro6qutiht: { title: 'Source Range indication' },
+    imro6rctcgm: { title: 'Intermediate Range indication' },
+    imro6qsncb9: { title: 'Startup Rate indication' },
+    imro6qpci2d: { title: 'ΔT Average indication' },
+    imsgteavgid: { title: 'Reactor Coolant Flow (RCP FLOW)' },
+    imsgt6qmdgx: { title: 'Pressurizer Spray Flow' },
+    ims1518jad4: { say: [
+      ['Everything here is about holding the Reactor Coolant System (RCS) well above saturation so the coolant stays liquid.',
+        'Everything on this card is about holding the Reactor Coolant System (RCS) well above saturation so the coolant stays liquid.']] },
+    imro94kec8b: { title: 'Pressurizer Heaters' },
+    imro969lnex: { say: [
+      ['The controller modulates heater power against the pressure Pressure setting box, so raising that setpoint on a heatup makes the heaters pressurize the plant to the new target.',
+        'The controller modulates heater power against the pressure setpoint box on this card, so raising that setpoint on a heatup makes the heaters pressurize the plant to the new target.']] },
+    imro96mj15p: { title: 'Heater power %' },
+    imrsg8b7b9o: { title: 'Pressure Setpoint' },
+    imro8ymb0jw: { title: 'Pressurizer Spray' },
+    imro929i738: { title: 'Spray valve %' },
+    ims5gprvl7n: { title: 'Heater Power' },
+    porv: { title: 'PORV', say: [
+      ['The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV status reading; neither shows the disc itself.',
+        'The schematic symbol and the flow drawn on the relief line follow the COMMANDED position, like the PORV status light beside it; neither shows the disc itself.']] },
+    bdSafetyStatus: { title: 'Pressurizer Safety Valve Status' },
+    ims2jf7fv7m: { title: 'Power-Operated Relief Valve (PORV) Status' },
+    imrsgch20pv: { title: 'Power-Operated Relief Valve (PORV) Tailpipe Temperature' },
+    imrppb3kuav: { title: 'Power-Operated Relief Valve (PORV) Block Valve' },
+    imrsi2svtgn: { title: 'Pressurizer Relief Tank' },
+    bdPrtPress: { title: 'Relief Tank Pressure' },
+    imrzl4b7g9m: { title: 'Reactor Power' },
+    imrobpq4a70: { title: 'Reactor Coolant Pump' },
+    imrsjyqoq6t: { title: 'RCP Control' },
+    imrsjy1m9g: { title: 'ON (RCP)' },
+    imrsjy59pnu: { title: 'OFF (RCP)' },
+    imrr4fnxhlc: { title: 'T-hot' },
+    imrr4g29a7c: { title: 'T-cold' },
+    ims3l6k3mb0: { say: [
+      ['The four systems that hold primary inventory: Residual Heat Removal (RHR), Emergency Core Cooling System (ECCS), charging and letdown.',
+        'The four cards that own primary inventory: Residual Heat Removal (RHR), Emergency Core Cooling System (ECCS), charging and letdown.']] },
+    imrqp87ueqb: { say: [
+      ['Its art follows the pump\'s run state — the controls are under Charging on the Primary inventory tab.',
+        'Its art follows the pump\'s run state — the controls live on the CHARGING card rather than on the pump itself.']] },
+    imrmslvu2c0: { say: [
+      ['The word beside Letdown reads NORMAL while letdown is flowing, SHUT when it is not, and ISOLATED when the automatic low-level cut has shut it for you.',
+        'The status word at the bottom of the card reads NORMAL while letdown is flowing, SHUT when it is not, and ISOLATED when the automatic low-level cut has shut it for you.']] },
+    imrpq29jo7t: { title: 'Boron target', say: [
+      ['This is what you ASKED for, not what is in the water — the measurement is Boron on the diagram, which tracks the loop continuously.',
+        'This is what you ASKED for, not what is in the water — the measurement is the CHEM reading below it, which tracks the loop continuously.'],
+      ['Watch the two converge as a dose runs: the target stands still and Boron moves toward it.',
+        'Watch the two converge as a dose runs: the target stands still and CHEM walks toward it.']] },
+    ims3wy5oym4: { title: 'Boron Status' },
+    ims2jva1ff5: { title: 'CHEM (boron)' },
+    imrzpfd4qox: { title: 'Emergency Core Cooling System (ECCS) Control' },
+    imrldymb837: { title: 'START (Emergency Core Cooling System (ECCS))' },
+    imrldz0wqds: { title: 'STOP (Emergency Core Cooling System (ECCS))' },
+    imrle1mc0lk: { title: 'AUTO (Emergency Core Cooling System (ECCS))', say: [
+      ['After a reset no signal can start the pumps until the reactor trip is reset: then the button turns yellow and reads RESET TRIP, and the word beside Safety injection reads NO AUTO.',
+        'After a reset no signal can start the pumps until the reactor trip is reset: then the button turns yellow and reads RESET TRIP, and MODE reads BLOCKED.']] },
+    ims3vqox0fc: { say: [
+      ['The readings on the tank belong to the Emergency Core Cooling System (ECCS), whose pump is drawn beside it: injection flow, pump pressure and the word beside Safety injection.',
+        'The readings on the tank belong to the Emergency Core Cooling System (ECCS), whose pump is drawn above it: injection flow, pump discharge pressure and MODE.'],
+      ['One pump serves two suctions on this plant, so that word is what tells you what it is doing: High Pressure Injection (HPI)/Low Pressure Injection (LPI) on the injection alignment, Residual Heat Removal (RHR) when the hot-leg suction valve is open, OFF when it is neither.',
+        'One pump serves two suctions on this plant, so MODE is the readout that tells you what it is doing: High Pressure Injection (HPI)/Low Pressure Injection (LPI) on the injection alignment, Residual Heat Removal (RHR) when the hot-leg suction valve is open, OFF when it is neither.']] },
+    ims3w1cb6jc: { title: 'INJ FLOW — Emergency Core Cooling System (ECCS) injection flow', say: [
+      ['The word beside Safety injection is the cue — it reads RHR when that is what the train is doing.',
+        'The MODE word beside this number is the cue — it reads RHR when that is what the train is doing.']] },
+    ims3w1lj7n6: { title: 'Emergency Core Cooling System (ECCS) Discharge Pressure' },
+    ims3w61jjbi: { title: 'Emergency Core Cooling System (ECCS) Mode' },
+    imrobnzlha1: { title: 'Emergency Core Cooling System (ECCS) Pump' },
+    imrppx5n1ay: { title: 'Accumulators (SIT)' },
+    imrppyp0wfo: { title: 'Accumulator N₂ Pressure' },
+    imrppztrng1: { title: 'Accumulator Status' },
+    imrpq0n2ujv: { title: 'Accumulator Fill' },
+    imrppxt2aqd: { title: 'Accumulator Isolation Valve' },
+    ims3wg27iif: { title: 'ALIGN (Residual Heat Removal (RHR))' },
+    ims3xfeye1q: { title: 'ISOLATE (Residual Heat Removal (RHR))' },
+    ims3xu86zm5: { title: 'HX SPLIT — Residual Heat Removal (RHR) heat-exchanger split', say: [
+      ['How much RHR flow goes through the heat exchanger rather than the bypass — it sets how fast the plant cools.',
+        'How much RHR flow goes through the heat exchanger rather than the bypass — the cooldown RATE knob.'],
+      ['Type a figure here and read the consequence on Cooldown rate — that pairing is what the box is for.',
+        'Type a figure here and read the consequence on COOLDOWN RATE beside it — that pairing is what the box is for.']] },
+    bdRhrCooldownRate: { title: 'COOLDOWN RATE', say: [
+      ['This is the consequence of the Cooler flow box, and it is the same signal the cooldown and heatup alarms watch — they annunciate at 100 °F/hr in either direction, and the working limit you are taught to hold is 90 °F/hr.',
+        'This is the consequence of the HX SPLIT box beside it, and it is the same signal the cooldown and heatup alarms watch — they annunciate at 100 °F/hr in either direction, and the working limit you are taught to hold is 90 °F/hr.']] },
+    bdSgPress: { say: [
+      ['Pressure of the steam in the generator, the same reading as Pressure under Steam dump.',
+        'Pressure of the steam in the generator, the same reading as SG PRESS on the STEAM DUMP card.']] },
+    ims31ngjkf8: { title: 'Steam Flow' },
+    imrqxsodu5j: { title: 'Steam Generator Feed' },
+    ims89lnqmip: { title: 'Steam Generator (SG) FEED status' },
+    bdSealInjection: { title: 'Seal injection' },
+    bdSealInjectionLabel: { say: [
+      ['The label for the Seal water reading.',
+        'The label for the seal injection reading beside it.'],
+      ['See Seal water: the flow actually entering the reactor coolant pump seals, as opposed to the charging demand you typed.',
+        'See the SEAL INJ reading: the flow actually entering the reactor coolant pump seals, as opposed to the charging demand you typed above it.']] },
+    bdTrefDev: { title: 'Tavg minus Tref (ΔREF)' },
+    bdDtMargin: { title: 'Core ΔT margin' },
+    bdMfwRestore: { say: [
+      ['Any of them latches the isolation, and Auxiliary Feedwater (AFW) becomes the only feed path — Main feed reads ISOLATED.',
+        'Any of them latches the isolation, and Auxiliary Feedwater (AFW) becomes the only feed path — the SG FEED corner reads ISOLATED.']] },
+    imro8xhy2me: { title: 'Steam Generator (SG) Feed Rate setpoint', say: [
+      ['Compare your setting against the Steam flow reading — matching them is what stops level moving.',
+        'Compare your setting against the STEAM FLOW indication above — matching them is what stops level moving.'],
+      ['In MANUAL this number is a DEMAND, not a measurement: when it goes amber, the plant is delivering none of it (dead feed train — the Feed flow reading has the truth).',
+        'In MANUAL this number is a DEMAND, not a measurement: when it goes amber, the plant is delivering none of it (dead feed train — the FEED FLOW readout below has the truth).'],
+      ['In AUTO the controller sets the demand and the box shows the measured Feed flow instead; a dead feed train reads near 0 gpm there, still in amber, and Main feed reads NO FLOW.',
+        'In AUTO the controller sets the demand and the box shows the measured FEED FLOW instead; a dead feed train reads near 0 gpm there, still in amber, and the SG FEED corner reads NO FLOW.']] },
+    imrsgkz4lq0: { title: 'Feed Flow', say: [
+      ['Through a feed pump trip the demand stays where you left it while this falls to zero, and that divergence is the point of having both numbers.',
+        'Through a feed pump trip the demand stays where you left it while this falls to zero, and that divergence is the point of having both numbers on the card.']] },
+    ims3wm0d0bu: { title: 'Steam Flow', say: [
+      ['Shown with Feed flow so matching them in MANUAL is a visual comparison rather than arithmetic.',
+        'Deliberately stacked above FEED FLOW so matching them in MANUAL is a visual comparison rather than arithmetic.']] },
+    imrobph7xrq: { say: [
+      ['Its speed is what the Main feed keys command, and its discharge temperature tracks load because the feedwater heater train is warmed by turbine extraction steam.',
+        'Its speed is what the Steam Generator (SG) FEED card commands, and its discharge temperature tracks load because the feedwater heater train is warmed by turbine extraction steam.']] },
+    imrmssto6d: { title: 'Auxiliary Feedwater' },
+    imrmssoa137: { title: 'STOP (Auxiliary Feedwater (AFW))', say: [
+      ['State reads SECURED.',
+        'The card reads SECURED.']] },
+    imrmssr9ihq: { title: 'AUTO (Auxiliary Feedwater (AFW))' },
+    ims2k81zwi8: { title: 'Auxiliary Feedwater (AFW) Pumps' },
+    imrmstovyli: { title: 'Auxiliary Feedwater (AFW) Flow' },
+    imrmsu1bl4r: { title: 'Auxiliary Feedwater (AFW) Discharge Pressure', say: [
+      ['AFW pump discharge pressure — read it against the Auxiliary feed flow, never alone.',
+        'AFW pump discharge pressure — read it against AFW FLOW, never alone.']] },
+    ims3xw3vue6: { title: 'Auxiliary Feedwater (AFW) Status' },
+    imrpp2g2m8k: { title: 'Auxiliary Feedwater (AFW) Block Valve' },
+    imrpp99kx2y: { title: 'MSIV' },
+    imsgu6qi776: { title: 'Atmospheric Dump Valve', say: [
+      ['Its keys are under Steam to air on the Secondary tab.',
+        'Work it from the ATMOS DUMP card.']] },
+    bdVlvBlock: { title: 'PORV Block Valve: OPEN / CLOSE' },
+    bdVlvAccum: { title: 'Accumulator Isolation Valve: OPEN / CLOSE' },
+    bdVlvAfw: { title: 'AFW Block Valve: OPEN / CLOSE' },
+    bdVlvMsiv: { title: 'MSIV: OPEN / CLOSE' },
+    imsguptyg16: { title: 'Atmospheric Dump Position' },
+    imsgunuyvon: { title: 'Steam Dump Position' },
+    imsgupfprkp: { title: 'Turbine Steam Flow' },
+    imsgt98wjjc: { title: 'Steam Generator (SG) Temperature' },
+    bdAdvAuto: { title: 'AUTO (atmospheric dump)' },
+    bdAdvClose: { title: 'CLOSE (atmospheric dump)' },
+    bdAdvSp: { title: 'ADV Set Point / Position' },
+    bdAdvMan: { title: 'MAN (atmospheric dump)' },
+    bdAdvPct: { title: 'ADV Position' },
+    imrop5ouw7h: { title: 'Steam Dump' },
+    ims31tq7mgc: { title: 'Dump Setpoint' },
+    imrppq5r7kw: { title: 'Dump Status' },
+    imrprmm4u5q: { title: 'Steam Dump Valve' },
+    imrr45syy4v: { title: 'Turbine Control Valve' },
+    imro8rmka2y: { title: 'Generator Load', say: [
+      ['AND THE PLANT CAN MOVE THIS NUMBER WITHOUT YOU: if the core ΔT margin falls to the rod stop, a turbine runback starts walking load down and keeps walking it down until the margin recovers — so if you see the target falling on its own, check Margin to trip under Trips on the Reactor tab and the Overtemperature / Overpower ΔT (OTΔT / OPΔT) ROD STOP annunciators.',
+        'AND THE PLANT CAN MOVE THIS NUMBER WITHOUT YOU: if the core ΔT margin falls to the rod stop, a turbine runback starts walking load down and keeps walking it down until the margin recovers — so if you see the target falling on its own, check the ΔT margin on the Nuclear Instrumentation System (NIS) card and the Overtemperature / Overpower ΔT (OTΔT / OPΔT) ROD STOP annunciators.']] },
+    bdLoadRate: { title: 'Load Rate', say: [
+      ['Load says where; Load rate says how fast.',
+        'LOAD says where; RATE says how fast.']] },
+    imrppeh5hkb: { title: 'Generator Output' },
+    imrppej8ulo: { title: 'Governor Valve' },
+    imrqzuhzre3: { title: 'Condenser Vacuum' },
+    ims3v42jghn: { title: 'WATER TEMP — circulating-water inlet temperature' },
+    ims3xp168iy: { title: 'Condenser Vacuum', say: [
+      ['Condenser vacuum, and the water temperature that drives it.',
+        'Condenser vacuum, beside the water temperature that drives it.'],
+      ['The same instrument as on the condenser itself, repeated here so cause and effect sit together in one place.',
+        'The same instrument as on the condenser itself, repeated here so cause and effect sit together on one card.']] },
+    ims2immk7ks: { title: 'Average Coolant Temperature', say: [
+      ['The coloured bands behind the trace are the live alarm and trip setpoints, so the gauge agrees with the annunciator.',
+        'The coloured bands behind the trace are the live alarm and trip setpoints, so the tile agrees with the annunciator.']] },
+    ims2immsvn6: { title: 'Primary Pressure', say: [
+      ['Read it with temperature rather than alone: the same pressure is comfortable at 550 °F (287.8 °C) and boiling at 620 °F (326.7 °C), which is what the subcooling margin gauge computes for you.',
+        'Read it with temperature rather than alone: the same pressure is comfortable at 550 °F (287.8 °C) and boiling at 620 °F (326.7 °C), which is what the subcooling margin tile computes for you.'],
+      ['The bands follow the protection that is actually in force: at power the low-pressure reactor trip sits at 1800 psi (12.41 MPa) in red, but on a depressurized plant the P-11 permissive has BLOCKED that trip and the Safety Injection (SI) signal with it, so the low band goes away, the gauge reads LO TRIP BLKD and rescales to the pressure you are actually holding on heaters.',
+        'The bands follow the protection that is actually in force: at power the low-pressure reactor trip sits at 1800 psi (12.41 MPa) in red, but on a depressurized plant the P-11 permissive has BLOCKED that trip and the Safety Injection (SI) signal with it, so the low band goes away, the tile reads LO TRIP BLKD and rescales to the pressure you are actually holding on heaters.']] },
+    ims2immxl2s: { title: 'Subcooling Margin' },
+    ims2immon9z: { title: 'Pressurizer Level' },
+    ims2imn1nny: { title: 'Steam Generator Level' }
+  };
+  var oldMissing = [];
+  function toOld() {
+    Object.keys(OLD).forEach(function (id) {
+      var o = OLD[id], it = ITEMS[id]; if (!it) { oldMissing.push(id); return; }
+      if (o.title) it.title = o.title;
+      (o.say || []).forEach(function (p) {
+        var k = it.brief && it.brief.indexOf(p[0]) >= 0 ? 'brief' : it.detail && it.detail.indexOf(p[0]) >= 0 ? 'detail' : null;
+        if (k) it[k] = it[k].replace(p[0], function () { return p[1]; }); else oldMissing.push(id + ': ' + p[0]);
+      });
+    });
+  }
+  if (!CARDS) toOld();
+  function said(t) { return t && RD.BoardWords ? RD.BoardWords.say(t) : t; }
+
   // ======================================================================= API
   RD.PwrBoardInspect = {
     // The entry an item shows, following containment when it has none of its own.
@@ -1355,12 +1571,12 @@
     entry: function (id) {
       if (!id) return null;
       if (ALIASES[id] && ITEMS[ALIASES[id]]) id = ALIASES[id];
-      if (ITEMS[id]) return { title: ITEMS[id].title, brief: ITEMS[id].brief, detail: ITEMS[id].detail,
+      if (ITEMS[id]) return { title: ITEMS[id].title, brief: said(ITEMS[id].brief), detail: said(ITEMS[id].detail),
                               doc: ITEMS[id].doc, sec: ITEMS[id].sec, inherited: false, id: id };
       var p = build(), seen = {}, cur = p[id];
       while (cur && !seen[cur]) {
         seen[cur] = 1;
-        if (ITEMS[cur]) return { title: ITEMS[cur].title, brief: ITEMS[cur].brief, detail: ITEMS[cur].detail,
+        if (ITEMS[cur]) return { title: ITEMS[cur].title, brief: said(ITEMS[cur].brief), detail: said(ITEMS[cur].detail),
                                  doc: ITEMS[cur].doc, sec: ITEMS[cur].sec, inherited: true, id: cur };
         cur = p[cur];
       }
@@ -1370,6 +1586,7 @@
     own: function (id) { return ITEMS[id] || null; },
     ids: function () { return Object.keys(ITEMS); },
     aliases: function () { return ALIASES; },
+    toOld: function () { toOld(); return oldMissing; }, oldMissing: function () { return oldMissing; },   // for the gate
     parentOf: function (id) { return build()[id] || null; },
     // What a walkthrough highlight label IS, for the glow it wears (#809) — see glowRole below.
     glowRole: function (label) { return glowRole(label); },

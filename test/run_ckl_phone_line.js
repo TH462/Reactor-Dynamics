@@ -70,6 +70,9 @@ function play(svc, id, opt) {
   out.worst = out.changes.reduce(function (a, x) { return Math.max(a, out.changes.filter(function (y) { return y[1] === x[1] && y[0] >= x[0] && y[0] < x[0] + 60; }).length); }, 0);
   return out;
   function act(t) {
+    /* Continue is lit and the line asks for the press that opens or closes a list (2026-12-27): the button turns the list over; one never opened is opened first */
+    var kc = s.instructor.checklist, ks = pr.steps[kc.step_index], ku = kc.awaiting_ack ? S.unlooked(ks, kc) : -1;
+    if (ku >= 0 && /[Pp]ress TRIP BLOCKS|Close the 1\/M PLOT/.test(line)) { var kw = ks.do[ku].look.win, wo = svc.instructor._wins || []; out.lists = (out.lists || 0) + 1; return send({ action: 'set_windows', open: wo.indexOf(kw) >= 0 ? wo.filter(function (x) { return x !== kw; }) : wo.concat(kw) }); }
     if (more(t)) return;
     var D = Math.round(iv('tavg_tref_dev') * 18) / 10, m, n, m2;
     if (/^Step done\. Press Continue\.$/.test(line)) { if (opt.branch && out.branched !== step) { out.branched = step; opt.branch(svc, step, s); } if (opt.idle && opt.idle[0] === step + 1 && !out.idled) { out.idled = 1; busy = t + 60 * opt.idle[1]; return; } return send({ action: 'checklist_check', index: step }); }
@@ -77,7 +80,7 @@ function play(svc, id, opt) {
     if ((m = /old (WITHDRAW|INSERT) until it reads (?:above |below )?([+−]?\d+(?:\.\d)?)(?: °F)?, then let go/.exec(line))) { n = +m[2].replace('−', '-'); if (opt.taps) { if (wall - (done.tp || -9) >= opt.taps) { done.tp = wall; out.taps++; tap1(m[1] === 'WITHDRAW' ? 1 : -1); } return; }
       return press(m[1] === 'WITHDRAW' ? 1 : -1, /ΔREF/.test(line) ? 'dref' : 'tavg', n); }
     var wait = (m = /[Ww]ait (a|\d+) plant-minutes?/.exec(line)) ? 60 * (m[1] === 'a' ? 1 : +m[1]) : 60; if (opt.glance) wait = opt.glance * speed;
-    if (/^Boron target is over 50 ppm off/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
+    if (/^Boron target is over 50 ppm from/.test(line)) { if (done[line] && t - done[line] < 30) return; done[line] = t; return send({ action: 'set_auto_setpoint', channel_id: 'boron_conc', value: Math.round(iv('boron_analyzer')) - +/minus (\d+)/.exec(line)[1] }); }
     /* once each time the line comes up */
     if ((m = /[Tt]ype a Boron number (\d+) ppm lower/.exec(line)) || (m = /[Ll]ower (?:the )?(?:number in Boron|Boron(?: number| target| box)?) by (\d+) ppm/.exec(line))) {
       if (done[line] != null && !((m2 = /[Ww]ait (?:up to )?(\d+)/.exec(line)) ? t - done[line] > 60 * +m2[1] : done[line] < since)) return; done[line] = t; out.dose++;
@@ -98,7 +101,7 @@ function play(svc, id, opt) {
       return send(m[2] === 'Load' ? { action: 'set_load_target', mwe: +m[1] } : m[2] === 'Load rate' ? { action: 'set_load_rate', mwe_per_min: +m[1] } : { action: 'set_auto_setpoint', channel_id: 'boron_conc', value: +m[1] }); }
     if (/Letdown reads ISOLATED.*Press OPEN\./.test(line)) return send({ action: 'set_letdown', open: true });
     if (/Press LATCH\./.test(line)) return send({ action: 'latch_turbine' });
-    if (/^(Check|Wait|Keep |Output stays|Bring Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
+    if (/^(Check|Wait|Keep |Output stays|Bring Coolant temp|Raise ΔREF|Leave|Do not|ΔREF is still moving|\S.* is (?:falling|rising) toward |Then (?:Coolant temp|AVG)|Still needed|Compare|Press TRIP BLOCKS|Watch)/.test(line)) return;
     if (out.unknown.indexOf(line) < 0) out.unknown.push(line);
   }
   /* the words of the steps outside Raise Power and Hold Power; true when it read the line. A press is made once a line, and again after a plant-minute if the line still stands */
@@ -164,7 +167,7 @@ if (process.argv.indexOf('--chain-only') < 0) {
   /* THE WAIT IS COUNTED (newcomer, 2026-12-24): a player who taps whenever the line says tap, and never reads "wait". Before: 123 taps, rods 614, 592 °F in step 9. Since 2026-12-25 the wait is broken off by a hold, not taps: MEASURED uncounted 12 holds and 21 INSERT taps, counted 10 holds and none */
   var glance = function () { var hot = 0, r = play(boot('low_power'), 'pwr_raise_power', { react_s: 3, glance: 3, tap_s: 0.7, max_min: 120, watch: function (s2) { var q = s2.instruments.tavg; hot = Math.max(hot, (q && typeof q === 'object' ? q.value : q) * 1.8 + 32); } }); r.hot = hot; return r; }, gl = glance();
   ck('a player who taps whenever the line says so stays under 610 steps and 588 °F and seldom has to put the rods back in (2 INSERT holds at most: MEASURED 1, and 5 with the injection below; the lines ask for holds now, so a count of taps saw nothing)', good(gl) && (gl.ins || 0) <= 2 && gl.bank < 610 && gl.hot < 588, say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
-  var w3 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do.filter(function (d) { return d.hold && /WITHDRAW/.test(d.t); })[0], kl = w3.line; var glw = gl.worst; w3.line = kl.replace('above −3.0', 'above +12.0'); if (w3.line === kl) throw new Error('the injection changes nothing'); var kv = w3.when.v, ko = w3.when.off; w3.when.v = 6.667; w3.when.off = 6.7; gl = glance(); w3.line = kl; w3.when.v = kv; w3.when.off = ko; ck('   red when broken: the rule asks for +12.0 in place of −3.0', !((gl.ins || 0) <= 2 && gl.bank < 610 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
+  var w3 = RD.MANUAL_PROCEDURES.pwr2.filter(function (p) { return p.id === 'pwr_raise_power'; })[0].steps[2].do.filter(function (d) { return d.hold && /WITHDRAW/.test(d.t); })[0], kl = w3.line; var glw = gl.worst; w3.line = kl.replace('above −5.0', 'above +12.0'); if (w3.line === kl) throw new Error('the injection changes nothing'); var kw = [].concat(w3.when)[0], kv = kw.v, ko = kw.off; if (typeof kv !== 'number' || typeof ko !== 'number') throw new Error('the rule has no reading and no end'); kw.v = 6.667; kw.off = 6.7; gl = glance(); w3.line = kl; kw.v = kv; kw.off = ko; ck('   red when broken: the rule asks for +12.0 in place of −3.0', !((gl.ins || 0) <= 2 && gl.bank < 610 && gl.hot < 588), say(gl) + '; ' + gl.hot.toFixed(0) + ' °F at most');
   /* RATE 20 and LOAD 100 before the walkthrough asks for either (2026-12-24): the card asks for RATE 2 first. Red: nothing asks for it, and the plant trips on the way up */
   var early = function () { var v5 = boot('low_power'); v5.running = true; v5.tick(); v5.handleCommand({ action: 'set_load_rate', mwe_per_min: 20 }); v5.handleCommand({ action: 'set_load_target', mwe: 100 }); return play(v5, 'pwr_raise_power', { react_s: 3, max_min: 90 }); }, e5 = early();
   ck('Raise Power, Load 100 at Load rate 20 before step 1: sent back to Load rate 2, and finished', good(e5), say(e5));

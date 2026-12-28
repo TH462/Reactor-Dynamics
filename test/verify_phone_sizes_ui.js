@@ -5,7 +5,7 @@
  * Run: node test/verify_phone_sizes_ui.js   (PHONE_ENGINE=webkit: in Safari's engine)
  */
 'use strict';
-var path = require('path'), ENG = process.env.PHONE_ENGINE || 'chromium', BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&dev=1&init=hot_full_power', pass = 0, fail = 0;
+var path = require('path'), ENG = process.env.PHONE_ENGINE || 'chromium', BASE = 'file://' + path.join(__dirname, '..', 'ui', 'shell.html') + '?engine=pwr2&board=new&dev=1&init=hot_full_power', pass = 0, fail = 0;
 var SIZES = [[375, 548], [375, 667], [390, 664], [390, 844], [430, 932], [844, 390], [740, 360], [667, 375]];
 function ck(n, ok, d) { ok ? pass++ : fail++; console.log((ok ? 'PASS' : 'FAIL') + '  ' + n + (d != null ? '   (' + JSON.stringify(d).slice(0, 700) + ')' : '')); }
 async function setup(walk) {

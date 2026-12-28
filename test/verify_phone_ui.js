@@ -1,4 +1,4 @@
-/* CLASSIC BOARD (?board=classic), 2026-12-26: the first phone layout (ui/phone_view.js, ?phone=a, ?phone=overview), which only that board has. The new phone page: verify_phone_cards_ui.js, verify_phone_sizes_ui.js, verify_first_play_ui.js.
+/* THE DEFAULT BOARD, 2026-12-26: the first phone layout (ui/phone_view.js, ?phone=a, ?phone=overview), which only that board has. The new phone page: verify_phone_cards_ui.js, verify_phone_sizes_ui.js, verify_first_play_ui.js.
  * verify_phone_ui.js: the PWR board on a phone held upright (ui/phone_view.js), real browser, emulated touch.
  * node test/verify_phone_ui.js              the gate
  * node test/verify_phone_ui.js --break=ID   the part that owns ID, with one defect put into the served source: ID's check must go red
@@ -66,6 +66,9 @@ var BREAKS = {   // name: [part, file, from, to, the check it must redden (defau
   top: ['guided', AP, "$('instrLog').scrollTop = 0; },", '; },', 'text'],
   textsize: ['bigtext', PC, '  -webkit-text-size-adjust: 100%; text-size-adjust: 100%;', '  '],
   wideset: ['others', PV, "var OLD = '(max-width: 700px) and (pointer: coarse)'", "var OLD = '(pointer: coarse)'", 'desktop'],
+  upright: ['others', PV, "var want = !upNo && !on &&", 'var want = false &&'],
+  upgone: ['others', PV, 'upNo = true; upright();', 'upright();', 'upright'],
+  upguide: ['others', PV, 'hook.isPwr() && !hook.guided() && !!window', 'hook.isPwr() && !!window', 'upright'],
   desktop: ['others', PV, "if (!window.matchMedia('(max-width: 700px)').matches) return false;", ''],
   /* the overview prototype, ?phone=overview */
   o_vessel: ['oscreens', PL, 'hot + 3 - by]', 'hot - 24 - by]'],
@@ -395,7 +398,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
     var c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: phone ? 2 : 1, isMobile: !!phone, hasTouch: !!phone }), p = await c.newPage();
     p.on('pageerror', function (e) { errs.push(e.message); }); p.setDefaultTimeout(5000);
     if (safe) await p.route(/phone_view\.(js|css)$/, async function (r) { var q = await r.fetch(), x = await q.text(); r.fulfill({ response: q, body: x.split('env(safe-area-inset-top)').join('59px').split('env(safe-area-inset-bottom)').join('34px') }); });
-    await p.goto(url + (engine || 'pwr2') + '&board=classic'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.waitForTimeout(1000);
+    await p.goto(url + (engine || 'pwr2') + ''); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.waitForTimeout(1000);
     await p.evaluate(function () { var m = document.getElementById('missionClose'); if (m) m.click(); }); await p.waitForTimeout(300);
     p.W = function (ms) { return p.waitForTimeout(ms); }; p.cdp = await c.newCDPSession(p); return p;
   }
@@ -424,7 +427,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
   }); }
   async function menu(p, mode, sel) {   // the player's way in
     await p.locator('.pv-top [aria-label=Menu]').tap(); await p.W(300); await p.locator('#mainMenuBtn').tap(); await p.W(500);
-    await p.locator('#missionOverlay [data-mmode="' + mode + '"]').first().tap(); await p.W(400); await p.locator('#missionOverlay ' + sel).first().tap(); await p.W(1300);
+    await p.locator('#missionOverlay [data-mmode="' + mode + '"]').first().tap(); await p.W(400); if (/data-wtstart/.test(sel)) { await p.locator('#missionOverlay ' + sel.replace('wtstart', 'wtopen')).first().tap(); await p.W(200); } await p.locator('#missionOverlay ' + sel).first().tap(); await p.W(1300);
     if (await p.locator('#missionOverlay [data-mconfirm-go]').count()) { await p.locator('#missionOverlay [data-mconfirm-go]').first().tap(); await p.W(1300); }
   }
 
@@ -525,7 +528,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
         for (var size of brk ? [[390, 844]] : [[390, 844], [375, 667]]) {
           var c = await b.newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }), p = await c.newPage(), cdp = e === 'chromium' && await c.newCDPSession(p), at = e + ' ' + size[0];
           runs++; p.on('pageerror', function (x) { errs.push(x.message); }); p.setDefaultTimeout(5000); p.W = function (ms) { return p.waitForTimeout(ms); };
-          await p.goto(url + 'pwr2&board=classic'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.W(1000);
+          await p.goto(url + 'pwr2'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('#viewArea > *'); }, null, { timeout: 30000 }); await p.W(1000);
           await p.evaluate(function (safari) {
             var x = document.getElementById('missionClose'); if (x) x.click(); window.SENT = []; var s = RD.__dev.service(), h = s.handleCommand; s.handleCommand = function (q) { SENT.push(q.action); return h.apply(this, arguments); };
             if (safari) return; var gone = false; window.addEventListener('pointerdown', function (v) { gone = v.defaultPrevented; }); window.addEventListener('click', function (v) { if (gone && v.isTrusted) { v.stopImmediatePropagation(); v.preventDefault(); } gone = false; }, true);
@@ -611,7 +614,7 @@ function over() {   // 49 points of every control's own box: what a finger meets
       var ins = await p.evaluate(function () { return new Promise(function (d) { var n = 0, o = new MutationObserver(function (l) { l.forEach(function (x) { [].forEach.call(x.addedNodes, function (q) { if (q.nodeType === 1 && !q.closest('svg')) n++; }); }); }); ['.pv-top', '.pv-gauges', '.pv-over', '.pv-bar', '.pv-sheet'].forEach(function (q) { o.observe(document.querySelector(q), { childList: true, subtree: true }); }); setTimeout(function () { o.disconnect(); d(n); }, 3000); }); });
       ok('strobe', ins === 0, 'elements inserted in 3 s of running: ' + ins);
       await key(p, 'Instructor'); await p.W(500); var tx = await p.evaluate(function () { var t = document.querySelector('.panel.tools').innerText; document.getElementById('helpBtn').click(); t += document.getElementById('helpOverlay').innerText; document.getElementById('helpClose').click(); return t; });
-      ok('words', tx.length > 500 && /Tap a tab/.test(tx) && !/F11|hover/i.test(tx), 'the Instructor and Help speak of tapping, not of F11 or hovering: ' + ((/.{20}(F11|hover).{10}/i.exec(tx) || ['clean'])[0])); await key(p, 'Instructor');
+      ok('words', tx.length > 500 && /Tap a machine/.test(tx) && !/Tap a tab/.test(tx) && !/F11|hover/i.test(tx), 'the Instructor and Help speak of tapping, not of F11 or hovering: ' + ((/.{20}(F11|hover).{10}/i.exec(tx) || ['clean'])[0])); await key(p, 'Instructor');
       await fast(p, 6); var bad = [], fastSeen = 0;
       for (var i = 0; i < 12; i++) { if (i === 4) await cmd(p, { action: 'scram' }); await p.W(150); var c = await p.evaluate(function () { var a = document.querySelector('.pv-speed').textContent, n = document.querySelector('.pv-note').textContent, s = RD.PwrBoard.lastSnapshot().metadata.time_acceleration, t = document.getElementById('appToast'); return { a: a, n: n, s: s, toast: !!t && t.classList.contains('show'), tab: !!document.getElementById('warpTab').offsetParent }; });
         if (c.a !== c.s + '×' || (c.a !== '1×') !== /^\d.*passed$|^At |of plant time$/.test(c.n) || c.toast || c.tab) bad.push(JSON.stringify(c)); if (c.a === '60×') fastSeen++; }
@@ -932,6 +935,13 @@ function over() {   // 49 points of every control's own box: what a finger meets
       ok('simple', n === 0 && !(await p.evaluate(function () { return RD.PhoneView.active(); })), 'the Simplified PWR keeps its own board, not rebuilt in 3 s (' + n + ')'); await p.context().close();
       var off = [], W = [[1440, 900], [844, 390], [820, 1180]];   // a desktop, a phone on its side, an upright tablet
       for (var i = 0; i < W.length; i++) { p = await open(W[i][0], W[i][1], i > 0); if (await p.evaluate(function () { return RD.PhoneView.active() || !!document.querySelector('.app.pv'); })) off.push(W[i].join('x')); await p.evaluate(function () { document.querySelector('[data-item="imrpq29jo7t"] input').focus(); }); if (await p.locator('.pv-set').count()) off.push(W[i].join('x') + ' has a Set key'); await p.context().close(); }
+      /* a phone held sideways in free play: one line says to turn it, over nothing, until ✕ or the turn; not on a desktop or a tablet, not in a walkthrough */
+      var note = function () { return p.evaluate(function () { var e = document.querySelector('.pv-upright'), r = e && e.getBoundingClientRect(), a = document.querySelector('.app').getBoundingClientRect(); return !e ? '-' : /^Hold the phone upright/.test(e.textContent) && r.height <= 46 && a.top >= r.bottom - 1 && e.querySelector('button').getBoundingClientRect().height >= 44 ? 'note' : 'wrong ' + e.textContent + r.height; }); }, N = [];
+      for (i = 0; i < W.length; i++) { p = await open(W[i][0], W[i][1], i > 0); await p.waitForTimeout(400); N.push(await note()); if (i !== 1) { await p.context().close(); continue; }
+        await p.setViewportSize({ width: 390, height: 844 }); await p.waitForTimeout(500); N.push('up ' + await note()); await p.setViewportSize({ width: 844, height: 390 }); await p.waitForTimeout(500); N.push('side ' + await note());
+        await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'start_checklist', procedure_id: 'pwr_raise_power' }); }); await p.waitForTimeout(700); N.push('walk ' + await note()); await p.evaluate(function () { RD.__dev.service().handleCommand({ action: 'stop_checklist' }); }); await p.waitForTimeout(700); N.push('free ' + await note());
+        if (await p.$('.pv-upright button')) await p.click('.pv-upright button'); await p.waitForTimeout(500); N.push('shut ' + await note()); await p.context().close(); }
+      ok('upright', N.join() === '-,note,up -,side note,walk -,free note,shut -,-', N.join());
       ok('desktop', !off.length, 'desktop, sideways phone and tablet keep their layout: ' + (off.join(' ') || 'all three'));
     }
   };
