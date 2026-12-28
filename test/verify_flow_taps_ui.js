@@ -61,15 +61,16 @@ function ck(name, ok, note) { ok ? pass++ : fail++; if (!ok || process.env.VERBO
         var moving = {};
         ids.forEach(function (id) { var g = document.querySelector('[data-pipe="' + id + '"]'), f = g && g.querySelector('polyline[stroke-dasharray]');
           moving[id] = f ? f.style.animationPlayState !== 'paused' : null; });
-        return { gauge: gauge, panel: panel, trace: col < 0 ? null : +csv[csv.length - 1].split(',')[col], moving: moving, ring: t.pump_flow_pct, tap: t.rcs_tap_flow_pct };
+        return { gauge: gauge, panel: panel, trace: col < 0 ? null : +csv[csv.length - 1].split(',')[col] / (RD.BoardChoice.classic ? 1 : 345),   /* gpm on the new board, 34,500 is 100 % */ pct: /gpm/.test(panel) ? (/(\d+) %/.exec(panel) || [])[1] : panel, moving: moving, ring: t.pump_flow_pct, tap: t.rcs_tap_flow_pct };
       }, SIDE.concat(CORE));
       var tag = board + ' board, ' + st[0] + ': ', only = st[0] === 'cooldown system only', nat = st[0] === 'natural circulation' || st[0] === 'both';
       var note = 'ring ' + r.ring.toFixed(2) + ', taps ' + r.tap.toFixed(2) + ', gauge ' + r.gauge.toFixed(2) + ', trace ' + r.trace + ', panel "' + r.panel + '"';
       if (process.env.VERBOSE) console.log(tag + note + '  ' + JSON.stringify(r.moving));
-      var num = parseFloat(r.panel);
+      var num = parseFloat(r.pct);
       ck(tag + 'the gauge, the panel and the chart\'s true trace agree within 1 point', r.trace !== null && Math.abs(r.gauge - num) <= 1 &&
          Math.abs(r.gauge - r.trace) <= 1 && Math.abs(num - r.trace) <= 1, note);
-      var side = SIDE.filter(function (id) { return r.moving[id] !== !only; });
+      var NEW = ['pms2ktjq4ma', 'pms3yu50gqp', 'pmColdSpray'];   // drawn on the reactor's side there: the cooldown system leaves and enters beyond them, and the last carries the charging water
+      var side = SIDE.filter(function (id) { return !(only && board === 'new' && NEW.indexOf(id) >= 0); }).filter(function (id) { return r.moving[id] !== !only; });
       ck(tag + 'the generator-side pipes ' + (only ? 'stand still' : 'run'), !side.length, note + '; wrong: ' + side.join(' '));
       var core = CORE.filter(function (id) { return r.moving[id] !== true; });
       ck(tag + 'the pipes at the reactor run', !core.length, note + '; wrong: ' + core.join(' '));

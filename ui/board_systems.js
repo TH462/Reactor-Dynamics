@@ -58,6 +58,8 @@
    * then the whole loop is drawn moving, as before. DECLARED: the drawing's rule, not the engine's */
   function alone(s) {
     var E = RD.pwr2 || {}, R = E.rhr && E.rhr.RHR, P = E.sources && E.sources.PUMP, q = T(s).pump_flow_pct;
+    var tap = T(s).rcs_tap_flow_pct;   // the flow past the pump since 2026-12-27: beside a loop that circulates by itself the held figure is the same, and the pipes there do run
+    if (tap != null) return stateOf('cooldown', s) === 'run' && !T(s).pump_running && tap <= 0.5 && q - tap > 0.5;
     return !!(R && P && q != null) && stateOf('cooldown', s) === 'run' && Math.abs(q - 100 * R.circulation_kgs / P.mdot_rated) < 0.02;
   }
   /* the loop from the suction round through the steam generator and the pump to the return; the last one lies between charging and the return and carries the charging water */
@@ -67,7 +69,9 @@
     if (id === 'pms3ytv6lm2') { var q = line(s), f = base.flow('pms3ytv6lm2', s); return q === 'cooldown' ? { speed: 1, active: true, phase: null, dir: 1, sys: 'siline', v: null, strat: 0 } : Object.assign({}, f, { sys: 'siline' }); }
     if (id === 'pvSiOut') return base.flow('pms3ytv6lm2', s);
     if (RUN[id]) { var on = stateOf(OF[id], s) === 'run'; if (id === 'pvMake' && C(s).boron_adjust > 0 && share(s) > 0.985) on = false; return { speed: OF[id] === 'cooldown' ? 1 : shareSpeed(id, s), active: on, phase: null, dir: 1, sys: RUN[id][0], v: null, strat: 0 }; }
-    if (BEYOND[id]) { var w = base.flow(id === 'pvHotSg' ? 'pms2ktjq4ma' : id, s); return w && alone(s) && !(BEYOND[id] === 2 && chg(s) > MIN) ? Object.assign({}, w, { active: false, speed: 0, sys: 'beyond' }) : w; }   // a name of its own: at speed 0 it would stop the clock of the rest of the loop
+    /* on this board the cooldown system leaves and enters at the outer ends of these two, so the reactor's side reaches as far, and the short piece at the pump carries the charging water: all at the reactor's speed */
+    if (alone(s) && (id === 'pms2ktjq4ma' || id === 'pms3yu50gqp' || BEYOND[id] === 2 && chg(s) > MIN)) return base.flow('pms2ktktnan', s);
+    if (BEYOND[id]) { var w = base.flow(id === 'pvHotSg' ? 'pms2ktjq4ma' : id, s); return w && alone(s) ? Object.assign({}, w, { active: false, speed: 0, sys: 'beyond' }) : w; }   // a name of its own: at speed 0 it would stop the clock of the rest of the loop
     var b = base.flow(id, s); if (b && OF[id] === 'charging') { var r = stateOf('charging', s) === 'run'; b = base.flow('pms3x29yoq0', s); /* one circuit, one speed: with two the marks were set back at every picture */ return Object.assign({}, b, { active: r, speed: r ? held(b.speed || 0.5) : 0, sys: 'chgsuct' }); }
     return b;
   }
