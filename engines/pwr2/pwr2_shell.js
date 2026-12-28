@@ -1818,6 +1818,7 @@
     var loadWas = this.eng.tb.load_target_mwe;
     this._ts = EN.step(this.eng, dt);
     syncLoadDial(this.eng, loadWas);
+    this.eng._loadWasMwe = loadWas;
     this.instruments.update(this._ts, dt, this._instrExtras());
     return this._ts;
   };
@@ -2824,7 +2825,9 @@
       /* THE EFFECTIVE REFERENCE — what the machine is being asked for RIGHT NOW, which since
        * #624 item 24 WALKS toward the dial at the sourced 5 %/min. This is the plant's readback:
        * the generator MW gauge follows it. */
-      load_target_mwe: e.tb.load_target_mwe,
+      /* A trip zeroes the reference at the end of the step, one reading before `turbine_tripped` says so: for that one
+       * reading the plant looked UNLOADED and the button's lamp flashed (a large break, 4 of 9 seeds). Both turn together. */
+      load_target_mwe: e.tb.tripped && ts.turbine_tripped === false && e._loadWasMwe !== undefined ? e._loadWasMwe : e.tb.load_target_mwe,
       /* the DEMANDED load, distinct from the ramping reference — the board's MW box reads
        * this first so a press computes cur+1 from a number that is not itself moving
        * *(OWNER DIRECTIVE, 2026-08-11: "The generator load increase button doesn't let the user

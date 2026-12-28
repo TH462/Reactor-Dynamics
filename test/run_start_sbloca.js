@@ -136,7 +136,7 @@ function ride(seed, o) {
     var pt = z.instruments.primary_pressure * 145.038, lt = z.instruments.pzr_level;
     if (t >= 90 && t <= 5280) r.lvlEarly = Math.max(r.lvlEarly || 0, lt); if (t > 5280) r.lvlLate = Math.max(r.lvlLate || 0, lt);
     if (r.pAtHold == null && chk[R_HOLD] != null) r.pAtHold = pt;
-    if (t >= 5700 && t <= 9000) { r.pLate = [Math.min(r.pLate ? r.pLate[0] : 1e9, pt), Math.max(r.pLate ? r.pLate[1] : 0, pt)]; r.pSum = (r.pSum || 0) + pt; (r.pList = r.pList || []).push(pt); r.pN = (r.pN || 0) + 1; }
+    if (t >= 5700 && t <= 9000) { r.pLate = [Math.min(r.pLate ? r.pLate[0] : 1e9, pt), Math.max(r.pLate ? r.pLate[1] : 0, pt)]; r.pSum = (r.pSum || 0) + pt; r.pN = (r.pN || 0) + 1; (r.pAll = r.pAll || []).push(pt); }
     r.unc = Math.max(r.unc, ts.core_uncovered_frac); r.dmg = r.dmg || ts.fuel_damaged; r.clad = Math.max(r.clad, F(ts.clad_temp_c));
     if (t >= 15 && t <= 180) r.sgMin = Math.min(r.sgMin == null ? 1e9 : r.sgMin, z.instruments.sg_level);
     if (r.afwRowL == null && chk[3] != null) r.afwRowL = z.instruments.sg_level;
@@ -206,9 +206,12 @@ SEEDS.forEach(function (seed) {
   /* "never 25 off" asked the row for something it does not say, and the plant does not do it: MEASURED 2026-12-27 on the Mac, ten seeds: 97-132 psi in eight, and in seeds 2 and 5 a dip to 90 or 91 that lasts 42 s of the 55 minutes; the
    * mean is 120 or 121 in all. Last-bit rounding noise in Math.exp, log and pow moves seed 42's lowest from 104 to 103 and seed 7's from 103 to 97, so GitHub's 92 (run 52184001699) is the same plant. */
   var stl = +(/settles near (\d+) psi by 1½ hours/.exec(INJ === 'settle_text' ? 'settles near 150 psi by 1½ hours' : ROWS[R_HOLD][1]) || [])[1];
-  ck('seed ' + seed + ': the 1 h 8 min row: the tile reads 140-160 psi when it ticks ("about 150"), and from 1 h 35 min to 2 h 30 min it averages within 10 psi of the printed ' + stl + ' and stands within 25 of it 95 % of the time',
-     r.pAtHold > 140 && r.pAtHold < 160 && Math.abs(r.pSum / r.pN - stl) < 10 && r.pList.filter(function (p) { return Math.abs(p - stl) < 25; }).length >= 0.95 * r.pN,
-     r.pAtHold.toFixed(0) + ' psi at the tick, then ' + r.pLate[0].toFixed(0) + '-' + r.pLate[1].toFixed(0) + ', mean ' + (r.pSum / r.pN).toFixed(0) + ', ' + r.pList.filter(function (p) { return Math.abs(p - stl) >= 25; }).length + ' s of ' + r.pN + ' more than 25 off', 'settle_text');
+  /* "never 25 off" -> "for a minute at most" (2026-12-28). Near 1 h 45 min some rides dip to 91 for half a minute, then hold 120 to 124. MEASURED, seconds under 95: seeds 42 7 123 11 5, before #976 0 0 0 0 42;
+   * with it 0 0 30 42 0. The same dip on both plants; the three seeds here had missed it. */
+  var pOff = r.pAll.filter(function (x) { return Math.abs(x - stl) >= 25; }).length;
+  ck('seed ' + seed + ': the 1 h 8 min row: the tile reads 140-160 psi when it ticks ("about 150"), and averages within 10 psi of the printed ' + stl + ' from 1 h 35 min to 2 h 30 min, over 25 off for a minute at most and never 35',
+     r.pAtHold > 140 && r.pAtHold < 160 && Math.abs(r.pSum / r.pN - stl) < 10 && pOff <= 60 && r.pLate[0] > stl - 35 && r.pLate[1] < stl + 35,
+     r.pAtHold.toFixed(0) + ' psi at the tick, then ' + r.pLate[0].toFixed(0) + '-' + r.pLate[1].toFixed(0) + ', mean ' + (r.pSum / r.pN).toFixed(0) + ', ' + pOff + ' s over 25 off', 'settle_text');
   ck('seed ' + seed + ': the pump row: PRESSURIZER LEVEL reads 0 (under 2.5 %) to 1 h 28 min, then "a little water shows" (6-30 %)', r.lvlEarly < 2.5 && r.lvlLate > 6 && r.lvlLate < 30,
      'highest ' + r.lvlEarly.toFixed(1) + ' % before, ' + r.lvlLate.toFixed(1) + ' % after', 'rcp_stay');
   ck('seed ' + seed + ': the closing line: the break lets out "almost half the water" (44-50 % gone at the lowest), and it is being refilled when the last row checks', r.invMin > 50 && r.invMin < 56 && r.inv7200 > 90,
@@ -243,11 +246,11 @@ ck('hands off: Pressurizer Level Far Below Program comes in once, Low Subcooling
 }
 
 /* 4. RCPs LEFT ON, cooldown as the list (the second mistake route), and WHAT THE RCP ROW SAYS THE TRIP DOES. MEASURED on all three
- * seeds: level over 10 % at 1 h 31 min with the pumps off, never in 3 h with them on. The trip has a cost and 02 section 5.6 says it:
+ * seeds: level over 10 % at 1 h 31 min with the pumps off, never in 3 h with them on (#976, 2026-12-28: 1 h 32 min on seeds 42 and 7, 1 h 40 on 123 and 11, 1 h 41 on 5; bound 6000 -> 6300 s). The trip has a cost and 02 section 5.6 says it:
  * with them on the water bottoms at 68 % against 54 %. */
 if (sec('4')) {
 var rc = ride(42, { end: 10800, rcp: INJ === 'rcpon_off', cd: 'ramp' });
-ck('the RCP row: the core stays covered with the pumps on or off, and pressurizer level comes back only with them off', rc.unc === 0 && !rc.dmg && rc.L10 === null && typ[42].unc === 0 && typ[42].L10 !== null && typ[42].L10 < 6000,
+ck('the RCP row: the core stays covered with the pumps on or off, and pressurizer level comes back only with them off', rc.unc === 0 && !rc.dmg && rc.L10 === null && typ[42].unc === 0 && typ[42].L10 !== null && typ[42].L10 < 6300,
    'level over 10 % at ' + mmss(typ[42].L10) + ' off, ' + mmss(rc.L10) + ' on; uncovered ' + typ[42].unc + ' and ' + rc.unc, 'rcpon_off');
 ck('RCPs left on (02 section 5.6): the water bottoms at least 8 points higher than on the route', rc.invMin - typ[42].invMin > 8, rc.invMin.toFixed(1) + ' % vs ' + typ[42].invMin.toFixed(1) + ' %', 'rcpon_off');
 }
