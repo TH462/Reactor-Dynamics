@@ -496,7 +496,7 @@
       (function () {
         var last = null;
         sentCommands.forEach(function (c) { if (c && c.action === 'set_load_target') last = c; });
-        ck('func: generator load clamps to rated (100 MW)', !!last && Math.abs(last.mwe - 100) < 1, last && last.mwe);
+        ck('func: generator load over 100 MW is refused, nothing is sent and the box keeps 80 (1.12.1)', !!last && Math.abs(last.mwe - 80) < 1 && Math.abs(parseFloat(document.querySelector('[data-item="imro8rmka2y"] input').value) - 80) < 1, (last && last.mwe) + ' / box ' + document.querySelector('[data-item="imro8rmka2y"] input').value);
       })();
       clickBtn('imrsjy59pnu'); ck('func: RCP OFF button -> rcp not running', cs().pumps.filter(function (p) { return p.id === 'rcp'; })[0].running === false);
       clickBtn('imrsjy1m9g'); ck('func: RCP ON button -> rcp running', cs().pumps.filter(function (p) { return p.id === 'rcp'; })[0].running === true);
@@ -2317,9 +2317,9 @@
           ck('units: a value typed in MPa is commanded in MPa', !!c && Math.abs(c.mpa - 13) < 1e-9, c && c.mpa);
           unitsMode = 'US'; RD.PwrBoard.render(svc.assembleSnapshot());
           sentCommands.length = 0;
-          setNum('imrsg8b7b9o', 2235);
+          setNum('imrsg8b7b9o', 2225);   // not 2235, the number the box already shows: left untouched, it sends nothing (1.12.1)
           var c2 = sentCommands.filter(function (x) { return x.action === 'set_pressure_setpoint'; }).pop();
-          ck('units: the SAME box typed in psi is still commanded in MPa', !!c2 && Math.abs(c2.mpa - 15.41) < 0.01, c2 && c2.mpa);
+          ck('units: the SAME box typed in psi is still commanded in MPa', !!c2 && Math.abs(c2.mpa - 15.341) < 0.01, c2 && c2.mpa);
         })();
 
         // --- back to US: the authored board must return EXACTLY, every tile.
