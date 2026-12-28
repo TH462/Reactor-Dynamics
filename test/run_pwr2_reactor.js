@@ -90,7 +90,9 @@ function runSuite(R, rec, quiet) {
    *           109.33 % (|d| 0.67 of a 2.0 bar, 66 % inside); the -10 % leg is 89.48 % / -5.6 pcm.
    */
   var SETTLE      = quiet ? 1500 : 15000; /* 30 s vs 300 s  -- where the mutations are visible */
-  var SETTLE_LONG = quiet ? 6000 : 15000; /* 120 s vs 300 s -- where the settling claims live */
+  /* 6 000 -> 9 000 (#976): the head opens hotter and takes longer to settle against this fixture's flat ring.
+   * MEASURED residual 10.3 kW at 6 000, 6.8 at 7 500, 5.1 at 9 000, 2.6 at 15 000. The 10 kW bar did not move. */
+  var SETTLE_LONG = quiet ? 9000 : 15000; /* 180 s vs 300 s -- where the settling claims live */
   var STEP        = quiet ? 3000 : 6000;  /* 60 s vs 120 s */
 
   /* A reactor critical AT ITS OWN CONDITION. rho_excess puts the plant critical at the HZP anchor

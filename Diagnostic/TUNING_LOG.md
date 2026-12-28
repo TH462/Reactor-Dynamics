@@ -29,6 +29,16 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-f (lane/head13: hot water in the top of the reactor vessel, #976, for 1.13)
+
+- **The head stands at 578 °F (303 °C) at full power, was 551 (288).** Guide tubes stir it: `headStir` in `pwr2_loop.js`, carried in the ring solve too. Sources, table and declared limits: `PWR2_VALIDATION.md` section 143.
+- **OPEN, a decision: Ginna measured 590.5 °F in 1982** at a cold leg like ours (ML20090F934). The 575 to 580 °F of the issue may belong to a cooler plant. By that share ours would be near 600 °F; one constant.
+- **With the pumps off the head used to stay at its temperature for ever.** Now about 4 h, from Ginna's own record of that day.
+- `run_pwr2_reactor`'s replay fixture settles for 180 s, was 120: residual 10.3 kW against a bar of 10, 5.1 now. The bar did not move.
+- TRAP: the ring solve has its own copy of every side flow. A new one in `stepLoop`'s list alone vanishes on exactly the steps where a break runs.
+- TRAP: a test fixture whose plenum boils carries only the liquid share; it read as a solver losing 30 %.
+- TRAP: worktrees share ONE stash list. `git stash` on a clean tree saves nothing, and the `pop` after it lands another lane's work.
+
 ## Session log — 2026-12-28-develop-b (lane/cols13: the strip chart in one or two columns, for 1.13)
 
 - **Two columns under 44 px a lane, one again at 48 px** (`COL_LOW`, `COL_HIGH`, `chartColumns()` in `ui/app.js`). MEASURED: a two-line name with its value 38 px, the high and low marks 24 px, the gaps 5 px. The upper number was 52 at first: the four charts of a new run have 48.25 px at the bar's first position, so a bar pulled down and back left two columns there. With four charts the bar changes to two at 175 px of plot and back at 193. Another number of charts is decided without the band; `rd_chart_axis.two` keeps the state over a reload.

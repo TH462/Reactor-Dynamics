@@ -11683,3 +11683,49 @@ six loop solves of 0.0033 s, 400 kg moves from the downcomer to the pump node, w
 
 
 **What else moves: nothing measured.** Identical step for step to the lane before it, seeds 42 and 7, on the built engine: full power 20 min, tube rupture 1 h, stuck-open relief valve 1 h, breaks alone at 0.01, 0.05, 0.1, 0.2 and 0.7, and the Three Mile Island (3 h), Davis-Besse and small break starts (1.5 h).
+
+## 143. #976 — HOT WATER RISES INTO THE VESSEL HEAD THROUGH THE GUIDE TUBES — 2026-12-28
+
+### 143.1 The sources
+
+- **Which way it flows: both ways at once.** McFetridge and Garner, *Study of Reactor Vessel Upper Head Region Fluid Temperature*, Westinghouse 1978 (ML19241B685), p. 1-2: *"a flow of water that exits from the core up through RCC guide tubes in the central portion of the array with a return path down through the peripheral RCC guide tubes"*. The driver is pressure in the upper plenum, which *"increases as the distance from the outlet nozzle increases"* (p. 2-4). Ginna is one of its measured plants; its own numbers are blanked.
+- **The cold bypass**, p. 1-1: *"divert 0.9 percent of the total coolant flow into the vessel head plenum"*. Ours was fitted at 1 % before this was found and stays.
+- **The temperature**: Rochester Gas and Electric 2001 (ML020100453): *"the temperature of 580°F as used in the susceptibility model is conservatively high by up to 5°F"*.
+- **Pumps off**: Ginna's tube rupture, 25 January 1982 (ML20090F934, Tables IV and V). Head 559.0 °F at 9:53:56 and 540.8 at 10:47:31, core exit 501.3 and 452.8. NRC Generic Letter 81-21: *"relatively stagnant fluid"*, piping *"on the order of 100 degrees Fahrenheit or more lower"*.
+
+### 143.2 What is built
+
+`pwr2_loop.js` `headStir`: 0.8 % of the flow leaving the upper plenum goes up and the same kilograms come down, times the pumps' share, times the plenum's liquid fraction. It moves heat and no mass. With the pumps off, 0.09 kg/s, a time constant of about 4 h. The step that solves the ring's flows (section 142) carries it too.
+
+### 143.3 Before and after
+
+Full stack, seed 42, 10x, hands off. "590" is the same plant with the hot share at 4 %, which puts the head at 599 °F (315 °C), 82 % of the way up: see 143.4.
+
+| | before | **now** | "590" |
+|---|---|---|---|
+| Head at full power, °F (°C) | 551 (288) | **578 (303)** | 599 (315) |
+| Tavg / pressure / level at 1 h | 580.1 °F / 2235 psi / 61.5 % | **the same** | the same |
+| Small-break LOCA: head steam from | 292 s | **49 s** | 47 s |
+| ...peak head steam by volume | 0.48 | **0.45** | 0.41 |
+| Tube rupture: head steam from, peak | none | **43 s, 0.29** | 42 s, 0.28 |
+| Large break: head steam from | 42 s | **21 s** | not run |
+| Three Mile Island, hands off: injection starts | 170.5 s | **162.5 s** | 156.5 s |
+| ...head steam from | 7,061 s | **6,762 s** | 811 s |
+| ...core uncovers / peak cladding to 3 h | 7,796 s / 885 °F | **7,765 s / 888 °F** | 7,744 s / 890 °F |
+| Davis-Besse, both steam breaks, blackout 3 h, loss of offsite power 2 h | no head steam | **none** | none |
+| Outside steam break: injection starts | 122.5 s | **118 s** | 111.5 s |
+| Pumps off, 60 °F/h for 2½ h: head at 3 h, loop at 416 °F | 550 °F | **530 °F** | 535 °F |
+| ...relief valve opened: head boils at | 1000 psi | **838 psi** | 879 psi |
+
+**It does not always boil sooner.** In a fast event it does. In a slow cooldown with the pumps off it boils LATER than before, because the old head never cooled at all. The relief valve then takes level from about 32 % to 100 % while pressure falls.
+
+A leak of 2 % (not a scenario) trips at 542 s, was 478: power and temperature sit just under the overtemperature trip there, and a hair decides. At 60x: head steam at 10,944 s against 10,939, and 50 s against 49.
+
+### 143.4 OPEN: Ginna's measured head was hotter than the 575 to 580 °F
+
+In January 1982 Ginna's head thermocouples averaged **590.5 °F** at power, the core exit 598.2, the cold legs 551.1 and 546.1 just before the trip (ML20090F934). That is about 85 % of the way from cold leg to core exit. The 2001 letter does not give the loop temperatures it goes with. Our cold leg, 550.7 °F, is close to 1982's. By the share, ours would stand near 600 °F, not 578. Only `HEAD_STIR_FRAC` would change.
+
+### 143.5 Declared
+
+- The slow figure holds whatever the loop does; a real head turns over faster if the loop is hotter than the head.
+- Loss of heat to the air is not modelled apart.
