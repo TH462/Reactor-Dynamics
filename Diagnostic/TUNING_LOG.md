@@ -29,6 +29,13 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-k (lane/valves13: the steam line's valves cut open, for 1.13)
+
+- **One new file, `comp_steam_valves.js`,** draws all five; it takes over by item id and only off the classic board, so the three old component files are untouched. It must load after the parts it replaces: loaded before `comp_valve_horizontal.js`, the isolation valve silently kept its old shape.
+- **The safety valve pops, without travel in between:** the plant publishes `sg_safety_open` as a yes or no, no lift. No engine, control or save change.
+- **A valve is drawn in 1 % steps,** so one at rest is not written again.
+- OPEN: the safety valve's place on the diagram, desktop and phone, waits for lane/board13b (both write `board_layout.js`). A trial placement worked on the desktop; the label "Valve Shut" then covers the safety valve's vent, and the dump's leader ends beside its valve.
+
 ## Session log — 2026-12-28-develop-h (lane/opt13: less work per picture and per plant step, for 1.13)
 
 - **One style rule had the browser work out the whole page at every paint:** `.app.pwr-synoptic.pp-on:has(> .pp-full) > .plant-area` in `board_ctl.css`, for one square corner. `.app` holds everything, and a figure that changes anywhere under it asks the question again. A class now (`pp-foot`). Elements restyled per paint at 2391x1293: 5,264 -> 113 of 7,359. `.app:has(.strip-chart.rewind-pick)` had the same shape and no measurable cost; a class too (`rw-pick`), so the guard has no exception. The other 52 `:has(` rules stand on elements that hold at most 750 others: with all of them out it is 109.
