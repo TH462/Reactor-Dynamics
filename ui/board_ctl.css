@@ -162,7 +162,7 @@
 .pp-col > .cc-panel { --px: calc(1px / var(--zs, 1)); --ol: calc(13 * var(--px)); --or: calc(2 * var(--px)); --row: 3px; }
 .pp-col .cc-pin { position: relative; padding: 4px 0 2px; } .pp-col .cc-pin::before { content: ""; position: absolute; z-index: -1; inset: 0 calc(-1 * var(--or)) 0 calc(-1 * var(--ol)); }
 .pp-col .cc-pin::before, .pp-col .pp-low { background: var(--card); border: var(--px) solid var(--card-line); border-left-color: color-mix(in srgb, var(--card-line) 60%, var(--card)); border-radius: 0 10px 10px 0; }   /* the fainter line at the left closes the box toward the diagram (owner, 2026-12-27: "They just look unfinished without being closed off.") */
-.pp-col.pp-full .pp-low { flex-grow: 1; } .app.pwr-synoptic.pp-on:has(> .pp-full) > .plant-area { border-bottom-right-radius: 0; }   /* a card that reaches the foot of the diagram ends on its line */
+.pp-col.pp-full .pp-low { flex-grow: 1; } .app.pwr-synoptic.pp-on.pp-foot > .plant-area { border-bottom-right-radius: 0; }   /* a card that reaches the foot of the diagram ends on its line */
 .pp-col .pp-low { flex: 0 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; margin: 0 calc(-1 * var(--or)) 0 calc(-1 * var(--ol)); border-top-right-radius: 4px; } .pp-col .cc-slot { padding: 2px 0 3px calc(var(--ol) - var(--px)); }
 /* the boxes in them: no frame, no fill; a thin line between two groups, upright between two that share a row. A walkthrough's ring comes with its own box-shadow and stays */
 .pp-col:not(.pp-was) .pp-box > .bd-card.bd-card.bd-card { background: none; border-color: transparent; }

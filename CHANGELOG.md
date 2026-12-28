@@ -50,6 +50,13 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **New board: the steps of 1.12.0 about the shutdown rods and lost trip blocks name the tab their button is on**, and the step's own tab stays as it was.
 - The steam generator's temperature and pressure stand on a darker plate: 4.2 to 1 against the light steam, it was 3.6.
 
+### For 1.13, not 1.12 — a faster simulator (2026-12-28)
+
+- The new board draws about twice as many pictures a second on a slow computer. One style rule had the browser work out the whole page again at every picture.
+- The plant itself is computed with about a fifth less work, so a slow computer comes closer to the speed you choose. Every number is the same to the last digit.
+- The new board needs less work for every picture, on the desktop and the phone. Nothing looks different.
+- The site opens faster on a slow connection: the stylesheets are sent without their comments, less than half the size. The offline file is 0.2 MB smaller.
+
 ### For 1.13, not 1.12 — repairs after a review (2026-12-28)
 
 - **The old board has its own condenser again**, on the desktop and the phone; it had been given parts of the new one's drawing.

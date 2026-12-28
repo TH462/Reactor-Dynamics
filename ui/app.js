@@ -34,7 +34,10 @@
   //
   // Cheap to compare, so the guard is always worth it: a string compare against the
   // property is far less work than the node churn it avoids.
-  function txt(el, s) { if (el && el.textContent !== s) el.textContent = s; }
+  function txt(el, s) {
+    var n = el && el.firstChild;
+    if (n && n === el.lastChild && n.nodeType === 3) { if (n.nodeValue !== s) n.nodeValue = s; } else if (el && el.textContent !== s) el.textContent = s;
+  }
   function setHTML(el, s) { if (el && el.__h !== s) { el.__h = s; el.innerHTML = s; } }
 
   // ----------------------------------------------------------- UI state
@@ -9917,6 +9920,7 @@
     ui.rewindPick = on != null ? !!on : !ui.rewindPick;
     var chart = document.querySelector('.strip-chart');
     if (chart) chart.classList.toggle('rewind-pick', ui.rewindPick);
+    document.querySelector('.app').classList.toggle('rw-pick', !!ui.rewindPick);   // for the charts at the left of the diagram: a class, not .app:has() (verify_style_cost_ui.js)
     var hint = $('rewindHint'); if (hint) hint.hidden = !ui.rewindPick;
     if (ui.rewindPick && RD.BoardPanels) RD.BoardPanels.open('chart');   // the moment is picked on it
     rewindSay();   // after it: the chart takes room, and the hint stands under its button where that is now

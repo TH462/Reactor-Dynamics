@@ -13,7 +13,7 @@
   var plain = (/[?&]font=(sans|mono)\b/.exec(location.search || '') || [0, FACE === 'plain' ? 'sans' : 'mono'])[1] === 'sans';
   var gauges = [], aims = [], col = null, stage = null, low = null, own = [];
   function mk(t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; }
-  function put(e, t) { if (e.textContent !== t) e.textContent = t; }
+  function put(e, t) { var n = e.firstChild; if (n && n === e.lastChild && n.nodeType === 3) { if (n.nodeValue !== t) n.nodeValue = t; } else if (e.textContent !== t) e.textContent = t; }   // the text of the node, not a new node
   function sty(e, k, x) { if (e.style[k] !== x) e.style[k] = x; }
   function fin(x) { return typeof x === 'number' && isFinite(x); }
 
@@ -139,7 +139,11 @@
     if (k) { n.style.display = 'inline-block'; n.style.minWidth = k + 'px'; n.style.textAlign = 'right'; } }   // name and figure in one line: the figure stands at its unit, so that the room for a longer one is between the two and no empty end
   function ends(el) {
     Object.keys(el.tags).forEach(function (i) {
-      var t = el.tags[i], e = t.e; if (WIDE[i] && !t.wide) widest(t, i); var w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var more = e.classList.contains('pp-more'), px = more ? 3 : PX, py = more ? 0 : PY, x0 = e.offsetLeft - px, y0 = e.offsetTop - py, x1 = x0 + w + 2 * px, y1 = y0 + e.offsetHeight + 2 * py, L = t.l.querySelector('polyline');
+      var t = el.tags[i], e = t.e; if (WIDE[i] && !t.wide) widest(t, i);
+      /* Asked only when the figure has a new shape (every digit is as wide as the next one) or the tag may have come into view, and once in 2 s for a font that came late: the question
+       * has the browser lay out the page in the middle of a paint */
+      var now = performance.now(), key = e.hidden + e.className + el.stage.className + e.textContent.replace(/\d/g, '0'); if (t.key === key && now - t.at < 2000) return; t.key = key; t.at = now;
+      var w = e.offsetWidth; if (!t.l || !w || t.w >= w) return; t.w = w; e.style.minWidth = w + 'px'; var more = e.classList.contains('pp-more'), px = more ? 3 : PX, py = more ? 0 : PY, x0 = e.offsetLeft - px, y0 = e.offsetTop - py, x1 = x0 + w + 2 * px, y1 = y0 + e.offsetHeight + 2 * py, L = t.l.querySelector('polyline');
       var P = t.pts || (t.pts = L.getAttribute('points').trim().split(/\s+/).map(function (q) { return q.split(',').map(Number); })), n = P.length - 1, z = P[n], a = P[n - 1], q = [Math.max(x0, Math.min(x1, z[0])), Math.max(y0, Math.min(y1, z[1]))];
       if (P.length > 2 && !(z[0] >= x0 && z[0] <= x1 || z[1] >= y0 && z[1] <= y1)) { var b = [Math.max(x0, Math.min(x1, a[0])), Math.max(y0, Math.min(y1, a[1]))]; L.setAttribute('points', [b, a, z].map(function (k) { return k.join(','); }).join(' ')); } else L.setAttribute('points', q.join(',') + ' ' + z.join(','));
     });
@@ -187,7 +191,7 @@
 
   /* ---- the column. Made before each mount and gone where this panel is not: the diagram's room is measured with it in place ---- */
   function column(on) {
-    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); if (!on) return null; RD.BoardCol.words();
+    var app = document.querySelector('.app'); if (col) { if (ro) ro.disconnect(); col.remove(); col = null; } gauges = []; aims = []; low = null; at0 = null; seen = {}; retag = null; stage = null; app.classList.toggle('pp-on', on); atFoot(false); if (!on) return null; RD.BoardCol.words();
     col = mk('div', 'pp-col pwr-board-stage bd-cards'); col.id = 'ctlCol'; if (RD.BoardCol.OLD) col.classList.add('pp-was'); if (plain) col.classList.add('pp-plain'); col.style.setProperty('--bd-s', '1'); col.setAttribute('role', 'region'); col.setAttribute('aria-label', 'Controls'); app.insertBefore(col, document.querySelector('.right-col'));
     ro = new ResizeObserver(function () { size(); if (again) again(); }); ro.observe(col); ['pointerdown', 'keydown', 'input'].forEach(function (v) { col.addEventListener(v, worked); }); return col;   // its gauges are drawn to size, also while the plant is paused
   }
@@ -249,9 +253,15 @@
     /* a box that nothing reads now is faint, at its place: the automatic has it. Its row says so by its look, and the keyboard passes by one that cannot be worked. The frame inside the tile, not the tile: the pointer on it still shows what it belongs to */
     [].forEach.call(col.querySelectorAll('.bd-num-frame input'), function (i) { var t = i.closest('.cc-tile'), r = i.closest('.pp-q'); if (!t) return; var off = t.style.visibility === 'hidden' || i.disabled, f = off || !i.classList.contains('bd-alarm-hue') && !/79, 227, 255|4fe3ff/.test(i.style.color); if (r && r.__f !== f) { r.__f = f; r.classList.toggle('pp-faint', f); } var h = i.parentNode; if (h.inert !== off) h.inert = off; });
   }
+  /* The same word on the page itself, for the diagram's corner. A class and not `.app:has(> .pp-full)`: with that rule the browser worked out the
+   * style of every element of the page again at each change of a figure (verify_style_cost_ui.js, verify_style_cost_ui.js) */
+  function atFoot(on) { var app = document.querySelector('.app'); if (app) app.classList.toggle('pp-foot', !!on); }
   /* A tab longer than the window scrolls, and says so at its foot. Looked at when the tab, the panel's size or the box above it changes, and as it is scrolled: never per frame */
   function more(el) {
-    if (el.low && el.low.offsetHeight) { col.classList.remove('pp-full'); col.classList.toggle('pp-full', el.panel.getBoundingClientRect().bottom - el.low.getBoundingClientRect().bottom < 12); }   // the lower card ends on the diagram's foot, not a hair above it
+    if (el.low && el.low.offsetHeight) {   // the lower card ends on the diagram's foot, not a hair above it
+      col.classList.remove('pp-full'); var full = el.panel.getBoundingClientRect().bottom - el.low.getBoundingClientRect().bottom < 12;
+      col.classList.toggle('pp-full', full); atFoot(full);
+    }
     var e = el.more; if (!e) { e = el.more = (el.low || el.panel).appendChild(mk('button', 'pp-down')); e.type = 'button'; e.addEventListener('click', function () { el.slot.scrollTop += el.slot.clientHeight * 0.7; }); el.slot.addEventListener('scroll', function () { more(el); }); }
     var s = el.slot, b = s.getBoundingClientRect().bottom, L = s.scrollHeight - s.clientHeight - s.scrollTop > 6 ? [].filter.call(s.querySelectorAll('.bd-box-title, .pp-text'), function (t) { var q = t.getBoundingClientRect(); return q.height && q.bottom > b - 4; }).map(function (t) { return t.textContent; }) : null; e.hidden = !L; if (L) put(e, '\u25be ' + (L.length ? L.slice(0, 2).join(', ') : 'More'));
   }

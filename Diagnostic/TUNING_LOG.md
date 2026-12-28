@@ -29,6 +29,30 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-h (lane/opt13: less work per picture and per plant step, for 1.13)
+
+- **One style rule had the browser work out the whole page at every paint:** `.app.pwr-synoptic.pp-on:has(> .pp-full) > .plant-area` in `board_ctl.css`, for one square corner. `.app` holds everything, and a figure that changes anywhere under it asks the question again. A class now (`pp-foot`). Elements restyled per paint at 2391x1293: 5,264 -> 113 of 7,359. `.app:has(.strip-chart.rewind-pick)` had the same shape and no measurable cost; a class too (`rw-pick`), so the guard has no exception. The other 52 `:has(` rules stand on elements that hold at most 750 others: with all of them out it is 109.
+- **`verify_style_cost_ui.js` (new, 11):** no `:has()` on an element that holds more than 1,500 others, and at most 1,000 elements restyled per paint, at rest (64-138) and after a trip (233-514), both boards, desktop and phone. It counts elements and measures no time, so a busy machine does not move it. TRAP: the old rule added to a page that already stands costs nothing (110), and taking it out of one that stands saves nothing; the injection has it in the file from the start (6,043).
+- **Plant step:** `T_sat`, `P_sat`, `h_g` answer from a 64-place table keyed by the exact argument; `pwr2_vtable` keeps its place on the pressure grid; the matrix exponential leaves out products with known zeros (`N = 8` is written out). us per step, process CPU, 5 runs: full power 50.2 (49.8-51.4) -> 39.0 (38.4-39.8); break of severity 0.05 57.7 -> 44.8; uncovered core 81.3 -> 63.3. Each -22 %.
+- **The same bits:** md5 over the ~2,770 numbers the engine object holds, once a plant second: full power 2 h, that break 2 h, severity 1 with blackout 1 h (core 100 % uncovered), the typical routes of Heatup (7.4 h from cold), Startup and Lower Power, each at 0.02, 0.1 and 0.5 s steps: 18 of 18 equal. 1 ulp added to `T_sat` changes it. The review of 4b4f8754 saw the walkthrough digest differ from run to run; through `run_walkthrough_routes --job` in its own process it does not (Heatup twice).
+- **The same picture:** every element with all its attributes, texts, box and 15 computed values at three instants of a stopped clock, 23 of 23 views equal. TRAP: `clock.install` alone lets time run on, and the marks in the pipes then differ from run to run; `clock.pauseAt` right after the load makes the page repeat to the last digit. Colour transitions still run on the real clock: finish them first.
+- **Stylesheets without comments** in the built site and the offline file (`tools/strip_css.js`). TRAP for a check of computed styles: Chromium lists the custom properties in a new order each run, so a running hash over them differs from itself; add up a hash per property.
+
+MEASURED, all four together against ff87cf22: Mac, headless Chromium, software drawing, CPU slowed 4x, Main Menu closed, 2391x1293 (phone 393x852), three alternating runs of 8 s, thread CPU ms per second, median (range). Other jobs ran on the Mac (load 8 to 10), so paints and speed are the softer figures. The owner's PC was not measured.
+
+| case | style ms/s | script ms/s | paints/s | speed reached |
+|---|---|---|---|---|
+| 1x rest | 396 (394-397) -> 56 (54-60) | 456 (443-462) -> 271 (264-291) | 23.6 -> 51.0 | 1x |
+| 60x rest, 1 chart column | 243 (232-247) -> 45 (42-47) | 816 (761-827) -> 623 (619-645) | 12.2 -> 27.8 | 34.7 -> 40.6x |
+| 60x large break, 2 columns | 339 (333-345) -> 51 (50-54) | 834 (830-842) -> 653 (651-656) | 8.7 -> 17.7 | 21.1 -> 32.7x |
+| 60x walkthrough, 2 columns | 243 (231-245) -> 46 (44-47) | 813 (788-815) -> 616 (612-624) | 11.6 -> 27.0 | 33.2 -> 37.1x |
+| 600x rest | 201 (199-202) -> 50 (49-52) | 549 (530-558) -> 481 (479-485) | 20.0 -> 34.6 | 402 -> 410x |
+| 60x new board, phone | 41 -> 44 | 662 (657-669) -> 603 (600-606) | 28.8 -> 33.0 | 34.5 -> 42.5x |
+| 60x old board | 44 -> 42 | 586 -> 579 | 31.1 -> 29.5 | 35.7 -> 43.1x |
+| 60x old board, phone | 35 -> 36 | 575 -> 573 | 37.0 -> 38.0 | 36.9 -> 45.2x |
+
+The old board gains from the plant step only, the new board's phone layout from that and the script; the style rule was the new desktop board's. First visit, phone size, CPU slowed 6x, 1.6 Mbit/s, 150 ms, 3 runs: first picture 5636 (5548-5764) -> 4008 (3996-4036) ms, plant drawn 8340 (8151-8344) -> 7771 (7725-7801) ms, 1105 -> 1025 kB.
+
 ## Session log — 2026-12-28-develop-f (lane/m13: loop13, man13, docs1228, 1.12.0 and alarmbands on one tree, for 1.13)
 
 - **A line added to every step can choose the step's tab.** 1.12.0 adds the shutdown rod and trip block lines (`sd`, `block`) to the steps; `step()` in `board_tab_words.js` counted them, so Startup Part 3 went from At power to Startup and Pressure Control lost its tab. They are left out of the choice now, and name their own tab.
@@ -55,8 +79,6 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - The unit check asserted "the same heat": true of the ledger, wrong for the plant. It now asks for the wall of a vessel standing at that pressure; both old behaviours are injections.
 - LEFT: old small-break saves keep their 5 % hole, so row 10 of that list never ticks; loaded alarms carry the time of loading.
 - For the numbers of players: Raise Power has 5 steps (9), Shutdown 2 (3): per-step numbers do not compare across 1.12.0, starts and finishes do.
-
-
 
 ## Session log — 2026-12-28-develop-c (lane/crit13b: the review of the new board's drawing, for 1.13)
 

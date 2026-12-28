@@ -1,7 +1,7 @@
 /* RD.LeftCharts (left_charts.js): the strip charts at the left of the diagram, new desktop board only */
 .lc-panel { position: absolute; left: 0; top: 0; bottom: 0; z-index: 2; box-sizing: border-box; display: flex; flex-direction: column; padding: 6px 8px 5px 10px; background: var(--bg-strip); border-right: 1px solid var(--border); }
 .lc-panel[hidden] { display: none; }
-.lc-plot { position: relative; flex: 1 1 auto; min-height: 0; } .app:has(.strip-chart.rewind-pick) .lc-plot { cursor: crosshair; }
+.lc-plot { position: relative; flex: 1 1 auto; min-height: 0; } .app.rw-pick .lc-plot { cursor: crosshair; }
 .lc-panel .chart-xaxis { flex: 0 0 auto; padding: 1px 0 0; font-size: 11px; height: 14px; }
 .lc-panel { container-type: inline-size; } @container (max-width: 420px) { .lc-panel .chart-xaxis span:is(:nth-child(2), :nth-child(5)) { visibility: hidden; } }
 /* a lane: name and value on a line of their own, under it the trace over the whole width with the two ends of its scale at the left */
