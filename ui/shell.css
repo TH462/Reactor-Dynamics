@@ -3222,8 +3222,9 @@ select.num-input { width: auto; }
 .mp-split:not(.picked) .mp-modes .mp-cat { min-height: 44px; padding: 12px 40px 12px 14px; border: 1px solid var(--key-bd); border-radius: 6px; background: var(--key-bg); }
 .mp-split:not(.picked) .mp-modes .mp-cat:hover { border-color: var(--key-hi); background: #1f2830; }
 .mp-split:not(.picked) .mp-modes .mp-cat::after { right: 14px; }
-/* First screen: four rows, so the window is as tall as what is in it. */
-.mission-modal:has(.mp-split:not(.picked)) { width: min(640px, 96vw); height: auto; max-height: min(calc(100vh - 32px), 760px); }
+/* One window for the first screen and for a picked category (owner, 2026-12-28: "it changes a lot when choosing a category so i thought it was another menu"): same place, same size. */
+.mission-modal:has(.mp-split) { width: min(820px, 96vw); height: min(calc(100vh - 32px), 700px); }
+.mp-where { color: var(--text-2); font-weight: 600; } .mp-where::before { content: "\203A"; margin: 0 8px; color: var(--muted); }
 .mp-split.picked .mp-cat-t { font-size: 13px; }
 .mp-split.picked .mp-cat-d { display: none; }
 @media (max-width: 700px) {

@@ -1673,7 +1673,11 @@
   /* The light as a still picture. A filter is worked out again whenever anything in its layer is drawn, and a layer of its own costs as much in putting the layers together (measured without a graphics card: 0.8 and 0.6 s in 4 s at the
    * steam generator, the picture close to 0). Until the picture is there, and if a browser refuses it, the filter itself shows. */
   var BAKE = 'position left top right bottom width height margin padding box-sizing display overflow transform transform-origin transform-box fill stroke stroke-width stroke-linecap stroke-linejoin stroke-dasharray opacity fill-opacity stroke-opacity background-color border-radius'.split(' ');
+  /* NOT IN SAFARI (owner, 2026-12-28: "when hovering over a system, a smaller ghost of that system appears behind it"). Its engine draws the nested drawings of a <foreignObject> picture at another size
+   * and place, and without the filter. There the filter itself stays. */
+  var NO_BAKE = /^Apple/.test(navigator.vendor || '');
   function auraBake(el) {
+    if (NO_BAKE) return;
     var sil = el.querySelector('.bd-focus-sil'), m = sil && /#([^")]+)/.exec(sil.style.filter), f = m && document.getElementById(m[1]); if (!f) return;
     var q = ['x', 'y', 'width', 'height'].map(function (a) { return +f.getAttribute(a); }), z = (focus.scale || 1) * (window.devicePixelRatio || 1), c = sil.cloneNode(true), A = [sil].concat([].slice.call(sil.querySelectorAll('*'))), Z = [c].concat([].slice.call(c.querySelectorAll('*')));
     A.forEach(function (e, i) { var s = getComputedStyle(e), svg = e.namespaceURI === RD.BoardH.svgNS; BAKE.forEach(function (p, n) { if (svg && (n < 9 || p === 'overflow') && e.localName !== 'svg') return; Z[i].style.setProperty(p, s.getPropertyValue(p)); }); });

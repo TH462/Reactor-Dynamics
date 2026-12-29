@@ -9173,6 +9173,7 @@
         '<span class="mp-cat-d">' + mesc(c.desc) + '</span></button>';
     }).join('');
     $('mpSplit').classList.toggle('picked', !!msel.mode);
+    var here = cats.filter(function (c) { return c.id === msel.mode; })[0]; $('mpWhere').hidden = !here; txt($('mpWhere'), here ? here.name : '');   // the same window, one level down
     // A category click re-renders this list, which drops focus to <body>: put it back on the picked one.
     if (msel.mode && document.activeElement === document.body) {
       var onCat = $('mpModes').querySelector('.mp-cat.on'); if (onCat) onCat.focus();
