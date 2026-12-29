@@ -30,6 +30,10 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — small pipe break list (2026-12-29)
+
+- **The list of the small pipe break says when the water really boils**, 80 s; it said 45. The line stands after the pump step now. Old saves are renumbered.
+
 ### For 1.13, not 1.12 — the steps say why, and a plant fresh at full power is lowered calmly (2026-12-29)
 
 - **Lower power, in the Procedures tab**: after each set of taps, wait 3 plant-minutes, not one. On a plant that reached full power today, one minute lit an alarm in 6 of 12 rides from 100 to 15 MW; three minutes lit none.
