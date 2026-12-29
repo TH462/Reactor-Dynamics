@@ -47,6 +47,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **After a newcomer's run** (2026-12-28, Hot Standby to 100 MW with the tab). Every line names the tab or the diagram where its button or reading stands. The TRIP BLOCKS list stays open while you mark lines, and its longest row fits. Long waits suggest a time warp. After another plant is loaded, the marks stay and the page offers to clear them. A walkthrough started from the tab carries the procedure's name.
 - **Its review** (2026-12-28). The index keeps one order and marks what fits the plant now. Conditions ask for enough water in the pressurizer, steady pressure, an open main steam valve, a working condenser, main feed in AUTO, or 880 ppm of boron where a procedure needs them. In SI units the texts convert whole ranges, differences and typed numbers correctly (`ui/unit_text.js`). An instruction that holds in several steps stands once, with its steps named.
 
+### For 1.13, not 1.12 — one round valve wherever you open and shut (2026-12-28)
+
+- **The valves the player works are round again,** one improved drawing, one size, desktop and phone: PORV block valve, accumulator valve, auxiliary feed valve, cooldown valve, letdown valve (phone) and main steam valve. Open, the disc lies along the pipe and the water or steam passes on both sides of it; shut, it stands across and each side keeps its own pipe's colour.
+- **The valves that work by themselves stay cut open:** pressurizer relief and safety valves, turbine control valve, steam dump, steam to air, steam safety valve. The entry below described the block, accumulator, auxiliary feed and cooldown valves cut open; those four drawings are gone.
+
 ### For 1.13, not 1.12 — the older valves cut open (2026-12-28)
 
 - **Six more valves of the new board are drawn as cutaways,** desktop and phone, like the steam line's: the PORV block valve, the accumulator valve and the cooldown valve (motor-driven gates), the auxiliary feed valve (a motor-driven globe valve), the pressurizer relief valve (a plug in a cage, a spring to shut it, air to open it) and the pressurizer safety valve (a disc under a big spring). They were round or eight-sided symbols.

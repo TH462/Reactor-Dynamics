@@ -7,6 +7,7 @@
  *   GOVERNOR with the turbine tripped and the steam dump open no steam moves between the dump's branch and the shut governor valve; at power it does (critic, 2026-12-28).
  *   STEAM BEFORE THE MAIN STEAM VALVE  with the safety valve, the relief to air or nothing open, no steam runs into the shut end of the header (critic, 2026-12-28).
  *   DRAWN    a pipe that crosses another is drawn over it and the one behind is whole; the branches on the cold leg stand evenly; the condenser's neck is short.
+ *   ROUND VALVES  the five valves the player opens and shuts (owner, 2026-12-28, ruling 159): one size; a real press on the auxiliary feed valve opens the tab with its key, as on every part of this board; shut, its disc turns across the pipe, opened, back.
  * The plant is stepped into each state through its own commands. Each rule is proved on a board with the defect put in (INJECTED).
  * Run: node test/verify_flow_direction_ui.js [--list]
  */
@@ -123,8 +124,23 @@ async function main() {
   for (h of SHUT) { y = await run(h, OLD); n = stands(y, h); ck('INJECTED the marks of the whole steam header, ' + h[0] + ': seen', y.hit && ['pmsgu7yzs7q'].concat(h[3] && !h[3].length ? ['pvToSafe'] : []).every(function (i) { return n.indexOf(i + ' runs') >= 0; }), y.hit ? n : 'the text to change is not there'); }
   y = await run(SHUT[0], ['board_systems.js', 'id === TO_SAFE && lifts(s)', 'false']); ck('INJECTED no steam toward the open safety valve: seen', y.hit && stands(y, SHUT[0]).indexOf('pvToSafe stands') >= 0, y.hit ? null : 'the text to change is not there');
   for (var q of INJ) { var x = await run(STATES[q[1]], q[2]); ck('INJECTED ' + q[0] + ': seen', x.hit && q[3](x), x.hit ? null : 'the text to change is not in ' + q[2][0]); }
+  var v = await valves(b); ck('ROUND VALVES: five of one size, each disc along its pipe when open and across it when shut; a press on one opens the tab of its key; shut the auxiliary feed valve turns across, opened it turns back', valvesOk(v), v);
+  v = await valves(b, "(90 * (1 - f)).toFixed(1)", "(0 * (1 - f)).toFixed(1)"); ck('INJECTED a disc that does not turn: seen', v.hit && !valvesOk(v), v.hit ? null : 'the text to change is not there');
   await b.close(); console.log(pass + ' passed, ' + fail + ' failed, ' + (pass + fail) + ' checks'); process.exit(fail ? 1 : 0);
 }
+/* the round valves on the page. how: 'along' or 'across' its pipe, from the disc's own box; the valves are read where they stand, the press goes through the mouse, the stroke through the command its key sends */
+async function valves(b, from, to) {
+  var p = await b.newPage({ viewport: { width: 1366, height: 768 } }), hit = false;
+  if (from) await p.route(/comp_steam_valves\.js/, function (q) { var t = fs.readFileSync(path.join(__dirname, '..', 'ui', 'diagram', 'board', 'components', 'comp_steam_valves.js'), 'utf8'), n = t.replace(from, to); hit = n !== t; return q.fulfill({ body: n, contentType: 'text/javascript' }); });
+  await p.goto(URL + 'hot_full_power'); await p.waitForFunction(function () { return window.RD && RD.__dev && document.querySelector('[data-item="imrpp2g2m8k"] [data-valve]'); }); await p.evaluate(function () { document.getElementById('missionClose') && document.getElementById('missionClose').click(); RD.__dev.service().stop(); }); await p.waitForTimeout(600);
+  var look = function () { return p.evaluate(function () { var st = document.querySelector('.pwr-board-stage:not(.pp-col)'), z = st.getBoundingClientRect().width / st.offsetWidth, o = {};
+    ['imrppb3kuav', 'imrppxt2aqd', 'imrpp2g2m8k', 'pvRhrValve', 'imrpp99kx2y'].forEach(function (i) { var e = document.querySelector('[data-item="' + i + '"] [data-valve="round"]'); if (!e) { o[i] = 'none'; return; } var d = e.querySelector('[data-role="rv-disc"] path').getBoundingClientRect(), g = [].filter.call(e.querySelectorAll('circle'), function (c) { return /url/.test(c.getAttribute('fill')); })[0].getBoundingClientRect(), up = e.querySelector('[data-port="a"]').getAttribute('data-dir') === 'up';
+      o[i] = ((d.height > 3 * d.width) === up && (d.width > 3 * d.height) !== up ? 'along' : 'across') + ' ' + Math.round(g.width / z); }); return o; }); };
+  var set = async function (open) { await p.evaluate(function (open) { var s = RD.__dev.service(); s.handleCommand({ action: 'set_afw_block', open: open }); var e = s.simTime + 1; while (s.simTime < e) s.advanceCycles(1); var n = s._assembleWithInstructor(); n.metadata.running = true; RD.PwrBoard.render(n); }, open); await p.waitForTimeout(700); return (await look()).imrpp2g2m8k; };
+  var o = { hit: hit, first: await look() }, r = await p.evaluate(function () { var r = document.querySelector('[data-item="imrpp2g2m8k"]').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }), was = await p.evaluate(function () { return RD.BoardCards.state().open; });
+  await p.mouse.click(r[0], r[1]); await p.waitForTimeout(300); o.tab = await p.evaluate(function (was) { var q = RD.BoardCards.state(); return [was, q.open, q.mark].join(); }, was); o.shut = await set(false); o.open = await set(true); await p.close(); return o;
+}
+function valvesOk(o) { var f = o.first; return ['imrppb3kuav', 'imrppxt2aqd', 'imrpp2g2m8k', 'imrpp99kx2y'].every(function (i) { return f[i] === 'along 28'; }) && f.pvRhrValve === 'across 28' && o.shut === 'across 28' && o.open === 'along 28' && /^(?!emergency).*,emergency,valves$/.test(o.tab); }
 function loopOk(o) { return o.half.up >= 2 && o.half.down >= 2 && !o.half.wrong.length; }
 function still(o) { return ['ims3yt5oyp8', 'pvRhrTee', 'ims3x2n4o2p', 'bdSprayTee', 'imsgu024ehh', 'ims31q71cmu'].every(function (t) { return !(t in o.bends); }); }
 /* in the page: crossings, spacing, neck */
