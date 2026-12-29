@@ -205,6 +205,18 @@ function ck(name, ok, note) { ok ? pass++ : fail++; console.log((ok ? 'PASS  ' :
   ck('the chart painted under paint lock + CPU x8', fl.paints >= 10 && fl.empty === 0, JSON.stringify(fl));
   ck('lane labels survive every paint (no node re-created)', fl.replaced === 0, fl.replaced + ' label replacements over ' + fl.paints + ' paints');
   ck('a range label changes only with its band', fl.rngNoBand === 0, fl.rngNoBand + ' changes with the band held');
+  /* ---- 6 THE CSV FILE KEEPS A SPIKE (2026-12-28): `_low` and `_high` columns after all the others. A spike put on a row that the thinning takes away is still in `_high`; the value column has lost it. INJECTIONS, run and seen red:
+   * the two foldRow calls out of thinRows -> "still in the file" red; `cols.concat(ext)` out of buildCsv -> all three red; `ext.concat(cols)` -> "after all the others" red. */
+  var cv = await p.evaluate(function () {
+    var d = RD.__dev; d.chart().series.forEach(function (k) { d.setSeries(k, false); }); ['pressure', 'tavg'].forEach(function (k) { d.setSeries(k, true, 'ind'); });
+    var read = function () { var L = d.buildCsv().trim().split('\n').map(function (l) { return l.split(','); }), h = L.shift(), at = function (n) { return h.findIndex(function (x) { return x.indexOf(n + ' (') === 0; }); };
+      var c = [at('pressure'), at('pressure_low'), at('pressure_high')], mx = function (i) { return L.reduce(function (m, r) { return Math.max(m, +r[i]); }, 0); };
+      return { h: h, rows: L.length, v: mx(c[0]), hi: mx(c[2]), ok: c[1] > 0 && c[2] > 0 && L.every(function (r) { return +r[c[1]] <= +r[c[0]] && +r[c[0]] <= +r[c[2]]; }) }; };
+    d.chartRow(7).v[d.serCol('pressure')] = 17; var a = read(), n = d.thinChart(), b = read(); return { a: a, b: b, n: n };
+  });
+  ck('CSV: low and high columns, the value between them in every row', cv.a.ok && cv.b.ok, cv.a.h.join('|') + ', ' + cv.a.rows + ' rows');
+  ck('CSV: they stand after all the others, whose names and order stay', cv.a.h.length > 4 && cv.a.h.slice(0, 3).join('|').replace(/ \([^|]*\)/g, '') === 'sim_time|tavg|pressure' && cv.a.h.slice(3).every(function (x) { return /_(low|high) \(/.test(x); }), cv.a.h.join('|'));
+  ck('CSV: a spike on a row that thinning takes away is still in the file', cv.a.v > 2400 && cv.b.rows < cv.a.rows && cv.b.v < 2400 && Math.abs(cv.b.hi - 17 * 145.038) < 1, 'before ' + cv.a.v + ', after thinning to ' + cv.b.rows + ' rows: value ' + cv.b.v + ', high ' + cv.b.hi);
   ck('no page errors', !errs.length, errs[0]);
   await b.close();
   console.log('\n' + pass + '/' + (pass + fail) + ' passed');

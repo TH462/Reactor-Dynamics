@@ -3024,16 +3024,32 @@
     // part you are reading is fine, the part scrolling away is coarse. Cost is bounded at
     // CHART_ROW_BUDGET rows at ANY acceleration or window.
     while (chartBuf.length > CHART_ROW_BUDGET) {
-      var keep = [], half = chartBuf.length >> 1;
-      for (var ti = 0; ti < chartBuf.length; ti++) {
-        if (ti >= half || (ti & 1) === 0) keep.push(chartBuf[ti]);
-      }
+      var keep = thinRows(chartBuf);
       if (keep.length === chartBuf.length) break;   // cannot thin further — bail rather than spin
       chartBuf = keep;
     }
     drawChart();
   }
 
+  /* Every second row of the older half goes; its lowest and highest values stay on the row before it, so a spike that stood on it is still in the band and in the CSV file (before, it was gone with its row). */
+  function thinRows(rows) {
+    var keep = [], half = rows.length >> 1;
+    for (var i = 0; i < rows.length; i++) {
+      if (i >= half || (i & 1) === 0) keep.push(rows[i]);
+      else { foldRow(keep[keep.length - 1], rows[i], 'v', 'lo', 'hi'); foldRow(keep[keep.length - 1], rows[i], 'tv', 'tlo', 'thi'); }
+    }
+    return keep;
+  }
+  function foldRow(to, r, v, lo, hi) {
+    if (!to[v] || !r[v]) return;
+    var L = (to[lo] || to[v]).slice(), H = (to[hi] || to[v]).slice(), l = r[lo] || r[v], h = r[hi] || r[v];
+    for (var i = 0; i < L.length; i++) {   // NaN is "no sample"
+      var a = isFinite(l[i]) ? l[i] : r[v][i], b = isFinite(h[i]) ? h[i] : r[v][i];
+      if (!isFinite(L[i])) L[i] = to[v][i]; if (!isFinite(H[i])) H[i] = to[v][i];
+      if (!(L[i] <= a) && isFinite(a)) L[i] = a; if (!(H[i] >= b) && isFinite(b)) H[i] = b;
+    }
+    to[lo] = L; to[hi] = H;
+  }
   // ---- ONE chart sample -------------------------------------------------------------
   // The single place a chart row is composed (the 30-minute preseed that shared it is
   // gone, #501). Records ONE VALUE PER SERIES — instrument in `v`, true state in
@@ -14997,13 +15013,21 @@
       var side = sideOf(s); if (!side) return;
       var dim = csvDim(s), u = dim ? unit(dim) : (s.linUnit || csvPlainUnit(s)), sfx = u ? ' (' + u + ')' : '';
       if (side === 'both') {
-        cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim });
-        cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim });
-      } else cols.push({ ser: s, side: side, name: s.id + sfx, dim: dim });
+        cols.push({ ser: s, side: 'ind', name: s.id + '_ind' + sfx, dim: dim, id: s.id + '_ind', sfx: sfx });
+        cols.push({ ser: s, side: 'phys', name: s.id + '_phys' + sfx, dim: dim, id: s.id + '_phys', sfx: sfx });
+      } else cols.push({ ser: s, side: side, name: s.id + sfx, dim: dim, id: s.id, sfx: sfx });
     });
+    /* A row stands for a stretch of plant time: at high speed, and in old history, seconds or minutes. Its value is one instant, so a spike between two rows was not in the file. Two columns, `_low` and `_high`, hold the least and the
+     * greatest value of the stretch, for every trace that has one. They stand after all the others: a worksheet built on the older columns still works. */
+    var ext = [];
+    cols.forEach(function (c) {
+      if (chartBuf.some(function (b) { var v = seriesVal(c.ser, b, c.side), e = seriesExt(c.ser, b, v, c.side); return v != null && (e[0] < v || e[1] > v); }))
+        ext.push({ ser: c.ser, side: c.side, dim: c.dim, name: c.id + '_low' + c.sfx, k: 0 }, { ser: c.ser, side: c.side, dim: c.dim, name: c.id + '_high' + c.sfx, k: 1 });
+    });
+    cols = cols.concat(ext);
     var head = ['sim_time'].concat(cols.map(function (c) { return c.name; })).join(',');
     // export what the chart is actually showing (seriesVal), so the CSV and the trace agree
-    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
+    var rows = chartBuf.map(function (b) { return [b.t.toFixed(2)].concat(cols.map(function (c) { var v = seriesVal(c.ser, b, c.side); if (v != null && c.k != null) v = seriesExt(c.ser, b, v, c.side)[c.k]; if (v != null && c.dim) v = conv(v, c.dim); if (v != null && c.ser.lin) v = c.ser.lin(v); return (v == null || !isFinite(v)) ? '' : (c.ser.lin ? v.toExponential(3) : csvNum(v)); })).join(','); });
     return head + '\n' + rows.join('\n');
   }
   function exportCsv() {
@@ -15514,7 +15538,7 @@
         menuNextLegId: menuNextLegId,
         legName: function (id) { return legName(ui.engineKey, { id: id, title: id }); },
         autosave: autosave,
-        buildCsv: buildCsv, csvNum: csvNum, buildDiagBundle: buildDiagBundle,
+        buildCsv: buildCsv, csvNum: csvNum, thinChart: function () { chartBuf = thinRows(chartBuf); return chartBuf.length; }, chartRow: function (i) { return chartBuf[i]; }, serCol: function (id) { return serCol[id]; }, buildDiagBundle: buildDiagBundle,
         setSeries: function (id, on, side) { ui.series[id] = !!on; if (side) ui.seriesSide[id] = side; },   /* #921: the export test switches the log channels on */
         cmd: cmd,   /* #818 — a PLAYER command (service.handleCommand directly would skip the untouched-boot clear) */
         readAutosave: readAutosave,
