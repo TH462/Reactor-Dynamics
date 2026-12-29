@@ -29,6 +29,17 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
+## Session log — 2026-12-28-develop-zf (lane/drawfix13: the critic's six findings on the diagram, for 1.13)
+
+- **The art test caught mutations by the clock alone.** 108 of its 271 were "caught" with nothing changed (critic). `suite()` ran its parts on a flow clock that the parts before had moved; two checks depended on where the marks stood. Every part now starts at the same clock, and each slice runs a mutation that changes only a comment, before and after its own: 16 of 16 blind. That showed one mutation nothing had ever seen, "the bubbles end at the mouths of the bowl": the check counted bubbles, not how far they get. It now measures the way: 9 and 10 px, 0 and 4 with the bubbles cut.
+- **Break before the steam valve, full severity, plume in screen px:** 1863 window 20x9 before, 66x52 now (severity 0.14: 13x6 before, 41x33 now); 2391: 28x13, now 94x75; 1366: 13x6, now 43x34; the phone 37x17, unchanged. On an upright pipe `angle` in `LEAKS` is overridden by the wall, so the old "140" did nothing there; `lean` turns the jet.
+- **Spray from the charging pumps:** 140 °F (60 °C) with letdown shut while the cold leg stands at 498 °F (259 °C); it was drawn in the cold leg's color. WTSM 4.1 takes the line from behind the regenerative heat exchanger, so it has the temperature of the charging water.
+- **Natural circulation runs at 1.84 %, and the marks started at 2 %.** The new board has a step from 0.5 %.
+- **TRAP: a class set on the stage must not be a name the art uses.** `fa-air` on the stage was also the moving wisp's class: the whole board took its opacity, 0.9, and its animation while the condenser leaked air. DIM in `verify_card_leaks_ui` saw it. The classes are `has-leak-<key>`.
+- **Paint cost of steam in the loop**, software drawing, 2391x1293, 37 % steam, ms a frame: before lane/bubbles13 9.9, with it 10.7, with the heat exchangers 11.4. Of the 0.8: about 0.4 is the bubbles drawn on past the pipe ends, about 0.15 script, about 0.25 the pipes' own bubble lines, which now reach past every joint. The clip at each joint costs nothing measurable alone. Nothing was removed: the rest is the drawing that was asked for.
+
+---
+
 ## Session log — 2026-12-28-develop-zc (lane/heat13: two heat exchangers, no feet, Volume control tank, for 1.13)
 
 - **MEASURED**, full power: letdown 551 to 210 °F (288 to 99 °C), charging 140 to 515 °F (60 to 268 °C), main feed 435 °F (224 °C) at every load. Letdown shut: charging 140 °F (60 °C) up to the loop. WTSM 4.1 gives 550 to 290 °F and 130 to 500 °F; ours cools letdown further because the engine warms the 5 gpm of seal water in the same exchanger. Drawing only: the engine's heat balance was there before and is unchanged.

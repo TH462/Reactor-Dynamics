@@ -30,6 +30,15 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 
 ## [Unreleased]
 
+### For 1.13, not 1.12 — the steam line break and the spray show what the plant does (2026-12-29)
+
+- **Steam line break before the steam valve**: the steam in the steam generator and its outlet pipe moves as fast as the plant's steam flow says, up to the break. The pipe past the break stands still. Until now the steam generator stood still too, while it was emptying.
+- **That break is larger and leans out over the pipe it leaves**, and its size follows the severity. At full severity, in a 1863 px window, the plume is 66 by 52 px, was 20 by 9. The relief tank's reading moves up a little while the break is there.
+- **Spray from the charging pumps has the color of the charging water**, cold and blue, in the pipe and in the drops. It had the color of the cold leg.
+- **Natural circulation is seen moving**: the loop's flow marks run slowly at 2 % flow. They stood still. The classic board is unchanged.
+- **To air** takes one row in the control panel while it has no state word to show.
+- A small window shows the name "Coolant flow" over its number again. The charging line and its pump moved to make room.
+
 ### For 1.13, not 1.12 — two heat exchangers, and no feet under the machines (2026-12-28)
 
 - **Regenerative heat exchanger**, inside the containment: letdown gives its heat to the charging water. Letdown goes in green and leaves blue, charging goes in blue and leaves green. With letdown shut the charging water stays blue to the loop.
@@ -37,7 +46,7 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - The colors of both come from the plant's own temperatures (`charging_temp_c`, `letdown_cooled_temp_c`, `feedwater_temp_c`, `sg_feed_temp_c` in `true_state`), on the desktop and on the phone. The physics is unchanged.
 - **No feet or mounting blocks** under the turbine, generator, condenser, pressurizer, pumps and tanks. The classic board keeps them.
 - **"Volume tank" is now "Volume control tank"**, in three lines inside the tank.
-- Coolant flow: the percent stands on the name's line. A small window shows the gpm at the pump without the name.
+- Coolant flow: the percent stands on the name's line.
 - New hover texts for both heat exchangers and the pipes at them.
 
 ### For 1.13, not 1.12 — the control panel in cards, by activity or by system (2026-12-28)
