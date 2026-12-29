@@ -1662,7 +1662,18 @@
      * NOT re-engaged: re-engaging re-captures the target and cancels the dose (#653), the trap the
      * removed ON button carried. */
     if (engage === true && c.def.kind === 'conc' && !c.engaged) this._toggleChannel(c, true);
+    var was = c.sp;
     c.sp = clip(value, c.def.sp.min, c.def.sp.max);
+    /* THE SAME NUMBER ENTERED AGAIN IS AN ORDER TOO (critic, 2026-12-28). A target alone starts nothing while it does not
+     * change (a hold does not fight safety injection back toward an old target, _stepConc). But a player who types the number
+     * again after injection added boron wants that number: MEASURED, 620 typed at 786 ppm read WILL DILUTE and nothing
+     * happened. So the operator's Enter (`engage`, the board's box) opens the books where a new number would (concFrom);
+     * within def.reAnchorPpm nothing changes. Written into concBasis at once, so a save taken before the next step keeps it. */
+    if (engage === true && c.def.kind === 'conc' && c.engaged && c.sp === was && c.concLastSp === was) {
+      var ctx = this._ctx(), pv = c.pvF != null ? c.pvF : (c.def.pv ? c.def.pv(ctx) : null);
+      var from = concFrom(c.def, c.concBasis, pv != null && isFinite(pv) ? pv : null, c.def.inTransit ? (c.def.inTransit(ctx) || 0) : 0);
+      if (from != null) c.concBasis = from;
+    }
     return null;
   };
 
