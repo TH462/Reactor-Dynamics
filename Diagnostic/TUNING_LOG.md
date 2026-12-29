@@ -29,7 +29,7 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 
 ---
 
-## Session log — 2026-12-28-develop-x (lane/steam13: every reading beside its own part, for 1.13)
+## Session log — 2026-12-28-develop-y (lane/steam13: every reading beside its own part, for 1.13)
 
 - **NEAREST** (`verify_card_drawing_ui`): the ink of a reading against sampled outlines of every machine and pipe. Boxes round the drawings are not good enough: a pump's casing and the steam generator's dome leave corners free. Before: 7 offenders of 40 at 1863x998, 8 of 33 at 1366x768 (measured with this check on 37b12140); now 0 and 0.
 - **A `return` behind a `//` comment on its own line.** `board_cluster.js` main() ended in "... names it return ch;", inside the comment, so it always answered undefined and the readings were not shown afresh after a rebuild. It looked like a fault of the resize; the next plant update hid it.
@@ -38,6 +38,14 @@ and the user-visible summary in `CHANGELOG.md`. This file points at those and tr
 - `verify_flow_direction_ui`, "relief valve open": the surge line runs up while the level goes by -0.42 in the last second. Red on 37b12140 too, the same number both times: not from this lane.
 
 ---
+
+## Session log — 2026-12-28-develop-x (lane/porv13: the older valves cut open, for 1.13)
+
+- **In `comp_steam_valves.js`** (`OLD`, `older()`), by item id and only off the classic board, as the steam valves. The ports stand where `comp_porv.js` and `comp_valve_vertical.js` have them, so no pipe moved.
+- **Sourced:** block valve "Motor-operated double-disk gate", Limitorque; safety valves Crosby, self-actuated; relief valves Copes-Vulcan (Ginna UFSAR table 5.4-9, ML20339A013); relief valve "air operated", safety valves "totally enclosed" (WTSM 3.2, ML11223A213); auxiliary feed discharge valves motor-operated (Ginna TS Bases SR 3.7.5.4, ML20339A221) and "automatically throttled" (UFSAR 10.5.5.2); accumulator and cooldown valves motor-operated (Ginna TS Bases; WTSM 5.1, ML11223A219). Shapes: DOE-HDBK-1018/2-93 figures 8, 9, 11, 29, 33, 34.
+- **NOT sourced:** that the accumulator and cooldown valves are gates and the auxiliary feed valve a globe (both by their duty); the cage in the relief valve and its lying angle body (no maker's drawing found; NRC Information Notice 94-55 describes plug and cage, read only as a search extract).
+- **A relief valve stuck part open** stands at the failure's own share of travel (`porvFrac`, #408); told to open, it stands open.
+- **Room is what limits them:** the accumulator valve's motor ends 2 px before its reading, the block valve's before the safety valve.
 
 ## Session log — 2026-12-28-develop-u (lane/proc13: the Procedures tab, first round with Lower power, for 1.13)
 

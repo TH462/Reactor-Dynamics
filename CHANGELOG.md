@@ -36,7 +36,9 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - **The feed pump stands in the lower corner of the feed line**, right over Feed flow, and pushes the water up to the steam generator.
 - **"Dump" reads "Steam dump"** on the diagram, in the lists, in the procedures and in the manual's chapter on the new board.
 - **Steam flow is read at the pipe out of the steam generator**, before the first branch, because it counts all the steam that leaves. A thin line shows the place, on the phone too.
-- **Every reading stands nearest to the part it belongs to, or a thin line joins them**: Relief tank, Relief pipe, Spray, Accumulator valve, Cooldown rate, Cooler, Rods to limit, and in a small window also Safety, Auxiliary pump, Seals and Injection moved or got a line.
+- **Every reading stands nearest to the part it belongs to, or a thin line joins them**: Relief tank, Relief pipe, Spray, Accumulator valve, Cooldown rate, Cooler, and in a small window also Safety, Auxiliary pump, Seals and Injection moved or got a line.
+- **Output is framed over the generator**, its number half as large again as the other main readings.
+- **Rods to limit stands under Safety trips**, right of the rod drives. Containment spray and Block valve have more room.
 - The volume tank stands a little further right, clear of the longest word of Letdown.
 - Fixed: with the steam line broken before its valve, the marks ran past the break into the shut branches.
 - Fixed: the steam of that break covered "Relief tank"; on the phone the steam-to-air cloud covered the "%" of its own reading.
@@ -51,6 +53,11 @@ tallies) see `Blueprint/BUILD_DECISIONS.md` — this file is the skimmable summa
 - The steps are the walkthrough's own; nothing is written twice (`ui/procedures.js`, `run_procedures_tab`, `verify_procedures_ui`).
 - **After a newcomer's run** (2026-12-28, Hot Standby to 100 MW with the tab). Every line names the tab or the diagram where its button or reading stands. The TRIP BLOCKS list stays open while you mark lines, and its longest row fits. Long waits suggest a time warp. After another plant is loaded, the marks stay and the page offers to clear them. A walkthrough started from the tab carries the procedure's name.
 - **Its review** (2026-12-28). The index keeps one order and marks what fits the plant now. Conditions ask for enough water in the pressurizer, steady pressure, an open main steam valve, a working condenser, main feed in AUTO, or 880 ppm of boron where a procedure needs them. In SI units the texts convert whole ranges, differences and typed numbers correctly (`ui/unit_text.js`). An instruction that holds in several steps stands once, with its steps named.
+
+### For 1.13, not 1.12 — the older valves cut open (2026-12-28)
+
+- **Six more valves of the new board are drawn as cutaways,** desktop and phone, like the steam line's: the PORV block valve, the accumulator valve and the cooldown valve (motor-driven gates), the auxiliary feed valve (a motor-driven globe valve), the pressurizer relief valve (a plug in a cage, a spring to shut it, air to open it) and the pressurizer safety valve (a disc under a big spring). They were round or eight-sided symbols.
+- **Each side of a shut valve has its own pipe's colour,** and a relief valve stuck part open stands part open. The board of 1.12 keeps its drawing.
 
 ### For 1.13, not 1.12 — lines from a mode key to its number box, and the control valve's name (2026-12-28)
 
