@@ -112,3 +112,10 @@
   .tb div, .tb div:first-child { grid-column: auto; border-bottom: 0; border-right: 1px solid var(--border); }
   .tb div:last-child { border-right: 0; }
 }
+
+/* PHONES GET A SHORT HOME PAGE (owner, 2026-12-29: "The home page is really long on a phone."; it was 6164 px at 390 wide).
+   Left out below 700 px: the chips, the pictures too small to read there, the strip chart, the title block, and Read more,
+   whose three pages are in the menu at the top. Hidden pictures are lazy, so a phone does not load them. */
+@media (max-width: 699px) {
+  .hero .act, .step-shot, .whole, .sec.wide-only, .tb { display: none !important; }
+}
